@@ -1,6 +1,6 @@
 /* ---------- workspaces, windows and the hand that arranges them ---------- */
 let space = null, L = null;  // the workspace on screen and its layout
-const hist = {};             // workspace id -> {undo: [], redo: []} (this session only; copies cover the rest)
+const hist = {};             // workspace id -> {undo: [], redo: []} (this card's own; a reload keeps it: cofanieZapisz)
 const RT = new Map();        // window id -> runtime parts (element, header, body…)
 let root, bar, stage, tabsEl, tabsW, spaceBtn, undoBtn, redoBtn, selBox, statusEl, dropEl, compassEl, closedBox, lensEl, selStyle, dockEl, sheetEl, toastBox;
 let rects = { wins: {}, divs: [] };
@@ -31,7 +31,9 @@ function commit(label, fn) {
 function undo() {
   const s0 = H().undo.pop();
   if (!s0) { jtoast(t('Nie ma czego cofnąć')); return; }
-  H().redo.push({ label: s0.label, L: clone(L) }); H().redoT = Date.now();
+  if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
+  if (s0.zapis && !validLayout(s0.L, TYPES)) { H().undo = []; updateUndoUI(); jtoast(t('Nie ma czego cofnąć')); return; } // written by a build whose layouts this one cannot read
+  H().redo.push({ label: s0.label, L: clone(L), ...krokZnaki(s0) }); H().redoT = Date.now();
   replaceL(s0.L);
   logEv(t('cofnięte: {0}', s0.label));
   jtoast(t('Cofnięte: {0}', s0.label));
@@ -39,12 +41,85 @@ function undo() {
 function redo() {
   const s0 = H().redo.pop();
   if (!s0) { jtoast(t('Nie ma czego ponowić')); return; }
-  H().undo.push({ label: s0.label, L: clone(L), t: Date.now() });
+  if (s0.zapis && !validLayout(s0.L, TYPES)) { H().redo = []; updateUndoUI(); jtoast(t('Nie ma czego ponowić')); return; }
+  H().undo.push({ label: s0.label, L: clone(L), t: Date.now(), ...krokZnaki(s0) });
   replaceL(s0.L);
   logEv(t('ponowione: {0}', s0.label));
   jtoast(t('Ponowione: {0}', s0.label));
 }
 function replaceL(nl) { space.L = L = nl; afterChange(); }
+const krokZnaki = s => ({ ...(s.okno ? { okno: s.okno } : {}), ...(s.start ? { start: s.start } : {}) }); // whose step it was goes with it both ways
+
+/* ---------- Ctrl+Z past a reload ----------
+   The owner's own example of a standard whose lack hurts (16 Nov, of a sketch where Ctrl+Z still took a move back after a reload). The steps go into this
+   card's session storage when the page leaves, never into the store with his layouts. At the next start they count only where the saved layout is, letter
+   for letter, the one they led to: another tab, his phone or an agent may have changed it meanwhile, and undoing over that would take back their move.
+   A tile carried on Start is only named here: its places live in the house, and the house takes them back (cofnijNaStarcie). */
+const KEY_COF = 'jaskinia:cofanie', COF_ZNAKOW = 1500000;
+const bezPatrzenia = L1 => bezOgladania({ spaces: [{ L: L1 }] }).spaces[0].L; // a window he only looks through is never kept (15-store.js)
+function cofanieTekst(uklady, historia, gosc) {
+  const z = {}, ma = uklady.filter(sp => historia[sp.id] && (historia[sp.id].undo.length || historia[sp.id].redo.length));
+  for (const sp of ma) {
+    const hh = historia[sp.id], teraz = JSON.stringify(bezPatrzenia(sp.L));
+    let miejsce = COF_ZNAKOW / ma.length;
+    // from the newest: a step that changed nothing but what is not kept is no step, and the oldest ones go first when there is no room
+    const wez = kroki => {
+      const out = []; let po = teraz;
+      for (const k of kroki.slice().reverse()) {
+        if (k.start) { if (!gosc) out.push({ label: k.label, t: k.t, start: k.start }); if (k.L) po = JSON.stringify(bezPatrzenia(k.L)); continue; }
+        const L1 = JSON.stringify(bezPatrzenia(k.L));
+        if (L1 === po) continue;
+        if ((miejsce -= L1.length) < 0) break;
+        out.push({ label: k.label, t: k.t, ...(k.okno ? { okno: k.okno } : {}), L: L1 }); po = L1;
+      }
+      return out.reverse();
+    };
+    const undo = wez(hh.undo), redo = wez(hh.redo).filter(k => k.L);
+    if (undo.length || redo.length) z[sp.id] = { teraz, undo, redo, redoT: hh.redoT };
+  }
+  return Object.keys(z).length ? JSON.stringify(z) : null;
+}
+/* zapisane: the store's text as this card finds it, before anything mends it. A step's own layout is checked when it is used (undo), because by then the
+   tools of the house have come and a window with one of them is known again */
+function cofanieZTekstu(tekst, zapisane) {
+  const out = {}; let z = null, st = null;
+  try { z = JSON.parse(tekst); st = JSON.parse(zapisane); } catch { return out; }
+  if (!z || typeof z !== 'object' || !st) return out;
+  for (const sp of arr(st.spaces)) {
+    const c = sp && Object.hasOwn(z, sp.id) ? z[sp.id] : null;
+    if (!c || JSON.stringify(sp.L) !== c.teraz) continue;
+    const wroc = kroki => arr(kroki).map(k => {
+      if (!k || typeof k.label !== 'string') return null;
+      if (k.start) return { label: k.label, t: +k.t || 0, start: k.start };
+      let L1; try { L1 = JSON.parse(k.L); } catch { return null; }
+      if (!L1 || !L1.tree || !L1.wins || typeof L1.wins !== 'object') return null;
+      // Start counts its own steps, and what they held went with the page: every layout here names the step it stands at now
+      for (const [id, w] of Object.entries(L1.wins)) if (w && w.type === 'przestrzen' && w.st) { const n = sp.L.wins[id]?.st?.krok; if (n === undefined) delete w.st.krok; else w.st.krok = n; }
+      return { label: k.label, t: +k.t || 0, ...(k.okno ? { okno: k.okno } : {}), zapis: true, L: L1 };
+    });
+    // one step that cannot be read cuts off what came before it: a gap would undo two moves under the name of one
+    const cale = kroki => kroki.slice(kroki.lastIndexOf(null) + 1);
+    out[sp.id] = { undo: cale(wroc(c.undo)), redo: cale(wroc(c.redo)), redoT: +c.redoT || 0 };
+  }
+  return out;
+}
+function cofanieZapisz() {
+  try { const tx = cofanieTekst(store.spaces, hist, miejsceJa !== true); if (tx) sessionStorage.setItem(KEY_COF, tx); else sessionStorage.removeItem(KEY_COF); } catch { try { sessionStorage.removeItem(KEY_COF); } catch { /* a page without a session starts with nothing to undo, as before */ } }
+}
+function cofanieWczytaj(zapisane) {
+  let tx = null; try { tx = sessionStorage.getItem(KEY_COF); } catch { tx = null; }
+  if (tx && zapisane) Object.assign(hist, cofanieZTekstu(tx, zapisane));
+}
+/* the place of a tile before the reload: Start asks the house for the version before (przestrzen/stan.mjs, cofnijWersje); one version may hold several moves */
+async function cofnijNaStarcie(s0) {
+  const hh = H(), inst = PRZ.get(s0.start)?.inst;
+  updateUndoUI();
+  if (!inst || !inst.cofnijZDomu) { if (hh.undo.length) undo(); else jtoast(t('Nie ma czego cofnąć')); return; } // that window is gone: the move before it is next
+  const w = await inst.cofnijZDomu();
+  if (w && w.ok) { for (let i = hh.undo.length - 1, n = (w.ruchow || 1) - 1; i >= 0 && n > 0; i--) if (hh.undo[i].start && !hh.undo[i].L) { hh.undo.splice(i, 1); n--; } }
+  else if (!w || w.powod === 'siec') hh.undo.push(s0); // the house did not answer: the step waits for the next try
+  updateUndoUI();
+}
 function afterChange() { closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
 function updateUndoUI() {
   // the arrows of the bar are Ctrl+Z: what goes is the later of a move of the windows and a step in the work under the hand (52f)
@@ -1153,7 +1228,7 @@ function panelNStart(id) {
   rt.pnBox = box; rt.pnIn = inner;
   const zapis = () => { const w = L.wins[id]; if (!w) return { st: {} }; const pp = ((w.st ||= {}).panele ||= {}); if (!pp.n) pp.n = { w: 320, zw: true }; return w; };
   const c = { get win() { return zapis(); }, save: () => { persist(); panelNRysuj(id); rt.bPn?.classList.toggle('on', panelNOtwarty(id)); }, onDispose: f => { rt.pnDispose = f; } };
-  rt.pn = panelOkna(c, { root: rt.el, panel: box, strona: 'r', klucz: 'n', min: 240, max: 560, dom: 320, klawisz: 'n', aktywny: () => panelNTu(id) });
+  rt.pn = panelOkna(c, { root: rt.el, panel: box, strona: 'r', klucz: 'n', nazwa: t('Karta projektu'), pole: () => ({ getBoundingClientRect: () => { const r = rt.el.getBoundingClientRect(), g = rt.head.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, top: g.bottom, height: r.bottom - g.bottom }; } }), min: 240, max: 560, dom: 320, klawisz: 'n', aktywny: () => panelNTu(id) });
   panelNRysuj(id);
 }
 function panelNOtwarty(id) { const w = L.wins[id]; return !!w && panelNTu(id) && !!w.st?.panele?.n && !w.st.panele.n.zw; }
@@ -1956,7 +2031,8 @@ function winMenu(id, anchor, at) {
       : { label: pelnyTel === id ? t('Wróć do układu') : t('Na cały ekran'), icon: pelnyTel === id ? 'restore' : 'max', act: () => toggleMax(id) },
     bokTu(id) ? { label: bokOkna(id) ? t('Schowaj panel przy oknie') : t('Panel przy oknie'), desc: bokTwarze(id).map(x => x.nazwa).join(' · '), icon: 'info', hint: 'N', act: () => { if (bokOkna(id)) bokZamknij(id); else bokPrzelacz(id); } } : null,
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
-    RT.get(id)?.pnT ? { label: RT.get(id).pnT.stan().zw ? t('Panel z lewej') : t('Schowaj panel z lewej'), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
+    RT.get(id)?.pnT ? { label: t(RT.get(id).pnT.stan().zw ? 'Pokaż panel: {0}' : 'Schowaj panel: {0}', RT.get(id).pnT.nazwa), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
+    ...[RT.get(id)?.pnT, panelNOtwarty(id) ? RT.get(id)?.pn : null].filter(p => p && p.naDruga && !p.stan().zw).map(p => ({ label: t('{0}: na drugą stronę', p.nazwa), desc: t('albo chwyć pasek panelu i przenieś'), icon: p.strona() === 'l' ? 'arrowR' : 'arrowL', act: () => p.naDruga() })),
     // his 15 Dec 23:28: „przesuwać zamykać, minimalizować, tak jak z oknami”; minimizing is the same sleep as carrying it off
     !phone && w.type !== 'wybor' ? { label: t('Zminimalizuj'), desc: t('zaśnie przy najbliższej krawędzi; guzik tam je przywróci'), icon: 'minim', disabled: allIds().length < 2, act: () => { const naCalym = L.max === id; if (naCalym) toggleMax(id); sleepW(id, null, null, naCalym); } } : null,
     !phone ? (fl ? { label: t('Wstaw z powrotem do układu'), icon: 'dock', act: () => dock(id) }
@@ -2800,7 +2876,9 @@ function firstHint() {
 function boot() {
   applyLook();
   buildChrome();
+  const zapisane = lsGet(KEY);
   store = loadStore();
+  cofanieWczytaj(zapisane);
   onForeign = takeForeign;
   if (dirty) persistNow(); // a first start or a repaired state is written at once: a second tab opened next reads the same windows
   addEventListener('storage', e => { // another tab of this Jaskinia (or another page at this address) wrote
@@ -2885,8 +2963,8 @@ function boot() {
     return true;
   };
   new ResizeObserver(() => apply()).observe(stage);
-  addEventListener('pagehide', persistNow);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) persistNow(); });
+  addEventListener('pagehide', () => { persistNow(); cofanieZapisz(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { persistNow(); cofanieZapisz(); } });
   apply();
   for (const id of allIds()) refreshWin(id);
   maybeAutoBackup();

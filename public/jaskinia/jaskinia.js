@@ -6955,8 +6955,8 @@ const EN = {
   'stały': 'solid', 'ciekły': 'liquid', 'szukaj': 'search', 'w budowie': 'under construction', 'Otwieraj Jaskinię tutaj': 'Open Jaskinia here', 'Jaskinia otwiera się tutaj': 'Jaskinia opens here',
   'sąsiad ustępuje': 'neighbour gives way', 'sąsiad stoi': 'neighbour stays', 'mozaika: osobno': 'mosaic: separate', 'mozaika: razem z miejscami': 'mosaic: with places',
   'przywróć moje': 'restore mine', 'Przestrzeń się wczytuje…': 'Loading the Space…', 'Wróć pod regułę': 'Back under the rule', 'Rozmiar znów z miary': 'Size from the measure again',
-  'Cofnięty ostatni ruch (zapis układu z {0})': 'Last move undone (layout saved at {0})', 'Cofnięty zapis układu z {0}: wróciło {1} ruchów naraz': 'Layout saved at {0} undone: {1} moves came back at once', 'Cofnięty poprzedni zapis układu (mógł mieć więcej niż jeden ruch)': 'Previous saved layout undone (it may have held more than one move)', 'Nie ma wcześniejszego zapisu układu w tej przeglądarce': 'There is no earlier saved layout in this browser',
-  'Cofnięty ostatni ruch (jeszcze niezapisany w domu)': 'Last move undone (not yet saved at home)', 'Cofnięto {0} niezapisanych ruchów naraz': '{0} unsaved moves undone at once', 'Cofnięto niezapisane ruchy': 'Unsaved moves undone',
+  'Cofnięty ostatni ruch (zapis układu z {0})': 'Last move undone (layout saved at {0})', 'Cofnięte naraz ruchy: {1} (zapis układu z {0})': 'Layout saved at {0} undone: {1} moves came back at once', 'Cofnięty poprzedni zapis układu (mógł mieć więcej niż jeden ruch)': 'Previous saved layout undone (it may have held more than one move)', 'Nie ma wcześniejszego zapisu układu w tej przeglądarce': 'There is no earlier saved layout in this browser',
+  'Cofnięty ostatni ruch (jeszcze niezapisany w domu)': 'Last move undone (not yet saved at home)', 'Cofnięte naraz ruchy: {0} (jeszcze niezapisane w domu)': '{0} unsaved moves undone at once', 'Cofnięto niezapisane ruchy': 'Unsaved moves undone',
   'Pokaż wszystko': 'Show all', 'Nadmuchaj od nowa z mojego układu': 'Inflate again from my layout', 'Ułóż od nowa według reguły': 'Arrange again by the rule', 'Zaznacz całą rodzinę': 'Select the whole family',
   'Motyw': 'Theme',
   'Jasność': 'Brightness',
@@ -7184,6 +7184,8 @@ const EN = {
   'Wróć do układu (Esc)': 'Back to the layout (Esc)',
   'Wróć do układu': 'Back to the layout',
   'Wejdź głębiej': 'Go deeper',
+  'Skład kart': 'Card composition', 'Pokaż panel: {0}': 'Show panel: {0}', 'Schowaj panel: {0}': 'Hide panel: {0}', '{0}: na drugą stronę': '{0}: to the other side', 'albo chwyć pasek panelu i przenieś': 'or take the panel’s bar and carry it',
+  'Chwyć i przenieś panel na drugą stronę okna': 'Take it and carry the panel to the other side of the window', 'Zamknij panel': 'Close the panel', 'Co pokazują karty: skład kart': 'What the cards show', 'Panel: skład kart i narzędzia': 'Panel: card composition and tools',
   'Wszystkie gry': 'All games',
   'Z powrotem do strony z grami': 'Back to the page with the games',
   'To okno nie dało się narysować: {0}': 'This window could not be drawn: {0}',
@@ -8492,7 +8494,11 @@ const EN = {
   'Dowolna rzecz z domu pod jednym linkiem: co mówi, kto ją zrobił, do czego prowadzi i co prowadzi do niej.': 'Any thing of the house under one link: what it says, who made it, what it leads to and what leads to it.',
   'narzędzie': 'tool', 'wersja gry': 'version of a game', 'zdolność domu': 'an ability of the house', 'drogowskaz': 'signpost', 'obszar domu': 'area of the house', 'mieszkaniec': 'resident', 'propozycja': 'proposal',
   'prośba': 'request', 'widok': 'view', 'rodzina projektów': 'family of projects', 'rodzaj rzeczy': 'kind of thing', 'punkt zapisu': 'save point', 'pokrętło': 'dial', 'ustawienie': 'setting', 'relacja': 'relation',
-  'zestaw ustawień': 'set of settings', 'chwila': 'moment', 'wiadomość': 'message', 'miara': 'measure',
+  'zestaw ustawień': 'set of settings', 'chwila': 'moment', 'wiadomość': 'message', 'miara': 'measure', 'kanał': 'channel',
+  'Odłóż kanał': 'Put channel away', 'Odłożono kanał #{0}.': 'Put channel #{0} away.', 'kanał odłożony: {0}': 'channel put away: {0}',
+  'Przywrócono kanał #{0}.': 'Restored channel #{0}.', 'Zmieniono kanał #{0}.': 'Updated channel #{0}.', 'Założono kanał #{0}.': 'Created channel #{0}.',
+  'Cofnięto zmianę w #{0}.': 'Undid change in #{0}.', 'Cofnięto zmianę przypięć w #{0}.': 'Undid pin change in #{0}.',
+  'Nie udało się cofnąć ({0}).': 'Could not undo ({0}).', 'Nie udało się przywrócić kanału ({0}).': 'Could not restore channel ({0}).',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -10098,7 +10104,7 @@ function renderWall(box, c) {
   // closed until he opens it, read from the live window every time (undo and the store replace the window's objects, so a
   // default written once into this drawing's copy was lost and the first T then „closed” an already closed panel)
   const cT = { get win() { const w = c.win, pp = ((w.st ||= {}).panele ||= {}); if (!pp.l) pp.l = { w: 270, zw: true }; return w; }, save: () => c.save(), onDispose: f => c.onDispose(f) };
-  const panelT = typeof panelOkna === 'function' ? panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', min: 220, max: 440, dom: 270, klawisz: 't' }) : null;
+  const panelT = typeof panelOkna === 'function' ? panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', nazwa: t('Skład kart'), min: 220, max: 440, dom: 270, klawisz: 't' }) : null;
   if (panelT) c.panelT?.(panelT); // the window's menu offers it too (50-shell.js)
 
   let W = 0, H = 0;
@@ -10945,7 +10951,7 @@ function renderWall(box, c) {
         it.hand ? { label: t('Rozmiar z miary'), desc: t('oddaj rozmiar mierze „{0}”', t(WALL_DRV.find(d => d[0] === st.size)?.[1] || '')), icon: 'reset', act: () => { c.commit(t('rozmiar karty {0} z miary', r.short), () => { const c0 = st.cards[r.name]; delete c0.w; delete c0.h; }); c.save(); paint(); } } : null,
         picked.size > 1 ? { label: t('Ramka wokół zaznaczonych'), icon: 'frame', act: () => addFrame() } : { label: t('Ramka wokół tej karty'), icon: 'frame', act: () => addFrame() },
         // on a part (the chart, the numbers…) its choice stands at the top; anywhere else on the card the left panel shows all
-        czesc ? null : { label: t('Co pokazują karty: panel z lewej'), icon: 'grid4', hint: 'T', act: () => { if (panelT && tBox.classList.contains('zw')) panelT.przelacz(); } },
+        czesc ? null : { label: t('Co pokazują karty: skład kart'), icon: 'grid4', hint: 'T', act: () => { if (panelT && tBox.classList.contains('zw')) panelT.przelacz(); } },
       ], at);
       return;
     }
@@ -11064,7 +11070,7 @@ function wallViewMenu(anchor, c) {
     { label: t('Powiązania (lekcje)'), desc: t('co przeszło z projektu do projektu'), checked: !!st.links, act: () => flip('links', st.links ? t('ukrycie powiązań') : t('pokazanie powiązań')) },
     { label: t('Sąsiad ustępuje'), desc: t('karta położona na innej odsuwa ją na najbliższe wolne miejsce'), checked: st.ustepuje !== false, act: () => { const v = st.ustepuje === false; c.commit(v ? t('sąsiad ustępuje') : t('sąsiad stoi'), () => { st.ustepuje = v; }); c.save(); } },
     { label: t('Mapka w rogu'), checked: st.mini !== false, act: () => flip('mini', st.mini !== false ? t('ukrycie mapki') : t('pokazanie mapki')) },
-    { label: t('Panel z lewej: skład kart i narzędzia'), icon: 'grid4', hint: 'T', act: () => api?.panelT() },
+    { label: t('Panel: skład kart i narzędzia'), icon: 'grid4', hint: 'T', act: () => api?.panelT() },
     { label: t('Co pokazują karty…'), icon: 'eye', desc: t('każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części karty robi to samo'), sub: b => openMenu(b, [
       { head: t('Co pokazują karty') },
       ...SKLAD.map(([k, name]) => ({ label: t(name), desc: t(SKLAD_STAN.find(x => x[0] === skl(st.sklad, k))[1]), sub: b2 => openMenu(b2, skladMenu(st.sklad, k, (k1, v) => api?.sklad(k1, v))) })),
@@ -11416,11 +11422,10 @@ const TYPES = {
       box.append(wrap);
       if (typeof panelOkna !== 'function') return;
       const cT = { get win() { const w = c.win, pp = ((w.st ||= {}).panele ||= {}); if (!pp.l) pp.l = { w: 280, zw: true }; return w; }, save: () => c.save(), onDispose: f => c.onDispose(f) };
-      const panelT = panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', min: 220, max: 420, dom: 280, klawisz: 't' });
+      const panelT = panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', nazwa: t('Filtry'), min: 220, max: 420, dom: 280, klawisz: 't' });
       const tools = sec.querySelector('.ktools'), chips = sec.querySelector('.kcounts');
       c.panelT?.(panelT); // the window's menu offers it too (50-shell.js)
       const domy = [chips, tools].filter(Boolean).map(el => [el, el.parentNode, el.nextSibling]);
-      const naglowek = h('h3', { class: 'wt-h', text: t('Filtry') });
       // moved as nodes, so the search keeps what is typed; the keyboard goes back where it was (second line Muse, 16 Dec:
       // the move lost the search field's focus; only the tools were checked, the counts alone never moved)
       const przenies = () => {
@@ -11428,8 +11433,8 @@ const TYPES = {
         wrap.classList.toggle('t-otwarty', otw);
         if (!pierwszy) return;
         const ae = document.activeElement, wrocic = ae && domy.some(d => d[0].contains(ae)) ? ae : null;
-        if (otw && pierwszy.parentNode !== tIn) tIn.append(naglowek, ...domy.map(d => d[0]));
-        else if (!otw && pierwszy.parentNode === tIn) { for (const [el, par, nx] of domy) par.insertBefore(el, nx && nx.parentNode === par ? nx : null); naglowek.remove(); }
+        if (otw && pierwszy.parentNode !== tIn) tIn.append(...domy.map(d => d[0])); // the panel's bar says „Filtry”
+        else if (!otw && pierwszy.parentNode === tIn) { for (const [el, par, nx] of domy) par.insertBefore(el, nx && nx.parentNode === par ? nx : null); }
         if (wrocic && document.activeElement !== wrocic) wrocic.focus({ preventScroll: true });
       };
       const moT = new MutationObserver(przenies);
@@ -12066,6 +12071,9 @@ try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () 
    (T lewy, N prawy, B dolny) zwija i rozwija. Szerokość i zwinięcie stoją w stanie okna (c.win.st.panele), więc wracają po
    przeładowaniu i jadą z układem. Rozmiar dostaje okno jako zmienną CSS na root: --pn-l, --pn-r, --pn-b (piksele), a układ
    okna sam decyduje, gdzie jej użyć (siatka: grid-template-columns:var(--pn-l,280px) 1fr; flex: flex:0 0 var(--pn-l)).
+   Panel z nazwą (o.nazwa) ma u góry pasek jak okno: krzyżyk zamyka, a pasek chwycony ręką przenosi panel na drugą stronę okna
+   (24 XII; jego „przesuwać zamykać, minimalizować, tak jak z oknami” było do tego dnia zrobione w połowie). Okno daje mu wtedy
+   styl dla obu stron: root nosi data-pn-<klucz>="l" albo "r", a szerokość stoi w --pn-l albo --pn-r, zależnie od strony.
    TYMCZASOWE (16 XII, stadko): klawisze bez mapy skrótów w Ustawieniach; wpis w TYMCZASOWE.md. */
 const PN_KLAWISZ = { l: 't', r: 'n', b: 'b' };
 const PN_UCHWYT = 20; // zwinięty panel: uchwyt 12 px plus 8 px odstępu od krawędzi okna, bo tam pływające okno ma swój uchwyt rozmiaru (.fh-w)
@@ -12084,6 +12092,12 @@ function pnStyl() {
 .pn.zw.pn-l>.pn-u{inset:0 0 0 8px}.pn.zw.pn-r>.pn-u{inset:0 8px 0 0}.pn.zw.pn-b>.pn-u{inset:0 0 8px 0}
 .pn.zw>.pn-u{width:auto;height:auto;cursor:pointer;background:var(--ground-2)}
 .pn.zw>.pn-u::after{opacity:1;background:var(--rule-2)}.pn.zw>.pn-u:hover::after{background:var(--hand)}
+.pn-h{position:relative;z-index:2;flex:none;display:flex;align-items:center;gap:2px;height:26px;box-sizing:border-box;padding:0 3px 0 12px;background:var(--plate);border-bottom:1px solid var(--rule);color:var(--ink-2);font-size:12px;font-weight:650;cursor:grab;user-select:none;touch-action:none}
+.pn-h b{flex:1;min-width:0;font-weight:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pn-h button{flex:none;display:grid;place-items:center;width:22px;height:20px;padding:0;border:0;border-radius:5px;background:none;color:var(--ink-3);cursor:pointer}
+.pn-h button:hover,.pn-h button:focus-visible{background:var(--plate-3);color:var(--ink)}
+.pn.niesiony{z-index:9;opacity:.94;pointer-events:none;box-shadow:0 18px 44px -12px rgb(0 0 0 / .55),0 0 0 1px var(--hand)}.pn.niesiony .pn-h{cursor:grabbing}
+.pn-cel{position:absolute;z-index:8;pointer-events:none;border-radius:6px;background:color-mix(in srgb,var(--hand) 16%,transparent);box-shadow:inset 0 0 0 2px var(--hand);transition:left .14s,width .14s}
 .pn.zw.pn-l>.pn-u::before,.pn.zw.pn-r>.pn-u::before{content:attr(data-k);position:absolute;top:8px;left:0;right:0;text-align:center;font-size:9px;color:var(--ink-3)}
 ` }));
 }
@@ -12092,18 +12106,28 @@ function pnStyl() {
    klawisz (nadpisanie T/N/B, null = bez klawisza). Zwraca { przelacz, ustaw, stan }. */
 function panelOkna(c, o) {
   pnStyl();
-  const s = o.strona || 'l', pion = s === 'b', root = o.root, panel = o.panel;
+  let s = o.strona || 'l'; const pion = s === 'b', root = o.root, panel = o.panel;
   const min = o.min ?? 160, max = o.max ?? 640, dom = o.dom ?? 280, klucz = o.klucz || s;
   const klaw = o.klawisz === undefined ? PN_KLAWISZ[s] : o.klawisz;
   const aktywny = o.aktywny || (() => true);
   const zapis = () => { const p = (c.win.st.panele ||= {}); return (p[klucz] ||= { w: dom, zw: false }); };
-  const naRoot = () => { const z = zapis(); root.style.setProperty('--pn-' + s, (z.zw ? PN_UCHWYT : clamp(Math.round(z.w), min, max)) + 'px'); panel.classList.toggle('zw', !!z.zw); };
+  const naRoot = () => {
+    const z = zapis();
+    if (o.nazwa) { // the side it stands on now: the one he carried it to, or the one it was made for
+      const n = z.str === 'l' || z.str === 'r' ? z.str : o.strona || 'l';
+      if (n !== s) { root.style.removeProperty('--pn-' + s); panel.classList.replace('pn-' + s, 'pn-' + n); s = n; }
+      root.setAttribute('data-pn-' + klucz, s);
+    }
+    root.style.setProperty('--pn-' + s, (z.zw ? PN_UCHWYT : clamp(Math.round(z.w), min, max)) + 'px'); panel.classList.toggle('zw', !!z.zw);
+  };
   const u = h('div', { class: 'pn-u', role: 'separator', 'aria-orientation': pion ? 'horizontal' : 'vertical', tabindex: '-1', 'data-k': klaw ? klaw.toUpperCase() : '',
     title: t('Ciągnij, żeby zmienić szerokość; dwuklik zwija i rozwija') + (klaw ? ' (' + klaw.toUpperCase() + ')' : '') });
   panel.classList.add('pn', 'pn-' + s);
   panel.append(u);
   const ustaw = (patch) => { Object.assign(zapis(), patch); naRoot(); c.save(); };
   const przelacz = () => ustaw({ zw: !zapis().zw });
+  const naDruga = () => { if (o.nazwa) ustaw({ str: s === 'l' ? 'r' : 'l' }); };
+  if (o.nazwa) panel.prepend(pnPasek({ nazwa: o.nazwa, klaw, okno: () => root.closest('.win') || root, pole: o.pole || (() => root), panel, aktywny, strona: () => s, szer: () => zapis().w, zamknij: przelacz, przenies: n => { if (n !== s) ustaw({ str: n }); } }));
   let ciag = null;
   u.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !aktywny()) return;
@@ -12140,12 +12164,48 @@ function panelOkna(c, o) {
   document.addEventListener('keydown', naKlawisz);
   c.onDispose(() => document.removeEventListener('keydown', naKlawisz));
   naRoot();
-  return { przelacz, ustaw, stan: zapis };
+  return { przelacz, ustaw, stan: zapis, naDruga: o.nazwa ? naDruga : null, nazwa: o.nazwa || '', strona: () => s };
+}
+/* the bar of a panel. Held and carried, the panel goes with the hand and the half of the window it would stand on lights up; let go
+   there, it stands there. Let go where it was, or Esc: nothing happened. */
+function pnPasek(o) {
+  const pasek = h('div', { class: 'pn-h', title: t('Chwyć i przenieś panel na drugą stronę okna') }, h('b', { text: o.nazwa }),
+    h('button', { type: 'button', title: t('Zamknij panel') + (o.klaw ? ' (' + o.klaw.toUpperCase() + ')' : ''), 'aria-label': t('Zamknij panel'), onclick: o.zamknij }, icon('close', 12)));
+  let n = null;
+  const puszcza = e => {
+    if (!n) return;
+    const n0 = n; n = null;
+    document.removeEventListener('keydown', esc, true);
+    try { pasek.releasePointerCapture(e.pointerId); } catch { /* already gone */ }
+    n0.cel?.remove(); o.panel.classList.remove('niesiony'); o.panel.style.transform = '';
+    if (n0.cel && e.type === 'pointerup') o.przenies(n0.dokad);
+  };
+  const esc = e => { if (e.key !== 'Escape' || !n) return; e.preventDefault(); e.stopPropagation(); puszcza({ type: 'esc', pointerId: n.id }); };
+  pasek.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('button') || !o.aktywny()) return;
+    e.preventDefault(); e.stopPropagation();
+    n = { id: e.pointerId, x: e.clientX, y: e.clientY, cel: null, dokad: o.strona() };
+    pasek.setPointerCapture(e.pointerId); document.addEventListener('keydown', esc, true);
+  });
+  pasek.addEventListener('pointermove', e => {
+    if (!n) return;
+    const dx = e.clientX - n.x, dy = e.clientY - n.y;
+    if (!n.cel) {
+      if (Math.hypot(dx, dy) < 6) return;
+      n.cel = h('div', { class: 'pn-cel' }); o.okno().append(n.cel); o.panel.classList.add('niesiony');
+    }
+    o.panel.style.transform = `translate(${dx}px, ${dy}px)`;
+    const w = o.okno().getBoundingClientRect(), p = o.pole().getBoundingClientRect(), sz = Math.min(o.szer(), p.width * 0.55);
+    n.dokad = e.clientX < p.left + p.width / 2 ? 'l' : 'r';
+    Object.assign(n.cel.style, { top: p.top - w.top + 'px', height: p.height + 'px', width: sz + 'px', left: (n.dokad === 'l' ? p.left : p.right - sz) - w.left + 'px' });
+  });
+  pasek.addEventListener('pointerup', puszcza); pasek.addEventListener('pointercancel', puszcza);
+  return pasek;
 }
 
 /* ---------- workspaces, windows and the hand that arranges them ---------- */
 let space = null, L = null;  // the workspace on screen and its layout
-const hist = {};             // workspace id -> {undo: [], redo: []} (this session only; copies cover the rest)
+const hist = {};             // workspace id -> {undo: [], redo: []} (this card's own; a reload keeps it: cofanieZapisz)
 const RT = new Map();        // window id -> runtime parts (element, header, body…)
 let root, bar, stage, tabsEl, tabsW, spaceBtn, undoBtn, redoBtn, selBox, statusEl, dropEl, compassEl, closedBox, lensEl, selStyle, dockEl, sheetEl, toastBox;
 let rects = { wins: {}, divs: [] };
@@ -12176,7 +12236,9 @@ function commit(label, fn) {
 function undo() {
   const s0 = H().undo.pop();
   if (!s0) { jtoast(t('Nie ma czego cofnąć')); return; }
-  H().redo.push({ label: s0.label, L: clone(L) }); H().redoT = Date.now();
+  if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
+  if (s0.zapis && !validLayout(s0.L, TYPES)) { H().undo = []; updateUndoUI(); jtoast(t('Nie ma czego cofnąć')); return; } // written by a build whose layouts this one cannot read
+  H().redo.push({ label: s0.label, L: clone(L), ...krokZnaki(s0) }); H().redoT = Date.now();
   replaceL(s0.L);
   logEv(t('cofnięte: {0}', s0.label));
   jtoast(t('Cofnięte: {0}', s0.label));
@@ -12184,12 +12246,85 @@ function undo() {
 function redo() {
   const s0 = H().redo.pop();
   if (!s0) { jtoast(t('Nie ma czego ponowić')); return; }
-  H().undo.push({ label: s0.label, L: clone(L), t: Date.now() });
+  if (s0.zapis && !validLayout(s0.L, TYPES)) { H().redo = []; updateUndoUI(); jtoast(t('Nie ma czego ponowić')); return; }
+  H().undo.push({ label: s0.label, L: clone(L), t: Date.now(), ...krokZnaki(s0) });
   replaceL(s0.L);
   logEv(t('ponowione: {0}', s0.label));
   jtoast(t('Ponowione: {0}', s0.label));
 }
 function replaceL(nl) { space.L = L = nl; afterChange(); }
+const krokZnaki = s => ({ ...(s.okno ? { okno: s.okno } : {}), ...(s.start ? { start: s.start } : {}) }); // whose step it was goes with it both ways
+
+/* ---------- Ctrl+Z past a reload ----------
+   The owner's own example of a standard whose lack hurts (16 Nov, of a sketch where Ctrl+Z still took a move back after a reload). The steps go into this
+   card's session storage when the page leaves, never into the store with his layouts. At the next start they count only where the saved layout is, letter
+   for letter, the one they led to: another tab, his phone or an agent may have changed it meanwhile, and undoing over that would take back their move.
+   A tile carried on Start is only named here: its places live in the house, and the house takes them back (cofnijNaStarcie). */
+const KEY_COF = 'jaskinia:cofanie', COF_ZNAKOW = 1500000;
+const bezPatrzenia = L1 => bezOgladania({ spaces: [{ L: L1 }] }).spaces[0].L; // a window he only looks through is never kept (15-store.js)
+function cofanieTekst(uklady, historia, gosc) {
+  const z = {}, ma = uklady.filter(sp => historia[sp.id] && (historia[sp.id].undo.length || historia[sp.id].redo.length));
+  for (const sp of ma) {
+    const hh = historia[sp.id], teraz = JSON.stringify(bezPatrzenia(sp.L));
+    let miejsce = COF_ZNAKOW / ma.length;
+    // from the newest: a step that changed nothing but what is not kept is no step, and the oldest ones go first when there is no room
+    const wez = kroki => {
+      const out = []; let po = teraz;
+      for (const k of kroki.slice().reverse()) {
+        if (k.start) { if (!gosc) out.push({ label: k.label, t: k.t, start: k.start }); if (k.L) po = JSON.stringify(bezPatrzenia(k.L)); continue; }
+        const L1 = JSON.stringify(bezPatrzenia(k.L));
+        if (L1 === po) continue;
+        if ((miejsce -= L1.length) < 0) break;
+        out.push({ label: k.label, t: k.t, ...(k.okno ? { okno: k.okno } : {}), L: L1 }); po = L1;
+      }
+      return out.reverse();
+    };
+    const undo = wez(hh.undo), redo = wez(hh.redo).filter(k => k.L);
+    if (undo.length || redo.length) z[sp.id] = { teraz, undo, redo, redoT: hh.redoT };
+  }
+  return Object.keys(z).length ? JSON.stringify(z) : null;
+}
+/* zapisane: the store's text as this card finds it, before anything mends it. A step's own layout is checked when it is used (undo), because by then the
+   tools of the house have come and a window with one of them is known again */
+function cofanieZTekstu(tekst, zapisane) {
+  const out = {}; let z = null, st = null;
+  try { z = JSON.parse(tekst); st = JSON.parse(zapisane); } catch { return out; }
+  if (!z || typeof z !== 'object' || !st) return out;
+  for (const sp of arr(st.spaces)) {
+    const c = sp && Object.hasOwn(z, sp.id) ? z[sp.id] : null;
+    if (!c || JSON.stringify(sp.L) !== c.teraz) continue;
+    const wroc = kroki => arr(kroki).map(k => {
+      if (!k || typeof k.label !== 'string') return null;
+      if (k.start) return { label: k.label, t: +k.t || 0, start: k.start };
+      let L1; try { L1 = JSON.parse(k.L); } catch { return null; }
+      if (!L1 || !L1.tree || !L1.wins || typeof L1.wins !== 'object') return null;
+      // Start counts its own steps, and what they held went with the page: every layout here names the step it stands at now
+      for (const [id, w] of Object.entries(L1.wins)) if (w && w.type === 'przestrzen' && w.st) { const n = sp.L.wins[id]?.st?.krok; if (n === undefined) delete w.st.krok; else w.st.krok = n; }
+      return { label: k.label, t: +k.t || 0, ...(k.okno ? { okno: k.okno } : {}), zapis: true, L: L1 };
+    });
+    // one step that cannot be read cuts off what came before it: a gap would undo two moves under the name of one
+    const cale = kroki => kroki.slice(kroki.lastIndexOf(null) + 1);
+    out[sp.id] = { undo: cale(wroc(c.undo)), redo: cale(wroc(c.redo)), redoT: +c.redoT || 0 };
+  }
+  return out;
+}
+function cofanieZapisz() {
+  try { const tx = cofanieTekst(store.spaces, hist, miejsceJa !== true); if (tx) sessionStorage.setItem(KEY_COF, tx); else sessionStorage.removeItem(KEY_COF); } catch { try { sessionStorage.removeItem(KEY_COF); } catch { /* a page without a session starts with nothing to undo, as before */ } }
+}
+function cofanieWczytaj(zapisane) {
+  let tx = null; try { tx = sessionStorage.getItem(KEY_COF); } catch { tx = null; }
+  if (tx && zapisane) Object.assign(hist, cofanieZTekstu(tx, zapisane));
+}
+/* the place of a tile before the reload: Start asks the house for the version before (przestrzen/stan.mjs, cofnijWersje); one version may hold several moves */
+async function cofnijNaStarcie(s0) {
+  const hh = H(), inst = PRZ.get(s0.start)?.inst;
+  updateUndoUI();
+  if (!inst || !inst.cofnijZDomu) { if (hh.undo.length) undo(); else jtoast(t('Nie ma czego cofnąć')); return; } // that window is gone: the move before it is next
+  const w = await inst.cofnijZDomu();
+  if (w && w.ok) { for (let i = hh.undo.length - 1, n = (w.ruchow || 1) - 1; i >= 0 && n > 0; i--) if (hh.undo[i].start && !hh.undo[i].L) { hh.undo.splice(i, 1); n--; } }
+  else if (!w || w.powod === 'siec') hh.undo.push(s0); // the house did not answer: the step waits for the next try
+  updateUndoUI();
+}
 function afterChange() { closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
 function updateUndoUI() {
   // the arrows of the bar are Ctrl+Z: what goes is the later of a move of the windows and a step in the work under the hand (52f)
@@ -13298,7 +13433,7 @@ function panelNStart(id) {
   rt.pnBox = box; rt.pnIn = inner;
   const zapis = () => { const w = L.wins[id]; if (!w) return { st: {} }; const pp = ((w.st ||= {}).panele ||= {}); if (!pp.n) pp.n = { w: 320, zw: true }; return w; };
   const c = { get win() { return zapis(); }, save: () => { persist(); panelNRysuj(id); rt.bPn?.classList.toggle('on', panelNOtwarty(id)); }, onDispose: f => { rt.pnDispose = f; } };
-  rt.pn = panelOkna(c, { root: rt.el, panel: box, strona: 'r', klucz: 'n', min: 240, max: 560, dom: 320, klawisz: 'n', aktywny: () => panelNTu(id) });
+  rt.pn = panelOkna(c, { root: rt.el, panel: box, strona: 'r', klucz: 'n', nazwa: t('Karta projektu'), pole: () => ({ getBoundingClientRect: () => { const r = rt.el.getBoundingClientRect(), g = rt.head.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, top: g.bottom, height: r.bottom - g.bottom }; } }), min: 240, max: 560, dom: 320, klawisz: 'n', aktywny: () => panelNTu(id) });
   panelNRysuj(id);
 }
 function panelNOtwarty(id) { const w = L.wins[id]; return !!w && panelNTu(id) && !!w.st?.panele?.n && !w.st.panele.n.zw; }
@@ -14101,7 +14236,8 @@ function winMenu(id, anchor, at) {
       : { label: pelnyTel === id ? t('Wróć do układu') : t('Na cały ekran'), icon: pelnyTel === id ? 'restore' : 'max', act: () => toggleMax(id) },
     bokTu(id) ? { label: bokOkna(id) ? t('Schowaj panel przy oknie') : t('Panel przy oknie'), desc: bokTwarze(id).map(x => x.nazwa).join(' · '), icon: 'info', hint: 'N', act: () => { if (bokOkna(id)) bokZamknij(id); else bokPrzelacz(id); } } : null,
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
-    RT.get(id)?.pnT ? { label: RT.get(id).pnT.stan().zw ? t('Panel z lewej') : t('Schowaj panel z lewej'), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
+    RT.get(id)?.pnT ? { label: t(RT.get(id).pnT.stan().zw ? 'Pokaż panel: {0}' : 'Schowaj panel: {0}', RT.get(id).pnT.nazwa), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
+    ...[RT.get(id)?.pnT, panelNOtwarty(id) ? RT.get(id)?.pn : null].filter(p => p && p.naDruga && !p.stan().zw).map(p => ({ label: t('{0}: na drugą stronę', p.nazwa), desc: t('albo chwyć pasek panelu i przenieś'), icon: p.strona() === 'l' ? 'arrowR' : 'arrowL', act: () => p.naDruga() })),
     // his 15 Dec 23:28: „przesuwać zamykać, minimalizować, tak jak z oknami”; minimizing is the same sleep as carrying it off
     !phone && w.type !== 'wybor' ? { label: t('Zminimalizuj'), desc: t('zaśnie przy najbliższej krawędzi; guzik tam je przywróci'), icon: 'minim', disabled: allIds().length < 2, act: () => { const naCalym = L.max === id; if (naCalym) toggleMax(id); sleepW(id, null, null, naCalym); } } : null,
     !phone ? (fl ? { label: t('Wstaw z powrotem do układu'), icon: 'dock', act: () => dock(id) }
@@ -14945,7 +15081,9 @@ function firstHint() {
 function boot() {
   applyLook();
   buildChrome();
+  const zapisane = lsGet(KEY);
   store = loadStore();
+  cofanieWczytaj(zapisane);
   onForeign = takeForeign;
   if (dirty) persistNow(); // a first start or a repaired state is written at once: a second tab opened next reads the same windows
   addEventListener('storage', e => { // another tab of this Jaskinia (or another page at this address) wrote
@@ -15030,8 +15168,8 @@ function boot() {
     return true;
   };
   new ResizeObserver(() => apply()).observe(stage);
-  addEventListener('pagehide', persistNow);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) persistNow(); });
+  addEventListener('pagehide', () => { persistNow(); cofanieZapisz(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { persistNow(); cofanieZapisz(); } });
   apply();
   for (const id of allIds()) refreshWin(id);
   maybeAutoBackup();
@@ -19514,7 +19652,7 @@ function renderPrzestrzen(box, c) {
     const powloka = {
       t: (s, ...a) => t(s, ...a), widokId: zp.bezDomu ? null : zp.widok, bezDomu: zp.bezDomu, mozeStart: true,
       st: () => c.win.st, zapiszOko: patch => { Object.assign(c.win.st, patch); c.save(); },
-      krok: (label, n) => c.commit(label, () => { c.win.st.krok = n; }),
+      krok: (label, n) => { if (c.commit(label, () => { c.win.st.krok = n; })) H().undo[H().undo.length - 1].start = id; }, // after a reload the house takes this one back (50-shell.js)
       widok: () => c.view(), ustawWidok: v => c.setView(v), dane: przDane,
       zaznacz: n => c.select(n), karta: n => { c.select(n); c.openType('karta', { free: true, lens: true }); },
       otworz: typ => c.openType(typ, { free: true }),
@@ -20598,10 +20736,11 @@ Object.assign(TYPES, {
    browser) and the line under the field says why. */
 ICONS.t_rozmowa = 'M2.5 3h8.5v6H6l-2.5 2.2V9h-1z M11 5.5h2.5v6h-1v2l-2.3-2H7v-2';
 const RZ_SPIS = '/api/srodowisko/spis?rodzaj=slowo/1&ile=1000';
+const RZ_KANALY = '/api/srodowisko/kanaly';
 const RZ_UCZ = '/api/srodowisko/spis?rodzaj=uczestnik/1&pola=id,cechy.imie,cechy.rola,cechy.moze_budzic&ile=100';
 const RZ_CO_ILE = 120e3, RZ_DLUGIE = 700, RZ_NAZWY_NA_RAZ = 40;
 const KEY_RZ_WIDZ = 'jaskinia:rozmowa:przeczytane', KEY_RZ_SZKIC = 'jaskinia:rozmowa:szkice', KEY_RZ_NAZWY = 'jaskinia:rozmowa:nazwy', KEY_RZ_CICHO = 'jaskinia:rozmowa:cicho';
-const RZ = { slowa: new Map(), akt: 0, t: 0, wait: null, ucz: null, uczWait: null, blad: null, rysuj: new Set(), nazwy: null, pytane: new Set(), wlasne: new Map(), puste: new Map() };
+const RZ = { slowa: new Map(), doczytane: new Map(), kanaly: new Map(), wszyscy: null, kanalyT: 0, kanalyWait: null, strony: new Map(), akt: 0, t: 0, wait: null, ucz: null, uczWait: null, blad: null, rysuj: new Set(), nazwy: null, pytane: new Set(), wlasne: new Map(), puste: new Map() };
 const rzJson = (k, d) => { try { const v = JSON.parse(lsGet(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch { return d; } };
 const rzGet = (p, naglowki) => fetch(new URL(p, location.href).href, { headers: { accept: 'application/json', ...naglowki }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
   .then(async r => ({ status: r.status, d: await r.json().catch(() => null) }));
@@ -20618,7 +20757,13 @@ function rzCzytaj(force) {
   RZ.wait = rzGet(RZ_SPIS).then(({ status, d }) => {
     if (!d || !Array.isArray(d.rzeczy)) { RZ.blad = t('Dom nie oddał słów ({0}).', status); return RZ.slowa; }
     RZ.blad = null;
-    RZ.slowa = new Map(d.rzeczy.filter(s => s && typeof s.id === 'string' && s.cechy && typeof s.cechy.tresc === 'string' && !s.odlozone).map(s => [s.id, s]));
+    const swieze = d.rzeczy.filter(s => s && typeof s.id === 'string' && s.cechy && typeof s.cechy.tresc === 'string' && !s.odlozone);
+    RZ.slowa = new Map(swieze.map(s => [s.id, s]));
+    if (RZ.doczytane && d.wszystko === false && swieze.length) {
+      let prog = swieze[0].utworzono;
+      for (const s of swieze) if (s.utworzono < prog) prog = s.utworzono;
+      for (const [id, s] of RZ.doczytane) if (!RZ.slowa.has(id) && s.utworzono <= prog) RZ.slowa.set(id, s);
+    }
     if (Number.isInteger(d.akt)) RZ.akt = d.akt;
     RZ.t = Date.now();
     guestsPoSlowach([...RZ.slowa.values()]); // a word beside a running tool often brings its new version (52-przyrzady.js)
@@ -20628,6 +20773,56 @@ function rzCzytaj(force) {
   return RZ.wait;
 }
 /* who is who: the owner and the agents by their role in the house (about 15 rows, once per page) */
+function rzCzytajKanaly(force) {
+  if (!hasMiejsce()) return Promise.resolve(null);
+  if (RZ.kanalyWait) return RZ.kanalyWait;
+  const wiek = force === true ? 0 : typeof force === 'number' ? force : RZ_CO_ILE;
+  if (RZ.kanalyT && Date.now() - RZ.kanalyT < wiek) return Promise.resolve(RZ.kanaly);
+  RZ.kanalyWait = rzGet(RZ_KANALY).then(({ d }) => {
+    if (d && Array.isArray(d.kanaly)) {
+      const nowe = new Map(d.kanaly.filter(k => k && typeof k.id === 'string').map(k => [k.id, k]));
+      for (const id of RZ.kanaly.keys()) if (!nowe.has(id)) { RZ.strony.delete(id); RZ.puste.delete(id); }
+      RZ.kanaly = nowe;
+      RZ.wszyscy = d.wszyscy && typeof d.wszyscy === 'object' ? d.wszyscy : RZ.wszyscy;
+      RZ.kanalyT = Date.now();
+    }
+    return RZ.kanaly;
+  }).catch(() => RZ.kanaly).finally(() => { RZ.kanalyWait = null; rzRysuj(); });
+  return RZ.kanalyWait;
+}
+function rzCzytajKanal(id, { starsze = false } = {}) {
+  if (!hasMiejsce() || !/^[0-9a-z]{26}$/.test(String(id || ''))) return Promise.resolve(null);
+  const st = RZ.strony.get(id) || { wiecej: false, starszeOd: null, przypiete: [], ladowanie: false, wczytane: false };
+  if (st.ladowanie) return Promise.resolve(st);
+  if (starsze && (!st.wiecej || !st.starszeOd)) return Promise.resolve(st);
+  st.ladowanie = true;
+  RZ.strony.set(id, st);
+  const qs = 'id=' + encodeURIComponent(id) + '&ile=50' + (starsze && st.starszeOd ? '&starsze_od=' + encodeURIComponent(st.starszeOd) : '');
+  return rzGet('/api/srodowisko/kanal?' + qs).then(({ d }) => {
+    if (!d || d.ok !== true) return st;
+    const dopisz = (lista) => {
+      for (const s of lista || []) if (s && typeof s.id === 'string' && s.cechy && typeof s.cechy.tresc === 'string' && !s.odlozone) {
+        RZ.slowa.set(s.id, s);
+        RZ.doczytane.set(s.id, s);
+        if (RZ.doczytane.size > 4000) RZ.doczytane.delete(RZ.doczytane.keys().next().value);
+      }
+    };
+    dopisz(d.slowa);
+    dopisz(d.reakcje);
+    if (Array.isArray(d.przypiete)) {
+      dopisz(d.przypiete);
+      st.przypiete = d.przypiete;
+    }
+    st.wiecej = !!d.wiecej;
+    st.starszeOd = d.dalej && typeof d.dalej.starsze_od === 'string' ? d.dalej.starsze_od : null;
+    st.wczytane = true;
+    if (d.cel && d.cel.rodzaj === 'kanal/1' && RZ.kanaly.has(id)) {
+      const k0 = RZ.kanaly.get(id);
+      RZ.kanaly.set(id, { ...k0, wersja: d.cel.wersja, nazwa: d.cel.cechy.nazwa || k0.nazwa, kategoria: d.cel.cechy.kategoria || '', opis: d.cel.cechy.opis || '', kolejnosc: d.cel.cechy.kolejnosc, stare_nazwy: d.cel.cechy.stare_nazwy || [], przypiete: (d.przypiete || []).map(x => x.id) });
+    }
+    return st;
+  }).catch(() => st).finally(() => { st.ladowanie = false; rzRysuj(); });
+}
 function rzUczestnicy() {
   if (RZ.ucz || RZ.uczWait || !hasMiejsce()) return;
   RZ.uczWait = rzGet(RZ_UCZ).then(({ d }) => {
@@ -20656,8 +20851,10 @@ function rzAwatar(a, size = 32) {
   const hue = rzBarwa(a.ja ? 'jozz' : a.imie);
   return h('span', { class: 'rz-av' + (a.ja ? ' ja' : ''), style: `--rz-h:${hue};width:${size}px;height:${size}px`, title: a.pelne, 'aria-hidden': 'true', text: rzZnak(a.imie) });
 }
-/* what a conversation is about: a project, an agent's tool, an area, or another thing of the house */
+/* what a conversation is about: a channel (kanal/1), a project, an agent's tool, an area, or another thing of the house */
 function rzNazwa(id) {
+  const kan = RZ.kanaly && RZ.kanaly.get(id);
+  if (kan) return { co: 'kanał', nazwa: kan.nazwa, kanal: kan };
   const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
   const repo = Object.keys(ids).find(n => ids[n] === id);
   if (repo && R[repo]) return { co: 'projekt', nazwa: R[repo].short || R[repo].name, repo };
@@ -20764,14 +20961,45 @@ function rzPoScrollu(st, { top, height, clientHeight, czekaNaKlatke }) {
   return st.przyDole;
 }
 /* </rozmowa-przewijanie> */
+/* <rozmowa-kanaly> (worker/rozmowa-watki.test.mjs runs this part by itself)
+   Discord/forum channel grouping: kanal/1 conversations grouped by category (uncategorized first, then categories
+   alphabetically; inside each category by kolejnosc ascending, then nazwa). */
+function rzGrupujKanaly(watki) {
+  const por = (a, b) => String(a || '').localeCompare(String(b || ''), 'pl', { sensitivity: 'base' });
+  const kol = (w) => (w.kanal && typeof w.kanal.kolejnosc === 'number' && Number.isFinite(w.kanal.kolejnosc) ? w.kanal.kolejnosc : Number.POSITIVE_INFINITY);
+  const posort = [...watki].filter(w => w && w.kanal).sort((a, b) => {
+    const ka = String(a.kanal.kategoria || '').trim(), kb = String(b.kanal.kategoria || '').trim();
+    if (ka !== kb) { if (!ka) return -1; if (!kb) return 1; const c = por(ka, kb); if (c) return c; }
+    const kc = kol(a) - kol(b);
+    if (kc) return kc;
+    return por(a.kanal.nazwa, b.kanal.nazwa) || (a.k < b.k ? -1 : 1);
+  });
+  const grupy = [];
+  for (const w of posort) {
+    const kat = String(w.kanal.kategoria || '').trim();
+    const ost = grupy[grupy.length - 1];
+    if (ost && ost.kategoria === kat) ost.kanaly.push(w);
+    else grupy.push({ kategoria: kat, kanaly: [w] });
+  }
+  return grupy;
+}
+function rzMaStarsze({ strSt, ileKanalu, mamy }) {
+  if (!strSt || !strSt.wiecej || !strSt.starszeOd) return false;
+  if (Number.isInteger(ileKanalu) && ileKanalu >= 0 && mamy >= ileKanalu) return false;
+  return true;
+}
+/* </rozmowa-kanaly> */
 const rzWszyscyId = () => ((D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}).Jaskinia || null;
 const rzCicho = () => rzJson(KEY_RZ_CICHO, {});
 function rzWatki() {
-  const dom = rzWszyscyId(), watki = rzZloz(RZ.slowa.values(), dom, RZ.puste.values()), przeczytane = rzJson(KEY_RZ_WIDZ, {}), cicho = rzCicho();
+  const dom = rzWszyscyId();
+  const pusteZKan = [...RZ.puste.values(), ...[...RZ.kanaly.values()].map(k => ({ k: k.id, dotyczy: [k.id] }))];
+  const watki = rzZloz(RZ.slowa.values(), dom, pusteZKan), przeczytane = rzJson(KEY_RZ_WIDZ, {}), cicho = rzCicho();
   for (const w of watki) {
+    w.kanal = RZ.kanaly.get(w.k) || null;
     w.ost = w.slowa[w.slowa.length - 1] || null;
     const rz = w.dotyczy.length ? rzNazwa(w.dotyczy[0]) : null;
-    w.nazwa = w.tytul ? { co: 'wątek', nazwa: w.tytul, przy: rz ? rz.nazwa : null } : w.k === dom ? { co: 'wszyscy', nazwa: t('Wszyscy'), repo: 'Jaskinia' } : w.dotyczy.length > 1 ? rzNazwaWielu(w.dotyczy) : rzNazwa(w.k);
+    w.nazwa = w.tytul ? { co: 'wątek', nazwa: w.tytul, przy: rz ? rz.nazwa : null } : w.k === dom ? { co: 'wszyscy', nazwa: t('Wszyscy'), repo: 'Jaskinia' } : w.kanal ? { co: 'kanał', nazwa: w.kanal.nazwa, kanal: w.kanal } : w.dotyczy.length > 1 ? rzNazwaWielu(w.dotyczy) : rzNazwa(w.k);
     w.wszyscy = w.k === dom;
     w.cicho = !w.wszyscy && !!cicho[w.k];
     w.nowe = w.cicho ? 0 : w.slowa.filter(s => s.utworzono > (przeczytane[w.k] || '') && !rzAutor(s).ja).length;
@@ -20818,7 +21046,23 @@ function rzStyl() {
 .rz{display:grid;grid-template-columns:var(--pn-l,minmax(240px,320px)) minmax(0,1fr);height:100%;min-height:0;font-size:14px;color:var(--ink)}
 .rz.waski{grid-template-columns:minmax(0,1fr)}.rz.waski .pn-u{display:none}.rz.waski .pn.zw>:not(.pn-u){display:revert!important}.rz.waski.otwarty .rz-l{display:none}.rz.waski:not(.otwarty) .rz-w{display:none}
 .rz-l{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule);background:var(--ground-2)}.rz.waski .rz-l{border-right:0}
-.rz-sz{margin:10px;padding:7px 12px;border-radius:999px;border:1px solid var(--rule-2);background:var(--plate);color:var(--ink);font:inherit;font-size:13px}
+.rz-l-gor{display:flex;gap:6px;align-items:center;padding:10px 10px 6px}
+.rz-sz{flex:1;min-width:0;margin:0;padding:7px 12px;border-radius:999px;border:1px solid var(--rule-2);background:var(--plate);color:var(--ink);font:inherit;font-size:13px}
+.rz-nowy-k{all:unset;flex:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:999px;border:1px solid var(--rule-2);background:var(--plate);color:var(--ink-2);font:700 12px var(--font-display);white-space:nowrap}
+.rz-nowy-k:hover,.rz-nowy-k:focus-visible{color:var(--ink);border-color:var(--hand);outline:none}
+.rz-hash{width:28px;height:28px;border-radius:8px;background:var(--plate-2);color:var(--hand);font:800 15px var(--font-display)}
+.rz-k-opis{font-size:12px;color:var(--ink-3);max-width:46ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rz-przyp-bar{border-bottom:1px solid var(--rule);background:color-mix(in srgb,var(--hand) 6%,var(--ground-2));padding:6px 16px;font-size:12.5px}
+.rz-przyp-bar summary{cursor:pointer;font-weight:700;color:var(--ink-2);user-select:none}
+.rz-przyp-lista{display:grid;gap:6px;margin-top:6px}
+.rz-przyp-poz{display:flex;gap:8px;align-items:baseline;background:var(--plate);border:1px solid var(--rule);border-radius:8px;padding:6px 10px}
+.rz-przyp-skok{all:unset;cursor:pointer;flex:1;min-width:0;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rz-przyp-skok:hover{color:var(--link)}
+.rz-przyp-odp{all:unset;cursor:pointer;flex:none;font-size:11.5px;color:var(--ink-3);padding:1px 6px;border-radius:6px}
+.rz-przyp-odp:hover{color:var(--ink);background:var(--plate-2)}
+.rz-starsze{all:unset;cursor:pointer;display:block;margin:8px auto 12px;padding:6px 14px;border-radius:999px;border:1px solid var(--rule-2);background:var(--plate);color:var(--ink-2);font:700 12.5px var(--font-display);text-align:center}
+.rz-starsze:hover,.rz-starsze:focus-visible{color:var(--ink);border-color:var(--hand)}
+.rz-starsze[disabled]{opacity:.55;cursor:default}
 .rz-sz:focus-visible,.rz-r:focus-visible,.rz-in:focus-visible{outline:2px solid var(--hand);outline-offset:1px}
 .rz-lista{overflow:auto;min-height:0;flex:1;padding:0 6px 8px}
 .rz-g{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);padding:10px 8px 4px}
@@ -20892,9 +21136,10 @@ function renderRozmowa(box, c) {
   const st = c.win.st;
   const root = h('div', { class: 'rz' });
   const szukaj = h('input', { class: 'rz-sz', type: 'search', placeholder: t('Szukaj w rozmowach'), 'aria-label': t('Szukaj w rozmowach'), value: st.szukaj || '' });
+  const nowyKanalBtn = h('button', { class: 'rz-nowy-k', type: 'button', hidden: !miejsceJa, title: t('Nowy kanał rozmowy (z kategorią i przypięciami)'), onclick: e => kanalDialog(e.currentTarget, null) }, icon('plus', 12), h('span', { text: t('Kanał') }));
   const lista = h('div', { class: 'rz-lista', role: 'list' });
   const watek = h('section', { class: 'rz-w', 'aria-label': t('Wątek') });
-  root.append(h('div', { class: 'rz-l' }, szukaj, lista), watek);
+  root.append(h('div', { class: 'rz-l' }, h('div', { class: 'rz-l-gor' }, szukaj, nowyKanalBtn), lista), watek);
   box.append(root);
   if (!c.przy) panelOkna(c, { root, panel: root.firstChild, strona: 'l', min: 200, max: 560, dom: 300, aktywny: () => !root.classList.contains('waski') }); // lista rozmów: szerokość ręką, T zwija (48-panele.js)
   // c.przy: this is the chat under a window (55e-czat.js): one conversation, about the thing in that window, no list
@@ -20902,6 +21147,7 @@ function renderRozmowa(box, c) {
   if (jeden) root.classList.add('jeden', 'waski', 'otwarty');
   let odp = null;                 // the word being answered
   const rozwiniete = new Set();   // long words unfolded in this window (not saved: a fold is cheap to open again)
+  const otwartePrzyp = new Set(); // channels whose pinned bar is open in this window
   const przew = rzStanPrzewijania();
   const stan = { pisze: false, komunikat: null, przewin: true, tok: null, raf1: 0, raf2: 0, programowy: false };
   const anulujPrzewin = () => { if (stan.raf1) { cancelAnimationFrame(stan.raf1); stan.raf1 = 0; } if (stan.raf2) { cancelAnimationFrame(stan.raf2); stan.raf2 = 0; } };
@@ -20955,7 +21201,7 @@ function renderRozmowa(box, c) {
   const zapiszSzkic = (k, v) => { const s = szkice(); if (v) s[k] = v; else delete s[k]; lsSet(KEY_RZ_SZKIC, JSON.stringify(s)); };
   const przypiete = () => obj(c.win.st.przypiete);
   const ustaw = (patch) => { Object.assign(c.win.st, patch); c.save(); };
-  const otworz = (k) => { RZ.cel = null; odp = null; stan.komunikat = null; stan.przewin = true; przew.przyDole = true; przew.nowe = 0; ustaw({ watek: k }); rysuj(); oznaczPrzeczytane(k); requestAnimationFrame(() => watek.querySelector('.rz-in')?.focus({ preventScroll: true })); };
+  const otworz = (k) => { RZ.cel = null; odp = null; stan.komunikat = null; stan.przewin = true; przew.przyDole = true; przew.nowe = 0; ustaw({ watek: k }); rysuj(); oznaczPrzeczytane(k); if (/^[0-9a-z]{26}$/.test(String(k || ''))) rzCzytajKanal(k); requestAnimationFrame(() => watek.querySelector('.rz-in')?.focus({ preventScroll: true })); };
   const oznaczPrzeczytane = (k) => { const w = rzWatki().find(x => x.k === k); if (!w || !w.ost) return; const p = rzJson(KEY_RZ_WIDZ, {}); if ((p[k] || '') < w.ost.utworzono) { p[k] = w.ost.utworzono; lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); } };
   const nazwaW = (w) => (w.nazwa ? w.nazwa.nazwa : t('rzecz {0}', w.k.slice(0, 6)));
   const doRzeczy = (w) => {
@@ -20970,15 +21216,156 @@ function renderRozmowa(box, c) {
     const tekst = () => watek.querySelector('.rz-in')?.value || '';
     const idz = (k) => { const x = tekst(); if (x.trim()) { zapiszSzkic(k, x); zapiszSzkic(w.k, ''); } otworz(k); };
     const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, dom = rzWszyscyId(), sel = store && store.sel && ids[store.sel];
-    const inne = rzWatki().filter(x => x.k !== w.k && x.k !== 'bez' && !x.wszyscy && x.ost).sort((x, y) => (x.ost.utworzono < y.ost.utworzono ? 1 : -1)).slice(0, 8);
+    const kan = [...RZ.kanaly.values()].filter(x => x.id !== w.k).slice(0, 8);
+    const inne = rzWatki().filter(x => x.k !== w.k && x.k !== 'bez' && !x.wszyscy && !x.kanal && x.ost).sort((x, y) => (x.ost.utworzono < y.ost.utworzono ? 1 : -1)).slice(0, 8);
     openMenu(anchor, [
       { head: t('Gdzie ma leżeć Twoje słowo') },
       dom && w.k !== dom ? { label: t('Wszyscy'), desc: t('do nas wszystkich, o niczym konkretnym'), icon: 't_rozmowa', act: () => idz(dom) } : null,
+      ...kan.map(x => ({ label: '# ' + x.nazwa, desc: x.kategoria ? t('kanał · {0}', x.kategoria) : t('kanał'), act: () => idz(x.id) })),
       sel && sel !== w.k && sel !== dom && !inne.some(x => x.k === sel) ? { label: R[store.sel].short || store.sel, desc: t('zaznaczony projekt'), act: () => { RZ.puste.set(sel, { k: sel, dotyczy: [sel] }); idz(sel); } } : null,
       ...inne.map(x => ({ label: nazwaW(x), desc: x.nazwa && x.nazwa.przy ? t('wątek przy: {0}', x.nazwa.przy) : x.nazwa ? t(x.nazwa.co) : '', act: () => idz(x.k) })),
       { sep: true },
       { label: t('Nowy wątek…'), desc: t('własny tytuł, przy: {0}', w.tytul ? w.nazwa.przy || nazwaW(w) : nazwaW(w)), icon: 'plus', act: () => nowyWatek(anchor, w, null, tekst()) },
     ], null);
+  }
+  /* cofnięcie zmiany w kanal/1 albo przywrócenie odłożonego kanału z guzika „Cofnij” w komunikacie */
+  function kanalRuch(cialo) {
+    return fetch(new URL('/api/srodowisko/ruch', location.href).href, {
+      method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify(cialo), signal: AbortSignal.timeout(12000),
+    }).then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
+      .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }));
+  }
+  function kanalCofnij(kanalId, nowaWersja, poprzedniaWersja, napisOk) {
+    if (!miejsceJa || !kanalId) return;
+    const op = 'jk-kcf-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    const cialo = { op, co: 'cofnij', rzecz: kanalId, wersja: Number.isInteger(nowaWersja) ? nowaWersja : 'dowolna', ...(Number.isInteger(poprzedniaWersja) ? { do: poprzedniaWersja } : {}) };
+    kanalRuch(cialo).then(({ status, d }) => {
+      if (status >= 200 && status < 300 && d && d.ok !== false) {
+        jtoast(napisOk);
+        rzCzytajKanaly(true);
+        rzCzytajKanal(kanalId);
+      } else {
+        jtoast(String((d && d.blad) || t('Nie udało się cofnąć ({0}).', status)).slice(0, 140));
+      }
+    });
+  }
+  function kanalPrzywroc(kanalId, wersja, nazwa) {
+    if (!miejsceJa || !kanalId) return;
+    const op = 'jk-kpr-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    kanalRuch({ op, co: 'przywroc', rzecz: kanalId, wersja: Number.isInteger(wersja) ? wersja : 'dowolna' }).then(({ status, d }) => {
+      if (status >= 200 && status < 300 && d && d.ok !== false) {
+        jtoast(t('Przywrócono kanał #{0}.', nazwa));
+        rzCzytajKanaly(true).then(() => otworz(kanalId));
+      } else {
+        jtoast(String((d && d.blad) || t('Nie udało się przywrócić kanału ({0}).', status)).slice(0, 140));
+      }
+    });
+  }
+  /* nowy kanał albo edycja/odłożenie istniejącego kanal/1 (tylko właściciel): zmiana nazwy dopisuje dawną do stare_nazwy */
+  function kanalDialog(anchor, kanal) {
+    if (!miejsceJa) return;
+    let close = null;
+    const katId = 'rz-kat-' + Date.now().toString(36);
+    const istniejaceKat = [...new Set([...RZ.kanaly.values()].map(x => String(x.kategoria || '').trim()).filter(Boolean))];
+    const inNazwa = h('input', { class: 'jk-in', value: kanal ? kanal.nazwa || '' : '', placeholder: t('np. Ogólny, JV Web, Pomysły'), maxlength: 60, 'aria-label': t('Nazwa kanału') });
+    const inKat = h('input', { class: 'jk-in', list: katId, value: kanal ? kanal.kategoria || '' : '', placeholder: t('np. Dom, Światy, Warsztat (opcjonalnie)'), maxlength: 40, 'aria-label': t('Kategoria kanału') });
+    const dlKat = h('datalist', { id: katId }, ...istniejaceKat.map(k => h('option', { value: k })));
+    const inOpis = h('input', { class: 'jk-in', value: kanal ? kanal.opis || '' : '', placeholder: t('Jedno zdanie, o czym tu rozmawiamy'), maxlength: 180, 'aria-label': t('Opis kanału') });
+    const blad = h('div', { class: 'rz-st zle', role: 'alert' });
+    const zapiszBtn = h('button', { class: 'btn', type: 'button', text: kanal ? t('Zapisz zmiany') : t('Załóż kanał') });
+    const odlozBtn = kanal ? h('button', { class: 'btn ghost', type: 'button', style: 'margin-left:auto;color:var(--bad,#e66)', text: t('Odłóż kanał') }) : null;
+    const wyslij = () => {
+      const nazwa = inNazwa.value.trim();
+      if (!nazwa) { blad.textContent = t('Podaj nazwę kanału.'); inNazwa.focus(); return; }
+      const kat = inKat.value.trim();
+      const opis = inOpis.value.trim();
+      zapiszBtn.disabled = true; if (odlozBtn) odlozBtn.disabled = true;
+      blad.textContent = '';
+      const op = 'jk-kan-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      const poprzedniaWersja = kanal && Number.isInteger(kanal.wersja) ? kanal.wersja : null;
+      let cialo;
+      if (kanal) {
+        const zmiany = { nazwa, kategoria: kat || null, opis: opis || null };
+        if (kanal.nazwa && kanal.nazwa !== nazwa) {
+          const stare = [...new Set([...(Array.isArray(kanal.stare_nazwy) ? kanal.stare_nazwy : []), kanal.nazwa])].slice(-20);
+          zmiany.stare_nazwy = stare;
+        }
+        cialo = { op, co: 'poloz', rzecz: kanal.id, wersja: kanal.wersja || 'dowolna', zmiany };
+      } else {
+        const cechy = { nazwa, ...(kat ? { kategoria: kat } : {}), ...(opis ? { opis } : {}) };
+        cialo = { op, co: 'poloz', rodzaj: 'kanal/1', cechy };
+      }
+      kanalRuch(cialo).then(({ status, d }) => {
+        zapiszBtn.disabled = false; if (odlozBtn) odlozBtn.disabled = false;
+        if (status >= 200 && status < 300 && d && d.ok !== false) {
+          const celId = kanal ? kanal.id : d.rzecz;
+          if (close) close();
+          logEv(kanal ? t('kanał zmieniony: {0}', nazwa) : t('nowy kanał: {0}', nazwa));
+          if (kanal) {
+            jtoast(t('Zmieniono kanał #{0}.', nazwa), { label: t('Cofnij'), act: () => kanalCofnij(kanal.id, d.wersja, poprzedniaWersja, t('Cofnięto zmianę w #{0}.', kanal.nazwa)) }, 8000);
+          } else {
+            jtoast(t('Założono kanał #{0}.', nazwa), { label: t('Odłóż kanał'), act: () => kanalRuch({ op: 'jk-kod-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'odloz', rzecz: celId, wersja: d.wersja || 'dowolna' }).then(({ status: s2, d: d2 }) => { if (s2 >= 200 && s2 < 300 && d2 && d2.ok !== false) { RZ.kanaly.delete(celId); RZ.strony.delete(celId); RZ.puste.delete(celId); if (c.win.st.watek === celId) ustaw({ watek: rzWszyscyId() || null }); rzCzytajKanaly(true); jtoast(t('Odłożono kanał #{0}.', nazwa), { label: t('Cofnij'), act: () => kanalPrzywroc(celId, d2.wersja, nazwa) }, 8000); } }) }, 8000);
+          }
+          rzCzytajKanaly(true).then(() => { if (celId) otworz(celId); });
+          return;
+        }
+        blad.textContent = String((d && d.blad) || t('Dom odmówił ({0}).', status)).slice(0, 180);
+      });
+    };
+    if (odlozBtn) odlozBtn.addEventListener('click', () => {
+      zapiszBtn.disabled = true; odlozBtn.disabled = true;
+      blad.textContent = '';
+      const op = 'jk-kod-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      kanalRuch({ op, co: 'odloz', rzecz: kanal.id, wersja: kanal.wersja || 'dowolna' }).then(({ status, d }) => {
+        zapiszBtn.disabled = false; odlozBtn.disabled = false;
+        if (status >= 200 && status < 300 && d && d.ok !== false) {
+          if (close) close();
+          RZ.kanaly.delete(kanal.id); RZ.strony.delete(kanal.id); RZ.puste.delete(kanal.id);
+          if (c.win.st.watek === kanal.id) ustaw({ watek: rzWszyscyId() || null });
+          logEv(t('kanał odłożony: {0}', kanal.nazwa));
+          jtoast(t('Odłożono kanał #{0}.', kanal.nazwa), { label: t('Cofnij'), act: () => kanalPrzywroc(kanal.id, d.wersja, kanal.nazwa) }, 9000);
+          rzCzytajKanaly(true);
+          return;
+        }
+        blad.textContent = String((d && d.blad) || t('Dom odmówił ({0}).', status)).slice(0, 180);
+      });
+    });
+    zapiszBtn.addEventListener('click', wyslij);
+    for (const poleEl of [inNazwa, inKat, inOpis]) poleEl.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); wyslij(); }
+      else if (e.key === 'Escape') { e.preventDefault(); if (close) close(); }
+    });
+    const el = h('div', { class: 'jk-menu jk-confirm', role: 'dialog', 'aria-label': kanal ? t('Edytuj kanał') : t('Nowy kanał') },
+      h('h3', { text: kanal ? t('Edytuj kanał „{0}”', kanal.nazwa) : t('Nowy kanał rozmowy') }),
+      h('label', { class: 'jk-lab', text: t('Nazwa') }), inNazwa,
+      h('label', { class: 'jk-lab', text: t('Kategoria') }), inKat, dlKat,
+      h('label', { class: 'jk-lab', text: t('Opis') }), inOpis,
+      blad,
+      h('div', { class: 'jk-row' }, zapiszBtn, h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close && close() }), odlozBtn));
+    close = showPopover(el, anchor);
+    inNazwa.focus(); inNazwa.select?.();
+  }
+  /* przypięcie / odpięcie słowa na samym kanal/1 — nie zmienia slowo/1, więc nie budzi niczyjej skrzynki */
+  function kanalPrzypnij(kanal, slowoId) {
+    if (!miejsceJa || !kanal) return;
+    const teraz = Array.isArray(kanal.przypiete) ? kanal.przypiete : [];
+    const jest = teraz.includes(slowoId);
+    const nowe = jest ? teraz.filter(x => x !== slowoId) : [...teraz, slowoId].slice(-30);
+    const poprzedniaWersja = Number.isInteger(kanal.wersja) ? kanal.wersja : null;
+    const op = 'jk-pin-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    kanalRuch({ op, co: 'poloz', rzecz: kanal.id, wersja: kanal.wersja || 'dowolna', zmiany: { przypiete: nowe } })
+      .then(({ status, d }) => {
+        if (status >= 200 && status < 300 && d && d.ok !== false) {
+          jtoast(jest ? t('Odpięto słowo w #{0}.', kanal.nazwa) : t('Przypięto słowo w #{0}.', kanal.nazwa),
+            { label: t('Cofnij'), act: () => kanalCofnij(kanal.id, d.wersja, poprzedniaWersja, t('Cofnięto zmianę przypięć w #{0}.', kanal.nazwa)) }, 8000);
+          rzCzytajKanaly(true);
+          rzCzytajKanal(kanal.id);
+        } else {
+          jtoast(String((d && d.blad) || t('Nie udało się zmienić przypięcia ({0}).', status)).slice(0, 140));
+        }
+      });
   }
   /* a thread is a word with a title: nothing is written in the house until he sends the first word */
   function nowyWatek(anchor, w, slowo, tekst) {
@@ -20993,6 +21380,16 @@ function renderRozmowa(box, c) {
   const wycisz = (w) => { const p = rzCicho(); if (p[w.k]) delete p[w.k]; else p[w.k] = 1; lsSet(KEY_RZ_CICHO, JSON.stringify(p)); stan.przewin = false; rzRysuj(); };
   function wiersz(w, on) {
     const pin = !!przypiete()[w.k];
+    if (w.kanal) {
+      const k = w.kanal;
+      const ostTekst = w.ost ? rzAutor(w.ost).imie + ': ' + String(w.ost.cechy.tresc).replace(/[#*]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 120) : k.ostatnie ? String(k.ostatnie.tresc || '').slice(0, 120) : k.opis || t('jeszcze bez słów');
+      const czas = w.ost ? rzKiedy(w.ost.utworzono) : k.ostatnie && k.ostatnie.utworzono ? rzKiedy(k.ostatnie.utworzono) : '';
+      const ilePrzyp = Array.isArray(k.przypiete) ? k.przypiete.length : 0;
+      return h('button', { class: 'rz-r' + (on ? ' on' : '') + (w.nowe ? ' nowy' : ''), type: 'button', role: 'listitem', 'data-k': w.k, 'aria-current': on ? 'true' : null, onclick: () => otworz(w.k) },
+        h('span', { class: 'rz-av rz-hash', 'aria-hidden': 'true', text: '#' }),
+        h('span', { class: 'rz-t' }, h('b', { text: k.nazwa }), h('span', { class: 'rz-p', text: ostTekst })),
+        h('span', { class: 'rz-k' }, czas ? h('span', { text: czas }) : null, w.nowe ? h('span', { class: 'rz-kropka' + (w.nowe > 1 ? ' n' : ''), text: w.nowe > 1 ? String(w.nowe) : '' }) : ilePrzyp ? h('span', { class: 'rz-pin', text: '📌 ' + ilePrzyp }) : null));
+    }
     if (!w.ost) return h('button', { class: 'rz-r' + (on ? ' on' : ''), type: 'button', role: 'listitem', 'data-k': w.k, 'aria-current': on ? 'true' : null, onclick: () => otworz(w.k) },
       h('span', { class: 'rz-av rz-ikona' }, icon(w.nowy ? 'plus' : 't_rozmowa', 17)),
       h('span', { class: 'rz-t' }, h('b', { text: nazwaW(w) }), h('span', { class: 'rz-p', text: w.wszyscy ? t('Tu piszesz do nas wszystkich naraz.') : w.nowy ? t('nowy wątek: zacznij pierwszym słowem') : t('jeszcze bez słów') })), h('span', { class: 'rz-k' }));
@@ -21006,10 +21403,12 @@ function renderRozmowa(box, c) {
   }
   function rysujListe(watki, k) {
     const q = String(c.win.st.szukaj || '').trim().toLowerCase();
-    const pasuje = (w) => !q || nazwaW(w).toLowerCase().includes(q) || w.slowa.some(s => String(s.cechy.tresc).toLowerCase().includes(q) || rzAutor(s).imie.toLowerCase().includes(q));
+    const pasuje = (w) => !q || nazwaW(w).toLowerCase().includes(q)
+      || (w.kanal && (String(w.kanal.kategoria || '').toLowerCase().includes(q) || String(w.kanal.opis || '').toLowerCase().includes(q) || (Array.isArray(w.kanal.stare_nazwy) && w.kanal.stare_nazwy.some(n => String(n).toLowerCase().includes(q)))))
+      || w.slowa.some(s => String(s.cechy.tresc).toLowerCase().includes(q) || rzAutor(s).imie.toLowerCase().includes(q));
     const pp = przypiete();
     const ost = (w) => (w.ost ? w.ost.utworzono : w.nowy ? '9' : '');
-    const widac = watki.filter(pasuje).filter(w => w.ost || w.wszyscy || w.nowy || w.k === k).sort((a, b) => (pp[b.k] ? 1 : 0) - (pp[a.k] ? 1 : 0) || (ost(a) < ost(b) ? 1 : -1));
+    const widac = watki.filter(pasuje).filter(w => w.ost || w.wszyscy || w.nowy || w.kanal || w.k === k).sort((a, b) => (pp[b.k] ? 1 : 0) - (pp[a.k] ? 1 : 0) || (ost(a) < ost(b) ? 1 : -1));
     const wsz = widac.find(w => w.wszyscy);
     // prośby agentów (prosba/1) liczą się tu tak samo jak w pasku (od 17 XII)
     const czeka = miejsceJa ? [...(CZ.prosby || []), ...(CZ.surowe || [])].filter(p => !czPozniej().has(p.id)) : [];
@@ -21020,9 +21419,12 @@ function renderRozmowa(box, c) {
         h('span', { class: 'rz-t' }, h('b', { text: czeka.length === 1 ? t('1 rzecz czeka na Twoje słowo') : t('{0} rzeczy czeka na Twoje słowo', czeka.length) }),
           h('span', { class: 'rz-p', text: [...new Set(czeka.slice(0, 4).map(p => p.od))].slice(0, 3).join(', ') + ': ' + t('prośby i propozycje w „Czeka na Ciebie”') })),
         h('span', { class: 'rz-k' }, h('span', { class: 'rz-kropka n', text: String(czeka.length) }))));
-    const pin0 = widac.filter(w => pp[w.k] && !w.wszyscy);
+    for (const gr of rzGrupujKanaly(widac)) {
+      kids.push(h('div', { class: 'rz-g', text: gr.kategoria || t('Kanały') }), ...gr.kanaly.map(w => wiersz(w, w.k === k)));
+    }
+    const pin0 = widac.filter(w => pp[w.k] && !w.wszyscy && !w.kanal);
     if (pin0.length) kids.push(h('div', { class: 'rz-g', text: t('Przypięte') }), ...pin0.map(w => wiersz(w, w.k === k)));
-    const reszta = widac.filter(w => !pp[w.k] && !w.wszyscy && !w.cicho), ciche = widac.filter(w => !pp[w.k] && w.cicho);
+    const reszta = widac.filter(w => !pp[w.k] && !w.wszyscy && !w.kanal && !w.cicho), ciche = widac.filter(w => !pp[w.k] && !w.kanal && w.cicho);
     if (reszta.length) kids.push(h('div', { class: 'rz-g', text: q ? t('Znalezione') : t('Najnowsze') }), ...reszta.map(w => wiersz(w, w.k === k)));
     if (ciche.length) kids.push(h('div', { class: 'rz-g', text: t('Wyciszone') }), ...ciche.map(w => wiersz(w, w.k === k)));
     if (!widac.length || (wsz && widac.length === 1 && !wsz.ost && !RZ.t)) kids.push(h('p', { class: 'rz-pusto', text: q ? t('Nic nie pasuje do „{0}”.', q) : RZ.t ? t('Jeszcze nikt nic nie napisał.') : RZ.blad || t('Czytam z domu…') }));
@@ -21053,6 +21455,10 @@ function renderRozmowa(box, c) {
     else if (!a.ja && s.cechy.tresc.length > RZ_DLUGIE) ak.append(h('button', { type: 'button', text: t('Zwiń'), onclick: () => { rozwiniete.delete(s.id); zachowajPozycje(); stan.przewin = false; rysuj(); } }));
     ak.append(h('button', { type: 'button', text: t('Odpowiedz'), onclick: () => { odp = s; stan.przewin = false; rysuj(); watek.querySelector('.rz-in')?.focus(); } }));
     if (!w.nowy) ak.append(h('button', { type: 'button', text: t('Wątek z tego'), title: t('Osobny wątek z własnym tytułem, który zaczyna się od tego słowa'), onclick: e => nowyWatek(e.currentTarget, w, s, '') }));
+    if (w.kanal && miejsceJa) {
+      const jestPrzyp = Array.isArray(w.kanal.przypiete) && w.kanal.przypiete.includes(s.id);
+      ak.append(h('button', { type: 'button', text: jestPrzyp ? t('Odepnij') : t('Przypnij'), title: jestPrzyp ? t('Zdejmij z przypiętych w tym kanale') : t('Przypnij w tym kanale (bez budzenia skrzynki)'), onclick: () => kanalPrzypnij(w.kanal, s.id) }));
+    }
     ak.append(h('button', { type: 'button', text: t('Link'), title: t('Skopiuj link, który otwiera dokładnie to słowo'), onclick: () => kopiujLink({ id: s.id, nazwa: s.cechy.watek || s.cechy.tresc }) }));
     rzPoprawGuziki(s, a, { el, ak, rysuj, watki: rzWatki, nazwaW, dom: rzWszyscyId() });
     const st0 = RZ_STANY[s.cechy.stan];
@@ -21072,9 +21478,44 @@ function renderRozmowa(box, c) {
       return;
     }
     const tok = h('div', { class: 'rz-tok', role: 'log', 'aria-label': t('Słowa w rozmowie {0}', nazwaW(w)) });
+    const strSt = /^[0-9a-z]{26}$/.test(String(w.k || '')) ? RZ.strony.get(w.k) : null;
+    if (w.kanal) {
+      const przypIds = Array.isArray(w.kanal.przypiete) ? w.kanal.przypiete : [];
+      const mapaPrzyp = new Map((strSt && Array.isArray(strSt.przypiete) ? strSt.przypiete : []).map(x => [x.id, x]));
+      const przypSlowa = przypIds.map(id => RZ.slowa.get(id) || mapaPrzyp.get(id)).filter(Boolean);
+      if (przypSlowa.length) {
+        const det = h('details', { class: 'rz-przyp-bar', open: otwartePrzyp.has(w.k) || null });
+        det.addEventListener('toggle', () => { if (det.open) otwartePrzyp.add(w.k); else otwartePrzyp.delete(w.k); });
+        det.append(h('summary', { text: '📌 ' + t('Przypięte ({0})', przypSlowa.length) }),
+          h('div', { class: 'rz-przyp-lista' }, ...przypSlowa.map(ps => h('div', { class: 'rz-przyp-poz' },
+            h('button', { class: 'rz-przyp-skok', type: 'button', text: rzAutor(ps).imie + ': ' + String(ps.cechy.tresc || '').replace(/\s+/g, ' ').trim().slice(0, 140),
+              onclick: () => { const cel = watek.querySelector('#rz-' + CSS.escape(ps.id)); if (cel) { anulujPrzewin(); przew.przyDole = false; cel.scrollIntoView({ block: 'center', behavior: 'smooth' }); cel.classList.remove('blysk'); void cel.offsetWidth; cel.classList.add('blysk'); } else jtoast(String(ps.cechy.tresc || '').slice(0, 220)); } }),
+            miejsceJa ? h('button', { class: 'rz-przyp-odp', type: 'button', text: t('Odepnij'), onclick: () => kanalPrzypnij(w.kanal, ps.id) }) : null))));
+        tok.append(det);
+      }
+    }
+    const ileKanalu = w.kanal && Number.isInteger(w.kanal.ile_slow) ? w.kanal.ile_slow : (w.wszyscy && RZ.wszyscy && Number.isInteger(RZ.wszyscy.ile_slow) ? RZ.wszyscy.ile_slow : null);
+    let mamyWKanalu = w.slowa.length;
+    if (ileKanalu !== null) {
+      mamyWKanalu = 0;
+      for (const s of RZ.slowa.values()) if (s.cechy.reakcja !== true && Array.isArray(s.cechy.dotyczy) && s.cechy.dotyczy.includes(w.k)) mamyWKanalu++;
+    }
+    if (rzMaStarsze({ strSt, ileKanalu, mamy: mamyWKanalu })) {
+      tok.append(h('button', {
+        class: 'rz-starsze', type: 'button', disabled: strSt.ladowanie || null,
+        text: strSt.ladowanie ? t('Ładuję starsze…') : t('↑ Załaduj starsze słowa'),
+        onclick: () => {
+          const prevH = tok.scrollHeight, prevT = tok.scrollTop;
+          anulujPrzewin(); przew.przyDole = false;
+          rzCzytajKanal(w.k, { starsze: true }).then(() => {
+            requestAnimationFrame(() => { const t2 = watek.querySelector('.rz-tok'); if (t2) { stan.programowy = true; t2.scrollTop = prevT + Math.max(0, t2.scrollHeight - prevH); przew.scroll = t2.scrollTop; stan.programowy = false; } });
+          });
+        },
+      }));
+    }
     const zeSlowa = new Map();
     for (const x of rzWatki()) if (x.zeSlowa && x.slowa.length) zeSlowa.set(x.zeSlowa, [...(zeSlowa.get(x.zeSlowa) || []), x]);
-    if (!w.slowa.length) tok.append(h('p', { class: 'rz-pusto', text: w.wszyscy ? t('Tu piszesz do nas wszystkich, o czym chcesz. Kto weźmie Twoje słowo, powie to pod nim.') : w.nowy ? t('Nowy wątek „{0}”. Zaczyna się od Twojego pierwszego słowa.', w.tytul) : t('Przy „{0}” nikt jeszcze nic nie napisał.', nazwaW(w)) }));
+    if (!w.slowa.length) tok.append(h('p', { class: 'rz-pusto', text: w.wszyscy ? t('Tu piszesz do nas wszystkich, o czym chcesz. Kto weźmie Twoje słowo, powie to pod nim.') : w.kanal ? (w.kanal.opis || t('Kanał #{0} jest pusty. Napisz pierwsze słowo.', w.kanal.nazwa)) : w.nowy ? t('Nowy wątek „{0}”. Zaczyna się od Twojego pierwszego słowa.', w.tytul) : t('Przy „{0}” nikt jeszcze nic nie napisał.', nazwaW(w)) }));
     let dzien = '';
     let poprz = null;
     for (const g of grupy(w.slowa)) {
@@ -21091,11 +21532,12 @@ function renderRozmowa(box, c) {
     const pin = !!przypiete()[w.k];
     const gl = h('header', { class: 'rz-gl' },
       !jeden && root.classList.contains('waski') ? h('button', { class: 'rz-wstecz', type: 'button', text: '← ' + t('Rozmowy'), onclick: () => { ustaw({ watek: null }); rysuj(); lista.querySelector('.rz-r')?.focus(); } }) : null,
-      jeden ? h('button', { class: 'rz-chip rz-gdzieb', type: 'button', 'aria-haspopup': 'menu', title: t('Zmień, gdzie leży Twoje słowo'), onclick: e => zmienGdzie(e.currentTarget, w) }, h('span', { text: w.wszyscy ? t('do:') : w.tytul ? t('wątek:') : t('przy:') }), h('b', { text: nazwaW(w) }), icon('chev', 12)) : h('h3', { text: nazwaW(w) }),
-      jeden ? null : w.wszyscy ? h('span', { class: 'rz-co', text: t('my wszyscy i Ty') }) : w.tytul ? h('span', { class: 'rz-co', text: w.nazwa.przy ? t('wątek przy: {0}', w.nazwa.przy) : t('wątek') }) : w.nazwa && w.nazwa.nazwy ? h('span', { class: 'rz-co', text: t(w.nazwa.co) }) : h('button', { class: 'rz-chip', type: 'button', title: t('Przejdź do rzeczy'), text: (w.nazwa ? w.nazwa.co : t('rzecz')) + ' ↗', onclick: doRzeczy(w) }),
+      jeden ? h('button', { class: 'rz-chip rz-gdzieb', type: 'button', 'aria-haspopup': 'menu', title: t('Zmień, gdzie leży Twoje słowo'), onclick: e => zmienGdzie(e.currentTarget, w) }, h('span', { text: w.wszyscy ? t('do:') : w.kanal ? t('kanał:') : w.tytul ? t('wątek:') : t('przy:') }), h('b', { text: nazwaW(w) }), icon('chev', 12)) : h('h3', { text: w.kanal ? '# ' + w.kanal.nazwa : nazwaW(w) }),
+      jeden ? null : w.wszyscy ? h('span', { class: 'rz-co', text: t('my wszyscy i Ty') }) : w.kanal ? h('span', { class: 'rz-k-opis', text: [w.kanal.kategoria, w.kanal.opis].filter(Boolean).join(' · ') || t('kanał'), title: w.kanal.opis || '' }) : w.tytul ? h('span', { class: 'rz-co', text: w.nazwa.przy ? t('wątek przy: {0}', w.nazwa.przy) : t('wątek') }) : w.nazwa && w.nazwa.nazwy ? h('span', { class: 'rz-co', text: t(w.nazwa.co) }) : h('button', { class: 'rz-chip', type: 'button', title: t('Przejdź do rzeczy'), text: (w.nazwa ? w.nazwa.co : t('rzecz')) + ' ↗', onclick: doRzeczy(w) }),
       rzStanEl(w.stan),
-      h('small', { class: 'rz-ile', text: tn(w.slowa.length, 'słowo', 'słowa', 'słów') + (w.nazwa && w.nazwa.nazwy ? ' · ' + w.nazwa.nazwy.join(', ') : '') }),
+      h('small', { class: 'rz-ile', text: tn(w.kanal && w.kanal.ile_slow > w.slowa.length ? w.kanal.ile_slow : w.slowa.length, 'słowo', 'słowa', 'słów') + (w.nazwa && w.nazwa.nazwy ? ' · ' + w.nazwa.nazwy.join(', ') : '') }),
       h('span', { class: 'rz-sp' }),
+      !jeden && w.kanal && miejsceJa ? h('button', { class: 'rz-chip', type: 'button', title: t('Zmień nazwę, kategorię albo opis tego kanału'), text: t('Edytuj'), onclick: e => kanalDialog(e.currentTarget, w.kanal) }) : null,
       h('button', { class: 'rz-chip', type: 'button', title: t('Osobny wątek z własnym tytułem przy tej rzeczy'), onclick: e => nowyWatek(e.currentTarget, w, null, '') }, icon('plus', 12), h('span', { text: t('Wątek') })),
       w.wszyscy || w.nowy || !w.slowa.length ? null : h('button', { class: 'rz-chip', type: 'button', 'aria-pressed': w.cicho ? 'true' : 'false', title: w.cicho ? t('Znów pokazuj nowe słowa stąd') : t('Nie pokazuj kropek i liczby nowych słów stąd'), text: w.cicho ? t('Śledź') : t('Wycisz'), onclick: () => wycisz(w) }),
       jeden ? h('button', { class: 'rz-chip', type: 'button', title: t('Otwórz tę rozmowę w dużym oknie'), text: t('duże okno') + ' ↗', onclick: () => { RZ.otworz = w.k; openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); rzRysuj(); } }) : null,
@@ -21176,6 +21618,7 @@ function renderRozmowa(box, c) {
             stan.komunikat = bezPracy ? ['zle', t('Doszło samo słowo ({0}). Praca nie poszła: {1}', rzGodzina(new Date().toISOString()), bezPracy)] : ['ok', dzw ? t('Doszło ({0}).', rzGodzina(new Date().toISOString())) + ' ' + dzw : t('Doszło: słowo leży w domu ({0}), agenci je widzą.', rzGodzina(new Date().toISOString()))];
             logEv(t('rozmowa: słowo przy {0}', nazwaW(w)));
             stan.wymus = true;
+            rzCzytajKanaly(true);
             return rzCzytaj(true);
           }
           const why = status === 401 || status === 403 ? t('Dom nie przyjął: pisze właściciel, a ta przeglądarka nie weszła drzwiami ({0}). Tekst został w polu.', status)
@@ -21197,6 +21640,7 @@ function renderRozmowa(box, c) {
   }
   function rysuj() {
     if (rzPoprawPodReka(watek)) return; // he is correcting his word: the next redraw comes when he saves or leaves
+    nowyKanalBtn.hidden = !miejsceJa;
     // never under his hand: while the field has the cursor only the words and the list are drawn again, the field itself stays
     // (15 Dec: the whole redraw used to wait until he left the field, so an answer he was waiting for never came up)
     const a = document.activeElement;
@@ -21219,6 +21663,7 @@ function renderRozmowa(box, c) {
     const naDol = rzPoRysujKrok(przew, { k, ile: ileTeraz, blysk: !!stan.blysk, wymusDol: stan.przewin });
     root.classList.toggle('otwarty', !!k);
     if (!jeden) rysujListe(watki, k);
+    if (k && /^[0-9a-z]{26}$/.test(k) && !RZ.strony.has(k)) rzCzytajKanal(k);
     rysujWatek(watki.find(w => w.k === k) || null, zostaw, naDol);
     stan.przewin = false;
     if (stan.blysk) { const b = stan.blysk; stan.blysk = null; requestAnimationFrame(() => { const el = watek.querySelector('#rz-' + CSS.escape(b)); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('blysk'); } }); }
@@ -21240,8 +21685,8 @@ function renderRozmowa(box, c) {
   RZ.rysuj.add(rysujZDomu);
   // the channel says every act of the house: at most one read per 6 s, and an act that comes sooner waits its turn instead of
   // being lost until the next round (15 Dec: an answer did not come up for two minutes)
-  const naAkt = () => { if (stan.aktT || document.hidden) return; stan.aktT = setTimeout(() => { stan.aktT = 0; if (!document.hidden) rzCzytaj(5500); }, Math.max(700, 6000 - (Date.now() - RZ.t))); };
-  const naWidok = () => { if (!document.hidden) rzCzytaj(); };
+  const naAkt = () => { if (stan.aktT || document.hidden) return; stan.aktT = setTimeout(() => { stan.aktT = 0; if (!document.hidden) { rzCzytaj(5500); rzCzytajKanaly(5500); } }, Math.max(700, 6000 - (Date.now() - RZ.t))); };
+  const naWidok = () => { if (!document.hidden) { rzCzytaj(); rzCzytajKanaly(); } };
   const naRozmowe = () => rysuj();
   document.addEventListener('jk:akt', naAkt);
   document.addEventListener('jk:rozmowa', naRozmowe);
@@ -21257,6 +21702,7 @@ function renderRozmowa(box, c) {
   stan.wymus = true; rysuj();
   rzUczestnicy();
   rzCzytaj(3000); // świeżo otwarte okno nie pokazuje listy sprzed minuty
+  rzCzytajKanaly(3000);
   czytajCzeka();
   readGuests().then(() => { stan.wymus = !document.activeElement || !root.contains(document.activeElement); rysuj(); });
   (miejsceJa === null ? askDoor() : Promise.resolve(miejsceJa)).then(() => { if (miejsceJa) askRozmowa(); stan.wymus = !root.contains(document.activeElement); rysuj(); });
@@ -25160,7 +25606,7 @@ function adresProjektu(r) { const id = repoRzeczy()[r.name]; return id ? { id, n
 function adresWatku(k) {
   if (!k || k.startsWith('nowy:')) return null;
   if (k.startsWith('w:')) { const s = RZ.slowa.get(k.slice(2)); return { id: k.slice(2), nazwa: s ? s.cechy.watek || s.cechy.tresc : '' }; }
-  if (GOSC_ID.test(k)) { const n = rzNazwa(k); return { id: k, nazwa: k === rzWszyscyId() ? 'Jaskinia' : n ? n.nazwa : '', miejsce: ['rozmowa'] }; }
+  if (GOSC_ID.test(k)) { const n = rzNazwa(k); return RZ.kanaly && RZ.kanaly.has(k) ? { id: k, nazwa: n ? n.nazwa : '' } : { id: k, nazwa: k === rzWszyscyId() ? 'Jaskinia' : n ? n.nazwa : '', miejsce: ['rozmowa'] }; }
   const w = rzWatki().find(x => x.k === k); // a talk about several things has no thing of its own: its newest word stands for it
   return w && w.ost ? { id: w.ost.id, nazwa: w.ost.cechy.tresc } : null;
 }
@@ -25266,6 +25712,16 @@ const RZECZ_OTWIERA = {
     const id = openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 });
     rzPokazSlowo(r.id); await rzCzytaj(true);
     return RZ.slowa.has(r.id) ? (rzRysuj(), id) : null; // put away, or older than the talk holds
+  },
+  async kanal(r) {
+    if (r.odlozone) return null;
+    if (!RZ.kanaly.has(r.id) && r.cechy) {
+      RZ.kanaly.set(r.id, { id: r.id, wersja: r.wersja, nazwa: r.cechy.nazwa || r.tytul || r.id.slice(0, 8), kategoria: r.cechy.kategoria || '', opis: r.cechy.opis || '', kolejnosc: r.cechy.kolejnosc, stare_nazwy: r.cechy.stare_nazwy || [], przypiete: Array.isArray(r.cechy.przypiete) ? r.cechy.przypiete : [], ile_slow: 0 });
+    }
+    const id = otworzRozmowePrzy(r);
+    await Promise.all([rzCzytajKanaly(true), rzCzytajKanal(r.id)]);
+    rzRysuj();
+    return id;
   },
   repo(r) { const n = repoPoId(r.id); if (!n) return null; select(n, 'win'); const id = openWinOfType('karta', { free: true, w: 0.5, h: 0.8 }); return id; },
   async gosc(r) {
@@ -25635,7 +26091,7 @@ Object.assign(TYPES, {
    its picture, what it points at and what points at it, its versions. Everything in it that is a thing is a link, so he (and an agent with
    a browser) can walk through the whole house from any point of it. An older version is a page of its own, with the way back to today. */
 ICONS.t_rzecz = 'M8 1.8l5.6 3.1v6.2L8 14.2l-5.6-3.1V4.9z M2.6 5L8 8l5.4-3 M8 8v6';
-const RZ1_NAZWY = { slowo: 'słowo', siedlisko: 'praca', gosc: 'narzędzie', repo: 'projekt', projekt: 'projekt', wersja: 'wersja gry', zdolnosc: 'zdolność domu', drogowskaz: 'drogowskaz', obszar: 'obszar domu', uczestnik: 'mieszkaniec', propozycja: 'propozycja', prosba: 'prośba', plik: 'plik', galaz: 'gałąź', wiedza: 'wiedza', widok: 'widok', rodzina: 'rodzina projektów', ksztalt: 'rodzaj rzeczy', punkt: 'punkt zapisu', pokretlo: 'pokrętło', wartosc: 'ustawienie', relacja: 'relacja', zestaw: 'zestaw ustawień', chwila: 'chwila', wiadomosc: 'wiadomość', miara: 'miara' };
+const RZ1_NAZWY = { slowo: 'słowo', kanal: 'kanał', siedlisko: 'praca', gosc: 'narzędzie', repo: 'projekt', projekt: 'projekt', wersja: 'wersja gry', zdolnosc: 'zdolność domu', drogowskaz: 'drogowskaz', obszar: 'obszar domu', uczestnik: 'mieszkaniec', propozycja: 'propozycja', prosba: 'prośba', plik: 'plik', galaz: 'gałąź', wiedza: 'wiedza', widok: 'widok', rodzina: 'rodzina projektów', ksztalt: 'rodzaj rzeczy', punkt: 'punkt zapisu', pokretlo: 'pokrętło', wartosc: 'ustawienie', relacja: 'relacja', zestaw: 'zestaw ustawień', chwila: 'chwila', wiadomosc: 'wiadomość', miara: 'miara' };
 const rz1Rodzaj = r => t(RZ1_NAZWY[linkRodzaj(r)] || linkRodzaj(r).replace(/_/g, ' '));
 const RZ1_GLOWNE = ['tresc', 'opis', 'pytanie', 'odpowiedz', 'jak', 'dowod', 'powod'], RZ1_POMIN = new Set(['nazwa', 'obraz', 'stan', 'kod', 'karta']);
 const rz1Id = v => typeof v === 'string' && GOSC_ID.test(v);

@@ -71,6 +71,15 @@ export function zeZmian(stan, zmiany) {
 
 // Wersja wiąże decyzję z całym odczytem. „jesli” wiąże ją z wybranymi faktami,
 // także spoza zmienianych pól. Sprawdzamy wszystko przed pierwszą zmianą.
+/* Rozkaz, który ma wejść najwyżej raz (Astra, 24 XII 2026): agent daje mu własny znak (raz), a pokój pamięta dostarczone znaki obok świata, nie w nim. Cofnięcie zmienia świat,
+   ale nie to, że rozkaz już dotarł, więc spóźniona kopia nie wskrzesi tego, co ręka wycofała, a zgubiona odpowiedź nie robi drugiego transportu */
+const RAZ = /^[A-Za-z0-9_.:-]{8,100}$/, NAJWIECEJ_RAZOW = 300, uloz = (x) => (Array.isArray(x) ? x.map(uloz) : obiekt(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, uloz(x[k])])) : x);
+const poCzesci = (c, sciezka) => ({ ...c, zmiany: [{ czesc: czescZ(sciezka), ...('na' in c ? { na: c.na } : {}), ...('dodaj' in c ? { dodaj: c.dodaj } : {}), ...(c.usun ? { usun: true } : {}) }] }); // POST na adres części zmienia tę część
+function znakRozkazu(c, sciezka) { // co rozkaz robi, bez warunków i nazwy: ponowiony z nowszym numerem odczytu, innymi drzwiami albo innym zapisem adresu to dalej ten sam
+  const cofa = c.cofnij !== undefined && c.cofnij !== false, ruch = (x) => (obiekt(x) ? [czescZ(x.czesc).map(String), x.usun === true ? 'usun' : 'dodaj' in x ? ['dodaj', x.dodaj, x.przed ?? null] : ['na', x.na ?? null]] : x), l = cofa ? null : (sciezka ? poCzesci(c, sciezka) : c).zmiany;
+  const t = JSON.stringify(uloz(cofa ? ['cofnij', c.cofnij] : Array.isArray(l) ? l.map(ruch) : ['stan', c.stan ?? null])); let a = 5381, b = 52711;
+  for (let i = 0; i < t.length; i++) { const z = t.charCodeAt(i); a = (a * 33 ^ z) >>> 0; b = (b * 31 + z) >>> 0; } return a.toString(36) + '-' + b.toString(36) + '-' + t.length.toString(36);
+}
 function sprawdzPodstawe({ w, stan }, c) {
   const zle = (blad) => json({ ok: false, blad, w }, 400);
   if ('czekaj_na_zapis' in c && typeof c.czekaj_na_zapis !== 'boolean') return zle('czekaj_na_zapis przyjmuje true albo false');
@@ -183,7 +192,7 @@ export class PokojPracy {
       await this.najblizszyZapis;
     }
     const trwale = this.trwale;
-    const uwaga = czekaj && trwale < wynik.w ? 'Ruch przyjęty, brak potwierdzenia zapisu w pokoju. Sprawdź stan przed ponowieniem.' : null;
+    const uwaga = [wynik.uwaga, czekaj && trwale < wynik.w ? 'Ruch przyjęty, brak potwierdzenia zapisu w pokoju. Sprawdź stan przed ponowieniem.' : ''].filter(Boolean).join(' ');
     return json({ ok: true, ...wynik, trwale, ...(uwaga ? { uwaga } : {}) });
   }
 
@@ -220,6 +229,7 @@ export class PokojPracy {
   _rozeslij(o, bez = null) { const t = JSON.stringify(o); this._doWszystkich((ws) => (ws === bez ? null : t)); }
   _obecni() { return this._weszli().map(([, s]) => ({ k: s.k, kto: s.kto || null, imie: s.imie || null, pisze: !!s.pisze })); }
   _poRuchu(ruch, k, n, polecenie = false) {
+    if (ruch.co !== 'zmien' && this.m.razy) { const c = new Set(this.p.cofniete.map((x) => x.i)), z = new Set(this.p.kroki.map((x) => x.i)); this.m.razy = this.m.razy.map((r) => (!r.i ? r : c.has(r.i) ? { ...r, cof: 1 } : z.has(r.i) && r.cof ? { ...r, cof: 0 } : r)); } // które rozkazy właśnie wycofano albo przywrócono; po samym braku kroku na liście tego nie widać, bo stare kroki z niej schodzą
     const reka = !ruch.samo && !polecenie; if (reka) { this.m.reka = ruch.w; this.m.kto = [...new Set([...this.m.kto, ruch.kto])].slice(-12); this.m.rekaT = this.teraz(); this.punktNie = 0; this._nastawPunkt(); }
     const czas = this.teraz(), kiedy = kluczeLatki(this.p.stan, ruch.latka || (this.byl ? roznica(this.byl, this.p.stan) : [])), ma = (this.m.kiedy ||= {}); this.byl = this.p.stan; // cofnięcie nie niesie łatki, więc co zmieniło, mówi różnica
     for (const q of kiedy) { delete ma[q]; ma[q] = czas; } const kl = Object.keys(ma); if (kl.length > 240) for (const q of kl.slice(0, 60)) delete ma[q];
@@ -437,7 +447,7 @@ export class PokojPracy {
       const a = czescZ(sciezka), z = a.length ? gdzieJest(this.p.stan, a) : null;
       const wspolne = { ok: true, warunki: true, trwale: this.trwale, praca: this.id, nazwa: this.m.nazwa, w: this.p.w, wersja_w_domu: this.m.punkt.wersja, ...(this.m.punktBlad && this.m.reka > this.m.punkt.w ? { punkt_blad: this.m.punktBlad } : {}), obecni: this._obecni().map(({ kto: x, imie, pisze: q }) => ({ kto: x, imie, pisze: q })), link: link + (a.length ? '/' + a.map((k) => (typeof k === 'string' && k[0] === '#' ? ':' + encodeURIComponent(k.slice(1)) : encodeURIComponent(k))).join('/') : '') };
       if (z) return z.brak !== undefined ? json({ ok: false, blad: `nie ma części „${sciezka}”: brakuje „${z.brak}”`, jest_tam: z.sa }, 404) : json({ ...wspolne, czesc: sciezka, wartosc: z.wartosc });
-      return json({ ...wspolne, stan: this.p.stan, opis_czesci: this.m.opis, od_kiedy: this.m.kiedy || {}, teraz: this.teraz(), kroki: this.p.kroki.slice(-60), cofniete: this.p.cofniete.slice(-20), ...(pisze ? { pisac: `POST ${ADRES_PRACY}${this.id} {"nazwa": "co zrobiłeś", "zmiany": [{"czesc": "…/:id/pole", "na": 5}, {"czesc": "lista", "dodaj": {…}}, {"czesc": "lista/:id", "usun": true}]} albo {"cofnij": true}. Opcjonalnie dołącz w z odczytu, żeby wymagać tej samej wersji całej pracy, lub jesli: [{czesc: "drzewa/:d3/x", jest: 1}, {czesc: "drzewa/:d4", brak: true}] dla wybranych faktów. Przy 409 sprawdź stan przed ponowieniem. Gdy zegar lub ruch postaci stale zmienia numer, wyślij zmiany części z jesli zamiast w. Sprawdź wszystkie fakty, od których zależy decyzja. Polegaj na samym numerze tylko przy trwale >= w w chwili odczytu. Po awarii niezapisany numer może wrócić z inną treścią. czekaj_na_zapis: true czeka na wspólny zapis pokoju (potwierdzony gdy trwale >= w). Twoja zmiana jest krokiem z podpisem (kolejne polecenia dla tej samej postaci składają się w jeden) i od razu widzi ją każdy, kto ma tę pracę otwartą` } : {}) });
+      return json({ ...wspolne, stan: this.p.stan, opis_czesci: this.m.opis, od_kiedy: this.m.kiedy || {}, teraz: this.teraz(), kroki: this.p.kroki.slice(-60), cofniete: this.p.cofniete.slice(-20), ...(pisze ? { pisac: `POST ${ADRES_PRACY}${this.id} {"nazwa": "co zrobiłeś", "zmiany": [{"czesc": "…/:id/pole", "na": 5}, {"czesc": "lista", "dodaj": {…}}, {"czesc": "lista/:id", "usun": true}]} albo {"cofnij": true}. Opcjonalnie dołącz w z odczytu, żeby wymagać tej samej wersji całej pracy, lub jesli: [{czesc: "drzewa/:d3/x", jest: 1}, {czesc: "drzewa/:d4", brak: true}] dla wybranych faktów. Przy 409 sprawdź stan przed ponowieniem. Gdy zegar lub ruch postaci stale zmienia numer, wyślij zmiany części z jesli zamiast w. Sprawdź wszystkie fakty, od których zależy decyzja. Polegaj na samym numerze tylko przy trwale >= w w chwili odczytu. Po awarii niezapisany numer może wrócić z inną treścią. raz: "<własny znak rozkazu>" sprawia, że wejdzie najwyżej raz: ponowiony po zgubionej odpowiedzi wraca jako powtorzone, także gdy człowiek go potem cofnął. czekaj_na_zapis: true czeka na wspólny zapis pokoju (potwierdzony gdy trwale >= w). Twoja zmiana jest krokiem z podpisem (kolejne polecenia dla tej samej postaci składają się w jeden) i od razu widzi ją każdy, kto ma tę pracę otwartą` } : {}) });
     }
     if (request.method !== 'POST') return json({ ok: false, blad: 'GET czyta, POST zmienia' }, 405);
     if (!kto || !pisze) return json({ ok: false, blad: kto ? 'w tym obszarze możesz tylko proponować: połóż swoją wersję obok (siedlisko/1 z cechami z i z_wersji)' : 'do zmiany potrzebny jest klucz: nagłówek Authorization: Bearer <klucz>' }, kto ? 403 : 401);
@@ -446,27 +456,37 @@ export class PokojPracy {
     const pozaZakresem = (x) => (typeof x === 'number' ? !Number.isFinite(x) : x !== null && typeof x === 'object' && Object.values(x).some(pozaZakresem)); if (pozaZakresem(c)) return json({ ok: false, blad: 'jest tu liczba poza zakresem (np. 1e400): zapis zrobiłby z niej puste miejsce' }, 400);
     if (sciezka && c !== null && !obiekt(c)) c = { na: c }; // sama wartość pod adresem części: 1.6 na …/swiat/grawitacja
     if (!obiekt(c)) return json({ ok: false, blad: 'ciało: JSON {nazwa, zmiany: […]} albo {nazwa, stan, w?} albo {cofnij: true | numer kroku}; pod adresem części {nazwa, na: wartość} albo sama wartość' }, 400);
+    if (c.raz !== undefined && !(typeof c.raz === 'string' && RAZ.test(c.raz))) return json({ ok: false, blad: 'raz: Twój własny znak tego rozkazu, 8 do 100 znaków z [A-Za-z0-9_.:-]' }, 400);
+    const raz = c.raz || null, znak = raz ? znakRozkazu(c, sciezka) : null, byl = raz ? (this.m.razy || []).find((x) => x.r === raz) : null; // znak należy do rozkazu, nie do nadawcy: rozkaz przejęty po kimś dalej jest ten sam
+    // rozkaz, który świata nie zmienił, nie ma na co czekać, a jego znak i tak ma przeżyć pokój: kto prosi o potwierdzenie, dostaje zapis od razu
+    const odp = (wynik) => this._odpowiedz(c.czekaj_na_zapis && this.brudnyOd && this.trwale >= wynik.w && !this.sprobujZapisac() ? { ...wynik, uwaga: [wynik.uwaga, 'Znak rozkazu czeka jeszcze na zapis w pokoju.'].filter(Boolean).join(' ') } : wynik, c.czekaj_na_zapis);
+    if (byl) {
+      if (byl.z !== znak) return json({ ok: false, w: this.p.w, blad: `pod znakiem „${raz}” wszedł już rozkaz o innej treści (${byl.kto}, wersja ${byl.w}). Sprawdź stan pracy, zanim cokolwiek ponowisz; nowy znak dawaj tylko rozkazowi, którego jeszcze nie było` }, 409);
+      return odp({ w: this.p.w, powtorzone: true, weszlo_w: byl.w, od: byl.kto, ...(byl.cof ? { cofniety: true, uwaga: 'Ten rozkaz wszedł, a potem ktoś go cofnął. Nie ponawiaj go sam z siebie; gdy naprawdę ma wejść jeszcze raz, daj mu nowy znak.' } : {}), link });
+    }
+    // lista, nie obiekt z kluczami: klucz z samych cyfr wskakiwał w obiekcie na początek i wypadał jako najstarszy (drugie oczy, 24 XII)
+    const dostarczony = (i) => { if (raz) this.m.razy = [...(this.m.razy || []), { r: raz, z: znak, w: this.p.w, kto, ...(i ? { i } : {}) }].slice(-NAJWIECEJ_RAZOW); };
     // Od sprawdzenia do przyjęcia kroku nie oddajemy sterowania innemu ruchowi.
     const odmowa = sprawdzPodstawe(this.p, c);
     if (odmowa) return odmowa;
     if (c.cofnij !== undefined && c.cofnij !== false) {
       const o = this._przyjmij({ co: 'cofnij', ...(Number.isInteger(c.cofnij) ? { nr: c.cofnij } : {}) }, kto, { wlasciciel });
       if (!o.ruch) return json({ ok: false, blad: o.powod || (o.spor ? `na tym kroku stoi późniejszy: ${o.spor.kto}: ${o.spor.nazwa} (nr ${o.spor.nr})` : 'nie masz tu swojego kroku do cofnięcia') }, o.spor ? 409 : 400);
-      this._poRuchu(o.ruch, 'agent', 0);
+      dostarczony(); this._poRuchu(o.ruch, 'agent', 0);
       return this._odpowiedz({ w: this.p.w, cofniete: o.krok, link }, c.czekaj_na_zapis);
     }
-    if (sciezka) c = { ...c, zmiany: [{ czesc: czescZ(sciezka), ...('na' in c ? { na: c.na } : {}), ...('dodaj' in c ? { dodaj: c.dodaj } : {}), ...(c.usun ? { usun: true } : {}) }] }; // POST na adres części zmienia tę część
+    if (sciezka) c = poCzesci(c, sciezka);
     let latka, w = this.p.w;
     if (Array.isArray(c.zmiany)) { const z = zeZmian(this.p.stan, c.zmiany); if (z.blad) return json({ ok: false, blad: z.blad }, 400); latka = roznica(this.p.stan, z.stan); }
     else if (obiekt(c.stan)) latka = roznica(this.p.stan, c.stan);
     else return json({ ok: false, blad: 'podaj zmiany: [{czesc, na | dodaj | usun}] albo stan' }, 400);
-    if (!latka.length) return this._odpowiedz({ w, nic: 'to już tak stoi', link }, c.czekaj_na_zapis);
+    if (!latka.length) { if (raz) { dostarczony(); this._brudny(true); } return odp({ w, nic: 'to już tak stoi', link }); }
     // liczba zamieniona w słowo psuje pracę każdemu, kto ma ją otwartą, a zwykle to literówka
     const rodz = (v) => (Array.isArray(v) ? 'lista' : v === null ? 'nic' : { number: 'liczba', string: 'tekst', boolean: 'tak albo nie', object: 'grupa' }[typeof v]), inny = latka.find((o) => 'b' in o && 'j' in o && o.b !== null && o.j !== null && rodz(o.b) !== rodz(o.j));
     if (inny) return json({ ok: false, blad: `część „${inny.s.join('/')}” to ${rodz(inny.b)} (${JSON.stringify(inny.b).slice(0, 60)}), a przyszło: ${rodz(inny.j)}. Podaj ten sam rodzaj; gdy naprawdę ma być inny, najpierw ją usuń (usun: true)` }, 400);
     if (bajtow(this.p.stan) > NAJWIEKSZA) return json({ ok: false, blad: 'ta praca jest już za duża na pokój' }, 413);
     const i = 'a.' + losowe(), o = this._przyjmij({ co: 'zmien', w, latka, nazwa: tekst(c.nazwa, 80) || 'zmiana', i }, kto); if (!o.ruch) return json({ ok: false, blad: o.powod || 'nie weszło' }, 400);
-    this._poRuchu(o.ruch, 'agent', 0, o.polecenie);
+    dostarczony(o.krok && o.krok.i); this._poRuchu(o.ruch, 'agent', 0, o.polecenie);
     return this._odpowiedz({ w: this.p.w, krok: o.krok, zmian: latka.length, ...(o.polecenie ? { polecenie: true } : {}), link }, c.czekaj_na_zapis);
   }
   // --- prawa ---

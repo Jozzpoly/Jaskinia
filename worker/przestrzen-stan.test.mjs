@@ -341,6 +341,18 @@ test('PS12. cofanie: niewysłane cofają się bez domu; potem ruch cofnij widoku
   assert.equal((await c.st.cofnijWersje()).powod, 'zmienione-po-zapisie');
 });
 
+test('PS12a. cofanie po odświeżeniu tuż po ruchu: zapis poszedł przy zejściu ze strony, odpowiedź zginęła razem z nią, a krok dalej da się cofnąć', async () => {
+  const lokalny = pamiec(), dom = new Atrapa(), a = zbuduj({ dom, lokalny }); await a.st.start();
+  a.st.aktReki([m('a', 1, 1)]); await a.z.minie(40000); a.st.aktReki([m('a', 2, 2)]); a.st.aktReki([m('b', 5, 5)]);
+  const zostalo = new Map(lokalny.m); await a.st.schowaj(); assert.equal(dom.zapisy.length, 2); lokalny.m.clear(); for (const [k, v] of zostalo) lokalny.m.set(k, v); // strony już nie było, gdy dom odpowiedział
+  const b = zbuduj({ dom, lokalny }); await b.st.start(); assert.equal(b.st.stan().wKolejce, false, 'nic nie idzie drugi raz');
+  const w = await b.st.cofnijWersje(); assert.deepEqual([w.ok, w.ruchow, b.st.miejsca().get('a').x, b.st.miejsca().has('b')], [true, 2, 1, false]);
+  await b.st.cofnijWersje(); assert.equal(b.st.miejsca().has('a'), false); assert.deepEqual(await b.st.cofnijWersje(), { ok: false, powod: 'pusto' });
+  // ktoś inny zmienił w tym czasie układ: jego zapis nie staje się naszym krokiem
+  const l2 = pamiec(), d2 = new Atrapa(), c = zbuduj({ dom: d2, lokalny: l2 }); await c.st.start(); c.st.aktReki([m('a', 1, 1)]); await c.z.minie(40000); c.st.aktReki([m('a', 2, 2)]);
+  d2.cudzaZmiana((x) => { x.uklad.miejsca.r = { x: 1, y: 1, z: 'reka' }; }); const e = zbuduj({ dom: d2, lokalny: l2 }); await e.st.start(); assert.deepEqual([e.st.wersje.length, e.st.miejsca().get('a').x, e.st.miejsca().has('r')], [1, 2, true]);
+});
+
 test('PS12b. cofanie: wpis stosu niesie licznik ruchów i godzinę; stary wpis bez pól czyta się jako nieznana liczba; zdania', async () => {
   const lokalny = pamiec();
   const dom = new Atrapa();
@@ -357,7 +369,7 @@ test('PS12b. cofanie: wpis stosu niesie licznik ruchów i godzinę; stary wpis b
   assert.match(b.st.zdanieCofniecia(w1), /^Cofnięty ostatni ruch \(zapis układu z \d\d:\d\d\)$/);
   const w3 = await b.st.cofnijWersje();
   assert.equal(w3.ruchow, 3);
-  assert.match(b.st.zdanieCofniecia(w3), /^Cofnięty zapis układu z \d\d:\d\d: wróciło 3 ruchów naraz$/);
+  assert.match(b.st.zdanieCofniecia(w3), /^Cofnięte naraz ruchy: 3 \(zapis układu z \d\d:\d\d\)$/);
   assert.equal((await b.st.cofnijWersje()).powod, 'pusto');
   // stary wpis (pamięć sprzed tej zmiany): { przed, po } bez ruchow, kiedy
   const stary = pamiec();

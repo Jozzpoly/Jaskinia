@@ -1118,11 +1118,12 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 /* Space held over the wall: the hand (30-wall.js) */
 .wall2.spacja, .wall2.spacja * { cursor: grab !important; }
 /* N: a window's side panel with the card of the selected project (50-shell.js: panelNStart). Closed, nothing shows. */
-.win > .wpn { position: absolute; top: var(--head-h); right: 0; bottom: 0; width: var(--pn-r, 320px); background: var(--ground-2); border-left: 1px solid var(--rule); z-index: 3; }
+.win > .wpn { position: absolute; top: var(--head-h); right: 0; bottom: 0; width: var(--pn-r, 320px); display: flex; flex-direction: column; background: var(--ground-2); border-left: 1px solid var(--rule); z-index: 3; }
+.win[data-pn-n="l"] > .wpn { left: 0; right: auto; width: var(--pn-l, 320px); border-left: 0; border-right: 1px solid var(--rule); } /* carried to the other side (48-panele.js) */
 .win:not(.ma-pn) > .wpn { display: none; }
-.win.ma-pn > .wbody { margin-right: var(--pn-r, 320px); }
+.win.ma-pn > .wbody { margin-right: var(--pn-r, 320px); } .win.ma-pn[data-pn-n="l"] > .wbody { margin-right: 0; margin-left: var(--pn-l, 320px); }
 /* the card inside answers to the panel's width, as it does in a narrow Karta window (container „win”, like .wz) */
-.win > .wpn > .wpn-in { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; container: win / inline-size; }
+.win > .wpn > .wpn-in { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; container: win / inline-size; }
 .wtools .b-pn.on { color: var(--hand); }
 /* the border of a chat under a window says it stretches by the cursor, like the borders between windows; the grip bar
    shows only under the hand (8 Dec: „najezdzam na bok sciany, wtedy zmienia mi się wygląd kursora i wiem ze mogę przesuwać”) */
@@ -1398,6 +1399,17 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .pk-i.cur { box-shadow: inset 3px 0 0 var(--sel); }
 .jk-menu.sheet.jk-picker .pk-i { min-height: 44px; }
 .jk-helpbox { width: min(600px, calc(100vw - 16px)); max-width: none; padding: 16px 18px; }
+/* the same for a window whose content goes on beyond its edge: the last lines fade, and at the end they do not. The scrollbars went on
+   8 Dec, and since then nothing said that a card has seven screens under it (my own debt from that day). Two sticky strips moved by the
+   scroll itself, no script; a window that fits has no scroll, so it has no strips either. */
+@supports (animation-timeline: scroll()) {
+  .win:not(.fill) > .wbody, .win > .wpn > .wpn-in { scroll-timeline: --kraw block; }
+  .win:not(.fill) > .wbody::before, .win:not(.fill) > .wbody::after, .win > .wpn > .wpn-in::before, .win > .wpn > .wpn-in::after {
+    content: ''; display: block; position: sticky; z-index: 2; height: 30px; pointer-events: none; opacity: 0; animation: kraw-wjedz linear both; animation-timeline: --kraw; }
+  .win:not(.fill) > .wbody::before, .win > .wpn > .wpn-in::before { top: 0; margin-bottom: -30px; background: linear-gradient(var(--ground-2), transparent); animation-range: 0px 56px; }
+  .win:not(.fill) > .wbody::after, .win > .wpn > .wpn-in::after { bottom: 0; margin-top: -30px; background: linear-gradient(transparent, var(--ground-2)); animation-direction: reverse; animation-range: calc(100% - 56px) 100%; }
+  @keyframes kraw-wjedz { from { opacity: 0; } to { opacity: 1; } }
+}
 /* a menu longer than its box fades at the edge where more is waiting: Jaskinia has no scrollbars, and the last cut line of
    „Jak tu pracować” read as text running over the window under it (a blind hand, 17 Dec); the same mask as the Kataster's
    counters and the phone's dock, upright */
@@ -1641,7 +1653,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 }
 .jk .play-tile .pt-play:hover, .jk .play-tile .pt-play:focus-visible, .jk .play-tile .pt-sig:hover ~ .pt-play { background: linear-gradient(180deg, var(--h4), var(--h3)); color: var(--heat-text-hot); }
 .jk .play-tile .pt-play svg { width: 16px; height: 16px; }
-.jk .play-tile .pt-meta { grid-area: 1 / 2 / span 2; gap: 3px; padding-top: 1px; } .jk .play-tile .pt-sense { -webkit-line-clamp: 6; }
+.jk .play-tile .pt-meta { grid-area: 1 / 2 / span 2; gap: 3px; padding-top: 1px; } .jk .play-tile .pt-sense { -webkit-line-clamp: 14; }
 @container win (min-width: 640px) {
   .jk .plays { gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
   .jk .play-tile { grid-template: auto auto / minmax(0, 1fr); align-content: start; padding: 0 0 12px; }
@@ -1840,15 +1852,19 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .wall-wrap { display: grid; grid-template-columns: min(var(--pn-l, 270px), 55%) minmax(0, 1fr); width: 100%; height: 100%; }
 .wall-wrap:has(> .wpn-l.zw) { grid-template-columns: 0 minmax(0, 1fr); }
 .wall-wrap > .wpn-l { grid-column: 1; grid-row: 1; } .wall-wrap > .wall2 { grid-column: 2; grid-row: 1; min-width: 0; }
-.wall-wrap > .wpn-l { position: relative; min-width: 0; background: var(--ground); border-right: 1px solid var(--rule); }
+.wall-wrap > .wpn-l { position: relative; min-width: 0; display: flex; flex-direction: column; background: var(--ground); border-right: 1px solid var(--rule); }
+.wall-wrap[data-pn-l="r"] { grid-template-columns: minmax(0, 1fr) min(var(--pn-r, 270px), 55%); } .wall-wrap[data-pn-l="r"]:has(> .wpn-l.zw) { grid-template-columns: minmax(0, 1fr) 0; }
+.wall-wrap[data-pn-l="r"] > .wpn-l { grid-column: 2; border-right: 0; border-left: 1px solid var(--rule); } .wall-wrap[data-pn-l="r"] > .wall2 { grid-column: 1; }
 .wall-wrap > .wpn-l.zw { display: none; }
-.wall-wrap > .wpn-l > .wpn-in { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.wall-wrap > .wpn-l > .wpn-in { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 6px; }
 /* T in the Kataster (40-types.js): the filters in a panel on the left; closed, the filters are back on top */
 .kat-wrap > .wpn-l { display: none; }
 .kat-wrap.t-otwarty { display: grid; grid-template-columns: min(var(--pn-l, 280px), 55%) minmax(0, 1fr); align-items: start; }
-.kat-wrap.t-otwarty > .wpn-l { display: block; grid-column: 1; grid-row: 1; position: sticky; top: 0; height: var(--kat-h, 70vh); min-width: 0; border-right: 1px solid var(--rule); background: var(--ground); }
-.kat-wrap.t-otwarty > .wpn-l > .wpn-in { height: 100%; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.kat-wrap.t-otwarty > .wpn-l { display: flex; flex-direction: column; grid-column: 1; grid-row: 1; position: sticky; top: 0; height: var(--kat-h, 70vh); min-width: 0; border-right: 1px solid var(--rule); background: var(--ground); }
+.kat-wrap.t-otwarty > .wpn-l > .wpn-in { flex: 1; min-height: 0; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .kat-wrap.t-otwarty > .kataster { grid-column: 2; grid-row: 1; min-width: 0; }
+.kat-wrap.t-otwarty[data-pn-l="r"] { grid-template-columns: minmax(0, 1fr) min(var(--pn-r, 280px), 55%); }
+.kat-wrap.t-otwarty[data-pn-l="r"] > .wpn-l { grid-column: 2; border-right: 0; border-left: 1px solid var(--rule); } .kat-wrap.t-otwarty[data-pn-l="r"] > .kataster { grid-column: 1; }
 .kat-wrap .wpn-l .ktools { display: grid !important; grid-template-columns: 1fr !important; gap: 8px !important; margin: 0 !important; }
 .kat-wrap .wpn-l .ktools label { display: grid !important; gap: 3px; min-width: 0; }
 .kat-wrap .wpn-l .ktools input, .kat-wrap .wpn-l .ktools select { width: 100% !important; min-width: 0 !important; box-sizing: border-box; }
