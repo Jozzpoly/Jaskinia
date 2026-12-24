@@ -145,7 +145,7 @@ export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = n
   }
 
   function klatka(dt = 0, { kamera = null, cel = null } = {}) {
-    if (b && swiat) for (const x of stoja.values()) if (x.c && x.stal && b.b3Body_IsAwake(x.c)) { const q = b.b3Body_GetRotation(x.c); x.o.position.copy(b.b3Body_GetPosition(x.c)); x.o.quaternion.set(q.v.x, q.v.y, q.v.z, q.s); x.ruszone = true; }
+    if (b && swiat) for (const x of stoja.values()) if (x.c && x.stal) { const czuwa = b.b3Body_IsAwake(x.c); if (!czuwa && !x.czuwal) continue; x.czuwal = czuwa; const q = b.b3Body_GetRotation(x.c), o = x.o.position.copy(b.b3Body_GetPosition(x.c)); x.o.quaternion.set(q.v.x, q.v.y, q.v.z, q.s); x.ruszone ||= Math.hypot(o.x - x.stal.x, o.y - x.stal.y, o.z - x.stal.z) > 0.08 || q.v.x * q.v.x + q.v.z * q.v.z > 0.002; } // obudzone stoi dalej na swoim miejscu; ruszone jest dopiero to, co się przesunęło albo przechyliło
     const sr = cel || (kamera && kamera.position); if (sr) { slonce.position.copy(sr).addScaledVector(kier, 60); slonce.target.position.copy(sr); } if (kamera) { kopula.position.copy(kamera.position); const w = Math.max(0, kamera.position.y - 14); scena.fog.near = 70 + w * 1.6; scena.fog.far = Math.min(1500, 330 + w * 7); } // im wyżej, tym dalej widać
     if ((zegar += dt) < 0.4) return; zegar = 0; ustawPore(pora()); const noc = godzina > 18.6 || godzina < 6.2, l = noc && sr ? [...stoja.values()].filter((x) => x.swieci).map((x) => [x.o.position.distanceToSquared(sr), x]).sort((p, q) => p[0] - q[0]).slice(0, 3) : [];
     matSwieci.emissiveIntensity = noc ? 3.2 : 0.35; zarowki.forEach((z, i) => { z.intensity = l[i] ? 34 : 0; if (l[i]) l[i][1].o.localToWorld(z.position.set(0, 3, 0)); });
@@ -154,7 +154,7 @@ export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = n
   const W = {
     WODA, BOK, PIETRO, grupa, zmien, zPracy, wybierz, klatka, teren, pora, naMape: (u, v) => naMape(mapa, u, v), naCzym: (x, z) => (mapa ? naCzymStoi(mapa, x, z) : 'p'), naZmiane: (f) => { sluchacze.add(f); return () => sluchacze.delete(f); }, ustawPore: (h) => { wlasna = h === null ? null : h24(h); ustawPore(pora()); },
     get mapa() { return mapa; }, get start() { return start; }, get praca() { return praca; }, get rzeczy() { return [...stoja.values()]; },
-    zwolnij() { for (const x of stoja.values()) zdejmij(x); stoja.clear(); if (b && grunt) b.b3DestroyBody(grunt); if (b && gruntDane) b.b3DestroyHeightField?.(gruntDane); grunt = gruntDane = null; if (praca && praca.zamknij) praca.zamknij(); grupa.removeFromParent(); },
+    zwolnij() { for (const x of stoja.values()) zdejmij(x); stoja.clear(); if (b && grunt) b.b3DestroyBody(grunt); if (b && gruntDane) b.b3DestroyHeightField?.(gruntDane); grunt = gruntDane = null; if (praca && praca.zamknij) praca.zamknij(); praca = zyja = idMapy = null; grupa.removeFromParent(); for (const o of [ziemia, kopula, woda, glebia]) if (o) { o.geometry.dispose(); o.material.dispose(); } for (const g of Object.values(geo)) g.dispose(); for (const x of [faktura, matRzeczy, matSwieci, slonce]) x?.dispose(); },
   };
   return W;
 }
