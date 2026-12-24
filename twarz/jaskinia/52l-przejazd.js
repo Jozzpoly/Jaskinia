@@ -12,12 +12,26 @@ const jazdaUmie = e => !!e && !!e.hello && arr(e.hello.umie).includes('play') &&
 const jazdaKlucz = id => (L.wins[id] && L.wins[id].st && L.wins[id].st.razem) || id;
 const jazdaNarz = e => (e.gosc && e.gosc.id) || e.url || e.id;
 const jazdaOkna = id => { const l = wejscieRazem(id).filter(jazdaUmie).map(x => x.id); return l.includes(id) ? l : jazdaUmie(LIVE.get(id)) ? [id] : l; };
-const jazdaTu = id => JAZDY.get(jazdaKlucz(id)) || null;
+const jazdaTu = id => JAZDY.get(jazdaKlucz(id)) || [...JAZDY.values()].find(J => J.ids.includes(id)) || null; // also a window that left the group while the ride goes on in it
 /* a program of input: how long it is, whether anybody did anything in it, and without the waiting at both ends (he drove, stopped and went for a slider) */
 const jazdaSek = o => (Number.isFinite(o.kroki) ? o.kroki / 60 : Number(o.s) || 0);
 const jazdaCos = o => !!(Number(o.gaz) || Number(o.hamulec) || Number(o.skret) || Number(o.skret_tempo));
 const jazdaDlugosc = p => arr(p && p.odcinki).reduce((a, o) => a + jazdaSek(o), 0);
 function jazdaPrawdziwa(p) { const l = arr(p && p.odcinki); return !!l.length && l.some(jazdaCos) && jazdaDlugosc(p) >= 0.7; }
+/* The tool is somebody else's page, so what it hands over is put together anew, with an end to everything: a program goes to every window of the group each lap,
+   and five runs stay with each window (second line: Fable, 24 Dec) */
+const JAZDA_ODC = 6000, JAZDA_DLUGA = 1800, JAZDA_PROBEK = 6000, JAZDA_POLA = ['s', 'kroki', 'gaz', 'hamulec', 'skret', 'skret_tempo'];
+const jazdaJson = (x, n) => { try { const s = JSON.stringify(x); return typeof s === 'string' && s.length <= n ? JSON.parse(s) : null; } catch { return null; } };
+function jazdaProgram(p) {
+  if (!p || typeof p !== 'object' || typeof p.schemat !== 'string' || !Array.isArray(p.odcinki) || p.odcinki.length > JAZDA_ODC) return null;
+  if (p.schemat !== 'wejscie/1') return jazdaJson(p, 200000); // a world that is not driven names its own program; it only comes back to it
+  const odcinki = p.odcinki.filter(o => o && typeof o === 'object').map(o => Object.fromEntries(JAZDA_POLA.filter(k => Number.isFinite(o[k])).map(k => [k, o[k]]))).filter(o => jazdaSek(o) > 0);
+  return jazdaDlugosc({ odcinki }) <= JAZDA_DLUGA ? { schemat: 'wejscie/1', nazwa: lstr(p.nazwa, 80), odcinki } : null;
+}
+function jazdaPrzebieg(p) {
+  if (!p || typeof p !== 'object' || !Array.isArray(p.probki)) return null; const reszta = jazdaJson({ ...p, probki: 0 }, 60000), co = Math.ceil(p.probki.length / JAZDA_PROBEK) || 1; if (!reszta) return null;
+  return { ...reszta, probki: p.probki.filter((r, i) => i % co === 0 && Array.isArray(r)).map(r => r.slice(0, 32)) };
+}
 function jazdaPrzytnij(p) {
   if (!p || p.schemat !== 'wejscie/1') return p; const l = p.odcinki.map(o => ({ ...o }));
   const skroc = (o, s) => { if (jazdaSek(o) > s) { if (Number.isFinite(o.kroki)) o.kroki = Math.round(s * 60); else o.s = s; } };
@@ -48,11 +62,11 @@ const jazdaWersja = e => { const p = ZYWE.get(e.zywa); return p ? p.w : 0; };
 /* a tool answers: a run that ended, or what was driven there (asked for, or handed over by itself because he starts anew) */
 function jazdaSlyszy(e, d) {
   if (d.type === 'recorded') {
-    if (d.ok === true && jazdaPrawdziwa(d.program)) JAZDA_OST.set(jazdaNarz(e), jazdaPrzytnij(d.program));
+    const p = d.ok === true ? jazdaProgram(d.program) : null; if (p && jazdaPrawdziwa(p)) JAZDA_OST.set(jazdaNarz(e), jazdaPrzytnij(p));
     const f = e.jazdaPyta; if (f && d.id === f.id) { e.jazdaPyta = null; f.dalej(); } return;
   }
   const J = [...JAZDY.values()].find(x => d.id === 'jazda-' + x.nr); if (!J || !J.czeka.delete(e.id)) return;
-  if (d.ok === true && d.przebieg && Array.isArray(d.przebieg.probki)) { J.dobrze++; e.przebiegi = [{ p: d.przebieg, w: e.jazdaW, stan: e.jazdaS, nr: J.nr }, ...arr(e.przebiegi)].slice(0, 5); liveChanged(e); }
+  const pb = d.ok === true ? jazdaPrzebieg(d.przebieg) : null; if (pb) { J.dobrze++; e.przebiegi = [{ p: pb, w: e.jazdaW, stan: e.jazdaS, nr: J.nr }, ...arr(e.przebiegi)].slice(0, 5); liveChanged(e); }
   else if (d.error) J.zle.push(lstr(d.error, 160));
   if (!J.czeka.size) jazdaMeta(J); else if (J.dobrze === 1 && d.ok === true) { clearTimeout(J.zegar); J.zegar = setTimeout(() => { if (JAZDY.get(J.kl) === J) jazdaMeta(J); }, Math.max(4000, J.dlugo * 600)); } // one is home: the rest has as long as it needs to be half as fast
 }
@@ -157,12 +171,12 @@ function jazdaLinie(e) {
 }
 function jazdaRysunek(e, st, zmien) {
   const l = jazdaLinie(e); if (!l.length) return null; const serie = jazdaSerie(l[0].p).filter(s => s.k !== 't' && l.every(x => jazdaSerie(x.p).some(q => q.k === s.k && q.j === s.j))); if (!serie.length) return null;
-  const s = serie.find(x => x.k === st.seria) || serie[0], pt = l.map(x => jazdaPunkty(x.p, s.k)), W = 320, H = 96, wsz = pt.flat(), tm = Math.max(1, ...wsz.map(x => x[0])); let lo = Math.min(...wsz.map(x => x[1])), hi = Math.max(...wsz.map(x => x[1]));
+  const s = serie.find(x => x.k === st.seria) || serie[0], pt = l.map(x => jazdaPunkty(x.p, s.k)), W = 320, H = 96, wsz = pt.flat(); let tm = 1, lo = Infinity, hi = -Infinity; for (const x of wsz) { if (x[0] > tm) tm = x[0]; if (x[1] < lo) lo = x[1]; if (x[1] > hi) hi = x[1]; }
   if (!Number.isFinite(lo)) return null; if (lo >= 0 && lo < hi / 2) lo = 0; if (hi - lo < 1e-9) hi = lo + 1; const X = v => v / tm * W, Y = v => 4 + (1 - (v - lo) / (hi - lo)) * (H - 8);
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), dod = (n, a) => { const x = document.createElementNS(NS, n); for (const k in a) x.setAttribute(k, a[k]); svg.append(x); return x; };
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', s.nazwa); svg.setAttribute('class', 'jz-wyk');
   if (lo < 0 && hi > 0) dod('line', { x1: 0, x2: W, y1: Y(0), y2: Y(0), class: 'jz-os' });
-  pt.map((q, i) => [q, l[i]]).reverse().forEach(([q, x]) => { if (q.length) dod('polyline', { points: q.map(v => X(v[0]).toFixed(1) + ',' + Y(v[1]).toFixed(1)).join(' '), fill: 'none', style: 'stroke:' + JAZDA_BARWY[x.b], class: 'jz-l' + (x.b ? '' : ' moja') + (x.dawny ? ' dawna' : ''), 'vector-effect': 'non-scaling-stroke' }); });
+  pt.map((q, i) => [q, l[i]]).reverse().forEach(([q, x]) => { if (q.length) dod('polyline', { points: (q.length > 1600 ? q.filter((v, i) => i % Math.ceil(q.length / 1600) === 0) : q).map(v => X(v[0]).toFixed(1) + ',' + Y(v[1]).toFixed(1)).join(' '), fill: 'none', style: 'stroke:' + JAZDA_BARWY[x.b], class: 'jz-l' + (x.b ? '' : ' moja') + (x.dawny ? ' dawna' : ''), 'vector-effect': 'non-scaling-stroke' }); });
   const os = h('div', { class: 'jz-skala' }, h('span', { text: jazdaIle(hi, s.j, 0) }), h('span', { text: jazdaIle(lo, '', 0) + ' · ' + jazdaIle(tm, 's') }));
   const naj = pt.map(q => (jazdaNaj(q) || [])[1]), best = Math.max(...naj.filter(Number.isFinite));
   const wiersze = l.map((x, i) => { const r = i ? jazdaRoznice(x.q, l[0].q, 2, ZYWE.get(e.zywa)) : '', k = x.p.koniec || {}; return h('li', { class: (x.stare ? 'stare' : '') + (x.b ? '' : ' moja') }, h('i', { style: 'background:' + JAZDA_BARWY[x.b] }), h('b', { text: x.nazwa }),
