@@ -21837,18 +21837,21 @@ function rzZmiescNaglowek(gl) {
 function rzPole(ta, { chip = null, hint = null, wyslij, tytul, najwyzej = () => innerHeight * 0.4 }) {
   rzStyl();
   const wy = h('button', { class: 'rz-wy', type: 'button', title: tytul || t('Wyślij (Enter)'), 'aria-label': t('Wyślij'), onclick: wyslij }, icon('t_wyslij', 16));
-  const koniec = h('i'), miara = h('div', { class: 'rz-miara', 'aria-hidden': 'true' }, koniec), el = h('div', { class: 'rz-wiersz' }, chip, ta, hint, wy, miara), wysokie = ta.rows > 1;
+  const miara = h('div', { class: 'rz-miara', 'aria-hidden': 'true' }), el = h('div', { class: 'rz-wiersz' }, chip, ta, hint, wy, miara), wysokie = ta.rows > 1;
   ta.style.resize = 'none'; let szer = ''; // it grows by itself
   const dopasuj = () => {
     const W = el.clientWidth; if (!W) return;
     const tx = ta.value, cs = getComputedStyle(ta), odst = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), strz = wy.offsetWidth + 4, w = W - odst - 4;
     for (const x of ['fontFamily', 'fontSize', 'fontWeight', 'fontVariationSettings', 'letterSpacing', 'lineHeight']) miara.style[x] = cs[x];
-    const gdzieKoniec = (jak, ile) => { miara.style.whiteSpace = jak; miara.style.width = ile; miara.replaceChildren(tx, koniec); return koniec.offsetLeft; }; // where the last line ends
+    const gdzieKoniec = (jak, ile) => { // where the last line ends, measured on the same text in a box of the same width
+      miara.style.whiteSpace = jak; miara.style.width = ile; miara.textContent = tx; const z = document.createRange(); z.selectNodeContents(miara);
+      const wiersze = z.getClientRects(); return wiersze.length && !tx.endsWith('\n') ? wiersze[wiersze.length - 1].right - miara.getBoundingClientRect().left : 0;
+    };
     const jedna = !wysokie && !tx.includes('\n') && gdzieKoniec('pre', 'max-content') <= w - strz - (chip && chip.offsetWidth ? chip.offsetWidth + 5 : 0);
     const pod = !jedna && (!!(chip && chip.offsetWidth) || gdzieKoniec('pre-wrap', w + 'px') > w - strz);
     const uloz = (rzad) => { el.classList.toggle('wiele', !jedna); el.classList.toggle('nad', !jedna && !rzad); ta.style.height = 'auto'; return ta.scrollHeight; };
     const naj = najwyzej(); let wys = uloz(pod); if (wys > naj && !jedna && !pod) wys = uloz(true); // a scrolled text passes under nothing
-    el.classList.toggle('pelny', !!tx.trim()); ta.style.height = Math.min(wys, naj) + 'px'; miara.replaceChildren();
+    el.classList.toggle('pelny', !!tx.trim()); ta.style.height = Math.min(wys, naj) + 'px'; miara.textContent = '';
     const okno = el.closest('.jk-menu:not(.sheet)'), dol = okno ? okno.getBoundingClientRect().bottom - innerHeight + 8 : 0; if (dol > 0) okno.style.top = Math.max(8, parseFloat(okno.style.top) - dol) + 'px'; // a small writing window that grows stays on the screen
   };
   ta.addEventListener('input', dopasuj);
