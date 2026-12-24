@@ -8047,6 +8047,7 @@ const EN = {
   'Dom nie przyjął pracy: {0}': 'The house did not take the work: {0}',
   'losowanie: {0}': 'by chance: {0}',
   'zestaw {0} odłożony': 'set {0} kept',
+  'cztery okna otwiera tylko naciśnięcie ręki': 'only the press of a hand opens four windows',
   'zestaw {0}': 'set {0}',
   'Zestaw {0} odłożony. Wraca klawiszem {0}, także w czasie jazdy.': 'Set {0} kept. The key {0} brings it back, while driving too.',
   'Zestaw {0}': 'Set {0}',
@@ -8562,8 +8563,8 @@ function wrocZCzworki(L) {
   for (const id of Object.keys(L.wins)) {
     const st = L.wins[id].st, w = st && st.wraca; if (!w || Object.values(L.wins).some(x => x.st && x.st.wariant && x.st.wariant.gr === w.gr)) continue;
     delete st.wraca; if (st.razem === w.gr) { delete st.razem; if (typeof w.razem === 'string' && Object.values(L.wins).some(x => x.st && x.st.razem === w.razem)) st.razem = w.razem; } const i = L.floats.findIndex(f => f.id === id);
-    if (i >= 0 && w.plywa && typeof w.plywa === 'object') Object.assign(L.floats[i], { x: w.plywa.x, y: w.plywa.y, w: w.plywa.w, h: w.plywa.h });
-    else if (i >= 0 && w.drzewo && typeof w.drzewo === 'object') { if (hasLeaf(w.drzewo, id) && sameSet(leafIds(w.drzewo), [...leafIds(L.tree), id])) { L.floats.splice(i, 1); L.tree = w.drzewo; } else dockBack(L, id); }
+    if (i >= 0 && w.plywa && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(w.plywa[k]))) Object.assign(L.floats[i], { x: w.plywa.x, y: w.plywa.y, w: w.plywa.w, h: w.plywa.h });
+    else if (i >= 0 && w.drzewo) { if (drzewoCale(w.drzewo) && hasLeaf(w.drzewo, id) && sameSet(leafIds(w.drzewo), [...leafIds(L.tree), id])) { L.floats.splice(i, 1); L.tree = w.drzewo; } else dockBack(L, id); }
     if (w.cale && !L.max) L.max = id;
   }
 }
@@ -8594,19 +8595,21 @@ function splitWin(L, id, side, newId, type = 'wybor') {
   L.wins[newId] = { type, z: 1, pin: null, st: {} };
   return true;
 }
-/* repair whatever came back from storage; false = unusable */
-function validLayout(L, known) {
-  if (!L || typeof L !== 'object' || !L.tree || !L.wins || typeof L.wins !== 'object') return false;
+/* a tree as it should be: every branch has two sides, every window stands once; a share out of range comes back into it */
+function drzewoCale(n) {
   let bad = false;
   (function chk(n) {
     if (!n || typeof n !== 'object') { bad = true; return; }
     if (n.t === 'w') { if (typeof n.id !== 'string') bad = true; return; }
     if (n.t !== 's' || (n.d !== 'row' && n.d !== 'col')) { bad = true; return; }
     n.r = clamp(+n.r || 0.5, 0.05, 0.95); chk(n.a); chk(n.b);
-  })(L.tree);
-  if (bad) return false;
-  const ids = leafIds(L.tree);
-  if (!ids.length || new Set(ids).size !== ids.length) return false;
+  })(n);
+  if (bad) return false; const ids = leafIds(n); return ids.length > 0 && new Set(ids).size === ids.length;
+}
+/* repair whatever came back from storage; false = unusable */
+function validLayout(L, known) {
+  if (!L || typeof L !== 'object' || !L.tree || !L.wins || typeof L.wins !== 'object') return false;
+  if (!drzewoCale(L.tree)) return false; const ids = leafIds(L.tree);
   L.floats = Array.isArray(L.floats) ? L.floats.filter(f => f && typeof f.id === 'string' && L.wins[f.id] && !ids.includes(f.id)) : [];
   // a panel stands at a window of this layout, one at each, never at another panel; one without its window goes
   const przy = new Set(), wolne = new Set([...ids, ...L.floats.filter(f => !f.przy).map(f => f.id)]);
@@ -17392,6 +17395,7 @@ async function zywaWiadomosc(e, d) {
     else if (d.co === 'silnik') odp(true, zywaSilnik(p, e));
     else if (d.co === 'losuj' && e0.zywaPatrzy) odp(true, zywaLosuj(p, d));
     else if (d.co === 'zestaw' && e0.zywaPatrzy) odp(true, zywaZestaw(p, d.nr, d.odloz === true));
+    else if (d.co === 'warianty' && e0.zywaPatrzy && navigator.userActivation && !navigator.userActivation.isActive) odp(false, t('cztery okna otwiera tylko naciśnięcie ręki')); // it opens windows and moves his layout, so a tool cannot do it by itself (Fable, 24 Dec)
     else if (d.co === 'warianty' && e0.zywaPatrzy) { const g = zywaGosp(e0) || ([...LIVE.values()].find(x => x.zywa === p.klucz) || {}).id; odp(true, g ? await zywaWarianty(g, d) : false); }
     else if (d.co === 'zmien') {
       if (p.ost.some(x => x.w > d.w && x.od !== e.id) || !(d.w <= p.w) || d.w < p.w - 190) { odp(true, { nieaktualne: true }); return; }
@@ -18265,14 +18269,24 @@ function zywaLosuj(p, { sila = 0.2, zamki = [], tylko = null } = {}) {
    puts aside, with the panel open or not */
 const zywaDrogaCzesci = a => a.map(k => (typeof k === 'string' && k[0] === '#' ? ':' + k.slice(1) : String(k))).join('/');
 function zywaWDrodze(stan, droga) { let x = stan; const a = []; for (const k of String(droga).split('/')) { const q = Array.isArray(x) && /^\d+$/.test(k) ? Number(k) : k[0] === ':' ? '#' + k.slice(1) : k; a.push(q); const z = ZS.znajdz(stan, a); if (!z) return null; x = z.wartosc; } return ZS.znajdz(stan, a); }
-function zywaWartosci(stan, opisy) { // what a set keeps: numbers, colours, yes and no, choices; no names, nothing hidden, no commands, no map with a thousand blocks
+/* What a set may hold: numbers, colours, yes and no, choices; no names, nothing hidden, no commands, no map with a thousand blocks. The same sieve stands
+   where a set is put aside and where a digit puts it back: the set may have been written by somebody else in the scene, and the change is signed by the one
+   who pressed (Fable, 24 Dec) */
+const ZYWA_ZESTAW = 300, zywaPozaZestawem = (opisy, s) => { const o = opisy[zywaSlowa(s)] || {}, k = s.at(-1); return !!(o.ukryj || o.polecenie) || s[0] === 'zestawy' || k === 'nazwa' || (k === 'id' && typeof s.at(-2) === 'number'); };
+const zywaDoZestawu = (opisy, s, x) => typeof x === 'boolean' || (typeof x === 'number' && Number.isFinite(x)) || (typeof x === 'string' && (Array.isArray((opisy[zywaSlowa(s)] || {}).wybor) || /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(x)));
+function zywaZZestawu(opisy, s, v, jest) { // what of it may come back to this part; undefined: nothing
+  for (let i = 1; i <= s.length; i++) if (zywaPozaZestawem(opisy, s.slice(0, i))) return undefined; if (typeof v !== typeof jest || !zywaDoZestawu(opisy, s, v)) return undefined;
+  const o = opisy[zywaSlowa(s)] || {}; if (Array.isArray(o.wybor)) return o.wybor.some(q => (Array.isArray(q) ? q[0] : q) === v) ? v : undefined;
+  return typeof v === 'number' && !o.poza && Number.isFinite(o.od) && Number.isFinite(o.do) ? Math.min(Math.max(o.do, jest), Math.max(Math.min(o.od, jest), v)) : v;
+}
+function zywaWartosci(stan, opisy) {
   const w = {}; let n = 0;
   const go = (x, s) => {
-    const o = opisy[zywaSlowa(s)] || {}, k = s.at(-1); if (s.length && (o.ukryj || o.polecenie || s[0] === 'zestawy' || k === 'nazwa' || (k === 'id' && typeof s.at(-2) === 'number'))) return;
-    if (typeof x === 'number' || typeof x === 'boolean' || (typeof x === 'string' && (Array.isArray(o.wybor) || /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(x)))) { n++; w[zywaDrogaCzesci(ZS.adres(stan, s))] = x; }
+    if (s.length && zywaPozaZestawem(opisy, s)) return;
+    if (zywaDoZestawu(opisy, s, x)) { n++; w[zywaDrogaCzesci(ZS.adres(stan, s))] = x; }
     else if (Array.isArray(x)) { if (x.length <= 300) x.forEach((q, i) => go(q, [...s, i])); else n = 1e9; } else if (zywaGrupa(x)) for (const q in x) go(x[q], [...s, q]);
   };
-  go(stan, []); return n && n <= 300 ? w : null;
+  go(stan, []); return n && n <= ZYWA_ZESTAW ? w : null;
 }
 const zywaZestawy = p => (p && zywaGrupa(p.d.stan) ? arr(p.d.stan.zestawy).filter(z => z && /^z[1-9]$/.test(z.id) && zywaGrupa(z.w)) : []);
 function zywaZestaw(p, nr, odloz = false) {
@@ -18281,7 +18295,7 @@ function zywaZestaw(p, nr, odloz = false) {
     const w = zywaWartosci(p.d.stan, p.opis); if (!w || !zywaGrupa(p.d.stan)) return null;
     const nowe = z ? p.d.stan.zestawy.map(x => (x && x.id === id ? { ...x, w } : x)) : [...arr(p.d.stan.zestawy), { id, nazwa: '', w }].sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1)), r = ZS.roznica(p.d.stan, { ...p.d.stan, zestawy: nowe }); if (r.length) zywaZmiana(p, r, { nazwa: t('zestaw {0} odłożony', nr) }); return { nr, odlozony: true };
   }
-  if (!z) return null; const l = []; for (const [k, v] of Object.entries(z.w)) { const q = zywaWDrodze(p.d.stan, k); if (q && typeof q.wartosc === typeof v && q.wartosc !== v && v !== null && typeof v !== 'object') l.push({ s: q.s, b: q.wartosc, j: v }); }
+  if (!z) return null; const l = []; for (const k of Object.keys(z.w).slice(0, ZYWA_ZESTAW)) { const q = k.length < 400 ? zywaWDrodze(p.d.stan, k) : null, v = q ? zywaZZestawu(p.opis, q.s, z.w[k], q.wartosc) : undefined; if (v !== undefined && v !== q.wartosc) l.push({ s: q.s, b: q.wartosc, j: v }); }
   if (l.length) zywaZmiana(p, l, { nazwa: t('zestaw {0}', nr) + (z.nazwa ? ': ' + lstr(z.nazwa, 24) : '') }); return { nr, ile: l.length };
 }
 /* a digit pressed in a window that hands its keys over (52i): true when it was his set. Only the work under his hand: two compared cars may stand on two sets */

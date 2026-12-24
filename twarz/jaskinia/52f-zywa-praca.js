@@ -245,6 +245,7 @@ async function zywaWiadomosc(e, d) {
     else if (d.co === 'silnik') odp(true, zywaSilnik(p, e));
     else if (d.co === 'losuj' && e0.zywaPatrzy) odp(true, zywaLosuj(p, d));
     else if (d.co === 'zestaw' && e0.zywaPatrzy) odp(true, zywaZestaw(p, d.nr, d.odloz === true));
+    else if (d.co === 'warianty' && e0.zywaPatrzy && navigator.userActivation && !navigator.userActivation.isActive) odp(false, t('cztery okna otwiera tylko naciśnięcie ręki')); // it opens windows and moves his layout, so a tool cannot do it by itself (Fable, 24 Dec)
     else if (d.co === 'warianty' && e0.zywaPatrzy) { const g = zywaGosp(e0) || ([...LIVE.values()].find(x => x.zywa === p.klucz) || {}).id; odp(true, g ? await zywaWarianty(g, d) : false); }
     else if (d.co === 'zmien') {
       if (p.ost.some(x => x.w > d.w && x.od !== e.id) || !(d.w <= p.w) || d.w < p.w - 190) { odp(true, { nieaktualne: true }); return; }

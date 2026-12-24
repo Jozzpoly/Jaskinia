@@ -1435,6 +1435,7 @@ const EN = {
   'Dom nie przyjął pracy: {0}': 'The house did not take the work: {0}',
   'losowanie: {0}': 'by chance: {0}',
   'zestaw {0} odłożony': 'set {0} kept',
+  'cztery okna otwiera tylko naciśnięcie ręki': 'only the press of a hand opens four windows',
   'zestaw {0}': 'set {0}',
   'Zestaw {0} odłożony. Wraca klawiszem {0}, także w czasie jazdy.': 'Set {0} kept. The key {0} brings it back, while driving too.',
   'Zestaw {0}': 'Set {0}',
