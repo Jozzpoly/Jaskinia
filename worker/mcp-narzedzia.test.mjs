@@ -288,6 +288,8 @@ test('MN11. rejestr i lista narzędzi MCP wystawiają żywą pracę: jaskinia_pr
   assert.equal(zmien.inputSchema.properties.czekaj_na_zapis.type, 'boolean');
   assert.equal(zmien.inputSchema.properties.jesli.items.properties.czesc.type, 'string');
   assert.match(zmien.inputSchema.properties.jesli.description, /brak/);
+  assert.match(zmien.description, /zegar.*jesli/);
+  assert.match(zmien.inputSchema.properties.w.description, /awarii/);
   assert.equal(zmien.inputSchema.properties.usun.type, 'boolean');
   assert.equal(zmien.inputSchema.properties.stan.type, 'object');
   assert.equal(zmien.inputSchema.properties.w.type, 'integer');

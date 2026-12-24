@@ -42,8 +42,9 @@ const SCHEMAT_POLA = {
       type: 'array', minItems: 1,
       items: {
         type: 'object', additionalProperties: false, required: ['czesc'],
-        properties: { czesc: { type: 'string' }, jest: {}, brak: { type: 'boolean', const: true } },
-        oneOf: [{ required: ['jest'] }, { required: ['brak'] }],
+        // Jedno z dwojga sprawdza pokój. Czytnik narzędzi nie musi obsługiwać oneOf i const.
+        description: 'Podaj czesc i dokładnie jedno z pól jest albo brak. Dla brak jedyna poprawna wartość to true.',
+        properties: { czesc: { type: 'string' }, jest: {}, brak: { type: 'boolean' } },
       },
     },
     zmiany: { type: 'array', items: { type: 'object', additionalProperties: true } },

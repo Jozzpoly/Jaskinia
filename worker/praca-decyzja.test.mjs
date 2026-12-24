@@ -90,6 +90,35 @@ test('przekazana wersja chroni także pojedynczą część przed nadpisaniem i c
   assert.equal((await s.czytaj()).stan.wiatr, 3);
 });
 
+test('gdy świat rusza się podczas namysłu, podpowiedź prowadzi do decyzji zależnej od wybranych faktów', async () => {
+  const s = await scena(), start = await s.czytaj();
+  assert.match(start.pisac, /zegar.*jesli/);
+  assert.match(start.pisac, /trwale >= w.*awarii/);
+  for (let tyk = 1; tyk <= 12; tyk++) {
+    const widok = await s.czytaj();
+    assert.equal((await s.zmien({ na: tyk }, '/wiatr', reka)).status, 200);
+    const o = await s.zmien({ w: widok.w, na: 20 }, '/zapas');
+    assert.equal(o.status, 409);
+    assert.match(o.blad, /zegar.*jesli/);
+  }
+  const widok = await s.czytaj();
+  assert.equal((await s.zmien({ na: 13 }, '/wiatr', reka)).status, 200);
+  assert.equal((await s.zmien({ jesli: [{ czesc: 'zapas', jest: widok.stan.zapas }], na: 20 }, '/zapas')).status, 200);
+  const po = await s.czytaj();
+  assert.deepEqual([po.stan.zapas, po.stan.wiatr], [20, 13]);
+});
+
+test('po awarii warunek na wartości zatrzymuje ruch, nawet gdy wróci numer utraconego odczytu', async () => {
+  const s = await scena();
+  const stary = await s.zmien({ na: 29 }, '/zapas');
+  assert.ok(stary.trwale < stary.w);
+  dom.obiekt('praca:' + s.id).padnij();
+  assert.equal((await s.zmien({ na: 99 }, '/zapas', reka)).status, 200);
+  const o = await s.zmien({ w: stary.w, jesli: [{ czesc: 'zapas', jest: 29 }], na: 28 }, '/zapas');
+  assert.equal(o.status, 409);
+  assert.equal((await s.czytaj()).stan.zapas, 99);
+});
+
 test('dwie decyzje naraz o tym samym zapasie: jedna przyjęta, druga potrzebuje nowego odczytu', async () => {
   const s = await scena();
   const r = await Promise.all([20, 18].map(na => s.zmien({ jesli: [{ czesc: 'zapas', jest: 30 }], na }, '/zapas')));
@@ -125,6 +154,11 @@ test('źle podany warunek zatrzymuje ruch, klient bez warunków zachowuje dotych
     assert.equal((await s.zmien({ na: 4, jesli }, '/zapas')).status, 400, JSON.stringify(jesli));
   }
   assert.equal((await s.zmien({ w: 'dawna', na: 20 }, '/zapas')).status, 400);
+  for (const warunek of [{ czesc: 'zapas' }, { czesc: 'zapas', jest: 30, brak: true }, { czesc: 'zapas', brak: false }]) {
+    const o = await s.mcp({ czesc: 'zapas', na: 20, jesli: [warunek] });
+    assert.equal(o.bladMCP, true);
+    assert.match(o.blad, /warunek 1/);
+  }
   assert.deepEqual((await s.czytaj()).stan, s.stan);
   assert.equal((await s.zmien({ na: 4 }, '/zapas')).status, 200);
 });
