@@ -393,13 +393,13 @@ function pobierzEksportGoscia(e) {
 
 /* the strip under a running page: who it is, what it says is happening, and the way out to a tab */
 function liveBar(c, e, extUrl) {
-  const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' });
+  const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' }), rozni = h('span', { class: 'lv-rozni', hidden: true });
   const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
   const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
   const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
     onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
   const praca = pracaGuzik(e), nowina = pracaNowinaEl(e), oglad = pracaOgladEl(e); // „Zostaw w Jaskini” and an agent's version of this work (52b-prace.js)
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, rozni, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
     // a game comes back as he left it, so it needs a way to begin again
     L.wins[c.id]?.type === 'gra' && !e.gosc ? h('button', { class: 'jk-tb lv-odnowa', type: 'button', title: t('Zacznij tę grę od nowa'), 'aria-label': t('Zacznij tę grę od nowa'), onclick: () => restartLive(e) }, icon('reset', 13)) : null,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
@@ -415,6 +415,7 @@ function liveBar(c, e, extUrl) {
     who.title = gNow ? guestTip(gNow) : e.url; // a guest's tooltip says what it does, who put it there and when
     what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : ''; // a silent page is nothing to report to him (the list of 16 Dec, position 12); the tooltip says why
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
+    bar.classList.toggle('por', !!e.rozni); rozni.hidden = !e.rozni; rozni.textContent = e.rozni || ''; rozni.title = e.rozni ? t('Czym różni się od „{0}”; w nawiasie wartość stamtąd: {1}', e.rozniOd, e.rozni) : ''; // two or four under one hand (52k-obok.js)
     const plik = e.exportFile;
     eksport.hidden = !plik;
     odrzuc.hidden = !plik;
