@@ -525,7 +525,7 @@ const EN = {
   'Dodaj okno': 'Add a window',
   'Nowe okno pokaże…': 'The new window shows…',
   'Karta': 'Card',
-  'Zamknij': 'Close',
+  'Zamknij': 'Close', 'Zamknij komunikat': 'Close the message',
   'uśpienie okna {0}': 'putting window {0} to sleep',
   'Uśpione przy krawędzi: {0}. Guzik na krawędzi je przywróci.': 'Asleep at the edge: {0}. The button on the edge brings it back.',
   'puść: okno zaśnie przy tej krawędzi': 'let go: the window falls asleep at this edge',

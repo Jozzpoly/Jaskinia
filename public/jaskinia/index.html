@@ -1460,6 +1460,9 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 @keyframes jk-up { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 .jk-toast-b { border: 1px solid var(--hand); background: transparent; color: var(--hand); font: inherit; font-weight: 750; font-size: 12.5px; padding: 5px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .jk-toast-b:hover { background: color-mix(in srgb, var(--hand) 14%, transparent); }
+.jk-toast-x { border: 0; background: transparent; color: var(--ink-2); padding: 6px; border-radius: 8px; cursor: pointer; display: inline-grid; place-items: center; min-width: 28px; min-height: 28px; }
+.jk-toast-x:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.jk.phone ~ .jk-toasts .jk-toast-x, body:has(.jk.phone) .jk-toast-x { min-width: 40px; min-height: 40px; }
 
 /* ---------- the phone: one window, a dock, a sheet ---------- */
 /* the page never pinch-zooms inside Jaskinia on a phone: two fingers zoom the window's own content (or the wall's view) */
