@@ -21688,10 +21688,10 @@ function rzStanEl(st, krotko) {
   return h('span', { class: 'rz-stan rz-' + kl, title: ms ? cale + ' · ' + new Date(ms).toLocaleString() : null }, samo, h('span', { class: 'rz-stan-od', text: cale.slice(samo.length) })); // a narrow column leaves out who and when
 }
 const rzKiedy = (iso) => { const ms = Date.parse(iso); return ms ? ago(Math.round(ms / 1000)) : ''; };
-const rzGodzina = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { hour: '2-digit', minute: '2-digit' }); };
-const rzDzien = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }); };
-const rzDoba = (iso) => new Date(iso).toDateString();
-const rzPadlo = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : (rzDoba(iso) === new Date().toDateString() ? '' : d.toLocaleDateString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { day: 'numeric', month: 'short' }) + ' ') + rzGodzina(iso); };
+const RZ_DATY = { godzina: { hour: '2-digit', minute: '2-digit' }, dzien: { weekday: 'long', day: 'numeric', month: 'long' }, data: { day: 'numeric', month: 'short' } }, rzFormaty = new Map(); // a formatter is dear to make, and a talk asks for hundreds of dates
+const rzData = (iso, jak) => { const d = new Date(iso), k = prefs.lang + jak; if (!rzFormaty.has(k)) rzFormaty.set(k, new Intl.DateTimeFormat(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', RZ_DATY[jak])); return isNaN(d) ? '' : rzFormaty.get(k).format(d); };
+const rzGodzina = (iso) => rzData(iso, 'godzina'), rzDzien = (iso) => rzData(iso, 'dzien'), rzDoba = (iso) => new Date(iso).toDateString();
+const rzPadlo = (iso) => (rzDoba(iso) === new Date().toDateString() ? '' : rzData(iso, 'data') + ' ') + rzGodzina(iso); // the hour, and the day when it was not today
 /* a word's text: lines kept, a leading "#" becomes a heading line, **x** becomes bold; never HTML from the house */
 function rzTresc(txt) {
   const out = [];
@@ -21810,7 +21810,7 @@ function rzStyl() {
 .rz-te-g{display:flex;align-items:baseline;gap:8px;min-width:0;line-height:18px}.rz-te-g b{font-size:13px;font-weight:650}.rz-te-g small{font-size:11.5px;color:var(--ink-3);white-space:nowrap}.rz-te-g .rz-kropka{margin-left:auto;align-self:center;color:var(--ground)}
 .rz-te-x{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:13.5px;line-height:19px;color:var(--ink-2)}.rz-te-x b{color:var(--ink)}.rz-te.nowy .rz-te-x,.rz-te.on .rz-te-x{color:var(--ink)}.rz-te.nowy .rz-te-g b{font-weight:800}
 .rz-te-d{display:flex;align-items:center;gap:7px;min-width:0;margin-top:3px;white-space:nowrap}.rz-te-d:empty{display:none}.rz-te-d small{font-size:11.5px;color:var(--ink-3);min-width:0;overflow:hidden;text-overflow:ellipsis}.rz-te-na{flex:0 1 auto}.rz-te-w{flex:none}.rz-te-ost::before,.rz-te-na::before{content:'· '}@container tematy (max-width:539px){.rz-te-ost,.rz-te-d .rz-stan-od,.rz-w.dwa .rz-gl .rz-co{display:none}}.rz-te-d .rz-stan{margin-left:auto;flex:none}.rz-te-d .rz-stan:not([class*=' rz-']){color:var(--ink-3)}.rz-w.dwa :is(.rz-te-d,.rz-ot-o,.rz-ak) .rz-stan{font-size:11px;line-height:15px;padding:0 7px;border-color:color-mix(in srgb,currentColor 45%,transparent)}
-@container tematy (min-width:680px){.rz-te{grid-template:18px 1fr / 28px minmax(0,1fr) 172px}.rz-te>.rz-te-g{grid-area:1/2}.rz-te>.rz-te-x{grid-area:2/2}.rz-te>.rz-te-d{grid-area:1/3/3/4;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;align-items:center;justify-items:start;gap:2px 6px;margin:1px 0 0 14px}.rz-te-d>*{line-height:17px}.rz-te-d>:is(.rz-te-ost,.rz-stan,.rz-te-na,.rz-te-w){grid-column:1/3;margin:0;max-width:100%;box-sizing:border-box}.rz-te-w{padding-right:26px}.rz-te-ost::before,.rz-te-na::before{content:none}.rz-te-g .rz-kropka{position:absolute;top:8px;right:8px}}
+@container tematy (min-width:680px){.rz-te{grid-template:18px 1fr / 28px minmax(0,1fr) 184px}.rz-te>.rz-te-g{grid-area:1/2}.rz-te>.rz-te-x{grid-area:2/2}.rz-te>.rz-te-d{grid-area:1/3/3/4;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;align-items:center;justify-items:start;gap:2px 6px;margin:1px 0 0 14px}.rz-te-d>*{line-height:17px}.rz-te-d>:is(.rz-te-ost,.rz-stan,.rz-te-na,.rz-te-w){grid-column:1/3;margin:0;max-width:100%;box-sizing:border-box}.rz-te-w{padding-right:26px}.rz-te-ost::before,.rz-te-na::before{content:none}.rz-te-g .rz-kropka{position:absolute;top:8px;right:8px}}
 .rz-te-kto{display:inline-flex;flex:none}.rz-te-kto .rz-av{font-size:7.5px}.rz-te-kto .rz-av+.rz-av{margin-left:-4px;box-shadow:0 0 0 1.5px var(--ground-2)}
 .rz-w.dwa .rz-ot .rz-tok{padding:8px 18px 14px 14px}.rz-w.dwa :is(.rz-tok,.rz-pisz)>*{max-width:none}
 .rz-ot .rz-gr{gap:0 11px}.rz-ot .rz-s{max-width:664px}.rz-ot .rz-tx{font-size:15px;line-height:1.55}.rz-ot .rz-s.zw .rz-tx{max-height:31em}.rz-ot .rz-ak>:is(.rz-stan,.rz-dok,.rz-wiecej){order:-1}
@@ -22451,36 +22451,50 @@ function renderRozmowa(box, c) {
     if (stan.gdzie !== DC_K && c.win.st.watek !== m.w.k) ustaw({ watek: m.w.k });
     stan.wymus = true; rysuj();
   }
-  function wierszTematu(m, on) {
-    const s = m.doNiego ? m.doNiego.at(-1) : m.slowa[0], a = rzAutor(s), odp1 = m.slowa.length - 1, n = noweOd(m, widzialDo(m)).length, na = m.doNiego && s.cechy.odpowiada_na ? RZ.slowa.get(s.cechy.odpowiada_na) : null;
-    const kto = [...new Map(m.slowa.slice(1).map(x => { const y = rzAutor(x); return [y.imie, y]; })).values()].slice(-4);
-    return h('button', { class: 'rz-te' + (on ? ' on' : '') + (n ? ' nowy' : ''), type: 'button', role: 'listitem', 'data-id': m.id, 'data-ost': m.ost.id, 'aria-current': on ? 'true' : null,
-      onclick: e => { if (on && !e.detail && stan.temat === m.id) stol.querySelector('.rz-in')?.focus(); else otworzTemat(m.id); } }, // Enter on the open one: to its field
+  /* A row that says the same stays the same element, so a click or a new word touches two rows and not hundreds of them */
+  const czyste = new WeakMap(), krotko = (s) => { if (!czyste.has(s)) czyste.set(s, rzCzyste(s.cechy.tresc.slice(0, 1200)).slice(0, 420)); return czyste.get(s); };
+  let ulozone = new Map(); // key -> [what it says, element]
+  const taSama = (nowe, klucz, mowi, zrob) => { const x = ulozone.get(klucz), z = JSON.stringify(mowi), e = x && x[0] === z ? x : [z, zrob()]; nowe.set(klucz, e); return e[1]; };
+  function wierszTematu(nowe, m, on) {
+    const s = m.doNiego ? m.doNiego.at(-1) : m.slowa[0], a = rzAutor(s), n = noweOd(m, widzialDo(m)).length, na = m.doNiego && s.cechy.odpowiada_na ? RZ.slowa.get(s.cechy.odpowiada_na) : null, st1 = rzStan(m), id = m.id, odp1 = m.slowa.length - 1;
+    const kto = [...new Map(m.slowa.slice(1).map(x => { const y = rzAutor(x); return [y.imie, y]; })).values()].slice(-3);
+    const mowi = { on, n, kto: [a, ...kto].map(x => x.imie), ost: m.ost.id, kiedy: rzPadlo(s.utworzono), tekst: krotko(s), tytul: m.tytul, stan: st1, jezyk: prefs.lang,
+      ...(m.doNiego ? { gdzie: t('w: {0}', nazwaW(m.w)), na: na && '↪ ' + rzAutor(na).imie + ': ' + krotko(na).slice(0, 160) } : { odp1, ostatnia: odp1 && t('ostatnia: {0} {1}', rzAutor(m.ost).imie, rzGodzina(m.ost.utworzono)) }) };
+    return taSama(nowe, id, mowi, () => h('button', { class: 'rz-te' + (on ? ' on' : '') + (n ? ' nowy' : ''), type: 'button', role: 'listitem', 'data-id': id, 'data-ost': mowi.ost, 'aria-current': on ? 'true' : null,
+      onclick: e => { if (!e.detail && stan.temat === id && stol.offsetWidth) stol.querySelector('.rz-in')?.focus(); else otworzTemat(id); } }, // Enter on the open one: to its field
     rzAwatar(a, 28),
-    h('span', { class: 'rz-te-g' }, h('b', { text: a.imie }), h('small', { text: rzPadlo(s.utworzono) }), n ? h('span', { class: 'rz-kropka' + (n > 1 ? ' n' : ''), title: t('nowe: {0}', n), text: n > 1 ? String(n) : '' }) : null),
-    h('span', { class: 'rz-te-x' }, m.tytul ? h('b', { text: m.tytul + '  ' }) : null, rzCzyste(s.cechy.tresc).slice(0, 420)),
+    h('span', { class: 'rz-te-g' }, h('b', { text: a.imie }), h('small', { text: mowi.kiedy }), n ? h('span', { class: 'rz-kropka' + (n > 1 ? ' n' : ''), title: t('nowe: {0}', n), text: n > 1 ? String(n) : '' }) : null),
+    h('span', { class: 'rz-te-x' }, m.tytul ? h('b', { text: m.tytul + ' ' }) : null, mowi.tekst),
     h('span', { class: 'rz-te-d' },
-      m.doNiego ? [h('small', { class: 'rz-te-w', text: t('w: {0}', nazwaW(m.w)) }), na ? h('small', { class: 'rz-te-na', text: '↪ ' + rzAutor(na).imie + ': ' + rzCzyste(na.cechy.tresc).slice(0, 160) }) : null]
-        : odp1 ? [h('span', { class: 'rz-te-kto', 'aria-hidden': 'true' }, ...kto.map(y => rzAwatar(y, 17))), h('small', { text: tn(odp1, 'odpowiedź', 'odpowiedzi', 'odpowiedzi') }), h('small', { class: 'rz-te-ost', text: t('ostatnia: {0} {1}', rzAutor(m.ost).imie, rzGodzina(m.ost.utworzono)) })] : null,
-      rzStanEl(rzStan(m), true)));
+      m.doNiego ? [h('small', { class: 'rz-te-w', text: mowi.gdzie }), na ? h('small', { class: 'rz-te-na', text: mowi.na }) : null]
+        : odp1 ? [h('span', { class: 'rz-te-kto', 'aria-hidden': 'true' }, ...kto.map(y => rzAwatar(y, 17))), h('small', { text: tn(odp1, 'odpowiedź', 'odpowiedzi', 'odpowiedzi') }), h('small', { class: 'rz-te-ost', text: mowi.ostatnia })] : null,
+      rzStanEl(st1, true))));
   }
+  const ustawDzieci = (el, dzieci) => {
+    let x = el.firstChild;
+    for (const d of dzieci) { if (x && x !== d && x.nextSibling === d) { const zbedny = x; x = d; zbedny.remove(); } if (x === d) x = d.nextSibling; else el.insertBefore(d, x); }
+    while (x) { const n = x.nextSibling; x.remove(); x = n; }
+  };
   function rysujTematy({ g, tematy, m }, zostawPole) {
     const fok = lewy.contains(document.activeElement) ? document.activeElement.dataset.id : null, inna = stan.gdzie !== g.k, byl = stan.temat;
     if (inna) lw.dol = true; else if (!lw.dol) lwZapisz();
     stan.gdzie = g.k; stan.tematy = tematy; stan.temat = m ? m.id : null;
-    const st1 = strona(g), swieze = tematy.filter(x => noweOd(x, rzWizyta(x.w.k).od).length), kids = []; let dzien = '';
+    const st1 = strona(g), swieze = tematy.filter(x => noweOd(x, rzWizyta(x.w.k).od).length), kids = [], nowe = new Map(); let dzien = '';
+    const linia = (kl, tekst) => kids.push(taSama(nowe, kl + ' ' + tekst, tekst, () => h('div', { class: kl }, h('span', { text: tekst }))));
     fill(temGl, naglowek(g, tematy.length), przypieteEl(g, st1));
+    const starsze = g.doCiebie ? null : starszeEl(g, st1, () => { lw.dol = false; lwZapisz(); }, () => {}); if (starsze) kids.push(starsze);
+    if (!tematy.length) kids.push(h('p', { class: 'rz-pusto', text: pustyTekst(g) }));
     for (const x of tematy) {
-      const dz = rzDoba(x.ost.utworzono); if (dz !== dzien) { dzien = dz; kids.push(h('div', { class: 'rz-dz' }, h('span', { text: rzDzien(x.ost.utworzono) }))); }
-      if (x === swieze[0]) kids.push(h('div', { class: 'rz-nowe-od' }, h('span', { text: swieze.length === 1 ? t('nowe') : t('nowe: {0}', swieze.length) })));
-      kids.push(wierszTematu(x, x === m));
+      const dz = rzDoba(x.ost.utworzono); if (dz !== dzien) { dzien = dz; linia('rz-dz', rzDzien(x.ost.utworzono)); }
+      if (x === swieze[0]) linia('rz-nowe-od', swieze.length === 1 ? t('nowe') : t('nowe: {0}', swieze.length));
+      kids.push(wierszTematu(nowe, x, x === m));
     }
-    fill(lewy, g.doCiebie ? null : starszeEl(g, st1, () => { lw.dol = false; lwZapisz(); }, () => {}), kids.length ? kids : h('p', { class: 'rz-pusto', text: pustyTekst(g) }));
+    ulozone = nowe; ustawDzieci(lewy, kids);
     if (!zostawPole) fill(temPole, pole(g, null));
     lwUstaw();
     const r = m && m.id !== byl && rzad(m.id), q = r && r.getBoundingClientRect(), z = lewy.getBoundingClientRect(); // opened from elsewhere (a link, „w: …”): its row comes in sight
     if (q && z.height && (q.top < z.top || q.bottom > z.bottom)) { lewy.scrollTop += q.top - z.top - (z.height - q.height) / 2; lwZapisz(); }
-    if (fok) rzad(fok)?.focus({ preventScroll: true });
+    if (fok && rzad(fok) !== document.activeElement) rzad(fok)?.focus({ preventScroll: true });
   }
   /* the bar over the open matter: what it is, how it stands, and the way to the talk it lies in */
   function opiszPanel(w, m) {
