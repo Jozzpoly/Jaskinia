@@ -5493,12 +5493,13 @@ function newestVersion(r) {
 // „40 min temu” in pieces: where the whole has no room, „40 min” stands, not „40 min te…” (a row one line high, the rest wraps out of sight)
 function wiekKawalki(tekst) { const m = tekst.match(/^(.+) (temu|ago)$/); return m ? [m[1] + ' ', m[2]] : [tekst]; } // the space stays for a reader and a copy; on the screen it hangs unseen
 const verSeen = v => { const t = Date.parse(v.sprawdzona || ''); return Number.isFinite(t) ? DTF.format(new Date(t)) : null; };
-/* The four newest, the rest behind a button: fourteen versions of JV pushed „Po co to jest” two screens down a phone (24 Dec 2026). Opened, the list stays open
-   until the page is loaded again */
+/* On a phone the four newest and a button with the rest: fourteen versions of JV pushed „Po co to jest” two screens down (24 Dec 2026). On a larger screen, where
+   he compares them side by side, eight. A button for one or two is not worth a click. Opened, the list stays open until the page is loaded again */
 const wersjeOtwarte = new Set();
 function listaWersji(r, items) {
-  if (items.length <= 6 || wersjeOtwarte.has(r.name)) return h('ul', { class: 'vers-l' }, items);
-  const reszta = items.slice(4), ul = h('ul', { class: 'vers-l' }, items.slice(0, 4),
+  const ile = typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches ? 4 : 8;
+  if (items.length <= ile + 2 || wersjeOtwarte.has(r.name)) return h('ul', { class: 'vers-l' }, items);
+  const reszta = items.slice(ile), ul = h('ul', { class: 'vers-l' }, items.slice(0, ile),
     h('li', { class: 'vr wiecej' }, h('button', { type: 'button', class: 'vr-a', onclick: () => { wersjeOtwarte.add(r.name); ul.lastChild.replaceWith(...reszta); reszta[0].querySelector('a')?.focus({ preventScroll: true }); } }, `Starsze wersje (${reszta.length})`)));
   return ul;
 }
