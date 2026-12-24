@@ -47,12 +47,13 @@ function sqlLiczacy() {
   };
 }
 
-async function swiat({ zRepo = true, uczestnicy = null } = {}) {
+async function swiat({ zRepo = true, uczestnicy = null, tylkoJv = true } = {}) {
   let t = T0 - 3 * GODZ;
   const sql = sqlLiczacy();
   const r = new Rdzen(sql, { teraz: () => (t += 1000), transakcja: (fn) => sql.transakcja(fn) });
   const s = new Srodowisko(r);
-  await s.zasiej(ziarna({ wlasciciel: 'jozz', ...(uczestnicy ? { uczestnicy } : {}) }));
+  const spis = ziarna({ wlasciciel: 'jozz', ...(uczestnicy ? { uczestnicy } : {}) });
+  await s.zasiej(tylkoJv ? spis.filter((z) => z.rodzaj !== 'zrodlo-wersji/1' || z.cechy?.projekt === PELNA) : spis);
   let repoId = null;
   if (zRepo) {
     const w = await s.ruch('obserwator', { op: 'obs-repo-jv-web', co: 'poloz', rodzaj: 'repo/1', obszar: r.meta('obszar_fakty'), cechy: {
@@ -93,20 +94,24 @@ function siec({ commity, martwe = [], wskaznik = null, historia = null, bladSiec
 const wersje = (s) => s.wszystkie({ rodzaj: RODZAJ_WERSJI, odlozone: 'razem' });
 const piszaceRzeczy = (sql) => sql.zapisy.filter((z) => !/^(INSERT|UPDATE) (INTO )?meta\b/i.test(z.q.replace(/^INSERT OR REPLACE/i, 'INSERT')) && !/meta \(klucz/i.test(z.q));
 
-test('kształty: wersja/1 i zrodlo-wersji/1 są w ziarnach, a pierwsze źródło (JV Web) leży w obszarze Fakty', async () => {
-  const { s, r } = await swiat();
+test('kształty: wersja/1 i zrodlo-wersji/1 są w ziarnach, a źródła (JV Web i ReflexBrain) leżą w obszarze Fakty', async () => {
+  const { s, r } = await swiat({ tylkoJv: false });
   const k = s.ksztaltDla('wersja/1');
   assert.ok(k, 'kształt wersja/1');
   assert.deepEqual(k.klucz, ['projekt', 'commit']);
   for (const c of ['projekt', 'nazwa', 'adres', 'galaz', 'commit', 'kiedy', 'stan', 'sprawdzona', 'obraz', 'zrodlo']) assert.ok(k.cechy[c], 'cecha ' + c);
   assert.deepEqual(k.cechy.stan.wartosci, ['zywa', 'martwa', 'nieznany']);
   const z = s.wszystkie({ rodzaj: 'zrodlo-wersji/1' });
-  assert.equal(z.length, 1);
-  assert.equal(z[0].cechy.projekt, PELNA);
-  assert.equal(z[0].cechy.format, 'jv-wskaznik/1');
-  assert.equal(z[0].obszar, r.meta('obszar_fakty'));
+  assert.equal(z.length, 2);
+  const jv = z.find((x) => x.cechy.projekt === PELNA);
+  const rb = z.find((x) => x.cechy.projekt === 'jozzpoly/reflexbrain-lab');
+  assert.ok(jv && rb, 'oba źródła w ziarnach');
+  assert.equal(jv.cechy.format, 'jv-wskaznik/1');
+  assert.equal(rb.cechy.format, 'lista/1');
+  assert.equal(jv.obszar, r.meta('obszar_fakty'));
+  assert.equal(rb.obszar, r.meta('obszar_fakty'));
   // kształt odrzuca stan spoza listy
-  const zly = await s.ruch('obserwator', { op: 'zly-stan-wersji', co: 'poloz', rodzaj: 'wersja/1', obszar: r.meta('obszar_fakty'), cechy: { projekt: z[0].id, nazwa: 'x', adres: 'https://a.example/', commit: sha(1), stan: 'umarla' } });
+  const zly = await s.ruch('obserwator', { op: 'zly-stan-wersji', co: 'poloz', rodzaj: 'wersja/1', obszar: r.meta('obszar_fakty'), cechy: { projekt: jv.id, nazwa: 'x', adres: 'https://a.example/', commit: sha(1), stan: 'umarla' } });
   assert.equal(zly.ok, false);
 });
 
@@ -412,6 +417,9 @@ test('żywy dom: w obudzeniu z wersjami nie ma rzutu oka, a następne przychodzi
   let alarm = null;
   const obiekt = new Miejsce({ storage: { sql: sqlZNode(), getAlarm: async () => alarm, setAlarm: async (x) => { alarm = x; } } }, { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', WERSJE: 'tak', GITHUB_DANE_TOKEN: 'ghp_zywy_dom', OBSERWATOR_RZUT_MIN: '2' });
   await obiekt._zasiew();
+  for (const inne of obiekt.srod.wszystkie({ rodzaj: 'zrodlo-wersji/1' })) {
+    if (inne.cechy.projekt !== PELNA) await obiekt.srod.ruch('jozz', { op: 'odloz-inne-' + inne.id, co: 'odloz', rzecz: inne.id, wersja: inne.wersja });
+  }
   await obiekt.srod.ruch('obserwator', { op: 'obs-repo-jv-web-zd', co: 'poloz', rodzaj: 'repo/1', obszar: obiekt.rdzen.meta('obszar_fakty'), cechy: { pelna_nazwa: PELNA, nazwa: 'JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: '2026-12-11T09:00:00Z' } });
   obiekt.rdzen.ustawMeta('obserwator:proba', '{}');
   const g = siec({ commity: [sha(1)] });
@@ -440,7 +448,7 @@ test('dom bez WERSJE=tak: alarm nie czyta wskaźnika wcale', async () => {
 });
 
 // --- granica sieci (SSRF): dom pyta wyłącznie https i wyłącznie listę hostów -------------------------------------------
-const zrodloJV = (s) => s.wszystkie({ rodzaj: 'zrodlo-wersji/1' })[0];
+const zrodloJV = (s) => s.wszystkie({ rodzaj: 'zrodlo-wersji/1' }).find((x) => x.cechy.projekt === PELNA);
 async function zmienZrodlo(s, kto, zmiany) {
   const z = zrodloJV(s);
   if ('wskaznik' in zmiany) { // wskaźnik jest w kluczu źródła: inny wskaźnik to inna rzecz, więc stara idzie na bok
@@ -552,6 +560,9 @@ test('dom: zapis bramki rzuca, a kolejne obudzenia nie wchodzą w wersje co minu
   const ctx = { storage: { sql: sqlZNode(), getAlarm: async () => alarm, setAlarm: async (x) => { alarm = x; } } };
   const obiekt = new Miejsce(ctx, { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', WERSJE: 'tak' });
   await obiekt._zasiew();
+  for (const inne of obiekt.srod.wszystkie({ rodzaj: 'zrodlo-wersji/1' })) {
+    if (inne.cechy.projekt !== PELNA) await obiekt.srod.ruch('jozz', { op: 'odloz-inne-' + inne.id, co: 'odloz', rzecz: inne.id, wersja: inne.wersja });
+  }
   await obiekt.srod.ruch('obserwator', { op: 'obs-repo-jv-web-bz', co: 'poloz', rodzaj: 'repo/1', obszar: obiekt.rdzen.meta('obszar_fakty'), cechy: { pelna_nazwa: PELNA, nazwa: 'JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: '2026-12-11T09:00:00Z' } });
   obiekt.rdzen.ustawMeta('obserwator:proba', '{}'); // fakty już raz przyszły
   const zwykle = obiekt.rdzen.ustawMeta.bind(obiekt.rdzen);
@@ -746,6 +757,9 @@ test('żywy dom: push w JV Web przynosi nową wersję w kilka minut, a przebieg 
   let alarm = null, teraz = T0;
   const obiekt = new Miejsce({ storage: { sql: sqlZNode(), getAlarm: async () => alarm, setAlarm: async (x) => { alarm = x; } } }, { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', WERSJE: 'tak', GITHUB_DANE_TOKEN: 'ghp_zywy_dom', OBSERWATOR_RZUT_MIN: '2' });
   await obiekt._zasiew();
+  for (const inne of obiekt.srod.wszystkie({ rodzaj: 'zrodlo-wersji/1' })) {
+    if (inne.cechy.projekt !== PELNA) await obiekt.srod.ruch('jozz', { op: 'odloz-inne-' + inne.id, co: 'odloz', rzecz: inne.id, wersja: inne.wersja });
+  }
   await obiekt.srod.ruch('obserwator', { op: 'obs-repo-jv-web-push', co: 'poloz', rodzaj: 'repo/1', obszar: obiekt.rdzen.meta('obszar_fakty'), cechy: { pelna_nazwa: PELNA, nazwa: 'JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: '2026-12-11T09:00:00Z' } });
   obiekt.rdzen.ustawMeta('obserwator:proba', '{}');
   obiekt.rdzen.teraz = () => teraz;
@@ -767,4 +781,36 @@ test('żywy dom: push w JV Web przynosi nową wersję w kilka minut, a przebieg 
     assert.ok(minut >= 6 && minut <= 10, `nowa wersja po ${minut} minutach od pushu`);
     assert.ok(obejsc >= 3, 'pełne obejścia idą dalej swoim rytmem');
   } finally { globalThis.fetch = zwykly; }
+});
+
+test('ReflexBrain-Lab: zasiew źródła lista/1 podaje Owner Field Lab jako pierwszą wersję pod Zagraj', async () => {
+  const { s, r } = await swiat({ zRepo: false, tylkoJv: false });
+  for (const inne of s.wszystkie({ rodzaj: 'zrodlo-wersji/1' })) {
+    if (inne.cechy.projekt !== 'jozzpoly/reflexbrain-lab') await s.ruch('jozz', { op: 'odloz-jv-' + inne.id, co: 'odloz', rzecz: inne.id, wersja: inne.wersja });
+  }
+  const rbRepo = await s.ruch('obserwator', { op: 'obs-repo-rb', co: 'poloz', rodzaj: 'repo/1', obszar: r.meta('obszar_fakty'), cechy: {
+    pelna_nazwa: 'jozzpoly/reflexbrain-lab', nazwa: 'ReflexBrain-Lab', adres: 'https://github.com/Jozzpoly/ReflexBrain-Lab',
+    strona: 'https://jozzpoly.github.io/ReflexBrain-Lab/', domyslna_nazwa: 'main', stan_na: '2026-12-24T11:00:00Z' } });
+  assert.ok(rbRepo.ok);
+  const lista = {
+    format: 'lista/1',
+    wersje: [
+      { commit: sha(10), nazwa: 'Owner Field Lab', kiedy: '2026-11-10T12:00:00Z', adres: 'https://jozzpoly.github.io/ReflexBrain-Lab/probes/owner-field-lab.html' },
+      { commit: sha(11), nazwa: 'World D1', kiedy: '2026-10-11T05:39:58Z', adres: 'https://jozzpoly.github.io/ReflexBrain-Lab/world-d1/' },
+      { commit: sha(12), nazwa: 'Playmat S0', kiedy: '2026-10-11T19:22:07Z', adres: 'https://jozzpoly.github.io/ReflexBrain-Lab/playmat-s0/' },
+    ],
+  };
+  const fetchFn = async (url) => {
+    const u = new URL(url);
+    if (u.hostname === 'raw.githubusercontent.com' && u.pathname === '/Jozzpoly/ReflexBrain-Lab/main/jaskinia-wersje.json') return new Response(JSON.stringify(lista), { status: 200 });
+    if (u.hostname === 'jozzpoly.github.io' && u.pathname.startsWith('/ReflexBrain-Lab/')) return new Response(null, { status: 200 });
+    throw new Error('nieoczekiwany adres: ' + url);
+  };
+  const w = await przebiegWersji(s, { fetchFn, teraz: T0 });
+  assert.equal(w.ok, true, JSON.stringify(w.luki));
+  assert.equal(w.nowe, 3);
+  const dlaTwarzy = wersjeDlaTwarzy(s.wszystkie({ rodzaj: RODZAJ_WERSJI }), s).get(rbRepo.rzecz);
+  assert.equal(dlaTwarzy.length, 3);
+  assert.equal(dlaTwarzy[0].adres, 'https://jozzpoly.github.io/ReflexBrain-Lab/probes/owner-field-lab.html');
+  assert.equal(dlaTwarzy[0].stan, 'zywa');
 });

@@ -28,13 +28,13 @@ async function dom({ t0 = T0 - 3 * GODZ } = {}) {
   let t = t0;
   const r = new Rdzen(sqlZNode(), { teraz: () => (t += 1000) });
   const s = new Srodowisko(r);
-  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a', 'agent-b'] }));
+  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a', 'agent-b'] }).filter((z) => z.rodzaj !== 'zrodlo-wersji/1' || z.cechy?.projekt === PELNA));
   const d = { r, s, fakty: r.meta('obszar_fakty'), ustaw: (x) => { t = x; } };
   d.ruch = async (kto, cialo) => { const w = await s.ruch(kto, { op: op(cialo.co), ...cialo }); assert.ok(w.ok, `scena: ${kto} ${cialo.co}: ${JSON.stringify(w).slice(0, 400)}`); return w; };
   d.repo = (await d.ruch('obserwator', { co: 'poloz', rodzaj: 'repo/1', obszar: d.fakty, cechy: { pelna_nazwa: PELNA, nazwa: NAZWA, adres: 'https://github.com/Jozzpoly/' + NAZWA, strona: `https://jozzpoly.github.io/${NAZWA}/`, stan_na: '2026-12-22T09:00:00Z' } })).rzecz;
   d.wersje = () => s.wszystkie({ rodzaj: RODZAJ_WERSJI, odlozone: 'razem' });
   d.wersja = (c) => d.wersje().find((x) => x.cechy.commit === c);
-  d.zrodlo = () => s.wszystkie({ rodzaj: 'zrodlo-wersji/1', odlozone: 'razem' }).find((x) => x.utworzyl === 'srodowisko');
+  d.zrodlo = () => s.wszystkie({ rodzaj: 'zrodlo-wersji/1', odlozone: 'razem' }).find((x) => x.utworzyl === 'srodowisko' && x.cechy.projekt === PELNA);
   return d;
 }
 // podstawiony internet przebiegu: wskaźnik JV, strony wersji (404 dla `martwe`, `kod` dla wybranych) i historia wydań
