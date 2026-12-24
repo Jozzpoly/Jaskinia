@@ -43,3 +43,17 @@ test('brak miejsca: odchodzą najstarsze', () => {
   const duze = (r) => U(r, { a: okno('notatki', { t: 'x'.repeat(60000) }), b: okno('karta') }), undo = Array.from({ length: 60 }, (_, i) => ({ label: 'krok ' + i, t: i, L: duze(0.1 + i / 1000) }));
   const tx = cofanieTekst([{ id: 'x', L: duze(0.9) }], { x: { undo, redo: [] } }), z = cofanieZTekstu(tx, sklep({ id: 'x', L: duze(0.9) })).x; assert.ok(tx.length < COF_ZNAKOW * 1.3, tx.length); assert.equal(z.undo.at(-1).label, 'krok 59'); assert.ok(z.undo.length > 15 && z.undo.length < 60, z.undo.length);
 });
+
+test('Ctrl+Z wciśnięte, zanim dom odpowie, czeka na swoją kolej; Start, który się dopiero wczytuje, nie jest zamknięty', async () => {
+  const S50 = czytaj('50-shell.js'), kawalki = wytnij(S50, 'function undo() {', 'function redo() {') + wytnij(S50, 'let startCofa = 0;', 'function afterChange() {');
+  const swiat = (undo, { gotowe = true, jest = ['a'], odp = [{ ok: true, ruchow: 1 }], ms = 20 } = {}) => { const hh = { undo, redo: [] }, log = [], PRZ = new Map(); let ile = 0;
+    const inst = { cofnijZDomu: async () => { log.push('dom?'); await new Promise((ok) => setTimeout(ok, ms)); const w = odp[Math.min(ile++, odp.length - 1)]; log.push('dom: ' + (w && w.ok ? 'cofnięte' : 'nic')); return w; } }; if (gotowe) PRZ.set('a', { inst });
+    const f = new Function('H', 'PRZ', 'allIds', 'jtoast', 'updateUndoUI', 't', 'replaceL', 'logEv', 'validLayout', 'TYPES', 'clone', 'krokZnaki', 'L', kawalki + 'return { undo };')(() => hh, PRZ, () => jest, (x) => log.push(x), () => {}, (x, ...a) => a.reduce((q, v, i) => q.replace(`{${i}}`, v), x), () => log.push('okna'), () => {}, () => true, {}, (x) => x, () => ({}), {});
+    return { ...f, hh, log, PRZ, inst }; };
+  const czekaj = (ms) => new Promise((ok) => setTimeout(ok, ms)), okna = { label: 'granica', L: {} }, k = (n, start = 'a') => ({ label: n, start });
+  const A = swiat([okna, k('kafel 1'), k('kafel 2')]); A.undo(); A.undo(); A.undo(); assert.deepEqual(A.log, ['dom?']); await czekaj(120); assert.deepEqual(A.log, ['dom?', 'dom: cofnięte', 'dom?', 'dom: cofnięte', 'okna', 'Cofnięte: granica']); assert.equal(A.hh.undo.length, 0);
+  const B = swiat([okna, k('kafel')], { gotowe: false }); B.undo(); await czekaj(150); assert.deepEqual(B.log, []); B.PRZ.set('a', { inst: B.inst }); await czekaj(200); assert.deepEqual(B.log, ['dom?', 'dom: cofnięte'], 'krok Startu nie zamienia się w krok okien'); assert.equal(B.hh.undo.length, 1);
+  const C = swiat([okna, k('kafel')], { gotowe: false, jest: [] }); C.undo(); await czekaj(20); assert.deepEqual(C.log, ['okna', 'Cofnięte: granica'], 'okno zamknięte: idzie ruch przed nim');
+  const D = swiat([okna, k('kafel')], { odp: [null] }); D.undo(); D.undo(); D.undo(); await czekaj(80); assert.deepEqual(D.log, ['dom?', 'dom: nic'], 'dom milczy: krok czeka, a wciśnięte w tym czasie nie cofają czegoś innego'); assert.equal(D.hh.undo.at(-1).label, 'kafel');
+  const E = swiat([k('obcy', 'b'), k('jeden'), k('dwa')], { odp: [{ ok: true, ruchow: 3 }] }); E.undo(); await czekaj(60); assert.deepEqual(E.hh.undo.map((q) => q.label), ['obcy'], 'ruchy z drugiego okna Startu zostają');
+});
