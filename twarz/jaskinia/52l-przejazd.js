@@ -20,13 +20,15 @@ const jazdaDlugosc = p => arr(p && p.odcinki).reduce((a, o) => a + jazdaSek(o), 
 function jazdaPrawdziwa(p) { const l = arr(p && p.odcinki); return !!l.length && l.some(jazdaCos) && jazdaDlugosc(p) >= 0.7; }
 /* The tool is somebody else's page, so what it hands over is put together anew, with an end to everything: a program goes to every window of the group each lap,
    and five runs stay with each window (second line: Fable, 24 Dec) */
-const JAZDA_ODC = 6000, JAZDA_DLUGA = 1800, JAZDA_PROBEK = 6000, JAZDA_POLA = ['s', 'kroki', 'gaz', 'hamulec', 'skret', 'skret_tempo'];
+const JAZDA_ODC = 6000, JAZDA_DLUGA = 1800, JAZDA_PROBEK = 6000, JAZDA_POLA = ['s', 'kroki', 'gaz', 'hamulec', 'skret', 'skret_tempo', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']; // k1 to k8: what else steers a machine that flies (24 Dec)
 const jazdaJson = (x, n) => { try { const s = JSON.stringify(x); return typeof s === 'string' && s.length <= n ? JSON.parse(s) : null; } catch { return null; } };
 function jazdaProgram(p) {
   if (!p || typeof p !== 'object' || typeof p.schemat !== 'string' || !Array.isArray(p.odcinki) || p.odcinki.length > JAZDA_ODC) return null;
   if (p.schemat !== 'wejscie/1') return jazdaJson(p, 200000); // a world that is not driven names its own program; it only comes back to it
   const odcinki = p.odcinki.filter(o => o && typeof o === 'object').map(o => Object.fromEntries(JAZDA_POLA.filter(k => Number.isFinite(o[k])).map(k => [k, o[k]]))).filter(o => jazdaSek(o) > 0);
-  return jazdaDlugosc({ odcinki }) <= JAZDA_DLUGA ? { schemat: 'wejscie/1', nazwa: lstr(p.nazwa, 80), odcinki } : null;
+  // od: where the drive began, in the game's own numbers (24 Dec): a car that stood somewhere else than at the start is repeated from there, in every window
+  const od = p.od && typeof p.od === 'object' ? Object.fromEntries(Object.entries(p.od).filter(([k, v]) => k.length < 20 && Number.isFinite(v)).slice(0, 8)) : null;
+  return jazdaDlugosc({ odcinki }) <= JAZDA_DLUGA ? { schemat: 'wejscie/1', nazwa: lstr(p.nazwa, 80), ...(od && Object.keys(od).length ? { od } : {}), odcinki } : null;
 }
 function jazdaPrzebieg(p) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.probki)) return null; const reszta = jazdaJson({ ...p, probki: 0 }, 60000), co = Math.ceil(p.probki.length / JAZDA_PROBEK) || 1; if (!reszta) return null;

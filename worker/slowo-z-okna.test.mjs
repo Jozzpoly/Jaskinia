@@ -151,8 +151,8 @@ test('SO12. okno „Gra” z adresem /gosc/<kod> dostaje kontrakt gościa (guest
   const GOSC_ID = /^[0-9a-z]{26}$/;
   const lstr = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
   const goscSt = (g) => ({ id: g.id, nazwa: lstr(g.nazwa ?? g.tytul, 60) || null, umowa: g.umowa || null });
-  const zbuduj = (guests) => new Function('location', 'guestPath', 'guests', 'goscSt', 'D', 'GOSC_ID', 'lstr', cz[1] + '\nreturn guestForUrl;')(
-    location, guestPath, guests, goscSt, { estate: { zrodla: { repo_id: IDY } } }, GOSC_ID, lstr);
+  const zbuduj = (guests, R = {}) => new Function('location', 'guestPath', 'guests', 'goscSt', 'D', 'GOSC_ID', 'lstr', 'R', cz[1] + '\nreturn guestForUrl;')(
+    location, guestPath, guests, goscSt, { estate: { zrodla: { repo_id: IDY } } }, GOSC_ID, lstr, R);
 
   const adresGoscia = 'https://dom.test/gosc/' + KOD;
   const zListy = zbuduj({ list: [{ id: GOSC, url: adresGoscia, tytul: 'Stół Materii', umowa: 'okno/2' }], tried: true });
@@ -168,6 +168,11 @@ test('SO12. okno „Gra” z adresem /gosc/<kod> dostaje kontrakt gościa (guest
 
   const przedSpisem = zbuduj({ list: null, tried: false })(adresGoscia, 'Planeta', 'PlanetMatter');
   assert.equal(przedSpisem.zAdresu, true, 'przed wczytaniem spisu oznacza, że greetLive ma dopytać listę gości');
+
+  // Gra projektu, która mieszka w domu (24 XII): to ta sama gra w każdej wersji, więc okno zna ją po id, także zanim spis zdąży się wczytać
+  const Z = { Ultimate: { gra: { id: GOSC, nazwa: 'Auto z części' } } }, zyje = zbuduj({ list: [{ id: GOSC, url: 'https://dom.test/gosc/' + 'f'.repeat(64), tytul: 'Auto z części', umowa: 'okno/3' }], tried: true }, Z);
+  assert.deepEqual(zyje(adresGoscia, 'Ultimate', 'Ultimate'), { id: GOSC, nazwa: 'Auto z części', umowa: 'okno/3', gra: true, zyje: true }, 'inny kod niż w spisie, ta sama gra');
+  const zanim = zbuduj({ list: null, tried: false }, Z)(adresGoscia, 'Ultimate', 'Ultimate'); assert.deepEqual([zanim.id, zanim.zyje, zanim.zAdresu, zanim.tylkoLokalne], [GOSC, true, true, undefined]);
 
   // Słowo z okna Gra (Ctrl+.) dalej leży przy projekcie, nawet gdy e.gosc jest ustawione
   const gra = twarz({ okna: { o1: { type: 'gra', pin: 'PlanetMatter', st: {} } }, goscie: [{ id: GOSC, tytul: 'Stół Materii' }] })

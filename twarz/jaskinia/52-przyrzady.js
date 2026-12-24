@@ -517,7 +517,7 @@ async function restartLive(e) {
   if (!e || LIVE.get(e.id) !== e) return;
   logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(e)));
   // the house serves only the code a tool points to now: when that one is newer, starting again means drawing the window anew
-  if (e.gosc && !e.gosc.gra) {
+  if (e.gosc && (!e.gosc.gra || e.gosc.zyje)) {
     await readGuests(true);
     if (LIVE.get(e.id) !== e) return;
     const g = guestNow(e.gosc.id), rt = RT.get(e.id);
@@ -643,7 +643,7 @@ function settleGuests() {
   oknaZDomu(); // windows from the house (52d-okno-rzecz.js)
   graPoznaj(); // games that opened before the list (52h-pokoj.js)
   for (const e of [...LIVE.values()]) {
-    if (!e.gosc || e.gosc.gra) continue;
+    if (!e.gosc || (e.gosc.gra && !e.gosc.zyje)) continue;
     if (modulyProbuj(e, guestNow(e.gosc.id))) continue; // only some parts of the game changed: they may go in while it runs (52m-moduly.js)
     if (e.okno) { oknoUstal(e); continue; }
     const g = guestNow(e.gosc.id);
@@ -818,8 +818,11 @@ function guestForUrl(url, title, projectName) {
   if (!guestPath(url)) return null;
   let norm = '';
   try { norm = new URL(url, location.href).href.split(/[?#]/)[0]; } catch { return null; }
-  const match = guests.list ? guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
-  if (match) return { ...goscSt(match), gra: true };
+  // „Zagraj” of a project may lead to a game that lives in the house (r.gra, 24 Dec): the same game in every version, so it is known by its id and hears of its new versions like any tool
+  const zyje = projectName && R[projectName] && R[projectName].gra;
+  const match = guests.list ? guests.list.find(g => zyje && g.id === zyje.id) || guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
+  if (match) return { ...goscSt(match), gra: true, ...(zyje && zyje.id === match.id ? { zyje: true } : {}) };
+  if (zyje) return { id: zyje.id, nazwa: zyje.nazwa || lstr(title, 60) || null, umowa: 'okno/3', gra: true, zyje: true, zAdresu: !guests.tried };
   const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
   const pid = projectName && ids[projectName] && GOSC_ID.test(ids[projectName]) ? ids[projectName] : null;
   const kod = /\/gosc\/([0-9a-f]{64})/.exec(norm)?.[1] || '';
@@ -832,8 +835,8 @@ async function resolveGuestForGame(e) {
   if (LIVE.get(e.id) !== e || !e.gosc || !e.gosc.zAdresu) return;
   let norm = '';
   try { norm = new URL(e.url, location.href).href.split(/[?#]/)[0]; } catch { norm = ''; }
-  const match = norm && guests.list ? guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
-  if (match) { e.gosc = { ...goscSt(match), gra: !!e.gosc.gra }; guestHosts.delete(e); }
+  const match = guests.list ? guests.list.find(g => e.gosc.zyje && g.id === e.gosc.id) || (norm && guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm)) : null;
+  if (match) { e.gosc = { ...goscSt(match), gra: !!e.gosc.gra, ...(e.gosc.zyje ? { zyje: true } : {}) }; guestHosts.delete(e); }
   else { e.gosc.zAdresu = false; }
 }
 function greetLive(e) {

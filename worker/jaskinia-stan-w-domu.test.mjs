@@ -225,3 +225,10 @@ test('SD9. start z rzeczą w domu: przyjmuje ją, pamięta id i wersję, nie ods
   await z.idz(OPOZNIENIE_MS * 2);
   assert.equal(d.zapisy.length, 0, 'stan równy domowemu: zero zapisów');
 });
+
+test('SD10. co wychodzi do domu, jest zapamiętane, zanim dom odpowie: odświeżona strona pozna w nim swój własny stan', async () => {
+  const z = zegar(), d = dom(), slad = []; const zwykle = d.zapisz; let pusc; d.zapisz = (c, o) => { slad.push('idzie ' + c.cechy.stan.rev); return new Promise((r) => { pusc = r; }).then(() => zwykle(c, o)); };
+  const { m, st } = strona(z, d, stan('A', { rev: 'r-moj' }), { wysylam: (s) => slad.push('zapamiętane ' + s.rev), zapisano: () => slad.push('dom potwierdził') });
+  await m.start(); st.lokalny = stan('B', { rev: 'r-drugi' }); m.brudne(); const w = m.schowaj(); await new Promise((r) => setImmediate(r));
+  assert.deepEqual(slad, ['zapamiętane r-drugi', 'idzie r-drugi'], 'najpierw pamięć, potem droga, a odpowiedzi jeszcze nie ma'); pusc(); await w; assert.equal(slad.at(-1), 'dom potwierdził');
+});
