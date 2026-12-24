@@ -164,7 +164,12 @@ function statChart(m, W, H, select) {
     g.append(bars[i]);
   });
   svg.append(g);
-  if (bandLabel) svg.append(bandLabel); // above the bars, with a halo so it stays readable
+  if (bandLabel) { // where no bar stands behind it, else at the edge in its short form; above the bars, with a halo so it stays readable
+    const yN = +bandLabel.getAttribute('y') - 10, ile = tx => Math.min(nb, Math.ceil((tx.length * 5.5 + 12) / bw)), puste = n => { for (let i = 0; i + n <= nb; i++) if (bins.slice(i, i + n).every(b => y(b.v) > yN + 13)) return i; return -1; };
+    const krotki = t('typowo {0}–{1}', p25, p75); let i = brk ? 0 : puste(ile(bandLabel.textContent));
+    if (i < 0) { bandLabel.textContent = krotki; i = Math.max(0, puste(ile(krotki))); }
+    bandLabel.setAttribute('x', (i * bw + 6).toFixed(1)); svg.append(bandLabel);
+  }
   if (best >= 0 && bins[best].v) {
     const cx = best * bw + bw / 2, ty = y(bins[best].v) - 3;
     svg.append(s('path', { class: 'rec-mark', d: `M${cx - 4} ${ty - 6} L${cx + 4} ${ty - 6} L${cx} ${ty} Z` }),

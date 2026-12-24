@@ -1745,7 +1745,7 @@ function rhythmPanel(r) {
   const W = 600, Hh = 120, bw = W / n;
   const vals = []; let mx = 1;
   for (let i = 0; i < n; i++) { const dd = new Date((start + i) * DAY * 1000).toISOString().slice(0, 10); const v0 = r.days[dd] || 0; vals.push(v0); mx = Math.max(mx, v0); }
-  const svg = s('svg', { class: 'rhythm', viewBox: `0 0 ${W} ${Hh + 2}`, role: 'img', 'aria-label': `Commity dzień po dniu od ${day(r.first_ts)}; rekord ${r.max_day?.[1]} dnia ${r.max_day?.[0]}` });
+  const svg = s('svg', { class: 'rhythm', viewBox: `0 0 ${W} ${Hh + 2}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': `Commity dzień po dniu od ${day(r.first_ts)}; rekord ${r.max_day?.[1]} dnia ${r.max_day?.[0]}` });
   svg.append(s('line', { x1: 0, x2: W, y1: Hh + 0.5, y2: Hh + 0.5, stroke: 'var(--rule-2)' }));
   vals.forEach((v0, i) => {
     if (!v0) return;

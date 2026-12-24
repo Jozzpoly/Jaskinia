@@ -5882,7 +5882,7 @@ function rhythmPanel(r) {
   const W = 600, Hh = 120, bw = W / n;
   const vals = []; let mx = 1;
   for (let i = 0; i < n; i++) { const dd = new Date((start + i) * DAY * 1000).toISOString().slice(0, 10); const v0 = r.days[dd] || 0; vals.push(v0); mx = Math.max(mx, v0); }
-  const svg = s('svg', { class: 'rhythm', viewBox: `0 0 ${W} ${Hh + 2}`, role: 'img', 'aria-label': `Commity dzień po dniu od ${day(r.first_ts)}; rekord ${r.max_day?.[1]} dnia ${r.max_day?.[0]}` });
+  const svg = s('svg', { class: 'rhythm', viewBox: `0 0 ${W} ${Hh + 2}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': `Commity dzień po dniu od ${day(r.first_ts)}; rekord ${r.max_day?.[1]} dnia ${r.max_day?.[0]}` });
   svg.append(s('line', { x1: 0, x2: W, y1: Hh + 0.5, y2: Hh + 0.5, stroke: 'var(--rule-2)' }));
   vals.forEach((v0, i) => {
     if (!v0) return;
@@ -9826,7 +9826,12 @@ function statChart(m, W, H, select) {
     g.append(bars[i]);
   });
   svg.append(g);
-  if (bandLabel) svg.append(bandLabel); // above the bars, with a halo so it stays readable
+  if (bandLabel) { // where no bar stands behind it, else at the edge in its short form; above the bars, with a halo so it stays readable
+    const yN = +bandLabel.getAttribute('y') - 10, ile = tx => Math.min(nb, Math.ceil((tx.length * 5.5 + 12) / bw)), puste = n => { for (let i = 0; i + n <= nb; i++) if (bins.slice(i, i + n).every(b => y(b.v) > yN + 13)) return i; return -1; };
+    const krotki = t('typowo {0}–{1}', p25, p75); let i = brk ? 0 : puste(ile(bandLabel.textContent));
+    if (i < 0) { bandLabel.textContent = krotki; i = Math.max(0, puste(ile(krotki))); }
+    bandLabel.setAttribute('x', (i * bw + 6).toFixed(1)); svg.append(bandLabel);
+  }
   if (best >= 0 && bins[best].v) {
     const cx = best * bw + bw / 2, ty = y(bins[best].v) - 3;
     svg.append(s('path', { class: 'rec-mark', d: `M${cx - 4} ${ty - 6} L${cx + 4} ${ty - 6} L${cx} ${ty} Z` }),
@@ -11850,8 +11855,10 @@ function chooser(c) {
   if (small) {
     readGuests(); // tools agents put in the Miejsce close the menu below (52-przyrzady.js)
     const pick = h('button', { class: 'btn ch-pick', type: 'button', onclick: e => openMenu(e.currentTarget, typeItems(null, k => c.setType(k), guestMenuItems(c)), null, 'types') }, icon('t_wybor', 16), t('Wybierz, co pokazać'), icon('chev', 12));
+    // every kind stands there as its sign and its name, what he used lately first: a small window held one button and an empty field (24 Dec); the button keeps the sentences and the tools
+    const reszta = GROUPS.flatMap(([g]) => Object.keys(TYPES).filter(k => TYPES[k].group === g && !recent.includes(k)));
     return h('div', { class: 'chooser small' }, h('p', { class: 'ch-lead', text: t('Co ma tu być?') }), pick,
-      recent.length ? h('div', { class: 'ch-recent' }, recent.map(k => h('button', { class: 'ch-mini', type: 'button', title: t(TYPES[k].desc), onclick: () => c.setType(k) }, icon(TYPES[k].glyph, 16), h('span', { text: t(TYPES[k].name) })))) : null);
+      h('div', { class: 'ch-recent' }, [...recent, ...reszta].map(k => h('button', { class: 'ch-mini', type: 'button', title: t(TYPES[k].desc), onclick: () => c.setType(k) }, icon(TYPES[k].glyph, 16), h('span', { text: t(TYPES[k].name) })))));
   }
   return h('div', { class: 'chooser' },
     h('p', { class: 'ch-lead', text: t('Co ma pokazywać to okno?') }),
@@ -11938,7 +11945,7 @@ function renderSettings(box, c) {
   const nav = h('nav', { class: 'set-nav', 'aria-label': t('Działy ustawień') });
   const pane = h('div', { class: 'set-pane' });
   const draw = () => {
-    fill(nav, SETTINGS_SECS.map(([k, label, ic]) => h('button', { class: 'set-n' + (st.sec === k ? ' on' : ''), type: 'button', 'aria-current': st.sec === k ? 'page' : null,
+    fill(nav, SETTINGS_SECS.map(([k, label, ic]) => h('button', { class: 'set-n' + (st.sec === k ? ' on' : ''), type: 'button', title: t(label), 'aria-label': t(label), 'aria-current': st.sec === k ? 'page' : null,
       onclick: () => { st.sec = k; c.save(); draw(); pane.scrollTop = 0; box.closest('.wbody')?.scrollTo?.(0, 0); } }, icon(ic, 15), h('span', { text: t(label) }),
       k === 'kosz' ? countBadge(store.trash.filter(x => x.kind !== 'broken').length + orphanNotes().length) : null)));
     const sec = SET_SECTIONS[st.sec];
