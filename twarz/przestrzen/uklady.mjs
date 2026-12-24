@@ -9,7 +9,8 @@
 // reguła niesie `uklad: {id, nazwa}`, czyli który z nich teraz widać; pozostałe leżą obok jako własne rzeczy widok/1 z `uklad.z` = id Startu. Przejście z A do B
 // zapisuje A tak, jak je zostawił, więc próba niczego nie niszczy. `uklad.punkt` to stan, do którego wraca „Wróć do zapamiętanego”.
 
-import { malujMini } from './tlo.mjs';
+import { malujMini, czysteTlo } from './tlo.mjs';
+import { czystyWpis, jestPolozona, wielkoscPolozonej } from './polozone.mjs';
 
 const ok = (n) => typeof n === 'number' && Number.isFinite(n);
 const kopia = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
@@ -93,19 +94,46 @@ export function wzor(ktory, { rzeczy, rodziny = [], okno, regula = null, naSceni
   return { regula: zReguly(regula, { ...kopia(regula || {}), ramki: false, twarz: 'kafel', styk: false }), miejsca, grupy: [], t: 0 };
 }
 
+// --- szkic: układ, który zostawia agent ---------------------------------------------------------------------------------
+// Jozz, 15 XII, do Astry: „rodzi nam się wtedy niemalze pulpit operacyjny :D / do tego taki pulpit możesz zostawic i dać mi przejąć pracę.” Agent nie zna okna Jozza ani jego projektów z chwili,
+// w której on otworzy link, więc mówi tylko: który wzór, jakie tło i co ma leżeć w której części okna. Resztę liczy twarz na jego prawdziwych kaflach, a on to bierze albo nie.
+// W domu: widok/1 {nazwa, opis, uklad: {szkic: {wzor: 'ikony', tlo: {r: 'okno'}, klade: [{co: {r: 'rzecz', id, k: 'gosc'}, x: 0.6, y: 0.1}]}}}; x, y to lewy górny róg w częściach okna. Link: /jaskinia/#start~<id>.
+export const NAJWIECEJ_W_SZKICU = 60;
+export function czystySzkic(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return null; const tlo = czysteTlo(x.tlo);
+  const klade = (Array.isArray(x.klade) ? x.klade : []).slice(0, NAJWIECEJ_W_SZKICU).map((e) => { const co = czystyWpis(e && e.co); return co && { co, x: tnij(Number(e.x) || 0, 0, 1), y: tnij(Number(e.y) || 0, 0, 1), ...(ok(e.szer) ? { szer: tnij(e.szer, 90, 640) } : {}), ...(ok(e.wys) ? { wys: tnij(e.wys, 60, 480) } : {}) }; }).filter(Boolean);
+  return { wzor: WZORY.some(([k]) => k === x.wzor) ? x.wzor : 'ikony', ...(tlo ? { tlo } : {}), klade };
+}
+// Migawka z szkicu. Na pulpicie każda rzecz staje tam, gdzie wskazał agent, a gdy to miejsce zajmuje kafel, w najbliższym wolnym; gdy okno jest za ciasne, pod wszystkim. W mozaice miejsce daje jej reguła.
+// To, co Jozz sam położył w swoim układzie, zostaje w nim: szkic jest nowym pulpitem, nie dokładką do starego.
+export function zeSzkicu(szkic, { zWzoru, okno, rzecz = '' }) {
+  const s = czystySzkic(szkic) || { wzor: 'ikony', klade: [] }, w = zWzoru(s.wzor), o = okno && okno.w > 0 && okno.h > 0 ? okno : { w: 1600, h: 1000 }, { dodane: _jego, ...R } = w.regula, B = 14, G = 10;
+  const dodane = {}, miejsca = Object.fromEntries(Object.entries(w.miejsca).filter(([id]) => !jestPolozona(id))), zajete = Object.values(miejsca).map((m) => ({ x: m.x - m.szer / 2, y: m.y - m.wys / 2, w: m.szer, h: m.wys }));
+  const wolne = (a) => zajete.every((b) => a.x + a.w + G <= b.x || b.x + b.w + G <= a.x || a.y + a.h + G <= b.y || b.y + b.h + G <= a.y);
+  s.klade.forEach((e, i) => {
+    const id = 'd:' + ('s' + i.toString(36).padStart(2, '0') + rzecz.slice(-8)).padEnd(6, '0'), [w0, h0] = wielkoscPolozonej(e.co), W = Math.min(e.szer || w0, o.w - 2 * B), H = Math.min(e.wys || h0, o.h - 2 * B), x0 = tnij(e.x * o.w, B, o.w - B - W), y0 = tnij(e.y * o.h, B, o.h - B - H);
+    dodane[id] = e.co; if (w.t !== 0) return;
+    let a = { x: x0, y: y0, w: W, h: H };
+    if (!wolne(a)) { let naj = null; for (let x = B; x + W <= o.w - B + 0.5; x += 12) for (let y = B; y + H <= o.h - B + 0.5; y += 12) { const d = Math.hypot(x - x0, y - y0); if ((!naj || d < naj.d) && wolne({ x, y, w: W, h: H })) naj = { d, x, y }; } a = naj ? { ...a, x: naj.x, y: naj.y } : { ...a, y: Math.max(...zajete.map((b) => b.y + b.h)) + G }; }
+    zajete.push(a); miejsca[id] = { x: liczba(a.x + W / 2), y: liczba(a.y + H / 2), szer: Math.round(W), wys: Math.round(H), zrodlo: 'reka' };
+  });
+  return { regula: { ...R, ...(s.tlo ? { tlo: s.tlo } : {}), ...(Object.keys(dodane).length ? { dodane } : {}) }, miejsca, grupy: [], t: w.t };
+}
+const szkicZRzeczy = (r) => { const s = r && r.cechy && r.cechy.uklad && czystySzkic(r.cechy.uklad.szkic); return s ? { rzecz: r.id, nazwa: String(r.cechy.nazwa || r.tytul || '').slice(0, 60), opis: String(r.cechy.opis || '').replace(/\s+/g, ' ').trim().slice(0, 400), od: r.utworzyl || r.autor || '', kiedy: String(r.utworzono || ''), szkic: s } : null; };
+
 // --- lista układów: w domu (właściciel) albo w tej przeglądarce (gość) ---------------------------------------------------
 export const KLUCZ_GOSCIA = 'jaskinia:przestrzen:uklady', NAJWIECEJ = 40;
 const dokument = (m) => ({ uklad: { v: 1, miejsca: Object.fromEntries(Object.entries(m.miejsca || {}).map(([id, w]) => [id, { x: w.x, y: w.y, ...(w.szer != null ? { w: w.szer } : {}), ...(w.wys != null ? { h: w.wys } : {}), z: w.zrodlo || 'reka' }])), grupy: kopia(m.grupy || []), t: ok(m.t) ? m.t : 1 }, regula: kopia(m.regula || null) });
 const zDokumentu = (c) => { const u = (c && c.uklad) || {}; return { miejsca: Object.fromEntries(Object.entries(u.miejsca || {}).filter(([, w]) => w && ok(w.x) && ok(w.y)).map(([id, w]) => [id, { x: w.x, y: w.y, ...(w.w != null ? { szer: w.w } : {}), ...(w.h != null ? { wys: w.h } : {}), zrodlo: w.z || 'reka' }])), grupy: Array.isArray(u.grupy) ? kopia(u.grupy) : [], regula: kopia(c.regula) || { v: 1 }, t: ok(u.t) ? u.t : 1 }; };
 // `klucz` nadaje twarz, zanim dom odpowie: po nim reguła wie, który układ widać, a numer rzeczy w domu przychodzi później.
-export const cechyUkladu = (u, start) => { const d = dokument(u.migawka); return { nazwa: String(u.nazwa).slice(0, 80), opis: 'Układ zakładki Start, zapisany z ręki.', uklad: { ...d.uklad, z: start, klucz: u.id, ...(u.wzor ? { wzor: u.wzor } : {}), ...(typeof u.zrodlo === 'string' ? { zrodlo: u.zrodlo } : {}), ...(u.punkt ? { punkt: { ...dokument(u.punkt), kiedy: u.punkt.kiedy || null } } : {}) }, regula: d.regula }; };
-export const zCech = (c, rzecz = null) => { const u = (c && c.uklad) || {}; return { id: String(u.klucz || rzecz || ''), rzecz, nazwa: String(c.nazwa || ''), wzor: u.wzor || null, ...(typeof u.zrodlo === 'string' ? { zrodlo: u.zrodlo } : {}), migawka: zDokumentu(c), punkt: u.punkt ? { ...zDokumentu(u.punkt), kiedy: u.punkt.kiedy || null } : null }; };
+export const cechyUkladu = (u, start) => { const d = dokument(u.migawka); return { nazwa: String(u.nazwa).slice(0, 80), opis: 'Układ zakładki Start, zapisany z ręki.', uklad: { ...d.uklad, z: start, klucz: u.id, ...(u.wzor ? { wzor: u.wzor } : {}), ...(typeof u.zrodlo === 'string' ? { zrodlo: u.zrodlo } : {}), ...(typeof u.szkicu === 'string' ? { szkicu: u.szkicu } : {}), ...(u.punkt ? { punkt: { ...dokument(u.punkt), kiedy: u.punkt.kiedy || null } } : {}) }, regula: d.regula }; };
+export const zCech = (c, rzecz = null) => { const u = (c && c.uklad) || {}; return { id: String(u.klucz || rzecz || ''), rzecz, nazwa: String(c.nazwa || ''), wzor: u.wzor || null, ...(typeof u.zrodlo === 'string' ? { zrodlo: u.zrodlo } : {}), ...(typeof u.szkicu === 'string' ? { szkicu: u.szkicu } : {}), migawka: zDokumentu(c), punkt: u.punkt ? { ...zDokumentu(u.punkt), kiedy: u.punkt.kiedy || null } : null }; };
 // Ten sam wygląd i ta sama wielkość: bez `uklad` (która to karta z listy) i bez śladów, kto i kiedy położył.
 const kanon = (v) => (Array.isArray(v) ? v.map(kanon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, kanon(v[k])])) : v);
 export const odcisk = (m) => { const d = dokument(m), { uklad, ...R } = d.regula || {}; return JSON.stringify(kanon({ m: d.uklad.miejsca, g: d.uklad.grupy, t: d.uklad.t, r: { ...R, drzewa: Object.fromEntries(Object.entries(R.drzewa || {}).map(([p, x]) => [p, x && x.korzen])) } })); };
 
 export function utworzUklady({ start, czytaj, pisz, lokalny = null, wlasciciel = false, nowyOp = () => 'ukl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) }) {
-  let lista = [], wczytane = false, kolejka = Promise.resolve(), nr = 0;
+  let lista = [], szkice = [], wczytane = false, kolejka = Promise.resolve(), nr = 0;
   const wDomu = wlasciciel && typeof pisz === 'function' && !!start;
   // Klucz układu zna twarz od razu, numer rzeczy dopiero po odpowiedzi domu; do tego czasu ręka zdąży zmienić nazwę, wyjść i usunąć. Dlatego numery stoją osobno, nie na obiektach z listy.
   const numery = new Map(), bliznieta = new Map(), schowane = new Set(), usunieteTu = new Map(), ruszone = new Map(), rusz = (id) => ruszone.set(id, ++nr);
@@ -115,7 +143,7 @@ export function utworzUklady({ start, czytaj, pisz, lokalny = null, wlasciciel =
   const poKolei = (f) => { const p = kolejka.then(f); kolejka = p.catch(() => {}); return p; }; // jeden zapis naraz: dwa szybkie kliknięcia nie zakładają tej samej rzeczy dwa razy
   const schowaj = async (rz) => { if (rz && !schowane.has(rz)) { await ruch({ co: 'odloz', rzecz: rz, wersja: 'dowolna' }); schowane.add(rz); } };
   const podnies = async (rz) => { if (rz && schowane.has(rz)) { await ruch({ co: 'przywroc', rzecz: rz, wersja: 'dowolna' }); schowane.delete(rz); } };
-  const zeSpisu = async (a, blad) => { const w = await czytaj(a); if (!(w && w.status === 200 && w.odp && Array.isArray(w.odp.rzeczy))) throw new Error(blad); return w.odp.rzeczy.filter((r) => r && r.id !== start && r.cechy && r.cechy.uklad && r.cechy.uklad.z === start).map((r) => ({ ...zCech(r.cechy, r.id), utw: String(r.utworzono || ''), zm: String(r.zmieniono || r.utworzono || '') })); };
+  const zeSpisu = async (a, blad) => { const w = await czytaj(a); if (!(w && w.status === 200 && w.odp && Array.isArray(w.odp.rzeczy))) throw new Error(blad); if (!/odlozone=/.test(a)) szkice = w.odp.rzeczy.map(szkicZRzeczy).filter(Boolean).sort((x, y) => (x.kiedy < y.kiedy ? 1 : -1)); return w.odp.rzeczy.filter((r) => r && r.id !== start && r.cechy && r.cechy.uklad && r.cechy.uklad.z === start && !r.cechy.uklad.szkic).map((r) => ({ ...zCech(r.cechy, r.id), utw: String(r.utworzono || ''), zm: String(r.zmieniono || r.utworzono || '') })); };
   // Lista z domu. Kolejność z założenia, nowy na końcu: ręka ma pamiętać, gdzie który stoi. Co zmieniło się stąd, gdy dom odpowiadał, wygrywa z odpowiedzią (druga para oczu,
   // 24 XII: spóźniony odczyt wstawiał na listę układ sprzed zmiany, a wyjście z niego zapisywało stary na nowym).
   async function czytajDom() {
@@ -166,7 +194,13 @@ export function utworzUklady({ start, czytaj, pisz, lokalny = null, wlasciciel =
     return L;
   }
   const dawny = (id) => lista.find((x) => x.id === id) || (usunieteTu.get(id) || {}).u || null;
-  return { wczytaj, zapisz, usun, oddaj, usuniete, dawny, get lista() { return lista; }, get wczytane() { return wczytane; }, get wDomu() { return wDomu; }, spokoj: () => kolejka };
+  // jeden szkic po numerze rzeczy: link działa także u gościa, który listy z domu nie czyta
+  async function szkic(id) {
+    const z = szkice.find((s) => s.rzecz === id); if (z) return z; if (!/^[0-9a-z]{26}$/.test(String(id)) || typeof czytaj !== 'function') return null;
+    const w = await czytaj('rzecz?historia=1&id=' + id), r = w && w.status === 200 && w.odp && w.odp.rzecz; return r && !r.odlozone ? szkicZRzeczy(r) : null;
+  }
+  const schowajSzkic = (id) => { szkice = szkice.filter((s) => s.rzecz !== id); return wDomu ? poKolei(() => ruch({ co: 'odloz', rzecz: id, wersja: 'dowolna' })) : Promise.resolve(); };
+  return { wczytaj, zapisz, usun, oddaj, usuniete, dawny, szkic, schowajSzkic, get szkice() { return szkice; }, get lista() { return lista; }, get wczytane() { return wczytane; }, get wDomu() { return wDomu; }, spokoj: () => kolejka };
 }
 
 // --- pas z obrazkami -------------------------------------------------------------------------------------------------------
@@ -177,9 +211,11 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   const pas = h('div', { class: 'prz-uk', role: 'region', 'aria-label': t_('Układy'), hidden: true }, rzad, zdanie, koniec); box.append(pas);
   const miarka = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (otwarty()) naWysokosc(pas.offsetTop + pas.offsetHeight + 6); }) : null; if (miarka) miarka.observe(pas);
   const ZACHETA = () => (P.telefon ? t_('Stuknij w obrazek, a Start tak się ułoży.') : t_('Najedź na obrazek, a zobaczysz go na swoich projektach. Klik bierze, Ctrl+Z oddaje.'));
-  let timer = 0, blad = null, czyta = false, edytuje = null, cisza = null; const obrazki = new Map(); // element karty -> funkcja rysująca
+  let timer = 0, blad = null, czyta = false, edytuje = null, cisza = null, wskazany = null; const obrazki = new Map(); // wskazany: układ z linku, stoi podejrzany na scenie, dopóki go nie weźmie albo nie odeśle
+  const imie = (kto) => (P.imie ? P.imie(kto) : String(kto || ''));
+  // element karty -> funkcja rysująca
   const otwarty = () => !pas.hidden;
-  const wolna = (n) => { const jest = new Set(uklady.lista.map((u) => u.nazwa)); if (!jest.has(n)) return n; for (let i = 2; ; i++) if (!jest.has(n + ' ' + i)) return n + ' ' + i; };
+  const wolna = (n) => { const z = znak(), jest = new Set([...uklady.lista.map((u) => u.nazwa), ...(z ? [z.nazwa] : [])]); if (!jest.has(n)) return n; for (let i = 2; ; i++) if (!jest.has(n + ' ' + i)) return n + ' ' + i; };
   const nieDoszlo = (e) => { blad = t_('Układ nie zapisał się w domu ({0}). Stoi na liście do zamknięcia karty; następna zmiana spróbuje jeszcze raz.', String((e && e.message) || e)); powiedz(blad); rysuj(); };
   const zapisz = (u) => uklady.zapisz(u).then(() => { if (blad) { blad = null; rysuj(); } }, nieDoszlo);
   // układ, który widać, dostaje imię dopiero wtedy, gdy ma z czego wracać: przy pierwszym przejściu do innego
@@ -194,6 +230,33 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
     const n = t_(WZORY.find((x) => x[0] === k)[1]), id = nietkniety ? b.id : nowyKlucz(), nazwa = nietkniety && u0.wzor === k ? b.nazwa : wolna(n); if (!nietkniety) zachowaj(b, m);
     wez(w, { id, nazwa }, t_('układ: {0}', nazwa)); const po = teraz(); zapisz({ id, nazwa, migawka: po, punkt: { ...po, kiedy: new Date().toISOString() }, wzor: k, ...(w.t === 0 && !nietkniety ? { zrodlo: b.id } : nietkniety && u0.zrodlo !== undefined ? { zrodlo: u0.zrodlo } : {}) });
     poWyborze(nietkniety ? t_('Układ „{0}”. Układaj dalej po swojemu.', nazwa) : t_('Nowy układ „{0}”. Psuj śmiało: „{1}” czeka obok.', nazwa, b.nazwa));
+  }
+  // Szkic od agenta staje się jego układem; oryginał zostaje w domu, a drugi klik wraca do tego, który już wziął
+  const wzietyZ = (rzecz) => uklady.lista.find((u) => u.szkicu === rzecz) || null, migawkaSzkicu = (s) => zeSzkicu(s.szkic, { zWzoru, okno: okno(), rzecz: s.rzecz });
+  function wezSzkic(s) {
+    const juz = wzietyZ(s.rzecz); if (juz) { wezUklad(juz); return; }
+    const w = migawkaSzkicu(s), m = teraz(), b = biezacy(), id = nowyKlucz(), nazwa = wolna(s.nazwa || t_('Pulpit')); zachowaj(b, m);
+    wez(w, { id, nazwa }, t_('układ: {0}', nazwa)); const po = teraz(); zapisz({ id, nazwa, migawka: po, punkt: { ...po, kiedy: new Date().toISOString() }, wzor: null, szkicu: s.rzecz, ...(w.t === 0 ? { zrodlo: b.id } : {}) });
+    poWyborze(t_('„{0}” jest teraz Twój. Psuj śmiało: „{1}” czeka obok.', nazwa, b.nazwa));
+  }
+  // Link do układu (#start~ikony, #start~<rzecz z domu>): pas staje otwarty, a na scenie od razu widać jego projekty tak ułożone. Nic nie jest jeszcze zmienione: bierze guzikiem albo pierwszym
+  // dotknięciem tego, co widzi, a „Nie teraz” oddaje jego układ
+  async function pokaz(co, { poNie = null } = {}) { // poNie: co powłoka schowała, żeby było widać, wraca razem z jego układem
+    const k = WZORY.find((x) => x[0] === co); let w = k && { id: 'wzor:' + co, nazwa: t_(k[1]), opis: ((o) => o.charAt(0).toUpperCase() + o.slice(1) + '.')(t_(k[2])), daj: () => zWzoru(co), wez: () => wezWzor(co) };
+    if (!w) {
+      const s = await uklady.szkic(co).catch(() => null); if (!s) { powiedz(t_('Tego układu nie ma już w domu.')); if (poNie) poNie(); return false; }
+      if (uklady.wDomu && !uklady.wczytane) await uklady.wczytaj().catch(() => null); const juz = wzietyZ(s.rzecz), z = znak(); if (juz) { if (z && z.id === juz.id) powiedz(t_('„{0}” masz już przed sobą.', juz.nazwa)); else wezUklad(juz); return true; }
+      w = { id: 'szkic:' + s.rzecz, nazwa: s.nazwa, opis: (s.opis ? s.opis + ' ' : '') + (s.od ? t_('Zostawił: {0}.', imie(s.od)) : ''), daj: () => migawkaSzkicu(s), wez: () => wezSzkic(s) };
+    }
+    cisza = {}; otworz(); wskazany = { ...w, poNie }; rysuj(); podejrzyj(w.daj()); /* pas otwiera się pod stojącą ręką: obrazek, na który trafił, niczego jeszcze nie znaczy */ const e = [...rzad.querySelectorAll('.prz-uk-c')].find((x) => x.dataset.uklad === w.id); if (e) e.scrollIntoView({ block: 'nearest', inline: 'center' }); return true;
+  }
+  const wezWskazany = () => { const w = wskazany; if (!w) return; wskazany = null; w.wez(); zamknij(); };
+  // Guziki stoją, dopóki stoi układ z linku: ręka idzie do nich po innych obrazkach i nie mogą jej po drodze zniknąć
+  let opisWsk = null;
+  function napiszZdanie(inne = null) {
+    zdanie.classList.toggle('wsk', !!wskazany); if (!wskazany) { opisWsk = null; zdanie.textContent = inne || blad || (czyta && !uklady.wczytane ? t_('Pytam dom o Twoje układy…') : ZACHETA()); return; }
+    if (!opisWsk) { opisWsk = h('span'); zdanie.replaceChildren(opisWsk, h('button', { class: 'btn hot', type: 'button', text: t_('Weź ten układ'), onclick: wezWskazany }), h('button', { class: 'btn', type: 'button', text: t_('Nie teraz'), title: t_('Wraca Twój układ (Esc)'), onclick: () => zamknij() })); }
+    if (inne) opisWsk.textContent = inne; else opisWsk.replaceChildren(h('b', { text: t_('Tak wyglądałby Twój Start: „{0}”.', wskazany.nazwa) }), ' ' + wskazany.opis);
   }
   // „Puść luzem” i „Mozaika” to jeden guzik w dwie strony (obca ręka, 24 XII: drugi klik robił drugi „Pulpit”, a powrót to były dwa kliki i zamykanie listy)
   const ukladZ = (id) => uklady.lista.find((x) => x.id === id) || null;
@@ -249,8 +312,8 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   function karta({ id, nazwa, opis, m, on = false, wzor: w = false, u = null, act }) {
     const cv = h('canvas', { 'aria-hidden': 'true' }), podpis = h('span', { class: 'prz-uk-n', text: nazwa }), b = h('button', { class: 'prz-uk-b', type: 'button', 'aria-pressed': w ? null : String(on), title: opis || nazwa, onclick: act }, cv, podpis), el = h('div', { class: 'prz-uk-c' + (on ? ' on' : '') + (u && u.blad ? ' blad' : ''), 'data-uklad': id }, b);
     const daj = typeof m === 'function' ? m : () => m; obrazki.set(el, () => rysujObrazek(cv, daj()));
-    const wejdz = () => { if (cisza) return; clearTimeout(timer); zdanie.textContent = opis || (on ? t_('To jest układ, który teraz widać.') : nazwa); timer = setTimeout(() => { if (on) podejrzyj(null); else podejrzyj(daj()); }, 90); };
-    b.wejdz = wejdz; b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') wejdz(); }); b.addEventListener('focus', () => { if (b.matches(':focus-visible')) wejdz(); });
+    const wejdz = () => { if (cisza) return; clearTimeout(timer); if (wskazany && wskazany.id === id) { zgasPodglad(); return; } napiszZdanie(opis || (on ? t_('To jest układ, który teraz widać.') : nazwa)); timer = setTimeout(() => { if (on) podejrzyj(null); else podejrzyj(daj()); }, 90); };
+    b.wejdz = wejdz; b.addEventListener('pointerleave', () => { if (wskazany && !cisza) zgasPodglad(); }); b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') wejdz(); }); b.addEventListener('focus', () => { if (b.matches(':focus-visible')) wejdz(); });
     if (u) {
       const w3 = h('button', { class: 'prz-uk-m', type: 'button', 'aria-label': t_('Układ „{0}”: nazwa, zapamiętanie, usunięcie', nazwa), title: t_('Nazwa, zapamiętanie, usunięcie'), text: '⋯', onclick: (e) => { const q = e.currentTarget.getBoundingClientRect(); podejrzyj(null); menu(u, { x: q.left, y: q.bottom + 4 }); } });
       el.append(w3); el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); podejrzyj(null); menu(u, { x: e.clientX, y: e.clientY }); }); podpis.addEventListener('dblclick', (e) => { e.stopPropagation(); edytuje = u.id; rysuj(); });
@@ -262,12 +325,14 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   let kluczOst = '';
   function rysuj() {
     if (!otwarty()) return; const z = znak(), L = uklady.lista, naSc = rzad.scrollLeft, f = document.activeElement, fk = !edytuje && f && rzad.contains(f) && f.closest('.prz-uk-c') ? f.closest('.prz-uk-c').dataset.uklad ?? '+' : null; obrazki.clear();
-    const swoje = [...(z && L.some((u) => u.id === z.id) ? [] : [{ id: (z && z.id) || '', nazwa: (z && z.nazwa) || t_('Mój Start'), wid: true }]), ...L];
+    const szk = uklady.szkice.filter((s) => !wzietyZ(s.rzecz)).slice(0, 8), swoje = [...(z && L.some((u) => u.id === z.id) ? [] : [{ id: (z && z.id) || '', nazwa: (z && z.nazwa) || t_('Mój Start'), wid: true }]), ...L];
     const grupa = (n, ...k) => h('div', { class: 'prz-uk-g' }, h('span', { class: 'prz-uk-h', text: n }), h('div', { class: 'prz-uk-k' }, ...k));
     rzad.replaceChildren(grupa(uklady.wDomu ? t_('Twoje układy') : t_('Twoje układy, w tej przeglądarce'), ...swoje.map((u) => karta({ id: u.id, nazwa: z && z.id === u.id ? z.nazwa : u.nazwa, on: !!u.wid || (!!z && z.id === u.id), m: u.wid || (z && z.id === u.id) ? teraz : u.migawka, u, opis: u.wid || (z && z.id === u.id) ? t_('To jest układ, który teraz widać.') : t_('„{0}”, taki, jaki go zostawiłeś.', u.nazwa), act: () => (u.wid ? podejrzyj(null) : wezUklad(u)) })),
       h('div', { class: 'prz-uk-c nowy' }, h('button', { class: 'prz-uk-b', type: 'button', title: t_('Kopia tego, co widać, do psucia'), onclick: nowy }, h('span', { class: 'prz-uk-p', text: '+' }), h('span', { class: 'prz-uk-n', text: t_('Nowy układ') })))),
+      ...(szk.length ? [grupa(t_('Od agentów'), ...szk.map((s) => { const e = karta({ id: 'szkic:' + s.rzecz, nazwa: s.nazwa, opis: '„' + s.nazwa + '”' + (s.od ? ', ' + imie(s.od) : '') + (s.opis ? ': ' + s.opis : ''), m: () => migawkaSzkicu(s), wzor: true, act: () => { if (wskazany) { wskazany = null; } wezSzkic(s); } });
+        e.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); podejrzyj(null); P.menu([{ head: s.nazwa }, { label: t_('Weź ten układ'), icon: 'layers', act: () => wezSzkic(s) }, { label: t_('Schowaj z listy'), desc: t_('w domu zostaje; wraca z listy odłożonych'), icon: 'close', act: () => { uklady.schowajSzkic(s.rzecz).catch(nieDoszlo); rysuj(); } }], { x: ev.clientX, y: ev.clientY }); }); return e; }))] : []),
       grupa(t_('Gotowe wzory'), ...WZORY.map(([k, n, o]) => karta({ id: 'wzor:' + k, nazwa: t_(n), opis: t_(n) + ': ' + t_(o) + '. ' + t_('Klik robi z niego nowy układ.'), m: () => zWzoru(k), wzor: true, act: () => wezWzor(k) }))));
-    zdanie.textContent = blad || (czyta && !uklady.wczytane ? t_('Pytam dom o Twoje układy…') : ZACHETA()); rzad.scrollLeft = naSc; kluczOst = ''; rysujObrazki();
+    napiszZdanie(); rzad.scrollLeft = naSc; kluczOst = ''; rysujObrazki();
     if (fk !== null) { const e = [...rzad.querySelectorAll('.prz-uk-c')].find((x) => (x.dataset.uklad ?? '+') === fk) || rzad.querySelector('.prz-uk-c.on'); if (e) e.querySelector('.prz-uk-b').focus({ preventScroll: true }); }
   }
   function rysujObrazki() { requestAnimationFrame(() => { if (!otwarty()) return; for (const [el, f] of obrazki) if (el.isConnected) f(); }); }
@@ -279,8 +344,8 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
     if (otwarty()) return; pas.hidden = false; guzik.setAttribute('aria-expanded', 'true'); czyta = true; rysuj(); naWysokosc(pas.offsetTop + pas.offsetHeight + 6); pokazTeraz();
     uklady.wczytaj().then(() => { blad = null; }, (e) => { blad = t_('Dom nie oddał Twoich układów ({0}). Wzory działają.', String((e && e.message) || e)); }).then(() => { czyta = false; if (!edytuje) { rysuj(); pokazTeraz(); } });
   }
-  function zamknij() { clearTimeout(timer); podejrzyj(null); const bylFokus = pas.contains(document.activeElement); pas.hidden = true; naWysokosc(0); edytuje = null; obrazki.clear(); guzik.setAttribute('aria-expanded', 'false'); if (bylFokus && poPodgladzie) poPodgladzie(); }
-  const zgasPodglad = () => { clearTimeout(timer); timer = setTimeout(() => { podejrzyj(null); if (otwarty() && !blad) zdanie.textContent = ZACHETA(); }, 70); };
+  function zamknij() { clearTimeout(timer); const w = wskazany; wskazany = null; podejrzyj(null); if (w && w.poNie) w.poNie(); const bylFokus = pas.contains(document.activeElement); pas.hidden = true; naWysokosc(0); edytuje = null; obrazki.clear(); guzik.setAttribute('aria-expanded', 'false'); if (bylFokus && poPodgladzie) poPodgladzie(); }
+  const zgasPodglad = () => { clearTimeout(timer); timer = setTimeout(() => { podejrzyj(wskazany ? wskazany.daj() : null); if (otwarty()) napiszZdanie(); }, 70); };
   pas.addEventListener('pointerleave', () => { cisza = null; zgasPodglad(); });
   pas.addEventListener('focusout', (e) => { if (e.relatedTarget && !pas.contains(e.relatedTarget) && !pas.matches(':hover')) zgasPodglad(); });
   pas.addEventListener('pointermove', (e) => { if (!cisza) return; if (!('x' in cisza)) { cisza = { x: e.clientX, y: e.clientY }; return; } if (Math.hypot(e.clientX - cisza.x, e.clientY - cisza.y) < 6) return; cisza = null; const b = e.pointerType === 'mouse' && e.target.closest('.prz-uk-b'); if (b && b.wejdz) b.wejdz(); });
@@ -289,5 +354,5 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
     if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); zamknij(); guzik.focus(); return; }
     const kr = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!kr) return; const B = [...pas.querySelectorAll('.prz-uk-b')], i = B.indexOf(document.activeElement); if (i < 0) return; e.preventDefault(); e.stopPropagation(); const n = B[(i + kr + B.length) % B.length]; n.focus(); n.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
-  return { przelacz, otworz, zamknij, otwarty, odswiez, nowy, wezWzor, puscLuzem, doZrodla, zrodlo, el: pas, zniszcz: () => { clearTimeout(timer); if (miarka) miarka.disconnect(); pas.remove(); } };
+  return { przelacz, otworz, zamknij, otwarty, pokaz, wezWskazany, get wskazany() { return !!wskazany; }, odswiez, nowy, wezWzor, puscLuzem, doZrodla, zrodlo, el: pas, zniszcz: () => { clearTimeout(timer); if (miarka) miarka.disconnect(); pas.remove(); } };
 }

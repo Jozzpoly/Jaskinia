@@ -199,6 +199,7 @@ const RZECZ_OTWIERA = {
     rzRysuj();
     return id;
   },
+  widok(r) { return r.cechy && r.cechy.uklad && r.cechy.uklad.szkic ? startUklad(r.id) : null; }, // a desk an agent left for his Start: shown on his own projects, to take or not
   repo(r) { const n = repoPoId(r.id); if (!n) return null; select(n, 'win'); const id = openWinOfType('karta', { free: true, w: 0.5, h: 0.8 }); return id; },
   async gosc(r) {
     await readGuests(); if (!guestNow(r.id)) await readGuests(true);

@@ -18,7 +18,7 @@ export function czysteTlo(x) {
   if (x.r === 'wzor') return WZORY_TLA.some(([w]) => w === x.w) && x.w !== 'kropki' ? { r: 'wzor', w: x.w } : null;
   if (x.r === 'barwa') return Number.isInteger(x.b) && BARWY_TLA[x.b] ? { r: 'barwa', b: x.b, ...p } : null;
   if (x.r === 'okno') return { r: 'okno', ...p };
-  if (x.r === 'gra') return typeof x.repo === 'string' && x.repo && x.repo.length <= 120 ? { r: 'gra', repo: x.repo, ...p } : null;
+  if (x.r === 'gra') return typeof x.repo === 'string' && /^[\w.-]{1,100}$/.test(x.repo) ? { r: 'gra', repo: x.repo, ...p } : null;
   if (x.r === 'rzecz') return typeof x.id === 'string' && /^[0-9a-hjkmnp-tv-z]{26}$/.test(x.id) ? { r: 'rzecz', id: x.id, ...p } : null;
   return null;
 }

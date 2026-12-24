@@ -16,7 +16,7 @@
 import { utworzWyglad } from './wyglad.mjs';
 import { utworzPasUkladow, wzor } from './uklady.mjs';
 import { utworzTlo, czysteTlo } from './tlo.mjs';
-import { zPolozonymi, polozW, zdejmijZ, oddajW, nowyKlucz, jestPolozona, wpisZTekstu, nazwaLinku, NAJDLUZSZA_KARTECZKA, TONY_KARTECZKI } from './polozone.mjs';
+import { zPolozonymi, polozW, zdejmijZ, oddajW, nowyKlucz, jestPolozona, wielkoscPolozonej, wpisZTekstu, nazwaLinku, NAJDLUZSZA_KARTECZKA, TONY_KARTECZKI } from './polozone.mjs';
 
 // Pozycje menu od innych nurtów (np. „Zapytaj agentów o to”): funkcje (kontekst) => pozycja | null.
 export const POZYCJE_MENU = { rzecz: [], grupa: [], puste: [] };
@@ -377,10 +377,10 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     tAnim = { z: t, do: doT, od: performance.now(), ile: document.documentElement.dataset.motion === 'less' ? 1 : Math.max(1, ile) }; if (doT === 0) bylStaly = true; popros(); rysujPasek();
   }
   // Pulpit zrobiony z tego, co widać, ma stanąć dokładnie tam; układ z innego okna albo szerszy niż okno mieści się cały.
+  const wOknie = (g) => g.x >= -2 && g.y >= -2 && g.x + g.w <= okno.w + 2 && g.y + g.h <= okno.h + 2 && (g.w > okno.w * 0.6 || g.h > okno.h * 0.6);
   function kameraUkladu() {
     const g = swiatRzeczy(); if (!(okno.w > 0)) return; if (!g) { reka.kam = { k: 1, x: 0, y: 0 }; return; } // pusty pulpit stoi w swojej wielkości
-    const wOknie = g.x >= -2 && g.y >= -2 && g.x + g.w <= okno.w + 2 && g.y + g.h <= okno.h + 2 && (g.w > okno.w * 0.6 || g.h > okno.h * 0.6);
-    const c = wOknie ? { k: 1, x: 0, y: 0 } : celPokazWszystko(); if (c) reka.kam = c;
+    const c = wOknie(g) ? { k: 1, x: 0, y: 0 } : celPokazWszystko(); if (c) reka.kam = c;
   }
   function podejrzyj(m, ile = 420) {
     if (!m && !podglad) return false;
@@ -420,7 +420,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // prostokąty układu dla obrazka w pasie: ten sam rachunek co na ekranie, w kształcie tego okna
   function prostokatyUkladu(m) {
     const d = daneZReguly(m.regula), R = m.regula || { v: 1 }, st = M.ukladStaly({ rzeczy: d.rzeczy, miejsca: new Map(Object.entries(m.miejsca || {})), rodziny: d.rodziny, miara: R.miara || 'a28', regula: R });
-    if (ok(m.t) && m.t < 0.5) return { prostokaty: st.prostokaty, okno: null };
+    if (ok(m.t) && m.t < 0.5) { const R0 = [...st.prostokaty.values()], x = Math.min(...R0.map((q) => q.x)), y = Math.min(...R0.map((q) => q.y)); return { prostokaty: st.prostokaty, okno: R0.length && wOknie({ x, y, w: Math.max(...R0.map((q) => q.x + q.w)) - x, h: Math.max(...R0.map((q) => q.y + q.h)) - y }) ? okno : null }; } // co stanie w oknie jeden do jednego, tak samo stoi na obrazku
     return { prostokaty: M.stanCiekly(R, { rzeczy: d.rzeczy, staly: st, okno, miara: R.miara || 'a28', nazwyRodzin: new Map(d.rodziny.map((f) => [f.id, f.nazwa])), poprzedniaPostura: postura }).uklad.prostokaty, okno };
   }
   // Wzór układa to, co leży. Gdy na pulpicie nie ma ani jednego projektu albo zostało ich mniej niż połowa, siatka z niczego nie ma sensu: wzór bierze wtedy wszystkie.
@@ -1002,8 +1002,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (rama || dz) return P.menu(menuGrupy((rama || dz).dataset.klucz), at);
     P.menu(menuPustego(), at);
   }
-  // podgląd układu kończy się, zanim ręka czegokolwiek dotknie: gest zawsze rusza prawdziwy układ, nie cudzy z obrazka
-  for (const n of ['pointerdown', 'wheel', 'dblclick', 'contextmenu']) root.addEventListener(n, () => { if (podglad) podejrzyj(null, 0); }, { capture: true, passive: true });
+  // podgląd układu kończy się, zanim ręka czegokolwiek dotknie: gest zawsze rusza prawdziwy układ, nie cudzy z obrazka. Układ z linku (uklady.mjs, `pokaz`) pierwszy dotyk bierze:
+  // sięgnął po to, co widzi, więc to staje się jego; kółko tylko przybliża
+  for (const n of ['pointerdown', 'wheel', 'dblclick', 'contextmenu']) root.addEventListener(n, () => { if (!podglad) return; if (!pasU || !pasU.wskazany) podejrzyj(null, 0); else if (n !== 'wheel') pasU.wezWskazany(); }, { capture: true, passive: true });
   for (const [n, f] of [['pointerdown', dol], ['pointermove', ruch], ['pointerup', gora], ['pointercancel', przerwij], ['dblclick', dwuklik], ['contextmenu', menu]]) root.addEventListener(n, f, true);
   root.addEventListener('wheel', kolko, { capture: true, passive: false });
   root.addEventListener('pointerleave', () => { if (!mGest && najechana != null) { najechana = null; liniaPod = null; odswiezKarty(); } });
@@ -1356,7 +1357,6 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   }
   // --- rzeczy położone na Starcie (24 XII, polozone.mjs): kładzie, otwiera, pisze, zdejmuje ----------------------------------------
   const naEkranie = (at) => (at ? lokalnie({ clientX: at.x, clientY: at.y }) : { x: okno.w / 2, y: okno.h / 2 });
-  const WIELKOSC = { notatka: [220, 150], obraz: [280, 190], inne: [150, 118] };
   // Jedna rzecz pod kursorem: na pulpicie środkiem tam, gdzie wskazał, w mozaice obok kafla, na który wskazał. Jeden krok cofania.
   // Nikt nie wskazał miejsca (plus na pasku, skrót z menu okna): staje jak ikona w Windowsie, w pierwszym wolnym polu od lewej, z góry na dół; do tego dnia lądowała na środku, na tym, co tam leżało
   function wolneNaPulpicie(w, hh) {
@@ -1367,7 +1367,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function poloz(wpis, at = null, { szer = null, wys = null } = {}) {
     if (podglad) podejrzyj(null, 0); if (mGest || (reka && reka.gest)) return null;
     const id = nowyKlucz(), R2 = polozW(regula, id, wpis); if (R2 === regula) return null;
-    const p = naEkranie(at), k = reka.kam.k, celM = t >= progReki() && ck && ck.komorki.size ? celDla(ck, id, M.celUpuszczenia(ck, p, id, regula) || najblizszyCel(p), p) : null, [w0, h0] = WIELKOSC[wpis.r === 'notatka' ? 'notatka' : wpis.r === 'rzecz' && wpis.k === 'plik' ? 'obraz' : 'inne'], w = szer || w0, hh = wys || h0, wolne = at ? null : wolneNaPulpicie(w, hh), x = wolne ? wolne.x : reka.kam.x + p.x / k, y = wolne ? wolne.y : reka.kam.y + p.y / k;
+    const p = naEkranie(at), k = reka.kam.k, celM = t >= progReki() && ck && ck.komorki.size ? celDla(ck, id, M.celUpuszczenia(ck, p, id, regula) || najblizszyCel(p), p) : null, [w0, h0] = wielkoscPolozonej(wpis), w = szer || w0, hh = wys || h0, wolne = at ? null : wolneNaPulpicie(w, hh), x = wolne ? wolne.x : reka.kam.x + p.x / k, y = wolne ? wolne.y : reka.kam.y + p.y / k;
     regula = celM ? { ...R2, z: 'reka' } : R2; const poLuzem = t < progReki(); // w mozaice nowa rzecz dzieli pole wskazanej, a reszta stoi
     if (poLuzem) zapis.aktReki([{ co: 'poloz', rodzaj: 'miejsce/1', rzecz: id, cechy: { rzecz: id, x, y, szer: w, wys: hh, zrodlo: 'reka' } }]);
     odswiezDane(); przeliczStaly(); przeliczCiekly();
@@ -1802,7 +1802,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     menuOkna: () => ({ miara: { teraz: t_(MIARY.find((x) => x[0] === miara())?.[1] || ''), wybor: MIARY.map(([v, tx]) => ({ label: t_(tx), checked: miara() === v, act: () => { wybMiary.value = v; wybMiary.dispatchEvent(new Event('change')); } })) },
       polozenie: pozycjePolozenia(null), uklady: pozycjeUkladu(), przelaczniki: [...pozycjePrzelacznikow(), { label: t_('Mozaika razem z miejscami stałymi'), checked: regula.wiazanie === 'razem', act: () => guzikWiaz.click() }, { label: t_('Co jest czym?'), icon: 'info', act: () => guzikPomoc.click() }] }),
     poloz, zdejmij, oddaj, otworzPolozona, piszKarteczke, rzeczyStartu: () => rzeczy.map((r) => ({ id: r.id, nazwa: r.nazwa, dodane: r.dodane || null })),
-    przelacz, ustawT, pokazRzecz, ustawSklad, ustawRegule, podejrzyj, wezUklad, zWzoru, uklady: () => pasU, przelacznikiUkladu: () => PRZELACZNIKI.map(([k, n, d, jest]) => ({ klucz: k, nazwa: n, opis: d, jest: jest(regula || {}) })), get skalaSceny() { return skalaSceny(scena.getBoundingClientRect()); }, nowyProjekt: P.mozeNowyProjekt && P.mozeNowyProjekt() ? () => P.nowyProjekt(null) : null, ustawStyk: (v) => { if (v !== stykT()) ustawRegule('styk', v); }, odczucie: od, nazwy: () => Object.fromEntries(rzeczy.map((r) => [r.id, r.nazwa])),
+    przelacz, ustawT, pokazRzecz, ustawSklad, ustawRegule, podejrzyj, wezUklad, zWzoru, uklady: () => pasU, pokazUklad: (co, o) => (pasU ? pasU.pokaz(co, o) : Promise.resolve(false)), przelacznikiUkladu: () => PRZELACZNIKI.map(([k, n, d, jest]) => ({ klucz: k, nazwa: n, opis: d, jest: jest(regula || {}) })), get skalaSceny() { return skalaSceny(scena.getBoundingClientRect()); }, nowyProjekt: P.mozeNowyProjekt && P.mozeNowyProjekt() ? () => P.nowyProjekt(null) : null, ustawStyk: (v) => { if (v !== stykT()) ustawRegule('styk', v); }, odczucie: od, nazwy: () => Object.fromEntries(rzeczy.map((r) => [r.id, r.nazwa])),
     wezly: () => karty.size, pokazWszystko, nadmuchajOdNowa: () => { regula = M.nadmuchajOdNowa(regula, kont()); przeliczCiekly(); poZmianieUkladu(t_('nadmuchanie od nowa'), { reguleJuzMam: true }); }, kameraDo: (c) => kameraDo(c, 1),
     paryNachodzace: () => { const L0 = [...wyswietlane]; let n = 0; for (let i = 0; i < L0.length; i++) for (let j = i + 1; j < L0.length; j++) { const a0 = L0[i][1], b0 = L0[j][1]; if (Math.min(a0.x + a0.w, b0.x + b0.w) - Math.max(a0.x, b0.x) > 1 && Math.min(a0.y + a0.h, b0.y + b0.h) - Math.max(a0.y, b0.y) > 1) n++; } return n; },
     // sąsiedztwo kafli (komórki stykające się bokiem) przy wszystkich wagach ×(0,8–1,2): czy topologia stoi

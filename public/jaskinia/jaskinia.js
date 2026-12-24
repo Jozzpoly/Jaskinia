@@ -8585,6 +8585,7 @@ const EN = {
   'Wyślij odpowiedź': 'Send the answer', '{0} ją przeczyta, a prośba zejdzie z listy.': '{0} will read it and the request will leave the list.', 'Enter wysyła, Shift+Enter nowy wiersz.': 'Enter sends, Shift+Enter starts a new line.',
   '{0} leży teraz luzem, poza rodzinami. Ctrl+Z cofa.': '{0} now lies loose, outside the families. Ctrl+Z undoes it.', 'Zaznaczone zmieniły rodzinę ({0}). Ctrl+Z cofa.': 'The selected ones changed family ({0}). Ctrl+Z undoes it.',
   'Układ': 'Layout', 'Układy': 'Layouts', 'Układy…': 'Layouts…', 'Mój Start': 'My Start', 'Mój układ': 'My layout', 'Nowy układ': 'New layout', 'Twoje układy': 'Your layouts', 'Twoje układy, w tej przeglądarce': 'Your layouts, in this browser', 'Gotowe wzory': 'Ready patterns',
+  'Od agentów': 'From the agents', 'Zostawił: {0}.': 'Left by {0}.', 'Tak wyglądałby Twój Start: „{0}”.': 'This is how your Start would look: “{0}”.', 'Nie teraz': 'Not now', 'Wraca Twój układ (Esc)': 'Your own layout comes back (Esc)', 'Schowaj z listy': 'Take off the list', 'w domu zostaje; wraca z listy odłożonych': 'it stays in the house, among the things put away', 'Tego układu nie ma już w domu.': 'This layout is no longer in the house.', '„{0}” masz już przed sobą.': '“{0}” is already in front of you.', '„{0}” jest teraz Twój. Psuj śmiało: „{1}” czeka obok.': '“{0}” is yours now. Break it freely: “{1}” waits beside it.',
   'Układ: {0}. Klik albo U: Twoje układy i gotowe wzory.': 'Layout: {0}. Click or U: your layouts and ready patterns.', 'Twoje ułożenia Startu i gotowe wzory, każdy z obrazkiem': 'your arrangements of Start and ready patterns, each with a picture',
   'Układy: Twoje ułożenia Startu obok siebie i gotowe wzory. Najedź na obrazek, a zobaczysz go na swoich projektach; klik go bierze. Klawisz U.': 'Layouts: your arrangements of Start side by side and ready patterns. Hover a picture to see it on your projects; a click takes it. Key U.',
   'Najedź na obrazek, a zobaczysz go na swoich projektach. Klik bierze, Ctrl+Z oddaje.': 'Hover a picture to see it on your projects. A click takes it, Ctrl+Z gives the old one back.', 'Stuknij w obrazek, a Start tak się ułoży.': 'Tap a picture and Start lays itself out that way.',
@@ -20428,7 +20429,7 @@ function przZapisStart(mod) {
     if (!hasMiejsce()) return zrob('bez-domu', false, true);
     const [ja, spis] = await Promise.all([askDoor(), czytaj('spis?rodzaj=widok/1&gdzie.nazwa=Start&ile=20').catch(() => null)]);
     // his own arrangements lie beside it as the same kind of thing (uklad.z = Start's id); one of them may be called „Start” too
-    const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start' && !(x.cechy.uklad && x.cechy.uklad.z)) : null;
+    const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start' && !(x.cechy.uklad && (x.cechy.uklad.z || x.cechy.uklad.szkic))) : null;
     if (!w) return zrob('bez-domu', false, true);
     const wynik = await zrob(w.id, !!ja, false);
     const z = wynik.z;
@@ -20613,7 +20614,7 @@ function renderPrzestrzen(box, c) {
       startTutaj: v => { if (v === undefined) return lsGet(PRZ_START) === '1'; lsSet(PRZ_START, v ? '1' : '0'); jtoast(v ? t('Jaskinia będzie się otwierać na zakładce „Start”.') : t('Jaskinia otwiera się tam, gdzie ją zostawisz.')); return v; },
     };
     let rysujT = null;
-    powloka.poRegule = () => rysujT?.();
+    powloka.poRegule = () => rysujT?.(); powloka.imie = kto => wlZLoginu(kto);
     powloka.skladMenu = (k, sk, ustaw) => skladMenu(sk, k, (k1, v) => ustaw(k1, v, t('kafle: {0} — {1}', t(SKLAD_KAFLI.find(x => x[0] === k1)?.[1] || k1), t(SKLAD_STAN.find(x => x[0] === v)?.[1] || v))), SKLAD_KAFLI, 'Na kaflach: {0}');
     const od = mod.odczucie && mod.odczucie.utworzOdczucie ? mod.odczucie.utworzOdczucie({ pokretlo: powloka.pokretlo }) : null;
     const tIn = h('div', { class: 'wpn-in' }), tBox = h('aside', { class: 'wpn-l', 'aria-label': t('Panel T: skład kafli') }, tIn), miejsce = h('div', { class: 'prz-miejsce' });
@@ -20709,9 +20710,10 @@ function startOpisz(w) {
   return { nazwa: w.moja || nz || w.n || t('rzecz z domu'), opis: p ? (guestNow(p.gosc) ? t('praca w: {0}', guestNow(p.gosc).tytul) : t('praca')) : g ? lstr(g.opis, 90) : k ? lstr(k.opis, 90) || t('rozmowa') : { pulpit: t('pulpit z domu'), slowo: t('słowo w rozmowie'), plik: '' }[w.k] ?? '',
     glif: startZnak(START_ZNAK[w.k]), ton: w.k, ...(w.k === 'plik' ? { obraz: new URL('/api/srodowisko/bajty?rzecz=' + w.id, location.href).href } : {}) };
 }
-/* the picture of a work comes a moment later: it is read or drawn as in „Tworzenie” (52b-prace.js) */
+/* the picture of a work or a tool comes a moment later: it is read or drawn as in „Tworzenie” (52b-prace.js, 52c-warsztat.js) */
 async function startObraz(w) {
-  if (w.r !== 'rzecz' || w.k !== 'siedlisko' || !hasMiejsce()) return null;
+  if (w.r !== 'rzecz' || !['siedlisko', 'gosc'].includes(w.k) || !hasMiejsce()) return null;
+  if (w.k === 'gosc') { await readGuests(); const g = guestNow(w.id); return g ? obrazNarzedzia(g) : null; }
   await Promise.all([readGuests(), praceCzytaj()]); const p = praceLista().find(x => x.id === w.id); if (!p) return null;
   const r = await pracaPelna(p.id, p.wersja), c = r && r.cechy; if (!c) return null;
   return pracaObrazOk(c.obraz) ? c.obraz : c.stan ? await pracaNarysuj(p, c.stan) || null : null;
@@ -20774,7 +20776,23 @@ function startPoloz(wpis) {
   let l = []; try { l = arr(JSON.parse(lsGet(START_CZEKA) || '[]')); } catch { /* a broken note: start a new one */ } lsSet(START_CZEKA, JSON.stringify([...l, wpis].slice(-20)));
   jtoast(t('„{0}” leży na Starcie.', nazwa), pokaz, 8000);
 }
+/* A link to a layout of Start: #start~ikony (a ready pattern) or #start~<id> (a sketch an agent left in the house, przestrzen/uklady.mjs). Start comes on the screen and shows it on his own
+   projects at once; nothing is changed until he takes it. On 15 Dec he told Astra: „do tego taki pulpit możesz zostawic i dać mi przejąć pracę” */
+let startUkladCzeka = null;
+function startUklad(co) {
+  const ma = s => Object.values(s.L.wins).some(q => q.type === 'przestrzen'), teraz = store.spaces.find(s => s.id === store.cur), sp = teraz && ma(teraz) ? teraz : store.spaces.find(s => s.preset === 'start' && ma(s)) || store.spaces.find(ma);
+  startUkladCzeka = { co, od: Date.now() }; if (sp && sp.id !== store.cur) setSpace(sp.id); if (L.max && L.wins[L.max] && L.wins[L.max].type !== 'przestrzen') toggleMax(L.max); if (!allIds().some(id => L.wins[id].type === 'przestrzen')) openWinOfType('przestrzen', { w: 0.8, h: 0.86 });
+  const id = allIds().find(x => L.wins[x].type === 'przestrzen') || null; if (phone && id && phoneCurrent() !== id) phoneSwitch(id); setTimeout(startUkladPokaz, 0); return id;
+}
+function startUkladPokaz() {
+  const c = startUkladCzeka, p = c && [...PRZ.values()].find(q => q.inst && q.box.isConnected && q.box.clientWidth > 0 && q.inst.api.okno.w > 0); if (!p) return;
+  startUkladCzeka = null; if (Date.now() - c.od > 30000) return;
+  // windows over Start would cover what he came to see: they go down to its bar, as with D, and „Nie teraz” gives them back
+  const zeszly = !phone && startNadStartem().length > 0 && startPokazPulpit() !== false;
+  p.inst.api.pokazUklad(c.co, { poNie: zeszly ? () => { if (!startNadStartem().length) startPokazPulpit(); } : null }).catch(err => console.error(err));
+}
 function startWez(api) { // Start stands: what waited for it lies down in a row from the middle
+  startUkladPokaz();
   let l = []; try { l = arr(JSON.parse(lsGet(START_CZEKA) || '[]')); } catch { /* nothing readable waits */ } if (!l.length) return; lsSet(START_CZEKA, '[]');
   const b = document.querySelector('.prz-scena')?.getBoundingClientRect(); l.forEach((w, i) => api.poloz(w, b && { x: b.left + b.width / 2 + 26 * i, y: b.top + b.height / 2 + 26 * i }));
 }
@@ -27098,6 +27116,7 @@ function route(hash, inner) {
   if (k === 'pulpity' && !v) { setTimeout(() => pulpityMenu(document.querySelector('.jk-tab-add')), 0); return true; } // the desks of the house, after the click that brought him
   if (k === 'skocz' && !v) { setTimeout(skoczDo, 0); return true; } // after the click that brought him: that click would close the list
   if (k === 'm' && v) { showMaterial(v); logEv(t('adres: {0}', '#' + h0)); return true; }
+  if (k === 'start' && v) { startUklad(v.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '')); logEv(t('adres: {0}', '#' + h0)); return true; } // his projects laid as a pattern or as an agent's sketch says, to take or not
   // a tab by the name he sees on it (24 Dec: #granie and #przeglad led nowhere and said nothing); closed, it comes back. The wall and the
   // statistics are also windows: without their tab, and for a link inside a window, it is that window
   const zak = k === 'warsztat' ? 'tworzenie' : Object.hasOwn(PRESETS, k) ? k : null;
@@ -27477,6 +27496,7 @@ const RZECZ_OTWIERA = {
     rzRysuj();
     return id;
   },
+  widok(r) { return r.cechy && r.cechy.uklad && r.cechy.uklad.szkic ? startUklad(r.id) : null; }, // a desk an agent left for his Start: shown on his own projects, to take or not
   repo(r) { const n = repoPoId(r.id); if (!n) return null; select(n, 'win'); const id = openWinOfType('karta', { free: true, w: 0.5, h: 0.8 }); return id; },
   async gosc(r) {
     await readGuests(); if (!guestNow(r.id)) await readGuests(true);

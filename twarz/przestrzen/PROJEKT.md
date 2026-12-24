@@ -153,7 +153,11 @@ linuxach, w tą stronę będziemy się rozwijać”; `polozone.mjs`, twarz `54b-
   krawędzi tacy (26 px albo 16% jej boku) kafel staje obok całej rodziny (`D:<strona>`), przy krawędzi okna (6 px) obok wszystkiego (`K:<strona>`).
 - Okna otwarte nad Startem stoją na jego dolnym pasku (`startPasRysuj`): klik na wierzch, drugi chowa, trzeci oddaje takie, jakie było; D
   chowa wszystkie i oddaje wszystkie. Schowane śpią tak, jak okno wyniesione za brzeg (`L.closed` z `pas: 1`), więc gra gra dalej.
-- Nie ma jeszcze: rzeczy położonej przez agenta na układzie Jozza (dziś zostawia mu się `pulpit/1`), teczki (kilka rzeczy w jednej), pulpitu osobnego dla telefonu.
+- **Pulpit od agenta** (jego 15 XII, do Astry: „do tego taki pulpit możesz zostawic i dać mi przejąć pracę”). Agent kładzie w domu `widok/1` z samym
+  `uklad.szkic`: wzór, tło i rzeczy w częściach okna. Nie zna okna Jozza ani jego projektów z tamtej chwili, więc położenia liczy twarz (`zeSzkicu`):
+  tam, gdzie wskazał, a gdy zajęte, najbliżej. `/jaskinia/#start~<id>` pokazuje go jako podgląd na prawdziwych kaflach; `#start~ikony` tak samo pokazuje wzór.
+  Bierze guzik albo pierwszy dotyk, „Nie teraz” oddaje jego układ i okna. Wzięty jest kopią (`uklad.szkicu`), szkic agenta zostaje nietknięty.
+- Nie ma jeszcze: rzeczy dołożonej przez agenta do układu, który już stoi, teczki (kilka rzeczy w jednej), pulpitu osobnego dla telefonu.
 
 - `t`, kamera, lupa i zaznaczenie to stan oka: zostają w przeglądarce i wracają po odświeżeniu na tym urządzeniu.
 - Gość czyta tę samą rzecz i widzi układ właściciela; jego ruchy zostają w pamięci karty i pasek mówi to wprost.
