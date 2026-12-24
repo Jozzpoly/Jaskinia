@@ -134,6 +134,30 @@ test('NP6. nowa nazwa to nowy klucz: zaznaczenie, przypięcia, karty na Ścianie
   assert.equal(uklad.wins.a.pin, 'B', 'przypięte okno czeka na swój projekt');
 });
 
+// „Zagraj” do gry albo pracy z domu (24 XII 2026): projekt, nad którym pracuje cała ekipa, ma zawsze najnowszą grę i własne życie, a przyjmuje się go raz.
+test('NP7. „Zagraj” z linkiem do gry w domu otwiera zawsze najnowszą, a zmiany gry są życiem projektu', async () => {
+  const { widok, ruch, s, r } = await dom(), przed = widok().estate.totals.commits, strona = (n) => `<!doctype html><title>gra ${n}</title>`, kodZ = async (kto, n) => { const o = await s.kod(kto, strona(n), { op: 'np7-kod-' + n + '-00001' }); assert.equal(o.ok, true, JSON.stringify(o)); return o.zapis; };
+  const k1 = await kodZ('agent-x', 1), g = await ruch('agent-x', { co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Auto z części', opis: 'auto', kod: k1, umowa: 'okno/3' } }); assert.equal(g.skutek, 'polozone', JSON.stringify(g));
+  const zagraj = 'https://dom.test/rzecz/auto-z-czesci-' + g.rzecz, w = await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'Ultimate', zagraj } }); assert.equal(w.ok, true, JSON.stringify(w));
+  const p1 = widok().repos.at(-1); assert.equal(p1.pages, 'https://dom.test/gosc/' + k1); assert.deepEqual([p1.gra, p1.swiat, p1.commits, p1.life, p1.empty], [{ id: g.rzecz, nazwa: 'Auto z części' }, null, 1, 'żywe', false]);
+  const k2 = await kodZ('agent-x', 2), o = await ruch('agent-x', { co: 'poloz', rodzaj: 'gosc/1', rzecz: g.rzecz, wersja: g.wersja, cechy: { nazwa: 'Auto z części', opis: 'auto', kod: k2, umowa: 'okno/3', zmiana: k2.slice(0, 10) + ' jazda.js, kamera.js: łagodniejszy skręt' } }); assert.equal(o.ok, true, JSON.stringify(o));
+  let czytane = 0; const q = s.q.bind(s); s.q = (z, ...a) => { const l = q(z, ...a); if (/a\.nr > \?/.test(z) && /JOIN zapisy/.test(z)) czytane += l.length; return l; };
+  const p2 = widok().repos.at(-1); assert.equal(p2.pages, 'https://dom.test/gosc/' + k2, 'nowa wersja gry, a projektu nikt nie ruszał'); assert.equal(czytane, 1, 'czyta tylko nową zmianę'); s.q = q;
+  assert.deepEqual([p2.commits, p2.ostatnie.map((x) => x.co), p2.authors.map((x) => x[1]), Object.values(p2.days).reduce((a, b) => a + b, 0)], [2, ['łagodniejszy skręt', ''], [2], 2]);
+  assert.deepEqual(new DaneJaskini().odpowiedz(r, s).tekst.length > 0 && JSON.parse(new DaneJaskini().odpowiedz(r, s).tekst).repos.at(-1), p2, 'świeża instancja liczy to samo co ta, która dokładała');
+  assert.equal(widok().estate.totals.commits, przed, 'sumy commitów całości bez zmian');
+});
+
+test('NP8. „Zagraj” z linkiem do pracy otwiera jej narzędzie i mówi, który to świat; praca odłożona albo zamknięta przed gościem nie jest grą', async () => {
+  const { widok, ruch, s } = await dom(), kod = (await s.kod('agent-x', '<!doctype html><title>g</title>', { op: 'np8-kod-00001' })).zapis;
+  const g = await ruch('agent-x', { co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Gra', opis: 'gra', kod, umowa: 'okno/3' } }), swiat = await ruch('agent-x', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Duża wyspa', gosc: g.rzecz, stan: { a: 1 } } }); assert.equal(swiat.skutek, 'polozone', JSON.stringify(swiat));
+  await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'U', zagraj: 'https://dom.test/rzecz/duza-wyspa-' + swiat.rzecz } }); const jest = () => widok().repos.at(-1);
+  assert.deepEqual([jest().pages, jest().gra.id, jest().swiat], ['https://dom.test/gosc/' + kod, g.rzecz, { id: swiat.rzecz, nazwa: 'Duża wyspa' }]);
+  // obszar, do którego gość nie ma wstępu: dokument czyta każdy, więc nie ma w nim ani gry, ani nazwy świata
+  const zamk = await ruch('jozz', { co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Schowane', widzi: 'wlasciciel' } }); const pr = await ruch('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', rzecz: swiat.rzecz, wersja: s.rzecz(swiat.rzecz).wersja, obszar: zamk.rzecz, cechy: s.rzecz(swiat.rzecz).cechy }); assert.equal(pr.ok, true, JSON.stringify(pr));
+  assert.equal(s.dla(null).rzecz(swiat.rzecz), null); assert.deepEqual([jest().short, jest().pages, jest().gra, jest().swiat, jest().life], ['U', null, undefined, undefined, 'puste']); assert.doesNotMatch(JSON.stringify(jest()), /Duża wyspa/);
+});
+
 test('NP3. nazwy: kolizja, sama interpunkcja, brak rodziny, adres do grania', () => {
   const p = (cechy, id = 'a1'.repeat(13)) => ({ id, rodzaj: 'projekt/1', utworzono: '2026-12-15T20:00:00.000Z', cechy });
   const rodziny = new Map([['materia', {}], ['nowe', {}]]);

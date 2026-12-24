@@ -14,7 +14,7 @@
 // Czytanie jest otwarte jak reszta domu (gość widzi to samo co twarz), a rzeczy czyta się okularami gościa.
 
 import { zlozDane, idyRepo, przeliczCalosc } from '../twarz/dane-starej.mjs';
-import { liczbyZDomu, KLUCZ_ZNAKU } from './commity.mjs';
+import { agreguj, liczbyZDomu, KLUCZ_ZNAKU } from './commity.mjs';
 import { KLUCZ_GRAF_CZASY, SWIEZY_GRAF_MS } from './graf.mjs';
 import { KLUCZ_PR, KLUCZ_PR_ZNAK, listyDlaTwarzy } from './pr-lista.mjs';
 import { wersjeDlaTwarzy, uwagiWersji, RODZAJ_WERSJI } from './wersje.mjs';
@@ -131,6 +131,17 @@ export function polaZGitHuba(r, c, { potwierdzone = null, zb, listy = null }) {
 // `projekt` w rekordzie to identyfikator rzeczy w domu; po nim twarz wie, że tu nie ma GitHuba.
 const slimak = (s) => String(s).replace(/[łŁ]/g, (z) => (z === 'ł' ? 'l' : 'L')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 60);
 export const RODZINA_NOWYCH = 'nowe';
+//
+// „Zagraj” może prowadzić na stronę albo do rzeczy z tego domu (link …/rzecz/<nazwa>-<id>, 24 XII 2026): do gry albo do pracy, w której się gra. Właściciel przyjmuje
+// wtedy grę raz, a nie każdą jej wersję: „Zagraj” otwiera najnowszą, a praca jest wspólnym światem wszystkich okien. Rzecz musi widzieć gość, bo ten dokument czyta każdy.
+const LINK_DO_RZECZY = /\/rzecz\/(?:[^/?#~]*-)?([0-9a-z]{26})(?:~(?:[^/?#~]*-)?([0-9a-z]{26}))?(?:[/?#]|$)/;
+export function graZDomu(zagraj, widok) { // undefined: to zwykły adres; null: link do rzeczy, w którą gość nie zagra
+  const l = LINK_DO_RZECZY.exec(typeof zagraj === 'string' ? zagraj : ''); if (!l) return undefined;
+  const jest = (id) => { const x = widok.rzecz(id); return x && !x.odlozone ? x : null; }, x = jest(l[1]), swiat = x && x.rodzaj === 'siedlisko/1' ? x : null;
+  const gra = swiat ? jest(l[2] || String(swiat.cechy.gosc || '')) : x, kod = gra && gra.rodzaj === 'gosc/1' ? gra.cechy.kod : null; if (!/^[0-9a-f]{64}$/.test(kod || '')) return null;
+  return { gra, swiat, strona: new URL(zagraj).origin + '/gosc/' + kod };
+}
+const WARSZAWA = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', hourCycle: 'h23' }), strefaWarszawy = (ms) => ((Number(WARSZAWA.format(ms)) - new Date(ms).getUTCHours() + 24) % 24) * 60;
 export function rekordProjektu(p, { zajete = new Set(), rodziny = new Set() } = {}) {
   const c = (p && p.cechy) || {}, nazwa = String(c.nazwa || '').trim().slice(0, 80);
   if (!p || p.rodzaj !== 'projekt/1' || p.odlozone || !nazwa || typeof p.id !== 'string') return null;
@@ -147,7 +158,7 @@ export function rekordProjektu(p, { zajete = new Set(), rodziny = new Set() } = 
     authors: null, coauthors: null, max_day: null, branches: [], alias_groups: [], stems: [], mix: { aktywne: 0, swieze: 0, stare: 0, wchloniete: 0, domyslna: 0 },
     prs: { total: 0, open: 0, draft: 0, merged: 0, closed: 0, first: null, open_list: [] }, ci: { runs: 0, def: null, any: null }, issues: [],
     api: true, api_gaps: [], api_fetched: null, tree: { files: null, md: null, dated_md: null, code_kb: null, md_kb: null, workflows: null, root_index_html: null, big_files: [] },
-    state: null, head_sha: null, stack: [], langs: [], docs: [], pkg: null, lessons_out: [], lessons_in: [], life: 'puste', findings: [], score: 0 };
+    state: null, head_sha: null, stack: [], langs: [], docs: [], pkg: null, lessons_out: [], lessons_in: [], life: 'puste', findings: [], score: 0, ...(p.gra ? { ...p.gra, empty: false } : {}) };
 }
 
 export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, chwila = null, graf = null, projekty = [], wersje = null, uwagi = null } = {}) {
@@ -347,7 +358,7 @@ function wstaw(tekst, wartosci) {
 // Pamięć w instancji obiektu Miejsca: plik parsujemy raz na jego wersję, a dokument składamy raz na akt. Kolejne otwarcia
 // strony w tej samej chwili domu kosztują jeden odczyt meta, bez czytania rzeczy.
 export class DaneJaskini {
-  constructor() { this.plik = null; this.plikCzas = null; this.tekst = null; this.znak = null; this.porazka = null; this.odcisk = null; this.ts = 0; this._sprawdzone = undefined; }
+  constructor() { this.zycia = new Map(); this.imiona = new Map(); this.plik = null; this.plikCzas = null; this.tekst = null; this.znak = null; this.porazka = null; this.odcisk = null; this.ts = 0; this._sprawdzone = undefined; }
 
   _plik(rdzen) {
     const czas = rdzen.meta(KLUCZ_PLIKU_CZAS);
@@ -390,6 +401,21 @@ export class DaneJaskini {
     return { status: 200, tekst, znak, odcisk: this.odcisk, sprawdzone };
   }
 
+  // Życie projektu bez repozytorium: zmiany jego gry policzone z dziennika domu tak samo jak commity (commity.mjs, agreguj), żeby projekt, nad którym
+  // pracuje cała ekipa, nie stał między innymi jako pusty. Instancja pamięta, dokąd policzyła, więc następne złożenie czyta tylko nowe zmiany.
+  _zycieGry(srod, { gra, swiat }, teraz) {
+    const m = this.zycia.get(gra.id) || { akt: 0, a: [], c: [], ostatnie: [] }; if (this.zycia.size > 200) this.zycia.clear(); this.zycia.set(gra.id, m);
+    for (const z of srod.dla(null).zmianyPo(gra.id, m.akt)) {
+      m.akt = z.akt; if (!this.imiona.has(z.kto)) for (const u of srod.wszystkie({ rodzaj: 'uczestnik/1', odlozone: 'razem' })) this.imiona.set(u.cechy.imie, u.cechy.nazwa || u.cechy.imie);
+      const kto = this.imiona.get(z.kto) || z.kto; this.imiona.set(z.kto, kto); if (!m.a.includes(kto)) m.a.push(kto);
+      const s = Math.floor(z.kiedy / 1000); m.c.push([String(z.akt).padStart(12, '0'), s, s, strefaWarszawy(z.kiedy), m.a.indexOf(kto), 1, []]);
+      m.ostatnie = [{ kto, ts: s, co: z.powod.slice(0, 240) }, ...m.ostatnie].slice(0, 8);
+    }
+    const l = agreguj(m), ruch = Math.max(l.last_ts || 0, swiat ? Math.floor(Date.parse(swiat.zmieniono) / 1000) || 0 : 0) || null, wiek = ruch ? Math.round(((teraz / 1000 - ruch) / 86400) * 100) / 100 : null;
+    return { ...l, last_ts: ruch, age: wiek, heat: poziomCiepla(wiek), feniks: wiek != null && wiek <= 14, life: zycieRepo(wiek, false, null), ostatnie: m.ostatnie,
+      gra: { id: gra.id, nazwa: String(gra.cechy.nazwa || '').slice(0, 80) }, swiat: swiat ? { id: swiat.id, nazwa: String(swiat.cechy.nazwa || '').slice(0, 80) } : null };
+  }
+
   // Złożenie dokumentu z miejscami zastępczymi, raz na zmianę treści. { status: 200, akt, znak } albo { status, blad }.
   _zloz(rdzen, srod) {
     const plik = this._plik(rdzen);
@@ -412,7 +438,8 @@ export class DaneJaskini {
         const projekty = srod.dla(null).wszystkie({ rodzaj: 'projekt/1' }).filter((p) => p.utworzyl === rdzen.wlasciciel)
           // w obszarze, w którym agent pisze wprost (Nowe), mógłby sam podmienić adres gry: „Zagraj” idzie tylko z wersji, którą
           // położył albo przyjął właściciel (atak z 16 XII 2026); projekt i jego słowa zostają
-          .map((p) => (p.zmienil === rdzen.wlasciciel ? p : { ...p, cechy: { ...p.cechy, zagraj: undefined } }));
+          .map((p) => (p.zmienil === rdzen.wlasciciel ? p : { ...p, cechy: { ...p.cechy, zagraj: undefined } }))
+          .map((p) => { const z = graZDomu(p.cechy.zagraj, srod.dla(null)); return z === undefined ? p : { ...p, cechy: { ...p.cechy, zagraj: z ? z.strona : undefined }, gra: z && this._zycieGry(srod, z, teraz) }; });
         const wersje = wersjeDlaTwarzy(srod.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI, odlozone: 'razem' }), srod);
         const dane = zlozWidok(plik, repo, { projekty, wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) }, wersje, uwagi: uwagiWersji(rdzen) });
         this.ts = Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0;

@@ -22,6 +22,7 @@ const zywaFormat = x => (typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,48}\/\d{
 const zywaNarz = e => (!e ? null : e.gosc ? e.gosc.id : e.graNarz || null);
 /* <czyja-gra> (worker/praca-zywa-okna.test.mjs runs this part) */
 const stronaGry = u => { try { const x = new URL(u, location.href); return x.origin + (/\.github\.io$/.test(x.hostname) ? x.pathname.split('/').slice(0, 2).join('/').replace(/\/?$/, '/') : x.pathname.replace(/[^/]*$/, '')); } catch { return null; } }; // on GitHub Pages one project, elsewhere the folder it lies in: a neighbour on the same host is somebody else
+const graOkna = e => (e.gosc && e.gosc.zyje ? 'gosc:' + e.gosc.id : stronaGry(e.url)); // a game that lives in the house has a new address in every version, and it is still the same game
 const taGra = (narz, strona) => { const a = stronaGry(narz), b = stronaGry(strona); return !!a && !!b && b.startsWith(a); };
 const graSzukaj = e => (e.graFormat && arr(guests.list).find(g => g.zewn && g.czyta.includes(e.graFormat) && taGra(g.url, e.url)) || {}).id || null;
 async function czyjaGra(e, d) {

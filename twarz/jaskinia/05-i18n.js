@@ -90,6 +90,7 @@ const EN = {
   'Ciągnij, żeby przenieść ramkę razem z zawartością. Dwuklik: zmień nazwę.': 'Drag to move the frame with what is inside. Double-click: rename.',
   'Ramka': 'Frame',
   'ostatni commit': 'last commit',
+  '„Zagraj” otwiera': '“Play” opens', 'jeszcze nic': 'nothing yet', 'to, co teraz': 'what it opens now', 'Światy': 'Worlds',
   'nowe': 'new',
   'Ciągnij, żeby przenieść notatkę': 'Drag to move the note',
   'Notatka…': 'A note…',

@@ -239,15 +239,17 @@ function domPrzyjmij(stan, kopie) {
   const b = domBaza();
   // ancestor: the state both sides last shared. A browser that meets the house for the first time has none: whatever stands there
   // untouched gives way, a note or a tab of its own stays, and a layout changed on both sides comes from the house (15-store.js)
-  const znane = domSpotkany(b), local = lsGet(KEY), obok = !znane && domPusty;
-  takeForeign(JSON.stringify(stan), znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(store) : null, !znane && !obok);
+  // What this very browser sent on its way out and never heard back about is no other tab's work: everything here has grown from it (24 Dec: each reload
+  // right after a move said „To samo zmieniło się w dwóch kartach naraz” to a man with one tab)
+  const znane = domSpotkany(b), nasz = !!stan.rev && arr(b.wyslane).includes(stan.rev), local = lsGet(KEY), obok = !znane && !nasz && domPusty;
+  takeForeign(JSON.stringify(stan), nasz ? partsOf(stan) : znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(store) : null, !znane && !nasz && !obok);
   lastText = local; dirty = true; persistNow(); // the merged state is this tab's own now: written here, then (rarely) home
   if (Array.isArray(kopie)) {
     const mine = readBackups(), ids = new Set(mine.map(x => x.id));
     const add = kopie.filter(x => x && x.id && x.data && x.at && !ids.has(x.id));
     if (add.length) writeBackups(zostaja([...mine, ...add].sort((a, c) => c.at - a.at)));
   }
-  lsSet(KEY_DOM, JSON.stringify({ baza: stan }));
+  lsSet(KEY_DOM, JSON.stringify({ ...domBaza(), baza: stan }));
 }
 /* he signed in on a page already open: his Jaskinia comes now, not after a reload, and from now on what he arranges here is kept in the house */
 document.addEventListener('jk:wlasciciel', () => domStanStart());
@@ -268,7 +270,8 @@ function domStanStart() {
           .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) })); },
       lokalny: () => { let stan = null; try { stan = JSON.parse(lsGet(KEY) || 'null'); } catch { stan = null; } return { stan, kopie: readBackups() }; },
       przyjmij: domPrzyjmij,
-      zapisano: stan => lsSet(KEY_DOM, JSON.stringify({ baza: stan })),
+      wysylam: stan => { const b = domBaza(); if (stan && stan.rev) lsSet(KEY_DOM, JSON.stringify({ ...b, wyslane: [stan.rev, ...arr(b.wyslane).filter(x => x !== stan.rev)].slice(0, 6) })); },
+      zapisano: stan => lsSet(KEY_DOM, JSON.stringify({ ...domBaza(), baza: stan })),
       powiedz: (kod, x) => {
         logEv(t('dom: {0}', kod));
         if (kod === 'za-duzy') jtoast(t('Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zapisy „całej Jaskini” (Ustawienia → Zapisane układy).', Math.round(x.bajtow / 1024)), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);

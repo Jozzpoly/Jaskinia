@@ -105,7 +105,7 @@ function renderGame(box, c) {
     // a downloaded file or Jozz's own server may frame the game; if a site refuses frames, the link in the bar still works.
     // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it lives in this house (/gosc/<kod>)
     // it gets the full guest window contract (hi v:2, look, remember/restore, export_file) just like Przyrząd.
-    const url = ver ? ver.adres : r.pages, title = ver ? `${r.short} · ${B.verLabel(ver)}` : r.short;
+    const url = ver ? ver.adres : adresZywejGry(r), title = ver ? `${r.short} · ${B.verLabel(ver)}` : r.short;
     const gosc = typeof guestForUrl === 'function' ? guestForUrl(url, title, r.name) : null;
     let x = wrocDoGry(c, box, url); // he was here a moment ago: the same page, as he left it
     if (!x) {
@@ -143,6 +143,8 @@ function renderGame(box, c) {
       ...proc)));
 }
 
+/* the game of a project may live in the house: then the newest the list knows, for the list comes after every act and the data of projects a moment later */
+const adresZywejGry = r => { const g = r.gra && typeof guestNow === 'function' ? guestNow(r.gra.id) : null; return g && g.url || r.pages; };
 function renderState(box, c) {
   const r = c.repo;
   if (!r) { box.append(noRepo()); return; }

@@ -185,7 +185,11 @@ function zywaPola(p, tu, d, od = null) {
 async function zywaOtworz(e, d) {
   const w = oknoStan(e.id); if (!w) throw new Error(t('tego okna już nie ma'));
   // the window „Gra” shows one game after another: each comes back to its own work
-  if (w.type === 'gra') { const g = stronaGry(e.url), byla = w.st.zywaGra; if (byla && byla !== g) { w.st.zyweGier = { ...(w.st.zyweGier || {}), [byla]: w.st.zywa }; w.st.zywa = w.st.zyweGier[g]; delete w.st.zywaDom; } w.st.zywaGra = g; }
+  if (w.type === 'gra') {
+    const g = graOkna(e), byla = w.st.zywaGra; if (byla && byla !== g) { w.st.zyweGier = { ...(w.st.zyweGier || {}), [byla]: w.st.zywa }; w.st.zywa = w.st.zyweGier[g]; delete w.st.zywaDom; } w.st.zywaGra = g;
+    // a project whose „Zagraj” leads to a world in the house: the window opens that world, the same for everybody, unless he has chosen another work here
+    const r = R[w.pin || store.sel], s = e.gosc && e.gosc.zyje && r && r.gra && r.gra.id === e.gosc.id && r.swiat; if (s && !w.st.zywa && !w.st.zywaDom && !w.st.praca) w.st.zywaDom = s.id;
+  }
   let klucz = ZYWA_KLUCZ.test(w.st.zywa || '') ? w.st.zywa : null, z = null;
   let odczyt = true; // a work this browser would not give back must never be written over by a new one
   if (klucz && !ZYWE.has(klucz)) { try { z = await zywaCzytaj(klucz); } catch (err) { odczyt = false; zywaNieOdczytana(e, err); } }
