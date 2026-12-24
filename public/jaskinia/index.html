@@ -1220,6 +1220,9 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .wtools { flex: none; display: flex; align-items: center; gap: 1px; }
 .wtools .ib { width: calc(var(--ib) - 2px); height: calc(var(--ib) - 2px); }
 .wtools .b-x:hover { color: var(--bad); }
+/* the cross reaches to the window's very corner, so a hand thrown there hits it (24 Dec: three seconds of aiming at 20 px that showed only under the pointer) */
+.wtools .b-x { position: relative; } .wtools .b-x::after { content: ''; position: absolute; inset: -4px -4px -4px -1px; }
+.win.float .wtools .b-x::after { inset: -1px -11px -4px -1px; } /* the outer 5 px of the corner still stretch the window, and so does the ring outside it */
 .wzoom { display: inline-flex; align-items: center; margin-right: 3px; }
 .wzv { border: 0; background: transparent; color: var(--ink-3); font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 11px; min-width: 38px; padding: 4px 2px; border-radius: 5px; cursor: pointer; }
 .wzv:hover:not(:disabled) { color: var(--ink); background: var(--plate-2); }
@@ -1767,6 +1770,11 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
    lies between the hand and the game */
 .jk-ramka { position: relative; flex: 1; min-height: 0; display: flex; }
 .jk-tarcza { position: absolute; inset: 0; z-index: 1; cursor: pointer; display: none; }
+.jk-czeka-gra { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; background: #0e111c; transition: opacity .4s; } .jk-czeka-gra.idzie { opacity: 0; }
+.jk-czeka-gra .kadr-gry { position: absolute; inset: 0; } .jk-czeka-gra .kadr-gry img { filter: brightness(.62) saturate(.9); }
+.jk-czeka-gra > span:last-child { position: absolute; left: 18px; bottom: 16px; font-family: var(--font-display); font-weight: 760; font-size: 20px; color: #f1f3f9; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
+.jk-czeka-gra::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: 34%; background: var(--hand); animation: jk-czeka 1.5s ease-in-out infinite alternate; } @keyframes jk-czeka { from { transform: translateX(-20%); } to { transform: translateX(215%); } }
+:root[data-motion="less"] .jk-czeka-gra::after { animation: none; width: 100%; opacity: .5; }
 .win.gra-czeka:not(.gra-ma-klawisze) .jk-tarcza { display: block; }
 .jk.dragging .jk-tarcza { display: none; }
 .jk-game-bar { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 4px 10px; font-size: 11.5px; color: var(--ink-3); border-top: 1px solid var(--rule); background: var(--plate); }
@@ -2475,6 +2483,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
   :root[data-density="zwarta"] .wzv { font-size: 10px; min-width: 32px; padding: 2px 1px; }
   /* faded, not removed: the pointer over the header shows them before it can click, and they keep their places */
   :root[data-density="zwarta"] .wtools > :not(.b-more) { opacity: 0; transition: opacity .12s; }
+  :root[data-density="zwarta"] .win:hover > .whead:not(:hover) .b-x { opacity: .55; } /* the cross shows in the window under the hand, before the hand is on it */
   :root[data-density="zwarta"] .whead:hover .wtools > *, :root[data-density="zwarta"] .whead:focus-within .wtools > *,
   :root[data-density="zwarta"] .win.zoomed .wtools > .wzoom { opacity: 1; }
   :root[data-density="zwarta"] .win.float .wtools > .b-x { opacity: .75; } :root[data-density="zwarta"] .win.float .whead:hover .wtools > .b-x { opacity: 1; } /* a window over the others always shows how to send it away (his recording, 24 Dec, 2:57: three seconds of looking for the cross) */
@@ -2760,6 +2769,9 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .wr-kb:hover .wr-x, .wr-x:focus-visible, .jk.phone .wr-x { opacity: 1; }
 .pr-zeslowem.bez.nieda { cursor: default; text-decoration: none; } .pr-pole { justify-self: start; display: inline-flex; } .pr-pole:empty { display: none; }
 .jk-live { position: relative; }
+iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
+.jz-znak { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 24px); padding: 5px 12px 5px 9px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgb(14 17 28 / .82); color: #f1f3f9; font: inherit; font-size: 12.5px; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.jz-znak svg { color: var(--hand); flex: none; } .jz-znak span { color: #aab2c8; } .jz-znak:hover, .jz-znak:focus-visible { border-color: var(--hand); } .jz-znak:hover span { color: #f1f3f9; } @container win (max-width: 420px) { .jz-znak span { display: none; } }
 .pr-czeka { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; cursor: progress; }
 .pr-czeka span { opacity: 0; animation: pr-czeka .2s .45s forwards; background: var(--plate); color: var(--ink-2); border: 1px solid var(--rule-2); border-radius: 9px; padding: 8px 14px; font-size: 13px; }
 @keyframes pr-czeka { to { opacity: 1; } }

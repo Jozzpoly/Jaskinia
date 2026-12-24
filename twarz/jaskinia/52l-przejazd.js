@@ -155,7 +155,13 @@ function jazdaRoznice(a, b, ile = 3, praca = null) {
 setInterval(jazdaCicho, JAZDA_PYTAM_MS);
 
 const jazdaMin = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-function jazdaRysuj(J) { for (const x of J.ids) { if (RT.get(x)) updateHead(x); const b = bokOkna(x); if (b && RT.get(b.id)) updateHead(b.id); } }
+/* a car that drives by itself says so on its own picture, and a click there gives him the wheel (his recording, 24 Dec: 38 seconds of the same crash every eight, and only the strip under the game knew it was a repeat) */
+function jazdaZnak(id) {
+  const rt = RT.get(id), r = rt && (rt.body.querySelector('.jk-ramka') || rt.body.querySelector('.jk-live')), J = jazdaTu(id); if (!r) return; let z = r.querySelector('.jz-znak'); if (!J || phone) { z?.remove(); return; }
+  if (!z) { z = h('button', { class: 'jz-znak', type: 'button', onclick: () => { jazdaStop(id); focusGame(id); } }); r.append(z); }
+  fill(z, icon('powtorz', 13), h('b', { text: J.kolko ? t('Powtórka w kółko') : t('Powtórka') }), h('span', { text: t('kliknij, a prowadzisz Ty') }));
+}
+function jazdaRysuj(J) { for (const x of J.ids) { if (RT.get(x)) { updateHead(x); jazdaZnak(x); } const b = bokOkna(x); if (b && RT.get(b.id)) updateHead(b.id); } }
 /* in the head of the game one button; in its panel, where his other hand is, a row with words */
 const jazdaCtx = c => (czyjBok(c.id) ? [] : jazdaGuziki(c.id).slice(0, 1));
 function jazdaPasek(id) {

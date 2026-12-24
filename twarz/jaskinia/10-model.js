@@ -83,7 +83,7 @@ function dropZone(rect, px, py, stageW, stageH) {
   const side = Object.keys(d).reduce((m, k) => d[k] < d[m] ? k : m, 'left');
   return d[side] > 0.3 ? 'center' : side;
 }
-function zoneRect(rect, zone, stageW, stageH) {
+function zoneRect(rect, zone, stageW, stageH, k2 = 0.5) { // k2: what part of it the new window takes
   if (zone.startsWith('root-')) {
     const side = zone.slice(5), k = 0.3;
     if (side === 'left') return { x: 0, y: 0, w: stageW * k, h: stageH };
@@ -92,8 +92,8 @@ function zoneRect(rect, zone, stageW, stageH) {
     return { x: 0, y: stageH * (1 - k), w: stageW, h: stageH * k };
   }
   const { x, y, w, h: hh } = rect;
-  if (zone === 'left') return { x, y, w: w / 2, h: hh };
-  if (zone === 'right') return { x: x + w / 2, y, w: w / 2, h: hh };
+  if (zone === 'left') return { x, y, w: w * k2, h: hh };
+  if (zone === 'right') return { x: x + w * (1 - k2), y, w: w * k2, h: hh };
   if (zone === 'top') return { x, y, w, h: hh / 2 };
   if (zone === 'bottom') return { x, y: y + hh / 2, w, h: hh / 2 };
   return { x, y, w, h: hh };
