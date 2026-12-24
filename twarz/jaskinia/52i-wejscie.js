@@ -31,8 +31,9 @@ function wejscieOd(e, d) {
   if (!bok) { if (m.co === 'keydown') e.wejscieT = Date.now(); const sam = (e.wejscieSam ||= new Map()); if (m.co === 'keydown') sam.set(m.code, m); else if (m.co === 'keyup') sam.delete(m.code); else setTimeout(() => { if (document.activeElement !== e.frame) sam.clear(); }, 300); }
   for (const x of cele) wejscieDo(x, m);
 }
-/* a window that belongs to a group is told to hand its keys over; a reloaded frame has forgotten it, so it hears it again */
-function wejscieMow() { for (const e of LIVE.values()) if (wejscieUmie(e)) { const n = wejscieRazem(e.id).length > 1 || !!wejscieBok(e) || !!bokOkna(e.id) || !!jazdaTu(e.id) || jazdaUmie(e) || zywaZestawy(ZYWE.get(e.zywa)).length > 0; if (n !== !!e.wejscie || (n && e.wejscieL !== e.loads)) { e.wejscie = n; e.wejscieL = e.loads; liveTalk(e, { type: 'wejscie', nadaje: n }); } } }
+/* A window that belongs to a group is told to hand its keys over, and so is every game that stands on a work: 1 to 9 are his sets and Shift+R his ride from the first second,
+   before any panel was opened (Fable's hand, 24 Dec). A reloaded frame has forgotten it, so it hears it again */
+function wejscieMow() { for (const e of LIVE.values()) if (wejscieUmie(e)) { const n = !!e.zywa || jazdaUmie(e) || wejscieRazem(e.id).length > 1 || !!wejscieBok(e) || !!bokOkna(e.id); if (n !== !!e.wejscie || (n && e.wejscieL !== e.loads)) { e.wejscie = n; e.wejscieL = e.loads; liveTalk(e, { type: 'wejscie', nadaje: n }); } } }
 setInterval(() => { if (!document.hidden) wejscieMow(); }, 1200);
 const wejscieNazwa = id => { const n = winTitle(id), takie = allIds().filter(x => wejscieUmie(LIVE.get(x)) && winTitle(x) === n); return takie.length > 1 ? n + ' (' + (takie.indexOf(id) + 1) + ')' : n; };
 function wejscieMenu(id) {

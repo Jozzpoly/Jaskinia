@@ -70,6 +70,11 @@ test('PO6. duch: auto z porównywanego okna stoi w pracy drugiego jako cień z i
   const q = stol({ a: ['k', STAN(), 'r'], b: ['kb', STAN(), 'r'], c: ['kc', STAN(), 'r'], d: ['kd', STAN(), 'r'] }); for (const g of 'abcd') { const inne = [...'abcd'].filter((x) => x !== g), nr = inne.map((x) => q.zywaObokNr(g, x)); assert.deepEqual([...nr].sort(), [0, 1, 2]); assert.equal(q.zywaObokNr(g, q.zywaObokCzego(q.LIVE.get(g)).okno), 0); }
 });
 
+test('PO9. nazwa kopii omija i otwarte prace, i okna, które już tak się nazywają: nigdy dwa razy „Gra B”', () => {
+  const F = vm.createContext({ ZYWE: new Map([['k', { nazwa: 'Nastawy auta' }], ['kc', { nazwa: 'Nastawy auta C' }]]), allIds: () => ['a', 'b'], winTitle: (x) => (x === 'b' ? 'Gra B' : 'Gra') }); vm.runInContext(/const zywaLitery = [^\n]+/.exec(plik('52f-zywa-praca.js'))[0] + '\n;globalThis.f = zywaLitery;', F);
+  assert.deepEqual(J(F.f('Nastawy auta', 'Gra')).slice(0, 3), ['D', 'E', 'F']); assert.equal(F.f('Inna praca', 'Inne okno')[0], 'B');
+});
+
 // --- układ ---
 const M = vm.createContext({ clamp: (v, a, b) => Math.max(a, Math.min(b, v)), R: {} }); vm.runInContext(plik('10-model.js') + '\n;globalThis.m = { leaf, row, col, leafIds, closeWin, floatOut, wrocZCzworki, validLayout, without };', M); const m = M.m;
 function czworka({ drzewo = m.row(0.33, m.leaf('spis'), m.col(0.57, m.leaf('gra'), m.leaf('stan'))), plywa = null, cale = false, razem = null } = {}) {
