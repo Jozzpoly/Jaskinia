@@ -11,7 +11,7 @@
   --rule-2: #38425f;
   --ink: #e9ebf3;
   --ink-2: #aeb4cb;
-  --ink-3: #79809d;
+  --ink-3: #868dab;
   --ash: #222943;
   --cold: #59628a;
   --h1: #57283a;
@@ -55,7 +55,7 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     --ground: #e7ebf0; --ground-2: #eef1f5; --plate: #f8f9fb; --plate-2: #edf0f4; --plate-3: #e2e6ed;
-    --rule: #cdd4de; --rule-2: #b3bdcb; --ink: #111a2d; --ink-2: #414d66; --ink-3: #6b7690;
+    --rule: #cdd4de; --rule-2: #b3bdcb; --ink: #111a2d; --ink-2: #414d66; --ink-3: #5f6a84;
     --ash: #d9dee7; --cold: #8a95ab; --h1: #eccdbf; --h2: #e3a184; --h3: #d8662f; --h4: #bf4510; --h5: #8a2600;
     --heat-text-hot: #ffffff; --glow: rgba(220, 96, 30, .28); --link: #2443c4; --ok: #0f8a59; --bad: #c42839; --warn: #9c6400;
     --hk1: #2a1208; --hk2: #2a1208; --hk3: #1b0d06; --hk4: #ffffff; --hk5: #ffffff;
@@ -66,7 +66,7 @@
 }
 :root[data-theme="light"] {
   --ground: #e7ebf0; --ground-2: #eef1f5; --plate: #f8f9fb; --plate-2: #edf0f4; --plate-3: #e2e6ed;
-  --rule: #cdd4de; --rule-2: #b3bdcb; --ink: #111a2d; --ink-2: #414d66; --ink-3: #6b7690;
+  --rule: #cdd4de; --rule-2: #b3bdcb; --ink: #111a2d; --ink-2: #414d66; --ink-3: #5f6a84;
   --ash: #d9dee7; --cold: #8a95ab; --h1: #eccdbf; --h2: #e3a184; --h3: #d8662f; --h4: #bf4510; --h5: #8a2600;
   --heat-text-hot: #ffffff; --glow: rgba(220, 96, 30, .28); --link: #2443c4; --ok: #0f8a59; --bad: #c42839; --warn: #9c6400;
   --hk1: #2a1208; --hk2: #2a1208; --hk3: #1b0d06; --hk4: #ffffff; --hk5: #ffffff;
@@ -544,7 +544,7 @@ a.mv:hover { border-color: var(--ink-3); background: var(--plate); }
 .stamp.ok { color: var(--stamp-ok); }
 .stamp.fix { color: var(--stamp-fix); }
 .stamp.no { color: var(--stamp-no); }
-.stamp.hyp { color: var(--ink-3); border-style: dashed; border-width: 1.5px; transform: none; letter-spacing: .06em; font-size: 11px; }
+.stamp.hyp { padding: 0; border: 0; color: var(--ink-3); transform: none; font: 500 12px/1.4 var(--font-text, inherit); font-stretch: 100%; letter-spacing: 0; text-transform: none; opacity: 1; } /* a quiet note who wrote it: in a dashed frame and capitals it looked like a stray stamp on every card (24 Dec 2026) */
 .stamp.thud { animation: thud .42s cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes thud { 0% { transform: rotate(-12deg) scale(2.2); opacity: 0; } 60% { opacity: 1; } 100% { transform: rotate(-4deg) scale(1); opacity: .92; } }
 

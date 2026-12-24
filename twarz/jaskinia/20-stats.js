@@ -26,7 +26,7 @@ const STAT = liczStat();
 const zakresy = () => [['7', '7 dni'], ['28', '28 dni'], ['90', '90 dni'], ['365', 'rok'], ['all', 'od początku'], ...(STAT.acc != null ? [['konto', 'od założenia konta', 'od konta']] : [])]; // [key, label, short label for the period buttons]
 const RANGES = zakresy();
 const MON = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
-const WDN = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'ndz'];
+const WDN = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'ndz'], WDW = ['w poniedziałki', 'we wtorki', 'w środy', 'w czwartki', 'w piątki', 'w soboty', 'w niedziele'];
 const diDate = di => new Date(((STAT.end - di) * DAY + DAY / 2) * 1000);
 function diText(di, withYear = true) {
   const d = diDate(di);
@@ -79,13 +79,15 @@ const chartSpanNote = m => m.acct ? t('od założenia konta, {0}', diText(m.N - 
 const rangeLabel = r => (RANGES.find(x => x[0] === r) || RANGES[1])[1];
 
 function stHead(title, note) { return h('div', { class: 'st-h' }, h('h3', { text: title }), note ? h('span', { class: 'st-note', text: note }) : null); }
+/* a chart too narrow for days counts weeks or months: then its title says so */
+function statTytul(sec, chart) { const k = +chart?.dataset?.slupek || 1, b = sec.querySelector('.st-h h3'); if (b) b.textContent = k === 1 ? t('Commity dzień po dniu') : k === 7 ? t('Commity tydzień po tygodniu') : t('Commity miesiąc po miesiącu'); return chart; }
 function deltaEl(p, sub) {
   if (p == null) return h('span', { class: 'st-delta eq', text: sub || t('bez porównania') });
   return h('span', { class: 'st-delta ' + (p > 0 ? 'up' : p < 0 ? 'dn' : 'eq'), text: p === 0 ? t('bez zmian wobec poprzednich') : t('{0} {1}% wobec poprzednich', p > 0 ? '▲' : '▼', Math.abs(p)) });
 }
-function sparkSvg(v, cls = '') {
+function sparkSvg(v, cls = '', znak = -1) { // znak: the place of the best day, marked on the line of all of them
   return s('svg', { class: 'st-spark ' + cls, viewBox: '0 0 100 28', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-    s('path', { class: 'a', d: linePath(v) + 'L100 28L0 28Z' }), s('path', { class: 'l', d: linePath(v) }));
+    s('path', { class: 'a', d: linePath(v) + 'L100 28L0 28Z' }), s('path', { class: 'l', d: linePath(v) }), znak >= 0 && v.length > 1 ? s('path', { class: 'z', d: `M${(znak / (v.length - 1) * 100).toFixed(1)} 0V28` }) : null);
 }
 
 /* KPI tiles: the period against the period just before it */
@@ -97,13 +99,16 @@ function statKpis(m) {
   const prevT = prev ? P.filter(p => p.v.slice(N, 2 * N).some(x => x > 0)).length : null;
   let br = 0, prevB = 0;
   for (const p of P) for (const di of p.tips) { if (di < N) br++; else if (di < 2 * N) prevB++; }
-  const k = (label, value, d, sub, spark) => h('div', { class: 'st-kpi' }, h('span', { class: 'k', text: label }), h('b', null, value), d, sparkSvg(spark), h('small', { text: sub }));
+  // every number has its own line: until 24 Dec 2026 four of the five drew the commits, so the tiles told the same story five times
+  const dni = f => bin(Array.from({ length: N }, (_, i) => f(N - 1 - i)), 40);
+  const ruszane = dni(di => P.filter(p => p.v[di] > 0).length), galezie = dni(di => P.reduce((a, p) => a + p.tips.filter(x => x === di).length, 0)), linia = bin(chron, 40);
+  const k = (label, value, d, sub, spark, znak) => h('div', { class: 'st-kpi' }, h('span', { class: 'k', text: label }), h('b', null, value), d, sparkSvg(spark, '', znak), h('small', { text: sub }));
   return h('div', { class: 'st-kpis' },
-    k(t('Commity'), fmt(sum(cur)), deltaEl(all ? null : pct(sum(cur), sum(prev))), t('Ty i agenci razem, wszystkie gałęzie'), bin(chron, 40)),
+    k(t('Commity'), fmt(sum(cur)), deltaEl(all ? null : pct(sum(cur), sum(prev))), t('Ty i agenci razem, wszystkie gałęzie'), linia),
     k(t('Aktywne dni'), [String(act), h('small', { class: 'of', text: ' ' + t('z {0}', N) })], deltaEl(all ? null : pct(act, prevAct)), t('dni, w których był choć jeden commit'), bin(chron.map(x => x > 0 ? 1 : 0), 40)),
-    k(t('Ruszane projekty'), `${touched}`, deltaEl(all ? null : pct(touched, prevT)), t('z {0} w wybranych rodzinach', P.length), bin(chron, 40)),
-    k(t('Gałęzie z ruchem'), `${br}`, deltaEl(all ? null : pct(br, prevB)), t('ostatni commit gałęzi w tym okresie'), bin(chron, 40)),
-    k(t('Najlepszy dzień'), m.best ? fmt(m.best) : '—', h('span', { class: 'st-delta eq', text: m.best ? diText(m.bestDi) : t('cisza') }), m.best ? t('typowy aktywny dzień: {0}–{1}', m.p25, m.p75) : t('w tym okresie nic'), bin(chron, 40)));
+    k(t('Ruszane projekty'), `${touched}`, deltaEl(all ? null : pct(touched, prevT)), t('z {0} w wybranych rodzinach', P.length), ruszane),
+    k(t('Gałęzie z ruchem'), `${br}`, deltaEl(all ? null : pct(br, prevB)), t('ostatni commit gałęzi w tym okresie'), galezie),
+    k(t('Najlepszy dzień'), m.best ? fmt(m.best) : '—', h('span', { class: 'st-delta eq', text: m.best ? diText(m.bestDi) : t('cisza') }), m.best ? t('typowy aktywny dzień: {0}–{1}', m.p25, m.p75) : t('w tym okresie nic'), linia, m.best ? Math.min(linia.length - 1, Math.floor((N - 1 - m.bestDi) / N * linia.length)) : -1));
 }
 
 /* commits day by day; colour = how long before the snapshot the day was, record marked, typical day as a band.
@@ -132,7 +137,7 @@ function statChart(m, W, H, select) {
   const mx = Math.max(1, ...bins.map(b => b.v)), bw = W / nb;
   const y = v => padT + ch - (v / mx) * ch;
   const unit = k === 1 ? t('dzień') : k === 7 ? t('tydzień') : t('miesiąc');
-  const svg = s('svg', { class: 'st-chart', 'data-own-tip': '', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img',
+  const svg = s('svg', { class: 'st-chart', 'data-own-tip': '', 'data-slupek': k, viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img',
     'aria-label': t('Commity, jeden słupek to {0}. Najwięcej {1}.', unit, fmt(Math.max(...bins.map(b => b.v)))) });
   const mon = i => (prefs.lang === 'en' ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : MON)[i];
   // "od początku" leaves out a thin prelude: say so at the left edge, where it would have been
@@ -238,7 +243,7 @@ function statHours(m) {
     h('p', { class: 'st-cap', text: t('Godzina zapisana w commicie (prawie zawsze polski czas). Ciemniejsze tło: noc, 22:00–6:00.') }),
     bars(H, hm, i => `${i}:00–${(i + 1) % 24}:00`, 'hrs'),
     bars(Wd, wm, i => WDN[i], 'wds'),
-    h('p', { class: 'st-note2' }, t('Najwięcej o '), h('b', { text: H.indexOf(hm) + ':00' }), t(', w '), h('b', { text: t(WDN[Wd.indexOf(wm)]) }), t('. Nocą powstaje {0}% commitów. Dni tygodnia liczone w UTC. Od początku, bez względu na wybrany okres.', Math.round(100 * night / tot))));
+    h('p', { class: 'st-note2' }, t('Najwięcej o '), h('b', { text: H.indexOf(hm) + ':00' }), ', ', h('b', { text: t(WDW[Wd.indexOf(wm)]) }), t('. Nocą powstaje {0}% commitów. Dzień zmienia się tu o 1:00 w nocy (latem o 2:00). Od początku, bez względu na wybrany okres.', Math.round(100 * night / tot))));
 }
 function statKinds(m) {
   const pre = {};
@@ -293,5 +298,5 @@ function statFacts(m) {
     f(t('najwięcej otwartych PR'), mostPr && mostPr.r.prs.open ? mostPr.r.short : seen.length ? '—' : '?', mostPr && mostPr.r.prs.open ? tn(mostPr.r.prs.open, 'otwarty', 'otwarte', 'otwartych') : seen.length ? t('brak') : t('nie wiem: brak danych z API')),
     f(t('aktywne dni od początku'), t('{0} z {1}', activeSince, ws.start + 1),
       ws.before ? t('od {0}; pierwszy commit {1}', diText(ws.start), diText(ws.first)) : t('pierwszy commit {0}', diText(ws.first))),
-    f(t('całość na GitHubie'), tn(T.commits, 'commit', 'commity', 'commitów'), t('{0} repo · {1} gałęzi · {2} przebiegów CI · {3} PR', T.repos, T.branches, fmt(T.ci_runs), T.prs)));
+    f(t('całość na GitHubie'), tn(T.commits, 'commit', 'commity', 'commitów'), t('{0} repo · {1} · {2} · {3} PR', T.repos, tn(T.branches, 'gałąź', 'gałęzie', 'gałęzi'), tn(T.ci_runs, 'przebieg CI', 'przebiegi CI', 'przebiegów CI'), T.prs)));
 }

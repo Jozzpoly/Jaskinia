@@ -153,9 +153,9 @@ function renderPrzestrzen(box, c) {
       wiekDni: r => (r.last_ts ? (B.SNAP - r.last_ts) / B.DAY : null),
       kiedy: ts => (ts ? B.ago(ts) : t('bez commitów')), ruchKadru: B.ruchKadru,
       ile: (n, a, b, c) => tn(n, a, b, c),
-      znak: (r, size) => B.sigil(r, size),
+      znak: (r, size) => B.sigil(r, size), zdanie: r => B.zdanieO(r),
       aktywnosc: (r, n) => { const end = Math.floor(B.SNAP / B.DAY), v = []; for (let i = n - 1; i >= 0; i--) v.push((r.days || {})[new Date((end - i) * B.DAY * 1000).toISOString().slice(0, 10)] || 0); return v; },
-      ustalenia: r => { const fs = (r.findings || []).filter(f => f.sev === 'high' || f.sev === 'mid'), czeka = fs.filter(f => !B.decision[f.id]);
+      ustalenia: r => { const fs = (r.findings || []).filter(f => (f.sev === 'high' || f.sev === 'mid') && f.who !== 'agent'), czeka = B.doDecyzji(r);
         return { czeka: czeka.length, wysokie: czeka.some(f => f.sev === 'high'), zdecydowane: fs.length - czeka.length, zdania: czeka.slice().sort((a, b) => (a.sev === 'high' ? 0 : 1) - (b.sev === 'high' ? 0 : 1)).map(f => ({ tekst: String(f.title || '').replace(/`/g, ''), wysokie: f.sev === 'high' })) }; },
       graWOknie: () => gamesInWindow(),
       mozeCofnac: () => H().undo.length > 0,
@@ -236,7 +236,7 @@ Object.assign(TYPES, {
   przestrzen: { group: 'all', name: 'Przestrzeń', glyph: 't_przestrzen', fill: true, noZoom: true, key: 'przestrzen',
     desc: 'Twoje projekty w dwóch stanach: stały (tam, gdzie je położysz) i ciekły (wypełniają okno, ważniejsze większe). K przełącza.',
     stKey: st => (st && st.v) || 1, // the window keeps its own state (t, step of undo): no rebuild for it, onSt says it
-    menu: id => { const m = PRZ.get(id)?.inst?.api?.menuOkna?.(); return m ? [{ sep: true }, { label: t('Rozmiar według'), desc: m.miara.teraz, sub: b => openMenu(b, [{ head: t('Rozmiar według') }, ...m.miara.wybor]) }, ...m.przelaczniki] : []; },
+    menu: id => { const m = PRZ.get(id)?.inst?.api?.menuOkna?.(); return m ? [{ sep: true }, { label: t('Rozmiar'), desc: m.miara.teraz, sub: b => openMenu(b, [{ head: t('Rozmiar') }, ...m.miara.wybor]) }, ...m.przelaczniki] : []; },
     render: renderPrzestrzen, ctx: c => [PRZ_PASKI.get(c.id) || (PRZ_PASKI.set(c.id, h('span', { class: 'prz-pasek' })), PRZ_PASKI.get(c.id))] },
 });
 /* the look changed (theme, light/dark, life ramp: 45-settings.js applyLook sets data-* on <html>): colours follow without

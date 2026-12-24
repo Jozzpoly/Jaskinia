@@ -363,7 +363,7 @@ function parcelMap(width, height) {
     for (const c of cells) {
       const r = c.r, ash = r.life === 'zakończone', lvl = ash ? 0 : heatOf(r.last_ts);
       const gx = 1.5, x = c.x + gx, y = c.y + gx, w = Math.max(0, c.w - gx * 2), hh = Math.max(0, c.h - gx * 2);
-      const fsev = (r.findings || []).filter(f => (f.sev === 'high' || f.sev === 'mid') && !decision[f.id]);
+      const fsev = doDecyzji(r);
       const p = s('g', { class: 'parcel' + (ash ? ' ash' : ''), tabindex: 0, role: 'link', 'data-repo': r.name,
         'aria-label': `${r.short}. ${LIFE[r.life]?.label || ''}. Ostatni commit ${ago(r.last_ts)}. ${pl(r.commits, 'commit', 'commity', 'commitów')}.${fsev.length ? ' ' + pl(fsev.length, 'ustalenie', 'ustalenia', 'ustaleń') + ' do decyzji.' : ''}` });
       const fill = ash ? 'url(#ashx)' : lvl <= 0 ? (JASK ? (lvl === 0 ? 'var(--h0)' : 'url(#hatch)') : lvl === 0 ? 'url(#hatch)' : 'var(--ash)') : `var(${heatVar(lvl)})`;
@@ -677,7 +677,12 @@ function startEmbers(hero, canvas, word, parcels) {
 /* ---------------- sense (meaning) layer ---------------- */
 const SENSE_WORD = { ok: 'Potwierdzone', fix: 'Poprawione', no: 'Odrzucone' };
 function senseOf(key) { return sense[key] || null; }
-function senseText(r) { const s0 = senseOf('repo:' + r.name); return s0?.status === 'fix' && s0.text ? s0.text : (r.identity || 'Brak hipotezy Claude: repo jest nowsze niż ostatni przegląd. Na razie mówi o nim tylko README i notatka stanu.'); }
+function senseText(r) { const s0 = senseOf('repo:' + r.name); return s0?.status === 'fix' && s0.text ? s0.text : (r.identity || 'Nikt jeszcze nie napisał jednym zdaniem, po co jest ten projekt. Na razie mówią o nim README i notatka stanu.'); }
+/* What a project is, in one human sentence: his own words when he corrected it, else the one Claude proposed. Cards, the wall, the cadastre and Start say it first (24 Dec 2026):
+   what the repositories say about themselves is written for agents („source checkpoint: 0487…”, „Read Agent Entry first.”), and he is no programmer */
+const zdanieO = r => (r.identity ? senseText(r) : '');
+/* the first line of a README without its marks: „[!IMPORTANT]” is a box on GitHub, not a word; rows of a table are not a sentence */
+const bezZnacznikow = x => String(x || '').replace(/^\s*>?\s*\[!\w+\]\s*/, '').replace(/\s*\|[-:\s|]*\|\s*/g, ' ').replace(/\s+\|\s+/g, ' · ').replace(/^\s*[|·]\s*|\s*[|·]\s*$/g, '').trim();
 function stampEl(st, thud) {
   if (!st) return h('span', { class: 'stamp hyp', title: 'Zdanie zaproponował Claude. Ty decydujesz.', text: 'hipoteza Claude' });
   return h('span', { class: `stamp ${st.status}${thud ? ' thud' : ''}`, title: st.at ? `Twoja decyzja · ${when(isoTs(st.at))}` : '', text: SENSE_WORD[st.status] || st.status });
@@ -702,7 +707,7 @@ function senseBlock(key, hypothesis, onChange) {
   const render = (thud) => {
     const st = senseOf(key);
     const txt = st?.status === 'fix' && st.text ? st.text : hypothesis;
-    box.replaceChildren(stampEl(st, thud));
+    box.replaceChildren(...(st || hypothesis ? [stampEl(st, thud)] : [])); // no sentence yet: nothing to stamp
     if (cap.db && cap.isOwner) {
       const mk = (label, fn, cls = '') => h('button', { class: 'btn ' + cls, type: 'button', onclick: fn, text: label });
       if (!st || st.status !== 'ok') box.append(mk('Potwierdź', async () => { if (await saveSense(key, { status: 'ok' })) { render(true); onChange?.(); } }));
@@ -990,6 +995,9 @@ const DECISION = { ty: 'Zajmę się', agent: 'Zleć agentowi', zostaw: 'Zostaw t
 const DECISION_STAMP = { ty: 'Twoje', agent: 'Dla agenta', zostaw: 'Zostaje' };
 const WHO = { ty: 'decyzja Twoja', agent: 'może zrobić agent', 'ty+agent': 'Ty decydujesz, agent może wykonać' };
 const decision = {}; // finding id -> {status, at, facts, title}
+/* What waits for him. A finding an agent may settle alone („może zrobić agent” on the card) is not his decision, yet until 24 Dec 2026 every circle in Jaskinia said
+   „do Twojej decyzji” about both (a fresh pair of eyes: the only one at JV Web was an agent's) */
+const doDecyzji = r => (r.findings || []).filter(f => (f.sev === 'high' || f.sev === 'mid') && f.who !== 'agent' && !decision[f.id]);
 const ALL_FINDINGS = D.repos.flatMap(r => r.findings || []);
 let CH = D.estate.changes || null;
 const NEWF = new Set(CH?.findings_new || []);
@@ -1198,7 +1206,7 @@ function kRow(r, open, onOpen) {
       h('span', { class: 'kline' }, lifeBadge(r.life), h('span', { class: 'kwhen', text: r.last_ts ? 'commit ' + ago(r.last_ts) : 'bez commitów' }),
         MOVED[r.name]?.commits > 0 ? h('span', { class: 'kdelta', title: 'Commity od poprzedniego zrzutu', text: '+' + MOVED[r.name].commits }) : null,
         r.state?.status && noteLag(r) > 14 ? h('span', { class: 'kdated', title: 'Notatka stanu jest dużo starsza niż ostatni commit w repo', text: 'notatka z ' + DS.format(new Date(r.state.last_ts * 1000)) }) : null,
-        r.state?.status ? h('span', { class: 'kstate', text: r.state.status }) : (r.readme?.lead ? h('span', { class: 'kstate readme', text: r.readme.lead }) : null))),
+        zdanieO(r) ? h('span', { class: 'kstate readme', text: zdanieO(r) }) : r.state?.status ? h('span', { class: 'kstate', text: r.state.status }) : r.readme?.lead ? h('span', { class: 'kstate readme', text: bezZnacznikow(r.readme.lead) }) : null)),
     mixBar(r),
     h('span', { class: 'kbadges', 'aria-label': counts.map(([s0, n]) => `${n} ${SEV[s0]}`).join(', ') || 'bez ustaleń' },
       counts.length ? counts.map(([s0, n]) => h('span', { class: 'kb s-' + s0, 'data-tip': `${n} ${SEV[s0]}`, text: n })) : h('span', { class: 'kb none', text: '·' })),
@@ -1236,7 +1244,7 @@ function katasterSection(opts = {}) {
     selects[key] = el;
     return h('label', { class: 'ksel' }, h('span', { text: label }), el);
   };
-  const q = h('input', { type: 'search', value: st.q, placeholder: 'repo, gałąź albo słowo z notatki stanu', 'aria-label': 'Szukaj w katastrze',
+  const q = h('input', { type: 'search', value: st.q, placeholder: 'projekt, gałąź, słowo', 'aria-label': 'Szukaj w katastrze',
     oninput: e => { st.q = e.target.value; save(); draw(); } });
   const tools = h('div', { class: 'ktools' },
     h('label', { class: 'ksearch' }, h('span', { text: 'Szukaj' }), q),
@@ -1249,7 +1257,7 @@ function katasterSection(opts = {}) {
     if (st.prob === 'high' && !fs.some(f => f.sev === 'high')) return false;
     if (st.prob === 'mid' && !fs.some(f => f.sev === 'high' || f.sev === 'mid')) return false;
     if (st.prob === 'clean' && fs.some(f => f.sev === 'high' || f.sev === 'mid')) return false;
-    if (st.prob === 'open' && !fs.some(f => f.sev !== 'info' && !decision[f.id])) return false;
+    if (st.prob === 'open' && !doDecyzji(r).length) return false;
     const t = st.q.trim().toLowerCase();
     if (t) {
       const hay = [r.name, r.short, r.state?.status, r.readme?.lead, r.desc, senseText(r), ...r.branches.map(b => b.n)].join(' ').toLowerCase();
@@ -1483,7 +1491,7 @@ function repoView(r) {
       h('div', { class: 'sense' },
         h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', h('br'), ' ', h('small', { text: r.projekt ? 'zdanie zapisane przy projekcie' : 'propozycja Claude' })),
           (() => { const t = h('p', { class: 'txt', id: 'sense-txt', text: senseText(r) }); return h('div', null, t, r.projekt ? null : senseBlock(key, r.identity, () => { t.textContent = senseText(r); })); })()),
-        r.readme?.lead ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'README mówi' }), h('p', { class: 'txt readme' }, r.readme.upstream_box3d ? h('span', { class: 'chip bad', style: { marginRight: '8px' }, text: 'README silnika Box3D' }) : null, r.readme.lead)) : null,
+        r.readme?.lead ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'README mówi' }), h('p', { class: 'txt readme' }, r.readme.upstream_box3d ? h('span', { class: 'chip bad', style: { marginRight: '8px' }, text: 'README silnika Box3D' }) : null, bezZnacznikow(r.readme.lead))) : null,
         r.stated?.length ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'Twoje słowa' }), h('div', { class: 'txt owner' }, r.stated.map(t => h('p', { text: t })))) : null)));
 
   const crumbs = h('nav', { class: 'crumbs', 'aria-label': 'Ścieżka' },
@@ -1505,12 +1513,12 @@ function repoView(r) {
     h('h2', { id: 'h-num', text: 'Liczby' }),
     h('p', { class: 'hint', text: `Wszystkie gałęzie i cała historia. Stan danych z ${when(SNAP)}.` }),
     h('div', { class: 'kv' },
-      kvs(fmt(r.commits), plural(r.commits, 'commit', 'commity', 'commitów'), r.merges ? `${fmt(r.merges)} scaleń` : ''),
+      kvs(fmt(r.commits), plural(r.commits, 'commit', 'commity', 'commitów'), r.merges ? pl(r.merges, 'scalenie', 'scalenia', 'scaleń') : ''),
       kvs(fmt(r.active_days), plural(r.active_days, 'aktywny dzień', 'aktywne dni', 'aktywnych dni'), r.first_ts ? `od ${day(r.first_ts)}` : ''),
       kvs(fmt(r.branches.length), plural(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi'), r.alias_groups.length ? `${pl(r.alias_groups.length, 'grupa aliasów', 'grupy aliasów', 'grup aliasów')}` : ''),
-      r.api === false ? kvs('?', 'pull requestów', 'nieznane: brak danych z API GitHuba dla tego repo') : kvs(fmt(r.prs.total), 'pull requestów', `${fmt(r.prs.open)} otwartych (${fmt(r.prs.draft)} szkiców), ${fmt(r.prs.merged)} scalonych`),
+      r.api === false ? kvs('?', 'pull requestów', 'nieznane: brak danych z API GitHuba dla tego repo') : kvs(fmt(r.prs.total), plural(r.prs.total, 'pull request', 'pull requesty', 'pull requestów'), `${pl(r.prs.open, 'otwarty', 'otwarte', 'otwartych')}${r.prs.draft ? ` (${pl(r.prs.draft, 'szkic', 'szkice', 'szkiców')})` : ''}, ${pl(r.prs.merged, 'scalony', 'scalone', 'scalonych')}`),
       r.api === false ? kvs('?', 'przebiegi CI', 'nieznane: brak danych z API GitHuba dla tego repo') : kvs(fmt(r.ci.runs), plural(r.ci.runs, 'przebieg CI', 'przebiegi CI', 'przebiegów CI'), K ? `na ${r.default}: ${ciWord(K.c)} ${ago(isoTs(K.t))}` : 'na gałęzi domyślnej: brak w ostatnich 100'),
-      kvs(r.max_day ? fmt(r.max_day[1]) : '—', 'commitów w rekordowym dniu', r.max_day ? DF.format(new Date(r.max_day[0] + 'T12:00:00Z')) : ''),
+      kvs(r.max_day ? fmt(r.max_day[1]) : '—', (r.max_day ? plural(r.max_day[1], 'commit', 'commity', 'commitów') : 'commitów') + ' w rekordowym dniu', r.max_day ? DF.format(new Date(r.max_day[0] + 'T12:00:00Z')) : ''),
       kvs(r.tree.code_kb != null ? fmt(r.tree.code_kb) + ' KB' : '—', 'kodu na ' + (r.default || 'main'), r.tree.md_kb != null ? `i ${fmt(r.tree.md_kb)} KB dokumentów w ${pl(r.tree.md || 0, 'pliku', 'plikach', 'plikach')} .md` : ''),
       kvs(r.stack.length ? r.stack.slice(0, 2).join(', ') : (r.langs[0]?.[0] || '—'), 'stos', r.stack.length > 2 ? r.stack.slice(2).join(', ') : (r.langs.slice(1, 3).map(l => l[0]).join(', ')), 'word')));
 
@@ -2303,7 +2311,7 @@ if (JASK) window.__BIB = {
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
-  seismo, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
+  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, obrazGry, ruchKadru, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };

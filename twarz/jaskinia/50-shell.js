@@ -2262,7 +2262,7 @@ function mainMenu(anchor) {
     { label: t('Ustawienia'), desc: t('wygląd, motywy, język, zachowanie'), icon: 'gear', hint: 'Ctrl+,', act: () => openSettings('wyglad') },
     // the whole of Jaskinia on the whole screen and back, as one window is with ⛶ (the owner's R3, 8 Dec 00:20: „mam miec
     // mozliwosc tak zrobic a pozniej to odsunąć”); the browser's own F11 does the same
-    document.fullscreenEnabled ? { label: document.fullscreenElement ? t('Wyjdź z pełnego ekranu') : t('Cała Jaskinia na pełnym ekranie'), icon: document.fullscreenElement ? 'restore' : 'max', hint: 'F11',
+    document.fullscreenEnabled ? { label: document.fullscreenElement ? t('Wyjdź z pełnego ekranu') : t('Cała Jaskinia na pełnym ekranie'), icon: document.fullscreenElement ? 'restore' : 'max', hint: document.fullscreenElement ? 'Esc' : null,
       act: () => pelnyEkran() } : null,
     // the main address belongs to people since 24 Dec 2026 and takes him straight here, so the way to see it as they do stands in his menu
     hasMiejsce() ? { label: t('Strona z grami dla ludzi'), desc: t('to widzi znajomy pod głównym adresem'), icon: 'ext', act: () => { window.open('/?gry', '_blank', 'noopener'); } } : null,
@@ -2295,8 +2295,9 @@ function snapInfo(anchor) {
     sp ? h('p', null, t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0} ({1}).', sp.when, sp.ago) + ' ' + kanalZdanie())
       : h('p', null, kanalZdanie()),
     // what the house counts itself and what still comes from the old Jaskinia's file, field by field (nothing drops silently)
-    zDomu.length ? h('p', null, t('Dom liczy sam: {0}.', zDomu.join(', '))) : null,
-    zPliku.length && f ? h('p', null, t('Jeszcze z pliku faktów starej Jaskini, z {0} ({1}): {2}. Dom przejmuje je po kolei; dopóki tu są, mają wiek tego pliku.', f.when, f.ago, zPliku.join(', '))) : null,
+    zDomu.length || (zPliku.length && f) ? h('details', { class: 'hb-szcz' }, h('summary', { text: t('Co dokładnie skąd') }),
+      zDomu.length ? h('p', null, t('Dom liczy sam: {0}.', zDomu.join(', '))) : null,
+      zPliku.length && f ? h('p', null, t('Jeszcze z pliku faktów starej Jaskini, z {0} ({1}): {2}. Dom przejmuje je po kolei; dopóki tu są, mają wiek tego pliku.', f.when, f.ago, zPliku.join(', '))) : null) : null,
     !domowe && f ? h('p', null, t('Dane pochodzą z pliku faktów, który automat liczy z pełnych klonów repozytoriów co kilka godzin: commity, dni i godziny pracy, gałęzie, PR, notatka stanu, README i wiedza. Plik z {0} ({1}). Pokrycie: {2} z {3} repo.', f.when, f.ago, C.collected, C.expected)) : null,
     domowe && C ? h('p', null, t('Pokrycie: {0} z {1} repo.', C.collected, C.expected)) : null,
     // the Miejsce part may come from this browser's memory (ladowanie.mjs) when the Miejsce did not answer: say so
@@ -2872,7 +2873,10 @@ function bindKeys() {
     if (e.key === 'Escape') {
       if (drag) { e.preventDefault(); drag.cancel(); return; }
       if (openPop) return;
-      if (L.max && !typing) { e.preventDefault(); toggleMax(L.max); }
+      if (L.max && !typing) { e.preventDefault(); toggleMax(L.max); return; }
+      // the settings he called over his work go away as any such window does (24 Dec 2026); docked in the layout they are a window like the others and stay
+      const u = L.focus && L.wins[L.focus]?.type === 'ustawienia' && L.floats.some(f => f.id === L.focus) ? L.focus : null;
+      if (u && !typing) { e.preventDefault(); ustawieniaSkrot = null; commit(t('zamknięcie okna {0}', tname(u)), () => (closeWin(L, u) ? undefined : false)); }
       return;
     }
     if (mod && (e.code === 'Space' || e.key === ' ')) {

@@ -202,7 +202,7 @@ function wallSeparate(st) {
    is seen: a right click on that part of any card; and as a list under the wall's view menu. One rule for the whole wall
    (st.sklad), saved and undone with the wall. The name is never hidden. */
 const SKLAD = [
-  ['znak', 'znak projektu'], ['wiek', 'życie i wiek'], ['stan', 'stan albo opis'], ['wykres', 'wykres aktywności'],
+  ['znak', 'znak projektu'], ['wiek', 'życie i wiek'], ['stan', 'co to jest'], ['wykres', 'wykres aktywności'],
   ['dalej', 'następny krok'], ['liczby', 'liczby: commity, gałęzie, PR'], ['zagraj', '„Zagraj”'], ['ustalenia', 'ustalenia do decyzji'],
 ];
 const SKLAD_STAN = [['zawsze', 'zawsze'], ['miesci', 'gdy się zmieści'], ['nigdy', 'nigdy']];
@@ -221,7 +221,8 @@ function skladMenu(sk, k, ustaw) {
 }
 
 /* ---- one card, drawn for its size on screen ---- */
-function wallFindings(r) { return (r.findings || []).filter(f => (f.sev === 'high' || f.sev === 'mid') && !B.decision[f.id]); }
+const wcZdanie = r => B.zdanieO(r) || (/\b[0-9a-f]{12,}\b/.test(r.state?.status || '') ? '' : r.state?.status) || B.bezZnacznikow(r.readme?.lead); // a note that quotes a commit's number says nothing on a card
+function wallFindings(r) { return B.doDecyzji(r); }
 /* the red bubble: findings waiting for a decision; it sits on the card's corner, outside the card, so it never hides the name */
 function wallAtt(r, lod, sk) {
   const fs = wallFindings(r);
@@ -314,10 +315,10 @@ function wallCardInner(r, lod, sw, sh, sk, im) {
     // such part gets one short line under the name, and the sign gives up its room first
     const ex = [];
     if (zaw('wiek')) ex.push(h('span', { class: 'wc-sx-l wc-meta' }, B.lifeBadge(r.life), wcWiek(r)));
-    const q = zaw('stan') ? (r.state?.status || r.readme?.lead || '') : '';
+    const q = zaw('stan') ? wcZdanie(r) : '';
     if (q) ex.push(h('span', { class: 'wc-sx-l wc-st', title: q, text: q }));
     if (zaw('dalej') && r.state?.next?.length) ex.push(h('span', { class: 'wc-sx-l wc-next', title: r.state.next[0].t, text: '→ ' + r.state.next[0].t }));
-    if (zaw('liczby')) ex.push(h('span', { class: 'wc-sx-l wc-nums', text: `${fmt(r.commits)} · ${r.branches.length} · ${r.api === false ? '?' : r.prs.open} PR` }));
+    if (zaw('liczby')) ex.push(h('span', { class: 'wc-sx-l wc-nums', text: `${fmt(r.commits)} · ${r.branches.length} · ${r.api === false ? '? PR' : tn(r.prs.open, 'otwarty PR', 'otwarte PR', 'otwartych PR')}` }));
     if (zaw('wykres')) { const p0 = STAT.byName[r.name]; ex.push(sparkSvg(p0 ? p0.v.slice(0, 28).reverse() : [], 'wc-sp wc-sx-sp')); }
     if (zaw('zagraj') && r.pages && r.life !== 'zakończone') ex.push(B.playA(r, { class: 'wc-play wc-sx-play' }, B.playIcon(), t('Zagraj')));
     const sg = Math.round(Math.min(sw - 24, sh - nameH - 20 - ex.length * 15, 60));
@@ -330,16 +331,16 @@ function wallCardInner(r, lod, sw, sh, sk, im) {
   const head = h('div', { class: 'wc-head' }, ma('znak') ? sigil(r, lod === 'XL' ? 46 : 32) : null,
     h('div', { class: 'wc-tt' }, h('b', { class: 'wc-name' }, im.linie.map(l => h('span', { text: l }))), ma('wiek') ? h('span', { class: 'wc-meta' }, B.lifeBadge(r.life), wcWiek(r)) : null));
   const foot = h('div', { class: 'wc-foot' });
-  if (((big || wide) && ma('liczby')) || zaw('liczby')) foot.append(h('span', { class: 'wc-nums', text: `${fmt(r.commits)} · ${tn(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')} · ${r.api === false ? '?' : r.prs.open} PR`, 'data-tip': r.api === false ? t('Liczby PR nie znam: API GitHuba nie widziało tego repo w tym zrzucie.') : null }));
+  if (((big || wide) && ma('liczby')) || zaw('liczby')) foot.append(h('span', { class: 'wc-nums', text: `${fmt(r.commits)} · ${tn(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')} · ${r.api === false ? '? PR' : tn(r.prs.open, 'otwarty PR', 'otwarte PR', 'otwartych PR')}`, 'data-tip': r.api === false ? t('Liczby PR nie znam: API GitHuba nie widziało tego repo w tym zrzucie.') : null }));
   if ((((big || wide) && ma('zagraj')) || zaw('zagraj')) && r.pages && r.life !== 'zakończone') foot.append(B.playA(r, { class: 'wc-play' }, B.playIcon(), t('Zagraj')));
   if (wide) return [h('div', { class: 'wc-in wide' }, head, wykres ? sparkSvg(v28, 'wc-sp') : null, foot.firstChild ? foot : null), att];
   // what fits is decided by the card's real height: the bottom row first, then activity, the state quote, the next step
   const GAPV = 7, LINE = 16;
   let room = sh - 22 - Math.max(lod === 'XL' ? 46 : 34, Math.round(im.linie.length * im.fs * 1.1) + (ma('wiek') ? 18 : 0));
-  if (foot.firstChild) room -= 28 + GAPV;
+  if (foot.firstChild) room -= (foot.querySelector('.wc-play') ? 28 : 16) + GAPV; // only the button is that tall; without it a line of the text stood out for nothing
   const sparkH = lod === 'XL' ? 44 : 24;
   // „always” takes its room first; „when it fits” takes what is left, as before; „never” takes nothing
-  const quoteAll = (big && ma('stan')) || zaw('stan') ? (r.state?.status || r.readme?.lead || '') : '';
+  const quoteAll = (big && ma('stan')) || zaw('stan') ? wcZdanie(r) : '';
   // „always” takes its line also when there is no room left, as the chart does; the card cuts at its bottom, never the name
   const zawStan = zaw('stan') && !!quoteAll;
   if (zawStan) room -= LINE + GAPV;
@@ -350,7 +351,7 @@ function wallCardInner(r, lod, sw, sh, sk, im) {
   if (lines > (zawStan ? 1 : 0)) room -= (lines - (zawStan ? 1 : 0)) * LINE + GAPV;
   const next = ma('dalej') && (lod === 'XL' || zaw('dalej')) && r.state?.next?.length && (zaw('dalej') || room >= LINE + GAPV) ? r.state.next[0].t : '';
   return [h('div', { class: 'wc-in' }, head,
-    lines > 0 ? h('p', { class: 'wc-st' + (r.state?.status ? '' : ' rd'), style: { webkitLineClamp: String(lines) }, text: quote }) : null,
+    lines > 0 ? h('p', { class: 'wc-st' + (r.state?.status && !B.zdanieO(r) ? '' : ' rd'), style: { webkitLineClamp: String(lines) }, text: quote }) : null,
     showSpark ? (lod === 'XL' ? B.spark(r, 28, 280, 44) : sparkSvg(v28, 'wc-sp')) : null,
     next ? h('p', { class: 'wc-next', text: '→ ' + next }) : null,
     foot.firstChild ? foot : null), att];
@@ -493,7 +494,7 @@ function renderWall(box, c) {
     grid.style.backgroundSize = gs >= 6 ? `${gs}px ${gs}px` : '0 0';
     grid.style.backgroundPosition = `${(W / 2 - cam.cx * z) % gs}px ${(H / 2 - cam.cy * z) % gs}px`;
     const seen = new Set(), skKey = st.sklad ? SKLAD.map(([k]) => skl(st.sklad, k)[0]).join('') : '';
-    let onScreen = 0, budzet = 6, zalegle = false;
+    let onScreen = 0, budzet = 6, zalegle = false; const ramkiNazwy = [];
     const inView = it => sx(it.x + it.w) >= 0 && sx(it.x) <= W && sy(it.y + it.h) >= 0 && sy(it.y) <= H;
     // frames (below everything)
     for (const f of st.showFrames === false ? [] : st.frames) {
@@ -514,8 +515,7 @@ function renderWall(box, c) {
       if (inView(it)) onScreen++;
       const fz = clamp(z * 1.4, 0.45, 1.12); e.el.style.setProperty('--fz', String(fz)); wcKroj();
       const wz = `${wcWer}|${Math.floor(sw / 2)}|${fz}`; if (e.wz !== wz) { // „Gry ze znajomymi” over a narrow frame, not „Gry ze z…”: a narrower cut first, then narrower margins
-        e.wz = wz; const n = f.label || t('Ramka'), ciasna = wcSzer(n, 62.5, 13 * fz) > sw - 6 - 40 * fz, x1 = wcRzad(n, sw - 6 - (ciasna ? 20 : 40) * fz, 13 * fz, 1), st1 = !x1 || x1.st < 100 ? (x1?.st || 62.5) + '%' : '';
-        if (e.imie !== st1 + ciasna) { e.imie = st1 + ciasna; e.el.classList.toggle('ciasna', ciasna); e.el.firstChild.style.fontStretch = st1; }
+        e.wz = wz; const n = f.label || t('Ramka'), ciasna = wcSzer(n, 62.5, 13 * fz) > sw - 6 - 40 * fz, x1 = wcRzad(n, sw - 6 - (ciasna ? 20 : 40) * fz, 13 * fz, 1); e.stSam = x1?.st || 62.5; e.ciasna = ciasna;
       }
       /* far away the frame writes its name across itself, in a size its longest word fits (a blind hand, 16 Dec: at 17%
          „Gry ze znajomymi” ran over „Feniks”); a frame too small for any readable name keeps it for the hover */
@@ -523,8 +523,11 @@ function renderWall(box, c) {
       e.el.style.setProperty('--fbig', Math.round(Math.max(fb, 7)) + 'px');
       e.el.classList.toggle('bez-nazwy', far && fb < 7);
       if (far && fb < 7) e.el.title = f.label || ''; else e.el.removeAttribute('title');
-      e.el.classList.toggle('picked', picked.has(k));
+      e.el.classList.toggle('picked', picked.has(k)); ramkiNazwy.push(e);
     }
+    // the names of frames in one voice: as wide as the tightest of them lets; narrower only the one that goes nowhere otherwise (24 Dec 2026: „Medium” wide beside a squeezed „Gry ze znajomymi” read as two faces)
+    const wspolna = Math.min(100, ...ramkiNazwy.map(e => e.stSam).filter(x => x >= 75));
+    for (const e of ramkiNazwy) { const st1 = Math.min(e.stSam || 100, wspolna), kod = st1 + '|' + e.ciasna; if (e.imie !== kod) { e.imie = kod; e.el.classList.toggle('ciasna', !!e.ciasna); e.el.firstChild.style.fontStretch = st1 === 100 ? '' : st1 + '%'; } }
     // cards and notes
     for (const r of REPOS) {
       if (!st.cards[r.name] || !Number.isFinite(st.cards[r.name].x)) continue;
@@ -1375,7 +1378,7 @@ function wallCtx(c) {
   const sel = h('select', { class: 'jk-sel-in', 'aria-label': t('Rozmiar kart według'),
     onchange: e => { c.commit(t('rozmiar kart według: {0}', e.target.selectedOptions[0].text), () => { st.size = e.target.value; }); c.save(); } },
     WALL_DRV.map(([v, tx]) => h('option', { value: v, selected: (st.size || 'a28') === v, text: t(tx) })));
-  return [...(c.phone ? [] : [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar według') }), sel)]),
+  return [...(c.phone ? [] : [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar:') }), sel)]),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ułóż karty od nowa: według rodzin, życia albo świeżości'), onclick: e => arrangeMenu(e.currentTarget, c) }, icon('grid4', 13), h('span', { class: 'lab', text: t('Ułóż…') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Nowa notatka na środku widoku (albo dwuklik w pustym miejscu)'), onclick: () => WALLS.get(c.id)?.addNote() }, icon('note', 13), h('span', { class: 'lab', text: t('Notatka') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ramki, powiązania, mapka'), onclick: e => wallViewMenu(e.currentTarget, c) }, icon('eye', 13), h('span', { class: 'lab', text: t('Widok') }))];

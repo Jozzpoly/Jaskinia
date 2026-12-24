@@ -251,13 +251,13 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const zyA = k.ash ? t_('zakończone') : rp.last_ts ? kiedy : rp.projekt ? t_('nowy projekt') : t_('pusto: bez commitów'), zyB = k.ash || rp.last_ts ? ile : '';
     // całymi kawałkami: gdzie „4 godz. temu” albo „2045 commitów” się nie mieści, zostaje „4 godz.” i „2045”, a nie „4 godz. te…” i „2045 com…” (obca ręka na 1366 px, 24 XII)
     const kawalki = (x, przed) => { const d = x.indexOf(': '), i = x.lastIndexOf(' '), l = d > 0 ? [x.slice(0, d), x.slice(d)] : i > 0 && x.split(' ').length <= 3 ? [x.slice(0, i), ' ' + x.slice(i + 1)] : [x]; return l.map((y, j) => h('span', null, !j && przed ? h('span', { class: 'prz-zy-s', text: przed }) : null, y)); };
-    k.zyT.replaceChildren(h('span', { class: 'prz-zy-a' }, ...kawalki(zyA)), ...(zyB ? [h('span', { class: 'prz-zy-b' }, ...kawalki(zyB, ' · '))] : []));
+    k.zyT.replaceChildren(h('span', { class: 'prz-zy-a' }, ...kawalki(zyA)), ...(zyB ? [h('span', { class: 'prz-zy-b' }, h('span', null, h('span', { class: 'prz-zy-s', text: ' · ' }), zyB))] : []));
     k.dlZycia = [zyA.length, zyB.length];
-    k.najZycia = Math.max(...[...k.zyT.querySelectorAll('.prz-zy-a > :first-child, .prz-zy-b > :first-child')].map((x) => x.lastChild.textContent.length), 0); // najdłuższy kawałek, bez którego wiersz nic nie mówi
-    // co to jest: opis z repo, a pierwsze zdanie README tylko wtedy, gdy samo nie jest techniką (notatki „[!IMPORTANT]” itp.)
+    k.najZycia = Math.max(...[...k.zyT.querySelectorAll('.prz-zy-a > :first-child')].map((x) => x.lastChild.textContent.length), 0); // najdłuższy kawałek, bez którego wiersz nic nie mówi
+    // co to jest: zdanie po ludzku (P.zdanie: jego albo zaproponowane), potem opis z repo, a pierwsze zdanie README tylko wtedy, gdy samo nie jest techniką (notatki „[!IMPORTANT]” itp.)
     const lead0 = rp.readme && rp.readme.lead ? pierwszeZdanie(rp.readme.lead) : '';
     const lead = lead0 && !TECH.test(lead0) ? lead0 : '';
-    k.czesci.opis.textContent = rp.desc && lead && !lead.toLowerCase().startsWith(String(rp.desc).toLowerCase()) && rp.desc.length < 40 ? `${rp.desc}: ${lead}` : rp.desc || lead;
+    k.czesci.opis.textContent = (P.zdanie && P.zdanie(rp)) || (rp.desc && lead && !lead.toLowerCase().startsWith(String(rp.desc).toLowerCase()) && rp.desc.length < 40 ? `${rp.desc}: ${lead}` : rp.desc || lead);
     k.czesci.opis.title = rp.readme && rp.readme.lead && rp.readme.lead !== lead ? String(rp.readme.lead).slice(0, 600) : '';
     // co się ostatnio zmieniło: ludzka część tytułu zmiany; technika (gałąź, autorzy, zgłoszenia) w podpowiedzi
     const gd = (rp.branches || []).find((b) => b && b.n === rp.default) || (rp.branches || [])[0];
@@ -566,12 +566,18 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     // wiersz życia: jeden („21 dni temu · 2627 commitów”), a gdy się nie mieści, dwa (kiedy, ile), jak na starej mapie,
     // zamiast wielokropka w środku liczby („2627 c…”); 6,4 px na znak i kropka życia w twarzy karty (11 XII)
     const zW = stempel ? 0 : (zs + 9) * aZ; // szerokość znaku w głowie (stempel jej nie zabiera)
-    const kolW0 = sw - padL - padX - zW - sygW, [dA, dB] = k.dlZycia || [0, 0];
+    // kółko ustaleń stoi obok imienia, więc wiersz życia pod imieniem ma już całą szerokość
+    const sygZy = pion || podSyg || imieH < 17 ? sygW : 0; k.czesci.zycie.style.marginRight = sygZy === sygW ? '' : -sygW + 'px';
+    const kolW0 = sw - padL - padX - zW - sygZy, [dA, dB] = k.dlZycia || [0, 0];
     // dwa wiersze tylko wtedy, gdy pod imieniem zmieszczą się oba razem ze stopką; inaczej jeden (wielokropek na końcu),
     // żeby liczba commitów nie znikała tam, gdzie wszedłby tylko pierwszy wiersz (sumienie kroku 2: Box3D Native i inne)
     const dostepne = sh - 2 * padT - imieH - 2 - (pion ? sygPion : podSyg);
-    const zyDwa = dB > 0 && !pion && (dA + dB + 3) * 6.4 + 12 * wk > kolW0 && dostepne - aStopka * WYS.stopka >= 29;
+    const zyRaz = (dA + dB + 3) * 6.9 + 12 * wk <= kolW0;
+    const zyDwa = dB > 0 && !pion && !zyRaz && dB * 6.9 + 12 * wk <= kolW0 && dostepne - aStopka * WYS.stopka >= 29;
     if (k.zyDwa !== zyDwa) { k.zyDwa = zyDwa; k.czesci.zycie.classList.toggle('dwa', zyDwa); }
+    // liczba idzie razem ze swoim słowem: goła „1087” obok „2007 commitów” nic nie mówiła (24 XII); gdzie obie nie wejdą, zostaje samo „kiedy”
+    const bezB = dB > 0 && !zyDwa && !zyRaz;
+    if (k.zyBezB !== bezB) { k.zyBezB = bezB; k.czesci.zycie.classList.toggle('bezb', bezB); }
     const wys = { ...WYS, zycie: zyDwa ? 30 : WYS.zycie, opis: 4 + 15 * linieOpisu, cytat: 4 + 15 * linieCytatu, czeka: 4 + 15 * Math.max(1, Math.min(k.ileZdan || 1, Math.round(tnij(2 + (sh - 320) / 60, 2, 4)))),
       pr: 4 + 15 * Math.max(1, Math.min(k.ilePr || 1, Math.round(tnij(1 + (sh - 340) / 60, 1, 3)))), wykres: tnij(sh * 0.12, 18, 48) + 5 };
     const czesci = [
@@ -579,7 +585,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       { co: 'cytat', alfa: a('cytat') }, { co: 'czeka', alfa: a('czeka') }, { co: 'krok', alfa: a('krok') }, { co: 'ostatni', alfa: a('ostatni') },
       { co: 'pr', alfa: a('pr') }, { co: 'autorzy', alfa: a('autorzy') }, { co: 'rodzina', alfa: a('rodzina') * wk },
     ];
-    const kolW = sw - padL - padX - zW - sygW;
+    const kolW = kolW0;
     // wiersz życia tylko tam, gdzie zmieści sens; próg stromy, bo blady wiek w kolorze prawie tła wyglądał jak usterka
     // „zakończone” to jedno słowo: gdzie nie wchodzi całe, wiersza nie ma
     czesci[1].alfa *= zyDwa ? tnij((kolW - 46) / 8, 0, 1) : tnij((kolW - 70) / 10, 0, 1); czesci[1].alfa *= tnij((kolW - (k.najZycia || 0) * 6.9 - 12 * wk) / 2 + 1, 0, 1);
@@ -604,7 +610,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       // skala słowami (11 XII, drugie sumienie: „wykres bez skali, w płaskich przypadkach włos”): ile dni pokazuje i ile
       // w nich było commitów; tylko gdy wykres jest dość wysoki, żeby podpis nie zasłaniał linii
       const sN = (k.wykresV || []).slice(-N).reduce((s0, x) => s0 + (Number(x) || 0), 0);
-      const pt = P2.wykres.wys >= 26 ? `${N} ${t_('dni')} · ${P.ile ? P.ile(sN, 'commit', 'commity', 'commitów') : sN}` : '';
+      const pt = P2.wykres.wys >= 26 ? `${t_('ostatnie {0} dni', N)}: ${P.ile ? P.ile(sN, 'commit', 'commity', 'commitów') : sN}` : '';
       if (k.wykresPodpis && k.wykresPodpis.textContent !== pt) k.wykresPodpis.textContent = pt;
     }
     for (const co of ['zycie', 'wykres', 'opis', 'cytat', 'czeka', 'krok', 'ostatni', 'pr', 'autorzy', 'rodzina']) {
@@ -648,7 +654,13 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const mk = `${Math.round(miejsce)}|${fs0}|${nz}|${liczba}|${krojImion}`; if (e.dataset.mk === mk) return;
     e.dataset.mk = mk; const ile = 9 + liczba.length * fs0 * 0.62; let u = null;
     for (const [bez, fs] of [[0, fs0], [1, fs0], [1, Math.max(9.5, fs0 * 0.8)]]) { const st = [100, 87.5, 75, 62.5].find((x) => mierz(nz, x) * fs / 100 <= miejsce - 1 - (bez ? 0 : ile)); if (st) { u = [bez, fs, st]; break; } }
-    const [bez, fs, st] = u || [1, Math.max(9.5, fs0 * 0.8), 62.5]; e.classList.toggle('ciasna', !!bez); e.style.fontSize = fs + 'px'; e.firstChild.style.fontStretch = st === 100 ? '' : st + '%';
+    const [bez, fs, st] = u || [1, Math.max(9.5, fs0 * 0.8), 62.5]; e.classList.toggle('ciasna', !!bez); e.style.fontSize = fs + 'px'; e.stSam = st;
+  }
+  // nazwy rodzin jednym głosem: tak szerokie, jak pozwala najciaśniejsza z nich, a węższa zostaje tylko ta, która inaczej nie wejdzie (24 XII: „Medium” szeroko, a obok
+  // „Gry ze znajomymi” ściśnięte wyglądały jak dwa różne kroje)
+  function jednymGlosem(nazwy) {
+    const wsp = Math.min(100, ...nazwy.map((e) => e.stSam).filter((x) => x >= 75));
+    for (const e of nazwy) { const st = Math.min(e.stSam || 100, wsp), tx = st === 100 ? '' : st + '%'; if (e.stTeraz !== tx) { e.stTeraz = tx; e.firstChild.style.fontStretch = tx; } }
   }
   // gdzie taca i nazwa stoją teraz na ekranie: gdy mozaika się zmienia, doganiają swoje miejsce w tempie kafli, zamiast przeskakiwać (24 XII)
   const dzWidac = new Map();
@@ -726,6 +738,8 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       }
     }
     for (const [k, e] of dzEl) if (!uzyte.has(k)) { e.remove(); dzEl.delete(k); }
+    const nazwy = [...dzEl.values()].filter((e) => e.stSam && !e.hidden);
+    jednymGlosem(nazwy.filter((e) => e.classList.contains('prz-dz'))); jednymGlosem(nazwy.filter((e) => e.classList.contains('prz-rama')));
   }
   // stan stały: siatka idzie z kamerą; mapka i znak powrotu, gdy nie wszystko widać; procent przybliżenia
   let mapkaKlucz = '';
