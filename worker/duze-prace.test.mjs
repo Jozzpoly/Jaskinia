@@ -308,3 +308,67 @@ test('DP6. spis prac nie wysyła całych stanów bez pola=, a jawne pola=...,cec
   const cala = await rzecz(w.rzecz, 'gosc');
   assert.equal(cala.cechy.stan.dane.length, 30000);
 });
+
+test('DP7. praca ze stanem będącym listą (mała wprost i duża w stan_zapis) otwiera się w całości i zapisuje zmiany (druga linia B5/B7)', async () => {
+  // Mała lista wprost
+  const mala = await ruch('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', obszar: wspolny, cechy: { nazwa: 'Lista Mała', gosc, stan: [{ id: 'a', n: 1 }, { id: 'b', n: 2 }] } });
+  const odczytM = await api('agent', '/api/praca/' + mala.rzecz);
+  assert.equal(odczytM.status, 200);
+  assert.deepEqual(odczytM.stan, [{ id: 'a', n: 1 }, { id: 'b', n: 2 }], 'lista wprost nie zamienia się w pusty obiekt');
+  const zmM = await api('jozz', '/api/praca/' + mala.rzecz, { zmiany: [{ czesc: ':a/n', na: 9 }] });
+  assert.equal(zmM.ok, true, JSON.stringify(zmM));
+  assert.equal((await pokoj(mala.rzecz).m.pokoj.punkt()).ok, true);
+  assert.deepEqual((await rzecz(mala.rzecz)).cechy.stan, [{ id: 'a', n: 9 }, { id: 'b', n: 2 }]);
+
+  // Duża lista (>64 KB) w stan_zapis
+  const duzaLista = Array.from({ length: 1200 }, (_, i) => ({ id: 'e' + i, opis: 'element_listy_'.repeat(6) + i }));
+  const bL = await wgrajBajty('jozz', duzaLista);
+  assert.ok(bL.rozmiar > 70000);
+  const duza = await ruch('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', obszar: wspolny, cechy: { nazwa: 'Lista Duża', gosc, stan_zapis: bL.zapis, stan_rozmiar: bL.rozmiar } });
+  const odczytD = await api('agent', '/api/praca/' + duza.rzecz);
+  assert.equal(odczytD.status, 200, JSON.stringify(odczytD));
+  assert.equal(Array.isArray(odczytD.stan), true);
+  assert.equal(odczytD.stan.length, 1200);
+  assert.equal(odczytD.stan[0].id, 'e0');
+});
+
+test('DP8. po odmowie domu pusty pokój rośnie z odstępem budzika do godziny (także po uśpieniu), a po duza/odlozona czeka na ruch ręki (B2)', async () => {
+  const w = await ruch('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', obszar: wspolny, cechy: { nazwa: 'Backoff', gosc, stan: { n: 1 } } });
+  const z = await api('jozz', '/api/praca/' + w.rzecz, { zmiany: [{ czesc: 'n', na: 2 }] });
+  assert.equal(z.ok, true);
+
+  const P = pokoj(w.rzecz).m.pokoj;
+  const orgDom = P.dom, orgBudzik = P.budzik, orgTeraz = P.teraz;
+  let zegar = Date.now() + 25000;
+  const budziki = [];
+  P.teraz = () => zegar;
+  P.budzik = async (kiedy) => { budziki.push(kiedy - zegar); };
+  P.dom = async () => new Response(JSON.stringify({ ok: false, blad: 'limit doby' }), { status: 429, headers: { 'content-type': 'application/json' } });
+
+  try {
+    // Pierwsze nieudane obudzenie: odstęp 40 s (nie 20 s)
+    await P.obudzony();
+    assert.equal(budziki.at(-1), 40000, 'pierwsza odmowa: 40 s');
+    // Symulacja uśpienia obiektu (zeruje pamięć punktNie) i upływu czasu 10 min od ruchu ręki
+    P.punktNie = 0;
+    zegar = P.m.rekaT + 600000;
+    await P.obudzony();
+    assert.equal(budziki.at(-1), 600000, 'po uśpieniu odstęp rośnie z upływem czasu od ruchu ręki');
+    // Po 2 godzinach: sufit 1 godzina (3 600 000 ms)
+    P.punktNie = 0;
+    zegar = P.m.rekaT + 7200000;
+    await P.obudzony();
+    assert.equal(budziki.at(-1), 3600000, 'sufit odstępu to 1 godzina');
+
+    // Praca powyżej 1,5 MB (duza: true) NIE nastawia już budzika bez kolejnego ruchu ręki
+    const przed = budziki.length;
+    const o1 = P.p.przyjmij({ co: 'zmien', w: P.p.w, latka: [{ s: ['wielkie1'], j: 'x'.repeat(800000) }], kiedy: zegar, nazwa: 'cz1' }, 'probny-wlasciciel');
+    const o2 = P.p.przyjmij({ co: 'zmien', w: P.p.w, latka: [{ s: ['wielkie2'], j: 'y'.repeat(800000) }], kiedy: zegar, nazwa: 'cz2' }, 'probny-wlasciciel');
+    assert.ok(o1.ruch && o2.ruch);
+    P.m.reka = o2.ruch.w; P.m.rekaT = zegar - 25000;
+    await P.obudzony();
+    assert.equal(budziki.length, przed, 'po duza: true pokój nie budzi się w pętli');
+  } finally {
+    P.dom = orgDom; P.budzik = orgBudzik; P.teraz = orgTeraz;
+  }
+});
