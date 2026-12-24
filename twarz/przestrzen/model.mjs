@@ -64,7 +64,8 @@
 //   m.barwy                                   kolor.barwyZycia (dawca bez zmian)
 // `kontekst` to wejście stanu ciekłego: {rzeczy, staly (wynik ukladStaly), okno, miara, grupy, naglowek, nazwyRodzin}.
 // Reguła widoku: {v: 1, miara, grupuj: 'rodzina'|'grupa'|'nic', z: 'miejsca'|'reka', podzial: 'waga' (domyślnie) | 'liczba',
-//                 progPrzebudowy (ułamek, domyślnie 0,25), drzewa: {poziom?, pion?}, wagi: {id: poprawka}, drobne: {minPole, udzial}}.
+//                 progPrzebudowy (ułamek, domyślnie 0,25), drzewa: {poziom?, pion?}, wagi: {id: poprawka}, drobne: {minPole, udzial},
+//                 sklad: {część kafla: 'zawsze' | 'nigdy'} (wolaSkladu)}.
 // Wagi są WSPÓLNE dla obu postur (rozstrzygnięcie Fable, runda 3): ważność rzeczy jest jedna w widoku, więc przesunięcie
 // linii w jednej posturze zmienia też wielkości w drugiej (ciągle, bez zmiany topologii). Osobna mozaika na telefon to
 // później osobny widok, nie druga porcja wag. Przestawienie (zamiana, wstawienie obok) rusza tylko to, czego ręka dotknęła:
@@ -1030,6 +1031,17 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     return z && (!dom || ('rozmiar' in z) === ('rozmiar' in dom)) ? z : dom;
   };
   const przepisSkladu = (x) => drabinaZ(x) || SKLAD_DOMYSLNY;
+  // Co stoi na kaflu, wybiera on (24 XII 2026; jego 16 XI 02:51: „Level of details i co i jak jest pokazywane, komponowane i kontrolowanie na to,
+  // wpływanie, edycja i kompozycja”): regula.sklad = {część: 'zawsze' | 'nigdy'}. Bez wpisu, albo przy wpisie nie z tych dwóch, część stoi „gdy się
+  // zmieści”, jak dotąd. Imię nie podlega: kafel bez nazwy nic nie mówi. „Zawsze” bierze miejsce przed tym, co stoi tylko, gdy się zmieści.
+  function wolaSkladu(regula) {
+    const s = regula && regula.sklad, jest = s && typeof s === 'object' && !Array.isArray(s);
+    return (co) => { const v = jest && co !== 'imie' && Object.hasOwn(s, co) ? s[co] : null; return v === 'zawsze' || v === 'nigdy' ? v : null; };
+  }
+  function kolejnoscSkladu(wola) {
+    const K = SKLAD_DOMYSLNY.miejsce, pierwsze = K.filter((co) => co === 'stopka' || wola(co) === 'zawsze');
+    return pierwsze.length > 1 ? [...pierwsze, ...K.filter((co) => !pierwsze.includes(co))] : K;
+  }
   // Części rzeczy przy rozmiarze sw × sh (px na ekranie), bez przydziału miejsca: [{co, alfa}] w kolejności przepisu.
   function skladRzeczy(przepis, sw, sh, { krzywa = 'gladka' } = {}) {
     const f = KRZYWE[krzywa] || KRZYWE.gladka;
@@ -1220,7 +1232,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     rekaPrzyT, miejsceZUpuszczenia, osiadzie, rozmiarZnowZMiary, podRegule, liczby: liczbyZ, LICZBY_DOMYSLNE, drabinaZ,
     lupa, przejscie, naEkran,
     czesciKarty, ulozImiePlynnie, lezyTuBo, stanDlaReki, zAktuReki,
-    SKLAD_DOMYSLNY, szczebelSkladu, przepisSkladu, skladRzeczy, przydzialMiejsca, ulozImieRzeczy,
+    SKLAD_DOMYSLNY, szczebelSkladu, przepisSkladu, skladRzeczy, wolaSkladu, kolejnoscSkladu, przydzialMiejsca, ulozImieRzeczy,
     barwy: kolor && typeof kolor.barwyZycia === 'function' ? kolor.barwyZycia : null,
   };
 }

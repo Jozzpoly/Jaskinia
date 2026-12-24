@@ -976,12 +976,13 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 /* T: the wall's left panel (30-wall.js: drawT); closed, nothing shows */
 /* the left panel never takes more than a little over half of a narrow window (second line Muse, 16 Dec: in a 320 px window
    the panel left the wall 50 px) */
-.wall-wrap { display: grid; grid-template-columns: min(var(--pn-l, 270px), 55%) minmax(0, 1fr); width: 100%; height: 100%; }
+.wall-wrap { display: grid; grid-template-columns: min(var(--pn-l, 270px), 55%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); width: 100%; height: 100%; }
 .wall-wrap:has(> .wpn-l.zw) { grid-template-columns: 0 minmax(0, 1fr); }
-.wall-wrap > .wpn-l { grid-column: 1; grid-row: 1; } .wall-wrap > .wall2 { grid-column: 2; grid-row: 1; min-width: 0; }
+.wall-wrap > .wpn-l { grid-column: 1; grid-row: 1; } .wall-wrap > :is(.wall2, .prz-miejsce) { grid-column: 2; grid-row: 1; min-width: 0; }
 .wall-wrap > .wpn-l { position: relative; min-width: 0; display: flex; flex-direction: column; background: var(--ground); border-right: 1px solid var(--rule); }
 .wall-wrap[data-pn-l="r"] { grid-template-columns: minmax(0, 1fr) min(var(--pn-r, 270px), 55%); } .wall-wrap[data-pn-l="r"]:has(> .wpn-l.zw) { grid-template-columns: minmax(0, 1fr) 0; }
-.wall-wrap[data-pn-l="r"] > .wpn-l { grid-column: 2; border-right: 0; border-left: 1px solid var(--rule); } .wall-wrap[data-pn-l="r"] > .wall2 { grid-column: 1; }
+.wall-wrap[data-pn-l="r"] > .wpn-l { grid-column: 2; border-right: 0; border-left: 1px solid var(--rule); } .wall-wrap[data-pn-l="r"] > :is(.wall2, .prz-miejsce) { grid-column: 1; }
+.prz-miejsce { position: relative; width: 100%; height: 100%; min-height: 0; } .prz-wrap { position: absolute; inset: 0; }
 .wall-wrap > .wpn-l.zw { display: none; }
 .wall-wrap > .wpn-l > .wpn-in { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 6px; }
 /* T in the Kataster (40-types.js): the filters in a panel on the left; closed, the filters are back on top */
@@ -999,11 +1000,18 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .wt-h { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin: 6px 0 2px; }
 .wt-row { display: grid; gap: 3px; }
 .wt-l { font-size: 12px; color: var(--ink-2); }
+/* a part and its three choices in one line, so that the whole composition is seen at a glance: full dot always, half when it fits, empty never */
+.wt-leg { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 2px; font-size: 11px; color: var(--ink-3); } .wt-leg > span { display: inline-flex; align-items: center; gap: 5px; }
+.wt-tab { display: grid; } .wt-raz { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 2px 0; } .wt-raz + .wt-raz { border-top: 1px solid var(--rule); }
+.wt-raz > .wt-seg { border: 0; border-radius: 0; gap: 2px; } .wt-raz > .wt-seg > button { display: grid; place-items: center; flex: none; width: 28px; height: 24px; padding: 0; border: 0 !important; border-radius: 6px; }
+.skl { display: block; width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 50%; } .skl-zawsze { background: currentColor; } .skl-miesci { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
 .wt-seg { display: flex; border: 1px solid var(--rule-2); border-radius: 6px; overflow: hidden; }
 .wt-seg > button { flex: 1 1 0; min-width: 0; border: 0; background: transparent; color: var(--ink-3); font: inherit; font-size: 11px; padding: 3px 2px; cursor: pointer; white-space: nowrap; }
 .wt-seg > button + button { border-left: 1px solid var(--rule-2); }
 .wt-seg > button:hover { color: var(--ink); background: var(--plate-2); }
 .wt-seg > button.on { color: var(--ink); background: var(--sel-bg); font-weight: 650; }
+.wt-got { display: flex; gap: 4px; } .wt-got > button { flex: 1 1 auto; min-width: 0; border: 1px solid var(--rule-2); border-radius: 6px; background: var(--plate); color: var(--ink-2); font: inherit; font-size: 11.5px; padding: 5px 4px; cursor: pointer; white-space: nowrap; }
+.wt-got > button:hover { color: var(--ink); background: var(--plate-2); } .wt-got > button.on { color: var(--ink); background: var(--sel-bg); font-weight: 650; }
 .wt-b { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 12.5px; padding: 5px 6px; border-radius: 6px; cursor: pointer; text-align: left; }
 .wt-b:hover:not(:disabled) { background: var(--plate-2); color: var(--ink); }
 .wt-b:disabled { opacity: .45; cursor: default; }
@@ -1620,11 +1628,13 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk .prz-rod { white-space: nowrap; text-overflow: ellipsis; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; }
 .jk .prz-wk { display: flex; margin-top: auto; position: relative; }
 /* skala rytmu słowami: ile dni i ile commitów (11 XII) */
+.jk .prz-wk.zpod > svg { margin-top: 13px; }
 .jk .prz-wkp { position: absolute; left: 0; top: 4px; font-size: 9.5px; line-height: 12px; color: var(--cichy); opacity: .85; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
 .jk .prz-wk:not([hidden]) ~ .prz-stopka { margin-top: 0; }
 /* obraz najnowszej wersji (15 XII): okno do jego świata w wolnym miejscu rzeczy, nad rytmem i stopką */
 .jk .prz-obraz { position: relative; flex: none; margin-top: auto; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, currentColor 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent); }
 .jk .prz-obraz:not([hidden]) ~ .prz-wk, .jk .prz-obraz:not([hidden]) ~ .prz-stopka { margin-top: 0; }
+.jk .prz-obraz.zn { background: none; box-shadow: none; } .jk .prz-obraz > canvas { display: block; margin: 0 auto; width: auto !important; height: 100% !important; max-width: 100%; object-fit: contain; border-radius: 50%; pointer-events: none; }
 .jk .prz-obraz > img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; }
 .jk .prz-obraz > .kadr-film { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; } .jk .prz-obraz > .kadr-film.idzie { opacity: 1; }
 .jk .prz-wks { width: 100%; height: 100%; display: block; }

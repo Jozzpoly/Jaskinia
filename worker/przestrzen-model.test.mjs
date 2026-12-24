@@ -995,3 +995,27 @@ test('imię z łącznikami łamie się po łączniku, gdy całe słowo nie mieś
   const u = M.ulozImieRzeczy('planet-matter-lab', s, { w: 110, h: 180 }, { szer: 80, wys: 100 }, mierzProsto);
   assert.ok(u && u.linie.length >= 2 && u.linie.join('') === 'planet-matter-lab', JSON.stringify(u));
 });
+
+test('skład kafla z ręki (24 XII): „nigdy” i „zawsze” czyta tylko z tych dwóch słów, imię nie podlega, a „zawsze” bierze miejsce pierwsze', () => {
+  for (const zly of [null, undefined, {}, { sklad: null }, { sklad: 'zawsze' }, { sklad: ['zawsze'] }, { sklad: { opis: 'czasem', wykres: 1, imie: 'nigdy' } }]) {
+    const w = M.wolaSkladu(zly);
+    for (const co of ['opis', 'wykres', 'imie', 'constructor', '__proto__', 'toString']) assert.equal(w(co), null, `${JSON.stringify(zly)} ${co}`);
+    assert.equal(M.kolejnoscSkladu(w), M.SKLAD_DOMYSLNY.miejsce, 'bez wyboru kolejność jest ta sama co dotąd');
+  }
+  const w = M.wolaSkladu({ sklad: { krok: 'zawsze', opis: 'nigdy', ostatni: 'zawsze' } });
+  assert.deepEqual([w('krok'), w('opis'), w('zycie')], ['zawsze', 'nigdy', null]);
+  const K = M.kolejnoscSkladu(w);
+  assert.deepEqual(K.slice(0, 3), ['stopka', 'ostatni', 'krok'], 'stopka („Zagraj”), potem to, co ma być zawsze');
+  assert.deepEqual(K.slice().sort(), M.SKLAD_DOMYSLNY.miejsce.slice().sort(), 'nic nie ginie i nic się nie powtarza');
+  // przy ciasnym kaflu miejsce dostaje „krok”, choć normalnie jest na końcu
+  const cz = [{ co: 'zycie', alfa: 1 }, { co: 'opis', alfa: 0 }, { co: 'krok', alfa: 1 }], wys = { zycie: 15, opis: 49, krok: 19 };
+  const bez = M.przydzialMiejsca(cz, wys, 20), z = M.przydzialMiejsca(cz, wys, 20, K);
+  assert.ok(bez.zycie.alfa === 1 && bez.krok.alfa < 0.3 && z.krok.alfa === 1 && z.zycie.alfa < 0.1, JSON.stringify([bez, z]));
+});
+test('skład kafli jest częścią reguły widoku: zmiana danych, nadmuchanie i nowe drzewo go nie gubią', () => {
+  const rz = Array.from({ length: 6 }, (_, i) => ({ id: 'r' + i, nazwa: 'R' + i, rodzina: i < 3 ? 'a' : 'b', miary: { a28: i + 1 } }));
+  const staly = M.ukladStaly({ rzeczy: rz, miejsca: new Map(), rodziny: [], miara: 'a28', regula: null }), kont = { rzeczy: rz, staly, okno: { w: 900, h: 600 }, miara: 'a28' };
+  const R0 = { v: 1, miara: 'a28', grupuj: 'rodzina', z: 'miejsca', sklad: { opis: 'nigdy' } };
+  const R1 = M.stanCiekly(R0, kont).regula, R2 = M.nadmuchajOdNowa(R1, kont), R3 = M.bezPoprawek(R2);
+  for (const R of [R1, R2, R3]) assert.deepEqual(R.sklad, { opis: 'nigdy' });
+});

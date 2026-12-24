@@ -811,7 +811,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const podReka = (s) => e.target.closest(s) || document.elementsFromPoint(e.clientX, e.clientY).map((x) => (scena.contains(x) ? x.closest(s) : null)).find(Boolean) || null;
     const rama = podReka('.prz-rama'), dz = podReka('.prz-dz');
     if (rama) return P.menu(menuGrupy(rama.dataset.klucz), at);
-    if (id != null) return P.menu(menuRzeczy(id), at);
+    if (id != null) return P.menu(menuRzeczy(id, czescPod(e.clientX, e.clientY)), at);
     if (rama || dz) return P.menu(menuGrupy((rama || dz).dataset.klucz), at);
     P.menu(menuPustego(), at);
   }
@@ -1076,7 +1076,22 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (JSON.stringify(R) === JSON.stringify(wagi && Object.keys(wagi).length ? { ...teraz, wagi } : teraz)) return null;
     return { label: t_('Wszystkie wielkości z miary'), desc: t_('większe znowu znaczy ważniejsze; kafle zostają przy swoich sąsiadach, Ctrl+Z oddaje'), act: () => { regula = R; przeliczCiekly(); poZmianieUkladu(t_('wielkości z miary'), { reguleJuzMam: true }); } };
   }
-  function menuRzeczy(id) {
+  // Skład kafli (regula.sklad): jedna reguła dla całego widoku, w tym samym zapisie i cofaniu co układ. {część: 'zawsze' | 'nigdy' | inne = gdy się zmieści};
+  // `odNowa`: reszta wraca do „gdy się zmieści” (gotowe składy z panelu).
+  function ustawSklad(zmiana, etykieta, { odNowa = false } = {}) {
+    const { sklad, ...R } = regula || {}, sk = odNowa ? {} : { ...(sklad || {}) };
+    for (const [k, v] of Object.entries(zmiana || {})) if (v === 'zawsze' || v === 'nigdy') sk[k] = v; else delete sk[k];
+    regula = Object.keys(sk).length ? { ...R, sklad: sk } : R;
+    poZmianieUkladu(etykieta, { reguleJuzMam: true });
+  }
+  // na którą część kafla wskazuje ręka: prawy klik na niej daje jej trzy wybory, jak na Ścianie
+  const CZESCI_KAFLA = [['.prz-zagraj', 'granie'], ['.prz-u', 'ustalenia'], ['.prz-obraz', 'obraz'], ['.prz-znak', 'znak'], ['.prz-zy', 'zycie'], ['.prz-op', 'opis'], ['.prz-wk', 'wykres'],
+    ['.prz-os', 'ostatni'], ['.prz-kk', 'krok'], ['.prz-pr', 'pr'], ['.prz-cz', 'czeka'], ['.prz-cy', 'cytat']];
+  function czescPod(x, y) {
+    const el = document.elementsFromPoint(x, y).find((e) => scena.contains(e) && e.closest('.prz-k'));
+    return el ? (CZESCI_KAFLA.find(([s]) => el.closest(s)) || [])[1] || null : null;
+  }
+  function menuRzeczy(id, czesc = null) {
     const r = poId.get(id), rp = r && r.repo;
     const m = zapis.miejsca().get(id);
     const skad = staly && staly.skad.get(id);
@@ -1086,6 +1101,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const kontekst = { id, rzecz: r, repo: rp, t, zaznaczone: zazn };
     const wielu = zazn.length > 1 && zazn.includes(id); // prawy klik w zaznaczonej rzeczy mówi o całym zaznaczeniu
     return [
+      ...(czesc && P.skladMenu ? [...P.skladMenu(czesc, regula.sklad, (k, v, etykieta) => ustawSklad({ [k]: v }, etykieta)), { sep: true }, { head: r.nazwa }] : []),
       rp ? { label: t_('Karta projektu'), desc: t_('na 90% okna'), icon: 't_karta', act: () => P.karta(rp.name) } : null,
       graSie ? { label: t_('Zagraj'), icon: 'play', act: () => P.zagraj(rp) } : null,
       graSie && P.zagrajObok && (!P.graWOknie || P.graWOknie()) ? { label: t_('Zagraj w nowym oknie obok'), icon: 'play', act: () => P.zagrajObok(rp) } : null,
@@ -1229,6 +1245,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   pasek.replaceChildren(guzikTryb, suwakBox, wybMiary, pole, guzikWiaz, guzikStyk, guzikPomoc, zdanieZapisu, wiesc);
   wiesc.dataset.pomoc = t_('Wieść: jednym zdaniem, co się właśnie stało w Przestrzeni (zamiana, nowe dane). Gaśnie sama; Ctrl+Z cofa ruch ręki.');
   function rysujPasek() {
+    if (P.poRegule) P.poRegule(); // panel „Skład kafli” mówi to samo co kafle, także po Ctrl+Z i po zmianie z innego urządzenia
     const cel = tAnim ? tAnim.do : t;
     guzikTryb.textContent = cel >= 0.5 ? t_('ciekły') : t_('stały');
     guzikTryb.setAttribute('aria-pressed', String(cel >= 0.5));
@@ -1335,7 +1352,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     // to, na co w wąskim pasku nie ma miejsca, stoi w menu okna („…”): te same przełączniki, jedna droga (24 XII: na telefonie pół wyboru i cztery guziki za brzegiem)
     menuOkna: () => ({ miara: { teraz: t_(MIARY.find((x) => x[0] === miara())?.[1] || ''), wybor: MIARY.map(([v, tx]) => ({ label: t_(tx), checked: miara() === v, act: () => { wybMiary.value = v; wybMiary.dispatchEvent(new Event('change')); } })) },
       przelaczniki: [{ label: t_('Sąsiad ustępuje'), checked: styk, act: () => guzikStyk.click() }, { label: t_('Mozaika razem z miejscami stałymi'), checked: regula.wiazanie === 'razem', act: () => guzikWiaz.click() }, { label: t_('Co jest czym?'), icon: 'info', act: () => guzikPomoc.click() }] }),
-    przelacz, ustawT, pokazRzecz, odczucie: od, nazwy: () => Object.fromEntries(rzeczy.map((r) => [r.id, r.nazwa])),
+    przelacz, ustawT, pokazRzecz, ustawSklad, nowyProjekt: P.mozeNowyProjekt && P.mozeNowyProjekt() ? () => P.nowyProjekt(null) : null, ustawStyk: (v) => { if (v !== styk) guzikStyk.click(); }, odczucie: od, nazwy: () => Object.fromEntries(rzeczy.map((r) => [r.id, r.nazwa])),
     wezly: () => karty.size, pokazWszystko, nadmuchajOdNowa: () => { regula = M.nadmuchajOdNowa(regula, kont()); przeliczCiekly(); poZmianieUkladu(t_('nadmuchanie od nowa'), { reguleJuzMam: true }); }, kameraDo: (c) => kameraDo(c, 1),
     paryNachodzace: () => { const L0 = [...wyswietlane]; let n = 0; for (let i = 0; i < L0.length; i++) for (let j = i + 1; j < L0.length; j++) { const a0 = L0[i][1], b0 = L0[j][1]; if (Math.min(a0.x + a0.w, b0.x + b0.w) - Math.max(a0.x, b0.x) > 1 && Math.min(a0.y + a0.h, b0.y + b0.h) - Math.max(a0.y, b0.y) > 1) n++; } return n; },
     // sąsiedztwo kafli (komórki stykające się bokiem) przy wszystkich wagach ×(0,8–1,2): czy topologia stoi

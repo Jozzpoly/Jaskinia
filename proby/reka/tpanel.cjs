@@ -20,9 +20,9 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   if (OUT) await p.screenshot({ path: OUT });
   // B. klik „nigdy” przy wykresie w panelu
   const przed = await p.evaluate(() => [...document.querySelectorAll('.wall2 .wc')].filter(e => !e.hidden && e.offsetWidth && e.querySelector('.wc-sp, .wc-in > svg.spark')).length);
-  await p.locator('.wpn-l .wt-row', { hasText: 'wykres aktywności' }).locator('button', { hasText: 'nigdy' }).click(); await p.waitForTimeout(500);
+  await p.locator('.wpn-l .wt-row', { hasText: 'wykres aktywności' }).locator('[data-f="wykres:nigdy"]').click(); await p.waitForTimeout(500);
   const po = await p.evaluate(() => [...document.querySelectorAll('.wall2 .wc')].filter(e => !e.hidden && e.offsetWidth && e.querySelector('.wc-sp, .wc-in > svg.spark')).length);
-  const on = await p.evaluate(() => document.querySelector('.wpn-l .wt-row:nth-of-type(4) .on, .wpn-l .wt-row button.on[aria-checked="true"]') ? [...document.querySelectorAll('.wpn-l .wt-row')].map(r => r.querySelector('.on')?.textContent).join(',') : '');
+  const on = await p.evaluate(() => document.querySelector('.wpn-l .wt-row:nth-of-type(4) .on, .wpn-l .wt-row button.on[aria-checked="true"]') ? [...document.querySelectorAll('.wpn-l .wt-row')].map(r => r.querySelector('.on')?.getAttribute('aria-label') || r.querySelector('.on')?.textContent).join(',') : '');
   ok('B1 „nigdy” przy wykresie: znikają wykresy, a w panelu świeci „nigdy”', po === 0 && /nigdy/.test(on), JSON.stringify([przed, po, on]));
   // C. narzędzie z panelu: Nowa notatka
   const n0 = await p.evaluate(() => document.querySelectorAll('.wall2 [data-k^="n:"]').length);
