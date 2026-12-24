@@ -154,6 +154,10 @@ Zasady twarde (jego słowa, nie do negocjacji przez budujących):
 - **Drugie naciśnięcie wyłącza to, co włączyło pierwsze** (guzik i klawisz).
 - **Nic nie rusza się samo.** Sąsiad ustępuje odrobinę od strony styku i wraca; po dowolnej liczbie ruchów wszystko dalej
   reaguje tak samo.
+- **Rodzina w stanie stałym** (24 XII, z jego nagrania): kafel odniesiony od swoich dalej niż 48 px wychodzi z rodziny, a położony między cudzymi do nich
+  wchodzi; ramki pokazują to jeszcze w locie, a całość jest jednym Ctrl+Z (`rodzinaWRece`). Kto nie ma rodziny, leży bez ramki. Kafel, który zmienił
+  rodzinę, zostawia na półce swoje puste miejsce, więc reszta stoi.
+- **Kamera stanu stałego:** jeśli przed zmianą kształtu okna widać było wszystko, widać dalej; przybliżony kawałek zostaje, jaki był.
 - **Żaden parametr nie zabiera ręki.** Przy `t` poniżej progu (dana, domyślnie 0,5) ręka kładzie rzeczy na miejsca: rzecz
   niesiona idzie za kursorem, po puszczeniu jej miejsce stałe to punkt puszczenia, a widok dociąga ją w stronę mozaiki
   w stopniu przejścia (wygładzone `t`: przy 0,3 to ok. 22% drogi); cień lądowania pokazuje to miejsce, zanim puści. Od progu w górę ręka układa mozaikę (zamiana,

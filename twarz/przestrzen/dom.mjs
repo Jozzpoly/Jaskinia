@@ -100,10 +100,10 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // --- dane ------------------------------------------------------------------------------------------------------
   let rzeczy = [], poId = new Map(), rodziny = [], nazwyRodzin = new Map(), wizyta = 0;
   try { wizyta = Number(localStorage.getItem('jaskinia:przestrzen:wizyta')) || 0; localStorage.setItem('jaskinia:przestrzen:wizyta', String(Math.floor(Date.now() / 1000))); } catch { /* bez pamięci: wszystko „nowe” nie, nic */ }
-  let zDanych = { rodziny: new Map(), rzeczy: new Map() }; // co mówią dane, zanim jego ręka coś zmieniła (droga powrotna w menu)
+  let bezRodziny = '', zDanych = { rodziny: new Map(), rzeczy: new Map() }; // co mówią dane, zanim jego ręka coś zmieniła (droga powrotna w menu)
   function wczytajDane() {
     const d0 = P.dane(), d = M.rodzinyZReki(d0, regula);
-    zDanych = { rodziny: new Map(d0.rodziny.map((f) => [f.id, f.nazwa])), rzeczy: new Map(d0.rzeczy.map((r) => [r.id, r.rodzina || ''])) };
+    bezRodziny = String(d0.bezRodziny || ''); zDanych = { rodziny: new Map(d0.rodziny.map((f) => [f.id, f.nazwa])), rzeczy: new Map(d0.rzeczy.map((r) => [r.id, r.rodzina || ''])) };
     rzeczy = d.rzeczy; rodziny = d.rodziny;
     poId = new Map(rzeczy.map((r) => [r.id, r]));
     nazwyRodzin = new Map(rodziny.map((f) => [f.id, f.nazwa]));
@@ -191,7 +191,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   }
   // Rodzina rzeczy, którą niesie ręka w stanie stałym (model.rodzinaWRece): ramki widać od razu takie, jakie zostaną po puszczeniu
   let wRece = new Map();
-  const zRamkami = () => regula.ramki !== false && (regula.grupuj || 'rodzina') === 'rodzina', rodzinaRzeczy = (id) => (poId.get(id) || {}).rodzina || '';
+  const zRamkami = () => regula.ramki !== false && (regula.grupuj || 'rodzina') === 'rodzina', rodzinaRzeczy = (id) => { const k = (poId.get(id) || {}).rodzina || ''; return k === bezRodziny ? '' : k; };
   function policzWRece() {
     const g = reka && reka.gest, niesie = t === 0 && !!g && (g.rodzaj === 'ruch' || g.rodzaj === 'chwytG') && !!g.niesione && zRamkami(), k = reka ? reka.kam.k : 1;
     wRece = niesie ? M.rodzinaWRece({ rodzina: rodzinaRzeczy, prostokaty: reka.rzeczy, przed: g.przed, niesione: g.niesione, marg: 8 / k, prog: 48 / k }) : new Map();
@@ -269,7 +269,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     // odczucie: puszczenie z prędkością ręki; przyleganie krawędzi do sąsiada
     const wr = rodzinyPoAkcie(akt); wRece = new Map();
     if (wr) { // jeden krok cofania razem z położeniem
-      regula = zRodzinami(wr); odswiezDane(); const L0 = [...wr], n0 = (id) => (poId.get(id) || {}).nazwa || id, [id1, k1] = L0[0];
+      regula = zRodzinami(new Map([...wr].map(([id, k]) => [id, k || bezRodziny]))); odswiezDane(); const L0 = [...wr], n0 = (id) => (poId.get(id) || {}).nazwa || id, [id1, k1] = L0[0];
       powiedzWOknie(L0.length > 1 ? t_('Zaznaczone zmieniły rodzinę ({0}). Ctrl+Z cofa.', L0.length) : k1 ? t_('{0} jest teraz w rodzinie „{1}”. Ctrl+Z cofa.', n0(id1), nazwaRodziny(k1)) : t_('{0} leży teraz luzem, poza rodzinami. Ctrl+Z cofa.', n0(id1)));
     }
     const czas = teraz(), v = reka.v || { x: 0, y: 0 };
@@ -486,7 +486,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const wyg = utworzWyglad({
     M, P, t_, warstwa, od, kolor, mieszajHex, IDENT, root, warstwaKart, warstwaDz, warstwaPol, pyl, siatka, zoom, legenda, zoomIle, powrot, mapka,
     karty, wyswietlane, popros, lupaTeraz, swiatRzeczy, pok: (n, z) => pok(n, z),
-    stan: () => ({ wRece, reka, t, tAnim, regula, okno, staly, ck, poId, nazwyRodzin, wizyta, zaznaczone, najechana, szukaj, mGest, fokus, fokusKlaw, lupaDrobnych, suwakCzas, dogon, uklad: mGest && mGest.niesie && mGest.podglad ? mGest.podglad : ck }),
+    stan: () => ({ wRece, bezRodziny, reka, t, tAnim, regula, okno, staly, ck, poId, nazwyRodzin, wizyta, zaznaczone, najechana, szukaj, mGest, fokus, fokusKlaw, lupaDrobnych, suwakCzas, dogon, uklad: mGest && mGest.niesie && mGest.podglad ? mGest.podglad : ck }),
   });
   const { paleta, rysujKarty, rysujDzielnice, rysujPowierzchnie, wypelnij, mapkaSkala, pamiecImion } = wyg;
   function swiatRzeczy() {

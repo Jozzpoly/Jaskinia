@@ -716,12 +716,12 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       // wypełnienie zamiast przerywanej obwódki; nazwa z liczbą w lewym górnym rogu pola, chwyt za nią niesie rodzinę.
       // W stanie ciekłym to samo pole staje się tacą dzielnicy rodziny razem z nagłówkiem, jak ramka rodziny na starej
       // mapie działek; w przejściu płynie między jednym a drugim (11 XII: rodziny bez ramek i ciasno to była różnica)
-      const ramkiW = regula && regula.ramki === false ? 0 : tnij(1 - t * 2, 0, 1), wRece = stan().wRece || new Map();
+      const ramkiW = regula && regula.ramki === false ? 0 : tnij(1 - t * 2, 0, 1), { wRece = new Map(), bezRodziny = '' } = stan();
       const dzR = new Map();
       // klucz dzielnicy rodziny w stanie ciekłym to „r:<rodzina>”, klucz półki w stałym to sama rodzina
       if (ck && t > 0) for (const D of ck.dzielnice) if (!D.drobne) { const wR = !!nies && nies.D.klucz === D.klucz; dzR.set(String(D.klucz).replace(/^r:/, ''), wR ? { ...wRece('t:' + D.klucz, nies.D.prostokat), wR } : plynnie('t:' + D.klucz, zLupa(D.prostokat))); }
       for (const ram of staly.ramki || []) {
-        const klucz = 'r:' + ram.klucz, aP = ram.klucz ? ramkiW : 0; // kto nie ma rodziny, leży luzem: ramka wokół takich przecinała cudze (jego nagranie, 24 XII)
+        const klucz = 'r:' + ram.klucz, aP = ram.klucz && ram.klucz !== bezRodziny ? ramkiW : 0; // kto nie ma rodziny, leży luzem: ramka wokół takich przecinała cudze (jego nagranie, 24 XII)
         uzyte.add(klucz);
         let e = dzEl.get(klucz), f = dzEl.get('f:' + ram.klucz);
         if (!e) { e = h('div', { class: 'prz-rama', 'data-klucz': ram.klucz, title: t_('Złap za nazwę, żeby nieść całą rodzinę') }, h('span', { class: 'prz-dz-n' }), h('span', { class: 'prz-dz-q' })); dzEl.set(klucz, e); warstwaKart.prepend(e); }
