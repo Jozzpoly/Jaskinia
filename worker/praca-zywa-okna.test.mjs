@@ -192,7 +192,7 @@ test('ZO17. duża praca: jeden ruch kopiuje tylko to, czego dotknął, a structu
 
 test('ZO18. literówka w polu jk.praca mówi, czego nie zna i co zna, a narzędzie działa dalej', async () => {
   const J = jaskinia(), a = J.okno('a', "window.p = await jk.praca({ nazwa: 'L', poczatki: { moc: 1 }, opisy: {}, poczatek: { n: 2 } });"); await a.gotowe; await J.spokoj();
-  assert.deepEqual([stan(a), a.bledy], [{ n: 2 }, ['jk.praca: nie znam pól: poczatki, opisy; znam: nazwa, poczatek, opis, format, czyta, widok, ktora, umie, programy, scena']]);
+  assert.deepEqual([stan(a), a.bledy], [{ n: 2 }, ['jk.praca: nie znam pól: poczatki, opisy; znam: nazwa, poczatek, opis, format, czyta, widok, ktora, umie, programy, scena, zmieniam']]);
 });
 
 // „Pod ręką” naprawdę, na tyle strony, ile jej trzeba, żeby narysowała części
@@ -295,6 +295,24 @@ test('ZO28. mapy nikt tu nie ma otwartej: przychodzi z domu, dwa okna mają jedn
   assert.deepEqual([sceny.length, a.m.stan.kolumny['0,0'], a.m.format, a.m.klucz === b.m.klucz], [1, 'p', 'mapa-klockow/2', true]); sceny[0].brudna = true; J.S.zapisz(sceny[0]); assert.equal(J.dysk.has(sceny[0].klucz), false);
   const c = J.okno('c', "window.b1 = await jk.praca({ scena: 'z'.repeat(26) }).catch((e) => String(e.message)); window.b2 = await jk.praca({ scena: 'krótkie' }).catch((e) => String(e.message));"); await c.gotowe; assert.deepEqual([/nie oddał/.test(c.b1), /26 znaków/.test(c.b2)], [true, true]);
   const d = J.okno('d', `await new Promise((r) => setTimeout(r, 0)); window.b1 = await jk.praca({ scena: '${MAPA}' }).catch((e) => String(e.message));`); J.LIVE.get('d').url = 'https://gdzies.example/'; await d.gotowe; assert.match(d.b1, /tylko okno z tego domu/);
+});
+// Maszyna, która zmienia świat, po którym jeździ (24 XII): hak bierze klocek z mapy, a dziura jest w edytorze obok
+const HAK = (wiecej = '') => NARZEDZIE({ moc: 1 }, 'Auto') + ` window.mapy = []; window.m = await jk.praca({ scena: '${MAPA}', czyta: ['mapa-klockow/2'], zmieniam: true${wiecej} }); m.na((s) => mapy.push(s.kolumny['0,0'])); window.bierz = () => m.zmien('Hak: klocek w górę', (s) => { s.kolumny['0,0'] = s.kolumny['0,0'].slice(0, -1); }); window.staw = () => m.zmien('Hak: klocek na ziemię', (s) => { s.kolumny['0,0'] += 't'; });`;
+const wPokoju = (p, moge = true) => Object.assign(p, { l: { pchnij() {}, opis() {} }, moge });
+test('ZO33. hak zmienia mapę, na której stoi: edytor obok widzi dziurę, krok ma jego nazwę, a Ctrl+Z w aucie cofa to, co było ostatnie, klocek albo moc, i nigdy kroku z edytora', async () => {
+  const J = jaskinia({ dom: DOM() }), e = J.okno('e', NARZEDZIE({ nazwa: 'Wyspa', kolumny: { '0,0': 'ptt' } }, 'Edytor')); await e.gotowe; const mapa = J.ZYWE.get(J.LIVE.get('e').zywa); Object.assign(mapa, { dom: { id: MAPA }, format: 'mapa-klockow/2' });
+  const a = J.okno('a', HAK()); await a.gotowe; assert.equal(a.m.zmieniam, true); J.dotknij('a'); const cofnij = async (ponow = false) => { await J.minelo(20); const r = J.S.zywaKlawisz(ponow); await J.spokoj(); return r; }, teraz = () => [stan(e).kolumny['0,0'], stan(a).moc];
+  reka(a, () => a.p.zmien((s) => { s.moc = 2; })); await J.minelo(2000); reka(a, () => a.bierz()); await J.minelo(2000); assert.deepEqual([teraz(), a.m.stan.kolumny['0,0'], mapa.d.kroki.map((k) => k.nazwa)], [['pt', 2], 'pt', ['Hak: klocek w górę']]);
+  assert.equal(J.S.zywaKolej(false).label, 'Hak: klocek w górę', 'strzałka u góry mówi, co cofnie'); await cofnij(); assert.deepEqual(teraz(), ['ptt', 2], 'najpierw wraca klocek'); await cofnij(); assert.deepEqual(teraz(), ['ptt', 1], 'potem moc'); await cofnij(true); assert.deepEqual(teraz(), ['ptt', 2]);
+  await J.minelo(2000); reka(a, () => a.staw()); await J.minelo(2000); reka(e, () => e.p.zmien('edytor', (s) => { s.nazwa = 'Moja'; })); await J.minelo(2000); J.dotknij('a'); await cofnij(); assert.deepEqual([teraz(), stan(e).nazwa], [['ptt', 2], 'Moja'], 'późniejszy krok z edytora zostaje, choć mapa jest ta sama');
+  await cofnij(true); assert.equal(stan(e).kolumny['0,0'], 'pttt', 'ponów w aucie oddaje klocek'); assert.deepEqual(a.bledy, []);
+});
+test('ZO34. drzwi do mapy są wąskie: bez zmieniam, bez formatu, bez ręki, z zegara gry i tam, gdzie wolno tylko patrzeć, mapa zostaje, a gra słyszy, dlaczego', async () => {
+  const J = jaskinia({ dom: DOM() }), a = J.okno('a', HAK()); await a.gotowe; const mapa = [...J.ZYWE.values()].find((p) => p.tylkoScena), e = J.LIVE.get('a'), zostaje = async (co, slowo) => { await J.spokoj(); assert.equal(mapa.d.stan.kolumny['0,0'], 'p', co); assert.match(a.bledy.join(' | '), slowo, co); a.bledy.length = 0; await J.minelo(1500); };
+  reka(a, () => a.bierz()); await zostaje('nie ma połączenia z domem, więc zmiana by przepadła', /tylko do patrzenia/); wPokoju(mapa, false); reka(a, () => a.bierz()); await zostaje('gość patrzy', /tylko do patrzenia/); mapa.moge = true;
+  e.reka = false; reka(a, () => a.bierz()); await zostaje('nikt niczego nie nacisnął', /kliknięto albo naciśnięto/); e.reka = true; assert.equal(a.m.samo((s) => { s.kolumny['0,0'] = ''; }), false); await zostaje('zegar gry', /tylko czyta/);
+  J.S.zywaWiadomosc(e, { type: 'praca', co: 'zmien', klucz: mapa.klucz, id: 'x', w: mapa.w, samo: true, latka: [{ s: ['nazwa'], j: 'x' }] }); await zostaje('wprost, z pominięciem strony gry', /ręka, nie zegar/); reka(a, () => a.bierz()); await J.spokoj(); assert.equal(mapa.d.stan.kolumny['0,0'], '', 'a teraz wolno');
+  for (const [co, kod] of [['bez zmieniam', AUTO], ['nie czyta tego formatu', HAK().replace("czyta: ['mapa-klockow/2'], ", '')]]) { const J2 = jaskinia({ dom: DOM() }), b = J2.okno('b', kod); await b.gotowe; const m2 = wPokoju([...J2.ZYWE.values()].find((p) => p.tylkoScena)); assert.equal(b.m.zmieniam, false, co); reka(b, () => b.m.zmien((s) => { s.nazwa = 'moja'; })); J2.S.zywaWiadomosc(J2.LIVE.get('b'), { type: 'praca', co: 'zmien', klucz: m2.klucz, id: 'x', w: m2.w, latka: [{ s: ['nazwa'], j: 'x' }] }); await J2.spokoj(); assert.equal(m2.d.stan.nazwa, 'Wyspa', co); }
 });
 test('ZO29. gra, która mapy jeszcze nie wybrała, dostaje „nie”, a nie własną pracę pod nazwą mapy; okno, które tylko czyta scenę, też się wita', async () => {
   const J = jaskinia({ dom: DOM() }), a = J.okno('a', NARZEDZIE({ moc: 1 }, 'Auto') + " window.zle = []; for (const scena of [undefined, null, '', 7]) zle.push(await jk.praca({ scena }).then((m) => m.klucz, (e) => 'nie: ' + e.message));"); await a.gotowe;
