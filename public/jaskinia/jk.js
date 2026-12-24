@@ -115,6 +115,7 @@
       }, function (e) { brudne = true; blad('praca: ' + e.message); }).then(function () { lot--; if (!lot && brudne) return odNowa(); });
       return true;
     }
+    P.wolno = function () { return !!P.zmieniam && Date.now() - reka < 9000; }; // czy cudzą scenę wolno zmienić w tej chwili: ręka była tu niedawno. Jaskinia liczy to sama (10 s), a gra pyta najpierw, żeby nie zdjąć klocka, którego mapa nie odda
     // Druga scena jest do czytania. Z zmieniam: true ręka w tym oknie może ją zmieniać (hak bierze klocek z mapy), a zegar gry nigdy; zgodę daje Jaskinia i mówi o niej P.zmieniam
     function tylkoCzytam(co) { if (!o.scena || (P.zmieniam && co === 'p.zmien')) return false; blad(co + ': tę scenę to okno tylko czyta; zmienia się ją tam, gdzie się ją buduje'); return true; }
     P.zmien = function (a, b, c) { // zmien('nazwa kroku', s => { s.moc = 2 }) | zmien(s => { … }) | zmien('nazwa', nowyStan)
