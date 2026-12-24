@@ -2186,3 +2186,26 @@ iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
 .mt-dom:empty { display: none; }
 .mt-dodomu { width: 100%; justify-content: center; margin: 2px 0 8px; display: inline-flex; gap: 7px; align-items: center; }
 .mt-dom .mt-note { padding: 0 0 8px; }
+
+/* ramki z jego ręki na pulpicie (przestrzen/dom.mjs): cicha płyta pod kaflami, nazwa w pasku */
+.jk .prz-ramy { position: absolute; inset: 0; pointer-events: none; }
+.jk .prz-mr { position: absolute; left: 0; top: 0; border-radius: 10px; background: color-mix(in srgb, var(--ton) 13%, color-mix(in srgb, var(--plate) 55%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ton) 28%, transparent); }
+.jk .prz-mr-g { position: absolute; left: 0; right: 0; top: 0; height: var(--nag, 32px); display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border-radius: 10px 10px 0 0; pointer-events: auto; cursor: grab; user-select: none; touch-action: none; }
+.jk .prz-mr-g:active { cursor: grabbing; }
+.jk .prz-mr.zw .prz-mr-g { border-radius: 10px; }
+.jk .prz-mr-g:hover { background: color-mix(in srgb, var(--ton) 12%, transparent); }
+.jk .prz-mr.wyb { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hand) 75%, transparent); }
+.jk .prz-mr-n { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 620 13px/1.2 var(--font-text); color: var(--ink); }
+.jk .prz-mr-i { flex: none; font: 500 11px/1 var(--font-text); color: var(--ink); opacity: .6; }
+.jk .prz-mr-z { flex: none; margin-left: auto; width: 24px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--ink); opacity: .55; cursor: pointer; font-size: 12px; }
+.jk .prz-mr-z:hover { opacity: 1; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.jk .prz-mr-p { width: 100%; max-width: 220px; padding: 2px 6px; border: 0; border-radius: 5px; outline: 1.5px solid var(--hand); background: var(--plate); color: var(--ink); font: 620 13px/1.2 var(--font-text); }
+.jk .prz-mr-n:has(.prz-mr-p) { overflow: visible; flex: 1; }
+.jk .prz-mr-r { position: absolute; width: 16px; height: 16px; pointer-events: auto; touch-action: none; }
+.jk .prz-mr-r.nw { left: -4px; top: -4px; cursor: nwse-resize; } .jk .prz-mr-r.ne { right: -4px; top: -4px; cursor: nesw-resize; }
+.jk .prz-mr-r.sw { left: -4px; bottom: -4px; cursor: nesw-resize; } .jk .prz-mr-r.se { right: -4px; bottom: -4px; cursor: nwse-resize; }
+.jk .prz-mr:hover .prz-mr-r.se::after, .jk .prz-mr.wyb .prz-mr-r.se::after { content: ''; position: absolute; right: 7px; bottom: 7px; width: 7px; height: 7px; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); opacity: .45; }
+.jk .prz-mr.zw .prz-mr-r { display: none; }
+.jk .prz-mr-nowa { position: absolute; left: 0; top: 0; z-index: 25000; border-radius: 10px; pointer-events: none; background: color-mix(in srgb, var(--hand) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hand) 55%, transparent); }
+.jk .prz-miarka { position: absolute; z-index: 25000; left: 0; top: 0; pointer-events: none; border-left: 2px solid var(--hand); border-right: 2px solid var(--hand); margin-top: -5px; min-height: 10px; background: linear-gradient(var(--hand), var(--hand)) center / 100% 1px no-repeat; opacity: .85; }
+.jk .prz-miarka.pion { border: 0; border-top: 2px solid var(--hand); border-bottom: 2px solid var(--hand); margin: 0 0 0 -5px; min-width: 10px; min-height: 0; background-size: 1px 100%; }
