@@ -84,6 +84,7 @@ export function zbuduj() {
     'ladowanie.mjs': czytaj(T('ladowanie.mjs')),
     'dane-starej.mjs': czytaj(T('dane-starej.mjs')),
     'stan-w-domu.mjs': czytaj(T('stan-w-domu.mjs')),
+    'pulpity-w-domu.mjs': czytaj(T('pulpity-w-domu.mjs')),
     // rachunki okna „Czeka na Ciebie” (55b-czeka.js ładuje je przez import(), sprawdzian: worker/czeka-rachunki.test.mjs)
     'czeka-rachunki.mjs': czytaj(T('czeka-rachunki.mjs')),
     // jego modele dla gier w domu (worker/biblioteki.mjs, 'jaskinia/modele'): czytnik Blockbencha jest jeden, ten z okna „Materiały”
