@@ -551,11 +551,11 @@ function makeWin(id) {
   stage.insertBefore(el, dropEl);
   const rt = { id, el, head, typeBtn, ctx, tools, back, zoomer, body, ro, zv, bFl, bMx, bPn, key: null, view: null, timer: 0, space: space.id, busy: false, pending: false, disposers: [], onSel: null };
   RT.set(id, rt);
-  panelNStart(id);
+  panelNStart(id); if (polkaOtwarta(id)) polkaStart(id);
   return rt;
 }
 function dispose(rt) { const ds = rt.disposers.splice(0); for (const f of ds) { try { f(); } catch (err) { console.error(err); } } rt.onSel = null; rt.onSt = null; }
-function dropWin(id) { const rt = RT.get(id); if (!rt) return; przerwijZoom(id); celReki.delete(id); dispose(rt); rt.ro.disconnect(); rt.pnDispose?.(); rt.el.remove(); rt.ring?.remove(); RT.delete(id); }
+function dropWin(id) { const rt = RT.get(id); if (!rt) return; przerwijZoom(id); celReki.delete(id); dispose(rt); rt.ro.disconnect(); rt.pnDispose?.(); rt.ptDispose?.(); rt.el.remove(); rt.ring?.remove(); RT.delete(id); }
 function wantKey(id) {
   const w = L.wins[id], T = typeOf(w), rt = RT.get(id);
   const repo = T.follows ? (w.pin || store.sel) : null;
@@ -681,7 +681,7 @@ function updateHead(id) {
   const rt = RT.get(id), w = L.wins[id];
   if (!rt || !w) return;
   if (rt.bPn) { const bok = !czyjBok(id) && bokTu(id); rt.bPn.hidden = !bok && !panelNTu(id); rt.bPn.classList.toggle('on', panelNOtwarty(id) || !!bokOkna(id)); rt.bPn.title = bok ? t('Panel przy oknie (N): suwaki, kroki, sygnały, karta projektu') : t('Panel z kartą projektu (N)'); }
-  panelNRysuj(id);
+  panelNRysuj(id); polkaStan(id);
   const T = typeOf(w);
   fill(rt.typeBtn, icon(T.glyph, 15), h('span', { class: 'tn', text: winTitle(id) }), icon('chev', 12, 'cv'));
   const swoja = w.title || (T.okno && T.nazwa(w)); rt.typeBtn.title = swoja ? t('{0} — pokazuje: {1}. Kliknij, żeby zmienić.', swoja, t(T.name)) : t('Zmień, co pokazuje to okno');
@@ -1276,8 +1276,10 @@ function winBeside(anchor, nid, side, share) {
    points at shows its properties without a second window. The border is pulled by the hand; a double click on it or N
    again closes it; width and state ride with the window (Fable's panelOkna, 48-panele.js). Closed, it leaves nothing on
    screen (8 Dec: „takich guwien jest cała masa”): N, the window menu or the header's tool open it. */
-const PANEL_N = new Set(['mapa', 'kataster', 'spis', 'sciana', 'puls']); // a game has the card in the panel at its window (50b-przy-oknie.js)
-const panelNTu = id => !phone && PANEL_N.has(L.wins[id]?.type);
+/* Every window has it, also one nobody has written yet; until 24 Dec it was a list of five, and in the other thirty „nacisniecie "n" (…) chuja daje”. Without it: the card
+   itself, an empty window, and what runs a page of its own, which has the card in the panel at its window (50b-przy-oknie.js). */
+const BEZ_N = new Set(['karta', 'wybor', 'gra', 'przyrzad']);
+const panelNTu = id => { const k = L.wins[id]?.type; return !phone && !!k && !BEZ_N.has(k) && !k.startsWith(OKNO_PREF) && !czyjBok(id); };
 function panelNStart(id) {
   const rt = RT.get(id);
   if (!rt || rt.pnBox || typeof panelOkna !== 'function') return;
@@ -2091,6 +2093,7 @@ function winMenu(id, anchor, at) {
     !phone ? { label: mx ? powrotNapis() : t('Na cały ekran'), icon: mx ? 'restore' : 'max', hint: mx ? 'Esc' : 'Ctrl+Spacja', act: () => toggleMax(id) }
       : { label: pelnyTel === id ? t('Wróć do układu') : t('Na cały ekran'), icon: pelnyTel === id ? 'restore' : 'max', act: () => toggleMax(id) },
     bokTu(id) ? { label: bokOkna(id) ? t('Schowaj panel przy oknie') : t('Panel przy oknie'), desc: bokTwarze(id).map(x => x.nazwa).join(' · '), icon: 'info', hint: 'N', act: () => { if (bokOkna(id)) bokZamknij(id); else bokPrzelacz(id); } } : null,
+    phone || czyjBok(id) ? null : { label: polkaOtwarta(id) ? t('Schowaj półkę') : t('Półka: co tu postawić'), icon: 't_wybor', hint: 'T', act: () => polkaPrzelacz(id) },
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
     RT.get(id)?.pnT ? { label: t(RT.get(id).pnT.stan().zw ? 'Pokaż panel: {0}' : 'Schowaj panel: {0}', RT.get(id).pnT.nazwa), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
     ...[RT.get(id)?.pnT, panelNOtwarty(id) ? RT.get(id)?.pn : null].filter(p => p && p.naDruga && !p.stan().zw).map(p => ({ label: t('{0}: na drugą stronę', p.nazwa), desc: t('albo chwyć pasek panelu i przenieś'), icon: p.strona() === 'l' ? 'arrowR' : 'arrowL', act: () => p.naDruga() })),
