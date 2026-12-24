@@ -95,6 +95,13 @@ test('PO7. cztery wersje oddają układ dokładnie taki, jaki był, jakkolwiek z
   const y = czworka({ plywa: { id: 'gra', x: 0.2, y: 0.1, w: 0.4, h: 0.6, anchor: null } }); y.L.wins.gra.st.wraca.plywa = { x: 'NaN', y: null, w: 1e999, h: 0.5 }; for (const o of ['b', 'c', 'd']) m.closeWin(y.L, o); assert.ok(['x', 'y', 'w', 'h'].every((k) => Number.isFinite(y.L.floats[0][k])), 'okno pływające zostaje tam, gdzie jest');
 });
 
+test('PO7b. pierwsze z czterech zamknięte przed resztą (Neon, 24 XII): następne wchodzi na jego miejsce, więc „Od tej dalej” i „Biorę tę” dalej mają dokąd prowadzić', () => {
+  const zPracami = (o) => { const x = czworka(o); for (const k of ['b', 'c', 'd']) x.L.wins[k].st.zywa = 'praca-' + k; return x; }, zamien = (t) => JSON.parse(JSON.stringify(t).replaceAll('"gra"', '"b"'));
+  const { L, przed } = zPracami({ razem: 'r1' }); m.closeWin(L, 'gra'); assert.deepEqual([L.wins.b.st.wariant, L.wins.b.st.wraca.gr, L.wins.b.st.razem], [undefined, 'r9', 'r9']); assert.deepEqual(['c', 'd'].map((x) => L.wins[x].st.wariant.z), ['praca-b', 'praca-b'], 'pozostałe wyrastają teraz z niego');
+  assert.equal(L.floats.length, 3, 'zanim zniknie ostatnia, nic się nie rusza'); m.closeWin(L, 'd'); m.closeWin(L, 'c'); assert.deepEqual([J(L.tree), L.floats.length, 'wraca' in L.wins.b.st], [zamien(przed), 0, false], 'staje tam, gdzie stała gra');
+  const p = zPracami({ plywa: { id: 'gra', x: 0.2, y: 0.1, w: 0.4, h: 0.6, anchor: null } }); m.closeWin(p.L, 'gra'); m.closeWin(p.L, 'b'); assert.equal(p.L.wins.d.st.wariant.z, 'praca-c', 'i znowu następne'); m.closeWin(p.L, 'c'); assert.deepEqual(J(p.L.floats), [{ id: 'd', x: 0.2, y: 0.1, w: 0.4, h: 0.6, anchor: null }], 'ostatnia zostaje sama, na miejscu gry');
+  const u = zPracami(); for (const k of ['b', 'c', 'd']) m.closeWin(u.L, k); m.closeWin(u.L, 'gra'); assert.ok(!Object.values(u.L.wins).some((x) => x.st.wariant || x.st.wraca)); assert.equal(m.validLayout(J(p.L), { gra: {} }), true);
+});
 test('PO-S. auto, które stoi na cudzej mapie jako drugiej scenie, nie znika z niej przy sprzątaniu cieni; okno, które jej nie trzyma, znika', () => {
   const s = stol({ e: ['mapa', { nazwa: 'Wyspa' }], a: ['auto', { nazwa: 'Auto' }], b: ['inne', { nazwa: 'B' }] }); s.LIVE.get('a').sceny = new Map([['mapa', 'ramka']]); s.p('mapa').miejsca.set('a', { x: 1 }).set('b', { x: 2 }).set('e', { x: 3 }); s.zywaCienie(); assert.deepEqual([...s.p('mapa').miejsca.keys()], ['a', 'e']);
 });
