@@ -23,7 +23,7 @@ function h(tag, a = null, ...dzieci) {
 }
 
 
-export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka, mieszajHex, od, P, pok, popros, powrot, pyl, root, siatka, swiatRzeczy, t_, warstwaDz, warstwaKart, warstwaPol, wyswietlane, zoom, zoomIle, stan }) {
+export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka, mieszajHex, od, P, pok, popros, powrot, pyl, root, siatka, swiatRzeczy, t_, warstwa = null, warstwaDz, warstwaKart, warstwaPol, wyswietlane, zoom, zoomIle, stan }) {
   // --- barwa: rampa życia motywu (ta sama co stara mapa działek: --h5…--h0, tusze --hk5…--hk0) -------------------------
   // Twarz kafla (t → 1): płyta w barwie wieku, między progami starej mapy ciągle (heatOf: 1, 3, 7, 14, 30 dni). Twarz karty
   // (t → 0): ciemna płyta motywu i jasny tusz, życie w pasie, kropce i wykresie. Pomiędzy barwa płyty miesza się funkcją t.
@@ -355,7 +355,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const przepis = M.przepisSkladu(regula);
     const sImie = M.szczebelSkladu(przepis, 'imie');
     const fraza = szukaj.trim().toLowerCase();
-    const wk = 1 - t; // waga twarzy karty
+    const wk = regula && regula.twarz === 'kafel' ? 0 : 1 - t; // waga twarzy karty; na pulpicie (uklady.mjs) kafel zostaje kaflem także puszczony luzem
     const wola = M.wolaSkladu(regula), tk = Math.round(t * 100) + JSON.stringify((regula && regula.sklad) || 0); // inny skład układa każdy kafel od nowa
     // przy wielu rzeczach w czasie przejścia treść zostaje z ostatniego ułożenia (tylko płyta zmienia rozmiar i barwę);
     // pełne ułożenie wraca w pierwszej klatce po przejściu
@@ -390,7 +390,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       k.el.classList.toggle('fokus', fokusKlaw && fokus === id);
       const zak = (zakryte.get(id) || 0) / Math.max(1, sw * sh) > 0.5;
       k.kb.classList.toggle('zakryta', zak);
-      const klucz = `${Math.round(p.x * 10)},${Math.round(p.y * 10)},${Math.round(sw * 10)},${Math.round(sh * 10)}|${stan}|${gasnie ? 1 : 0}|${niesione.has(id) ? 1 : 0}|${tk}`;
+      const klucz = `${Math.round(p.x * 10)},${Math.round(p.y * 10)},${Math.round(sw * 10)},${Math.round(sh * 10)}|${stan}|${gasnie ? 1 : 0}|${niesione.has(id) ? 1 : 0}|${warstwa ? warstwa(id) : 0}|${tk}`;
       if (klucz !== k.ostatnie) {
         const zmianaRozmiaru = !k.ostatnie || k.ostatnie.split('|')[0].split(',').slice(2).join() !== klucz.split('|')[0].split(',').slice(2).join() || k.tkOst !== tk;
         k.ostatnie = klucz; k.tkOst = tk;
@@ -403,7 +403,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
           k.el.style.width = sw + 'px'; k.el.style.height = sh + 'px';
           k.baza = { w: sw, h: sh };
         }
-        k.el.style.zIndex = niesione.has(id) ? '20000' : String(10 + Math.min(9000, Math.round(2e5 / Math.max(1, sw * sh))));
+        k.el.style.zIndex = niesione.has(id) ? '20000' : String(((q) => (q > 0 ? 9100 + q : q < 0 ? Math.max(1, 200 + q) : 201 + Math.min(8800, Math.round(9e6 / Math.max(1, sw * sh)))))(warstwa ? warstwa(id) : 0));
         k.el.classList.toggle('zazn', !!czyZazn);
         k.el.classList.toggle('niesiona', niesione.has(id));
         k.el.classList.toggle('gasnie', !!gasnie);
@@ -685,7 +685,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   // gdzie taca i nazwa stoją teraz na ekranie: gdy mozaika się zmienia, doganiają swoje miejsce w tempie kafli, zamiast przeskakiwać (24 XII)
   const dzWidac = new Map();
   function rysujDzielnice() {
-    const { uklad: ck, t, lupaDrobnych, staly, reka, mGest, dogon } = stan();
+    const { uklad: ck, t, lupaDrobnych, staly, reka, mGest, dogon, regula } = stan();
     const uzyte = new Set();
     const l = lupaTeraz(), zLupa = (r) => (l ? M.lupa(new Map([[0, r]]), l, 1).get(0) : r);
     const plynnie = (k, c) => { const w = dzWidac.get(k), n = !w || dogon >= 1 ? c : { x: w.x + (c.x - w.x) * dogon, y: w.y + (c.y - w.y) * dogon, w: w.w + (c.w - w.w) * dogon, h: w.h + (c.h - w.h) * dogon }; dzWidac.set(k, n); return n; };
@@ -716,7 +716,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       // wypełnienie zamiast przerywanej obwódki; nazwa z liczbą w lewym górnym rogu pola, chwyt za nią niesie rodzinę.
       // W stanie ciekłym to samo pole staje się tacą dzielnicy rodziny razem z nagłówkiem, jak ramka rodziny na starej
       // mapie działek; w przejściu płynie między jednym a drugim (11 XII: rodziny bez ramek i ciasno to była różnica)
-      const aP = tnij(1 - t * 2, 0, 1);
+      const aP = regula && regula.ramki === false ? 0 : tnij(1 - t * 2, 0, 1);
       const dzR = new Map();
       // klucz dzielnicy rodziny w stanie ciekłym to „r:<rodzina>”, klucz półki w stałym to sama rodzina
       if (ck && t > 0) for (const D of ck.dzielnice) if (!D.drobne) { const wR = !!nies && nies.D.klucz === D.klucz; dzR.set(String(D.klucz).replace(/^r:/, ''), wR ? { ...wRece('t:' + D.klucz, nies.D.prostokat), wR } : plynnie('t:' + D.klucz, zLupa(D.prostokat))); }
