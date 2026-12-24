@@ -27,7 +27,8 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   const r2 = await ramy(); const tb = r2.r.find(x => x.n === pierwsza.n);
   const yPo = await ys();
   const ruszone = yPrzed.filter((y, i) => Math.abs(yPo[i] - y - 120) <= 6).length, stoi = yPrzed.filter((y, i) => Math.abs(yPo[i] - y) < 1).length;
-  ok('B1 złapana za przyklejoną nazwę rodzina jedzie w dół (siedem jej kart o ok. 120 px; sąsiedzi mogą ustąpić)', ruszone >= 7, JSON.stringify({ ruszone, stoi, wszystkich: yPrzed.length }));
+  const ile = Number(await p.evaluate(n => ((([...document.querySelectorAll('.prz-rama')].find(e => e.firstChild.textContent === n) || {}).textContent || '').match(/(\d+)\s*$/) || [])[1], pierwsza.n)) || 1; // ile kart ma dziś ta rodzina, mówi jej nazwa
+  ok('B1 złapana za przyklejoną nazwę rodzina jedzie w dół (wszystkie jej karty o ok. 120 px; sąsiedzi mogą ustąpić)', ruszone >= ile, JSON.stringify({ ruszone, stoi, wRodzinie: ile, wszystkich: yPrzed.length }));
   ok('B2 nazwa wraca nad rodzinę, bez płytki', tb && !tb.p, JSON.stringify(tb));
   ok('Z bez błędów strony', bledy.length === 0, bledy.join(' / ').slice(0, 200));
   console.log(`${wyn.filter(Boolean).length}/${wyn.length}`);

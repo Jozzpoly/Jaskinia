@@ -46,7 +46,7 @@ const defaultSel = () => (FRESH.find(r => r.pages && !r.tab && r.life !== 'zako�
 function freshStore() {
   const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {} };
   const prev = store; store = st; // newWinId looks at the store being built
-  for (const k of Object.keys(PRESETS)) if (k !== 'start' && k !== 'tworzenie') st.spaces.push({ id: k, name: PRESETS[k], preset: k, purpose: '', L: presetLayout(k) });
+  for (const k of Object.keys(PRESETS)) if (k !== 'start' && k !== 'tworzenie') st.spaces.push({ id: k, name: PRESETS[k], preset: k, purpose: '', start: 1, L: presetLayout(k) });
   store = prev;
   return st;
 }
@@ -70,14 +70,18 @@ function noteSet(id, text) {
   if (!id) return;
   const n = store.notes[id];
   if (n && n.text === text) return;
-  store.notes[id] = { text: String(text), upd: Date.now() };
+  store.notes[id] = { text: String(text), upd: Date.now(), ...(n && n.okna ? { okna: n.okna } : {}) }; // okna: the tools he gave this note to (52d-okno-rzecz.js)
   persist();
 }
 function noteNew(text = '') { const id = uid('n'); store.notes[id] = { text, upd: Date.now() }; return id; }
+const narzedzieOkna = w => (w && w.st && w.st.gosc && typeof w.st.gosc.id === 'string' ? w.st.gosc.id : String(w && w.type).startsWith('g-') ? w.type.slice(2) : null); // which tool of the house runs in this window
+/* the tools that may read a note; always the same order of fields, because two tabs compare notes as text (merge3) */
+function notatkaOkna(id, okna) { const { okna: _, ...n } = store.notes[id], o = [...new Set(okna)].sort(); store.notes[id] = o.length ? { ...n, okna: o } : n; }
 function notesIn(L0, out = new Set()) {
   for (const w of [...Object.values(L0.wins || {}), ...(L0.closed || []).map(c => c && c.win).filter(Boolean)]) {
     if (w.type === 'notatki' && w.st && w.st.note) out.add(w.st.note);
-    if (String(w.type).startsWith('g-') && w.st && w.st.stan && typeof w.st.stan.notatka === 'string') out.add(w.st.stan.notatka); // a window from the house names the note it shows (52d-okno-rzecz.js)
+    const nar = narzedzieOkna(w); // a tool's window: the notes he gave that tool, and the one the window says it shows (it may only name it: 52d-okno-rzecz.js)
+    if (nar) { if (w.st && w.st.stan && typeof w.st.stan.notatka === 'string') out.add(w.st.stan.notatka); for (const [id, n] of Object.entries((store && store.notes) || {})) if (Array.isArray(n.okna) && n.okna.includes(nar)) out.add(id); }
     if (w.type === 'sciana' && w.st && Array.isArray(w.st.notes)) for (const n of w.st.notes) if (n && n.id) out.add(n.id);
   }
   return out;
@@ -204,7 +208,7 @@ function loadStore() {
   if (lsGet('jaskinia:start:dolozony') !== '1') {
     if (!out.spaces.some(sp => sp.preset === 'start')) {
       const prev = store; store = out;
-      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'start') ? uid('s') : 'start', name: PRESETS.start, preset: 'start', purpose: '', L: presetLayout('start') });
+      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'start') ? uid('s') : 'start', name: PRESETS.start, preset: 'start', purpose: '', start: 1, L: presetLayout('start') });
       store = prev;
     }
     lsSet('jaskinia:start:dolozony', '1');
@@ -214,13 +218,14 @@ function loadStore() {
   if (lsGet('jaskinia:tworzenie:dolozone') !== '1') {
     if (!out.spaces.some(sp => sp.preset === 'tworzenie')) {
       const prev = store; store = out;
-      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'tworzenie') ? uid('s') : 'tworzenie', name: PRESETS.tworzenie, preset: 'tworzenie', purpose: '', L: presetLayout('tworzenie') });
+      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'tworzenie') ? uid('s') : 'tworzenie', name: PRESETS.tworzenie, preset: 'tworzenie', purpose: '', start: 1, L: presetLayout('tworzenie') });
       store = prev;
     }
     lsSet('jaskinia:tworzenie:dolozone', '1');
   }
   if (lsGet('jaskinia:start:otwieraj') === '1') { const sp = out.spaces.find(x => x.preset === 'start'); if (sp) out.cur = sp.id; }
   synced(raw, out);
+  if (!st) zapamietajUrodzenie(out);
   if (raw == null || JSON.stringify(out) !== raw) dirty = true; // a repaired or migrated state is written at the next chance
   return out;
 }
@@ -291,18 +296,72 @@ function mergeSpace(bv, ov, tv) {
   if (out.L.max && !ids.has(out.L.max)) out.L.max = null;
   return { v: JSON.stringify(out), clash: !!(sh.clash || nm.clash || wm.lost.length) };
 }
+/* a layout nobody has touched: it came with Jaskinia (`start`), and his first step in it takes the mark away (pushUndo, 50-shell.js). The windows
+   write into it by themselves (the wall lays its cards out), so the mark, not the text, says it. A layout from before the mark (23 Dec), or one an older
+   page under /dom/ has changed, is his: the first version judged by the shape alone, and a note he had pinned on the wall went away without
+   a copy (second line, 23 Dec) */
+function startowy(sp) {
+  if (sp.start !== 1 || !PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || sp.purpose || arr(sp.L.floats).length || sp.L.max) return false;
+  if (Object.values(sp.L.wins).some(w => w.pin || w.title || arr(obj(w.st).notes).length || obj(w.st).note)) return false;
+  const widok = L => JSON.stringify(mapLeaves(L.tree, l => ({ t: 'w', okno: (L.wins[l.id] || {}).type })));
+  return widok(sp.L) === widok(presetLayout(sp.preset));
+}
+/* The first time a browser meets his state in the house (55-feedback.js, domPrzyjmij): what it holds is mostly the starting layouts, which
+   the house simply replaces. Taken for his own work, they won over his real layouts and went back to the house: after a first look at
+   Jaskinia on a phone the layout on his computer was the starting one (Fable's audit and proby/reka/nowe-urzadzenie.cjs, 23 Dec).
+   Only this browser's untouched layouts give way without a word; what stands in the house never does. A layout there may carry the mark and
+   still be his: a search in the Kataster or a filter takes no step in the history, so a guest who closed one window here won over it on every
+   device (a second line, 24 Dec). */
+function pierwszyPrzodek(nasz) {
+  return { spaces: asMap(nasz.spaces.filter(startowy)), order: nasz.spaces.map(s => s.id), notes: {}, views: {}, saved: {}, trash: {} };
+}
+/* What a browser was born with, a signature of each layout, kept past a reload. At the first meeting whatever here is neither that nor in the
+   merged state goes into a copy, also what takes no step in the history: a filter, a search, the order of the tabs. A browser nobody touched
+   makes no copy: each one pushes an older one out of the ten, here and in the house (the same second line) */
+const KEY_UR = 'jaskinia:urodzony';
+/* a layout without what its windows write into it by themselves at the first drawing (folded panels, empty filters, the wall laying out its cards, the
+   key of a work a game begins); a thing this does not know yet only costs one copy more */
+function bezSamych(v) {
+  const sp = JSON.parse(v), nic = (x, d) => JSON.stringify(x) === JSON.stringify(d), puste = o => o && !Object.keys(o).length; delete sp.L.focus;
+  if (!sp.L.lens) delete sp.L.lens; if (puste(sp.L.closed)) delete sp.L.closed; // repair() adds them at the next start
+  if (nic(sp.L.stats, { range: '28', fams: [] })) sp.L.stats = {};
+  for (const w of Object.values(sp.L.wins)) {
+    const st = w.type === 'sciana' && sp.start === 1 ? { notes: obj(w.st).notes } : obj(w.st); w.st = st;
+    for (const [k, p] of Object.entries(obj(st.panele))) if (p && p.zw === true) delete st.panele[k];
+    if (nic(st.kat, { q: '', life: 'all', prob: 'all', sort: 'fam' })) delete st.kat;
+    if (nic(st.feed, { feedOpen: false, feedAll: false })) delete st.feed;
+    delete st.zywa; delete st.zywaGra; for (const k of ['panele', 'notes']) if (puste(st[k])) delete st[k];
+  }
+  return sig(sp);
+}
+function zapamietajUrodzenie(st) { const p = partsOf(st); lsSet(KEY_UR, JSON.stringify({ '': sig(p.order), ...Object.fromEntries(Object.entries(p.spaces).map(([k, v]) => [k, bezSamych(v)])) })); }
+function cosGinie(nasz, po) {
+  let u = {}; try { u = obj(JSON.parse(lsGet(KEY_UR) || '{}')); } catch { u = {}; }
+  const a = partsOf(nasz), b = partsOf(po);
+  return Object.entries(a.spaces).some(([k, v]) => b.spaces[k] !== v && u[k] !== bezSamych(v)) || (u[''] !== sig(a.order) && a.order.join('\n') !== b.order.join('\n'));
+}
 /* returns { st, lost }: st is the merged store (this tab's cur and sel); lost lists what lost a real conflict, with the side
-   it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy */
-function mergeStores(b0, ours, theirs) {
+   it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy. `zDomu`: the first meeting with the
+   house, where his layouts from there win, because what wins here goes to every device he has */
+function mergeStores(b0, ours, theirs, zDomu = false) {
   const B0 = b0 || { spaces: {}, order: [], notes: {}, views: {}, saved: {}, trash: {} };
   const O = partsOf(ours), T = partsOf(theirs);
-  const sp = merge3(B0.spaces, O.spaces, T.spaces, a => a);
-  for (const x of sp.lost.splice(0)) { // both sides changed one layout: merge it by window instead of choosing one whole
+  const sp = merge3(B0.spaces, O.spaces, T.spaces, zDomu ? (a, b) => b : a => a);
+  // a starting layout he has closed for good is not in the house: touched here by a guest, it does not come back to every device (24 Dec)
+  if (zDomu) for (const [k, v] of Object.entries(O.spaces)) if (PRESETS[k] && T.spaces[k] === undefined && sp.out[k] !== undefined) { delete sp.out[k]; sp.lost.push({ k, side: 'ours', v }); }
+  if (!zDomu) for (const x of sp.lost.splice(0)) { // both sides changed one layout: merge it by window instead of choosing one whole
     const m = mergeSpace(B0.spaces[x.k], O.spaces[x.k], T.spaces[x.k]);
     sp.out[x.k] = m.v;
     if (m.clash) sp.lost.push({ k: x.k, side: 'theirs', v: T.spaces[x.k] });
   }
   const nt = merge3(B0.notes, O.notes, T.notes, newerNote);
+  // a note taken back from a tool in one tab or on one device stays taken, whichever side has the newer text (second line, 23 Dec)
+  for (const [k, v] of Object.entries(nt.out)) {
+    const z = m => (m[k] === undefined ? null : JSON.parse(m[k]).okna || []), b = z(B0.notes), o = z(O.notes), t0 = z(T.notes);
+    if (!o || !t0 || !(o.length || t0.length)) continue;
+    const ma = [...new Set([...o, ...t0])].filter(x => (o.includes(x) && t0.includes(x)) || (b && !b.includes(x))).sort(), { okna: _, ...n } = JSON.parse(v), w = JSON.stringify(ma.length ? { ...n, okna: ma } : n);
+    if (w !== v) nt.out[k] = w;
+  }
   const vw = merge3(B0.views, O.views, T.views, a => a);   // views are cameras and choices: this tab's win quietly
   const sv = merge3(B0.saved, O.saved, T.saved, a => a), tr = merge3(B0.trash, O.trash, T.trash, a => a);
   const ordO = O.order.join('\n') !== B0.order.join('\n');  // this tab reordered its tabs: its order wins
@@ -356,7 +415,7 @@ function legacyWrite() {
   const newer = Object.entries(obj(theirs.notes)).filter(([id, n]) => n && typeof n.text === 'string' && (store.notes[id] ? (n.upd || 0) > (store.notes[id].upd || 0) && n.text !== store.notes[id].text : (n.upd || 0) > since));
   if (newer.some(([id]) => store.notes[id])) makeBackup(t('z tej karty, przed notatkami ze starszej wersji'), null, store); // the text it replaces stays too
   const took = [];
-  for (const [id, n] of newer) { store.notes[id] = { text: n.text, upd: n.upd || Date.now() }; took.push(noteTitle(n.text) || t('notatka')); }
+  for (const [id, n] of newer) { store.notes[id] = { text: n.text, upd: n.upd || Date.now(), ...(store.notes[id] && store.notes[id].okna ? { okna: store.notes[id].okna } : {}) }; took.push(noteTitle(n.text) || t('notatka')); }
   if (took.length) persist();
   return { notes: took, kept };
 }
@@ -397,6 +456,15 @@ function writeBackups(list) {
   while (list.length) { if (lsSet(KEY_BAK, JSON.stringify(list)) === true) return true; list.pop(); }
   return false;
 }
+/* which copies stay when there are more than BAK_MAX: the five newest whatever they are, and of the older ones those made by themselves go first.
+   A copy he made, or one made before something was deleted for good, may be the only place that holds it: a row of new devices used to push it
+   out here and in the house (a second line, 24 Dec) */
+const cennaKopia = b => /^(ręczna|przed usunięciem)/.test(b.why || '') || arr(obj(b.data).forgotten).length > 0;
+function zostaja(list) {
+  const l = list.slice();
+  while (l.length > BAK_MAX) { let i = l.length - 1; while (i >= 5 && cennaKopia(l[i])) i--; l.splice(i >= 5 ? i : l.length - 1, 1); }
+  return l;
+}
 function trimBackups(n) { const l = readBackups(); writeBackups(l.slice(0, Math.max(0, l.length - n))); }
 /* `forgotten`: what is about to leave the trash for good. A copy holds the layouts, notes and views, not the trash, so
    the things deleted for good ride along in it; restoring that copy puts them back in the trash (GPT's review of v3
@@ -419,9 +487,10 @@ function makeBackup(why, forgotten, from = store) {
   if (keep.length) data.forgotten = keep;
   const b = { id: uid('b'), at: Date.now(), why, sig: s0, n: data.spaces.length, data };
   list.unshift(b);
-  return writeBackups(list.slice(0, BAK_MAX)) ? b : null;
+  return writeBackups(zostaja(list)) ? b : null;
 }
-function maybeAutoBackup() { const b = readBackups()[0]; if (!b || Date.now() - b.at > BAK_EVERY) makeBackup('auto'); }
+/* the first one waits for something worth keeping: a copy of an untouched Jaskinia would only take one of the ten places, here and in the house */
+function maybeAutoBackup() { const b = readBackups()[0]; if (b ? Date.now() - b.at > BAK_EVERY : Object.keys(store.notes).length || cosGinie(store, { spaces: [] })) makeBackup('auto'); }
 
 /* ---------- saved layouts (Jozz saves them on purpose) ---------- */
 function referencedNotes(spaces) { const used = new Set(); for (const sp of spaces) notesIn(sp.L, used); return Object.fromEntries([...used].filter(id => store.notes[id]).map(id => [id, store.notes[id].text])); }

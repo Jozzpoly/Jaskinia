@@ -51,10 +51,10 @@ test('KG5. style o zerowej szczegółowości, bez sieci; skrypt tylko dla look o
   for (const r of reguly) assert.match(r, /^:where\(/, 'reguła bez :where(): ' + r.slice(0, 60));
   assert.doesNotMatch(css, /url\(|@import|https?:/i, 'klocki nie sięgają sieci (piaskownica i tak by je zatrzymała)');
   assert.doesNotMatch(js, /fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|Function\(|importScripts|document\.cookie/);
-  // trzy słowa do twarzy i żadnego więcej: prośba o okno „Słowo do agentów” po Ctrl+. (KG6), klawisze okna (KG11) i obraz,
-  // ale tylko zapytany (KG12)
-  assert.equal(ile(js, 'postMessage'), 3);
-  for (const typ of [/parent\.postMessage\(\{jaskinia:1,type:"flag"\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"skrot",co:c\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"portret",blob:b\|\|null\},"\*"\)/]) assert.match(js, typ);
+  // cztery słowa do twarzy i żadnego więcej: prośba o okno „Słowo do agentów” po Ctrl+. (KG6), klawisze okna (KG11), obraz,
+  // ale tylko zapytany (KG12), i „ręka weszła do tego okna” (KG19)
+  assert.equal(ile(js, 'postMessage'), 4);
+  for (const typ of [/parent\.postMessage\(\{jaskinia:1,type:"dotyk"\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"flag"\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"skrot",co:c\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"portret",blob:b\|\|null\},"\*"\)/]) assert.match(js, typ);
   assert.match(js, /e\.source!==parent/);
   assert.match(js, /d\.type!=="look"/);
   assert.ok(WSTAWKA_KLOCKOW.length < 5000, 'wstawka ma zostać mała: ' + WSTAWKA_KLOCKOW.length);
@@ -349,7 +349,7 @@ test('KG17. wstawka okna: tylko dla kodu, który mówi jk.pytaj/mow/na; zaznacze
   assert.match(js, /mow\("zaznaczenie",\{tekst:t,x:r\.left,y:r\.top,w:r\.width,h:r\.height\}\)/, 'zaznaczenie z prostokątem w pikselach okna');
   assert.match(js, /mow\("zaznaczenie",\{tekst:""\}\)/, 'i słowo, gdy zaznaczenie zniknęło');
   assert.ok(js.includes('if(e.key==="."&&(e.ctrlKey||e.metaKey)&&!e.repeat)zteraz();'), 'Ctrl+. wysyła zaznaczenie od razu, przed słowem flag');
-  assert.ok(js.includes('if(ms||!(t==="menu"||t==="ask"))setTimeout('), 'menu i pytanie czekają na rękę bez zegara');
+  assert.ok(js.includes('if(ms||!(t==="menu"||t==="ask"||t==="notatka"))setTimeout('), 'menu, pytanie i wybór notatki czekają na rękę bez zegara');
   assert.ok(js.includes('(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))t=""'), 'tekst w polu do pisania nie jest fragmentem do pokazania agentom');
 });
 test('KG18. wstawka okna odtwarza spóźnione restore/look/hi i wstrzymuje zaznaczenie w trakcie ciągnięcia; przewijanie chwyta wskaźnik', async () => {
@@ -421,4 +421,16 @@ test('KG-W. te same klawisze w kilku oknach: okno oddaje stronie tylko prawdziwe
   new Function('window', 'parent', 'addEventListener', 'document', 'KeyboardEvent', js)(okno, rodzic, okno.addEventListener, { activeElement: cialo, body: cialo }, K); const naciska = (o) => sl.keydown.forEach((f) => f({ type: 'keydown', key: 'w', code: 'KeyW', isTrusted: true, target: { tagName: 'CANVAS' }, ...o })), mowi = (d) => sl.message.forEach((f) => f({ source: rodzic, data: { jaskinia: 1, type: 'wejscie', ...d } }));
   naciska({}); assert.equal(wyslane.length, 0, 'bez prośby nic nie wychodzi'); mowi({ nadaje: true }); naciska({}); assert.equal(wyslane.length, 1); for (const o of [{ isTrusted: false }, { ctrlKey: true }, { target: { tagName: 'INPUT' } }]) naciska(o); assert.equal(wyslane.length, 1);
   mowi({ co: 'keydown', key: 'w', code: 'KeyW' }); mowi({ co: 'puszczone' }); assert.deepEqual(puszczone, [['keydown', 'KeyW'], ['keyup', 'KeyW']], 'cudzy klawisz jest tu naciśnięty i puszczony, gdy tamto okno straci rękę'); sl.message.forEach((f) => f({ source: {}, data: { jaskinia: 1, type: 'wejscie', co: 'keydown', code: 'KeyA' } })); assert.equal(puszczone.length, 2, 'obcego nikt nie słucha');
+});
+
+test('KG19. ręka weszła do okna: mysz przy naciśnięciu, palec przy puszczeniu, a zdarzenie zrobione przez narzędzie nie liczy się', () => {
+  const js = /<script id="jaskinia-wyglad">([\s\S]*?)<\/script>/.exec(WSTAWKA_KLOCKOW)[1], sluch = {}, wyslane = [];
+  const okno = {}, rodzic = { postMessage: (d) => wyslane.push(d.type) };
+  new Function('window', 'parent', 'document', 'addEventListener', 'setTimeout', js)(okno, rodzic, { documentElement: { style: { setProperty() {} } } }, (t, f) => { (sluch[t] ||= []).push(f); }, (f) => f());
+  const daj = (type, pointerType, isTrusted = true) => { for (const f of sluch[type]) f({ type, pointerType, isTrusted }); return wyslane.splice(0); };
+  assert.deepEqual(daj('pointerdown', 'mouse'), ['dotyk']);
+  assert.deepEqual(daj('pointerup', 'mouse'), []);
+  assert.deepEqual(daj('pointerdown', 'touch'), []);
+  assert.deepEqual(daj('pointerup', 'touch'), ['dotyk']);
+  assert.deepEqual(daj('pointerdown', 'mouse', false), []);
 });

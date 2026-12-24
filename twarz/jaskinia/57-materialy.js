@@ -837,8 +837,7 @@ function fmtScale(v) {
   return (Math.round(v * 1000) / 1000).toString().replace('.', prefs.lang === 'en' ? '.' : ',');
 }
 
-/* was there a Jaskinia in this browser before this start (read before the shell boots and writes it). It also gave the
-   "Nowe w v6: Materiały" word on the first start of v6; in v8 that said nothing true, so it went (10 Dec). */
+/* was there a Jaskinia in this browser before this start (read before the shell boots and writes it): 59-adresy.js */
 const HAD_STORE = !!(lsGet('jaskinia:v3') || lsGet('jaskinia:v2'));
 
 /* a file dropped anywhere in Jaskinia goes to the materials (the first Materiały window, or a new one) */

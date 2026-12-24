@@ -50,7 +50,7 @@ const OKNO2 = okno(2, `[{ id: 'nowe', label: 'Nowe narzędzie' }]`);
   const sel = `section.win[data-id="${wid}"]`;
   await p.waitForFunction(s => { const f = document.querySelector(s + ' iframe'); return f && f.dataset.gotowe === '1'; }, sel, { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(400);
-  const g = () => p.frames().find(f => f.url().includes('/gosc/'));
+  const g = () => p.frames().find(f => f.url().includes('/gosc/' + k.zapis)); // to okno, a nie to, które zostało w układzie po innej próbie: od 23 XII układ z domu przychodzi też do nowej przeglądarki
   const ostatni = async () => (await g().textContent('#ostatni')).trim();
   const head = () => p.evaluate(s => [...document.querySelectorAll(s + ' .whead .ok-narz')].map(x => ({ t: x.textContent.trim(), on: x.classList.contains('on'), dis: x.disabled, pr: x.getAttribute('aria-pressed'), pop: x.getAttribute('aria-haspopup') })), sel);
   const h0 = await head();

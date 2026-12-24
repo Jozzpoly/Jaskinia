@@ -222,7 +222,7 @@ async function zywaWiadomosc(e, d) {
     await zywaSerce();
     const e0 = LIVE.get(e.id);
     if (!e0) return;
-    if (d.co === 'dotyk') { if (e.frame?.matches && !e.frame.matches(':hover') && document.activeElement !== e.frame) return; /* a window may say his hand is in it only while it is there: else it could press keys in the windows bound with it */ ramkaReki = e.id; if (typeof wejscieReka === 'function') wejscieReka(e); if (L.focus !== e.id) focusWin(e.id, true); else zywaFokus(e.id); return; } // his hand went from one frame straight to another
+    if (d.co === 'dotyk') { if (rekaTu(e0) && !rekaPrzyszla(e0)) zywaFokus(e.id); return; } // his hand went from one frame straight to another (52-przyrzady.js)
     if (d.co === 'otworz') {
       if (d.ktora === 'pod-reka') { if (!guestPath(e0.url)) throw new Error(t('na cudze prace patrzy tylko okno z tego domu')); /* a page from elsewhere could carry them away */ e0.zywaPatrzy = true; odp(true, zywaOpis(zywaNaCo(e0))); return; }
       await czyjaGra(e0, d); const p = await zywaOtworz(e0, d);

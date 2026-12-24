@@ -106,15 +106,22 @@ function showMaterial(id) {
   const wid = openWinOfType('materialy', ex ? {} : { st: { sel: id }, w: 0.7, h: 0.82 });
   if (ex) document.dispatchEvent(new CustomEvent('jk:materialy', { detail: { show: id, target: wid } }));
 }
-/* A browser that opens Jaskinia for the first time gets his whole state from the house a second or two after the start, and it takes the
-   whole screen: a link acted on before that vanished under it (the hand, 22 Dec: „pulpit” on a new computer showed „Przegląd”). There an
-   address waits for that state, at most 6 s; anywhere else it goes at once.
+/* A browser that has not met the house yet gets his whole state from there a second or two after the start, and it takes the whole
+   screen: a link acted on before that vanished under it (the hand, 22 Dec: „pulpit” on a new computer showed „Przegląd”). There an
+   address waits for that state (a guest: for the word that there is none), at most 6 s, and 2.5 s where Jaskinia has been before; anywhere else it
+   goes at once. When the state comes later than that and takes the link's window away, the link opens again (second line, 23 Dec).
    An address other than a project's is acted on once, then the bar goes back to the selected project: also for a link clicked while Jaskinia
    stood open, or a reload would put the desk of the link over the one he made of it meanwhile (the hand, 22 Dec). */
 let adresMoze = false;
 function zAdresu(h) {
-  const idz = () => { adresMoze = true; route(h); const v = readHash(h); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); }; // a thing sets the bar itself, when its window stands
-  if (adresMoze || HAD_STORE) idz(); else Promise.race([domStanPrzyszedl, new Promise(ok => setTimeout(ok, 6000))]).then(idz);
+  const idz = () => { adresMoze = true; const tak = route(h), v = readHash(h); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); return tak; }; // a thing sets the bar itself, when its window stands
+  if (adresMoze || domSpotkany()) { idz(); return; }
+  Promise.race([domStanPrzyszedl.then(() => true), new Promise(ok => setTimeout(ok, HAD_STORE ? 2500 : 6000))]).then(jest => {
+    if (jest) { idz(); return; }
+    const bylo = allWinIds(); let nowe = []; const tak = idz();
+    const patrz = setInterval(() => { nowe = [...allWinIds()].filter(id => !bylo.has(id)); }, 200); // the windows of the link, also those it opens a moment later
+    domStanPrzyszedl.then(() => { clearInterval(patrz); const stoja = allWinIds(); if (tak === false || (nowe.length && !nowe.some(id => stoja.has(id)))) idz(); }); // also what this browser did not know yet: his note, his own layout
+  });
 }
 addEventListener('hashchange', () => { zAdresu(location.hash); });
 /* called at the end of boot(): the address the page was opened with. The address of the selected project is one this
