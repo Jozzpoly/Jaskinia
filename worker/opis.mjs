@@ -11,7 +11,7 @@ import { ETAPY } from './ziarna.mjs';
 import { stanWydan } from './wydania.mjs';
 import { CZASOWNIKI_REKI } from '../public/reka.mjs';
 import { UMOWA_PRACY } from './umowa-praca.mjs';
-import { UMOWA_GRY } from './umowa-gra.mjs';
+import { UMOWA_GRY, UMOWA_GRY_KTORA_JEST } from './umowa-gra.mjs';
 
 const dzien = (iso) => String(iso).replace('T', ' ').slice(0, 16) + ' UTC';
 const wiersze = (...w) => w.flat(9).filter((x) => x !== null && x !== undefined && x !== false).join('\n');
@@ -457,7 +457,7 @@ export function coTuJest(s, opcje = {}) {
     '  Wszystkie pokrętła z wartościami i sposobem zmiany: /ustawienia. Zmiana wartości to zwykły ruch poloz; odłożenie wartości wraca do odziedziczonej, cofnij do poprzedniej.',
     '  Zestaw działa wszędzie, gdzie jest włączony, więc jego zmiana i odłożenie podlegają także prawu tych zasięgów: kto w którymś może tylko proponować, ten zmianę zestawu też tylko proponuje.',
     '  Zasięgiem wartości jest rzecz, którą się stroi (obszar, widok, okno, uczestnik, profil), nigdy inne ustawienie.',
-    '  Gość, który żyje pod własnym adresem (np. gra): zamiast "kod" podaj "adres":"https://…".',
+    '  Gość, który żyje pod własnym adresem (np. gra): zamiast "kod" podaj "adres":"https://…". Suwaki, kroki i link daje mu jedna linijka w jego kodzie: /umowa-okna, część GRA, KTÓRA JUŻ JEST.',
     '',
     'e) Propozycje: {"op":"…","co":"przyjmij","propozycja":"<id>"} albo {"op":"…","co":"odrzuc","propozycja":"<id>","powod":"…"}. Kto może: punkt 4.',
     '  Czekające propozycje: /rzeczy?rodzaj=propozycja/1&gdzie.stan=czeka',
@@ -658,6 +658,7 @@ export function umowaOkna() {
     'UMOWA OKNA, POKOLENIA 2 I 3 (okno/2, okno/3)',
     '',
     UMOWA_PRACY,
+    UMOWA_GRY_KTORA_JEST,
     UMOWA_GRY,
     'NIŻEJ: PEŁNA UMOWA WIADOMOŚCI, dla narzędzi, które rozmawiają z Jaskinią same, bez jk',
     'Jak gość (narzędzie albo widok otwarty w oknie Jaskini) rozmawia z gospodarzem, czyli stroną, która go otworzyła.',
