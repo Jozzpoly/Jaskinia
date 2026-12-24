@@ -152,6 +152,7 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
       acceptWebSocket: (ws) => { gniazda.add(ws); ws.obiekt = o; ws.wyszlo = () => gniazda.delete(ws); },
       getWebSockets: () => [...gniazda].filter((g) => !g.zamkniete),
       setWebSocketAutoResponse: (para) => { o.autoPing = para; },
+      getWebSocketAutoResponseTimestamp: (ws) => ws.pingT || null,
     };
     // uśpienie: pamięć obiektu znika, połączenia zostają (tak robi Cloudflare); upadek: znika jedno i drugie, zostaje baza
     o.zasnij = () => {
@@ -264,7 +265,7 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
           if (kod === 0 ? kawalki : !cala) { if (kod) { kawalki = []; kodKawalkow = kod; } kawalki.push(tresc); if (!cala) continue; tresc = Buffer.concat(kawalki); kod = kodKawalkow; kawalki = null; }
           if (kod !== 1) continue;
           const tekst = tresc.toString('utf8');
-          const ping = wDomu.obiekt.autoPing; if (ping && tekst === ping.pytanie) { przewod.write(ramka(ping.odpowiedz)); continue; }
+          const ping = wDomu.obiekt.autoPing; if (ping && tekst === ping.pytanie) { wDomu.pingT = new Date(); przewod.write(ramka(ping.odpowiedz)); continue; }
           try { await wDomu.obiekt.m.webSocketMessage(wDomu, tekst); } catch (e) { mow('kanał: ' + e.message); }
         }
       });
