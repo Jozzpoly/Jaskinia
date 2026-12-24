@@ -810,7 +810,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
   .jk .kataster .fam-h .meta { text-align: left; font-size: 11px; line-height: 1.35; } .jk .kataster .fam-h .decide { display: none; }
   .jk .kataster .fam-h .q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 }
-@container win (max-width: 560px) { .jk .kataster .fam-h > div:first-child { flex-wrap: wrap; } .jk .kataster .fam-h h3 { white-space: normal; min-width: 0; overflow-wrap: anywhere; } .jk .kataster .fam-h .q { flex: 1 1 100%; } }
+@container win (max-width: 560px) { .jk .kataster .fam-h .meta, .jk .kataster .fam-h .meta * { white-space: normal; } .jk .kataster .fam-h > div:first-child { flex-wrap: wrap; } .jk .kataster .fam-h h3 { white-space: normal; min-width: 0; overflow-wrap: anywhere; } .jk .kataster .fam-h .q { flex: 1 1 100%; } }
 /* a narrow column: the counters say their numbers beside the signs, in one row; the words stand in „Życie” below and under the pointer */
 @container win (max-width: 430px) { .jk:not(.phone) .kcounts { gap: 4px; } .jk:not(.phone) .kc { padding: 2px 7px; gap: 5px; } .jk:not(.phone) .kc .life { font-size: 0; gap: 0; } }
 /* a low window and a small one give the room to the projects: the counters go, for „Życie” says the same; in a small one the three choices go too as long as nothing is picked in them, and
