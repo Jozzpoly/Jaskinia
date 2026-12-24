@@ -32,7 +32,7 @@ const lista = arg.length ? proby.filter((p) => arg.includes(p.nazwa)) : proby.fi
 const spij = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let dom = null, uzyty = false, nrDomu = 0;
-async function zgas() { if (!dom) return; const d = dom; dom = null; await new Promise((r) => { d.p.once('exit', r); d.p.kill(); setTimeout(() => { d.p.kill('SIGKILL'); r(); }, 5000).unref(); }); }
+async function zgas() { if (!dom) return; const d = dom; dom = null; if (d.p.exitCode !== null) return; await new Promise((r) => { d.p.once('exit', r); d.p.kill(); setTimeout(() => { d.p.kill('SIGKILL'); r(); }, 5000).unref(); }); }
 async function postaw() {
   await zgas(); const log = join(ZRZUTY, `dom-${++nrDomu}.log`), fd = openSync(log, 'w');
   const p = spawn(process.execPath, ['tools/dom-u-siebie.mjs', '--port', String(PORT), '--od-nowa'], { cwd: KORZEN, stdio: ['ignore', fd, fd] }); closeSync(fd); dom = { p, log };
