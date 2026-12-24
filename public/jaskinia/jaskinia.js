@@ -20614,12 +20614,13 @@ function startSkrot(id) {
   if (T.okno && GOSC_ID.test(T.okno)) return { r: 'rzecz', id: T.okno, k: 'gosc', n: T.name }; if (w.type === 'przyrzad' && w.st.gosc && GOSC_ID.test(w.st.gosc.id || '')) return { r: 'rzecz', id: w.st.gosc.id, k: 'gosc', n: winTitle(id) };
   return TYPES[w.type] && TYPES[w.type].group ? { r: 'okno', okno: w.type } : null;
 }
-const startZywy = () => [...PRZ.values()].map(p => p.inst && p.box.isConnected && p.box.clientWidth ? p.inst.api : null).find(Boolean) || null;
+// the Start on the screen, or the one that stands behind another tab: it lives on there and takes things as well
+const startZywy = () => { const l = [...PRZ.values()].filter(p => p.inst && p.inst.api.okno.w > 0); return (l.find(p => p.box.isConnected && p.box.clientWidth) || l[0] || {}).inst?.api || null; };
 function startPoloz(wpis) {
-  const api = startZywy(), nazwa = startOpisz(wpis).nazwa || wpis.n || '';
-  if (api) { api.poloz(wpis); jtoast(t('„{0}” leży na Starcie.', nazwa)); return; }
+  const api = startZywy(), nazwa = startOpisz(wpis).nazwa || wpis.n || '', pokaz = { label: t('Pokaż'), act: () => { const s = store.spaces.find(x => Object.values(x.L.wins).some(q => q.type === 'przestrzen')); if (s) setSpace(s.id); else openWinOfType('przestrzen', { w: 0.8, h: 0.86 }); } };
+  if (api && api.poloz(wpis)) { jtoast(t('„{0}” leży na Starcie.', nazwa), document.querySelector('.prz-scena')?.offsetWidth ? null : pokaz, 8000); return; }
   let l = []; try { l = arr(JSON.parse(lsGet(START_CZEKA) || '[]')); } catch { /* a broken note: start a new one */ } lsSet(START_CZEKA, JSON.stringify([...l, wpis].slice(-20)));
-  jtoast(t('„{0}” leży na Starcie.', nazwa), { label: t('Pokaż'), act: () => { const s = store.spaces.find(x => Object.values(x.L.wins).some(q => q.type === 'przestrzen')); if (s) setSpace(s.id); else openWinOfType('przestrzen', { w: 0.8, h: 0.86 }); } }, 8000);
+  jtoast(t('„{0}” leży na Starcie.', nazwa), pokaz, 8000);
 }
 function startWez(api) { // Start stands: what waited for it lies down in a row from the middle
   let l = []; try { l = arr(JSON.parse(lsGet(START_CZEKA) || '[]')); } catch { /* nothing readable waits */ } if (!l.length) return; lsSet(START_CZEKA, '[]');
