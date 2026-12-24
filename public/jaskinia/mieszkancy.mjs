@@ -4,9 +4,9 @@
 // i wszystkim wychodzi to samo, więc ten sam Fable idzie tą samą ścieżką w grze wyspy i przed maską samochodu, na telefonie gościa też, a świat żyje
 // także wtedy, gdy nikt na niego nie patrzy. Urodziło się to 23 XII w „Zejściu na wyspę”; tu ma jedno miejsce, żeby każda gra brała to samo.
 //   const mapa = await jk.praca({ scena: id }), Z = zycie(mapa);           // albo własna praca w formacie mapy
-//   Z.ludzie(obecni)  → każdy, kto jest teraz na mapie: [{ id, nazwa, barwa, x, y, h, k, co, mowi, mowiOd, prowadzi }]
-//                       x, y w kolumnach mapy; h: wysokość w klockach (null: stoi na ziemi); k: kierunek w radianach (null: bez zmian);
-//                       co: 'idzie' | 'stoi' | 'siedzi'; prowadzi: kto go właśnie prowadzi, a null znaczy, że żyje sam
+//   Z.ludzie(obecni)  → każdy, kto jest teraz na mapie: [{ id, nazwa, barwa, x, y, h, k, co, plynie, mowi, mowiOd, prowadzi }]
+//                       x, y w kolumnach mapy; h: wysokość stóp w klockach; k: kierunek w radianach (null: bez zmian); co: 'idzie' | 'stoi' | 'siedzi';
+//                       mowiOd: od kiedy to mówi (ms; null: nie wiadomo); prowadzi: kto go właśnie prowadzi, a null znaczy, że żyje sam
 //   Z.gdzie(m, ms)    → to samo dla jednego i o dowolnej chwili, także przyszłej; null: nie ma gdzie żyć
 //   Z.pora(ms)        → godzina na tej mapie, 0 do 24
 // Nic tu nie rysuje i nie zapisuje. Czas i godzinę zmian podaje praca (mapa.teraz, mapa.odKiedy), więc zegar w telefonie może się mylić.
@@ -22,6 +22,7 @@ export function zycie(praca, { starty: cudzeStarty = null } = {}) {
   let N = 0, mapa = [], pelna = new Uint8Array(0), stan = null, zeStanu = null, spisM = [], patrzeOd = 0, nowyGrunt = false, liczone = -1e15, sprawdzone = -1e15, mial = {};
   const chwila = () => (praca.teraz ? praca.teraz() : Date.now()), odKiedy = cz => (praca.odKiedy ? praca.odKiedy(cz) : null), naMapie = (x, y) => x >= 0 && y >= 0 && x < N && y < N, idx = (x, y) => (y | 0) * N + (x | 0);
   function mieszkancy() { const l = stan && stan.mieszkancy; if (l === zeStanu) return spisM; zeStanu = l; const byli = new Set(); return (spisM = (Array.isArray(l) ? l : []).filter(m => m && typeof m.id === 'string' && m.id && !byli.has(m.id) && byli.add(m.id)).slice(0, 40).map(m => ({ ...m, nazwa: slowo(m.nazwa, 30) || m.id.slice(0, 30), barwa: BARWA.test(m.barwa) ? m.barwa : '#e8e8f0', dom: m.dom && Number.isFinite(m.dom.x) && Number.isFinite(m.dom.y) && Math.abs(m.dom.x) < 200 && Math.abs(m.dom.y) < 200 ? m.dom : null }))); }
+  let dawne = null; // polecenia sprzed zmiany sceny: licząc, gdzie ktoś był, pytamy o dawne, a dom zna już tylko czas nowego
   let zegar = null; // { t: ms, pora wtedy, tempo, z: co stało w scenie jako pora }
   const poraO = ms => (zegar ? h24(zegar.pora + zegar.tempo * (ms - zegar.t) / 60000) : 12);
   function zegarZeSceny(s) { // od czego liczyć godzinę: z zapisu, a gdy ktoś przestawił porę bez okna, od chwili, którą zna dom
@@ -56,7 +57,7 @@ export function zycie(praca, { starty: cudzeStarty = null } = {}) {
     if (wGoscie(h, n)) { if (sam) return null; const l = mieszkancy().filter(q => q.id !== m.id), q = l[r(4) * l.length | 0]; if (q) { const c = q.id === 'jozz' ? gdzieStal(q) : chce(q, ktore(hasz(q.id), t + 3), true), i = c && (c.i ?? -1); if (i >= 0 && kawalki[i] === d.nr && Math.hypot(i % N - ox, (i / N | 0) - oy) < 15) { const b = r(5) * TAU, x = i % N + .5, y = (i / N | 0) + .5; return { i: sucheObok(d.nr, x + Math.sin(b) * 1.3, y + Math.cos(b) * 1.3), co: 'stoi', na: [x, y] }; } } }
     const b = r(5) * TAU, k = .5 + r(6) * 5; return { i: sucheObok(d.nr, ox + Math.sin(b) * k, oy + Math.cos(b) * k), co: r(7) < .22 ? 'siedzi' : 'stoi' };
   }
-  function odCel(m) { const c = m.cel, k = m.id + ':' + c.x + ',' + c.y, a = 'mieszkancy/:' + m.id + '/cel/', d = Math.max(Number.isFinite(c.od) ? c.od : 0, odKiedy(a + 'x') || 0, odKiedy(a + 'y') || 0); if (d) return d; if (!widziane.has(k)) widziane.set(k, patrzeOd && chwila() - patrzeOd > 1500 ? chwila() : 1); return widziane.get(k); }
+  function odCel(m) { if (dawne && dawne.has(m.id)) return dawne.get(m.id) * 1000; const c = m.cel, k = m.id + ':' + c.x + ',' + c.y, a = 'mieszkancy/:' + m.id + '/cel/', d = Math.max(Number.isFinite(c.od) ? c.od : 0, odKiedy(a + 'x') || 0, odKiedy(a + 'y') || 0); if (d) return d; if (!widziane.has(k)) widziane.set(k, patrzeOd && chwila() - patrzeOd > 1500 ? chwila() : 1); return widziane.get(k); }
   const gdzieStal = m => { const g = stan.gdzie && stan.gdzie[m.id], x = Array.isArray(g) && Number.isFinite(g[0]) && Number.isFinite(g[1]) && Math.abs(g[0]) < 200 && Math.abs(g[1]) < 200 ? g : m.dom ? [m.dom.x, m.dom.y] : [N / 2, N / 2]; return { i: naMapie(x[0], x[1]) ? idx(x[0], x[1]) : -1, x: x[0], y: x[1], t: Number.isFinite(g && g[2]) ? g[2] / 1000 : 0 }; };
   function przerwy(m, h) { // ostatnie prowadzenie i ostatnie polecenie: od kiedy, dokąd i do którego zajęcia
     const l = [], g = gdzieStal(m), c = m.cel; if (g.t) l.push({ od: g.t, x: g.x, y: g.y, i: g.i, n: ktore(h, g.t + 1) + 1 });
@@ -81,7 +82,10 @@ export function zycie(praca, { starty: cudzeStarty = null } = {}) {
   // Scena się zmieniła: najpierw, gdzie według dawnego planu stoi ten, kto właśnie dostał polecenie, potem nowa mapa i nowe plany
   function zeSceny() {
     const s = praca.stan, pierwszy = !stan, cele = [];
-    if (!cudzeStarty && !pierwszy) for (const m of Array.isArray(s.mieszkancy) ? s.mieszkancy : []) if (m && m.cel && Number.isFinite(+m.cel.x) && Number.isFinite(+m.cel.y)) { const od = odCel(m) / 1000; if (polecone.get(m.id) !== od) { polecone.set(m.id, od); const b = mieszkancy().find(q => q.id === m.id), g = b && gdzieJest(b, od); if (g) cele.push([m.id, { od, x: g.x, y: g.y }]); } }
+    if (!cudzeStarty && !pierwszy) {
+      const nowe = []; for (const m of Array.isArray(s.mieszkancy) ? s.mieszkancy : []) if (m && m.cel && Number.isFinite(+m.cel.x) && Number.isFinite(+m.cel.y)) { const od = odCel(m) / 1000; if (polecone.get(m.id) !== od) nowe.push([m.id, od]); }
+      dawne = new Map(polecone); try { for (const [id, od] of nowe) { const b = mieszkancy().find(q => q.id === id), g = b && gdzieJest(b, od); if (g) cele.push([id, { od, x: g.x, y: g.y }]); } } finally { dawne = null; } for (const [id, od] of nowe) polecone.set(id, od);
+    }
     stan = s; patrzeOd ||= chwila(); for (const [id, x] of cele) starty.set(id, x); if (pierwszy) for (const m of mieszkancy()) if (m.cel) polecone.set(m.id, odCel(m) / 1000);
     const n = Number.isInteger(s.rozmiar) && s.rozmiar > 3 && s.rozmiar <= 64 ? s.rozmiar : 28; if (n !== N) { N = n; mapa = new Array(N * N).fill(''); pelna = new Uint8Array(N * N); }
     let k = s.kolumny; if (!k) { k = {}; if (s.mapa && Array.isArray(s.mapa.wiersze)) s.mapa.wiersze.forEach((r, y) => String(r).trim().split(/\s+/).forEach((q, x) => { if (q !== '.') k[x + ',' + y] = q; })); }
@@ -93,12 +97,26 @@ export function zycie(praca, { starty: cudzeStarty = null } = {}) {
     if (nowyGrunt && Math.abs(t - liczone) > 500) { nowyGrunt = false; liczone = t; szlaki.clear(); plany.clear(); domki.clear(); kawalki = podziel(); } return true; // kto maluje mapę bez przerwy, nie każe wszystkim liczyć dróg przy każdej kresce
   }
   const miejsceZ = p => Array.isArray(p) && p.length >= 4 && p.slice(0, 5).every(Number.isFinite) && Math.abs(p[0]) < 200 && Math.abs(p[1]) < 200 && Math.abs(p[2]) < 200;
+  const wysoko = (x, y) => { if (!naMapie(x, y)) return 1; const k = mapa[idx(x, y)], g = pelna[idx(x, y)]; return k.at(-1) === 'w' ? Math.max(g, k.length - 1.35) : g; }, plynie = (x, y) => naMapie(x, y) && mapa[idx(x, y)].at(-1) === 'w';
+  // Pamięć tego, czego scena jeszcze nie wie: kto kogo prowadził i gdzie go zostawił (dom zapisuje to do czterech sekund później) i od kiedy ktoś mówi swoje
+  const zostawieni = new Map(), slowa = new Map(), znaki = new Map();
   function ludzie(obecni = [], ms = chwila()) { // obecni: lista z naObecnych; kogo ktoś prowadzi, ten jest tam, gdzie tamten go postawił, a gość ma własną postać
-    if (!swieze()) return []; const w = [], zajeci = new Map();
-    for (const o of Array.isArray(obecni) ? obecni : []) { const x = o && o.x; if (!x || typeof x !== 'object' || !miejsceZ(x.p) || typeof x.m !== 'string') continue; const m = x.m === 'gosc' ? null : o.pisze !== false && mieszkancy().find(q => q.id === x.m); if (m === false || m === undefined) continue;
-      const [a, b, h, k, co] = x.p, g = { x: a, y: b, h, k, co: STANY[co] || 'stoi', mowi: slowo(x.t, 160), mowiOd: null, prowadzi: slowo(o.imie || o.kto, 40) || 'gość' }; if (m) zajeci.set(m.id, g); else if (!x.auto) w.push({ id: 'gosc@' + o.o, nazwa: slowo(x.n, 24) || 'Gość', barwa: BARWA.test(x.b) ? x.b : '#e8e8f0', ...g }); }
-    for (const m of mieszkancy()) { const z = zajeci.get(m.id), g = z || gdzieJest(m, ms / 1000); if (!g) continue; const t = slowo(m.mowi, 160).trim(); w.push({ id: m.id, nazwa: m.nazwa, barwa: m.barwa, h: null, prowadzi: null, ...g, mowi: (z && z.mowi) || t, mowiOd: z && z.mowi ? ms : t ? odKiedy('mieszkancy/:' + m.id + '/mowi') : null }); }
-    return w;
+    if (!swieze()) return []; const w = [], zajeci = new Map(), teraz = chwila(), spis = mieszkancy();
+    const mowa = (kto, tekst, od) => { const t = slowo(tekst, 160).trim(), b = slowa.get(kto); if (!t) { slowa.delete(kto); return { mowi: '', mowiOd: null }; } if (!b || b.t !== t) slowa.set(kto, { t, od: b || od === undefined ? teraz : null }); return { mowi: t, mowiOd: od || slowa.get(kto).od }; };
+    // po kolei według okna, nie według tego, kto odezwał się ostatni: gdy dwoje prowadzi tego samego, nie miga między nimi
+    for (const o of (Array.isArray(obecni) ? obecni : []).filter(q => q && q.x && typeof q.x === 'object' && typeof q.x.m === 'string' && miejsceZ(q.x.p)).sort((a, b) => (String(a.o) < String(b.o) ? -1 : 1))) {
+      const x = o.x, gosc = x.m === 'gosc', m = gosc ? null : o.pisze !== false && spis.find(q => q.id === x.m); if (gosc ? x.auto : !m || zajeci.has(m.id)) continue; const [a, b, h, k, co] = x.p, id = gosc ? 'gosc@' + o.o : m.id;
+      if (m) { const z = x.p.join(), b2 = znaki.get(o.o); if (!b2 || b2.z !== z) znaki.set(o.o, { z, od: teraz }); else if (teraz - b2.od > 40000) continue; } // okno prowadzącego śpi albo jest schowane: mieszkaniec wraca do siebie
+      const g = { x: a, y: b, h, k, co: STANY[co] || 'stoi', plynie: plynie(a, b), ...mowa(id, x.t), prowadzi: slowo(o.imie || o.kto, 40) || 'gość' };
+      if (m) { zajeci.set(id, g); zostawieni.set(id, { x: a, y: b, h, t: teraz }); } else w.push({ id, nazwa: (o.pisze === false ? slowo(o.imie, 24) : slowo(x.n, 24) || slowo(o.imie, 24)) || 'Gość', barwa: BARWA.test(x.b) ? x.b : '#e8e8f0', ...g }); // kto tylko patrzy, nosi imię, które dał mu dom, a nie to, które sam sobie wpisał
+    }
+    for (const m of spis) {
+      let g = zajeci.get(m.id); const p = zostawieni.get(m.id);
+      if (!g && p) { const s = stan.gdzie && stan.gdzie[m.id]; if (teraz - p.t > 6000 || (Array.isArray(s) && s[2] >= p.t - 2500)) zostawieni.delete(m.id); else g = { x: p.x, y: p.y, h: p.h, k: null, co: 'stoi', plynie: plynie(p.x, p.y), prowadzi: null }; }
+      if (!g || !g.prowadzi) { const z = g || gdzieJest(m, ms / 1000); if (!z) continue; g = { h: wysoko(z.x, z.y), plynie: plynie(z.x, z.y), prowadzi: null, ...z, ...mowa(m.id, m.mowi, odKiedy('mieszkancy/:' + m.id + '/mowi')) }; } else if (!g.mowi) Object.assign(g, mowa(m.id + '#', m.mowi, odKiedy('mieszkancy/:' + m.id + '/mowi')));
+      w.push({ id: m.id, nazwa: m.nazwa, barwa: m.barwa, ...g });
+    }
+    if (znaki.size > 200) znaki.clear(); if (slowa.size > 400) slowa.clear(); return w;
   }
-  return { ludzie, mieszkancy: () => (swieze() ? mieszkancy() : []), gdzie: (m, ms = chwila()) => { if (!swieze()) return null; const q = typeof m === 'string' ? mieszkancy().find(x => x.id === m) : m; return q ? gdzieJest(q, ms / 1000) : null; }, pora: (ms = chwila()) => (swieze() ? poraO(ms) : 12), odCel: m => (swieze(), odCel(m)) };
+  return { ludzie, mieszkancy: () => (swieze() ? mieszkancy().map(m => ({ ...m })) : []), wysoko: (x, y) => (swieze() ? wysoko(x, y) : 1), gdzie: (m, ms = chwila()) => { if (!swieze()) return null; const q = typeof m === 'string' ? mieszkancy().find(x => x.id === m) : m; return q ? gdzieJest(q, ms / 1000) : null; }, pora: (ms = chwila()) => (swieze() ? poraO(ms) : 12), odCel: m => (swieze(), odCel(m)) };
 }

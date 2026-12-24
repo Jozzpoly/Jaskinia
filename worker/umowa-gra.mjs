@@ -81,8 +81,11 @@ Biblioteki podaje dom, więc w pliku jest tylko Twój kod:
   const plik = await jk.plik('<id>');                                        plik z domu (plik/1: model, obraz, dźwięk, do 1,5 MB) jako Blob
   import { model, czesci, wDomu } from 'jaskinia/modele';                           jego modele: .bbmodel prosto z zapisu Blockbencha, .glb, .gltf, .obj; await model(plik) to THREE.Group w metrach, a await model(plik, { czesc }) jedna grupa z pliku (które są: await czesci(plik)); { kosci: true } oddaje kości po nazwach z Blockbencha; .obj wchodzi samym kształtem; wDomu() mówi, które jego modele leżą w domu
   import { zycie } from 'jaskinia/mieszkancy';                                mieszkańcy mapy w Twojej grze: const Z = zycie(mapa), gdzie mapa to jk.praca (własna albo druga scena) w formacie mapa-klockow/2
-    Z.ludzie(obecni) w każdej klatce oddaje wszystkich, którzy są teraz na mapie: [{ id, nazwa, barwa, x, y, h, k, co, mowi, prowadzi }]; x, y w kolumnach mapy (środek kolumny 3 to 3.5), k: kierunek (przód to sin k po x, cos k po y; null: bez zmian),
-    co: 'idzie' | 'stoi' | 'siedzi', obecni: ostatnia lista z mapa.naObecnych. Gdzie kto jest, wynika z mapy i godziny, więc Fable stoi w Twojej grze tam, gdzie na wyspie i w każdym innym oknie. Z.pora() to godzina na tej mapie. Rysujesz ich po swojemu: pieszo, w gokarcie, z lotu ptaka.
+    Z.ludzie(obecni) w każdej klatce oddaje wszystkich, którzy są teraz na mapie: [{ id, nazwa, barwa, x, y, h, k, co, plynie, mowi, mowiOd, prowadzi }]; x, y w kolumnach mapy (środek kolumny 3 to 3.5), h: wysokość stóp w klockach od dołu mapy,
+    k: kierunek (przód to sin k po x, cos k po y; null: bez zmian), co: 'idzie' | 'stoi' | 'siedzi', obecni: ostatnia lista z mapa.naObecnych (Twojego okna w niej nie ma: kogo sam prowadzisz, tego z wyniku pomiń).
+    mowi zostaje w scenie na długo, więc dymek pokaż kilkanaście sekund od mowiOd (ms, null: nie wiadomo) albo gdy ktoś stoi blisko. Z.pora() to godzina na tej mapie, Z.wysoko(x, y): wysokość ziemi w klockach.
+    Prowadzisz kogoś? mapa.tu({ m: '<id mieszkańca>', p: [x, y, h, k, 0 stoi | 1 idzie | 2 siedzi], t: 'co mówi' }) pokaże go tak wszystkim oknom; mapa.tu(null) go puszcza. Gość ma własną postać: m: 'gosc', n: imię, b: barwa.
+    Gdzie kto jest, wynika z mapy i godziny, więc Fable stoi w Twojej grze tam, gdzie na wyspie. Wyjątek: tuż po poleceniu okno otwarte później może widzieć go w innym miejscu drogi do tego samego celu. Rysujesz ich po swojemu: pieszo, w gokarcie, z lotu ptaka.
   const [id] = await jk.wgraj(e.dataTransfer.files);                          plik upuszczony na okno zostaje w domu (Jaskinia pyta o to człowieka); id trzymaj w scenie
     Najwyżej 12 naraz. null stoi przy pliku, którego dom nie wziął (ponad 1,5 MB, koniec dobowej puli). Gdy człowiek powie „nie”, gdy to gość albo poprzednie pytanie jeszcze stoi,
     wgraj odrzuca obietnicę, więc łap to (try, catch) i pokaż plik tylko u niego. Plik zobaczy każdy, kto widzi pracę, a gdy praca nie leży w domu: każdy, kto wejdzie do Jaskini.
@@ -95,7 +98,8 @@ Dwie sceny w jednym oknie: auto stoi na mapie, którą ktoś układa w oknie obo
   const mapa = await jk.praca({ scena: '<id pracy z domu>' });   na żywo i do czytania: mapa.na(s => …), mapa.stan, mapa.teraz(), mapa.tu({ … }) (gdzie w niej jestem), mapa.naObecnych(…)
   Klocek postawiony w edytorze przychodzi od razu, a zmienia się ją tam, gdzie się ją buduje. Ctrl+Z w grze cofa grę, nie mapę. id wybranej mapy trzymaj w swojej scenie.
   Obietnica odrzuca, gdy id jest puste albo złe i gdy dom nie oddał pracy: złap to (catch) i stań na własnej ziemi. Zmieniasz mapę: stara.zamknij(). Najwyżej 8 scen naraz.
-  Co leży w domu: (await jk.pytaj('read', { what: 'spis', rodzaj: 'siedlisko/1' })).rzeczy, kształt mówi cechy.format. Otwórz ją obok po kliknięciu: jk.pytaj('open', { rzecz: '<id>' }).
+  Co leży w domu: (await jk.pytaj('read', { what: 'spis', rodzaj: 'siedlisko/1' })).rzeczy, kształt mówi cechy.format. Otwórz ją obok po kliknięciu: jk.pytaj('open', { rzecz: '<id>' }), a w innym narzędziu, które ten format czyta: { rzecz, narzedzie: '<id>' }
+  (które umieją: spis z rodzaj: 'gosc/1' i cechy.czyta).
 
 Co warto wiedzieć:
   - W scenie (jk.praca) trzymaj to, z czego świat jest zbudowany. Położeń z każdej klatki tam nie wkładaj: liczy je fizyka w oknie, a innym pokazuje je p.tu.
