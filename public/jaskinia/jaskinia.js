@@ -6671,6 +6671,7 @@ const ICONS = {
   splitRow: 'M2.5 3.5h11v9h-11z M8 3.5v9',
   splitCol: 'M2.5 3.5h11v9h-11z M2.5 8h11',
   float: 'M5.5 5.5V2.5h8v7h-3 M2.5 6.5h8v7h-8z',
+  teczka: 'M2.5 12.5v-9h4l1.3 1.6h5.7v7.4z M2.5 6.6h11',
   polL: 'M2.5 3.5h11v9h-11z M8 3.5v9 M4.4 5.6v4.8 M6.1 5.6v4.8',
   polP: 'M2.5 3.5h11v9h-11z M8 3.5v9 M9.9 5.6v4.8 M11.6 5.6v4.8',
   dock: 'M2.5 2.5h11v11h-11z M8 5v5.5 M5.5 8 8 10.5 10.5 8',
@@ -20799,7 +20800,7 @@ const startZnak = g => (ICONS[g] ? g : 't_karta');
 function startOpisz(w) {
   if (w.r === 'okno') { const T = TYPES[w.okno]; return { nazwa: w.moja || (T ? t(T.name) : w.n || w.okno), opis: T ? t(T.desc) : t('Tego okna już nie ma.'), glif: startZnak(T && T.glyph), ton: 'okno' }; }
   if (w.r === 'gra') { const r = R[w.repo], o = r && B.obrazGry(r); return { nazwa: w.moja || (r ? r.short || r.name : w.n || w.repo), opis: t('gra'), glif: 'play', ton: 'gra', obraz: o ? String(o.src || o) : '' }; }
-  if (w.r === 'link') return { glif: 'link', ton: 'link' };
+  if (w.r === 'link') return { glif: 'link', ton: 'link' }; if (w.r === 'teczka') return { nazwa: w.moja || w.n || t('Teczka'), ton: 'teczka', glif: 'teczka' };
   if (w.r !== 'rzecz') return {};
   const g = w.k === 'gosc' ? guestNow(w.id) : null, p = w.k === 'siedlisko' ? praceLista().find(x => x.id === w.id) : null, k = w.k === 'kanal' && RZ.kanaly ? RZ.kanaly.get(w.id) : null, nz = p ? p.nazwa : g ? g.tytul : k ? '#' + k.nazwa : '';
   return { nazwa: w.moja || nz || w.n || t('rzecz z domu'), opis: p ? (guestNow(p.gosc) ? t('praca w: {0}', guestNow(p.gosc).tytul) : t('praca')) : g ? lstr(g.opis, 90) : k ? lstr(k.opis, 90) || t('rozmowa') : { pulpit: t('pulpit z domu'), slowo: t('słowo w rozmowie'), plik: '' }[w.k] ?? '',
@@ -20823,8 +20824,8 @@ function startOtworz(w) {
     .then(r => (r ? otworzRzecz(r, a) : oknoRzeczy(a))).catch(err => { console.error(err); oknoRzeczy(a); });
 }
 /* „Połóż tu…”: the list of Ctrl+K, only that a line puts the thing down instead of opening it */
-function startWybierz(at, poloz, { zdjete = [], oddaj, karteczka } = {}) {
-  const l = karteczka ? [{ label: t('Karteczka'), desc: t('notatka przyklejona do Startu; piszesz od razu'), icon: 'pencil', act: karteczka }] : []; // looked for here on a phone, by „kart” and „notat” (a stranger's hand, 24 Dec)
+function startWybierz(at, poloz, { zdjete = [], oddaj, karteczka, teczka } = {}) {
+  const l = karteczka ? [{ label: t('Karteczka'), desc: t('notatka przyklejona do Startu; piszesz od razu'), icon: 'pencil', act: karteczka }] : []; if (teczka) l.push({ label: t('Nowa teczka'), desc: t('folder: wkładasz do niej, co chcesz'), icon: 'teczka', act: teczka }); // looked for here on a phone, by „kart” and „notat” (a stranger's hand, 24 Dec)
   let glowa = null; for (const x of skoczPozycje()) { if (x.head) { glowa = x; continue; } if (!x.co) continue; if (glowa) { l.push(glowa); glowa = null; } l.push({ ...x, ...(x.co.r === 'gra' ? { desc: t('gra') } : {}), act: () => poloz(x.co) }); }
   const zd = zdjete.length ? [{ head: t('Zdjęte z tego układu') }, ...zdjete.map(z => ({ label: z.nazwa, desc: t('projekt wraca na Start'), icon: 't_karta', act: () => oddaj(z.id) }))] : [];
   openMenu(root.querySelector('.jk-brand') || root, zdjete.length > 6 ? [...l, ...zd] : [...zd, ...l], // a few taken off lie on top; an empty desk has all of them, at the end

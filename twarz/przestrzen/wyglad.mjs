@@ -171,12 +171,18 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const k = { el, kb, pas, blask, kropka, pol: { ob, ik, im, op, tx, otw }, ostatnie: '', r, ust: { czeka: 0 }, stopien: null, ash: false };
     wypelnijPolozona(k); return k;
   }
+  const barwaRzeczy = (r) => { if (r.dodane) return barwyPolozonej({ not: r.dodane.r === 'notatka', ton: r.dodane.ton || 0 }, ''); const ash = !!(r.repo && r.repo.life === 'zakończone'); return barwy(ash ? null : stopienZ(r.repo && P.wiekDni ? P.wiekDni(r.repo) : null), 0, '', ash); };
+  function obrazekTeczki(z) {
+    const kw = (r) => { const src = r && (typeof r.obraz === 'string' ? r.obraz : r.obraz && r.obraz.src) || '', b = r && barwaRzeczy(r); return h('i', { style: r ? `background:${b.plyta}` : '' }, src && /^(https?:\/\/|\/|data:image\/)/.test(src) ? h('img', { src, alt: '', draggable: 'false', loading: 'lazy', decoding: 'async' }) : null); };
+    return h('span', { class: 'prz-pol-tk' }, ...Array.from({ length: z.length > 4 ? 9 : 4 }, (_, i) => kw(z[i])));
+  }
   function wypelnijPolozona(k) {
     const r = k.r, w = r.dodane, q = k.pol, not = w.r === 'notatka', src = !not && typeof r.obraz === 'string' && /^(https?:\/\/|\/|data:image\/)/.test(r.obraz) ? r.obraz : '';
     k.not = not; k.ton = not ? w.ton || 0 : null; k.el.dataset.ton = not ? 'not' : r.ton || ''; k.el.classList.toggle('not', not); k.el.classList.toggle('zob', !!src);
     if (q.im.textContent !== r.nazwa) q.im.textContent = r.nazwa; q.op.textContent = not ? '' : r.opis || ''; if (q.tx.textContent !== (not ? w.tekst : '')) q.tx.textContent = not ? w.tekst : '';
     k.kb.title = not ? '' : r.nazwa + (r.opis ? '\n' + r.opis : '');
-    if (!not && q.ik.dataset.g !== (r.glif || '')) { q.ik.dataset.g = r.glif || ''; q.ik.replaceChildren(P.ikona ? P.ikona(r.glif, 40) : ''); }
+    const tecz = w.r === 'teczka'; k.el.classList.toggle('tecz', tecz); if (tecz) { const z = r.zawartosc || [], zn = 't' + z.length + '|' + z.slice(0, 9).map((x) => x.id + (x.zycie || '') + (x.obraz ? 1 : 0)).join(); if (q.ik.dataset.g !== zn) { q.ik.dataset.g = zn; q.ik.replaceChildren(obrazekTeczki(z)); q.ik.classList.toggle('dziewiec', z.length > 4); } }
+    else if (!not && q.ik.dataset.g !== (r.glif || '')) { q.ik.dataset.g = r.glif || ''; q.ik.replaceChildren(P.ikona ? P.ikona(r.glif, 40) : ''); }
     if (q.ob.dataset.src !== src) { q.ob.dataset.src = src; q.ob.replaceChildren(...(src ? [h('img', { src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })] : [])); }
     q.ob.hidden = !src; if (q.otw) { q.otw.hidden = not; q.otw.title = q.otw.ariaLabel = t_('Otwórz: {0}', r.nazwa); }
     if (!src && !not && P.obrazPolozonej && k.pytano !== r.id + JSON.stringify(w)) { k.pytano = r.id + JSON.stringify(w); P.obrazPolozonej(w).then((o) => { if (o && karty.get(r.id) === k) { k.r = { ...k.r, obraz: o }; k.wlasnyObraz = o; wypelnijPolozona(k); popros(); } }).catch(() => {}); }
@@ -196,7 +202,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     if (k.not) { const p = tnij(m * 0.07, 4, 14); k.kb.style.padding = `${p.toFixed(1)}px ${(p * 1.15).toFixed(1)}px`; q.tx.style.fontSize = pismoKarteczki(k.r.dodane.tekst, Math.max(8, sw - 2 - 2.3 * p), Math.max(8, sh - 2 - 2 * p)) + 'px'; q.tx.hidden = bez; return; }
     k.kb.style.padding = '0'; const zOb = !q.ob.hidden, obok = !zOb && (sw > sh * 2.1 || sh < 62), pion = !zOb && !obok && sw < 58 && sh > sw * 1.8;
     k.el.classList.toggle('obok', obok); k.el.classList.toggle('waska', pion);
-    const ik = zOb ? 0 : obok ? tnij(sh * 0.5, 14, 40) : tnij(Math.min(sw * 0.46, sh * 0.4), 14, 84), f = tnij(Math.min(obok ? sh * 0.3 : m * 0.14, 20), 11, 20);
+    const tk = k.r.dodane.r === 'teczka', ik = zOb ? 0 : obok ? tnij(sh * (tk ? 0.66 : 0.5), 14, tk ? 60 : 40) : tnij(Math.min(sw * (tk ? 0.6 : 0.46), sh * (tk ? 0.58 : 0.4)), 14, tk ? 130 : 84), f = tnij(Math.min(obok ? sh * 0.3 : m * 0.14, 20), 11, 20);
     q.ik.hidden = zOb; q.ik.style.width = q.ik.style.height = ik.toFixed(1) + 'px'; q.im.style.fontSize = f.toFixed(1) + 'px'; q.im.hidden = bez || (!obok && !zOb && sh < ik + f * 1.3 + 8);
     const miejsce = obok ? sh - 6 : sh - (zOb ? sh * 0.45 : ik) - 16, wier = Math.max(1, Math.min(3, Math.floor(miejsce / (f * 1.2)))); q.im.style.webkitLineClamp = String(wier);
     q.op.hidden = bez || !k.r.opis || miejsce < wier * f * 1.2 + 30 || sw < 120; if (q.otw) q.otw.hidden = m < 34;
@@ -876,5 +882,5 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     for (const r of reka.rzeczy.values()) { const k0 = karty.get(r.id); g.fillStyle = k0 ? k0.pas.style.background || K.zimny : K.zimny; if (k0 && k0.stopien != null) g.fillStyle = barwaRampy(k0.stopien); g.fillRect(X(r.x), Y(r.y), Math.max(1.5, r.w * m.s0), Math.max(1.5, r.h * m.s0)); }
     g.strokeStyle = K.reka; g.lineWidth = 1.2; g.strokeRect(X(m.wid.x) + 0.5, Y(m.wid.y) + 0.5, m.wid.w * m.s0, m.wid.h * m.s0);
   }
-  return { barwaKarteczki, paleta, rysujKarty, rysujDzielnice, rysujPowierzchnie, wypelnij, mapkaSkala, pamiecImion, brudne: () => brudnych, ustawKroj: (v) => { krojImion = v; } };
+  return { barwaKarteczki, barwaRzeczy, paleta, rysujKarty, rysujDzielnice, rysujPowierzchnie, wypelnij, mapkaSkala, pamiecImion, brudne: () => brudnych, ustawKroj: (v) => { krojImion = v; } };
 }

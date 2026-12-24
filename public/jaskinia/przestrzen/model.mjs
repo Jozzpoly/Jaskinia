@@ -1353,7 +1353,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   }
 
   // szukanie w miejscu: nazwa, repozytorium i jego opis; to samo mówi, co gaśnie, i co zaznacza Enter
-  const pasuje = (r, fraza) => { const f = String(fraza || '').trim().toLowerCase(); return !f || `${r.nazwa} ${r.repo ? r.repo.name + ' ' + (r.repo.desc || '') : ''}`.toLowerCase().includes(f); };
+  const pasuje = (r, fraza) => { const f = String(fraza || '').trim().toLowerCase(); return !f || (r.zawartosc || []).some((x) => pasuje(x, f)) || `${r.nazwa} ${r.repo ? r.repo.name + ' ' + (r.repo.desc || '') : ''}`.toLowerCase().includes(f); };
 
   return {
     pasuje,

@@ -56,6 +56,7 @@ export const WZORY = Object.freeze([
   ['kolumny', 'Kolumny rodzin', 'rodzina obok rodziny, jak na tablicy'],
   ['pulpit', 'Pulpit', 'kafle puszczone luzem: kładziesz, gdzie chcesz, i ciągniesz za brzeg'],
   ['ikony', 'Ikony', 'projekty jak skróty w kolumnach z lewej, reszta pulpitu wolna; za oknem prawdziwa pora dnia'],
+  ['teczki', 'Rodziny w teczkach', 'każda rodzina w swojej teczce, kto jest sam, ten leży luzem; dwuklik otwiera'],
   ['pusty', 'Pusty pulpit', 'nic na nim nie leży: kładziesz tylko to, czego chcesz'],
 ]);
 // `rzeczy`: [{id, nazwa, rodzina, zycie (ISO), miary}], `rodziny`: [{id, nazwa}], `okno`: {w, h}, `naScenie`: id, `widac`: Map id -> prostokąt na ekranie (dla pulpitu)
@@ -66,6 +67,12 @@ export function wzor(ktory, { rzeczy, rodziny = [], okno, regula = null, naSceni
   // jak świeżo włączony komputer: projekty zostają w Jaskini, a na nim leży to, co sam położy (polozone.mjs)
   if (ktory === 'pusty') { const { dodane: _d, ...R } = zReguly(regula, { miara, ramki: false, twarz: 'kafel', styk: false }); return { regula: { ...R, ukryte: Object.fromEntries(rzeczy.filter((r) => !r.dodane).map((r) => [r.id, 1])) }, miejsca: {}, grupy: [], t: 0 }; }
   // jak pulpit w Windowsie: małe kafle w kolumnach od lewej, rodzina przy rodzinie, a w niej najświeższe pierwsze; to, co sam położył, zostaje, gdzie leży
+  if (ktory === 'teczki') {
+    const wg = new Map(); for (const r of swieze) if (!r.dodane && r.rodzina && !r.luzem) { if (!wg.has(r.rodzina)) wg.set(r.rodzina, []); wg.get(r.rodzina).push(r); } const nazwa = new Map(rodziny.map((f) => [String(f.id), f.nazwa])), klucz = (k) => 'd:t' + String(k).toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, 20).padEnd(6, '0');
+    const T = [...wg].filter(([, L]) => L.length > 1).sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1)), dodane = Object.fromEntries(T.map(([k, L]) => [klucz(k), { r: 'teczka', n: nazwa.get(String(k)) || String(k), w: L.map((r) => r.id) }])), wT = new Set(T.flatMap(([, L]) => L.map((r) => r.id)));
+    const reszta = wzor('ikony', { rzeczy: [...T.map(([k], i) => ({ id: klucz(k), rodzina: '\u0000', zycie: new Date(1e12 - i).toISOString() })), ...rzeczy.filter((r) => !wT.has(r.id) && !r.dodane).map((r) => ({ ...r, rodzina: r.rodzina && !r.luzem ? '\u0001' : '' }))], okno, regula });
+    return { ...reszta, regula: { ...reszta.regula, dodane: { ...(reszta.regula.dodane || {}), ...dodane } } };
+  }
   if (ktory === 'ikony') {
     // wielkość ikon taka, żeby kolumny zajęły najwyżej połowę okna: pulpit ma mieć wolne miejsce także na laptopie
     const G = 10, B = 16, n = rzeczy.filter((r) => !r.dodane).length, rzedow = (w) => Math.max(3, Math.floor((o.h - 2 * B + G) / (w + G))), IKONY = [[132, 92], [118, 82], [106, 72], [94, 62]], [szer, wys] = IKONY.find(([s, w]) => Math.ceil(n / rzedow(w)) * (s + G) + B <= o.w / 2) || IKONY.at(-1), wKol = rzedow(wys), ile = new Map(); for (const r of swieze) if (!r.dodane) ile.set(r.rodzina || '', (ile.get(r.rodzina || '') || 0) + 1);
