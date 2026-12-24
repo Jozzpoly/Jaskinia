@@ -11,7 +11,7 @@
    goes along with the next hand, and when another device of his brings a newer version, it gives way to the one that comes. Before that two
    screens with one living world wrote to each other all night and every tree stood twice (the second attack, 22 Dec). */
 /* <zywa-dom> (worker/praca-zywa-dom.test.mjs runs this part with a small house at the other end) */
-const ZYWA_CISZA = 6000, ZYWA_ODSTEP = 20000, ZYWA_CIAGLE = 60000, ZYWA_BAJTOW = 65536;
+const ZYWA_CISZA = 6000, ZYWA_ODSTEP = 20000, ZYWA_CIAGLE = 60000, ZYWA_WPROST = 65536, ZYWA_BAJTOW = 1500000;
 const zywaMoja = () => miejsceJa === true && hasMiejsce();
 const zywaBajtow = stan => new TextEncoder().encode(JSON.stringify(stan)).length;
 /* what goes home and what comes from there waits for its turn: a page that read its own save as somebody else's would build it in twice */
@@ -42,17 +42,30 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
     const stan = p.d.stan, d = p.dom;
     if (d && (d.baza === stan || (sama && !zywaCzeka(d)))) return { ok: true, id: d.id, wersja: d.w, nazwa: d.nazwa, bezZmian: !nowa, nowa };
     const bajtow = zywaBajtow(stan);
-    if (bajtow > ZYWA_BAJTOW) return { ok: false, duza: true, powod: t('Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 64 KB. Zostaje w tej przeglądarce.', Math.ceil(bajtow / 1024)) };
+    if (bajtow > ZYWA_BAJTOW) return { ok: false, duza: true, powod: t('Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 1,5 MB. Zostaje w tej przeglądarce.', Math.ceil(bajtow / 1024)) };
     let nazwa = d ? d.nazwa : '', obraz = null;
     if (!d) {
       if (okno) obraz = await portretOkna(okno);
       await praceCzytaj(true);
       nazwa = pracaNazwa(stan, p.nazwa, praceLista(p.gosc).filter(x => x.jego).map(x => x.nazwa));
     }
+    const op = 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    let stanPola = d ? { stan, stan_zapis: null, stan_rozmiar: null } : { stan };
+    if (bajtow > ZYWA_WPROST) {
+      const u8 = new TextEncoder().encode(JSON.stringify(stan));
+      let rb = null;
+      for (let i = 0; i < (zegnaj ? 1 : 2) && !rb; i++) {
+        try { rb = await fetch(new URL('/api/srodowisko/bajty?pula=stan&op=' + encodeURIComponent(op + '-b'), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: u8, signal: AbortSignal.timeout(20000) }); } catch { rb = null; }
+      }
+      if (!rb || rb.status >= 500) return siec;
+      const db = (await rb.json().catch(() => null)) || {};
+      if (rb.status < 200 || rb.status >= 300 || db.ok === false || typeof db.zapis !== 'string') return { ok: false, powod: t('Dom nie przyjął bajtów pracy: {0}', String(db.blad || rb.status).slice(0, 160)) };
+      stanPola = d ? { stan: null, stan_zapis: db.zapis, stan_rozmiar: u8.length } : { stan_zapis: db.zapis, stan_rozmiar: u8.length };
+    }
     // kept with the work before it leaves: when the answer is lost with the page, the next one sends the very same save and learns its number
     const bez = { ...zywaBez(p), ...(p.samo.size ? { samo: [...p.samo].slice(0, 60) } : {}) };
-    p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op: 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1',
-      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, ...(p.format ? { format: p.format } : {}), ...(razem ? { razem: true } : {}), stan, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
+    p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op, co: 'poloz', rodzaj: 'siedlisko/1',
+      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { ...stanPola, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, ...(p.format ? { format: p.format } : {}), ...(razem ? { razem: true } : {}), ...stanPola, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
     p.brudna = true; zywaZapisz(p);
     const r = await zywaWyslij(p, zegnaj);
     if (!r) return siec;

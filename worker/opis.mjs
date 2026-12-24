@@ -2,6 +2,7 @@
 // Wszystko tu powstaje z danych w chwili pytania. Stałe są tylko zdania opisujące drzwi i umowę okna.
 // Goły tekst, bo najsłabsze ciało agenta umie tylko wejść pod adres i przeczytać.
 import { TYPY, STOPNIE, USTAWIENIA } from './srodowisko.mjs';
+import { zBase64, stanZBajtow } from './pliki.mjs';
 import { znajdz } from '../public/praca-zywa.mjs';
 import { OBSERWATOR, PREFIKS_PLIKU } from './obserwator.mjs';
 import { WERSJA } from './miejsce.mjs';
@@ -61,7 +62,7 @@ export function czasowniki(s) {
     { nazwa: 'przywroc-uklad', ktoredy: 'drzwi: POST /api/srodowisko/ruch z co: przywroc-uklad', opis: 'ustawia położenia widoku tak, jak leżały w zapisanej chwili (rzecz chwila/1: nazwa, widok, akt); zapisuje tylko różnicę', wejscie: '{op, co: "przywroc-uklad", chwila: <id>, gest?, publikuj?}', wynik: '{skutek: "przywrocony-uklad", rzeczy}; ta sama granica publikacji co przy cofnij' },
     { nazwa: 'gesty', ktoredy: 'drzwi: GET /api/srodowisko/gesty?ile=', opis: 'ostatnie gesty pytającego: znak, ile rzeczy ruszył, kiedy', wejscie: 'ile? (domyślnie 20); potrzebny klucz', wynik: '{gesty: [{gest, rzeczy, akt, kiedy}]}' },
     { nazwa: 'widok-w-chwili', ktoredy: 'drzwi: GET /api/srodowisko/widok-w-chwili?widok=&akt=', opis: 'położenia widoku takie, jakie były przy danym akcie', wejscie: 'widok: identyfikator widoku, akt: numer aktu', wynik: '{polozenia: [{rzecz, akt, cechy}]}' },
-    { nazwa: 'bajty', ktoredy: 'drzwi: POST /api/srodowisko/bajty?op=<identyfikator czynności> (bajty w ciele żądania) i GET /api/srodowisko/bajty?rzecz=<id>&odcisk=', opis: 'duża treść: bajty pliku wchodzą jako niezmienny zapis (do 1500000 bajtów), a wychodzą przez rzecz rodzaju plik/1, oczami czytającego; z odciskiem zawsze te same', wejscie: 'POST: ciało to bajty; potem rzecz plik/1 {nazwa, typ, rozmiar, tresc: <zapis>} zwykłym ruchem poloz. GET: rzecz = id pliku, odcisk (niewymagany) = przypięta wersja', wynik: 'POST: {zapis, rozmiar}; GET: bajty z typem z rzeczy' },
+    { nazwa: 'bajty', ktoredy: 'drzwi: POST /api/srodowisko/bajty?op=<identyfikator czynności>[&pula=stan] (bajty w ciele żądania) i GET /api/srodowisko/bajty?rzecz=<id>&odcisk=', opis: 'duża treść: bajty pliku albo dużego stanu siedliska (>64 KB) wchodzą jako niezmienny zapis (do 1500000 bajtów) i wychodzą przez rzecz plik/1 albo siedlisko/1 (stan_zapis), oczami czytającego; pula=stan przyjmuje tylko poprawny JSON stanu i ma własną dobową pulę osobną od plików i kodu', wejscie: 'POST: ciało to bajty (dla siedlisko/1.stan_zapis dodaj &pula=stan); potem rzecz plik/1 {nazwa, typ, rozmiar, tresc: <zapis>} albo siedlisko/1 {stan_zapis: <zapis>, stan_rozmiar}. GET: rzecz = id rzeczy, odcisk (niewymagany) = przypięta wersja', wynik: 'POST: {zapis, rozmiar}; GET: bajty z typem z rzeczy' },
     { nazwa: 'ustawienia', ktoredy: 'drzwi: GET /api/srodowisko/ustawienia?dla=&nakladki=&nazwy=&deklaracje=tak (tekstem: /ustawienia)', opis: 'wartości wszystkich pokręteł policzone dla zasięgu: rzecz, jej obszar i obszary w górę, całe Miejsce, z włączonymi zestawami (motyw, preset)', wejscie: 'dla?: rzecz, przez którą patrzysz (bez niej całe Miejsce); nakladki?: profile albo inne rzeczy przed łańcuchem; nazwy?: tylko te pokrętła; deklaracje?', wynik: '{wartosci: {nazwa: {wartosc, skad, zasieg, rzecz}}, lancuch, akt}' },
     { nazwa: 'spojnosc', ktoredy: 'drzwi: GET /api/srodowisko/spojnosc?ile=&pomin=&rodzaj=&najwyzej=', opis: 'sprawdzian spójności: które rzeczy NIE zgadzają się ze swoim własnym kształtem — leżą w innym obszarze niż rzecz, od której kształt każe im brać obszar (lezy_z), albo nie przechodzą dzisiejszego sprawdzenia cech. Tylko czyta, niczego nie naprawia: naprawa rzeczy jest ruchem i ma mieć autora. Przy urwaniu na budżecie mówi to wprost, bo nieznane to nie zero', wejscie: 'ile? (ile rzeczy naraz, domyślnie 3000), pomin?, rodzaj?, najwyzej? (ile niezgodności wypisać)', wynik: '{akt, sprawdzone, urwane, nastepne, bez_ksztaltu, ile_niezgodnych, rodziny: {lezy_z, ksztalt}, niezgodne: [{rzecz, rodzaj, obszar, rodzina, mowi}], mowi}' },
     { nazwa: 'wywoz', ktoredy: 'drzwi: GET /api/miejsce/eksport (tylko właściciel)', opis: 'całe Miejsce jako jeden plik: niezmienne zapisy, dziennik aktów i głowy; z tego da się odtworzyć spis bez kodu Jaskini', wejscie: '-', wynik: '{format: "jaskinia-miejsce", wersja, zebrane, zapisy, akty, glowy, odczyty}' },
@@ -580,7 +581,14 @@ function czescRzeczy(s, rz, miejsce, dawna, czesc) {
     const slowa = s.slowaPrzy(rz.id, { ile: 40 });
     return ['', slowa.length ? `ROZMOWA PRZY TEJ RZECZY (${slowa.length} ostatnich słów)` : 'Przy tej rzeczy nikt jeszcze nic nie napisał.', ...slowa.map((x) => `  ${dzien(x.utworzono)}, ${ktoJest(s, x.utworzyl)} (/rzecz/${x.id}): ${obetnij(x.cechy.tresc, 600)}`), ''];
   }
-  const stan = (dawna || rz).cechy.stan, z = stan && typeof stan === 'object' ? znajdz(stan, miejsce.map((k, i, l) => (/^\d+$/.test(k) && Array.isArray((znajdz(stan, l.slice(0, i).map((q) => (/^\d+$/.test(q) ? Number(q) : q))) || {}).wartosc) ? Number(k) : k))) : null;
+  const zrodlo = dawna || rz;
+  let stan = zrodlo.cechy.stan;
+  if ((!stan || typeof stan !== 'object') && typeof zrodlo.cechy.stan_zapis === 'string' && typeof s._bajtyZapisu === 'function') {
+    const zb = s._bajtyZapisu(zrodlo.cechy.stan_zapis);
+    const p = zb ? stanZBajtow(zBase64(zb.tresc)) : null;
+    if (p && p.ok) stan = p.stan;
+  }
+  const z = stan && typeof stan === 'object' ? znajdz(stan, miejsce.map((k, i, l) => (/^\d+$/.test(k) && Array.isArray((znajdz(stan, l.slice(0, i).map((q) => (/^\d+$/.test(q) ? Number(q) : q))) || {}).wartosc) ? Number(k) : k))) : null;
   return ['', z ? `MIEJSCE W PRACY: ${gdzie} = ${obetnij(JSON.stringify(z.wartosc), 1500)}` : `Miejsca „${gdzie}” w tej rzeczy nie ma; niżej cała rzecz.`, ''];
 }
 // wersja i miejsce przychodzą z adresu (public/adres-rzeczy.mjs), link składa dom: agent ma go wkleić człowiekowi zamiast adresu całej Jaskini.
@@ -610,6 +618,7 @@ export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], c
     'CECHY',
     Object.keys((dawna || rz).cechy).length ? Object.entries((dawna || rz).cechy).map(([n, w]) => `  ${n}${k && !(n in (k.cechy || {})) ? ' [cecha spoza kształtu]' : ''}: ${obetnij(wart(w), 2000)}`) : '  (żadnych)',
     rz.rodzaj === 'gosc/1' && rz.cechy.kod ? `  kod gościa pod adresem: /gosc/${rz.cechy.kod}` : null,
+    rz.rodzaj === 'siedlisko/1' && (dawna || rz).cechy.stan_zapis ? `  stan pracy pod adresem: /api/srodowisko/bajty?rzecz=${rz.id}&odcisk=${(dawna || rz).cechy.stan_zapis}` : null,
     '',
     `HISTORIA (${h.length}; każda wersja: numer, znacznik, kiedy, kto; treść dawnej wersji: /api/srodowisko/wersja?id=${rz.id}&akt=<znacznik>)`,
     h.map((a) => `  wersja ${a.numer}, znacznik ${a.akt}, ${dzien(a.kiedy)}, ${a.kto}${a.cialo ? ' [' + a.cialo + ']' : ''}`),

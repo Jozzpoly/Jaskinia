@@ -227,7 +227,74 @@ function wallAtt(r, lod, sk) {
   const fs = wallFindings(r);
   return fs.length && lod !== 'D' && skl(sk, 'ustalenia') !== 'nigdy' ? h('span', { class: 'wc-att' + (fs.some(f => f.sev === 'high') ? ' high' : ''), 'data-tip': t('{0} do decyzji', tn(fs.length, 'ustalenie', 'ustalenia', 'ustaleń')), text: fs.length }) : null;
 }
-function wallCardInner(r, lod, sw, sh, sk) {
+/* The name of a card, measured and not guessed from the number of its letters: the guess cut 15 of 39 names on a phone and 8 of 46 on a laptop (24 Dec 2026).
+   Set in the title face, as on the map, on Start and on the larger cards (the small ones had the text face), because it can be narrow: a name narrows before it is
+   cut, and may break after a hyphen or where a joined second word begins („Reflex | Brain”). Lines never break inside a word; when the whole name goes nowhere, its
+   first words stand with an ellipsis („Coopege: Powrót…”, not „Coope… Powr…”), as on the map and on Start.
+   A card keeps its drawing over a range of sizes, so the name is fitted again as the size moves (wcNastroj): a drawing made at the wide end of the range cut it
+   at the narrow one */
+const wcMiary = new Map(), wcImiona = new Map();
+let wcPlotno = null, wcKrojD = null, wcKrojStary = '', wcWer = 0;
+function wcKroj() { // read once in a pass: read between writes it would make the browser work the styles out again for every card
+  if (wcKrojD === null) {
+    wcKrojD = getComputedStyle(document.documentElement).getPropertyValue('--font-display').trim() || 'sans-serif'; queueMicrotask(() => { wcKrojD = null; });
+    if (wcKrojD !== wcKrojStary) { wcKrojStary = wcKrojD; wcWer++; wcMiary.clear(); wcImiona.clear(); }
+  }
+  return wcKrojD;
+}
+document.fonts?.ready?.then(() => { wcMiary.clear(); wcImiona.clear(); wcWer++; });
+function wcSzer(tekst, st) { // width per pixel of type size
+  const k = st + '|' + tekst; let w = wcMiary.get(k);
+  if (w === undefined) {
+    wcPlotno ||= document.createElement('canvas').getContext('2d');
+    wcPlotno.font = `760 100px ${wcKroj()}`; wcPlotno.fontStretch = st === 87.5 ? 'semi-condensed' : st === 75 ? 'condensed' : st === 62.5 ? 'extra-condensed' : 'normal';
+    w = wcPlotno.measureText(tekst).width / 100; if (wcMiary.size > 3000) wcMiary.clear(); wcMiary.set(k, w);
+  }
+  return w;
+}
+function wcCala(slowa, W, H, fs0 = 12, ile = 3) { // { linie, fs, st } or null: these words do not go in W × H in so many lines
+  const zrosle = slowa.length === 1 ? slowa[0].split(/(?<=-)|(?<=\p{Ll})(?=\p{Lu})/u) : [];
+  const zawin = (cz, sep, fs, st) => {
+    const L = []; for (const c of cz) { const o = L[L.length - 1], x = o + sep + c; if (o !== undefined && wcSzer(x, st) * fs <= W) L[L.length - 1] = x; else L.push(c); }
+    return L.length <= ile && L.length * fs * 1.2 <= H && L.every(x => wcSzer(x, st) * fs <= W) ? L : null;
+  };
+  let naj = null;
+  for (const st of [100, 87.5, 75, 62.5]) for (const [cz, sep] of [[slowa, ' '], ...(zrosle.length > 1 ? [[zrosle, '']] : [])]) for (let fs = fs0; fs >= 9; fs -= 0.5) {
+    const linie = zawin(cz, sep, fs, st); if (!linie) continue;
+    const wynik = fs * (0.78 + 0.22 * (st - 62.5) / 37.5) - (cz === slowa ? [0, 0.5, 2.5][linie.length - 1] : (linie.length - 1) * 3.5); if (!naj || wynik > naj.wynik) naj = { linie, fs, st, wynik }; break;
+  }
+  return naj;
+}
+// one line: narrower first, then smaller (never below min); null: it does not go in
+function wcRzad(nazwa, W, fs, min) {
+  const st = [100, 87.5, 75, 62.5].find(x => wcSzer(nazwa, x) * fs * (x === 100 ? 1.02 : 1) <= W); if (st) return { linie: [nazwa], fs, st };
+  const f = Math.floor(W / wcSzer(nazwa, 62.5) * 4) / 4; return f >= min ? { linie: [nazwa], fs: f, st: 62.5 } : null;
+}
+const WC_ZAWSZE = ['wiek', 'stan', 'dalej', 'liczby', 'wykres', 'zagraj'];
+/* The name of a card at this size. S: under its sign, or upright on a tall strip (pion), like a narrow parcel on the map; larger: beside its sign, in one line and
+   in two when one is not enough („Voxel Aeronautics Workshop”) */
+function wcImie(nazwa, lod, sw, sh, sk) {
+  if (lod === 'D' || lod === 'XXL') return null;
+  const w = Math.floor(sw / 2) * 2, h0 = Math.floor(sh / 2) * 2, ex = WC_ZAWSZE.filter(x => skl(sk, x) === 'zawsze').length, znak = skl(sk, 'znak') !== 'nigdy', k = `${nazwa}|${lod}|${w}|${h0}|${ex}|${znak}`;
+  wcKroj(); let n = wcImiona.get(k); if (n) return n;
+  const s = nazwa.split(/\s+/).filter(Boolean), zPoczatku = (W, H, fs0, ile) => { // the whole name, else its longest beginning, else its first word with the ellipsis of the style
+    let x = wcCala(s, W, H, fs0, ile); for (let i = s.length - 1; !x && i > 0; i--) x = wcCala([...s.slice(0, i - 1), s[i - 1].replace(/[\s:;,.(–-]+$/, '') + '…'], W, H, fs0, ile);
+    return x || { linie: [s[0] || nazwa], fs: 9, st: 62.5 };
+  };
+  if (lod !== 'S') { const W = (sw / sh > 2.1 ? w * 0.46 : w - 29) - (znak ? (lod === 'XL' ? 55 : 41) : 0) - 7; n = wcRzad(nazwa, W, lod === 'XL' ? 19 : 15, 11.5) || { ...zPoczatku(W, 34, 14, 2) }; }
+  else if (w < 58 && h0 > w * 1.5) n = { ...(wcRzad(nazwa, h0 - 13, 11.5, 9) || { linie: [nazwa], fs: 9, st: 62.5 }), pion: 1 };
+  else n = zPoczatku(w - 18.6, h0 - 9 - ex * 15, 12, 3);
+  n.kod = `${n.fs}|${n.st}|${n.linie.join('/')}`; if (wcImiona.size > 2000) wcImiona.clear(); wcImiona.set(k, n); return n;
+}
+function wcNastroj(e, im) { // e: what the wall keeps of a card; written only when something changes, because each writing costs a frame of a zoom
+  if (!im || e.imie === im.kod) return;
+  const n = e.el.querySelector('.wc-sname, .wc-name'); if (!n || n.children.length !== (im.pion ? 0 : im.linie.length)) return; // an older drawing waiting for its turn
+  e.imie = im.kod; n.style.fontSize = im.fs + 'px'; n.style.fontStretch = im.st === 100 ? '' : im.st + '%';
+  if (!im.pion) im.linie.forEach((x, i) => { if (n.children[i].textContent !== x) n.children[i].textContent = x; });
+}
+// how long ago, in whole pieces: where „3 min temu” has no room „3 min” stands, not „3 min t…”
+const wcWiek = r => { const w = r.last_ts ? ago(r.last_ts) : t('bez commitów'), m = w.match(/^(.+) (temu|ago)$/); return (m ? [m[1], m[2]] : [w]).map(x => h('span', { text: x })); };
+function wallCardInner(r, lod, sw, sh, sk, im) {
   const att = null;
   if (lod === 'D') return [h('i', { class: 'wc-dot' })];
   /* close up the card becomes the project's whole card, the same as the Karta window and the N panel (sto-procent O4,
@@ -236,21 +303,12 @@ function wallCardInner(r, lod, sw, sh, sk) {
   if (lod === 'XXL' && B.repoView) return [h('div', { class: 'wc-in xxl' }, B.repoView(r)), null];
   const ma = k => skl(sk, k) !== 'nigdy', zaw = k => skl(sk, k) === 'zawsze';
   if (lod === 'S') {
-    // a tall strip writes its name upright, like a narrow parcel on the map
-    if (sw < 58 && sh > sw * 1.5) return [h('div', { class: 'wc-sname vert', style: { fontSize: clamp((sh - 12) / (r.short.length * 0.6), 8.5, 11.5).toFixed(1) + 'px' }, text: r.short }), att];
-    // words are never broken in the middle ("Gloopipela go", 02_PC 03:52): the font gets smaller first, then a word that
-    // still does not fit ends with an ellipsis; lines break only between words
-    const lw = Math.max(...r.short.split(/\s+/).map(w0 => w0.length));
-    const fs = clamp((sw - 16) / (lw * 0.6), 8.5, 11.5), maxCh = Math.max(3, Math.floor((sw - 14) / (fs * 0.6)));
-    const lines = [];
-    for (const w0 of r.short.split(/\s+/)) { const last = lines[lines.length - 1]; if (last != null && (last + ' ' + w0).length <= maxCh) lines[lines.length - 1] = last + ' ' + w0; else lines.push(w0); }
-    const maxL = sh >= 40 ? 2 : 1, shown = lines.slice(0, maxL);
-    if (lines.length > maxL) shown[maxL - 1] += ' ' + lines.slice(maxL).join(' ');
-    const nameH = Math.round(fs * 1.25 * shown.length);
+    if (im.pion) return [h('div', { class: 'wc-sname vert', text: r.short }), att];
+    const nameH = Math.round(im.fs * 1.2 * im.linie.length);
     // „always” holds on a small card too (a blind hand, 16 Dec: „życie i wiek: zawsze” added nothing to small cards): every
     // such part gets one short line under the name, and the sign gives up its room first
     const ex = [];
-    if (zaw('wiek')) ex.push(h('span', { class: 'wc-sx-l wc-meta' }, B.lifeBadge(r.life), ' ', r.last_ts ? ago(r.last_ts) : t('bez commitów')));
+    if (zaw('wiek')) ex.push(h('span', { class: 'wc-sx-l wc-meta' }, B.lifeBadge(r.life), wcWiek(r)));
     const q = zaw('stan') ? (r.state?.status || r.readme?.lead || '') : '';
     if (q) ex.push(h('span', { class: 'wc-sx-l wc-st', title: q, text: q }));
     if (zaw('dalej') && r.state?.next?.length) ex.push(h('span', { class: 'wc-sx-l wc-next', title: r.state.next[0].t, text: '→ ' + r.state.next[0].t }));
@@ -259,20 +317,20 @@ function wallCardInner(r, lod, sw, sh, sk) {
     if (zaw('zagraj') && r.pages && r.life !== 'zakończone') ex.push(B.playA(r, { class: 'wc-play wc-sx-play' }, B.playIcon(), t('Zagraj')));
     const sg = Math.round(Math.min(sw - 24, sh - nameH - 20 - ex.length * 15, 60));
     return [sg >= 16 && ma('znak') ? h('div', { class: 'wc-badge' }, sigil(r, sg)) : null,
-      h('div', { class: 'wc-sname lines', style: { fontSize: fs.toFixed(1) + 'px' }, lang: 'en', title: r.short }, shown.map(l => h('span', { text: l }))),
+      h('div', { class: 'wc-sname lines', lang: 'en', title: r.short }, im.linie.map(l => h('span', { text: l }))),
       ex.length ? h('div', { class: 'wc-sx' }, ex) : null, att];
   }
   const p = STAT.byName[r.name], v28 = p ? p.v.slice(0, 28).reverse() : [];
-  const big = lod === 'L' || lod === 'XL', wide = sw / sh > 2.1;
+  const big = lod === 'L' || lod === 'XL', wide = sw / sh > 2.1, wykres = ma('wykres') && (zaw('wykres') || v28.some(Boolean)); // four weeks of silence are a flat line across the card: the age says it
   const head = h('div', { class: 'wc-head' }, ma('znak') ? sigil(r, lod === 'XL' ? 46 : 32) : null,
-    h('div', { class: 'wc-tt' }, h('b', { class: 'wc-name', text: r.short }), ma('wiek') ? h('span', { class: 'wc-meta' }, B.lifeBadge(r.life), ' ', r.last_ts ? ago(r.last_ts) : t('bez commitów')) : null));
+    h('div', { class: 'wc-tt' }, h('b', { class: 'wc-name' }, im.linie.map(l => h('span', { text: l }))), ma('wiek') ? h('span', { class: 'wc-meta' }, B.lifeBadge(r.life), wcWiek(r)) : null));
   const foot = h('div', { class: 'wc-foot' });
   if (((big || wide) && ma('liczby')) || zaw('liczby')) foot.append(h('span', { class: 'wc-nums', text: `${fmt(r.commits)} · ${tn(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')} · ${r.api === false ? '?' : r.prs.open} PR`, 'data-tip': r.api === false ? t('Liczby PR nie znam: API GitHuba nie widziało tego repo w tym zrzucie.') : null }));
   if ((((big || wide) && ma('zagraj')) || zaw('zagraj')) && r.pages && r.life !== 'zakończone') foot.append(B.playA(r, { class: 'wc-play' }, B.playIcon(), t('Zagraj')));
-  if (wide) return [h('div', { class: 'wc-in wide' }, head, ma('wykres') ? sparkSvg(v28, 'wc-sp') : null, foot.firstChild ? foot : null), att];
+  if (wide) return [h('div', { class: 'wc-in wide' }, head, wykres ? sparkSvg(v28, 'wc-sp') : null, foot.firstChild ? foot : null), att];
   // what fits is decided by the card's real height: the bottom row first, then activity, the state quote, the next step
   const GAPV = 7, LINE = 16;
-  let room = sh - 22 - (lod === 'XL' ? 46 : 34);
+  let room = sh - 22 - Math.max(lod === 'XL' ? 46 : 34, Math.round(im.linie.length * im.fs * 1.1) + (ma('wiek') ? 18 : 0));
   if (foot.firstChild) room -= 28 + GAPV;
   const sparkH = lod === 'XL' ? 44 : 24;
   // „always” takes its room first; „when it fits” takes what is left, as before; „never” takes nothing
@@ -280,7 +338,7 @@ function wallCardInner(r, lod, sw, sh, sk) {
   // „always” takes its line also when there is no room left, as the chart does; the card cuts at its bottom, never the name
   const zawStan = zaw('stan') && !!quoteAll;
   if (zawStan) room -= LINE + GAPV;
-  const showSpark = ma('wykres') && (zaw('wykres') || room >= sparkH + GAPV);
+  const showSpark = wykres && (zaw('wykres') || room >= sparkH + GAPV);
   if (showSpark) room -= sparkH + GAPV;
   const quote = quoteAll;
   const lines = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 4 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0;
@@ -449,7 +507,11 @@ function renderWall(box, c) {
       }
       place(e.el, it, z);
       if (inView(it)) onScreen++;
-      e.el.style.setProperty('--fz', String(clamp(z * 1.4, 0.45, 1.12)));
+      const fz = clamp(z * 1.4, 0.45, 1.12); e.el.style.setProperty('--fz', String(fz)); wcKroj();
+      const wz = `${wcWer}|${Math.floor(sw / 2)}|${fz}`; if (e.wz !== wz) { // „Gry ze znajomymi” over a narrow frame, not „Gry ze z…”: a narrower cut first, then narrower margins
+        e.wz = wz; const n = f.label || t('Ramka'), ciasna = wcSzer(n, 62.5) * 13 * fz > sw - 6 - 40 * fz, x1 = wcRzad(n, sw - 6 - (ciasna ? 20 : 40) * fz, 13 * fz, 1), st1 = !x1 || x1.st < 100 ? (x1?.st || 62.5) + '%' : '';
+        if (e.imie !== st1 + ciasna) { e.imie = st1 + ciasna; e.el.classList.toggle('ciasna', ciasna); e.el.firstChild.style.fontStretch = st1; }
+      }
       /* far away the frame writes its name across itself, in a size its longest word fits (a blind hand, 16 Dec: at 17%
          „Gry ze znajomymi” ran over „Feniks”); a frame too small for any readable name keeps it for the hover */
       const slowo = Math.max(3, ...(f.label || '').split(/\s+/).map(x => x.length)), fb = Math.min((sw - 16) / (slowo * 0.66), sh * 0.16, 30);
@@ -464,9 +526,9 @@ function renderWall(box, c) {
       const it = cardRect(r), sw = it.w * z, sh = it.h * z;
       seen.add(it.k);
       if (sx(it.x + it.w) < -60 || sx(it.x) > W + 60 || sy(it.y + it.h) < -60 || sy(it.y) > H + 60) { const e0 = els.get(it.k); if (e0) e0.el.hidden = true; continue; }
-      const lod = wallLod(sw, sh);
+      const lod = wallLod(sw, sh), im = wcImie(r.short, lod, sw, sh, st.sklad);
       // rebuild when the representation changes (detail level, or a size bucket that changes what fits)
-      const key = `${lod}|${lod === 'XXL' ? 'x' : lod === 'S' ? Math.round(sw / 12) : Math.round(sh / 16)}|${Math.round(sw / sh * 4)}|${it.hand ? 'h' : ''}${it.nowe ? 'n' : ''}|${skKey}`;
+      const key = `${lod}|${lod === 'XXL' ? 'x' : lod === 'S' ? Math.round(sw / 12) : Math.round(sh / 16)}|${Math.round(sw / sh * 4)}|${it.hand ? 'h' : ''}${it.nowe ? 'n' : ''}|${skKey}|${im ? im.linie.length + (im.pion ? 'p' : '') : ''}`;
       let e = els.get(it.k);
       // a few drawings per frame: a card on screen waiting for its turn keeps its drawing a frame or two longer, so a
       // whole wall crossing the same size at once is drawn over a few frames instead of in one long one
@@ -477,7 +539,7 @@ function renderWall(box, c) {
         const ne = h('div', { class: `wc lod-${lod}`, 'data-k': it.k, 'data-repo': r.name, tabindex: lod === 'D' ? -1 : 0, role: 'button',
           'aria-label': `${r.short}, ${LIFE[r.life]?.label || ''}, ${t('ostatni commit')} ${ago(r.last_ts)}`,
           style: { '--life': lvl === -2 ? 'var(--ash)' : lvl === -1 ? 'var(--ash)' : lvl === 0 ? 'var(--h0)' : `var(${heatVar(lvl)})` } },
-          h('div', { class: 'wc-box' + (lvl === -1 ? ' empty' : '') }, ...wallCardInner(r, lod, sw, sh, st.sklad)), wallAtt(r, lod, st.sklad),
+          h('div', { class: 'wc-box' + (lvl === -1 ? ' empty' : '') }, ...wallCardInner(r, lod, sw, sh, st.sklad, im)), wallAtt(r, lod, st.sklad),
           it.nowe && lod !== 'D' ? h('span', { class: 'wc-new', text: t('nowe') }) : null);
         if (lod === 'D') ne.title = r.short;
         if (it.hand) ne.classList.add('hand');
@@ -489,6 +551,7 @@ function renderWall(box, c) {
       e.el.hidden = false;
       onScreen++;
       place(e.el, it, z);
+      const wz = `${wcWer}|${Math.floor(sw / 2)}|${Math.floor(sh / 2)}`; if (e.wz !== wz) { e.wz = wz; wcNastroj(e, im); }
       e.el.classList.toggle('picked', picked.has(it.k));
       e.el.classList.toggle('live', live.has(it.k));
     }

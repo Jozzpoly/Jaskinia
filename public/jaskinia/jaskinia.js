@@ -4508,11 +4508,11 @@ function parcelMap(width, height) {
       const subCol = lvl >= 1 ? `var(--hs${lvl})` : 'var(--ink-2)';
       p.dataset.tc = txtCol;
       const hasNo = w > 40 && hh > 40;
-      if (w > 30 && hh > 22) {
+      if (w > 5 && hh > 5) { // whether a name fits, here or from closer up, is for fitParcelLabels to say
         const fs = Math.max(11, Math.min(PARCEL_CAP(), Math.max(Math.sqrt(w * hh) / 6.2, Math.min(w / 7.5, hh / 2.6))));
         const t = s('text', { class: 'pname', x: x + 8, y: y + 6 + fs * 0.92, 'font-size': fs, fill: txtCol, text: r.short });
         const badge = fsev.length && w > 46 && hh > 34;
-        Object.assign(t.dataset, { maxw: w - 16 - (badge ? 20 : 0), maxh: hh - 10, x0: x + 8, y0: y + 6, fs0: fs, name: r.short, bottom: y + hh, right: x + w, nob: hasNo && r.pages && w > 90 && r.life !== 'zakończone' ? 1 : 0 }); // nob: the bottom corner holds the ▶ (the number left it, 17 Dec)
+        Object.assign(t.dataset, { maxw: w - 16 - (badge ? 20 : 0), maxh: hh - 10, x0: x + 8, y0: y + 6, fs0: fs, name: r.short, bottom: y + hh, right: x + w, bx: x, by: y, bw: w, bh: hh, odz: badge ? 1 : 0, nob: hasNo && r.pages && w > 90 && r.life !== 'zakończone' ? 1 : 0 }); // nob: the bottom corner holds the ▶ (the number left it, 17 Dec)
         p.append(t);
         if (badge) {
           const worst = fsev.some(f => f.sev === 'high') ? 'high' : 'mid';
@@ -4605,7 +4605,7 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
   const blisko = Math.max(1, +z || 1);
   fitDistrictLabels(svg, blisko, tylkoBraki);
   // first everything that may be measured is written down, then it is measured at once, and only then the names are set
-  const dzialki = [], co = [];
+  const dzialki = [], co = [], bez = [];
   for (const p of $$('g.parcel', svg)) {
     const t = $('text.pname', p);
     if (!t || (tylkoBraki && t.dataset.brak !== '1')) continue;
@@ -4687,9 +4687,45 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
     };
     // a full pass marks the names that have no room at 100% (brak); after a zoom only those are tried again
     if (!tylkoBraki) { const jest = umiesc(1); t.dataset.brak = jest ? '' : '1'; if (jest) continue; }
-    if (blisko > 1 && umiesc(1 / blisko)) continue;
-    t.style.display = 'none'; metas.forEach(mt => { mt.style.display = 'none'; }); znaki.forEach(x => { x.style.display = 'none'; });
+    const schowaj = z0 => { for (const x of [...metas, ...znaki, ...(z0 ? [t] : [])]) x.style.display = 'none'; };
+    if (blisko > 1 && tylkoBraki && umiesc(1 / blisko)) continue;
+    if (tylkoBraki && blisko === 1) schowaj(true); else bez.push({ t, schowaj, zBliska: () => blisko > 1 && !tylkoBraki && umiesc(1 / blisko) });
   }
+  if (!bez.length) return;
+  let puste = ratujNazwy(svg, bez, tylkoBraki ? 1 / blisko : 1);
+  if (puste.length && blisko > 1 && !tylkoBraki) puste = ratujNazwy(svg, puste, 1 / blisko);
+  puste.forEach(x => x.schowaj(true));
+}
+/* A plot without a name is a blank: on his phone 11 of 31 were, the green Cave Workbench among them, on a laptop 5 to 8 (24 Dec 2026, Opus czatu). A plot that
+   would stay blank gets what the others do not need: a margin of 4 px instead of 8, the narrowest cut of the typeface, a joined name broken where its second
+   word begins, lines under the counter, and lines up the side of a plot that is taller than wide; when the whole name goes nowhere, its first words. Still never below 10 px */
+function ratujNazwy(svg, bez, m = 1) { // m: from closer up everything here is so much smaller in the drawing and the same on the screen
+  const podzialy = name => { const w = name.split(/\s+/).filter(Boolean), c = w.length > 1 ? w : name.split(/(?<=\p{Ll})(?=\p{Lu})/u), sep = w.length > 1 ? ' ' : '', z = (a, b) => c.slice(a, b).join(sep), out = [[name]];
+    for (let i = 1; i < c.length; i++) { out.push([z(0, i), z(i)]); for (let j = i + 1; j < c.length; j++) out.push([z(0, i), z(i, j), z(j)]); } return out; };
+  // „Coopege: Powrót do świata (26.10.2026)” in a plot of 59×29: „Coopege…”
+  const poczatki = name => { const w = name.split(/\s+/).filter(Boolean); return w.slice(0, -1).map((_, i) => [w.slice(0, i + 1).join(' ').replace(/[\s:;,.(–-]+$/, '') + '…']).reverse(); };
+  const zostaly = [], l = bez.map(x => { const n = x.t.dataset.name, pelne = podzialy(n); return { ...x, podz: [...pelne, ...poczatki(n)], pelnych: pelne.length }; }), ST = [76, 64, 52];
+  const dl = miary(svg, l.flatMap(x => [...new Set(x.podz.flat())].flatMap(n => ST.map(st => [n, 20, st]))));
+  for (const dz of l) {
+    const { t, podz, pelnych, schowaj, zBliska } = dz;
+    const d = t.dataset, x = +d.bx, y = +d.by, w = +d.bw / m, hh = +d.bh / m, odz = +d.odz ? 20 / m : 0; let best = null;
+    for (const [i, lines] of podz.entries()) for (const st of ST) {
+      if (i >= pelnych && best && best.i < i) break; // the whole name first, then the longest beginning
+      const len = Math.max(...lines.map(n => dl(n, 20, st))) / 20;
+      for (const [pion, wzdluz, wpoprzek, pod] of [[0, w - 8 - odz, hh - 6, 0], ...(odz ? [[0, w - 8, hh - 5 - odz, odz]] : []), ...(hh > w ? [[1, hh - 8 - odz, w - 6, 0]] : [])]) {
+        const fs = Math.min(14, wzdluz / len, wpoprzek / (lines.length * LH + 0.1)); if (fs < (m < 1 ? 11 : 10)) continue;
+        const wynik = fs * (pion ? 0.86 : 1) * (0.8 + 0.2 * (st - 52) / 24) - (lines.length - 1) * 0.6;
+        if (!best || wynik > best.wynik) best = { i, lines, fs: Math.floor(fs * 8) / 8, st, pion, pod, wynik };
+      }
+    }
+    if (!best) { if (!zBliska()) zostaly.push(dz); continue; }
+    const { lines, st, pion, pod } = best, fs = best.fs * m, X = pion ? x + 3 * m + fs * 0.84 : x + 4 * m, Y = pion ? y + (hh - 4) * m : y + (3 + pod) * m + fs * 0.88;
+    if (m === 1) t.dataset.brak = ''; // a name that is there only from close up is tried again after the next zoom
+    schowaj(false); t.style.display = ''; t.style.fontStretch = st + '%'; t.setAttribute('font-size', m === 1 ? rozmiarNazwy(fs) : fs.toFixed(2));
+    t.replaceChildren(...lines.map((n, i) => s('tspan', { x: X.toFixed(2), y: (Y + i * fs * LH).toFixed(2), text: n })));
+    if (pion) t.setAttribute('transform', `rotate(-90 ${X.toFixed(2)} ${Y.toFixed(2)})`); else t.removeAttribute('transform');
+  }
+  return zostaly;
 }
 
 /* ---------------- embers rising into FENIKS ---------------- */
@@ -5492,7 +5528,8 @@ function versionsRow(r) {
     uwaga);
 }
 function besideIcon() { return s('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' }, s('path', { d: 'M1.5 2.5h11v9h-11zM7 2.5v9', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 })); }
-function playIcon() { return s('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' }, s('circle', { cx: 7, cy: 7, r: 6.3, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 }), s('path', { d: 'M5.6 4.4 9.6 7 5.6 9.6z', fill: 'currentColor' })); }
+// its size stands on it (a style may give another): without one it shrank to nothing in a button, and „Zagraj” on the project card had a hole where the ▶ is
+function playIcon() { return s('svg', { viewBox: '0 0 14 14', width: 14, height: 14, 'aria-hidden': 'true' }, s('circle', { cx: 7, cy: 7, r: 6.3, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 }), s('path', { d: 'M5.6 4.4 9.6 7 5.6 9.6z', fill: 'currentColor' })); }
 
 /* ---------------- REPO CARD ---------------- */
 function repoView(r) {
@@ -8056,6 +8093,9 @@ const EN = {
   'Jesteś tu gościem: praca zostaje w tej przeglądarce.': 'You are a guest here: the work stays in this browser.',
   ' (z tego urządzenia)': ' (from this device)',
   'Dom nie przyjął pracy: {0}': 'The house did not take the work: {0}',
+  'Dom nie przyjął bajtów pracy: {0}': 'The house did not take the work bytes: {0}',
+  '{0}: wersja w domu nie powstała — {1}': '{0}: version in the house was not saved — {1}',
+  'Wersja w domu czeka: {0}': 'House version waiting: {0}',
   'losowanie: {0}': 'by chance: {0}',
   // Ten sam przejazd jeszcze raz (52l-przejazd.js; 24 XII)
   'Nie wyszło: {0}.': 'It did not work: {0}.',
@@ -8311,7 +8351,8 @@ const EN = {
   'Nie znam okna „{0}”.': 'I know no window “{0}”.',
   '#pulpit~Okno+Okno*Okno: cały pulpit; nazwy okien, + jedno pod drugim, * następna kolumna': '#pulpit~Window+Window*Window: a whole desk; names of windows, + one under another, * the next column',
   'to narzędzie nie leży w Jaskini, więc nie ma przy czym położyć pracy': 'this tool does not lie in Jaskinia, so there is nothing to put the work beside',
-  'Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 64 KB. Zostaje w tej przeglądarce.': 'This work has {0} KB and the house takes at most 64 KB for now. It stays in this browser.',
+  'Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 1,5 MB. Zostaje w tej przeglądarce.': 'This work has {0} KB and the house takes at most 1.5 MB for now. It stays in this browser.',
+  'Ta praca jest za duża dla domu (najwyżej 1,5 MB). Zostaje w tej przeglądarce.': 'This work is too big for the house (at most 1.5 MB). It stays in this browser.',
   'dom ma nowszą wersję tej pracy, a nie chciał jej teraz pokazać': 'the house has a newer version of this work and would not show it now',
   'dom ma ciągle nowszą wersję tej pracy': 'the house still has a newer version of this work',
   'ta praca jest w domu odłożona; tu, w tej przeglądarce, zostaje': 'this work is put away in the house; here, in this browser, it stays',
@@ -9804,7 +9845,74 @@ function wallAtt(r, lod, sk) {
   const fs = wallFindings(r);
   return fs.length && lod !== 'D' && skl(sk, 'ustalenia') !== 'nigdy' ? h('span', { class: 'wc-att' + (fs.some(f => f.sev === 'high') ? ' high' : ''), 'data-tip': t('{0} do decyzji', tn(fs.length, 'ustalenie', 'ustalenia', 'ustaleń')), text: fs.length }) : null;
 }
-function wallCardInner(r, lod, sw, sh, sk) {
+/* The name of a card, measured and not guessed from the number of its letters: the guess cut 15 of 39 names on a phone and 8 of 46 on a laptop (24 Dec 2026).
+   Set in the title face, as on the map, on Start and on the larger cards (the small ones had the text face), because it can be narrow: a name narrows before it is
+   cut, and may break after a hyphen or where a joined second word begins („Reflex | Brain”). Lines never break inside a word; when the whole name goes nowhere, its
+   first words stand with an ellipsis („Coopege: Powrót…”, not „Coope… Powr…”), as on the map and on Start.
+   A card keeps its drawing over a range of sizes, so the name is fitted again as the size moves (wcNastroj): a drawing made at the wide end of the range cut it
+   at the narrow one */
+const wcMiary = new Map(), wcImiona = new Map();
+let wcPlotno = null, wcKrojD = null, wcKrojStary = '', wcWer = 0;
+function wcKroj() { // read once in a pass: read between writes it would make the browser work the styles out again for every card
+  if (wcKrojD === null) {
+    wcKrojD = getComputedStyle(document.documentElement).getPropertyValue('--font-display').trim() || 'sans-serif'; queueMicrotask(() => { wcKrojD = null; });
+    if (wcKrojD !== wcKrojStary) { wcKrojStary = wcKrojD; wcWer++; wcMiary.clear(); wcImiona.clear(); }
+  }
+  return wcKrojD;
+}
+document.fonts?.ready?.then(() => { wcMiary.clear(); wcImiona.clear(); wcWer++; });
+function wcSzer(tekst, st) { // width per pixel of type size
+  const k = st + '|' + tekst; let w = wcMiary.get(k);
+  if (w === undefined) {
+    wcPlotno ||= document.createElement('canvas').getContext('2d');
+    wcPlotno.font = `760 100px ${wcKroj()}`; wcPlotno.fontStretch = st === 87.5 ? 'semi-condensed' : st === 75 ? 'condensed' : st === 62.5 ? 'extra-condensed' : 'normal';
+    w = wcPlotno.measureText(tekst).width / 100; if (wcMiary.size > 3000) wcMiary.clear(); wcMiary.set(k, w);
+  }
+  return w;
+}
+function wcCala(slowa, W, H, fs0 = 12, ile = 3) { // { linie, fs, st } or null: these words do not go in W × H in so many lines
+  const zrosle = slowa.length === 1 ? slowa[0].split(/(?<=-)|(?<=\p{Ll})(?=\p{Lu})/u) : [];
+  const zawin = (cz, sep, fs, st) => {
+    const L = []; for (const c of cz) { const o = L[L.length - 1], x = o + sep + c; if (o !== undefined && wcSzer(x, st) * fs <= W) L[L.length - 1] = x; else L.push(c); }
+    return L.length <= ile && L.length * fs * 1.2 <= H && L.every(x => wcSzer(x, st) * fs <= W) ? L : null;
+  };
+  let naj = null;
+  for (const st of [100, 87.5, 75, 62.5]) for (const [cz, sep] of [[slowa, ' '], ...(zrosle.length > 1 ? [[zrosle, '']] : [])]) for (let fs = fs0; fs >= 9; fs -= 0.5) {
+    const linie = zawin(cz, sep, fs, st); if (!linie) continue;
+    const wynik = fs * (0.78 + 0.22 * (st - 62.5) / 37.5) - (cz === slowa ? [0, 0.5, 2.5][linie.length - 1] : (linie.length - 1) * 3.5); if (!naj || wynik > naj.wynik) naj = { linie, fs, st, wynik }; break;
+  }
+  return naj;
+}
+// one line: narrower first, then smaller (never below min); null: it does not go in
+function wcRzad(nazwa, W, fs, min) {
+  const st = [100, 87.5, 75, 62.5].find(x => wcSzer(nazwa, x) * fs * (x === 100 ? 1.02 : 1) <= W); if (st) return { linie: [nazwa], fs, st };
+  const f = Math.floor(W / wcSzer(nazwa, 62.5) * 4) / 4; return f >= min ? { linie: [nazwa], fs: f, st: 62.5 } : null;
+}
+const WC_ZAWSZE = ['wiek', 'stan', 'dalej', 'liczby', 'wykres', 'zagraj'];
+/* The name of a card at this size. S: under its sign, or upright on a tall strip (pion), like a narrow parcel on the map; larger: beside its sign, in one line and
+   in two when one is not enough („Voxel Aeronautics Workshop”) */
+function wcImie(nazwa, lod, sw, sh, sk) {
+  if (lod === 'D' || lod === 'XXL') return null;
+  const w = Math.floor(sw / 2) * 2, h0 = Math.floor(sh / 2) * 2, ex = WC_ZAWSZE.filter(x => skl(sk, x) === 'zawsze').length, znak = skl(sk, 'znak') !== 'nigdy', k = `${nazwa}|${lod}|${w}|${h0}|${ex}|${znak}`;
+  wcKroj(); let n = wcImiona.get(k); if (n) return n;
+  const s = nazwa.split(/\s+/).filter(Boolean), zPoczatku = (W, H, fs0, ile) => { // the whole name, else its longest beginning, else its first word with the ellipsis of the style
+    let x = wcCala(s, W, H, fs0, ile); for (let i = s.length - 1; !x && i > 0; i--) x = wcCala([...s.slice(0, i - 1), s[i - 1].replace(/[\s:;,.(–-]+$/, '') + '…'], W, H, fs0, ile);
+    return x || { linie: [s[0] || nazwa], fs: 9, st: 62.5 };
+  };
+  if (lod !== 'S') { const W = (sw / sh > 2.1 ? w * 0.46 : w - 29) - (znak ? (lod === 'XL' ? 55 : 41) : 0) - 7; n = wcRzad(nazwa, W, lod === 'XL' ? 19 : 15, 11.5) || { ...zPoczatku(W, 34, 14, 2) }; }
+  else if (w < 58 && h0 > w * 1.5) n = { ...(wcRzad(nazwa, h0 - 13, 11.5, 9) || { linie: [nazwa], fs: 9, st: 62.5 }), pion: 1 };
+  else n = zPoczatku(w - 18.6, h0 - 9 - ex * 15, 12, 3);
+  n.kod = `${n.fs}|${n.st}|${n.linie.join('/')}`; if (wcImiona.size > 2000) wcImiona.clear(); wcImiona.set(k, n); return n;
+}
+function wcNastroj(e, im) { // e: what the wall keeps of a card; written only when something changes, because each writing costs a frame of a zoom
+  if (!im || e.imie === im.kod) return;
+  const n = e.el.querySelector('.wc-sname, .wc-name'); if (!n || n.children.length !== (im.pion ? 0 : im.linie.length)) return; // an older drawing waiting for its turn
+  e.imie = im.kod; n.style.fontSize = im.fs + 'px'; n.style.fontStretch = im.st === 100 ? '' : im.st + '%';
+  if (!im.pion) im.linie.forEach((x, i) => { if (n.children[i].textContent !== x) n.children[i].textContent = x; });
+}
+// how long ago, in whole pieces: where „3 min temu” has no room „3 min” stands, not „3 min t…”
+const wcWiek = r => { const w = r.last_ts ? ago(r.last_ts) : t('bez commitów'), m = w.match(/^(.+) (temu|ago)$/); return (m ? [m[1], m[2]] : [w]).map(x => h('span', { text: x })); };
+function wallCardInner(r, lod, sw, sh, sk, im) {
   const att = null;
   if (lod === 'D') return [h('i', { class: 'wc-dot' })];
   /* close up the card becomes the project's whole card, the same as the Karta window and the N panel (sto-procent O4,
@@ -9813,21 +9921,12 @@ function wallCardInner(r, lod, sw, sh, sk) {
   if (lod === 'XXL' && B.repoView) return [h('div', { class: 'wc-in xxl' }, B.repoView(r)), null];
   const ma = k => skl(sk, k) !== 'nigdy', zaw = k => skl(sk, k) === 'zawsze';
   if (lod === 'S') {
-    // a tall strip writes its name upright, like a narrow parcel on the map
-    if (sw < 58 && sh > sw * 1.5) return [h('div', { class: 'wc-sname vert', style: { fontSize: clamp((sh - 12) / (r.short.length * 0.6), 8.5, 11.5).toFixed(1) + 'px' }, text: r.short }), att];
-    // words are never broken in the middle ("Gloopipela go", 02_PC 03:52): the font gets smaller first, then a word that
-    // still does not fit ends with an ellipsis; lines break only between words
-    const lw = Math.max(...r.short.split(/\s+/).map(w0 => w0.length));
-    const fs = clamp((sw - 16) / (lw * 0.6), 8.5, 11.5), maxCh = Math.max(3, Math.floor((sw - 14) / (fs * 0.6)));
-    const lines = [];
-    for (const w0 of r.short.split(/\s+/)) { const last = lines[lines.length - 1]; if (last != null && (last + ' ' + w0).length <= maxCh) lines[lines.length - 1] = last + ' ' + w0; else lines.push(w0); }
-    const maxL = sh >= 40 ? 2 : 1, shown = lines.slice(0, maxL);
-    if (lines.length > maxL) shown[maxL - 1] += ' ' + lines.slice(maxL).join(' ');
-    const nameH = Math.round(fs * 1.25 * shown.length);
+    if (im.pion) return [h('div', { class: 'wc-sname vert', text: r.short }), att];
+    const nameH = Math.round(im.fs * 1.2 * im.linie.length);
     // „always” holds on a small card too (a blind hand, 16 Dec: „życie i wiek: zawsze” added nothing to small cards): every
     // such part gets one short line under the name, and the sign gives up its room first
     const ex = [];
-    if (zaw('wiek')) ex.push(h('span', { class: 'wc-sx-l wc-meta' }, B.lifeBadge(r.life), ' ', r.last_ts ? ago(r.last_ts) : t('bez commitów')));
+    if (zaw('wiek')) ex.push(h('span', { class: 'wc-sx-l wc-meta' }, B.lifeBadge(r.life), wcWiek(r)));
     const q = zaw('stan') ? (r.state?.status || r.readme?.lead || '') : '';
     if (q) ex.push(h('span', { class: 'wc-sx-l wc-st', title: q, text: q }));
     if (zaw('dalej') && r.state?.next?.length) ex.push(h('span', { class: 'wc-sx-l wc-next', title: r.state.next[0].t, text: '→ ' + r.state.next[0].t }));
@@ -9836,20 +9935,20 @@ function wallCardInner(r, lod, sw, sh, sk) {
     if (zaw('zagraj') && r.pages && r.life !== 'zakończone') ex.push(B.playA(r, { class: 'wc-play wc-sx-play' }, B.playIcon(), t('Zagraj')));
     const sg = Math.round(Math.min(sw - 24, sh - nameH - 20 - ex.length * 15, 60));
     return [sg >= 16 && ma('znak') ? h('div', { class: 'wc-badge' }, sigil(r, sg)) : null,
-      h('div', { class: 'wc-sname lines', style: { fontSize: fs.toFixed(1) + 'px' }, lang: 'en', title: r.short }, shown.map(l => h('span', { text: l }))),
+      h('div', { class: 'wc-sname lines', lang: 'en', title: r.short }, im.linie.map(l => h('span', { text: l }))),
       ex.length ? h('div', { class: 'wc-sx' }, ex) : null, att];
   }
   const p = STAT.byName[r.name], v28 = p ? p.v.slice(0, 28).reverse() : [];
-  const big = lod === 'L' || lod === 'XL', wide = sw / sh > 2.1;
+  const big = lod === 'L' || lod === 'XL', wide = sw / sh > 2.1, wykres = ma('wykres') && (zaw('wykres') || v28.some(Boolean)); // four weeks of silence are a flat line across the card: the age says it
   const head = h('div', { class: 'wc-head' }, ma('znak') ? sigil(r, lod === 'XL' ? 46 : 32) : null,
-    h('div', { class: 'wc-tt' }, h('b', { class: 'wc-name', text: r.short }), ma('wiek') ? h('span', { class: 'wc-meta' }, B.lifeBadge(r.life), ' ', r.last_ts ? ago(r.last_ts) : t('bez commitów')) : null));
+    h('div', { class: 'wc-tt' }, h('b', { class: 'wc-name' }, im.linie.map(l => h('span', { text: l }))), ma('wiek') ? h('span', { class: 'wc-meta' }, B.lifeBadge(r.life), wcWiek(r)) : null));
   const foot = h('div', { class: 'wc-foot' });
   if (((big || wide) && ma('liczby')) || zaw('liczby')) foot.append(h('span', { class: 'wc-nums', text: `${fmt(r.commits)} · ${tn(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')} · ${r.api === false ? '?' : r.prs.open} PR`, 'data-tip': r.api === false ? t('Liczby PR nie znam: API GitHuba nie widziało tego repo w tym zrzucie.') : null }));
   if ((((big || wide) && ma('zagraj')) || zaw('zagraj')) && r.pages && r.life !== 'zakończone') foot.append(B.playA(r, { class: 'wc-play' }, B.playIcon(), t('Zagraj')));
-  if (wide) return [h('div', { class: 'wc-in wide' }, head, ma('wykres') ? sparkSvg(v28, 'wc-sp') : null, foot.firstChild ? foot : null), att];
+  if (wide) return [h('div', { class: 'wc-in wide' }, head, wykres ? sparkSvg(v28, 'wc-sp') : null, foot.firstChild ? foot : null), att];
   // what fits is decided by the card's real height: the bottom row first, then activity, the state quote, the next step
   const GAPV = 7, LINE = 16;
-  let room = sh - 22 - (lod === 'XL' ? 46 : 34);
+  let room = sh - 22 - Math.max(lod === 'XL' ? 46 : 34, Math.round(im.linie.length * im.fs * 1.1) + (ma('wiek') ? 18 : 0));
   if (foot.firstChild) room -= 28 + GAPV;
   const sparkH = lod === 'XL' ? 44 : 24;
   // „always” takes its room first; „when it fits” takes what is left, as before; „never” takes nothing
@@ -9857,7 +9956,7 @@ function wallCardInner(r, lod, sw, sh, sk) {
   // „always” takes its line also when there is no room left, as the chart does; the card cuts at its bottom, never the name
   const zawStan = zaw('stan') && !!quoteAll;
   if (zawStan) room -= LINE + GAPV;
-  const showSpark = ma('wykres') && (zaw('wykres') || room >= sparkH + GAPV);
+  const showSpark = wykres && (zaw('wykres') || room >= sparkH + GAPV);
   if (showSpark) room -= sparkH + GAPV;
   const quote = quoteAll;
   const lines = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 4 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0;
@@ -10026,7 +10125,11 @@ function renderWall(box, c) {
       }
       place(e.el, it, z);
       if (inView(it)) onScreen++;
-      e.el.style.setProperty('--fz', String(clamp(z * 1.4, 0.45, 1.12)));
+      const fz = clamp(z * 1.4, 0.45, 1.12); e.el.style.setProperty('--fz', String(fz)); wcKroj();
+      const wz = `${wcWer}|${Math.floor(sw / 2)}|${fz}`; if (e.wz !== wz) { // „Gry ze znajomymi” over a narrow frame, not „Gry ze z…”: a narrower cut first, then narrower margins
+        e.wz = wz; const n = f.label || t('Ramka'), ciasna = wcSzer(n, 62.5) * 13 * fz > sw - 6 - 40 * fz, x1 = wcRzad(n, sw - 6 - (ciasna ? 20 : 40) * fz, 13 * fz, 1), st1 = !x1 || x1.st < 100 ? (x1?.st || 62.5) + '%' : '';
+        if (e.imie !== st1 + ciasna) { e.imie = st1 + ciasna; e.el.classList.toggle('ciasna', ciasna); e.el.firstChild.style.fontStretch = st1; }
+      }
       /* far away the frame writes its name across itself, in a size its longest word fits (a blind hand, 16 Dec: at 17%
          „Gry ze znajomymi” ran over „Feniks”); a frame too small for any readable name keeps it for the hover */
       const slowo = Math.max(3, ...(f.label || '').split(/\s+/).map(x => x.length)), fb = Math.min((sw - 16) / (slowo * 0.66), sh * 0.16, 30);
@@ -10041,9 +10144,9 @@ function renderWall(box, c) {
       const it = cardRect(r), sw = it.w * z, sh = it.h * z;
       seen.add(it.k);
       if (sx(it.x + it.w) < -60 || sx(it.x) > W + 60 || sy(it.y + it.h) < -60 || sy(it.y) > H + 60) { const e0 = els.get(it.k); if (e0) e0.el.hidden = true; continue; }
-      const lod = wallLod(sw, sh);
+      const lod = wallLod(sw, sh), im = wcImie(r.short, lod, sw, sh, st.sklad);
       // rebuild when the representation changes (detail level, or a size bucket that changes what fits)
-      const key = `${lod}|${lod === 'XXL' ? 'x' : lod === 'S' ? Math.round(sw / 12) : Math.round(sh / 16)}|${Math.round(sw / sh * 4)}|${it.hand ? 'h' : ''}${it.nowe ? 'n' : ''}|${skKey}`;
+      const key = `${lod}|${lod === 'XXL' ? 'x' : lod === 'S' ? Math.round(sw / 12) : Math.round(sh / 16)}|${Math.round(sw / sh * 4)}|${it.hand ? 'h' : ''}${it.nowe ? 'n' : ''}|${skKey}|${im ? im.linie.length + (im.pion ? 'p' : '') : ''}`;
       let e = els.get(it.k);
       // a few drawings per frame: a card on screen waiting for its turn keeps its drawing a frame or two longer, so a
       // whole wall crossing the same size at once is drawn over a few frames instead of in one long one
@@ -10054,7 +10157,7 @@ function renderWall(box, c) {
         const ne = h('div', { class: `wc lod-${lod}`, 'data-k': it.k, 'data-repo': r.name, tabindex: lod === 'D' ? -1 : 0, role: 'button',
           'aria-label': `${r.short}, ${LIFE[r.life]?.label || ''}, ${t('ostatni commit')} ${ago(r.last_ts)}`,
           style: { '--life': lvl === -2 ? 'var(--ash)' : lvl === -1 ? 'var(--ash)' : lvl === 0 ? 'var(--h0)' : `var(${heatVar(lvl)})` } },
-          h('div', { class: 'wc-box' + (lvl === -1 ? ' empty' : '') }, ...wallCardInner(r, lod, sw, sh, st.sklad)), wallAtt(r, lod, st.sklad),
+          h('div', { class: 'wc-box' + (lvl === -1 ? ' empty' : '') }, ...wallCardInner(r, lod, sw, sh, st.sklad, im)), wallAtt(r, lod, st.sklad),
           it.nowe && lod !== 'D' ? h('span', { class: 'wc-new', text: t('nowe') }) : null);
         if (lod === 'D') ne.title = r.short;
         if (it.hand) ne.classList.add('hand');
@@ -10066,6 +10169,7 @@ function renderWall(box, c) {
       e.el.hidden = false;
       onScreen++;
       place(e.el, it, z);
+      const wz = `${wcWer}|${Math.floor(sw / 2)}|${Math.floor(sh / 2)}`; if (e.wz !== wz) { e.wz = wz; wcNastroj(e, im); }
       e.el.classList.toggle('picked', picked.has(it.k));
       e.el.classList.toggle('live', live.has(it.k));
     }
@@ -16101,7 +16205,7 @@ Object.assign(TYPES, {
    builds on them in his browser, and leaves nothing. Cost: one save about a dozen rows written; the list is one row per work. */
 ICONS.t_praca = 'M3 4.5 8 2l5 2.5v6L8 13l-5-2.5z M3 4.5 8 7l5-2.5 M8 7v6';
 const PRACE_SPIS = '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=200&pola=id,wersja,utworzyl,utworzono,zmienil,zmieniono,cechy.nazwa,cechy.gosc,cechy.opis,cechy.od,cechy.z,cechy.z_wersji';
-const PRACE_SWIEZE = 60e3, PRACA_NAJWIECEJ = 65536, PRACA_OBRAZ = 46000;
+const PRACE_SWIEZE = 60e3, PRACA_WPROST = 65536, PRACA_NAJWIECEJ = 1500000, PRACA_OBRAZ = 46000;
 const PRACE = { lista: null, t: 0, padlo: 0, wait: null, pelne: new Map(), rysuj: new Set(), robi: new Map(), portrety: new Map() };
 
 /* <prace> (worker/prace-twarz.test.mjs runs this part by itself) */
@@ -16208,17 +16312,38 @@ function praceCzytaj(force) {
   return PRACE.wait;
 }
 const praceLista = (gosc) => (PRACE.lista || []).map(pracaZ).filter(p => p && (!gosc || p.gosc === gosc)).sort((a, b) => b.kiedy - a.kiedy);
+/* a work > 64 KB keeps its JSON in bajty/1 (cecha stan_zapis); read it transparently so every caller sees cechy.stan */
+async function pracaCechyZStanem(id, c) {
+  if (!c || typeof c !== 'object') return null;
+  if (c.stan && typeof c.stan === 'object') return c;
+  const adres = typeof c.stan_zapis === 'string'
+    ? '/api/srodowisko/bajty?rzecz=' + encodeURIComponent(id) + '&odcisk=' + encodeURIComponent(c.stan_zapis)
+    : typeof c.plik === 'string'
+      ? '/api/srodowisko/bajty?rzecz=' + encodeURIComponent(c.plik)
+      : null;
+  if (!adres) return c;
+  const r = await fetch(new URL(adres, location.href).href, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) return null;
+  const stan = await r.json().catch(() => null);
+  return stan && typeof stan === 'object' ? { ...c, stan } : null;
+}
 /* one work with its content, at a version: kept for the page, because a version never changes */
 function pracaPelna(id, wersja) {
   const k = id + '/' + (wersja || '');
   if (!wersja) PRACE.pelne.delete(k); // „the newest” is asked each time
   if (PRACE.pelne.has(k)) return PRACE.pelne.get(k);
   const get = (u) => fetch(new URL(u, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null));
-  const p = get('/api/srodowisko/rzecz?historia=1&id=' + encodeURIComponent(id)).then(d => {
+  const p = get('/api/srodowisko/rzecz?historia=1&id=' + encodeURIComponent(id)).then(async d => {
     const r = d && d.rzecz;
     if (!r) return null;
-    if (!wersja || r.wersja === wersja) return r;
-    return get('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja).then(w => (w && w.wersja && w.wersja.cechy ? { ...r, cechy: w.wersja.cechy, wersja } : null)); // no version, no picture of another one under its number
+    if (!wersja || r.wersja === wersja) {
+      const cechy = await pracaCechyZStanem(id, r.cechy);
+      return cechy ? { ...r, cechy } : null;
+    }
+    const w = await get('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja);
+    if (!w || !w.wersja || !w.wersja.cechy) return null; // no version, no picture of another one under its number
+    const cechy = await pracaCechyZStanem(id, w.wersja.cechy);
+    return cechy ? { ...r, cechy, wersja } : null;
   }).catch(() => null);
   p.then(r => { if (!r) PRACE.pelne.delete(k); });
   PRACE.pelne.set(k, p);
@@ -16229,7 +16354,9 @@ const PRACE_WERSJE = new Map();
 function pracaWersja(id, wersja) {
   const k = id + '/' + wersja;
   if (!PRACE_WERSJE.has(k)) {
-    const p = fetch(new URL('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).then(d => (d && d.wersja && d.wersja.cechy) || null).catch(() => null);
+    const p = fetch(new URL('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => (d && d.wersja && d.wersja.cechy ? pracaCechyZStanem(id, d.wersja.cechy) : null)).catch(() => null);
     p.then(c => { if (!c) PRACE_WERSJE.delete(k); }); PRACE_WERSJE.set(k, p); if (PRACE_WERSJE.size > 80) PRACE_WERSJE.delete(PRACE_WERSJE.keys().next().value);
   }
   return PRACE_WERSJE.get(k);
@@ -16543,7 +16670,7 @@ async function malyObraz(b) {
 }
 function portretZOkna(e, d) { PRACE.portrety.get(e.id)?.(d.blob || null); }
 const KEY_PRACE_W_DRODZE = 'jaskinia:prace:w-drodze';
-const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 64 KB). Zostaje w tej przeglądarce.', binarne: 'To narzędzie trzyma pracę w postaci, której dom jeszcze nie przyjmuje (dane binarne zamiast zwykłego JSON-a). Zostaje w tej przeglądarce.', ksztalt: 'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.' };
+const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 1,5 MB). Zostaje w tej przeglądarce.', binarne: 'To narzędzie trzyma pracę w postaci, której dom jeszcze nie przyjmuje (dane binarne zamiast zwykłego JSON-a). Zostaje w tej przeglądarce.', ksztalt: 'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.' };
 /* one save of one window at a time; { ok, id, wersja } or { ok: false, powod } in words for him */
 function zostawPrace(e, opcje = {}) {
   if (PRACE.robi.has(e.id)) return PRACE.robi.get(e.id);
@@ -16581,7 +16708,18 @@ async function zostawRaz(e, { nazwa, jakoNowa } = {}) {
   const inne = moja ? [] : (await praceCzytaj(true), praceLista(e.gosc.id).filter(x => x.jego).map(x => x.nazwa));
   const n = nazwa || (moja ? byla.nazwa : pracaNazwa(byla ? { nazwa: byla.nazwa } : j.stan, e.gosc.nazwa, inne));
   const z = moja ? { z: byla.z, z_wersji: byla.z_wersji } : b ? { z: b.id, z_wersji: b.w } : {};
-  const cechy = { nazwa: n, gosc: e.gosc.id, stan: j.stan, ...(e.state && e.state.text ? { opis: e.state.text } : {}), ...(obraz ? { obraz } : {}), ...(z.z ? { z: z.z } : {}), ...(z.z && z.z_wersji ? { z_wersji: z.z_wersji } : {}) };
+  let stanPola = { stan: j.stan };
+  if (j.bajtow > PRACA_WPROST) {
+    const u8 = new TextEncoder().encode(JSON.stringify(j.stan));
+    const opB = 'jk-pb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    let rb;
+    try { rb = await fetch(new URL('/api/srodowisko/bajty?pula=stan&op=' + encodeURIComponent(opB), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, signal: AbortSignal.timeout(20000), body: u8 }); }
+    catch { return { ok: false, powod: t('nie ma połączenia z domem; to, co zbudowałeś, zostaje w tej przeglądarce') }; }
+    const db = (await rb.json().catch(() => null)) || {};
+    if (rb.status < 200 || rb.status > 299 || db.ok === false || typeof db.zapis !== 'string') return { ok: false, powod: t('Dom nie przyjął bajtów pracy: {0}', String(db.blad || rb.status).slice(0, 160)) };
+    stanPola = { stan_zapis: db.zapis, stan_rozmiar: u8.length };
+  }
+  const cechy = { nazwa: n, gosc: e.gosc.id, ...stanPola, ...(e.state && e.state.text ? { opis: e.state.text } : {}), ...(obraz ? { obraz } : {}), ...(z.z ? { z: z.z } : {}), ...(z.z && z.z_wersji ? { z_wersji: z.z_wersji } : {}) };
   // an answer lost on the way: the same save goes again, word for word, and the house knows it by its op instead of making a second work
   const wyslij = async (wiecej) => {
     const klucz = [wiecej.rzecz, wiecej.wersja, cechy.nazwa, slad].join('|');
@@ -18005,7 +18143,7 @@ async function zywaLista(id) {
    goes along with the next hand, and when another device of his brings a newer version, it gives way to the one that comes. Before that two
    screens with one living world wrote to each other all night and every tree stood twice (the second attack, 22 Dec). */
 /* <zywa-dom> (worker/praca-zywa-dom.test.mjs runs this part with a small house at the other end) */
-const ZYWA_CISZA = 6000, ZYWA_ODSTEP = 20000, ZYWA_CIAGLE = 60000, ZYWA_BAJTOW = 65536;
+const ZYWA_CISZA = 6000, ZYWA_ODSTEP = 20000, ZYWA_CIAGLE = 60000, ZYWA_WPROST = 65536, ZYWA_BAJTOW = 1500000;
 const zywaMoja = () => miejsceJa === true && hasMiejsce();
 const zywaBajtow = stan => new TextEncoder().encode(JSON.stringify(stan)).length;
 /* what goes home and what comes from there waits for its turn: a page that read its own save as somebody else's would build it in twice */
@@ -18036,17 +18174,30 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
     const stan = p.d.stan, d = p.dom;
     if (d && (d.baza === stan || (sama && !zywaCzeka(d)))) return { ok: true, id: d.id, wersja: d.w, nazwa: d.nazwa, bezZmian: !nowa, nowa };
     const bajtow = zywaBajtow(stan);
-    if (bajtow > ZYWA_BAJTOW) return { ok: false, duza: true, powod: t('Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 64 KB. Zostaje w tej przeglądarce.', Math.ceil(bajtow / 1024)) };
+    if (bajtow > ZYWA_BAJTOW) return { ok: false, duza: true, powod: t('Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 1,5 MB. Zostaje w tej przeglądarce.', Math.ceil(bajtow / 1024)) };
     let nazwa = d ? d.nazwa : '', obraz = null;
     if (!d) {
       if (okno) obraz = await portretOkna(okno);
       await praceCzytaj(true);
       nazwa = pracaNazwa(stan, p.nazwa, praceLista(p.gosc).filter(x => x.jego).map(x => x.nazwa));
     }
+    const op = 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    let stanPola = d ? { stan, stan_zapis: null, stan_rozmiar: null } : { stan };
+    if (bajtow > ZYWA_WPROST) {
+      const u8 = new TextEncoder().encode(JSON.stringify(stan));
+      let rb = null;
+      for (let i = 0; i < (zegnaj ? 1 : 2) && !rb; i++) {
+        try { rb = await fetch(new URL('/api/srodowisko/bajty?pula=stan&op=' + encodeURIComponent(op + '-b'), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: u8, signal: AbortSignal.timeout(20000) }); } catch { rb = null; }
+      }
+      if (!rb || rb.status >= 500) return siec;
+      const db = (await rb.json().catch(() => null)) || {};
+      if (rb.status < 200 || rb.status >= 300 || db.ok === false || typeof db.zapis !== 'string') return { ok: false, powod: t('Dom nie przyjął bajtów pracy: {0}', String(db.blad || rb.status).slice(0, 160)) };
+      stanPola = d ? { stan: null, stan_zapis: db.zapis, stan_rozmiar: u8.length } : { stan_zapis: db.zapis, stan_rozmiar: u8.length };
+    }
     // kept with the work before it leaves: when the answer is lost with the page, the next one sends the very same save and learns its number
     const bez = { ...zywaBez(p), ...(p.samo.size ? { samo: [...p.samo].slice(0, 60) } : {}) };
-    p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op: 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1',
-      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, ...(p.format ? { format: p.format } : {}), ...(razem ? { razem: true } : {}), stan, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
+    p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op, co: 'poloz', rodzaj: 'siedlisko/1',
+      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { ...stanPola, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, ...(p.format ? { format: p.format } : {}), ...(razem ? { razem: true } : {}), ...stanPola, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
     p.brudna = true; zywaZapisz(p);
     const r = await zywaWyslij(p, zegnaj);
     if (!r) return siec;
@@ -18326,14 +18477,22 @@ async function zywaDoPokoju(p, swieza = false) { // swieza: this very moment lai
       wszedl: d => {
         if (miejsceJa !== true) zywaJakoZaproszony(p, d); else p.l.zaproszenia('zaproszenia');
         if (p.oglada) p.u.pisze = false; p.moge = p.u.pisze; if (d.opis && typeof d.opis === 'object') { p.opisy = { ...d.opis, ...(p.opisy || {}) }; zywaOpisz(p); }
-        p.razem = !!d.razem; p.agenciTu = !!d.agenci; if (d.format) p.format = d.format; if (p.dom && d.punkt) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.punkt.wersja, baza: s, reka: s, doszly: [] }; }
+        p.razem = !!d.razem; p.agenciTu = !!d.agenci; p.punktBlad = d.punkt_blad || null; if (d.format) p.format = d.format; if (p.dom && d.punkt) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.punkt.wersja, baza: s, reka: s, doszly: [] }; }
         if (zm && p.moge && !p.wniesione) { p.wniesione = true; const r = p.u.przyjmij({ baza, latka: zm, kto: 'ja', nazwa: t('zmiany z tego urządzenia'), kiedy: Date.now() }); if (r.zmiana) zywaZPokoju(p, r.zmiana.latka, { skad: 'ruch', kto: 'ja', krok: r.zmiana.krok }); p.l.pchnij(); }
         for (const q of p.poczatki || []) { const pelny = zywaDopelnij(p.d.stan, q.pocz, new Set(q.znane)); if (pelny !== p.d.stan) zywaZmiana(p, ZS.roznica(p.d.stan, pelny), { samo: true, od: null }); } // what the tools open here add to a scene of somebody else
         if (p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy || {}, p.format); zywaGuziki(p, true); // the windows get the whole state a moment later, with what the entry changed ('wejscie')
       },
       wyszedl: () => zywaGuziki(p, true), obecni: () => zywaGuziki(p, true),
       nie: d => { if (d.spor) zywaPowiedzCofniete(p, { spor: { ...d.spor, kto: d.spor.kto === p.jaTu ? 'ja' : d.spor.kto }, krok: d.krok }); else if (d.powod) jtoast(p.nazwa + ': ' + d.powod, null, 6000); },
-      punkt: d => { if (d.wersja && p.dom) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.wersja, baza: s, reka: s }; p.domT = Date.now(); p.brudna = true; } },
+      punkt: d => {
+        if (d.blad) {
+          if (p.moge && d.blad !== p.punktBlad) jtoast(t('{0}: wersja w domu nie powstała — {1}', p.nazwa, d.blad), null, 12000);
+          p.punktBlad = d.blad; zywaGuziki(p, true); return;
+        }
+        const nowa = !('trwale' in d) || (p.dom && d.wersja > p.dom.w);
+        if (d.wersja && p.dom) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.wersja, baza: s, reka: s }; p.domT = Date.now(); p.brudna = true; }
+        if (nowa && d.wersja && p.punktBlad) { p.punktBlad = null; zywaGuziki(p, true); }
+      },
       gdzie: d => zywaGdzie(p, d.k + ':' + (d.o || ''), d), opis: d => { if (d.opis) { p.opisy = { ...d.opis, ...(p.opisy || {}) }; zywaOpisz(p); zywaCalosc(p); } },
       zamkniete: () => { jtoast(t('„{0}” jest teraz zamknięta dla Ciebie. To, co widzisz, zostaje w tym oknie, ale nie zmienia się już razem z domem.', p.nazwa), null, 12000); zywaGuziki(p, true); },
       silnik: () => {}, zaproszenia: d => zywaZaproszenia(p, d), odlozona: () => { if (p.dom) { p.dom = { ...p.dom, odlozona: true }; zywaZPokojuWyjdz(p); jtoast(t('„{0}” jest w domu odłożona. Tu, w tej przeglądarce, zostaje i możesz budować dalej.', p.nazwa), null, 12000); } },
@@ -18393,7 +18552,7 @@ function zywaObecniTeraz(p, bez) { const zywi = new Set(p.l ? p.l.obecni.map(x =
 function zywaPokojGuzik(c, p) {
   if (!p.l) return []; const inni = p.l.obecni.filter(x => x.k !== p.l.k), jest = p.l.gotowe;
   const kto = inni.map(x => (x.kto === 'ja' || (p.l.ja && x.kto === p.l.ja) ? t('Ty w innym oknie') : zywaImie(!x.kto && x.imie ? 'gość:' + x.imie : x.kto)) + (x.pisze ? '' : ' (' + t('patrzy') + ')')).join(', ');
-  const tytul = !jest ? t('Bez połączenia z domem: to, co robisz, zostaje tutaj i wejdzie, gdy połączenie wróci.') : (inni.length ? t('W tej pracy są teraz też: {0}. Widzicie swoje zmiany od razu.', kto) : t('Ta praca żyje w domu. Na telefonie i u każdego, komu dasz link, jest ta sama.')) + (p.moge ? '' : ' ' + t('Patrzysz na żywo; to, co zmienisz, zostaje tylko u Ciebie.'));
+  const tytul = !jest ? t('Bez połączenia z domem: to, co robisz, zostaje tutaj i wejdzie, gdy połączenie wróci.') : (inni.length ? t('W tej pracy są teraz też: {0}. Widzicie swoje zmiany od razu.', kto) : t('Ta praca żyje w domu. Na telefonie i u każdego, komu dasz link, jest ta sama.')) + (p.moge ? (p.punktBlad ? ' ' + t('Wersja w domu czeka: {0}', p.punktBlad) : '') : ' ' + t('Patrzysz na żywo; to, co zmienisz, zostaje tylko u Ciebie.'));
   return [h('span', { class: 'ok-pokoj' + (jest ? '' : ' nie') + (inni.length ? ' sa' : ''), role: 'status', title: tytul, 'aria-label': tytul }, h('i'), inni.length ? String(inni.length + 1) : null, p.moge || !jest ? null : h('small', { text: t('na żywo') }))];
 }
 
