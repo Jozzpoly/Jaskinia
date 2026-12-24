@@ -1,0 +1,23 @@
+✔ Z1. obecni: jedno imię raz, z rzeczą, przy której jest; cichy uczestnik nie jest liczony; bez klucza to sama liczba (3.4507ms)
+✔ Z2. rozgłoszenie zmiany: na podglądzie słyszy każdy, poza podglądem tylko połączenie z kluczem (0.4486ms)
+✔ Z3. nowe połączenie: z kluczem w nagłówku od razu wie, kim jest; bez klucza na podglądzie dostaje numer aktu i liczbę obecnych; poza podglądem nic (0.6176ms)
+✔ Z4. przedstawienie się kluczem: dobry klucz daje imię i numer aktu; zły zostawia zwiedzającego, a po kilku próbach zamyka (59.7064ms)
+✔ Z5. przy rzeczy, wyłącznik obecności i wyjście: zmiany widzą inni uczestnicy, a cichy uczestnik znika z listy (4.7375ms)
+✔ Z6. gniazdo, które zalewa wiadomościami, traci połączenie; po minucie licznik zaczyna od nowa (1.1782ms)
+✔ Z6b. napis "ping" nie liczy się do granicy: pod adresem odpowiada na niego samo połączenie, więc i tutaj nie zamyka (4.378ms)
+✔ Z7. miejsce na nowe połączenie: gdy jest pełno, ustępuje najstarsze bez klucza; gdy wszystkie mają klucze, nowe czeka (0.3171ms)
+✔ Z8. obiekt Miejsca: połączenie zostaje przyjęte, a każdy ruch dociera do połączeń jako numer aktu; czytanie niczego nie rozgłasza (1233.1556ms)
+✔ Z9. obiekt Miejsca poza podglądem: połączenie bez klucza nie słyszy zmian, połączenie z kluczem z nagłówka słyszy (1002.34ms)
+✔ Z10. drzwi kanału w Workerze: bez Upgrade 426, z obcej strony 403, a dalej idą tylko nagłówki zbudowane od zera (6.2313ms)
+✔ Z11. czytanie zmian po akcie: tylko to, co zmieniło się później, także rzeczy odłożone; bez zmian pusta lista (984.0555ms)
+✔ Z12. pamięć numeru aktu i liczb: po każdym ruchu, odłożeniu, wwozie i przebudowie mówi to samo co baza (1194.0511ms)
+✔ Z13. uczestnik, który tylko się połączył, ma prawa: zasiew imion stoi też na otwarciu kanału (880.7527ms)
+✔ Z14. uczestnik z odebranym wstępem na kanale: nie jest witany jako uczestnik, nie dostaje imion obecnych i sam nie stoi na liście (2.1862ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5695.1587

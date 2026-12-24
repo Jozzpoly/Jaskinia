@@ -1,0 +1,11 @@
+✔ pola są proporcjonalne do wag, wypełniają okno i nie nachodzą na siebie, z planem i bez (20.5643ms)
+✔ z planem sąsiedzi zostają sąsiadami przy każdej szerokości; bez planu się przestawiali (0.8773ms)
+✔ przy rozmiarze planu wynik jest ten sam co bez niego (1.1179ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 185.066

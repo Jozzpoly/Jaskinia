@@ -1,0 +1,12 @@
+✔ proposes ordered numbered frames and keeps unmatched inputs visible (7.9157ms)
+✔ manifest is versioned, JSON-safe and maps frames to input positions (5.3826ms)
+✔ manifest keeps same-named sequences in different directories separate (0.5665ms)
+✔ manifest exposes overlapping numeric interpretations instead of hiding ambiguity (0.423ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 363.1691

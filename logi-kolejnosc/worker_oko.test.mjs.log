@@ -1,0 +1,17 @@
+✔ OK1. słowo niesie stan oka: twarz, jej wersję, akt i widok; zepsuty stan oka odbija się ze zdaniem, a słowo bez niego dalej przechodzi (667.8015ms)
+✔ OK4. okno jest osobiste: kładzie je i zmienia tylko ten, czyje jest, a strona wraca sama tylko do własnego okna i niezmienionego narzędzia (504.786ms)
+✔ OK5. narzędzie w oknie czyta słabszymi z dwóch par oczu: w oknie właściciela nie widzi tego, co widzi tylko on (689.5201ms)
+✔ OK2. okno jest rzeczą i zasięgiem: jedno okno na uczestnika i narzędzie, a wartość z zasięgiem okna zmienia wygląd tylko w nim (536.6453ms)
+✔ OK3. spis czasowników nazywa także to, co umie ręka: jedna tablica dla pomocy na twarzy i dla agenta (0.9464ms)
+✔ OK6. żadna strona tekstowa dla agentów nie niesie gołego "undefined": każdy czasownik mówi, co bierze i co oddaje, albo tego pola nie drukuje (538.6981ms)
+✔ OK7. lista rodzajów przez drzwi idzie oczami czytającego: kształt z zamkniętego obszaru nie stoi na niej ani dla agenta, ani dla zwiedzającego, ani dla narzędzia w oknie (812.155ms)
+✔ OK9. słowo z przeniesionej twarzy (/jaskinia/, „To mnie uwiera”, 8 XII 2026): przy repo/1 i ze stanem oka tej twarzy przechodzi (730.2854ms)
+✔ OK6. obszar „tylko uczestnicy” widzi w oknie tylko narzędzie, które samo w nim leży: lista potrzeb właściciela nie wychodzi przez inne narzędzie (930.2202ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5566.492

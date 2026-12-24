@@ -1,0 +1,23 @@
+✔ R13 „to ja decyduję co przedstawia takie okno”: podział obok i pod spodem bez limitu, każde okno ma swój rodzaj (21.4643ms)
+✔ prostokąty: dwa okna obok dzielą szerokość ze szczeliną, udział trzyma najmniejszy rozmiar, szczelina z wskaźnika daje udział (1.1229ms)
+✔ zamknięcie: sąsiad bierze miejsce; ostatnie okno nie znika, tylko staje się puste (stara: „wyjęcie odmawia, gdy okno jest jedyne”) (0.5098ms)
+✔ R3 „na cały ekran (…) a pozniej to odsunąć”: cały obszar i z powrotem; zamknięte okno na całym obszarze zdejmuje pełny (0.3619ms)
+✔ wyjmij i wstaw: okno idzie na wolne miejsce z prostokątem i wraca do drzewa; zamiana miejscami dwóch okien (3.9701ms)
+✔ R11 „wziąść default (…) skopiować, nazwać swoim (…) z możliwoscią powrotu do defaultu”: powiel daje nowe id okien, przywróć wraca do startowego (0.5438ms)
+✔ S4 „młotek leży tam, gdzie leżał”: stół przechodzi przez JSON bez zmian, a zepsuty zapis wraca do startowych zamiast psuć stronę (0.8115ms)
+✔ dane z Miejsca: repo/1 w projekty z życiem, grą i gałęziami; najżywsze pierwsze; odłożone i GitHub jako gra odpadają (2.0773ms)
+✔ czas po ludzku, świeżość i suma dni (0.7791ms)
+✔ R3 dwuklik „aby zajmował 90% ekranu”: nowe okno od razu na wolnym miejscu, z drzewem bez zmian (7.8465ms)
+✔ K9 „To mnie uwiera”: rodzaj Uwagi jest znany układowi i przechodzi przez zapis (0.2259ms)
+✔ karteczki (R19): zapis z pamięci przeglądarki odsiewa obce wpisy, pierwsza linia nazywa karteczkę, a po ułożeniu siatki żadna nie zostaje na karcie (6.1223ms)
+✔ R5 „zamknąć z buttonem minimalistycznym (…) który odtwarza te okno do czasu przed zamknięciem, jak panele boczne w blenderze”: zwinięte okno wraca obok tych samych sąsiadów, po tej samej stronie i z tym samym udziałem (0.8611ms)
+✔ R5: zwinięte okna przeżywają zapis (JSON i naprawa), a kopia układu dostaje nowe id także w zwiniętych i ich sąsiadach (2.1038ms)
+✔ G7 „link tysiąca przestał działać (…) tylko dzięki jaskini”: sposób sprawdzenia gry zależy od adresu (6.6603ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 386.7176

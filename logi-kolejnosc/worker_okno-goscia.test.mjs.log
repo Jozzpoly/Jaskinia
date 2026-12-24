@@ -1,0 +1,12 @@
+✔ OG1. przekaz: od gry do twarzy, od twarzy do gry, od nikogo innego; co przyszło przed wczytaniem, dochodzi po kolei (7.7914ms)
+✔ OG2. klawisze: kto daje fokus tej stronie, daje go grze; także przy wczytaniu i drugi raz po chwili, ale nie wyrywa go ręce (9.4028ms)
+✔ OG3. tylko ramki idą na stronę pośrednią, a strona niesie meta viewport dla telefonu (2.2568ms)
+✔ OG4. stempel ręki: strona pośrednia mówi, czy w tym oknie była przed chwilą ręka, na wierzch tego, co wpisało narzędzie (0.5373ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 367.9014

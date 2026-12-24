@@ -1,0 +1,11 @@
+✔ KZ1. tusz ma co najmniej 4,5:1 na każdej płycie, w jasnym i ciemnym, także pośrodku rampy (13.4953ms)
+✔ KZ2. rozpiętość jak na starej mapie: najświeższy i najstarszy różnią się o ponad 150 (do 2 XII: 39), sąsiednie stopnie legendy wyraźnie (0.8832ms)
+✔ KZ3. bez daty: płyta i tusz motywu, bez rampy (0.7579ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 209.4522

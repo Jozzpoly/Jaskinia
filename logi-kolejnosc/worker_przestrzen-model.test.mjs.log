@@ -1,0 +1,87 @@
+[1] 1920×1046/1: kafle 97.0%, odstępy 0.9%, nagłówki 2.1%; 1920×1046/2: kafle 96.7%, odstępy 1.2%, nagłówki 2.1%; 1920×1046/29: kafle 90.6%, odstępy 4.3%, nagłówki 5.2%; 1920×1046/600: kafle 76.8%, odstępy 15.5%, nagłówki 7.7%; 766×521/1: kafle 93.9%, odstępy 1.9%, nagłówki 4.2%; 766×521/2: kafle 93.1%, odstępy 2.6%, nagłówki 4.2%; 766×521/29: kafle 80.5%, odstępy 9.4%, nagłówki 10.2%; 766×521/600: kafle 68.5%, odstępy 17.9%, nagłówki 13.5%; 390×733/1: kafle 94.7%, odstępy 2.3%, nagłówki 3.0%; 390×733/2: kafle 93.9%, odstępy 3.1%, nagłówki 3.0%; 390×733/29: kafle 77.6%, odstępy 11.2%, nagłówki 11.2%; 390×733/600: kafle 65.8%, odstępy 17.4%, nagłówki 16.8%
+[3] 1920×1046 reguła: skrzyżowania 6 (squarify 75), zamiany 89 (squarify 389); 1920×1046 rozrzucone ręką: skrzyżowania 35 (squarify 57), zamiany 273 (squarify 374); 766×521 reguła: skrzyżowania 10 (squarify 66), zamiany 110 (squarify 343); 766×521 rozrzucone ręką: skrzyżowania 29 (squarify 57), zamiany 239 (squarify 357); 390×733 reguła: skrzyżowania 7 (squarify 93), zamiany 97 (squarify 245); 390×733 rozrzucone ręką: skrzyżowania 33 (squarify 60), zamiany 190 (squarify 257)
+[ciągłość] waga jednej rzeczy +1%: największy ruch boku 2.18 px; wszystkie wagi ±20%: największy ruch środka 57 px = 0.030 szerokości okna
+[linia] 56 ruchów o 10 px: linia za ręką 56, stanęła na granicy 0,2–6 0
+[przestawienie] 29 rzeczy, 1920×1046: 544 ruchów, najwięcej ruszonych innych 2, puszczony pod ręką 99.6%
+[przestawienie] 29 rzeczy, 766×521: 515 ruchów, najwięcej ruszonych innych 3, puszczony pod ręką 98.8%
+[przestawienie] 29 rzeczy, 390×733: 499 ruchów, najwięcej ruszonych innych 6, puszczony pod ręką 98.6%
+[przestawienie] 600 rzeczy, 1920×1046: 74 ruchów, najwięcej ruszonych innych 3, puszczony pod ręką 100.0%
+[przestawienie] 600 rzeczy, 766×521: 75 ruchów, najwięcej ruszonych innych 2, puszczony pod ręką 100.0%
+[przestawienie] 600 rzeczy, 390×733: 61 ruchów, najwięcej ruszonych innych 2, puszczony pod ręką 100.0%
+[rodziny] 1920×1046: 72 zamian, 288 wstawień, najwięcej ruszonych innych rodzin 2
+[rodziny] 766×521: 72 zamian, 288 wstawień, najwięcej ruszonych innych rodzin 5
+[rodziny] 390×733: 72 zamian, 288 wstawień, najwięcej ruszonych innych rodzin 2
+[róg] 78 z 78 rogów wewnątrz okna daje dwie linie; 78 z 78 idzie za ręką w obie strony
+[wielkości z miary] pole wobec miary przed: 0.15–4.07, po: 0.80–0.97
+[upuszczenie b] w 250 z 300 punktów cel liczony z pokazanego podglądu byłby inny niż z układu sprzed chwytu (to byłoby migotanie)
+[upuszczenie c] 1920×1046: zamiana 100.0% w nowym polu (n 461; odległość mediana 0, 90% 0, najwięcej 0 px), wstawienie 99.0% (n 1376; 0 / 0 / 49 px); 390×733: zamiana 100.0% w nowym polu (n 438; odległość mediana 0, 90% 0, najwięcej 0 px), wstawienie 98.0% (n 1259; 0 / 0 / 33 px)
+[partia] 600 nowych do drzewa ręki: dopasujDoRzeczy (obie postury) 12.9 ms, stanCiekly (jedna postura z układem) 7.2 ms
+[okno] bez nagłówków: największe odchylenie komórki od skali 2.27e-13 px
+[okno] z nagłówkami 22 px: największe odchylenie komórki od skali 3.67e+0 px
+[tryb] po przełożeniu jednej rzeczy 18 z 28 węzłów ma ten sam zbiór liści i ten sam kierunek
+[9] minPole 1536 px²; 1920×1046: osobno 164, w drobnych 436, najmniejszy osobny 3554 px², drobne zajmują 20.0%; 766×521: osobno 49, w drobnych 551, najmniejszy osobny 3369 px², drobne zajmują 20.0%; 390×733: osobno 37, w drobnych 563, najmniejszy osobny 3662 px², drobne zajmują 20.0%; udział 0,1 → 9.1% okna, 0,4 → 28.6%
+[11] liniowa: największy krok alfy/miejsca na 1 px: części 0.0182, imię 0.0313
+[11] gladka: największy krok alfy/miejsca na 1 px: części 0.0273, imię 0.0468
+[11a] 323 kroków po 1 px: skoki > 0,75 px u dawcy 3 (największy 1.61), płynnie 0 (największy 0.13)
+[czas] 600 rzeczy: budowa 26.9 ms, układ 1.23 ms, podgląd upuszczenia 1.79 ms, przesunięcie linii 0.99 ms
+[R4-3b] przesunięcie po puszczeniu = wygladz(0.3) = 0.216 × (komórka − punkt), nie 0.3 ×: przejście dawcy (polacz) wygładza t; osiadzie: 29 rzeczy 1.5 ms, 600 rzeczy 14.7 ms
+[imię] ratunek dał imię 1 kaflom, bez imienia zostało 107
+[telefon] największy kafel: 11.1% → 7.7% okna
+✔ rozmiar z miary jak stara Ściana: 150 + 210·√(m/max), h = 0,62·w; zero 118×98; „równo” 176×116; waga (√m + 4) × poprawka w 0,2–6 (14.7623ms)
+✔ 1. stan ciekły wypełnia okno: kafle + odstępy + nagłówki = pole okna, nic nie nachodzi, wszystko w oknie (1, 2, 29, 600 rzeczy; 1920×1046, 766×521, 390×733) (415.7009ms)
+✔ drzewo cięć przy budowie to sot dawcy (podział waga, domyślny, i liczba): komórki zgodne z uklad.sot co do 1e-9 (29 i 600 rzeczy, trzy okna) (220.3564ms)
+✔ 2. powrót co do piksela: przejście(…, 0) = stały bit w bit, przejście(…, 1) = ciekły; lupa przy t = 0 nic nie zmienia; żadna poprawka ręki w ciekłym nie rusza stanu stałego (37.997ms)
+✔ 3. sąsiedztwa: budowa drzewa daje przejście stały → ciekły z mniejszą liczbą skrzyżowań dróg i zamian porządku niż squarify w kolejności czytania (29.116ms)
+✔ ciągłość: zmiana wagi jednej rzeczy o 1% nie zmienia topologii i rusza każdy bok najwyżej o 1% dłuższego boku okna; wszystkie wagi ±20% (dane z dnia na dzień) też bez zmiany topologii (31.0276ms)
+✔ linia za ręką: przesunCiecie o 10 px kładzie linię ±0,5 px od ręki, a wszystko poza poddrzewem tego węzła zostaje co do bitu (29.6867ms)
+✔ przestawienie rusza tylko to, czego ręka dotknęła: poza niesionym i celem najwyżej 3 kafle z 29 (8 z 600), a kafel leży tam, gdzie go puszczono (1030.8406ms)
+✔ sto ruchów ręką: okno wypełnione, nic nie nachodzi, każdy kafel jest; „Ułóż od nowa według reguły” oddaje układ, jakby ręki nie było (35.9394ms)
+✔ rodzina na środku innej zamienia się z nią polami, na brzegu staje obok; reszta rodzin stoi, wnętrza jadą w tych samych proporcjach, podgląd = wynik (334.1734ms)
+✔ róg kafla daje dwie linie, brzeg jedną, środek żadnej; ciągnięty róg rośnie w obie strony i idzie za ręką (64.647ms)
+✔ przerzut na drugą stronę sąsiada z tej samej pary zostawia oba pola bez zmian i nie rusza nikogo innego, na świeżej planszy i po 40 ruchach (188.7716ms)
+✔ „wszystkie wielkości z miary”: po 40 ruchach ręką drzewo zostaje to samo, a pola wracają do miary; „Leży tu, bo” mówi o ręce także wtedy, gdy wagę niesie grupa nad kaflem (10.0412ms)
+✔ nowa rzecz na planszy ułożonej ręką dzieli pole najbliższego sąsiada, a reszta stoi; gdy zniknie, sąsiad ma swoje pole z powrotem (9.5174ms)
+✔ upuszczenie a) podgląd = wynik: podgladUpuszczenia oddaje bit w bit układ po zamien albo wstawObok (29 i 600 rzeczy, każda strefa) (266.4722ms)
+✔ upuszczenie b) cel i strefa z zamrożonego układu sprzed chwytu: ten sam punkt daje ten sam cel, jakikolwiek podgląd jest pokazany (34.2149ms)
+✔ upuszczenie c) punkt upuszczenia w nowym polu niesionej rzeczy: 1920×1046: zamiana 100.0% w nowym polu (n 461; odległość mediana 0, 90% 0, najwięcej 0 px), wstawienie 99.0% (n 1376; 0 / 0 / 49 px); 390×733: zamiana 100.0% w nowym polu (n 438; odległość mediana 0, 90% 0, najwięcej 0 px), wstawienie 98.0% (n 1259; 0 / 0 / 33 px) (0.2209ms)
+✔ postura z histerezą: z poziomu na pion dopiero poniżej 0,9, z pionu na poziom dopiero powyżej 1,1; bez poprzedniej jak dotąd; stanCiekly ją oddaje (1.4167ms)
+✔ partia nowych rzeczy: w trybie „reka” 600 nowych wchodzi bez przebudowy drzewa ręki; w trybie „miejsca” mała partia wchodzi obok, duża (> 25%) przebudowuje (97.2178ms)
+✔ okno: zmiana rozmiaru w tej samej posturze skaluje komórki dokładnie do wysokości nagłówków (bez nagłówków co do 1e-9), zmiana postury bierze drugie drzewo (1.3463ms)
+✔ tryb: „miejsca” przebudowuje drzewo po zmianie porządku położeń z ręki (te same zbiory liści zachowują kierunek), sama zmiana danych nie; „reka” jest zamrożona; nadmuchajOdNowa wraca do miejsc (5.4488ms)
+✔ nowa rzecz wchodzi obok najbliższej ze swojej rodziny, znikła wychodzi, a reszta drzewa się nie zmienia (4.4381ms)
+✔ 7. ta sama treść w innej kolejności wejścia daje identyczny stan stały, drzewo i układ ciekły (29 i 600 rzeczy) (253.4419ms)
+✔ 8. rodziny: członkowie jednej rodziny leżą w jednym prostokącie dzielnicy, dzielnice nie nachodzą; rzecz przeniesiona ręką do innej rodziny zostaje tam i wynik to mówi (114.0414ms)
+✔ 9. drobne: przy 600 rzeczach najmniejszy osobny kafel ma co najmniej minPole, reszta w dzielnicy „drobne”; przy 29 rzeczach na 1920×1046 jej nie ma; udział jako dana (161.2534ms)
+✔ 10. stan stały: rzeczy z ręki dokładnie na miejscach, reguła nie kładzie niczego na rzeczy z ręki, nowa rzecz i wyjęcie jednej ręką nie przestawiają pozostałych (8.9851ms)
+✔ 11. drabina płynna: przy rozmiarze rosnącym o 1 px żadna część nie zmienia alfy ani miejsca o więcej niż 0,05 (imię: 0,1, krótka alfa); na krańcach alfa jak u dawcy (21.4895ms)
+✔ 11a. imię bez schodków: ulozImiePlynnie rośnie ciągle tam, gdzie dawca skacze o 1,5 px (ten sam układ linii) (20.9819ms)
+✔ 12. zAktuReki: przesunięcie dwóch rzeczy, zmiana rozmiaru i grupowanie z silnika dają miejsce/1 ze ŚRODKIEM i rozmiarem (runda 4) oraz grupa/1 (18.7351ms)
+✔ „Leży tu, bo”: jedno zdanie po polsku z pochodzenia (ręka z kim i kiedy, agent, propozycja, reguła, stan ciekły) (0.4763ms)
+✔ czas: budowa drzewa i układ dla 600 rzeczy (Node, ta maszyna) (471.1339ms)
+✔ R4-1. rzecz położona ręką jest jego w całości: zAktuReki pisze miejsce RAZEM z rozmiarem; miary ±50% nie ruszają ani miejsca, ani rozmiaru rzeczy z ręki, a rzeczy reguły dalej rosną z miarą (16.8536ms)
+✔ R4-2a. bez regula.liczby i regula.drabina wynik jest bit w bit taki jak w rundzie 3 (odcisk sha256 stałego, ciekłego, drzew, wag, stref, linii, drabiny) (127.6799ms)
+✔ R4-2b. regula.liczby: zmieniona liczba zmienia dokładnie to, czego dotyczy; zła wartość wraca do domyślnej (101.8198ms)
+✔ R4-2c. drabina z reguły: regula.drabina zastępuje domyślną, części nieznane twarzy (sygnaly) przechodzą z alfą i miejscem; bez niej to samo co domyślna (0.4845ms)
+✔ R4-3a. ręka przy t = 0: miejsceZUpuszczenia daje to samo miejsce i rozmiar co ruch silnika ręki (kamera z przybliżeniem i przesunięciem) (7.8849ms)
+✔ R4-3b. ręka przy t = 0,3: po puszczeniu rzecz jest pokazana o wygladz(t) × (komórka − punkt) od punktu puszczenia; osiadzie zgadza się z tym, co potem daje przejście; czas (222.46ms)
+✔ R4-4. wiazanie: „osobno” (domyślne) zmienia tylko regułę jak w rundzie 3; „razem” oddaje też zmiany miejsc: zamiana wymienia środki (rozmiary zostają), wstawienie kładzie rzecz przy celu z odstępem 18 (8.39ms)
+✔ skład rzeczy: każda część rośnie monotonicznie z rozmiarem; mały kafel nie ma opisu ani wykresu, duży ma wszystko (16.6182ms)
+✔ skład jako dana: szczebel z regula.drabina wygrywa z domyślnym (opis od zera widać w małym kaflu) (1.3876ms)
+✔ przydział miejsca: suma wysokości części nigdy nie przekracza miejsca pod imieniem (2000 losowań) (12.3981ms)
+✔ imię rzeczy: najwyżej 2 wiersze (3 tylko, gdy w 2 nie mieści się w 11 px), nigdy mniej niż 11 px, pionowo tylko w kaflu węższym niż 64 px i ≥ 3× wyższym albo ≥ 1,6× wyższym, gdy poziomo się nie mieści; najwęższa odmiana i pion w kaflu ledwie wyższym tylko tam, gdzie inaczej nie byłoby imienia (53.244ms)
+✔ imię rzeczy: rozmiar rośnie ciągle z szerokością (bez schodków większych niż 1,5 px na 2 px szerokości) (4.5262ms)
+✔ imię z łącznikami łamie się po łączniku, gdy całe słowo nie mieści się w wierszu (planet-matter-lab w polu 80 px) (0.2779ms)
+✔ skład kafla z ręki (24 XII): „nigdy” i „zawsze” czyta tylko z tych dwóch słów, imię nie podlega, a „zawsze” bierze miejsce pierwsze (0.6573ms)
+✔ skład kafli jest częścią reguły widoku: zmiana danych, nadmuchanie i nowe drzewo go nie gubią (0.598ms)
+✔ rodziny z ręki (24 XII): jego wybór zastępuje rodzinę z danych, nowa rodzina ma jego nazwę, a zły zapis nic nie psuje (3.5498ms)
+✔ rodziny z ręki: w obu stanach rzecz stoi w nowej rodzinie, w mozaice rusza się tylko ona, a powrót oddaje dawną (2.0401ms)
+✔ rodziny z ręki: wszyscy w jednej rodzinie i z powrotem, bez pustych drzew (2.0655ms)
+✔ małe okno spłaszcza wagi (24 XII): na telefonie największy kafel nie zjada nazw pozostałych; duże okno i reguła, która mówi sama, bez zmian (1.3062ms)
+ℹ tests 50
+ℹ suites 0
+ℹ pass 50
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5558.3029

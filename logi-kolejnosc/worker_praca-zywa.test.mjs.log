@@ -1,0 +1,31 @@
+✔ PZ1. różnica i zastosowanie: z każdego stanu da się dojść do każdego innego, a z powrotem co do bajta (z kolejnością kluczy) (236.3251ms)
+✔ PZ2. dwie ręce naraz: gdy nie ma sporu, obie kolejności dają to samo i nic nie ginie (214.359ms)
+✔ PZ3. latarnia Astry: cofam grunt spod latarni postawionej obok, a ona zostaje; na tym samym polu to spór, nie zgadywanie (0.5088ms)
+✔ PZ4. zmiana jest mała: jeden klocek w mapie 784 pól to jedna zmiana, wstawiona klatka to jedno cięcie, a rzecz z id zmienia się w miejscu (0.6588ms)
+✔ PZ5. adres części przeżywa przesunięcie: #id znajduje ten sam klocek, gdy przed nim coś doszło (0.3596ms)
+✔ PZ6. duża praca: 100 tysięcy części różni się i cofa szybciej, niż oko zauważy (10.4356ms)
+✔ PD1. cofnij wszystko, ponów wszystko: praca wraca co do bajta, choć dwie osoby budowały na zmianę (192.3668ms)
+✔ PD2. dowolna kolejność: cofanie ze środka, ponawianie, cudze zmiany i gesty; łańcuch zawsze zgadza się ze stanem (849.8457ms)
+✔ PD3. jeden gest to jeden krok, choć po drodze było sto zmian; gest, który wrócił do początku, nie zostawia kroku (3.3531ms)
+✔ PD4. agent zmienił swoją kopię, gdy ja dalej budowałem: wchodzi tylko to, co ruszył, jako jego krok, a cofnięcie go nie zabiera mojego (0.7995ms)
+✔ PZ7. ręka wygrywa z maszyną: jej zmiana wchodzi na każdy stan, który maszyna zostawiła, i nie robi drugiej rzeczy z tym samym id (187.0823ms)
+✔ PD5. maszyna nie robi kroków: jedno Ctrl+Z cofa ostatni ruch ręki, nic nie pyta o tyknięcie, a cofnięte czeka, ile trzeba (806.2447ms)
+✔ PD7. skutek gestu, który przyszedł po nim, należy do gestu: rozpęd wchodzi w ten sam krok, wynik liczony w tle robi własny, a echo cofniętego nic nie kasuje (0.4665ms)
+✔ PD6. ciężkie kroki nie zajmą całej pamięci: najstarsze odchodzą po wadze i po liczbie, ostatni zostaje zawsze, a cofanie dalej się zgadza (215.1642ms)
+✔ PD8. dwie karty na jednej pracy: zapis jednej jest podłożem, a to, co ręka zrobiła w drugiej, stoi na nim w całości i dalej się cofa (2238.9032ms)
+✔ PZ8. szkic znaczy to samo co pełna kopia, dawnego stanu nie rusza, a czego funkcja nie dotknęła, zostaje tym samym obiektem (987.8791ms)
+✔ PZ9. dwie ręce przestawiają te same rzeczy: każda stoi najwyżej raz, spór widać z obu stron, a gdy ręka ma wygrać, wygrywa cała (692.3804ms)
+✔ PZ10. cudza wersja: rzecz, którą mamy już obaj, stoi raz i jest moja, a spór o jedną zabraną nie zatrzymuje tej, która stanęła obok (3.0312ms)
+✔ PD9. kto robi najwięcej, ten traci najstarsze kroki: trzysta ruchów mieszkańca nie zabiera nikomu cofania jego własnej budowy (227.8582ms)
+✔ PD10. losowo: kilku naraz ponad granicę kroków; łańcuch zgadza się ze stanem, nikt nie traci kroku, gdy ktoś inny ma ich więcej, a wszystko, co na liście, da się cofnąć i ponowić (5488.9265ms)
+✔ PZ11. polecenie poznaje się po opisie części: tylko pole rzeczy z listy i tylko wtedy, gdy cała zmiana to polecenia (0.9621ms)
+✔ PZ12. na wieży stoi cudzy dach, którego krok odszedł już z historii: cofnięcie pyta, zamiast zdjąć go po cichu, a zegar dalej ustępuje (18.0109ms)
+✔ PZ13. hurt: wiele kluczy jednej grupy naraz daje to samo co klucz po kluczu, z kolejnością kluczy i z tą samą odmową (6000 losowych łatek), a mapa z 36 tys. kolumn przyjmuje 2000 nowych w ułamku sekundy (6945.8937ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19531.7486

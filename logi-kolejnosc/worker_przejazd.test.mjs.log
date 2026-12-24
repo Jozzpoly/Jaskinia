@@ -1,0 +1,14 @@
+✔ PR1. powtórzenie bierze to, co przejechał: pyta grę o nagranie, obcina czekanie na końcach i puszcza je od startu (6.525ms)
+✔ PR2. stoi po nowym starcie: jedzie to, co przejechał przedtem (gra oddaje je sama); nigdy nie jechał: jedzie gotowa próba i mówi o tym; gra milczy: też nie wisi (16.4237ms)
+✔ PR3. dwa okna jadą naraz to samo, a w kółko następne okrążenie rusza dopiero, gdy oba skończą; okno, które zasnęło, nie wstrzymuje reszty (2.2396ms)
+✔ PR4. klawisz, którym jeździ, oddaje mu auto w biegu; Shift+R jedzie jeszcze raz; cyfry i reszta klawiszy niczego nie przerywają; gra, która nie umie stop, zaczyna od startu (14.6731ms)
+✔ PR6. gra jest cudzą stroną: olbrzymi albo połamany program i przebieg nie wchodzą do pamięci ani do następnego okrążenia; okno, które wyszło z grupy, też się zatrzymuje (75.3908ms)
+✔ PR5. przebieg mówi słowami świata, a różnica bierze się z warunków, z którymi ruszył (33.1418ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 456.764

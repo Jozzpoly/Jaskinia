@@ -1,0 +1,17 @@
+✔ D1. cała droga: telefon zakłada poświadczenie, potem nim wchodzi (52.6058ms)
+✔ D2. cudze wyzwanie, cudzy adres i cudza nazwa strony nie przechodzą (26.5172ms)
+✔ D3. podpis cudzym kluczem, podpis popsuty i podpis nie w DER nie przechodzą (41.7661ms)
+✔ D4. licznik pilnuje tylko wtedy, gdy authenticator go prowadzi (52.9618ms)
+✔ D5. authenticator, który nie mówi, że ktoś przy nim był, nie wchodzi (17.0507ms)
+✔ D6. sesja: własna przechodzi, podmieniona i przeterminowana nie (32.4696ms)
+✔ D7. ciastko: czytamy swoje z nagłówka, a nasz nagłówek zamyka drogę obcym stronom (0.424ms)
+✔ D8. authenticatorData: za krótkie i kłamiące o długości poświadczenia odbijają się ze zdaniem (0.6554ms)
+✔ D9. nazwa strony to DOKŁADNY host, nigdy domena nadrzędna (0.4779ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 537.8729

@@ -1,0 +1,12 @@
+✔ SU2. zapis tylko dla jednej rzeczy (wartosc/1 w zasięgu), jak strona gospodarza; bez zasięgu Start nie pisze (13.385ms)
+✔ SU3. wartość z pola: liczba skończona, tak-nie, wybór tylko z listy deklaracji (0.4714ms)
+✔ SU4. grupy w kolejności, w jakiej świat pytał; etykieta z opisu „Nazwa: co robi” (0.625ms)
+✔ SU5. skąd wartość: własna tego świata, z presetu, wspólna, domyślna (25.8127ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 282.3967

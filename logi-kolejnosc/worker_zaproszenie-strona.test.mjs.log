@@ -1,0 +1,11 @@
+✔ ZS1. żeton z linku: tylko z części po #, tylko w kształcie base64url, inaczej nic (1.666ms)
+✔ ZS2. nazwa urządzenia mówi tylko, jaki to system (0.2469ms)
+✔ ZS3. strona nie ma skryptów w treści, łączy się tylko ze swoim adresem, nie daje się osadzić i nie zostaje w pamięci podręcznej (2.6734ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 150.6288

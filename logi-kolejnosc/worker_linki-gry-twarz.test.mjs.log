@@ -1,0 +1,12 @@
+✔ link z okna gry prowadzi do tej wersji gry, a nie do narzędzia za nią (3.1067ms)
+✔ ustawienia, które sam ruszył, i praca, która leży w domu, dalej mają swój link; okno narzędzia bez zmian (0.5471ms)
+✔ link do narzędzia poznaje grę, która już je pokazuje (0.3699ms)
+✔ kto przyszedł z linkiem, a kto tylko odświeżył (2.5911ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 141.1363

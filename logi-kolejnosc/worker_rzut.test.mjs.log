@@ -1,0 +1,13 @@
+✔ RZ1. rzut oka: różnica map pushów, zły zapis w domu to pusta mapa, błąd GitHuba niczego nie ogłasza i nie niesie tokenu (37.4533ms)
+✔ RZ2. żywy dom: rzut oka co 2 minuty, pełne obejście po pushu (najwyżej co 5 minut) i raz jeszcze po 5, potwierdzenie tylko po pełnym bez luk (1301.5621ms)
+✔ RZ3. luka w liczeniu commitów: brak potwierdzenia (pasek pokaże rosnący wiek), ale też brak pełnego obejścia co 5 minut przez całą dobę (1073.7556ms)
+✔ RZ4. podgląd i dom bez rytmu w ustawieniach chodzą po staremu: co 30 minut, a po dobie ciszy zasypiają (2850.2493ms)
+✔ RZ5. dzwonek danych Jaskini: do każdego połączenia (także gościa bez klucza), tylko przy zmianie odcisku albo chwili potwierdzenia, bez numeru aktu (828.5768ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6372.9438

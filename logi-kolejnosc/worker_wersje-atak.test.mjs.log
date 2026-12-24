@@ -1,0 +1,29 @@
+✔ A1. agent sam, bez żadnego gestu właściciela: udawana gałąź, którą odłoży obserwator, nie może stać się najnowszą wersją JV Web pod cudzym adresem (1762.9122ms)
+✔ A2. właściciel odkłada podrzuconą wersję (gest obronny), agent ją przywraca: treść agenta nie może stać się treścią właściciela (987.0176ms)
+✔ A3. agent zmienia wersję domu, gdy leży odłożona, a właściciel ją przywraca guzikiem, który treści nie pokazuje (1128.0675ms)
+✔ A4. właściciel przyjmuje propozycję „wersja/1” (okno mówi mu tylko: „Nowa rzecz (wersja/1) pojawi się w głównym obszarze domu.”) (778.1767ms)
+✔ B1. właściciel odkłada podrzucone źródło wersji (odmawia mu), agent je przywraca: dom nie może zacząć go czytać jak źródła właściciela (1282.3831ms)
+✔ B2. agent zmienia źródło JV, gdy leży odłożone; właściciel przywraca je jednym guzikiem (1069.897ms)
+✔ B3. właściciel przenosi źródło, które agent wcześniej zmienił, do innego obszaru (cechy bez zmian): przeniesienie to nie zgoda na treść (1056.1236ms)
+✔ B4. rzecz, którą właściciel położył jako coś innego, nie staje się jego źródłem wersji, gdy agent zmieni jej rodzaj (740.9569ms)
+✔ B5. właściciel kopiuje źródło, które położył agent: kopia to nie zgoda na treść, więc dom jej nie czyta (3133.1619ms)
+✔ B6. wskaźnik „lista/1” podaje adres wersji tylko u siebie: na stronie swojego projektu, nie pod dowolnym *.github.io (3007.9685ms)
+✔ A5. ostatnia ręka obserwatora bez śladu przebiegu nie wystarcza: o wersji mówi ślad, nie samo imię (1784.6235ms)
+✔ C1. historia dłuższa niż 200: dawny gest właściciela nie może zmienić znaczenia, gdy pierwszy zapis agenta wypadnie z okna (2198.1043ms)
+✔ C2. dwieście jeden cudzych ruchów na źródle nie może wyłączyć wersji projektu (1588.8477ms)
+✔ D1. agent odkłada najnowszą wersję (bywa zepsuta): „Zagraj” daje poprzednią, a karta mówi, którą schowano i kto; po cichu nie znika nic (650.9887ms)
+✔ D4. kolejność mówi wskaźnik projektu: wycofanie najnowszej w repozytorium cofa „Zagraj”, powrót do dawnej też, a nowa zawsze wychodzi na przód (857.1525ms)
+✔ D2. agent zmienia rodzaj najnowszej wersji: dom ma ją położyć z powrotem, a nie odbijać się od zajętego klucza (1314.7812ms)
+✔ D3. druga rzecz repo/1 z tą samą pełną nazwą (przez zmianę rodzaju) nie zabiera kartom nowych wersji (551.705ms)
+✔ E1. nowa wersja, której daty dom nie poznał (GitHub raz odmówił historii), i tak jest najnowsza: stoi pierwsza we wskaźniku (604.3522ms)
+✔ E2. „Zagraj” daje najnowszą wersję, która odpowiada: gdy pierwsze pytanie o stronę skończyło się 503, bierze poprzednią, żywą (542.1343ms)
+✔ F1. kopia domu da się wwieźć z powrotem, gdy przybędzie wersji (906.2223ms)
+✔ G1. wersja, w którą właśnie gra, znika z listy (D1, D2): gra ma mu zostać pod ręką, jak przy wersji, która umarła (1.9597ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 26270.0209

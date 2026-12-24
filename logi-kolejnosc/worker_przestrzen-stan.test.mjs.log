@@ -1,0 +1,40 @@
+✔ PS1. jeden ruch widoku na chwilę ciszy: cały układ i reguła w cechach widoku, wersja z odczytu, op, środek (13.0717ms)
+✔ PS2. cisza i odstęp: zmiana przesuwa wysyłkę; dwa zapisy dzieli co najmniej odstęp; jeden zapis w locie (3.0633ms)
+✔ PS3. 409: doczytaj widok i scal trójstronnie (miejsca po id, grupy po id, reguła po kluczach); najwyżej dwa razy (4.9002ms)
+✔ PS4. scal: ta sama rzecz zmieniona po obu stronach → nowsze kiedy; usunięcie po jednej stronie się liczy (0.9203ms)
+✔ PS5. błąd sieci: przerwa, potem ta sama treść z tym samym op; dom oddaje powtorzone (2.303ms)
+✔ PS6. 401/403: dokument zostaje lokalnie, stan mówi "wejdź", bez pętli; po wszedl() idzie (4.9218ms)
+✔ PS7. 429: przerwa do północy UTC; 5xx: przerwa rośnie do 5 minut (2.8971ms)
+✔ PS8. propozycja: dom nie przyjął układu; stan tego nie udaje i ta sama treść nie wraca (2.164ms)
+✔ PS9. gość: żadnych zapisów w domu; kto tylko patrzy, nic po sobie nie zostawia, a co ruszył, stoi w tej przeglądarce także po odświeżeniu (2.6382ms)
+✔ PS10. doganianie: własny akt bez czytania; cudza zmiana bez zmian lokalnych → przyjęta z listą przesunięć; ze zmianami → scalona (3.8063ms)
+✔ PS11. przeładowanie z niewysłanym: nowa karta bierze dokument z pamięci lokalnej, scala z domem i wysyła (1.9501ms)
+✔ PS12. cofanie: niewysłane cofają się bez domu; potem ruch cofnij widoku schodzi wiele poziomów, także po przeładowaniu (5.6205ms)
+✔ PS12a. cofanie po odświeżeniu tuż po ruchu: zapis poszedł przy zejściu ze strony, odpowiedź zginęła razem z nią, a krok dalej da się cofnąć (3.6627ms)
+✔ PS12b. cofanie: wpis stosu niesie licznik ruchów i godzinę; stary wpis bez pól czyta się jako nieznana liczba; zdania (3.7818ms)
+✔ PS13. schowanie karty: od razu, keepalive, bez czekania na ciszę i odstęp; za duży dokument zostaje lokalnie (3.9542ms)
+✔ PS14. strażnik budżetu: wiersze z x-koszt własnych zapisów, doba UTC; po przydziale odstęp 5 minut, praca lokalna idzie dalej (4.0227ms)
+✔ PS15. zmiany z modelu: rozgrupowanie, rzecz wraca pod regułę, rozmiar tylko gdy model go podał (4.1203ms)
+✔ PS16. odczyt nie przyszedł: karta działa na pamięci lokalnej i mówi to (0.5689ms)
+✔ PS17. 409 na tej samej rzeczy: przegrany dostaje ustapione z obiema wartościami, pasek to mówi; przywrocMoje → w domu jego wersja (4.7233ms)
+✔ PS18. drzewo tej samej postury z drugiego urządzenia: ustąpione całe, z obiema wartościami; przywrocMoje oddaje nasze; zapomnij czyści (5.3013ms)
+✔ PS19. doganianie: cudza zmiana nadpisuje naszą niewysłaną → ustapione (nic nie znika po cichu); przeżywa przeładowanie (1.2003ms)
+✔ PS20. wersja formatu: bez v to wersja 1; nieznane klucze w układzie, wpisie, grupie i regule przechodzą przez scalanie i zapis bez strat (2.2895ms)
+✔ PS21. nieznana wyższa wersja układu w domu: tylko odczyt, dokument nietknięty, pasek to mówi; nic nie idzie do domu (1.1182ms)
+✔ PS22. liczby granic jako dane: obiekt liczby z kleju, domyślne jak dotąd, stan() je oddaje i działają (0.8034ms)
+✔ PD1. kształty: widok/1 zna uklad i regula (dowolne, nieobowiązkowe); miejsce/1 i grupa/1 jak na main; bez nowego pokolenia (2069.8566ms)
+✔ PD2. właściciel: układ 29 rzeczy i reguła jednym zapisem; czyta je z powrotem; cofnij do wersji oddaje stan sprzed (1830.5099ms)
+✔ PD3. drugie urządzenie ze starą wersją zmienia inną rzecz: 409, scalenie, w domu są obie zmiany (2409.353ms)
+✔ PD4. agent bez prawa: cały układ idzie jako propozycja, stan tego nie udaje (1840.7617ms)
+✔ PD5. gość czyta układ i regułę właściciela; niczego nie zapisuje (1814.1002ms)
+✔ PD6. dom, który już stoi: zasiew odświeża kształt widoku sam; zapis układu przechodzi i przed odświeżeniem (1922.9274ms)
+✔ PD7. prawdziwe jądro: dwa urządzenia ruszają tę samą rzecz; przegrany widzi ustapione, przywrocMoje → w domu jego wersja (1433.6457ms)
+✔ skład kafli (regula.sklad) scala się po częściach: dwa urządzenia zmieniają co innego i oba wybory zostają (0.3527ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13720.6396

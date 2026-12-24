@@ -1,0 +1,20 @@
+✔ GE1. gest ma znak: ruchy z tym samym znakiem tworzą jedną czynność, którą da się wskazać; ruch bez znaku do żadnej nie należy (585.4439ms)
+✔ GE2. cały gest cofa się jednym krokiem, a cofnięcie jest gestem, więc da się je ponowić (843.3833ms)
+✔ GE3. cofnięcie gestu, w którym rzeczy powstały, odkłada je; ponowienie je przywraca (1022.3665ms)
+✔ GE4. cofnięcie nie nadpisuje cudzej zmiany: gdy coś z gestu ruszono później, gest nie cofa się wcale i mówi, co stoi na drodze (933.845ms)
+✔ GE5. cofa ten, kto zrobił gest, i tylko tam, gdzie dalej ma prawo do skutku; cudzy gest cofa właściciel (1087.2195ms)
+✔ GE6. widok w wybranej chwili: położenia takie, jakie były przy danym akcie; to, co doszło później, jeszcze nie istnieje (693.6841ms)
+✔ GE7. zapisany układ: powrót do nazwanej chwili zapisuje tylko różnicę, jednym gestem, i sam daje się cofnąć (541.3249ms)
+✔ GE8. przez drzwi: moje ostatnie gesty, widok w chwili, a gest zrobiony w oknie należy do narzędzia (745.0559ms)
+✔ GE9. przeszłość z zamkniętego obszaru nie wychodzi razem z widokiem: dawnego położenia nie da się przeczytać, cofnąć ani przywrócić układem (563.7613ms)
+✔ GE10. powrót do dawnego stanu przechodzi te same pytania co zwykły zapis: ani cofnięcie gestu, ani cofnięcie wersji nie zamyka koła rzeczy leżących jedna z drugą (585.9632ms)
+✔ GE11. widok w chwili ma granicę i nie pyta bazy o każde położenie osobno (1085.3209ms)
+✔ GE12. gest zrobiony w oknie cofa przez to okno tylko ten, kto je wtedy otworzył; cudzy gest cofa właściciel (806.9769ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9694.8771

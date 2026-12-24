@@ -1,0 +1,11 @@
+✔ BR1. mało miejsca albo palec: nazwy guzików zostają, znikają skróty klawiszy (7.6691ms)
+✔ BR2. na telefonie nie ma mowy o strzałkach, a na komputerze druga osoba dalej gra klawiszami (27.1378ms)
+✔ BR3. drugi palec to druga ręka: bryła rzucona z palca do palca liczy się jako podanie, w obie strony (18.4033ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 263.6971

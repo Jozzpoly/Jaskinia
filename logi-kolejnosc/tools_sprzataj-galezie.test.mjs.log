@@ -1,0 +1,12 @@
+✔ SG1 main, lista ZOSTAJA i otwarte zgłoszenie zostają zawsze (8.1986ms)
+✔ SG2 scalona kasuje się dopiero po 36 godzinach (1.2249ms)
+✔ SG3 niescalona praca: po 14 dniach tag archiwum, wcześniej zostaje (0.203ms)
+✔ SG4 ciężar dla właściciela: chroniona, pusta i stara; main nigdy (0.1833ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 436.7298

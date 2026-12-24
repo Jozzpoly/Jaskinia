@@ -1,0 +1,12 @@
+✔ dom u siebie: gość czyta, właściciel wchodzi jednym adresem, zapisany plik narzędzia staje się nową wersją, a cofnięcie działa (1258.4404ms)
+✔ gra z folderu: staje w domu próbnym, a zapisany plik jest po chwili nową wersją; odmowa, plik w połowie zapisu i cudza zmiana nie zatrzymują pilnowania (10818.7951ms)
+wersje: [{"gdzie":"zrodlo ReflexBrain-Lab: żywe eksperymenty (lista/1)","blad":"dom nie zna jeszcze repozytorium jozzpoly/reflexbrain-lab (obserwator go nie przyniósł)"}]
+✔ dom u siebie z siecią: wersje do zagrania stoją od razu, z nazwą i datą, a dom wychodzi tylko po to, co publiczne (941.7557ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13411.93

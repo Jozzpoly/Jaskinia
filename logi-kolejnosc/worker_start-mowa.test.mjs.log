@@ -1,0 +1,16 @@
+✔ M1. sygnały: liczby skończone do serii, napis i prawda/fałsz jako słowo, reszta pominięta; najwyżej cztery nazwy (6.3622ms)
+✔ M2. nazwy i słowa z ramki: jedna linia, ucięte; klucze z prototypu i dalsze niż 64. pomijamy (1.024ms)
+✔ M3. seria: najnowsze na końcu, najwyżej PROBEK (domyślnie 40), od najstarszej ucinane (0.25ms)
+✔ M4. poziom zdarzenia: info, uwaga, blad (i warn, error ze starej Jaskini), flag; reszta to info, także pola prototypu (2.2548ms)
+✔ M5. zdarzenia: najnowsze pierwsze, najwyżej ZDARZEN, jedna linia do 200 znaków, puste nic nie dopisuje (34.0244ms)
+✔ M6. wykresik: najnowsza próbka przy prawej krawędzi, krótka seria rośnie od prawej, stała to kreska w połowie (0.6749ms)
+✔ M7. co widać i co mówi podpowiedź: liczba po polsku, zakres serii z odmianą, słowo bez wykresu, ogromne krótko (12.8228ms)
+✔ M8. ogromny tekst od świata: najpierw ucięcie, potem białe znaki (10 MB nie trzyma strony), wynik jak dla krótkiego (23.9059ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 427.3935

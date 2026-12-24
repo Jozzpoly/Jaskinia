@@ -1,0 +1,20 @@
+✔ NP1. projekt właściciela staje między jego projektami: w rodzinie, z identyfikatorem do słów, we wszystkich polach, które czytają okna (833.9554ms)
+✔ NP2. projekt agenta nie wchodzi między jego projekty bez jego ręki; przyjęta propozycja wchodzi; odłożony znika (548.6255ms)
+✔ NP4. zmiana nazwy, zdania i rodziny: ta sama rzecz pod nowym kluczem, cecha spoza okna zostaje, spóźniony zapis dostaje 409 i niczego nie nadpisuje (900.1238ms)
+✔ NP5. odłożony projekt znika z okien, ale rzecz zostaje; „Cofnij” oddaje go takiego samego, a po cudzej zmianie odmawia (1435.9434ms)
+✔ NP6. nowa nazwa to nowy klucz: zaznaczenie, przypięcia, karty na Ścianie, zapisane układy i kroki Ctrl+Z idą za rzeczą, także gdy dwa projekty zamienią się nazwami (3.0997ms)
+✔ NP7. „Zagraj” z linkiem do gry w domu otwiera zawsze najnowszą, a zmiany gry są życiem projektu (739.2774ms)
+✔ NP8. „Zagraj” z linkiem do pracy otwiera jej narzędzie i mówi, który to świat; praca odłożona albo zamknięta przed gościem nie jest grą (1074.752ms)
+✔ NP9. życie projektu: powód raz, przy tym, kto zmienił; po zamknięciu obszaru dawny powód znika; nazwa uczestnika jest świeża (576.1508ms)
+✔ NP10. „Zagraj” z linkiem do jednej wersji gry otwiera właśnie ją i nie udaje żywej; link bez nazwy działa tak samo; zepsuty nie wywraca dokumentu (2417.7232ms)
+✔ NP3. nazwy: kolizja, sama interpunkcja, brak rodziny, adres do grania (1.2481ms)
+✔ NP-Z. adres gry wpisany wprost ręką agenta nie trafia pod „Zagraj”, także gdy projekt leży w Nowym (atak z 16 XII 2026) (1028.9069ms)
+✔ NP-P. przyjęta propozycja wersji zostaje pod „Zagraj” (1615.4918ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11360.8591

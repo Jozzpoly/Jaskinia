@@ -1,0 +1,32 @@
+✔ KG1. wstawka idzie zaraz po <head> (także z atrybutami) i tylko raz (6.9527ms)
+✔ KG2. bez <head>: wstawka po <!doctype>, nigdy przed nim (tryb dziwactw) (0.3828ms)
+✔ KG3. sam fragment HTML: wstawka na początku (0.2017ms)
+✔ KG4. <header> to nie <head> (0.3531ms)
+✔ KG5. style o zerowej szczegółowości, bez sieci; skrypt tylko dla look od rodzica (4.6695ms)
+✔ KG6. Ctrl+. w oknie narzędzia prosi twarz o okno słowa; własna obsługa narzędzia wygrywa, sama kropka nic nie robi (2.4813ms)
+✔ KG7. panele idą tylko do kodu, który o nich mówi; reszta dostaje bajt w bajt to, co dotąd; skrypt bez elementów niczego nie rusza (8.6221ms)
+✔ KG8. T przełącza lewy, N prawy; reszta narzędzia dostaje miejsce; klawisze milczą przy pisaniu; stan wraca (17.3282ms)
+✔ KG9. wąskie okno desktopowe: panel bez miejsca staje się uchwytem, nie traci zapisu, a otwarty klawiszem ma pierwszeństwo (1.4737ms)
+✔ KG10. telefon: boczny panel schodzi na dół, bierze tyle, ile ma treści, pracy zostaje ponad połowa; w szerokim oknie wraca na bok z tą samą szerokością (10.2374ms)
+✔ KG11. siatka narzędzia nie zostawia dziury po panelach także tam, gdzie nie ma computedStyleMap (Firefox przed 161), a display wraca (7.0669ms)
+✔ KG12. palec ciągnie granicę panelu: krawędź idzie za nim, sąsiedni panel stoi, a pracy zostaje co najmniej 35% (8.0035ms)
+✔ KG13. małe okno poziome (węższe niż 520 px): panel boczny czeka jako uchwyt i oddaje pracy prawie całe okno, a ręka otwiera go jednym ruchem (0.4579ms)
+✔ KG14. pasek panelu chwycony ręką stawia go po drugiej stronie albo na dole; sąsiad stoi, Esc odwołuje, T i N idą za panelem, a umowa narzędzia zostaje (11.9228ms)
+✔ KG15. jak ręka ustawiła panele, idzie do okna Jaskini i wraca przy wczytaniu, także do panelu, który narzędzie zbuduje później; obca wiadomość nic nie zmienia (3.1192ms)
+✔ KG11. Ctrl+Spacja i wolny Esc wracają do okna; zwykła spacja i Esc wzięty przez narzędzie zostają w nim (0.796ms)
+✔ KG12. obraz idzie tylko na prośbę rodzica: własny z jkPortret, inaczej największe płótno, a puste płótno mówi „nie ma” (55.1362ms)
+✔ KG14. WebRTC znika przed pierwszym skryptem gościa: zaraz po doctype, także gdy gość ma skrypt przed <head> albo sam niesie znacznik klocków; jeden raz (4.1042ms)
+✔ KG16. przewijanie jak w twarzy: tylko <body class="jk">, style bez szczegółowości, bez sieci (0.6637ms)
+✔ KG17. wstawka okna: tylko dla kodu, który mówi jk.pytaj/mow/na; zaznaczenie idzie tylko do rodzica (5.6212ms)
+✔ KG18. wstawka okna odtwarza spóźnione restore/look/hi i wstrzymuje zaznaczenie w trakcie ciągnięcia; przewijanie chwyta wskaźnik (1.103ms)
+✔ KG-W. te same klawisze w kilku oknach: okno oddaje stronie tylko prawdziwe klawisze i tylko na jej prośbę, nigdy z pola do pisania ani z Ctrl (3.825ms)
+✔ KG19. ręka weszła do okna: mysz przy naciśnięciu, palec przy puszczeniu, a zdarzenie zrobione przez narzędzie nie liczy się (1.1855ms)
+✔ KG-K. kroje Jaskini: dostaje je kod z klasą jk albo z --jk-kroj; bajty bierze tylko od twarzy, raz, a zły krój nie psuje reszty (0.8679ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 511.9587

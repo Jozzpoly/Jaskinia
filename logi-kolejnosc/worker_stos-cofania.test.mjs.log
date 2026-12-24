@@ -1,0 +1,37 @@
+✔ ST1: pusta lista aktow: oba cele null, glebokosci zerowe, brak niespojnosci (24.1221ms)
+✔ ST1b: pusta lista przy obcietym oknie to tez null (okno bez aktow nie wymysla wpisow) (0.1734ms)
+✔ ST2: jeden ruch: cel cofniecia ma trzyma rowne numerowi ruchu i wroc_na rowne z (0.2725ms)
+✔ ST2b: stos jest jeden na przestrzen, nie na glowe: wierzchem jest ostatnio ruszona karta (0.2224ms)
+✔ ST2c: funkcja jest czysta: nie zmienia wejscia i daje ten sam wynik za drugim razem (2.1232ms)
+✔ ST3: ruch, cofniecie: cel ponowienia ma trzyma rowne numerowi cofniecia, a wroc_na tam, skad cofniecie zabralo glowe (0.1621ms)
+✔ ST4: ruch, cofniecie, ponowienie: cel cofniecia ma trzyma rowne numerowi ponowienia i wroc_na jak na poczatku (0.1922ms)
+✔ ST4b: ponowienie niczego nie czysci: dwa cofniecia, jedno ponowienie, drugie nadal czeka (4.2536ms)
+✔ ST5: ruch A, ruch B, cofniecie B, nowy ruch C: nic do ponowienia; do cofniecia jest C, potem A (0.2365ms)
+✔ ST6: cofniecie wpisu spoza wierzchu zdejmuje wlasnie ten wpis (odpornosc funkcji; drzwi na to nie pozwalaja) (0.223ms)
+✔ ST7: cofniecie wskazujace numer, ktorego nie ma, przy nieobcietym oknie: niespojne, liczy sie jak zwykly ruch (0.1529ms)
+✔ ST7b: niespojny akt liczy sie jak zwykly takze w tym, ze czysci kupke do ponowienia (0.9327ms)
+✔ ST7c: ponowienie wskazujace numer, ktorego nie ma, przy nieobcietym oknie: tez niespojne i zwykly ruch (2.723ms)
+✔ ST8: pierwsze polozenie karty: wroc_na jest null (0.1347ms)
+✔ ST9: po k ruchach i k cofnieciach (wedlug kolejnych celow) cel cofniecia jest null, a glebokosc.ponow rowna k (ziarna 1-30) (4.5292ms)
+✔ ST9b: k ponowien wedlug kolejnych celow odtwarza stan po ruchach i oddaje glebokosc cofnij rowna k (ziarna 1-30) (8.5607ms)
+✔ ST10: ta sama karta ruszona dwa razy, dwa cofniecia: drugi cel ma trzyma rowne numerowi pierwszego ruchu, choc glowe przesunal ostatnio akt cofniecia (0.4375ms)
+✔ ST11: obciete okno, w ktorym jest cofniecie ruchu sprzed okna: wpis pojawia sie na cofnietych i nic nie znika ze zrobionych (0.1777ms)
+✔ ST11b: to samo cofniecie przy oknie NIEobcietym jest niespojne (brzeg okna tlumaczy tylko obciete) (0.1234ms)
+✔ ST11c: obciete okno, ale wskazany numer jest wewnatrz okna i brak wpisu: niespojne (0.1065ms)
+✔ ST11d: obciete okno, cofniecie sprzed okna nie czysci kupki do ponowienia (0.1008ms)
+✔ ST12: obciete okno z ponowieniem cofniecia sprzed okna: wpis pojawia sie na zrobionych, a cofniete zostaja (0.095ms)
+✔ ST12b: to samo ponowienie przy oknie NIEobcietym jest niespojne i liczy sie jak zwykly ruch (czysci cofniete) (0.0833ms)
+✔ ST13: cofnij.akt:X, gdzie X trzyma wpis innej glowy: niespojne, wpis tamtej glowy zostaje, akt liczy sie jak zwykly (0.0869ms)
+✔ ST13b: ponow.akt:U, gdzie U trzyma wpis innej glowy: tez niespojne i zwykly ruch (0.0776ms)
+✔ ST14: op cofnij.akt:2.p jest zwyklym ruchem, nie cofnieciem (0.0787ms)
+✔ ST14b: ops cofnij.akt:2x, cofnij.akt: i ponow.akt:2.p tez sa zwyklymi ruchami (pelny wzor, nie przedrostek) (0.1196ms)
+✔ ST15: obciete okno, cel rowny numerowi pierwszego aktu okna, wpisu nie ma: niespojne z numerem aktu (0.0782ms)
+✔ ST16: stos(akty) bez drugiego argumentu dziala jak z obciete: false (dane z ST11b) (0.0877ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 29
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 321.0499

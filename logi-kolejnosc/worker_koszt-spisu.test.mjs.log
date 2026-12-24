@@ -1,0 +1,13 @@
+✔ KS1. doganianie po zmianie idzie po indeksie aktu, nie po całym wycinku, i oddaje dokładnie zmiany (2211.244ms)
+✔ KS2. razem wycinka z przekroju: bez przeglądu rzeczy, ta sama liczba co spis, dla każdego czytającego (2410.0387ms)
+✔ KS3. trasa spisu: razem wycinka zgadza się z tym, co oddała, dla gościa, uczestnika i właściciela (1761.0223ms)
+✔ KS-pola. pola= oddaje z każdej rzeczy tylko wybrane pola (górne, autor, cechy pojedynczo); nieznane pole odpada; bez pola= rzecz cała (2578.5122ms)
+✔ KS-kod. kod narzędzia agenta idzie po indeksie rodzaju, a nie po całej tabeli rzeczy, i wychodzi tylko dla zgłoszonego gościa (1523.7027ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10946.9741

@@ -1,0 +1,11 @@
+✔ OW1. klucz okna mówi, co w nim działa: nowy albo dawny adres tego samego narzędzia z układu nie rysuje go od nowa (28.7545ms)
+✔ OW2. gdy układ zna już inną wersję, twarz pyta dom raz na taki adres, nie w kółko, także gdy dom nie odpowiada (6.358ms)
+✔ OW3. słowo przy narzędziu, które tu działa, pyta dom o jego wersję: raz na słowo, nie dla słów sprzed otwarcia ani dla jego własnych (0.8112ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 303.3757

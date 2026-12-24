@@ -1,0 +1,22 @@
+✔ dwóch autorów, ta sama treść: jeden zapis i dwa akty, każdy ze swoim autorem (F1, F2, F5) (67.7405ms)
+✔ ponowione dostarczenie tej samej czynności: ten sam akt, powiedziane wprost; inny cel pod tym samym op: 409, nie cichy sukces (38.0224ms)
+✔ dwie karty z tego samego odczytu: pierwsza przesuwa, druga dostaje 409 z aktualnym stanem i nie wskrzesza starego (17.7405ms)
+✔ A -> B -> A: klient pamiętający pierwsze A nie przechodzi (Astra, 5 XI) (23.1629ms)
+✔ prawa do głów: agent nie przesuwa głów Jozza ani cudzych, swoje i wspólne tak; Jozz wszystkie (16.397ms)
+✔ ponowne spotkanie: 20 aktów pod nieobecność, jedno pytanie mówi, co przybyło; widziane nie cofa się z drugiego urządzenia (147.2737ms)
+✔ dziennik idzie stronami z kursorem; eksport ma wszystko; za duża treść dostaje 413 z liczbami (24.4934ms)
+✔ stan przetrwa nowy obiekt nad tą samą bazą (restart Durable Object) (3.0098ms)
+✔ bez ustawienia KLUCZE Miejsce jest zamknięte i mówi dlaczego; zły klucz to 401 (71.3496ms)
+✔ przez Workera: stare drzwi są tylko dla właściciela, a nagłówek x-kto od klienta nie podszyje się pod niego (44.7663ms)
+✔ import (umowa rdzenia U6, U7): eksport przenosi wszystko na nowe Miejsce; podmieniona treść, niespójna głowa i niepuste Miejsce są odrzucone (50.3583ms)
+✔ kto co czyta (Menadżer do #10): prywatna wiadomość widzą tylko właściciel, autor i adresat; inny agent nie dojdzie do niej żadną drogą (68.0462ms)
+✔ wywoz tlumaczy sie sam: obcy czytnik dostaje w pliku to, czego musialby zgadnac (dowod D3) (7.4894ms)
+✔ migracja: baza sprzed prywatności dostaje kolumnę i działa dalej, stare akty są jawne (15.8965ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1023.3305

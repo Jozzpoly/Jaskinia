@@ -1,0 +1,61 @@
+✔ ZB-D1. „wróć do poprzednich barw i dodaj glinę”: agent robi jedno i drugie, więc wchodzi jedno i drugie (1001.9508ms)
+ℹ barwy: [{"id":"k","barwa":"#666666"},{"id":"m","barwa":"#44ff66"},{"id":"g","barwa":"#886633"}] kroki: ["ja: przemalowane","agent-a: dawne barwy i glina"] słowa: ["agent-a · Praca: dawne barwy i glina."]
+✔ ZB-D2. „cofnij to, co przed chwilą zrobiłem”: agent oddaje dawny stan i mówi, od której wersji zaczął; coś się dzieje albo pada słowo (1139.263ms)
+ℹ moc: 0.5, nowych słów: 1, wzięte: {"a9d7bzt6xnns91tnt31pfge8yq":383}
+✔ ZB-D3. dwie karty na ekranie i wersja agenta: to, co dołożył do listy bez id, stoi raz (660.1015ms)
+ℹ [[1,2,7],[1,2,7],[1,2,7],["agent-a: siódemka"],["agent-a: siódemka"]]
+✔ ZB-D4. właściciel odłożył pracę w domu: Jaskinia mówi, co się stało, i nie wali do domu przy każdym ruchu (626.8512ms)
+ℹ prób zapisu przez 10 minut: 0; słowa: []; w domu moc 0.5, na ekranie 0.9; okno dalej mówi „leży w Jaskini”: true
+✔ ZB-D5. część usunięta na telefonie nie wraca przez komputer, który miał tę pracę otwartą (1157.4889ms)
+ℹ komputer {"domek":{"x":1},"moc":2} telefon {"domek":{"x":1},"moc":2} dom {"domek":{"x":1},"moc":2} słowa komputera ["„Praca”: weszło to, co zmieniłeś gdzie indziej."]
+✔ ZB-D6. wersja drugiego agenta zrobiona z wersji pierwszego przez kopiuj dociera do właściciela (1036.4677ms)
+ℹ [["agent-a: jaśniej","agent-b: więcej mgły"],{"gestosc":0.9,"barwa":"#1b2a4a"}]
+✔ ZB-D7. agent oddał grupę bez jednego pola (nie „cały stan”): pole nie znika narzędziu spod ręki (845.2963ms)
+ℹ {"gestosc":0.8,"barwa":"#1b2a4a"}
+✔ ZB-D8. dom milczał dziesięć minut i wrócił: to, co powstało w tym czasie, idzie do domu samo, a najpóźniej, gdy właściciel zamyka kartę (1601.9894ms)
+ℹ na ekranie 7 liczb, w domu pięć minut po powrocie 7, po zamknięciu karty 7
+✔ ZB-W1. on pisze słowo i buduje dalej, a agent odpowiada po czasie: pół minuty, dokładnie tak, jak mówi podpowiedź przy słowie (kopiuj, zmien: stan i opis) (588.5961ms)
+ℹ klocki na ekranie: start, moj0; barwa #ff8800; ostatni krok: agent-a: cieplejsza barwa; słowo: agent-a · Praca: cieplejsza barwa.
+ℹ w domu: start, moj0
+✔ ZB-W1. on pisze słowo i buduje dalej, a agent odpowiada po czasie: pięć minut, dokładnie tak, jak mówi podpowiedź przy słowie (kopiuj, zmien: stan i opis) (552.6432ms)
+ℹ klocki na ekranie: start, moj0, moj1, moj2, moj3, moj4, moj5, moj6, moj7, moj8, moj9; barwa #ff8800; ostatni krok: agent-a: cieplejsza barwa; słowo: agent-a · Praca: cieplejsza barwa.
+ℹ w domu: start, moj0, moj1, moj2, moj3, moj4, moj5, moj6, moj7, moj8, moj9
+✔ ZB-W2. karta, która przejęła zapis w drodze od drugiej karty, nie cofa się do dawnej wersji domu i niczego nie podwaja (976.6244ms)
+ℹ [[1,2,3,4,5,6,7,8],[1,2,3,4,5,6,7,8],[1,2,3,4,5,6,7,8],"wDrodze w B: false","wersje A/B/dom: 391,391,391"]
+✔ ZB-W3. karta w tle i karta na ekranie: po przejściu prawo ruszania świata ma ta na ekranie, a świat idzie pełnym tempem (2044.0081ms)
+ℹ pierwsze 20 s (karta 1 na ekranie): [80,0]; po przejściu do karty 2, co 20 s [w tle, na ekranie]: [[2,70],[0,80],[0,80],[0,80],[0,80],[0,80]]
+ℹ pierwsze 20 s (karta 1 na ekranie): [80,0]; po przejściu do karty 2, co 20 s [w tle, na ekranie]: [[0,76],[0,80],[0,80],[0,80],[0,80],[0,80]]
+ℹ pierwsze 20 s (karta 1 na ekranie): [80,0]; po przejściu do karty 2, co 20 s [w tle, na ekranie]: [[1,74],[0,80],[0,80],[0,80],[0,80],[0,80]]
+✔ ZB-B0. stół działa: ręka zmienia, praca idzie do domu raz po ciszy, wersja agenta wchodzi jako krok (484.2975ms)
+✔ ZB-B1. czas z jednego narzędzia prowadzi część w drugim, które leży w domu: przez godzinę bez ręki dom nie dostaje zapisów (901.658ms)
+ℹ zapisów do domu w godzinę bez ręki: 0; wierszy bazy zapisanych: 0; na dobę: 0 zapisów, ok. 0 wierszy z puli 100 000 (ostatni x-koszt: wiersze-czytane=0; wiersze-zapisane=0)
+✔ ZB-B2. ten sam żywy świat otwarty na komputerze i na telefonie, nikt nic nie rusza: dom nie dostaje zapisów, a rzeczy się nie mnożą dwa razy szybciej (1686.5402ms)
+ℹ po jednym ruchu ręki: 1 zapisów w godzinę (na dobę 24, ok. 168 wierszy zapisanych i 0 czytanych); drzew 125 (jeden zegar dałby ok. 125); kroków „Ty, gdzie indziej”: 0; słów: 0
+✔ ZB-B3. świat, który sam dokłada rzecz co 10 s, na komputerze i telefonie: po jednym ruchu ręki dom ma spokój, a w „Krokach” nie rosną cudze „Ty, gdzie indziej” (3409.6745ms)
+ℹ po jednym ruchu ręki: 1 zapisów w godzinę (na dobę 24, co najmniej 168 wierszy); drzew 371 (jeden zegar dałby ok. 371); kroków „Ty, gdzie indziej”: 0; dymków: 0
+✔ ZB-M1. świat, który rośnie co 30 s, w dwóch oknach idzie z tą samą prędkością co w jednym (4973.9822ms)
+ℹ tyknięcie co 5 s, dwa okna, 40 okresów: świat przeszedł 40
+ℹ tyknięcie co 20 s, dwa okna, 40 okresów: świat przeszedł 40
+ℹ tyknięcie co 30 s, dwa okna, 40 okresów: świat przeszedł 40
+ℹ tyknięcie co 60 s, dwa okna, 40 okresów: świat przeszedł 40
+✔ ZB-M2. guziki w nagłówku okna (słowo „narzedzia” z umowy) to ręka: każdy klik jest krokiem i cofa się osobno (95.3903ms)
+ℹ zanim dotknął wnętrza okna, klik „Tło”: kroki ["Tło: dzień"], tło dzien
+ℹ kreska, potem dwa razy „Obróć”: kroki ["Tło: dzień","Kreska","Obrócone","Obrócone"]
+ℹ po jednym Ctrl+Z: {"kreski":1,"obrot":90,"tlo":"dzien"}
+ℹ „Obróć” po 25 s: kroki ["Tło: dzień","Kreska","Obrócone","Obrócone"]
+✔ ZB-M3. piaskownica z fizyką w jednej pętli (autor nie zna p.samo): przeciągnięta kulka to krok i Ctrl+Z ją oddaje (939.9392ms)
+ℹ kroki: [], kulka przed Ctrl+Z 210.1, po 10.3
+✔ ZB-M4. drugie okno na ten sam żywy świat: klik w guzik nagłówka tego okna coś robi (395.0221ms)
+ℹ stan po kliku: {"obrot":90,"czas":12}, słowa błędu: []
+✔ ZB-S1. dowolna kolejność ręki, maszyny, cofania i ponawiania: nic się nie wywraca, rzecz z id stoi raz, a cofnięte i zaraz ponowione oddaje ten sam stan (865.2273ms)
+✔ ZB-S2. dwie karty (scal): każda rzecz i każda liczba dołożona ręką w którejkolwiek karcie stoi na końcu dokładnie raz (1112.0256ms)
+✔ ZB-S3. najkrótszy przebieg z S1: ręka przestawia rzecz na liście, świat też ją przestawia (sortuje), a Ctrl+Z nie stawia jej dwa razy (0.372ms)
+✔ ZB-L. losowo: żywy świat na komputerze (czasem w dwóch kartach) i telefonie, zegar chodzi, on buduje i cofa, agenci kładą wersje (19208.7127ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 46654.3726

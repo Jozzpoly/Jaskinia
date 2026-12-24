@@ -1,0 +1,20 @@
+✔ H1. agent zmienia rodzaj źródła wersji: nowe wersje przestają przychodzić, więc karta ma to powiedzieć (odłożone źródło mówi) (1487.6688ms)
+✔ H2. agent zmienia rodzaj najnowszej wersji i odkłada ją: dom jej nie odzyskuje, więc karta ma powiedzieć, że ją schowano (622.4724ms)
+✔ H3. agent zna commit przed domem (sam go wypchnął): kładzie taką wersję i odkłada; nowa wersja nie może przepaść po cichu (1165.1116ms)
+✔ H4. wersja zamieniona w rzecz, która sama broni się przed zmianą (siedlisko/1): dom jej nie odbiera, ale karta to mówi (577.9572ms)
+✔ I1. jedna wersja, której dom nie może położyć (H3), nie każe przepisywać wszystkich nowszych przy każdym przebiegu (2359.1489ms)
+✔ I2. bez złej ręki: schowano zepsutą wersję, a projekt sam do niej wrócił i wydał następną; dalej cisza (1009.4551ms)
+✔ I3. dwa źródła właściciela dla jednego projektu, które znają te same commity, nie zabierają ich sobie przy każdym przebiegu (1383.0477ms)
+✔ K1. właściciel zmienił nazwę źródła, GitHub nie dał daty najnowszej, agent dołożył obraz najstarszej: „Zagraj” ma dalej grać najnowszą (1385.9534ms)
+✔ J1. link od agenta „nowa + ta, w którą grasz”: gra, która już stoi, zostaje w swoim oknie, a nowa staje obok (10.475ms)
+✔ J2. link do wersji, której strona się jeszcze buduje, nie stawia przed nim 404 (rząd i „Zagraj” tego nie robią) (9.38ms)
+✔ J3. link do gry, która działa tylko w osobnej karcie: Jaskinia mówi, gdzie kliknąć, i pokazuje kartę projektu (5.9019ms)
+✔ J4. cofnięcie wyboru wersji wraca do tej, w którą grał przed wyborem (9.5174ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10937.8499

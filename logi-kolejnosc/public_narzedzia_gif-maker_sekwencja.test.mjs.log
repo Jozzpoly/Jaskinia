@@ -1,0 +1,14 @@
+✔ S1. wyrzuć i cofnij: klatka zostaje na swoim miejscu, tylko się nie liczy (1.6961ms)
+✔ S2. przesuń, cofnij i ponów; nowy ruch kasuje „ponów”, a ruch bez skutku niczego nie rusza (0.998ms)
+✔ S3. ostatniej włączonej dobrej klatki nie da się wyrzucić, uszkodzoną zawsze (0.2416ms)
+✔ S4. sortowanie po wyrzuceniu: wyrzucona zostaje wyrzucona, a cofnięcie oddaje kolejność i grupę (0.2364ms)
+✔ S5. po wyrzuceniu zaznaczenie idzie na następną włączoną, z końca na poprzednią (0.1797ms)
+✔ S6. historia trzyma najwyżej 100 kroków i da się wyzerować (0.3095ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 137.1049

@@ -1,0 +1,23 @@
+✔ PT1. ruch kamery, panel i klocek w ręku nie robią nowej wersji; klocek na mapie robi (1.3171ms)
+✔ PT2. do domu idzie tylko zwykły JSON do 64 KB; pliki i za duże stany dostają powód (2.0123ms)
+✔ PT3. nazwa bierze się z pracy, potem z narzędzia, i nie powtarza jego innych prac (0.7106ms)
+✔ PT4. zapis okna o pracy: cudze pola i praca innego narzędzia odpadają (0.7695ms)
+✔ PT5. okno z pracą z domu nie bierze ostatniej pracy innego okna; okno bez pracy bierze ją jak dotąd (6.5536ms)
+✔ PT6. gospodarz: najpierw pyta o nowszą wersję z domu, potem oddaje pamięć przeglądarki, a na końcu pracę z domu; mówi, czyja (0.9596ms)
+✔ PT7. umowa okna mówi agentowi całą drogę: skąd wziąć pracę, gdzie położyć własną wersję i jak odpisać (89.9739ms)
+✔ PT8. w menu okna narzędzia do tworzenia stoją zaraz po Warsztacie, każde zawsze na swoim miejscu; podglądy domu i części narzędzi czekają w Warsztacie (10.6478ms)
+✔ PT9. czyja treść staje w oknie: nic niezapisanego nie ginie, a niczego starszego nie kładzie się na nowsze (2.0685ms)
+✔ PT10. znak pochodzenia leży razem z treścią: zapisuje się z nią, wraca z nią i zmienia się po zapisie w domu, a treść zostaje (3.0782ms)
+✔ PT11. niezapisane: praca po zamkniętym oknie jest do odzyskania, a kopie tego, co leży w domu, ani jej nie zasłaniają, ani nie wypychają (3.9723ms)
+✔ PT12. oglądanie należy do tego ekranu: zapisany układ go nie zna, więc druga karta go nie zamknie, a po przeładowaniu stoi to, co było (4.1969ms)
+✔ PT13. „Nowa wyspa” nie zabiera poprzedniej: to, co stało w oknie, dostaje własne miejsce na półce, a okno pisze dalej pod nowym kluczem (1.2218ms)
+✔ PT14. starsza Jaskinia spod /dom/ nie odbiera Startowi i Tworzeniu ustawień startowych, a to, co już odebrała, wraca (6.9862ms)
+✔ PT15. malarz obrazków: kto nie zdążył, dostaje jeszcze jedną próbę na końcu kolejki; kto nie ma czego pokazać, nie jest pytany drugi raz; gra pod własnym adresem nie wczytuje się dla obrazka (113.6523ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 579.0739

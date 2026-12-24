@@ -1,0 +1,26 @@
+✔ C1. bez dziennika zmian (lokalnie) maszyna czasu mówi to wprost, zamiast udawać (37.5339ms)
+✔ C2. tylko właściciel: cofnięcie dotyka całego domu, razem z cudzą pracą (3.7926ms)
+✔ C3. punkt właściciela leży na liście z zakładką i numerem aktu; podgląd chwili niczego nie cofa (4.8879ms)
+✔ C4. cofnięcie do chwili: zakładka z platformy, odpowiedź z zakładką cofnięcia, potem restart obiektu (327.97ms)
+✔ C5. prośba o cofnięcie: dokładnie jedno z trzech, chwila z przeszłości i nie dalej niż 30 dni (4.4324ms)
+✔ C6. ślad odtworzenia trafia dopiero do odtworzonej bazy: stary obiekt odpowiada 409, nowy zapisuje (5.5545ms)
+✔ C7. każda nowa wersja kodu zostawia punkt przed swoim pierwszym ruchem, raz (4.7762ms)
+✔ C8. cofnięcie działa także po wyczerpaniu dobowego limitu zapisów: to droga wyjścia właśnie wtedy (322.3635ms)
+✔ C9. Worker dopisuje ślad, czekając, aż stary obiekt ustąpi; inny błąd przerywa od razu (3.1968ms)
+✔ C10. punkty starsze niż 30 dni i nadmiar ponad limit są wydalane; każdy wpis mieści się w wwozie (61.7099ms)
+✔ C11. droga przez Workera: klient nie podrobi nagłówka wewnętrznego, a ślad odtworzenia idzie po odpowiedzi (829.648ms)
+✔ C12. odmowy platformy (zapisane z podglądu 7 XII) dostają wyjaśnienie, co zrobić; trasa je podaje (6.6267ms)
+✔ C13. dwa cofnięcia naraz: jedno 200, drugie 409, a platforma dostaje jedno odtworzenie (144-A) (306.762ms)
+✔ C14. punkt w oknie przed restartem dostaje 409, a nie 200, które by zniknęło (144-B) (305.3454ms)
+✔ C15. odtworzenie nie zeruje dobowej sumy zapisów: bezpiecznik dalej trzyma (144-C) (304.8013ms)
+✔ C16. doganianie numerem sprzed odtworzenia dostaje wszystko: false, a nowe akty nie powtarzają starych numerów (144-D) (818.3517ms)
+✔ C17. akt zapisany po restarcie, a przed śladem, nie zostawia dziury: granica obejmuje jego numer (Fable F4) (1102.742ms)
+✔ C18. punkt wersji ma zakładkę sprzed migracji konstruktora (start pod blockConcurrencyWhile; Fable F1) (3.3472ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4688.3208

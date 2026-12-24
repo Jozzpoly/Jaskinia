@@ -1,0 +1,12 @@
+✔ GO1. gra odłożona i przywrócona to ta sama strona, bez wczytania od nowa, pod nowym paskiem (19.8924ms)
+✔ GO2. każde okno ma swoje, najstarsza odchodzi pierwsza, a ile czeka, zależy od komputera (0.6615ms)
+✔ GO3. zamknięte okno zabiera swoje odłożone gry (6.5656ms)
+✔ GO4. telefon, przeglądarka bez moveBefore i narzędzie domu robią to, co dotąd: nic nie czeka (0.3152ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 389.1118

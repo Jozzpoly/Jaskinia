@@ -1,0 +1,14 @@
+✔ TR1 czynność dwóch rzeczy: wyjątek przy drugiej cofa także pierwszą, a ta sama czynność przechodzi potem od nowa (14.9557ms)
+✔ TR1b pamięć numeru aktu po wycofaniu nie pamięta aktu, którego nie ma (5.1705ms)
+✔ TR2 wwóz: wyjątek w połowie zostawia Miejsce puste, więc drugi wwóz tej samej kopii przechodzi (11.9346ms)
+✔ TR3 ruch: wyjątek w liczeniu spisu cofa także akty, a pamięć spisu nie liczy rzeczy, której nie ma (991.8143ms)
+✔ TR4 odbudowa spisu: wyjątek w połowie zostawia cały dawny spis, a nie połowę (1201.409ms)
+✔ TR5 obiekt Miejsca daje jądru transakcję ze swojego magazynu, a bez niej jej nie udaje (5.5819ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2552.3039

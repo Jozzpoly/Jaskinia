@@ -1,0 +1,22 @@
+✔ rozmowa „Wszyscy” jest zawsze, także bez słów, i nie dubluje się, gdy słowa przy Jaskini już leżą (4.7595ms)
+✔ słowo z tytułem zaczyna wątek, a odpowiedzi na nie (i na odpowiedzi) leżą w tym wątku, nie przy rzeczy (10.3157ms)
+✔ wątek założony z cudzego słowa jest osobny i pamięta, z którego wyszedł (0.5471ms)
+✔ słowo przy rodzinie ma własną rozmowę niezależnie od kolejności rzeczy; pusty tytuł nie robi wątku (0.4704ms)
+✔ miejsce otwarte do pisania istnieje przed pierwszym słowem i ustępuje prawdziwej rozmowie (0.4126ms)
+✔ reakcja (słowo z reakcja: true) nie stoi w wątku i nie zmienia ostatniego słowa ani nie zakłada rozmowy (0.1943ms)
+✔ odpowiedź trafia do wątku niezależnie od kolejności czasu; pętla i rodzic spoza listy zostawiają słowo przy rzeczy (0.3677ms)
+✔ zmiana w domu w trakcie czytania nie ginie: po tym czytaniu idzie jeszcze jedno, i tylko jedno (35.8243ms)
+✔ słowo położone przy innym słowie (dotyczy[0]) bez odpowiada_na jest odpowiedzią na nie, nie osobną rozmową (0.3324ms)
+✔ po F5 seria równoległych rysowań przed rAF nie zrywa przypięcia do dołu (0.3526ms)
+✔ okno ukryte (clientHeight=0) nie traci przypięcia do dołu, a celowy scroll w górę trzyma historię i zlicza nowe słowa (0.1691ms)
+✔ skok do konkretnego słowa (blysk) odkleja od dołu, a przełączenie wątku znowu jedzie na dół (0.0934ms)
+✔ kanały (kanal/1) grupują się po kategoriach: bez kategorii najpierw, potem kategorie alfabetycznie, w środku po kolejności i nazwie (12.8944ms)
+✔ guzik „Załaduj starsze słowa” znika, gdy wszystkie słowa kanału są już na ekranie (druga linia Opusa Code) (0.1468ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 433.7321

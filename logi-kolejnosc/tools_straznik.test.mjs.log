@@ -1,0 +1,23 @@
+warning: in the working copy of 'a.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'b.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'żółw-ł.md', LF will be replaced by CRLF the next time Git touches it
+✔ łapie zwykły wzorzec niezależnie od wielkości liter, polskich znaków i interpunkcji (11.8615ms)
+✔ łapie wzorzec podany tylko jako skrót, także w środku zdania (7.5659ms)
+✔ nie łapie fragmentu słowa (bez fałszywych alarmów w zwykłym kodzie) (0.2779ms)
+✔ łapie sekrety i cudzysłowy drukarskie (0.6485ms)
+✔ wagi: sekrety i prywatne wzorce blokują, cudzysłowy i wzorce z prefiksem ostrzez: tylko ostrzegają (7.106ms)
+✔ wynik nigdy nie zawiera dopasowanego tekstu (logi CI są publiczne) (0.2953ms)
+✔ sprawdza autora, e-mail i opis commita (3.5849ms)
+✔ normalizacja polskich liter (0.1511ms)
+✔ na prawdziwym repo: zatrzymuje brudny commit w indeksie i brudnego autora w historii (1605.4251ms)
+✔ nazwy plików z polskimi literami: strażnik czyta je w indeksie i w drzewie, zamiast się wywracać (5 XII 2026) (946.9653ms)
+✔ wskazany, ale nieistniejący plik wzorców zatrzymuje strażnika zamiast udawać sprawdzenie (111.5859ms)
+✔ ścieżka w stylu Git Bash zamienia się na ścieżkę Windows tylko na Windows (0.267ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2855.7108

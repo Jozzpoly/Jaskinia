@@ -1,0 +1,15 @@
+✔ squarify: pola proporcjonalne do wag i całość wypełniona (2.1958ms)
+✔ sot: co leżało na lewo, zostaje na lewo; pola proporcjonalne (1.854ms)
+✔ sot z podziałem po liczbie: zamiana wag nie zmienia, kto jest w której połowie (0.6769ms)
+✔ nadmuchaj: Map po id, pola sumują się do prostokąta (0.3471ms)
+✔ zamianyPorzadku: zero dla tego samego układu, dwie przy zamianie po przekątnej (0.555ms)
+✔ skrzyzowania: krzyż liczy się raz, równoległe wcale (0.5189ms)
+✔ drobnica: nic nie ginie, grupa od dwóch rzeczy, osobne mają minimalne pole (0.5221ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 314.5869

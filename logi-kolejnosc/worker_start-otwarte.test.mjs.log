@@ -1,0 +1,14 @@
+✔ OT1. klucz osobno dla każdego uczestnika; zwiedzający ma swój (0.8241ms)
+✔ OT2. zapis: tylko okna światów projektów, kolejność od spodu do wierzchu, powtórzone okno liczy się wyżej, najwyżej NAJWYZEJ z wierzchu (2.6762ms)
+✔ OT3. odczyt: zły wpis to pusta lista, a dobry przechodzi przez te same reguły co zapis (0.3786ms)
+✔ OT4. do przywrócenia: tylko projekty, które są w świecie i grają w oknie, bez już otwartych; kolejność zostaje (0.3534ms)
+✔ OT5. na telefonie wraca tylko okno z wierzchu; zła granica to NAJWYZEJ (0.2763ms)
+✔ OT6. wąski ekran nie skraca stołu: okna zostawione przez granicę wracają na listę pod oknami ze stołu (O5 Neona pod #131) (0.5115ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 149.9518

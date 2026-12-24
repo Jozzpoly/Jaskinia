@@ -1,0 +1,20 @@
+✔ lista stałych mieszkańców zawiera Krzemienia i rozpoznaje go w wołaniu (15.0434ms)
+✔ woła jedno imię, wielkość liter bez znaczenia (0.8936ms)
+✔ dłuższe imię wygrywa z krótszym (0.2527ms)
+✔ e-mail i imię sklejone z literami to nie wołanie (10.7256ms)
+✔ bez powtórzeń, kolejność wołania (0.2ms)
+✔ kawałki do rysowania (0.5386ms)
+✔ kogo słowo woła samą cechą, bez „@” w treści, stoi pod nim; to, co jest w treści, nie powtarza się (32.2643ms)
+✔ „@wake Imię” budzi, „@Imię” tylko woła; budzony jest też wołany (0.9668ms)
+✔ podpowiedzi: „@” daje imiona i „@wake”, „@wake ” daje kogo obudzić, najpierw tych, którzy słuchają (25.3674ms)
+✔ login z domu mówi się imieniem i nie stoi na liście drugi raz (2.7201ms)
+✔ podświetlanie podczas pisania używa tej samej gramatyki co wysyłka i rozróżnia stany (sonda Muse) (14.0038ms)
+✔ @Jozz (właściciel) działa w podświetlaniu, wysyłce i wyróżnieniu w rozmowie, a @wake Jozz uczciwie zgłasza stan cicho (62.8524ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 506.8275

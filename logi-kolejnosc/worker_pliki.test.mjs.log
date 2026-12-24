@@ -1,0 +1,20 @@
+✔ PL1. bajty wchodzą jako niezmienny zapis: ten sam plik to ten sam odcisk; granice mówią zdaniem (682.2016ms)
+✔ PL2. plik jest rzeczą ze wskazaniem: odcisk, typ z zamkniętej listy i rozmiar muszą się zgadzać z zapisem (1148.4399ms)
+✔ PL3. droga bajtów do strony: te same bajty, typ z rzeczy, nigdy jako strona; plik z zamkniętego obszaru brzmi jak plik, którego nie ma (695.481ms)
+✔ PL4. treść pliku jest niezmienna: nowe bajty to nowy plik; plik wskazany z odciskiem oddaje bajty także po odłożeniu, a obcy odcisk niczego nie otwiera (497.8475ms)
+✔ PL7. sam odcisk niczego nie otwiera: zapis z bajtami wskazuje ten, kto go wgrał, albo ten, kto widzi plik, który go niesie (605.4521ms)
+✔ PL8. plik zostaje plikiem: treści nie da się podmienić przez rodzaj pośredni, a inna rzecz nie staje się plikiem (496.3179ms)
+✔ PL9. dobowe granice liczą tylko nowe bajty i są trzy: Miejsce, wszyscy poza właścicielem razem, każdy z osobna (541.406ms)
+✔ PL10. rodzina kroju to nazwy rodzin, nie dowolny napis (670.467ms)
+✔ PL5. krój z pliku: wartość kroju wskazuje plik razem z odciskiem; plik musi być krojem, a odcisk jego odciskiem (714.9421ms)
+✔ PL6. wejście po wycinku: spis oddaje kilka rodzajów naraz, po samej nazwie albo z pokoleniem, a liczba zgadza się z tym, co widać (924.3972ms)
+✔ PL11. kod gościa liczy się do tych samych dobowych granic co pliki: tylko nowy kod, trzy granice, liczniki wspólne z plikami (1163.8042ms)
+✔ PL12. pęknięcie z raportu Neona (24 XI): uczestnik nie zapełni bazy kodem gości; szósty nowy kod po 1,9 MB tego samego dnia dostaje 429, a czytelne zdanie mówi dlaczego (1009.0194ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9359.2355

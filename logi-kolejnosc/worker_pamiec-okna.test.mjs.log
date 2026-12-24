@@ -1,0 +1,19 @@
+✔ PO1. umowa okna: zapowiedź, jawna odmowa, wynik z at i restore raz na uruchomienie strony (54.1688ms)
+✔ PO1b. ręka szybsza niż pamięć: gdy narzędzie już coś zapamiętało, stary stan nie przychodzi na wierzch (70.6483ms)
+✔ PO2. rozmiar i kształt: Bloby, bufory, teksty i pułapki na pętlę (222.7701ms)
+✔ PO2b. za duży stan dostaje odmowę, a poprzedni zapis zostaje (18.8246ms)
+✔ PO3. własny zapis okna, nowe okno dostaje ostatni tego narzędzia, cudzego nie dostaje nikt (20.5282ms)
+✔ PO4. ostatni stan wygrywa, a spłukanie zleca zapis bez jednego await (101.26ms)
+✔ PO4b. dwie karty z tym samym oknem nie nadpisują sobie pracy, a każda po przeładowaniu wraca do swojej (0.8835ms)
+✔ PO5. "Zacznij od czysta" czyści jedno okno, spóźniona stara strona nie kładzie pracy z powrotem, a cofnięcie ją oddaje (169.5222ms)
+✔ PO6. brak miejsca i zepsuta pamięć: uczciwa odmowa, narzędzie żyje, a sprzątanie nie rusza pracy otwartych okien (17.6085ms)
+✔ PO6b. co wolno usunąć: kosz po dobie, zamknięte okna ponad trzy, nadmiar ponad wspólną granicę; żywe zostają (2.4485ms)
+✔ PO7. zapis innej wersji narzędzia zostaje: nowa wersja dostaje go na start i pisze obok, a stara po cofnięciu dostaje swój (0.72ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 838.961

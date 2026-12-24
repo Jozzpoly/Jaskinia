@@ -1,0 +1,12 @@
+✔ <head> /jaskinia/ ściąga wcześniej dokładnie to, o co prosi ladowanie.mjs (158.2678ms)
+✔ karta przeglądarki ma znak domu: strona go podaje, plik istnieje, a pozostałe strony dostają go przez /favicon.ico (114.3835ms)
+✔ public/jaskinia/ odpowiada źródłom w twarz/ (node tools/twarz-zbuduj.mjs) (271.9317ms)
+✔ zbudowana twarz nie niesie czasu budowy: te same źródła dają te same bajty, a chwilę wydania mówi dom (584.2488ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1355.119

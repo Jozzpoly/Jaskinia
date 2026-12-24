@@ -1,0 +1,15 @@
+✔ OP1. zasiew ma kształt okno/2 (klucz czyje, gosc, widok, rola; układ; leży z widokiem), a okno/1 strony gospodarza zostaje bez zmian (2234.1112ms)
+✔ OP2. tożsamość: okno/1 i okno/2 tego samego narzędzia to dwie rzeczy, para A i B to dwa okna, a ponowny zapis tej samej roli to nowa wersja tego samego okna (2132.5606ms)
+✔ OP3. okno/2 jest osobiste i leży tam, gdzie jego widok: cudzego okna nie kładzie nikt poza właścicielem okna, a własne kładzie uczestnik z prawem porządkowania (1921.9745ms)
+✔ OP4. scena Fable: zapisany układ z dawnym aktem nie zamyka świata otwartego później; karty wracają, okno zostaje otwarte (1774.0394ms)
+✔ OP5. okno, które było w zapisanym układzie, dostaje tamto położenie; zamknięte od tamtej pory wraca otwarte z tamtą wersją narzędzia, otwarte teraz zostaje otwarte i przy dzisiejszej wersji (2520.5209ms)
+✔ OP6. powrót do układu rusza tylko okna tego, kto przywraca: okno agenta w tym samym widoku zostaje, a gest nie pada przez nie (1543.6511ms)
+✔ OP7. reguła powrotu okna po przeładowaniu przyjmuje oba pokolenia i żadnego innego rodzaju (4.4995ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12290.2254

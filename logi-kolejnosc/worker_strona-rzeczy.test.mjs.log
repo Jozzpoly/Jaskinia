@@ -1,0 +1,17 @@
+✔ SR1. dom sam oddaje agentowi link do rzeczy, którą położył, a pod tym linkiem człowiek i agent mają tę samą rzecz (753.1626ms)
+✔ SR2. skrypt strony jest dokładnie tym, który wpuszcza CSP, a innego nie ma (829.4453ms)
+✔ SR3. dawna wersja i miejsce w pracy mają własny adres (610.0361ms)
+✔ SR3b. link podany dalej z tekstu agenta trzyma dokładny cel: dawną wersję, część i rozmowę (próba Astry) (504.2241ms)
+✔ SR4. rozmowa przy rzeczy ma adres, a agent czyta ją bez okna (528.7221ms)
+✔ SR5. link do rzeczy zamkniętej nie zdradza jej nikomu, kto jej nie widzi, także nazwą w adresie (590.1408ms)
+✔ SR5b. ogony linków dla twarzy: nazwa tylko wtedy, gdy rzecz widzi każdy gość, a zamknięta brzmi jak nieistniejąca (875.1468ms)
+✔ SR6. obraz rzeczy idzie do podglądu linku jako obraz i tylko jako obraz (764.982ms)
+✔ SR7. kto dostaje stronę, a kto sam tekst (0.782ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5717.4522

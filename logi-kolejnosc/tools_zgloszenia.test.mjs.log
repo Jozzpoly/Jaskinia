@@ -1,0 +1,11 @@
+✔ zgloszenia.json parsuje się i każda karta ma pola, które czyta pasek (5.0796ms)
+✔ zgloszenia.json przechodzi przez sito jawności (5.2023ms)
+✔ sito łapie to, po co jest (próby na kopiach w pamięci) (4.1581ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 337.5306

@@ -1,0 +1,35 @@
+✔ GIF frame delays use cumulative centisecond rounding (8.458ms)
+✔ GIF delays reject unsupported ranges (3.3519ms)
+✔ loop, reverse and ping-pong exports preserve exact intended frame order (0.6969ms)
+✔ ping-pong keeps short sequences valid without inventing frames (0.3628ms)
+✔ global palette reserves an index for transparency (5.4505ms)
+✔ palette generation does not fail when every sampled pixel is transparent (4.2256ms)
+✔ opaque palette allows 256 colors (9.2276ms)
+✔ non-dither mapping reserves transparent pixel index without affecting opaque pixels (4.5695ms)
+✔ dither mapping emits palette indices and keeps transparent pixels clear (12.036ms)
+✔ gifenc writes a valid GIF89a header, trailer and transparent background index (2.0459ms)
+✔ encoder refuses invalid sequences and modes (0.4683ms)
+✔ dotychczas: bytes are exactly those of the encoder before quality modes (172.2942ms)
+✔ dotychczas: opaque export with dithering works with a full 256-color palette (245.3781ms)
+✔ quality: ladna is the default and unknown names are refused (30.4104ms)
+✔ ladna: one, two and many frames, odd sizes and tiny images decode to the right picture (178.4546ms)
+✔ ladna: transparent pixels stay transparent in every frame, also when the subject moves away (53.4271ms)
+✔ ladna: what stands still is written once (60.3679ms)
+✔ lekka: one, two and many frames, odd sizes and tiny images decode to the right picture (114.2116ms)
+✔ lekka: transparent pixels stay transparent in every frame, also when the subject moves away (37.5098ms)
+✔ lekka: what stands still is written once (53.063ms)
+✔ slow drift is never lost: the picture follows a background that changes by one level per frame (34.4222ms)
+✔ flat graphics keep their exact colors (8.3209ms)
+✔ a cut-out with a handful of colors still keeps transparency at index 255 (10.3469ms)
+✔ on a render-like scene ladna is closer and not bigger, lekka is at least three times smaller (547.1378ms)
+✔ render grain is measured: ladna is still not bigger than before and lekka still pays off (665.7153ms)
+✔ texture without a single calm place is not mistaken for grain and stays sharp (67.0314ms)
+✔ cancelling stops both encoders (1.9899ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2619.9165

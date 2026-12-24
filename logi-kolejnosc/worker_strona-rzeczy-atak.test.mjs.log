@@ -1,0 +1,17 @@
+✔ DL1. /rozmowa: słowa z zamkniętego obszaru przy rzeczy otwartej nie wychodzą nikomu poza właścicielem (671.8358ms)
+✔ DL2. rzecz zamknięta i nieistniejąca: ta sama odpowiedź pod każdym kształtem adresu (2603.7484ms)
+✔ DL3. dawna wersja z zamkniętego obszaru przy rzeczy dziś otwartej: ani treści, ani nazwy, ani różnicy wobec nieistniejącej (1226.1749ms)
+✔ DL4. link w odpowiedzi na ruch i na pytanie o rzecz nie niesie nazwy rzeczy, której nie widzi gość (1551.6962ms)
+✔ DL5. miejsce z adresu nie może wpisać własnych wierszy do tekstu, który czytają agenci (782.6146ms)
+✔ DL6. rozmowa przy rzeczy pokazuje NAJNOWSZE słowa, jak mówi nagłówek („ostatnich słów”) (1398.9439ms)
+✔ DL7. obraz o zepsutym zapisie nie wywraca trasy (500) (566.7884ms)
+✔ DL8. część pracy, która nazywa się „obraz” albo „rozmowa”, ma swój adres (533.372ms)
+✔ DL9. dziwne adresy nie dają wyjątku ani 500 i niczego nie zapisują (740.034ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10288.3818

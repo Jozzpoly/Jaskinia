@@ -1,0 +1,22 @@
+✔ L1. stara droga (cała rzecz, wersja "dowolna"): trzydzieści razy ok, zostaje jedno pole (573.0448ms)
+✔ L2. łatka z wersja "dowolna": każdy z trzydziestu zostawia swoje pole (593.2208ms)
+✔ L3. łatka ze starym odczytem i bez grup w kształcie: cudza zmiana gdziekolwiek daje 409 jak dotąd (521.5689ms)
+✔ L4. grupy z kształtu: zmiana w innej grupie scala się, w tej samej daje 409 z dzisiejszym stanem grupy (580.7127ms)
+✔ L5. null zdejmuje pole; zdjęcie wymaganego odrzuca zwykłe sprawdzenie kształtu (446.4098ms)
+✔ L6. łatka bez rzeczy, bez wersji, z cechami naraz albo z innym rodzajem: 400 (452.6011ms)
+✔ L7. tam, gdzie agent tylko proponuje, łatka staje się propozycją całej rzeczy na dzisiejszej wersji (565.0198ms)
+✔ L8. ponowienie tej samej łatki (ten sam op) po cudzej zmianie: ta sama czynność, nic nie ginie (uwaga Fable) (555.8638ms)
+✔ L9. grupy: [] znaczy to samo co brak grup, a listy ze wspólną cechą są jedną całością (atak Muse) (3212.7938ms)
+✔ L10. zastrzeżone nazwy w łatce (__proto__, constructor, prototype): 400, a nie ok bez skutku (atak Muse) (1675.4077ms)
+✔ L11. odłożenie i przeniesienie po odczycie: łatka ze starej wersji daje 409, nie pisze w odłożonej i nie cofa przeniesienia (Neon S1, S2) (2492.7541ms)
+✔ L12. ponowienie liczy skutek aktu: op zużyty na odłożenie albo na inną łatkę daje 409, nie powtorzone (Neon S5) (2413.7423ms)
+✔ L13. ponowienie łatki z nazwą z Object.prototype i płaska lista grup (Neon S7b, S3) (2495.1762ms)
+✔ L14. ponowienie łatki, która sama przeniosła rzecz do innego obszaru: powtorzone, nie 409 (Neon S13) (1526.9539ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18278.5806

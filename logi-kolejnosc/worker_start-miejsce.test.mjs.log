@@ -1,0 +1,18 @@
+✔ M1. widok Start jest zasiany w obszarze głównym, a kształt miejsca mówi, że to układanie i że leży tam, gdzie widok (602.7401ms)
+✔ M2. właściciel kładzie rzecz ze skutkiem; drugie położenie tej samej rzeczy to nowa wersja tego samego miejsca (511.6151ms)
+✔ M3. agent w obszarze, gdzie wolno mu tylko proponować: jego położenie czeka jako propozycja i nie trafia do obszaru Nowe (534.4598ms)
+✔ M4. gdy właściciel pozwoli agentom porządkować w obszarze widoku, agent układa sam, bo miejsce to układanie, nie treść (580.2956ms)
+✔ M5. lezy_z w kształcie: tylko wymagana cecha typu rzecz; zmiana tego ustawienia to zmiana praw, więc należy do właściciela (776.8058ms)
+✔ M6. miejsce idzie za widokiem: spis, liczby i pytanie po obszarze zgadzają się po przeniesieniu, a zapis miejsca się nie zmienia (797.3454ms)
+✔ M7. przyjęcie propozycji po przeniesieniu widoku zakłada miejsce tam, gdzie widok leży dziś (3553.435ms)
+✔ M8. agent nie przeciągnie cudzych położeń przy okazji: przeniesienie widoku tam, gdzie mógłby tylko proponować, jest propozycją (1881.1972ms)
+✔ M9. odbudowa spisu z dziennika daje ten sam obszar miejsc co praca na bieżąco, także dla zapisów sprzed tej reguły (1660.0082ms)
+✔ M10. reguła nie daje się zamknąć w koło, a kształt z lezy_z dołożony po rzeczach od razu je porządkuje (2083.4027ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13170.035

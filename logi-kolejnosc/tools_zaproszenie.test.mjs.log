@@ -1,0 +1,12 @@
+✔ ZN1. żeton to 32 losowe bajty (43 znaki), w pliku stoi tylko jego odcisk i termin najwyżej 72 h (4.464ms)
+✔ ZN2. wpis trafia do produkcyjnego bloku zaraz po KLUCZE, podmienia poprzedni i nie rusza reszty; zdjęcie usuwa go całego (0.4036ms)
+✔ ZN3. plik z końcami CRLF (Windows): wpis trafia po produkcyjnym KLUCZE z tym samym końcem linii, zdjęcie usuwa go całego (1.3492ms)
+✔ ZN4. kilka niezależnych zaproszeń naraz: różne żetony, w pliku lista samych odcisków z terminem, od 1 do 4 (67.0631ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 323.4852

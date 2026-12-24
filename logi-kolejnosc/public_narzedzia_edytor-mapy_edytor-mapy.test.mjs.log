@@ -1,0 +1,16 @@
+✔ EM1. format mapy zostaje: wyspa na start jest ta sama co do klocka, a zapis wraca bez zmian (37.9604ms)
+✔ EM2. stan do zapamiętania ma ten sam kształt, a widok i rozmiar pędzla terenu nie udają zmiany pracy (70.2097ms)
+✔ EM3. mapa dopasowuje się sama po zmianie okna; kółko i przesunięcie należą do ręki, obrót i Home nie psują dopasowania (80.3464ms)
+✔ EM4. cała mapa mieści się w oknie i żaden guzik na niej nie stoi (184.221ms)
+✔ EM5. stany sprzed tej zmiany dalej się wczytują: nietknięty widok dopasowuje się do okna, ustawiony ręką wraca dokładnie (31.4753ms)
+✔ EM6. wzgórze i dolina: natura bierze się z wysokości, cudze wierzchy zostają, domów teren nie rusza, a zapis jest zawsze poprawny (2176.3092ms)
+✔ EM7. palce: jeden buduje, dwa prowadzą widok i nic nie kładą, skręcone obracają świat, przytrzymany bierze klocek (184.2552ms)
+✔ EM8. prace w Jaskini: portret całej wyspy, nazwa wersji w dymku i jeden znak, że zaczęto coś nowego (103.8311ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3020.865

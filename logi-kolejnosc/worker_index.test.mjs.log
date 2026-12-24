@@ -1,0 +1,15 @@
+✔ zdrowie mówi tylko tak albo nie i nigdy nie pokazuje wartości sekretu (39.8536ms)
+✔ zdrowie mówi, czym jest adres i która wersja tam stoi, zamiast stałych napisów sprzed 10 XI (0.7509ms)
+✔ bez konfiguracji zdrowie mówi wprost, czego brakuje (0.6506ms)
+✔ inne ścieżki API dają 404, a reszta idzie do plików statycznych (6.562ms)
+✔ /dom/ podaje dzisiejszy Dom z GitHub Pages pod adresem Workera, i tylko jego pliki (6.2669ms)
+✔ strona Domu dostaje jeden odnośnik do paska, a status.json zostaje nietknięty (2.4977ms)
+✔ /dom bez ukośnika przekierowuje, a gdy Pages nie odpowiada, Worker mówi to wprost (4.7823ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 494.7236

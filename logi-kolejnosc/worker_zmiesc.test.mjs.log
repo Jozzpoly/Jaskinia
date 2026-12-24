@@ -1,0 +1,13 @@
+✔ ZM1. co się mieści, przechodzi bez zmian i bez pola uciete (18.3663ms)
+✔ ZM2. spis: zostaje początek listy w całości, liczniki mówią o tym, co przyszło, a reszta jest nazwana (16.9582ms)
+✔ ZM3. skrzynka: kursor cofa się do ostatniego pokazanego, więc następne pytanie nie przeskoczy wiadomości (19.6052ms)
+✔ ZM4. jedna bardzo długa cecha: napis traci koniec, a wynik mówi, ile miał znaków (11.1343ms)
+✔ ZM5. dowolny kształt: zawsze cały JSON i nigdy ponad granicę (tysiące pól, zagnieżdżenia, cudzysłowy, emotki) (614.9138ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1081.3879

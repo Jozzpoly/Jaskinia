@@ -1,0 +1,12 @@
+✔ AR1. nazwa w linku jest dla ludzi, a adresem jest identyfikator (5.259ms)
+✔ AR2. wersja i miejsce w rzeczy wracają takie, jakie weszły (4.9293ms)
+✔ AR3. slug: bez polskich liter, bez linków z treści, całe słowa i nigdy nie udaje identyfikatora (1.0549ms)
+✔ AR4. link rozpoznany w każdym kształcie, w jakim się go wkleja, a cudzy adres nie (2.3236ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 190.0021

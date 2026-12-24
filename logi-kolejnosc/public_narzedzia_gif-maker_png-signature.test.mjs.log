@@ -1,0 +1,13 @@
+✔ recognizes the exact PNG signature (2.6049ms)
+✔ rejects short and non-PNG signatures (0.1803ms)
+✔ detects a JPEG payload even when MIME claims image/png (0.3975ms)
+✔ detects a PNG payload even when generic MIME is used (0.3159ms)
+✔ recognizes PNG bytes with a generic MIME type and non-PNG extension (0.4311ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 306.4265

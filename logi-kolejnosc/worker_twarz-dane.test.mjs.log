@@ -1,0 +1,18 @@
+✔ dni z dwóch źródeł: dla każdego dnia większa liczba, nic nie maleje (7.2392ms)
+✔ kształt starej zostaje cały, a pola, których Miejsce nie ma, idą z pliku (1.6038ms)
+✔ commity i dni z Miejsca, gdy są świeższe; sumy całości liczone na nowo (0.354ms)
+✔ starsze Miejsce niczego nie cofa (0.4991ms)
+✔ czas ostatniego commita i pushu zostaje z pliku (push na dowolną gałąź to nie commit) (1.0806ms)
+✔ liczby PR z Miejsca tylko wtedy, gdy Miejsce jest świeższe niż plik (4.4657ms)
+✔ wiadomo, skąd są dane (0.2416ms)
+✔ chwila danych: czas pliku, chyba że Miejsce dało świeższe commity (od niej liczą się „x temu” i koniec wykresów) (0.8205ms)
+✔ plik nie jest zmieniany w miejscu (0.3575ms)
+✔ idyRepo: identyfikatory rzeczy repo/1 po nazwie, do przypinania słów właściciela (0.6337ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 327.5163

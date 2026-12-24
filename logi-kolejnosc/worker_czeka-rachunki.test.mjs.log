@@ -1,0 +1,17 @@
+✔ CZ1. propozycja ze spisu: tylko czekająca i tylko o kształcie propozycji; obszar z treści ruchu (6.1861ms)
+✔ CZ2. zdania dla człowieka: co chce, gdzie (nazwa, nie identyfikator), co zmieni, czemu Ty, co, jeśli nic (0.7524ms)
+✔ CZ3. dane: słowo całe, inny rodzaj jako cechy; za długie ucięte ze znakiem i liczbą znaków (15.6931ms)
+✔ CZ4. prawo do ignorowania: odłożone stoją osobno i nie liczą się w pasku (0.4148ms)
+✔ CZ5. propozycja z podpisem linii (z pliku przez obserwatora) i polem zagraj pokazuje podpis z pliku oraz jedno zdanie dokadZagraj (0.3084ms)
+✔ CZ-Z. projekt: przed „Przyjmij” widać, dokąd poprowadzi „Zagraj”, także gdy długi opis wypycha adres (atak z 16 XII 2026) (7.9237ms)
+✔ CZ7. prośba ze spisu (prosba/1): tylko czekająca, z autorem i polami z dawnego czeka.json; adres tylko ścieżka domu albo https (4.0492ms)
+✔ CZ8. „Załatwione” łatką przez prawdziwy dom: właściciel zamyka prośbę agenta, cechy agenta zostają (2048.0365ms)
+✔ CZ-R. różnica wobec dzisiejszego stanu: pole po polu, zniknie i dojdzie, a zmieniona rzecz mówi, że dom odmówi (1.0611ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2279.4976

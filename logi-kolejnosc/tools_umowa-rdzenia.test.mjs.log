@@ -1,0 +1,16 @@
+✔ każde wymaganie zapłania się na dawcy zepsutym dokładnie w tym jednym miejscu (492.391ms)
+✔ żadne wymaganie nie stoi bez pytania, powodu, zakresu i sabotażu (1.5342ms)
+✔ werdykt inny niż spełnione zawsze niesie wyjaśnienie (222.6647ms)
+✔ nieobsługiwane nie jest tym samym co spełnione (9.9454ms)
+✔ sabotaż, który zdejmuje czasownik, nie liczy się jako dowód życia wymagania (0.9541ms)
+✔ umowa mierzy przez adapter: inna nazwa metody i inna definicja świeżości przechodzą (5.8933ms)
+✔ brak modułu dawcy jest pominięciem ze wzmianką, nie awarią instrumentu (0.5687ms)
+✔ adapterLinii nie udaje tożsamości operacji, gdy rdzeń jej nie ma (1.8127ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1120.2398

@@ -1,0 +1,50 @@
+✔ kształty: wersja/1 i zrodlo-wersji/1 są w ziarnach, a źródła (JV Web i ReflexBrain) leżą w obszarze Fakty (450.6349ms)
+POMIAR pierwszy przebieg (9 wersji): zapytań piszących 73 zmienionych wierszy 64
+POMIAR przebieg bez zmian: zapytań piszących 1 [{"q":"INSERT INTO meta (klucz, wartosc) VALUES (?, ?) ON CONFLICT(klucz) DO UPDATE SET","n":1}]
+✔ pierwszy przebieg: dziewięć wersji z wskaźnika, każda raz, z HEAD; drugi przebieg bez zmian nie pisze żadnej rzeczy (477.0494ms)
+✔ klucz: ten sam commit dwa razy we wskaźniku i drugi przebieg nie robią drugiej wersji (449.8387ms)
+POMIAR przebieg z jedną nową wersją: zapytań piszących 9 zmienionych wierszy 8
+✔ nowa wersja: wydanie dokłada jedną rzecz na górze, reszta bez zmian (541.0991ms)
+✔ wersja martwa: dopiero dwa 404 w odstępie kilku godzin; pierwszy daje nieznany i ślad tylko w meta; powrót adresu robi ją żywą; błąd sieci niczego nie zmienia (515.7374ms)
+✔ sufit zapisów: przebieg przestaje pisać po sufit ruchach, a reszta przychodzi w następnym (851.5344ms)
+✔ bramka czasu: stan w meta, poraNaWersje przed i po okresie, zepsuty stan to brak stanu (539.0092ms)
+✔ zepsuty wskaźnik: dom nie pada i nie rusza tego, co ma (479.2821ms)
+✔ bez repozytorium w domu przebieg czeka (luka), nie zgaduje projektu (2358.7134ms)
+✔ z kluczem: nazwy i chwile wydań z historii wskaźnika, raz; klucz nie trafia do luk (702.4457ms)
+✔ bez klucza: historia wskaźnika jest publiczna, więc dom pyta o nią bez nagłówka; odmowa zostawia krótkie nazwy i nie jest awarią (3900.7828ms)
+✔ dokument twarzy: repozytorium dostaje wersje od najnowszej; gość czyta je bez klucza (1292.263ms)
+wersje: [{"gdzie":"zrodlo ReflexBrain-Lab: żywe eksperymenty (lista/1)","blad":"dom nie zna jeszcze repozytorium jozzpoly/reflexbrain-lab (obserwator go nie przyniósł)"}]
+✔ dom: alarm z WERSJE=tak kładzie wersje zamiast obejścia faktów i wraca po minucie; gość je czyta, a zapisać nic nie może (944.8787ms)
+wersje: [{"gdzie":"zrodlo ReflexBrain-Lab: żywe eksperymenty (lista/1)","blad":"dom nie zna jeszcze repozytorium jozzpoly/reflexbrain-lab (obserwator go nie przyniósł)"}]
+✔ dom: świeży dom zbiera najpierw fakty, a wersje bierze następnym obudzeniem (1049.803ms)
+✔ żywy dom: w obudzeniu z wersjami nie ma rzutu oka, a następne przychodzi za minutę i jest zwykłym rzutem (877.1107ms)
+✔ dom bez WERSJE=tak: alarm nie czyta wskaźnika wcale (1490.9633ms)
+✔ granica: lista hostów odrzuca http, IP, obce i podszyte nazwy, port i użytkownika (0.9618ms)
+✔ granica: źródło z adresem spoza listy nie jest wykonywane, a powód stoi w meta i przy repozytorium w dokumencie (6378.4898ms)
+✔ granica: przekierowanie na obcy host nie jest śledzone; przekierowanie w obrębie listy tak (1063.7432ms)
+✔ granica: wskaźnik podmieniony po pierwszym przebiegu na obcy adres wersji: nowe pominięte, stare nie są pytane pod obcym adresem (913.2552ms)
+✔ granica: źródło, którego właściciel nigdy nie położył, nie jest czytane; jego własna zmiana jest; klucz idzie tylko do api.github.com (1202.4718ms)
+✔ odłożone źródło: przebieg go nie czyta, a jego wersje zostają (899.7612ms)
+wersje: [{"gdzie":"stan","blad":"baza odmówiła zapisu"}]
+✔ dom: zapis bramki rzuca, a kolejne obudzenia nie wchodzą w wersje co minutę (bezpiecznik na godzinę) (962.986ms)
+wersje: [{"gdzie":"zrodlo ReflexBrain-Lab: żywe eksperymenty (lista/1)","blad":"dom nie zna jeszcze repozytorium jozzpoly/reflexbrain-lab (obserwator go nie przyniósł)"}]
+wersje: [{"gdzie":"zrodlo ReflexBrain-Lab: żywe eksperymenty (lista/1)","blad":"dom nie zna jeszcze repozytorium jozzpoly/reflexbrain-lab (obserwator go nie przyniósł)"}]
+✔ dom: gdy automat zużył swój udział w dobie, fakty czekają, a nowa wersja gry i tak dochodzi, co dwadzieścia minut; pełna doba zatrzymuje wszystko (989.3454ms)
+✔ dom: po nowym wdrożeniu budzik nie czeka na swoją godzinę (1933.6155ms)
+✔ H1: przyjęcie przez właściciela cudzej propozycji zmiany źródła nie pierze autorstwa; agent też jej nie przyjmie (948.1982ms)
+✔ H2: wersja położona wprost przez agenta (obcy host albo stan „żywa” z ręki) nie trafia do twarzy (910.6476ms)
+✔ H1b: cudza zmiana źródła ani go nie wyłącza, ani nie przekierowuje, także gdy właściciel ją przywróci guzikiem, który treści nie pokazuje (838.1452ms)
+✔ H2b: przebieg nie sprawdza ani nie przepisuje wersji spoza wskaźnika, której sam nie położył, więc nie robi z niej wersji domu (900.6933ms)
+✔ H2c: mieszkaniec daje wersji nazwę i obraz, a ona zostaje na karcie; adresu ani stanu jej nie podmieni (874.0414ms)
+✔ nazwa dana wersji przez mieszkańca zostaje, gdy dom pozna opis wydania; krótką nazwę domu opis zastępuje (810.463ms)
+✔ nowa wersja w kilka minut: push w projekcie ze źródłem otwiera przebieg, a strona, która się jeszcze buduje, jest pytana co dziesięć minut, aż odpowie (1421.5539ms)
+✔ żywy dom: push w JV Web przynosi nową wersję w kilka minut, a przebieg nie zabiera domowi rzutu oka (1274.4142ms)
+✔ ReflexBrain-Lab: zasiew źródła lista/1 podaje Owner Field Lab jako pierwszą wersję pod Zagraj (1715.6499ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 41250.0265

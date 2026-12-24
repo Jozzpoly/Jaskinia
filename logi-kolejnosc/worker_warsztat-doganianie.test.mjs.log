@@ -1,0 +1,15 @@
+✔ różnica włożona do mapy daje ten sam spis i tę samą kolejność co pełne czytanie (1186.3285ms)
+✔ położenie to dwa akty, a odpowiedź ruchu podaje numer drugiego; po nim strona nie musi nic czytać (838.7581ms)
+✔ ZnaneAkty: cudzy akt przed własnym zatrzymuje licznik, czytanie go dosuwa, całość ustawia od nowa (0.3041ms)
+✔ powodCalosci: kiedy różnica nie wystarcza (0.479ms)
+✔ wlozRoznice i listaJakSpis na samych danych (0.2287ms)
+✔ calySpis: spis w kawałkach składa się w ten sam spis co jedno czytanie; akt między kawałkami każe czytać od nowa (1216.7401ms)
+✔ powitanie kanału: po nim gniazdo Warsztatu słyszy akty także poza podglądem, a po samym kluczu bez t nie słyszy (3.011ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3539.4017

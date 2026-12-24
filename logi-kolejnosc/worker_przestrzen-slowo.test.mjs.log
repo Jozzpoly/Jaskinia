@@ -1,0 +1,16 @@
+✔ SL1 trzy rzeczy: dotyczy ma trzy identyfikatory w kolejności zaznaczenia, bez powtórek (32.3941ms)
+✔ SL2 rzecz bez identyfikatora z domu (klej dał nazwę) nie wchodzi do dotyczy, ale jest nazwana jako pominięta (0.2374ms)
+✔ SL3 możliwość: właściciel bez żadnego identyfikatora dostaje powód, gość i strona bez domu nie (0.2695ms)
+✔ SL4 napis „przy”: do pięciu nazw wprost, dalej plus liczba (0.1382ms)
+✔ SL5 oko: widok tylko gdy to identyfikator rzeczy, zaznaczenie krótkie wprost, długie jako liczba (19.5592ms)
+✔ SL6 oko złożone przechodzi prawdziwy sprawdzian domu, nie rusza wejścia i niesie widok oraz stan.przestrzen (0.4721ms)
+✔ SL7 oko poza limitem: najpierw znika lista zaznaczonych (zostaje liczba), potem kamera; zawsze ważne dla domu (0.3604ms)
+✔ SL8 bez dodatku oko zostaje takie, jakie było (Ctrl+. poza Przestrzenią) (0.1207ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 538.425

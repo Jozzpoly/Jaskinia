@@ -1,0 +1,25 @@
+✔ ZA1. w narzędziu chodzi zegar: jedno Ctrl+Z cofa ostatni ruch ręki, a cofnięte czeka na ponowienie, ile trzeba (844.7996ms)
+✔ ZA2. pociągnięcie w „Pod ręką” nad żywym narzędziem to jeden krok (87.9705ms)
+✔ ZA3. powrót do dawnej chwili w „Krokach” nie kasuje tego, co po niej: ani zegar, ani wartość idąca za innym narzędziem (199.7526ms)
+✔ ZA4. co przyszło po geście, należy do gestu: rzut z rozpędem to jeden krok, a „Generuj”, które liczyło dwie sekundy, da się cofnąć (381.5023ms)
+✔ ZA5. posadzone drzewo urosło: Ctrl+Z zabiera to drzewo bez pytania, a inne zostają w swoim wieku (60.1687ms)
+✔ ZA6. połączenie jest ruchem ręki: Ctrl+Z je zabiera i oddaje dawną wartość, a połączona część trzyma się swojej (28.7459ms)
+✔ ZA7. dwie części jednej pracy, z których jedna idzie za drugą: pociągnięcie to dalej jeden krok (98.1695ms)
+✔ ZA8. połączenie pilnuje tego, co autor powiedział o części: zakres, krok i wybór; kopia z tym samym id nie zabiera połączenia oryginałowi (27.7743ms)
+✔ ZA9. pole z nowszej wersji narzędzia dochodzi także w grupie, a co człowiek usunął, nie wraca: ani po odświeżeniu, ani w drugim oknie (15.0775ms)
+✔ ZA10. własna praca i „pod-reka” w jednym oknie widzą to samo; funkcja async kończy się słowem, a nie ciszą (5.2187ms)
+✔ ZA11. jedna praca, jeden zegar: drugie okno na ten sam świat nie puszcza go dwa razy szybciej, a gdy pierwsze zniknie, przejmuje (926.0295ms)
+✔ ZA12. dwie karty na jednej pracy: nic nie ginie, choć obie zapisują, a pociągnięcie w trakcie zapisu zostaje jednym krokiem (365.7645ms)
+✔ ZA12b. dwie karty i dom: wersja agenta, którą wzięła jedna z nich, nie wchodzi drugi raz przez drugą (6.3396ms)
+✔ ZA13. układ mówi, że w oknie stoi inna praca (Ctrl+Z nad „Nowa praca w tym oknie”): okno wstaje z nią od razu (6.484ms)
+✔ ZA14. po otwarciu strony wartość idąca za innym narzędziem stoi tam, gdzie ono, w dowolnej kolejności okien (20.2526ms)
+✔ ZA15. autor zapomniał o p.samo: przeliczona suma i miasto, które rośnie po kliknięciu, zachowują się tak, jak człowiek się spodziewa (1006.6109ms)
+✔ ZA16. trzy prace w pętli połączeń, zegar, cofanie, restarty okien i losowe opóźnienie: każde okno kończy z tym, co trzyma Jaskinia, bez błędów (3337.1806ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 27594.5638

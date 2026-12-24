@@ -1,0 +1,16 @@
+✔ P1. gospodarz bez remember: nic nie idzie, także po zmianach i po „Zacznij od nowa” (9.6339ms)
+✔ P2. pierwsza zmiana prawie od razu, następne najwyżej raz na sekundę, a wygrywa ostatni stan (0.6153ms)
+✔ P3. zmiana sprzed powitania nie ginie, a starsze składanie przegrywa z nowszym (0.416ms)
+✔ P4. „Zacznij od nowa” czyści i unieważnia to, co się właśnie składało (0.3708ms)
+✔ P5. odmowa gospodarza i za duża praca mówią to zdaniem, cudza odpowiedź nic nie mówi (68.4613ms)
+✔ P6. stan o nieznanym kształcie odpada w całości (1.2816ms)
+✔ P8. wyrzucone klatki w zapisie; zapis sprzed 24 XII bez tego pola czyta się jak dotąd (2.5024ms)
+✔ P7. zdanie po polsku: liczba klatek i chwila (22.2312ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 470.6138

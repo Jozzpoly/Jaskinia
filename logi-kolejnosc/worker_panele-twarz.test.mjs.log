@@ -1,0 +1,10 @@
+✔ z wiadomości narzędzia zostają nazwy, strony i rozsądne liczby; reszta odpada (3.3384ms)
+✔ okno pamięta panele swojego narzędzia i oddaje je tylko jemu; okno bez narzędzia nic nie dostaje (0.7131ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 141.1823

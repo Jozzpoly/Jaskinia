@@ -1,0 +1,12 @@
+✔ RU1 „Pełne” jest pełne także wtedy, gdy system prosi o mniej ruchu (11.3736ms)
+✔ RU2 świeża przeglądarka i dawne „Pełne”, którego nikt nie wybierał, idą za systemem (0.3545ms)
+✔ RU3 wejście właściciela włącza mu pełny ruch raz, a późniejszy wybór zostaje (12.6283ms)
+✔ RU4 nikt w twarzy nie pyta systemu o ruch z pominięciem ustawienia (357.8399ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 672.4649

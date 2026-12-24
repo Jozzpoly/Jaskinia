@@ -1,0 +1,41 @@
+✔ ZO1. dwa okna na jedną pracę: zmiana w jednym jest w drugim, a autor narzędzia nic o drugim nie wie (40.7613ms)
+✔ ZO2. „Pod ręką”: jedno okno widzi części tego, co ręka ruszyła ostatnio, i zmienia je, choć żadne narzędzie go nie zna (14.8119ms)
+✔ ZO3. granicę kroku daje ręka: sto zmian w jednym pociągnięciu to jeden krok, a cofnięcie widzą wszystkie okna (38.8539ms)
+✔ ZO4. to, co narzędzie robi samo (zegar, animacja), nie jest krokiem: Ctrl+Z cofa ruch ręki, a zegara nie widać ani nie cofa (30.6904ms)
+✔ ZO5. dwa narzędzia, które się nie znają: barwa jednego idzie za barwą drugiego, liczby trzymają miejsce w zakresie, cofnięcie cofa oba (16.0477ms)
+✔ ZO6. po odświeżeniu strony praca, jej kroki i połączenia są; nowe pole z nowszej wersji narzędzia dochodzi samo i nie jest krokiem (310.891ms)
+✔ ZO6b. liczba dopisana w środku jazdy (p.dopisz): stoi w scenie, w drugim oknie i w suwakach, nikt nic nie wczytuje, a co człowiek ustawił albo usunął, zostaje (21.6351ms)
+✔ ZO7. okno dostaje tylko swoją pracę: cudzego klucza nie przeczyta ani nie zmieni (23.9304ms)
+✔ ZO8. zderzenie: trzy okna naraz szarpią jedną pracę z losowym opóźnieniem i wszystkie kończą w tym samym stanie (1691.6567ms)
+✔ ZO9. p.zmien nie da się użyć tak, żeby skasowało pracę: brak nazwy, brak funkcji i zły stan kończą się słowem, nie pustką (3.5998ms)
+✔ ZO10. przykład z umowy działa tak, jak stoi: agent, który go skopiuje, dostaje okno z cofaniem, a umowa zaczyna się od niego (7.0319ms)
+✔ ZO11. połączenie mówi, o którą rzecz z listy chodzi, i trzyma się jej, gdy lista się przesunie (7.8585ms)
+✔ ZO12. praca, której przeglądarka nie oddała, nie zostaje nadpisana początkiem: okno mówi o tym i niczego nie zapisuje (2.8615ms)
+✔ ZO13. funkcja, data albo liczba bez końca w stanie: okno mówi to od razu, nic nie wchodzi i praca idzie dalej (5.0939ms)
+✔ ZO14. kto oddaje nowy stan zamiast zmieniać kopię, też jest zrozumiany; to, co funkcja oddała przy okazji, stanem się nie staje (4.2641ms)
+✔ ZO15. pierwszy gest po restarcie narzędzia jest nowym krokiem, a panel po odświeżeniu patrzy na tę samą pracę co przed nim (15.3928ms)
+✔ ZO16. panel idzie za ręką albo zostaje przy pracy, którą mu wskazano, także po odświeżeniu, gdy ona wstanie po nim (16.1927ms)
+✔ ZO17. duża praca: jeden ruch kopiuje tylko to, czego dotknął, a structuredClone rzeczy ze stanu działa jak zawsze (31.9126ms)
+✔ ZO18. literówka w polu jk.praca mówi, czego nie zna i co zna, a narzędzie działa dalej (1.5642ms)
+✔ ZO19. „Pod ręką” odróżnia rzeczy z jednej listy (imię albo numer) i nie pisze zer po przecinku (41.1944ms)
+✔ ZO20. umowa radzi trzymać w stanie samą wartość rzeczy wybranej, nie tylko jej id, i dalej jest krótka (0.1807ms)
+✔ ZO21. właściciel pracy ma swój zakres: drugie narzędzie z innym zakresem nie zmienia skali połączenia (323.6214ms)
+✔ ZO21. właściciel pracy nie mówi o tej części nic: drugie narzędzie z innym zakresem nie zmienia skali połączenia (325.8668ms)
+✔ ZO22. gra szybsza niż dom: okno poznaje swoje narzędzie i swoją pracę, gdy lista przyjdzie później, a dom, który milczał, jest pytany jeszcze raz (1.9109ms)
+✔ ZO23. gdzie ktoś jest: przez sieć idzie najwyżej co 90 ms, ale ostatnie słowo dochodzi zawsze, także „już mnie nie ma” (1.0364ms)
+✔ ZO24. polecenia w pracy tej przeglądarki: posłać kogoś można sto razy i to jest jeden krok, a budowanie w środku zostaje osobno (27.8443ms)
+✔ ZO26. okno prosi o cofnięcie całego domu: najwyżej pięć razy na pięć sekund i tylko tuż po naciśnięciu, które widziała przeglądarka (2.781ms)
+✔ ZO27. auto i mapa w jednym oknie: klocek postawiony w edytorze jest pod autem od razu, a auto mapy nie zmienia (6.8326ms)
+✔ ZO28. mapy nikt tu nie ma otwartej: przychodzi z domu, dwa okna mają jedną, przeglądarka jej nie zapisuje; złe id i obca strona słyszą „nie” (915.3682ms)
+✔ ZO29. gra, która mapy jeszcze nie wybrała, dostaje „nie”, a nie własną pracę pod nazwą mapy; okno, które tylko czyta scenę, też się wita (1473.2313ms)
+✔ ZO30. najpierw gra, potem edytor tej mapy: dalej jeden dokument, a klocek jest pod kołami także bez sieci (9.6251ms)
+✔ ZO31. scenę, której gra już nie potrzebuje, oddaje; naraz trzyma najwyżej osiem (4.4853ms)
+✔ ZO32. prawdziwy zapis w przeglądarce omija pracę, która jest tylko sceną gry (2.0425ms)
+ℹ tests 33
+ℹ suites 0
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25765.2937

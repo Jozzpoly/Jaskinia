@@ -1,0 +1,11 @@
+✔ PL1. pierwsze koło: listy z podsumowania, opisy obcięte jak w starej, najwyżej tyle zapytań, ile wolno; reszta czeka (64.2861ms)
+✔ PL2. zmieniony PR: nowy opis tylko dla niego; zamknięty PR znika z listy; repozytorium bez pełnej odpowiedzi zostaje, jakie było (4.7163ms)
+✔ PL3. błąd GitHuba przy opisach to luka, a lista zostaje z domu z pustymi opisami; bez tokenu nic się nie dzieje (17.3625ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 330.7085

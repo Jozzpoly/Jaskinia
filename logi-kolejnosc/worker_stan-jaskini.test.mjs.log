@@ -1,0 +1,12 @@
+✔ SJ1. właściciel zapisuje stan twarzy; drugi zapis to nowa wersja TEJ SAMEJ rzeczy (klucz: czyje), z historią (843.3486ms)
+✔ SJ2. stan leży w obszarze „Twoja Jaskinia”: widzi go tylko właściciel (jak dotąd w jednej przeglądarce), obcy nie zapisze (1189.1964ms)
+✔ SJ3. stan i kopie ponad 64 KB odrzucone z powodem; bez wymaganych cech też (860.2628ms)
+✔ SJ4. bez zasianego obszaru „Twoja Jaskinia” zapis stanu jest odmową, nie cichym zapisem do jawnego obszaru (758.8461ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3870.3696

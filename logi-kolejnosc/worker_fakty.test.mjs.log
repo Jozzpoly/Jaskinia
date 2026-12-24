@@ -1,0 +1,19 @@
+✔ pełna lista z dwóch stron: stan ok, prywatne pominięte (67.9188ms)
+✔ druga strona odmawia: lista jest częściowa i mówi o tym, zamiast udawać pełną (2.6477ms)
+✔ API nie odpowiada wcale: repos to null (nie wiadomo), nie pusta lista (zero) (0.2841ms)
+✔ gorszy wynik nie nadpisuje lepszego, ale nieudana próba zostaje zapisana obok (1.027ms)
+✔ częściowa lista nie przepada, gdy następna próba nie da nic (uwaga Menadżera, 10 XI) (0.2066ms)
+✔ krótsza częściowa lista nie nadpisuje dłuższej; równa albo dłuższa, bo nowsza, tak (0.1863ms)
+✔ pełna lista zawsze wygrywa; brak po braku zostaje brakiem, ale nowszym (0.1376ms)
+✔ fakty mówią, ile mają lat; po zamilknięciu obserwatora są stare, nie świeże (0.1809ms)
+✔ z KV: świeże zapamiętane fakty idą prosto do strony, stare są zbierane na nowo (2.112ms)
+✔ cron zapisuje do KV, a bez wiązania mówi, czego brakuje (2.0915ms)
+✔ /api/fakty odpowiada przez Workera i nie pokazuje tokenu (6.3196ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 625.3994

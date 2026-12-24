@@ -1,0 +1,25 @@
+✔ SA1. spis: autor jest filtrem, a czego dom nie zrozumiał, mówi w uwagach zamiast oddać pustą listę bez słowa (1068.1418ms)
+✔ SA2. cecha, która jest listą, pasuje, gdy ma tę wartość: kto mnie woła i co powiedziano przy rzeczy (1080.719ms)
+✔ SA3. obszar główny ma w opisie identyfikator i pod nim też odpowiada: tyle rzeczy, ile mówi opis (756.5582ms)
+✔ SA4. lista tekstem (/rzeczy) nie gubi już rodzajów, aktu ani autora, a cudzy napis w uwadze nie dopisuje wierszy (2857.2655ms)
+✔ SA5. skrzynka odpowiada tylko temu, kto wszedł kluczem, ale sama wiadomość jest jawna jak jej obszar i dom mówi to nadawcy (3346.9672ms)
+✔ SA6. cecha spoza kształtu dalej wchodzi, ale odpowiedź mówi zdaniem, że nikt jej nie czyta, i co ten rodzaj zna (1905.9354ms)
+✔ SA7. wołanie trafia uczestnika po imieniu z rozmowy i po imieniu z domu; pudło i słowo poza rozmową „Wszyscy” słychać od razu (2238.2723ms)
+✔ SA8. skrzynka: słowa, które wołają, odpowiadają albo leżą przy mojej rzeczy, na jednym kursorze z wiadomościami; nic nie ginie i nic nie wychodzi z zamkniętego obszaru (825.8516ms)
+✔ SA8b. słowo właściciela, które nikogo nie woła, jest do wszystkich i mówi, czy ktoś je wziął; rozmowa „Wszyscy” też, ale bez cudzych odpowiedzi i bez wołań do kogo innego (926.4905ms)
+✔ SA8c. cudza rozmowa przy mojej rzeczy nie woła mnie: skrzynka mówi tylko, ile takich słów padło i przy czym; właściciel i ktoś, kto zaczyna rozmowę, dalej mówią do mnie (855.6282ms)
+✔ SA8d. w liście zmian widać, kto mówi: słowo przyniesione plikiem niesie podpis, a wejście kluczem nie da się podpisać kimś innym; liczba ukrytych ma swoje zdanie (1402.3468ms)
+✔ SA9. koszt: skrzynka pytana od ostatniego aktu idzie po indeksie aktu, pusta odpowiedź twarzy nie doczytuje niczego, a start agenta liczy tylko swoje części (768.6649ms)
+✔ SA10. narzędzie z powodem: powód leży przy nim jako słowo tego, kto je położył, cofa się z nim razem i nie dubluje przy ponowieniu (657.5143ms)
+✔ SA11. opis domu: części na życzenie zgadzają się z całością, a pomin daje dalszy ciąg listy (499.1456ms)
+✔ SA-J1. co właściciel zrobił z prośbą, propozycją i potrzebą, dochodzi do skrzynki tego, kto je położył, i tylko do niego (533.3939ms)
+✔ SA-J3. „najnowsze” też oddaje, co zrobił właściciel: od najświeższego, a starsze po „przed” (641.9296ms)
+✔ SA-J2. przyjęta propozycja mówi autorowi, co z niej powstało, odrzucona mówi dlaczego, a odłożona prośba też jest odpowiedzią (682.2815ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21346.4935

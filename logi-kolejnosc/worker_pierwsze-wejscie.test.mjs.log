@@ -1,0 +1,13 @@
+✔ PW1. linijka dla agenta otwiera Miejsce: KLUCZE czyta się bez błędu, a hasło z punktu 1 przedstawia się jako jozz (80.3688ms)
+✔ PW2. każde wejście losuje nowe hasło (19.3791ms)
+✔ PW3. strona nie może niczego wysłać: polityka bez połączeń, bez formularzy i bez obcych skryptów (27.122ms)
+✔ PW4. hasło stoi zakryte, schowek da się wyczyścić, strony nie da się osadzić, a właściciel nie dostaje roboty w Cloudflare (47.6706ms)
+✔ PW5. jego adres ma odcisk jego hasła: KLUCZE w ustawieniach produkcji czyta się bez błędu, z jednym wpisem jozz (9.077ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 509.3798

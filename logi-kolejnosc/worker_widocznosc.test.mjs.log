@@ -1,0 +1,26 @@
+✔ W1. trzy role widzą trzy różne listy tego samego spisu (1152.0444ms)
+✔ W2. liczba też jest treścią: ile() nie zdradza rzeczy, których ten ktoś nie widzi (1832.194ms)
+✔ W3. "nie ma" i "nie dla ciebie" brzmią tak samo, także pod adresem jednej rzeczy (891.7008ms)
+✔ W4. obszar w obszarze bierze widoczność z rodzica, dopóki nie powie inaczej (1277.043ms)
+✔ W5. to, co na rzecz wskazuje, też jest treścią (558.9016ms)
+✔ W6. drzwi: poza podglądem czytanie jest domyślnie zamknięte, a na podglądzie jawnie otwarte (758.6989ms)
+✔ W7. nowa trasa czytająca nie ominie okularów po cichu (5.9185ms)
+✔ W8. dawna wersja PRZEZ DRZWI: widoczna wraca, ukryta i nieistniejąca brzmią tak samo (857.2767ms)
+✔ W9. obszar, do którego nie ma wstępu, nie jest wymieniony - nazwa też bywa treścią (817.4298ms)
+✔ W10. dziennik jest drugą drogą do tych samych faktów i też przechodzi przez okulary (1369.2553ms)
+✔ W11. kanał na żywo: obecność nie podaje rzeczy z obszaru, którego czytelnik nie widzi (605.2954ms)
+✔ W12. nowe wywołanie kanału nie zapomni okularów po cichu (1.7389ms)
+✔ W13. "co czeka" nie niesie prośby z obszaru, którego czytelnik nie widzi (615.6611ms)
+✔ W14. liczba też jest treścią - także ta z tabeli przekroju, nie tylko ze spisu (575.5699ms)
+✔ W15. przeniesienie rzeczy do jawnego obszaru nie publikuje jej przeszłości (496.575ms)
+✔ W16. widok czytelnika nie przepuszcza niczego po cichu: surowy SQL rzuca, a lista owiniętych metod jest jawna (534.5961ms)
+✔ W17. rodzaj jest rzeczą: kształt z zamkniętego obszaru nie wychodzi w liście rodzajów, a nazwy rzeczy widocznego rodzaju nie znikają (705.0422ms)
+✔ W18. ustawienie podaje wartość dziedziczoną, ale nie identyfikator obszaru, którego czytający nie widzi (617.6236ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15196.0807

@@ -1,0 +1,28 @@
+# wyciszenie po ostatnim zdarzeniu (czynne=false): najgorszy z 5 wariantów 1120 ms; twardy zanik ZANIK_MAKS_MS=3000 ms
+# natężenie (suma miar) wg suwaka: 0→0 0.1→22.5 0.25→56.7 0.5→113.7 0.75→170.6 1→225 1.25→278.8 1.5→332.6
+# natężenie presetów (suma miar, ta sama sekwencja): Spokój 57.6, Rzemiosło 188.3, Soczyście 313.1
+# najgorszy skok między klatkami 16 ms (próg): skala 0.0128 (0.03), cien 4.3733 (10), przechylX 0.8093 (4), przechylY 0.9484 (4), obrot 0.8902 (4), dx 3.4146 (6), dy 3.4146 (6), ugiecie 1.0879 (4), blysk 0.1552 (0.2), rozciagniecie 0.0067 (0.03)
+# ms na klatkę (300 rzeczy x 60 wywołań dla = 18000 wywołań; w aktywnych także 300 niesienie i 100 styk): wszystkie niesione 1.177 ms, w spoczynku 0.386 ms
+✔ 0. tabela pokręteł: zgodna z deklaracjami w public/pokretla.mjs, poprawne deklaracje, presety z tabeli (5.1763ms)
+✔ 0b. pokrętło oddaje undefined, śmieci albo rzuca: moduł bierze domyślną; liczby poza twardą klamrą są przycinane (210.0217ms)
+✔ 1. spoczynek i zerowy gest dają tożsamość; czynne jest false (3.1269ms)
+✔ 2. determinizm: ta sama sekwencja daje bit w bit ten sam wynik, niezależnie od tego, jak często się pyta (23.0884ms)
+✔ 3. przyczyna: efekt jest zerowy, gdy jego przyczyna jest zerowa (6.0486ms)
+✔ 4. monotoniczność i twarde granice (58.2372ms)
+✔ 5. wszystko gaśnie: po ostatnim zdarzeniu czynne staje się false w skończonym czasie (84.5547ms)
+✔ 6. suwak: miesistosc 0 daje tożsamość dla każdej sekwencji; natężenie rośnie monotonicznie z suwakiem (91.2189ms)
+✔ 7. wyłączniki: wyłączony efekt jest dokładnie zerowy, a pozostałe nie zmieniają się ani o bit (99.7681ms)
+✔ 8. presety różnią się mierzalnie: Spokój < Rzemiosło < Soczyście (13.0516ms)
+✔ 9. ciągłość: dla(id, czas) nie skacze między klatkami (16 ms), także w chwili puszczenia (95.4097ms)
+✔ 10. czas: 300 rzeczy, 60 wywołań dla na klatkę dla każdej (350.2714ms)
+✔ 11. pył: liczba, kierunek i prędkość z uderzenia; nigdy stała liczba; wyłączony nie powstaje (7.1713ms)
+✔ 12. fala przejścia i błysk: kształt w czasie (1.6024ms)
+✔ 13. ugięcie wraca sprężyście: przechodzi przez zero i dochodzi do spoczynku (1.6462ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1306.4679

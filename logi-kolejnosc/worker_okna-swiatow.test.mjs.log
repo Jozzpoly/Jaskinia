@@ -1,0 +1,19 @@
+✔ OS1. granice z paskiem (tak od 21 XI): okno wysunięte za krawędź zostawia 80 px paska, nie wchodzi na pasek ani pod dok i nie jest mniejsze niż 280 na 160 (1.8127ms)
+✔ OS2. granice „całe okno na ekranie” (czerwcowy pulpit): okno nie wychodzi za żadną krawędź, także dół zostaje nad dokiem (0.2125ms)
+✔ OS3. przyklejenie: połowy leżą obok siebie bez nakładania i bez szczeliny (także przy nieparzystej szerokości), całość to cały obszar między paskiem a dokiem (0.2685ms)
+✔ OS4. strefa przyklejania pod wskaźnikiem: górna krawędź daje cały ekran, lewa i prawa połowę, środek nic (0.6705ms)
+✔ OS5. pełny ekran rozpoznany z tolerancją zaokrągleń 2 px, a o 3 px obok już nie (0.5132ms)
+✔ OS6. pamięć przeglądarki czyta układ zapisany przed wydzieleniem modułu (ten sam wpis i format co okna-swobodne.js) i dopisuje do niego (0.514ms)
+✔ OS7. zablokowana pamięć przeglądarki nie zatrzymuje warstwy: wyjątek przy samym dostępie do localStorage i przy zapisie, układ żyje do przeładowania (0.6624ms)
+✔ OS8. kaskada liczy tylko okna już przyjęte: dwa okna położone naraz (po przeładowaniu) stają jedno pod drugim, a nie jedno na drugim (0.2658ms)
+✔ OS9. obszar okien w kontenerze z lewą krawędzią: granice, połowy i strefy przyklejania liczą się od niej, a obszar bez niej działa jak dotąd (5.1868ms)
+✔ OS10. rozmiar z każdej krawędzi i rogu (8 XII, R4: „powinienem moc każda ścianę moc przesunąć”): górna krawędź nie rusza dolnej i nie wchodzi na pasek, rogi łączą dwie krawędzie (3.0118ms)
+✔ OS11. okno na całym ekranie chwycone za pasek wraca do rozmiaru sprzed pełnego i zostaje pod ręką w tym samym miejscu paska (8 XII: „a pozniej to odsunąć”) (0.2848ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 364.7411

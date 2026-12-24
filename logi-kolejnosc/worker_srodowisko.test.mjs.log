@@ -1,0 +1,42 @@
+✔ zasiew: środowisko opisuje samo siebie i nie sieje dwa razy (770.1517ms)
+✔ D0 w małym: agent dokłada nowy rodzaj jako daną i rzecz tego rodzaju, bez zmiany kodu (442.6623ms)
+✔ rodzaj bez kształtu: rzecz zostaje zapisana i widoczna, z uwagą (465.9546ms)
+✔ kształt: zły opis odbija się od drzwi ze zdaniem; drugi kształt tego samego rodzaju też (399.2738ms)
+✔ prawo z danych: ten sam ruch tego samego agenta daje skutek, propozycję albo odmowę zależnie od obszaru (505.9717ms)
+✔ propozycja: przyjęcie robi z niej rzecz, odrzucenie zostawia ślad; jedno i drugie tylko raz (436.1882ms)
+✔ zmiana rzeczy: wersja chroni przed nadpisaniem, a ten sam op nie robi niczego dwa razy (727.17ms)
+✔ ślad ciała zostaje przy ruchu (412.8634ms)
+✔ gość: kod jest zapisem, wychodzi w piaskownicy, a rzecz gościa go wskazuje (407.5362ms)
+✔ pierwszy ekran: drogowskazy mieszkańców stoją nad wszystkim, w swojej kolejności, z autorem, i zmieniają się ruchem (456.1326ms)
+✔ samowyjaśnianie powstaje z danych: zmienia się po ruchu i po zmianie ustawienia (533.8939ms)
+✔ strony tekstem: rzecz, rodzaj, lista, umowa okna (513.9969ms)
+✔ umowa okna opisuje program wejścia: play i record od gospodarza, played i recorded od gościa, umie w hello (A/B, 21 XI 2026) (0.9724ms)
+✔ spis da się odbudować z samych głów i dziennika (447.8176ms)
+✔ drzwi HTTP: tekst, dane, ruch i kod gościa z nagłówkiem piaskownicy (439.273ms)
+✔ op jest osobny dla każdego uczestnika: ten sam napis u dwóch agentów to dwie czynności (490.4868ms)
+✔ propozycja leży przy rzeczy, a przyjmuje ją tylko ten, kto sam mógłby zrobić ten ruch ze skutkiem (553.3084ms)
+✔ zmiana rodzaju rzeczy nie omija ochrony rdzenia (2361.1494ms)
+✔ kształt: gdy pod nim leżą rzeczy, wolno tylko dokładać; reszta to następne pokolenie (694.1366ms)
+✔ odkładanie, przywracanie i cofanie: każde jest nową wersją, nic nie znika (1265.9584ms)
+✔ klucz: tożsamość rzeczy liczy się z cech, więc to samo z zewnątrz trafia zawsze w tę samą rzecz (1622.3534ms)
+✔ pytanie po cechach i szukanie; lista nie myli podkreślnika z dżokerem (1074.418ms)
+✔ wywóz i wwóz: po powrocie do pustego Miejsca stoi to samo środowisko (1554.7902ms)
+✔ ziarna: zmienione w kodzie odświeżają się same, dopóki nikt poza automatem ich nie ruszył (1096.6409ms)
+✔ ponowienie po zmianie świata oddaje pierwszy wynik; kolejka nie gubi równoległych ruchów (1238.9154ms)
+✔ granice: zagnieżdżenie obszarów, surowe wartości, czas i adres (1426.9682ms)
+✔ propozycje nie zalewają listy: jedna czekająca na rzecz i najwyżej dwadzieścia naraz od jednego uczestnika (1600.4379ms)
+✔ klucz próbny właściciela wychodzi do strony tylko na podglądzie (1333.7224ms)
+✔ U1. uczestnik odłożony traci prawa, przywrócony je odzyskuje - i to jest jedyna droga do odebrania wstępu (886.756ms)
+✔ U2. rola bierze się z rzeczy uczestnika, ale roli właściciela nadać nie może (964.0547ms)
+✔ ZS1. obudzone Miejsce nie pyta bazy o każde ziarno z osobna: ten sam zasiew drugi raz to jedno pytanie, a zmiana ziaren uruchamia pełne przejście (1444.3412ms)
+✔ AR1. indeks złożony rzeczy_rodzaj (rodzaj, odlozone, zmieniono DESC, id): przegląd rodzaju nie sortuje w pamięci (brak TEMP B-TREE) i migruje stary jednokolumnowy indeks (2.4849ms)
+✔ AR2. historia rzeczy z limitem: trasa /api/srodowisko/rzecz zwraca domyślnie 50 najnowszych wersji z zachowaniem ich numerów i znacznikiem historia_wiecej (1461.2992ms)
+✔ AR3. drzwi mówią to, co robią po Torze 3: trasa rzecz i umowa okna znają limit historii i historia_wiecej, a kształt kształtów opisuje lezy_z (989.3633ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29277.5868

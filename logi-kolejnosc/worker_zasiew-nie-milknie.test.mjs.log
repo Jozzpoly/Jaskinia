@@ -1,0 +1,15 @@
+✔ ZN1. jego zmiana wygrywa, a nowa wersja z kodu kładzie się obok jako jedna widoczna propozycja (984.7321ms)
+✔ ZN2. ruch "domyslny" przyjmuje czekającą wersję z kodu, a potem rzecz znowu idzie za kodem sama (928.5394ms)
+✔ ZN3. bez zmiany w kodzie "domyslny" cofa do ostatniej wersji automatu; drugi raz mówi, że już jest domyślna (590.6032ms)
+✔ ZN4. agent nie przyjmuje propozycji zasiewu ruchem "domyslny"; odłożona ręką rzecz nie dostaje propozycji (1084.4272ms)
+✔ ZN5. "domyslny" bez prawa nie zapisuje niczego, także gdy propozycja stoi przy starszej wersji rzeczy (621.9701ms)
+✔ ZN6. w obszarze, w którym agenci prowadzą, agent wraca do domyślnego przez odświeżoną propozycję (839.7095ms)
+✔ ZN7. znak "przyjmuje tylko właściciel" stoi przy propozycji domyślnego, gdy nowa wersja z kodu zmienia prawo obszaru (832.2448ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6062.83

@@ -1,0 +1,19 @@
+✔ PO1. los rusza tylko to, co mówi swój zakres: w zakresie, po kroku, bez zamków, ukrytych, poleceń, nazw i liczb bez zakresu (135.6356ms)
+✔ PO2. los jest jednym krokiem z nazwą, a gdy nie ma czego losować, kroku nie ma (7.3854ms)
+✔ PO3. zestaw: Shift+cyfra odkłada, cyfra wkłada, każde jest krokiem; nazwy części jak w linku, a nazwa pracy i licznik postaci zostają swoje (8.8379ms)
+✔ PO8. zestaw napisany przez kogoś innego: cyfra bierze z niego tylko to, co sama mogłaby odłożyć, w zakresie i najwyżej trzysta części (73.6043ms)
+✔ PO4. cyfra w czasie jazdy: tylko praca pod ręką, także gdy ręka jest nad jej panelem; bez zestawu cyfra należy do gry (17.702ms)
+✔ PO5. porównywane okna: panel słyszy o drugim, pasek mówi, czym się różnią (największe najpierw), a rozwiązane okna milkną (2.2518ms)
+✔ PO6. duch: auto z porównywanego okna stoi w pracy drugiego jako cień z imieniem okna, a po rozwiązaniu znika (3.1466ms)
+✔ PO9. nazwa kopii omija i otwarte prace, i okna, które już tak się nazywają: nigdy dwa razy „Gra B” (6.7143ms)
+✔ PO7. cztery wersje oddają układ dokładnie taki, jaki był, jakkolwiek znikną; zanim zniknie ostatnia, nic się nie rusza (5.147ms)
+✔ PO7b. pierwsze z czterech zamknięte przed resztą (Neon, 24 XII): następne wchodzi na jego miejsce, więc „Od tej dalej” i „Biorę tę” dalej mają dokąd prowadzić (1.1756ms)
+✔ PO-S. auto, które stoi na cudzej mapie jako drugiej scenie, nie znika z niej przy sprzątaniu cieni; okno, które jej nie trzyma, znika (2.1832ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 669.2594

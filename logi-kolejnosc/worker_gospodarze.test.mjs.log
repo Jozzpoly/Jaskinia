@@ -1,0 +1,28 @@
+✔ G1. gospodarz kładzie i zmienia rzecz w swoim polu ze skutkiem; poza polem jak dotąd (520.6244ms)
+✔ G2. lista gospodarzy na obszarze głównym jest odrzucona, także pusta (425.246ms)
+✔ G3. pod-obszar z własnym ile_wolno, z własnym widzi albo z pustą listą: lista z pola tam nie sięga (440.6487ms)
+✔ G4. obszar zamknięty (nic) leżący tam, gdzie agenci prowadzą, nie da się wciągnąć pod pole gospodarza, a w jego środku nie ma skutku (628.687ms)
+✔ G5. gospodarz zakłada pod-obszar: z listą (także pustą) to propozycja do właściciela, bez listy skutek (463.5206ms)
+✔ G6. cofnięcie obszaru do wersji z inną listą jest zastrzeżone; sama zmiana nazwy albo kolejności listy nie jest zmianą listy (2434.1445ms)
+✔ G7. gospodarz nie przemianuje, nie przeniesie i nie odłoży własnego pola prawem z listy (887.551ms)
+✔ G8. ruch z okna otwartego przez gospodarza dostaje słabszą z dwóch ocen; imię gościa na liście jest odrzucone (1538.8109ms)
+✔ G9. żadna z dróg pośrednich nie publikuje ręką gospodarza, także z publikuj: true (1370.5371ms)
+✔ G10. ustawienie obowiązujące w obszarze głównym nie idzie za pokrętłem zadeklarowanym w polu z listą (979.7892ms)
+✔ G10b. ustawienie w polu gospodarza nie idzie za pokrętłem z obszaru, gdzie prowadzą wszyscy, ani z pola innego gospodarza; idzie za pokrętłem z własnego pola (1316.7197ms)
+✔ G11. zestaw gospodarza włączony w cudzym zasięgu: zmiana zestawu jest propozycją (908.7771ms)
+✔ G12. imię odłożonego uczestnika nie daje prawa, a imienia spoza uczestników nie da się wpisać (1055.4212ms)
+✔ G13. gospodarz przyjmuje propozycję agenta w swoim polu, ale nie zastrzeżoną (1162.4158ms)
+✔ G14. wydzielony przez właściciela pod-obszar jako rzecz: gospodarz pola nie przemianuje go, nie przeniesie i nie odłoży; zwykły agent w strefie prowadzenia wobec obszaru "nic" też nie (1493.9957ms)
+✔ G15. samoopis mówi gospodarzowi, gdzie prowadzi; inni tego zdania nie dostają (1316.5308ms)
+✔ G16. pole z własną listą jako rzecz: gospodarz nie zmienia go prawem z tej listy, także gdy obszar nad nim daje mu skutek (970.5602ms)
+✔ G17. lista odłożonego pola jest zawieszona; zwykły pod-obszar w żywym polu gospodarz odkłada i przywraca sam (862.7415ms)
+✔ G18. zestaw gospodarza włączony w jego własnym polu daje się kuć na żywo (889.7789ms)
+✔ G19. gospodarz przenosi między swoimi polami rzecz razem z tym, co z natury leży z nią (1115.9763ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21005.0129

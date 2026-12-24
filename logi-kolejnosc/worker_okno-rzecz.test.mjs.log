@@ -1,0 +1,16 @@
+✔ OR1. ukryta nowa wersja przed hello może tylko czytać i odłożyć narzędzia/notatkę — nigdy nie zmienia żywego stanu (13.1988ms)
+✔ OR2. klucze z Object.prototype (toString, constructor) dostają odmowę w select, open, notatka i read (4.7655ms)
+✔ OR3. okno w tle nie zabiera zaznaczenia aktywnemu, pusty prostokąt i przewinięcie w bok są odrzucane, a wynik niesie live (5.1346ms)
+✔ OR4. oknoPunkt używa łącznego powiększenia zEff(w) (w.z × prefs.cz) (1.125ms)
+✔ OR5. notatki: okno widzi tylko te, które właściciel dał mu ręką, pisze tylko na to, co przeczytało, i cofa tylko własny krok (5.5089ms)
+✔ OR7. Ctrl+Z z okna i z gry: przechodzi, gdy ręka w nim jest, a zmyślony po piątym w pięć sekund nie; gra nie jest oknem i ma ten sam licznik (4.1875ms)
+✔ OR8. narzędzie otwiera obok siebie pracę z domu: tylko zaraz po kliknięciu w nim albo w menu, które on otworzył, jedną na dwie i pół sekundy i nic poza pracą (217.1343ms)
+✔ OR6. zgoda na notatkę w zapisie: zabrana w jednej karcie zostaje zabrana po scaleniu z drugą, dana nie ginie, a notatka narzędzia nie idzie do kosza (8.4566ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 482.5839

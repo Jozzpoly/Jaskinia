@@ -1,0 +1,29 @@
+✔ G1. fakty repozytorium z prawdziwego kształtu odpowiedzi: głowa, PR-y, CI przepływu (nie aplikacji), języki (3.0202ms)
+✔ G2. stan PR-a tymi słowami, których używa plik starej (0.1661ms)
+✔ G3. podsumowanie porcjami (aliasy), brakujące repozytorium to luka, odmowa zatrzymuje i nie zostawia zer (25.6048ms)
+✔ G4. szczegóły gałęzi: przed to behindBy, za to aheadBy (sprawdzone na prawdziwych danych), strony, PR gałęzi (6.4185ms)
+✔ G5. obejście z tokenem bez pliku starej: repozytorium i gałęzie dostają świeże cechy z GraphQL; inny commit nic nie dostaje (539.5332ms)
+✔ G6. GraphQL leży: obejście idzie dalej z REST, luka jest, a cechy z poprzedniego obejścia zostają (nieznane to nie zero) (675.6299ms)
+✔ G7. bez tokenu GraphQL nie jest pytany wcale (podglądy gałęzi tak chodzą) (739.1117ms)
+✔ G8. plik starej: stan i tytuł PR-a gałęzi zapisane jako st i t są czytane (do 7 XII ginęły) (1.9257ms)
+✔ G9. przerwa GraphQL przy STARSZYM pliku: świeże liczby nie cofają się do pliku i nie powstaje nowa wersja (gorszy nie nadpisuje lepszego) (733.8903ms)
+✔ G10. odpowiedź częściowa GraphQL (errors obok data): luka, a świeże wartości zostają, bez wersji (145-P1) (611.8242ms)
+✔ G11. ostatnie commity bez przepływu Actions: CI znika, a nie przychodzi z pliku dla innego commita (145-P1b) (1320.1042ms)
+✔ G12. przerwa GraphQL po odświeżeniu pliku starej: bez wersji, dopóki potwierdzenie jest świeże; po 6 godzinach głos ma plik (145-P2) (549.9806ms)
+✔ G13. obejście z tokenem nie przekracza 50 podżądań jednego wywołania (145-P3) (1318.6487ms)
+✔ G14. sama zmiana za (ruch domyślnej) robi wersję gałęzi najwyżej raz na dobę (uwaga Fable pod #145) (524.8697ms)
+✔ G15. przejście przez za = 0 idzie od razu: równo z domyślną to stan, nie liczba (druga linia Fable, Z1) (660.0364ms)
+✔ G16. do sześciu języków jak w pliku starej i adres przebiegu CI (A1, 10 XII: dokument twarzy bierze je z domu) (0.4808ms)
+✔ G17. lista otwartych PR, pierwszy PR i otwarte zgłoszenia z podsumowania (A1 grupa 2): bez opisów, w kształcie do pamięci domu (0.2925ms)
+✔ G18. obejście z tokenem kładzie listy PR i zgłoszeń w pamięci domu z opisami, a rzecz repo/1 ich nie niesie (A1 grupa 2) (638.0905ms)
+✔ P1. plik tego samego commita, w którym gałąź nie ma już PR-a: „szkic” nie zostaje, stan to „nieotwarty”, a obejście bez zmian nie robi wersji (931.352ms)
+✔ P2. pełna lista otwartych z GraphQL nie zawiera PR-a gałęzi, a szczegółów gałęzi brak: stan „nieotwarty”; lista niepełna albo cisza GraphQL to niewiedza (1043.4965ms)
+✔ P3. plik zebrany, gdy GitHub nie odpowiadał (api: false albo luki), nie jest dowodem: brak PR-a gałęzi zostawia stan, jaki był (2029.1835ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12542.8152

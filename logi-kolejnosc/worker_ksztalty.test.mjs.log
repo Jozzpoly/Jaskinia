@@ -1,0 +1,22 @@
+✔ KS13: opKlienta odrzuca kropke i dwukropek (4.2713ms)
+✔ KS13b: rozbierzOp("cofnij.akt:2.p") mowi zwykly (0.2756ms)
+✔ KS13c: opKlienta przyjmuje dobre op i trzyma granice dlugosci 8 i 100 (0.1585ms)
+✔ KS13d: opKlienta odrzuca inne znaki i nie-teksty, zamiast rzucac wyjatek (0.179ms)
+✔ KS13e: opPary daje op zapisu z koncowka .z i op przesuniecia z koncowka .p, oba zwykle dla rozbierzOp, oba zastrzezone przed klientem (2.2471ms)
+✔ KS13f: opCofniecia i opPonowienia budowane z numeru aktu, rozbierzOp odczytuje je z powrotem (0.3251ms)
+✔ KS13g: rozbierzOp rozpoznaje pelnym wzorem: warianty z doczepka albo bez numeru to zwykle op (0.4753ms)
+✔ KS13h: cofniecie i ponowienie nie mylą sie ze soba (0.3772ms)
+✔ KS14: rozbierzOp dla wejscia, ktore nie jest tekstem, daje zwykly z akt: null i nie rzuca wyjatku (0.1881ms)
+✔ KS14b: opCofniecia i opPonowienia dla wartosci, ktora nie jest dodatnia liczba calkowita, zwracaja null (0.2412ms)
+✔ KS14c: opPary tylko dokleja koncowki i niczego nie sprawdza (0.1475ms)
+✔ KS15: numery z zerami wiodacymi, zero i 16 cyfr w op to zwykle op (0.1638ms)
+✔ KS15b: symetria budowania i rozpoznania na granicy 15 cyfr (0.146ms)
+✔ KS15c: akt jest liczba, nie tekstem, a dla zwyklego op dokladnie null (0.0818ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 411.2523

@@ -1,0 +1,27 @@
+✔ przyjęcie po czasie: zamknięty most zatrzymuje cały ruch, choć agent pisze tylko w magazynie i transporcie (76.1038ms)
+✔ utrata odpowiedzi: wiatr i zmiana kolejności nie blokują, ponowienie po uśpieniu nie wysyła drugiego transportu (34.4269ms)
+✔ przekazana wersja chroni także pojedynczą część przed nadpisaniem i cofnięcie przed powtórzeniem (57.4139ms)
+✔ gdy świat rusza się podczas namysłu, podpowiedź prowadzi do decyzji zależnej od wybranych faktów (249.7229ms)
+✔ po awarii warunek na wartości zatrzymuje ruch, nawet gdy wróci numer utraconego odczytu (57.561ms)
+✔ dwie decyzje naraz o tym samym zapasie: jedna przyjęta, druga potrzebuje nowego odczytu (44.8834ms)
+✔ sprawdzam także wynik pośredni oraz brak ostatniego pola, nigdy brak rodzica (85.1735ms)
+✔ źle podany warunek zatrzymuje ruch, klient bez warunków zachowuje dotychczasowe działanie (107.686ms)
+✔ cały stan, osobna część i cofnięcie mają tę samą granicę decyzji (58.4563ms)
+✔ dwie decyzje mogą poczekać na jeden zwykły zapis pokoju, bez oddzielnego zapisu na ruch (1559.0615ms)
+✔ zwykły ruch wraca od razu z informacją, do której wersji pokój zdążył zapisać (31.3388ms)
+pokój: zapis nie wyszedł: test odmowy zapisu
+✔ odmowa zapisu odróżnia przyjęty ruch od utrwalenia i pozostawia pokój zdolny do zapisu (79.1611ms)
+✔ duży świat: decyzja sprawdza jedną część, a po restarcie pokoju praca ma obie zmiany (1586.9844ms)
+✔ raz: spóźniona kopia nie wskrzesza rozkazu, który ręka cofnęła, także po uśpieniu pokoju; świadome ponowienie pod nowym znakiem działa (1557.4767ms)
+✔ raz: dwie kopie naraz to jeden ruch; ten sam znak pod innym rozkazem to pomyłka; rozkaz przejęty po kimś jest dalej tym samym rozkazem; kopia świata ma własną pamięć (64.1086ms)
+✔ raz: także cofnięcie i rozkaz, który nic nie zmienił, dostarcza się raz; pokój pamięta trzysta ostatnich i nie puchnie; narzędzie MCP zna to pole (60.8998ms)
+✔ raz: „cofnięty” mówi tylko wtedy, gdy ktoś naprawdę cofnął: ani krok, który zszedł z długiej listy, ani polecenie zniesione następnym poleceniem nim nie są; przywrócony przez człowieka przestaje nim być (1727.0672ms)
+✔ raz: ten sam rozkaz innymi drzwiami i innym zapisem adresu jest ten sam; „nic” z czekaj_na_zapis zapisuje znak od razu (1584.1014ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11363.3902

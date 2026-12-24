@@ -1,0 +1,18 @@
+✔ AT1 LUKA. propozycja całego układu umiera przy pierwszym zapisie ręki właściciela: przyjęcie odpowiada 409 (730.9477ms)
+✔ AT1-kontrola. bez ruchu właściciela propozycja całego układu przechodzi (871.6038ms)
+✔ AT2. usunięcie wpisu wobec przesunięcia na drugim urządzeniu: przegrany w ustapione, przywrocMoje działa (613.9628ms)
+✔ AT3. zegar urządzenia o 10 minut do tyłu: późniejszy ruch wygrywa dzięki przesunięciu z nagłówka date (506.4071ms)
+✔ AT3-kontrola. bez nagłówka date przesunięcie wynosi 0 (stary transport działa) (531.7233ms)
+✔ AT4. reguła w nowszej wersji (v: 2) przełącza kartę w tryb tylko do odczytu i nie jest nadpisana (571.3817ms)
+✔ AT5. grupa przywrócona kształtem z cofania zachowuje nazwę, ton i cechy nieznane (0.5757ms)
+✔ AT5-zrodlo. przywroc w dom.mjs niesie całą grupę z migawki, nie tylko znak, członków i gniazda (7.242ms)
+✔ AT6. dwie karty, jeden klucz pamięci: niewysłane zmiany obu kart przeżywają (839.3019ms)
+✔ AT7. ściana 2 MiB: widok z ok. 22 tys. wpisów dostaje 413, a karta przestaje zapisywać ten widok w domu (3363.3788ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8376.0903

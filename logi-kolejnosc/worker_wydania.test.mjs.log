@@ -1,0 +1,38 @@
+✔ WY1. scalona poprawka pliku wchodzi sama przy pierwszym alarmie po wdrożeniu, zwykłą drogą domu, i da się ją cofnąć (558.1883ms)
+✔ WY2. cudza nowsza wersja w domu wygrywa, a powód stoi w opisie domu; połączona i wpisana jako od już nie blokuje (531.252ms)
+✔ WY3. cofnięcie ręką Jozza zatrzymuje linię: ani ta wersja, ani następny commit zrobiony na niej nie wchodzą, dopóki spis nie powie, że wie (534.3722ms)
+✔ WY4. wycofanie zmiany w repozytorium wraca do poprzedniej wersji i mówi to po imieniu; cofnięcie przez agenta zdejmuje tylko tę jedną wersję (526.1066ms)
+✔ WY5. narzędzie odłożone zostaje odłożone; nowa wersja czeka w nim na przywrócenie (695.7893ms)
+✔ WY6. powrót do wersji sprzed tej linii: ręką agenta zdejmuje tylko tę wersję, ręką właściciela zatrzymuje linię (1009.5806ms)
+✔ WY7. plik wgrany ręką i scalony potem ma ten sam kod: nic się nie dubluje, a następna wersja pliku już go zna (506.0473ms)
+✔ WY8. koszt: obudzenie bez wdrożenia to najwyżej jeden odczyt meta, wdrożenie bez zmian narzędzi to jeden odczyt i jeden zapis (549.7703ms)
+✔ WY9. dom bez tych narzędzi (podgląd gałęzi) pomija je bez błędu, raz na wdrożenie (561.8464ms)
+✔ WY10. zły plik zostawia narzędzie i budzik w spokoju, mówi dlaczego i wraca dopiero po następnym wdrożeniu (515.5647ms)
+✔ WY10b. adres strony skraca Cloudflare: 307 na adres bez .html w tej samej domenie i zwykłe 200 dają tę samą wersję; poza dom i w kółko nie idziemy (462.0453ms)
+✔ WY11. plik, który nigdy nie odpowiada, nie zatrzymuje domu ani pozostałych narzędzi (3823.4665ms)
+wydania narzędzi: zapis padł
+✔ WY11b. wyjątek przy jednym narzędziu nie zabiera reszty, a wyjątek przy zapisie stanu nie zabiera alarmu obserwatorowi (1258.5538ms)
+✔ WY12. zepsuty spis: narzędzia stoją, jak stały, opis mówi, co jest nie tak, a poprawiony spis działa dalej (1805.6458ms)
+✔ WY13. ktoś kładzie swoją wersję w tej samej chwili: wygrywa on, a nie plik (1143.4453ms)
+✔ WY14. w obszarze, w którym automat tylko proponuje, wersja czeka na przyjęcie; nowsza zastępuje czekającą, a odrzucona nie wraca (1501.4509ms)
+✔ WY15. zdanie ze spisu staje przy narzędziu jako słowo autora; stare zdanie przy nowym pliku się nie powtarza (1035.4184ms)
+✔ WY15b. razem z nową wersją narzędzie może dostać nazwę i opis ze spisu; bez nowej wersji spis niczego nie przemianowuje, a inne cechy zostają (1161.4224ms)
+✔ WY15c. razem z nową wersją kodu na kartę narzędzia idzie kształt jego prac (format, czyta), a śmieci ze spisu tam nie trafiają (1181.7082ms)
+✔ WY16. pełna doba zapisów: wersja czeka do jutra, a nie ginie (1563.256ms)
+✔ WY17. bez identyfikatora wersji kodu albo bez plików wdrożenia dom działa jak dotąd (3228.8388ms)
+✔ WY18. narzędzie w obszarze, który widzi tylko właściciel, nie wychodzi w opisie do nikogo innego (959.4975ms)
+✔ WY19. prawdziwy spis w repozytorium: każdy wpis się czyta, a każdy plik jest, ma końce wierszy LF i dom go przyjmie (905.339ms)
+✔ WY20. właściciel cofa cały dom maszyną czasu: wersja, przed którą uciekał, nie wraca przy pierwszym budziku, a linia czeka na spis (1357.0087ms)
+✔ WY21. cudza wersja zostaje cudza, ile razy ktoś by ją kładł: plik jej nie nadpisuje (1034.3445ms)
+✔ WY22. nazwa nadana ręką zostaje przy następnej poprawce pliku; spis kładzie swoją tylko wtedy, gdy ją zmienił (1268.6764ms)
+✔ WY23. zdanie wersji wgranej wcześniej ręką nie wraca przy następnej, a podpis ze spisu nie może udawać właściciela ani domu (1168.3381ms)
+✔ WY24. przeszkoda, która znika bez wdrożenia (cudza zdjęta ręką, chwilowe 503), nie trzyma wersji do następnego commita (1071.5924ms)
+✔ WY25. wpis, który na jedno wdrożenie wypadł ze spisu, nie kasuje pamięci: zdanie nie pada drugi raz, a opis go nie pokazuje (969.6124ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 29
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 33144.3151

@@ -1,0 +1,12 @@
+✔ R1. tempo na start: jego 30 klatek to 6 na sekundę, długie sekwencje przyspieszają, nigdy poza 6–24 (1.8336ms)
+✔ R2. długość pętli mówi, ile trwa obrót, także tam i z powrotem (33.1706ms)
+✔ R3. zwykłe pliki z numerami nie dostają fałszywego „sprawdź”; prawdziwe kłopoty dostają (0.8263ms)
+✔ R4. rozmiar przed zrobieniem z prawdziwie zakodowanych klatek (0.5029ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 303.6078

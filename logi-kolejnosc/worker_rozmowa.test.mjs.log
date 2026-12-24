@@ -1,0 +1,24 @@
+✔ RZ1. plik odpowiedzi: nagłówek z odpowiada_na i od, potem treść; CRLF i BOM przechodzą, reszta mówi, co nie tak (4.5217ms)
+✔ RZ2. odpowiedź z Commons wraca pod uwagę: slowo/1 z odpowiada_na, od i zrodlo, ręką obserwatora w obszarze Nowe; drugie dociągnięcie nie dokłada nic (659.0362ms)
+✔ RZ3. pliki, które nie wskazują jego uwagi, nic nie kładą i stoją w odrzuconych z powodem (750.4735ms)
+✔ RZ4. bez klucza, bez wstępu do repozytorium, przy błędzie GitHuba i ponad limitem doby trasa mówi wprost, czemu nic nie przyszło (1010.3237ms)
+✔ RZ5. trasa domu: gość i właściciel dostają jego uwagi z odpowiedziami (najnowsza uwaga pierwsza, odpowiedzi od najstarszej) i to, kiedy ostatnio dociągnięto (832.5725ms)
+✔ RZ6. workflow Commons z ważnym tokenem kładzie odpowiedź; ten sam token drugi raz to 409, nowy token z tym samym plikiem nie dokłada nic (1161.4007ms)
+✔ RZ7. token, który nie jest z tego workflowu na main prywatnego Commons, nie kładzie nic (każde roszczenie osobno, podpis, alg, kid) (794.142ms)
+✔ RZ8. ścieżki spoza jaskinia/slowa/, README, za dużo plików i za długi tekst odbijają się, zanim dom zapyta GitHuba o klucze (459.3591ms)
+✔ RZ9. front domu przepuszcza bez klucza tylko POST na trasę rozmowy (dalej sprawdza token Miejsce); każdy inny zapis bez klucza dalej jest odmową frontu (665.8564ms)
+✔ RZ10. odpowiedzi nie czekają, gdy obserwator zużył swój udział w dobie (8 XII wieczorem: pierwsze liczenie commitów), ale stają przed 80% dobowego limitu: ostatnia piąta zostaje jego ręce (563.307ms)
+✔ RZ12. „ktoś bierze i to widać”: odpowiedź ze stanem mówi przy jego słowie, kto je wziął; najnowszy stan wygrywa, zły stan odpada (437.9577ms)
+✔ RZ11. słowo przyjęte z cudzej propozycji nie jest jego uwagą: nie stoi w uwagach, nie dostaje odpowiedzi z pliku; słowo z cechą od też nie (798.6098ms)
+✔ RZ13. pole zagraj: NIGDY nie zmienia projektu bez ręki właściciela (nawet gdy projekt leży w obszarze z prawem prowadzenia); zachowuje cechy i wpuszcza tylko https (2425.8076ms)
+✔ RZ14. odrzucona propozycja z zagraj: NIE wraca przy ponownym czytaniu tego samego pliku, nawet po edycji projektu przez właściciela (844.2351ms)
+✔ RZ15. dwie linie (Fable i Opus czatu) nie kolidują przez od: obserwator (brak 409), nowszy plik tej samej linii wycofuje jej starszą, a ponowny przebieg niczego nie cofa; TYLKO_PROPOZYCJA nie wzmacnia odmowy (566.8989ms)
+✔ RZ16. druga linia #236: poprawiony plik z nowym zagraj zastępuje stary, URL kanonizuje cyrylicę i BiDi, rozszerzone zakazane podpisy, TYLKO_PROPOZYCJA blokuje kopiuj/przyjmij, opis nie myli z prawami (909.7816ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13102.8268

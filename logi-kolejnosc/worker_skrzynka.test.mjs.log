@@ -1,0 +1,31 @@
+✔ SK1. rodzaj wiadomosc/1 jest w ziarnach; nadawcy i czasu nie ma w cechach, bo bierze je Miejsce z aktu (859.2143ms)
+✔ SK2. wiadomość do jednego: ma ją adresat (nadawca i czas z aktu, pilność domyślnie czeka), nie ma jej nadawca ani nikt inny (894.0417ms)
+✔ SK3. do wszystkich: dostaje każdy poza nadawcą; pilność budzi przechodzi do adresata (884.5128ms)
+✔ SK4. odpowiedź trafia do autora wiadomości, na którą odpowiada, także gdy do wskazuje kogoś innego; wątek liczy odpowiedzi (1159.4568ms)
+✔ SK5. po wysłaniu treść się nie zmienia, inna rzecz nie staje się wiadomością, a odłożona znika ze skrzynki (1029.2571ms)
+✔ SK6. zły adresat i złe wybory dostają 400 ze zdaniem, które mówi, jak trzeba (1073.9067ms)
+✔ SK7. kursor trzyma pytający: od=ostatni oddaje tylko nowsze, ile=1 podaje wiecej i dalej się stronicuje (1199.8707ms)
+✔ SK8. wiadomość leżąca tam, dokąd adresat nie ma wstępu, nie wychodzi mu, a kursor i tak ją mija (892.9309ms)
+✔ SK9. skrzynka odbudowana z dziennika jest taka sama jak liczona na bieżąco (1035.6716ms)
+✔ SK10. drzwi: bez klucza 401, z okna 403, z kluczem lista; nadawca nie wpisze się za kogoś innego (1022.5963ms)
+✔ SK11. koszt odpytania skrzynki nie rośnie ze spisem: te same trzy wiadomości przy 0 i przy 150 innych rzeczach czytają tyle samo wierszy (3202.7073ms)
+✔ SK12. przeczytana stoi w Miejscu i tylko u czytającego: znacznik stawia adresat, cudze i niewidoczne identyfikatory przechodzą bez śladu (910.5187ms)
+✔ SK13. najnowsze najpierw dla twarzy: ostatni to najnowszy akt, przed stronicuje w tył, a od ostatniego przychodzą tylko nowe (792.6052ms)
+✔ SK14. drzwi znacznika: bez klucza 401, z kluczem znacznik i pole przeczytana w skrzynce; odbudowa spisu znaczników nie kasuje (922.5085ms)
+✔ SK15. odpowiedź do świata w oknie: autor wiadomości, na którą się odpowiada, jest dobrym adresatem, choć uczestnikiem nie jest (907.1635ms)
+✔ SK16. wiadomość tylko do siebie dostaje 400 ze zdaniem, a do siebie i do kogoś jeszcze przechodzi (miara M1 drugiej linii) (801.6987ms)
+✔ SK17. odpowiedzi liczą się oczami czytającego i bez odłożonych (miara M2 drugiej linii) (1637.3791ms)
+✔ SK18. wiadomość nie czeka na przyjęcie: w obszarze, gdzie agent tylko proponuje, dostaje 403, a nikt nie dostaje wiadomości podpisanej cudzym imieniem (S113-A1) (1275.8846ms)
+✔ SK19. wiadomości się nie kopiuje: kopia omijała sprawdzenie adresatów (S113-A2) (1710.3419ms)
+✔ SK20. własne wiadomości do wszystkich nie zjadają okna liczby: pilna od agenta pod dziesięcioma ogłoszeniami właściciela jest widoczna (S113-B1) (1067.8285ms)
+✔ SK21. wiadomości do wszystkich w obszarze bez wstępu nie zatykają skrzynki agenta, a kursory nie zdradzają ich numerów aktów (S113-B2) (1316.8442ms)
+✔ SK22. wiadomość do mnie i do wszystkich przychodzi raz (dwa wiersze adresu, jedna wiadomość) (1625.3862ms)
+✔ SK23. odpowiedź na wiadomość z obszaru, którego piszący nie widzi, brzmi jak odpowiedź na wiadomość, której nie ma: wprost i z okna (regresja D113) (954.3518ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 27587.4403

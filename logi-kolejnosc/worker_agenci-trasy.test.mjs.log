@@ -1,0 +1,24 @@
+✔ AG1. opis dla programów: skąd klucz do /mcp i jak przebiega zgoda (RFC 9728, RFC 8414) (987.9391ms)
+✔ AG2. cała droga: prośba z kodem, zgoda kodem na telefonie, kod, klucz, wtyczka, ruch jako agent, odebranie (1127.3515ms)
+✔ AG3. odnowienie przechodzi do następnego pokolenia; starsze pokolenie zamyka wejście, także po zalewie odświeżeń (Z3) (1534.1747ms)
+✔ AG3b. dwa odświeżenia naraz tym samym kluczem to nie kradzież: drugie dostaje odmowę, wejście zostaje (U1) (1087.6887ms)
+✔ AG4. zgoda tylko przez kod z ekranu, dotknięcie wiąże się z jedną prośbą, a obcy nie dostaje niczego (Z1) (950.4345ms)
+✔ AG5. złe adresy powrotu odbijają się; błąd po sprawdzeniu adresu wraca do programu, a strona wie, czy to pętla (Z7) (1059.4386ms)
+✔ AG6. imię agenta zawsze z przedrostkiem agent- i nigdy cudze; Worker sprawdza to drugi raz (Z4) (3.5139ms)
+✔ AG7. wtyczka: zła wiadomość to błąd protokołu, nie wyjątek; GET i paczki odbija; za duże ciało 413 (840.8172ms)
+✔ AG8. obcy nie zapycha wejścia: rejestracja bez zapisu, tylko JSON, próg czekających próśb na adres (Z2) (946.302ms)
+✔ AG9. nieudany zapis niczego nie udaje: odebranie, które się nie zapisało, nie pokazuje się jako odebrane (Z6); nazwa bez znaków kierunku (Z8) (848.6072ms)
+✔ AG10. odebranie zamyka kanał na żywo agenta, a jedno imię ma najwyżej 8 połączeń (Z5) (840.0981ms)
+✔ AG11. obcy bez dotknięcia właściciela nie zapisuje nic; zapisy po dotknięciu liczą się w liczniku kosztu (Z9, R1) (1893.3294ms)
+✔ AG12. druga runda ataku: typ treści dokładnie, sufit próśb, IPv6 siecią /64, adres powrotu poza domem (R2, R3, R5) (1694.5252ms)
+✔ AG13. podróbka klucza odświeżenia z jawnej rodziny nie zamyka wejścia (R4); dwie zgody naraz dają różne imiona (R11) (1675.2296ms)
+✔ AG14. zgoda, której wejście się nie zapisało, mówi prawdę i nie zostawia działającego klucza (R7); obce klucze nie puchną w pamięci (R8); znaki tagów wycięte (R9); próg prób kodu (R10) (1055.2973ms)
+✔ AG-K. konektor Claude ocenia dom z pełnego adresu; okno dostaje sam host i flagę (rysa Neona i Muse, 17 XII 2026) (0.2361ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16879.7507

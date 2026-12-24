@@ -1,0 +1,14 @@
+✔ naKlikalnym: guzik w środku płótna tak, zwykła część karty nie, zdarzenie bez celu nie (1.3106ms)
+✔ klik lewym na guziku bez ruchu: ręka nic nie bierze, nic nie zaznacza i nie przechwytuje wskaźnika (klik zostaje guzikowi) (4.6633ms)
+✔ wciśnięcie na guziku i ruch za progiem: karta jedzie od miejsca wciśnięcia, o całą drogę ręki (3.2641ms)
+✔ środkowy przycisk nad guzikiem dalej przesuwa przestrzeń od razu (1.0768ms)
+✔ wciśnięcie na zwykłej części karty działa jak dotąd: ręka bierze od razu (0.5593ms)
+✔ dwuklik na guziku nie otwiera wnętrza rzeczy (3.6988ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 656.4739

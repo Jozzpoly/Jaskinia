@@ -1,0 +1,12 @@
+✔ słowo o ostatnim ruchu schodzi, gdy ręka idzie dalej, także do gry (2.1703ms)
+✔ dłuższe zdanie stoi, aż dało się je przeczytać (0.3209ms)
+✔ słowo o jego pracy: kliknięcia i gra go nie zabierają, krzyżyk tak, a sam schodzi ze swoim czasem (0.4136ms)
+✔ jeden głos naraz, ale słowo o pracy czeka nad nowym; dwa takie stoją razem, trzecie zabiera najstarsze (1.1266ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 116.2158

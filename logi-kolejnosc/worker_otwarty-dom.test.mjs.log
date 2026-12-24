@@ -1,0 +1,14 @@
+✔ OD1. gość bez klucza pod adresem właściciela czyta jako zwiedzający i nie dostaje żadnego klucza (2042.8824ms)
+✔ OD2. jawne tak, zakryte nie: gość widzi obszar główny, a nie widzi obszaru dla uczestników ani dla właściciela (1813.251ms)
+✔ OD3. gość niczego nie zmienia: ruch bez klucza dostaje odmowę i nic po nim nie zostaje (1964.9546ms)
+✔ OD4. klucze urządzeń właściciela zostają zakryte: obszaru Drzwi i poświadczeń gość nie widzi nawet z nazwy (1283.3547ms)
+✔ OD5. zasiew otwiera dom, którego nikt nie ruszał, a ustawienie zmienione ręką właściciela zostawia jako propozycję (2997.2611ms)
+✔ OD6. ręka właściciela: zakrycie i odsłonięcie obszaru to jego zwykły ruch, a agent niczego nie odsłoni (1170.4142ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11737.3486

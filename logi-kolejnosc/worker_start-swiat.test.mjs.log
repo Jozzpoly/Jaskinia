@@ -1,0 +1,21 @@
+✔ S1. projekt z faktu o repozytorium i z dzieła czyta się tak samo; adres bez https nie jest wejściem do grania (12.6632ms)
+✔ S2. świat: projekty, rodziny i gałęzie z listy rzeczy; miejsca tylko z podanego widoku, skala w granicach (38.2515ms)
+✔ S3. siatka domyślna: nic na siebie nie nachodzi, rodzina leży razem, a nowe commity niczego nie przestawiają (0.8111ms)
+✔ S4. stan stały: miejsce z ręki wygrywa z siatką i mówi, że jest z ręki; podpis rodziny zostaje nad jej rzeczami z siatki (2.0485ms)
+✔ S5. stan ciekły: wypełnia pole, mieści się w nim, ważniejszy projekt jest większy, a mnożnik z ręki go powiększa (1.2983ms)
+✔ S6. nadmuchanie z miejsca: rzecz położona ręką daleko na lewo zostaje przy lewej krawędzi stanu ciekłego (1.4733ms)
+✔ S7. przejście między stanami: końce są dokładne (powrót co do rachunku), środek leży pomiędzy (0.4096ms)
+✔ S8. krótkie imię gałęzi: ostatni człon bez daty; żywość: dzisiejsza 1, sprzed pół roku 0, bez daty brak (0.3876ms)
+✔ S9. gałęzie w działce projektu: wypełniają pole, świeższa jest większa (5.3071ms)
+✔ S10. trafienie i kolejność rysowania: mała rzecz leży na dużej i to ona jest trafiana (3.354ms)
+✔ S11. kamera: świat i ekran zamieniają się bez straty; przybliżenie trzyma punkt pod kursorem; kamera na prostokąt go mieści (0.3181ms)
+✔ S12. świat pod stroną projektu: gość z adresem pod stroną, ostatnio zmieniony; nie inny katalog, nie odłożony, nie kod, nie wyjście przez .. (0.3912ms)
+✔ S13. legenda życia: kamera kładzie prostokąt między paskiem a legendą; stopnie od dziś do pół roku, coraz mniej żywe (1.9632ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 350.1755

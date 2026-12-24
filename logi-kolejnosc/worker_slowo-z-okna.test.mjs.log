@@ -1,0 +1,21 @@
+✔ SO1. narzędzie agenta: słowo leży przy narzędziu i niesie kod, który wtedy działał, nie przy zaznaczonym projekcie (8.5479ms)
+✔ SO2. okno „Gra” i strona projektu: słowo przy tej grze, także gdy zaznaczony jest inny projekt albo okno jest przypięte (0.9389ms)
+✔ SO3. adres wklejony ręką: projekt, którego strona to jest (najdłuższy pasujący adres) (3.2398ms)
+✔ SO4. strona, której dom nie zna: słowo i tak dochodzi (przy zaznaczonym, a bez zaznaczenia przy Jaskini) i mówi gdzie leży (0.4308ms)
+✔ SO5. do domu, którego słowa czyta każdy gość, nie idą tokeny z adresu ani ścieżki z dysku (0.6622ms)
+✔ SO6. powitanie przed pierwszym load zostaje (0.6435ms)
+✔ SO7. przeładowanie przez powłokę (znamy moment): milcząca strona zapomina stare powitanie, także w ciągu 3 s (0.187ms)
+✔ SO8. przeładowanie przez powłokę: strona, która przedstawiła się po starcie nawigacji, a przed load, zachowuje nowe (0.1401ms)
+✔ SO9. przejście, którego moment nieznany (link w stronie): zostaje powitanie z ostatnich 3 s, starsze znika (0.1533ms)
+✔ SO10. klawisze wracają do gry po Esc (fokus na guziku otwierającym), ale nie wyrywamy ich spod świadomego kliknięcia (0.9358ms)
+✔ SO11. gra spoza domu ma wszystko, czego potrzebuje, poza jednym: nie podmieni całej karty Jaskini (atak z 16 XII 2026) (8.9269ms)
+✔ SO12. okno „Gra” z adresem /gosc/<kod> dostaje kontrakt gościa (guestForUrl), a Ctrl+. nadal przypina słowo do projektu (6.3835ms)
+✔ SO13. słowo pod grą pamięta, która wersja chodziła i jakie były nastawy, a rozmowa o projekcie zostaje jedna (0.6449ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 388.4201

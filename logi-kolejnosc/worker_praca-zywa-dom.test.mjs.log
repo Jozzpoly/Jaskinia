@@ -1,0 +1,17 @@
+✔ PDM1. zostawiam pracę, agent kładzie obok swoją wersję, a w moim oknie staje jego podpisany krok; cofnięcie zdejmuje tylko jego (25.8857ms)
+✔ PDM2. agent zaczął od dawnej wersji, a ja budowałem dalej: jego zmiana wchodzi obok mojej, a na tym samym miejscu zostaje moje i jest to powiedziane (34.8817ms)
+✔ PDM3. następna wersja tego samego agenta wnosi tylko to, co doszło, a żadna nie wchodzi drugi raz, także po odświeżeniu (11.5763ms)
+✔ PDM4. drugie urządzenie otwiera tę samą pracę z domu, a gdy dom milczy, nie zaczyna od czysta w ciszy (32.8301ms)
+✔ PDM5. co popsułoby narzędzie, nie wchodzi, a zgubiona odpowiedź domu nie robi drugiej wersji (20.5698ms)
+✔ PDM6. losowo: dwa urządzenia i dwóch agentów naraz; na końcu wszędzie stoi to samo, a zmiany na osobnych miejscach żadna nie ginie (1416.2534ms)
+✔ PDM7. strona znika, zanim dom odpowie: następna wysyła ten sam zapis jeszcze raz i niczego nie wbudowuje dwa razy (3.0801ms)
+✔ PDM8. nowa praca w tym samym oknie nie wraca do starej przez dom, a dawna wzięta z listy odzyskuje swoje miejsce w domu (11.3262ms)
+✔ PDM9. agent nie powiedział, od czego zaczął, albo podał wersję ze słowa, a przeczytał nowszą: moje późniejsze zmiany nie wracają jako jego (4.7151ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1881.4744

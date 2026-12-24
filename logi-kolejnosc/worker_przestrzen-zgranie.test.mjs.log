@@ -1,0 +1,16 @@
+[Z-a] miejsc z ręki w stanie: 5
+[Z-a] największa różnica ręka ↔ model po stanie: jedna 0.0e+0 px, wiele 0.0e+0 px, rozmiar 0.0e+0 px, ruch po rozmiarze 0.0e+0 px, grupuj 0.0e+0 px, grupa w ruchu 0.0e+0 px, rozgrupuj 0.0e+0 px
+✔ Z-a) akt silnika ręki → zAktuReki → stan.aktReki → stan.miejsca()/grupy() → ukladStaly: te same położenia, rozmiary i grupy co w silniku (do 1e-9 px) (148.6016ms)
+✔ Z-b) reguła z drzewami po przesunCiecie, zamien, wstawObok → stan.regula → wysyłka → odczyt w nowej karcie (JSON) → ukladCiekly bit w bit (39.5325ms)
+[Z-c] drzewo + linia: 4 zapisów (z kolizją), wynik poprawny; dwa drzewa: wygrało pierwsze urządzenie w całości
+✔ Z-c) dwa urządzenia: jedno zmienia drzewo (zamiana), drugie wagi (linia) → 409 → scal → drzewo całe z jednej strony, wagi z drugiej, układ wypełnia okno (76.9781ms)
+✔ Z-d) przeładowanie karty z niewysłanymi zmianami: po start() model dostaje to samo, co przed przeładowaniem (34.7496ms)
+✔ Z-e) runda 4 przez prawdziwy stan: rozmiar z ręki przeżywa zmianę danych, „rozmiar znów z miary” zdejmuje w/h, wiązanie „razem” i puszczenie przy t = 0,3 idą przez aktReki bez nowego kodu (43.7451ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 625.3383

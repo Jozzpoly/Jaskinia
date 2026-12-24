@@ -1,0 +1,17 @@
+✔ JD1. obserwator zapisuje w domu plik faktów tylko przy nowszym pliku, a dom składa z niego to samo, co twarz składała sama (858.9623ms)
+✔ JD2. dokument liczy się raz na chwilę domu, a zmiana w domu (nowy akt) daje nowy dokument (3492.7019ms)
+✔ JD3. trasa domu: gość bez klucza czyta dane Jaskini po obejściu obserwatora; przedtem 503 z powodem (1720.1783ms)
+✔ JD4. zlozWidok pomija rzeczy odłożone i bierze większą z dwóch liczb commitów, jak twarz (0.5714ms)
+✔ JD5. wywóz Miejsca nie niesie meta pochodnej (lustro pliku, stan liczenia): przeprowadzka nie łamie się na jej rozmiarze (1397.3069ms)
+✔ JD6. zły wpis w pliku (null w repos) odpada przy składaniu: trasa oddaje dokument, a nie wyjątek (1598.9773ms)
+✔ JD7. pola z GitHuba, które dom zna (lista API i GraphQL), idą z domu; potwierdzenie starsze niż 6 godzin i rzecz z samego pliku zostają plikiem (5.9888ms)
+✔ JD8. dom składa dokument z chwilami potwierdzeń GraphQL z meta obserwatora: wszystkie liczby PR z domu dają sumy PR z domu (1.5187ms)
+✔ JD9. lista otwartych PR, pierwszy PR i zgłoszenia z pamięci domu (A1 grupa 2): nie stoi już obok liczb z domu stara lista z pliku (1.5951ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9339.4061

@@ -1,0 +1,18 @@
+✔ WT1. zmiana wersji w tym samym oknie odkłada grę na bok i oddaje ją przy powrocie, tak samo jak zmiana projektu (6.8569ms)
+✔ WT2. okno, które poszło za zaznaczeniem do innego projektu, wraca z nim do wersji, w której był (3.1317ms)
+✔ WT3. wersja, której adres umarł, oddaje okno najnowszej, ale gra już uruchomiona zostaje pod ręką (2.1268ms)
+✔ WT4. rząd: najnowsza pierwsza, klik gra, dwa okienka i Shift stawiają obok, martwa jest przekreślona i nie ma czego kliknąć (17.087ms)
+✔ WT5. wersja, której strona się jeszcze buduje, stoi w rzędzie, ale nie da się w nią kliknąć, a najnowszą jest ta, w którą da się zagrać (3.6893ms)
+✔ WT6. kafel „Do zagrania”: świeża wersja mówi, że jest nowa i od kiedy, starsza podaje dzień, a projekt bez wersji nie mówi nic (18.0245ms)
+✔ WT7. nowa wersja, która przyszła, gdy strona stoi otwarta: jedno słowo, a klik gra ją obok otwartej gry; pierwsze wersje projektu i budująca się strona to nie nowina (2.2206ms)
+✔ WT8. „Zagraj” daje najnowszą wersję, która odpowiada, a wersja, która przyszła w trakcie gry, nie wyrywa jej z ręki (25.7651ms)
+✔ WT9. wybór zostaje wyborem: strona główna albo starsza wersja obok najnowszej, do następnego „Zagraj” (10.2926ms)
+✔ WT10. link od agenta: jeden klik stawia dwie wersje obok siebie, a drugi klik w ten sam link niczego nie mnoży (31.298ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1013.3601

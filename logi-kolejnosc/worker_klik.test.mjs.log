@@ -1,0 +1,13 @@
+✔ KL1. bez wciśniętego przycisku to, co przychodzi, staje od razu; pod ręką czeka, aż klik się wykona (3.8221ms)
+✔ KL2. dwuklik nie wpuszcza niczego w środek, a kolejność zostaje (0.8283ms)
+✔ KL3. dom nie czeka bez końca: długie przeciąganie, zgubione puszczenie, wyjście do innego programu i błąd po drodze (0.5995ms)
+✔ KL4. przez tę samą bramkę idą wszystkie trzy: świeże dane, stan z domu i zapis z innej karty (20.0977ms)
+✔ KL5. dom oddał to samo, co już stoi: nic się nie buduje od nowa, menu zostaje otwarte; inny stan staje jak dotąd (21.4161ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 401.2005

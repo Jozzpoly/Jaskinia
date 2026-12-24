@@ -1,0 +1,13 @@
+✔ MM1. dom i przeglądarka nazywają te same bajty tak samo, a kostka przesunięta o piksel (plik tej samej długości) to inny model i idzie do domu (88.5859ms)
+✔ MM2. z domu wraca najnowsza wersja, a stara nie wisi jako „nie ma jej tutaj”; co ma pliki obok albo jest za duże, zostaje i ma nazwę (6.4177ms)
+✔ MM3. dom, który milczy, to nie pusty dom: okno to mówi i pyta znowu; długi spis czyta się do końca (3.5565ms)
+✔ MM4. wysyłka: na widok, pod swoją nazwą, każda treść raz na godzinę, a przerwana w połowie mówi, ile weszło, i dalej idzie od tego miejsca (4.7562ms)
+✔ MM5. „weź wszystkie”: każdy wchodzi osobno, więc jeden, którego dom nie oddał, nie zabiera reszty; gdy nie oddaje żadnego, po pięciu koniec (4.438ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 402.5136

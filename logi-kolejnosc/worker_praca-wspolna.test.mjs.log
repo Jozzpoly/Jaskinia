@@ -1,0 +1,18 @@
+✔ PW1. trzy osoby, zegar i agent naraz, z opóźnieniami i zerwaniami: gdy sieć ucichnie, wszyscy mają ten sam stan i te same kroki co dom (5253.8027ms)
+✔ PW2. nic, co zrobiła ręka, nie ginie ani nie staje dwa razy: każdy dokłada swoje rzeczy, łącza się rwą, a dom raz pada przed zapisem (4616.0777ms)
+✔ PW3. dwie osoby ciągną naraz dwie różne rzeczy: dwa kroki, nie sto, a każda cofa swoje (45.2662ms)
+✔ PW4. oboje trzymają tę samą rzecz: stoi to, co ruszyła ostatnia ręka, u wszystkich to samo (1.0426ms)
+✔ PW5. bez sieci praca idzie dalej, przeżywa zamknięcie przeglądarki i wchodzi po powrocie na to, co inni zrobili w tym czasie (763.7136ms)
+✔ PW6. kto patrzy, ale nie może pisać, widzi zmiany innych na żywo, a swoje próby ma tylko u siebie (0.6909ms)
+✔ PW7. dużo ruchu nie dławi: tysiąc klocków, trzy osoby ciągną i zegar tyka, a ruch u drugiej osoby staje w ułamku milisekundy na sztukę (5056.0202ms)
+✔ PW8. strona odświeżana w środku pracy, z ruchem w drodze albo bez: żaden ruch nie ginie, żaden nie wchodzi dwa razy, a imiona kroków są różne (3150.6204ms)
+✔ PW9. historia pełna po brzegi: kroki odchodzą u wszystkich te same, także gdy sieć się rwie (6866.4706ms)
+✔ PW10. dwoje stoi dziesięć minut: poza pierwszym słowem o miejscu idzie tylko ping; kto wejdzie albo wróci, dostaje je jeszcze raz (2.9185ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25918.4831

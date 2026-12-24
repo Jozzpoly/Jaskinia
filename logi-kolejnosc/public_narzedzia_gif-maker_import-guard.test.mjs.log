@@ -1,0 +1,10 @@
+✔ a newer import invalidates results from an older import (1.5637ms)
+✔ invalid tokens are never current (19.4119ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 275.8804

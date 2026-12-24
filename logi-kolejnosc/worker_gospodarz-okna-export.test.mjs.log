@@ -1,0 +1,18 @@
+✔ announces export_file only as a host capability for a guest window (2.1017ms)
+✔ accepts a local GIF Blob and normalizes its filename before the callback (3.208ms)
+✔ rejects file export from a window that is not a registered guest (0.5645ms)
+✔ rejects empty blobs and files above the configured limit (7.0329ms)
+✔ rejects active extensions and active MIME types before accepting a Blob (0.4827ms)
+✔ ucina typ po średniku i odrzuca ogromne nazwy, zanim zaczną zajmować stronę (0.5312ms)
+✔ rejects malformed, missing, or empty filenames (6.8117ms)
+✔ returns a clear refusal when the owning Jaskinia face cannot accept the file (0.9968ms)
+✔ turns an exception in the owning face into a protocol refusal (1.2295ms)
+✔ ignores malformed messages and export requests without a request id (10.4759ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 418.2076

@@ -1,0 +1,19 @@
+✔ SD1. zapis rzadko: 20 zmian w 60 s daje jeden zapis po 25 s ciszy, a nie dwadzieścia (51.7825ms)
+✔ SD2. identyczna treść nie idzie (rev/par, zakładka i zaznaczenie się nie liczą); schowanie karty wysyła od razu z keepalive (3.8689ms)
+✔ SD3. jeden zapis w locie; zmiany w trakcie łączą się w jeden następny (13.1807ms)
+✔ SD4. 409: doczytanie, scalenie, zapis z nową wersją i NOWYM op; drugie urządzenie nie nadpisuje pierwszego (2.8413ms)
+✔ SD5. 409 bez końca: najwyżej dwa ponowienia, potem przerwa, bez pętli (7.0159ms)
+✔ SD6. 401, 403, 429, 503: bez pętli, przerwa rośnie, próba dopiero przy następnej zmianie; stan lokalny nietknięty (2.2645ms)
+✔ SD7. błąd sieci: ta sama treść idzie potem z TYM SAMYM op; dom rozpoznaje powtórkę (1.0203ms)
+✔ SD8. strażnik rozmiaru: stan ponad 60 KB nie idzie, strona mówi raz; za duże kopie idą bez kopii (3.1549ms)
+✔ SD9. start z rzeczą w domu: przyjmuje ją, pamięta id i wersję, nie odsyła tego samego (1.7292ms)
+✔ SD10. co wychodzi do domu, jest zapamiętane, zanim dom odpowie: odświeżona strona pozna w nim swój własny stan (1.1216ms)
+✔ SD11. kolejność pól nie jest zmianą: dwa urządzenia otwierane na zmianę nie nadpisują sobie nawzajem zapisu w domu (5.5841ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 543.2141

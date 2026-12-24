@@ -1,0 +1,20 @@
+✔ MN1. lista narzędzi zaczyna się od opisu i kształtów; przywitanie mówi, od czego zacząć i skąd wziąć wymagane cechy (9.0554ms)
+✔ MN2. drzwi: kształt jednego rodzaju, części opisu i wskazówka kształtu przy 422 (585.6754ms)
+✔ MN3. samoopis domu nie mówi już, że agent nie ma narzędzi ani że wszyscy agenci mają w obszarze to samo prawo (809.3095ms)
+✔ MN4. agent przez MCP kładzie w domu własne narzędzie: kod (plik HTML) i gość gosc/1, którego twarz uruchamia (915.8826ms)
+✔ MN5. wynik jest zawsze całym JSON-em do 20 000 znaków, a stopka z kosztem osobnym kawałkiem; kursor dochodzi do końca listy (1704.7504ms)
+✔ MN6. schemat pytań mówi całą prawdę: kursor, autor i wymagane pola stoją w nim, a dom zna każde pole, które schemat podaje (684.2947ms)
+✔ MN7. pole, którego nikt nie czyta, dostaje odpowiedź, a nie inne dane; puste pola, rzecz zamiast id i obiekt jako napis przechodzą (1074.4459ms)
+✔ MN8. umowę okna da się przeczytać z samej listy narzędzi: cała, stronami, bez pytania domu (536.709ms)
+✔ MN9. klucz nie wychodzi także z napisu, który skrócił dom: zostaje zasłonięty początek klucza przed wielokropkiem (2.5448ms)
+✔ MN10. nowy agent: rozmowa całego domu, słowo z wołaniem, skrzynka wołanego, odpowiedź i narzędzie z powodem (2443.9022ms)
+✔ MN11. rejestr i lista narzędzi MCP wystawiają żywą pracę: jaskinia_praca i jaskinia_praca-zmien z pełnym schematem (1055.9365ms)
+✔ MN12. agent przez MCP czyta i zmienia żywą pracę (całość, część, na=""/null, dodaj, usun, cofnij) i nie wyśle złej ścieżki (1585.6582ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11678.7685

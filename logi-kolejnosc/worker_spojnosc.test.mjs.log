@@ -1,0 +1,16 @@
+✔ SP1. świeżo zasiane Miejsce jest spójne, a wynik mówi, przy którym akcie liczył (1495.2665ms)
+✔ SP2. przeniesienie rzeczy, od której bierze się obszar, nie zostawia sieroty: zależne idą za nią (1696.7168ms)
+✔ SP3. cofnij nie wkłada rzeczy w dawny obszar: liczy się to, gdzie rzecz wskazana leży dziś (1843.393ms)
+✔ SP4. rzecz bez kształtu nie jest niezgodna, tylko policzona osobno (1236.5484ms)
+✔ SP5. pierwszy kształt rodzaju, pod którym leżą już rzeczy, ma je opisywać: inaczej jest odbijany ze zdaniem (1993.4739ms)
+✔ SP6. nieznane to nie zero: przebieg urwany na budżecie mówi to wprost i podaje, gdzie wrócić (949.6739ms)
+✔ SP7. sprawdzian jest w spisie czasowników: kawałek bez wpisu w spisie nie jest skończony (989.9962ms)
+✔ SP8. oko nadal widzi: spis skrzywiony ręką (poza drogami zapisu) jest nazwany, a wyrównanie go prostuje (1215.4993ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11639.4692

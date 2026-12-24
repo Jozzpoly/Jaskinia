@@ -1,0 +1,21 @@
+✔ NU1. przeglądarka, w której nikt nic nie ruszył, bierze jego układ z domu bez słowa i niczego mu nie nadpisuje (10.7028ms)
+✔ NU2. zakładka zamknięta na komputerze nie wraca z nowej przeglądarki, a jego własne i ich kolejność stoją jak w domu (1.7887ms)
+✔ NU3. coś przestawił jako gość, a w domu ma swój układ: stoi ten z domu, tamten jest zgłoszony do kopii (0.9343ms)
+✔ NU4. to, co stoi w domu, nie ustępuje nigdy, także układ ze znakiem „nikt nie ruszył”: filtr i szukanie znaku nie zdejmują (5.1418ms)
+✔ NU5. notatki i własne zakładki z tej przeglądarki nie giną przy pierwszym spotkaniu (0.6776ms)
+✔ NU6. dwie karty, które się już znają, scalają się jak dotąd: ruszone po obu stronach zostaje w tej karcie, a druga idzie do kopii (6.0354ms)
+✔ NU7. „nikt nie ruszył” mówi znak od założenia, a nie sam kształt; to, co okna dopisują same, znaku nie zdejmuje (0.6381ms)
+✔ NU9. układ startowy zamknięty na komputerze nie wraca z przeglądarki, w której gość go ruszył; jego wersja jest zgłoszona, więc „Wolę tamten” ją stawia (6.4251ms)
+✔ NU10. kopia przy pierwszym spotkaniu powstaje tylko wtedy, gdy coś stąd zginęłoby: nietknięta przeglądarka nie zajmuje miejsca w dziesięciu kopiach (6.0598ms)
+✔ NU11. gdy kopii jest za dużo, pierwsze odchodzą te robione samoczynnie; zrobiona ręką i sprzed usunięcia na zawsze zostaje (0.5762ms)
+✔ NU8. druga linia, 23 XII: jego treść nigdy nie ustępuje po cichu, po żadnej stronie (5.6574ms)
+✔ NU-U1. układ startowy sprzed 24 XII, którego nikt nie ruszył, staje się dzisiejszym i niesie ze sobą to, co pamiętały okna; dwa urządzenia dają to samo (5.5113ms)
+✔ NU-U2. układ z jego ręką zostaje: bez znaku, z notatką, z przypiętym oknem, z oknem luzem albo o innym kształcie (3.315ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 431.4193

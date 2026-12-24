@@ -1,0 +1,14 @@
+✔ spięte repo przechodzi i mówi 100% (317.7351ms)
+✔ dokument bez odnośnika do siebie jest zgłoszony jako sierota (248.1252ms)
+✔ odnośnik donikąd jest zgłoszony jako martwy (142.8518ms)
+✔ ścieżka do dokumentu z innego repozytorium ma być adresem (175.9019ms)
+✔ drzwi bez adresów sąsiadów nie przechodzą (129.4875ms)
+✔ odnośnik do katalogu żyje, ale nie udostępnia jego zawartości (110.6594ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1314.9989

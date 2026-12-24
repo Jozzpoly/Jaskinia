@@ -1,0 +1,26 @@
+✔ WA1. kopiuj: jednym gestem kopia z pochodzeniem; źródło nietknięte; ponowienie tego samego op nie robi drugiej kopii (1117.921ms)
+✔ WA2. domyslny na kopii: po jego zmianach i po tym, jak agenci zmienili domyślny, kopia wraca do DZISIEJSZEJ treści źródła, nazwa zostaje (1054.8781ms)
+✔ WA3. punkt zapisu: ciekawy układ zapisany jednym ruchem, po dalszym psuciu wraca jednym ruchem (981.3397ms)
+✔ WA4. granica publikacji: agent nie kopiuje do obszaru jawniejszego niż źródło; właściciel może, ale bez pochodzenia (1063.9496ms)
+✔ WA5. domyslny na kopii, która leży jawniej niż źródło: agent dostaje odmowę, właściciel wraca (1032.4616ms)
+✔ WA6. czego się nie kopiuje, rodzaj z kluczem tożsamości, sprawdzenie treści i odmowa bez śladu (946.8441ms)
+✔ WA7. pochodzenie oczami czytającego, także przez adres: kto nie widzi źródła, nie dostaje jego identyfikatora (1115.7197ms)
+✔ WA8. dwie pułapki na niego: kopia bez obszaru nie publikuje domyślnie, a źródło schowane po skopiowaniu nie wraca do jawnej kopii bez pytania (886.8336ms)
+✔ WA9. o pochodzenie pyta każdy odczyt rzeczy pod adresem, więc idzie po odniesieniu, a nie przez wszystkie pochodzenia w Miejscu (1291.9207ms)
+✔ WA10. pochodzenie kładzie tylko kopiuj: ręką nikt go nie położy ani nie przepnie, także właściciel, więc "wróć do domyślnego" nie przeniesie cudzej treści na obszar (B11c) (837.9045ms)
+✔ WA11. drugi zamek: pochodzenie, które nie urodziło się razem z kopią jednym ruchem kopiuj, nie daje znaku "nowsze" ani powrotu do źródła (901.999ms)
+✔ WA12. publikacja jest skutkiem, nie gestem: powrót do punktu, cofnięcie i cofnięcie gestu, po których coś zobaczy więcej osób, pytają właściciela o publikuj, a agentowi odmawiają (A2b) (925.0177ms)
+✔ WA13. odczyt źródła pod adresem kosztuje tyle samo przy 60 i 200 jego kopiach: "co na to wskazuje" ma górną granicę i nie pyta o każde odniesienie osobno (A6b) (3785.7749ms)
+✔ WA14. ponowienie to ten sam op i ta sama prośba: inne źródło, op z innego ruchu albo inny otwierający okno dają 409, nie cudzą kopię (uwagi A4e–A4g) (2778.1349ms)
+✔ WA15. kopia wartości pokrętła nie psuje jego nazwy: dopisek "(kopia)" i własna nazwa trafiają tylko w tytuł, który jest nazwą (uwaga A4h) (1176.8844ms)
+✔ WA16. warianty, których niezależny atak nie uruchomił: pochodzenia nie podrzuci się kształtowi ani cudzemu oknu, a okna i poświadczenia się nie kopiuje (1676.6849ms)
+✔ WA14. przyjęcie propozycji przechodzi przez granicę publikacji: propozycja, która wynosi rzecz do szerszego grona, pyta właściciela o publikuj, także gdy obszar otwarto dopiero po jej złożeniu (atak 6, F4a i F4b) (1078.0555ms)
+✔ WA15. "co na to wskazuje" liczy granicę po okularach czytającego: ukryte kopie nie stawiają znacznika i nie wypychają widocznych (atak 6, F3) (2080.345ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25033.7197

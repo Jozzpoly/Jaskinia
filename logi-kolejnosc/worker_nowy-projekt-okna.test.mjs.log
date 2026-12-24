@@ -1,0 +1,14 @@
+✔ NO1. okno „Gra” projektu otwiera jego wspólny świat, a „Nowa praca w tym oknie” zostaje nowa, także po odświeżeniu (5.3262ms)
+✔ NO2. dwa projekty z tą samą grą mają w jednym oknie każdy swój świat, a projekt, który prowadzi już gdzie indziej, prowadzi tam też otwarte okno (3.271ms)
+✔ NO6. narzędzie, które tylko czyta cudze sceny, otwarte samym linkiem staje na najnowszej z nich; „Nowa praca” daje pustą, a narzędzie z własnymi pracami zaczyna nową (7.9615ms)
+✔ NO3. „Zmień” nie rusza „Zagraj”, dopóki on tego nie wybierze, także gdy spis światów nie przyszedł (9.9221ms)
+✔ NO4. wybór ze szkicu wraca taki, jaki był: inny świat i „jeszcze nic”, także zanim przyjdzie spis i gdy świata już w nim nie ma (5.8966ms)
+✔ NO5. stan, który dom potwierdził, przestaje być „wysłany bez odpowiedzi”: przywrócony w domu dawny układ jest zmianą, a nie własnym echem (1.5309ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 157.1481

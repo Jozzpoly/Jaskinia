@@ -1,0 +1,11 @@
+✔ czeka.json parsuje się i każdy wpis mówi, dlaczego to on i co będzie, jeśli nic nie zrobi (5.8375ms)
+✔ pasek naprawdę czyta ten plik, a nie tylko go ma w repo (5.0764ms)
+✔ sito łapie to, po co jest (próby na kopiach w pamięci) (3.9565ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 334.0215

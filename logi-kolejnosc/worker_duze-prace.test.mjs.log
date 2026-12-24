@@ -1,0 +1,17 @@
+✔ DP1. duża praca (>64 KB) wchodzi przez stan_zapis, ma link stan_bajty i działa w /rzecz/<id>/<część> (92.5332ms)
+✔ DP2. PokojPracy zapisuje wersje pracy >64 KB w historii domu, przeżywa zimny start i schodzi z powrotem pod 64 KB (258.7548ms)
+✔ DP3. praca razem: true w głównym obszarze (>64 KB): agent buduje krokami i zapisuje wersję w domu pod własnym imieniem, ale jej nie przemianuje ani nie wyzeruje (139.1845ms)
+✔ DP4. historia, cofanie i kopia dużej pracy (z, z_wersji): cofnięcie w domu i kopia agenta wchodzą do otwartego pokoju (218.4916ms)
+✔ DP5. bezpieczeństwo i granice: zamknięty obszar, kradzież hasha, tajna historia po przeniesieniu i śmieci w stan_zapis (242.631ms)
+✔ DP6. spis prac nie wysyła całych stanów bez pola=, a jawne pola=...,cechy.stan i /rzecz oddają stan normalnie (34.0689ms)
+✔ DP7. praca ze stanem będącym listą (mała wprost i duża w stan_zapis) otwiera się w całości i zapisuje zmiany (druga linia B5/B7) (81.0299ms)
+✔ DP8. po odmowie domu pusty pokój rośnie z odstępem budzika do godziny (także po uśpieniu), a po duza/odlozona czeka na ruch ręki (B2) (37.058ms)
+✔ DP9. osobna pula stanów (pula=stan), ochrona przed plikami binarnymi, cisza 2 min dla >256 KB i jawny punkt_blad (druga linia Fable’a, B1) (385.9589ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5402.3213

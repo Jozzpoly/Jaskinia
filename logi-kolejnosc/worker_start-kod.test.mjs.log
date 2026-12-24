@@ -1,0 +1,13 @@
+✔ KS1. relacja w obszarze projektu daje „Zagraj” ze światem z kodem; dawny adres zostaje pod „strona”, zawsze w oknie (3.2938ms)
+✔ KS2. relacja agenta z obszaru „Nowe” przy projekcie właściciela nie podmienia „Zagraj” (bezpiecznik 1) (0.6333ms)
+✔ KS3. relacja z innego obszaru liczy się tylko wtedy, gdy położył ją i ostatnio zmienił właściciel (0.8165ms)
+✔ KS4. odłożone, zła cecha kod, inne „jaka”, brakujący gość albo projekt: nic się nie zmienia (1.0199ms)
+✔ KS5. kilka zaufanych relacji: wygrywa ostatnio zmieniona; projekt bez adresu dostaje „Zagraj”, a „strona” zostaje pusta (0.2462ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 338.5497

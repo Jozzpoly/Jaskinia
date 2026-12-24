@@ -1,0 +1,16 @@
+✔ MD1. .bbmodel prosto z zapisu: 16 pikseli to metr, obrót wokół własnego punktu, schowane nie wchodzi, a kostki o jednym materiale to jedno rysowanie (17.8106ms)
+✔ MD2. półka: z pliku daje się wybrać część po nazwie, a grupa z trzema grupami w środku oddaje swoje dzieci i siebie (12.5934ms)
+✔ MD3. .gltf i .obj wchodzą tą samą drogą, brakujący obrazek ma nazwę, a cudzy plik mówi, że nie jest modelem (71.9115ms)
+✔ MD4. narzędzie dostaje czytnik z mapy razem z tym, czego on sam potrzebuje; czytnik Blockbencha jest jeden, ten z okna „Materiały” (7.8619ms)
+✔ MD5. model ze szkieletem: domyślnie zwykła bryła w miejscu, w którym stawiają ją kości; z kosci: true gra rusza każdą po nazwie, a gniazda mówią, gdzie co jest (7.976ms)
+✔ MD6. złączone bryły trzymają kolory wierzchołków, a część odbita lustrem dalej patrzy na zewnątrz (9.1282ms)
+✔ MD7. część z kośćmi stoi tam i ma tę wielkość, co bez nich, choć jej kość i skala rodzica leżą poza nią; w kopii jest tylko ona (7.1033ms)
+✔ MD8. dwa auta z jednego pliku: przemalowanie jednego nie przemalowuje drugiego, a ostre i gładkie obrazki nie wchodzą sobie w drogę (23.3497ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6419.1055

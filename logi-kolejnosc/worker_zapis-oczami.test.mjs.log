@@ -1,0 +1,22 @@
+✔ ZO1. klucz rzeczy z zamkniętego obszaru: odmowa bez identyfikatora i bez wersji, a tajnej rzeczy nie da się nadpisać na ślepo (743.5616ms)
+✔ ZO2. klucz rzeczy, którą piszący widzi, działa jak dotąd: odmowa mówi, która to rzecz i jaką ma wersję (1687.424ms)
+✔ ZO3. odniesienie do rzeczy, której piszący nie widzi, odbija się tak samo jak odniesienie do rzeczy, której nie ma (1004.8082ms)
+✔ ZO4. odniesienie, które stało w rzeczy wcześniej, zostaje: agent może zmienić rzecz, którą właściciel przypiął do czegoś zamkniętego (1205.0072ms)
+✔ ZO5. ruch na rzeczy z zamkniętego obszaru po identyfikatorze: każda droga mówi to samo co dla rzeczy, której nie ma (614.17ms)
+✔ ZO6. cofnięcie jawnej rzeczy do wersji, która leżała w zamkniętym obszarze: taka wersja dla piszącego nie istnieje (648.9188ms)
+✔ ZO7. zamknięty obszar jako cel: położenie w nim i przeniesienie do niego brzmią jak obszar, którego nie ma (825.8463ms)
+✔ ZO8. rzecz, która z natury leży z inną (położenie w widoku): widok z zamkniętego obszaru brzmi jak widok, którego nie ma, także gdy położenie już jest (749.2947ms)
+✔ ZO9. propozycja w obszarze, który zamknięto po jej zgłoszeniu: obcy uczestnik słyszy "nie ma", autor może ją wycofać (1361.7065ms)
+✔ ZO10. właściciel widzi wszystko, więc jego zapis działa jak dotąd; automat środowiska też pyta o istnienie wprost (563.9708ms)
+✔ ZO11. narzędzie w oknie właściciela pisze oczami narzędzia, nie właściciela: tajnej rzeczy nie dotknie i się o niej nie dowie (642.357ms)
+✔ ZO12. okno z gościem, którego otwierający nie widzi, nie pisze i brzmi jak gość, którego nie ma (466.945ms)
+✔ ZO13. przez drzwi: dwie próby z ataku drugiej linii (klucz i odniesienie) nie mówią już nic o zamkniętym obszarze (514.8809ms)
+✔ ZO14. ponowienie czynności nie jest drogą obok: uczestnik z odebranym wstępem słyszy brak prawa, a cudze ponowienie przez to samo okno nie dostaje uchwytu schowanej rzeczy (500.7685ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11783.4478

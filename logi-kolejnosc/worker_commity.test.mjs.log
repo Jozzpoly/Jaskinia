@@ -1,0 +1,20 @@
+✔ CM1. gałęzie i tagi, każdy commit raz; scalenie, współautorzy z treści, strefa autora; potem tylko głowy, a nowy commit to jedna strona (108.0564ms)
+✔ CM2. długa historia przy małym limicie zapytań: spacer czeka w stanie domu na następne koło; zanim skończy, twarz bierze plik (38.1783ms)
+✔ CM3. agreguj liczy jak collect_git.py: dzień i dzień tygodnia z czasu autora w UTC, remisy na korzyść nowszego (0.5101ms)
+✔ CM4. współautorzy jak git: ostatni akapit z samych przypisów, # pomijane, dopisek cherry-pick (3.5383ms)
+✔ CM5. bez tokenu nic nie pyta; odmowa GraphQL zostawia stan i daje lukę bez tokenu w treści (0.6626ms)
+✔ CM6. dokument twarzy: liczby domu zastępują plik, sumy całości liczą się od nowa, chwila danych to czas liczenia domu (16.6459ms)
+✔ CM7 (A2). głowa domyślnej przesuwa się w trakcie pierwszego przeliczenia: dom kończy z dokładną liczbą, a gotowy jest dopiero po dojściu do początku (87.5585ms)
+✔ CM8 (A3b). błąd jednego spaceru w trakcie pierwszego przeliczenia: pełny spacer zaczyna od bieżącej głowy, liczba dokładna (59.2119ms)
+✔ CM9 (A1). scalenie przynosi starszą historię, której żadna gałąź nie wskazywała: spacer idzie, dopóki brakuje rodziców (31.6233ms)
+✔ CM10 (A4). tag wskazujący inny tag: commit spoza gałęzi liczy się jak w git (2.0779ms)
+✔ CM11 (B1). wyjątek przy zapisie stanu nie wychodzi z koła: luka, a obejście idzie dalej (1.8958ms)
+✔ CM12. stan bez pełnego spaceru i bez znacznika końca (np. zły wpis odrzucony przy odczycie): koło zakłada pełny spacer od nowa (2.5018ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 687.3863

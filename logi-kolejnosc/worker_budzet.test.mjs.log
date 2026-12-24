@@ -1,0 +1,16 @@
+✔ B1. licznik dolicza wiersze każdego zapytania, także te, które baza policzyła dopiero po odczytaniu wyniku (3.0176ms)
+✔ B2. licznik bez liczb od bazy (sprawdziany w Node) stoi na zerze i niczego nie psuje (0.4151ms)
+✔ B3. suma doby: zapisuje się po żądaniu, które coś zapisało; samo czytanie jej nie rusza; limit i nowa doba (3.0051ms)
+✔ B4. Miejsce z limitem: po jego wyczerpaniu ruch dostaje 429 ze zdaniem dlaczego, czytanie działa, każda odpowiedź niesie koszt (2640.5405ms)
+✔ B5. obserwator chodzi tylko pod adresami z listy: gdzie indziej nie ustawia alarmu, alarm gaśnie, a ręczne drzwi mówią 503 (4901.6445ms)
+✔ B5. Miejsce, które zjadło znaczną część puli CAŁEGO konta, mówi to samo z siebie (0.6414ms)
+✔ B6. obserwator ma w dobowym limicie swój udział: po nim nie zaczyna koła, a ręka właściciela pisze dalej (1446.6381ms)
+✔ B7. opis budżetu niesie rozmiar bazy i sufity planu; zdanie mówi, ile z sufitu zajęte; bez rozmiaru zdania nie ma (2.0704ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9328.0294

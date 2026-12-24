@@ -1,0 +1,11 @@
+✔ E1. każda zasiana zdolność mówi swój etap, a etapy są cztery i w stałej kolejności (949.8316ms)
+✔ E2. tekst pod adresem pokazuje stan budowy etapami, z liczbami, które sumują się do całości (1305.2676ms)
+✔ E3. zdolność dołożona ręką bez etapu albo z nieznanym etapem liczy się do gruntu, zamiast znikać (992.6975ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3497.407

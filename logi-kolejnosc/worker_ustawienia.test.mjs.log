@@ -1,0 +1,36 @@
+✔ U1. pierwsze pokrętła są rzeczami z jednej tablicy, a ich tożsamość jest nazwą: ta sama deklaracja dołożona ręką trafia w tę samą rzecz (1144.704ms)
+✔ U2. zmiana wyglądu jest zapisem: ma autora, kolejne wersje, cofnięcie i powrót do wartości domyślnej (937.2001ms)
+✔ U3. wartość musi pasować do deklaracji: zły typ i twarda klamra odbijają się ze zdaniem, zakres suwaka nie jest granicą (1090.7599ms)
+✔ U4. prawo do strojenia jest prawem obszaru: w szkicu agent stroi sam, całe Miejsce może tylko zaproponować (1030.9928ms)
+✔ U5. wartości nie da się położyć gdzie indziej niż w jej zasięgu: agent nie zmieni wyglądu Miejsca z obszaru, w którym prowadzi (939.2662ms)
+✔ U6. zestaw to motyw albo preset: włączony w zasięgu daje wartości, późniejszy wygrywa, wartość wprost wygrywa z każdym, zmiana zestawu dociera od razu (1062.0752ms)
+✔ U7. profil to nakładka: wartości przypięte do profilu obowiązują tylko twarz, która go poda (882.3968ms)
+✔ U8. ustawienia nie są drogą obok widoczności: zasięg, wartość i pokrętło z zamkniętego obszaru nie istnieją dla tego, kto go nie widzi (1069.2487ms)
+✔ U9. nowe pokrętło dokłada każdy, bez wydania kodu; zła deklaracja odbija się ze zdaniem; zepsuta wartość nie dochodzi do twarzy (825.5384ms)
+✔ U10. zasięg się przenosi: wartość idzie za rzeczą, do której jest przypięta, a wnętrze obszaru zostaje w nim; spis jest spójny (949.5462ms)
+✔ U11. przez drzwi: jedno żądanie daje twarzy wszystkie wartości, a strona tekstowa mówi agentowi, co da się stroić i jak (895.5096ms)
+✔ U12. ustawienie wartości po jej odłożeniu znowu działa; umowa okna i przykładowi goście znają wiadomość z wyglądem (826.9709ms)
+✔ U13. zestaw podlega prawu każdego zasięgu, w którym jest włączony: agent nie zmieni wyglądu Miejsca, kując albo odkładając zestaw, który leży tam, gdzie prowadzi (1451.3083ms)
+✔ U14. obszar z natury liczy się po całym łańcuchu: po odbudowie spisu nic z zamkniętego obszaru nie zostaje w głównym, spójność widzi każde ogniwo, a zasięgiem wartości nie jest inne ustawienie (1601.1548ms)
+✔ U15. nazwy pokrętła nie da się zająć z góry: zasiew bierze rzecz założoną pod kluczem ziarna przez kogoś innego niż właściciel, a twarz nie rysuje wartością w złym typie (1644.8397ms)
+✔ U16. następne pokolenie rodzaju nie jest furtką: kształt rodzaju środowiska i kształt, który zmienia leżenie, układ albo klucz względem pokolenia już opisanego, ustala właściciel (1237.2731ms)
+✔ U17. za długi napis mówi, że jest za długi, a nie że nie jest napisem (0.9768ms)
+✔ U18. koszt liczenia dla twarzy nie rośnie z tym, co ktoś dołożył obok: twarz pyta po nazwach, a środowisko czyta tylko te pokrętła i zasięgi na drodze (3974.8264ms)
+✔ U19. wartość pochodna: rola idzie za barwą bazową, więc nowa rola dołożona po motywie go nie rozjeżdża; koła i złe typy nie przechodzą (1220.142ms)
+✔ U20. typy po ataku linii wyglądu: sprężyna w parametrach ręki, rampa z przestrzenią barw, pole dotyczy; twarz zna krój, cień i sprężynę (0.8444ms)
+✔ U21. propozycja włączenia zestawu pamięta jego wersję: gdy zestaw zmieni się przed przyjęciem, przyjęcie odmawia i mówi, co się zmieniło (793.0664ms)
+✔ U22. granica liczby pokręteł mówi zdaniem i nie dotyka istniejących; zestaw z jedną paletą jest nazwany w uwagach i na stronie tekstowej (1282.2732ms)
+✔ U23. podgląd w trakcie kręcenia: wartość tymczasowa bez zapisu, także między kartami tego samego adresu; twarz uczy się nowej roli z deklaracji (173.2345ms)
+✔ U24. odwołanie nie jest drogą obok prawa: wartość dla całego Miejsca nie idzie za pokrętłem, które agent zmienia sam tam, gdzie leży (1095.0171ms)
+✔ U25. pełne liczenie czyta wartości tylko z zasięgów na drodze: wartości w cudzych widokach nie podnoszą kosztu panelu (2703.1172ms)
+✔ U26. świat czyta swoje pokrętła dla własnej rzeczy gościa: pytanie po nazwach niesie deklaracje tylko tych pokręteł, a wartość w zasięgu gościa nie zmienia Miejsca (4964.3079ms)
+✔ U27. nakładka, której czytający nie widzi, mówi w pominiete, a nie znika po cichu (warunek A/B, 21 XI 2026) (1821.3095ms)
+✔ U28. nakładka mówi na każdej drodze: wprost, po nazwach (tą czyta okno świata), na stronie tekstowej; zły kształt i piąta też (druga linia Opusa czatu na 86, 21 XI 2026) (1026.7203ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 36955.6937

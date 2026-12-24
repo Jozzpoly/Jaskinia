@@ -1,0 +1,16 @@
+✔ BI1. każda nazwa prowadzi do pliku, który jest, a w pliku jest to, co mówi nazwa (125.6551ms)
+✔ BI2. mapę importu dostaje tylko narzędzie, które bierze bibliotekę, i tylko z tym, co bierze; reszta ani bajtu (48.8035ms)
+✔ BI3. piaskownica: skrypt tylko z wymienionych plików, żadnego folderu, gwiazdki ani adresu poza domem; reszta zamknięta jak była (1.0635ms)
+✔ BI4. mapa stoi przed pierwszym modułem i przed klockami, a strona wychodzi z nagłówkiem na własny adres (1.7653ms)
+✔ BI5. okno bierze tylko bajty pliku, który widzi i narzędzie, i ten, kto je otworzył (1034.1471ms)
+✔ BI6. przykład świata z umowy jest cały w umowie, składa się i woła tylko to, co biblioteki mają (147.4723ms)
+✔ BI7. narzędzie otwiera drugie okno na swoją scenę tylko zaraz po kliknięciu w nim samym, tylko na swoją pracę i z własnym spojrzeniem; nowa wersja mówi o sobie tyle co stara (14.9821ms)
+✔ BI8. plik upuszczony na okno zostaje w domu tylko po „tak” właściciela, tam, gdzie leży praca, a pytanie mówi, kto go zobaczy; gość, odmowa i dom, który nie wie, gdzie leży praca, niczego nie wysyłają (247.6276ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1924.1051

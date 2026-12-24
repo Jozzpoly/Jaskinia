@@ -1,0 +1,30 @@
+✔ SD1. kształt siedlisko/1 jest zasiany i jest kształtem rdzenia (zmienia go tylko właściciel) (889.1618ms)
+✔ SD2. zapis i odczyt siedliska: mały stan JSON wprost w rzeczy, duży powyżej 64 KB odrzucony ze wskazaniem na plik/1 (579.4091ms)
+✔ SD3. strażnik monotoniczności akt_swiata: uśpiona karta z mniejszym akt_swiata dostaje 409, a cofnij i wroc-do-punktu działają (800.382ms)
+✔ SD4. fork siedliska o 180 stopni (co: kopiuj): kopia niesie pochodzenie/1, można ją zmieniać osobno i wrócić do źródła (co: domyslny) (936.4095ms)
+✔ SD5. ruch z okna (okno/3) i cecha gospodarze: świat zapisuje siedlisko w Nowe, a w zamkniętym obszarze działa granica (1426.2747ms)
+✔ SD6. most siedliska: dławik budżetu zapisów (60s -> 120s -> 300s), natychmiastowy przekaz między oknami i spłukanie przy zamknięciu okna (3.3624ms)
+✔ SD7. dwie karty, w każdej okno o tym samym numerze (strona numeruje okna od okno-1 w każdej karcie): zdarzenie i stan dochodzą do bliźniaka, bez echa do nadawcy (0.8159ms)
+✔ SD8. zapis odroczony przez dławik kończy się wiadomością state_saved: świat dowiaduje się, że drzwi odmówiły albo że stan wszedł (3.4598ms)
+✔ SD9. sieć pada przy zapisie: odpowiedź {ok: false} zamiast wyjątku, a nieudana próba nie zjada odstępu dławika (0.4968ms)
+✔ SD10. siedlisko z licznikiem akt_swiata nie przyjmuje zwykłego zapisu bez licznika: stary stan nie zdejmie strażnika (597.1168ms)
+✔ SD11. granica stanu i zdarzenia liczy bajty JSON, nie znaki: 65 000 znaków spoza alfabetu łacińskiego (195 KB) nie wchodzi jako 64 KB (1217.6092ms)
+✔ SD12. siedlisko należy do jednego świata: obcy świat nie pisze do okna innego świata ani do jego siedliska (618.2825ms)
+✔ SD13. siedlisko nie zmienia rodzaju zwykłym położeniem: strażnika licznika nie da się obejść przez inny rodzaj i z powrotem (1098.0845ms)
+✔ SD14. odroczony zapis: inne okno dostaje load_state raz (przy odroczeniu), a po zapisie samą wersję (11.8868ms)
+✔ SD15. pilny zapis, który nie wszedł, nie gubi stanu czekającego na dławik: ten wraca do kolejki, a świat poznaje jego los (3.0542ms)
+✔ SD16. zapisy jednego okna idą po kolei: spłukanie w trakcie zapisu z timera czeka na jego wersję i najnowszy stan wchodzi (6.8532ms)
+✔ SD17. stan i zdarzenie idą dalej jako JSON: Map albo bufor nie przenoszą megabajtów pod granicą 64 KB (0.6473ms)
+✔ SD18. zapis, który nie wraca z drzwi, nie blokuje okna na zawsze: następny rusza najpóźniej po 15 s (5.8054ms)
+✔ SD19. stan, który wrócił do kolejki po nieudanym zapisie pilnym, nie nadpisuje nowszego zapisu, który potem wszedł (12.6318ms)
+✔ SD20. okno świata nie rusza cudzego siedliska żadnym ruchem: odłożenie, cofnięcie i przywrócenie dostają 403 (2129.0443ms)
+✔ SD21. pierwszy zapis wraca z drzwi po 20 s: następny czeka na niego i nie zakłada drugiego siedliska (1.2105ms)
+✔ SD-kopia. kopia pracy sama mówi, czyja to wersja i od której wyrosła; z nowym stanem nie zostaje obraz ani zapiski dawnego, a kopia cudzej wersji idzie do tej samej pracy (1277.9109ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11756.8204

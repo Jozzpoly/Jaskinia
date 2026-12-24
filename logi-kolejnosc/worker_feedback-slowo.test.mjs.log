@@ -1,0 +1,10 @@
+✔ FS1. adres przyrządu w słowie traci zapytanie i skrót (token z adresu nie staje się jawny w domu) (9.2759ms)
+✔ FS2. oko słowa bierze adres przyrządu tylko przez adresBezSekretow (także wynik liveAdres) (0.4487ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 214.7117

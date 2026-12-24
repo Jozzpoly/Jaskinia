@@ -19561,7 +19561,7 @@ function zywaWariantCtx(c) {
    It knows nothing about cars: a tool that says umie: ['play', 'record'] has it for nothing, and only what the tool itself named is compared. */
 /* <przejazd> */
 const JAZDY = new Map(); // the group of windows under one hand (or one window) -> the ride that goes on there
-const JAZDA_OST = new Map(); // the tool -> the last thing he really drove in it
+const JAZDA_OST = new Map(); // the work, and the tool -> the last thing he really drove in it
 let jazdaNr = 0;
 const jazdaUmie = e => !!e && !!e.hello && arr(e.hello.umie).includes('play') && arr(e.hello.umie).includes('record');
 const jazdaKlucz = id => (L.wins[id] && L.wins[id].st && L.wins[id].st.razem) || id;
@@ -19616,10 +19616,31 @@ function jazdaGraj(id, program, { kolko = false } = {}) {
   if (typeof wejscieMow === 'function') wejscieMow(); jazdaRysuj(J); return J;
 }
 const jazdaWersja = e => { const p = ZYWE.get(e.zywa); return p ? p.w : 0; };
+/* What he drove outlives the page (24 Dec: a reload took the ride, and „Powtórz” drove the ready-made one instead of his). The tape alone is kept, in this
+   browser: the same tape on the same values drives the same ride. First the ride of this very work, then the last one in the tool: a work he has not
+   driven yet drives what the one beside it did. Few and short, for the layouts and their copies live in the same memory */
+const KEY_JAZDY = 'jaskinia:przejazdy', JAZD_ILE = 8, JAZDA_ZNAKOW = 80000, JAZD_ZNAKOW = 200000;
+const jazdaKlucz1 = e => { const q = ZYWE.get(e.zywa) || {}, id = (q.dom || q.zrodlo || {}).id || e.zywa; return id ? jazdaNarz(e) + '|' + id : jazdaNarz(e); }; // the work of the house, when it stands there: the key of this browser is a new one in every card
+function jazdaZapisane() { try { const l = JSON.parse(lsGet(KEY_JAZDY) || '[]'); return arr(l).filter(x => Array.isArray(x) && typeof x[0] === 'string' && x[1]); } catch { return []; } }
+function jazdaZapamietaj(e, p) {
+  const k = jazdaKlucz1(e); JAZDA_OST.set(k, p); JAZDA_OST.set(jazdaNarz(e), p);
+  const s = JSON.stringify(p), byly = jazdaZapisane(); if (s.length > JAZDA_ZNAKOW || (byly[0] && byly[0][0] === k && JSON.stringify(byly[0][1]) === s)) return;
+  let ile = 0; const l = [[k, p], ...byly.filter(x => x[0] !== k)].slice(0, JAZD_ILE).filter(x => (ile += JSON.stringify(x).length) <= JAZD_ZNAKOW); lsSet(KEY_JAZDY, JSON.stringify(l));
+}
+function jazdaOstatnia(e) {
+  const k = jazdaKlucz1(e), n = jazdaNarz(e), l = jazdaZapisane(), dobra = x => { const p = x ? jazdaProgram(x[1]) : null; return p && jazdaPrawdziwa(p) ? p : null; };
+  return JAZDA_OST.get(k) || dobra(l.find(x => x[0] === k)) || JAZDA_OST.get(n) || dobra(l.find(x => x[0] === n || x[0].startsWith(n + '|')));
+}
+/* the tool under his hand is asked quietly, every few seconds, what he has driven since the start: a page that goes away does not wait for an answer */
+const JAZDA_PYTAM_MS = 5000;
+function jazdaCicho() {
+  const id = [L && L.focus, L && L.max, L && L.focus && czyjBok(L.focus)].find(x => x && jazdaUmie(LIVE.get(x))), e = id && LIVE.get(id);
+  if (!e || document.hidden || e.jazdaPyta || jazdaTu(id)) return false; liveTalk(e, { type: 'record', id: 'cicho' }); return true;
+}
 /* a tool answers: a run that ended, or what was driven there (asked for, or handed over by itself because he starts anew) */
 function jazdaSlyszy(e, d) {
   if (d.type === 'recorded') {
-    const p = d.ok === true ? jazdaProgram(d.program) : null; if (p && jazdaPrawdziwa(p)) JAZDA_OST.set(jazdaNarz(e), jazdaPrzytnij(p));
+    const p = d.ok === true ? jazdaProgram(d.program) : null; if (p && jazdaPrawdziwa(p)) jazdaZapamietaj(e, jazdaPrzytnij(p));
     const f = e.jazdaPyta; if (f && d.id === f.id) { e.jazdaPyta = null; f.dalej(); } return;
   }
   const J = [...JAZDY.values()].find(x => d.id === 'jazda-' + x.nr); if (!J || !J.czeka.delete(e.id)) return;
@@ -19640,7 +19661,7 @@ function jazdaStop(id) {
 function jazdaPowtorz(id, o = {}) {
   const ids = jazdaOkna(id), e = LIVE.get(ids.includes(id) ? id : ids[0]); if (!e) return; const nr = 'nagranie-' + ++jazdaNr;
   const dalej = () => {
-    clearTimeout(zegar); const p = JAZDA_OST.get(jazdaNarz(e)); if (p) { jazdaGraj(id, p, o); return; }
+    clearTimeout(zegar); const p = jazdaOstatnia(e); if (p) { jazdaGraj(id, p, o); return; }
     const g = jazdaGotowe(id)[0]; if (g) { jazdaGraj(id, g, o); jtoast(t('Jeszcze nic tu nie przejechałeś, więc jedzie próba: {0}. Pojedź sam i naciśnij znowu.', t(g.nazwa))); } else jtoast(t('Zrób coś od startu i naciśnij znowu: pojedzie to samo.'));
   };
   const zegar = setTimeout(() => { if (e.jazdaPyta && e.jazdaPyta.id === nr) { e.jazdaPyta = null; dalej(); } }, 1500);
@@ -19686,6 +19707,7 @@ function jazdaRoznice(a, b, ile = 3, praca = null) {
   const m = v => (typeof v === 'number' ? jazdaIle(v, '', 3) : v === undefined ? '–' : String(v)); return l.slice(0, ile).map(k => lstr(k, 34) + ' ' + m(x[k]) + ' (' + m(y[k]) + ')').join(' · ') + (l.length > ile ? ' · +' + (l.length - ile) : '');
 }
 /* </przejazd> */
+setInterval(jazdaCicho, JAZDA_PYTAM_MS);
 
 const jazdaMin = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function jazdaRysuj(J) { for (const x of J.ids) { if (RT.get(x)) updateHead(x); const b = bokOkna(x); if (b && RT.get(b.id)) updateHead(b.id); } }
@@ -19708,7 +19730,7 @@ function jazdaGuziki(id, slowa = false) {
     slowa ? h('button', { class: 'jk-tb ok-narz ok-jz', type: 'button', title: t('Gotowe przejazdy…'), 'aria-label': t('Gotowe przejazdy…'), onclick: ev => { ev.stopPropagation(); jazdaMenu(id, ev.currentTarget); } }, icon('chev', 12)) : null].filter(Boolean);
 }
 function jazdaMenu(id, kotwica) {
-  const moja = JAZDA_OST.get(jazdaNarz(LIVE.get(jazdaOkna(id)[0]) || {})), o = { kolko: !!prefs.jazdaKolko };
+  const moja = jazdaOstatnia(LIVE.get(jazdaOkna(id)[0]) || {}), o = { kolko: !!prefs.jazdaKolko };
   openMenu(kotwica, [{ head: t('Przejazd') }, { label: t('Mój ostatni'), hint: moja ? jazdaMin(jazdaDlugosc(moja)) : '', icon: 'powtorz', act: () => jazdaPowtorz(id, o) }, { sep: true },
     ...jazdaGotowe(id).map(p => ({ label: t(p.nazwa), hint: jazdaMin(jazdaDlugosc(p)), icon: 'play', act: () => { jazdaGraj(id, p, o); focusGame(id); } }))]);
 }

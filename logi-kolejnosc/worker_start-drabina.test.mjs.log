@@ -1,0 +1,24 @@
+✔ drabina domyślna: cztery szczeble przenikają jak dawne wzory (1e-9, 20 000 losowych kart) (95.2255ms)
+✔ drabina domyślna: imię startuje z tego samego rozmiaru, schodzi tyle samo kroków i tnie się tam, gdzie dawniej (29.0304ms)
+✔ drabina domyślna ma te same liczby co opis wartości we wspólnej pamięci (pełna precyzja) (1.2996ms)
+✔ szczebel: brak w wartości bierze domyślny; „od = do = 0” znaczy zawsze; „od = do” to próg; wymiar bez pola nie ogranicza (0.4797ms)
+✔ pokrętło wyglad.karta.drabina: typ drabina, wartość domyślna to stała czytelnika i przechodzi wspólną regułę (1.1849ms)
+✔ pasuje przy drabinie mówi to samo co wspólna reguła zaplecza (także o polu krzywa, którego twarz nie czyta) (0.5194ms)
+✔ Start dostaje drabinę z Miejsca po sprawdzeniu; zła wartość i tryb bezpieczny zostawiają domyślną (1.2683ms)
+✔ szczebel innego rodzaju niż domyślny dla tego co twarz traktuje jak brak (reguła dopuszcza oba rodzaje) (0.2469ms)
+✔ probyRozmiaru z drabiną domyślną to dokładnie dawny ciąg prób imienia (1e-9), najwyżej 17 prób (37.9448ms)
+✔ dowolne liczby w szczeblu imienia nie zawieszają twarzy: najwyżej NAJWIECEJ_PROB prób, start nie wyżej niż karta (14.1841ms)
+✔ ulozImie: imię, które mieści się od razu, stoi w rozmiarze startowym drabiny, w jednej linii, poziomo (3.0734ms)
+✔ ulozImie: wysoki wąski kafelek (Feniks Studio przy 1440, 65 × 197 px) bierze imię wzdłuż boku, ponad dwa razy większe (2.2459ms)
+✔ ulozImie: węższe litery tylko wtedy, gdy krój je ma (MinecraftLike w kafelku 70 × 60 px) (0.2656ms)
+✔ ulozImie na 20 000 losowych kafelkach: całe imię, słowa niecięte, mieści się w polu, w granicach drabiny (1407.8575ms)
+✔ ulozImie bez osi i bez pionu: gdzie dawny Start mieścił imię w rozmiarze startowym, rozmiar i linie są te same (536.1667ms)
+✔ ulozImie przy dowolnych liczbach w szczeblu imienia: liczba pomiarów ograniczona, wynik w polu (363.8279ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2706.0591

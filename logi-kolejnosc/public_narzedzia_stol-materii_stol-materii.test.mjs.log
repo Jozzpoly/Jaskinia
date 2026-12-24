@@ -1,0 +1,24 @@
+✔ SM1. scena Planeta: trzy księżyce krążą minutę i żaden nie spada ani nie odlatuje (3460.8564ms)
+✔ SM2. kula pchnięta w bok wchodzi na orbitę: różne kąty, siły i strony, z pomocą włączoną od początku (575.5157ms)
+✔ SM3. zapowiedź mówi prawdę: kula leci dokładnie torem, który był narysowany przy puszczeniu (249.1693ms)
+✔ SM4. pomoc nie wyręcza: puszczona bez rozpędu spada, rzucona prosto w planetę trafia w planetę, a bez pomocy liczy się sama ręka (2178.1658ms)
+✔ SM5. orbita wraca z pamięci: zapis w JSON, nowe okno i kule krążą dalej tymi samymi torami, także poza stołem (2640.5275ms)
+✔ SM6. zmiana grawitacji zabiera kule z kosmosu z powrotem na stół (405.5701ms)
+✔ SM8. piasek sypany w bok zostaje pierścieniem, a sypany ręką, która stoi, spada na planetę (3226.7654ms)
+✔ SM9. uderzenie wybija koronę, a materii nie ubywa ani nie przybywa (909.1812ms)
+✔ SM10. ręka bez kuli zagarnia ocean i ciska wodą (23.7416ms)
+✔ SM12. pełny stół materii w locie (ponad 1500 ziaren, ręka sypie do 2000) mieści się w zapisie pracy domu, a dawny zapis w liczbach dalej się wczytuje (1929.9362ms)
+✔ SM11. pierścień wraca z pamięci, mieści się w zapisie, a po wyjściu z Planety spada na stół (1735.0712ms)
+✔ SM7. stuknięcie w kosmosie zmienia tor, ale z pomocą żadnej kuli nie strąca (4073.8401ms)
+✔ SM13. krótkie zawahanie przed puszczeniem (150–185 ms) nie kasuje orbity, a długie zatrzymanie (>240 ms) upuszcza kulę (137.1429ms)
+✔ SM14. grawitacja Do środka nie dubluje nazwy sceny Planeta, podpowiada przejście na Tamie i znika po dotknięciu płótna (4.8692ms)
+✔ SM15. Pomoc w orbicie siedzi na dole panelu (nie przesuwa narzędzi ani scen) i telefon ma cele dotyku >= 40 px (0.1714ms)
+✔ SM16. po zniknięciu banera po czasie (8 s) przycisk znika z DOM i traci fokus/klikalność (uwaga Krzemienia) (1798.8356ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23512.1387

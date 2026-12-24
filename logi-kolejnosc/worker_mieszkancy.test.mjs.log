@@ -1,0 +1,19 @@
+✔ MK1. dwa okna z różnymi zegarkami i różną chwilą wejścia widzą to samo; każdy chodzi, bez skoków i nigdy po wodzie ani przez drzewo (184.2317ms)
+✔ MK2. polecenie agenta zaczyna się tam, gdzie mieszkaniec właśnie stoi, i kończy tam, dokąd go posłano, a potem wraca do swojego życia (40.492ms)
+✔ MK3. kto jest teraz na mapie: mieszkaniec prowadzony przez kogoś jest tam, gdzie tamten go postawił; gość ma własną postać; auto i śmieci nikim nie są (10.5432ms)
+✔ MK4. o zmroku wszyscy wracają pod dom i siadają; godzina płynie w tempie mapy i nie zależy od tego, kto patrzy (0.7815ms)
+✔ MK5. mapa zmienia się pod nogami: nowy mur omija się dookoła, a kto nie ma gdzie żyć, tego nie ma (38.5144ms)
+✔ MK6. scena niekompletna, dawna albo zepsuta niczego nie kładzie (73.764ms)
+✔ MK7. dom podaje życie mieszkańców każdemu narzędziu, które o nie prosi, a gra wyspy bierze je stamtąd i nie liczy po swojemu (1.9565ms)
+✔ MK8. drugie polecenie w drodze: mieszkaniec skręca stamtąd, gdzie właśnie jest, a nie wraca na początek (8.1138ms)
+✔ MK9. kogo ktoś przestał prowadzić, ten czeka tam, gdzie go zostawiono, aż scena to zapisze; schowane okno i dwoje prowadzących naraz niczego nie psują (9.1593ms)
+✔ MK10. od kiedy ktoś mówi: ze sceny wie dom, a co mówi prowadzący albo gość, liczy się od pierwszego usłyszenia, więc dymek da się zgasić (3.6459ms)
+✔ MK11. co gra zrobi z wynikiem, nie zmienia życia: spis jest kopią, a wysokość liczy się z klocków także na wodzie i poza mapą (253.9755ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 939.6062

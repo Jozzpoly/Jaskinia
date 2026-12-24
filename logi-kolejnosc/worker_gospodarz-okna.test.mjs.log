@@ -1,0 +1,15 @@
+✔ GO1. powitanie (hi) zależy od pokolenia twarzy, rzeczy gościa i flagi wolnoSiedlisko (5.6269ms)
+✔ GO2. jawna odmowa od razu dla wyłączonych czasowników, pokolenia 1, nieznanego czytania i brak reakcji bez jaskinia: 1 (8.4929ms)
+✔ GO3. mowa świata, hello i played: cięcie przed regexem, ochrona przed prototypem i limity tablic (2.4366ms)
+✔ GO4. czytanie ustawień, spisu i rzeczy: limity, wzorce, nakładka, kodowanie id i cięcie błędów do 300 znaków (1.1194ms)
+✔ GO5. kubełek zapytań i mowy: ułamkowe ile, dławienie powodzi nieznanych id i mowy oraz czyszczenie przy spluczOkno (17.6067ms)
+✔ GO6. międzytwarzowa synchronizacja siedliska/1 na żywo: Start (wolnoRuch: false) <-> strona gospodarza przez wspólny BroadcastChannel (4.1421ms)
+✔ GO7. granica zapisu z okna (move) oraz odporność na wyjątki w poZapisie, ktoCzyta i martwym rodzeństwie (B1–B4) (2.9455ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 499.0095

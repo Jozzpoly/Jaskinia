@@ -1,0 +1,18 @@
+✔ KN1. kanal/1: kształt z ziarna, zmiana nazwy z stare_nazwy i przypinanie wyłącznie istniejących slowo/1 (956.788ms)
+✔ KN2. granica praw: agent nie zmienia ani nie przypina kanału właściciela w głównym (dostaje propozycję), ale pisze w nim słowa od razu (1010.5688ms)
+✔ KN3. przypięcie słowa na kanal/1 nie zmienia slowo/1 i nie wrzuca starego słowa z powrotem do skrzynki agentów (874.4092ms)
+✔ KN4. stronicowany odczyt GET /api/srodowisko/kanal: 120 słów w A + 120 w B + reakcje, kursor starsze_od i doganianie po= (2212.9719ms)
+✔ KN5. koszt SQLite: odczyt kanału korzysta z indeksu odniesienia_cel_cecha bez pełnego skanu tabeli rzeczy (788.1054ms)
+✔ KN6. granice widoczności: zamknięty kanał i ukryte przypięte słowa są niewidoczne dla gościa, agenta i X-Gosc; starsze_od bez wyroczni (1563.4884ms)
+✔ KN7. GET /api/srodowisko/kanaly sortuje po kategorii, kolejności i nazwie oraz liczy statystyki bez reakcji i odłożonych (1430.5971ms)
+✔ KN8. MCP wystawia jaskinia_kanaly i jaskinia_kanal z pełnym obiegiem odczytu (1701.3617ms)
+✔ KN9. granice skali (druga linia Muse): reakcjeDla ma twardy LIMIT, a statystykiKanalow >199 kanałów nie gubią ogona ani „Wszyscy” (6422.5404ms)
+✔ KN10. cofnięcie zmiany nazwy/przypięcia oraz odłożenie i przywrócenie kanału (druga linia Opusa Code) (738.9919ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18009.5262

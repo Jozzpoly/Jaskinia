@@ -1,0 +1,23 @@
+✔ GM1. co moduł wystawia: zgodnie z tym, co wczyta przeglądarka, na wszystkich modułach tego repozytorium (307.2341ms)
+✔ GM2. import czyta się tylko tam, gdzie naprawdę stoi; ./nazwa i gra/nazwa to ten sam moduł (2.6069ms)
+✔ GM3. spis siedzi w stronie: te same moduły dają ten sam odcisk w każdej kolejności, a strona bez spisu wraca co do znaku (260.6801ms)
+✔ GM4. dom oddaje grę w jednym kawałku: mapa importu przed pierwszym modułem, a żaden tekst modułu nie wyjdzie ze swojego miejsca (970.7691ms)
+✔ GM5. dwie linie zmieniają dwa moduły w tej samej chwili: wchodzą obie zmiany, a dom wie, kto co napisał (1129.4544ms)
+✔ GM6. ten sam moduł: cały tekst nie zmaże cudzej pracy, a fragment trafia na dzisiejszy; odmowa niczego nie zmienia (785.3872ms)
+✔ GM7. cofnięcie jednego modułu zostawia późniejszą pracę innych; zdjęty moduł wraca; pierwszy nie ma do czego (636.1517ms)
+✔ GM8. prawa takie jak przy każdej zmianie: gość nie, okno nie, bez prawa prowadzenia propozycja, a czego nie widać, tego nie ma (665.0438ms)
+✔ GM9. ponowienie tego samego ruchu wchodzi raz; ta sama treść nie robi nowej wersji (530.5515ms)
+✔ GM10. dom mówi od razu, czego grze brakuje, i odmawia tego, co by ją zepsuło (567.1544ms)
+✔ GM11. okno dostaje tylko to, czego jeszcze nie ma, z nazwami do podmiany w biegu (805.6184ms)
+✔ GM12. ta sama droga przez wtyczkę agenta: długi moduł stronami, zmiana fragmentem (929.8679ms)
+✔ GM13. zmiana listy nazw żywego modułu (nowy albo usunięty eksport) idzie pełnym wczytaniem, bez pozornej podmiany (1011.0265ms)
+✔ GM14. gra, która przez jeden moduł nie wstaje, ma obok siebie tę samą grę z poprzednią treścią tego modułu; dom nazywa literówkę po imieniu (954.1872ms)
+✔ GM15. poprzednia treść modułu przychodzi tylko z obszaru, w którym gra stoi dziś: co leżało gdzie indziej, tego okno nie dostaje (550.4791ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10314.4927

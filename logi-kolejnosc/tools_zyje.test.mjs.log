@@ -1,0 +1,13 @@
+✔ wszystkie prowokacje przechodzą na dzisiejszym strażniku (21.4058ms)
+✔ każda reguła sekretu ma przynętę — nowa reguła bez przynęty to błąd, nie cisza (0.8943ms)
+✔ prowokacja pada, gdy mechanizm jest martwy (0.2029ms)
+✔ rozpoznanie nigdy nie przewraca wyniku i nie pokazuje treści wzorców (119.6156ms)
+✔ rozpoznanie mówi o nieustawionym hooku, zamiast milczeć (101.9478ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 570.1375

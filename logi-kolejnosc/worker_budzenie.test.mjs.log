@@ -1,0 +1,10 @@
+✔ B1. zadzwon: tylko połączenia z dzwonkiem, tylko wołani, nic dla tego, kto słowa nie widzi (13.1374ms)
+✔ B2. cały dom: właściciel budzi, oznaczenie czeka, a nikt inny nie budzi (2545.0065ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2832.0603

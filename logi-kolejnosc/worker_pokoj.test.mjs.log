@@ -1,0 +1,44 @@
+✔ PK1. dwa urządzenia właściciela, gość i agent bez okna są w tej samej pracy: każdy widzi każdą zmianę od razu, a krok ma podpis (272.3163ms)
+✔ PK2. kto może: gość tylko patrzy, agent w obszarze z propozycjami dostaje odmowę ze wskazówką, a praca zamknięta brzmi jak nieistniejąca (56.4826ms)
+✔ PK3. pokój zasypia i budzi się, a gdy padnie, nikt nie traci tego, co zrobił (1978.4861ms)
+✔ PK4. dom zmieniony obok pokoju (starsza strona, agent zwykłym ruchem) i kopia położona obok wchodzą do otwartej pracy jako kroki z podpisem (145.4995ms)
+✔ PK5. praca nie należy do narzędzia: kopia zrobiona innym narzędziem wchodzi, gdy ma ten sam format, a obcy kształt zostaje na zewnątrz (230.0885ms)
+✔ PK6. agent, który pomylił część, dowiaduje się, co tam naprawdę jest, a ta sama całość wysłana na starą wersję nie nadpisuje nikogo (63.5201ms)
+✔ PK7. jeden zegar na cały świat: drugie urządzenie nie puszcza go drugi raz, przejmuje go, gdy pierwsze wyjdzie, a zegar nie robi kroków ani wersji (837.5145ms)
+✔ PK8. praca większa niż 64 KB żyje w pokoju i przeżywa jego upadek (1600.3938ms)
+✔ PK9. kroki zrobione, zanim praca trafiła do domu, wchodzą razem z nią na każde urządzenie (104.2153ms)
+✔ PK10. narzędzie, które weszło drugie, dokłada scenie swoje pola, choć zegar puszcza inne okno, i zegara przy tym nie zabiera (488.5074ms)
+pokój: zapis nie wyszedł: Exceeded allowed rows written
+pokój: zapis nie wyszedł: Exceeded allowed rows written
+pokój: zapis nie wyszedł: Exceeded allowed rows written
+✔ PK11. baza odmawia zapisu (wyczerpana pula doby): wspólna praca idzie dalej, a gdy baza wraca, zapisuje się wszystko i przeżywa upadek (296.4708ms)
+✔ PK12. prawo zmienione w trakcie działa od razu: praca przeniesiona do zamkniętego obszaru zamyka się gościowi, a agent z cofniętą zgodą już nie pisze (330.625ms)
+✔ PK13. praca odłożona nie przyjmuje już niczego, a po przywróceniu nie wychodzi z niej nic, czego właściciel nie widział (291.9604ms)
+✔ PK14. odświeżona strona: ruch w drodze ani nie ginie, ani nie wchodzi drugi raz, a kroki mają własne imiona (390.6173ms)
+✔ PK15. gość ani nie wyprosi właściciela jego imieniem okna, ani nie zajmie mu miejsca, ani nie wymusi wersji w domu (480.8519ms)
+✔ PK16. żadna wiadomość nie kładzie pokoju: numer miliard na liście, tysiąc pudełek w pudełku, zakazany klucz, śmieci (343.6542ms)
+✔ PK17. podpisy: agent nie zasieje cudzych kroków, nie wprowadzi cudzej wersji, a zmiany, której dom mu już nie pozwala, nikt za niego nie podpisze (226.4001ms)
+✔ PK18. praca zamknięta, gdy dom spał albo milczał: gość nie dostaje już nic, a gdy dom się odezwie, zamyka mu się okno; komu wolno, ten dostaje, co go ominęło (454.1027ms)
+✔ PK19. zalew obecności nie zjada ruchu, a za wiele ruchów naraz wraca nowym połączeniem i niczego nie gubi (110.2184ms)
+✔ PK20. każde narzędzie ma na scenie własny zegar: edytor, który raz coś przeliczył, nie zatrzymuje życia w grze (615.3634ms)
+✔ PK21. dom pamięta, od kiedy każda część jest taka, jaka jest: z ręki, od agenta bez okna i po cofnięciu, także po zaśnięciu (240.6296ms)
+✔ PK22. zaproszony po imieniu buduje razem z właścicielem w tej jednej pracy; słowo zna tylko link, a odwołanie działa od razu (765.9402ms)
+✔ PK23. zaproszenie nie daje więcej niż ta praca: zamknięta albo odłożona nie wpuszcza, dom pyta o prawa i nie odbiera go sam z siebie, a opisu narzędzi gość nie nadpisze (309.5412ms)
+✔ PK24. zaproszony nie zrobi niczego, czego właściciel nie zobaczy i nie cofnie: cudzy numer kroku, cichy ruch, połączenia okien, imię po kimś, odwołanie zapisane od razu (280.6267ms)
+✔ PK25. praca, którą właściciel zostawia guzikiem w Jaskini, jest wspólna: agent buduje na niej krokami, ale jej nie przemianuje, nie odłoży i nie nada sobie tej zgody (255.4119ms)
+✔ PK26. agent, który ma tylko narzędzia domu, staje obok człowieka na wspólnej scenie: widzi, kto tam jest, i rusza część, podając sam link (148.1065ms)
+✔ PK27. mieszkaniec chodzi cały wieczór, a historia zostaje budującym: polecenia składają się w jeden krok z podpisem, właściciel cofa swoją wieżę, a nikt nie przemyci budowania (3853.9848ms)
+✔ PK28. agent dokłada do dużej mapy setki nowych kolumn jednym żądaniem: nowa kolumna nie kosztuje więcej niż zmiana istniejącej, a zdanie „co tu jest” zostaje (143.6056ms)
+✔ PK29. sam zegar świata nie trzyma pokoju na nogach: tyknięcie po ciszy zapisuje się od razu i nic nie czeka; gęsty strumień i ręka czekają jak dawniej (867.874ms)
+✔ PK30. gdzie kto stoi, idzie w świat tylko wtedy, gdy się zmienia: postać, która stoi, milczy, a kto właśnie wszedł, od razu wie, gdzie ona stoi (497.9909ms)
+✔ PK31. agent, który pomylił kropkę z ukośnikiem, dowiaduje się z odpowiedzi, że założył nową część na górze pracy, a mapy nie ruszył (21.0609ms)
+✔ PK32. kto zniknął bez pożegnania (zamknięta klapa, zerwana sieć), znika przy pierwszym zdarzeniu w pokoju; kto pyta, czy pokój jest, zostaje (170.0288ms)
+✔ PK33. kto wraca pod tym samym imieniem (sieć mrugnęła), od razu widzi stojących, choć nikt się nie ruszył (366.2063ms)
+ℹ tests 33
+ℹ suites 0
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18503.792

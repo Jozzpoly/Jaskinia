@@ -1,0 +1,12 @@
+✔ OK1. okna z linku nie ma w tym, co się zapisuje, razem z panelem przy nim; ekran się nie zmienia, a z powrotem stoi to samo (5.303ms)
+✔ OK2. pierwszy ruch ręki robi z niego zwykłe okno: przesunięte, rozciągnięte, dokowane, nazwane, z inną grą albo innym narzędziem (0.6899ms)
+✔ OK3. telefon wkłada okno w drzewo: zapisany układ zostaje taki, jaki jest na komputerze, a jedyne okno układu nigdy nie znika (1.2327ms)
+✔ OK4. po odświeżeniu wracają tylko okna z linków, oglądana praca nie; popsuty zapis karty nic nie psuje, a kopia układu ma je jako zwykłe (0.6733ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 131.6903

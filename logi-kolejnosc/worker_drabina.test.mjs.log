@@ -1,0 +1,15 @@
+✔ DR1. wartość domyślna ze specyfikacji przechodzi regułę i deklarację pokrętła (3.5449ms)
+✔ DR6. stała czytelnika Startu przechodzi regułę i jest wartością ze specyfikacji (1.8243ms)
+✔ DR2. odmowy ze spisu specyfikacji, każda z kontrolą: ta sama wartość bez tej jednej wady przechodzi (1.2144ms)
+✔ DR3. nieznane co przechodzi: nowa twarz i nowy element nie psują starych wartości (0.199ms)
+✔ DR7. twarde granice liczb: wartość, na której twarz stawała (2·10^8 prób na kartę), jest odrzucana zdaniem; same granice przechodzą (0.6534ms)
+✔ DR4. przez środowisko: pokrętło typu drabina, wartość w zasięgu, odmowa zdaniem i odwołanie {z} do drugiej drabiny (886.3385ms)
+✔ DR5. tekst /ustawienia mówi agentowi, czym jest typ drabina (870.5299ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1999.3261

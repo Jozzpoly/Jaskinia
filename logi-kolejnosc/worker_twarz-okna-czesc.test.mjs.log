@@ -1,0 +1,21 @@
+✔ część znaleziona po zbiorze okien, nie po kolejności (2.5488ms)
+✔ kotwica części: sąsiedzi po drugiej stronie, strona i udział sprzed ściśnięcia (4.291ms)
+✔ część wraca dokładnie tam, skąd poszła: te same prostokąty co do piksela (1.0153ms)
+✔ gdy sąsiadów już nie ma, część staje obok największego okna i nikt nie ginie (1.0214ms)
+✔ część bez okien, których już nie ma (stare wpisy odcięte limitem), zostaje w swoim kształcie (0.616ms)
+✔ wstawienie jednego okna działa jak przedtem (wrap i splitAt na nowym wrapNode) (0.5446ms)
+✔ dwa okna uśpione po kolei wracają w tej samej kolejności do układu sprzed (Jozz nie musi pamiętać kolejności) (1.1401ms)
+✔ w odwrotnej kolejności też wracają do układu sprzed (0.4313ms)
+✔ okno wraca takie, jakie było, choć sąsiad jeszcze śpi, a gdy wrócą wszyscy, układ jest ten sam co do piksela (8.5031ms)
+✔ granica, którą przesunął w tym czasie, zostaje, a okno i tak wraca obok swojego sąsiada (2.7454ms)
+✔ przestawił okna, gdy tamto spało: stara droga, obok dawnego sąsiada (0.2601ms)
+✔ dla małego miejsca zostaje coś obu stronom (0.9999ms)
+✔ panel przy oknie znika razem z oknem, a sierota i drugi panel tego samego okna nie wracają z zapisu (2.855ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 282.2853
