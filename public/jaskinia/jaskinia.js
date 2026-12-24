@@ -8045,6 +8045,27 @@ const EN = {
   'Jesteś tu gościem: praca zostaje w tej przeglądarce.': 'You are a guest here: the work stays in this browser.',
   ' (z tego urządzenia)': ' (from this device)',
   'Dom nie przyjął pracy: {0}': 'The house did not take the work: {0}',
+  'losowanie: {0}': 'by chance: {0}',
+  'zestaw {0} odłożony': 'set {0} kept',
+  'zestaw {0}': 'set {0}',
+  'Zestaw {0} odłożony. Wraca klawiszem {0}, także w czasie jazdy.': 'Set {0} kept. The key {0} brings it back, while driving too.',
+  'Zestaw {0}': 'Set {0}',
+  'już tak stoi': 'it stands like that already',
+  'Nie ma tu czego losować: to narzędzie nie mówi, od ilu do ilu idą jego wartości.': 'Nothing here for the dice: this tool does not say how far its values go.',
+  'losowanie': 'by chance',
+  'cztery wersje: {0}': 'four versions: {0}',
+  'Cztery wersje, jedne klawisze. Pojeździj i w oknie najlepszej wciśnij „Od tej dalej” albo „Biorę tę”.': 'Four versions, one set of keys. Drive, then in the window of the best one press “On from this one” or “I take this one”.',
+  'wybrana: {0}': 'chosen: {0}',
+  'losowanie od: {0}': 'by chance from: {0}',
+  'zostaje: {0}': 'stays: {0}',
+  'Wartości z „{0}” są teraz w „{1}”.': 'The values of “{0}” are now in “{1}”.',
+  'Od tej dalej': 'On from this one',
+  'Ta jest najlepsza: zostaje w pierwszym oknie, a pozostałe trzy wyrosną z niej na nowo': 'This is the best: it stays in the first window and the other three grow out of it anew',
+  'Biorę tę': 'I take this one',
+  'Te wartości zostają, pozostałe okna się zamykają': 'These values stay, the other windows close',
+  'Czym różni się od „{0}”; w nawiasie wartość stamtąd: {1}': 'How it differs from “{0}”; the value from there in brackets: {1}',
+  'Losuj cztery wersje obok': 'Roll four versions side by side',
+  'jedne klawisze, cztery różne; najlepszą bierzesz albo wyrasta z niej następna czwórka': 'one set of keys, four different ones; take the best or let the next four grow out of it',
   'Dalej cofaj w samej Jaskini: kliknij jej pasek u góry i Ctrl+Z.': 'Go on undoing in Jaskinia itself: click its bar at the top, then Ctrl+Z.',
   'praca w domu: {0}': 'work in the house: {0}',
   '„{0}” leży już w Jaskini w tej postaci.': '“{0}” already lies in Jaskinia like this.',
@@ -18224,7 +18245,8 @@ function zywaLosowe(stan, opisy, sila, zamki = [], los = Math.random, tylko = nu
   const go = (x, s) => {
     const o = opisy[zywaSlowa(s)] || {}; if (s.length && (o.ukryj || o.polecenie || s[0] === 'zestawy' || zam.has(JSON.stringify(ZS.adres(stan, s))) || (tylko && !wsrod(s)))) return x;
     if (typeof x === 'number' && Number.isFinite(o.od) && Number.isFinite(o.do) && o.do > o.od) {
-      const R = o.do - o.od, k = o.krok > 0 ? o.krok : R / 200; let v = sila >= 1 ? o.od + los() * R * (o.poza ? 1.5 : 1) : x + n() * sila * R; if (!(o.poza && sila >= 1)) v = Math.min(Math.max(o.do, x), Math.max(Math.min(o.od, x), v));
+      const R = o.do - o.od, k = o.krok > 0 ? o.krok : R / 200; const mn = Math.min(o.od, x), mx = Math.max(o.do, x); let v = sila >= 1 ? o.od + los() * R * (o.poza ? 1.5 : 1) : x + n() * sila * R;
+      if (!(o.poza && sila >= 1)) { v = v < mn ? 2 * mn - v : v > mx ? 2 * mx - v : v; v = Math.min(mx, Math.max(mn, v)); } // bounced off the end, not stuck to it: a car with a drive of zero is no version to choose from
       v = +(o.od + Math.round((v - o.od) / k) * k).toFixed(6); if (v !== x) ile++; return v;
     }
     if (typeof x === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(x)) { const v = barwa(x); if (v !== x) ile++; return v; }
@@ -18276,6 +18298,11 @@ setInterval(() => { if (!document.hidden) zywaObokMow(); }, 200); setInterval(zy
    wrocZCzworki). No window loads anew between one four and the next, only the values change. */
 const zywaRodzina = id => { const g = (L.wins[id]?.st || {}).razem; return g ? allIds().filter(x => L.wins[x].st?.razem === g && (L.wins[x].st.wariant || {}).gr === g) : []; }; // the versions that grew out of one window
 const zywaPierwszy = id => { const w = L.wins[id]?.st?.wariant; return w ? allIds().find(x => LIVE.get(x)?.zywa === w.z && !L.wins[x].st.wariant && L.wins[x].st.razem === w.gr) || null : zywaRodzina(id).length ? id : null; }; // the window they grew out of
+/* „from the start” (window contract): a tool that knows what a try is begins it anew, so the compared ones set off together; another one lets it pass */
+function zywaOdStartu(ids, n = 0) {
+  const e = ids.map(x => LIVE.get(x)); if (ids.some(x => !L.wins[x])) return; if (!e.every(x => x && x.hello && ZYWE.has(x.zywa))) { if (n < 90) setTimeout(() => zywaOdStartu(ids, n + 1), 300); return; }
+  setTimeout(() => { for (const x of e) if (LIVE.get(x.id) === x) liveTalk(x, { type: 'od-startu' }); }, n ? 700 : 60);
+}
 const CZWORKA_SILA = [0.55, 1, 1.8]; // one close to it, one further, one wild: with three alike he would drive the same car three times
 async function zywaWarianty(id, { sila = 0.2, zamki = [] } = {}) {
   const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p || phone) return false; if (zywaRodzina(id).length) { zywaDalejOd(id, sila); return true; }
@@ -18293,7 +18320,7 @@ async function zywaWarianty(id, { sila = 0.2, zamki = [] } = {}) {
     const cw = { x: 0, y: 0, w: 0.5, h: 0.5 }; if (bylo) { Object.assign(bylo, cw); L.floats.push(L.floats.splice(L.floats.indexOf(bylo), 1)[0]); } else floatOut(L, id, cw);
     ids.forEach((n, i) => L.floats.push({ id: n, x: i === 1 ? 0 : 0.5, y: i ? 0.5 : 0, w: 0.5, h: 0.5, anchor: null }));
   });
-  if (widok) for (const n of ids) zywaWidok(n + ':' + g, { ...widok }); wejscieMow(); focusWin(id);
+  if (widok) for (const n of ids) zywaWidok(n + ':' + g, { ...widok }); wejscieMow(); focusWin(id); zywaOdStartu([id, ...ids]);
   jtoast(t('Cztery wersje, jedne klawisze. Pojeździj i w oknie najlepszej wciśnij „Od tej dalej” albo „Biorę tę”.'), null, 9000); return true;
 }
 /* the best of them stands in the first window, and the others grow out of it again, each time a little closer: he is getting nearer to what he looks for */
@@ -18302,7 +18329,7 @@ function zywaDalejOd(id, sila0) {
   const l = zywaRodzina(a), w = (L.wins[l[0]].st || {}).wariant || {}, sila = sila0 || Math.max(0.04, (w.sila || 0.2) * 0.85), wzor = pn.d.stan, imie = (q, s) => (s && typeof s === 'object' && typeof q.d.stan.nazwa === 'string' ? { ...s, nazwa: q.d.stan.nazwa } : s);
   if (pn !== pa) { const r = ZS.roznica(pa.d.stan, imie(pa, wzor)); if (r.length) zywaZmiana(pa, r, { nazwa: t('wybrana: {0}', winTitle(id)) }); }
   for (const [i, x] of l.entries()) { L.wins[x].st.wariant = { ...L.wins[x].st.wariant, sila }; const q = ZYWE.get(LIVE.get(x)?.zywa); if (!q) continue; const s = zywaLosowe(wzor, pa.opis, Math.min(1, sila * (CZWORKA_SILA[i] || 1)), w.zamki).stan, r = ZS.roznica(q.d.stan, imie(q, s)); if (r.length) zywaZmiana(q, r, { nazwa: t('losowanie od: {0}', winTitle(id)) }); }
-  persist(); for (const x of [a, ...l]) { RT.get(x)?.el.classList.add('flash'); setTimeout(() => RT.get(x)?.el.classList.remove('flash'), 700); }
+  persist(); zywaOdStartu([a, ...l]); for (const x of [a, ...l]) { RT.get(x)?.el.classList.add('flash'); setTimeout(() => RT.get(x)?.el.classList.remove('flash'), 700); }
 }
 /* this one: its values go into the first window as one step, the rest closes, and the layout is as before */
 function zywaBiore(id) {
