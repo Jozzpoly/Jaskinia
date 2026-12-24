@@ -8576,10 +8576,11 @@ const EN = {
   'model 3D': '3D model', 'Weź do Materiałów': 'Take into Materials', 'Pobierz plik': 'Download the file', 'Przeciągnij: obrót · kółko: bliżej i dalej': 'Drag: turn · wheel: closer and further', 'Ten model potrzebuje jeszcze plików obok: {0}.': 'This model also needs files beside it: {0}.', 'Model nie przyszedł z domu ({0}).': 'The model did not come from the house ({0}).',
   'Publiczna kopia: {0}': 'Public copy: {0}', 'osobna strona dla ludzi, zwykle starsza': 'a page of its own for people, usually older',
   'Strona tej gry teraz nie odpowiada': 'The page of this game does not answer now', 'gra obok listy: {0}': 'game beside the list: {0}', 'Powtórka w kółko': 'Repeating', 'Powtórka': 'Repeat', 'kliknij, a prowadzisz Ty': 'click and you drive', 'Półka': 'Shelf', 'Panel T: półka': 'Panel T: shelf', 'Szukaj na półce': 'Search the shelf', 'Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.': 'Take it and put it where you like. A click opens it over the rest.', 'Nic takiego tu nie ma.': 'Nothing like that here.', 'Światy i prace': 'Worlds and works', 'Schowaj półkę': 'Hide the shelf', 'Półka: co tu postawić': 'Shelf: what to put here', 'Karta zaznaczonego projektu': 'Card of the selected project',
+  'Na tej mapie': 'On this map', 'Używają tego': 'Used by', 'Stoi na: {0}': 'Stands on: {0}', 'Używa: {0}': 'Uses: {0}', 'otwórz obok': 'open it beside', 'i jeszcze {0}: są w Warsztacie': 'and {0} more: they are in the Workshop',
   'to otwiera tylko kliknięcie w tym oknie': 'only a click in this window opens this', 'za często': 'too often',
+  'klawisze zmienia tylko ręka w tym oknie': 'only a hand in this window changes the keys',
+  'Odłóż kanał': 'Put channel away', 'Czeka, aż skończysz pisać': 'Waits until you finish writing', 'Odłożono kanał #{0}.': 'Put channel #{0} away.', 'kanał odłożony: {0}': 'channel put away: {0}',
   'cudzą scenę zmienia ręka, nie zegar gry': "another work is changed by a hand, not by the clock of a game", 'cudzą scenę zmienia tylko to, co właśnie kliknięto albo naciśnięto w tym oknie': 'another work changes only from what was just clicked or pressed in this window', '„{0}” jest tu tylko do patrzenia': '“{0}” is only to look at here', 'nie ma teraz połączenia z domem, więc „{0}” się nie zmieni': 'there is no connection to the house now, so “{0}” will not change',
-  'Odłóż kanał': 'Put channel away', 'Odłożono kanał #{0}.': 'Put channel #{0} away.', 'kanał odłożony: {0}': 'channel put away: {0}',
-  'Czeka, aż skończysz pisać': 'Waits until you finish writing',
   'Przywrócono kanał #{0}.': 'Restored channel #{0}.', 'Zmieniono kanał #{0}.': 'Updated channel #{0}.', 'Założono kanał #{0}.': 'Created channel #{0}.',
   'Cofnięto zmianę w #{0}.': 'Undid change in #{0}.', 'Cofnięto zmianę przypięć w #{0}.': 'Undid pin change in #{0}.',
   'Nie udało się cofnąć ({0}).': 'Could not undo ({0}).', 'Nie udało się przywrócić kanału ({0}).': 'Could not restore channel ({0}).',
@@ -16249,6 +16250,7 @@ addEventListener('message', ev => {
   if (d.reka === true && zPosredniej(e)) { if (d.type === 'dotyk' || d.co === 'dotyk') e.rekaGdzieIndziej = false; if (!e.rekaGdzieIndziej) e.rekaT = Date.now(); }
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) rekaPrzyszla(e); return; }
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
+  if (d.type === 'klawisze') { klawiszeCzlowieka(e, d); return; } // his own keys in this game (twarz/sterowanie.mjs)
   if (d.type === 'moduly' || d.type === 'moduly-wynik' || d.type === 'moduly-padl') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
   if (d.type === 'postoj') { postojSlyszy(e, d); return; } // a game says whether it stands while he writes (52n-postoj.js)
@@ -16695,6 +16697,27 @@ function liveHeadCtx(c) {
 const GOSC_SPIS = '/api/srodowisko/spis?rodzaj=gosc/1';
 const GOSC_KOD = /^[0-9a-f]{64}$/, GOSC_ID = /^[0-9a-z]{26}$/;
 const GOSC_PIASKOWNICA = 'allow-scripts allow-pointer-lock';
+/* <klawisze-czlowieka> */
+/* ---------- his own keys in a game (24 Dec 2026, Opus Code) ----------
+   A game built on 'jaskinia/sterowanie' lets him choose what every key does. The choice is his, not the scene's: it stays in this browser, under the tool,
+   so another window of the same game and its next version have it, and a guest who opens the same work drives with the usual keys. A tool from the house has
+   no memory of its own (the sandbox), so the page keeps it. Only names and key codes come in, few and short, and only from under his hand. */
+const KEY_KLAWISZE = 'jaskinia:klawisze', KLAWISZY_GIER = 60, klawiszeNarz = e => (e.gosc && e.gosc.id) || e.url || e.id;
+function klawiszeCzyste(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return null; const o = {};
+  for (const [n, l] of Object.entries(m).slice(0, 40)) if (n.length <= 40 && Array.isArray(l) && n !== '__proto__') { const q = l.slice(0, 2).map(k => (typeof k === 'string' && /^[A-Za-z0-9]{0,20}$/.test(k) ? k : null)); if (q.some(k => k !== null)) o[n] = q; }
+  return Object.keys(o).length ? o : null;
+}
+function klawiszeWszystkie() { try { const l = JSON.parse(lsGet(KEY_KLAWISZE) || '[]'); return arr(l).filter(x => Array.isArray(x) && typeof x[0] === 'string' && klawiszeCzyste(x[1])); } catch { return []; } }
+function klawiszeCzlowieka(e, d) {
+  const n = klawiszeNarz(e), odp = (ok, x) => { if (d.id !== undefined) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x } : { type: 'result', id: d.id, ok: false, error: x }); };
+  if (d.moje !== undefined) {
+    if (!rekaTu(e)) { odp(false, t('klawisze zmienia tylko ręka w tym oknie')); return; } const m = klawiszeCzyste(d.moje);
+    lsSet(KEY_KLAWISZE, JSON.stringify([...(m ? [[n, m]] : []), ...klawiszeWszystkie().filter(x => x[0] !== n)].slice(0, KLAWISZY_GIER))); for (const x of LIVE.values()) if (x !== e && klawiszeNarz(x) === n) liveTalk(x, { type: 'klawisze', moje: m });
+  }
+  odp(true, { moje: klawiszeCzyste((klawiszeWszystkie().find(x => x[0] === n) || [])[1]), jezyk: prefs.lang || 'pl' });
+}
+/* </klawisze-czlowieka> */
 const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event', 'export_file', 'remember'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
 const GOSC_BUDZET = 30000, GOSC_SWIEZE = 5 * 60e3, GOSC_NA_LISCIE = 8;
 const guests = { t: 0, list: null, wait: null, tried: false, asked: 0 };
@@ -17263,7 +17286,7 @@ Object.assign(TYPES, {
    A work goes to the house when he says so („Zostaw w Jaskini”) or with his word; never by itself. A guest opens works and
    builds on them in his browser, and leaves nothing. Cost: one save about a dozen rows written; the list is one row per work. */
 ICONS.t_praca = 'M3 4.5 8 2l5 2.5v6L8 13l-5-2.5z M3 4.5 8 7l5-2.5 M8 7v6';
-const PRACE_SPIS = '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=200&pola=id,wersja,utworzyl,utworzono,zmienil,zmieniono,cechy.nazwa,cechy.gosc,cechy.format,cechy.opis,cechy.od,cechy.z,cechy.z_wersji';
+const PRACE_SPIS = '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=200&pola=id,wersja,utworzyl,utworzono,zmienil,zmieniono,cechy.nazwa,cechy.gosc,cechy.format,cechy.opis,cechy.od,cechy.z,cechy.z_wersji,uzywa';
 const PRACE_SWIEZE = 60e3, PRACA_WPROST = 65536, PRACA_NAJWIECEJ = 1500000, PRACA_OBRAZ = 46000;
 const PRACE = { lista: null, t: 0, padlo: 0, wait: null, pelne: new Map(), rysuj: new Set(), robi: new Map(), portrety: new Map() };
 
@@ -17345,7 +17368,7 @@ function pracaZ(r) {
   // a signature (od) is what an agent says about itself, so it never reads as the owner or as „Ty”; names lose signs that turn writing round
   const czysto = (x, n) => lstr(typeof x === 'string' ? x.replace(/[\p{Cc}\p{Cf}]/gu, '') : '', n), od = czysto(c.od, 40);
   const udaje = /^(?:ty|you|jozz.*|w[lł]a[sś]ciciel|owner)$/i.test(od.trim()), a = rzAutor({ cechy: { od: udaje ? '' : od }, utworzyl: r.utworzyl });
-  return { id: r.id, wersja: r.wersja, nazwa: czysto(c.nazwa, 80) || t('bez nazwy'), gosc: c.gosc, format: lstr(c.format, 60) || null, opis: czysto(c.opis, 240), od: a.imie, jego: !!a.ja, z: c.z || null, kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
+  return { id: r.id, wersja: r.wersja, nazwa: czysto(c.nazwa, 80) || t('bez nazwy'), gosc: c.gosc, format: lstr(c.format, 60) || null, opis: czysto(c.opis, 240), od: a.imie, jego: !!a.ja, z: c.z || null, uzywa: arr(r.uzywa).filter(x => GOSC_ID.test(x)), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
 }
 const praceRysuj = () => { for (const f of PRACE.rysuj) { try { f(); } catch (err) { console.error(err); } } };
 /* the works of the house, without their content (that one is read when somebody opens it) */
@@ -19237,7 +19260,7 @@ function zywaPowiedzCofniete(p, r, ponow) {
 }
 function zywaCtx(c) { return [...zywaWariantCtx(c), ...zywaCtxPracy(c)]; }
 function zywaCtxPracy(c) {
-  const p = zywaOkna(c.id), swoja = LIVE.get(c.id)?.zywa === (p && p.klucz);
+  const p = zywaOkna(c.id), swoja = LIVE.get(c.id)?.zywa === (p && p.klucz); if (p && swoja && PRACE.lista === null) praceCzytaj(); // what stands on this map, before he asks (52n)
   if (!p || phone) return p && swoja ? zywaPokojGuzik(c, p) : [];
   const dom = swoja ? [...zywaPokojGuzik(c, p), ...podRekaGuzik(c), ...zywaDomGuzik(c, p)] : czyjBok(c.id) ? [] : [zywaPrzyGuzik(c, p)];
   if (!(p.d.kroki.length || p.d.cofniete.length)) return dom;
@@ -19278,7 +19301,7 @@ function zywaMenu(id) {
   if (!e || !w || !ZYWE.has(e.zywa)) return [];
   const p = ZYWE.get(e.zywa), moj = p.d.kroki.filter(k => k.kto === 'ja').pop(), da = p.d.cofniete[p.d.cofniete.length - 1];
   const cof = (x, ponow) => ({ label: ponow ? t('Ponów: {0}', x.nazwa) : t('Cofnij: {0}', x.nazwa), icon: ponow ? 'redo' : 'undo', act: () => zywaPowiedzCofniete(p, zywaCofnij(p, { ponow }), ponow) });
-  return [{ sep: true }, { head: t('Praca: {0}', p.nazwa) },
+  return [...ktoTuMenu(id, p), { sep: true }, { head: t('Praca: {0}', p.nazwa) },
     ...(phone ? [podRekaNarz() ? { label: t('Suwaki'), desc: t('części tego, co tu stoi'), icon: TYPES[OKNO_PREF + podRekaNarz().id].glyph, act: () => { zywaFokus(id); podRekaObok(id); } } : null, moj ? cof(moj, false) : null, da ? cof(da, true) : null] : []), // on a phone the header has no room for the arrows
     zywaMoja() && p.l && p.moge && !p.dom ? { label: t('Zrób z tego osobną kopię'), desc: t('Twoja własna, z całą historią kroków; ta wspólna zostaje, jak jest'), icon: 'copy', act: () => zywaOsobno(id) } : zywaMoja() && p.gosc && !(p.dom && !p.dom.odlozona) ? { label: t('Zostaw w Jaskini'), desc: t('agenci zbudują na niej razem z Tobą'), icon: 't_praca', act: () => zywaZostaw(id) } : p.l && !p.moge ? { label: t('Buduj na swojej kopii'), desc: t('zostaje w tej przeglądarce; ta wspólna zostaje, jak jest'), icon: 'copy', act: () => zywaOsobno(id) } : null,
     phone || !zywaKamera(e) ? null : { label: t('Druga kamera'), desc: t('obok, na to samo auto; klawisze prowadzą je z obu okien'), icon: 'eye', act: () => zywaDrugie(id, true) },
@@ -20100,7 +20123,7 @@ const jazdaOkna = id => { const l = wejscieRazem(id).filter(jazdaUmie).map(x => 
 const jazdaTu = id => JAZDY.get(jazdaKlucz(id)) || [...JAZDY.values()].find(J => J.ids.includes(id)) || null; // also a window that left the group while the ride goes on in it
 /* a program of input: how long it is, whether anybody did anything in it, and without the waiting at both ends (he drove, stopped and went for a slider) */
 const jazdaSek = o => (Number.isFinite(o.kroki) ? o.kroki / 60 : Number(o.s) || 0);
-const jazdaCos = o => !!(Number(o.gaz) || Number(o.hamulec) || Number(o.skret) || Number(o.skret_tempo));
+const jazdaCos = o => JAZDA_POLA.some(k => k !== 's' && k !== 'kroki' && Number(o[k])); // k1 to k8 too: a game without gas (a jump, a flight) drives in them alone (24 Dec, twarz/sterowanie.mjs)
 const jazdaDlugosc = p => arr(p && p.odcinki).reduce((a, o) => a + jazdaSek(o), 0);
 function jazdaPrawdziwa(p) { const l = arr(p && p.odcinki); return !!l.length && l.some(jazdaCos) && jazdaDlugosc(p) >= 0.7; }
 /* The tool is somebody else's page, so what it hands over is put together anew, with an end to everything: a program goes to every window of the group each lap,
@@ -20174,6 +20197,7 @@ function jazdaSlyszy(e, d) {
     const f = e.jazdaPyta; if (f && d.id === f.id) { e.jazdaPyta = null; f.dalej(); } return;
   }
   const J = [...JAZDY.values()].find(x => d.id === 'jazda-' + x.nr); if (!J || !J.czeka.delete(e.id)) return;
+  if (d.ok !== true && d.error === 'prowadzi człowiek' && rekaTu(e)) { jazdaStop(J.id); jtoast(t('Prowadzisz Ty.'), null, 1200); return; } // he drives with a key of his own, which the page above does not know, or with a pad: the game says so itself
   const pb = d.ok === true ? jazdaPrzebieg(d.przebieg) : null; if (pb) { J.dobrze++; e.przebiegi = [{ p: pb, w: e.jazdaW, stan: e.jazdaS, nr: J.nr }, ...arr(e.przebiegi)].slice(0, 5); liveChanged(e); }
   else if (d.error) J.zle.push(lstr(d.error, 160));
   if (!J.czeka.size) jazdaMeta(J); else if (J.dobrze === 1 && d.ok === true) { clearTimeout(J.zegar); J.zegar = setTimeout(() => { if (JAZDY.get(J.kl) === J) jazdaMeta(J); }, Math.max(4000, J.dlugo * 600)); } // one is home: the rest has as long as it needs to be half as fast
@@ -20392,6 +20416,39 @@ function modulyZnak(e) {
   if (e.bez && e.modulyCzesc && e.modulyBlad && e.modulyBlad.start) return { klasa: 'lv-gone', tytul: e.modulyBlad.tekst, tekst: t('nowy kawałek nie wstał, gra jedzie na poprzednim: {0}', e.modulyBlad.tekst) };
   if (e.modulyBlad && e.newer && e.newer.url === e.modulyBlad.url) return { klasa: 'lv-gone', tytul: e.modulyBlad.tekst, tekst: e.modulyBlad.razem ? t('w biegu nie weszło: {0}', e.modulyBlad.tekst) : t('nowa wersja ma błąd: {0}', e.modulyBlad.tekst) };
   return e.wBiegu && (!e.newer || e.wBiegu.czesc) && Date.now() - e.wBiegu.t < 11e3 ? { klasa: 'lv-biegu', tytul: t('Ten kawałek gry właśnie się zmienił, a gra jedzie dalej'), tekst: t('weszło: {0}', e.wBiegu.tekst) } : null;
+}
+
+/* ---------- what stands on this map, and what this machine stands on (24 Dec 2026, Opus Code) ----------
+   A car keeps in its scene the id of the map it drives on, and of the models it is made of. The house reads that by itself at every save (worker/uzywa.mjs) and says it with
+   the list of works. So in the menu of the map's window stands „Na tej mapie”: the car, the drone, the airship, each a click away, beside the map; and in the machine's menu
+   „Stoi na: Duża wyspa” leads back. No tool wrote a word about another one: a game nobody has made yet has this from its first save, under whatever name it keeps the id.
+   What the reader may not see is not in the list the house gives him, so it is not here either. */
+/* <kto-tu> (worker/kto-tu-twarz.test.mjs runs this part by itself) */
+const KTO_TU = 6;
+const uzyteWScenie = stan => { try { return [...new Set(arr((JSON.stringify(stan) || '').match(/"[0-9a-z]{26}"/g)).map(x => x.slice(1, -1)))]; } catch { return []; } };
+/* lista: the works of the house he sees (pracaZ), each with what it uses; id: this one; wScenie: what its scene holds right now, when it stands in a window. A version an agent laid
+   beside a work is left out while the work itself is on the list: it is one machine, and its versions are in its own menu */
+function ktoTuZwiazki(lista, id, wScenie = null) {
+  const ja = lista.find(x => x.id === id), moje = new Set(wScenie || (ja ? ja.uzywa : [])), stoja = id ? lista.filter(x => x.id !== id && arr(x.uzywa).includes(id)) : [], sa = new Set(stoja.map(x => x.id));
+  return { stoja: stoja.filter(x => !(x.z && x.z !== x.id && sa.has(x.z))), uzywa: lista.filter(x => x.id !== id && moje.has(x.id)) };
+}
+const ktoTuDom = q => (q.dom || (q.zrodlo && !q.zrodlo.dawna && q.zrodlo) || {}).id || null; // the thing in the house a living work is: his own, or the shared one he builds in
+function ktoTuMenu(id, p) {
+  praceCzytaj(); if (!PRACE.lista) return []; // it is asked for when a work comes into a window (zywaCtx); an old list is asked for anew and serves the next look
+  const tu = (p.dom || p.zrodlo || {}).id || null, teraz = new Map([...ZYWE.values()].filter(q => q !== p && ktoTuDom(q)).map(q => [ktoTuDom(q), uzyteWScenie(q.d.stan)])); // a machine in the window beside has just been put on this map: the house hears of it in a moment, he sees it now
+  const l = praceLista().map(x => (teraz.has(x.id) ? { ...x, uzywa: teraz.get(x.id) } : x)), z = ktoTuZwiazki(l, tu, uzyteWScenie(p.d.stan)), mapa = f => /^mapa/.test(f || '');
+  const czym = x => [(guestNow(x.gosc) || {}).tytul, x.jego ? (miejsceJa === true ? t('Ty') : 'Jozz') : x.od].filter(Boolean).join(' · '), poz = (x, label, desc) => ({ label, desc, icon: 't_praca', act: () => ktoTuOtworz(x, id) }), reszta = z.stoja.length - KTO_TU;
+  return [z.stoja.length ? { sep: true } : null, z.stoja.length ? { head: mapa(p.format || (l.find(x => x.id === tu) || {}).format) ? t('Na tej mapie') : t('Używają tego') } : null, ...z.stoja.slice(0, KTO_TU).map(x => poz(x, x.nazwa, czym(x))),
+    reszta > 0 ? { note: t('i jeszcze {0}: są w Warsztacie', reszta) } : null, z.uzywa.length ? { sep: true } : null, ...z.uzywa.slice(0, 3).map(x => poz(x, mapa(x.format) ? t('Stoi na: {0}', x.nazwa) : t('Używa: {0}', x.nazwa), t('otwórz obok')))].filter(Boolean);
+}
+/* </kto-tu> */
+/* It opens the way a link to it does, and then stands beside the window he asked from, both in sight. One that stood already only comes to the front; a guest, who looks at one thing
+   at a time, goes over to it, and the same menu leads him back */
+async function ktoTuOtworz(x, id) {
+  const byly = new Set(allIds()), nid = await RZECZ_OTWIERA.siedlisko({ id: x.id }, { id: x.id, miejsce: [] }).catch(err => (console.error(err), null)); if (!nid) return oknoRzeczy({ id: x.id });
+  const f = L.floats.findIndex(o => o.id === nid); if (phone || byly.has(nid) || f < 0 || !L.wins[id] || L.wins[nid].st.oglad) return nid;
+  if (isFloat(id)) zywaDwaObok(id, nid, 0.485); else { L.floats.splice(f, 1); if (L.max) { L.max = null; L.lens = false; } winBeside(id, nid, 'right', 0.5); afterChange(); }
+  focusWin(nid); return nid;
 }
 
 /* ---------- a game waits while he writes (24 Dec 2026, Opus Code) ----------

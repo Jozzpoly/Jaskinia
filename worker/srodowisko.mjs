@@ -23,6 +23,7 @@ import { sprawdzUstawienie, POKRETLO_ZESTAWOW } from './ustawienia.mjs';
 import { sprawdzPlik, wolnoWskazacBajty, naBase64, zBase64, rozmiarZBase64, stanZBajtow, NAJWIEKSZY_PLIK, NAJWIECEJ_BAJTOW_NA_DOBE, NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE } from './pliki.mjs';
 import { sprawdzOko } from './oko.mjs';
 import { spisModulow, bezSpisu, brakujace, STRONA } from './moduly.mjs';
+import { UZYWA, UZYWA_NAJWIECEJ, uzyteWStanie } from './uzywa.mjs';
 
 export const SRODOWISKO = 'srodowisko-1';
 export const CZYTELNIK_PODGLADU = 'podglad'; // imię czytającego bez klucza na podglądzie; uczestnikiem jest tylko tam
@@ -384,10 +385,13 @@ export class Srodowisko {
     else if (!sql.exec(`SELECT 1 AS jest FROM przekroj LIMIT 1`).toArray().length && sql.exec(`SELECT 1 AS jest FROM rzeczy LIMIT 1`).toArray().length) this._zbudujPrzekroj();
     // Spis sprzed chwili, w której obszar rzeczy z regułą lezy_z zaczął wynikać z rzeczy wskazanej: wyrównujemy go raz.
     // '3' (17 XI 2026): obszar z natury liczony po całym łańcuchu, a wartość włączająca zestawy wskazuje je w odniesieniach.
-    if (rdzen.meta('spis:lezy_z') !== '3') {
-      for (const rz of this.wszystkie({ rodzaj: 'wartosc/1', odlozone: 'razem' })) this._odniesienia(rz.id, rz.rodzaj, rz.cechy, this.ksztaltDla(rz.rodzaj));
-      this.wyrownajZNatury();
-      rdzen.ustawMeta('spis:lezy_z', '3');
+    // '4' (24 XII 2026): praca wskazuje rzeczy, których id trzyma w scenie (worker/uzywa.mjs). Prace zostają, jakie są: raz dopisujemy sam spis.
+    const spis = rdzen.meta('spis:lezy_z');
+    if (spis !== '4') {
+      const odNowa = (rodzaj) => { for (const rz of this.wszystkie({ rodzaj, odlozone: 'razem' })) this._odniesienia(rz.id, rz.rodzaj, rz.cechy, this.ksztaltDla(rz.rodzaj)); };
+      if (spis !== '3') { odNowa('wartosc/1'); this.wyrownajZNatury(); }
+      odNowa('siedlisko/1');
+      rdzen.ustawMeta('spis:lezy_z', '4');
     }
   }
 
@@ -543,6 +547,8 @@ export class Srodowisko {
       // że tam coś jest, i nawet czym się interesuje.
       // Jednym zapytaniem i z górną granicą: widoczność liczy się z obszaru wiersza, bez pytania o każdą rzecz osobno.
       wskazujaNa: (id) => cel.wskazujaNa(id, { dla: kto }),
+      // I w drugą stronę: czego używa praca. Mapa zamknięta przed czytającym nie zdradza tędy ani nazwy, ani tego, że jest.
+      uzywane: (ids) => cel.uzywane(ids, { dla: kto }),
       // Widok w wybranej chwili też jest czytaniem: położenia i chwila przechodzą przez te same okulary.
       widokNa: (widok, akt) => cel.widokNa(widok, akt, { dla: kto }),
       // Pochodzenie kopii (warianty, 19 XI 2026): tylko przy kopii, którą czytający widzi, a o źródle jego oczami.
@@ -868,6 +874,22 @@ export class Srodowisko {
       .sort((a, b) => (a.od < b.od ? -1 : a.od > b.od ? 1 : a.cecha < b.cecha ? -1 : a.cecha > b.cecha ? 1 : 0));
     if (w.length > limit) Object.defineProperty(lista, 'wiecej', { value: true });
     return lista;
+  }
+
+  // Czego używają te prace (id pracy → id rzeczy z jej sceny, worker/uzywa.mjs), oczami czytającego. Rzecz odłożona, zamknięta przed nim i taka, której nie ma,
+  // brzmią tak samo: nie stoi tu i nic o niej nie mówi. Tak samo praca, której czytający nie widzi. Jedno zapytanie po indeksie na pięćset prac.
+  uzywane(ids, { dla = undefined } = {}) {
+    const lista = [...new Set((ids || []).filter((x) => typeof x === 'string' && ID.test(x)))], mapa = new Map();
+    if (!lista.length) return mapa;
+    const zle = dla === undefined ? null : this._niewidoczneDla(dla), ukryte = (id, obszar) => !!zle && (zle.includes(obszar ?? null) || zle.includes(id));
+    for (let i = 0; i < lista.length; i += 500) {
+      for (const w of this.q(`SELECT o.od, o.cel, c.obszar AS obszar_celu, p.obszar AS obszar_pracy FROM odniesienia o JOIN rzeczy c ON c.id = o.cel JOIN rzeczy p ON p.id = o.od WHERE o.od IN (SELECT value FROM json_each(?)) AND o.cecha = ? AND c.odlozone = 0`, JSON.stringify(lista.slice(i, i + 500)), UZYWA)) {
+        if (ukryte(w.cel, w.obszar_celu) || ukryte(w.od, w.obszar_pracy)) continue;
+        if (!mapa.has(w.od)) mapa.set(w.od, []);
+        mapa.get(w.od).push(w.cel);
+      }
+    }
+    return mapa;
   }
 
   // Najnowsze słowa przy rzeczy albo kanale, w kolejności, w jakiej padły. Idzie po indeksie odniesienia_cel_cecha (cel, cecha)
@@ -2629,18 +2651,42 @@ export class Srodowisko {
     }
   }
 
+  // Zapisujemy tylko różnicę: praca zapisuje się co chwilę, a jej odniesienia prawie nigdy się nie zmieniają. Do 24 XII każdy zapis kasował je i wpisywał od nowa.
   _odniesienia(id, rodzaj, cechy, ksztalt) {
-    this.r.sql.exec(`DELETE FROM odniesienia WHERE od = ?`, id);
     const odn = odniesieniaZCech(ksztalt, cechy);
+    if (rodzaj === 'siedlisko/1') for (const cel of this._uzyteWPracy(id, cechy)) odn.push([UZYWA, cel]);
     if (rodzaj === 'propozycja/1' && typeof cechy.rzecz === 'string' && ID.test(cechy.rzecz) && !odn.some(([, c]) => c === cechy.rzecz)) odn.push(['rzecz', cechy.rzecz]);
     // Wartość, która włącza zestawy w zasięgu, wskazuje je: zmiana zestawu musi wiedzieć, w których zasięgach działa.
     if (rodzaj === 'wartosc/1' && cechy.pokretlo === POKRETLO_ZESTAWOW && Array.isArray(cechy.wartosc)) for (const z of cechy.wartosc) if (typeof z === 'string' && ID.test(z)) odn.push(['wartosc', z]);
-    const byly = new Set();
+    const stoja = new Set(), byly = new Set(), klucz = (cecha, cel) => cecha + '|' + cel, chce = new Set(odn.map(([cecha, cel]) => klucz(cecha, cel)));
+    for (const w of this.q(`SELECT cecha, cel FROM odniesienia WHERE od = ?`, id)) {
+      if (chce.has(klucz(w.cecha, w.cel))) stoja.add(klucz(w.cecha, w.cel));
+      else this.r.sql.exec(`DELETE FROM odniesienia WHERE od = ? AND cecha = ? AND cel = ?`, id, w.cecha, w.cel);
+    }
     for (const [cecha, cel] of odn) {
-      if (byly.has(cecha + '|' + cel)) continue;
-      byly.add(cecha + '|' + cel);
+      if (byly.has(klucz(cecha, cel)) || stoja.has(klucz(cecha, cel))) continue;
+      byly.add(klucz(cecha, cel));
       this.r.sql.exec(`INSERT INTO odniesienia (od, cecha, cel) VALUES (?, ?, ?)`, id, cecha, cel);
     }
+  }
+
+  // Rzeczy domu, których id stoją w scenie pracy (worker/uzywa.mjs), w kolejności ze sceny. Duża scena leży w osobnym zapisie, który się nie zmienia,
+  // więc raz przeczytaną pamiętamy: zmiana nazwy pracy nie czyta półtora megabajta drugi raz.
+  _uzyteWPracy(id, cechy) {
+    let l = [];
+    if (cechy.stan !== undefined) l = uzyteWStanie(JSON.stringify(cechy.stan));
+    else if (typeof cechy.stan_zapis === 'string') {
+      const pam = (this._uzyteWZapisach ??= new Map());
+      if (!pam.has(cechy.stan_zapis)) {
+        const z = this._bajtyZapisu(cechy.stan_zapis);
+        if (pam.size > 30) pam.clear();
+        pam.set(cechy.stan_zapis, z ? uzyteWStanie(new TextDecoder().decode(zBase64(z.tresc))) : []);
+      }
+      l = pam.get(cechy.stan_zapis);
+    }
+    if (!l.length) return [];
+    const sa = new Set(this.q(`SELECT id FROM rzeczy WHERE id IN (SELECT value FROM json_each(?))`, JSON.stringify(l)).map((w) => w.id));
+    return l.filter((x) => x !== id && sa.has(x)).slice(0, UZYWA_NAJWIECEJ);
   }
 
   // Prawo do skutku propozycji, jedno dla rozstrzygnięcia i dla ruchu "domyslny": rozstrzyga właściciel albo uczestnik,
