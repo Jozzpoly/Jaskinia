@@ -17204,7 +17204,7 @@ async function oknoWgraj(e, d) {
   if (e.wgrywa) { odp(false, t('czekam na odpowiedź o poprzednim pliku')); return; }
   const nie = (e.wgrywaNie || []).filter(x => Date.now() - x < 60e3); if (nie.length >= 3) { odp(false, t('to okno pytało już trzy razy w minucie i trzy razy usłyszało „nie”')); return; } e.wgrywa = true; // a tool that keeps asking does not wear him out
   const nazwy = ok.length === 1 ? '„' + ok[0].nazwa + '” (' + oknoRozmiar(ok[0].u8.length) + ')' : tn(ok.length, 'plik', 'pliki', 'plików') + ' (' + oknoRozmiar(ok.reduce((a, p) => a + p.u8.length, 0)) + ')';
-  const tak = await new Promise(wynik => { askPop(oknoKotwica(oknoPunkt(e, d.x, d.y)), { title: typeOf(L.wins[e.id]).name, text: t('Zostawić {0} w domu? Wtedy zobaczy to też telefon, znajomy z linku i agent.', nazwy), ok: t('Zostaw w domu'), okClass: '', cancel: t('Nie'), zwloka: 250 }, () => wynik(true)); oknoPoZamknieciu(() => setTimeout(() => wynik(false), 0)); });
+  const tak = await new Promise(wynik => { askPop(oknoKotwica(oknoPunkt(e, d.x, d.y)), { title: typeOf(L.wins[e.id]).name, text: t('Zostawić {0} w domu? Wtedy zobaczy to też telefon, znajomy z linku i agent.', nazwy), ok: t('Zostaw w domu'), okClass: '', cancel: t('Nie'), zwloka: 700 }, () => wynik(true)); oknoPoZamknieciu(() => setTimeout(() => wynik(false), 0)); });
   try {
     e.wgrywaNie = tak ? [] : [...nie, Date.now()]; if (!tak) { odp(false, t('zostaje tylko tutaj')); return; }
     const p = ZYWE.get(e.zywa), gdzie = p && p.dom ? await fetch(new URL('/api/srodowisko/rzecz?id=' + p.dom.id, location.href).href, { cache: 'no-store', signal: AbortSignal.timeout(12000) }).then(r => r.json()).then(x => (x && x.rzecz ? { obszar: x.rzecz.obszar ?? null } : {})) : {}, id = [];
