@@ -443,7 +443,8 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       const cs = cn > 0.05 ? `0 ${Math.min(16, cn * 0.5).toFixed(1)}px ${Math.min(40, cn * 1.25).toFixed(1)}px rgba(0,0,0,${tnij(0.16 + cn * 0.012, 0, 0.45).toFixed(2)})` : '';
       const bl = e.blysk && e.blysk.alfa > 0.01 ? { n: '0 -2px', s: '0 2px', e: '2px 0', w: '-2px 0' }[e.blysk.krawedz] : null;
       const krawedz = tanio ? (k.krawedzOst || '') : wk > 0.02 ? `inset 0 0 0 1px color-mix(in srgb, var(--rule-2) ${Math.round(wk * 100)}%, transparent), 0 ${(14 * wk).toFixed(1)}px ${(30 * wk).toFixed(1)}px -${(18 * wk).toFixed(1)}px rgba(0,0,0,${(0.55 * wk).toFixed(2)})` : '';
-      const sh2 = [cs, bl ? `inset ${bl} 0 color-mix(in srgb, var(--hand) ${Math.round(e.blysk.alfa * 100)}%, transparent)` : '', krawedz].filter(Boolean).join(', ');
+      const lezy = !tanio && wk <= 0.02 && t < 0.5 ? `0 0 0 1.5px ${K.tlo || 'transparent'}, 0 8px 18px -10px rgba(0,0,0,.55)` : ''; // pulpit: brzeg i cień, żeby było widać, gdzie kończy się jedna, a zaczyna druga
+      const sh2 = [cs, lezy, bl ? `inset ${bl} 0 color-mix(in srgb, var(--hand) ${Math.round(e.blysk.alfa * 100)}%, transparent)` : '', krawedz].filter(Boolean).join(', ');
       if (!tanio) k.krawedzOst = krawedz;
       if (sh2 !== k.cien) { k.cien = sh2; k.kb.style.boxShadow = sh2; }
     }
@@ -716,7 +717,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       // wypełnienie zamiast przerywanej obwódki; nazwa z liczbą w lewym górnym rogu pola, chwyt za nią niesie rodzinę.
       // W stanie ciekłym to samo pole staje się tacą dzielnicy rodziny razem z nagłówkiem, jak ramka rodziny na starej
       // mapie działek; w przejściu płynie między jednym a drugim (11 XII: rodziny bez ramek i ciasno to była różnica)
-      const ramkiW = regula && regula.ramki === false ? 0 : tnij(1 - t * 2, 0, 1), { wRece = new Map(), bezRodziny = '' } = stan();
+      const ramkiW = regula && regula.ramki === false ? 0 : tnij(1 - t * 2, 0, 1), { wRece: niesieDo = new Map(), bezRodziny = '' } = stan(); // kafel w ręce -> rodzina, do której teraz należy
       const dzR = new Map();
       // klucz dzielnicy rodziny w stanie ciekłym to „r:<rodzina>”, klucz półki w stałym to sama rodzina
       if (ck && t > 0) for (const D of ck.dzielnice) if (!D.drobne) { const wR = !!nies && nies.D.klucz === D.klucz; dzR.set(String(D.klucz).replace(/^r:/, ''), wR ? { ...wRece('t:' + D.klucz, nies.D.prostokat), wR } : plynnie('t:' + D.klucz, zLupa(D.prostokat))); }
@@ -728,7 +729,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         if (!f) { f = h('div', { class: 'prz-pole' }); dzEl.set('f:' + ram.klucz, f); warstwaPol.append(f); }
         uzyte.add('f:' + ram.klucz);
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-        const swoi = wRece.size && t < 0.5 ? [...ram.czlonkowie.filter((id) => !wRece.has(id) || wRece.get(id) === ram.klucz), ...[...wRece].filter(([id, k]) => k === ram.klucz && !ram.czlonkowie.includes(id)).map(([id]) => id)] : ram.czlonkowie;
+        const swoi = niesieDo.size && t < 0.5 ? [...ram.czlonkowie.filter((id) => !niesieDo.has(id) || niesieDo.get(id) === ram.klucz), ...[...niesieDo].filter(([id, k]) => k === ram.klucz && !ram.czlonkowie.includes(id)).map(([id]) => id)] : ram.czlonkowie;
         f.classList.toggle('bierze', swoi !== ram.czlonkowie && swoi.length > ram.czlonkowie.length);
         for (const id of swoi) { const q = wyswietlane.get(id); if (!q) continue; x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h); }
         if (!(x1 > x0)) { e.hidden = true; f.hidden = true; continue; }

@@ -196,6 +196,12 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const g = reka && reka.gest, niesie = t === 0 && !!g && (g.rodzaj === 'ruch' || g.rodzaj === 'chwytG') && !!g.niesione && zRamkami(), k = reka ? reka.kam.k : 1;
     wRece = niesie ? M.rodzinaWRece({ rodzina: rodzinaRzeczy, prostokaty: reka.rzeczy, przed: g.przed, niesione: g.niesione, marg: 8 / k, prog: 48 / k }) : new Map();
   }
+  // Na pulpicie duży kafel potrafi przykryć mały w całości (obca ręka, 24 XII: MiniFeniks zniknął i nic o nim nie mówiło)
+  function powiedzCoPodSpodem(akt) {
+    const na = new Set([...reka.zazn].flatMap((id) => (reka.grupy.has(id) ? reka.grupy.get(id).czlonkowie : [id]))), przed = new Map((akt.zmiany || []).map((z) => [z.id, z.przed])), cz = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    const pod = [...reka.rzeczy.values()].filter((r) => !na.has(r.id) && [...na].some((id) => { const n = reka.rzeczy.get(id), p = przed.get(id); return n && cz(n, r) > 0.94 * r.w * r.h && !(p && cz(p, r) > 0.94 * r.w * r.h); })).map((r) => (poId.get(r.id) || {}).nazwa || r.id);
+    if (pod.length) powiedzWOknie(t_('Pod spodem leży teraz: {0}. Klawisz [ odsyła ten kafel na spód.', pod.join(', ')), 9000);
+  }
   function rodzinyPoAkcie(akt) {
     if (akt.co !== 'przesun' || !zRamkami() || !(akt.zmiany && akt.zmiany.length)) return null;
     const niesione = [...reka.zazn].flatMap((id) => (reka.grupy.has(id) ? reka.grupy.get(id).czlonkowie : [id])), k = reka.kam.k;
@@ -264,6 +270,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const dolacz = strzalka && performance.now() - strzalka < 80 && performance.now() - seria < 900; if (strzalka) { seria = performance.now(); strzalka = 0; } else seria = 0;
     ustapPoPuszczeniu(akt);
     if (!stykT() && (akt.co === 'przesun' || akt.co === 'rozmiar')) przeloz([...reka.zazn].flatMap((id) => (reka.grupy.has(id) ? reka.grupy.get(id).czlonkowie : [id])));
+    if (!stykT() && (akt.co === 'przesun' || akt.co === 'rozmiar')) powiedzCoPodSpodem(akt);
     const zmiany = M.zAktuReki(akt, { widok: P.widokId || null, miejsca: zapis.miejsca(), grupy: [...zapis.grupy().values()] });
     if (zmiany.length) zapis.aktReki(zmiany);
     // odczucie: puszczenie z prędkością ręki; przyleganie krawędzi do sąsiada
@@ -383,7 +390,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (podglad) { regula = podglad.regula; podglad = null; root.classList.remove('podglad'); }
     const { uklad: _stary, ...R } = kopia(m.regula) || { v: 1 }, doT = ok(m.t) ? m.t : 1;
     const kam = { ...reka.kam }; if (!patrzTak) lupa = { k: 1, x: 0, y: 0 }; kamAnim = null;
-    przywroc({ miejsca: m.miejsca || {}, grupy: m.grupy || [], regula: znak ? { ...R, uklad: znak } : R });
+    przywroc({ miejsca: m.miejsca || {}, grupy: m.grupy || [], regula: znak ? { ...R, uklad: { id: znak.id, nazwa: znak.nazwa, t: doT } } : R }); // `t`: gdy dom odda ten układ po przeładowaniu albo z innego urządzenia, wiadomo też, czy był pulpitem
     if (patrzTak) reka.kam = kam; else kameraUkladu(); naStan(doT); zapiszKamere();
     krok = Math.max(krok, ...hist.keys()) + 1; hist.set(krok, { ...migawka(), t: doT });
     P.krok(etykieta, krok); P.zapiszOko({ t: doT }); rysujPasek();
@@ -601,6 +608,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
 
   // --- przejście: przełącznik i suwak -------------------------------------------------------------------------------
   const progReki = () => M.liczby(regula).progReki;
+  // Linia cięcia staje na kaflu, który po dalszym ruchu nie pokazałby już nazwy (obca ręka, 24 XII: Companion Brain zniknął w pasku 12 px, bez słowa); węższy, zanim ręka zaczęła, zostaje.
+  const zgniata = (uk, uk0) => { for (const [id, r] of uk.prostokaty) { const p = uk0.prostokaty.get(id); if (p && (r.w < Math.min(40, p.w) - 0.5 || r.h < Math.min(28, p.h) - 0.5)) return true; } return false; };
   function przelacz(x = null, y = null) {
     const z = tAnim ? tAnim.do : t;
     const doT = z < 0.5 ? 1 : 0; // drugie naciśnięcie wraca
@@ -743,8 +752,11 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       // róg: najpierw linia zewnętrzna, potem wewnętrzna, liczona już z pola, które zostawiła pierwsza
       let R2 = g.r0, uk = g.uk0;
       for (const c of g.linie) {
-        R2 = M.przesunCiecie(R2, c.sciezka, M.udzialZPunktu(uk.ciecia.find((x) => x.sciezka === c.sciezka) || c, q), kont());
-        uk = M.ukladCiekly({ ...kont(), regula: R2, drzewo: R2.drzewa[postura], miara: miara(), wagi: R2.wagi, liczby: M.liczby(R2, null, okno), postura });
+        const R1 = R2, cz = uk.ciecia.find((x) => x.sciezka === c.sciezka) || c, cel = M.udzialZPunktu(cz, q);
+        const licz = (u) => { const R = M.przesunCiecie(R1, c.sciezka, u, kont()); return [R, M.ukladCiekly({ ...kont(), regula: R, drzewo: R.drzewa[postura], miara: miara(), wagi: R.wagi, liczby: M.liczby(R, null, okno), postura })]; };
+        let w = licz(cel);
+        if (zgniata(w[1], g.uk0)) { let a = cz.udzial, z = cel, dobry = null; for (let i = 0; i < 9; i++) { const m = (a + z) / 2, v = licz(m); if (zgniata(v[1], g.uk0)) z = m; else { a = m; dobry = v; } } w = dobry || licz(cz.udzial); }
+        [R2, uk] = w;
       }
       regula = R2; ck = uk; g.ruszyl = true;
       popros(); return;
@@ -1248,6 +1260,17 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const el = document.elementsFromPoint(x, y).find((e) => scena.contains(e) && e.closest('.prz-k'));
     return el ? (CZESCI_KAFLA.find(([s]) => el.closest(s)) || [])[1] || null : null;
   }
+  // Większy i mniejszy bez szukania linii: w mozaice rośnie waga rzeczy, na pulpicie i w stanie stałym sama karta, od środka
+  function zmienWielkosc(ids, kier) {
+    const f = kier > 0 ? 1.45 : 1 / 1.45, et = kier > 0 ? t_('większy') : t_('mniejszy');
+    if (t >= 0.5) {
+      const W0 = { ...(regula.wagi || {}) }, po = { ...W0 }, L = M.liczby(regula); let ruszyl = false; for (const id of ids) { const a = ok(W0[id]) ? W0[id] : 1, b = tnij(a * f, L.wagaMin, L.wagaMax); if (Math.abs(b - a) > 1e-9) { po[id] = b; ruszyl = true; } }
+      if (!ruszyl) { powiedzWOknie(kier > 0 ? t_('Większy już nie będzie.') : t_('Mniejszy już nie będzie.')); return; }
+      regula = { ...regula, z: 'reka', wagi: po }; przeliczCiekly(); poZmianieUkladu(et, { reguleJuzMam: true }); return;
+    }
+    const g = Math.sqrt(f), zm = ids.map((id) => { const r = staly.prostokaty.get(id); return r && { co: 'poloz', rodzaj: 'miejsce/1', rzecz: id, cechy: { rzecz: id, x: r.x + r.w / 2, y: r.y + r.h / 2, szer: Math.round(Math.max(48, r.w * g)), wys: Math.round(Math.max(32, r.h * g)), zrodlo: 'reka' } }; }).filter(Boolean);
+    if (zm.length) zastosujZmiany(zm, et);
+  }
   function menuRzeczy(id, czesc = null) {
     const r = poId.get(id), rp = r && r.repo;
     const m = zapis.miejsca().get(id);
@@ -1266,6 +1289,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       pozycjaRodziny(wielu ? zazn : [id]), ...pozycjeUkladu(),
       { note: zdanie },
       { sep: true },
+      { label: t_('Większy'), desc: t < 0.5 ? null : t_('zabiera miejsce sąsiadom'), icon: 'plus', act: () => zmienWielkosc(wielu ? zazn : [id], 1) }, { label: t_('Mniejszy'), icon: 'minus', act: () => zmienWielkosc(wielu ? zazn : [id], -1) },
       ...(t < 0.5 && !stykT() ? [{ label: t_('Na wierzch'), hint: 'Ctrl+Shift+]', act: () => { przeloz(wielu ? zazn : [id]); poZmianieUkladu(t_('na wierzch'), { reguleJuzMam: true }); } }, { label: t_('Na spód'), hint: 'Ctrl+Shift+[', act: () => { przeloz(wielu ? zazn : [id], false); poZmianieUkladu(t_('na spód'), { reguleJuzMam: true }); } }] : []),
       m ? { label: t_('Wróć pod regułę'), desc: t_('miejsce i rozmiar znów daje reguła'), act: () => zastosujZmiany([M.podRegule(id)], t_('pod regułę')) } : null,
       t >= 0.5 ? pozycjaMiary() : null,
@@ -1456,7 +1480,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   let odcisk = '';
   const odciskTeraz = () => JSON.stringify(zapis.dokument || null);
   const zapamietajOdcisk = () => { odcisk = odciskTeraz(); };
-  const odZapisu = zapis.naZmiane ? zapis.naZmiane(() => { rysujPasek(); queueMicrotask(() => { if (odciskTeraz() !== odcisk) { const R0 = zapis.obraz().regula; if (R0) { if (podglad) podglad.regula = R0; else regula = R0; } naDane(); } }); }) : null;
+  const odZapisu = zapis.naZmiane ? zapis.naZmiane(() => { rysujPasek(); queueMicrotask(() => { if (odciskTeraz() !== odcisk) { const R0 = zapis.obraz().regula, inny = !!R0 && znakUkladu(R0) !== znakUkladu(podglad ? podglad.regula : regula); if (R0) { if (podglad) podglad.regula = R0; else regula = R0; } naDane(); if (inny && !podglad && R0.uklad && ok(R0.uklad.t)) { naStan(R0.uklad.t); if (R0.uklad.t === 0) kameraUkladu(); } } }); }) : null;
   zapamietajOdcisk();
 
   // --- rozmiar okna -----------------------------------------------------------------------------------------------

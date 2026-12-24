@@ -72,6 +72,20 @@ test('PU10. właściciel trzyma układy w domu: nowy, zmiana, usunięcie z drog�
   await U.zapisz({ id: 'b', nazwa: 'Aaa', migawka: m }); await U.zapisz({ id: 'a', nazwa: 'Nocny pulpit', migawka: m }); assert.deepEqual((await U.wczytaj()).map((x) => [x.id, x.nazwa]), [['a', 'Nocny pulpit'], ['b', 'Aaa']]); assert.ok(U.lista[0].punkt, 'zmiana nazwy nie gubi punktu powrotu');
   const u = await U.usun('a'); assert.deepEqual((await U.wczytaj()).map((x) => x.id), ['b']); await U.oddaj(u); assert.equal((await U.wczytaj()).length, 2); assert.deepEqual(D.ruchy.map((r) => r.co), ['poloz', 'poloz', 'poloz', 'odloz', 'przywroc']);
 });
+test('PU10c. usunięty układ da się znaleźć i przywrócić także później, z innej karty; cudze odłożone widoki się nie pokazują', async () => {
+  const D = dom(), czytaj = async (a) => ({ status: 200, odp: { rzeczy: [...D.R.values()].filter((r) => !!r.odlozone === /odlozone=tak/.test(a)).reverse() } }), U = utworzUklady({ start: 'start', czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }), m = zrob('siatka', OKNA[0]);
+  await U.zapisz({ id: 'a', nazwa: 'Nocny', migawka: m, punkt: m }); await U.usun('a'); D.R.set('stary', { id: 'stary', rodzaj: 'widok/1', odlozone: true, cechy: { nazwa: 'Warsztat', uklad: {} } });
+  const V = utworzUklady({ start: 'start', czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }); await V.wczytaj(); const L = await V.usuniete(); assert.deepEqual(L.map((u) => u.nazwa), ['Nocny']); await V.oddaj(L[0]); assert.deepEqual((await V.wczytaj()).map((u) => [u.id, u.nazwa]), [['a', 'Nocny']]); assert.deepEqual(await V.usuniete(), []);
+});
+test('PU10d. nazwa wpisana, zanim dom odpowiedział na założenie, nie zakłada układu drugi raz; a podwójny z 24 XII widać raz', async () => {
+  const D = dom(), m = zrob('siatka', OKNA[0]); let pusc = null, ile = 0; const pisz = async (c) => { ile++; if (ile === 1) await new Promise((r) => { pusc = r; }); return D.pisz(c); };
+  const czytaj = async () => ({ status: 200, odp: { rzeczy: [...D.R.values()].reverse() } }), U = utworzUklady({ start: 'start', czytaj, pisz, wlasciciel: true });
+  const p1 = U.zapisz({ id: 'a', nazwa: 'Mój układ', migawka: m, punkt: m }); while (!pusc) await new Promise((r) => setTimeout(r, 1)); const dawny = { ...U.lista[0] };
+  const p2 = U.zapisz({ ...dawny, nazwa: 'Nocny' }); pusc(); await p1; await p2; await U.zapisz({ ...dawny, nazwa: 'Nocny 2' });
+  assert.equal([...D.R.values()].filter((r) => (r.cechy.uklad || {}).z === 'start').length, 1); assert.deepEqual((await U.wczytaj()).map((u) => u.nazwa), ['Nocny 2']);
+  const V = utworzUklady({ start: 'start', czytaj: async () => ({ status: 200, odp: { rzeczy: [{ id: 'x1', utworzono: '1', zmieniono: '2026-12-24T17:00', cechy: cechyUkladu({ id: 'k', nazwa: 'Mój układ', migawka: m }, 'start') }, { id: 'x2', utworzono: '2', zmieniono: '2026-12-24T17:09', cechy: cechyUkladu({ id: 'k', nazwa: 'Nocny', migawka: m }, 'start') }] } }), pisz, wlasciciel: true });
+  assert.deepEqual((await V.wczytaj()).map((u) => [u.rzecz, u.nazwa]), [['x2', 'Nocny']]);
+});
 test('PU10b. dwa szybkie zapisy tego samego układu to jedna rzecz w domu, a na liście stoi od razu', async () => {
   const D = dom(), U = utworzUklady({ start: 'start', czytaj: D.czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }), m = zrob('siatka', OKNA[0]), p1 = U.zapisz({ id: 'a', nazwa: 'Jeden', migawka: m }), p2 = U.zapisz({ id: 'a', nazwa: 'Dwa', migawka: m });
   assert.deepEqual(U.lista.map((x) => x.nazwa), ['Dwa']); await Promise.all([p1, p2]); assert.equal([...D.R.values()].filter((r) => r.cechy.uklad.z).length, 1); assert.equal((await U.wczytaj())[0].nazwa, 'Dwa');

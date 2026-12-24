@@ -103,18 +103,19 @@ export function utworzUklady({ start, czytaj, pisz, lokalny = null, wlasciciel =
     await kolejka;
     const w = await czytaj('spis?rodzaj=widok/1&ile=100');
     if (!(w && w.status === 200 && w.odp && Array.isArray(w.odp.rzeczy))) throw new Error('dom nie oddał układów');
-    const z = w.odp.rzeczy.filter((r) => r && r.id !== start && r.cechy && r.cechy.uklad && r.cechy.uklad.z === start).sort((a, b) => (String(a.utworzono) < String(b.utworzono) ? -1 : 1)).map((r) => zCech(r.cechy, r.id));
+    const z = w.odp.rzeczy.filter((r) => r && r.id !== start && r.cechy && r.cechy.uklad && r.cechy.uklad.z === start).sort((a, b) => (String(a.utworzono) < String(b.utworzono) ? -1 : 1)).map((r) => ({ ...zCech(r.cechy, r.id), zm: String(r.zmieniono || r.utworzono || '') }))
+      .filter((u, i, L) => !L.some((x, j) => x.id === u.id && (x.zm > u.zm || (x.zm === u.zm && j < i)))).map(({ zm, ...u }) => u); // jeden klucz, jeden układ: 24 XII szybko wpisana nazwa potrafiła założyć go w domu dwa razy; zostaje ten zmieniany ostatnio
     lista = [...z, ...lista.filter((u) => !u.rzecz && !z.some((x) => x.id === u.id))]; wczytane = true; // te, które jeszcze nie doszły, zostają na liście
     return lista;
   }
   // nowy albo zmiana: nazwa, migawka i punkt powrotu idą razem, bo to jedna rzecz i jeden zapis. Na liście stoi od razu, w domu po chwili
   function zapisz(u0) {
-    const jest = lista.find((x) => x.id === u0.id), u = { rzecz: null, wzor: null, punkt: null, ...jest, ...kopia(u0), blad: null };
+    const jest = lista.find((x) => x.id === u0.id), u = { wzor: null, punkt: null, ...jest, ...kopia(u0), rzecz: (jest && jest.rzecz) || u0.rzecz || null, blad: null };
     lista = jest ? lista.map((x) => (x === jest ? u : x)) : [...lista, u];
     if (!wDomu) { doLokalnych(); return Promise.resolve(u); }
     return poKolei(async () => {
       const x = lista.find((y) => y.id === u.id); if (!x) return u; // usunięty, zanim doszedł
-      try { const odp = await ruch(x.rzecz ? { co: 'poloz', rzecz: x.rzecz, rodzaj: 'widok/1', wersja: 'dowolna', cechy: cechyUkladu(x, start) } : { co: 'poloz', rodzaj: 'widok/1', obszar: null, cechy: cechyUkladu(x, start) }); x.rzecz ||= odp.rzecz; x.blad = null; return x; } catch (e) { x.blad = e.message; throw e; }
+      try { const odp = await ruch(x.rzecz ? { co: 'poloz', rzecz: x.rzecz, rodzaj: 'widok/1', wersja: 'dowolna', cechy: cechyUkladu(x, start) } : { co: 'poloz', rodzaj: 'widok/1', obszar: null, cechy: cechyUkladu(x, start) }); x.rzecz ||= odp.rzecz; x.blad = null; const nowszy = lista.find((y) => y.id === x.id); if (nowszy) nowszy.rzecz ||= x.rzecz; return x; } catch (e) { x.blad = e.message; throw e; }
     });
   }
   function usun(id) {
@@ -126,7 +127,12 @@ export function utworzUklady({ start, czytaj, pisz, lokalny = null, wlasciciel =
     lista = [...lista.filter((x) => x.id !== u.id), u]; if (!wDomu) { doLokalnych(); return Promise.resolve(u); }
     return poKolei(async () => { if (u.rzecz) await ruch({ co: 'przywroc', rzecz: u.rzecz, wersja: 'dowolna' }); return u; }).then(() => (u.rzecz ? u : zapisz(u)));
   }
-  return { wczytaj, zapisz, usun, oddaj, get lista() { return lista; }, get wczytane() { return wczytane; }, get wDomu() { return wDomu; }, spokoj: () => kolejka };
+  // odłożone w domu: droga powrotna także następnego dnia, gdy „Cofnij” dawno zgasło
+  async function usuniete() {
+    if (!wDomu) return []; await kolejka; const w = await czytaj('spis?rodzaj=widok/1&odlozone=tak&ile=60'); if (!(w && w.status === 200 && w.odp && Array.isArray(w.odp.rzeczy))) throw new Error('dom nie oddał usuniętych układów');
+    return w.odp.rzeczy.filter((r) => r && r.cechy && r.cechy.uklad && r.cechy.uklad.z === start && !lista.some((u) => u.rzecz === r.id)).map((r) => ({ ...zCech(r.cechy, r.id), kiedy: String(r.zmieniono || '').slice(0, 10) }));
+  }
+  return { wczytaj, zapisz, usun, oddaj, usuniete, get lista() { return lista; }, get wczytane() { return wczytane; }, get wDomu() { return wDomu; }, spokoj: () => kolejka };
 }
 
 // --- pas z obrazkami -------------------------------------------------------------------------------------------------------
@@ -172,8 +178,20 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
       { label: t_('Wróć do zapamiętanego'), desc: inny ? t_('układ sprzed Twoich zmian; Ctrl+Z je oddaje') : t_('nic się od tamtej chwili nie zmieniło'), icon: 'reset', disabled: !inny, act: () => { if (tu) { wez(u.punkt, z, t_('powrót układu: {0}', u.nazwa)); poWyborze(t_('„{0}” stoi tak, jak go zapamiętałeś. Ctrl+Z oddaje zmiany.', u.nazwa)); } else { zapisz({ ...u, migawka: u.punkt }); rysuj(); } } },
       { label: t_('Powiel'), desc: t_('drugi taki sam, do psucia'), icon: 'plus', act: () => { zapisz({ id: nowyKlucz(), nazwa: wolna(u.nazwa), migawka: m, punkt: m, wzor: null }); rysuj(); } },
       { sep: true },
-      { label: t_('Usuń ten układ'), icon: 'trash', danger: true, act: () => { if (tu) nazwij(null); uklady.usun(u.id).catch(nieDoszlo); rysuj(); const tx = t_('Układ „{0}” usunięty.', u.nazwa); if (P.powiedzZ) P.powiedzZ(tx, { label: t_('Cofnij'), act: () => { uklady.oddaj(u).catch(nieDoszlo); if (tu && !znak()) nazwij({ id: u.id, nazwa: u.nazwa }); rysuj(); } }); else powiedz(tx); } },
+      { label: t_('Usuń ten układ'), icon: 'trash', danger: true, act: () => usunUklad({ ...u, migawka: m }, tu) },
+      ...(uklady.wDomu ? [{ label: t_('Usunięte układy…'), desc: t_('każdy da się przywrócić'), icon: 'reset', act: () => pokazUsuniete(at) }] : []),
     ], at);
+  }
+  // Usunięcie tego, na który patrzy, stawia sąsiedni z listy: bez tego zostawał drugi „Mój Start” z treścią usuniętego (obca ręka, 24 XII)
+  function usunUklad(u, tu) {
+    const L = uklady.lista, i = L.findIndex((x) => x.id === u.id), nast = tu ? L[i - 1] || L[i + 1] || null : null;
+    if (nast) wez(nast.migawka, { id: nast.id, nazwa: nast.nazwa }, t_('usunięcie układu: {0}', u.nazwa)); else if (tu) nazwij(null);
+    uklady.usun(u.id).catch(nieDoszlo); cisza ||= {}; rysuj();
+    const tx = nast ? t_('Układ „{0}” usunięty. Widzisz teraz „{1}”.', u.nazwa, nast.nazwa) : t_('Układ „{0}” usunięty.', u.nazwa), oddaj = () => { uklady.oddaj(u).catch(nieDoszlo); if (nast) wez(u.migawka, { id: u.id, nazwa: u.nazwa }, t_('układ: {0}', u.nazwa)); else if (tu && !znak()) nazwij({ id: u.id, nazwa: u.nazwa }); rysuj(); };
+    if (P.powiedzZ) P.powiedzZ(tx, { label: t_('Cofnij'), act: oddaj }); else powiedz(tx);
+  }
+  function pokazUsuniete(at) {
+    uklady.usuniete().then((L) => { if (!L.length) { powiedz(t_('Nie ma usuniętych układów.')); return; } P.menu([{ head: t_('Usunięte układy') }, ...L.map((u) => ({ label: u.nazwa, desc: u.kiedy ? t_('usunięty {0}', u.kiedy) : null, icon: 'reset', act: () => { uklady.oddaj(u).then(() => { rysuj(); powiedz(t_('Układ „{0}” jest znowu na liście.', u.nazwa)); }, nieDoszlo); rysuj(); } }))], at); }, nieDoszlo);
   }
   // obrazek: te same prostokąty co na ekranie, w barwach życia, w kształcie tego okna
   function rysujObrazek(cv, m) {
