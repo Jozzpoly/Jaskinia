@@ -540,7 +540,11 @@ const EN = {
   'Zamknij': 'Close', 'Zamknij komunikat': 'Close the message',
   'uśpienie okna {0}': 'putting window {0} to sleep',
   'Uśpione przy krawędzi: {0}. Guzik na krawędzi je przywróci.': 'Asleep at the edge: {0}. The button on the edge brings it back.',
-  'puść: okno zaśnie przy tej krawędzi': 'let go: the window falls asleep at this edge',
+  // a floating window at the edges of the stage
+  'Schowaj przy krawędzi': 'Put away at the edge', 'Zminimalizuj na pasek': 'Minimise to the strip', 'Zamknij puste okno': 'Close the empty window', 'z Shiftem: lewa połowa': 'with Shift: left half', 'z Shiftem: prawa połowa': 'with Shift: right half',
+  'Lewa połowa': 'Left half', 'Prawa połowa': 'Right half', 'Cały ekran': 'Whole screen', 'Lewa górna ćwiartka': 'Top left quarter', 'Prawa górna ćwiartka': 'Top right quarter', 'Lewa dolna ćwiartka': 'Bottom left quarter', 'Prawa dolna ćwiartka': 'Bottom right quarter',
+  'Poprzednia wielkość': 'Previous size', 'ta sprzed krawędzi, na tym samym miejscu': 'the one from before the edge, in the same place', 'okno {0}: {1}': 'window {0}: {1}',
+  'Wyjęte okno przy krawędzi ekranu': 'A taken out window at the edge of the screen', 'bierze połowę (z boku), cały ekran (u góry) albo ćwiartkę (w rogu); zanim puścisz, widać, gdzie stanie. Odciągnięte wraca do swojej wielkości. To samo jest w menu okna.': 'takes a half (at the side), the whole screen (at the top) or a quarter (in a corner); before you let go you see where it will stand. Pulled away it has its own size again. The window’s menu does the same.',
   'z Shiftem: wstaw wzdłuż całej krawędzi': 'with Shift: put it along the whole edge',
   'puść: zagraj tu w {0}': 'let go: play {0} here',
   '{0} nie gra w oknie': '{0} does not play in a window',

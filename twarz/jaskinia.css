@@ -289,6 +289,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
    15 Dec: one pixel in from the edge the cursor said nothing and nothing stretched; that pixel was the border) */
 .win.float { border-width: 0; box-shadow: var(--shadow), 0 0 0 1px rgba(0, 0, 0, .25); }
 .win.float::before { content: ""; position: absolute; inset: 0; z-index: 7; pointer-events: none; border: 1px solid var(--rule-2); border-radius: inherit; }
+.win.float.przyp { border-radius: 0; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); } /* on a half or in a corner: two of them meet in one line, without the notches of round corners, and no shadow lies on the other one or on the strip under Start */
 .win.behind, .win.off { visibility: hidden; pointer-events: none; }
 /* a window carried by its bar goes with the hand, above the rest, a little see-through so the place under it shows;
    carried out far enough to sleep, it fades; let go, it slides out or glides home (50-shell.js, headDown) */
@@ -356,8 +357,11 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 @container frame (max-width: 640px) { .jk-pin span { display: none; } }
 @container frame (max-width: 340px) { .wctx { display: none; } }
 
-.jk-menu .mi-szukaj { position: sticky; top: 0; z-index: 2; width: 100%; box-sizing: border-box; margin: 0 0 4px; }
-.jk-menu.types .mi-szukaj { grid-column: 1 / -1; column-span: all; }
+/* the search field stays at the top of a long list on a strip of the list's own ground, edge to edge: the lines go under it, not through it */
+.jk-menu .mi-pole { position: sticky; top: -5px; z-index: 2; margin: -5px -5px 4px; padding: 5px 5px 4px; background: var(--plate); } /* -5px: over the list's own padding as well */
+.jk-menu .mi-pole::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; background: linear-gradient(var(--plate), transparent); pointer-events: none; }
+.jk-menu .mi-szukaj { display: block; width: 100%; box-sizing: border-box; margin: 0; }
+.jk-menu.types .mi-pole { grid-column: 1 / -1; column-span: all; }
 .jk-menu .mi[hidden], .jk-menu .mi-head[hidden] { display: none; }
 .jk-menu .mi.pod-enter { background: var(--plate-2); outline: 1px solid color-mix(in srgb, var(--hand) 60%, transparent); outline-offset: -1px; }
 /* ---------- a panel standing at a window (50b-przy-oknie.js) ----------
@@ -441,12 +445,17 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-drop { position: absolute; z-index: 50; border: 2px solid var(--hand); background: color-mix(in srgb, var(--hand) 15%, transparent); border-radius: 8px; pointer-events: none; display: grid; place-items: center; transition: left .08s, top .08s, width .08s, height .08s; }
 .jk-drop.swap { border-style: dashed; }
 .jk-drop.sen { border-radius: 0; border-width: 0; background: color-mix(in srgb, var(--hand) 55%, transparent); }
-.jk-drop.sen span { display: none; }
+.jk-drop.sen span, .jk-drop.pas span { display: none; } /* those two are said beside the hand (headDown) */
+.jk-drop.pas { border: 0; border-radius: 0; background: color-mix(in srgb, var(--hand) 24%, transparent); box-shadow: inset 0 2px 0 var(--hand); } /* down onto the strip under Start: the names on it stay readable */
 .jk-drop span { font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 12px; letter-spacing: .03em; color: var(--ink); background: var(--plate); border: 1px solid var(--hand); padding: 4px 11px; border-radius: 999px; white-space: nowrap; }
+/* half of the screen, all of it, a quarter: a place as big as that is named so that it reads over anything */
+.jk-drop.kraw { background: color-mix(in srgb, var(--hand) 21%, transparent); }
+.jk-drop.kraw span { font: 760 17px/1.25 var(--font-display); letter-spacing: 0; padding: 8px 20px; border-width: 1.5px; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .5); }
 .jk-ghost { position: fixed; z-index: 120; pointer-events: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--plate-3); border: 1px solid var(--hand); box-shadow: var(--shadow); max-width: 280px; color: var(--ink); }
 .jk-ghost b { font-family: var(--font-display); font-weight: 760; font-size: 13.5px; }
 .jk-ghost span { grid-column: 1 / -1; font-size: 11px; color: var(--ink-3); margin-top: 3px; line-height: 1.35; }
 .jk-ghost span.jk-ghost-alt { margin-top: 1px; opacity: .8; }
+.jk-ghost.co span:not(.jk-ghost-alt) { font-size: 13px; font-weight: 650; color: var(--ink); } /* what letting go will do is the news here, not the window's name */
 .jk-ghost .znak { display: grid; place-items: center; width: 22px; height: 22px; } .jk-ghost .znak:empty { display: none; }
 /* a project shown in its window after it was let go there (its row, its plot): one short light, then nothing */
 .jk [data-repo].flash { animation: jk-row-flash .9s ease-out; }
@@ -545,6 +554,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-menu.sheet { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important; max-width: none; max-height: 78vh; border-radius: 18px 18px 0 0; padding: 8px 8px calc(10px + env(safe-area-inset-bottom, 0px)); grid-template-columns: minmax(0, 1fr); box-shadow: 0 -10px 40px rgba(0, 0, 0, .45); }
 .jk-menu.sheet::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--rule-2); margin: 2px auto 8px; grid-column: 1 / -1; }
 .jk-menu.sheet .mi { min-height: 46px; font-size: 14.5px; }
+.jk-menu.sheet .mi-pole { top: -8px; margin: 0 -8px 4px; padding: 6px 8px; }
 .jk-menu.sheet .mi-h { display: none; }
 .jk-scrim { position: fixed; inset: 0; z-index: 99; background: rgba(0, 0, 0, .38); }
 .jk-picker { width: 360px; padding: 8px; display: grid; gap: 6px; }
@@ -582,6 +592,9 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
     2%, 98% { mask-image: linear-gradient(to bottom, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
     100% { mask-image: linear-gradient(to top, #000 calc(100% - 32px), transparent); }
   }
+  /* a list with a field to search by says it at the bottom only: at the top the fade made the field itself see-through (24 Dec) */
+  .jk-menu:has(> .mi-pole) { animation-name: menu-dol; }
+  @keyframes menu-dol { 0%, 98% { mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); } 100% { mask-image: none; } }
 }
 .jk-helpbox h3 { font-family: var(--font-display); font-weight: 800; font-stretch: 112%; font-size: 18px; margin-bottom: 10px; }
 .jk-helpbox ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 13.5px; color: var(--ink-2); line-height: 1.45; }
@@ -1801,7 +1814,9 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .prz-wk { display: flex; margin-top: auto; position: relative; }
 /* okna nad Startem na jego dolnym pasku: klocek to okno, wciśnięty stoi na wierzchu, przygaszony jest schowany */
 .jk .win:not(.float) > .whead .b-min, .jk.phone .whead .b-min { display: none; }
-.jk .prz-okna { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; flex: 0 1 auto; margin-left: auto; } .jk .prz-okna:empty { display: none; } .jk .prz-okna > .prz-ok:last-child { flex: none; }
+.jk .prz-okna { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 72%; overflow: hidden; flex: none; margin-left: auto; } .jk .prz-okna:empty { display: none; } .jk .prz-okna > .prz-ok:last-child { flex: none; }
+/* the names of the windows come first: at 1366 px three of them were squeezed beside the whole legend and a game was „JV …” (24 Dec). The legend gives its last colours away, whole ones, not half a word */
+.jk .prz-dol > .prz-legenda { flex-wrap: wrap; height: 24px; row-gap: 24px; } .jk .prz-dol > .prz-legenda::before { content: ''; height: 24px; margin-right: -10px; }
 .jk .prz-ok { display: inline-flex; align-items: center; gap: 5px; min-width: 26px; max-width: 170px; height: 20px; padding: 0 8px 0 6px; border: 0; border-radius: 5px; font: 600 11px/1 var(--font-text); color: var(--ink-2); background: color-mix(in srgb, var(--ink) 7%, transparent); cursor: pointer; flex: 0 1 auto; }
 .jk .prz-ok > svg { flex: none; } .jk .prz-ok > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 16px; }
 .jk .prz-ok:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 15%, transparent); } .jk .prz-ok.gora { color: var(--ink); background: color-mix(in srgb, var(--ink) 13%, transparent); box-shadow: inset 0 -2px 0 var(--hand); }
