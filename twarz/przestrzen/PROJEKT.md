@@ -132,6 +132,19 @@ zapamiętanego”) i `uklad.wzor` (z którego wzoru wyszedł). Gość ma swoje w
 - Do układu, nie do okna, należą też: ramki rodzin, kafle pełną barwą, przyciąganie i to, czy sąsiad ustępuje.
 - Nie ma jeszcze: wiadomości „wzór się zmienił, weź albo zostaw”, suwaka czasu, układów osobnych dla telefonu.
 
+**Start jak pulpit** (24 XII, 18:15, jego słowa: „potrzebujemy własnego systemu operacyjnego niemal. pulpitu jak windowsie i w
+linuxach, w tą stronę będziemy się rozwijać”; `polozone.mjs`, twarz `54b-na-starcie.js`, sprawdzian
+`worker/przestrzen-polozone.test.mjs`, ręka `proby/reka/start-pulpit.cjs`). Na Starcie leżą nie tylko projekty:
+- `regula.dodane` = {`d:<klucz>`: wpis}. Wpis to skrót, nie kopia: `okno`, `rzecz` (id z domu i rodzaj), `gra`, `link`, `notatka`.
+  Położenie i wielkość niosą zwykłe `miejsca`, więc ręka, rodziny, mozaika, cofanie i kopia układu nie wiedzą o niczym nowym.
+- `regula.ukryte` = {id projektu: 1}: projekt zdjęty z tego układu. Sam projekt i jego miejsce zostają. Wzór „Pusty pulpit” zdejmuje wszystkie.
+- Dwuklik otwiera rzecz tak, jak otwiera się wszędzie: okno pływa nad Startem, praca wchodzi żywa. Karteczka pisze się na sobie.
+- Karteczkę i obrazek widzi każdy, kto wejdzie do Jaskini (Start gościa to ten sam widok); pole pisania i pytanie o plik mówią to wprost.
+- Kto nie ma rodziny, jest w mozaice własną dzielnicą `luzem:<id>` bez nazwy. Do 24 XII „Bez rodziny” była rodziną sklejoną jak inne. Przy
+  krawędzi tacy (13 px) kafel staje obok całej rodziny (`D:<strona>`), przy krawędzi okna (6 px) obok wszystkiego (`K:<strona>`).
+- Nie ma jeszcze: rzeczy położonej przez agenta na układzie Jozza (dziś zostawia mu się `pulpit/1`), paska okien, które są otwarte nad
+  pulpitem, tapety, teczki (kilka rzeczy w jednej), pulpitu osobnego dla telefonu.
+
 - `t`, kamera, lupa i zaznaczenie to stan oka: zostają w przeglądarce i wracają po odświeżeniu na tym urządzeniu.
 - Gość czyta tę samą rzecz i widzi układ właściciela; jego ruchy zostają w pamięci karty i pasek mówi to wprost.
 - Agent czyta układ jako dane z tego samego adresu co wszystko w domu; opis słowami („co gdzie leży i dlaczego”) dochodzi
@@ -217,7 +230,7 @@ Kierunek z jego słów (księga prób, sekcje 4–6):
 | --- | --- | --- |
 | 1a. Powierzchnia | § 1, § 4, § 6 w całości; układ „Start” z oczami Przeglądu; mięsistość podstawowa z suwakiem i wyłącznikami; zapis w domu; gość; telefon | S1, S2, S4, S12, R1–R7, R9, R10, R13–R15, R17, R18, O1, O3, O4, G1, G7, Z1, Z2, Z7; testy 1–6, 8, 11–14, 16, 18 |
 | 1b. Oko | okno strojenia z presetami, informacje przy przesuwaniu, lista standardów ze scenami (fokus z klawiatury, skróty, kursor dla każdej możliwości), „?”, kompozycja i barwa | O1, O2, O5–O7, T1, T4–T6, S10, Z4, Z5 |
-| 2. Grupy i karteczki | grupa jako rzecz (nazwa, ton, rozmiar, wyjęcie i powrót, menu), karteczki, przeciąganie między oknami | R2, R8, R16, R19 |
+| 2. Grupy i karteczki (karteczki, okna i skróty stoją od 24 XII) | grupa jako rzecz (nazwa, ton, rozmiar, wyjęcie i powrót, menu), karteczki, przeciąganie między oknami | R2, R8, R16, R19 |
 | 3. Układy (stoi od 24 XII) | kopia pod nazwą, punkt powrotu, wzory z podglądem na żywo, pulpit z prowadnicami; brakuje: wiadomości o poprawie wzoru, suwaka czasu, wyboru, ile wersji zostaje | R11, S4, T6 |
 | 4. Pola | widok w widoku z prawem, propozycja agenta jako warstwa, obecność z wyłącznikiem, opis słowami dla agenta | A3, S8; testy 7, 9, 15, 17 |
 | 5. Skład i szczebel | każda część rzeczy: zawsze, gdy się zmieści, nigdy; przypięcie szczebla; drabina edytowana na rzeczy, nie formularzem | O9, R14 |

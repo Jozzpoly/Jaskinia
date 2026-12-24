@@ -549,6 +549,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     // od lewego górnego rogu (reszta czeka po przewinięciu, mapka i znak powrotu mówią, gdzie)
     const minW = Math.min(...[...reka.rzeczy.values()].map((r) => r.w));
     if (okno.w < 600 && ok(minW) && minW * k < 104) { k = Math.min(104 / minW, (okno.w - 2 * marg) / Math.max(...[...reka.rzeczy.values()].map((r) => r.w))); return { k, x: g2.x - marg / k, y: g2.y - (marg + 24) / k }; }
+    // pulpit stoi w swojej wielkości: gdy wszystko widać bez ruszania kamery, zostaje jak było, a kilka rzeczy w dużym oknie nie robi się wielkie
+    if (regula && regula.twarz === 'kafel' && k > 1) return g2.x >= -2 && g2.y >= -2 && g2.x + g2.w <= okno.w + 2 && g2.y + g2.h <= okno.h + 2 ? { k: 1, x: 0, y: 0 } : { k: 1, x: g2.x + g2.w / 2 - okno.w / 2, y: g2.y + g2.h / 2 - okno.h / 2 };
     return { k, x: g2.x + g2.w / 2 - okno.w / 2 / k, y: g2.y - 12 / k + g2.h / 2 - okno.h / 2 / k };
   }
   function pokazWszystko() {
@@ -1203,7 +1205,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function zastosujZmiany(zmiany, etykieta) { if (zmiany.length) zapis.aktReki(zmiany); poZmianieUkladu(etykieta); }
   // Słowo prosto z serca: zaznaczenie liczy się tak samo w obu stanach (t = 0: prawdą jest silnik ręki).
   const zaznaczenie = () => (t === 0 && reka ? reka.stan().zaznaczone : [...zaznaczone]);
-  function pozycjaSlowa(ids, rodzaj) {
+  function pozycjaSlowa(ids0, rodzaj) {
+    const ids = ids0.filter((id) => !jestPolozona(id)); if (ids0.length && !ids.length) return null; // skrót i karteczka nie są rzeczą, przy której leży rozmowa
     if (!P.slowo || (!ids.length && rodzaj !== 'zaznaczone')) return null;
     const powod = P.slowoMozna ? P.slowoMozna(ids) : null; // zdanie, gdy się nie da: pozycja jest wtedy szara i mówi dlaczego
     // puste miejsce bez zaznaczenia: słowo o tym widoku (R2, 15 XII: Muse nie znalazł tu słowa)
@@ -1327,7 +1330,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     Object.assign(el.style, { left: tnij(q ? q.x : p.x - W / 2, 6, Math.max(6, okno.w - W - 6)) + 'px', top: tnij(q ? q.y : p.y - H / 2, 6, Math.max(6, okno.h - H - 6)) + 'px', width: W + 'px', height: H + 'px' });
     const k = id && karty.get(id); if (k) { const s = getComputedStyle(k.kb); el.style.background = s.backgroundColor; el.style.color = s.color; } pole.value = r ? r.dodane.tekst : '';
     let po = false; const zamknij = () => { po = true; pisana = null; el.remove(); ostatniaMysz = performance.now(); if (!document.activeElement || document.activeElement === document.body) scena.focus({ preventScroll: true }); };
-    const zostaw = () => { if (po) return; const tekst = pole.value; zamknij(); if (!r) { if (tekst.trim()) poloz({ r: 'notatka', tekst }, at || { x: scena.getBoundingClientRect().left + okno.w / 2, y: scena.getBoundingClientRect().top + okno.h / 2 }); return; } if (tekst === r.dodane.tekst) return; if (tekst.trim()) zmienWpis(id, { tekst }, t_('karteczka')); else zdejmij([id]); };
+    const zostaw = () => { if (po) return; const tekst = pole.value, b = el.getBoundingClientRect(), k0 = reka.kam.k; zamknij(); if (!r) { if (tekst.trim()) poloz({ r: 'notatka', tekst }, { x: b.left + b.width / 2, y: b.top + b.height / 2 }, { szer: Math.round(W / k0), wys: Math.round(H / k0) }); return; } if (tekst === r.dodane.tekst) return; if (tekst.trim()) zmienWpis(id, { tekst }, t_('karteczka')); else zdejmij([id]); };
     pole.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.isComposing) return; if (e.key === 'Escape') { e.preventDefault(); zamknij(); } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); zostaw(); } });
     pole.addEventListener('blur', zostaw); for (const n of ['pointerdown', 'pointermove', 'pointerup', 'dblclick', 'contextmenu', 'wheel', 'paste']) el.addEventListener(n, (e) => e.stopPropagation());
     root.append(el); pole.focus(); pole.setSelectionRange(pole.value.length, pole.value.length); pisana = { zostaw, el }; return el;
