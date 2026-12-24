@@ -201,6 +201,7 @@ function renderPrzestrzen(box, c) {
       otworz: typ => c.openType(typ, { free: true }),
       zagrajA: r => B.playA(r, { class: 'prz-zagraj', title: t('Zagraj: {0}', r.short) }, B.playIcon(), h('span', { text: t('Zagraj') })),
       zagraj: r => { if (B.HOOK.play?.(r) !== true) B.openUrl(B.adresGry(r)); },
+      zywyKafel, kafelOtwarty: zkOtwarty, zywyMozliwy: zkMozliwy, // 54d-zywe-kafle.js: a laid thing with room lives, and says what moved
       ...startPowloka(), // what else may lie on Start and how it opens (54b-na-starcie.js)
       zamknijMenu: closeMenus, menu: (items, at, poZamknieciu = null) => { openMenu(null, items, at); if (poZamknieciu) oknoPoZamknieciu(poZamknieciu); }, podmenu: (b, items) => openMenu(b, items), nazwij: (label, v, ok, at) => promptPop(null, label, v, ok, false, at || { x: innerWidth / 2 - 140, y: innerHeight / 3 }), busy: on => c.busy(on), telefon: c.phone,
       pokretlo: n => mod.pok.get(n),

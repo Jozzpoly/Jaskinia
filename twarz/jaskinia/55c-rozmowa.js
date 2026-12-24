@@ -679,8 +679,8 @@ function renderRozmowa(box, c) {
   const przypiete = () => obj(c.win.st.przypiete);
   const ustaw = (patch) => { Object.assign(c.win.st, patch); c.save(); };
   const otworz = (k) => { if (!stan.blysk) puscCel(); stan.dcNowe = null; RZ.cel = null; odp = null; stan.komunikat = null; if (RZ.puste.get(k)?.nowy) rozwinPanel(); if (dwa()) lw.dol = true; else { stan.przewin = true; przew.przyDole = true; przew.nowe = 0; } ustaw({ watek: k }); rysuj(); oznaczPrzeczytane(k); if (/^[0-9a-z]{26}$/.test(String(k || ''))) rzCzytajKanal(k); requestAnimationFrame(() => { if (dwa() && !RZ.puste.get(k)?.nowy) rzad(stan.temat)?.focus({ preventScroll: true }); else if (k !== DC_K) stol.querySelector('.rz-in')?.focus({ preventScroll: true }); }); }; // two fields in a wide window: he chooses which, and until then the arrows, N and T work
-  const widacRozmowe = () => root.offsetWidth > 0 && !document.hidden; // a window behind another tab, or a browser he is not looking at, reads nothing for him
-  const oznaczPrzeczytane = (k) => { if (k === DC_K) return; rzWizyta(k); const w = rzWatki().find(x => x.k === k); if (!w || !w.ost) return; const p = rzJson(KEY_RZ_WIDZ, {}); if ((p[k] || '') < w.ost.utworzono) { p[k] = w.ost.utworzono; lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); czytaneWymien(); } };
+  const widacRozmowe = () => !c.podglad && root.offsetWidth > 0 && !document.hidden; // a window behind another tab, or a browser he is not looking at, reads nothing for him
+  const oznaczPrzeczytane = (k) => { if (c.podglad || k === DC_K) return; rzWizyta(k); const w = rzWatki().find(x => x.k === k); if (!w || !w.ost) return; const p = rzJson(KEY_RZ_WIDZ, {}); if ((p[k] || '') < w.ost.utworzono) { p[k] = w.ost.utworzono; lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); czytaneWymien(); } };
   const nazwaW = (w) => (w.nazwa ? w.nazwa.nazwa : t('rzecz bez nazwy'));
   const doRzeczy = (w) => {
     const n = w.nazwa;
@@ -1239,9 +1239,9 @@ function renderRozmowa(box, c) {
     const watki = jeden ? rzWatki() : zDoCiebie(rzWatki()); // „Do Ciebie” stands first (55i-do-ciebie.js)
     rzDoczytajNazwy([...new Set(watki.flatMap(w => w.dotyczy))]);
     // „Pokaż” przy świeżym słowie: otwiera jego rozmowę i podświetla je, gdy tylko dom je odda
-    const cel = RZ.cel && !jeden ? watki.find(w => !w.doCiebie && w.slowa.some(s => s.id === RZ.cel)) : null;
+    const cel = RZ.cel && !jeden && !c.podglad ? watki.find(w => !w.doCiebie && w.slowa.some(s => s.id === RZ.cel)) : null;
     if (cel) { stan.blysk = RZ.cel; RZ.cel = null; ustaw({ watek: cel.k }); oznaczPrzeczytane(cel.k); if (dwa()) rozwinPanel(); }
-    if (RZ.otworz && !jeden) { const k0 = RZ.otworz; RZ.otworz = null; if (watki.some(w => w.k === k0)) { stan.przewin = true; ustaw({ watek: k0 }); if (k0 === DC_K) { stan.dcNowe = null; stan.doNowych = true; } } }
+    if (RZ.otworz && !jeden && !c.podglad) { const k0 = RZ.otworz; RZ.otworz = null; if (watki.some(w => w.k === k0)) { stan.przewin = true; ustaw({ watek: k0 }); if (k0 === DC_K) { stan.dcNowe = null; stan.doNowych = true; } } }
     // bez wyboru szerokie okno stoi na „Wszyscy”, nie na najnowszej rozmowie (Jozz, 15 XII 21:51: pisał do nas, a słowo wpadło do GIF Makera)
     const dom0 = rzWszyscyId(), naj = jeden ? watki.find(w => w.k === stan.domyslny) : root.clientWidth >= 640 ? watki.find(w => w.doCiebie && w.nowe) || watki.find(w => w.k === dom0) || watki.find(w => w.ost) || null : null;
     const k = stan.k = c.win.st.watek && watki.some(w => w.k === c.win.st.watek) ? c.win.st.watek : naj ? naj.k : null, w = watki.find(x => x.k === k) || null;
@@ -1263,7 +1263,7 @@ function renderRozmowa(box, c) {
     if (inny && !celTrzyma()) { const p = m.slowa[0].id, o = m.pierwszeNowe; przew.kotwica = { k: kl, id: 'rz-' + (o || m.slowa.at(-1).id), dy: o === p ? 1e5 : 96 }; przew.przyDole = naDol = false; } // the first he has not read, else the last word, from its beginning
     if (stan.miejsce) { if (!celTrzyma() && (m || !dwa())) { przew.kotwica = { ...stan.miejsce, k: kl }; przew.przyDole = naDol = false; } stan.miejsce = null; }
     root.classList.toggle('otwarty', !!k);
-    if (uklad && m) { stan.naStole = m.id; const z = rzWizyta(m.w.k), o = rzWizyta(uklad.g.k), ost = stan.ostatnie; o.m = m.id; if (stol.offsetWidth && !document.hidden && (z.w[m.id] || '') < ost) { z.w[m.id] = ost; z.t = o.t = Date.now(); rzWizytyZapisz(); } }
+    if (uklad && m) { stan.naStole = m.id; const z = rzWizyta(m.w.k), o = rzWizyta(uklad.g.k), ost = stan.ostatnie; o.m = m.id; if (!c.podglad && stol.offsetWidth && !document.hidden && (z.w[m.id] || '') < ost) { z.w[m.id] = ost; z.t = o.t = Date.now(); rzWizytyZapisz(); } }
     if (!jeden) rysujListe(watki, k);
     if (k && /^[0-9a-z]{26}$/.test(k) && !RZ.strony.has(k)) rzCzytajKanal(k);
     if (uklad) { rysujTematy(uklad, podReka && zLewej); opiszPanel(w, m); }

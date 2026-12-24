@@ -169,7 +169,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const kb = h('div', { class: 'prz-kb' }, blask, pas, kropka, ob, h('div', { class: 'prz-pol-in' }, ik, h('span', { class: 'prz-pol-na' }, im, op)), tx, otw);
     el.append(kb);
     const k = { el, kb, pas, blask, kropka, pol: { ob, ik, im, op, tx, otw }, ostatnie: '', r, ust: { czeka: 0 }, stopien: null, ash: false };
-    wypelnijPolozona(k); return k;
+    wypelnijPolozona(k); k.zk = P.zywyKafel ? P.zywyKafel(r.dodane, kb, { id: r.id }) : null; return k;
   }
   const barwaRzeczy = (r) => { if (r.dodane) return barwyPolozonej({ not: r.dodane.r === 'notatka', ton: r.dodane.ton || 0 }, ''); const ash = !!(r.repo && r.repo.life === 'zakończone'); return barwy(ash ? null : stopienZ(r.repo && P.wiekDni ? P.wiekDni(r.repo) : null), 0, '', ash); };
   function obrazekTeczki(z) {
@@ -186,7 +186,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     if (q.ob.dataset.src !== src) { q.ob.dataset.src = src; q.ob.replaceChildren(...(src ? [h('img', { src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })] : [])); }
     q.ob.hidden = !src; if (q.otw) { q.otw.hidden = not; q.otw.title = q.otw.ariaLabel = t_('Otwórz: {0}', r.nazwa); }
     if (!src && !not && P.obrazPolozonej && k.pytano !== r.id + JSON.stringify(w)) { k.pytano = r.id + JSON.stringify(w); P.obrazPolozonej(w).then((o) => { if (o && karty.get(r.id) === k) { k.r = { ...k.r, obraz: o }; k.wlasnyObraz = o; wypelnijPolozona(k); popros(); } }).catch(() => {}); }
-    k.ostatnie = '';
+    k.ostatnie = ''; k.zk?.wpis(w);
   }
   // Karteczka: największe pismo (11–26 px), przy którym cały tekst stoi w środku; gdy i najmniejsze nie wystarcza, widać początek.
   const pamiecKarteczek = new Map();
@@ -198,6 +198,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     if (pamiecKarteczek.size > 600) pamiecKarteczek.clear(); pamiecKarteczek.set(kl, f); return f;
   }
   function ulozPolozona(k, sw, sh, wk) {
+    k.zk?.rozmiar(sw, sh);
     const q = k.pol, m = Math.min(sw, sh), bez = m < 26 || sw < 34; k.el.classList.toggle('kropka', m < 14); k.kb.style.borderRadius = (3 + 7 * wk).toFixed(1) + 'px';
     if (k.not) { const p = tnij(m * 0.07, 4, 14); k.kb.style.padding = `${p.toFixed(1)}px ${(p * 1.15).toFixed(1)}px`; q.tx.style.fontSize = pismoKarteczki(k.r.dodane.tekst, Math.max(8, sw - 2 - 2.3 * p), Math.max(8, sh - 2 - 2 * p)) + 'px'; q.tx.hidden = bez; return; }
     k.kb.style.padding = '0'; const zOb = !q.ob.hidden, obok = !zOb && (sw > sh * 2.1 || sh < 62), pion = !zOb && !obok && sw < 58 && sh > sw * 1.8;
@@ -506,7 +507,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       if (!tanio) k.krawedzOst = krawedz;
       if (sh2 !== k.cien) { k.cien = sh2; k.kb.style.boxShadow = sh2; }
     }
-    for (const [id, k] of karty) if (!wyswietlane.has(id)) { k.el.remove(); karty.delete(id); }
+    for (const [id, k] of karty) if (!wyswietlane.has(id)) { k.zk?.zniszcz(); k.el.remove(); karty.delete(id); }
     // pył (tylko gdy odczucie go daje)
     const drobiny = od.pyl(czas);
     if (drobiny.length || pyl.dataset.bylo) {
