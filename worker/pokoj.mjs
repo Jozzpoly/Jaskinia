@@ -50,10 +50,18 @@ export function gdzieJest(stan, adres) {
   for (const k of adres) { const q = Array.isArray(x) && typeof k === 'string' && /^\d+$/.test(k) ? Number(k) : k, z = znajdz({ x }, ['x', q]), tu = x; if (!z) return { brak: k, przy: a, get sa() { return tu !== null && typeof tu === 'object' ? (Array.isArray(tu) ? tu.slice(0, 12).map((e, i) => (e && e.id !== undefined ? ':' + e.id : String(i))) : Object.keys(tu).slice(0, 24)) : []; } }; a.push(q); x = z.wartosc; }
   return { s: znajdz(stan, a).s, wartosc: x };
 }
+// Nowa część na samej górze pracy zwykle jest literówką w ścieżce: „kolumny.18,17” zamiast „kolumny/18,17” zakłada obok mapy część o takiej nazwie, a mapa
+// zostaje, jak była. Dom to przyjmuje, bo nowe części wolno zakładać, ale mówi, co się stało (Fable, 24 XII 2026: sam tak dwa razy „zmieniłem” mapę pod autem)
+export function oNowych(stan, nowe) {
+  if (!nowe || !nowe.length || !obiekt(stan)) return '';
+  const byly = Object.keys(stan), k = nowe[0], m = /^(.+?)[.\\>[:]/.exec(k), nad = m && byly.includes(m[1]) && stan[m[1]] !== null && typeof stan[m[1]] === 'object' ? m[1] : null, reszta = nowe.length > 1 ? ` (i ${nowe.length - 1} ${nowe.length === 2 ? 'inna' : 'inne'})` : '';
+  if (nad) return `Na górze pracy powstała nowa część „${k}”${reszta}, a „${nad}” już tu jest i się nie zmieniło. Część w środku innej pisze się ukośnikiem: „${nad}/${k.slice(nad.length + 1).replace(/\]$/, '')}”. Nową zabierzesz przez { czesc: ${JSON.stringify(k)}, usun: true }.`;
+  return `Na górze pracy powstała nowa część „${k}”${reszta}. Dotąd były tu: ${byly.slice(0, 16).join(', ') || 'żadne'}.`;
+}
 // Zmiany, które pisze agent: { czesc, na } ustawia (część może jeszcze nie istnieć, gdy istnieje to, w czym leży), { czesc, dodaj } dokłada do
 // listy (albo do grupy pod kluczem), { czesc, usun: true } zabiera. Oddaje nowy stan albo zdanie, co jest nie tak i co tam naprawdę stoi.
 export function zeZmian(stan, zmiany) {
-  let s = structuredClone(stan);
+  let s = structuredClone(stan); const nowe = [];
   for (const [n, z] of zmiany.entries()) {
     const zle = (t) => ({ blad: `zmiana ${n + 1}: ${t}` }); if (!obiekt(z)) return zle('to ma być obiekt { czesc, na | dodaj | usun }');
     const adres = czescZ(z.czesc); if (adres.some((k) => ZLE_KLUCZE.has(k))) return zle('takiej nazwy części nie wolno użyć');
@@ -64,9 +72,9 @@ export function zeZmian(stan, zmiany) {
     if (z.usun === true) { if (jest.brak !== undefined) return zle(`nie ma czego usunąć: „${adres.join('/')}”; jest: ${jest.sa.join(', ')}`); if (Array.isArray(w)) w.splice(jest.s[0], 1); else delete w[k]; continue; }
     if ('dodaj' in z) { const l = jest.brak === undefined ? jest.wartosc : null; if (!Array.isArray(l)) return zle(`„${adres.join('/')}” nie jest listą, więc nie ma do czego dodać; użyj na`); const i = z.przed !== undefined ? l.findIndex((e) => e && String(e.id) === String(z.przed)) : -1; l.splice(i < 0 ? l.length : i, 0, structuredClone(z.dodaj)); continue; }
     if (!('na' in z)) return zle('podaj na (nowa wartość), dodaj albo usun: true');
-    if (Array.isArray(w)) { if (jest.brak !== undefined) return zle(`na liście „${adres.slice(0, -1).join('/')}” nie ma „${k}”; jest: ${jest.sa.join(', ')}; nową rzecz dodaj przez dodaj`); w[jest.s[0]] = structuredClone(z.na); } else w[k] = structuredClone(z.na);
+    if (Array.isArray(w)) { if (jest.brak !== undefined) return zle(`na liście „${adres.slice(0, -1).join('/')}” nie ma „${k}”; jest: ${jest.sa.join(', ')}; nową rzecz dodaj przez dodaj`); w[jest.s[0]] = structuredClone(z.na); } else { if (adres.length === 1 && jest.brak !== undefined && !nowe.includes(k)) nowe.push(k); w[k] = structuredClone(z.na); }
   }
-  return { stan: s };
+  return { stan: s, ...(nowe.length ? { nowe: nowe.filter((k) => k in s) } : {}) };
 }
 
 // Wersja wiąże decyzję z całym odczytem. „jesli” wiąże ją z wybranymi faktami,
@@ -477,7 +485,8 @@ export class PokojPracy {
     }
     if (sciezka) c = poCzesci(c, sciezka);
     let latka, w = this.p.w;
-    if (Array.isArray(c.zmiany)) { const z = zeZmian(this.p.stan, c.zmiany); if (z.blad) return json({ ok: false, blad: z.blad }, 400); latka = roznica(this.p.stan, z.stan); }
+    let nowa = '';
+    if (Array.isArray(c.zmiany)) { const z = zeZmian(this.p.stan, c.zmiany); if (z.blad) return json({ ok: false, blad: z.blad }, 400); latka = roznica(this.p.stan, z.stan); nowa = oNowych(this.p.stan, z.nowe); }
     else if (obiekt(c.stan)) latka = roznica(this.p.stan, c.stan);
     else return json({ ok: false, blad: 'podaj zmiany: [{czesc, na | dodaj | usun}] albo stan' }, 400);
     if (!latka.length) { if (raz) { dostarczony(); this._brudny(true); } return odp({ w, nic: 'to już tak stoi', link }); }
@@ -487,7 +496,7 @@ export class PokojPracy {
     if (bajtow(this.p.stan) > NAJWIEKSZA) return json({ ok: false, blad: 'ta praca jest już za duża na pokój' }, 413);
     const i = 'a.' + losowe(), o = this._przyjmij({ co: 'zmien', w, latka, nazwa: tekst(c.nazwa, 80) || 'zmiana', i }, kto); if (!o.ruch) return json({ ok: false, blad: o.powod || 'nie weszło' }, 400);
     dostarczony(o.krok && o.krok.i); this._poRuchu(o.ruch, 'agent', 0, o.polecenie);
-    return this._odpowiedz({ w: this.p.w, krok: o.krok, zmian: latka.length, ...(o.polecenie ? { polecenie: true } : {}), link }, c.czekaj_na_zapis);
+    return this._odpowiedz({ w: this.p.w, krok: o.krok, zmian: latka.length, ...(o.polecenie ? { polecenie: true } : {}), link, ...(nowa ? { uwaga: nowa } : {}) }, c.czekaj_na_zapis);
   }
   // --- prawa ---
   // Kto tu może patrzeć i pisać, rozstrzyga dom, a pokój pyta o to jeszcze raz: gdy dom mówi, że coś się zmieniło, i co dwadzieścia sekund, gdy
