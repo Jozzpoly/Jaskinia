@@ -153,7 +153,7 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
       setWebSocketAutoResponse: (para) => { o.autoPing = para; },
     };
     // uśpienie: pamięć obiektu znika, połączenia zostają (tak robi Cloudflare); upadek: znika jedno i drugie, zostaje baza
-    o.zasnij = () => { o.m = new Miejsce(ctx, env); }; o.padnij = () => { for (const g of [...gniazda]) { g.zamkniete = true; gniazda.delete(g); g.drugi?.naZamkniecie?.(1012, 'restart'); } o.zasnij(); };
+    o.zasnij = () => { o.m?.pokoj?.koniec(); o.m = new Miejsce(ctx, env); }; o.padnij = () => { for (const g of [...gniazda]) { g.zamkniete = true; gniazda.delete(g); g.drugi?.naZamkniecie?.(1012, 'restart'); } o.zasnij(); };
     o.zasnij(); obiekty.set(nazwa, o); return o;
   };
   const env = {
@@ -277,7 +277,7 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
       zamkniety = true; for (const o of obiekty.values()) { clearTimeout(o.alarm?.id); o.m?.pokoj?.koniec(); }
       for (const p of przewody) p.destroy();
       await new Promise((ok) => { serwer.close(ok); serwer.closeAllConnections(); });
-      for (const o of obiekty.values()) o.db.close(); otworzSiec();
+      for (const o of obiekty.values()) { clearTimeout(o.alarm?.id); o.m?.pokoj?.koniec(); o.db.close(); } otworzSiec();
     },
   };
 }

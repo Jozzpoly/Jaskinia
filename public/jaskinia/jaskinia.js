@@ -8038,6 +8038,7 @@ const EN = {
   'Jesteś tu gościem: praca zostaje w tej przeglądarce.': 'You are a guest here: the work stays in this browser.',
   ' (z tego urządzenia)': ' (from this device)',
   'Dom nie przyjął pracy: {0}': 'The house did not take the work: {0}',
+  'Dom nie przyjął bajtów pracy: {0}': 'The house did not take the work bytes: {0}',
   'praca w domu: {0}': 'work in the house: {0}',
   '„{0}” leży już w Jaskini w tej postaci.': '“{0}” already lies in Jaskinia like this.',
   '„{0}” leży w Jaskini. Agenci ją widzą, a Ty otworzysz ją na każdym urządzeniu.': '“{0}” lies in Jaskinia. The agents see it, and you can open it on any device.',
@@ -8213,7 +8214,8 @@ const EN = {
   'Nie znam okna „{0}”.': 'I know no window “{0}”.',
   '#pulpit~Okno+Okno*Okno: cały pulpit; nazwy okien, + jedno pod drugim, * następna kolumna': '#pulpit~Window+Window*Window: a whole desk; names of windows, + one under another, * the next column',
   'to narzędzie nie leży w Jaskini, więc nie ma przy czym położyć pracy': 'this tool does not lie in Jaskinia, so there is nothing to put the work beside',
-  'Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 64 KB. Zostaje w tej przeglądarce.': 'This work has {0} KB and the house takes at most 64 KB for now. It stays in this browser.',
+  'Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 1,5 MB. Zostaje w tej przeglądarce.': 'This work has {0} KB and the house takes at most 1.5 MB for now. It stays in this browser.',
+  'Ta praca jest za duża dla domu (najwyżej 1,5 MB). Zostaje w tej przeglądarce.': 'This work is too big for the house (at most 1.5 MB). It stays in this browser.',
   'dom ma nowszą wersję tej pracy, a nie chciał jej teraz pokazać': 'the house has a newer version of this work and would not show it now',
   'dom ma ciągle nowszą wersję tej pracy': 'the house still has a newer version of this work',
   'ta praca jest w domu odłożona; tu, w tej przeglądarce, zostaje': 'this work is put away in the house; here, in this browser, it stays',
@@ -15632,7 +15634,7 @@ Object.assign(TYPES, {
    builds on them in his browser, and leaves nothing. Cost: one save about a dozen rows written; the list is one row per work. */
 ICONS.t_praca = 'M3 4.5 8 2l5 2.5v6L8 13l-5-2.5z M3 4.5 8 7l5-2.5 M8 7v6';
 const PRACE_SPIS = '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=200&pola=id,wersja,utworzyl,utworzono,zmienil,zmieniono,cechy.nazwa,cechy.gosc,cechy.opis,cechy.od,cechy.z,cechy.z_wersji';
-const PRACE_SWIEZE = 60e3, PRACA_NAJWIECEJ = 65536, PRACA_OBRAZ = 46000;
+const PRACE_SWIEZE = 60e3, PRACA_WPROST = 65536, PRACA_NAJWIECEJ = 1500000, PRACA_OBRAZ = 46000;
 const PRACE = { lista: null, t: 0, padlo: 0, wait: null, pelne: new Map(), rysuj: new Set(), robi: new Map(), portrety: new Map() };
 
 /* <prace> (worker/prace-twarz.test.mjs runs this part by itself) */
@@ -15739,17 +15741,38 @@ function praceCzytaj(force) {
   return PRACE.wait;
 }
 const praceLista = (gosc) => (PRACE.lista || []).map(pracaZ).filter(p => p && (!gosc || p.gosc === gosc)).sort((a, b) => b.kiedy - a.kiedy);
+/* a work > 64 KB keeps its JSON in bajty/1 (cecha stan_zapis); read it transparently so every caller sees cechy.stan */
+async function pracaCechyZStanem(id, c) {
+  if (!c || typeof c !== 'object') return null;
+  if (c.stan && typeof c.stan === 'object') return c;
+  const adres = typeof c.stan_zapis === 'string'
+    ? '/api/srodowisko/bajty?rzecz=' + encodeURIComponent(id) + '&odcisk=' + encodeURIComponent(c.stan_zapis)
+    : typeof c.plik === 'string'
+      ? '/api/srodowisko/bajty?rzecz=' + encodeURIComponent(c.plik)
+      : null;
+  if (!adres) return c;
+  const r = await fetch(new URL(adres, location.href).href, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) return null;
+  const stan = await r.json().catch(() => null);
+  return stan && typeof stan === 'object' ? { ...c, stan } : null;
+}
 /* one work with its content, at a version: kept for the page, because a version never changes */
 function pracaPelna(id, wersja) {
   const k = id + '/' + (wersja || '');
   if (!wersja) PRACE.pelne.delete(k); // „the newest” is asked each time
   if (PRACE.pelne.has(k)) return PRACE.pelne.get(k);
   const get = (u) => fetch(new URL(u, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null));
-  const p = get('/api/srodowisko/rzecz?historia=1&id=' + encodeURIComponent(id)).then(d => {
+  const p = get('/api/srodowisko/rzecz?historia=1&id=' + encodeURIComponent(id)).then(async d => {
     const r = d && d.rzecz;
     if (!r) return null;
-    if (!wersja || r.wersja === wersja) return r;
-    return get('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja).then(w => (w && w.wersja && w.wersja.cechy ? { ...r, cechy: w.wersja.cechy, wersja } : null)); // no version, no picture of another one under its number
+    if (!wersja || r.wersja === wersja) {
+      const cechy = await pracaCechyZStanem(id, r.cechy);
+      return cechy ? { ...r, cechy } : null;
+    }
+    const w = await get('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja);
+    if (!w || !w.wersja || !w.wersja.cechy) return null; // no version, no picture of another one under its number
+    const cechy = await pracaCechyZStanem(id, w.wersja.cechy);
+    return cechy ? { ...r, cechy, wersja } : null;
   }).catch(() => null);
   p.then(r => { if (!r) PRACE.pelne.delete(k); });
   PRACE.pelne.set(k, p);
@@ -15760,7 +15783,9 @@ const PRACE_WERSJE = new Map();
 function pracaWersja(id, wersja) {
   const k = id + '/' + wersja;
   if (!PRACE_WERSJE.has(k)) {
-    const p = fetch(new URL('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).then(d => (d && d.wersja && d.wersja.cechy) || null).catch(() => null);
+    const p = fetch(new URL('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => (d && d.wersja && d.wersja.cechy ? pracaCechyZStanem(id, d.wersja.cechy) : null)).catch(() => null);
     p.then(c => { if (!c) PRACE_WERSJE.delete(k); }); PRACE_WERSJE.set(k, p); if (PRACE_WERSJE.size > 80) PRACE_WERSJE.delete(PRACE_WERSJE.keys().next().value);
   }
   return PRACE_WERSJE.get(k);
@@ -16064,7 +16089,7 @@ async function malyObraz(b) {
 }
 function portretZOkna(e, d) { PRACE.portrety.get(e.id)?.(d.blob || null); }
 const KEY_PRACE_W_DRODZE = 'jaskinia:prace:w-drodze';
-const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 64 KB). Zostaje w tej przeglądarce.', binarne: 'To narzędzie trzyma pracę w postaci, której dom jeszcze nie przyjmuje (dane binarne zamiast zwykłego JSON-a). Zostaje w tej przeglądarce.', ksztalt: 'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.' };
+const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 1,5 MB). Zostaje w tej przeglądarce.', binarne: 'To narzędzie trzyma pracę w postaci, której dom jeszcze nie przyjmuje (dane binarne zamiast zwykłego JSON-a). Zostaje w tej przeglądarce.', ksztalt: 'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.' };
 /* one save of one window at a time; { ok, id, wersja } or { ok: false, powod } in words for him */
 function zostawPrace(e, opcje = {}) {
   if (PRACE.robi.has(e.id)) return PRACE.robi.get(e.id);
@@ -16102,7 +16127,18 @@ async function zostawRaz(e, { nazwa, jakoNowa } = {}) {
   const inne = moja ? [] : (await praceCzytaj(true), praceLista(e.gosc.id).filter(x => x.jego).map(x => x.nazwa));
   const n = nazwa || (moja ? byla.nazwa : pracaNazwa(byla ? { nazwa: byla.nazwa } : j.stan, e.gosc.nazwa, inne));
   const z = moja ? { z: byla.z, z_wersji: byla.z_wersji } : b ? { z: b.id, z_wersji: b.w } : {};
-  const cechy = { nazwa: n, gosc: e.gosc.id, stan: j.stan, ...(e.state && e.state.text ? { opis: e.state.text } : {}), ...(obraz ? { obraz } : {}), ...(z.z ? { z: z.z } : {}), ...(z.z && z.z_wersji ? { z_wersji: z.z_wersji } : {}) };
+  let stanPola = { stan: j.stan };
+  if (j.bajtow > PRACA_WPROST) {
+    const u8 = new TextEncoder().encode(JSON.stringify(j.stan));
+    const opB = 'jk-pb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    let rb;
+    try { rb = await fetch(new URL('/api/srodowisko/bajty?op=' + encodeURIComponent(opB), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, signal: AbortSignal.timeout(20000), body: u8 }); }
+    catch { return { ok: false, powod: t('nie ma połączenia z domem; to, co zbudowałeś, zostaje w tej przeglądarce') }; }
+    const db = (await rb.json().catch(() => null)) || {};
+    if (rb.status < 200 || rb.status > 299 || db.ok === false || typeof db.zapis !== 'string') return { ok: false, powod: t('Dom nie przyjął bajtów pracy: {0}', String(db.blad || rb.status).slice(0, 160)) };
+    stanPola = { stan_zapis: db.zapis, stan_rozmiar: u8.length };
+  }
+  const cechy = { nazwa: n, gosc: e.gosc.id, ...stanPola, ...(e.state && e.state.text ? { opis: e.state.text } : {}), ...(obraz ? { obraz } : {}), ...(z.z ? { z: z.z } : {}), ...(z.z && z.z_wersji ? { z_wersji: z.z_wersji } : {}) };
   // an answer lost on the way: the same save goes again, word for word, and the house knows it by its op instead of making a second work
   const wyslij = async (wiecej) => {
     const klucz = [wiecej.rzecz, wiecej.wersja, cechy.nazwa, slad].join('|');
@@ -17392,7 +17428,7 @@ async function zywaLista(id) {
    goes along with the next hand, and when another device of his brings a newer version, it gives way to the one that comes. Before that two
    screens with one living world wrote to each other all night and every tree stood twice (the second attack, 22 Dec). */
 /* <zywa-dom> (worker/praca-zywa-dom.test.mjs runs this part with a small house at the other end) */
-const ZYWA_CISZA = 6000, ZYWA_ODSTEP = 20000, ZYWA_CIAGLE = 60000, ZYWA_BAJTOW = 65536;
+const ZYWA_CISZA = 6000, ZYWA_ODSTEP = 20000, ZYWA_CIAGLE = 60000, ZYWA_WPROST = 65536, ZYWA_BAJTOW = 1500000;
 const zywaMoja = () => miejsceJa === true && hasMiejsce();
 const zywaBajtow = stan => new TextEncoder().encode(JSON.stringify(stan)).length;
 /* what goes home and what comes from there waits for its turn: a page that read its own save as somebody else's would build it in twice */
@@ -17423,17 +17459,30 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
     const stan = p.d.stan, d = p.dom;
     if (d && (d.baza === stan || (sama && !zywaCzeka(d)))) return { ok: true, id: d.id, wersja: d.w, nazwa: d.nazwa, bezZmian: !nowa, nowa };
     const bajtow = zywaBajtow(stan);
-    if (bajtow > ZYWA_BAJTOW) return { ok: false, duza: true, powod: t('Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 64 KB. Zostaje w tej przeglądarce.', Math.ceil(bajtow / 1024)) };
+    if (bajtow > ZYWA_BAJTOW) return { ok: false, duza: true, powod: t('Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 1,5 MB. Zostaje w tej przeglądarce.', Math.ceil(bajtow / 1024)) };
     let nazwa = d ? d.nazwa : '', obraz = null;
     if (!d) {
       if (okno) obraz = await portretOkna(okno);
       await praceCzytaj(true);
       nazwa = pracaNazwa(stan, p.nazwa, praceLista(p.gosc).filter(x => x.jego).map(x => x.nazwa));
     }
+    const op = 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    let stanPola = d ? { stan, stan_zapis: null, stan_rozmiar: null } : { stan };
+    if (bajtow > ZYWA_WPROST) {
+      const u8 = new TextEncoder().encode(JSON.stringify(stan));
+      let rb = null;
+      for (let i = 0; i < (zegnaj ? 1 : 2) && !rb; i++) {
+        try { rb = await fetch(new URL('/api/srodowisko/bajty?op=' + encodeURIComponent(op + '-b'), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: u8, signal: AbortSignal.timeout(20000) }); } catch { rb = null; }
+      }
+      if (!rb || rb.status >= 500) return siec;
+      const db = (await rb.json().catch(() => null)) || {};
+      if (rb.status < 200 || rb.status >= 300 || db.ok === false || typeof db.zapis !== 'string') return { ok: false, powod: t('Dom nie przyjął bajtów pracy: {0}', String(db.blad || rb.status).slice(0, 160)) };
+      stanPola = d ? { stan: null, stan_zapis: db.zapis, stan_rozmiar: u8.length } : { stan_zapis: db.zapis, stan_rozmiar: u8.length };
+    }
     // kept with the work before it leaves: when the answer is lost with the page, the next one sends the very same save and learns its number
     const bez = { ...zywaBez(p), ...(p.samo.size ? { samo: [...p.samo].slice(0, 60) } : {}) };
-    p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op: 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1',
-      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, ...(p.format ? { format: p.format } : {}), ...(razem ? { razem: true } : {}), stan, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
+    p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op, co: 'poloz', rodzaj: 'siedlisko/1',
+      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { ...stanPola, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, ...(p.format ? { format: p.format } : {}), ...(razem ? { razem: true } : {}), ...stanPola, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
     p.brudna = true; zywaZapisz(p);
     const r = await zywaWyslij(p, zegnaj);
     if (!r) return siec;

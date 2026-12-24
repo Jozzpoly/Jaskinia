@@ -161,6 +161,11 @@ export function utworzMostSiedliska({
       const sp = await czytajSpis(okno, { rodzaj: 'siedlisko/1', gdzie: { gosc: okno.gosc.id } });
       const lista = (sp && Array.isArray(sp.rzeczy) ? sp.rzeczy : []).filter((x) => x.rodzaj === 'siedlisko/1' && !x.odlozone && x.cechy?.gosc === okno.gosc.id);
       rz = lista[0] || null;
+      // Spis HTTP pomija cechy.stan prac, żeby nie słać całych scen: dla jednego wybranego siedliska dociągamy pełną rzecz.
+      if (rz && rz.stan_pominiety && czytajRzecz) {
+        const pelna = await czytajRzecz(okno, rz.id).catch(() => null);
+        if (pelna && pelna.rzecz && pelna.rzecz.rodzaj === 'siedlisko/1' && !pelna.rzecz.odlozone && pelna.rzecz.cechy?.gosc === okno.gosc.id) rz = pelna.rzecz;
+      }
     }
     if (rz) {
       st.siedliskoId = rz.id;

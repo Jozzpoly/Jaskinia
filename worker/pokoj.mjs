@@ -14,6 +14,7 @@
 // spor?}, obecni {lista}, silnik {tak}, punkt {wersja, w, n?}, gdzie {k, …}, odlozona {}.
 import { pokoj, GRANICE } from '../public/praca-wspolna.mjs';
 import { roznica, znajdz, rowne, polecenieZ } from '../public/praca-zywa.mjs';
+import { NAJWIEKSZY_PLIK } from './pliki.mjs';
 
 export const PRZEDROSTEK = 'praca:';
 export const ADRES_PRACY = '/api/praca/', ADRES_PRACY_WEWN = '/wewn/praca';
@@ -97,12 +98,32 @@ export class PokojPracy {
       this.p = pokoj({ zapis: JSON.parse(t), w: this.m.w }); this.byl = this.p.stan; this.trwale = this.m.w; return;
     }
     const r = await this._rzecz(); if (!r) throw new Error('dom nie oddał tej pracy');
+    const stan = await this._stanZRzeczy(r, this.id); if (stan === null) throw new Error('dom nie oddał stanu tej pracy');
     this.m = { v: 1, w: 1, kawalkow: 0, punkt: { wersja: r.wersja, w: 1 }, gosc: r.cechy.gosc || null, format: r.cechy.format || null, nazwa: r.cechy.nazwa || '', wzieto: obiekt(r.cechy.wzieto) ? r.cechy.wzieto : {}, samo: Array.isArray(r.cechy.samo) ? r.cechy.samo : [], razem: r.cechy.razem === true, ost: {}, opis: {}, kod: null, reka: 1, kto: [] };
-    this.p = pokoj({ zapis: { stan: r.cechy.stan ?? {} }, w: 1 }); this.byl = this.p.stan; this.swiezy = true;
+    this.p = pokoj({ zapis: { stan }, w: 1 }); this.byl = this.p.stan; this.swiezy = true;
   }
   async _rzecz(wersja = null) { // rzecz w domu, dzisiejsza albo z dawnej wersji; null: nie ma jej albo dom milczy
     const o = await this.dom(wersja ? `/api/srodowisko/wersja?id=${this.id}&akt=${wersja}` : `/api/srodowisko/rzecz?historia=1&id=${this.id}`, { kto: this.wlasciciel }).catch(() => null);
     if (!o || !o.ok) return null; const d = await o.json().catch(() => null), r = d && (d.rzecz || d.wersja); return r && obiekt(r.cechy) ? r : null;
+  }
+  // Stan siedliska: wprost z cechy stan (do 64 KB) albo z zapisu bajtów (stan_zapis / plik). Zwraca {} dla pustego siedliska i null przy błędzie odczytu.
+  async _stanZRzeczy(r, id = r && r.id) {
+    if (!r || !obiekt(r.cechy)) return null;
+    if (obiekt(r.cechy.stan)) return r.cechy.stan;
+    if (typeof r.cechy.stan_zapis === 'string') {
+      if (typeof id !== 'string') return null;
+      const o = await this.dom(`/api/srodowisko/bajty?rzecz=${id}&odcisk=${r.cechy.stan_zapis}`, { kto: this.wlasciciel }).catch(() => null);
+      if (!o || !o.ok) return null;
+      const s = await o.json().catch(() => null);
+      return obiekt(s) ? s : null;
+    }
+    if (typeof r.cechy.plik === 'string') {
+      const o = await this.dom(`/api/srodowisko/bajty?rzecz=${r.cechy.plik}`, { kto: this.wlasciciel }).catch(() => null);
+      if (!o || !o.ok) return null;
+      const s = await o.json().catch(() => null);
+      return obiekt(s) ? s : null;
+    }
+    return {};
   }
   zapisz() {
     this.zdejmij(this.zegar); this.zegar = null; if (!this.brudnyOd) return;
@@ -270,10 +291,21 @@ export class PokojPracy {
     await this.gotowy(); if (this.m.odlozona) return { ok: false, odlozona: true, powod: 'ta praca jest w domu odłożona' };
     for (let raz = 0; raz < 3; raz++) {
       const w = this.p.w, stan = this.p.stan; if (this.m.reka <= this.m.punkt.w) return { ok: true, ...this.m.punkt };
-      if (bajtow(stan) > STAN_W_DOMU) return { ok: false, duza: true, powod: 'praca ma ponad 64 KB: żyje w pokoju, a jej wersje w historii domu na razie nie powstają' };
+      const surowe = new TextEncoder().encode(JSON.stringify(stan));
+      if (surowe.length > NAJWIEKSZY_PLIK) return { ok: false, duza: true, powod: 'praca ma ponad 1,5 MB: żyje w pokoju, a wersje w historii domu mieszczą na razie najwyżej 1,5 MB' };
       const autor = this.m.kto.length === 1 && this.m.kto[0] && !/^gość/.test(this.m.kto[0]) ? this.m.kto[0] : this.wlasciciel; // z gośćmi podpisuje się ten, kto ich zaprosił, a ich imiona idą obok
       const goscie = this.m.kto.map((x) => (/^gość:(.+)$/.exec(x || '') || [])[1]).filter(Boolean);
-      const cialo = { op: 'pokoj-' + this.id.slice(0, 10) + '-' + w + '-' + losowe(), co: 'poloz', rodzaj: 'siedlisko/1', rzecz: this.id, wersja: this.m.punkt.wersja, zmiany: autor !== this.wlasciciel && this.m.razem ? { stan } : { stan, ...(this.m.format ? { format: this.m.format } : {}), ...(Object.keys(this.m.wzieto).length ? { wzieto: this.m.wzieto } : {}), ...(this.m.samo.length ? { samo: this.m.samo } : {}), ...(goscie.length ? { goscie } : this.m.zGoscmi ? { goscie: null } : {}) } };
+      let stanZmiana;
+      if (surowe.length > STAN_W_DOMU) {
+        const oB = await this.dom('/api/srodowisko/bajty?op=' + encodeURIComponent('pokoj-b-' + this.id.slice(0, 10) + '-' + w + '-' + losowe()), { kto: autor, bajty: surowe, typ: 'application/json' });
+        const dB = await oB.json().catch(() => ({}));
+        if (oB.status === 401 || oB.status === 403) { this.prawaT = this.teraz(); await this.prawa().catch(() => {}); return { ok: false, powod: 'dom nie przyjmuje już zmian od: ' + autor }; }
+        if (!oB.ok || !dB.ok || typeof dB.zapis !== 'string') return { ok: false, powod: tekst(dB.blad, 160) || 'dom nie przyjął bajtów stanu (' + oB.status + ')' };
+        stanZmiana = { stan: null, stan_zapis: dB.zapis, stan_rozmiar: surowe.length };
+      } else {
+        stanZmiana = { stan, stan_zapis: null, stan_rozmiar: null };
+      }
+      const cialo = { op: 'pokoj-' + this.id.slice(0, 10) + '-' + w + '-' + losowe(), co: 'poloz', rodzaj: 'siedlisko/1', rzecz: this.id, wersja: this.m.punkt.wersja, zmiany: autor !== this.wlasciciel && this.m.razem ? stanZmiana : { ...stanZmiana, ...(this.m.format ? { format: this.m.format } : {}), ...(Object.keys(this.m.wzieto).length ? { wzieto: this.m.wzieto } : {}), ...(this.m.samo.length ? { samo: this.m.samo } : {}), ...(goscie.length ? { goscie } : this.m.zGoscmi ? { goscie: null } : {}) } };
       let o = await this.dom('/api/srodowisko/ruch', { kto: autor, cialo }), d = await o.json().catch(() => ({}));
       // dom już autorowi nie pozwala (zmieniło się prawo): nikt inny się pod tym nie podpisze. Praca stoi w pokoju, a wersja powstanie z następną zmianą kogoś, komu wolno
       if (o.status === 401 || o.status === 403 || (o.ok && d.ok && d.rzecz !== this.id)) { this.prawaT = this.teraz(); await this.prawa().catch(() => {}); return { ok: false, powod: 'dom nie przyjmuje już zmian od: ' + autor }; }
@@ -289,7 +321,9 @@ export class PokojPracy {
     this.m.odlozona = false; if (r.wersja === this.m.punkt.wersja) return true;
     if (r.wersja < this.m.punkt.wersja) { this.m = { ...this.m, punkt: { wersja: r.wersja, w: 0 }, reka: Math.max(this.m.reka, this.p.w) }; this._brudny(true); this._nastawPunkt(); return true; } // cały dom cofnięto w czasie: pokój ma nowszą pracę i odda ją domowi jeszcze raz
     const b = await this._rzecz(this.m.punkt.wersja), swoje = this.m.reka > this.m.punkt.w; if (!b) return false; // swoje: pokój ma coś, czego dom jeszcze nie ma
-    const o = this.p.wpusc({ baza: b.cechy.stan ?? {}, nowy: r.cechy.stan ?? {}, kto: r.zmienil || this.wlasciciel, nazwa: tekst(r.cechy.opis, 60) || 'zmiana w domu', kiedy: this.teraz(), i: 'd.' + r.wersja, idzieSamo: (x) => this.m.samo.includes(x.s.map((k) => (typeof k === 'number' ? '*' : k)).join('.')) });
+    const [stanB, stanR] = await Promise.all([this._stanZRzeczy(b, this.id), this._stanZRzeczy(r, this.id)]);
+    if (!stanB || !stanR) return false;
+    const o = this.p.wpusc({ baza: stanB, nowy: stanR, kto: r.zmienil || this.wlasciciel, nazwa: tekst(r.cechy.opis, 60) || 'zmiana w domu', kiedy: this.teraz(), i: 'd.' + r.wersja, idzieSamo: (x) => this.m.samo.includes(x.s.map((k) => (typeof k === 'number' ? '*' : k)).join('.')) });
     if (o.ruch) this._poRuchu(o.ruch, 'dom', 0); else this._brudny(true);
     this.m = { ...this.m, punkt: { wersja: r.wersja, w: swoje ? this.p.w - 1 : this.p.w }, reka: this.p.w, nazwa: r.cechy.nazwa || this.m.nazwa, razem: r.cechy.razem === true, ...(swoje ? {} : { kto: [] }) };
     this._rozeslij({ t: 'punkt', ...this.m.punkt }); return true;
@@ -298,12 +332,16 @@ export class PokojPracy {
   async _zKopii(id, wersja) {
     if ((this.m.wzieto[id] || 0) >= wersja) return false;
     const o = await this.dom(`/api/srodowisko/rzecz?historia=1&id=${id}`, { kto: this.wlasciciel }).catch(() => null), d = o && o.ok ? await o.json().catch(() => null) : null, r = d && d.rzecz;
-    if (!r || r.odlozone || !obiekt(r.cechy.stan) || r.cechy.z !== this.id || !tenSamFormat(r.cechy, this.m)) return false;
+    const maStan = (c) => obiekt(c) && (obiekt(c.stan) || typeof c.stan_zapis === 'string' || typeof c.plik === 'string');
+    if (!r || r.odlozone || !maStan(r.cechy) || r.cechy.z !== this.id || !tenSamFormat(r.cechy, this.m)) return false;
+    const stanR = await this._stanZRzeczy(r, id); if (!stanR) return false;
     const byla = this.m.wzieto[id] ? await this.dom(`/api/srodowisko/wersja?id=${id}&akt=${this.m.wzieto[id]}`, { kto: this.wlasciciel }).then((x) => x.json()).then((x) => x.wersja, () => null).catch(() => null) : null;
-    const baza = byla && obiekt(byla.cechy && byla.cechy.stan) ? byla.cechy.stan : (Number.isInteger(r.cechy.z_wersji) && ((await this._rzecz(r.cechy.z_wersji)) || {}).cechy || {}).stan; if (!obiekt(baza)) return false;
+    let baza = byla && maStan(byla.cechy) ? await this._stanZRzeczy(byla, id) : null;
+    if (!baza && Number.isInteger(r.cechy.z_wersji)) { const zr = await this._rzecz(r.cechy.z_wersji); if (zr && maStan(zr.cechy)) baza = await this._stanZRzeczy(zr, this.id); }
+    if (!obiekt(baza)) return false;
     // zmiana, która zepsułaby narzędzie, zostaje na zewnątrz: liczba zamieniona w słowa, lista w rzecz, pominięte pole grupy
     const rodzaj = (v) => (Array.isArray(v) ? 'lista' : v === null ? 'nic' : typeof v), pasuje = (x) => 'i' in x || ('j' in x ? !('b' in x) || rodzaj(x.b) === rodzaj(x.j) || x.b === null || x.j === null : (() => { const nad = x.s.length > 1 && znajdz(baza, x.s.slice(0, -1)); return !!nad && Object.values(nad.wartosc).every((v) => v !== null && typeof v === 'object'); })());
-    const latka = roznica(baza, r.cechy.stan).filter(pasuje), w = latka.length ? this.p.wpusc({ baza, latka, kto: r.zmienil, nazwa: tekst(r.cechy.opis, 60) || tekst(r.cechy.nazwa, 60), kiedy: this.teraz(), skad: { id, w: wersja }, i: 'k.' + id.slice(0, 8) + '.' + wersja, idzieSamo: (x) => this.m.samo.includes(x.s.map((k) => (typeof k === 'number' ? '*' : k)).join('.')) }) : {};
+    const latka = roznica(baza, stanR).filter(pasuje), w = latka.length ? this.p.wpusc({ baza, latka, kto: r.zmienil, nazwa: tekst(r.cechy.opis, 60) || tekst(r.cechy.nazwa, 60), kiedy: this.teraz(), skad: { id, w: wersja }, i: 'k.' + id.slice(0, 8) + '.' + wersja, idzieSamo: (x) => this.m.samo.includes(x.s.map((k) => (typeof k === 'number' ? '*' : k)).join('.')) }) : {};
     this.m.wzieto = { ...this.m.wzieto, [id]: wersja }; if (w.ruch) this._poRuchu(w.ruch, 'dom', 0); else this._brudny(true); return true;
   }
 

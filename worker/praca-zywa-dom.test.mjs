@@ -13,17 +13,32 @@ const KOD = czesc(plik('52f-zywa-praca.js'), 'zywa') + '\n' + czesc(plik('52g-zy
 const kopia = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 
 function dom() {
-  let akt = 100; const rzeczy = new Map(), opy = new Map(), D = { rzeczy, zgubOdpowiedz: 0, milczy: false, zapisow: 0 };
+  let akt = 100; const rzeczy = new Map(), opy = new Map(), bajty = new Map(), D = { rzeczy, bajty, zgubOdpowiedz: 0, milczy: false, zapisow: 0 };
   const id = (n) => (n + 'x'.repeat(26)).slice(0, 26);
+  const hash = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(16).padStart(8, '0').repeat(8); };
+  D.zapiszBajty = (u8) => { const t = new TextDecoder().decode(u8), z = hash(t); bajty.set(z, t); return { status: 200, d: { ok: true, zapis: z, rozmiar: u8.length } }; };
   D.ruch = (kto, c) => {
     if (opy.has(c.op)) return opy.get(c.op);
     const r = c.rzecz ? rzeczy.get(c.rzecz) : null; let w;
     if (c.rzecz && !r) w = { status: 404, d: { ok: false, blad: 'nie ma' } };
     else if (r && r.wersja !== c.wersja) w = { status: 409, d: { ok: false, blad: 'nowsza', wersja: r.wersja } };
-    else { const g = r || { id: id('r' + (++akt).toString(36)), utworzyl: kto, wersje: new Map() }; g.wersja = ++akt; g.wersje.set(g.wersja, kopia(c.zmiany ? { ...g.wersje.get(r.wersja && [...g.wersje.keys()].pop()), ...c.zmiany } : c.cechy)); rzeczy.set(g.id, g); D.zapisow++; w = { status: 200, d: { ok: true, rzecz: g.id, wersja: g.wersja } }; }
+    else {
+      const g = r || { id: id('r' + (++akt).toString(36)), utworzyl: kto, wersje: new Map() };
+      g.wersja = ++akt;
+      const baza = r ? { ...g.wersje.get([...g.wersje.keys()].pop()) } : {};
+      const cechy = c.zmiany ? { ...baza, ...c.zmiany } : kopia(c.cechy);
+      for (const [k, v] of Object.entries(cechy)) if (v === null) delete cechy[k];
+      g.wersje.set(g.wersja, kopia(cechy));
+      rzeczy.set(g.id, g); D.zapisow++; w = { status: 200, d: { ok: true, rzecz: g.id, wersja: g.wersja } };
+    }
     if (w.status === 200) opy.set(c.op, w); return w;
   };
-  D.stan = (i, w) => { const r = rzeczy.get(i); return r && r.wersje.get(w || r.wersja); };
+  D.stan = (i, w) => {
+    const r = rzeczy.get(i), c = r && r.wersje.get(w || r.wersja);
+    if (!c) return c;
+    if (c.stan_zapis && !c.stan && bajty.has(c.stan_zapis)) return { ...c, stan: JSON.parse(bajty.get(c.stan_zapis)) };
+    return c;
+  };
   // agent: wersja obok, tak jak każe umowa; `swoja` to jego następna wersja tej samej rzeczy
   D.agent = (kto, praca, zmien, { opis, zWersji, swoja } = {}) => {
     const zw = zWersji || rzeczy.get(praca).wersja, stan = kopia(swoja ? D.stan(swoja).stan : D.stan(praca, zw).stan); zmien(stan);
@@ -43,9 +58,13 @@ function strona(D, { dysk = new Map(), kto = 'jozz', st = {} } = {}) {
     praceCzytaj: async () => { if (D.milczy) return null; return (PRACE.lista = [...D.rzeczy.values()].map((r) => ({ id: r.id, wersja: r.wersja, utworzyl: r.utworzyl, cechy: r.wersje.get(r.wersja) }))); },
     praceLista: (gosc) => (PRACE.lista || []).filter((r) => r.cechy.gosc === gosc).map((r) => ({ id: r.id, wersja: r.wersja, nazwa: r.cechy.nazwa, opis: r.cechy.opis, z: r.cechy.z || null, jego: r.utworzyl === 'jozz', od: r.utworzyl })).reverse(),
     pracaHistoria: async (i) => (D.milczy || !D.rzeczy.get(i) ? [] : [...D.rzeczy.get(i).wersje.keys()].sort((a, b) => b - a)),
-    pracaPelna: async (i, w) => { if (D.milczy) return null; const r = D.rzeczy.get(i), c = r && r.wersje.get(w || r.wersja); return c ? kopia({ id: i, wersja: w || r.wersja, cechy: c }) : null; },
-    pracaWersja: async (i, w) => { const r = D.rzeczy.get(i), c = !D.milczy && r && r.wersje.get(w); return c ? kopia(c) : null; },
-    fetch: async (_, o) => { if (D.milczy) throw new Error('sieć'); const w = D.ruch(kto, JSON.parse(o.body)); if (D.zgubOdpowiedz-- > 0) throw new Error('odpowiedź zginęła'); return { status: w.status, json: async () => kopia(w.d) }; } };
+    pracaPelna: async (i, w) => { if (D.milczy) return null; const r = D.rzeczy.get(i), c = r && D.stan(i, w || r.wersja); return c ? kopia({ id: i, wersja: w || r.wersja, cechy: c }) : null; },
+    pracaWersja: async (i, w) => { const r = D.rzeczy.get(i), c = !D.milczy && r && D.stan(i, w); return c ? kopia(c) : null; },
+    fetch: async (u, o) => {
+      if (D.milczy) throw new Error('sieć');
+      if (String(u).includes('/api/srodowisko/bajty')) { const w = D.zapiszBajty(o.body); return { status: w.status, json: async () => kopia(w.d) }; }
+      const w = D.ruch(kto, JSON.parse(o.body)); if (D.zgubOdpowiedz-- > 0) throw new Error('odpowiedź zginęła'); return { status: w.status, json: async () => kopia(w.d) };
+    } };
   const S = new Function(...Object.keys(g), POKOJ + KOD + '\nreturn { zywaRekord, zywaOtworz, zywaZmiana, zywaCofnij, zywaDoDomu, zywaZDomu, zywaPoruszona, zywaDoSlowa: null };')(...Object.values(g));
   return { S, D, L, dysk, slowa, powiedziane, otworz: (poczatek) => S.zywaOtworz(e, { poczatek, nazwa: 'Paleta', opis: {} }),
     zmien: (p, f, nazwa) => { const n = kopia(p.d.stan); f(n); const l = ZS.roznica(p.d.stan, n); clearTimeout(p.tm); const r = l.length ? S.zywaZmiana(p, l, { nazwa, ciag: Math.random() + '' }) : null; clearTimeout(p.tDom); clearTimeout(p.tm); return r; }, cisza: (p) => { clearTimeout(p.tDom); clearTimeout(p.tm); } };
@@ -95,7 +114,14 @@ test('PDM5. co popsułoby narzędzie, nie wchodzi, a zgubiona odpowiedź domu ni
   const D = dom(), A = strona(D), p = await A.otworz(POCZ); D.zgubOdpowiedz = 1; const r = await A.S.zywaDoDomu(p); assert.deepEqual([r.ok, D.rzeczy.size, D.zapisow], [true, 1, 1]);
   D.agent('Muse', r.id, (s) => { s.moc = 'mocno'; s.barwy = { zle: true }; }, { opis: 'źle' }); await A.S.zywaZDomu(p); assert.deepEqual([kopia(p.d.stan), p.d.kroki.length], [POCZ, 0]); assert.match(A.slowa.at(-1)[0], /nic z niej nie weszło/);
   D.agent('Muse', r.id, (s) => { delete s.barwy; s.moc = 0.8; }, { opis: 'pół na pół' }); await A.S.zywaZDomu(p); A.cisza(p); assert.deepEqual(kopia(p.d.stan), { ...POCZ, moc: 0.8 });
-  const wielka = strona(dom()), w = await wielka.otworz({ t: 'x'.repeat(70000) }); const o = await wielka.S.zywaDoDomu(w); assert.deepEqual([o.ok, o.duza], [false, true]);
+  const duza = dom(), W1 = strona(duza), w1 = await W1.otworz({ t: 'x'.repeat(90000) });
+  const okDuza = await W1.S.zywaDoDomu(w1);
+  assert.equal(okDuza.ok, true, 'praca 90 KB wchodzi teraz przez stan_zapis');
+  assert.ok(duza.rzeczy.get(okDuza.id).wersje.get(okDuza.wersja).stan_zapis, 'zapisana jako stan_zapis bez inline stan');
+  assert.equal(duza.rzeczy.get(okDuza.id).wersje.get(okDuza.wersja).stan, undefined);
+  const W2 = strona(duza, { st: { ...W1.L.wins.a.st } }), w2 = await W2.otworz({});
+  assert.equal(w2.d.stan.t.length, 90000, 'drugie urządzenie wczytuje 90 KB ze stan_zapis');
+  const wielka = strona(dom()), w = await wielka.otworz({ t: 'x'.repeat(1550000) }); const o = await wielka.S.zywaDoDomu(w); assert.deepEqual([o.ok, o.duza], [false, true], 'ponad 1,5 MB nadal zostaje w przeglądarce');
 });
 
 test('PDM6. losowo: dwa urządzenia i dwóch agentów naraz; na końcu wszędzie stoi to samo, a zmiany na osobnych miejscach żadna nie ginie', async () => {
