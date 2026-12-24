@@ -80,8 +80,9 @@ function bokStan() {
 /* the head of a panel: its faces and the way out, nothing of a window's tools */
 function bokGlowa(id) {
   const rt = RT.get(id), h0 = czyjBok(id), typ = L.wins[id].type, l = bokTwarze(h0); if (!l.some(x => x.typ === typ)) l.push({ typ, nazwa: winTitle(id), glif: typeOf(L.wins[id]).glyph, opis: '' }); // the work of a game that is still loading
-  const c = { id, get win() { return L.wins[id]; } }, dalej = typ.startsWith(OKNO_PREF) ? zywaCtx(c).filter(b => b.disabled !== undefined).slice(0, 2) : [];
+  const c = { id, get win() { return L.wins[id]; } }, dalej = typ.startsWith(OKNO_PREF) ? zywaCtx(c).filter(b => b.disabled !== undefined ).slice(0, 2) : [];
   fill(rt.ctx, [h('div', { class: 'bok-tw', role: 'tablist', 'aria-label': t('Co pokazuje panel') }, l.map(x => h('button', { type: 'button', role: 'tab', class: x.typ === typ ? 'on' : '', 'aria-selected': String(x.typ === typ), title: x.opis || x.nazwa, onclick: () => { if (L.wins[id]?.type !== x.typ) bokPrzelacz(h0, x.typ); } }, icon(x.glif, 13), h('span', { text: x.nazwa })))), ...dalej]);
+  const jz = jazdaPasek(h0); if (!rt.bokJz) { rt.bokJz = h('div', { class: 'bok-jz' }); rt.head.after(rt.bokJz); } rt.bokJz.hidden = !jz; if (jz) fill(rt.bokJz, jz); // the ride he repeats, under the faces of the panel (52l-przejazd.js)
   rt.bFl.title = t('Odczep: osobne okno, zostaje przy tej pracy'); rt.bFl.setAttribute('aria-label', rt.bFl.title); fill(rt.bFl, icon('float'));
 }
 /* carried by its bar it comes off the window and goes on in the hand as a window of its own */

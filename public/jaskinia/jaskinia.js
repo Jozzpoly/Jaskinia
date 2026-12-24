@@ -6478,6 +6478,7 @@ function sanitizePrefs(p) {
   for (const [k, list] of Object.entries(PREF_CHOICES)) if (list.includes(p[k])) out[k] = p[k];
   if (Number.isFinite(+p.cz)) out.cz = clamp(Math.round(+p.cz * 100) / 100, 0.6, 1.8);
   if (typeof p.tips === 'boolean') out.tips = p.tips;
+  if (p.jazdaKolko === true) out.jazdaKolko = true; // a repeated ride goes round and round (52l-przejazd.js)
   if (p.czatNarz === 0 || p.czatNarz === 1) out.czatNarz = p.czatNarz; // the chat under a tool opened to make something (52c-warsztat.js)
   // the colour tuning per theme and brightness (46-stroj.js): numbers in their ranges, nothing else
   if (p.stroj && typeof p.stroj === 'object' && !Array.isArray(p.stroj)) {
@@ -6539,6 +6540,9 @@ const ICONS = {
   redo: 'M10.5 3.5l3 3-3 3 M13.2 6.5H6a3.5 3.5 0 0 0 0 7h3',
   help: 'M6 6.2a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.3v.4 M8 12.2v.01',
   play: 'M5 3.2v9.6l7.5-4.8z',
+  stop: 'M4.2 4.2h7.6v7.6H4.2z',
+  powtorz: 'M3 3v10 M12.8 3.4v9.2L5.6 8z', // from the start once more
+  kolko: 'M5.2 5.2a2.8 2.8 0 1 0 0 5.6c2.4 0 3.2-5.6 5.6-5.6a2.8 2.8 0 1 1 0 5.6c-2.4 0-3.2-5.6-5.6-5.6z', // round and round
   ext: 'M9 2.5h4.5V7 M13.5 2.5 7.5 8.5 M11.5 9.5v4h-9v-9h4',
   search: 'M7 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z M10.3 10.3l3.2 3.2',
   check: 'M3.5 8.5l3 3 6-7',
@@ -8053,6 +8057,35 @@ const EN = {
   ' (z tego urządzenia)': ' (from this device)',
   'Dom nie przyjął pracy: {0}': 'The house did not take the work: {0}',
   'losowanie: {0}': 'by chance: {0}',
+  // Ten sam przejazd jeszcze raz (52l-przejazd.js; 24 XII)
+  'Nie wyszło: {0}.': 'It did not work: {0}.',
+  'Jeszcze nic tu nie przejechałeś, więc jedzie próba: {0}. Pojedź sam i naciśnij znowu.': 'You have not driven here yet, so a trial goes: {0}. Drive yourself and press again.',
+  'Zrób coś od startu i naciśnij znowu: pojedzie to samo.': 'Do something from the start and press again: the same will be done.',
+  'Prowadzisz Ty.': 'You are driving.',
+  'przewróciło się po {0}': 'rolled over after {0}',
+  'Zatrzymaj i oddaj mi prowadzenie (albo naciśnij W, S, A, D)': 'Stop and give me the wheel (or press W, S, A, D)',
+  'Ten sam przejazd od startu w {0} oknach naraz, z obecnymi wartościami (Shift+R)': 'The same ride from the start in {0} windows at once, with the values as they are now (Shift+R)',
+  'To, co przejechałeś od startu, jeszcze raz, z obecnymi wartościami (Shift+R)': 'What you drove since the start once more, with the values as they are now (Shift+R)',
+  'Prawy przycisk: gotowe przejazdy.': 'Right button: ready rides.',
+  'Powtórz': 'Repeat',
+  'Powtórz przejazd': 'Repeat the ride',
+  'W kółko: przejazd zaczyna się od nowa, a Ty ciągniesz suwaki i patrzysz': 'Round and round: the ride starts anew while you pull the sliders and watch',
+  'W kółko': 'Round and round',
+  'Gotowe przejazdy…': 'Ready rides…',
+  'Przejazd': 'Ride',
+  'Mój ostatni': 'My last one',
+  'najwyżej {0}': 'up to {0}',
+  '{0} przejazdy temu': '{0} rides ago',
+  'poprzednio': 'before',
+  'Czym różniło się od pierwszego; w nawiasie wartość stamtąd': 'How it differed from the first one; its value in brackets',
+  'wartości są już inne': 'the values are different by now',
+  'Co rysować': 'What to draw',
+  'Ostatni powtórzony przejazd': 'The last repeated ride',
+  'Wykres jest w „Sygnałach”.': 'The chart is in “Signals”.',
+  'Przyspieszanie na prostej': 'Full throttle on the straight',
+  'Hamowanie z rozpędu do zatrzymania': 'Braking from speed to a stop',
+  'Slalom: prawo, lewo, prawo, hamowanie': 'Slalom: right, left, right, brake',
+  'Ruszanie, łuk i hamowanie': 'Setting off, a curve and braking',
   'zestaw {0} odłożony': 'set {0} kept',
   'cztery okna otwiera tylko kliknięcie w tym panelu': 'only a click in this panel opens four windows',
   'zestaw {0}': 'set {0}',
@@ -14850,8 +14883,9 @@ function bokStan() {
 /* the head of a panel: its faces and the way out, nothing of a window's tools */
 function bokGlowa(id) {
   const rt = RT.get(id), h0 = czyjBok(id), typ = L.wins[id].type, l = bokTwarze(h0); if (!l.some(x => x.typ === typ)) l.push({ typ, nazwa: winTitle(id), glif: typeOf(L.wins[id]).glyph, opis: '' }); // the work of a game that is still loading
-  const c = { id, get win() { return L.wins[id]; } }, dalej = typ.startsWith(OKNO_PREF) ? zywaCtx(c).filter(b => b.disabled !== undefined).slice(0, 2) : [];
+  const c = { id, get win() { return L.wins[id]; } }, dalej = typ.startsWith(OKNO_PREF) ? zywaCtx(c).filter(b => b.disabled !== undefined ).slice(0, 2) : [];
   fill(rt.ctx, [h('div', { class: 'bok-tw', role: 'tablist', 'aria-label': t('Co pokazuje panel') }, l.map(x => h('button', { type: 'button', role: 'tab', class: x.typ === typ ? 'on' : '', 'aria-selected': String(x.typ === typ), title: x.opis || x.nazwa, onclick: () => { if (L.wins[id]?.type !== x.typ) bokPrzelacz(h0, x.typ); } }, icon(x.glif, 13), h('span', { text: x.nazwa })))), ...dalej]);
+  const jz = jazdaPasek(h0); if (!rt.bokJz) { rt.bokJz = h('div', { class: 'bok-jz' }); rt.head.after(rt.bokJz); } rt.bokJz.hidden = !jz; if (jz) fill(rt.bokJz, jz); // the ride he repeats, under the faces of the panel (52l-przejazd.js)
   rt.bFl.title = t('Odczep: osobne okno, zostaje przy tej pracy'); rt.bFl.setAttribute('aria-label', rt.bFl.title); fill(rt.bFl, icon('float'));
 }
 /* carried by its bar it comes off the window and goes on in the hand as a window of its own */
@@ -15081,6 +15115,7 @@ addEventListener('message', ev => {
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) rekaPrzyszla(e); return; }
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
+  if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
   if (e.okno && oknoWiadomosc(e, d)) return; // a window from the house (52d-okno-rzecz.js)
   if (d.type === 'klawisz' && !e.okno && e.zywa && (d.ctrl || d.meta) && !d.alt && /^[zy]$/i.test(d.key)) { oknoKlawisz(e, d); return; } // a game on a living work: his Ctrl+Z in it is the same Ctrl+Z as everywhere (until 23 Dec it went nowhere); its other keys are its own
   if (d.type === 'skrot' && document.activeElement !== e.frame && !rekaWOknie(e)) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
@@ -15095,7 +15130,7 @@ addEventListener('message', ev => {
   if (d.type === 'hello') {
     const was = e.hello;
     e.helloT = now;
-    e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [], umie: Array.isArray(d.umie) ? d.umie.filter(x => typeof x === 'string').slice(0, 12) : [] };
+    e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [], umie: Array.isArray(d.umie) ? d.umie.filter(x => typeof x === 'string').slice(0, 12) : [], programy: Array.isArray(d.programy) ? d.programy.filter(x => typeof x === 'string' && x.length < 50).slice(0, 8) : [] };
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
     updateHead(e.id);
   } else if (d.type === 'state') {
@@ -15330,13 +15365,13 @@ function pobierzEksportGoscia(e) {
 
 /* the strip under a running page: who it is, what it says is happening, and the way out to a tab */
 function liveBar(c, e, extUrl) {
-  const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' }), rozni = h('span', { class: 'lv-rozni', hidden: true });
+  const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' }), jazda = h('b', { class: 'lv-jazda', hidden: true }), rozni = h('span', { class: 'lv-rozni', hidden: true });
   const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
   const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
   const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
     onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
   const praca = pracaGuzik(e), nowina = pracaNowinaEl(e), oglad = pracaOgladEl(e); // „Zostaw w Jaskini” and an agent's version of this work (52b-prace.js)
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, rozni, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, jazda, what, rozni, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
     // a game comes back as he left it, so it needs a way to begin again
     L.wins[c.id]?.type === 'gra' && !e.gosc ? h('button', { class: 'jk-tb lv-odnowa', type: 'button', title: t('Zacznij tę grę od nowa'), 'aria-label': t('Zacznij tę grę od nowa'), onclick: () => restartLive(e) }, icon('reset', 13)) : null,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
@@ -15352,6 +15387,7 @@ function liveBar(c, e, extUrl) {
     who.title = gNow ? guestTip(gNow) : e.url; // a guest's tooltip says what it does, who put it there and when
     what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : ''; // a silent page is nothing to report to him (the list of 16 Dec, position 12); the tooltip says why
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
+    const jz = e.przebiegi && e.przebiegi[0]; jazda.hidden = !jz; if (jz) { jazda.textContent = jazdaSlowa(jz.p); jazda.classList.toggle('stare', jz.w !== jazdaWersja(e)); jazda.title = t('Ostatni powtórzony przejazd') + ': ' + jazda.textContent + '. ' + t('Wykres jest w „Sygnałach”.'); } // how the last repeated ride ended (52l-przejazd.js)
     bar.classList.toggle('por', !!e.rozni); rozni.hidden = !e.rozni; rozni.textContent = e.rozni || ''; rozni.title = e.rozni ? t('Czym różni się od „{0}”; w nawiasie wartość stamtąd: {1}', e.rozniOd, e.rozni) : ''; // two or four under one hand (52k-obok.js)
     const plik = e.exportFile;
     eksport.hidden = !plik;
@@ -15678,7 +15714,7 @@ function guestHost() {
     ktoCzyta: () => ({ uczestnik: miejsceJa === true ? { imie: null, rola: 'wlasciciel' } : null, maKlucz: miejsceJa === true }),
     pokolenie: GOSC_PISZE ? 3 : 2,
     czytania: ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia'],
-    umie: ['look', 'export_file', 'praca'],
+    umie: ['look', 'export_file', 'praca', 'przejazd'],
     wolnoRuch: o => GOSC_PISZE && !!(o && o.gosc && o.gosc.umowa === 'okno/3'),
     wolnoSiedlisko: false,
     poZapisie: (o, w) => logEv(t('narzędzie „{0}” {1}', (o.gosc && o.gosc.nazwa) || '?', t(GOSC_ZROBILO[w && w.skutek] || 'zapisało w Miejscu')), { przyrzad: (o.gosc && o.gosc.nazwa) || null }),
@@ -15758,7 +15794,7 @@ async function resolveGuestForGame(e) {
   else { e.gosc.zAdresu = false; }
 }
 function greetLive(e) {
-  if (!e.gosc) { e.graNarz = undefined; liveTalk(e, { type: 'hi', v: 1, umie: ['praca'] }); return; } // a game may keep its settings here as a living work (52h, czyjaGra)
+  if (!e.gosc) { e.graNarz = undefined; liveTalk(e, { type: 'hi', v: 1, umie: ['praca', 'przejazd'] }); return; } // a game may keep its settings here as a living work (52h, czyjaGra)
   if (e.okno) { oknoPowitaj(e).catch(err => console.error(err)); return; } // its state lives in the layout and in 52f-zywa-praca.js
   const run = e.loads; // one restore for each time the tool's page loads
   e.baza = null; e.sladTeraz = null; e.oddane = null; e.mowila = false; e.pracaNieda = null; e.pracaBrak = false; e.pracaCzeka = true;
@@ -15928,8 +15964,9 @@ function signalsCtx(c) {
 }
 function renderSignals(box, c) {
   const st = c.win.st, span = (SIG_SPANS.some(s => s[0] === st.span) ? st.span : 60) * 1000;
+  const jazda = h('div'); let jazdaBylo = null; // the runs of the same ride, one on another (52l-przejazd.js)
   const head = h('div', { class: 'sg-head' }), rows = h('div', { class: 'sg-rows' }), evs = h('ol', { class: 'sg-evs' });
-  const wrap = h('div', { class: 'sg' }, head, rows, evs);
+  const wrap = h('div', { class: 'sg' }, jazda, head, rows, evs);
   box.append(wrap);
   const rowEls = new Map();
   let shownFor = null, raf = 0, alive = true, lastHead = '', lastEvs = '';
@@ -15945,6 +15982,7 @@ function renderSignals(box, c) {
     if (!alive || !wrap.isConnected || !box.clientWidth) return;
     const e = signalsSource(st);
     if (e !== shownFor) { shownFor = e; rowEls.clear(); rows.replaceChildren(); lastHead = ''; lastEvs = ''; }
+    const linie = e ? jazdaLinie(e) : [], jk = linie.map(x => x.nazwa + (x.stare ? '~' : '') + (x.p.skrot || '') + arr(x.p.probki).length).join('|') + '#' + (st.seria || ''); if (jk !== jazdaBylo) { jazdaBylo = jk; const r = linie.length ? jazdaRysunek(e, st, k => { c.win.st.seria = k; persist(); jazdaBylo = null; ask(); }) : null; jazda.replaceChildren(...(r ? [r] : [])); }
     if (!e) {
       const k = 'none';
       if (lastHead !== k) { lastHead = k; fill(head, h('p', { class: 'jk-empty', text: st.src ? t('Przyrządu, z którego czytało to okno, już tu nie ma.') : t('Tu pojawią się liczby z działającego przyrządu.') }),
@@ -16024,7 +16062,7 @@ function fmtNum(v) {
 GROUPS.splice(GROUPS.findIndex(g => g[0] === 'misc'), 0, ['live', 'Na żywo']);
 Object.assign(TYPES, {
   przyrzad: { key: 'przyrzad', group: 'live', live: true, fill: true, noZoom: true, name: 'Przyrząd', glyph: 't_przyrzad', liveKey: (st, id) => liveKlucz(st, LIVE.get(id)), nazwa: w => (w.st && w.st.url && lstr(w.st.title, 60)) || null,
-    desc: 'Twój lab, gra albo narzędzie pod dowolnym adresem, także narzędzia od agentów z Miejsca. Jaskinia go sama nie restartuje.', render: renderLive, ctx: c => [...wejscieCtx(c), ...zywaCtx(c), ...[].concat(liveHeadCtx(c) || [])], menu: id => [...zywaMenu(id), ...wejscieMenu(id)] }, // a tool behind either door has the same powers over its work
+    desc: 'Twój lab, gra albo narzędzie pod dowolnym adresem, także narzędzia od agentów z Miejsca. Jaskinia go sama nie restartuje.', render: renderLive, ctx: c => [...wejscieCtx(c), ...jazdaCtx(c), ...zywaCtx(c), ...[].concat(liveHeadCtx(c) || [])], menu: id => [...zywaMenu(id), ...jazdaWMenu(id), ...wejscieMenu(id)] }, // a tool behind either door has the same powers over its work
   sygnaly: { key: 'sygnaly', group: 'live', name: 'Sygnały', glyph: 't_sygnaly', desc: 'Liczby z działającego przyrządu, na żywo, z jego zdarzeniami i Twoimi uwagami.',
     render: renderSignals, ctx: signalsCtx },
 });
@@ -16857,8 +16895,8 @@ function obrazNarzedzia(g) {
 }
 /* „Zagraj” is the door he comes through most, so a game there can do all that a tool can: its sliders, a second car beside it, one hand for both
    (52f, 52i). Without this JV spoke to the Jaskinia in this window and nothing of it was to be seen (the trial of 23 Dec) */
-TYPES.gra.ctx = c => [...wejscieCtx(c), ...zywaCtx(c), ...graZPraca(c)];
-TYPES.gra.menu = (dawne => id => [...dawne(id), ...zywaMenu(id), ...wejscieMenu(id)])(TYPES.gra.menu);
+TYPES.gra.ctx = c => [...wejscieCtx(c), ...jazdaCtx(c), ...zywaCtx(c), ...graZPraca(c)];
+TYPES.gra.menu = (dawne => id => [...dawne(id), ...zywaMenu(id), ...jazdaWMenu(id), ...wejscieMenu(id)])(TYPES.gra.menu);
 GROUPS.unshift(['tworz', 'Tworzenie']);
 Object.assign(TYPES, {
   warsztat: { key: 'warsztat', group: 'tworz', live: true, liveKey: () => ['warsztat'], fill: true, noZoom: true, name: 'Warsztat', glyph: 't_warsztat',
@@ -17352,9 +17390,9 @@ function oknoNarzLista(e, p, anchor) {
 }
 function oknoNarzedziaCtx(c) {
   const e = LIVE.get(c.id), poz = e && e.okno && e.okno.narzedzia;
-  if (!poz || phone) return [...wejscieCtx(c), ...zywaCtx(c)];
+  if (!poz || phone) return [...wejscieCtx(c), ...jazdaCtx(c), ...zywaCtx(c)];
   const skad = t('z okna „{0}”', typeOf(L.wins[c.id]).name); // a tool of the window, not of the shell: the tooltip says whose
-  return [...wejscieCtx(c), ...zywaCtx(c), ...poz.map(p => h('button', { class: 'jk-tb ok-narz' + (p.checked ? ' on' : ''), type: 'button', disabled: p.disabled, title: (p.tytul || p.label) + ' · ' + skad,
+  return [...wejscieCtx(c), ...jazdaCtx(c), ...zywaCtx(c), ...poz.map(p => h('button', { class: 'jk-tb ok-narz' + (p.checked ? ' on' : ''), type: 'button', disabled: p.disabled, title: (p.tytul || p.label) + ' · ' + skad,
     'aria-pressed': p.checked === null || p.pozycje ? null : String(p.checked), 'aria-haspopup': p.pozycje ? 'menu' : null,
     onclick: ev => (p.pozycje ? oknoNarzLista(e, p, ev.currentTarget) : oknoKlik(e, p.id)) },
   p.icon ? icon(p.icon, 13) : null, h('span', { text: p.label }), p.pozycje ? icon('chev', 12) : null))];
@@ -17871,13 +17909,15 @@ async function zywaKopia(p, nazwa, stan, krok) { // nazwa: what the copy is call
   await new Promise((ok, zle) => { const tx = b.transaction(['prace', 'kiedy'], 'readwrite'); tx.objectStore('prace').put({ ...r, klucz, nazwa: nazwa || r.nazwa, laczy: [], dom: null, zrodlo: null, wDrodze: null, pamiec: null }); tx.objectStore('kiedy').put({ klucz, kiedy }); tx.oncomplete = ok; tx.onerror = () => zle(tx.error); });
   return klucz;
 }
+/* letters that no open work and no window in the layout carries yet: a second „Gra B” would be two cars under one name (a layout made in another browser: Fable's hand, 24 Dec) */
+const zywaLitery = (rdzen, tytul) => { const sa = new Set([...[...ZYWE.values()].map(q => q.nazwa), ...allIds().map(winTitle)]); return [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(l => !sa.has(rdzen + ' ' + l) && !sa.has(tytul + ' ' + l)); };
 /* Two of the same beside each other, each on its own settings, under one hand: he changes one thing in one of them and sees what it does (Jozz,
    October: the same input on two windows; the comparison he asked of JV on 21 Nov) */
 async function zywaPorownaj(id) {
   const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p) return;
-  const rdzen = p.nazwa.replace(/ [B-Z]$/, ''), sa = new Set([...ZYWE.values()].map(q => q.nazwa)), litera = [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].find(l => !sa.has(rdzen + ' ' + l)) || 'Z', nazwa = rdzen + ' ' + litera, klucz = await zywaKopia(p, nazwa); if (!klucz || !L.wins[id]) return;
+  const rdzen = p.nazwa.replace(/ [B-Z]$/, ''), tytul = winTitle(id).replace(/ [B-Z]$/, ''), litera = zywaLitery(rdzen, tytul)[0] || 'Z', nazwa = rdzen + ' ' + litera, klucz = await zywaKopia(p, nazwa); if (!klucz || !L.wins[id]) return;
   const st = zywaStOkna(w, p); delete st.zywaDom; delete st.praca; delete st.oglad; const nid = zywaObok(id, w.type, { ...st, zywa: klucz }); if (!nid) return;
-  L.wins[nid].title = winTitle(id).replace(/ [B-Z]$/, '') + ' ' + litera;
+  L.wins[nid].title = tytul + ' ' + litera;
   const pod = podRekaNarz(), otw = bokOkna(id); zywaDwaObok(id, nid, 0.485); if (pod || otw) bokGdyGotowe(nid, otw ? L.wins[otw.id].type : OKNO_PREF + pod.id); focusWin(nid); // the sliders of the copy stand at the copy
   zywaWiaz(id, nid, t('Obok stoi „{0}” na swojej kopii. Klawisze idą do obu okien.', nazwa), t('Obok stoi „{0}” na swojej kopii. To narzędzie nie umie dzielić klawiszy, więc każde okno prowadzisz osobno.', nazwa));
 }
@@ -18279,7 +18319,7 @@ async function zywaPunkt(p) {
 /* ---------- who is here, and where ---------- */
 function zywaGdzie(p, kto, d) { // kto: one window of somebody; d null: gone
   p.miejsca ||= new Map(); if (d && !p.miejsca.has(kto)) { const jego = [...p.miejsca.keys()].filter(x => x.split(':')[0] === kto.split(':')[0]); if (p.miejsca.size > 300 || (kto.includes(':') && jego.length >= 12)) p.miejsca.delete(jego[0] || p.miejsca.keys().next().value); } // a stranger may send as many windows as he likes; the page keeps a dozen
-  if (d) p.miejsca.set(kto, { o: kto, kto: d.kto === undefined ? 'ja' : d.kto, imie: d.imie || null, pisze: d.kto === undefined ? !p.l || !!p.moge : ((p.l && p.l.obecni.find(q => q.k === kto.split(':')[0])) || {}).pisze === true, x: d.x ?? null, t: Date.now(), ...(d.cien ? { cien: true } : {}) }); else p.miejsca.delete(kto);
+  if (d) p.miejsca.set(kto, { o: kto, kto: d.kto === undefined ? 'ja' : d.kto, imie: d.imie || null, pisze: d.kto === undefined ? !p.l || !!p.moge : ((p.l && p.l.obecni.find(q => q.k === kto.split(':')[0])) || {}).pisze === true, x: d.x ?? null, t: Date.now(), ...(d.cien ? { cien: true, ...(d.barwa ? { barwa: d.barwa } : {}) } : {}) }); else p.miejsca.delete(kto);
   for (const x of zywaKto(p)) if (x.zywaObecni && x.id !== kto) liveTalk(x, { type: 'praca-obecni', klucz: p.klucz, kto, gdzie: d ? p.miejsca.get(kto) : null });
 }
 /* <gdzie-dalej> across the net at most every 90 ms, and always the last one: where he stopped, or that he is gone. Dropped, it left a car standing where nobody drove (the trial of JV, 23 Dec) */
@@ -18365,6 +18405,7 @@ function wejscieOd(e, d) {
   if (!oknoMaKlawisze(e)) return; // only the window under his hand speaks for his keys, never a tool by itself; when his hand goes straight from one frame to another, the page above still holds the former one for its active element (the trial of JV, 23 Dec)
   const m = { type: 'wejscie', co: d.co === 'keydown' || d.co === 'keyup' ? d.co : 'puszczone', key: lstr(d.key, 20), code: lstr(d.code, 30), kc: Number(d.kc) || 0, shift: !!d.shift, repeat: !!d.repeat };
   if (czyjBok(e.id) && m.co === 'keydown' && !m.repeat && m.key.toLowerCase() === 'n') { bokZamknij(czyjBok(e.id)); return; } // N closes the panel from inside it too
+  if (jazdaKlawisz(e, m)) return; // Shift+R: the same ride again; a key he drives with gives him the car back (52l-przejazd.js)
   if (zywaCyfra(e, m)) return; // 1 to 9 while he drives: the settings he put aside under that number (52k-obok.js)
   const bok = wejscieBok(e), cele = [...new Set(bok ? [bok, ...wejscieRazem(bok.id)] : wejscieRazem(e.id))].filter(x => x !== e);
   if (bok && m.co === 'puszczone') { // the hand came back to the game: it goes on with the same keys, as long as the game itself says he still holds one (a click into a third window looks the same from here)
@@ -18373,8 +18414,9 @@ function wejscieOd(e, d) {
   if (!bok) { if (m.co === 'keydown') e.wejscieT = Date.now(); const sam = (e.wejscieSam ||= new Map()); if (m.co === 'keydown') sam.set(m.code, m); else if (m.co === 'keyup') sam.delete(m.code); else setTimeout(() => { if (document.activeElement !== e.frame) sam.clear(); }, 300); }
   for (const x of cele) wejscieDo(x, m);
 }
-/* a window that belongs to a group is told to hand its keys over; a reloaded frame has forgotten it, so it hears it again */
-function wejscieMow() { for (const e of LIVE.values()) if (wejscieUmie(e)) { const n = wejscieRazem(e.id).length > 1 || !!wejscieBok(e) || !!bokOkna(e.id) || zywaZestawy(ZYWE.get(e.zywa)).length > 0; if (n !== !!e.wejscie || (n && e.wejscieL !== e.loads)) { e.wejscie = n; e.wejscieL = e.loads; liveTalk(e, { type: 'wejscie', nadaje: n }); } } }
+/* A window that belongs to a group is told to hand its keys over, and so is every game that stands on a work: 1 to 9 are his sets and Shift+R his ride from the first second,
+   before any panel was opened (Fable's hand, 24 Dec). A reloaded frame has forgotten it, so it hears it again */
+function wejscieMow() { for (const e of LIVE.values()) if (wejscieUmie(e)) { const n = !!e.zywa || jazdaUmie(e) || wejscieRazem(e.id).length > 1 || !!wejscieBok(e) || !!bokOkna(e.id); if (n !== !!e.wejscie || (n && e.wejscieL !== e.loads)) { e.wejscie = n; e.wejscieL = e.loads; liveTalk(e, { type: 'wejscie', nadaje: n }); } } }
 setInterval(() => { if (!document.hidden) wejscieMow(); }, 1200);
 const wejscieNazwa = id => { const n = winTitle(id), takie = allIds().filter(x => wejscieUmie(LIVE.get(x)) && winTitle(x) === n); return takie.length > 1 ? n + ' (' + (takie.indexOf(id) + 1) + ')' : n; };
 function wejscieMenu(id) {
@@ -18473,8 +18515,12 @@ function zywaRoznice(p, q, ile = 3) {
 }
 const zywaNapis = (p, s, v) => { const o = p.opis[zywaSlowa(s)] || {}; if (typeof v === 'number') { const m = o.krok > 0 ? Math.max(0, Math.min(3, Math.ceil(-Math.log10(o.krok) - 1e-9))) : 2; return String(+v.toFixed(m)).replace('.', ',') + (o.jedn ? ' ' + o.jedn : ''); } if (typeof v === 'boolean') return t(v ? 'tak' : 'nie'); const w = arr(o.wybor).find(x => (Array.isArray(x) ? x[0] : x) === v); return lstr(Array.isArray(w) ? w[1] : v, 24); };
 /* the cars (figures, cursors) of windows that are compared stand in one another's scene; for the tool each is a shadow (cien) that takes nobody's place */
+/* Which of the others a window is, seen from this one. The one its panel compares with is the first, and blue: its marks at the sliders, its ghost in the
+   picture and its line in the chart of a ride (52l) are one colour, so nobody has to read a legend twice */
+const ZYWA_BARWY = ['#6aa8ff', '#45d0a4', '#ff8ad0'];
+function zywaObokNr(g, x) { const p = zywaObokOkna(g), l = wejscieRazem(g).filter(o => o.id !== g).sort((a, b) => (b === p) - (a === p)); return Math.max(0, l.findIndex(o => o.id === x)) % 3; }
 function zywaGdzieObok(e, p, x) {
-  const byly = new Set(); for (const o of wejscieRazem(e.id)) { const q = o !== e && ZYWE.get(o.zywa); if (q && q !== p && !byly.has(q) && zywaNarz(o) === zywaNarz(e)) { byly.add(q); zywaGdzie(q, e.id, { x, imie: winTitle(e.id), cien: true }); } }
+  const byly = new Set(); for (const o of wejscieRazem(e.id)) { const q = o !== e && ZYWE.get(o.zywa); if (q && q !== p && !byly.has(q) && zywaNarz(o) === zywaNarz(e)) { byly.add(q); zywaGdzie(q, e.id, { x, imie: winTitle(e.id), cien: true, barwa: ZYWA_BARWY[zywaObokNr(o.id, e.id)] }); } }
 }
 function zywaCienie() { for (const p of ZYWE.values()) for (const o of (p.miejsca || new Map()).keys()) { const w = LIVE.get(o); if (w && w.zywa !== p.klucz && !wejscieRazem(o).some(x => x.zywa === p.klucz)) zywaGdzie(p, o, null); } }
 
@@ -18558,11 +18604,11 @@ const CZWORKA_SILA = [0.55, 1, 1.8]; // one close to it, one further, one wild: 
 async function zywaWarianty(id, { sila = 0.2, zamki = [] } = {}) {
   const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p || phone) return false; if (zywaRodzina(id).length) { zywaDalejOd(id, sila); return true; }
   if (!zywaLosowe(p.d.stan, p.opis, 0.5, zamki).ile) { jtoast(t('Nie ma tu czego losować: to narzędzie nie mówi, od ilu do ilu idą jego wartości.')); return false; }
-  const rdzen = p.nazwa.replace(/ [B-Z]$/, ''), sa = new Set([...ZYWE.values()].map(q => q.nazwa)), lit = [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(l => !sa.has(rdzen + ' ' + l)).slice(0, 3), klucze = [];
+  const rdzen = p.nazwa.replace(/ [B-Z]$/, ''), tytul = winTitle(id).replace(/ [B-Z]$/, ''), lit = zywaLitery(rdzen, tytul).slice(0, 3), klucze = [];
   for (const [i, l] of lit.entries()) { const k = await zywaKopia(p, rdzen + ' ' + l, zywaLosowe(p.d.stan, p.opis, Math.min(1, sila * CZWORKA_SILA[i]), zamki).stan, t('losowanie')); if (!k) return false; klucze.push(k); }
   if (!L.wins[id] || klucze.length < 3) return false;
   const gr = 'r' + Math.random().toString(36).slice(2, 9), wziete = new Set(), ids = lit.map(() => { const n = newWinId(wziete); wziete.add(n); return n; }), baza = { ...JSON.parse(JSON.stringify(w.st)), ...zywaStOkna(w, p) }; for (const k of ['zywaDom', 'praca', 'oglad', 'razem', 'bok', 'wariant', 'wraca', 'stan', 'panele']) delete baza[k];
-  const tytul = winTitle(id).replace(/ [B-Z]$/, ''), pin = w.type === 'gra' ? w.pin || store.sel : null, g = (e.gosc || {}).id, widok = g && zywaWidok(id + ':' + g);
+  const pin = w.type === 'gra' ? w.pin || store.sel : null, g = (e.gosc || {}).id, widok = g && zywaWidok(id + ':' + g);
   commit(t('cztery wersje: {0}', p.nazwa), () => {
     const cale = L.max === id; if (L.max) { L.max = null; L.lens = false; } const st = L.wins[id].st, bylo = L.floats.find(x => x.id === id), sam = !bylo && leafIds(L.tree).length < 2; delete L.wins[id].czat;
     st.wraca = { gr, ...(st.razem ? { razem: st.razem } : {}), ...(cale ? { cale } : {}), ...(sam ? {} : JSON.parse(JSON.stringify(bylo ? { plywa: bylo } : { drzewo: L.tree }))) }; st.razem = gr;
@@ -18594,6 +18640,194 @@ function zywaWariantCtx(c) {
   const a = phone ? null : zywaPierwszy(c.id); if (!a || !zywaRodzina(a).length) return [];
   const b = (klasa, ik, nap, tyt, act) => h('button', { class: 'jk-tb ok-narz ok-suw ' + klasa, type: 'button', title: tyt, 'aria-label': tyt, onclick: act }, icon(ik, 13), h('span', { class: 'ok-opis', text: nap }));
   return [b('ok-dalej', 'kostka', t('Od tej dalej'), t('Ta jest najlepsza: zostaje w pierwszym oknie, a pozostałe trzy wyrosną z niej na nowo'), () => zywaDalejOd(c.id)), b('ok-biore', 'check', t('Biorę tę'), t('Te wartości zostają, pozostałe okna się zamykają'), () => zywaBiore(c.id))];
+}
+
+/* ---------- the same ride again (24 Dec 2026, Opus Code) ----------
+   Jozz, 21 Nov: the same input on two windows, other settings. In November the old Przestrzeń could do it („Powtórz mój przejazd w obu”, 8f71fae) and
+   JV still can (window contract: play, record, a program "wejscie/1", a run "przebieg/1"); the half with the button was lost when the house got this face.
+   Here it is again, for one window, two or four: he drives once, and what he did since the start is driven again, step for step on the tool's own physics,
+   while his hand is on a slider. Once, or round and round. Any key he drives with gives the car back to him.
+   It knows nothing about cars: a tool that says umie: ['play', 'record'] has it for nothing, and only what the tool itself named is compared. */
+/* <przejazd> */
+const JAZDY = new Map(); // the group of windows under one hand (or one window) -> the ride that goes on there
+const JAZDA_OST = new Map(); // the tool -> the last thing he really drove in it
+let jazdaNr = 0;
+const jazdaUmie = e => !!e && !!e.hello && arr(e.hello.umie).includes('play') && arr(e.hello.umie).includes('record');
+const jazdaKlucz = id => (L.wins[id] && L.wins[id].st && L.wins[id].st.razem) || id;
+const jazdaNarz = e => (e.gosc && e.gosc.id) || e.url || e.id;
+const jazdaOkna = id => { const l = wejscieRazem(id).filter(jazdaUmie).map(x => x.id); return l.includes(id) ? l : jazdaUmie(LIVE.get(id)) ? [id] : l; };
+const jazdaTu = id => JAZDY.get(jazdaKlucz(id)) || [...JAZDY.values()].find(J => J.ids.includes(id)) || null; // also a window that left the group while the ride goes on in it
+/* a program of input: how long it is, whether anybody did anything in it, and without the waiting at both ends (he drove, stopped and went for a slider) */
+const jazdaSek = o => (Number.isFinite(o.kroki) ? o.kroki / 60 : Number(o.s) || 0);
+const jazdaCos = o => !!(Number(o.gaz) || Number(o.hamulec) || Number(o.skret) || Number(o.skret_tempo));
+const jazdaDlugosc = p => arr(p && p.odcinki).reduce((a, o) => a + jazdaSek(o), 0);
+function jazdaPrawdziwa(p) { const l = arr(p && p.odcinki); return !!l.length && l.some(jazdaCos) && jazdaDlugosc(p) >= 0.7; }
+/* The tool is somebody else's page, so what it hands over is put together anew, with an end to everything: a program goes to every window of the group each lap,
+   and five runs stay with each window (second line: Fable, 24 Dec) */
+const JAZDA_ODC = 6000, JAZDA_DLUGA = 1800, JAZDA_PROBEK = 6000, JAZDA_POLA = ['s', 'kroki', 'gaz', 'hamulec', 'skret', 'skret_tempo'];
+const jazdaJson = (x, n) => { try { const s = JSON.stringify(x); return typeof s === 'string' && s.length <= n ? JSON.parse(s) : null; } catch { return null; } };
+function jazdaProgram(p) {
+  if (!p || typeof p !== 'object' || typeof p.schemat !== 'string' || !Array.isArray(p.odcinki) || p.odcinki.length > JAZDA_ODC) return null;
+  if (p.schemat !== 'wejscie/1') return jazdaJson(p, 200000); // a world that is not driven names its own program; it only comes back to it
+  const odcinki = p.odcinki.filter(o => o && typeof o === 'object').map(o => Object.fromEntries(JAZDA_POLA.filter(k => Number.isFinite(o[k])).map(k => [k, o[k]]))).filter(o => jazdaSek(o) > 0);
+  return jazdaDlugosc({ odcinki }) <= JAZDA_DLUGA ? { schemat: 'wejscie/1', nazwa: lstr(p.nazwa, 80), odcinki } : null;
+}
+function jazdaPrzebieg(p) {
+  if (!p || typeof p !== 'object' || !Array.isArray(p.probki)) return null; const reszta = jazdaJson({ ...p, probki: 0 }, 60000), co = Math.ceil(p.probki.length / JAZDA_PROBEK) || 1; if (!reszta) return null;
+  return { ...reszta, probki: p.probki.filter((r, i) => i % co === 0 && Array.isArray(r)).map(r => r.slice(0, 32)) };
+}
+function jazdaPrzytnij(p) {
+  if (!p || p.schemat !== 'wejscie/1') return p; const l = p.odcinki.map(o => ({ ...o }));
+  const skroc = (o, s) => { if (jazdaSek(o) > s) { if (Number.isFinite(o.kroki)) o.kroki = Math.round(s * 60); else o.s = s; } };
+  if (l.length > 1 && !jazdaCos(l[0])) skroc(l[0], 1); // the car settles on its wheels, it does not wait
+  let k = l.length - 1; while (k > 0 && !jazdaCos(l[k])) k--; const ogon = l.splice(k + 1); if (ogon.length) { const cisza = ogon.reduce((a, o) => a + jazdaSek(o), 0); l.push({ kroki: Math.max(1, Math.round(Math.min(cisza, 1.5) * 60)) }); }
+  return { ...p, odcinki: l };
+}
+/* what there is to drive when he has not driven yet, or wants every version to do exactly the same well-known thing (the four of 25 Nov) */
+const JAZDY_GOTOWE = [
+  { schemat: 'wejscie/1', nazwa: 'Przyspieszanie na prostej', odcinki: [{ s: 1 }, { s: 6, gaz: 1 }] },
+  { schemat: 'wejscie/1', nazwa: 'Hamowanie z rozpędu do zatrzymania', odcinki: [{ s: 1 }, { s: 4, gaz: 1 }, { s: 4, hamulec: 1 }] },
+  { schemat: 'wejscie/1', nazwa: 'Slalom: prawo, lewo, prawo, hamowanie', odcinki: [{ s: 1 }, { s: 2, gaz: 1 }, { s: 1.5, gaz: 0.6, skret: 0.6 }, { s: 1.5, gaz: 0.6, skret: -0.6 }, { s: 1.5, gaz: 0.6, skret: 0.6 }, { s: 2, hamulec: 1 }] },
+  { schemat: 'wejscie/1', nazwa: 'Ruszanie, łuk i hamowanie', odcinki: [{ s: 1 }, { s: 2, gaz: 1 }, { s: 1, gaz: 1, skret: 0.5 }, { s: 3, hamulec: 1 }] },
+];
+const jazdaGotowe = id => JAZDY_GOTOWE.filter(p => jazdaOkna(id).every(x => arr(LIVE.get(x).hello.programy).includes(p.schemat)));
+
+/* drives one program in every window of the group at once; round and round when kolko, each lap with the values that stand then */
+function jazdaGraj(id, program, { kolko = false } = {}) {
+  const ids = jazdaOkna(id), kl = jazdaKlucz(id); if (!ids.length || !program) return null;
+  const J = { kl, id, ids, program, kolko, nr: ++jazdaNr, od: Date.now(), dlugo: jazdaDlugosc(program), czeka: new Set(ids), zle: [], dobrze: 0, zegar: 0 };
+  const dawna = JAZDY.get(kl); if (dawna) clearTimeout(dawna.zegar); JAZDY.set(kl, J);
+  for (const x of ids) { const e = LIVE.get(x), q = ZYWE.get(e.zywa); e.jazdaW = jazdaWersja(e); e.jazdaS = q && q.d ? q.d.stan : null; liveTalk(e, { type: 'play', id: 'jazda-' + J.nr, program }); }
+  // a window that sleeps or lost its frame does not answer; the others are not kept waiting for ever. A slow one drives the same, only later
+  J.zegar = setTimeout(() => { if (JAZDY.get(kl) === J) jazdaMeta(J); }, Math.max(20000, J.dlugo * 4000 + 15000));
+  if (typeof wejscieMow === 'function') wejscieMow(); jazdaRysuj(J); return J;
+}
+const jazdaWersja = e => { const p = ZYWE.get(e.zywa); return p ? p.w : 0; };
+/* a tool answers: a run that ended, or what was driven there (asked for, or handed over by itself because he starts anew) */
+function jazdaSlyszy(e, d) {
+  if (d.type === 'recorded') {
+    const p = d.ok === true ? jazdaProgram(d.program) : null; if (p && jazdaPrawdziwa(p)) JAZDA_OST.set(jazdaNarz(e), jazdaPrzytnij(p));
+    const f = e.jazdaPyta; if (f && d.id === f.id) { e.jazdaPyta = null; f.dalej(); } return;
+  }
+  const J = [...JAZDY.values()].find(x => d.id === 'jazda-' + x.nr); if (!J || !J.czeka.delete(e.id)) return;
+  const pb = d.ok === true ? jazdaPrzebieg(d.przebieg) : null; if (pb) { J.dobrze++; e.przebiegi = [{ p: pb, w: e.jazdaW, stan: e.jazdaS, nr: J.nr }, ...arr(e.przebiegi)].slice(0, 5); liveChanged(e); }
+  else if (d.error) J.zle.push(lstr(d.error, 160));
+  if (!J.czeka.size) jazdaMeta(J); else if (J.dobrze === 1 && d.ok === true) { clearTimeout(J.zegar); J.zegar = setTimeout(() => { if (JAZDY.get(J.kl) === J) jazdaMeta(J); }, Math.max(4000, J.dlugo * 600)); } // one is home: the rest has as long as it needs to be half as fast
+}
+function jazdaMeta(J) {
+  clearTimeout(J.zegar); if (JAZDY.get(J.kl) !== J) return;
+  if (J.kolko && J.dobrze && L.wins[J.id]) { J.zegar = setTimeout(() => { if (JAZDY.get(J.kl) !== J) return; if (L.wins[J.id] && jazdaOkna(J.id).length) jazdaGraj(J.id, J.program, { kolko: true }); else JAZDY.delete(J.kl); }, 700); return; } // a moment to see where it ended
+  JAZDY.delete(J.kl); if (!J.dobrze && J.zle.length) jtoast(t('Nie wyszło: {0}.', J.zle[0])); jazdaRysuj(J);
+}
+/* the car is his again, where it is and as fast as it goes; a tool that cannot stop a program begins anew */
+function jazdaStop(id) {
+  const J = jazdaTu(id); if (!J) return false; clearTimeout(J.zegar); JAZDY.delete(J.kl); for (const x of J.ids) { const e = LIVE.get(x); if (e && e.hello) liveTalk(e, { type: arr(e.hello.umie).includes('stop') ? 'stop' : 'od-startu' }); } jazdaRysuj(J); return true;
+}
+/* „Powtórz”: what he drove since the last start; when he only stands there, what he drove before that */
+function jazdaPowtorz(id, o = {}) {
+  const ids = jazdaOkna(id), e = LIVE.get(ids.includes(id) ? id : ids[0]); if (!e) return; const nr = 'nagranie-' + ++jazdaNr;
+  const dalej = () => {
+    clearTimeout(zegar); const p = JAZDA_OST.get(jazdaNarz(e)); if (p) { jazdaGraj(id, p, o); return; }
+    const g = jazdaGotowe(id)[0]; if (g) { jazdaGraj(id, g, o); jtoast(t('Jeszcze nic tu nie przejechałeś, więc jedzie próba: {0}. Pojedź sam i naciśnij znowu.', t(g.nazwa))); } else jtoast(t('Zrób coś od startu i naciśnij znowu: pojedzie to samo.'));
+  };
+  const zegar = setTimeout(() => { if (e.jazdaPyta && e.jazdaPyta.id === nr) { e.jazdaPyta = null; dalej(); } }, 1500);
+  e.jazdaPyta = { id: nr, dalej }; liveTalk(e, { type: 'record', id: nr });
+}
+/* his keys, heard before they go to the other windows (52i): Shift+R drives it again, the ones he drives with take the car back */
+const JAZDA_KLAWISZE = /^(Key[WASD]|Arrow(Up|Down|Left|Right)|Space)$/;
+function jazdaKlawisz(e, m) {
+  if (m.co !== 'keydown' || m.repeat) return false; const g = czyjBok(e.id) || e.id;
+  if (m.shift && m.code === 'KeyR' && jazdaUmie(LIVE.get(g))) { jazdaPowtorz(g, { kolko: !!(jazdaTu(g) || {}).kolko }); return true; }
+  if (jazdaTu(g) && JAZDA_KLAWISZE.test(m.code)) { jazdaStop(g); jtoast(t('Prowadzisz Ty.'), null, 1200); }
+  return false;
+}
+
+/* ---------- what the runs say ---------- */
+/* the series as the tool named them: { k: key, nazwa, j: unit, kol: column }; the one with the key t is time in seconds */
+function jazdaSerie(p) {
+  const kol = arr(p && p.kolumny).filter(k => typeof k === 'string');
+  return (Array.isArray(p && p.serie) ? p.serie.filter(s => s && typeof s.klucz === 'string') : kol.map(k => ({ klucz: k })))
+    .map((s, i) => ({ k: s.klucz, nazwa: lstr(s.nazwa, 60) || s.klucz, j: lstr(s.jednostka, 12) || '', kol: kol.length ? kol.indexOf(s.klucz) : i })).filter(s => s.kol >= 0);
+}
+const jazdaCzas = l => l.find(s => s.k === 't' && (s.j === 's' || !s.j)) || null;
+/* the points of one series: [seconds or the number of the sample, value] */
+function jazdaPunkty(p, k) {
+  const l = jazdaSerie(p), s = l.find(x => x.k === k), c = jazdaCzas(l); if (!s) return [];
+  return arr(p.probki).map((r, i) => [c ? Number(r[c.kol]) : i, Number(r[s.kol])]).filter(x => Number.isFinite(x[0]) && Number.isFinite(x[1]));
+}
+const jazdaNaj = pt => pt.reduce((a, x) => (!a || x[1] > a[1] ? x : a), null);
+const jazdaIle = (v, j, m = 1) => (Number.isFinite(v) ? v.toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { maximumFractionDigits: m }) + (!j ? '' : j === '°' || j === '%' ? j : ' ' + j) : '?');
+/* the end of a run in a few words, the tool's own: the best of its first series, how far, and whether it rolled over */
+function jazdaSlowa(p) {
+  const s = jazdaSerie(p).filter(x => x.k !== 't')[0], naj = s && jazdaNaj(jazdaPunkty(p, s.k)), k = p.koniec || {}, l = [];
+  if (naj) l.push(t('najwyżej {0}', jazdaIle(naj[1], s.j, 0))); if (Number.isFinite(k.odleglosc_m)) l.push(jazdaIle(k.odleglosc_m, 'm', 0));
+  if (p.przechyl_max_st >= 60) l.push(t('przewróciło się po {0}', jazdaIle(p.t_przechyl_max, 's'))); return l.join(' · ');
+}
+const jazdaKrotko = p => { const s = jazdaSerie(p).filter(x => x.k !== 't')[0], naj = s && jazdaNaj(jazdaPunkty(p, s.k)), k = p.koniec || {}; return [naj && jazdaIle(naj[1], s.j, 0), Number.isFinite(k.odleglosc_m) && jazdaIle(k.odleglosc_m, 'm', 0)].filter(Boolean).join(' · '); };
+/* what differed between two runs: from the works as they stood when each set off, in the names of the sliders; a tool without a work says its conditions itself */
+function jazdaRoznice(a, b, ile = 3, praca = null) {
+  if (praca && praca.opis && a.stan && b.stan) return zywaRoznice({ opis: praca.opis, d: { stan: a.stan } }, { d: { stan: b.stan } }, ile);
+  a = a.p || a; b = b.p || b;
+  const w = x => { const q = (x && x.warunki) || {}, o = {}; for (const [k, v] of Object.entries(q)) if (typeof v !== 'object' && k !== 'wersja') o[k] = v; else if (zywaGrupa(v)) for (const [m, n] of Object.entries(v)) if (typeof n !== 'object') o[m] = n; return o; };
+  const x = w(a), y = w(b), l = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(k => x[k] !== y[k]); if (!l.length) return '';
+  const m = v => (typeof v === 'number' ? jazdaIle(v, '', 3) : v === undefined ? '–' : String(v)); return l.slice(0, ile).map(k => lstr(k, 34) + ' ' + m(x[k]) + ' (' + m(y[k]) + ')').join(' · ') + (l.length > ile ? ' · +' + (l.length - ile) : '');
+}
+/* </przejazd> */
+
+const jazdaMin = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+function jazdaRysuj(J) { for (const x of J.ids) { if (RT.get(x)) updateHead(x); const b = bokOkna(x); if (b && RT.get(b.id)) updateHead(b.id); } }
+/* in the head of the game one button; in its panel, where his other hand is, a row with words */
+const jazdaCtx = c => (czyjBok(c.id) ? [] : jazdaGuziki(c.id).slice(0, 1));
+function jazdaPasek(id) {
+  const l = jazdaGuziki(id, true); if (!l.length) return null; const e = LIVE.get(id), q = e && e.przebiegi && e.przebiegi[0];
+  return [...l, h('span', { class: 'bok-jz-w' + (q && q.w !== jazdaWersja(e) ? ' stare' : ''), text: q ? jazdaKrotko(q.p) : '', title: q ? jazdaSlowa(q.p) : '' })];
+}
+const jazdaWMenu = id => (phone || !jazdaOkna(id).includes(id) ? [] : [{ sep: true }, { label: jazdaTu(id) ? t('Zatrzymaj') : t('Powtórz przejazd'), hint: jazdaTu(id) ? '' : 'Shift+R', icon: jazdaTu(id) ? 'stop' : 'powtorz', act: () => { if (jazdaTu(id)) jazdaStop(id); else jazdaPowtorz(id, { kolko: !!prefs.jazdaKolko }); } },
+  { label: t('Gotowe przejazdy…'), icon: 'play', act: () => jazdaMenu(id, RT.get(id).head) }]);
+function jazdaGuziki(id, slowa = false) {
+  if (phone || !jazdaOkna(id).includes(id)) return []; const J = jazdaTu(id), ile = jazdaOkna(id).length;
+  const tytul = J ? t('Zatrzymaj i oddaj mi prowadzenie (albo naciśnij W, S, A, D)') : (ile > 1 ? t('Ten sam przejazd od startu w {0} oknach naraz, z obecnymi wartościami (Shift+R)', ile) : t('To, co przejechałeś od startu, jeszcze raz, z obecnymi wartościami (Shift+R)')) + ' ' + t('Prawy przycisk: gotowe przejazdy.');
+  const czas = h('span', { class: 'ok-opis', text: J ? jazdaMin((Date.now() - J.od) / 1000) : t('Powtórz') }); if (J) czas.dataset.jazda = J.nr;
+  const menu = ev => { ev.preventDefault(); ev.stopPropagation(); jazdaMenu(id, ev.currentTarget); };
+  return [h('button', { class: 'jk-tb ok-narz ok-jz ok-pow' + (J ? ' on' : ''), type: 'button', title: tytul, 'aria-label': J ? t('Zatrzymaj') : t('Powtórz przejazd'), onclick: () => { if (J) jazdaStop(id); else jazdaPowtorz(id, { kolko: !!prefs.jazdaKolko }); focusGame(id); }, oncontextmenu: menu }, icon(J ? 'stop' : 'powtorz', 13), czas),
+    h('button', { class: 'jk-tb ok-narz ok-jz' + ((J ? J.kolko : prefs.jazdaKolko) ? ' on' : ''), type: 'button', 'aria-pressed': String(!!(J ? J.kolko : prefs.jazdaKolko)), title: t('W kółko: przejazd zaczyna się od nowa, a Ty ciągniesz suwaki i patrzysz'), 'aria-label': t('W kółko'),
+      onclick: () => { const on = !(J ? J.kolko : prefs.jazdaKolko); prefs.jazdaKolko = on; savePrefs(); if (J) { J.kolko = on; jazdaRysuj(J); } else if (on) jazdaPowtorz(id, { kolko: true }); else jazdaRysuj({ ids: [id] }); focusGame(id); }, oncontextmenu: menu }, icon('kolko', 13), slowa ? h('span', { class: 'ok-opis', text: t('W kółko') }) : null),
+    slowa ? h('button', { class: 'jk-tb ok-narz ok-jz', type: 'button', title: t('Gotowe przejazdy…'), 'aria-label': t('Gotowe przejazdy…'), onclick: ev => { ev.stopPropagation(); jazdaMenu(id, ev.currentTarget); } }, icon('chev', 12)) : null].filter(Boolean);
+}
+function jazdaMenu(id, kotwica) {
+  const moja = JAZDA_OST.get(jazdaNarz(LIVE.get(jazdaOkna(id)[0]) || {})), o = { kolko: !!prefs.jazdaKolko };
+  openMenu(kotwica, [{ head: t('Przejazd') }, { label: t('Mój ostatni'), hint: moja ? jazdaMin(jazdaDlugosc(moja)) : '', icon: 'powtorz', act: () => jazdaPowtorz(id, o) }, { sep: true },
+    ...jazdaGotowe(id).map(p => ({ label: t(p.nazwa), hint: jazdaMin(jazdaDlugosc(p)), icon: 'play', act: () => { jazdaGraj(id, p, o); focusGame(id); } }))]);
+}
+setInterval(() => { if (document.hidden) return; for (const J of JAZDY.values()) for (const el of document.querySelectorAll('[data-jazda="' + J.nr + '"]')) el.textContent = jazdaMin(Math.min(J.dlugo, (Date.now() - J.od) / 1000)); }, 250);
+
+/* ---------- the runs drawn one on another ----------
+   At the top of „Sygnały”: every window under this hand has a line, his own window the bright one, the window the panel compares with the blue one, as in the
+   sliders; alone, a window is drawn against its own laps before. A line starts where the program starts, so the second in which one car leaves the other is
+   the same second on both. */
+const JAZDA_BARWY = ['var(--ink)', 'light-dark(#1f63c9, ' + ZYWA_BARWY[0] + ')', 'light-dark(#0f8f6f, ' + ZYWA_BARWY[1] + ')', 'light-dark(#b8418f, ' + ZYWA_BARWY[2] + ')'];
+function jazdaLinie(e) {
+  const naj = e.przebiegi && e.przebiegi[0], grupa = jazdaOkna(e.id).filter(x => x !== e.id).map(x => [LIVE.get(x), zywaObokNr(e.id, x)]).sort((a, b) => a[1] - b[1]);
+  const l = naj ? [{ nazwa: winTitle(e.id), p: naj.p, q: naj, stare: naj.w !== jazdaWersja(e), b: 0 }] : [];
+  for (const [x, nr] of grupa) { const q = x.przebiegi && x.przebiegi[0]; if (q) l.push({ nazwa: winTitle(x.id), p: q.p, q, stare: q.w !== jazdaWersja(x), b: 1 + nr }); }
+  if (l.length === 1) for (const [i, q] of arr(e.przebiegi).slice(1, 4).entries()) l.push({ nazwa: i ? t('{0} przejazdy temu', i + 1) : t('poprzednio'), p: q.p, q, b: 1 + i, dawny: true });
+  return l;
+}
+function jazdaRysunek(e, st, zmien) {
+  const l = jazdaLinie(e); if (!l.length) return null; const serie = jazdaSerie(l[0].p).filter(s => s.k !== 't' && l.every(x => jazdaSerie(x.p).some(q => q.k === s.k && q.j === s.j))); if (!serie.length) return null;
+  const s = serie.find(x => x.k === st.seria) || serie[0], pt = l.map(x => jazdaPunkty(x.p, s.k)), W = 320, H = 96, wsz = pt.flat(); let tm = 1, lo = Infinity, hi = -Infinity; for (const x of wsz) { if (x[0] > tm) tm = x[0]; if (x[1] < lo) lo = x[1]; if (x[1] > hi) hi = x[1]; }
+  if (!Number.isFinite(lo)) return null; if (lo >= 0 && lo < hi / 2) lo = 0; if (hi - lo < 1e-9) hi = lo + 1; const X = v => v / tm * W, Y = v => 4 + (1 - (v - lo) / (hi - lo)) * (H - 8);
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), dod = (n, a) => { const x = document.createElementNS(NS, n); for (const k in a) x.setAttribute(k, a[k]); svg.append(x); return x; };
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', s.nazwa); svg.setAttribute('class', 'jz-wyk');
+  if (lo < 0 && hi > 0) dod('line', { x1: 0, x2: W, y1: Y(0), y2: Y(0), class: 'jz-os' });
+  pt.map((q, i) => [q, l[i]]).reverse().forEach(([q, x]) => { if (q.length) dod('polyline', { points: (q.length > 1600 ? q.filter((v, i) => i % Math.ceil(q.length / 1600) === 0) : q).map(v => X(v[0]).toFixed(1) + ',' + Y(v[1]).toFixed(1)).join(' '), fill: 'none', style: 'stroke:' + JAZDA_BARWY[x.b], class: 'jz-l' + (x.b ? '' : ' moja') + (x.dawny ? ' dawna' : ''), 'vector-effect': 'non-scaling-stroke' }); });
+  const os = h('div', { class: 'jz-skala' }, h('span', { text: jazdaIle(hi, s.j, 0) }), h('span', { text: jazdaIle(lo, '', 0) + ' · ' + jazdaIle(tm, 's') }));
+  const naj = pt.map(q => (jazdaNaj(q) || [])[1]), best = Math.max(...naj.filter(Number.isFinite));
+  const wiersze = l.map((x, i) => { const r = i ? jazdaRoznice(x.q, l[0].q, 2, ZYWE.get(e.zywa)) : '', k = x.p.koniec || {}; return h('li', { class: (x.stare ? 'stare' : '') + (x.b ? '' : ' moja') }, h('i', { style: 'background:' + JAZDA_BARWY[x.b] }), h('b', { text: x.nazwa }),
+    h('span', { class: 'jz-w' + (naj[i] === best && l.length > 1 ? ' naj' : ''), text: jazdaIle(naj[i], s.j, 1) }), Number.isFinite(k.odleglosc_m) ? h('span', { class: 'jz-w', text: jazdaIle(k.odleglosc_m, 'm', 1) }) : null,
+    x.p.przechyl_max_st >= 60 ? h('span', { class: 'jz-zle', text: t('przewróciło się po {0}', jazdaIle(x.p.t_przechyl_max, 's')) }) : null, r ? h('small', { text: r, title: t('Czym różniło się od pierwszego; w nawiasie wartość stamtąd') }) : null, x.stare ? h('small', { text: t('wartości są już inne') }) : null); });
+  const wybor = h('button', { class: 'jk-tb jz-ser', type: 'button', title: t('Co rysować'), 'aria-haspopup': 'menu', onclick: ev => openMenu(ev.currentTarget, serie.map(x => ({ label: x.nazwa, hint: x.j, checked: x === s, act: () => zmien(x.k) }))) }, h('span', { text: s.nazwa }), icon('chev', 11));
+  return h('section', { class: 'jz' }, h('header', {}, h('b', { text: t('Przejazd') }), h('span', { text: (l[0].p.program || {}).nazwa || '' }), wybor), h('div', { class: 'jz-pole' }, svg, os), h('ol', {}, wiersze));
 }
 
 /* ---------- live data from the house (A1, 10 Dec 2026, Opus Code, asked by Fable: "the open face learns about new facts

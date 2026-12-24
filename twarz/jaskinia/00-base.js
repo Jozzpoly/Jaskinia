@@ -47,6 +47,7 @@ function sanitizePrefs(p) {
   for (const [k, list] of Object.entries(PREF_CHOICES)) if (list.includes(p[k])) out[k] = p[k];
   if (Number.isFinite(+p.cz)) out.cz = clamp(Math.round(+p.cz * 100) / 100, 0.6, 1.8);
   if (typeof p.tips === 'boolean') out.tips = p.tips;
+  if (p.jazdaKolko === true) out.jazdaKolko = true; // a repeated ride goes round and round (52l-przejazd.js)
   if (p.czatNarz === 0 || p.czatNarz === 1) out.czatNarz = p.czatNarz; // the chat under a tool opened to make something (52c-warsztat.js)
   // the colour tuning per theme and brightness (46-stroj.js): numbers in their ranges, nothing else
   if (p.stroj && typeof p.stroj === 'object' && !Array.isArray(p.stroj)) {
@@ -108,6 +109,9 @@ const ICONS = {
   redo: 'M10.5 3.5l3 3-3 3 M13.2 6.5H6a3.5 3.5 0 0 0 0 7h3',
   help: 'M6 6.2a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.3v.4 M8 12.2v.01',
   play: 'M5 3.2v9.6l7.5-4.8z',
+  stop: 'M4.2 4.2h7.6v7.6H4.2z',
+  powtorz: 'M3 3v10 M12.8 3.4v9.2L5.6 8z', // from the start once more
+  kolko: 'M5.2 5.2a2.8 2.8 0 1 0 0 5.6c2.4 0 3.2-5.6 5.6-5.6a2.8 2.8 0 1 1 0 5.6c-2.4 0-3.2-5.6-5.6-5.6z', // round and round
   ext: 'M9 2.5h4.5V7 M13.5 2.5 7.5 8.5 M11.5 9.5v4h-9v-9h4',
   search: 'M7 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z M10.3 10.3l3.2 3.2',
   check: 'M3.5 8.5l3 3 6-7',
