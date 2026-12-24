@@ -357,7 +357,9 @@ function zywaScal(p, z) {
 }
 /* </zywa-scal> */
 /* the motor between tabs: a lock of the browser, which lets go by itself when the tab is gone. A hidden tab, whose clocks the browser slows
-   down, gives it to a visible one, and so does a tab where the window that had it is closed */
+   down, gives it to a visible one, and so does a tab where the window that had it is closed. It keeps its hands off for three seconds then: the hidden
+   tab wakes once a second and the visible one asks a little less often, so with an unlucky beat the hidden one was first every time and the world on
+   his screen stood still (one start in fifty, Opus Code, 24 Dec) */
 function zywaZamek(p) {
   if (!navigator.locks || p.zamek) return true;
   if (!p.pytamZamek && Date.now() > (p.zamekT || 0)) {
@@ -370,7 +372,7 @@ function zywaZamek(p) {
   }
   return !p.obcySilnik;
 }
-function zywaOddajSilnik(klucz, widac) { const p = ZYWE.get(klucz); if (p && p.zamek && ((document.hidden && widac) || !zywaSilnikZyje(p))) p.zamek(); }
+function zywaOddajSilnik(klucz, widac) { const p = ZYWE.get(klucz); if (p && p.zamek && ((document.hidden && widac) || !zywaSilnikZyje(p))) { p.zamek(); p.obcySilnik = true; p.zamekT = Date.now() + 3000; } }
 const zywaSplucz = zegnaj => { for (const p of ZYWE.values()) zywaZapisz(p, zegnaj); };
 addEventListener('pagehide', () => zywaSplucz(true));
 addEventListener('beforeunload', () => zywaSplucz(true));
