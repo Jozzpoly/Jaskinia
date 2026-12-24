@@ -19501,8 +19501,13 @@ function jazdaRysunek(e, st, zmien) {
 const MODUL_ZAPIS = /^[0-9a-f]{64}$/, MODUL_NAZWA = /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}\.js$/;
 function modulyCzytaj(d) {
   const sa = {};
-  if (d.sa && typeof d.sa === 'object') for (const [n, x] of Object.entries(d.sa).slice(0, 60)) if (MODUL_NAZWA.test(n) && x && MODUL_ZAPIS.test(x.z)) sa[n] = { z: x.z, zywy: x.zywy === true };
+  if (d.sa && typeof d.sa === 'object') for (const [n, x] of Object.entries(d.sa).slice(0, 60)) if (MODUL_NAZWA.test(n) && x && MODUL_ZAPIS.test(x.z)) sa[n] = { z: x.z, zywy: x.zywy === true, e: Array.isArray(x.e) ? x.e.filter(k => typeof k === 'string').slice(0, 400) : null };
   return { sa, strona: lstr(d.strona, 20) };
+}
+function modulyTeSameNazwy(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return false;
+  const sa = new Set(a), sb = new Set(b);
+  return sa.size === sb.size && [...sa].every(k => sb.has(k));
 }
 /* słowa ramki o modułach: z czego jest złożona i jak poszła podmiana */
 function modulyWiadomosc(e, d) {
@@ -19526,7 +19531,7 @@ async function modulyPodmien(e, g) {
   e.modulyPotem = null;
   const ma = e.moduly, r = await fetch('/api/srodowisko/moduly?okno=tak&rzecz=' + g.id + '&znam=' + Object.values(ma.sa).map(x => x.z.slice(0, 10)).join(','), { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(o => (o.ok ? o.json() : null));
   if (LIVE.get(e.id) !== e || !r || !r.ok || !MODUL_ZAPIS.test(r.kod)) return false;
-  const inne = Object.keys(r.sa).filter(n => !ma.sa[n] || ma.sa[n].z !== r.sa[n]), zywe = inne.filter(n => ma.sa[n] && ma.sa[n].zywy && r.nowe[n] && r.nowe[n].e);
+  const inne = Object.keys(r.sa).filter(n => !ma.sa[n] || ma.sa[n].z !== r.sa[n]), zywe = inne.filter(n => ma.sa[n] && ma.sa[n].zywy && r.nowe[n] && r.nowe[n].e && (!ma.sa[n].e || modulyTeSameNazwy(ma.sa[n].e, r.nowe[n].e)));
   const czeka = [...(r.strona !== ma.strona ? [t('strona gry')] : []), ...inne.filter(n => !zywe.includes(n)), ...Object.keys(ma.sa).filter(n => !r.sa[n])]; // these need the whole new version
   if (czeka.length && !zywe.length) return false;
   if (zywe.length && !modulyWidac(e) && !(e.okno && czeka.length)) { e.modulyPotem = g.url; return false; } // a window from the house takes a whole new version best when nobody looks

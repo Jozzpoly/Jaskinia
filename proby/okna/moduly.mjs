@@ -56,5 +56,25 @@ try {
   await zmien({ nazwa: 'silnik.js', zamien: [{ stare: 'ile * 1.1', nowe: 'ile * 0.5' }] }); await az(async () => /weszło/.test(await pasek()), 8000); const r1 = await ramka(); await J.js(`dispatchEvent(new Event('resize'))`); await J.idz(DOM + '/rzecz/' + gra); await az(async () => (await w('PROBA.ile()')) > 30, 20000);
   spr('M12. po odświeżeniu strony gra jest w najnowszej wersji, ze wszystkimi modułami', (await J.wRamce('/gosc/', `import('gra/silnik.js').then((m) => m.obroty(1, 10))`)) === 5 && (await w('PROBA.niebo')) === '#f0b070', { r1 });
   spr('M13. sieci dalej nie ma, choć moduły wchodzą', (await J.wRamce('/gosc/', `Promise.allSettled([fetch('https://example.com'), import('https://example.com/x.js'), fetch('/api/srodowisko/spis')]).then((l) => l.map((x) => x.status).join())`)) === 'rejected,rejected,rejected');
+  // nowy lub usunięty eksport w żywym module: pośrednik nie potrafi zmienić listy nazw w biegu, więc dom proponuje czyste „wczytaj” bez fałszywego błędu
+  const klikWczytaj = async () => {
+    const pt = await J.js(`(() => { const b = [...document.querySelectorAll('.lv-upd')].find((x) => x.offsetParent); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    if (pt) await J.klik(pt);
+    return pt;
+  };
+  const bieg3 = await w('PROBA.bieg');
+  const zDod = await zmien({ nazwa: 'silnik.js', zamien: [{ stare: 'export const obroty = (gaz, ile) => gaz * ile * 0.5;', nowe: 'export const obroty = (gaz, ile) => gaz * ile * 0.5;\nexport const turbo = (x) => x * 3;' }] });
+  const ofDod = await az(async () => /wczytaj/.test(await pasek()), 8000);
+  spr('M14. dodanie nowego eksportu w żywym module daje czyste „wczytaj”, bez fałszywego błędu', zDod.ok && ofDod !== null && !/ma błąd|nie weszło/.test(await pasek()) && (await w('PROBA.bieg')) === bieg3, { ok: zDod.ok, pasek: await pasek() });
+  await klikWczytaj();
+  const maTurbo = await az(async () => (await J.wRamce('/gosc/', `import('gra/silnik.js').then((m) => m.turbo ? m.turbo(4) : null)`).catch(() => null)) === 12, 15000);
+  spr('M14b. po „wczytaj” nowy eksport żywego modułu działa w grze', maTurbo !== null && (await w('PROBA.bieg')) !== bieg3, { maTurbo });
+  const bieg4 = await w('PROBA.bieg');
+  const zUsun = await zmien({ nazwa: 'silnik.js', zamien: [{ stare: '\nexport const turbo = (x) => x * 3;', nowe: '' }] });
+  const ofUsun = await az(async () => /wczytaj/.test(await pasek()), 8000);
+  spr('M15. usunięcie eksportu z żywego modułu daje czyste „wczytaj”, bez fałszywego błędu', zUsun.ok && ofUsun !== null && !/ma błąd|nie weszło/.test(await pasek()) && (await w('PROBA.bieg')) === bieg4, { ok: zUsun.ok, pasek: await pasek() });
+  await klikWczytaj();
+  const bezTurbo = await az(async () => (await w('PROBA.bieg')) !== bieg4 && (await J.wRamce('/gosc/', `import('gra/silnik.js').then((m) => 'turbo' in m)`).catch(() => null)) === false, 15000);
+  spr('M15b. po „wczytaj” usunięty eksport zniknął, a gra działa czysto', bezTurbo !== null, { bezTurbo });
 } catch (e) { console.log('PRZERWANE', e.message); } finally { console.log('błędy', JSON.stringify([J.bledy, K.bledy]).slice(0, 900)); await Promise.all([J.zamknij(), K.zamknij()]); }
 console.log(ok + '/' + raz);
