@@ -8,6 +8,7 @@
 //   J. na komputerze nie ruszył żadnego okna, tylko wpisał słowo w szukaniu Katastru, a gość na nowej przeglądarce zamknął okno i wszedł
 //      jako on: słowo i układ na komputerze stoją, a układ gościa leży w kopiach (trzecia druga linia, 24 XII); K. gość wpisał tylko filtr;
 //   L. gość, który tylko patrzył, nie dokłada kopii w domu; M. zakładka zamknięta na komputerze nie wraca od gościa, który ją ruszył;
+//   N. dom jest jeszcze pusty i wchodzą dwa urządzenia naraz, a drugie zapisuje pierwsze: okna na komputerze nie znikają spod ręki (próba wyspy, 24 XII);
 //   H. notatka przypięta na Ścianie komputera przeżywa ruchy gościa na drugim urządzeniu; I. wejście bez przeładowania; F. to samo co A, na telefonie;
 //   D. wraca do komputera: jego układ stoi tak, jak go zostawił.
 //   node tools/dom-u-siebie.mjs --port 8961 --od-nowa > dom.log
@@ -32,6 +33,11 @@ const wyn = []; const ok = (n, w, x) => { wyn.push(!!w); console.log((w ? 'TAK '
   const [ck, k] = await karta(); await wejdz(k); await jaskinia(k); await przeglad(k);
   const szukane = p => p.evaluate(() => { const w = Object.values(window.__JASK.store.spaces.find(x => x.id === 'przeglad').L.wins).find(x => x.type === 'kataster'); return ((w.st || {}).kat || {}).q || ''; }), kopie = p => p.evaluate(() => JSON.parse(localStorage.getItem('jaskinia:kopie') || '[]').map(x => { const w = Object.values(x.data.spaces.find(q => q.id === 'przeglad').L.wins); return w.map(q => q.type).sort().join(',') + ' ' + (((w.find(q => q.type === 'kataster') || {}).st || {}).kat || {}).q; }));
   const szukaj = async (p, co) => { await p.locator('section.win[data-type="kataster"]').getByLabel('Szukaj w katastrze').fill(co); await p.waitForTimeout(800); };
+  { const [c0, r] = await karta(), granie = p => p.evaluate(() => window.__JASK.setSpace('granie')); await wejdz(r); await jaskinia(r); await granie(k); await granie(r); await k.waitForTimeout(700);
+    await zamknijOkno(k, 0); const tu = await nazwy(k); await zamknijOkno(r, 1); const tam = await nazwy(r); await r.goto('about:blank'); await r.waitForTimeout(1200); await c0.close(); // schodząc z karty, zapisało pierwsze
+    await k.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }); await k.waitForTimeout(2500); const kom = await komunikat(k); await k.screenshot({ path: OUT + '/nowe-N.png' });
+    ok('N: pusty dom, dwa urządzenia naraz: okna na komputerze stoją, jak stały', tu !== tam && await nazwy(k) === tu, tu + '  →  ' + await nazwy(k)); ok('N: a układ z drugiego czeka w kopiach i komunikat o tym mówi', /kopiach/.test(kom) && !/Twój układ z domu/.test(kom) && await k.evaluate(() => JSON.parse(localStorage.getItem('jaskinia:kopie') || '[]').length > 0), kom);
+    await przeglad(k); }
   { const zZaczatku = await nazwy(k); await szukaj(k, 'Lab'); await k.goto('about:blank'); await k.waitForTimeout(1200);
     const [c, p] = await karta(); await jaskinia(p); await przeglad(p); await zamknijOkno(p, 1); await p.waitForTimeout(600); await wejdz(p); await jaskinia(p); await przeglad(p); const kom = await komunikat(p);
     ok('J: na nowej przeglądarce stoi układ i słowo z komputera', await nazwy(p) === zZaczatku && await szukane(p) === 'Lab', await nazwy(p) + ' / ' + await szukane(p)); ok('J: układ gościa leży w kopiach, a komunikat o tym mówi', (await kopie(p)).some(x => !/puls/.test(x)) && /Wolę tamten/.test(kom), JSON.stringify(await kopie(p)) + ' ' + kom); await p.goto('about:blank'); await p.waitForTimeout(1200); await c.close();
