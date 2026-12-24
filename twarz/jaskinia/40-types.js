@@ -207,8 +207,8 @@ function statsCtx(c) {
   const f = statFilter(c.L), ranged = !!(TYPES[c.win.type] || {}).ranged;
   const seg = ranged ? h('div', { class: 'jk-seg', role: 'group', 'aria-label': t('Okres') },
     RANGES.map(([k, tx, short]) => h('button', { type: 'button', class: f.range === k ? 'on' : '', 'aria-pressed': String(f.range === k), text: t(short || tx), title: short ? t(tx) : null, onclick: () => c.setStats({ range: k }) }))) : null;
-  const fam = h('button', { class: 'jk-tb fam', type: 'button', title: ranged ? t('Okres i rodziny: wspólne dla wszystkich okien statystyk w tym układzie') : t('Rodziny: wspólne dla wszystkich okien statystyk w tym układzie'),
-    onclick: e => openStatsMenu(e.currentTarget, c, ranged) }, ranged ? h('span', { class: 'rl', text: t(rangeLabel(f.range)) + ' ·' }) : null, h('span', { class: 'fl', text: famLabel(f.fams) }), icon('chev', 12));
+  const fam = h('button', { class: 'jk-tb fam' + (f.fams.length ? ' on' : ''), type: 'button', 'aria-label': (ranged ? t(rangeLabel(f.range)) + ', ' : '') + famLabel(f.fams), title: ranged ? t('Okres i rodziny: wspólne dla wszystkich okien statystyk w tym układzie') : t('Rodziny: wspólne dla wszystkich okien statystyk w tym układzie'),
+    onclick: e => openStatsMenu(e.currentTarget, c, ranged) }, ranged ? h('span', { class: 'rl', text: t(rangeLabel(f.range)) }) : icon('filtr', 13), ranged ? h('span', { class: 'sep', 'aria-hidden': 'true', text: '·' }) : null, h('span', { class: 'fl', text: famLabel(f.fams) }), icon('chev', 12));
   return [seg, fam].filter(Boolean);
 }
 function openStatsMenu(anchor, c, ranged) {
@@ -230,7 +230,7 @@ function renderStatsAll(box, c) {
     h('section', { class: 'st-pl side' }, stHead(t('Kiedy powstają commity'), t('od początku')), statHours(m)),
     h('section', { class: 'st-pl main' }, stHead(t('Projekty w okresie'), t('{0} dni · kliknij, żeby zaznaczyć', m.N)), statRanking(m, c.select, c.selName())),
     h('section', { class: 'st-pl side' }, stHead(t('Rodzaje gałęzi'), t('po przedrostku nazwy')), statKinds(m)),
-    h('section', { class: 'st-pl main' }, stHead(t('Rok w commitach'), t('ostatnie 53 tygodnie')), statYear(m, W >= 1100 ? (W - 52) * 0.64 : W - 46)),
+    h('section', { class: 'st-pl main' }, stHead(t('Rok w commitach'), t('ostatnie 53 tygodnie')), statYear(m, W >= 1100 ? (W - 52) * 0.64 : W - 58)),
     h('section', { class: 'st-pl side' }, stHead(t('Ciekawostki'), t('liczone z danych')), statFacts(m)));
   box.append(h('div', { class: 'jk-pad st' }, grid, h('p', { class: 'st-foot', text: t('Commity to praca Twoja i agentów razem: agenci podpisują się Twoim kontem, więc dziś nie da się ich rozdzielić. Ślad agenta dają tylko gałęzie codex/.') })));
 }
@@ -252,7 +252,7 @@ function renderRanking(box, c) {
 }
 function renderYear(box, c) {
   const m = statModel(statFilter(c.L));
-  box.append(h('div', { class: 'jk-pad st' }, h('section', { class: 'st-pl flat' }, stHead(t('Rok w commitach'), `${t('ostatnie 53 tygodnie')} · ${famLabel(m.fams)}`), statYear(m, c.size.w - 30)),
+  box.append(h('div', { class: 'jk-pad st' }, h('section', { class: 'st-pl flat' }, stHead(t('Rok w commitach'), `${t('ostatnie 53 tygodnie')} · ${famLabel(m.fams)}`), statYear(m, c.size.w - 58)),
     h('section', { class: 'st-pl flat' }, stHead(t('Ciekawostki'), t('liczone z danych')), statFacts(m))));
 }
 function renderWhen(box, c) {
@@ -386,7 +386,7 @@ const TYPES = {
   rok: { group: 'stat', stats: true, sized: true, name: 'Rok w commitach', glyph: 't_rok', desc: 'Kalendarz ostatnich 53 tygodni i ciekawostki.', render: renderYear, ctx: statsCtx },
   zegar: { group: 'stat', stats: true, name: 'Kiedy i jak', glyph: 't_zegar', desc: 'Godziny, dni tygodnia i rodzaje gałęzi.', render: renderWhen, ctx: statsCtx },
   puls: { group: 'stat', sized: true, fill: true, name: 'Puls', glyph: 't_puls', desc: 'Wszystkie repo razem, dzień po dniu od maja.',
-    render(box, c) { const sec = B.seismo(); const svg = sec.querySelector('svg'); svg.style.height = Math.max(50, c.size.h - 74) + 'px'; box.append(sec); } },
+    render(box) { box.append(B.seismo()); } }, // as tall as the window leaves it (jaskinia.css): its heading may take two lines
   historia: { group: 'stat', sized: true, name: 'Historia', glyph: 't_historia', desc: 'Każdy projekt jako grzbiet w czasie, od najstarszego do najmłodszego.',
     render(box, c) { box.append(pad(B.ridgeline(Math.max(300, Math.floor(c.size.w - 30))))); } },
   notatki: { group: 'misc', name: 'Notatki', glyph: 't_notatki', desc: 'Twoje notatki. Zapisują się same; cofanie układu ich nie rusza.', render: renderNotes, ctx: notesCtx },
