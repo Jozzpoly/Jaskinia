@@ -174,7 +174,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // klawiatura dla łącznika bez Ctrl+Z/Y: te idą do powłoki (jedno cofanie dla całej Jaskini)
   const klawiatura = {
     wrap: new Map(),
-    addEventListener(n, f) { const g = n === 'keydown' ? (e) => { if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) return; if (!rekaCzynna()) return; if (fokusKlaw && document.activeElement === scena && /^(Arrow|Enter$| $|ContextMenu|F10)/.test(e.key)) return; f(e); } : f; this.wrap.set(f, g); window.addEventListener(n, g); },
+    addEventListener(n, f) { const g = n === 'keydown' ? (e) => { if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) return; if (!rekaCzynna()) return; if (fokusKlaw && document.activeElement === scena && /^(Arrow|Enter$| $|ContextMenu|F10)/.test(e.key) && !((e.ctrlKey || e.metaKey) && /^Arrow/.test(e.key))) return; f(e); } : f; this.wrap.set(f, g); window.addEventListener(n, g); },
     removeEventListener(n, f) { window.removeEventListener(n, this.wrap.get(f) || f); },
   };
   const rekaCzynna = () => t === 0 && !mGest;
@@ -1205,15 +1205,25 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); zaznaczone = new Set(poId.keys()); odswiezKarty(); }
     }
     if (sam && (e.key === 'Delete' || e.key === 'Backspace') && !(reka && reka.gest) && !mGest && zaznaczenie().length) { e.preventDefault(); zdejmij(zaznaczenie()); return; }
-    if (sam && e.key === 'Enter' && zaznaczenie().length === 1 && (poId.get(zaznaczenie()[0]) || {}).dodane) { e.preventDefault(); otworzPolozona(zaznaczenie()[0]); return; }
+    if (sam && e.key === 'Enter' && zaznaczenie().length === 1 && tg === scena) { e.preventDefault(); otworz(zaznaczenie()[0]); return; }
     // Home i 0 działają w obu stanach: lupa stanu ciekłego wraca do 1, kamera stanu stałego pokazuje wszystko
     if ((e.key === 'Home' || e.key === '0') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); pokazWszystko(); }
   }
   window.addEventListener('keydown', klawisz);
   // Ctrl+A zaraz po wejściu zaznaczał tekst karty obok, a F2 zmieniało nazwę okna „Przestrzeń”, choć zaznaczony był skrót (obca ręka, 24 XII)
   const tuTeraz = () => { if (nad || root.contains(document.activeElement)) return true; if (!root.offsetParent || (document.activeElement && document.activeElement !== document.body)) return false; const w = document.querySelector('section.win:hover'); return !w || w.contains(root); };
+  let pisaneLitery = '', literyOd = 0;
   function klawiszPulpitu(e) {
+    // Pisanie liter skacze do nazwy, ale dopiero po pierwszej strzałce (albo Tabie): wcześniej litery są skrótami (K, D, A, U, F). Esc oddaje skróty.
+    if (fokusKlaw && document.activeElement === scena && !e.ctrlKey && !e.metaKey && !e.altKey && !e.defaultPrevented && !document.querySelector('.jk-menu')) {
+      if (e.key === 'Escape') { fokusKlaw = false; pisaneLitery = ''; odswiezKarty(); }
+      else if (/^[\p{L}\p{N}]$/u.test(e.key)) {
+        const c = performance.now(); pisaneLitery = (c - literyOd < 900 ? pisaneLitery : '') + e.key.toLowerCase(); literyOd = c; e.preventDefault(); e.stopPropagation();
+        const id = U.skokPoLiterach([...wyswietlane.keys()].map((i) => ({ id: i, nazwa: (poId.get(i) || {}).nazwa || String(i) })), fokus, pisaneLitery); if (id != null) idzDo(id); return;
+      }
+    }
     const tg = e.target; if (e.defaultPrevented || pisana || (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || ''))) || document.querySelector('.jk-menu') || !tuTeraz()) return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && /^d$/i.test(e.key)) { const q = kopiaZaznaczonych(); if (q) { e.preventDefault(); e.stopPropagation(); polozWiele(q, { x: q.x + 24, y: q.y + 24 }, 'powielone'); } return; }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && /^a$/i.test(e.key)) { e.preventDefault(); e.stopPropagation(); ustawZaznaczone([...poId.keys()]); scena.focus({ preventScroll: true }); return; }
     if (t === 0 && (e.ctrlKey || e.metaKey) && !e.altKey && /^g$/i.test(e.key)) { // ramka zamiast sklejonej grupy silnika
       const R = ramy(), z0 = zaznaczenie(), cz = czlonkowie(), g = e.shiftKey ? R.find((x) => x.id === ramaWybrana) || R.find((x) => (cz.get(x.id) || []).some((i) => z0.includes(i))) : null;
@@ -1233,20 +1243,6 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     for (const [id, q] of wyswietlane) { if (q.x + q.w < 0 || q.y + q.h < 0 || q.x > okno.w || q.y > okno.h) continue; const d = q.y * 3 + q.x; if (d < nd) { nd = d; naj = id; } }
     return naj ?? [...wyswietlane.keys()][0] ?? null;
   }
-  // sąsiad w kierunku (dx, dy): najbliższy środek po tej stronie, odchylenie w poprzek liczy się podwójnie
-  function sasiad(id, dx, dy) {
-    const a = wyswietlane.get(id); if (!a) return pierwszaRzecz();
-    const ca = srodek(a);
-    let naj = null, nw = Infinity;
-    for (const [j, q] of wyswietlane) {
-      if (j === id) continue;
-      const c = srodek(q), vx = c.x - ca.x, vy = c.y - ca.y, wzdluz = vx * dx + vy * dy, wpoprzek = Math.abs(vx * dy - vy * dx);
-      if (wzdluz <= 1) continue;
-      const w = wzdluz + 2 * wpoprzek;
-      if (w < nw) { nw = w; naj = j; }
-    }
-    return naj ?? id;
-  }
   function ogloszRzecz() {
     const r = fokus != null && poId.get(fokus);
     if (!r) return;
@@ -1260,22 +1256,24 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (t < 0.5 && reka) { const r = reka.rzeczy.get(fokus); if (r) { const kam = reka.kam; kameraDo({ k: kam.k, x: r.x + r.w / 2 - okno.w / 2 / kam.k, y: r.y + r.h / 2 - okno.h / 2 / kam.k }, 220); } }
     else if (lupa.k > 1) ustawLupeAnim({ k: 1, x: 0, y: 0 });
   }
+  function idzDo(id, z = []) {
+    if (id == null) return; fokus = id; ustawZaznaczone([...new Set([...z, id])]); const r = poId.get(id); if (r && r.repo && !z.length) P.zaznacz(r.repo.name);
+    pokazFokus(); ogloszRzecz(); odswiezKarty();
+  }
+  const otworz = (id) => { const r = poId.get(id); if (!r) return; if (r.dodane) otworzPolozona(id); else if (r.repo) P.karta(r.repo.name); };
   function klawiszRzeczy(e) {
     const str = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (str && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (t === 0 && !fokusKlaw && reka && reka.stan().zaznaczone.length) { strzalka = performance.now(); return false; } // silnik ręki przesuwa zaznaczone
+    if (str && !e.altKey) {
+      // jak w systemie: strzałka idzie do najbliższego kafla i go zaznacza, z Shiftem dokłada, z Ctrl przesuwa zaznaczone (silnik ręki; z Shiftem szybciej)
+      if (e.ctrlKey || e.metaKey) { if (t === 0 && zaznaczenie().length) strzalka = performance.now(); else { e.preventDefault(); e.stopPropagation(); } return false; }
       e.preventDefault(); e.stopPropagation();
-      if (!fokusKlaw) { fokusKlaw = true; if (fokus == null) fokus = pierwszaRzecz(); } else fokus = sasiad(fokus, str[0], str[1]);
-      pokazFokus(); ogloszRzecz(); odswiezKarty(); return true;
+      const z = zaznaczenie(), od0 = fokusKlaw && wyswietlane.has(fokus) ? fokus : z.filter((i) => wyswietlane.has(i)).at(-1);
+      fokusKlaw = true; fokus = od0 == null ? pierwszaRzecz() : U.najblizszy(wyswietlane, od0, str[0], str[1]) ?? od0;
+      idzDo(fokus, e.shiftKey ? [...z, ...(od0 != null ? [od0] : [])] : []); return true;
     }
     if (!fokusKlaw || fokus == null) return false;
     const r = poId.get(fokus);
-    if (e.key === 'Enter' && !e.ctrlKey && !e.altKey) {
-      e.preventDefault(); e.stopPropagation();
-      zaznaczone = new Set([fokus]); if (t === 0 && reka) reka.zaznacz([fokus]);
-      if (r && r.repo) P.zaznacz(r.repo.name);
-      odswiezKarty(); return true;
-    }
+    if (e.key === 'Enter' && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); otworz(fokus); return true; }
     if (e.key === ' ' && !e.ctrlKey && !e.altKey) {
       e.preventDefault(); e.stopPropagation();
       const teraz0 = new Set(t === 0 && reka ? reka.stan().zaznaczone : zaznaczone);
@@ -1376,7 +1374,14 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const zapisRamy = (g, zm = {}) => { const { znak: _z, id, ...reszta } = g; return { co: 'poloz', rodzaj: 'grupa/1', znak: id, cechy: { ...reszta, czlonkowie: reszta.czlonkowie || [], zwinieta: !!reszta.zwinieta, ...zm, znak: id } }; };
   const zapisMiejsca = (id, r) => ({ co: 'poloz', rodzaj: 'miejsce/1', rzecz: id, cechy: { rzecz: id, x: r.x + r.w / 2, y: r.y + r.h / 2, szer: Math.round(r.w), wys: Math.round(r.h), zrodlo: 'reka' } });
   const nazwaRamy = (g) => (g && g.nazwa) || t_('Ramka');
+  // rogi wybranej ramki leżą nad kaflami: w gęstym pulpicie sąsiad przykrywał róg i nie było za co złapać
+  const rogi = h('div', { class: 'prz-mr-rogi', hidden: true }, ...['nw', 'ne', 'sw', 'se'].map((r) => h('i', { class: 'prz-mr-r ' + r, 'data-rog': r }))); warstwaKart.after(rogi);
+  function rysujRogi() {
+    const g = ramaWybrana && t === 0 && reka && ramy().find((x) => x.id === ramaWybrana); rogi.hidden = !g || !!g.zwinieta; if (rogi.hidden) return;
+    const R = prostRamy(g), K = reka.kam; rogi.dataset.id = g.id; Object.assign(rogi.style, { transform: `translate(${Math.round((R.x - K.x) * K.k)}px, ${Math.round((R.y - K.y) * K.k)}px)`, width: Math.round(R.w * K.k) + 'px', height: Math.round(R.h * K.k) + 'px' });
+  }
   function rysujRamy() {
+    rysujRogi();
     const lista = t < 0.995 && reka ? ramy() : [], cz = lista.length ? czlonkowie() : new Map(), jest = new Set();
     for (const g of lista) {
       jest.add(g.id); let e = ramyEl.get(g.id);
@@ -1401,6 +1406,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const id = 'ramka-' + nowyKlucz().slice(2), g = { id, rama: { x: Math.round(rama.x), y: Math.round(rama.y), w: Math.round(Math.max(U.MIN_RAMKI.w, rama.w)), h: Math.round(Math.max(U.MIN_RAMKI.h, rama.h)) }, czlonkowie: [] };
     g.czlonkowie = U.czlonkowieRam([g], prostStaly()).get(id);
     ramaWybrana = id; zastosujZmiany([zapisRamy(g)], etykieta || t_('nowa ramka'));
+    const K = reka.kam; if (g.rama.y < K.y || g.rama.x < K.x) kameraDo({ k: K.k, x: Math.min(K.x, g.rama.x - 6 / K.k), y: Math.min(K.y, g.rama.y - 6 / K.k) }, 260); // pasek z nazwą ma być widać: widok odsuwa się, kafle stoją
     if (nazywaj) requestAnimationFrame(() => requestAnimationFrame(() => nazwijRame(id)));
     return id;
   }
@@ -1453,7 +1459,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function ramaDol(e) {
     if (t !== 0 || tAnim || podglad || e.pointerType === 'touch' && !e.isPrimary) return false;
     const rog = e.target.closest('.prz-mr-r'), nag = e.target.closest('.prz-mr-g'); if (!rog && !nag) return false;
-    if (e.target.closest('button, input')) return false;
+    if (e.target.closest('button, input') || !(rog || nag).parentElement.dataset.id) return false;
     const id = (rog || nag).parentElement.dataset.id, g = ramy().find((x) => x.id === id); if (!g) return false;
     if (e.button !== 0) return false;
     e.stopPropagation(); e.preventDefault(); scena.focus({ preventScroll: true }); ostatniaMysz = performance.now();
@@ -1488,7 +1494,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // prawym po pustym rozciąga pustą ramkę
   root.addEventListener('pointerdown', (e) => {
     if (ramaDol(e)) return;
-    if (ramaWybrana && !e.target.closest('.prz-mr') && e.button === 0) { ramaWybrana = null; popros(); }
+    if (ramaWybrana && !e.target.closest('.prz-mr, .prz-mr-rogi') && e.button === 0) { ramaWybrana = null; popros(); }
     if (e.button !== 2 || e.pointerType !== 'mouse' || t !== 0 || tAnim || podglad || P.telefon || !scena.contains(e.target) || e.target.closest('.prz-k, .prz-mr-g, a, button, input')) return;
     const p = lokalnie(e); if (reka.rzeczPod(p.x, p.y) != null) return;
     prawy = { pid: e.pointerId, p, teraz: null, menu: false };
@@ -1725,6 +1731,36 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
         w.r === 'teczka' ? { label: t_('Rozpakuj teczkę'), desc: t_('wszystko z niej wraca na Start, teczka znika'), icon: 'ext', act: () => rozpakuj(id) } : null,
         w.r === 'rzecz' && w.k === 'plik' && t < 0.5 ? { label: t_('Zrób z tego tło'), icon: 'eye', act: () => ustawTlo({ r: 'rzecz', id: w.id, p: 0.1 }) } : null].filter(Boolean);
   }
+  // Schowek jak w systemie: Ctrl+C / X / V i Ctrl+D dla tego, co sam położył (skróty, karteczki, obrazki), także między dwoma pulpitami i dwiema kartami przeglądarki
+  const SCHOWEK = 'application/x-jaskinia';
+  function kopiaZaznaczonych() {
+    const L = zaznaczenie().map((id) => ({ id, r: poId.get(id), q: stalyBaza.prostokaty.get(id) })).filter((x) => x.r && x.r.dodane && x.r.dodane.r !== 'teczka' && x.q); if (!L.length) return null;
+    const o = U.obrys(L.map((x) => x.q));
+    return Object.assign(L.map((x) => ({ wpis: { ...x.r.dodane }, dx: x.q.x - o.x, dy: x.q.y - o.y, w: x.q.w, h: x.q.h })), { x: o.x, y: o.y, ids: L.map((x) => x.id) });
+  }
+  function polozWiele(L, rog, jak) {
+    if (podglad || mGest || (reka && reka.gest)) return; if (t >= progReki()) { for (const x of L) poloz(x.wpis); return; }
+    let R = regula; const zm = [], ids = [];
+    for (const x of L) { const id = nowyKlucz() + ids.length, R2 = polozW(R, id, x.wpis); if (R2 === R) continue; R = R2; ids.push(id); zm.push(zapisMiejsca(id, { x: rog.x + x.dx, y: rog.y + x.dy, w: x.w, h: x.h })); }
+    if (!ids.length) return; regula = R; zapis.aktReki(zm); odswiezDane(); przeliczStaly(); przeliczCiekly(); poZmianieUkladu(t_('{0}: {1}', t_(jak), ids.length), { reguleJuzMam: true }); ustawZaznaczone(ids);
+    powiedzWOknie(t_(jak === 'wklejone' ? 'Wklejone: {0}. Ctrl+Z oddaje.' : 'Powielone: {0}. Ctrl+Z oddaje.', ids.length));
+  }
+  function doSchowka(e) {
+    const tg = e.target; if (e.defaultPrevented || pisana || (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || ''))) || String(window.getSelection() || '') || !tuTeraz()) return;
+    const q = kopiaZaznaczonych(); if (!q || !e.clipboardData) return; e.preventDefault();
+    const tekst = q.map((x) => x.wpis.tekst || x.wpis.url || x.wpis.moja || x.wpis.n || '').filter(Boolean).join('\n');
+    e.clipboardData.setData('text/plain', tekst); e.clipboardData.setData(SCHOWEK, JSON.stringify({ v: 1, x: q.x, y: q.y, rzeczy: [...q] }));
+    if (e.type === 'cut') { zdejmij(q.ids); powiedzWOknie(t_('Wycięte: {0}. Ctrl+V kładzie, Ctrl+Z oddaje.', q.length)); } else powiedzWOknie(t_('Skopiowane: {0}. Ctrl+V kładzie, także na innym pulpicie.', q.length));
+  }
+  document.addEventListener('copy', doSchowka); document.addEventListener('cut', doSchowka);
+  function zeSchowka(tekst) {
+    let d; try { d = JSON.parse(tekst); } catch { return false; } if (!d || d.v !== 1 || !Array.isArray(d.rzeczy)) return false;
+    const L = d.rzeczy.filter((x) => x && x.wpis && [x.dx, x.dy, x.w, x.h].every(ok)); if (!L.length) return false;
+    let rog = nad && ostatniPunkt.jest ? swiat(lokalnie({ clientX: ostatniPunkt.x, clientY: ostatniPunkt.y })) : { x: ok(d.x) ? d.x : 40, y: ok(d.y) ? d.y : 40 };
+    // gdzie już coś leży dokładnie tak samo, staje obok, żeby było widać, że przyszło
+    while ([...stalyBaza.prostokaty.values()].some((r) => Math.abs(r.x - rog.x - L[0].dx) < 6 && Math.abs(r.y - rog.y - L[0].dy) < 6)) rog = { x: rog.x + 24, y: rog.y + 24 };
+    polozWiele(L, rog, 'wklejone'); return true;
+  }
   // Wklejone i upuszczone: obrazek, adres, tekst. Do 24 XII tekst wklejony nad Startem nie robił nic, a upuszczony plik otwierał „Materiały”.
   const ostatniPunkt = { x: 0, y: 0, jest: false }; scena.addEventListener('pointermove', (e) => { ostatniPunkt.x = e.clientX; ostatniPunkt.y = e.clientY; ostatniPunkt.jest = true; }, { passive: true });
   async function przyjmij(dt, at) {
@@ -1735,7 +1771,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   }
   function wklejone(e) {
     const tg = e.target; if (e.defaultPrevented || pisana || (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '')))) return; if (!nad && !root.contains(document.activeElement)) return;
-    const d = e.clipboardData; if (!d) return; const dt = { files: [...d.files], tekst: d.getData('text/plain') }; if (!dt.files.length && !dt.tekst.trim()) return;
+    const d = e.clipboardData; if (!d) return; const swoje = d.getData(SCHOWEK); if (swoje && zeSchowka(swoje)) { e.preventDefault(); return; }
+    const dt = { files: [...d.files], tekst: d.getData('text/plain') }; if (!dt.files.length && !dt.tekst.trim()) return;
     e.preventDefault(); const b = scena.getBoundingClientRect(); przyjmij(dt, nad && ostatniPunkt.jest ? { x: ostatniPunkt.x, y: ostatniPunkt.y } : { x: b.left + b.width / 2, y: b.top + b.height / 2 });
   }
   document.addEventListener('paste', wklejone);
@@ -2185,7 +2222,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     zniszcz() { window.removeEventListener('keydown', klawiszPulpitu, true);
       if (P.nadOknem) P.nadOknem(null, 0, 0); if (pasU) pasU.zniszcz(); tlo.zniszcz(); // podpowiedź i podświetlenie innego okna nie zostają po tym oknie
       cancelAnimationFrame(zaplanowana); clearInterval(kamPetla); zapiszKamere();
-      if (odlacz) odlacz(); ro.disconnect(); document.removeEventListener('paste', wklejone); window.removeEventListener('keydown', klawisz); window.removeEventListener('keydown', cofnijPoPrzeladowaniu, true); window.removeEventListener('blur', utrata); window.removeEventListener('blur', utrataT0, true); if (odZapisu) odZapisu();
+      if (odlacz) odlacz(); ro.disconnect(); document.removeEventListener('paste', wklejone); document.removeEventListener('copy', doSchowka); document.removeEventListener('cut', doSchowka); window.removeEventListener('keydown', klawisz); window.removeEventListener('keydown', cofnijPoPrzeladowaniu, true); window.removeEventListener('blur', utrata); window.removeEventListener('blur', utrataT0, true); if (odZapisu) odZapisu();
       root.remove();
     },
   };

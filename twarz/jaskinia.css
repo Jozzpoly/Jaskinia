@@ -2204,8 +2204,10 @@ iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
 .jk .prz-mr-r { position: absolute; width: 16px; height: 16px; pointer-events: auto; touch-action: none; }
 .jk .prz-mr-r.nw { left: -4px; top: -4px; cursor: nwse-resize; } .jk .prz-mr-r.ne { right: -4px; top: -4px; cursor: nesw-resize; }
 .jk .prz-mr-r.sw { left: -4px; bottom: -4px; cursor: nesw-resize; } .jk .prz-mr-r.se { right: -4px; bottom: -4px; cursor: nwse-resize; }
-.jk .prz-mr:hover .prz-mr-r.se::after, .jk .prz-mr.wyb .prz-mr-r.se::after { content: ''; position: absolute; right: 7px; bottom: 7px; width: 7px; height: 7px; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); opacity: .45; }
+.jk .prz-mr:hover .prz-mr-r.se::after { content: ''; position: absolute; right: 7px; bottom: 7px; width: 7px; height: 7px; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); opacity: .45; }
 .jk .prz-mr.zw .prz-mr-r { display: none; }
 .jk .prz-mr-nowa { position: absolute; left: 0; top: 0; z-index: 25000; border-radius: 10px; pointer-events: none; background: color-mix(in srgb, var(--hand) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hand) 55%, transparent); }
 .jk .prz-miarka { position: absolute; z-index: 25000; left: 0; top: 0; pointer-events: none; border-left: 2px solid var(--hand); border-right: 2px solid var(--hand); margin-top: -5px; min-height: 10px; background: linear-gradient(var(--hand), var(--hand)) center / 100% 1px no-repeat; opacity: .85; }
 .jk .prz-miarka.pion { border: 0; border-top: 2px solid var(--hand); border-bottom: 2px solid var(--hand); margin: 0 0 0 -5px; min-width: 10px; min-height: 0; background-size: 1px 100%; }
+.jk .prz-mr-rogi { position: absolute; left: 0; top: 0; pointer-events: none; }
+.jk .prz-mr-rogi .prz-mr-r::after { content: ''; position: absolute; left: 4px; top: 4px; width: 8px; height: 8px; border-radius: 3px; background: var(--hand); }
