@@ -103,12 +103,12 @@ Dwie linie mogą to robić w tej samej chwili: każda zmiana trafia na dzisiejsz
 Pierwszy moduł dołożysz tak samo do każdej gry, która leży w domu jako jeden plik. Moduł niech robi jedną rzecz i zaczyna się komentarzem w jednym zdaniu: to zdanie stoi na liście modułów. Do 15 000 znaków czyta się go jednym wywołaniem.
 
 Moduł z linijką   export const zywy = true;   wchodzi w otwarte okna w biegu, po paru sekundach: auto jedzie dalej, a silnik liczy już inaczej.
-  - Wystawia nazwane funkcje i stałe (bez export * i bez export let: zmienną podaj funkcją, export const ile = () => n) i ma dalej wszystkie nazwy, które miał. Z modułem, który bierze jego, nie bierze się w kółko.
+  - Wystawia nazwane funkcje i stałe (bez export * i bez export let: zmienną podaj funkcją, export const ile = () => n), te same co przedtem: nowa albo zdjęta nazwa wchodzi dopiero z „wczytaj”. Z modułem, który bierze jego, nie bierze się w kółko.
   - Pamięta coś między klatkami? Niech to przejmie od poprzednika: export const przejmij = (stary) => { n = stary.ile(); };
   - Liczbę przepisaną raz przy starcie (const R = PROMIEN * 2) gra zobaczy po staremu. Czytaj ją z modułu tam, gdzie jej używasz, albo przelicz na słowo window: addEventListener('jk-moduly', (e) => …), w e.detail są nazwy z końcówką: ['silnik.js'].
   - Nasłuch (addEventListener) zakładaj na stronie albo w module, który nie jest żywy, i niech woła funkcję z żywego: addEventListener('keydown', (e) => klawisz(e)). Założony w żywym module zostałby przy starym kodzie.
 Moduł bez tej linijki, nowy moduł i zmiana strony wchodzą z całą nową wersją gry: człowiek dostaje „nowa wersja: wczytaj”, a w oknie z własnym miejscem w menu wchodzi ona sama, gdy skończy grać. Żywe moduły wchodzą dalej, także wtedy, gdy reszta na to czeka.
-Każda podmiana ma półtorej sekundy próby. Gdy gra sypnie wtedy błędem, którego przedtem nie było, okno samo wraca do poprzedniego modułu, jedzie dalej i mówi pod grą, gdzie to było (silnik.js:3). Poprawiony moduł wchodzi tak samo. W oknie, na które nikt nie patrzy, żywe moduły czekają, aż ktoś spojrzy. Gość z linkiem dostaje nowe po odświeżeniu.
+Każda podmiana ma półtorej sekundy próby. Gdy gra sypnie wtedy błędem, którego przedtem nie było, okno samo wraca do poprzedniego modułu, jedzie dalej i mówi pod grą, gdzie to było (silnik.js:3). Poprawiony moduł wchodzi tak samo. A gdy przez jeden moduł nie wstaje gra otwarta od nowa, okno bierze go w poprzedniej treści i mówi, który i dlaczego. W oknie, na które nikt nie patrzy, żywe moduły czekają, aż ktoś spojrzy. Gość z linkiem dostaje nowe po odświeżeniu.
 jk jest w każdym module, bez importu. Próbuj u siebie, nie na wspólnej grze: npm run dom -- --gra <folder> stawia folder z modułami w domu próbnym, a zapisany plik po chwili jest w otwartym oknie. Do prawdziwego domu wyślij to, co działa.
 
 Wspólne liczby gry. Każda linia dopisuje swoje do jednego modułu, a suwaki i scena mają je od razu, w środku jazdy:
