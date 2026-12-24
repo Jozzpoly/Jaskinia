@@ -22,12 +22,18 @@ export const NAJWIECEJ_BAJTOW_NA_DOBE = 50 * 1024 * 1024; // nowe bajty plików 
 // zamknie wgrywania pozostałym, a wszyscy razem nie zamkną go właścicielowi.
 export const NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE = 25 * 1024 * 1024;
 export const NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE = 10 * 1024 * 1024;
+// Osobna dobowa pula dla dużych stanów prac (>64 KB, siedlisko/1.stan_zapis): częste wersje dużej mapy nie mogą
+// zamknąć właścicielowi ani agentom wgrywania obrazów, fontów i kodu narzędzi (druga linia Fable'a i Opusa Code, B1).
+export const NAJWIECEJ_BAJTOW_STANU_NA_DOBE = 50 * 1024 * 1024;
+export const NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE = 25 * 1024 * 1024;
+export const NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE = 10 * 1024 * 1024;
 // Typy z zamkniętej listy. Strony i obrazy, które mogą nieść skrypt (text/html, image/svg+xml), nie są plikami:
 // kod wchodzi jako gość, w piaskownicy.
 export const TYPY_PLIKOW = {
   'font/woff2': 'krój', 'font/woff': 'krój', 'font/ttf': 'krój', 'font/otf': 'krój',
   'image/png': 'obraz', 'image/jpeg': 'obraz', 'image/webp': 'obraz', 'image/gif': 'obraz', 'image/avif': 'obraz',
   'audio/mpeg': 'dźwięk', 'audio/ogg': 'dźwięk', 'audio/wav': 'dźwięk',
+  'application/json': 'dane',
   'application/octet-stream': 'inne',
 };
 const ID = /^[0-9a-z]{26}$/;
@@ -46,21 +52,44 @@ export function zBase64(tekst) {
 }
 export const rozmiarZBase64 = (t) => Math.floor(t.length * 3 / 4) - (t.endsWith('==') ? 2 : t.endsWith('=') ? 1 : 0);
 
+// Stan siedliska z zapisu bajtów (UTF-8 JSON, obiekt albo tablica, bez nieskończonego zagnieżdżenia).
+// Zwraca { ok: true, stan } albo { ok: false, blad }.
+export function stanZBajtow(u8) {
+  let tekst;
+  try { tekst = new TextDecoder('utf-8', { fatal: true }).decode(u8); } catch { return { ok: false, blad: 'stan_zapis nie jest poprawnym tekstem UTF-8' }; }
+  let stan;
+  try { stan = JSON.parse(tekst); } catch { return { ok: false, blad: 'stan_zapis nie jest poprawnym JSON-em' }; }
+  if (stan === null || typeof stan !== 'object') return { ok: false, blad: 'stan_zapis musi nieść obiekt albo listę JSON' };
+  let warstwa = [stan];
+  for (let g = 0; warstwa.length; g++) {
+    if (g > 48) return { ok: false, blad: 'stan_zapis jest zagnieżdżony głębiej niż 48 poziomów' };
+    const dalej = [];
+    for (const y of warstwa) if (y !== null && typeof y === 'object') for (const v of Array.isArray(y) ? y : Object.values(y)) if (v !== null && typeof v === 'object') dalej.push(v);
+    warstwa = dalej;
+  }
+  return { ok: true, stan };
+}
+
 // Prawo do wskazania zapisu z bajtami. Sam odcisk niczego nie otwiera: zapis może wskazać ten, kto go sam wgrał, ten,
-// kto widzi plik, który już go niesie (te bajty i tak może pobrać), i właściciel. Dla każdego innego zapis z bajtami
-// jest zapisem, którego nie ma, i tak samo brzmi. Inaczej odcisk przeczytany z wartości kroju wystarczał, żeby położyć
+// kto widzi plik albo siedlisko, które już go niesie (te bajty i tak może pobrać), i właściciel. Dla każdego innego zapis
+// z bajtami jest zapisem, którego nie ma, i tak samo brzmi. Inaczej odcisk przeczytany z wartości kroju wystarczał, żeby położyć
 // własny plik z cudzymi bajtami i pobrać je drzwiami (niezależny atak, 18 XI 2026).
 // `widzi` to oczy piszącego (srodowisko._oczy): niosą imię piszącego (kto), a przy przyjęciu propozycji także imię jej
 // autora (takze): przyjmujący przyjmuje dokładnie to, co zaproponowano. Prawo tego, kto otworzył okno, NIE przechodzi
-// na narzędzie w oknie: narzędzie wskaże tylko bajty pliku, który widzą obie pary oczu.
+// na narzędzie w oknie: narzędzie wskaże tylko bajty rzeczy, którą widzą obie pary oczu.
 // Oczy bez imienia to samo środowisko (zasiew, sprawdzenie leżących rzeczy): ono pyta wprost.
 export function wolnoWskazacBajty(s, zapis, stara, widzi) {
-  if (stara && stara.rodzaj === 'plik/1' && stara.cechy.tresc === zapis) return true; // rzecz już go niesie: zmiana nazwy albo opisu
+  if (stara && ((stara.rodzaj === 'plik/1' && stara.cechy.tresc === zapis) || (stara.rodzaj === 'siedlisko/1' && stara.cechy.stan_zapis === zapis))) return true; // rzecz już go niesie
   const kto = widzi && typeof widzi.kto === 'string' ? widzi.kto : null;
   if (!kto) return true;
   if (s.rola(kto) === 'wlasciciel' || s._wgral(kto, zapis)) return true;
   if (Array.isArray(widzi.takze) && widzi.takze.some((k) => s._wgral(k, zapis))) return true;
-  return s.wszystkie({ rodzaj: 'plik/1', gdzie: { tresc: zapis }, odlozone: 'razem' }).some((x) => widzi(x.id) !== null);
+  if (stara && stara.rodzaj === 'siedlisko/1' && widzi(stara.id) !== null) {
+    const vw = s._wersjaZeStanemZapisu(stara.id, zapis, kto);
+    if (vw && (typeof widzi.dawna !== 'function' || widzi.dawna(vw))) return true;
+  }
+  if (s.wszystkie({ rodzaj: 'plik/1', gdzie: { tresc: zapis }, odlozone: 'razem' }).some((x) => widzi(x.id) !== null)) return true;
+  return s.wszystkie({ rodzaj: 'siedlisko/1', gdzie: { stan_zapis: zapis }, odlozone: 'razem' }).some((x) => widzi(x.id) !== null);
 }
 
 // Sprawdzenie rzeczy rodzaju plik/1 przy zapisie (to, czego nie umie sam kształt). Zwraca null albo { blad }.
@@ -81,15 +110,31 @@ export function sprawdzPlik(s, rodzaj, cechy, stara = null, widzi = null) {
   return null;
 }
 
-// Bajty pliku oczami czytającego (`w` to widok z srodowisko.dla). Odcisk, jeśli podany, musi być odciskiem tego pliku;
-// plik odłożony oddaje bajty tylko temu, kto zna jego odcisk (czyli temu, kto wskazał go, zanim został odłożony).
+// Bajty pliku albo dużego stanu siedliska oczami czytającego (`w` to widok z srodowisko.dla). Odcisk, jeśli podany,
+// musi być odciskiem tej rzeczy (albo widocznej dla czytającego dawnej wersji tego siedliska); rzecz odłożona oddaje
+// bajty tylko temu, kto zna jej odcisk (czyli temu, kto wskazał ją, zanim została odłożona).
 export function bajtyDlaCzytajacego(w, id, odcisk = null) {
-  if (typeof id !== 'string' || !ID.test(id) || (odcisk !== null && !(typeof odcisk === 'string' && ZAPIS.test(odcisk)))) return { ok: false, status: 400, blad: 'rzecz: identyfikator rzeczy rodzaju plik/1 (26 znaków); odcisk (niewymagany): 64 znaki szesnastkowe' };
+  if (typeof id !== 'string' || !ID.test(id) || (odcisk !== null && !(typeof odcisk === 'string' && ZAPIS.test(odcisk)))) return { ok: false, status: 400, blad: 'rzecz: identyfikator rzeczy rodzaju plik/1 albo siedlisko/1 (26 znaków); odcisk (niewymagany): 64 znaki szesnastkowe' };
   const brak = { ok: false, status: 404, blad: `nie ma pliku ${id}` };
   const rz = w.rzecz(id);
-  if (!rz || rz.rodzaj !== 'plik/1') return brak;
-  const zapis = rz.cechy.tresc, typ = rz.cechy.typ;
-  if (odcisk === null ? rz.odlozone : odcisk !== zapis) return brak;
+  if (!rz) return brak;
+  let zapis = null, typ = null;
+  if (rz.rodzaj === 'plik/1') {
+    zapis = rz.cechy.tresc; typ = rz.cechy.typ;
+    if (odcisk === null ? rz.odlozone : odcisk !== zapis) return brak;
+  } else if (rz.rodzaj === 'siedlisko/1') {
+    typ = 'application/json';
+    if (odcisk === null) {
+      if (rz.odlozone || typeof rz.cechy.stan_zapis !== 'string') return brak;
+      zapis = rz.cechy.stan_zapis;
+    } else if (rz.cechy.stan_zapis === odcisk) {
+      zapis = odcisk;
+    } else {
+      const dawna = w._wersjaZeStanemZapisu(id, odcisk);
+      if (!dawna) return brak;
+      zapis = odcisk;
+    }
+  } else return brak;
   const z = w._bajtyZapisu(zapis);
   if (!z || !Object.hasOwn(TYPY_PLIKOW, typ)) return brak;
   return { ok: true, bajty: zBase64(z.tresc), typ, odcisk: zapis, przypiety: odcisk !== null };

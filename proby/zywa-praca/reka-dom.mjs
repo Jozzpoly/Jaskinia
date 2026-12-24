@@ -8,7 +8,7 @@ import { otworz } from '../reka/cdp.mjs';
 const { X, DOM, WYDRUK, ZRZUTY, spr, strona, w, ciagnij, wOknie, kroki, gotowe, srodek, menuOkna, pulpit, pauza, koniec } = await stol(process.argv);
 const klucz = /Klucz agenta, tylko do tego domu: (\S+)/.exec(readFileSync(WYDRUK, 'utf8'))[1], naglowki = { authorization: 'Bearer ' + klucz, 'content-type': 'application/json' };
 const api = async (u, cialo) => (await fetch(DOM + u, { headers: naglowki, ...(cialo ? { method: 'POST', body: JSON.stringify(cialo) } : {}) })).json();
-const prace = async () => (await api('/api/srodowisko/spis?rodzaj=siedlisko/1&ile=50')).rzeczy;
+const prace = async () => (await api('/api/srodowisko/spis?rodzaj=siedlisko/1&ile=50&pola=id,wersja,cechy.nazwa,cechy.stan,cechy.wzieto')).rzeczy;
 const agent = async (praca, zmien, opis, swoja) => { // jego wersja obok; druga na tej samej jego rzeczy
   const r = (await api('/api/srodowisko/rzecz?id=' + (swoja ? swoja.rzecz : praca))).rzecz, stan = structuredClone(r.cechy.stan); zmien(stan);
   return api('/api/srodowisko/ruch', { op: 'proba-' + Date.now().toString(36), co: 'poloz', rodzaj: 'siedlisko/1', ...(swoja ? { rzecz: swoja.rzecz, wersja: r.wersja } : {}), cechy: { nazwa: 'Paleta agenta', gosc: r.cechy.gosc, stan, opis, z: praca, z_wersji: swoja ? r.cechy.z_wersji : r.wersja } });
