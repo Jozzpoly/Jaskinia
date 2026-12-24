@@ -17806,7 +17806,7 @@ function oknoWejdz(e, n, d) {
   e.frame = n.frame; for (const [k, f] of [...(e.sceny || [])]) if (f !== n.frame) e.sceny.delete(k); /* scenes only the old version looked at */ e.url = n.url; e.gosc = goscSt(n.g); e.okno.nowa = null; e.okno.zla = null; e.loads = (e.loads || 0) + 1;
   // the new version's tools and note subscription, staged while it waited hidden, come in with it; the old one's go
   e.okno.narzedzia = n.narzedzia || null; e.okno.narzKlucz = n.narzKlucz || ''; e.okno.notatka = 'notatka' in n ? n.notatka : null; if (oknoZazn && oknoZazn.e === e) oknoZazn = null; updateHead(e.id);
-  guestHosts.delete(e); e.moduly = n.moduly || null; e.modulyNie = null; e.odUrl = null;
+  guestHosts.delete(e); e.moduly = n.moduly || null; e.modulyNie = null; e.modulyW = null; e.odUrl = null;
   e.hello = liveHello(d); e.helloT = Date.now();
   const st = L.wins[e.id]?.st; if (st) st.url = n.url;
   if (e.okno.klawiszePo) { e.okno.klawiszePo = false; focusGame(e.id); } // he asked for it in the middle of a game: the keys go back to it
@@ -17894,9 +17894,9 @@ function oknoNarzLista(e, p, anchor) {
 }
 function oknoNarzedziaCtx(c) {
   const e = LIVE.get(c.id), poz = e && e.okno && e.okno.narzedzia;
-  if (!poz || phone) return [...wejscieCtx(c), ...jazdaCtx(c), ...zywaCtx(c)];
+  if (!poz || phone) return [...wejscieCtx(c), ...jazdaCtx(c), ...zywaCtx(c), ...modulyGlowa(c.id)];
   const skad = t('z okna „{0}”', typeOf(L.wins[c.id]).name); // a tool of the window, not of the shell: the tooltip says whose
-  return [...wejscieCtx(c), ...jazdaCtx(c), ...zywaCtx(c), ...poz.map(p => h('button', { class: 'jk-tb ok-narz' + (p.checked ? ' on' : ''), type: 'button', disabled: p.disabled, title: (p.tytul || p.label) + ' · ' + skad,
+  return [...wejscieCtx(c), ...jazdaCtx(c), ...zywaCtx(c), ...modulyGlowa(c.id), ...poz.map(p => h('button', { class: 'jk-tb ok-narz' + (p.checked ? ' on' : ''), type: 'button', disabled: p.disabled, title: (p.tytul || p.label) + ' · ' + skad,
     'aria-pressed': p.checked === null || p.pozycje ? null : String(p.checked), 'aria-haspopup': p.pozycje ? 'menu' : null,
     onclick: ev => (p.pozycje ? oknoNarzLista(e, p, ev.currentTarget) : oknoKlik(e, p.id)) },
   p.icon ? icon(p.icon, 13) : null, h('span', { text: p.label }), p.pozycje ? icon('chev', 12) : null))];
@@ -19429,8 +19429,10 @@ function modulyWiadomosc(e, d) {
 }
 /* true: próba trwa, więc zwykła droga nowej wersji czeka; po niej settleGuests zapyta jeszcze raz */
 function modulyProbuj(e, g) {
-  if (!g || !e.moduly || g.zewn || g.url === e.url || e.modulyNie === g.url) return false;
-  if (!e.modulyLeci) e.modulyLeci = modulyPodmien(e, g).catch(() => false).then(ok => { e.modulyLeci = null; if (!ok) e.modulyNie = g.url; if (LIVE.get(e.id) === e) settleGuests(); });
+  if (!g || !e.moduly || g.zewn || g.url === e.url) return false;
+  if (e.modulyW && !(g.wersja > e.modulyW)) return true; // the list is older than what already went in here: a fresh one is on its way, and nothing older is offered
+  if (e.modulyNie === g.url) return false;
+  if (!e.modulyLeci) e.modulyLeci = modulyPodmien(e, g).catch(() => false).then(ok => { e.modulyLeci = null; if (!ok) e.modulyNie = g.url; if (LIVE.get(e.id) !== e) return; if (ok && e.url !== g.url) readGuests(true); else settleGuests(); }); // two lines wrote one after another: the house gave the newer one (a review, 24 Dec: asked again at once, it asked seventy times a second)
   return true;
 }
 async function modulyPodmien(e, g) {
@@ -19444,15 +19446,17 @@ async function modulyPodmien(e, g) {
     if (!o || !o.ok) { e.modulyBlad = { url: g.url, tekst: (o && o.blad) || t('okno nie odpowiedziało') }; logEv(t('{0}: nowa wersja nie weszła w biegu ({1}); działa poprzednia', liveName(e), e.modulyBlad.tekst)); liveChanged(e); return false; }
   }
   const url = new URL('/gosc/' + r.kod, location.href).href, st = L.wins[e.id]?.st;
-  e.odUrl ??= e.url; e.url = url; e.newer = null; e.modulyBlad = null; if (e.okno) { e.okno.czeka = null; e.okno.zla = null; oknoPas(e, null); } if (st && st.gosc && st.gosc.id === g.id) { st.url = url; persist(); }
+  e.odUrl ??= e.url; e.url = url; e.modulyW = r.wersja; e.newer = null; e.modulyBlad = null; if (e.okno) { e.okno.czeka = null; e.okno.zla = null; oknoPas(e, null); } if (st && st.gosc && st.gosc.id === g.id) { st.url = url; persist(); }
   if (inne.length) {
     e.wBiegu = { t: Date.now(), tekst: inne.map(n => n.replace(/\.js$/, '')).join(', ') + (g.url === url && g.kto ? ' · ' + wlZLoginu(g.kto) : '') };
-    setTimeout(() => { if (LIVE.get(e.id) === e) liveChanged(e); }, 12e3);
+    setTimeout(() => { if (LIVE.get(e.id) !== e) return; liveChanged(e); if (e.okno) updateHead(e.id); }, 12e3);
     logEv(t('{0}: weszło w biegu: {1}', liveName(e), e.wBiegu.tekst));
   }
-  liveChanged(e);
+  liveChanged(e); if (e.okno) updateHead(e.id);
   return true;
 }
+/* a window from the house has no strip under it, so the sign stands in its head, beside the live mark */
+function modulyGlowa(id) { const e = LIVE.get(id), z = e && e.okno && modulyZnak(e); return z ? [h('span', { class: 'ok-biegu', role: 'status', title: z.tytul, text: z.tekst })] : []; }
 /* mały znak na pasku okna przez kilkanaście sekund: co przed chwilą weszło i czyje to; albo dlaczego nowa wersja nie ruszyła */
 function modulyZnak(e) {
   if (e.modulyBlad && e.newer && e.newer.url === e.modulyBlad.url) return { klasa: 'lv-gone', tytul: e.modulyBlad.tekst, tekst: t('nowa wersja ma błąd: {0}', e.modulyBlad.tekst) };

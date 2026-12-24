@@ -18,8 +18,10 @@ function modulyWiadomosc(e, d) {
 }
 /* true: próba trwa, więc zwykła droga nowej wersji czeka; po niej settleGuests zapyta jeszcze raz */
 function modulyProbuj(e, g) {
-  if (!g || !e.moduly || g.zewn || g.url === e.url || e.modulyNie === g.url) return false;
-  if (!e.modulyLeci) e.modulyLeci = modulyPodmien(e, g).catch(() => false).then(ok => { e.modulyLeci = null; if (!ok) e.modulyNie = g.url; if (LIVE.get(e.id) === e) settleGuests(); });
+  if (!g || !e.moduly || g.zewn || g.url === e.url) return false;
+  if (e.modulyW && !(g.wersja > e.modulyW)) return true; // the list is older than what already went in here: a fresh one is on its way, and nothing older is offered
+  if (e.modulyNie === g.url) return false;
+  if (!e.modulyLeci) e.modulyLeci = modulyPodmien(e, g).catch(() => false).then(ok => { e.modulyLeci = null; if (!ok) e.modulyNie = g.url; if (LIVE.get(e.id) !== e) return; if (ok && e.url !== g.url) readGuests(true); else settleGuests(); }); // two lines wrote one after another: the house gave the newer one (a review, 24 Dec: asked again at once, it asked seventy times a second)
   return true;
 }
 async function modulyPodmien(e, g) {
@@ -33,15 +35,17 @@ async function modulyPodmien(e, g) {
     if (!o || !o.ok) { e.modulyBlad = { url: g.url, tekst: (o && o.blad) || t('okno nie odpowiedziało') }; logEv(t('{0}: nowa wersja nie weszła w biegu ({1}); działa poprzednia', liveName(e), e.modulyBlad.tekst)); liveChanged(e); return false; }
   }
   const url = new URL('/gosc/' + r.kod, location.href).href, st = L.wins[e.id]?.st;
-  e.odUrl ??= e.url; e.url = url; e.newer = null; e.modulyBlad = null; if (e.okno) { e.okno.czeka = null; e.okno.zla = null; oknoPas(e, null); } if (st && st.gosc && st.gosc.id === g.id) { st.url = url; persist(); }
+  e.odUrl ??= e.url; e.url = url; e.modulyW = r.wersja; e.newer = null; e.modulyBlad = null; if (e.okno) { e.okno.czeka = null; e.okno.zla = null; oknoPas(e, null); } if (st && st.gosc && st.gosc.id === g.id) { st.url = url; persist(); }
   if (inne.length) {
     e.wBiegu = { t: Date.now(), tekst: inne.map(n => n.replace(/\.js$/, '')).join(', ') + (g.url === url && g.kto ? ' · ' + wlZLoginu(g.kto) : '') };
-    setTimeout(() => { if (LIVE.get(e.id) === e) liveChanged(e); }, 12e3);
+    setTimeout(() => { if (LIVE.get(e.id) !== e) return; liveChanged(e); if (e.okno) updateHead(e.id); }, 12e3);
     logEv(t('{0}: weszło w biegu: {1}', liveName(e), e.wBiegu.tekst));
   }
-  liveChanged(e);
+  liveChanged(e); if (e.okno) updateHead(e.id);
   return true;
 }
+/* a window from the house has no strip under it, so the sign stands in its head, beside the live mark */
+function modulyGlowa(id) { const e = LIVE.get(id), z = e && e.okno && modulyZnak(e); return z ? [h('span', { class: 'ok-biegu', role: 'status', title: z.tytul, text: z.tekst })] : []; }
 /* mały znak na pasku okna przez kilkanaście sekund: co przed chwilą weszło i czyje to; albo dlaczego nowa wersja nie ruszyła */
 function modulyZnak(e) {
   if (e.modulyBlad && e.newer && e.newer.url === e.modulyBlad.url) return { klasa: 'lv-gone', tytul: e.modulyBlad.tekst, tekst: t('nowa wersja ma błąd: {0}', e.modulyBlad.tekst) };

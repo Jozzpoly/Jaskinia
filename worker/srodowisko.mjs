@@ -22,7 +22,7 @@ import { opKlienta } from './ksztalty.mjs';
 import { sprawdzUstawienie, POKRETLO_ZESTAWOW } from './ustawienia.mjs';
 import { sprawdzPlik, wolnoWskazacBajty, naBase64, zBase64, rozmiarZBase64, stanZBajtow, NAJWIEKSZY_PLIK, NAJWIECEJ_BAJTOW_NA_DOBE, NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE } from './pliki.mjs';
 import { sprawdzOko } from './oko.mjs';
-import { spisModulow, bezSpisu, STRONA } from './moduly.mjs';
+import { spisModulow, bezSpisu, brakujace, STRONA } from './moduly.mjs';
 
 export const SRODOWISKO = 'srodowisko-1';
 export const CZYTELNIK_PODGLADU = 'podglad'; // imię czytającego bez klucza na podglądzie; uczestnikiem jest tylko tam
@@ -2748,7 +2748,9 @@ export class Srodowisko {
       // Adres ożywa dopiero, gdy kod wskaże rzecz gosc/1 (kodGoscia); odpowiedź mówi to wprost, żeby agent nie dostawał
       // adresu, który odpowiada 404 bez słowa dlaczego (Muse, 11 XII 2026: martwa litera umowy).
       const zapis = w.zapis ?? w.akt.zapis, zyje = this.kodGoscia(zapis) !== null;
-      return { ok: true, powtorzone: w.powtorzone, zapis, adres: '/gosc/' + zapis, adres_zyje: zyje, ...(zyje ? {} : { uwaga: 'adres ożyje, gdy wskaże go rzecz gosc/1 (ruch poloz z cechą kod: <zapis>); zob. /umowa-okna' }), rozmiar: przyg.rozmiar };
+      // strona gry z modułów wysłana jako zwykły plik nie niesie ich spisu: położona tak, odpięłaby wszystkie moduły
+      const wola = /<script\b/i.test(tekst) ? brakujace(STRONA, tekst, spisModulow(tekst) || {}).filter((n) => /^(?:gra|\.)\//.test(n)) : [], bezSpisuUwaga = wola.length ? `strona woła moduły (${wola.join(', ')}), a nie niesie ich spisu; stronę gry z modułów zmienia się przez modul-zmien z nazwą index.html` : null;
+      return { ok: true, powtorzone: w.powtorzone, zapis, adres: '/gosc/' + zapis, adres_zyje: zyje, ...(zyje && !bezSpisuUwaga ? {} : { uwaga: [zyje ? null : 'adres ożyje, gdy wskaże go rzecz gosc/1 (ruch poloz z cechą kod: <zapis>); zob. /umowa-okna', bezSpisuUwaga].filter(Boolean).join('. ') }), rozmiar: przyg.rozmiar };
     });
   }
 

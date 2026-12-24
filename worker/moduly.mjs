@@ -10,7 +10,7 @@ export const STRONA = 'index.html';
 export const NAJWIECEJ_MODULOW = 60;
 export const NAJWIEKSZA_GRA = 6 * 1024 * 1024; // znaków: strona razem z modułami, bo dom oddaje ją jedną odpowiedzią
 const NAZWA = /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}\.js$/, ZAPIS = /^[0-9a-f]{64}$/;
-const SPIS = /[ \t]*<script type="application\/json" id="jaskinia-moduly">([\s\S]*?)<\/script>\n?/;
+const SPIS = /<script type="application\/json" id="jaskinia-moduly">([\s\S]*?)<\/script>\n?/;
 export const dobraNazwa = (n) => typeof n === 'string' && NAZWA.test(n);
 
 // Spis modułów w stronie: { 'kola.js': '<zapis>' } albo null, gdy to zwykłe narzędzie w jednym pliku.
@@ -34,10 +34,13 @@ export function zeSpisem(html, moduly) {
   return nazwy.length ? wGlowe(strona, `<script type="application/json" id="jaskinia-moduly">${JSON.stringify(Object.fromEntries(nazwy.map((n) => [n, moduly[n]])))}</script>\n`) : strona;
 }
 
+// Nazwy w kodzie mogą mieć polskie litery (export function siła), więc litera to każda litera, nie tylko z ASCII.
+const ID = '[\\p{ID_Start}$_][\\p{ID_Continue}$\\u200c\\u200d]*', NAZWA_W_KODZIE = new RegExp('^' + ID, 'u'), WSZYSTKIE_NAZWY = new RegExp(ID, 'gu'), CIAG = /[\p{ID_Continue}$\u200c\u200d]/u, PO_CZYM_WYRAZENIE = /[(,=:[!&|?{;+\-*%~^<>]/;
+const wzor = (t, f = 'u') => new RegExp(t.replace(/ID/g, ID), f);
 // Ten sam tekst, w którym napisy, komentarze i wyrażenia regularne są spacjami (cudzysłowy zostają), więc miejsca się zgadzają, a słowo import
 // w komentarzu nikogo nie zmyli. Napis i wyrażenie kończą się najdalej z końcem wiersza, więc pomyłka przy dzieleniu nie idzie dalej.
 export function oczysc(t) {
-  const w = t.split(''), n = t.length, stos = []; let i = 0, gl = 0, ost = '';
+  const w = t.split(''), n = t.length, stos = [], nawiasy = []; let i = 0, gl = 0, ost = '';
   const zaslon = (a, b) => { for (let k = a; k < b && k < n; k++) if (w[k] !== '\n') w[k] = ' '; };
   const szablon = (od) => { // tekst szablonu do ` albo do ${
     let k = od;
@@ -55,56 +58,85 @@ export function oczysc(t) {
     if (c === '`') { i = szablon(i + 1); continue; }
     if (c === '{') { gl++; ost = c; i++; continue; }
     if (c === '}') { gl--; i++; if (stos.length && stos[stos.length - 1] === gl) { stos.pop(); zaslon(i - 1, i); i = szablon(i); } else ost = c; continue; }
-    if (c === '/' && (!ost || /[(,=:[!&|?{;+\-*%~^<>]/.test(ost) || /^(?:return|typeof|case|in|of|delete|void|throw|new|do|else|instanceof|yield|await)$/.test(ost))) {
+    if (c === '(') { nawiasy.push(/^(?:if|while|for|with)$/.test(ost)); ost = c; i++; continue; }
+    if (c === ')') { ost = nawiasy.pop() ? ';' : c; i++; continue; } // po warunku stoi nowe zdanie, więc / zaczyna wyrażenie, a nie dzieli
+    if (c === '/' && (!ost || PO_CZYM_WYRAZENIE.test(ost) || /^(?:return|typeof|case|in|of|delete|void|throw|new|do|else|instanceof|yield|await)$/.test(ost))) {
       let k = i + 1, wKlasie = false;
       while (k < n && t[k] !== '\n' && (wKlasie || t[k] !== '/')) { if (t[k] === '\\') k++; else if (t[k] === '[') wKlasie = true; else if (t[k] === ']') wKlasie = false; k++; }
       if (t[k] === '/') { zaslon(i, k + 1); i = k + 1; ost = ')'; continue; }
     }
-    const slowo = /[A-Za-z0-9_$]/.test(c) ? /^[A-Za-z0-9_$]+/.exec(t.slice(i, i + 200))[0] : '';
-    if (slowo) { ost = slowo; i += slowo.length; continue; }
+    if (CIAG.test(c)) { let k = i + 1; while (k < n && CIAG.test(t[k])) k++; ost = t.slice(i, k); i = k; continue; }
     if (!/\s/.test(c)) ost = c;
     i++;
   }
   return w.join('');
 }
 
-// Nazwy, które moduł wystawia; null, gdy nie da się ich wyczytać na pewno (export * i rozkładanie obiektu). Nazwa ponad miarę nie szkodzi: u pośrednika
-// jest wtedy pusta i nikt jej nie bierze. Brakująca by szkodziła, dlatego każda wątpliwość to null.
-export function eksporty(tekst, czysty = oczysc(tekst)) {
-  const nazwy = new Set(); let gl = 0;
-  for (let i = 0; i < czysty.length; i++) {
-    const c = czysty[i];
-    if ('{[('.includes(c)) { gl++; continue; } if ('}])'.includes(c)) { gl--; continue; }
-    if (gl !== 0 || c !== 'e' || /[\w$.]/.test(czysty[i - 1] || '') || !/^export\b(?!\s*[=:.,)])/.test(czysty.slice(i, i + 30))) continue;
-    const dalej = czysty.slice(i + 6);
-    let m;
-    if (/^\s*\*/.test(dalej)) { m = /^\s*\*\s*as\s+([A-Za-z_$][\w$]*)/.exec(dalej); if (!m) return null; nazwy.add(m[1]); continue; }
-    if (/^\s*default\b/.test(dalej)) { nazwy.add('default'); i += 6; continue; }
-    if ((m = /^\s*(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)/.exec(dalej)) || (m = /^\s*class\s+([A-Za-z_$][\w$]*)/.exec(dalej))) { nazwy.add(m[1]); continue; }
-    if ((m = /^\s*\{([^}]*)\}/.exec(dalej))) {
-      for (const k of m[1].split(',')) { const s = k.trim(); if (!s) continue; const p = /^(?:[A-Za-z_$][\w$]*\s+as\s+)?([A-Za-z_$][\w$]*)$/.exec(s); if (!p) return null; nazwy.add(p[1]); }
-      i += 6 + m[0].length - 1; continue;
-    }
-    if ((m = /^\s*(?:const|let|var)\b/.exec(dalej))) {
-      let k = i + 6 + m[0].length, g = 0, czeka = true;
-      for (; k < czysty.length; k++) {
-        const z = czysty[k];
-        if (czeka) { if (/\s/.test(z)) continue; const p = /^[A-Za-z_$][\w$]*/.exec(czysty.slice(k, k + 200)); if (!p) return null; nazwy.add(p[0]); k += p[0].length - 1; czeka = false; continue; }
-        if ('{[('.includes(z)) g++; else if ('}])'.includes(z)) g--; else if (g === 0 && z === ',') czeka = true;
-        else if (g === 0 && (z === ';' || (z === '\n' && /^\s*(?:export|import|const|let|var|function|class|async)\b/.test(czysty.slice(k, k + 60))))) break;
+// Nazwy z jednej deklaracji (po const, let, var): { nazwy, koniec }; null przy rozkładaniu obiektu, chyba że `luzno`, wtedy wszystko, co w nim stoi.
+function deklaratory(c, k, luzno = false) {
+  const nazwy = []; let g = 0, czeka = true, ost = '';
+  for (; k < c.length; k++) {
+    const z = c[k];
+    if (czeka) {
+      if (/\s/.test(z)) continue;
+      const p = NAZWA_W_KODZIE.exec(c.slice(k, k + 300));
+      if (p) { nazwy.push(p[0]); k += p[0].length - 1; ost = 'a'; } else {
+        if (!luzno || !'{['.includes(z)) return null;
+        const od = k; let gg = 0; for (; k < c.length; k++) if ('{['.includes(c[k])) gg++; else if ('}]'.includes(c[k]) && --gg === 0) break;
+        nazwy.push(...(c.slice(od, k).match(WSZYSTKIE_NAZWY) || [])); ost = '}';
       }
-      i = k - 1; continue;
+      czeka = false; continue;
+    }
+    if ('{[('.includes(z)) g++; else if ('}])'.includes(z)) { if (--g < 0) break; } else if (g === 0 && z === ',') { czeka = true; continue; }
+    else if (g === 0 && (z === ';' || (z === '\n' && !PO_CZYM_WYRAZENIE.test(ost) && !'/'.includes(ost || ' ') && /^\s*(?:export|import|const|let|var|function|class|async)\b/.test(c.slice(k, k + 80))))) break;
+    if (!/\s/.test(z)) ost = z;
+  }
+  return { nazwy, koniec: k };
+}
+const E = { gwiazda: wzor('^\\s*\\*\\s*as\\s+(ID)'), funkcja: wzor('^\\s*(?:async\\s+)?function\\s*\\*?\\s*(ID)'), klasa: wzor('^\\s*class\\s+(ID)'), jedna: wzor('^(?:(ID)\\s+as\\s+)?(ID)$') };
+// { nazwy, zmienne } albo null, gdy czegoś nie da się wyczytać na pewno. zmienne: to, co moduł może potem przestawić (export let), bo pośrednik poda ich wartość tylko raz.
+function wystawia(c) {
+  const nazwy = new Set(), zmienne = new Set(), lety = new Set(), zKlamer = []; let gl = 0;
+  for (let i = 0; i < c.length; i++) {
+    const z = c[i];
+    if ('{[('.includes(z)) { gl++; continue; } if ('}])'.includes(z)) { if (--gl < 0) return null; continue; }
+    if (!CIAG.test(z)) continue;
+    const p = NAZWA_W_KODZIE.exec(c.slice(i, i + 300)), slowo = p ? p[0] : z, przed = c[i - 1] || ''; const od = i + slowo.length; i = od - 1;
+    if (gl !== 0 || przed === '.' || !['export', 'let', 'var'].includes(slowo) || /^\s*(?:[=:.,);]|=>)/.test(c.slice(od, od + 20))) continue;
+    if (slowo !== 'export') { const d = deklaratory(c, od, true); if (d) { d.nazwy.forEach((x) => lety.add(x)); i = d.koniec - 1; } continue; }
+    const dalej = c.slice(od); let m;
+    if (/^\s*\*/.test(dalej)) { m = E.gwiazda.exec(dalej); if (!m) return null; nazwy.add(m[1]); continue; }
+    if (/^\s*default\b/.test(dalej)) { nazwy.add('default'); continue; }
+    if ((m = E.funkcja.exec(dalej)) || (m = E.klasa.exec(dalej))) { nazwy.add(m[1]); i = od + m[0].length - 1; continue; }
+    if ((m = /^\s*\{([^}]*)\}(\s*from\b)?/.exec(dalej))) {
+      for (const k of m[1].split(',')) { const s = k.trim(); if (!s) continue; const q = E.jedna.exec(s); if (!q) return null; nazwy.add(q[2]); if (!m[2]) zKlamer.push([q[1] || q[2], q[2]]); }
+      i = od + m[0].length - 1; continue;
+    }
+    if ((m = /^\s*(const|let|var)\b/.exec(dalej))) {
+      const d = deklaratory(c, od + m[0].length); if (!d) return null;
+      for (const x of d.nazwy) { nazwy.add(x); if (m[1] !== 'const') zmienne.add(x); } i = d.koniec - 1; continue;
     }
     return null;
   }
-  return nazwy.size <= 400 ? [...nazwy] : null;
+  if (gl !== 0 || nazwy.size > 400) return null; // nawiasy się nie zeszły, więc coś przeczytałem źle
+  for (const [tu, na] of zKlamer) if (lety.has(tu)) zmienne.add(na);
+  return { nazwy: [...nazwy], zmienne: [...zmienne] };
 }
-export const jestZywy = (tekst, czysty = oczysc(tekst)) => /(?:^|[\n;])\s*export\s+const\s+zywy\s*=\s*true\b/.test(czysty);
+// Nazwy, które moduł wystawia; null, gdy nie da się ich wyczytać na pewno (export * i rozkładanie obiektu). Nazwa ponad miarę nie szkodzi: u pośrednika
+// jest wtedy pusta i nikt jej nie bierze. Brakująca by szkodziła, dlatego każda wątpliwość to null.
+export const eksporty = (tekst, czysty = oczysc(tekst)) => wystawia(czysty)?.nazwy ?? null;
+// Czy moduł wejdzie w biegu: { nazwy } i wtedy tak; { nazwy: null, czemu } gdy chce, ale się nie da.
+export function zywyModul(tekst, czysty = oczysc(tekst)) {
+  if (!/(?:^|[\n;])\s*export\s+const\s+zywy\s*=\s*true\b/.test(czysty)) return { nazwy: null, czemu: null };
+  const w = wystawia(czysty);
+  if (!w) return { nazwy: null, czemu: 'dom nie umie wyczytać na pewno, co on wystawia (export * albo rozkładanie obiektu)' };
+  return w.zmienne.length ? { nazwy: null, czemu: `wystawia zmienną (${w.zmienne.join(', ')}), a jej nowej wartości nikt by nie zobaczył; wystaw ją funkcją, np. export const ile = () => n` } : { nazwy: w.nazwy, czemu: null };
+}
 
 // Skąd moduł bierze inne: [{ nazwa, od, do }], miejsca między cudzysłowami w tekście.
 export function importy(tekst, czysty = oczysc(tekst)) {
-  const l = [], wzor = /(?<![\w$.])(?:from|import)\s*(?:\(\s*)?(["'])/g; let m;
-  while ((m = wzor.exec(czysty))) { const od = m.index + m[0].length, k = tekst.indexOf(m[1], od); if (k < 0) break; l.push({ nazwa: tekst.slice(od, k), od, do: k }); wzor.lastIndex = k + 1; }
+  const l = [], szukaj = /(?<![\p{ID_Continue}$.])(?:from|import)\s*(?:\(\s*)?(["'])/gu; let m;
+  while ((m = szukaj.exec(czysty))) { const od = m.index + m[0].length, k = tekst.indexOf(m[1], od); if (k < 0) break; l.push({ nazwa: tekst.slice(od, k), od, do: k }); szukaj.lastIndex = k + 1; }
   return l;
 }
 // ./kola.js znaczy to samo co gra/kola.js, więc folder z grą działa też ze zwykłego serwera na dysku.
@@ -157,8 +189,8 @@ const wSkrypcie = (o) => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2
 
 // Moduł taki, jakiego potrzebuje okno: zapis, tekst z nazwami tej gry i nazwy, które wystawia (null: nie wchodzi w biegu).
 export function doOkna(zapis, tekst, sa) {
-  const czysty = oczysc(tekst), e = jestZywy(tekst, czysty) ? eksporty(tekst, czysty) : null;
-  return { z: zapis, t: zNazwami(tekst, sa, czysty), e: e && e.length ? e : 0 };
+  const czysty = oczysc(tekst);
+  return { z: zapis, t: zNazwami(tekst, sa, czysty), e: zywyModul(tekst, czysty).nazwy || 0 };
 }
 // Strona z wklejonymi modułami i jedną mapą importu dla nich i dla bibliotek. `teksty`: { nazwa: { zapis, tekst } }, `biblioteki`: { nazwa: adres }.
 export function zModulami(html, teksty, biblioteki, strona) {
@@ -182,7 +214,7 @@ const POD_ADRESEM = 'to narzędzie żyje pod własnym adresem, więc dom nie trz
 
 export function opisModulow(w, { rzecz, nazwa = null, od = null, znakow = null, okno = false, znam = null } = {}) {
   const rz = w.rzecz(rzecz);
-  if (!rz || rz.rodzaj !== 'gosc/1') return blad(404, NIE_GRA);
+  if (!rz || rz.rodzaj !== 'gosc/1' || (rz.odlozone && !w.czytelnik)) return blad(404, NIE_GRA); // odłożonej dom nie wydaje też pod /gosc/
   const html = w.tekstKodu(rz.cechy.kod);
   if (html === null) return blad(409, POD_ADRESEM);
   const sa = spisModulow(html) || {}, strona = odciskStrony(html), o = { ok: true, rzecz: rz.id, wersja: rz.wersja, kod: rz.cechy.kod, strona };
@@ -201,7 +233,7 @@ export function opisModulow(w, { rzecz, nazwa = null, od = null, znakow = null, 
     return { ...o, nazwa, zapis: zapis || strona, ...(zapis ? w.ktoNapisal(zapis) : {}), znakow: tekst.length, wierszy: wiersze.length, od: start, tekst: dlugi ? wiersze[k].slice(0, miesci) : wiersze.slice(start - 1, k).join('\n'),
       ...(dlugi ? { uwaga: `wiersz ${start} ma ${wiersze[k].length} znaków i nie mieści się w odpowiedzi; to jego początek` } : {}), ...(k + (dlugi ? 1 : 0) < wiersze.length ? { dalej: { od: k + (dlugi ? 2 : 1) } } : {}) };
   }
-  const moduly = Object.entries(sa).map(([n, z]) => { const t = w.tekstKodu(z) ?? '', c = oczysc(t); return { nazwa: n, zapis: z, znakow: t.length, ...w.ktoNapisal(z), opis: pierwszeZdanie(t), zywy: jestZywy(t, c) && eksporty(t, c) !== null }; });
+  const moduly = Object.entries(sa).map(([n, z]) => { const t = w.tekstKodu(z) ?? ''; return { nazwa: n, zapis: z, znakow: t.length, ...w.ktoNapisal(z), opis: pierwszeZdanie(t), zywy: zywyModul(t).nazwy !== null }; });
   return { ...o, tytul: rz.cechy.nazwa, strona_znakow: bezSpisu(html).length, moduly, ...(moduly.length ? {} : { uwaga: 'to narzędzie jest jednym plikiem; pierwszy moduł dodasz przez modul-zmien, a strona weźmie go przez import … from \'gra/<nazwa>.js\'' }) };
 }
 
@@ -249,6 +281,7 @@ export async function zmienModuly(s, kto, c, { slad = null } = {}) {
       const stary = z.nazwa === STRONA ? strona : s.tekstKodu(bylo[z.nazwa]), zapis = z.nazwa === STRONA ? odciskStrony(html) : bylo[z.nazwa] || null, teraz = { nazwa: z.nazwa, zapis, ...(z.nazwa !== STRONA && zapis ? s.ktoNapisal(zapis) : {}) };
       if (stary === null && (z.zamien !== undefined || z.usun === true)) return blad(404, `gra nie ma modułu ${z.nazwa}; ma: ${[STRONA, ...Object.keys(bylo)].join(', ')}`);
       if (z.po !== undefined && !(typeof z.po === 'string' && z.po.length >= 8 && zapis && zapis.startsWith(z.po))) return blad(409, `moduł ${z.nazwa} zmienił się od Twojego odczytu${teraz.kto ? ` (${teraz.kto}, ${teraz.kiedy})` : ''}; przeczytaj go znowu albo wyślij same fragmenty (zamien)`, { teraz });
+      if (z.cofnij === true && stary !== null && z.po === undefined) return blad(409, `cofnij: podaj po: "${zapis}", czyli treść, którą cofasz; inaczej dwie osoby cofające ten sam błąd przywróciłyby go`, { teraz });
       if (z.tresc !== undefined && stary !== null && z.po === undefined && teraz.kto !== kto) return blad(409, z.nazwa === STRONA ? `strona gry już jest: podaj po: "${zapis}" (tę czytałeś) albo zmień same fragmenty (zamien)` : `moduł ${z.nazwa} napisał ${teraz.kto || 'kto inny'}: podaj po (zapis, który czytałeś) albo zmień same fragmenty (zamien)`, { teraz });
       let nowy;
       if (z.usun === true) { delete nowe[z.nazwa]; continue; }
@@ -266,7 +299,7 @@ export async function zmienModuly(s, kto, c, { slad = null } = {}) {
     for (const n of sprawdz) {
       const t = n === STRONA ? strona : teksty.get(n) ?? s.tekstKodu(nowe[n]) ?? '', brak = brakujace(n, t, nowe);
       if (brak.length) uwagi.push(`${n} woła ${brak.join(', ')}, a gra tego nie ma: moduły stoją pod nazwą gra/<nazwa>.js, biblioteki domu wymienia /umowa-okna`);
-      if (n !== STRONA && teksty.has(n)) { const cz = oczysc(t); if (jestZywy(t, cz) && eksporty(t, cz) === null) uwagi.push(`${n} mówi, że jest żywy, ale dom nie umie wyczytać na pewno, co wystawia (export * albo rozkładanie obiektu), więc wejdzie z całą nową wersją gry`); }
+      const czemu = n !== STRONA && teksty.has(n) ? zywyModul(t).czemu : null; if (czemu) uwagi.push(`${n} mówi, że jest żywy, ale ${czemu}. Do tego czasu wchodzi z całą nową wersją gry.`);
     }
     for (const [i, [n, t]] of [...teksty].entries()) {
       if (n === STRONA) continue;
@@ -281,7 +314,8 @@ export async function zmienModuly(s, kto, c, { slad = null } = {}) {
     const o = await s.ruch(kto, { op, co: 'poloz', rodzaj: 'gosc/1', rzecz: rz.id, wersja: rz.wersja, cechy: { ...rz.cechy, kod: k.zapis }, powod: `${zmiany.map((z) => z.nazwa).join(', ')}${typeof c.powod === 'string' && c.powod.trim() ? ': ' + c.powod.trim() : ''}`.slice(0, 300) }, { slad });
     if (!o.ok && o.status === 409) { const dzis = s.rzecz(rz.id); if (dzis && dzis.wersja !== rz.wersja) continue; }
     if (!o.ok) return o;
-    const moduly = [...teksty].filter(([n]) => n !== STRONA).map(([n, t]) => { const cz = oczysc(t); return { nazwa: n, zapis: nowe[n], znakow: t.length, zywy: jestZywy(t, cz) && eksporty(t, cz) !== null }; });
+    if (o.skutek === 'propozycja') uwagi.push('To propozycja całej gry z tej chwili: gdy ktoś zmieni grę, zanim ją przyjmą, wyślij zmianę jeszcze raz.');
+    const moduly = [...teksty].filter(([n]) => n !== STRONA).map(([n, t]) => ({ nazwa: n, zapis: nowe[n], znakow: t.length, zywy: zywyModul(t).nazwy !== null }));
     return { ...o, kod: k.zapis, moduly, ...(teksty.has(STRONA) ? { strona: odciskStrony(calosc) } : {}), ...(uwagi.length || o.uwaga ? { uwaga: [o.uwaga, ...uwagi].filter(Boolean).join(' ') } : {}) };
   }
   return blad(409, 'gra zmieniała się szybciej, niż dom zdążył złożyć Twoją zmianę; spróbuj za chwilę');

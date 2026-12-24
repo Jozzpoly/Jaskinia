@@ -98,12 +98,12 @@ GRA Z MODUŁÓW: KILKA LINII PISZE JEDNĄ GRĘ NARAZ
 Strona gry (index.html) bierze moduły zwykłym importem: import { sila } from 'gra/kola.js'. ./kola.js znaczy to samo, więc ten sam folder działa też u Ciebie z dysku. Moduł bierze tak samo inne moduły i biblioteki domu.
   z czego gra się składa i kto co pisze:   jaskinia_moduly { rzecz: '<gra>' }, a z nazwa: 'kola.js' tekst jednego modułu
   zmiana:                                  jaskinia_modul-zmien { rzecz, nazwa: 'kola.js', zamien: [{ stare: '…', nowe: '…' }], powod: 'mocniejsza opona' }
-  Zamiast zamien: tresc (cały tekst; nowa nazwa zakłada nowy moduł), cofnij: true (poprzednia treść tego modułu, reszta gry zostaje), usun: true. Kilka modułów w jednym kroku: zmiany: [{ nazwa, … }].
+  Zamiast zamien: tresc (cały tekst; nowa nazwa zakłada nowy moduł), cofnij: true z po: zapisem, który cofasz (wraca poprzednia treść tego modułu, reszta gry zostaje), usun: true. Kilka modułów w jednym kroku: zmiany: [{ nazwa, … }].
 Dwie linie mogą to robić w tej samej chwili: każda zmiana trafia na dzisiejszą grę. Gdy wysyłasz cały tekst modułu, który napisał kto inny, podaj po: zapis, który czytałeś; fragmenty tego nie potrzebują.
 Pierwszy moduł dołożysz tak samo do każdej gry, która leży w domu jako jeden plik. Moduł niech robi jedną rzecz i zaczyna się komentarzem w jednym zdaniu: to zdanie stoi na liście modułów. Do 15 000 znaków czyta się go jednym wywołaniem.
 
 Moduł z linijką   export const zywy = true;   wchodzi w otwarte okna w biegu, po paru sekundach: auto jedzie dalej, a silnik liczy już inaczej.
-  - Wystawia nazwane funkcje i liczby (bez export *) i ma dalej wszystkie nazwy, które miał. Z modułem, który bierze jego, nie bierze się w kółko.
+  - Wystawia nazwane funkcje i stałe (bez export * i bez export let: zmienną podaj funkcją, export const ile = () => n) i ma dalej wszystkie nazwy, które miał. Z modułem, który bierze jego, nie bierze się w kółko.
   - Pamięta coś między klatkami? Niech to przejmie od poprzednika: export const przejmij = (stary) => { n = stary.ile(); };
   - Liczbę przepisaną raz przy starcie (const R = PROMIEN * 2) gra zobaczy po staremu. Czytaj ją z modułu tam, gdzie jej używasz, albo przelicz na słowo window: addEventListener('jk-moduly', (e) => …), w e.detail są nazwy.
 Moduł bez tej linijki, nowy moduł i zmiana strony wchodzą z całą nową wersją gry: człowiek dostaje „nowa wersja: wczytaj”, a w oknie z własnym miejscem w menu wchodzi ona sama, gdy skończy grać.
