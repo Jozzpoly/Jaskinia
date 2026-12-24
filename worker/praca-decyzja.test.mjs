@@ -249,3 +249,27 @@ test('duży świat: decyzja sprawdza jedną część, a po restarcie pokoju prac
   const odczyt = await api(agent, '/api/praca/' + s.id + '/mapa/127/42');
   assert.deepEqual([odczyt.wartosc, odczyt.w, odczyt.trwale, odczyt.warunki], ['droga', b.w, b.w, true]);
 });
+
+/* ---------- rozkaz najwyżej raz (odkrycie Astry, 24 XII 2026): pamięć o dostarczeniu stoi obok świata, więc cofnięcie jej nie rusza ---------- */
+const zasnij = (s) => { const o = dom.obiekt('praca:' + s.id); o.m.pokoj.zapisz(); o.zasnij(); }, stoi = (o) => [o.stan.zapas, o.stan.transporty.length];
+test('raz: spóźniona kopia nie wskrzesza rozkazu, który ręka cofnęła, także po uśpieniu pokoju; świadome ponowienie pod nowym znakiem działa', async () => {
+  const s = await scena(), rozkaz = { ...wyprawa, raz: 'wyprawa-t1-aaaa', czekaj_na_zapis: true };
+  const a = await s.zmien(rozkaz); assert.equal(a.ok, true, a.blad); assert.deepEqual(stoi(await s.czytaj()), [20, 1]);
+  const zgubiona = await s.zmien(rozkaz); assert.deepEqual([zgubiona.status, zgubiona.powtorzone, zgubiona.weszlo_w, 'cofniety' in zgubiona], [200, true, a.w, false], 'odpowiedź zginęła: ponowienie mówi, że rozkaz już wszedł, zamiast 409');
+  const c = await s.zmien({ cofnij: a.krok.nr }, '', reka); assert.equal(c.ok, true, c.blad); assert.deepEqual(stoi(await s.czytaj()), [30, 0]); zasnij(s);
+  const kopia = await s.zmien({ ...rozkaz, w: undefined, nazwa: 'inna nazwa' }); assert.deepEqual([kopia.status, kopia.powtorzone, kopia.cofniety], [200, true, true]); assert.deepEqual(stoi(await s.czytaj()), [30, 0], 'warunki są spełnione, a mimo to stary rozkaz nie rusza świata');
+  const swiadomie = await s.zmien({ ...wyprawa, raz: 'wyprawa-t1-bbbb' }); assert.equal(swiadomie.ok, true); assert.equal('powtorzone' in swiadomie, false); assert.deepEqual(stoi(await s.czytaj()), [20, 1]);
+});
+test('raz: dwie kopie naraz to jeden ruch; ten sam znak pod innym rozkazem to pomyłka; rozkaz przejęty po kimś jest dalej tym samym rozkazem; kopia świata ma własną pamięć', async () => {
+  const s = await scena(), d = { zmiany: [{ czesc: 'transporty', dodaj: { id: 't9', ilosc: 1 } }], raz: 'dostawa-0001' }, [a, b] = await Promise.all([s.zmien(d), s.zmien(d)]);
+  assert.deepEqual([a.powtorzone, b.powtorzone].filter(Boolean).length, 1); assert.equal((await s.czytaj()).stan.transporty.length, 1);
+  const inny = await s.zmien({ na: 5, raz: 'dostawa-0001' }, '/wiatr'); assert.deepEqual([inny.status, /już inny rozkaz/.test(inny.blad)], [409, true]); assert.equal((await s.czytaj()).stan.wiatr, 0);
+  const przejety = await s.zmien(d, '', reka); assert.deepEqual([przejety.powtorzone, przejety.od, (await s.czytaj()).stan.transporty.length], [true, 'agent-probny', 1], 'kto inny dokańcza cudze zlecenie: transport dalej jest jeden');
+  const drugi = await scena(); assert.equal('powtorzone' in await drugi.zmien(d), false, 'w innym świecie to osobny rozkaz'); for (const raz of ['krótki', 'ma spację tu', 7, '']) assert.equal((await s.zmien({ na: 6, raz }, '/wiatr')).status, 400, String(raz));
+});
+test('raz: także cofnięcie i rozkaz, który nic nie zmienił, dostarcza się raz; pokój pamięta trzysta ostatnich i nie puchnie; narzędzie MCP zna to pole', async () => {
+  const s = await scena(); await s.zmien({ na: 1 }, '/wiatr'); await s.zmien({ na: 2 }, '/wiatr'); const k = { cofnij: true, raz: 'cofnij-raz-1' }; assert.equal((await s.zmien(k)).ok, true); const drugi = await s.zmien(k); assert.deepEqual([drugi.powtorzone, (await s.czytaj()).stan.wiatr], [true, 1], 'ponowione cofnięcie nie zabiera następnego kroku');
+  const stoiJuz = await s.zmien({ na: true, raz: 'otworz-most-1' }, '/mosty/:m1/otwarty'); assert.ok(stoiJuz.nic); await s.zmien({ na: false }, '/mosty/:m1/otwarty', reka); zasnij(s); assert.equal((await s.zmien({ na: true, raz: 'otworz-most-1' }, '/mosty/:m1/otwarty')).powtorzone, true); assert.equal((await s.czytaj()).stan.mosty[0].otwarty, false, 'spóźnione „otwórz” nie otwiera mostu, który ktoś potem zamknął');
+  const m = dom.obiekt('praca:' + s.id).m.pokoj.m; m.razy = Object.fromEntries(Array.from({ length: 300 }, (_, i) => ['dawny-rozkaz-' + i, { z: 'z', w: 1 }])); await s.zmien({ na: 9, raz: 'najnowszy-1' }, '/wiatr'); const n = Object.keys(dom.obiekt('praca:' + s.id).m.pokoj.m.razy); assert.deepEqual([n.length, n[0], n.at(-1)], [300, 'dawny-rozkaz-1', 'najnowszy-1']);
+  const x = await s.mcp({ czesc: 'wiatr', na: 3, raz: 'przez-mcp-1' }), y = await s.mcp({ czesc: 'wiatr', na: 3, raz: 'przez-mcp-1' }); assert.deepEqual([x.ok, y.powtorzone], [true, true]);
+});
