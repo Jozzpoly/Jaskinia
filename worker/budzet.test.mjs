@@ -81,6 +81,7 @@ test('B3. suma doby: zapisuje się po żądaniu, które coś zapisało; samo czy
   teraz += 24 * 60 * 60 * 1000;
   assert.equal(b.dzis().dzien, '2026-11-18');
   assert.equal(b.dzis().zapisane, 0, 'nowa doba liczy od zera');
+  assert.deepEqual(b.opis().wczoraj, { dzien: '2026-11-17', czytane: JSON.parse(r.meta('budzet:2026-11-17')).czytane, zapisane: 8 }, 'a opis pamięta poprzednią');
   assert.equal(b.przekroczony(), false);
   assert.equal(new Budzet(r, sql.licznik, { limit: 'nie liczba' }).limit, null, 'zły limit znaczy: tylko licz');
 });
