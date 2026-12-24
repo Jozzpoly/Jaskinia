@@ -1,0 +1,84 @@
+// jk.podepnij (worker/klocki-podepnij.mjs): gra, która już jest, trzyma swoje liczby po swojemu, a scena w Jaskini jest ich odbiciem.
+// Stół (praca-zywa-stol.mjs) daje prawdziwą stronę Jaskini i prawdziwe wstawki; tu dochodzi kod podpięcia i klatki, które puszcza test.
+// Suwaki ze strony gry sprawdza ręka w przeglądarce: proby/okna/podpieta-gra.mjs. Uruchomienie: node --test worker/klocki-podepnij.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { jaskinia, chwila } from './praca-zywa-stol.mjs';
+import { SKRYPT_PODEPNIJ, plikJk, maPodepnij, DOM_JASKINI } from './klocki-podepnij.mjs';
+import { SKRYPT_OKNA, zKlockami } from './klocki-goscia.mjs';
+
+const OPIS = "{ skok: { nazwa: 'Skok', od: 0, do: 40 }, 'cialo.masa': { nazwa: 'Masa' }, biega: { nazwa: 'Biega' } }";
+// gra: obiekt ze swoimi liczbami i czymś, co zmienia sama; `podepnij` to jedyna linijka mostu
+async function gra(kodGry, podepnij, { st } = {}) {
+  const J = jaskinia(), w = J.okno('a', '', st), klatki = []; w.requestAnimationFrame = (f) => { klatki.push(f); }; w.document.title = 'Gra próbna — laboratorium'; w.document.body = {}; w.document.hidden = false; w.setInterval = () => 0;
+  vm.runInContext(SKRYPT_PODEPNIJ, w); vm.runInContext(kodGry, w); w.wynik = vm.runInContext(podepnij, w);
+  const daj = (m) => J.LIVE.get('a').daj({ jaskinia: 1, ...m }), klatka = async (ile = 1) => { for (let i = 0; i < ile; i++) { klatki.splice(0).forEach((f) => f()); } await J.spokoj(); };
+  return { J, w, daj, klatka, wstan: async () => { daj({ type: 'hi', v: 2 }); w.p = await w.wynik; await J.spokoj(); return w.p; }, p: () => [...J.ZYWE.values()][0], obiekt: () => JSON.parse(vm.runInContext('JSON.stringify(gra)', w)) };
+}
+const GRA = "var gra = { skok: 7, cialo: { masa: 80 }, biega: false, pozycja: [0, 1, 2] };";
+
+test('PP1. bez hi z Jaskini gra stoi sama i nic nie wysyła; po hi scena ma jej liczby, nazwy i zakresy', async () => {
+  const G = await gra(GRA, `jk.podepnij(() => gra, { nazwa: 'Postać', opis: ${OPIS} })`); await G.klatka(3); assert.equal(G.J.ZYWE.size, 0, 'cisza, dopóki Jaskinia się nie odezwie');
+  await G.wstan(); assert.deepEqual(JSON.parse(JSON.stringify(G.p().d.stan)), { skok: 7, cialo: { masa: 80 }, biega: false }, 'pozycja nie jest nastawą'); assert.equal(G.p().opis.skok.nazwa, 'Skok'); assert.equal(G.w.p.nazwa, 'Postać');
+});
+
+test('PP2. zmiana w scenie jest w grze od razu, a gra dowiaduje się, które liczby przeliczyć', async () => {
+  const G = await gra(GRA + 'var ruszone = [];', `jk.podepnij(() => gra, { opis: ${OPIS}, poZmianie: (k) => ruszone.push(...k) })`); await G.wstan();
+  G.w.zdarzenie('pointerdown'); G.w.p.zmien('Masa', (s) => { s.cialo.masa = 95; }); G.w.zdarzenie('pointerup'); await G.J.spokoj();
+  assert.equal(G.obiekt().cialo.masa, 95); assert.deepEqual(vm.runInContext('[...ruszone]', G.w).join(), 'cialo.masa');
+  await G.w.p.cofnij(); await G.J.spokoj(); assert.equal(G.obiekt().cialo.masa, 80, 'cofnięcie też wchodzi do gry');
+});
+
+test('PP3. „od nowa” z nowym obiektem: nowa postać dostaje jego nastawy, nie początkowe', async () => {
+  const G = await gra(GRA, `jk.podepnij(() => gra, { opis: ${OPIS} })`); await G.wstan(); G.w.zdarzenie('pointerdown'); G.w.p.zmien((s) => { s.skok = 20; }); G.w.zdarzenie('pointerup'); await G.klatka(2);
+  vm.runInContext('gra = { skok: 7, cialo: { masa: 80 }, biega: false };', G.w); await G.klatka(2); assert.equal(G.obiekt().skok, 20); assert.equal(G.w.p.stan.skok, 20);
+});
+
+test('PP4. „od nowa” w tym samym obiekcie, z klawisza: nastawy wracają do gry, scena nie traci ich po cichu', async () => {
+  const G = await gra(GRA, `jk.podepnij(() => gra, { opis: ${OPIS} })`); await G.wstan(); G.w.zdarzenie('pointerdown'); G.w.p.zmien((s) => { s.skok = 20; s.biega = true; }); G.w.zdarzenie('pointerup'); await G.klatka(2); await G.J.minelo(5000);
+  G.w.zdarzenie('keydown', { key: 'r', code: 'KeyR' }); vm.runInContext('gra.skok = 7; gra.biega = false;', G.w); await G.klatka(14); assert.equal(G.obiekt().skok, 20); assert.equal(G.obiekt().biega, true); assert.equal(G.w.p.stan.skok, 20);
+});
+
+test('PP5. kliknięcie w panel samej gry jest krokiem z nazwą i daje się cofnąć także w grze', async () => {
+  const G = await gra(GRA, `jk.podepnij(() => gra, { opis: ${OPIS} })`); await G.wstan(); await G.J.minelo(5000);
+  G.w.zdarzenie('pointerdown'); G.w.zdarzenie('pointerup'); vm.runInContext('gra.skok = 9;', G.w); await G.klatka(14); assert.equal(G.w.p.stan.skok, 9);
+  const k = await G.w.p.kroki(); await G.J.spokoj(); assert.match(JSON.stringify(k), /Skok/); await G.w.p.cofnij(); await G.J.spokoj(); await G.klatka(14); assert.equal(G.obiekt().skok, 7);
+});
+
+test('PP6. co gra zmienia bez przerwy, nie jest nastawą: schodzi ze sceny, a reszta zostaje', async () => {
+  const G = await gra('var gra = { skok: 7, licznik: 0 };', 'jk.podepnij(() => gra)'); await G.wstan(); assert.ok('licznik' in G.w.p.stan);
+  for (let i = 0; i < 8; i++) { vm.runInContext('gra.licznik += 3;', G.w); await G.klatka(12); } await G.J.minelo(100); await G.klatka(12);
+  assert.ok(!('licznik' in G.w.p.stan), JSON.stringify(G.w.p.stan)); assert.equal(G.w.p.stan.skok, 7); assert.equal((await G.w.p.kroki()).filter?.((x) => /licznik/i.test(JSON.stringify(x))).length || 0, 0, 'bez śmieci w krokach');
+});
+
+test('PP7. postaci jeszcze nie ma: podpięcie czeka i łapie ją, gdy powstanie; pole, którego nie ma, jest nazwane', async () => {
+  const G = await gra('let postac;', `jk.podepnij(() => { if (!postac) throw new Error('nie teraz'); return postac; }, { opis: { skok: { nazwa: 'Skok' }, skokk: { nazwa: 'Literówka' } } })`);
+  G.daj({ type: 'hi', v: 2 }); await chwila(3); assert.equal(G.J.ZYWE.size, 0); vm.runInContext('postac = { skok: 3 };', G.w); await new Promise((r) => setTimeout(r, 260)); G.w.p = await G.w.wynik; await G.J.spokoj();
+  assert.deepEqual(JSON.parse(JSON.stringify(G.w.p.stan)), { skok: 3 }); assert.match(G.w.bledy.join(' '), /skokk/);
+});
+
+test('PP8. gra zamrożona na jakiejś liczbie mówi o tym i nie udaje, że ją przyjęła', async () => {
+  const G = await gra("var gra = Object.freeze({ skok: 7 });", "jk.podepnij(() => gra, { opis: { skok: { nazwa: 'Skok' } } })"); await G.wstan(); G.w.zdarzenie('pointerdown'); G.w.p.zmien((s) => { s.skok = 12; }); G.w.zdarzenie('pointerup'); await G.J.spokoj(); await new Promise((r) => setTimeout(r, 15)); await G.J.spokoj();
+  assert.equal(G.w.p.stan.skok, 7, 'suwak wraca do prawdy'); assert.match(G.w.bledy.join(' '), /nie przyjmuje zmian/);
+});
+
+test('PP9. dom dokłada podpięcie tylko do gry, która o nie prosi, razem ze słowami okna i pracy', () => {
+  const z = zKlockami('<!doctype html><head></head><body><script>window.jk?.podepnij()</script>'), bez = zKlockami('<!doctype html><head></head><body><script>jk.praca({})</script>');
+  for (const id of ['jaskinia-okno', 'jaskinia-praca', 'jaskinia-podepnij']) assert.ok(z.includes(`id="${id}"`), id); assert.ok(!bez.includes('jaskinia-podepnij')); assert.ok(maPodepnij('jk.podepnij(x)') && !maPodepnij('jk.praca({})'));
+});
+
+// plik dla gry pod własnym adresem: co wychodzi z niej, dokąd i kiedy
+function strona({ nad = null, sama = false } = {}) {
+  const wyslane = [], parent = { postMessage: (m, dokad) => wyslane.push([dokad, m]) }, slucha = {}, w = { document: { currentScript: { src: DOM_JASKINI + '/jaskinia/jk.js', hasAttribute: () => false }, addEventListener() {}, title: 'Gra' }, location: { ancestorOrigins: nad ? [nad] : undefined }, URL, setTimeout, clearTimeout, structuredClone, addEventListener: (n, f) => (slucha[n] ||= []).push(f), getSelection: () => null };
+  w.window = w; w.parent = sama ? w : parent; vm.createContext(w); vm.runInContext(plikJk(SKRYPT_OKNA), w); return { w, wyslane, daj: (origin, data) => (slucha.message || []).forEach((f) => f({ source: parent, origin, data })) };
+}
+test('PP10. poza Jaskinią plik milczy: gra sama i gra w cudzej ramce mają tylko podepnij, które nic nie robi', async () => {
+  for (const o of [{ sama: true }, { nad: 'https://obca.example' }]) { const s = strona(o); assert.deepEqual(Object.keys(s.w.jk).sort(), ['podepnij', 'poza']); assert.equal(await s.w.jk.podepnij({}), null); assert.equal(s.wyslane.length, 0); }
+});
+test('PP11. w Jaskini słowa idą tylko pod jej adres i tylko stamtąd są słuchane; dom próbny i podgląd też są Jaskinią', async () => {
+  for (const [nad, dokad] of [[DOM_JASKINI, DOM_JASKINI], ['http://127.0.0.1:8962', 'http://127.0.0.1:8962'], ['https://abc123-jaskinia.jozzpoly.workers.dev', 'https://abc123-jaskinia.jozzpoly.workers.dev'], [null, DOM_JASKINI]]) {
+    const s = strona({ nad }); assert.equal(typeof s.w.jk.praca, 'function'); s.w.jk.mow('state', { text: 'x' }); assert.deepEqual(s.wyslane.map((x) => x[0]), [dokad]);
+    let slyszal = 0; s.w.jk.na('look', () => { slyszal++; }); s.daj('https://obca.example', { jaskinia: 1, type: 'look' }); assert.equal(slyszal, 0); s.daj(dokad, { jaskinia: 1, type: 'look' }); assert.equal(slyszal, 1);
+  }
+});

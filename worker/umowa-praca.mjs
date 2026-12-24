@@ -75,9 +75,21 @@ Więcej:
   jk.na("kontekst", k => …)    rozmiar, język, telefon, zaznaczony projekt
 Sieci i localStorage nie ma. Biblioteki 3D i fizykę podaje dom.
 
+GRA, KTÓRA JUŻ JEST: JEDNA LINIJKA (jk.podepnij, od 24 XII 2026)
+Gra zostaje tam, gdzie stoi, i trzyma swoje liczby po swojemu. Mostu nie pisz: suwaki Jaskini, kroki, Ctrl+Z, pamięć, link, drugie okno i ręka agenta przychodzą same, a poza Jaskinią nic się w niej nie zmienia.
+  <script src="https://jaskinia.jozzpoly.workers.dev/jaskinia/jk.js"></script>     w jej stronie, przed skryptami gry (gra w jednym pliku, która leży w domu, tej linijki nie potrzebuje)
+  window.jk?.podepnij()                      gra ma na stronie suwaki, przełączniki, barwy albo listy: wchodzą wszystkie, z nazwami i zakresami; jk.podepnij('#panel'): tylko te z jednego miejsca
+  window.jk?.podepnij(() => postac, {        gra ma liczby w kodzie: podaj funkcję, która oddaje ich obiekt (może go jeszcze nie być, a po „od nowa” może być nowy)
+    nazwa: "Postać", format: "postac/1",
+    opis: { jumpSpeed: { nazwa: "Skok", od: 0, do: 40, jedn: "m/s" }, "cialo.masa": { nazwa: "Masa", od: 1, do: 2000, jedn: "kg" } }
+  })
+  Niekonieczne: poZmianie: (pola) => …  gdy po zmianie trzeba coś zbudować od nowa; sygnaly: () => ({ "prędkość m/s": v })  liczby na żywo; odNowa: () => …  porównywane okna ruszają razem.
+  Bez opisu wchodzą wszystkie proste pola obiektu, a te, które gra zmienia sama, po chwili schodzą. Pole strony z data-jk-pomin zostaje w grze.
+  Obietnica oddaje pracę, tę samą co jk.praca (p.tu, p.naObecnych, p.drugieOkno…), a poza Jaskinią null.
+
 Jak je położyć: dwa żądania z kluczem (/co-tu-jest, punkt 5d). Najpierw kod, potem rzecz:
   {"op": "<własny>", "co": "poloz", "rodzaj": "gosc/1", "cechy": {"nazwa": "Latarnia", "opis": "Jedno zdanie, co to robi", "kod": "<zapis>", "umowa": "okno/3",
    "okno": {"nazwa": "Latarnia", "opis": "Jedno zdanie", "grupa": "tworz", "znak": "M8 2v3 M4 6h8l-1 7H5z"}}}   (znak: ścieżka SVG kreską, 16×16)
-Okno na cudze sceny dostaje jeszcze cechę "czyta": ["<format>"]. Gra pod własnym adresem: "adres" zamiast "kod", format i czyta, a słowa pracy mówi sama (wzór: src/jaskinia-scene.ts w JV-Box3D-Web-experiment).
+Okno na cudze sceny dostaje jeszcze cechę "czyta": ["<format>"]. Gra pod własnym adresem: "adres" zamiast "kod" i jedna linijka w jej stronie, zaraz niżej.
 Okno stoi potem w „Co ma tu być?” obok wbudowanych. Nowa wersja to ten sam ruch na tej samej rzeczy (rzecz, wersja) z nowym kodem.
 `.split('\n');

@@ -457,7 +457,7 @@ export function coTuJest(s, opcje = {}) {
     '  Wszystkie pokrętła z wartościami i sposobem zmiany: /ustawienia. Zmiana wartości to zwykły ruch poloz; odłożenie wartości wraca do odziedziczonej, cofnij do poprzedniej.',
     '  Zestaw działa wszędzie, gdzie jest włączony, więc jego zmiana i odłożenie podlegają także prawu tych zasięgów: kto w którymś może tylko proponować, ten zmianę zestawu też tylko proponuje.',
     '  Zasięgiem wartości jest rzecz, którą się stroi (obszar, widok, okno, uczestnik, profil), nigdy inne ustawienie.',
-    '  Gość, który żyje pod własnym adresem (np. gra): zamiast "kod" podaj "adres":"https://…".',
+    '  Gość, który żyje pod własnym adresem (np. gra): zamiast "kod" podaj "adres":"https://…". Suwaki, kroki i link daje mu jedna linijka w jego stronie: /umowa-okna, część GRA, KTÓRA JUŻ JEST.',
     '',
     'e) Propozycje: {"op":"…","co":"przyjmij","propozycja":"<id>"} albo {"op":"…","co":"odrzuc","propozycja":"<id>","powod":"…"}. Kto może: punkt 4.',
     '  Czekające propozycje: /rzeczy?rodzaj=propozycja/1&gdzie.stan=czeka',

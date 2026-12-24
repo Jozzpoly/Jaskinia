@@ -21,6 +21,7 @@
 
 import { WSTAWKA_PANELI, maPanele } from './klocki-panele.mjs';
 import { WSTAWKA_PRACY, maPrace } from './klocki-praca.mjs';
+import { WSTAWKA_PODEPNIJ, maPodepnij } from './klocki-podepnij.mjs';
 import { mapaBibliotek, bibliotekiDla } from './biblioteki.mjs';
 import { zModulami, odciskStrony, wGlowe } from './moduly.mjs';
 
@@ -165,7 +166,7 @@ export const maKroj = (html) => maJk(html) || /--jk-kroj\b/.test(html);
 // działały z kursorem w oknie; zaznaczony tekst (poza polem do pisania) idzie jako „zaznaczenie” z prostokątem, żeby guzik
 // „Powiedz agentom” i Ctrl+. widziały fragment w oknie tak jak na stronie (Opus czatu, 17 XII). Idzie tylko do kodu, który
 // mówi jk.pytaj / jk.mow / jk.na; reszta narzędzi nie dostaje ani bajtu więcej.
-const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,znak=Math.random().toString(36).slice(2,7)+"-",cz={},sl={},ost={};' // znak: odpowiedź spóźniona o jedną wersję narzędzia nie trafi w pytanie nowej
+export const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,znak=Math.random().toString(36).slice(2,7)+"-",cz={},sl={},ost={};' // znak: odpowiedź spóźniona o jedną wersję narzędzia nie trafi w pytanie nowej
   + 'function mow(t,d){var m={jaskinia:1,type:t};if(d)for(var k in d)if(k!=="jaskinia"&&k!=="type")m[k]=d[k];parent.postMessage(m,"*");}'
   + 'function pytaj(t,d,ms){return new Promise(function(ok,zle){var id="jk"+znak+(++n);cz[id]=[ok,zle];var m={};if(d)for(var k in d)m[k]=d[k];m.id=id;mow(t,m);'
   + 'if(ms||!(t==="menu"||t==="ask"||t==="notatka"||t==="wgraj"))setTimeout(function(){if(cz[id]){delete cz[id];zle(new Error("skorupa nie odpowiedziała na "+t));}},ms||20000);});}'
@@ -205,6 +206,6 @@ export const maOkno = (html) => /\bjk\.(pytaj|mow|na|praca|plik|wgraj)\(/.test(h
 export function zKlockami(html, moduly = null, bez = []) {
   if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
   const calosc = moduly ? html + '\n' + Object.values(moduly).map((m) => m.tekst).join('\n') : html, gra = moduly ? zModulami(html, moduly, bibliotekiDla(calosc), odciskStrony(html), bez) : null;
-  const wstawka = (gra ? gra.wstawka : mapaBibliotek(html)) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(calosc) ? WSTAWKA_PANELI : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maKroj(calosc) ? WSTAWKA_KROJOW : '') + (maOkno(calosc) ? WSTAWKA_OKNA : '') + (maPrace(calosc) ? WSTAWKA_PRACY : '');
+  const wstawka = (gra ? gra.wstawka : mapaBibliotek(html)) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(calosc) ? WSTAWKA_PANELI : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maKroj(calosc) ? WSTAWKA_KROJOW : '') + (maOkno(calosc) || maPodepnij(calosc) ? WSTAWKA_OKNA : '') + (maPrace(calosc) || maPodepnij(calosc) ? WSTAWKA_PRACY : '') + (maPodepnij(calosc) ? WSTAWKA_PODEPNIJ : '');
   return wGlowe(gra ? gra.html : html, wstawka);
 }
