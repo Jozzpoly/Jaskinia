@@ -43,10 +43,24 @@ try {
   await A.js(`void focusWin(${JSON.stringify(r[4])})`).catch(() => {}); await A.klik(await A.js(`(() => { const b = document.querySelector('.win[data-id="${r[4]}"] .b-more').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`)); await pauza(500); await A.zrzut('s4-menu');
   const poz = await A.js(`(() => { const e = [...document.querySelectorAll('.jk-menu .mi')].find(b => b.textContent.includes(${JSON.stringify(NL)}) && !/Zmień/.test(b.textContent)); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.x + 30, r.y + r.height / 2]; })()`); if (poz) await A.klik(poz);
   const t4 = await az(async () => (await stan(A, lista)).punkty.length === 3, 8000); await A.zrzut('s4-dwa-okna'); spr('S4. „Otwórz to samo w…” daje tę samą scenę w innym narzędziu, obok pierwszego', !!poz && t4 !== null, [poz, await stan(A, lista)]);
+  const przedPrzesunieciem = x(await stan(A, lista), 'b');
   const rl = await ramka(A, lista), g5 = JSON.parse(await A.wRamce('/gosc/' + lista.kod, `(() => { const r = document.querySelector('[data-id="b"]').getBoundingClientRect(); return JSON.stringify([r.x + r.width / 2, r.y + r.height / 2]); })()`)); await A.klik([rl[0] + g5[0], rl[1] + g5[1]]); const t5 = await az(async () => x(await stan(A), 'b') === 0.5 && x(await stan(T), 'b') === 0.5); spr('S5. zmiana w liście rusza mapę obok i mapę na telefonie', t5 !== null, [x(await stan(A), 'b'), x(await stan(T), 'b')]);
   await A.js(`(() => { const w = document.querySelector('.win[data-id="${r[4]}"]'), b = [...w.querySelectorAll('.whead button')].find(b => /^Zamknij/.test(b.title || b.getAttribute('aria-label') || '')); if (b) b.click(); return !!b; })()`); await pauza(1200); const bezMapy = !(await ramka(A, mapa)); await api('/api/praca/' + praca.rzecz + '/punkty/:a/nazwa', { na: 'Alfa z domu', nazwa: 'nowe imię' });
   spr('S6. pierwsze narzędzie zamknięte: drugie i agent dalej czytają i zmieniają tę samą scenę', bezMapy && (await az(async () => (await stan(A, lista)).punkty.some((q) => q.nazwa === 'Alfa z domu'))) !== null, [bezMapy, await stan(A, lista)]);
   const d = await api('/api/praca/' + praca.rzecz); spr('S7. a dom pamięta, co znaczą części, choć narzędzie, które to powiedziało, jest zamknięte', /W poziomie/.test(JSON.stringify(d.opis_czesci)) && /Imię punktu/.test(JSON.stringify(d.opis_czesci)), d.opis_czesci);
+  const nazwa = 'Dopisek po zamknięciu mapy';
+  const dopisz = (gdzieB) => api('/api/praca/' + praca.rzecz, {
+    nazwa: 'Dopisuję na podstawie położenia drugiego punktu',
+    jesli: [{ czesc: 'punkty/:b/x', jest: gdzieB }], czekaj_na_zapis: true,
+    zmiany: [{ czesc: 'punkty/:a/nazwa', na: nazwa }],
+  });
+  const a1 = await dopisz(przedPrzesunieciem);
+  spr('S8. stara podstawa blokuje zmianę innego punktu po zamknięciu mapy',
+    !a1.ok && a1.czesc === 'punkty/:b/x' && (await stan(A, lista)).punkty.some(q => q.nazwa === 'Alfa z domu'), a1);
+  const a2 = await dopisz(x(await stan(A, lista), 'b'));
+  const zgodne = await Promise.all(K.map(X => az(async () => (await stan(X, X === A ? lista : mapa)).punkty.some(q => q.nazwa === nazwa))));
+  spr('S9. przy poprawnej podstawie trzy ekrany zgadzają się i jest zapis w pokoju',
+    a2.ok && a2.trwale >= a2.w && zgodne.every(t => t !== null), a2);
   await Promise.all(K.map((X, i) => X.zrzut('s9-' + ['komputer', 'telefon', 'gosc'][i])));
 } catch (e) { spr('próba doszła do końca', false, e.message + ' ' + (e.stack || '').split('\n')[1]); await Promise.all(K.map((X, i) => X.zrzut('blad-' + i).catch(() => {}))); }
 spr('Z. bez błędów strony', K.every((X) => !X.bledy.length), K.map((X) => X.bledy.slice(0, 2)));

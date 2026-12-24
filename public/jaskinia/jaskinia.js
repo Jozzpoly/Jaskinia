@@ -15581,10 +15581,11 @@ const GOSC_ROLE = [['tlo', '--ground-2'], ['plyta', '--plate'], ['tekst', '--ink
 function guestLook(e = null) {
   const de = document.documentElement, cs = getComputedStyle(de), kolory = {};
   for (const [rola, token] of GOSC_ROLE) { const v = cs.getPropertyValue(token).trim(); if (v) kolory[rola] = v; }
+  kolory.pod = e && czyjBok(e.id) ? 'transparent' : kolory.tlo; // what the content stands on: a panel over a picture lets it through
   const ciemny = de.dataset.theme ? de.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const rodzina = getComputedStyle(document.body).fontFamily;
   const ruch = ruchMniej() ? 0 : 1;
-  return { type: 'look', v: 2, ciemny, kolory, ruch, ...(e ? { szklo: !!czyjBok(e.id) } : {}), ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) }; // szklo: this window is a panel over a picture, so its ground is see-through
+  return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) };
 }
 function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook(e)); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => lookToGuests());
