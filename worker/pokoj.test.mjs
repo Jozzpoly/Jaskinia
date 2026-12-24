@@ -270,3 +270,26 @@ test('PK27. mieszkaniec chodzi cały wieczór, a historia zostaje budującym: po
   const B = okno('jozz', id); await B.wszedl(); await Promise.all([...Array(40)].map(async (_, i) => { (i % 2 ? A : B).zmien((s) => { s.kolumny[i + ',0'] = 'p' + i; }, { nazwa: 'moje ' + i }); if (i % 4 === 0) await cel(i); else await api('agent', '/api/praca/' + id, { nazwa: 'drzewo b' + i, zmiany: [{ czesc: 'drzewa', dodaj: { id: 'b' + i, x: i } }] }); }));
   await az(async () => { const d = await praca(), k = (l) => JSON.stringify(l.slice(-60).map((x) => [x.nr, x.nazwa])); return !A.u.czeka && !B.u.czeka && k(A.u.kroki) === k(d.kroki) && k(B.u.kroki) === k(d.kroki); }, 'te same kroki w domu i na obu urządzeniach', 8000); assert.equal(A.u.kroki.length, B.u.kroki.length); for (const x of [A, B]) x.wyjdz();
 });
+
+// Obiekt, na który czeka setTimeout, nie zasypia, a za każdą sekundę na nogach płaci pula całego konta (24 XII 2026: wyspa zostawiona w karcie zjadała 85% doby)
+test('PK28. sam zegar świata nie trzyma pokoju na nogach: tyknięcie po ciszy zapisuje się od razu i nic nie czeka; gęsty strumień i ręka czekają jak dawniej', async () => {
+  const { rzecz: id } = await nowa(), A = okno('jozz', id), B = okno('jozz', id); await A.wszedl(); await B.wszedl(); const r = pokoj(id).m.pokoj; // eslint-disable-line
+  await az(() => !r.zegar && !r.brudnyOd, 'pokój ma spokój'); const teraz0 = r.teraz; let doprzodu = 0, zapisow = 0; r.teraz = () => teraz0() + doprzodu; const zapisz = r.zapisz.bind(r); r.zapisz = () => { if (r.brudnyOd) zapisow++; zapisz(); };
+  const tyk = async (x) => { A.zmien((s) => { s.czas = x; }, { samo: true, rola: 'gra', nazwa: null }); await az(() => B.u.stan.czas === x && !A.u.wDrodze, 'tyknięcie ' + x + ' dochodzi do drugiego okna'); };
+  for (let i = 1; i <= 3; i++) { doprzodu += 60000; await tyk(i); assert.equal(r.zegar, null, 'po tyknięciu nic nie czeka'); assert.equal(r.brudnyOd, 0); assert.equal(zapisow, i, 'każde rzadkie tyknięcie to jeden zapis'); }
+  assert.equal(A.u.czeka, 0, 'okno wie, że doszło'); assert.equal(r.trwale, r.p.w);
+  // gęsto: następne tyknięcia nie piszą co chwilę, ale nic nie zostaje w pamięci bez zegara
+  doprzodu += 1000; await tyk(10); assert.ok(r.zegar, 'niezapisane czeka na zegar'); assert.equal(zapisow, 3); doprzodu += 1000; await tyk(11); assert.equal(zapisow, 3); doprzodu += 12000; const z = r.zegar; await tyk(12); assert.equal(r.zegar, z, 'jeden zegar na całą partię');
+  // ręka przestawia go na swoją chwilę
+  A.zmien((s) => { s.drzewa[0].x = 5; }); await az(() => zapisow === 4, 'ruch ręki zapisany po chwili ciszy', 6000); assert.equal(r.zegar, null); assert.equal(r.trwale, r.p.w);
+  for (const x of [A, B]) x.wyjdz();
+});
+
+test('PK29. gdzie kto stoi, idzie w świat tylko wtedy, gdy się zmienia: postać, która stoi, milczy, a kto właśnie wszedł, od razu wie, gdzie ona stoi', async () => {
+  const { rzecz: id } = await nowa(), A = okno('jozz', id), B = okno('jozz', id); await A.wszedl(); await B.wszedl(); await az(() => A.obecni.length === 2 && B.obecni.length === 2, 'widzą się');
+  for (let i = 0; i < 20; i++) { A.l.gdzie({ o: 'okno1', x: { p: [1, 2] } }); A.l.gdzie({ o: 'okno2', x: { p: [7, 7] } }); await pauza(10); } await az(() => B.gdzie.length === 2, 'każde okno raz'); await pauza(60); assert.equal(B.gdzie.length, 2, 'dwadzieścia razy to samo to jedno słowo');
+  A.l.gdzie({ o: 'okno1', x: { p: [1, 3] } }); await az(() => B.gdzie.length === 3 && B.gdzie[2].x.p[1] === 3, 'krok dochodzi od razu');
+  const C = okno('gosc', id); await C.wszedl(); await az(() => C.gdzie.length === 2, 'nowy widzi obu, choć nikt się nie ruszył'); assert.deepEqual(C.gdzie.map((d) => [d.o, d.x.p]).sort(), [['okno1', [1, 3]], ['okno2', [7, 7]]]);
+  A.l.gdzie({ o: 'okno1', x: null }); await az(() => C.gdzie.length === 3 && C.gdzie[2].x === null, 'zniknięcie dochodzi'); A.l.gdzie({ o: 'okno1', x: { p: [1, 3] } }); await az(() => C.gdzie.length === 4, 'i powrót w to samo miejsce też');
+  for (const x of [A, B, C]) x.wyjdz();
+});
