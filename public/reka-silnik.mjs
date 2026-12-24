@@ -610,9 +610,12 @@ export class Reka {
     return ciala.filter((c) => !c.ids.some((i) => niesione.has(i)));
   }
   _przyciag(g, z, r, boki, rowne = false) {
-    g.linie = []; if (!(this.u.przyciaganie > 0) || z.ctrl || !r) return null; // Ctrl w trakcie ruchu: bez przyciągania
+    g.linie = []; g.odstepy = []; if (!(this.u.przyciaganie > 0) || z.ctrl || (z.alt && !rowne) || !r) return null; // Ctrl albo Alt w trakcie ruchu: bez przyciągania
     const k = this.kam.k, inne = [...this.rzeczy.values()].filter((x) => !g.niesione.has(x.id)).map((x) => g.przed.get(x.id));
     const w = przyciagnij(r, inne, { tol: this.u.przyciaganie / k, odstep: this.u.odstepPrzyciagania, zasieg: 420 / k, obok: 60 / k, boki, rowne }); g.linie = w.linie;
+    // równe odstępy trzech w rzędzie (twarz podaje rachunek): biorą oś, na której krawędzie nie mają nic bliższego
+    const e = !rowne && this.u.rowneOdstepy ? this.u.rowneOdstepy(r, inne, { tol: this.u.przyciaganie / k }) : null;
+    if (e) for (const os of ['x', 'y']) { const d = e['d' + os]; if (d == null || (g.linie.some((l) => l.os === os) && Math.abs(w['d' + os]) <= Math.abs(d) + 0.5)) continue; w['d' + os] = d; g.linie = g.linie.filter((l) => l.os !== os); g.odstepy.push(...e.odstepy.filter((o) => o.os === os)); }
     return w;
   }
   _przesunNiesione(dx, dy) {
