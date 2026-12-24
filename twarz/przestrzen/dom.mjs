@@ -179,7 +179,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (!kam && okno.w) dopasujKamere();
     reka.naAkt(poAkcieReki);
     // nowy łącznik nie wie, że wskaźnik już jest nad sceną (pointerenter nie przyjdzie): fokus w scenie daje mu klawisze
-    if (nad && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) scena.focus({ preventScroll: true });
+    if (nad && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.closest?.('.prz-uk')) scena.focus({ preventScroll: true }); // fokus w pasie układów zostaje: klawisze chodzą tam po obrazkach
     odlacz = podepnijReke(scena, reka, { naZmiane: () => { rekaWRuchu(); popros(); }, naDwuklik: () => {}, chwyt: chwytRodziny, klawiatura });
   }
   // „okno w ręku” (jak Ściana): każdy gest silnika trzyma okno, powłoka nie przebudowuje go do końca gestu,
@@ -360,14 +360,14 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     return true;
   }
   // Bierze układ: to jeden krok cofania. `znak` {id, nazwa} mówi, który to z listy; null = roboczy bez imienia.
-  function wezUklad(m, znak, etykieta) {
+  function wezUklad(m, znak, etykieta, { patrzTak = false } = {}) { // patrzTak: kamera i lupa zostają (kopia tego, co widać)
     if (mGest || (reka && reka.gest)) return false;
     const skad = podglad ? podglad.t : tAnim ? tAnim.do : t, przed = hist.get(krok); if (przed) przed.t = skad;
     if (podglad) { regula = podglad.regula; podglad = null; root.classList.remove('podglad'); }
     const { uklad: _stary, ...R } = kopia(m.regula) || { v: 1 }, doT = ok(m.t) ? m.t : 1;
-    lupa = { k: 1, x: 0, y: 0 }; kamAnim = null;
+    const kam = { ...reka.kam }; if (!patrzTak) lupa = { k: 1, x: 0, y: 0 }; kamAnim = null;
     przywroc({ miejsca: m.miejsca || {}, grupy: m.grupy || [], regula: znak ? { ...R, uklad: znak } : R });
-    kameraUkladu(); naStan(doT); zapiszKamere();
+    if (patrzTak) reka.kam = kam; else kameraUkladu(); naStan(doT); zapiszKamere();
     krok = Math.max(krok, ...hist.keys()) + 1; hist.set(krok, { ...migawka(), t: doT });
     P.krok(etykieta, krok); P.zapiszOko({ t: doT }); rysujPasek();
     return true;

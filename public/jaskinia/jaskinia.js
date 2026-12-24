@@ -20094,8 +20094,9 @@ function przZapisStart(mod) {
   };
   przZapis = (async () => {
     if (!hasMiejsce()) return zrob('bez-domu', false, true);
-    const [ja, spis] = await Promise.all([askDoor(), czytaj('spis?rodzaj=widok/1').catch(() => null)]);
-    const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start') : null;
+    const [ja, spis] = await Promise.all([askDoor(), czytaj('spis?rodzaj=widok/1&gdzie.nazwa=Start&ile=20').catch(() => null)]);
+    // his own arrangements lie beside it as the same kind of thing (uklad.z = Start's id); one of them may be called „Start” too
+    const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start' && !(x.cechy.uklad && x.cechy.uklad.z)) : null;
     if (!w) return zrob('bez-domu', false, true);
     const wynik = await zrob(w.id, !!ja, false);
     const z = wynik.z;

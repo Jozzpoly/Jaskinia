@@ -157,7 +157,7 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   }
   function nowy() {
     podejrzyj(null, 0); const m = teraz(), b = biezacy(), id = nowyKlucz(), nazwa = wolna(t_('Mój układ')); zachowaj(b, m);
-    wez({ ...m, t: m.t }, { id, nazwa }, t_('nowy układ: {0}', nazwa)); zapisz({ id, nazwa, migawka: m, punkt: { ...m, kiedy: new Date().toISOString() }, wzor: null }); edytuje = id; rysuj();
+    wez(m, { id, nazwa }, t_('nowy układ: {0}', nazwa), { patrzTak: true }); zapisz({ id, nazwa, migawka: m, punkt: { ...m, kiedy: new Date().toISOString() }, wzor: null }); edytuje = id; rysuj();
     powiedz(t_('Nowy układ z tego, co widać. Psuj śmiało: „{0}” czeka obok.', b.nazwa));
   }
   const poWyborze = (tx) => { clearTimeout(timer); powiedz(tx); cisza ||= {}; rysuj(); }; // `cisza`: po kliknięciu karty przesuwają się pod stojącą ręką; podgląd rusza dopiero z jej ruchem
@@ -198,13 +198,14 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   }
   let kluczOst = '';
   function rysuj() {
-    if (!otwarty()) return; const z = znak(), L = uklady.lista, naSc = rzad.scrollLeft; obrazki.clear();
+    if (!otwarty()) return; const z = znak(), L = uklady.lista, naSc = rzad.scrollLeft, f = document.activeElement, fk = !edytuje && f && rzad.contains(f) && f.closest('.prz-uk-c') ? f.closest('.prz-uk-c').dataset.uklad ?? '+' : null; obrazki.clear();
     const swoje = [...(z && L.some((u) => u.id === z.id) ? [] : [{ id: (z && z.id) || '', nazwa: (z && z.nazwa) || t_('Mój Start'), wid: true }]), ...L];
     const grupa = (n, ...k) => h('div', { class: 'prz-uk-g' }, h('span', { class: 'prz-uk-h', text: n }), h('div', { class: 'prz-uk-k' }, ...k));
     rzad.replaceChildren(grupa(uklady.wDomu ? t_('Twoje układy') : t_('Twoje układy, w tej przeglądarce'), ...swoje.map((u) => karta({ id: u.id, nazwa: z && z.id === u.id ? z.nazwa : u.nazwa, on: !!u.wid || (!!z && z.id === u.id), m: u.wid || (z && z.id === u.id) ? teraz : u.migawka, u, opis: u.wid || (z && z.id === u.id) ? t_('To jest układ, który teraz widać.') : t_('„{0}”, taki, jaki go zostawiłeś.', u.nazwa), act: () => (u.wid ? podejrzyj(null) : wezUklad(u)) })),
       h('div', { class: 'prz-uk-c nowy' }, h('button', { class: 'prz-uk-b', type: 'button', title: t_('Kopia tego, co widać, do psucia'), onclick: nowy }, h('span', { class: 'prz-uk-p', text: '+' }), h('span', { class: 'prz-uk-n', text: t_('Nowy układ') })))),
       grupa(t_('Gotowe wzory'), ...WZORY.map(([k, n, o]) => karta({ id: 'wzor:' + k, nazwa: t_(n), opis: t_(n) + ': ' + t_(o) + '. ' + t_('Klik robi z niego nowy układ.'), m: () => zWzoru(k), wzor: true, act: () => wezWzor(k) }))));
     zdanie.textContent = blad || (czyta && !uklady.wczytane ? t_('Pytam dom o Twoje układy…') : ZACHETA()); rzad.scrollLeft = naSc; kluczOst = ''; rysujObrazki();
+    if (fk !== null) { const e = [...rzad.querySelectorAll('.prz-uk-c')].find((x) => (x.dataset.uklad ?? '+') === fk) || rzad.querySelector('.prz-uk-c.on'); if (e) e.querySelector('.prz-uk-b').focus({ preventScroll: true }); }
   }
   function rysujObrazki() { requestAnimationFrame(() => { if (!otwarty()) return; for (const [el, f] of obrazki) if (el.isConnected) f(); }); }
   // to, co widać, zmieniło się pod ręką: obrazek bieżącego i wzorów idzie za tym
@@ -216,7 +217,9 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
     uklady.wczytaj().then(() => { blad = null; }, (e) => { blad = t_('Dom nie oddał Twoich układów ({0}). Wzory działają.', String((e && e.message) || e)); }).then(() => { czyta = false; if (!edytuje) { rysuj(); pokazTeraz(); } });
   }
   function zamknij() { clearTimeout(timer); podejrzyj(null); const bylFokus = pas.contains(document.activeElement); pas.hidden = true; naWysokosc(0); edytuje = null; obrazki.clear(); guzik.setAttribute('aria-expanded', 'false'); if (bylFokus && poPodgladzie) poPodgladzie(); }
-  pas.addEventListener('pointerleave', () => { cisza = null; clearTimeout(timer); timer = setTimeout(() => { podejrzyj(null); if (otwarty() && !blad) zdanie.textContent = ZACHETA(); }, 70); });
+  const zgasPodglad = () => { clearTimeout(timer); timer = setTimeout(() => { podejrzyj(null); if (otwarty() && !blad) zdanie.textContent = ZACHETA(); }, 70); };
+  pas.addEventListener('pointerleave', () => { cisza = null; zgasPodglad(); });
+  pas.addEventListener('focusout', (e) => { if (e.relatedTarget && !pas.contains(e.relatedTarget) && !pas.matches(':hover')) zgasPodglad(); });
   pas.addEventListener('pointermove', (e) => { if (!cisza) return; if (!('x' in cisza)) { cisza = { x: e.clientX, y: e.clientY }; return; } if (Math.hypot(e.clientX - cisza.x, e.clientY - cisza.y) < 6) return; cisza = null; const b = e.pointerType === 'mouse' && e.target.closest('.prz-uk-b'); if (b && b.wejdz) b.wejdz(); });
   pas.addEventListener('wheel', (e) => { if (rzad.scrollWidth > rzad.clientWidth + 2) { e.preventDefault(); rzad.scrollLeft += e.deltaY || e.deltaX; } }, { passive: false });
   pas.addEventListener('keydown', (e) => {
