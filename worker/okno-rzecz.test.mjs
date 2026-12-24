@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 
 const src52d = readFileSync(new URL('../twarz/jaskinia/52d-okno-rzecz.js', import.meta.url), 'utf8');
 
-const src52f = readFileSync(new URL('../twarz/jaskinia/52f-zywa-praca.js', import.meta.url), 'utf8'), kodCofania = src52f.slice(src52f.indexOf('function zywaCofaReka(e) {'), src52f.indexOf('\n}', src52f.indexOf('function zywaCofaReka(e) {')) + 2);
+const src52f = readFileSync(new URL('../twarz/jaskinia/52f-zywa-praca.js', import.meta.url), 'utf8'), kodZ = (n) => src52f.slice(src52f.indexOf('function ' + n + '(e) {'), src52f.indexOf('\n}', src52f.indexOf('function ' + n + '(e) {')) + 2), kodCofania = kodZ('zywaCofaReka');
 
 function srodowisko({ cz = 1, z = 1 } = {}) {
   const listeners = new Map();
@@ -21,7 +21,7 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
   const store = { spaces: [{ L: { wins: {} } }], sel: 'JV-Web', notes: { n1: { text: 'Notatka 1', upd: 1000 }, n2: { text: 'Notatka 2', upd: 2000 } } };
   const L = { wins: { w1: { id: 'w1', type: 'g-aaaaaaaaaaaaaaaaaaaaaaaaaa', st: { stan: { x: 1 } }, z } }, focus: 'w1' };
   const prefs = { lang: 'pl', cz };
-  const calls = { select: [], openWinOfType: [], undo: 0, jtoast: [], askPop: [], openMenu: [], commit: [], persist: 0, noteSet: [], talks: [], klawisze: [] };
+  const calls = { rzeczy: [], obok: [], select: [], openWinOfType: [], undo: 0, jtoast: [], askPop: [], openMenu: [], commit: [], persist: 0, noteSet: [], talks: [], klawisze: [] };
   let activeElement = null;
   const reka = { isActive: false }, historia = { undo: [], redo: [] }; // was a hand here a moment ago; the layout's undo
   const document = {
@@ -63,7 +63,7 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
     fill() {}, icon: () => ({}), pad: (...x) => x,
     liveTalk: (e, m) => calls.talks.push({ frame: e.frame?.name, m }),
     select: (p, how) => calls.select.push([p, how]),
-    openWinOfType: (ty) => calls.openWinOfType.push(ty),
+    openWinOfType: (ty) => calls.openWinOfType.push(ty), zywaWolnoOtworzyc: (e) => wolnoOtworzyc(e), linkRodzaj: (r) => r.rodzaj.split('/')[0], rzGet: async (u) => ({ d: { rzecz: { id: u.slice(-26), rodzaj: u.endsWith('w') ? 'slowo/1' : 'siedlisko/1' } } }), rzeczZAdresu: async (id) => { calls.rzeczy.push(id); L.wins.w9 = { type: 'edytor', st: {} }; return 'w9'; }, zywaDwaObok: (a, b) => calls.obok.push([a, b]),
     undo: () => { calls.undo++; },
     jtoast: (tx) => calls.jtoast.push(tx),
     askPop: (_a, opts, tak) => { calls.askPop.push({ ...opts, tak }); return () => {}; },
@@ -88,10 +88,11 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
     uid: (p) => p + '123456',
   };
   const cofaReka = new Function('jtoast', 't', kodCofania + '\nreturn zywaCofaReka;')((...a) => env.jtoast(...a), (...a) => env.t(...a));
+  const teraz = { t: 1e6 }, wolnoOtworzyc = new Function('rekaWOknie', 'Date', kodZ('zywaWolnoOtworzyc') + '\nreturn zywaWolnoOtworzyc;')((e) => env.rekaWOknie(e), { now: () => teraz.t });
   const keys = Object.keys(env);
   const api = new Function(...keys, src52d + '\nreturn { oknoTyp, oknoWiadomosc, oknoZaznaczony, oknoPunkt, oknoPorzuc, oknoWejdz, oknoMenu, oknoKlawisz };')(...keys.map((k) => env[k]));
   api.oknoTyp('aaaaaaaaaaaaaaaaaaaaaaaaaa', { nazwa: 'Okno A', opis: '', grupa: 'misc', zaznaczony: false, znak: '' });
-  return { api, listeners, LIVE, R, store, L, calls, document, reka, historia };
+  return { api, listeners, LIVE, R, store, L, calls, document, reka, historia, teraz };
 }
 
 test('OR1. ukryta nowa wersja przed hello może tylko czytać i odłożyć narzędzia/notatkę — nigdy nie zmienia żywego stanu', () => {
@@ -254,6 +255,16 @@ test('OR7. Ctrl+Z z okna i z gry: przechodzi, gdy ręka w nim jest, a zmyślony 
   gra.nad = true; s.document.activeElement = { tagName: 'TEXTAREA' }; assert.equal(k(gra, 'z'), 0, 'mysz leży nad grą, a on pisze w notatce Jaskini: gra klawisza nie wymyśli'); s.document.activeElement = fr;
   assert.deepEqual(Array.from({ length: 9 }, () => k(gra, 'z')), [1, 1, 1, 1, 1, 0, 0, 0, 0], 'gra: pięć przechodzi'); assert.equal(s.calls.jtoast.length, 1, 'i jeden komunikat, gdzie cofać dalej');
   assert.equal(k(okno, 'y'), 1, 'okno obok ma własny licznik');
+});
+
+test('OR8. narzędzie otwiera obok siebie pracę z domu: tylko zaraz po kliknięciu w nim albo w menu, które on otworzył, jedną na dwie i pół sekundy i nic poza pracą', async () => {
+  const s = srodowisko(), id = 'b'.repeat(26), e = { id: 'w1', frame: { name: 'A', isConnected: true, dataset: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 300 }) }, okno: { pas: { hidden: true, replaceChildren() {} }, nowa: null } }; s.LIVE.set('w1', e); s.document.activeElement = e.frame;
+  const pytaj = async (d) => { s.calls.talks.length = 0; s.api.oknoWiadomosc(e, { id: 'q', type: 'open', ...d }); await new Promise((r) => setTimeout(r, 2)); return (s.calls.talks.at(-1) || {}).m; };
+  assert.equal((await pytaj({ rzecz: id })).ok, false, 'samo z siebie nie'); s.reka.isActive = true; for (const zle of ['krótkie', '../kosz', 7, null]) assert.equal((await pytaj({ rzecz: zle })).ok, false); assert.deepEqual(s.calls.rzeczy, []);
+  assert.deepEqual([(await pytaj({ rzecz: id })).data, s.calls.rzeczy, s.calls.obok], [{ okno: 'w9' }, [id], [['w1', 'w9']]]); for (let k = 0; k < 20; k++) { s.teraz.t += 100; await pytaj({ rzecz: id }); } assert.equal(s.calls.rzeczy.length, 1, 'prośba w pętli po jednym kliknięciu nie zasypie układu');
+  s.teraz.t += 20000; assert.equal((await pytaj({ rzecz: 'b'.repeat(25) + 'w' })).ok, false, 'rozmowy narzędzie przed nim nie postawi'); assert.equal(s.calls.rzeczy.length, 1);
+  const wybor = (reka) => { s.reka.isActive = reka; Object.assign(e, { rekaT: 0, rekaGdzieIndziej: true }); s.api.oknoWiadomosc(e, { id: 'm', type: 'menu', pozycje: [{ id: 'obok', label: 'Buduj obok' }] }); s.calls.openMenu.at(-1)[0].act(); return [Date.now() - e.rekaT < 1000, e.rekaGdzieIndziej]; };
+  assert.deepEqual([wybor(true), wybor(false)], [[true, false], [false, true]], 'wybór w menu otwartym jego kliknięciem to jego ręka; menu, które narzędzie otworzyło samo, ręki mu nie daje');
 });
 
 test('OR6. zgoda na notatkę w zapisie: zabrana w jednej karcie zostaje zabrana po scaleniu z drugą, dana nie ginie, a notatka narzędzia nie idzie do kosza', () => {
