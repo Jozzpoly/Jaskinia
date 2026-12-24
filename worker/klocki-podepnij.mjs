@@ -19,6 +19,9 @@ export function klientPodepnij() {
   function blad(x) { jk.mow('blad', { tekst: 'jk.podepnij: ' + String((x && x.message) || x).slice(0, 260) }); }
   function czekaj(f) { return new Promise(function (ok) { (function pytaj() { var x = f(); if (x) ok(x); else setTimeout(pytaj, 200); })(); }); }
 
+  // () => ({ postac, swiat }) składa się przy każdym pytaniu od nowa, a obiekty w środku są te same
+  function tenSam(a, b) { if (a === b) return true; if (!grupa(a) || !grupa(b) || Object.getPrototypeOf(a) !== Object.prototype) return false; var k = Object.keys(a); return k.length > 0 && k.length === Object.keys(b).length && k.every(function (x) { return a[x] === b[x] && grupa(a[x]); }); }
+
   // Liczby w obiekcie gry. Z opisem: te, które autor nazwał. Bez opisu: wszystkie proste pola, także w grupach
   function zObiektu(skad, opis) {
     var mowil = false, daj = typeof skad === 'function' ? function () { try { return skad() || null; } catch (e) { return null; } } : function () { return skad; }; // gra może jeszcze nie mieć postaci
@@ -29,7 +32,9 @@ export function klientPodepnij() {
         var o = daj(), l = opis ? Object.keys(opis).map(function (k) { return k.split('.'); }).filter(function (s) { var v = wez(o, s); if (!prosta(v) && !grupa(v) && !mowil) { mowil = true; blad('w grze nie ma pola „' + s.join('.') + '” (liczba, przełącznik, barwa albo krótki tekst)'); } return prosta(v); }) : wszystkie(o, [], []);
         return l.map(function (s) { return { s: s, daj: function () { return wez(daj(), s); }, wez: function (v) { var x = daj(); if (x) wpisz(x, s, v); } }; });
       },
-      opis: function () { return opis || {}; }
+      opis: function () { return opis || {}; },
+      // miejsce, prędkość, życie: nie są nastawami, ale po nich widać, że gra zaczęła od nowa
+      reszta: function () { var x = {}, n = 0; (function idz(q, s, g) { Object.keys(q).forEach(function (k) { if (n >= 300) return; var v; try { v = q[k]; } catch (e) { return; } if (typeof v === 'number' || typeof v === 'boolean') { x[s + k] = v; n++; } else if (g < 3 && v && typeof v === 'object' && !v.nodeType && (!g || Object.keys(v).length <= 8)) idz(v, s + k + '.', g + 1); }); })(daj() || {}, '', 0); return x; }
     };
   }
 
@@ -54,6 +59,7 @@ export function klientPodepnij() {
       if (radio) { o.nazwa = (el.closest('[role=radiogroup]') && el.closest('[role=radiogroup]').getAttribute('aria-label')) || el.name || o.nazwa; o.jedn = ''; }
       var s = gn ? [slowo(gn) || 'grupa', k] : [k], id = s.join('.'), n = 2; while (poKluczu[id] && poKluczu[id].el.isConnected && !(radio && poKluczu[id].el.name === el.name)) { s[s.length - 1] = k + '_' + n++; id = s.join('.'); }
       if (radio && poKluczu[id] && poKluczu[id].el.isConnected) { poEl.set(el, poKluczu[id]); return poKluczu[id]; }
+      if (poKluczu[id] && poKluczu[id].el.type === el.type) { poKluczu[id].el = el; poEl.set(el, poKluczu[id]); return poKluczu[id]; } // gra narysowała swój panel jeszcze raz: ta sama nastawa, tylko nowa kontrolka
       var f = { s: s, el: el, nazwa: o.nazwa, opis: { nazwa: o.nazwa }, grupa: gn && { k: s[0], nazwa: gn } };
       function radia() { return Array.prototype.filter.call((korzen() || document).querySelectorAll('input[type=radio]'), function (x) { return x.name === f.el.name; }); }
       if (el.type === 'range' || el.type === 'number') { if (el.min !== '') f.opis.od = Number(el.min); else if (el.type === 'range') f.opis.od = 0; if (el.max !== '') f.opis['do'] = Number(el.max); else if (el.type === 'range') f.opis['do'] = 100; if (Number(el.step) > 0) f.opis.krok = Number(el.step); if (o.jedn) f.opis.jedn = o.jedn; if (el.defaultValue !== '') f.opis.domyslna = Number(el.defaultValue); }
@@ -94,7 +100,7 @@ export function klientPodepnij() {
   jk.podepnij = function (skad, o) {
     o = o || {}; var nr = ile++, wGrupie = grupaDla(o, nr); if (!nr) glowne = o; var znam = ['nazwa', 'format', 'czyta', 'opis', 'poZmianie', 'sygnaly', 'odNowa', 'widok'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; }), zeStr = skad === undefined || skad === null || typeof skad === 'string' || !!skad.nodeType;
     if (obce.length) blad('nie znam pól: ' + obce.join(', ') + '; znam: ' + znam.join(', '));
-    var Z = zeStr ? zeStrony(skad) : zObiektu(skad, o.opis), pola = [], znane = {}, pierwsze = {}, zywe = {}, wylaczone = {}, twarde = {}, klik = 0, reka = 0, P = null, ostatni = null;
+    var Z = zeStr ? zeStrony(skad) : zObiektu(skad, o.opis), pola = [], znane = {}, pierwsze = {}, zywe = {}, wylaczone = {}, twarde = {}, klik = 0, reka = 0, P = null, ostatni = null, poczatekReszty = null, bylaReszta = null, wlasne = {}, wcisniety = 0;
     function sc(f) { return wGrupie.concat(f.s); } // gdzie ta liczba stoi w scenie
     function id(f) { return sc(f).join('.'); }
     function poczatek(l) { var x = {}; l.forEach(function (f) { wpisz(x, sc(f), f.daj()); }); return x; }
@@ -102,7 +108,21 @@ export function klientPodepnij() {
       var x = {}, a = Z.opis(), b = o.opis || {}, przed = wGrupie.length ? wGrupie[0] + '.' : ''; if (przed) x[wGrupie[0]] = { nazwa: o.nazwa || 'Grupa ' + (nr + 1) };
       Object.keys(a).forEach(function (k) { x[przed + k] = a[k]; }); if (zeStr) Object.keys(b).forEach(function (k) { x[przed + k] = Object.assign({}, x[przed + k], b[k]); }); return x;
     }
-    ['pointerup', 'keydown'].forEach(function (n) { addEventListener(n, function () { reka = Date.now(); if (n === 'pointerup') klik = reka; }, true); });
+    // Krokiem jest to, co gra zmieniła od razu po naciśnięciu: w tej samej chwili albo w następnej klatce. Trzymany klawisz niczego nie naciska
+    ['pointerup', 'keydown'].forEach(function (n) { addEventListener(n, function (e) { if (e && e.repeat) return; reka = Date.now(); klik = n === 'pointerup'; if (klik) wcisniety = 0; setTimeout(zGry, 0); requestAnimationFrame(function () { setTimeout(zGry, 0); }); }, true); });
+    addEventListener('pointerdown', function (e) { var t = e && e.target; wcisniety = t && t.tagName && t.tagName !== 'CANVAS' ? Date.now() : 0; }, true); // suwak, który gra narysowała sama (lil-gui): całe przeciągnięcie to jeden krok, po puszczeniu
+    addEventListener('pointercancel', function () { wcisniety = 0; }, true);
+    // „Od nowa” w tym samym obiekcie poznaje się po tym, że wraca nie sama nastawa, lecz i reszta: miejsce, prędkość, życie. Inaczej to gracz wrócił tą jedną liczbą i jego ręka jest ważniejsza
+    function wrocilaReszta() {
+      if (!Z.reszta || !poczatekReszty || !bylaReszta) return false; var t = Z.reszta(), nasze = {}; pola.forEach(function (f) { nasze[f.s.join('.')] = 1; });
+      var inne = Object.keys(poczatekReszty).filter(function (k) { return !nasze[k] && k in t && !rowne(bylaReszta[k], poczatekReszty[k]); }), z = inne.filter(function (k) { return rowne(t[k], poczatekReszty[k]); }); return z.length > 0 && z.length >= inne.length / 2;
+    }
+    function nowyBieg(l) {
+      if (!l.every(function (f) { return rowne(f.daj(), pierwsze[id(f)]); })) return false; if (Date.now() - reka > 260 || wrocilaReszta()) return true;
+      return !klik && l.length > 1 && !pola.some(function (f) { return l.indexOf(f) < 0 && !wylaczone[id(f)] && !rowne(znane[id(f)], pierwsze[id(f)]); }); // klawisz, po którym wróciło wszystko naraz; guzik „Domyślne” w panelu gry robi to samo z woli gracza
+    }
+    // „od nowa” zrobiło nowy obiekt: dostaje te same nastawy
+    function nowyObiekt() { var x = Z.teraz(); if (!x || tenSam(x, ostatni)) return false; ostatni = x; znane = {}; if (Z.reszta) bylaReszta = Z.reszta(); doGry(P.stan); return true; }
 
     // scena → gra. Suwak gry potrafi wartość przyciąć: wtedy scena dowiaduje się, z czym gra naprawdę chodzi
     function doGry(s) {
@@ -113,24 +133,25 @@ export function klientPodepnij() {
     }
     // gra → scena: ktoś ruszył jej własny guzik albo suwak. Co gra zmienia bez przerwy, nie jest nastawą i ze sceny schodzi
     function zGry() {
-      var t = Date.now(), l = pola.filter(function (f) { var k = id(f), v = f.daj(); return !wylaczone[k] && prosta(v) && !rowne(v, znane[k]); }); if (!l.length) return;
-      var padly = l.filter(function (f) { var k = id(f), z = zywe[k] = (zywe[k] || []).filter(function (x) { return t - x < 4000; }); z.push(t); return z.length > 5; });
+      var t = Date.now(); if (!P || !Z.teraz() || nowyObiekt() || (wcisniety && t - wcisniety < 8000)) return; zGryTeraz(t); if (Z.reszta) bylaReszta = Z.reszta();
+    }
+    function zGryTeraz(t) {
+      var l = pola.filter(function (f) { var k = id(f), v = f.daj(); return !wylaczone[k] && prosta(v) && !rowne(v, znane[k]); }); if (!l.length) return;
+      if (nowyBieg(l)) { doGry(P.stan); return; }
+      var zReki = t - reka < 260, padly = l.filter(function (f) { var k = id(f), z = zywe[k] = (zywe[k] || []).filter(function (x) { return t - x < 4000; }); z.push(t); if (!zReki) wlasne[k] = (wlasne[k] || 0) + 1; return z.length > 5 || (!zeStr && !o.opis && wlasne[k] > 2); }); // bez opisu wystarczą trzy zmiany z samej gry: wynik i życie to nie nastawy
       if (padly.length) {
         padly.forEach(function (f) { wylaczone[id(f)] = true; }); l = l.filter(function (f) { return padly.indexOf(f) < 0; });
         if (o.opis) blad('pola ' + padly.map(id).join(', ') + ' gra zmienia sama, więc to nie nastawy; pokaż je przez sygnaly');
         P.samo(function (s) { padly.forEach(function (f) { var a = sc(f), g = wez(s, a.slice(0, -1)); if (g) delete g[a[a.length - 1]]; }); });
       }
       if (!l.length) return;
-      // „od nowa” bez kliknięcia w panel gry: wszystko, co się zmieniło, wróciło do tego, z czym gra wstała. To nie nowe nastawy, tylko nowy bieg, więc jego nastawy wracają do gry
-      if (!zeStr && t - klik > 700 && l.every(function (f) { return rowne(f.daj(), pierwsze[id(f)]); })) { doGry(P.stan); return; }
       var nowe = l.map(function (f) { var v = f.daj(); znane[id(f)] = v; return [f, v]; }), zmiana = function (s) { nowe.forEach(function (q) { wpisz(s, sc(q[0]), q[1]); }); };
-      if (t - reka < 700) P.zmien(l.length === 1 ? (l[0].nazwa || (opis()[id(l[0])] || {}).nazwa || l[0].s[l[0].s.length - 1]) : null, zmiana); else P.samo(zmiana);
+      if (zReki) P.zmien(l.length === 1 ? (l[0].nazwa || (opis()[id(l[0])] || {}).nazwa || l[0].s[l[0].s.length - 1]) : null, zmiana); else P.samo(zmiana);
     }
     function wPetli() {
       var tyk = 0, skan = 0;
       (function klatka() {
-        requestAnimationFrame(klatka); var x = Z.teraz(); if (!x) return;
-        if (x !== ostatni) { var pierwszy = ostatni === null; ostatni = x; if (!pierwszy) { znane = {}; doGry(P.stan); } } // „od nowa” zrobiło nowy obiekt: dostaje te same nastawy
+        requestAnimationFrame(klatka); if (!Z.teraz() || nowyObiekt()) return;
         if (++tyk % 12 === 0) zGry();
         if (Z.rosnie && ++skan % 60 === 0) { var l = Z.pola().filter(function (f) { return pola.indexOf(f) < 0; }); if (l.length) { pola = pola.concat(l); P.dopisz({ poczatek: poczatek(l), opis: opis() }).then(function () { doGry(P.stan); }, blad); } }
       })();
@@ -139,7 +160,7 @@ export function klientPodepnij() {
     }
     // cisza, dopóki Jaskinia się nie odezwie: ta sama gra stoi też sama, pod swoim adresem
     return new Promise(function (ok) { jk.na('hi', ok); }).then(function () { return czekaj(function () { if (!Z.teraz()) return false; pola = Z.pola(); return pola.length > 0; }); }).then(function () {
-      ostatni = Z.teraz(); pola.forEach(function (f) { znane[id(f)] = pierwsze[id(f)] = f.daj(); });
+      ostatni = Z.teraz(); pola.forEach(function (f) { znane[id(f)] = pierwsze[id(f)] = f.daj(); }); if (Z.reszta) poczatekReszty = bylaReszta = Z.reszta();
       if (scena) return scena.then(function (p) { return p.dopisz({ poczatek: poczatek(pola), opis: opis() }); });
       return scena = jk.praca({ nazwa: glowne.nazwa || String(document.title || '').split(/\s+[|\u2014\u2013\u00b7]\s+/)[0] || 'Gra', format: glowne.format, czyta: glowne.czyta, widok: glowne.widok, poczatek: poczatek(pola), opis: opis() });
     }).then(function (p) {

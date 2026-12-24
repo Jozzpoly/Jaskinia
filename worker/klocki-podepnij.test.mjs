@@ -74,6 +74,34 @@ test('PP13. dwa podpięcia na jednej stronie to jedna scena: drugie stoi w niej 
   G.w.zdarzenie('pointerdown'); G.w.p.zmien((s) => { s.potwory_z_laki.szczur.spd = 9; }); G.w.zdarzenie('pointerup'); await G.J.spokoj(); assert.equal(vm.runInContext('potwory.szczur.spd', G.w), 9); assert.equal(G.obiekt().spd, 5); assert.deepEqual(G.w.bledy, []);
 });
 
+// Cztery miejsca, które Fable wskazał z czytania kodu (24 XII): nastawa wracała albo znikała, a do kroków szły śmieci
+const POSTAC = "var gra = { skok: 7, cialo: { masa: 80 }, biega: false, x: 0, zycie: 100 };", KLIK = (G, kod) => { G.w.zdarzenie('pointerdown'); G.w.zdarzenie('pointerup'); if (kod) vm.runInContext(kod, G.w); }, ustaw = async (G, f) => { G.w.zdarzenie('pointerdown'); G.w.p.zmien(f); G.w.zdarzenie('pointerup'); await G.klatka(2); await G.J.minelo(5000); };
+test('PP14. „od nowa” po kliknięciu guzika w grze, w tym samym obiekcie: wraca też miejsce postaci, więc to nowy bieg, a nie jego krok', async () => {
+  const G = await gra(POSTAC, `jk.podepnij(() => gra, { opis: ${OPIS} })`); await G.wstan(); await ustaw(G, (s) => { s.skok = 20; }); vm.runInContext('gra.x = 41;', G.w); await G.klatka(24);
+  KLIK(G, 'gra.skok = 7; gra.x = 0;'); await G.klatka(24); assert.equal(G.obiekt().skok, 20); assert.equal(G.w.p.stan.skok, 20);
+});
+test('PP15. klawisz gry, który wraca jedną liczbą do początku, dalej działa: jego ręka jest ważniejsza od nastawy ze sceny', async () => {
+  const G = await gra(POSTAC, `jk.podepnij(() => gra, { opis: ${OPIS} })`); await G.wstan(); await ustaw(G, (s) => { s.biega = true; }); vm.runInContext('gra.x = 41;', G.w); await G.klatka(24);
+  G.w.zdarzenie('keydown', { key: 'b', code: 'KeyB' }); vm.runInContext('gra.biega = false;', G.w); await G.klatka(24); assert.equal(G.obiekt().biega, false); assert.equal(G.w.p.stan.biega, false); await G.w.p.cofnij(); await G.J.spokoj(); assert.equal(G.obiekt().biega, true, 'i jest krokiem');
+});
+test('PP16. guzik „Domyślne” w panelu gry zostawia domyślne; Ctrl+Z oddaje jego nastawy jednym krokiem', async () => {
+  const G = await gra(POSTAC, `jk.podepnij(() => gra, { opis: ${OPIS} })`); await G.wstan(); await ustaw(G, (s) => { s.skok = 20; s.cialo.masa = 120; }); vm.runInContext('gra.x = 41;', G.w); await G.klatka(24);
+  KLIK(G, 'gra.skok = 7; gra.cialo.masa = 80;'); await G.klatka(24); assert.equal(G.obiekt().skok, 7); assert.equal(G.w.p.stan.cialo.masa, 80); await G.w.p.cofnij(); await G.J.spokoj(); assert.deepEqual([G.obiekt().skok, G.obiekt().cialo.masa], [20, 120]);
+});
+test('PP17. życie, które spada, gdy gracz trzyma klawisze: żaden cios nie jest krokiem, a bez opisu pole schodzi ze sceny po trzecim', async () => {
+  const G = await gra(POSTAC, 'jk.podepnij(() => gra)'); await G.wstan(); assert.ok('zycie' in G.w.p.stan); const ile = async () => { const k = await G.w.p.kroki(); await G.J.spokoj(); return JSON.stringify(k); }, k0 = await ile();
+  for (let i = 0; i < 4; i++) { G.w.zdarzenie('keydown', { key: 'w', code: 'KeyW', repeat: i > 0 }); await G.klatka(3); await G.J.minelo(1500); G.w.zdarzenie('keydown', { key: 'w', code: 'KeyW', repeat: true }); vm.runInContext('gra.zycie -= 10;', G.w); await G.klatka(12); }
+  assert.equal(await ile(), k0, 'bez śmieci w krokach'); assert.ok(!('zycie' in G.w.p.stan), JSON.stringify(G.w.p.stan)); assert.equal(G.obiekt().zycie, 60, 'gra ma swoje'); assert.equal(G.w.p.stan.skok, 7);
+});
+test('PP18. () => ({ postac, swiat }): dwa obiekty, składane przy każdym pytaniu, a zmiana z gry i nowa postać działają jak przy jednym', async () => {
+  const G = await gra("var gra = { skok: 7, x: 0 }, swiat = { g: 9.8 };", "jk.podepnij(() => ({ postac: gra, swiat }), { opis: { 'postac.skok': { nazwa: 'Skok' }, 'swiat.g': { nazwa: 'Grawitacja' } } })"); await G.wstan(); await ustaw(G, (s) => { s.swiat.g = 3; }); assert.equal(vm.runInContext('swiat.g', G.w), 3);
+  KLIK(G, 'gra.skok = 12;'); await G.klatka(24); assert.equal(G.w.p.stan.postac.skok, 12, 'zmiana z gry dochodzi do sceny'); assert.equal(G.obiekt().skok, 12); vm.runInContext('gra = { skok: 7, x: 0 };', G.w); await G.klatka(3); assert.equal(G.obiekt().skok, 12, 'nowa postać ma jego skok');
+});
+test('PP19. suwak, który gra narysowała sama (nie na płótnie): całe przeciągnięcie to jeden krok po puszczeniu, a pole zostaje nastawą', async () => {
+  const G = await gra(POSTAC, `jk.podepnij(() => gra, { opis: ${OPIS} })`); await G.wstan(); await G.J.minelo(5000); const ile = async () => { const k = await G.w.p.kroki(); await G.J.spokoj(); return JSON.stringify(k); }, k0 = await ile();
+  G.w.zdarzenie('pointerdown', { target: { tagName: 'DIV' } }); for (let i = 1; i <= 10; i++) { vm.runInContext('gra.skok += 1;', G.w); await G.klatka(12); await G.J.minelo(150); } G.w.zdarzenie('pointerup', { target: { tagName: 'DIV' } }); await G.klatka(14); assert.equal(G.w.p.stan.skok, 17); assert.notEqual(await ile(), k0); await G.w.p.cofnij(); await G.J.spokoj(); assert.equal(G.obiekt().skok, 7, 'jedno Ctrl+Z oddaje wartość sprzed przeciągnięcia'); assert.deepEqual(G.w.bledy, []);
+});
+
 // plik dla gry pod własnym adresem: co wychodzi z niej, dokąd i kiedy
 function strona({ nad = null, sama = false, dokument = {} } = {}) {
   const wyslane = [], parent = { postMessage: (m, dokad) => wyslane.push([dokad, m]) }, slucha = {}, w = { document: { currentScript: null, readyState: 'interactive', addEventListener() {}, title: 'Gra', ...dokument }, location: { ancestorOrigins: nad ? [nad] : undefined }, URL, setTimeout, clearTimeout, structuredClone, addEventListener: (n, f) => (slucha[n] ||= []).push(f), getSelection: () => null };
