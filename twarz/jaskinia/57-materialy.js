@@ -186,6 +186,7 @@ async function matList() {
 }
 async function matVersions(m) { return [...(await matAll()).values()].filter(x => (x.root || x.id) === (m.root || m.id) && !x.gone).sort((a, b) => (a.ver || 1) - (b.ver || 1)); }
 async function fileBlob(sha) { const f = await mget('pliki', sha); if (!f) throw new Error(t('brakuje zapisanego pliku')); return f.data; }
+const glownyBlob = async m => m.main.blob || fileBlob(m.main.sha); // a model that lies in the house and not in this library brings its bytes with it (59c-rzecz.js)
 
 /* ---------- loading: a material becomes a three.js object ---------- */
 const CLAY = 0xb9b2a6;
@@ -226,7 +227,7 @@ async function matLoad(m) {
       obj.position.y = 0.5;
       const g = new THREE.Group(); g.add(obj); obj = g;
     } else {
-      const ext = extOf(m.main.name), bl = await fileBlob(m.main.sha);
+      const ext = extOf(m.main.name), bl = await glownyBlob(m);
       if (ext === 'bbmodel') {
         obj = bbModel(JSON.parse(await bl.text()), mgr, missing);
       } else if (ext === 'glb' || ext === 'gltf') {
