@@ -42,6 +42,7 @@ function route(hash, inner) {
   }
   if (k === 'gra' && v) { logEv(t('adres: {0}', '#' + h0)); const tak = graZAdresu(v); if (!v.includes('+')) goscNaCalePole(); return tak; }
   if (k === 'pulpit' && v) { logEv(t('adres: {0}', '#' + h0)); pulpitZAdresu(v).catch(err => console.error(err)); return true; }
+  if (k === 'skocz' && !v) { setTimeout(skoczDo, 0); return true; } // after the click that brought him: that click would close the list
   if (k === 'm' && v) { showMaterial(v); logEv(t('adres: {0}', '#' + h0)); return true; }
   // a tab by the name he sees on it (24 Dec: #granie and #przeglad led nowhere and said nothing); closed, it comes back. The wall and the
   // statistics are also windows: without their tab, and for a link inside a window, it is that window
@@ -134,6 +135,8 @@ function routeStart() {
   const h0 = location.hash, v = readHash(h0);
   if (!v) return;
   if (/^repo~/i.test(v) && v.slice(5).toLowerCase() === String(store.sel || '').toLowerCase()) return;
+  // the same project under its address of a thing (/rzecz/…): written by this page too, so a reload puts nothing on the screen; the card he had just put to sleep at the edge came back by it (Fable's hand, 24 Dec)
+  if (/^rzecz~/i.test(v)) { const a = ADR.czytajOgon(v.slice(6)), n = a && !a.wersja && !a.miejsce.length ? repoPoId(a.id) : null; let stal = null; try { stal = sessionStorage.getItem(KEY_PASEK); } catch { /* a page without a session: a link */ } if (n && n === store.sel && stal === kluczAdresu(v)) { setTimeout(pasekAdresu, 0); return; } }
   zLinku = /^(gra|rzecz)~/i.test(v) && przyszedlZLinku(v); // he came to one thing; what that changes for a guest: 50-shell.js
   setTimeout(() => zAdresu(h0, true), 0);
 }
