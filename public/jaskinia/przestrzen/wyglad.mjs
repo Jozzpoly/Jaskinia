@@ -117,7 +117,21 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     }
     if (!u) return null;
     const s = u.pionowo ? Math.min(1, szerPion / pw, wysPion / ph) : Math.min(1, szer / bw, wys / bh);
-    return { ...u, rozmiar: Math.max(sImie.rozmiar.od, u.rozmiar * Math.min(1, s)) };
+    const chce = u.rozmiar * Math.min(1, s), od = sImie.rozmiar.od;
+    // tam, gdzie rachunek ze 100 px nie jest ścisły (litery na całych pikselach) albo najmniejsze pismo trzyma się mimo ciaśniejszego pola, rozstrzyga pomiar w prawdziwym rozmiarze
+    return { ...u, rozmiar: zapasEkranu() > 1 || chce <= od ? naPole(u, Math.max(od, chce), u.pionowo ? wysPion : szer) : chce };
+  }
+  // imię stoi całe: zmierzone w tym rozmiarze, w którym stanie, i w razie czego o ułamek mniejsze (na całych pikselach szerokość idzie skokami, stąd kilka kroków)
+  function naPole(u, rozmiar, miejsce) {
+    const st = u.szerokosc === 100 ? 'normal' : u.szerokosc === 87.5 ? 'semi-condensed' : u.szerokosc === 62.5 ? 'extra-condensed' : 'condensed';
+    let r = rozmiar;
+    for (let i = 0; i < 8; i++) {
+      plotno.font = `760 ${r.toFixed(2)}px ${krojImion}`; plotno.fontStretch = st;
+      const w = Math.max(...u.linie.map((l) => plotno.measureText(l).width + l.length * 0.004 * r));
+      if (w <= miejsce + 0.3) break;
+      r *= Math.max(0.97, Math.min(0.995, miejsce / w));
+    }
+    return r;
   }
 
   // --- jedna rzecz: części z przepisu składu (model.SKLAD_DOMYSLNY albo regula.drabina) --------------------------------
