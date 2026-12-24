@@ -1,0 +1,232 @@
+// Pulpity zakładek w domu (twarz/pulpity-w-domu.mjs): pełny stan w przeglądarce, wskazania w stanie domu, treść w osobnych rzeczach.
+// Dom w pamięci z historią wersji jak prawdziwy; dwie przeglądarki z prawdziwym stanWDomu i prawdziwym scalaniem pulpitu.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { stanWDomu, bajtow } from '../twarz/stan-w-domu.mjs';
+import { pulpityWDomu, scalPodloge, zamien, waga, odciskD } from '../twarz/pulpity-w-domu.mjs';
+
+const kopia = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+const napis = (x) => JSON.stringify(x);
+
+function dom() {
+  const d = { rzeczy: new Map(), akt: 100, nr: 0, opy: new Map(), ruchy: [], odmowy: 0, psuj: null, odczyty: [] };
+  d.zapisz = async (c) => {
+    c = kopia(c);
+    if (d.psuj) { const w = d.psuj(c); if (w) return w; }
+    if (d.opy.has(c.op)) return { status: 200, odp: { ...d.opy.get(c.op), powtorzone: true } };
+    for (const k of ['stan', 'kopie']) if (c.rodzaj === 'stan-jaskini/1' && c.cechy[k] !== undefined && bajtow(c.cechy[k]) > 65536) { d.odmowy++; return { status: 422, odp: { ok: false } }; }
+    let rz = c.rzecz ? d.rzeczy.get(c.rzecz) : c.rodzaj === 'stan-jaskini/1' ? [...d.rzeczy.values()].find((x) => x.rodzaj === c.rodzaj) : null;
+    if (c.rzecz && !rz) return { status: 404, odp: { ok: false } };
+    if (rz && c.wersja !== rz.wersja) return { status: 409, odp: { ok: false, rzecz: rz.id, wersja: rz.wersja } };
+    d.ruchy.push(c);
+    if (!rz) { rz = { id: 'rz' + String(++d.nr).padStart(24, '0'), rodzaj: c.rodzaj, obszar: c.obszar || 'twarzy', historia: new Map() }; d.rzeczy.set(rz.id, rz); }
+    rz.wersja = ++d.akt; rz.cechy = c.cechy; rz.historia.set(rz.wersja, c.cechy);
+    const odp = { ok: true, rzecz: rz.id, wersja: rz.wersja };
+    d.opy.set(c.op, odp);
+    return { status: 200, odp };
+  };
+  d.pobierz = async (adres) => {
+    d.odczyty.push(adres);
+    if (d.psuj) { const w = d.psuj({ adres }); if (w) return w; }
+    const u = new URL(adres, 'http://x'), rz = d.rzeczy.get(u.searchParams.get('id'));
+    const c = rz && (u.pathname.endsWith('/wersja') ? rz.historia.get(+u.searchParams.get('akt')) : rz.cechy);
+    if (!c) return { status: 404, odp: { ok: false } };
+    return { status: 200, odp: u.pathname.endsWith('/wersja') ? { wersja: { cechy: kopia(c) } } : { rzecz: { id: rz.id, wersja: rz.wersja, cechy: kopia(c) } } };
+  };
+  d.stan = () => [...d.rzeczy.values()].find((x) => x.rodzaj === 'stan-jaskini/1');
+  d.pulpity = () => [...d.rzeczy.values()].filter((x) => x.rodzaj === 'widok/1');
+  return d;
+}
+
+// scalanie przeglądarki, uproszczone do zakładek (jak mergeStores + hak w mergeSpace)
+function scal(b, o, t) {
+  const m = (x) => new Map(((x && x.spaces) || []).map((s) => [s.id, s])), B = m(b), O = m(o), T = m(t), przegrane = [];
+  const spaces = [...new Set([...T.keys(), ...O.keys()])].map((id) => {
+    const bs = B.get(id), os = O.get(id), ts = T.get(id);
+    if (napis(os) === napis(ts)) return os;
+    if (napis(os) === napis(bs)) return ts;
+    if (napis(ts) === napis(bs)) return os;
+    if (!os) return ts; if (!ts) return os;
+    const p = scalPodloge(bs && bs.L.podloga, os.L.podloga, ts.L.podloga);
+    if (p.przegrany) przegrane.push(p.przegrany);
+    return { ...os, L: { ...os.L, ...(p.v ? { podloga: p.v } : {}) } };
+  }).filter(Boolean);
+  return { st: { ...t, spaces }, przegrane };
+}
+let numer = 0;
+function przegladarka(d, spaces = [], pam = {}) {
+  const u = { stan: { v: 2, spaces: kopia(spaces), saved: [], trash: [], notes: {} }, kopie: [], baza: null, przegrane: [], powiedziane: [], pam };
+  const pu = pulpityWDomu({
+    lokalny: () => kopia({ stan: u.stan, kopie: u.kopie }), baza: () => kopia(u.baza),
+    czytaj: async () => (d.stan() ? kopia({ id: d.stan().id, wersja: d.stan().wersja, obszar: d.stan().obszar, cechy: d.stan().cechy }) : null),
+    zapisz: (c, o) => d.zapisz(c, o), pobierz: (a) => d.pobierz(a), obszarDomyslny: async () => 'twarzy',
+    pamiec: { czytaj: () => kopia(u.pam.x), pisz: (x) => { u.pam.x = kopia(x); } },
+    powiedz: (k) => u.powiedziane.push(k),
+  });
+  const nr = ++numer; let n = 0;
+  u.pu = pu;
+  u.s = stanWDomu({
+    czyje: 'jozz', czytaj: pu.czytaj, zapisz: pu.zapisz, waga: pu.waga, zaplanuj: () => 1, odwolaj: () => {}, nowyOp: () => 'op-' + nr + '-' + ++n, teraz: () => u.zegar, powiedz: (k) => u.powiedziane.push(k),
+    lokalny: () => kopia({ stan: u.stan, kopie: u.kopie }),
+    przyjmij: (s, k, o) => { const w = scal(u.baza, u.stan, kopia(s)); u.przegrane.push(...w.przegrane); u.stan = w.st; u.baza = kopia(s); for (const x of k || []) if (!u.kopie.some((y) => y.id === x.id)) u.kopie.push(kopia(x)); },
+    zapisano: (s) => { u.baza = kopia(s); },
+  });
+  u.zegar = 1e6;
+  u.wyslij = () => { u.zegar += 10 * 60000; return u.s.wyslij(); };
+  u.pulpit = (id) => u.stan.spaces.find((x) => x.id === id).L.podloga;
+  return u;
+}
+
+const rzeczNa = (i, rozmiar = 40) => [`d:a${String(i).padStart(5, '0')}`, { r: 'notatka', tekst: 'x'.repeat(rozmiar) + i }];
+const pulpit = (ile, rozmiar = 40) => ({ v: 1, d: { uklad: { v: 1, miejsca: Object.fromEntries(Array.from({ length: ile }, (_, i) => [rzeczNa(i)[0], { x: i, y: 2 * i, z: 'reka' }])), grupy: [], t: 0 }, regula: { v: 1, dodane: Object.fromEntries(Array.from({ length: ile }, (_, i) => rzeczNa(i, rozmiar))) } } });
+const zakladka = (id, podloga) => ({ id, name: 'Zakładka ' + id, L: { tree: null, wins: {}, ...(podloga ? { podloga } : {}) } });
+
+test('rozdzielenie i sklejenie to tożsamość; w stanie domu są same wskazania; rzeczy prywatne', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(5)), zakladka('u2', { v: 1, start: 1 }), zakladka('u3')]);
+  await a.s.start(); await a.wyslij();
+  const w = d.stan().cechy.stan.spaces;
+  assert.equal(w[0].L.podloga.d, undefined); assert.ok(w[0].L.podloga.w && w[0].L.podloga.h);
+  assert.deepEqual(w[1].L.podloga, { v: 1, start: 1 });
+  assert.equal(d.pulpity().length, 1);
+  assert.equal(d.pulpity()[0].obszar, 'twarzy');
+  assert.equal(d.pulpity()[0].cechy.uklad.z, 'zakladka');
+  const b = przegladarka(d);
+  await b.s.start();
+  assert.deepEqual(b.stan.spaces, a.stan.spaces);
+});
+
+test('kolejność: najpierw pulpit, potem stan, który na niego wskazuje; bez zmiany treści pulpit nie jest pisany drugi raz', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(3))]);
+  await a.s.start(); await a.wyslij();
+  assert.deepEqual(d.ruchy.map((c) => c.rodzaj), ['widok/1', 'stan-jaskini/1']);
+  a.stan.spaces[0].name = 'inaczej'; await a.wyslij();
+  assert.deepEqual(d.ruchy.slice(2).map((c) => c.rodzaj), ['stan-jaskini/1']);
+});
+
+test('pulpit nie doszedł: stan idzie ze starym wskazaniem i znakiem; przy następnej okazji dochodzi; nic się nie cofa', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(3))]);
+  await a.s.start(); await a.wyslij();
+  const stary = d.stan().cechy.stan.spaces[0].L.podloga;
+  a.stan.spaces[0].L.podloga = pulpit(4);
+  d.psuj = (c) => (c.rodzaj === 'widok/1' ? { status: 500, odp: {} } : null);
+  await a.wyslij();
+  assert.deepEqual(d.stan().cechy.stan.spaces[0].L.podloga, { ...stary, czeka: 1 });
+  // odświeżenie w tym czasie: stare w domu nie przykrywa nowego w przeglądarce
+  const a2 = przegladarka(d, a.stan.spaces, a.pam); a2.baza = kopia(a.baza);
+  await a2.s.start();
+  assert.deepEqual(a2.pulpit('u1'), pulpit(4));
+  d.psuj = null; await a2.wyslij();
+  assert.equal(d.stan().cechy.stan.spaces[0].L.podloga.czeka, undefined);
+  const b = przegladarka(d); await b.s.start();
+  assert.deepEqual(b.pulpit('u1'), pulpit(4));
+});
+
+test('pulpit, który nigdy nie doszedł: drugie urządzenie nie dostaje pustego zamiast swojego, a potem dostaje treść', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(3))]);
+  d.psuj = (c) => (c.rodzaj === 'widok/1' ? { status: 500, odp: {} } : null);
+  await a.s.start(); await a.wyslij();
+  assert.equal(d.stan().cechy.stan.spaces[0].L.podloga.w, undefined);
+  const b = przegladarka(d); await b.s.start(); await b.wyslij();
+  assert.ok(b.pulpit('u1').czeka, 'wskazanie z czekaniem, nie pusty pulpit');
+  const a2 = przegladarka(d, a.stan.spaces, a.pam); a2.baza = kopia(a.baza);
+  d.psuj = null; await a2.s.start(); await a2.wyslij();
+  assert.deepEqual(a2.pulpit('u1'), pulpit(3));
+  b.zegar += 10 * 60000; b.stan.spaces[0].name = 'b'; await b.wyslij();
+  assert.deepEqual(b.pulpit('u1'), pulpit(3));
+});
+
+test('409: dwie przeglądarki ruszają ten sam pulpit; różne rzeczy sumują się, ta sama: ręka tutaj wygrywa, druga zostaje', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(3))]);
+  await a.s.start(); await a.wyslij();
+  const b = przegladarka(d); await b.s.start();
+  a.pulpit('u1').d.regula.dodane['d:odA000'] = { r: 'notatka', tekst: 'z komputera' };
+  a.pulpit('u1').d.uklad.miejsca['d:a00000'].x = 111;
+  b.pulpit('u1').d.regula.dodane['d:odB000'] = { r: 'notatka', tekst: 'z telefonu' };
+  b.pulpit('u1').d.uklad.miejsca['d:a00000'].x = 222;
+  delete b.pulpit('u1').d.uklad.miejsca['d:a00001']; delete b.pulpit('u1').d.regula.dodane['d:a00001'];
+  await a.wyslij(); await b.wyslij();
+  const p = b.pulpit('u1').d;
+  assert.ok(p.regula.dodane['d:odA000'] && p.regula.dodane['d:odB000']);
+  assert.equal(p.regula.dodane['d:a00001'], undefined, 'zdjęte zostaje zdjęte');
+  assert.equal(p.uklad.miejsca['d:a00000'].x, 222);
+  assert.equal(b.przegrane.length, 1);
+  assert.equal(b.przegrane[0].d.uklad.miejsca['d:a00000'].x, 111);
+  const c = przegladarka(d); await c.s.start();
+  assert.deepEqual(c.pulpit('u1'), b.pulpit('u1'));
+});
+
+test('własny zapis bez usłyszanej odpowiedzi (odświeżenie w locie) nie udaje cudzej zmiany', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(3))]);
+  await a.s.start(); await a.wyslij();
+  a.stan.spaces[0].L.podloga = pulpit(4);
+  const prawdziwy = d.zapisz;
+  d.zapisz = async (c) => { await prawdziwy(c); throw new Error('strona zgasła'); };
+  await a.wyslij();
+  d.zapisz = prawdziwy;
+  const a2 = przegladarka(d, a.stan.spaces, a.pam); a2.baza = kopia(a.baza);
+  a2.stan.spaces[0].L.podloga = pulpit(2);
+  await a2.s.start(); await a2.wyslij();
+  assert.equal(a2.przegrane.length, 0);
+  assert.deepEqual(a2.pulpit('u1'), pulpit(2));
+});
+
+test('chwilowy błąd odczytu pulpitu przerywa cały odczyt: nic nie jest zastępowane pustym', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(3))]);
+  await a.s.start(); await a.wyslij();
+  const b = przegladarka(d);
+  d.psuj = (c) => (c.adres ? { status: 503, odp: {} } : null);
+  await b.s.start();
+  assert.equal(b.stan.spaces.length, 0);
+  assert.ok(b.powiedziane.includes('siec'));
+});
+
+test('zapisane układy, kosz i kopie: wskazania w domu, pełna treść po drugiej stronie, także dawna', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(3))]);
+  await a.s.start(); await a.wyslij();
+  a.stan.saved = [{ id: 'z1', kind: 'space', data: { L: { podloga: pulpit(3) } } }, { id: 'z2', kind: 'all', data: { spaces: [zakladka('u1', pulpit(7))] } }];
+  a.stan.trash = [{ id: 'k1', kind: 'space', data: { sp: zakladka('u9', pulpit(6)) } }];
+  a.kopie = [{ id: 'b1', at: 1, data: { spaces: [zakladka('u1', pulpit(8))] } }];
+  const przed = d.pulpity().length;
+  await a.wyslij();
+  assert.equal(d.pulpity().length, przed + 3, 'treść już znana nie ma drugiej rzeczy');
+  assert.ok(!napis(d.stan().cechy).includes('"miejsca"'), 'w stanie domu nie ma ani jednej treści pulpitu');
+  a.stan.spaces[0].L.podloga = pulpit(5); await a.wyslij();
+  const przyjete = await przegladarka(d).pu.czytaj();
+  assert.deepEqual(przyjete.cechy.stan.saved, a.stan.saved);
+  assert.deepEqual(przyjete.cechy.stan.trash, a.stan.trash);
+  assert.deepEqual(przyjete.cechy.kopie, a.kopie);
+  assert.deepEqual(przyjete.cechy.stan.spaces, a.stan.spaces);
+});
+
+test('granica: dziesięć pulpitów po 8 KB przechodzi, stan w domu < 30 KB, dom nie odmówił', async () => {
+  const d = dom(), a = przegladarka(d, Array.from({ length: 10 }, (_, i) => zakladka('u' + i, pulpit(40, 120 + i))));
+  assert.ok(bajtow(a.stan) > 80000, 'bez rozdzielenia nie przeszłoby: ' + bajtow(a.stan));
+  assert.ok(waga(a.stan) < 30000);
+  await a.s.start(); assert.equal(await a.wyslij(), 'zapisane');
+  assert.ok(bajtow(d.stan().cechy.stan) < 30000);
+  assert.equal(d.odmowy, 0);
+});
+
+test('blisko granicy mówi raz', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1')]);
+  a.stan.notes = { n1: { text: 'x'.repeat(50000) } };
+  await a.s.start(); await a.wyslij();
+  a.stan.notes.n1.text += 'y'; await a.wyslij();
+  assert.equal(a.powiedziane.filter((x) => x === 'blisko').length, 1);
+});
+
+test('gość i strona bez domu nie wołają tego pliku; stary stan bez pulpitów idzie co do bajtu i bez dodatkowych ruchów', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1'), zakladka('u2')]);
+  a.kopie = [{ id: 'b', at: 1, data: { spaces: [zakladka('u1')] } }];
+  await a.s.start(); await a.wyslij();
+  assert.equal(d.ruchy.length, 1);
+  assert.equal(napis(d.ruchy[0].cechy.stan), napis(a.stan));
+  assert.equal(napis(d.ruchy[0].cechy.kopie), napis(a.kopie));
+  assert.equal(d.odczyty.length, 0);
+  const x = { a: [1, { b: 2 }] };
+  assert.equal(zamien(x, () => { throw new Error('nie tu'); }), x);
+});
+
+test('odcisk nie zależy od kolejności pól', () => {
+  assert.equal(odciskD({ uklad: { a: 1, b: 2 } }), odciskD({ uklad: { b: 2, a: 1 } }));
+});
