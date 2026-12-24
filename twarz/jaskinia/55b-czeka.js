@@ -256,8 +256,8 @@ function czekaOdpowiedzPop(m, p, anchor) {
   const ok = () => { const w = inp.value.trim(); if (!w) { inp.focus(); return; } close(); czekaZalatw(m, p, anchor, w); };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
   close = showPopover(h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Odpowiedz: {0}', p.tresc) },
-    h('h3', { text: t('Odpowiedz') }), h('p', { class: 'uw-ctx', text: p.tresc }), inp,
-    h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Wyślij odpowiedź'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
+    h('h3', { text: t('Odpowiedz') }), h('p', { class: 'uw-ctx', text: p.tresc }), rzPole(inp, { wyslij: ok, tytul: t('Wyślij odpowiedź'), najwyzej: () => innerHeight * 0.4 }), // the same field as in the conversation (55c-rozmowa.js)
+    h('div', { class: 'jk-row' }, h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
       h('small', { class: 'uw-hint', text: t('{0} ją przeczyta, a prośba zejdzie z listy.', czKto(p.od)) + (phone ? '' : ' ' + t('Enter wysyła, Shift+Enter nowy wiersz.')) }))), anchor);
   inp.focus();
 }

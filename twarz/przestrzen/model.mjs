@@ -303,12 +303,15 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     // Reguła domyślna liczy sloty dla WSZYSTKICH rzeczy (także tych z ręki): rzecz wyjęta ręką zostawia puste miejsce,
     // a nie przestawia reszty. Inaczej przesunięcie jednej karty w stanie stałym przetasowałoby pozostałe.
     const wgRodzin = new Map();
-    for (const r of lista) { const k = kluczRodziny(r); if (!wgRodzin.has(k)) wgRodzin.set(k, []); wgRodzin.get(k).push(r.id); }
+    // to samo przy rodzinie: rzecz położona ręką, która zmieniła rodzinę, zostawia swoje puste miejsce w dawnej, więc wyjęcie jednej nie przepakowuje półek
+    const doPolki = (r) => (prostokaty.has(r.id) && typeof r.rodzinaZDanych === 'string' ? r.rodzinaZDanych : kluczRodziny(r)), czlonkowie = new Map();
+    for (const r of lista) { const k = doPolki(r), kR = kluczRodziny(r); if (!wgRodzin.has(k)) wgRodzin.set(k, []); wgRodzin.get(k).push(r.id); if (!czlonkowie.has(kR)) czlonkowie.set(kR, []); czlonkowie.get(kR).push(r.id); }
     const nazwaRodziny = (k) => (k ? nazwy.get(k) || k : 'Bez rodziny');
     const kolejnosc = [...wgRodzin.keys()].sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1) || nazwaRodziny(a).localeCompare(nazwaRodziny(b), 'pl') || (a < b ? -1 : a > b ? 1 : 0));
     const grupyP = kolejnosc.map((k, i) => ({ klucz: k, nazwa: nazwaRodziny(k), ids: wgRodzin.get(k), porzadek: i }));
     const poId = new Map(lista.map((r) => [r.id, r]));
-    const { sloty, ramki } = lista.length ? polki(grupyP, (id) => rozmiarZMiary(poId.get(id), miara, max, L), proporcje, L) : { sloty: new Map(), ramki: [] };
+    const { sloty, ramki: polkiRodzin } = lista.length ? polki(grupyP, (id) => rozmiarZMiary(poId.get(id), miara, max, L), proporcje, L) : { sloty: new Map(), ramki: [] };
+    const zPolki = new Map(polkiRodzin.map((f) => [f.klucz, f])), ramki = [...new Set([...polkiRodzin.map((f) => f.klucz), ...czlonkowie.keys()])].filter((k) => czlonkowie.has(k)).map((k) => { const { x = 0, y = 0, w = 0, h = 0 } = zPolki.get(k) || {}; return { klucz: k, nazwa: nazwaRodziny(k), x, y, w, h, czlonkowie: czlonkowie.get(k).slice() }; });
     const zRegul = lista.filter((r) => !prostokaty.has(r.id)).map((r) => ({ id: r.id, slot: sloty.get(r.id) }))
       .sort((a, b) => a.slot.y - b.slot.y || a.slot.x - b.slot.x || wgId(a, b));
     const zajete = [...zReki], zakryte = [];
@@ -683,6 +686,21 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     const znane = new Map(rodziny.map((f) => [String(f.id), { ...f, nazwa: nazwa(String(f.id), f.nazwa) }]));
     for (const r of rz) { const k = String(r.rodzina || ''); if (!znane.has(k) && (k || nazwa('', ''))) znane.set(k, { id: k, nazwa: nazwa(k, k || 'Bez rodziny') }); }
     return { rzeczy: rz, rodziny: [...znane.values()] };
+  }
+  // Stan stały z ramkami rodzin: do której rodziny należy rzecz, którą niesie ręka (24 XII, z jego nagrania: ramka ciągnęła się za kaflem przez pół ekranu, wjeżdżała na sąsiednią
+  // rodzinę, a kafla nie dało się wyjąć). Wchodzi tam, gdzie leży jej środek; wychodzi, gdy odsunie się od reszty swoich dalej niż `prog` i dalej, niż była, więc drgnięcie przy
+  // swoich niczego nie zmienia. Rodzina niesiona w całości zostaje rodziną, a ostatni w rodzinie nie ma od kogo odejść. Oddaje tylko zmiany: id -> klucz, '' = poza rodzinami.
+  function rodzinaWRece({ rodzina, prostokaty, przed, niesione, marg = 8, prog = 48 }) {
+    const wynik = new Map(), inni = new Map(), niesie = new Set(niesione);
+    for (const [id, r] of prostokaty) { const k = niesie.has(id) ? '' : rodzina(id); if (!k) continue; if (!inni.has(k)) inni.set(k, []); inni.get(k).push(r); }
+    const ramki = new Map([...inni].map(([k, L]) => [k, powieksz(obrys(L), marg)])), wSrodku = (F, r) => { const c = doSrodka(r); return c.x >= F.x && c.x <= F.x + F.w && c.y >= F.y && c.y <= F.y + F.h; };
+    for (const id of niesie) {
+      const r = prostokaty.get(id), swoja = rodzina(id) || ''; if (!r || (swoja && ramki.has(swoja) && wSrodku(ramki.get(swoja), r))) continue;
+      const pod = [...ramki].filter(([k, F]) => k !== swoja && wSrodku(F, r)).sort((a, b) => a[1].w * a[1].h - b[1].w * b[1].h)[0]; if (pod) { wynik.set(id, pod[0]); continue; }
+      const F = ramki.get(swoja), p = przed && przed.get(id); if (!F) continue;
+      if (luka(r, F) > Math.max(prog, 0.35 * Math.min(r.w, r.h)) && luka(r, F) > (p ? luka(p, F) : 0) + prog / 2) wynik.set(id, '');
+    }
+    return wynik;
   }
   // Rzecz zmieniła rodzinę: z drzew obu postur schodzi jej liść, a zwykłe przyjmowanie nowych rzeczy (dopasujDrzewo) stawia ją przy nowej rodzinie; reszta stoi.
   function wyjmijZDrzew(regula, ids) {
@@ -1187,7 +1205,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   }
   // waga miejsca, które rzecz zajmuje: iloczyn m od korzenia do niej, bez dzielnicy drobnych (tę waży budowa, nie ręka)
   const wagaMiejsca = (n, id, m = 1) => (!n ? null : 'r' in n ? (n.r === id ? m * mnoznik(n) : null) : 'g' in n ? wagaMiejsca(n.w, id, m * (n.g === 'drobne' ? 1 : mnoznik(n))) : wagaMiejsca(n.a, id, m * mnoznik(n)) ?? wagaMiejsca(n.b, id, m * mnoznik(n)));
-  function lezyTuBoGole(rzecz, miejsce, regula, { stan = 'staly', nazwa = (k) => k, odsunieta = false, przeniesiona = false } = {}) {
+  function lezyTuBoGole(rzecz, miejsce, regula, { stan = 'staly', nazwa = (k) => k, ja = null, odsunieta = false, przeniesiona = false } = {}) {
     const R = regula || {};
     const id = rzecz && rzecz.id;
     const kto = (k) => (k ? nazwa(k) || k : 'ktoś');
@@ -1214,7 +1232,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     if (m.zrodlo === 'agent') return `Położył ją tu agent ${kto(m.kto)}${kiedy}${od}.`;
     if (m.zrodlo === 'propozycja') return `To miejsce proponuje ${kto(m.kto)}${kiedy}; czeka na decyzję.`;
     if (m.zrodlo === 'regula') return `Położyła ją tu reguła${m.kto ? ` włączona przez ${kto(m.kto)}` : ''}${kiedy}.`;
-    return `Położył ją tu ${kto(m.kto)}${kiedy}${od}.`;
+    return ja && m.kto === ja ? `Położyłeś ją tu${kiedy}${od}.` : `Położył ją tu ${kto(m.kto)}${kiedy}${od}.`;
   }
 
   // --- most do silnika ręki ------------------------------------------------------------------------------------------
@@ -1268,7 +1286,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   return {
     pasuje,
     STALE, MIARY, rozmiarZMiary, maxMiary, wagaRzeczy, rozmiarRzeczy, zSrodka, doSrodka,
-    ukladStaly, wolneMiejsce, postura, zbudujDrzewo, ukladCiekly, drzewoDla, stanCiekly, dopasujDoRzeczy, nadmuchajOdNowa, bezPoprawek, rodzinyZReki, wyjmijZDrzew,
+    ukladStaly, wolneMiejsce, postura, zbudujDrzewo, ukladCiekly, drzewoDla, stanCiekly, dopasujDoRzeczy, nadmuchajOdNowa, bezPoprawek, rodzinyZReki, rodzinaWRece, wyjmijZDrzew,
     ciecieW, linieW, udzialZPunktu, przesunCiecie, strefaUpuszczenia, celUpuszczenia, zamien, wstawObok, ruchMozaiki, podgladUpuszczenia, celDzielnicy, podgladDzielnicy, celNazwy, podgladRodziny,
     rekaPrzyT, miejsceZUpuszczenia, osiadzie, rozmiarZnowZMiary, podRegule, liczby: liczbyZ, LICZBY_DOMYSLNE, drabinaZ,
     lupa, przejscie, naEkran,
