@@ -39,7 +39,7 @@ function postojGra(e) {
 }
 function postojPowiedz() {
   for (const e of LIVE.values()) {
-    const ma = !!POSTOJ.pole && !!e.vis && !jazdaTu(e.id); if (ma === !!e.postoj) continue;
+    const ma = !!POSTOJ.pole && e.vis !== false && !jazdaTu(e.id); /* vis: null until the layout is drawn again after the page came */ if (ma === !!e.postoj) continue;
     e.postoj = ma; liveTalk(e, { type: 'postoj', stoi: ma, gra: postojGra(e) });
   }
 }

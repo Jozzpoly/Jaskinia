@@ -28,8 +28,8 @@ const GRA = 'var l = []; (function k(t) { if (t !== undefined) l.push(t); reques
 
 test('GC1. klatki stoją przez cały postój, a po nim gra idzie od tej samej chwili: żadna klatka nie jest skokiem', () => {
   const S = strona(); S.js(GRA); S.mija(320); const ile = S.js('l.length'), przed = S.js('performance.now()'); assert.equal(ile, 20);
-  stoj(S, true); S.mija(60000); assert.equal(S.js('l.length'), ile); assert.equal(S.js('performance.now()'), przed, 'zegar gry też stoi'); assert.equal(JSON.stringify(S.wyslane.at(-1)), '{"jaskinia":1,"type":"postoj","stoi":true}');
-  stoj(S, false); S.mija(320); const r = S.js('l').slice(1).map((x, i) => x - S.js('l')[i]); assert.equal(S.js('l.length'), ile + 20); assert.ok(Math.max(...r) <= 16 && Math.min(...r) > 0, 'najdłuższa klatka: ' + Math.max(...r)); assert.equal(S.js('performance.now()'), przed + 320);
+  stoj(S, true); S.mija(60000); assert.equal(S.js('l.length'), ile + 2, 'dwie klatki na nowy wymiar okna i koniec'); assert.equal(S.js('performance.now()'), przed + 2, 'zegar gry też stoi'); assert.equal(JSON.stringify(S.wyslane.at(-1)), '{"jaskinia":1,"type":"postoj","stoi":true}');
+  stoj(S, false); S.mija(320); const r = S.js('l').slice(1).map((x, i) => x - S.js('l')[i]); assert.equal(S.js('l.length'), ile + 22); assert.ok(Math.max(...r) <= 16 && Math.min(...r) > 0, 'najdłuższa klatka: ' + Math.max(...r)); assert.equal(S.js('performance.now()'), przed + 322);
   assert.equal(S.wyslane.at(-1).stoi, false);
 });
 
@@ -72,7 +72,7 @@ function twarz() {
   const e = (id, x = {}) => ({ id, url: 'https://gra.example/' + id, vis: true, ...x });
   const w = { Date, String, Object, console, setInterval: () => 7, clearInterval: () => {}, DEMO_URL: 'pokaz:pilki', document: { activeElement: null }, jazda: new Set(), liveTalk: (o, m) => wyslane.push([o.id, m.type, m.stoi, m.gra]), postojZnak: () => {},
     L: { wins: { gra: { type: 'gra' }, auto: { type: 'przyrzad' }, mapa: { type: 'przyrzad' }, bok: { type: 'okno:x' }, lab: { type: 'przyrzad' }, schowana: { type: 'gra' } } }, polkaNarzedzia: (g) => g.polka || 'tworzenie', guestNow: (id) => ({ a: { polka: 'swiat' }, m: {}, b: {} })[id] || null };
-  w.jazdaTu = (id) => w.jazda.has(id); w.LIVE = new Map([e('gra'), e('auto', { gosc: { id: 'a' } }), e('mapa', { gosc: { id: 'm' } }), e('bok', { gosc: { id: 'b' }, okno: {} }), e('lab'), e('schowana', { vis: false })].map((x) => [x.id, x]));
+  w.jazdaTu = (id) => w.jazda.has(id); w.LIVE = new Map([e('gra'), e('auto', { gosc: { id: 'a' } }), e('mapa', { gosc: { id: 'm' } }), e('bok', { gosc: { id: 'b' }, okno: {} }), e('lab', { vis: null }), e('schowana', { vis: false })].map((x) => [x.id, x]));
   vm.createContext(w); vm.runInContext(CZESC, w); const js = (k) => vm.runInContext(k, w);
   return { w, js, pole, wez: () => wyslane.splice(0), wejdz: (p, wprost, t) => { w.document.activeElement = w._p = p; js(`postojWejscie(_p, ${wprost}, ${t})`); }, sprawdz: (t) => js(`postojSprawdz(${t})`), pisze: (p) => { w._p = p; js('postojTrwa(_p, postojTekst(_p))'); } };
 }

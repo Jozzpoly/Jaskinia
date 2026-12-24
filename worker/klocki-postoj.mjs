@@ -50,7 +50,7 @@ export function klientPostoju() {
     if (tak) {
       pusc(); od = teraz(); stoi = true; wolne = 0;
       glosy = glosy.filter(function (c) { return c.state !== 'closed'; }); uspione = glosy.filter(function (c) { return c.state === 'running'; }); uspione.forEach(function (c) { c.suspend().catch(function () {}); });
-      ruchy = document.getAnimations ? document.getAnimations().filter(function (r) { return r.playState === 'running'; }) : []; ruchy.forEach(function (r) { r.pause(); });
+      ruchy = document.getAnimations ? document.getAnimations().filter(function (r) { return r.playState === 'running'; }) : []; ruchy.forEach(function (r) { r.pause(); }); przepusc(); // pas, w którym pisze, właśnie zmienił wymiar okna
     } else {
       ile += teraz() - od; stoi = false;
       uspione.splice(0).forEach(function (c) { c.resume().catch(function () {}); }); ruchy.splice(0).forEach(function (r) { try { r.play(); } catch (x) { /* element zniknął */ } });
