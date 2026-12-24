@@ -296,3 +296,29 @@ test('SA11. opis domu: części na życzenie zgadzają się z całością, a pom
   assert.equal(opisDane(w, { kto: 'agent-krzemien' }).rozmowa.wszyscy, caly.rozmowa.wszyscy);
   assert.match((await pytaj('', '/co-tu-jest')).tekst, new RegExp(`w rozmowie „Wszyscy”, mówi się przy rzeczy ${caly.rozmowa.wszyscy}`));
 });
+
+test('SA-J1. co właściciel zrobił z prośbą, propozycją i potrzebą, dochodzi do skrzynki tego, kto je położył, i tylko do niego', async () => {
+  const { s, slad, plan, pytaj, ruch, ok, projekt } = await swiat(), M = 'agent-muse-2', K = 'agent-krzemien', skrz = async (kto, od = 0, ile = 50) => pytaj(kto, `/api/srodowisko/skrzynka?od=${od}&ile=${ile}`), kladz = async (kto, rodzaj, cechy) => ok(await ruch(kto, { co: 'poloz', rodzaj, cechy })).rzecz;
+  const zm = async (kto, rodzaj, rzecz, zmiany) => ok(await ruch(kto, { co: 'poloz', rodzaj, rzecz, wersja: 'dowolna', zmiany })), pola = (l) => (l || []).map(({ akt: _a, kiedy: _k, rodzaj: _r, ...x }) => x);
+  const pr = await kladz(M, 'prosba/1', { od: M, tresc: 'Wybierz barwę dachu', stan: 'czeka' }), po = await kladz(M, 'potrzeba/1', { numer: '7', tresc: 'Dach ma świecić' }), od = (await skrz(M)).ostatni;
+  assert.equal((await skrz(M)).jego_ruchy, undefined, 'położenie to jeszcze nie jego ruch');
+  await zm('jozz', 'prosba/1', pr, { stan: 'zalatwiona', odpowiedz: 'Czerwony, jak w starej.' }); await zm('jozz', 'potrzeba/1', po, { odebrane: true }); await zm('jozz', 'potrzeba/1', po, { jego_uwaga: 'świeci, ale za mocno' });
+  const oczekiwane = [{ rzecz: pr, od: 'jozz', przy: 'Wybierz barwę dachu', stan: 'zalatwiona', odpowiedz: 'Czerwony, jak w starej.' }, { rzecz: po, od: 'jozz', przy: s.tytul(s.rzecz(po)), odebrane: true }, { rzecz: po, od: 'jozz', przy: s.tytul(s.rzecz(po)), jego_uwaga: 'świeci, ale za mocno' }];
+  assert.deepEqual(pola((await skrz(M, od)).jego_ruchy), oczekiwane, 'jeden wpis na jeden ruch, a w nim tylko to, co zmienił');
+  // stan rzeczy pamięta tylko ostatnią rękę, a odpowiedź ma dojść mimo to: autor poprawia prośbę, inny agent potrzebę, a właściciel samą treść
+  await zm(M, 'prosba/1', pr, { tresc: 'Wybierz barwę dachu i komina' }); await zm(K, 'potrzeba/1', po, { numer: '7a' }); await zm('jozz', 'potrzeba/1', po, { tresc: 'Dach ma lekko świecić' });
+  const potem = await skrz(M, od); assert.deepEqual(pola(potem.jego_ruchy).map((x) => [x.rzecz, x.stan, x.odebrane, x.jego_uwaga]), [[pr, 'zalatwiona', undefined, undefined], [po, undefined, true, undefined], [po, undefined, undefined, 'świeci, ale za mocno']]);
+  assert.equal((await skrz(M, potem.ostatni)).jego_ruchy, undefined, 'drugi raz tego samego nie mówi'); assert.equal((await skrz(K, od)).jego_ruchy, undefined, 'kto tego nie kładł, nie dostaje'); assert.equal((await skrz('jozz', od)).jego_ruchy, undefined);
+  const z = slad.findLast(([q]) => q.includes('CROSS JOIN rzeczy')); assert.match(plan(z[0], z[1]), /SEARCH a USING INTEGER PRIMARY KEY \(rowid>\?\)/, 'czyta świeży ogon dziennika, nie wszystkie jego ruchy');
+  // agent wraca po długiej przerwie i czyta po dwa: nic nie ginie i nic nie przychodzi drugi raz
+  for (let i = 0; i < 460; i++) s.r.sql.exec(`INSERT INTO akty (op, odcisk, kto, kiedy, co) VALUES (?, 'x', 'obserwator', 1, 'zapisz')`, 'szum-' + i);
+  await zm('jozz', 'potrzeba/1', po, { odebrane: false }); const razem = []; let k = od; for (let i = 0; i < 20; i++) { const o = await skrz(M, k, 2); razem.push(...pola(o.jego_ruchy)); k = o.ostatni; if (!o.wiecej) break; }
+  assert.deepEqual(razem.map((x) => [x.rzecz, x.stan ?? x.odebrane ?? x.jego_uwaga]), [[pr, 'zalatwiona'], [po, true], [po, 'świeci, ale za mocno'], [po, false]]); void projekt;
+});
+
+test('SA-J2. przyjęta propozycja mówi autorowi, co z niej powstało, odrzucona mówi dlaczego, a odłożona prośba też jest odpowiedzią', async () => {
+  const { s, pytaj, ruch, ok, projekt } = await swiat(), M = 'agent-muse-2', od = (await pytaj(M, '/api/srodowisko/skrzynka?od=0')).ostatni, zapr = async (nazwa) => { const w = ok(await ruch(M, { co: 'poloz', rodzaj: 'projekt/1', obszar: null, cechy: { nazwa } })); return w.propozycja || w.rzecz; };
+  const a = await zapr('Latarnia'), b = await zapr('Wiatrak'), pr = ok(await ruch(M, { co: 'poloz', rodzaj: 'prosba/1', cechy: { od: M, tresc: 'Zerknij na wiatrak', stan: 'czeka' } })).rzecz; assert.equal(s.rzecz(a).rodzaj, 'propozycja/1');
+  ok(await ruch('jozz', { co: 'przyjmij', propozycja: a })); ok(await ruch('jozz', { co: 'odrzuc', propozycja: b, powod: 'mamy już dwa' })); ok(await ruch('jozz', { co: 'odloz', rzecz: pr, wersja: s.rzecz(pr).wersja }));
+  const l = (await pytaj(M, '/api/srodowisko/skrzynka?od=' + od)).jego_ruchy; assert.deepEqual(l.map((x) => [x.rzecz, x.przy, x.stan, x.powod, x.odlozone, typeof x.wynik]), [[a, 'Latarnia', 'przyjeta', undefined, undefined, 'string'], [b, 'Wiatrak', 'odrzucona', 'mamy już dwa', undefined, 'undefined'], [pr, 'Zerknij na wiatrak', undefined, undefined, true, 'undefined']]); void projekt;
+});
