@@ -1483,12 +1483,12 @@ function kadrKarty(r) {
   const kadr = kadrGry(r), o = obrazGry(r);
   return kadr ? ruchKadru(playA(r, { class: 'karta-kadr', title: `Zagraj: ${r.short}\nNa obrazie: ${o.co}`, 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, kadr, h('span', { class: 'kadr-znak' }, playIcon())), kadr) : null;
 }
-/* the name of a project is never broken inside a word („ReflexBr” over „ain” in a narrow window, 24 Dec 2026): its size follows from the room and from its longest word, counted in letters
-   (a capital and an „m” take more, an „i” less) and handed to the stylesheet as --naj */
+/* the name of a project is never broken inside a word („ReflexBr” over „ain” in a narrow window, 24 Dec 2026): its size follows from the room and from its longest word. The widths are those
+   of the display face at its card weight, in ems, measured letter by letter; the stylesheet gets the word's width as --naj */
 function nazwaKarty(nazwa) {
-  const waga = c => /[ilj.,:'()| -]/.test(c) ? 0.55 : /[tfr]/.test(c) ? 0.8 : /[mwMW]/.test(c) ? 1.4 : /[A-ZĄĆĘŁŃÓŚŹŻ0-9]/.test(c) ? 1.14 : 1;
-  const el = h('h1', { id: 'h-repo', style: { fontStretch: nazwa.length > 16 ? '86%' : '108%' }, text: nazwa });
-  el.style.setProperty('--naj', Math.max(...nazwa.split(/[\s-]+/).map(x => [...x].reduce((a, c) => a + waga(c), 0)), 4).toFixed(1));
+  const em = c => (/[ijlIł.,:'()|]/.test(c) ? 0.42 : /[tfz]/.test(c) ? 0.61 : /[mwM]/.test(c) ? 1.1 : c === 'W' ? 1.16 : c === 'N' ? 0.9 : 0.775), ciasne = nazwa.length > 16;
+  const el = h('h1', { id: 'h-repo', style: { fontStretch: ciasne ? '86%' : '108%' }, text: nazwa });
+  el.style.setProperty('--naj', (Math.max(...nazwa.split(/[\s-]+/).map(x => [...x].reduce((a, c) => a + em(c), 0)), 3) * (ciasne ? 0.84 : 1)).toFixed(2));
   return el;
 }
 function repoView(r) {
@@ -1638,7 +1638,7 @@ function forestChart(r, width) {
   const narrow = wrapW < 700;
   // a character of the name is 6.95 px wide: the column is as wide as the longest name needs, up to 42% of the drawing, and a name is cut where the column ends, never under a line
   const labelW = narrow ? 0 : Math.min(320, Math.round(wrapW * 0.42), 20 + Math.ceil(6.95 * Math.max(8, ...r.branches.map(b => b.n.length))));
-  const W = Math.max(320, wrapW - 2), lane = narrow ? 30 : 18, top = 26;
+  const W = Math.max(230, wrapW - 2), lane = narrow ? 30 : 18, top = 26;
   const brs = [...r.branches].sort((a, b) => {
     const pa = a.roles.includes('domyślna') ? 0 : a.roles.includes('wskazana') ? 1 : 2;
     const pb = b.roles.includes('domyślna') ? 0 : b.roles.includes('wskazana') ? 1 : 2;

@@ -5620,12 +5620,12 @@ function kadrKarty(r) {
   const kadr = kadrGry(r), o = obrazGry(r);
   return kadr ? ruchKadru(playA(r, { class: 'karta-kadr', title: `Zagraj: ${r.short}\nNa obrazie: ${o.co}`, 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, kadr, h('span', { class: 'kadr-znak' }, playIcon())), kadr) : null;
 }
-/* the name of a project is never broken inside a word („ReflexBr” over „ain” in a narrow window, 24 Dec 2026): its size follows from the room and from its longest word, counted in letters
-   (a capital and an „m” take more, an „i” less) and handed to the stylesheet as --naj */
+/* the name of a project is never broken inside a word („ReflexBr” over „ain” in a narrow window, 24 Dec 2026): its size follows from the room and from its longest word. The widths are those
+   of the display face at its card weight, in ems, measured letter by letter; the stylesheet gets the word's width as --naj */
 function nazwaKarty(nazwa) {
-  const waga = c => /[ilj.,:'()| -]/.test(c) ? 0.55 : /[tfr]/.test(c) ? 0.8 : /[mwMW]/.test(c) ? 1.4 : /[A-ZĄĆĘŁŃÓŚŹŻ0-9]/.test(c) ? 1.14 : 1;
-  const el = h('h1', { id: 'h-repo', style: { fontStretch: nazwa.length > 16 ? '86%' : '108%' }, text: nazwa });
-  el.style.setProperty('--naj', Math.max(...nazwa.split(/[\s-]+/).map(x => [...x].reduce((a, c) => a + waga(c), 0)), 4).toFixed(1));
+  const em = c => (/[ijlIł.,:'()|]/.test(c) ? 0.42 : /[tfz]/.test(c) ? 0.61 : /[mwM]/.test(c) ? 1.1 : c === 'W' ? 1.16 : c === 'N' ? 0.9 : 0.775), ciasne = nazwa.length > 16;
+  const el = h('h1', { id: 'h-repo', style: { fontStretch: ciasne ? '86%' : '108%' }, text: nazwa });
+  el.style.setProperty('--naj', (Math.max(...nazwa.split(/[\s-]+/).map(x => [...x].reduce((a, c) => a + em(c), 0)), 3) * (ciasne ? 0.84 : 1)).toFixed(2));
   return el;
 }
 function repoView(r) {
@@ -5775,7 +5775,7 @@ function forestChart(r, width) {
   const narrow = wrapW < 700;
   // a character of the name is 6.95 px wide: the column is as wide as the longest name needs, up to 42% of the drawing, and a name is cut where the column ends, never under a line
   const labelW = narrow ? 0 : Math.min(320, Math.round(wrapW * 0.42), 20 + Math.ceil(6.95 * Math.max(8, ...r.branches.map(b => b.n.length))));
-  const W = Math.max(320, wrapW - 2), lane = narrow ? 30 : 18, top = 26;
+  const W = Math.max(230, wrapW - 2), lane = narrow ? 30 : 18, top = 26;
   const brs = [...r.branches].sort((a, b) => {
     const pa = a.roles.includes('domyślna') ? 0 : a.roles.includes('wskazana') ? 1 : 2;
     const pb = b.roles.includes('domyślna') ? 0 : b.roles.includes('wskazana') ? 1 : 2;
@@ -26642,11 +26642,11 @@ document.head.append(h('style', { id: 'jk-cn-styl', text: `
 @container (min-width:900px){.cn-obie{grid-template-columns:minmax(0,1fr) minmax(270px,330px)}.cn-s{grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}}
 /* shape: in a column the picture stands beside the words, one thing under another (two columns of 60 px each broke every line, 24 Dec); the newest keeps its picture across */
 @container (max-width:479.98px){.cn .cn-s{grid-template-columns:minmax(0,1fr);gap:8px}.cn-kb:not(.pierwsza) .wr-k{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr)}.cn-kb:not(.pierwsza) .pr-ob.duza{height:100%;min-height:72px;aspect-ratio:auto}.cn-kb:not(.pierwsza) .cn-z{-webkit-line-clamp:3;font-size:12.5px}
- .cn-kb.pierwsza .wr-t b{font-size:17px}.cn-kb.pierwsza .cn-z{font-size:13.5px;-webkit-line-clamp:4}}
+ .cn-kb:not(.pierwsza) .cn-fl{right:auto;left:7px;top:7px}.cn-kb.pierwsza .wr-t b{font-size:17px}.cn-kb.pierwsza .cn-z{font-size:13.5px;-webkit-line-clamp:4}}
 @container (min-width:480px) and (max-width:559.98px){.cn .cn-kb.pierwsza{grid-column:1/-1}.cn-kb.pierwsza .wr-t b{font-size:18px}.cn-kb.pierwsza .cn-z{font-size:14px}}
 /* a low window lies down: every thing is a small picture with its name and the beginning of its sentence, side by side, the newest like the rest */
 @container okno (max-height:330px){.cn .cn-s{grid-template-columns:repeat(auto-fill,minmax(min(100%,262px),1fr));gap:8px}.cn .cn-kb.pierwsza{grid-column:auto}.cn .cn-kb .wr-k{display:grid;grid-template-columns:112px minmax(0,1fr)}.cn .cn-kb .pr-ob.duza{height:100%;min-height:74px;aspect-ratio:auto}
- .cn .cn-kb .wr-t{padding:6px 9px;gap:1px;align-content:center;grid-template-rows:auto auto auto}.cn .cn-kb .wr-t b{font:700 13.5px/1.2 var(--font-text,inherit)}.cn .cn-kb .cn-z{font-size:12px;line-height:1.35;-webkit-line-clamp:2}.cn .cn-kb .wr-t small{font-size:11px}.cn h3{font-size:14px;margin-bottom:6px}.cn .cn-obie{gap:12px 18px}}
+ .cn .cn-kb .wr-t{padding:6px 9px;gap:1px;align-content:center;grid-template-rows:auto auto auto}.cn .cn-kb .wr-t b{font:700 13.5px/1.2 var(--font-text,inherit)}.cn .cn-kb .cn-z{font-size:12px;line-height:1.35;-webkit-line-clamp:2}.cn .cn-kb .wr-t small{font-size:11px}.cn .cn-kb .cn-fl{right:auto;left:7px;top:7px}.cn h3{font-size:14px;margin-bottom:6px}.cn .cn-obie{gap:12px 18px}}
 @container okno (max-height:430px) and (max-width:480px){.cn .cn-kb.pierwsza .wr-k{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr)}.cn .cn-kb.pierwsza .pr-ob.duza{height:100%;min-height:72px;aspect-ratio:auto}.cn .cn-kb.pierwsza .wr-t b{font-size:15px}.cn .cn-kb.pierwsza .cn-z{font-size:12.5px;-webkit-line-clamp:3}}
 .jk-snap .snap-n{font-style:normal;font-size:11px;font-weight:650;color:var(--hand);white-space:nowrap}
 ` }));
