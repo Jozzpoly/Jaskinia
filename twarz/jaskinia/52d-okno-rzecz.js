@@ -201,8 +201,9 @@ function oknoWiadomosc(e, d) {
     if (d.type === 'dymek') { oknoDymek(e, d.tekst ? d : null); return true; }
     if (d.type === 'select') { if (typeof d.projekt !== 'string' || !Object.hasOwn(R, d.projekt)) { odp(false, t('nie ma projektu {0}', String(d.projekt).slice(0, 60))); return true; } select(d.projekt, 'win'); odp(true, { projekt: d.projekt }); return true; }
     if (d.type === 'open' && d.rzecz !== undefined) { // a thing of the house beside the window that asks: the map this car stands on, in the editor it is built in
-      if (!rekaWOknie(e) || e.otwartaReka === e.rekaT || typeof d.rzecz !== 'string' || !GOSC_ID.test(d.rzecz)) { odp(false, t('rzecz z domu otwiera tylko kliknięcie w tym oknie')); return true; }
-      e.otwartaReka = e.rekaT; rzeczZAdresu(d.rzecz).then(id => { if (!id) { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); odp(true, { okno: id }); }, err => odp(false, err && err.message || err)); return true;
+      if (typeof d.rzecz !== 'string' || !GOSC_ID.test(d.rzecz) || !zywaWolnoOtworzyc(e)) { odp(false, t('rzecz z domu otwiera tylko kliknięcie w tym oknie')); return true; }
+      // a work in its own tool and nothing else: a talk, a project or an older version of a game is not for a tool to put before him
+      rzGet('/api/srodowisko/rzecz?id=' + d.rzecz).then(x => (x.d && x.d.rzecz && linkRodzaj(x.d.rzecz) === 'siedlisko' ? rzeczZAdresu(d.rzecz) : null)).then(id => { if (!id) { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); odp(true, { okno: id }); }, err => odp(false, err && err.message || err)); return true;
     }
     if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } openWinOfType(d.typ); odp(true, null); return true; }
     if (d.type === 'cofnij') { const s0 = H().undo[H().undo.length - 1]; if (!rekaWOknie(e) || !s0 || s0.okno !== e.id) { odp(false, t('okno cofa tylko własny ostatni krok, zaraz po kliknięciu w nim; resztę cofa właściciel (Ctrl+Z)')); return true; } undo(); odp(true, null); return true; }
@@ -262,7 +263,7 @@ function oknoPoZamknieciu(fn) {
   mo.observe(document.body, { childList: true });
 }
 function oknoMenuZOkna(e, d, odp) {
-  const poz = Array.isArray(d.pozycje) ? d.pozycje.slice(0, 40) : [];
+  const poz = Array.isArray(d.pozycje) ? d.pozycje.slice(0, 40) : [], zReki = rekaWOknie(e); // a menu he opened by a click here: what he chooses in it he did in this window. One the tool opened by itself gives it no hand
   let wybrane = null;
   const items = poz.map(p => {
     if (!p || typeof p !== 'object') return null;
@@ -270,7 +271,7 @@ function oknoMenuZOkna(e, d, odp) {
     if (p.head) return { head: lstr(p.head, 60) };
     const id = typeof p.id === 'string' ? p.id.slice(0, 80) : null;
     return { label: lstr(p.label, 80) || '…', desc: lstr(p.desc, 100) || null, icon: typeof p.icon === 'string' && Object.hasOwn(ICONS, p.icon) ? p.icon : null,
-      checked: typeof p.checked === 'boolean' ? p.checked : null, disabled: !!p.disabled, danger: !!p.grozne, act: () => { wybrane = id; e.rekaT = Date.now(); e.rekaGdzieIndziej = false; } }; // what he chooses in the menu of this window he did in this window
+      checked: typeof p.checked === 'boolean' ? p.checked : null, disabled: !!p.disabled, danger: !!p.grozne, act: () => { wybrane = id; if (zReki) { e.rekaT = Date.now(); e.rekaGdzieIndziej = false; } } };
   }).filter(Boolean);
   if (!items.length) { odp(false, t('menu bez pozycji')); return; }
   openMenu(null, items, oknoPunkt(e, d.x, d.y));
@@ -458,7 +459,7 @@ function oknoWejdz(e, n, d) {
   const stara = e.frame;
   n.frame.classList.remove('ok-nowa'); n.frame.dataset.gotowe = '1';
   stara.remove();
-  e.frame = n.frame; e.url = n.url; e.gosc = goscSt(n.g); e.okno.nowa = null; e.okno.zla = null; e.loads = (e.loads || 0) + 1;
+  e.frame = n.frame; for (const [k, f] of [...(e.sceny || [])]) if (f !== n.frame) e.sceny.delete(k); /* scenes only the old version looked at */ e.url = n.url; e.gosc = goscSt(n.g); e.okno.nowa = null; e.okno.zla = null; e.loads = (e.loads || 0) + 1;
   // the new version's tools and note subscription, staged while it waited hidden, come in with it; the old one's go
   e.okno.narzedzia = n.narzedzia || null; e.okno.narzKlucz = n.narzKlucz || ''; e.okno.notatka = 'notatka' in n ? n.notatka : null; if (oknoZazn && oknoZazn.e === e) oknoZazn = null; updateHead(e.id);
   guestHosts.delete(e);

@@ -275,6 +275,25 @@ test('ZO27. auto i mapa w jednym oknie: klocek postawiony w edytorze jest pod au
 test('ZO28. mapy nikt tu nie ma otwartej: przychodzi z domu, dwa okna mają jedną, przeglądarka jej nie zapisuje; złe id i obca strona słyszą „nie”', async () => {
   const J = jaskinia({ dom: DOM() }), a = J.okno('a', AUTO), b = J.okno('b', AUTO); await Promise.all([a.gotowe, b.gotowe]); const sceny = [...J.ZYWE.values()].filter((p) => p.tylkoScena);
   assert.deepEqual([sceny.length, a.m.stan.kolumny['0,0'], a.m.format, a.m.klucz === b.m.klucz], [1, 'p', 'mapa-klockow/2', true]); sceny[0].brudna = true; J.S.zapisz(sceny[0]); assert.equal(J.dysk.has(sceny[0].klucz), false);
-  const c = J.okno('c', "window.b1 = await jk.praca({ scena: 'z'.repeat(26) }).catch((e) => String(e.message)); window.b2 = await jk.praca({ scena: 'krótkie' }).catch((e) => String(e.message));"); await c.gotowe; assert.deepEqual([/nie oddał/.test(c.b1), /podaj id/.test(c.b2)], [true, true]);
+  const c = J.okno('c', "window.b1 = await jk.praca({ scena: 'z'.repeat(26) }).catch((e) => String(e.message)); window.b2 = await jk.praca({ scena: 'krótkie' }).catch((e) => String(e.message));"); await c.gotowe; assert.deepEqual([/nie oddał/.test(c.b1), /26 znaków/.test(c.b2)], [true, true]);
   const d = J.okno('d', `await new Promise((r) => setTimeout(r, 0)); window.b1 = await jk.praca({ scena: '${MAPA}' }).catch((e) => String(e.message));`); J.LIVE.get('d').url = 'https://gdzies.example/'; await d.gotowe; assert.match(d.b1, /tylko okno z tego domu/);
+});
+test('ZO29. gra, która mapy jeszcze nie wybrała, dostaje „nie”, a nie własną pracę pod nazwą mapy; okno, które tylko czyta scenę, też się wita', async () => {
+  const J = jaskinia({ dom: DOM() }), a = J.okno('a', NARZEDZIE({ moc: 1 }, 'Auto') + " window.zle = []; for (const scena of [undefined, null, '', 7]) zle.push(await jk.praca({ scena }).then((m) => m.klucz, (e) => 'nie: ' + e.message));"); await a.gotowe;
+  assert.ok([...a.zle].every((x) => /^nie: .*26 znaków/.test(x)), String(a.zle)); assert.deepEqual([stan(a), J.ZYWE.size], [{ moc: 1 }, 1]);
+  const powitania = []; const c = J.okno('c', `window.m = await jk.praca({ scena: '${MAPA}' });`); c.parent.postMessage = ((f) => (m) => { if (m.type === 'hello') powitania.push([m.name, [...m.umie]]); return f(m); })(c.parent.postMessage); await c.gotowe; await new Promise((r) => setTimeout(r, 700)); assert.equal(powitania.length, 1, 'sama scena: też „jestem gotowy”');
+  const b = J.okno('b', `window.m = await jk.praca({ scena: '${MAPA}' }); await new Promise((r) => setTimeout(r, 700)); window.p = await jk.praca({ nazwa: 'Gra', poczatek: { a: 1 }, umie: ['play'] }); p.na(() => {});`), pow2 = []; b.parent.postMessage = ((f) => (m) => { if (m.type === 'hello') pow2.push([m.name, [...m.umie]]); return f(m); })(b.parent.postMessage); await b.gotowe; await new Promise((r) => setTimeout(r, 50)); assert.deepEqual(pow2.at(-1), ['Gra', ['play']], 'własna praca mówi potem, co umie');
+});
+test('ZO30. najpierw gra, potem edytor tej mapy: dalej jeden dokument, a klocek jest pod kołami także bez sieci', async () => {
+  const J = jaskinia({ dom: DOM() }), a = J.okno('a', AUTO); await a.gotowe; const stary = a.m.klucz, e = J.okno('e', NARZEDZIE({ nazwa: '', kolumny: {} }, 'Edytor'), { zywaDom: MAPA }); await e.gotowe; await J.spokoj();
+  assert.deepEqual([J.ZYWE.has(stary), a.m.klucz === e.p.klucz, J.ZYWE.size, a.m.stan.kolumny['0,0']], [false, true, 2, 'p']); reka(e, () => e.p.zmien((s) => { s.kolumny['0,0'] = 'ptt'; })); await J.spokoj(); assert.equal(a.m.stan.kolumny['0,0'], 'ptt'); assert.deepEqual(a.bledy, []);
+  const b = J.okno('b', AUTO); await b.gotowe; assert.equal(b.m.klucz, e.p.klucz, 'następna gra wchodzi od razu do tego samego');
+});
+test('ZO31. scenę, której gra już nie potrzebuje, oddaje; naraz trzyma najwyżej osiem', async () => {
+  const id = (n) => 'abcdefghijk'[n].repeat(26), dom = new Map(Array.from({ length: 10 }, (_, n) => [id(n), { ...DOM().get(MAPA), id: id(n) }])), J = jaskinia({ dom }), a = J.okno('a', `window.l = []; for (const c of 'abcdefgh') l.push(await jk.praca({ scena: c.repeat(26) })); window.dziewiata = await jk.praca({ scena: 'i'.repeat(26) }).catch((e) => String(e.message)); window.ile = 0; l[0].na(() => { ile++; }); await l[0].zamknij(); window.potem = await jk.praca({ scena: 'i'.repeat(26) }).then((m) => m.nazwa);`); await a.gotowe;
+  assert.match(a.dziewiata, /najwyżej 8 scen/); assert.deepEqual([a.potem, a.ile, J.LIVE.get('a').sceny.size, a.l[0].klucz && J.LIVE.get('a').sceny.has(a.l[0].klucz)], ['Wyspa', 1, 8, false]);
+});
+test('ZO32. prawdziwy zapis w przeglądarce omija pracę, która jest tylko sceną gry', () => {
+  const f = readFileSync(new URL('../twarz/jaskinia/52f-zywa-praca.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), i = f.indexOf('function zywaZapisz(p, zegnaj) {'), kod = f.slice(i, f.indexOf('\n}\n', i) + 3); let baza = 0; const zapisz = new Function('zywaBaza', 'zywaOtworzBaze', 'clearTimeout', kod + '\nreturn zywaZapisz;')(null, () => { baza++; return Promise.resolve(null); }, () => {});
+  zapisz({ brudna: true, tylkoScena: true }); assert.equal(baza, 0); zapisz({ brudna: true }); assert.equal(baza, 1, 'a zwykłą pisze');
 });

@@ -47,7 +47,7 @@ export function klientPracy(S) {
   function zamroz(x) { if (x !== null && typeof x === 'object' && !Object.isFrozen(x) && /^\[object (Object|Array)\]$/.test(Object.prototype.toString.call(x))) { Object.freeze(x); if (Array.isArray(x)) for (var i = 0; i < x.length; i++) { var e = x[i]; if (e !== null && typeof e === 'object' && !Object.isFrozen(e)) zamroz(e); } else for (var k in x) zamroz(x[k]); } return x; }
   function kopia(x) { return typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)); }
   // „jestem gotowy, można mnie pokazać”: zaraz po pierwszym rysowaniu; podmiana wersji w otwartym oknie czeka właśnie na to
-  var witam = false; function witaj(o) { if (witam) return; witam = true; jk.mow('hello', { name: (o && o.nazwa) || document.title || 'Okno', version: '1', umie: (o && o.umie) || [], programy: (o && o.programy) || [] }); }
+  var witam = false; function witaj(o, zeSceny) { if (witam === true || (zeSceny && witam)) return; witam = zeSceny ? 'scena' : true; jk.mow('hello', { name: (o && o.nazwa) || document.title || 'Okno', version: '1', umie: (o && o.umie) || [], programy: (o && o.programy) || [] }); }
   // stan to zwykły JSON: funkcja, data, Map albo liczba bez końca nie przejdzie przez granicę okna i nie wróci z pamięci, więc mówimy to od razu
   function sprawdz(k) {
     var v = this[k]; // nie drugi argument: data przychodzi w nim już jako napis
@@ -65,6 +65,7 @@ export function klientPracy(S) {
     o = typeof o === 'string' ? { ktora: o } : o || {};
     // literówka w polu („poczatki”) inaczej przechodzi cicho i narzędzie startuje puste
     var znam = ['nazwa', 'poczatek', 'opis', 'format', 'czyta', 'widok', 'ktora', 'umie', 'programy', 'scena'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; });
+    if ('scena' in o && !(typeof o.scena === 'string' && /^[0-9a-z]{26}$/.test(o.scena))) return Promise.reject(new Error('jk.praca: scena to id pracy z domu (26 znaków), a przyszło: ' + JSON.stringify(o.scena))); // inaczej gra, która mapy jeszcze nie wybrała, dostałaby własną pracę i pisała po niej jak po mapie
     if (obce.length) blad('jk.praca: nie znam pól: ' + obce.join(', ') + '; znam: ' + znam.join(', '));
     var P = { klucz: null, stan: null, nazwa: null, opis: {}, laczy: [], krokow: 0, cofnietych: 0 }, sl = [], w = 0, lot = 0, brudne = false, odnawia = false, powtorz = [], ktora = 0, wolno = true, spytam = 0, pytam = false, roznica = 0, od = {};
     P.teraz = function () { return Date.now() + roznica; }; // ta sama chwila dla wszystkich, którzy patrzą na scenę, choćby telefon się spieszył
@@ -130,6 +131,8 @@ export function klientPracy(S) {
       var tak = zrob({ nazwa: null, f: f, ciag: null, samo: true, po: false }); if (tak) mow({ moja: true, samo: true }); return tak;
     };
     P.na = function (f) { sl.push(f); if (P.klucz) { try { f(P.stan, { start: true }); } catch (x) { blad(x); } if (!o.scena) setTimeout(function () { witaj(o); }, 0); } return P; };
+    P.zamknij = function () { if (!o.scena) return Promise.resolve(false); var i = prace.indexOf(P); if (i >= 0) prace.splice(i, 1); sl = []; nasl = []; return pyt('zamknij'); }; // druga scena, której okno już nie potrzebuje
+    P._klucz = function (d) { if (!o.scena || d.z !== P.klucz) return; powtorz = []; brudne = odnawia = false; wez(d); mow({ moja: false, calosc: true }); }; // ta sama scena pod nowym kluczem: ktoś otworzył ją obok, żeby budować
     P.cofnij = function (d) { return pyt('cofnij', d); };
     P.ponow = function () { return pyt('ponow'); };
     P.kroki = function () { return pyt('kroki'); };
@@ -164,9 +167,9 @@ export function klientPracy(S) {
     P._calosc = function (d) { if (d.klucz === P.klucz && !lot && !odnawia) { wez(d); mow({ moja: false, calosc: true }); } };
     prace.push(P);
     try { JSON.stringify(o.poczatek === undefined ? null : o.poczatek, sprawdz); } catch (e) { blad('jk.praca, poczatek: ' + e.message); return Promise.reject(e); }
-    return pyt('otworz', { v: 1, ktora: o.ktora || null, nazwa: o.nazwa, poczatek: o.poczatek, opis: o.opis, format: o.format, czyta: o.czyta, scena: o.scena || null }).then(function (d) { if (d.widok) P.widok = Object.assign({}, P.widok, d.widok); wez(d); mow({ start: true }); if (!o.scena) setTimeout(function () { witaj(o); }, 600); return P; });
+    return pyt('otworz', { v: 1, ktora: o.ktora || null, nazwa: o.nazwa, poczatek: o.poczatek, opis: o.opis, format: o.format, czyta: o.czyta, scena: o.scena || null }).then(function (d) { if (d.widok) P.widok = Object.assign({}, P.widok, d.widok); wez(d); mow({ start: true }); setTimeout(function () { witaj(o, !!o.scena); }, 600); return P; });
   };
-  [['praca-zmiana', '_zmiana'], ['praca-inna', '_inna'], ['praca-calosc', '_calosc'], ['praca-obecni', '_obecni'], ['praca-kiedy', '_kiedy'], ['praca-obok', '_obok']].forEach(function (x) { jk.na(x[0], function (d) { prace.forEach(function (p) { p[x[1]](d); }); }); });
+  [['praca-zmiana', '_zmiana'], ['praca-inna', '_inna'], ['praca-calosc', '_calosc'], ['praca-obecni', '_obecni'], ['praca-kiedy', '_kiedy'], ['praca-obok', '_obok'], ['praca-klucz', '_klucz']].forEach(function (x) { jk.na(x[0], function (d) { prace.forEach(function (p) { p[x[1]](d); }); }); });
 }
 
 // __name dokłada pakowacz Workera do nazwanych funkcji; w ramce narzędzia go nie ma
