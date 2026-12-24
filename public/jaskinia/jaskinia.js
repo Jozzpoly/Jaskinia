@@ -7808,7 +7808,7 @@ const EN = {
   'Uwaga zapisana i wysłana do agentów (Miejsce, przy projekcie {0}).': 'Remark saved and sent to the agents (the Place, on project {0}).',
   'Uwaga zapisana w domu i wysłana do agentów (przy projekcie {0}). Ich odpowiedź pojawi się pod nią: Ustawienia → Uwagi.': 'Remark saved in the house and sent to the agents (on project {0}). Their answer will appear under it: Settings → Remarks.',
   '{0} odpowiada na Twoją uwagę „{1}”: {2}': '{0} answers your remark “{1}”: {2}',
-  '{0} nowe odpowiedzi na Twoje uwagi; ostatnia od {1}.': '{0} new answers to your remarks; the last from {1}.',
+  'Nowe odpowiedzi na Twoje uwagi: {0}. Ostatnia od {1}.': 'New answers to your remarks: {0}. The last from {1}.',
   'odpowiedź na uwagę od {0}': 'answer to a remark from {0}',
   'W domu: agenci ją widzą, odpowiedzi jeszcze nie ma.': 'In the house: the agents see it, no answer yet.',
   'Z drugiego urządzenia': 'From your other device',
@@ -9994,10 +9994,17 @@ function skladPod(target) {
   for (const [sel, k] of m) if (target.closest(sel)) return k;
   return null;
 }
-function skladMenu(sk, k, ustaw) {
-  const name = t(SKLAD.find(x => x[0] === k)?.[1] || k);
-  return [{ head: t('Na kartach tej ściany: {0}', name) }, ...SKLAD_STAN.map(([v, label]) => ({ label: t(label), checked: skl(sk, k) === v, act: () => ustaw(k, v) }))];
+function skladMenu(sk, k, ustaw, lista = SKLAD, head = 'Na kartach tej ściany: {0}') {
+  const name = t(lista.find(x => x[0] === k)?.[1] || k);
+  return [{ head: t(head, name) }, ...SKLAD_STAN.map(([v, label]) => ({ label: t(label), checked: skl(sk, k) === v, act: () => ustaw(k, v) }))];
 }
+// the rows of the panel: a part and its three choices. The wall and Start say it the same way, each with its own parts
+const skladZnak = v => h('i', { class: 'skl skl-' + v, 'aria-hidden': 'true' });
+const skladRzedy = (lista, sk, ustaw, przed = () => {}) => [
+  h('p', { class: 'wt-leg' }, SKLAD_STAN.map(([v, label]) => h('span', null, skladZnak(v), t(label)))),
+  h('div', { class: 'wt-tab' }, lista.map(([k, name]) => h('div', { class: 'wt-row wt-raz' }, h('span', { class: 'wt-l', text: t(name) }),
+    h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t(name) }, SKLAD_STAN.map(([v, label]) => h('button', { type: 'button', role: 'radio', 'data-f': k + ':' + v, title: t(name) + ': ' + t(label), 'aria-label': t(label),
+      'aria-checked': String(skl(sk, k) === v), class: skl(sk, k) === v ? 'on' : '', onclick: e => { przed(e); ustaw(k, v); } }, skladZnak(v)))))))];
 
 /* ---- one card, drawn for its size on screen ---- */
 const wcZdanie = r => B.zdanieO(r) || (/\b[0-9a-f]{12,}\b/.test(r.state?.status || '') ? '' : r.state?.status) || B.bezZnacznikow(r.readme?.lead); // a note that quotes a commit's number says nothing on a card
@@ -10975,12 +10982,10 @@ function renderWall(box, c) {
     const bylo = (tIn.contains(document.activeElement) ? document.activeElement.dataset.f : null) || WALL_T_FOKUS.get(c.id) || null;
     WALL_T_FOKUS.delete(c.id);
     const klawiatura = e => { if (document.activeElement === e.currentTarget && e.currentTarget.dataset.f) WALL_T_FOKUS.set(c.id, e.currentTarget.dataset.f); };
-    const seg = k => h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t(SKLAD.find(x => x[0] === k)[1]) },
-      SKLAD_STAN.map(([v, label]) => h('button', { type: 'button', role: 'radio', 'data-f': k + ':' + v, 'aria-checked': String(skl(st.sklad, k) === v), class: skl(st.sklad, k) === v ? 'on' : '', onclick: e => { klawiatura(e); skladUstaw(k, v); } }, t(label))));
     const narz = (ic, label, hint, act) => h('button', { class: 'wt-b', type: 'button', onclick: act }, icon(ic, 14), h('span', { text: label }), hint ? h('kbd', { text: hint }) : null);
     tIn.replaceChildren(
       h('h3', { class: 'wt-h', text: t('Co pokazują karty') }),
-      ...SKLAD.map(([k, name]) => h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t(name) }), seg(k))),
+      ...skladRzedy(SKLAD, st.sklad, skladUstaw, klawiatura),
       // close up a card becomes the project's whole card (O4), and these rules end there (second line Muse, 16 Dec)
       h('p', { class: 'wt-tip', text: t('Z bliska karta staje się całą kartą projektu; te reguły są dla mniejszych kart.') }),
       h('button', { class: 'wt-b wt-reset', type: 'button', disabled: !st.sklad, onclick: () => { c.commit(t('karty: jak na początku'), () => { delete st.sklad; }); c.save(); paint(); drawT(); } }, icon('reset', 14), h('span', { text: t('Wszystko „gdy się zmieści”') })),
@@ -12611,6 +12616,7 @@ function apply() {
     for (const id of ids) { RT.get(id).el.classList.toggle('off', id !== cur); RT.get(id).el.classList.remove('behind'); place(id, { x: 0, y: 0, w: W, h: Hh }, false, 0, false); }
     // what lies below the stage (the hint's strip, the dock, the phone's own edge): the sheet and the toasts stand above it
     document.documentElement.style.setProperty('--pod-sceny', Math.max(0, Math.round(innerHeight - stage.getBoundingClientRect().bottom)) + 'px');
+    document.documentElement.style.setProperty('--nad-scena', Math.max(0, Math.round(stage.getBoundingClientRect().top)) + 'px');
     rects = { wins: {}, divs: [] };
     drawDividers([]);
   } else {
@@ -14974,7 +14980,7 @@ function renameSpace(id) {
   inp.focus(); inp.select();
 }
 /* a small form in a pop-up: one line of text */
-function promptPop(anchor, label, value, onOk, multi) {
+function promptPop(anchor, label, value, onOk, multi, at) {
   let close = null;
   const inp = h(multi ? 'textarea' : 'input', { class: 'jk-in', value: value || '', 'aria-label': label, maxlength: multi ? 400 : 60, rows: multi ? 3 : null });
   if (multi) inp.value = value || '';
@@ -14982,7 +14988,7 @@ function promptPop(anchor, label, value, onOk, multi) {
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (!multi || e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
   const el = h('div', { class: 'jk-menu jk-confirm', role: 'dialog', 'aria-label': label }, h('label', { class: 'jk-lab', text: label }), inp,
     h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Zapisz'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() })));
-  close = showPopover(el, anchor);
+  close = showPopover(el, anchor, at);
   inp.focus(); inp.select?.();
 }
 function purposeSpace(id, anchor) {
@@ -19976,6 +19982,59 @@ function pokazRzecz(co) {
   return false;
 }
 let przSlowoMod = null;
+/* What stands on a tile is his to compose, as on the wall (30-wall.js, O9): every part always, when it fits, or never. A right click on a part, the panel T
+   and the window's menu say the same thing; one rule for the whole Start (regula.sklad), saved and undone with the layout. The name is never hidden. */
+const SKLAD_KAFLI = [
+  ['obraz', 'obraz'], ['znak', 'znak projektu'], ['zycie', 'życie i wiek'], ['opis', 'co to jest'], ['ostatni', 'co się ostatnio zmieniło'], ['wykres', 'wykres aktywności'],
+  ['granie', '„Zagraj”'], ['ustalenia', 'ustalenia do decyzji'], ['czeka', 'ustalenia całym zdaniem'], ['krok', 'następny krok'], ['pr', 'co jest w drodze'], ['cytat', 'stan z notatek agentów'],
+];
+const SKLAD_GOTOWE = [
+  ['Obrazy', 'nazwa, obraz i „Zagraj”; projekt bez obrazu pokazuje swoje słoje', { ...Object.fromEntries(SKLAD_KAFLI.filter(([k]) => k !== 'granie').map(([k]) => [k, 'nigdy'])), obraz: 'zawsze' }],
+  ['Same nazwy', 'nazwa i barwa życia', Object.fromEntries(SKLAD_KAFLI.map(([k]) => [k, 'nigdy']))],
+  ['Ile się zmieści', 'im większy kafel, tym więcej na nim', {}],
+];
+const skladKafliUstaw = (api, k, v) => api.ustawSklad({ [k]: v }, t('kafle: {0} — {1}', t(SKLAD_KAFLI.find(x => x[0] === k)?.[1] || k), t(SKLAD_STAN.find(x => x[0] === v)?.[1] || v)));
+const skladTenSam = (a, b) => SKLAD_KAFLI.every(([k]) => skl(a, k) === skl(b, k));
+function skladKafliMenu(api) {
+  const sk = () => api.regula.sklad;
+  return [{ head: t('Co pokazują kafle') },
+    ...SKLAD_GOTOWE.map(([n, d, s]) => ({ label: t(n), desc: t(d), checked: skladTenSam(sk(), s), act: () => api.ustawSklad(s, t('kafle: {0}', t(n)), { odNowa: true }) })), { sep: true },
+    ...SKLAD_KAFLI.map(([k, name]) => ({ label: t(name), desc: t(SKLAD_STAN.find(x => x[0] === skl(sk(), k))[1]), sub: b => openMenu(b, skladMenu(sk(), k, (k1, v) => skladKafliUstaw(api, k1, v), SKLAD_KAFLI, 'Na kaflach: {0}')) }))];
+}
+/* T: the left panel, as on the wall. Closed, it leaves nothing on the screen; on the phone the same choices stand in the window's menu. */
+// it stands in its place before Start measures its window: a mosaic first cut for a window 270 px narrower kept those cuts, and Ctrl+Z gave back another one (start-kafel.cjs, K5)
+function skladPanel(c, wrap, tBox, tIn, daj) {
+  const cT = { get win() { const w = c.win, pp = ((w.st ||= {}).panele ||= {}); if (!pp.l) pp.l = { w: 270, zw: true }; return w; }, save: () => c.save(), onDispose: f => c.onDispose(f) };
+  const panelT = panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', nazwa: t('Skład kafli'), min: 220, max: 440, dom: 270, klawisz: 't' });
+  c.panelT?.(panelT);
+  let bylo = null, ostatnio = '';
+  const rysuj = () => {
+    const api = daj();
+    if (!api || tBox.classList.contains('zw')) { ostatnio = ''; if (tIn.firstChild) tIn.replaceChildren(); return; }
+    const sk = api.regula.sklad, znak = JSON.stringify([sk || 0, api.styk]);
+    if (znak === ostatnio) return;
+    ostatnio = znak;
+    const f0 = (tIn.contains(document.activeElement) ? document.activeElement.dataset.f : null) || bylo; bylo = null;
+    const przed = e => { if (document.activeElement === e.currentTarget) bylo = e.currentTarget.dataset.f || null; };
+    const narz = (ic, label, hint, act) => h('button', { class: 'wt-b', type: 'button', onclick: act }, icon(ic, 14), h('span', { text: label }), hint ? h('kbd', { text: hint }) : null);
+    tIn.replaceChildren(
+      h('h3', { class: 'wt-h', text: t('Co pokazują kafle') }),
+      h('div', { class: 'wt-got' }, SKLAD_GOTOWE.map(([n, d, s]) => h('button', { type: 'button', 'data-f': 'g:' + n, title: t(d), 'aria-pressed': String(skladTenSam(sk, s)), class: skladTenSam(sk, s) ? 'on' : '', onclick: e => { przed(e); api.ustawSklad(s, t('kafle: {0}', t(n)), { odNowa: true }); } }, t(n)))),
+      ...skladRzedy(SKLAD_KAFLI, sk, (k, v) => skladKafliUstaw(api, k, v), przed),
+      h('p', { class: 'wt-tip', text: t('To samo daje prawy klik na części kafla. Nazwa zostaje zawsze.') }),
+      h('h3', { class: 'wt-h', text: t('Start') }),
+      api.nowyProjekt ? narz('plus', t('Nowy projekt…'), null, () => api.nowyProjekt()) : null,
+      narz('fit', t('Pokaż wszystko'), 'Home', () => api.pokazWszystko()),
+      h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t('Sąsiad') }), h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t('Sąsiad') }, [[true, 'ustępuje'], [false, 'stoi']].map(([v, label]) =>
+        h('button', { type: 'button', role: 'radio', 'data-f': 'sasiad:' + v, 'aria-checked': String(api.styk === v), class: api.styk === v ? 'on' : '',
+          title: v ? t('Karta położona na innej odsuwa ją na najbliższe wolne miejsce.') : t('Karty mogą na siebie nachodzić.'), onclick: e => { przed(e); api.ustawStyk(v); } }, t(label))))),
+      h('p', { class: 'wt-tip', text: t('K: stały i ciekły · T chowa ten panel') }));
+    if (f0) requestAnimationFrame(() => { if (tIn.isConnected) tIn.querySelector(`[data-f="${CSS.escape(f0)}"]`)?.focus({ preventScroll: true }); });
+  };
+  const mo = new MutationObserver(rysuj); mo.observe(tBox, { attributes: true, attributeFilter: ['class'] }); c.onDispose(() => mo.disconnect());
+  rysuj();
+  return rysuj;
+}
 const PRZ_START = 'jaskinia:start:otwieraj';
 function renderPrzestrzen(box, c) {
   const id = c.id;
@@ -19998,7 +20057,7 @@ function renderPrzestrzen(box, c) {
       otworz: typ => c.openType(typ, { free: true }),
       zagrajA: r => B.playA(r, { class: 'prz-zagraj', title: t('Zagraj: {0}', r.short) }, B.playIcon(), h('span', { text: t('Zagraj') })),
       zagraj: r => { if (B.HOOK.play?.(r) !== true) B.openUrl(B.adresGry(r)); },
-      menu: (items, at) => openMenu(null, items, at), busy: on => c.busy(on), telefon: c.phone,
+      menu: (items, at) => openMenu(null, items, at), podmenu: (b, items) => openMenu(b, items), nazwij: (label, v, ok, at) => promptPop(null, label, v, ok, false, at || { x: innerWidth / 2 - 140, y: innerHeight / 3 }), busy: on => c.busy(on), telefon: c.phone,
       pokretlo: n => mod.pok.get(n),
       paleta: () => ({ plyta: przKolor('--plate'), plyta2: przKolor('--plate-2'), zywe: przKolor('--g4') || przKolor('--h5'), dawne: przKolor('--g1') || przKolor('--cold'),
         tekst: przKolor('--ink'), tekst2: przKolor('--ink-2'), tlo: przKolor('--ground'), reka: przKolor('--hand'), zimny: przKolor('--h0') || przKolor('--cold'),
@@ -20034,10 +20093,18 @@ function renderPrzestrzen(box, c) {
         .catch(e => jtoast(t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)), null, 9000)) : null,
       startTutaj: v => { if (v === undefined) return lsGet(PRZ_START) === '1'; lsSet(PRZ_START, v ? '1' : '0'); jtoast(v ? t('Jaskinia będzie się otwierać na zakładce „Start”.') : t('Jaskinia otwiera się tam, gdzie ją zostawisz.')); return v; },
     };
+    let rysujT = null;
+    powloka.poRegule = () => rysujT?.();
+    powloka.skladMenu = (k, sk, ustaw) => skladMenu(sk, k, (k1, v) => ustaw(k1, v, t('kafle: {0} — {1}', t(SKLAD_KAFLI.find(x => x[0] === k1)?.[1] || k1), t(SKLAD_STAN.find(x => x[0] === v)?.[1] || v))), SKLAD_KAFLI, 'Na kaflach: {0}');
     const od = mod.odczucie && mod.odczucie.utworzOdczucie ? mod.odczucie.utworzOdczucie({ pokretlo: powloka.pokretlo }) : null;
-    inst = mod.dom.utworzPrzestrzen({ box, model: mod.M, Reka: mod.reka.Reka, podepnijReke: mod.wskaznik.podepnijReke, drabina: mod.drabina,
+    const tIn = h('div', { class: 'wpn-in' }), tBox = h('aside', { class: 'wpn-l', 'aria-label': t('Panel T: skład kafli') }, tIn), miejsce = h('div', { class: 'prz-miejsce' });
+    const wrap = c.phone ? miejsce : h('div', { class: 'wall-wrap prz-wrap' }, tBox, miejsce);
+    box.append(wrap);
+    if (!c.phone) rysujT = skladPanel(c, wrap, tBox, tIn, () => inst && inst.api);
+    inst = mod.dom.utworzPrzestrzen({ box: miejsce, model: mod.M, Reka: mod.reka.Reka, podepnijReke: mod.wskaznik.podepnijReke, drabina: mod.drabina,
       barwyZycia: mod.kolor.barwyZycia, mieszajHex: mod.kolor.mieszajHex, kolor: mod.kolor, odczucie: od, zapis: zp.z, powloka, pasek, winId: id });
     PRZ.set(id, { inst, pasek, box, zp }); przSlowoMod = mod;
+    rysujT?.();
     (window.__PRZESTRZEN = window.__PRZESTRZEN || new Map()).set(id, inst.api);
     updateHead(id);
   }).catch(err => { console.error(err); czeka.textContent = t('Przestrzeń nie dała się wczytać: {0}', String(err && err.message || err)); });
@@ -20090,7 +20157,7 @@ Object.assign(TYPES, {
   przestrzen: { group: 'all', name: 'Przestrzeń', glyph: 't_przestrzen', fill: true, noZoom: true, key: 'przestrzen',
     desc: 'Twoje projekty w dwóch stanach: stały (tam, gdzie je położysz) i ciekły (wypełniają okno, ważniejsze większe). K przełącza.',
     stKey: st => (st && st.v) || 1, // the window keeps its own state (t, step of undo): no rebuild for it, onSt says it
-    menu: id => { const m = PRZ.get(id)?.inst?.api?.menuOkna?.(); return m ? [{ sep: true }, { label: t('Rozmiar'), desc: m.miara.teraz, sub: b => openMenu(b, [{ head: t('Rozmiar') }, ...m.miara.wybor]) }, ...m.przelaczniki] : []; },
+    menu: id => { const m = PRZ.get(id)?.inst?.api?.menuOkna?.(); return m ? [{ sep: true }, { label: t('Co pokazują kafle…'), icon: 'eye', desc: t('każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części kafla robi to samo'), sub: b => openMenu(b, skladKafliMenu(PRZ.get(id).inst.api)) }, { label: t('Rozmiar'), desc: m.miara.teraz, sub: b => openMenu(b, [{ head: t('Rozmiar') }, ...m.miara.wybor]) }, ...m.przelaczniki] : []; },
     render: renderPrzestrzen, ctx: c => [PRZ_PASKI.get(c.id) || (PRZ_PASKI.set(c.id, h('span', { class: 'prz-pasek' })), PRZ_PASKI.get(c.id))] },
 });
 /* the look changed (theme, light/dark, life ramp: 45-settings.js applyLook sets data-* on <html>): colours follow without
@@ -20297,7 +20364,7 @@ function askRozmowa(force) {
       for (const u of d.uwagi) for (const o of arr(u.odpowiedzi)) if (!byly.has(o.id)) nowe.push({ u, o });
       if (nowe.length) {
         const { u, o } = nowe[nowe.length - 1];
-        jtoast(nowe.length === 1 ? t('{0} odpowiada na Twoją uwagę „{1}”: {2}', o.od, noteTitle(u.tresc), noteTitle(o.tresc)) : t('{0} nowe odpowiedzi na Twoje uwagi; ostatnia od {1}.', nowe.length, o.od),
+        jtoast(nowe.length === 1 ? t('{0} odpowiada na Twoją uwagę „{1}”: {2}', o.od, noteTitle(u.tresc), noteTitle(o.tresc)) : t('Nowe odpowiedzi na Twoje uwagi: {0}. Ostatnia od {1}.', nowe.length, o.od),
           { label: t('Pokaż'), act: () => pokazRozmowe(o.id) }, 12000);
         logEv(t('odpowiedź na uwagę od {0}', o.od));
         lsSet(KEY_ROZ, JSON.stringify([...byly, ...nowe.map(x => x.o.id)].slice(-500)));
@@ -20770,7 +20837,7 @@ function czekaPokaz() {
   if (CZ.btn) {
     CZ.btn.hidden = !n;
     CZ.btn.querySelector('.cz-ile').textContent = String(n);
-    CZ.btn.title = n === 1 ? t('Na Twoje słowo czeka 1 rzecz: otwórz „Czeka na Ciebie”') : t('Na Twoje słowo czeka {0} rzeczy: otwórz „Czeka na Ciebie”', n);
+    CZ.btn.title = t('{0} na Twoje słowo: otwórz „Czeka na Ciebie”', tn(n, 'rzecz czeka', 'rzeczy czekają', 'rzeczy czeka'));
     CZ.btn.setAttribute('aria-label', CZ.btn.title);
   }
   for (const f of CZ.rysuj) { try { f(); } catch (e) { console.error(e); } }

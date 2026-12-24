@@ -245,6 +245,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const ob = (r.obraz && (r.obraz.src || r.obraz)) || (rp && rp.obraz && (rp.obraz.src || rp.obraz)) || '';
     const src = typeof ob === 'string' && /^(https?:\/\/|\/)/.test(ob) ? ob : '';
     if (src !== k.obrazSrc) { k.obrazSrc = src; k.obraz.replaceChildren(); k.obraz.hidden = true; }
+    k.czesci.rodzina.textContent = stan().nazwyRodzin.get(r.rodzina) || '';
     if (!rp) return;
     const kiedy = P.kiedy ? P.kiedy(rp.last_ts) : '';
     const ile = P.ile ? P.ile(rp.commits || 0, 'commit', 'commity', 'commitów') : `${rp.commits || 0} ${t_('commitów')}`;
@@ -355,7 +356,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const sImie = M.szczebelSkladu(przepis, 'imie');
     const fraza = szukaj.trim().toLowerCase();
     const wk = 1 - t; // waga twarzy karty
-    const tk = Math.round(t * 100);
+    const wola = M.wolaSkladu(regula), tk = Math.round(t * 100) + JSON.stringify((regula && regula.sklad) || 0); // inny skład układa każdy kafel od nowa
     // przy wielu rzeczach w czasie przejścia treść zostaje z ostatniego ułożenia (tylko płyta zmienia rozmiar i barwę);
     // pełne ułożenie wraca w pierwszej klatce po przejściu
     const tanio = (!!tAnim || performance.now() - suwakCzas < 160) && wyswietlane.size > 80;
@@ -421,10 +422,10 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         k.kropka.style.background = b.zycie;
         if (k.zyOst !== b.zycie) { k.zyOst = b.zycie; kb.style.setProperty('--zy', b.zycie); }
         k.blask.style.opacity = !k.ash && k.stopien != null && k.stopien >= 0.5 ? (t * t * tnij(pok('wyglad.przestrzen.blask', 1), 0, 2)).toFixed(3) : '0';
-        if (zmianaRozmiaru) { if (tanio || budzet <= 0) { k.brudna = true; if (!tanio) brudnych++; } else { budzet--; ulozRzecz(k, r, sw, sh, wk, przepis, sImie); } }
+        if (zmianaRozmiaru) { if (tanio || budzet <= 0) { k.brudna = true; if (!tanio) brudnych++; } else { budzet--; ulozRzecz(k, r, sw, sh, wk, przepis, sImie, wola); } }
       }
       if (k.brudna && !tanio && budzet <= 0) brudnych++;
-      else if (k.brudna && !tanio && budzet-- > 0) { k.brudna = false; k.ostatnie = ''; k.el.style.transform = `translate(${p.x}px, ${p.y}px)`; k.el.style.width = sw + 'px'; k.el.style.height = sh + 'px'; k.baza = { w: sw, h: sh }; ulozRzecz(k, r, sw, sh, wk, przepis, sImie); }
+      else if (k.brudna && !tanio && budzet-- > 0) { k.brudna = false; k.ostatnie = ''; k.el.style.transform = `translate(${p.x}px, ${p.y}px)`; k.el.style.width = sw + 'px'; k.el.style.height = sh + 'px'; k.baza = { w: sw, h: sh }; ulozRzecz(k, r, sw, sh, wk, przepis, sImie, wola); }
       // odczucie: transform wnętrza karty (osobno od układu)
       const e = od.dla(id, czas);
       const obrot = e.obrot || 0; // jeden obrót: z odczucia (silnik ma swój wyłączony, ustawienia przechyl: false)
@@ -458,7 +459,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   }
   // Skład jednej rzeczy przy rozmiarze sw × sh na ekranie i wadze twarzy karty wk: alfa z przepisu, wysokość z przydziału,
   // więc żadna część nie wychodzi poza rzecz i nie wchodzi na inną; imię najpierw, sygnały w zarezerwowanym rogu.
-  function ulozRzecz(k, r, sw, sh, wk, przepis, sImie) {
+  function ulozRzecz(k, r, sw, sh, wk, przepis, sImie, wola) {
     const wsz = wk * wk * (3 - 2 * wk);
     const wlasnaKarty = wsz > 0.001 && przepis === M.SKLAD_DOMYSLNY;
     const czK = wlasnaKarty ? new Map(M.skladRzeczy(PRZEPIS_KARTY, sw, sh).map((c) => [c.co, c.alfa])) : null;
@@ -471,7 +472,10 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     // alfa części stromiej niż w przepisie: część jest albo jej nie ma, a przejście zostaje płynne, tylko krótsze
     // (11 XII, sumienie kroku 1: półprzezroczysty opis i półprzezroczysty znak wyglądały jak usterka)
     // imię ma próg niżej: jest pierwsze, więc wolimy je całe niż blade (blade imię w wąskim kaflu wyglądało jak usterka)
-    const a = (co) => ((co === 'imie' ? bezImienia : zaMaly) || (bezStopki && (co === 'granie' || co === 'kolejnosc')) || (k.pusty && k.pusty[co]) ? 0 : co === 'imie' && waski ? 1 : tnij(((cz.get(co) || 0) - (co === 'imie' ? 0.1 : 0.3)) / 0.4, 0, 1));
+    // jego wybór (regula.sklad) jest przed miarą: „nigdy” to nigdy, „zawsze” od najmniejszego kafla, który niesie cokolwiek poza nazwą
+    // ▶ jest albo go nie ma: blady na telefonie wyglądał jak wyłączony guzik (24 XII)
+    const zMiary = (co) => { const v = tnij(((cz.get(co) || 0) - (co === 'imie' ? 0.1 : 0.3)) / 0.4, 0, 1); return co === 'granie' ? (v > 0.35 ? 1 : 0) : v; };
+    const a = (co) => ((co === 'imie' ? bezImienia : zaMaly) || wola(co) === 'nigdy' || (bezStopki && (co === 'granie' || co === 'kolejnosc')) || (k.pusty && k.pusty[co]) ? 0 : wola(co) || (co === 'imie' && waski) ? 1 : zMiary(co));
     const kb = k.kb;
     k.el.classList.toggle('kropka', !waski && (sw < 18 || sh < 14));
     // marginesy rosną z rzeczą: mała karta oddaje je imieniu (karta 100 px: 6 px zamiast 11)
@@ -480,7 +484,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     kb.style.padding = `${padT.toFixed(1)}px ${padX.toFixed(1)}px ${padT.toFixed(1)}px ${padL.toFixed(1)}px`;
     kb.style.borderRadius = (3 + 7 * wk).toFixed(1) + 'px';
     // sygnały w rogu: liczba ustaleń do decyzji i kropka „nowe”
-    const aS = a('ustalenia'), aU = k.ust.czeka ? aS : 0, aN = k.nowa ? aS : 0;
+    const aU = k.ust.czeka ? a('ustalenia') : 0, aN = k.nowa && !zaMaly ? zMiary('ustalenia') : 0;
     k.u.style.opacity = String(aU); k.u.hidden = aU < 0.01;
     k.nowe.style.opacity = String(aN); k.nowe.hidden = aN < 0.01;
     // w kaflu w rogu płyty (imię ustępuje mu miejsca), w karcie na narożniku poza płytą (imię ma całą szerokość)
@@ -489,12 +493,12 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const sygW = ((aU >= 0.01 ? 21 : 0) + (aN >= 0.01 ? 10 : 0)) * (1 - wsz) + (aU >= 0.01 || aN >= 0.01 ? Math.max(0, 11 - padX) * wsz : 0);
     // znak projektu: twarz karty, rośnie z rzeczą. Imię jest pierwsze: gdy przy znaku nie zmieściłoby się wcale, znak
     // ustępuje tej jednej karcie; poza tym znak jest na każdej karcie od progu, żeby karty były spójne (11 XII)
-    let aZ = tnij((a('znak') * wsz - 0.35) / 0.3, 0, 1); // prawie zero-jedynkowo: półprzezroczysty znak wyglądał jak widmo
+    let aZ = wola('znak') ? a('znak') : tnij((a('znak') * wsz - 0.35) / 0.3, 0, 1); // prawie zero-jedynkowo: półprzezroczysty znak wyglądał jak widmo; „zawsze” stawia go też na kaflu
     const zs = tnij(Math.min(sh * 0.3, sw * 0.2), 22, SZER_ZNAKU);
     k.kol.style.paddingRight = sygW + 'px';
     // imię
     const aI = a('imie');
-    const sygPion = (k.ust.czeka || k.nowa) && aS > 0.01 ? 20 : 0;
+    const sygPion = aU > 0.01 || aN > 0.01 ? 20 : 0;
     const poleBez = sw - padL - padX - sygW - 2; // 2 px zapasu na zaokrąglenie kubełka
     // mała karta (niższa niż 72 px albo za wąska na znak obok imienia) nosi znak jako stempel w lewym dolnym rogu, obok ▶ i numeru, a imię ma całą szerokość;
     // większa karta nosi go w głowie obok imienia. Tak każda karta od progu ma znak, a układ zależy od rozmiaru, nie od
@@ -513,6 +517,8 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       return u0;
     };
     let u = imieW(poleSzer);
+    // kółko w rogu zabierało szerokość i krótka nazwa kładła się wzdłuż boku („JURE”, „Coopege” na telefonie, 24 XII): najpierw pod kółkiem, na całą szerokość, poziomo
+    if (u && u.pionowo && sygW > 0 && aI > 0.001) { podSyg = 20; const v = imieW(sw - padL - padX - 2); if (v && !v.pionowo) u = v; else podSyg = 0; }
     // imię jest pierwsze: gdy przy znaku w głowie się nie mieści, znak idzie na stempel; gdy i nad stemplem się nie mieści,
     // znak tej karcie ustępuje całkiem (karta bez imienia jest gorsza niż karta bez znaku)
     if (aZ >= 0.01 && aI > 0.001 && !u && !stempel) { stempel = true; u = imieW(poleBez); }
@@ -590,16 +596,25 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     // wiersz życia tylko tam, gdzie zmieści sens; próg stromy, bo blady wiek w kolorze prawie tła wyglądał jak usterka
     // „zakończone” to jedno słowo: gdzie nie wchodzi całe, wiersza nie ma
     czesci[1].alfa *= zyDwa ? tnij((kolW - 46) / 8, 0, 1) : tnij((kolW - 70) / 10, 0, 1); czesci[1].alfa *= tnij((kolW - (k.najZycia || 0) * 6.9 - 12 * wk) / 2 + 1, 0, 1);
-    const P2 = M.przydzialMiejsca(czesci, wys, dostepne);
+    // obraz „zawsze” bierze swoje przed wszystkim, co stoi tylko, gdy się zmieści; ustępuje temu, co też ma być zawsze
+    // projekt bez obrazu ma w tym miejscu swoje słoje: są tylko jego, a pusta płyta obok obrazów innych wyglądała jak brak
+    let obrazH = 0; const wOb = wola('obraz'), szOb = sw - padL - padX, sloje = !k.obrazSrc && !!r.repo && !!P.znak;
+    if (wOb === 'zawsze' && (k.obrazSrc || sloje) && !zaMaly && !pion && szOb >= 40) {
+      const q = Math.min(szOb * 0.75, dostepne - 4 - czesci.reduce((s0, c) => s0 + (c.co === 'stopka' || wola(c.co) === 'zawsze' ? c.alfa * (wys[c.co] || 0) : 0), 0));
+      if (q >= 24) obrazH = q;
+    }
+    const podObraz = obrazH ? obrazH + 4 : 0, P2 = M.przydzialMiejsca(czesci, wys, dostepne - podObraz, M.kolejnoscSkladu(wola));
     // wykres jest sprężysty: miejsce, którego nic już nie wzięło, idzie w jego wysokość (do 30% rzeczy), więc duży kafel
     // nie zostaje pustą płytą, a wykres w dużym ma rozdzielczość, nie większy krój
     // wolne miejsce, którego nic nie wzięło: gdy rzecz ma obraz najnowszej wersji, idzie najpierw w obraz (okno do jej świata
     // w brzuchu dużego kafla i dużej karty, najwyżej 4:3 szerokości), a rytm zostaje w swojej wysokości; bez obrazu rytm jest
     // sprężysty jak dotąd (15 XII)
-    let wolne = dostepne - Object.values(P2).reduce((s0, q) => s0 + q.wys, 0), obrazH = 0;
-    if (k.obrazSrc && wolne >= 48 && sw - padL - padX >= 64) { obrazH = Math.min(wolne - 4, (sw - padL - padX) * 0.75); wolne -= obrazH + 4; }
+    let wolne = dostepne - podObraz - Object.values(P2).reduce((s0, q) => s0 + q.wys, 0);
+    if (!obrazH && wOb !== 'nigdy' && (k.obrazSrc || (sloje && !zaMaly && !pion)) && wolne >= 48 && szOb >= 64) { obrazH = Math.min(wolne - 4, szOb * 0.75); wolne -= obrazH + 4; }
     if (!obrazH && P2.wykres.alfa > 0.99 && wolne > 0) P2.wykres.wys += Math.min(wolne, Math.max(0, sh * 0.3 - P2.wykres.wys));
-    if (obrazH && !k.obraz.firstChild) k.obraz.append(h('img', { src: k.obrazSrc, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }));
+    k.obraz.classList.toggle('zn', sloje);
+    if (obrazH && sloje && !k.obraz.firstChild) { if (znakiBudzet > 0) { znakiBudzet--; try { k.obraz.append(P.znak(r.repo, 240)); } catch { /* jak przy znaku */ } } else { k.brudna = true; brudnych++; } }
+    if (obrazH && !sloje && !k.obraz.firstChild) k.obraz.append(h('img', { src: k.obrazSrc, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }));
     if (obrazH && !k.filmGotow && k.r.obraz && k.r.obraz.film && P.ruchKadru) { k.filmGotow = true; k.obraz.dataset.film = k.r.obraz.film; P.ruchKadru(k.el, k.obraz); } // pod myszą obraz gry się rusza (24 XII)
     k.obraz.hidden = !obrazH;
     if (obrazH) k.obraz.style.height = obrazH.toFixed(1) + 'px';
@@ -611,8 +626,8 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       // skala słowami (11 XII, drugie sumienie: „wykres bez skali, w płaskich przypadkach włos”): ile dni pokazuje i ile
       // w nich było commitów; tylko gdy wykres jest dość wysoki, żeby podpis nie zasłaniał linii
       const sN = (k.wykresV || []).slice(-N).reduce((s0, x) => s0 + (Number(x) || 0), 0);
-      const pt = P2.wykres.wys >= 26 ? `${t_('ostatnie {0} dni', N)}: ${P.ile ? P.ile(sN, 'commit', 'commity', 'commitów') : sN}` : '';
-      if (k.wykresPodpis && k.wykresPodpis.textContent !== pt) k.wykresPodpis.textContent = pt;
+      const pt = P2.wykres.wys >= 34 ? `${t_('ostatnie {0} dni', N)}: ${P.ile ? P.ile(sN, 'commit', 'commity', 'commitów') : sN}` : '';
+      if (k.wykresPodpis && k.wykresPodpis.textContent !== pt) { k.wykresPodpis.textContent = pt; k.czesci.wykres.classList.toggle('zpod', !!pt); } // linia zaczyna się pod podpisem, nie na nim
     }
     for (const co of ['zycie', 'wykres', 'opis', 'cytat', 'czeka', 'krok', 'ostatni', 'pr', 'autorzy', 'rodzina']) {
       const e = k.czesci[co], q = P2[co];
@@ -634,7 +649,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const qs = P2.stopka;
     k.stopka.style.height = qs.wys.toFixed(1) + 'px';
     k.stopka.hidden = qs.wys < 0.5;
-    const ws = tnij((qs.wys - 13) / 5, 0, 1); // wiersz stopki pokazuje się dopiero, gdy mieści się cały (żadnego uciętego „nr”)
+    const ws = qs.wys >= 16 ? 1 : 0; // wiersz stopki pokazuje się dopiero, gdy mieści się cały (żadnego uciętego „nr” ani bladego ▶)
     k.liczby.style.opacity = String(a('liczby') * ws);
     k.nr.style.opacity = String(a('kolejnosc') * ws);
     if (k.zagraj) {

@@ -722,3 +722,14 @@ test('PD7. prawdziwe jądro: dwa urządzenia ruszają tę samą rzecz; przegrany
   await a.z.minie(40000);
   assert.equal(d.s.rzecz(d.widok.id).cechy.uklad.miejsca[d.projekty[0]].x, 100, 'po przywróceniu w domu jego wersja');
 });
+
+test('skład kafli (regula.sklad) scala się po częściach: dwa urządzenia zmieniają co innego i oba wybory zostają', () => {
+  const dok = (sklad) => ({ uklad: { v: 1, miejsca: {}, grupy: [] }, regula: { v: 1, miara: 'a28', ...(sklad ? { sklad } : {}) } });
+  const { dokument, ustapione } = scalZRaportem(dok({ opis: 'nigdy' }), dok({ opis: 'nigdy', obraz: 'zawsze' }), dok({ opis: 'nigdy', zycie: 'nigdy' }), { nasz: '2026-12-24T10:00:00Z', ich: '2026-12-24T11:00:00Z' });
+  assert.deepEqual(dokument.regula.sklad, { opis: 'nigdy', obraz: 'zawsze', zycie: 'nigdy' });
+  assert.equal(ustapione.reszta.length, 0, 'nikt nikomu nie ustąpił');
+  // ta sama część wybrana inaczej: wygrywa późniejszy zapis, a raport mówi, co ustąpiło
+  const x = scalZRaportem(dok(null), dok({ opis: 'zawsze' }), dok({ opis: 'nigdy' }), { nasz: '2026-12-24T10:00:00Z', ich: '2026-12-24T11:00:00Z' });
+  assert.equal(x.dokument.regula.sklad.opis, 'nigdy');
+  assert.deepEqual(x.ustapione.reszta.map((r) => [r.klucz, r.id, r.nasze, r.ich]), [['sklad', 'opis', 'zawsze', 'nigdy']]);
+});

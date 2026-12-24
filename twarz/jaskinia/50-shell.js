@@ -306,6 +306,7 @@ function apply() {
     for (const id of ids) { RT.get(id).el.classList.toggle('off', id !== cur); RT.get(id).el.classList.remove('behind'); place(id, { x: 0, y: 0, w: W, h: Hh }, false, 0, false); }
     // what lies below the stage (the hint's strip, the dock, the phone's own edge): the sheet and the toasts stand above it
     document.documentElement.style.setProperty('--pod-sceny', Math.max(0, Math.round(innerHeight - stage.getBoundingClientRect().bottom)) + 'px');
+    document.documentElement.style.setProperty('--nad-scena', Math.max(0, Math.round(stage.getBoundingClientRect().top)) + 'px');
     rects = { wins: {}, divs: [] };
     drawDividers([]);
   } else {
@@ -2669,7 +2670,7 @@ function renameSpace(id) {
   inp.focus(); inp.select();
 }
 /* a small form in a pop-up: one line of text */
-function promptPop(anchor, label, value, onOk, multi) {
+function promptPop(anchor, label, value, onOk, multi, at) {
   let close = null;
   const inp = h(multi ? 'textarea' : 'input', { class: 'jk-in', value: value || '', 'aria-label': label, maxlength: multi ? 400 : 60, rows: multi ? 3 : null });
   if (multi) inp.value = value || '';
@@ -2677,7 +2678,7 @@ function promptPop(anchor, label, value, onOk, multi) {
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (!multi || e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
   const el = h('div', { class: 'jk-menu jk-confirm', role: 'dialog', 'aria-label': label }, h('label', { class: 'jk-lab', text: label }), inp,
     h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Zapisz'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() })));
-  close = showPopover(el, anchor);
+  close = showPopover(el, anchor, at);
   inp.focus(); inp.select?.();
 }
 function purposeSpace(id, anchor) {

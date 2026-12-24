@@ -1064,7 +1064,7 @@ const EN = {
   'Uwaga zapisana i wysłana do agentów (Miejsce, przy projekcie {0}).': 'Remark saved and sent to the agents (the Place, on project {0}).',
   'Uwaga zapisana w domu i wysłana do agentów (przy projekcie {0}). Ich odpowiedź pojawi się pod nią: Ustawienia → Uwagi.': 'Remark saved in the house and sent to the agents (on project {0}). Their answer will appear under it: Settings → Remarks.',
   '{0} odpowiada na Twoją uwagę „{1}”: {2}': '{0} answers your remark “{1}”: {2}',
-  '{0} nowe odpowiedzi na Twoje uwagi; ostatnia od {1}.': '{0} new answers to your remarks; the last from {1}.',
+  'Nowe odpowiedzi na Twoje uwagi: {0}. Ostatnia od {1}.': 'New answers to your remarks: {0}. The last from {1}.',
   'odpowiedź na uwagę od {0}': 'answer to a remark from {0}',
   'W domu: agenci ją widzą, odpowiedzi jeszcze nie ma.': 'In the house: the agents see it, no answer yet.',
   'Z drugiego urządzenia': 'From your other device',

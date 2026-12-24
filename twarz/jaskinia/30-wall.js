@@ -215,10 +215,17 @@ function skladPod(target) {
   for (const [sel, k] of m) if (target.closest(sel)) return k;
   return null;
 }
-function skladMenu(sk, k, ustaw) {
-  const name = t(SKLAD.find(x => x[0] === k)?.[1] || k);
-  return [{ head: t('Na kartach tej ściany: {0}', name) }, ...SKLAD_STAN.map(([v, label]) => ({ label: t(label), checked: skl(sk, k) === v, act: () => ustaw(k, v) }))];
+function skladMenu(sk, k, ustaw, lista = SKLAD, head = 'Na kartach tej ściany: {0}') {
+  const name = t(lista.find(x => x[0] === k)?.[1] || k);
+  return [{ head: t(head, name) }, ...SKLAD_STAN.map(([v, label]) => ({ label: t(label), checked: skl(sk, k) === v, act: () => ustaw(k, v) }))];
 }
+// the rows of the panel: a part and its three choices. The wall and Start say it the same way, each with its own parts
+const skladZnak = v => h('i', { class: 'skl skl-' + v, 'aria-hidden': 'true' });
+const skladRzedy = (lista, sk, ustaw, przed = () => {}) => [
+  h('p', { class: 'wt-leg' }, SKLAD_STAN.map(([v, label]) => h('span', null, skladZnak(v), t(label)))),
+  h('div', { class: 'wt-tab' }, lista.map(([k, name]) => h('div', { class: 'wt-row wt-raz' }, h('span', { class: 'wt-l', text: t(name) }),
+    h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t(name) }, SKLAD_STAN.map(([v, label]) => h('button', { type: 'button', role: 'radio', 'data-f': k + ':' + v, title: t(name) + ': ' + t(label), 'aria-label': t(label),
+      'aria-checked': String(skl(sk, k) === v), class: skl(sk, k) === v ? 'on' : '', onclick: e => { przed(e); ustaw(k, v); } }, skladZnak(v)))))))];
 
 /* ---- one card, drawn for its size on screen ---- */
 const wcZdanie = r => B.zdanieO(r) || (/\b[0-9a-f]{12,}\b/.test(r.state?.status || '') ? '' : r.state?.status) || B.bezZnacznikow(r.readme?.lead); // a note that quotes a commit's number says nothing on a card
@@ -1196,12 +1203,10 @@ function renderWall(box, c) {
     const bylo = (tIn.contains(document.activeElement) ? document.activeElement.dataset.f : null) || WALL_T_FOKUS.get(c.id) || null;
     WALL_T_FOKUS.delete(c.id);
     const klawiatura = e => { if (document.activeElement === e.currentTarget && e.currentTarget.dataset.f) WALL_T_FOKUS.set(c.id, e.currentTarget.dataset.f); };
-    const seg = k => h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t(SKLAD.find(x => x[0] === k)[1]) },
-      SKLAD_STAN.map(([v, label]) => h('button', { type: 'button', role: 'radio', 'data-f': k + ':' + v, 'aria-checked': String(skl(st.sklad, k) === v), class: skl(st.sklad, k) === v ? 'on' : '', onclick: e => { klawiatura(e); skladUstaw(k, v); } }, t(label))));
     const narz = (ic, label, hint, act) => h('button', { class: 'wt-b', type: 'button', onclick: act }, icon(ic, 14), h('span', { text: label }), hint ? h('kbd', { text: hint }) : null);
     tIn.replaceChildren(
       h('h3', { class: 'wt-h', text: t('Co pokazują karty') }),
-      ...SKLAD.map(([k, name]) => h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t(name) }), seg(k))),
+      ...skladRzedy(SKLAD, st.sklad, skladUstaw, klawiatura),
       // close up a card becomes the project's whole card (O4), and these rules end there (second line Muse, 16 Dec)
       h('p', { class: 'wt-tip', text: t('Z bliska karta staje się całą kartą projektu; te reguły są dla mniejszych kart.') }),
       h('button', { class: 'wt-b wt-reset', type: 'button', disabled: !st.sklad, onclick: () => { c.commit(t('karty: jak na początku'), () => { delete st.sklad; }); c.save(); paint(); drawT(); } }, icon('reset', 14), h('span', { text: t('Wszystko „gdy się zmieści”') })),
