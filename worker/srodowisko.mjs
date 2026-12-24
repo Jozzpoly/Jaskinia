@@ -2879,6 +2879,14 @@ export class Srodowisko {
     return wProjekcie ? z.tresc : null;
   }
 
+  // Do której gry należy zapis kodu: do tej, która miała go pierwsza, także gdy dziś pokazuje już nowszy (25 XII 2026). Kopia niesie ten sam kod, więc rozstrzyga
+  // kolejność. Czyta wszystkie wersje narzędzi, dlatego pytający pamięta odpowiedź na stałe (jaskinia-dane.mjs), a widoczność sprawdza przy rzeczy, którą dostał.
+  graKodu(zapis) {
+    if (typeof zapis !== 'string' || !ZAPIS.test(zapis)) return null;
+    const a = this.q(`SELECT a.glowa FROM zapisy z JOIN akty a ON a.zapis = z.id WHERE z.rodzaj >= 'gosc/' AND z.rodzaj < 'gosc0' AND instr(z.tresc, ?) > 0 AND json_extract(z.tresc, '$.cechy.kod') = ? AND a.co = 'przesun' ORDER BY a.nr LIMIT 1`, zapis, zapis)[0];
+    return a && String(a.glowa).startsWith('rzecz:') ? String(a.glowa).slice(6) : null;
+  }
+
   // Gra z modułów (moduly.mjs). Sam tekst zapisu z kodem, teksty modułów, które wymienia strona (każdy po kluczu głównym: gra z dwunastu
   // modułów to dwanaście wierszy), kto pierwszy napisał daną treść i poprzednia treść modułu, gdy idzie się po wersjach narzędzia wstecz.
   tekstKodu(zapis) { return typeof zapis === 'string' && ZAPIS.test(zapis) ? this.q(`SELECT tresc FROM zapisy WHERE id = ? AND rodzaj = 'kod/1'`, zapis)[0]?.tresc ?? null : null; }

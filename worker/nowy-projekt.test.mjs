@@ -181,6 +181,17 @@ test('NP10. „Zagraj” z linkiem do jednej wersji gry otwiera właśnie ją i 
   assert.equal((await daj('https://dom.test/rzecz/' + g.rzecz)).pages, 'https://dom.test/gosc/' + k2); assert.equal((await daj('https://dom.test/rzecz/' + g.rzecz + '@9999')).pages, null); assert.equal((await daj('https://dom.test/rzecz/nie-ma')).pages, 'https://dom.test/rzecz/nie-ma');
 });
 
+// Jozz, 25 XII 2026, przy Coopege: „nie potrafię tego zlokalizowac, nie ma tego”. Kafel projektu włączał kod sprzed ośmiu dni, a suwaki miała ta sama gra dzisiaj
+test('NP11. karta, która wskazuje dawny kod gry, otwiera tę samą grę w dzisiejszej wersji; kopia jej nie przejmuje, a odłożona gra zostawia kod, który przyjął', async () => {
+  const { widok, ruch, s, r } = await dom(), kodZ = async (n) => (await s.kod('agent-x', '<!doctype html><title>' + n + '</title>', { op: 'np11-kod-000' + n })).zapis, k1 = await kodZ(1), k2 = await kodZ(2), k3 = await kodZ(3), cechy = (kod) => ({ nazwa: 'Coopege', opis: 'g', kod, umowa: 'okno/3' });
+  const g = await ruch('agent-x', { co: 'poloz', rodzaj: 'gosc/1', cechy: cechy(k1) }), p = await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'Coopege', zagraj: 'https://dom.test/gosc/' + k1 } }), jest = () => widok().repos.at(-1); assert.deepEqual([jest().pages, jest().gra?.id], ['https://dom.test/gosc/' + k1, g.rzecz]);
+  const kopia = await ruch('agent-x', { co: 'poloz', rodzaj: 'gosc/1', cechy: { ...cechy(k1), nazwa: 'Kopia' } }); await ruch('agent-x', { co: 'poloz', rzecz: kopia.rzecz, wersja: kopia.wersja, rodzaj: 'gosc/1', cechy: { ...cechy(k3), nazwa: 'Kopia' } });
+  const g2 = await ruch('agent-x', { co: 'poloz', rzecz: g.rzecz, wersja: g.wersja, rodzaj: 'gosc/1', cechy: cechy(k2) }); assert.deepEqual([jest().pages, jest().gra.id, jest().empty], ['https://dom.test/gosc/' + k2, g.rzecz, false]); assert.equal(s.kodGoscia(k1) !== null, true, 'dawny kod dalej się otwiera');
+  let razy = 0; const pyt = s.graKodu.bind(s); s.graKodu = (z) => { razy++; return pyt(z); }; assert.equal(JSON.parse(new DaneJaskini().odpowiedz(r, s).tekst).repos.at(-1).gra.id, g.rzecz, 'nowa instancja pamięta'); assert.equal(razy, 0, 'historii narzędzi nie czyta się drugi raz');
+  await ruch('jozz', { co: 'odloz', rzecz: g.rzecz, wersja: g2.wersja }); assert.deepEqual([jest().pages, jest().gra], ['https://dom.test/gosc/' + k1, undefined]);
+  await ruch('jozz', { co: 'poloz', rzecz: p.rzecz, wersja: s.rzecz(p.rzecz).wersja, rodzaj: 'projekt/1', cechy: { nazwa: 'Coopege', zagraj: 'https://dom.test/gosc/' + 'a'.repeat(64) } }); assert.deepEqual([jest().pages, jest().gra], ['https://dom.test/gosc/' + 'a'.repeat(64), undefined]); jest(); assert.equal(razy, 1, 'niczyj kod: pytanie raz na dobę');
+});
+
 test('NP3. nazwy: kolizja, sama interpunkcja, brak rodziny, adres do grania', () => {
   const p = (cechy, id = 'a1'.repeat(13)) => ({ id, rodzaj: 'projekt/1', utworzono: '2026-12-15T20:00:00.000Z', cechy });
   const rodziny = new Map([['materia', {}], ['nowe', {}]]);
