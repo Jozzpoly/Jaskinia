@@ -17,6 +17,7 @@ function pushUndo(label, before) {
   hh.undo.push({ label, L: before, t: Date.now() });
   if (hh.undo.length > 120) hh.undo.shift();
   hh.redo = [];
+  delete space.start; // his hand has been here (15-store.js, startowy)
   updateUndoUI();
 }
 function commit(label, fn) {
@@ -869,6 +870,7 @@ let lastGameWin = null; // the game window Jozz used last: where a plain "Zagraj
 function focusWin(id, bezKlawiatury) {
   if (L.wins[id]?.type === 'gra') lastGameWin = id;
   zywaFokus(id); if (ramkaReki !== id) ramkaReki = null; // 52d, 52f: where the hand is, said by the tool itself
+  const e0 = LIVE.get(id); if (e0) e0.rekaGdzieIndziej = false; // he came back to it by its bar or a key (rekaWOknie, 52-przyrzady.js)
   pasekAdresu(); // 59a-linki.js
   if (L.focus === id) return;
   const prev = L.focus;
@@ -1870,15 +1872,16 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
   return close;
 }
 /* a question with two answers, built into the page (the artifact viewer has no confirm()) */
-function askPop(anchor, { title, text, ok, okClass = 'danger', cancel = t('Zostaw') }, onOk) {
-  let close = null;
+function askPop(anchor, { title, text, ok, okClass = 'danger', cancel = t('Zostaw'), zwloka = 0 }, onOk) {
+  let close = null; const od = performance.now() + zwloka; // zwloka: a click still on its way from the window that asked is not an answer
   const el = h('div', { class: 'jk-menu jk-confirm', role: 'alertdialog', 'aria-label': title || text },
     title ? h('h3', { text: title }) : null,
     h('p', null, ...[].concat(text)),
     h('div', { class: 'jk-row' },
-      h('button', { class: 'btn ' + okClass, type: 'button', text: ok, onclick: () => { close(); onOk(); } }),
+      h('button', { class: 'btn ' + okClass, type: 'button', text: ok, disabled: zwloka > 0, onclick: () => { if (performance.now() < od) return; close(); onOk(); } }),
       h('button', { class: 'btn ghost', type: 'button', text: cancel, onclick: () => close() })));
   close = showPopover(el, anchor);
+  if (zwloka) setTimeout(() => { el.querySelector('.btn').disabled = false; }, zwloka); // it looks asleep for as long as it is
   el.querySelector('.btn.ghost').focus();
   return close;
 }
@@ -2174,24 +2177,42 @@ function rebuildAll() {
    The merged state comes on screen the way switching layouts does: windows that still exist keep running, windows the
    other tab closed go, a window whose note text changed is redrawn unless Jozz is typing in it. Undo history of a
    layout the other tab changed is dropped (undoing here would quietly undo that tab's work). */
-function takeForeign(text, anc) { // anc: the state in the house both sides last shared (55-feedback.js, domPrzyjmij)
+function takeForeign(text, anc, zDomu = false) { // anc: the state in the house both sides last shared; zDomu: they meet for the first time (55-feedback.js, domPrzyjmij)
   let theirs;
   try { theirs = JSON.parse(text); } catch { return; }
   if (!theirs || typeof theirs !== 'object' || !Array.isArray(theirs.spaces)) return;
   theirs = repair(theirs);
-  const mine = store, m = mergeStores(anc !== undefined ? anc : ancestorFor(theirs), store, theirs);
+  const mine = store, m = mergeStores(zDomu ? pierwszyPrzodek(store) : anc || ancestorFor(theirs), store, theirs, zDomu);
   synced(text, theirs);
+  // at the first meeting with the house whatever of this browser is not in the merged state goes into a copy, also when nothing lost a conflict
+  const przed = zDomu && cosGinie(mine, m.st) ? makeBackup(t('z tej przeglądarki, sprzed pierwszego wejścia'), null, mine) : null;
   if (m.lost.length) {
     // what lost a real conflict stays in an automatic copy, each side on its own: the other tab's state when something of
     // it lost, and this tab's state when something of this one lost (both can lose in one merge: GPT and Medium, 18 Oct)
     const kT = m.lost.some(x => x.side === 'theirs') ? makeBackup(t('z innej karty'), null, theirs) : true;
-    const kO = m.lost.some(x => x.side === 'ours') ? makeBackup(t('z tej karty, przed scaleniem'), null, mine) : true;
+    const kO = m.lost.some(x => x.side === 'ours') ? przed || makeBackup(t('z tej karty, przed scaleniem'), null, mine) : true;
     logEv(t('dwie karty zmieniły to samo: {0}', m.lost.map(x => x.name || (x.kind === 'note' ? t('notatka') : t('układ'))).join(', ')));
-    if (kT && kO) jtoast(t('To samo zmieniło się w dwóch kartach naraz. Nowsza notatka i układ z tej karty zostały, a druga wersja czeka w kopiach automatycznych.'), { label: t('Pokaż'), act: () => openSettings('kopie') }, 9000);
+    const tutejsze = zDomu ? m.lost.filter(x => x.kind === 'space' && x.side === 'ours') : [];
+    if (tutejsze.length) jtoast(kO ? t('Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach (Ustawienia → Kopie).')
+      : t('Stoi Twój układ z domu. Tego, który był w tej przeglądarce, nie dało się odłożyć do kopii (jej pamięć jest pełna), więc wróci tylko teraz.'), { label: t('Wolę tamten'), act: () => zamienUklady(tutejsze) }, kO ? 15000 : 60000);
+    else if (kT && kO) jtoast(t('To samo zmieniło się w dwóch kartach naraz. Nowsza notatka i układ z tej karty zostały, a druga wersja czeka w kopiach automatycznych.'), { label: t('Pokaż'), act: () => openSettings('kopie') }, 9000);
     else jtoast(t('To samo zmieniło się w dwóch kartach naraz, a pamięć przeglądarki jest pełna: drugiej wersji nie dało się odłożyć do kopii. Zapisz całą Jaskinię do pliku (Ustawienia → Eksport).'), { label: t('Pokaż'), act: () => openSettings('dane') }, 15000);
   }
   adoptStore(repair(m.st));
   if (!sameParts(store, theirs)) dirty = true; // this tab still holds something the other one has not seen
+}
+/* the layouts this browser had before it met the house, back over the ones from there, and the other way round: what they replace is kept by
+   this very page (and in a copy, when there is room for one), so the way back is one click too */
+function zamienUklady(lista, zDomu = false) {
+  makeBackup(zDomu ? t('z tej przeglądarki, przed zamianą') : t('z domu, przed zamianą'));
+  const byly = [];
+  for (const x of lista) { // v null: that layout was not there before, so the way back takes it off again
+    const i = store.spaces.findIndex(s => s.id === x.k); byly.push({ k: x.k, v: i < 0 ? null : JSON.stringify(store.spaces[i]) });
+    if (x.v === null) { if (i >= 0 && store.spaces.length > 1) store.spaces.splice(i, 1); } else if (i < 0) store.spaces.push(JSON.parse(x.v)); else store.spaces[i] = JSON.parse(x.v);
+  }
+  if (!store.spaces.some(s => s.id === store.cur)) store.cur = store.spaces[0].id;
+  rebuildAll();
+  jtoast(zDomu ? t('Stoi Twój układ z domu.') : t('Stoi układ z tej przeglądarki.'), { label: t('Cofnij'), act: () => zamienUklady(byly, !zDomu) });
 }
 /* an older build (before v6.3) wrote its own key: its whole state goes to a copy, newer notes come in (15-store.js) */
 let legacyTold = false;
@@ -2237,7 +2258,7 @@ function restoreBackup(id, quiet) {
   if (storageOK && !before) return noCopy();
   const d = clone(b.data);
   store.spaces = arr(d.spaces); store.cur = d.cur; store.sel = d.sel;
-  for (const [k, n] of Object.entries(obj(d.notes))) if (!store.notes[k] || (n.upd || 0) > (store.notes[k].upd || 0)) store.notes[k] = n;
+  for (const [k, n] of Object.entries(obj(d.notes))) if (!store.notes[k] || (n.upd || 0) > (store.notes[k].upd || 0)) store.notes[k] = { ...notatkaZPliku(n), ...(store.notes[k] && store.notes[k].okna ? { okna: store.notes[k].okna } : {}) };
   Object.assign(store.views, obj(d.views));
   for (const it of arr(d.saved)) if (it && it.id && !store.saved.some(x => x.id === it.id)) store.saved.push(it); // since v6.3 a copy holds them too
   store.saved.sort((a, b) => (b.at || 0) - (a.at || 0));
@@ -2675,7 +2696,9 @@ function bindKeys() {
   document.addEventListener('focusin', poKlawiszeGry);
   document.addEventListener('pointerdown', poKlawiszeGry, true);
   document.addEventListener('pointerover', oddajKlawiszeGry, true);
-  document.addEventListener('pointermove', e => { pointer.x = e.clientX; pointer.y = e.clientY; }, { passive: true });
+  const gdzieReka = e => { pointer.x = e.clientX; pointer.y = e.clientY; };
+  document.addEventListener('pointermove', gdzieReka, { passive: true });
+  document.addEventListener('pointerover', gdzieReka, { passive: true, capture: true }); // inside a frame the page hears no moves, only that the hand came onto it: without this a key pressed there went to the window it came from (a hand, 23 Dec)
   document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') B.untip(); }, { passive: true, capture: true });
   /* a key goes to the window under the hand, as in Blender (his 15 Dec 23:28 on N and T: „w róznych oknach mogą byc to
      ruzne panele”; a blind hand, 16 Dec: N with the pointer over the Puls opened the panel of the Mapa clicked before):

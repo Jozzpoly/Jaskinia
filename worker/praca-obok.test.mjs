@@ -44,6 +44,14 @@ test('PO3. zestaw: Shift+cyfra odkłada, cyfra wkłada, każde jest krokiem; naz
   zm((n) => { n.moc = 'dużo'; delete n.lampa; }); assert.equal(s.zywaZestaw(p, 3).ile, 2, 'część innego rodzaju i część, której nie ma, zostawia'); assert.equal(p.d.stan.moc, 'dużo'); assert.ok(!('lampa' in p.d.stan));
   p.l = {}; p.moge = false; assert.equal(s.zywaZestaw(p, 1), null, 'kto tylko patrzy, nie wkłada'); const mapa = stol({ a: ['m', { nazwa: 'Mapa', pola: Array(400).fill(1) }] }); assert.equal(mapa.zywaZestaw(mapa.p('m'), 1, true), null, 'mapa z setkami pól to nie zestaw');
 });
+test('PO8. zestaw napisany przez kogoś innego: cyfra bierze z niego tylko to, co sama mogłaby odłożyć, w zakresie i najwyżej trzysta części', () => {
+  const s = stol({ a: ['k', STAN()] }), p = s.p('k'), w = { moc: 9, hamulec: 77, 'napęd/moment': -500, 'napęd/ukryte': 0.9, strzel: 1, nazwa: 'Przejęte', miejsce: 'księżyc', lampa: 'javascript:1', abs: 'nie', 'kola/:p/nacisk': 4, 'kola/:p/id': 'x', 'zestawy/:z2/nazwa': 'x', 'nie/ma/tego': 1, '': 5, ['a/'.repeat(5000)]: 1 };
+  p.d.zmien({ nowy: { ...J(p.d.stan), zestawy: [{ id: 'z2', nazwa: '', w }] }, nazwa: 'od gościa', kto: 'gość:Ola', kiedy: 1 }); assert.equal(s.zywaZestaw(p, 2).ile, 4); const n = p.d.stan;
+  assert.deepEqual([n.moc, n.hamulec, n['napęd'].moment, n.kola[0].nacisk], [9, 4, 0, 4], 'za koniec tylko tam, gdzie narzędzie na to pozwala'); assert.deepEqual([n.nazwa, n.strzel, n['napęd'].ukryte, n.miejsce, n.lampa, n.abs, n.kola[0].id, n.zestawy[0].nazwa], ['Nastawy auta', 0, 0.5, 'plac', '#ffcc00', true, 'p', '']);
+  const o = stol({ a: ['k', { ...STAN(), zestawy: [{ id: 'z2', nazwa: '', w: { ...Object.fromEntries(Array.from({ length: 20000 }, (_, i) => ['kola/' + i + '/nacisk', 1])), moc: 1 } }] }] }), t0 = performance.now(); o.zywaZestaw(o.p('k'), 2); assert.ok(performance.now() - t0 < 250, 'klawisz nie zamarza'); assert.equal(o.p('k').d.stan.moc, 1.5, 'to, co za trzysetną, zostaje');
+  // gdy narzędzie samo stoi poza zakresem, zestaw go nie szarpie
+  const q = stol({ a: ['k', { ...STAN(), hamulec: 6 }] }), r = q.p('k'); q.zywaZestaw(r, 1, true); r.d.zmien({ nowy: { ...J(r.d.stan), moc: 3 }, nazwa: 'r', kto: 'ja', kiedy: 1 }); q.zywaZestaw(r, 1); assert.deepEqual([r.d.stan.hamulec, r.d.stan.moc], [6, 1.5]);
+});
 test('PO4. cyfra w czasie jazdy: tylko praca pod ręką, także gdy ręka jest nad jej panelem; bez zestawu cyfra należy do gry', () => {
   const s = stol({ a: ['k', STAN(), 'r1'], b: ['k2', { ...STAN(), moc: 3 }, 'r1'] }); s.LIVE.set('panel', { id: 'panel', gosp: 'a' }); const c = (id, code, o = {}) => s.zywaCyfra(s.LIVE.get(id), { co: 'keydown', code, ...o });
   assert.equal(c('a', 'Digit1'), false); assert.equal(c('a', 'Digit1', { shift: true }), true); assert.deepEqual([s.zywaZestawy(s.p('k')).length, s.zywaZestawy(s.p('k2')).length], [1, 0]); s.S.zywaZmiana(s.p('k'), [{ s: ['moc'], b: 1.5, j: 2.5 }], { nazwa: 'm' });
@@ -72,4 +80,10 @@ test('PO7. cztery wersje oddają układ dokładnie taki, jaki był, jakkolwiek z
   const p = czworka({ plywa: { id: 'gra', x: 0.2, y: 0.1, w: 0.4, h: 0.6, anchor: null } }); for (const x of ['b', 'c', 'd']) m.closeWin(p.L, x); assert.deepEqual([J(p.L.floats), J(p.L.tree)], [[{ id: 'gra', x: 0.2, y: 0.1, w: 0.4, h: 0.6, anchor: null }], p.przed]);
   const c = czworka({ cale: true }); for (const x of ['b', 'c', 'd']) m.closeWin(c.L, x); assert.deepEqual([c.L.max, J(c.L.tree)], ['gra', c.przed]);
   const z = czworka(); z.L.tree = m.without(z.L.tree, 'spis'); delete z.L.wins.spis; for (const x of ['b', 'c', 'd']) m.closeWin(z.L, x); assert.deepEqual([J(m.leafIds(z.L.tree)).sort(), z.L.floats.length], [['gra', 'stan'], 0], 'przestawił okna: gra wraca do sąsiadów, nie na ich miejsce');
+  // zepsuty albo podrobiony zapis nigdy nie staje się całym układem
+  const lisc = (id) => ({ t: 'w', id }), gal = (a, b) => ({ t: 's', d: 'row', r: 0.5, a, b });
+  for (const [co, drzewo] of [['to samo okno dwa razy', gal(gal(lisc('gra'), lisc('gra')), lisc('spis'))], ['gałąź bez drugiej strony', { t: 's', d: 'row', r: 0.5, a: gal(gal(lisc('gra'), lisc('spis')), lisc('stan')) }], ['nie wiadomo co', { t: 'x', a: 1 }], ['tekst', 'drzewo'], ['bez gry', gal(lisc('spis'), gal(lisc('stan'), lisc('stan')))]]) {
+    const x = czworka(); x.L.wins.gra.st.wraca.drzewo = drzewo; for (const o of ['b', 'c', 'd']) m.closeWin(x.L, o); assert.deepEqual([J(m.leafIds(x.L.tree)).sort(), x.L.floats.length, 'wraca' in x.L.wins.gra.st, m.validLayout(J(x.L), { gra: {} })], [['gra', 'spis', 'stan'], 0, false, true], co);
+  }
+  const y = czworka({ plywa: { id: 'gra', x: 0.2, y: 0.1, w: 0.4, h: 0.6, anchor: null } }); y.L.wins.gra.st.wraca.plywa = { x: 'NaN', y: null, w: 1e999, h: 0.5 }; for (const o of ['b', 'c', 'd']) m.closeWin(y.L, o); assert.ok(['x', 'y', 'w', 'h'].every((k) => Number.isFinite(y.L.floats[0][k])), 'okno pływające zostaje tam, gdzie jest');
 });

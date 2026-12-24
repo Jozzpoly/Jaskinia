@@ -23,7 +23,8 @@ const wyniki = []; const ok = (n, w, s = '') => wyniki.push((w ? 'TAK ' : 'NIE '
   ok('A0 pływająca Gra stoi nad Ścianą', !!gra && gra.r[0] < sciana.r[0] + sciana.r[2] && gra.r[0] + gra.r[2] > sciana.r[0] && gra.r[1] < sciana.r[1] + sciana.r[3] && gra.r[1] + gra.r[3] > sciana.r[1], JSON.stringify(gra) + ' ściana ' + sciana.r);
   const karty = await p.evaluate(() => [...document.querySelectorAll('.wall2 .wc[data-k^="c:"]')].filter(e => e.offsetWidth > 20).map(e => { const r = e.getBoundingClientRect(); return { k: e.dataset.k, r: [r.x, r.y, r.width, r.height].map(Math.round) }; }));
   const pod = (k, o) => !(k.r[0] + k.r[2] < o.r[0] || k.r[0] > o.r[0] + o.r[2] || k.r[1] + k.r[3] < o.r[1] || k.r[1] > o.r[1] + o.r[3]);
-  const k0 = karty.find(k => grajNazwy.has(k.k) && !pod(k, gra) && k.r[0] > sciana.r[0] + 20 && k.r[1] > sciana.r[1] + 60 && k.r[1] + k.r[3] < sciana.r[1] + sciana.r[3] - 20);
+  const zazn = await p.evaluate(() => 'c:' + window.__JASK.store.sel); // zaznaczony projekt okno „Gra” gra i tak, więc niczego by nie pokazał
+  const k0 = karty.find(k => grajNazwy.has(k.k) && k.k !== zazn && !pod(k, gra) && k.r[0] > sciana.r[0] + 20 && k.r[1] > sciana.r[1] + 60 && k.r[1] + k.r[3] < sciana.r[1] + sciana.r[3] - 20);
   ok('A1 karta z grą, nie pod Grą', !!k0, k0 ? k0.k : 'brak; grywalnych ' + karty.filter(k => grajNazwy.has(k.k)).length);
   if (k0 && gra) {
     await p.mouse.move(k0.r[0] + k0.r[2] / 2, k0.r[1] + 12); await p.mouse.down();
