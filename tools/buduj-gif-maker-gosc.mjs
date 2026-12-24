@@ -16,6 +16,7 @@ const MODULE_PATHS = [
   'public/narzedzia/gif-maker/playback.mjs',
   'public/narzedzia/gif-maker/rachunki.mjs',
   'public/narzedzia/gif-maker/pamiec.mjs',
+  'public/narzedzia/gif-maker/sekwencja.mjs',
   'public/narzedzia/gif-maker/app.mjs',
 ];
 const IDS = {
@@ -32,6 +33,7 @@ const IDS = {
   'public/narzedzia/gif-maker/playback.mjs':'playback',
   'public/narzedzia/gif-maker/rachunki.mjs':'rachunki',
   'public/narzedzia/gif-maker/pamiec.mjs':'pamiec',
+  'public/narzedzia/gif-maker/sekwencja.mjs':'sekwencja',
   'public/narzedzia/gif-maker/app.mjs':'app',
 };
 function one(source, before, after, label) {
@@ -147,8 +149,8 @@ function patchApp(source) {
   if (x < 0 || y < 0) throw new Error('exportGif region not found');
   const exportCode = [
     'async function exportGif() {',
-    '  if(state.exporting||state.frames.length===0||state.frames.some(frame=>!frame.valid)) return;',
-    '  anulujSzacunek(); stopPlayback(); clearResult(); const settings=getExportSettings(); const orderedFrames=buildExportSequence(state.frames,settings.mode);',
+    '  if(state.exporting||!moznaEksportowac()) return;',
+    '  anulujSzacunek(); stopPlayback(); clearResult(); const settings=getExportSettings(); const orderedFrames=buildExportSequence(klatkiWlaczone(),settings.mode);',
     '  const files=orderedFrames.map(frame=>frame.file); const filename=sanitizedFilename(); const jobId=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);',
     '  state.exporting=true; state.cancelRequested=false; state.jobId=jobId; ui.export.disabled=true; ui.candidate.disabled=true; ui.cancel.hidden=false;',
     "  $('progress-wrap').hidden=false; $('progress-bar').value=0; $('progress-percent').textContent='0%'; $('progress-message').textContent='Przygotowuję eksport…';",
@@ -219,7 +221,7 @@ export function buildGuestHtml(root = ROOT) {
   html = one(html,'<p class="eyebrow">LOKALNY PRZYRZĄD · PRÓBA F1</p>','','eyebrow');
   html = one(html,'<a id="download-link" class="button primary download-button" download="animacja.gif">Pobierz GIF</a>','<button id="download-link" class="button primary download-button" type="button" disabled>Pobierz GIF</button>','download control');
   html = one(html,'<footer><span>JASKINIA · FRAME MAKER · F1</span><span>Przetwarzanie lokalne · Bez CDN · Bez analityki</span></footer>','<footer><span>JASKINIA · F1 · GIF MAKER</span><span>Pliki lokalne · Eksport przez gospodarza</span></footer>','footer');
-  html = one(html,'  <script type="module" src="./app.mjs?v=20261207-5"></script>','  <script type="module">\n__GUEST_BUNDLE__\n  </script>','script slot');
+  html = one(html,'  <script type="module" src="./app.mjs?v=20261224-1"></script>','  <script type="module">\n__GUEST_BUNDLE__\n  </script>','script slot');
   const css = read('public/narzedzia/gif-maker/styles.css')
     + '\n:root{--bg:var(--jk-tlo,#151513);--panel:var(--jk-plyta,#201f1b);--panel2:var(--jk-plyta,#282720);--line:var(--jk-linia,#3a382f);--muted:var(--jk-ciche,#a19b8e);--accent:var(--jk-akcent,#d99a51);--accent2:var(--jk-reka,#f0bb78)}\n'
     + 'body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}\n.download-button:disabled{opacity:.55;cursor:wait}\n.shell{padding-top:12px}.intro{padding:4px 2px 10px}.frame-list{max-height:210px}\n'

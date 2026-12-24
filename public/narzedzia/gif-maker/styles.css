@@ -17,3 +17,7 @@
 @container (max-width:440px){.export-grid,.export-grid.glowne{grid-template-columns:minmax(0,1fr)}.option-row{display:grid;gap:10px}.export-actions .muted{min-width:0}.export-button{width:100%}.result{grid-template-columns:minmax(0,1fr)}}
 html[style*="--jk-lewo"] .preview-panel{container-type:inline-size}
 @container (max-width:400px){.settings-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+/* 24 XII 2026: wyrzucona klatka zostaje na liście wyszarzona; cofanie przy liście */
+.history-row{display:flex;justify-content:flex-end;gap:6px;margin:0 0 9px}.history-row .button{min-height:32px;padding:6px 11px;font-size:11px}
+.frame-list .frame-row{padding-right:9px}.frame-row.off>:not(.frame-tools){opacity:.38}.frame-row.off .frame-name{text-decoration:line-through}.back-button{width:auto;min-width:83px;padding:0 8px}
+@media(pointer:coarse){.tiny-button{width:32px;height:32px}.back-button{width:auto;min-width:104px}}

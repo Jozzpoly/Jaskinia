@@ -57,6 +57,12 @@ const SCHEMAT_POLA = {
     raz: { type: 'string' },
     cofnij: { type: ['boolean', 'integer'] },
   },
+  'modul-zmien': {
+    zamien: { type: 'array', minItems: 1, items: { type: 'object', additionalProperties: false, required: ['stare', 'nowe'], properties: { stare: { type: 'string', description: 'fragment dzisiejszego tekstu, który stoi w module dokładnie raz' }, nowe: { type: 'string', description: 'co ma stać w jego miejscu (pusty tekst usuwa fragment)' } } } },
+    zmiany: { type: 'array', minItems: 1, items: { type: 'object', additionalProperties: true, required: ['nazwa'], properties: { nazwa: { type: 'string' }, tresc: { type: 'string' }, zamien: { type: 'array', items: { type: 'object', additionalProperties: true } }, usun: { type: 'boolean' }, cofnij: { type: 'boolean' }, po: { type: 'string' } } } },
+    usun: { type: 'boolean' },
+    cofnij: { type: 'boolean' },
+  },
 };
 // Pola, których pusty napis albo null ma znaczenie (nie usuwamy ich przed wysłaniem): np. wyczyszczenie mowi="" albo cel=null.
 const ZACHOWAJ_PUSTE = { 'praca-zmien': new Set(['na', 'dodaj']) };
@@ -78,7 +84,9 @@ const POLA_PYTAN = {
   ile: ['integer', 'ile najwyżej'],
   historia: ['integer', 'ile najnowszych wersji (domyślnie 50)'],
   akt: ['integer', 'numer aktu, czyli znacznik wersji'],
-  od: ['integer', 'numer aktu: tylko to, co po nim'],
+  od: ['integer', 'numer aktu: tylko to, co po nim (w jaskinia_moduly: od którego wiersza tekstu)'],
+  rzecz: 'identyfikator gry albo narzędzia (gosc/1, 26 znaków) albo link do niej (…/rzecz/…)',
+  nazwa: 'nazwa modułu, np. zawieszenie.js, albo index.html',
   przed: ['integer', 'numer aktu: tylko to, co przed nim (z najnowsze=1)'],
   starsze_od: 'identyfikator słowa (26 znaków): tylko słowa starsze od tego słowa (dalszy ciąg historii kanału)',
   najnowsze: '1: od najnowszych',

@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; worker-src 'self'; connect-src 'none'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>GIF Maker — Jaskinia</title>
-  <link rel="stylesheet" href="./styles.css?v=20261207-5">
+  <link rel="stylesheet" href="./styles.css?v=20261224-1">
 </head>
 <body>
   <main class="shell">
@@ -54,6 +54,7 @@
         <label class="field-label" for="candidate-select">Rozpoznane grupy</label>
         <select id="candidate-select" disabled><option>Najpierw dodaj pliki</option></select>
         <div id="sequence-notice" class="notice">Automatyka proponuje kolejność. Niejasne przypadki oznaczamy do sprawdzenia.</div>
+        <div class="history-row"><button class="button secondary" id="undo-button" type="button" title="Cofnij (Ctrl+Z)" disabled>↶ Cofnij</button><button class="button secondary" id="redo-button" type="button" title="Ponów (Ctrl+Y)" disabled>↷ Ponów</button></div>
         <div class="frame-list-heading"><span>KOLEJNOŚĆ ODTWARZANIA</span><span id="sort-state">—</span></div>
         <ol class="frame-list" id="frame-list"><li class="empty">Tutaj pojawią się klatki.</li></ol>
       </section>
@@ -128,6 +129,6 @@
 
     <footer><span>JASKINIA · FRAME MAKER · F1</span><span>Przetwarzanie lokalne · Bez CDN · Bez analityki</span></footer>
   </main>
-  <script type="module" src="./app.mjs?v=20261207-5"></script>
+  <script type="module" src="./app.mjs?v=20261224-1"></script>
 </body>
 </html>

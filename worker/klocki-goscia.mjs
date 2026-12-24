@@ -21,7 +21,8 @@
 
 import { WSTAWKA_PANELI, maPanele } from './klocki-panele.mjs';
 import { WSTAWKA_PRACY, maPrace } from './klocki-praca.mjs';
-import { mapaBibliotek } from './biblioteki.mjs';
+import { mapaBibliotek, bibliotekiDla } from './biblioteki.mjs';
+import { zModulami, odciskStrony, wGlowe } from './moduly.mjs';
 
 export const WERSJA_KLOCKOW = 'klocki/1';
 
@@ -162,8 +163,9 @@ const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,zn
   + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1)return;'
   + 'if(d.type==="result"&&cz[d.id]){var c=cz[d.id];delete cz[d.id];if(d.ok)c[0](d.data);else c[1](new Error(d.error||"odmowa"));return;}'
   + 'if(d.type==="kontekst"||d.type==="restore"||d.type==="look"||d.type==="hi")ost[d.type]=d;(sl[d.type]||[]).slice().forEach(function(f){try{f(d)}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}});});'
-  + 'addEventListener("error",function(e){mow("blad",{tekst:String(e.message||"błąd skryptu").slice(0,300)});});'
-  + 'addEventListener("unhandledrejection",function(e){var r=e.reason;mow("blad",{tekst:String(r&&r.message||r).slice(0,300)});});'
+  + 'function gdzie(x){var g=window.__jkModuly&&window.__jkModuly.skad(x);return g?g+": ":""}' // gra z modułów: błąd mówi, w czyim module i w którym wierszu
+  + 'addEventListener("error",function(e){mow("blad",{tekst:(gdzie(e)+String(e.message||"błąd skryptu")).slice(0,300)});});'
+  + 'addEventListener("unhandledrejection",function(e){var r=e.reason;mow("blad",{tekst:(gdzie(r)+String(r&&r.message||r)).slice(0,300)});});'
   + 'addEventListener("keydown",function(e){if(e.repeat)return;setTimeout(function(){if(e.defaultPrevented)return;var t=e.target,m=e.ctrlKey||e.metaKey,'
   + 'pisze=t&&(t.tagName==="INPUT"?!/^(range|checkbox|radio|color|button|submit|reset|file|image)$/.test(t.type):t.tagName==="SELECT"?!m:t.tagName==="TEXTAREA"||t.isContentEditable);if(e.key==="."&&m||e.key==="Escape"||e.code==="Space"&&m)return;'
   + 'if(pisze&&!(m&&/^[s,]$/i.test(e.key)))return;if(e.key.length>1&&!m&&!/^F\\d/.test(e.key))return;'
@@ -189,15 +191,10 @@ export const maOkno = (html) => /\bjk\.(pytaj|mow|na|praca|plik|wgraj)\(/.test(h
 
 // Wstawka idzie zaraz po <head> (z atrybutami albo bez), a gdy go nie ma: zaraz po <!doctype …> (nic przed doctype, żeby
 // strona nie przeszła w tryb dziwactw), a w samym fragmencie HTML na sam początek. Kod, który już ją niesie, zostaje bez zmian.
-export function zKlockami(html) {
+// `moduly`: { nazwa: { zapis, tekst } } gry złożonej z modułów (moduly.mjs); klocki liczą się wtedy z całości, bo jk.praca może stać w module.
+export function zKlockami(html, moduly = null) {
   if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
-  const wstawka = mapaBibliotek(html) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(html) ? WSTAWKA_PANELI : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maOkno(html) ? WSTAWKA_OKNA : '') + (maPrace(html) ? WSTAWKA_PRACY : '');
-  const head = /<head(?:\s[^>]*)?>/i.exec(html);
-  if (head) {
-    const i = head.index + head[0].length;
-    return html.slice(0, i) + wstawka + html.slice(i);
-  }
-  const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
-  if (doctype) return doctype[0] + wstawka + html.slice(doctype[0].length);
-  return wstawka + html;
+  const calosc = moduly ? html + '\n' + Object.values(moduly).map((m) => m.tekst).join('\n') : html, gra = moduly ? zModulami(html, moduly, bibliotekiDla(calosc), odciskStrony(html)) : null;
+  const wstawka = (gra ? gra.wstawka : mapaBibliotek(html)) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(calosc) ? WSTAWKA_PANELI : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maOkno(calosc) ? WSTAWKA_OKNA : '') + (maPrace(calosc) ? WSTAWKA_PRACY : '');
+  return wGlowe(gra ? gra.html : html, wstawka);
 }
