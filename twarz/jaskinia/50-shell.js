@@ -1977,15 +1977,18 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
 }
 /* a question with two answers, built into the page (the artifact viewer has no confirm()) */
 function askPop(anchor, { title, text, ok, okClass = 'danger', cancel = t('Zostaw'), zwloka = 0 }, onOk) {
-  let close = null; const od = performance.now() + zwloka; // zwloka: a click still on its way from the window that asked is not an answer
+  let close = null, od = 0, budzik = 0; // zwloka: a click still on its way from the window that asked is not an answer
   const el = h('div', { class: 'jk-menu jk-confirm', role: 'alertdialog', 'aria-label': title || text },
     title ? h('h3', { text: title }) : null,
     h('p', null, ...[].concat(text)),
     h('div', { class: 'jk-row' },
-      h('button', { class: 'btn ' + okClass, type: 'button', text: ok, disabled: zwloka > 0, onclick: () => { if (performance.now() < od) return; close(); onOk(); } }),
+      h('button', { class: 'btn ' + okClass, type: 'button', text: ok, onclick: () => { if (performance.now() < od) return; close(); onOk(); } }),
       h('button', { class: 'btn ghost', type: 'button', text: cancel, onclick: () => close() })));
   close = showPopover(el, anchor);
-  if (zwloka) setTimeout(() => { el.querySelector('.btn').disabled = false; }, zwloka); // it looks asleep for as long as it is
+  if (zwloka) { // it looks asleep for as long as it is, and it wakes only after a moment of rest: he who was clicking fast in the game when the question came answers nothing by it
+    const b = el.querySelector('.btn'), spi = () => { od = performance.now() + zwloka; b.disabled = true; b.style.pointerEvents = 'none'; clearTimeout(budzik); budzik = setTimeout(() => { b.disabled = false; b.style.pointerEvents = ''; }, zwloka); };
+    spi(); el.addEventListener('pointerdown', ev => { if (performance.now() < od && !ev.target.closest('.btn.ghost')) spi(); }, true);
+  }
   el.querySelector('.btn.ghost').focus();
   return close;
 }
