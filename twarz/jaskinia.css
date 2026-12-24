@@ -1725,6 +1725,8 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .prz-zi { min-width: 38px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .jk .prz-mapka { position: absolute; right: 10px; bottom: 34px; border-radius: 6px; background: color-mix(in srgb, var(--ground-2) 88%, transparent); box-shadow: 0 0 0 1px var(--rule), 0 8px 20px -10px rgba(0,0,0,.6); cursor: pointer; z-index: 30001; }
 .jk .prz:not(.z-pasem) .prz-mapka { bottom: 10px; }
+.jk .prz-mapka { transition: opacity .35s; } .jk .prz-mapka.cicho { opacity: 0; pointer-events: none; }
+.jk .prz-pole.bierze { background: color-mix(in srgb, var(--hand) 12%, transparent); box-shadow: inset 0 0 0 2px var(--hand); } /* let go here and the tile joins this family */
 .jk .prz-powrot { position: absolute; left: 0; top: 0; z-index: 30002; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: 14px; border: 1px solid var(--rule-2); background: var(--plate-2); color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer; box-shadow: 0 6px 18px -8px rgba(0,0,0,.6); }
 .jk .prz-powrot:hover { border-color: var(--hand); }
 .jk .prz-strz { font-style: normal; color: var(--hand); display: inline-block; }

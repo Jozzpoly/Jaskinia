@@ -618,10 +618,10 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     if (obrazH && !k.filmGotow && k.r.obraz && k.r.obraz.film && P.ruchKadru) { k.filmGotow = true; k.obraz.dataset.film = k.r.obraz.film; P.ruchKadru(k.el, k.obraz); } // pod myszą obraz gry się rusza (24 XII)
     k.obraz.hidden = !obrazH;
     if (obrazH) k.obraz.style.height = obrazH.toFixed(1) + 'px';
-    // wykres: ostatnie N dni z 91, N rośnie z szerokością (6 px na dzień)
+    // wykres: ostatnie N dni z 91
     if (P2.wykres.wys > 0.5 && !k.wykresSvg) { const w0 = wykres(r); k.wykresSvg = w0.svg; k.wykresV = w0.v; k.wykresPodpis = h('span', { class: 'prz-wkp' }); k.czesci.wykres.replaceChildren(k.wykresSvg, k.wykresPodpis); }
     if (k.wykresSvg) {
-      const N = Math.round(tnij((sw - padL - padX) / 6, DNI_MIN, DNI_WYKRESU));
+      const N = sw - padL - padX >= 4 * 60 ? DNI_WYKRESU : DNI_MIN; // miesiąc albo kwartał; do 24 XII N rosło z każdym pikselem i ten sam kafel mówił „91 dni: 60 commitów”, a po oddaleniu „74 dni: 45”
       k.wykresSvg.setAttribute('viewBox', `${DNI_WYKRESU - N} 0 ${N} 20`);
       // skala słowami (11 XII, drugie sumienie: „wykres bez skali, w płaskich przypadkach włos”): ile dni pokazuje i ile
       // w nich było commitów; tylko gdy wykres jest dość wysoki, żeby podpis nie zasłaniał linii
@@ -716,24 +716,26 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       // wypełnienie zamiast przerywanej obwódki; nazwa z liczbą w lewym górnym rogu pola, chwyt za nią niesie rodzinę.
       // W stanie ciekłym to samo pole staje się tacą dzielnicy rodziny razem z nagłówkiem, jak ramka rodziny na starej
       // mapie działek; w przejściu płynie między jednym a drugim (11 XII: rodziny bez ramek i ciasno to była różnica)
-      const aP = regula && regula.ramki === false ? 0 : tnij(1 - t * 2, 0, 1);
+      const ramkiW = regula && regula.ramki === false ? 0 : tnij(1 - t * 2, 0, 1), wRece = stan().wRece || new Map();
       const dzR = new Map();
       // klucz dzielnicy rodziny w stanie ciekłym to „r:<rodzina>”, klucz półki w stałym to sama rodzina
       if (ck && t > 0) for (const D of ck.dzielnice) if (!D.drobne) { const wR = !!nies && nies.D.klucz === D.klucz; dzR.set(String(D.klucz).replace(/^r:/, ''), wR ? { ...wRece('t:' + D.klucz, nies.D.prostokat), wR } : plynnie('t:' + D.klucz, zLupa(D.prostokat))); }
       for (const ram of staly.ramki || []) {
-        const klucz = 'r:' + ram.klucz;
+        const klucz = 'r:' + ram.klucz, aP = ram.klucz ? ramkiW : 0; // kto nie ma rodziny, leży luzem: ramka wokół takich przecinała cudze (jego nagranie, 24 XII)
         uzyte.add(klucz);
         let e = dzEl.get(klucz), f = dzEl.get('f:' + ram.klucz);
         if (!e) { e = h('div', { class: 'prz-rama', 'data-klucz': ram.klucz, title: t_('Złap za nazwę, żeby nieść całą rodzinę') }, h('span', { class: 'prz-dz-n' }), h('span', { class: 'prz-dz-q' })); dzEl.set(klucz, e); warstwaKart.prepend(e); }
         if (!f) { f = h('div', { class: 'prz-pole' }); dzEl.set('f:' + ram.klucz, f); warstwaPol.append(f); }
         uzyte.add('f:' + ram.klucz);
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-        for (const id of ram.czlonkowie) { const q = wyswietlane.get(id); if (!q) continue; x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h); }
+        const swoi = wRece.size && t < 0.5 ? [...ram.czlonkowie.filter((id) => !wRece.has(id) || wRece.get(id) === ram.klucz), ...[...wRece].filter(([id, k]) => k === ram.klucz && !ram.czlonkowie.includes(id)).map(([id]) => id)] : ram.czlonkowie;
+        f.classList.toggle('bierze', swoi !== ram.czlonkowie && swoi.length > ram.czlonkowie.length);
+        for (const id of swoi) { const q = wyswietlane.get(id); if (!q) continue; x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h); }
         if (!(x1 > x0)) { e.hidden = true; f.hidden = true; continue; }
         const m = tnij(8 * reka.kam.k, 4, 12), nag = 20;
         const R = dzR.get(ram.klucz); f.classList.toggle('niesiona', !!(R && R.wR));
         e.hidden = aP < 0.01; f.hidden = !R && aP < 0.01;
-        e.firstChild.textContent = ram.nazwa; e.lastChild.textContent = String(ram.czlonkowie.length);
+        e.firstChild.textContent = ram.nazwa; e.lastChild.textContent = String(swoi.length);
         // nazwa zostaje w oknie, dopóki widać rodzinę (Fable, 15 XII 22:14: karta wypchnięta do góry wynosiła nazwę rodziny
         // nad okno); przyklejona do brzegu stoi nad kartami i ma płytkę, żeby dało się ją czytać
         const nx0 = x0 - m, ny0 = y0 - m - nag;
@@ -742,7 +744,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         const przyklejona = ny > ny0 + m;
         e.classList.toggle('przyklejona', przyklejona); // jaskinia.css: płytka i miejsce nad leżącymi kartami
         e.style.transform = `translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px)`;
-        const szerR = Math.max(40, x1 + m - nx); e.style.maxWidth = szerR + 'px'; wpiszNazwe(e, ram.nazwa, String(ram.czlonkowie.length), szerR - 12, 13);
+        const szerR = Math.max(40, x1 + m - nx); e.style.maxWidth = szerR + 'px'; wpiszNazwe(e, ram.nazwa, String(swoi.length), szerR - 12, 13);
         e.style.opacity = String(aP);
         e.style.pointerEvents = t === 0 ? '' : 'none';
         let fx = x0 - m, fy = y0 - m - nag, fw = x1 - x0 + 2 * m, fh = y1 - y0 + 2 * m + nag;
@@ -794,9 +796,13 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     mapka.hidden = !pokazMapke;
     if (pokazMapke) {
       const k = `${Math.round(kam.x)},${Math.round(kam.y)},${kam.k.toFixed(3)},${okno.w},${okno.h},${wyswietlane.size},${K && K.plyta}`;
-      if (k !== mapkaKlucz) { mapkaKlucz = k; rysujMapke(); }
+      if (k !== mapkaKlucz) { mapkaKlucz = k; rysujMapke(); pokazMapkeNaChwile(); }
     }
   }
+  // Mapka jest potrzebna, gdy się jedzie; potem zasłaniała róg kafla (jego nagranie, 24 XII, 4:15). Gaśnie po chwili, wraca z ruchem kamery i gdy ręka zbliża się do rogu.
+  let mapkaT = 0;
+  function pokazMapkeNaChwile(ms = 2200) { mapka.classList.remove('cicho'); clearTimeout(mapkaT); mapkaT = setTimeout(() => { if (!mapka.matches(':hover')) mapka.classList.add('cicho'); }, ms); }
+  root.addEventListener('pointermove', (e) => { if (mapka.hidden) return; const b = root.getBoundingClientRect(); if (b.right - e.clientX < 60 && b.bottom - e.clientY < 60) pokazMapkeNaChwile(1200); }, { passive: true });
   const MAPKA = { w: 150, h: 96 };
   function mapkaSkala() {
     const { reka, okno } = stan();

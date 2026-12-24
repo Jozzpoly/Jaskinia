@@ -942,9 +942,12 @@ function drawClosed(W, Hh) {
   // a part asleep as one has one button (its first window's entry speaks for all)
   const list = phone || L.max ? [] : (L.closed || []).filter((c, i, all) => !c.grp || all.findIndex(x => x.grp === c.grp) === i);
   const LEN = 40, GAP = 4, used = { left: [], right: [], top: [], bottom: [] };
+  // what already lives on the lower edge keeps its place: the zoom of the Przestrzeń stood under the button of a sleeping „Puls” (his recording, 24 Dec, 0:36)
+  const sr = list.some(c => c.side === 'bottom') ? stage.getBoundingClientRect() : null, zajete = !sr ? [] : [...stage.querySelectorAll('.prz-zoom')].map(e => e.getBoundingClientRect()).filter(r => r.width && sr.bottom - r.bottom < 30).map(r => [r.left - sr.left - GAP, r.right - sr.left + GAP]);
   fill(closedBox, list.map(c => {
     const vert = c.side === 'left' || c.side === 'right', span = vert ? Hh : W;
     let a = clamp(c.pos * span - LEN / 2, 4, Math.max(4, span - LEN - 4));
+    if (c.side === 'bottom') for (const [l, p] of zajete) if (a < p && a + LEN > l) a = p + LEN + 4 <= span ? p : Math.max(4, l - LEN);
     // two on the same spot of one edge stand next to each other
     for (let n = 0; n < 40 && used[c.side].some(b => Math.abs(b - a) < LEN + GAP); n++) a = Math.min(a + LEN + GAP, span - LEN - 4) === a ? a - LEN - GAP : a + LEN + GAP;
     used[c.side].push(a);

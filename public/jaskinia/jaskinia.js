@@ -8571,6 +8571,7 @@ const EN = {
   'praca w: {0}': 'a work in: {0}', 'zagraj': 'play', 'Prace': 'Works', 'Rozmowy': 'Talks', 'zakładka': 'tab', 'Zakładki': 'Tabs', 'Projekty': 'Projects',
   'rzecz, której tu nie ma': 'a thing that is not here', 'rzecz bez nazwy': 'a thing without a name', 'Zaplecze domu: {0}': 'The back room of the house: {0}', 'Propozycja agenta': 'An agent’s proposal',
   'Wyślij odpowiedź': 'Send the answer', '{0} ją przeczyta, a prośba zejdzie z listy.': '{0} will read it and the request will leave the list.', 'Enter wysyła, Shift+Enter nowy wiersz.': 'Enter sends, Shift+Enter starts a new line.',
+  '{0} leży teraz luzem, poza rodzinami. Ctrl+Z cofa.': '{0} now lies loose, outside the families. Ctrl+Z undoes it.', 'Zaznaczone zmieniły rodzinę ({0}). Ctrl+Z cofa.': 'The selected ones changed family ({0}). Ctrl+Z undoes it.',
   'Układ': 'Layout', 'Układy': 'Layouts', 'Układy…': 'Layouts…', 'Mój Start': 'My Start', 'Mój układ': 'My layout', 'Nowy układ': 'New layout', 'Twoje układy': 'Your layouts', 'Twoje układy, w tej przeglądarce': 'Your layouts, in this browser', 'Gotowe wzory': 'Ready patterns',
   'Układ: {0}. Klik albo U: Twoje układy i gotowe wzory.': 'Layout: {0}. Click or U: your layouts and ready patterns.', 'Twoje ułożenia Startu i gotowe wzory, każdy z obrazkiem': 'your arrangements of Start and ready patterns, each with a picture',
   'Układy: Twoje ułożenia Startu obok siebie i gotowe wzory. Najedź na obrazek, a zobaczysz go na swoich projektach; klik go bierze. Klawisz U.': 'Layouts: your arrangements of Start side by side and ready patterns. Hover a picture to see it on your projects; a click takes it. Key U.',
@@ -13375,9 +13376,12 @@ function drawClosed(W, Hh) {
   // a part asleep as one has one button (its first window's entry speaks for all)
   const list = phone || L.max ? [] : (L.closed || []).filter((c, i, all) => !c.grp || all.findIndex(x => x.grp === c.grp) === i);
   const LEN = 40, GAP = 4, used = { left: [], right: [], top: [], bottom: [] };
+  // what already lives on the lower edge keeps its place: the zoom of the Przestrzeń stood under the button of a sleeping „Puls” (his recording, 24 Dec, 0:36)
+  const sr = list.some(c => c.side === 'bottom') ? stage.getBoundingClientRect() : null, zajete = !sr ? [] : [...stage.querySelectorAll('.prz-zoom')].map(e => e.getBoundingClientRect()).filter(r => r.width && sr.bottom - r.bottom < 30).map(r => [r.left - sr.left - GAP, r.right - sr.left + GAP]);
   fill(closedBox, list.map(c => {
     const vert = c.side === 'left' || c.side === 'right', span = vert ? Hh : W;
     let a = clamp(c.pos * span - LEN / 2, 4, Math.max(4, span - LEN - 4));
+    if (c.side === 'bottom') for (const [l, p] of zajete) if (a < p && a + LEN > l) a = p + LEN + 4 <= span ? p : Math.max(4, l - LEN);
     // two on the same spot of one edge stand next to each other
     for (let n = 0; n < 40 && used[c.side].some(b => Math.abs(b - a) < LEN + GAP); n++) a = Math.min(a + LEN + GAP, span - LEN - 4) === a ? a - LEN - GAP : a + LEN + GAP;
     used[c.side].push(a);
@@ -20301,7 +20305,7 @@ function renderPrzestrzen(box, c) {
     if (!zywa) return;
     czeka.remove();
     const powloka = {
-      t: (s, ...a) => t(s, ...a), widokId: zp.bezDomu ? null : zp.widok, bezDomu: zp.bezDomu, mozeStart: true,
+      t: (s, ...a) => t(s, ...a), wlasciciel: zp.wlasciciel, widokId: zp.bezDomu ? null : zp.widok, bezDomu: zp.bezDomu, mozeStart: true,
       st: () => c.win.st, zapiszOko: patch => { Object.assign(c.win.st, patch); c.save(); },
       krok: (label, n) => { if (c.commit(label, () => { c.win.st.krok = n; })) H().undo[H().undo.length - 1].start = id; }, // after a reload the house takes this one back (50-shell.js)
       widok: () => c.view(), ustawWidok: v => c.setView(v), dane: przDane,

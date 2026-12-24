@@ -180,7 +180,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     reka.naAkt(poAkcieReki);
     // nowy łącznik nie wie, że wskaźnik już jest nad sceną (pointerenter nie przyjdzie): fokus w scenie daje mu klawisze
     if (nad && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.closest?.('.prz-uk')) scena.focus({ preventScroll: true }); // fokus w pasie układów zostaje: klawisze chodzą tam po obrazkach
-    odlacz = podepnijReke(scena, reka, { naZmiane: () => { rekaWRuchu(); popros(); }, naDwuklik: () => {}, chwyt: chwytRodziny, klawiatura });
+    odlacz = podepnijReke(scena, reka, { naZmiane: () => { rekaWRuchu(); policzWRece(); popros(); }, naDwuklik: () => {}, chwyt: chwytRodziny, klawiatura });
   }
   // „okno w ręku” (jak Ściana): każdy gest silnika trzyma okno, powłoka nie przebudowuje go do końca gestu,
   // a dane żywe czekają; anulowanie (Esc, pointercancel, utrata okna) też zdejmuje, bo silnik wraca wtedy do spoczynku
@@ -188,6 +188,18 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function rekaWRuchu() {
     const w = !!(reka && (reka.gest || reka.szczyp));
     if (w !== rekaBusy) { rekaBusy = w; P.busy(w || !!mGest); if (!w) poGescie(); }
+  }
+  // Rodzina rzeczy, którą niesie ręka w stanie stałym (model.rodzinaWRece): ramki widać od razu takie, jakie zostaną po puszczeniu
+  let wRece = new Map();
+  const zRamkami = () => regula.ramki !== false && (regula.grupuj || 'rodzina') === 'rodzina', rodzinaRzeczy = (id) => (poId.get(id) || {}).rodzina || '';
+  function policzWRece() {
+    const g = reka && reka.gest, niesie = t === 0 && !!g && (g.rodzaj === 'ruch' || g.rodzaj === 'chwytG') && !!g.niesione && zRamkami(), k = reka ? reka.kam.k : 1;
+    wRece = niesie ? M.rodzinaWRece({ rodzina: rodzinaRzeczy, prostokaty: reka.rzeczy, przed: g.przed, niesione: g.niesione, marg: 8 / k, prog: 48 / k }) : new Map();
+  }
+  function rodzinyPoAkcie(akt) {
+    if (akt.co !== 'przesun' || !zRamkami() || !(akt.zmiany && akt.zmiany.length)) return null;
+    const niesione = [...reka.zazn].flatMap((id) => (reka.grupy.has(id) ? reka.grupy.get(id).czlonkowie : [id])), k = reka.kam.k;
+    const w = M.rodzinaWRece({ rodzina: rodzinaRzeczy, prostokaty: reka.rzeczy, przed: new Map(akt.zmiany.map((z) => [z.id, z.przed])), niesione, marg: 8 / k, prog: 48 / k }); return w.size ? w : null;
   }
   function poGescie() { if (daneCzekaja && !mGest && !podglad && !(reka && reka.gest)) { daneCzekaja = false; naDane(); } }
   let daneCzekaja = false;
@@ -255,6 +267,11 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const zmiany = M.zAktuReki(akt, { widok: P.widokId || null, miejsca: zapis.miejsca(), grupy: [...zapis.grupy().values()] });
     if (zmiany.length) zapis.aktReki(zmiany);
     // odczucie: puszczenie z prędkością ręki; przyleganie krawędzi do sąsiada
+    const wr = rodzinyPoAkcie(akt); wRece = new Map();
+    if (wr) { // jeden krok cofania razem z położeniem
+      regula = zRodzinami(wr); odswiezDane(); const L0 = [...wr], n0 = (id) => (poId.get(id) || {}).nazwa || id, [id1, k1] = L0[0];
+      powiedzWOknie(L0.length > 1 ? t_('Zaznaczone zmieniły rodzinę ({0}). Ctrl+Z cofa.', L0.length) : k1 ? t_('{0} jest teraz w rodzinie „{1}”. Ctrl+Z cofa.', n0(id1), nazwaRodziny(k1)) : t_('{0} leży teraz luzem, poza rodzinami. Ctrl+Z cofa.', n0(id1)));
+    }
     const czas = teraz(), v = reka.v || { x: 0, y: 0 };
     for (const z of akt.zmiany || []) od.puszczenie({ id: z.id, vx: v.x * 1000, vy: v.y * 1000, czas });
     if (akt.zmiany && akt.zmiany.length === 1) przyleganie(akt.zmiany[0].id, czas);
@@ -469,7 +486,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const wyg = utworzWyglad({
     M, P, t_, warstwa, od, kolor, mieszajHex, IDENT, root, warstwaKart, warstwaDz, warstwaPol, pyl, siatka, zoom, legenda, zoomIle, powrot, mapka,
     karty, wyswietlane, popros, lupaTeraz, swiatRzeczy, pok: (n, z) => pok(n, z),
-    stan: () => ({ reka, t, tAnim, regula, okno, staly, ck, poId, nazwyRodzin, wizyta, zaznaczone, najechana, szukaj, mGest, fokus, fokusKlaw, lupaDrobnych, suwakCzas, dogon, uklad: mGest && mGest.niesie && mGest.podglad ? mGest.podglad : ck }),
+    stan: () => ({ wRece, reka, t, tAnim, regula, okno, staly, ck, poId, nazwyRodzin, wizyta, zaznaczone, najechana, szukaj, mGest, fokus, fokusKlaw, lupaDrobnych, suwakCzas, dogon, uklad: mGest && mGest.niesie && mGest.podglad ? mGest.podglad : ck }),
   });
   const { paleta, rysujKarty, rysujDzielnice, rysujPowierzchnie, wypelnij, mapkaSkala, pamiecImion } = wyg;
   function swiatRzeczy() {
@@ -1198,14 +1215,18 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // Rodzina z ręki: zaznaczone rzeczy idą do rodziny `klucz` (jego nowej albo jednej z tych, które są); null = każda wraca do swojej z danych.
   // Działa w obu stanach naraz, a w mozaice rusza się tylko to, co zmieniło rodzinę.
   function dajRodzine(ids, klucz, etykieta, nazwa = null) {
-    const R = { ...(regula.rodziny || {}) }, N = { ...(regula.nazwy || {}) }, ruszone = ids.filter((id) => poId.has(id) && (poId.get(id).rodzina || '') !== (klucz === null ? zDanych.rzeczy.get(id) || '' : klucz));
-    for (const id of ids) if (klucz === null || klucz === (zDanych.rzeczy.get(id) || '')) delete R[id]; else R[id] = klucz;
+    regula = zRodzinami(new Map(ids.map((id) => [id, klucz])), klucz, nazwa);
+    odswiezDane(); przeliczStaly(); przeliczCiekly();
+    poZmianieUkladu(etykieta, { reguleJuzMam: true });
+  }
+  // reguła po zmianie rodzin: id -> klucz ('' = poza rodzinami, null = z powrotem do swojej z danych)
+  function zRodzinami(zmiany, klucz = null, nazwa = null) {
+    const cel = (id) => (zmiany.get(id) === null ? zDanych.rzeczy.get(id) || '' : zmiany.get(id)), R = { ...(regula.rodziny || {}) }, N = { ...(regula.nazwy || {}) }, ruszone = [...zmiany.keys()].filter((id) => poId.has(id) && (poId.get(id).rodzina || '') !== cel(id));
+    for (const id of zmiany.keys()) if (cel(id) === (zDanych.rzeczy.get(id) || '')) delete R[id]; else R[id] = cel(id);
     if (nazwa !== null) { if (nazwa) N[klucz] = nazwa; else delete N[klucz]; }
     for (const k of Object.keys(N)) if (/^moja:/.test(k) && !Object.values(R).includes(k)) delete N[k]; // rodziny, z której wszyscy wyszli, już nie ma
     const { rodziny: _r, nazwy: _n, ...reszta } = regula;
-    regula = M.wyjmijZDrzew({ ...reszta, ...(Object.keys(R).length ? { rodziny: R } : {}), ...(Object.keys(N).length ? { nazwy: N } : {}) }, ruszone);
-    odswiezDane(); przeliczStaly(); przeliczCiekly();
-    poZmianieUkladu(etykieta, { reguleJuzMam: true });
+    return M.wyjmijZDrzew({ ...reszta, ...(Object.keys(R).length ? { rodziny: R } : {}), ...(Object.keys(N).length ? { nazwy: N } : {}) }, ruszone);
   }
   const nazwaRodziny = (k) => nazwyRodzin.get(k) || k || t_('Bez rodziny');
   const nowaRodzina = (ids) => P.nazwij(t_('Nazwa nowej rodziny'), '', (n) => { if (n) dajRodzine(ids, 'moja:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t_('nowa rodzina: {0}', n), n); }, punktMenu);
@@ -1231,7 +1252,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const r = poId.get(id), rp = r && r.repo;
     const m = zapis.miejsca().get(id);
     const skad = staly && staly.skad.get(id);
-    const zdanie = M.lezyTuBo(r, m || null, regula, { stan: t >= 0.5 ? 'ciekly' : 'staly', nazwa: (k) => k, odsunieta: !!(skad && skad.odsunieta) });
+    const zdanie = M.lezyTuBo(r, m || null, regula, { stan: t >= 0.5 ? 'ciekly' : 'staly', nazwa: (k) => k, ja: P.wlasciciel ? 'właściciel' : null, odsunieta: !!(skad && skad.odsunieta) });
     const graSie = rp && rp.pages && rp.life !== 'zakończone';
     const zazn = zaznaczenie();
     const kontekst = { id, rzecz: r, repo: rp, t, zaznaczone: zazn };
@@ -1242,7 +1263,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       graSie ? { label: t_('Zagraj'), icon: 'play', act: () => P.zagraj(rp) } : null,
       graSie && P.zagrajObok && (!P.graWOknie || P.graWOknie()) ? { label: t_('Zagraj w nowym oknie obok'), icon: 'play', act: () => P.zagrajObok(rp) } : null,
       wielu ? pozycjaSlowa(zazn, 'zaznaczone') : pozycjaSlowa([id], 'rzecz'),
-      pozycjaRodziny(wielu ? zazn : [id]),
+      pozycjaRodziny(wielu ? zazn : [id]), ...pozycjeUkladu(),
       { note: zdanie },
       { sep: true },
       ...(t < 0.5 && !stykT() ? [{ label: t_('Na wierzch'), hint: 'Ctrl+Shift+]', act: () => { przeloz(wielu ? zazn : [id]); poZmianieUkladu(t_('na wierzch'), { reguleJuzMam: true }); } }, { label: t_('Na spód'), hint: 'Ctrl+Shift+[', act: () => { przeloz(wielu ? zazn : [id], false); poZmianieUkladu(t_('na spód'), { reguleJuzMam: true }); } }] : []),
@@ -1439,6 +1460,10 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   zapamietajOdcisk();
 
   // --- rozmiar okna -----------------------------------------------------------------------------------------------
+  // Stan stały po zmianie kształtu okna (jego nagranie, 24 XII: po każdym przestawieniu Rozmowy Start zostawał ucięty i poprawiał go ręką): jeśli przedtem widać było wszystko,
+  // kamera dobiera się sama, w obie strony, dopóki jej nie ruszy. Przybliżony kawałek zostaje, jaki był.
+  let kamSama = null; const taKamera = (a, b) => !!a && !!b && Math.abs(a.k - b.k) < 1e-4 && Math.abs(a.x - b.x) * a.k < 1 && Math.abs(a.y - b.y) * a.k < 1;
+  const widacWszystko = (o) => { const c = reka.kam; return [...reka.rzeczy.values()].every((r) => (r.x - c.x) * c.k >= -2 && (r.y - c.y) * c.k >= -2 && (r.x + r.w - c.x) * c.k <= o.w + 2 && (r.y + r.h - c.y) * c.k <= o.h + 2); };
   function zmierzOkno() {
     const br = root.getBoundingClientRect();
     if (br.width > 0) root.classList.toggle('z-pasem', br.width >= 640 && br.height >= 340); // przed pomiarem sceny: pas zabiera jej dół
@@ -1446,12 +1471,13 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const n = skalaSceny(b) === 1 ? { w: Math.round(b.width), h: Math.round(b.height) } : { w: scena.offsetWidth, h: scena.offsetHeight };
     if (cofniete) cofnijScene(cofniete);
     if (n.w === okno.w && n.h === okno.h) return false;
-    const pierwszy = !okno.w;
+    const pierwszy = !okno.w, sama = !pierwszy && !podglad && reka && !reka.gest && (taKamera(reka.kam, kamSama) || widacWszystko(okno));
     okno = n;
     wyg.ustawKroj(getComputedStyle(root).getPropertyValue('--prz-kroj').trim() || getComputedStyle(root).fontFamily);
     przeliczCiekly();
     if (pierwszy) { if (!reka) budujReke(); if (!kam0 || kamObca()) dopasujKamere(); }
     granicaOddalenia();
+    if (sama && (kamSama || !widacWszystko(okno))) { kamAnim = null; kameraUkladu(); kamSama = { ...reka.kam }; }
     if (lupa.k > 1) ustawLupe(lupa);
     for (const id of poId.keys()) plyna.delete(id);
     popros();
