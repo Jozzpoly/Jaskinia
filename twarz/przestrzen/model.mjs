@@ -1103,7 +1103,9 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
       for (const sz of zrosle ? [szerokosci, [62.5]] : []) { const z = dalej({ szerokosci: sz, trzy: false, ...poz }, zrosle); if (z) return { ...z, linie: z.linie.map((l) => l.replace(/\s+/g, '')) }; }
       return dalej({ szerokosci: [62.5], ...poz }) || (karta.h > karta.w ? dalej({ szerokosci: [75, 62.5], pionSzer: Infinity, pionProporcja: 1 }) : null)
         // na życzenie twarzy, gdy całe nie mieści się w żaden sposób: tyle pierwszych słów, ile wchodzi („Box3D…”)
-        || (utnij ? String(tytul).split(/\s+/).slice(0, -1).reduceRight((u, _, i, L) => u || dalej({ szerokosci: [75, 62.5], ...poz }, L.slice(0, i + 1).join(' ') + '…'), null) : null);
+        || (utnij ? String(tytul).split(/\s+/).slice(0, -1).reduceRight((u, _, i, L) => u || dalej({ szerokosci: [75, 62.5], ...poz }, L.slice(0, i + 1).join(' ') + '…'), null) : null)
+        // a gdy nie wchodzi nawet pierwsze słowo, jego początek, co najmniej trzy litery: „Compan…” mówi więcej niż pusty kafel (telefon z dotykiem, 24 XII)
+        || (utnij ? ((w) => { for (let n = w.length - 1; n >= 3; n--) { const u = dalej({ szerokosci: [62.5], ...poz }, w.slice(0, n) + '…'); if (u) return u; } return null; })(String(tytul).split(/\s+/)[0]) : null);
     }
     if (!w0) return null;
     const { przy, proby, i } = w0;
