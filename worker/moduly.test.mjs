@@ -169,3 +169,9 @@ test('GM14. gra, która przez jeden moduł nie wstaje, ma obok siebie tę samą 
   const okno = (await d.zad('/gosc-okno/' + kod() + '?bez=kola.js:1', { kto: null })).tekst; assert.match(okno, /src="\/gosc\/[0-9a-f]{64}\?w=1&amp;bez=kola\.js:1"/); assert.ok(!(await d.zad('/gosc-okno/' + kod() + '?bez="><script>', { kto: null })).tekst.includes('bez='));
   assert.equal((raz.match(/__jkModuly\.dobieglo\+\+/g) || []).length, 1, 'skrypt strony mówi na końcu, że dobiegł');
 });
+test('GM15. poprzednia treść modułu przychodzi tylko z obszaru, w którym gra stoi dziś: co leżało gdzie indziej, tego okno nie dostaje', async () => {
+  const d = await dom(); await d.gotowa(); const strona = async (bez) => (await d.zad('/gosc/' + d.s.rzecz(d.id).cechy.kod + '?w=1&bez=' + bez, { kto: null })).tekst;
+  assert.equal((await d.zmien({ nazwa: 'kola.js', zamien: [{ stare: 'x * 2', nowe: 'x * 3' }] })).stan, 200); assert.match(await strona('kola.js:1'), /bez:\["kola\.js"\]/);
+  const rz = d.s.rzecz(d.id), inny = d.s.spis({ rodzaj: 'obszar/1' }).map((o) => o.id).find((o) => o !== rz.obszar) ?? null; const p = await d.s.ruch('jozz', { op: op(), co: 'poloz', rodzaj: 'gosc/1', rzecz: d.id, wersja: rz.wersja, obszar: inny, cechy: rz.cechy }); assert.equal(p.ok, true, JSON.stringify(p).slice(0, 200));
+  assert.match(await strona('kola.js:1'), /bez:\[\]/, 'dawna treść leżała w innym obszarze');
+});

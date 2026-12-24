@@ -299,6 +299,7 @@ test('W16. widok czytelnika nie przepuszcza niczego po cichu: surowy SQL rzuca, 
     // gra z modulow (24 XII, moduly.mjs): droga do tresci zaczyna sie zawsze od rzeczy wzietej przez okulary (opisModulow, zmienModuly), a dalej ida odciski, ktore ta rzecz niesie
     tekstKodu: 'jak kodGoscia: kod jest jawny po odcisku, a odcisk bierze sie z rzeczy, ktora czytajacy widzi',
     modulyStrony: 'j.w.: teksty modulow wymienionych w stronie, ktora dom wlasnie wydaje',
+    modulyStronyBez: 'jak modulyStrony; dawna tresc modulu tylko z wersji lezacych w tym samym obszarze co gra dzis, na pierwszej innej staje (GM14)',
     ktoNapisal: 'autor i chwila pierwszego zapisu tresci, ktora czytajacy juz ma przed soba',
     polozylOp: 'wlasny ruch pytajacego (kto = on): identyfikator rzeczy i numer aktu; bez tresci',
     poprzedniModul: 'sam sprawdza, gdzie lezala dawna wersja (_niewidoczneDla), i staje na pierwszej, ktorej pytajacy nie widzi (GM8)',
