@@ -209,6 +209,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const tusz = kontr(K.tlo, plyta) > kontr(K.tekst, plyta) ? K.tlo : K.tekst; let cichy = tusz; for (let i = 1; i <= 10; i++) { const c = mies(tusz, plyta, i * 0.05); if (kontr(c, plyta) < 4.5) break; cichy = c; }
     b = { plyta, tusz, cichy, zycie: k.not ? plyta : mies(K.tekst2, K.plyta, 0.45) }; pamiecBarw.set(kl, b); return b;
   }
+  const barwaKarteczki = (ton) => barwyPolozonej({ not: true, ton }, '').plyta;
   function nowaKarta(r) {
     if (r.dodane) return nowaPolozona(r);
     const { nazwyRodzin } = stan();
@@ -875,5 +876,5 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     for (const r of reka.rzeczy.values()) { const k0 = karty.get(r.id); g.fillStyle = k0 ? k0.pas.style.background || K.zimny : K.zimny; if (k0 && k0.stopien != null) g.fillStyle = barwaRampy(k0.stopien); g.fillRect(X(r.x), Y(r.y), Math.max(1.5, r.w * m.s0), Math.max(1.5, r.h * m.s0)); }
     g.strokeStyle = K.reka; g.lineWidth = 1.2; g.strokeRect(X(m.wid.x) + 0.5, Y(m.wid.y) + 0.5, m.wid.w * m.s0, m.wid.h * m.s0);
   }
-  return { paleta, rysujKarty, rysujDzielnice, rysujPowierzchnie, wypelnij, mapkaSkala, pamiecImion, brudne: () => brudnych, ustawKroj: (v) => { krojImion = v; } };
+  return { barwaKarteczki, paleta, rysujKarty, rysujDzielnice, rysujPowierzchnie, wypelnij, mapkaSkala, pamiecImion, brudne: () => brudnych, ustawKroj: (v) => { krojImion = v; } };
 }

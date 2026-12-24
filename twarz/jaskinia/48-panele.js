@@ -91,7 +91,7 @@ function panelOkna(c, o) {
   u.addEventListener('dblclick', e => { e.preventDefault(); e.stopPropagation(); if (aktywny()) przelacz(); });
   // klawisz: tylko w oknie pod ręką, nigdy przy pisaniu, ze skrótem ani gdy mysz trzyma gra
   const naKlawisz = e => {
-    if (!klaw || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing || e.key.toLowerCase() !== klaw) return;
+    if (!klaw || openPop || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing || e.key.toLowerCase() !== klaw) return;
     const tg = e.target; if (/^(input|textarea|select)$/i.test(tg?.tagName || '') || tg?.isContentEditable || document.pointerLockElement) return;
     if (!root.isConnected || root.closest('.win')?.dataset.id !== oknoPodReka() || !aktywny()) return; // the window under the pointer, as in Blender (50c-polka.js)
     e.preventDefault(); przelacz();

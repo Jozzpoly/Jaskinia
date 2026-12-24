@@ -222,7 +222,7 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   function rysujObrazek(cv, m) {
     const o = okno(), W = 112, H = Math.round(tnij((W * (o.h || 1)) / (o.w || 1.6), 54, 84)), d = Math.min(2, window.devicePixelRatio || 1); cv.width = W * d; cv.height = H * d; cv.style.width = W + 'px'; cv.style.height = H + 'px';
     const g = cv.getContext('2d'), st = getComputedStyle(pas), barwaZ = (x) => (/^var\(/.test(x) ? st.getPropertyValue(x.slice(4, -1)).trim() : x) || '#8a94a6'; let r; try { r = prostokaty(m); } catch { return; }
-    const P0 = [...r.prostokaty]; if (!P0.length) return; let x0 = 0, y0 = 0, k = r.okno && r.okno.w ? W / r.okno.w : 0, ky = r.okno && r.okno.h ? H / r.okno.h : 0;
+    const P0 = [...r.prostokaty]; if (!P0.length) { g.scale(d, d); g.fillStyle = barwaZ('var(--ink-3)'); g.globalAlpha = 0.55; for (let y = 8; y < H; y += 11) for (let x = 7; x < W; x += 11) { g.beginPath(); g.arc(x, y, 0.9, 0, 7); g.fill(); } return; } /* pusty pulpit: sama siatka kropek, jak na nim */ let x0 = 0, y0 = 0, k = r.okno && r.okno.w ? W / r.okno.w : 0, ky = r.okno && r.okno.h ? H / r.okno.h : 0;
     if (!k) { const xs = P0.map(([, q]) => q), a = Math.min(...xs.map((q) => q.x)), b = Math.min(...xs.map((q) => q.y)), w = Math.max(...xs.map((q) => q.x + q.w)) - a, hh = Math.max(...xs.map((q) => q.y + q.h)) - b; k = ky = Math.min((W - 6) / w, (H - 6) / hh); x0 = a - (W / k - w) / 2; y0 = b - (H / k - hh) / 2; }
     g.scale(d, d); for (const [id, q] of P0) { const x = (q.x - x0) * k, y = (q.y - y0) * ky, w = Math.max(1, q.w * k - 1), hh = Math.max(1, q.h * ky - 1); g.fillStyle = barwaZ(barwa(id)); g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, hh, 1.5); else g.rect(x, y, w, hh); g.fill(); }
   }
