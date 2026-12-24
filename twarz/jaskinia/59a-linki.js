@@ -127,18 +127,36 @@ function ustawPasek() {
 
 /* ---------- a link was opened: he stands on the thing ---------- */
 let adresCzeka = false; // an address is being opened: the bar keeps it until its window stands
-async function rzeczZAdresu(ogon) {
+/* Whatever a link puts on the screen stands in this card of the browser alone (15-store.js, windows of this card), and the window of the link before it gives it
+   its place. skad: the window the link was clicked in, which he is reading, so it stays (an address from outside has none). przed: how things stood before */
+const linkPrzed = () => ({ u: space.id, byly: new Set(allWinIds()), linki: new Set(allIds().filter(id => oknoZLinku(L, id))), krokow: H().undo.length, start: space.start });
+function oknaPoLinku(przed, skad = null, tylko = null) {
+  if (space.id !== przed.u) return; // the link opened a tab of its own
+  const nowe = (tylko || allIds()).filter(id => L.wins[id] && !przed.byly.has(id) && !czyjBok(id)), zostaje = new Set([...nowe, skad, czyjBok(skad)]);
+  // the window of the link before may itself have taken the new thing in (a game window plays the next game)
+  if (!nowe.length) { if (przed.linki.has(L.focus) && !oknoZLinku(L, L.focus) && !tylko) { const w = L.wins[L.focus]; w.link = znakLinku(w, L.floats.find(f => f.id === L.focus)); persist(); } return; }
+  const ida = [...przed.linki].filter(id => L.wins[id] && !zostaje.has(id) && oknoZLinku(L, id) && !maSwoje(id));
+  for (const id of nowe) { const w = L.wins[id]; if (!(w.st && w.st.oglad)) w.link = znakLinku(w, L.floats.find(f => f.id === id)); }
+  if (przed.start === 1 && H().undo.length <= przed.krokow + nowe.length) space.start = 1; // following a link is not arranging the layout
+  for (const id of ida) closeWin(L, id);
+  if (ida.length) afterChange(); else persist();
+}
+/* something of his that only this browser holds: steps in a work the house does not have, or changes to one he only looked at */
+function maSwoje(id) { const e = LIVE.get(id), p = e && e.zywa ? ZYWE.get(e.zywa) : null; return !!(e && e.pracaZmieniona) || !!(p && !p.dom && p.d.kroki.length); }
+oknaSwoje = () => { let byly = false; if (L) for (const id of allIds()) if (oknoZLinku(L, id) && maSwoje(id)) { delete L.wins[id].link; byly = true; } return byly; };
+async function rzeczZAdresu(ogon, skad = L.focus) { // asked for in a window, the thing never takes that window's place
   const a = ADR.czytajOgon(ogon);
   if (!a) { jtoast(t('Ten link jest zepsuty: nie ma w nim adresu rzeczy.')); return null; }
   if (!hasMiejsce()) { jtoast(t('Tu nie ma domu, z którego można wziąć tę rzecz.')); return null; }
   const slowo = slowoZOgona(ogon); if (slowo && miejsceJa !== true) zywaZaproszenie(a.id, slowo); // he was invited to build (52j)
   adresCzeka = true;
-  const zKartki = window.__JASK_RZECZ; window.__JASK_RZECZ = null; let okno = null; // the card shown before the windows stood asked for it already (ladowanie.mjs)
+  const zKartki = window.__JASK_RZECZ; window.__JASK_RZECZ = null; let okno = null, przed = null; // the card shown before the windows stood asked for it already (ladowanie.mjs)
   try {
     const { status, d } = await (zKartki && zKartki.id === a.id ? zKartki.pytanie : rzGet('/api/srodowisko/rzecz?historia=1&id=' + a.id)).catch(() => ({ status: 0, d: null }));
-    const r = d && d.rzecz && d.rzecz.id === a.id ? d.rzecz : null;
+    const r = d && d.rzecz && d.rzecz.id === a.id ? d.rzecz : null; przed = linkPrzed();
     return (okno = r ? await otworzRzecz(r, a) : oknoRzeczy(a, { brak: status }));
-  } catch (err) { console.error(err); return (okno = oknoRzeczy(a, {})); } finally {
+  } catch (err) { console.error(err); przed ||= linkPrzed(); return (okno = oknoRzeczy(a, {})); } finally {
+    if (okno && przed) oknaPoLinku(przed, skad, [okno]);
     const d = okno && adresOkna(okno); // a name for the link: what the window calls it, or the name it came with
     if (okno && (a.wersja || a.miejsce.length || !d || d.id !== a.id)) cele.set(okno, { a: { ...a, nazwa: (d && d.id === a.id && d.nazwa) || nazwaZOgona(ogon) }, okna: JSON.stringify(d), od: Math.max(Date.now(), rekaKiedy) }); else cele.delete(okno);
     adresCzeka = false; pasekAdresu(); zdejmijKartke(okno); if (okno) goscNaCalePole();
@@ -307,9 +325,10 @@ document.addEventListener('click', e => {
   if (u.origin !== location.origin) return;
   if (u.searchParams.get('tekst') === '1') return; // the plain text for agents is what was asked for
   const a = ADR.czytajLink(u.href, location.href);
-  if (a) { e.preventDefault(); rzeczZAdresu(ADR.ogon(a)); return; }
+  const skad = el.closest('section.win')?.dataset.id || null; // the window he clicked it in
+  if (a) { e.preventDefault(); rzeczZAdresu(ADR.ogon(a), skad); return; }
   if (/^\/jaskinia\/?$/.test(u.pathname) && u.hash.length > 1 && (el.classList.contains('jk-a') || el.classList.contains('cz-otworz'))) { // „Otwórz” of a request too: when the address bar already named the project, the browser's own way did nothing
-    e.preventDefault(); if (!route(u.hash)) jtoast(t('Tego linku nie umiem otworzyć: {0}', u.hash)); }
+    e.preventDefault(); const przed = linkPrzed(); if (!route(u.hash)) jtoast(t('Tego linku nie umiem otworzyć: {0}', u.hash)); else oknaPoLinku(przed, skad); }
 });
 document.head.append(h('style', { id: 'jk-a-styl', text: `
 .jk-a{color:var(--hand);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--hand) 45%,transparent);text-underline-offset:2px;overflow-wrap:anywhere}

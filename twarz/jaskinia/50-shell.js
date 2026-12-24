@@ -35,7 +35,7 @@ function undo() {
   if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().undo = []; updateUndoUI(); jtoast(t('Nie ma czego cofnąć')); return; } // written by a build whose layouts this one cannot read
   H().redo.push({ label: s0.label, L: clone(L), ...krokZnaki(s0) }); H().redoT = Date.now();
-  replaceL(s0.L);
+  replaceL(s0.L, s0.zapis);
   logEv(t('cofnięte: {0}', s0.label));
   jtoast(t('Cofnięte: {0}', s0.label));
 }
@@ -45,11 +45,15 @@ function redo() {
   if (!s0) { jtoast(t('Nie ma czego ponowić')); return; }
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().redo = []; updateUndoUI(); jtoast(t('Nie ma czego ponowić')); return; }
   H().undo.push({ label: s0.label, L: clone(L), t: Date.now(), ...krokZnaki(s0) });
-  replaceL(s0.L);
+  replaceL(s0.L, s0.zapis);
   logEv(t('ponowione: {0}', s0.label));
   jtoast(t('Ponowione: {0}', s0.label));
 }
-function replaceL(nl) { space.L = L = nl; afterChange(); }
+function replaceL(nl, zapis) {
+  // a step read back after a reload was written without the windows of this card: they stay on the screen
+  if (zapis) zOknamiKarty({ spaces: [{ id: space.id, L: nl }], cur: space.id, views: store.views }, oknaKarty({ spaces: [space], views: store.views }));
+  space.L = L = nl; afterChange();
+}
 const krokZnaki = s => ({ ...(s.okno ? { okno: s.okno } : {}), ...(s.start ? { start: s.start } : {}) }); // whose step it was goes with it both ways
 
 /* ---------- Ctrl+Z past a reload ----------
@@ -58,7 +62,7 @@ const krokZnaki = s => ({ ...(s.okno ? { okno: s.okno } : {}), ...(s.start ? { s
    for letter, the one they led to: another tab, his phone or an agent may have changed it meanwhile, and undoing over that would take back their move.
    A tile carried on Start is only named here: its places live in the house, and the house takes them back (cofnijNaStarcie). */
 const KEY_COF = 'jaskinia:cofanie', COF_ZNAKOW = 1500000;
-const bezPatrzenia = L1 => bezOgladania({ spaces: [{ L: L1 }] }).spaces[0].L; // a window he only looks through is never kept (15-store.js)
+const bezPatrzenia = L1 => bezOkienKarty({ spaces: [{ L: L1 }] }).spaces[0].L; // windows of this card alone are never kept (15-store.js)
 function cofanieTekst(uklady, historia) {
   const z = {}, ma = uklady.filter(sp => historia[sp.id] && (historia[sp.id].undo.length || historia[sp.id].redo.length));
   for (const sp of ma) {
@@ -849,7 +853,8 @@ function closedEntry(id, side0, pos0) {
   const dist = { right: W - r.x - r.w, left: r.x, bottom: Hh - r.y - r.h, top: r.y };
   const side = side0 || Object.keys(dist).reduce((a, b) => (dist[b] < dist[a] - 0.5 ? b : a));
   const pos = pos0 != null ? pos0 : side === 'left' || side === 'right' ? (r.y + r.h / 2) / Hh : (r.x + r.w / 2) / W;
-  return { key: uid('c'), id, at: Date.now(), win: clone(w), side, pos: clamp(pos, 0, 1),
+  const win = clone(w); delete win.link; // carried to the edge by hand: his window from now on
+  return { key: uid('c'), id, at: Date.now(), win, side, pos: clamp(pos, 0, 1),
     float: f ? { x: f.x, y: f.y, w: f.w, h: f.h, anchor: f.anchor || null } : null,
     bok: bokZapis(id), anchor: f ? null : anchorOf(L.tree, id), before: f ? null : withAsleep(clone(L.tree), L.closed), byly: f ? null : leafIds(L.tree), scroll: rt ? [Math.round(rt.body.scrollLeft), Math.round(rt.body.scrollTop)] : null };
 }
@@ -2360,10 +2365,10 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
   try { theirs = JSON.parse(text); } catch { return; }
   if (!theirs || typeof theirs !== 'object' || !Array.isArray(theirs.spaces)) return;
   theirs = repair(theirs);
-  const mine = store, m = mergeStores(zDomu ? pierwszyPrzodek(store) : anc || ancestorFor(theirs), store, theirs, zDomu);
+  const mine = store, karta = oknaKarty(store), nasze = bezOkienKarty(store), m = mergeStores(zDomu ? pierwszyPrzodek(nasze) : anc || ancestorFor(theirs), nasze, theirs, zDomu);
   synced(text, theirs);
   // at the first meeting with the house whatever of this browser is not in the merged state goes into a copy, also when nothing lost a conflict
-  const przed = zDomu && cosGinie(mine, m.st) ? makeBackup(t('z tej przeglądarki, sprzed pierwszego wejścia'), null, mine) : null;
+  const przed = zDomu && cosGinie(nasze, m.st) ? makeBackup(t('z tej przeglądarki, sprzed pierwszego wejścia'), null, mine) : null;
   if (m.lost.length) {
     // what lost a real conflict stays in an automatic copy, each side on its own: the other tab's state when something of
     // it lost, and this tab's state when something of this one lost (both can lose in one merge: GPT and Medium, 18 Oct)
@@ -2377,8 +2382,8 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
     else jtoast(t('To samo zmieniło się w dwóch kartach naraz, a pamięć przeglądarki jest pełna: drugiej wersji nie dało się odłożyć do kopii. Zapisz całą Jaskinię do pliku (Ustawienia → Eksport).'), { label: t('Pokaż'), act: () => openSettings('dane') }, 15000);
   }
   odnowStartowe(m.st);
-  adoptStore(repair(m.st));
-  if (!sameParts(store, theirs)) dirty = true; // this tab still holds something the other one has not seen
+  adoptStore(zOknamiKarty(repair(m.st), karta));
+  if (!sameParts(bezOkienKarty(store), theirs)) dirty = true; // this tab still holds something the other one has not seen
 }
 /* the layouts this browser had before it met the house, back over the ones from there, and the other way round: what they replace is kept by
    this very page (and in a copy, when there is room for one), so the way back is one click too */
@@ -2408,9 +2413,9 @@ function handleLegacy() {
 function adoptStore(next) {
   // the house mostly brings back exactly what this page already shows (every opening on the same computer): then nothing is built
   // anew, so an open menu stays open and nothing changes under his hand (22 Dec)
-  if (next.cur === store.cur && next.sel === store.sel && sameParts(store, next)) { store.rev = next.rev; store.par = next.par; return; }
-  const prevNotes = store.notes;
-  for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id); if (!old || JSON.stringify(old.L) !== JSON.stringify(sp.L)) delete hist[sp.id]; }
+  if (next.cur === store.cur && next.sel === store.sel && sameParts(bezOkienKarty(store), bezOkienKarty(next))) { store.rev = next.rev; store.par = next.par; return; }
+  const prevNotes = store.notes, tekst = sp => JSON.stringify(bezPatrzenia(sp.L));
+  for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id); if (!old || tekst(old) !== tekst(sp)) delete hist[sp.id]; }
   store = next;
   const keep = allWinIds(store);
   for (const id of [...RT.keys()]) if (!keep.has(id)) dropWin(id);

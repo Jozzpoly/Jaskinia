@@ -165,8 +165,8 @@ test('PT11. niezapisane: praca po zamkniętym oknie jest do odzyskania, a kopie 
 });
 
 test('PT12. oglądanie należy do tego ekranu: zapisany układ go nie zna, więc druga karta go nie zamknie, a po przeładowaniu stoi to, co było', () => {
-  const S15 = T('15-store.js'), kod = S15.slice(S15.indexOf('function bezOgladania'), S15.indexOf('function loadStore'));
-  const bez = new Function(kod + '\nreturn bezOgladania;')();
+  const S15 = T('15-store.js'), kod = T('10-model.js') + S15.slice(S15.indexOf('const znakLinku'), S15.indexOf('function loadStore'));
+  const bez = new Function('clamp', 'clone', 'arr', 'obj', kod + '\nreturn bezOkienKarty;')((x, a, b) => Math.min(b, Math.max(a, x)), (x) => structuredClone(x), (x) => (Array.isArray(x) ? x : []), (x) => x || {});
   const L = { tree: { t: 'w', id: 'a' }, floats: [{ id: 'f' }, { id: 'o' }], max: 'o', lens: true, focus: 'o', wins: { a: { type: 'przyrzad', st: {} }, f: { type: 'puls', st: {} }, o: { type: 'przyrzad', st: { oglad: { z: 'a', max: true } } } } };
   const st = { cur: 's', spaces: [{ id: 's', L }, { id: 'inna', L: { tree: null, floats: [], wins: {} } }] }, przed = JSON.stringify(st), w = bez(st);
   assert.deepEqual([Object.keys(w.spaces[0].L.wins), w.spaces[0].L.floats.map((f) => f.id), w.spaces[0].L.max, w.spaces[0].L.lens, w.spaces[0].L.focus], [['a', 'f'], ['f'], 'a', false, null]);
@@ -190,7 +190,7 @@ test('PT13. „Nowa wyspa” nie zabiera poprzedniej: to, co stało w oknie, dos
 });
 
 test('PT14. starsza Jaskinia spod /dom/ nie odbiera Startowi i Tworzeniu ustawień startowych, a to, co już odebrała, wraca', () => {
-  const S15 = T('15-store.js'), kod = T('10-model.js') + S15.slice(0, S15.indexOf('/* A work he is only looking at')) + '\nreturn { repair, presetLayout, validLayout, freshStore };';
+  const S15 = T('15-store.js'), kod = T('10-model.js') + S15.slice(0, S15.indexOf('/* ---------- windows of this card alone')) + '\nreturn { repair, presetLayout, validLayout, freshStore };';
   let nr = 0;
   const typy = Object.fromEntries(['mapa', 'puls', 'kataster', 'karta', 'zagraj', 'spis', 'gra', 'stan', 'rytm', 'wykres', 'zegar', 'ranking', 'rok', 'galezie', 'sciana', 'przestrzen', 'warsztat', 'wybor', 'notatki'].map((k) => [k, {}]));
   const X = new Function('clamp', 'TYPES', 'R', 'FRESH', 'uid', 'clone', 'localStorage', kod)((x, a, b) => Math.min(b, Math.max(a, x)), typy, { A: { name: 'A' } }, [{ name: 'A' }], (p) => p + (++nr).toString(36) + 'x', (x) => JSON.parse(JSON.stringify(x)), { getItem: () => null, setItem() {}, removeItem() {} });
