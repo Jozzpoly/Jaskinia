@@ -87,6 +87,13 @@ Gra ma liczby w kodzie? Podaj funkcję, która oddaje ich obiekt: może go jeszc
   Niekonieczne: poZmianie: (pola) => …  gdy po zmianie trzeba coś zbudować od nowa; sygnaly: () => ({ "prędkość m/s": v })  liczby na żywo; odNowa: () => …  porównywane okna ruszają razem.
 Obietnica oddaje pracę, tę samą co jk.praca (p.tu, p.naObecnych, p.drugieOkno…), a poza Jaskinią null. Gra otwarta poza Jaskinią niczego stąd nie wczytuje.
 Gra w jednym pliku, która leży w domu, mówi samo jk.podepnij(…), bez importu. Karta gry pod własnym adresem: {"nazwa", "opis", "adres": "https://…", "umowa": "okno/3", "format": "postac/1"}.
+
+GRA CZEKA, GDY ON PISZE (od 24 XII 2026; nic o tym nie piszesz)
+Póki pisze słowo albo uwagę w Jaskini, każda gra, którą widać, stoi: klatki, performance.now, setTimeout, setInterval, animacje strony i AudioContext. Wyśle, wyjdzie z pola albo kliknie grę, a ona rusza od tej samej chwili, bez skoku i z puszczonymi klawiszami.
+  Dotyczy gry z domu i gry, która bierze jk.js, gdy stoi na półce światów (w karcie "polka": "swiat") albo pod „Zagraj”. Narzędzie idzie dalej.
+  Ruch licz z czasu klatki albo z performance.now; Date.now zostaje prawdziwe i w postoju biegnie. Gra z innymi ludźmi albo z serwerem mówi window.jkCzeka = false, a narzędzie, które ma czekać, window.jkCzeka = true.
+  Workera, gniazda i (pod własnym adresem) zegarów założonych przed wczytaniem jk.js nie zatrzymamy: posłuchaj window.addEventListener('jk-postoj', (e) => e.detail.stoi).
+  Gra z własnym mostem zamiast jk.js dostaje { jaskinia: 1, type: 'postoj', stoi }: niech stanie i odpowie tym samym typem ze swoim stoi, wtedy okno powie, że gra czeka.
 `.split('\n');
 
 export const UMOWA_GRY = `ŚWIAT 3D Z FIZYKĄ, TEŻ W JEDNYM PLIKU (od 24 XII 2026)

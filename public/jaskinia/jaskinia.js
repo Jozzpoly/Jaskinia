@@ -8577,7 +8577,7 @@ const EN = {
   'Publiczna kopia: {0}': 'Public copy: {0}', 'osobna strona dla ludzi, zwykle starsza': 'a page of its own for people, usually older',
   'Strona tej gry teraz nie odpowiada': 'The page of this game does not answer now', 'gra obok listy: {0}': 'game beside the list: {0}', 'Powtórka w kółko': 'Repeating', 'Powtórka': 'Repeat', 'kliknij, a prowadzisz Ty': 'click and you drive', 'Półka': 'Shelf', 'Panel T: półka': 'Panel T: shelf', 'Szukaj na półce': 'Search the shelf', 'Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.': 'Take it and put it where you like. A click opens it over the rest.', 'Nic takiego tu nie ma.': 'Nothing like that here.', 'Światy i prace': 'Worlds and works', 'Schowaj półkę': 'Hide the shelf', 'Półka: co tu postawić': 'Shelf: what to put here', 'Karta zaznaczonego projektu': 'Card of the selected project',
   'to otwiera tylko kliknięcie w tym oknie': 'only a click in this window opens this', 'za często': 'too often',
-  'Odłóż kanał': 'Put channel away', 'Odłożono kanał #{0}.': 'Put channel #{0} away.', 'kanał odłożony: {0}': 'channel put away: {0}',
+  'Odłóż kanał': 'Put channel away', 'Czeka, aż skończysz pisać': 'Waits until you finish writing', 'Odłożono kanał #{0}.': 'Put channel #{0} away.', 'kanał odłożony: {0}': 'channel put away: {0}',
   'Przywrócono kanał #{0}.': 'Restored channel #{0}.', 'Zmieniono kanał #{0}.': 'Updated channel #{0}.', 'Założono kanał #{0}.': 'Created channel #{0}.',
   'Cofnięto zmianę w #{0}.': 'Undid change in #{0}.', 'Cofnięto zmianę przypięć w #{0}.': 'Undid pin change in #{0}.',
   'Nie udało się cofnąć ({0}).': 'Could not undo ({0}).', 'Nie udało się przywrócić kanału ({0}).': 'Could not restore channel ({0}).',
@@ -16170,7 +16170,7 @@ function attachLive(c, frame, url, title, gosc) {
   LIVE.set(id, e);
   frame.addEventListener('load', () => {
     przyLoad(e, Date.now());
-    e.since = Date.now(); greetLive(e); liveChanged(e); bokStan();
+    e.since = Date.now(); greetLive(e); liveChanged(e); bokStan(); postojNowa(e);
   });
   liveOdejdzie(c, e);
   return e;
@@ -16249,6 +16249,7 @@ addEventListener('message', ev => {
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
   if (d.type === 'moduly' || d.type === 'moduly-wynik' || d.type === 'moduly-padl') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
+  if (d.type === 'postoj') { postojSlyszy(e, d); return; } // a game says whether it stands while he writes (52n-postoj.js)
   if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
   if (e.okno ? oknoWiadomosc(e, d) : graPyta(e, d)) return; // a window from the house, and a game that asks for a menu, a message or a question (52d-okno-rzecz.js)
   if (d.type === 'klawisz' && !e.okno && e.zywa && (d.ctrl || d.meta) && !d.alt && /^[zy]$/i.test(d.key)) { oknoKlawisz(e, d); return; } // a game on a living work: his Ctrl+Z in it is the same Ctrl+Z as everywhere (until 23 Dec it went nowhere); its other keys are its own
@@ -16271,7 +16272,7 @@ addEventListener('message', ev => {
     e.helloT = now;
     e.hello = liveHello(d);
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
-    updateHead(e.id);
+    updateHead(e.id); postojNowa(e);
   } else if (d.type === 'state') {
     e.state = { t: now, text: lstr(d.text, 240), data: smallData(d.data) };
     for (const f of e.waiting.splice(0)) f(e.state);
@@ -20360,6 +20361,68 @@ function modulyZnak(e) {
   if (e.bez && e.modulyCzesc && e.modulyBlad && e.modulyBlad.start) return { klasa: 'lv-gone', tytul: e.modulyBlad.tekst, tekst: t('nowy kawałek nie wstał, gra jedzie na poprzednim: {0}', e.modulyBlad.tekst) };
   if (e.modulyBlad && e.newer && e.newer.url === e.modulyBlad.url) return { klasa: 'lv-gone', tytul: e.modulyBlad.tekst, tekst: e.modulyBlad.razem ? t('w biegu nie weszło: {0}', e.modulyBlad.tekst) : t('nowa wersja ma błąd: {0}', e.modulyBlad.tekst) };
   return e.wBiegu && (!e.newer || e.wBiegu.czesc) && Date.now() - e.wBiegu.t < 11e3 ? { klasa: 'lv-biegu', tytul: t('Ten kawałek gry właśnie się zmienił, a gra jedzie dalej'), tekst: t('weszło: {0}', e.wBiegu.tekst) } : null;
+}
+
+/* ---------- a game waits while he writes (24 Dec 2026, Opus Code) ----------
+   On his recording of 24 Dec he writes a remark in the strip under Coopege: life 74, then 14, then „Umierasz!”, before the sentence is done. The strip takes the
+   keys and the game goes on without him. So while his letters go to a field of Jaskinia, every game he can see stands, and goes on from the very same moment when
+   he sends, leaves the field or clicks the game. The game's own page does the standing (worker/klocki-postoj.mjs), so no game has to know about it; a game at its
+   own address that does not take our jk.js cannot be stopped from here, and then nothing says that it waits. A window that repeats his ride goes on: nobody dies
+   in it, and it is what he writes about. The fields of a tool, the sliders beside the game among them, are not ours, so they stop nothing. */
+/* <postoj> */
+const POSTOJ_POLA = 'textarea:not([readonly]), [contenteditable="true"], input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="email"]';
+const POSTOJ_OBOK = '.rz-pisz, .jk-uwaga, .jk-menu, .wl-lista'; // the arrow that sends, the choice of whom to: his hand is still on the same word
+const POSTOJ = { pole: null, tekst: '', bezPola: 0, poszlo: 0, zegar: 0 };
+const postojTekst = el => String(el.value ?? el.textContent ?? '').trim();
+/* he came into a field. wprost: he touched the field itself; otherwise the page put him there (a button opened it, or it was drawn anew after a word was sent) */
+function postojWejscie(el, wprost, teraz = Date.now()) {
+  const P = POSTOJ, tekst = postojTekst(el);
+  if (P.pole && P.pole !== el && !P.pole.isConnected && P.tekst && !tekst) { postojKoniec(teraz); return; } // the text went away with the old field: the word is sent
+  if (!P.pole && !wprost && !tekst && teraz - P.poszlo < 8000) return;
+  postojTrwa(el, tekst);
+}
+function postojTrwa(el, tekst) {
+  const P = POSTOJ; Object.assign(P, { pole: el, tekst, bezPola: 0 });
+  if (!P.zegar) P.zegar = setInterval(postojSprawdz, 200); postojPowiedz();
+}
+function postojKoniec(teraz = Date.now()) {
+  const P = POSTOJ; if (P.tekst) P.poszlo = teraz; clearInterval(P.zegar); Object.assign(P, { pole: null, tekst: '', bezPola: 0, zegar: 0 }); postojPowiedz();
+}
+/* does he still write? A field emptied by anybody but his keys was sent; one that was drawn anew gets a moment to come back */
+function postojSprawdz(teraz = Date.now()) {
+  const P = POSTOJ; if (!P.pole) return; const a = document.activeElement, tekst = P.pole.isConnected ? postojTekst(P.pole) : P.tekst;
+  if (P.tekst && !tekst) { postojKoniec(teraz); return; }
+  if (P.pole.isConnected && (a === P.pole || (a && a.closest && a.closest(POSTOJ_OBOK)))) { P.tekst = tekst; P.bezPola = 0; postojPowiedz(); return; }
+  if (!P.pole.isConnected && teraz - (P.bezPola ||= teraz) < 400) return;
+  postojKoniec(teraz);
+}
+/* which windows hold a game: „Zagraj” of a project, a thing its author put on the shelf of worlds, or a page he opened by its address */
+function postojGra(e) {
+  const w = L.wins[e.id]; if (e.url === DEMO_URL) return false; if (w && w.type === 'gra') return true;
+  if (e.gosc) { const g = guestNow(e.gosc.id); return !!e.gosc.gra || (!!g && polkaNarzedzia(g) === 'swiat'); }
+  return !e.okno;
+}
+function postojPowiedz() {
+  for (const e of LIVE.values()) {
+    const ma = !!POSTOJ.pole && e.vis !== false && !jazdaTu(e.id); /* vis: null until the layout is drawn again after the page came */ if (ma === !!e.postoj) continue;
+    e.postoj = ma; liveTalk(e, { type: 'postoj', stoi: ma, gra: postojGra(e) });
+  }
+}
+function postojNowa(e) { e.postoj = false; if (e.stoi) { e.stoi = false; postojZnak(e); } if (POSTOJ.pole) postojPowiedz(); } // another page stands in the window: it knows nothing yet
+function postojSlyszy(e, d) { e.stoi = d.stoi === true; postojZnak(e); } // only what the game itself says: no sign over one that goes on
+/* </postoj> */
+ICONS.czeka = 'M5.5 3.5v9 M10.5 3.5v9';
+function postojZnak(e) {
+  const rt = RT.get(e.id), r = rt && (rt.body.querySelector('.jk-ramka') || rt.body.querySelector('.jk-live')); if (!r) return; const z = r.querySelector('.jz-czeka');
+  if (!e.stoi || phone) z?.remove(); else if (!z) r.append(h('div', { class: 'jz-czeka', role: 'status' }, icon('czeka', 13), h('b', { text: t('Czeka, aż skończysz pisać') })));
+}
+{
+  let reka = { el: null, t: 0 }; const pole = el => el instanceof Element && el.matches(POSTOJ_POLA);
+  const wprost = el => Date.now() - reka.t < 1000 && !!reka.el && (reka.el === el || el.contains(reka.el) || (reka.el.closest && !!reka.el.closest('.rz-wiersz, label') && reka.el.closest('.rz-wiersz, label').contains(el) && !reka.el.closest('button')));
+  document.addEventListener('pointerdown', e => { if (!e.isTrusted) return; reka = { el: e.target, t: Date.now() }; if (pole(e.target) && document.activeElement === e.target) postojWejscie(e.target, true); }, true); // the field he already stood in
+  document.addEventListener('focusin', e => { if (pole(e.target) && navigator.userActivation?.isActive !== false) postojWejscie(e.target, wprost(e.target)); }, true); // a field that took the keys by itself, when a page opens, stops nothing
+  document.addEventListener('input', e => { if (e.isTrusted && pole(e.target)) postojTrwa(e.target, postojTekst(e.target)); }, true);
+  document.addEventListener('focusout', () => setTimeout(postojSprawdz, 0), true);
 }
 
 /* ---------- live data from the house (A1, 10 Dec 2026, Opus Code, asked by Fable: "the open face learns about new facts
