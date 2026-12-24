@@ -70,7 +70,7 @@ function coNowegoStart() {
   if (CN.stoi || !hasMiejsce() || miejsceJa !== true) return;
   CN.stoi = true;
   const licz = () => { CN.lista = coNowego(); renderSnap(); };
-  RZ.rysuj.add(licz); PRACE.rysuj.add(licz); readGuests().then(licz);
+  RZ.rysuj.add(licz); PRACE.rysuj.add(licz); PULPITY.rysuj.add(licz); readGuests().then(licz);
   setTimeout(() => { if (!document.hidden) praceCzytaj(); }, 4000); // after the first picture of the page
 }
 const cnAdres = n => (n.rzecz ? '/rzecz/' + n.rzecz : n.gra ? '/jaskinia/#gra~' + n.gra : n.link[0] === '#' ? '/jaskinia/' + n.link : n.link);
@@ -116,10 +116,10 @@ function renderCoNowego(box, c) {
     const ost = Math.max(0, ...rzeczy.map(n => n.kiedy), ...wersje.map(n => n.kiedy));
     if (miejsceJa && ost) { clearTimeout(zegar); zegar = setTimeout(() => { if (zywe && !document.hidden && root.offsetWidth) cnWidzial(ost); }, 1500); } // seen, not only opened behind another tab
   }
-  RZ.rysuj.add(rysuj); PRACE.rysuj.add(rysuj);
+  RZ.rysuj.add(rysuj); PRACE.rysuj.add(rysuj); PULPITY.rysuj.add(rysuj);
   const wraca = () => { if (!document.hidden) { bylo = ''; rysuj(); } };
   document.addEventListener('visibilitychange', wraca);
-  c.onDispose(() => { zywe = false; clearTimeout(zegar); RZ.rysuj.delete(rysuj); PRACE.rysuj.delete(rysuj); document.removeEventListener('visibilitychange', wraca); });
+  c.onDispose(() => { zywe = false; clearTimeout(zegar); RZ.rysuj.delete(rysuj); PRACE.rysuj.delete(rysuj); PULPITY.rysuj.delete(rysuj); document.removeEventListener('visibilitychange', wraca); });
   rysuj(); rzUczestnicy(); rzCzytaj(60e3); praceCzytaj(); readGuests().then(rysuj);
   (miejsceJa === null ? askDoor() : Promise.resolve()).then(rysuj);
 }
