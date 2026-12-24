@@ -1229,7 +1229,7 @@ function openWinOfType(type, opts = {}) {
     if (type === 'notatki' && !L.wins[id].st.note) L.wins[id].st.note = noteNew();
     if (phone || !W) { const host = phoneCurrent() || leafIds(L.tree)[0]; L.tree = splitAt(L.tree, host, 'bottom', id, 0.5); }
     else if (opts.x == null && opts.y == null && naSlad(L, id, W, Hh)) floatIntoView(id); // where the last one of its kind stood
-    else if (opts.przy && hasLeaf(L.tree, opts.przy.id)) L.tree = splitAt(L.tree, opts.przy.id, opts.przy.side, id, opts.przy.share);
+    else if (type === 'gra' && opts.x == null && W > 900 && leafIds(L.tree).length === 1 && L.wins[leafIds(L.tree)[0]].type === 'zagraj') L.tree = splitAt(L.tree, leafIds(L.tree)[0], 'right', id, 0.78); // the first game beside the list alone („Granie”), not over it
     else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
   });
   focusWin(id);
@@ -3079,9 +3079,7 @@ function boot() {
     }
     if (!games.length) {
       // a version picked from a card's row: the game stands beside that window, not over it, so the row stays in reach (scene N5, 11 Dec)
-      // alone with the list of games („Granie”), the first game stands beside it and not over it; later ones come where the last one stood (naSlad)
-      const tu = leafIds(L.tree), lista = tu.length === 1 && L.wins[tu[0]].type === 'zagraj' && stage.clientWidth > 900 ? { przy: { id: tu[0], side: 'right', share: 0.78 } } : {};
-      const id = (select(r.name), openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86, ...lista, ...(wybor.wersja && !lista.przy ? { ...obokOkna(o.zOkna || L.focus), st: wybor } : {}) }));
+      const id = (select(r.name), openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86, ...(wybor.wersja ? { ...obokOkna(o.zOkna || L.focus), st: wybor } : {}) }));
       focusGame(id); return true;
     }
     // Shift: a new window beside the last game window (tiled, so nothing covers anything)
