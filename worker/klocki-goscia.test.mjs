@@ -271,7 +271,7 @@ test('KG14. pasek panelu chwycony ręką stawia go po drugiej stronie albo na do
   s.klawisz('t'); assert.deepEqual(odstep(), ['', '520px', '0px'], 'po lewej nic nie stoi, więc T nic nie robi'); s.klawisz('n'); assert.deepEqual(odstep(), ['', '36px', '0px'], 'N zwija oba po prawej'); s.klawisz('n');
   n = nies(600, 780); assert.match(n.w, /left:0px;right:240px;bottom:0px;height:200px$/); assert.deepEqual(odstep(), ['', '240px', '118px'], 'na dole tak wysoki jak jego treść, szerokość z boku nietknięta'); assert.equal(lewy.at['data-jk-rozmiar'], '280');
   nies(900, 300, null); s.klawisz('Escape', { preventDefault() {}, stopPropagation() {} }); s.klatka(); assert.deepEqual([...odstep(), cel().length, lewy.at['data-jk-strona']], ['', '240px', '118px', 0, 'dolny'], 'Esc: nic się nie stało');
-  nies(900, 300, 'onpointercancel'); assert.equal(lewy.at['data-jk-strona'], 'dolny');
+  nies(900, 300, 'onlostpointercapture'); assert.equal(lewy.at['data-jk-strona'], 'dolny');
   nies(20, 300); assert.deepEqual([...odstep(), 'data-jk-strona' in lewy.at], ['280px', '240px', '0px', false], 'z powrotem na swojej stronie nie zostaje po tym ślad');
   lewy.setAttribute('data-jk-strona', 'gdzieś'); s.klatka(); assert.deepEqual(odstep(), ['280px', '240px', '0px'], 'zły zapis nie rusza układu');
   s.rozmiar(390, 844); const g = pasek(); g.onpointerdown({ button: 0, pointerId: 1, clientX: 100, clientY: 500, target: g }); g.onpointermove({ clientX: 300, clientY: 100 }); assert.equal(cel().length, 0, 'na telefonie boki i tak stoją na dole: pasek nic nie przenosi');

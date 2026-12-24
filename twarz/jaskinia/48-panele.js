@@ -134,7 +134,7 @@ function pnPasek(o) {
     n.dokad = e.clientX < p.left + p.width / 2 ? 'l' : 'r';
     Object.assign(n.cel.style, { top: p.top - w.top + 'px', height: p.height + 'px', width: sz + 'px', left: (n.dokad === 'l' ? p.left : p.right - sz) - w.left + 'px' });
   });
-  pasek.addEventListener('pointerup', puszcza); pasek.addEventListener('pointercancel', puszcza);
+  pasek.addEventListener('pointerup', puszcza); pasek.addEventListener('pointercancel', puszcza); pasek.addEventListener('lostpointercapture', puszcza); // the hand taken away in any other way: back where it was
   return pasek;
 }
 /* ---------- panels inside a tool (24 Dec 2026) ----------
@@ -144,7 +144,7 @@ function pnPasek(o) {
 function paneleCzyste(x) {
   const out = {}; if (!x || typeof x !== 'object' || Array.isArray(x)) return out;
   for (const [n, p] of Object.entries(x).slice(0, 12)) {
-    if (!p || typeof p !== 'object' || !n || n.length > 60) continue;
+    if (!p || typeof p !== 'object' || !n || n.length > 60 || ['__proto__', 'constructor', 'prototype'].includes(n)) continue; // a name that would change the list itself is no name (Neon, 24 Dec)
     const q = { z: p.z === true }; if (['lewy', 'prawy', 'dolny'].includes(p.s)) q.s = p.s;
     for (const k of ['r', 'w', 'b']) if (+p[k] >= 40 && +p[k] <= 4000) q[k] = Math.round(+p[k]);
     out[n] = q;
@@ -153,7 +153,9 @@ function paneleCzyste(x) {
 }
 function paneleOdNarzedzia(e, d) {
   const w = L.wins[e.id]; if (!w || !e.gosc) return;
-  (w.st ||= {}).pn = { id: e.gosc.id, p: paneleCzyste(d.panele) }; persist();
+  const pn = { id: e.gosc.id, p: paneleCzyste(d.panele) };
+  if (JSON.stringify(w.st?.pn) === JSON.stringify(pn)) return; // said again, nothing new: no writing
+  (w.st ||= {}).pn = pn; persist();
 }
 function paneleDlaNarzedzia(e, mow = m => liveTalk(e, m)) {
   const pn = L.wins[e.id]?.st?.pn; if (e.gosc && pn && pn.id === e.gosc.id) mow({ type: 'panele', panele: paneleCzyste(pn.p) });

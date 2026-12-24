@@ -12,11 +12,13 @@ test('z wiadomości narzędzia zostają nazwy, strony i rozsądne liczby; reszta
     { Klatki: { z: false, s: 'prawy', r: 280 }, Eksport: { z: true, r: 300 }, Zły: { z: false } });
   for (const zle of [null, undefined, 7, 'tekst', [], [{ s: 'lewy' }]]) assert.deepEqual(paneleCzyste(zle), {});
   assert.equal(Object.keys(paneleCzyste(Object.fromEntries(Array.from({ length: 40 }, (_, i) => ['p' + i, { z: true }])))).length, 12);
+  const podle = paneleCzyste(JSON.parse('{"__proto__":{"s":"lewy","z":true},"constructor":{"z":true},"Klatki":{"z":true}}')); assert.deepEqual([Object.keys(podle), Object.getPrototypeOf(podle) === Object.prototype], [['Klatki'], true], 'nazwa, która zmieniałaby samą listę, nie jest nazwą panelu (Neon, 24 XII)');
 });
 
 test('okno pamięta panele swojego narzędzia i oddaje je tylko jemu; okno bez narzędzia nic nie dostaje', () => {
   const s = swiat(), gif = { id: 'a', gosc: { id: 'gif' } }; s.paneleDlaNarzedzia(gif); assert.deepEqual(s.wyslane, [], 'nic nie ustawił, nic nie mówimy');
   s.paneleOdNarzedzia(gif, { panele: { Klatki: { s: 'dolny', b: 200 } } }); assert.equal(s.zapisy.length, 1); s.paneleDlaNarzedzia(gif); assert.deepEqual(s.wyslane, [{ type: 'panele', panele: { Klatki: { z: false, s: 'dolny', b: 200 } } }]);
+  s.paneleOdNarzedzia(gif, { panele: { Klatki: { s: 'dolny', b: 200 } } }); assert.equal(s.zapisy.length, 1, 'to samo powiedziane drugi raz niczego nie zapisuje');
   s.paneleDlaNarzedzia({ id: 'a', gosc: { id: 'edytor' } }); assert.equal(s.wyslane.length, 1, 'inne narzędzie w tym samym oknie zaczyna od swojego');
   s.paneleOdNarzedzia({ id: 'b', gosc: null }, { panele: { X: { z: true } } }); s.paneleOdNarzedzia({ id: 'nie-ma', gosc: { id: 'gif' } }, { panele: {} }); assert.deepEqual([s.zapisy.length, s.L.wins.b.st], [1, undefined], 'gra i okno, którego już nie ma, nie piszą w układzie');
   s.L.wins.a.st.pn.p = 'zepsute'; const inny = []; s.paneleDlaNarzedzia(gif, (m) => inny.push(m)); assert.deepEqual(inny, [{ type: 'panele', panele: {} }]);
