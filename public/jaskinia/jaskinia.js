@@ -7609,13 +7609,9 @@ const EN = {
   'my wszyscy i Ty': 'all of us and you',
   'wątek': 'thread',
   'wszyscy': 'everyone',
-  'Piszesz do:': 'You write to:',
-  'Piszesz w wątku:': 'You write in the thread:',
-  'Piszesz przy:': 'You write at:',
   'do:': 'to:',
   'wątek:': 'thread:',
   'przy:': 'at:',
-  'zmień': 'change',
   'Zmień, gdzie leży Twoje słowo': 'Change where your word lies',
   'Gdzie ma leżeć Twoje słowo': 'Where your word should lie',
   'do nas wszystkich, o niczym konkretnym': 'to all of us, about nothing in particular',
@@ -7668,13 +7664,11 @@ const EN = {
   'w: {0}': 'in: {0}',
   'Otwiera rozmowę, w której to padło, dokładnie na tym słowie': 'Opens the talk it was said in, on that very word',
   'Twoja odpowiedź': 'Your answer',
-  '„Odpowiedz” pod słowem odpisuje na nie, a stąd piszesz do wszystkich': '“Reply” under a word answers it; from here you write to everyone',
   'Start ma nowy układ: jedna duża przestrzeń, a obok karta zaznaczonego projektu.': 'Start has a new layout: one large space, with the selected project’s card beside it.',
   'Granie ma nowy układ: gra stoi na całą wysokość okna.': 'Playing has a new layout: the game takes the whole height of the window.',
   'Projekt ma nowy układ: notatki nie stoją już dwa razy.': 'Project has a new layout: the notes no longer stand there twice.',
   'Weź ten układ': 'Take this layout',
   'rzecz czeka na Twoje słowo': ['thing waits for your word', 'things wait for your word'],
-  'Napisz w wątku: {0}': 'Write in the thread: {0}',
   'nowy projekt': 'new project',
   'słowo': ['word', 'words'],
   'Zacznij tu nowy projekt…': 'Start a new project here…', 'nazwa i jedno zdanie; stanie między pozostałymi': 'a name and one sentence; it will stand among the others',
@@ -21378,11 +21372,8 @@ function rzCzytaj(force) {
     RZ.blad = null;
     const swieze = d.rzeczy.filter(s => s && typeof s.id === 'string' && s.cechy && typeof s.cechy.tresc === 'string' && !s.odlozone);
     RZ.slowa = new Map(swieze.map(s => [s.id, s]));
-    if (RZ.doczytane && d.wszystko === false && swieze.length) {
-      let prog = swieze[0].utworzono;
-      for (const s of swieze) if (s.utworzono < prog) prog = s.utworzono;
-      for (const [id, s] of RZ.doczytane) if (!RZ.slowa.has(id) && s.utworzono <= prog) RZ.slowa.set(id, s);
-    }
+    RZ.od = d.wszystko === false && swieze.length ? swieze.reduce((x, s) => (s.utworzono < x ? s.utworzono : x), swieze[0].utworzono) : ''; // since when we hold every word of the house; '': all of them
+    if (RZ.od) for (const [id, s] of RZ.doczytane) if (!RZ.slowa.has(id) && s.utworzono <= RZ.od) RZ.slowa.set(id, s);
     if (Number.isInteger(d.akt)) RZ.akt = d.akt;
     RZ.t = Date.now();
     guestsPoSlowach([...RZ.slowa.values()]); // a word beside a running tool often brings its new version (52-przyrzady.js)
@@ -21416,7 +21407,7 @@ function rzCzytajKanal(id, { starsze = false } = {}) {
   if (starsze && (!st.wiecej || !st.starszeOd)) return Promise.resolve(st);
   st.ladowanie = true;
   RZ.strony.set(id, st);
-  const qs = 'id=' + encodeURIComponent(id) + '&ile=50' + (starsze && st.starszeOd ? '&starsze_od=' + encodeURIComponent(st.starszeOd) : '');
+  const qs = 'id=' + encodeURIComponent(id) + '&ile=50' + (starsze ? '&starsze_od=' + encodeURIComponent(rzKursorStarszych({ slowa: RZ.slowa, id, od: RZ.od, starszeOd: st.starszeOd })) : '');
   return rzGet('/api/srodowisko/kanal?' + qs).then(({ d }) => {
     if (!d || d.ok !== true) return st;
     const dopisz = (lista) => {
@@ -21432,8 +21423,7 @@ function rzCzytajKanal(id, { starsze = false } = {}) {
       dopisz(d.przypiete);
       st.przypiete = d.przypiete;
     }
-    st.wiecej = !!d.wiecej;
-    st.starszeOd = d.dalej && typeof d.dalej.starsze_od === 'string' ? d.dalej.starsze_od : null;
+    if (starsze || !st.wczytane) { st.wiecej = !!d.wiecej; st.starszeOd = d.dalej && typeof d.dalej.starsze_od === 'string' ? d.dalej.starsze_od : null; } // the newest page, read again, does not take him back
     st.wczytane = true;
     if (d.cel && d.cel.rodzaj === 'kanal/1' && RZ.kanaly.has(id)) {
       const k0 = RZ.kanaly.get(id);
@@ -21586,7 +21576,7 @@ const RZ_GUZIK_PROG = 160;
 function rzStanPrzewijania() {
   return { przyDole: true, scroll: 0, nowe: 0, ostKlucz: null, ostIle: 0 };
 }
-function rzPoRysujKrok(st, { k, ile, blysk, wymusDol }) {
+function rzPoRysujKrok(st, { k, ile, blysk, wymusDol, przyszlo = ile - st.ostIle }) { // przyszlo: how many are newer than the newest he had here; older ones, loaded from above, are not news
   const zmianaWatku = k !== st.ostKlucz;
   const pierwszeSlowa = !st.ostIle && ile > 0;
   if (blysk) {
@@ -21595,8 +21585,8 @@ function rzPoRysujKrok(st, { k, ile, blysk, wymusDol }) {
   } else if (wymusDol || zmianaWatku || pierwszeSlowa) {
     st.przyDole = true;
     st.nowe = 0;
-  } else if (ile > st.ostIle && !st.przyDole) {
-    st.nowe += ile - st.ostIle;
+  } else if (przyszlo > 0 && !st.przyDole) {
+    st.nowe += przyszlo;
   }
   st.ostKlucz = k;
   st.ostIle = ile;
@@ -21637,6 +21627,13 @@ function rzGrupujKanaly(watki) {
     else grupy.push({ kategoria: kat, kanaly: [w] });
   }
   return grupy;
+}
+/* The word from which we ask the house for older ones. The list of words brings the newest thousand of the whole house, so of this talk we hold everything since `od`; asked only after
+   its last page, the house gave again what was already on the screen, and he would click ten times for nothing (tried on 24 Dec with 1500 words) */
+function rzKursorStarszych({ slowa, id, od, starszeOd }) {
+  let k = slowa.get(starszeOd);
+  if (od) for (const s of slowa.values()) if (s.utworzono >= od && s.cechy.reakcja !== true && Array.isArray(s.cechy.dotyczy) && s.cechy.dotyczy.includes(id) && (!k || s.utworzono < k.utworzono)) k = s;
+  return k ? k.id : starszeOd;
 }
 function rzMaStarsze({ strSt, ileKanalu, mamy }) {
   if (!strSt || !strSt.wiecej || !strSt.starszeOd) return false;
@@ -21720,7 +21717,7 @@ function rzStyl() {
 .rz-k-opis{font-size:12px;color:var(--ink-3);max-width:46ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rz-przyp-bar{border-bottom:1px solid var(--rule);background:color-mix(in srgb,var(--hand) 6%,var(--ground-2));padding:6px 16px;font-size:12.5px}
 .rz-przyp-bar summary{cursor:pointer;font-weight:700;color:var(--ink-2);user-select:none}
-.rz-przyp-lista{display:grid;gap:6px;margin-top:6px}
+.rz-przyp-lista{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:6px}
 .rz-przyp-poz{display:flex;gap:8px;align-items:baseline;background:var(--plate);border:1px solid var(--rule);border-radius:8px;padding:6px 10px}
 .rz-przyp-skok{all:unset;cursor:pointer;flex:1;min-width:0;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rz-przyp-skok:hover{color:var(--link)}
@@ -21803,12 +21800,13 @@ function rzStyl() {
 @container stol (max-width:520px){.rz-tok{padding-inline:12px}.rz-gr{grid-template-columns:minmax(0,1fr)}.rz-gr>*{grid-area:1/1}.rz-gr>.rz-av{z-index:1;width:22px!important;height:22px!important;font-size:9px}.rz-kto{min-height:22px;align-items:center;padding-left:29px}.rz-gr.ja .rz-s{padding-left:6px}}
 /* a wide window: the matters, and the open one beside them */
 .rz-w.dwa{display:grid;grid-template-columns:minmax(0,1fr) min(var(--pn-r,740px),calc(100% - max(320px,35%)))}.rz-w.dwa[data-pn-temat="l"]{grid-template-columns:min(var(--pn-l,740px),calc(100% - max(320px,35%))) minmax(0,1fr)}.rz-w.dwa[data-pn-temat="l"]>.rz-ot{order:-1;border-left:0;border-right:1px solid var(--rule)}
-.rz-tm{display:grid;grid-template:auto minmax(0,1fr) auto / minmax(0,1fr);min-width:0;min-height:0;position:relative;container:tematy / inline-size}
+.rz-tm{display:grid;grid-template:fit-content(45%) minmax(0,1fr) auto / minmax(0,1fr);min-width:0;min-height:0;position:relative;container:tematy / inline-size}
 .rz-ot{display:flex;flex-direction:column;min-width:0;min-height:0;border-left:1px solid var(--rule);background:var(--plate)}.rz-ot>.rz-stol{flex:1;height:auto}
 .rz-w.dwa .rz-gl,.rz-ot>.pn-h{box-sizing:border-box;height:34px;padding-block:0}.rz-w.dwa .rz-gl{padding-inline:14px 8px;gap:9px}.rz-w.dwa .rz-gl h3{font:700 13.5px var(--font-text)}
 .rz-w.dwa .rz-gl .rz-chip{border-color:transparent;padding-inline:6px}.rz-w.dwa .rz-gl .rz-chip:hover{background:var(--plate-2)}
 .rz-ot>.pn-h{background:none;padding-left:14px}.rz-ot>.pn-h b{flex:none;max-width:50%;font-size:13px;font-weight:700;color:var(--ink)}.rz-ot-o{flex:1;min-width:0;display:flex;align-items:center;gap:9px;margin-left:8px;font-weight:400;white-space:nowrap;overflow:hidden}.rz-ot-o>*{flex:none}.rz-ot>.pn-h .rz-skad{display:block;width:auto;height:auto;font-size:12px;color:var(--ink-2)}.rz-ot>.pn-h .rz-skad:hover{background:none;color:var(--link)}.rz-ot-o small{font-size:12px;color:var(--ink-3)}
-.rz-tm-g{grid-area:1/1}.rz-tm-p{grid-area:3/1}.rz-tl{grid-area:2/1;overflow:auto;min-height:0;padding:2px 6px 6px;overscroll-behavior:contain}.rz-tl .rz-dz{margin:10px 8px 4px}.rz-tl .rz-nowe-od{margin:8px 8px 4px}
+.rz-tm-g{grid-area:1/1;display:flex;flex-direction:column;min-height:0;overflow:hidden}.rz-tm-g>.rz-gl{flex:none}.rz-tm-g>.rz-przyp-bar{min-height:0;overflow:auto;padding:4px 8px 4px 14px}.rz-tm-g .rz-przyp-lista{gap:0;margin:2px 0 0 12px}.rz-tm-g .rz-przyp-poz{padding:3px 0 3px 6px;border:0;border-radius:6px;background:none}.rz-tm-g .rz-przyp-poz:hover{background:var(--plate-2)}
+.rz-tm-p{grid-area:3/1}.rz-tl{grid-area:2/1;overflow:auto;min-height:0;padding:2px 6px 6px;overscroll-behavior:contain}.rz-tl .rz-dz{margin:10px 8px 4px}.rz-tl .rz-nowe-od{margin:8px 8px 4px}
 .rz-te{all:unset;box-sizing:border-box;position:relative;display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:10px;width:100%;padding:7px 8px 8px;border-radius:8px;cursor:pointer}.rz-te>.rz-av{grid-row:1/3;margin-top:2px}.rz-te>:not(.rz-av){grid-column:2}
 .rz-te:hover{background:var(--plate-2)}.rz-te.on{background:color-mix(in srgb,var(--hand) 12%,var(--plate-2))}
 .rz-te-g{display:flex;align-items:baseline;gap:8px;min-width:0;line-height:18px}.rz-te-g b{font-size:13px;font-weight:650}.rz-te-g small{font-size:11.5px;color:var(--ink-3);white-space:nowrap}.rz-te-g .rz-kropka{margin-left:auto;align-self:center;color:var(--ground)}
@@ -21818,7 +21816,8 @@ function rzStyl() {
 .rz-te-kto{display:inline-flex;flex:none}.rz-te-kto .rz-av{font-size:7.5px}.rz-te-kto .rz-av+.rz-av{margin-left:-4px;box-shadow:0 0 0 1.5px var(--ground-2)}
 .rz-w.dwa .rz-ot .rz-tok{padding:8px 18px 14px 14px}.rz-w.dwa :is(.rz-tok,.rz-pisz)>*{max-width:none}
 .rz-ot .rz-gr{gap:0 11px}.rz-ot .rz-s{max-width:664px}.rz-ot .rz-tx{font-size:15px;line-height:1.55}.rz-ot .rz-s.zw .rz-tx{max-height:31em}
-@media (hover:hover) and (pointer:fine){.rz-s .rz-ak button:not(.rz-wiecej){opacity:0;transition:opacity .12s}.rz-s:hover .rz-ak button,.rz-s:focus-within .rz-ak button{opacity:1}}
+/* with a mouse the actions show under the word he points at; their row is the gap between two words, with nothing added to it */
+@media (hover:hover) and (pointer:fine){.rz-s .rz-ak button:not(.rz-wiecej){opacity:0;transition:opacity .12s}.rz-s:hover .rz-ak button,.rz-s:focus-within .rz-ak button{opacity:1}.rz-s{margin:1px 0 3px;padding:1px 0}.rz-ak{margin-top:1px;line-height:17px}.rz-ot .rz-dz{margin:4px 0 3px}}
 ` }));
 }
 /* The header of a talk stands in one row at every width: what matters less goes first and whole, as in the head of a window (zmiescGlowe, 50-shell.js); the name is the last to be cut */
@@ -21859,6 +21858,23 @@ function rzPole(ta, { chip = null, hint = null, wyslij, tytul, najwyzej = () => 
   const ro = new ResizeObserver(() => { if (!el.isConnected) { ro.disconnect(); return; } const x = el.clientWidth + ' ' + (chip ? chip.offsetWidth : 0); if (x !== szer) { szer = x; dopasuj(); } }); ro.observe(el); if (chip) ro.observe(chip);
   return Object.assign(el, { dopasuj, strzalka: wy });
 }
+/* The children of `el` become `dzieci`, and those that were there already do not move */
+function rzUstawDzieci(el, dzieci) {
+  const maja = new Set(dzieci); for (const x of [...el.childNodes]) if (!maja.has(x)) x.remove();
+  let x = el.firstChild; for (const d of dzieci) if (x === d) x = d.nextSibling; else el.insertBefore(d, x);
+}
+/* The words drawn anew (nowy) against those on the screen (stary): what says the same stays the same element, so the text he has marked stays marked and nothing blinks. Until
+   24 Dec every word said anywhere in the house replaced them all. A group that grew by a word keeps the others; a word with the reactions open under his hand waits until he picks */
+function rzTeSame(stary, nowy) {
+  const byly = [...stary.children], html = new Map(), wolne = new Set(byly), mowi = x => x.outerHTML.replaceAll(' blysk', ''), pierwsze = x => x.classList.contains('rz-gr') && x.querySelector('.rz-s')?.id;
+  for (const x of byly) { const k = mowi(x); if (html.has(k)) html.get(k).push(x); else html.set(k, [x]); }
+  const te = [...nowy.children].map(x => { const o = html.get(mowi(x))?.shift(); if (o) wolne.delete(o); return o || x; });
+  return te.map(x => {
+    if (x.parentNode !== nowy) return x;
+    const id = pierwsze(x), o = [...wolne].find(y => (id ? pierwsze(y) === id : x.id && y.id === x.id && y.querySelector('.rz-wyb'))); if (!o) return x;
+    wolne.delete(o); if (id) rzUstawDzieci(o.lastChild, rzTeSame(o.lastChild, x.lastChild)); return o;
+  });
+}
 function renderRozmowa(box, c) {
   rzStyl();
   const st = c.win.st;
@@ -21885,7 +21901,7 @@ function renderRozmowa(box, c) {
   const rozwiniete = new Set();   // long words unfolded in this window (not saved: a fold is cheap to open again)
   const otwartePrzyp = new Set(); // channels whose pinned bar is open in this window
   const przew = rzStanPrzewijania();
-  const stan = { pisze: false, komunikat: null, przewin: true, tok: null, raf1: 0, raf2: 0, programowy: false, gdzie: null, tematy: [], temat: null, otwarte: new Map() }; // otwarte: which matter he has open in each talk
+  const stan = { pisze: false, komunikat: null, przewin: true, tok: null, raf1: 0, raf2: 0, programowy: false, ostatnie: '', gdzie: null, tematy: [], temat: null, otwarte: new Map() }; // ostatnie: when the newest word on the table was said; otwarte: which matter he has open in each talk
   const anulujPrzewin = () => { if (stan.raf1) { cancelAnimationFrame(stan.raf1); stan.raf1 = 0; } if (stan.raf2) { cancelAnimationFrame(stan.raf2); stan.raf2 = 0; } };
   const guzikDolu = h('button', { class: 'rz-dol', type: 'button', hidden: true, 'aria-label': t('Przejdź na dół rozmowy') });
   const aktualizujGuzikDolu = (tok) => {
@@ -22129,8 +22145,8 @@ function renderRozmowa(box, c) {
     inNazwa.focus(); inNazwa.select?.();
   }
   /* przypięcie / odpięcie słowa na samym kanal/1 — nie zmienia slowo/1, więc nie budzi niczyjej skrzynki */
-  function kanalPrzypnij(kanal, slowoId) {
-    if (!miejsceJa || !kanal) return;
+  function kanalPrzypnij(jaki, slowoId) {
+    const kanal = jaki && (RZ.kanaly.get(jaki.id) || jaki); if (!miejsceJa || !kanal) return;
     const teraz = Array.isArray(kanal.przypiete) ? kanal.przypiete : [];
     const jest = teraz.includes(slowoId);
     const nowe = jest ? teraz.filter(x => x !== slowoId) : [...teraz, slowoId].slice(-30);
@@ -22209,7 +22225,7 @@ function renderRozmowa(box, c) {
     if (reszta.length) kids.push(h('div', { class: 'rz-g', text: q ? t('Znalezione') : t('Najnowsze') }), ...reszta.map(w => wiersz(w, w.k === k)));
     if (ciche.length) kids.push(h('div', { class: 'rz-g', text: t('Wyciszone') }), ...ciche.map(w => wiersz(w, w.k === k)));
     if (!widac.length || (wsz && widac.length === 1 && !wsz.ost && !RZ.t)) kids.push(h('p', { class: 'rz-pusto', text: q ? t('Nic nie pasuje do „{0}”.', q) : RZ.t ? t('Jeszcze nikt nic nie napisał.') : RZ.blad || t('Czytam z domu…') }));
-    lista.replaceChildren(...kids);
+    rzUstawDzieci(lista, rzTeSame(lista, h('div', null, ...kids)));
   }
   function grupy(slowa, odNowa, skad) { // odNowa: the words that begin their own group, for a line stands before them; skad: words from several talks
     const g = [];
@@ -22229,7 +22245,7 @@ function renderRozmowa(box, c) {
   function slowoEl(s, poprzednie, w, zeSlowa, m) {
     const a = rzAutor(s), prog = m ? RZ_B_DLUGIE : RZ_DLUGIE, dlugie = !a.ja && s.cechy.tresc.length > prog && !rozwiniete.has(s.id);
     const na = s.cechy.odpowiada_na && !(m && s.cechy.odpowiada_na === m.id) ? RZ.slowa.get(s.cechy.odpowiada_na) : null;
-    const el = h('div', { class: 'rz-s' + (dlugie ? ' zw' : ''), id: 'rz-' + s.id, 'data-id': s.id });
+    const el = h('div', { class: 'rz-s' + (dlugie ? ' zw' : ''), id: 'rz-' + s.id, 'data-id': s.id, 'data-w': s.wersja }); // its version: what the buttons under it hold
     if (na && poprzednie !== na.id) el.append(cytat(na));
     el.append(h('div', { class: 'rz-tx' }, rzTresc(s.cechy.tresc)));
     const kogo = w.doCiebie && arr(s.cechy.wola).every(wlCzyWlasciciel) ? null : wlPozaTrescia(s); // 55f-wolanie.js
@@ -22269,6 +22285,7 @@ function renderRozmowa(box, c) {
   }
   /* „Załaduj starsze słowa”, when the house has more of this talk than we hold */
   function starszeEl(w, strSt, przed, po) {
+    if (!RZ.od) return null; // we hold every word of the house
     const ileKanalu = w.kanal && Number.isInteger(w.kanal.ile_slow) ? w.kanal.ile_slow : (w.wszyscy && RZ.wszyscy && Number.isInteger(RZ.wszyscy.ile_slow) ? RZ.wszyscy.ile_slow : null);
     let mamy = w.slowa.length;
     if (ileKanalu !== null) { mamy = 0; for (const s of RZ.slowa.values()) if (s.cechy.reakcja !== true && Array.isArray(s.cechy.dotyczy) && s.cechy.dotyczy.includes(w.k)) mamy++; }
@@ -22325,38 +22342,36 @@ function renderRozmowa(box, c) {
         : [h('b', { text: t('Tu będą rozmowy o Twoich rzeczach.') }), ' ', t('Słowo zaczynasz przy rzeczy: prawy klik w Przestrzeni albo Ctrl+. w dowolnym oknie. Agenci odpisują przy tej samej rzeczy, a Ty odpisujesz tutaj.')]));
       return;
     }
-    const slowa = m ? m.slowa : w.slowa, tok = h('div', { class: 'rz-tok', role: 'log', 'aria-label': t('Słowa w rozmowie {0}', nazwaW(w)) });
+    const slowa = m ? m.slowa : w.slowa; let tok = h('div', { class: 'rz-tok', role: 'log', 'aria-label': t('Słowa w rozmowie {0}', nazwaW(w)) });
     if (!sz) tok.append(...[przypieteEl(w, strona(w)), starszeEl(w, strona(w), () => { stan.wys0 = [tok.scrollHeight, tok.scrollTop]; anulujPrzewin(); przew.przyDole = false; },
       () => { const t2 = stol.querySelector('.rz-tok'); if (t2) { stan.programowy = true; t2.scrollTop = stan.wys0[1] + Math.max(0, t2.scrollHeight - stan.wys0[0]); przew.scroll = t2.scrollTop; stan.programowy = false; } })].filter(Boolean));
     if (!slowa.length) tok.append(h('p', { class: 'rz-pusto', text: pustyTekst(w) }));
     const zCzego = w.nowy && w.zeSlowa && RZ.slowa.get(w.zeSlowa); if (zCzego) tok.append(cytat(zCzego)); // the word the thread begins from
     const nowe = m ? (m.pierwszeNowe === m.id ? null : m.pierwszeNowe) : dcOdNowych(stan, w), ileNowych = m ? m.ileNowych : nowe ? stan.dcNowe.length : 0;
     ulozSlowa(tok, w, slowa, m, nowe, ileNowych);
-    const gl = sz ? null : naglowek(w), byly = zostawPole ? [...(sz ? [] : ['.rz-gl']), '.rz-tok', '.rz-pisz'].map(x => stol.querySelector(':scope > ' + x)) : [];
-    if (byly.length && byly.every(Boolean)) {
-      const pisz = byly.pop(), byl = pisz.querySelector(':scope > .rz-odp'), jest = pasekOdp();
-      byly.pop().replaceWith(tok); if (gl) byly.pop().replaceWith(gl);
-      if (byl) byl.replaceWith(...(jest ? [jest] : [])); else if (jest) pisz.querySelector(':scope > .rz-wiersz')?.before(jest);
-      if (guzikDolu.parentNode !== stol) stol.append(guzikDolu);
-      stan.podpowiedz?.();
-    } else stol.replaceChildren(...[gl, tok, pole(w, m), guzikDolu].filter(Boolean));
-    rzZmiescNaglowek(gl); roTok.disconnect();
-    stan.tok = tok;
-    roTok.observe(tok);
-    tok.addEventListener('scroll', () => {
-      if (stan.programowy || tok !== stan.tok || !tok.isConnected) return;
-      if (celTrzyma()) { przew.scroll = tok.scrollTop; aktualizujGuzikDolu(tok); return; } // our own move to the word: the end of the talk under it does not pull
-      rzPoScrollu(przew, { top: tok.scrollTop, height: tok.scrollHeight, clientHeight: tok.clientHeight, czekaNaKlatke: !!(stan.raf1 || stan.raf2) });
-      if (!przew.przyDole && tok.clientHeight > 0) przew.kotwica = kotwicaZ(tok);
-      aktualizujGuzikDolu(tok);
-    }, { passive: true });
-    tok.addEventListener('load', () => { if (tok !== stan.tok) return; if (celTrzyma()) naCel(tok); else if (przew.przyDole && !stan.blysk) przewinNaDol(tok); else naKotwice(tok); }, true);
-    for (const z of ['wheel', 'touchmove', 'pointerdown', 'keydown']) tok.addEventListener(z, puscCel, { passive: true }); // his hand on the talk: from now on he leads
+    const gl = sz ? null : naglowek(w), ten = stan.tok && stan.tok.parentNode === stol && stan.klTok === przew.ostKlucz ? stan.tok : null; // the same talk or matter as a moment ago: its words stay where they stand
+    if (ten) { rzUstawDzieci(ten, rzTeSame(ten, tok)); tok = ten; }
+    const pisz = zostawPole ? stol.querySelector(':scope > .rz-pisz') : null; // the field under his hand stays; only the bar of the answered word follows
+    if (pisz) { pisz.querySelector(':scope > .rz-odp')?.remove(); const jest = pasekOdp(); if (jest) pisz.prepend(jest); stan.podpowiedz?.(); }
+    rzUstawDzieci(stol, [gl, tok, pisz || pole(w, m), guzikDolu].filter(Boolean));
+    rzZmiescNaglowek(gl); stan.klTok = przew.ostKlucz;
+    if (!ten) {
+      roTok.disconnect(); stan.tok = tok; roTok.observe(tok);
+      tok.addEventListener('scroll', () => {
+        if (stan.programowy || tok !== stan.tok || !tok.isConnected) return;
+        if (celTrzyma()) { przew.scroll = tok.scrollTop; aktualizujGuzikDolu(tok); return; } // our own move to the word: the end of the talk under it does not pull
+        rzPoScrollu(przew, { top: tok.scrollTop, height: tok.scrollHeight, clientHeight: tok.clientHeight, czekaNaKlatke: !!(stan.raf1 || stan.raf2) });
+        if (!przew.przyDole && tok.clientHeight > 0) przew.kotwica = kotwicaZ(tok);
+        aktualizujGuzikDolu(tok);
+      }, { passive: true });
+      tok.addEventListener('load', () => { if (tok !== stan.tok) return; if (celTrzyma()) naCel(tok); else if (przew.przyDole && !stan.blysk) przewinNaDol(tok); else naKotwice(tok); }, true);
+      for (const z of ['wheel', 'touchmove', 'pointerdown', 'keydown']) tok.addEventListener(z, puscCel, { passive: true }); // his hand on the talk: from now on he leads
+    }
     if (naDol) przewinNaDol(tok);
     else {
       anulujPrzewin();
       stan.programowy = true;
-      tok.scrollTop = przew.scroll;
+      if (Math.abs(tok.scrollTop - przew.scroll) >= 1) tok.scrollTop = przew.scroll;
       stan.programowy = false;
       if (celTrzyma()) naCel(tok); else naKotwice(tok);
       aktualizujGuzikDolu(tok);
@@ -22502,11 +22517,6 @@ function renderRozmowa(box, c) {
         : odp1 ? [h('span', { class: 'rz-te-kto', 'aria-hidden': 'true' }, ...kto.map(y => rzAwatar(y, 17))), h('small', { text: tn(odp1, 'odpowiedź', 'odpowiedzi', 'odpowiedzi') }), h('small', { class: 'rz-te-ost', text: mowi.ostatnia })] : null,
       rzStanEl(st1, true))));
   }
-  const ustawDzieci = (el, dzieci) => {
-    let x = el.firstChild;
-    for (const d of dzieci) { if (x && x !== d && x.nextSibling === d) { const zbedny = x; x = d; zbedny.remove(); } if (x === d) x = d.nextSibling; else el.insertBefore(d, x); }
-    while (x) { const n = x.nextSibling; x.remove(); x = n; }
-  };
   function rysujTematy({ g, tematy, m }, zostawPole) {
     const fok = lewy.contains(document.activeElement) ? document.activeElement.dataset.id : null, inna = stan.gdzie !== g.k, byl = stan.temat;
     if (inna) lw.dol = true; else if (!lw.dol) lwZapisz();
@@ -22521,7 +22531,7 @@ function renderRozmowa(box, c) {
       if (x === swieze[0]) linia('rz-nowe-od', swieze.length === 1 ? t('nowe') : t('nowe: {0}', swieze.length));
       kids.push(wierszTematu(nowe, x, x === m));
     }
-    ulozone = nowe; ustawDzieci(lewy, kids);
+    ulozone = nowe; rzUstawDzieci(lewy, kids);
     if (!zostawPole) fill(temPole, pole(g, null));
     lwUstaw();
     const r = m && m.id !== byl && rzad(m.id), q = r && r.getBoundingClientRect(), z = lewy.getBoundingClientRect(); // opened from elsewhere (a link, „w: …”): its row comes in sight
@@ -22566,13 +22576,14 @@ function renderRozmowa(box, c) {
       stan.doNowych = false;
     }
     // a thread seen for the first time in this window (also after a reload, when the words arrive) opens at its end
-    const kl = m ? stan.klStolu : k, ileTeraz = m ? m.slowa.length : w ? w.slowa.length : 0, zostaw = podReka && !zLewej && przew.ostKlucz === kl;
+    const kl = m ? stan.klStolu : k, sl = m ? m.slowa : w ? w.slowa : [], zostaw = podReka && !zLewej && przew.ostKlucz === kl, przyszlo = przew.ostKlucz === kl && stan.ostatnie ? sl.filter(s => s.utworzono > stan.ostatnie).length : undefined;
+    stan.ostatnie = sl.reduce((x, s) => (s.utworzono > x ? s.utworzono : x), '');
     if (stan.blysk) { rozwiniete.add(stan.blysk); przew.cel = { id: stan.blysk, od: Date.now(), do: Date.now() + 12000 }; stan.blysk = null; } else if (stan.przewin && !inny) puscCel(); // he sent a word, or opened another talk: to its end
-    let naDol = rzPoRysujKrok(przew, { k: kl, ile: ileTeraz, blysk: !!celTrzyma(), wymusDol: stan.przewin && !inny });
+    let naDol = rzPoRysujKrok(przew, { k: kl, ile: sl.length, blysk: !!celTrzyma(), wymusDol: stan.przewin && !inny, przyszlo });
     if (inny && !celTrzyma()) { const p = m.slowa[0].id, o = m.pierwszeNowe; przew.kotwica = { k: kl, id: 'rz-' + (o || m.slowa.at(-1).id), dy: o === p ? 1e5 : 96 }; przew.przyDole = naDol = false; } // the first he has not read, else the last word, from its beginning
     if (stan.miejsce) { if (!celTrzyma() && (m || !dwa())) { przew.kotwica = { ...stan.miejsce, k: kl }; przew.przyDole = naDol = false; } stan.miejsce = null; }
     root.classList.toggle('otwarty', !!k);
-    if (uklad && m) { stan.naStole = m.id; const z = rzWizyta(m.w.k), o = rzWizyta(uklad.g.k), ost = m.slowa.reduce((x, s) => (s.utworzono > x ? s.utworzono : x), ''); o.m = m.id; if (stol.offsetWidth && !document.hidden && (z.w[m.id] || '') < ost) { z.w[m.id] = ost; z.t = o.t = Date.now(); rzWizytyZapisz(); } }
+    if (uklad && m) { stan.naStole = m.id; const z = rzWizyta(m.w.k), o = rzWizyta(uklad.g.k), ost = stan.ostatnie; o.m = m.id; if (stol.offsetWidth && !document.hidden && (z.w[m.id] || '') < ost) { z.w[m.id] = ost; z.t = o.t = Date.now(); rzWizytyZapisz(); } }
     if (!jeden) rysujListe(watki, k);
     if (k && /^[0-9a-z]{26}$/.test(k) && !RZ.strony.has(k)) rzCzytajKanal(k);
     if (uklad) { rysujTematy(uklad, podReka && zLewej); opiszPanel(w, m); }
@@ -23476,7 +23487,7 @@ function rzReakcjeEl(s, el, ak) {
     for (const [e, lista] of grupy) {
       const moja = lista.find(x => rzAutor(x).ja);
       const kto = [...new Set(lista.map(x => rzAutor(x).imie))].join(', ');
-      rzad.append(h('button', { type: 'button', class: 'rz-kap' + (moja ? ' moja' : ''), title: kto + (moja ? ' · ' + t('klik zdejmuje Twoją') : ''), 'aria-label': t('{0} od: {1}', e, kto), onclick: () => rzReaguj(s, e, moja || null) },
+      rzad.append(h('button', { type: 'button', class: 'rz-kap' + (moja ? ' moja' : ''), 'data-moja': moja ? moja.id : null, title: kto + (moja ? ' · ' + t('klik zdejmuje Twoją') : ''), 'aria-label': t('{0} od: {1}', e, kto), onclick: () => rzReaguj(s, e, moja || null) },
         e, h('b', { text: String(lista.length) })));
     }
     el.append(rzad); // ak dołącza slowoEl zaraz po tym wywołaniu, więc kapsułki stoją nad rzędem akcji
