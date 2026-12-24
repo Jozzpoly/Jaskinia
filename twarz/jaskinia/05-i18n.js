@@ -1812,7 +1812,7 @@ const EN = {
   'Publiczna kopia: {0}': 'Public copy: {0}', 'osobna strona dla ludzi, zwykle starsza': 'a page of its own for people, usually older',
   'Strona tej gry teraz nie odpowiada': 'The page of this game does not answer now', 'gra obok listy: {0}': 'game beside the list: {0}', 'Powtórka w kółko': 'Repeating', 'Powtórka': 'Repeat', 'kliknij, a prowadzisz Ty': 'click and you drive', 'Półka': 'Shelf', 'Panel T: półka': 'Panel T: shelf', 'Szukaj na półce': 'Search the shelf', 'Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.': 'Take it and put it where you like. A click opens it over the rest.', 'Nic takiego tu nie ma.': 'Nothing like that here.', 'Światy i prace': 'Worlds and works', 'Schowaj półkę': 'Hide the shelf', 'Półka: co tu postawić': 'Shelf: what to put here', 'Karta zaznaczonego projektu': 'Card of the selected project',
   'to otwiera tylko kliknięcie w tym oknie': 'only a click in this window opens this', 'za często': 'too often',
-  'Odłóż kanał': 'Put channel away', 'Odłożono kanał #{0}.': 'Put channel #{0} away.', 'kanał odłożony: {0}': 'channel put away: {0}',
+  'Odłóż kanał': 'Put channel away', 'Czeka, aż skończysz pisać': 'Waits until you finish writing', 'Odłożono kanał #{0}.': 'Put channel #{0} away.', 'kanał odłożony: {0}': 'channel put away: {0}',
   'Przywrócono kanał #{0}.': 'Restored channel #{0}.', 'Zmieniono kanał #{0}.': 'Updated channel #{0}.', 'Założono kanał #{0}.': 'Created channel #{0}.',
   'Cofnięto zmianę w #{0}.': 'Undid change in #{0}.', 'Cofnięto zmianę przypięć w #{0}.': 'Undid pin change in #{0}.',
   'Nie udało się cofnąć ({0}).': 'Could not undo ({0}).', 'Nie udało się przywrócić kanału ({0}).': 'Could not restore channel ({0}).',
