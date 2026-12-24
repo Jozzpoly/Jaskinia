@@ -66,7 +66,8 @@ export function zycie(praca, { starty: cudzeStarty = null } = {}) {
   }
   function przed(m, h, n) { const o = przerwy(m, h).find(q => q.n === n), nr = domek(m).nr; return o ? { i: o.cel ? sucheObok(nr, o.x, o.y) : o.i >= 0 && kawalki[o.i] === nr ? o.i : sucheObok(nr, o.x, o.y) } : gdzieSkonczy(m, h, n - 1); }
   function gdzieSkonczy(m, h, n) { // gdzie kończy n-te zajęcie. Co dziewiąte nie patrzy wstecz, więc nikt nie musi liczyć od początku świata
-    const k = m.id + n; let z = plany.get(k); if (z !== undefined) return z; if (plany.size > 1500) plany.clear(); z = chce(m, n);
+    const k = m.id + ':' + n; let z = plany.get(k); // z przedziałem: „neon1” w kroku 2 to nie „neon” w kroku 12
+    if (z !== undefined) return z; if (plany.size > 1500) plany.clear(); z = chce(m, n);
     if (z && n % 9) { const p = przed(m, h, n); const ile = (pocz(h, n + 1) - pocz(h, n)) * 1.65; if (p && p.i !== z.i && Math.hypot(p.i % N - z.i % N, (p.i / N | 0) - (z.i / N | 0)) > ile * .6) { const d = szlak(p.i, z.i, h); if (!d) z = { i: p.i, co: 'stoi' }; else if (d.s.at(-1) > ile) { let q = d.s.length - 1; while (q > 0 && d.s[q] > ile) q--; z = { i: d.i[q], co: 'stoi' }; } } } if (z && !(z.i >= 0)) z = null; plany.set(k, z); return z;
   }
   function naSzlaku(d, s, k) { // k: co robi u celu
