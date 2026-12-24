@@ -16,8 +16,13 @@ function czatRzecz(id) {
   const n = w && w.pin && ids[w.pin] ? w.pin : store.sel && ids[store.sel] ? store.sel : null;
   return { dotyczy: n ? [ids[n]] : ids.Jaskinia ? [ids.Jaskinia] : [] };
 }
+/* Windows bound together (two versions under the same keys, a second camera) show the same picture only when they are the same size. The chat under one of
+   them took a third of its height, so of two cars being compared one had a smaller world (the recording of 23 Dec). There it lies over the picture, folded
+   until he asks for it; when the windows part, it is back under its window */
+const czatNad = id => { const g = L.wins[id] && L.wins[id].st && L.wins[id].st.razem; return !!g && !phone && allIds().some(x => x !== id && L.wins[x].st && L.wins[x].st.razem === g); };
 function czatPrzelacz(id) {
-  if (!czatWolno(L.wins[id])) return;
+  if (!czatWolno(L.wins[id])) return; const nad = czatNad(id), rt = RT.get(id);
+  if (nad && rt) { rt.czatWidac = L.wins[id].czat ? !rt.czatWidac : true; if (L.wins[id].czat) { updateHead(id); if (rt.czatWidac) CZAT.get(id)?.el.querySelector('.rz-in')?.focus({ preventScroll: true }); return; } }
   const byl = !!L.wins[id].czat;
   if (L.wins[id].type === 'przyrzad' && L.wins[id].st?.gosc) { prefs.czatNarz = byl ? 0 : 1; savePrefs(); } // the next tool opens the way he left this one (52c-warsztat.js)
   commit(byl ? t('czat schowany: {0}', tname(id)) : t('czat pod oknem {0}', tname(id)), () => { if (byl) delete L.wins[id].czat; else L.wins[id].czat = { h: 260 }; });
@@ -34,16 +39,21 @@ function czatPrzyOknie(id) {
     rt.bCzat.addEventListener('pointerdown', e => e.stopPropagation());
     rt.head.insertBefore(rt.bCzat, rt.tools);
   }
-  const wolno = czatWolno(w), on = wolno && !!w.czat;
+  const wolno = czatWolno(w), on = wolno && !!w.czat, nad = on && czatNad(id); if (!nad && rt.czatWidac && !czatNad(id)) rt.czatWidac = false; const widac = on && (!nad || !!rt.czatWidac);
   rt.bCzat.hidden = !wolno;
-  rt.bCzat.classList.toggle('on', on);
-  rt.bCzat.setAttribute('aria-pressed', String(on));
-  rt.bCzat.title = on ? t('Schowaj czat') : t('Czat pod tym oknem');
+  rt.bCzat.classList.toggle('on', widac);
+  rt.bCzat.setAttribute('aria-pressed', String(widac));
+  rt.bCzat.title = widac ? t('Schowaj czat') : czatNad(id) ? t('Czat nad obrazem tego okna') : t('Czat pod tym oknem');
   rt.bCzat.setAttribute('aria-label', rt.bCzat.title);
   const jest = CZAT.get(id);
   if (jest && (!on || jest.rt !== rt)) czatZdejmij(id);
   if (on && !CZAT.has(id)) czatPostaw(id, rt);
-  if (on) CZAT.get(id).el.style.height = czatWys(rt, w.czat.h) + 'px';
+  if (on) { const x = CZAT.get(id).el; x.style.height = (nad ? Math.max(130, Math.min(czatWys(rt, w.czat.h), Math.round(rt.body.clientHeight * 0.55))) : czatWys(rt, w.czat.h)) + 'px'; x.classList.toggle('nad', nad); x.hidden = !widac; czatMiejsce(id); } // hidden, not taken down: what he has written stays in the field
+}
+/* over the picture it leaves the window's strip and the panel of sliders uncovered (50b-przy-oknie.js, bokZakryte) */
+function czatMiejsce(id) {
+  const x = CZAT.get(id); if (!x) return; const nad = x.el.classList.contains('nad'), e = typeof LIVE !== 'undefined' ? LIVE.get(id) : null, pasek = nad && x.rt.body.querySelector('.lv-bar');
+  x.el.style.bottom = nad ? ((pasek && pasek.offsetHeight) || 0) + 'px' : ''; x.el.style.right = nad ? ((e && e.zakryte) || 0) + 'px' : '';
 }
 function czatZdejmij(id) {
   const x = CZAT.get(id);
@@ -89,6 +99,7 @@ function czatStyl() {
   document.head.append(h('style', { id: 'wczat-styl', text: `
 .wcz{flex:none;color:var(--ink-3)}.wcz:hover{color:var(--ink)}.wcz.on{color:var(--hand)}.wcz[hidden]{display:none}.jk.phone .wcz{width:44px;height:40px}.jk.phone .wczat-u{height:18px;margin-top:-9px}
 .wczat{flex:none;display:flex;flex-direction:column;min-height:0;position:relative;border-top:1px solid var(--rule-2);background:var(--ground-2)}
+.wczat[hidden]{display:none}.wczat.nad{position:absolute;left:0;right:0;z-index:6;background:color-mix(in srgb,var(--ground-2) 95%,transparent);box-shadow:0 -10px 26px rgb(0 0 0 / .35)}
 .wczat-u{flex:none;height:9px;margin-top:-5px;cursor:ns-resize;position:relative;z-index:3;touch-action:none}
 .wczat-u::after{content:"";position:absolute;left:50%;top:4px;width:44px;height:3px;margin-left:-22px;border-radius:2px;background:var(--rule-2)}.wczat-u:hover::after{background:var(--hand)}
 .wczat-b{flex:1;min-height:0}` }));

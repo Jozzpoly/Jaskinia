@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { postaw } from '../tools/dom-u-siebie.mjs';
 import { uczestnik, lacznik } from '../public/praca-wspolna.mjs';
 import { rowne } from '../public/praca-zywa.mjs';
+import { zeZmian, gdzieJest } from './pokoj.mjs';
 
 const dom = await postaw({ port: 0, katalog: null, siec: false }); after(() => dom.zamknij());
 const ciastko = (await fetch(dom.adres + '/__dom/wejdz', { redirect: 'manual' })).headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
@@ -271,8 +272,19 @@ test('PK27. mieszkaniec chodzi cały wieczór, a historia zostaje budującym: po
   await az(async () => { const d = await praca(), k = (l) => JSON.stringify(l.slice(-60).map((x) => [x.nr, x.nazwa])); return !A.u.czeka && !B.u.czeka && k(A.u.kroki) === k(d.kroki) && k(B.u.kroki) === k(d.kroki); }, 'te same kroki w domu i na obu urządzeniach', 8000); assert.equal(A.u.kroki.length, B.u.kroki.length); for (const x of [A, B]) x.wyjdz();
 });
 
+test('PK28. agent dokłada do dużej mapy setki nowych kolumn jednym żądaniem: nowa kolumna nie kosztuje więcej niż zmiana istniejącej, a zdanie „co tu jest” zostaje', () => {
+  // przedtem każda część, której jeszcze nie było, spisywała wszystkie nazwy swojej grupy do podpowiedzi: 4 ms przy 36 tys. kolumn, więc 500 nowych trwało 2 s, a 8000 dwie minuty
+  const K = 36000, stan = { kolumny: Object.fromEntries(Array.from({ length: K }, (_, i) => [`${i % 200},${Math.floor(i / 200)}`, 'pt'])) }, czas = (f) => { const t = performance.now(); f(); return performance.now() - t; };
+  const stare = czas(() => zeZmian(stan, Array.from({ length: 500 }, (_, i) => ({ czesc: `kolumny/${i % 200},${Math.floor(i / 200)}`, na: 'ptc' })))); let o;
+  const nowe = czas(() => { o = zeZmian(stan, Array.from({ length: 500 }, (_, i) => ({ czesc: `kolumny/900,${i}`, na: 'ptc' }))); });
+  assert.equal(Object.keys(o.stan.kolumny).length, K + 500); assert.equal(o.stan.kolumny['900,499'], 'ptc');
+  assert.ok(nowe < 10 * stare + 100, `500 nowych kolumn: ${nowe.toFixed(0)} ms, 500 istniejących: ${stare.toFixed(0)} ms`);
+  const brak = gdzieJest(stan, ['kolumny', '900,900']); assert.equal(brak.brak, '900,900'); assert.deepEqual(brak.sa.slice(0, 3), ['0,0', '1,0', '2,0']); assert.equal(brak.sa.length, 24);
+  assert.match(zeZmian(stan, [{ czesc: 'kolumny/900,900', usun: true }]).blad, /nie ma czego usunąć: „kolumny\/900,900”; jest: 0,0, 1,0, 2,0/);
+  assert.match(zeZmian(stan, [{ czesc: 'niema/5,5', na: 'pt' }]).blad, /brakuje „niema”; w tym miejscu jest: kolumny/);
+
 // Obiekt, na który czeka setTimeout, nie zasypia, a za każdą sekundę na nogach płaci pula całego konta (24 XII 2026: wyspa zostawiona w karcie zjadała 85% doby)
-test('PK28. sam zegar świata nie trzyma pokoju na nogach: tyknięcie po ciszy zapisuje się od razu i nic nie czeka; gęsty strumień i ręka czekają jak dawniej', async () => {
+test('PK29. sam zegar świata nie trzyma pokoju na nogach: tyknięcie po ciszy zapisuje się od razu i nic nie czeka; gęsty strumień i ręka czekają jak dawniej', async () => {
   const { rzecz: id } = await nowa(), A = okno('jozz', id), B = okno('jozz', id); await A.wszedl(); await B.wszedl(); const r = pokoj(id).m.pokoj; // eslint-disable-line
   await az(() => !r.zegar && !r.brudnyOd, 'pokój ma spokój'); const teraz0 = r.teraz; let doprzodu = 0, zapisow = 0; r.teraz = () => teraz0() + doprzodu; const zapisz = r.zapisz.bind(r); r.zapisz = () => { if (r.brudnyOd) zapisow++; zapisz(); };
   const tyk = async (x) => { A.zmien((s) => { s.czas = x; }, { samo: true, rola: 'gra', nazwa: null }); await az(() => B.u.stan.czas === x && !A.u.wDrodze, 'tyknięcie ' + x + ' dochodzi do drugiego okna'); };
@@ -285,7 +297,7 @@ test('PK28. sam zegar świata nie trzyma pokoju na nogach: tyknięcie po ciszy z
   for (const x of [A, B]) x.wyjdz();
 });
 
-test('PK29. gdzie kto stoi, idzie w świat tylko wtedy, gdy się zmienia: postać, która stoi, milczy, a kto właśnie wszedł, od razu wie, gdzie ona stoi', async () => {
+test('PK30. gdzie kto stoi, idzie w świat tylko wtedy, gdy się zmienia: postać, która stoi, milczy, a kto właśnie wszedł, od razu wie, gdzie ona stoi', async () => {
   const { rzecz: id } = await nowa(), A = okno('jozz', id), B = okno('jozz', id); await A.wszedl(); await B.wszedl(); await az(() => A.obecni.length === 2 && B.obecni.length === 2, 'widzą się');
   for (let i = 0; i < 20; i++) { A.l.gdzie({ o: 'okno1', x: { p: [1, 2] } }); A.l.gdzie({ o: 'okno2', x: { p: [7, 7] } }); await pauza(10); } await az(() => B.gdzie.length === 2, 'każde okno raz'); await pauza(60); assert.equal(B.gdzie.length, 2, 'dwadzieścia razy to samo to jedno słowo');
   A.l.gdzie({ o: 'okno1', x: { p: [1, 3] } }); await az(() => B.gdzie.length === 3 && B.gdzie[2].x.p[1] === 3, 'krok dochodzi od razu');
