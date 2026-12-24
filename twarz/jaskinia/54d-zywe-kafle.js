@@ -141,30 +141,33 @@ function zkZnaki(k) {
   if (k.znak.dataset.z !== znak) { k.znak.dataset.z = znak; k.znak.hidden = !znak; k.znak.textContent = x.czeka ? znak : ''; k.znak.className = 'zk-znak' + (x.czeka ? ' ile' : ''); }
   const kto = x.kto && x.kto !== t('agent') ? x.kto : '', kiedy = zkKiedy(x.kiedy);
   const zmiana = x.czeka ? (k.wpis.r === 'okno' && k.wpis.okno === 'czeka' ? tn(x.czeka, 'rzecz czeka na Ciebie', 'rzeczy czekają na Ciebie', 'rzeczy czeka na Ciebie') : tn(x.czeka, 'słowo do Ciebie', 'słowa do Ciebie', 'słów do Ciebie'))
-    : ruszone ? t('zmienione: {0}', [kto, kiedy].filter(Boolean).join(', ')) : '';
+    : ruszone ? [kto, kiedy].filter(Boolean).join(', ') : '';
+  const pelne = ruszone && !x.czeka ? t(k.wpis.r === 'okno' ? 'nowe: {0}' : 'zmienione: {0}', zmiana) : zmiana;
   // a window that lives already says its own; a picture or a game says who touched it last, an icon only what is new
-  const duzy = w >= 190 && hh >= 130, stopka = k.okno ? '' : duzy && (k.wpis.r === 'rzecz' || k.wpis.r === 'gra') ? zmiana || [kto, kiedy].filter(Boolean).join(', ') : w >= 120 && hh >= 100 ? zmiana : '';
+  const duzy = w >= 190 && hh >= 130, stopka = k.okno ? '' : duzy && (k.wpis.r === 'rzecz' || k.wpis.r === 'gra') ? pelne || [kto, kiedy].filter(Boolean).join(', ') : w >= 190 ? pelne : w >= 120 && hh >= 100 ? zmiana : '';
   if (k.zdanie.textContent !== stopka) { k.zdanie.textContent = stopka; k.zdanie.hidden = !stopka; }
   k.zdanie.classList.toggle('nowe', !!(ruszone || x.czeka)); k.kb.classList.toggle('zk-zdanie', !!stopka);
-  k.kb.title = [k.tytul, zmiana].filter(Boolean).join('\n');
+  k.kb.title = [k.tytul, pelne].filter(Boolean).join('\n');
 }
 /* one quiet line per desk, only when there is something: a click lights those things up, the cross puts it away until something new comes */
 function zkLinijki() {
   const pulpity = new Map();
   for (const k of ZK.all) { const p = k.kb.isConnected && k.kb.closest('.prz'); if (!p) continue; if (!pulpity.has(p)) pulpity.set(p, []); pulpity.get(p).push(k); }
-  for (const el of document.querySelectorAll('.zk-linijka')) if (!pulpity.has(el.parentElement)) el.remove();
+  for (const el of document.querySelectorAll('.zk-linijka')) if (!pulpity.has(el.closest('.prz'))) el.remove();
   for (const [p, l] of pulpity) {
     const r = l.filter(k => k.stan?.ruszone), c = l.filter(k => k.stan?.czeka), ile = c.reduce((a, k) => a + k.stan.czeka, 0);
     const znak = [...r.map(k => k.id), ...c.map(k => k.id + ':' + k.stan.czeka)].sort().join();
-    let el = p.querySelector(':scope > .zk-linijka');
+    let el = p.querySelector('.zk-linijka');
     if (!znak || lsGet(ZK_PASEK) === znak) { el?.remove(); continue; }
-    if (el && el.dataset.znak === znak) continue;
+    // it stands in the desk's own lower strip, where it covers no tile; a desk without the strip (a phone) has it at its lower edge
+    const pas = p.querySelector('.prz-dol'), dom = pas && pas.offsetHeight ? pas : p;
+    if (el && el.dataset.znak === znak && el.parentElement === dom) continue;
     const tekst = t('od Twojej wizyty: {0}', [r.length ? tn(r.length, 'rzecz ruszona', 'rzeczy ruszone', 'rzeczy ruszonych') : '', ile ? tn(ile, 'czeka na Ciebie', 'czekają na Ciebie', 'czeka na Ciebie') : ''].filter(Boolean).join(', '));
     const nowy = h('div', { class: 'zk-linijka', 'data-znak': znak },
       h('button', { type: 'button', class: 'zk-l-t', title: t('Pokaż, które'), onclick: () => { for (const k of ZK.all) if (p.contains(k.kb) && (k.stan?.ruszone || k.stan?.czeka)) { k.kb.classList.remove('zk-blysk'); void k.kb.offsetWidth; k.kb.classList.add('zk-blysk'); } } }, h('i', { 'aria-hidden': 'true' }), tekst),
       h('button', { type: 'button', class: 'zk-l-x', title: t('Schowaj do następnej zmiany'), 'aria-label': t('Schowaj do następnej zmiany'), onclick: () => { lsSet(ZK_PASEK, znak); zkZaplanuj(0); } }, icon('close', 11)));
     for (const n of ['pointerdown', 'dblclick', 'contextmenu']) nowy.addEventListener(n, e => e.stopPropagation());
-    if (el) el.replaceWith(nowy); else p.append(nowy);
+    el?.remove(); if (dom === p) p.append(nowy); else dom.prepend(nowy);
   }
 }
 function zkOdswiez() {
@@ -183,7 +186,10 @@ function zkZaplanuj(za) {
 let zkSluchaJuz = false;
 function zkSluchaj() {
   if (zkSluchaJuz) return; zkSluchaJuz = true;
-  const dom = () => { for (const x of ZK.rzeczy.values()) x.stare = true; zkZaplanuj(); };
+  let prace = 0;
+  const dom = () => { for (const x of ZK.rzeczy.values()) x.stare = true; // works lie in a list of their own: read again, at most once in half a minute, only while one is on a desk
+    if (!document.hidden && Date.now() - prace > ZK_WIEDZA && [...ZK.all].some(k => k.wpis.k === 'siedlisko')) { prace = Date.now(); praceCzytaj(true)?.then(() => zkZaplanuj()).catch(() => {}); }
+    zkZaplanuj(); };
   document.addEventListener('jk:akt', dom); document.addEventListener('jk:na-zywo', dom); document.addEventListener('jk:stan', () => zkZaplanuj()); document.addEventListener('jk:wlasciciel', () => zkZaplanuj(1500));
   document.addEventListener('visibilitychange', () => { if (document.hidden) zkOdchodze(); else zkZaplanuj(400); });
   const po = () => zkZaplanuj();
@@ -230,7 +236,7 @@ function zkStyl() {
 .jk .zk-tresc>.win.zk-win{position:absolute;inset:0;border:0;border-radius:0;background:transparent;box-shadow:none;container:frame / inline-size}
 .jk .zk-win>.wbody{height:100%;overflow:hidden}
 /* behind the glass nothing can be typed or pressed, so the fields and bars for it give their room to what they were about */
-.jk .zk-win .rz-pole,.jk .zk-win .rz-dol,.jk .zk-win .rz-w>.rz-stol>.rz-pisz,.jk .zk-win .pn-u,.jk .zk-win .pn-h,.jk .zk-win .cn-fl,.jk .zk-win .cn-dane{display:none!important}
+.jk .zk-win .rz-pole,.jk .zk-win .rz-dol,.jk .zk-win .rz-w>.rz-stol>.rz-pisz,.jk .zk-win .pn-u,.jk .zk-win .pn-h,.jk .zk-win .cn-fl,.jk .zk-win .cn-dane,.jk .zk-win .rz-l-gor,.jk .zk-win .rz-wstecz,.jk .zk-win .w2-zbar,.jk .zk-win .w2-mini,.jk .zk-win .w2-read,.jk .zk-win .rz-gl button{display:none!important}
 .jk .zk-notatka{padding:8px 12px;display:grid;gap:8px;align-content:start;overflow:hidden;height:100%;box-sizing:border-box;font-size:13px;line-height:1.45}.jk .zk-notatka p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
 .jk .zk-znak{position:absolute;left:6px;top:6px;width:11px;height:11px;border-radius:50%;background:var(--hand);box-shadow:0 0 0 2px var(--ground);z-index:4;pointer-events:none}
 .jk .zk-znak.ile{width:auto;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;display:grid;place-items:center;font:700 11px/1 var(--font-text,inherit);font-style:normal;color:#1a1306}
@@ -242,7 +248,8 @@ function zkStyl() {
 .jk .prz-kb.zk-zdanie>.prz-pol-in{padding-bottom:18px}
 .jk .prz-kb.zk-blysk{animation:zk-blysk 1.6s ease-out}@keyframes zk-blysk{0%,55%{outline:3px solid var(--hand);outline-offset:3px}100%{outline:3px solid transparent;outline-offset:6px}}
 .jk[data-motion="less"] .prz-kb.zk-blysk{animation-timing-function:step-end}
-.jk .zk-linijka{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:2px;max-width:calc(100% - 24px);padding:2px 3px 2px 4px;border-radius:999px;background:var(--plate);border:1px solid var(--rule);font-size:12px;color:var(--ink-2);white-space:nowrap}
+.jk .prz-dol>.zk-linijka{position:static;transform:none;flex:0 1 auto;min-width:0;height:20px;padding:0;border:0;background:none;color:var(--ink)}.jk .prz-dol>.zk-linijka button{font-size:11.5px;padding:1px 6px}
+.jk .zk-linijka{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:2px;max-width:calc(100% - 24px);padding:2px 3px 2px 4px;border-radius:999px;background:var(--plate);border:1px solid var(--rule);font-size:12px;color:var(--ink-2);white-space:nowrap}
 .jk .zk-linijka button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;border-radius:999px;display:flex;align-items:center;gap:7px;padding:2px 7px}
 .jk .zk-linijka button:hover{color:var(--ink);background:var(--ground-2)}.jk .zk-l-t{min-width:0;overflow:hidden}.jk .zk-l-t i{width:7px;height:7px;border-radius:50%;background:var(--hand);flex:none}
 .jk.phone .zk-linijka button{min-height:32px}
