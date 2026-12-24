@@ -8784,6 +8784,15 @@ function wrocZCzworki(L) {
     if (w.cale && !L.max) L.max = id;
   }
 }
+/* The first of the four closed before the others (Neon's hand, 24 Dec: the buttons in the rest did nothing and said nothing). The next one takes its
+   place, together with the way back, so „from this one on” and „I take this one” still have where to go. */
+const przemianujLisc = (n, a, b) => (!n ? n : n.t === 'w' ? (n.id === a ? { ...n, id: b } : n) : { ...n, a: przemianujLisc(n.a, a, b), b: przemianujLisc(n.b, a, b) });
+function dziedziczCzworke(L, id, w) {
+  const l = Object.keys(L.wins).filter(x => ((L.wins[x].st || {}).wariant || {}).gr === w.gr); if (!l.length) return;
+  const d = L.wins[l[0]].st; delete d.wariant; d.wraca = { ...w, ...(w.drzewo ? { drzewo: przemianujLisc(w.drzewo, id, l[0]) } : {}) };
+  for (const x of l.slice(1)) L.wins[x].st.wariant.z = d.zywa;
+  wrocZCzworki(L);
+}
 /* a panel standing at a window (50b-przy-oknie.js) goes with it */
 function bezBoku(L, id) {
   for (const b of L.floats.filter(f => f.przy === id)) { L.floats.splice(L.floats.indexOf(b), 1); delete L.wins[b.id]; if (L.focus === b.id) L.focus = null; if (L.max === b.id) L.max = null; }
@@ -8798,11 +8807,11 @@ function closeWin(L, id) {
     if (L.max === id) L.max = null;
     return true;
   } else L.tree = without(L.tree, id);
-  const czworka = L.wins[id].st && L.wins[id].st.wariant;
+  const czworka = L.wins[id].st && L.wins[id].st.wariant, pierwszy = L.wins[id].st && L.wins[id].st.wraca;
   delete L.wins[id];
   if (L.max === id) L.max = null;
   if (L.focus === id) L.focus = null;
-  if (czworka) wrocZCzworki(L);
+  if (czworka) wrocZCzworki(L); else if (pierwszy) dziedziczCzworke(L, id, pierwszy);
   return true;
 }
 function splitWin(L, id, side, newId, type = 'wybor') {
