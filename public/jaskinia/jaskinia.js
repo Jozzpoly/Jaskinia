@@ -17592,6 +17592,7 @@ function renderWarsztat(box, c) {
   // a kind of window of this house that also makes things (Materiały: his models and textures)
   const kartaOkna = T => { const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, obrazZnak(T.glyph, null, true)), g = T.okno && R_narzedzie(T.okno);
     if (g) obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); }); // a window from the house draws its picture itself
+    else if (T.karta) try { fill(ob, h('img', { src: T.karta(), alt: '', decoding: 'async' })); } catch { /* the sign stays */ }
     return h('button', { class: 'wr-k narz', type: 'button', 'data-okno': T.key, title: t(T.desc), onclick: () => oknoZamiast(c.id, T.key, null) },
     ob, h('span', { class: 'wr-t' }, h('b', { text: t(T.name) }), h('small', { text: t(T.desc) }))); };
   const dzial = (tytul, zdanie, karty, cls) => karty.length ? h('section', { class: 'wr-d ' + (cls || '') }, h('h3', null, tytul, zdanie ? h('small', { text: zdanie }) : null), h('div', { class: 'wr-s' }, karty)) : null;
@@ -20464,7 +20465,8 @@ function askRozmowa(force) {
       for (const u of d.uwagi) for (const o of arr(u.odpowiedzi)) if (!byly.has(o.id)) nowe.push({ u, o });
       if (nowe.length) {
         const { u, o } = nowe[nowe.length - 1];
-        jtoast(nowe.length === 1 ? t('{0} odpowiada na Twoją uwagę „{1}”: {2}', o.od, noteTitle(u.tresc), noteTitle(o.tresc)) : t('Nowe odpowiedzi na Twoje uwagi: {0}. Ostatnia od {1}.', nowe.length, o.od),
+        // the button in the bar says it by its number and its own bubble (55i-do-ciebie.js): on a new device this one said 54 beside the bar's 14 (24 Dec)
+        if (!DC.stoi) jtoast(nowe.length === 1 ? t('{0} odpowiada na Twoją uwagę „{1}”: {2}', o.od, noteTitle(u.tresc), noteTitle(o.tresc)) : t('Nowe odpowiedzi na Twoje uwagi: {0}. Ostatnia od {1}.', nowe.length, o.od),
           { label: t('Pokaż'), act: () => pokazRozmowe(o.id) }, 12000);
         logEv(t('odpowiedź na uwagę od {0}', o.od));
         lsSet(KEY_ROZ, JSON.stringify([...byly, ...nowe.map(x => x.o.id)].slice(-500)));
@@ -24876,8 +24878,24 @@ ICONS.t_piksele = 'M2.5 2.5h5v5h-5z M8.5 8.5h5v5h-5z M8.5 2.5h5v5h-5z M2.5 8.5h5
 ICONS.t_obrot = 'M12.8 6.2A5 5 0 1 0 13 9.5 M13.2 3v3.4H9.8';
 if (!ICONS.plus) ICONS.plus = 'M8 3v10 M3 8h10';
 if (!ICONS.trash) ICONS.trash = 'M3 4.5h10 M6.5 4.5V3h3v1.5 M4.5 4.5l.7 9h5.6l.7-9';
+/* the picture on its card in „Tworzenie”: his model in the light, beside the person of 1.8 m it is measured with */
+function materialyKarta() {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), A = '#e39b1f', J = '#f3efe6'; c.width = 800; c.height = 500;
+  const pr = (a, b, w, h, r, f) => { x.beginPath(); x.roundRect(a, b, w, h, r); x.fillStyle = f; x.fill(); }, kolo = (a, b, r, f) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = f; x.fill(); };
+  const t = x.createLinearGradient(0, 0, 0, 500); t.addColorStop(0, '#2a3350'); t.addColorStop(1, '#1a2032'); x.fillStyle = t; x.fillRect(0, 0, 800, 500);
+  const s = 112, ox = 330, oy = 262, w = (a, b, k) => [ox + (a - b) * s * 0.866, oy + (a + b) * s * 0.5 - k * s];
+  x.fillStyle = 'rgba(0,0,0,.28)'; x.beginPath(); x.ellipse(ox + 60, oy + 128, 250, 74, 0, 0, 7); x.fill();
+  const sciana = (p, f) => { x.beginPath(); p.forEach(([a, b, k], i) => x[i ? 'lineTo' : 'moveTo'](...w(a, b, k))); x.closePath(); x.fillStyle = f; x.fill(); }, N = 4, d = 1.6 / N;
+  const pole = (i, j, a, b) => ((i + j) % 2 ? a : b); // a checked texture, as on any model that has just come from the workshop
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const u = i * d, v = j * d;
+    sciana([[1.6, u, v], [1.6, u + d, v], [1.6, u + d, v + d], [1.6, u, v + d]], pole(i, j, '#3f5f86', '#2f4868'));
+    sciana([[u, 1.6, v], [u + d, 1.6, v], [u + d, 1.6, v + d], [u, 1.6, v + d]], pole(i, j, '#d9d3c4', '#5d7fa8'));
+    sciana([[u, v, 1.6], [u + d, v, 1.6], [u + d, v + d, 1.6], [u, v + d, 1.6]], pole(i, j, A, J)); }
+  kolo(650, 176, 25, J); pr(622, 208, 56, 104, 22, J); pr(626, 292, 22, 100, 11, J); pr(652, 292, 22, 100, 11, J); x.strokeStyle = A; x.lineWidth = 4; x.beginPath(); x.moveTo(716, 151); x.lineTo(716, 392); x.moveTo(704, 151); x.lineTo(728, 151); x.moveTo(704, 392); x.lineTo(728, 392); x.stroke();
+  return c.toDataURL('image/webp', 0.86);
+}
 Object.assign(TYPES, {
-  materialy: { key: 'materialy', group: 'tworz', live: true, liveKey: () => ['m'], fill: true, noZoom: true, name: 'Materiały', glyph: 't_materialy',
+  materialy: { key: 'materialy', group: 'tworz', live: true, liveKey: () => ['m'], fill: true, noZoom: true, name: 'Materiały', glyph: 't_materialy', karta: materialyKarta,
     desc: 'Twoje modele i tekstury: upuść pliki, zobacz je w świetle, sprawdź skalę przy człowieku 1,8 m i wejdź do środka.', render: renderMaterialy },
 });
 matDropAnywhere();

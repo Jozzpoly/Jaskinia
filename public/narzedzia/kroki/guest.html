@@ -20,6 +20,15 @@
 </style></head>
 <body class="jk"><header><b id="n"></b></header><ol id="l"></ol>
 <script>
+// obraz na karcie w „Tworzeniu”
+window.jkPortret = () => { const c = document.createElement('canvas'), x = c.getContext('2d'), A = '#e39b1f', J = '#f3efe6'; c.width = 800; c.height = 500;
+  const pr = (a, b, w, h, r, f) => { x.beginPath(); x.roundRect(a, b, w, h, r); x.fillStyle = f; x.fill(); }, kolo = (a, b, r, f) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = f; x.fill(); };
+  const t = x.createLinearGradient(0, 0, 0, 500); t.addColorStop(0, '#2a3350'); t.addColorStop(1, '#1a2032'); x.fillStyle = t; x.fillRect(0, 0, 800, 500);
+  x.strokeStyle = 'rgba(243,239,230,.32)'; x.lineWidth = 6; x.beginPath(); x.moveTo(200, 84); x.lineTo(200, 416); x.stroke();
+  for (const [i, [w, f]] of [[300, 'rgba(243,239,230,.34)'], [380, 'rgba(243,239,230,.34)'], [250, A], [340, J], [210, J]].entries()) { const y = 84 + i * 83; kolo(200, y, i === 2 ? 22 : 14, i < 2 ? '#56607d' : f); pr(248, y - 15, w, 30, 15, f); }
+  x.strokeStyle = A; x.lineWidth = 9; x.lineCap = 'round'; x.beginPath(); x.moveTo(170, 84); x.bezierCurveTo(92, 92, 92, 238, 150, 249); x.stroke(); x.fillStyle = A; x.beginPath(); x.moveTo(140, 226); x.lineTo(172, 251); x.lineTo(136, 272); x.fill();
+  return new Promise((ok) => c.toBlob(ok, 'image/webp', 0.86));
+};
 const $ = (s) => document.querySelector(s), el = (t, a = {}, ...d) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); e.append(...d.filter(Boolean)); return e; };
 let p, czeka = 0, robi = false, narysowane = '', ile = '';
 const kiedy = (t) => { const s = (Date.now() - t) / 1000; return s < 50 ? 'teraz' : s < 3300 ? Math.round(s / 60) + ' min' : new Date(t).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }); };

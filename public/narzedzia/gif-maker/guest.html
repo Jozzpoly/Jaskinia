@@ -3124,6 +3124,22 @@ const state = {
   cancelRequested: false,
 };
 
+// obraz na karcie w „Tworzeniu”: bez klatek narzędzie pokazuje, co robi (piłka w trzech klatkach), a z klatkami to, co stoi w podglądzie
+function rysunekKarty() {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), A = '#e39b1f', J = '#f3efe6'; c.width = 800; c.height = 500;
+  const pr = (a, b, w, h, r, f) => { x.beginPath(); x.roundRect(a, b, w, h, r); x.fillStyle = f; x.fill(); }, kolo = (a, b, r, f) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = f; x.fill(); };
+  const t = x.createLinearGradient(0, 0, 0, 500); t.addColorStop(0, '#2a3350'); t.addColorStop(1, '#1a2032'); x.fillStyle = t; x.fillRect(0, 0, 800, 500);
+  for (const [i, [ox, oy, rx, ry]] of [[142, 214, 44, 44], [400, 316, 58, 30], [658, 196, 40, 46]].entries()) {
+    pr(ox - 112, 104, 224, 270, 16, i === 1 ? '#fffdf8' : '#e6e2d8');
+    for (let a = 0; a < 10; a++) for (let b = 0; b < 12; b++) if ((a + b) % 2) { x.fillStyle = 'rgba(30,40,60,.055)'; x.fillRect(ox - 108 + a * 21.6, 108 + b * 21.8, 21.6, 21.8); }
+    x.fillStyle = 'rgba(20,28,46,.16)'; x.beginPath(); x.ellipse(ox, 352, 54, 8, 0, 0, 7); x.fill();
+    x.fillStyle = A; x.beginPath(); x.ellipse(ox, oy, rx, ry, i ? 0 : -0.3, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.ellipse(ox - rx * 0.35, oy - ry * 0.4, rx * 0.26, ry * 0.2, -0.5, 0, 7); x.fill();
+  }
+  pr(30, 412, 740, 14, 7, 'rgba(255,255,255,.16)'); pr(30, 412, 370, 14, 7, A); kolo(400, 419, 17, J); x.fillStyle = '#1a2032'; x.beginPath(); x.moveTo(395, 410); x.lineTo(409, 419); x.lineTo(395, 428); x.fill();
+  return new Promise((ok) => c.toBlob(ok, 'image/webp', 0.86));
+}
+window.jkPortret = () => { const p = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0]; return state.frames.length && p ? new Promise((ok) => p.toBlob(ok, 'image/webp', 0.85)) : rysunekKarty(); };
+
 const ui = {
   fileInput: $('file-input'),
   folderInput: $('folder-input'),

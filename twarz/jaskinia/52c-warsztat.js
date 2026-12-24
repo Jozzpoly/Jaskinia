@@ -92,6 +92,7 @@ function renderWarsztat(box, c) {
   // a kind of window of this house that also makes things (Materiały: his models and textures)
   const kartaOkna = T => { const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, obrazZnak(T.glyph, null, true)), g = T.okno && R_narzedzie(T.okno);
     if (g) obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); }); // a window from the house draws its picture itself
+    else if (T.karta) try { fill(ob, h('img', { src: T.karta(), alt: '', decoding: 'async' })); } catch { /* the sign stays */ }
     return h('button', { class: 'wr-k narz', type: 'button', 'data-okno': T.key, title: t(T.desc), onclick: () => oknoZamiast(c.id, T.key, null) },
     ob, h('span', { class: 'wr-t' }, h('b', { text: t(T.name) }), h('small', { text: t(T.desc) }))); };
   const dzial = (tytul, zdanie, karty, cls) => karty.length ? h('section', { class: 'wr-d ' + (cls || '') }, h('h3', null, tytul, zdanie ? h('small', { text: zdanie }) : null), h('div', { class: 'wr-s' }, karty)) : null;
