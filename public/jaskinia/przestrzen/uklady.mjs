@@ -215,7 +215,7 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   const imie = (kto) => (P.imie ? P.imie(kto) : String(kto || ''));
   // element karty -> funkcja rysująca
   const otwarty = () => !pas.hidden;
-  const wolna = (n) => { const jest = new Set(uklady.lista.map((u) => u.nazwa)); if (!jest.has(n)) return n; for (let i = 2; ; i++) if (!jest.has(n + ' ' + i)) return n + ' ' + i; };
+  const wolna = (n) => { const z = znak(), jest = new Set([...uklady.lista.map((u) => u.nazwa), ...(z ? [z.nazwa] : [])]); if (!jest.has(n)) return n; for (let i = 2; ; i++) if (!jest.has(n + ' ' + i)) return n + ' ' + i; };
   const nieDoszlo = (e) => { blad = t_('Układ nie zapisał się w domu ({0}). Stoi na liście do zamknięcia karty; następna zmiana spróbuje jeszcze raz.', String((e && e.message) || e)); powiedz(blad); rysuj(); };
   const zapisz = (u) => uklady.zapisz(u).then(() => { if (blad) { blad = null; rysuj(); } }, nieDoszlo);
   // układ, który widać, dostaje imię dopiero wtedy, gdy ma z czego wracać: przy pierwszym przejściu do innego
@@ -241,19 +241,22 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   }
   // Link do układu (#start~ikony, #start~<rzecz z domu>): pas staje otwarty, a na scenie od razu widać jego projekty tak ułożone. Nic nie jest jeszcze zmienione: bierze guzikiem albo pierwszym
   // dotknięciem tego, co widzi, a „Nie teraz” oddaje jego układ
-  async function pokaz(co) {
+  async function pokaz(co, { poNie = null } = {}) { // poNie: co powłoka schowała, żeby było widać, wraca razem z jego układem
     const k = WZORY.find((x) => x[0] === co); let w = k && { id: 'wzor:' + co, nazwa: t_(k[1]), opis: ((o) => o.charAt(0).toUpperCase() + o.slice(1) + '.')(t_(k[2])), daj: () => zWzoru(co), wez: () => wezWzor(co) };
     if (!w) {
-      const s = await uklady.szkic(co).catch(() => null); if (!s) { powiedz(t_('Tego układu nie ma już w domu.')); return false; }
+      const s = await uklady.szkic(co).catch(() => null); if (!s) { powiedz(t_('Tego układu nie ma już w domu.')); if (poNie) poNie(); return false; }
       if (uklady.wDomu && !uklady.wczytane) await uklady.wczytaj().catch(() => null); const juz = wzietyZ(s.rzecz), z = znak(); if (juz) { if (z && z.id === juz.id) powiedz(t_('„{0}” masz już przed sobą.', juz.nazwa)); else wezUklad(juz); return true; }
       w = { id: 'szkic:' + s.rzecz, nazwa: s.nazwa, opis: (s.opis ? s.opis + ' ' : '') + (s.od ? t_('Zostawił: {0}.', imie(s.od)) : ''), daj: () => migawkaSzkicu(s), wez: () => wezSzkic(s) };
     }
-    otworz(); wskazany = w; rysuj(); podejrzyj(w.daj()); const e = [...rzad.querySelectorAll('.prz-uk-c')].find((x) => x.dataset.uklad === w.id); if (e) e.scrollIntoView({ block: 'nearest', inline: 'center' }); return true;
+    cisza = {}; otworz(); wskazany = { ...w, poNie }; rysuj(); podejrzyj(w.daj()); /* pas otwiera się pod stojącą ręką: obrazek, na który trafił, niczego jeszcze nie znaczy */ const e = [...rzad.querySelectorAll('.prz-uk-c')].find((x) => x.dataset.uklad === w.id); if (e) e.scrollIntoView({ block: 'nearest', inline: 'center' }); return true;
   }
   const wezWskazany = () => { const w = wskazany; if (!w) return; wskazany = null; w.wez(); zamknij(); };
-  function napiszZdanie() {
-    zdanie.classList.toggle('wsk', !!wskazany); if (!wskazany) { zdanie.textContent = blad || (czyta && !uklady.wczytane ? t_('Pytam dom o Twoje układy…') : ZACHETA()); return; }
-    zdanie.replaceChildren(h('span', null, h('b', { text: t_('Tak wyglądałby Twój Start: „{0}”.', wskazany.nazwa) }), ' ' + wskazany.opis), h('button', { class: 'btn hot', type: 'button', text: t_('Weź ten układ'), onclick: wezWskazany }), h('button', { class: 'btn', type: 'button', text: t_('Nie teraz'), title: t_('Wraca Twój układ (Esc)'), onclick: () => zamknij() }));
+  // Guziki stoją, dopóki stoi układ z linku: ręka idzie do nich po innych obrazkach i nie mogą jej po drodze zniknąć
+  let opisWsk = null;
+  function napiszZdanie(inne = null) {
+    zdanie.classList.toggle('wsk', !!wskazany); if (!wskazany) { opisWsk = null; zdanie.textContent = inne || blad || (czyta && !uklady.wczytane ? t_('Pytam dom o Twoje układy…') : ZACHETA()); return; }
+    if (!opisWsk) { opisWsk = h('span'); zdanie.replaceChildren(opisWsk, h('button', { class: 'btn hot', type: 'button', text: t_('Weź ten układ'), onclick: wezWskazany }), h('button', { class: 'btn', type: 'button', text: t_('Nie teraz'), title: t_('Wraca Twój układ (Esc)'), onclick: () => zamknij() })); }
+    if (inne) opisWsk.textContent = inne; else opisWsk.replaceChildren(h('b', { text: t_('Tak wyglądałby Twój Start: „{0}”.', wskazany.nazwa) }), ' ' + wskazany.opis);
   }
   // „Puść luzem” i „Mozaika” to jeden guzik w dwie strony (obca ręka, 24 XII: drugi klik robił drugi „Pulpit”, a powrót to były dwa kliki i zamykanie listy)
   const ukladZ = (id) => uklady.lista.find((x) => x.id === id) || null;
@@ -309,8 +312,8 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   function karta({ id, nazwa, opis, m, on = false, wzor: w = false, u = null, act }) {
     const cv = h('canvas', { 'aria-hidden': 'true' }), podpis = h('span', { class: 'prz-uk-n', text: nazwa }), b = h('button', { class: 'prz-uk-b', type: 'button', 'aria-pressed': w ? null : String(on), title: opis || nazwa, onclick: act }, cv, podpis), el = h('div', { class: 'prz-uk-c' + (on ? ' on' : '') + (u && u.blad ? ' blad' : ''), 'data-uklad': id }, b);
     const daj = typeof m === 'function' ? m : () => m; obrazki.set(el, () => rysujObrazek(cv, daj()));
-    const wejdz = () => { if (cisza) return; clearTimeout(timer); if (wskazany && wskazany.id === id) { zgasPodglad(); return; } zdanie.classList.remove('wsk'); zdanie.textContent = opis || (on ? t_('To jest układ, który teraz widać.') : nazwa); timer = setTimeout(() => { if (on) podejrzyj(null); else podejrzyj(daj()); }, 90); };
-    b.wejdz = wejdz; b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') wejdz(); }); b.addEventListener('focus', () => { if (b.matches(':focus-visible')) wejdz(); });
+    const wejdz = () => { if (cisza) return; clearTimeout(timer); if (wskazany && wskazany.id === id) { zgasPodglad(); return; } napiszZdanie(opis || (on ? t_('To jest układ, który teraz widać.') : nazwa)); timer = setTimeout(() => { if (on) podejrzyj(null); else podejrzyj(daj()); }, 90); };
+    b.wejdz = wejdz; b.addEventListener('pointerleave', () => { if (wskazany && !cisza) zgasPodglad(); }); b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') wejdz(); }); b.addEventListener('focus', () => { if (b.matches(':focus-visible')) wejdz(); });
     if (u) {
       const w3 = h('button', { class: 'prz-uk-m', type: 'button', 'aria-label': t_('Układ „{0}”: nazwa, zapamiętanie, usunięcie', nazwa), title: t_('Nazwa, zapamiętanie, usunięcie'), text: '⋯', onclick: (e) => { const q = e.currentTarget.getBoundingClientRect(); podejrzyj(null); menu(u, { x: q.left, y: q.bottom + 4 }); } });
       el.append(w3); el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); podejrzyj(null); menu(u, { x: e.clientX, y: e.clientY }); }); podpis.addEventListener('dblclick', (e) => { e.stopPropagation(); edytuje = u.id; rysuj(); });
@@ -341,8 +344,8 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
     if (otwarty()) return; pas.hidden = false; guzik.setAttribute('aria-expanded', 'true'); czyta = true; rysuj(); naWysokosc(pas.offsetTop + pas.offsetHeight + 6); pokazTeraz();
     uklady.wczytaj().then(() => { blad = null; }, (e) => { blad = t_('Dom nie oddał Twoich układów ({0}). Wzory działają.', String((e && e.message) || e)); }).then(() => { czyta = false; if (!edytuje) { rysuj(); pokazTeraz(); } });
   }
-  function zamknij() { clearTimeout(timer); wskazany = null; podejrzyj(null); const bylFokus = pas.contains(document.activeElement); pas.hidden = true; naWysokosc(0); edytuje = null; obrazki.clear(); guzik.setAttribute('aria-expanded', 'false'); if (bylFokus && poPodgladzie) poPodgladzie(); }
-  const zgasPodglad = () => { clearTimeout(timer); timer = setTimeout(() => { podejrzyj(wskazany ? wskazany.daj() : null); if (otwarty() && (wskazany || !blad)) napiszZdanie(); }, 70); };
+  function zamknij() { clearTimeout(timer); const w = wskazany; wskazany = null; podejrzyj(null); if (w && w.poNie) w.poNie(); const bylFokus = pas.contains(document.activeElement); pas.hidden = true; naWysokosc(0); edytuje = null; obrazki.clear(); guzik.setAttribute('aria-expanded', 'false'); if (bylFokus && poPodgladzie) poPodgladzie(); }
+  const zgasPodglad = () => { clearTimeout(timer); timer = setTimeout(() => { podejrzyj(wskazany ? wskazany.daj() : null); if (otwarty()) napiszZdanie(); }, 70); };
   pas.addEventListener('pointerleave', () => { cisza = null; zgasPodglad(); });
   pas.addEventListener('focusout', (e) => { if (e.relatedTarget && !pas.contains(e.relatedTarget) && !pas.matches(':hover')) zgasPodglad(); });
   pas.addEventListener('pointermove', (e) => { if (!cisza) return; if (!('x' in cisza)) { cisza = { x: e.clientX, y: e.clientY }; return; } if (Math.hypot(e.clientX - cisza.x, e.clientY - cisza.y) < 6) return; cisza = null; const b = e.pointerType === 'mouse' && e.target.closest('.prz-uk-b'); if (b && b.wejdz) b.wejdz(); });
