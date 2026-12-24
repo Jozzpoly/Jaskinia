@@ -54,9 +54,10 @@ h1, h2, p { margin: 0; }
   body { height: 100vh; height: 100dvh; overflow: hidden; }
 }
 @media (min-aspect-ratio: 11/10) and (min-height: 480px) and (hover: hover) and (pointer: fine) {
-  .rzad, .dzialka { transition: flex-grow .52s var(--ruch); }
-  .gora:hover, .gora:has(:focus-visible) { flex-grow: 66; } .dol:hover, .dol:has(:focus-visible) { flex-grow: 56; }
-  .dzialka:hover, .dzialka:focus-visible { flex-grow: calc(var(--d) * 1.42); }
+  /* rośnie dopiero, gdy ręka się zatrzyma: jazda przez działkę do sąsiedniej nie przesuwa celu (ślepa ręka, 24 XII) */
+  .rzad, .dzialka { transition: flex-grow .5s var(--ruch) .16s; }
+  .gora:hover, .gora:has(:focus-visible) { flex-grow: 64; } .dol:hover, .dol:has(:focus-visible) { flex-grow: 54; }
+  .dzialka:hover, .dzialka:focus-visible { flex-grow: calc(var(--d) * 1.24); }
   .mozaika:hover .dzialka:not(:hover)::after { opacity: .34; }
 }
 @media (hover: hover) and (pointer: fine) {
@@ -70,7 +71,7 @@ h1, h2, p { margin: 0; }
 @media not all and (min-aspect-ratio: 11/10) {
   .rzad { flex: none; } .gora { flex-direction: column; } .dol { flex-wrap: wrap; }
   .dzialka { --m: 14px; flex: none; }
-  .auto { height: 52svh; min-height: 300px; } .wyspa { height: 44svh; min-height: 270px; }
+  .auto { height: 48svh; min-height: 290px; } .wyspa { height: 39svh; min-height: 250px; } /* trzeci rząd wystaje od dołu: widać, że jest coś dalej */
   .dol .dzialka { height: 40svh; min-height: 250px; }
   .tysiac, .glebiej { width: calc(57% - var(--szpara) / 2); } .postac, .planeta { width: calc(43% - var(--szpara) / 2); }
   .co { font-size: 13px; line-height: 1.34; margin-top: 7px; }

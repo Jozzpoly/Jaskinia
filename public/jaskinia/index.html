@@ -1047,6 +1047,9 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 /* ---------- top bar ---------- */
 .jk-bar { flex: none; display: flex; align-items: center; gap: 10px; min-height: var(--bar-h); padding-inline: 8px 12px; border-bottom: 1px solid var(--rule); background: var(--ground); position: relative; z-index: 40; }
 .jk-brand { display: flex; align-items: center; gap: 8px; white-space: nowrap; border: 0; background: transparent; color: var(--ink); padding: 6px 8px; border-radius: 8px; cursor: pointer; font: inherit; }
+.jk-gry { flex: none; display: inline-flex; align-items: center; gap: 5px; margin-right: 6px; padding: 4px 11px 4px 7px; border: 1px solid var(--hand); border-radius: 999px; background: color-mix(in srgb, var(--hand) 14%, transparent); color: var(--ink); font-size: 12.5px; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.jk-gry[hidden] { display: none; }
+.jk-gry:hover { background: color-mix(in srgb, var(--hand) 26%, transparent); }
 .jk-brand:hover, .jk-brand[aria-expanded="true"] { background: var(--plate-2); }
 .jk-brand .mark { width: 13px; height: 13px; border-radius: 3px; background: linear-gradient(135deg, var(--h5), var(--h3) 55%, var(--h1)); box-shadow: 0 0 12px var(--glow); }
 .jk-brand b { font-family: var(--font-display); font-weight: 820; font-stretch: 122%; font-size: 18px; letter-spacing: .01em; }
@@ -1454,6 +1457,8 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk.phone .jk-selbox { min-width: 0; }
 .jk.phone .jk-bar { gap: 4px; padding-inline: 4px 8px; padding-top: env(safe-area-inset-top, 0px); }
 .jk.phone .jk-brand { gap: 4px; padding-inline: 4px; }
+.jk.phone.z-gier .jk-ver, .jk.phone.z-gier .jk-brand .cv, .jk.phone.z-gier .jk-undo { display: none; } /* a guest from the page with the games: the way back to them needs the room more than the release number does */
+.jk.phone .jk-gry { margin: 0 2px 0 0; padding: 5px 10px 5px 6px; }
 .jk.phone .jk-selb { padding: 2px 8px 2px 3px; gap: 4px; max-width: 100%; }
 .jk.phone .jk-selb b { max-width: none; } /* the chip's name takes all the room the bar leaves it (it was capped at 11ch) */
 /* the chip shortens its name; it keeps only the project's sign when the name would be cut while the window on screen names

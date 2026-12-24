@@ -36,7 +36,7 @@ function route(hash, inner) {
     if (!inner) logEv(t('adres: {0}', '#' + h0));
     return true;
   }
-  if (k === 'gra' && v) { logEv(t('adres: {0}', '#' + h0)); return graZAdresu(v); }
+  if (k === 'gra' && v) { logEv(t('adres: {0}', '#' + h0)); const tak = graZAdresu(v); if (!v.includes('+')) goscNaCalePole(); return tak; }
   if (k === 'pulpit' && v) { logEv(t('adres: {0}', '#' + h0)); pulpitZAdresu(v).catch(err => console.error(err)); return true; }
   if (k === 'm' && v) { showMaterial(v); logEv(t('adres: {0}', '#' + h0)); return true; }
   if (k === 'start') { // the tab with the Przestrzeń (10 Dec)
@@ -131,6 +131,7 @@ function routeStart() {
   const h0 = location.hash, v = readHash(h0);
   if (!v) return;
   if (/^repo~/i.test(v) && v.slice(5).toLowerCase() === String(store.sel || '').toLowerCase()) return;
+  zLinku = /^(gra|rzecz)~/i.test(v); // he came to one thing; what that changes for a guest: 50-shell.js
   setTimeout(() => zAdresu(h0), 0);
 }
 
