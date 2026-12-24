@@ -160,7 +160,57 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const suma = v.slice(-DNI_MIN).reduce((a, b) => a + b, 0), sumaWsz = v.reduce((a, b) => a + b, 0);
     return { svg, suma, sumaWsz, v };
   }
+  // --- rzecz położona na Starcie (polozone.mjs): znak albo obraz z nazwą, jak na pulpicie; karteczka to sam tekst ------------------
+  // Nie udaje projektu: nie ma wieku, commitów ani wykresu, więc nie idzie przez przepis składu. Pola wspólne z kartą projektu (kb, pas, blask, kropka…) zostają, bo pętla rysowania i odczucie są jedne.
+  function nowaPolozona(r) {
+    const el = h('div', { class: 'prz-k prz-pol', 'data-id': r.id, 'data-repo': '' }), pas = h('i', { class: 'prz-pas', 'aria-hidden': 'true' }), blask = h('i', { class: 'prz-blask', 'aria-hidden': 'true' }), kropka = h('i', { hidden: true });
+    const ob = h('div', { class: 'prz-pol-ob', hidden: true, 'aria-hidden': 'true' }), ik = h('span', { class: 'prz-pol-ik', 'aria-hidden': 'true' }), im = h('b', { class: 'prz-pol-im' }), op = h('span', { class: 'prz-pol-op' }), tx = h('div', { class: 'prz-pol-tx' });
+    const otw = P.otworzPolozona ? h('button', { class: 'prz-pol-ot', type: 'button', onclick: (e) => { e.stopPropagation(); P.otworzPolozona(k.r.dodane); } }, P.ikona ? P.ikona('ext', 12) : '↗') : null;
+    const kb = h('div', { class: 'prz-kb' }, blask, pas, kropka, ob, h('div', { class: 'prz-pol-in' }, ik, h('span', { class: 'prz-pol-na' }, im, op)), tx, otw);
+    el.append(kb);
+    const k = { el, kb, pas, blask, kropka, pol: { ob, ik, im, op, tx, otw }, ostatnie: '', r, ust: { czeka: 0 }, stopien: null, ash: false };
+    wypelnijPolozona(k); return k;
+  }
+  function wypelnijPolozona(k) {
+    const r = k.r, w = r.dodane, q = k.pol, not = w.r === 'notatka', src = !not && typeof r.obraz === 'string' && /^(https?:\/\/|\/|data:image\/)/.test(r.obraz) ? r.obraz : '';
+    k.not = not; k.ton = not ? w.ton || 0 : null; k.el.dataset.ton = not ? 'not' : r.ton || ''; k.el.classList.toggle('not', not); k.el.classList.toggle('zob', !!src);
+    if (q.im.textContent !== r.nazwa) q.im.textContent = r.nazwa; q.op.textContent = not ? '' : r.opis || ''; if (q.tx.textContent !== (not ? w.tekst : '')) q.tx.textContent = not ? w.tekst : '';
+    k.kb.title = not ? '' : r.nazwa + (r.opis ? '\n' + r.opis : '');
+    if (!not && q.ik.dataset.g !== (r.glif || '')) { q.ik.dataset.g = r.glif || ''; q.ik.replaceChildren(P.ikona ? P.ikona(r.glif, 40) : ''); }
+    if (q.ob.dataset.src !== src) { q.ob.dataset.src = src; q.ob.replaceChildren(...(src ? [h('img', { src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })] : [])); }
+    q.ob.hidden = !src; if (q.otw) { q.otw.hidden = not; q.otw.title = q.otw.ariaLabel = t_('Otwórz: {0}', r.nazwa); }
+    if (!src && !not && P.obrazPolozonej && k.pytano !== r.id + JSON.stringify(w)) { k.pytano = r.id + JSON.stringify(w); P.obrazPolozonej(w).then((o) => { if (o && karty.get(r.id) === k) { k.r = { ...k.r, obraz: o }; k.wlasnyObraz = o; wypelnijPolozona(k); popros(); } }).catch(() => {}); }
+    k.ostatnie = '';
+  }
+  // Karteczka: największe pismo (11–26 px), przy którym cały tekst stoi w środku; gdy i najmniejsze nie wystarcza, widać początek.
+  const pamiecKarteczek = new Map();
+  function pismoKarteczki(tekst, w, hh) {
+    const kl = Math.round(w / 4) + '|' + Math.round(hh / 4) + '|' + tekst; let f = pamiecKarteczek.get(kl); if (f) return f;
+    plotno.font = `560 100px ${getComputedStyle(root).fontFamily}`; plotno.fontStretch = 'normal'; const szer = new Map(), m = (s) => { let x = szer.get(s); if (x === undefined) szer.set(s, x = plotno.measureText(s).width / 100); return x; };
+    const wierszy = (px) => { let n = 0; for (const l of tekst.split('\n')) { let x = 0, ile = 1; for (const s of l.split(/(?<=\s)/)) { const q = m(s) * px; if (x > 0 && x + m(s.trimEnd()) * px > w) { ile++; x = 0; } if (q > w) { ile += Math.floor(q / w); x = q % w; } else x += q; } n += ile; } return n; };
+    f = 26; while (f > 11 && (wierszy(f) * f * 1.32 > hh || tekst.split(/\s+/).some((s) => m(s) * f > w && f > 13))) f -= f > 16 ? 1 : 0.5;
+    if (pamiecKarteczek.size > 600) pamiecKarteczek.clear(); pamiecKarteczek.set(kl, f); return f;
+  }
+  function ulozPolozona(k, sw, sh, wk) {
+    const q = k.pol, m = Math.min(sw, sh), bez = m < 26 || sw < 34; k.el.classList.toggle('kropka', m < 14); k.kb.style.borderRadius = (3 + 7 * wk).toFixed(1) + 'px';
+    if (k.not) { const p = tnij(m * 0.07, 4, 14); k.kb.style.padding = `${p.toFixed(1)}px ${(p * 1.15).toFixed(1)}px`; q.tx.style.fontSize = pismoKarteczki(k.r.dodane.tekst, Math.max(8, sw - 2 - 2.3 * p), Math.max(8, sh - 2 - 2 * p)) + 'px'; q.tx.hidden = bez; return; }
+    k.kb.style.padding = '0'; const zOb = !q.ob.hidden, obok = !zOb && (sw > sh * 2.1 || sh < 62), pion = !zOb && !obok && sw < 58 && sh > sw * 1.8;
+    k.el.classList.toggle('obok', obok); k.el.classList.toggle('waska', pion);
+    const ik = zOb ? 0 : obok ? tnij(sh * 0.5, 14, 40) : tnij(Math.min(sw * 0.46, sh * 0.4), 14, 84), f = tnij(Math.min(obok ? sh * 0.3 : m * 0.14, 20), 11, 20);
+    q.ik.hidden = zOb; q.ik.style.width = q.ik.style.height = ik.toFixed(1) + 'px'; q.im.style.fontSize = f.toFixed(1) + 'px'; q.im.hidden = bez || (!obok && !zOb && sh < ik + f * 1.3 + 8);
+    const miejsce = obok ? sh - 6 : sh - (zOb ? sh * 0.45 : ik) - 16, wier = Math.max(1, Math.min(3, Math.floor(miejsce / (f * 1.2)))); q.im.style.webkitLineClamp = String(wier);
+    q.op.hidden = bez || !k.r.opis || miejsce < wier * f * 1.2 + 30 || sw < 120; if (q.otw) q.otw.hidden = m < 34;
+  }
+  // Karteczka jest z papieru, który widać z daleka: barwa ręki albo jedna z czterech; reszta stoi na cichej płycie, żeby nie krzyczała obok barw życia projektów.
+  function barwyPolozonej(k, st) {
+    const kl = 'pol|' + (k.ton ?? 'x') + '|' + st; let b = pamiecBarw.get(kl); if (b) return b;
+    let plyta = k.not ? [mies(K.reka, K.plyta, 0.14), mies(K.rampa[4], K.plyta, 0.3), mies(K.rampa[2], K.plyta, 0.25), mies('#d9718a', K.plyta, 0.18), mies(K.tekst, K.plyta, 0.12)][k.ton || 0] : K.plyta2;
+    if (st) plyta = mies(plyta, kontr(plyta, K.tekst) > kontr(plyta, K.tlo) ? K.tekst : K.tlo, st === 'z' ? 0.12 : 0.07);
+    const tusz = kontr(K.tlo, plyta) > kontr(K.tekst, plyta) ? K.tlo : K.tekst; let cichy = tusz; for (let i = 1; i <= 10; i++) { const c = mies(tusz, plyta, i * 0.05); if (kontr(c, plyta) < 4.5) break; cichy = c; }
+    b = { plyta, tusz, cichy, zycie: k.not ? plyta : mies(K.tekst2, K.plyta, 0.45) }; pamiecBarw.set(kl, b); return b;
+  }
   function nowaKarta(r) {
+    if (r.dodane) return nowaPolozona(r);
     const { nazwyRodzin } = stan();
     const el = h('div', { class: 'prz-k', 'data-id': r.id, 'data-repo': r.repo ? r.repo.name : '' });
     const kb = h('div', { class: 'prz-kb' });
@@ -233,6 +283,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   }
   // treść rzeczy z danych (przy wejściu i przy danych żywych); rysowanie zmienia tylko alfę i miejsce
   function wypelnij(k) {
+    if (k.pol) { if (!k.r.obraz && k.wlasnyObraz) k.r = { ...k.r, obraz: k.wlasnyObraz }; return wypelnijPolozona(k); }
     const { wizyta } = stan();
     const r = k.r, rp = r.repo;
     k.ust = P.ustalenia && rp ? P.ustalenia(rp) : { czeka: 0, wysokie: false, zdecydowane: 0, zdania: [] };
@@ -407,7 +458,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         k.el.classList.toggle('zazn', !!czyZazn);
         k.el.classList.toggle('niesiona', niesione.has(id));
         k.el.classList.toggle('gasnie', !!gasnie);
-        const b = barwy(k.stopien, wk, stan, k.ash);
+        const b = k.pol ? barwyPolozonej(k, stan) : barwy(k.stopien, wk, stan, k.ash);
         const kb = k.kb;
         kb.style.background = b.plyta;
         // tanie przejście: tusz i cichy tusz dziedziczy cała treść rzeczy (przeliczenie stylu wszystkich potomków), więc
@@ -416,9 +467,9 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         else if (tanio) k.brudna = true;
         if (!tanio || !k.wkUstawione) { kb.style.setProperty('--wk', wk.toFixed(3)); k.wkUstawione = true; } // barwa słupków: poza tanim przejściem
         kb.classList.toggle('ash', k.ash);
-        kb.classList.toggle('pusty', !k.ash && k.stopien == null);
+        kb.classList.toggle('pusty', !k.pol && !k.ash && k.stopien == null);
         k.pas.style.background = czyZazn ? K.reka : b.zycie;
-        k.pas.style.width = (czyZazn ? Math.max(4, 4 * wk) : 4 * wk) + 'px';
+        k.pas.style.width = (czyZazn ? Math.max(4, 4 * wk) : k.pol ? 0 : 4 * wk) + 'px';
         k.kropka.style.background = b.zycie;
         if (k.zyOst !== b.zycie) { k.zyOst = b.zycie; kb.style.setProperty('--zy', b.zycie); }
         k.blask.style.opacity = !k.ash && k.stopien != null && k.stopien >= 0.5 ? (t * t * tnij(pok('wyglad.przestrzen.blask', 1), 0, 2)).toFixed(3) : '0';
@@ -461,6 +512,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   // Skład jednej rzeczy przy rozmiarze sw × sh na ekranie i wadze twarzy karty wk: alfa z przepisu, wysokość z przydziału,
   // więc żadna część nie wychodzi poza rzecz i nie wchodzi na inną; imię najpierw, sygnały w zarezerwowanym rogu.
   function ulozRzecz(k, r, sw, sh, wk, przepis, sImie, wola) {
+    if (k.pol) return ulozPolozona(k, sw, sh, wk);
     const wsz = wk * wk * (3 - 2 * wk);
     const wlasnaKarty = wsz > 0.001 && przepis === M.SKLAD_DOMYSLNY;
     const czK = wlasnaKarty ? new Map(M.skladRzeczy(PRZEPIS_KARTY, sw, sh).map((c) => [c.co, c.alfa])) : null;

@@ -1683,6 +1683,31 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .prz-op, .jk .prz-os, .jk .prz-au, .jk .prz-pr { padding-top: 4px; }
 .jk .prz-rod { white-space: nowrap; text-overflow: ellipsis; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; }
 .jk .prz-wk { display: flex; margin-top: auto; position: relative; }
+/* rzecz położona na Starcie (24 XII): znak albo obraz z nazwą, jak na pulpicie; karteczka to sam tekst */
+.jk .prz-pol > .prz-kb { display: block; } .jk .prz-pol .prz-pas { z-index: 2; }
+.jk .prz-pol-in { position: absolute; inset: 0; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-width: 0; text-align: center; }
+.jk .prz-pol-ik { --ton: var(--ink-2); flex: none; display: grid; place-items: center; border-radius: 27%; color: var(--ton); background: color-mix(in srgb, var(--ton) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ton) 34%, transparent); }
+.jk .prz-pol-ik > svg { width: 58%; height: 58%; }
+.jk .prz-pol[data-ton="gra"] .prz-pol-ik, .jk .prz-pol[data-ton="siedlisko"] .prz-pol-ik { --ton: var(--h5); } .jk .prz-pol[data-ton="gosc"] .prz-pol-ik, .jk .prz-pol[data-ton="pulpit"] .prz-pol-ik { --ton: var(--hand); }
+.jk .prz-pol[data-ton="kanal"] .prz-pol-ik, .jk .prz-pol[data-ton="slowo"] .prz-pol-ik { --ton: #8fa8ff; } .jk .prz-pol[data-ton="link"] .prz-pol-ik { --ton: #d79bf0; }
+.jk .prz-pol-na { min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 2px; }
+.jk .prz-pol-im { font-family: var(--prz-kroj); font-weight: 700; font-stretch: 87.5%; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.jk .prz-pol-op { font-size: 11.5px; line-height: 15px; color: var(--cichy); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.jk .prz-pol.obok .prz-pol-in { flex-direction: row; justify-content: flex-start; padding: 4px 8px; gap: 8px; text-align: left; }
+.jk .prz-pol.waska .prz-pol-im { writing-mode: vertical-rl; transform: rotate(180deg); -webkit-line-clamp: 1; }
+.jk .prz-pol-ob { position: absolute; inset: 0; } .jk .prz-pol-ob > img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; }
+.jk .prz-pol.zob .prz-pol-in { justify-content: flex-end; align-items: stretch; padding: 22px 9px 7px; inset: auto 0 0 0; text-align: left; color: #fff; background: linear-gradient(transparent, rgb(8 11 20 / .82)); }
+.jk .prz-pol.zob .prz-pol-op { color: rgb(255 255 255 / .82); }
+.jk .prz-pol-tx { white-space: pre-wrap; overflow: hidden; height: 100%; font-weight: 560; line-height: 1.32; overflow-wrap: anywhere; font-family: var(--font-text); }
+.jk .prz-pol:not(.not) .prz-pol-tx, .jk .prz-pol.not .prz-pol-in, .jk .prz-pol.not .prz-pol-ob { display: none; }
+/* jednym kliknięciem: guzik pod ręką, na dotyku stoi zawsze */
+.jk .prz-pol-ot { position: absolute; right: 5px; top: 5px; z-index: 2; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; color: var(--ink); background: color-mix(in srgb, var(--ground) 78%, transparent); opacity: 0; transition: opacity .12s; cursor: pointer; }
+.jk .prz-pol:hover .prz-pol-ot, .jk .prz-pol-ot:focus-visible { opacity: 1; } .jk .prz-pol-ot:hover { background: var(--ground); } @media (hover: none) { .jk .prz-pol-ot { opacity: .85; } }
+.jk .prz-kar { position: absolute; z-index: 60; display: flex; flex-direction: column; border-radius: 8px; background: color-mix(in srgb, var(--hand) 86%, var(--plate)); color: var(--ground); box-shadow: 0 0 0 2px var(--hand), 0 18px 40px -14px rgb(0 0 0 / .6); }
+.jk .prz-kar-t { flex: 1 1 auto; min-height: 0; padding: 10px 12px; border: 0; outline: none; resize: none; background: transparent; color: inherit; font: 560 16px/1.35 var(--font-text); } .jk .prz-kar-t::placeholder { color: inherit; opacity: .6; }
+.jk .prz-kar-w { flex: none; padding: 0 12px 8px; font-size: 11px; line-height: 14px; opacity: .85; }
+.jk .prz.bierze .prz-scena { box-shadow: inset 0 0 0 3px var(--hand); }
+.jk .prz-pusto { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; text-align: center; color: var(--ink-2); } .jk .prz-pusto > div { max-width: 440px; padding: 20px; } .jk .prz-pusto b { display: block; font-size: 20px; margin-bottom: 8px; color: var(--ink); } .jk .prz-pusto button { pointer-events: auto; margin-top: 14px; }
 /* skala rytmu słowami: ile dni i ile commitów (11 XII) */
 .jk .prz-wk.zpod > svg { margin-top: 13px; height: calc(100% - 13px); }
 .jk .prz-wkp { position: absolute; left: 0; top: 4px; font-size: 9.5px; line-height: 12px; color: var(--cichy); opacity: .85; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }

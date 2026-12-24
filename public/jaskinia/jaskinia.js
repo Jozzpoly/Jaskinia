@@ -14624,6 +14624,7 @@ function winMenu(id, anchor, at) {
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
     RT.get(id)?.pnT ? { label: t(RT.get(id).pnT.stan().zw ? 'Pokaż panel: {0}' : 'Schowaj panel: {0}', RT.get(id).pnT.nazwa), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
     ...[RT.get(id)?.pnT, panelNOtwarty(id) ? RT.get(id)?.pn : null].filter(p => p && p.naDruga && !p.stan().zw).map(p => ({ label: t('{0}: na drugą stronę', p.nazwa), desc: t('albo chwyć pasek panelu i przenieś'), icon: p.strona() === 'l' ? 'arrowR' : 'arrowL', act: () => p.naDruga() })),
+    !phone && startSkrot(id) ? { label: t('Połóż na Starcie'), desc: t('jak skrót na pulpicie: dwuklik otwiera to znowu'), icon: 't_przestrzen', act: () => startPoloz(startSkrot(id)) } : null,
     // his 15 Dec 23:28: „przesuwać zamykać, minimalizować, tak jak z oknami”; minimizing is the same sleep as carrying it off
     !phone && w.type !== 'wybor' ? { label: t('Zminimalizuj'), desc: t('zaśnie przy najbliższej krawędzi; guzik tam je przywróci'), icon: 'minim', disabled: allIds().length < 2, act: () => { const naCalym = L.max === id; if (naCalym) toggleMax(id); sleepW(id, null, null, naCalym); } } : null,
     !phone ? (fl ? { label: t('Wstaw z powrotem do układu'), icon: 'dock', act: () => dock(id) }
@@ -20429,6 +20430,7 @@ function renderPrzestrzen(box, c) {
       otworz: typ => c.openType(typ, { free: true }),
       zagrajA: r => B.playA(r, { class: 'prz-zagraj', title: t('Zagraj: {0}', r.short) }, B.playIcon(), h('span', { text: t('Zagraj') })),
       zagraj: r => { if (B.HOOK.play?.(r) !== true) B.openUrl(B.adresGry(r)); },
+      ...startPowloka(), // what else may lie on Start and how it opens (54b-na-starcie.js)
       menu: (items, at) => openMenu(null, items, at), podmenu: (b, items) => openMenu(b, items), nazwij: (label, v, ok, at) => promptPop(null, label, v, ok, false, at || { x: innerWidth / 2 - 140, y: innerHeight / 3 }), busy: on => c.busy(on), telefon: c.phone,
       pokretlo: n => mod.pok.get(n),
       paleta: () => ({ plyta: przKolor('--plate'), plyta2: przKolor('--plate-2'), zywe: przKolor('--g4') || przKolor('--h5'), dawne: przKolor('--g1') || przKolor('--cold'),
@@ -20478,6 +20480,7 @@ function renderPrzestrzen(box, c) {
     PRZ.set(id, { inst, pasek, box, zp }); przSlowoMod = mod;
     rysujT?.();
     (window.__PRZESTRZEN = window.__PRZESTRZEN || new Map()).set(id, inst.api);
+    requestAnimationFrame(() => { if (zywa) startWez(inst.api); });
     updateHead(id);
   }).catch(err => { console.error(err); czeka.textContent = t('Przestrzeń nie dała się wczytać: {0}', String(err && err.message || err)); });
 }
@@ -20543,6 +20546,87 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { 
   const przyjmij0 = window.__JASK_DANE.przyjmij;
   window.__JASK_DANE.przyjmij = n => { const ok0 = przyjmij0(n); if (ok0) for (const p of PRZ.values()) { try { p.inst?.naDane(); } catch (e) { console.error(e); } } return ok0; };
 }
+
+/* ---------- What may lie on Start besides projects (24 Dec 2026, Opus czatu) ----------
+   Jozz, 24 Dec 18:15: „potrzebujemy własnego systemu operacyjnego niemal. pulpitu jak windowsie i w linuxach, w tą stronę będziemy się rozwijać.”
+   A thing on Start is a shortcut (twarz/przestrzen/polozone.mjs says its shape): this file knows its face (name, sign, picture) and what a double click does.
+   It opens the way the same thing opens anywhere else: a window over Start through openWinOfType, a thing of the house through otworzRzecz (59a), a game through „Zagraj”. */
+const START_CZEKA = 'jaskinia:start:polozyc'; // laid from another tab, while Start was not on the screen: it takes them in when it stands
+const START_ZNAK = { siedlisko: 't_praca', gosc: 't_przyrzad', kanal: 't_rozmowa', slowo: 't_rozmowa', pulpit: 'layers', plik: 't_materialy', wersja: 'play' };
+const startZnak = g => (ICONS[g] ? g : 't_karta');
+function startOpisz(w) {
+  if (w.r === 'okno') { const T = TYPES[w.okno]; return { nazwa: w.moja || (T ? t(T.name) : w.n || w.okno), opis: T ? t(T.desc) : t('Tego okna już nie ma.'), glif: startZnak(T && T.glyph), ton: 'okno' }; }
+  if (w.r === 'gra') { const r = R[w.repo], o = r && B.obrazGry(r); return { nazwa: w.moja || (r ? r.short || r.name : w.n || w.repo), opis: t('gra'), glif: 'play', ton: 'gra', obraz: o ? String(o.src || o) : '' }; }
+  if (w.r === 'link') return { glif: 'link', ton: 'link' };
+  if (w.r !== 'rzecz') return {};
+  const g = w.k === 'gosc' ? guestNow(w.id) : null, p = w.k === 'siedlisko' ? praceLista().find(x => x.id === w.id) : null, k = w.k === 'kanal' && RZ.kanaly ? RZ.kanaly.get(w.id) : null, nz = p ? p.nazwa : g ? g.tytul : k ? '#' + k.nazwa : '';
+  return { nazwa: w.moja || nz || w.n || t('rzecz z domu'), opis: p ? (guestNow(p.gosc) ? t('praca w: {0}', guestNow(p.gosc).tytul) : t('praca')) : g ? lstr(g.opis, 90) : k ? lstr(k.opis, 90) || t('rozmowa') : { pulpit: t('pulpit z domu'), slowo: t('słowo w rozmowie'), plik: '' }[w.k] ?? '',
+    glif: startZnak(START_ZNAK[w.k]), ton: w.k, ...(w.k === 'plik' ? { obraz: new URL('/api/srodowisko/bajty?rzecz=' + w.id, location.href).href } : {}) };
+}
+/* the picture of a work comes a moment later: it is read or drawn as in „Tworzenie” (52b-prace.js) */
+async function startObraz(w) {
+  if (w.r !== 'rzecz' || w.k !== 'siedlisko' || !hasMiejsce()) return null;
+  await Promise.all([readGuests(), praceCzytaj()]); const p = praceLista().find(x => x.id === w.id); if (!p) return null;
+  const r = await pracaPelna(p.id, p.wersja), c = r && r.cechy; if (!c) return null;
+  return pracaObrazOk(c.obraz) ? c.obraz : c.stan ? await pracaNarysuj(p, c.stan) || null : null;
+}
+function startOtworz(w) {
+  if (w.r === 'okno') { if (!TYPES[w.okno]) return jtoast(t('Tego okna już nie ma.')); return naWierzch(openWinOfType(w.okno, { free: true, w: 0.56, h: 0.78 })); }
+  if (w.r === 'gra') { const r = R[w.repo]; if (!r) return jtoast(t('Tego projektu nie ma w danych.')); if (B.HOOK.play?.(r) !== true) B.openUrl(B.adresGry(r)); return; }
+  if (w.r === 'link') { if (/^[/#]/.test(w.url)) location.assign(w.url); else window.open(w.url, '_blank', 'noopener'); return; }
+  if (w.r !== 'rzecz') return;
+  const a = { id: w.id, miejsce: [], wersja: null };
+  return (['siedlisko', 'gosc'].includes(w.k) ? Promise.resolve({ id: w.id, tytul: w.n || '', rodzaj: w.k + '/1', cechy: {} }) : rzGet('/api/srodowisko/rzecz?historia=1&id=' + w.id).then(({ d }) => d && d.rzecz))
+    .then(r => (r ? otworzRzecz(r, a) : oknoRzeczy(a))).catch(err => { console.error(err); oknoRzeczy(a); });
+}
+/* „Połóż tu…”: the list of Ctrl+K, only that a line puts the thing down instead of opening it */
+function startWybierz(at, poloz, { zdjete = [], oddaj } = {}) {
+  const l = []; let glowa = null; for (const x of skoczPozycje()) { if (x.head) { glowa = x; continue; } if (!x.co) continue; if (glowa) { l.push(glowa); glowa = null; } l.push({ ...x, ...(x.co.r === 'gra' ? { desc: t('gra') } : {}), act: () => poloz(x.co) }); }
+  const zd = zdjete.length ? [{ head: t('Zdjęte z tego układu') }, ...zdjete.map(z => ({ label: z.nazwa, desc: t('projekt wraca na Start'), icon: 't_karta', act: () => oddaj(z.id) }))] : [];
+  openMenu(root.querySelector('.jk-brand') || root, zdjete.length > 6 ? [...l, ...zd] : [...zd, ...l], // a few taken off lie on top; an empty desk has all of them, at the end
+    phone ? null : at || { x: innerWidth / 2 - 180, y: 90 }, 'types skocz', { szukaj: t('Połóż: okno, gra, praca, narzędzie, rozmowa…') });
+  if (hasMiejsce() && !PRACE.lista) Promise.all([readGuests(), praceCzytaj()]).catch(() => {});
+}
+/* a picture dropped on Start or pasted: it stays in the house, so he says yes to who will see it (as in a tool's window, 52d) */
+async function startMniejszy(plik) {
+  if (plik.size <= OKNO_WGRYWA && /png|jpe?g|gif/.test(plik.type)) { const b = await createImageBitmap(plik).catch(() => null), u8 = new Uint8Array(await plik.arrayBuffer()); return b ? { u8, w: b.width, h: b.height } : null; }
+  const b = await createImageBitmap(plik).catch(() => null); if (!b) return null; const k = Math.min(1, 1800 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+  for (const q of [0.9, 0.75, 0.55]) { const o = await new Promise(ok => c.toBlob(ok, 'image/jpeg', q)); if (o && o.size <= OKNO_WGRYWA) return { u8: new Uint8Array(await o.arrayBuffer()), w: c.width, h: c.height }; } return null;
+}
+async function startPlik(plik, at) {
+  if (miejsceJa !== true) { jtoast(hasMiejsce() ? t('Obrazek na Starcie zostawia właściciel, bo leży w domu.') : t('Tu nie ma domu, w którym obrazek mógłby leżeć.')); return null; }
+  const m = await startMniejszy(plik); if (!m) { jtoast(t('Tego obrazka nie umiem przeczytać: {0}.', plik.name)); return null; }
+  const nazwa = lstr(plik.name, 80) || t('obrazek'), tak = await new Promise(wynik => { askPop(oknoKotwica(at), { title: t('Obrazek na Start'), text: t('Położyć „{0}” ({1}) na Starcie? Zostanie w domu i zobaczy go każdy, kto wejdzie do Jaskini.', nazwa, oknoRozmiar(m.u8.length)), ok: t('Połóż'), okClass: '', cancel: t('Nie') }, () => wynik(true)); oknoPoZamknieciu(() => setTimeout(() => wynik(false), 0)); });
+  if (!tak) return null;
+  try { const id = await plikDoDomu(m.u8, nazwa), k = Math.min(1, 320 / m.w, 260 / m.h); return { r: 'rzecz', k: 'plik', id, n: nazwa.replace(/\.[a-z0-9]{2,5}$/i, ''), szer: Math.max(90, Math.round(m.w * k)), wys: Math.max(70, Math.round(m.h * k)) }; } catch (err) { jtoast(t('dom nie przyjął pliku: {0}', String(err && err.message || err).slice(0, 160)), null, 9000); return null; }
+}
+/* a link into this Jaskinia lands as the thing it leads to, not as an address */
+async function startZAdresu(url) {
+  const u = new URL(url, location.href); if (u.origin !== location.origin) return null;
+  const a = ADR.czytajLink(u.href, location.href); if (!a || !a.id || a.miejsce.length || a.wersja) return u.hash && u.pathname.startsWith('/jaskinia') ? { r: 'link', url: u.pathname + u.hash } : null;
+  const { d } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + a.id), r = d && d.rzecz; return r ? { r: 'rzecz', id: r.id, k: linkRodzaj(r), n: lstr(r.tytul, 80) } : null;
+}
+/* a window's shortcut: what it shows, when that has an address in the house, or the window itself */
+function startSkrot(id) {
+  const w = L.wins[id], T = typeOf(w); if (!w || ['przestrzen', 'wybor', 'karta'].includes(w.type)) return null;
+  if (w.type === 'gra') return R[w.pin || store.sel] ? { r: 'gra', repo: (R[w.pin || store.sel]).name } : null;
+  const p = pracaOkna(id); if (p) return { r: 'rzecz', id: p.id, k: 'siedlisko', n: p.nazwa };
+  if (T.okno && GOSC_ID.test(T.okno)) return { r: 'rzecz', id: T.okno, k: 'gosc', n: T.name }; if (w.type === 'przyrzad' && w.st.gosc && GOSC_ID.test(w.st.gosc.id || '')) return { r: 'rzecz', id: w.st.gosc.id, k: 'gosc', n: winTitle(id) };
+  return TYPES[w.type] && TYPES[w.type].group ? { r: 'okno', okno: w.type } : null;
+}
+const startZywy = () => [...PRZ.values()].map(p => p.inst && p.box.isConnected && p.box.clientWidth ? p.inst.api : null).find(Boolean) || null;
+function startPoloz(wpis) {
+  const api = startZywy(), nazwa = startOpisz(wpis).nazwa || wpis.n || '';
+  if (api) { api.poloz(wpis); jtoast(t('„{0}” leży na Starcie.', nazwa)); return; }
+  let l = []; try { l = arr(JSON.parse(lsGet(START_CZEKA) || '[]')); } catch { /* a broken note: start a new one */ } lsSet(START_CZEKA, JSON.stringify([...l, wpis].slice(-20)));
+  jtoast(t('„{0}” leży na Starcie.', nazwa), { label: t('Pokaż'), act: () => { const s = store.spaces.find(x => Object.values(x.L.wins).some(q => q.type === 'przestrzen')); if (s) setSpace(s.id); else openWinOfType('przestrzen', { w: 0.8, h: 0.86 }); } }, 8000);
+}
+function startWez(api) { // Start stands: what waited for it lies down in a row from the middle
+  let l = []; try { l = arr(JSON.parse(lsGet(START_CZEKA) || '[]')); } catch { /* nothing readable waits */ } if (!l.length) return; lsSet(START_CZEKA, '[]');
+  const b = document.querySelector('.prz-scena')?.getBoundingClientRect(); l.forEach((w, i) => api.poloz(w, b && { x: b.left + b.width / 2 + 26 * i, y: b.top + b.height / 2 + 26 * i }));
+}
+const startPowloka = () => ({ ikona: (g, px) => icon(startZnak(g), px), opiszPolozona: startOpisz, obrazPolozonej: startObraz, otworzPolozona: startOtworz, wybierzDoPolozenia: startWybierz, plikNaStart: startPlik, zAdresu: startZAdresu,
+  ktoWidzi: () => (miejsceJa === true ? t('Widzi ją każdy, kto wejdzie do Jaskini, tak jak cały Start. Klik obok zostawia, Esc oddaje.') : t('Zostaje w tej przeglądarce. Klik obok zostawia, Esc oddaje.')) });
 
 /* ---------- cheap feedback: a log of what happened, a note pinned to the moment, a package for Claude ----------
    jaskinia:dziennik  the last few hundred things that happened (time, what, in which layout), in this browser only
@@ -27698,21 +27782,22 @@ document.head.append(h('style', { id: 'rz1-styl', text: `
 /* ---------- „Skocz do…”, Ctrl+K (24 Dec 2026, Opus czatu) ----------
    The old Jaskinia had it and agents sent him to it by name („Ctrl+K, wpisujesz «studio», klikasz”, Nov); in the new one the keys did nothing (Fable's hand, 24 Dec).
    One list over everything that has a name here: his tabs, games, works, tools, projects, conversations, windows. A few letters, Enter. Each line does what the same
-   thing does where it stands: a game goes through „Zagraj” (B.playA), a work, a tool and a project the way their links go (59a-linki.js, RZECZ_OTWIERA) */
+   thing does where it stands: a game goes through „Zagraj” (B.playA), a work, a tool and a project the way their links go (59a-linki.js, RZECZ_OTWIERA).
+   `co` is the same line as a shortcut that may lie on Start (54b-na-starcie.js) */
 const SK_ILE = 60; // of one kind: the list stays a list
 function skoczPozycje() {
   const l = [], zw = { miejsce: [], wersja: null }, dodaj = (glowa, ile) => { if (ile.length) l.push({ head: glowa }, ...ile.slice(0, SK_ILE)); };
   const otw = (rodzaj, r) => () => Promise.resolve(RZECZ_OTWIERA[rodzaj](r, { id: r.id, ...zw })).then(id => id || (r.id && oknoRzeczy({ id: r.id, ...zw }))).catch(err => console.error(err));
   dodaj(t('Zakładki'), store.spaces.filter(s => s.id !== store.cur).map(s => ({ label: spaceName(s), desc: t('zakładka'), icon: PRESET_ICON[s.preset] || 't_karta', act: () => setSpace(s.id) })));
   const poCzasie = [...REPOS].sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)), rodz = Object.fromEntries((D.families || []).map(f => [f.id, f.name]));
-  dodaj(t('Gry'), poCzasie.filter(B.doGrania).map(r => ({ label: r.short || r.name, desc: t('zagraj'), icon: 'play', act: () => B.playA(r, {}, r.short).click() })));
+  dodaj(t('Gry'), poCzasie.filter(B.doGrania).map(r => ({ label: r.short || r.name, desc: t('zagraj'), icon: 'play', co: { r: 'gra', repo: r.name }, act: () => B.playA(r, {}, r.short).click() })));
   if (hasMiejsce()) {
-    dodaj(t('Prace'), praceLista().map(p => { const g = guestNow(p.gosc); return { label: p.nazwa, desc: g ? t('praca w: {0}', g.tytul) : t('praca'), icon: 't_nowe', act: otw('siedlisko', { id: p.id, tytul: p.nazwa }) }; }));
-    dodaj(t('Narzędzia'), arr(guests.list).filter(g => g.id && g.tytul).map(g => ({ label: g.tytul, desc: t('narzędzie'), icon: 't_warsztat', act: otw('gosc', { id: g.id, tytul: g.tytul }) })));
+    dodaj(t('Prace'), praceLista().map(p => { const g = guestNow(p.gosc); return { label: p.nazwa, desc: g ? t('praca w: {0}', g.tytul) : t('praca'), icon: 't_nowe', co: { r: 'rzecz', id: p.id, k: 'siedlisko', n: p.nazwa }, act: otw('siedlisko', { id: p.id, tytul: p.nazwa }) }; }));
+    dodaj(t('Narzędzia'), arr(guests.list).filter(g => g.id && g.tytul).map(g => ({ label: g.tytul, desc: t('narzędzie'), icon: 't_warsztat', co: { r: 'rzecz', id: g.id, k: 'gosc', n: g.tytul }, act: otw('gosc', { id: g.id, tytul: g.tytul }) })));
   }
   dodaj(t('Projekty'), poCzasie.map(r => ({ label: r.short || r.name, desc: rodz[r.family] ? t('projekt') + ' · ' + rodz[r.family] : t('projekt'), icon: 't_karta', act: () => { select(r.name, 'win'); openWinOfType('karta', { free: true, w: 0.5, h: 0.8 }); } })));
-  if (miejsceJa === true && RZ.kanaly) dodaj(t('Rozmowy'), [...RZ.kanaly.values()].map(k => ({ label: '#' + k.nazwa, desc: t('kanał'), icon: 't_rozmowa', act: otw('kanal', { ...k, cechy: k }) })));
-  dodaj(t('Okna'), Object.values(TYPES).filter(x => x.group && (x.group !== 'tworz' || hasMiejsce())).map(x => ({ label: t(x.name), desc: t(x.desc), icon: x.glyph, act: () => openWinOfType(x.key, { w: 0.6, h: 0.8 }) })));
+  if (miejsceJa === true && RZ.kanaly) dodaj(t('Rozmowy'), [...RZ.kanaly.values()].map(k => ({ label: '#' + k.nazwa, desc: t('kanał'), icon: 't_rozmowa', co: { r: 'rzecz', id: k.id, k: 'kanal', n: '#' + k.nazwa }, act: otw('kanal', { ...k, cechy: k }) })));
+  dodaj(t('Okna'), Object.values(TYPES).filter(x => x.group && (x.group !== 'tworz' || hasMiejsce())).map(x => ({ label: t(x.name), desc: t(x.desc), icon: x.glyph, co: x.key === 'przestrzen' ? null : { r: 'okno', okno: x.key }, act: () => openWinOfType(x.key, { w: 0.6, h: 0.8 }) })));
   return l.map(x => (x.icon && !ICONS[x.icon] ? { ...x, icon: null } : x));
 }
 function skoczDo() {

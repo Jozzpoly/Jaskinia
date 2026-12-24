@@ -59,7 +59,7 @@ export const LICZBY_DOMYSLNE = Object.freeze({ cisza: CISZA_MS, odstep: ODSTEP_M
 export const KLUCZ = (widok) => 'jaskinia:przestrzen:' + widok;
 export const KLUCZ_BUDZETU = 'jaskinia:przestrzen:budzet';
 // Reguła: te klucze scalają się po polach (drzewa per postura, wagi per id rzeczy), reszta całością.
-const MAPY_REGULY = ['drzewa', 'wagi', 'kotwice', 'sklad', 'rodziny', 'nazwy'];
+const MAPY_REGULY = ['drzewa', 'wagi', 'kotwice', 'sklad', 'rodziny', 'nazwy', 'dodane', 'ukryte'];
 
 const enc = typeof TextEncoder === 'function' ? new TextEncoder() : null;
 export const bajtow = (x) => { const s = typeof x === 'string' ? x : JSON.stringify(x); return enc ? enc.encode(s).length : s.length; };

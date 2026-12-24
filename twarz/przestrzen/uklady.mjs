@@ -52,12 +52,15 @@ export const WZORY = Object.freeze([
   ['siatka', 'Równa siatka', 'wszystkie tej samej wielkości'],
   ['kolumny', 'Kolumny rodzin', 'rodzina obok rodziny, jak na tablicy'],
   ['pulpit', 'Pulpit', 'kafle puszczone luzem: kładziesz, gdzie chcesz, i ciągniesz za brzeg'],
+  ['pusty', 'Pusty pulpit', 'nic na nim nie leży: kładziesz tylko to, czego chcesz'],
 ]);
 // `rzeczy`: [{id, nazwa, rodzina, zycie (ISO), miary}], `rodziny`: [{id, nazwa}], `okno`: {w, h}, `naScenie`: id, `widac`: Map id -> prostokąt na ekranie (dla pulpitu)
 export function wzor(ktory, { rzeczy, rodziny = [], okno, regula = null, naScenie = null, widac = null }) {
   const czas = (r) => Date.parse(r.zycie || '') || 0, swieze = rzeczy.slice().sort((a, b) => czas(b) - czas(a) || (a.id < b.id ? -1 : 1)), ids = swieze.map((r) => r.id);
   const o = okno && okno.w > 0 && okno.h > 0 ? okno : { w: 1600, h: 1000 }, miara = regula && regula.miara && regula.miara !== 'eq' ? regula.miara : 'a90';
   const bezRamek = (f) => zReguly(regula, { miara: 'eq', grupuj: 'nic', z: 'reka', drzewa: Object.fromEntries(Object.entries(POSTURY).map(([p, ob]) => [p, { v: 1, korzen: { g: '*', nag: false, w: f(ob(o), p) }, podpis: '' }])) });
+  // jak świeżo włączony komputer: projekty zostają w Jaskini, a na nim leży to, co sam położy (polozone.mjs)
+  if (ktory === 'pusty') { const { dodane: _d, ...R } = zReguly(regula, { miara, ramki: false, twarz: 'kafel', styk: false }); return { regula: { ...R, ukryte: Object.fromEntries(rzeczy.filter((r) => !r.dodane).map((r) => [r.id, 1])) }, miejsca: {}, grupy: [], t: 0 }; }
   if (!ids.length || ktory === 'waga') return { regula: zReguly(regula, { miara, grupuj: 'rodzina', z: 'miejsca' }), miejsca: {}, grupy: [], t: 1 };
   if (ktory === 'wolne') return { regula: zReguly(regula, { miara, grupuj: 'nic', z: 'miejsca' }), miejsca: {}, grupy: [], t: 1 };
   if (ktory === 'siatka') return { regula: bezRamek((q) => siatka(ids, q.w, q.h)), miejsca: {}, grupy: [], t: 1 };

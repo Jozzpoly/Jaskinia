@@ -439,7 +439,8 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
       const sw = lista.filter((r) => !wDrobnych.has(r.id)).reduce((a, r) => a + wagaId(r.id), 0);
       const el = [...dz.values()].sort((a, b) => (a.klucz < b.klucz ? -1 : 1)).map((d) => {
         const wlasna = d.ids.reduce((a, id) => a + wagaId(id), 0);
-        const m = d.klucz === 'drobne' && wlasna > 0 && sw > 0 ? (udzial * sw) / wlasna : null;
+        // udział drobnych to górna granica, nie przydział (24 XII): dwa projekty bez ruchu dostawały ćwierć okna, bo liczba 25% była pomyślana dla trzystu rzeczy
+        const udz = Math.min(udzial, (d.ids.length * Math.max(minPole, 1) * 2.4) / (W * H)), m = d.klucz === 'drobne' && wlasna > 0 && sw > 0 ? (udz * sw) / wlasna : null;
         let cx = 0, cy = 0;
         for (const id of d.ids) { const [x, y] = kot.get(id); cx += x; cy += y; }
         return { klucz: d.klucz, znak: '\u0002' + d.klucz, v: m ? wlasna * m : wlasna, cx: cx / d.ids.length, cy: cy / d.ids.length, d, m };
