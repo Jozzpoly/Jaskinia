@@ -16,7 +16,7 @@
 import { utworzWyglad } from './wyglad.mjs';
 import { utworzPasUkladow, wzor } from './uklady.mjs';
 import { utworzTlo, czysteTlo } from './tlo.mjs';
-import { zPolozonymi, polozW, zdejmijZ, oddajW, nowyKlucz, jestPolozona, wielkoscPolozonej, wpisZTekstu, nazwaLinku, NAJDLUZSZA_KARTECZKA, TONY_KARTECZKI, doTeczki, zTeczki } from './polozone.mjs';
+import { zPolozonymi, polozW, zdejmijZ, oddajW, nowyKlucz, jestPolozona, wielkoscPolozonej, wpisZTekstu, nazwaLinku, NAJDLUZSZA_KARTECZKA, TONY_KARTECZKI, doTeczki, zTeczki, bezTeczek } from './polozone.mjs';
 import { utworzTeczke } from './teczka.mjs';
 
 import { ekranTelefonu, przestawNaTelefonie } from './telefon.mjs';
@@ -462,10 +462,11 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     return { prostokaty: M.stanCiekly(R, { rzeczy: d.rzeczy, staly: st, okno, miara: R.miara || 'a28', nazwyRodzin: new Map(d.rodziny.map((f) => [f.id, f.nazwa])), poprzedniaPostura: postura }).uklad.prostokaty, okno };
   }
   // Wzór układa to, co leży. Gdy na pulpicie nie ma ani jednego projektu albo zostało ich mniej niż połowa, siatka z niczego nie ma sensu: wzór bierze wtedy wszystkie.
-  const wzorReguly = (R) => { const n = Object.keys((R && R.ukryte) || {}).length; return n * 2 > zDanych.rzeczy.size ? oddajW(R, Object.keys(R.ukryte)) : R; };
+  // Teczki wzór rozpakowuje: „Żywsze większe” ma pokazać projekty, nie osiem teczek. „Pulpit” bierze to, co widać, razem z nimi, a ikony zostawiają te, które zrobił sam.
+  const wzorReguly = (R0, ktory = '') => { const R = ktory === 'pulpit' ? R0 : bezTeczek(R0, ktory === 'ikony' ? (w) => !!w.auto : undefined), n = Object.keys((R && R.ukryte) || {}).length; return n * 2 > zDanych.rzeczy.size ? oddajW(R, Object.keys(R.ukryte)) : R; };
   // Pulpit zrobiony na telefonie ma stać dobrze także na komputerze, więc jego miejsca liczą się dla okna komputera; telefon i tak pokazuje swój ekran
   const oknoPulpitu = () => (P.telefon ? { w: 1414, h: 864 } : okno);
-  const zWzoru = (ktory) => { if (P.telefon && ktory === 'pulpit') { const { tlo: _t, ...R } = zWzoru('ikony').regula; return { ...zWzoru('ikony'), regula: { ...R, ...(regula && regula.tlo ? { tlo: regula.tlo } : {}) } }; } const d = daneZReguly(wzorReguly(podglad ? podglad.regula : regula)), z = zaznaczenie(); return wzor(ktory, { rzeczy: d.rzeczy, rodziny: d.rodziny, okno: ktory === 'ikony' ? oknoPulpitu() : okno, regula: wzorReguly(podglad ? podglad.regula : regula), naScenie: z.length === 1 ? z[0] : null, widac: podglad ? podglad.widac : new Map(ostatnieCele) }); };
+  const zWzoru = (ktory) => { if (P.telefon && ktory === 'pulpit') { const { tlo: _t, ...R } = zWzoru('ikony').regula; return { ...zWzoru('ikony'), regula: { ...R, ...(regula && regula.tlo ? { tlo: regula.tlo } : {}) } }; } const Rw = wzorReguly(podglad ? podglad.regula : regula, ktory), d = daneZReguly(Rw), z = zaznaczenie(); return wzor(ktory, { rzeczy: d.rzeczy, rodziny: d.rodziny, okno: ktory === 'ikony' ? oknoPulpitu() : okno, regula: Rw, naScenie: z.length === 1 ? z[0] : null, widac: podglad ? podglad.widac : new Map(ostatnieCele) }); };
 
   // --- wyświetlanie: cele, płynięcie, karty ------------------------------------------------------------------------
   const karty = new Map(); // id -> {el, kb, czesci, imie, ...}

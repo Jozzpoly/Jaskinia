@@ -30,7 +30,7 @@ export function czystyWpis(x) {
   if (w.r === 'rzecz') return DOM.test(w.id || '') && /^[a-z]{2,24}$/.test(w.k || '') ? { r: 'rzecz', id: w.id, k: w.k, ...imie } : null;
   if (w.r === 'gra') return /^[\w.-]{1,100}$/.test(w.repo || '') ? { r: 'gra', repo: w.repo, ...imie } : null;
   if (w.r === 'link') { const url = adresLinku(w.url); return url ? { r: 'link', url, ...imie } : null; }
-  if (w.r === 'teczka') return { r: 'teczka', w: [...new Set((Array.isArray(w.w) ? w.w : []).filter((id) => typeof id === 'string' && (DOM.test(id) || KLUCZ.test(id))))].slice(0, NAJWIECEJ_W_TECZCE), ...imie };
+  if (w.r === 'teczka') return { r: 'teczka', w: [...new Set((Array.isArray(w.w) ? w.w : []).filter((id) => typeof id === 'string' && (DOM.test(id) || KLUCZ.test(id))))].slice(0, NAJWIECEJ_W_TECZCE), ...(w.auto && !moja ? { auto: 1 } : {}), ...imie };
   if (w.r === 'notatka') { const tekst = typeof w.tekst === 'string' ? w.tekst.replace(/\r\n?/g, '\n').replace(/[^\P{C}\n\t]/gu, '').slice(0, NAJDLUZSZA_KARTECZKA) : ''; return tekst.trim() ? { r: 'notatka', tekst, ...(Number.isInteger(w.ton) && w.ton > 0 && w.ton < TONY_KARTECZKI ? { ton: w.ton } : {}) } : null; }
   return null;
 }
@@ -65,16 +65,18 @@ export function wTeczkach(wpisy) {
   for (const [t, w] of M) if (w && w.r === 'teczka') for (const id of w.w) if (!wyn.has(id) && !teczka(id)) wyn.set(id, t);
   return wyn;
 }
+const bezPustych = (R, klucze) => { for (const k of klucze) if (R[k] && !(Array.isArray(R[k]) ? R[k] : Object.keys(R[k])).length) delete R[k]; return R; };
 // do teczki i z teczki: zmienia się tylko spis w teczkach; miejsce rzeczy na pulpicie zostaje w zapisie, więc wraca tam, skąd weszła
-const zeSpisami = (regula, f) => ({ ...(regula || {}), dodane: Object.fromEntries(Object.entries(obiekt(regula && regula.dodane)).map(([k, w]) => { if (!w || w.r !== 'teczka') return [k, w]; const stare = Array.isArray(w.w) ? w.w : [], nowe = f(k, stare); return [k, nowe === stare ? w : { ...w, w: nowe }]; })) });
+const zeSpisami = (regula, f) => ({ ...(regula || {}), dodane: Object.fromEntries(Object.entries(obiekt(regula && regula.dodane)).map(([k, w]) => { if (!w || w.r !== 'teczka') return [k, w]; const stare = Array.isArray(w.w) ? w.w : [], nowe = f(k, stare); if (nowe === stare) return [k, w]; const { auto: _a, ...bezZnaku } = w; return [k, { ...bezZnaku, w: nowe }]; })) }); // ręka w środku: teczka przestaje być zrobiona przez wzór
 export function doTeczki(regula, ids, teczka) {
   const D = obiekt(regula && regula.dodane); if (!D[teczka] || D[teczka].r !== 'teczka') return regula; const wchodzi = [...new Set(ids)].filter((id) => id !== teczka && !(D[id] && D[id].r === 'teczka')); if (!wchodzi.length) return regula;
   return zeSpisami(regula, (k, w) => { const bez = w.filter((id) => !wchodzi.includes(id)); return k === teczka ? [...bez, ...wchodzi] : bez.length === w.length ? w : bez; });
 }
 export const zTeczki = (regula, ids) => zeSpisami(regula, (_k, w) => { const bez = w.filter((id) => !ids.includes(id)); return bez.length === w.length ? w : bez; });
+// Wzór układa projekty, więc teczki rozpakowuje: `ktore` mówi, które znikają. Ich zawartość wraca na pulpit, a teczka zostaje w poprzednim układzie.
+export const bezTeczek = (regula, ktore = () => true) => { const D = obiekt(regula && regula.dodane), ida = Object.keys(D).filter((k) => obiekt(D[k]).r === 'teczka' && ktore(D[k])); if (!ida.length) return regula; return bezPustych({ ...regula, dodane: Object.fromEntries(Object.entries(D).filter(([k]) => !ida.includes(k))) }, ['dodane']); };
 export const wTeczce = (regula, teczka) => { const w = czystyWpis(obiekt(regula && regula.dodane)[teczka]); return w && w.r === 'teczka' ? w.w : []; };
 
-const bezPustych = (R, klucze) => { for (const k of klucze) if (R[k] && !(Array.isArray(R[k]) ? R[k] : Object.keys(R[k])).length) delete R[k]; return R; };
 export const polozW = (regula, id, wpis) => { const w = czystyWpis(wpis); return w ? { ...(regula || {}), dodane: { ...obiekt(regula && regula.dodane), [id]: w } } : regula; };
 // Zdjęte: położona rzecz znika z układu razem ze śladami po niej, a projekt zostaje w danych i pamięta swoje miejsce, więc wraca tam, skąd zszedł.
 export function zdejmijZ(regula, ids) {
