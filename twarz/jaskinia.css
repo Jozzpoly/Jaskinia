@@ -1744,6 +1744,9 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .pr-karta .btn { flex: none; }
 .pr-ob { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 7px; background: var(--ground-2); color: var(--ink-3); }
 .pr-ob img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pr-znak { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; color: color-mix(in srgb, var(--ink-3) 62%, transparent); }
+.pr-znak .ic { stroke-width: 1.6px; } .pr-znak .ic path { vector-effect: non-scaling-stroke; }
+.pr-znak canvas { position: absolute; left: 50%; top: 50%; transform: translate(-26%, -36%); mask-image: radial-gradient(closest-side, #000 86%, transparent 99%); } /* the outer rings run up to the edge of their canvas: cut straight they looked like a mistake */
 .pr-ob.mala { width: 92px; height: 60px; }
 .pr-zeslowem { all: unset; justify-self: start; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); padding: 1px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--hand) 40%, var(--rule-2)); }
 .pr-zeslowem svg { color: var(--hand); }

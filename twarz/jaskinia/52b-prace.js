@@ -150,8 +150,16 @@ function pracaWersja(id, wersja) {
   return PRACE_WERSJE.get(k);
 }
 const pracaObrazOk = (o) => typeof o === 'string' && o.length <= 48000 && /^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(o);
+/* What stands where there is no picture (24 Dec 2026, Opus czatu). A list or a set of sliders has nothing to photograph, a game at its own address gives no picture,
+   and a drawing takes its time; an empty grey box with a small sign said „it did not load”, on 9 tiles of 22 for good. So the sign of the thing fills the box: the
+   rings of the project it comes from (a ring for each day of work), or the tool's own sign. A picture that comes later takes its place */
+const projektZAdresu = u => { const m = /^https:\/\/[\w-]+\.github\.io\/([\w.-]+)\//.exec(String(u || '')); return (m && Object.hasOwn(R, m[1]) && R[m[1]]) || null; };
+function obrazZnak(ikona, adres, duzy) {
+  const r = projektZAdresu(adres);
+  return r ? h('span', { class: 'pr-znak proj' }, sigil(r, duzy ? 300 : 96)) : h('span', { class: 'pr-znak' }, icon(ikona, duzy ? 92 : 30));
+}
 function pracaObraz(p, cls) {
-  const box = h('span', { class: 'pr-ob ' + (cls || ''), 'aria-hidden': 'true' }, icon('t_praca', 20));
+  const box = h('span', { class: 'pr-ob ' + (cls || ''), 'aria-hidden': 'true' }, obrazZnak('t_praca', (guestNow(p.gosc) || {}).url, cls === 'duza'));
   const daj = o => { if (pracaObrazOk(o)) fill(box, h('img', { src: o, alt: '', decoding: 'async' })); };
   pracaPelna(p.id, p.wersja).then(r => { if (!r || !r.cechy) return; if (pracaObrazOk(r.cechy.obraz)) daj(r.cechy.obraz); else if (r.cechy.stan) pracaNarysuj(p, r.cechy.stan).then(daj); });
   return box;
@@ -175,18 +183,19 @@ function pracaNarysuj(p, stan) {
   if (mam) return Promise.resolve(mam.o);
   if (maluje.has(k)) return maluje.get(k);
   if (document.hidden) return Promise.resolve(null);
-  const w = doMalarza(() => pracaNarysujRaz(p, stan)).then(o => { if (o) lsSet(KEY_PRACE_OBRAZY, JSON.stringify([{ k, o }, ...zapas().filter(x => x.k !== k)].slice(0, 32))); return o; });
+  // a tool that did not manage to load while two others were loading gets one more try, at the end of the queue
+  const w = doMalarza(() => pracaNarysujRaz(p, stan)).then(o => (o === undefined ? doMalarza(() => pracaNarysujRaz(p, stan)) : o)).then(o => { if (o) lsSet(KEY_PRACE_OBRAZY, JSON.stringify([{ k, o }, ...zapas().filter(x => x.k !== k)].slice(0, 32))); return o; });
   maluje.set(k, w);
   return w;
 }
-async function pracaNarysujRaz(p, stan) {
+async function pracaNarysujRaz(p, stan) { // a picture; null: the tool has none to give; undefined: it did not answer in time
   await readGuests();
   const g = guestNow(p.gosc);
-  if (!g) return null;
+  if (!g || !guestPath(g.url)) return null; // a game at its own address does not know the question, and a whole 3D scene would load for nothing
   const frame = liveFrame(g.url, g.tytul, goscSt(g)), kadr = h('div', { class: 'pr-malarz', 'aria-hidden': 'true', inert: '' }, frame);
   frame.tabIndex = -1;
   const mow = m => { try { frame.contentWindow?.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* gone */ } };
-  let odbior; const obraz = new Promise(res => { odbior = res; });
+  let odbior, koniec; const obraz = new Promise(res => { odbior = res; }), dosc = new Promise(res => { koniec = res; });
   const slucham = ev => {
     const d = ev.data;
     if (ev.source !== frame.contentWindow || !d || d.jaskinia !== 1) return;
@@ -198,10 +207,11 @@ async function pracaNarysujRaz(p, stan) {
   addEventListener('message', slucham);
   frame.addEventListener('load', () => {
     mow({ type: 'hi', v: 2, umowy: ['okno/2'], umie: ['remember'] }); mow({ ...guestLook(), ruch: 0 }); if (stan) mow({ type: 'restore', state: stan, at: null });
-    setTimeout(() => mow({ type: 'portret?' }), 1300);
+    setTimeout(() => mow({ type: 'portret?' }), 1300); setTimeout(() => koniec(undefined), 6000);
   });
   document.body.append(kadr); // out of sight, but on the screen: a browser stops drawing frames that are off it
-  try { return await malyObraz(await Promise.race([obraz, new Promise(r => setTimeout(() => r(null), 6000))])); }
+  setTimeout(() => koniec(undefined), 14000); // six seconds from the moment it has loaded, not from the moment it was asked to: with three at once on a slow computer the island never made it
+  try { const b = await Promise.race([obraz, dosc]); return b === undefined ? undefined : await malyObraz(b); }
   finally { removeEventListener('message', slucham); kadr.remove(); }
 }
 

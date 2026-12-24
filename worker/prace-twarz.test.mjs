@@ -209,3 +209,15 @@ test('PT14. starsza Jaskinia spod /dom/ nie odbiera Startowi i Tworzeniu ustawie
   assert.equal(ma('u7').preset, null, 'jego własny układ nie dostaje cudzego ustawienia startowego');
   assert.equal(ma('s9').preset, null, 'kopia ma własny identyfikator, więc jej nie zgadujemy');
 });
+
+test('PT15. malarz obrazków: kto nie zdążył, dostaje jeszcze jedną próbę na końcu kolejki; kto nie ma czego pokazać, nie jest pytany drugi raz; gra pod własnym adresem nie wczytuje się dla obrazka', async () => {
+  const kod = P.slice(P.indexOf("const KEY_PRACE_OBRAZY"), P.indexOf('/* ---------- looking at a work')), pam = new Map(), obr = 'data:image/webp;base64,' + 'A'.repeat(40); let ramek = 0;
+  const swiat = (adres, zachowanie) => { const proby = []; let slucha = null, zegary = [];
+    const f = new Function('lsGet', 'lsSet', 'arr', 'pracaObrazOk', 'readGuests', 'guestNow', 'guestPath', 'liveFrame', 'goscSt', 'h', 'addEventListener', 'removeEventListener', 'guestLook', 'document', 'malyObraz', 't', 'setTimeout', kod + '\nreturn { pracaNarysuj };');
+    const ramka = () => { ramek++; const okno = { postMessage: (m) => { if (m.type === 'portret?') { const w = zachowanie(proby.push(1)); if (w !== undefined) slucha({ source: okno, data: { jaskinia: 1, type: 'portret', blob: w } }); } } }; return { contentWindow: okno, addEventListener: (_, g) => queueMicrotask(g) }; };
+    const api = f((k) => pam.get(k) ?? null, (k, v) => void pam.set(k, v), (x) => (Array.isArray(x) ? x : []), (o) => o === obr, async () => {}, () => ({ url: adres, tytul: 'N' }), (u) => /^\/gosc/.test(u), ramka, () => ({}), () => ({ remove() {} }), (_, g) => { slucha = g; }, () => {}, () => ({ type: 'look' }), { hidden: false, body: { append() {} } }, async (b) => (b ? obr : null), (x) => x, (g, ms) => { zegary.push(setTimeout(g, ms / 100)); });
+    return { proby, narysuj: (id) => api.pracaNarysuj({ id, wersja: 1, gosc: 'g' }, { a: 1 }) }; };
+  const wolny = swiat('/gosc/a', (n) => (n === 1 ? undefined : 'blob')); assert.equal(await wolny.narysuj('wolny'), obr); assert.equal(wolny.proby.length, 2, 'druga próba po tej, która nie zdążyła');
+  const lista = swiat('/gosc/b', () => null); assert.equal(await lista.narysuj('lista'), null); assert.equal(lista.proby.length, 1, 'narzędzie powiedziało, że obrazka nie ma');
+  const przed = ramek, gra = swiat('https://jozzpoly.github.io/JV/', () => 'blob'); assert.equal(await gra.narysuj('gra'), null); assert.equal(ramek, przed, 'gra nie wczytuje się dla obrazka');
+});
