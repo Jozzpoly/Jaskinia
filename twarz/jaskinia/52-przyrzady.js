@@ -148,7 +148,7 @@ addEventListener('message', ev => {
   if (d.type === 'moduly' || d.type === 'moduly-wynik' || d.type === 'moduly-padl') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
   if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
-  if (e.okno && oknoWiadomosc(e, d)) return; // a window from the house (52d-okno-rzecz.js)
+  if (e.okno ? oknoWiadomosc(e, d) : graPyta(e, d)) return; // a window from the house, and a game that asks for a menu, a message or a question (52d-okno-rzecz.js)
   if (d.type === 'klawisz' && !e.okno && e.zywa && (d.ctrl || d.meta) && !d.alt && /^[zy]$/i.test(d.key)) { oknoKlawisz(e, d); return; } // a game on a living work: his Ctrl+Z in it is the same Ctrl+Z as everywhere (until 23 Dec it went nowhere); its other keys are its own
   if (d.type === 'skrot' && document.activeElement !== e.frame && !rekaWOknie(e)) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
   if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
