@@ -129,9 +129,17 @@ function migrateV1(raw) {
   if (!o || !Array.isArray(o.spaces)) return null;
   return { v: 2, cur: o.cur, sel: o.sel, spaces: o.spaces.map(sp => sp && ({ id: sp.id, name: sp.name, preset: sp.preset, purpose: '', L: sp.L })).filter(Boolean), notes: {}, saved: [], trash: [], views: {} };
 }
+/* how far he has read each conversation (55i-do-ciebie.js), so that what he read on the computer is read on the phone. Only forward: whichever side has read
+   further is right, so this never is a conflict. The newest CZYTANE_ILE of the last three weeks go with his state, which the house takes up to 60 KB */
+const CZYTANE_ILE = 80, CZYTANE_MS = 21 * 864e5;
+function czytaneRazem(a, b, teraz = Date.now()) {
+  const od = new Date(teraz - CZYTANE_MS).toISOString(), m = {};
+  for (const x of [a, b]) for (const [k, v] of Object.entries(obj(x))) if (typeof v === 'string' && k.length < 60 && v.length === 24 && v > od && v > (m[k] || '')) m[k] = v;
+  return Object.fromEntries(Object.entries(m).sort((x, y) => (x[1] === y[1] ? (x[0] < y[0] ? -1 : 1) : x[1] > y[1] ? -1 : 1)).slice(0, CZYTANE_ILE));
+}
 function repair(st) {
   st.v = 2;
-  st.notes = obj(st.notes); st.saved = arr(st.saved); st.trash = arr(st.trash); st.views = obj(st.views);
+  st.notes = obj(st.notes); st.saved = arr(st.saved); st.trash = arr(st.trash); st.views = obj(st.views); st.czytane = czytaneRazem(st.czytane);
   for (const [k, n] of Object.entries(st.notes)) if (!n || typeof n !== 'object' || typeof n.text !== 'string') delete st.notes[k];
   const seenSp = new Set(), seenWin = new Set(), good = [];
   const prev = store; store = st;
@@ -309,14 +317,14 @@ function ancestorFor(theirs) { return (theirs && theirs.par && known.get(theirs.
 let onForeign = null;   // set by the shell: takes in a state written by another tab (text) before this tab writes
 const asMap = (list, key = 'id') => Object.fromEntries(arr(list).filter(x => x && x[key] != null).map(x => [x[key], JSON.stringify(x)]));
 const jsonMap = o => Object.fromEntries(Object.entries(obj(o)).map(([k, v]) => [k, JSON.stringify(v)]));
-function partsOf(st) { return { spaces: asMap(st.spaces), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash) }; }
+function partsOf(st) { return { spaces: asMap(st.spaces), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane) }; }
 function synced(text, st) {
   lastText = text; base = partsOf(st);
   if (st && st.rev) { known.set(st.rev, base); while (known.size > 16) known.delete(known.keys().next().value); }
 }
 const sameMap = (a, b) => { const ka = Object.keys(a); return ka.length === Object.keys(b).length && ka.every(k => a[k] === b[k]); };
 /* the same layouts, notes, views, saved states and trash (cur and sel are each tab's own) */
-function sameParts(x, y) { const a = partsOf(x), b = partsOf(y); return a.order.join('\n') === b.order.join('\n') && ['spaces', 'notes', 'views', 'saved', 'trash'].every(k => sameMap(a[k], b[k])); }
+function sameParts(x, y, czytane = true) { const a = partsOf(x), b = partsOf(y); return a.order.join('\n') === b.order.join('\n') && ['spaces', 'notes', 'views', 'saved', 'trash', ...(czytane ? ['czytane'] : [])].every(k => sameMap(a[k], b[k])); }
 /* each map: id -> JSON text. pick(ours, theirs) settles a real conflict and says which one lost */
 function merge3(b, o, t0, pick) {
   const out = {}, lost = [];
@@ -440,7 +448,7 @@ function mergeStores(b0, ours, theirs, zDomu = false) {
   for (const id of Object.keys(sp.out)) if (!ids.includes(id)) ids.push(id);
   const parse = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, JSON.parse(v)]));
   const byAt = m => Object.values(m).map(v => JSON.parse(v)).sort((a, b) => (b.at || 0) - (a.at || 0));
-  const st = { v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), rev: theirs.rev || null, par: theirs.par || null };
+  const st = { v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), rev: theirs.rev || null, par: theirs.par || null };
   const lost = [...sp.lost.map(x => ({ ...x, kind: 'space', name: JSON.parse(x.v).name })), ...nt.lost.map(x => ({ ...x, kind: 'note', name: noteTitle(JSON.parse(x.v).text) }))];
   return { st, lost };
 }

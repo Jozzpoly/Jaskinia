@@ -40,8 +40,18 @@ const zDoCiebie = watki => { const w = miejsceJa === true ? dcWatek(watki) : nul
 function dcPrzeczytane(w) {
   const p = rzJson(KEY_RZ_WIDZ, {}); let zm = false;
   for (const [k, kiedy] of (w && w.doKiedy) || []) if ((p[k] || '') < kiedy) { p[k] = kiedy; zm = true; }
-  if (zm) lsSet(KEY_RZ_WIDZ, JSON.stringify(p));
+  if (zm) { lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); czytaneWymien(); }
 }
+/* the marks of this browser and those that travel with his state (15-store.js): each takes from the other what is further */
+function czytaneWymien() {
+  if (!store) return false;
+  const p = rzJson(KEY_RZ_WIDZ, {}), razem = czytaneRazem(p, store.czytane); let tu = false;
+  for (const [k, v] of Object.entries(razem)) if ((p[k] || '') < v) { p[k] = v; tu = true; }
+  if (tu) lsSet(KEY_RZ_WIDZ, JSON.stringify(p));
+  if (!sameMap(razem, obj(store.czytane))) { store.czytane = razem; persist(); }
+  return tu;
+}
+document.addEventListener('jk:stan', () => { if (czytaneWymien()) rzRysuj(); }); // read on another device or in another tab: the number here goes down too
 /* what was new when he came keeps its mark while he stays, until something newer comes */
 function dcOdNowych(stan, w) {
   if (!w || !w.doCiebie) { stan.dcNowe = null; return null; }
@@ -80,7 +90,7 @@ function rozmowaGuzik() {
 /* boot (50-shell.js) calls this once the door said whose browser it is */
 function doCiebieStart() {
   if (!hasMiejsce() || miejsceJa !== true || DC.stoi) return;
-  DC.stoi = true; RZ.rysuj.add(dcPokaz);
+  DC.stoi = true; RZ.rysuj.add(dcPokaz); czytaneWymien();
   rzUczestnicy(); rzCzytaj(3000);
   document.addEventListener('jk:akt', () => {
     if (DC.t || document.hidden || dcRozmowaOtwarta()) return;
