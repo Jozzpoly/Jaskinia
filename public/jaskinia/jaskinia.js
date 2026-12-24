@@ -8571,6 +8571,36 @@ const EN = {
   'rzecz, której tu nie ma': 'a thing that is not here', 'rzecz bez nazwy': 'a thing without a name', 'Zaplecze domu: {0}': 'The back room of the house: {0}', 'Propozycja agenta': 'An agent’s proposal',
   'Wyślij odpowiedź': 'Send the answer', '{0} ją przeczyta, a prośba zejdzie z listy.': '{0} will read it and the request will leave the list.', 'Enter wysyła, Shift+Enter nowy wiersz.': 'Enter sends, Shift+Enter starts a new line.',
   'Prośba znów czeka.': 'The request waits again.', 'Nie dało się cofnąć: {0}': 'Could not undo: {0}',
+  // the window „Rozmowa”
+  'Temat': 'Topic', 'Tematy': 'Topics', 'Otwarty temat': 'The open topic', 'Nowy temat': 'New topic', 'Odpowiedz w tym temacie': 'Reply in this topic', 'Twoja odpowiedź w tym temacie': 'Your reply in this topic',
+  'Kliknij temat, a tu stanie cały.': 'Click a topic and the whole of it will stand here.', 'ostatnia: {0} {1}': 'last: {0} {1}', 'usłyszy {0}, innych zawołasz przez @': '{0} will hear it, call others with @',
+  'usłyszą ci, do których było pierwsze słowo': 'those the first word was for will hear it', 'Wyślij (Enter)': 'Send (Enter)', 'Pierwsze słowo wątku': 'The first word of the thread', 'Napisz w wątku': 'Write in the thread',
+  'Napisz przy tej rzeczy': 'Write at this thing', 'Wzięte: {0}': 'Taken: {0}', 'Wzięte': 'Taken', 'Zrobione: {0}': 'Done: {0}', 'Zrobione': 'Done', 'Nie bierze: {0}': 'Not taking it: {0}', 'Nie bierze': 'Not taking it',
+  'nikt jeszcze nie wziął': 'nobody has taken it yet', 'Dom nie oddał słów ({0}).': 'The house did not give the words ({0}).', 'Ty': 'You', 'Dom: {0}': 'House: {0}', 'dom': 'house', 'Szukaj w rozmowach': 'Search the talks',
+  'Najnowsze': 'Newest', 'Znalezione': 'Found', 'Przypięte': 'Pinned', 'Kanały': 'Channels', 'Kanał': 'Channel', 'kanał:': 'channel:', 'kanał · {0}': 'channel · {0}', 'Nic nie pasuje do „{0}”.': 'Nothing matches “{0}”.',
+  'Jeszcze nikt nic nie napisał.': 'Nobody has written anything yet.', '{0}: {1} napisał {2}': '{0}: {1} wrote {2}', 'Czeka na Ciebie': 'Waiting for you',
+  'prośby i propozycje w „Czeka na Ciebie”': 'requests and proposals in “Waiting for you”', 'Nowy kanał rozmowy (z kategorią i przypięciami)': 'A new channel (with a category and pins)', 'Nowy kanał rozmowy': 'A new channel',
+  'Nowy kanał': 'New channel', 'Edytuj kanał': 'Edit channel', 'Edytuj kanał „{0}”': 'Edit channel “{0}”', 'Edytuj': 'Edit', 'Załóż kanał': 'Create the channel', 'Podaj nazwę kanału.': 'Give the channel a name.', 'Nazwa': 'Name',
+  'Kategoria': 'Category', 'Opis': 'Description', 'Nazwa kanału': 'Name of the channel', 'Kategoria kanału': 'Category of the channel', 'Opis kanału': 'Description of the channel',
+  'np. Ogólny, JV Web, Pomysły': 'e.g. General, JV Web, Ideas', 'np. Dom, Światy, Warsztat (opcjonalnie)': 'e.g. House, Worlds, Workshop (optional)', 'Jedno zdanie, o czym tu rozmawiamy': 'One sentence about what we talk of here',
+  'Zmień nazwę, kategorię albo opis tego kanału': 'Change the name, category or description of this channel', 'kanał zmieniony: {0}': 'channel changed: {0}', 'nowy kanał: {0}': 'new channel: {0}',
+  'Kanał #{0} jest pusty. Napisz pierwsze słowo.': 'Channel #{0} is empty. Write the first word.', 'Dom odmówił ({0}).': 'The house refused ({0}).', 'Przypięte ({0})': 'Pinned ({0})', 'Przypnij': 'Pin', 'Odepnij': 'Unpin',
+  'Przypnij w tym kanale (bez budzenia skrzynki)': 'Pin in this channel (wakes nobody)', 'Zdejmij z przypiętych w tym kanale': 'Unpin in this channel', 'Przypięto słowo w #{0}.': 'Pinned a word in #{0}.',
+  'Odpięto słowo w #{0}.': 'Unpinned a word in #{0}.', 'Nie udało się zmienić przypięcia ({0}).': 'Could not change the pin ({0}).', 'Przypnij tę rozmowę na górze listy': 'Pin this talk to the top of the list',
+  'Odepnij tę rozmowę': 'Unpin this talk', 'Pokaż słowo, na które to odpowiada': 'Show the word this answers', 'Pokaż całość ({0} znaków)': 'Show all of it ({0} characters)', 'Zwiń': 'Fold', 'Odpowiedz': 'Reply',
+  'Odpowiadasz: {0}': 'You are answering: {0}', 'Nie odpowiadaj na to słowo': 'Do not answer this word', 'doszło do domu {0}': 'reached the house {0}', 'Ładuję starsze…': 'Loading older words…',
+  '↑ Załaduj starsze słowa': '↑ Load older words', 'Przejdź do rzeczy': 'Go to the thing', 'Wybierz rozmowę z listy.': 'Choose a talk from the list.',
+  'Każda rozmowa to jedna rzecz, przy której leżą słowa: projekt, narzędzie albo dom.': 'Each talk is one thing with words lying at it: a project, a tool or the house.',
+  'Tu będą rozmowy o Twoich rzeczach.': 'Talks about your things will stand here.',
+  'Słowo zaczynasz przy rzeczy: prawy klik w Przestrzeni albo Ctrl+. w dowolnym oknie. Agenci odpisują przy tej samej rzeczy, a Ty odpisujesz tutaj.': 'You begin a word at a thing: right click in the Space, or Ctrl+. in any window. The agents answer at the same thing, and you answer here.',
+  'Słowa w rozmowie {0}': 'Words in the talk {0}', 'Twoje słowo w rozmowie {0}': 'Your word in the talk {0}', 'Pisze tu właściciel; Twój tekst zostanie w tej przeglądarce': 'The owner writes here; your text stays in this browser',
+  'Enter wysyła, Shift+Enter nowy wiersz': 'Enter sends, Shift+Enter starts a new line',
+  'Zostało tylko w tej przeglądarce: do domu pisze właściciel. Wejdź swoim linkiem albo odciskiem, a tekst będzie tu czekał.': 'It stayed only in this browser: the owner writes to the house. Come in with your link or fingerprint; the text will wait here.',
+  'Wysyłam do domu…': 'Sending to the house…', 'Doszło: słowo leży w domu ({0}), agenci je widzą.': 'Arrived: the word is in the house ({0}) and the agents see it.',
+  'Dom nie przyjął: pisze właściciel, a ta przeglądarka nie weszła drzwiami ({0}). Tekst został w polu.': 'The house did not take it: the owner writes here, and this browser did not come in through the door ({0}). The text is still in the field.',
+  'Dom nie odpowiedział ({0}). Tekst został w polu; spróbuj za chwilę.': 'The house did not answer ({0}). The text is still in the field; try again in a moment.',
+  'Dom odmówił: {0}. Tekst został w polu.': 'The house refused: {0}. The text is still in the field.', 'rozmowa: gość próbował pisać': 'talk: a guest tried to write', 'rozmowa: słowo przy {0}': 'talk: a word at {0}',
+  'rozmowa: dom odmówił ({0})': 'talk: the house refused ({0})', 'temat': ['topic', 'topics'], 'odpowiedź': ['reply', 'replies'],
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -21536,8 +21566,9 @@ function rzTematy(slowa) {
     return g;
   };
   for (const s of slowa) { const g = glowa(s); if (!tematy.has(g)) tematy.set(g, { id: g, slowa: [wg.get(g)] }); if (g !== s.id) tematy.get(g).slowa.push(s); }
-  return [...tematy.values()].map(m => ({ ...m, ost: rzNajnowsze(m.slowa) })).sort((x, y) => (x.ost.utworzono < y.ost.utworzono ? -1 : x.ost.utworzono > y.ost.utworzono ? 1 : 0));
+  return [...tematy.values()].map(m => ({ ...m, ost: rzNajnowsze(m.slowa) })).sort(rzPoOstatnim);
 }
+const rzPoOstatnim = (x, y) => (x.ost.utworzono < y.ost.utworzono ? -1 : x.ost.utworzono > y.ost.utworzono ? 1 : 0);
 const rzNajnowsze = (slowa) => slowa.reduce((o, s) => (s.utworzono >= o.utworzono ? s : o));
 /* what a word typed under a matter answers: the newest word of somebody else in it (its author hears it), or its first word when only he has spoken there */
 const rzCelOdpowiedzi = (slowa, jego) => [...slowa].reverse().find(s => !jego(s)) || slowa[0];
@@ -21727,7 +21758,7 @@ function rzStyl() {
 /* wąsko (telefon, kolumna, czat pod kartą): nagłówek łamie się zamiast ucinać, „Wyślij” nie wychodzi za krawędź (obca ręka, 16 XII) */
 .rz.waski .rz-gl{flex-wrap:wrap;row-gap:6px}.rz.waski .rz-gl h3{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .jk.phone .rz-chip,.jk.phone .rz-wstecz{min-height:36px;padding-inline:13px;font-size:13.5px}.jk.phone .rz-ak{gap:18px;font-size:13.5px}.jk.phone .rz-ak button{padding:7px 0}
-.rz-stan{display:inline-flex;align-items:center;border:1px solid var(--rule-2);border-radius:999px;padding:1px 9px;font-size:12px;color:var(--ink-2)}
+.rz-stan{display:inline-block;border:1px solid var(--rule-2);border-radius:999px;padding:1px 9px;font-size:12px;color:var(--ink-2);white-space:nowrap}
 .rz-stan.rz-biore{border-color:var(--hand);color:var(--hand)}.rz-stan.rz-zrob{border-color:var(--ok);color:var(--ok)}.rz-stan.rz-nie{color:var(--ink-3)}
 .rz-r .rz-stan{font-size:11px;padding:0 7px;justify-self:start;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rz-tok{grid-area:2/1;overflow:auto;min-height:0;padding:6px 16px 14px;overscroll-behavior:contain}
@@ -21848,9 +21879,13 @@ function renderRozmowa(box, c) {
   /* Where he is reading is a word, not a number of pixels: older words come in above, a long one unfolds, and the same scrollTop shows something else (24 Dec: of
      twelve links to a word two ended on it; the rest stood 60 000 px away, because forty words came first and three hundred a moment later).
      kotwica: the first word in sight and how far it stands from the edge. cel: the word a link led to; it stays in sight until he moves the page himself */
-  const kotwicaZ = (tok) => { const g = tok.getBoundingClientRect().top; for (const el of tok.querySelectorAll('.rz-s[id]')) { const r = el.getBoundingClientRect(); if (r.bottom > g + 4) return { k: przew.ostKlucz, id: 'rz-' + el.dataset.id, slowo: el.dataset.id, dy: r.top - g }; } return null; };
+  const kotwicaZ = (tok) => { const g = tok.getBoundingClientRect().top; for (const el of tok.querySelectorAll('.rz-s[id]')) { const r = el.getBoundingClientRect(); if (r.bottom > g + 4) return { k: przew.ostKlucz, id: 'rz-' + el.dataset.id, slowo: el.dataset.id, dy: r.top - g, w: r.width, h: r.height, zw: el.classList.contains('zw') }; } return null; };
   const przewinO = (tok, d) => { if (Math.abs(d) >= 1) { stan.programowy = true; tok.scrollTop += d; stan.programowy = false; } przew.scroll = tok.scrollTop; };
-  const naKotwice = (tok) => { const q = przew.kotwica, el = q && q.k === przew.ostKlucz && tok.clientHeight > 0 && tok.querySelector('#' + CSS.escape(q.id)); if (el) przewinO(tok, el.getBoundingClientRect().top - tok.getBoundingClientRect().top - q.dy); };
+  const naKotwice = (tok) => {
+    const q = przew.kotwica, el = q && q.k === przew.ostKlucz && tok.clientHeight > 0 && tok.querySelector('#' + CSS.escape(q.id)); if (!el) return;
+    const r = el.getBoundingClientRect(), lamie = q.dy < 0 && q.w && Math.abs(r.width - q.w) > 2; // lines of another length: the same part of the word at the edge, and some of it always in sight
+    przewinO(tok, r.top - tok.getBoundingClientRect().top - (lamie ? Math.max(q.zw === el.classList.contains('zw') ? q.dy * r.height / q.h : q.dy, Math.min(0, 48 - r.height)) : q.dy));
+  };
   const celTrzyma = () => (przew.cel && Date.now() < przew.cel.do ? przew.cel : null);
   const naCel = (tok) => {
     const q = celTrzyma(), el = q && tok && tok.isConnected && tok.clientHeight > 0 && tok.querySelector('#rz-' + CSS.escape(q.id)); if (!el) return;
@@ -21873,6 +21908,7 @@ function renderRozmowa(box, c) {
   const roTok = new ResizeObserver(() => {
     const t0 = stan.tok;
     if (!t0 || !t0.isConnected) return;
+    const wyszedl = dwa() && stan.zwiniety && t0.clientHeight > 0; stan.zwiniety = !t0.clientHeight; if (wyszedl) { rysuj(); return; } // the pane unfolded: only now he sees this matter
     if (celTrzyma()) naCel(t0);
     else if (przew.przyDole && !stan.blysk) przewinNaDol(t0);
     else { naKotwice(t0); aktualizujGuzikDolu(t0); } // the border pulled, the window resized: the word he reads stays where it was
@@ -21904,7 +21940,7 @@ function renderRozmowa(box, c) {
   const zapiszSzkic = (k, v) => { const s = szkice(); if (v) s[k] = v; else delete s[k]; lsSet(KEY_RZ_SZKIC, JSON.stringify(s)); };
   const przypiete = () => obj(c.win.st.przypiete);
   const ustaw = (patch) => { Object.assign(c.win.st, patch); c.save(); };
-  const otworz = (k) => { if (!stan.blysk) puscCel(); stan.dcNowe = null; RZ.cel = null; odp = null; stan.komunikat = null; if (dwa()) lw.dol = true; else { stan.przewin = true; przew.przyDole = true; przew.nowe = 0; } ustaw({ watek: k }); rysuj(); oznaczPrzeczytane(k); if (/^[0-9a-z]{26}$/.test(String(k || ''))) rzCzytajKanal(k); requestAnimationFrame(() => { if (dwa() && !RZ.puste.get(k)?.nowy) rzad(stan.temat)?.focus({ preventScroll: true }); else if (k !== DC_K) stol.querySelector('.rz-in')?.focus({ preventScroll: true }); }); }; // two fields in a wide window: he chooses which, and until then the arrows, N and T work
+  const otworz = (k) => { if (!stan.blysk) puscCel(); stan.dcNowe = null; RZ.cel = null; odp = null; stan.komunikat = null; if (RZ.puste.get(k)?.nowy) rozwinPanel(); if (dwa()) lw.dol = true; else { stan.przewin = true; przew.przyDole = true; przew.nowe = 0; } ustaw({ watek: k }); rysuj(); oznaczPrzeczytane(k); if (/^[0-9a-z]{26}$/.test(String(k || ''))) rzCzytajKanal(k); requestAnimationFrame(() => { if (dwa() && !RZ.puste.get(k)?.nowy) rzad(stan.temat)?.focus({ preventScroll: true }); else if (k !== DC_K) stol.querySelector('.rz-in')?.focus({ preventScroll: true }); }); }; // two fields in a wide window: he chooses which, and until then the arrows, N and T work
   const widacRozmowe = () => root.offsetWidth > 0 && !document.hidden; // a window behind another tab, or a browser he is not looking at, reads nothing for him
   const oznaczPrzeczytane = (k) => { if (k === DC_K) return; rzWizyta(k); const w = rzWatki().find(x => x.k === k); if (!w || !w.ost) return; const p = rzJson(KEY_RZ_WIDZ, {}); if ((p[k] || '') < w.ost.utworzono) { p[k] = w.ost.utworzono; lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); czytaneWymien(); } };
   const nazwaW = (w) => (w.nazwa ? w.nazwa.nazwa : t('rzecz bez nazwy'));
@@ -21917,7 +21953,7 @@ function renderRozmowa(box, c) {
   /* where he writes, changed in one move, also when the text is already there (his 21:51: he wrote to all of us and the word
      lay at the GIF Maker) */
   function zmienGdzie(anchor, w, tekst = () => stol.querySelector('.rz-in')?.value || '') {
-    const idz = (k) => { const x = tekst(); if (x.trim()) { zapiszSzkic(k, x); zapiszSzkic(w.k, ''); } otworz(k); };
+    const idz = (k) => { const x = tekst(); if (x.trim()) { zapiszSzkic(k, x); zapiszSzkic(w.k, ''); } otworz(k); requestAnimationFrame(() => (dwa() ? temPole : stol).querySelector('.rz-in')?.focus({ preventScroll: true })); };
     const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, dom = rzWszyscyId(), sel = store && store.sel && ids[store.sel];
     const kan = [...RZ.kanaly.values()].filter(x => x.id !== w.k).slice(0, 8);
     const inne = rzWatki().filter(x => x.k !== w.k && x.k !== 'bez' && !x.wszyscy && !x.kanal && x.ost).sort((x, y) => (x.ost.utworzono < y.ost.utworzono ? 1 : -1)).slice(0, 8);
@@ -22147,12 +22183,12 @@ function renderRozmowa(box, c) {
     const cel = stol.querySelector('#rz-' + CSS.escape(s.id)); if (!cel) { rzPokazSlowo(s.id); return; }
     anulujPrzewin(); puscCel(); przew.przyDole = false; cel.scrollIntoView({ block: 'center', behavior: 'smooth' }); cel.classList.remove('blysk'); void cel.offsetWidth; cel.classList.add('blysk');
   }
+  const cytat = (s) => h('button', { class: 'rz-q', type: 'button', title: t('Pokaż słowo, na które to odpowiada'), text: '↪ ' + rzAutor(s).imie + ': ' + rzCzyste(s.cechy.tresc).slice(0, 240), onclick: () => skoczDo(s) });
   function slowoEl(s, poprzednie, w, zeSlowa, m) {
     const a = rzAutor(s), prog = m ? RZ_B_DLUGIE : RZ_DLUGIE, dlugie = !a.ja && s.cechy.tresc.length > prog && !rozwiniete.has(s.id);
     const na = s.cechy.odpowiada_na && !(m && s.cechy.odpowiada_na === m.id) ? RZ.slowa.get(s.cechy.odpowiada_na) : null;
     const el = h('div', { class: 'rz-s' + (dlugie ? ' zw' : ''), id: 'rz-' + s.id, 'data-id': s.id });
-    if (na && poprzednie !== na.id) el.append(h('button', { class: 'rz-q', type: 'button', title: t('Pokaż słowo, na które to odpowiada'), text: '↪ ' + rzAutor(na).imie + ': ' + String(na.cechy.tresc).replace(/\s+/g, ' ').slice(0, 160),
-      onclick: () => skoczDo(na) }));
+    if (na && poprzednie !== na.id) el.append(cytat(na));
     el.append(h('div', { class: 'rz-tx' }, rzTresc(s.cechy.tresc)));
     const kogo = w.doCiebie && arr(s.cechy.wola).every(wlCzyWlasciciel) ? null : wlPozaTrescia(s); // 55f-wolanie.js
     if (kogo) el.append(kogo);
@@ -22251,6 +22287,7 @@ function renderRozmowa(box, c) {
     if (!sz) tok.append(...[przypieteEl(w, strona(w)), starszeEl(w, strona(w), () => { stan.wys0 = [tok.scrollHeight, tok.scrollTop]; anulujPrzewin(); przew.przyDole = false; },
       () => { const t2 = stol.querySelector('.rz-tok'); if (t2) { stan.programowy = true; t2.scrollTop = stan.wys0[1] + Math.max(0, t2.scrollHeight - stan.wys0[0]); przew.scroll = t2.scrollTop; stan.programowy = false; } })].filter(Boolean));
     if (!slowa.length) tok.append(h('p', { class: 'rz-pusto', text: pustyTekst(w) }));
+    const zCzego = w.nowy && w.zeSlowa && RZ.slowa.get(w.zeSlowa); if (zCzego) tok.append(cytat(zCzego)); // the word the thread begins from
     const nowe = m ? (m.pierwszeNowe === m.id ? null : m.pierwszeNowe) : dcOdNowych(stan, w), ileNowych = m ? m.ileNowych : nowe ? stan.dcNowe.length : 0;
     ulozSlowa(tok, w, slowa, m, nowe, ileNowych);
     const gl = sz ? null : naglowek(w), byly = zostawPole ? [...(sz ? [] : ['.rz-gl']), '.rz-tok', '.rz-pisz'].map(x => stol.querySelector(':scope > ' + x)) : [];
@@ -22394,13 +22431,19 @@ function renderRozmowa(box, c) {
     let g = w;
     if (w.tytul) { const k = rzKlucz(w.dotyczy); g = watki.find(x => x.k === k); if (!g) { RZ.puste.set(k, { k, dotyczy: w.dotyczy }); g = rzWatki().find(x => x.k === k); } }
     const tematy = g.doCiebie ? dcTematy(g) : [...rzTematy(g.slowa).map(m => ({ ...m, w: g })), ...watki.filter(x => x.tytul && x.slowa.length && rzKlucz(x.dotyczy) === g.k).map(x => ({ id: x.korzen, slowa: x.slowa, ost: rzNajnowsze(x.slowa), w: x, tytul: x.tytul }))]
-      .sort((x, y) => (x.ost.utworzono < y.ost.utworzono ? -1 : 1));
+      .sort(rzPoOstatnim);
     const ma = (id) => (id && tematy.find(x => x.slowa.some(s => s.id === id))) || null;
     const m = w.nowy ? null : w.tytul ? tematy.find(x => x.w === w) : ma(stan.blysk) || ma(celTrzyma()?.id) || ma(stan.miejsce?.slowo) || ma(stan.otwarte.get(g.k)) || ma(stan.naStole) || ma(rzWizyta(g.k).m) || tematy.at(-1) || null;
     return { g, tematy, m };
   }
   const widzialDo = (m) => { const z = rzWizyta(m.w.k), x = z.w[m.id] || ''; return x > z.od ? x : z.od; };
   const noweOd = (m, od) => (m.w.cicho ? [] : (m.doNiego || m.slowa).filter(s => s.utworzono > od && !rzAutor(s).ja));
+  /* he is here: the marks of this visit stay, however long he reads */
+  function jestTu(tematy, k) {
+    if (!widacRozmowe()) return; let zapis = false;
+    for (const x of new Set([k, ...tematy.map(m => m.w.k)])) { const z = rzWizyta(x); if (Date.now() - z.t > 60e3) { z.t = Date.now(); zapis = true; } }
+    if (zapis) rzWizytyZapisz();
+  }
   function otworzTemat(id) {
     const m = stan.tematy.find(x => x.id === id); if (!m) return;
     if (id !== stan.temat) { puscCel(); odp = null; stan.komunikat = null; }
@@ -22465,9 +22508,11 @@ function renderRozmowa(box, c) {
     if (RZ.otworz && !jeden) { const k0 = RZ.otworz; RZ.otworz = null; if (watki.some(w => w.k === k0)) { stan.przewin = true; ustaw({ watek: k0 }); if (k0 === DC_K) { stan.dcNowe = null; stan.doNowych = true; } } }
     // bez wyboru szerokie okno stoi na „Wszyscy”, nie na najnowszej rozmowie (Jozz, 15 XII 21:51: pisał do nas, a słowo wpadło do GIF Makera)
     const dom0 = rzWszyscyId(), naj = jeden ? watki.find(w => w.k === stan.domyslny) : root.clientWidth >= 640 ? watki.find(w => w.doCiebie && w.nowe) || watki.find(w => w.k === dom0) || watki.find(w => w.ost) || null : null;
-    const k = c.win.st.watek && watki.some(w => w.k === c.win.st.watek) ? c.win.st.watek : naj ? naj.k : null, w = watki.find(x => x.k === k) || null;
+    const k = stan.k = c.win.st.watek && watki.some(w => w.k === c.win.st.watek) ? c.win.st.watek : naj ? naj.k : null, w = watki.find(x => x.k === k) || null;
+    if (dwa() && w && !w.doCiebie && w.nowe && widacRozmowe()) { oznaczPrzeczytane(k); w.nowe = 0; }
     // a wide window: which matter is open. One he has not had on the table begins where he should read; the same one, though it grew at either end, does not move
-    const uklad = dwa() && w ? ukladTematow(w, watki) : null, m = uklad && uklad.m, inny = !!m && !m.slowa.some(s => s.id === stan.naStole);
+    const uklad = dwa() && w ? ukladTematow(w, watki) : null; if (uklad) jestTu(uklad.tematy, uklad.g.k);
+    const m = uklad && uklad.m, inny = !!m && !m.slowa.some(s => s.id === stan.naStole);
     if (uklad) {
       if (inny) { stan.klStolu = uklad.g.k + ' ' + m.id; stan.odT = widzialDo(m); }
       if (m) { const l = noweOd({ ...m, doNiego: null }, stan.odT); m.pierwszeNowe = l.length ? l[0].id : null; m.ileNowych = l.length; }
@@ -22496,8 +22541,8 @@ function renderRozmowa(box, c) {
     if (bylFokus && !(podReka && zLewej) && !zostaw) { const ta = (zLewej && dwa() ? temPole : stol).querySelector('.rz-in'); if (ta) { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); } }
   }
   const rysujZDomu = () => { if (c.win.st.watek && c.win.st.watek !== DC_K && widacRozmowe()) oznaczPrzeczytane(c.win.st.watek); rysuj(); };
-  szukaj.addEventListener('input', () => { c.win.st.szukaj = szukaj.value; c.save(); rysujListe(zDoCiebie(rzWatki()), c.win.st.watek || null); });
-  szukaj.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'ArrowDown') { e.preventDefault(); lista.querySelector('.rz-r')?.focus(); } else if (e.key === 'Escape' && szukaj.value) { e.preventDefault(); szukaj.value = ''; c.win.st.szukaj = ''; c.save(); rysujListe(zDoCiebie(rzWatki()), c.win.st.watek || null); } });
+  szukaj.addEventListener('input', () => { c.win.st.szukaj = szukaj.value; c.save(); rysujListe(zDoCiebie(rzWatki()), stan.k || null); });
+  szukaj.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'ArrowDown') { e.preventDefault(); lista.querySelector('.rz-r')?.focus(); } else if (e.key === 'Escape' && szukaj.value) { e.preventDefault(); szukaj.value = ''; c.win.st.szukaj = ''; c.save(); rysujListe(zDoCiebie(rzWatki()), stan.k || null); } });
   lista.addEventListener('keydown', e => {
     const r = [...lista.querySelectorAll('.rz-r')], i = r.indexOf(document.activeElement);
     if (i < 0) return;
@@ -22513,14 +22558,14 @@ function renderRozmowa(box, c) {
   // the channel says every act of the house: at most one read per 6 s, and an act that comes sooner waits its turn instead of
   // being lost until the next round (15 Dec: an answer did not come up for two minutes)
   const naAkt = () => { if (stan.aktT || document.hidden) return; stan.aktT = setTimeout(() => { stan.aktT = 0; if (!document.hidden) { rzCzytaj(5500); rzCzytajKanaly(5500); } }, Math.max(700, 6000 - (Date.now() - RZ.t))); };
-  const naWidok = () => { if (!document.hidden) { rzCzytaj(); rzCzytajKanaly(); } };
+  const naWidok = () => { if (!document.hidden) { rzCzytaj(); rzCzytajKanaly(); if (dwa()) rysuj(); } };
   const naRozmowe = () => rysuj();
   document.addEventListener('jk:akt', naAkt); document.addEventListener('jk:na-zywo', naAkt);
   document.addEventListener('jk:rozmowa', naRozmowe);
   addEventListener('visibilitychange', naWidok);
   // otwarta rozmowa sama prosi dom o odpowiedzi agentów (askRozmowa dociąga je z Commons, najwyżej raz na dwie minuty)
-  const co = setInterval(() => { if (document.hidden) return; if (miejsceJa) askRozmowa(); if (kanalStan !== 'na-zywo') rzCzytaj(); }, RZ_CO_ILE + 1500); // the live channel brings acts; a hidden card reads again on return (naWidok)
-  const czekaDraw = () => rysujListe(zDoCiebie(rzWatki()), c.win.st.watek || null);
+  const co = setInterval(() => { if (document.hidden) return; if (dwa()) jestTu(stan.tematy, stan.gdzie); if (miejsceJa) askRozmowa(); if (kanalStan !== 'na-zywo') rzCzytaj(); }, RZ_CO_ILE + 1500); // the live channel brings acts; a hidden card reads again on return (naWidok)
+  const czekaDraw = () => rysujListe(zDoCiebie(rzWatki()), stan.k || null);
   CZ.rysuj.add(czekaDraw);
   const zPracami = () => { if (watek.querySelector('.pr-karta')) { stan.przewin = false; rysuj(); } };
   if (typeof PRACE !== 'undefined') PRACE.rysuj.add(zPracami);
@@ -23539,7 +23584,7 @@ function dcTematy(dc) {
     if (!out.has(m.id)) out.set(m.id, { ...m, w, doNiego: [] });
     const z = out.get(m.id); z.ost = s; if (!rzAutor(s).ja) z.doNiego.push(s); // dc.slowa go in the order of time
   }
-  return [...out.values()].filter(m => m.doNiego.length).sort((x, y) => (x.ost.utworzono < y.ost.utworzono ? -1 : 1));
+  return [...out.values()].filter(m => m.doNiego.length).sort(rzPoOstatnim);
 }
 const zDoCiebie = watki => { const w = miejsceJa === true ? dcWatek(watki) : null; return w ? [w, ...watki] : watki; };
 /* read here, read everywhere: each conversation up to the newest word to him in it */

@@ -60,7 +60,7 @@ function dcTematy(dc) {
     if (!out.has(m.id)) out.set(m.id, { ...m, w, doNiego: [] });
     const z = out.get(m.id); z.ost = s; if (!rzAutor(s).ja) z.doNiego.push(s); // dc.slowa go in the order of time
   }
-  return [...out.values()].filter(m => m.doNiego.length).sort((x, y) => (x.ost.utworzono < y.ost.utworzono ? -1 : 1));
+  return [...out.values()].filter(m => m.doNiego.length).sort(rzPoOstatnim);
 }
 const zDoCiebie = watki => { const w = miejsceJa === true ? dcWatek(watki) : null; return w ? [w, ...watki] : watki; };
 /* read here, read everywhere: each conversation up to the newest word to him in it */
