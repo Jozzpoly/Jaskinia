@@ -153,6 +153,7 @@ addEventListener('message', ev => {
   if (d.type === 'skrot' && document.activeElement !== e.frame && !rekaWOknie(e)) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
   if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
     if (e.gosc && d.co === 'calosc') toggleMax(e.id);
+    else if (d.co === 'skocz') skoczDo(); // Ctrl+K in a tool is the same Ctrl+K (59d-skocz.js)
     else if (e.gosc && d.co === 'wroc' && L.max === e.id && L.lens) toggleMax(e.id);
     return;
   }

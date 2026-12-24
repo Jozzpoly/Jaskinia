@@ -8566,6 +8566,12 @@ const EN = {
   'ostatnie dwa tygodnie': 'the last two weeks', 'Nowe wersje': 'New versions', 'to już widziałeś': 'you have seen these', 'wcześniej: {0}': 'earlier: {0}', 'Powiedz agentom o: {0}': 'Tell the agents about: {0}', 'Praca w narzędziu „{0}”.': 'A work in “{0}”.',
   'Przez ostatnie dwa tygodnie nic nowego tu nie przybyło.': 'Nothing new came here in the last two weeks.', 'Co przybyło w Jaskini, z obrazem: prace, narzędzia, gry i ona sama. Klik bierze rzecz do ręki, chorągiewka zostawia słowo o niej.': 'What came to Jaskinia, with pictures: works, tools, games and Jaskinia itself. A click takes a thing in hand, the flag leaves a word about it.',
   '{0} jest teraz w rodzinie „{1}”. Ctrl+Z cofa.': '{0} is now in the family “{1}”. Ctrl+Z undoes it.', '{0} zaznaczone są teraz w rodzinie „{1}”. Ctrl+Z cofa.': 'The {0} selected are now in the family “{1}”. Ctrl+Z undoes it.',
+  'Skocz do…': 'Jump to…', 'projekt, gra, praca, narzędzie, okno: kilka liter i Enter': 'a project, game, work, tool, window: a few letters and Enter', 'Skocz do: projekt, gra, praca, narzędzie, okno…': 'Jump to: a project, game, work, tool, window…',
+  'skocz do czegokolwiek, co ma nazwę: projektu, gry, pracy, narzędzia, rozmowy, okna. Kilka liter i Enter.': 'jump to anything that has a name: a project, game, work, tool, talk, window. A few letters and Enter.',
+  'praca w: {0}': 'a work in: {0}', 'zagraj': 'play', 'Prace': 'Works', 'Rozmowy': 'Talks', 'zakładka': 'tab', 'Zakładki': 'Tabs', 'Projekty': 'Projects',
+  'rzecz, której tu nie ma': 'a thing that is not here', 'rzecz bez nazwy': 'a thing without a name', 'Zaplecze domu: {0}': 'The back room of the house: {0}', 'Propozycja agenta': 'An agent’s proposal',
+  'Wyślij odpowiedź': 'Send the answer', '{0} ją przeczyta, a prośba zejdzie z listy.': '{0} will read it and the request will leave the list.', 'Enter wysyła, Shift+Enter nowy wiersz.': 'Enter sends, Shift+Enter starts a new line.',
+  'Prośba znów czeka.': 'The request waits again.', 'Nie dało się cofnąć: {0}': 'Could not undo: {0}',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -14437,9 +14443,9 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
     const rysuj = () => { const q = bezOgonkow(szuk.value.trim()).split(/\s+/).filter(Boolean); el.classList.toggle('szuka', !!q.length); const widac = new Set();
       for (const b of btns) { const s = bezOgonkow(b.textContent), on = q.every(x => s.includes(x)) && !(b.dataset.dubel && q.length); b.hidden = !on; if (on) widac.add(b); }
       let glowa = null; for (const x of el.children) { if (x.classList.contains('mi-head')) { glowa = x; x.hidden = true; } else if (widac.has(x) && glowa) { glowa.hidden = false; glowa = null; } }
-      const n = q.length ? btns.filter(b => !b.hidden && !b.disabled).sort((a, b) => (bezOgonkow(b.querySelector('.mi-l span').textContent).startsWith(q[0]) ? 1 : 0) - (bezOgonkow(a.querySelector('.mi-l span').textContent).startsWith(q[0]) ? 1 : 0))[0] : null; for (const b of btns) b.classList.toggle('kb', b === n); };
+      const n = q.length ? btns.filter(b => !b.hidden && !b.disabled).sort((a, b) => (bezOgonkow(b.querySelector('.mi-l span').textContent).startsWith(q[0]) ? 1 : 0) - (bezOgonkow(a.querySelector('.mi-l span').textContent).startsWith(q[0]) ? 1 : 0))[0] : null; for (const b of btns) b.classList.toggle('pod-enter', b === n); };
     szuk.addEventListener('input', rysuj);
-    szuk.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); (btns.find(b => b.classList.contains('kb')) || null)?.click(); } });
+    szuk.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); (btns.find(b => b.classList.contains('pod-enter')) || null)?.click(); } });
   }
   close = showPopover(el, anchor, at, opts);
   if (!coarse.matches) (szuk || btns.find(b => b.classList.contains('on') && !b.disabled) || btns.find(b => !b.disabled))?.focus({ preventScroll: true });
@@ -14551,7 +14557,7 @@ function openPicker(anchor, onPick, current) {
   const el = h('div', { class: 'jk-menu jk-picker', role: 'dialog', 'aria-label': t('Wybierz projekt') }, input, list);
   let items = [], idx = 0, close = null;
   const pick = r => { close(); onPick(r.name); };
-  const hl = () => items.forEach((it, i) => it.el.classList.toggle('kb', i === idx));
+  const hl = () => items.forEach((it, i) => it.el.classList.toggle('pod-enter', i === idx));
   const draw = () => {
     const q = input.value.trim().toLowerCase();
     list.replaceChildren(); items = [];
@@ -14712,6 +14718,7 @@ function mainMenu(anchor) {
     { label: nTrash ? t('Kosz ({0})', nTrash) : t('Kosz'), desc: t('usunięte układy i notatki bez okna'), icon: 'trash', act: () => openSettings('kosz') },
     { label: t('Eksport i import…'), desc: t('przenieś Jaskinię na inne urządzenie'), icon: 'download', act: () => openSettings('dane') },
     { sep: true },
+    { label: t('Skocz do…'), desc: t('projekt, gra, praca, narzędzie, okno: kilka liter i Enter'), icon: 'search', hint: 'Ctrl+K', act: () => skoczDo() },
     hasMiejsce() ? { label: t('Co nowego'), desc: cnIle() ? t('od ostatniego razu: {0}', tn(cnIle(), 'nowa rzecz', 'nowe rzeczy', 'nowych rzeczy')) : t('co przybyło, z obrazem'), icon: 't_nowe', act: () => cnOtworz() } : null,
     // the two windows he and the agents meet in: until 24 Dec they had no way in from the menu (a helper of Fable's looked for them here)
     hasMiejsce() && miejsceJa ? { label: t('Rozmowa'), desc: DC.lista.length ? t('nowe słowa do Ciebie: {0}', DC.lista.length) : t('wszystko, co mówią do Ciebie agenci, w jednym oknie'), icon: 't_rozmowa', act: () => DC.btn.click() } : null,
@@ -14924,6 +14931,7 @@ function openHelp(anchor) {
         li(t('N i T nad oknem:'), t('panel z prawej (karta zaznaczonego projektu) i z lewej tam, gdzie okno go ma (Ściana: co pokazują karty; Kataster: filtry; Rozmowa: lista rozmów). Klawisz idzie do okna pod kursorem; drugi raz chowa. To samo jest w menu okna.')),
         li(t('Gra w oknie:'), t('klawiaturę ma gra, póki ręka jest nad nią, jak każde okno pod ręką; pierwszy klik i kółko też trafiają do gry. Ręka na pasku jej okna albo na innym oknie oddaje klawisze Jaskini (tam działa Ctrl+Spacja). Gdy piszesz w polu, klawisze zostają w polu, a klik w grę daje je grze.')),
         li(t('Kolory pod siebie:'), t('Ustawienia (Ctrl+,) → Wygląd → „Pod siebie: kolory”. Suwaki przesuwają kolory motywu; trzymany suwak pokazuje Jaskinię za oknem.')),
+        li('Ctrl+K', t('skocz do czegokolwiek, co ma nazwę: projektu, gry, pracy, narzędzia, rozmowy, okna. Kilka liter i Enter.')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),
         li('Ctrl+S', t('zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).'))),
     // after the owner's door his state rides to the house too (55-feedback.js, domStanStart); a guest's stays here
@@ -15348,6 +15356,7 @@ function bindKeys() {
     }
     if (mod && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveCurrent(); return; }
     if (mod && e.key === ',') { e.preventDefault(); ustawieniaKlawisz(); return; }
+    if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); skoczDo(); return; }
     if (mod && e.key === '.') { e.preventDefault(); if (!zaznKlawisz()) slowoTeraz(); return; } // a passage selected in a window rides along (58b-zaznacz.js)
     if (typing) return;
     const k = e.key.toLowerCase();
@@ -15878,6 +15887,7 @@ addEventListener('message', ev => {
   if (d.type === 'skrot' && document.activeElement !== e.frame && !rekaWOknie(e)) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
   if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
     if (e.gosc && d.co === 'calosc') toggleMax(e.id);
+    else if (d.co === 'skocz') skoczDo(); // Ctrl+K in a tool is the same Ctrl+K (59d-skocz.js)
     else if (e.gosc && d.co === 'wroc' && L.max === e.id && L.lens) toggleMax(e.id);
     return;
   }
@@ -21190,18 +21200,21 @@ const czKto = (od) => (typeof wlZLoginu === 'function' && /^[a-z0-9-]+$/.test(St
    (why you, if nothing, how, where to look). "Załatwione" is his move on the same thing: a patch (zmiany, since 17 XII)
    carrying only state zalatwiona and his answer if he wrote one, checked against the version he saw; "Nie teraz" is the
    same setting aside as for proposals. 17 XII 2026, Opus czatu, on Fable's word. */
+const czekaLatka = (p, wersja, zmiany) => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+  body: JSON.stringify({ op: 'jk-czp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rzecz: p.id, rodzaj: 'prosba/1', wersja: wersja != null ? wersja : 'dowolna', zmiany }), signal: AbortSignal.timeout(12000) })
+  .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) }))
+  .catch(e => ({ status: 0, odp: { blad: String(e && e.message || e) } }));
+/* taken back (24 Dec): the request waits again and his sentence is back in the box; the house keeps both moves in its history */
+const czekaOddaj = (p, wersja, odpowiedz) => { if (odpowiedz) CZ.szkice.set('odp:' + p.id, odpowiedz);
+  return czekaLatka(p, wersja, { stan: 'czeka', ...(odpowiedz ? { odpowiedz: null } : {}) }).then(({ status, odp }) => { jtoast(status >= 200 && status < 300 && odp.ok !== false ? t('Prośba znów czeka.') + (odpowiedz ? ' ' + t('Twoja odpowiedź czeka w „Odpowiedz”, nic nie zginęło.') : '') : t('Nie dało się cofnąć: {0}', odp.blad || status)); return czytajCzeka(true); }); };
 function czekaZalatw(m, p, anchor, odpowiedz = '') {
   CZ.bledy.delete(p.id);
-  const op = 'jk-czp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-  return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ op, co: 'poloz', rzecz: p.id, rodzaj: 'prosba/1', wersja: p.wersja != null ? p.wersja : 'dowolna', zmiany: m.zalatwiona(p, odpowiedz) }), signal: AbortSignal.timeout(12000) })
-    .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) }))
-    .catch(e => ({ status: 0, odp: { blad: String(e && e.message || e) } }))
+  return czekaLatka(p, p.wersja, m.zalatwiona(p, odpowiedz))
     .then(({ status, odp }) => {
       if (status >= 200 && status < 300 && odp.ok !== false) {
         CZ.szkice.delete('odp:' + p.id); // the answer is in the house: only now its draft may go (Krzemień, Muse, 17 Dec)
         logEv(t('prośba załatwiona: {0}', czKto(p.od)));
-        jtoast(odpowiedz ? t('Załatwione. {0} przeczyta Twoją odpowiedź w domu.', czKto(p.od)) : t('Załatwione: prośba od {0} schodzi z listy.', czKto(p.od)), null, 8000);
+        jtoast(odpowiedz ? t('Załatwione. {0} przeczyta Twoją odpowiedź w domu.', czKto(p.od)) : t('Załatwione: prośba od {0} schodzi z listy.', czKto(p.od)), { label: t('Cofnij'), act: () => czekaOddaj(p, odp.wersja, odpowiedz) }, 9000);
         return czytajCzeka(true);
       }
       CZ.bledy.set(p.id, status === 401 || status === 403 ? t('Załatwia właściciel: wejdź swoim linkiem albo odciskiem.') + (odp.blad ? ' (' + odp.blad + ')' : '')
@@ -21221,12 +21234,13 @@ function czekaOdpowiedzPop(m, p, anchor) {
   let close = null;
   const inp = h('textarea', { class: 'jk-in', rows: 3, maxlength: 2000, 'aria-label': t('Twoja odpowiedź'), placeholder: t('Twoja odpowiedź (zostanie przy prośbie, agent ją przeczyta)') });
   czSzkic('odp:' + p.id, inp);
-  const ok = () => { const w = inp.value.trim(); close(); czekaZalatw(m, p, anchor, w); };
-  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
-  close = showPopover(h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Odpowiedz i załatw') },
-    h('h3', { text: t('Odpowiedz i załatw') }), h('p', { class: 'uw-ctx', text: p.tresc }), inp,
-    h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Załatwione'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
-      h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' }))), anchor);
+  // Enter sends, as in the Conversation, and an empty box sends nothing; the one button used to say „Załatwione” (Fable's hand, 24 Dec)
+  const ok = () => { const w = inp.value.trim(); if (!w) { inp.focus(); return; } close(); czekaZalatw(m, p, anchor, w); };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
+  close = showPopover(h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Odpowiedz: {0}', p.tresc) },
+    h('h3', { text: t('Odpowiedz') }), h('p', { class: 'uw-ctx', text: p.tresc }), inp,
+    h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Wyślij odpowiedź'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
+      h('small', { class: 'uw-hint', text: t('{0} ją przeczyta, a prośba zejdzie z listy.', czKto(p.od)) + (phone ? '' : ' ' + t('Enter wysyła, Shift+Enter nowy wiersz.')) }))), anchor);
   inp.focus();
 }
 function czekaProsba(m, p, c, odlozona) {
@@ -21484,7 +21498,7 @@ function rzAutor(s) {
   return { imie, ja: false, rola, pelne: s.utworzyl };
 }
 const rzBarwa = (n) => { let x = 7; for (const c of String(n)) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
-const rzZnak = (n) => String(n).split(/[\s._-]+/).filter(Boolean).map(x => x[0]).join('').slice(0, 2).toUpperCase() || '?';
+const rzZnak = (n) => n === 'Opus czatu' ? 'Cz' : String(n).split(/[\s._-]+/).filter(Boolean).map(x => x[0]).join('').slice(0, 2).toUpperCase() || '?';
 function rzAwatar(a, size = 32) {
   const hue = rzBarwa(a.ja ? 'jozz' : a.imie);
   return h('span', { class: 'rz-av' + (a.ja ? ' ja' : ''), style: `--rz-h:${hue};width:${size}px;height:${size}px`, title: a.pelne, 'aria-hidden': 'true', text: rzZnak(a.imie) });
@@ -21500,6 +21514,10 @@ function rzNazwa(id) {
   if (g) return { co: 'narzędzie', nazwa: g.tytul, gosc: g };
   RZ.nazwy ??= rzJson(KEY_RZ_NAZWY, {});
   const z = RZ.nazwy[id];
+  if (z && z.rodzaj === 'brak') return { co: 'rzecz', nazwa: t('rzecz, której tu nie ma'), rodzaj: 'brak' };
+  if (z && z.rodzaj === 'ksztalt/1') return { co: 'zaplecze', nazwa: t('Zaplecze domu: {0}', z.tytul.replace(/\/\d+$/, '')), rodzaj: z.rodzaj }; // „slowo/1” in his list said nothing to him (Fable's hand, 24 Dec)
+  if (z && z.rodzaj === 'uczestnik/1') return { co: 'mieszkaniec', nazwa: wlZLoginu(z.tytul), rodzaj: z.rodzaj };
+  if (z && z.rodzaj === 'propozycja/1') return { co: 'propozycja', nazwa: t('Propozycja agenta'), rodzaj: z.rodzaj }; // its title is the kind it would lay down („obszar/1”)
   if (z) return { co: z.rodzaj === 'obszar/1' ? 'ogólne' : z.rodzaj === 'repo/1' ? 'projekt' : z.rodzaj === 'gosc/1' ? 'narzędzie' : 'rzecz', nazwa: z.rodzaj === 'obszar/1' ? t('Dom: {0}', z.tytul) : z.tytul, rodzaj: z.rodzaj };
   return null;
 }
@@ -21508,7 +21526,7 @@ function rzNazwa(id) {
    the list as „Gloopipelago”, the first of the five) */
 function rzNazwaWielu(d) {
   const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
-  const nazwy = d.map(id => { const n = rzNazwa(id); return n ? n.nazwa : t('rzecz {0}', id.slice(0, 6)); });
+  const nazwy = d.map(id => { const n = rzNazwa(id); return n ? n.nazwa : t('rzecz bez nazwy'); });
   const f = (D.families || []).find(x => { const r = REPOS.filter(y => y.family === x.id).map(y => ids[y.name]).filter(Boolean); return r.length > 1 && rzKlucz(r) === rzKlucz(d); });
   return f ? { co: 'rodzina', nazwa: f.name || f.id, nazwy } : { co: 'kilka rzeczy', nazwa: t('{0} i jeszcze {1}', nazwy[0], d.length - 1), nazwy };
 }
@@ -21519,10 +21537,11 @@ function rzDoczytajNazwy(ids) {
   const brak = ids.filter(id => !rzNazwa(id) && !RZ.pytane.has(id)).slice(0, Math.max(0, RZ_NAZWY_NA_RAZ - RZ.pytane.size));
   if (!brak.length || !hasMiejsce()) return;
   for (const id of brak) RZ.pytane.add(id);
-  Promise.all(brak.map(id => rzGet('/api/srodowisko/rzecz?id=' + encodeURIComponent(id)).then(({ d }) => {
+  Promise.all(brak.map(id => rzGet('/api/srodowisko/rzecz?id=' + encodeURIComponent(id)).then(({ status, d }) => {
     const r = d && (d.rzecz || d);
+    if (status === 404) RZ.nazwy[id] = { rodzaj: 'brak', tytul: '' }; // for this page only: it may come back, or be seen by him and not by a guest
     if (r && r.id === id) RZ.nazwy[id] = { rodzaj: String(r.rodzaj || ''), tytul: lstr(r.tytul || (r.cechy && (r.cechy.nazwa || r.cechy.imie || r.cechy.dla)) || id.slice(0, 8), 60) };
-  }).catch(() => {}))).then(() => { lsSet(KEY_RZ_NAZWY, JSON.stringify(RZ.nazwy)); rzRysuj(); });
+  }).catch(() => {}))).then(() => { lsSet(KEY_RZ_NAZWY, JSON.stringify(Object.fromEntries(Object.entries(RZ.nazwy).filter(([, z]) => z.rodzaj !== 'brak')))); rzRysuj(); });
 }
 /* <rozmowa-watki> (worker/rozmowa-watki.test.mjs runs this part by itself)
    Conversations out of words: one per thing (or per set of things); an answer goes where the word it answers is. A word
@@ -21820,13 +21839,27 @@ function renderRozmowa(box, c) {
       stan.raf2 = requestAnimationFrame(() => { stan.raf2 = 0; ustawDol(tok); });
     });
   };
+  /* Where he is reading is a word, not a number of pixels: older words come in above, a long one unfolds, and the same scrollTop shows something else (24 Dec: of
+     twelve links to a word two ended on it; the rest stood 60 000 px away, because forty words came first and three hundred a moment later).
+     kotwica: the first word in sight and how far it stands from the edge. cel: the word a link led to; it stays in sight until he moves the page himself */
+  const kotwicaZ = (tok) => { const g = tok.getBoundingClientRect().top; for (const el of tok.querySelectorAll('.rz-s[id]')) { const r = el.getBoundingClientRect(); if (r.bottom > g + 4) return { k: przew.ostKlucz, id: el.id, dy: r.top - g }; } return null; };
+  const przewinO = (tok, d) => { if (Math.abs(d) >= 1) { stan.programowy = true; tok.scrollTop += d; stan.programowy = false; } przew.scroll = tok.scrollTop; };
+  const naKotwice = (tok) => { const q = przew.kotwica, el = q && q.k === przew.ostKlucz && tok.clientHeight > 0 && tok.querySelector('#' + CSS.escape(q.id)); if (el) przewinO(tok, el.getBoundingClientRect().top - tok.getBoundingClientRect().top - q.dy); };
+  const celTrzyma = () => (przew.cel && Date.now() < przew.cel.do ? przew.cel : null);
+  const naCel = (tok) => {
+    const q = celTrzyma(), el = q && tok && tok.isConnected && tok.clientHeight > 0 && tok.querySelector('#rz-' + CSS.escape(q.id)); if (!el) return;
+    const r = el.getBoundingClientRect(), g = tok.getBoundingClientRect(); przewinO(tok, r.height > g.height - 48 ? r.top - g.top - 24 : r.top + r.height / 2 - g.top - g.height / 2); // a word taller than the window: from its beginning
+    if (Date.now() - q.od < 3000 && !el.classList.contains('blysk')) el.classList.add('blysk');
+    aktualizujGuzikDolu(tok);
+  };
+  const puscCel = () => { przew.cel = null; };
   const zachowajPozycje = () => {
-    anulujPrzewin();
+    anulujPrzewin(); puscCel();
     const t0 = watek.querySelector('.rz-tok');
     if (t0 && t0.clientHeight > 0) { przew.scroll = t0.scrollTop; przew.przyDole = false; }
   };
   guzikDolu.addEventListener('click', () => {
-    przew.przyDole = true; przew.nowe = 0;
+    puscCel(); przew.przyDole = true; przew.nowe = 0;
     const t0 = watek.querySelector('.rz-tok');
     if (t0) przewinNaDol(t0);
     aktualizujGuzikDolu(t0);
@@ -21834,17 +21867,18 @@ function renderRozmowa(box, c) {
   const roTok = new ResizeObserver(() => {
     const t0 = stan.tok;
     if (!t0 || !t0.isConnected) return;
-    if (przew.przyDole && !stan.blysk) przewinNaDol(t0);
+    if (celTrzyma()) naCel(t0);
+    else if (przew.przyDole && !stan.blysk) przewinNaDol(t0);
     else aktualizujGuzikDolu(t0);
   });
   const szkice = () => rzJson(KEY_RZ_SZKIC, {});
   const zapiszSzkic = (k, v) => { const s = szkice(); if (v) s[k] = v; else delete s[k]; lsSet(KEY_RZ_SZKIC, JSON.stringify(s)); };
   const przypiete = () => obj(c.win.st.przypiete);
   const ustaw = (patch) => { Object.assign(c.win.st, patch); c.save(); };
-  const otworz = (k) => { stan.dcNowe = null; RZ.cel = null; odp = null; stan.komunikat = null; stan.przewin = true; przew.przyDole = true; przew.nowe = 0; ustaw({ watek: k }); rysuj(); oznaczPrzeczytane(k); if (/^[0-9a-z]{26}$/.test(String(k || ''))) rzCzytajKanal(k); if (k !== DC_K) requestAnimationFrame(() => watek.querySelector('.rz-in')?.focus({ preventScroll: true })); };
+  const otworz = (k) => { if (!stan.blysk) puscCel(); stan.dcNowe = null; RZ.cel = null; odp = null; stan.komunikat = null; stan.przewin = true; przew.przyDole = true; przew.nowe = 0; ustaw({ watek: k }); rysuj(); oznaczPrzeczytane(k); if (/^[0-9a-z]{26}$/.test(String(k || ''))) rzCzytajKanal(k); if (k !== DC_K) requestAnimationFrame(() => watek.querySelector('.rz-in')?.focus({ preventScroll: true })); };
   const widacRozmowe = () => root.offsetWidth > 0 && !document.hidden; // a window behind another tab, or a browser he is not looking at, reads nothing for him
   const oznaczPrzeczytane = (k) => { if (k === DC_K) return; const w = rzWatki().find(x => x.k === k); if (!w || !w.ost) return; const p = rzJson(KEY_RZ_WIDZ, {}); if ((p[k] || '') < w.ost.utworzono) { p[k] = w.ost.utworzono; lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); czytaneWymien(); } };
-  const nazwaW = (w) => (w.nazwa ? w.nazwa.nazwa : t('rzecz {0}', w.k.slice(0, 6)));
+  const nazwaW = (w) => (w.nazwa ? w.nazwa.nazwa : t('rzecz bez nazwy'));
   const doRzeczy = (w) => {
     const n = w.nazwa;
     if (n && n.repo) return () => { c.select(n.repo); if (typeof pokazRzecz === 'function') pokazRzecz(n.repo); };
@@ -22085,7 +22119,7 @@ function renderRozmowa(box, c) {
     const na = s.cechy.odpowiada_na ? RZ.slowa.get(s.cechy.odpowiada_na) : null;
     const el = h('div', { class: 'rz-s' + (dlugie ? ' zw' : ''), id: 'rz-' + s.id, 'data-id': s.id });
     if (na && poprzednie !== na.id) el.append(h('button', { class: 'rz-q', type: 'button', title: t('Pokaż słowo, na które to odpowiada'), text: '↪ ' + rzAutor(na).imie + ': ' + String(na.cechy.tresc).replace(/\s+/g, ' ').slice(0, 160),
-      onclick: () => { const cel = watek.querySelector('#rz-' + na.id); if (cel) { anulujPrzewin(); przew.przyDole = false; cel.scrollIntoView({ block: 'center', behavior: 'smooth' }); cel.classList.remove('blysk'); void cel.offsetWidth; cel.classList.add('blysk'); } } }));
+      onclick: () => { const cel = watek.querySelector('#rz-' + na.id); if (cel) { anulujPrzewin(); puscCel(); przew.przyDole = false; cel.scrollIntoView({ block: 'center', behavior: 'smooth' }); cel.classList.remove('blysk'); void cel.offsetWidth; cel.classList.add('blysk'); } } }));
     el.append(h('div', { class: 'rz-tx' }, rzTresc(s.cechy.tresc)));
     const kogo = w.doCiebie && arr(s.cechy.wola).every(wlCzyWlasciciel) ? null : wlPozaTrescia(s); // 55f-wolanie.js
     if (kogo) el.append(kogo);
@@ -22130,7 +22164,7 @@ function renderRozmowa(box, c) {
         det.append(h('summary', { text: '📌 ' + t('Przypięte ({0})', przypSlowa.length) }),
           h('div', { class: 'rz-przyp-lista' }, ...przypSlowa.map(ps => h('div', { class: 'rz-przyp-poz' },
             h('button', { class: 'rz-przyp-skok', type: 'button', text: rzAutor(ps).imie + ': ' + String(ps.cechy.tresc || '').replace(/\s+/g, ' ').trim().slice(0, 140),
-              onclick: () => { const cel = watek.querySelector('#rz-' + CSS.escape(ps.id)); if (cel) { anulujPrzewin(); przew.przyDole = false; cel.scrollIntoView({ block: 'center', behavior: 'smooth' }); cel.classList.remove('blysk'); void cel.offsetWidth; cel.classList.add('blysk'); } else jtoast(String(ps.cechy.tresc || '').slice(0, 220)); } }),
+              onclick: () => { const cel = watek.querySelector('#rz-' + CSS.escape(ps.id)); if (cel) { anulujPrzewin(); puscCel(); przew.przyDole = false; cel.scrollIntoView({ block: 'center', behavior: 'smooth' }); cel.classList.remove('blysk'); void cel.offsetWidth; cel.classList.add('blysk'); } else jtoast(String(ps.cechy.tresc || '').slice(0, 220)); } }),
             miejsceJa ? h('button', { class: 'rz-przyp-odp', type: 'button', text: t('Odepnij'), onclick: () => kanalPrzypnij(w.kanal, ps.id) }) : null))));
         tok.append(det);
       }
@@ -22194,16 +22228,19 @@ function renderRozmowa(box, c) {
     roTok.observe(tok);
     tok.addEventListener('scroll', () => {
       if (stan.programowy || tok !== stan.tok || !tok.isConnected) return;
+      if (celTrzyma()) { przew.scroll = tok.scrollTop; aktualizujGuzikDolu(tok); return; } // our own move to the word: the end of the talk under it does not pull
       rzPoScrollu(przew, { top: tok.scrollTop, height: tok.scrollHeight, clientHeight: tok.clientHeight, czekaNaKlatke: !!(stan.raf1 || stan.raf2) });
       aktualizujGuzikDolu(tok);
     }, { passive: true });
-    tok.addEventListener('load', () => { if (tok === stan.tok && przew.przyDole && !stan.blysk) przewinNaDol(tok); }, true);
+    tok.addEventListener('load', () => { if (tok !== stan.tok) return; if (celTrzyma()) naCel(tok); else if (przew.przyDole && !stan.blysk) przewinNaDol(tok); }, true);
+    for (const z of ['wheel', 'touchmove', 'pointerdown', 'keydown']) tok.addEventListener(z, puscCel, { passive: true }); // his hand on the talk: from now on he leads
     if (naDol) przewinNaDol(tok);
     else {
       anulujPrzewin();
       stan.programowy = true;
       tok.scrollTop = przew.scroll;
       stan.programowy = false;
+      if (celTrzyma()) naCel(tok); else naKotwice(tok);
       aktualizujGuzikDolu(tok);
     }
   }
@@ -22291,7 +22328,7 @@ function renderRozmowa(box, c) {
     const bylFokus = !!(a && root.contains(a) && a.classList.contains('rz-in')), podReka = bylFokus && !stan.wymus;
     stan.wymus = false;
     const tok = watek.querySelector('.rz-tok');
-    if (tok && tok.clientHeight > 0 && !przew.przyDole) przew.scroll = tok.scrollTop;
+    if (tok && tok.clientHeight > 0 && !przew.przyDole) { przew.scroll = tok.scrollTop; przew.kotwica = kotwicaZ(tok); }
     if (jeden) { const z = jeden(), kk = rzKlucz(z.dotyczy); if (z.dotyczy.length && !RZ.puste.has(kk)) RZ.puste.set(kk, { k: kk, dotyczy: z.dotyczy }); stan.domyslny = z.dotyczy.length ? kk : null; }
     const watki = jeden ? rzWatki() : zDoCiebie(rzWatki()); // „Do Ciebie” stands first (55i-do-ciebie.js)
     rzDoczytajNazwy([...new Set(watki.flatMap(w => w.dotyczy))]);
@@ -22304,7 +22341,8 @@ function renderRozmowa(box, c) {
     const k = c.win.st.watek && watki.some(w => w.k === c.win.st.watek) ? c.win.st.watek : naj ? naj.k : null;
     // a thread seen for the first time in this window (also after a reload, when the words arrive) opens at its end
     const ileTeraz = k ? watki.find(w => w.k === k).slowa.length : 0, zostaw = podReka && przew.ostKlucz === k;
-    const naDol = rzPoRysujKrok(przew, { k, ile: ileTeraz, blysk: !!stan.blysk, wymusDol: stan.przewin });
+    if (stan.blysk) { rozwiniete.add(stan.blysk); przew.cel = { id: stan.blysk, od: Date.now(), do: Date.now() + 12000 }; stan.blysk = null; } else if (stan.przewin) puscCel(); // he sent a word, or opened another talk: to its end
+    const naDol = rzPoRysujKrok(przew, { k, ile: ileTeraz, blysk: !!celTrzyma(), wymusDol: stan.przewin });
     root.classList.toggle('otwarty', !!k);
     if (!jeden) rysujListe(watki, k);
     if (k && /^[0-9a-z]{26}$/.test(k) && !RZ.strony.has(k)) rzCzytajKanal(k);
@@ -22314,7 +22352,7 @@ function renderRozmowa(box, c) {
     if (k === DC_K && widacRozmowe()) dcPrzeczytane(watki.find(w => w.k === k));
     // words to him open at the first he has not read, not at the last
     if (stan.doNowych && stan.tok) { stan.doNowych = false; const od = stan.tok.querySelector('.rz-nowe-od'); if (od && stan.tok.scrollHeight - od.offsetTop > stan.tok.clientHeight * 0.6) { anulujPrzewin(); przew.przyDole = false; stan.tok.scrollTop = przew.scroll = Math.max(0, od.offsetTop - stan.tok.offsetTop - 6); aktualizujGuzikDolu(stan.tok); } }
-    if (stan.blysk) { const b = stan.blysk; stan.blysk = null; requestAnimationFrame(() => { const el = watek.querySelector('#rz-' + CSS.escape(b)); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('blysk'); } }); }
+    if (celTrzyma()) requestAnimationFrame(() => naCel(stan.tok));
     if (bylFokus && !zostaw) { const ta = watek.querySelector('.rz-in'); if (ta) { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); } }
   }
   const rysujZDomu = () => { if (c.win.st.watek && c.win.st.watek !== DC_K && widacRozmowe()) oznaczPrzeczytane(c.win.st.watek); rysuj(); };
@@ -22728,7 +22766,9 @@ const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Krzemi
 /* the words of a name without Polish signs, the house's „agent-” and its numbers: agent-muse-2 is Muse */
 const wlCzlony = (x) => String(x || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(c => c && c !== 'agent' && !/^\d+$/.test(c));
 /* the name a login of the house is called by: a known line (agent-gemini-neon-rodzynek is Neon), else the login said like a name */
+const WL_ZWANI = { 'agent-claude': 'Opus czatu' }; // came in under the name of the program, is called by another: the house knows it too (worker/srodowisko-http.mjs, ZWANI)
 function wlZLoginu(login) {
+  if (typeof login === 'string' && Object.hasOwn(WL_ZWANI, login)) return WL_ZWANI[login];
   const u = wlCzlony(login);
   return WL_STALI.find(n => n !== 'Wszyscy' && wlCzlony(n).every(c => u.includes(c)))
     || String(login || '').replace(/^agent-/, '').replace(/-\d+$/, '').replace(/^./, c => c.toUpperCase());
@@ -22753,13 +22793,14 @@ const wlCzyWlasciciel = (im) => {
 };
 /* the residents one can call: the fixed lines first, then every agent the house knows (uczestnik/1) under the name one
    says, no automats, no repeats. Pass { zWlascicielem: true } where calling the owner (@Jozz) also belongs (Rozmowa, Uwaga). */
-function wlImiona({ zWlascicielem = false } = {}) {
+function wlImiona({ zWlascicielem = false, podpowiedz = false } = {}) {
   const out = [...WL_STALI], low = new Set(out.map(s => s.toLowerCase()));
   if (typeof RZ !== 'undefined' && RZ.ucz) for (const [login, rola] of RZ.ucz) {
     const imie = rola === 'agent' && login ? wlZLoginu(login) : '';
     if (!imie || low.has(imie.toLowerCase())) continue;
     low.add(imie.toLowerCase()); out.push(imie);
   }
+  if (!podpowiedz) for (const login of Object.keys(WL_ZWANI)) { const im = login.replace(/^agent-/, '').replace(/^./, c => c.toUpperCase()); if (!low.has(im.toLowerCase())) { low.add(im.toLowerCase()); out.push(im); } } // the name under which he stood here until 24 Dec is still a call („@Claude” in older words), only no longer suggested
   if (zWlascicielem) {
     const w = wlWlasciciel();
     if (w && !low.has(w.toLowerCase())) { low.add(w.toLowerCase()); out.push(w); }
@@ -23002,7 +23043,7 @@ function wlPole(ta) {
   let lista = null, wyb = 0, pasujace = [], start = -1, wake = false;
   const zamknij = () => { if (lista) lista.remove(); lista = null; start = -1; };
   const szukaj = () => {
-    const p = wlPodpowiedz(ta.value.slice(0, ta.selectionStart), wlImiona({ zWlascicielem: true }), wlSluchaja);
+    const p = wlPodpowiedz(ta.value.slice(0, ta.selectionStart), wlImiona({ zWlascicielem: true, podpowiedz: true }), wlSluchaja);
     if (!p) return zamknij();
     if (typeof rzUczestnicy === 'function') rzUczestnicy(); // once per page: the residents, also before „Rozmowa” was ever open
     if (p.wake !== wake) wyb = 0;
@@ -23315,11 +23356,25 @@ function slowaDoCiebie(watki) {
     for (const s of w.slowa) {
       const a = rzAutor(s), wola = arr(s.cechy.wola), na = s.cechy.odpowiada_na;
       if (a.ja) { mowil = true; continue; }
-      if (wola.length ? wola.some(wlCzyWlasciciel) : moje.has(na) || (mowil && !na && !w.wszyscy)) out.push({ s, a, w, k: w.k, nowe: !w.cicho && s.utworzono > od });
+      if (dcDoNiego({ tresc: s.cechy.tresc, autor: a.imie, wola: wola.length > 0, wolaJego: wola.some(wlCzyWlasciciel), odpowiada: moje.has(na), mowil: mowil && !na && !w.wszyscy })) out.push({ s, a, w, k: w.k, nowe: !w.cicho && s.utworzono > od });
     }
   }
   return out.sort((x, y) => (x.s.utworzono < y.s.utworzono ? -1 : 1));
 }
+/* <do-ciebie-regula> (worker/do-ciebie.test.mjs runs this part by itself)
+   What the first sentence says about whom a word is for. Not to him: the sentence of a new version (it stands in „Co nowego”, 57d-co-nowego.js) and a word that names
+   the agent it is for („Druga linia Muse dla Opusa czatu…” lay among the words to him). The author's own name at the start is a signature, not an address.
+   An answer to his word that calls agents along the way („Odebrałem Twoją uwagę… @Muse…”) is still to him: until 24 Dec four of six such answers were missing here */
+const DC_IMIONA = '(?:Opus(?:a|ie|em|owi)? (?:Code|czatu?)|Claude|Fable|Neon(?:a|ie|owi)?|Muse|Krzemie[nń]\\p{L}*|Astr[aoyę]|Carbon\\p{L}*)';
+const DC_DLA = new RegExp('(?:^|\\s)(?:dla|do)\\s+@?' + DC_IMIONA + '(?!\\p{L})', 'iu'), DC_WOLA = new RegExp('^(@?)(' + DC_IMIONA + ')(?!\\p{L})(\\s*[,:—–-])?', 'iu'), DC_JOZZ = /^@?Jozz|\s(?:dla|do)\s+Jozz/iu;
+function dcNieDoNiego(tresc, autor) {
+  const s = String(tresc || '').trim(); if (/^Nowa wersja: /.test(s)) return true;
+  const zdanie = s.slice(0, 160).split(/[\n.!?]/)[0]; if (DC_JOZZ.test(zdanie)) return false;
+  const m = DC_WOLA.exec(zdanie); return DC_DLA.test(zdanie) || !!m && (!!m[1] || !!m[3] && m[2].toLowerCase() !== String(autor || '').toLowerCase());
+}
+/* `odpowiada`: it answers his word; `mowil`: he has spoken in this conversation and the word stands there on its own */
+const dcDoNiego = ({ tresc, autor, wola, wolaJego, odpowiada, mowil }) => wolaJego || (odpowiada ? !wola || !dcNieDoNiego(tresc, autor) : !wola && mowil && !dcNieDoNiego(tresc, autor));
+/* </do-ciebie-regula> */
 const doCiebie = () => slowaDoCiebie().filter(x => x.nowe);
 /* „Do Ciebie”, the first row of the conversations (24 Dec 2026). He had 37 new words and had to pick his own out of our talk about tests and numbers. It is not a
    conversation of the house but a view of all of them: the words to him, his own answers under them, each with the way to where it was said. An answer goes there;
@@ -25926,6 +25981,7 @@ ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'skocz', kiedy: '2026-12-24T16:50:00+01:00', kto: 'Opus czatu', co: 'Ctrl+K: skocz do czegokolwiek', zdanie: 'Kilka liter i Enter: projekt, gra, praca, narzędzie, rozmowa albo okno. Działa z każdego miejsca, także z wnętrza narzędzia. Na telefonie stoi w menu pod nazwą Jaskini.', link: '#skocz', obraz: 'skocz', film: 1 },
   { id: 'co-nowego', kiedy: '2026-12-24T15:20:00+01:00', kto: 'Opus czatu', co: 'Co nowego', zdanie: 'To okno. Każda nowa rzecz staje tu sama, z obrazem: klik bierze ją do ręki, a chorągiewka zostawia nam słowo o niej. Liczba nowych stoi u góry, obok nazwy Jaskini.', link: '#co-nowego', obraz: 'co-nowego', film: 1 },
   { id: 'do-ciebie', moje: 1, kiedy: '2026-12-24T13:59:00+01:00', kto: 'Opus czatu', co: 'Rozmowa: „Do Ciebie”', zdanie: 'Zaczyna się od słów do Ciebie, ze wszystkich rozmów naraz. Nasze gadanie między sobą już ich nie zasłania, a przeczytane na komputerze jest przeczytane na telefonie.', link: '#rozmowa', obraz: 'do-ciebie' },
   { id: 'start-kafle', kiedy: '2026-12-24T13:22:00+01:00', kto: 'Opus czatu', co: 'Start układasz sam', zdanie: 'Trzy kropki na pasku okna, „Co stoi na kaflach”: dokładasz projekty, prace i gry. Kafel niesiony na nazwę rodziny przechodzi do niej, a „Nowa rodzina” robi własną.', link: '#start', obraz: 'start-kafle', film: 1 },
@@ -26316,6 +26372,7 @@ function route(hash, inner) {
   }
   if (k === 'gra' && v) { logEv(t('adres: {0}', '#' + h0)); const tak = graZAdresu(v); if (!v.includes('+')) goscNaCalePole(); return tak; }
   if (k === 'pulpit' && v) { logEv(t('adres: {0}', '#' + h0)); pulpitZAdresu(v).catch(err => console.error(err)); return true; }
+  if (k === 'skocz' && !v) { setTimeout(skoczDo, 0); return true; } // after the click that brought him: that click would close the list
   if (k === 'm' && v) { showMaterial(v); logEv(t('adres: {0}', '#' + h0)); return true; }
   // a tab by the name he sees on it (24 Dec: #granie and #przeglad led nowhere and said nothing); closed, it comes back. The wall and the
   // statistics are also windows: without their tab, and for a link inside a window, it is that window
@@ -26408,6 +26465,8 @@ function routeStart() {
   const h0 = location.hash, v = readHash(h0);
   if (!v) return;
   if (/^repo~/i.test(v) && v.slice(5).toLowerCase() === String(store.sel || '').toLowerCase()) return;
+  // the same project under its address of a thing (/rzecz/…): written by this page too, so a reload puts nothing on the screen; the card he had just put to sleep at the edge came back by it (Fable's hand, 24 Dec)
+  if (/^rzecz~/i.test(v)) { const a = ADR.czytajOgon(v.slice(6)), n = a && !a.wersja && !a.miejsce.length ? repoPoId(a.id) : null; let stal = null; try { stal = sessionStorage.getItem(KEY_PASEK); } catch { /* a page without a session: a link */ } if (n && n === store.sel && stal === kluczAdresu(v)) { setTimeout(pasekAdresu, 0); return; } }
   zLinku = /^(gra|rzecz)~/i.test(v) && przyszedlZLinku(v); // he came to one thing; what that changes for a guest: 50-shell.js
   setTimeout(() => zAdresu(h0, true), 0);
 }
@@ -27186,6 +27245,31 @@ document.head.append(h('style', { id: 'rz1-styl', text: `
 .rz1-c{display:grid;grid-template-columns:minmax(90px,max-content) minmax(0,1fr);gap:4px 14px;margin:12px 0 0}.rz1-c dt{color:var(--ink-3)}.rz1-c dd{margin:0;overflow-wrap:anywhere}.rz1-c pre{white-space:pre-wrap;font-size:12px;max-height:320px;overflow:auto;background:var(--ground-2);padding:8px;border-radius:6px}
 .rz1-l{display:flex;flex-wrap:wrap;gap:6px}.rz1-w{all:unset;cursor:pointer;font-size:12.5px;padding:2px 8px;border-radius:5px;background:var(--plate);color:var(--ink-2)}.rz1-w:hover{background:var(--plate-2)}.rz1-w.on{outline:1px solid var(--hand);color:var(--ink)}.rz1-w:focus-visible{outline:2px solid var(--hand)}
 .rz1-a{margin-top:22px;font-size:12px}.rz1-a a{color:var(--ink-3)}` }));
+
+/* ---------- „Skocz do…”, Ctrl+K (24 Dec 2026, Opus czatu) ----------
+   The old Jaskinia had it and agents sent him to it by name („Ctrl+K, wpisujesz «studio», klikasz”, Nov); in the new one the keys did nothing (Fable's hand, 24 Dec).
+   One list over everything that has a name here: his tabs, games, works, tools, projects, conversations, windows. A few letters, Enter. Each line does what the same
+   thing does where it stands: a game goes through „Zagraj” (B.playA), a work, a tool and a project the way their links go (59a-linki.js, RZECZ_OTWIERA) */
+const SK_ILE = 60; // of one kind: the list stays a list
+function skoczPozycje() {
+  const l = [], zw = { miejsce: [], wersja: null }, dodaj = (glowa, ile) => { if (ile.length) l.push({ head: glowa }, ...ile.slice(0, SK_ILE)); };
+  const otw = (rodzaj, r) => () => Promise.resolve(RZECZ_OTWIERA[rodzaj](r, { id: r.id, ...zw })).then(id => id || (r.id && oknoRzeczy({ id: r.id, ...zw }))).catch(err => console.error(err));
+  dodaj(t('Zakładki'), store.spaces.filter(s => s.id !== store.cur).map(s => ({ label: spaceName(s), desc: t('zakładka'), icon: PRESET_ICON[s.preset] || 't_karta', act: () => setSpace(s.id) })));
+  const poCzasie = [...REPOS].sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)), rodz = Object.fromEntries((D.families || []).map(f => [f.id, f.name]));
+  dodaj(t('Gry'), poCzasie.filter(r => r.pages && r.life !== 'zakończone').map(r => ({ label: r.short || r.name, desc: t('zagraj'), icon: 'play', act: () => B.playA(r, {}, r.short).click() })));
+  if (hasMiejsce()) {
+    dodaj(t('Prace'), praceLista().map(p => { const g = guestNow(p.gosc); return { label: p.nazwa, desc: g ? t('praca w: {0}', g.tytul) : t('praca'), icon: 't_nowe', act: otw('siedlisko', { id: p.id, tytul: p.nazwa }) }; }));
+    dodaj(t('Narzędzia'), arr(guests.list).filter(g => g.id && g.tytul).map(g => ({ label: g.tytul, desc: t('narzędzie'), icon: 't_warsztat', act: otw('gosc', { id: g.id, tytul: g.tytul }) })));
+  }
+  dodaj(t('Projekty'), poCzasie.map(r => ({ label: r.short || r.name, desc: rodz[r.family] ? t('projekt') + ' · ' + rodz[r.family] : t('projekt'), icon: 't_karta', act: () => { select(r.name, 'win'); openWinOfType('karta', { free: true, w: 0.5, h: 0.8 }); } })));
+  if (miejsceJa === true && RZ.kanaly) dodaj(t('Rozmowy'), [...RZ.kanaly.values()].map(k => ({ label: '#' + k.nazwa, desc: t('kanał'), icon: 't_rozmowa', act: otw('kanal', { ...k, cechy: k }) })));
+  dodaj(t('Okna'), Object.values(TYPES).filter(x => x.group && (x.group !== 'tworz' || hasMiejsce())).map(x => ({ label: t(x.name), desc: t(x.desc), icon: x.glyph, act: () => openWinOfType(x.key, { w: 0.6, h: 0.8 }) })));
+  return l.map(x => (x.icon && !ICONS[x.icon] ? { ...x, icon: null } : x));
+}
+function skoczDo() {
+  openMenu(root.querySelector('.jk-brand') || root, skoczPozycje(), phone ? null : { x: 8, y: Math.min(80, Math.round(innerHeight * 0.09)) }, 'types skocz', { szukaj: t('Skocz do: projekt, gra, praca, narzędzie, okno…') });
+  if (hasMiejsce() && !PRACE.lista) Promise.all([readGuests(), praceCzytaj()]).catch(() => {}); // the first time the works may not be here yet; they are the next time he presses it
+}
 
 boot();
 

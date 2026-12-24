@@ -57,7 +57,7 @@ test('KG5. style o zerowej szczegółowości, bez sieci; skrypt tylko dla look o
   for (const typ of [/parent\.postMessage\(\{jaskinia:1,type:"dotyk"\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"flag"\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"skrot",co:c\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"portret",blob:b\|\|null\},"\*"\)/]) assert.match(js, typ);
   assert.match(js, /e\.source!==parent/);
   assert.match(js, /d\.type!=="look"/);
-  assert.ok(WSTAWKA_KLOCKOW.length < 5000, 'wstawka ma zostać mała: ' + WSTAWKA_KLOCKOW.length);
+  assert.ok(WSTAWKA_KLOCKOW.length < 5200, 'wstawka ma zostać mała: ' + WSTAWKA_KLOCKOW.length);
 });
 
 
@@ -307,6 +307,13 @@ test('KG11. Ctrl+Spacja i wolny Esc wracają do okna; zwykła spacja i Esc wzię
   r.klawisz({ key: 'Escape', code: 'Escape', defaultPrevented: true });
   r.klawisz({ key: ' ', code: 'Space', ctrlKey: true, repeat: true });
   assert.deepEqual(r.wyslane.map((d) => [d.type, d.co]), [['skrot', 'calosc'], ['skrot', 'wroc']]);
+});
+test('KG11b. Ctrl+K z narzędzia otwiera „Skocz do…” strony; samo „k” i Ctrl+K, które narzędzie wzięło, zostają w nim', () => {
+  const r = ramka();
+  assert.equal(r.klawisz({ key: 'k', code: 'KeyK' }).zatrzymany, false);
+  assert.equal(r.klawisz({ key: 'k', code: 'KeyK', ctrlKey: true, defaultPrevented: true }).zatrzymany, false);
+  assert.equal(r.klawisz({ key: 'K', code: 'KeyK', ctrlKey: true }).zatrzymany, true);
+  assert.deepEqual(r.wyslane.map((d) => [d.type, d.co]), [['skrot', 'skocz']]);
 });
 
 test('KG12. obraz idzie tylko na prośbę rodzica: własny z jkPortret, inaczej największe płótno, a puste płótno mówi „nie ma”', async () => {

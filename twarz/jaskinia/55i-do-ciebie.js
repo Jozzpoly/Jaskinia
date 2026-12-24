@@ -18,11 +18,25 @@ function slowaDoCiebie(watki) {
     for (const s of w.slowa) {
       const a = rzAutor(s), wola = arr(s.cechy.wola), na = s.cechy.odpowiada_na;
       if (a.ja) { mowil = true; continue; }
-      if (wola.length ? wola.some(wlCzyWlasciciel) : moje.has(na) || (mowil && !na && !w.wszyscy)) out.push({ s, a, w, k: w.k, nowe: !w.cicho && s.utworzono > od });
+      if (dcDoNiego({ tresc: s.cechy.tresc, autor: a.imie, wola: wola.length > 0, wolaJego: wola.some(wlCzyWlasciciel), odpowiada: moje.has(na), mowil: mowil && !na && !w.wszyscy })) out.push({ s, a, w, k: w.k, nowe: !w.cicho && s.utworzono > od });
     }
   }
   return out.sort((x, y) => (x.s.utworzono < y.s.utworzono ? -1 : 1));
 }
+/* <do-ciebie-regula> (worker/do-ciebie.test.mjs runs this part by itself)
+   What the first sentence says about whom a word is for. Not to him: the sentence of a new version (it stands in „Co nowego”, 57d-co-nowego.js) and a word that names
+   the agent it is for („Druga linia Muse dla Opusa czatu…” lay among the words to him). The author's own name at the start is a signature, not an address.
+   An answer to his word that calls agents along the way („Odebrałem Twoją uwagę… @Muse…”) is still to him: until 24 Dec four of six such answers were missing here */
+const DC_IMIONA = '(?:Opus(?:a|ie|em|owi)? (?:Code|czatu?)|Claude|Fable|Neon(?:a|ie|owi)?|Muse|Krzemie[nń]\\p{L}*|Astr[aoyę]|Carbon\\p{L}*)';
+const DC_DLA = new RegExp('(?:^|\\s)(?:dla|do)\\s+@?' + DC_IMIONA + '(?!\\p{L})', 'iu'), DC_WOLA = new RegExp('^(@?)(' + DC_IMIONA + ')(?!\\p{L})(\\s*[,:—–-])?', 'iu'), DC_JOZZ = /^@?Jozz|\s(?:dla|do)\s+Jozz/iu;
+function dcNieDoNiego(tresc, autor) {
+  const s = String(tresc || '').trim(); if (/^Nowa wersja: /.test(s)) return true;
+  const zdanie = s.slice(0, 160).split(/[\n.!?]/)[0]; if (DC_JOZZ.test(zdanie)) return false;
+  const m = DC_WOLA.exec(zdanie); return DC_DLA.test(zdanie) || !!m && (!!m[1] || !!m[3] && m[2].toLowerCase() !== String(autor || '').toLowerCase());
+}
+/* `odpowiada`: it answers his word; `mowil`: he has spoken in this conversation and the word stands there on its own */
+const dcDoNiego = ({ tresc, autor, wola, wolaJego, odpowiada, mowil }) => wolaJego || (odpowiada ? !wola || !dcNieDoNiego(tresc, autor) : !wola && mowil && !dcNieDoNiego(tresc, autor));
+/* </do-ciebie-regula> */
 const doCiebie = () => slowaDoCiebie().filter(x => x.nowe);
 /* „Do Ciebie”, the first row of the conversations (24 Dec 2026). He had 37 new words and had to pick his own out of our talk about tests and numbers. It is not a
    conversation of the house but a view of all of them: the words to him, his own answers under them, each with the way to where it was said. An answer goes there;

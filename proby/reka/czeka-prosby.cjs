@@ -57,7 +57,7 @@ async function kontekst(b, wlasciciel, opcje) {
       czwarta: w.querySelectorAll('li.cz-prosba')[3] ? !!w.querySelectorAll('li.cz-prosba')[3].querySelector('a.cz-otworz') : null };
   });
   ok('okno: sekcja „Prośby do Ciebie” na górze, cztery prośby', /Prośby do Ciebie/.test(w0.naglowek) && w0.prosb === 4, JSON.stringify(w0.naglowek));
-  ok('prośba mówi, kto prosi (imieniem z Rozmowy, nie loginem), czemu Ty, co jeśli nic i jak', /prosi Claude\b/.test(w0.tekst) && !/agent-claude/.test(w0.tekst) && /Czemu Ty:\s*To Twoje oko/.test(w0.tekst) && /Jeśli nic:\s*Nic się nie buduje/.test(w0.tekst) && /Jak:\s*Otwórz i chwyć/.test(w0.tekst), w0.tekst.slice(0, 260));
+  ok('prośba mówi, kto prosi (imieniem z Rozmowy, nie loginem), czemu Ty, co jeśli nic i jak', /prosi Opus czatu\b/.test(w0.tekst) && !/agent-claude/.test(w0.tekst) && /Czemu Ty:\s*To Twoje oko/.test(w0.tekst) && /Jeśli nic:\s*Nic się nie buduje/.test(w0.tekst) && /Jak:\s*Otwórz i chwyć/.test(w0.tekst), w0.tekst.slice(0, 260));
   ok('„Otwórz” prowadzi pod adres prośby, w nowej karcie (Twój układ zostaje)', !!w0.otworz && /\/szkice\/jedno-miejsce\/$/.test(w0.otworz) && w0.nowa === '_blank', JSON.stringify([w0.otworz, w0.nowa]));
   ok('adres spoza domu (javascript:) nie staje się odnośnikiem; w oknie nie ma „null”', w0.drugaOtworz === false && !w0.null);
   ok('jego GitHub: guzik mówi, dokąd prowadzi („Otwórz · github.com”); obca strona udająca Jaskinię nie dostaje guzika', w0.trzecia === 'Otwórz · github.com' && w0.czwarta === false, JSON.stringify([w0.trzecia, w0.czwarta]));
@@ -67,7 +67,7 @@ async function kontekst(b, wlasciciel, opcje) {
   ok('„Załatwione”: łatka na tej samej rzeczy, z jej wersją, niesie tylko stan zalatwiona (reszta cech zostaje w domu)', !!z && z.co === 'poloz' && z.rzecz === ID(1) && z.wersja === 9200 && z.rodzaj === 'prosba/1' && !('cechy' in z) && !('obszar' in z) && JSON.stringify(z.zmiany) === '{"stan":"zalatwiona"}', JSON.stringify(z && { co: z.co, rzecz: z.rzecz, wersja: z.wersja, zmiany: z.zmiany, cechy: z.cechy }));
   // Odpowiedz na drugiej
   await okno().locator('li.cz-prosba').nth(1).locator('.cz-acts .btn').filter({ hasText: 'Odpowiedz' }).click(); await p.waitForTimeout(300);
-  await p.locator('.jk-uwaga textarea').fill('Nie, zostawcie to.'); await p.locator('.jk-uwaga .btn').filter({ hasText: 'Załatwione' }).click(); await p.waitForTimeout(700);
+  await p.locator('.jk-uwaga textarea').fill('Nie, zostawcie to.'); await p.locator('.jk-uwaga textarea').press('Enter'); await p.waitForTimeout(700);
   const o = posty[1];
   ok('„Odpowiedz”: ta sama łatka z jego odpowiedzią przy prośbie', !!o && o.rzecz === ID(2) && o.zmiany && o.zmiany.stan === 'zalatwiona' && o.zmiany.odpowiedz === 'Nie, zostawcie to.', JSON.stringify(o && o.zmiany));
   // Nie teraz: zdejmuje z paska (spis dalej oddaje obie, bo dom jest udawany)
