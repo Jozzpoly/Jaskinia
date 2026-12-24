@@ -1201,6 +1201,8 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .win.zoomed .wzv { color: var(--hand); }
 .wback { display: none; align-items: center; gap: 6px; border: 1px solid var(--hand); background: color-mix(in srgb, var(--hand) 14%, transparent); color: var(--ink); border-radius: 999px; padding: 3px 11px 3px 8px; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; white-space: nowrap; flex: none; }
 .win.maxed .wback { display: inline-flex; }
+.win.maxed .wback[hidden] { display: none; }
+.wback.wgry { text-decoration: none; border-color: var(--rule-2); background: none; }
 .wbody { flex: 1; min-height: 0; overflow: auto; position: relative; }
 .win.fill .wbody { overflow: hidden; }
 .win.fill.zoomed[data-type="mapa"] .wbody { overflow: auto; }

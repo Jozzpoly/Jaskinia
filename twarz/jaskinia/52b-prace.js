@@ -274,7 +274,7 @@ function koniecOgladania(id, klawisz = false) {
     const b = RT.get(id)?.el.querySelector('.pr-oglad .btn.hot'); if (b) { b.focus(); b.classList.remove('blysk'); void b.offsetWidth; b.classList.add('blysk'); }
     return;
   }
-  const zmienil = !!(e && e.pracaZmieniona), f = L.floats.find(x => x.id === id);
+  const zmienil = !!(e && e.pracaZmieniona), f = L.floats.find(x => x.id === id); wszedlGlebiej();
   L.floats = L.floats.filter(x => x.id !== id); delete L.wins[id];
   const z = o.z && L.wins[o.z] ? o.z : null;
   L.lens = false; L.max = z && o.max ? z : null; L.focus = z;
@@ -341,15 +341,15 @@ function pracaOgladEl(e) {
   const box = h('span', { class: 'pr-oglad', hidden: true });
   return { el: box, rysuj: () => {
     const w = L.wins[e.id], o = w && w.st.oglad;
-    const zy = e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, zywo = !!(o && zy && zy.l && !zy.moge && miejsceJa !== true), k = zywo ? 'zywo' : 'wersja'; // a guest on a living scene watches it as it goes; to build he takes a copy of his own
+    const zy = e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, zywo = !!(o && zy && zy.l && !zy.moge && miejsceJa !== true), k = (zywo ? 'zywo' : 'wersja') + (goscZLinku() ? '-link' : ''); // a guest on a living scene watches it as it goes; to build he takes a copy of his own
     box.hidden = !o;
     if (!o || (box.childElementCount && box.dataset.k === k)) return;
     box.dataset.k = k;
-    if (zywo) { fill(box, h('button', { class: 'btn mini hot', type: 'button', title: t('Twoja kopia zostaje w tej przeglądarce, a ta wspólna, jak jest. Od tej chwili budujesz na swojej.'), onclick: () => zywaOsobno(e.id) }, t('Buduj na swojej kopii')), h('button', { class: 'btn mini ghost', type: 'button', onclick: () => koniecOgladania(e.id) }, t('Wróć'))); return; }
+    if (zywo) { fill(box, h('button', { class: 'btn mini hot', type: 'button', title: t('Twoja kopia zostaje w tej przeglądarce, a ta wspólna, jak jest. Od tej chwili budujesz na swojej.'), onclick: () => zywaOsobno(e.id) }, t('Buduj na swojej kopii')), h('button', { class: 'btn mini ghost', type: 'button', onclick: () => koniecOgladania(e.id) }, goscZLinku() ? t('Wejdź głębiej') : t('Wróć'))); return; }
     const zPracy = !!(o.z && L.wins[o.z] && pracaOkna(o.z)) || !!(o.z && LIVE.get(o.z)?.gosc); // he came from his own work, not from the shelves
     fill(box, h('button', { class: 'btn mini hot', type: 'button', title: zPracy ? t('Ta wersja stanie w miejscu Twojego okna. Twoja praca zostaje w domu pod swoją nazwą.') : t('Otwiera się do pracy; tamta wersja zostaje, jak jest'), onclick: () => dalejNaTej(e.id) }, t('Buduj dalej na tej')),
       zPracy ? h('button', { class: 'btn mini ghost', type: 'button', title: t('Obie na pół ekranu'), onclick: () => obokMojej(e.id) }, t('Obok mojej')) : null,
-      h('button', { class: 'btn mini ghost', type: 'button', onclick: () => koniecOgladania(e.id) }, zPracy ? t('Wróć do mojej') : t('Wróć')));
+      h('button', { class: 'btn mini ghost', type: 'button', onclick: () => koniecOgladania(e.id) }, zPracy ? t('Wróć do mojej') : goscZLinku() ? t('Wejdź głębiej') : t('Wróć')));
   } };
 }
 /* the newest version of his work known here: the layout names one, the list of the house may already know a later one. An agent's
