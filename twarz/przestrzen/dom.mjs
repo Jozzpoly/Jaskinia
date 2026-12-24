@@ -1486,7 +1486,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // --- rozmiar okna -----------------------------------------------------------------------------------------------
   // Stan stały po zmianie kształtu okna (jego nagranie, 24 XII: po każdym przestawieniu Rozmowy Start zostawał ucięty i poprawiał go ręką): jeśli przedtem widać było wszystko,
   // kamera dobiera się sama, w obie strony, dopóki jej nie ruszy. Przybliżony kawałek zostaje, jaki był.
-  let kamSama = null; const taKamera = (a, b) => !!a && !!b && Math.abs(a.k - b.k) < 1e-4 && Math.abs(a.x - b.x) * a.k < 1 && Math.abs(a.y - b.y) * a.k < 1;
+  let kamSama = null, kamPrzed = null; const taKamera = (a, b) => !!a && !!b && Math.abs(a.k - b.k) < 1e-4 && Math.abs(a.x - b.x) * a.k < 1 && Math.abs(a.y - b.y) * a.k < 1;
   const widacWszystko = (o) => { const c = reka.kam; return [...reka.rzeczy.values()].every((r) => (r.x - c.x) * c.k >= -2 && (r.y - c.y) * c.k >= -2 && (r.x + r.w - c.x) * c.k <= o.w + 2 && (r.y + r.h - c.y) * c.k <= o.h + 2); };
   function zmierzOkno() {
     const br = root.getBoundingClientRect();
@@ -1496,12 +1496,13 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (cofniete) cofnijScene(cofniete);
     if (n.w === okno.w && n.h === okno.h) return false;
     const pierwszy = !okno.w, sama = !pierwszy && !podglad && reka && !reka.gest && (taKamera(reka.kam, kamSama) || widacWszystko(okno));
+    if (sama && !taKamera(reka.kam, kamSama)) kamPrzed = { w: okno.w, h: okno.h, kam: { ...reka.kam } }; // ten sam kształt okna oddaje ten sam widok, co do piksela
     okno = n;
     wyg.ustawKroj(getComputedStyle(root).getPropertyValue('--prz-kroj').trim() || getComputedStyle(root).fontFamily);
     przeliczCiekly();
     if (pierwszy) { if (!reka) budujReke(); if (!kam0 || kamObca()) dopasujKamere(); }
     granicaOddalenia();
-    if (sama && (kamSama || !widacWszystko(okno))) { kamAnim = null; kameraUkladu(); kamSama = { ...reka.kam }; }
+    if (sama && (kamSama || !widacWszystko(okno))) { kamAnim = null; const c = kamPrzed && kamPrzed.w === okno.w && kamPrzed.h === okno.h ? { ...kamPrzed.kam } : celPokazWszystko(); if (c) reka.kam = c; kamSama = { ...reka.kam }; }
     if (lupa.k > 1) ustawLupe(lupa);
     for (const id of poId.keys()) plyna.delete(id);
     popros();
