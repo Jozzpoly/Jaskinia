@@ -1084,6 +1084,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (document.querySelector('.jk-menu')) return; // menu otwarte: litery i strzałki są jego
     if (pomoc && e.key === 'Escape') { e.preventDefault(); ustawPomoc(false); return; } // „?” gaśnie Esc skądkolwiek
     const tuK = !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'k' || e.key === 'K');
+    // „Pokaż pulpit” działa skądkolwiek na stronie, dopóki klawiszy nie trzyma pole albo gra (obca ręka, 24 XII: „D raz działa, raz nie, zależnie od ostatniego kliknięcia”)
+    if (P.pokazPulpit && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !e.defaultPrevented && /^[dD]$/.test(e.key) && root.offsetParent && !(reka && reka.gest) && !mGest) { if (P.pokazPulpit()) e.preventDefault(); return; }
     if (!nad && !root.contains(document.activeElement)) {
       // K z fokusem gdzie indziej (np. na „Cofnij” w górnym pasku): działa, gdy ta Przestrzeń jest jedyną widoczną na stronie;
       // przy kilku mówi w pasku każdej, co zrobić (R2, 15 XII: K milczało)
@@ -1100,7 +1102,6 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (document.activeElement === scena && klawiszRzeczy(e)) return;
     const sam = !e.ctrlKey && !e.metaKey && !e.altKey;
     if (sam && /^[+=_-]$/.test(e.key) && !(reka && reka.gest)) { e.preventDefault(); przyblizKlawiszem(e.key === '+' || e.key === '=' ? 1 : -1); return; }
-    if (sam && !e.shiftKey && !e.repeat && P.pokazPulpit && /^[dD]$/.test(e.key) && !(reka && reka.gest) && !mGest) { if (P.pokazPulpit()) e.preventDefault(); return; }
     if (sam && t >= progReki() && /^[fF.]$/.test(e.key)) { e.preventDefault(); przyblizZaznaczone(); return; }
     // jak w Illustratorze: na wierzch i na spód
     if (t === 0 && !stykT() && !e.altKey && /^Bracket(Left|Right)$/.test(e.code) && (sam || ((e.ctrlKey || e.metaKey) && e.shiftKey)) && zaznaczenie().length) { e.preventDefault(); const g = e.code === 'BracketRight'; przeloz(zaznaczenie(), g); poZmianieUkladu(g ? t_('na wierzch') : t_('na spód'), { reguleJuzMam: true }); return; }
@@ -1452,7 +1453,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     return { wezel: h('div', { class: 'mi-seg', role: 'group', 'aria-label': gl ? gl.head : '' }, h('span', { text: gl ? gl.head : '' }), h('span', { class: 'mi-seg-k' }, ...poz.map((x) => h('button', { class: 'mi mi-seg-b' + (x.checked ? ' on' : ''), type: 'button', role: 'menuitemradio', 'aria-checked': String(!!x.checked), text: x.label, onclick: () => { if (P.zamknijMenu) P.zamknijMenu(); x.act(); } })))) };
   }
   // Mozaika → pulpit jednym kliknięciem: kafle zostają, gdzie są, i od tej chwili każdy jeździ osobno. To nowy układ, więc mozaika czeka obok nietknięta.
-  const pozycjaLuzem = () => (t >= 0.5 && pasU ? { label: t_('Puść kafle luzem'), desc: t_('zostają, gdzie są, a od teraz każdy jeździ osobno; ten układ czeka obok'), icon: 'restore', act: () => pasU.wezWzor('pulpit') } : null);
+  const pozycjaLuzem = () => (t >= 0.5 && pasU ? { label: t_('Puść kafle luzem'), desc: t_('zostają, gdzie są, a od teraz każdy jeździ osobno; ten układ czeka obok'), icon: 'restore', act: () => pasU.puscLuzem() } : null);
   // Wyrównanie i układanie zaznaczonych na pulpicie, jak w programie graficznym; odstęp ten sam co przy przyciąganiu
   const WYROWNAJ = [['lewo', 'Do lewej'], ['prawo', 'Do prawej'], ['gora', 'Do góry'], ['dol', 'Do dołu'], null, ['kolumna', 'W kolumnę'], ['rzad', 'W rząd'], ['siatka', 'W siatkę']];
   function wyrownaj(ids, jak, etykieta) {
@@ -1658,7 +1659,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   if (!pasU) guzikUklad.hidden = true;
   const guzikPoloz = h('button', { class: 'jk-tb prz-g prz-ik prz-pol-g', type: 'button', 'aria-label': t_('Połóż coś na Starcie'), title: t_('Połóż na Starcie: okno, grę, pracę, narzędzie, rozmowę, karteczkę (to samo daje prawy klik w pustym miejscu)'), onclick: (e) => { const b = e.currentTarget.getBoundingClientRect(); P.menu(pozycjePolozenia(null), { x: b.left, y: b.bottom + 4 }); } }, ikona('M8 3v10 M3 8h10'));
   guzikPoloz.dataset.pomoc = t_('Połóż coś na Starcie: okno, grę, pracę, narzędzie, rozmowę, karteczkę. Obrazek, link albo tekst możesz też wkleić (Ctrl+V) albo upuścić.');
-  const guzikLuzem = h('button', { class: 'jk-tb prz-g prz-luz', type: 'button', title: t_('Puść kafle luzem: zostają, gdzie są, a od teraz każdy jeździ osobno, jak okna na pulpicie. To nowy układ, ten czeka obok.'), onclick: () => pasU && pasU.wezWzor('pulpit') }, ikona('M2 2.5h5v5H2zM9.5 4h4.5v4.5H9.5zM4 9.5h5v4.5H4z'), h('span', { text: t_('Puść luzem') }));
+  const guzikLuzem = h('button', { class: 'jk-tb prz-g prz-luz', type: 'button', onclick: () => { if (!pasU) return; if (guzikLuzem.dataset.tryb === 'mozaika') pasU.doZrodla(); else pasU.puscLuzem(); } });
   guzikLuzem.dataset.pomoc = t_('Mozaika staje się pulpitem: kafle zostają, gdzie są, ale odtąd kładziesz każdy, gdzie chcesz, i między nimi, co chcesz.');
   pasek.replaceChildren(guzikUklad, guzikPoloz, guzikLuzem, guzikTryb, suwakBox, wybMiary, pole, guzikWiaz, guzikStyk, guzikPomoc, zdanieZapisu, wiesc);
   wiesc.dataset.pomoc = t_('Wieść: jednym zdaniem, co się właśnie stało w Przestrzeni (zamiana, nowe dane). Gaśnie sama; Ctrl+Z cofa ruch ręki.');
@@ -1669,12 +1670,17 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     pustoEl = h('div', { class: 'prz-pusto' }, h('div', null, h('b', { text: t_('Pusty pulpit') }), h('span', { text: t_('Leży na nim tylko to, co położysz: okno, gra, praca, rozmowa, karteczka. Prawy klik kładzie, dwuklik w pustym miejscu pisze, a obrazek, link i tekst możesz wkleić.') }), h('br'), h('button', { class: 'btn', type: 'button', text: t_('Połóż coś…'), onclick: (e) => { e.stopPropagation(); const b = scena.getBoundingClientRect(), at = { x: b.left + b.width / 2, y: b.top + b.height / 2 }; if (P.wybierzDoPolozenia) P.wybierzDoPolozenia(at, (w) => poloz(w, at), { zdjete: zdjeteProjekty(), oddaj: (id) => oddaj([id], at) }); } })));
     root.append(pustoEl);
   }
+  function rysujLuzem(cel) {
+    const s = pasU && cel < 0.5 ? pasU.zrodlo() : null, tr = !pasU ? '' : cel >= 0.5 ? 'luzem' : s ? 'mozaika' : ''; guzikLuzem.hidden = !tr; const kl = tr + '|' + (s ? s.nazwa : ''); if (guzikLuzem.dataset.kl === kl) return; guzikLuzem.dataset.kl = kl; guzikLuzem.dataset.tryb = tr;
+    guzikLuzem.replaceChildren(ikona(tr === 'mozaika' ? 'M2 2.5h5.5v11H2zM9 2.5h5v5H9zM9 9h5v4.5H9z' : 'M2 2.5h5v5H2zM9.5 4h4.5v4.5H9.5zM4 9.5h5v4.5H4z'), h('span', { text: tr === 'mozaika' ? t_('Mozaika') : t_('Puść luzem') }));
+    guzikLuzem.title = tr === 'mozaika' ? t_('Wróć do mozaiki „{0}”; ten pulpit zostaje tak, jak leży, i wraca tym samym guzikiem.', s.nazwa) : t_('Puść kafle luzem: zostają, gdzie są, a od teraz każdy jeździ osobno, jak okna na pulpicie. To nowy układ, ten czeka obok.');
+  }
   function rysujPasek() {
     rysujPusto(); tlo.pokaz(regula && regula.tlo);
     if (P.poRegule) P.poRegule(); // panel „Skład kafli” mówi to samo co kafle, także po Ctrl+Z i po zmianie z innego urządzenia
     const cel = tAnim ? tAnim.do : t, RU = podglad ? podglad.regula : regula, imieU = (RU && RU.uklad && RU.uklad.nazwa) || t_('Mój Start');
     if (guzikUklad.dataset.imie !== imieU) { guzikUklad.dataset.imie = imieU; guzikUklad.replaceChildren(ikona(IK.uklady), h('span', { class: 'prz-ukl-n', text: t_('Układ') }), h('span', { text: imieU })); guzikUklad.title = t_('Układ: {0}. Klik albo U: Twoje układy i gotowe wzory.', imieU); guzikUklad.setAttribute('aria-label', guzikUklad.title); }
-    if (pasU) pasU.odswiez(); guzikLuzem.hidden = !pasU || cel < 0.5;
+    if (pasU) pasU.odswiez(); rysujLuzem(cel);
     guzikTryb.textContent = cel >= 0.5 ? t_('ciekły') : t_('stały');
     guzikTryb.setAttribute('aria-pressed', String(cel >= 0.5));
     if (!tAnim) suwak.value = String(Math.round(t * 1000));

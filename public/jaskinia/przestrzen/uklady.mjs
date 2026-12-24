@@ -54,6 +54,7 @@ export const WZORY = Object.freeze([
   ['siatka', 'Równa siatka', 'wszystkie tej samej wielkości'],
   ['kolumny', 'Kolumny rodzin', 'rodzina obok rodziny, jak na tablicy'],
   ['pulpit', 'Pulpit', 'kafle puszczone luzem: kładziesz, gdzie chcesz, i ciągniesz za brzeg'],
+  ['ikony', 'Ikony', 'projekty jak skróty w kolumnach z lewej, reszta pulpitu wolna; za oknem prawdziwa pora dnia'],
   ['pusty', 'Pusty pulpit', 'nic na nim nie leży: kładziesz tylko to, czego chcesz'],
 ]);
 // `rzeczy`: [{id, nazwa, rodzina, zycie (ISO), miary}], `rodziny`: [{id, nazwa}], `okno`: {w, h}, `naScenie`: id, `widac`: Map id -> prostokąt na ekranie (dla pulpitu)
@@ -63,6 +64,13 @@ export function wzor(ktory, { rzeczy, rodziny = [], okno, regula = null, naSceni
   const bezRamek = (f) => zReguly(regula, { miara: 'eq', grupuj: 'nic', z: 'reka', drzewa: Object.fromEntries(Object.entries(POSTURY).map(([p, ob]) => [p, { v: 1, korzen: { g: '*', nag: false, w: f(ob(o), p) }, podpis: '' }])) });
   // jak świeżo włączony komputer: projekty zostają w Jaskini, a na nim leży to, co sam położy (polozone.mjs)
   if (ktory === 'pusty') { const { dodane: _d, ...R } = zReguly(regula, { miara, ramki: false, twarz: 'kafel', styk: false }); return { regula: { ...R, ukryte: Object.fromEntries(rzeczy.filter((r) => !r.dodane).map((r) => [r.id, 1])) }, miejsca: {}, grupy: [], t: 0 }; }
+  // jak pulpit w Windowsie: małe kafle w kolumnach od lewej, rodzina przy rodzinie, a w niej najświeższe pierwsze; to, co sam położył, zostaje, gdzie leży
+  if (ktory === 'ikony') {
+    const szer = 132, wys = 92, G = 10, B = 16, wKol = Math.max(3, Math.floor((o.h - 2 * B + G) / (wys + G))), ile = new Map(); for (const r of swieze) if (!r.dodane) ile.set(r.rodzina || '', (ile.get(r.rodzina || '') || 0) + 1);
+    const miejsca = {}, R = swieze.map((r, i) => ({ r, i })).filter((x) => !x.r.dodane).sort((a, b) => { const p = a.r.rodzina || '', q = b.r.rodzina || ''; return p === q ? a.i - b.i : (!p) - (!q) || ile.get(q) - ile.get(p) || (p < q ? -1 : 1); });
+    R.forEach(({ r }, i) => { miejsca[r.id] = { x: B + Math.floor(i / wKol) * (szer + G) + szer / 2, y: B + (i % wKol) * (wys + G) + wys / 2, szer, wys, zrodlo: 'reka' }; });
+    return { regula: zReguly(regula, { miara, ramki: false, twarz: 'kafel', styk: false, tlo: (regula && regula.tlo) || { r: 'okno' } }), miejsca, grupy: [], t: 0 };
+  }
   if (!ids.length || ktory === 'waga') return { regula: zReguly(regula, { miara, grupuj: 'rodzina', z: 'miejsca' }), miejsca: {}, grupy: [], t: 1 };
   if (ktory === 'wolne') return { regula: zReguly(regula, { miara, grupuj: 'nic', z: 'miejsca' }), miejsca: {}, grupy: [], t: 1 };
   if (ktory === 'siatka') return { regula: bezRamek((q) => siatka(ids, q.w, q.h)), miejsca: {}, grupy: [], t: 1 };
@@ -89,8 +97,8 @@ export const KLUCZ_GOSCIA = 'jaskinia:przestrzen:uklady', NAJWIECEJ = 40;
 const dokument = (m) => ({ uklad: { v: 1, miejsca: Object.fromEntries(Object.entries(m.miejsca || {}).map(([id, w]) => [id, { x: w.x, y: w.y, ...(w.szer != null ? { w: w.szer } : {}), ...(w.wys != null ? { h: w.wys } : {}), z: w.zrodlo || 'reka' }])), grupy: kopia(m.grupy || []), t: ok(m.t) ? m.t : 1 }, regula: kopia(m.regula || null) });
 const zDokumentu = (c) => { const u = (c && c.uklad) || {}; return { miejsca: Object.fromEntries(Object.entries(u.miejsca || {}).filter(([, w]) => w && ok(w.x) && ok(w.y)).map(([id, w]) => [id, { x: w.x, y: w.y, ...(w.w != null ? { szer: w.w } : {}), ...(w.h != null ? { wys: w.h } : {}), zrodlo: w.z || 'reka' }])), grupy: Array.isArray(u.grupy) ? kopia(u.grupy) : [], regula: kopia(c.regula) || { v: 1 }, t: ok(u.t) ? u.t : 1 }; };
 // `klucz` nadaje twarz, zanim dom odpowie: po nim reguła wie, który układ widać, a numer rzeczy w domu przychodzi później.
-export const cechyUkladu = (u, start) => { const d = dokument(u.migawka); return { nazwa: String(u.nazwa).slice(0, 80), opis: 'Układ zakładki Start, zapisany z ręki.', uklad: { ...d.uklad, z: start, klucz: u.id, ...(u.wzor ? { wzor: u.wzor } : {}), ...(u.punkt ? { punkt: { ...dokument(u.punkt), kiedy: u.punkt.kiedy || null } } : {}) }, regula: d.regula }; };
-export const zCech = (c, rzecz = null) => { const u = (c && c.uklad) || {}; return { id: String(u.klucz || rzecz || ''), rzecz, nazwa: String(c.nazwa || ''), wzor: u.wzor || null, migawka: zDokumentu(c), punkt: u.punkt ? { ...zDokumentu(u.punkt), kiedy: u.punkt.kiedy || null } : null }; };
+export const cechyUkladu = (u, start) => { const d = dokument(u.migawka); return { nazwa: String(u.nazwa).slice(0, 80), opis: 'Układ zakładki Start, zapisany z ręki.', uklad: { ...d.uklad, z: start, klucz: u.id, ...(u.wzor ? { wzor: u.wzor } : {}), ...(typeof u.zrodlo === 'string' ? { zrodlo: u.zrodlo } : {}), ...(u.punkt ? { punkt: { ...dokument(u.punkt), kiedy: u.punkt.kiedy || null } } : {}) }, regula: d.regula }; };
+export const zCech = (c, rzecz = null) => { const u = (c && c.uklad) || {}; return { id: String(u.klucz || rzecz || ''), rzecz, nazwa: String(c.nazwa || ''), wzor: u.wzor || null, ...(typeof u.zrodlo === 'string' ? { zrodlo: u.zrodlo } : {}), migawka: zDokumentu(c), punkt: u.punkt ? { ...zDokumentu(u.punkt), kiedy: u.punkt.kiedy || null } : null }; };
 // Ten sam wygląd i ta sama wielkość: bez `uklad` (która to karta z listy) i bez śladów, kto i kiedy położył.
 const kanon = (v) => (Array.isArray(v) ? v.map(kanon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, kanon(v[k])])) : v);
 export const odcisk = (m) => { const d = dokument(m), { uklad, ...R } = d.regula || {}; return JSON.stringify(kanon({ m: d.uklad.miejsca, g: d.uklad.grupy, t: d.uklad.t, r: { ...R, drzewa: Object.fromEntries(Object.entries(R.drzewa || {}).map(([p, x]) => [p, x && x.korzen])) } })); };
@@ -183,9 +191,17 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   function wezWzor(k) {
     const w = zWzoru(k), m = teraz(), b = biezacy(), u0 = uklady.lista.find((x) => x.id === b.id), nietkniety = u0 && u0.wzor && u0.punkt && odcisk(m) === odcisk(u0.punkt); // same przymiarki nie zostawiają po sobie stosu układów
     const n = t_(WZORY.find((x) => x[0] === k)[1]), id = nietkniety ? b.id : nowyKlucz(), nazwa = nietkniety && u0.wzor === k ? b.nazwa : wolna(n); if (!nietkniety) zachowaj(b, m);
-    wez(w, { id, nazwa }, t_('układ: {0}', nazwa)); const po = teraz(); zapisz({ id, nazwa, migawka: po, punkt: { ...po, kiedy: new Date().toISOString() }, wzor: k });
+    wez(w, { id, nazwa }, t_('układ: {0}', nazwa)); const po = teraz(); zapisz({ id, nazwa, migawka: po, punkt: { ...po, kiedy: new Date().toISOString() }, wzor: k, ...(w.t === 0 && !nietkniety ? { zrodlo: b.id } : nietkniety && u0.zrodlo !== undefined ? { zrodlo: u0.zrodlo } : {}) });
     poWyborze(nietkniety ? t_('Układ „{0}”. Układaj dalej po swojemu.', nazwa) : t_('Nowy układ „{0}”. Psuj śmiało: „{1}” czeka obok.', nazwa, b.nazwa));
   }
+  // „Puść luzem” i „Mozaika” to jeden guzik w dwie strony (obca ręka, 24 XII: drugi klik robił drugi „Pulpit”, a powrót to były dwa kliki i zamykanie listy)
+  const ukladZ = (id) => uklady.lista.find((x) => x.id === id) || null;
+  function puscLuzem() {
+    const b = biezacy(), u = uklady.lista.filter((x) => x.zrodlo === b.id && x.id !== b.id && x.migawka && x.migawka.t === 0).at(-1); if (!u) { wezWzor('pulpit'); return; }
+    zachowaj(b, teraz()); wez(u.migawka, { id: u.id, nazwa: u.nazwa }, t_('układ: {0}', u.nazwa)); powiedz(t_('„{0}”, taki, jaki go zostawiłeś. Ten sam guzik wraca do „{1}”.', u.nazwa, b.nazwa)); rysuj();
+  }
+  const zrodlo = () => { const z = znak(), u = z && ukladZ(z.id); return u && typeof u.zrodlo === 'string' ? ukladZ(u.zrodlo) : null; };
+  function doZrodla() { const s = zrodlo(), b = biezacy(); if (!s) return; zachowaj(b, teraz()); wez(s.migawka, { id: s.id, nazwa: s.nazwa }, t_('układ: {0}', s.nazwa)); powiedz(t_('„{0}” stoi tak, jak stał. „Puść luzem” oddaje pulpit „{1}”.', s.nazwa, b.nazwa)); rysuj(); }
   function nowy() {
     podejrzyj(null, 0); const m = teraz(), b = biezacy(), id = nowyKlucz(), nazwa = wolna(t_('Mój układ')); zachowaj(b, m);
     wez(m, { id, nazwa }, t_('nowy układ: {0}', nazwa), { patrzTak: true }); zapisz({ id, nazwa, migawka: m, punkt: { ...m, kiedy: new Date().toISOString() }, wzor: null }); edytuje = id; rysuj();
@@ -272,5 +288,5 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
     if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); zamknij(); guzik.focus(); return; }
     const kr = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!kr) return; const B = [...pas.querySelectorAll('.prz-uk-b')], i = B.indexOf(document.activeElement); if (i < 0) return; e.preventDefault(); e.stopPropagation(); const n = B[(i + kr + B.length) % B.length]; n.focus(); n.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
-  return { przelacz, otworz, zamknij, otwarty, odswiez, nowy, wezWzor, el: pas, zniszcz: () => { clearTimeout(timer); if (miarka) miarka.disconnect(); pas.remove(); } };
+  return { przelacz, otworz, zamknij, otwarty, odswiez, nowy, wezWzor, puscLuzem, doZrodla, zrodlo, el: pas, zniszcz: () => { clearTimeout(timer); if (miarka) miarka.disconnect(); pas.remove(); } };
 }

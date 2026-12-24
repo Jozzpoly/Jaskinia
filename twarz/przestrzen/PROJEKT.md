@@ -145,7 +145,8 @@ linuxach, w tą stronę będziemy się rozwijać”; `polozone.mjs`, twarz `54b-
 - Skrót, karteczka i obrazek nie wchodzą do rodziny od samego położenia (`celDla`); daje je tam menu albo upuszczenie na nazwę.
 - Kto nie ma rodziny, nie zostaje paskiem (`bezPaskow`): blok samych luźnych kroi się od nowa, a za wąski poszerza się kosztem sąsiada.
   Linia pociągnięta ręką jest jego (`reka: 1` na cięciu) i tego nikt nie poprawia.
-- Napis przy ręce (`opisCelu`) mówi, co się stanie, zanim się stanie. „Puść luzem” to wzór „Pulpit” wzięty z tego, co widać.
+- Napis przy ręce (`opisCelu`) mówi, co się stanie, zanim się stanie. „Puść luzem” to wzór „Pulpit” wzięty z tego, co widać, a wzór „Ikony”
+  stawia projekty w kolumnach od lewej. Układ zrobiony z mozaiki pamięta, z której (`zrodlo`), więc jeden guzik chodzi w obie strony.
 - `regula.tlo` (`tlo.mjs`): barwa, obrazek albo „Za oknem”, który rysuje się z prawdziwej daty: słońce dla 52° N, faza księżyca, pora roku.
   Raz na kwadrans jedna klatka. W mozaice gaśnie, bo w szczelinach byłoby tylko szumem.
 - Kto nie ma rodziny, jest w mozaice własną dzielnicą `luzem:<id>` bez nazwy. Do 24 XII „Bez rodziny” była rodziną sklejoną jak inne. Przy
