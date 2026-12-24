@@ -44,7 +44,9 @@ export function czescZ(x) {
 // Miejsce w stanie po adresie; liczba w adresie jest numerem tylko wtedy, gdy stoimy na liście
 export function gdzieJest(stan, adres) {
   let x = stan; const a = [];
-  for (const k of adres) { const q = Array.isArray(x) && typeof k === 'string' && /^\d+$/.test(k) ? Number(k) : k, z = znajdz({ x }, ['x', q]); if (!z) return { brak: k, przy: a, sa: x !== null && typeof x === 'object' ? (Array.isArray(x) ? x.slice(0, 12).map((e, i) => (e && e.id !== undefined ? ':' + e.id : String(i))) : Object.keys(x).slice(0, 24)) : [] }; a.push(q); x = z.wartosc; }
+  // sa (co tam naprawdę stoi) liczy się dopiero, gdy ktoś o to pyta: spisanie nazw grupy z 36 tys. kolumn trwa 4 ms, a agent, który dokłada do mapy
+  // 8000 nowych kolumn, pytał o każdą i czekał dwie minuty na jedno żądanie (Fable, 24 XII 2026)
+  for (const k of adres) { const q = Array.isArray(x) && typeof k === 'string' && /^\d+$/.test(k) ? Number(k) : k, z = znajdz({ x }, ['x', q]), tu = x; if (!z) return { brak: k, przy: a, get sa() { return tu !== null && typeof tu === 'object' ? (Array.isArray(tu) ? tu.slice(0, 12).map((e, i) => (e && e.id !== undefined ? ':' + e.id : String(i))) : Object.keys(tu).slice(0, 24)) : []; } }; a.push(q); x = z.wartosc; }
   return { s: znajdz(stan, a).s, wartosc: x };
 }
 // Zmiany, które pisze agent: { czesc, na } ustawia (część może jeszcze nie istnieć, gdy istnieje to, w czym leży), { czesc, dodaj } dokłada do
