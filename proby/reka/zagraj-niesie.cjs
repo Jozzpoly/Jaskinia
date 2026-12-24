@@ -9,6 +9,8 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
   const p = await ctx.newPage(); const bledy = []; p.on('pageerror', e => bledy.push(e.message));
   await p.goto(BAZA + '/jaskinia/', { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+  // zaznaczony jest zawsze ten sam projekt: domyślnie to ostatnio ruszany, więc 24 XII po commitach w ReflexBrain próba czytała co innego niż dzień wcześniej
+  await p.locator('.jk-selb').click(); await p.waitForTimeout(300); await p.keyboard.type('JV Web'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
   await p.locator('.jk-tab', { hasText: 'Granie' }).first().click(); await p.waitForTimeout(2500);
   const gra = await p.evaluate(() => { const w = [...document.querySelectorAll('section.win')].find(e => e.offsetWidth && e.dataset.type === 'gra'); if (!w) return null; const r = w.getBoundingClientRect(); return { id: w.dataset.id, xy: [r.x + r.width / 2, r.y + r.height / 2] }; });
   const projGry = () => p.evaluate((id) => { const J = window.__JASK; return J.L.wins[id].pin || J.store.sel; }, gra.id);
