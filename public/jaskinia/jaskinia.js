@@ -7982,7 +7982,8 @@ const EN = {
   'Nie znam gry „{0}”.': 'I do not know the game “{0}”.', 'Nie znam wersji „{0}”, więc gra najnowsza.': 'I do not know the version “{0}”, so the newest plays.',
   '#gra~Nazwa: jego gra w najnowszej wersji; #gra~Nazwa~commit+glowna: dwie wersje obok siebie (commit, najnowsza albo glowna, czyli strona projektu)': '#gra~Name: its game, the newest version; #gra~Name~commit+glowna: two versions side by side (a commit, najnowsza for the newest, or glowna for the project’s main page)',
   '#repo~Nazwa: projekt z kartą na ekranie': '#repo~Name: a project, with its card on screen', '#m~id: materiał w oknie Materiały': '#m~id: a material in the Materials window',
-  '#uklad~id: układ (karta u góry)': '#uklad~id: a layout (a tab at the top)', '#agenci, #notatki, #materialy, #historia, #wiedza, #mapa, #sciana, #statystyki: to okno': '#agenci, #notatki, #materialy, #historia, #wiedza, #mapa, #sciana, #statystyki: that window',
+  '#przeglad, #granie, #statystyki, #projekt, #sciana, #start, #tworzenie: ta zakładka, cała; #uklad~nazwa: każda inna': '#przeglad, #granie, #statystyki, #projekt, #sciana, #start, #tworzenie: that tab, whole; #uklad~name: any other', '#agenci, #notatki, #materialy, #historia, #wiedza, #mapa: to okno': '#agenci, #notatki, #materialy, #historia, #wiedza, #mapa: that window',
+  'Ten link prowadzi do „{0}”, a takiego miejsca w Jaskini nie ma.': 'This link leads to “{0}”, and there is no such place in Jaskinia.', 'Start jeszcze się wczytuje. Naciśnij Ctrl+Z za chwilę.': 'Start is still loading. Press Ctrl+Z in a moment.',
   'Czytam bibliotekę…': 'Reading the library…', 'plik towarzyszący': ['companion file', 'companion files'], 'Biblioteka materiałów jest pusta.': 'The materials library is empty.',
   'Jaskinia jako zwykły tekst dla agentów: co jest na ekranie, Twoje notatki, materiały i adresy.': 'Jaskinia as plain text for agents: what is on screen, your notes, materials and addresses.',
   'Nie ma w bibliotece materiału {0}.': 'There is no material {0} in the library.', 'materiał {0} nie ma ustawień nr {1}': 'material {0} has no settings revision {1}',
@@ -12258,6 +12259,7 @@ function commit(label, fn) {
   return true;
 }
 function undo() {
+  if (startCofa) { startCofa++; return; } // a step of Start is on its way to the house: this one goes after it, in its own turn
   const s0 = H().undo.pop();
   if (!s0) { jtoast(t('Nie ma czego cofnąć')); return; }
   if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
@@ -12268,6 +12270,7 @@ function undo() {
   jtoast(t('Cofnięte: {0}', s0.label));
 }
 function redo() {
+  if (startCofa) return;
   const s0 = H().redo.pop();
   if (!s0) { jtoast(t('Nie ma czego ponowić')); return; }
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().redo = []; updateUndoUI(); jtoast(t('Nie ma czego ponowić')); return; }
@@ -12339,15 +12342,27 @@ function cofanieWczytaj(zapisane) {
   let tx = null; try { tx = sessionStorage.getItem(KEY_COF); } catch { tx = null; }
   if (tx && zapisane) Object.assign(hist, cofanieZTekstu(tx, zapisane));
 }
-/* the place of a tile before the reload: Start asks the house for the version before (przestrzen/stan.mjs, cofnijWersje); one version may hold several moves */
+/* the place of a tile before the reload: Start asks the house for the version before (przestrzen/stan.mjs, cofnijWersje); one version may hold several moves.
+   Neon's reading, 24 Dec: a second Ctrl+Z pressed while the house is still answering waits its turn, and a Start that is only loading after the reload is not a closed one */
+let startCofa = 0; // 0: nothing on its way; 1: a step of Start; each number more: a Ctrl+Z pressed meanwhile
 async function cofnijNaStarcie(s0) {
-  const hh = H(), inst = PRZ.get(s0.start)?.inst;
-  updateUndoUI();
-  if (!inst || !inst.cofnijZDomu) { if (hh.undo.length) undo(); else jtoast(t('Nie ma czego cofnąć')); return; } // that window is gone: the move before it is next
-  const w = await inst.cofnijZDomu();
-  if (w && w.ok) { for (let i = hh.undo.length - 1, n = (w.ruchow || 1) - 1; i >= 0 && n > 0; i--) if (hh.undo[i].start && !hh.undo[i].L) { hh.undo.splice(i, 1); n--; } }
-  else if (!w || w.powod === 'siec') hh.undo.push(s0); // the house did not answer: the step waits for the next try
-  updateUndoUI();
+  const hh = H(), inst = () => PRZ.get(s0.start)?.inst; let dalej = false;
+  startCofa = 1; updateUndoUI();
+  try {
+    for (let i = 0; i < 40 && !inst() && allIds().includes(s0.start); i++) await new Promise(ok => setTimeout(ok, 100));
+    if (!inst() || !inst().cofnijZDomu) {
+      if (allIds().includes(s0.start)) { hh.undo.push(s0); startCofa = 1; jtoast(t('Start jeszcze się wczytuje. Naciśnij Ctrl+Z za chwilę.')); }
+      else if (hh.undo.length) dalej = true; // that window is gone: the move before it is next
+      else jtoast(t('Nie ma czego cofnąć'));
+      return;
+    }
+    const w = await inst().cofnijZDomu();
+    if (w && w.ok) { for (let i = hh.undo.length - 1, n = (w.ruchow || 1) - 1; i >= 0 && n > 0; i--) if (hh.undo[i].start === s0.start && !hh.undo[i].L) { hh.undo.splice(i, 1); n--; } }
+    else if (!w || w.powod === 'siec') { hh.undo.push(s0); startCofa = 1; } // the house did not answer: the step waits for the next try, and those pressed meanwhile do not repeat it
+  } finally {
+    let ile = startCofa - 1 + (dalej ? 1 : 0); startCofa = 0; updateUndoUI();
+    while (ile-- > 0 && H() === hh) undo(); // the next of them may be Start's again: then the rest wait for it in the same way
+  }
 }
 function afterChange() { closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
 function updateUndoUI() {
@@ -25465,8 +25480,9 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && zaznBtn && !(openPo
      #gra~Name~a+b  two versions side by side; each is a commit (7 signs will do), `najnowsza` or `glowna` (the project's main page)
      #m~id        a material: the Materiały window shows it
      #pulpit~A+B*C  a whole desk: windows by their names, + one under another, * the next column
-     #uklad~id    a layout (a tab), by its id or its name
-     #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama), #sciana, #statystyki: that window
+     #przeglad, #granie, #statystyki, #projekt, #sciana, #start, #tworzenie: that tab, whole; closed, it comes back
+     #uklad~id    any other layout (a tab), by its id or its name
+     #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama): that window; an address Jaskinia does not know says so
    The bar names what stands in the window under his hand (59a-linki.js, ustawPasek), else the selected project, through replaceState, which never adds a history step. While the phone's
    Back guard stands (50-shell.js: one history entry under the sheets), the address is left as it is: the entry under the
    guard keeps the same address, so stepping Back off the guard changes nothing and only closes the sheet. */
@@ -25475,6 +25491,8 @@ function readHash(hash) {
   const raw = String(hash || '').replace(/^#/, '');
   try { return decodeURIComponent(raw); } catch { return raw; }
 }
+// what a link from outside could not find stands until it is read: he may be looking at the page that is just opening (24 Dec: two seconds and it was gone)
+const nieMa = (co, inner) => jtoast(co, null, inner ? undefined : 15000);
 /* returns true when the address named something Jaskinia has. inner: a link clicked inside a window (it only selects,
    as before); otherwise the address came from outside (opened, typed, an agent) and the thing is put on screen */
 function route(hash, inner) {
@@ -25483,12 +25501,12 @@ function route(hash, inner) {
   const i = h0.indexOf('~'), k = (i < 0 ? h0 : h0.slice(0, i)).toLowerCase(), v = i < 0 ? '' : h0.slice(i + 1);
   if (k === 'rzecz' && v) { rzeczZAdresu(String(hash).replace(/^#rzecz~/i, '')); return true; } // as it was written: its parts carry signs of their own
   if (k === 'notatka' && v) {
-    if (!store.notes[v]) { jtoast(t('Tej notatki tu nie ma. Notatki są tylko na Twoich urządzeniach.')); return false; }
+    if (!store.notes[v]) { nieMa(t('Tej notatki tu nie ma. Notatki są tylko na Twoich urządzeniach.'), inner); return false; }
     openWinOfType('notatki', { free: true, w: 0.5, h: 0.7, st: { note: v } }); logEv(t('adres: {0}', '#' + h0)); return true;
   }
   if (k === 'repo') {
     const n = R[v] ? v : Object.keys(R).find(x => x.toLowerCase() === v.toLowerCase());
-    if (!n) { jtoast(t('Nie znam projektu „{0}”.', v)); return false; }
+    if (!n) { nieMa(t('Nie znam projektu „{0}”.', v), inner); return false; }
     select(n, 'win');
     if (!inner && !phone && !allIds().some(id => typeOf(L.wins[id]).follows && !L.wins[id].pin)) openWinOfType('karta', { free: true, w: 0.5, h: 0.8 });
     if (!inner) logEv(t('adres: {0}', '#' + h0));
@@ -25497,20 +25515,17 @@ function route(hash, inner) {
   if (k === 'gra' && v) { logEv(t('adres: {0}', '#' + h0)); const tak = graZAdresu(v); if (!v.includes('+')) goscNaCalePole(); return tak; }
   if (k === 'pulpit' && v) { logEv(t('adres: {0}', '#' + h0)); pulpitZAdresu(v).catch(err => console.error(err)); return true; }
   if (k === 'm' && v) { showMaterial(v); logEv(t('adres: {0}', '#' + h0)); return true; }
-  if (k === 'start') { // the tab with the Przestrzeń (10 Dec)
-    const sp = store.spaces.find(s => s.preset === 'start');
-    if (!sp) { jtoast(t('Nie ma zakładki „Start”.')); return false; }
-    setSpace(sp.id);
-    return true;
-  }
-  if (k === 'tworzenie' || k === 'warsztat') { // the tab where he makes things (16 Dec); closed, it comes back
-    const sp = store.spaces.find(s => s.preset === 'tworzenie');
-    if (sp) setSpace(sp.id); else addSpace(t(PRESETS.tworzenie), presetLayout('tworzenie'), 'tworzenie');
-    return true;
+  // a tab by the name he sees on it (24 Dec: #granie and #przeglad led nowhere and said nothing); closed, it comes back. The wall and the
+  // statistics are also windows: without their tab, and for a link inside a window, it is that window
+  const zak = k === 'warsztat' ? 'tworzenie' : Object.hasOwn(PRESETS, k) ? k : null;
+  if (zak && !v) {
+    const sp = store.spaces.find(s => s.preset === zak);
+    if (sp && !(inner && ROUTE_WIN[zak])) { setSpace(sp.id); return true; }
+    if (!ROUTE_WIN[zak]) { addSpace(t(PRESETS[zak]), presetLayout(zak), zak); return true; }
   }
   if (k === 'uklad' && v) {
     const sp = store.spaces.find(s => s.id === v) || store.spaces.find(s => s.name.toLowerCase() === v.toLowerCase());
-    if (!sp) { jtoast(t('Nie ma układu „{0}”.', v)); return false; }
+    if (!sp) { nieMa(t('Nie ma układu „{0}”.', v), inner); return false; }
     setSpace(sp.id);
     return true;
   }
@@ -25522,7 +25537,7 @@ function route(hash, inner) {
    is not opened twice; a version the house does not know is said, not guessed. */
 function graZAdresu(v) {
   const [kto, ktore = ''] = v.split('~'), n = R[kto] ? kto : Object.keys(R).find(x => x.toLowerCase() === kto.toLowerCase()), r = R[n], nie = [], milczy = [];
-  if (!r || !r.pages || r.life === 'zakończone') { jtoast(t('Nie znam gry „{0}”.', kto)); return false; }
+  if (!r || !r.pages || r.life === 'zakończone') { nieMa(t('Nie znam gry „{0}”.', kto)); return false; }
   if (!gamesInWindow() || B.tylkoWKarcie(r)) { jtoast(t('{0} otwiera się w osobnej karcie. Kliknij „Zagraj” na karcie projektu.', r.short)); return route('#repo~' + n); } // a link may not open tabs by itself
   const wybor = x => { // null: the main page; undefined: what „Zagraj” gives
     if (x === 'glowna') return null;
@@ -25537,8 +25552,8 @@ function graZAdresu(v) {
   const [a, b] = para, jest = para.length > 1 && !phone ? [stoi(a), stoi(b)] : [false, true];
   if (!(jest[1] && para.length > 1 && !jest[0])) B.HOOK.play(r, { wersja: a }); else B.HOOK.play(r, { wersja: a, beside: true });
   if (para.length > 1 && !phone && !jest[1]) B.HOOK.play(r, { wersja: b, beside: true });
-  if (milczy.length) jtoast(t('Wersja „{0}” jeszcze się buduje albo nie odpowiada, więc gra najnowsza.', milczy.join(', ')));
-  else if (nie.length) jtoast(t('Nie znam wersji „{0}”, więc gra najnowsza.', nie.join(', ')));
+  if (milczy.length) nieMa(t('Wersja „{0}” jeszcze się buduje albo nie odpowiada, więc gra najnowsza.', milczy.join(', ')));
+  else if (nie.length) nieMa(t('Nie znam wersji „{0}”, więc gra najnowsza.', nie.join(', ')));
   return true;
 }
 /* a whole desk in one link (22 Dec 2026). Jozz, 17 Dec: „taki pulpit możesz zostawic i dać mi przejąć pracę”. Windows go by the names
@@ -25548,7 +25563,7 @@ async function pulpitZAdresu(v) {
   const typ = x => { const m = x.toLowerCase(); return Object.keys(TYPES).find(k => k !== 'wybor' && (k === x || String(TYPES[k].name).toLowerCase() === m || String(t(TYPES[k].name)).toLowerCase() === m)); };
   if (kol.flat().some(x => !typ(x))) { await readGuests(true); oknaZDomu(); } // the windows of the house come with its list
   const typy = kol.map(k => k.map(x => { const y = typ(x); if (!y) nie.push(x); return y; }).filter(Boolean)).filter(k => k.length), plasko = typy.flat();
-  if (nie.length) jtoast(t('Nie znam okna „{0}”.', nie.join(', ')));
+  if (nie.length) nieMa(t('Nie znam okna „{0}”.', nie.join(', ')));
   if (!plasko.length) return;
   if (phone) { openWinOfType(plasko[0]); return; }
   const jest = store.spaces.find(s => !s.L.floats.length && JSON.stringify(leafIds(s.L.tree).map(id => s.L.wins[id].type)) === JSON.stringify(plasko));
@@ -25571,14 +25586,16 @@ function showMaterial(id) {
    An address other than a project's is acted on once, then the bar goes back to the selected project: also for a link clicked while Jaskinia
    stood open, or a reload would put the desk of the link over the one he made of it meanwhile (the hand, 22 Dec). */
 let adresMoze = false;
-function zAdresu(h) {
+function zAdresu(h, wejscie) {
   const idz = () => { adresMoze = true; const tak = route(h), v = readHash(h); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); return tak; }; // a thing sets the bar itself, when its window stands
-  if (adresMoze || domSpotkany()) { idz(); return; }
+  // a link that leads nowhere says so (24 Dec); a sign after # clicked in some text on the page stays quiet, and what has a ~ in it spoke for itself in route
+  const naKoniec = () => { const tak = idz(), v = readHash(h); if (tak === false && wejscie && v && !v.includes('~')) nieMa(t('Ten link prowadzi do „{0}”, a takiego miejsca w Jaskini nie ma.', v)); return tak; };
+  if (adresMoze || domSpotkany()) { naKoniec(); return; }
   Promise.race([domStanPrzyszedl.then(() => true), new Promise(ok => setTimeout(ok, HAD_STORE ? 2500 : 6000))]).then(jest => {
-    if (jest) { idz(); return; }
+    if (jest) { naKoniec(); return; }
     const bylo = allWinIds(); let nowe = []; const tak = idz();
     const patrz = setInterval(() => { nowe = [...allWinIds()].filter(id => !bylo.has(id)); }, 200); // the windows of the link, also those it opens a moment later
-    domStanPrzyszedl.then(() => { clearInterval(patrz); const stoja = allWinIds(); if (tak === false || (nowe.length && !nowe.some(id => stoja.has(id)))) idz(); }); // also what this browser did not know yet: his note, his own layout
+    domStanPrzyszedl.then(() => { clearInterval(patrz); const stoja = allWinIds(); if (tak === false || (nowe.length && !nowe.some(id => stoja.has(id)))) naKoniec(); }); // also what this browser did not know yet: his note, his own layout
   });
 }
 addEventListener('hashchange', () => { zAdresu(location.hash); });
@@ -25590,7 +25607,7 @@ function routeStart() {
   if (!v) return;
   if (/^repo~/i.test(v) && v.slice(5).toLowerCase() === String(store.sel || '').toLowerCase()) return;
   zLinku = /^(gra|rzecz)~/i.test(v) && przyszedlZLinku(v); // he came to one thing; what that changes for a guest: 50-shell.js
-  setTimeout(() => zAdresu(h0), 0);
+  setTimeout(() => zAdresu(h0, true), 0);
 }
 
 /* ---------- "Dla agentów": the same Jaskinia as plain text ----------
@@ -25650,8 +25667,8 @@ function renderAgents(box, c) {
         h('li', { text: t('#gra~Nazwa: jego gra w najnowszej wersji; #gra~Nazwa~commit+glowna: dwie wersje obok siebie (commit, najnowsza albo glowna, czyli strona projektu)') }),
         h('li', { text: t('#m~id: materiał w oknie Materiały') }),
         h('li', { text: t('#pulpit~Okno+Okno*Okno: cały pulpit; nazwy okien, + jedno pod drugim, * następna kolumna') }),
-        h('li', { text: t('#uklad~id: układ (karta u góry)') }),
-        h('li', { text: t('#agenci, #notatki, #materialy, #historia, #wiedza, #mapa, #sciana, #statystyki: to okno') }))),
+        h('li', { text: t('#przeglad, #granie, #statystyki, #projekt, #sciana, #start, #tworzenie: ta zakładka, cała; #uklad~nazwa: każda inna') }),
+        h('li', { text: t('#agenci, #notatki, #materialy, #historia, #wiedza, #mapa: to okno') }))),
     // the route of a tool into this Jaskinia, seen from the agent's side (13 Nov: "the route does not exist")
     sec(t('Narzędzia od agentów'),
       // full addresses: an agent reading this page as text should not have to guess the host (blind hand, 8 Dec)
