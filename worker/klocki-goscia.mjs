@@ -35,6 +35,7 @@ const ZMIENNE = ':where(:root){color-scheme:dark;--jk-tlo:#0b0e1a;--jk-plyta:#11
 
 const KLOCKI = [
   ':where(.jk){margin:0;background:var(--jk-tlo);color:var(--jk-tekst);font:14px/1.45 var(--jk-kroj)}',
+  ':where(.jk-szklo) :where(.jk){background:transparent}', // panel stojący na obrazie innego okna (twarz/jaskinia/50b-przy-oknie.js)
   ':where(.jk) :where(a){color:var(--jk-akcent)}',
   ':where(.jk-naglowek){margin:0 0 8px;font-size:15px;font-weight:750;letter-spacing:.01em}',
   ':where(.jk-ciche){color:var(--jk-ciche);font-size:12.5px}',
@@ -65,6 +66,7 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   + 'var k=d.kolory||{};for(var r in k){var v=k[r];if(/^[a-z0-9_-]{1,24}$/.test(r)&&typeof v==="string"&&v.length<80)R.style.setProperty("--jk-"+r,v);}'
   + 'var t=d.kroj&&d.kroj.tekst&&d.kroj.tekst.rodzina;if(typeof t==="string"&&t.length<300)R.style.setProperty("--jk-kroj",t);'
   + 'if(typeof d.ciemny==="boolean")R.style.colorScheme=d.ciemny?"dark":"light";'
+  + 'if(typeof d.szklo==="boolean")R.classList.toggle("jk-szklo",d.szklo);'
   + 'if(typeof d.ruch==="number"&&d.ruch>=0)R.style.setProperty("--jk-ruch",String(Math.min(1,d.ruch)));'
   + 'window.jaskiniaWyglad=d;});'
   + 'addEventListener("keydown",function(e){if(e.key!=="."||!(e.ctrlKey||e.metaKey)||e.altKey||e.repeat||parent===window)return;'
