@@ -188,3 +188,12 @@ test('PW10. dwoje stoi dziesięć minut: poza pierwszym słowem o miejscu idzie 
   zDomu({ t: 'obecni', lista: [ja, on], pokaz: true }); assert.equal(bezPingu().length, 2, 'wrócił pod tym samym imieniem'); zDomu({ t: 'obecni', lista: [ja, on, { k: 'nowy000001' }] }); assert.equal(bezPingu().length, 3, 'nowy');
   l.gdzie({ o: 'auto', x: { p: [1, 3] } }); assert.equal(bezPingu().length, 4, 'ruch od razu'); l.gdzie({ o: 'auto', x: null }); assert.equal(bezPingu().length, 5, 'zniknięcie też'); l.zamknij();
 });
+
+// Ręka, 24 XII: Ctrl+Z w grze zamknął okno zamiast cofnąć klocek. Dom dokłada do ruchu listę zmienionych części pod słowem `kiedy`, a krok brał ją za swoją godzinę
+test('PW11. krok po potwierdzeniu z domu ma dalej swoją godzinę, mój i cudzy, także gdy odpowiada starszy dom', () => {
+  for (const nowy of [true, false]) {
+    const dom = pokoj({ zapis: { stan: { a: 1, b: 1 } } }), okno = (ja, k) => uczestnik({ ja, k, zapis: klon(dom.zapis()), w: dom.w }), ja = okno('jozz', 'k1'), obok = okno('fable', 'k2');
+    ja.zmien({ latka: [{ s: ['a'], b: 1, j: 2 }], nazwa: 'klocek w górę', kto: 'ja', kiedy: 5000 }); const m = klon(ja.doWyslania()), o = dom.przyjmij(m, 'jozz'), zDomu = klon({ ...o.ruch, ...(nowy ? { krokT: o.ruch.kiedy } : {}), kiedy: ['a'], czas: 5040 });
+    ja.zDomu({ ...zDomu, moj: m.n }); obok.zDomu(zDomu); assert.deepEqual([ja.kroki.map((k) => k.kiedy), obok.kroki.map((k) => [k.kto, k.kiedy])], [[5000], [['jozz', nowy ? 5000 : 5040]]]); assert.deepEqual([ja.stan.a, obok.stan.a], [2, 2]);
+  }
+});
