@@ -92,6 +92,7 @@ Co warto wiedzieć:
   - Zmieniła się liczba: przestaw ją na żywym złączu, a auto jedzie dalej. Zmienił się kształt: zbuduj ciało od nowa w tym samym miejscu.
   - Ciało, które zasnęło, nie słyszy silnika w kole. To, co prowadzi człowiek, ma enableSleep: false.
   - Obroty każdego ciała Box3D tnie na 47 rad/s (przy 60 krokach). Koło, śmigło i wał mają allowFastRotation: true.
+  - Koło auta: kapsuła w poprzek, szeroka jak bieżnik, tylko dla gruntu (filter.categoryBits), i walec bez gęstości dla całej reszty. Sama kula przewraca auto na krawędzi rampy i odpycha się od słupka, którego opona nie dotyka; sam walec (32 boki) drży i 99% czasu nie dotyka ziemi.
   - Podaj w opisie od i do, nawet bardzo szeroko: z nich biorą się suwaki, los i cztery wersje obok siebie.
   - Osobny wątek: new Worker(URL.createObjectURL(new Blob([kod]))), zwykły, bez type: 'module' (tego piaskownica nie puszcza). W środku await import(adres); adres daj mu z okna: import.meta.resolve('box3d').
 `.split('\n');
