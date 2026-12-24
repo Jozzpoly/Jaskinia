@@ -296,3 +296,16 @@ test('SA11. opis domu: części na życzenie zgadzają się z całością, a pom
   assert.equal(opisDane(w, { kto: 'agent-krzemien' }).rozmowa.wszyscy, caly.rozmowa.wszyscy);
   assert.match((await pytaj('', '/co-tu-jest')).tekst, new RegExp(`w rozmowie „Wszyscy”, mówi się przy rzeczy ${caly.rozmowa.wszyscy}`));
 });
+
+test('SA-J1. co właściciel zrobił z prośbą, propozycją i potrzebą, dochodzi do skrzynki tego, kto je położył, i tylko do niego', async () => {
+  const { s, pytaj, ruch, ok } = await swiat(), M = 'agent-muse-2', skrz = async (kto, od = 0) => pytaj(kto, '/api/srodowisko/skrzynka?od=' + od);
+  const pr = ok(await ruch(M, { co: 'poloz', rodzaj: 'prosba/1', cechy: { od: M, tresc: 'Wybierz barwę dachu', stan: 'czeka' } })).rzecz, po = ok(await ruch(M, { co: 'poloz', rodzaj: 'potrzeba/1', cechy: { numer: '7', tresc: 'Dach ma świecić' } })).rzecz;
+  const przed = await skrz(M); assert.equal(przed.jego_ruchy, undefined, 'położenie to jeszcze nie jego ruch'); const od = przed.ostatni;
+  ok(await ruch('jozz', { co: 'poloz', rodzaj: 'prosba/1', rzecz: pr, wersja: 'dowolna', zmiany: { stan: 'zalatwiona', odpowiedz: 'Czerwony, jak w starej.' } })); ok(await ruch('jozz', { co: 'poloz', rodzaj: 'potrzeba/1', rzecz: po, wersja: 'dowolna', zmiany: { odebrane: true, jego_uwaga: 'świeci, ale za mocno' } }));
+  const po1 = await skrz(M, od); assert.deepEqual(po1.jego_ruchy.map(({ rzecz, od: kto, rodzaj, stan, odpowiedz, odebrane, jego_uwaga }) => ({ rzecz, kto, rodzaj, stan, odpowiedz, odebrane, jego_uwaga })), [
+    { rzecz: pr, kto: 'jozz', rodzaj: 'prosba/1', stan: 'zalatwiona', odpowiedz: 'Czerwony, jak w starej.', odebrane: undefined, jego_uwaga: undefined }, { rzecz: po, kto: 'jozz', rodzaj: 'potrzeba/1', stan: undefined, odpowiedz: undefined, odebrane: true, jego_uwaga: 'świeci, ale za mocno' }]);
+  assert.ok(po1.ostatni >= po1.jego_ruchy.at(-1).akt); assert.equal((await skrz(M, po1.ostatni)).jego_ruchy, undefined, 'drugi raz tego samego nie mówi');
+  assert.equal((await skrz('agent-krzemien', od)).jego_ruchy, undefined, 'kto tego nie kładł, nie dostaje'); assert.equal((await skrz('jozz', od)).jego_ruchy, undefined);
+  ok(await ruch(M, { co: 'poloz', rodzaj: 'prosba/1', rzecz: pr, wersja: 'dowolna', zmiany: { stan: 'czeka' } })); assert.equal((await skrz(M, po1.ostatni)).jego_ruchy, undefined, 'własna poprawka nie jest jego ruchem');
+  assert.ok((await skrz(M, 0)).jego_ruchy === undefined || (await skrz(M, 0)).jego_ruchy.every((x) => x.rzecz !== pr)); void s;
+});

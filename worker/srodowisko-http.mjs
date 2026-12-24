@@ -210,18 +210,35 @@ function ktoWzial(s, id) {
     .filter((x) => !x.odlozone && typeof x.cechy.stan === 'string' && x.utworzyl !== s.wlasciciel).sort((a, b) => (a.utworzono < b.utworzono ? 1 : -1))[0];
   return odp ? { stan: odp.cechy.stan, od: odp.cechy.od || odp.utworzyl, rzecz: odp.id } : null;
 }
+// Co właściciel zrobił z tym, co pytający położył i na co czeka: odpowiedź na prośbę, przyjęcie albo odrzucenie propozycji z powodem,
+// haczyk i uwaga przy potrzebie. To idzie w samą rzecz, a skrzynka czytała tylko słowa, więc twarz mówiła mu „agent to przeczyta”,
+// a agent nie miał skąd się dowiedzieć (Fable, 24 XII 2026). Prośby i propozycje czyta po rodzaju, bo jest ich kilka; potrzeb jest
+// kilkaset, więc tylko po akcie: kto pyta co krok, czyta kilka wierszy, a kto pyta bez kursora, znajdzie je na samej liście.
+const JEGO_RUCH = { 'prosba/1': ['stan', 'odpowiedz'], 'propozycja/1': ['stan', 'powod'], 'potrzeba/1': ['odebrane', 'jego_uwaga'] };
+function jegoRuchy(s, kto, { od, ile, najnowsze }) {
+  if (najnowsze || kto === s.wlasciciel) return { ruchy: [], wiecej: false };
+  const blisko = s.ostatniNr() - od < 400, l = [];
+  for (const [rodzaj, pola] of Object.entries(JEGO_RUCH)) {
+    if (rodzaj === 'potrzeba/1' && !blisko) continue;
+    for (const x of s.wszystkie({ rodzaj, ...(blisko ? { po: od } : {}) })) {
+      if (x.utworzyl !== kto || x.zmienil !== s.wlasciciel || x.wersja <= od) continue;
+      l.push({ rzecz: x.id, akt: x.wersja, od: x.zmienil, kiedy: x.zmieniono, rodzaj, przy: s.tytul(x), ...Object.fromEntries(pola.filter((p) => x.cechy[p] !== undefined && x.cechy[p] !== null).map((p) => [p, x.cechy[p]])) });
+    }
+  }
+  l.sort((a, b) => a.akt - b.akt); return { ruchy: l.slice(0, ile), wiecej: l.length > ile };
+}
 // Wiadomości i słowa na jednym kursorze: gdy którejś listy jest więcej, kursor staje na jej ostatnim pokazanym akcie, a druga
 // lista kończy się tam samo, więc następne pytanie niczego nie zgubi ani nie powtórzy. Gdy pokazano wszystko, kursorem jest
 // ostatni akt domu (ten sam, który podaje spis i puls): następne pytanie nie czyta drugi raz tego, co już przejrzano.
 function skrzynkaZeSlowami(s, kto, { od, ile, najnowsze, przed }) {
   const n = Math.max(1, Math.min(200, ile));
   const k = s.skrzynka({ od, ile: n, najnowsze, przed });
-  const w = slowaDoMnie(s, kto, { od, ile: n, najnowsze, przed });
-  const urwane = [k.wiecej ? (najnowsze ? k.najstarszy : k.ostatni) : null, w.wiecej ? w.slowa[w.slowa.length - 1].akt : null].filter(Number.isInteger);
+  const w = slowaDoMnie(s, kto, { od, ile: n, najnowsze, przed }), j = jegoRuchy(s, kto, { od, ile: n, najnowsze });
+  const urwane = [k.wiecej ? (najnowsze ? k.najstarszy : k.ostatni) : null, w.wiecej ? w.slowa[w.slowa.length - 1].akt : null, j.wiecej ? j.ruchy.at(-1).akt : null].filter(Number.isInteger);
   const granica = urwane.length ? (najnowsze ? Math.max(...urwane) : Math.min(...urwane)) : null;
   const doGranicy = (l) => (granica === null ? l : l.filter((x) => (najnowsze ? x.akt >= granica : x.akt <= granica)));
-  const wiadomosci = doGranicy(k.wiadomosci), slowa = doGranicy(w.slowa), obok = doGranicy(w.obok), akty = [...wiadomosci, ...slowa].map((x) => x.akt);
-  return { ok: true, do: kto, od: k.od, wiadomosci, slowa, ...(obok.length ? { obok: { ile: obok.length, przy: [...new Set(obok.flatMap((x) => x.przy))].slice(0, 20) } } : {}), ostatni: granica !== null && !najnowsze ? granica : s.ostatniNr(), wiecej: granica !== null,
+  const wiadomosci = doGranicy(k.wiadomosci), slowa = doGranicy(w.slowa), obok = doGranicy(w.obok), ruchy = doGranicy(j.ruchy), akty = [...wiadomosci, ...slowa].map((x) => x.akt);
+  return { ok: true, do: kto, od: k.od, wiadomosci, slowa, ...(ruchy.length ? { jego_ruchy: ruchy } : {}), ...(obok.length ? { obok: { ile: obok.length, przy: [...new Set(obok.flatMap((x) => x.przy))].slice(0, 20) } } : {}), ostatni: granica !== null && !najnowsze ? granica : s.ostatniNr(), wiecej: granica !== null,
     ...(najnowsze && akty.length ? { najstarszy: granica ?? Math.min(...akty) } : {}) };
 }
 
