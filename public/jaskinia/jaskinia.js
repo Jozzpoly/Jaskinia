@@ -8045,6 +8045,7 @@ const EN = {
   'Jesteś tu gościem: praca zostaje w tej przeglądarce.': 'You are a guest here: the work stays in this browser.',
   ' (z tego urządzenia)': ' (from this device)',
   'Dom nie przyjął pracy: {0}': 'The house did not take the work: {0}',
+  'Dalej cofaj w samej Jaskini: kliknij jej pasek u góry i Ctrl+Z.': 'Go on undoing in Jaskinia itself: click its bar at the top, then Ctrl+Z.',
   'praca w domu: {0}': 'work in the house: {0}',
   '„{0}” leży już w Jaskini w tej postaci.': '“{0}” already lies in Jaskinia like this.',
   '„{0}” leży w Jaskini. Agenci ją widzą, a Ty otworzysz ją na każdym urządzeniu.': '“{0}” lies in Jaskinia. The agents see it, and you can open it on any device.',
@@ -8483,6 +8484,7 @@ function withAsleep(tree, closed) {
    False when he has rearranged the windows meanwhile: then dockBack and putPartBack find a place beside the old neighbours. */
 function tenKsztalt(a, b) { return !!a && !!b && a.t === b.t && (a.t === 'w' ? a.id === b.id : a.d === b.d && tenKsztalt(a.a, b.a) && tenKsztalt(a.b, b.b)); }
 function wrocNaMiejsce(L, node, przed, byly, W, H) {
+  byly = Array.isArray(byly) ? byly : null;
   if (!node || !przed || !W || !H) return false;
   const ids = leafIds(node), tu = leafIds(L.tree), sa = new Set([...tu, ...ids]), wszyscy = leafIds(przed);
   if (ids.some(x => tu.includes(x) || !wszyscy.includes(x)) || !tu.every(x => wszyscy.includes(x))) return false;
@@ -17331,6 +17333,14 @@ async function zywaOtworz(e, d) {
 const zywaRekord = (p, kiedy) => ({ klucz: p.klucz, gosc: p.gosc, nazwa: p.nazwa, laczy: p.laczy, znane: p.znane, samo: [...p.samo], zapis: p.d.zapis(), dom: p.dom || null, zrodlo: p.zrodlo || null, wDrodze: p.wDrodze || null, format: p.format || null, opisy: p.opisy || {}, pamiec: p.l ? (p.u.czeka ? { id: p.pokojId, ...p.u.pamiec() } : null) : p.pamiec ? { ...p.pamiec, stad: undefined } : null, kiedy });
 /* a work that just came takes the values it goes after, and gives its own to those that go after it */
 function zywaPolaczeniaNowej(p) { for (const x of p.laczy) { const q = ZYWE.get(x.od.klucz); if (q && q !== p) zywaPolaczenia(q); } zywaPolaczenia(p); }
+/* Ctrl+Z and Ctrl+Y come from a hand one at a time, and the browser itself says that a hand has just pressed something (userActivation, a few seconds, a press in
+   a frame counts here too). A tool may only ask: after one click in its window it wound the whole layout of the owner back, its own window with it (Fable,
+   24 Dec). Five in five seconds pass, the same count as for keys a tool makes up (oknoKlawisz, 52d); the rest waits for his hand on Jaskinia itself */
+function zywaCofaReka(e) {
+  const a = typeof navigator === 'object' && navigator.userActivation; if (a && !a.isActive) return false;
+  const teraz = Date.now(), c = (e.cofa = (e.cofa || []).filter(x => teraz - x < 5000)); if (c.length < 5) { c.push(teraz); return true; }
+  if (!e.cofaT || teraz - e.cofaT > 5000) { e.cofaT = teraz; jtoast(t('Dalej cofaj w samej Jaskini: kliknij jej pasek u góry i Ctrl+Z.')); } return false;
+}
 /* what a tool asks; the answer goes back under its question */
 async function zywaWiadomosc(e, d) {
   const odp = (ok, x) => { if (d.id !== undefined) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x ?? null } : { type: 'result', id: d.id, ok: false, error: String(x) }); };
@@ -17368,7 +17378,7 @@ async function zywaWiadomosc(e, d) {
       if (d.samo === true && !zywaSilnik(p, e)) { odp(true, { nieSilnik: true }); return; }
       zywaZmiana(p, d.latka, { samo: d.samo === true, rola: d.samo === true ? zywaRola(e) : null, po: d.po === true, nazwa: lstr(d.nazwa, 60), ciag: typeof d.ciag === 'string' ? e.id + ':' + d.ciag.slice(0, 40) : null, od: e.id, przyjeta: () => odp(true, { w: p.w, ...zywaInfo(p) }) });
     } else if (d.klawisz === true && (d.co === 'cofnij' || d.co === 'ponow')) { // Ctrl+Z pressed in a game that has an address of its own: the same key as anywhere else, so a panel moved a moment ago goes back before an older step of the work
-      const ponow = d.co === 'ponow'; if (oknoMaKlawisze(e0) && !zywaKlawisz(ponow)) (ponow ? redo : undo)(); odp(true, null);
+      const ponow = d.co === 'ponow'; if (oknoMaKlawisze(e0) && zywaCofaReka(e0) && !zywaKlawisz(ponow)) (ponow ? redo : undo)(); odp(true, null);
     } else if (d.co === 'cofnij' || d.co === 'ponow') {
       const r = zywaCofnij(p, { nr: Number.isInteger(d.nr) ? d.nr : undefined, razem: d.razem === true, ponow: d.co === 'ponow' });
       if (r && r.spor && typeof zywaPowiedzCofniete === 'function') zywaPowiedzCofniete(p, r, d.co === 'ponow'); // Ctrl+Z pressed in a tool and held back: he hears why, with „Cofnij oba”, as from the arrow above it (Fable, 24 Dec: the editor was silent)

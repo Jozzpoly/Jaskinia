@@ -1433,6 +1433,7 @@ const EN = {
   'Jesteś tu gościem: praca zostaje w tej przeglądarce.': 'You are a guest here: the work stays in this browser.',
   ' (z tego urządzenia)': ' (from this device)',
   'Dom nie przyjął pracy: {0}': 'The house did not take the work: {0}',
+  'Dalej cofaj w samej Jaskini: kliknij jej pasek u góry i Ctrl+Z.': 'Go on undoing in Jaskinia itself: click its bar at the top, then Ctrl+Z.',
   'praca w domu: {0}': 'work in the house: {0}',
   '„{0}” leży już w Jaskini w tej postaci.': '“{0}” already lies in Jaskinia like this.',
   '„{0}” leży w Jaskini. Agenci ją widzą, a Ty otworzysz ją na każdym urządzeniu.': '“{0}” lies in Jaskinia. The agents see it, and you can open it on any device.',

@@ -209,6 +209,7 @@ function withAsleep(tree, closed) {
    False when he has rearranged the windows meanwhile: then dockBack and putPartBack find a place beside the old neighbours. */
 function tenKsztalt(a, b) { return !!a && !!b && a.t === b.t && (a.t === 'w' ? a.id === b.id : a.d === b.d && tenKsztalt(a.a, b.a) && tenKsztalt(a.b, b.b)); }
 function wrocNaMiejsce(L, node, przed, byly, W, H) {
+  byly = Array.isArray(byly) ? byly : null;
   if (!node || !przed || !W || !H) return false;
   const ids = leafIds(node), tu = leafIds(L.tree), sa = new Set([...tu, ...ids]), wszyscy = leafIds(przed);
   if (ids.some(x => tu.includes(x) || !wszyscy.includes(x)) || !tu.every(x => wszyscy.includes(x))) return false;
