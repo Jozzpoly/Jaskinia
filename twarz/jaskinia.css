@@ -251,7 +251,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-uwaga .uw-przy small { color: var(--ink-3); }
 .jk-uwaga .uw-ctx { margin: 0 0 8px; font-size: 11.5px; color: var(--ink-3); font-family: var(--font-code); font-variation-settings: "MONO" 1; }
 .jk-uwaga textarea { width: 100%; box-sizing: border-box; resize: vertical; }
-.jk-uwaga .uw-hint { margin-left: auto; color: var(--ink-3); font-size: 11px; }
+.jk-uwaga .uw-hint { margin-left: auto; color: var(--ink-3); font-size: 11px; min-width: 0; }
 /* gość: duże zwykłe zdanie na górze, drzwi obok (R2, 15 XII) */
 .jk-uwaga .uw-gosc { margin: 2px 0 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--hand) 55%, transparent); background: color-mix(in srgb, var(--hand) 10%, transparent); }
 .jk-uwaga .uw-gosc[hidden] { display: none; }
@@ -343,7 +343,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-menu .mi-szukaj { position: sticky; top: 0; z-index: 2; width: 100%; box-sizing: border-box; margin: 0 0 4px; }
 .jk-menu.types .mi-szukaj { grid-column: 1 / -1; column-span: all; }
 .jk-menu .mi[hidden], .jk-menu .mi-head[hidden] { display: none; }
-.jk-menu .mi.kb { background: var(--plate-2); outline: 1px solid color-mix(in srgb, var(--hand) 60%, transparent); outline-offset: -1px; }
+.jk-menu .mi.pod-enter { background: var(--plate-2); outline: 1px solid color-mix(in srgb, var(--hand) 60%, transparent); outline-offset: -1px; }
 /* ---------- a panel standing at a window (50b-przy-oknie.js) ----------
    Over the picture, along its right side, and the picture shows through its ground: the game keeps its whole size, as the viewport under the N panel in Blender */
 .win.przy { border: 0; border-left: 1px solid var(--rule-2); border-radius: 0; background: color-mix(in srgb, var(--ground-2) 84%, transparent); box-shadow: -18px 0 30px -26px rgba(0, 0, 0, .9); }
@@ -502,6 +502,8 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 }
 .jk-menu.spaces { min-width: 280px; }
 @media (max-width: 760px) { .jk-menu.types { grid-template-columns: minmax(0, 1fr); } }
+/* „Skocz do…” (59d-skocz.js) comes from a key, not from a button: it stands in the middle of the screen */
+.jk-menu.skocz:not(.sheet) { left: 50% !important; transform: translateX(-50%); max-height: calc(100vh - 120px); }
 .jk-menu.sheet { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important; max-width: none; max-height: 78vh; border-radius: 18px 18px 0 0; padding: 8px 8px calc(10px + env(safe-area-inset-bottom, 0px)); grid-template-columns: minmax(0, 1fr); box-shadow: 0 -10px 40px rgba(0, 0, 0, .45); }
 .jk-menu.sheet::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--rule-2); margin: 2px auto 8px; grid-column: 1 / -1; }
 .jk-menu.sheet .mi { min-height: 46px; font-size: 14.5px; }
@@ -516,7 +518,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .pk-i .sig { width: 22px !important; height: 22px !important; }
 .pk-i .nm { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pk-i .ago { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
-.pk-i:hover, .pk-i.kb { background: var(--plate-3); }
+.pk-i:hover, .pk-i.pod-enter { background: var(--plate-3); }
 .pk-i.cur { box-shadow: inset 3px 0 0 var(--sel); }
 .jk-menu.sheet.jk-picker .pk-i { min-height: 44px; }
 .jk-helpbox { width: min(600px, calc(100vw - 16px)); max-width: none; padding: 16px 18px; }

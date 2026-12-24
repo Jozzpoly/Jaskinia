@@ -2025,9 +2025,9 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
     const rysuj = () => { const q = bezOgonkow(szuk.value.trim()).split(/\s+/).filter(Boolean); el.classList.toggle('szuka', !!q.length); const widac = new Set();
       for (const b of btns) { const s = bezOgonkow(b.textContent), on = q.every(x => s.includes(x)) && !(b.dataset.dubel && q.length); b.hidden = !on; if (on) widac.add(b); }
       let glowa = null; for (const x of el.children) { if (x.classList.contains('mi-head')) { glowa = x; x.hidden = true; } else if (widac.has(x) && glowa) { glowa.hidden = false; glowa = null; } }
-      const n = q.length ? btns.filter(b => !b.hidden && !b.disabled).sort((a, b) => (bezOgonkow(b.querySelector('.mi-l span').textContent).startsWith(q[0]) ? 1 : 0) - (bezOgonkow(a.querySelector('.mi-l span').textContent).startsWith(q[0]) ? 1 : 0))[0] : null; for (const b of btns) b.classList.toggle('kb', b === n); };
+      const n = q.length ? btns.filter(b => !b.hidden && !b.disabled).sort((a, b) => (bezOgonkow(b.querySelector('.mi-l span').textContent).startsWith(q[0]) ? 1 : 0) - (bezOgonkow(a.querySelector('.mi-l span').textContent).startsWith(q[0]) ? 1 : 0))[0] : null; for (const b of btns) b.classList.toggle('pod-enter', b === n); };
     szuk.addEventListener('input', rysuj);
-    szuk.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); (btns.find(b => b.classList.contains('kb')) || null)?.click(); } });
+    szuk.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); (btns.find(b => b.classList.contains('pod-enter')) || null)?.click(); } });
   }
   close = showPopover(el, anchor, at, opts);
   if (!coarse.matches) (szuk || btns.find(b => b.classList.contains('on') && !b.disabled) || btns.find(b => !b.disabled))?.focus({ preventScroll: true });
@@ -2138,7 +2138,7 @@ function openPicker(anchor, onPick, current) {
   const el = h('div', { class: 'jk-menu jk-picker', role: 'dialog', 'aria-label': t('Wybierz projekt') }, input, list);
   let items = [], idx = 0, close = null;
   const pick = r => { close(); onPick(r.name); };
-  const hl = () => items.forEach((it, i) => it.el.classList.toggle('kb', i === idx));
+  const hl = () => items.forEach((it, i) => it.el.classList.toggle('pod-enter', i === idx));
   const draw = () => {
     const q = input.value.trim().toLowerCase();
     list.replaceChildren(); items = [];
@@ -2299,6 +2299,7 @@ function mainMenu(anchor) {
     { label: nTrash ? t('Kosz ({0})', nTrash) : t('Kosz'), desc: t('usunięte układy i notatki bez okna'), icon: 'trash', act: () => openSettings('kosz') },
     { label: t('Eksport i import…'), desc: t('przenieś Jaskinię na inne urządzenie'), icon: 'download', act: () => openSettings('dane') },
     { sep: true },
+    { label: t('Skocz do…'), desc: t('projekt, gra, praca, narzędzie, okno: kilka liter i Enter'), icon: 'search', hint: 'Ctrl+K', act: () => skoczDo() },
     hasMiejsce() ? { label: t('Co nowego'), desc: cnIle() ? t('od ostatniego razu: {0}', tn(cnIle(), 'nowa rzecz', 'nowe rzeczy', 'nowych rzeczy')) : t('co przybyło, z obrazem'), icon: 't_nowe', act: () => cnOtworz() } : null,
     // the two windows he and the agents meet in: until 24 Dec they had no way in from the menu (a helper of Fable's looked for them here)
     hasMiejsce() && miejsceJa ? { label: t('Rozmowa'), desc: DC.lista.length ? t('nowe słowa do Ciebie: {0}', DC.lista.length) : t('wszystko, co mówią do Ciebie agenci, w jednym oknie'), icon: 't_rozmowa', act: () => DC.btn.click() } : null,
@@ -2511,6 +2512,7 @@ function openHelp(anchor) {
         li(t('N i T nad oknem:'), t('panel z prawej (karta zaznaczonego projektu) i z lewej tam, gdzie okno go ma (Ściana: co pokazują karty; Kataster: filtry; Rozmowa: lista rozmów). Klawisz idzie do okna pod kursorem; drugi raz chowa. To samo jest w menu okna.')),
         li(t('Gra w oknie:'), t('klawiaturę ma gra, póki ręka jest nad nią, jak każde okno pod ręką; pierwszy klik i kółko też trafiają do gry. Ręka na pasku jej okna albo na innym oknie oddaje klawisze Jaskini (tam działa Ctrl+Spacja). Gdy piszesz w polu, klawisze zostają w polu, a klik w grę daje je grze.')),
         li(t('Kolory pod siebie:'), t('Ustawienia (Ctrl+,) → Wygląd → „Pod siebie: kolory”. Suwaki przesuwają kolory motywu; trzymany suwak pokazuje Jaskinię za oknem.')),
+        li('Ctrl+K', t('skocz do czegokolwiek, co ma nazwę: projektu, gry, pracy, narzędzia, rozmowy, okna. Kilka liter i Enter.')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),
         li('Ctrl+S', t('zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).'))),
     // after the owner's door his state rides to the house too (55-feedback.js, domStanStart); a guest's stays here
@@ -2935,6 +2937,7 @@ function bindKeys() {
     }
     if (mod && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveCurrent(); return; }
     if (mod && e.key === ',') { e.preventDefault(); ustawieniaKlawisz(); return; }
+    if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); skoczDo(); return; }
     if (mod && e.key === '.') { e.preventDefault(); if (!zaznKlawisz()) slowoTeraz(); return; } // a passage selected in a window rides along (58b-zaznacz.js)
     if (typing) return;
     const k = e.key.toLowerCase();

@@ -173,10 +173,13 @@ function uwagiPustego(s, f) {
 const prosteImie = (x) => String(x).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((c) => c && c !== 'agent' && !/^\d+$/.test(c));
 // Woła się imieniem z rozmowy (Muse, Neon, Krzemień), a uczestnik nazywa się agent-muse-2 albo agent-gemini-neon-rodzynek:
 // imię trafia, gdy każde jego słowo jest w imieniu uczestnika. „Wszyscy” trafia każdego.
+// Kto wszedł do domu pod nazwą programu, a w rozmowie nosi inne imię: twarz podpowiada „@Opus czatu” i Jozz tak na niego mówi, a uczestnik nazywa się agent-claude.
+// Do 24 XII 2026 takie wołanie nie trafiało do nikogo: sześć słów z 16 i 17 XII. To samo imię daje twarz (twarz/jaskinia/55f-wolanie.js, WL_ZWANI).
+const ZWANI = new Map([['agent-claude', ['opus', 'czatu', 'czat', 'opusczatu']]]);
 export function wolaKogos(imie, kto) {
   if (typeof imie !== 'string' || typeof kto !== 'string' || imie.length > 80) return false; // dłuższe nie jest imieniem
   if (imie.trim().toLowerCase() === kto.toLowerCase()) return true;
-  const w = prosteImie(imie), u = prosteImie(kto);
+  const w = prosteImie(imie), u = [...prosteImie(kto), ...(ZWANI.get(kto.toLowerCase()) || [])];
   return w.join(' ') === 'wszyscy' || (w.length > 0 && w.every((c) => u.includes(c)));
 }
 // Dwie drogi do tych samych słów, bierzemy tańszą: po indeksie aktu (wszystko, co zmieniło się po od, także nie słowa) albo

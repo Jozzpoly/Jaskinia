@@ -21,7 +21,9 @@
 //   przy następnej zmianie albo schowaniu karty; stan lokalny zostaje nietknięty;
 // - `wersja` to numer aktu całego domu: porównujemy tylko równość, nigdy nie liczymy na nim.
 
-export const OPOZNIENIE_MS = 25000;
+// 24 XII 2026 z 25 s na 8 s (Opus czatu): ręka Fable przestawiła Start na jednym urządzeniu, a drugie po pierwszym odświeżeniu pokazało
+// stary układ, bo pierwsze jeszcze czekało. Tyle trwa odłożenie myszy i wzięcie telefonu; zapis to dalej ok. 23 wiersze, najwyżej jeden na 8 s.
+export const OPOZNIENIE_MS = 8000;
 export const GRANICA_B = 60 * 1024;
 export const PONOWIEN_409 = 2;
 export const PRZERWA_MS = 15000;

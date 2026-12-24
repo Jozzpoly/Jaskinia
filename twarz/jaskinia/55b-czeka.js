@@ -218,18 +218,21 @@ const czKto = (od) => (typeof wlZLoginu === 'function' && /^[a-z0-9-]+$/.test(St
    (why you, if nothing, how, where to look). "Załatwione" is his move on the same thing: a patch (zmiany, since 17 XII)
    carrying only state zalatwiona and his answer if he wrote one, checked against the version he saw; "Nie teraz" is the
    same setting aside as for proposals. 17 XII 2026, Opus czatu, on Fable's word. */
+const czekaLatka = (p, wersja, zmiany) => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+  body: JSON.stringify({ op: 'jk-czp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rzecz: p.id, rodzaj: 'prosba/1', wersja: wersja != null ? wersja : 'dowolna', zmiany }), signal: AbortSignal.timeout(12000) })
+  .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) }))
+  .catch(e => ({ status: 0, odp: { blad: String(e && e.message || e) } }));
+/* taken back (24 Dec): the request waits again and his sentence is back in the box; the house keeps both moves in its history */
+const czekaOddaj = (p, wersja, odpowiedz) => { if (odpowiedz) CZ.szkice.set('odp:' + p.id, odpowiedz);
+  return czekaLatka(p, wersja, { stan: 'czeka', ...(odpowiedz ? { odpowiedz: null } : {}) }).then(({ status, odp }) => { jtoast(status >= 200 && status < 300 && odp.ok !== false ? t('Prośba znów czeka.') + (odpowiedz ? ' ' + t('Twoja odpowiedź czeka w „Odpowiedz”, nic nie zginęło.') : '') : t('Nie dało się cofnąć: {0}', odp.blad || status)); return czytajCzeka(true); }); };
 function czekaZalatw(m, p, anchor, odpowiedz = '') {
   CZ.bledy.delete(p.id);
-  const op = 'jk-czp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-  return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ op, co: 'poloz', rzecz: p.id, rodzaj: 'prosba/1', wersja: p.wersja != null ? p.wersja : 'dowolna', zmiany: m.zalatwiona(p, odpowiedz) }), signal: AbortSignal.timeout(12000) })
-    .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) }))
-    .catch(e => ({ status: 0, odp: { blad: String(e && e.message || e) } }))
+  return czekaLatka(p, p.wersja, m.zalatwiona(p, odpowiedz))
     .then(({ status, odp }) => {
       if (status >= 200 && status < 300 && odp.ok !== false) {
         CZ.szkice.delete('odp:' + p.id); // the answer is in the house: only now its draft may go (Krzemień, Muse, 17 Dec)
         logEv(t('prośba załatwiona: {0}', czKto(p.od)));
-        jtoast(odpowiedz ? t('Załatwione. {0} przeczyta Twoją odpowiedź w domu.', czKto(p.od)) : t('Załatwione: prośba od {0} schodzi z listy.', czKto(p.od)), null, 8000);
+        jtoast(odpowiedz ? t('Załatwione. {0} przeczyta Twoją odpowiedź w domu.', czKto(p.od)) : t('Załatwione: prośba od {0} schodzi z listy.', czKto(p.od)), { label: t('Cofnij'), act: () => czekaOddaj(p, odp.wersja, odpowiedz) }, 9000);
         return czytajCzeka(true);
       }
       CZ.bledy.set(p.id, status === 401 || status === 403 ? t('Załatwia właściciel: wejdź swoim linkiem albo odciskiem.') + (odp.blad ? ' (' + odp.blad + ')' : '')
@@ -249,12 +252,13 @@ function czekaOdpowiedzPop(m, p, anchor) {
   let close = null;
   const inp = h('textarea', { class: 'jk-in', rows: 3, maxlength: 2000, 'aria-label': t('Twoja odpowiedź'), placeholder: t('Twoja odpowiedź (zostanie przy prośbie, agent ją przeczyta)') });
   czSzkic('odp:' + p.id, inp);
-  const ok = () => { const w = inp.value.trim(); close(); czekaZalatw(m, p, anchor, w); };
-  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
-  close = showPopover(h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Odpowiedz i załatw') },
-    h('h3', { text: t('Odpowiedz i załatw') }), h('p', { class: 'uw-ctx', text: p.tresc }), inp,
-    h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Załatwione'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
-      h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' }))), anchor);
+  // Enter sends, as in the Conversation, and an empty box sends nothing; the one button used to say „Załatwione” (Fable's hand, 24 Dec)
+  const ok = () => { const w = inp.value.trim(); if (!w) { inp.focus(); return; } close(); czekaZalatw(m, p, anchor, w); };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
+  close = showPopover(h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Odpowiedz: {0}', p.tresc) },
+    h('h3', { text: t('Odpowiedz') }), h('p', { class: 'uw-ctx', text: p.tresc }), inp,
+    h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Wyślij odpowiedź'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
+      h('small', { class: 'uw-hint', text: t('{0} ją przeczyta, a prośba zejdzie z listy.', czKto(p.od)) + (phone ? '' : ' ' + t('Enter wysyła, Shift+Enter nowy wiersz.')) }))), anchor);
   inp.focus();
 }
 function czekaProsba(m, p, c, odlozona) {

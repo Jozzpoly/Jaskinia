@@ -8,7 +8,9 @@ const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Krzemi
 /* the words of a name without Polish signs, the house's „agent-” and its numbers: agent-muse-2 is Muse */
 const wlCzlony = (x) => String(x || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(c => c && c !== 'agent' && !/^\d+$/.test(c));
 /* the name a login of the house is called by: a known line (agent-gemini-neon-rodzynek is Neon), else the login said like a name */
+const WL_ZWANI = { 'agent-claude': 'Opus czatu' }; // came in under the name of the program, is called by another: the house knows it too (worker/srodowisko-http.mjs, ZWANI)
 function wlZLoginu(login) {
+  if (typeof login === 'string' && Object.hasOwn(WL_ZWANI, login)) return WL_ZWANI[login];
   const u = wlCzlony(login);
   return WL_STALI.find(n => n !== 'Wszyscy' && wlCzlony(n).every(c => u.includes(c)))
     || String(login || '').replace(/^agent-/, '').replace(/-\d+$/, '').replace(/^./, c => c.toUpperCase());
@@ -33,13 +35,14 @@ const wlCzyWlasciciel = (im) => {
 };
 /* the residents one can call: the fixed lines first, then every agent the house knows (uczestnik/1) under the name one
    says, no automats, no repeats. Pass { zWlascicielem: true } where calling the owner (@Jozz) also belongs (Rozmowa, Uwaga). */
-function wlImiona({ zWlascicielem = false } = {}) {
+function wlImiona({ zWlascicielem = false, podpowiedz = false } = {}) {
   const out = [...WL_STALI], low = new Set(out.map(s => s.toLowerCase()));
   if (typeof RZ !== 'undefined' && RZ.ucz) for (const [login, rola] of RZ.ucz) {
     const imie = rola === 'agent' && login ? wlZLoginu(login) : '';
     if (!imie || low.has(imie.toLowerCase())) continue;
     low.add(imie.toLowerCase()); out.push(imie);
   }
+  if (!podpowiedz) for (const login of Object.keys(WL_ZWANI)) { const im = login.replace(/^agent-/, '').replace(/^./, c => c.toUpperCase()); if (!low.has(im.toLowerCase())) { low.add(im.toLowerCase()); out.push(im); } } // the name under which he stood here until 24 Dec is still a call („@Claude” in older words), only no longer suggested
   if (zWlascicielem) {
     const w = wlWlasciciel();
     if (w && !low.has(w.toLowerCase())) { low.add(w.toLowerCase()); out.push(w); }
@@ -282,7 +285,7 @@ function wlPole(ta) {
   let lista = null, wyb = 0, pasujace = [], start = -1, wake = false;
   const zamknij = () => { if (lista) lista.remove(); lista = null; start = -1; };
   const szukaj = () => {
-    const p = wlPodpowiedz(ta.value.slice(0, ta.selectionStart), wlImiona({ zWlascicielem: true }), wlSluchaja);
+    const p = wlPodpowiedz(ta.value.slice(0, ta.selectionStart), wlImiona({ zWlascicielem: true, podpowiedz: true }), wlSluchaja);
     if (!p) return zamknij();
     if (typeof rzUczestnicy === 'function') rzUczestnicy(); // once per page: the residents, also before „Rozmowa” was ever open
     if (p.wake !== wake) wyb = 0;

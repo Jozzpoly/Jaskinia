@@ -1821,4 +1821,10 @@ const EN = {
   'ostatnie dwa tygodnie': 'the last two weeks', 'Nowe wersje': 'New versions', 'to już widziałeś': 'you have seen these', 'wcześniej: {0}': 'earlier: {0}', 'Powiedz agentom o: {0}': 'Tell the agents about: {0}', 'Praca w narzędziu „{0}”.': 'A work in “{0}”.',
   'Przez ostatnie dwa tygodnie nic nowego tu nie przybyło.': 'Nothing new came here in the last two weeks.', 'Co przybyło w Jaskini, z obrazem: prace, narzędzia, gry i ona sama. Klik bierze rzecz do ręki, chorągiewka zostawia słowo o niej.': 'What came to Jaskinia, with pictures: works, tools, games and Jaskinia itself. A click takes a thing in hand, the flag leaves a word about it.',
   '{0} jest teraz w rodzinie „{1}”. Ctrl+Z cofa.': '{0} is now in the family “{1}”. Ctrl+Z undoes it.', '{0} zaznaczone są teraz w rodzinie „{1}”. Ctrl+Z cofa.': 'The {0} selected are now in the family “{1}”. Ctrl+Z undoes it.',
+  'Skocz do…': 'Jump to…', 'projekt, gra, praca, narzędzie, okno: kilka liter i Enter': 'a project, game, work, tool, window: a few letters and Enter', 'Skocz do: projekt, gra, praca, narzędzie, okno…': 'Jump to: a project, game, work, tool, window…',
+  'skocz do czegokolwiek, co ma nazwę: projektu, gry, pracy, narzędzia, rozmowy, okna. Kilka liter i Enter.': 'jump to anything that has a name: a project, game, work, tool, talk, window. A few letters and Enter.',
+  'praca w: {0}': 'a work in: {0}', 'zagraj': 'play', 'Prace': 'Works', 'Rozmowy': 'Talks', 'zakładka': 'tab', 'Zakładki': 'Tabs', 'Projekty': 'Projects',
+  'rzecz, której tu nie ma': 'a thing that is not here', 'rzecz bez nazwy': 'a thing without a name', 'Zaplecze domu: {0}': 'The back room of the house: {0}', 'Propozycja agenta': 'An agent’s proposal',
+  'Wyślij odpowiedź': 'Send the answer', '{0} ją przeczyta, a prośba zejdzie z listy.': '{0} will read it and the request will leave the list.', 'Enter wysyła, Shift+Enter nowy wiersz.': 'Enter sends, Shift+Enter starts a new line.',
+  'Prośba znów czeka.': 'The request waits again.', 'Nie dało się cofnąć: {0}': 'Could not undo: {0}',
 };
