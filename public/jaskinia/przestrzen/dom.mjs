@@ -1067,8 +1067,10 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (!q.otwarte) { const id = n === 'pointerup' && P.telefon && performance.now() - q.od < 340 ? rzeczPod(lokalnie(e)) : null; if (id != null && jestPolozona(id) && !podglad) setTimeout(() => otworzPolozona(id), 0); return; } // stuknięta otwiera się, jak ikona na telefonie
     poMenu = true; clearTimeout(dotykTimer); palce.delete(e.pointerId); anulujGest(); if (reka && reka.gest) reka.anulowanie(); popros(); }, true);
   root.addEventListener('touchend', (e) => { if (!poMenu) return; poMenu = false; e.preventDefault(); }, { capture: true, passive: false }); // bez tego przeglądarka dokłada klik w miejscu palca i zamyka nim menu
-  for (const [n, f] of [['pointerdown', dol], ['pointermove', ruch], ['pointerup', gora], ['pointercancel', przerwij], ['dblclick', dwuklik], ['contextmenu', menu]]) root.addEventListener(n, f, true);
-  root.addEventListener('wheel', kolko, { capture: true, passive: false });
+  // otwarta teczka leży nad mozaiką i ma własną rękę; mozaika słyszy ją pierwsza, więc sama ją przepuszcza, chyba że już coś niesie
+  const naScenie = (f) => (e) => { if (!mGest && e.target.closest && e.target.closest('.prz-tecz')) return; f(e); };
+  for (const [n, f] of [['pointerdown', dol], ['pointermove', ruch], ['pointerup', gora], ['pointercancel', przerwij], ['dblclick', dwuklik], ['contextmenu', menu]]) root.addEventListener(n, naScenie(f), true);
+  root.addEventListener('wheel', naScenie(kolko), { capture: true, passive: false });
   root.addEventListener('pointerleave', () => { if (!mGest && najechana != null) { najechana = null; liniaPod = null; odswiezKarty(); } });
   scena.addEventListener('pointermove', (e) => { if (t === 0) { const n = reka.rzeczPod(lokalnie(e).x, lokalnie(e).y); if (n !== najechana) { najechana = n; odswiezKarty(); } } });
   // odczucie przy t = 0: wciśnięcie, niesienie, styk sąsiadów z kinematyki silnika
@@ -1759,7 +1761,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const wiescCala = h('div', { class: 'prz-wiesc prz-wiesc-cala', hidden: true, 'aria-hidden': 'true' }); root.append(wiescCala);
   let wiescT = 0;
   function powiedzWOknie(tx, ms = 6000) {
-    clearTimeout(wiescT);
+    clearTimeout(wiescT); if (P.telefon) tx = tx.replace(/Ctrl\+Z (oddaje|cofa)/, t_('„Cofnij” u góry $1')); // na telefonie nie ma klawiszy
     wiesc.textContent = tx; wiesc.title = tx; wiesc.hidden = false; wiesc.classList.remove('gasnie', 'cala'); wiescCala.hidden = true;
     requestAnimationFrame(() => { if (wiesc.hidden || !wiesc.isConnected || (wiesc.offsetWidth > 0 && wiesc.scrollWidth <= wiesc.clientWidth + 1)) return; wiescCala.textContent = tx; wiescCala.hidden = false; wiescCala.classList.remove('gasnie'); wiesc.classList.add('cala'); });
     wiescT = setTimeout(() => { wiesc.classList.add('gasnie'); wiescCala.classList.add('gasnie'); wiescT = setTimeout(() => { wiesc.hidden = wiescCala.hidden = true; }, 400); }, ms);
