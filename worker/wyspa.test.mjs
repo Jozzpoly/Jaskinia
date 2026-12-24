@@ -8,7 +8,7 @@ const P = (s) => new URL('../public' + s, import.meta.url).href;
 registerHooks({ resolve: (n, k, dalej) => (BIBLIOTEKI[n] ? { url: P(BIBLIOTEKI[n]), shortCircuit: true } : dalej(n, k)) }); // ta sama mapa nazw, którą dostaje strona narzędzia
 const plotno = new Proxy({}, { get: () => () => {}, set: () => true }); // płótno, które przyjmuje wszystko i nic nie rysuje
  globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => plotno }) };
-const { wyspa, WYSEPKA, czytajMape, wysokoscMapy, naCzymStoi, gdzieStart, naMape, BOK, PIETRO, WODA } = await import(P('/jaskinia/wyspa.mjs')), THREE = await import(P('/klocki/three-0.180.0.mjs'));
+const { wyspa, WYSEPKA, czytajMape, wysokoscMapy, naCzymStoi, gdzieStart, naMape, zdejmijKlocek, polozKlocek, BOK, PIETRO, WODA } = await import(P('/jaskinia/wyspa.mjs')), THREE = await import(P('/klocki/three-0.180.0.mjs'));
 
 // mała wymyślona mapa: 12 na 12, trawa na dwóch klockach ziemi; przez środek rzeka (jeden klocek piasku pod wodą), nad nią most w poziomie drogi
 const N = 12, mapka = (d = () => null) => { const k = {}; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) k[x + ',' + y] = d(x, y) ?? (x === 6 ? 'pw' : 'zzt'); return { format: 'mapa-klockow/2', rozmiar: N, kolumny: k }; };
@@ -93,4 +93,20 @@ test('WY12. latarnia i drzewo pchane powoli nisko, jak kołem auta, przewracają
 test('WY6. strona, która bierze wyspę, dostaje w mapie importu wszystko, czego wyspa używa', () => {
   const m = JSON.parse(mapaBibliotek("<script type=module>import { wyspa } from 'jaskinia/wyspa';</script>").replace(/<[^>]*>/g, '')).imports;
   for (const n of ['jaskinia/wyspa', 'jaskinia/mieszkancy', 'three', 'three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/utils/BufferGeometryUtils.js']) assert.equal(m[n], BIBLIOTEKI[n], n); assert.ok(!m.box3d, 'fizykę bierze gra, gdy chce'); assert.equal(BOK, 5);
+});
+// Maszyna zmienia wyspę (24 XII): hak bierze klocek i stawia go gdzie indziej, a dziurę widać w edytorze obok
+test('WY20. klocek z wierzchu i z powrotem: drzewo to nie ziemia, dno zostaje, dołek pod poziomem morza robi się stawem, a klocki wrzucone do morza groblą', () => {
+  assert.deepEqual(['zzt', 'zzts', 'pp', 'pw', 'p', '', undefined, 'zztl', 'zzto', 'zztcc', 'pwd'].map((t) => { const r = zdejmijKlocek(t); return r && r.c + ':' + r.zostaje; }), ['t:zz', 's:zzt', 'p:pw', null, null, null, null, null, null, 'c:zztc', 'd:pw']);
+  assert.deepEqual([['zz', 't'], ['pw', 't'], ['', 'k'], ['kw', 'k'], ['zztl', 't'], ['z'.repeat(16), 't'], ['zz', 'l'], ['zz', 'zz'], ['zz', undefined]].map(([t, c]) => polozKlocek(t, c)), ['zzt', 'pt', 'kw', 'kk', null, null, null, null, null]);
+  for (const t of ['zzt', 'pt', 'zzts']) { const r = zdejmijKlocek(t); assert.equal(polozKlocek(r.zostaje, r.c), t, 'tam i z powrotem'); }
+});
+test('WY21. W.podnies i W.poloz zmieniają mapę przez jej pracę: ziemia od razu niżej, krok ma nazwę, a bez zgody, bez ręki i poza mapą nic', async () => {
+  const kroki = [], prosby = []; let stan = mapka(), reka = true, slucha = []; const praca = { zmieniam: true, wolno: () => reka, get stan() { return stan; }, na(f) { slucha.push(f); return praca; }, naObecnych() {}, zamknij() {}, zmien(nazwa, f) { stan = structuredClone(stan); f(stan); kroki.push(nazwa); slucha.forEach((g) => g(stan)); return true; } }, dawny = globalThis.jk;
+  globalThis.jk = { praca: async (o) => { prosby.push(o); return praca; }, pytaj: async () => null };
+  try {
+    const W = wyspa({ scena: new THREE.Scene(), zmieniam: true }), id = 'm'.repeat(26); await W.zPracy({ stan: { swiat: { mapa: id } }, na() {} }); assert.deepEqual([prosby[0].zmieniam, prosby[0].czyta, W.zmieniam], [true, ['mapa-klockow/2'], true]);
+    const [x, z] = W.naMape(2, 3), przed = W.teren(x, z), k = W.podnies(x + 1, z - 1); assert.deepEqual([k.c, k.x, k.z, k.bok, k.wys, stan.kolumny['2,3']], ['t', x, z, BOK, PIETRO, 'zz']); assert.ok(Math.abs(przed - W.teren(x, z) - PIETRO) < 0.2, 'ziemia zeszła o klocek'); assert.ok(Math.abs(k.y - (przed - PIETRO / 2)) < 1e-6);
+    const [mx, mz] = W.naMape(6, 1); assert.equal(W.poloz(mx, mz, k.c), true); assert.equal(stan.kolumny['6,1'], 'pt', 'w rzece stoi teraz grobla'); assert.ok(W.teren(mx, mz) > WODA); assert.deepEqual(kroki, ['Klocek w górę', 'Klocek na ziemię']);
+    assert.equal(W.podnies(900, 0), null, 'za wyspą'); assert.equal(W.poloz(900, 0, 't'), false); reka = false; assert.equal(W.podnies(x, z), null, 'nikt niczego nie nacisnął'); reka = true; praca.zmieniam = false; assert.equal(W.podnies(x, z), null, 'gość patrzy'); assert.equal(W.zmieniam, false); assert.equal(kroki.length, 2); W.zwolnij();
+  } finally { globalThis.jk = dawny; }
 });
