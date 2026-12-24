@@ -92,6 +92,8 @@ export function zbuduj() {
     'jk.js': plikJk(SKRYPT_OKNA).replace(/\r\n/g, '\n'), // źródła na Windows mają CRLF, a wydany plik ma być wszędzie ten sam
     // mieszkańcy mapy dla każdej gry w domu ('jaskinia/mieszkancy'): jedno życie, które liczy i wyspa, i samochód
     'mieszkancy.mjs': czytaj(T('mieszkancy.mjs')),
+    // ta sama wyspa w każdej grze ('jaskinia/wyspa'): ziemia, woda, drzewa, latarnie, niebo i fizyka gruntu
+    'wyspa.mjs': czytaj(T('wyspa.mjs')),
     // Przestrzeń: moduły ES ładowane przez import() z 54-przestrzen.js (bez zmian, jak trzy wyżej)
     ...Object.fromEntries(readdirSync(T('przestrzen')).filter((f) => f.endsWith('.mjs')).sort().map((f) => ['przestrzen/' + f, czytaj(T('przestrzen', f))])),
   };

@@ -776,7 +776,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       // wypełnienie zamiast przerywanej obwódki; nazwa z liczbą w lewym górnym rogu pola, chwyt za nią niesie rodzinę.
       // W stanie ciekłym to samo pole staje się tacą dzielnicy rodziny razem z nagłówkiem, jak ramka rodziny na starej
       // mapie działek; w przejściu płynie między jednym a drugim (11 XII: rodziny bez ramek i ciasno to była różnica)
-      const ramkiW = regula && regula.ramki === false ? 0 : tnij(1 - t * 2, 0, 1), { wRece: niesieDo = new Map(), bezRodziny = '' } = stan(); // kafel w ręce -> rodzina, do której teraz należy
+      const bezRamek = !!staly.bezRamek, ramkiW = bezRamek || (regula && regula.ramki === false) ? 0 : tnij(1 - t * 2, 0, 1), { wRece: niesieDo = new Map(), bezRodziny = '' } = stan(); // kafel w ręce -> rodzina, do której teraz należy
       const dzR = new Map();
       // klucz dzielnicy rodziny w stanie ciekłym to „r:<rodzina>”, klucz półki w stałym to sama rodzina
       if (ck && t > 0) for (const D of ck.dzielnice) if (!D.drobne) { const wR = !!nies && nies.D.klucz === D.klucz; dzR.set(String(D.klucz).replace(/^r:/, ''), wR ? { ...wRece('t:' + D.klucz, nies.D.prostokat), wR } : plynnie('t:' + D.klucz, zLupa(D.prostokat))); }
@@ -813,7 +813,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         if (R) { const g = -2; fx += (R.x - g - fx) * t; fy += (R.y - g - fy) * t; fw += (R.w + 2 * g - fw) * t; fh += (R.h + 2 * g - fh) * t; }
         f.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)`;
         f.style.width = fw.toFixed(1) + 'px'; f.style.height = fh.toFixed(1) + 'px';
-        f.style.opacity = R ? '1' : String(aP); // bez dzielnicy w stanie ciekłym (cała rodzina w drobnych) pole gaśnie jak dawniej
+        f.style.opacity = R ? (bezRamek ? t.toFixed(3) : '1') : String(aP); // na telefonie ikony nie mają ramek, więc taca wchodzi dopiero z mozaiką; bez dzielnicy w stanie ciekłym (cała rodzina w drobnych) pole gaśnie jak dawniej
         f.style.borderRadius = (10 - 5 * t).toFixed(1) + 'px';
         // w stanie ciekłym taca ma płytę motywu i kreskę, jak pudełko rodziny na starej mapie (szczeliny między kaflami
         // pokazują wtedy tacę, nie tło sceny); w stałym zostaje ciche pole

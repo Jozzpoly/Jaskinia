@@ -154,7 +154,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function przeliczStaly() {
     staly = stalyBaza = M.ukladStaly({ rzeczy, miejsca: miejscaTeraz(), rodziny, miara: miara(), regula });
     ekranTel = P.telefon && okno.w > 0 ? ekranTelefonu(rzeczy, okno.w, regula && regula.telefon) : null;
-    if (ekranTel) staly = { ...stalyBaza, prostokaty: ekranTel.prostokaty, ramki: [], granice: { x: 0, y: 0, w: okno.w, h: ekranTel.wys } };
+    if (ekranTel) staly = { ...stalyBaza, prostokaty: ekranTel.prostokaty, bezRamek: true, granice: { x: 0, y: 0, w: okno.w, h: ekranTel.wys } };
   }
   function przeliczCiekly() {
     if (!(okno.w > 0 && okno.h > 0)) { ck = null; return; }

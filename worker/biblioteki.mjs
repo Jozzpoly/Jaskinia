@@ -16,11 +16,11 @@ export const DODATKI_THREE = [
   'lines/Line2.js', 'lines/LineGeometry.js', 'lines/LineMaterial.js', 'lines/LineSegments2.js', 'lines/LineSegmentsGeometry.js',
   'math/SimplexNoise.js', 'math/ImprovedNoise.js', 'math/Capsule.js', 'math/Octree.js', 'math/MeshSurfaceSampler.js', 'libs/stats.module.js',
 ];
-// Czytnik jego modeli i życie mieszkańców są nasze i rosną razem z domem, więc nie mają numeru: zawsze bieżące, spod /jaskinia/ (twarz/modele.mjs, twarz/mieszkancy.mjs).
-const PLIK = { modele: '/jaskinia/modele.mjs', mieszkancy: '/jaskinia/mieszkancy.mjs', three: `/klocki/three-${THREE}.mjs`, dodatki: `/klocki/three-dodatki-${THREE}.mjs`, box3d: `/klocki/box3d-${BOX3D}.mjs` };
+// Czytnik jego modeli, życie mieszkańców i sama wyspa są nasze i rosną razem z domem, więc nie mają numeru: zawsze bieżące, spod /jaskinia/ (twarz/modele.mjs, twarz/mieszkancy.mjs, twarz/wyspa.mjs).
+const PLIK = { modele: '/jaskinia/modele.mjs', mieszkancy: '/jaskinia/mieszkancy.mjs', wyspa: '/jaskinia/wyspa.mjs', three: `/klocki/three-${THREE}.mjs`, dodatki: `/klocki/three-dodatki-${THREE}.mjs`, box3d: `/klocki/box3d-${BOX3D}.mjs` };
 export const BIBLIOTEKI = {
   three: PLIK.three, [`three@${THREE}`]: PLIK.three, 'three/addons': PLIK.dodatki, box3d: PLIK.box3d, [`box3d@${BOX3D}`]: PLIK.box3d, 'box3d.js': PLIK.box3d, 'box3d.js/inline': PLIK.box3d,
-  'jaskinia/modele': PLIK.modele, 'jaskinia/mieszkancy': PLIK.mieszkancy,
+  'jaskinia/modele': PLIK.modele, 'jaskinia/mieszkancy': PLIK.mieszkancy, 'jaskinia/wyspa': PLIK.wyspa,
   ...Object.fromEntries(DODATKI_THREE.flatMap((s) => [['three/addons/' + s, PLIK.dodatki], ['three/examples/jsm/' + s, PLIK.dodatki]])),
 };
 export const PLIKI_BIBLIOTEK = [...new Set(Object.values(BIBLIOTEKI))];
@@ -31,6 +31,7 @@ export function bibliotekiDla(tekst) {
   const uzyte = Object.keys(BIBLIOTEKI).filter((n) => tekst.includes(`'${n}'`) || tekst.includes(`"${n}"`) || tekst.includes('`' + n + '`'));
   const dolacz = (...l) => { for (const n of l) if (!uzyte.includes(n)) uzyte.push(n); }; // biblioteka sama bierze inne, a mapa jest jedna na całą stronę
   if (uzyte.includes('jaskinia/modele')) dolacz('three/addons/loaders/GLTFLoader.js', 'three/addons/loaders/OBJLoader.js', 'three/addons/utils/BufferGeometryUtils.js', 'three/addons/utils/SkeletonUtils.js');
+  if (uzyte.includes('jaskinia/wyspa')) dolacz('jaskinia/mieszkancy', 'three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/utils/BufferGeometryUtils.js');
   if (uzyte.some((n) => BIBLIOTEKI[n] === PLIK.dodatki)) dolacz('three');
   return Object.fromEntries(uzyte.map((n) => [n, BIBLIOTEKI[n]]));
 }

@@ -8576,6 +8576,7 @@ const EN = {
   'model 3D': '3D model', 'Weź do Materiałów': 'Take into Materials', 'Pobierz plik': 'Download the file', 'Przeciągnij: obrót · kółko: bliżej i dalej': 'Drag: turn · wheel: closer and further', 'Ten model potrzebuje jeszcze plików obok: {0}.': 'This model also needs files beside it: {0}.', 'Model nie przyszedł z domu ({0}).': 'The model did not come from the house ({0}).',
   'Publiczna kopia: {0}': 'Public copy: {0}', 'osobna strona dla ludzi, zwykle starsza': 'a page of its own for people, usually older',
   'Strona tej gry teraz nie odpowiada': 'The page of this game does not answer now', 'gra obok listy: {0}': 'game beside the list: {0}', 'Powtórka w kółko': 'Repeating', 'Powtórka': 'Repeat', 'kliknij, a prowadzisz Ty': 'click and you drive', 'Półka': 'Shelf', 'Panel T: półka': 'Panel T: shelf', 'Szukaj na półce': 'Search the shelf', 'Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.': 'Take it and put it where you like. A click opens it over the rest.', 'Nic takiego tu nie ma.': 'Nothing like that here.', 'Światy i prace': 'Worlds and works', 'Schowaj półkę': 'Hide the shelf', 'Półka: co tu postawić': 'Shelf: what to put here', 'Karta zaznaczonego projektu': 'Card of the selected project',
+  'to otwiera tylko kliknięcie w tym oknie': 'only a click in this window opens this', 'za często': 'too often',
   'Odłóż kanał': 'Put channel away', 'Odłożono kanał #{0}.': 'Put channel #{0} away.', 'kanał odłożony: {0}': 'channel put away: {0}',
   'Przywrócono kanał #{0}.': 'Restored channel #{0}.', 'Zmieniono kanał #{0}.': 'Updated channel #{0}.', 'Założono kanał #{0}.': 'Created channel #{0}.',
   'Cofnięto zmianę w #{0}.': 'Undid change in #{0}.', 'Cofnięto zmianę przypięć w #{0}.': 'Undid pin change in #{0}.',
@@ -16249,7 +16250,7 @@ addEventListener('message', ev => {
   if (d.type === 'moduly' || d.type === 'moduly-wynik' || d.type === 'moduly-padl') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
   if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
-  if (e.okno && oknoWiadomosc(e, d)) return; // a window from the house (52d-okno-rzecz.js)
+  if (e.okno ? oknoWiadomosc(e, d) : graPyta(e, d)) return; // a window from the house, and a game that asks for a menu, a message or a question (52d-okno-rzecz.js)
   if (d.type === 'klawisz' && !e.okno && e.zywa && (d.ctrl || d.meta) && !d.alt && /^[zy]$/i.test(d.key)) { oknoKlawisz(e, d); return; } // a game on a living work: his Ctrl+Z in it is the same Ctrl+Z as everywhere (until 23 Dec it went nowhere); its other keys are its own
   if (d.type === 'skrot' && document.activeElement !== e.frame && !rekaWOknie(e)) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
   if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
@@ -18300,6 +18301,43 @@ function oknoPas(e, tekst, guziki) {
 }
 
 /* ---------- the window's words to the shell ---------- */
+/* What the shell does for a window that asks: a menu, a message, a question, a thing opened beside, a link. The contract promises them to every window, and until 24 Dec
+   only the tools with their own place in the menu had them: a game's word went on to the window host, which knows nothing of them. So „Ziemia” in the car was silent
+   when he clicked it, and the word about a lost wheel never came. From a game a menu, a question and a thing beside need his hand on that very window; a message has a pace */
+const GRA_PYTA = ['menu', 'ask', 'open', 'toast', 'link'], rekaNiedawno = e => rekaWOknie(e) || (zPosredniej(e) ? !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 10e3 : rekaTu(e)); // 10 s: a tool often reads the house before it can show the menu he clicked for
+function graPyta(e, d) {
+  if (!GRA_PYTA.includes(d.type) || !L.wins[e.id]) return false;
+  const nie = x => { if (d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ok: false, error: x }); return true; }, teraz = Date.now();
+  if (d.type === 'toast') { const l = (e.mowilo = (e.mowilo || []).filter(x => teraz - x < 60e3)); if (l.length >= 12 || (l.length && teraz - l[l.length - 1] < 1200)) return nie(t('za często')); l.push(teraz); }
+  else if (!rekaNiedawno(e)) return nie(t('to otwiera tylko kliknięcie w tym oknie'));
+  try { return oknoUslugi(e, d, nazwaSceny(e) || (e.gosc && e.gosc.nazwa) || liveName(e)); } catch (err) { return nie(String(err && err.message || err)); }
+}
+function oknoUslugi(e, d, nazwa) {
+  const odp = (ok, x) => { if (d.id !== undefined) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x ?? null } : { type: 'result', id: d.id, ok: false, error: String(x) }); };
+  if (d.type === 'open' && d.rzecz !== undefined) { // a thing of the house beside the window that asks: the map this car stands on, in the editor it is built in
+    if (typeof d.rzecz !== 'string' || !GOSC_ID.test(d.rzecz) || !zywaWolnoOtworzyc(e)) { odp(false, t('rzecz z domu otwiera tylko kliknięcie w tym oknie')); return true; }
+    // a work in its own tool, or in another one that reads its format, and nothing else: a talk, a project or an older version of a game is not for a tool to put before him
+    rzGet('/api/srodowisko/rzecz?id=' + d.rzecz).then(x => (x.d && x.d.rzecz && linkRodzaj(x.d.rzecz) === 'siedlisko' ? rzeczZAdresu(d.rzecz + (typeof d.narzedzie === 'string' && GOSC_ID.test(d.narzedzie) ? '~' + d.narzedzie : '')) : null)).then(id => { if (!id) { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); odp(true, { okno: id }); }, err => odp(false, err && err.message || err)); return true;
+  }
+  if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } openWinOfType(d.typ); odp(true, null); return true; }
+  if (d.type === 'menu') { oknoMenuZOkna(e, d, odp); return true; }
+  if (d.type === 'toast') {
+    const ms = Math.min(15000, Math.max(2000, Number(d.ms) || 7000)); let klik = false;
+    jtoast(nazwa + ': ' + (lstr(d.tekst, 200) || '…'), d.guzik ? { label: lstr(d.guzik, 30), act: () => { klik = true; odp(true, { klik: true }); } } : null, ms);
+    setTimeout(() => { if (!klik) odp(true, { klik: false }); }, ms + 50);
+    return true;
+  }
+  if (d.type === 'ask') {
+    const r = oknoPunkt(e, d.x, d.y);
+    let jest = false;
+    const close = askPop(oknoKotwica(r), { title: (lstr(d.tytul, 80) ? lstr(d.tytul, 80) + ' · ' : '') + t('okno „{0}”', nazwa), text: lstr(d.tekst, 300) || '?', ok: lstr(d.tak, 30) || t('Tak'), okClass: d.grozne ? 'danger' : '', cancel: lstr(d.nie, 30) || t('Nie') }, () => { jest = true; odp(true, { tak: true }); });
+    oknoPoZamknieciu(() => { if (!jest) odp(true, { tak: false }); focusGame(e.id); });
+    void close;
+    return true;
+  }
+  if (d.type === 'link') { linkZOkna(e, d).then(x => odp(!!x, x || t('nie ma czego skopiować')), err => odp(false, err && err.message || err)); return true; } // 59a-linki.js
+  return false;
+}
 // called from the message listener of 52-przyrzady.js before anything else; true: this module answered it
 function oknoWiadomosc(e, d) {
   if (!e.okno) return false;
@@ -18314,36 +18352,15 @@ function oknoWiadomosc(e, d) {
   if (!OKNO_SWOJE.includes(d.type)) return false;
   const T = typeOf(L.wins[e.id]);
   try {
+    if (GRA_PYTA.includes(d.type)) return oknoUslugi(e, d, T.name);
     if (d.type === 'blad') { const tx = lstr(d.tekst, 200) || t('błąd'); e.okno.blad = tx; logEv(t('okno {0}: błąd: {1}', T.name, tx)); oknoPas(e, t('W oknie „{0}” coś się wysypało: {1}', T.name, tx)); return true; }
     if (d.type === 'klawisz') { oknoKlawisz(e, d); return true; }
     if (d.type === 'dymek') { oknoDymek(e, d.tekst ? d : null); return true; }
     if (d.type === 'select') { if (typeof d.projekt !== 'string' || !Object.hasOwn(R, d.projekt)) { odp(false, t('nie ma projektu {0}', String(d.projekt).slice(0, 60))); return true; } select(d.projekt, 'win'); odp(true, { projekt: d.projekt }); return true; }
-    if (d.type === 'open' && d.rzecz !== undefined) { // a thing of the house beside the window that asks: the map this car stands on, in the editor it is built in
-      if (typeof d.rzecz !== 'string' || !GOSC_ID.test(d.rzecz) || !zywaWolnoOtworzyc(e)) { odp(false, t('rzecz z domu otwiera tylko kliknięcie w tym oknie')); return true; }
-      // a work in its own tool, or in another one that reads its format, and nothing else: a talk, a project or an older version of a game is not for a tool to put before him
-      rzGet('/api/srodowisko/rzecz?id=' + d.rzecz).then(x => (x.d && x.d.rzecz && linkRodzaj(x.d.rzecz) === 'siedlisko' ? rzeczZAdresu(d.rzecz + (typeof d.narzedzie === 'string' && GOSC_ID.test(d.narzedzie) ? '~' + d.narzedzie : '')) : null)).then(id => { if (!id) { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); odp(true, { okno: id }); }, err => odp(false, err && err.message || err)); return true;
-    }
-    if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } openWinOfType(d.typ); odp(true, null); return true; }
     if (d.type === 'cofnij') { const s0 = H().undo[H().undo.length - 1]; if (!rekaWOknie(e) || !s0 || s0.okno !== e.id) { odp(false, t('okno cofa tylko własny ostatni krok, zaraz po kliknięciu w nim; resztę cofa właściciel (Ctrl+Z)')); return true; } undo(); odp(true, null); return true; }
-    if (d.type === 'menu') { oknoMenuZOkna(e, d, odp); return true; }
-    if (d.type === 'toast') {
-      const ms = Math.min(15000, Math.max(2000, Number(d.ms) || 7000)); let klik = false;
-      jtoast(T.name + ': ' + (lstr(d.tekst, 200) || '…'), d.guzik ? { label: lstr(d.guzik, 30), act: () => { klik = true; odp(true, { klik: true }); } } : null, ms);
-      setTimeout(() => { if (!klik) odp(true, { klik: false }); }, ms + 50);
-      return true;
-    }
-    if (d.type === 'ask') {
-      const r = oknoPunkt(e, d.x, d.y);
-      let jest = false;
-      const close = askPop(oknoKotwica(r), { title: (lstr(d.tytul, 80) ? lstr(d.tytul, 80) + ' · ' : '') + t('okno „{0}”', T.name), text: lstr(d.tekst, 300) || '?', ok: lstr(d.tak, 30) || t('Tak'), okClass: d.grozne ? 'danger' : '', cancel: lstr(d.nie, 30) || t('Nie') }, () => { jest = true; odp(true, { tak: true }); });
-      oknoPoZamknieciu(() => { if (!jest) odp(true, { tak: false }); focusGame(e.id); });
-      void close;
-      return true;
-    }
     if (d.type === 'notatka') { oknoNotatka(e, d, odp); return true; }
     if (d.type === 'narzedzia') { oknoNarzedzia(e, d, odp); return true; }
     if (d.type === 'zaznaczenie') { oknoZaznaczenie(e, d); return true; }
-    if (d.type === 'link') { linkZOkna(e, d).then(x => odp(!!x, x || t('nie ma czego skopiować')), err => odp(false, err && err.message || err)); return true; } // 59a-linki.js
   } catch (err) { odp(false, err && err.message || err); return true; }
   return false;
 }
@@ -18381,7 +18398,7 @@ function oknoPoZamknieciu(fn) {
   mo.observe(document.body, { childList: true });
 }
 function oknoMenuZOkna(e, d, odp) {
-  const poz = Array.isArray(d.pozycje) ? d.pozycje.slice(0, 40) : [], zReki = rekaWOknie(e); // a menu he opened by a click here: what he chooses in it he did in this window. One the tool opened by itself gives it no hand
+  const poz = Array.isArray(d.pozycje) ? d.pozycje.slice(0, 40) : [], zReki = rekaNiedawno(e); // a menu he opened by a click here: what he chooses in it he did in this window. One the tool opened by itself gives it no hand
   let wybrane = null;
   const items = poz.map(p => {
     if (!p || typeof p !== 'object') return null;
