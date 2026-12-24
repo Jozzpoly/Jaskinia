@@ -11,6 +11,8 @@ on:
   pull_request:
     paths: ["twarz/**", "public/**", "worker/**", "proby/reka/**", "tools/dom-u-siebie.mjs", "tools/twarz-zbuduj.mjs", ".github/workflows/reka.yml"]
   workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * *' # raz w nocy na żywych danych: czy dzisiejsze nazwy i daty niczego nie psują. Gałęzie i główna sprawdzają się na danych z jednej chwili
 permissions:
   contents: read
 concurrency:
@@ -34,7 +36,7 @@ jobs:
       # przeglądarka osobno, poza repozytorium: Jaskinia sama Playwrighta nie potrzebuje (sharp: dwie próby patrzą na barwy zrzutu).
       # Bez --with-deps: biblioteki do Chrome są już na tej maszynie, a pobieranie ich przez apt trwało 24 XII raz szesnaście minut wobec trzech minut samych prób
       - run: mkdir -p ../pw && npm install --prefix ../pw --no-audit --no-fund playwright@1.63.0 sharp@0.35.4 && ../pw/node_modules/.bin/playwright install --only-shell chromium
-      - run: node proby/reka/wszystkie.mjs --czesc ${{ matrix.czesc }}/6 --zrzuty "$RUNNER_TEMP/zrzuty"
+      - run: node proby/reka/wszystkie.mjs --czesc ${{ matrix.czesc }}/6 ${{ github.event_name == 'schedule' && '--zywe-dane' || '' }} --zrzuty "$RUNNER_TEMP/zrzuty"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
