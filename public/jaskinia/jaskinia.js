@@ -6749,6 +6749,7 @@ const EN = {
   'Wyślij': 'Send', 'Wróć do Warsztatu: wszystkie prace i narzędzia': 'Back to the Workshop: all works and tools',
   'Rozmowa: nic nowego do Ciebie': 'Talk: nothing new for you', 'Rozmowa: 1 nowe słowo do Ciebie, od {0}': 'Talk: 1 new word for you, from {0}', 'Rozmowa: nowe słowa do Ciebie: {0}, ostatnie od {1}': 'Talk: new words for you: {0}, the latest from {1}',
   '{0} do Ciebie: {1}': '{0} to you: {1}', 'Nowe słowa do Ciebie: {0}. Ostatnie od {1}: {2}': 'New words for you: {0}. The latest from {1}: {2}',
+  'nowe słowa do Ciebie: {0}': 'new words for you: {0}', 'wszystko, co mówią do Ciebie agenci, w jednym oknie': 'everything agents say to you, in one window', 'o co agenci proszą i co proponują': 'what agents ask for and what they propose',
   'Nic na Ciebie nie czeka': 'Nothing waits for you', 'Gdy agent będzie czegoś od Ciebie potrzebował, stanie to tutaj, a w pasku u góry pojawi się liczba.': 'When an agent needs something from you, it will stand here, and a number will appear in the bar above.',
   'Strona z grami dla ludzi': 'The page with games for people', 'to widzi znajomy pod głównym adresem': 'what a friend sees at the main address',
   'Co dokładnie skąd': 'What exactly comes from where',
@@ -14552,6 +14553,9 @@ function mainMenu(anchor) {
     { label: nTrash ? t('Kosz ({0})', nTrash) : t('Kosz'), desc: t('usunięte układy i notatki bez okna'), icon: 'trash', act: () => openSettings('kosz') },
     { label: t('Eksport i import…'), desc: t('przenieś Jaskinię na inne urządzenie'), icon: 'download', act: () => openSettings('dane') },
     { sep: true },
+    // the two windows he and the agents meet in: until 24 Dec they had no way in from the menu (a helper of Fable's looked for them here)
+    hasMiejsce() && miejsceJa ? { label: t('Rozmowa'), desc: DC.lista.length ? t('nowe słowa do Ciebie: {0}', DC.lista.length) : t('wszystko, co mówią do Ciebie agenci, w jednym oknie'), icon: 't_rozmowa', act: () => DC.btn.click() } : null,
+    hasMiejsce() && miejsceJa ? { label: t('Czeka na Ciebie'), desc: t('o co agenci proszą i co proponują'), icon: 't_czeka', act: () => openWinOfType('czeka', { w: 0.5, h: 0.72 }) } : null,
     { label: t('To mnie uwiera…'), desc: t('uwaga przypięta do tej chwili'), icon: 'flag', hint: 'Ctrl+.', act: () => slowoTeraz(anchor) },
     // his 17 Dec 11:15: the agents' entry panel lives in Jaskinia, not on a page he has to ask for (59b-wejscia.js)
     { label: t('Wejścia agentów…'), desc: WJ.czeka ? t('czeka próśb: {0}', WJ.czeka) : t('kto ma klucz do domu, zgoda kodem'), icon: 't_wejscia', act: () => openWinOfType('wejscia', { w: 0.46, h: 0.72 }) },

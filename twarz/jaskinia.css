@@ -596,6 +596,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk.phone .jk-selbox { min-width: 0; }
 .jk.phone .jk-bar { gap: 4px; padding-inline: 4px 8px; padding-top: env(safe-area-inset-top, 0px); }
 .jk.phone .jk-brand { gap: 4px; padding-inline: 4px; }
+.jk.phone .jk-bar:has(.jk-rz-b.jest) .jk-ver { display: none; } /* a word to him needs the room more than the number of the version */
 .jk.phone.z-gier .jk-ver, .jk.phone.z-gier .jk-brand .cv, .jk.phone.z-gier .jk-undo { display: none; } /* a guest from the page with the games: the way back to them needs the room more than the release number does */
 .jk.phone .jk-gry { margin: 0 2px 0 0; padding: 5px 10px 5px 6px; }
 .jk.phone .jk-selb { padding: 2px 8px 2px 3px; gap: 4px; max-width: 100%; }

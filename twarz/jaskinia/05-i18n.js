@@ -25,6 +25,7 @@ const EN = {
   'Wyślij': 'Send', 'Wróć do Warsztatu: wszystkie prace i narzędzia': 'Back to the Workshop: all works and tools',
   'Rozmowa: nic nowego do Ciebie': 'Talk: nothing new for you', 'Rozmowa: 1 nowe słowo do Ciebie, od {0}': 'Talk: 1 new word for you, from {0}', 'Rozmowa: nowe słowa do Ciebie: {0}, ostatnie od {1}': 'Talk: new words for you: {0}, the latest from {1}',
   '{0} do Ciebie: {1}': '{0} to you: {1}', 'Nowe słowa do Ciebie: {0}. Ostatnie od {1}: {2}': 'New words for you: {0}. The latest from {1}: {2}',
+  'nowe słowa do Ciebie: {0}': 'new words for you: {0}', 'wszystko, co mówią do Ciebie agenci, w jednym oknie': 'everything agents say to you, in one window', 'o co agenci proszą i co proponują': 'what agents ask for and what they propose',
   'Nic na Ciebie nie czeka': 'Nothing waits for you', 'Gdy agent będzie czegoś od Ciebie potrzebował, stanie to tutaj, a w pasku u góry pojawi się liczba.': 'When an agent needs something from you, it will stand here, and a number will appear in the bar above.',
   'Strona z grami dla ludzi': 'The page with games for people', 'to widzi znajomy pod głównym adresem': 'what a friend sees at the main address',
   'Co dokładnie skąd': 'What exactly comes from where',
