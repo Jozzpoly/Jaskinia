@@ -276,7 +276,7 @@ export class Reka {
     const t = this.trafienie(z.sx, z.sy);
     if (t.rodzaj === 'pusto') {
       if (z.dotyk) { this.gest = { rodzaj: 'widok', start, kam0: { ...this.kam } }; return this._zmiana(); }
-      this.gest = { rodzaj: 'ramka', start, teraz: start, dokladaj: !!z.shift, zaznPrzed: new Set(this.zazn), wejsciePrzed: this.wejscie };
+      this.gest = { rodzaj: 'ramka', start, teraz: start, dokladaj: !!(z.shift || z.ctrl), zaznPrzed: new Set(this.zazn), wejsciePrzed: this.wejscie };
       return this._zmiana();
     }
     if (t.rodzaj === 'uchwyt') {
@@ -288,6 +288,8 @@ export class Reka {
     // rzecz albo grupa
     let id = t.id, wejdz = null;
     const grupaRzeczy = t.rzecz != null ? this.rzeczy.get(t.rzecz).grupa : null;
+    // Ctrl+klik dokłada rzecz do zaznaczenia albo ją odejmuje, jak w Windowsie; liczy się dopiero puszczenie bez ruchu, więc Ctrl+ciągnięcie dalej niesie samą tę rzecz bez przyciągania
+    const doklad = z.ctrl && !z.shift && !grupaRzeczy ? new Set(this.zazn) : null;
     if (z.ctrl && t.rzecz != null) { id = t.rzecz; this.wejscie = grupaRzeczy || null; } // Ctrl: od razu w głąb, jak w Illustratorze
     else if (grupaRzeczy && id === grupaRzeczy && this.zazn.has(grupaRzeczy) && !z.shift) wejdz = { grupa: grupaRzeczy, rzecz: t.rzecz }; // drugi klik (bez ruchu) wejdzie w grupę; ciągnięcie niesie całą
     else if (this.wejscie && grupaRzeczy !== this.wejscie) this.wejscie = null; // klik poza grupą wychodzi z niej
@@ -296,7 +298,7 @@ export class Reka {
     else if (!this.zazn.has(id)) this.zazn = new Set([id]);
     else zwezAPoPuszczeniu = this.zazn.size > 1; // klik bez ruchu w jedną z kilku zaznaczonych zostawia tylko ją
     this._oczyscZaznaczenie();
-    this.gest = { rodzaj: 'moze', start, id, zwez: zwezAPoPuszczeniu, shift: !!z.shift, dotyk: !!z.dotyk, wejdz };
+    this.gest = { rodzaj: 'moze', start, id, zwez: zwezAPoPuszczeniu, shift: !!z.shift, dotyk: !!z.dotyk, wejdz, doklad };
     this._zmiana();
   }
 
@@ -395,6 +397,7 @@ export class Reka {
     if (!g || g.rodzaj === 'chwytG') return;
     if (g.rodzaj === 'moze') {
       if (g.wejdz) { this.wejscie = g.wejdz.grupa; this.zazn = new Set([g.wejdz.rzecz]); }
+      else if (g.doklad) { if (g.doklad.has(g.id)) g.doklad.delete(g.id); else g.doklad.add(g.id); this.zazn = g.doklad; this._oczyscZaznaczenie(); }
       else if (g.zwez) this.zazn = new Set([g.id]);
       this.gest = null;
       return this._zmiana();
