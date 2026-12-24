@@ -1483,6 +1483,14 @@ function kadrKarty(r) {
   const kadr = kadrGry(r), o = obrazGry(r);
   return kadr ? ruchKadru(playA(r, { class: 'karta-kadr', title: `Zagraj: ${r.short}\nNa obrazie: ${o.co}`, 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, kadr, h('span', { class: 'kadr-znak' }, playIcon())), kadr) : null;
 }
+/* the name of a project is never broken inside a word („ReflexBr” over „ain” in a narrow window, 24 Dec 2026): its size follows from the room and from its longest word, counted in letters
+   (a capital and an „m” take more, an „i” less) and handed to the stylesheet as --naj */
+function nazwaKarty(nazwa) {
+  const waga = c => /[ilj.,:'()| -]/.test(c) ? 0.55 : /[tfr]/.test(c) ? 0.8 : /[mwMW]/.test(c) ? 1.4 : /[A-ZĄĆĘŁŃÓŚŹŻ0-9]/.test(c) ? 1.14 : 1;
+  const el = h('h1', { id: 'h-repo', style: { fontStretch: nazwa.length > 16 ? '86%' : '108%' }, text: nazwa });
+  el.style.setProperty('--naj', Math.max(...nazwa.split(/[\s-]+/).map(x => [...x].reduce((a, c) => a + waga(c), 0)), 4).toFixed(1));
+  return el;
+}
 function repoView(r) {
   const v = h('div', { class: 'view repo' });
   const fam = FAM[r.family];
@@ -1492,16 +1500,16 @@ function repoView(r) {
     sigil(r, 148),
     h('div', { style: { minWidth: 0 } },
       kadrKarty(r),
-      h('h1', { id: 'h-repo', style: { fontStretch: r.short.length > 16 ? '86%' : '108%' }, text: r.short }),
+      nazwaKarty(r.short),
       h('div', { class: 'sub' },
         // a project born in the Jaskinia has no repository: no code name, no "empty" twice (15 Dec 2026)
         r.projekt ? h('span', { class: 'chip new', text: r.pages ? 'projekt z Jaskini' : 'nowy projekt, jeszcze bez wersji' }) : [h('span', { class: 'code', text: r.name }), lifeBadge(r.life), heatChip(r)],
         r.private ? h('span', { class: 'chip priv', text: 'prywatne' }) : h('span', { class: 'chip', text: 'publiczne' }),
-        h('span', { text: `nr ${r.no} w kolejności założenia` }),
+        h('span', { class: 'nr', text: `nr ${r.no} w kolejności założenia` }),
         live.pushed[r.name] ? h('span', { class: 'chip new', text: 'nowe od zrzutu: ' + ago(live.pushed[r.name]) }) : null),
       h('div', { class: 'acts' },
         r.pages && r.life !== 'zakończone' ? playA(r, { class: 'btn hot' }, playIcon(), HOSTED ? 'Zagraj' : 'Zagraj na Pages') : null,
-        r.url ? h('a', { class: 'btn', href: r.url, target: '_blank', rel: 'noopener', text: 'Otwórz na GitHubie' }) : null,
+        r.url ? h('a', { class: 'btn', href: r.url, target: '_blank', rel: 'noopener', title: 'Otwórz na GitHubie' }, h('span', { class: 'gh-dlugo', text: 'Otwórz na GitHubie' }), h('span', { class: 'gh-krotko', 'aria-hidden': 'true', text: 'GitHub' })) : null,
         cap.comments ? h('button', { class: 'btn', type: 'button', onclick: async e => {
           const b = e.currentTarget;
           try { await cap.comments.openComposer({ element: header }); }

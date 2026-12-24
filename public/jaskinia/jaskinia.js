@@ -5620,6 +5620,14 @@ function kadrKarty(r) {
   const kadr = kadrGry(r), o = obrazGry(r);
   return kadr ? ruchKadru(playA(r, { class: 'karta-kadr', title: `Zagraj: ${r.short}\nNa obrazie: ${o.co}`, 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, kadr, h('span', { class: 'kadr-znak' }, playIcon())), kadr) : null;
 }
+/* the name of a project is never broken inside a word („ReflexBr” over „ain” in a narrow window, 24 Dec 2026): its size follows from the room and from its longest word, counted in letters
+   (a capital and an „m” take more, an „i” less) and handed to the stylesheet as --naj */
+function nazwaKarty(nazwa) {
+  const waga = c => /[ilj.,:'()| -]/.test(c) ? 0.55 : /[tfr]/.test(c) ? 0.8 : /[mwMW]/.test(c) ? 1.4 : /[A-ZĄĆĘŁŃÓŚŹŻ0-9]/.test(c) ? 1.14 : 1;
+  const el = h('h1', { id: 'h-repo', style: { fontStretch: nazwa.length > 16 ? '86%' : '108%' }, text: nazwa });
+  el.style.setProperty('--naj', Math.max(...nazwa.split(/[\s-]+/).map(x => [...x].reduce((a, c) => a + waga(c), 0)), 4).toFixed(1));
+  return el;
+}
 function repoView(r) {
   const v = h('div', { class: 'view repo' });
   const fam = FAM[r.family];
@@ -5629,16 +5637,16 @@ function repoView(r) {
     sigil(r, 148),
     h('div', { style: { minWidth: 0 } },
       kadrKarty(r),
-      h('h1', { id: 'h-repo', style: { fontStretch: r.short.length > 16 ? '86%' : '108%' }, text: r.short }),
+      nazwaKarty(r.short),
       h('div', { class: 'sub' },
         // a project born in the Jaskinia has no repository: no code name, no "empty" twice (15 Dec 2026)
         r.projekt ? h('span', { class: 'chip new', text: r.pages ? 'projekt z Jaskini' : 'nowy projekt, jeszcze bez wersji' }) : [h('span', { class: 'code', text: r.name }), lifeBadge(r.life), heatChip(r)],
         r.private ? h('span', { class: 'chip priv', text: 'prywatne' }) : h('span', { class: 'chip', text: 'publiczne' }),
-        h('span', { text: `nr ${r.no} w kolejności założenia` }),
+        h('span', { class: 'nr', text: `nr ${r.no} w kolejności założenia` }),
         live.pushed[r.name] ? h('span', { class: 'chip new', text: 'nowe od zrzutu: ' + ago(live.pushed[r.name]) }) : null),
       h('div', { class: 'acts' },
         r.pages && r.life !== 'zakończone' ? playA(r, { class: 'btn hot' }, playIcon(), HOSTED ? 'Zagraj' : 'Zagraj na Pages') : null,
-        r.url ? h('a', { class: 'btn', href: r.url, target: '_blank', rel: 'noopener', text: 'Otwórz na GitHubie' }) : null,
+        r.url ? h('a', { class: 'btn', href: r.url, target: '_blank', rel: 'noopener', title: 'Otwórz na GitHubie' }, h('span', { class: 'gh-dlugo', text: 'Otwórz na GitHubie' }), h('span', { class: 'gh-krotko', 'aria-hidden': 'true', text: 'GitHub' })) : null,
         cap.comments ? h('button', { class: 'btn', type: 'button', onclick: async e => {
           const b = e.currentTarget;
           try { await cap.comments.openComposer({ element: header }); }
@@ -11359,6 +11367,27 @@ function wallCtx(c) {
 const GROUPS = [['all', 'Wszystkie projekty'], ['one', 'Zaznaczony projekt'], ['stat', 'Statystyki'], ['misc', 'Inne']];
 
 function pad(...kids) { return h('div', { class: 'jk-pad' }, ...kids); }
+/* The inside of a window takes the shape his hand gives it, in the same frame: a ResizeObserver is heard before the paint. Jozz, 24 Dec: „emrgencja jest chujowa, naprzykład w takim
+   układzie jak teraz (…) ile to przestrzeni marnuje, serio da się to zrobić lepiej”. What CSS can say stands in jaskinia.css, under „shape”; here is what needs counting. The room comes in
+   the pixels the content counts in, so the window's own zoom changes it too. ułoż is called only when the room really changed, and on „jeszcze()”, when what stands there changed */
+function naKsztalt(box, c, uloz) {
+  const body = box.closest('.wbody');
+  if (!body || typeof ResizeObserver !== 'function') return () => {};
+  let bylo = '';
+  const licz = nowe => {
+    const z = parseFloat(box.style.zoom) || 1, w = body.clientWidth / z, hh = body.clientHeight / z, k = Math.round(w) + 'x' + Math.round(hh);
+    if (!w || !hh || (k === bylo && nowe !== true)) return;
+    bylo = k; uloz(w, hh);
+  };
+  const ro = new ResizeObserver(() => licz()); ro.observe(body); ro.observe(box); licz();
+  c.onDispose(() => ro.disconnect());
+  return () => licz(true);
+}
+/* the forms go from the one that says the most to the smallest; the first that stands whole in the window stays, and when none does, the last one scrolls */
+function pierwszaCala(el, formy, miesci) {
+  for (const f of formy) { el.dataset.forma = f; if (miesci(f)) return f; }
+  return el.dataset.forma;
+}
 /* what the colours mean: life as of the snapshot, calm when old, red only for what needs attention */
 function lifeLegend() {
   return h('div', { class: 'jk-legend', 'aria-label': t('Kolor: życie projektu w chwili danych') },
@@ -11385,16 +11414,28 @@ function renderSpis(box, c) {
         const lvl = r.life === 'zakończone' ? -1 : heatOf(r.last_ts);
         list.append(h('div', { class: 'spis-r', role: 'listitem', 'data-repo': r.name },
           h('button', { class: 'spis-b', type: 'button', onclick: () => c.select(r.name), title: `${r.short}: ${LIFE[r.life]?.label}, commit ${ago(r.last_ts)}` },
-            sigil(r, 20), h('span', { class: 'nm', text: r.short }), h('i', { class: 'dot' + (lvl < 0 ? ' none' : ''), style: { background: lvl === 0 ? 'var(--h0)' : `var(${heatVar(lvl)})` } }), h('span', { class: 'ago', text: r.last_ts ? ago(r.last_ts) : t('puste') })),
+            sigil(r, 40), h('span', { class: 'nm', text: r.short }), h('i', { class: 'dot' + (lvl < 0 ? ' none' : ''), style: { background: lvl === 0 ? 'var(--h0)' : `var(${heatVar(lvl)})` } }), h('span', { class: 'ago', text: r.last_ts ? ago(r.last_ts) : t('puste') }), h('span', { class: 'opis', text: B.workLine ? B.workLine(r) : B.senseText(r) })),
           r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'spis-play', title: t('Zagraj: {0}', r.short), 'aria-label': t('Zagraj: {0}', r.short) }, icon('play', 12)) : null));
       }
     }
     if (!list.firstChild) list.append(h('p', { class: 'jk-empty', text: t('Nic nie pasuje.') }));
   };
-  q.addEventListener('input', () => { st.q = q.value; c.save(); draw(); });
+  q.addEventListener('input', () => { st.q = q.value; c.save(); draw(); }); // the form stays while he types: a list that changed its size under every letter would run away from the eye
   draw();
-  box.append(h('div', { class: 'jk-pad spis-w' }, q, list));
+  const w = h('div', { class: 'jk-pad spis-w' }, q, list);
+  box.append(w);
+  if (c.phone) { w.dataset.forma = 'zwykly'; return; }
+  /* every project in sight when it can be: as few columns as hold the list, and each row says as much as the room allows (the sentence about the project, the size of its sign) */
+  naKsztalt(box, c, (W, Hh) => {
+    const kol = f => Math.max(1, Math.floor((W - 16) / SPIS_KOL[f])), stoi = f => {
+      for (let k = Math.min(Math.max(1, Math.ceil(W / 560)), kol(f)); k <= kol(f); k++) { w.style.columnCount = k; if (w.offsetHeight <= Hh + 1 && w.scrollWidth <= w.clientWidth + 1) return true; }
+      return false;
+    };
+    pierwszaCala(w, Object.keys(SPIS_KOL), stoi);
+    if (w.offsetHeight > Hh + 1) { w.dataset.forma = 'ciasny'; w.style.columnCount = kol('ciasny'); } // it scrolls anyway, so it says when, too
+  });
 }
+const SPIS_KOL = { duzy: 300, opis: 236, zwykly: 210, ciasny: 192, drobny: 158 }; // the narrowest column each form reads in
 
 /* which version of its project a game window plays (N5, 11 Dec); null is the project's main page. st.wersja holds what he picked:
    a commit, or 'glowna' for the main page. Nothing picked (22 Dec): the newest, the same one a plain „Zagraj” gives. That one is
@@ -11616,6 +11657,44 @@ function renderWhen(box, c) {
     h('section', { class: 'st-pl flat' }, stHead(t('Rodzaje gałęzi'), t('po przedrostku nazwy')), statKinds(m))));
 }
 
+/* „Do zagrania” fills whatever shape the window has (Jozz, 24 Dec: „przy takim scisnięciu jak teraz, do zagrania powinno być przystosowane, czesto tak bym uzywał, przecież jest tutaj dosyć
+   miejsca na obrazek, na nazwę, na logo”). Of all the column counts the one that shows the most of the pictures with every game in sight wins, and each tile chooses its form for itself: the
+   words beside the picture („obok”), under it („pod”) or on it („na”). The newest games take the cells that would stand empty. Only where the tiles would be too small for a hand does the
+   window scroll, and then a part of the next row says that there is more. Returns what it chose (proby/reka/ksztalty-okien.cjs) */
+const KADR = 16 / 9, KAFEL_W = 118, KAFEL_H = 62;
+function formaKafla(w, hh) { // [form, how much of the tile works: the picture not cut away, the words up to what a sentence needs]
+  const r = w / hh, slowa = a => 0.5 * Math.min(a, 16000) / (w * hh);
+  if (r >= 2.35 && w >= 230) { const pw = Math.min(hh * KADR, w * 0.56); return ['obok', pw / w * (pw / hh / KADR) + slowa((w - pw) * hh)]; }
+  const pod = hh - w / KADR;
+  if (w >= 200 && pod >= 66) return ['pod', 1 - pod / hh + slowa(pod * w)];
+  return ['na', Math.min(r / KADR, KADR / r) - 0.5 * Math.min(0.5, 30 / hh)];
+}
+function ulozKafle(el, W, Hh, g = 8) {
+  const kafle = [...el.children], n = kafle.length;
+  let naj = null;
+  const proba = (k, rz, hh) => {
+    const w = (W - g * (k - 1)) / k, wolne = Math.min(k * rz - n, n), szer = w * 2 + g; // the empty cells go to the first tiles, two cells each
+    if (w < Math.min(KAFEL_W, W) || hh < KAFEL_H || wolne && k < 2) return;
+    const ocena = (wolne * 2 * formaKafla(szer, hh)[1] + (n - wolne) * formaKafla(w, hh)[1]) / (k * rz);
+    if (!naj || ocena > naj.ocena) naj = { k, rz, w, hh, wolne, ocena };
+  };
+  for (let k = 1; k <= n; k++) { const rz = Math.ceil(n / k); proba(k, rz, (Hh - g * (rz - 1)) / rz); }
+  const caly = !!naj;
+  if (!naj) { // no room for all: as many whole rows as go in, and the beginning of the next one
+    const k = Math.max(1, Math.floor((W + g) / (150 + g))), w = (W - g * (k - 1)) / k, rz = Math.ceil(n / k), h0 = w >= 230 ? 76 : clamp(w / KADR, KAFEL_H, 120), ile = Math.max(1, Math.floor((Hh + g) / (h0 + g)));
+    naj = { k, rz, w, hh: Math.max(KAFEL_H, (Hh - g * ile) / (ile + 0.35)), wolne: k > 1 ? k * rz - n : 0 };
+  }
+  el.classList.add('ulozone'); el.classList.toggle('przewija', !caly);
+  el.style.gridTemplateColumns = `repeat(${naj.k}, minmax(0, 1fr))`; el.style.gridAutoRows = naj.hh + 'px';
+  kafle.forEach((x, i) => {
+    const dwa = i < naj.wolne, w = dwa ? naj.w * 2 + g : naj.w, f = formaKafla(w, naj.hh)[0], slowa = f === 'pod' ? naj.hh - w / KADR - 14 : f === 'obok' ? naj.hh - 12 : naj.hh * 0.42;
+    x.dataset.forma = f; x.style.gridColumn = dwa ? 'span 2' : '';
+    const imie = f === 'na' ? 24 : 21, linie = Math.floor((slowa - imie) / 16.6); // the lines of the sentence that go in whole, under the name
+    x.style.setProperty('--linie', Math.max(1, Math.min(linie, 9))); x.classList.toggle('maly', f === 'na' && w < 156); x.classList.toggle('bez-zdania', linie < (f === 'na' ? 2 : 1) || (f === 'na' && w < 260));
+  });
+  return naj;
+}
+
 /* the parcel map: zooming in magnifies it (the window scrolls), zooming out gives each parcel more room */
 function renderMap(box, c) {
   const z = c.z, k = Math.max(1, z);
@@ -11715,7 +11794,7 @@ const TYPES = {
     } },
   spis: { group: 'all', name: 'Spis projektów', glyph: 't_spis', desc: 'Krótka lista według rodzin, z wyszukiwarką. Klik zaznacza projekt.', render: renderSpis },
   zagraj: { group: 'all', name: 'Do zagrania', glyph: 't_zagraj', desc: 'Projekty ze stroną do grania, najświeższe pierwsze.',
-    render(box) { const sec = B.playStrip(); box.append(sec || pad(h('p', { class: 'jk-empty', text: t('Żaden projekt nie ma strony do grania.') }))); } },
+    render(box, c) { const sec = B.playStrip(); box.append(sec || pad(h('p', { class: 'jk-empty', text: t('Żaden projekt nie ma strony do grania.') }))); if (sec && !c.phone) naKsztalt(box, c, (W, Hh) => ulozKafle(sec.querySelector('.plays'), W - 16, Hh - 16)); } },
   ustalenia: { group: 'all', name: 'Ustalenia', glyph: 't_ustalenia', desc: 'Co reguły znalazły w repo, od poważnych do drobnych.',
     render(box, c) { const st = c.win.st; st.feed = Object.assign({ feedOpen: false, feedAll: false }, st.feed || {}); box.append(B.findingsFeed({ st: st.feed, save: () => c.save() })); } },
   zmiany: { group: 'all', name: 'Od poprzedniego zrzutu', glyph: 't_zmiany', desc: 'Co się ruszyło między dwoma ostatnimi zrzutami.',
