@@ -92,10 +92,11 @@ function doCiebieStart() {
   if (!hasMiejsce() || miejsceJa !== true || DC.stoi) return;
   DC.stoi = true; RZ.rysuj.add(dcPokaz); czytaneWymien();
   rzUczestnicy(); rzCzytaj(3000);
-  document.addEventListener('jk:akt', () => {
+  const naAkt = () => {
     if (DC.t || document.hidden || dcRozmowaOtwarta()) return;
     DC.t = setTimeout(() => { DC.t = 0; if (!document.hidden) rzCzytaj(DC_AKT - 1000); }, Math.max(1500, DC_AKT - (Date.now() - RZ.t)));
-  });
+  };
+  document.addEventListener('jk:akt', naAkt); document.addEventListener('jk:na-zywo', naAkt);
   addEventListener('visibilitychange', () => { if (!document.hidden) { rzCzytaj(DC_AKT); dcPokaz(); } });
   setInterval(() => { if (!document.hidden && kanalStan !== 'na-zywo') rzCzytaj(DC_CICHO - 1000); }, DC_CICHO);
   setInterval(() => { if (!document.hidden && (lsGet(KEY_RZ_WIDZ) || '') !== DC.widz) dcPokaz(); }, 1500); // he read something in „Rozmowa”: the number goes down

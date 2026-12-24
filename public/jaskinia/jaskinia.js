@@ -19961,6 +19961,7 @@ function jaskiniaKanal(stan) {
   if (kanalStan === stan) return;
   kanalStan = stan;
   renderSnap();
+  if (stan === 'na-zywo') document.dispatchEvent(new CustomEvent('jk:na-zywo')); // what was said while the channel was closed (a break, or before it opened) no act will tell of any more: whoever shows words reads once again
 }
 
 window.__JASK_DANE = { przyjmij: jaskiniaPrzyjmij, sprawdzone: jaskiniaSprawdzone, kanal: jaskiniaKanal, akt: jaskiniaAkt, obecni: lista => { if (typeof wlObecni === 'function') wlObecni(lista); } };
@@ -22226,7 +22227,7 @@ function renderRozmowa(box, c) {
   const naAkt = () => { if (stan.aktT || document.hidden) return; stan.aktT = setTimeout(() => { stan.aktT = 0; if (!document.hidden) { rzCzytaj(5500); rzCzytajKanaly(5500); } }, Math.max(700, 6000 - (Date.now() - RZ.t))); };
   const naWidok = () => { if (!document.hidden) { rzCzytaj(); rzCzytajKanaly(); } };
   const naRozmowe = () => rysuj();
-  document.addEventListener('jk:akt', naAkt);
+  document.addEventListener('jk:akt', naAkt); document.addEventListener('jk:na-zywo', naAkt);
   document.addEventListener('jk:rozmowa', naRozmowe);
   addEventListener('visibilitychange', naWidok);
   // otwarta rozmowa sama prosi dom o odpowiedzi agentów (askRozmowa dociąga je z Commons, najwyżej raz na dwie minuty)
@@ -22235,7 +22236,7 @@ function renderRozmowa(box, c) {
   CZ.rysuj.add(czekaDraw);
   const zPracami = () => { if (watek.querySelector('.pr-karta')) { stan.przewin = false; rysuj(); } };
   if (typeof PRACE !== 'undefined') PRACE.rysuj.add(zPracami);
-  c.onDispose(() => { anulujPrzewin(); roTok.disconnect(); if (typeof PRACE !== 'undefined') PRACE.rysuj.delete(zPracami); RZ.rysuj.delete(rysujZDomu); CZ.rysuj.delete(czekaDraw); ro.disconnect(); clearInterval(co); clearTimeout(stan.aktT); document.removeEventListener('jk:akt', naAkt); document.removeEventListener('jk:rozmowa', naRozmowe); removeEventListener('visibilitychange', naWidok); });
+  c.onDispose(() => { anulujPrzewin(); roTok.disconnect(); if (typeof PRACE !== 'undefined') PRACE.rysuj.delete(zPracami); RZ.rysuj.delete(rysujZDomu); CZ.rysuj.delete(czekaDraw); ro.disconnect(); clearInterval(co); clearTimeout(stan.aktT); document.removeEventListener('jk:akt', naAkt); document.removeEventListener('jk:na-zywo', naAkt); document.removeEventListener('jk:rozmowa', naRozmowe); removeEventListener('visibilitychange', naWidok); });
   if (jeden) c.rysuj = () => { odp = null; stan.komunikat = null; stan.wymus = true; stan.przewin = true; rysuj(); };
   stan.wymus = true; rysuj();
   rzUczestnicy();
@@ -23279,10 +23280,11 @@ function doCiebieStart() {
   if (!hasMiejsce() || miejsceJa !== true || DC.stoi) return;
   DC.stoi = true; RZ.rysuj.add(dcPokaz); czytaneWymien();
   rzUczestnicy(); rzCzytaj(3000);
-  document.addEventListener('jk:akt', () => {
+  const naAkt = () => {
     if (DC.t || document.hidden || dcRozmowaOtwarta()) return;
     DC.t = setTimeout(() => { DC.t = 0; if (!document.hidden) rzCzytaj(DC_AKT - 1000); }, Math.max(1500, DC_AKT - (Date.now() - RZ.t)));
-  });
+  };
+  document.addEventListener('jk:akt', naAkt); document.addEventListener('jk:na-zywo', naAkt);
   addEventListener('visibilitychange', () => { if (!document.hidden) { rzCzytaj(DC_AKT); dcPokaz(); } });
   setInterval(() => { if (!document.hidden && kanalStan !== 'na-zywo') rzCzytaj(DC_CICHO - 1000); }, DC_CICHO);
   setInterval(() => { if (!document.hidden && (lsGet(KEY_RZ_WIDZ) || '') !== DC.widz) dcPokaz(); }, 1500); // he read something in „Rozmowa”: the number goes down
