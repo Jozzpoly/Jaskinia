@@ -145,6 +145,7 @@ addEventListener('message', ev => {
   if (d.reka === true && zPosredniej(e)) { if (d.type === 'dotyk' || d.co === 'dotyk') e.rekaGdzieIndziej = false; if (!e.rekaGdzieIndziej) e.rekaT = Date.now(); }
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) rekaPrzyszla(e); return; }
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
+  if (d.type === 'klawisze') { klawiszeCzlowieka(e, d); return; } // his own keys in this game (twarz/sterowanie.mjs)
   if (d.type === 'moduly' || d.type === 'moduly-wynik' || d.type === 'moduly-padl') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
   if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
@@ -590,6 +591,27 @@ function liveHeadCtx(c) {
 const GOSC_SPIS = '/api/srodowisko/spis?rodzaj=gosc/1';
 const GOSC_KOD = /^[0-9a-f]{64}$/, GOSC_ID = /^[0-9a-z]{26}$/;
 const GOSC_PIASKOWNICA = 'allow-scripts allow-pointer-lock';
+/* <klawisze-czlowieka> */
+/* ---------- his own keys in a game (24 Dec 2026, Opus Code) ----------
+   A game built on 'jaskinia/sterowanie' lets him choose what every key does. The choice is his, not the scene's: it stays in this browser, under the tool,
+   so another window of the same game and its next version have it, and a guest who opens the same work drives with the usual keys. A tool from the house has
+   no memory of its own (the sandbox), so the page keeps it. Only names and key codes come in, few and short, and only from under his hand. */
+const KEY_KLAWISZE = 'jaskinia:klawisze', KLAWISZY_GIER = 60, klawiszeNarz = e => (e.gosc && e.gosc.id) || e.url || e.id;
+function klawiszeCzyste(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return null; const o = {};
+  for (const [n, l] of Object.entries(m).slice(0, 40)) if (n.length <= 40 && Array.isArray(l) && n !== '__proto__') { const q = l.slice(0, 2).map(k => (typeof k === 'string' && /^[A-Za-z0-9]{0,20}$/.test(k) ? k : null)); if (q.some(k => k !== null)) o[n] = q; }
+  return Object.keys(o).length ? o : null;
+}
+function klawiszeWszystkie() { try { const l = JSON.parse(lsGet(KEY_KLAWISZE) || '[]'); return arr(l).filter(x => Array.isArray(x) && typeof x[0] === 'string' && klawiszeCzyste(x[1])); } catch { return []; } }
+function klawiszeCzlowieka(e, d) {
+  const n = klawiszeNarz(e), odp = (ok, x) => { if (d.id !== undefined) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x } : { type: 'result', id: d.id, ok: false, error: x }); };
+  if (d.moje !== undefined) {
+    if (!rekaTu(e)) { odp(false, t('klawisze zmienia tylko ręka w tym oknie')); return; } const m = klawiszeCzyste(d.moje);
+    lsSet(KEY_KLAWISZE, JSON.stringify([...(m ? [[n, m]] : []), ...klawiszeWszystkie().filter(x => x[0] !== n)].slice(0, KLAWISZY_GIER))); for (const x of LIVE.values()) if (x !== e && klawiszeNarz(x) === n) liveTalk(x, { type: 'klawisze', moje: m });
+  }
+  odp(true, { moje: klawiszeCzyste((klawiszeWszystkie().find(x => x[0] === n) || [])[1]), jezyk: prefs.lang || 'pl' });
+}
+/* </klawisze-czlowieka> */
 const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event', 'export_file', 'remember'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
 const GOSC_BUDZET = 30000, GOSC_SWIEZE = 5 * 60e3, GOSC_NA_LISCIE = 8;
 const guests = { t: 0, list: null, wait: null, tried: false, asked: 0 };

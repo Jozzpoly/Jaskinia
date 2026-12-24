@@ -8569,6 +8569,7 @@ const EN = {
   'model 3D': '3D model', 'Weź do Materiałów': 'Take into Materials', 'Pobierz plik': 'Download the file', 'Przeciągnij: obrót · kółko: bliżej i dalej': 'Drag: turn · wheel: closer and further', 'Ten model potrzebuje jeszcze plików obok: {0}.': 'This model also needs files beside it: {0}.', 'Model nie przyszedł z domu ({0}).': 'The model did not come from the house ({0}).',
   'Publiczna kopia: {0}': 'Public copy: {0}', 'osobna strona dla ludzi, zwykle starsza': 'a page of its own for people, usually older',
   'Strona tej gry teraz nie odpowiada': 'The page of this game does not answer now', 'gra obok listy: {0}': 'game beside the list: {0}', 'Powtórka w kółko': 'Repeating', 'Powtórka': 'Repeat', 'kliknij, a prowadzisz Ty': 'click and you drive', 'Półka': 'Shelf', 'Panel T: półka': 'Panel T: shelf', 'Szukaj na półce': 'Search the shelf', 'Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.': 'Take it and put it where you like. A click opens it over the rest.', 'Nic takiego tu nie ma.': 'Nothing like that here.', 'Światy i prace': 'Worlds and works', 'Schowaj półkę': 'Hide the shelf', 'Półka: co tu postawić': 'Shelf: what to put here', 'Karta zaznaczonego projektu': 'Card of the selected project',
+  'klawisze zmienia tylko ręka w tym oknie': 'only a hand in this window changes the keys',
   'Odłóż kanał': 'Put channel away', 'Odłożono kanał #{0}.': 'Put channel #{0} away.', 'kanał odłożony: {0}': 'channel put away: {0}',
   'Przywrócono kanał #{0}.': 'Restored channel #{0}.', 'Zmieniono kanał #{0}.': 'Updated channel #{0}.', 'Założono kanał #{0}.': 'Created channel #{0}.',
   'Cofnięto zmianę w #{0}.': 'Undid change in #{0}.', 'Cofnięto zmianę przypięć w #{0}.': 'Undid pin change in #{0}.',
@@ -16150,6 +16151,7 @@ addEventListener('message', ev => {
   if (d.reka === true && zPosredniej(e)) { if (d.type === 'dotyk' || d.co === 'dotyk') e.rekaGdzieIndziej = false; if (!e.rekaGdzieIndziej) e.rekaT = Date.now(); }
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) rekaPrzyszla(e); return; }
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
+  if (d.type === 'klawisze') { klawiszeCzlowieka(e, d); return; } // his own keys in this game (twarz/sterowanie.mjs)
   if (d.type === 'moduly' || d.type === 'moduly-wynik' || d.type === 'moduly-padl') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
   if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
@@ -16595,6 +16597,27 @@ function liveHeadCtx(c) {
 const GOSC_SPIS = '/api/srodowisko/spis?rodzaj=gosc/1';
 const GOSC_KOD = /^[0-9a-f]{64}$/, GOSC_ID = /^[0-9a-z]{26}$/;
 const GOSC_PIASKOWNICA = 'allow-scripts allow-pointer-lock';
+/* <klawisze-czlowieka> */
+/* ---------- his own keys in a game (24 Dec 2026, Opus Code) ----------
+   A game built on 'jaskinia/sterowanie' lets him choose what every key does. The choice is his, not the scene's: it stays in this browser, under the tool,
+   so another window of the same game and its next version have it, and a guest who opens the same work drives with the usual keys. A tool from the house has
+   no memory of its own (the sandbox), so the page keeps it. Only names and key codes come in, few and short, and only from under his hand. */
+const KEY_KLAWISZE = 'jaskinia:klawisze', KLAWISZY_GIER = 60, klawiszeNarz = e => (e.gosc && e.gosc.id) || e.url || e.id;
+function klawiszeCzyste(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return null; const o = {};
+  for (const [n, l] of Object.entries(m).slice(0, 40)) if (n.length <= 40 && Array.isArray(l) && n !== '__proto__') { const q = l.slice(0, 2).map(k => (typeof k === 'string' && /^[A-Za-z0-9]{0,20}$/.test(k) ? k : null)); if (q.some(k => k !== null)) o[n] = q; }
+  return Object.keys(o).length ? o : null;
+}
+function klawiszeWszystkie() { try { const l = JSON.parse(lsGet(KEY_KLAWISZE) || '[]'); return arr(l).filter(x => Array.isArray(x) && typeof x[0] === 'string' && klawiszeCzyste(x[1])); } catch { return []; } }
+function klawiszeCzlowieka(e, d) {
+  const n = klawiszeNarz(e), odp = (ok, x) => { if (d.id !== undefined) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x } : { type: 'result', id: d.id, ok: false, error: x }); };
+  if (d.moje !== undefined) {
+    if (!rekaTu(e)) { odp(false, t('klawisze zmienia tylko ręka w tym oknie')); return; } const m = klawiszeCzyste(d.moje);
+    lsSet(KEY_KLAWISZE, JSON.stringify([...(m ? [[n, m]] : []), ...klawiszeWszystkie().filter(x => x[0] !== n)].slice(0, KLAWISZY_GIER))); for (const x of LIVE.values()) if (x !== e && klawiszeNarz(x) === n) liveTalk(x, { type: 'klawisze', moje: m });
+  }
+  odp(true, { moje: klawiszeCzyste((klawiszeWszystkie().find(x => x[0] === n) || [])[1]), jezyk: prefs.lang || 'pl' });
+}
+/* </klawisze-czlowieka> */
 const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event', 'export_file', 'remember'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
 const GOSC_BUDZET = 30000, GOSC_SWIEZE = 5 * 60e3, GOSC_NA_LISCIE = 8;
 const guests = { t: 0, list: null, wait: null, tried: false, asked: 0 };
@@ -19955,7 +19978,7 @@ const jazdaOkna = id => { const l = wejscieRazem(id).filter(jazdaUmie).map(x => 
 const jazdaTu = id => JAZDY.get(jazdaKlucz(id)) || [...JAZDY.values()].find(J => J.ids.includes(id)) || null; // also a window that left the group while the ride goes on in it
 /* a program of input: how long it is, whether anybody did anything in it, and without the waiting at both ends (he drove, stopped and went for a slider) */
 const jazdaSek = o => (Number.isFinite(o.kroki) ? o.kroki / 60 : Number(o.s) || 0);
-const jazdaCos = o => !!(Number(o.gaz) || Number(o.hamulec) || Number(o.skret) || Number(o.skret_tempo));
+const jazdaCos = o => JAZDA_POLA.some(k => k !== 's' && k !== 'kroki' && Number(o[k])); // k1 to k8 too: a game without gas (a jump, a flight) drives in them alone (24 Dec, twarz/sterowanie.mjs)
 const jazdaDlugosc = p => arr(p && p.odcinki).reduce((a, o) => a + jazdaSek(o), 0);
 function jazdaPrawdziwa(p) { const l = arr(p && p.odcinki); return !!l.length && l.some(jazdaCos) && jazdaDlugosc(p) >= 0.7; }
 /* The tool is somebody else's page, so what it hands over is put together anew, with an end to everything: a program goes to every window of the group each lap,
@@ -20029,6 +20052,7 @@ function jazdaSlyszy(e, d) {
     const f = e.jazdaPyta; if (f && d.id === f.id) { e.jazdaPyta = null; f.dalej(); } return;
   }
   const J = [...JAZDY.values()].find(x => d.id === 'jazda-' + x.nr); if (!J || !J.czeka.delete(e.id)) return;
+  if (d.ok !== true && d.error === 'prowadzi człowiek' && rekaTu(e)) { jazdaStop(J.id); jtoast(t('Prowadzisz Ty.'), null, 1200); return; } // he drives with a key of his own, which the page above does not know, or with a pad: the game says so itself
   const pb = d.ok === true ? jazdaPrzebieg(d.przebieg) : null; if (pb) { J.dobrze++; e.przebiegi = [{ p: pb, w: e.jazdaW, stan: e.jazdaS, nr: J.nr }, ...arr(e.przebiegi)].slice(0, 5); liveChanged(e); }
   else if (d.error) J.zle.push(lstr(d.error, 160));
   if (!J.czeka.size) jazdaMeta(J); else if (J.dobrze === 1 && d.ok === true) { clearTimeout(J.zegar); J.zegar = setTimeout(() => { if (JAZDY.get(J.kl) === J) jazdaMeta(J); }, Math.max(4000, J.dlugo * 600)); } // one is home: the rest has as long as it needs to be half as fast

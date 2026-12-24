@@ -199,7 +199,7 @@ export const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var
   // plik upuszczony na okno zostaje w domu, gdy człowiek się zgodzi (pyta go sama Jaskinia); wraca jego identyfikator, a za duży plik jako null
   + 'wgraj:function(l,g){return Promise.all((l&&l.length!==undefined?Array.from(l):[l]).map(function(f){return f.arrayBuffer().then(function(b){return{nazwa:f.name||"",bajty:b}})})).then(function(p){return pytaj("wgraj",{pliki:p,x:g&&g.x,y:g&&g.y})})},get kontekst(){return ost.kontekst||null}};})();';
 export const WSTAWKA_OKNA = `<script id="jaskinia-okno">${SKRYPT_OKNA}</script>`;
-export const maOkno = (html) => /\bjk\.(pytaj|mow|na|praca|plik|wgraj)\(/.test(html);
+export const maOkno = (html) => /\bjk\.(pytaj|mow|na|praca|plik|wgraj)\(|\bjaskinia\/sterowanie\b/.test(html); // sterowanie samo pyta Jaskinię o klawisze tego człowieka
 
 // Wstawka idzie zaraz po <head> (z atrybutami albo bez), a gdy go nie ma: zaraz po <!doctype …> (nic przed doctype, żeby
 // strona nie przeszła w tryb dziwactw), a w samym fragmencie HTML na sam początek. Kod, który już ją niesie, zostaje bez zmian.

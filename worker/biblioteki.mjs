@@ -16,11 +16,11 @@ export const DODATKI_THREE = [
   'lines/Line2.js', 'lines/LineGeometry.js', 'lines/LineMaterial.js', 'lines/LineSegments2.js', 'lines/LineSegmentsGeometry.js',
   'math/SimplexNoise.js', 'math/ImprovedNoise.js', 'math/Capsule.js', 'math/Octree.js', 'math/MeshSurfaceSampler.js', 'libs/stats.module.js',
 ];
-// Czytnik jego modeli i życie mieszkańców są nasze i rosną razem z domem, więc nie mają numeru: zawsze bieżące, spod /jaskinia/ (twarz/modele.mjs, twarz/mieszkancy.mjs).
-const PLIK = { modele: '/jaskinia/modele.mjs', mieszkancy: '/jaskinia/mieszkancy.mjs', three: `/klocki/three-${THREE}.mjs`, dodatki: `/klocki/three-dodatki-${THREE}.mjs`, box3d: `/klocki/box3d-${BOX3D}.mjs` };
+// Czytnik jego modeli, życie mieszkańców i sterowanie są nasze i rosną razem z domem, więc nie mają numeru: zawsze bieżące, spod /jaskinia/ (twarz/modele.mjs, twarz/mieszkancy.mjs, twarz/sterowanie.mjs).
+const PLIK = { modele: '/jaskinia/modele.mjs', mieszkancy: '/jaskinia/mieszkancy.mjs', sterowanie: '/jaskinia/sterowanie.mjs', three: `/klocki/three-${THREE}.mjs`, dodatki: `/klocki/three-dodatki-${THREE}.mjs`, box3d: `/klocki/box3d-${BOX3D}.mjs` };
 export const BIBLIOTEKI = {
   three: PLIK.three, [`three@${THREE}`]: PLIK.three, 'three/addons': PLIK.dodatki, box3d: PLIK.box3d, [`box3d@${BOX3D}`]: PLIK.box3d, 'box3d.js': PLIK.box3d, 'box3d.js/inline': PLIK.box3d,
-  'jaskinia/modele': PLIK.modele, 'jaskinia/mieszkancy': PLIK.mieszkancy,
+  'jaskinia/modele': PLIK.modele, 'jaskinia/mieszkancy': PLIK.mieszkancy, 'jaskinia/sterowanie': PLIK.sterowanie,
   ...Object.fromEntries(DODATKI_THREE.flatMap((s) => [['three/addons/' + s, PLIK.dodatki], ['three/examples/jsm/' + s, PLIK.dodatki]])),
 };
 export const PLIKI_BIBLIOTEK = [...new Set(Object.values(BIBLIOTEKI))];
