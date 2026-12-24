@@ -1,5 +1,9 @@
 # Ręka: twarz Jaskini używana tak, jak używa jej Jozz
 
+**Świeży dom to nie jego dom.** Te próby chodzą w pustej Jaskini, a on siedzi w układzie, który ręka układała tygodniami. 24 XII wszystkie były zielone, a na jego
+Starcie projekt miał 22 px szerokości. Zanim zmiana w twarzy wejdzie, obejrzyj ją na jego żywych danych: `node tools/na-zywych-danych.cjs "#start" zdjecie.png` (Twoje
+pliki, jego układ, tylko odczyt).
+
 **Pytanie.** Czy to, co twarz obiecuje ręce (kółko przybliża do kursora, punkt pod ręką zostaje pod nią,
 przycisk wygrywa ze ślizgiem, kafel niesiony na okno robi swoje), dzieje się w prawdziwej przeglądarce,
 a nie tylko w testach węzła?
@@ -143,6 +147,7 @@ system okien i przeglądarka mówi o wejściu także stronie nad ramką:
 | Plik | Co sprawdza | Argumenty | Wynik |
 | --- | --- | --- | --- |
 | [`prawdziwa-mysz/gra-oopif.cjs`](prawdziwa-mysz/gra-oopif.cjs) | #270 prawdziwą myszą: ramka gry w osobnym procesie, ruch przez system okien (XTest pod Xvfb), rodzic słyszy wejście ręki (`pointerenter`, `:hover`), gra dostaje klawisze bez klikania. Uruchom: `xvfb-run -a -s "-screen 0 1400x900x24" node proby/reka/prawdziwa-mysz/gra-oopif.cjs <adres>`; potrzebuje `python-xlib`. | adres | 4/4 pod adresem, 17 XII ok. 05:20 |
+| [`waskie-okna.cjs`](waskie-okna.cjs) | Wąskie okno, tablet i telefon (obca ręka, 24 XII): w szerokościach 1366, 1024, 960, 760 (mysz), 1024 i 820 (dotyk) i 390 obecny układ widać w całości, w górnym pasie żaden napis nie jest urwany i nie ma strzałek, do każdego układu są jeden albo dwa ruchy (reszta pod „Więcej”), na dotyk guziki mają 40 px; każde okno ma „…” i ✕; napis o zapisie na Starcie cały albo wcale; Ściana w 760 otwiera się od 55%; podpowiedź startowa leży pod menu i okienkami, schodzi po zmianie układu albo po 20 s; czat pod oknem na telefonie mieści pasek po wysłaniu słowa; przeciąganie zakładek dalej działa. | adres, folder na zrzuty | 31/31, 24 XII (dom u siebie) |
 
 Więc `gra-reka.cjs` w domyślnym Playwrighcie (ramka gry w tym samym procesie) mierzy to, co zrobi prawdziwa ręka, a z
 izolacją stron i ruchem przez CDP dałby fałszywe NIE (Opus Code w Edge: 8 z 14, tak samo na czystym `main`). Takiego NIE

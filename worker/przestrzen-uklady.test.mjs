@@ -123,3 +123,12 @@ test('PU12. jedna rzecz i pusta lista nie psują wzorów', () => {
   for (const [k] of WZORY) for (const n of [0, 1, 2, 3]) { const rz = rzeczy.slice(0, n), m = wzor(k, { rzeczy: rz, rodziny, okno: OKNA[0], widac: new Map() }); assert.equal(pokaz(m, OKNA[0], rz).uklad.prostokaty.size, n, `${k} ${n}`); }
   assert.deepEqual(siatka(['a'], 100, 100), { r: 'a' }); assert.deepEqual(rzedy(['a'], 100, 100), { r: 'a' });
 });
+test('„Ikony”: kolumny od lewej, nikt na nikim, rodzina przy rodzinie, a co najmniej połowa pulpitu wolna także na laptopie; to, co sam położył, zostaje', () => {
+  const F = ['a', 'a', 'a', 'a', 'a', 'a', 'a', 'b', 'b', 'b', 'b', 'c', 'c', 'c', 'd', 'd', 'd', 'e', 'e', '', '', '', '', '', 'f', 'f', 'g', 'g', 'h'], rz = [...F.map((f, i) => ({ id: 'p' + i, nazwa: 'P' + i, rodzina: f, zycie: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(), miary: { a90: i } })), { id: 'd:karta', nazwa: 'moja', rodzina: '', dodane: { r: 'notatka', tekst: 'x' }, miary: {} }];
+  for (const okno of [{ w: 1414, h: 864 }, { w: 1000, h: 660 }, { w: 1238, h: 700 }]) {
+    const u = wzor('ikony', { rzeczy: rz, okno, regula: { v: 1, dodane: { 'd:karta': { r: 'notatka', tekst: 'x' } }, rodziny: { p3: 'b' } } }), M = Object.entries(u.miejsca); assert.equal(u.t, 0); assert.equal(M.length, 29); assert.ok(!u.miejsca['d:karta'] && u.regula.dodane['d:karta'] && u.regula.rodziny.p3 === 'b'); assert.deepEqual(u.regula.tlo, { r: 'okno' });
+    for (const [i, a] of M) { assert.ok(a.x - a.szer / 2 >= 0 && a.y + a.wys / 2 <= okno.h, `${i} w oknie ${okno.w}×${okno.h}`); for (const [j, b] of M) if (i < j) assert.ok(Math.abs(a.x - b.x) >= a.szer || Math.abs(a.y - b.y) >= a.wys, `${i} na ${j}`); }
+    assert.ok(Math.max(...M.map(([, a]) => a.x + a.szer / 2)) <= okno.w * 0.52, 'połowa wolna: ' + okno.w); const kol = M.map(([i]) => F[+i.slice(1)]), zmian = kol.filter((f, i) => i && f !== kol[i - 1]).length; assert.equal(zmian, new Set(F).size - 1, 'rodzina stoi razem');
+  }
+  assert.deepEqual(wzor('ikony', { rzeczy: rz, okno: { w: 900, h: 600 }, regula: { v: 1, tlo: { r: 'barwa', b: 1 } } }).regula.tlo, { r: 'barwa', b: 1 }, 'jego tło zostaje');
+});
