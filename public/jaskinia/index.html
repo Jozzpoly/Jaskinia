@@ -1069,17 +1069,14 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk.phone .jk-brand .jk-ver { margin: 0; align-self: center; }
 .jk-helpbox .hb-ver { color: var(--ink-3); font-size: 12px; }
 .jk-tabs-w { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; }
-.jk-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; padding-block: 4px; }
-.jk-tabs::-webkit-scrollbar { display: none; }
-.jk-tabs-w.over .jk-tabs { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); }
-.jk-tabs-w.over.at-start .jk-tabs { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent 100%); }
-.jk-tabs-w.over.at-end .jk-tabs { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px); mask-image: linear-gradient(90deg, transparent 0, #000 16px); }
-.jk-tarr { display: none !important; }
-.jk-tabs-w.over .jk-tarr { display: inline-grid !important; }
-.jk-tabs-w.over.at-start .jk-tarr.l, .jk-tabs-w.over.at-end .jk-tarr.r { visibility: hidden; }
+.jk-tabs { display: flex; gap: 2px; overflow: hidden; min-width: 0; padding-block: 4px; } /* nothing scrolls here: what does not go in stands under „Więcej” (50-shell.js, zmiescPas) */
+.jk-more { display: none; }
+.jk-tabs-w.over .jk-tall { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: auto; padding-inline: 8px; color: var(--ink-2); font: inherit; font-size: var(--tab-fs); font-weight: 650; white-space: nowrap; }
+.jk-tabs-w.over .jk-more { display: inline; }
 .jk-tab { border: 0; background: transparent; color: var(--ink-2); padding: var(--tab-pad); border-radius: 999px; font: inherit; font-size: var(--tab-fs); font-weight: 650; white-space: nowrap; cursor: pointer; flex: none; }
 .jk-tab:hover { color: var(--ink); background: var(--plate-2); }
 .jk-tab.on { color: var(--ink); background: var(--plate-3); box-shadow: inset 0 -2px 0 var(--hand); }
+.jk-tab.waska { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .jk-tab.moving { background: var(--plate-3); position: relative; z-index: 2; cursor: grabbing; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
 .jk-tab-in { font: inherit; font-size: var(--tab-fs); font-weight: 650; color: var(--ink); background: var(--plate); border: 1px solid var(--hand); border-radius: 999px; padding: 5px 12px; width: 16ch; outline: none; flex: none; }
 .jk-tab-add { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px dashed var(--rule-2); background: transparent; color: var(--ink-2); cursor: pointer; flex: none; margin-left: 4px; }
@@ -1167,6 +1164,18 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-help-b:hover { color: var(--ink); background: var(--plate-2); }
 @media (max-width: 1100px) { .jk-help-b span, .jk-selb small { display: none; } }
 @media (max-width: 900px) { .jk-snap { display: none; } }
+/* what gives way before the tabs, step by step (50-shell.js, zmiescPas) */
+.jk .jk-bar.pas-dane .jk-snap > :not(.snap-k) { display: none; }
+.jk .jk-bar.pas-dane .jk-snap { min-width: 20px; justify-content: center; align-content: center; align-items: center; }
+.jk .jk-bar.pas-znak :is(.jk-selb .sl, .jk-help-b span) { display: none; }
+.jk .jk-bar.pas-znak .jk-selb { padding-inline: 3px 6px; gap: 3px; }
+.jk .jk-bar.pas-znak .jk-selplay { font-size: 0; gap: 0; justify-content: center; }
+.jk .jk-bar.pas-logo :is(.jk-brand b, .jk-brand .jk-ver) { display: none; }
+/* a finger's target in the bar is at least 40 px */
+@media (pointer: coarse) {
+  .jk:not(.phone) .jk-bar :is(.jk-tab, .jk-tall, .jk-tab-add, .jk-brand, .jk-snap, .jk-selb, .jk-selplay, .jk-help-b, .jk-rz-b, .jk-cz-b, .jk-uw-b) { min-height: 40px; min-width: 40px; }
+  .jk:not(.phone) .jk-bar :is(.jk-brand, .jk-selb, .jk-selplay, .jk-help-b) { justify-content: center; }
+}
 
 /* ---------- the stage and its windows ---------- */
 .jk-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--ground); isolation: isolate; }
@@ -1274,6 +1283,10 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .whead.ciasno5 .ok-suw .ok-opis, .whead.ciasno5 .ok-suw:has(> svg) > span { display: none; }
 .ok-biegu { flex: 0 1 auto; min-width: 0; max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6aa8ff; color: light-dark(#1f63c9, #6aa8ff); font-size: 12px; font-weight: 600; } /* a part of the game that has just gone in (52m-moduly.js) */
 .whead.ciasno6 .gra-wer, .whead.ciasno6 .ok-narz:not(.ok-suw), .whead.ciasno6 .jk-proj .cv { display: none; }
+/* „…” and ✕ always stand. The title shortens first; when it would fall under some 104 px, the buttons the menu „…” has too (the chat, the whole screen, the panel) give it their room */
+.jk:not(.phone) .whead.ciasno6 > .wtype { min-width: 104px; } .jk:not(.phone) .whead.ciasno6 > .wtype > :not(.tn) { flex: none; } .jk:not(.phone) .whead.ciasno6 > .wtype .tn { min-width: 0; }
+.jk:not(.phone) .whead.ciasno7 > .wcz:not(.on), .jk:not(.phone) .whead.ciasno7 .wtools > :is(.b-mx, .b-pn, .b-sr, .b-sc, .b-fl, .wzoom) { display: none; }
+.jk:not(.phone) .whead.ciasno8 > .wtype { min-width: 0; }
 
 /* stretching a floating window: every edge and corner */
 .fh { position: absolute; display: none; z-index: 4; touch-action: none; }
@@ -1485,7 +1498,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .btn.danger.big:hover { filter: brightness(1.08); background: var(--bad); }
 .btn.warn { border-color: color-mix(in srgb, var(--warn) 70%, transparent); color: var(--warn); }
 .btn.warn:hover { background: color-mix(in srgb, var(--warn) 12%, transparent); }
-.jk-hint { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 90; max-width: min(620px, calc(100vw - 32px)); display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 16px; background: var(--plate-2); border: 1px solid var(--hand); border-radius: 12px; box-shadow: var(--shadow); font-size: 13.5px; color: var(--ink-2); line-height: 1.4; }
+.jk-hint { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 9; max-width: min(620px, calc(100vw - 32px)); display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 16px; background: var(--plate-2); border: 1px solid var(--hand); border-radius: 12px; box-shadow: var(--shadow); font-size: 13.5px; color: var(--ink-2); line-height: 1.4; }
 .jk-hint b { color: var(--ink); }
 /* on a phone the first hint takes its own strip above the dock: the window gives it room and nothing under it is hidden
    (a blind hand, 17 Dec: floating over the map it covered the whole legend) */
@@ -1493,7 +1506,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk.phone > .jk-hint { order: 1; position: static; flex: none; max-width: none; margin: 4px 6px; box-shadow: none; gap: 4px; padding: 5px 2px 5px 10px; font-size: 12px; line-height: 1.3; border-radius: 10px; }
 /* compact on a phone: the moves are one tap away in the menu (Jak to działa); never over a window on the whole screen */
 .jk.phone .jk-hint .btn { display: none; }
-.jk.has-max > .jk-hint { display: none; }
+.jk.has-max .jk-hint { display: none; }
 .jk-banner { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 60; display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px 10px 14px; width: max-content; max-width: min(720px, calc(100% - 24px)); background: var(--plate-2); border: 1px solid var(--rule-2); border-radius: 12px; box-shadow: var(--shadow); font-size: 13.5px; color: var(--ink-2); line-height: 1.45; }
 .jk-banner.warn { border-color: var(--warn); }
 .jk-banner.warn > .ic { color: var(--warn); }
@@ -2759,7 +2772,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .prz-legenda { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; white-space: nowrap; flex: 1 1 auto; transition: opacity .2s; }
 .jk .prz-lg-cap { color: var(--ink-2); }
 .jk .prz-lg-i { display: inline-flex; align-items: center; gap: 4px; }
-.jk .prz-lg-i > i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.jk .prz-lg-i > i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 38%, transparent); } /* the oldest colour is nearly the ground in the dark theme (24 Dec): an edge says there is a square */
 .jk .prz-lg-i > i.pusto { background: repeating-linear-gradient(45deg, var(--plate) 0 2px, color-mix(in srgb, var(--ink-3) 60%, var(--plate)) 2px 3px); }
 .jk .prz-lg-i > i.krzyz { background: repeating-linear-gradient(45deg, transparent 0 2px, var(--ink-3) 2px 3px), repeating-linear-gradient(-45deg, var(--plate) 0 2px, var(--ink-3) 2px 3px); }
 .jk .prz-lg-i > .prz-u { min-width: 14px; height: 14px; font-size: 9px; }
@@ -2830,7 +2843,8 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .prz-prog { position: absolute; top: 1px; bottom: 1px; width: 2px; background: var(--ink-3); pointer-events: none; border-radius: 1px; }
 .jk .prz-miara { font-size: 11.5px; max-width: 152px; flex: none; } /* „aktywność 28 dni”, not „aktywność 28 c” */
 .jk .prz-szukaj { width: 84px; font-size: 11.5px; padding: 1px 5px; background: transparent; color: var(--ink); border: 1px solid var(--rule); border-radius: 4px; }
-.jk .prz-zapis { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
+.jk .prz-zapis { font-size: 11px; color: var(--ink-3); min-width: 0; flex: 1 1 0; display: flex; flex-wrap: wrap; height: 16px; line-height: 16px; overflow: hidden; white-space: nowrap; } /* whole or nothing („w do…”, 24 Dec): a sentence that does not go in beside the empty strut wraps under the edge; the hint keeps it */
+.jk .prz-zapis::before { content: ''; width: 1px; height: 16px; }
 .jk.phone .prz-zapis, .jk.phone .prz-start { display: none; }
 /* R2 (15 XII): „gość: tylko w tej przeglądarce” prowadzi do drzwi; wieść w pasku mówi, co się właśnie stało, i gaśnie */
 .jk .prz-zapis.drzwi { cursor: pointer; color: var(--hand); text-decoration: underline dotted; text-underline-offset: 3px; }

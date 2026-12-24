@@ -170,14 +170,10 @@ function buildChrome() {
   gryEl = h('a', { class: 'jk-gry', hidden: true, title: t('Z powrotem do strony z grami') }, icon('arrowL', 14), h('span', { text: t('Wszystkie gry') }));
   const snap = h('button', { class: 'jk-snap', type: 'button', onclick: e => (hasMiejsce() ? cnOtworz() : snapInfo(e.currentTarget)) }); // its age and „N nowych” open „Co nowego” (57d-co-nowego.js); where the data come from is told there and in the menu under the name
   tabsEl = h('div', { class: 'jk-tabs', role: 'tablist', 'aria-label': t('Twoje układy okien') });
-  tabsEl.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tabsEl.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
-  tabsEl.addEventListener('scroll', () => tabArrows(), { passive: true });
   const addBtn = h('button', { class: 'jk-tab-add', type: 'button', title: hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), 'aria-label': hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), onclick: e => newSpaceMenu(e.currentTarget) }, icon('plus', 14));
-  tabsW = h('nav', { class: 'jk-tabs-w', 'aria-label': t('Układy') },
-    ibtn('arrowL', t('Przewiń układy w lewo'), () => { tabsEl.scrollBy({ left: -tabsEl.clientWidth * 0.7, behavior: 'smooth' }); }, 'jk-tarr l'),
-    tabsEl,
-    ibtn('arrowR', t('Przewiń układy w prawo'), () => { tabsEl.scrollBy({ left: tabsEl.clientWidth * 0.7, behavior: 'smooth' }); }, 'jk-tarr r'),
-    ibtn('layers', t('Wszystkie układy'), e => allSpacesMenu(e.currentTarget), 'jk-tall'), addBtn);
+  const allBtn = ibtn('layers', t('Wszystkie układy'), e => allSpacesMenu(e.currentTarget), 'jk-tall');
+  allBtn.append(h('span', { class: 'jk-more', text: t('Więcej') })); // the word shows only when some tabs are not in the bar (zmiescPas)
+  tabsW = h('nav', { class: 'jk-tabs-w', 'aria-label': t('Układy') }, tabsEl, allBtn, addBtn);
   spaceBtn = h('button', { class: 'jk-spacebtn', type: 'button', 'aria-haspopup': 'menu', onclick: e => allSpacesMenu(e.currentTarget) });
   undoBtn = ibtn('undo', t('Cofnij'), () => { if (!zywaKlawisz(false)) undo(); }, 'jk-undo');
   redoBtn = ibtn('redo', t('Ponów'), () => { if (!zywaKlawisz(true)) redo(); }, 'jk-redo');
@@ -206,6 +202,29 @@ function buildChrome() {
   selStyle = h('style', { id: 'jk-selstyle' });
   document.head.append(selStyle);
   renderSnap();
+  if (typeof ResizeObserver === 'function') { let raf = 0; const pas = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(zmiescPas); }); for (const x of [bar, gryEl, brand, snap, bar.querySelector('.jk-tools')]) pas.observe(x); }
+  if (document.fonts) document.fonts.ready.then(() => zmiescPas());
+}
+/* The tabs matter most in the bar (a blind hand, 24 Dec: „Tw”, a second word cut, a sliver of a letter between two arrows), so the others give way first, each step only
+   while the tabs still do not all stand: the words by the data (the dot stays and says them in its hint), then the word „Zagraj” and the project's name (their signs stay),
+   then the brand's name. Only then the tabs, and whole: as many as go in, the current one among them, and „Więcej” with the list of all of them */
+const PAS_KROKI = ['pas-dane', 'pas-znak', 'pas-logo'];
+function zmiescPas() {
+  if (!tabsW || tabsEl.querySelector('.jk-tab-in, .jk-tab.moving')) return; // a tab being renamed or carried stays where the hand has it
+  const tabs = [...tabsEl.querySelectorAll('.jk-tab')];
+  bar.classList.remove(...PAS_KROKI); tabsW.classList.remove('over'); for (const b of tabs) { b.hidden = false; b.classList.remove('waska'); }
+  if (phone || !tabs.length) return;
+  tabsEl.scrollLeft = 0;
+  const gap = parseFloat(getComputedStyle(tabsEl).columnGap) || 0, miejsce = () => tabsEl.getBoundingClientRect().width;
+  const razem = () => tabs.reduce((s, b) => s + b.getBoundingClientRect().width, gap * (tabs.length - 1));
+  const ciasno = () => razem() > miejsce() + 0.5;
+  for (const k of PAS_KROKI) { if (!ciasno()) return; bar.classList.add(k); }
+  if (!ciasno()) return;
+  tabsW.classList.add('over'); // „Więcej” takes its word first, then the tabs are counted
+  const W = miejsce(), szer = tabs.map(b => b.getBoundingClientRect().width), cur = Math.max(0, tabs.findIndex(b => b.classList.contains('on')));
+  let zajete = szer[cur], pelno = false;
+  tabs.forEach((b, i) => { if (i === cur) return; if (!pelno && zajete + gap + szer[i] <= W + 0.5) zajete += gap + szer[i]; else { pelno = true; b.hidden = true; } });
+  if (szer[cur] > W + 0.5) tabs[cur].classList.add('waska'); // one name of his own longer than the whole room: it is all that is left to shorten
 }
 /* how old the snapshot is, said in the bar itself: a day-old snapshot must not pass for today */
 function snapAgeText() {
@@ -275,6 +294,7 @@ function renderSnap() {
     el.title = t('Co nowego: kliknij i zobacz.') + ' ' + skad.replace(/^./, c => c.toUpperCase()) + '. ' + (dalej ? t('Dom zużył to, co wolno mu dziś zapisać przy sprawdzaniu GitHuba, i wraca do tego o {0}. Światy, rozmowy i zapisy działają jak zwykle; później przyjdą tylko nowe commity i wydania gier.', dalej)
       : t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0}.', dshort(new Date(spr))))
       + ' ' + kanalZdanie() + (polaZPliku().length ? ' ' + t('Część pól jest jeszcze z pliku starej Jaskini: lista w „O danych”.') : '');
+    snapKrotko(el);
     return;
   }
   fill(el, h('i', { class: 'snap-k', 'aria-hidden': 'true' }), h('b', { text: snapAgeText() }), h('small', { text: skad }), nowe());
@@ -282,6 +302,12 @@ function renderSnap() {
   el.classList.toggle('old', age > 7);
   el.title = t('Dane z {0} ({1}). Odświeżają się same; strona czyta je przy otwarciu.', dshort(new Date(SNAP * 1000)), snapAgeText())
     + (Z && Z.zlozone !== 'dom' && Z.blad_domu ? ' ' + t('Dom nie podał danych ({0}), więc są z pliku starej Jaskini.', Z.blad_domu) : '');
+  snapKrotko(el);
+}
+/* when the bar is narrow only the dot stands (zmiescPas), so what was written beside it opens the hint */
+function snapKrotko(el) {
+  const krotko = [...el.querySelectorAll('b, small, em')].map(x => x.textContent).join(' · ');
+  el.setAttribute('aria-label', krotko); el.title = krotko + '\n' + el.title;
 }
 function srcAge(iso) {
   const ms = Date.parse(iso || '');
@@ -298,6 +324,7 @@ function apply() {
   for (const rt of RT.values()) if (rt.ring) rt.ring.hidden = true; // place() shows the rings of the floats it places
   const was = phone;
   phone = W < NARROW_STAGE || (innerHeight < LOW_STAGE && W < 1000 && matchMedia('(pointer: coarse)').matches);
+  hintMiejsce();
   root.classList.toggle('phone', phone); telObrot(phone && innerWidth > innerHeight);
   const ids = allIds();
   for (const id of ids) if (!RT.has(id)) makeWin(id);
@@ -333,7 +360,7 @@ function apply() {
   if (lensEl) lensEl.hidden = phone || !L.max || !L.lens;
   if (was !== phone) { for (const id of ids) updateHead(id); hideSheet(); logEv(phone ? t('tryb telefonu: jedno okno naraz ({0})', `${W}×${Hh}`) : t('tryb biurka ({0})', `${W}×${Hh}`)); }
   renderDock();
-  tabArrows();
+  zmiescPas();
   liveVisibility();
 }
 let fsBtn = null;
@@ -487,7 +514,7 @@ function makeWin(id) {
   const head = h('header', { class: 'whead' }, typeBtn, ctx, gk, gkPod, back, tools);
   const zoomer = h('div', { class: 'wz' });
   const body = h('div', { class: 'wbody' }, zoomer);
-  el.append(head, body); glowaRO?.observe(ctx);
+  el.append(head, body); glowaRO?.observe(ctx); glowaRO?.observe(head);
   for (const d of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
     const fh = h('div', { class: 'fh fh-' + d, 'aria-hidden': 'true' });
     fh.addEventListener('pointerdown', e => resizeDown(e, id, d));
@@ -659,14 +686,18 @@ function fixIds(box, id) {
 /* The head of a window gives up its least needed things first, whole, when they do not fit: the words beside the keyboard sign, then the words on the
    buttons, the version's date, the pin and the arrows (the keys and the menu have them), and never leaves a half of a button (Jozz's recording, 23 Dec:
    „Suw”, „S”, half of a bubble, in both windows he compared). The sliders stay the longest */
-const GLOWA_CIASNO = 6;
+const GLOWA_CIASNO = 8;
 // is this text cut, even by a part of a pixel? (scrollWidth is rounded and says no when the ellipsis is already there)
 function ucietyNapis(e) { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.05; }
 function zmiescGlowe(ctx) {
-  const head = ctx.parentElement; if (!head || !ctx.clientWidth) return;
-  if (phone) { zmiescTel(head, ctx); return; }
+  const head = ctx?.parentElement; if (!head || !head.clientWidth) return;
+  if (phone) { if (ctx.clientWidth) zmiescTel(head, ctx); return; }
+  // the head itself is measured too: under 340 px the middle is not drawn at all, and „…” and ✕ stood past the window's edge (a blind hand on a tablet, 24 Dec)
   let n = 0; const ustaw = () => { for (let i = 1; i <= GLOWA_CIASNO; i++) head.classList.toggle('ciasno' + i, i <= n); };
-  ustaw(); while (n < GLOWA_CIASNO && ctx.scrollWidth > ctx.clientWidth + 1) { n++; ustaw(); }
+  const tools = head.querySelector(':scope > .wtools'), pad = parseFloat(getComputedStyle(head).paddingRight) || 0;
+  // the buttons' own edge, not scrollWidth: ✕ has an unseen wider target past the head's edge, which would count as overflow
+  const glowa = () => !!tools && tools.getBoundingClientRect().right > head.getBoundingClientRect().right - pad + 1.5, srodek = () => ctx.clientWidth && ctx.scrollWidth > ctx.clientWidth + 1; // a middle that clips itself (the bar of Start) must not take the buttons: the last two steps ask the head alone
+  ustaw(); while (n < GLOWA_CIASNO && (glowa() || (n < 6 && srodek()))) { n++; ustaw(); }
 }
 /* On a phone the head says whole words too (24 Dec 2026: „Commity dzień p…”, „Stan według re…”, „wsz…”, a sliver of a letter in the project's chip). The first of
    these that goes in whole: the window's name a little narrower, the chips saying less (the project's keeps its sign, the filter its period; the bar above names the
@@ -677,7 +708,7 @@ function zmiescTel(head, ctx) {
   const ciasno = () => [ctx, ...ctx.children].some(e => e.scrollWidth > e.clientWidth + 1) || [...head.querySelectorAll('.wtype .tn, .wctx b, .wctx span')].some(e => e.offsetParent && !e.children.length && ucietyNapis(e));
   for (const zb of GLOWA_TEL) { ustaw(zb); if (!ciasno()) return; }
 }
-const glowaRO = typeof ResizeObserver === 'function' ? new ResizeObserver(l => { for (const x of l) zmiescGlowe(x.target); }) : null;
+const glowaRO = typeof ResizeObserver === 'function' ? new ResizeObserver(l => { for (const x of l) zmiescGlowe(x.target.classList.contains('whead') ? x.target.querySelector(':scope > .wctx') : x.target); }) : null;
 function updateHead(id) {
   const rt = RT.get(id), w = L.wins[id];
   if (!rt || !w) return;
@@ -2209,7 +2240,7 @@ function openPicker(anchor, onPick, current) {
 function renderSelBox() {
   const r = R[store.sel];
   fill(selBox,
-    h('button', { class: 'jk-selb', type: 'button', title: t('Zaznaczony projekt. Okna z jednym projektem pokazują właśnie jego. Kliknij, żeby wybrać inny.'),
+    h('button', { class: 'jk-selb', type: 'button', title: (r ? r.short + ' · ' : '') + t('Zaznaczony projekt. Okna z jednym projektem pokazują właśnie jego. Kliknij, żeby wybrać inny.'),
       'aria-label': r ? t('Zaznaczony projekt: {0}', r.short) : null, onclick: e => openPicker(e.currentTarget, n => select(n, 'picker'), store.sel) },
     r ? sigil(r, 22) : null, h('span', { class: 'sl' }, h('small', { text: t('zaznaczony') }), h('b', { text: r ? r.short : '—' })), icon('chev', 12)),
     r && r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini jk-selplay', title: B.tylkoWKarcie(r) ? t('Zagraj: {0}. Ta gra działa tylko w osobnej karcie, więc otworzy się w nowej.', r.short) : t('Zagraj: {0}', r.short) }, B.playIcon(), t('Zagraj')) : null);
@@ -2568,19 +2599,13 @@ function renderTabs() {
     b.addEventListener('pointerdown', e => tabDown(e, sp.id, b));
     return b;
   }));
-  requestAnimationFrame(() => { tabsEl.querySelector('.jk-tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); tabArrows(); });
+  zmiescPas();
   renderDock();
-}
-function tabArrows() {
-  if (!tabsW) return;
-  const over = tabsEl.scrollWidth > tabsEl.clientWidth + 2;
-  tabsW.classList.toggle('over', over);
-  tabsW.classList.toggle('at-start', tabsEl.scrollLeft < 4);
-  tabsW.classList.toggle('at-end', tabsEl.scrollLeft + tabsEl.clientWidth > tabsEl.scrollWidth - 4);
 }
 function setSpace(id) {
   const sp = store.spaces.find(x => x.id === id) || store.spaces[0];
   closeMenus(); hideSheet();
+  if (space && space.id !== sp.id && navigator.userActivation?.hasBeenActive) hintDone(); // he changes layouts by his own hand; an address opening one at the start is not that
   if (!space || space.id !== sp.id) logEv(t('układ: {0}', spaceName(sp)), { u: spaceName(sp) });
   store.cur = sp.id; space = sp; L = sp.L;
   renderTabs(); updateUndoUI();
@@ -2715,7 +2740,7 @@ function renameSpace(id) {
   const sp = store.spaces.find(x => x.id === id);
   const tab = tabsEl.querySelector(`[data-sp="${id}"]`);
   if (!sp) return;
-  if (!tab || phone) { promptPop(spaceBtn, t('Nazwa układu'), sp.name, v => { if (v && v !== sp.name) { sp.name = v.slice(0, 60); renderTabs(); persist(); } }); return; }
+  if (!tab || tab.hidden || phone) { promptPop(phone ? spaceBtn : tabsW.querySelector('.jk-tall'), t('Nazwa układu'), sp.name, v => { if (v && v !== sp.name) { sp.name = v.slice(0, 60); renderTabs(); persist(); } }); return; }
   closeMenus();
   const inp = h('input', { class: 'jk-tab-in', value: spaceName(sp), 'aria-label': t('Nazwa układu'), maxlength: 60 });
   let done = false;
@@ -2745,7 +2770,7 @@ function promptPop(anchor, label, value, onOk, multi, at) {
 function purposeSpace(id, anchor) {
   const sp = store.spaces.find(x => x.id === id);
   if (!sp) return;
-  promptPop(anchor && anchor.isConnected ? anchor : (tabsEl.querySelector(`[data-sp="${id}"]`) || spaceBtn), t('Po co ten układ? (jedno zdanie dla siebie)'), sp.purpose || '', v => { sp.purpose = v; renderTabs(); persist(); }, true);
+  promptPop(anchor && anchor.isConnected ? anchor : (tabsEl.querySelector(`[data-sp="${id}"]:not([hidden])`) || (phone ? spaceBtn : tabsW.querySelector('.jk-tall'))), t('Po co ten układ? (jedno zdanie dla siebie)'), sp.purpose || '', v => { sp.purpose = v; renderTabs(); persist(); }, true);
 }
 function deleteSpace(id) {
   const i = store.spaces.findIndex(x => x.id === id);
@@ -2816,12 +2841,11 @@ function tabDown(e, id, tab) {
     tabJustMoved = true;
     setTimeout(() => { tabJustMoved = false; }, 0);
     tab.classList.remove('moving'); tab.style.transform = '';
-    const tabs = [...tabsEl.querySelectorAll('.jk-tab')].filter(x => x !== tab);
-    let to = tabs.length;
-    for (let i = 0; i < tabs.length; i++) { const b = tabs[i].getBoundingClientRect(); if (ev.clientX < b.left + b.width / 2) { to = i; break; } }
+    const tabs = [...tabsEl.querySelectorAll('.jk-tab:not([hidden])')].filter(x => x !== tab); // the ones under „Więcej” keep their places
+    const przed = tabs.find(x => { const b = x.getBoundingClientRect(); return ev.clientX < b.left + b.width / 2; }), po = tabs[tabs.length - 1];
     const from = store.spaces.findIndex(x => x.id === id);
-    const [sp] = store.spaces.splice(from, 1);
-    store.spaces.splice(to, 0, sp);
+    const [sp] = store.spaces.splice(from, 1), gdzie = x => store.spaces.findIndex(s => s.id === x.dataset.sp);
+    store.spaces.splice(przed ? gdzie(przed) : po ? gdzie(po) + 1 : from, 0, sp);
     renderTabs(); persist();
   };
   document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
@@ -3003,11 +3027,14 @@ function gamesInWindow() { return !!B.HOSTED && prefs.games !== 'karta'; }
 
 /* ---------- start ---------- */
 const hintText = () => [h('b', { text: t('Ten ekran układasz Ty. ') }), phone ? t('Na dole są okna tego układu, u góry Twoje układy. Nazwa okna zmienia, co pokazuje.') : t('Przeciągaj szczeliny między oknami, przenoś okna za pasek, dziel je, zamykaj i zmieniaj, co pokazują (klik w nazwę okna).')];
+/* On a desk it lies inside the stage, over the tiled windows and under the floating ones (the stage is one layer of its own, so from outside it could only be over all of
+   them); on a phone it is a band of the column, above the dock */
+function hintMiejsce() { const dom = phone ? root : stage; if (hintEl && hintEl.parentElement !== dom) dom.append(hintEl); }
 /* The first hint never covers what it explains (10 Dec: 620×79 px over the bottom left of every layout, over a card at
    90% too): it hides under a window on the whole screen (CSS, .has-max), is compact on a phone, and goes by itself after
    the first real arranging (a gap or a window moved), since the hand has learnt it. Its words stay in „Jak to działa”. */
-let hintEl = null;
-function hintDone() { if (!hintEl) return; hintEl.remove(); hintEl = null; lsSet('jaskinia:hint', '1'); }
+let hintEl = null, hintZegar = 0;
+function hintDone() { if (!hintEl) return; clearInterval(hintZegar); hintEl.remove(); hintEl = null; lsSet('jaskinia:hint', '1'); }
 function firstHint() {
   if (lsGet('jaskinia:hint') === '1' || hintEl || /^#(gra|rzecz)~/i.test(location.hash) && (zLinku || miejsceJa === null)) return; // he came to one thing; how the screen is arranged is said when he goes deeper
   const el = h('div', { class: 'jk-hint', role: 'status' },
@@ -3015,7 +3042,11 @@ function firstHint() {
     h('button', { class: 'btn mini', type: 'button', text: t('Pokaż wszystkie ruchy'), onclick: e => openHelp(e.currentTarget) }),
     ibtn('close', t('Zamknij wskazówkę'), () => hintDone()));
   hintEl = el;
-  root.append(el);
+  hintMiejsce();
+  // said once (a blind hand, 24 Dec: it stood on every layout until ✕): marked as soon as it is on the screen, and after 20 s of being seen it leaves by itself
+  lsSet('jaskinia:hint', '1');
+  let widziana = 0;
+  hintZegar = setInterval(() => { if (document.visibilityState === 'visible' && el.checkVisibility() && ++widziana >= 20) hintDone(); }, 1000);
 }
 function boot() {
   applyLook();
