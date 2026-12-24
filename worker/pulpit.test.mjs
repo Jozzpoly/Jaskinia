@@ -1,7 +1,7 @@
 // Pulpit z rąk do rąk (twarz/jaskinia/59e-pulpit.js, rodzaj pulpit/1 w ziarnach). Opus czatu, 24 XII 2026.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { ziarna } from './ziarna.mjs';
 
 const zrodlo = readFileSync(new URL('../twarz/jaskinia/59e-pulpit.js', import.meta.url), 'utf8');
@@ -27,4 +27,9 @@ test('PL4. miejsce okna słowami: agent bez ekranu wie, gdzie co stoi', () => {
 test('PL5. dom zna rodzaj pulpit/1, a jego opis pokazuje agentowi wzór, który twarz umie przeczytać', () => {
   const k = ziarna({ wlasciciel: 'jozz' }).find((z) => z.cechy && z.cechy.dla === 'pulpit/1'); assert.ok(k); assert.equal(k.cechy.cechy.nazwa.wymagana, true); assert.ok(!k.cechy.cechy.kolumny.wymagana);
   const wzor = /np\. (\[\{.*\}\])\. Okno/.exec(k.cechy.cechy.kolumny.opis); assert.ok(wzor); const kol = P.pulpitKolumny(JSON.parse(wzor[1])); assert.deepEqual(kol.map((x) => x.okna.length), [1, 2]);
+});
+test('PL6. każda nazwa okna, którą opis podaje agentowi, naprawdę jest nazwą okna twarzy', () => {
+  const k = ziarna({ wlasciciel: 'jozz' }).find((z) => z.cechy && z.cechy.dla === 'pulpit/1'), nazwy = /nazwa z nagłówka: (.*?), albo nazwa narzędzia/.exec(k.cechy.cechy.kolumny.opis)[1].split(', ');
+  const twarz = readdirSync(new URL('../twarz/jaskinia/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => readFileSync(new URL('../twarz/jaskinia/' + f, import.meta.url), 'utf8')).join('\n');
+  assert.ok(nazwy.length >= 15); assert.deepEqual(nazwy.filter((n) => !twarz.includes(`name: '${n}'`)), []);
 });
