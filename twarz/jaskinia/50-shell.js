@@ -29,6 +29,7 @@ function commit(label, fn) {
   return true;
 }
 function undo() {
+  if (startCofa) { startCofa++; return; } // a step of Start is on its way to the house: this one goes after it, in its own turn
   const s0 = H().undo.pop();
   if (!s0) { jtoast(t('Nie ma czego cofnąć')); return; }
   if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
@@ -39,6 +40,7 @@ function undo() {
   jtoast(t('Cofnięte: {0}', s0.label));
 }
 function redo() {
+  if (startCofa) return;
   const s0 = H().redo.pop();
   if (!s0) { jtoast(t('Nie ma czego ponowić')); return; }
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().redo = []; updateUndoUI(); jtoast(t('Nie ma czego ponowić')); return; }
@@ -110,15 +112,27 @@ function cofanieWczytaj(zapisane) {
   let tx = null; try { tx = sessionStorage.getItem(KEY_COF); } catch { tx = null; }
   if (tx && zapisane) Object.assign(hist, cofanieZTekstu(tx, zapisane));
 }
-/* the place of a tile before the reload: Start asks the house for the version before (przestrzen/stan.mjs, cofnijWersje); one version may hold several moves */
+/* the place of a tile before the reload: Start asks the house for the version before (przestrzen/stan.mjs, cofnijWersje); one version may hold several moves.
+   Neon's reading, 24 Dec: a second Ctrl+Z pressed while the house is still answering waits its turn, and a Start that is only loading after the reload is not a closed one */
+let startCofa = 0; // 0: nothing on its way; 1: a step of Start; each number more: a Ctrl+Z pressed meanwhile
 async function cofnijNaStarcie(s0) {
-  const hh = H(), inst = PRZ.get(s0.start)?.inst;
-  updateUndoUI();
-  if (!inst || !inst.cofnijZDomu) { if (hh.undo.length) undo(); else jtoast(t('Nie ma czego cofnąć')); return; } // that window is gone: the move before it is next
-  const w = await inst.cofnijZDomu();
-  if (w && w.ok) { for (let i = hh.undo.length - 1, n = (w.ruchow || 1) - 1; i >= 0 && n > 0; i--) if (hh.undo[i].start && !hh.undo[i].L) { hh.undo.splice(i, 1); n--; } }
-  else if (!w || w.powod === 'siec') hh.undo.push(s0); // the house did not answer: the step waits for the next try
-  updateUndoUI();
+  const hh = H(), inst = () => PRZ.get(s0.start)?.inst; let dalej = false;
+  startCofa = 1; updateUndoUI();
+  try {
+    for (let i = 0; i < 40 && !inst() && allIds().includes(s0.start); i++) await new Promise(ok => setTimeout(ok, 100));
+    if (!inst() || !inst().cofnijZDomu) {
+      if (allIds().includes(s0.start)) { hh.undo.push(s0); startCofa = 1; jtoast(t('Start jeszcze się wczytuje. Naciśnij Ctrl+Z za chwilę.')); }
+      else if (hh.undo.length) dalej = true; // that window is gone: the move before it is next
+      else jtoast(t('Nie ma czego cofnąć'));
+      return;
+    }
+    const w = await inst().cofnijZDomu();
+    if (w && w.ok) { for (let i = hh.undo.length - 1, n = (w.ruchow || 1) - 1; i >= 0 && n > 0; i--) if (hh.undo[i].start === s0.start && !hh.undo[i].L) { hh.undo.splice(i, 1); n--; } }
+    else if (!w || w.powod === 'siec') { hh.undo.push(s0); startCofa = 1; } // the house did not answer: the step waits for the next try, and those pressed meanwhile do not repeat it
+  } finally {
+    let ile = startCofa - 1 + (dalej ? 1 : 0); startCofa = 0; updateUndoUI();
+    while (ile-- > 0 && H() === hh) undo(); // the next of them may be Start's again: then the rest wait for it in the same way
+  }
 }
 function afterChange() { closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
 function updateUndoUI() {
