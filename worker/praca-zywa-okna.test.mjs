@@ -73,6 +73,24 @@ test('ZO6. po odświeżeniu strony praca, jej kroki i połączenia są; nowe pol
   J2.S.zywaCofnij(J2.S.zywaTeraz()); await J2.spokoj(); assert.deepEqual(stan(a2), { moc: 1, mgla: 0.3 });
 });
 
+test('ZO6b. liczba dopisana w środku jazdy (p.dopisz): stoi w scenie, w drugim oknie i w suwakach, nikt nic nie wczytuje, a co człowiek ustawił albo usunął, zostaje', async () => {
+  const J = jaskinia(), O = "{ moc: { nazwa: 'Moc', od: 0, do: 9 } }", a = J.okno('a', NARZEDZIE({ moc: 1, kolo: { r: 0.4 }, zbedne: 1 }, 'Auto', O)); await a.gotowe; const b = J.okno('b', NARZEDZIE({ moc: 1, kolo: { r: 0.4 }, zbedne: 1 }, 'Auto', O), { ...J.L.wins.a.st }); await b.gotowe;
+  J.dotknij('a'); const r = J.okno('r', "window.p = await jk.praca('pod-reka');"); await r.gotowe; reka(a, () => a.p.zmien((s) => { s.moc = 7; delete s.zbedne; })); await J.spokoj();
+  await vm.runInContext("p.dopisz({ poczatek: { moc: 1, zbedne: 1, kolo: { r: 0.4, cisnienie: 2 }, mgla: 0.3 }, opis: { mgla: { nazwa: 'Mgła', od: 0, do: 1 } } })", a); await J.spokoj();
+  for (const [kto, w] of [['to okno', a], ['drugie okno', b], ['panel', r]]) assert.deepEqual(stan(w), { moc: 7, kolo: { r: 0.4, cisnienie: 2 }, mgla: 0.3 }, kto);
+  for (const [kto, w] of [['to okno', a], ['panel', r]]) assert.deepEqual([Object.keys(w.p.opis).sort(), w.p.opis.mgla?.nazwa], [['mgla', 'moc'], 'Mgła'], kto);
+  assert.deepEqual(J.ZYWE.get(J.LIVE.get('a').zywa).d.kroki.length, 1, 'to nie jest krok'); reka(r, () => r.p.zmien((s) => { s.mgla = 0.9; })); await J.spokoj(); assert.equal(stan(a).mgla, 0.9);
+  await vm.runInContext("p.dopisz({ poczatek: { mgla: 0.1 } })", a); await J.spokoj(); assert.equal(stan(a).mgla, 0.9, 'nowa liczba początkowa nie nadpisuje tego, co stoi');
+  assert.match(await vm.runInContext("p.dopisz({ poczatek: { x: 1 } }).then(() => 'weszło', (e) => e.message)", r), /tylko patrzy/); assert.deepEqual(J.slowa, []);
+  // w trakcie próby nowego modułu (worker/moduly.mjs): w p.stan od razu, do sceny dopiero, gdy moduł zostaje; cofnięty nie zostawia po sobie nic
+  vm.runInContext("window.__jkModuly = { proba: new Promise((ok) => { window.koniec = ok; }) }; window.q = p.dopisz({ poczatek: { moc: 1, zbedne: 1, wiatr: { sila: 3 } }, opis: { 'wiatr.sila': { nazwa: 'Wiatr' } } })", a);
+  assert.deepEqual([stan(a).wiatr, 'zbedne' in stan(a), stan(b).wiatr, stan(a).moc], [{ sila: 3 }, false, undefined, 7], 'gra liczy z nowej liczby od następnej klatki'); vm.runInContext('koniec(false)', a); await vm.runInContext('q', a); await J.spokoj();
+  assert.deepEqual([stan(a).wiatr, stan(b).wiatr, a.p.opis['wiatr.sila']], [undefined, undefined, undefined], 'moduł cofnięty');
+  vm.runInContext("window.__jkModuly = { proba: Promise.resolve(true) }; window.q = p.dopisz({ poczatek: { wiatr: { sila: 420 } }, opis: { 'wiatr.sila': { nazwa: 'Wiatr' } } })", a); await vm.runInContext('q', a); await J.spokoj();
+  assert.deepEqual([stan(a).wiatr, stan(b).wiatr, r.p.opis['wiatr.sila']?.nazwa], [{ sila: 420 }, { sila: 420 }, 'Wiatr'], 'poprawiony wchodzi ze swoją liczbą');
+  const n = J.ZYWE.get(J.LIVE.get('a').zywa).poczatki.length; for (let i = 0; i < 12; i++) await vm.runInContext("p.dopisz({ poczatek: { moc: 1 } })", a); assert.equal(J.ZYWE.get(J.LIVE.get('a').zywa).poczatki.length, n, 'to samo jeszcze raz niczego nie dokłada');
+});
+
 test('ZO7. okno dostaje tylko swoją pracę: cudzego klucza nie przeczyta ani nie zmieni', async () => {
   const J = jaskinia(), a = J.okno('a', NARZEDZIE({ tajne: 1 })), b = J.okno('b', NARZEDZIE({ x: 1 })); await a.gotowe; await b.gotowe;
   const k = J.LIVE.get('a').zywa, proba = (m) => vm.runInContext(`jk.pytaj('praca', ${JSON.stringify({ klucz: k, ...m })}).then(d => JSON.stringify(d), e => 'odmowa: ' + e.message)`, b);
