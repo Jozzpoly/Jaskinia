@@ -424,6 +424,19 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         czlonkowie: { typ: 'lista', z: 'rzecz', wymagana: true, opis: 'rzeczy należące teraz do tej grupy' },
         gniazda: { typ: 'dowolne', opis: 'opcjonalna lista gniazd powrotu [{id, x, y, w, h}] dla rzeczy tymczasowo wyjętych z grupy' },
       } }),
+    // Pulpit (24 XII 2026, Opus czatu). Jozz, 15 XII: „każda indywidualna akcja czy kampanie może wymagać od nas własnie tego aby odpowiednio dobrać okna,
+    // narzedzia i cały workspace (…) do tego taki pulpit możesz zostawic i dać mi przejąć pracę”. Jedna rzecz, wersje od obu stron, historia w domu.
+    k('pulpit', { dla: 'pulpit/1', tytul: 'nazwa', opis: 'Pulpit: okna twarzy Jaskini ułożone do jednej roboty i zostawione komuś do przejęcia. Adres /rzecz/<id> wklejony w słowo otwiera go jednym kliknięciem jako nową zakładkę i niczyjego układu nie rusza. Kto go przejął i zmienił, oddaje go jako następną wersję tej samej rzeczy. Agent pisze kolumny; uklad, okna i szkic zapisuje twarz, gdy pulpit zostawia ręka.',
+      cechy: {
+        nazwa: { typ: 'tekst', wymagana: true, opis: 'do czego jest, krótko, np. "Strojenie auta na dużej wyspie"' },
+        poco: { typ: 'tekst', opis: 'jedno, dwa zdania do człowieka: co tu zrobić najpierw i na co patrzeć' },
+        kolumny: { typ: 'dowolne', opis: 'okna od agenta: lista kolumn od lewej, w każdej okna od góry, np. [{"szer": 0.7, "okna": [{"okno": "Gra", "projekt": "JV Web"}]}, {"szer": 0.3, "okna": [{"okno": "Karta projektu", "projekt": "JV Web", "wys": 0.6}, {"okno": "Rozmowa", "rzecz": "<id>"}]}]. Okno wskazuje jedno z: okno, rzecz (id czegokolwiek z domu; praca, czyli siedlisko/1, otwiera się we własnym narzędziu od razu do użycia, a z okno: "Rozmowa" staje rozmowa przy tej rzeczy), adres (https). okno to nazwa z nagłówka: Gra, Karta projektu, Rozmowa, Do zagrania, Przestrzeń, Ściana projektów, Spis projektów, Kataster, Mapa działek, Czeka na Ciebie, Co nowego, Statystyki: wszystko, Puls, Historia, Gałęzie, Stan według repo, Materiały, Notatki, albo nazwa narzędzia z domu. Do tego projekt, wersja (początek commita, dla okna Gra), wys, nazwa. szer i wys to części całości; brakujące dzielą resztę. Czego twarz nie zna, powie właścicielowi po nazwie, a resztę otworzy' },
+        okna: { typ: 'lista', z: 'tekst', opis: 'te same okna słowami, od lewej i od góry, z miejscem i rozmiarem: dla agenta, który nie widzi ekranu' },
+        szkic: { typ: 'dowolne', opis: 'obrazek pulpitu: lista [x, y, szerokość, wysokość, rodzaj okna] w procentach' },
+        slad: { typ: 'tekst', opis: 'odcisk układu z ręki, po którym twarz poznaje, że ten pulpit już widać' },
+        uklad: { typ: 'dowolne', opis: 'dokładny układ z ręki: {v, L (drzewo okien, okna i co w nich wybrane, okna pływające), views}; gdy jest, twarz bierze go zamiast kolumny' },
+        notatki: { typ: 'dowolne', opis: 'treść notatek z tych okien, tylko gdy właściciel zgodził się ją dołączyć: {id: tekst}' },
+      } }),
     k('okno', { dla: 'okno/1', tytul: 'nazwa', klucz: ['czyje', 'gosc'], opis: 'Okno: narzędzie otwarte przez jednego uczestnika. Mówi, które narzędzie, z czym, czy jest otwarte, a gdy twarz układa okna w przestrzeni, także gdzie i jak duże. Wraca po przeładowaniu strony i na drugim urządzeniu. Jest też zasięgiem: wartość pokrętła z zasięgiem okna zmienia wygląd tylko w nim.',
       cechy: {
         nazwa: { typ: 'tekst', wymagana: true },
