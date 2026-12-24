@@ -68,6 +68,15 @@ const WAGA = { l: [0.28, 3.6, 190], i: [0.26, 3.8, 170], o: [0.13, 3.3, 60] }; /
 const PORY = [[0, '#0a1026', '#1d2846', '#9db4ff', 0.9, 0.8], [5, '#1a2148', '#6a4a63', '#c98aa0', 0.9, 0.9], [6.5, '#5a6fa8', '#f0b48c', '#ffb27a', 2.2, 1.6], [9, '#4f8fd0', '#d3e3ec', '#fff0d8', 3, 2.2], [15.5, '#4f8fd0', '#dbe6e6', '#fff0d8', 3, 2.2], [17.6, '#6d86c4', '#f6c299', '#ffbf80', 3.1, 2.1], [19.2, '#2c3569', '#c9736a', '#ff8a5c', 1.3, 1.1], [21, '#0f1633', '#2b3052', '#9db4ff', 0.9, 0.8], [24, '#0a1026', '#1d2846', '#9db4ff', 0.9, 0.8]];
 function szaraFaktura() { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 256; g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 256, 256); let z = 9; const los = () => (z = z * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 2600; i++) { g.fillStyle = los() > 0.5 ? '#ffffff55' : '#00000018'; const r = 1 + los() * 7; g.fillRect(Math.floor(los() * 32) * 8, Math.floor(los() * 32) * 8, 8 * Math.ceil(r / 5), 8); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.anisotropy = 8; return t; }
 
+// Dom rysuje menu tylko oknom narzędzi; gra stojąca na żywej pracy dostaje odmowę (24 XII 2026), a guzik, który nic nie robi, jest gorszy niż menu narysowane w grze
+function menuWGrze(x, y, l, teraz) {
+  return new Promise((gotowe) => {
+    const m = document.createElement('div'), koniec = (wybrane) => { m.remove(); removeEventListener('pointerdown', obok, true); removeEventListener('keydown', esc, true); gotowe({ wybrane }); }, obok = (e) => { if (!m.contains(e.target)) koniec(null); }, esc = (e) => { if (e.key === 'Escape') koniec(null); };
+    m.setAttribute('role', 'menu'); m.style.cssText = 'position:fixed;z-index:9;min-width:180px;max-height:70vh;overflow:auto;padding:4px;border-radius:8px;background:#161a24;box-shadow:0 8px 30px #0009;font:14px system-ui';
+    for (const p of l) { const g = document.createElement('button'); g.type = 'button'; g.setAttribute('role', 'menuitemradio'); g.setAttribute('aria-checked', String(p.id === teraz)); g.textContent = (p.id === teraz ? '● ' : '') + (p.cechy.nazwa || 'mapa'); g.style.cssText = 'display:block;width:100%;padding:8px 12px;border:0;border-radius:6px;background:none;color:#fff;font:inherit;text-align:left;cursor:pointer'; g.onclick = () => koniec(p.id); m.append(g); }
+    document.body.append(m); m.style.left = clamp(x, 8, Math.max(8, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = clamp(y, 8, Math.max(8, innerHeight - m.offsetHeight - 8)) + 'px'; addEventListener('pointerdown', obok, true); addEventListener('keydown', esc, true);
+  });
+}
 // obraz: Twój WebGLRenderer, gdy chcesz ten sam ton i te same cienie co w innych grach. ksztalt(gestosc, tarcie, rodzaj: 'grunt' | 'mur' | 'rzecz') → b3ShapeDef: Twoje filtry zderzeń; bez niego domyślne
 export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = null } = {}) {
   const jk = globalThis.jk, grupa = new THREE.Group(), wys = new Float32Array(POLE * POLE), sluchacze = new Set(), A = new THREE.Color(), B = new THREE.Color(), kier = new THREE.Vector3(0, 1, 0), stoja = new Map(), geo = {}; scena.add(grupa);
@@ -131,7 +140,7 @@ export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = n
     if (!mapa) zmien(WYSEPKA); return W; // dom bez żadnej mapy też ma grunt pod nogami
   }
   async function wybierz(x, y) {
-    const l = await mapyDomu(), w = await jk.pytaj('menu', { x, y, pozycje: [{ head: 'Na której mapie' }, ...l.map((m) => ({ id: m.id, label: m.cechy.nazwa || 'mapa', checked: m.id === idMapy }))] }).catch(() => null), m = w && l.find((q) => q.id === w.wybrane); if (!m) return null;
+    const l = await mapyDomu(), w = await jk.pytaj('menu', { x, y, pozycje: [{ head: 'Na której mapie' }, ...l.map((m) => ({ id: m.id, label: m.cechy.nazwa || 'mapa', checked: m.id === idMapy }))] }).catch(() => menuWGrze(x, y, l, idMapy)), m = w && l.find((q) => q.id === w.wybrane); if (!m) return null;
     if (gra) gra.zmien('mapa: ' + String(m.cechy.nazwa || '').slice(0, 40), (s) => { (s.swiat ||= {}).mapa = m.id; }); else await otworz(m.id); return m.id;
   }
 
