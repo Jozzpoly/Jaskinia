@@ -1153,7 +1153,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const guzikWiaz = h('button', { class: 'jk-tb prz-g prz-ik', type: 'button', onclick: () => { regula = { ...regula, wiazanie: regula.wiazanie === 'razem' ? 'osobno' : 'razem' }; poZmianieUkladu(t_('tryb mozaiki'), { reguleJuzMam: true }); } });
   const guzikStyk = h('button', { class: 'jk-tb prz-g prz-ik', type: 'button', onclick: () => { styk = !styk; if (reka) reka.u.styk = styk; P.zapiszOko({ styk }); rysujPasek(); } });
   const zdanieZapisu = h('span', { class: 'prz-zapis', role: 'status' });
-  // „gość: tylko w tej karcie” prowadzi do drzwi właściciela (te same co w oknie słowa; R2, 15 XII)
+  // „gość: tylko w tej przeglądarce” prowadzi do drzwi właściciela (te same co w oknie słowa; R2, 15 XII)
   zdanieZapisu.addEventListener('click', () => { if (zdanieZapisu.classList.contains('drzwi') && P.wejdz) P.wejdz(); });
   // wieść: jedno krótkie zdanie w pasku okna o tym, co się właśnie stało (zamiana, nowe dane, K bez celu); gaśnie samo,
   // nie wyskakuje w rogu ekranu (R2, 15 XII: po zamianie nic na ekranie nie mówiło, co się stało)
@@ -1192,7 +1192,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     else if (!z) z = s.wKolejce ? t_('zapisze się w domu po chwili ciszy') : s.zapisano ? t_('zapisane w domu') : s.tryb === 'dom' ? t_('w domu') : String(s.tryb || '');
     if (s.ustapioneZdanie) z = s.ustapioneZdanie;
     // w pasku krótko (pełne zdanie w podpowiedzi): pasek ma być mały, a przy 1366 nic nie może być ucięte
-    const KROTKO = { gosc: t_('gość: tylko w tej karcie'), 'tylko-odczyt': t_('tylko do odczytu'), 'czeka-na-wejscie': t_('wejdź, żeby zapisać') };
+    const KROTKO = { gosc: t_('gość: tylko w tej przeglądarce'), 'tylko-odczyt': t_('tylko do odczytu'), 'czeka-na-wejscie': t_('wejdź, żeby zapisać') };
     const krotko = s.ustapioneZdanie ? t_('ustąpiło: zobacz pas na dole') : P.bezDomu ? t_('bez domu: tylko w tej karcie') : KROTKO[s.tryb] || (/^oszczędnie/.test(z) ? t_('oszczędnie: co 5 minut') : z);
     zdanieZapisu.textContent = krotko;
     const doDrzwi = s.tryb === 'gosc' && !P.bezDomu && !!P.wejdz;

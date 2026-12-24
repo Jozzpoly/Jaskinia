@@ -23,7 +23,12 @@ function adresOkna(id) {
   if (w.type === 'rzecz') return st.rzecz ? { id: st.rzecz, nazwa: st.nazwa || '', wersja: st.wersja || null } : { hash: '#rzecz', nazwa };
   if (w.type === 'rozmowa') return adresWatku(st.watek) || { hash: '#rozmowa', nazwa };
   const p = e && e.zywa ? ZYWE.get(e.zywa) : null;
-  if (p) return adresZywej(p, id) || { id: T.okno || p.gosc, nazwa };
+  // a game that keeps its settings with the house (jk.praca) is still that game: its link is its version, which stands on the whole field for a friend, and not the
+  // tool behind it, which opened the same game a second time over the first after every reload (a blind hand, 24 Dec)
+  if (p) {
+    const a = adresZywej(p, id), sameUstawienia = w.type === 'gra' && (!a || a.zostaw && !p.d.kroki.length);
+    if (!sameUstawienia) return a || { id: T.okno || p.gosc, nazwa };
+  }
   const praca = pracaOkna(id);
   if (praca) return { id: praca.id, nazwa: praca.nazwa, wersja: praca.moja && !st.oglad ? null : dawnaWersja(praca.id, praca.wersja) };
   if (T.okno) return { id: T.okno, nazwa: T.name };
@@ -136,7 +141,7 @@ async function rzeczZAdresu(ogon) {
   } catch (err) { console.error(err); return (okno = oknoRzeczy(a, {})); } finally {
     const d = okno && adresOkna(okno); // a name for the link: what the window calls it, or the name it came with
     if (okno && (a.wersja || a.miejsce.length || !d || d.id !== a.id)) cele.set(okno, { a: { ...a, nazwa: (d && d.id === a.id && d.nazwa) || nazwaZOgona(ogon) }, okna: JSON.stringify(d), od: Math.max(Date.now(), rekaKiedy) }); else cele.delete(okno);
-    adresCzeka = false; pasekAdresu(); zdejmijKartke(okno);
+    adresCzeka = false; pasekAdresu(); zdejmijKartke(okno); if (okno) goscNaCalePole();
   }
 }
 const nazwaZOgona = ogon => (/^([a-z0-9-]+)-[0-9a-z]{26}/.exec(String(ogon)) || [])[1] || '';
@@ -152,6 +157,13 @@ function zdejmijKartke(okno, od = Date.now()) {
 }
 const blysnij = id => { const el = RT.get(id)?.el; if (!el) return; el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); };
 function naWierzch(id) { focusWin(id); if (phone) phoneSwitch(id); else if (isFloat(id)) raiseFloat(id); else if (L.max && L.max !== id) toggleMax(id); apply(); blysnij(id); return id; }
+/* the tool of the house that a game's window runs: the game is a tool of the house under the same address (JV Web). Read from what the window plays, because right
+   after a reload its frame has not said anything yet */
+function graNarzedzia(id) {
+  const w = L.wins[id], r = w && w.type === 'gra' ? R[w.pin || store.sel] : null; if (!r) return null;
+  const v = wersjaGry(id, r), g = guestForUrl(v ? v.adres : r.pages || '', r.short, r.name);
+  return g ? g.id : null;
+}
 /* each kind lands in the window made for it; what that window cannot show lands in „Rzecz” */
 const RZECZ_OTWIERA = {
   async slowo(r) {
@@ -164,7 +176,7 @@ const RZECZ_OTWIERA = {
     await readGuests(); if (!guestNow(r.id)) await readGuests(true);
     const g = guestNow(r.id); if (!g) return null;
     oknaZDomu();
-    const typ = typNarzedzia(g), jest = allIds().find(id => L.wins[id].type === typ && (typ !== 'przyrzad' || (L.wins[id].st.gosc || {}).id === g.id));
+    const typ = typNarzedzia(g), jest = allIds().find(id => L.wins[id].type === typ && (typ !== 'przyrzad' || (L.wins[id].st.gosc || {}).id === g.id)) || allIds().find(id => graNarzedzia(id) === g.id);
     if (jest) return naWierzch(jest);
     rememberLive(g.url, g.tytul, null, g);
     return openWinOfType(typ, { fresh: true, w: 0.72, h: 0.82, st: typ === 'przyrzad' ? narzedzieSt(g) : {} });

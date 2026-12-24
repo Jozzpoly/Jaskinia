@@ -31,7 +31,7 @@ function przLaduj() {
     });
   return przModuly;
 }
-/* the save of the view "Start": the owner writes to the house (stan.mjs), a guest keeps his moves in this tab, a page
+/* the save of the view "Start": the owner writes to the house (stan.mjs), a guest keeps his moves in this browser (24 Dec: until then a reload took them), a page
    without a house (a file) too. One save per page, shared by all Przestrzeń windows. */
 function przZapisStart(mod) {
   if (przZapis) return przZapis;
@@ -43,7 +43,7 @@ function przZapisStart(mod) {
       .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})), koszt: r.headers.get('x-koszt') })); };
   const lokalny = { czytaj: k => lsGet(k), pisz: (k, v) => lsSet(k, v) };
   const zrob = (widok, wlasciciel, bezDomu) => {
-    const z = mod.stan.stanPrzestrzeni({ widok, czytaj: bezDomu ? () => Promise.resolve({ status: 404, odp: {} }) : czytaj, pisz, lokalny: wlasciciel ? lokalny : null, wlasciciel,
+    const z = mod.stan.stanPrzestrzeni({ widok, czytaj: bezDomu ? () => Promise.resolve({ status: 404, odp: {} }) : czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel,
       ja: wlasciciel ? 'właściciel' : null, dawcy: { ZnaneAkty: mod.dogan.ZnaneAkty },
       powiedz: (kod, x) => { logEv(t('przestrzeń: {0}', kod)); void x; } });
     return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', String(e && e.message || e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu }));
@@ -175,7 +175,7 @@ function renderPrzestrzen(box, c) {
       // „Zacznij tu nowy projekt…” w menu pustego miejsca: zapala się, gdy okno nowego projektu jest (55d-nowy-projekt.js, Opus Code)
       mozeNowyProjekt: () => typeof nowyProjekt === 'function',
       nowyProjekt: at => nowyProjekt(at),
-      // napis „gość: tylko w tej karcie” w pasku prowadzi do tych samych drzwi co okno słowa
+      // napis „gość: tylko w tej przeglądarce” w pasku prowadzi do tych samych drzwi co okno słowa
       wejdz: hasMiejsce() && !zp.wlasciciel && !zp.bezDomu ? () => wejdzJakoWlasciciel().then(() => jtoast(t('Jesteś w środku jako właściciel: słowa idą już do agentów. Układ Przestrzeni zacznie zapisywać się w domu po przeładowaniu strony.'), { label: t('Przeładuj'), act: () => location.reload() }, 12000))
         .catch(e => jtoast(t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)), null, 9000)) : null,
       startTutaj: v => { if (v === undefined) return lsGet(PRZ_START) === '1'; lsSet(PRZ_START, v ? '1' : '0'); jtoast(v ? t('Jaskinia będzie się otwierać na zakładce „Start”.') : t('Jaskinia otwiera się tam, gdzie ją zostawisz.')); return v; },

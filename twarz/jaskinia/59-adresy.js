@@ -131,7 +131,7 @@ function routeStart() {
   const h0 = location.hash, v = readHash(h0);
   if (!v) return;
   if (/^repo~/i.test(v) && v.slice(5).toLowerCase() === String(store.sel || '').toLowerCase()) return;
-  zLinku = /^(gra|rzecz)~/i.test(v); // he came to one thing; what that changes for a guest: 50-shell.js
+  zLinku = /^(gra|rzecz)~/i.test(v) && przyszedlZLinku(v); // he came to one thing; what that changes for a guest: 50-shell.js
   setTimeout(() => zAdresu(h0), 0);
 }
 

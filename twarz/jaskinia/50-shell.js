@@ -57,7 +57,7 @@ const krokZnaki = s => ({ ...(s.okno ? { okno: s.okno } : {}), ...(s.start ? { s
    A tile carried on Start is only named here: its places live in the house, and the house takes them back (cofnijNaStarcie). */
 const KEY_COF = 'jaskinia:cofanie', COF_ZNAKOW = 1500000;
 const bezPatrzenia = L1 => bezOgladania({ spaces: [{ L: L1 }] }).spaces[0].L; // a window he only looks through is never kept (15-store.js)
-function cofanieTekst(uklady, historia, gosc) {
+function cofanieTekst(uklady, historia) {
   const z = {}, ma = uklady.filter(sp => historia[sp.id] && (historia[sp.id].undo.length || historia[sp.id].redo.length));
   for (const sp of ma) {
     const hh = historia[sp.id], teraz = JSON.stringify(bezPatrzenia(sp.L));
@@ -66,7 +66,7 @@ function cofanieTekst(uklady, historia, gosc) {
     const wez = kroki => {
       const out = []; let po = teraz;
       for (const k of kroki.slice().reverse()) {
-        if (k.start) { if (!gosc) out.push({ label: k.label, t: k.t, start: k.start }); if (k.L) po = JSON.stringify(bezPatrzenia(k.L)); continue; }
+        if (k.start) { out.push({ label: k.label, t: k.t, start: k.start }); if (k.L) po = JSON.stringify(bezPatrzenia(k.L)); continue; }
         const L1 = JSON.stringify(bezPatrzenia(k.L));
         if (L1 === po) continue;
         if ((miejsce -= L1.length) < 0) break;
@@ -104,7 +104,7 @@ function cofanieZTekstu(tekst, zapisane) {
   return out;
 }
 function cofanieZapisz() {
-  try { const tx = cofanieTekst(store.spaces, hist, miejsceJa !== true); if (tx) sessionStorage.setItem(KEY_COF, tx); else sessionStorage.removeItem(KEY_COF); } catch { try { sessionStorage.removeItem(KEY_COF); } catch { /* a page without a session starts with nothing to undo, as before */ } }
+  try { const tx = cofanieTekst(store.spaces, hist); if (tx) sessionStorage.setItem(KEY_COF, tx); else sessionStorage.removeItem(KEY_COF); } catch { try { sessionStorage.removeItem(KEY_COF); } catch { /* a page without a session starts with nothing to undo, as before */ } }
 }
 function cofanieWczytaj(zapisane) {
   let tx = null; try { tx = sessionStorage.getItem(KEY_COF); } catch { tx = null; }
@@ -420,8 +420,23 @@ const goscZLinku = () => zLinku && miejsceJa === false; // null: the door has no
 const powrotNapis = () => (goscZLinku() ? t('Wejdź głębiej') : t('Wróć do układu'));
 const zGier = () => { try { const a = sessionStorage.getItem('jaskinia:z-gier') || ''; return miejsceJa === false && /^\/(?!\/)[\w./-]*$/.test(a) ? a : ''; } catch { return ''; } }; // a path of this very house, nothing else
 // a link to one game: for him it takes the whole field, not a window in the middle of a cockpit he has never seen
-function goscNaCalePole() { if (zLinku && !phone) drzwiStart.then(() => { if (goscZLinku() && L.wins[L.focus]?.type === 'gra' && L.max !== L.focus) toggleMax(L.focus); }); }
-function wszedlGlebiej() { if (!zLinku) return; zLinku = false; for (const x of allIds()) updateHead(x); if (miejsceJa === false) firstHint(); }
+function goscNaCalePole() {
+  if (zLinku) drzwiStart.then(() => {
+    const id = L.focus, w = L.wins[id]; if (!goscZLinku() || !w || w.type !== 'gra' && !narzedzieOkna(w) || w.st && w.st.oglad) return;
+    if (phone) { if (pelnyTel !== id) pelnyTelefon(id, true); } else if (L.max !== id) toggleMax(id);
+  });
+}
+/* The bar names the thing under his hand, so after a reload a page he is already at home in has the address of a link too. It is a link only when he comes with it, or
+   when he reloads before he has gone deeper. The browser does not tell the two apart (/rzecz/… comes in through a page of its own), so this card leaves itself the
+   address it stood at */
+const KEY_ZL = 'jaskinia:z-linku', KEY_PASEK = 'jaskinia:pasek', kluczAdresu = x => (/[0-9a-z]{26}/.exec(x) || [x])[0];
+function przyszedlZLinku(v) {
+  let stal = null, z = null; try { stal = sessionStorage.getItem(KEY_PASEK); z = sessionStorage.getItem(KEY_ZL); } catch { /* a page without a session: a link, as before */ }
+  const tak = stal !== kluczAdresu(v) || z === '1'; if (tak) try { sessionStorage.setItem(KEY_ZL, '1'); } catch { /* as above */ }
+  return tak;
+}
+const pasekZapisz = () => { try { sessionStorage.setItem(KEY_PASEK, kluczAdresu(location.pathname.startsWith('/rzecz/') ? location.pathname : readHash(location.hash))); } catch { /* as above */ } };
+function wszedlGlebiej() { if (!zLinku) return; zLinku = false; try { sessionStorage.removeItem(KEY_ZL); } catch { /* nothing was kept */ } for (const x of allIds()) updateHead(x); if (miejsceJa === false) firstHint(); }
 function drogaDoGier() { const a = zGier(); gryEl.hidden = !a; if (a) gryEl.href = a; root.classList.toggle('z-gier', !!a); }
 /* ---------- a window ---------- */
 function makeWin(id) {
@@ -947,26 +962,33 @@ function toggleMax(id) {
    „Nowa karta”, out of Jaskinia. Here the window takes the whole screen: the bars and its own strips go, a small button
    and Back bring them back; where the browser allows it (Android), the page goes full screen too and the address bar
    hides. Not saved: a reload comes back to the layout. */
-let pelnyTel = null, pelnyX = null;
+let pelnyTel = null, pelnyX = null, pasLinku = null;
+/* a friend from a link, on a phone: the game and one strip above it, instead of three bars of a cockpit he has never seen (a blind hand, 24 Dec) */
+function pasZLinku(id) {
+  const w = L.wins[id], r = w.type === 'gra' ? R[w.pin || store.sel] : null, a = zGier();
+  return h('div', { class: 'tel-pas' }, a ? h('a', { class: 'jk-gry', href: a }, icon('arrowL', 14), h('span', { text: t('Wszystkie gry') })) : h('b', { text: r ? r.short : winTitle(id) }),
+    h('button', { class: 'btn mini', type: 'button', onclick: () => pelnyTelefon(null) }, t('Wejdź głębiej')));
+}
 function pelnyTelefon(id, wl) {
   const on = !!id && (wl ?? pelnyTel !== id), prev = pelnyTel;
   if (prev) RT.get(prev)?.el.classList.remove('pelny-tel');
   pelnyTel = on ? id : null;
-  root.classList.toggle('tel-pelny', on);
+  const zl = on && goscZLinku();
+  root.classList.toggle('tel-pelny', on); root.classList.toggle('tel-zlinku', zl); pasLinku?.remove(); pasLinku = null;
   closeMenus();
   if (on) {
     if (L.focus !== id) phoneSwitch(id);
     RT.get(id)?.el.classList.add('pelny-tel');
     guardBack(); // Back leaves the whole screen first, not Jaskinia (M2)
     if (!pelnyX) pelnyX = h('button', { class: 'tel-pelny-x', type: 'button', title: t('Wróć do układu'), 'aria-label': t('Wróć do układu'), onclick: () => pelnyTelefon(null) }, icon('restore', 15));
-    root.append(pelnyX);
+    if (zl) root.append(pasLinku = pasZLinku(id)); else root.append(pelnyX);
     try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch { /* no full screen here: the bars are gone anyway */ }
     logEv(t('na cały ekran: {0}', tname(id)));
     if (L.wins[id]?.type === 'gra' || L.wins[id]?.type === 'przyrzad' || (L.wins[id] && typeOf(L.wins[id]).okno)) setTimeout(() => focusGame(id), 0);
   } else {
     pelnyX?.remove();
     try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch { /* nothing to leave */ }
-    if (prev) logEv(t('powrót do układu z {0}', tname(prev)));
+    if (prev) { logEv(t('powrót do układu z {0}', tname(prev))); wszedlGlebiej(); }
   }
 }
 let lastGameWin = null; // the game window Jozz used last: where a plain "Zagraj" goes
@@ -2908,6 +2930,13 @@ function boot() {
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
   drzwiStart = askDoor(); drzwiStart.then(ja => { czekaStart(); wejsciaStart(); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  /* a drag that starts on what cannot be selected (a plot of the map, a card, a window's bar) selects nothing in the window it passes over either: the browser would mark
+     the neighbour's text from there (a blind hand, 24 Dec, from the map over the Kataster) */
+  stage.addEventListener('pointerdown', e => {
+    if (e.button || e.pointerType === 'touch' || !(e.target instanceof Element) || e.target.closest('input, textarea, select, [contenteditable]') || getComputedStyle(e.target).userSelect !== 'none') return;
+    root.classList.add('bez-zazn'); const koniec = () => { root.classList.remove('bez-zazn'); removeEventListener('pointerup', koniec, true); removeEventListener('pointercancel', koniec, true); removeEventListener('blur', koniec); };
+    addEventListener('pointerup', koniec, true); addEventListener('pointercancel', koniec, true); addEventListener('blur', koniec);
+  }, true);
   stage.addEventListener('click', e => { // links inside windows go to that thing in Jaskinia instead of navigating away
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.defaultPrevented) return;
@@ -2969,7 +2998,7 @@ function boot() {
     return true;
   };
   new ResizeObserver(() => apply()).observe(stage);
-  addEventListener('pagehide', () => { persistNow(); cofanieZapisz(); });
+  addEventListener('pagehide', () => { persistNow(); cofanieZapisz(); pasekZapisz(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { persistNow(); cofanieZapisz(); } });
   apply();
   for (const id of allIds()) refreshWin(id);

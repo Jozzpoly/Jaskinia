@@ -28,3 +28,7 @@
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=31536000, immutable
   X-Content-Type-Options: nosniff
+
+# Tekst dla agentów po polsku: bez kodowania w nagłówku przeglądarka czytała go po zachodniemu i pokazywała „agentÃ³w” (obca ręka, 24 XII 2026).
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
