@@ -77,5 +77,32 @@ function startWez(api) { // Start stands: what waited for it lies down in a row 
   let l = []; try { l = arr(JSON.parse(lsGet(START_CZEKA) || '[]')); } catch { /* nothing readable waits */ } if (!l.length) return; lsSet(START_CZEKA, '[]');
   const b = document.querySelector('.prz-scena')?.getBoundingClientRect(); l.forEach((w, i) => api.poloz(w, b && { x: b.left + b.width / 2 + 26 * i, y: b.top + b.height / 2 + 26 * i }));
 }
-const startPowloka = () => ({ ikona: (g, px) => icon(startZnak(g), px), opiszPolozona: startOpisz, obrazPolozonej: startObraz, otworzPolozona: startOtworz, wybierzDoPolozenia: startWybierz, plikNaStart: startPlik, zAdresu: startZAdresu,
+/* ---------- the windows over Start, on its lower edge ----------
+   A desk with windows over it needs the place where they are counted (his 18:15: „pulpitu jak windowsie i w linuxach”; 23 Dec: he looked for a window he had put away).
+   A button is a window: a click brings it to the front, a click on the one in front puts it away, the next one gives it back as it was. The last button shows the desk and
+   gives the windows back (D). They sleep the way a window carried past the edge sleeps (50-shell.js), so a game goes on where it stood; `pas` says that this bar holds the button. */
+const startNadStartem = () => { const kol = Object.keys(L.wins); return L.floats.filter(f => !f.przy && L.wins[f.id] && L.wins[f.id].type !== 'przestrzen').map(f => f.id).sort((a, b) => kol.indexOf(a) - kol.indexOf(b)); };
+const startSpiace = () => (L.closed || []).filter(c => c.pas && !c.grp);
+const startPasStoi = () => !phone && !L.max && [...PRZ.values()].some(p => p.pasOkien && p.pasOkien.offsetWidth > 0);
+function startUspij(ids, razem = null) {
+  const s = stage.getBoundingClientRect(), wpisy = ids.map(id => { const g = document.querySelector(`.prz-okna button[data-okno="${CSS.escape(id)}"]`), r = g && g.getBoundingClientRect(), e = closedEntry(id, 'bottom', r && s.width ? clamp((r.left + r.width / 2 - s.left) / s.width, 0, 1) : 0.5); return e && Object.assign(e, { pas: 1 }, razem ? { razem } : {}); }).filter(Boolean); if (!wpisy.length) return false;
+  return commit(razem ? t('pulpit na wierzchu') : t('uśpienie okna {0}', tname(ids[0])), () => { let n = 0; for (const e of wpisy) if (closeWin(L, e.id)) { L.closed = (L.closed || []).filter(c => c.id !== e.id); L.closed.push(e); n++; } trimClosed(L); return n ? undefined : false; });
+}
+function startPokazPulpit() { // all of them at once, and back the same way, in the order they stood
+  const na = L.floats.filter(f => !f.przy && L.wins[f.id] && L.wins[f.id].type !== 'przestrzen').map(f => f.id); if (na.length) return startUspij(na, Date.now());
+  const sp = startSpiace().filter(c => c.razem), ost = sp.length ? Math.max(...sp.map(c => c.razem)) : 0, l = sp.filter(c => c.razem === ost); if (!l.length) return false;
+  return commit(t('okna z powrotem nad pulpitem'), () => { L.closed = L.closed.filter(c => !l.includes(c)); for (const c of l) { const id = !(L.wins[c.id] || (RT.has(c.id) && RT.get(c.id).space !== space.id)) ? c.id : newWinId(); L.wins[id] = clone(c.win); L.floats.push({ id, ...c.float }); bokOddaj(id, c.bok); } });
+}
+function startPasKlik(id) { const wierzch = L.floats.filter(f => !f.przy).at(-1); if (wierzch && wierzch.id === id) startUspij([id]); else naWierzch(id); }
+function startPasRysuj() {
+  for (const p of PRZ.values()) {
+    const el = p.pasOkien; if (!el || !el.isConnected) continue;
+    const na = phone ? [] : startNadStartem(), sp = phone ? [] : startSpiace(), wierzch = (L.floats.filter(f => !f.przy).at(-1) || {}).id, znak = JSON.stringify([na.map(id => [id, winTitle(id), L.wins[id].type]), sp.map(c => [c.key, closedName(c)]), wierzch]); if (el.dataset.znak === znak) continue; el.dataset.znak = znak;
+    const guzik = (nazwa, glif, kl, tytul, act, menu, id) => { const b = h('button', { class: 'prz-ok ' + kl, type: 'button', title: tytul, ...(id ? { 'data-okno': id } : {}), onclick: e => { e.stopPropagation(); act(); } }, icon(glif, 13), h('span', { text: nazwa })); b.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); menu(e, b); }); b.addEventListener('auxclick', e => { if (e.button === 1 && id) { e.preventDefault(); closeW(id); } }); return b; };
+    fill(el, ...na.map(id => guzik(winTitle(id), typeOf(L.wins[id]).glyph, id === wierzch ? 'gora' : '', id === wierzch ? t('{0}: klik chowa, następny oddaje', winTitle(id)) : t('{0}: klik daje na wierzch', winTitle(id)), () => startPasKlik(id), (e, b) => winMenu(id, b, { x: e.clientX, y: e.clientY }), id)),
+      ...sp.map(c => guzik(closedName(c), typeOf(c.win).glyph, 'spi', t('{0}: schowane, klik oddaje takie, jakie było', closedName(c)), () => restoreClosed(c.key), (e, b) => openMenu(b, [{ head: closedName(c) }, { label: t('Przywróć'), icon: 'restore', act: () => restoreClosed(c.key) }, { label: t('Zapomnij'), icon: 'close', act: () => forgetClosed(c.key) }], { x: e.clientX, y: e.clientY }))),
+      na.length || sp.some(c => c.razem) ? h('button', { class: 'prz-ok pulp', type: 'button', title: na.length ? t('Pokaż pulpit: chowa wszystkie okna nad nim (D)') : t('Oddaj okna, które stały nad pulpitem (D)'), 'aria-label': na.length ? t('Pokaż pulpit') : t('Oddaj okna'), onclick: e => { e.stopPropagation(); startPokazPulpit(); } }, icon(na.length ? 'minim' : 'restore', 13)) : null);
+  }
+}
+const startPowloka = () => ({ pasekOkien: h('div', { class: 'prz-okna', role: 'toolbar', 'aria-label': t('Okna nad Startem') }), pokazPulpit: startPokazPulpit, ikona: (g, px) => icon(startZnak(g), px), opiszPolozona: startOpisz, obrazPolozonej: startObraz, otworzPolozona: startOtworz, wybierzDoPolozenia: startWybierz, plikNaStart: startPlik, zAdresu: startZAdresu,
   ktoWidzi: () => (miejsceJa === true ? t('Widzi ją każdy, kto wejdzie do Jaskini, tak jak cały Start. Klik obok zostawia, Esc oddaje.') : t('Zostaje w tej przeglądarce. Klik obok zostawia, Esc oddaje.')) });

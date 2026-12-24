@@ -85,7 +85,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const zoomWiecej = h('button', { class: 'prz-zb', type: 'button', title: t_('Przybliż (kółko w górę)'), 'aria-label': t_('Przybliż'), text: '+', onclick: () => zoomStaly(1) });
   const zoomCaly = h('button', { class: 'prz-zb', type: 'button', title: t_('Pokaż wszystko (Home albo 0)'), 'aria-label': t_('Pokaż wszystko'), text: '⤢', onclick: () => pokazWszystko() });
   const zoom = h('div', { class: 'prz-zoom' }, zoomMniej, zoomIle, zoomWiecej, zoomCaly);
-  const pasDol = h('div', { class: 'prz-dol' }, legenda, zoom);
+  const pasDol = h('div', { class: 'prz-dol' }, legenda, P.pasekOkien || null, zoom); // okna, które stoją nad Startem: klocki kładzie powłoka (54b-na-starcie.js)
   const mapka = h('canvas', { class: 'prz-mapka', title: t_('Mapka: kliknij, żeby tam pojechać'), hidden: true });
   const powrot = h('button', { class: 'prz-powrot', type: 'button', hidden: true, title: t_('Rzeczy są poza oknem. Kliknij: pokaż wszystko (Home)') }, h('i', { class: 'prz-strz', 'aria-hidden': 'true', text: '➜' }), h('span', { text: t_('rzeczy są tam') }));
   const sporZdanie = h('span', { class: 'prz-spor-z' });
@@ -1047,6 +1047,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (document.activeElement === scena && klawiszRzeczy(e)) return;
     const sam = !e.ctrlKey && !e.metaKey && !e.altKey;
     if (sam && /^[+=_-]$/.test(e.key) && !(reka && reka.gest)) { e.preventDefault(); przyblizKlawiszem(e.key === '+' || e.key === '=' ? 1 : -1); return; }
+    if (sam && !e.shiftKey && !e.repeat && P.pokazPulpit && /^[dD]$/.test(e.key) && !(reka && reka.gest) && !mGest) { if (P.pokazPulpit()) e.preventDefault(); return; }
     if (sam && t >= progReki() && /^[fF.]$/.test(e.key)) { e.preventDefault(); przyblizZaznaczone(); return; }
     // jak w Illustratorze: na wierzch i na spód
     if (t === 0 && !stykT() && !e.altKey && /^Bracket(Left|Right)$/.test(e.code) && (sam || ((e.ctrlKey || e.metaKey) && e.shiftKey)) && zaznaczenie().length) { e.preventDefault(); const g = e.code === 'BracketRight'; przeloz(zaznaczenie(), g); poZmianieUkladu(g ? t_('na wierzch') : t_('na spód'), { reguleJuzMam: true }); return; }

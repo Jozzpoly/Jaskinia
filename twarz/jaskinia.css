@@ -1717,7 +1717,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
   :root[data-density="zwarta"] .win:hover > .whead:not(:hover) .b-x { opacity: .55; } /* the cross shows in the window under the hand, before the hand is on it */
   :root[data-density="zwarta"] .whead:hover .wtools > *, :root[data-density="zwarta"] .whead:focus-within .wtools > *,
   :root[data-density="zwarta"] .win.zoomed .wtools > .wzoom { opacity: 1; }
-  :root[data-density="zwarta"] .win.float .wtools > .b-x { opacity: .75; } :root[data-density="zwarta"] .win.float .whead:hover .wtools > .b-x { opacity: 1; } /* a window over the others always shows how to send it away (his recording, 24 Dec, 2:57: three seconds of looking for the cross) */
+  :root[data-density="zwarta"] .win.float .wtools > :is(.b-x, .b-min) { opacity: .75; } :root[data-density="zwarta"] .win.float .whead:hover .wtools > :is(.b-x, .b-min) { opacity: 1; } /* a window over the others always shows how to send it away (his recording, 24 Dec, 2:57: three seconds of looking for the cross) */
   /* the chat bubble beside the tools keeps as quiet as they do (a blind hand, 16 Dec: four or five bubbles at once, one in
      every header; the old had none); an open chat keeps its bubble lit, as the way to close it */
   :root[data-density="zwarta"] .whead > .wcz:not(.on) { opacity: 0; transition: opacity .12s; }
@@ -1799,6 +1799,13 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .prz-op, .jk .prz-os, .jk .prz-au, .jk .prz-pr { padding-top: 4px; }
 .jk .prz-rod { white-space: nowrap; text-overflow: ellipsis; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; }
 .jk .prz-wk { display: flex; margin-top: auto; position: relative; }
+/* okna nad Startem na jego dolnym pasku: klocek to okno, wciśnięty stoi na wierzchu, przygaszony jest schowany */
+.jk .win:not(.float) > .whead .b-min, .jk.phone .whead .b-min { display: none; }
+.jk .prz-okna { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; flex: 0 1 auto; margin-left: auto; } .jk .prz-okna:empty { display: none; } .jk .prz-okna > .prz-ok:last-child { flex: none; }
+.jk .prz-ok { display: inline-flex; align-items: center; gap: 5px; min-width: 26px; max-width: 170px; height: 20px; padding: 0 8px 0 6px; border: 0; border-radius: 5px; font: 600 11px/1 var(--font-text); color: var(--ink-2); background: color-mix(in srgb, var(--ink) 7%, transparent); cursor: pointer; flex: 0 1 auto; }
+.jk .prz-ok > svg { flex: none; } .jk .prz-ok > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 16px; }
+.jk .prz-ok:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 15%, transparent); } .jk .prz-ok.gora { color: var(--ink); background: color-mix(in srgb, var(--ink) 13%, transparent); box-shadow: inset 0 -2px 0 var(--hand); }
+.jk .prz-ok.spi { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent); color: var(--ink-3); } .jk .prz-ok.pulp { padding: 0 6px; }
 /* rzecz położona na Starcie (24 XII): znak albo obraz z nazwą, jak na pulpicie; karteczka to sam tekst */
 .jk .prz-pol > .prz-kb { display: block; } .jk .prz-pol .prz-pas { z-index: 2; }
 .jk .prz-pol-in { position: absolute; inset: 0; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-width: 0; text-align: center; }

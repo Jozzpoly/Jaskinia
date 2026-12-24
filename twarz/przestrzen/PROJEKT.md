@@ -142,8 +142,9 @@ linuxach, w tą stronę będziemy się rozwijać”; `polozone.mjs`, twarz `54b-
 - Karteczkę i obrazek widzi każdy, kto wejdzie do Jaskini (Start gościa to ten sam widok); pole pisania i pytanie o plik mówią to wprost.
 - Kto nie ma rodziny, jest w mozaice własną dzielnicą `luzem:<id>` bez nazwy. Do 24 XII „Bez rodziny” była rodziną sklejoną jak inne. Przy
   krawędzi tacy (13 px) kafel staje obok całej rodziny (`D:<strona>`), przy krawędzi okna (6 px) obok wszystkiego (`K:<strona>`).
-- Nie ma jeszcze: rzeczy położonej przez agenta na układzie Jozza (dziś zostawia mu się `pulpit/1`), paska okien, które są otwarte nad
-  pulpitem, tapety, teczki (kilka rzeczy w jednej), pulpitu osobnego dla telefonu.
+- Okna otwarte nad Startem stoją na jego dolnym pasku (`startPasRysuj`): klik na wierzch, drugi chowa, trzeci oddaje takie, jakie było; D
+  chowa wszystkie i oddaje wszystkie. Schowane śpią tak, jak okno wyniesione za brzeg (`L.closed` z `pas: 1`), więc gra gra dalej.
+- Nie ma jeszcze: rzeczy położonej przez agenta na układzie Jozza (dziś zostawia mu się `pulpit/1`), tapety, teczki (kilka rzeczy w jednej), pulpitu osobnego dla telefonu.
 
 - `t`, kamera, lupa i zaznaczenie to stan oka: zostają w przeglądarce i wracają po odświeżeniu na tym urządzeniu.
 - Gość czyta tę samą rzecz i widzi układ właściciela; jego ruchy zostają w pamięci karty i pasek mówi to wprost.
