@@ -242,7 +242,7 @@ const Z_PROGRAMOW = [ADRES_AGENTOW + 'token', ADRES_AGENTOW + 'rejestracja'];
 // Dom, który nie może otworzyć swojej bazy, mówi dlaczego i do kiedy (25 XII 2026). O 0:20 skończyła się dobowa pula darmowego planu, każda trasa z danymi
 // rzucała, a Jozz widział goły „error code: 1101”. Cloudflare pisze w błędzie, która to pula, a wszystkie wracają o 00:00 UTC. O innym błędzie wychodzi tylko to,
 // że był: jego treść zostaje w dzienniku Workera, bo może nieść coś z wnętrza.
-const PULE = { duration: 'czasu, przez który dom czuwa', 'rows read': 'wierszy czytanych z bazy', 'rows written': 'wierszy zapisywanych w bazie', 'volume of requests': 'żądań do domu', requests: 'żądań do domu' };
+const PULE = { duration: 'czasu, przez który dom czuwa', 'rows read': 'wierszy czytanych z bazy', 'rows written': 'wierszy zapisywanych w bazie', 'rows read or written': 'wierszy bazy, czytanych albo zapisywanych', 'volume of requests': 'żądań do domu', requests: 'żądań do domu' };
 const ZEGAR = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' });
 export function domMilczy(request, err, teraz = Date.now()) {
   const m = /exceeded allowed (.{3,40}?) in durable objects free tier/i.exec(String((err && err.message) || err)), ktora = m ? m[1].toLowerCase() : null, wraca = new Date((Math.floor(teraz / 86400000) + 1) * 86400000);
