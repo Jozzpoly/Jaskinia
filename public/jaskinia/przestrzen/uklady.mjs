@@ -56,6 +56,7 @@ export const WZORY = Object.freeze([
   ['kolumny', 'Kolumny rodzin', 'rodzina obok rodziny, jak na tablicy'],
   ['pulpit', 'Pulpit', 'kafle puszczone luzem: kładziesz, gdzie chcesz, i ciągniesz za brzeg'],
   ['ikony', 'Ikony', 'projekty jak skróty w kolumnach z lewej, reszta pulpitu wolna; za oknem prawdziwa pora dnia'],
+  ['teczki', 'Rodziny w teczkach', 'każda rodzina w swojej teczce, kto jest sam, ten leży luzem; dwuklik otwiera'],
   ['pusty', 'Pusty pulpit', 'nic na nim nie leży: kładziesz tylko to, czego chcesz'],
 ]);
 // `rzeczy`: [{id, nazwa, rodzina, zycie (ISO), miary}], `rodziny`: [{id, nazwa}], `okno`: {w, h}, `naScenie`: id, `widac`: Map id -> prostokąt na ekranie (dla pulpitu)
@@ -66,6 +67,12 @@ export function wzor(ktory, { rzeczy, rodziny = [], okno, regula = null, naSceni
   // jak świeżo włączony komputer: projekty zostają w Jaskini, a na nim leży to, co sam położy (polozone.mjs)
   if (ktory === 'pusty') { const { dodane: _d, ...R } = zReguly(regula, { miara, ramki: false, twarz: 'kafel', styk: false }); return { regula: { ...R, ukryte: Object.fromEntries(rzeczy.filter((r) => !r.dodane).map((r) => [r.id, 1])) }, miejsca: {}, grupy: [], t: 0 }; }
   // jak pulpit w Windowsie: małe kafle w kolumnach od lewej, rodzina przy rodzinie, a w niej najświeższe pierwsze; to, co sam położył, zostaje, gdzie leży
+  if (ktory === 'teczki') {
+    const wg = new Map(); for (const r of swieze) if (!r.dodane && r.rodzina && !r.luzem) { if (!wg.has(r.rodzina)) wg.set(r.rodzina, []); wg.get(r.rodzina).push(r); } const nazwa = new Map(rodziny.map((f) => [String(f.id), f.nazwa])), klucz = (k) => 'd:t' + String(k).toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, 20).padEnd(6, '0');
+    const T = [...wg].filter(([, L]) => L.length > 1).sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1)), dodane = Object.fromEntries(T.map(([k, L]) => [klucz(k), { r: 'teczka', auto: 1, n: nazwa.get(String(k)) || String(k), w: L.map((r) => r.id) }])), wT = new Set(T.flatMap(([, L]) => L.map((r) => r.id)));
+    const reszta = wzor('ikony', { rzeczy: [...T.map(([k], i) => ({ id: klucz(k), rodzina: '\u0000', zycie: new Date(1e12 - i).toISOString() })), ...rzeczy.filter((r) => !wT.has(r.id) && !r.dodane).map((r) => ({ ...r, rodzina: r.rodzina && !r.luzem ? '\u0001' : '' }))], okno, regula });
+    return { ...reszta, regula: { ...reszta.regula, dodane: { ...(reszta.regula.dodane || {}), ...dodane } } };
+  }
   if (ktory === 'ikony') {
     // wielkość ikon taka, żeby kolumny zajęły najwyżej połowę okna: pulpit ma mieć wolne miejsce także na laptopie
     const G = 10, B = 16, n = rzeczy.filter((r) => !r.dodane).length, rzedow = (w) => Math.max(3, Math.floor((o.h - 2 * B + G) / (w + G))), IKONY = [[132, 92], [118, 82], [106, 72], [94, 62]], [szer, wys] = IKONY.find(([s, w]) => Math.ceil(n / rzedow(w)) * (s + G) + B <= o.w / 2) || IKONY.at(-1), wKol = rzedow(wys), ile = new Map(); for (const r of swieze) if (!r.dodane) ile.set(r.rodzina || '', (ile.get(r.rodzina || '') || 0) + 1);
@@ -101,18 +108,18 @@ export function wzor(ktory, { rzeczy, rodziny = [], okno, regula = null, naSceni
 export const NAJWIECEJ_W_SZKICU = 60;
 export function czystySzkic(x) {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return null; const tlo = czysteTlo(x.tlo);
-  const klade = (Array.isArray(x.klade) ? x.klade : []).slice(0, NAJWIECEJ_W_SZKICU).map((e) => { const co = czystyWpis(e && e.co); return co && { co, x: tnij(Number(e.x) || 0, 0, 1), y: tnij(Number(e.y) || 0, 0, 1), ...(ok(e.szer) ? { szer: tnij(e.szer, 90, 640) } : {}), ...(ok(e.wys) ? { wys: tnij(e.wys, 60, 480) } : {}) }; }).filter(Boolean);
+  const klade = (Array.isArray(x.klade) ? x.klade : []).slice(0, NAJWIECEJ_W_SZKICU).map((e) => { const co = czystyWpis(e && e.co), wSr = co && co.r === 'teczka' ? [...(Array.isArray(e.co.w) ? e.co.w : []), ...(Array.isArray(e.wSrodku) ? e.wSrodku : [])].map((q) => q && typeof q === 'object' ? czystyWpis(q) : null).filter((q) => q && q.r !== 'teczka').slice(0, NAJWIECEJ_W_SZKICU) : []; return co && { co, ...(wSr.length ? { wSrodku: wSr } : {}), x: tnij(Number(e.x) || 0, 0, 1), y: tnij(Number(e.y) || 0, 0, 1), ...(ok(e.szer) ? { szer: tnij(e.szer, 90, 640) } : {}), ...(ok(e.wys) ? { wys: tnij(e.wys, 60, 480) } : {}) }; }).filter(Boolean);
   return { wzor: WZORY.some(([k]) => k === x.wzor) ? x.wzor : 'ikony', ...(tlo ? { tlo } : {}), klade };
 }
 // Migawka z szkicu. Na pulpicie każda rzecz staje tam, gdzie wskazał agent, a gdy to miejsce zajmuje kafel, w najbliższym wolnym; gdy okno jest za ciasne, pod wszystkim. W mozaice miejsce daje jej reguła.
 // To, co Jozz sam położył w swoim układzie, zostaje w nim: szkic jest nowym pulpitem, nie dokładką do starego.
 export function zeSzkicu(szkic, { zWzoru, okno, rzecz = '' }) {
-  const s = czystySzkic(szkic) || { wzor: 'ikony', klade: [] }, w = zWzoru(s.wzor), o = okno && okno.w > 0 && okno.h > 0 ? okno : { w: 1600, h: 1000 }, { dodane: _jego, ...R } = w.regula, B = 14, G = 10;
-  const dodane = {}, miejsca = Object.fromEntries(Object.entries(w.miejsca).filter(([id]) => !jestPolozona(id))), zajete = Object.values(miejsca).map((m) => ({ x: m.x - m.szer / 2, y: m.y - m.wys / 2, w: m.szer, h: m.wys }));
+  const s = czystySzkic(szkic) || { wzor: 'ikony', klade: [] }, w = zWzoru(s.wzor), o = okno && okno.w > 0 && okno.h > 0 ? okno : { w: 1600, h: 1000 }, { dodane: jego = {}, ...R } = w.regula, B = 14, G = 10, zWzoruT = Object.fromEntries(Object.entries(s.wzor === 'teczki' ? jego : {}).filter(([, q]) => q && q.auto));
+  const dodane = { ...zWzoruT }, miejsca = Object.fromEntries(Object.entries(w.miejsca).filter(([id]) => !jestPolozona(id) || zWzoruT[id])), zajete = Object.values(miejsca).map((m) => ({ x: m.x - m.szer / 2, y: m.y - m.wys / 2, w: m.szer, h: m.wys }));
   const wolne = (a) => zajete.every((b) => a.x + a.w + G <= b.x || b.x + b.w + G <= a.x || a.y + a.h + G <= b.y || b.y + b.h + G <= a.y);
   s.klade.forEach((e, i) => {
     const id = 'd:' + ('s' + i.toString(36).padStart(2, '0') + rzecz.slice(-8)).padEnd(6, '0'), [w0, h0] = wielkoscPolozonej(e.co), W = Math.min(e.szer || w0, o.w - 2 * B), H = Math.min(e.wys || h0, o.h - 2 * B), x0 = tnij(e.x * o.w, B, o.w - B - W), y0 = tnij(e.y * o.h, B, o.h - B - H);
-    dodane[id] = e.co; if (w.t !== 0) return;
+    dodane[id] = e.co; if (e.wSrodku) { const K = e.wSrodku.map((q, j) => { const k = 'd:' + ('t' + i.toString(36).padStart(2, '0') + j.toString(36).padStart(2, '0') + rzecz.slice(-8)).padEnd(6, '0'); dodane[k] = q; return k; }); dodane[id] = { ...e.co, w: [...e.co.w, ...K] }; } if (w.t !== 0) return;
     let a = { x: x0, y: y0, w: W, h: H };
     if (!wolne(a)) { let naj = null; for (let x = B; x + W <= o.w - B + 0.5; x += 12) for (let y = B; y + H <= o.h - B + 0.5; y += 12) { const d = Math.hypot(x - x0, y - y0); if ((!naj || d < naj.d) && wolne({ x, y, w: W, h: H })) naj = { d, x, y }; } a = naj ? { ...a, x: naj.x, y: naj.y } : { ...a, y: Math.max(...zajete.map((b) => b.y + b.h)) + G }; }
     zajete.push(a); miejsca[id] = { x: liczba(a.x + W / 2), y: liczba(a.y + H / 2), szer: Math.round(W), wys: Math.round(H), zrodlo: 'reka' };

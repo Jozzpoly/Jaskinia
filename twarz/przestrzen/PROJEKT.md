@@ -138,6 +138,10 @@ linuxach, w tą stronę będziemy się rozwijać”; `polozone.mjs`, twarz `54b-
 - `regula.dodane` = {`d:<klucz>`: wpis}. Wpis to skrót, nie kopia: `okno`, `rzecz` (id z domu i rodzaj), `gra`, `link`, `notatka`.
   Położenie i wielkość niosą zwykłe `miejsca`, więc ręka, rodziny, mozaika, cofanie i kopia układu nie wiedzą o niczym nowym.
 - `regula.ukryte` = {id projektu: 1}: projekt zdjęty z tego układu. Sam projekt i jego miejsce zostają. Wzór „Pusty pulpit” zdejmuje wszystkie.
+- Teczka to wpis `{r: 'teczka', w: [id…]}` (`teczka.mjs`; ręka `proby/reka/teczki.cjs`). Trzyma to, co on do niej włoży: projekt albo położoną
+  rzecz, nigdy drugą teczkę; każda rzecz leży w jednej. Miejsce rzeczy na pulpicie zostaje w zapisie, więc wyjęta wraca skąd weszła albo staje pod ręką.
+  Rodzina trzyma projekty razem, bo tak mówią dane; teczka, bo tak chciał on. Wzór rozpakowuje teczki, a te, które sam zrobił (`auto`), gasną
+  bez pytania; szkic agenta może nieść teczkę z rzeczami w środku.
 - Dwuklik otwiera rzecz tak, jak otwiera się wszędzie: okno pływa nad Startem, praca wchodzi żywa. Karteczka pisze się na sobie.
 - Karteczkę i obrazek widzi każdy, kto wejdzie do Jaskini (Start gościa to ten sam widok); pole pisania i pytanie o plik mówią to wprost.
 - Rodzina idzie za miejscem, a nie odwrotnie: najpierw ruch na planszy, którą widać, potem przynależność (`rodzinyPo`). Taca nie kłamie:

@@ -119,6 +119,7 @@ Biblioteki podaje dom, więc w pliku jest tylko Twój kod:
     Klocek postawiony w edytorze jest w Twojej grze od razu, a W.naZmiane((pierwsza, przed) => …) mówi, że mapa się zmieniła: pierwsza to inna ziemia, więc stań na W.start; w przeciwnym razie przed.teren(x, z) to wysokość sprzed zmiany.
     W.start { x, z, kat } skąd ruszyć, W.teren(x, z) wysokość ziemi w metrach, W.WODA poziom morza, W.naCzym(x, z) litera klocka pod nogami, W.wierzch(x, z) po czym się tu chodzi (ziemia, mur, pomost, woda), W.ludzie() to samo co Z.ludzie wyżej, W.praca: praca tej mapy.
     W.wybierz(x, y) menu map Jaskini, z „Buduj tę mapę w oknie obok”. Kolumna ma 5 m, klocek 1,5 m, środek mapy to 0, 0. Powtórka od pierwszego kroku, własne filtry zderzeń, hak na drzewa: W.wSwiecie, ksztalt i rusz na początku twarz/wyspa.mjs.
+    Maszyna zmienia wyspę: wyspa({ …, zmieniam: true }), a w odpowiedzi na klawisz W.podnies(x, z) zdejmuje klocek z wierzchu i oddaje, co podniosła ({ c, x, y, z, bok, wys, barwa, kolumna, bylo } albo null), a W.poloz(x, z, c) kładzie go na ziemi albo w morzu.
   import { sterowanie } from 'jaskinia/sterowanie';                           co się w grze robi, a z tego samego opisu: klawisze i ich zmiana, podpowiedź na dole, drążek i guziki na telefonie, pad, „Powtórz”. Własnych nasłuchów klawiszy, guzików i podpowiedzi nie pisz
     const S = sterowanie({ gaz: { nazwa: 'Gaz i wstecz', os: ['KeyW', 'KeyS'] }, skret: { nazwa: 'Skręt', os: ['KeyD', 'KeyA'] }, skok: { nazwa: 'Skok', klawisz: 'Space' }, kamera: { nazwa: 'Kamera', klawisz: 'KeyC', rob: () => zmienKamere() } }, { odNowa: start });
     os: [plus, minus]; S.gaz i S.skret od -1 do 1, S.skok 0 albo 1, S.wcisnieto('skok') raz na naciśnięcie, rob robi się samo. Strzałki dochodzą same, a R i guzik „Od nowa” z opcji odNowa. Gdy grę zaczyna od nowa sama gra (spadł, przegrał), niech woła S.odNowa(), nie start().
@@ -171,7 +172,9 @@ Teren w Box3D (ta sama siatka dla obrazu i dla fizyki):
 
 Dwie sceny w jednym oknie: auto stoi na mapie, którą ktoś układa w oknie obok.
   const mapa = await jk.praca({ scena: '<id pracy z domu>' });   na żywo i do czytania: mapa.na(s => …), mapa.stan, mapa.teraz(), mapa.tu({ … }) (gdzie w niej jestem), mapa.naObecnych(…)
-  Klocek postawiony w edytorze przychodzi od razu, a zmienia się ją tam, gdzie się ją buduje. Ctrl+Z w grze cofa grę, nie mapę. id wybranej mapy trzymaj w swojej scenie.
+  Maszyna może też zmieniać świat, po którym jeździ (hak bierze klocek z wyspy): jk.praca({ scena, czyta: ['mapa-klockow/2'], zmieniam: true }), a potem mapa.zmien('Hak: klocek w górę', (s) => { … }) w odpowiedzi na klawisz albo klik.
+    To krok tej mapy: edytor obok widzi go od razu, dom go trzyma, a Ctrl+Z w Twojej grze cofa to, co było ostatnie, klocek albo część maszyny. mapa.zmieniam mówi, czy wolno; zegar gry i ktoś, kto tylko patrzy, mapy nie ruszą.
+  Klocek postawiony w edytorze przychodzi od razu. Bez zmieniam mapę zmienia się tam, gdzie się ją buduje, a Ctrl+Z w grze cofa grę, nie mapę. id wybranej mapy trzymaj w swojej scenie.
   Obietnica odrzuca, gdy id jest puste albo złe i gdy dom nie oddał pracy: złap to (catch) i stań na własnej ziemi. Zmieniasz mapę: stara.zamknij(). Najwyżej 8 scen naraz.
   Co leży w domu: (await jk.pytaj('read', { what: 'spis', rodzaj: 'siedlisko/1' })).rzeczy, kształt mówi cechy.format. Otwórz ją obok po kliknięciu: jk.pytaj('open', { rzecz: '<id>' }), a w innym narzędziu, które ten format czyta: { rzecz, narzedzie: '<id>' }
   (które umieją: spis z rodzaj: 'gosc/1' i cechy.czyta).

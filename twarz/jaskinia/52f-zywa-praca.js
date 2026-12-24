@@ -242,8 +242,10 @@ async function zywaScena(e, id, ramka) {
 }
 /* The work that stood here only as a scene of some game has just been opened to build: from now on both look at one document, so what he puts down is under the wheels
    without going through the net. The game hears the new name of the same scene (praca-klucz) */
-function zywaPrzejmijSceny(p) {
+function zywaPrzejmijSceny(p, proba = 0) {
   const id = zywaRzeczPokoju(p); if (!id || p.oglada || p.tylkoScena || ZYWE.get(p.klucz) !== p) return;
+  // a block taken off this very moment is still on its way to the house: the scene waits for it, or it would come back without a word (Fable, 24 Dec); after three seconds it goes over by hand
+  const wDrodze = q => q.tylkoScena && zywaRzeczPokoju(q) === id && q.l && q.u && q.u.czeka > 0; if ([...ZYWE.values()].some(wDrodze)) { if (proba < 20) { setTimeout(() => zywaPrzejmijSceny(p, proba + 1), 150); return; } for (const q of ZYWE.values()) if (wDrodze(q)) { const l = ZS.roznica(q.u.potwierdzony, q.u.stan); if (l.length) zywaZmiana(p, l, { nazwa: (q.d.kroki[q.d.kroki.length - 1] || {}).nazwa || '' }); } }
   for (const q of [...ZYWE.values()]) {
     if (!q.tylkoScena || zywaRzeczPokoju(q) !== id) continue;
     for (const x of LIVE.values()) if (x.sceny && x.sceny.has(q.klucz)) { const f = x.sceny.get(q.klucz); x.sceny.delete(q.klucz); x.sceny.set(p.klucz, f); liveTalk(x, { type: 'praca-klucz', z: q.klucz, ...zywaOpis(p) }); }
@@ -268,6 +270,26 @@ function zywaWolnoOtworzyc(e) {
   const teraz = Date.now(), l = (e.otwieralo = (e.otwieralo || []).filter(x => teraz - x < 15000)); if (!rekaWOknie(e) || l.length >= 3 || (l.length && teraz - l[l.length - 1] < 2500)) return false;
   l.push(teraz); return true;
 }
+/* a change that came from a window goes into the work it names */
+function zywaPrzyjmij(p, e, d, odp, po = null) {
+  if (p.ost.some(x => x.w > d.w && x.od !== e.id) || !(d.w <= p.w) || d.w < p.w - 190) { odp(true, { nieaktualne: true }); return; }
+  if (!Array.isArray(d.latka) || !d.latka.length || !d.latka.every(o => o && Array.isArray(o.s) && o.s.length < 65 && o.s.every(k => typeof k === 'string' || Number.isInteger(k)))) { odp(false, t('zła łatka')); return; }
+  if (d.samo === true && !zywaSilnik(p, e)) { odp(true, { nieSilnik: true }); return; }
+  const r = zywaZmiana(p, d.latka, { samo: d.samo === true, rola: d.samo === true ? zywaRola(e) : null, po: d.po === true, nazwa: lstr(d.nazwa, 60), ciag: typeof d.ciag === 'string' ? e.id + ':' + d.ciag.slice(0, 40) : null, od: e.id, przyjeta: () => odp(true, { w: p.w, ...zywaInfo(p) }) });
+  if (po) po(r);
+}
+/* A machine that changes the world it stands on (24 Dec 2026). A game reads the map from the house, and until today it could only read it: a hook could take a crate and
+   never a block of the island. Now a tool that reads this format may ask for the second scene with zmieniam: true, and what he does with his hand in that window goes into
+   the map as his own step: the editor beside shows the hole, the house keeps it, and Ctrl+Z in the car puts the block back. Never the clock of a game by itself, never
+   where he only looks. What the window did in a second scene it remembers here, so that Ctrl+Z takes back the later of the two and never a step made in the editor */
+const zywaUmiar = e => { const teraz = Date.now(), l = (e.wSceniePo = (e.wSceniePo || []).filter(x => teraz - x < 10e3)); if (l.length >= 6) return false; l.push(teraz); return true; }; // what comes a moment after the key (a block that has fallen) is still his; the clock of a game writing on and on after one click is not (Fable, 24 Dec)
+const zywaTenKrok = x => k => (x.i ? k.i === x.i : k.nr === x.nr);
+function zywaWScenie(e, p, k) { const l = (e.wScenach ||= []), x = l.find(y => y.klucz === p.klucz && !y.cofT && zywaTenKrok(y)(k)); if (x) return; for (let i = l.length; i--;) if (l[i].cofT) l.splice(i, 1); l.push({ klucz: p.klucz, rzecz: zywaRzeczPokoju(p), i: k.i || null, nr: k.nr }); if (l.length > 60) l.shift(); }
+function zywaKrokSceny(e, ponow) { // the last one that still stands, or the last one taken back
+  const l = ((e && e.wScenach) || []).filter(x => !!x.cofT === ponow).sort((a, b) => (ponow ? a.cofT - b.cofT : 0));
+  for (const x of l.reverse()) { const q = ZYWE.get(x.klucz) || [...ZYWE.values()].find(y => zywaRzeczPokoju(y) === x.rzecz), k = q && (ponow ? q.d.cofniete : q.d.kroki).find(zywaTenKrok(x)); if (k && (!ponow || q.d.cofniete.filter(y => y.kto === k.kto).pop() === k || zywaTenKrok(x)(q.d.cofniete[q.d.cofniete.length - 1]))) return { x, p: q, krok: k, t: ponow ? x.cofT : k.kiedy }; }
+  return null;
+}
 /* what a tool asks; the answer goes back under its question */
 async function zywaWiadomosc(e, d) {
   const odp = (ok, x) => { if (d.id !== undefined) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x ?? null } : { type: 'result', id: d.id, ok: false, error: String(x) }); };
@@ -279,7 +301,10 @@ async function zywaWiadomosc(e, d) {
     if (d.co === 'obok') { if (e0.zywaPatrzy) { e0.zywaObokChce = true; e0.zywaObokK = null; } odp(true); return; } // a panel that can show two works at once (52k-obok.js)
     if (d.co === 'otworz') {
       if (d.ktora === 'pod-reka') { if (!guestPath(e0.url)) throw new Error(t('na cudze prace patrzy tylko okno z tego domu')); /* a page from elsewhere could carry them away */ e0.zywaPatrzy = true; odp(true, zywaPatrzOpis(e0)); return; }
-      if (d.scena !== null && d.scena !== undefined) { odp(true, { ...zywaOpis(await zywaScena(e0, d.scena, e.frame)), okno: e.id }); return; }
+      if (d.scena !== null && d.scena !== undefined) {
+        const q = await zywaScena(e0, d.scena, e.frame), zmieniam = d.zmieniam === true && zywaCzytaOkno(e0, d).has(q.format); if (zmieniam) (e0.zmienia ||= new Set()).add(d.scena);
+        odp(true, { ...zywaOpis(q), okno: e.id, zmieniam }); return;
+      }
       await czyjaGra(e0, d); const p = await zywaOtworz(e0, d);
       odp(true, { ...zywaOpis(p), okno: e.id, widok: zywaWidokWez(e0, p) }); // okno: the name others see this window under (praca-obecni)
       if (L.focus === e.id) zywaFokus(e.id); else if (!zywaReka || p.klucz === zywaOstatnia) zywaFokus(e.id, true); // after a reload the panel looks where it looked
@@ -289,8 +314,12 @@ async function zywaWiadomosc(e, d) {
     if (scena) { // a second scene: read, and where in it this window is
       if (d.co === 'stan') odp(true, zywaOpis(p));
       else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); zywaGdzieDalej(((e0.sceneGdzie ||= {})[p.klucz] ||= {}), p, { o: e.id, x: d.gdzie }); } odp(true); }
-      else if (d.co === 'zamknij') { e0.sceny.delete(p.klucz); zywaGdzie(p, e.id, null); zywaGdzieDalej(((e0.sceneGdzie ||= {})[p.klucz] ||= {}), p, { o: e.id, x: null }); odp(true); }
+      else if (d.co === 'zamknij') { e0.sceny.delete(p.klucz); e0.zmienia?.delete(zywaRzeczPokoju(p)); zywaGdzie(p, e.id, null); zywaGdzieDalej(((e0.sceneGdzie ||= {})[p.klucz] ||= {}), p, { o: e.id, x: null }); odp(true); }
       else if (d.co === 'obecni') { e0.zywaObecni = true; odp(true, zywaObecniTeraz(p, e.id)); }
+      else if (d.co === 'zmien' && e0.zmienia && e0.zmienia.has(zywaRzeczPokoju(p))) {
+        const nie = d.samo === true ? t('cudzą scenę zmienia ręka, nie zegar gry') : !rekaNiedawno(e0) ? t('cudzą scenę zmienia tylko to, co właśnie kliknięto albo naciśnięto w tym oknie') : (p.l ? !p.moge : p.tylkoScena) ? t('„{0}” jest tu tylko do patrzenia', p.nazwa) : p.l && !p.l.gotowe ? t('nie ma teraz połączenia z domem, więc „{0}” się nie zmieni', p.nazwa) : d.po === true && !zywaUmiar(e0) ? t('za często') : '';
+        if (nie) odp(false, nie); else zywaPrzyjmij(p, e0, d, odp, r => { if (r && r.krok) { zywaWScenie(e0, p, r.krok); updateUndoUI(); } });
+      }
       else odp(false, t('ta scena stoi w tym oknie do czytania; zmienia się ją tam, gdzie się ją buduje'));
       return;
     }
@@ -318,10 +347,7 @@ async function zywaWiadomosc(e, d) {
     else if (d.co === 'warianty' && e0.zywaPatrzy && !rekaWOknie(e)) odp(false, t('cztery okna otwiera tylko kliknięcie w tym panelu')); // it opens windows and moves his layout, so a tool cannot do it by itself (Fable, 24 Dec)
     else if (d.co === 'warianty' && e0.zywaPatrzy) { const g = zywaGosp(e0) || ([...LIVE.values()].find(x => x.zywa === p.klucz) || {}).id; odp(true, g ? await zywaWarianty(g, d) : false); }
     else if (d.co === 'zmien') {
-      if (p.ost.some(x => x.w > d.w && x.od !== e.id) || !(d.w <= p.w) || d.w < p.w - 190) { odp(true, { nieaktualne: true }); return; }
-      if (!Array.isArray(d.latka) || !d.latka.length || !d.latka.every(o => o && Array.isArray(o.s) && o.s.length < 65 && o.s.every(k => typeof k === 'string' || Number.isInteger(k)))) { odp(false, t('zła łatka')); return; }
-      if (d.samo === true && !zywaSilnik(p, e)) { odp(true, { nieSilnik: true }); return; }
-      zywaZmiana(p, d.latka, { samo: d.samo === true, rola: d.samo === true ? zywaRola(e) : null, po: d.po === true, nazwa: lstr(d.nazwa, 60), ciag: typeof d.ciag === 'string' ? e.id + ':' + d.ciag.slice(0, 40) : null, od: e.id, przyjeta: () => odp(true, { w: p.w, ...zywaInfo(p) }) });
+      zywaPrzyjmij(p, e, d, odp);
     } else if (d.klawisz === true && (d.co === 'cofnij' || d.co === 'ponow')) { // Ctrl+Z pressed in a game that has an address of its own: the same key as anywhere else, so a panel moved a moment ago goes back before an older step of the work
       const ponow = d.co === 'ponow'; if (oknoMaKlawisze(e0) && zywaCofaReka(e0) && !zywaKlawisz(ponow)) (ponow ? redo : undo)(); odp(true, null);
     } else if (d.co === 'cofnij' || d.co === 'ponow') {
@@ -463,15 +489,18 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ---------- his hand on it: Ctrl+Z and two arrows, the same for every tool ----------
    Of the two newest things he did, a step in the work under the hand and a move of the windows, the later one goes. */
 function zywaKolej(ponow) { // { p, label } when it is the turn of the work, null when of the windows
-  const p = zywaOkna(L.focus);
-  if (!p) return null;
+  const p = zywaOkna(L.focus), sam = p ? null : zywaKrokSceny(LIVE.get(L.focus), ponow);
+  if (!p && !sam) return null;
   const hh = H(), uk = ponow ? (hh.redo.length ? hh.redoT || 0 : -1) : hh.undo.length ? hh.undo[hh.undo.length - 1].t || 0 : -1;
-  const x = ponow ? p.d.cofniete.pop() : p.d.kroki.filter(k => k.kto === 'ja').pop(), moj = !x ? -1 : ponow ? p.cofT : x.kiedy;
+  if (!p) return sam.t >= uk ? { p: sam.p, label: sam.krok.nazwa, scena: sam } : null; // a game that has no work of its own, only the map it changes
+  const x = ponow ? p.d.cofniete.pop() : p.d.kroki.filter(k => k.kto === 'ja').pop(), moj = !x ? -1 : ponow ? p.cofT : x.kiedy, s = zywaKrokSceny(LIVE.get(L.focus), ponow);
+  if (s && s.t >= moj && s.t >= uk) return { p: s.p, label: s.krok.nazwa, scena: s }; // the block the hook took off the map came after the last change of the machine
   return moj < 0 || uk > moj ? null : { p, label: x.nazwa };
 }
 function zywaKlawisz(ponow) {
   const k = zywaKolej(ponow);
-  if (k) zywaPowiedzCofniete(k.p, zywaCofnij(k.p, { ponow }), ponow);
+  if (k && k.scena) { const r = zywaCofnij(k.p, ponow ? { ponow } : { nr: k.scena.krok.nr }); if (r && !r.spor) { k.scena.x.cofT = ponow ? 0 : Date.now(); updateUndoUI(); } zywaPowiedzCofniete(k.p, r, ponow); }
+  else if (k) zywaPowiedzCofniete(k.p, zywaCofnij(k.p, { ponow }), ponow);
   return !!k;
 }
 function zywaPowiedzCofniete(p, r, ponow) {
