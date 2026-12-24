@@ -323,3 +323,16 @@ test('PK31. agent, który pomylił kropkę z ukośnikiem, dowiaduje się z odpow
   const p = await drzwi({ nazwa: 'kamień pod autem', zmiany: [{ czesc: 'kolumny.1,1', usun: true }, { czesc: 'kolumny/1,1', na: 'ptk' }] }); assert.equal(p.ok, true); assert.equal(p.uwaga, undefined, 'po poprawce cisza');
   const q = await (await fetch(dom.adres + '/api/praca/' + id, { headers: H.agent })).json(); assert.equal(q.stan.kolumny['1,1'], 'ptk'); assert.equal('kolumny.1,1' in q.stan, false);
 });
+test('PK32. kto zniknął bez pożegnania (zamknięta klapa, zerwana sieć), znika przy pierwszym zdarzeniu w pokoju; kto pyta, czy pokój jest, zostaje', async () => {
+  const { rzecz: id } = await nowa(), A = okno('jozz', id); await A.wszedl(); const Z = await surowe('jozz', id, 'zerwany00001'); await az(() => A.obecni.length === 2, 'dwoje');
+  const r = pokoj(id).m.pokoj, teraz0 = r.teraz; assert.equal(typeof r.ping, 'function', 'pokój dostaje z Cloudflare godzinę ostatniego pinga');
+  r.teraz = () => teraz0() + 600000; r.ping = (ws) => (ws.deserializeAttachment().k === A.k ? new Date(r.teraz()) : null); // mija dziesięć minut: jedno okno pingowało, drugie nie
+  await pauza(80); assert.equal(A.obecni.length, 2, 'bez zdarzenia nikt nie patrzy i nic nie budzi pokoju');
+  const o = await api('agent', '/api/praca/' + id); assert.equal(o.obecni.length, 1); await az(() => A.obecni.length === 1 && A.obecni[0].k === A.k, 'lista przychodzi bez zerwanego'); r.teraz = teraz0; await az(() => Z.kod === 4002, 'zerwane połączenie jest też zamknięte'); A.wyjdz();
+});
+
+test('PK33. kto wraca pod tym samym imieniem (sieć mrugnęła), od razu widzi stojących, choć nikt się nie ruszył', async () => {
+  const { rzecz: id } = await nowa(), A = okno('jozz', id), B = okno('jozz', id); await A.wszedl(); await B.wszedl(); await az(() => A.obecni.length === 2 && B.obecni.length === 2, 'widzą się');
+  A.l.gdzie({ o: 'okno1', x: { p: [1, 2] } }); await az(() => B.gdzie.length === 1, 'B widzi A'); const r = pokoj(id).m.pokoj;
+  [...r.gniazda()].find((ws) => ws.deserializeAttachment().k === B.k).close(1012, 'sieć mrugnęła'); await az(() => B.gdzie.length === 2 && B.gdzie[1].x.p[1] === 2, 'po powrocie widzi go znowu', 6000); A.wyjdz(); B.wyjdz();
+});

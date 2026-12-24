@@ -308,7 +308,8 @@ document.addEventListener('click', e => {
   if (u.searchParams.get('tekst') === '1') return; // the plain text for agents is what was asked for
   const a = ADR.czytajLink(u.href, location.href);
   if (a) { e.preventDefault(); rzeczZAdresu(ADR.ogon(a)); return; }
-  if (/^\/jaskinia\/?$/.test(u.pathname) && u.hash.length > 1 && el.classList.contains('jk-a')) { e.preventDefault(); if (!route(u.hash)) jtoast(t('Tego linku nie umiem otworzyć: {0}', u.hash)); }
+  if (/^\/jaskinia\/?$/.test(u.pathname) && u.hash.length > 1 && (el.classList.contains('jk-a') || el.classList.contains('cz-otworz'))) { // „Otwórz” of a request too: when the address bar already named the project, the browser's own way did nothing
+    e.preventDefault(); if (!route(u.hash)) jtoast(t('Tego linku nie umiem otworzyć: {0}', u.hash)); }
 });
 document.head.append(h('style', { id: 'jk-a-styl', text: `
 .jk-a{color:var(--hand);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--hand) 45%,transparent);text-underline-offset:2px;overflow-wrap:anywhere}

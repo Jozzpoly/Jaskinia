@@ -145,7 +145,7 @@ addEventListener('message', ev => {
   if (d.reka === true && zPosredniej(e)) { if (d.type === 'dotyk' || d.co === 'dotyk') e.rekaGdzieIndziej = false; if (!e.rekaGdzieIndziej) e.rekaT = Date.now(); }
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) rekaPrzyszla(e); return; }
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
-  if (d.type === 'moduly' || d.type === 'moduly-wynik') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
+  if (d.type === 'moduly' || d.type === 'moduly-wynik' || d.type === 'moduly-padl') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
   if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
   if (e.okno && oknoWiadomosc(e, d)) return; // a window from the house (52d-okno-rzecz.js)
@@ -647,7 +647,7 @@ function settleGuests() {
     if (modulyProbuj(e, guestNow(e.gosc.id))) continue; // only some parts of the game changed: they may go in while it runs (52m-moduly.js)
     if (e.okno) { oknoUstal(e); continue; }
     const g = guestNow(e.gosc.id);
-    const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url || e.modulyCzesc ? g : null; // modulyCzesc: only a part of a newer version went in here
+    const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url || (e.modulyCzesc && !e.bez) ? g : null; // modulyCzesc: only a part of a newer version went in here
     const key = now && now !== 'gone' ? now.url : now;
     if (key !== (e.newer && e.newer !== 'gone' ? e.newer.url : e.newer)) { e.newer = now; liveChanged(e); }
   }

@@ -2865,6 +2865,19 @@ export class Srodowisko {
     const sa = spisModulow(html);
     return sa ? Object.fromEntries(Object.entries(sa).map(([n, z]) => [n, { zapis: z, tekst: this.tekstKodu(z) }]).filter(([, x]) => x.tekst !== null)) : null;
   }
+  // Gra, w której moduły z listy `bez` („tempo.js:1,kola.js:2”) stoją w treści sprzed tylu zmian: najnowsza w świeżym oknie nie wstała. Szukamy tylko w wersjach
+  // z obszaru, w którym gra stoi dziś, więc okno nie dostaje niczego, czego dziś nie mogłoby zobaczyć. Czego nie ma, zostaje najnowsze.
+  modulyStronyBez(zapis, html, bez) {
+    const moduly = this.modulyStrony(html), chce = moduly && bez ? bez.split(',').map((x) => x.split(':')).filter(([n]) => moduly[n]) : []; if (!chce.length) return { moduly, bez: [] };
+    const gra = this.q(`SELECT r.id, t.tresc FROM rzeczy r JOIN zapisy t ON t.id = r.zapis WHERE r.rodzaj >= 'gosc/' AND r.rodzaj < 'gosc0' AND r.odlozone = 0 AND json_extract(t.tresc, '$.cechy.kod') = ? LIMIT 1`, zapis)[0]; if (!gra) return { moduly, bez: [] };
+    const dzis = JSON.parse(gra.tresc).obszar ?? null, bylo = new Map(chce.map(([n, ile]) => [n, { ile: Number(ile), znane: [moduly[n].tekst] }])), stoi = [];
+    for (const a of this.q(`SELECT z.tresc FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.glowa = ? AND a.co = 'przesun' ORDER BY a.nr DESC LIMIT 60`, 'rzecz:' + gra.id)) {
+      let t = null; try { t = JSON.parse(a.tresc); } catch { continue; } if ((t.obszar ?? null) !== dzis || !bylo.size) break;
+      const sa = spisModulow(this.tekstKodu(t.cechy && t.cechy.kod) || '') || {};
+      for (const [n, x] of [...bylo]) { const tekst = sa[n] && this.tekstKodu(sa[n]); if (typeof tekst !== 'string' || x.znane.includes(tekst)) continue; x.znane.push(tekst); if (x.znane.length > x.ile) { moduly[n] = { zapis: sa[n], tekst }; stoi.push(n); bylo.delete(n); } }
+    }
+    return { moduly, bez: stoi };
+  }
   polozylOp(kto, op) { const a = this.q(`SELECT nr, glowa FROM akty WHERE kto = ? AND op = ?`, kto, op + '.p')[0]; return a ? { rzecz: String(a.glowa).slice(6), wersja: a.nr } : null; }
   // `gra`: id gry, o którą pytają. Powód mówi się tylko z jej własnej historii: ten sam tekst mógł najpierw powstać w grze, której pytający nie widzi.
   ktoNapisal(zapis, gra = null) {

@@ -41,6 +41,8 @@ export async function cialoTekstem(request) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(await request.arrayBuffer()); } catch { return null; }
 }
 
+// ?bez=tempo.js:1,kola.js:2: gra z modułów, w której te stoją w treści sprzed tylu zmian (najnowsza nie wstała); cokolwiek innego nie znaczy nic
+const bezModulow = (p) => { const b = p.get('bez') || ''; return /^(?:(?:^|,)[A-Za-z0-9][A-Za-z0-9_-]{0,59}\.js:[1-5]){1,4}$/.test(b) ? b : ''; };
 const liczba = (x) => (x !== null && /^\d{1,15}$/.test(x) ? Number(x) : null);
 // Trasy, którymi strona gospodarza czyta w imieniu narzędzia w oknie (nagłówek X-Gosc): to, co nazywa umowa okna.
 const Z_OKNA = ['/api/srodowisko/spis', '/api/srodowisko/rzecz', '/api/srodowisko/ksztalty', '/api/srodowisko/ustawienia', '/api/srodowisko/bajty', '/api/srodowisko/kanal', '/api/srodowisko/kanaly'];
@@ -378,12 +380,12 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     // Narzędzie idące do ramki dostaje stronę pośrednią, z której ramka nie wyjdzie poza jego własny kod (okno-goscia.mjs).
     // Odczyt bez ramki (karta, agent, curl) i środek strony pośredniej (?w=1) dostają sam kod, jak dotąd.
     if (sciezka.startsWith('/gosc/') && DO_RAMKI(request.headers.get('sec-fetch-dest')) && p.get('w') !== '1') {
-      return new Response(null, { status: 307, headers: { location: '/gosc-okno/' + sciezka.slice(6), 'cache-control': 'no-store' } });
+      return new Response(null, { status: 307, headers: { location: '/gosc-okno/' + sciezka.slice(6) + (bezModulow(p) ? '?bez=' + bezModulow(p) : ''), 'cache-control': 'no-store' } });
     }
     if (sciezka.startsWith('/gosc-okno/')) {
       const zapis = sciezka.slice(11);
       if (w.kodGoscia(zapis) === null) return tekst('Nie ma takiego kodu gościa.\n', 404);
-      const { html, csp } = stronaOknaGoscia(zapis, origin);
+      const { html, csp } = stronaOknaGoscia(zapis, origin, bezModulow(p));
       return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' } });
     }
     if (sciezka.startsWith('/gosc/')) {
@@ -394,7 +396,8 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       if (p.get('surowy') === '1') return tekst(kod);
       // Klocki Jaskini (klocki-goscia.mjs): style jk-* i zamiana look na zmienne --jk-*, żeby narzędzie agenta nie wyglądało
       // jak obca ramka (Jozz, 11 XII 04:44); zerowa szczegółowość, więc własny styl narzędzia wygrywa.
-      return new Response(bezWebRTC(zKlockami(kod, w.modulyStrony(kod))), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': cspGoscia(origin), 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
+      const { moduly, bez } = w.modulyStronyBez(sciezka.slice(6), kod, bezModulow(p));
+      return new Response(bezWebRTC(zKlockami(kod, moduly, bez)), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': cspGoscia(origin), 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
     }
     // Z czego składa się gra i kto pisze który kawałek; okno pyta tędy o moduły, które mają wejść w biegu (moduly.mjs).
     if (sciezka === '/api/srodowisko/moduly') return json(opisModulow(w, { rzecz: rzeczZLinku(p.get('rzecz')), nazwa: p.get('nazwa'), od: liczba(p.get('od')), znakow, okno: p.get('okno') === 'tak', znam: p.get('znam') }));

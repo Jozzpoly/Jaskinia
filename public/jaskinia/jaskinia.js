@@ -4500,7 +4500,7 @@ function parcelMap(width, height) {
     for (const c of cells) {
       const r = c.r, ash = r.life === 'zakończone', lvl = ash ? 0 : heatOf(r.last_ts);
       const gx = 1.5, x = c.x + gx, y = c.y + gx, w = Math.max(0, c.w - gx * 2), hh = Math.max(0, c.h - gx * 2);
-      const fsev = (r.findings || []).filter(f => (f.sev === 'high' || f.sev === 'mid') && !decision[f.id]);
+      const fsev = doDecyzji(r);
       const p = s('g', { class: 'parcel' + (ash ? ' ash' : ''), tabindex: 0, role: 'link', 'data-repo': r.name,
         'aria-label': `${r.short}. ${LIFE[r.life]?.label || ''}. Ostatni commit ${ago(r.last_ts)}. ${pl(r.commits, 'commit', 'commity', 'commitów')}.${fsev.length ? ' ' + pl(fsev.length, 'ustalenie', 'ustalenia', 'ustaleń') + ' do decyzji.' : ''}` });
       const fill = ash ? 'url(#ashx)' : lvl <= 0 ? (JASK ? (lvl === 0 ? 'var(--h0)' : 'url(#hatch)') : lvl === 0 ? 'url(#hatch)' : 'var(--ash)') : `var(${heatVar(lvl)})`;
@@ -4814,7 +4814,12 @@ function startEmbers(hero, canvas, word, parcels) {
 /* ---------------- sense (meaning) layer ---------------- */
 const SENSE_WORD = { ok: 'Potwierdzone', fix: 'Poprawione', no: 'Odrzucone' };
 function senseOf(key) { return sense[key] || null; }
-function senseText(r) { const s0 = senseOf('repo:' + r.name); return s0?.status === 'fix' && s0.text ? s0.text : (r.identity || 'Brak hipotezy Claude: repo jest nowsze niż ostatni przegląd. Na razie mówi o nim tylko README i notatka stanu.'); }
+function senseText(r) { const s0 = senseOf('repo:' + r.name); return s0?.status === 'fix' && s0.text ? s0.text : (r.identity || 'Nikt jeszcze nie napisał jednym zdaniem, po co jest ten projekt. Na razie mówią o nim README i notatka stanu.'); }
+/* What a project is, in one human sentence: his own words when he corrected it, else the one Claude proposed. Cards, the wall, the cadastre and Start say it first (24 Dec 2026):
+   what the repositories say about themselves is written for agents („source checkpoint: 0487…”, „Read Agent Entry first.”), and he is no programmer */
+const zdanieO = r => (r.identity ? senseText(r) : '');
+/* the first line of a README without its marks: „[!IMPORTANT]” is a box on GitHub, not a word; rows of a table are not a sentence */
+const bezZnacznikow = x => String(x || '').replace(/^\s*>?\s*\[!\w+\]\s*/, '').replace(/\s*\|[-:\s|]*\|\s*/g, ' ').replace(/\s+\|\s+/g, ' · ').replace(/^\s*[|·]\s*|\s*[|·]\s*$/g, '').trim();
 function stampEl(st, thud) {
   if (!st) return h('span', { class: 'stamp hyp', title: 'Zdanie zaproponował Claude. Ty decydujesz.', text: 'hipoteza Claude' });
   return h('span', { class: `stamp ${st.status}${thud ? ' thud' : ''}`, title: st.at ? `Twoja decyzja · ${when(isoTs(st.at))}` : '', text: SENSE_WORD[st.status] || st.status });
@@ -4839,7 +4844,7 @@ function senseBlock(key, hypothesis, onChange) {
   const render = (thud) => {
     const st = senseOf(key);
     const txt = st?.status === 'fix' && st.text ? st.text : hypothesis;
-    box.replaceChildren(stampEl(st, thud));
+    box.replaceChildren(...(st || hypothesis ? [stampEl(st, thud)] : [])); // no sentence yet: nothing to stamp
     if (cap.db && cap.isOwner) {
       const mk = (label, fn, cls = '') => h('button', { class: 'btn ' + cls, type: 'button', onclick: fn, text: label });
       if (!st || st.status !== 'ok') box.append(mk('Potwierdź', async () => { if (await saveSense(key, { status: 'ok' })) { render(true); onChange?.(); } }));
@@ -5127,6 +5132,9 @@ const DECISION = { ty: 'Zajmę się', agent: 'Zleć agentowi', zostaw: 'Zostaw t
 const DECISION_STAMP = { ty: 'Twoje', agent: 'Dla agenta', zostaw: 'Zostaje' };
 const WHO = { ty: 'decyzja Twoja', agent: 'może zrobić agent', 'ty+agent': 'Ty decydujesz, agent może wykonać' };
 const decision = {}; // finding id -> {status, at, facts, title}
+/* What waits for him. A finding an agent may settle alone („może zrobić agent” on the card) is not his decision, yet until 24 Dec 2026 every circle in Jaskinia said
+   „do Twojej decyzji” about both (a fresh pair of eyes: the only one at JV Web was an agent's) */
+const doDecyzji = r => (r.findings || []).filter(f => (f.sev === 'high' || f.sev === 'mid') && f.who !== 'agent' && !decision[f.id]);
 const ALL_FINDINGS = D.repos.flatMap(r => r.findings || []);
 let CH = D.estate.changes || null;
 const NEWF = new Set(CH?.findings_new || []);
@@ -5335,7 +5343,7 @@ function kRow(r, open, onOpen) {
       h('span', { class: 'kline' }, lifeBadge(r.life), h('span', { class: 'kwhen', text: r.last_ts ? 'commit ' + ago(r.last_ts) : 'bez commitów' }),
         MOVED[r.name]?.commits > 0 ? h('span', { class: 'kdelta', title: 'Commity od poprzedniego zrzutu', text: '+' + MOVED[r.name].commits }) : null,
         r.state?.status && noteLag(r) > 14 ? h('span', { class: 'kdated', title: 'Notatka stanu jest dużo starsza niż ostatni commit w repo', text: 'notatka z ' + DS.format(new Date(r.state.last_ts * 1000)) }) : null,
-        r.state?.status ? h('span', { class: 'kstate', text: r.state.status }) : (r.readme?.lead ? h('span', { class: 'kstate readme', text: r.readme.lead }) : null))),
+        zdanieO(r) ? h('span', { class: 'kstate readme', text: zdanieO(r) }) : r.state?.status ? h('span', { class: 'kstate', text: r.state.status }) : r.readme?.lead ? h('span', { class: 'kstate readme', text: bezZnacznikow(r.readme.lead) }) : null)),
     mixBar(r),
     h('span', { class: 'kbadges', 'aria-label': counts.map(([s0, n]) => `${n} ${SEV[s0]}`).join(', ') || 'bez ustaleń' },
       counts.length ? counts.map(([s0, n]) => h('span', { class: 'kb s-' + s0, 'data-tip': `${n} ${SEV[s0]}`, text: n })) : h('span', { class: 'kb none', text: '·' })),
@@ -5373,7 +5381,7 @@ function katasterSection(opts = {}) {
     selects[key] = el;
     return h('label', { class: 'ksel' }, h('span', { text: label }), el);
   };
-  const q = h('input', { type: 'search', value: st.q, placeholder: 'repo, gałąź albo słowo z notatki stanu', 'aria-label': 'Szukaj w katastrze',
+  const q = h('input', { type: 'search', value: st.q, placeholder: 'projekt, gałąź, słowo', 'aria-label': 'Szukaj w katastrze',
     oninput: e => { st.q = e.target.value; save(); draw(); } });
   const tools = h('div', { class: 'ktools' },
     h('label', { class: 'ksearch' }, h('span', { text: 'Szukaj' }), q),
@@ -5386,7 +5394,7 @@ function katasterSection(opts = {}) {
     if (st.prob === 'high' && !fs.some(f => f.sev === 'high')) return false;
     if (st.prob === 'mid' && !fs.some(f => f.sev === 'high' || f.sev === 'mid')) return false;
     if (st.prob === 'clean' && fs.some(f => f.sev === 'high' || f.sev === 'mid')) return false;
-    if (st.prob === 'open' && !fs.some(f => f.sev !== 'info' && !decision[f.id])) return false;
+    if (st.prob === 'open' && !doDecyzji(r).length) return false;
     const t = st.q.trim().toLowerCase();
     if (t) {
       const hay = [r.name, r.short, r.state?.status, r.readme?.lead, r.desc, senseText(r), ...r.branches.map(b => b.n)].join(' ').toLowerCase();
@@ -5618,9 +5626,9 @@ function repoView(r) {
         cap.sample ? h('button', { class: 'btn', type: 'button', onclick: () => openAsk(`Opowiedz mi krótko o ${r.short}: co tu badam, gdzie żyje praca i co mogę sam wypróbować?`, r), text: 'Zapytaj o ten świat' }) : null),
       r.life !== 'zakończone' ? versionsRow(r) : null,
       h('div', { class: 'sense' },
-        h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', h('br'), ' ', h('small', { text: r.projekt ? 'zdanie zapisane przy projekcie' : 'propozycja Claude' })),
+        h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', r.projekt ? [h('br'), ' ', h('small', { text: 'zdanie zapisane przy projekcie' })] : null), // whose sentence it is, the stamp under it says: „hipoteza Claude” until he decides, then his word
           (() => { const t = h('p', { class: 'txt', id: 'sense-txt', text: senseText(r) }); return h('div', null, t, r.projekt ? null : senseBlock(key, r.identity, () => { t.textContent = senseText(r); })); })()),
-        r.readme?.lead ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'README mówi' }), h('p', { class: 'txt readme' }, r.readme.upstream_box3d ? h('span', { class: 'chip bad', style: { marginRight: '8px' }, text: 'README silnika Box3D' }) : null, r.readme.lead)) : null,
+        r.readme?.lead ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'README mówi' }), h('p', { class: 'txt readme' }, r.readme.upstream_box3d ? h('span', { class: 'chip bad', style: { marginRight: '8px' }, text: 'README silnika Box3D' }) : null, bezZnacznikow(r.readme.lead))) : null,
         r.stated?.length ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'Twoje słowa' }), h('div', { class: 'txt owner' }, r.stated.map(t => h('p', { text: t })))) : null)));
 
   const crumbs = h('nav', { class: 'crumbs', 'aria-label': 'Ścieżka' },
@@ -5642,12 +5650,12 @@ function repoView(r) {
     h('h2', { id: 'h-num', text: 'Liczby' }),
     h('p', { class: 'hint', text: `Wszystkie gałęzie i cała historia. Stan danych z ${when(SNAP)}.` }),
     h('div', { class: 'kv' },
-      kvs(fmt(r.commits), plural(r.commits, 'commit', 'commity', 'commitów'), r.merges ? `${fmt(r.merges)} scaleń` : ''),
+      kvs(fmt(r.commits), plural(r.commits, 'commit', 'commity', 'commitów'), r.merges ? pl(r.merges, 'scalenie', 'scalenia', 'scaleń') : ''),
       kvs(fmt(r.active_days), plural(r.active_days, 'aktywny dzień', 'aktywne dni', 'aktywnych dni'), r.first_ts ? `od ${day(r.first_ts)}` : ''),
       kvs(fmt(r.branches.length), plural(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi'), r.alias_groups.length ? `${pl(r.alias_groups.length, 'grupa aliasów', 'grupy aliasów', 'grup aliasów')}` : ''),
-      r.api === false ? kvs('?', 'pull requestów', 'nieznane: brak danych z API GitHuba dla tego repo') : kvs(fmt(r.prs.total), 'pull requestów', `${fmt(r.prs.open)} otwartych (${fmt(r.prs.draft)} szkiców), ${fmt(r.prs.merged)} scalonych`),
+      r.api === false ? kvs('?', 'pull requestów', 'nieznane: brak danych z API GitHuba dla tego repo') : kvs(fmt(r.prs.total), plural(r.prs.total, 'pull request', 'pull requesty', 'pull requestów'), `${pl(r.prs.open, 'otwarty', 'otwarte', 'otwartych')}${r.prs.draft ? ` (${pl(r.prs.draft, 'szkic', 'szkice', 'szkiców')})` : ''}, ${pl(r.prs.merged, 'scalony', 'scalone', 'scalonych')}`),
       r.api === false ? kvs('?', 'przebiegi CI', 'nieznane: brak danych z API GitHuba dla tego repo') : kvs(fmt(r.ci.runs), plural(r.ci.runs, 'przebieg CI', 'przebiegi CI', 'przebiegów CI'), K ? `na ${r.default}: ${ciWord(K.c)} ${ago(isoTs(K.t))}` : 'na gałęzi domyślnej: brak w ostatnich 100'),
-      kvs(r.max_day ? fmt(r.max_day[1]) : '—', 'commitów w rekordowym dniu', r.max_day ? DF.format(new Date(r.max_day[0] + 'T12:00:00Z')) : ''),
+      kvs(r.max_day ? fmt(r.max_day[1]) : '—', (r.max_day ? plural(r.max_day[1], 'commit', 'commity', 'commitów') : 'commitów') + ' w rekordowym dniu', r.max_day ? DF.format(new Date(r.max_day[0] + 'T12:00:00Z')) : ''),
       kvs(r.tree.code_kb != null ? fmt(r.tree.code_kb) + ' KB' : '—', 'kodu na ' + (r.default || 'main'), r.tree.md_kb != null ? `i ${fmt(r.tree.md_kb)} KB dokumentów w ${pl(r.tree.md || 0, 'pliku', 'plikach', 'plikach')} .md` : ''),
       kvs(r.stack.length ? r.stack.slice(0, 2).join(', ') : (r.langs[0]?.[0] || '—'), 'stos', r.stack.length > 2 ? r.stack.slice(2).join(', ') : (r.langs.slice(1, 3).map(l => l[0]).join(', ')), 'word')));
 
@@ -5730,7 +5738,8 @@ function forestPanel(r, width) {
 function forestChart(r, width) {
   const wrapW = width || Math.min(innerWidth - 40, 1272);
   const narrow = wrapW < 700;
-  const labelW = narrow ? 0 : Math.min(320, Math.round(wrapW * 0.3));
+  // a character of the name is 6.95 px wide: the column is as wide as the longest name needs, up to 42% of the drawing, and a name is cut where the column ends, never under a line
+  const labelW = narrow ? 0 : Math.min(320, Math.round(wrapW * 0.42), 20 + Math.ceil(6.95 * Math.max(8, ...r.branches.map(b => b.n.length))));
   const W = Math.max(320, wrapW - 2), lane = narrow ? 30 : 18, top = 26;
   const brs = [...r.branches].sort((a, b) => {
     const pa = a.roles.includes('domyślna') ? 0 : a.roles.includes('wskazana') ? 1 : 2;
@@ -5756,7 +5765,7 @@ function forestChart(r, width) {
     g.append(s('rect', { class: 'lane-bg', x: 0, y: y - lane / 2, width: W, height: lane }));
     {
       // wide: names in a left column; narrow (phone): the name rides just above its own line
-      const maxC = labelW ? 40 : Math.floor((W - 16) / 6.6);
+      const maxC = labelW ? Math.floor((labelW - 8) / 6.95) : Math.floor((W - 16) / 6.6);
       const lbl = s('text', { class: 'lane-label' + (labelW ? '' : ' above'), x: 8, y: labelW ? y + 4 : y - 6, text: b.n.length > maxC ? b.n.slice(0, maxC - 1) + '…' : b.n });
       if (b.roles.includes('wskazana')) lbl.setAttribute('style', 'fill: var(--link); font-weight: 700');
       g.append(lbl);
@@ -6440,7 +6449,7 @@ if (JASK) window.__BIB = {
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
-  seismo, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
+  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, obrazGry, ruchKadru, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };
@@ -6541,6 +6550,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const clone = o => JSON.parse(JSON.stringify(o));
 const uid = (p = '') => p + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 7);
 const NARROW_STAGE = 700; // below this width the phone layout shows one window at a time
+const LOW_STAGE = 500; // a phone on its side is wide but this low: five little windows left the game 46 px of height (a blind hand, 24 Dec 2026)
 const DSHORT = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' });
 const DSHORT_EN = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' });
 const snapAgeDays = () => (Date.now() / 1000 - SNAP) / DAY;
@@ -6726,7 +6736,7 @@ const EN = {
   'od założenia konta, {0}': 'since account creation, {0}',
   'wcześniej {0}, {1} · pokazuje je „od konta”': 'earlier: {0}, {1} · shown under “since account”',
   'od {0}; pierwszy commit {1}': 'since {0}; first commit {1}',
-  '{0} repo · {1} gałęzi · {2} przebiegów CI · {3} PR': '{0} repos · {1} branches · {2} CI runs · {3} PRs',
+  '{0} repo · {1} · {2} · {3} PR': '{0} repos · {1} · {2} · {3} PRs', 'przebieg CI': ['CI run', 'CI runs'], 'otwarty PR': ['open PR', 'open PRs'],
 
   'To nie jest plik Jaskini: nie da się go odczytać jako JSON.': 'This is not a Jaskinia file: it cannot be read as JSON.',
   'To nie wygląda na układ Jaskini.': 'This does not look like a Jaskinia layout.',
@@ -6736,6 +6746,12 @@ const EN = {
   'bez porównania': 'no comparison',
   'bez zmian wobec poprzednich': 'unchanged against the previous',
   '{0} {1}% wobec poprzednich': '{0} {1}% against the previous',
+  'Wyślij': 'Send', 'Wróć do Warsztatu: wszystkie prace i narzędzia': 'Back to the Workshop: all works and tools',
+  'Rozmowa: nic nowego do Ciebie': 'Talk: nothing new for you', 'Rozmowa: 1 nowe słowo do Ciebie, od {0}': 'Talk: 1 new word for you, from {0}', 'Rozmowa: nowe słowa do Ciebie: {0}, ostatnie od {1}': 'Talk: new words for you: {0}, the latest from {1}',
+  '{0} do Ciebie: {1}': '{0} to you: {1}', 'Nowe słowa do Ciebie: {0}. Ostatnie od {1}: {2}': 'New words for you: {0}. The latest from {1}: {2}',
+  'Nic na Ciebie nie czeka': 'Nothing waits for you', 'Gdy agent będzie czegoś od Ciebie potrzebował, stanie to tutaj, a w pasku u góry pojawi się liczba.': 'When an agent needs something from you, it will stand here, and a number will appear in the bar above.',
+  'Strona z grami dla ludzi': 'The page with games for people', 'to widzi znajomy pod głównym adresem': 'what a friend sees at the main address',
+  'Co dokładnie skąd': 'What exactly comes from where',
   'Commity': 'Commits',
   'Ty i agenci razem, wszystkie gałęzie': 'You and the agents together, all branches',
   'Aktywne dni': 'Active days',
@@ -6767,8 +6783,8 @@ const EN = {
   'przebieg': 'course',
   'Godzina zapisana w commicie (prawie zawsze polski czas). Ciemniejsze tło: noc, 22:00–6:00.': 'The hour written in the commit (almost always Polish time). Darker ground: night, 22:00–6:00.',
   'Najwięcej o ': 'Most at ',
-  ', w ': ', on ',
-  '. Nocą powstaje {0}% commitów. Dni tygodnia liczone w UTC. Od początku, bez względu na wybrany okres.': '. {0}% of commits are made at night. Weekdays counted in UTC. Since the beginning, whatever the chosen period.',
+  'w poniedziałki': 'on Mondays', 'we wtorki': 'on Tuesdays', 'w środy': 'on Wednesdays', 'w czwartki': 'on Thursdays', 'w piątki': 'on Fridays', 'w soboty': 'on Saturdays', 'w niedziele': 'on Sundays',
+  '. Nocą powstaje {0}% commitów. Dzień zmienia się tu o 1:00 w nocy (latem o 2:00). Od początku, bez względu na wybrany okres.': '. {0}% of commits are made at night. Days are counted in UTC. Since the beginning, whatever the chosen period.',
   '(bez przedrostka)': '(no prefix)',
   'Przedrostek nazwy gałęzi mówi, czym była praca. Tylko ': 'A branch name\'s prefix says what the work was. Only ',
   ' mówi, który agent pracował.': ' tells which agent worked.',
@@ -6876,7 +6892,7 @@ const EN = {
   'wokół zaznaczonych albo na środku': 'around the picked, or in the middle',
   'Rozmiar kart według': 'Card size by',
   'rozmiar kart według: {0}': 'card size by: {0}',
-  'Rozmiar według': 'Size by',
+  'Rozmiar': 'Size', 'Rozmiar:': 'Size:',
   'Ułóż karty od nowa: według rodzin, życia albo świeżości': 'Arrange the cards anew: by family, life or freshness',
   'Nowa notatka na środku widoku (albo dwuklik w pustym miejscu)': 'New note in the middle of the view (or double-click empty space)',
   'Ramki, powiązania, mapka': 'Frames, links, corner map',
@@ -6929,7 +6945,7 @@ const EN = {
   'Rodziny: wspólne dla wszystkich okien statystyk w tym układzie': 'Families: shared by all statistics windows in this layout',
   'Rodziny': 'Families',
   'Wszystkie rodziny': 'All families',
-  'Commity dzień po dniu': 'Commits day by day',
+  'Commity dzień po dniu': 'Commits day by day', 'Commity tydzień po tygodniu': 'Commits week by week', 'Commity miesiąc po miesiącu': 'Commits month by month',
   'Kiedy powstają commity': 'When commits are made',
   'od początku': 'since the start',
   'Projekty w okresie': 'Projects in the period',
@@ -7098,7 +7114,7 @@ const EN = {
   'karta projektu na 90% ekranu; Esc wraca': 'the project card over 90% of the screen; Esc goes back',
   'przesuń treść okna': 'move the window\'s content',
   'guzik przy krawędzi': 'button at the edge',
-  'przywróć zamknięte okno; prawy klik: zapomnij': 'bring back a closed window; right click: forget it',
+  'przywróć okno wyniesione za krawędź; prawy klik: zapomnij': 'bring back a closed window; right click: forget it',
   'przybliż widok (albo przesuń: Ustawienia → Zachowanie)': 'zoom the view (or pan: Settings → Behaviour)',
   'zaznacz kilka kart ramką': 'pick several cards with a box',
   'klik': 'click',
@@ -7542,7 +7558,7 @@ const EN = {
   'Zostaw słowo przy rodzinie ({0})': 'Leave a word at the family ({0})',
   'Panel T: skład kart i narzędzia ściany': 'Panel T: card composition and the wall’s tools', 'Przybliż zaznaczone': 'Zoom to the selection', 'Shift+A dodaje przy kursorze · Spacja z lewym przesuwa widok · T chowa ten panel': 'Shift+A adds at the cursor · Space with the left button moves the view · T hides this panel', 'Panel z lewej: skład kart i narzędzia': 'Left panel: card composition and tools', 'Nie było gdzie ustąpić: {0} pod kartą. Ctrl+Z cofa.': 'No room to step aside: {0} under the card. Ctrl+Z undoes it.', 'Z bliska karta staje się całą kartą projektu; te reguły są dla mniejszych kart.': 'Close up a card becomes the whole project card; these rules are for smaller cards.', 'Panel T: filtry katastru': 'Panel T: the cadastre’s filters', 'Panel z lewej': 'Left panel', 'N i T nad oknem:': 'N and T over a window:', 'panel z prawej (karta zaznaczonego projektu) i z lewej tam, gdzie okno go ma (Ściana: co pokazują karty; Kataster: filtry; Rozmowa: lista rozmów). Klawisz idzie do okna pod kursorem; drugi raz chowa. To samo jest w menu okna.': 'the right panel (the selected project’s card) and the left one where the window has it (Wall: what the cards show; Cadastre: filters; Conversation: the list of conversations). The key goes to the window under the pointer; pressed again it hides. The same is in the window’s menu.', 'Chcę w to zagrać': 'I want to play this', 'słowo do agentów przy tym projekcie: wersja, w którą da się zagrać': 'a word to the agents at this project: a version that can be played', 'Chcę w to zagrać: zróbcie wersję, w którą da się zagrać w oknie.': 'I want to play this: make a version that can be played in a window.', 'Gra w oknie:': 'A game in a window:', 'klawiaturę ma gra, póki ręka jest nad nią, jak każde okno pod ręką; pierwszy klik i kółko też trafiają do gry. Ręka na pasku jej okna albo na innym oknie oddaje klawisze Jaskini (tam działa Ctrl+Spacja). Gdy piszesz w polu, klawisze zostają w polu, a klik w grę daje je grze.': 'the game has the keyboard while the hand is over it, like every window under the hand; the first click and the wheel reach the game too. The hand on its window’s bar or on another window gives the keys back to the Cave (Ctrl+Space works there). While you write in a field, the keys stay in the field, and a click in the game gives them to the game.', 'Piszesz w polu: klik w grę da jej klawisze': 'You are writing in a field: a click in the game gives it the keys', 'Schowaj panel z lewej': 'Hide the left panel', 'Filtry': 'Filters', '{0}; sąsiad ustąpił ({1})': '{0}; neighbours stepped aside ({1})', 'Sąsiad': 'Neighbour', 'ustępuje': 'steps aside', 'stoi': 'stays', 'Sąsiad ustępuje': 'Neighbours step aside', 'karta położona na innej odsuwa ją na najbliższe wolne miejsce': 'a card put down on another moves it to the nearest free place', 'Karta położona na innej odsuwa ją na najbliższe wolne miejsce.': 'A card put down on another moves it to the nearest free place.', 'Karty mogą na siebie nachodzić.': 'Cards may lie on each other.', 'sąsiad ustępuje': 'neighbours step aside', 'sąsiad stoi': 'neighbours stay', 'Motyw zostaje sobą, a suwaki przesuwają jego kolory; trzymany suwak pokazuje Jaskinię za oknem. Każdy motyw ma swój strój, ten sam w jasnej i ciemnej; zapisuje się sam. Czerwień zostaje dla tego, co wymaga uwagi. Teraz: {0}.': 'The theme stays itself and the sliders move its colours; a held slider shows the Cave behind the window. Each theme has its own tuning, the same in light and dark; it saves itself. Red stays for what needs attention. Now: {0}.', 'Kolory pod siebie:': 'Your own colours:', 'Ustawienia (Ctrl+,) → Wygląd → „Pod siebie: kolory”. Suwaki przesuwają kolory motywu; trzymany suwak pokazuje Jaskinię za oknem.': 'Settings (Ctrl+,) → Appearance → “Your own colours”. The sliders move the theme’s colours; a held slider shows the Cave behind the window.', 'Pod siebie: kolory': 'Your own colours', 'Akcent': 'Accent', 'odcień koloru ręki: zaznaczenie, uchwyty, ważne guziki': 'hue of the hand colour: selection, handles, important buttons', 'Odcień tła': 'Background hue', 'w którą stronę barwi się tło i blacha okien': 'which way the background and the window plates are tinted', 'Barwność tła': 'Background colourfulness', 'od czystej szarości (0) do wyraźnego koloru': 'from pure grey (0) to a clear colour', 'Jasność tła': 'Background lightness', 'ciemniej albo jaśniej; tekst idzie za tłem': 'darker or lighter; the text follows the background', 'Kontrast tekstu': 'Text contrast', 'jak mocno tekst odcina się od tła': 'how strongly the text stands out from the background', 'Odcień życia': 'Life hue', 'w którą stronę idą kolory życia (zieleń albo żar)': 'which way the life colours turn (green or ember)', 'Barwność życia': 'Life colourfulness', 'jak mocne są kolory życia': 'how strong the life colours are', 'Jak w motywie': 'As in the theme', 'Wszystko jak w motywie': 'Everything as in the theme', 'Zapisz strój do pliku': 'Save the tuning to a file', 'Wczytaj strój': 'Load a tuning', 'Wczytany strój: {0}': 'Tuning loaded: {0}', 'Ten plik nie jest strojem Jaskini.': 'This file is not a Cave tuning.', 'Strój skopiowany do schowka (JSON).': 'Tuning copied to the clipboard (JSON).', 'jasna': 'light', 'ciemna': 'dark', 'Motyw zostaje sobą, a suwaki przesuwają jego kolory. Każdy motyw i każda jego jasność ma swój strój; zapisuje się sam. Teraz: {0}, {1}.': 'The theme stays itself and the sliders move its colours. Each theme and each of its brightnesses has its own tuning; it saves itself. Now: {0}, {1}.', 'Klawisze ma gra': 'The game has the keys', 'Klawiaturę ma gra, póki ręka jest nad nią: Ctrl+Spacja i Esc idą wtedy do gry. Ręka na tym pasku albo na innym oknie oddaje klawisze Jaskini.': 'The game has the keyboard while the hand is over it: Ctrl+Space and Esc go to the game then. The hand on this bar or on another window gives the keys back to the Cave.', 'Co pokazują karty: panel z lewej': 'What the cards show: left panel',
   'Jak w Blenderze i Photoshopie': 'As in Blender and Photoshop', 'panel z kartą zaznaczonego projektu z prawej strony okna (Mapa, Kataster, Spis, Puls, Ściana, Gra); drugie N chowa': 'the selected project’s card in a panel on the right of the window (Map, Kataster, List, Pulse, Wall, Game); N again hides it', 'lewy panel tam, gdzie okno go ma (Ściana, Kataster, Rozmowa)': 'the left panel where the window has one (Wall, Kataster, Conversation)', 'na ścianie: przybliż zaznaczone na całe okno (bez zaznaczenia: wszystko)': 'on the wall: bring what is selected to the whole window (nothing selected: everything)', 'na ścianie: dodaj (notatka, ramka) tam, gdzie jest kursor': 'on the wall: add (a note, a frame) where the cursor is', 'zmień nazwę: zaznaczonej ramki, a bez niej okna': 'rename: the selected frame, otherwise the window', 'przeciągnij': 'drag', 'przesuń widok (ściana, Przestrzeń)': 'move the view (wall, Space)', 'cała Jaskinia na pełnym ekranie (też guzik w pasku)': 'the whole Jaskinia on the full screen (also a button in the bar)', 'zostaw słowo agentom przy tym, na co patrzysz': 'leave a word for the agents at what you are looking at',
-  'znak projektu': 'the project sign', 'życie i wiek': 'life and age', 'stan albo opis': 'state or description', 'wykres aktywności': 'activity chart', 'następny krok': 'next step', 'liczby: commity, gałęzie, PR': 'numbers: commits, branches, PRs', '„Zagraj”': '“Play”', 'zawsze': 'always', 'gdy się zmieści': 'when it fits', 'nigdy': 'never', 'Na kartach tej ściany: {0}': 'On the cards of this wall: {0}', 'karty: {0} — {1}': 'cards: {0} — {1}', 'Co pokazują karty…': 'What the cards show…', 'Co pokazują karty': 'What the cards show', 'każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części karty robi to samo': 'each part: always, when it fits, never; a right click on that part of a card does the same', 'Wszystko „gdy się zmieści”': 'Everything “when it fits”', 'karty: jak na początku': 'cards: as at the start',
+  'znak projektu': 'the project sign', 'życie i wiek': 'life and age', 'co to jest': 'what it is', 'wykres aktywności': 'activity chart', 'następny krok': 'next step', 'liczby: commity, gałęzie, PR': 'numbers: commits, branches, PRs', '„Zagraj”': '“Play”', 'zawsze': 'always', 'gdy się zmieści': 'when it fits', 'nigdy': 'never', 'Na kartach tej ściany: {0}': 'On the cards of this wall: {0}', 'karty: {0} — {1}': 'cards: {0} — {1}', 'Co pokazują karty…': 'What the cards show…', 'Co pokazują karty': 'What the cards show', 'każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części karty robi to samo': 'each part: always, when it fits, never; a right click on that part of a card does the same', 'Wszystko „gdy się zmieści”': 'Everything “when it fits”', 'karty: jak na początku': 'cards: as at the start',
   'Panel N: karta projektu': 'Panel N: the project card', 'Zaznacz projekt, a tu stanie jego karta.': 'Select a project and its card will stand here.', 'Schowaj panel z kartą': 'Hide the card panel', 'Panel z kartą projektu': 'Panel with the project card', 'Panel z kartą projektu (N)': 'Panel with the project card (N)',
   'Cała Jaskinia na pełnym ekranie. Esc wraca.': 'The whole Jaskinia on the full screen. Esc goes back.', 'Wyjdź z pełnego ekranu (Esc)': 'Leave the full screen (Esc)',
   'Zminimalizuj': 'Minimise', 'zaśnie przy najbliższej krawędzi; guzik tam je przywróci': 'it sleeps at the nearest edge; the button there brings it back',
@@ -8068,6 +8084,8 @@ const EN = {
   'strona gry': 'the page of the game',
   'Po wczytaniu wejdzie: {0}': 'Comes in with the load: {0}',
   'w biegu nie weszło: {0}': 'did not go in while running: {0}',
+  'nowy kawałek nie wstał, gra jedzie na poprzednim: {0}': 'a new part did not start, the game runs on the previous one: {0}',
+  '{0}: kawałek nie wstał ({1})': '{0}: a part did not start ({1})',
   'agent zdjął to narzędzie z Miejsca': 'an agent took this tool down from the Place',
   'Narzędzia „{0}” nie ma już w Miejscu: agent je zdjął.': 'The tool “{0}” is no longer in the Place: an agent took it down.',
   'ta Jaskinia nie pisze w Miejscu w imieniu narzędzia': 'this Jaskinia does not write to the Place on behalf of a tool',
@@ -9468,7 +9486,7 @@ const STAT = liczStat();
 const zakresy = () => [['7', '7 dni'], ['28', '28 dni'], ['90', '90 dni'], ['365', 'rok'], ['all', 'od początku'], ...(STAT.acc != null ? [['konto', 'od założenia konta', 'od konta']] : [])]; // [key, label, short label for the period buttons]
 const RANGES = zakresy();
 const MON = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
-const WDN = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'ndz'];
+const WDN = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'ndz'], WDW = ['w poniedziałki', 'we wtorki', 'w środy', 'w czwartki', 'w piątki', 'w soboty', 'w niedziele'];
 const diDate = di => new Date(((STAT.end - di) * DAY + DAY / 2) * 1000);
 function diText(di, withYear = true) {
   const d = diDate(di);
@@ -9521,13 +9539,15 @@ const chartSpanNote = m => m.acct ? t('od założenia konta, {0}', diText(m.N - 
 const rangeLabel = r => (RANGES.find(x => x[0] === r) || RANGES[1])[1];
 
 function stHead(title, note) { return h('div', { class: 'st-h' }, h('h3', { text: title }), note ? h('span', { class: 'st-note', text: note }) : null); }
+/* a chart too narrow for days counts weeks or months: then its title says so */
+function statTytul(sec, chart) { const k = +chart?.dataset?.slupek || 1, b = sec.querySelector('.st-h h3'); if (b) b.textContent = k === 1 ? t('Commity dzień po dniu') : k === 7 ? t('Commity tydzień po tygodniu') : t('Commity miesiąc po miesiącu'); return chart; }
 function deltaEl(p, sub) {
   if (p == null) return h('span', { class: 'st-delta eq', text: sub || t('bez porównania') });
   return h('span', { class: 'st-delta ' + (p > 0 ? 'up' : p < 0 ? 'dn' : 'eq'), text: p === 0 ? t('bez zmian wobec poprzednich') : t('{0} {1}% wobec poprzednich', p > 0 ? '▲' : '▼', Math.abs(p)) });
 }
-function sparkSvg(v, cls = '') {
+function sparkSvg(v, cls = '', znak = -1) { // znak: the place of the best day, marked on the line of all of them
   return s('svg', { class: 'st-spark ' + cls, viewBox: '0 0 100 28', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-    s('path', { class: 'a', d: linePath(v) + 'L100 28L0 28Z' }), s('path', { class: 'l', d: linePath(v) }));
+    s('path', { class: 'a', d: linePath(v) + 'L100 28L0 28Z' }), s('path', { class: 'l', d: linePath(v) }), znak >= 0 && v.length > 1 ? s('path', { class: 'z', d: `M${(znak / (v.length - 1) * 100).toFixed(1)} 0V28` }) : null);
 }
 
 /* KPI tiles: the period against the period just before it */
@@ -9539,13 +9559,16 @@ function statKpis(m) {
   const prevT = prev ? P.filter(p => p.v.slice(N, 2 * N).some(x => x > 0)).length : null;
   let br = 0, prevB = 0;
   for (const p of P) for (const di of p.tips) { if (di < N) br++; else if (di < 2 * N) prevB++; }
-  const k = (label, value, d, sub, spark) => h('div', { class: 'st-kpi' }, h('span', { class: 'k', text: label }), h('b', null, value), d, sparkSvg(spark), h('small', { text: sub }));
+  // every number has its own line: until 24 Dec 2026 four of the five drew the commits, so the tiles told the same story five times
+  const dni = f => bin(Array.from({ length: N }, (_, i) => f(N - 1 - i)), 40);
+  const ruszane = dni(di => P.filter(p => p.v[di] > 0).length), galezie = dni(di => P.reduce((a, p) => a + p.tips.filter(x => x === di).length, 0)), linia = bin(chron, 40);
+  const k = (label, value, d, sub, spark, znak) => h('div', { class: 'st-kpi' }, h('span', { class: 'k', text: label }), h('b', null, value), d, sparkSvg(spark, '', znak), h('small', { text: sub }));
   return h('div', { class: 'st-kpis' },
-    k(t('Commity'), fmt(sum(cur)), deltaEl(all ? null : pct(sum(cur), sum(prev))), t('Ty i agenci razem, wszystkie gałęzie'), bin(chron, 40)),
+    k(t('Commity'), fmt(sum(cur)), deltaEl(all ? null : pct(sum(cur), sum(prev))), t('Ty i agenci razem, wszystkie gałęzie'), linia),
     k(t('Aktywne dni'), [String(act), h('small', { class: 'of', text: ' ' + t('z {0}', N) })], deltaEl(all ? null : pct(act, prevAct)), t('dni, w których był choć jeden commit'), bin(chron.map(x => x > 0 ? 1 : 0), 40)),
-    k(t('Ruszane projekty'), `${touched}`, deltaEl(all ? null : pct(touched, prevT)), t('z {0} w wybranych rodzinach', P.length), bin(chron, 40)),
-    k(t('Gałęzie z ruchem'), `${br}`, deltaEl(all ? null : pct(br, prevB)), t('ostatni commit gałęzi w tym okresie'), bin(chron, 40)),
-    k(t('Najlepszy dzień'), m.best ? fmt(m.best) : '—', h('span', { class: 'st-delta eq', text: m.best ? diText(m.bestDi) : t('cisza') }), m.best ? t('typowy aktywny dzień: {0}–{1}', m.p25, m.p75) : t('w tym okresie nic'), bin(chron, 40)));
+    k(t('Ruszane projekty'), `${touched}`, deltaEl(all ? null : pct(touched, prevT)), t('z {0} w wybranych rodzinach', P.length), ruszane),
+    k(t('Gałęzie z ruchem'), `${br}`, deltaEl(all ? null : pct(br, prevB)), t('ostatni commit gałęzi w tym okresie'), galezie),
+    k(t('Najlepszy dzień'), m.best ? fmt(m.best) : '—', h('span', { class: 'st-delta eq', text: m.best ? diText(m.bestDi) : t('cisza') }), m.best ? t('typowy aktywny dzień: {0}–{1}', m.p25, m.p75) : t('w tym okresie nic'), linia, m.best ? Math.min(linia.length - 1, Math.floor((N - 1 - m.bestDi) / N * linia.length)) : -1));
 }
 
 /* commits day by day; colour = how long before the snapshot the day was, record marked, typical day as a band.
@@ -9574,7 +9597,7 @@ function statChart(m, W, H, select) {
   const mx = Math.max(1, ...bins.map(b => b.v)), bw = W / nb;
   const y = v => padT + ch - (v / mx) * ch;
   const unit = k === 1 ? t('dzień') : k === 7 ? t('tydzień') : t('miesiąc');
-  const svg = s('svg', { class: 'st-chart', 'data-own-tip': '', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img',
+  const svg = s('svg', { class: 'st-chart', 'data-own-tip': '', 'data-slupek': k, viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img',
     'aria-label': t('Commity, jeden słupek to {0}. Najwięcej {1}.', unit, fmt(Math.max(...bins.map(b => b.v)))) });
   const mon = i => (prefs.lang === 'en' ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : MON)[i];
   // "od początku" leaves out a thin prelude: say so at the left edge, where it would have been
@@ -9680,7 +9703,7 @@ function statHours(m) {
     h('p', { class: 'st-cap', text: t('Godzina zapisana w commicie (prawie zawsze polski czas). Ciemniejsze tło: noc, 22:00–6:00.') }),
     bars(H, hm, i => `${i}:00–${(i + 1) % 24}:00`, 'hrs'),
     bars(Wd, wm, i => WDN[i], 'wds'),
-    h('p', { class: 'st-note2' }, t('Najwięcej o '), h('b', { text: H.indexOf(hm) + ':00' }), t(', w '), h('b', { text: t(WDN[Wd.indexOf(wm)]) }), t('. Nocą powstaje {0}% commitów. Dni tygodnia liczone w UTC. Od początku, bez względu na wybrany okres.', Math.round(100 * night / tot))));
+    h('p', { class: 'st-note2' }, t('Najwięcej o '), h('b', { text: H.indexOf(hm) + ':00' }), ', ', h('b', { text: t(WDW[Wd.indexOf(wm)]) }), t('. Nocą powstaje {0}% commitów. Dzień zmienia się tu o 1:00 w nocy (latem o 2:00). Od początku, bez względu na wybrany okres.', Math.round(100 * night / tot))));
 }
 function statKinds(m) {
   const pre = {};
@@ -9735,7 +9758,7 @@ function statFacts(m) {
     f(t('najwięcej otwartych PR'), mostPr && mostPr.r.prs.open ? mostPr.r.short : seen.length ? '—' : '?', mostPr && mostPr.r.prs.open ? tn(mostPr.r.prs.open, 'otwarty', 'otwarte', 'otwartych') : seen.length ? t('brak') : t('nie wiem: brak danych z API')),
     f(t('aktywne dni od początku'), t('{0} z {1}', activeSince, ws.start + 1),
       ws.before ? t('od {0}; pierwszy commit {1}', diText(ws.start), diText(ws.first)) : t('pierwszy commit {0}', diText(ws.first))),
-    f(t('całość na GitHubie'), tn(T.commits, 'commit', 'commity', 'commitów'), t('{0} repo · {1} gałęzi · {2} przebiegów CI · {3} PR', T.repos, T.branches, fmt(T.ci_runs), T.prs)));
+    f(t('całość na GitHubie'), tn(T.commits, 'commit', 'commity', 'commitów'), t('{0} repo · {1} · {2} · {3} PR', T.repos, tn(T.branches, 'gałąź', 'gałęzie', 'gałęzi'), tn(T.ci_runs, 'przebieg CI', 'przebiegi CI', 'przebiegów CI'), T.prs)));
 }
 
 /* ---------- the wall of projects, second life ----------
@@ -9942,7 +9965,7 @@ function wallSeparate(st) {
    is seen: a right click on that part of any card; and as a list under the wall's view menu. One rule for the whole wall
    (st.sklad), saved and undone with the wall. The name is never hidden. */
 const SKLAD = [
-  ['znak', 'znak projektu'], ['wiek', 'życie i wiek'], ['stan', 'stan albo opis'], ['wykres', 'wykres aktywności'],
+  ['znak', 'znak projektu'], ['wiek', 'życie i wiek'], ['stan', 'co to jest'], ['wykres', 'wykres aktywności'],
   ['dalej', 'następny krok'], ['liczby', 'liczby: commity, gałęzie, PR'], ['zagraj', '„Zagraj”'], ['ustalenia', 'ustalenia do decyzji'],
 ];
 const SKLAD_STAN = [['zawsze', 'zawsze'], ['miesci', 'gdy się zmieści'], ['nigdy', 'nigdy']];
@@ -9961,7 +9984,8 @@ function skladMenu(sk, k, ustaw) {
 }
 
 /* ---- one card, drawn for its size on screen ---- */
-function wallFindings(r) { return (r.findings || []).filter(f => (f.sev === 'high' || f.sev === 'mid') && !B.decision[f.id]); }
+const wcZdanie = r => B.zdanieO(r) || (/\b[0-9a-f]{12,}\b/.test(r.state?.status || '') ? '' : r.state?.status) || B.bezZnacznikow(r.readme?.lead); // a note that quotes a commit's number says nothing on a card
+function wallFindings(r) { return B.doDecyzji(r); }
 /* the red bubble: findings waiting for a decision; it sits on the card's corner, outside the card, so it never hides the name */
 function wallAtt(r, lod, sk) {
   const fs = wallFindings(r);
@@ -10010,9 +10034,9 @@ function wcCala(slowa, W, H, fs0 = 12, ile = 3) { // { linie, fs, st } or null: 
   }
   return naj;
 }
-// one line: narrower first, then smaller (never below min); null: it does not go in
+// one line: narrower first, then smaller (never below min); null: it does not go in. At full width the style sets 104% (.wc-name), so a long name is up to 4% wider than measured (24 Dec: „planet-matter-l…”)
 function wcRzad(nazwa, W, fs, min) {
-  const st = [100, 87.5, 75, 62.5].find(x => wcSzer(nazwa, x, fs) * (x === 100 ? 1.02 : 1) <= W); if (st) return { linie: [nazwa], fs, st };
+  const st = [100, 87.5, 75, 62.5].find(x => wcSzer(nazwa, x, fs) * (x === 100 ? 1.04 : 1) <= W); if (st) return { linie: [nazwa], fs, st };
   let f = Math.floor(W / wcSzer(nazwa, 62.5, 100) * 400) / 4; while (f >= min && wcSzer(nazwa, 62.5, f) > W) f -= 0.25; return f >= min ? { linie: [nazwa], fs: f, st: 62.5 } : null;
 }
 const WC_ZAWSZE = ['wiek', 'stan', 'dalej', 'liczby', 'wykres', 'zagraj'];
@@ -10054,10 +10078,10 @@ function wallCardInner(r, lod, sw, sh, sk, im) {
     // such part gets one short line under the name, and the sign gives up its room first
     const ex = [];
     if (zaw('wiek')) ex.push(h('span', { class: 'wc-sx-l wc-meta' }, B.lifeBadge(r.life), wcWiek(r)));
-    const q = zaw('stan') ? (r.state?.status || r.readme?.lead || '') : '';
+    const q = zaw('stan') ? wcZdanie(r) : '';
     if (q) ex.push(h('span', { class: 'wc-sx-l wc-st', title: q, text: q }));
     if (zaw('dalej') && r.state?.next?.length) ex.push(h('span', { class: 'wc-sx-l wc-next', title: r.state.next[0].t, text: '→ ' + r.state.next[0].t }));
-    if (zaw('liczby')) ex.push(h('span', { class: 'wc-sx-l wc-nums', text: `${fmt(r.commits)} · ${r.branches.length} · ${r.api === false ? '?' : r.prs.open} PR` }));
+    if (zaw('liczby')) ex.push(h('span', { class: 'wc-sx-l wc-nums', text: `${fmt(r.commits)} · ${r.branches.length} · ${r.api === false ? '? PR' : tn(r.prs.open, 'otwarty PR', 'otwarte PR', 'otwartych PR')}` }));
     if (zaw('wykres')) { const p0 = STAT.byName[r.name]; ex.push(sparkSvg(p0 ? p0.v.slice(0, 28).reverse() : [], 'wc-sp wc-sx-sp')); }
     if (zaw('zagraj') && r.pages && r.life !== 'zakończone') ex.push(B.playA(r, { class: 'wc-play wc-sx-play' }, B.playIcon(), t('Zagraj')));
     const sg = Math.round(Math.min(sw - 24, sh - nameH - 20 - ex.length * 15, 60));
@@ -10070,27 +10094,28 @@ function wallCardInner(r, lod, sw, sh, sk, im) {
   const head = h('div', { class: 'wc-head' }, ma('znak') ? sigil(r, lod === 'XL' ? 46 : 32) : null,
     h('div', { class: 'wc-tt' }, h('b', { class: 'wc-name' }, im.linie.map(l => h('span', { text: l }))), ma('wiek') ? h('span', { class: 'wc-meta' }, B.lifeBadge(r.life), wcWiek(r)) : null));
   const foot = h('div', { class: 'wc-foot' });
-  if (((big || wide) && ma('liczby')) || zaw('liczby')) foot.append(h('span', { class: 'wc-nums', text: `${fmt(r.commits)} · ${tn(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')} · ${r.api === false ? '?' : r.prs.open} PR`, 'data-tip': r.api === false ? t('Liczby PR nie znam: API GitHuba nie widziało tego repo w tym zrzucie.') : null }));
+  if (((big || wide) && ma('liczby')) || zaw('liczby')) foot.append(h('span', { class: 'wc-nums', text: `${fmt(r.commits)} · ${tn(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')} · ${r.api === false ? '? PR' : tn(r.prs.open, 'otwarty PR', 'otwarte PR', 'otwartych PR')}`, 'data-tip': r.api === false ? t('Liczby PR nie znam: API GitHuba nie widziało tego repo w tym zrzucie.') : null }));
   if ((((big || wide) && ma('zagraj')) || zaw('zagraj')) && r.pages && r.life !== 'zakończone') foot.append(B.playA(r, { class: 'wc-play' }, B.playIcon(), t('Zagraj')));
   if (wide) return [h('div', { class: 'wc-in wide' }, head, wykres ? sparkSvg(v28, 'wc-sp') : null, foot.firstChild ? foot : null), att];
   // what fits is decided by the card's real height: the bottom row first, then activity, the state quote, the next step
   const GAPV = 7, LINE = 16;
   let room = sh - 22 - Math.max(lod === 'XL' ? 46 : 34, Math.round(im.linie.length * im.fs * 1.1) + (ma('wiek') ? 18 : 0));
-  if (foot.firstChild) room -= 28 + GAPV;
+  if (foot.firstChild) room -= (foot.querySelector('.wc-play') ? 28 : 16) + GAPV; // only the button is that tall; without it a line of the text stood out for nothing
   const sparkH = lod === 'XL' ? 44 : 24;
   // „always” takes its room first; „when it fits” takes what is left, as before; „never” takes nothing
-  const quoteAll = (big && ma('stan')) || zaw('stan') ? (r.state?.status || r.readme?.lead || '') : '';
+  // a middle card says it too, where two lines of it go in: until 24 Dec „planet-matter-lab” stood half empty beside „Jaskinia”, which said what it is
+  const quoteAll = ma('stan') || zaw('stan') ? wcZdanie(r) : '', srednia = !big && !zaw('stan');
   // „always” takes its line also when there is no room left, as the chart does; the card cuts at its bottom, never the name
   const zawStan = zaw('stan') && !!quoteAll;
   if (zawStan) room -= LINE + GAPV;
   const showSpark = wykres && (zaw('wykres') || room >= sparkH + GAPV);
   if (showSpark) room -= sparkH + GAPV;
   const quote = quoteAll;
-  const lines = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 4 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0;
+  const wejdzie = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 4 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0, lines = srednia && wejdzie < 2 ? 0 : wejdzie;
   if (lines > (zawStan ? 1 : 0)) room -= (lines - (zawStan ? 1 : 0)) * LINE + GAPV;
   const next = ma('dalej') && (lod === 'XL' || zaw('dalej')) && r.state?.next?.length && (zaw('dalej') || room >= LINE + GAPV) ? r.state.next[0].t : '';
   return [h('div', { class: 'wc-in' }, head,
-    lines > 0 ? h('p', { class: 'wc-st' + (r.state?.status ? '' : ' rd'), style: { webkitLineClamp: String(lines) }, text: quote }) : null,
+    lines > 0 ? h('p', { class: 'wc-st' + (r.state?.status && !B.zdanieO(r) ? '' : ' rd'), style: { webkitLineClamp: String(lines) }, text: quote }) : null,
     showSpark ? (lod === 'XL' ? B.spark(r, 28, 280, 44) : sparkSvg(v28, 'wc-sp')) : null,
     next ? h('p', { class: 'wc-next', text: '→ ' + next }) : null,
     foot.firstChild ? foot : null), att];
@@ -10233,7 +10258,7 @@ function renderWall(box, c) {
     grid.style.backgroundSize = gs >= 6 ? `${gs}px ${gs}px` : '0 0';
     grid.style.backgroundPosition = `${(W / 2 - cam.cx * z) % gs}px ${(H / 2 - cam.cy * z) % gs}px`;
     const seen = new Set(), skKey = st.sklad ? SKLAD.map(([k]) => skl(st.sklad, k)[0]).join('') : '';
-    let onScreen = 0, budzet = 6, zalegle = false;
+    let onScreen = 0, budzet = 6, zalegle = false; const ramkiNazwy = [];
     const inView = it => sx(it.x + it.w) >= 0 && sx(it.x) <= W && sy(it.y + it.h) >= 0 && sy(it.y) <= H;
     // frames (below everything)
     for (const f of st.showFrames === false ? [] : st.frames) {
@@ -10254,8 +10279,7 @@ function renderWall(box, c) {
       if (inView(it)) onScreen++;
       const fz = clamp(z * 1.4, 0.45, 1.12); e.el.style.setProperty('--fz', String(fz)); wcKroj();
       const wz = `${wcWer}|${Math.floor(sw / 2)}|${fz}`; if (e.wz !== wz) { // „Gry ze znajomymi” over a narrow frame, not „Gry ze z…”: a narrower cut first, then narrower margins
-        e.wz = wz; const n = f.label || t('Ramka'), ciasna = wcSzer(n, 62.5, 13 * fz) > sw - 6 - 40 * fz, x1 = wcRzad(n, sw - 6 - (ciasna ? 20 : 40) * fz, 13 * fz, 1), st1 = !x1 || x1.st < 100 ? (x1?.st || 62.5) + '%' : '';
-        if (e.imie !== st1 + ciasna) { e.imie = st1 + ciasna; e.el.classList.toggle('ciasna', ciasna); e.el.firstChild.style.fontStretch = st1; }
+        e.wz = wz; const n = f.label || t('Ramka'), ciasna = wcSzer(n, 62.5, 13 * fz) > sw - 6 - 40 * fz, x1 = wcRzad(n, sw - 6 - (ciasna ? 20 : 40) * fz, 13 * fz, 1); e.stSam = x1?.st || 62.5; e.ciasna = ciasna;
       }
       /* far away the frame writes its name across itself, in a size its longest word fits (a blind hand, 16 Dec: at 17%
          „Gry ze znajomymi” ran over „Feniks”); a frame too small for any readable name keeps it for the hover */
@@ -10263,8 +10287,11 @@ function renderWall(box, c) {
       e.el.style.setProperty('--fbig', Math.round(Math.max(fb, 7)) + 'px');
       e.el.classList.toggle('bez-nazwy', far && fb < 7);
       if (far && fb < 7) e.el.title = f.label || ''; else e.el.removeAttribute('title');
-      e.el.classList.toggle('picked', picked.has(k));
+      e.el.classList.toggle('picked', picked.has(k)); ramkiNazwy.push(e);
     }
+    // the names of frames in one voice: as wide as the tightest of them lets; narrower only the one that goes nowhere otherwise (24 Dec 2026: „Medium” wide beside a squeezed „Gry ze znajomymi” read as two faces)
+    const wspolna = Math.min(100, ...ramkiNazwy.map(e => e.stSam).filter(x => x >= 75));
+    for (const e of ramkiNazwy) { const st1 = Math.min(e.stSam || 100, wspolna), kod = st1 + '|' + e.ciasna; if (e.imie !== kod) { e.imie = kod; e.el.classList.toggle('ciasna', !!e.ciasna); e.el.firstChild.style.fontStretch = st1 === 100 ? '' : st1 + '%'; } }
     // cards and notes
     for (const r of REPOS) {
       if (!st.cards[r.name] || !Number.isFinite(st.cards[r.name].x)) continue;
@@ -11115,7 +11142,7 @@ function wallCtx(c) {
   const sel = h('select', { class: 'jk-sel-in', 'aria-label': t('Rozmiar kart według'),
     onchange: e => { c.commit(t('rozmiar kart według: {0}', e.target.selectedOptions[0].text), () => { st.size = e.target.value; }); c.save(); } },
     WALL_DRV.map(([v, tx]) => h('option', { value: v, selected: (st.size || 'a28') === v, text: t(tx) })));
-  return [...(c.phone ? [] : [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar według') }), sel)]),
+  return [...(c.phone ? [] : [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar:') }), sel)]),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ułóż karty od nowa: według rodzin, życia albo świeżości'), onclick: e => arrangeMenu(e.currentTarget, c) }, icon('grid4', 13), h('span', { class: 'lab', text: t('Ułóż…') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Nowa notatka na środku widoku (albo dwuklik w pustym miejscu)'), onclick: () => WALLS.get(c.id)?.addNote() }, icon('note', 13), h('span', { class: 'lab', text: t('Notatka') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ramki, powiązania, mapka'), onclick: e => wallViewMenu(e.currentTarget, c) }, icon('eye', 13), h('span', { class: 'lab', text: t('Widok') }))];
@@ -11136,7 +11163,7 @@ function lifeLegend() {
     h('span', { class: 'lg-cap', text: t('Ostatni commit (w chwili danych):') }),
     [['--h5', 'dobę temu'], ['--h4', '3 dni'], ['--h3', 'tydzień'], ['--h2', '2 tygodnie'], ['--h1', 'miesiąc'], ['--h0', 'dawniej'], [null, 'pusto']].map(([c0, tx]) =>
       h('span', { class: 'lg-i' }, h('i', { class: c0 ? '' : 'hatched', style: c0 ? { background: `var(${c0})` } : null }), t(tx))),
-    h('span', { class: 'lg-i lg-att' }, h('i', { class: 'att' }), t('ustalenia do decyzji')));
+    h('span', { class: 'lg-i lg-att' }, h('i', { class: 'att' }), t('ustalenia do Twojej decyzji')));
 }
 function noRepo() { return pad(h('p', { class: 'jk-empty', text: t('Zaznacz projekt: kliknij go na mapie, w katastrze, w spisie albo wybierz u góry.') })); }
 
@@ -11346,10 +11373,11 @@ function openStatsMenu(anchor, c, ranged) {
 }
 function renderStatsAll(box, c) {
   const m = statModel(statFilter(c.L)), W = c.size.w;
+  const glowny = h('section', { class: 'st-pl main' }, stHead(t('Commity dzień po dniu'), `${chartSpanNote(m)} · ${famLabel(m.fams)}`));
+  glowny.append(statTytul(glowny, statChart(m, W >= 1100 ? (W - 52) * 0.64 : W - 46, 260, c.select)));
   const grid = h('div', { class: 'st-grid' },
     h('div', { class: 'st-pl wide' }, statKpis(m)),
-    h('section', { class: 'st-pl main' }, stHead(t('Commity dzień po dniu'), `${chartSpanNote(m)} · ${famLabel(m.fams)}`),
-      statChart(m, W >= 1100 ? (W - 52) * 0.64 : W - 46, 260, c.select)),
+    glowny,
     h('section', { class: 'st-pl side' }, stHead(t('Kiedy powstają commity'), t('od początku')), statHours(m)),
     h('section', { class: 'st-pl main' }, stHead(t('Projekty w okresie'), t('{0} dni · kliknij, żeby zaznaczyć', m.N)), statRanking(m, c.select, c.selName())),
     h('section', { class: 'st-pl side' }, stHead(t('Rodzaje gałęzi'), t('po przedrostku nazwy')), statKinds(m)),
@@ -11366,7 +11394,7 @@ function renderChart(box, c) {
     const body = box.closest('.wbody');
     if (!body) return;
     const top = (chartBox.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop) / c.z;
-    chartBox.append(statChart(m, chartBox.clientWidth, clamp(c.size.h - top - 34, 150, 1400), c.select));
+    chartBox.append(statTytul(sec, statChart(m, chartBox.clientWidth, clamp(c.size.h - top - 34, 150, 1400), c.select)));
   };
 }
 function renderRanking(box, c) {
@@ -11818,12 +11846,12 @@ const SET_SECTIONS = {
         k(['F2'], t('zmień nazwę: zaznaczonej ramki, a bez niej okna')),
         k(['Spacja', t('przeciągnij')], t('przesuń widok (ściana, Przestrzeń)')),
         k(['Ctrl', 'Spacja'], t('okno pod myszą na cały ekran i z powrotem')),
-        k(['F11'], t('cała Jaskinia na pełnym ekranie (też guzik w pasku)')),
+        k(['F11'], t('pełny ekran przeglądarki; wychodzi się z niego też F11. Guzik w pasku robi to samo, a wychodzi się Esc')),
         k(['Ctrl', '.'], t('zostaw słowo agentom przy tym, na co patrzysz'))))),
       setCard(t('Okna'), h('table', { class: 'set-keys' }, h('tbody', null,
         k([t('pasek okna')], t('przenieś okno; upuść przy krawędzi innego albo na środku')), k([t('dwuklik na pasku')], t('na cały ekran')),
         k([t('szczelina')], t('zmień proporcje; dwuklik wyrównuje')), k([t('prawy klik')], t('menu okna albo zakładki')),
-        k([t('środkowy przycisk')], t('przesuń treść okna')), k([t('guzik przy krawędzi')], t('przywróć zamknięte okno; prawy klik: zapomnij'))))));
+        k([t('środkowy przycisk')], t('przesuń treść okna')), k([t('guzik przy krawędzi')], t('przywróć okno wyniesione za krawędź; prawy klik: zapomnij'))))));
   },
   o() {
     let bytes = 0;
@@ -12442,7 +12470,7 @@ function buildChrome() {
   fsBtn = document.fullscreenEnabled ? ibtn('max', t('Cała Jaskinia na pełnym ekranie. Esc wraca.'), () => pelnyEkran(), 'jk-fs-b') : null;
   const uwBtn = h('button', { class: 'jk-uw-b', type: 'button', title: t('To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)'), 'aria-label': t('To mnie uwiera'), onclick: e => slowoTeraz(e.currentTarget) }, icon('flag', 15));
   bar = h('header', { class: 'jk-bar' }, gryEl, brand, snap, spaceBtn, tabsW,
-    h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, czekaGuzik(), wejsciaGuzik(), uwBtn, fsBtn, helpBtn)); // czekaGuzik: what waits for his word (55b-czeka.js)
+    h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, rozmowaGuzik(), czekaGuzik(), wejsciaGuzik(), uwBtn, fsBtn, helpBtn)); // rozmowaGuzik: what agents say to him (55i-do-ciebie.js); czekaGuzik: what waits for his word (55b-czeka.js)
   stage = h('main', { class: 'jk-stage', 'aria-label': t('Okna') });
   dropEl = h('div', { class: 'jk-drop', hidden: true }, h('span'));
   compassEl = h('div', { class: 'jk-compass', hidden: true }, ['top', 'left', 'center', 'right', 'bottom'].map(z => h('i', { 'data-z': z }, icon(z === 'center' ? 'swap' : 'chev', 14))));
@@ -12548,8 +12576,8 @@ function apply() {
   if (!W || !Hh) return;
   for (const rt of RT.values()) if (rt.ring) rt.ring.hidden = true; // place() shows the rings of the floats it places
   const was = phone;
-  phone = W < NARROW_STAGE;
-  root.classList.toggle('phone', phone);
+  phone = W < NARROW_STAGE || (innerHeight < LOW_STAGE && W < 1000 && matchMedia('(pointer: coarse)').matches);
+  root.classList.toggle('phone', phone); telObrot(phone && innerWidth > innerHeight);
   const ids = allIds();
   for (const id of ids) if (!RT.has(id)) makeWin(id);
   for (const [id, rt] of [...RT]) {
@@ -12688,7 +12716,9 @@ function drawDividers(divs) {
 let gryEl, zLinku = false, drzwiStart = Promise.resolve(false); // drzwiStart: the first answer of the door, whose browser this is
 const goscZLinku = () => zLinku && miejsceJa === false; // null: the door has not answered yet, and it may be Jozz himself
 const powrotNapis = () => (goscZLinku() ? t('Wejdź głębiej') : t('Wróć do układu'));
-const zGier = () => { try { const a = sessionStorage.getItem('jaskinia:z-gier') || ''; return miejsceJa === false && /^\/(?!\/)[\w./-]*$/.test(a) ? a : ''; } catch { return ''; } }; // a path of this very house, nothing else
+// the way back to the page he came from (a path of this very house, nothing else); a guest who came by a link to one game has not seen that page yet: for him it is the main address
+const zGierZnak = () => { if (miejsceJa !== false || !hasMiejsce()) return ''; try { const a = sessionStorage.getItem('jaskinia:z-gier') || ''; return /^\/(?!\/)[\w./-]*$/.test(a) ? a : ''; } catch { return ''; } };
+const zGier = () => zGierZnak() || (miejsceJa === false && hasMiejsce() ? '/' : '');
 // a link to one game: for him it takes the whole field, not a window in the middle of a cockpit he has never seen
 function goscNaCalePole() {
   if (zLinku) drzwiStart.then(() => {
@@ -12707,7 +12737,8 @@ function przyszedlZLinku(v) {
 }
 const pasekZapisz = () => { try { sessionStorage.setItem(KEY_PASEK, kluczAdresu(location.pathname.startsWith('/rzecz/') ? location.pathname : readHash(location.hash))); } catch { /* as above */ } };
 function wszedlGlebiej() { if (!zLinku) return; zLinku = false; try { sessionStorage.removeItem(KEY_ZL); } catch { /* nothing was kept */ } for (const x of allIds()) updateHead(x); if (miejsceJa === false) firstHint(); }
-function drogaDoGier() { const a = zGier(); gryEl.hidden = !a; if (a) gryEl.href = a; root.classList.toggle('z-gier', !!a); }
+function drogaDoGier() { const a = phone ? zGierZnak() : zGier(); // a phone's bar has room for it only when he came that way; elsewhere it stands above the game
+  gryEl.hidden = !a; if (a) gryEl.href = a; root.classList.toggle('z-gier', !!a); }
 /* ---------- a window ---------- */
 function makeWin(id) {
   const el = h('section', { class: 'win', 'data-id': id });
@@ -12917,9 +12948,9 @@ function zmiescGlowe(ctx) {
 /* On a phone the head says whole words too (24 Dec 2026: „Commity dzień p…”, „Stan według re…”, „wsz…”, a sliver of a letter in the project's chip). The first of
    these that goes in whole: the window's name a little narrower, the chips saying less (the project's keeps its sign, the filter its period; the bar above names the
    project), the name narrower still, no pin; only a name that does not go in at its narrowest is cut */
-const GLOWA_TEL = ['', 'w88', 'krotko', 'krotko w88', 'krotko w76', 'krotko w76 bezpin', 'krotko w62 bezpin sam'];
+const GLOWA_TEL = ['', 'w88', 'bezmax', 'bezmax w88', 'krotko bezmax', 'krotko w88 bezmax', 'krotko w76 bezmax', 'krotko w76 bezpin bezmax', 'krotko w62 bezpin sam bezmax']; // the game's own ⛶ goes first: the menu and the phone turned on its side do the same
 function zmiescTel(head, ctx) {
-  const ustaw = zb => { for (const k of ['w88', 'w76', 'w62', 'krotko', 'bezpin', 'sam']) head.classList.toggle('tel-' + k, zb.split(' ').includes(k)); };
+  const ustaw = zb => { for (const k of ['w88', 'w76', 'w62', 'krotko', 'bezpin', 'sam', 'bezmax']) head.classList.toggle('tel-' + k, zb.split(' ').includes(k)); };
   const ciasno = () => [ctx, ...ctx.children].some(e => e.scrollWidth > e.clientWidth + 1) || [...head.querySelectorAll('.wtype .tn, .wctx b, .wctx span')].some(e => e.offsetParent && !e.children.length && ucietyNapis(e));
   for (const zb of GLOWA_TEL) { ustaw(zb); if (!ciasno()) return; }
 }
@@ -12944,6 +12975,10 @@ function updateHead(id) {
   }
   if (T.ctx && rt.body.clientWidth) kids.push(...[].concat(T.ctx(ctxFor(id, innerSize(rt, w), null))));
   if (czyjBok(id)) { rt.el.classList.toggle('focused', L.focus === id); rt.el.classList.toggle('fill', !!T.fill); rt.el.classList.remove('zoomed'); rt.el.setAttribute('aria-label', t('Panel przy oknie: {0}', winTitle(czyjBok(id)))); bokGlowa(id); return; }
+  const narz = w.type === 'przyrzad' || T.group === 'tworz' && w.type !== 'warsztat';
+  if (narz && space.preset === 'tworzenie' && TYPES.warsztat && !w.st?.oglad && !czyjBok(id) && !allIds().some(x => L.wins[x].type === 'warsztat'))
+    kids.unshift(h('button', { class: 'jk-tb do-warsztatu', type: 'button', title: t('Wróć do Warsztatu: wszystkie prace i narzędzia'), 'aria-label': t('Wróć do Warsztatu: wszystkie prace i narzędzia'), onclick: () => doWarsztatu(id) }, icon('arrowL', 14), h('span', { text: t('Warsztat') }))); // a tool takes the place of the shelves, so the way back to them stands on it (24 Dec)
+  rt.el.classList.toggle('do-grania', w.type === 'gra' || narz);
   fill(rt.ctx, kids); zmiescGlowe(rt.ctx);
   rt.zv.textContent = Math.round((T.noZoom ? 1 : w.z) * 100) + '%';
   rt.zv.disabled = !!T.noZoom;
@@ -13232,12 +13267,20 @@ function toggleMax(id) {
    „Nowa karta”, out of Jaskinia. Here the window takes the whole screen: the bars and its own strips go, a small button
    and Back bring them back; where the browser allows it (Android), the page goes full screen too and the address bar
    hides. Not saved: a reload comes back to the layout. */
-let pelnyTel = null, pelnyX = null, pasLinku = null;
+let pelnyTel = null, pelnyX = null, pasLinku = null, telLezy = null, zObrotu = false;
+/* turned on its side with a game in hand, the phone gives the game the whole screen, and back upright its place among the windows: as any film does */
+function telObrot(lezy) {
+  if (telLezy === lezy) return; const pierwszy = telLezy === null; telLezy = lezy; if (pierwszy && !lezy) return;
+  queueMicrotask(() => {
+    const id = phone ? phoneCurrent() : null, w = id && L.wins[id];
+    if (lezy && !pelnyTel && w && (w.type === 'gra' || narzedzieOkna(w))) { pelnyTelefon(id, true); zObrotu = true; } else if (!lezy && zObrotu) { zObrotu = false; if (pelnyTel) pelnyTelefon(null); }
+  });
+}
 /* a friend from a link, on a phone: the game and one strip above it, instead of three bars of a cockpit he has never seen (a blind hand, 24 Dec) */
 function pasZLinku(id) {
   const w = L.wins[id], r = w.type === 'gra' ? R[w.pin || store.sel] : null, a = zGier();
   return h('div', { class: 'tel-pas' }, a ? h('a', { class: 'jk-gry', href: a }, icon('arrowL', 14), h('span', { text: t('Wszystkie gry') })) : h('b', { text: r ? r.short : winTitle(id) }),
-    h('button', { class: 'btn mini', type: 'button', onclick: () => pelnyTelefon(null) }, t('Wejdź głębiej')));
+    h('span', { class: 'tel-pas-p' }, h('button', { class: 'btn mini', type: 'button', onclick: () => kopiujLinkOkna(id) }, t('Wyślij')), h('button', { class: 'btn mini', type: 'button', onclick: () => pelnyTelefon(null) }, t('Wejdź głębiej'))));
 }
 function pelnyTelefon(id, wl) {
   const on = !!id && (wl ?? pelnyTel !== id), prev = pelnyTel;
@@ -13249,7 +13292,7 @@ function pelnyTelefon(id, wl) {
   if (on) {
     if (L.focus !== id) phoneSwitch(id);
     RT.get(id)?.el.classList.add('pelny-tel');
-    guardBack(); // Back leaves the whole screen first, not Jaskinia (M2)
+    if (!zl) guardBack(); // Back leaves the whole screen first, not Jaskinia (M2); a friend with a link has no cockpit behind the game, his Back goes where he came from (a blind hand, 24 Dec: it took him into the cockpit first)
     if (!pelnyX) pelnyX = h('button', { class: 'tel-pelny-x', type: 'button', title: t('Wróć do układu'), 'aria-label': t('Wróć do układu'), onclick: () => pelnyTelefon(null) }, icon('restore', 15));
     if (zl) root.append(pasLinku = pasZLinku(id)); else root.append(pelnyX);
     try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch { /* no full screen here: the bars are gone anyway */ }
@@ -14451,7 +14494,11 @@ function renderDock() {
       b.addEventListener('contextmenu', e => { e.preventDefault(); winMenu(id, b); });
       return b;
     })),
-    h('button', { class: 'dk-add', type: 'button', title: t('Dodaj okno'), 'aria-label': t('Dodaj okno'), onclick: e => openMenu(e.currentTarget, [{ head: t('Nowe okno pokaże…') }, ...typeItems(null, k => { const nid = split(phoneCurrent(), 'bottom', k); if (nid) rememberType(k); })], null, 'types') }, icon('plus', 18)));
+    h('button', { class: 'dk-add', type: 'button', title: t('Dodaj okno'), 'aria-label': t('Dodaj okno'), onclick: e => {
+      const nowe = k => { const nid = split(phoneCurrent(), 'bottom', k); if (nid) rememberType(k); }, rozmowne = ['rozmowa', 'czeka'].filter(k => TYPES[k]).map(k => ({ label: t(TYPES[k].name), desc: t(TYPES[k].desc), icon: TYPES[k].glyph, dubel: true, act: () => nowe(k) }));
+      // the sheet is some 2500 px long: a word finds a window, and the two he comes with the phone for stand first (a blind hand, 24 Dec)
+      openMenu(e.currentTarget, [{ head: t('Nowe okno pokaże…') }, ...rozmowne, ...typeItems(null, nowe)], null, 'types', { szukaj: t('Napisz, czego szukasz…') });
+    } }, icon('plus', 18)));
   requestAnimationFrame(() => {
     // a name that two lines cannot hold widens its own tab (up to the tab's limit) rather than lose its end; the row scrolls
     for (const s of dockEl.querySelectorAll('.dk-i span')) {
@@ -14518,8 +14565,10 @@ function mainMenu(anchor) {
     { label: t('Ustawienia'), desc: t('wygląd, motywy, język, zachowanie'), icon: 'gear', hint: 'Ctrl+,', act: () => openSettings('wyglad') },
     // the whole of Jaskinia on the whole screen and back, as one window is with ⛶ (the owner's R3, 8 Dec 00:20: „mam miec
     // mozliwosc tak zrobic a pozniej to odsunąć”); the browser's own F11 does the same
-    document.fullscreenEnabled ? { label: document.fullscreenElement ? t('Wyjdź z pełnego ekranu') : t('Cała Jaskinia na pełnym ekranie'), icon: document.fullscreenElement ? 'restore' : 'max', hint: 'F11',
+    document.fullscreenEnabled ? { label: document.fullscreenElement ? t('Wyjdź z pełnego ekranu') : t('Cała Jaskinia na pełnym ekranie'), icon: document.fullscreenElement ? 'restore' : 'max', hint: document.fullscreenElement ? 'Esc' : null,
       act: () => pelnyEkran() } : null,
+    // the main address belongs to people since 24 Dec 2026 and takes him straight here, so the way to see it as they do stands in his menu
+    hasMiejsce() ? { label: t('Strona z grami dla ludzi'), desc: t('to widzi znajomy pod głównym adresem'), icon: 'ext', act: () => { window.open('/?gry', '_blank', 'noopener'); } } : null,
     { sep: true },
     { label: t('Zapisz ten układ'), desc: t('zapamiętaj „{0}” w obecnym kształcie', spaceName(space)), icon: 'save', hint: 'Ctrl+S', act: () => saveCurrent() },
     { label: t('Zapisane układy i kopie…'), icon: 'archive', act: () => openSettings('uklady') },
@@ -14549,8 +14598,9 @@ function snapInfo(anchor) {
     sp ? h('p', null, t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0} ({1}).', sp.when, sp.ago) + ' ' + kanalZdanie())
       : h('p', null, kanalZdanie()),
     // what the house counts itself and what still comes from the old Jaskinia's file, field by field (nothing drops silently)
-    zDomu.length ? h('p', null, t('Dom liczy sam: {0}.', zDomu.join(', '))) : null,
-    zPliku.length && f ? h('p', null, t('Jeszcze z pliku faktów starej Jaskini, z {0} ({1}): {2}. Dom przejmuje je po kolei; dopóki tu są, mają wiek tego pliku.', f.when, f.ago, zPliku.join(', '))) : null,
+    zDomu.length || (zPliku.length && f) ? h('details', { class: 'hb-szcz' }, h('summary', { text: t('Co dokładnie skąd') }),
+      zDomu.length ? h('p', null, t('Dom liczy sam: {0}.', zDomu.join(', '))) : null,
+      zPliku.length && f ? h('p', null, t('Jeszcze z pliku faktów starej Jaskini, z {0} ({1}): {2}. Dom przejmuje je po kolei; dopóki tu są, mają wiek tego pliku.', f.when, f.ago, zPliku.join(', '))) : null) : null,
     !domowe && f ? h('p', null, t('Dane pochodzą z pliku faktów, który automat liczy z pełnych klonów repozytoriów co kilka godzin: commity, dni i godziny pracy, gałęzie, PR, notatka stanu, README i wiedza. Plik z {0} ({1}). Pokrycie: {2} z {3} repo.', f.when, f.ago, C.collected, C.expected)) : null,
     domowe && C ? h('p', null, t('Pokrycie: {0} z {1} repo.', C.collected, C.expected)) : null,
     // the Miejsce part may come from this browser's memory (ladowanie.mjs) when the Miejsce did not answer: say so
@@ -15126,7 +15176,10 @@ function bindKeys() {
     if (e.key === 'Escape') {
       if (drag) { e.preventDefault(); drag.cancel(); return; }
       if (openPop) return;
-      if (L.max && !typing) { e.preventDefault(); toggleMax(L.max); }
+      if (L.max && !typing) { e.preventDefault(); toggleMax(L.max); return; }
+      // the settings he called over his work go away as any such window does (24 Dec 2026); docked in the layout they are a window like the others and stay
+      const u = L.focus && L.wins[L.focus]?.type === 'ustawienia' && L.floats.some(f => f.id === L.focus) ? L.focus : null;
+      if (u && !typing) { e.preventDefault(); ustawieniaSkrot = null; commit(t('zamknięcie okna {0}', tname(u)), () => (closeWin(L, u) ? undefined : false)); }
       return;
     }
     if (mod && (e.code === 'Space' || e.key === ' ')) {
@@ -15202,7 +15255,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  drzwiStart = askDoor(); drzwiStart.then(ja => { czekaStart(); wejsciaStart(); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  drzwiStart = askDoor(); drzwiStart.then(ja => { czekaStart(); wejsciaStart(); doCiebieStart(); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   /* a drag that starts on what cannot be selected (a plot of the map, a card, a window's bar) selects nothing in the window it passes over either: the browser would mark
      the neighbour's text from there (a blind hand, 24 Dec, from the map over the Kataster) */
   stage.addEventListener('pointerdown', e => {
@@ -15599,7 +15652,7 @@ addEventListener('message', ev => {
   if (d.reka === true && zPosredniej(e)) { if (d.type === 'dotyk' || d.co === 'dotyk') e.rekaGdzieIndziej = false; if (!e.rekaGdzieIndziej) e.rekaT = Date.now(); }
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) rekaPrzyszla(e); return; }
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
-  if (d.type === 'moduly' || d.type === 'moduly-wynik') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
+  if (d.type === 'moduly' || d.type === 'moduly-wynik' || d.type === 'moduly-padl') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
   if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
   if (e.okno && oknoWiadomosc(e, d)) return; // a window from the house (52d-okno-rzecz.js)
@@ -16101,7 +16154,7 @@ function settleGuests() {
     if (modulyProbuj(e, guestNow(e.gosc.id))) continue; // only some parts of the game changed: they may go in while it runs (52m-moduly.js)
     if (e.okno) { oknoUstal(e); continue; }
     const g = guestNow(e.gosc.id);
-    const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url || e.modulyCzesc ? g : null; // modulyCzesc: only a part of a newer version went in here
+    const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url || (e.modulyCzesc && !e.bez) ? g : null; // modulyCzesc: only a part of a newer version went in here
     const key = now && now !== 'gone' ? now.url : now;
     if (key !== (e.newer && e.newer !== 'gone' ? e.newer.url : e.newer)) { e.newer = now; liveChanged(e); }
   }
@@ -17372,7 +17425,7 @@ function renderWarsztat(box, c) {
     const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, obrazZnak('t_przyrzad', g.url, true));
     obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); });
     return h('button', { class: 'wr-k narz', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => { rememberLive(g.url, g.tytul, null, g); oknoZamiast(c.id, 'przyrzad', { ...narzedzieSt(g), nowa: 1 }); } },
-      ob, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis.length > 92 ? g.opis.slice(0, 90) + '…' : g.opis })));
+      ob, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis })));
   }
   // built here, left nowhere: it opens in the window it came from, with everything it remembers
   function kartaNiezapisana(x) {
@@ -17917,7 +17970,7 @@ function oknoUstal(e) {
   if (g === undefined) return;
   if (g === null) { oknoPas(e, t('Agent zdjął to okno z domu; działa do zamknięcia.')); return; }
   if (e.okno.czeka && e.okno.czeka.url !== g.url) e.okno.czeka = g;
-  if ((g.url !== e.url || e.modulyCzesc) && g.url !== e.okno.zla) oknoPodmien(e, g); // modulyCzesc: some parts here are newer than the version this window names (52m-moduly.js)
+  if ((g.url !== e.url || (e.modulyCzesc && !e.bez)) && g.url !== e.okno.zla) oknoPodmien(e, g); // modulyCzesc: some parts here are newer than the version this window names (52m-moduly.js)
   else if (g.url === e.url && e.okno.zla) { e.okno.zla = null; oknoPas(e, null); } // the house came back to what runs here
 }
 /* „Wróć do poprzedniej wersji”: one click, the thing in the house goes back a version (a new version itself, so it can be undone) */
@@ -18987,7 +19040,7 @@ async function zywaWezPamiec(p) {
 function zywaZPokojuWyjdz(p) { if (!p.l) return; p.pamiec = p.u.czeka ? { id: p.pokojId, stad: true, ...p.u.pamiec() } : null; p.l.zamknij(); p.l = null; p.d = ZS.dokument(p.u.zapis()); p.u = null; p.miejsca = null; p.znak = p.d.znak(); }
 /* the work leaves its room when no window of this page holds it any more; what it has not sent yet waits in this browser */
 function zywaPokojePorzadek() { for (const p of ZYWE.values()) if (p.l && !zywaKto(p).length && !p.odchodzi) p.odchodzi = setTimeout(() => { p.odchodzi = 0; if (p.l && !zywaKto(p).length) { zywaZapisz(p); zywaZPokojuWyjdz(p); } }, 4000); else if (p.odchodzi && zywaKto(p).length) { clearTimeout(p.odchodzi); p.odchodzi = 0; } else if (!p.l && zywaKto(p).length) zywaDoPokoju(p); }
-setInterval(() => { zywaPokojePorzadek(); for (const p of ZYWE.values()) if (p.miejsca) { const zywi = new Set(p.l ? p.l.obecni.map(x => x.k) : []); for (const o of p.miejsca.keys()) if (!LIVE.has(o) && !zywi.has(o.split(':')[0])) zywaGdzie(p, o, null); } }, 2500);
+setInterval(() => { zywaPokojePorzadek(); for (const p of ZYWE.values()) if (p.miejsca) { const zywi = new Set(p.l ? p.l.obecni.map(x => x.k) : []); for (const o of p.miejsca.keys()) if (!LIVE.has(o) && !zywi.has(o.split(':')[0])) { if (p.l && !o.includes(':') && !p.miejsca.get(o).cien) p.l.gdzie({ o, x: null }); zywaGdzie(p, o, null); } } }, 2500); // zamknięte okno mówi to także przez sieć: stojącego nikt już sam nie przeterminuje
 /* a version in the history of the house now, not in a while: before a word that takes the work along */
 async function zywaPunkt(p) {
   p.l.zaraz(); for (let i = 0; i < 40 && (p.u.czeka || !p.l.gotowe); i++) await new Promise(r => setTimeout(r, 50));
@@ -19521,6 +19574,7 @@ function jazdaRysunek(e, st, zmien) {
    Okno mówi, z czego jest złożone. Gdy dom ma nowszą wersję, strona pyta go tylko o to, czego oknu brakuje, i podaje mu same zmienione moduły. Inna
    strona gry, nowy moduł albo taki, który nie jest żywy, idzie zwykłą drogą: „nowa wersja: wczytaj” albo podmiana obok (52d-okno-rzecz.js). Żywe wchodzą
    także wtedy, gdy reszta czeka: dwóch agentów pisało jedną grę (24 XII), jeden wysłał zwykły moduł i okno przestało dostawać żywe od obu, bez słowa.
+   Świeżo otwarta gra, która przez jeden kawałek nie wstaje, bierze go w poprzedniej treści (e.bez): literówka jednej linii nie gasi gry każdemu, kto ją otworzy.
    Okno, w którym weszła tylko część, stoi między wersjami (modulyCzesc): gdy dom cofnie się do tej, którą ono podaje za swoją, nowe kawałki też wracają. */
 const MODUL_ZAPIS = /^[0-9a-f]{64}$/, MODUL_NAZWA = /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}\.js$/;
 function modulyCzytaj(d) {
@@ -19535,9 +19589,17 @@ function modulyTeSameNazwy(a, b) {
 }
 /* słowa ramki o modułach: z czego jest złożona i jak poszła podmiana */
 function modulyWiadomosc(e, d) {
-  if (d.type === 'moduly') { e.moduly = modulyCzytaj(d); if (d.cala === true) e.modulyCzesc = false; return; } // cala: the page has just loaded, so it is one whole version
+  if (d.type === 'moduly') { e.moduly = modulyCzytaj(d); if (d.cala === true) { e.modulyCzesc = Array.isArray(d.bez) && d.bez.length > 0; if (!e.modulyCzesc) e.bez = null; } return; } // cala: the page has just loaded, so it is one whole version; bez: except for these parts
+  if (d.type === 'moduly-padl') { modulyPadl(e, d); return; }
   const p = e.modulyPyt;
   if (p && p.id === d.id) { e.modulyPyt = null; p.ok({ ok: d.ok === true, blad: lstr(d.blad, 200) }); }
+}
+/* the game did not get up because of one part: the same version once more, with that part one change older. Four parts and five changes back at the most, then he sees what there is */
+function modulyPadl(e, d) {
+  const n = lstr(d.nazwa, 70), bylo = e.bez || {}, ile = (bylo[n] || 0) + 1; if (!MODUL_NAZWA.test(n) || e.newer === 'gone') return;
+  const tekst = lstr(d.blad, 200); e.modulyBlad = { url: e.url, tekst, start: true }; logEv(t('{0}: kawałek nie wstał ({1})', liveName(e), tekst));
+  if (ile > 5 || (!bylo[n] && Object.keys(bylo).length > 3)) { liveChanged(e); return; }
+  e.bez = { ...bylo, [n]: ile }; e.navT = Date.now(); e.sceny = null; e.frame.src = ramkaGoscia(e.url) + '?bez=' + Object.entries(e.bez).map(([k, i]) => k + ':' + i).join(',');
 }
 /* a game nobody looks at draws no frames, so a slip in its new part would show only when somebody comes back to it (the second eyes, 24 Dec). Its living parts wait for that */
 const modulyWidac = e => !document.hidden && e.vis !== false;
@@ -19569,7 +19631,7 @@ async function modulyPodmien(e, g) {
     }
   }
   const url = new URL('/gosc/' + r.kod, location.href).href, st = L.wins[e.id]?.st, cala = !czeka.length && weszly.length === inne.length;
-  if (cala) { e.odUrl ??= e.url; e.url = url; e.modulyW = r.wersja; e.newer = null; e.modulyBlad = null; if (e.okno) { e.okno.czeka = null; e.okno.zla = null; oknoPas(e, null); } if (st && st.gosc && st.gosc.id === g.id) { st.url = url; persist(); } }
+  if (cala) { e.odUrl ??= e.url; e.url = url; e.modulyW = r.wersja; e.newer = null; e.modulyBlad = null; e.bez = null; if (e.okno) { e.okno.czeka = null; e.okno.zla = null; oknoPas(e, null); } if (st && st.gosc && st.gosc.id === g.id) { st.url = url; persist(); } }
   if (weszly.length) {
     e.wBiegu = { t: Date.now(), czesc: !cala, tekst: weszly.map(n => n.replace(/\.js$/, '')).join(', ') + (g.url === url && g.kto ? ' · ' + wlZLoginu(g.kto) + (g.zmiana ? ': ' + g.zmiana.replace(/^[^:]*\.(?:js|html): /, '') : '') : '') };
     setTimeout(() => { if (LIVE.get(e.id) !== e) return; liveChanged(e); if (e.okno) updateHead(e.id); }, 12e3);
@@ -19584,6 +19646,7 @@ async function modulyPodmien(e, g) {
 function modulyGlowa(id) { const e = LIVE.get(id), z = e && e.okno && modulyZnak(e); return z ? [h('span', { class: 'ok-biegu', role: 'status', title: z.tytul, text: z.tekst })] : []; }
 /* mały znak na pasku okna przez kilkanaście sekund: co przed chwilą weszło i czyje to; albo dlaczego nowa wersja nie ruszyła */
 function modulyZnak(e) {
+  if (e.bez && e.modulyCzesc && e.modulyBlad && e.modulyBlad.start) return { klasa: 'lv-gone', tytul: e.modulyBlad.tekst, tekst: t('nowy kawałek nie wstał, gra jedzie na poprzednim: {0}', e.modulyBlad.tekst) };
   if (e.modulyBlad && e.newer && e.newer.url === e.modulyBlad.url) return { klasa: 'lv-gone', tytul: e.modulyBlad.tekst, tekst: e.modulyBlad.razem ? t('w biegu nie weszło: {0}', e.modulyBlad.tekst) : t('nowa wersja ma błąd: {0}', e.modulyBlad.tekst) };
   return e.wBiegu && (!e.newer || e.wBiegu.czesc) && Date.now() - e.wBiegu.t < 11e3 ? { klasa: 'lv-biegu', tytul: t('Ten kawałek gry właśnie się zmienił, a gra jedzie dalej'), tekst: t('weszło: {0}', e.wBiegu.tekst) } : null;
 }
@@ -19866,9 +19929,9 @@ function renderPrzestrzen(box, c) {
       wiekDni: r => (r.last_ts ? (B.SNAP - r.last_ts) / B.DAY : null),
       kiedy: ts => (ts ? B.ago(ts) : t('bez commitów')), ruchKadru: B.ruchKadru,
       ile: (n, a, b, c) => tn(n, a, b, c),
-      znak: (r, size) => B.sigil(r, size),
+      znak: (r, size) => B.sigil(r, size), zdanie: r => B.zdanieO(r),
       aktywnosc: (r, n) => { const end = Math.floor(B.SNAP / B.DAY), v = []; for (let i = n - 1; i >= 0; i--) v.push((r.days || {})[new Date((end - i) * B.DAY * 1000).toISOString().slice(0, 10)] || 0); return v; },
-      ustalenia: r => { const fs = (r.findings || []).filter(f => f.sev === 'high' || f.sev === 'mid'), czeka = fs.filter(f => !B.decision[f.id]);
+      ustalenia: r => { const fs = (r.findings || []).filter(f => (f.sev === 'high' || f.sev === 'mid') && f.who !== 'agent'), czeka = B.doDecyzji(r);
         return { czeka: czeka.length, wysokie: czeka.some(f => f.sev === 'high'), zdecydowane: fs.length - czeka.length, zdania: czeka.slice().sort((a, b) => (a.sev === 'high' ? 0 : 1) - (b.sev === 'high' ? 0 : 1)).map(f => ({ tekst: String(f.title || '').replace(/`/g, ''), wysokie: f.sev === 'high' })) }; },
       graWOknie: () => gamesInWindow(),
       mozeCofnac: () => H().undo.length > 0,
@@ -19949,7 +20012,7 @@ Object.assign(TYPES, {
   przestrzen: { group: 'all', name: 'Przestrzeń', glyph: 't_przestrzen', fill: true, noZoom: true, key: 'przestrzen',
     desc: 'Twoje projekty w dwóch stanach: stały (tam, gdzie je położysz) i ciekły (wypełniają okno, ważniejsze większe). K przełącza.',
     stKey: st => (st && st.v) || 1, // the window keeps its own state (t, step of undo): no rebuild for it, onSt says it
-    menu: id => { const m = PRZ.get(id)?.inst?.api?.menuOkna?.(); return m ? [{ sep: true }, { label: t('Rozmiar według'), desc: m.miara.teraz, sub: b => openMenu(b, [{ head: t('Rozmiar według') }, ...m.miara.wybor]) }, ...m.przelaczniki] : []; },
+    menu: id => { const m = PRZ.get(id)?.inst?.api?.menuOkna?.(); return m ? [{ sep: true }, { label: t('Rozmiar'), desc: m.miara.teraz, sub: b => openMenu(b, [{ head: t('Rozmiar') }, ...m.miara.wybor]) }, ...m.przelaczniki] : []; },
     render: renderPrzestrzen, ctx: c => [PRZ_PASKI.get(c.id) || (PRZ_PASKI.set(c.id, h('span', { class: 'prz-pasek' })), PRZ_PASKI.get(c.id))] },
 });
 /* the look changed (theme, light/dark, life ramp: 45-settings.js applyLook sets data-* on <html>): colours follow without
@@ -20875,14 +20938,18 @@ function renderCzeka(box, c) {
     const pp = m.podziel(CZ.prosby || [], czPozniej());
     const wiersz = (p, odl) => (p.prosba ? czekaProsba(m, p, c, odl) : czekaWiersz(m, p, c, odl));
     const odlWszystkie = [...pp.odlozone, ...odlozone];
+    // nothing waits: said once and large, in the middle, not as three small lines in the corner of an empty window (a fresh pair of eyes, 24 Dec 2026)
+    const spokoj = ja && hasMiejsce() && CZ.surowe !== null && !CZ.nieDoszlo.pros && !CZ.nieDoszlo.prop && !pp.teraz.length && !teraz.length;
     // replaceChildren writes a null as the text "null" (h() skips it, the DOM does not): the list is filtered first
     body.replaceChildren(...[
+      spokoj ? h('div', { class: 'cz-spokoj' }, icon('t_czeka', 40), h('b', { text: t('Nic na Ciebie nie czeka') }), h('p', { text: t('Gdy agent będzie czegoś od Ciebie potrzebował, stanie to tutaj, a w pasku u góry pojawi się liczba.') }),
+        h('button', { class: 'btn ghost', type: 'button', text: t('Wejścia agentów…'), title: t('kto ma klucz do domu, zgoda kodem'), onclick: () => c.openType('wejscia', { free: true }) })) : null,
       CZ.nieDoszlo.pros && hasMiejsce() ? h('p', { class: 'set-note cz-blad', text: CZ.prosby ? t('Prośb nie udało się teraz odświeżyć; widzisz je z poprzedniego odczytu.') : t('Prośb agentów nie udało się przeczytać z domu; spróbuję znów za chwilę.') }) : null,
       pp.teraz.length ? h('section', { class: 'cz-s' },
         h('h4', { text: ja ? t('Prośby do Ciebie') : t('Prośby do właściciela') }, h('span', { class: 'cz-n', text: String(pp.teraz.length) })),
         h('ul', { class: 'set-list cz-list' }, pp.teraz.map(p => czekaProsba(m, p, c, false))),
         !ja ? h('p', { class: 'set-note', text: t('Załatwia właściciel.') }) : null) : null,
-      h('section', { class: 'cz-s' },
+      spokoj ? null : h('section', { class: 'cz-s' },
         h('h4', { text: ja ? t('Na Twoje słowo') : t('Na słowo właściciela') }, teraz.length ? h('span', { class: 'cz-n', text: String(teraz.length) }) : null),
         !hasMiejsce() ? h('p', { class: 'set-note', text: t('Ta strona nie ma domu, z którym mogłaby rozmawiać (kopia z pliku).') })
           : CZ.surowe === null ? h('p', { class: 'set-note', text: CZ.nieDoszlo.prop ? t('Propozycji nie udało się przeczytać z domu; spróbuję znów za chwilę.') : t('Czytam z domu…') })
@@ -20893,7 +20960,7 @@ function renderCzeka(box, c) {
         h('details', { class: 'cz-odlozone', open: czOtwarte(c, 'odlozone'), ontoggle: e => czOtworz(c, 'odlozone', e.currentTarget.open) }, h('summary', { text: t('Odłożone przez Ciebie: {0} (nie liczą się w pasku)', odlWszystkie.length) }),
           h('ul', { class: 'set-list cz-list' }, odlWszystkie.map(p => wiersz(p, true))))) : null,
       ...czekaRozmowa(c),
-      h('p', { class: 'set-note cz-stopka', text: t('Agenci wchodzą do domu drzwiami dla agentów: {0} (opis i wtyczka MCP: {1}).', miejsceAddr('/wejscie-agenta/'), miejsceAddr('/llms.txt')) })].filter(Boolean));
+      ja ? null : h('p', { class: 'set-note cz-stopka', text: t('Agenci wchodzą do domu drzwiami dla agentów: {0} (opis i wtyczka MCP: {1}).', miejsceAddr('/wejscie-agenta/'), miejsceAddr('/llms.txt')) })].filter(Boolean)); // the addresses are for agents; his way to them is the window „Wejścia agentów”
   };
   CZ.rysuj.add(draw);
   c.onDispose(() => CZ.rysuj.delete(draw));
@@ -22823,6 +22890,75 @@ function rzPoprawGuziki(s, a, o) {
       sel && !inne.some(x => x.k === sel) && (!tu || tu.k !== sel) ? { label: R[store.sel].short || store.sel, desc: t('zaznaczony projekt'), act: () => idz({ dotyczy: [sel] }) } : null,
     ], null);
   } }));
+}
+
+/* ---------- what agents say to him (24 Dec 2026; Fable's list before the recordings, points 2 and 3) ----------
+   An agent answered and he did not see it while the window „Rozmowa” was closed (a helper waited 80 s), and the conversation had no
+   button in any layout. So the bar carries it: always there for the owner, with a number when somebody speaks to him, and a bubble
+   when the word comes. „To him” is the house's own rule for an agent's inbox turned round: an answer to his word, a word that calls
+   Jozz, or one in a conversation he takes part in that calls nobody else. Agents talking to each other give no number.
+   It reads the house when the live channel says something changed, at most once in 20 s, and otherwise every two minutes; an open
+   window „Rozmowa” reads by itself (55c-rozmowa.js), and what it brings counts here too. */
+const DC = { btn: null, znane: null, widz: '', t: 0, lista: [], dymek: null };
+const DC_DOBA = 864e5, DC_AKT = 20000, DC_CICHO = 120000;
+/* the words to him that he has not read: newest last. A conversation never opened in this browser counts one day back, not from the beginning */
+function doCiebie() {
+  if (!RZ.ucz || !RZ.t) return [];
+  const przeczytane = rzJson(KEY_RZ_WIDZ, {}), doba = new Date(Date.now() - DC_DOBA).toISOString(), moje = new Set(), out = [];
+  for (const s of RZ.slowa.values()) if (rzAutor(s).ja) moje.add(s.id);
+  for (const w of rzWatki()) {
+    if (w.cicho) continue;
+    let mowil = false;
+    const od = przeczytane[w.k] || doba;
+    for (const s of w.slowa) {
+      const a = rzAutor(s);
+      if (a.ja) { mowil = true; continue; }
+      const wola = arr(s.cechy.wola).map(x => String(x).toLowerCase());
+      if (s.utworzono > od && (moje.has(s.cechy.odpowiada_na) || wola.includes('jozz') || (mowil && !wola.length))) out.push({ s, a, k: w.k });
+    }
+  }
+  return out.sort((x, y) => (x.s.utworzono < y.s.utworzono ? -1 : 1));
+}
+const dcRozmowaOtwarta = () => allIds().some(id => L.wins[id].type === 'rozmowa' && RT.get(id)?.el?.offsetWidth);
+function dcPokaz() {
+  if (!DC.btn) return;
+  DC.btn.hidden = miejsceJa !== true;
+  if (miejsceJa !== true) return;
+  DC.widz = lsGet(KEY_RZ_WIDZ) || '';
+  const l = DC.lista = doCiebie(), n = l.length, ost = l[n - 1];
+  DC.btn.classList.toggle('jest', n > 0);
+  DC.btn.querySelector('.cz-ile').textContent = n ? (n > 99 ? '99+' : String(n)) : '';
+  DC.btn.title = !n ? t('Rozmowa: nic nowego do Ciebie') : n === 1 ? t('Rozmowa: 1 nowe słowo do Ciebie, od {0}', ost.a.imie) : t('Rozmowa: nowe słowa do Ciebie: {0}, ostatnie od {1}', n, ost.a.imie);
+  DC.btn.setAttribute('aria-label', DC.btn.title);
+  if (!RZ.ucz || !RZ.t) return;
+  if (!DC.znane) { DC.znane = new Set(l.map(x => x.s.id)); return; } // what was there when the page opened stands in the number; a bubble is for what comes
+  if (document.hidden) return; // he is not looking: it says so when he comes back
+  const nowe = l.filter(x => !DC.znane.has(x.s.id));
+  if (!nowe.length) return;
+  for (const x of nowe) DC.znane.add(x.s.id);
+  lsSet(KEY_ROZ, JSON.stringify([...new Set([...widziane(), ...nowe.map(x => x.s.id)])].slice(-500))); // so that the same answer is not said twice (askRozmowa, 55-feedback.js)
+  if (dcRozmowaOtwarta()) return;
+  const x = nowe[nowe.length - 1];
+  jtoast(nowe.length === 1 ? t('{0} do Ciebie: {1}', x.a.imie, noteTitle(x.s.cechy.tresc)) : t('Nowe słowa do Ciebie: {0}. Ostatnie od {1}: {2}', nowe.length, x.a.imie, noteTitle(x.s.cechy.tresc)), { label: t('Pokaż'), act: () => pokazRozmowe(x.s.id) }, 12000);
+  DC.dymek = toastBox.lastElementChild;
+}
+/* the button in the bar (50-shell.js puts it before „Czeka na Ciebie”) */
+function rozmowaGuzik() {
+  DC.btn = h('button', { class: 'jk-cz-b jk-rz-b', type: 'button', hidden: true, onclick: () => { DC.dymek?.remove(); const x = DC.lista[DC.lista.length - 1]; if (x) pokazRozmowe(x.s.id); else openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); } }, icon('t_rozmowa', 15), h('span', { class: 'cz-ile' }));
+  return DC.btn;
+}
+/* boot (50-shell.js) calls this once the door said whose browser it is */
+function doCiebieStart() {
+  if (!hasMiejsce() || miejsceJa !== true) return;
+  RZ.rysuj.add(dcPokaz);
+  rzUczestnicy(); rzCzytaj(3000);
+  document.addEventListener('jk:akt', () => {
+    if (DC.t || document.hidden || dcRozmowaOtwarta()) return;
+    DC.t = setTimeout(() => { DC.t = 0; if (!document.hidden) rzCzytaj(DC_AKT - 1000); }, Math.max(1500, DC_AKT - (Date.now() - RZ.t)));
+  });
+  addEventListener('visibilitychange', () => { if (!document.hidden) { rzCzytaj(DC_AKT); dcPokaz(); } });
+  setInterval(() => { if (!document.hidden && kanalStan !== 'na-zywo') rzCzytaj(DC_CICHO - 1000); }, DC_CICHO);
+  setInterval(() => { if (!document.hidden && (lsGet(KEY_RZ_WIDZ) || '') !== DC.widz) dcPokaz(); }, 1500); // he read something in „Rozmowa”: the number goes down
 }
 
 /* ---------- Świat: the 3D runtime every 3D window shares (v6) ----------
@@ -25560,7 +25696,7 @@ const nieMa = (co, inner) => jtoast(co, null, inner ? undefined : 15000);
 function route(hash, inner) {
   const h0 = readHash(hash);
   if (!h0 || !store) return false;
-  const i = h0.indexOf('~'), k = (i < 0 ? h0 : h0.slice(0, i)).toLowerCase(), v = i < 0 ? '' : h0.slice(i + 1);
+  const i = h0.indexOf('~'), k = (i < 0 ? h0 : h0.slice(0, i)).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), v = i < 0 ? '' : h0.slice(i + 1); // „#ściana” is „#sciana”: he types the word he sees on the tab (24 Dec)
   if (k === 'rzecz' && v) { rzeczZAdresu(String(hash).replace(/^#rzecz~/i, '')); return true; } // as it was written: its parts carry signs of their own
   if (k === 'notatka' && v) {
     if (!store.notes[v]) { nieMa(t('Tej notatki tu nie ma. Notatki są tylko na Twoich urządzeniach.'), inner); return false; }
@@ -25570,7 +25706,8 @@ function route(hash, inner) {
     const n = R[v] ? v : Object.keys(R).find(x => x.toLowerCase() === v.toLowerCase());
     if (!n) { nieMa(t('Nie znam projektu „{0}”.', v), inner); return false; }
     select(n, 'win');
-    if (!inner && !phone && !allIds().some(id => typeOf(L.wins[id]).follows && !L.wins[id].pin)) openWinOfType('karta', { free: true, w: 0.5, h: 0.8 });
+    if (!inner && phone) { const k0 = allIds().find(id => L.wins[id].type === 'karta' && !L.wins[id].pin); if (k0) phoneSwitch(k0); else openWinOfType('karta', {}); } // one window at a time: the project shows only when its card does
+    else if (!inner && !allIds().some(id => typeOf(L.wins[id]).follows && !L.wins[id].pin)) openWinOfType('karta', { free: true, w: 0.5, h: 0.8 });
     if (!inner) logEv(t('adres: {0}', '#' + h0));
     return true;
   }
@@ -26063,7 +26200,8 @@ document.addEventListener('click', e => {
   if (u.searchParams.get('tekst') === '1') return; // the plain text for agents is what was asked for
   const a = ADR.czytajLink(u.href, location.href);
   if (a) { e.preventDefault(); rzeczZAdresu(ADR.ogon(a)); return; }
-  if (/^\/jaskinia\/?$/.test(u.pathname) && u.hash.length > 1 && el.classList.contains('jk-a')) { e.preventDefault(); if (!route(u.hash)) jtoast(t('Tego linku nie umiem otworzyć: {0}', u.hash)); }
+  if (/^\/jaskinia\/?$/.test(u.pathname) && u.hash.length > 1 && (el.classList.contains('jk-a') || el.classList.contains('cz-otworz'))) { // „Otwórz” of a request too: when the address bar already named the project, the browser's own way did nothing
+    e.preventDefault(); if (!route(u.hash)) jtoast(t('Tego linku nie umiem otworzyć: {0}', u.hash)); }
 });
 document.head.append(h('style', { id: 'jk-a-styl', text: `
 .jk-a{color:var(--hand);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--hand) 45%,transparent);text-underline-offset:2px;overflow-wrap:anywhere}

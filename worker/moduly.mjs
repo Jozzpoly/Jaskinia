@@ -145,12 +145,20 @@ function zNazwami(tekst, sa, czysty) {
   for (const x of importy(tekst, czysty)) { const n = x.nazwa.startsWith('./') ? x.nazwa.slice(2) : ''; if (!n || !Object.hasOwn(sa, n)) continue; w += tekst.slice(o, x.od) + 'gra/' + n; o = x.do; }
   return o ? w + tekst.slice(o) : tekst;
 }
-const SKRYPT_MODULU = /(<script\b(?=[^>]*\btype\s*=\s*["']?module\b)[^>]*>)([\s\S]*?)(<\/script>)/gi;
+const SKRYPT_MODULU = /(<script\b(?=[^>]*\btype\s*=\s*["']?module\b)[^>]*>)([\s\S]*?)(<\/script>)/gi, DOBIEGL = '\n;window.__jkModuly.dobieglo++;'; // każdy skrypt strony mówi na końcu, że dobiegł: po tym START wie, czy gra wstała
 function stronaZNazwami(html, sa) {
-  return html.replace(SKRYPT_MODULU, (c, a, t, z) => {
-    const src = /\ssrc\s*=\s*["']?(?:\.\/|gra\/)?([\w-]+\.js)["']?/i.exec(a);
-    return src && Object.hasOwn(sa, src[1]) && !t.trim() ? `<script type="module">import 'gra/${src[1]}';${z}` : a + zNazwami(t, sa) + z;
+  let skryptow = 0;
+  const strona = html.replace(SKRYPT_MODULU, (c, a, t, z) => {
+    const src = /\ssrc\s*=\s*["']?(?:\.\/|gra\/)?([\w-]+\.js)["']?/i.exec(a), nasz = src && Object.hasOwn(sa, src[1]) && !t.trim(); if (/\ssrc\s*=/i.test(a) && !nasz) return c; skryptow++;
+    return nasz ? `<script type="module">import 'gra/${src[1]}';${DOBIEGL}${z}` : a + zNazwami(t, sa) + DOBIEGL + z;
   });
+  return { strona, skryptow };
+}
+// Miejsce, w którym nawiasy przestają się schodzić: { znak, wiersz } albo null. To nie parser, tylko najczęstsza literówka nazwana po imieniu.
+export function nawias(tekst, czysty = oczysc(tekst)) {
+  const PARA = { ')': '(', ']': '[', '}': '{' }, stos = [], gdzie = ([znak, i]) => ({ znak, wiersz: czysty.slice(0, i).split('\n').length });
+  for (let i = 0; i < czysty.length; i++) { const z = czysty[i]; if ('([{'.includes(z)) stos.push([z, i]); else if (PARA[z]) { const o = stos.pop(); if (!o || o[0] !== PARA[z]) return gdzie(o || [z, i]); } }
+  return stos.length ? gdzie(stos.at(-1)) : null;
 }
 
 // Co moduł z tej gry potrzebuje, a czego w niej nie ma: słowo dla autora, zanim zobaczy to w oknie.
@@ -178,24 +186,29 @@ export function brakujace(nazwa, tekst, sa) {
 // do niej nie pasować. Wyjątek w klatce kończy pętlę gry (requestAnimationFrame, także w three.js), zanim poprosi ona o następną, więc na czas próby prosi
 // o nią okno; gra, która prosiła na początku klatki, nie dostaje drugiej, bo szłaby dwa razy szybciej. Odmowa sieci i obietnica odrzucona poza nowymi
 // modułami winy na nie nie zrzucają. `proba` mówi grze, czy moduł zostaje: liczby, które dopisuje (p.dopisz), idą do sceny dopiero wtedy.
+// Świeżo otwarte okno nie ma do czego wrócić samo, a jedna literówka gasiłaby w nim całą grę każdemu, kto ją otworzy (Fable, 24 XII). Gdy więc gra nie wstaje
+// przez jeden moduł, START mówi o tym oknu, a ono bierze od domu tę samą grę z poprzednią treścią tego modułu (?bez=tempo.js:1).
 const START = String.raw`(function(M,I){var A={},P={},W=window;
 function adres(t,n){var u=URL.createObjectURL(new Blob([t+"\n//# sourceURL=gra/"+n],{type:"text/javascript"}));A[u]=n;return u}
 function posrednik(n,m){var N=JSON.stringify(n);return adres("import * as __m from "+JSON.stringify(adres(m.t,n))+";let "+m.e.map(function(x,i){return "__"+i+"=__m["+JSON.stringify(x)+"]"}).join(",")+";export{"+m.e.map(function(x,i){return "__"+i+" as "+x}).join(",")+"};window.__jkModuly.P["+N+"]={ns:__m,ustaw:function(n){"+m.e.map(function(x,i){return "__"+i+"=n["+JSON.stringify(x)+"]"}).join(";")+"}};",n)}
-W.__jkModuly={P:P,proba:null,skad:function(x){var s=String(x&&(x.error&&x.error.stack||x.stack)||""),m=/gra\/([\w-]+\.js):(\d+)/.exec(s);return m?m[1]+":"+m[2]:x&&A[x.filename]?A[x.filename]+(x.lineno?":"+x.lineno:""):""}};
+W.__jkModuly={P:P,proba:null,dobieglo:0,skad:function(x){var s=String(x&&(x.error&&x.error.stack||x.stack)||""),m=/gra\/([\w-]+\.js):(\d+)/.exec(s),p=x&&(A[x.filename]||(/^gra\/([\w-]+\.js)$/.exec(x.filename||"")||[])[1]);return m?m[1]+":"+m[2]:p?p+(x.lineno?":"+x.lineno:""):""}};
 for(var n in M)I["gra/"+n]=M[n].e?posrednik(n,M[n]):adres(M[n].t,n);
 var s=document.createElement("script");s.type="importmap";s.textContent=JSON.stringify({imports:I});document.currentScript.after(s);
 function mow(t,d){d.jaskinia=1;d.type=t;if(parent!==W)parent.postMessage(d,"*")}
-function powiedz(cala){var sa={};for(var n in M)sa[n]={z:M[n].z,zywy:!!M[n].e,e:M[n].e||0};mow("moduly",{sa:sa,strona:STRONA_Z,cala:cala===1})}
+function powiedz(cala){var sa={};for(var n in M)sa[n]={z:M[n].z,zywy:!!M[n].e,e:M[n].e||0};mow("moduly",{sa:sa,strona:STRONA_Z,cala:cala===1,bez:BEZ_Z})}
 function teSame(a,b){if(!a||!b||a.length!==b.length)return false;for(var i=0;i<a.length;i++)if(b.indexOf(a[i])<0)return false;return true}
 var kolej=Promise.resolve(),znane={},proba=null,nowi=[];
 function slad(x){var b=x&&(x.error||x.reason)||x;return W.__jkModuly.skad(x).split(":")[0]+"|"+String(b&&b.message||x&&x.message||b).slice(0,120)}
 function winny(e){var b=e.reason;if(e.type==="error")return !/^ResizeObserver loop/.test(e.message||"");return !/fetch|NetworkError|AbortError|TimeoutError/.test(String(b))&&nowi.some(function(n){return String(b&&b.stack||"").indexOf("gra/"+n)>=0})}
-function slysze(e){var s=slad(e);if(Object.hasOwn(znane,s))return;if(proba&&winny(e))proba(e);else if(Object.keys(znane).length<300)znane[s]=1}
+function slysze(e){var s=slad(e);if(Object.hasOwn(znane,s))return;if(proba&&winny(e))proba(e);else{if(Object.keys(znane).length<300)znane[s]=1;padla(e)}}
+var zyje=false,padlo=false,poczatek=Date.now();
+function padla(e){var g=W.__jkModuly.skad(e),n=g.split(":")[0];if(e.type!=="error"||zyje||padlo||!M[n]||Date.now()-poczatek>15000)return;padlo=true;
+setTimeout(function(){padlo=false;if(!zyje&&(W.__jkModuly.dobieglo<SKRYPTOW_Z||klatekZle))mow("moduly-padl",{nazwa:n,blad:(g+": "+(e.message||e.error)).slice(0,300)})},e.error instanceof SyntaxError?150:2500)}
 addEventListener("error",slysze);addEventListener("unhandledrejection",slysze);
-var raf=W.requestAnimationFrame.bind(W),prosby={};
+var raf=W.requestAnimationFrame.bind(W),prosby={},klatekZle=0;
 function ile(f){return proba?prosby[f]||0:0}
 W.requestAnimationFrame=function(f){if(typeof f!=="function")return raf(f);if(proba)prosby[f]=ile(f)+1;return raf(function(t){var bylo=ile(f),r;function dalej(){if(proba&&ile(f)===bylo)W.requestAnimationFrame(f)}
-try{r=f(t)}catch(b){dalej();throw b}if(proba&&r&&typeof r.then==="function")r.then(null,dalej)})};
+try{r=f(t)}catch(b){klatekZle++;dalej();throw b}zyje=true;if(proba&&r&&typeof r.then==="function")r.then(null,dalej)})};
 function powiedzGrze(l){W.dispatchEvent(new CustomEvent("jk-moduly",{detail:l}))}
 async function podmien(d){var n,nowe={},przed={},u={};
 for(n in d.nowe){var x=d.nowe[n];if(!M[n]||!M[n].e||!P[n]||!x||!x.e)throw new Error(n+": ten moduł wchodzi tylko z całą nową wersją");if(!teSame(M[n].e,x.e))throw new Error(n+": zmieniła się lista wystawianych nazw")}
@@ -218,10 +231,12 @@ export function doOkna(zapis, tekst, sa) {
   return { z: zapis, t: zNazwami(tekst, sa, czysty), e: zywyModul(tekst, czysty).nazwy || 0 };
 }
 // Strona z wklejonymi modułami i jedną mapą importu dla nich i dla bibliotek. `teksty`: { nazwa: { zapis, tekst } }, `biblioteki`: { nazwa: adres }.
-export function zModulami(html, teksty, biblioteki, strona) {
+// bez: nazwy modułów, które stoją tu w poprzedniej treści, bo najnowsza nie wstała
+export function zModulami(html, teksty, biblioteki, strona, bez = []) {
   const sa = Object.fromEntries(Object.keys(teksty).map((n) => [n, 1]));
   const M = Object.fromEntries(Object.entries(teksty).map(([n, x]) => [n, doOkna(x.zapis, x.tekst, sa)]));
-  return { html: stronaZNazwami(bezSpisu(html), sa), wstawka: `<script id="jaskinia-moduly-start">${START.replace('STRONA_Z', wSkrypcie(strona || ''))}(${wSkrypcie(M)},${wSkrypcie(biblioteki)});</script>` };
+  const s = stronaZNazwami(bezSpisu(html), sa);
+  return { html: s.strona, wstawka: `<script id="jaskinia-moduly-start">${START.replace('STRONA_Z', wSkrypcie(strona || '')).replace('BEZ_Z', wSkrypcie(bez)).replace('SKRYPTOW_Z', String(s.skryptow))}(${wSkrypcie(M)},${wSkrypcie(biblioteki)});</script>` };
 }
 
 // --- strona domu: czytanie i zmiana ------------------------------------------------------------------------------------------------
@@ -323,6 +338,7 @@ export async function zmienModuly(s, kto, c, { slad = null } = {}) {
     if (znakow > NAJWIEKSZA_GRA) return blad(413, `gra razem z modułami ma ${znakow} znaków, a może mieć ${NAJWIEKSZA_GRA}; modele i dźwięki trzymaj jako pliki domu (jk.plik)`);
     for (const n of sprawdz) {
       const t = n === STRONA ? strona : teksty.get(n) ?? s.tekstKodu(nowe[n]) ?? '', brak = brakujace(n, t, nowe);
+      const nw = teksty.has(n) && (n === STRONA ? [...t.matchAll(SKRYPT_MODULU)].map((m) => nawias(m[2])).find(Boolean) && { znak: '', wiersz: 0 } : nawias(t)); if (nw) uwagi.push(nw.wiersz ? `${n}: nawias ${nw.znak} z wiersza ${nw.wiersz} nie ma pary, więc ten moduł pewnie nie wstanie; okna zostaną przy poprzednim` : `${n}: w skrypcie strony nawiasy się nie schodzą, więc gra pewnie nie wstanie`);
       if (brak.length) uwagi.push(`${n} woła ${brak.join(', ')}, a gra tego nie ma: moduły stoją pod nazwą gra/<nazwa>.js, biblioteki domu wymienia /umowa-okna`);
       const czemu = n !== STRONA && teksty.has(n) ? zywyModul(t).czemu : null; if (czemu) uwagi.push(`${n} mówi, że jest żywy, ale ${czemu}. Do tego czasu wchodzi z całą nową wersją gry.`);
     }

@@ -19,7 +19,7 @@
       "rzecz": "cm1c681s4wtwefc94pkrqdp8c9",
       "plik": "edytor-mapy/guest.html",
       "od": "414fc35af7f4b6bbd1532f8e7ef5527a6653b83fdb2a8a3a3b1dad39ecc56a18",
-      "co": "mapa jest teraz sceną, na którą patrzy wiele okien: to samo widać na żywo w drugim oknie, na telefonie i w grze „Zejście na wyspę”, a kto na niej jest, ma na niej swoją postać.",
+      "co": "mapa może być większa, do 64 na 64 (guzik „Rozmiar”): to, co stoi, zostaje na swoim miejscu, a obok wstaje nowy ląd z górami, rzekami, domami i mostami; jedno cofnięcie wraca do poprzedniej.",
       "kto": "Opus Code",
       "format": "mapa-klockow/2",
       "czyta": [
@@ -32,7 +32,7 @@
       "rzecz": "861wvn5bsv6tbqmaddvk848sh6",
       "plik": "zejscie/guest.html",
       "od": "d23622577f775369afe22f3db14bfd69c4cf200cc111bc8f78fe980e99d85027",
-      "co": "mieszkańcy mogą chodzić i mówić cały wieczór, a historia dalej jest Twoja: ich chodzenie to jeden krok, a Ctrl+Z działa teraz także w samej grze.",
+      "co": "zaproszony gość chodzi po wyspie pod swoim imieniem, a nie jako „Gość”.",
       "kto": "Opus Code",
       "format": "mapa-klockow/2",
       "czyta": [

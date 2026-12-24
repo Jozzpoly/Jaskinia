@@ -1,4 +1,4 @@
-/* Jaskinia dla gości, szkic (24 XII 2026). Jedna mozaika na całe okno: działki jak na mapie Jaskini, a w działkach gry. */
+/* Jaskinia dla ludzi (24 XII 2026). Jedna mozaika na całe okno: działki jak na mapie Jaskini, a w działkach gry. */
 @font-face { font-family: 'Tytuly'; src: url('./kroje/tytuly.woff2') format('woff2'); font-weight: 850; font-stretch: 50% 150%; font-display: block; unicode-range: U+0020-007E, U+00A0-00FF, U+2010-203A; }
 @font-face { font-family: 'Tytuly'; src: url('./kroje/tytuly-pl.woff2') format('woff2'); font-weight: 850; font-stretch: 50% 150%; font-display: block; unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C; }
 @font-face { font-family: 'Tekst'; src: url('./kroje/tekst.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0020-007E, U+00A0-00FF, U+2010-203A, U+2190-2199; }
@@ -15,6 +15,10 @@ h1, h2, p { margin: 0; }
 .pas h1 { font: 850 15px/1 'Tytuly', system-ui, sans-serif; font-stretch: 108%; white-space: nowrap; }
 .pas p { font-size: 13px; line-height: 1.3; color: var(--tusz-2); white-space: nowrap; overflow: hidden; }
 @media (max-width: 460px) { .pas .dalej { display: none; } }
+.pas .moja { margin-left: auto; font-size: 13px; line-height: 1.3; color: var(--tusz-2); text-decoration: none; white-space: nowrap; } .pas .moja b { color: var(--reka); font-weight: 650; }
+@media (pointer: coarse) { .pas .moja { padding: 12px 4px; margin-block: -12px; } .pasek button, .pasek a { height: 40px; } }
+.pas .moja:hover b { text-decoration: underline; text-underline-offset: 3px; } .pas .moja:focus-visible { outline: 2px solid var(--reka); outline-offset: 3px; border-radius: 3px; }
+@media (max-width: 760px) { .pas:has(.moja) p { display: none; } }
 
 /* mozaika */
 .mozaika { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--szpara); }
@@ -22,7 +26,7 @@ h1, h2, p { margin: 0; }
 .gora { --r: 58; } .dol { --r: 42; }
 .dzialka { --m: 18px; scroll-margin-top: 80px; position: relative; display: block; overflow: hidden; isolation: isolate; min-width: 0; min-height: 0; flex: var(--d, 1) 1 0; border-radius: 5px; background: var(--dno, var(--plyta)); color: var(--tusz-d, #fff); text-decoration: none; outline: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
 .auto { --d: 61; --dno: #0b0b0e; --kadr: 9% 55%; --niebo: .38; } .wyspa { --d: 39; --dno: #1a2150; --kadr: 56% 40%; --niebo: .13; --brzeg: #1a2150; }
-.tysiac { --d: 28; --dno: #0d4a35; --kadr: 50% 55%; --brzeg: #0d4a35; --mgla: 34px; }
+.tysiac { --d: 28; --dno: #0d4a35; --kadr: 50% 100%; --brzeg: #0d4a35; --mgla: 34px; }
 .postac { --d: 22; --dno: #aebfc8; --tusz-d: #12202b; --kadr: 47% 75%; --niebo: .17; --brzeg: #afc0c9; }
 .planeta { --d: 24; --dno: #11142a; --kadr: 50% 50%; --brzeg: #11142a; }
 .glebiej { --d: 26; --dno: #0b0e18; }
@@ -34,7 +38,7 @@ h1, h2, p { margin: 0; }
 .napis { position: relative; z-index: 2; padding: calc(var(--m) * .8) var(--m) 0; }
 .tytul { font: 850 var(--pt, 34px)/.9 'Tytuly', system-ui, sans-serif; font-stretch: var(--sz, 100%); letter-spacing: -.012em; }
 .tytul span { display: block; width: max-content; white-space: nowrap; }
-.co { margin-top: 9px; max-width: 34ch; font-size: 14px; line-height: 1.38; text-wrap: pretty; opacity: .88; }
+.co { margin-top: 9px; max-width: 34ch; font-size: clamp(14px, 9px + .42vw, 18px); line-height: 1.38; text-wrap: pretty; opacity: .88; }
 .auto .co { max-width: 66ch; }
 
 /* znak gry: ten sam mały trójkąt, co w rogu działki na mapie; pod ręką rozwija się w słowo */

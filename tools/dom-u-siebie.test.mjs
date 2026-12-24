@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { postaw, graZFolderu } from './dom-u-siebie.mjs';
@@ -14,8 +15,11 @@ test('dom u siebie: gość czyta, właściciel wchodzi jednym adresem, zapisany 
     const strona = await pytaj('/jaskinia/');
     assert.equal(strona.status, 200);
     assert.match(strona.headers.get('content-type'), /text\/html/);
-    // adres główny i /start/ prowadzą do Jaskini tak samo jak pod żywym adresem (public/_redirects), a nie do starych stron
-    for (const a of ['/', '/start', '/start/']) { const o = await pytaj(a); assert.deepEqual([a, o.status, o.headers.get('location')], [a, 302, '/jaskinia/']); }
+    // adres główny to strona z grami dla ludzi, a /start/ prowadzi do Jaskini, tak samo jak pod żywym adresem (public/_redirects)
+    { const o = await pytaj('/'), t = await o.text(); assert.equal(o.status, 200); assert.match(t, /<h1>Jaskinia Jozza<\/h1>/); 
+      const w = (k) => k.sort().join(' '); assert.equal(w(t.match(/data-tu="([^"]+)"/)[1].split(' ')), w([...t.matchAll(/id="([a-z]+)" data-sposob="tu"/g)].map((m) => m[1])), 'nazwy gier w skrypcie wejścia to te same, co działki'); }
+    for (const a of ['/szkice/dla-gosci/', '/gry/']) { const o = await pytaj(a); assert.deepEqual([a, o.status, o.headers.get('location')], [a, 302, '/?gry']); }
+    for (const a of ['/start', '/start/']) { const o = await pytaj(a); assert.deepEqual([a, o.status, o.headers.get('location')], [a, 302, '/jaskinia/']); }
     assert.equal((await pytaj('/_redirects')).status, 404);
     const rola = async (cookie) => (await (await pytaj('/api/srodowisko/opis?czesci=czytasz_jako', { headers: cookie ? { cookie } : {} })).json()).czytasz_jako.rola;
     assert.equal(await rola(), 'zwiedzajacy');
@@ -45,6 +49,11 @@ test('dom u siebie: gość czyta, właściciel wchodzi jednym adresem, zapisany 
     const ws = new WebSocket(dom.adres.replace('http', 'ws') + '/api/srodowisko/zywe');
     await new Promise((ok, nie) => { ws.onerror = () => nie(new Error('kanał się nie otworzył')); ws.onopen = () => ws.send('ping'); ws.onmessage = (e) => { if (e.data === 'pong') ok(); }; });
     ws.close();
+    // dużą wiadomość przeglądarka dzieli na kilka ramek: „pi” i „ng” to dalej jeden ping
+    assert.equal(await new Promise((ok, nie) => {
+      const g = connect(Number(new URL(dom.adres).port), '127.0.0.1', () => g.write('GET /api/srodowisko/zywe HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n\r\n')); let t = '', poszlo = false;
+      g.on('error', nie); g.on('data', (d) => { t += d.toString('latin1'); if (!poszlo && t.includes('\r\n\r\n')) { poszlo = true; g.write(Buffer.from([0x01, 0x82, 0, 0, 0, 0, 0x70, 0x69])); g.write(Buffer.from([0x80, 0x82, 0, 0, 0, 0, 0x6e, 0x67])); } if (t.endsWith('pong')) { g.destroy(); ok(true); } }); setTimeout(() => { g.destroy(); ok(false); }, 3000);
+    }), true, 'wiadomość w kawałkach');
     await assert.rejects(fetch('https://example.com/'), /nie wychodzi do sieci/);
   } finally { await dom.zamknij(); }
   assert.equal(globalThis.fetch, siecPrzed, 'po zamknięciu sieć wraca do poprzedniego stanu');

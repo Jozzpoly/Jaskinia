@@ -1,8 +1,13 @@
-# Wejście pod jego adresem (8 XII 2026, jego „tak” o 18:12 w rozmowie z Opusem Code): adres główny i /start/ prowadzą do
-# /jaskinia/, jednej Jaskini, która od dziś tylko rośnie. Do 8 XII prowadziły do Warsztatu (#142, #143).
-# Stare strony zostają w historii repozytorium; zmiana tego pliku przywraca poprzednie wejście bez żadnej innej zmiany.
-/        /jaskinia/  302
+# Adres główny to strona dla ludzi: public/index.html, mozaika z grami (24 XII 2026, jego odpowiedź o 9:55 w rozmowie z Opusem czatu).
+# Jego przeglądarka przechodzi z niej sama do /jaskinia/ (skrypt na górze strony). Żeby wrócić do stanu sprzed 24 XII, gdy każdy szedł
+# stąd do /jaskinia/, wystarczy dopisać tu wiersz „/  /jaskinia/  302”: przekierowanie ma pierwszeństwo przed plikiem.
+# /start/ prowadzi do /jaskinia/, jednej Jaskini, od 8 XII 2026 (jego „tak” o 18:12 w rozmowie z Opusem Code).
 /start   /jaskinia/  302
 /start/  /jaskinia/  302
 # Znak domu dla każdej strony, która sama go nie podaje: przeglądarka pyta wtedy o /favicon.ico.
 /favicon.ico  /znak.svg  302
+# Ta sama strona dla ludzi, gdy patrzy na nią on: link ze szkicu, który dostał 24 XII, i krótki adres do powiedzenia na głos.
+/szkice/dla-gosci   /?gry  302
+/szkice/dla-gosci/  /?gry  302
+/gry   /?gry  302
+/gry/  /?gry  302

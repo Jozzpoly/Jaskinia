@@ -1,4 +1,4 @@
-// Jaskinia dla gości, szkic (Opus czatu, 24 XII 2026). Bez tego pliku strona też działa: działki są zwykłymi linkami.
+// Jaskinia dla ludzi (Opus czatu, 24 XII 2026), strona public/index.html. Bez tego pliku też działa: działki są zwykłymi linkami.
 // Trzy rzeczy: tytuł rozciąga się razem z działką, naraz rusza się jeden film, a wybrana działka rośnie do całego ekranu
 // i dopiero pod nią wstaje gra.
 
@@ -61,7 +61,7 @@ const mierz = (d) => { wielkosci.observe(d); wielkosci.observe(d.querySelector('
 const POSTOJ = 7000;
 let rusza = null, zegar = 0, wGrze = null;
 const widac = new Set(dzialki);
-const film = (d) => { const r = d.getBoundingClientRect(); return `./obrazy/${d.id}-${r.width < r.height * 0.86 ? 'p' : 'w'}.avif`; };
+const film = (d) => { const r = d.getBoundingClientRect(); return new URL(`./obrazy/${d.id}-${r.width < r.height * 0.86 ? 'p' : 'w'}.avif`, import.meta.url).href; };
 
 async function pusc(d) {
   if (rusza === d) return;
@@ -156,13 +156,13 @@ async function zamknij(odRazu = false) {
 }
 // Adres mówi, co jest otwarte: #auto da się wysłać, a „wstecz” zamyka grę, nie stronę.
 const zAdresu = () => dzialki.find((d) => d.dataset.sposob === 'tu' && '#' + d.id === location.hash) || null;
-function wroc() { if (history.state?.zMozaiki) history.back(); else { history.replaceState(null, '', location.pathname); zamknij(); } }
+function wroc() { if (history.state?.zMozaiki) history.back(); else { history.replaceState(null, '', location.pathname + location.search); zamknij(); } }
 addEventListener('popstate', () => { const d = zAdresu(); if (!d) zamknij(); else if (wGrze?.d !== d) otworz(d); });
 addEventListener('pageshow', (e) => { if (e.persisted) { zamknij(true); nastepna(); } });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && wGrze) wroc(); });
 
 async function wyslij(guzik) {
-  const adres = location.href, tytul = 'Jaskinia Jozza';
+  const adres = new URL('/' + location.hash, location.href).href, tytul = 'Jaskinia Jozza'; // zawsze adres dla ludzi, także gdy patrzy stąd on (/?gry)
   try {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: tytul, url: adres }); return; }
     await navigator.clipboard.writeText(adres);
@@ -177,6 +177,10 @@ for (const d of dzialki) d.addEventListener('click', (e) => {
   if (d.dataset.sposob === 'tu') history.pushState({ zMozaiki: true }, '', '#' + d.id);
   otworz(d);
 });
+
+// ---------- on sam ----------
+// Jego przeglądarka (ta sama próba co na górze strony) widzi, że to strona dla ludzi, i ma drogę do siebie. Ludzie tego nie mają.
+try { if (localStorage.getItem('jaskinia:dom')) document.querySelector('.pas').append(el('a', { class: 'moja', href: '/jaskinia/' }, 'Tak widzą to ludzie. ', el('b', {}, 'Wróć do siebie'))); } catch { /* bez pamięci: gość */ }
 
 // ---------- start ----------
 await Promise.all([document.fonts.load("850 40px 'Tytuly'", 'Wsiadaj'), document.fonts.load("850 40px 'Tytuly'", 'głębiej')]).catch(() => {});

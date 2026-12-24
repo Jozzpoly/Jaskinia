@@ -338,14 +338,18 @@ function renderCzeka(box, c) {
     const pp = m.podziel(CZ.prosby || [], czPozniej());
     const wiersz = (p, odl) => (p.prosba ? czekaProsba(m, p, c, odl) : czekaWiersz(m, p, c, odl));
     const odlWszystkie = [...pp.odlozone, ...odlozone];
+    // nothing waits: said once and large, in the middle, not as three small lines in the corner of an empty window (a fresh pair of eyes, 24 Dec 2026)
+    const spokoj = ja && hasMiejsce() && CZ.surowe !== null && !CZ.nieDoszlo.pros && !CZ.nieDoszlo.prop && !pp.teraz.length && !teraz.length;
     // replaceChildren writes a null as the text "null" (h() skips it, the DOM does not): the list is filtered first
     body.replaceChildren(...[
+      spokoj ? h('div', { class: 'cz-spokoj' }, icon('t_czeka', 40), h('b', { text: t('Nic na Ciebie nie czeka') }), h('p', { text: t('Gdy agent będzie czegoś od Ciebie potrzebował, stanie to tutaj, a w pasku u góry pojawi się liczba.') }),
+        h('button', { class: 'btn ghost', type: 'button', text: t('Wejścia agentów…'), title: t('kto ma klucz do domu, zgoda kodem'), onclick: () => c.openType('wejscia', { free: true }) })) : null,
       CZ.nieDoszlo.pros && hasMiejsce() ? h('p', { class: 'set-note cz-blad', text: CZ.prosby ? t('Prośb nie udało się teraz odświeżyć; widzisz je z poprzedniego odczytu.') : t('Prośb agentów nie udało się przeczytać z domu; spróbuję znów za chwilę.') }) : null,
       pp.teraz.length ? h('section', { class: 'cz-s' },
         h('h4', { text: ja ? t('Prośby do Ciebie') : t('Prośby do właściciela') }, h('span', { class: 'cz-n', text: String(pp.teraz.length) })),
         h('ul', { class: 'set-list cz-list' }, pp.teraz.map(p => czekaProsba(m, p, c, false))),
         !ja ? h('p', { class: 'set-note', text: t('Załatwia właściciel.') }) : null) : null,
-      h('section', { class: 'cz-s' },
+      spokoj ? null : h('section', { class: 'cz-s' },
         h('h4', { text: ja ? t('Na Twoje słowo') : t('Na słowo właściciela') }, teraz.length ? h('span', { class: 'cz-n', text: String(teraz.length) }) : null),
         !hasMiejsce() ? h('p', { class: 'set-note', text: t('Ta strona nie ma domu, z którym mogłaby rozmawiać (kopia z pliku).') })
           : CZ.surowe === null ? h('p', { class: 'set-note', text: CZ.nieDoszlo.prop ? t('Propozycji nie udało się przeczytać z domu; spróbuję znów za chwilę.') : t('Czytam z domu…') })
@@ -356,7 +360,7 @@ function renderCzeka(box, c) {
         h('details', { class: 'cz-odlozone', open: czOtwarte(c, 'odlozone'), ontoggle: e => czOtworz(c, 'odlozone', e.currentTarget.open) }, h('summary', { text: t('Odłożone przez Ciebie: {0} (nie liczą się w pasku)', odlWszystkie.length) }),
           h('ul', { class: 'set-list cz-list' }, odlWszystkie.map(p => wiersz(p, true))))) : null,
       ...czekaRozmowa(c),
-      h('p', { class: 'set-note cz-stopka', text: t('Agenci wchodzą do domu drzwiami dla agentów: {0} (opis i wtyczka MCP: {1}).', miejsceAddr('/wejscie-agenta/'), miejsceAddr('/llms.txt')) })].filter(Boolean));
+      ja ? null : h('p', { class: 'set-note cz-stopka', text: t('Agenci wchodzą do domu drzwiami dla agentów: {0} (opis i wtyczka MCP: {1}).', miejsceAddr('/wejscie-agenta/'), miejsceAddr('/llms.txt')) })].filter(Boolean)); // the addresses are for agents; his way to them is the window „Wejścia agentów”
   };
   CZ.rysuj.add(draw);
   c.onDispose(() => CZ.rysuj.delete(draw));

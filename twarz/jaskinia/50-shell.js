@@ -186,7 +186,7 @@ function buildChrome() {
   fsBtn = document.fullscreenEnabled ? ibtn('max', t('Cała Jaskinia na pełnym ekranie. Esc wraca.'), () => pelnyEkran(), 'jk-fs-b') : null;
   const uwBtn = h('button', { class: 'jk-uw-b', type: 'button', title: t('To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)'), 'aria-label': t('To mnie uwiera'), onclick: e => slowoTeraz(e.currentTarget) }, icon('flag', 15));
   bar = h('header', { class: 'jk-bar' }, gryEl, brand, snap, spaceBtn, tabsW,
-    h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, czekaGuzik(), wejsciaGuzik(), uwBtn, fsBtn, helpBtn)); // czekaGuzik: what waits for his word (55b-czeka.js)
+    h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, rozmowaGuzik(), czekaGuzik(), wejsciaGuzik(), uwBtn, fsBtn, helpBtn)); // rozmowaGuzik: what agents say to him (55i-do-ciebie.js); czekaGuzik: what waits for his word (55b-czeka.js)
   stage = h('main', { class: 'jk-stage', 'aria-label': t('Okna') });
   dropEl = h('div', { class: 'jk-drop', hidden: true }, h('span'));
   compassEl = h('div', { class: 'jk-compass', hidden: true }, ['top', 'left', 'center', 'right', 'bottom'].map(z => h('i', { 'data-z': z }, icon(z === 'center' ? 'swap' : 'chev', 14))));
@@ -292,8 +292,8 @@ function apply() {
   if (!W || !Hh) return;
   for (const rt of RT.values()) if (rt.ring) rt.ring.hidden = true; // place() shows the rings of the floats it places
   const was = phone;
-  phone = W < NARROW_STAGE;
-  root.classList.toggle('phone', phone);
+  phone = W < NARROW_STAGE || (innerHeight < LOW_STAGE && W < 1000 && matchMedia('(pointer: coarse)').matches);
+  root.classList.toggle('phone', phone); telObrot(phone && innerWidth > innerHeight);
   const ids = allIds();
   for (const id of ids) if (!RT.has(id)) makeWin(id);
   for (const [id, rt] of [...RT]) {
@@ -432,7 +432,9 @@ function drawDividers(divs) {
 let gryEl, zLinku = false, drzwiStart = Promise.resolve(false); // drzwiStart: the first answer of the door, whose browser this is
 const goscZLinku = () => zLinku && miejsceJa === false; // null: the door has not answered yet, and it may be Jozz himself
 const powrotNapis = () => (goscZLinku() ? t('Wejdź głębiej') : t('Wróć do układu'));
-const zGier = () => { try { const a = sessionStorage.getItem('jaskinia:z-gier') || ''; return miejsceJa === false && /^\/(?!\/)[\w./-]*$/.test(a) ? a : ''; } catch { return ''; } }; // a path of this very house, nothing else
+// the way back to the page he came from (a path of this very house, nothing else); a guest who came by a link to one game has not seen that page yet: for him it is the main address
+const zGierZnak = () => { if (miejsceJa !== false || !hasMiejsce()) return ''; try { const a = sessionStorage.getItem('jaskinia:z-gier') || ''; return /^\/(?!\/)[\w./-]*$/.test(a) ? a : ''; } catch { return ''; } };
+const zGier = () => zGierZnak() || (miejsceJa === false && hasMiejsce() ? '/' : '');
 // a link to one game: for him it takes the whole field, not a window in the middle of a cockpit he has never seen
 function goscNaCalePole() {
   if (zLinku) drzwiStart.then(() => {
@@ -451,7 +453,8 @@ function przyszedlZLinku(v) {
 }
 const pasekZapisz = () => { try { sessionStorage.setItem(KEY_PASEK, kluczAdresu(location.pathname.startsWith('/rzecz/') ? location.pathname : readHash(location.hash))); } catch { /* as above */ } };
 function wszedlGlebiej() { if (!zLinku) return; zLinku = false; try { sessionStorage.removeItem(KEY_ZL); } catch { /* nothing was kept */ } for (const x of allIds()) updateHead(x); if (miejsceJa === false) firstHint(); }
-function drogaDoGier() { const a = zGier(); gryEl.hidden = !a; if (a) gryEl.href = a; root.classList.toggle('z-gier', !!a); }
+function drogaDoGier() { const a = phone ? zGierZnak() : zGier(); // a phone's bar has room for it only when he came that way; elsewhere it stands above the game
+  gryEl.hidden = !a; if (a) gryEl.href = a; root.classList.toggle('z-gier', !!a); }
 /* ---------- a window ---------- */
 function makeWin(id) {
   const el = h('section', { class: 'win', 'data-id': id });
@@ -661,9 +664,9 @@ function zmiescGlowe(ctx) {
 /* On a phone the head says whole words too (24 Dec 2026: „Commity dzień p…”, „Stan według re…”, „wsz…”, a sliver of a letter in the project's chip). The first of
    these that goes in whole: the window's name a little narrower, the chips saying less (the project's keeps its sign, the filter its period; the bar above names the
    project), the name narrower still, no pin; only a name that does not go in at its narrowest is cut */
-const GLOWA_TEL = ['', 'w88', 'krotko', 'krotko w88', 'krotko w76', 'krotko w76 bezpin', 'krotko w62 bezpin sam'];
+const GLOWA_TEL = ['', 'w88', 'bezmax', 'bezmax w88', 'krotko bezmax', 'krotko w88 bezmax', 'krotko w76 bezmax', 'krotko w76 bezpin bezmax', 'krotko w62 bezpin sam bezmax']; // the game's own ⛶ goes first: the menu and the phone turned on its side do the same
 function zmiescTel(head, ctx) {
-  const ustaw = zb => { for (const k of ['w88', 'w76', 'w62', 'krotko', 'bezpin', 'sam']) head.classList.toggle('tel-' + k, zb.split(' ').includes(k)); };
+  const ustaw = zb => { for (const k of ['w88', 'w76', 'w62', 'krotko', 'bezpin', 'sam', 'bezmax']) head.classList.toggle('tel-' + k, zb.split(' ').includes(k)); };
   const ciasno = () => [ctx, ...ctx.children].some(e => e.scrollWidth > e.clientWidth + 1) || [...head.querySelectorAll('.wtype .tn, .wctx b, .wctx span')].some(e => e.offsetParent && !e.children.length && ucietyNapis(e));
   for (const zb of GLOWA_TEL) { ustaw(zb); if (!ciasno()) return; }
 }
@@ -688,6 +691,10 @@ function updateHead(id) {
   }
   if (T.ctx && rt.body.clientWidth) kids.push(...[].concat(T.ctx(ctxFor(id, innerSize(rt, w), null))));
   if (czyjBok(id)) { rt.el.classList.toggle('focused', L.focus === id); rt.el.classList.toggle('fill', !!T.fill); rt.el.classList.remove('zoomed'); rt.el.setAttribute('aria-label', t('Panel przy oknie: {0}', winTitle(czyjBok(id)))); bokGlowa(id); return; }
+  const narz = w.type === 'przyrzad' || T.group === 'tworz' && w.type !== 'warsztat';
+  if (narz && space.preset === 'tworzenie' && TYPES.warsztat && !w.st?.oglad && !czyjBok(id) && !allIds().some(x => L.wins[x].type === 'warsztat'))
+    kids.unshift(h('button', { class: 'jk-tb do-warsztatu', type: 'button', title: t('Wróć do Warsztatu: wszystkie prace i narzędzia'), 'aria-label': t('Wróć do Warsztatu: wszystkie prace i narzędzia'), onclick: () => doWarsztatu(id) }, icon('arrowL', 14), h('span', { text: t('Warsztat') }))); // a tool takes the place of the shelves, so the way back to them stands on it (24 Dec)
+  rt.el.classList.toggle('do-grania', w.type === 'gra' || narz);
   fill(rt.ctx, kids); zmiescGlowe(rt.ctx);
   rt.zv.textContent = Math.round((T.noZoom ? 1 : w.z) * 100) + '%';
   rt.zv.disabled = !!T.noZoom;
@@ -976,12 +983,20 @@ function toggleMax(id) {
    „Nowa karta”, out of Jaskinia. Here the window takes the whole screen: the bars and its own strips go, a small button
    and Back bring them back; where the browser allows it (Android), the page goes full screen too and the address bar
    hides. Not saved: a reload comes back to the layout. */
-let pelnyTel = null, pelnyX = null, pasLinku = null;
+let pelnyTel = null, pelnyX = null, pasLinku = null, telLezy = null, zObrotu = false;
+/* turned on its side with a game in hand, the phone gives the game the whole screen, and back upright its place among the windows: as any film does */
+function telObrot(lezy) {
+  if (telLezy === lezy) return; const pierwszy = telLezy === null; telLezy = lezy; if (pierwszy && !lezy) return;
+  queueMicrotask(() => {
+    const id = phone ? phoneCurrent() : null, w = id && L.wins[id];
+    if (lezy && !pelnyTel && w && (w.type === 'gra' || narzedzieOkna(w))) { pelnyTelefon(id, true); zObrotu = true; } else if (!lezy && zObrotu) { zObrotu = false; if (pelnyTel) pelnyTelefon(null); }
+  });
+}
 /* a friend from a link, on a phone: the game and one strip above it, instead of three bars of a cockpit he has never seen (a blind hand, 24 Dec) */
 function pasZLinku(id) {
   const w = L.wins[id], r = w.type === 'gra' ? R[w.pin || store.sel] : null, a = zGier();
   return h('div', { class: 'tel-pas' }, a ? h('a', { class: 'jk-gry', href: a }, icon('arrowL', 14), h('span', { text: t('Wszystkie gry') })) : h('b', { text: r ? r.short : winTitle(id) }),
-    h('button', { class: 'btn mini', type: 'button', onclick: () => pelnyTelefon(null) }, t('Wejdź głębiej')));
+    h('span', { class: 'tel-pas-p' }, h('button', { class: 'btn mini', type: 'button', onclick: () => kopiujLinkOkna(id) }, t('Wyślij')), h('button', { class: 'btn mini', type: 'button', onclick: () => pelnyTelefon(null) }, t('Wejdź głębiej'))));
 }
 function pelnyTelefon(id, wl) {
   const on = !!id && (wl ?? pelnyTel !== id), prev = pelnyTel;
@@ -993,7 +1008,7 @@ function pelnyTelefon(id, wl) {
   if (on) {
     if (L.focus !== id) phoneSwitch(id);
     RT.get(id)?.el.classList.add('pelny-tel');
-    guardBack(); // Back leaves the whole screen first, not Jaskinia (M2)
+    if (!zl) guardBack(); // Back leaves the whole screen first, not Jaskinia (M2); a friend with a link has no cockpit behind the game, his Back goes where he came from (a blind hand, 24 Dec: it took him into the cockpit first)
     if (!pelnyX) pelnyX = h('button', { class: 'tel-pelny-x', type: 'button', title: t('Wróć do układu'), 'aria-label': t('Wróć do układu'), onclick: () => pelnyTelefon(null) }, icon('restore', 15));
     if (zl) root.append(pasLinku = pasZLinku(id)); else root.append(pelnyX);
     try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch { /* no full screen here: the bars are gone anyway */ }
@@ -2195,7 +2210,11 @@ function renderDock() {
       b.addEventListener('contextmenu', e => { e.preventDefault(); winMenu(id, b); });
       return b;
     })),
-    h('button', { class: 'dk-add', type: 'button', title: t('Dodaj okno'), 'aria-label': t('Dodaj okno'), onclick: e => openMenu(e.currentTarget, [{ head: t('Nowe okno pokaże…') }, ...typeItems(null, k => { const nid = split(phoneCurrent(), 'bottom', k); if (nid) rememberType(k); })], null, 'types') }, icon('plus', 18)));
+    h('button', { class: 'dk-add', type: 'button', title: t('Dodaj okno'), 'aria-label': t('Dodaj okno'), onclick: e => {
+      const nowe = k => { const nid = split(phoneCurrent(), 'bottom', k); if (nid) rememberType(k); }, rozmowne = ['rozmowa', 'czeka'].filter(k => TYPES[k]).map(k => ({ label: t(TYPES[k].name), desc: t(TYPES[k].desc), icon: TYPES[k].glyph, dubel: true, act: () => nowe(k) }));
+      // the sheet is some 2500 px long: a word finds a window, and the two he comes with the phone for stand first (a blind hand, 24 Dec)
+      openMenu(e.currentTarget, [{ head: t('Nowe okno pokaże…') }, ...rozmowne, ...typeItems(null, nowe)], null, 'types', { szukaj: t('Napisz, czego szukasz…') });
+    } }, icon('plus', 18)));
   requestAnimationFrame(() => {
     // a name that two lines cannot hold widens its own tab (up to the tab's limit) rather than lose its end; the row scrolls
     for (const s of dockEl.querySelectorAll('.dk-i span')) {
@@ -2262,8 +2281,10 @@ function mainMenu(anchor) {
     { label: t('Ustawienia'), desc: t('wygląd, motywy, język, zachowanie'), icon: 'gear', hint: 'Ctrl+,', act: () => openSettings('wyglad') },
     // the whole of Jaskinia on the whole screen and back, as one window is with ⛶ (the owner's R3, 8 Dec 00:20: „mam miec
     // mozliwosc tak zrobic a pozniej to odsunąć”); the browser's own F11 does the same
-    document.fullscreenEnabled ? { label: document.fullscreenElement ? t('Wyjdź z pełnego ekranu') : t('Cała Jaskinia na pełnym ekranie'), icon: document.fullscreenElement ? 'restore' : 'max', hint: 'F11',
+    document.fullscreenEnabled ? { label: document.fullscreenElement ? t('Wyjdź z pełnego ekranu') : t('Cała Jaskinia na pełnym ekranie'), icon: document.fullscreenElement ? 'restore' : 'max', hint: document.fullscreenElement ? 'Esc' : null,
       act: () => pelnyEkran() } : null,
+    // the main address belongs to people since 24 Dec 2026 and takes him straight here, so the way to see it as they do stands in his menu
+    hasMiejsce() ? { label: t('Strona z grami dla ludzi'), desc: t('to widzi znajomy pod głównym adresem'), icon: 'ext', act: () => { window.open('/?gry', '_blank', 'noopener'); } } : null,
     { sep: true },
     { label: t('Zapisz ten układ'), desc: t('zapamiętaj „{0}” w obecnym kształcie', spaceName(space)), icon: 'save', hint: 'Ctrl+S', act: () => saveCurrent() },
     { label: t('Zapisane układy i kopie…'), icon: 'archive', act: () => openSettings('uklady') },
@@ -2293,8 +2314,9 @@ function snapInfo(anchor) {
     sp ? h('p', null, t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0} ({1}).', sp.when, sp.ago) + ' ' + kanalZdanie())
       : h('p', null, kanalZdanie()),
     // what the house counts itself and what still comes from the old Jaskinia's file, field by field (nothing drops silently)
-    zDomu.length ? h('p', null, t('Dom liczy sam: {0}.', zDomu.join(', '))) : null,
-    zPliku.length && f ? h('p', null, t('Jeszcze z pliku faktów starej Jaskini, z {0} ({1}): {2}. Dom przejmuje je po kolei; dopóki tu są, mają wiek tego pliku.', f.when, f.ago, zPliku.join(', '))) : null,
+    zDomu.length || (zPliku.length && f) ? h('details', { class: 'hb-szcz' }, h('summary', { text: t('Co dokładnie skąd') }),
+      zDomu.length ? h('p', null, t('Dom liczy sam: {0}.', zDomu.join(', '))) : null,
+      zPliku.length && f ? h('p', null, t('Jeszcze z pliku faktów starej Jaskini, z {0} ({1}): {2}. Dom przejmuje je po kolei; dopóki tu są, mają wiek tego pliku.', f.when, f.ago, zPliku.join(', '))) : null) : null,
     !domowe && f ? h('p', null, t('Dane pochodzą z pliku faktów, który automat liczy z pełnych klonów repozytoriów co kilka godzin: commity, dni i godziny pracy, gałęzie, PR, notatka stanu, README i wiedza. Plik z {0} ({1}). Pokrycie: {2} z {3} repo.', f.when, f.ago, C.collected, C.expected)) : null,
     domowe && C ? h('p', null, t('Pokrycie: {0} z {1} repo.', C.collected, C.expected)) : null,
     // the Miejsce part may come from this browser's memory (ladowanie.mjs) when the Miejsce did not answer: say so
@@ -2870,7 +2892,10 @@ function bindKeys() {
     if (e.key === 'Escape') {
       if (drag) { e.preventDefault(); drag.cancel(); return; }
       if (openPop) return;
-      if (L.max && !typing) { e.preventDefault(); toggleMax(L.max); }
+      if (L.max && !typing) { e.preventDefault(); toggleMax(L.max); return; }
+      // the settings he called over his work go away as any such window does (24 Dec 2026); docked in the layout they are a window like the others and stay
+      const u = L.focus && L.wins[L.focus]?.type === 'ustawienia' && L.floats.some(f => f.id === L.focus) ? L.focus : null;
+      if (u && !typing) { e.preventDefault(); ustawieniaSkrot = null; commit(t('zamknięcie okna {0}', tname(u)), () => (closeWin(L, u) ? undefined : false)); }
       return;
     }
     if (mod && (e.code === 'Space' || e.key === ' ')) {
@@ -2946,7 +2971,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  drzwiStart = askDoor(); drzwiStart.then(ja => { czekaStart(); wejsciaStart(); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  drzwiStart = askDoor(); drzwiStart.then(ja => { czekaStart(); wejsciaStart(); doCiebieStart(); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   /* a drag that starts on what cannot be selected (a plot of the map, a card, a window's bar) selects nothing in the window it passes over either: the browser would mark
      the neighbour's text from there (a blind hand, 24 Dec, from the map over the Kataster) */
   stage.addEventListener('pointerdown', e => {
