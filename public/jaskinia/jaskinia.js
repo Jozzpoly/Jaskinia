@@ -14022,7 +14022,7 @@ function jtoast(msg, action, ms) {
   // it waits while his hand is on it, and goes as soon as he goes on: a word about the last move must not lie over the next one. A click in a game does not
   // come here as a click, only as the focus leaving the page
   const od = Date.now(); let z = 0; const zejdz = za => { clearTimeout(z); z = setTimeout(koniec, za); };
-  const dalej = e => { if (!el.isConnected) koniec(); else if (Date.now() - od > 1200 && !el.contains(e.target)) zejdz(500); };
+  const dalej = e => { if (!el.isConnected) koniec(); else if (Date.now() - od > 1200 && !(e.target instanceof Node && el.contains(e.target))) zejdz(500); }; // blur comes from the window, which is no Node: contains() threw there and the word stayed over the game until its own end (Fable, 24 Dec 2026)
   const koniec = () => { clearTimeout(z); el.remove(); removeEventListener('pointerdown', dalej, true); removeEventListener('blur', dalej); };
   el.addEventListener('pointerenter', () => clearTimeout(z)); el.addEventListener('pointerleave', () => zejdz(1500));
   addEventListener('pointerdown', dalej, true); addEventListener('blur', dalej); zejdz(ms || (action ? 7000 : 2800)); jtoastMiejsce(el); return el;
