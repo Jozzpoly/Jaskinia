@@ -108,8 +108,9 @@ export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = tru
   // trwale: do której wersji dom ma już wszystko w bazie; moje późniejsze ruchy trzymam na wypadek, gdyby je stracił
   function zDomu(r) {
     if (r.w <= w) return { delta: [] };
-    if (r.w !== w + 1) return { luka: true };
-    const o = wykonaj(pd, r, tu), moj = !!lot && (r.moj !== undefined ? r.moj === lot.n : r.k === k && r.n === lot.n); w = r.w;
+    if (r.w !== w + 1) return { luka: true }; const moj = !!lot && (r.moj !== undefined ? r.moj === lot.n : r.k === k && r.n === lot.n);
+    // w wiadomości z domu `kiedy` to lista części, a godzina kroku jedzie w krokT. Do 24 XII lista wchodziła krokowi za godzinę, więc Ctrl+Z nie wiedział, co było ostatnie: krok w pracy czy ruch okna
+    const o = wykonaj(pd, Array.isArray(r.kiedy) ? { ...r, kiedy: r.krokT || (moj ? lot.kiedy : r.czas) || 0 } : r, tu); w = r.w;
     if (moj) potw.push({ ...lot, w }); if (r.trwale) zapisane(r.trwale);
     const czysto = moj && !obce && kolejka.length; if (moj) lot = null; else obce = true;
     return { delta: czysto ? [] : przebuduj(), krok: o && o.krok, kto: tu(r.kto), moj }; // czysto: wszedł tak, jak go wysłałem, a za nim idą już następne
