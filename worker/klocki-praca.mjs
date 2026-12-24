@@ -139,6 +139,11 @@ export function klientPracy(S) {
     P.tu = function (x) { moje = x; if (!zegarT && P.klucz) { zegarT = setTimeout(function () { zegarT = 0; if (moje !== undefined) { var m = moje; moje = undefined; P.tu(m); } }, 50); var m = moje; moje = undefined; jk.mow('praca', { co: 'gdzie', klucz: P.klucz, gdzie: m }); } };
     P.naObecnych = function (f) { nasl.push(f); pyt('obecni').then(function (l) { P.obecni = l || []; obecni(); }, function () {}); return P; };
     P._obecni = function (d) { if (d.klucz !== P.klucz) return; P.obecni = P.obecni.filter(function (q) { return q.o !== d.kto; }); if (d.gdzie) P.obecni.push(d.gdzie); obecni(); };
+    // Tylko dla panelu, który patrzy na cudze prace („Pod ręką”): ta druga, porównywana (P.obok: { nazwa, stan } albo null), wartości na los i cztery wersje obok
+    var obokN = []; P.obok = null; P.naObok = function (f) { obokN.push(f); pyt('obok').catch(function () {}); return P; };
+    P._obok = function (d) { P.obok = d.obok || null; obokN.slice().forEach(function (f) { try { f(P.obok); } catch (x) { blad(x); } }); };
+    P.wObok = function (s) { var z = P.obok ? S.znajdz(P.obok.stan, S.adres(P.stan, s)) : null; return z ? z.wartosc : undefined; };
+    P.losuj = function (d) { return pyt('losuj', d); }; P.warianty = function (d) { return pyt('warianty', d); };
     P.adres = function (s) { return S.adres(P.stan, s); };
     P.znajdz = function (a) { return S.znajdz(P.stan, a); };
     P.polacz = function (od, adres) { return pyt('polacz', { od: od, adres: adres }); };
@@ -156,7 +161,7 @@ export function klientPracy(S) {
     try { JSON.stringify(o.poczatek === undefined ? null : o.poczatek, sprawdz); } catch (e) { blad('jk.praca, poczatek: ' + e.message); return Promise.reject(e); }
     return pyt('otworz', { v: 1, ktora: o.ktora || null, nazwa: o.nazwa, poczatek: o.poczatek, opis: o.opis, format: o.format, czyta: o.czyta }).then(function (d) { if (d.widok) P.widok = Object.assign({}, P.widok, d.widok); wez(d); mow({ start: true }); setTimeout(function () { witaj(o); }, 600); return P; });
   };
-  [['praca-zmiana', '_zmiana'], ['praca-inna', '_inna'], ['praca-calosc', '_calosc'], ['praca-obecni', '_obecni'], ['praca-kiedy', '_kiedy']].forEach(function (x) { jk.na(x[0], function (d) { prace.forEach(function (p) { p[x[1]](d); }); }); });
+  [['praca-zmiana', '_zmiana'], ['praca-inna', '_inna'], ['praca-calosc', '_calosc'], ['praca-obecni', '_obecni'], ['praca-kiedy', '_kiedy'], ['praca-obok', '_obok']].forEach(function (x) { jk.na(x[0], function (d) { prace.forEach(function (p) { p[x[1]](d); }); }); });
 }
 
 // __name dokłada pakowacz Workera do nazwanych funkcji; w ramce narzędzia go nie ma
