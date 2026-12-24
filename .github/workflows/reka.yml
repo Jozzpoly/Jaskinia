@@ -1,0 +1,42 @@
+# Próby ręki puszcza maszyna, nie tylko ich autor (24 XII 2026, Opus czatu). Powód: o 2:31 weszła zmiana, po której komunikat „Twój układ leży w kopiach”
+# znikał, zanim ktoś go przeczytał; próba, która to widzi, leżała w repozytorium, a w `ci.yml` są same testy bez przeglądarki. Zeszło pięć godzin.
+#
+# Dom stoi na maszynie GitHuba (tools/dom-u-siebie.mjs) i o nic nie pyta domu Jozza. Kto dostał NIE, próbuje drugi raz na nowym domu; wypis mówi, która próba
+# przeszła dopiero za drugim razem. Zrzuty i pełne wypisy z czerwonego przebiegu leżą przy nim 5 dni (Artifacts).
+# U siebie to samo: node proby/reka/wszystkie.mjs [nazwy prób].
+name: reka
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ["twarz/**", "public/**", "worker/**", "proby/reka/**", "tools/dom-u-siebie.mjs", "tools/twarz-zbuduj.mjs", ".github/workflows/reka.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reka-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  reka:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        czesc: [1, 2, 3, 4, 5, 6]
+    env:
+      NODE_PATH: ${{ github.workspace }}/../pw/node_modules
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # przeglądarka osobno, poza repozytorium: Jaskinia sama Playwrighta nie potrzebuje (sharp: dwie próby patrzą na barwy zrzutu)
+      - run: mkdir -p ../pw && npm install --prefix ../pw --no-audit --no-fund playwright@1.63.0 sharp@0.35.4 && ../pw/node_modules/.bin/playwright install --with-deps chromium
+      - run: node proby/reka/wszystkie.mjs --czesc ${{ matrix.czesc }}/6 --zrzuty "$RUNNER_TEMP/zrzuty"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: zrzuty-${{ matrix.czesc }}
+          path: ${{ runner.temp }}/zrzuty
+          retention-days: 5
