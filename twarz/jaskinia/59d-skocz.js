@@ -6,7 +6,7 @@
 const SK_ILE = 60; // of one kind: the list stays a list
 function skoczPozycje() {
   const l = [], zw = { miejsce: [], wersja: null }, dodaj = (glowa, ile) => { if (ile.length) l.push({ head: glowa }, ...ile.slice(0, SK_ILE)); };
-  const otw = (rodzaj, r) => () => Promise.resolve(RZECZ_OTWIERA[rodzaj](r, { id: r.id, ...zw })).then(id => id || (r.id && oknoRzeczy({ id: r.id, ...zw }))).catch(err => console.error(err));
+  const otw = (rodzaj, r) => () => rzeczOtworz(rodzaj, r, { id: r.id, ...zw }).then(id => id || (r.id && oknoRzeczy({ id: r.id, ...zw }))).catch(err => console.error(err));
   dodaj(t('Zakładki'), store.spaces.filter(s => s.id !== store.cur).map(s => ({ label: spaceName(s), desc: t('zakładka'), icon: PRESET_ICON[s.preset] || 't_karta', act: () => setSpace(s.id) })));
   const poCzasie = [...REPOS].sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)), rodz = Object.fromEntries((D.families || []).map(f => [f.id, f.name]));
   dodaj(t('Gry'), poCzasie.filter(B.doGrania).map(r => ({ label: r.short || r.name, desc: t('zagraj'), icon: 'play', co: { r: 'gra', repo: r.name }, act: () => B.playA(r, {}, r.short).click() })));
