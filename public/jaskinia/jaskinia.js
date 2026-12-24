@@ -7507,6 +7507,9 @@ const EN = {
   'Otwórz tę rozmowę w dużym oknie': 'Open this conversation in a large window',
   'duże okno': 'large window',
   'Schowaj czat': 'Hide the chat',
+  'Czat nad obrazem tego okna': 'Chat over the picture of this window',
+  'nowe commity od {0}': 'new commits from {0}',
+  'Dom zużył to, co wolno mu dziś zapisać przy sprawdzaniu GitHuba, i wraca do tego o {0}. Światy, rozmowy i zapisy działają jak zwykle; później przyjdą tylko nowe commity i wydania gier.': 'The house has used up what it may write today while checking GitHub and returns to it at {0}. Worlds, conversations and saves work as usual; only new commits and game releases will come later.',
   'Czat pod tym oknem': 'Chat under this window',
   'czat schowany: {0}': 'chat hidden: {0}',
   'czat pod oknem {0}': 'chat under the window {0}',
@@ -7532,6 +7535,7 @@ const EN = {
   'Przyszły nowe dane: „{0}” ma teraz mniejszy kafel (miara {1}).': 'New data came: “{0}” has a smaller tile now (measure {1}).',
   'K: najedź kursorem na Przestrzeń, którą przełączyć (na stronie są {0}).': 'K: point at the Space you want to switch ({0} are on the page).',
   'potem ciągnięcie niesie je razem, a prawy klik na jednej daje słowo przy wszystkich': 'then dragging carries them together, and a right click on one gives a word at all of them',
+  'Wszystkie wielkości z miary': 'All sizes from the measure', 'większe znowu znaczy ważniejsze; kafle zostają przy swoich sąsiadach, Ctrl+Z oddaje': 'bigger means more important again; tiles stay beside their neighbours, Ctrl+Z gives it back', 'wielkości z miary': 'sizes from the measure',
   'Mozaika od nowa z moich miejsc': 'Mosaic anew from my places', 'kafle ułożą się tak, jak leżą karty w stanie stałym; Ctrl+Z oddaje mozaikę': 'tiles follow where the cards lie in the solid state; Ctrl+Z gives the mosaic back',
   'Otwieraj Jaskinię na zakładce „Start”': 'Open Jaskinia on the “Start” tab', 'Jaskinia otwiera się na „Start” (kliknij: tam, gdzie ją zostawię)': 'Jaskinia opens on “Start” (click: where I leave it)',
   'po wejściu na stronę od razu ta zakładka, nie ostatnio oglądana': 'right after opening the page, this tab, not the last one seen',
@@ -12050,6 +12054,17 @@ function kanalZdanie() {
     : kanalStan ? t('Połączenie na żywo z domem jest teraz zerwane; strona próbuje je odnowić, a do tego czasu nowe dane pokaże odświeżenie.')
     : t('Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.');
 }
+/* why the house has been silent about GitHub: it may have used up what it may write in one day on looking there, and looks again after midnight UTC. Then
+   it is a pause with an hour, not a fault (the recording of 23 Dec: an amber „dom dawno nie potwierdził danych” over his whole evening) */
+const PRZERWA = { t: 0, do: 0 };
+function snapPrzerwa() {
+  if (Date.now() - PRZERWA.t > 15 * 60e3) {
+    PRZERWA.t = Date.now(); fetch('/api/srodowisko/opis?czesci=budzet').then(o => (o.ok ? o.json() : null)).then(d => {
+      const b = d && d.budzet, byla = PRZERWA.do; PRZERWA.do = b && b.automat_czeka ? Date.parse(b.dzien + 'T00:00:00Z') + 864e5 || 0 : 0; if (byla !== PRZERWA.do) renderSnap();
+    }).catch(() => {});
+  }
+  return PRZERWA.do > Date.now() ? new Date(PRZERWA.do).toLocaleTimeString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { hour: 'numeric', minute: '2-digit' }) : null;
+}
 function renderSnap() {
   const el = bar && bar.querySelector('.jk-snap');
   if (!el) return;
@@ -12061,12 +12076,13 @@ function renderSnap() {
     const wiek = (Date.now() - spr) / 864e5;
     // a dot and how long ago: words and amber only when something is wrong (the list of 16 Dec, position 9: an amber sentence stood
     // there every day). The house confirms every 2 minutes: 20 minutes without a confirmation is news, a day means it stands
-    const stare = wiek > 20 / 1440;
+    const stare = wiek > 20 / 1440, dalej = stare && kanalStan !== 'zerwany' ? snapPrzerwa() : null;
     fill(el, h('i', { class: 'snap-k' + (kanalStan === 'na-zywo' ? ' zywe' : ''), 'aria-hidden': 'true' }), h('b', { text: agoShort(spr) }),
-      stare ? h('small', { text: kanalStan === 'zerwany' ? t('bez połączenia z domem') : t('dom dawno nie potwierdził danych') }) : null);
-    el.classList.toggle('stale', stare);
+      stare ? h('small', { text: kanalStan === 'zerwany' ? t('bez połączenia z domem') : dalej ? t('nowe commity od {0}', dalej) : t('dom dawno nie potwierdził danych') }) : null);
+    el.classList.toggle('stale', stare && !dalej);
     el.classList.toggle('old', wiek > 1);
-    el.title = skad + '. ' + t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0}.', dshort(new Date(spr)))
+    el.title = skad + '. ' + (dalej ? t('Dom zużył to, co wolno mu dziś zapisać przy sprawdzaniu GitHuba, i wraca do tego o {0}. Światy, rozmowy i zapisy działają jak zwykle; później przyjdą tylko nowe commity i wydania gier.', dalej)
+      : t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0}.', dshort(new Date(spr))))
       + ' ' + kanalZdanie() + (polaZPliku().length ? ' ' + t('Część pól jest jeszcze z pliku starej Jaskini: lista w „O danych”.') : '');
     return;
   }
@@ -13974,8 +13990,21 @@ function jtoast(msg, action, ms) {
   toastBox.append(el);
   // one voice at a time: a new word replaces the one before (the bar's Undo and Ctrl+Z keep every step)
   while (toastBox.children.length > 1) toastBox.firstChild.remove();
-  setTimeout(() => el.remove(), ms || (action ? 7000 : 2800));
-  return el;
+  // it waits while his hand is on it, and goes as soon as he goes on: a word about the last move must not lie over the next one. A click in a game does not
+  // come here as a click, only as the focus leaving the page
+  const od = Date.now(); let z = 0; const zejdz = za => { clearTimeout(z); z = setTimeout(koniec, za); };
+  const dalej = e => { if (!el.isConnected) koniec(); else if (Date.now() - od > 1200 && !el.contains(e.target)) zejdz(500); };
+  const koniec = () => { clearTimeout(z); el.remove(); removeEventListener('pointerdown', dalej, true); removeEventListener('blur', dalej); };
+  el.addEventListener('pointerenter', () => clearTimeout(z)); el.addEventListener('pointerleave', () => zejdz(1500));
+  addEventListener('pointerdown', dalej, true); addEventListener('blur', dalej); zejdz(ms || (action ? 7000 : 2800)); jtoastMiejsce(el); return el;
+}
+/* never over a field he writes in: the message stands above the chat (the recording of 23 Dec: „Uśpione przy krawędzi” lay on „Napisz przy: JV Web”) */
+function jtoastMiejsce(el) {
+  toastBox.style.bottom = ''; const r = el.getBoundingClientRect(); if (!r.width) return; let gora = Infinity;
+  for (const x of [r.left + 8, r.left + r.width / 2, r.right - 8]) for (const y of [r.top + 4, r.bottom - 4]) for (const q of document.elementsFromPoint(x, y)) {
+    if (toastBox.contains(q)) continue; const p = q.closest('.wczat, .rz-pisz, form, textarea, input'); if (p) gora = Math.min(gora, p.getBoundingClientRect().top); break;
+  }
+  if (gora < Infinity && gora - r.height > 60) toastBox.style.bottom = Math.round(innerHeight - gora + 10) + 'px';
 }
 
 /* ---------- the main menu (the brand) ---------- */
@@ -14802,7 +14831,7 @@ function bokPx(f) {
 }
 /* the game is told how much of its picture lies under the panel, so it can move its middle, its buttons and its eye to the side that is seen
    (umowa okna: zakryte); one that does not know the word is simply covered there */
-function bokZakryte(id, prawo) { const e = LIVE.get(id); if (!e || (e.zakryte === prawo && e.zakryteL === e.loads) || (!prawo && !e.zakryte)) return; e.zakryte = prawo; e.zakryteL = e.loads; liveTalk(e, { type: 'zakryte', prawo, lewo: 0, gora: 0, dol: 0 }); }
+function bokZakryte(id, prawo) { const e = LIVE.get(id); if (!e || (e.zakryte === prawo && e.zakryteL === e.loads) || (!prawo && !e.zakryte)) return; e.zakryte = prawo; e.zakryteL = e.loads; if (typeof czatMiejsce === 'function') czatMiejsce(id); liveTalk(e, { type: 'zakryte', prawo, lewo: 0, gora: 0, dol: 0 }); }
 let bokRaf = 0; const bokPatrzy = new Set();
 const bokRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { cancelAnimationFrame(bokRaf); bokRaf = requestAnimationFrame(bokStan); }) : null; // the chat opened, a strip came under the game: the panel goes along
 /* where every panel stands now; apply() asks after it has placed the windows themselves */
@@ -20877,8 +20906,13 @@ function czatRzecz(id) {
   const n = w && w.pin && ids[w.pin] ? w.pin : store.sel && ids[store.sel] ? store.sel : null;
   return { dotyczy: n ? [ids[n]] : ids.Jaskinia ? [ids.Jaskinia] : [] };
 }
+/* Windows bound together (two versions under the same keys, a second camera) show the same picture only when they are the same size. The chat under one of
+   them took a third of its height, so of two cars being compared one had a smaller world (the recording of 23 Dec). There it lies over the picture, folded
+   until he asks for it; when the windows part, it is back under its window */
+const czatNad = id => { const g = L.wins[id] && L.wins[id].st && L.wins[id].st.razem; return !!g && !phone && allIds().some(x => x !== id && L.wins[x].st && L.wins[x].st.razem === g); };
 function czatPrzelacz(id) {
-  if (!czatWolno(L.wins[id])) return;
+  if (!czatWolno(L.wins[id])) return; const nad = czatNad(id), rt = RT.get(id);
+  if (nad && rt) { rt.czatWidac = L.wins[id].czat ? !rt.czatWidac : true; if (L.wins[id].czat) { updateHead(id); if (rt.czatWidac) CZAT.get(id)?.el.querySelector('.rz-in')?.focus({ preventScroll: true }); return; } }
   const byl = !!L.wins[id].czat;
   if (L.wins[id].type === 'przyrzad' && L.wins[id].st?.gosc) { prefs.czatNarz = byl ? 0 : 1; savePrefs(); } // the next tool opens the way he left this one (52c-warsztat.js)
   commit(byl ? t('czat schowany: {0}', tname(id)) : t('czat pod oknem {0}', tname(id)), () => { if (byl) delete L.wins[id].czat; else L.wins[id].czat = { h: 260 }; });
@@ -20895,16 +20929,21 @@ function czatPrzyOknie(id) {
     rt.bCzat.addEventListener('pointerdown', e => e.stopPropagation());
     rt.head.insertBefore(rt.bCzat, rt.tools);
   }
-  const wolno = czatWolno(w), on = wolno && !!w.czat;
+  const wolno = czatWolno(w), on = wolno && !!w.czat, nad = on && czatNad(id); if (!nad && rt.czatWidac && !czatNad(id)) rt.czatWidac = false; const widac = on && (!nad || !!rt.czatWidac);
   rt.bCzat.hidden = !wolno;
-  rt.bCzat.classList.toggle('on', on);
-  rt.bCzat.setAttribute('aria-pressed', String(on));
-  rt.bCzat.title = on ? t('Schowaj czat') : t('Czat pod tym oknem');
+  rt.bCzat.classList.toggle('on', widac);
+  rt.bCzat.setAttribute('aria-pressed', String(widac));
+  rt.bCzat.title = widac ? t('Schowaj czat') : czatNad(id) ? t('Czat nad obrazem tego okna') : t('Czat pod tym oknem');
   rt.bCzat.setAttribute('aria-label', rt.bCzat.title);
   const jest = CZAT.get(id);
   if (jest && (!on || jest.rt !== rt)) czatZdejmij(id);
   if (on && !CZAT.has(id)) czatPostaw(id, rt);
-  if (on) CZAT.get(id).el.style.height = czatWys(rt, w.czat.h) + 'px';
+  if (on) { const x = CZAT.get(id).el; x.style.height = (nad ? Math.max(130, Math.min(czatWys(rt, w.czat.h), Math.round(rt.body.clientHeight * 0.55))) : czatWys(rt, w.czat.h)) + 'px'; x.classList.toggle('nad', nad); x.hidden = !widac; czatMiejsce(id); } // hidden, not taken down: what he has written stays in the field
+}
+/* over the picture it leaves the window's strip and the panel of sliders uncovered (50b-przy-oknie.js, bokZakryte) */
+function czatMiejsce(id) {
+  const x = CZAT.get(id); if (!x) return; const nad = x.el.classList.contains('nad'), e = typeof LIVE !== 'undefined' ? LIVE.get(id) : null, pasek = nad && x.rt.body.querySelector('.lv-bar');
+  x.el.style.bottom = nad ? ((pasek && pasek.offsetHeight) || 0) + 'px' : ''; x.el.style.right = nad ? ((e && e.zakryte) || 0) + 'px' : '';
 }
 function czatZdejmij(id) {
   const x = CZAT.get(id);
@@ -20950,6 +20989,7 @@ function czatStyl() {
   document.head.append(h('style', { id: 'wczat-styl', text: `
 .wcz{flex:none;color:var(--ink-3)}.wcz:hover{color:var(--ink)}.wcz.on{color:var(--hand)}.wcz[hidden]{display:none}.jk.phone .wcz{width:44px;height:40px}.jk.phone .wczat-u{height:18px;margin-top:-9px}
 .wczat{flex:none;display:flex;flex-direction:column;min-height:0;position:relative;border-top:1px solid var(--rule-2);background:var(--ground-2)}
+.wczat[hidden]{display:none}.wczat.nad{position:absolute;left:0;right:0;z-index:6;background:color-mix(in srgb,var(--ground-2) 95%,transparent);box-shadow:0 -10px 26px rgb(0 0 0 / .35)}
 .wczat-u{flex:none;height:9px;margin-top:-5px;cursor:ns-resize;position:relative;z-index:3;touch-action:none}
 .wczat-u::after{content:"";position:absolute;left:50%;top:4px;width:44px;height:3px;margin-left:-22px;border-radius:2px;background:var(--rule-2)}.wczat-u:hover::after{background:var(--hand)}
 .wczat-b{flex:1;min-height:0}` }));

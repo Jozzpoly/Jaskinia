@@ -89,22 +89,22 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   const mierz = (tekst, sz) => {
     const k = sz + '|' + tekst;
     let w = pamiecMiar.get(k);
-    if (w === undefined) { plotno.font = `760 100px ${krojImion}`; plotno.fontStretch = sz === 100 ? 'normal' : sz === 87.5 ? 'semi-condensed' : 'condensed'; w = plotno.measureText(tekst).width; if (pamiecMiar.size > 6000) pamiecMiar.clear(); pamiecMiar.set(k, w); }
+    if (w === undefined) { plotno.font = `760 100px ${krojImion}`; plotno.fontStretch = sz === 100 ? 'normal' : sz === 87.5 ? 'semi-condensed' : sz === 62.5 ? 'extra-condensed' : 'condensed'; w = plotno.measureText(tekst).width; if (pamiecMiar.size > 6000) pamiecMiar.clear(); pamiecMiar.set(k, w); }
     return w;
   };
   const pamiecImion = new Map();
   // krój imion dochodzi po wejściu: pomiar sprzed jego załadowania mierzył krój zastępczy (imię ucięte o literę)
   const poKrojach = () => { pamiecMiar.clear(); pamiecImion.clear(); for (const k of karty.values()) { k.ostatnie = ''; k.linie = '#'; } popros(); };
   if (document.fonts) { document.fonts.ready.then(poKrojach).catch(() => {}); document.fonts.addEventListener?.('loadingdone', poKrojach); }
-  function imieDla(r, szer, wys, karta, sImie, szerPion = szer, wysPion = wys) {
+  function imieDla(r, szer, wys, karta, sImie, szerPion = szer, wysPion = wys, utnij = false) {
     // kubełki po 4 px pola; rozmiar pisma idzie potem ciągle za polem (mnożnik), więc nic nie skacze
     const q = (x) => Math.max(4, Math.round(x / 4) * 4);
     const bw = q(szer), bh = q(wys), pw = q(szerPion), ph = q(wysPion);
     const kw = Math.round(karta.w / 4) * 4, kh = Math.round(karta.h / 4) * 4;
-    const k = r.id + '|' + bw + '|' + bh + '|' + kw + '|' + kh + '|' + pw + '|' + ph + '|' + Math.round(sImie.rozmiar.do * 2);
+    const k = r.id + '|' + bw + '|' + bh + '|' + kw + '|' + kh + '|' + pw + '|' + ph + '|' + Math.round(sImie.rozmiar.do * 2) + (utnij ? '|u' : '');
     let u = pamiecImion.get(k);
     if (u === undefined) {
-      u = M.ulozImieRzeczy(r.nazwa, sImie, { w: kw, h: kh }, { szer: bw, wys: bh, szerPion: pw, wysPion: ph }, mierz) || null;
+      u = M.ulozImieRzeczy(r.nazwa, sImie, { w: kw, h: kh }, { szer: bw, wys: bh, szerPion: pw, wysPion: ph }, mierz, utnij ? { utnij } : {}) || null;
       if (pamiecImion.size > 6000) pamiecImion.clear();
       pamiecImion.set(k, u);
     }
@@ -439,12 +439,14 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const czK = wlasnaKarty ? new Map(M.skladRzeczy(PRZEPIS_KARTY, sw, sh).map((c) => [c.co, c.alfa])) : null;
     const cz = new Map(M.skladRzeczy(przepis, sw, sh).map((c) => [c.co, czK ? c.alfa + ((czK.get(c.co) ?? c.alfa) - c.alfa) * wsz : c.alfa]));
     if (wlasnaKarty) sImie = { ...sImie, rozmiar: { ...sImie.rozmiar, do: sImie.rozmiar.do + (IMIE_KARTY_DO - sImie.rozmiar.do) * wsz } };
-    // kafel mniejszy niż 64×40 nie niesie tekstu (zostaje barwa życia), chyba że to wąski wysoki pas na imię wzdłuż boku
-    const zaMaly = (sw < 64 || sh < 40) && !(sw >= 22 && sh >= 1.6 * sw);
+    // kafel mniejszy niż 64×40 nie niesie znaków ani liczb (zostaje barwa życia), chyba że to pas długi na 64 px. O samym imieniu nie decyduje próg,
+    // tylko to, czy się mieści (ulozImieRzeczy, od 11 px): do 24 XII pas 380×30 px i kafel 59×46 px na telefonie były szare i bez nazwy
+    const zaMaly = (sw < 64 || sh < 40) && !(sw >= 22 && sh >= 1.6 * sw) && !(Math.min(sw, sh) >= 22 && Math.max(sw, sh) >= 64), bezImienia = Math.min(sw, sh) < 20 || Math.max(sw, sh) < 34;
+    let bezStopki = false, podSyg = 0, utnij = false; // gdy razem się nie mieszczą: ▶ i numer ustępują imieniu, imię schodzi pod sygnały, na końcu zostaje jego początek
     // alfa części stromiej niż w przepisie: część jest albo jej nie ma, a przejście zostaje płynne, tylko krótsze
     // (11 XII, sumienie kroku 1: półprzezroczysty opis i półprzezroczysty znak wyglądały jak usterka)
     // imię ma próg niżej: jest pierwsze, więc wolimy je całe niż blade (blade imię w wąskim kaflu wyglądało jak usterka)
-    const a = (co) => (zaMaly || (k.pusty && k.pusty[co]) ? 0 : tnij(((cz.get(co) || 0) - (co === 'imie' ? 0.1 : 0.3)) / 0.4, 0, 1));
+    const a = (co) => ((co === 'imie' ? bezImienia : zaMaly) || (bezStopki && (co === 'granie' || co === 'kolejnosc')) || (k.pusty && k.pusty[co]) ? 0 : tnij(((cz.get(co) || 0) - (co === 'imie' ? 0.1 : 0.3)) / 0.4, 0, 1));
     const kb = k.kb;
     k.el.classList.toggle('kropka', sw < 18 || sh < 14);
     // marginesy rosną z rzeczą: mała karta oddaje je imieniu (karta 100 px: 6 px zamiast 11)
@@ -478,11 +480,11 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const imieW = (pole) => {
       const dol = stempel ? 18 : 0;
       const stopkaMin = Math.max(a('granie') * (k.zagraj ? 1 : 0), k.nr.textContent ? a('kolejnosc') : 0, stempel ? 1 : 0) * WYS.stopka;
-      const poleWys = Math.min(Math.max(0, (sh - 2 * padT - dol) * 0.62), 2 * sImie.rozmiar.do * 1.18 + 2);
+      const poleWys = Math.min(Math.max(0, (sh - 2 * padT - dol - podSyg) * 0.62), 2 * sImie.rozmiar.do * 1.18 + 2);
       const szerPion = sw - padL - padX - 2, wysPion = sh - 2 * padT - sygPion - stopkaMin;
-      let u0 = aI > 0.001 && (pole > 10 || szerPion > 10) && poleWys > 10 ? imieDla(r, pole, poleWys, { w: sw, h: sh }, sImie, szerPion, wysPion) : null;
+      let u0 = aI > 0.001 && (pole > 10 || szerPion > 10) && poleWys > 10 ? imieDla(r, pole, poleWys, { w: sw, h: sh }, sImie, szerPion, wysPion, utnij) : null;
       // imię jest pierwsze: gdy nie mieści się w 62% wysokości, bierze całą wysokość nad stopką (reszta części ustąpi)
-      if (!u0 && aI > 0.001 && pole > 10) { const pw2 = sh - 2 * padT - dol; if (pw2 > poleWys + 2) u0 = imieDla(r, pole, pw2, { w: sw, h: sh }, sImie, szerPion, wysPion); }
+      if (!u0 && aI > 0.001 && pole > 10) { const pw2 = sh - 2 * padT - dol - podSyg; if (pw2 > poleWys + 2) u0 = imieDla(r, pole, pw2, { w: sw, h: sh }, sImie, szerPion, wysPion, utnij); }
       return u0;
     };
     let u = imieW(poleSzer);
@@ -490,6 +492,13 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     // znak tej karcie ustępuje całkiem (karta bez imienia jest gorsza niż karta bez znaku)
     if (aZ >= 0.01 && aI > 0.001 && !u && !stempel) { stempel = true; u = imieW(poleBez); }
     if (aZ >= 0.01 && aI > 0.001 && !u && stempel) { stempel = false; aZ = 0; u = imieW(poleBez); }
+    // tak samo ▶ i numer: w małym kaflu zostaje samo imię, a zagrać da się z menu i z karty
+    if (aI > 0.001 && !u && (a('granie') > 0.01 || a('kolejnosc') > 0.01)) { bezStopki = true; u = imieW(stempel || aZ < 0.01 ? poleBez : poleSzer); if (!u) bezStopki = false; }
+    if (aI > 0.001 && !u) {
+      const pelne = sw - padL - padX - 2; bezStopki = true;
+      for (const [syg, ut] of [[20, false], [0, true], [20, true]]) { if (syg && !(sygW > 0)) continue; podSyg = syg; utnij = ut; u = imieW(syg ? pelne : poleBez); if (u && !(syg && u.pionowo)) break; u = null; }
+      if (!u) { bezStopki = false; podSyg = 0; }
+    }
     const stopkaMin = Math.max(a('granie') * (k.zagraj ? 1 : 0), k.nr.textContent ? a('kolejnosc') : 0, stempel ? 1 : 0) * WYS.stopka;
     const wysPion = sh - 2 * padT - sygPion - stopkaMin;
     const zsZ = stempel ? 16 : zs; // stempel ma stałe 16 px
@@ -501,11 +510,11 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     if (aZ >= 0.01 && !k.znak.firstChild && r.repo && P.znak && znakiBudzet-- > 0) { try { k.znak.append(P.znak(r.repo, SZER_ZNAKU)); } catch { /* znak to ozdoba prawdy, nie warunek */ } }
     if (k.znak.firstChild) k.znak.firstChild.style.transform = `scale(${((zsZ * aZ) / SZER_ZNAKU).toFixed(3)})`; // rośnie razem z miejscem, nie pod imieniem
     const pion = !!(u && u.pionowo);
-    if (pion) k.kol.style.paddingRight = '0px'; // imię wzdłuż boku zaczyna się pod sygnałami, więc nie oddaje im szerokości
+    if (pion || podSyg) k.kol.style.paddingRight = '0px'; // imię wzdłuż boku zaczyna się pod sygnałami, więc nie oddaje im szerokości
     const wejscie = Math.min(1, aI * 2);
     const imieH = u ? (u.pionowo ? wysPion : u.linie.length * u.rozmiar * 1.18) * wejscie : 0;
     k.imieBox.style.height = imieH.toFixed(1) + 'px';
-    k.imieBox.style.marginTop = pion && sygPion ? sygPion + 'px' : '0px';
+    k.imieBox.style.marginTop = pion && sygPion ? sygPion + 'px' : podSyg + 'px';
     const tekst = u ? u.linie.join('\n') + (u.pionowo ? '|p' : '') + '|' + u.szerokosc : '';
     if (tekst !== k.linie) {
       const stara = k.imie[k.ia], nowa = k.imie[1 - k.ia];
@@ -533,7 +542,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const kolW0 = sw - padL - padX - zW - sygW, [dA, dB] = k.dlZycia || [0, 0];
     // dwa wiersze tylko wtedy, gdy pod imieniem zmieszczą się oba razem ze stopką; inaczej jeden (wielokropek na końcu),
     // żeby liczba commitów nie znikała tam, gdzie wszedłby tylko pierwszy wiersz (sumienie kroku 2: Box3D Native i inne)
-    const dostepne = sh - 2 * padT - imieH - 2 - (pion ? sygPion : 0);
+    const dostepne = sh - 2 * padT - imieH - 2 - (pion ? sygPion : podSyg);
     const zyDwa = dB > 0 && !pion && (dA + dB + 3) * 6.4 + 12 * wk > kolW0 && dostepne - aStopka * WYS.stopka >= 29;
     if (k.zyDwa !== zyDwa) { k.zyDwa = zyDwa; k.czesci.zycie.classList.toggle('dwa', zyDwa); }
     const wys = { ...WYS, zycie: zyDwa ? 30 : WYS.zycie, opis: 4 + 15 * linieOpisu, cytat: 4 + 15 * linieCytatu, czeka: 4 + 15 * Math.max(1, Math.min(k.ileZdan || 1, Math.round(tnij(2 + (sh - 320) / 60, 2, 4)))),
