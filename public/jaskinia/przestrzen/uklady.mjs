@@ -52,12 +52,15 @@ export const WZORY = Object.freeze([
   ['siatka', 'Równa siatka', 'wszystkie tej samej wielkości'],
   ['kolumny', 'Kolumny rodzin', 'rodzina obok rodziny, jak na tablicy'],
   ['pulpit', 'Pulpit', 'kafle puszczone luzem: kładziesz, gdzie chcesz, i ciągniesz za brzeg'],
+  ['pusty', 'Pusty pulpit', 'nic na nim nie leży: kładziesz tylko to, czego chcesz'],
 ]);
 // `rzeczy`: [{id, nazwa, rodzina, zycie (ISO), miary}], `rodziny`: [{id, nazwa}], `okno`: {w, h}, `naScenie`: id, `widac`: Map id -> prostokąt na ekranie (dla pulpitu)
 export function wzor(ktory, { rzeczy, rodziny = [], okno, regula = null, naScenie = null, widac = null }) {
   const czas = (r) => Date.parse(r.zycie || '') || 0, swieze = rzeczy.slice().sort((a, b) => czas(b) - czas(a) || (a.id < b.id ? -1 : 1)), ids = swieze.map((r) => r.id);
   const o = okno && okno.w > 0 && okno.h > 0 ? okno : { w: 1600, h: 1000 }, miara = regula && regula.miara && regula.miara !== 'eq' ? regula.miara : 'a90';
   const bezRamek = (f) => zReguly(regula, { miara: 'eq', grupuj: 'nic', z: 'reka', drzewa: Object.fromEntries(Object.entries(POSTURY).map(([p, ob]) => [p, { v: 1, korzen: { g: '*', nag: false, w: f(ob(o), p) }, podpis: '' }])) });
+  // jak świeżo włączony komputer: projekty zostają w Jaskini, a na nim leży to, co sam położy (polozone.mjs)
+  if (ktory === 'pusty') { const { dodane: _d, ...R } = zReguly(regula, { miara, ramki: false, twarz: 'kafel', styk: false }); return { regula: { ...R, ukryte: Object.fromEntries(rzeczy.filter((r) => !r.dodane).map((r) => [r.id, 1])) }, miejsca: {}, grupy: [], t: 0 }; }
   if (!ids.length || ktory === 'waga') return { regula: zReguly(regula, { miara, grupuj: 'rodzina', z: 'miejsca' }), miejsca: {}, grupy: [], t: 1 };
   if (ktory === 'wolne') return { regula: zReguly(regula, { miara, grupuj: 'nic', z: 'miejsca' }), miejsca: {}, grupy: [], t: 1 };
   if (ktory === 'siatka') return { regula: bezRamek((q) => siatka(ids, q.w, q.h)), miejsca: {}, grupy: [], t: 1 };
@@ -219,7 +222,7 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   function rysujObrazek(cv, m) {
     const o = okno(), W = 112, H = Math.round(tnij((W * (o.h || 1)) / (o.w || 1.6), 54, 84)), d = Math.min(2, window.devicePixelRatio || 1); cv.width = W * d; cv.height = H * d; cv.style.width = W + 'px'; cv.style.height = H + 'px';
     const g = cv.getContext('2d'), st = getComputedStyle(pas), barwaZ = (x) => (/^var\(/.test(x) ? st.getPropertyValue(x.slice(4, -1)).trim() : x) || '#8a94a6'; let r; try { r = prostokaty(m); } catch { return; }
-    const P0 = [...r.prostokaty]; if (!P0.length) return; let x0 = 0, y0 = 0, k = r.okno && r.okno.w ? W / r.okno.w : 0, ky = r.okno && r.okno.h ? H / r.okno.h : 0;
+    const P0 = [...r.prostokaty]; if (!P0.length) { g.scale(d, d); g.fillStyle = barwaZ('var(--ink-3)'); g.globalAlpha = 0.55; for (let y = 8; y < H; y += 11) for (let x = 7; x < W; x += 11) { g.beginPath(); g.arc(x, y, 0.9, 0, 7); g.fill(); } return; } /* pusty pulpit: sama siatka kropek, jak na nim */ let x0 = 0, y0 = 0, k = r.okno && r.okno.w ? W / r.okno.w : 0, ky = r.okno && r.okno.h ? H / r.okno.h : 0;
     if (!k) { const xs = P0.map(([, q]) => q), a = Math.min(...xs.map((q) => q.x)), b = Math.min(...xs.map((q) => q.y)), w = Math.max(...xs.map((q) => q.x + q.w)) - a, hh = Math.max(...xs.map((q) => q.y + q.h)) - b; k = ky = Math.min((W - 6) / w, (H - 6) / hh); x0 = a - (W / k - w) / 2; y0 = b - (H / k - hh) / 2; }
     g.scale(d, d); for (const [id, q] of P0) { const x = (q.x - x0) * k, y = (q.y - y0) * ky, w = Math.max(1, q.w * k - 1), hh = Math.max(1, q.h * ky - 1); g.fillStyle = barwaZ(barwa(id)); g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, hh, 1.5); else g.rect(x, y, w, hh); g.fill(); }
   }

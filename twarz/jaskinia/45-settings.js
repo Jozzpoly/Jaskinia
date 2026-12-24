@@ -75,7 +75,7 @@ function renderSettings(box, c) {
   const nav = h('nav', { class: 'set-nav', 'aria-label': t('Działy ustawień') });
   const pane = h('div', { class: 'set-pane' });
   const draw = () => {
-    fill(nav, SETTINGS_SECS.map(([k, label, ic]) => h('button', { class: 'set-n' + (st.sec === k ? ' on' : ''), type: 'button', 'aria-current': st.sec === k ? 'page' : null,
+    fill(nav, SETTINGS_SECS.map(([k, label, ic]) => h('button', { class: 'set-n' + (st.sec === k ? ' on' : ''), type: 'button', title: t(label), 'aria-label': t(label), 'aria-current': st.sec === k ? 'page' : null,
       onclick: () => { st.sec = k; c.save(); draw(); pane.scrollTop = 0; box.closest('.wbody')?.scrollTo?.(0, 0); } }, icon(ic, 15), h('span', { text: t(label) }),
       k === 'kosz' ? countBadge(store.trash.filter(x => x.kind !== 'broken').length + orphanNotes().length) : null)));
     const sec = SET_SECTIONS[st.sec];

@@ -1,0 +1,39 @@
+// Rzeczy położone na Starcie (twarz/przestrzen/polozone.mjs, 24 XII 2026): co wolno położyć, jak wchodzi do danych obu stanów i co zostaje po zdjęciu.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as PO from '../twarz/przestrzen/polozone.mjs';
+import { scalZRaportem } from '../twarz/przestrzen/stan.mjs';
+import { wzor, WZORY } from '../twarz/przestrzen/uklady.mjs';
+
+const ID = 'abcdefghijklmnopqrstuvwxyz', K1 = 'd:aaaa1111', K2 = 'd:bbbb2222';
+const PROJ = [['p1', 100], ['p2', 10], ['p3', 1000]].map(([id, n]) => ({ id, nazwa: id.toUpperCase(), rodzina: 'x', zycie: null, miary: { a28: n, a90: n * 2, c: n * 3, br: 1 } })), DANE = { rzeczy: PROJ, rodziny: [{ id: 'x', nazwa: 'X' }], bezRodziny: '' };
+
+test('PO1. wpis z domu przechodzi tylko w kształcie, który twarz umie otworzyć; adres, który przeglądarka by wykonała, odpada', () => {
+  assert.deepEqual(PO.czystyWpis({ r: 'okno', okno: 'rozmowa', obce: 1 }), { r: 'okno', okno: 'rozmowa' });
+  assert.deepEqual(PO.czystyWpis({ r: 'rzecz', id: ID, k: 'siedlisko', n: '  Praca\n' }), { r: 'rzecz', id: ID, k: 'siedlisko', n: 'Praca' });
+  for (const zly of [null, [], { r: 'okno', okno: '<img>' }, { r: 'rzecz', id: 'x', k: 'gosc' }, { r: 'link', url: 'javascript:alert(1)' }, { r: 'link', url: 'data:text/html,x' }, { r: 'link', url: '//obcy.example/x' }, { r: 'gra', repo: '../x' }, { r: 'notatka', tekst: ' \n ' }, { r: 'cos' }]) assert.equal(PO.czystyWpis(zly), null, JSON.stringify(zly));
+  assert.equal(PO.czystyWpis({ r: 'link', url: '/rzecz/' + ID }).url, '/rzecz/' + ID); assert.equal(PO.czystyWpis({ r: 'notatka', tekst: 'a\r\nb', ton: 9 }).tekst, 'a\nb'); assert.equal(PO.czystyWpis({ r: 'notatka', tekst: 'a', ton: 9 }).ton, undefined);
+  assert.equal(PO.czystyWpis({ r: 'notatka', tekst: 'x'.repeat(9000) }).tekst.length, PO.NAJDLUZSZA_KARTECZKA);
+});
+test('PO2. wklejony sam adres to link, a tekst z adresem w środku to karteczka', () => {
+  assert.equal(PO.wpisZTekstu(' https://example.org/a ').r, 'link'); assert.equal(PO.wpisZTekstu('zobacz https://example.org/a').r, 'notatka'); assert.equal(PO.wpisZTekstu('   '), null); assert.equal(PO.nazwaLinku('https://www.example.org/a/b'), 'example.org · b');
+});
+test('PO3. położone wchodzą do danych obok projektów, luzem, z wagą środkowego projektu; zdjętych nie ma', () => {
+  let R = PO.polozW({ v: 1, miara: 'c' }, K1, { r: 'okno', okno: 'rozmowa' }); R = PO.polozW(R, K2, { r: 'notatka', tekst: 'pierwszy wiersz\ndrugi' }); R = PO.zdejmijZ(R, ['p2']);
+  const d = PO.zPolozonymi(DANE, R, (w) => (w.r === 'okno' ? { nazwa: 'Rozmowa', glif: 't_rozmowa' } : {}));
+  assert.deepEqual(d.rzeczy.map((r) => r.nazwa), ['P1', 'P3', 'Rozmowa', 'pierwszy wiersz']); assert.deepEqual(d.rzeczy.slice(2).map((r) => r.rodzina), ['', '']); assert.equal(d.rzeczy[2].miary.c, 300); assert.equal(d.rzeczy[3].miary.c, 150);
+  assert.equal(PO.zPolozonymi(DANE, { v: 1 }), DANE, 'bez położonych i zdjętych dane idą nietknięte');
+});
+test('PO4. zdjęcie położonej rzeczy sprząta po niej wszystko, a projekt pamięta swoje miejsce i rodzinę', () => {
+  const R = { v: 1, dodane: { [K1]: { r: 'okno', okno: 'rozmowa' } }, rodziny: { [K1]: 'x', p1: 'y' }, wagi: { [K1]: 2, p1: 3 }, wierzch: [K1, 'p1'], spod: [K1] }, po = PO.zdejmijZ(R, [K1, 'p1']);
+  assert.deepEqual(po, { v: 1, ukryte: { p1: 1 }, rodziny: { p1: 'y' }, wagi: { p1: 3 }, wierzch: ['p1'] }); assert.deepEqual(PO.oddajW(po, ['p1']), { v: 1, rodziny: { p1: 'y' }, wagi: { p1: 3 }, wierzch: ['p1'] });
+});
+test('PO5. dwa urządzenia kładą naraz: zostają obie rzeczy', () => {
+  const baza = { uklad: { v: 1, miejsca: {}, grupy: [] }, regula: { v: 1 } }, z = (k) => ({ ...baza, regula: PO.polozW({ v: 1 }, k, { r: 'okno', okno: 'rozmowa' }) }), { dokument, ustapione } = scalZRaportem(baza, z(K1), z(K2));
+  assert.deepEqual(Object.keys(dokument.regula.dodane).sort(), [K1, K2]); assert.equal(ustapione.reszta.length, 0);
+});
+test('PO6. „Pusty pulpit” zdejmuje wszystkie projekty i nic nie zabiera z danych; inne wzory niosą to, co położone', () => {
+  const rzeczy = PO.zPolozonymi(DANE, { dodane: { [K1]: { r: 'okno', okno: 'rozmowa' } } }).rzeczy, u = wzor('pusty', { rzeczy, okno: { w: 1200, h: 800 }, regula: { v: 1, dodane: { [K1]: { r: 'okno', okno: 'rozmowa' } }, nazwy: { x: 'Moja' } } });
+  assert.deepEqual(u.regula.ukryte, { p1: 1, p2: 1, p3: 1 }); assert.equal(u.regula.dodane, undefined); assert.equal(u.t, 0); assert.deepEqual(u.regula.nazwy, { x: 'Moja' }); assert.ok(WZORY.some(([k]) => k === 'pusty'));
+  assert.ok(wzor('siatka', { rzeczy, okno: { w: 1200, h: 800 }, regula: { v: 1, dodane: { [K1]: { r: 'okno', okno: 'rozmowa' } } } }).regula.dodane[K1]);
+});

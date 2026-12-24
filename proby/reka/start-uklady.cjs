@@ -21,7 +21,7 @@ let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console
 
   const s0 = await srodekSceny(); ok('U0. Start stoi, a guzik w pasku mówi, który to układ', Object.keys(s0.k).length >= 20 && /Mój Start/.test(await p.locator('.prz-ukl').first().textContent()), await p.locator('.prz-ukl').first().textContent());
   await p.keyboard.press('u'); await p.waitForTimeout(700); const o = await pas(), s1 = await st(); await p.screenshot({ path: ZRZUTY + '/uklady-1.png' });
-  ok('U1. U otwiera pas: obecny układ i siedem wzorów', !!o && o.teraz === 'Mój Start' && o.wzory.length === 7, JSON.stringify(o));
+  ok('U1. U otwiera pas: obecny układ i osiem wzorów', !!o && o.teraz === 'Mój Start' && o.wzory.length === 8, JSON.stringify(o));
   ok('U2. przestrzeń cofa się cała pod pas: nic się pod nim nie chowa, a układ jest ten sam', s1.s < 0.95 && s1.od[1] >= o.dol && s1.od[1] + s1.od[3] <= s0.od[1] + s0.od[3] + 2 && !inne(s0, s1).length, JSON.stringify([+s1.s.toFixed(3), Math.round(s1.od[1]), Math.round(o.dol)]));
   await najedz('swieze'); const s2 = await st(); await p.screenshot({ path: ZRZUTY + '/uklady-2-podglad.png' }); ok('U3. ręka na obrazku pokazuje układ na jego projektach', inne(s1, s2, 8).length > 15 && s2.krok === s0.krok, inne(s1, s2, 8).length + ' kafli stoi inaczej');
   for (const w of ['kolumny', 'pulpit', 'scena', 'waga']) await najedz(w, 160); const s3 = await srodekSceny(); ok('U4. ręka zeszła z obrazków: wszystko wraca co do piksela i nic nie jest zapisane', !inne(s0, s3).length && s3.krok === s0.krok && s3.t === s0.t && JSON.stringify(s3.licznik) === JSON.stringify(s0.licznik), inne(s0, s3).join(', '));
