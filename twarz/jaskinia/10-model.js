@@ -264,7 +264,7 @@ function dockBack(L, id) {
 function wrocZCzworki(L) {
   for (const id of Object.keys(L.wins)) {
     const st = L.wins[id].st, w = st && st.wraca; if (!w || Object.values(L.wins).some(x => x.st && x.st.wariant && x.st.wariant.gr === w.gr)) continue;
-    delete st.wraca; if (st.razem === w.gr) delete st.razem; const i = L.floats.findIndex(f => f.id === id);
+    delete st.wraca; if (st.razem === w.gr) { delete st.razem; if (typeof w.razem === 'string' && Object.values(L.wins).some(x => x.st && x.st.razem === w.razem)) st.razem = w.razem; } const i = L.floats.findIndex(f => f.id === id);
     if (i >= 0 && w.plywa && typeof w.plywa === 'object') Object.assign(L.floats[i], { x: w.plywa.x, y: w.plywa.y, w: w.plywa.w, h: w.plywa.h });
     else if (i >= 0 && w.drzewo && typeof w.drzewo === 'object') { if (hasLeaf(w.drzewo, id) && sameSet(leafIds(w.drzewo), [...leafIds(L.tree), id])) { L.floats.splice(i, 1); L.tree = w.drzewo; } else dockBack(L, id); }
     if (w.cale && !L.max) L.max = id;

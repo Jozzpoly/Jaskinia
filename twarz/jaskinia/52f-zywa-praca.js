@@ -400,7 +400,7 @@ function zywaPowiedzCofniete(p, r, ponow) {
   }
   jtoast((ponow ? t('Ponowione: {0}', r.krok.nazwa) : t('Cofnięte: {0}', r.krok.nazwa)) + ' · ' + p.nazwa);
 }
-function zywaCtx(c) { const l = zywaWariantCtx(c), slowa = l.filter(x => x.className === 'ok-rozni'); return [...l.filter(x => !slowa.includes(x)), ...zywaCtxPracy(c), ...slowa]; }
+function zywaCtx(c) { return [...zywaWariantCtx(c), ...zywaCtxPracy(c)]; }
 function zywaCtxPracy(c) {
   const p = zywaOkna(c.id), swoja = LIVE.get(c.id)?.zywa === (p && p.klucz);
   if (!p || phone) return p && swoja ? zywaPokojGuzik(c, p) : [];

@@ -14,11 +14,11 @@ function zywaObokCzego(e) {
   const p = zywaNaCo(e), g = zywaGosp(e) || (p && ([...LIVE.values()].find(x => x.zywa === p.klucz) || {}).id), x = g && zywaObokOkna(g); if (!x) return null;
   const q = ZYWE.get(x.zywa); return { klucz: q.klucz, okno: x.id, nazwa: winTitle(x.id), stan: q.d.stan, w: q.w };
 }
-/* a panel that asked hears whenever the other one has moved, or is another one, or none; and the head of a compared window says what it differs in */
+/* a panel that asked hears whenever the other one has moved, or is another one, or none; and the strip under a compared window says what it differs in */
 function zywaObokMow() {
   for (const e of LIVE.values()) {
     if (e.zywaObokChce) { const o = zywaObokCzego(e), k = o ? o.klucz + ':' + o.w + ':' + o.nazwa : ''; if (k !== e.zywaObokK) { e.zywaObokK = k; liveTalk(e, { type: 'praca-obok', obok: o && { nazwa: o.nazwa, stan: o.stan } }); } }
-    if (!e.zywa || !ZYWE.has(e.zywa)) continue; const x = zywaObokOkna(e.id), p = ZYWE.get(e.zywa), q = x && ZYWE.get(x.zywa), k = q ? p.w + ':' + q.klucz + ':' + q.w : ''; if (k !== (e.rozniK || '')) { e.rozniK = k; const n = q ? zywaRoznice(p, q) : ''; if (n !== (e.rozni || '')) { e.rozni = n; updateHead(e.id); } }
+    if (!e.zywa || !ZYWE.has(e.zywa)) continue; const x = zywaObokOkna(e.id), p = ZYWE.get(e.zywa), q = x && ZYWE.get(x.zywa), k = q ? p.w + ':' + q.klucz + ':' + q.w : ''; if (k !== (e.rozniK || '')) { e.rozniK = k; const n = q ? zywaRoznice(p, q) : ''; const wz = q ? winTitle(x.id) : ''; if (n !== (e.rozni || '') || wz !== e.rozniOd) { e.rozni = n; e.rozniOd = wz; liveChanged(e); } }
   }
 }
 /* what this one differs in from the other, the biggest first, in his words: „Moc 2,1 × (1,5 ×)” */
@@ -38,13 +38,14 @@ function zywaCienie() { for (const p of ZYWE.values()) for (const o of (p.miejsc
 
 /* Settings by chance. Only parts that say their range (opis: od, do) and are not locked; sila: how far a value goes, as a part of its range; from 1 on it is
    anywhere, and where the tool lets a value out of its range, also past its end. A colour goes the same way, towards a chance one */
-function zywaLosowe(stan, opisy, sila, zamki = [], los = Math.random) {
-  const zam = new Set(arr(zamki).map(a => JSON.stringify(a))), n = () => (los() + los() + los() - 1.5) * 1.4; let ile = 0;
+function zywaLosowe(stan, opisy, sila, zamki = [], los = Math.random, tylko = null) { // tylko: the address of one part or one group, the rest stays
+  const zam = new Set(arr(zamki).map(a => JSON.stringify(a))), wsrod = s => { const a = ZS.adres(stan, s); return a.every((k, i) => i >= tylko.length || tylko[i] === k); }, n = () => (los() + los() + los() - 1.5) * 1.4; let ile = 0;
   const barwa = v => { const h = v.length === 4 ? [...v.slice(1)].map(c => c + c).join('') : v.slice(1), s = Math.min(1, sila * 0.7); return '#' + [0, 2, 4].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * (1 - s) + los() * 255 * s).toString(16).padStart(2, '0')).join(''); };
   const go = (x, s) => {
-    const o = opisy[zywaSlowa(s)] || {}; if (s.length && (o.ukryj || o.polecenie || s[0] === 'zestawy' || zam.has(JSON.stringify(ZS.adres(stan, s))))) return x;
+    const o = opisy[zywaSlowa(s)] || {}; if (s.length && (o.ukryj || o.polecenie || s[0] === 'zestawy' || zam.has(JSON.stringify(ZS.adres(stan, s))) || (tylko && !wsrod(s)))) return x;
     if (typeof x === 'number' && Number.isFinite(o.od) && Number.isFinite(o.do) && o.do > o.od) {
-      const R = o.do - o.od, k = o.krok > 0 ? o.krok : R / 200; let v = sila >= 1 ? o.od + los() * R * (o.poza ? 1.5 : 1) : x + n() * sila * R; if (!(o.poza && sila >= 1)) v = Math.min(Math.max(o.do, x), Math.max(Math.min(o.od, x), v));
+      const R = o.do - o.od, k = o.krok > 0 ? o.krok : R / 200; const mn = Math.min(o.od, x), mx = Math.max(o.do, x); let v = sila >= 1 ? o.od + los() * R * (o.poza ? 1.5 : 1) : x + n() * sila * R;
+      if (!(o.poza && sila >= 1)) { v = v < mn ? 2 * mn - v : v > mx ? 2 * mx - v : v; v = Math.min(mx, Math.max(mn, v)); } // bounced off the end, not stuck to it: a car with a drive of zero is no version to choose from
       v = +(o.od + Math.round((v - o.od) / k) * k).toFixed(6); if (v !== x) ile++; return v;
     }
     if (typeof x === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(x)) { const v = barwa(x); if (v !== x) ile++; return v; }
@@ -53,8 +54,8 @@ function zywaLosowe(stan, opisy, sila, zamki = [], los = Math.random) {
   };
   const nowy = go(stan, []); return { stan: nowy, ile };
 }
-function zywaLosuj(p, { sila = 0.2, zamki = [] } = {}) {
-  const r = zywaLosowe(p.d.stan, p.opis, Math.max(0.01, Math.min(1, Number(sila) || 0.2)), zamki), l = ZS.roznica(p.d.stan, r.stan); if (!l.length) return { ile: 0 };
+function zywaLosuj(p, { sila = 0.2, zamki = [], tylko = null } = {}) {
+  const r = zywaLosowe(p.d.stan, p.opis, Math.max(0.01, Math.min(1, Number(sila) || 0.2)), zamki, Math.random, Array.isArray(tylko) && tylko.length ? tylko : null), l = ZS.roznica(p.d.stan, r.stan); if (!l.length) return { ile: 0 };
   zywaZmiana(p, l, { nazwa: t('losowanie: {0}', tn(r.ile, 'wartość', 'wartości', 'wartości')) }); return { ile: r.ile };
 }
 
@@ -96,6 +97,11 @@ setInterval(() => { if (!document.hidden) zywaObokMow(); }, 200); setInterval(zy
    wrocZCzworki). No window loads anew between one four and the next, only the values change. */
 const zywaRodzina = id => { const g = (L.wins[id]?.st || {}).razem; return g ? allIds().filter(x => L.wins[x].st?.razem === g && (L.wins[x].st.wariant || {}).gr === g) : []; }; // the versions that grew out of one window
 const zywaPierwszy = id => { const w = L.wins[id]?.st?.wariant; return w ? allIds().find(x => LIVE.get(x)?.zywa === w.z && !L.wins[x].st.wariant && L.wins[x].st.razem === w.gr) || null : zywaRodzina(id).length ? id : null; }; // the window they grew out of
+/* „from the start” (window contract): a tool that knows what a try is begins it anew, so the compared ones set off together; another one lets it pass */
+function zywaOdStartu(ids, n = 0) {
+  const e = ids.map(x => LIVE.get(x)); if (ids.some(x => !L.wins[x])) return; if (!e.every(x => x && x.hello && ZYWE.has(x.zywa))) { if (n < 90) setTimeout(() => zywaOdStartu(ids, n + 1), 300); return; }
+  setTimeout(() => { for (const x of e) if (LIVE.get(x.id) === x) liveTalk(x, { type: 'od-startu' }); }, n ? 700 : 60);
+}
 const CZWORKA_SILA = [0.55, 1, 1.8]; // one close to it, one further, one wild: with three alike he would drive the same car three times
 async function zywaWarianty(id, { sila = 0.2, zamki = [] } = {}) {
   const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p || phone) return false; if (zywaRodzina(id).length) { zywaDalejOd(id, sila); return true; }
@@ -106,14 +112,14 @@ async function zywaWarianty(id, { sila = 0.2, zamki = [] } = {}) {
   const gr = 'r' + Math.random().toString(36).slice(2, 9), wziete = new Set(), ids = lit.map(() => { const n = newWinId(wziete); wziete.add(n); return n; }), baza = { ...JSON.parse(JSON.stringify(w.st)), ...zywaStOkna(w, p) }; for (const k of ['zywaDom', 'praca', 'oglad', 'razem', 'bok', 'wariant', 'wraca', 'stan', 'panele']) delete baza[k];
   const tytul = winTitle(id).replace(/ [B-Z]$/, ''), pin = w.type === 'gra' ? w.pin || store.sel : null, g = (e.gosc || {}).id, widok = g && zywaWidok(id + ':' + g);
   commit(t('cztery wersje: {0}', p.nazwa), () => {
-    const cale = L.max === id; if (L.max) { L.max = null; L.lens = false; } const st = L.wins[id].st, bylo = L.floats.find(x => x.id === id), sam = !bylo && leafIds(L.tree).length < 2; delete L.wins[id].czat; st.razem = gr;
-    st.wraca = { gr, ...(cale ? { cale } : {}), ...(sam ? {} : JSON.parse(JSON.stringify(bylo ? { plywa: bylo } : { drzewo: L.tree }))) };
+    const cale = L.max === id; if (L.max) { L.max = null; L.lens = false; } const st = L.wins[id].st, bylo = L.floats.find(x => x.id === id), sam = !bylo && leafIds(L.tree).length < 2; delete L.wins[id].czat;
+    st.wraca = { gr, ...(st.razem ? { razem: st.razem } : {}), ...(cale ? { cale } : {}), ...(sam ? {} : JSON.parse(JSON.stringify(bylo ? { plywa: bylo } : { drzewo: L.tree }))) }; st.razem = gr;
     ids.forEach((n, i) => { L.wins[n] = { type: w.type, z: 1, pin, title: tytul + ' ' + lit[i], st: { ...JSON.parse(JSON.stringify(baza)), zywa: klucze[i], razem: gr, wariant: { z: p.klucz, gr, sila, zamki } } }; });
     if (sam) { L.tree = splitAt(L.tree, id, 'right', ids[0], 0.5); L.tree = splitAt(L.tree, id, 'bottom', ids[1], 0.5); L.tree = splitAt(L.tree, ids[0], 'bottom', ids[2], 0.5); return; }
     const cw = { x: 0, y: 0, w: 0.5, h: 0.5 }; if (bylo) { Object.assign(bylo, cw); L.floats.push(L.floats.splice(L.floats.indexOf(bylo), 1)[0]); } else floatOut(L, id, cw);
     ids.forEach((n, i) => L.floats.push({ id: n, x: i === 1 ? 0 : 0.5, y: i ? 0.5 : 0, w: 0.5, h: 0.5, anchor: null }));
   });
-  if (widok) for (const n of ids) zywaWidok(n + ':' + g, { ...widok }); wejscieMow(); focusWin(id);
+  if (widok) for (const n of ids) zywaWidok(n + ':' + g, { ...widok }); wejscieMow(); focusWin(id); zywaOdStartu([id, ...ids]);
   jtoast(t('Cztery wersje, jedne klawisze. Pojeździj i w oknie najlepszej wciśnij „Od tej dalej” albo „Biorę tę”.'), null, 9000); return true;
 }
 /* the best of them stands in the first window, and the others grow out of it again, each time a little closer: he is getting nearer to what he looks for */
@@ -122,7 +128,7 @@ function zywaDalejOd(id, sila0) {
   const l = zywaRodzina(a), w = (L.wins[l[0]].st || {}).wariant || {}, sila = sila0 || Math.max(0.04, (w.sila || 0.2) * 0.85), wzor = pn.d.stan, imie = (q, s) => (s && typeof s === 'object' && typeof q.d.stan.nazwa === 'string' ? { ...s, nazwa: q.d.stan.nazwa } : s);
   if (pn !== pa) { const r = ZS.roznica(pa.d.stan, imie(pa, wzor)); if (r.length) zywaZmiana(pa, r, { nazwa: t('wybrana: {0}', winTitle(id)) }); }
   for (const [i, x] of l.entries()) { L.wins[x].st.wariant = { ...L.wins[x].st.wariant, sila }; const q = ZYWE.get(LIVE.get(x)?.zywa); if (!q) continue; const s = zywaLosowe(wzor, pa.opis, Math.min(1, sila * (CZWORKA_SILA[i] || 1)), w.zamki).stan, r = ZS.roznica(q.d.stan, imie(q, s)); if (r.length) zywaZmiana(q, r, { nazwa: t('losowanie od: {0}', winTitle(id)) }); }
-  persist(); for (const x of [a, ...l]) { RT.get(x)?.el.classList.add('flash'); setTimeout(() => RT.get(x)?.el.classList.remove('flash'), 700); }
+  persist(); zywaOdStartu([a, ...l]); for (const x of [a, ...l]) { RT.get(x)?.el.classList.add('flash'); setTimeout(() => RT.get(x)?.el.classList.remove('flash'), 700); }
 }
 /* this one: its values go into the first window as one step, the rest closes, and the layout is as before */
 function zywaBiore(id) {
@@ -131,9 +137,9 @@ function zywaBiore(id) {
   commit(t('zostaje: {0}', nazwa), () => { for (const x of zywaRodzina(a)) closeWin(L, x); wrocZCzworki(L); }); focusWin(a);
   if (pn !== pa) jtoast(t('Wartości z „{0}” są teraz w „{1}”.', nazwa, winTitle(a)), { label: t('Cofnij'), act: () => zywaPowiedzCofniete(pa, zywaCofnij(pa, {})) }, 7000);
 }
-/* the two buttons in the head of each of the four, and in every compared window the words of what it differs in */
+/* the two buttons in the head of each of the four */
 function zywaWariantCtx(c) {
-  const e = LIVE.get(c.id), rozni = !phone && e && e.rozni ? [h('span', { class: 'ok-rozni', title: t('Czym różni się od „{0}”: {1}', winTitle((zywaObokOkna(c.id) || {}).id || c.id), e.rozni), text: e.rozni })] : [], a = phone ? null : zywaPierwszy(c.id); if (!a || !zywaRodzina(a).length) return rozni;
+  const a = phone ? null : zywaPierwszy(c.id); if (!a || !zywaRodzina(a).length) return [];
   const b = (klasa, ik, nap, tyt, act) => h('button', { class: 'jk-tb ok-narz ok-suw ' + klasa, type: 'button', title: tyt, 'aria-label': tyt, onclick: act }, icon(ik, 13), h('span', { class: 'ok-opis', text: nap }));
-  return [b('ok-dalej', 'kostka', t('Od tej dalej'), t('Ta jest najlepsza: zostaje w pierwszym oknie, a pozostałe trzy wyrosną z niej na nowo'), () => zywaDalejOd(c.id)), b('ok-biore', 'check', t('Biorę tę'), t('Te wartości zostają, pozostałe okna się zamykają'), () => zywaBiore(c.id)), ...rozni];
+  return [b('ok-dalej', 'kostka', t('Od tej dalej'), t('Ta jest najlepsza: zostaje w pierwszym oknie, a pozostałe trzy wyrosną z niej na nowo'), () => zywaDalejOd(c.id)), b('ok-biore', 'check', t('Biorę tę'), t('Te wartości zostają, pozostałe okna się zamykają'), () => zywaBiore(c.id))];
 }
