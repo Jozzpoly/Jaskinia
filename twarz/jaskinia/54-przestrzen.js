@@ -138,7 +138,7 @@ function renderPrzestrzen(box, c) {
     const powloka = {
       t: (s, ...a) => t(s, ...a), widokId: zp.bezDomu ? null : zp.widok, bezDomu: zp.bezDomu, mozeStart: true,
       st: () => c.win.st, zapiszOko: patch => { Object.assign(c.win.st, patch); c.save(); },
-      krok: (label, n) => c.commit(label, () => { c.win.st.krok = n; }),
+      krok: (label, n) => { if (c.commit(label, () => { c.win.st.krok = n; })) H().undo[H().undo.length - 1].start = id; }, // after a reload the house takes this one back (50-shell.js)
       widok: () => c.view(), ustawWidok: v => c.setView(v), dane: przDane,
       zaznacz: n => c.select(n), karta: n => { c.select(n); c.openType('karta', { free: true, lens: true }); },
       otworz: typ => c.openType(typ, { free: true }),

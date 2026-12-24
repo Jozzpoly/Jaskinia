@@ -990,14 +990,18 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (!nad && !root.contains(document.activeElement)) return;
     if (P.mozeCofnac && P.mozeCofnac()) return; // powłoka cofa swoje (także kroki tej sesji Przestrzeni)
     if (!zapis.cofnijWersje) return;
-    e.preventDefault(); e.stopPropagation();
-    zapis.cofnijWersje().then((w) => {
-      if (!w || !w.ok) { if (P.powiedz) P.powiedz(w && w.powod === 'gosc' ? t_('Gość nie cofa wersji domu.') : w && w.powod === 'pusto' ? t_('Nie ma wcześniejszego zapisu układu w tej przeglądarce') : t_('Nie ma wcześniejszej wersji układu do cofnięcia.')); return; }
+    e.preventDefault(); e.stopPropagation(); cofnijZDomu();
+  }
+  // to samo z guzika i z Ctrl+Z powłoki, gdy jej ostatni krok sprzed przeładowania był tutaj (50-shell.js: cofnijNaStarcie); oddaje wynik domu
+  function cofnijZDomu() {
+    return zapis.cofnijWersje().then((w) => {
+      if (!w || !w.ok) { if (P.powiedz) P.powiedz(w && w.powod === 'gosc' ? t_('Gość nie cofa wersji domu.') : w && w.powod === 'pusto' ? t_('Nie ma wcześniejszego zapisu układu w tej przeglądarce') : t_('Nie ma wcześniejszej wersji układu do cofnięcia.')); return w; }
       // wersja sprzed pierwszego zapisu nie ma reguły: wraca ta sama reguła wyjściowa co przy otwarciu karty (inaczej na ekranie zostawała reguła z cofniętych ruchów)
       regula = zapis.obraz().regula || { v: 1, miara: regula.miara || 'a28', grupuj: 'rodzina', z: 'miejsca' };
       przeliczStaly(); przeliczCiekly(); budujReke(); plynWszystko(); zapamietajOdcisk(); popros(); rysujPasek();
       if (P.powiedz) P.powiedz(zapis.zdanieCofniecia ? zapis.zdanieCofniecia(w, t_) : t_('Cofnięte: poprzednia wersja układu (z domu)'));
-    }).catch(() => {});
+      return w;
+    }).catch(() => null);
   }
   window.addEventListener('keydown', cofnijPoPrzeladowaniu, true);
   const utrata = () => { if (mGest) { if (mGest.rodzaj === 'linia') { regula = mGest.r0; przeliczCiekly(); } anulujGest(); } };
@@ -1293,7 +1297,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   };
   popros();
   return {
-    api, naSt, naDane, paleta: () => { paleta(); odswiezKarty(); }, przeladuj: () => { if (od.przeladuj) od.przeladuj(); odswiezKarty(); },
+    api, naSt, naDane, ...(zapis.cofnijWersje ? { cofnijZDomu } : {}), paleta: () => { paleta(); odswiezKarty(); }, przeladuj: () => { if (od.przeladuj) od.przeladuj(); odswiezKarty(); },
     zniszcz() {
       if (P.nadOknem) P.nadOknem(null, 0, 0); // podpowiedź i podświetlenie innego okna nie zostają po tym oknie
       cancelAnimationFrame(zaplanowana); clearInterval(kamPetla); zapiszKamere();
