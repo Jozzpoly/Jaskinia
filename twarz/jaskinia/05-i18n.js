@@ -1828,7 +1828,7 @@ const EN = {
   'Wyślij odpowiedź': 'Send the answer', '{0} ją przeczyta, a prośba zejdzie z listy.': '{0} will read it and the request will leave the list.', 'Enter wysyła, Shift+Enter nowy wiersz.': 'Enter sends, Shift+Enter starts a new line.',
   'Prośba znów czeka.': 'The request waits again.', 'Nie dało się cofnąć: {0}': 'Could not undo: {0}',
   // the window „Rozmowa”
-  'Temat': 'Topic', 'Tematy': 'Topics', 'Otwarty temat': 'The open topic', 'Nowy temat': 'New topic', 'Odpowiedz w tym temacie': 'Reply in this topic', 'Twoja odpowiedź w tym temacie': 'Your reply in this topic',
+  'Ctrl+Enter wysyła': 'Ctrl+Enter sends', 'Temat': 'Topic', 'Tematy': 'Topics', 'Otwarty temat': 'The open topic', 'Nowy temat': 'New topic', 'Odpowiedz w tym temacie': 'Reply in this topic', 'Twoja odpowiedź w tym temacie': 'Your reply in this topic',
   'Kliknij temat, a tu stanie cały.': 'Click a topic and the whole of it will stand here.', 'ostatnia: {0} {1}': 'last: {0} {1}', 'usłyszy {0}, innych zawołasz przez @': '{0} will hear it, call others with @',
   'usłyszą ci, do których było pierwsze słowo': 'those the first word was for will hear it', 'Wyślij (Enter)': 'Send (Enter)', 'Pierwsze słowo wątku': 'The first word of the thread', 'Napisz w wątku': 'Write in the thread',
   'Napisz przy tej rzeczy': 'Write at this thing', 'Wzięte: {0}': 'Taken: {0}', 'Wzięte': 'Taken', 'Zrobione: {0}': 'Done: {0}', 'Zrobione': 'Done', 'Nie bierze: {0}': 'Not taking it: {0}', 'Nie bierze': 'Not taking it',
