@@ -274,12 +274,12 @@ const SET_SECTIONS = {
         k(['F2'], t('zmień nazwę: zaznaczonej ramki, a bez niej okna')),
         k(['Spacja', t('przeciągnij')], t('przesuń widok (ściana, Przestrzeń)')),
         k(['Ctrl', 'Spacja'], t('okno pod myszą na cały ekran i z powrotem')),
-        k(['F11'], t('cała Jaskinia na pełnym ekranie (też guzik w pasku)')),
+        k(['F11'], t('pełny ekran przeglądarki; wychodzi się z niego też F11. Guzik w pasku robi to samo, a wychodzi się Esc')),
         k(['Ctrl', '.'], t('zostaw słowo agentom przy tym, na co patrzysz'))))),
       setCard(t('Okna'), h('table', { class: 'set-keys' }, h('tbody', null,
         k([t('pasek okna')], t('przenieś okno; upuść przy krawędzi innego albo na środku')), k([t('dwuklik na pasku')], t('na cały ekran')),
         k([t('szczelina')], t('zmień proporcje; dwuklik wyrównuje')), k([t('prawy klik')], t('menu okna albo zakładki')),
-        k([t('środkowy przycisk')], t('przesuń treść okna')), k([t('guzik przy krawędzi')], t('przywróć zamknięte okno; prawy klik: zapomnij'))))));
+        k([t('środkowy przycisk')], t('przesuń treść okna')), k([t('guzik przy krawędzi')], t('przywróć okno wyniesione za krawędź; prawy klik: zapomnij'))))));
   },
   o() {
     let bytes = 0;

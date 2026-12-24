@@ -13,7 +13,7 @@ function lifeLegend() {
     h('span', { class: 'lg-cap', text: t('Ostatni commit (w chwili danych):') }),
     [['--h5', 'dobę temu'], ['--h4', '3 dni'], ['--h3', 'tydzień'], ['--h2', '2 tygodnie'], ['--h1', 'miesiąc'], ['--h0', 'dawniej'], [null, 'pusto']].map(([c0, tx]) =>
       h('span', { class: 'lg-i' }, h('i', { class: c0 ? '' : 'hatched', style: c0 ? { background: `var(${c0})` } : null }), t(tx))),
-    h('span', { class: 'lg-i lg-att' }, h('i', { class: 'att' }), t('ustalenia do decyzji')));
+    h('span', { class: 'lg-i lg-att' }, h('i', { class: 'att' }), t('ustalenia do Twojej decyzji')));
 }
 function noRepo() { return pad(h('p', { class: 'jk-empty', text: t('Zaznacz projekt: kliknij go na mapie, w katastrze, w spisie albo wybierz u góry.') })); }
 
@@ -223,10 +223,11 @@ function openStatsMenu(anchor, c, ranged) {
 }
 function renderStatsAll(box, c) {
   const m = statModel(statFilter(c.L)), W = c.size.w;
+  const glowny = h('section', { class: 'st-pl main' }, stHead(t('Commity dzień po dniu'), `${chartSpanNote(m)} · ${famLabel(m.fams)}`));
+  glowny.append(statTytul(glowny, statChart(m, W >= 1100 ? (W - 52) * 0.64 : W - 46, 260, c.select)));
   const grid = h('div', { class: 'st-grid' },
     h('div', { class: 'st-pl wide' }, statKpis(m)),
-    h('section', { class: 'st-pl main' }, stHead(t('Commity dzień po dniu'), `${chartSpanNote(m)} · ${famLabel(m.fams)}`),
-      statChart(m, W >= 1100 ? (W - 52) * 0.64 : W - 46, 260, c.select)),
+    glowny,
     h('section', { class: 'st-pl side' }, stHead(t('Kiedy powstają commity'), t('od początku')), statHours(m)),
     h('section', { class: 'st-pl main' }, stHead(t('Projekty w okresie'), t('{0} dni · kliknij, żeby zaznaczyć', m.N)), statRanking(m, c.select, c.selName())),
     h('section', { class: 'st-pl side' }, stHead(t('Rodzaje gałęzi'), t('po przedrostku nazwy')), statKinds(m)),
@@ -243,7 +244,7 @@ function renderChart(box, c) {
     const body = box.closest('.wbody');
     if (!body) return;
     const top = (chartBox.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop) / c.z;
-    chartBox.append(statChart(m, chartBox.clientWidth, clamp(c.size.h - top - 34, 150, 1400), c.select));
+    chartBox.append(statTytul(sec, statChart(m, chartBox.clientWidth, clamp(c.size.h - top - 34, 150, 1400), c.select)));
   };
 }
 function renderRanking(box, c) {

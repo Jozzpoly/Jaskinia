@@ -79,7 +79,7 @@ function renderWarsztat(box, c) {
     const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, obrazZnak('t_przyrzad', g.url, true));
     obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); });
     return h('button', { class: 'wr-k narz', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => { rememberLive(g.url, g.tytul, null, g); oknoZamiast(c.id, 'przyrzad', { ...narzedzieSt(g), nowa: 1 }); } },
-      ob, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis.length > 92 ? g.opis.slice(0, 90) + '…' : g.opis })));
+      ob, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis })));
   }
   // built here, left nowhere: it opens in the window it came from, with everything it remembers
   function kartaNiezapisana(x) {

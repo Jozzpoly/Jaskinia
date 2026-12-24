@@ -25,7 +25,7 @@ const nieMa = (co, inner) => jtoast(co, null, inner ? undefined : 15000);
 function route(hash, inner) {
   const h0 = readHash(hash);
   if (!h0 || !store) return false;
-  const i = h0.indexOf('~'), k = (i < 0 ? h0 : h0.slice(0, i)).toLowerCase(), v = i < 0 ? '' : h0.slice(i + 1);
+  const i = h0.indexOf('~'), k = (i < 0 ? h0 : h0.slice(0, i)).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), v = i < 0 ? '' : h0.slice(i + 1); // „#ściana” is „#sciana”: he types the word he sees on the tab (24 Dec)
   if (k === 'rzecz' && v) { rzeczZAdresu(String(hash).replace(/^#rzecz~/i, '')); return true; } // as it was written: its parts carry signs of their own
   if (k === 'notatka' && v) {
     if (!store.notes[v]) { nieMa(t('Tej notatki tu nie ma. Notatki są tylko na Twoich urządzeniach.'), inner); return false; }
@@ -35,7 +35,8 @@ function route(hash, inner) {
     const n = R[v] ? v : Object.keys(R).find(x => x.toLowerCase() === v.toLowerCase());
     if (!n) { nieMa(t('Nie znam projektu „{0}”.', v), inner); return false; }
     select(n, 'win');
-    if (!inner && !phone && !allIds().some(id => typeOf(L.wins[id]).follows && !L.wins[id].pin)) openWinOfType('karta', { free: true, w: 0.5, h: 0.8 });
+    if (!inner && phone) { const k0 = allIds().find(id => L.wins[id].type === 'karta' && !L.wins[id].pin); if (k0) phoneSwitch(k0); else openWinOfType('karta', {}); } // one window at a time: the project shows only when its card does
+    else if (!inner && !allIds().some(id => typeOf(L.wins[id]).follows && !L.wins[id].pin)) openWinOfType('karta', { free: true, w: 0.5, h: 0.8 });
     if (!inner) logEv(t('adres: {0}', '#' + h0));
     return true;
   }
