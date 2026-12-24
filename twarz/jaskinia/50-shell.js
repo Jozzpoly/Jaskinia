@@ -785,7 +785,7 @@ function closeW(id) {
   if (czyjBok(id)) { bokZamknij(czyjBok(id)); return; }
   if (L.wins[id]?.st?.oglad) { koniecOgladania(id); return; }
   const name = tname(id);
-  if (commit(t('zamknięcie okna {0}', name), () => (closeWin(L, id) ? undefined : false)))
+  if (commit(t('zamknięcie okna {0}', name), () => { if (!phone) zostawSlad(L, id); return closeWin(L, id) ? undefined : false; }))
     jtoast(t('Zamknięte: {0}.', name), { label: t('Cofnij'), act: () => undo() });
 }
 /* ---------- a window carried past the stage edge falls asleep there ----------
@@ -1228,6 +1228,8 @@ function openWinOfType(type, opts = {}) {
     L.wins[id] = { type, z: 1, pin: opts.pin || null, st: { ...(opts.st || {}) } };
     if (type === 'notatki' && !L.wins[id].st.note) L.wins[id].st.note = noteNew();
     if (phone || !W) { const host = phoneCurrent() || leafIds(L.tree)[0]; L.tree = splitAt(L.tree, host, 'bottom', id, 0.5); }
+    else if (opts.x == null && opts.y == null && naSlad(L, id, W, Hh)) floatIntoView(id); // where the last one of its kind stood
+    else if (opts.przy && hasLeaf(L.tree, opts.przy.id)) L.tree = splitAt(L.tree, opts.przy.id, opts.przy.side, id, opts.przy.share);
     else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
   });
   focusWin(id);
@@ -1895,6 +1897,17 @@ function showDrop(r, zone) {
   dropEl.classList.toggle('swap', zone === 'center');
   dropEl.classList.toggle('sen', zone === 'sen');
 }
+
+/* A hand on a border, a bar or a panel's edge never selects text (his recording, 24 Dec, 1:12: he changed a window's width, the header of the Rozmowa stood selected
+   and „Powiedz agentom” came up by itself). The browser gets no selection from a press that began on one of them, and the text he was writing keeps its cursor. */
+const UCHWYTY = '.jk-div, .fring, .fh, .pn-u, .pn-h, .whead';
+let naUchwycie = false;
+document.addEventListener('mousedown', e => {
+  const u = e.button === 0 && e.target.closest?.(UCHWYTY); naUchwycie = !!u && !e.target.closest('input, textarea, select, [contenteditable]');
+  if (naUchwycie && !u.matches('.whead, .pn-h')) e.preventDefault();
+}, true);
+document.addEventListener('selectstart', e => { if (naUchwycie) e.preventDefault(); }, true);
+document.addEventListener('mouseup', () => setTimeout(() => { naUchwycie = false; }, 0), true);
 
 /* ---------- gestures: stretching a floating window from any edge ---------- */
 function resizeDown(e, id, dir) {
@@ -3066,7 +3079,9 @@ function boot() {
     }
     if (!games.length) {
       // a version picked from a card's row: the game stands beside that window, not over it, so the row stays in reach (scene N5, 11 Dec)
-      const id = (select(r.name), openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86, ...(wybor.wersja ? { ...obokOkna(o.zOkna || L.focus), st: wybor } : {}) }));
+      // alone with the list of games („Granie”), the first game stands beside it and not over it; later ones come where the last one stood (naSlad)
+      const tu = leafIds(L.tree), lista = tu.length === 1 && L.wins[tu[0]].type === 'zagraj' && stage.clientWidth > 900 ? { przy: { id: tu[0], side: 'right', share: 0.78 } } : {};
+      const id = (select(r.name), openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86, ...lista, ...(wybor.wersja && !lista.przy ? { ...obokOkna(o.zOkna || L.focus), st: wybor } : {}) }));
       focusGame(id); return true;
     }
     // Shift: a new window beside the last game window (tiled, so nothing covers anything)
