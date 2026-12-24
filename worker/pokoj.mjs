@@ -24,7 +24,7 @@ export const tenSamFormat = (a, b) => (a.format || b.format ? a.format === b.for
 export const nazwaDomu = (env) => (env && typeof env.MIEJSCE_NAZWA === 'string' && /^[a-z0-9-]{1,40}$/.test(env.MIEJSCE_NAZWA) ? env.MIEJSCE_NAZWA : 'dom');
 export const idPokoju = (nazwa) => { const m = /^praca:([0-9a-z]{26})$/.exec(typeof nazwa === 'string' ? nazwa : ''); return m ? m[1] : null; };
 
-const GNIAZD = 96, GOSCI = 40, NIEMY = 10000, MILCZY = 70000, PRAWA_CO = 20000, RAMKA = 900000, KAWALEK = 700000, NAJWIEKSZA = 4000000, STAN_W_DOMU = 65536;
+const GNIAZD = 96, GOSCI = 40, NIEMY = 10000, MILCZY = 90000, PRAWA_CO = 20000, RAMKA = 900000, KAWALEK = 700000, NAJWIEKSZA = 4000000, STAN_W_DOMU = 65536;
 const CISZA = 1500, NAJDLUZEJ = 5000, CISZA_MASZYNY = 15000, PUNKT_CISZA = 20000, PUNKT_CISZA_DUZEJ = 120000, DUZA_SCENA = 262144, PUNKT_CO = 300000;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const obiekt = (x) => Object.prototype.toString.call(x) === '[object Object]', bajtow = (x) => new TextEncoder().encode(JSON.stringify(x)).length;
@@ -132,7 +132,7 @@ export class PokojPracy {
   // sql: baza obiektu; gniazda(): połączenia; dom(sciezka, {kto, cialo}): odpowiedź domu; budzik(ms): obudź obiekt o tej porze
   constructor({ id, sql, naraz = (f) => f(), gniazda, przyjmijGniazdo = null, ping = null, dom, budzik = async () => {}, wlasciciel = 'jozz', teraz = () => Date.now(), czekaj = (f, ms) => setTimeout(f, ms), zdejmij = (t) => clearTimeout(t), wTle = () => {} }) {
     Object.assign(this, { id, sql, naraz, gniazda, przyjmijGniazdo, ping, dom, budzik, wlasciciel, teraz, czekaj, zdejmij, wTle });
-    this.p = null; this.byl = null; this.start = null; this.zegar = null; this.brudnyOd = 0; this.trwale = 0; this.silniki = new Map(); this.budzikO = 0; this.robiPunkt = null; this.nieWyszlo = 0; this.prawaT = 0; this.przybylo = 0; this.duza = false; this.tempo = new WeakMap(); this.swieze = new WeakMap(); this.zalegli = new Set(); this.pyta = null;
+    this.p = null; this.byl = null; this.start = null; this.zegar = null; this.brudnyOd = 0; this.trwale = 0; this.silniki = new Map(); this.budzikO = 0; this.robiPunkt = null; this.nieWyszlo = 0; this.milczT = 0; this.prawaT = 0; this.przybylo = 0; this.duza = false; this.tempo = new WeakMap(); this.swieze = new WeakMap(); this.zalegli = new Set(); this.pyta = null;
   }
 
   // --- baza pokoju: jeden wiersz na rzecz, bo doba ma ograniczoną liczbę zapisanych wierszy, nie bajtów ---
@@ -231,9 +231,9 @@ export class PokojPracy {
   _weszli() { return this.gniazda().map((ws) => [ws, this._stan(ws)]).filter(([, s]) => s.k); }
   // Kto zniknął bez pożegnania (zamknięta klapa, zerwana sieć), nie zamyka gniazda, a stojący i tak nic nie mówią. Okno pinguje co 20 s i dostaje
   // odpowiedź bez budzenia pokoju, więc pokój, gdy i tak coś się w nim dzieje, patrzy, kto dawno nie pytał. Zegara do tego nie ma: budziłby pokój.
-  // 70 s, bo schowana karta bywa budzona raz na minutę; kto był tylko uśpiony, wchodzi sam jeszcze raz. bez: ten, kto właśnie coś przysłał
+  // 90 s, bo schowana karta bywa budzona raz na minutę; kto był tylko uśpiony, wchodzi sam jeszcze raz. bez: ten, kto właśnie coś przysłał
   _bezMilczacych(bez = null) {
-    if (!this.ping) return; const t = this.teraz(); let poszli = false;
+    const t = this.teraz(); if (!this.ping || (bez && t - this.milczT < 3000)) return; this.milczT = t; let poszli = false; // przy ruchu, dwadzieścia razy na sekundę, wystarczy spojrzeć co trzy sekundy
     for (const ws of this.gniazda()) {
       if (ws === bez) continue; const s = this._stan(ws); if (!s.k || t - Math.max(+this.ping(ws) || 0, this.tempo.get(ws)?.t || 0, s.od || 0) <= MILCZY) continue;
       try { ws.serializeAttachment({ ...s, k: null }); ws.close(4002, 'milczy'); } catch { /* już zamknięte */ } this._bezZegara(s.k); poszli = true;

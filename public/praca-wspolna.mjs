@@ -184,7 +184,9 @@ export function lacznik({ gniazdo, k = losowe(), u, zaproszenie = null, zasiew =
     ws = g; const ten = () => ws === g && moj === numer;
     g.onopen = () => { if (ten()) { slychac = teraz(); wejdz(); } }; g.onmessage = (e) => { if (ten()) slucham(e.data); };
     g.onclose = (e) => { if (ten()) zerwane((e && e.code) || 1); }; g.onerror = () => { if (ten()) { try { g.close(); } catch { /* i tak zamknięte */ } zerwane(1); } };
-    const pilnuj = () => { puls = czekaj(() => { if (!ten()) return; if (teraz() - slychac > 50000) { try { g.close(); } catch { /* i tak zamknięte */ } zerwane(1); return; } try { g.send('ping'); } catch { /* jeszcze się otwiera */ } pilnuj(); }, 20000); }; pilnuj();
+    // Połączenie jest martwe, gdy dwa pytania z rzędu zostały bez odpowiedzi. Nie po czasie: schowana karta budzi się raz na minutę, więc sama uznawała się za zerwaną
+    // i wchodziła od nowa co minutę, a każde wejście budzi pokój. Ruch, na który pokój długo nie odpowiada, odzyskuje ponowne wejście (24 XII 2026)
+    let pytalem = 0, bez = 0; const pilnuj = () => { puls = czekaj(() => { if (!ten()) return; bez = pytalem && slychac < pytalem ? bez + 1 : 0; if (bez > 1) { try { g.close(); } catch { /* i tak zamknięte */ } zerwane(1); return; } pytalem = teraz(); try { g.send('ping'); } catch { /* jeszcze się otwiera */ } if (gotowe && u.wDrodze && teraz() - ostatni > 15000) wejdz(); pilnuj(); }, 20000); }; pilnuj();
   }
   otworz();
   return {
