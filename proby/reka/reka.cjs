@@ -11,7 +11,7 @@ const ok = (nazwa, warunek, szczegol = '') => { wyniki.push((warunek ? 'TAK ' : 
   await ctx.route('**/*', r => ['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' })); // tylko GET, także pod jego adresem
   const p = await ctx.newPage();
   const bledy = []; p.on('pageerror', e => bledy.push(e.message));
-  await p.goto(BAZA + '/jaskinia/#start', { waitUntil: 'networkidle' });
+  await p.goto(BAZA + '/jaskinia/#przeglad', { waitUntil: 'networkidle' });
   await p.waitForTimeout(2500);
   const shot = async n => { const buf = await p.screenshot(); await sharp(buf).jpeg({ quality: 78 }).toFile(`${OUT}/${n}.jpg`); };
   const okna = () => p.evaluate(() => [...document.querySelectorAll('section.win')].filter(e => !e.hidden && e.offsetWidth > 0 && getComputedStyle(e).visibility !== 'hidden').map(e => { const r = e.getBoundingClientRect(); return { n: (e.querySelector('.wtype')?.textContent || '').trim(), r: [r.x, r.y, r.width, r.height].map(Math.round) }; }));
@@ -49,11 +49,11 @@ const ok = (nazwa, warunek, szczegol = '') => { wyniki.push((warunek ? 'TAK ' : 
   const kat2 = await rect('Kataster');
   const tr2 = await p.evaluate(() => [...document.querySelectorAll('section.win')].map(e => e.style.transform).filter(Boolean));
   ok('B1 puszczone bez celu wraca na swoje miejsce', JSON.stringify(kat2) === JSON.stringify(kat0) && !tr2.length, JSON.stringify(kat2) + ' ' + JSON.stringify(tr2));
-  // C. granica między Przestrzenią a prawą kolumną dociśnięta do prawej: kolumna zasypia jako jedno
+  // C. granica między mapą a prawą kolumną dociśnięta do prawej: kolumna zasypia jako jedno
   const divs = await p.evaluate(() => [...document.querySelectorAll('.jk-div.jk-dv')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
   const dv = divs.sort((a, b) => b[3] - a[3])[0];
   ok('C0 granica pionowa na całą wysokość', !!dv, JSON.stringify(divs));
-  const prz0 = await rect('Przestrzeń'), kar0 = await rect('Karta projektu');
+  const prz0 = await rect('Mapa działek'), kar0 = await rect('Karta projektu');
   await p.mouse.move(dv[0] + dv[2] / 2, dv[1] + 300); await p.mouse.down();
   await p.mouse.move(W - 140, dv[1] + 300, { steps: 10 });
   const min = await rect('Kataster');
@@ -65,11 +65,11 @@ const ok = (nazwa, warunek, szczegol = '') => { wyniki.push((warunek ? 'TAK ' : 
   await shot('c2-zasypia');
   await p.mouse.up(); await p.waitForTimeout(450);
   const poC = await okna(), gC = await guziki();
-  ok('C3 prawa kolumna zniknęła, Przestrzeń bierze miejsce', !poC.some(o => /Kataster|Karta projektu/.test(o.n)) && (await rect('Przestrzeń'))[2] > prz0[2] + 300, poC.map(o => o.n + ' ' + o.r[2]).join(', '));
+  ok('C3 prawa kolumna zniknęła, mapa bierze miejsce', !poC.some(o => /Kataster|Karta projektu/.test(o.n)) && (await rect('Mapa działek'))[2] > prz0[2] + 300, poC.map(o => o.n + ' ' + o.r[2]).join(', '));
   ok('C4 jeden guzik dla obu, na prawej krawędzi', gC.filter(x => /right/.test(x.cls)).length === 1 && /Kataster \+ Karta projektu/.test(gC.map(x => x.t).join(' ')), JSON.stringify(gC));
   await shot('c3-uspiona-kolumna');
   await p.locator('.jk-closed.right').first().click(); await p.waitForTimeout(500);
-  const kat3 = await rect('Kataster'), kar3 = await rect('Karta projektu'), prz3 = await rect('Przestrzeń');
+  const kat3 = await rect('Kataster'), kar3 = await rect('Karta projektu'), prz3 = await rect('Mapa działek');
   ok('C5 guzik oddaje całą kolumnę jak była', JSON.stringify(kat3) === JSON.stringify(kat0) && JSON.stringify(kar3) === JSON.stringify(kar0) && JSON.stringify(prz3) === JSON.stringify(prz0), JSON.stringify([kat3, kar3, prz3]));
   // D. puszczona tuż pod najmniejszym (do 24 px): staje na najmniejszym; dalej: zasypia
   await p.mouse.move(dv[0] + dv[2] / 2, dv[1] + 300); await p.mouse.down();
@@ -125,11 +125,11 @@ const ok = (nazwa, warunek, szczegol = '') => { wyniki.push((warunek ? 'TAK ' : 
   ok('I1 z Shiftem przy krawędzi: „wstaw wzdłuż całej prawej krawędzi”', /całej prawej/.test(strefa) && pulsI && pulsI[3] > H - 60 && pulsI[0] > W / 2, strefa + ' ' + JSON.stringify(pulsI));
   await p.keyboard.press('Control+z'); await p.waitForTimeout(400);
   // J. dwa okna uśpione po kolei i przywrócone w tej samej kolejności: układ jak przed
-  const przJ = await rect('Przestrzeń'), karJ = await rect('Karta projektu');
+  const przJ = await rect('Mapa działek'), karJ = await rect('Karta projektu');
   for (const n of ['Kataster', 'Karta projektu']) { g = await glowa(n); await p.mouse.move(g.x + 140, g.y + 12); await p.mouse.down(); await p.mouse.move(W - 1, g.y + 100, { steps: 12 }); await p.mouse.up(); await p.waitForTimeout(450); }
   const gJ = await guziki();
   for (const n of ['Kataster', 'Karta projektu']) { await p.locator('.jk-closed', { has: p.locator('.jk-closed-n', { hasText: n }) }).first().click(); await p.waitForTimeout(450); }
-  ok('J1 dwa uśpione po kolei wracają w tej samej kolejności do układu sprzed', gJ.length === 2 && JSON.stringify(await rect('Kataster')) === JSON.stringify(kat0) && JSON.stringify(await rect('Karta projektu')) === JSON.stringify(karJ) && JSON.stringify(await rect('Przestrzeń')) === JSON.stringify(przJ), JSON.stringify([await rect('Kataster'), await rect('Karta projektu'), await rect('Przestrzeń')]));
+  ok('J1 dwa uśpione po kolei wracają w tej samej kolejności do układu sprzed', gJ.length === 2 && JSON.stringify(await rect('Kataster')) === JSON.stringify(kat0) && JSON.stringify(await rect('Karta projektu')) === JSON.stringify(karJ) && JSON.stringify(await rect('Mapa działek')) === JSON.stringify(przJ), JSON.stringify([await rect('Kataster'), await rect('Karta projektu'), await rect('Mapa działek')]));
   // K. niesienie zaczęte na guziku paska (⋯): okno jedzie, menu się nie otwiera
   g = await glowa('Kataster');
   const more = await p.locator('section.win:visible', { has: p.locator('.wtype', { hasText: 'Kataster' }) }).locator('.b-more').first().boundingBox();

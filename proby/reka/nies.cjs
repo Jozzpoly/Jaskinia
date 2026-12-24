@@ -7,7 +7,7 @@ const wyniki = []; const ok = (n, w, s = '') => wyniki.push((w ? 'TAK ' : 'NIE '
   await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); window.__JASK_PLACE = 'web'; } catch {} });
   await ctx.route('**/*', r => ['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' }));
   const p = await ctx.newPage(); const bledy = []; p.on('pageerror', e => bledy.push(e.message));
-  await p.goto(BAZA + '/jaskinia/#start', { waitUntil: 'networkidle' }); await p.waitForTimeout(2200);
+  await p.goto(BAZA + '/jaskinia/#przeglad', { waitUntil: 'networkidle' }); await p.waitForTimeout(2200);
   const okna = () => p.evaluate(() => [...document.querySelectorAll('section.win')].filter(e => !e.hidden && e.offsetWidth > 0 && getComputedStyle(e).visibility !== 'hidden').map(e => { const r = e.getBoundingClientRect(); return { id: e.dataset.id, n: (e.querySelector('.wtype')?.textContent || '').trim(), f: e.classList.contains('float'), r: [r.x, r.y, r.width, r.height].map(Math.round) }; }));
   const sel = () => p.evaluate(() => window.__JASK.store.sel);
   const dom = await (await p.request.get(BAZA + '/api/srodowisko/jaskinia')).json().catch(() => ({}));
@@ -19,12 +19,14 @@ const wyniki = []; const ok = (n, w, s = '') => wyniki.push((w ? 'TAK ' : 'NIE '
     // the rows start under the filters: the window scrolls so that rows fill it
     const body = document.querySelector(`section.win[data-id="${id}"] .wbody`), rows = [...body.querySelectorAll('.krow')];
     const cel0 = rows.find(r => r.dataset.repo !== nie && (!chce || gry.includes(r.dataset.repo)));
-    if (cel0) body.scrollTop += cel0.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+    const pas = body.querySelector('.ktools'), pod = pas && getComputedStyle(pas).position === 'sticky' ? pas.getBoundingClientRect().height + 30 : 0; // szeroki Kataster: pasek szukania stoi przyklejony nad wierszami
+    if (cel0) body.scrollTop += cel0.getBoundingClientRect().top - body.getBoundingClientRect().top - 8 - pod;
     for (const h of document.querySelectorAll(`section.win[data-id="${id}"] .krow > .khead`)) {
       const row = h.closest('.krow'), r = h.getBoundingClientRect(), win = h.closest('.wbody').getBoundingClientRect();
       if (r.top < win.top + 2 || r.top + 34 > win.bottom - 4 || r.width < 100) continue;
+      const top = document.elementFromPoint(r.x + 130, r.y + 22); if (!top || !row.contains(top)) continue;
       if (row.dataset.repo === nie || (chce && !gry.includes(row.dataset.repo))) continue;
-      return { repo: row.dataset.repo, x: r.x + 60, y: r.y + 22, open: row.classList.contains('open') };
+      return { repo: row.dataset.repo, x: r.x + 130, y: r.y + 22, open: row.classList.contains('open') };
     }
     return null;
   }, [kat.id, nie, [...graj], !!chceGre]);

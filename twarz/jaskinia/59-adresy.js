@@ -26,7 +26,7 @@ function route(hash, inner) {
   const h0 = readHash(hash);
   if (!h0 || !store) return false;
   const i = h0.indexOf('~'), k = (i < 0 ? h0 : h0.slice(0, i)).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), v = i < 0 ? '' : h0.slice(i + 1); // „#ściana” is „#sciana”: he types the word he sees on the tab (24 Dec)
-  if (k === 'rzecz' && v) { rzeczZAdresu(String(hash).replace(/^#rzecz~/i, '')); return true; } // as it was written: its parts carry signs of their own
+  if (k === 'rzecz' && v) { rzeczZAdresu(String(hash).replace(/^#rzecz~/i, ''), inner ? L.focus : null); return true; } // as it was written: its parts carry signs of their own
   if (k === 'notatka' && v) {
     if (!store.notes[v]) { nieMa(t('Tej notatki tu nie ma. Notatki są tylko na Twoich urządzeniach.'), inner); return false; }
     openWinOfType('notatki', { free: true, w: 0.5, h: 0.7, st: { note: v } }); logEv(t('adres: {0}', '#' + h0)); return true;
@@ -115,7 +115,7 @@ function showMaterial(id) {
    stood open, or a reload would put the desk of the link over the one he made of it meanwhile (the hand, 22 Dec). */
 let adresMoze = false;
 function zAdresu(h, wejscie) {
-  const idz = () => { adresMoze = true; const tak = route(h), v = readHash(h); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); return tak; }; // a thing sets the bar itself, when its window stands
+  const idz = () => { adresMoze = true; const przed = linkPrzed(), tak = route(h), v = readHash(h); if (tak && !/^rzecz~/i.test(v)) oknaPoLinku(przed); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); return tak; }; // a thing sets the bar itself, when its window stands
   // a link that leads nowhere says so (24 Dec); a sign after # clicked in some text on the page stays quiet, and what has a ~ in it spoke for itself in route
   const naKoniec = () => { const tak = idz(), v = readHash(h); if (tak === false && wejscie && v && !v.includes('~')) nieMa(t('Ten link prowadzi do „{0}”, a takiego miejsca w Jaskini nie ma.', v)); return tak; };
   if (adresMoze || domSpotkany()) { naKoniec(); return; }

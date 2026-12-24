@@ -242,7 +242,7 @@ function domPrzyjmij(stan, kopie) {
   // What this very browser sent on its way out and never heard back about is no other tab's work: everything here has grown from it (24 Dec: each reload
   // right after a move said „To samo zmieniło się w dwóch kartach naraz” to a man with one tab)
   const znane = domSpotkany(b), nasz = !!stan.rev && arr(b.wyslane).includes(stan.rev), local = lsGet(KEY), obok = !znane && !nasz && domPusty;
-  takeForeign(JSON.stringify(stan), nasz ? partsOf(stan) : znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(store) : null, !znane && !nasz && !obok);
+  takeForeign(JSON.stringify(stan), nasz ? partsOf(stan) : znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(bezOkienKarty(store)) : null, !znane && !nasz && !obok);
   lastText = local; dirty = true; persistNow(); // the merged state is this tab's own now: written here, then (rarely) home
   if (Array.isArray(kopie)) {
     const mine = readBackups(), ids = new Set(mine.map(x => x.id));

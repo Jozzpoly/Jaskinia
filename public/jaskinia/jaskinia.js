@@ -8958,21 +8958,32 @@ function newWinId(taken) {
   if (taken) taken.add(id);
   return id;
 }
-function presetLayout(key) {
-  const wins = {}, taken = new Set();
-  const w = (type, z = 1) => { const id = newWinId(taken); wins[id] = { type, z, pin: null, st: {} }; return leaf(id); };
-  let tree;
-  if (key === 'przeglad') tree = row(0.6, col(0.74, w('mapa'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9)));
-  else if (key === 'granie') tree = row(0.33, col(0.58, w('zagraj'), w('spis')), col(0.6, w('gra'), row(0.5, w('stan'), w('rytm'))));
-  else if (key === 'statystyki') tree = col(0.55, row(0.7, w('wykres'), w('zegar')), row(0.58, w('ranking'), w('rok')));
-  else if (key === 'projekt') tree = row(0.5, w('karta', 0.9), col(0.56, w('galezie'), row(0.5, w('stan'), w('rytm'))));
-  else if (key === 'sciana') tree = row(0.72, w('sciana'), w('karta', 0.85));
-  // Start (Przestrzeń, 10 Dec): the layout of Przegląd with the Przestrzeń where the parcel map was, its eyes beside it
-  else if (key === 'start') tree = row(0.7, col(0.78, w('przestrzen'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9)));
-  else if (key === 'tworzenie') tree = w('warsztat'); // one desk: the shelves, or the work taken from them (52c-warsztat.js)
-  else tree = w('wybor');
+/* Today's starting layouts. Until 24 Dec three of them said one thing twice: under a game stood the repository's notes and the working hours, „Projekt” had the
+   notes in the card and once more beside it, and „Start” was „Przegląd” with another map. Now a game has its whole height, and Start is one large space with
+   the chosen project's card beside it. */
+const UKLADY = {
+  przeglad: w => row(0.6, col(0.74, w('mapa'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9))),
+  granie: w => row(0.31, col(0.62, w('zagraj'), w('spis')), w('gra')),
+  statystyki: w => col(0.55, row(0.7, w('wykres'), w('zegar')), row(0.58, w('ranking'), w('rok'))),
+  projekt: w => row(0.5, w('karta', 0.9), col(0.62, w('galezie'), w('rytm'))),
+  sciana: w => row(0.72, w('sciana'), w('karta', 0.85)),
+  start: w => row(0.74, w('przestrzen'), w('karta', 0.85)),
+  tworzenie: w => w('warsztat'), // one desk: the shelves, or the work taken from them (52c-warsztat.js)
+};
+/* how those three came before: a layout that still stands exactly so, and that nobody touched, becomes today's (odnowStartowe) */
+const DAWNE_UKLADY = {
+  granie: w => row(0.33, col(0.58, w('zagraj'), w('spis')), col(0.6, w('gra'), row(0.5, w('stan'), w('rytm')))),
+  projekt: w => row(0.5, w('karta', 0.9), col(0.56, w('galezie'), row(0.5, w('stan'), w('rytm')))),
+  start: w => row(0.7, col(0.78, w('przestrzen'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9))),
+};
+function zUkladu(budowa, nowyId) {
+  const wins = {}, tree = budowa((type, z = 1) => { const id = nowyId(); wins[id] = { type, z, pin: null, st: {} }; return leaf(id); });
   return { tree, wins, floats: [], max: null, focus: null, stats: {} };
 }
+function presetLayout(key) { const taken = new Set(); return zUkladu(UKLADY[key] || (w => w('wybor')), () => newWinId(taken)); }
+// which windows stand where, without their names; zMiara false: also without how wide they are
+const ksztaltUkladu = (L, zMiara = true) => JSON.stringify(mapLeaves(L.tree, l => ({ t: 'w', okno: (L.wins[l.id] || {}).type })), (k, v) => (k === 'r' && !zMiara ? undefined : v));
+const wzorUkladu = (budowa, zMiara) => { let i = 0; return ksztaltUkladu(zUkladu(budowa, () => 'x' + ++i), zMiara); };
 const defaultSel = () => (FRESH.find(r => r.pages && !r.tab && r.life !== 'zakończone') || FRESH.find(r => r.pages && r.life !== 'zakończone') || FRESH[0]).name; // a game that can run in the game window
 function freshStore() {
   const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {} };
@@ -8984,7 +8995,7 @@ function freshStore() {
 
 /* ---------- window ids: a copy of a layout gets its own ids (two workspaces never share a window) ---------- */
 function remapLayout(src, taken = new Set(), views = null) {
-  const nl = clone(src), map = {};
+  const nl = bezZnakuLinku(clone(src)), map = {};
   for (const old of Object.keys(src.wins)) map[old] = newWinId(taken);
   nl.wins = Object.fromEntries(Object.entries(nl.wins).map(([k, v]) => [map[k], v]));
   nl.tree = mapLeaves(nl.tree, l => leaf(map[l.id] || l.id));
@@ -9089,24 +9100,69 @@ function repair(st) {
   for (const k of Object.keys(st.views)) if (!seenWin.has(k) || !st.views[k] || typeof st.views[k] !== 'object') delete st.views[k];
   return st;
 }
-/* A work he is only looking at (52b-prace.js) belongs to this screen: it is never written down, so neither a reload, nor another tab,
-   nor his other device sees it, and none of them can close it (attack, 16 Dec: opening a second tab took the first one's) */
-function bezOgladania(st) {
-  const ma = sp => Object.values(sp.L.wins).some(w => w && w.st && w.st.oglad);
-  if (!st.spaces.some(ma)) return st;
+/* ---------- windows of this card alone ----------
+   A work he is only looking at (st.oglad, 52b-prace.js) and a window a link has opened (w.link, 59a-linki.js) belong to this card of the browser. Neither is
+   written down with his layout, so no other tab, none of his devices and no later link finds them there, and none can close them; what comes from outside is
+   merged past them (attack, 16 Dec: opening a second tab took the first one's). Fable's hand, 24 Dec: eight links one after another left fourteen living
+   windows on the layout, and the eighth work took 6 to 14 s to come.
+   The window of a link is an ordinary one from the first thing his hand does to it: moves, resizes, docks or names it, or puts something else in it. Until
+   then the next link takes its place. A reload of the card gives the windows of links back; a work he only looked at goes with the page. */
+const znakLinku = (w, f) => [f ? [f.x, f.y, f.w, f.h].map(v => Math.round(v * 1e4)).join(' ') : 'tel', w.type, w.pin || '', (w.st && w.st.gosc && w.st.gosc.id) || ''].join('|');
+function oknoZLinku(L, id) {
+  const w = L.wins[id]; if (!w || typeof w.link !== 'string' || w.title) return false;
+  const f = L.floats.find(x => x.id === id);
+  return !(f && f.anchor) && (f ? !f.przy : w.link.startsWith('tel|') && leafIds(L.tree).length > 1) && w.link === znakLinku(w, f);
+}
+const tylkoTejKarty = (L, id) => !!(L.wins[id] && L.wins[id].st && L.wins[id].st.oglad && L.floats.some(f => f.id === id)) || oknoZLinku(L, id);
+function bezOkienKarty(st) {
+  const ich = sp => Object.keys(sp.L.wins).filter(id => tylkoTejKarty(sp.L, id));
+  if (!st.spaces.some(sp => ich(sp).length)) return st;
   return { ...st, spaces: st.spaces.map(sp => {
-    if (!ma(sp)) return sp;
+    const ida = ich(sp); if (!ida.length) return sp;
     const L1 = { ...sp.L, floats: sp.L.floats.slice(), wins: { ...sp.L.wins } };
-    for (const [id, w] of Object.entries(L1.wins)) {
-      const o = w && w.st && w.st.oglad;
-      if (!o || !L1.floats.some(f => f.id === id)) continue;
-      L1.floats = L1.floats.filter(f => f.id !== id); delete L1.wins[id];
-      if (L1.max === id) { L1.max = o.max && L1.wins[o.z] ? o.z : null; L1.lens = false; }
+    for (const id of ida) {
+      const o = L1.wins[id].st && L1.wins[id].st.oglad, max = L1.max === id;
+      bezBoku(L1, id); // a panel at its side goes with it
+      if (L1.floats.some(f => f.id === id)) L1.floats = L1.floats.filter(f => f.id !== id); else L1.tree = without(L1.tree, id);
+      delete L1.wins[id];
+      if (max) { L1.max = o && o.max && L1.wins[o.z] ? o.z : null; L1.lens = false; }
       if (L1.focus === id) L1.focus = null;
     }
     return { ...sp, L: L1 };
   }) };
 }
+/* the same windows, taken out and put back: round a merge, and over a reload (tylkoLinki) */
+function oknaKarty(st, tylkoLinki = false) {
+  const out = [];
+  for (const sp of arr(st.spaces)) for (const id of Object.keys(sp.L.wins)) {
+    if (!tylkoTejKarty(sp.L, id) || (tylkoLinki && !oknoZLinku(sp.L, id))) continue;
+    out.push({ u: sp.id, id, w: sp.L.wins[id], f: sp.L.floats.find(x => x.id === id) || null, boki: sp.L.floats.filter(x => x.przy === id).map(b => ({ f: b, w: sp.L.wins[b.id] })),
+      max: sp.L.max === id, lens: !!sp.L.lens, fokus: sp.L.focus === id, v: obj(st.views)[id] || null });
+  }
+  return clone(out);
+}
+function zOknamiKarty(st, lista) {
+  for (const x of lista) {
+    const sp = st.spaces.find(s => s.id === x.u) || st.spaces.find(s => s.id === st.cur) || st.spaces[0];
+    if (!sp || sp.L.wins[x.id]) continue;
+    sp.L.wins[x.id] = x.w;
+    if (x.f) sp.L.floats.push(x.f); else sp.L.tree = splitAt(sp.L.tree, leafIds(sp.L.tree)[0], 'bottom', x.id, 0.5);
+    for (const b of arr(x.boki)) if (!sp.L.wins[b.f.id]) { sp.L.wins[b.f.id] = b.w; sp.L.floats.push(b.f); }
+    if (x.max) { sp.L.max = x.id; sp.L.lens = x.lens; }
+    if (x.fokus) sp.L.focus = x.id;
+    if (x.v) (st.views ||= {})[x.id] = x.v;
+  }
+  return st;
+}
+const KEY_KARTY = 'jaskinia:okna-karty';
+let oknaSwoje = null; // set by the links (59a-linki.js): the window of a link that holds something of his nobody else has becomes an ordinary one; true when there was one
+function oknaKartyZapisz() { try { const l = oknaKarty(store, true); if (l.length) sessionStorage.setItem(KEY_KARTY, JSON.stringify(l)); else sessionStorage.removeItem(KEY_KARTY); } catch { /* a card without a session: after a reload the address brings the thing back */ } }
+function oknaKartyWczytaj() {
+  let l = null; try { l = JSON.parse(sessionStorage.getItem(KEY_KARTY) || '[]'); } catch { l = null; }
+  const okno = (id, w) => typeof id === 'string' && !!w && typeof w === 'object' && typeof w.type === 'string';
+  return arr(l).filter(x => x && okno(x.id, x.w) && (x.f === null || (x.f && x.f.id === x.id)) && arr(x.boki).every(b => b && b.f && okno(b.f.id, b.w)));
+}
+const bezZnakuLinku = L1 => { for (const w of Object.values(L1.wins)) if (w) delete w.link; return L1; }; // a copy, a saved layout: there it is a window like any other
 function loadStore() {
   let st = null;
   const raw = lsGet(KEY);
@@ -9144,7 +9200,7 @@ function loadStore() {
     }
     lsSet('jaskinia:start:dolozony', '1');
   }
-  out.spaces = bezOgladania(out).spaces;
+  out.spaces = bezOkienKarty(out).spaces;
   // „Tworzenie” comes the same way, once, at the end (16 Dec: the tools had no door; 52c-warsztat.js). Closed, it stays closed
   if (lsGet('jaskinia:tworzenie:dolozone') !== '1') {
     if (!out.spaces.some(sp => sp.preset === 'tworzenie')) {
@@ -9154,11 +9210,13 @@ function loadStore() {
     }
     lsSet('jaskinia:tworzenie:dolozone', '1');
   }
+  odnowStartowe(out);
   if (lsGet('jaskinia:start:otwieraj') === '1') { const sp = out.spaces.find(x => x.preset === 'start'); if (sp) out.cur = sp.id; }
   synced(raw, out);
   if (!st) zapamietajUrodzenie(out);
   if (raw == null || JSON.stringify(out) !== raw) dirty = true; // a repaired or migrated state is written at the next chance
-  return out;
+  const karta = oknaKartyWczytaj();
+  return karta.length ? repair(zOknamiKarty(out, karta)) : out;
 }
 
 /* ---------- several tabs (v6.1) ----------
@@ -9234,8 +9292,20 @@ function mergeSpace(bv, ov, tv) {
 function startowy(sp) {
   if (sp.start !== 1 || !PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || sp.purpose || arr(sp.L.floats).length || sp.L.max) return false;
   if (Object.values(sp.L.wins).some(w => w.pin || w.title || arr(obj(w.st).notes).length || obj(w.st).note)) return false;
-  const widok = L => JSON.stringify(mapLeaves(L.tree, l => ({ t: 'w', okno: (L.wins[l.id] || {}).type })));
-  return widok(sp.L) === widok(presetLayout(sp.preset));
+  return [UKLADY, DAWNE_UKLADY].some(U => U[sp.preset] && ksztaltUkladu(sp.L) === wzorUkladu(U[sp.preset]));
+}
+/* An untouched layout of before becomes today's; what its windows held goes with them by their kind. The windows' names are the same on every device, so two
+   of them renewing by themselves say the same thing and not two (mergeStores). A layout with his hand in it stays, and he is asked once (nowyUklad, 50-shell.js) */
+function odnowStartowe(st) {
+  let ile = 0;
+  for (const sp of arr(st.spaces)) {
+    if (!sp || !DAWNE_UKLADY[sp.preset] || !startowy(sp) || ksztaltUkladu(sp.L) !== wzorUkladu(DAWNE_UKLADY[sp.preset])) continue;
+    const zajete = new Set(st.spaces.flatMap(x => (x === sp ? [] : [...Object.keys(x.L.wins), ...arr(x.L.closed).map(c => c.id)]))), byly = Object.entries(sp.L.wins); let i = 0;
+    const L2 = zUkladu(UKLADY[sp.preset], () => { let id; do id = 'u' + sp.preset + ++i; while (zajete.has(id)); return id; });
+    for (const [id, w] of Object.entries(L2.wins)) { const d = byly.find(([, x]) => x.type === w.type); if (!d) continue; w.st = d[1].st || {}; w.z = d[1].z ?? w.z; if (st.views && st.views[d[0]]) st.views[id] = st.views[d[0]]; }
+    sp.L = { ...sp.L, tree: L2.tree, wins: L2.wins, focus: null }; ile++;
+  }
+  return ile;
 }
 /* The first time a browser meets his state in the house (55-feedback.js, domPrzyjmij): what it holds is mostly the starting layouts, which
    the house simply replaces. Taken for his own work, they won over his real layouts and went back to the house: after a first look at
@@ -9355,11 +9425,13 @@ function legacyWrite() {
 let saveT = 0, saveProblem = null, onSaveProblem = null;
 function persistNow() {
   clearTimeout(saveT);
+  if (store && oknaSwoje && oknaSwoje()) dirty = true;
+  if (store) oknaKartyZapisz();
   if (!storageOK || !store || !dirty) return; // nothing new here: an old copy never goes over a newer one
   const now = lsGet(KEY);
   if (now != null && now !== lastText && onForeign) onForeign(now); // another tab wrote first: merge, then write
   store.par = store.rev || null; store.rev = uid('r'); // this state, grown from the one this tab last shared
-  const zapis = bezOgladania(store), txt = JSON.stringify(zapis);
+  const zapis = bezOkienKarty(store), txt = JSON.stringify(zapis);
   let ok = lsSet(KEY, txt) === true;
   if (!ok) { trimBackups(Math.max(1, Math.floor(readBackups().length / 2))); ok = lsSet(KEY, txt) === true; }
   if (ok) { synced(txt, zapis); dirty = false; document.dispatchEvent(new CustomEvent('jk:stan')); }
@@ -9370,7 +9442,8 @@ function persist() { dirty = true; clearTimeout(saveT); saveT = setTimeout(persi
 
 /* ---------- snapshots: a whole Jaskinia in one object (copies, saved states, export) ---------- */
 function snapshotAll(st = store) {
-  return { spaces: clone(st.spaces), cur: st.cur, sel: st.sel, notes: clone(st.notes), views: clone(st.views), saved: clone(arr(st.saved)) };
+  const spaces = clone(st.spaces); for (const sp of spaces) if (sp && sp.L && sp.L.wins) bezZnakuLinku(sp.L);
+  return { spaces, cur: st.cur, sel: st.sel, notes: clone(st.notes), views: clone(st.views), saved: clone(arr(st.saved)) };
 }
 function fromSnapshot(d) {
   d = obj(d);
@@ -12345,7 +12418,7 @@ function undo() {
   if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().undo = []; updateUndoUI(); jtoast(t('Nie ma czego cofnąć')); return; } // written by a build whose layouts this one cannot read
   H().redo.push({ label: s0.label, L: clone(L), ...krokZnaki(s0) }); H().redoT = Date.now();
-  replaceL(s0.L);
+  replaceL(s0.L, s0.zapis);
   logEv(t('cofnięte: {0}', s0.label));
   jtoast(t('Cofnięte: {0}', s0.label));
 }
@@ -12355,11 +12428,15 @@ function redo() {
   if (!s0) { jtoast(t('Nie ma czego ponowić')); return; }
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().redo = []; updateUndoUI(); jtoast(t('Nie ma czego ponowić')); return; }
   H().undo.push({ label: s0.label, L: clone(L), t: Date.now(), ...krokZnaki(s0) });
-  replaceL(s0.L);
+  replaceL(s0.L, s0.zapis);
   logEv(t('ponowione: {0}', s0.label));
   jtoast(t('Ponowione: {0}', s0.label));
 }
-function replaceL(nl) { space.L = L = nl; afterChange(); }
+function replaceL(nl, zapis) {
+  // a step read back after a reload was written without the windows of this card: they stay on the screen
+  if (zapis) zOknamiKarty({ spaces: [{ id: space.id, L: nl }], cur: space.id, views: store.views }, oknaKarty({ spaces: [space], views: store.views }));
+  space.L = L = nl; afterChange();
+}
 const krokZnaki = s => ({ ...(s.okno ? { okno: s.okno } : {}), ...(s.start ? { start: s.start } : {}) }); // whose step it was goes with it both ways
 
 /* ---------- Ctrl+Z past a reload ----------
@@ -12368,7 +12445,7 @@ const krokZnaki = s => ({ ...(s.okno ? { okno: s.okno } : {}), ...(s.start ? { s
    for letter, the one they led to: another tab, his phone or an agent may have changed it meanwhile, and undoing over that would take back their move.
    A tile carried on Start is only named here: its places live in the house, and the house takes them back (cofnijNaStarcie). */
 const KEY_COF = 'jaskinia:cofanie', COF_ZNAKOW = 1500000;
-const bezPatrzenia = L1 => bezOgladania({ spaces: [{ L: L1 }] }).spaces[0].L; // a window he only looks through is never kept (15-store.js)
+const bezPatrzenia = L1 => bezOkienKarty({ spaces: [{ L: L1 }] }).spaces[0].L; // windows of this card alone are never kept (15-store.js)
 function cofanieTekst(uklady, historia) {
   const z = {}, ma = uklady.filter(sp => historia[sp.id] && (historia[sp.id].undo.length || historia[sp.id].redo.length));
   for (const sp of ma) {
@@ -13159,7 +13236,8 @@ function closedEntry(id, side0, pos0) {
   const dist = { right: W - r.x - r.w, left: r.x, bottom: Hh - r.y - r.h, top: r.y };
   const side = side0 || Object.keys(dist).reduce((a, b) => (dist[b] < dist[a] - 0.5 ? b : a));
   const pos = pos0 != null ? pos0 : side === 'left' || side === 'right' ? (r.y + r.h / 2) / Hh : (r.x + r.w / 2) / W;
-  return { key: uid('c'), id, at: Date.now(), win: clone(w), side, pos: clamp(pos, 0, 1),
+  const win = clone(w); delete win.link; // carried to the edge by hand: his window from now on
+  return { key: uid('c'), id, at: Date.now(), win, side, pos: clamp(pos, 0, 1),
     float: f ? { x: f.x, y: f.y, w: f.w, h: f.h, anchor: f.anchor || null } : null,
     bok: bokZapis(id), anchor: f ? null : anchorOf(L.tree, id), before: f ? null : withAsleep(clone(L.tree), L.closed), byly: f ? null : leafIds(L.tree), scroll: rt ? [Math.round(rt.body.scrollLeft), Math.round(rt.body.scrollTop)] : null };
 }
@@ -14670,10 +14748,10 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
   try { theirs = JSON.parse(text); } catch { return; }
   if (!theirs || typeof theirs !== 'object' || !Array.isArray(theirs.spaces)) return;
   theirs = repair(theirs);
-  const mine = store, m = mergeStores(zDomu ? pierwszyPrzodek(store) : anc || ancestorFor(theirs), store, theirs, zDomu);
+  const mine = store, karta = oknaKarty(store), nasze = bezOkienKarty(store), m = mergeStores(zDomu ? pierwszyPrzodek(nasze) : anc || ancestorFor(theirs), nasze, theirs, zDomu);
   synced(text, theirs);
   // at the first meeting with the house whatever of this browser is not in the merged state goes into a copy, also when nothing lost a conflict
-  const przed = zDomu && cosGinie(mine, m.st) ? makeBackup(t('z tej przeglądarki, sprzed pierwszego wejścia'), null, mine) : null;
+  const przed = zDomu && cosGinie(nasze, m.st) ? makeBackup(t('z tej przeglądarki, sprzed pierwszego wejścia'), null, mine) : null;
   if (m.lost.length) {
     // what lost a real conflict stays in an automatic copy, each side on its own: the other tab's state when something of
     // it lost, and this tab's state when something of this one lost (both can lose in one merge: GPT and Medium, 18 Oct)
@@ -14686,8 +14764,9 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
     else if (kT && kO) jtoast(t('To samo zmieniło się w dwóch kartach naraz. Nowsza notatka i układ z tej karty zostały, a druga wersja czeka w kopiach automatycznych.'), { label: t('Pokaż'), act: () => openSettings('kopie') }, 9000);
     else jtoast(t('To samo zmieniło się w dwóch kartach naraz, a pamięć przeglądarki jest pełna: drugiej wersji nie dało się odłożyć do kopii. Zapisz całą Jaskinię do pliku (Ustawienia → Eksport).'), { label: t('Pokaż'), act: () => openSettings('dane') }, 15000);
   }
-  adoptStore(repair(m.st));
-  if (!sameParts(store, theirs)) dirty = true; // this tab still holds something the other one has not seen
+  odnowStartowe(m.st);
+  adoptStore(zOknamiKarty(repair(m.st), karta));
+  if (!sameParts(bezOkienKarty(store), theirs)) dirty = true; // this tab still holds something the other one has not seen
 }
 /* the layouts this browser had before it met the house, back over the ones from there, and the other way round: what they replace is kept by
    this very page (and in a copy, when there is room for one), so the way back is one click too */
@@ -14717,9 +14796,9 @@ function handleLegacy() {
 function adoptStore(next) {
   // the house mostly brings back exactly what this page already shows (every opening on the same computer): then nothing is built
   // anew, so an open menu stays open and nothing changes under his hand (22 Dec)
-  if (next.cur === store.cur && next.sel === store.sel && sameParts(store, next)) { store.rev = next.rev; store.par = next.par; return; }
-  const prevNotes = store.notes;
-  for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id); if (!old || JSON.stringify(old.L) !== JSON.stringify(sp.L)) delete hist[sp.id]; }
+  if (next.cur === store.cur && next.sel === store.sel && sameParts(bezOkienKarty(store), bezOkienKarty(next))) { store.rev = next.rev; store.par = next.par; return; }
+  const prevNotes = store.notes, tekst = sp => JSON.stringify(bezPatrzenia(sp.L));
+  for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id); if (!old || tekst(old) !== tekst(sp)) delete hist[sp.id]; }
   store = next;
   const keep = allWinIds(store);
   for (const id of [...RT.keys()]) if (!keep.has(id)) dropWin(id);
@@ -14845,7 +14924,15 @@ function setSpace(id) {
   renderTabs(); updateUndoUI();
   apply();
   for (const wid of allIds()) refreshWin(wid);
-  persist();
+  persist(); nowyUklad(sp);
+}
+/* his own layout of before stays his; once in a browser he hears what the starting one is now, and one click takes it (Ctrl+Z gives his back) */
+const NOWE_UKLADY = { start: 'Start ma nowy układ: jedna duża przestrzeń, a obok karta zaznaczonego projektu.', granie: 'Granie ma nowy układ: gra stoi na całą wysokość okna.', projekt: 'Projekt ma nowy układ: notatki nie stoją już dwa razy.' };
+function nowyUklad(sp) {
+  if (!sp || phone || !NOWE_UKLADY[sp.preset] || sp.start || !DAWNE_UKLADY[sp.preset] || ksztaltUkladu(sp.L, false) !== wzorUkladu(DAWNE_UKLADY[sp.preset], false)) return;
+  const k = 'jaskinia:nowy-uklad:' + sp.preset;
+  if (lsGet(k) || !storageOK) return;
+  setTimeout(() => { if (space !== sp || lsGet(k)) return; lsSet(k, '1'); jtoast(t(NOWE_UKLADY[sp.preset]), { label: t('Weź ten układ'), act: () => resetSpace(sp.id) }, 15000); }, 2500);
 }
 function uniqueName(base) {
   let n = base, i = 2;
@@ -15287,6 +15374,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
+  domStanPrzyszedl.then(() => nowyUklad(space)); // the first tab too
   drzwiStart = askDoor(); drzwiStart.then(ja => { if (ja) B.UI.wlasciciel = true; czekaStart(); wejsciaStart(); doCiebieStart(); if (ja) for (const d of document.querySelectorAll('.snote-g[data-obcy]')) d.replaceWith(...[...d.children].slice(1)); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   /* a drag that starts on what cannot be selected (a plot of the map, a card, a window's bar) selects nothing in the window it passes over either: the browser would mark
      the neighbour's text from there (a blind hand, 24 Dec, from the map over the Kataster) */
@@ -20416,7 +20504,7 @@ function domPrzyjmij(stan, kopie) {
   // What this very browser sent on its way out and never heard back about is no other tab's work: everything here has grown from it (24 Dec: each reload
   // right after a move said „To samo zmieniło się w dwóch kartach naraz” to a man with one tab)
   const znane = domSpotkany(b), nasz = !!stan.rev && arr(b.wyslane).includes(stan.rev), local = lsGet(KEY), obok = !znane && !nasz && domPusty;
-  takeForeign(JSON.stringify(stan), nasz ? partsOf(stan) : znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(store) : null, !znane && !nasz && !obok);
+  takeForeign(JSON.stringify(stan), nasz ? partsOf(stan) : znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(bezOkienKarty(store)) : null, !znane && !nasz && !obok);
   lastText = local; dirty = true; persistNow(); // the merged state is this tab's own now: written here, then (rarely) home
   if (Array.isArray(kopie)) {
     const mine = readBackups(), ids = new Set(mine.map(x => x.id));
@@ -25869,7 +25957,7 @@ function route(hash, inner) {
   const h0 = readHash(hash);
   if (!h0 || !store) return false;
   const i = h0.indexOf('~'), k = (i < 0 ? h0 : h0.slice(0, i)).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), v = i < 0 ? '' : h0.slice(i + 1); // „#ściana” is „#sciana”: he types the word he sees on the tab (24 Dec)
-  if (k === 'rzecz' && v) { rzeczZAdresu(String(hash).replace(/^#rzecz~/i, '')); return true; } // as it was written: its parts carry signs of their own
+  if (k === 'rzecz' && v) { rzeczZAdresu(String(hash).replace(/^#rzecz~/i, ''), inner ? L.focus : null); return true; } // as it was written: its parts carry signs of their own
   if (k === 'notatka' && v) {
     if (!store.notes[v]) { nieMa(t('Tej notatki tu nie ma. Notatki są tylko na Twoich urządzeniach.'), inner); return false; }
     openWinOfType('notatki', { free: true, w: 0.5, h: 0.7, st: { note: v } }); logEv(t('adres: {0}', '#' + h0)); return true;
@@ -25958,7 +26046,7 @@ function showMaterial(id) {
    stood open, or a reload would put the desk of the link over the one he made of it meanwhile (the hand, 22 Dec). */
 let adresMoze = false;
 function zAdresu(h, wejscie) {
-  const idz = () => { adresMoze = true; const tak = route(h), v = readHash(h); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); return tak; }; // a thing sets the bar itself, when its window stands
+  const idz = () => { adresMoze = true; const przed = linkPrzed(), tak = route(h), v = readHash(h); if (tak && !/^rzecz~/i.test(v)) oknaPoLinku(przed); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); return tak; }; // a thing sets the bar itself, when its window stands
   // a link that leads nowhere says so (24 Dec); a sign after # clicked in some text on the page stays quiet, and what has a ~ in it spoke for itself in route
   const naKoniec = () => { const tak = idz(), v = readHash(h); if (tak === false && wejscie && v && !v.includes('~')) nieMa(t('Ten link prowadzi do „{0}”, a takiego miejsca w Jaskini nie ma.', v)); return tak; };
   if (adresMoze || domSpotkany()) { naKoniec(); return; }
@@ -26191,18 +26279,36 @@ function ustawPasek() {
 
 /* ---------- a link was opened: he stands on the thing ---------- */
 let adresCzeka = false; // an address is being opened: the bar keeps it until its window stands
-async function rzeczZAdresu(ogon) {
+/* Whatever a link puts on the screen stands in this card of the browser alone (15-store.js, windows of this card), and the window of the link before it gives it
+   its place. skad: the window the link was clicked in, which he is reading, so it stays (an address from outside has none). przed: how things stood before */
+const linkPrzed = () => ({ u: space.id, byly: new Set(allWinIds()), linki: new Set(allIds().filter(id => oknoZLinku(L, id))), krokow: H().undo.length, start: space.start });
+function oknaPoLinku(przed, skad = null, tylko = null) {
+  if (space.id !== przed.u) return; // the link opened a tab of its own
+  const nowe = (tylko || allIds()).filter(id => L.wins[id] && !przed.byly.has(id) && !czyjBok(id)), zostaje = new Set([...nowe, skad, czyjBok(skad)]);
+  // the window of the link before may itself have taken the new thing in (a game window plays the next game)
+  if (!nowe.length) { if (przed.linki.has(L.focus) && !oknoZLinku(L, L.focus) && !tylko) { const w = L.wins[L.focus]; w.link = znakLinku(w, L.floats.find(f => f.id === L.focus)); persist(); } return; }
+  const ida = [...przed.linki].filter(id => L.wins[id] && !zostaje.has(id) && oknoZLinku(L, id) && !maSwoje(id));
+  for (const id of nowe) { const w = L.wins[id]; if (!(w.st && w.st.oglad)) w.link = znakLinku(w, L.floats.find(f => f.id === id)); }
+  if (przed.start === 1 && H().undo.length <= przed.krokow + nowe.length) space.start = 1; // following a link is not arranging the layout
+  for (const id of ida) closeWin(L, id);
+  if (ida.length) afterChange(); else persist();
+}
+/* something of his that only this browser holds: steps in a work the house does not have, or changes to one he only looked at */
+function maSwoje(id) { const e = LIVE.get(id), p = e && e.zywa ? ZYWE.get(e.zywa) : null; return !!(e && e.pracaZmieniona) || !!(p && !p.dom && p.d.kroki.length); }
+oknaSwoje = () => { let byly = false; if (L) for (const id of allIds()) if (oknoZLinku(L, id) && maSwoje(id)) { delete L.wins[id].link; byly = true; } return byly; };
+async function rzeczZAdresu(ogon, skad = L.focus) { // asked for in a window, the thing never takes that window's place
   const a = ADR.czytajOgon(ogon);
   if (!a) { jtoast(t('Ten link jest zepsuty: nie ma w nim adresu rzeczy.')); return null; }
   if (!hasMiejsce()) { jtoast(t('Tu nie ma domu, z którego można wziąć tę rzecz.')); return null; }
   const slowo = slowoZOgona(ogon); if (slowo && miejsceJa !== true) zywaZaproszenie(a.id, slowo); // he was invited to build (52j)
   adresCzeka = true;
-  const zKartki = window.__JASK_RZECZ; window.__JASK_RZECZ = null; let okno = null; // the card shown before the windows stood asked for it already (ladowanie.mjs)
+  const zKartki = window.__JASK_RZECZ; window.__JASK_RZECZ = null; let okno = null, przed = null; // the card shown before the windows stood asked for it already (ladowanie.mjs)
   try {
     const { status, d } = await (zKartki && zKartki.id === a.id ? zKartki.pytanie : rzGet('/api/srodowisko/rzecz?historia=1&id=' + a.id)).catch(() => ({ status: 0, d: null }));
-    const r = d && d.rzecz && d.rzecz.id === a.id ? d.rzecz : null;
+    const r = d && d.rzecz && d.rzecz.id === a.id ? d.rzecz : null; przed = linkPrzed();
     return (okno = r ? await otworzRzecz(r, a) : oknoRzeczy(a, { brak: status }));
-  } catch (err) { console.error(err); return (okno = oknoRzeczy(a, {})); } finally {
+  } catch (err) { console.error(err); przed ||= linkPrzed(); return (okno = oknoRzeczy(a, {})); } finally {
+    if (okno && przed) oknaPoLinku(przed, skad, [okno]);
     const d = okno && adresOkna(okno); // a name for the link: what the window calls it, or the name it came with
     if (okno && (a.wersja || a.miejsce.length || !d || d.id !== a.id)) cele.set(okno, { a: { ...a, nazwa: (d && d.id === a.id && d.nazwa) || nazwaZOgona(ogon) }, okna: JSON.stringify(d), od: Math.max(Date.now(), rekaKiedy) }); else cele.delete(okno);
     adresCzeka = false; pasekAdresu(); zdejmijKartke(okno); if (okno) goscNaCalePole();
@@ -26371,9 +26477,10 @@ document.addEventListener('click', e => {
   if (u.origin !== location.origin) return;
   if (u.searchParams.get('tekst') === '1') return; // the plain text for agents is what was asked for
   const a = ADR.czytajLink(u.href, location.href);
-  if (a) { e.preventDefault(); rzeczZAdresu(ADR.ogon(a)); return; }
+  const skad = el.closest('section.win')?.dataset.id || null; // the window he clicked it in
+  if (a) { e.preventDefault(); rzeczZAdresu(ADR.ogon(a), skad); return; }
   if (/^\/jaskinia\/?$/.test(u.pathname) && u.hash.length > 1 && (el.classList.contains('jk-a') || el.classList.contains('cz-otworz'))) { // „Otwórz” of a request too: when the address bar already named the project, the browser's own way did nothing
-    e.preventDefault(); if (!route(u.hash)) jtoast(t('Tego linku nie umiem otworzyć: {0}', u.hash)); }
+    e.preventDefault(); const przed = linkPrzed(); if (!route(u.hash)) jtoast(t('Tego linku nie umiem otworzyć: {0}', u.hash)); else oknaPoLinku(przed, skad); }
 });
 document.head.append(h('style', { id: 'jk-a-styl', text: `
 .jk-a{color:var(--hand);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--hand) 45%,transparent);text-underline-offset:2px;overflow-wrap:anywhere}

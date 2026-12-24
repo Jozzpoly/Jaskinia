@@ -7,7 +7,7 @@ const wyniki = []; const ok = (n, w, s = '') => wyniki.push((w ? 'TAK ' : 'NIE '
   await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
   await ctx.route('**/*', r => ['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' }));
   const p = await ctx.newPage(); const bledy = []; p.on('pageerror', e => bledy.push(e.message));
-  await p.goto(BAZA + '/jaskinia/#start', { waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
+  await p.goto(BAZA + '/jaskinia/#przeglad', { waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
   // a line of plain text inside some window's body, wide enough to drag across
   const znajdz = () => p.evaluate(() => {
     const ok = e => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 160 && r.height > 8 && r.top > 60 && r.bottom < innerHeight - 20 && cs.userSelect !== 'none' && !e.closest('button, a, input, textarea, select, svg, .whead'); };

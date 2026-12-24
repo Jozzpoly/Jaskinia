@@ -61,7 +61,7 @@ test('KL5. dom oddał to samo, co już stoi: nic się nie buduje od nowa, menu z
   const zrobione = [], zapisz = (n) => () => { zrobione.push(n); };
   const g = { obj: (x) => x || {}, arr: (x) => x || [], hist: {}, RT: new Map(), allWinIds: () => new Set(['w1']), dropWin: zapisz('zdjęte'), allIds: () => ['w1'], document: { activeElement: null, dispatchEvent: zapisz('jk:stan') }, CustomEvent: class {},
     ...Object.fromEntries(['closeMenusWTle', 'renderTabs', 'updateUndoUI', 'updateSelStyle', 'renderSelBox', 'renderDock', 'apply', 'refreshWin'].map((n) => [n, zapisz(n)])) };
-  const x = new Function(...Object.keys(g), 'pocz', 'let store = pocz, space = pocz.spaces[0], L = space.L;' + wytnij(M, 'const asMap =', 'function synced(') + wytnij(M, 'const sameMap =', '/* each map:') + wytnij(S, 'function adoptStore(', 'function restoreBackup(') + 'return { adoptStore, get store() { return store; } };')(...Object.values(g), stan());
+  const x = new Function(...Object.keys(g), 'pocz', 'let store = pocz, space = pocz.spaces[0], L = space.L;' + 'const bezOkienKarty = (x) => x, bezPatrzenia = (x) => x;' + wytnij(M, 'const asMap =', 'function synced(') + wytnij(M, 'const sameMap =', '/* each map:') + wytnij(S, 'function adoptStore(', 'function restoreBackup(') + 'return { adoptStore, get store() { return store; } };')(...Object.values(g), stan());
   x.adoptStore(stan({ rev: 'r5', par: 'r4' }));
   assert.deepEqual(zrobione, [], 'ten sam stan: ani jednego przerysowania');
   assert.deepEqual([x.store.rev, x.store.par], ['r5', 'r4'], 'ale karta wie, od którego zapisu idzie dalej');

@@ -27,21 +27,32 @@ function newWinId(taken) {
   if (taken) taken.add(id);
   return id;
 }
-function presetLayout(key) {
-  const wins = {}, taken = new Set();
-  const w = (type, z = 1) => { const id = newWinId(taken); wins[id] = { type, z, pin: null, st: {} }; return leaf(id); };
-  let tree;
-  if (key === 'przeglad') tree = row(0.6, col(0.74, w('mapa'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9)));
-  else if (key === 'granie') tree = row(0.33, col(0.58, w('zagraj'), w('spis')), col(0.6, w('gra'), row(0.5, w('stan'), w('rytm'))));
-  else if (key === 'statystyki') tree = col(0.55, row(0.7, w('wykres'), w('zegar')), row(0.58, w('ranking'), w('rok')));
-  else if (key === 'projekt') tree = row(0.5, w('karta', 0.9), col(0.56, w('galezie'), row(0.5, w('stan'), w('rytm'))));
-  else if (key === 'sciana') tree = row(0.72, w('sciana'), w('karta', 0.85));
-  // Start (Przestrzeń, 10 Dec): the layout of Przegląd with the Przestrzeń where the parcel map was, its eyes beside it
-  else if (key === 'start') tree = row(0.7, col(0.78, w('przestrzen'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9)));
-  else if (key === 'tworzenie') tree = w('warsztat'); // one desk: the shelves, or the work taken from them (52c-warsztat.js)
-  else tree = w('wybor');
+/* Today's starting layouts. Until 24 Dec three of them said one thing twice: under a game stood the repository's notes and the working hours, „Projekt” had the
+   notes in the card and once more beside it, and „Start” was „Przegląd” with another map. Now a game has its whole height, and Start is one large space with
+   the chosen project's card beside it. */
+const UKLADY = {
+  przeglad: w => row(0.6, col(0.74, w('mapa'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9))),
+  granie: w => row(0.31, col(0.62, w('zagraj'), w('spis')), w('gra')),
+  statystyki: w => col(0.55, row(0.7, w('wykres'), w('zegar')), row(0.58, w('ranking'), w('rok'))),
+  projekt: w => row(0.5, w('karta', 0.9), col(0.62, w('galezie'), w('rytm'))),
+  sciana: w => row(0.72, w('sciana'), w('karta', 0.85)),
+  start: w => row(0.74, w('przestrzen'), w('karta', 0.85)),
+  tworzenie: w => w('warsztat'), // one desk: the shelves, or the work taken from them (52c-warsztat.js)
+};
+/* how those three came before: a layout that still stands exactly so, and that nobody touched, becomes today's (odnowStartowe) */
+const DAWNE_UKLADY = {
+  granie: w => row(0.33, col(0.58, w('zagraj'), w('spis')), col(0.6, w('gra'), row(0.5, w('stan'), w('rytm')))),
+  projekt: w => row(0.5, w('karta', 0.9), col(0.56, w('galezie'), row(0.5, w('stan'), w('rytm')))),
+  start: w => row(0.7, col(0.78, w('przestrzen'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9))),
+};
+function zUkladu(budowa, nowyId) {
+  const wins = {}, tree = budowa((type, z = 1) => { const id = nowyId(); wins[id] = { type, z, pin: null, st: {} }; return leaf(id); });
   return { tree, wins, floats: [], max: null, focus: null, stats: {} };
 }
+function presetLayout(key) { const taken = new Set(); return zUkladu(UKLADY[key] || (w => w('wybor')), () => newWinId(taken)); }
+// which windows stand where, without their names; zMiara false: also without how wide they are
+const ksztaltUkladu = (L, zMiara = true) => JSON.stringify(mapLeaves(L.tree, l => ({ t: 'w', okno: (L.wins[l.id] || {}).type })), (k, v) => (k === 'r' && !zMiara ? undefined : v));
+const wzorUkladu = (budowa, zMiara) => { let i = 0; return ksztaltUkladu(zUkladu(budowa, () => 'x' + ++i), zMiara); };
 const defaultSel = () => (FRESH.find(r => r.pages && !r.tab && r.life !== 'zakończone') || FRESH.find(r => r.pages && r.life !== 'zakończone') || FRESH[0]).name; // a game that can run in the game window
 function freshStore() {
   const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {} };
@@ -53,7 +64,7 @@ function freshStore() {
 
 /* ---------- window ids: a copy of a layout gets its own ids (two workspaces never share a window) ---------- */
 function remapLayout(src, taken = new Set(), views = null) {
-  const nl = clone(src), map = {};
+  const nl = bezZnakuLinku(clone(src)), map = {};
   for (const old of Object.keys(src.wins)) map[old] = newWinId(taken);
   nl.wins = Object.fromEntries(Object.entries(nl.wins).map(([k, v]) => [map[k], v]));
   nl.tree = mapLeaves(nl.tree, l => leaf(map[l.id] || l.id));
@@ -158,24 +169,69 @@ function repair(st) {
   for (const k of Object.keys(st.views)) if (!seenWin.has(k) || !st.views[k] || typeof st.views[k] !== 'object') delete st.views[k];
   return st;
 }
-/* A work he is only looking at (52b-prace.js) belongs to this screen: it is never written down, so neither a reload, nor another tab,
-   nor his other device sees it, and none of them can close it (attack, 16 Dec: opening a second tab took the first one's) */
-function bezOgladania(st) {
-  const ma = sp => Object.values(sp.L.wins).some(w => w && w.st && w.st.oglad);
-  if (!st.spaces.some(ma)) return st;
+/* ---------- windows of this card alone ----------
+   A work he is only looking at (st.oglad, 52b-prace.js) and a window a link has opened (w.link, 59a-linki.js) belong to this card of the browser. Neither is
+   written down with his layout, so no other tab, none of his devices and no later link finds them there, and none can close them; what comes from outside is
+   merged past them (attack, 16 Dec: opening a second tab took the first one's). Fable's hand, 24 Dec: eight links one after another left fourteen living
+   windows on the layout, and the eighth work took 6 to 14 s to come.
+   The window of a link is an ordinary one from the first thing his hand does to it: moves, resizes, docks or names it, or puts something else in it. Until
+   then the next link takes its place. A reload of the card gives the windows of links back; a work he only looked at goes with the page. */
+const znakLinku = (w, f) => [f ? [f.x, f.y, f.w, f.h].map(v => Math.round(v * 1e4)).join(' ') : 'tel', w.type, w.pin || '', (w.st && w.st.gosc && w.st.gosc.id) || ''].join('|');
+function oknoZLinku(L, id) {
+  const w = L.wins[id]; if (!w || typeof w.link !== 'string' || w.title) return false;
+  const f = L.floats.find(x => x.id === id);
+  return !(f && f.anchor) && (f ? !f.przy : w.link.startsWith('tel|') && leafIds(L.tree).length > 1) && w.link === znakLinku(w, f);
+}
+const tylkoTejKarty = (L, id) => !!(L.wins[id] && L.wins[id].st && L.wins[id].st.oglad && L.floats.some(f => f.id === id)) || oknoZLinku(L, id);
+function bezOkienKarty(st) {
+  const ich = sp => Object.keys(sp.L.wins).filter(id => tylkoTejKarty(sp.L, id));
+  if (!st.spaces.some(sp => ich(sp).length)) return st;
   return { ...st, spaces: st.spaces.map(sp => {
-    if (!ma(sp)) return sp;
+    const ida = ich(sp); if (!ida.length) return sp;
     const L1 = { ...sp.L, floats: sp.L.floats.slice(), wins: { ...sp.L.wins } };
-    for (const [id, w] of Object.entries(L1.wins)) {
-      const o = w && w.st && w.st.oglad;
-      if (!o || !L1.floats.some(f => f.id === id)) continue;
-      L1.floats = L1.floats.filter(f => f.id !== id); delete L1.wins[id];
-      if (L1.max === id) { L1.max = o.max && L1.wins[o.z] ? o.z : null; L1.lens = false; }
+    for (const id of ida) {
+      const o = L1.wins[id].st && L1.wins[id].st.oglad, max = L1.max === id;
+      bezBoku(L1, id); // a panel at its side goes with it
+      if (L1.floats.some(f => f.id === id)) L1.floats = L1.floats.filter(f => f.id !== id); else L1.tree = without(L1.tree, id);
+      delete L1.wins[id];
+      if (max) { L1.max = o && o.max && L1.wins[o.z] ? o.z : null; L1.lens = false; }
       if (L1.focus === id) L1.focus = null;
     }
     return { ...sp, L: L1 };
   }) };
 }
+/* the same windows, taken out and put back: round a merge, and over a reload (tylkoLinki) */
+function oknaKarty(st, tylkoLinki = false) {
+  const out = [];
+  for (const sp of arr(st.spaces)) for (const id of Object.keys(sp.L.wins)) {
+    if (!tylkoTejKarty(sp.L, id) || (tylkoLinki && !oknoZLinku(sp.L, id))) continue;
+    out.push({ u: sp.id, id, w: sp.L.wins[id], f: sp.L.floats.find(x => x.id === id) || null, boki: sp.L.floats.filter(x => x.przy === id).map(b => ({ f: b, w: sp.L.wins[b.id] })),
+      max: sp.L.max === id, lens: !!sp.L.lens, fokus: sp.L.focus === id, v: obj(st.views)[id] || null });
+  }
+  return clone(out);
+}
+function zOknamiKarty(st, lista) {
+  for (const x of lista) {
+    const sp = st.spaces.find(s => s.id === x.u) || st.spaces.find(s => s.id === st.cur) || st.spaces[0];
+    if (!sp || sp.L.wins[x.id]) continue;
+    sp.L.wins[x.id] = x.w;
+    if (x.f) sp.L.floats.push(x.f); else sp.L.tree = splitAt(sp.L.tree, leafIds(sp.L.tree)[0], 'bottom', x.id, 0.5);
+    for (const b of arr(x.boki)) if (!sp.L.wins[b.f.id]) { sp.L.wins[b.f.id] = b.w; sp.L.floats.push(b.f); }
+    if (x.max) { sp.L.max = x.id; sp.L.lens = x.lens; }
+    if (x.fokus) sp.L.focus = x.id;
+    if (x.v) (st.views ||= {})[x.id] = x.v;
+  }
+  return st;
+}
+const KEY_KARTY = 'jaskinia:okna-karty';
+let oknaSwoje = null; // set by the links (59a-linki.js): the window of a link that holds something of his nobody else has becomes an ordinary one; true when there was one
+function oknaKartyZapisz() { try { const l = oknaKarty(store, true); if (l.length) sessionStorage.setItem(KEY_KARTY, JSON.stringify(l)); else sessionStorage.removeItem(KEY_KARTY); } catch { /* a card without a session: after a reload the address brings the thing back */ } }
+function oknaKartyWczytaj() {
+  let l = null; try { l = JSON.parse(sessionStorage.getItem(KEY_KARTY) || '[]'); } catch { l = null; }
+  const okno = (id, w) => typeof id === 'string' && !!w && typeof w === 'object' && typeof w.type === 'string';
+  return arr(l).filter(x => x && okno(x.id, x.w) && (x.f === null || (x.f && x.f.id === x.id)) && arr(x.boki).every(b => b && b.f && okno(b.f.id, b.w)));
+}
+const bezZnakuLinku = L1 => { for (const w of Object.values(L1.wins)) if (w) delete w.link; return L1; }; // a copy, a saved layout: there it is a window like any other
 function loadStore() {
   let st = null;
   const raw = lsGet(KEY);
@@ -213,7 +269,7 @@ function loadStore() {
     }
     lsSet('jaskinia:start:dolozony', '1');
   }
-  out.spaces = bezOgladania(out).spaces;
+  out.spaces = bezOkienKarty(out).spaces;
   // „Tworzenie” comes the same way, once, at the end (16 Dec: the tools had no door; 52c-warsztat.js). Closed, it stays closed
   if (lsGet('jaskinia:tworzenie:dolozone') !== '1') {
     if (!out.spaces.some(sp => sp.preset === 'tworzenie')) {
@@ -223,11 +279,13 @@ function loadStore() {
     }
     lsSet('jaskinia:tworzenie:dolozone', '1');
   }
+  odnowStartowe(out);
   if (lsGet('jaskinia:start:otwieraj') === '1') { const sp = out.spaces.find(x => x.preset === 'start'); if (sp) out.cur = sp.id; }
   synced(raw, out);
   if (!st) zapamietajUrodzenie(out);
   if (raw == null || JSON.stringify(out) !== raw) dirty = true; // a repaired or migrated state is written at the next chance
-  return out;
+  const karta = oknaKartyWczytaj();
+  return karta.length ? repair(zOknamiKarty(out, karta)) : out;
 }
 
 /* ---------- several tabs (v6.1) ----------
@@ -303,8 +361,20 @@ function mergeSpace(bv, ov, tv) {
 function startowy(sp) {
   if (sp.start !== 1 || !PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || sp.purpose || arr(sp.L.floats).length || sp.L.max) return false;
   if (Object.values(sp.L.wins).some(w => w.pin || w.title || arr(obj(w.st).notes).length || obj(w.st).note)) return false;
-  const widok = L => JSON.stringify(mapLeaves(L.tree, l => ({ t: 'w', okno: (L.wins[l.id] || {}).type })));
-  return widok(sp.L) === widok(presetLayout(sp.preset));
+  return [UKLADY, DAWNE_UKLADY].some(U => U[sp.preset] && ksztaltUkladu(sp.L) === wzorUkladu(U[sp.preset]));
+}
+/* An untouched layout of before becomes today's; what its windows held goes with them by their kind. The windows' names are the same on every device, so two
+   of them renewing by themselves say the same thing and not two (mergeStores). A layout with his hand in it stays, and he is asked once (nowyUklad, 50-shell.js) */
+function odnowStartowe(st) {
+  let ile = 0;
+  for (const sp of arr(st.spaces)) {
+    if (!sp || !DAWNE_UKLADY[sp.preset] || !startowy(sp) || ksztaltUkladu(sp.L) !== wzorUkladu(DAWNE_UKLADY[sp.preset])) continue;
+    const zajete = new Set(st.spaces.flatMap(x => (x === sp ? [] : [...Object.keys(x.L.wins), ...arr(x.L.closed).map(c => c.id)]))), byly = Object.entries(sp.L.wins); let i = 0;
+    const L2 = zUkladu(UKLADY[sp.preset], () => { let id; do id = 'u' + sp.preset + ++i; while (zajete.has(id)); return id; });
+    for (const [id, w] of Object.entries(L2.wins)) { const d = byly.find(([, x]) => x.type === w.type); if (!d) continue; w.st = d[1].st || {}; w.z = d[1].z ?? w.z; if (st.views && st.views[d[0]]) st.views[id] = st.views[d[0]]; }
+    sp.L = { ...sp.L, tree: L2.tree, wins: L2.wins, focus: null }; ile++;
+  }
+  return ile;
 }
 /* The first time a browser meets his state in the house (55-feedback.js, domPrzyjmij): what it holds is mostly the starting layouts, which
    the house simply replaces. Taken for his own work, they won over his real layouts and went back to the house: after a first look at
@@ -424,11 +494,13 @@ function legacyWrite() {
 let saveT = 0, saveProblem = null, onSaveProblem = null;
 function persistNow() {
   clearTimeout(saveT);
+  if (store && oknaSwoje && oknaSwoje()) dirty = true;
+  if (store) oknaKartyZapisz();
   if (!storageOK || !store || !dirty) return; // nothing new here: an old copy never goes over a newer one
   const now = lsGet(KEY);
   if (now != null && now !== lastText && onForeign) onForeign(now); // another tab wrote first: merge, then write
   store.par = store.rev || null; store.rev = uid('r'); // this state, grown from the one this tab last shared
-  const zapis = bezOgladania(store), txt = JSON.stringify(zapis);
+  const zapis = bezOkienKarty(store), txt = JSON.stringify(zapis);
   let ok = lsSet(KEY, txt) === true;
   if (!ok) { trimBackups(Math.max(1, Math.floor(readBackups().length / 2))); ok = lsSet(KEY, txt) === true; }
   if (ok) { synced(txt, zapis); dirty = false; document.dispatchEvent(new CustomEvent('jk:stan')); }
@@ -439,7 +511,8 @@ function persist() { dirty = true; clearTimeout(saveT); saveT = setTimeout(persi
 
 /* ---------- snapshots: a whole Jaskinia in one object (copies, saved states, export) ---------- */
 function snapshotAll(st = store) {
-  return { spaces: clone(st.spaces), cur: st.cur, sel: st.sel, notes: clone(st.notes), views: clone(st.views), saved: clone(arr(st.saved)) };
+  const spaces = clone(st.spaces); for (const sp of spaces) if (sp && sp.L && sp.L.wins) bezZnakuLinku(sp.L);
+  return { spaces, cur: st.cur, sel: st.sel, notes: clone(st.notes), views: clone(st.views), saved: clone(arr(st.saved)) };
 }
 function fromSnapshot(d) {
   d = obj(d);
