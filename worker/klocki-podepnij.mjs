@@ -25,7 +25,8 @@ export function klientPodepnij() {
   // Liczby w obiekcie gry. Z opisem: te, które autor nazwał. Bez opisu: wszystkie proste pola, także w grupach
   function zObiektu(skad, opis) {
     var mowil = false, daj = typeof skad === 'function' ? function () { try { return skad() || null; } catch (e) { return null; } } : function () { return skad; }; // gra może jeszcze nie mieć postaci
-    function wszystkie(o, s, l) { Object.keys(o).forEach(function (k) { var v = o[k], t = s.concat(k); if (/[.]/.test(k) || l.length >= 300) return; if (prosta(v)) l.push(t); else if (grupa(v) && s.length < 3 && Object.getPrototypeOf(v) === Object.prototype) wszystkie(v, t, l); }); return l; }
+    var ZYJE = /^(x|y|z|vx|vy|vz|vel\w*|pos\w*|predkosc[XYZ]|hp|zycie|health|score|wynik|punkty|points|czas|time|timer|t|dt|fps|frame|klatka|tick|amunicja|ammo|lives|exp|xp|gold|kasa|coins|onGround|naZiemi|grounded|alive|zyje|dead|paused|pauza)$/; // bez opisu: to stan gry, nie nastawa
+    function wszystkie(o, s, l) { Object.keys(o).forEach(function (k) { var v = o[k], t = s.concat(k); if (/[.]/.test(k) || ZYJE.test(k) || l.length >= 300) return; if (prosta(v)) l.push(t); else if (grupa(v) && s.length < 3 && Object.getPrototypeOf(v) === Object.prototype) wszystkie(v, t, l); }); return l; }
     return {
       teraz: daj,
       pola: function () {
@@ -59,7 +60,7 @@ export function klientPodepnij() {
       if (radio) { o.nazwa = (el.closest('[role=radiogroup]') && el.closest('[role=radiogroup]').getAttribute('aria-label')) || el.name || o.nazwa; o.jedn = ''; }
       var s = gn ? [slowo(gn) || 'grupa', k] : [k], id = s.join('.'), n = 2; while (poKluczu[id] && poKluczu[id].el.isConnected && !(radio && poKluczu[id].el.name === el.name)) { s[s.length - 1] = k + '_' + n++; id = s.join('.'); }
       if (radio && poKluczu[id] && poKluczu[id].el.isConnected) { poEl.set(el, poKluczu[id]); return poKluczu[id]; }
-      if (poKluczu[id] && poKluczu[id].el.type === el.type) { poKluczu[id].el = el; poEl.set(el, poKluczu[id]); return poKluczu[id]; } // gra narysowała swój panel jeszcze raz: ta sama nastawa, tylko nowa kontrolka
+      if (poKluczu[id] && poKluczu[id].el.type === el.type) { poKluczu[id].el = el; poKluczu[id].nowa = true; poEl.set(el, poKluczu[id]); return poKluczu[id]; } // gra narysowała swój panel jeszcze raz: ta sama nastawa, tylko nowa kontrolka, i to też jest „od nowa”
       var f = { s: s, el: el, nazwa: o.nazwa, opis: { nazwa: o.nazwa }, grupa: gn && { k: s[0], nazwa: gn } };
       function radia() { return Array.prototype.filter.call((korzen() || document).querySelectorAll('input[type=radio]'), function (x) { return x.name === f.el.name; }); }
       if (el.type === 'range' || el.type === 'number') { if (el.min !== '') f.opis.od = Number(el.min); else if (el.type === 'range') f.opis.od = 0; if (el.max !== '') f.opis['do'] = Number(el.max); else if (el.type === 'range') f.opis['do'] = 100; if (Number(el.step) > 0) f.opis.krok = Number(el.step); if (o.jedn) f.opis.jedn = o.jedn; if (el.defaultValue !== '') f.opis.domyslna = Number(el.defaultValue); }
@@ -80,6 +81,7 @@ export function klientPodepnij() {
     return {
       teraz: korzen,
       rosnie: true, // panel gry bywa rysowany po kawałku: nowe kontrolki dochodzą w biegu
+      odswiez: function () { if (Object.keys(poKluczu).some(function (k) { return !poKluczu[k].el.isConnected; })) this.pola(); }, // od razu, a nie przy przeglądzie co sekundę: inaczej wynik zależałby od klatek na sekundę
       pola: function () {
         var k = korzen(), byly = {}, l = []; if (!k) return l;
         k.querySelectorAll(RODZAJE).forEach(function (el) {
@@ -100,7 +102,7 @@ export function klientPodepnij() {
   jk.podepnij = function (skad, o) {
     o = o || {}; var nr = ile++, wGrupie = grupaDla(o, nr); if (!nr) glowne = o; var znam = ['nazwa', 'format', 'czyta', 'opis', 'poZmianie', 'sygnaly', 'odNowa', 'widok'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; }), zeStr = skad === undefined || skad === null || typeof skad === 'string' || !!skad.nodeType;
     if (obce.length) blad('nie znam pól: ' + obce.join(', ') + '; znam: ' + znam.join(', '));
-    var Z = zeStr ? zeStrony(skad) : zObiektu(skad, o.opis), pola = [], znane = {}, pierwsze = {}, zywe = {}, wylaczone = {}, twarde = {}, klik = 0, reka = 0, P = null, ostatni = null, poczatekReszty = null, bylaReszta = null, wlasne = {}, wcisniety = 0;
+    var Z = zeStr ? zeStrony(skad) : zObiektu(skad, o.opis), pola = [], znane = {}, pierwsze = {}, zywe = {}, wylaczone = {}, twarde = {}, P = null, ostatni = null, reszta = {}, kiedyReszta = 0, wlasne = {}, rekaPola = {}, wcisniety = 0, nacisniete = '';
     function sc(f) { return wGrupie.concat(f.s); } // gdzie ta liczba stoi w scenie
     function id(f) { return sc(f).join('.'); }
     function poczatek(l) { var x = {}; l.forEach(function (f) { wpisz(x, sc(f), f.daj()); }); return x; }
@@ -108,21 +110,35 @@ export function klientPodepnij() {
       var x = {}, a = Z.opis(), b = o.opis || {}, przed = wGrupie.length ? wGrupie[0] + '.' : ''; if (przed) x[wGrupie[0]] = { nazwa: o.nazwa || 'Grupa ' + (nr + 1) };
       Object.keys(a).forEach(function (k) { x[przed + k] = a[k]; }); if (zeStr) Object.keys(b).forEach(function (k) { x[przed + k] = Object.assign({}, x[przed + k], b[k]); }); return x;
     }
-    // Krokiem jest to, co gra zmieniła od razu po naciśnięciu: w tej samej chwili albo w następnej klatce. Trzymany klawisz niczego nie naciska
-    ['pointerup', 'keydown'].forEach(function (n) { addEventListener(n, function (e) { if (e && e.repeat) return; reka = Date.now(); klik = n === 'pointerup'; if (klik) wcisniety = 0; setTimeout(zGry, 0); requestAnimationFrame(function () { setTimeout(zGry, 0); }); }, true); });
-    addEventListener('pointerdown', function (e) { var t = e && e.target; wcisniety = t && t.tagName && t.tagName !== 'CANVAS' ? Date.now() : 0; }, true); // suwak, który gra narysowała sama (lil-gui): całe przeciągnięcie to jeden krok, po puszczeniu
-    addEventListener('pointercancel', function () { wcisniety = 0; }, true);
-    // „Od nowa” w tym samym obiekcie poznaje się po tym, że wraca nie sama nastawa, lecz i reszta: miejsce, prędkość, życie. Inaczej to gracz wrócił tą jedną liczbą i jego ręka jest ważniejsza
-    function wrocilaReszta() {
-      if (!Z.reszta || !poczatekReszty || !bylaReszta) return false; var t = Z.reszta(), nasze = {}; pola.forEach(function (f) { nasze[f.s.join('.')] = 1; });
-      var inne = Object.keys(poczatekReszty).filter(function (k) { return !nasze[k] && k in t && !rowne(bylaReszta[k], poczatekReszty[k]); }), z = inne.filter(function (k) { return rowne(t[k], poczatekReszty[k]); }); return z.length > 0 && z.length >= inne.length / 2;
+    // „Od nowa”, „Retry” i R zaczynają bieg; „Domyślne”, zestaw i Q ustawiają liczby
+    function coNacisnal(e) {
+      if (!e) return ''; if (e.type === 'keydown') return /^(r|n|enter| |backspace|home)$/i.test(e.key || '') ? 'start' : 'klawisz'; var g = e.target && e.target.closest && e.target.closest('button,a,summary,label,[role=button]'), s = g ? (g.textContent || '') + ' ' + (g.title || '') + ' ' + (g.getAttribute('aria-label') || '') : ''; if (!g) return 'plotno';
+      return /domy[śs]l|default|nastaw|ustawie|suwak|setting|slider|preset/i.test(s) ? 'guzik' : /od nowa|od pocz|nowa gra|nowy (bieg|start)|jeszcze raz|spr[óo]buj|pon[óo]w|restart|retry|reset|respawn|again|new game/i.test(s) ? 'start' : 'guzik';
     }
-    function nowyBieg(l) {
-      if (!l.every(function (f) { return rowne(f.daj(), pierwsze[id(f)]); })) return false; if (Date.now() - reka > 260 || wrocilaReszta()) return true;
-      return !klik && l.length > 1 && !pola.some(function (f) { return l.indexOf(f) < 0 && !wylaczone[id(f)] && !rowne(znane[id(f)], pierwsze[id(f)]); }); // klawisz, po którym wróciło wszystko naraz; guzik „Domyślne” w panelu gry robi to samo z woli gracza
+    // Krokiem jest to, co gra zmieniła od razu po naciśnięciu: w tej samej chwili albo w trzech następnych klatkach. Co zmieniła przedtem, zmieniła sama; trzymany klawisz niczego nie naciska
+    function poNacisnieciu(ile) { zGry(true); if (ile) requestAnimationFrame(function () { setTimeout(function () { poNacisnieciu(ile - 1); }, 0); }); }
+    ['pointerup', 'keydown'].forEach(function (n) { addEventListener(n, function (e) { if (e && e.repeat) return; nacisniete = coNacisnal(e); if (n === 'pointerup') { if (wcisniety) zGry(true); wcisniety = 0; } else zGry(false); setTimeout(function () { poNacisnieciu(3); }, 0); }, true); });
+    addEventListener('pointerdown', function (e) { var t = e && e.target; zGry(false); wcisniety = t && t.tagName && t.tagName !== 'CANVAS' ? Date.now() : 0; }, true); // suwak, który gra narysowała sama (lil-gui): całe przeciągnięcie to jeden krok, po puszczeniu
+    addEventListener('pointercancel', function () { wcisniety = 0; }, true);
+
+    /* Czy gra zaczęła od nowa, czy to gracz wrócił tą liczbą do początku? Po samej liczbie tego nie widać, widać po reszcie obiektu: po „od nowa” naraz przeskakują miejsce,
+       prędkość i czas, a po naciśnięciu klawisza biegną dalej. (Pierwszy pomysł, porównanie z początkiem zdjętym przy powitaniu, nie działał: gra biegnie już od chwili, więc jej
+       początek był inny. Znalazła to ręka Fable, 24 XII.) */
+    function zmierzReszte() {
+      if (!Z.reszta) return; var t = Date.now(), dt = Math.max(16, t - kiedyReszta), n = Z.reszta(); kiedyReszta = t;
+      Object.keys(n).forEach(function (k) { var v = +n[k], r = reszta[k]; if (!r) { reszta[k] = { v: v, t: 0 }; return; } var d = Math.abs(v - r.v) / dt; if (d) r.t = r.t ? r.t * 0.7 + Math.min(d, r.t * 2) * 0.3 : d; r.v = v; }); // t: jak szybko to zwykle biegnie
+    }
+    function przeskoczyla() { // null: poza nastawami nic tu nie żyje
+      if (!Z.reszta) return null; var n = Z.reszta(), dt = Math.max(16, Date.now() - kiedyReszta), nasze = {}, zywych = 0, skoki = 0; pola.forEach(function (f) { nasze[f.s.join('.')] = 1; });
+      Object.keys(reszta).forEach(function (k) { var r = reszta[k]; if (nasze[k] || !r.t || !(k in n)) return; zywych++; if (Math.abs(+n[k] - r.v) > r.t * dt * 4 + 1e-6) skoki++; }); return zywych ? skoki >= zywych / 2 : null;
+    }
+    function nowyBieg(l, zReki, t) {
+      if (!l.every(function (f) { return rowne(f.daj(), pierwsze[id(f)]); })) return false; if (!zReki || l.some(function (f) { return f.nowa; })) return true; var p = przeskoczyla(); if (p !== null) return p;
+      // Obiekt samych nastaw albo suwaki na stronie: zostaje to, co nacisnął. Guzik i klawisz mówią, po co są; bez słowa skok liczby do początku to nowy bieg tylko w obiekcie, bo na stronie suwaki wracają z jego woli
+      if (l.every(function (f) { return t - (rekaPola[id(f)] || -1e9) < 3000; })) return false; return nacisniete === 'start' || (nacisniete === 'plotno' && !zeStr && l.some(function (f) { return typeof f.daj() === 'number'; }));
     }
     // „od nowa” zrobiło nowy obiekt: dostaje te same nastawy
-    function nowyObiekt() { var x = Z.teraz(); if (!x || tenSam(x, ostatni)) return false; ostatni = x; znane = {}; if (Z.reszta) bylaReszta = Z.reszta(); doGry(P.stan); return true; }
+    function nowyObiekt() { var x = Z.teraz(); if (!x || tenSam(x, ostatni)) return false; ostatni = x; znane = {}; zmierzReszte(); doGry(P.stan); return true; }
 
     // scena → gra. Suwak gry potrafi wartość przyciąć: wtedy scena dowiaduje się, z czym gra naprawdę chodzi
     function doGry(s) {
@@ -132,13 +148,14 @@ export function klientPodepnij() {
       if (przyciete.length) setTimeout(function () { P.samo(function (x) { przyciete.forEach(function (q) { wpisz(x, sc(q[0]), q[1]); }); }); }, 0);
     }
     // gra → scena: ktoś ruszył jej własny guzik albo suwak. Co gra zmienia bez przerwy, nie jest nastawą i ze sceny schodzi
-    function zGry() {
-      var t = Date.now(); if (!P || !Z.teraz() || nowyObiekt() || (wcisniety && t - wcisniety < 8000)) return; zGryTeraz(t); if (Z.reszta) bylaReszta = Z.reszta();
+    function zGry(zReki) {
+      var t = Date.now(); if (!P || !Z.teraz() || nowyObiekt() || (wcisniety && !zReki && t - wcisniety < 8000)) return; if (Z.odswiez) Z.odswiez(); zGryTeraz(t, !!zReki); zmierzReszte(); pola.forEach(function (f) { f.nowa = false; });
     }
-    function zGryTeraz(t) {
+    function zGryTeraz(t, zReki) {
       var l = pola.filter(function (f) { var k = id(f), v = f.daj(); return !wylaczone[k] && prosta(v) && !rowne(v, znane[k]); }); if (!l.length) return;
-      if (nowyBieg(l)) { doGry(P.stan); return; }
-      var zReki = t - reka < 260, padly = l.filter(function (f) { var k = id(f), z = zywe[k] = (zywe[k] || []).filter(function (x) { return t - x < 4000; }); z.push(t); if (!zReki) wlasne[k] = (wlasne[k] || 0) + 1; return z.length > 5 || (!zeStr && !o.opis && wlasne[k] > 2); }); // bez opisu wystarczą trzy zmiany z samej gry: wynik i życie to nie nastawy
+      if (nowyBieg(l, zReki, t)) { doGry(P.stan); return; }
+      if (zReki) l.forEach(function (f) { rekaPola[id(f)] = t; }); // co zmienia gracz, choćby dwadzieścia razy, jest nastawą
+      var padly = zReki ? [] : l.filter(function (f) { var k = id(f), z = zywe[k] = (zywe[k] || []).filter(function (x) { return t - x < 30000; }); z.push(t); wlasne[k] = (wlasne[k] || 0) + 1; return z.length > 7 || z.filter(function (x) { return t - x < 4000; }).length > 5 || (!zeStr && !o.opis && wlasne[k] > 2); }); // bez opisu wystarczą trzy zmiany z samej gry
       if (padly.length) {
         padly.forEach(function (f) { wylaczone[id(f)] = true; }); l = l.filter(function (f) { return padly.indexOf(f) < 0; });
         if (o.opis) blad('pola ' + padly.map(id).join(', ') + ' gra zmienia sama, więc to nie nastawy; pokaż je przez sygnaly');
@@ -152,7 +169,7 @@ export function klientPodepnij() {
       var tyk = 0, skan = 0;
       (function klatka() {
         requestAnimationFrame(klatka); if (!Z.teraz() || nowyObiekt()) return;
-        if (++tyk % 12 === 0) zGry();
+        if (++tyk % 12 === 0) zGry(false);
         if (Z.rosnie && ++skan % 60 === 0) { var l = Z.pola().filter(function (f) { return pola.indexOf(f) < 0; }); if (l.length) { pola = pola.concat(l); P.dopisz({ poczatek: poczatek(l), opis: opis() }).then(function () { doGry(P.stan); }, blad); } }
       })();
       if (o.sygnaly) setInterval(function () { if (document.hidden) return; var v; try { v = o.sygnaly(); } catch (e) { return; } if (v) jk.mow('signals', { values: v }); }, 250);
@@ -160,7 +177,7 @@ export function klientPodepnij() {
     }
     // cisza, dopóki Jaskinia się nie odezwie: ta sama gra stoi też sama, pod swoim adresem
     return new Promise(function (ok) { jk.na('hi', ok); }).then(function () { return czekaj(function () { if (!Z.teraz()) return false; pola = Z.pola(); return pola.length > 0; }); }).then(function () {
-      ostatni = Z.teraz(); pola.forEach(function (f) { znane[id(f)] = pierwsze[id(f)] = f.daj(); }); if (Z.reszta) poczatekReszty = bylaReszta = Z.reszta();
+      ostatni = Z.teraz(); pola.forEach(function (f) { znane[id(f)] = pierwsze[id(f)] = f.daj(); }); zmierzReszte();
       if (scena) return scena.then(function (p) { return p.dopisz({ poczatek: poczatek(pola), opis: opis() }); });
       return scena = jk.praca({ nazwa: glowne.nazwa || String(document.title || '').split(/\s+[|\u2014\u2013\u00b7]\s+/)[0] || 'Gra', format: glowne.format, czyta: glowne.czyta, widok: glowne.widok, poczatek: poczatek(pola), opis: opis() });
     }).then(function (p) {

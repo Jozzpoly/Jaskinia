@@ -8,7 +8,7 @@ function skoczPozycje() {
   const otw = (rodzaj, r) => () => Promise.resolve(RZECZ_OTWIERA[rodzaj](r, { id: r.id, ...zw })).then(id => id || (r.id && oknoRzeczy({ id: r.id, ...zw }))).catch(err => console.error(err));
   dodaj(t('Zakładki'), store.spaces.filter(s => s.id !== store.cur).map(s => ({ label: spaceName(s), desc: t('zakładka'), icon: PRESET_ICON[s.preset] || 't_karta', act: () => setSpace(s.id) })));
   const poCzasie = [...REPOS].sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)), rodz = Object.fromEntries((D.families || []).map(f => [f.id, f.name]));
-  dodaj(t('Gry'), poCzasie.filter(r => r.pages && r.life !== 'zakończone').map(r => ({ label: r.short || r.name, desc: t('zagraj'), icon: 'play', act: () => B.playA(r, {}, r.short).click() })));
+  dodaj(t('Gry'), poCzasie.filter(B.doGrania).map(r => ({ label: r.short || r.name, desc: t('zagraj'), icon: 'play', act: () => B.playA(r, {}, r.short).click() })));
   if (hasMiejsce()) {
     dodaj(t('Prace'), praceLista().map(p => { const g = guestNow(p.gosc); return { label: p.nazwa, desc: g ? t('praca w: {0}', g.tytul) : t('praca'), icon: 't_nowe', act: otw('siedlisko', { id: p.id, tytul: p.nazwa }) }; }));
     dodaj(t('Narzędzia'), arr(guests.list).filter(g => g.id && g.tytul).map(g => ({ label: g.tytul, desc: t('narzędzie'), icon: 't_warsztat', act: otw('gosc', { id: g.id, tytul: g.tytul }) })));

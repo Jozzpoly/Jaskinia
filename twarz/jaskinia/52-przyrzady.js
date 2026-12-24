@@ -183,10 +183,10 @@ addEventListener('message', ev => {
       s.t.push(now); s.v.push(v);
       trimSeries(s, now);
     }
-  } else if (d.type === 'event') {
-    const text = lstr(d.text, 200);
+  } else if (d.type === 'event' || d.type === 'blad') { // blad: a game at its own address says what it could not plug in (jk.podepnij); until 24 Dec it was sent and shown nowhere
+    const text = lstr(d.type === 'blad' ? d.tekst : d.text, 200);
     if (!text) return;
-    e.evs.push({ t: now, text, level: ['info', 'uwaga', 'blad'].includes(d.level) ? d.level : 'info' });
+    e.evs.push({ t: now, text, level: d.type === 'blad' ? 'blad' : ['info', 'uwaga', 'blad'].includes(d.level) ? d.level : 'info' });
     if (e.evs.length > LIVE_EVS) e.evs.splice(0, e.evs.length - LIVE_EVS);
     e.evT = e.evT.filter(x => now - x < 1000);
     if (e.evT.length < 4) { e.evT.push(now); logEv(t('przyrząd {0}: {1}', e.hello ? e.hello.name : hostOf(e.url), text), { przyrzad: e.hello ? e.hello.name : null }); }
@@ -506,7 +506,7 @@ function livePicker(c) {
     c.commit(t('przyrząd: {0}', title || hostOf(url)), () => { Object.assign(c.win.st, { url, title: lstr(title, 60), project: project || null, gosc: goscSt(gosc) }); });
   };
   const urlIn = h('input', { class: 'jk-in', type: 'text', inputmode: 'url', placeholder: 'https://…', 'aria-label': t('Adres strony do uruchomienia'), autocomplete: 'off', spellcheck: 'false' });
-  const pages = REPOS.filter(r => r.pages && r.life !== 'zakończone' && !r.tab).sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
+  const pages = REPOS.filter(r => B.doGrania(r) && !r.tab).sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
   const recent = liveRecent();
   return h('div', { class: 'jk-pad lv-pick' },
     h('p', { class: 'ch-lead', text: t('Co uruchomić w tym oknie?') }),
