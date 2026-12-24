@@ -365,6 +365,7 @@ function uwagaPop(anchor, liveId, opt) {
   };
   if (typeof wlPole === 'function') wlPole(inp); // „@” i „@wake” podpowiadają także tutaj; przed keydown pola (55f)
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape' || (e.key === '.' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); close(); } }); // Ctrl+. again closes it
+  const pole = rzPole(inp, { wyslij: ok, najwyzej: () => innerHeight * 0.4 }); // the same field as in the conversation: the text across the whole width, the arrow in its corner (55c-rozmowa.js)
   // gość widzi to na górze, dużym zwykłym zdaniem, z drzwiami obok; tekst w polu czeka, a po wejściu to samo okno wysyła do domu
   const dokad = h('p', { class: 'uw-dokad' });
   const goscZd = h('p', { class: 'uw-gosc-z' });
@@ -384,6 +385,7 @@ function uwagaPop(anchor, liveId, opt) {
     dokad.textContent = miejsceJa ? t('Pójdzie do domu i do agentów; zostanie też w tej przeglądarce.') : '';
     dokad.hidden = !miejsceJa;
     pomin.hidden = !miejsceJa; // gość i tak pisze tylko tutaj: „pominięte” przy nim nic nie mówi
+    pole.strzalka.title = pole.strzalka.ariaLabel = (miejsceJa ? t('Wyślij') : t('Zapisz')) + (phone ? '' : ' (Ctrl+Enter)');
   }
   const pomin = h('small', { text: opt && opt.pominiete ? ' · ' + t('bez miejsca w domu, pominięte: {0}', opt.pominiete) : '' });
   const el = h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Powiedz agentom') },
@@ -392,9 +394,8 @@ function uwagaPop(anchor, liveId, opt) {
     h('p', { class: 'uw-przy', title: opt ? opt.nazwy.join(', ') : przy }, h('b', { text: t('przy: {0}', przy) }), pomin),
     h('p', { class: 'uw-ctx', text: t('Chwila {0}', hms(ctx.t)) + (where ? ' · ' + where : '') }),
     dokad,
-    inp,
-    h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: miejsceJa ? t('Wyślij') : t('Zapisz'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
-      h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' })));
+    pole,
+    h('div', { class: 'jk-row' }, h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }), h('small', { class: 'uw-hint', text: phone ? '' : t('Ctrl+Enter wysyła') })));
   rysujDokad();
   // nie wiemy jeszcze, czyja to przeglądarka (drzwi nie były pytane): pytamy teraz, okno poprawia zdanie, gdy przyjdzie odpowiedź
   if (miejsceJa === null && hasMiejsce()) askDoor().then(() => { if (el.isConnected) rysujDokad(); });

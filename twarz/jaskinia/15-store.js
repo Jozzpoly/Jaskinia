@@ -70,7 +70,7 @@ function remapLayout(src, taken = new Set(), views = null) {
   nl.tree = mapLeaves(nl.tree, l => leaf(map[l.id] || l.id));
   nl.floats = nl.floats.map(f => ({ ...f, id: map[f.id], ...(f.przy ? { przy: map[f.przy] } : {}), anchor: f.anchor ? { ...f.anchor, leaves: (f.anchor.leaves || []).map(x => map[x] || x) } : null }));
   nl.max = nl.max ? map[nl.max] || null : null; nl.focus = nl.focus ? map[nl.focus] || null : null;
-  nl.closed = []; // a copy starts without the source's closed windows
+  nl.closed = []; delete nl.slady; // a copy starts without the source's closed windows and without the places they left
   if (views && store) for (const [o, n] of Object.entries(map)) if (views[o]) store.views[n] = clone(views[o]);
   return nl;
 }
@@ -160,6 +160,7 @@ function repair(st) {
     // null (measured 17 Dec). Only a tab that came with a preset has its name for an id, and nothing here ever takes it away
     sp.preset = PRESETS[sp.preset] ? sp.preset : Object.hasOwn(PRESETS, sp.id) ? sp.id : null;
     sp.purpose = typeof sp.purpose === 'string' ? sp.purpose.slice(0, 400) : '';
+    if (sp.dom !== undefined && !(sp.dom && /^[0-9a-z]{26}$/.test(sp.dom.id || '') && Number.isInteger(sp.dom.w))) delete sp.dom; // the desk of the house this tab came from or was left as (59e-pulpit.js)
     for (const w of Object.values(sp.L.wins)) { if (w.type === 'notatki') ensureNoteWin(st, w); if (typeof w.title !== 'string') delete w.title; else w.title = w.title.slice(0, 60); }
     good.push(sp);
   }
@@ -348,13 +349,13 @@ const newerNote = (a, b) => ((JSON.parse(b).upd || 0) > (JSON.parse(a).upd || 0)
 function mergeSpace(bv, ov, tv) {
   const sB = bv ? JSON.parse(bv) : null, sO = JSON.parse(ov), sT = JSON.parse(tv);
   const shape = s => s && JSON.stringify([s.L.tree, s.L.floats, s.L.max]);
-  const named = s => s && JSON.stringify([s.name, s.preset, s.purpose]);
+  const named = s => s && JSON.stringify([s.name, s.preset, s.purpose, s.dom ? [s.dom.id, s.dom.w] : 0]);
   const quiet = s => s && JSON.stringify([s.L.stats, s.L.focus]); // filters and focus change with every click: no copy for them
   const take = (f, q) => { const b = f(sB), o = f(sO), t0 = f(sT); if (o === t0 || t0 === b) return { s: sO }; if (o === b) return { s: sT }; return { s: sO, clash: !q }; };
   const sh = take(shape), nm = take(named), qu = take(quiet, true);
   const wm = merge3(sB ? jsonMap(sB.L.wins) : {}, jsonMap(sO.L.wins), jsonMap(sT.L.wins), a => a), wins = wm.out;
   const out = clone(sO);
-  out.name = nm.s.name; out.preset = nm.s.preset; out.purpose = nm.s.purpose;
+  out.name = nm.s.name; out.preset = nm.s.preset; out.purpose = nm.s.purpose; if (nm.s.dom) out.dom = clone(nm.s.dom); else delete out.dom;
   out.L = { ...clone(sh.s.L), stats: clone(qu.s.L.stats), focus: qu.s.L.focus, wins: {} };
   const ids = new Set([...leafIds(out.L.tree), ...arr(out.L.floats).map(f => f.id)]);
   for (const id of ids) out.L.wins[id] = wins[id] ? JSON.parse(wins[id]) : (sh.s.L.wins[id] ? clone(sh.s.L.wins[id]) : { type: 'wybor', z: 1, pin: null, st: {} });

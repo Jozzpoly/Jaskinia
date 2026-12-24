@@ -160,7 +160,58 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const suma = v.slice(-DNI_MIN).reduce((a, b) => a + b, 0), sumaWsz = v.reduce((a, b) => a + b, 0);
     return { svg, suma, sumaWsz, v };
   }
+  // --- rzecz położona na Starcie (polozone.mjs): znak albo obraz z nazwą, jak na pulpicie; karteczka to sam tekst ------------------
+  // Nie udaje projektu: nie ma wieku, commitów ani wykresu, więc nie idzie przez przepis składu. Pola wspólne z kartą projektu (kb, pas, blask, kropka…) zostają, bo pętla rysowania i odczucie są jedne.
+  function nowaPolozona(r) {
+    const el = h('div', { class: 'prz-k prz-pol', 'data-id': r.id, 'data-repo': '' }), pas = h('i', { class: 'prz-pas', 'aria-hidden': 'true' }), blask = h('i', { class: 'prz-blask', 'aria-hidden': 'true' }), kropka = h('i', { hidden: true });
+    const ob = h('div', { class: 'prz-pol-ob', hidden: true, 'aria-hidden': 'true' }), ik = h('span', { class: 'prz-pol-ik', 'aria-hidden': 'true' }), im = h('b', { class: 'prz-pol-im' }), op = h('span', { class: 'prz-pol-op' }), tx = h('div', { class: 'prz-pol-tx' });
+    const otw = P.otworzPolozona ? h('button', { class: 'prz-pol-ot', type: 'button', onclick: (e) => { e.stopPropagation(); P.otworzPolozona(k.r.dodane); } }, P.ikona ? P.ikona('ext', 12) : '↗') : null;
+    const kb = h('div', { class: 'prz-kb' }, blask, pas, kropka, ob, h('div', { class: 'prz-pol-in' }, ik, h('span', { class: 'prz-pol-na' }, im, op)), tx, otw);
+    el.append(kb);
+    const k = { el, kb, pas, blask, kropka, pol: { ob, ik, im, op, tx, otw }, ostatnie: '', r, ust: { czeka: 0 }, stopien: null, ash: false };
+    wypelnijPolozona(k); return k;
+  }
+  function wypelnijPolozona(k) {
+    const r = k.r, w = r.dodane, q = k.pol, not = w.r === 'notatka', src = !not && typeof r.obraz === 'string' && /^(https?:\/\/|\/|data:image\/)/.test(r.obraz) ? r.obraz : '';
+    k.not = not; k.ton = not ? w.ton || 0 : null; k.el.dataset.ton = not ? 'not' : r.ton || ''; k.el.classList.toggle('not', not); k.el.classList.toggle('zob', !!src);
+    if (q.im.textContent !== r.nazwa) q.im.textContent = r.nazwa; q.op.textContent = not ? '' : r.opis || ''; if (q.tx.textContent !== (not ? w.tekst : '')) q.tx.textContent = not ? w.tekst : '';
+    k.kb.title = not ? '' : r.nazwa + (r.opis ? '\n' + r.opis : '');
+    if (!not && q.ik.dataset.g !== (r.glif || '')) { q.ik.dataset.g = r.glif || ''; q.ik.replaceChildren(P.ikona ? P.ikona(r.glif, 40) : ''); }
+    if (q.ob.dataset.src !== src) { q.ob.dataset.src = src; q.ob.replaceChildren(...(src ? [h('img', { src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })] : [])); }
+    q.ob.hidden = !src; if (q.otw) { q.otw.hidden = not; q.otw.title = q.otw.ariaLabel = t_('Otwórz: {0}', r.nazwa); }
+    if (!src && !not && P.obrazPolozonej && k.pytano !== r.id + JSON.stringify(w)) { k.pytano = r.id + JSON.stringify(w); P.obrazPolozonej(w).then((o) => { if (o && karty.get(r.id) === k) { k.r = { ...k.r, obraz: o }; k.wlasnyObraz = o; wypelnijPolozona(k); popros(); } }).catch(() => {}); }
+    k.ostatnie = '';
+  }
+  // Karteczka: największe pismo (11–26 px), przy którym cały tekst stoi w środku; gdy i najmniejsze nie wystarcza, widać początek.
+  const pamiecKarteczek = new Map();
+  function pismoKarteczki(tekst, w, hh) {
+    const kl = Math.round(w / 4) + '|' + Math.round(hh / 4) + '|' + tekst; let f = pamiecKarteczek.get(kl); if (f) return f;
+    plotno.font = `560 100px ${getComputedStyle(root).fontFamily}`; plotno.fontStretch = 'normal'; const szer = new Map(), m = (s) => { let x = szer.get(s); if (x === undefined) szer.set(s, x = plotno.measureText(s).width / 100); return x; };
+    const wierszy = (px) => { let n = 0; for (const l of tekst.split('\n')) { let x = 0, ile = 1; for (const s of l.split(/(?<=\s)/)) { const q = m(s) * px; if (x > 0 && x + m(s.trimEnd()) * px > w) { ile++; x = 0; } if (q > w) { ile += Math.floor(q / w); x = q % w; } else x += q; } n += ile; } return n; };
+    f = 26; while (f > 11 && (wierszy(f) * f * 1.32 > hh || tekst.split(/\s+/).some((s) => m(s) * f > w && f > 13))) f -= f > 16 ? 1 : 0.5;
+    if (pamiecKarteczek.size > 600) pamiecKarteczek.clear(); pamiecKarteczek.set(kl, f); return f;
+  }
+  function ulozPolozona(k, sw, sh, wk) {
+    const q = k.pol, m = Math.min(sw, sh), bez = m < 26 || sw < 34; k.el.classList.toggle('kropka', m < 14); k.kb.style.borderRadius = (3 + 7 * wk).toFixed(1) + 'px';
+    if (k.not) { const p = tnij(m * 0.07, 4, 14); k.kb.style.padding = `${p.toFixed(1)}px ${(p * 1.15).toFixed(1)}px`; q.tx.style.fontSize = pismoKarteczki(k.r.dodane.tekst, Math.max(8, sw - 2 - 2.3 * p), Math.max(8, sh - 2 - 2 * p)) + 'px'; q.tx.hidden = bez; return; }
+    k.kb.style.padding = '0'; const zOb = !q.ob.hidden, obok = !zOb && (sw > sh * 2.1 || sh < 62), pion = !zOb && !obok && sw < 58 && sh > sw * 1.8;
+    k.el.classList.toggle('obok', obok); k.el.classList.toggle('waska', pion);
+    const ik = zOb ? 0 : obok ? tnij(sh * 0.5, 14, 40) : tnij(Math.min(sw * 0.46, sh * 0.4), 14, 84), f = tnij(Math.min(obok ? sh * 0.3 : m * 0.14, 20), 11, 20);
+    q.ik.hidden = zOb; q.ik.style.width = q.ik.style.height = ik.toFixed(1) + 'px'; q.im.style.fontSize = f.toFixed(1) + 'px'; q.im.hidden = bez || (!obok && !zOb && sh < ik + f * 1.3 + 8);
+    const miejsce = obok ? sh - 6 : sh - (zOb ? sh * 0.45 : ik) - 16, wier = Math.max(1, Math.min(3, Math.floor(miejsce / (f * 1.2)))); q.im.style.webkitLineClamp = String(wier);
+    q.op.hidden = bez || !k.r.opis || miejsce < wier * f * 1.2 + 30 || sw < 120; if (q.otw) q.otw.hidden = m < 34;
+  }
+  // Karteczka jest z papieru, który widać z daleka: barwa ręki albo jedna z czterech; reszta stoi na cichej płycie, żeby nie krzyczała obok barw życia projektów.
+  function barwyPolozonej(k, st) {
+    const kl = 'pol|' + (k.ton ?? 'x') + '|' + st; let b = pamiecBarw.get(kl); if (b) return b;
+    let plyta = k.not ? [mies(K.reka, K.plyta, 0.14), mies(K.rampa[4], K.plyta, 0.3), mies(K.rampa[2], K.plyta, 0.25), mies('#d9718a', K.plyta, 0.18), mies(K.tekst, K.plyta, 0.12)][k.ton || 0] : K.plyta2;
+    if (st) plyta = mies(plyta, kontr(plyta, K.tekst) > kontr(plyta, K.tlo) ? K.tekst : K.tlo, st === 'z' ? 0.12 : 0.07);
+    const tusz = kontr(K.tlo, plyta) > kontr(K.tekst, plyta) ? K.tlo : K.tekst; let cichy = tusz; for (let i = 1; i <= 10; i++) { const c = mies(tusz, plyta, i * 0.05); if (kontr(c, plyta) < 4.5) break; cichy = c; }
+    b = { plyta, tusz, cichy, zycie: k.not ? plyta : mies(K.tekst2, K.plyta, 0.45) }; pamiecBarw.set(kl, b); return b;
+  }
+  const barwaKarteczki = (ton) => barwyPolozonej({ not: true, ton }, '').plyta;
   function nowaKarta(r) {
+    if (r.dodane) return nowaPolozona(r);
     const { nazwyRodzin } = stan();
     const el = h('div', { class: 'prz-k', 'data-id': r.id, 'data-repo': r.repo ? r.repo.name : '' });
     const kb = h('div', { class: 'prz-kb' });
@@ -233,6 +284,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   }
   // treść rzeczy z danych (przy wejściu i przy danych żywych); rysowanie zmienia tylko alfę i miejsce
   function wypelnij(k) {
+    if (k.pol) { if (!k.r.obraz && k.wlasnyObraz) k.r = { ...k.r, obraz: k.wlasnyObraz }; return wypelnijPolozona(k); }
     const { wizyta } = stan();
     const r = k.r, rp = r.repo;
     k.ust = P.ustalenia && rp ? P.ustalenia(rp) : { czeka: 0, wysokie: false, zdecydowane: 0, zdania: [] };
@@ -407,7 +459,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         k.el.classList.toggle('zazn', !!czyZazn);
         k.el.classList.toggle('niesiona', niesione.has(id));
         k.el.classList.toggle('gasnie', !!gasnie);
-        const b = barwy(k.stopien, wk, stan, k.ash);
+        const b = k.pol ? barwyPolozonej(k, stan) : barwy(k.stopien, wk, stan, k.ash);
         const kb = k.kb;
         kb.style.background = b.plyta;
         // tanie przejście: tusz i cichy tusz dziedziczy cała treść rzeczy (przeliczenie stylu wszystkich potomków), więc
@@ -416,9 +468,9 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         else if (tanio) k.brudna = true;
         if (!tanio || !k.wkUstawione) { kb.style.setProperty('--wk', wk.toFixed(3)); k.wkUstawione = true; } // barwa słupków: poza tanim przejściem
         kb.classList.toggle('ash', k.ash);
-        kb.classList.toggle('pusty', !k.ash && k.stopien == null);
+        kb.classList.toggle('pusty', !k.pol && !k.ash && k.stopien == null);
         k.pas.style.background = czyZazn ? K.reka : b.zycie;
-        k.pas.style.width = (czyZazn ? Math.max(4, 4 * wk) : 4 * wk) + 'px';
+        k.pas.style.width = (czyZazn ? Math.max(4, 4 * wk) : k.pol ? 0 : 4 * wk) + 'px';
         k.kropka.style.background = b.zycie;
         if (k.zyOst !== b.zycie) { k.zyOst = b.zycie; kb.style.setProperty('--zy', b.zycie); }
         k.blask.style.opacity = !k.ash && k.stopien != null && k.stopien >= 0.5 ? (t * t * tnij(pok('wyglad.przestrzen.blask', 1), 0, 2)).toFixed(3) : '0';
@@ -443,7 +495,8 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       const cs = cn > 0.05 ? `0 ${Math.min(16, cn * 0.5).toFixed(1)}px ${Math.min(40, cn * 1.25).toFixed(1)}px rgba(0,0,0,${tnij(0.16 + cn * 0.012, 0, 0.45).toFixed(2)})` : '';
       const bl = e.blysk && e.blysk.alfa > 0.01 ? { n: '0 -2px', s: '0 2px', e: '2px 0', w: '-2px 0' }[e.blysk.krawedz] : null;
       const krawedz = tanio ? (k.krawedzOst || '') : wk > 0.02 ? `inset 0 0 0 1px color-mix(in srgb, var(--rule-2) ${Math.round(wk * 100)}%, transparent), 0 ${(14 * wk).toFixed(1)}px ${(30 * wk).toFixed(1)}px -${(18 * wk).toFixed(1)}px rgba(0,0,0,${(0.55 * wk).toFixed(2)})` : '';
-      const sh2 = [cs, bl ? `inset ${bl} 0 color-mix(in srgb, var(--hand) ${Math.round(e.blysk.alfa * 100)}%, transparent)` : '', krawedz].filter(Boolean).join(', ');
+      const lezy = !tanio && wk <= 0.02 && t < 0.5 ? `0 0 0 1.5px ${K.tlo || 'transparent'}, 0 8px 18px -10px rgba(0,0,0,.55)` : ''; // pulpit: brzeg i cień, żeby było widać, gdzie kończy się jedna, a zaczyna druga
+      const sh2 = [cs, lezy, bl ? `inset ${bl} 0 color-mix(in srgb, var(--hand) ${Math.round(e.blysk.alfa * 100)}%, transparent)` : '', krawedz].filter(Boolean).join(', ');
       if (!tanio) k.krawedzOst = krawedz;
       if (sh2 !== k.cien) { k.cien = sh2; k.kb.style.boxShadow = sh2; }
     }
@@ -460,6 +513,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   // Skład jednej rzeczy przy rozmiarze sw × sh na ekranie i wadze twarzy karty wk: alfa z przepisu, wysokość z przydziału,
   // więc żadna część nie wychodzi poza rzecz i nie wchodzi na inną; imię najpierw, sygnały w zarezerwowanym rogu.
   function ulozRzecz(k, r, sw, sh, wk, przepis, sImie, wola) {
+    if (k.pol) return ulozPolozona(k, sw, sh, wk);
     const wsz = wk * wk * (3 - 2 * wk);
     const wlasnaKarty = wsz > 0.001 && przepis === M.SKLAD_DOMYSLNY;
     const czK = wlasnaKarty ? new Map(M.skladRzeczy(PRZEPIS_KARTY, sw, sh).map((c) => [c.co, c.alfa])) : null;
@@ -618,10 +672,10 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     if (obrazH && !k.filmGotow && k.r.obraz && k.r.obraz.film && P.ruchKadru) { k.filmGotow = true; k.obraz.dataset.film = k.r.obraz.film; P.ruchKadru(k.el, k.obraz); } // pod myszą obraz gry się rusza (24 XII)
     k.obraz.hidden = !obrazH;
     if (obrazH) k.obraz.style.height = obrazH.toFixed(1) + 'px';
-    // wykres: ostatnie N dni z 91, N rośnie z szerokością (6 px na dzień)
+    // wykres: ostatnie N dni z 91
     if (P2.wykres.wys > 0.5 && !k.wykresSvg) { const w0 = wykres(r); k.wykresSvg = w0.svg; k.wykresV = w0.v; k.wykresPodpis = h('span', { class: 'prz-wkp' }); k.czesci.wykres.replaceChildren(k.wykresSvg, k.wykresPodpis); }
     if (k.wykresSvg) {
-      const N = Math.round(tnij((sw - padL - padX) / 6, DNI_MIN, DNI_WYKRESU));
+      const N = sw - padL - padX >= 4 * 60 ? DNI_WYKRESU : DNI_MIN; // miesiąc albo kwartał; do 24 XII N rosło z każdym pikselem i ten sam kafel mówił „91 dni: 60 commitów”, a po oddaleniu „74 dni: 45”
       k.wykresSvg.setAttribute('viewBox', `${DNI_WYKRESU - N} 0 ${N} 20`);
       // skala słowami (11 XII, drugie sumienie: „wykres bez skali, w płaskich przypadkach włos”): ile dni pokazuje i ile
       // w nich było commitów; tylko gdy wykres jest dość wysoki, żeby podpis nie zasłaniał linii
@@ -716,24 +770,26 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       // wypełnienie zamiast przerywanej obwódki; nazwa z liczbą w lewym górnym rogu pola, chwyt za nią niesie rodzinę.
       // W stanie ciekłym to samo pole staje się tacą dzielnicy rodziny razem z nagłówkiem, jak ramka rodziny na starej
       // mapie działek; w przejściu płynie między jednym a drugim (11 XII: rodziny bez ramek i ciasno to była różnica)
-      const aP = regula && regula.ramki === false ? 0 : tnij(1 - t * 2, 0, 1);
+      const ramkiW = regula && regula.ramki === false ? 0 : tnij(1 - t * 2, 0, 1), { wRece: niesieDo = new Map(), bezRodziny = '' } = stan(); // kafel w ręce -> rodzina, do której teraz należy
       const dzR = new Map();
       // klucz dzielnicy rodziny w stanie ciekłym to „r:<rodzina>”, klucz półki w stałym to sama rodzina
       if (ck && t > 0) for (const D of ck.dzielnice) if (!D.drobne) { const wR = !!nies && nies.D.klucz === D.klucz; dzR.set(String(D.klucz).replace(/^r:/, ''), wR ? { ...wRece('t:' + D.klucz, nies.D.prostokat), wR } : plynnie('t:' + D.klucz, zLupa(D.prostokat))); }
       for (const ram of staly.ramki || []) {
-        const klucz = 'r:' + ram.klucz;
+        const klucz = 'r:' + ram.klucz, aP = ram.klucz && ram.klucz !== bezRodziny ? ramkiW : 0; // kto nie ma rodziny, leży luzem: ramka wokół takich przecinała cudze (jego nagranie, 24 XII)
         uzyte.add(klucz);
         let e = dzEl.get(klucz), f = dzEl.get('f:' + ram.klucz);
         if (!e) { e = h('div', { class: 'prz-rama', 'data-klucz': ram.klucz, title: t_('Złap za nazwę, żeby nieść całą rodzinę') }, h('span', { class: 'prz-dz-n' }), h('span', { class: 'prz-dz-q' })); dzEl.set(klucz, e); warstwaKart.prepend(e); }
         if (!f) { f = h('div', { class: 'prz-pole' }); dzEl.set('f:' + ram.klucz, f); warstwaPol.append(f); }
         uzyte.add('f:' + ram.klucz);
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-        for (const id of ram.czlonkowie) { const q = wyswietlane.get(id); if (!q) continue; x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h); }
+        const swoi = niesieDo.size && t < 0.5 ? [...ram.czlonkowie.filter((id) => !niesieDo.has(id) || niesieDo.get(id) === ram.klucz), ...[...niesieDo].filter(([id, k]) => k === ram.klucz && !ram.czlonkowie.includes(id)).map(([id]) => id)] : ram.czlonkowie;
+        f.classList.toggle('bierze', swoi !== ram.czlonkowie && swoi.length > ram.czlonkowie.length);
+        for (const id of swoi) { const q = wyswietlane.get(id); if (!q) continue; x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h); }
         if (!(x1 > x0)) { e.hidden = true; f.hidden = true; continue; }
         const m = tnij(8 * reka.kam.k, 4, 12), nag = 20;
         const R = dzR.get(ram.klucz); f.classList.toggle('niesiona', !!(R && R.wR));
         e.hidden = aP < 0.01; f.hidden = !R && aP < 0.01;
-        e.firstChild.textContent = ram.nazwa; e.lastChild.textContent = String(ram.czlonkowie.length);
+        e.firstChild.textContent = ram.nazwa; e.lastChild.textContent = String(swoi.length);
         // nazwa zostaje w oknie, dopóki widać rodzinę (Fable, 15 XII 22:14: karta wypchnięta do góry wynosiła nazwę rodziny
         // nad okno); przyklejona do brzegu stoi nad kartami i ma płytkę, żeby dało się ją czytać
         const nx0 = x0 - m, ny0 = y0 - m - nag;
@@ -742,7 +798,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         const przyklejona = ny > ny0 + m;
         e.classList.toggle('przyklejona', przyklejona); // jaskinia.css: płytka i miejsce nad leżącymi kartami
         e.style.transform = `translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px)`;
-        const szerR = Math.max(40, x1 + m - nx); e.style.maxWidth = szerR + 'px'; wpiszNazwe(e, ram.nazwa, String(ram.czlonkowie.length), szerR - 12, 13);
+        const szerR = Math.max(40, x1 + m - nx); e.style.maxWidth = szerR + 'px'; wpiszNazwe(e, ram.nazwa, String(swoi.length), szerR - 12, 13);
         e.style.opacity = String(aP);
         e.style.pointerEvents = t === 0 ? '' : 'none';
         let fx = x0 - m, fy = y0 - m - nag, fw = x1 - x0 + 2 * m, fh = y1 - y0 + 2 * m + nag;
@@ -794,9 +850,13 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     mapka.hidden = !pokazMapke;
     if (pokazMapke) {
       const k = `${Math.round(kam.x)},${Math.round(kam.y)},${kam.k.toFixed(3)},${okno.w},${okno.h},${wyswietlane.size},${K && K.plyta}`;
-      if (k !== mapkaKlucz) { mapkaKlucz = k; rysujMapke(); }
+      if (k !== mapkaKlucz) { mapkaKlucz = k; rysujMapke(); pokazMapkeNaChwile(); }
     }
   }
+  // Mapka jest potrzebna, gdy się jedzie; potem zasłaniała róg kafla (jego nagranie, 24 XII, 4:15). Gaśnie po chwili, wraca z ruchem kamery i gdy ręka zbliża się do rogu.
+  let mapkaT = 0;
+  function pokazMapkeNaChwile(ms = 2200) { mapka.classList.remove('cicho'); clearTimeout(mapkaT); mapkaT = setTimeout(() => { if (!mapka.matches(':hover')) mapka.classList.add('cicho'); }, ms); }
+  root.addEventListener('pointermove', (e) => { if (mapka.hidden) return; const b = root.getBoundingClientRect(); if (b.right - e.clientX < 60 && b.bottom - e.clientY < 60) pokazMapkeNaChwile(1200); }, { passive: true });
   const MAPKA = { w: 150, h: 96 };
   function mapkaSkala() {
     const { reka, okno } = stan();
@@ -816,5 +876,5 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     for (const r of reka.rzeczy.values()) { const k0 = karty.get(r.id); g.fillStyle = k0 ? k0.pas.style.background || K.zimny : K.zimny; if (k0 && k0.stopien != null) g.fillStyle = barwaRampy(k0.stopien); g.fillRect(X(r.x), Y(r.y), Math.max(1.5, r.w * m.s0), Math.max(1.5, r.h * m.s0)); }
     g.strokeStyle = K.reka; g.lineWidth = 1.2; g.strokeRect(X(m.wid.x) + 0.5, Y(m.wid.y) + 0.5, m.wid.w * m.s0, m.wid.h * m.s0);
   }
-  return { paleta, rysujKarty, rysujDzielnice, rysujPowierzchnie, wypelnij, mapkaSkala, pamiecImion, brudne: () => brudnych, ustawKroj: (v) => { krojImion = v; } };
+  return { barwaKarteczki, paleta, rysujKarty, rysujDzielnice, rysujPowierzchnie, wypelnij, mapkaSkala, pamiecImion, brudne: () => brudnych, ustawKroj: (v) => { krojImion = v; } };
 }

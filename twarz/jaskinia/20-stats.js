@@ -33,6 +33,8 @@ function diText(di, withYear = true) {
   if (prefs.lang === 'en') return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: withYear ? 'numeric' : undefined, timeZone: 'UTC' });
   return `${WDN[(d.getUTCDay() + 6) % 7]}, ${d.getUTCDate()} ${MON[d.getUTCMonth()]}${withYear ? ' ' + d.getUTCFullYear() : ''}`;
 }
+const diDzien = di => { const d = diDate(di); return prefs.lang === 'en' ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; }; // the day alone, for a tile with no room for the weekday and the year
+const diTyg = di => (prefs.lang === 'en' ? diDate(di).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }) : WDN[(diDate(di).getUTCDay() + 6) % 7]);
 const quant = (arr, q) => { if (!arr.length) return 0; const a = arr.slice().sort((x, y) => x - y), i = (a.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return a[lo] + (a[hi] - a[lo]) * (i - lo); };
 const pct = (a, b) => (b == null || !b) ? null : Math.round(((a - b) / b) * 100);
 const sum = a => a.reduce((x, y) => x + y, 0);
@@ -83,7 +85,9 @@ function stHead(title, note) { return h('div', { class: 'st-h' }, h('h3', { text
 function statTytul(sec, chart) { const k = +chart?.dataset?.slupek || 1, b = sec.querySelector('.st-h h3'); if (b) b.textContent = k === 1 ? t('Commity dzień po dniu') : k === 7 ? t('Commity tydzień po tygodniu') : t('Commity miesiąc po miesiącu'); return chart; }
 function deltaEl(p, sub) {
   if (p == null) return h('span', { class: 'st-delta eq', text: sub || t('bez porównania') });
-  return h('span', { class: 'st-delta ' + (p > 0 ? 'up' : p < 0 ? 'dn' : 'eq'), text: p === 0 ? t('bez zmian wobec poprzednich') : t('{0} {1}% wobec poprzednich', p > 0 ? '▲' : '▼', Math.abs(p)) });
+  // the tail („against the previous”) goes first when the tile is narrow; what stays is the number, and the whole sentence stands under the pointer
+  const cale = p === 0 ? t('bez zmian wobec poprzednich') : t('{0} {1}% wobec poprzednich', p > 0 ? '▲' : '▼', Math.abs(p)), i = p === 0 ? cale.indexOf(' ', cale.indexOf(' ') + 1) : cale.indexOf('%') + 1, krotko = p === 0 ? '=' : cale.slice(0, i);
+  return h('span', { class: 'st-delta ' + (p > 0 ? 'up' : p < 0 ? 'dn' : 'eq') + (p === 0 ? ' rowno' : ''), title: cale }, h('span', { class: 'glowka', 'data-krotko': krotko, text: p === 0 ? cale.slice(0, i > 0 ? i : cale.length) : krotko }), h('span', { class: 'ogon', text: i > 0 ? cale.slice(i) : '' }));
 }
 function sparkSvg(v, cls = '', znak = -1) { // znak: the place of the best day, marked on the line of all of them
   return s('svg', { class: 'st-spark ' + cls, viewBox: '0 0 100 28', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
@@ -102,13 +106,13 @@ function statKpis(m) {
   // every number has its own line: until 24 Dec 2026 four of the five drew the commits, so the tiles told the same story five times
   const dni = f => bin(Array.from({ length: N }, (_, i) => f(N - 1 - i)), 40);
   const ruszane = dni(di => P.filter(p => p.v[di] > 0).length), galezie = dni(di => P.reduce((a, p) => a + p.tips.filter(x => x === di).length, 0)), linia = bin(chron, 40);
-  const k = (label, value, d, sub, spark, znak) => h('div', { class: 'st-kpi' }, h('span', { class: 'k', text: label }), h('b', null, value), d, sparkSvg(spark, '', znak), h('small', { text: sub }));
+  const k = (label, value, d, sub, spark, znak) => h('div', { class: 'st-kpi', title: `${label}: ${sub}` }, h('span', { class: 'k', text: label }), h('b', null, value), d, sparkSvg(spark, '', znak), h('small', { text: sub }));
   return h('div', { class: 'st-kpis' },
     k(t('Commity'), fmt(sum(cur)), deltaEl(all ? null : pct(sum(cur), sum(prev))), t('Ty i agenci razem, wszystkie gałęzie'), linia),
     k(t('Aktywne dni'), [String(act), h('small', { class: 'of', text: ' ' + t('z {0}', N) })], deltaEl(all ? null : pct(act, prevAct)), t('dni, w których był choć jeden commit'), bin(chron.map(x => x > 0 ? 1 : 0), 40)),
     k(t('Ruszane projekty'), `${touched}`, deltaEl(all ? null : pct(touched, prevT)), t('z {0} w wybranych rodzinach', P.length), ruszane),
     k(t('Gałęzie z ruchem'), `${br}`, deltaEl(all ? null : pct(br, prevB)), t('ostatni commit gałęzi w tym okresie'), galezie),
-    k(t('Najlepszy dzień'), m.best ? fmt(m.best) : '—', h('span', { class: 'st-delta eq', text: m.best ? diText(m.bestDi) : t('cisza') }), m.best ? t('typowy aktywny dzień: {0}–{1}', m.p25, m.p75) : t('w tym okresie nic'), linia, m.best ? Math.min(linia.length - 1, Math.floor((N - 1 - m.bestDi) / N * linia.length)) : -1));
+    k(t('Najlepszy dzień'), m.best ? fmt(m.best) : '—', m.best ? h('span', { class: 'st-delta eq', title: diText(m.bestDi) }, h('span', { class: 'ogon', text: diTyg(m.bestDi) + ', ' }), diDzien(m.bestDi), h('span', { class: 'ogon', text: ' ' + diDate(m.bestDi).getUTCFullYear() })) : h('span', { class: 'st-delta eq', text: t('cisza') }), m.best ? t('typowy aktywny dzień: {0}–{1}', m.p25, m.p75) : t('w tym okresie nic'), linia, m.best ? Math.min(linia.length - 1, Math.floor((N - 1 - m.bestDi) / N * linia.length)) : -1));
 }
 
 /* commits day by day; colour = how long before the snapshot the day was, record marked, typical day as a band.
@@ -146,7 +150,7 @@ function statChart(m, W, H, select) {
   if (p75 > 0) {
     const y1 = y(Math.min(p75, mx)), y2 = y(Math.min(p25, mx));
     svg.append(s('rect', { class: 'band', x: 0, y: y1, width: W, height: Math.max(1, y2 - y1) }));
-    bandLabel = s('text', { class: 'band-t', x: 6, y: brk && y1 - 5 < 28 ? Math.min(y2 - 3, y1 + 13) : Math.max(11, y1 - 5), text: k === 1 ? t('typowy aktywny dzień: {0}–{1} commitów', p25, p75) : t('typowy aktywny {0}: {1}–{2} commitów', unit, p25, p75) });
+    bandLabel = s('text', { class: 'band-t', x: 6, y: brk && y1 - 5 < 28 ? Math.min(y2 - 3, y1 + 13) : Math.max(11, y1 - 5), text: W < 560 ? t('typowo {0}–{1}', p25, p75) : k === 1 ? t('typowy aktywny dzień: {0}–{1} commitów', p25, p75) : t('typowy aktywny {0}: {1}–{2} commitów', unit, p25, p75) });
   }
   svg.append(s('line', { class: 'base', x1: 0, x2: W, y1: padT + ch + 0.5, y2: padT + ch + 0.5 }));
   const g = s('g'), bars = [];
@@ -161,7 +165,12 @@ function statChart(m, W, H, select) {
     g.append(bars[i]);
   });
   svg.append(g);
-  if (bandLabel) svg.append(bandLabel); // above the bars, with a halo so it stays readable
+  if (bandLabel) { // where no bar stands behind it, else at the edge in its short form; above the bars, with a halo so it stays readable
+    const yN = +bandLabel.getAttribute('y') - 10, ile = tx => Math.min(nb, Math.ceil((tx.length * 5.5 + 12) / bw)), puste = n => { for (let i = 0; i + n <= nb; i++) if (bins.slice(i, i + n).every(b => y(b.v) > yN + 13)) return i; return -1; };
+    const krotki = t('typowo {0}–{1}', p25, p75); let i = brk ? 0 : puste(ile(bandLabel.textContent));
+    if (i < 0) { bandLabel.textContent = krotki; i = Math.max(0, puste(ile(krotki))); }
+    bandLabel.setAttribute('x', (i * bw + 6).toFixed(1)); svg.append(bandLabel);
+  }
   if (best >= 0 && bins[best].v) {
     const cx = best * bw + bw / 2, ty = y(bins[best].v) - 3;
     svg.append(s('path', { class: 'rec-mark', d: `M${cx - 4} ${ty - 6} L${cx + 4} ${ty - 6} L${cx} ${ty} Z` }),
@@ -262,7 +271,7 @@ function statYear(m, W) {
   const weeks = 53, start = weeks * 7 - 1 - (6 - wd0); // di of the Monday 52 weeks back
   // a row of 53 weeks is 450 px at its smallest: on a phone its last four months, the liveliest, stood behind the edge (24 Dec 2026); there the year goes in two halves
   const rzedy = W < 452 ? 2 : 1, naRzad = Math.ceil(weeks / rzedy);
-  const cell = clamp(Math.floor((Math.max(260, W) - 34) / naRzad) - 2, 6, 15), g = 2, step = cell + g, rzadH = 18 + 7 * step + 10;
+  const cell = clamp(Math.floor((Math.max(260, W) - 34) / naRzad) - 2, 6, 26), g = 2, step = cell + g, rzadH = 18 + 7 * step + 10;
   const Wv = 30 + naRzad * step, Hv = rzedy * rzadH - 10;
   const svg = s('svg', { class: 'st-year', viewBox: `0 0 ${Wv} ${Hv}`, width: Wv, height: Hv, role: 'img', 'aria-label': t('Rok w commitach: {0} aktywnych dni w ostatnich 53 tygodniach.', yearVals.length) });
   for (let q = 0; q < rzedy; q++) [0, 2, 4].forEach(i => svg.append(s('text', { class: 'wd', x: 0, y: q * rzadH + 18 + i * step + cell - 1, text: WDN[i] })));

@@ -99,6 +99,8 @@ test('okno ukryte (clientHeight=0) nie traci przypięcia do dołu, a celowy scro
   // dochodzą 3 nowe słowa: nie wyrywa ekranu, podbija licznik nowych pod spodem
   assert.equal(rzPoRysujKrok(st, { k: 'dom', ile: 103, blysk: false, wymusDol: false }), false);
   assert.equal(st.nowe, 3);
+  const doczytal = { ...st }; rzPoRysujKrok(doczytal, { k: 'dom', ile: 153, blysk: false, wymusDol: false, przyszlo: 0 });
+  assert.equal(doczytal.nowe, 3, 'pięćdziesiąt starszych słów doczytanych od góry to nie są nowe słowa');
   // użytkownik zjeżdża na dół — licznik znika, przypięcie wraca
   assert.equal(rzPoScrollu(st, { top: 19380, height: 20000, clientHeight: 600, czekaNaKlatke: false }), true);
   assert.equal(st.nowe, 0);
@@ -116,7 +118,7 @@ test('skok do konkretnego słowa (blysk) odkleja od dołu, a przełączenie wąt
 
 const odK = plik.indexOf('/* <rozmowa-kanaly>'), doK2 = plik.indexOf('/* </rozmowa-kanaly> */');
 assert.ok(odK > 0 && doK2 > odK, 'znaczniki <rozmowa-kanaly> stoją w pliku');
-const { rzGrupujKanaly, rzMaStarsze } = new Function(plik.slice(odK, doK2) + '\nreturn { rzGrupujKanaly, rzMaStarsze };')();
+const { rzGrupujKanaly, rzMaStarsze, rzKursorStarszych } = new Function(plik.slice(odK, doK2) + '\nreturn { rzGrupujKanaly, rzMaStarsze, rzKursorStarszych };')();
 
 test('kanały (kanal/1) grupują się po kategoriach: bez kategorii najpierw, potem kategorie alfabetycznie, w środku po kolejności i nazwie', () => {
   const watki = [
@@ -140,4 +142,13 @@ test('guzik „Załaduj starsze słowa” znika, gdy wszystkie słowa kanału s�
   assert.equal(rzMaStarsze({ strSt: str, ileKanalu: 70, mamy: 50 }), true, 'gdy brakuje 20 starszych słów, guzik jest widoczny');
   assert.equal(rzMaStarsze({ strSt: { wiecej: false, starszeOd: null }, ileKanalu: 70, mamy: 50 }), false, 'gdy serwer mówi wiecej: false, guzik znika');
   assert.equal(rzMaStarsze({ strSt: str, ileKanalu: null, mamy: 50 }), true, 'bez znanej liczby całkowitej polegamy na strSt.wiecej');
+});
+
+test('o starsze słowa pytamy od najstarszego, które już mamy, a nie od końca strony: inaczej dom oddaje to, co stoi na ekranie', () => {
+  const s = (id, min, dotyczy = ['kan'], wiecej = {}) => [id, { id, utworzono: `2026-12-24T10:${String(min).padStart(2, '0')}:00.000Z`, cechy: { dotyczy, ...wiecej } }];
+  const od = '2026-12-24T10:10:00.000Z', slowa = new Map([s('stare', 2), s('obce', 11, ['inny']), s('reakcja', 12, ['kan'], { reakcja: true }), s('brzeg', 13), s('strona', 40), s('nowe', 50)]);
+  assert.equal(rzKursorStarszych({ slowa, id: 'kan', od, starszeOd: 'strona' }), 'brzeg', 'spis przyniósł wszystko od 10:10, więc pytamy od pierwszego słowa tej rozmowy po tej chwili');
+  assert.equal(rzKursorStarszych({ slowa, id: 'kan', od, starszeOd: 'stare' }), 'stare', 'doczytana strona sięga dalej niż spis: idziemy od niej');
+  assert.equal(rzKursorStarszych({ slowa, id: 'kan', od: '', starszeOd: 'strona' }), 'strona');
+  assert.equal(rzKursorStarszych({ slowa, id: 'pusty', od, starszeOd: 'nieznane' }), 'nieznane', 'słowa, którego nie mamy, nie podmieniamy');
 });

@@ -1,21 +1,22 @@
 /* ---------- „Skocz do…”, Ctrl+K (24 Dec 2026, Opus czatu) ----------
    The old Jaskinia had it and agents sent him to it by name („Ctrl+K, wpisujesz «studio», klikasz”, Nov); in the new one the keys did nothing (Fable's hand, 24 Dec).
    One list over everything that has a name here: his tabs, games, works, tools, projects, conversations, windows. A few letters, Enter. Each line does what the same
-   thing does where it stands: a game goes through „Zagraj” (B.playA), a work, a tool and a project the way their links go (59a-linki.js, RZECZ_OTWIERA) */
+   thing does where it stands: a game goes through „Zagraj” (B.playA), a work, a tool and a project the way their links go (59a-linki.js, RZECZ_OTWIERA).
+   `co` is the same line as a shortcut that may lie on Start (54b-na-starcie.js) */
 const SK_ILE = 60; // of one kind: the list stays a list
 function skoczPozycje() {
   const l = [], zw = { miejsce: [], wersja: null }, dodaj = (glowa, ile) => { if (ile.length) l.push({ head: glowa }, ...ile.slice(0, SK_ILE)); };
   const otw = (rodzaj, r) => () => Promise.resolve(RZECZ_OTWIERA[rodzaj](r, { id: r.id, ...zw })).then(id => id || (r.id && oknoRzeczy({ id: r.id, ...zw }))).catch(err => console.error(err));
   dodaj(t('Zakładki'), store.spaces.filter(s => s.id !== store.cur).map(s => ({ label: spaceName(s), desc: t('zakładka'), icon: PRESET_ICON[s.preset] || 't_karta', act: () => setSpace(s.id) })));
   const poCzasie = [...REPOS].sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)), rodz = Object.fromEntries((D.families || []).map(f => [f.id, f.name]));
-  dodaj(t('Gry'), poCzasie.filter(r => r.pages && r.life !== 'zakończone').map(r => ({ label: r.short || r.name, desc: t('zagraj'), icon: 'play', act: () => B.playA(r, {}, r.short).click() })));
+  dodaj(t('Gry'), poCzasie.filter(B.doGrania).map(r => ({ label: r.short || r.name, desc: t('zagraj'), icon: 'play', co: { r: 'gra', repo: r.name }, act: () => B.playA(r, {}, r.short).click() })));
   if (hasMiejsce()) {
-    dodaj(t('Prace'), praceLista().map(p => { const g = guestNow(p.gosc); return { label: p.nazwa, desc: g ? t('praca w: {0}', g.tytul) : t('praca'), icon: 't_nowe', act: otw('siedlisko', { id: p.id, tytul: p.nazwa }) }; }));
-    dodaj(t('Narzędzia'), arr(guests.list).filter(g => g.id && g.tytul).map(g => ({ label: g.tytul, desc: t('narzędzie'), icon: 't_warsztat', act: otw('gosc', { id: g.id, tytul: g.tytul }) })));
+    dodaj(t('Prace'), praceLista().map(p => { const g = guestNow(p.gosc); return { label: p.nazwa, desc: g ? t('praca w: {0}', g.tytul) : t('praca'), icon: 't_nowe', co: { r: 'rzecz', id: p.id, k: 'siedlisko', n: p.nazwa }, act: otw('siedlisko', { id: p.id, tytul: p.nazwa }) }; }));
+    dodaj(t('Narzędzia'), arr(guests.list).filter(g => g.id && g.tytul).map(g => ({ label: g.tytul, desc: t('narzędzie'), icon: 't_warsztat', co: { r: 'rzecz', id: g.id, k: 'gosc', n: g.tytul }, act: otw('gosc', { id: g.id, tytul: g.tytul }) })));
   }
   dodaj(t('Projekty'), poCzasie.map(r => ({ label: r.short || r.name, desc: rodz[r.family] ? t('projekt') + ' · ' + rodz[r.family] : t('projekt'), icon: 't_karta', act: () => { select(r.name, 'win'); openWinOfType('karta', { free: true, w: 0.5, h: 0.8 }); } })));
-  if (miejsceJa === true && RZ.kanaly) dodaj(t('Rozmowy'), [...RZ.kanaly.values()].map(k => ({ label: '#' + k.nazwa, desc: t('kanał'), icon: 't_rozmowa', act: otw('kanal', { ...k, cechy: k }) })));
-  dodaj(t('Okna'), Object.values(TYPES).filter(x => x.group && (x.group !== 'tworz' || hasMiejsce())).map(x => ({ label: t(x.name), desc: t(x.desc), icon: x.glyph, act: () => openWinOfType(x.key, { w: 0.6, h: 0.8 }) })));
+  if (miejsceJa === true && RZ.kanaly) dodaj(t('Rozmowy'), [...RZ.kanaly.values()].map(k => ({ label: '#' + k.nazwa, desc: t('kanał'), icon: 't_rozmowa', co: { r: 'rzecz', id: k.id, k: 'kanal', n: '#' + k.nazwa }, act: otw('kanal', { ...k, cechy: k }) })));
+  dodaj(t('Okna'), Object.values(TYPES).filter(x => x.group && (x.group !== 'tworz' || hasMiejsce())).map(x => ({ label: t(x.name), desc: t(x.desc), icon: x.glyph, co: x.key === 'przestrzen' ? null : { r: 'okno', okno: x.key }, act: () => openWinOfType(x.key, { w: 0.6, h: 0.8 }) })));
   return l.map(x => (x.icon && !ICONS[x.icon] ? { ...x, icon: null } : x));
 }
 function skoczDo() {

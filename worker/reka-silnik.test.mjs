@@ -601,3 +601,8 @@ test('brzeg każdej rzeczy: rozmiar bez wcześniejszego zaznaczenia, z równanie
 test('z leżących na sobie ręka bierze mniejszą, tak jak ją widać na wierzchu', () => {
   const rz = [{ id: 'mala', x: 40, y: 40, w: 60, h: 40 }, { id: 'duza', x: 0, y: 0, w: 300, h: 200 }]; assert.equal(pulpit(rz).rzeczPod(60, 60), 'mala'); assert.equal(pulpit(rz).rzeczPod(200, 100), 'duza'); assert.equal(new Reka({ rzeczy: rz }).rzeczPod(60, 60), 'duza'); assert.equal(pulpit(rz, { warstwa: (id) => (id === 'duza' ? 1 : 0) }).rzeczPod(60, 60), 'duza', 'położona ręką leży nad mniejszą');
 });
+
+test('Ctrl+klik dokłada rzecz do zaznaczenia i odejmuje, jak w Windowsie, a Ctrl+ciągnięcie niesie samą tę rzecz (obca ręka, 24 XII: z sześciu klikniętych zaznaczona zostawała ostatnia)', () => {
+  const r = nowa([R('a', 0, 0), R('b', 300, 0), R('c', 600, 0)]); klik(r, 50, 30, { ctrl: true }); klik(r, 350, 30, { ctrl: true }); klik(r, 650, 30, { ctrl: true }); assert.deepEqual(zazn(r), ['a', 'b', 'c']);
+  klik(r, 350, 30, { ctrl: true }); assert.deepEqual(zazn(r), ['a', 'c']); ciagnij(r, [350, 30], [350, 230], { ctrl: true }); assert.deepEqual(prost(r, 'b'), { x: 300, y: 200, w: 100, h: 60 }); assert.deepEqual(prost(r, 'a'), { x: 0, y: 0, w: 100, h: 60 }); assert.deepEqual(prost(r, 'c'), { x: 600, y: 0, w: 100, h: 60 });
+});

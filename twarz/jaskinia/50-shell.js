@@ -170,14 +170,10 @@ function buildChrome() {
   gryEl = h('a', { class: 'jk-gry', hidden: true, title: t('Z powrotem do strony z grami') }, icon('arrowL', 14), h('span', { text: t('Wszystkie gry') }));
   const snap = h('button', { class: 'jk-snap', type: 'button', onclick: e => (hasMiejsce() ? cnOtworz() : snapInfo(e.currentTarget)) }); // its age and „N nowych” open „Co nowego” (57d-co-nowego.js); where the data come from is told there and in the menu under the name
   tabsEl = h('div', { class: 'jk-tabs', role: 'tablist', 'aria-label': t('Twoje układy okien') });
-  tabsEl.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tabsEl.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
-  tabsEl.addEventListener('scroll', () => tabArrows(), { passive: true });
   const addBtn = h('button', { class: 'jk-tab-add', type: 'button', title: hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), 'aria-label': hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), onclick: e => newSpaceMenu(e.currentTarget) }, icon('plus', 14));
-  tabsW = h('nav', { class: 'jk-tabs-w', 'aria-label': t('Układy') },
-    ibtn('arrowL', t('Przewiń układy w lewo'), () => { tabsEl.scrollBy({ left: -tabsEl.clientWidth * 0.7, behavior: 'smooth' }); }, 'jk-tarr l'),
-    tabsEl,
-    ibtn('arrowR', t('Przewiń układy w prawo'), () => { tabsEl.scrollBy({ left: tabsEl.clientWidth * 0.7, behavior: 'smooth' }); }, 'jk-tarr r'),
-    ibtn('layers', t('Wszystkie układy'), e => allSpacesMenu(e.currentTarget), 'jk-tall'), addBtn);
+  const allBtn = ibtn('layers', t('Wszystkie układy'), e => allSpacesMenu(e.currentTarget), 'jk-tall');
+  allBtn.append(h('span', { class: 'jk-more', text: t('Więcej') })); // the word shows only when some tabs are not in the bar (zmiescPas)
+  tabsW = h('nav', { class: 'jk-tabs-w', 'aria-label': t('Układy') }, tabsEl, allBtn, addBtn);
   spaceBtn = h('button', { class: 'jk-spacebtn', type: 'button', 'aria-haspopup': 'menu', onclick: e => allSpacesMenu(e.currentTarget) });
   undoBtn = ibtn('undo', t('Cofnij'), () => { if (!zywaKlawisz(false)) undo(); }, 'jk-undo');
   redoBtn = ibtn('redo', t('Ponów'), () => { if (!zywaKlawisz(true)) redo(); }, 'jk-redo');
@@ -206,6 +202,29 @@ function buildChrome() {
   selStyle = h('style', { id: 'jk-selstyle' });
   document.head.append(selStyle);
   renderSnap();
+  if (typeof ResizeObserver === 'function') { let raf = 0; const pas = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(zmiescPas); }); for (const x of [bar, gryEl, brand, snap, bar.querySelector('.jk-tools')]) pas.observe(x); }
+  if (document.fonts) document.fonts.ready.then(() => zmiescPas());
+}
+/* The tabs matter most in the bar (a blind hand, 24 Dec: „Tw”, a second word cut, a sliver of a letter between two arrows), so the others give way first, each step only
+   while the tabs still do not all stand: the words by the data (the dot stays and says them in its hint), then the word „Zagraj” and the project's name (their signs stay),
+   then the brand's name. Only then the tabs, and whole: as many as go in, the current one among them, and „Więcej” with the list of all of them */
+const PAS_KROKI = ['pas-dane', 'pas-znak', 'pas-logo'];
+function zmiescPas() {
+  if (!tabsW || tabsEl.querySelector('.jk-tab-in, .jk-tab.moving')) return; // a tab being renamed or carried stays where the hand has it
+  const tabs = [...tabsEl.querySelectorAll('.jk-tab')];
+  bar.classList.remove(...PAS_KROKI); tabsW.classList.remove('over'); for (const b of tabs) { b.hidden = false; b.classList.remove('waska'); }
+  if (phone || !tabs.length) return;
+  tabsEl.scrollLeft = 0;
+  const gap = parseFloat(getComputedStyle(tabsEl).columnGap) || 0, miejsce = () => tabsEl.getBoundingClientRect().width;
+  const razem = () => tabs.reduce((s, b) => s + b.getBoundingClientRect().width, gap * (tabs.length - 1));
+  const ciasno = () => razem() > miejsce() + 0.5;
+  for (const k of PAS_KROKI) { if (!ciasno()) return; bar.classList.add(k); }
+  if (!ciasno()) return;
+  tabsW.classList.add('over'); // „Więcej” takes its word first, then the tabs are counted
+  const W = miejsce(), szer = tabs.map(b => b.getBoundingClientRect().width), cur = Math.max(0, tabs.findIndex(b => b.classList.contains('on')));
+  let zajete = szer[cur], pelno = false;
+  tabs.forEach((b, i) => { if (i === cur) return; if (!pelno && zajete + gap + szer[i] <= W + 0.5) zajete += gap + szer[i]; else { pelno = true; b.hidden = true; } });
+  if (szer[cur] > W + 0.5) tabs[cur].classList.add('waska'); // one name of his own longer than the whole room: it is all that is left to shorten
 }
 /* how old the snapshot is, said in the bar itself: a day-old snapshot must not pass for today */
 function snapAgeText() {
@@ -275,6 +294,7 @@ function renderSnap() {
     el.title = t('Co nowego: kliknij i zobacz.') + ' ' + skad.replace(/^./, c => c.toUpperCase()) + '. ' + (dalej ? t('Dom zużył to, co wolno mu dziś zapisać przy sprawdzaniu GitHuba, i wraca do tego o {0}. Światy, rozmowy i zapisy działają jak zwykle; później przyjdą tylko nowe commity i wydania gier.', dalej)
       : t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0}.', dshort(new Date(spr))))
       + ' ' + kanalZdanie() + (polaZPliku().length ? ' ' + t('Część pól jest jeszcze z pliku starej Jaskini: lista w „O danych”.') : '');
+    snapKrotko(el);
     return;
   }
   fill(el, h('i', { class: 'snap-k', 'aria-hidden': 'true' }), h('b', { text: snapAgeText() }), h('small', { text: skad }), nowe());
@@ -282,6 +302,12 @@ function renderSnap() {
   el.classList.toggle('old', age > 7);
   el.title = t('Dane z {0} ({1}). Odświeżają się same; strona czyta je przy otwarciu.', dshort(new Date(SNAP * 1000)), snapAgeText())
     + (Z && Z.zlozone !== 'dom' && Z.blad_domu ? ' ' + t('Dom nie podał danych ({0}), więc są z pliku starej Jaskini.', Z.blad_domu) : '');
+  snapKrotko(el);
+}
+/* when the bar is narrow only the dot stands (zmiescPas), so what was written beside it opens the hint */
+function snapKrotko(el) {
+  const krotko = [...el.querySelectorAll('b, small, em')].map(x => x.textContent).join(' · ');
+  el.setAttribute('aria-label', krotko); el.title = krotko + '\n' + el.title;
 }
 function srcAge(iso) {
   const ms = Date.parse(iso || '');
@@ -298,6 +324,7 @@ function apply() {
   for (const rt of RT.values()) if (rt.ring) rt.ring.hidden = true; // place() shows the rings of the floats it places
   const was = phone;
   phone = W < NARROW_STAGE || (innerHeight < LOW_STAGE && W < 1000 && matchMedia('(pointer: coarse)').matches);
+  hintMiejsce();
   root.classList.toggle('phone', phone); telObrot(phone && innerWidth > innerHeight);
   const ids = allIds();
   for (const id of ids) if (!RT.has(id)) makeWin(id);
@@ -325,6 +352,7 @@ function apply() {
     bokStan(); // the panels that stand at windows (50b-przy-oknie.js)
     drawDividers(L.max ? [] : rects.divs);
   }
+  startPasRysuj(); // the windows over Start, on its lower edge (54b-na-starcie.js)
   drawClosed(W, Hh);
   if (pelnyTel && (!phone || !L.wins[pelnyTel])) pelnyTelefon(null);
   root.classList.toggle('has-max', !phone && !!L.max);
@@ -332,7 +360,7 @@ function apply() {
   if (lensEl) lensEl.hidden = phone || !L.max || !L.lens;
   if (was !== phone) { for (const id of ids) updateHead(id); hideSheet(); logEv(phone ? t('tryb telefonu: jedno okno naraz ({0})', `${W}×${Hh}`) : t('tryb biurka ({0})', `${W}×${Hh}`)); }
   renderDock();
-  tabArrows();
+  zmiescPas();
   liveVisibility();
 }
 let fsBtn = null;
@@ -474,7 +502,7 @@ function makeWin(id) {
   const tools = h('div', { class: 'wtools' }, zoomBox,
     ibtn('splitRow', t('Podziel: nowe okno obok'), () => split(id, 'right'), 'b-sr'),
     ibtn('splitCol', t('Podziel: nowe okno pod spodem'), () => split(id, 'bottom'), 'b-sc'),
-    bPn, bFl, bMx, ibtn('more', t('Więcej: menu okna'), e => winMenu(id, e.currentTarget), 'b-more'), ibtn('close', t('Zamknij okno'), () => closeW(id), 'b-x'));
+    bPn, bFl, bMx, ibtn('more', t('Więcej: menu okna'), e => winMenu(id, e.currentTarget), 'b-more'), ibtn('minim', t('Zminimalizuj'), () => minimalizuj(id), 'b-min'), ibtn('close', t('Zamknij okno'), () => closeW(id), 'b-x'));
   const back = h('button', { class: 'wback', type: 'button', title: t('Wróć do układu (Esc)'), onclick: () => toggleMax(id) }, icon('restore', 14), h('span', { text: t('Wróć do układu') }));
   // shown only while a game in this window holds the keyboard (klawiszeGry below), that is while the hand is over it: the
   // hand coming onto this bar already gives the keys back, so it says where they are and how they come back
@@ -486,7 +514,7 @@ function makeWin(id) {
   const head = h('header', { class: 'whead' }, typeBtn, ctx, gk, gkPod, back, tools);
   const zoomer = h('div', { class: 'wz' });
   const body = h('div', { class: 'wbody' }, zoomer);
-  el.append(head, body); glowaRO?.observe(ctx);
+  el.append(head, body); glowaRO?.observe(ctx); glowaRO?.observe(head);
   for (const d of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
     const fh = h('div', { class: 'fh fh-' + d, 'aria-hidden': 'true' });
     fh.addEventListener('pointerdown', e => resizeDown(e, id, d));
@@ -658,14 +686,18 @@ function fixIds(box, id) {
 /* The head of a window gives up its least needed things first, whole, when they do not fit: the words beside the keyboard sign, then the words on the
    buttons, the version's date, the pin and the arrows (the keys and the menu have them), and never leaves a half of a button (Jozz's recording, 23 Dec:
    „Suw”, „S”, half of a bubble, in both windows he compared). The sliders stay the longest */
-const GLOWA_CIASNO = 6;
+const GLOWA_CIASNO = 8;
 // is this text cut, even by a part of a pixel? (scrollWidth is rounded and says no when the ellipsis is already there)
 function ucietyNapis(e) { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.05; }
 function zmiescGlowe(ctx) {
-  const head = ctx.parentElement; if (!head || !ctx.clientWidth) return;
-  if (phone) { zmiescTel(head, ctx); return; }
+  const head = ctx?.parentElement; if (!head || !head.clientWidth) return;
+  if (phone) { if (ctx.clientWidth) zmiescTel(head, ctx); return; }
+  // the head itself is measured too: under 340 px the middle is not drawn at all, and „…” and ✕ stood past the window's edge (a blind hand on a tablet, 24 Dec)
   let n = 0; const ustaw = () => { for (let i = 1; i <= GLOWA_CIASNO; i++) head.classList.toggle('ciasno' + i, i <= n); };
-  ustaw(); while (n < GLOWA_CIASNO && ctx.scrollWidth > ctx.clientWidth + 1) { n++; ustaw(); }
+  const tools = head.querySelector(':scope > .wtools'), pad = parseFloat(getComputedStyle(head).paddingRight) || 0;
+  // the buttons' own edge, not scrollWidth: ✕ has an unseen wider target past the head's edge, which would count as overflow
+  const glowa = () => !!tools && tools.getBoundingClientRect().right > head.getBoundingClientRect().right - pad + 1.5, srodek = () => ctx.clientWidth && ctx.scrollWidth > ctx.clientWidth + 1; // a middle that clips itself (the bar of Start) must not take the buttons: the last two steps ask the head alone
+  ustaw(); while (n < GLOWA_CIASNO && (glowa() || (n < 6 && srodek()))) { n++; ustaw(); }
 }
 /* On a phone the head says whole words too (24 Dec 2026: „Commity dzień p…”, „Stan według re…”, „wsz…”, a sliver of a letter in the project's chip). The first of
    these that goes in whole: the window's name a little narrower, the chips saying less (the project's keeps its sign, the filter its period; the bar above names the
@@ -676,7 +708,7 @@ function zmiescTel(head, ctx) {
   const ciasno = () => [ctx, ...ctx.children].some(e => e.scrollWidth > e.clientWidth + 1) || [...head.querySelectorAll('.wtype .tn, .wctx b, .wctx span')].some(e => e.offsetParent && !e.children.length && ucietyNapis(e));
   for (const zb of GLOWA_TEL) { ustaw(zb); if (!ciasno()) return; }
 }
-const glowaRO = typeof ResizeObserver === 'function' ? new ResizeObserver(l => { for (const x of l) zmiescGlowe(x.target); }) : null;
+const glowaRO = typeof ResizeObserver === 'function' ? new ResizeObserver(l => { for (const x of l) zmiescGlowe(x.target.classList.contains('whead') ? x.target.querySelector(':scope > .wctx') : x.target); }) : null;
 function updateHead(id) {
   const rt = RT.get(id), w = L.wins[id];
   if (!rt || !w) return;
@@ -779,13 +811,15 @@ function closeEmpty() {
   if (commit(t('zamknięcie pustych okien'), () => { for (const id of ids) if (L.wins[id] && allIds().length > 1 && closeWin(L, id)) n++; return n ? undefined : false; }))
     jtoast(t('Zamknięte puste okna: {0}.', n), { label: t('Cofnij'), act: () => undo() });
 }
+/* put away, by the menu or by the dash of a floating window: onto Start's bar when it is on the screen, else asleep at the nearest edge */
+function minimalizuj(id) { const naCalym = L.max === id; if (naCalym) toggleMax(id); if (isFloat(id) && startPasStoi()) startUspij([id]); else sleepW(id, null, null, naCalym); }
 /* The cross closes, and that is all (Undo stays for a moment). The owner's remark in the Jaskinia, 9 Dec 00:59: the cross
    is to close; falling asleep was meant for a window carried all the way off until it disappears. */
 function closeW(id) {
   if (czyjBok(id)) { bokZamknij(czyjBok(id)); return; }
   if (L.wins[id]?.st?.oglad) { koniecOgladania(id); return; }
   const name = tname(id);
-  if (commit(t('zamknięcie okna {0}', name), () => (closeWin(L, id) ? undefined : false)))
+  if (commit(t('zamknięcie okna {0}', name), () => { if (!phone) zostawSlad(L, id); return closeWin(L, id) ? undefined : false; }))
     jtoast(t('Zamknięte: {0}.', name), { label: t('Cofnij'), act: () => undo() });
 }
 /* ---------- a window carried past the stage edge falls asleep there ----------
@@ -940,11 +974,14 @@ function forgetClosed(key) {
 }
 function drawClosed(W, Hh) {
   // a part asleep as one has one button (its first window's entry speaks for all)
-  const list = phone || L.max ? [] : (L.closed || []).filter((c, i, all) => !c.grp || all.findIndex(x => x.grp === c.grp) === i);
+  const naPasie = startPasStoi(), list = phone || L.max ? [] : (L.closed || []).filter((c, i, all) => (!c.grp || all.findIndex(x => x.grp === c.grp) === i) && !(c.pas && naPasie)); // Start's own bar holds that button
   const LEN = 40, GAP = 4, used = { left: [], right: [], top: [], bottom: [] };
+  // what already lives on the lower edge keeps its place: the zoom of the Przestrzeń stood under the button of a sleeping „Puls” (his recording, 24 Dec, 0:36)
+  const sr = list.some(c => c.side === 'bottom') ? stage.getBoundingClientRect() : null, zajete = !sr ? [] : [...stage.querySelectorAll('.prz-zoom')].map(e => e.getBoundingClientRect()).filter(r => r.width && sr.bottom - r.bottom < 30).map(r => [r.left - sr.left - GAP, r.right - sr.left + GAP]);
   fill(closedBox, list.map(c => {
     const vert = c.side === 'left' || c.side === 'right', span = vert ? Hh : W;
     let a = clamp(c.pos * span - LEN / 2, 4, Math.max(4, span - LEN - 4));
+    if (c.side === 'bottom') for (const [l, p] of zajete) if (a < p && a + LEN > l) a = p + LEN + 4 <= span ? p : Math.max(4, l - LEN);
     // two on the same spot of one edge stand next to each other
     for (let n = 0; n < 40 && used[c.side].some(b => Math.abs(b - a) < LEN + GAP); n++) a = Math.min(a + LEN + GAP, span - LEN - 4) === a ? a - LEN - GAP : a + LEN + GAP;
     used[c.side].push(a);
@@ -1224,7 +1261,9 @@ function openWinOfType(type, opts = {}) {
   commit(t('otwarcie okna {0}', t(TYPES[type].name)), () => {
     L.wins[id] = { type, z: 1, pin: opts.pin || null, st: { ...(opts.st || {}) } };
     if (type === 'notatki' && !L.wins[id].st.note) L.wins[id].st.note = noteNew();
-    if (phone || !W) { const host = phoneCurrent() || leafIds(L.tree)[0]; L.tree = splitAt(L.tree, host, 'bottom', id, 0.5); }
+    // on a phone one window fills the screen whichever way it stands; over the layout, not in it: opened there, it cut his Start on the computer in half and Ctrl+Z was grey (a blind hand, 24 Dec)
+    if (phone || !W) L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
+    else if (opts.x == null && opts.y == null && naSlad(L, id, W, Hh)) floatIntoView(id); // where the last one of its kind stood
     else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
   });
   focusWin(id);
@@ -1300,7 +1339,7 @@ function panelNStart(id) {
   rt.pnBox = box; rt.pnIn = inner;
   const zapis = () => { const w = L.wins[id]; if (!w) return { st: {} }; const pp = ((w.st ||= {}).panele ||= {}); if (!pp.n) pp.n = { w: 320, zw: true }; return w; };
   const c = { get win() { return zapis(); }, save: () => { persist(); panelNRysuj(id); rt.bPn?.classList.toggle('on', panelNOtwarty(id)); }, onDispose: f => { rt.pnDispose = f; } };
-  rt.pn = panelOkna(c, { root: rt.el, panel: box, strona: 'r', klucz: 'n', nazwa: t('Karta projektu'), pole: () => ({ getBoundingClientRect: () => { const r = rt.el.getBoundingClientRect(), g = rt.head.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, top: g.bottom, height: r.bottom - g.bottom }; } }), min: 240, max: 560, dom: 320, klawisz: 'n', aktywny: () => panelNTu(id) });
+  rt.pn = panelOkna(c, { root: rt.el, panel: box, strona: 'r', klucz: 'n', nazwa: t('Karta projektu'), pole: () => ({ getBoundingClientRect: () => { const r = rt.el.getBoundingClientRect(), g = rt.head.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, top: g.bottom, height: r.bottom - g.bottom }; } }), min: 240, max: 560, dom: 320, klawisz: null, znak: 'n', aktywny: () => panelNTu(id) }); // the key comes through 50c-polka.js, after a panel of the content's own has had it: both answered one N in „Rozmowa”
   panelNRysuj(id);
 }
 function panelNOtwarty(id) { const w = L.wins[id]; return !!w && panelNTu(id) && !!w.st?.panele?.n && !w.st.panele.n.zw; }
@@ -1590,6 +1629,9 @@ document.addEventListener('pointerup', e => {
   const top = n.on && !n.cancelled ? topWinAt(e.clientX, e.clientY) : null;
   if (top && top !== n.from) dropThing(n.name, e.clientX, e.clientY, n.from);
   niesieStop(n);
+  // he pulls a parcel inside the map to put it elsewhere, and the map lays itself out: say where he can, and open it right here (his 24 Dec 18:15 on „przegląd”: „zbyt pojebane, jak sztywne”)
+  if (!n.on && !n.cancelled && n.el.matches('.parcel') && Math.hypot(e.clientX - n.x, e.clientY - n.y) > 40 && TYPES.przestrzen)
+    jtoast(t('Mapa działek układa się sama, według wielkości projektów. Na Starcie każdy kafel kładziesz, gdzie chcesz.'), { label: t('Pokaż Start w tym oknie'), act: () => setType(n.from, 'przestrzen') }, 9000);
   // a shaky click that never left its window stays a click (a second line, 16 Dec: 10 px of a hand lost the click);
   // the click after a carry over another window, or an Esc, is not a click on the row
   if (!n.on && !n.cancelled) return;
@@ -1905,6 +1947,17 @@ function showDrop(r, zone) {
   dropEl.classList.toggle('sen', zone === 'sen');
 }
 
+/* A hand on a border, a bar or a panel's edge never selects text (his recording, 24 Dec, 1:12: he changed a window's width, the header of the Rozmowa stood selected
+   and „Powiedz agentom” came up by itself). The browser gets no selection from a press that began on one of them, and the text he was writing keeps its cursor. */
+const UCHWYTY = '.jk-div, .fring, .fh, .pn-u, .pn-h, .whead';
+let naUchwycie = false;
+document.addEventListener('mousedown', e => {
+  const u = e.button === 0 && e.target.closest?.(UCHWYTY); naUchwycie = !!u && !e.target.closest('input, textarea, select, [contenteditable]');
+  if (naUchwycie && !u.matches('.whead, .pn-h')) e.preventDefault();
+}, true);
+document.addEventListener('selectstart', e => { if (naUchwycie) e.preventDefault(); }, true);
+document.addEventListener('mouseup', () => setTimeout(() => { naUchwycie = false; }, 0), true);
+
 /* ---------- gestures: stretching a floating window from any edge ---------- */
 function resizeDown(e, id, dir) {
   if (e.button !== 0 || !isFloat(id) || L.max === id || phone) return;
@@ -1997,7 +2050,7 @@ function closeMenus() { if (openPop) openPop.close(); }
    the house or from another tab (takeForeign) and a change made elsewhere (afterChange) closed every open box, so twice in a
    row the answer he was writing vanished under his hands. Only the background closers ask this; his own click still closes. */
 const piszeWOknie = () => { const a = document.activeElement; return !!(openPop && openPop.el && a && openPop.el.contains(a) && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' || a.isContentEditable)); };
-function closeMenusWTle() { if (!piszeWOknie()) closeMenus(); }
+function closeMenusWTle() { if (!piszeWOknie() && !(openPop && openPop.el.querySelector('[data-zostaje]'))) closeMenus(); } // a chooser he tries things in (Start's background) stays open through its own changes
 function openMenu(anchor, items, at, cls = '', opts = {}) {
   B.untip?.(); // one answer at a time: the hover note under the hand goes when a menu opens (a blind hand, 17 Dec: the map's note stayed under the menu)
   const el = h('div', { class: 'jk-menu ' + cls, role: 'menu' });
@@ -2016,10 +2069,11 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
     if (it.sep) { el.append(h('div', { class: 'mi-sep', role: 'separator' })); continue; }
     if (it.head) { el.append(h('div', { class: 'mi-head', text: it.head })); continue; }
     if (it.note) { el.append(h('p', { class: 'mi-note', text: it.note })); continue; }
+    if (it.wezel) { el.append(it.wezel); continue; } // a chooser of its own between the lines (the background of Start)
     const b = h('button', { title: cls === 'types' ? it.desc : null, class: 'mi' + (it.checked ? ' on' : '') + (it.danger ? ' danger' : '') + (it.sub ? ' has-sub' : ''), type: 'button', disabled: !!it.disabled,
       role: it.checked != null ? 'menuitemradio' : 'menuitem', 'aria-checked': it.checked != null ? String(!!it.checked) : null,
       onclick: () => { if (it.sub) { it.sub(b); return; } logEv(t('wybrane: {0}', it.log || it.label)); close(); it.act?.(); } },
-      h('span', { class: 'mi-i' }, it.icon ? icon(it.icon, 15) : it.checked ? icon('check', 15) : null),
+      h('span', { class: 'mi-i' }, it.probka ? h('i', { class: 'mi-pr', style: { background: it.probka } }) : it.icon ? icon(it.icon, 15) : it.checked ? icon('check', 15) : null),
       h('span', { class: 'mi-l' }, h('span', { text: it.label }), it.desc ? h('small', { text: it.desc }) : null),
       it.hint ? h('kbd', { class: 'mi-h', text: it.hint }) : it.sub ? icon('arrowR', 13, 'mi-sub') : null);
     if (it.dubel) b.dataset.dubel = '1'; btns.push(b); el.append(b);
@@ -2112,8 +2166,9 @@ function winMenu(id, anchor, at) {
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
     RT.get(id)?.pnT ? { label: t(RT.get(id).pnT.stan().zw ? 'Pokaż panel: {0}' : 'Schowaj panel: {0}', RT.get(id).pnT.nazwa), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
     ...[RT.get(id)?.pnT, panelNOtwarty(id) ? RT.get(id)?.pn : null].filter(p => p && p.naDruga && !p.stan().zw).map(p => ({ label: t('{0}: na drugą stronę', p.nazwa), desc: t('albo chwyć pasek panelu i przenieś'), icon: p.strona() === 'l' ? 'arrowR' : 'arrowL', act: () => p.naDruga() })),
+    !phone && startSkrot(id) ? { label: t('Połóż na Starcie'), desc: t('jak skrót na pulpicie: dwuklik otwiera to znowu'), icon: 't_przestrzen', act: () => startPoloz(startSkrot(id)) } : null,
     // his 15 Dec 23:28: „przesuwać zamykać, minimalizować, tak jak z oknami”; minimizing is the same sleep as carrying it off
-    !phone && w.type !== 'wybor' ? { label: t('Zminimalizuj'), desc: t('zaśnie przy najbliższej krawędzi; guzik tam je przywróci'), icon: 'minim', disabled: allIds().length < 2, act: () => { const naCalym = L.max === id; if (naCalym) toggleMax(id); sleepW(id, null, null, naCalym); } } : null,
+    !phone && w.type !== 'wybor' ? { label: t('Zminimalizuj'), desc: fl && startPasStoi() ? t('schowa się na pasku pod Startem; klik tam oddaje je takie, jakie było') : t('zaśnie przy najbliższej krawędzi; guzik tam je przywróci'), icon: 'minim', disabled: allIds().length < 2, act: () => minimalizuj(id) } : null,
     !phone ? (fl ? { label: t('Wstaw z powrotem do układu'), icon: 'dock', act: () => dock(id) }
       : { label: t('Wyjmij: niech pływa nad resztą'), icon: 'float', disabled: leafIds(L.tree).length < 2, act: () => floatWin(id) }) : null,
     T.follows ? { label: w.pin ? t('Odepnij od {0}', R[w.pin]?.short) : t('Przypnij do {0}', R[store.sel]?.short), icon: 'pin', act: () => togglePin(id) } : null,
@@ -2189,7 +2244,7 @@ function openPicker(anchor, onPick, current) {
 function renderSelBox() {
   const r = R[store.sel];
   fill(selBox,
-    h('button', { class: 'jk-selb', type: 'button', title: t('Zaznaczony projekt. Okna z jednym projektem pokazują właśnie jego. Kliknij, żeby wybrać inny.'),
+    h('button', { class: 'jk-selb', type: 'button', title: (r ? r.short + ' · ' : '') + t('Zaznaczony projekt. Okna z jednym projektem pokazują właśnie jego. Kliknij, żeby wybrać inny.'),
       'aria-label': r ? t('Zaznaczony projekt: {0}', r.short) : null, onclick: e => openPicker(e.currentTarget, n => select(n, 'picker'), store.sel) },
     r ? sigil(r, 22) : null, h('span', { class: 'sl' }, h('small', { text: t('zaznaczony') }), h('b', { text: r ? r.short : '—' })), icon('chev', 12)),
     r && r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini jk-selplay', title: B.tylkoWKarcie(r) ? t('Zagraj: {0}. Ta gra działa tylko w osobnej karcie, więc otworzy się w nowej.', r.short) : t('Zagraj: {0}', r.short) }, B.playIcon(), t('Zagraj')) : null);
@@ -2541,26 +2596,20 @@ function openHelp(anchor) {
 function renderTabs() {
   fill(tabsEl, store.spaces.map(sp => {
     const b = h('button', { class: 'jk-tab' + (sp.id === store.cur ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(sp.id === store.cur), 'data-sp': sp.id,
-      title: (sp.purpose ? sp.purpose + '\n' : '') + t('Układ „{0}”. Dwuklik: zmień nazwę. Prawy klik: więcej.', spaceName(sp)) }, h('span', { text: spaceName(sp) }));
+      title: (sp.purpose ? sp.purpose + '\n' : '') + t('Układ „{0}”. Dwuklik: zmień nazwę. Prawy klik: więcej.', spaceName(sp)) }, h('span', { text: spaceName(sp) }), sp.dom && sp.dom.nowa ? h('i', { class: 'pl-kropka', role: 'img', title: t('Ktoś przejął ten pulpit i oddał go zmieniony: prawy klik'), 'aria-label': t('nowsza wersja w domu') }) : null);
     b.addEventListener('click', () => { if (tabJustMoved) return; if (sp.id !== store.cur) setSpace(sp.id); });
     b.addEventListener('dblclick', () => renameSpace(sp.id));
     b.addEventListener('contextmenu', e => { e.preventDefault(); spaceMenu(sp.id, b, { x: e.clientX, y: e.clientY }); });
     b.addEventListener('pointerdown', e => tabDown(e, sp.id, b));
     return b;
   }));
-  requestAnimationFrame(() => { tabsEl.querySelector('.jk-tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); tabArrows(); });
+  zmiescPas();
   renderDock();
-}
-function tabArrows() {
-  if (!tabsW) return;
-  const over = tabsEl.scrollWidth > tabsEl.clientWidth + 2;
-  tabsW.classList.toggle('over', over);
-  tabsW.classList.toggle('at-start', tabsEl.scrollLeft < 4);
-  tabsW.classList.toggle('at-end', tabsEl.scrollLeft + tabsEl.clientWidth > tabsEl.scrollWidth - 4);
 }
 function setSpace(id) {
   const sp = store.spaces.find(x => x.id === id) || store.spaces[0];
   closeMenus(); hideSheet();
+  if (space && space.id !== sp.id && navigator.userActivation?.hasBeenActive) hintDone(); // he changes layouts by his own hand; an address opening one at the start is not that
   if (!space || space.id !== sp.id) logEv(t('układ: {0}', spaceName(sp)), { u: spaceName(sp) });
   store.cur = sp.id; space = sp; L = sp.L;
   renderTabs(); updateUndoUI();
@@ -2598,6 +2647,7 @@ function newSpaceMenu(anchor) {
     { head: t('Nowy układ') },
     { label: t('Pusty: jedno okno do wypełnienia'), icon: 't_wybor', act: () => addSpace(t('Mój układ'), presetLayout('pusty')) },
     { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => addSpace(spaceName(space) + ' ' + t('(kopia)'), remapLayout(L, new Set(), store.views), space.preset, space.id, space.purpose) },
+    hasMiejsce() ? { label: t('Pulpity w domu…'), desc: t('okna, które ktoś ułożył do jednej roboty i zostawił'), icon: 'archive', act: () => pulpityMenu(anchor) } : null,
     { sep: true }, { head: t('Gotowe układy') },
     ...Object.entries(PRESETS).map(([k, n]) => ({ label: t(n), icon: PRESET_ICON[k], act: () => addSpace(t(n), presetLayout(k), k) })),
     saved.length ? { sep: true } : null, saved.length ? { head: t('Z zapisanych') } : null,
@@ -2624,6 +2674,7 @@ function spaceMenu(id, anchor, at) {
     { label: t('Zmień nazwę'), icon: 'pencil', act: () => renameSpace(id) },
     { label: sp.purpose ? t('Po co ten układ: zmień…') : t('Po co ten układ…'), desc: sp.purpose || t('jedno zdanie, które przypomni Ci, do czego go zrobiłeś'), icon: 'info', act: () => purposeSpace(id, anchor) },
     { sep: true },
+    ...pulpitWMenu(sp, anchor), // a desk that goes from hand to hand (59e-pulpit.js)
     { label: t('Zapisz ten układ'), icon: 'save', hint: id === store.cur ? 'Ctrl+S' : null, act: () => { const it = saveSpaceState(sp); jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => openSettings('uklady') }); } },
     { label: t('Przywróć…'), icon: 'reset', sub: b => openMenu(b, [
       { head: t('Przywróć „{0}” do…', spaceName(sp)) },
@@ -2693,7 +2744,7 @@ function renameSpace(id) {
   const sp = store.spaces.find(x => x.id === id);
   const tab = tabsEl.querySelector(`[data-sp="${id}"]`);
   if (!sp) return;
-  if (!tab || phone) { promptPop(spaceBtn, t('Nazwa układu'), sp.name, v => { if (v && v !== sp.name) { sp.name = v.slice(0, 60); renderTabs(); persist(); } }); return; }
+  if (!tab || tab.hidden || phone) { promptPop(phone ? spaceBtn : tabsW.querySelector('.jk-tall'), t('Nazwa układu'), sp.name, v => { if (v && v !== sp.name) { sp.name = v.slice(0, 60); renderTabs(); persist(); } }); return; }
   closeMenus();
   const inp = h('input', { class: 'jk-tab-in', value: spaceName(sp), 'aria-label': t('Nazwa układu'), maxlength: 60 });
   let done = false;
@@ -2723,7 +2774,7 @@ function promptPop(anchor, label, value, onOk, multi, at) {
 function purposeSpace(id, anchor) {
   const sp = store.spaces.find(x => x.id === id);
   if (!sp) return;
-  promptPop(anchor && anchor.isConnected ? anchor : (tabsEl.querySelector(`[data-sp="${id}"]`) || spaceBtn), t('Po co ten układ? (jedno zdanie dla siebie)'), sp.purpose || '', v => { sp.purpose = v; renderTabs(); persist(); }, true);
+  promptPop(anchor && anchor.isConnected ? anchor : (tabsEl.querySelector(`[data-sp="${id}"]:not([hidden])`) || (phone ? spaceBtn : tabsW.querySelector('.jk-tall'))), t('Po co ten układ? (jedno zdanie dla siebie)'), sp.purpose || '', v => { sp.purpose = v; renderTabs(); persist(); }, true);
 }
 function deleteSpace(id) {
   const i = store.spaces.findIndex(x => x.id === id);
@@ -2794,12 +2845,11 @@ function tabDown(e, id, tab) {
     tabJustMoved = true;
     setTimeout(() => { tabJustMoved = false; }, 0);
     tab.classList.remove('moving'); tab.style.transform = '';
-    const tabs = [...tabsEl.querySelectorAll('.jk-tab')].filter(x => x !== tab);
-    let to = tabs.length;
-    for (let i = 0; i < tabs.length; i++) { const b = tabs[i].getBoundingClientRect(); if (ev.clientX < b.left + b.width / 2) { to = i; break; } }
+    const tabs = [...tabsEl.querySelectorAll('.jk-tab:not([hidden])')].filter(x => x !== tab); // the ones under „Więcej” keep their places
+    const przed = tabs.find(x => { const b = x.getBoundingClientRect(); return ev.clientX < b.left + b.width / 2; }), po = tabs[tabs.length - 1];
     const from = store.spaces.findIndex(x => x.id === id);
-    const [sp] = store.spaces.splice(from, 1);
-    store.spaces.splice(to, 0, sp);
+    const [sp] = store.spaces.splice(from, 1), gdzie = x => store.spaces.findIndex(s => s.id === x.dataset.sp);
+    store.spaces.splice(przed ? gdzie(przed) : po ? gdzie(po) + 1 : from, 0, sp);
     renderTabs(); persist();
   };
   document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
@@ -2981,11 +3031,14 @@ function gamesInWindow() { return !!B.HOSTED && prefs.games !== 'karta'; }
 
 /* ---------- start ---------- */
 const hintText = () => [h('b', { text: t('Ten ekran układasz Ty. ') }), phone ? t('Na dole są okna tego układu, u góry Twoje układy. Nazwa okna zmienia, co pokazuje.') : t('Przeciągaj szczeliny między oknami, przenoś okna za pasek, dziel je, zamykaj i zmieniaj, co pokazują (klik w nazwę okna).')];
+/* On a desk it lies inside the stage, over the tiled windows and under the floating ones (the stage is one layer of its own, so from outside it could only be over all of
+   them); on a phone it is a band of the column, above the dock */
+function hintMiejsce() { const dom = phone ? root : stage; if (hintEl && hintEl.parentElement !== dom) dom.append(hintEl); }
 /* The first hint never covers what it explains (10 Dec: 620×79 px over the bottom left of every layout, over a card at
    90% too): it hides under a window on the whole screen (CSS, .has-max), is compact on a phone, and goes by itself after
    the first real arranging (a gap or a window moved), since the hand has learnt it. Its words stay in „Jak to działa”. */
-let hintEl = null;
-function hintDone() { if (!hintEl) return; hintEl.remove(); hintEl = null; lsSet('jaskinia:hint', '1'); }
+let hintEl = null, hintZegar = 0;
+function hintDone() { if (!hintEl) return; clearInterval(hintZegar); hintEl.remove(); hintEl = null; lsSet('jaskinia:hint', '1'); }
 function firstHint() {
   if (lsGet('jaskinia:hint') === '1' || hintEl || /^#(gra|rzecz)~/i.test(location.hash) && (zLinku || miejsceJa === null)) return; // he came to one thing; how the screen is arranged is said when he goes deeper
   const el = h('div', { class: 'jk-hint', role: 'status' },
@@ -2993,7 +3046,11 @@ function firstHint() {
     h('button', { class: 'btn mini', type: 'button', text: t('Pokaż wszystkie ruchy'), onclick: e => openHelp(e.currentTarget) }),
     ibtn('close', t('Zamknij wskazówkę'), () => hintDone()));
   hintEl = el;
-  root.append(el);
+  hintMiejsce();
+  // said once (a blind hand, 24 Dec: it stood on every layout until ✕): marked as soon as it is on the screen, and after 20 s of being seen it leaves by itself
+  lsSet('jaskinia:hint', '1');
+  let widziana = 0;
+  hintZegar = setInterval(() => { if (document.visibilityState === 'visible' && el.checkVisibility() && ++widziana >= 20) hintDone(); }, 1000);
 }
 function boot() {
   applyLook();
@@ -3085,7 +3142,7 @@ function boot() {
     // from a list that has the room: the game stands beside it, large, and the list becomes its column (KOLUMNY). It lay over the list until 24 Dec, and he carried it there himself every time
     const lista = !games.length && !phone && !L.max && !wybor.wersja && !o.beside ? [o.zOkna, L.focus].find(id => id && ['zagraj', 'spis'].includes(L.wins[id]?.type) && !isFloat(id) && (rects.wins[id]?.w || 0) >= 900 && rects.wins[id].h >= 400) : null;
     if (lista) {
-      const nid = newWinId(); if (commit(t('gra obok listy: {0}', what), () => { L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: {} }; winBeside(lista, nid, 'right', 0.5); })) { select(r.name); focusWin(nid); focusGame(nid); return true; }
+      const nid = newWinId(); if (commit(t('gra obok listy: {0}', what), () => { L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: {} }; if (!naSlad(L, nid, stage.clientWidth, stage.clientHeight)) winBeside(lista, nid, 'right', 0.5); /* where the last game stood, exactly as wide; only then the column */ })) { select(r.name); focusWin(nid); focusGame(nid); return true; }
     }
     if (!games.length) {
       // a version picked from a card's row: the game stands beside that window, not over it, so the row stays in reach (scene N5, 11 Dec)
@@ -3108,6 +3165,6 @@ function boot() {
   firstHint();
   routeStart();
   handleLegacy(); // what older builds wrote while this one was closed
-  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, prefs, openSettings, readBackups, persistNow, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
+  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, pulpityCzytaj, prefs, openSettings, readBackups, persistNow, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
     live: () => [...LIVE.values()].map(e => ({ id: e.id, url: e.url, gosc: e.gosc, hello: e.hello, state: e.state, sigs: [...e.sigs.keys()], n: Object.fromEntries([...e.sigs].map(([k, v]) => [k, v.v.length])), evs: e.evs.map(x => x.text), marks: e.marks.length, last: e.last, vis: e.vis })) };
 }

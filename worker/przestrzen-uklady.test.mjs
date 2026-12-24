@@ -5,7 +5,8 @@ import * as uklad from '../public/start/uklad.mjs';
 import * as reka from '../public/reka-silnik.mjs';
 import * as drabina from '../public/start/drabina.mjs';
 import { utworzModel } from '../twarz/przestrzen/model.mjs';
-import { WZORY, wzor, siatka, rzedy, odcisk, cechyUkladu, zCech, utworzUklady, KLUCZ_GOSCIA } from '../twarz/przestrzen/uklady.mjs';
+import { WZORY, wzor, siatka, rzedy, odcisk, cechyUkladu, zCech, utworzUklady, KLUCZ_GOSCIA, czystySzkic, zeSzkicu, NAJWIECEJ_W_SZKICU } from '../twarz/przestrzen/uklady.mjs';
+import { jestPolozona } from '../twarz/przestrzen/polozone.mjs';
 
 const M = utworzModel({ uklad, reka, drabina });
 const FAM = ['maszyny', 'zywe', 'gry', '', 'materia'];
@@ -70,7 +71,43 @@ test('PU10. właściciel trzyma układy w domu: nowy, zmiana, usunięcie z drog�
   const D = dom(), U = utworzUklady({ start: 'start', czytaj: D.czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }), m = zrob('siatka', OKNA[0]);
   assert.deepEqual(await U.wczytaj(), []); await U.zapisz({ id: 'a', nazwa: 'Nocny', migawka: m, punkt: m }); assert.equal(D.ruchy[0].obszar, null); assert.equal(D.ruchy[0].cechy.uklad.z, 'start');
   await U.zapisz({ id: 'b', nazwa: 'Aaa', migawka: m }); await U.zapisz({ id: 'a', nazwa: 'Nocny pulpit', migawka: m }); assert.deepEqual((await U.wczytaj()).map((x) => [x.id, x.nazwa]), [['a', 'Nocny pulpit'], ['b', 'Aaa']]); assert.ok(U.lista[0].punkt, 'zmiana nazwy nie gubi punktu powrotu');
-  const u = await U.usun('a'); assert.deepEqual((await U.wczytaj()).map((x) => x.id), ['b']); await U.oddaj(u); assert.equal((await U.wczytaj()).length, 2); assert.deepEqual(D.ruchy.map((r) => r.co), ['poloz', 'poloz', 'poloz', 'odloz', 'przywroc']);
+  const u = await U.usun('a'); assert.deepEqual((await U.wczytaj()).map((x) => x.id), ['b']); await U.oddaj(u); assert.equal((await U.wczytaj()).length, 2); assert.deepEqual(D.ruchy.map((r) => r.co), ['poloz', 'poloz', 'poloz', 'odloz', 'przywroc', 'poloz']);
+});
+test('PU10c. usunięty układ da się znaleźć i przywrócić także później, z innej karty; cudze odłożone widoki się nie pokazują', async () => {
+  const D = dom(), czytaj = async (a) => ({ status: 200, odp: { rzeczy: [...D.R.values()].filter((r) => !!r.odlozone === /odlozone=tak/.test(a)).reverse() } }), U = utworzUklady({ start: 'start', czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }), m = zrob('siatka', OKNA[0]);
+  await U.zapisz({ id: 'a', nazwa: 'Nocny', migawka: m, punkt: m }); await U.usun('a'); D.R.set('stary', { id: 'stary', rodzaj: 'widok/1', odlozone: true, cechy: { nazwa: 'Warsztat', uklad: {} } });
+  const V = utworzUklady({ start: 'start', czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }); await V.wczytaj(); const L = await V.usuniete(); assert.deepEqual(L.map((u) => u.nazwa), ['Nocny']); await V.oddaj(L[0]); assert.deepEqual((await V.wczytaj()).map((u) => [u.id, u.nazwa]), [['a', 'Nocny']]); assert.deepEqual(await V.usuniete(), []);
+});
+test('PU10d. nazwa wpisana, zanim dom odpowiedział na założenie, nie zakłada układu drugi raz; a podwójny z 24 XII widać raz', async () => {
+  const D = dom(), m = zrob('siatka', OKNA[0]); let pusc = null, ile = 0; const pisz = async (c) => { ile++; if (ile === 1) await new Promise((r) => { pusc = r; }); return D.pisz(c); };
+  const czytaj = async () => ({ status: 200, odp: { rzeczy: [...D.R.values()].reverse() } }), U = utworzUklady({ start: 'start', czytaj, pisz, wlasciciel: true });
+  const p1 = U.zapisz({ id: 'a', nazwa: 'Mój układ', migawka: m, punkt: m }); while (!pusc) await new Promise((r) => setTimeout(r, 1)); const dawny = { ...U.lista[0] };
+  const p2 = U.zapisz({ ...dawny, nazwa: 'Nocny' }); pusc(); await p1; await p2; await U.zapisz({ ...dawny, nazwa: 'Nocny 2' });
+  assert.equal([...D.R.values()].filter((r) => (r.cechy.uklad || {}).z === 'start').length, 1); assert.deepEqual((await U.wczytaj()).map((u) => u.nazwa), ['Nocny 2']);
+  const V = utworzUklady({ start: 'start', czytaj: async () => ({ status: 200, odp: { rzeczy: [{ id: 'x1', utworzono: '1', zmieniono: '2026-12-24T17:00', cechy: cechyUkladu({ id: 'k', nazwa: 'Mój układ', migawka: m }, 'start') }, { id: 'x2', utworzono: '2', zmieniono: '2026-12-24T17:09', cechy: cechyUkladu({ id: 'k', nazwa: 'Nocny', migawka: m }, 'start') }] } }), pisz, wlasciciel: true });
+  assert.deepEqual((await V.wczytaj()).map((u) => [u.rzecz, u.nazwa]), [['x2', 'Nocny']]);
+});
+// Druga para oczu, 24 XII: cztery drogi, którymi ręka szybsza od domu gubiła układ. Dom w tych próbach odpowiada z tym, co miał, gdy go zapytano, i po chwili.
+const powolny = () => { const R = new Map(); let n = 0, z = 0; const iso = () => new Date(1e12 + ++z * 1000).toISOString(), czekaj = () => new Promise((r) => setTimeout(r, 4)); return { R, ile: 0,
+  czytaj: async (a) => { const od = /odlozone=tak/.test(a), L = JSON.parse(JSON.stringify([...R.values()].filter((r) => !!r.odl === od))); await czekaj(); return { status: 200, odp: { rzeczy: L } }; },
+  pisz: async (c) => { await czekaj(); const id = c.rzecz || 'rz' + ++n, r = R.get(id); if (c.co === 'poloz') R.set(id, { id, utworzono: r ? r.utworzono : iso(), zmieniono: iso(), cechy: JSON.parse(JSON.stringify(c.cechy)), odl: !!(r && r.odl) }); else { r.odl = c.co === 'odloz'; r.zmieniono = iso(); } return { status: 200, odp: { ok: true, rzecz: id } }; } }; };
+const mig = (x) => ({ miejsca: { r01: { x, y: 0, szer: 100, wys: 50, zrodlo: 'reka' } }, grupy: [], regula: { v: 1 }, t: 0 }), lx = (U) => U.lista.map((u) => [u.id, u.migawka.miejsca.r01.x]), wd = (D) => [...D.R.values()].filter((r) => !r.odl).map((r) => [r.cechy.uklad.klucz, r.cechy.uklad.miejsca.r01.x, r.cechy.uklad.punkt ? r.cechy.uklad.punkt.uklad.miejsca.r01.x : null]);
+test('PU10e. „Cofnij” po usunięciu zapisuje w domu ten stan, w którym układ znikał, na dawnym miejscu listy', async () => {
+  const D = powolny(), U = utworzUklady({ start: 'S', czytaj: D.czytaj, pisz: D.pisz, wlasciciel: true }); for (const id of ['a', 'b']) await U.zapisz({ id, nazwa: id, migawka: mig(1), punkt: mig(1) });
+  await U.usun('a'); await U.oddaj({ ...U.dawny('a'), migawka: mig(2) }); assert.deepEqual(lx(U), [['a', 2], ['b', 1]]); assert.deepEqual(wd(D), [['a', 2, 1], ['b', 1, 1]]);
+});
+test('PU10f. co zmieniło się albo znikło stąd, gdy dom odpowiadał, wygrywa ze spóźnioną listą', async () => {
+  const D = powolny(), U = utworzUklady({ start: 'S', czytaj: D.czytaj, pisz: D.pisz, wlasciciel: true }); for (const id of ['a', 'b']) await U.zapisz({ id, nazwa: id, migawka: mig(1), punkt: mig(1) });
+  const w = U.wczytaj(); await Promise.resolve(); await Promise.resolve(); const z = U.zapisz({ id: 'a', nazwa: 'a', migawka: mig(9) }), k = U.usun('b'); await w; assert.deepEqual(lx(U), [['a', 9]]); await z; await k; await U.wczytaj(); assert.deepEqual(lx(U), [['a', 9]]); assert.deepEqual(wd(D), [['a', 9, 1]]);
+});
+test('PU10g. zapis, zanim przyszła lista, nie zakłada układu drugi raz i nie gubi punktu, do którego się wraca', async () => {
+  const D = powolny(), U = utworzUklady({ start: 'S', czytaj: D.czytaj, pisz: D.pisz, wlasciciel: true }); await U.zapisz({ id: 'a', nazwa: 'a', migawka: mig(1), punkt: mig(1) });
+  const V = utworzUklady({ start: 'S', czytaj: D.czytaj, pisz: D.pisz, wlasciciel: true }); await V.zapisz({ id: 'a', nazwa: 'a', migawka: mig(3), punkt: mig(3) }); assert.deepEqual(wd(D), [['a', 3, 1]]);
+});
+test('PU10h. usunięty, zanim dom odpowiedział na założenie, nie wraca; podwójny z 24 XII znika cały; po Ctrl+Z i zmianie jest jeden', async () => {
+  const D = powolny(), U = utworzUklady({ start: 'S', czytaj: D.czytaj, pisz: D.pisz, wlasciciel: true }); await U.wczytaj(); const z = U.zapisz({ id: 'n', nazwa: 'n', migawka: mig(1), punkt: mig(1) }); await new Promise((r) => setTimeout(r, 1)); const k = U.usun('n'); await z; await k; assert.deepEqual(wd(D), []);
+  for (const x of [1, 2]) await D.pisz({ co: 'poloz', cechy: cechyUkladu({ id: 'p', nazwa: 'p', migawka: mig(x) }, 'S') }); await U.wczytaj(); assert.deepEqual(lx(U), [['p', 2]]); await U.usun('p'); assert.deepEqual(wd(D), []);
+  await U.zapisz({ id: 'p', nazwa: 'p', migawka: mig(5) }); assert.deepEqual(wd(D), [['p', 5, null]]); assert.deepEqual((await U.usuniete()).map((u) => u.id), ['n']);
 });
 test('PU10b. dwa szybkie zapisy tego samego układu to jedna rzecz w domu, a na liście stoi od razu', async () => {
   const D = dom(), U = utworzUklady({ start: 'start', czytaj: D.czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }), m = zrob('siatka', OKNA[0]), p1 = U.zapisz({ id: 'a', nazwa: 'Jeden', migawka: m }), p2 = U.zapisz({ id: 'a', nazwa: 'Dwa', migawka: m });
@@ -86,4 +123,41 @@ test('PU11. gość trzyma swoje w tej przeglądarce i niczego nie wysyła; odmow
 test('PU12. jedna rzecz i pusta lista nie psują wzorów', () => {
   for (const [k] of WZORY) for (const n of [0, 1, 2, 3]) { const rz = rzeczy.slice(0, n), m = wzor(k, { rzeczy: rz, rodziny, okno: OKNA[0], widac: new Map() }); assert.equal(pokaz(m, OKNA[0], rz).uklad.prostokaty.size, n, `${k} ${n}`); }
   assert.deepEqual(siatka(['a'], 100, 100), { r: 'a' }); assert.deepEqual(rzedy(['a'], 100, 100), { r: 'a' });
+});
+test('„Ikony”: kolumny od lewej, nikt na nikim, rodzina przy rodzinie, a co najmniej połowa pulpitu wolna także na laptopie; to, co sam położył, zostaje', () => {
+  const F = ['a', 'a', 'a', 'a', 'a', 'a', 'a', 'b', 'b', 'b', 'b', 'c', 'c', 'c', 'd', 'd', 'd', 'e', 'e', '', '', '', '', '', 'f', 'f', 'g', 'g', 'h'], rz = [...F.map((f, i) => ({ id: 'p' + i, nazwa: 'P' + i, rodzina: f, zycie: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(), miary: { a90: i } })), { id: 'd:karta', nazwa: 'moja', rodzina: '', dodane: { r: 'notatka', tekst: 'x' }, miary: {} }];
+  for (const okno of [{ w: 1414, h: 864 }, { w: 1000, h: 660 }, { w: 1238, h: 700 }]) {
+    const u = wzor('ikony', { rzeczy: rz, okno, regula: { v: 1, dodane: { 'd:karta': { r: 'notatka', tekst: 'x' } }, rodziny: { p3: 'b' } } }), M = Object.entries(u.miejsca); assert.equal(u.t, 0); assert.equal(M.length, 29); assert.ok(!u.miejsca['d:karta'] && u.regula.dodane['d:karta'] && u.regula.rodziny.p3 === 'b'); assert.deepEqual(u.regula.tlo, { r: 'okno' });
+    for (const [i, a] of M) { assert.ok(a.x - a.szer / 2 >= 0 && a.y + a.wys / 2 <= okno.h, `${i} w oknie ${okno.w}×${okno.h}`); for (const [j, b] of M) if (i < j) assert.ok(Math.abs(a.x - b.x) >= a.szer || Math.abs(a.y - b.y) >= a.wys, `${i} na ${j}`); }
+    assert.ok(Math.max(...M.map(([, a]) => a.x + a.szer / 2)) <= okno.w * 0.52, 'połowa wolna: ' + okno.w); const kol = M.map(([i]) => F[+i.slice(1)]), zmian = kol.filter((f, i) => i && f !== kol[i - 1]).length; assert.equal(zmian, new Set(F).size - 1, 'rodzina stoi razem');
+  }
+  assert.deepEqual(wzor('ikony', { rzeczy: rz, okno: { w: 900, h: 600 }, regula: { v: 1, tlo: { r: 'barwa', b: 1 } } }).regula.tlo, { r: 'barwa', b: 1 }, 'jego tło zostaje');
+});
+test('szkic od agenta: z domu wchodzi tylko to, co twarz umie położyć', () => {
+  for (const x of [null, 7, 'x', [], undefined]) assert.equal(czystySzkic(x), null);
+  const ID = '0123456789abcdefghjkmnpqrs', s = czystySzkic({ wzor: 'nie-ma-takiego', tlo: { r: 'gra', repo: '<script>' }, klade: [null, { co: { r: 'link', url: 'javascript:alert(1)' } }, { co: { r: 'rzecz', id: 'krotkie', k: 'gosc' } }, { co: { r: 'notatka', tekst: 'cześć' }, x: 9, y: -3, szer: 5000, wys: 1 }, { co: { r: 'rzecz', id: ID, k: 'gosc', n: 'Dron' }, x: 'źle', y: 0.5, szer: 'x' }] });
+  assert.deepEqual(s, { wzor: 'ikony', klade: [{ co: { r: 'notatka', tekst: 'cześć' }, x: 1, y: 0, szer: 640, wys: 60 }, { co: { r: 'rzecz', id: ID, k: 'gosc', n: 'Dron' }, x: 0, y: 0.5 }] });
+  assert.equal(czystySzkic({ klade: Array.from({ length: 200 }, () => ({ co: { r: 'notatka', tekst: 'x' } })) }).klade.length, NAJWIECEJ_W_SZKICU); assert.deepEqual(czystySzkic({ wzor: 'pusty', tlo: { r: 'okno' } }), { wzor: 'pusty', tlo: { r: 'okno' }, klade: [] });
+});
+test('szkic staje na jego kaflach: rzeczy tam, gdzie wskazał agent, a gdy zajęte, najbliżej; nikt na nikim w trzech oknach; jego karteczki zostają w jego układzie', () => {
+  const rz = Array.from({ length: 27 }, (_, i) => ({ id: 'p' + i, nazwa: 'P' + i, rodzina: ['a', 'b', ''][i % 3], zycie: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(), miary: { a90: i } })), jego = { v: 1, dodane: { 'd:jegowlasna': { r: 'notatka', tekst: 'moja' } }, rodziny: { p3: 'b' }, ukryte: { p99: 1 } };
+  const N = (n) => ({ co: { r: 'notatka', tekst: n } }), szkic = { wzor: 'ikony', tlo: { r: 'barwa', b: 2 }, klade: [{ ...N('pierwsza'), x: 0.6, y: 0.05, szer: 300, wys: 300 }, { ...N('na kaflach'), x: 0, y: 0 }, { ...N('na pierwszej'), x: 0.62, y: 0.1 }, { co: { r: 'gra', repo: 'JV' }, x: 0.98, y: 0.98 }] };
+  for (const okno of [{ w: 1414, h: 864 }, { w: 1000, h: 660 }, { w: 1238, h: 700 }]) {
+    const u = zeSzkicu(szkic, { okno, rzecz: '0123456789abcdefghjkmnpqrs', zWzoru: (k) => wzor(k, { rzeczy: rz, okno, regula: jego }) }), D = Object.keys(u.regula.dodane), M = Object.entries(u.miejsca);
+    assert.equal(D.length, 4); assert.ok(D.every(jestPolozona), D.join(' ')); assert.equal(M.length, 31); assert.ok(!u.regula.dodane['d:jegowlasna']); assert.equal(u.regula.rodziny.p3, 'b'); assert.deepEqual(u.regula.ukryte, { p99: 1 }, 'co zdjął ze Startu, dalej jest zdjęte'); assert.deepEqual(u.regula.tlo, { r: 'barwa', b: 2 }); assert.equal(u.t, 0);
+    for (const [i, a] of M) { assert.ok(a.x - a.szer / 2 >= 0 && a.x + a.szer / 2 <= okno.w && a.y - a.wys / 2 >= 0 && a.y + a.wys / 2 <= okno.h, `${i} w oknie ${okno.w}`); for (const [j, b] of M) if (i < j) assert.ok(Math.abs(a.x - b.x) >= (a.szer + b.szer) / 2 || Math.abs(a.y - b.y) >= (a.wys + b.wys) / 2, `${i} na ${j} w ${okno.w}`); }
+    const p = u.miejsca[D[0]]; assert.ok(Math.abs(p.x - p.szer / 2 - 0.6 * okno.w) < 1 && Math.abs(p.y - p.wys / 2 - 0.05 * okno.h) < 1, 'pierwsza stoi, gdzie wskazał');
+    assert.deepEqual(zeSzkicu(szkic, { okno, rzecz: '0123456789abcdefghjkmnpqrs', zWzoru: (k) => wzor(k, { rzeczy: rz, okno, regula: jego }) }), u, 'dwa razy to samo: podgląd i wzięcie');
+  }
+  // za mało miejsca: nic nie ginie, reszta staje pod spodem; w mozaice miejsce daje reguła
+  const ciasno = zeSzkicu({ wzor: 'ikony', klade: Array.from({ length: 12 }, () => ({ ...N('x'), x: 0.5, y: 0.5 })) }, { okno: { w: 380, h: 560 }, zWzoru: (k) => wzor(k, { rzeczy: rz, okno: { w: 380, h: 560 } }) }); assert.equal(Object.keys(ciasno.miejsca).length, 39);
+  const moz = zeSzkicu({ wzor: 'siatka', klade: [N('x')] }, { okno: { w: 1400, h: 800 }, zWzoru: (k) => wzor(k, { rzeczy: rz, okno: { w: 1400, h: 800 } }) }); assert.equal(moz.t, 1); assert.deepEqual(moz.miejsca, {}); assert.equal(Object.keys(moz.regula.dodane).length, 1);
+});
+test('szkice agentów stoją osobno od jego układów; wzięty pamięta, z której jest rzeczy; gość czyta jeden po numerze; schowany schodzi z listy', async () => {
+  const D = dom(), ID = '0123456789abcdefghjkmnpqrs', sz = { wzor: 'pusty', klade: [{ co: { r: 'notatka', tekst: 'hej' }, x: 0.5, y: 0.5 }] }; D.R.set(ID, { id: ID, rodzaj: 'widok/1', utworzyl: 'agent-claude', utworzono: '5', cechy: { nazwa: 'Po Wigilii', opis: 'na  próbę', uklad: { szkic: sz } } }); D.R.set('zly', { id: 'zly', rodzaj: 'widok/1', cechy: { nazwa: 'x', uklad: { z: 'start', szkic: sz } }, utworzono: '6' });
+  const U = utworzUklady({ start: 'start', czytaj: D.czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }), m = zrob('siatka', OKNA[0]); assert.deepEqual(await U.wczytaj(), [], 'szkic nie udaje jego układu, także gdy wskazuje na jego Start');
+  assert.deepEqual(U.szkice.map((s) => [s.rzecz, s.nazwa, s.opis, s.od]), [['zly', 'x', '', ''], [ID, 'Po Wigilii', 'na próbę', 'agent-claude']]); assert.deepEqual((await U.szkic(ID)).szkic, { wzor: 'pusty', klade: sz.klade });
+  await U.zapisz({ id: 'w', nazwa: 'Po Wigilii', migawka: m, punkt: m, szkicu: ID }); const V = utworzUklady({ start: 'start', czytaj: D.czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }); assert.deepEqual((await V.wczytaj()).map((u) => [u.id, u.szkicu]), [['w', ID]]);
+  await V.schowajSzkic('zly'); assert.deepEqual(V.szkice.map((s) => s.rzecz), [ID]); await V.wczytaj(); assert.deepEqual(V.szkice.map((s) => s.rzecz), [ID]);
+  const pytania = [], G = utworzUklady({ start: 'start', czytaj: async (a) => { pytania.push(a); return { status: 200, odp: { rzecz: D.R.get(ID) } }; }, wlasciciel: false }); await G.wczytaj(); assert.deepEqual(pytania, []); assert.equal((await G.szkic(ID)).nazwa, 'Po Wigilii'); assert.deepEqual(pytania, ['rzecz?historia=1&id=' + ID]); assert.equal(await G.szkic('../../x'), null); assert.equal(pytania.length, 1);
 });

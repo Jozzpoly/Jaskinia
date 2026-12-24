@@ -183,17 +183,14 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk.phone .jk-brand .jk-ver { margin: 0; align-self: center; }
 .jk-helpbox .hb-ver { color: var(--ink-3); font-size: 12px; }
 .jk-tabs-w { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; }
-.jk-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; padding-block: 4px; }
-.jk-tabs::-webkit-scrollbar { display: none; }
-.jk-tabs-w.over .jk-tabs { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); }
-.jk-tabs-w.over.at-start .jk-tabs { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent 100%); }
-.jk-tabs-w.over.at-end .jk-tabs { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px); mask-image: linear-gradient(90deg, transparent 0, #000 16px); }
-.jk-tarr { display: none !important; }
-.jk-tabs-w.over .jk-tarr { display: inline-grid !important; }
-.jk-tabs-w.over.at-start .jk-tarr.l, .jk-tabs-w.over.at-end .jk-tarr.r { visibility: hidden; }
+.jk-tabs { display: flex; gap: 2px; overflow: hidden; min-width: 0; padding-block: 4px; } /* nothing scrolls here: what does not go in stands under „Więcej” (50-shell.js, zmiescPas) */
+.jk-more { display: none; }
+.jk-tabs-w.over .jk-tall { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: auto; padding-inline: 8px; color: var(--ink-2); font: inherit; font-size: var(--tab-fs); font-weight: 650; white-space: nowrap; }
+.jk-tabs-w.over .jk-more { display: inline; }
 .jk-tab { border: 0; background: transparent; color: var(--ink-2); padding: var(--tab-pad); border-radius: 999px; font: inherit; font-size: var(--tab-fs); font-weight: 650; white-space: nowrap; cursor: pointer; flex: none; }
 .jk-tab:hover { color: var(--ink); background: var(--plate-2); }
 .jk-tab.on { color: var(--ink); background: var(--plate-3); box-shadow: inset 0 -2px 0 var(--hand); }
+.jk-tab.waska { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .jk-tab.moving { background: var(--plate-3); position: relative; z-index: 2; cursor: grabbing; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
 .jk-tab-in { font: inherit; font-size: var(--tab-fs); font-weight: 650; color: var(--ink); background: var(--plate); border: 1px solid var(--hand); border-radius: 999px; padding: 5px 12px; width: 16ch; outline: none; flex: none; }
 .jk-tab-add { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px dashed var(--rule-2); background: transparent; color: var(--ink-2); cursor: pointer; flex: none; margin-left: 4px; }
@@ -281,6 +278,18 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-help-b:hover { color: var(--ink); background: var(--plate-2); }
 @media (max-width: 1100px) { .jk-help-b span, .jk-selb small { display: none; } }
 @media (max-width: 900px) { .jk-snap { display: none; } }
+/* what gives way before the tabs, step by step (50-shell.js, zmiescPas) */
+.jk .jk-bar.pas-dane .jk-snap > :not(.snap-k) { display: none; }
+.jk .jk-bar.pas-dane .jk-snap { min-width: 20px; justify-content: center; align-content: center; align-items: center; }
+.jk .jk-bar.pas-znak :is(.jk-selb .sl, .jk-help-b span) { display: none; }
+.jk .jk-bar.pas-znak .jk-selb { padding-inline: 3px 6px; gap: 3px; }
+.jk .jk-bar.pas-znak .jk-selplay { font-size: 0; gap: 0; justify-content: center; }
+.jk .jk-bar.pas-logo :is(.jk-brand b, .jk-brand .jk-ver) { display: none; }
+/* a finger's target in the bar is at least 40 px */
+@media (pointer: coarse) {
+  .jk:not(.phone) .jk-bar :is(.jk-tab, .jk-tall, .jk-tab-add, .jk-brand, .jk-snap, .jk-selb, .jk-selplay, .jk-help-b, .jk-rz-b, .jk-cz-b, .jk-uw-b) { min-height: 40px; min-width: 40px; }
+  .jk:not(.phone) .jk-bar :is(.jk-brand, .jk-selb, .jk-selplay, .jk-help-b) { justify-content: center; }
+}
 
 /* ---------- the stage and its windows ---------- */
 .jk-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--ground); isolation: isolate; }
@@ -344,7 +353,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .win.zoomed .wzv { color: var(--hand); }
 .wback { display: none; align-items: center; gap: 6px; border: 1px solid var(--hand); background: color-mix(in srgb, var(--hand) 14%, transparent); color: var(--ink); border-radius: 999px; padding: 3px 11px 3px 8px; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; white-space: nowrap; flex: none; }
 .win.maxed .wback { display: inline-flex; }
-.wbody { flex: 1; min-height: 0; overflow: auto; position: relative; }
+.wbody { flex: 1; min-height: 0; overflow: auto; position: relative; container: okno / size; } /* „okno”: its height answers too, so a low window can lie down (see „shape”) */
 .win.fill .wbody { overflow: hidden; }
 .win.fill.zoomed[data-type="mapa"] .wbody { overflow: auto; }
 .wz { container: win / inline-size; }
@@ -388,6 +397,10 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .whead.ciasno5 .ok-suw .ok-opis, .whead.ciasno5 .ok-suw:has(> svg) > span { display: none; }
 .ok-biegu { flex: 0 1 auto; min-width: 0; max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6aa8ff; color: light-dark(#1f63c9, #6aa8ff); font-size: 12px; font-weight: 600; } /* a part of the game that has just gone in (52m-moduly.js) */
 .whead.ciasno6 .gra-wer, .whead.ciasno6 .ok-narz:not(.ok-suw), .whead.ciasno6 .jk-proj .cv { display: none; }
+/* „…” and ✕ always stand. The title shortens first; when it would fall under some 104 px, the buttons the menu „…” has too (the chat, the whole screen, the panel) give it their room */
+.jk:not(.phone) .whead.ciasno6 > .wtype { min-width: 104px; } .jk:not(.phone) .whead.ciasno6 > .wtype > :not(.tn) { flex: none; } .jk:not(.phone) .whead.ciasno6 > .wtype .tn { min-width: 0; }
+.jk:not(.phone) .whead.ciasno7 > .wcz:not(.on), .jk:not(.phone) .whead.ciasno7 .wtools > :is(.b-mx, .b-pn, .b-sr, .b-sc, .b-fl, .wzoom) { display: none; }
+.jk:not(.phone) .whead.ciasno8 > .wtype { min-width: 0; }
 
 /* stretching a floating window: every edge and corner */
 .fh { position: absolute; display: none; z-index: 4; touch-action: none; }
@@ -539,6 +552,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .prz-uk-m { position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 24px; height: 20px; padding: 0 0 5px; border: 0; border-radius: 5px; background: color-mix(in srgb, var(--plate) 88%, transparent); color: var(--ink-2); font-size: 15px; line-height: 1; cursor: pointer; opacity: 0; } .prz-uk-c:hover .prz-uk-m, .prz-uk-m:focus-visible, .jk.phone .prz-uk-m { opacity: 1; } .prz-uk-m:hover { color: var(--ink); background: var(--plate); }
 .prz-uk-p { display: grid; place-items: center; width: 112px; min-height: 54px; height: 100%; box-sizing: border-box; border: 1px dashed var(--rule-2); border-radius: 5px; font-size: 22px; color: var(--ink-3); } .nowy .prz-uk-b { grid-template-rows: 1fr auto; } .nowy .prz-uk-b:hover .prz-uk-p { color: var(--hand); border-color: var(--hand); }
 .prz-uk-z { margin: 3px 0 0 5px; font-size: 12px; line-height: 16px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prz-uk-z.wsk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 2px 5px; font-size: 13px; line-height: 18px; color: var(--ink); overflow: visible; white-space: normal; } .prz-uk-z.wsk span { flex: 1 1 320px; max-width: 900px; } .prz-uk-z.wsk .btn { flex: none; }
 .prz-uk-x { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--ink-3); font-size: 12px; cursor: pointer; } .prz-uk-x:hover, .prz-uk-x:focus-visible { background: var(--plate-3); color: var(--ink); outline: none; }
 /* „Skocz do…” (59d-skocz.js) comes from a key, not from a button: it stands in the middle of the screen */
 .jk-menu.skocz:not(.sheet) { left: 50% !important; transform: translateX(-50%); max-height: calc(100vh - 120px); }
@@ -564,11 +578,12 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
    8 Dec, and since then nothing said that a card has seven screens under it (my own debt from that day). Two sticky strips moved by the
    scroll itself, no script; a window that fits has no scroll, so it has no strips either. */
 @supports (animation-timeline: scroll()) {
-  .win:not(.fill) > .wbody, .win > .wpn > .wpn-in { scroll-timeline: --kraw block; }
-  .win:not(.fill) > .wbody::before, .win:not(.fill) > .wbody::after, .win > .wpn > .wpn-in::before, .win > .wpn > .wpn-in::after {
+  .win:not(.fill) > .wbody, .win > .wpn > .wpn-in, .win .wr { scroll-timeline: --kraw block; }
+  .win:not(.fill) > .wbody::before, .win:not(.fill) > .wbody::after, .win > .wpn > .wpn-in::before, .win > .wpn > .wpn-in::after, .win .wr::before, .win .wr::after {
     content: ''; display: block; position: sticky; z-index: 2; height: 30px; pointer-events: none; opacity: 0; animation: kraw-wjedz linear both; animation-timeline: --kraw; }
-  .win:not(.fill) > .wbody::before, .win > .wpn > .wpn-in::before { top: 0; margin-bottom: -30px; background: linear-gradient(var(--ground-2), transparent); animation-range: 0px 56px; }
-  .win:not(.fill) > .wbody::after, .win > .wpn > .wpn-in::after { bottom: 0; margin-top: -30px; background: linear-gradient(transparent, var(--ground-2)); animation-direction: reverse; animation-range: calc(100% - 56px) 100%; }
+  .win:not(.fill) > .wbody::before, .win > .wpn > .wpn-in::before, .win .wr::before { top: 0; margin-bottom: -30px; background: linear-gradient(var(--ground-2), transparent); animation-range: 0px 56px; }
+  .win:not(.fill) > .wbody::after, .win > .wpn > .wpn-in::after, .win .wr::after { bottom: 0; margin-top: -30px; background: linear-gradient(transparent, var(--ground-2)); animation-direction: reverse; animation-range: calc(100% - 56px) 100%; }
+  .win .wr::before { top: calc(-1 * var(--gora, 0px)); } .win .wr::after { bottom: -26px; margin-top: -30px; } /* its padding scrolls with it, so the strips reach over it to the edge */
   @keyframes kraw-wjedz { from { opacity: 0; } to { opacity: 1; } }
 }
 /* a menu longer than its box fades at the edge where more is waiting: Jaskinia has no scrollbars, and the last cut line of
@@ -598,7 +613,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .btn.danger.big:hover { filter: brightness(1.08); background: var(--bad); }
 .btn.warn { border-color: color-mix(in srgb, var(--warn) 70%, transparent); color: var(--warn); }
 .btn.warn:hover { background: color-mix(in srgb, var(--warn) 12%, transparent); }
-.jk-hint { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 90; max-width: min(620px, calc(100vw - 32px)); display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 16px; background: var(--plate-2); border: 1px solid var(--hand); border-radius: 12px; box-shadow: var(--shadow); font-size: 13.5px; color: var(--ink-2); line-height: 1.4; }
+.jk-hint { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 9; max-width: min(620px, calc(100vw - 32px)); display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 16px; background: var(--plate-2); border: 1px solid var(--hand); border-radius: 12px; box-shadow: var(--shadow); font-size: 13.5px; color: var(--ink-2); line-height: 1.4; }
 .jk-hint b { color: var(--ink); }
 /* on a phone the first hint takes its own strip above the dock: the window gives it room and nothing under it is hidden
    (a blind hand, 17 Dec: floating over the map it covered the whole legend) */
@@ -606,7 +621,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk.phone > .jk-hint { order: 1; position: static; flex: none; max-width: none; margin: 4px 6px; box-shadow: none; gap: 4px; padding: 5px 2px 5px 10px; font-size: 12px; line-height: 1.3; border-radius: 10px; }
 /* compact on a phone: the moves are one tap away in the menu (Jak to działa); never over a window on the whole screen */
 .jk.phone .jk-hint .btn { display: none; }
-.jk.has-max > .jk-hint { display: none; }
+.jk.has-max .jk-hint { display: none; }
 .jk-banner { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 60; display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px 10px 14px; width: max-content; max-width: min(720px, calc(100% - 24px)); background: var(--plate-2); border: 1px solid var(--rule-2); border-radius: 12px; box-shadow: var(--shadow); font-size: 13.5px; color: var(--ink-2); line-height: 1.45; }
 .jk-banner.warn { border-color: var(--warn); }
 .jk-banner.warn > .ic { color: var(--warn); }
@@ -736,7 +751,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 /* ---------- empty window: choose what it shows ---------- */
 .chooser { padding: 18px 18px 26px; display: grid; gap: 18px; }
 .ch-lead { font-family: var(--font-display); font-weight: 800; font-stretch: 112%; font-size: 22px; }
-.ch-g h4 { font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); font-weight: 650; margin-bottom: 8px; }
+.ch-g h4 { font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); font-weight: 650; margin-bottom: 8px; }
 .ch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 8px; }
 .ch-tile { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 3px 10px; text-align: left; align-items: start; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--rule); background: var(--plate); color: var(--ink); cursor: pointer; font: inherit; }
 .ch-tile:hover, .ch-tile:focus-visible { border-color: var(--hand); background: var(--plate-2); outline: none; }
@@ -748,14 +763,14 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .chooser.small { padding: 12px; gap: 10px; align-content: start; }
 .chooser.small .ch-lead { font-size: 16px; }
 .ch-pick { justify-self: start; display: inline-flex; align-items: center; gap: 8px; }
-.ch-recent { display: flex; flex-wrap: wrap; gap: 6px; }
+.ch-recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 5px; } @media (pointer: coarse) { .ch-recent .ch-mini { min-height: 40px; } .jk .set-n:not(.on) { padding: 11px 12px; } }
 .ch-mini { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 8px; border-radius: 999px; border: 1px solid var(--rule-2); background: var(--plate); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; max-width: 100%; }
-.ch-mini span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-mini span { min-width: 0; overflow-wrap: anywhere; } .ch-recent .ch-mini { border-radius: 9px; padding: 4px 8px 4px 7px; line-height: 1.2; text-align: left; } .ch-mini .ic { flex: none; } /* a name stands whole, in two lines when it must */
 .ch-mini .ic { color: var(--hand); }
 .ch-mini:hover { border-color: var(--hand); }
 
 /* ---------- Library panels inside windows ---------- */
-.jk-pad { padding: 12px 14px 18px; }
+.jk-pad { padding: 12px 14px 18px; } .jk-pad.st, .jk-pad.jk-map { padding: 8px 10px 10px; }
 .jk .wrap { max-width: none; padding-inline: 14px; }
 .jk .sec { padding-block: 10px 16px; }
 .jk .panel { padding-block: 16px 4px; }
@@ -771,10 +786,11 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
    Each label stands before its field in the same line; the life chips keep one line and scroll sideways with a visible thin bar. */
 .jk .ktools { gap: 6px 12px; padding-top: 6px; padding-bottom: 4px; }
 .jk .ksel, .jk .ksearch { display: flex; align-items: center; gap: 6px; font-size: 11.5px; white-space: nowrap; }
-.jk .ksearch { flex: 1 1 200px; }
-.jk .ksearch input { flex: 1; min-width: 90px; }
+.jk .ksearch { flex: 1 1 140px; }
+.jk .ksearch input { flex: 1; min-width: 90px; } .jk .ksearch > span { display: none; } /* the field says itself what it seeks */
 .jk .ksel { flex: 0 1 auto; min-width: 0; }
-.jk .ksel select { min-width: 0; max-width: 100%; }
+.jk .ksel select { min-width: 0; max-width: 100%; field-sizing: content; } /* as wide as what is picked, not as its longest line */
+.jk .kataster { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; } .jk .kataster > .sec-h { flex: 0 1 auto; min-width: 0; padding-bottom: 2px; } .jk .kataster > .ktools { flex: 1 1 560px; min-width: 0; } .jk .kataster > .kbody { flex: 1 1 100%; min-width: 0; } /* the counters and the filters share one row where they go in together */
 .jk .kcounts { flex-wrap: wrap; padding-bottom: 2px; } /* all of them in sight, in a second row when they must (24 Dec 2026: „zakończone” and „puste” stood behind the right edge); a phone slides them */
 .jk.phone .kcounts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .jk .kcounts::-webkit-scrollbar { display: none; }
@@ -797,12 +813,24 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
   .jk .kataster .ktools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .jk .kataster .ktools .ksearch { grid-column: 1 / -1; } .jk .kataster .ktools .ksel { display: grid; gap: 2px; justify-items: stretch; } .jk .kataster .ktools .ksel select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 }
+.jk .kstate { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; white-space: normal; } /* a sentence stops after a word */
+/* a family's name, its question and its numbers: one line where there is room, and never more than two */
+.jk .kataster .fam { padding-top: 14px; } .jk .kataster .fam:first-child { padding-top: 6px; } .jk .kataster .fam-h { align-items: baseline; padding-bottom: 5px; gap: 2px 18px; }
+.jk .kataster .fam-h > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 12px; min-width: 0; } .jk .kataster .fam-h .q { margin: 0; max-width: none; } .jk .kataster .fam-h .decide { margin: 0; }
+.jk .kataster .fam-h .meta { font-size: 11.5px; } .jk .kataster .fam-h .meta br { display: none; } .jk .kataster .fam-h .meta br + span::before { content: ' · '; }
+@container win (max-width: 1080px) { .jk .kataster .fam-h .decide { display: none; } .jk .kataster .fam-h > div:first-child { flex-wrap: nowrap; } .jk .kataster .fam-h h3 { white-space: nowrap; } .jk .kataster .fam-h .q { display: block; flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } }
 @container win (max-width: 760px) {
-  .jk .kataster .fam { padding-top: 12px; }
-  .jk .kataster .fam-h { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: start; padding-bottom: 6px; }
-  .jk .kataster .fam-h .meta { text-align: right; font-size: 11px; line-height: 1.35; }
-  .jk .kataster .fam-h .q { margin-top: 2px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .jk .kataster .fam { padding-top: 10px; } .jk .kataster .fam-h { grid-template-columns: minmax(0, 1fr); }
+  .jk .kataster .fam-h .meta { text-align: left; font-size: 11px; line-height: 1.35; } .jk .kataster .fam-h .decide { display: none; }
+  .jk .kataster .fam-h .q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 }
+@container win (max-width: 560px) { .jk .kataster .fam-h .meta, .jk .kataster .fam-h .meta * { white-space: normal; } .jk .kataster .fam-h > div:first-child { flex-wrap: wrap; } .jk .kataster .fam-h h3 { white-space: normal; min-width: 0; overflow-wrap: anywhere; } .jk .kataster .fam-h .q { flex: 1 1 100%; } }
+/* a narrow column: the counters say their numbers beside the signs, in one row; the words stand in „Życie” below and under the pointer */
+@container win (max-width: 430px) { .jk:not(.phone) .kcounts { gap: 4px; } .jk:not(.phone) .kc { padding: 2px 7px; gap: 5px; } .jk:not(.phone) .kc .life { font-size: 0; gap: 0; } }
+/* a low window and a small one give the room to the projects: the counters go, for „Życie” says the same; in a small one the three choices go too as long as nothing is picked in them, and
+   the panel T has them all (40-types.js) */
+@container okno (max-height: 430px) { .jk .sec.kataster { padding-block: 4px 10px; } .jk .kataster > .ktools { padding-block: 0 2px; } .jk .kataster .fam, .jk .kataster .fam:first-child { padding-top: 4px; } .jk .kataster .fam-h { padding-bottom: 2px; } .jk .kataster > .sec-h, .jk .kataster .fam-h .decide { display: none; } .jk .kataster .fam-h .q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; flex: 1 1 0; min-width: 0; overflow: hidden; } .jk .kataster .fam-h > div:first-child { flex-wrap: nowrap; } .jk .kataster .fam-h h3 { font-size: 16px; white-space: nowrap; } .jk .khead { padding-block: 5px; } }
+@container okno (max-width: 559.98px) and (max-height: 430px) { .jk .kataster .fam-h .q { display: none; } .jk .kataster > .ktools:not(:has(option:checked:not(:first-child))) .ksel { display: none; } }
 .jk .feed .sec-h h2, .jk .feed .sec-h > div:first-child > p { display: none; }
 .jk .feed .sec-h { grid-template-columns: minmax(0, 1fr); border-bottom: 0; padding-bottom: 0; }
 .jk .feed-sum { justify-content: flex-start; }
@@ -836,23 +864,93 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
   .jk .play-tile { grid-template: auto auto / minmax(0, 1fr); align-content: start; padding: 0 0 12px; }
   .jk .play-tile .pt-sig { border-radius: 0; } .jk .play-tile .pt-meta { padding: 11px 14px 0; }
 }
+/* a window of its own counts the tiles (40-types.js, ulozKafle): they fill it whole, and each has its form: the words beside the picture, under it or on it */
+.win[data-type="zagraj"] .play-sec { padding: 8px; }
+.jk .plays.ulozone { gap: 8px; grid-auto-flow: dense; }
+.jk .plays.ulozone .play-tile { display: grid; gap: 0; padding: 0; align-items: stretch; align-content: stretch; min-height: 0; }
+.jk .plays.ulozone .pt-sig { aspect-ratio: auto; border-radius: 0; min-height: 0; } .jk .plays.ulozone .pt-sig .sig { width: auto; height: 56%; max-height: 120px; aspect-ratio: 1; }
+.jk .plays.ulozone .pt-meta { min-height: 0; overflow: hidden; } .jk .plays.ulozone .pt-name { line-height: 1.12; }
+.jk .plays.ulozone .pt-sense { -webkit-line-clamp: var(--linie, 2); } .jk .plays.ulozone .bez-zdania .pt-sense { display: none; }
+.jk .plays.ulozone [data-forma="na"] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); } .jk .plays.ulozone [data-forma="na"] .pt-sig { grid-area: 1 / 1; }
+.jk .plays.ulozone [data-forma="na"] .pt-meta { position: absolute; inset: auto 0 0; padding: 26px 9px 8px; gap: 3px; background: linear-gradient(transparent, rgb(14 17 28 / .62) 42%, rgb(14 17 28 / .92)); }
+.jk .plays.ulozone [data-forma="na"] .pt-name { color: #f1f3f9; font-size: 14px; } .jk .plays.ulozone [data-forma="na"] .pt-sense { color: #c9cfdf; } .jk .plays.ulozone [data-forma="na"] .pt-ver { display: none; }
+.jk .plays.ulozone [data-forma="na"].bez-kadru .pt-sig { padding-bottom: 26px; } .jk .plays.ulozone [data-forma="na"].bez-kadru .pt-meta { background: none; } .jk .plays.ulozone [data-forma="na"].bez-kadru .pt-name { color: var(--ink); } .jk .plays.ulozone [data-forma="na"].bez-kadru .pt-sense { color: var(--ink-2); }
+.jk .plays.ulozone .maly .pt-name { font-size: 12.5px; gap: 5px; } .jk .plays.ulozone .maly .pt-name .sig { width: 18px; height: 18px; } .jk .plays.ulozone .maly .pt-meta { padding: 20px 7px 6px; }
+.jk .plays.ulozone [data-forma="obok"] { grid-template: minmax(0, 1fr) / var(--kadr-w, 45%) minmax(0, 1fr); } .jk .plays.ulozone [data-forma="obok"] .pt-sig { height: 100%; } .jk .plays.ulozone [data-forma="obok"] .pt-play::after { right: auto; left: 7px; } /* the sign of a game that opens elsewhere stands on the picture, not on the name */
+.jk .plays.ulozone [data-forma="obok"] .pt-meta { position: static; padding: 0 10px 0 11px; gap: 3px; background: none; align-content: center; } .jk .plays.ulozone [data-forma="obok"] .pt-name { color: var(--ink); font-size: 14.5px; }
+.jk .plays.ulozone [data-forma="pod"] { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); } .jk .plays.ulozone [data-forma="pod"] .pt-sig { aspect-ratio: 16 / 9; }
+.jk .plays.ulozone [data-forma="pod"] .pt-meta { position: static; padding: 9px 11px 6px; gap: 4px; background: none; align-content: start; } .jk .plays.ulozone [data-forma="pod"] .pt-name { color: var(--ink); font-size: 14.5px; }
 .jk .pt-name { overflow-wrap: break-word; word-break: normal; hyphens: manual; }
 .jk .pt-when, .jk .pt-sense { overflow-wrap: break-word; }
 .jk .seismo-wrap { padding-top: 12px; }
 .win[data-type="puls"] .seismo-wrap { box-sizing: border-box; height: 100%; padding-bottom: 6px; display: flex; flex-direction: column; } .win[data-type="puls"] .seismo-plot { flex: 1 1 0; min-height: 50px; } .win[data-type="puls"] .seismo { height: 100%; }
-.jk .seismo-h a { color: var(--ink-2); } /* v6.1: #historia opens the Historia window (59-adresy.js) */
+.jk .seismo-h a { color: var(--ink-2); white-space: nowrap; flex: none; } /* v6.1: #historia opens the Historia window (59-adresy.js) */
 .jk .view.repo .crumbs { display: none; }
-.jk .view.repo .card-h { padding-top: 16px; grid-template-columns: clamp(64px, 15cqw, 148px) minmax(0, 1fr); gap: clamp(12px, 3cqw, 26px); }
-.jk .view.repo .card-h > .sig { width: clamp(64px, 15cqw, 148px) !important; height: auto !important; aspect-ratio: 1; }
-.jk .view.repo .card-h h1 { font-size: clamp(28px, 7cqw, 72px); }
-/* the picture of the game in the card's corner: the name and the buttons flow beside it, versions and sentences go under it at full width */
-.jk .karta-kadr { float: right; position: relative; display: block; width: clamp(132px, 37cqw, 420px); aspect-ratio: 16 / 9; margin: 0 0 14px 18px; border-radius: 10px; overflow: hidden; background: var(--plate-3); box-shadow: 0 0 0 1px var(--rule); transition: box-shadow .2s, transform .2s; }
+.gh-krotko { display: none; }
+/* shape: the head of a project's card. Its parts stand in named places, and the window's shape says where the places are: a column has the name and the picture across it, a low window lies
+   down (the picture on the left, as tall as the window), a wide one has the picture on the right and the sentences beside it. --zn: the sign, --im: the largest letters the name may have */
+.jk .view.repo .card-h { --zn: 52px; --im: 44px; --miejsce: 100cqw - 40cqw - 130px; padding-block: 12px 16px; gap: 9px 14px; align-items: start; grid-template: "sig imie kadr" auto "sub sub kadr" auto "akt akt kadr" minmax(0, 1fr) "wer wer wer" auto "sens sens sens" auto / auto minmax(0, 1fr) minmax(0, 40%); }
+.jk .view.repo .card-h:not(:has(.karta-kadr)) { --miejsce: 100cqw - 120px; grid-template: "sig imie" auto "sub sub" auto "akt akt" auto "wer wer" auto "sens sens" auto / auto minmax(0, 1fr); }
+.jk .view.repo .card-h > div { display: contents; }
+.jk .view.repo .card-h > .sig { grid-area: sig; align-self: center; width: var(--zn) !important; height: var(--zn) !important; }
+.jk .view.repo .card-h h1 { grid-area: imie; align-self: center; min-width: 0; font-size: clamp(14px, calc((var(--miejsce)) / var(--naj, 8)), var(--im)); line-height: 1; word-break: normal; overflow-wrap: break-word; hyphens: manual; text-wrap: balance; }
+.jk .view.repo .card-h .sub { grid-area: sub; margin: 0; gap: 5px 12px; } .jk .view.repo .card-h .acts { grid-area: akt; margin: 0; } .jk .view.repo .card-h .vers { grid-area: wer; margin: 0; max-width: none; }
+.jk .view.repo .card-h > div > .vers-note, .jk .view.repo .card-h .vers-note { margin: 0; }
+.jk .view.repo .sense { grid-area: sens; margin: 0; max-width: none; gap: 8px 28px; } .jk .view.repo .sense .line { grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: start; }
+.jk .view.repo .sense .txt { max-width: 92ch; font-size: 16.5px; overflow-wrap: anywhere; } .jk .view.repo .sense .txt:is(.readme, .owner) { font-size: 14px; }
+/* the picture of the game on the card; it plays the game */
+.jk .karta-kadr { grid-area: kadr; position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: var(--plate-3); box-shadow: 0 0 0 1px var(--rule); transition: box-shadow .2s, transform .2s; }
 .jk .karta-kadr:hover, .jk .karta-kadr:focus-visible { box-shadow: 0 0 0 2px var(--link), 0 14px 34px -16px var(--glow); }
 .jk .karta-kadr .kadr-gry { position: absolute; inset: 0; } .jk a.karta-kadr::after { display: none; }
 .kadr-znak { position: absolute; left: 8px; bottom: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgb(14 17 28 / .72); color: #f1f3f9; } .kadr-znak svg { width: 16px; height: 16px; }
 .karta-kadr:hover .kadr-znak { background: var(--h4); color: var(--heat-text-hot); }
-.jk .view.repo .card-h .vers, .jk .view.repo .card-h .sense { clear: both; }
+@container win (min-width: 1000px) { /* wide: a large picture, and what the project is for stands beside it, not under it */
+  .jk .view.repo .card-h { --zn: 76px; --im: 60px; --miejsce: 60cqw - 150px; gap: 11px 22px; grid-template: "sig imie kadr" auto "sub sub kadr" auto "akt akt kadr" auto "sens sens kadr" minmax(0, 1fr) "wer wer wer" auto / auto minmax(0, 1fr) minmax(0, min(40%, calc((100cqh - 60px) * 1.4))); }
+  .jk .view.repo .card-h:not(:has(.karta-kadr)) { --miejsce: 100cqw - 170px; grid-template: "sig imie" auto "sub sub" auto "akt akt" auto "sens sens" auto "wer wer" auto / auto minmax(0, 1fr); }
+  .jk .view.repo .card-h:not(:has(.karta-kadr)) .sense { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  .jk .view.repo .sense .txt { font-size: 18px; }
+}
+@container win (max-width: 559.98px) { /* a column: the sign and the name in one line, the picture across under them, one short word on each button. The name stays at the top in every shape, so the hand that zooms or
+     stretches the card keeps it where it was (proby/reka/kotwica.cjs) */
+  .jk .view.repo .card-h { --zn: min(38px, 11cqw); --im: 34px; --miejsce: 100cqw - var(--zn) - 40px; gap: 8px 9px; grid-template: "sig imie" auto "kadr kadr" auto "akt akt" auto "sub sub" auto "sens sens" auto "wer wer" auto / auto minmax(0, 1fr); }
+  .jk .view.repo .card-h:not(:has(.karta-kadr)) { --miejsce: 100cqw - var(--zn) - 40px; grid-template: "sig imie" auto "akt akt" auto "sub sub" auto "sens sens" auto "wer wer" auto / auto minmax(0, 1fr); }
+  .jk .karta-kadr { max-height: 38cqh; } .jk .view.repo .sense .txt { font-size: 15.5px; } .jk .view.repo .card-h .btn.hot { flex: 1 1 auto; justify-content: center; }
+  .gh-dlugo { display: none; } .gh-krotko { display: inline; }
+}
+/* the two that follow ask for both: the window's real shape and the room the content has under its own zoom, for a card zoomed to 200% in a small window is a column again */
+@container win (min-width: 330px) { @container okno (max-width: 559.98px) and (max-height: 430px) { /* small: the picture gives half of its place to the name and to „Zagraj” */
+  .jk .view.repo .card-h:has(.karta-kadr) { --zn: 30px; --im: 26px; --miejsce: 54cqw - 78px; grid-template: "sig imie kadr" auto "akt akt kadr" minmax(0, 1fr) "sub sub sub" auto "sens sens sens" auto "wer wer wer" auto / auto minmax(0, 1fr) 46%; }
+  .jk .karta-kadr { max-height: none; } .jk .view.repo .card-h .sub .nr { display: none; }
+}
+} @container win (min-width: 480px) { @container okno (min-width: 560px) and (max-height: 330px) { /* low and wide: it lies down; what the project is and „Zagraj” stand in the first look, the rest is under it */
+  .jk .view.repo .card-h:has(.karta-kadr) { --kadr-h: max(96px, 100cqh - 16px); --zn: 32px; --im: 30px; --miejsce: 100cqw - 46cqw - 90px; padding-block: 8px 12px; gap: 5px 12px; grid-template: "kadr sig imie" auto "kadr sub sub" auto "kadr sens sens" minmax(0, 1fr) "kadr akt akt" auto "wer wer wer" auto / fit-content(46%) auto minmax(0, 1fr); }
+  .jk .view.repo .card-h:not(:has(.karta-kadr)) { --zn: 34px; --im: 34px; --miejsce: 60cqw - 90px; gap: 6px 12px; grid-template: "sig imie akt" auto "sub sub sub" auto "sens sens sens" auto "wer wer wer" auto / auto minmax(0, 1fr) auto; }
+  .jk .karta-kadr { width: auto; max-width: 46cqw; height: var(--kadr-h); } .jk .view.repo .card-h .acts { position: relative; z-index: 3; } /* over the strip that says there is more below */ .jk .view.repo .card-h .sub { font-size: 12px; } .jk .view.repo .card-h .sub .nr { display: none; }
+  .jk .view.repo .sense .txt { font-size: 14.5px; line-height: 1.35; } .jk .view.repo .card-h:has(.karta-kadr) .sense { display: contents; } .jk .view.repo .card-h:has(.karta-kadr) .sense .line:first-child { grid-area: sens; } .jk .view.repo .card-h:has(.karta-kadr) .sense .line + .line { grid-column: 1 / -1; grid-row: 6; } .jk .view.repo .card-h:has(.karta-kadr) .sense .line:nth-child(3) { grid-row: 7; }
+  .jk .view.repo .card-h:has(.karta-kadr) .sense .line:first-child .txt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .jk .view.repo .card-h:has(.karta-kadr) .sense .line:first-child :is(.lbl, .decide) { display: none; }
+} }
+/* under the head: a panel alone in its row takes the whole row, findings stand in as many columns as they read in, and a hint does not break where there is room */
+.jk .grid2 > :only-child { grid-column: 1 / -1; } @container win (min-width: 1100.02px) { .jk .nowp.grid2:has(> .panel:first-child details:not([open])) { grid-template-columns: fit-content(320px) minmax(0, 1fr); } } /* a folded note takes no more than its line */ .jk .grid2 { gap: 26px; } .jk .panel .hint { max-width: 120ch; margin-bottom: 10px; } .jk .finds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); column-gap: 28px; align-items: start; }
 .jk .forest-scroll { max-height: none; }
+/* shape, the windows of one project: side by side where they go in, and in a low or a small window the picture itself instead of the sentence that explains it */
+.jk .rhythm { aspect-ratio: 600 / 122; }
+@container win (min-width: 860px) { .win:is([data-type="rytm"], [data-type="stan"]) .jk-pad { display: grid; gap: 0 28px; align-items: start; } .win[data-type="rytm"] .jk-pad { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); } .win[data-type="stan"] .jk-pad { grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); }
+  .win[data-type="rytm"] .rhythm { aspect-ratio: auto; height: clamp(90px, 100cqh - 158px, 460px); } .win[data-type="rytm"] .clock { width: clamp(150px, 40cqh, 340px); } .win[data-type="rytm"] .week { max-width: none; } }
+@container okno (max-height: 330px) { .jk .panel { padding-block: 6px 4px; } .jk .panel h2 { font-size: 15px; margin-bottom: 3px; } .win:is([data-type="rytm"], [data-type="galezie"]) .panel .hint, .win[data-type="galezie"] .panel > .chips { display: none; }
+  .win[data-type="rytm"] .rhythm { aspect-ratio: auto; height: max(70px, calc(100cqh - 74px)); } .win[data-type="rytm"] .clock { width: auto; height: max(90px, min(100cqh - 78px, 19cqw)); } /* the days of the week keep room for their numbers */ .win[data-type="rytm"] .clock-key { display: none; } }
+@container okno (max-height: 330px) and (min-width: 560px) { .win[data-type="rytm"] .jk-pad { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 0 22px; } .win[data-type="rytm"] .clockrow { grid-template-columns: auto minmax(0, 1fr); gap: 14px; justify-items: stretch; } .win[data-type="rytm"] .week { width: auto; max-width: none; } }
+@container okno (max-height: 330px) and (max-width: 860px) { .win[data-type="rytm"] .week .wd small { display: none; } } /* seven per cents have no room beside each other; a day says its commits under the pointer */
+@container okno (max-width: 559.98px) and (max-height: 430px) { .jk .panel { padding-block: 6px 4px; } .jk .panel h2 { font-size: 16px; } .win:is([data-type="rytm"], [data-type="galezie"]) .panel .hint, .win[data-type="galezie"] .panel > .chips { display: none; } .win[data-type="rytm"] .rhythm { aspect-ratio: auto; height: 90px; } }
+.jk .sev { font-size: 11px; letter-spacing: .06em; } .jk .find :is(.ft, .fd) code { font-size: max(11px, .9em); } .jk .week .wd small { font-size: 11px; } .jk .chip { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; white-space: normal; } .jk .doors :is(a, code, .t) { overflow-wrap: anywhere; }
+/* shape, heads and legends: what does not go in whole goes away whole. „wszystkie comm”, „w…”, half of a „?” and „ustale” stood cut at 420, 700 and 900 px (24 Dec); the window's „…” menu has every one of them */
+@container frame (max-width: 980px) { .jk .prz-pasek > :is(.prz-pyt, .prz-zapis:not(.drzwi)) { display: none; } } @container frame (max-width: 790px) { .jk .prz-pasek > :is(.prz-szukaj, .prz-ik) { display: none; } } @container frame (max-width: 730px) { .jk .prz-ukl > span { display: none; } }
+@container okno (max-width: 820px) { .jk .prz-lg-cap { display: none; } } @container okno (max-width: 730px) { .jk .prz-lg-i:nth-child(n + 3):nth-child(-n + 6) { font-size: 0; gap: 0; margin-left: -8px; } }
+@container frame (max-width: 480px) { .jk-tb.fam:not(.on) :is(.fl, .sep) { display: none; } } /* „28 dni · w…”: nothing is filtered, so the period alone says it */
+.agents-jk :is(p, li, code, a) { overflow-wrap: anywhere; } .jk .knowledge .dated { max-width: none; padding: 7px 11px; font-size: 12.5px; line-height: 1.45; }
+@container okno (max-height: 430px) { .jk .knowledge .sec-h p { display: none; } .jk .knowledge .sec-h h2 { font-size: 17px; } .jk .knowledge .dated { font-size: 12px; line-height: 1.35; } }
+/* findings: the counts and the choice share one row, what moved is one line, and the list takes as many columns as it reads in */
+.jk .feed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding-block: 8px 14px; } .jk .feed > .sec-h { order: 0; flex: 0 1 auto; } .jk .feed > .feed-tools { order: 1; padding: 0; } .jk .feed > .changes { order: 2; flex: 1 1 100%; min-width: 0; } .jk .feed > .finds { order: 3; flex: 1 1 100%; min-width: 0; } .jk .feed > .feed-more { order: 4; }
+.jk .changes { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; padding: 7px 10px; } .jk .changes > * { min-width: 0; } .jk .changes .mv { max-width: 100%; box-sizing: border-box; } @container win (max-width: 430px) { .jk .changes { padding: 6px 8px; gap: 4px 6px; font-size: 12px; } .jk .changes .mv { padding: 2px 8px; } .jk .feed > .changes .mv:nth-child(n + 3), .jk .feed > .changes .ch-f { display: none; } .jk .feed-sum { gap: 2px 10px; font-size: 12px; } .jk .feed-sum b { font-size: 14.5px; } } /* beside the findings the two that moved first; all of them stand in „Od poprzedniego zrzutu” */ @container okno (max-height: 430px) { .jk .feed > .changes { display: none; } .jk .feed { padding-block: 5px 10px; } } .jk .find .ft, .jk .find .fd { overflow-wrap: anywhere; }
 .jk .changes { margin-top: 0; }
 .jk-map { display: grid; gap: 8px; align-content: start; }
 .jk-map svg.map { width: 100%; height: auto; }
@@ -862,6 +960,11 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk-legend i.hatched { background: repeating-linear-gradient(135deg, var(--hatch-strong) 0 2px, transparent 2px 5px), var(--ash); }
 .jk-legend i.att { width: 10px; height: 10px; border-radius: 50%; background: var(--fnd-fill-mid); box-shadow: inset 0 0 0 2px var(--fnd-ring-mid); } /* as most of them are; red says „serious”, which the tip of the circle says too */
 .jk-legend .lg-att { margin-left: 6px; }
+/* shape: the map's legend keeps one line, so a low or a narrow window gives its height to the parcels: first the caption goes, then the words between the first and the last colour, which then stand
+   side by side as one scale; the names of the days come under the pointer */
+@container win (max-width: 940px) { .jk-legend .lg-cap { display: none; } }
+@container win (max-width: 720px) { .jk-legend { flex-wrap: nowrap; gap: 0 10px; white-space: nowrap; overflow: hidden; } .jk-legend .lg-i:nth-child(n + 3):nth-child(-n + 6) { font-size: 0; gap: 0; margin-left: -8px; } .jk-legend .lg-att { margin-left: 0; } }
+@container win (max-width: 460px) { .jk-legend .lg-att { display: none; } }
 .hb-szcz { margin: 8px 0; } .hb-szcz summary { cursor: pointer; color: var(--ink-2); font-weight: 600; } .hb-szcz p { margin: 6px 0 0; }
 .jk-empty { color: var(--ink-3); font-size: 13.5px; padding: 6px 0; max-width: 60ch; }
 .jk-sub { margin-top: 10px; font-size: 12px; color: var(--ink-3); }
@@ -896,18 +999,25 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk-game-ext:hover { color: var(--ink); text-decoration: underline; }
 
 /* the outliner */
-.spis-w { display: grid; gap: 6px; align-content: start; }
-.spis { display: grid; }
-.spis-f { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); padding: 10px 6px 3px; font-weight: 650; }
-.spis-r { display: flex; align-items: center; border-radius: 6px; }
-.spis-b { flex: 1; min-width: 0; display: grid; grid-template-columns: 20px minmax(0, 1fr) 8px auto; gap: 8px; align-items: center; border: 0; background: transparent; color: var(--ink); text-align: left; padding: 4px 6px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px; }
+.spis-w { column-gap: 14px; padding: 8px; } .spis-w > .jk-in { display: block; width: 100%; box-sizing: border-box; margin: 0 0 2px; padding: 5px 9px; font-size: 12.5px; break-after: avoid; }
+.spis { display: contents; } /* the list flows into as many columns as the window holds; the search stands at the top of the first (40-types.js, renderSpis) */
+.spis-f small { font-size: 11px; } .spis-f { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); padding: 9px 6px 3px; font-weight: 650; break-after: avoid; break-inside: avoid; }
+.spis-r { display: flex; align-items: center; border-radius: 6px; break-inside: avoid; }
+.spis-b { flex: 1; min-width: 0; display: grid; grid-template-columns: var(--znak, 20px) minmax(0, 1fr) 8px auto; gap: 1px 8px; align-items: center; border: 0; background: transparent; color: var(--ink); text-align: left; padding: 4px 6px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px; }
 .spis-b:hover { background: var(--plate-2); }
-.spis-b .sig { width: 20px !important; height: 20px !important; }
-.spis-b .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spis-b .sig { width: var(--znak, 20px) !important; height: var(--znak, 20px) !important; }
+.spis-b .nm { font-weight: 600; min-width: 0; overflow-wrap: break-word; line-height: 1.2; } /* a name stands whole, in two lines when the column is narrow („Refle…”) */
 .spis-b .dot { width: 8px; height: 8px; border-radius: 50%; }
 .spis-b .dot.none { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--rule-2); }
 .spis-b .ago { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
-.spis-play { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--ink-3); flex: none; }
+.spis-b .opis { display: none; grid-column: 2 / -1; font-size: 12px; line-height: 1.36; color: var(--ink-3); overflow: hidden; -webkit-box-orient: vertical; }
+.spis-w[data-forma="duzy"] { --znak: 42px; } .spis-w[data-forma="duzy"] .spis-b { font-size: 15px; padding: 7px 8px; gap: 2px 11px; } .spis-w[data-forma="duzy"] .sig { grid-row: span 2; } .spis-w[data-forma="duzy"] .opis { display: -webkit-box; -webkit-line-clamp: 2; font-size: 12.5px; }
+.spis-w[data-forma="opis"] { --znak: 28px; } .spis-w[data-forma="opis"] .sig { grid-row: span 2; } .spis-w[data-forma="opis"] .opis { display: -webkit-box; -webkit-line-clamp: 1; }
+.spis-w[data-forma="ciasny"], .spis-w[data-forma="drobny"] { --znak: 16px; column-gap: 8px; } .spis-w:is([data-forma="ciasny"], [data-forma="drobny"]) .spis-b { padding: 1px 5px; font-size: 12.5px; line-height: 20px; }
+.spis-w:is([data-forma="ciasny"], [data-forma="drobny"]) .spis-f { padding: 4px 5px 1px; } .spis-w:is([data-forma="ciasny"], [data-forma="drobny"]) .spis-play { width: 22px; height: 20px; }
+.spis-w[data-forma="drobny"] .spis-b { font-size: 12px; line-height: 18px; padding-block: 0; column-gap: 6px; } .spis-w[data-forma="drobny"] .nm { line-height: 1.3; padding-block: 1px; } .spis-w[data-forma="drobny"] .spis-f { padding-top: 3px; padding-bottom: 0; } .spis-w[data-forma="drobny"] > .jk-in { padding-block: 3px; }
+.spis-w[data-forma="drobny"] .spis-play { height: 18px; } .spis-w[data-forma="drobny"].waska :is(.ago, .spis-play) { display: none; } /* the colour of the dot still says how long ago */
+.spis-play { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--ink-3); flex: none; } .spis-play.gra-karta svg { display: none; } /* its ↗ alone: two signs stood one under the other */
 .spis-play:hover { color: var(--heat-text-hot); background: linear-gradient(180deg, var(--h4), var(--h3)); text-decoration: none; }
 @media (pointer: coarse) { .spis-b { padding-block: 8px; } .spis-play { width: 36px; height: 36px; } }
 
@@ -947,19 +1057,20 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .st-h { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
 .st-h h3 { font-family: var(--font-display); font-weight: 760; font-stretch: 108%; font-size: 16px; }
 .st-note { font-size: 11.5px; color: var(--ink-3); margin-left: auto; }
-.st-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-.st-kpi { background: var(--plate); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; display: grid; grid-row: span 5; grid-template-rows: subgrid; gap: 4px; min-width: 0; align-content: start; } /* the rows line up between the tiles, so a longer word may take two lines */
-.st-kpi .k { font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
-.st-kpi b { font-family: var(--font-display); font-weight: 800; font-stretch: 108%; font-size: clamp(22px, 3cqw, 36px); line-height: 1.05; font-variant-numeric: tabular-nums; }
-.st-kpi small { font-size: 11px; line-height: 1.3; color: var(--ink-3); text-wrap: balance; }
+.st-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.st-kpi { background: var(--plate); border: 1px solid var(--rule); border-radius: 10px; padding: 9px 12px; display: grid; grid-template: "k k" auto "b l" auto "d l" auto "s s" auto / auto minmax(0, 1fr); gap: 2px 14px; min-width: 0; align-content: start; } /* the number and its line side by side */
+.st-kpi .k { grid-area: k; font-size: 11.5px; line-height: 1.3; font-weight: 600; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .st-kpi > .st-delta { grid-area: d; white-space: nowrap; } .st-kpi > .st-spark { grid-area: l; align-self: end; }
+.st-kpi b { grid-area: b; font-family: var(--font-display); font-weight: 800; font-stretch: 108%; font-size: clamp(20px, 2.4cqw, 32px); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-kpi small { grid-area: s; font-size: 11px; line-height: 1.3; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-kpi b .of { font-size: .5em; font-weight: 650; color: var(--ink-3); white-space: nowrap; }
 .st-delta { font-size: 11.5px; line-height: 1.3; font-weight: 650; }
 .st-delta.up, .st-tbl td.up { color: var(--ok); } .st-delta.dn, .st-tbl td.dn { color: var(--ink-2); } .st-delta.eq, .st-tbl td.eq { color: var(--ink-3); }
+@container win (max-width: 1100px) { .st-delta.rowno .glowka { font-size: 0; } .st-delta.rowno .glowka::before { content: attr(data-krotko); font-size: 11.5px; } } .st.lezy .st-delta.rowno .glowka { font-size: 0; } .st.lezy .st-delta.rowno .glowka::before { content: attr(data-krotko); font-size: 11.5px; }
 .st-spark { width: 100%; height: 28px; display: block; overflow: visible; }
 .st-spark .z { stroke: var(--hand); stroke-width: 2; vector-effect: non-scaling-stroke; } .st-spark .l { fill: none; stroke: var(--ink-2); stroke-width: 1.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .st-spark .a { fill: color-mix(in srgb, var(--ink) 7%, transparent); }
 .st-spark.thin { width: 96px; height: 22px; }
-.st-chartbox { min-height: 150px; }
+.st-chartbox { min-height: 90px; }
 .st-chart { display: block; max-width: 100%; height: auto; cursor: crosshair; }
 .st-chart .band { fill: color-mix(in srgb, var(--ink) 6%, transparent); }
 .st-chart .band-t { fill: var(--ink-2); font-size: 10.5px; paint-order: stroke; stroke: var(--plate); stroke-width: 3px; stroke-linejoin: round; }
@@ -972,7 +1083,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .st-chart .guide { stroke: var(--ink-3); stroke-dasharray: 2 3; }
 .st-tw { overflow-x: auto; }
 .st-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
-.st-tbl th { font-family: var(--font-code); font-variation-settings: "MONO" 1; font-weight: 600; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); text-align: left; padding: 0 8px 6px; border-bottom: 1px solid var(--rule-2); white-space: nowrap; }
+.st-tbl th { font-family: var(--font-code); font-variation-settings: "MONO" 1; font-weight: 600; font-size: 11px; letter-spacing: .02em; color: var(--ink-3); text-align: left; padding: 0 8px 6px; border-bottom: 1px solid var(--rule-2); white-space: nowrap; }
 .st-tbl td { padding: 6px 8px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
 .st-tbl tr { cursor: pointer; }
 .st-tbl tr:hover td { background: var(--plate-2); }
@@ -994,7 +1105,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .st-mb .mb.night { background: color-mix(in srgb, var(--plate-3) 60%, transparent); }
 .st-mb .mb i { display: block; width: 100%; background: var(--ink-3); border-radius: 2px 2px 0 0; }
 .st-mb .mb.peak i { background: var(--ink); }
-.st-mb .mb em { position: absolute; bottom: -16px; font-style: normal; font-size: 10px; color: var(--ink-3); }
+.st-mb .mb em { position: absolute; bottom: -17px; font-style: normal; font-size: 11px; color: var(--ink-3); }
 .st-cap, .st-note2 { font-size: 12px; color: var(--ink-3); line-height: 1.45; }
 .st-note2 b { color: var(--ink); }
 .st-kinds { display: grid; gap: 10px; }
@@ -1013,16 +1124,36 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .st-year text { fill: var(--ink-3); font-size: 10px; }
 .st-legend { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--ink-3); }
 .st-legend i { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
-.st-facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.st-facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(46%, 180px), 1fr)); gap: 8px; }
 .st-facts li { border: 1px solid var(--rule); border-radius: 8px; padding: 9px 11px; display: grid; gap: 2px; background: var(--ground-2); min-width: 0; }
-.st-facts span { font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.st-facts span { font-size: 11.5px; line-height: 1.3; font-weight: 600; color: var(--ink-3); }
 .st-facts b { font-family: var(--font-display); font-weight: 760; font-size: 17px; line-height: 1.15; }
 .st-facts small { font-size: 11.5px; color: var(--ink-2); line-height: 1.35; }
 .st-foot { font-size: 11.5px; color: var(--ink-3); }
 .st-empty { color: var(--ink-3); font-size: 13px; }
-@container win (max-width: 1100px) { .st-pl.main, .st-pl.side { grid-column: 1 / -1; } }
-@container win (min-width: 620.02px) and (max-width: 980px) { .st-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .st-kpi:last-child:nth-child(3n+2) { grid-column: span 2; } }
-@container win (max-width: 620px) { .st-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; } .st-tbl .sp, .st-tbl th:last-child, .st-fam { display: none; } .st-share { width: 48px; } }
+@container win (max-width: 1100px) { .st-pl.main, .st-pl.side { grid-column: 1 / -1; } .st-kpi .ogon { display: none; } }
+@container win (min-width: 640px) and (max-width: 1100px) { .st-grid { grid-auto-flow: dense; } .st-pl.side { grid-column: span 6; } .st-pl.side:last-child { grid-column: 1 / -1; } }
+@container win (max-width: 980px) { .st { gap: 8px; } .st-grid { gap: 8px; } .st-kpi { grid-template: "k k" auto "b d" auto "l l" auto / auto minmax(0, 1fr); gap: 1px 7px; padding: 7px 9px; align-items: baseline; } .st-kpi small { display: none; } .st-kpi b small.of { display: none; } .st-kpi > .st-spark { height: 20px; } }
+@container win (max-width: 620px) { /* a list: one number a line, so the chart stands in the first look */
+  .st-kpis { grid-template-columns: minmax(0, 1fr); gap: 0; background: var(--plate); border: 1px solid var(--rule); border-radius: 10px; padding: 4px 10px; }
+  .st-kpi { grid-template: "k b d l" auto / minmax(0, 1fr) auto 46px minmax(40px, 17%); gap: 0 8px; align-items: center; background: none; border: 0; border-radius: 0; padding: 3px 0; } .st-kpi + .st-kpi { border-top: 1px solid var(--rule); }
+  .st-kpi b { font-size: 16px; text-align: right; } .st-kpi > .st-spark { height: 16px; align-self: center; } .st-kpi > .st-delta { font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+  .st-tbl .sp, .st-tbl th:last-child, .st-fam, .st-tbl .sh, .st-tbl th:nth-child(4) { display: none; } .st-tbl :is(td, th) { padding-inline: 4px; } .st-tbl thead { display: none; } .st-pl { padding: 9px 10px 11px; }
+  .st-kinds li { grid-template-columns: minmax(70px, 1fr) minmax(0, 1.2fr) 28px; }
+}
+@container win (max-width: 900px) { .st-tbl th.n { white-space: normal; } .st-share { width: 52px; } }
+.st-tbl td:nth-child(2) { width: 34%; max-width: 0; } .st-nm { overflow: hidden; } .st-nm b { flex: 0 0 auto; max-width: calc(100% - 30px); overflow: hidden; text-overflow: ellipsis; } .st-fam { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* a long name gives way, a number never does */
+@container win (max-width: 620px) { .st-tbl td:nth-child(2) { width: 100%; } }
+@container win (min-width: 900px) { .st-pl.flat .st-tbl .sp { width: 38%; } .st-pl.flat .st-spark.thin { width: 100%; height: 26px; } } /* a wide ranking draws the course of the days as wide as the window lets it */
+@container win (min-width: 720px) { .st-pl.flat .st-hours { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 8px 22px; align-items: end; } .st-pl.flat .st-hours > :is(.st-cap, .st-note2) { grid-column: 1 / -1; } .st-pl.flat .st-mb, .st-pl.flat .st-mb.wds { height: clamp(84px, 24cqh, 260px); } }
+@container win (min-width: 1000px) { .win[data-type="zegar"] .st { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: stretch; } }
+@container okno (max-width: 619.98px) and (max-height: 430px) { .st-kpi { padding: 1px 0; } .st-note { display: none; } .jk-pad.st { padding: 6px 8px 8px; } } /* its head says the period already */
+/* low and wide: the numbers stand in a list on the left, the chart takes the rest of the first look (40-types.js, renderStatsAll and renderChart) */
+.st.lezy .st-grid, .st.lezy.sam { grid-template-columns: minmax(250px, 30%) minmax(0, 1fr); gap: 8px; } .st.lezy .st-pl:is(.wide, .main.glowny) { grid-column: auto; } .st.lezy .st-pl.side { grid-column: auto; } .st.lezy .st-pl.main:not(.glowny), .st.lezy .st-pl.side:last-child { grid-column: 1 / -1; }
+.st.lezy .st-pl.wide { align-content: stretch; } .st.lezy .st-kpis { grid-template-columns: minmax(0, 1fr); gap: 0; background: var(--plate); border: 1px solid var(--rule); border-radius: 10px; padding: 4px 10px; align-content: space-around; height: 100%; box-sizing: border-box; }
+.st.lezy .st-kpi { grid-template: "k b d l" auto / minmax(0, 1fr) auto 46px 19%; gap: 0 8px; align-items: center; background: none; border: 0; border-radius: 0; padding: 2px 0; } .st.lezy .st-kpi + .st-kpi { border-top: 1px solid var(--rule); }
+.st.lezy .st-kpi b { font-size: 16px; text-align: right; } .st.lezy .st-kpi > .st-spark { height: 16px; align-self: center; } .st.lezy .st-kpi > small { display: none; } .st.lezy .st-kpi > .st-delta { font-size: 11px; overflow: hidden; text-overflow: ellipsis; } .st.lezy .st-kpi .ogon { display: none; }
+.st.lezy .st-pl.glowny, .st.lezy .st-pl.flat { padding: 7px 10px; gap: 4px; }
 
 /* ---------- the wall ---------- */
 .win[data-type="sciana"] .wz { height: 100%; }
@@ -1220,7 +1351,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .set-count { margin-left: auto; font-size: 11px; background: var(--plate-3); border-radius: 9px; padding: 1px 7px; color: var(--ink-2); }
 .set-pane { padding: 18px 24px 48px; min-width: 0; border-left: 1px solid var(--rule); }
 .set-h { font-family: var(--font-display); font-weight: 820; font-stretch: 110%; font-size: 24px; margin-bottom: 14px; }
-.set-body { display: grid; gap: 14px; max-width: 900px; }
+.set-body { display: grid; gap: 14px; max-width: 900px; } @container win (min-width: 1240px) { .set-body { max-width: none; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 .set-card { background: var(--plate); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; display: grid; gap: 12px; min-width: 0; }
 .set-card h3 { font-family: var(--font-display); font-weight: 760; font-size: 16px; }
 .set-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; }
@@ -1242,7 +1373,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .sl-main b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sl-main small { font-size: 11.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* an answer under a remark (v6.2): what was done about it, by whom it was done is in the version */
-.uw-ans { margin: 3px 0 0; font-size: 12px; line-height: 1.45; color: var(--ink-2); white-space: normal; }
+.uw-ans { overflow-wrap: anywhere; margin: 3px 0 0; font-size: 12px; line-height: 1.45; color: var(--ink-2); white-space: normal; }
 .uw-st { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 11px; line-height: 17px; background: var(--plate-3); color: var(--ink); }
 .uw-st[data-st="zrobione"] { background: color-mix(in srgb, var(--h4) 34%, var(--plate-3)); }
 .uw-st[data-st="częściowo"] { background: color-mix(in srgb, var(--h2) 34%, var(--plate-3)); }
@@ -1308,7 +1439,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 @container win (max-width: 640px) {
   .set { grid-template-columns: minmax(0, 1fr); }
   .set-nav { position: static; display: flex; overflow-x: auto; padding: 8px; gap: 4px; scrollbar-width: none; border-bottom: 1px solid var(--rule); }
-  .set-n { flex: none; padding: 7px 10px; }
+  .set-n { flex: none; padding: 7px 10px; } .set-n:not(.on) { padding-inline: 7px; } .set-n:not(.on) > span:not(.set-count) { display: none; } .jk .set-nav { flex-wrap: wrap; overflow: visible; } /* the open one says its name, the rest are their signs: all ten in sight instead of three and a half (the pointer names them) */
   .set-n.on { box-shadow: inset 0 -2px 0 var(--hand); }
   .set-pane { padding: 14px 12px 40px; border-left: 0; }
   .set-row { grid-template-columns: minmax(0, 1fr); }
@@ -1369,7 +1500,6 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container win (max-width: 560px) {
-  .jk .view.repo .card-h { grid-template-columns: minmax(0, 1fr); }
   .sense .lbl br { display: none; }
 }
 
@@ -1493,6 +1623,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .mt-empty-in { max-width: 46ch; text-align: center; display: grid; gap: 10px; justify-items: center; padding: 16px; }
 .mt-empty-in b { font-size: 19px; color: var(--ink); font-weight: 760; }
 .mt-empty-in p { color: var(--ink-2); font-size: 13.5px; line-height: 1.55; margin: 0; }
+@container okno (max-height: 360px) { .mt-empty { inset: 8px; } .mt-empty-in { padding: 6px 12px; gap: 6px; } .mt-empty-in p { display: none; } }
 .mt-drophint { position: absolute; inset: 8px; z-index: 6; display: grid; place-content: center; gap: 4px; text-align: center; border: 2px dashed var(--hand); border-radius: 14px; background: color-mix(in srgb, var(--hand) 12%, var(--ground)); pointer-events: none; }
 .mt-drophint b { color: var(--hand); font-size: 19px; }
 .mt-drophint span { color: var(--ink-2); font-size: 12.5px; }
@@ -1600,6 +1731,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
   :root[data-density="zwarta"] .win:hover > .whead:not(:hover) .b-x { opacity: .55; } /* the cross shows in the window under the hand, before the hand is on it */
   :root[data-density="zwarta"] .whead:hover .wtools > *, :root[data-density="zwarta"] .whead:focus-within .wtools > *,
   :root[data-density="zwarta"] .win.zoomed .wtools > .wzoom { opacity: 1; }
+  :root[data-density="zwarta"] .win.float .wtools > :is(.b-x, .b-min) { opacity: .75; } :root[data-density="zwarta"] .win.float .whead:hover .wtools > :is(.b-x, .b-min) { opacity: 1; } /* a window over the others always shows how to send it away (his recording, 24 Dec, 2:57: three seconds of looking for the cross) */
   /* the chat bubble beside the tools keeps as quiet as they do (a blind hand, 16 Dec: four or five bubbles at once, one in
      every header; the old had none); an open chat keeps its bubble lit, as the way to close it */
   :root[data-density="zwarta"] .whead > .wcz:not(.on) { opacity: 0; transition: opacity .12s; }
@@ -1628,7 +1760,6 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
   :root[data-density="zwarta"] .jk-help-b { padding: 4px 6px; font-size: 11.5px; }
   :root[data-density="zwarta"] .jk-help-b span { display: none; }
   /* content keeps its richness, at a lower voice: the biggest headings of the card and the Kataster */
-  :root[data-density="zwarta"] .jk .view.repo .card-h h1 { font-size: clamp(24px, 5cqw, 48px); }
   :root[data-density="zwarta"] .jk .sec-h h2 { font-size: clamp(18px, 3.2cqw, 26px); }
   :root[data-density="zwarta"] .jk .fam-h h3 { font-size: clamp(16px, 2.6cqw, 21px); }
 }
@@ -1637,7 +1768,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
    No handles and no outlines: what can move shows the cursor. Full colour only where something happens (selected,
    carried, under the cursor, nudged); the rest is calm. Only theme tokens. */
 .jk .prz { position: absolute; inset: 0; overflow: hidden; background: var(--ground); outline: none; --prz-kroj: 'Anybody V', 'Anybody', system-ui, sans-serif; contain: strict; }
-.jk .prz-scena { position: absolute; inset: 0; overflow: hidden; }
+.jk .prz-scena { position: absolute; inset: 0; overflow: hidden; isolation: isolate; } /* the tiles keep their own order: in the mosaic their z-index covered the note he was writing (a stranger's hand, 24 Dec) */
 .jk .prz-karty, .jk .prz-dzielnice { position: absolute; inset: 0; pointer-events: none; }
 .jk .prz-k { position: absolute; left: 0; top: 0; pointer-events: auto; contain: layout style; will-change: transform; transform-origin: 0 0; }
 .jk .prz-kb { position: absolute; inset: 1px; border-radius: 4px; overflow: hidden; contain: layout paint style; padding: 6px 8px; box-sizing: border-box;
@@ -1682,6 +1813,59 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .prz-op, .jk .prz-os, .jk .prz-au, .jk .prz-pr { padding-top: 4px; }
 .jk .prz-rod { white-space: nowrap; text-overflow: ellipsis; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; }
 .jk .prz-wk { display: flex; margin-top: auto; position: relative; }
+/* okna nad Startem na jego dolnym pasku: klocek to okno, wciśnięty stoi na wierzchu, przygaszony jest schowany */
+.jk .win:not(.float) > .whead .b-min, .jk.phone .whead .b-min { display: none; }
+.jk .prz-okna { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; flex: 0 1 auto; margin-left: auto; } .jk .prz-okna:empty { display: none; } .jk .prz-okna > .prz-ok:last-child { flex: none; }
+.jk .prz-ok { display: inline-flex; align-items: center; gap: 5px; min-width: 26px; max-width: 170px; height: 20px; padding: 0 8px 0 6px; border: 0; border-radius: 5px; font: 600 11px/1 var(--font-text); color: var(--ink-2); background: color-mix(in srgb, var(--ink) 7%, transparent); cursor: pointer; flex: 0 1 auto; }
+.jk .prz-ok > svg { flex: none; } .jk .prz-ok > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 16px; }
+.jk .prz-ok:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 15%, transparent); } .jk .prz-ok.gora { color: var(--ink); background: color-mix(in srgb, var(--ink) 13%, transparent); box-shadow: inset 0 -2px 0 var(--hand); }
+.jk .prz-ok.spi { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent); color: var(--ink-3); } .jk .prz-ok.pulp { padding: 0 6px; }
+.jk-menu .mi-pr { display: block; width: 15px; height: 15px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent); }
+/* rzecz położona na Starcie (24 XII): znak albo obraz z nazwą, jak na pulpicie; karteczka to sam tekst */
+.jk .prz-pol > .prz-kb { display: block; } .jk .prz-pol .prz-pas { z-index: 2; }
+.jk .prz-pol-in { position: absolute; inset: 0; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-width: 0; text-align: center; }
+.jk .prz-pol-ik { --ton: var(--ink-2); flex: none; display: grid; place-items: center; border-radius: 27%; color: var(--ton); background: color-mix(in srgb, var(--ton) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ton) 34%, transparent); }
+.jk .prz-pol-ik > svg { width: 58%; height: 58%; }
+.jk .prz-pol[data-ton="gra"] .prz-pol-ik, .jk .prz-pol[data-ton="siedlisko"] .prz-pol-ik { --ton: var(--h5); } .jk .prz-pol[data-ton="gosc"] .prz-pol-ik, .jk .prz-pol[data-ton="pulpit"] .prz-pol-ik { --ton: var(--hand); }
+.jk .prz-pol[data-ton="kanal"] .prz-pol-ik, .jk .prz-pol[data-ton="slowo"] .prz-pol-ik { --ton: #8fa8ff; } .jk .prz-pol[data-ton="link"] .prz-pol-ik { --ton: #d79bf0; }
+.jk .prz-pol-na { min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 2px; }
+.jk .prz-pol-im { font-family: var(--prz-kroj); font-weight: 700; font-stretch: 87.5%; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.jk .prz-pol-op { font-size: 11.5px; line-height: 15px; color: var(--cichy); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.jk .prz-pol.obok .prz-pol-in { flex-direction: row; justify-content: flex-start; padding: 4px 8px; gap: 8px; text-align: left; }
+.jk .prz-pol.waska .prz-pol-im { writing-mode: vertical-rl; transform: rotate(180deg); -webkit-line-clamp: 1; }
+.jk .prz-pol-ob { position: absolute; inset: 0; } .jk .prz-pol-ob > img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; }
+.jk .prz-pol.zob .prz-pol-in { justify-content: flex-end; align-items: stretch; padding: 22px 9px 7px; inset: auto 0 0 0; text-align: left; color: #fff; background: linear-gradient(transparent, rgb(8 11 20 / .82)); }
+.jk .prz-pol.zob .prz-pol-op { color: rgb(255 255 255 / .82); }
+.jk .prz-pol-tx { white-space: pre-wrap; overflow: hidden; height: 100%; font-weight: 560; line-height: 1.32; overflow-wrap: anywhere; font-family: var(--font-text); }
+.jk .prz-pol:not(.not) .prz-pol-tx, .jk .prz-pol.not .prz-pol-in, .jk .prz-pol.not .prz-pol-ob { display: none; }
+/* jednym kliknięciem: guzik pod ręką, na dotyku stoi zawsze */
+.jk .prz-pol-ot { position: absolute; right: 5px; top: 5px; z-index: 2; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; color: var(--ink); background: color-mix(in srgb, var(--ground) 78%, transparent); opacity: 0; transition: opacity .12s; cursor: pointer; }
+.jk .prz-pol:hover .prz-pol-ot, .jk .prz-pol-ot:focus-visible { opacity: 1; } .jk .prz-pol-ot:hover { background: var(--ground); } @media (hover: none) { .jk .prz-pol-ot { opacity: .85; } }
+.jk .prz-kar { position: absolute; z-index: 60; display: flex; flex-direction: column; border-radius: 8px; background: color-mix(in srgb, var(--hand) 86%, var(--plate)); color: var(--ground); box-shadow: 0 0 0 2px var(--hand), 0 18px 40px -14px rgb(0 0 0 / .6); }
+.jk .prz-kar-t { flex: 1 1 auto; min-height: 0; padding: 10px 12px; border: 0; outline: none; resize: none; background: transparent; color: inherit; font: 560 16px/1.35 var(--font-text); } .jk .prz-kar-t::placeholder { color: inherit; opacity: .6; }
+.jk .prz-kar-w { flex: none; padding: 0 12px 8px; font-size: 11px; line-height: 14px; opacity: .85; }
+.jk .prz.bierze .prz-scena { box-shadow: inset 0 0 0 3px var(--hand); }
+/* Tło układu (przestrzen/tlo.mjs): jedna warstwa pod sceną, przygaszana barwą podłoża, więc działa w obu motywach */
+.jk .prz-tlo { position: absolute; inset: 0; pointer-events: none; background: center / cover no-repeat; } .jk .prz-tlo > canvas { display: block; width: 100%; height: 100%; }
+.jk .prz-tlo::after { content: ''; position: absolute; inset: 0; background: var(--ground); opacity: var(--przygas, 0); }
+.prz-tl-m.kropki, .prz-tl-m.kratka { background-repeat: repeat; background-position: 0 0; } .prz-tl-m.kropki { background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 24%, transparent) 1px, transparent 1.4px); background-size: 9px 9px; }
+.prz-tl-m.kratka, .jk .prz[data-siatka="kratka"] .prz-siatka { background-image: linear-gradient(color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1px); } .prz-tl-m.kratka { background-size: 11px 11px; }
+.jk .prz[data-siatka="gladkie"] .prz-siatka, .jk .prz.z-tlem .prz-siatka { visibility: hidden; }
+.jk .prz.z-tlem .prz-pol:not(.zob):not(.not) > .prz-kb { background-color: color-mix(in srgb, var(--plate) 80%, transparent); }
+.jk .prz.z-tlem .prz-pusto > div { border-radius: 16px; background: color-mix(in srgb, var(--plate) 86%, transparent); }
+.prz-tla { display: grid; gap: 10px; width: min(424px, 88vw); max-height: min(64vh, 560px); overflow: auto; padding: 2px 8px 8px; box-sizing: border-box; }
+.prz-tl-h { display: block; margin: 0 0 5px 2px; color: var(--ink-3); font-size: 11.5px; font-weight: 600; } .prz-tl-k { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px 6px; align-items: start; }
+.prz-tl { display: grid; gap: 4px; justify-items: center; padding: 3px 3px 4px; border: 0; border-radius: 9px; background: none; color: var(--ink-2); font: inherit; font-size: 11.5px; line-height: 1.2; cursor: pointer; } .prz-tl > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prz-tl-m { display: grid; place-items: center; width: 100%; aspect-ratio: 1.58; overflow: hidden; border-radius: 6px; background: var(--ground) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--rule-2); color: var(--ink-3); font-size: 20px; } .prz-tl-m > canvas { display: block; width: 100%; height: 100%; }
+.prz-tl:hover, .prz-tl:focus-visible { background: var(--plate-3); color: var(--ink); outline: none; } .prz-tl[aria-pressed="true"] { color: var(--ink); font-weight: 600; } .prz-tl[aria-pressed="true"] .prz-tl-m { box-shadow: 0 0 0 2px var(--hand); }
+.prz-tl-o { grid-column: span 3; align-self: center; margin: 0; color: var(--ink-3); font-size: 12px; line-height: 1.4; } .prz-tl-s { display: flex; align-items: center; gap: 10px; padding: 2px; color: var(--ink-2); font-size: 12px; } .prz-tl-s input { flex: 1; min-width: 0; accent-color: var(--hand); }
+/* Zaznaczone widać w całości, nie tylko z lewego brzegu (obca ręka, 24 XII: „zaznaczenie słabo widać”) */
+.jk .prz-k.zazn > .prz-kb { outline: 2px solid var(--hand); outline-offset: -2px; }
+/* Napis przy ręce: co się stanie po puszczeniu */
+.jk .prz-dokad { position: absolute; left: 0; top: 0; z-index: 45; max-width: 420px; padding: 6px 11px; border-radius: 8px; background: var(--ink); color: var(--ground); font-size: 12.5px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; box-shadow: 0 6px 18px -6px rgb(0 0 0 / .45); }
+.jk .prz-luz { display: inline-flex; align-items: center; gap: 5px; } .jk .prz-luz svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; } @container frame (max-width: 980px) { .jk .prz-luz > span { display: none; } } @container frame (max-width: 560px) { .jk .prz-pasek > .prz-luz { display: none; } } /* on a phone it stands in the menu */
+.jk-menu .mi-seg { display: grid; gap: 5px; padding: 6px 10px 7px; color: var(--ink-3); font-size: 11.5px; } .jk-menu .mi-seg-k { display: flex; gap: 3px; } .jk-menu .mi.mi-seg-b { display: block; flex: 1 1 auto; width: auto; white-space: nowrap; justify-content: center; padding: 6px 9px; border-radius: 7px; background: var(--plate-3); color: var(--ink-2); font-size: 12.5px; text-align: center; } .jk-menu .mi.mi-seg-b.on { background: color-mix(in srgb, var(--hand) 22%, var(--plate-3)); color: var(--ink); font-weight: 650; }
+.jk .prz-pusto { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; text-align: center; color: var(--ink-2); } .jk .prz-pusto > div { max-width: 440px; padding: 20px; } .jk .prz-pusto b { display: block; font-size: 20px; margin-bottom: 8px; color: var(--ink); } .jk .prz-pusto button { pointer-events: auto; margin-top: 14px; }
 /* skala rytmu słowami: ile dni i ile commitów (11 XII) */
 .jk .prz-wk.zpod > svg { margin-top: 13px; height: calc(100% - 13px); }
 .jk .prz-wkp { position: absolute; left: 0; top: 4px; font-size: 9.5px; line-height: 12px; color: var(--cichy); opacity: .85; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
@@ -1723,7 +1907,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .prz-legenda { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; white-space: nowrap; flex: 1 1 auto; transition: opacity .2s; }
 .jk .prz-lg-cap { color: var(--ink-2); }
 .jk .prz-lg-i { display: inline-flex; align-items: center; gap: 4px; }
-.jk .prz-lg-i > i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.jk .prz-lg-i > i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 38%, transparent); } /* the oldest colour is nearly the ground in the dark theme (24 Dec): an edge says there is a square */
 .jk .prz-lg-i > i.pusto { background: repeating-linear-gradient(45deg, var(--plate) 0 2px, color-mix(in srgb, var(--ink-3) 60%, var(--plate)) 2px 3px); }
 .jk .prz-lg-i > i.krzyz { background: repeating-linear-gradient(45deg, transparent 0 2px, var(--ink-3) 2px 3px), repeating-linear-gradient(-45deg, var(--plate) 0 2px, var(--ink-3) 2px 3px); }
 .jk .prz-lg-i > .prz-u { min-width: 14px; height: 14px; font-size: 9px; }
@@ -1734,6 +1918,8 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .prz-zi { min-width: 38px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .jk .prz-mapka { position: absolute; right: 10px; bottom: 34px; border-radius: 6px; background: color-mix(in srgb, var(--ground-2) 88%, transparent); box-shadow: 0 0 0 1px var(--rule), 0 8px 20px -10px rgba(0,0,0,.6); cursor: pointer; z-index: 30001; }
 .jk .prz:not(.z-pasem) .prz-mapka { bottom: 10px; }
+.jk .prz-mapka { transition: opacity .35s; } .jk .prz-mapka.cicho { opacity: 0; pointer-events: none; }
+.jk .prz-pole.bierze { background: color-mix(in srgb, var(--hand) 12%, transparent); box-shadow: inset 0 0 0 2px var(--hand); } /* let go here and the tile joins this family */
 .jk .prz-powrot { position: absolute; left: 0; top: 0; z-index: 30002; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: 14px; border: 1px solid var(--rule-2); background: var(--plate-2); color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer; box-shadow: 0 6px 18px -8px rgba(0,0,0,.6); }
 .jk .prz-powrot:hover { border-color: var(--hand); }
 .jk .prz-strz { font-style: normal; color: var(--hand); display: inline-block; }
@@ -1782,7 +1968,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 @container frame (max-width: 700px) { .jk .prz-pasek > .prz-pyt, .jk .prz-pasek > .prz-ik { display: none; } }
 @container frame (max-width: 620px) { .jk .prz-pasek > .prz-szukaj { display: none; } }
 @container frame (max-width: 520px) { .jk .prz-pasek > .prz-miara { display: none; } .jk .prz-pasek > .prz-suwak-box { flex: 0 1 140px; min-width: 40px; } } /* the window's „…” menu has them (54-przestrzen.js) */
-.jk .prz-pasek > .prz-ukl { flex: 0 1 auto; min-width: 26px; overflow: hidden; }
+.jk .prz-pasek > .prz-ukl { flex: 0 0 auto; overflow: hidden; } /* the news in the bar gives way, not the name of the layout („Pul…”, live, 24 Dec) */
 @container frame (max-width: 900px) { .jk .prz-ukl .prz-ukl-n { display: none; } } @container frame (max-width: 520px) { .jk .prz-ukl span { display: none; } } /* the word „Układ” goes first, then the name: whole or not at all, the picture stays */
 .jk .prz-g { font-size: 11.5px; padding: 1px 6px; white-space: nowrap; }
 .jk .prz-g[aria-pressed="true"] { color: var(--ink); }
@@ -1792,23 +1978,31 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .prz-prog { position: absolute; top: 1px; bottom: 1px; width: 2px; background: var(--ink-3); pointer-events: none; border-radius: 1px; }
 .jk .prz-miara { font-size: 11.5px; max-width: 152px; flex: none; } /* „aktywność 28 dni”, not „aktywność 28 c” */
 .jk .prz-szukaj { width: 84px; font-size: 11.5px; padding: 1px 5px; background: transparent; color: var(--ink); border: 1px solid var(--rule); border-radius: 4px; }
-.jk .prz-zapis { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
+.jk .prz-zapis { font-size: 11px; color: var(--ink-3); min-width: 0; flex: 1 1 0; display: flex; flex-wrap: wrap; height: 16px; line-height: 16px; overflow: hidden; white-space: nowrap; } /* whole or nothing („w do…”, 24 Dec): a sentence that does not go in beside the empty strut wraps under the edge; the hint keeps it */
+.jk .prz-zapis::before { content: ''; width: 1px; height: 16px; }
 .jk.phone .prz-zapis, .jk.phone .prz-start { display: none; }
 /* R2 (15 XII): „gość: tylko w tej przeglądarce” prowadzi do drzwi; wieść w pasku mówi, co się właśnie stało, i gaśnie */
 .jk .prz-zapis.drzwi { cursor: pointer; color: var(--hand); text-decoration: underline dotted; text-underline-offset: 3px; }
 .jk .prz-wiesc { font-size: 12px; color: var(--ink); background: color-mix(in srgb, var(--hand) 14%, transparent); border: 1px solid color-mix(in srgb, var(--hand) 45%, transparent); border-radius: 999px; padding: 1px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; transition: opacity .35s; }
 .jk .prz-pasek:has(> .prz-wiesc:not([hidden])) > .prz-zapis:not(.drzwi) { display: none; } /* the news about what the hand has just done is said whole; where things are saved waits for it to fade */
 .jk .prz-wiesc[hidden] { display: none; }
+.jk .prz-pasek > .prz-wiesc.cala { visibility: hidden; flex: 0 0 0; padding: 0; border: 0; } .jk .prz-wiesc-cala { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 30005; max-width: min(calc(100% - 20px), 720px); white-space: normal; text-align: center; border-radius: 12px; padding: 5px 14px; background: color-mix(in srgb, var(--hand) 20%, var(--ground-2)); box-shadow: 0 8px 24px -10px rgb(0 0 0 / .6); pointer-events: none; }
 .jk .prz-wiesc.gasnie { opacity: 0; }
 /* "Czeka na Ciebie" (55b-czeka.js, 10 Dec 2026): the count in the bar and the window */
 .jk-cz-b, .jk-rz-b { display: inline-flex; align-items: center; gap: 3px; height: var(--ib); padding: 0 6px; border: 0; border-radius: 6px; background: var(--plate-2); color: var(--hand); cursor: pointer; flex: none; font: inherit; font-size: 12px; font-weight: 600; }
 .jk-cz-b[hidden], .jk-rz-b[hidden] { display: none; }
 .jk-rz-b { background: transparent; color: var(--ink-3); } .jk-rz-b .cz-ile:empty { display: none; } .jk-rz-b.jest { background: var(--plate-2); color: var(--hand); } .jk.phone .jk-rz-b:not(.jest) { display: none; }
 .jk-cz-b:hover, .jk-rz-b:hover { background: var(--plate-3, var(--plate-2)); color: var(--ink); }
-.cz-w { display: grid; gap: 14px; }
+.cz-w { display: grid; gap: 14px 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; } .cz-w > * { min-width: 0; } .cz-w > :is(.cz-spokoj, .set-note), .cz-w > .cz-s:has(.cz-p) { grid-column: 1 / -1; } /* what he answered and what waits for an answer stand side by side where they go in */
+.cz-w > .cz-s:last-child:nth-child(2) .cz-list, .cz-w > .cz-s:only-child .cz-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 0 24px; }
+/* nothing waits, and something stands under it: it is said in one line, so the window belongs to what is there (24 Dec: 230 px of an empty middle over a list) */
+.cz-spokoj:not(:only-child) { min-height: 0; padding: 2px 0; grid-template: "z b g" auto "z p g" auto / auto minmax(0, 1fr) auto; justify-items: start; align-items: center; gap: 0 12px; text-align: left; }
+.cz-spokoj:not(:only-child) svg { grid-area: z; width: 28px; height: 28px; } .cz-spokoj:not(:only-child) b { grid-area: b; font-size: 16px; } .cz-spokoj:not(:only-child) p { text-wrap: wrap; grid-area: p; max-width: none; margin: 0; font-size: 12.5px; line-height: 1.4; } .cz-spokoj:not(:only-child) .btn { grid-area: g; }
+@container win (max-width: 480px) { .cz-spokoj:not(:only-child) { grid-template: "z b" auto "p p" auto "g g" auto / auto minmax(0, 1fr); gap: 4px 10px; } }
+@container okno (max-height: 330px) { .cz-spokoj svg { width: 26px; height: 26px; } .cz-spokoj { gap: 5px; } .cz-spokoj p { margin: 0; font-size: 13px; max-width: 70ch; } }
 .cz-s h4 { margin: 0 0 4px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
 .cz-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--hand); color: var(--ground); font-size: 11px; }
-.cz-list .sl-main b { white-space: normal; }
+.cz-list .sl-main :is(b, small) { white-space: normal; } .cz-list .sl-main small { overflow-wrap: anywhere; }
 .cz-list li.cz-p { align-items: start; }
 .cz-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .cz-tresc summary { cursor: pointer; font-size: 12px; color: var(--ink-3); }
@@ -1858,7 +2052,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .cz-otworz { text-decoration: none; padding: 3px 12px; font-size: 12.5px; }
 .cz-prosba.cz-pilne > .sl-main > .cz-co::before { content: '●'; color: var(--hand); margin-right: 6px; font-size: 10px; vertical-align: 2px; }
 /* ktoś wziął jego słowo (15 XII 2026): stan obok, barwą i słowem, nie samą barwą */
-.cz-stan { display: inline-flex; gap: 5px; align-items: center; border: 1px solid var(--rule-2); border-radius: 999px; padding: 1px 9px; font-size: 12px; color: var(--ink-2); }
+.cz-stan { display: inline-flex; gap: 5px; align-items: center; max-width: 100%; box-sizing: border-box; border: 1px solid var(--rule-2); border-radius: 11px; padding: 1px 9px; font-size: 12px; color: var(--ink-2); }
 .cz-stan.cz-biore { border-color: var(--hand); color: var(--hand); }
 .cz-stan.cz-zrob { border-color: var(--ok); color: var(--ok); }
 /* nowy projekt (15 XII 2026): to samo okno co słowo do agentów, z nazwą i rodziną */
@@ -1911,7 +2105,7 @@ iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
 .jk.phone .pr-ob.mala { width: 74px; height: 50px; } .jk.phone .pr-zeslowem { padding-block: 5px; }
 
 /* ---------- Warsztat (52c-warsztat.js) ---------- */
-.wr { height: 100%; overflow: auto; box-sizing: border-box; padding: 18px clamp(14px, 2.4vw, 34px) 40px; container-type: inline-size; }
+.wr { --gora: clamp(8px, 1.4cqw, 18px); height: 100%; overflow: auto; box-sizing: border-box; padding: var(--gora) clamp(9px, 1.8cqw, 30px) 26px; container-type: inline-size; }
 .wr-wstep { max-width: 62ch; margin: 2px 0 20px; font-size: 16px; line-height: 1.55; color: var(--ink-2); }
 .wr-d { margin: 0 0 26px; }
 .wr-d h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 10px; font: 800 17px var(--font-display); letter-spacing: .01em; }
@@ -1926,11 +2120,13 @@ iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
 .wr-k:hover .pr-ob.duza img { transform: scale(1.045); }
 .wr-t { display: grid; gap: 2px; padding: 9px 12px 11px; min-width: 0; }
 .wr-t b { font-size: 14.5px; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
-.cz-spokoj { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: min(56vh, 420px); padding: 24px; text-align: center; color: var(--ink-3); } .cz-spokoj svg { width: 40px; height: 40px; }
+.cz-spokoj { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: min(100cqh - 34px, 420px); padding: 12px; box-sizing: border-box; text-align: center; color: var(--ink-3); } .cz-spokoj svg { width: 40px; height: 40px; }
 .cz-spokoj b { font: 800 20px/1.2 var(--font-display); color: var(--ink); } .cz-spokoj p { margin: 0 0 8px; max-width: 42ch; font-size: 14px; line-height: 1.5; color: var(--ink-2); text-wrap: balance; }
 .wr-t small { font-size: 12.5px; line-height: 1.4; color: var(--ink-3); display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .wr-w { position: absolute; top: 8px; right: 8px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--ground); background: var(--hand); }
 .wr-reszta summary { cursor: pointer; width: max-content; color: var(--ink-3); font-size: 13px; padding: 4px 0; } .wr-reszta summary:hover { color: var(--ink); } .wr-reszta .jk-chips { margin-top: 8px; }
+@container okno (max-height: 330px) { .wr-s:not(.cn-s) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 238px), 1fr)); gap: 8px; } .wr-s:not(.cn-s) .wr-k { display: grid; grid-template-columns: 108px minmax(0, 1fr); } .wr-s:not(.cn-s) .wr-t { align-content: center; } .wr-s:not(.cn-s) .pr-ob.duza { height: 100%; min-height: 68px; aspect-ratio: auto; } .wr-d { margin-bottom: 12px; } .wr-d h3 { font-size: 14px; margin-bottom: 6px; } }
+@container (max-width: 400px) { .wr-s.wr-s:not(.cn-s) { grid-template-columns: minmax(0, 1fr); gap: 8px; } .wr-s:not(.cn-s) .wr-k { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); } .wr-s:not(.cn-s) .wr-t { align-content: center; } .wr-s:not(.cn-s) .pr-ob.duza { height: 100%; min-height: 70px; aspect-ratio: auto; } }
 @container (max-width: 520px) { .wr-s { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .wr-t { padding: 7px 9px 9px; } .wr-k.narz .wr-t small { display: none; } }
 
 /* okno jako rzecz domu (próba proba/okno-rzecz): the new version waits hidden over the old one; a strip only when there is something to say */

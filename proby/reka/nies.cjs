@@ -66,7 +66,9 @@ const wyniki = []; const ok = (n, w, s = '') => wyniki.push((w ? 'TAK ' : 'NIE '
   await p.evaluate(() => window.__JASK.openWinOfType('gra', { free: true, w: 0.28, h: 0.36 })); await p.waitForTimeout(900);
   const gra = (await okna()).find(o => o.f && /Gra/.test(o.n));
   const w4 = await wiersz(null, true);
-  ok('D0 pływająca Gra i wiersz projektu z grą', !!gra && !!w4, JSON.stringify(gra) + ' ' + JSON.stringify(w4));
+  // 24 XII ta jedna linia padła dwa razy z rzędu na maszynie i ani razu u mnie: gdy wiersza nie ma, wypis mówi, co go zasłania
+  const czemu = w4 ? '' : await p.evaluate(([id, gry]) => { const body = document.querySelector(`section.win[data-id="${id}"] .wbody`), R = [...body.querySelectorAll('.krow')], c = R.find(r => gry.includes(r.dataset.repo)), q = c && c.querySelector('.khead').getBoundingClientRect(), w = body.getBoundingClientRect(), e = q && document.elementFromPoint(q.x + 130, q.y + 22); return JSON.stringify({ gier: gry.length, wierszy: R.length, wiersz: c && c.dataset.repo, y: q && Math.round(q.y), okno: [Math.round(w.y), Math.round(w.bottom)], przewiniete: body.scrollTop, naWierzchu: e && `${e.tagName}.${e.className}` }); }, [kat.id, [...graj]]);
+  ok('D0 pływająca Gra i wiersz projektu z grą', !!gra && !!w4, JSON.stringify(gra) + ' ' + JSON.stringify(w4) + ' ' + czemu);
   if (gra && w4) {
     await p.mouse.move(w4.x, w4.y); await p.mouse.down();
     await p.mouse.move(w4.x + 20, w4.y + 6, { steps: 3 });

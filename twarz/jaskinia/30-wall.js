@@ -19,6 +19,8 @@ const WALLS = new Map();     // window id -> live wall (for the header buttons)
 const WALL_T_FOKUS = new Map();
 const WALL_PICK = new Map(); // window id -> picked item keys ('c:repo', 'n:id', 'f:id'), kept across redraws
 const WZMIN = 0.12, WZMAX = 4, WGAP = 18;
+/* in a narrow window the wall does not open smaller than this: below it the names fall under some 11 px (a blind hand at 760 px, 24 Dec: 38%, nothing to read) */
+const WCZYTA = 0.55, WASKA = 900;
 const TONES = ['zolty', 'mieta', 'roz', 'niebo', 'papier'];
 const TONE_NAMES = { zolty: 'żółta', mieta: 'miętowa', roz: 'różowa', niebo: 'niebieska', papier: 'papierowa' };
 
@@ -418,10 +420,15 @@ function renderWall(box, c) {
   /* ---- world ↔ screen ---- */
   const sx = wx => (wx - cam.cx) * cam.z + W / 2, sy = wy => (wy - cam.cy) * cam.z + H / 2;
   const wx = px => (px - W / 2) / cam.z + cam.cx, wy = py => (py - H / 2) / cam.z + cam.cy;
-  /* the whole wall in view; on a tall narrow screen (a phone held upright) the width fills and the wall scrolls down */
-  function fitCam(all) {
+  /* the whole wall in view; on a tall narrow screen (a phone held upright) the width fills and the wall scrolls down.
+     czytelnie: a view he did not ask for. In a narrow window it keeps the names readable and begins at the wall's corner; the rest is there to be moved to */
+  function fitCam(all, czytelnie) {
     const bb = wallBBox(st, vm()), tall = W / H < 0.8, m = tall ? 14 : 40;
     const zw = (W - m * 2) / Math.max(1, bb.w), zh = (H - m * 2) / Math.max(1, bb.h);
+    if (czytelnie && !all && W < WASKA && (tall && zh < zw * 0.9 ? zw : Math.min(zw, zh)) < WCZYTA) {
+      const z = WCZYTA, odRogu = (ile, pole, od) => (ile * z > pole - m * 2 ? od + (pole / 2 - m) / z : od + ile / 2);
+      return { cx: odRogu(bb.w, W, bb.x), cy: odRogu(bb.h, H, bb.y), z };
+    }
     if (tall && !all && zh < zw * 0.9) { const z = clamp(zw, WZMIN, 1.6); return { cx: bb.x + bb.w / 2, cy: bb.y + (H / 2 - m) / z, z }; }
     const z = clamp(Math.min(zw, zh), WZMIN, 1.6);
     return { cx: bb.x + bb.w / 2, cy: bb.y + bb.h / 2, z };
@@ -435,7 +442,7 @@ function renderWall(box, c) {
       if (!zLogged || Math.abs(Math.log(cam.z / zLogged)) > 0.15) { zLogged = cam.z; logEv(t('ściana: przybliżenie {0}%', Math.round(cam.z * 100))); }
     }, 250);
   };
-  let lastFit = 0, fitBy = cam && c.view()?.calosc ? { ...cam, all: c.view().calosc === 'all' } : null;
+  let lastFit = 0, fitBy = cam && c.view()?.calosc ? { ...cam, all: c.view().calosc === 'all', sam: c.view().calosc !== 'all' } : null; // sam: the view came by itself, nobody has just asked for everything
   const jestCalosc = () => !!(cam && fitBy && Math.abs(cam.cx - fitBy.cx) < 0.5 && Math.abs(cam.cy - fitBy.cy) < 0.5 && Math.abs(cam.z - fitBy.z) < 0.0005);
   function fit(animate, all) {
     // a second press right after the first shows the whole wall even on a tall screen
@@ -1327,8 +1334,8 @@ function renderWall(box, c) {
     const calosc = jestCalosc();
     W = nw; H = nh;
     if (pending) { pending = false; wallPrepare(st, W / H < 0.8 ? clamp(W / H * 0.7, 0.4, 0.7) : W / H); c.save(); cam = null; }
-    if (!cam) { cam = fitCam(); fitBy = { ...cam, all: false }; saveCam(); }
-    else if (calosc) { cam = fitCam(fitBy.all); fitBy = { ...cam, all: fitBy.all }; saveCam(); }
+    if (!cam) { cam = fitCam(false, true); fitBy = { ...cam, all: false, sam: true }; saveCam(); }
+    else if (calosc) { cam = fitCam(fitBy.all, fitBy.sam); fitBy = { ...cam, all: fitBy.all, sam: fitBy.sam }; saveCam(); }
     paintNow();
   });
   ro.observe(el);

@@ -47,7 +47,7 @@ function rzReakcjeEl(s, el, ak) {
     for (const [e, lista] of grupy) {
       const moja = lista.find(x => rzAutor(x).ja);
       const kto = [...new Set(lista.map(x => rzAutor(x).imie))].join(', ');
-      rzad.append(h('button', { type: 'button', class: 'rz-kap' + (moja ? ' moja' : ''), title: kto + (moja ? ' · ' + t('klik zdejmuje Twoją') : ''), 'aria-label': t('{0} od: {1}', e, kto), onclick: () => rzReaguj(s, e, moja || null) },
+      rzad.append(h('button', { type: 'button', class: 'rz-kap' + (moja ? ' moja' : ''), 'data-moja': moja ? moja.id : null, title: kto + (moja ? ' · ' + t('klik zdejmuje Twoją') : ''), 'aria-label': t('{0} od: {1}', e, kto), onclick: () => rzReaguj(s, e, moja || null) },
         e, h('b', { text: String(lista.length) })));
     }
     el.append(rzad); // ak dołącza slowoEl zaraz po tym wywołaniu, więc kapsułki stoją nad rzędem akcji
