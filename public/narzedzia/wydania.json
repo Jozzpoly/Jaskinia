@@ -50,7 +50,7 @@
     },
     {
       "nazwa": "GIF Maker",
-      "opis": "Sekwencja PNG w GIF: wrzuć rendery, ustaw czasy i pętlę, wynik odbierz przyciskiem Pobierz",
+      "opis": "Wrzucasz rendery, a wychodzi z nich GIF: kolejność, czas każdej klatki, pętla i podgląd na żywo. „Pobierz” oddaje gotowy plik, a klatki zostają, gdy zamkniesz kartę.",
       "rzecz": "vtr3h5gm8bk8x7a4s6vemdyygt",
       "plik": "gif-maker/guest.html",
       "od": "426cbf07b7eac28c38b5d2ecbb87795173b1f3c428e661f605b6e6329bd088c4",

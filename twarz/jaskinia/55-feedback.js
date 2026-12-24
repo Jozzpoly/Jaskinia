@@ -190,7 +190,8 @@ function askRozmowa(force) {
       for (const u of d.uwagi) for (const o of arr(u.odpowiedzi)) if (!byly.has(o.id)) nowe.push({ u, o });
       if (nowe.length) {
         const { u, o } = nowe[nowe.length - 1];
-        jtoast(nowe.length === 1 ? t('{0} odpowiada na Twoją uwagę „{1}”: {2}', o.od, noteTitle(u.tresc), noteTitle(o.tresc)) : t('Nowe odpowiedzi na Twoje uwagi: {0}. Ostatnia od {1}.', nowe.length, o.od),
+        // the button in the bar says it by its number and its own bubble (55i-do-ciebie.js): on a new device this one said 54 beside the bar's 14 (24 Dec)
+        if (!DC.stoi) jtoast(nowe.length === 1 ? t('{0} odpowiada na Twoją uwagę „{1}”: {2}', o.od, noteTitle(u.tresc), noteTitle(o.tresc)) : t('Nowe odpowiedzi na Twoje uwagi: {0}. Ostatnia od {1}.', nowe.length, o.od),
           { label: t('Pokaż'), act: () => pokazRozmowe(o.id) }, 12000);
         logEv(t('odpowiedź na uwagę od {0}', o.od));
         lsSet(KEY_ROZ, JSON.stringify([...byly, ...nowe.map(x => x.o.id)].slice(-500)));
