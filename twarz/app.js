@@ -905,6 +905,43 @@ function fitTicks(box) {
   }
 }
 /* the worlds you can open and play right now (GitHub Pages), freshest first */
+/* ---------------- what a game looks like (24 Dec 2026) ----------------
+   Jozz, 21 Nov, about a list of branches: „nie ma screenow, nie ma nagrań”. A still and a loop of three to five seconds for every game that could be
+   filmed, taken from the game itself, frame by frame with its clock held (the tool film-z-gry in the agents' shared memory); nothing here is drawn or
+   made up. A game without them keeps its sign. Two files in public/obrazy/gry/ and one line here add a game; `co` says what was filmed, because
+   a game goes on and its picture does not. */
+const OBRAZ_GRY = {
+  'JV-Box3D-Web-experiment': ['jv-web', 'Offroad, wersja 93965b1'],
+  'JV-Box3D-Web-Public': ['jv-web-public', 'Offroad, strona publiczna'],
+  'voxel-aeronautics-workshop': ['voxel', 'start statku „Starter VTOL”'],
+  'ReflexBrain-Lab': ['reflexbrain', 'Owner Field Lab: cel przeciągnięty ręką'],
+  'Companion-Brain-Lab': ['companion-brain', 'scena „Pillar”: towarzysz idzie za graczem'],
+  'Box3d-Character-Controler': ['character-controller', 'bieg i skok'],
+  'PROJECT-ANVIL-Machine-Matter-Physical-Fabric-Laboratory': ['anvil', 'zawias z momentem 900 Nm, siły włączone'],
+  'Tysi-c-The-Game': ['tysiac', 'rozgrywka z botami'],
+  'TEstProject': ['stol-materii', 'praca „Planeta z pierścieniami”'],
+  'Coopege-Powrot-do-swiata-26.10.2026': ['coopege-powrot', 'łucznik i Deszcz Strzał'],
+};
+function obrazGry(r) {
+  const o = r && HOSTED && OBRAZ_GRY[r.name];
+  return o ? { src: `/obrazy/gry/${o[0]}.webp`, film: `/obrazy/gry/${o[0]}.avif`, co: o[1] } : null;
+}
+function kadrGry(r) {
+  const o = obrazGry(r);
+  return o ? h('span', { class: 'kadr-gry', 'data-film': o.film }, h('img', { src: o.src, alt: '', width: 800, height: 450, loading: 'lazy', decoding: 'async', draggable: 'false' })) : null;
+}
+/* the picture moves while the mouse is over its host, as in a list of films: one at a time, fetched only then */
+function ruchKadru(host, kadr) {
+  if (!kadr) return host;
+  let film = null;
+  host.addEventListener('pointerenter', e => {
+    if (e.pointerType !== 'mouse' || film || REDUCED() || navigator.connection?.saveData) return;
+    const f = film = h('img', { class: 'kadr-film', src: kadr.dataset.film, alt: '', draggable: 'false' });
+    f.decode().then(() => { if (film !== f) return; kadr.append(f); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.add('idzie'))); }, () => { if (film === f) film = null; }); // a browser that cannot play it keeps the still
+  });
+  host.addEventListener('pointerleave', () => { const f = film; film = null; if (f) { f.classList.remove('idzie'); setTimeout(() => f.remove(), 260); } });
+  return host;
+}
 function playStrip() {
   // a lab the repo itself declares finished is not offered to play (its own note asks not to present it)
   const rs = D.repos.filter(r => r.pages && r.life !== 'zakończone').sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
@@ -920,13 +957,14 @@ function playStrip() {
       const own = senseOf('repo:' + r.name), fixed = own?.status === 'fix' && !!own.text;
       // in the Jaskinia the tile is a thing the hand carries onto a window (the game's window plays it there; R16, his 21 Oct:
       // „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”); its links are not dragged as links
-      return h('article', { class: 'play-tile', 'data-repo': r.name, title: 'ostatni commit ' + ago(r.last_ts), style: { '--tile-heat': `var(${heatVar(lvl)})` } },
-        playA(r, { class: 'pt-sig', tabindex: -1, 'aria-hidden': 'true', draggable: 'false' }, sigil(r, 48)),
+      const kadr = kadrGry(r);
+      return ruchKadru(h('article', { class: 'play-tile', 'data-repo': r.name, title: 'ostatni commit ' + ago(r.last_ts), style: { '--tile-heat': `var(${heatVar(lvl)})` } },
+        playA(r, { class: 'pt-sig', tabindex: -1, 'aria-hidden': 'true', draggable: 'false' }, kadr || sigil(r, 48)),
         h('div', { class: 'pt-meta' },
           h('a', { class: 'pt-name', href: routeFor(r.name), text: r.short, draggable: 'false' }),
           h('span', { class: 'pt-sense' + (fixed ? '' : ' hyp'), title: fixed ? 'Twoje zdanie o tym świecie' : 'Zdanie zaproponował Claude. Ty decydujesz.', text: workLine(r) }),
           newestVersion(r)),
-        playA(r, { class: 'pt-play', 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, playIcon(), 'Zagraj'));
+        playA(r, { class: 'pt-play', 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, playIcon(), 'Zagraj')), kadr);
     })));
 }
 /* what a work is, in one line: its sense without its own name in front (the tile already shows the name) */
@@ -1407,6 +1445,12 @@ function besideIcon() { return s('svg', { viewBox: '0 0 14 14', 'aria-hidden': '
 function playIcon() { return s('svg', { viewBox: '0 0 14 14', width: 14, height: 14, 'aria-hidden': 'true' }, s('circle', { cx: 7, cy: 7, r: 6.3, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 }), s('path', { d: 'M5.6 4.4 9.6 7 5.6 9.6z', fill: 'currentColor' })); }
 
 /* ---------------- REPO CARD ---------------- */
+/* the game's picture on its project's card, in the corner that stood empty; it plays the game, like „Zagraj” */
+function kadrKarty(r) {
+  if (!r.pages || r.life === 'zakończone') return null;
+  const kadr = kadrGry(r), o = obrazGry(r);
+  return kadr ? ruchKadru(playA(r, { class: 'karta-kadr', title: `Zagraj: ${r.short}\nNa obrazie: ${o.co}`, 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, kadr, h('span', { class: 'kadr-znak' }, playIcon())), kadr) : null;
+}
 function repoView(r) {
   const v = h('div', { class: 'view repo' });
   const fam = FAM[r.family];
@@ -1415,6 +1459,7 @@ function repoView(r) {
   const header = h('section', { class: 'card-h', 'aria-labelledby': 'h-repo' },
     sigil(r, 148),
     h('div', { style: { minWidth: 0 } },
+      kadrKarty(r),
       h('h1', { id: 'h-repo', style: { fontStretch: r.short.length > 16 ? '86%' : '108%' }, text: r.short }),
       h('div', { class: 'sub' },
         // a project born in the Jaskinia has no repository: no code name, no "empty" twice (15 Dec 2026)
@@ -2257,7 +2302,7 @@ if (JASK) window.__BIB = {
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
   seismo, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
-  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
+  ridgeline, historyView, knowledgeView, agentsView, playA, obrazGry, ruchKadru, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };
 
 (async () => {
