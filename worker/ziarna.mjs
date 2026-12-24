@@ -690,6 +690,11 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
       wskaznik: 'https://raw.githubusercontent.com/Jozzpoly/JV-Box3D-Web-experiment/preview/owner-control/preview/owner-jaskinia-okno.json',
       format: 'jv-wskaznik/1', wzor: 'https://jozzpoly.github.io/JV-Box3D-Web-experiment/__experiments__/jaskinia-okno/by-sha/{commit}/',
       galaz: 'preview/owner-control', sciezka: 'preview/owner-jaskinia-okno.json', repo_api: 'Jozzpoly/JV-Box3D-Web-experiment', historia: true } },
+    // Drugie źródło wersji (zgoda Jozza 24 XII 2026, 11:14): ReflexBrain-Lab wystawia listę żywych wersji (lista/1) na main.
+    { nazwa: 'zrodlo-wersji-reflexbrain', rodzaj: 'zrodlo-wersji/1', obszar: 'obszar-fakty', cechy: {
+      nazwa: 'ReflexBrain-Lab: żywe eksperymenty (lista/1)', projekt: 'jozzpoly/reflexbrain-lab',
+      wskaznik: 'https://raw.githubusercontent.com/Jozzpoly/ReflexBrain-Lab/main/jaskinia-wersje.json',
+      format: 'lista/1', galaz: 'main', sciezka: 'jaskinia-wersje.json' } },
     zd('rzeczy', 'stoi', 'Rzeczy z tożsamością i historią: każda rzecz ma identyfikator niezależny od nazwy i repozytorium, adres /rzecz/<id> i zapis każdej zmiany z autorem.'),
     zd('ksztalty', 'stoi', 'Rodzaj jako dana: nowy rodzaj rzeczy dokłada się ruchem (rzecz rodzaju ksztalt/1); sprawdzanie jest przy zapisie, nieznana cecha zostaje zachowana.'),
     // Pierwsze pokrętła: jedna tablica (public/pokretla.mjs), z której twarz bierze wartości domyślne, a zasiew rzeczy.
