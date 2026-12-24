@@ -65,7 +65,7 @@ function renderRzecz(box, c) {
     // what a file holds is its bytes: their name, kind and count are for the machine, a person gets the size beside the name
     const glowne = RZ1_GLOWNE.filter(k => typeof cechy[k] === 'string' && cechy[k].trim() && !(plik && k === 'tresc')), reszta = Object.keys(cechy).filter(k => !glowne.includes(k) && !RZ1_POMIN.has(k) && !(plik && ['tresc', 'typ', 'rozmiar'].includes(k)) && cechy[k] !== null && cechy[k] !== '');
     const obraz = pracaObrazOk(cechy.obraz) ? cechy.obraz : linkRodzaj(r) === 'plik' && /^image\/(png|jpeg|webp|gif)$/.test(cechy.typ || '') ? linkPelny('/api/srodowisko/bajty?rzecz=' + r.id) : null;
-    const otw = !dawna || linkRodzaj(r) === 'siedlisko' ? RZECZ_OTWIERA[linkRodzaj(r)] : null, a = { id: r.id, nazwa: r.tytul, wersja: dawna ? st.wersja : null };
+    const otw = (!dawna || linkRodzaj(r) === 'siedlisko') && RZECZ_OTWIERA[linkRodzaj(r)] ? (q, b) => rzeczOtworz(linkRodzaj(q), q, b) : null, a = { id: r.id, nazwa: r.tytul, wersja: dawna ? st.wersja : null };
     const wsk = arr(pelna.wskazuja).filter(x => x && rz1Id(x.od)), hist = arr(pelna.historia).slice().sort((x, y) => y.akt - x.akt), droga = arr(st.droga);
     wsk.forEach(x => idy.add(x.od));
     fill(root,
