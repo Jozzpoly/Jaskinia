@@ -145,6 +145,7 @@ addEventListener('message', ev => {
   if (d.reka === true && zPosredniej(e)) { if (d.type === 'dotyk' || d.co === 'dotyk') e.rekaGdzieIndziej = false; if (!e.rekaGdzieIndziej) e.rekaT = Date.now(); }
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) rekaPrzyszla(e); return; }
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
+  if (d.type === 'moduly' || d.type === 'moduly-wynik') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
   if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
   if (e.okno && oknoWiadomosc(e, d)) return; // a window from the house (52d-okno-rzecz.js)
@@ -400,11 +401,12 @@ function pobierzEksportGoscia(e) {
 function liveBar(c, e, extUrl) {
   const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' }), jazda = h('b', { class: 'lv-jazda', hidden: true }), rozni = h('span', { class: 'lv-rozni', hidden: true });
   const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
+  const biegu = h('span', { class: 'lv-newer', hidden: true }); // a part of the game that has just gone in, or why a new one did not (52m-moduly.js)
   const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
   const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
     onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
   const praca = pracaGuzik(e), nowina = pracaNowinaEl(e), oglad = pracaOgladEl(e); // „Zostaw w Jaskini” and an agent's version of this work (52b-prace.js)
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, jazda, what, rozni, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, jazda, what, rozni, biegu, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
     // a game comes back as he left it, so it needs a way to begin again
     L.wins[c.id]?.type === 'gra' && !e.gosc ? h('button', { class: 'jk-tb lv-odnowa', type: 'button', title: t('Zacznij tę grę od nowa'), 'aria-label': t('Zacznij tę grę od nowa'), onclick: () => restartLive(e) }, icon('reset', 13)) : null,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
@@ -429,7 +431,8 @@ function liveBar(c, e, extUrl) {
     eksport.lastChild.textContent = plik ? t('Pobierz {0}', plik.nazwa) + (plik.rozmiar ? ' · ' + (plik.rozmiar / 1048576).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB' : '') : t('Pobierz');
     eksport.title = plik ? t('Pobierz plik: {0}', plik.nazwa) : t('Narzędzie nie przekazało pliku');
     eksport.setAttribute('aria-label', plik ? t('Pobierz plik {0}', plik.nazwa) : t('Pobierz plik'));
-    const g = e.newer;
+    const g = e.newer, znak = modulyZnak(e);
+    biegu.hidden = !znak; if (znak && biegu.textContent !== znak.tekst) fill(biegu, h('span', { class: znak.klasa, role: 'status', title: znak.tytul, text: znak.tekst })); // drawn once, not with every number the game sends
     newer.hidden = !g;
     if (g === 'gone') fill(newer, h('span', { class: 'lv-gone', text: t('agent zdjął to narzędzie z Miejsca') }));
     else if (g) fill(newer, h('button', { class: 'jk-tb lv-upd', type: 'button', title: guestTip(g),
@@ -625,7 +628,7 @@ function guestNow(id) { return guests.list ? guests.list.find(g => g.id === id) 
    again for it: a second tab opened after a new version took the running game out of the first one (16 Dec). */
 function liveKlucz(st, e) {
   const id = st.gosc && typeof st.gosc === 'object' ? st.gosc.id : null;
-  return e && e.gosc && !e.gosc.gra && id && e.gosc.id === id ? ['gosc', id, e.url] : [st.url || ''];
+  return e && e.gosc && !e.gosc.gra && id && e.gosc.id === id ? ['gosc', id, e.odUrl || e.url] : [st.url || '']; // odUrl: parts of the game changed while it ran, the frame is the same one
 }
 /* </klucz-okna> */
 /* A running guest is never reloaded under the hand: when the list says its tool changed or left, the strip under it
@@ -635,6 +638,7 @@ function settleGuests() {
   graPoznaj(); // games that opened before the list (52h-pokoj.js)
   for (const e of [...LIVE.values()]) {
     if (!e.gosc || e.gosc.gra) continue;
+    if (modulyProbuj(e, guestNow(e.gosc.id))) continue; // only some parts of the game changed: they may go in while it runs (52m-moduly.js)
     if (e.okno) { oknoUstal(e); continue; }
     const g = guestNow(e.gosc.id);
     const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url ? g : null;

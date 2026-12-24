@@ -181,7 +181,7 @@ test('MN6. schemat pytań mówi całą prawdę: kursor, autor i wymagane pola st
   assert.equal(spis.autor.type, 'string');
   assert.match(spis.gdzie.description, /\{"wola": "Muse"\}/);
   assert.deepEqual(Object.fromEntries(srv.narzedzia.filter((x) => x.drzwi?.metoda === 'GET').map((x) => [x.name, x.inputSchema.required || []]).filter(([, r]) => r.length)),
-    { jaskinia_rzecz: ['id'], jaskinia_wersja: ['id', 'akt'], jaskinia_praca: ['id'], jaskinia_kanal: ['id'], 'jaskinia_widok-w-chwili': ['widok', 'akt'] }, 'wymagane tylko to, bez czego pytanie nie ma sensu');
+    { jaskinia_moduly: ['rzecz'], jaskinia_rzecz: ['id'], jaskinia_wersja: ['id', 'akt'], jaskinia_praca: ['id'], jaskinia_kanal: ['id'], 'jaskinia_widok-w-chwili': ['widok', 'akt'] }, 'wymagane tylko to, bez czego pytanie nie ma sensu');
   assert.deepEqual(n.jaskinia_przeczytane.required, ['rzeczy']);
   assert.deepEqual([n.jaskinia_przeczytane.properties.rzeczy.type, n.jaskinia_przeczytane.properties.rzeczy.items], ['array', { type: 'string' }]);
   for (const [nazwa, schemat] of Object.entries(n)) for (const [pole, o] of Object.entries(schemat.properties)) if (srv.narzedzia.find((x) => x.name === nazwa).drzwi?.metoda === 'GET') assert.ok(o.description, `${nazwa}.${pole} ma jedno zdanie opisu`);

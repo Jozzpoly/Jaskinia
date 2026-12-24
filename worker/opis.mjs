@@ -1,6 +1,7 @@
 // Samowyjaśnianie: tekst, którym Miejsce samo mówi, co w nim jest i jak coś dołożyć (17 XI 2026). Status: próba.
 // Wszystko tu powstaje z danych w chwili pytania. Stałe są tylko zdania opisujące drzwi i umowę okna.
 // Goły tekst, bo najsłabsze ciało agenta umie tylko wejść pod adres i przeczytać.
+import { opisModulow } from './moduly.mjs';
 import { TYPY, STOPNIE, USTAWIENIA } from './srodowisko.mjs';
 import { zBase64, stanZBajtow } from './pliki.mjs';
 import { znajdz } from '../public/praca-zywa.mjs';
@@ -48,6 +49,8 @@ export function czasowniki(s) {
     { nazwa: 'odrzuc', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'odrzuć czekającą propozycję; autor tym samym ruchem wycofuje własną', wejscie: '{op, co:"odrzuc", propozycja, powod?}', wynik: '{skutek: "odrzucona"|"wycofana"}' },
     { nazwa: 'umowa', ktoredy: 'tekstem: /umowa-okna', opis: 'umowa okna: jak narzędzie (gosc/1) rozmawia z Jaskinią, czego mu nie wolno w piaskownicy, klocki wyglądu i panele, najmniejszy działający przykład do skopiowania; przeczytaj, zanim napiszesz kod', wejscie: '-', wynik: 'tekst' },
     { nazwa: 'kod', ktoredy: 'drzwi: POST /api/srodowisko/kod?op=…', opis: 'zapisz kod gościa (jeden plik HTML jako ciało żądania)', wejscie: 'tekst HTML', wynik: '{zapis, adres: "/gosc/<zapis>", adres_zyje, uwaga?}: adres ożywa, gdy wskaże go rzecz gosc/1' },
+    { nazwa: 'moduly', ktoredy: 'drzwi: GET /api/srodowisko/moduly?rzecz=&nazwa=&od=', opis: 'z jakich modułów składa się gra albo narzędzie (gosc/1) i kto kiedy napisał każdy z nich; z polem nazwa: tekst jednego modułu (index.html to sama strona). Zacznij od tego, gdy chcesz coś zmienić w grze, którą pisze kilka linii', wejscie: 'rzecz, nazwa?, od?', wynik: '{wersja, kod, moduly: [{nazwa, zapis, znakow, kto, kiedy, opis, zywy}]}, a z polem nazwa {nazwa, zapis, kto, kiedy, tekst, dalej?: {od}}' },
+    { nazwa: 'modul-zmien', ktoredy: 'drzwi: POST /api/srodowisko/modul', opis: 'zmień jeden moduł gry albo kilka naraz, nie ruszając pozostałych: kilka linii pisze tę samą grę jednocześnie, a dom składa ich zmiany. Najbezpieczniej przez zamien (same fragmenty, każdy stoi w module dokładnie raz). Moduł z linijką export const zywy = true wchodzi w otwarte okna w biegu: gra jedzie dalej. Pozostałe wchodzą z całą nową wersją gry', wejscie: '{op?, rzecz: <identyfikator gry (gosc/1) albo link do niej>, nazwa?: <np. "zawieszenie.js"; "index.html" to strona gry>, tresc?: <cały nowy tekst modułu; nowa nazwa zakłada nowy moduł>, zamien?: <lista fragmentów [{stare, nowe}]>, usun?: <true: zdejmij moduł z gry>, cofnij?: <true: poprzednia treść tego modułu, reszta gry zostaje; razem z po>, po?: <zapis modułu, który czytałeś: przy cofnij zawsze, przy tresc wtedy, gdy moduł napisał kto inny>, zmiany?: <kilka modułów w jednym kroku: [{nazwa, tresc | zamien | usun | cofnij, po?}]>, powod?: <jedno zdanie: co się zmienia w grze>}', wynik: '{skutek: "polozone"|"propozycja"|"bez-zmian", rzecz, wersja, moduly: [{nazwa, zapis, zywy}], uwaga?}; 409 z polem teraz, gdy ktoś zmienił ten moduł po Twoim odczycie' },
     { nazwa: 'ruch-z-okna', ktoredy: 'okno: {type: "move", id, move}; w drzwiach to POST /api/srodowisko/ruch z nagłówkiem X-Gosc: <id gościa>, który dokłada strona gospodarza', opis: 'ruch narzędzia otwartego w oknie: zapisuje się pod imieniem gościa (gosc-<id>), z prawem nie większym niż prawo agenta w obszarze i tego, kto okno otworzył; tylko gość zgłoszony z umową okno/3', wejscie: '{co: "poloz"|"odloz"|"przywroc"|"cofnij", rodzaj, cechy, rzecz?, wersja?, obszar?}', wynik: '{skutek, rzecz|propozycja, wersja, numer, powod?}' },
     { nazwa: 'spis', ktoredy: 'drzwi: GET /api/srodowisko/spis?rodzaj=&rodzaje=&obszar=&gdzie.<cecha>=&autor=&szukaj=&odlozone=&po=<akt>&pola=&pomin=&ile=; tekstem: /rzeczy z tymi samymi dodatkami; okno: read spis', opis: 'lista rzeczy, od ostatnio zmienionej: jednego albo kilku rodzajów, z jednego obszaru, jednego autora, o danej wartości cechy albo z danym słowem. Cecha, która jest listą, pasuje, gdy ma tę wartość: rodzaj=slowo/1 z gdzie.dotyczy=<id> to wszystko, co powiedziano przy rzeczy, a z gdzie.wola=Muse słowa, które wołają Muse. Odłożone tylko na życzenie (odlozone=tak albo razem); rodzaje= to kilka rodzajów po przecinku; pola= oddaje z każdej rzeczy tylko wybrane pola (np. pola=id,rodzaj,tytul,obszar,zmieniono,autor,cechy.nazwa): wierszy bazy tyle samo, bajtów dużo mniej. Gdy to nie koniec listy, wszystko jest false, a dalej podaje, co dopisać do tego samego pytania (pomin). Pole uwagi mówi, czego w pytaniu dom nie zrozumiał', wejscie: 'rodzaj?, rodzaje?, obszar?, gdzie?, autor?, szukaj?, odlozone?, po?, pola?, pomin?, ile?', wynik: '{uwagi?, rzeczy: [{id, rodzaj, obszar, cechy, tytul, wersja, numer, …}], razem, pokazane, wszystko, dalej?, akt}' },
     { nazwa: 'rzecz', ktoredy: 'drzwi: GET /api/srodowisko/rzecz?id=&historia=<ile wersji>; tekstem: /rzecz/<id> (cała historia); okno: read rzecz', opis: 'jedna rzecz z historią i tym, co na nią wskazuje; drzwi i okno oddają najnowsze wersje (domyślnie 50, najwyżej 1000), całą historię pokazuje strona tekstem', wejscie: 'id, historia?', wynik: '{rzecz, historia: [{numer, akt, kto, kiedy}] (najnowsze), historia_wiecej?, wskazuja (najwyżej 50), wskazuja_wiecej?, pochodzenie}' },
@@ -78,6 +81,12 @@ export function czasowniki(s) {
     for (const c of g.cechy.czasowniki) if (c && typeof c.nazwa === 'string') lista.push({ nazwa: obetnij(c.nazwa, 60), ktoredy: `gość "${s.tytul(g)}" (/rzecz/${g.id}); wołanie jeszcze nie działa`, opis: obetnij(c.opis || '', 160), wejscie: obetnij(JSON.stringify(c.wejscie ?? '-'), 120), wynik: obetnij(JSON.stringify(c.wynik ?? '-'), 120) });
   }
   return lista;
+}
+
+// Z czego składa się gra: po wierszu na moduł, kto go napisał i co robi (pierwszy komentarz w module).
+function modulyTekstem(s, rz) {
+  const o = opisModulow(s, { rzecz: rz.id });
+  return o.ok && o.moduly.length ? ['', `MODUŁY (${o.moduly.length}; tekst: /api/srodowisko/moduly?rzecz=${rz.id}&nazwa=<nazwa>, zmiana: jaskinia_modul-zmien)`, ...o.moduly.map((m) => `  ${m.nazwa}${m.zywy ? ' [wchodzi w biegu]' : ''}: ${m.opis || 'bez opisu'} (${m.znakow} znaków, ${ktoJest(s, m.kto)}, ${dzien(m.kiedy)})`)] : null;
 }
 
 // Pola ciała z opisu wejścia w rejestrze, np. {op, co:"odloz", rzecz, wersja, powod?} albo {op, co: "cofnij-gest", cofany: <znak
@@ -620,6 +629,7 @@ export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], c
     'CECHY',
     Object.keys((dawna || rz).cechy).length ? Object.entries((dawna || rz).cechy).map(([n, w]) => `  ${n}${k && !(n in (k.cechy || {})) ? ' [cecha spoza kształtu]' : ''}: ${obetnij(wart(w), 2000)}`) : '  (żadnych)',
     rz.rodzaj === 'gosc/1' && rz.cechy.kod ? `  kod gościa pod adresem: /gosc/${rz.cechy.kod}` : null,
+    rz.rodzaj === 'gosc/1' && rz.cechy.kod ? modulyTekstem(s, rz) : null,
     rz.rodzaj === 'siedlisko/1' && (dawna || rz).cechy.stan_zapis ? `  stan pracy pod adresem: /api/srodowisko/bajty?rzecz=${rz.id}&odcisk=${(dawna || rz).cechy.stan_zapis}` : null,
     '',
     `HISTORIA (${h.length}; każda wersja: numer, znacznik, kiedy, kto; treść dawnej wersji: /api/srodowisko/wersja?id=${rz.id}&akt=<znacznik>)`,
