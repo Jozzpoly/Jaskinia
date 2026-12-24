@@ -11679,13 +11679,14 @@ function renderWhen(box, c) {
    miejsca na obrazek, na nazwę, na logo”). Of all the column counts the one that shows the most of the pictures with every game in sight wins, and each tile chooses its form for itself: the
    words beside the picture („obok”), under it („pod”) or on it („na”). The newest games take the cells that would stand empty. Only where the tiles would be too small for a hand does the
    window scroll, and then a part of the next row says that there is more. Returns what it chose (proby/reka/ksztalty-okien.cjs) */
-const KADR = 16 / 9, KAFEL_W = 118, KAFEL_H = 62;
+const KADR = 16 / 9, KAFEL_W = 128, KAFEL_H = 62;
 function formaKafla(w, hh) { // [form, how much of the tile works: the picture not cut away, the words up to what a sentence needs]
-  const r = w / hh, slowa = a => 0.5 * Math.min(a, 16000) / (w * hh);
-  if (r >= 2.35 && w >= 230) { const pw = Math.min(hh * KADR, w * 0.56); return ['obok', pw / w * (pw / hh / KADR) + slowa((w - pw) * hh)]; }
+  const r = w / hh, slowa = a => 0.35 * Math.min(a, 16000) / (w * hh), pw = Math.min(hh * KADR, w * 0.56, w - 165); // beside the picture a name needs 165 px: „Aeronautics” with its sign
+  const obok = r >= 2.35 && pw >= 90 ? pw / w * Math.min(pw / hh / KADR, 1) + slowa((w - pw) * hh) : 0, na = Math.min(r / KADR, KADR / r) - 0.5 * Math.min(0.5, 30 / hh);
+  if (obok > na) return ['obok', obok, pw];
   const pod = hh - w / KADR;
   if (w >= 200 && pod >= 66) return ['pod', 1 - pod / hh + slowa(pod * w)];
-  return ['na', Math.min(r / KADR, KADR / r) - 0.5 * Math.min(0.5, 30 / hh)];
+  return ['na', na];
 }
 function ulozKafle(el, W, Hh, g = 8) {
   const kafle = [...el.children], n = kafle.length;
@@ -11705,8 +11706,8 @@ function ulozKafle(el, W, Hh, g = 8) {
   el.classList.add('ulozone'); el.classList.toggle('przewija', !caly);
   el.style.gridTemplateColumns = `repeat(${naj.k}, minmax(0, 1fr))`; el.style.gridAutoRows = naj.hh + 'px';
   kafle.forEach((x, i) => {
-    const dwa = i < naj.wolne, w = dwa ? naj.w * 2 + g : naj.w, f = formaKafla(w, naj.hh)[0], slowa = f === 'pod' ? naj.hh - w / KADR - 14 : f === 'obok' ? naj.hh - 12 : naj.hh * 0.42;
-    x.dataset.forma = f; x.style.gridColumn = dwa ? 'span 2' : '';
+    const dwa = i < naj.wolne, w = dwa ? naj.w * 2 + g : naj.w, [f, , pw] = formaKafla(w, naj.hh), slowa = f === 'pod' ? naj.hh - w / KADR - 14 : f === 'obok' ? naj.hh - 12 : naj.hh * 0.42;
+    x.dataset.forma = f; x.style.gridColumn = dwa ? 'span 2' : ''; x.style.setProperty('--kadr-w', (pw || 0).toFixed(1) + 'px');
     const imie = f === 'na' ? 24 : x.querySelector('.pt-ver') ? 48 : 21, linie = Math.floor((slowa - imie) / 16.6); // the lines of the sentence that go in whole, under the name and over the newest version, when it has one
     x.style.setProperty('--linie', Math.max(1, Math.min(linie, 9))); x.classList.toggle('maly', f === 'na' && w < 156); x.classList.toggle('bez-zdania', linie < (f === 'na' ? 2 : 1) || (f === 'na' && w < 260));
   });

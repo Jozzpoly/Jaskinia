@@ -1690,11 +1690,13 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .kataster .fam { padding-top: 14px; } .jk .kataster .fam:first-child { padding-top: 6px; } .jk .kataster .fam-h { align-items: baseline; padding-bottom: 5px; gap: 2px 18px; }
 .jk .kataster .fam-h > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 12px; min-width: 0; } .jk .kataster .fam-h .q { margin: 0; max-width: none; } .jk .kataster .fam-h .decide { margin: 0; }
 .jk .kataster .fam-h .meta { font-size: 11.5px; } .jk .kataster .fam-h .meta br { display: none; } .jk .kataster .fam-h .meta br + span::before { content: ' · '; }
+@container win (max-width: 1080px) { .jk .kataster .fam-h .decide { display: none; } .jk .kataster .fam-h > div:first-child { flex-wrap: nowrap; } .jk .kataster .fam-h h3 { white-space: nowrap; } .jk .kataster .fam-h .q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; flex: 1 1 0; min-width: 0; overflow: hidden; } }
 @container win (max-width: 760px) {
   .jk .kataster .fam { padding-top: 10px; } .jk .kataster .fam-h { grid-template-columns: minmax(0, 1fr); }
   .jk .kataster .fam-h .meta { text-align: left; font-size: 11px; line-height: 1.35; } .jk .kataster .fam-h .decide { display: none; }
   .jk .kataster .fam-h .q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 }
+@container win (max-width: 560px) { .jk .kataster .fam-h > div:first-child { flex-wrap: wrap; } .jk .kataster .fam-h .q { flex: 1 1 100%; } }
 /* a narrow column: the counters say their numbers beside the signs, in one row; the words stand in „Życie” below and under the pointer */
 @container win (max-width: 430px) { .jk:not(.phone) .kcounts { gap: 4px; } .jk:not(.phone) .kc { padding: 2px 7px; gap: 5px; } .jk:not(.phone) .kc .life { font-size: 0; gap: 0; } }
 /* a low window and a small one give the room to the projects: the counters go, for „Życie” says the same; in a small one the three choices go too as long as nothing is picked in them, and
@@ -1746,7 +1748,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .plays.ulozone [data-forma="na"] .pt-name { color: #f1f3f9; font-size: 14px; } .jk .plays.ulozone [data-forma="na"] .pt-sense { color: #c9cfdf; } .jk .plays.ulozone [data-forma="na"] .pt-ver { display: none; }
 .jk .plays.ulozone [data-forma="na"].bez-kadru .pt-sig { padding-bottom: 26px; } .jk .plays.ulozone [data-forma="na"].bez-kadru .pt-meta { background: none; } .jk .plays.ulozone [data-forma="na"].bez-kadru .pt-name { color: var(--ink); } .jk .plays.ulozone [data-forma="na"].bez-kadru .pt-sense { color: var(--ink-2); }
 .jk .plays.ulozone .maly .pt-name { font-size: 12.5px; gap: 5px; } .jk .plays.ulozone .maly .pt-name .sig { width: 18px; height: 18px; } .jk .plays.ulozone .maly .pt-meta { padding: 20px 7px 6px; }
-.jk .plays.ulozone [data-forma="obok"] { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); } .jk .plays.ulozone [data-forma="obok"] .pt-sig { height: 100%; aspect-ratio: 16 / 9; max-width: 56cqw; }
+.jk .plays.ulozone [data-forma="obok"] { grid-template: minmax(0, 1fr) / var(--kadr-w, 45%) minmax(0, 1fr); } .jk .plays.ulozone [data-forma="obok"] .pt-sig { height: 100%; } .jk .plays.ulozone [data-forma="obok"] .pt-play::after { right: auto; left: 7px; } /* the sign of a game that opens elsewhere stands on the picture, not on the name */
 .jk .plays.ulozone [data-forma="obok"] .pt-meta { position: static; padding: 0 10px 0 11px; gap: 3px; background: none; align-content: center; } .jk .plays.ulozone [data-forma="obok"] .pt-name { color: var(--ink); font-size: 14.5px; }
 .jk .plays.ulozone [data-forma="pod"] { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); } .jk .plays.ulozone [data-forma="pod"] .pt-sig { aspect-ratio: 16 / 9; }
 .jk .plays.ulozone [data-forma="pod"] .pt-meta { position: static; padding: 9px 11px 6px; gap: 4px; background: none; align-content: start; } .jk .plays.ulozone [data-forma="pod"] .pt-name { color: var(--ink); font-size: 14.5px; }
@@ -1787,25 +1789,25 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
   .jk .karta-kadr { max-height: 38cqh; } .jk .view.repo .sense .txt { font-size: 15.5px; } .jk .view.repo .card-h .btn.hot { flex: 1 1 auto; justify-content: center; }
   .gh-dlugo { display: none; } .gh-krotko { display: inline; }
 }
-@container okno (max-width: 559.98px) and (max-height: 430px) { /* small: the picture gives half of its place to the name and to „Zagraj” */
+/* the two that follow ask for both: the window's real shape and the room the content has under its own zoom, for a card zoomed to 200% in a small window is a column again */
+@container win (min-width: 330px) { @container okno (max-width: 559.98px) and (max-height: 430px) { /* small: the picture gives half of its place to the name and to „Zagraj” */
   .jk .view.repo .card-h:has(.karta-kadr) { --zn: 30px; --im: 26px; --miejsce: 54cqw - 78px; grid-template: "sig imie kadr" auto "akt akt kadr" minmax(0, 1fr) "sub sub sub" auto "sens sens sens" auto "wer wer wer" auto / auto minmax(0, 1fr) 46%; }
   .jk .karta-kadr { max-height: none; } .jk .view.repo .card-h .sub .nr { display: none; }
 }
-@container okno (max-width: 339.98px) and (max-height: 430px) { .jk .view.repo .card-h:has(.karta-kadr) { --zn: 24px; --miejsce: 58cqw - 66px; grid-template-columns: auto minmax(0, 1fr) 42%; } }
-@container okno (min-width: 560px) and (max-height: 330px) { /* low and wide: it lies down; what the project is and „Zagraj” stand in the first look, the rest is under it */
+} @container win (min-width: 480px) { @container okno (min-width: 560px) and (max-height: 330px) { /* low and wide: it lies down; what the project is and „Zagraj” stand in the first look, the rest is under it */
   .jk .view.repo .card-h:has(.karta-kadr) { --kadr-h: max(96px, 100cqh - 16px); --zn: 32px; --im: 30px; --miejsce: 100cqw - 46cqw - 90px; padding-block: 8px 12px; gap: 5px 12px; grid-template: "kadr sig imie" auto "kadr sub sub" auto "kadr sens sens" minmax(0, 1fr) "kadr akt akt" auto "wer wer wer" auto / fit-content(46%) auto minmax(0, 1fr); }
   .jk .view.repo .card-h:not(:has(.karta-kadr)) { --zn: 34px; --im: 34px; --miejsce: 60cqw - 90px; gap: 6px 12px; grid-template: "sig imie akt" auto "sub sub sub" auto "sens sens sens" auto "wer wer wer" auto / auto minmax(0, 1fr) auto; }
   .jk .karta-kadr { width: auto; max-width: 46cqw; height: var(--kadr-h); } .jk .view.repo .card-h .acts { position: relative; z-index: 3; } /* over the strip that says there is more below */ .jk .view.repo .card-h .sub { font-size: 12px; } .jk .view.repo .card-h .sub .nr { display: none; }
   .jk .view.repo .sense .txt { font-size: 14.5px; line-height: 1.35; } .jk .view.repo .card-h:has(.karta-kadr) .sense { display: contents; } .jk .view.repo .card-h:has(.karta-kadr) .sense .line:first-child { grid-area: sens; } .jk .view.repo .card-h:has(.karta-kadr) .sense .line + .line { grid-column: 1 / -1; grid-row: 6; } .jk .view.repo .card-h:has(.karta-kadr) .sense .line:nth-child(3) { grid-row: 7; }
   .jk .view.repo .card-h:has(.karta-kadr) .sense .line:first-child .txt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .jk .view.repo .card-h:has(.karta-kadr) .sense .line:first-child :is(.lbl, .decide) { display: none; }
-}
+} }
 /* under the head: a panel alone in its row takes the whole row, findings stand in as many columns as they read in, and a hint does not break where there is room */
 .jk .grid2 > :only-child { grid-column: 1 / -1; } @container win (min-width: 1100.02px) { .jk .nowp.grid2:has(> .panel:first-child details:not([open])) { grid-template-columns: fit-content(320px) minmax(0, 1fr); } } /* a folded note takes no more than its line */ .jk .grid2 { gap: 26px; } .jk .panel .hint { max-width: 120ch; margin-bottom: 10px; } .jk .finds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); column-gap: 28px; align-items: start; }
 .jk .forest-scroll { max-height: none; }
 /* shape, the windows of one project: side by side where they go in, and in a low or a small window the picture itself instead of the sentence that explains it */
 .jk .rhythm { aspect-ratio: 600 / 122; }
 @container win (min-width: 860px) { .win:is([data-type="rytm"], [data-type="stan"]) .jk-pad { display: grid; gap: 0 28px; align-items: start; } .win[data-type="rytm"] .jk-pad { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); } .win[data-type="stan"] .jk-pad { grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); }
-  .win[data-type="rytm"] .rhythm { aspect-ratio: auto; height: clamp(90px, 100cqh - 120px, 460px); } .win[data-type="rytm"] .clock { width: clamp(150px, 40cqh, 340px); } .win[data-type="rytm"] .week { max-width: none; } }
+  .win[data-type="rytm"] .rhythm { aspect-ratio: auto; height: clamp(90px, 100cqh - 158px, 460px); } .win[data-type="rytm"] .clock { width: clamp(150px, 40cqh, 340px); } .win[data-type="rytm"] .week { max-width: none; } }
 @container okno (max-height: 330px) { .jk .panel { padding-block: 6px 4px; } .jk .panel h2 { font-size: 15px; margin-bottom: 3px; } .win:is([data-type="rytm"], [data-type="galezie"]) .panel .hint, .win[data-type="galezie"] .panel > .chips { display: none; }
   .win[data-type="rytm"] .rhythm { aspect-ratio: auto; height: max(70px, calc(100cqh - 74px)); } .win[data-type="rytm"] .clock { width: auto; height: max(90px, calc(100cqh - 78px)); } .win[data-type="rytm"] .clock-key { display: none; } }
 @container okno (max-height: 330px) and (min-width: 560px) { .win[data-type="rytm"] .jk-pad { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 0 22px; } .win[data-type="rytm"] .clockrow { grid-template-columns: auto minmax(0, 1fr); gap: 14px; justify-items: stretch; } .win[data-type="rytm"] .week { width: auto; max-width: none; } }
@@ -1819,7 +1821,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 @container okno (max-height: 430px) { .jk .knowledge .sec-h p { display: none; } .jk .knowledge .sec-h h2 { font-size: 17px; } .jk .knowledge .dated { font-size: 12px; line-height: 1.35; } }
 /* findings: the counts and the choice share one row, what moved is one line, and the list takes as many columns as it reads in */
 .jk .feed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding-block: 8px 14px; } .jk .feed > .sec-h { order: 0; flex: 0 1 auto; } .jk .feed > .feed-tools { order: 1; padding: 0; } .jk .feed > .changes { order: 2; flex: 1 1 100%; min-width: 0; } .jk .feed > .finds { order: 3; flex: 1 1 100%; min-width: 0; } .jk .feed > .feed-more { order: 4; }
-.jk .changes { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; padding: 7px 10px; } .jk .changes > * { min-width: 0; } .jk .changes .mv { max-width: 100%; box-sizing: border-box; } @container win (max-width: 430px) { .jk .changes { padding: 6px 8px; gap: 4px 6px; font-size: 12px; } .jk .changes .mv { padding: 2px 8px; } .jk .feed > .changes .mv:nth-child(n + 4), .jk .feed > .changes .ch-f { display: none; } } /* beside the findings the three that moved the most; all of them stand in „Od poprzedniego zrzutu” */ @container okno (max-height: 430px) { .jk .feed > .changes { display: none; } .jk .feed { padding-block: 5px 10px; } } .jk .find .ft, .jk .find .fd { overflow-wrap: anywhere; }
+.jk .changes { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; padding: 7px 10px; } .jk .changes > * { min-width: 0; } .jk .changes .mv { max-width: 100%; box-sizing: border-box; } @container win (max-width: 430px) { .jk .changes { padding: 6px 8px; gap: 4px 6px; font-size: 12px; } .jk .changes .mv { padding: 2px 8px; } .jk .feed > .changes .mv:nth-child(n + 3), .jk .feed > .changes .ch-f { display: none; } .jk .feed-sum { gap: 2px 10px; font-size: 12px; } .jk .feed-sum b { font-size: 14.5px; } } /* beside the findings the two that moved first; all of them stand in „Od poprzedniego zrzutu” */ @container okno (max-height: 430px) { .jk .feed > .changes { display: none; } .jk .feed { padding-block: 5px 10px; } } .jk .find .ft, .jk .find .fd { overflow-wrap: anywhere; }
 .jk .changes { margin-top: 0; }
 .jk-map { display: grid; gap: 8px; align-content: start; }
 .jk-map svg.map { width: 100%; height: auto; }
@@ -2011,7 +2013,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
   .st-kinds li { grid-template-columns: minmax(70px, 1fr) minmax(0, 1.2fr) 28px; }
 }
 @container win (max-width: 900px) { .st-tbl th.n { white-space: normal; } .st-share { width: 52px; } }
-.st-tbl td:nth-child(2) { width: 34%; max-width: 0; } .st-nm b { overflow: hidden; text-overflow: ellipsis; } .st-fam { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* a long name gives way, a number never does */
+.st-tbl td:nth-child(2) { width: 34%; max-width: 0; } .st-nm { overflow: hidden; } .st-nm b { flex: 0 0 auto; max-width: calc(100% - 30px); overflow: hidden; text-overflow: ellipsis; } .st-fam { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* a long name gives way, a number never does */
 @container win (max-width: 620px) { .st-tbl td:nth-child(2) { width: 100%; } }
 @container win (min-width: 900px) { .st-pl.flat .st-tbl .sp { width: 38%; } .st-pl.flat .st-spark.thin { width: 100%; height: 26px; } } /* a wide ranking draws the course of the days as wide as the window lets it */
 @container win (min-width: 720px) { .st-pl.flat .st-hours { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 8px 22px; align-items: end; } .st-pl.flat .st-hours > :is(.st-cap, .st-note2) { grid-column: 1 / -1; } .st-pl.flat .st-mb, .st-pl.flat .st-mb.wds { height: clamp(84px, 24cqh, 260px); } }
