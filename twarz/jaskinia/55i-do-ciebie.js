@@ -49,9 +49,23 @@ function dcWatek(watki) {
   const slowa = l.map(x => x.s).sort((x, y) => (x.utworzono < y.utworzono ? -1 : 1));
   return { k: DC_K, doCiebie: true, slowa, dotyczy: dom ? [dom] : [], skad, ost: l.filter(x => x.a).pop().s, noweId: nowe.map(x => x.s.id), doKiedy: nowe.map(x => [x.k, x.s.utworzono]), nowe: nowe.length, nazwa: { co: 'do Ciebie', nazwa: t('Do Ciebie') }, kanal: null, wszyscy: false, cicho: false, stan: null };
 }
+/* In a wide window: the matters in which somebody speaks to him, each whole and in its own talk, so that he sees what an answer answers. They go by the newest word to him or
+   his answer to it, not by what we went on saying to each other */
+function dcTematy(dc) {
+  const tematy = new Map(), out = new Map();
+  for (const s of dc.slowa) {
+    const w = dc.skad.get(s.id); if (!w) continue;
+    if (!tematy.has(w)) tematy.set(w, w.tytul ? [{ id: w.korzen, slowa: w.slowa, tytul: w.tytul }] : rzTematy(w.slowa));
+    const m = tematy.get(w).find(x => x.slowa.some(y => y.id === s.id)); if (!m) continue;
+    if (!out.has(m.id)) out.set(m.id, { ...m, w, doNiego: [] });
+    const z = out.get(m.id); z.ost = s; if (!rzAutor(s).ja) z.doNiego.push(s); // dc.slowa go in the order of time
+  }
+  return [...out.values()].filter(m => m.doNiego.length).sort((x, y) => (x.ost.utworzono < y.ost.utworzono ? -1 : 1));
+}
 const zDoCiebie = watki => { const w = miejsceJa === true ? dcWatek(watki) : null; return w ? [w, ...watki] : watki; };
 /* read here, read everywhere: each conversation up to the newest word to him in it */
 function dcPrzeczytane(w) {
+  for (const [k] of (w && w.doKiedy) || []) rzWizyta(k); // what was new keeps its mark in a wide window (55c-rozmowa.js)
   const p = rzJson(KEY_RZ_WIDZ, {}); let zm = false;
   for (const [k, kiedy] of (w && w.doKiedy) || []) if ((p[k] || '') < kiedy) { p[k] = kiedy; zm = true; }
   if (zm) { lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); czytaneWymien(); }
