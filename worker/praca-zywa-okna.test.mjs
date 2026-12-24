@@ -251,3 +251,11 @@ test('ZO24. polecenia w pracy tej przeglądarki: posłać kogoś można sto razy
   for (let i = 0; i < 100; i++) { if (i === 50) reka(a, () => a.p.zmien('wieża', (s) => { s.wieza = 5; })); reka(a, () => a.p.zmien((s) => { s.ludzie[0].cel = { x: i }; })); } await J.spokoj();
   const p = J.S.zywaTeraz(); assert.deepEqual([p.d.kroki.length, p.d.kroki[1].nazwa, stan(a).ludzie[0].cel], [2, 'wieża', { x: 99 }]); J.S.zywaCofnij(p); await J.spokoj(); assert.deepEqual([stan(a).wieza, stan(a).ludzie[0].cel], [0, { x: 99 }]); J.S.zywaCofnij(p); await J.spokoj(); assert.deepEqual([stan(a).ludzie[0].cel, a.bledy], [null, []], 'całe chodzenie cofa się naraz');
 });
+
+// Dziura znaleziona przez Fable'a 24 XII: narzędzie po jednym kliknięciu zwinęło całą historię układu okien właściciela
+test('ZO26. okno prosi o cofnięcie całego domu: najwyżej pięć razy na pięć sekund i tylko tuż po naciśnięciu, które widziała przeglądarka', async () => {
+  const kod = /function zywaCofaReka\(e\) \{\n[\s\S]*?\n\}/.exec(readFileSync(new URL('../twarz/jaskinia/52f-zywa-praca.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'))[0], slowa = [], S = { navigator: { userActivation: { isActive: true } }, jtoast: (x) => slowa.push(x), t: (x) => x, teraz: 1000 }; S.Date = { now: () => S.teraz }; vm.createContext(S); vm.runInContext(kod, S);
+  const e = {}, ile = (n) => { let k = 0; for (let i = 0; i < n; i++) k += S.zywaCofaReka(e) ? 1 : 0; return k; };
+  assert.deepEqual([ile(60), slowa.length], [5, 1]); S.teraz += 5001; assert.equal(ile(1), 1, 'ręka może cofać dalej'); assert.equal(S.zywaCofaReka({}), true, 'każde okno liczy swoje');
+  S.navigator.userActivation.isActive = false; S.teraz += 60000; assert.equal(ile(10), 0, 'nikt niczego nie nacisnął'); S.navigator = {}; assert.equal(ile(10), 5, 'przeglądarka, która tego nie mówi, zostaje przy samym liczniku');
+});
