@@ -683,7 +683,7 @@ function updateHead(id) {
   panelNRysuj(id);
   const T = typeOf(w);
   fill(rt.typeBtn, icon(T.glyph, 15), h('span', { class: 'tn', text: winTitle(id) }), icon('chev', 12, 'cv'));
-  rt.typeBtn.title = w.title ? t('{0} — pokazuje: {1}. Kliknij, żeby zmienić.', w.title, t(T.name)) : t('Zmień, co pokazuje to okno');
+  const swoja = w.title || (T.okno && T.nazwa(w)); rt.typeBtn.title = swoja ? t('{0} — pokazuje: {1}. Kliknij, żeby zmienić.', swoja, t(T.name)) : t('Zmień, co pokazuje to okno');
   const kids = [];
   if (T.follows) {
     const n = w.pin || store.sel, r = R[n];

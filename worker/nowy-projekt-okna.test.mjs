@@ -9,12 +9,12 @@ const zloz = (env, kod, co) => new Function(...Object.keys(env), kod + '\nreturn
 
 function okno() {
   const z = plik('52f-zywa-praca.js'), win = { type: 'gra', pin: 'U', st: {} }, e = { id: 'w1', url: 'https://dom.test/gosc/aa', gosc: { id: 'G', zyje: true } }, R = { U: { projekt: 'pU', gra: { id: 'G' }, swiat: { id: 'S1' } }, V: { projekt: 'pV', gra: { id: 'G' }, swiat: { id: 'S2' } } };
-  const env = { oknoStan: () => win, t: (x) => x, graOkna: (x) => 'gosc:' + x.gosc.id, R, store: { sel: 'U' }, ZYWA_KLUCZ: /^p-/, ZYWE: new Map(), zywaCzytaj: async () => null, persist() {}, zywaNarz: () => 'G',
+  const PRACE = []; const env = { miejsceJa: true, praceCzytaj: async () => PRACE, praceLista: () => PRACE, zywaCzytaOkno: () => new Set(['mapa/1']), zywaKluczDomu: async () => null, oknoStan: () => win, t: (x) => x, graOkna: (x) => 'gosc:' + x.gosc.id, R, store: { sel: 'U' }, ZYWA_KLUCZ: /^p-/, ZYWE: new Map(), zywaCzytaj: async () => null, persist() {}, zywaNarz: () => 'G',
     zywaStanZDomu: async (w) => (w.st.zywaDom ? { stan: { a: 1 }, bez: [], samo: [], gosc: 'G', dom: { id: w.st.zywaDom } } : undefined), zywaUmie: () => true, ZS: { dokument: (x) => ({ stan: x.stan, znak: () => 1 }) }, arr: (x) => x || [], zywaSciezki: () => [], zywaFormat: () => null,
     zywaPola() {}, lstr: (x) => x || '', winTitle: () => 'gra', zywaPolaczeniaNowej() {}, zywaGuziki() {}, LIVE: new Map([['w1', e]]), zywaPrzypieta: () => null, zywaSluchajDomu() {}, zywaDoPokoju: () => new Promise(() => {}), pasekAdresu: undefined,
     L: { wins: { w1: win } }, typeOf: () => ({ name: 'Gra' }), commit: (n, f) => f(), restartLive() {} };
-  const f = zloz(env, tnij(z, 'async function zywaOtworz(e, d)', '/* A second scene in one window') + tnij(z, 'function zywaWstaw(id, klucz)', '/* his own copy of a scene'), '{ zywaOtworz, zywaWstaw }');
-  return { ...f, win, e, R, swiat: async () => { const p = await f.zywaOtworz(e, {}); return (p.dom && p.dom.id) || null; } };
+  const f = zloz(env, tnij(z, 'async function zywaOtworz(e, d)', '/* A second scene in one window') + tnij(z, 'function zywaWstaw(id, klucz', '/* his own copy of a scene') + tnij(z, 'async function zywaCudza(e, d)', '/* the work of this window'), '{ zywaOtworz, zywaWstaw }');
+  return { ...f, win, e, R, PRACE, swiat: async () => { const p = await f.zywaOtworz(e, {}); return (p.dom && p.dom.id) || null; } };
 }
 
 test('NO1. okno „Gra” projektu otwiera jego wspólny świat, a „Nowa praca w tym oknie” zostaje nowa, także po odświeżeniu', async () => {
@@ -27,6 +27,12 @@ test('NO2. dwa projekty z tą samą grą mają w jednym oknie każdy swój świa
   const o = okno(); assert.equal(await o.swiat(), 'S1'); o.win.pin = 'V'; assert.equal(await o.swiat(), 'S2'); o.win.pin = 'U'; assert.equal(await o.swiat(), 'S1');
   o.R.U.swiat = { id: 'S3' }; assert.equal(await o.swiat(), 'S3', '„Zmień” wskazało inny świat');
   o.zywaWstaw('w1', null); await o.swiat(); o.R.U.swiat = { id: 'S4' }; assert.equal(await o.swiat(), null, 'praca, którą wybrał sam, zostaje jego');
+});
+
+test('NO6. narzędzie, które tylko czyta cudze sceny, otwarte samym linkiem staje na najnowszej z nich; „Nowa praca” daje pustą, a narzędzie z własnymi pracami zaczyna nową', async () => {
+  const o = okno(); o.win.type = 'g-spacer'; o.e.gosc = { id: 'SPACER' }; o.PRACE.push({ id: 'M2', gosc: 'EDYTOR', format: 'mapa/1' }, { id: 'M1', gosc: 'EDYTOR', format: 'mapa/1' }, { id: 'X', gosc: 'AUTO', format: 'auto/1' });
+  assert.equal(await o.swiat(), 'M2'); o.zywaWstaw('w1', null); assert.equal(await o.swiat(), null, 'poprosił o nową'); o.zywaWstaw('w1', null, 'M1'); assert.equal(await o.swiat(), 'M1', 'wybrana z listy');
+  const w = okno(); w.win.type = 'g-spacer'; w.PRACE.push({ id: 'M2', gosc: 'EDYTOR', format: 'mapa/1' }, { id: 'S', gosc: 'G', format: 'mapa/1' }); assert.equal(await w.swiat(), null, 'ma już własne prace, więc kliknięte zaczyna nową');
 });
 
 /* pole „Zagraj otwiera”: prawdziwy kod z okna, lista opcji z atrapy */

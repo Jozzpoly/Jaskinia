@@ -8390,7 +8390,7 @@ const EN = {
   'zmiana w jednym jest od razu w drugim': 'a change in one is at once in the other',
   'Nowa praca w tym oknie': 'A new work in this window',
   'ta zostaje na liście prac': 'this one stays on the list of works',
-  'Inne prace tego narzędzia…': 'Other works of this tool…',
+  'Jak daleko od startu skończył cały przejazd': 'How far from the start the whole ride ended', 'Otwórz tu inną pracę…': 'Open another work here…', 'z Jaskini albo z tej przeglądarki': 'from the house or from this browser', 'Tylko w tej przeglądarce': 'Only in this browser',
   'inna praca: {0}': 'another work: {0}',
   'nowa praca: {0}': 'a new work: {0}',
   'Nie udało się przeczytać listy prac: {0}': 'The list of works could not be read: {0}',
@@ -13066,7 +13066,7 @@ function updateHead(id) {
   panelNRysuj(id);
   const T = typeOf(w);
   fill(rt.typeBtn, icon(T.glyph, 15), h('span', { class: 'tn', text: winTitle(id) }), icon('chev', 12, 'cv'));
-  rt.typeBtn.title = w.title ? t('{0} — pokazuje: {1}. Kliknij, żeby zmienić.', w.title, t(T.name)) : t('Zmień, co pokazuje to okno');
+  const swoja = w.title || (T.okno && T.nazwa(w)); rt.typeBtn.title = swoja ? t('{0} — pokazuje: {1}. Kliknij, żeby zmienić.', swoja, t(T.name)) : t('Zmień, co pokazuje to okno');
   const kids = [];
   if (T.follows) {
     const n = w.pin || store.sel, r = R[n];
@@ -16777,7 +16777,7 @@ Object.assign(TYPES, {
    A work goes to the house when he says so („Zostaw w Jaskini”) or with his word; never by itself. A guest opens works and
    builds on them in his browser, and leaves nothing. Cost: one save about a dozen rows written; the list is one row per work. */
 ICONS.t_praca = 'M3 4.5 8 2l5 2.5v6L8 13l-5-2.5z M3 4.5 8 7l5-2.5 M8 7v6';
-const PRACE_SPIS = '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=200&pola=id,wersja,utworzyl,utworzono,zmienil,zmieniono,cechy.nazwa,cechy.gosc,cechy.opis,cechy.od,cechy.z,cechy.z_wersji';
+const PRACE_SPIS = '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=200&pola=id,wersja,utworzyl,utworzono,zmienil,zmieniono,cechy.nazwa,cechy.gosc,cechy.format,cechy.opis,cechy.od,cechy.z,cechy.z_wersji';
 const PRACE_SWIEZE = 60e3, PRACA_WPROST = 65536, PRACA_NAJWIECEJ = 1500000, PRACA_OBRAZ = 46000;
 const PRACE = { lista: null, t: 0, padlo: 0, wait: null, pelne: new Map(), rysuj: new Set(), robi: new Map(), portrety: new Map() };
 
@@ -16859,7 +16859,7 @@ function pracaZ(r) {
   // a signature (od) is what an agent says about itself, so it never reads as the owner or as „Ty”; names lose signs that turn writing round
   const czysto = (x, n) => lstr(typeof x === 'string' ? x.replace(/[\p{Cc}\p{Cf}]/gu, '') : '', n), od = czysto(c.od, 40);
   const udaje = /^(?:ty|you|jozz.*|w[lł]a[sś]ciciel|owner)$/i.test(od.trim()), a = rzAutor({ cechy: { od: udaje ? '' : od }, utworzyl: r.utworzyl });
-  return { id: r.id, wersja: r.wersja, nazwa: czysto(c.nazwa, 80) || t('bez nazwy'), gosc: c.gosc, opis: czysto(c.opis, 240), od: a.imie, jego: !!a.ja, z: c.z || null, kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
+  return { id: r.id, wersja: r.wersja, nazwa: czysto(c.nazwa, 80) || t('bez nazwy'), gosc: c.gosc, format: lstr(c.format, 60) || null, opis: czysto(c.opis, 240), od: a.imie, jego: !!a.ja, z: c.z || null, kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
 }
 const praceRysuj = () => { for (const f of PRACE.rysuj) { try { f(); } catch (err) { console.error(err); } } };
 /* the works of the house, without their content (that one is read when somebody opens it) */
@@ -17660,6 +17660,8 @@ function oknoOf(o) {
   const znak = typeof o.znak === 'string' ? o.znak.slice(0, 600) : '';
   return { nazwa, opis: lstr(o.opis, 160), grupa: OKNO_GRUPY.includes(o.grupa) ? o.grupa : 'misc', zaznaczony: o.zaznaczony === true, znak };
 }
+/* three windows of one tool on three works said the same in their bars (Fable's hands, 24 Dec): a window that shows a work from the house is called as that work is */
+function nazwaPracyOkna(w) { const st = (w && w.st) || {}, p = st.zywa && !st.oglad ? ZYWE.get(st.zywa) : null; return lstr((p && p.dom && p.dom.nazwa) || (st.praca && st.praca.nazwa), 60) || null; }
 function oknoTyp(id, o) {
   const key = OKNO_PREF + id;
   let glyph = 't_przyrzad';
@@ -17667,7 +17669,7 @@ function oknoTyp(id, o) {
   else if (o.znak && /^[MmLlHhVvCcSsQqTtAaZz0-9 .,-]{3,600}$/.test(o.znak)) { glyph = 'g_' + id; ICONS[glyph] = o.znak; }
   const stary = TYPES[key];
   TYPES[key] = { key, okno: id, oknoDef: o, group: o.grupa, name: o.nazwa, desc: o.opis, glyph, follows: o.zaznaczony, live: true, fill: true,
-    liveKey: () => [id], render: renderOknoRzecz, menu: oknoMenu, ctx: oknoNarzedziaCtx };
+    liveKey: () => [id], nazwa: nazwaPracyOkna, render: renderOknoRzecz, menu: oknoMenu, ctx: oknoNarzedziaCtx };
   return !stary || JSON.stringify(stary.oknoDef) !== JSON.stringify(o);
 }
 // the windows from the house known last time: their types exist before the layout is read, so nothing flashes as „unknown”
@@ -18400,6 +18402,12 @@ function zywaPola(p, tu, d, od = null) {
   if (nowe) zywaZmiana(p, nowe, { samo: true, od });
   zywaOpisz(p, tu, d.opis && typeof d.opis === 'object' ? d.opis : {}); if (p.l && p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy, p.format); // the scene keeps what this tool says of its parts, also when the tool is closed
 }
+/* A tool that only reads what another one builds (the walk over the map from the editor) has no scene of its own to begin with. Opened by its own link it stood on
+   an empty one, with no way to the island (Fable's hands, 24 Dec): it opens the newest scene of the house it can read, and „Nowa praca w tym oknie” still gives a new one */
+async function zywaCudza(e, d) {
+  const tu = zywaNarz(e), czyta = zywaCzytaOkno(e, d); if (miejsceJa !== true || !tu || !czyta.size) return null; await praceCzytaj();
+  const l = praceLista(); return l.some(p => p.gosc === tu) ? null : l.find(p => p.format && czyta.has(p.format)) || null;
+}
 /* the work of this window: from the page, from this browser, or new */
 async function zywaOtworz(e, d) {
   const w = oknoStan(e.id); if (!w) throw new Error(t('tego okna już nie ma'));
@@ -18411,6 +18419,7 @@ async function zywaOtworz(e, d) {
     const byl = (w.st.swiaty || {})[g]; if (swiat && byl && byl.id !== swiat.id && w.st.zywa === byl.klucz) { delete w.st.zywa; delete w.st.zywaDom; } // since then the project leads to another world
     if (swiat && !nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { w.st.zywaDom = swiat.id; zProjektu = { g, id: swiat.id }; }
   }
+  else { const nowa = w.st.nowaPraca; delete w.st.nowaPraca; if (!nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { const c = await zywaCudza(e, d); if (c) { w.st.zywaDom = c.id; w.st.zywa = await zywaKluczDomu(c.gosc, c.id) || undefined; } } }
   let klucz = ZYWA_KLUCZ.test(w.st.zywa || '') ? w.st.zywa : null, z = null;
   let odczyt = true; // a work this browser would not give back must never be written over by a new one
   if (klucz && !ZYWE.has(klucz)) { try { z = await zywaCzytaj(klucz); } catch (err) { odczyt = false; zywaNieOdczytana(e, err); } }
@@ -18748,12 +18757,12 @@ function zywaMenu(id) {
     ...zywaZaprosMenu(id, p),
     ...zywaInneOkna(id, p),
     { label: t('Nowa praca w tym oknie'), desc: t('ta zostaje na liście prac'), icon: 'plus', act: () => zywaWstaw(id, null) },
-    { label: t('Inne prace tego narzędzia…'), icon: 'reset', act: () => zywaLista(id) }].filter(Boolean);
+    { label: t('Otwórz tu inną pracę…'), desc: t('z Jaskini albo z tej przeglądarki'), icon: 'reset', act: () => zywaLista(id) }].filter(Boolean);
 }
-function zywaWstaw(id, klucz) {
+function zywaWstaw(id, klucz, dom = null) { // dom: the thing in the house the work is, also when this browser has never seen it
   const w = L.wins[id];
   if (!w || !LIVE.get(id)) return;
-  commit(klucz ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ if (klucz) st.zywa = klucz; else { delete st.zywa; st.nr = (st.nr || 0) + 1; if (L.wins[id].type === 'gra') st.nowaPraca = 1; /* his own, also where the project leads to a world of all */ } });
+  commit(klucz || dom ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ if (dom) st.zywaDom = dom; if (klucz) st.zywa = klucz; else if (dom) delete st.zywa; else { delete st.zywa; st.nr = (st.nr || 0) + 1; st.nowaPraca = 1; /* his own, also where the project leads to a world of all, or where the tool reads what others built */ } });
   restartLive(LIVE.get(id));
 }
 /* his own copy of a scene others are in: it starts from what stands now, with its steps, and nothing of the shared one changes */
@@ -18786,10 +18795,13 @@ async function zywaLista(id) {
   if (!p) return;
   zywaSplucz(false);
   let l = []; try { const b = await zywaOtworzBaze(); l = b ? await new Promise((ok, zle) => { const r = b.transaction('prace').objectStore('prace').index('gosc').getAll(p.gosc); r.onsuccess = () => ok(r.result); r.onerror = () => zle(r.error); }) : []; } catch (err) { jtoast(t('Nie udało się przeczytać listy prac: {0}', zywaTekst(err))); return; }
-  l = l.filter(x => x.klucz !== p.klucz && x.zapis).sort((a, b) => b.kiedy - a.kiedy).slice(0, 40);
-  if (!l.length) { jtoast(t('„{0}” nie ma tu innych prac.', typeOf(L.wins[id]).name)); return; }
+  // what lies in the house and this tool can open, whoever made it and in whatever tool; the works only this browser holds come below
+  const tu = zywaNarz(e), czyta = zywaCzytaOkno(e, {}); await praceCzytaj(); const zDomu = praceLista().filter(x => (x.gosc === tu || x.format && czyta.has(x.format)) && !(p.dom && p.dom.id === x.id)).slice(0, 14), sa = new Set(praceLista().map(x => x.id));
+  l = l.filter(x => x.klucz !== p.klucz && x.zapis && !(x.dom && sa.has(x.dom.id))).sort((a, b) => b.kiedy - a.kiedy).slice(0, 40);
+  if (!l.length && !zDomu.length) { jtoast(t('„{0}” nie ma tu innych prac.', typeOf(L.wins[id]).name)); return; }
   const glowa = document.querySelector('.win[data-id="' + CSS.escape(id) + '"] .whead') || document.querySelector('.win[data-id="' + CSS.escape(id) + '"]');
-  openMenu(glowa, l.map(x => { const k = x.zapis.kroki || [], o = k[k.length - 1]; return { label: x.nazwa || t('praca'), desc: [new Date(x.kiedy).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), tn(k.length, 'krok', 'kroki', 'kroków'), o ? o.nazwa : ''].filter(Boolean).join(' · '), act: () => zywaWstaw(id, x.klucz) }; }));
+  const otworz = async x => (miejsceJa === true ? zywaWstaw(id, await zywaKluczDomu(x.gosc, x.id), x.id) : obejrzyjPrace(x, id, x.gosc === tu ? null : tu));
+  openMenu(glowa, [...zDomu.map(x => ({ label: x.nazwa, desc: (x.jego ? (miejsceJa === true ? t('Ty') : 'Jozz') : x.od) + ' · ' + ago(Math.round(x.kiedy / 1000)), icon: 't_praca', act: () => otworz(x) })), l.length && zDomu.length ? { sep: true } : null, l.length && zDomu.length ? { head: t('Tylko w tej przeglądarce') } : null, ...l.map(x => { const k = x.zapis.kroki || [], o = k[k.length - 1]; return { label: x.nazwa || t('praca'), desc: [new Date(x.kiedy).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), tn(k.length, 'krok', 'kroki', 'kroków'), o ? o.nazwa : ''].filter(Boolean).join(' · '), act: () => zywaWstaw(id, x.klucz) }; })].filter(Boolean));
 }
 
 /* ---------- żywa praca w domu: he and the agents on one work (22 Dec 2026, Opus Code) ----------
@@ -19717,13 +19729,13 @@ function jazdaRysunek(e, st, zmien) {
   const kursor = dod('line', { x1: 0, x2: 0, y1: 0, y2: H, class: 'jz-kur', visibility: 'hidden' }), chwila = h('span', { class: 'jz-ch', hidden: true });
   const naj = pt.map(q => (jazdaNaj(q) || [])[1]), best = Math.max(...naj.filter(Number.isFinite));
   const wart = l.map((x, i) => h('span', { class: 'jz-w' + (naj[i] === best && l.length > 1 ? ' naj' : ''), text: jazdaIle(naj[i], s.j, 1), title: t('Najwięcej w całym przejeździe. Najedź na wykres, a pokaże wartość z tej chwili.') }));
-  const wiersze = l.map((x, i) => { const r = i ? jazdaRoznice(x.q, l[0].q, 2, ZYWE.get(e.zywa)) : '', k = x.p.koniec || {}; return h('li', { class: (x.stare ? 'stare' : '') + (x.b ? '' : ' moja') }, h('i', { style: 'background:' + JAZDA_BARWY[x.b] }), h('b', { text: x.nazwa }),
-    wart[i], Number.isFinite(k.odleglosc_m) ? h('span', { class: 'jz-w', text: jazdaIle(k.odleglosc_m, 'm', 1) }) : null,
+  const calosc = []; /* the metres of the whole ride: under the hand they would read as the metres of that moment (Fable, 24 Dec), so they step aside */ const wiersze = l.map((x, i) => { const r = i ? jazdaRoznice(x.q, l[0].q, 2, ZYWE.get(e.zywa)) : '', k = x.p.koniec || {}; return h('li', { class: (x.stare ? 'stare' : '') + (x.b ? '' : ' moja') }, h('i', { style: 'background:' + JAZDA_BARWY[x.b] }), h('b', { text: x.nazwa }),
+    wart[i], Number.isFinite(k.odleglosc_m) ? calosc[calosc.push(h('span', { class: 'jz-w', text: jazdaIle(k.odleglosc_m, 'm', 1), title: t('Jak daleko od startu skończył cały przejazd') })) - 1] : null,
     x.p.przechyl_max_st >= 60 ? h('span', { class: 'jz-zle', text: t('przewróciło się po {0}', jazdaIle(x.p.t_przechyl_max, 's')) }) : null, r ? h('small', { text: r, title: t('Czym różniło się od pierwszego; w nawiasie wartość stamtąd') }) : null, x.stare ? h('small', { text: t('wartości są już inne') }) : null); });
   const wybor = h('button', { class: 'jk-tb jz-ser', type: 'button', title: t('Co rysować'), 'aria-haspopup': 'menu', onclick: ev => openMenu(ev.currentTarget, serie.map(x => ({ label: x.nazwa, hint: x.j, checked: x === s, act: () => zmien(x.k) }))) }, h('span', { text: s.nazwa }), icon('chev', 11));
   // the moment under his hand: the line stands there and every row says what its car did then
-  const pole = h('div', { class: 'jz-pole' }, svg, os, chwila), pokaz = ev => { const r = svg.getBoundingClientRect(), x = Math.min(1, Math.max(0, (ev.clientX - r.left) / (r.width || 1))); kursor.setAttribute('x1', x * W); kursor.setAttribute('x2', x * W); kursor.setAttribute('visibility', 'visible'); chwila.hidden = false; chwila.textContent = jazdaIle(x * tm, 's'); chwila.style.left = Math.min(92, Math.max(8, x * 100)) + '%'; wart.forEach((el, i) => { const v = jazdaWChwili(pt[i], x * tm); el.textContent = v === null ? '–' : jazdaIle(v, s.j, 1); el.classList.add('teraz'); }); };
-  pole.addEventListener('pointermove', pokaz); pole.addEventListener('pointerdown', pokaz); pole.addEventListener('pointerleave', () => { kursor.setAttribute('visibility', 'hidden'); chwila.hidden = true; wart.forEach((el, i) => { el.textContent = jazdaIle(naj[i], s.j, 1); el.classList.remove('teraz'); }); });
+  const pole = h('div', { class: 'jz-pole' }, svg, os, chwila), pokaz = ev => { const r = svg.getBoundingClientRect(), x = Math.min(1, Math.max(0, (ev.clientX - r.left) / (r.width || 1))); kursor.setAttribute('x1', x * W); kursor.setAttribute('x2', x * W); kursor.setAttribute('visibility', 'visible'); for (const el of calosc) el.hidden = true; chwila.hidden = false; chwila.textContent = jazdaIle(x * tm, 's'); chwila.style.left = Math.min(92, Math.max(8, x * 100)) + '%'; wart.forEach((el, i) => { const v = jazdaWChwili(pt[i], x * tm); el.textContent = v === null ? '–' : jazdaIle(v, s.j, 1); el.classList.add('teraz'); }); };
+  pole.addEventListener('pointermove', pokaz); pole.addEventListener('pointerdown', pokaz); pole.addEventListener('pointerleave', () => { kursor.setAttribute('visibility', 'hidden'); chwila.hidden = true; for (const el of calosc) el.hidden = false; wart.forEach((el, i) => { el.textContent = jazdaIle(naj[i], s.j, 1); el.classList.remove('teraz'); }); });
   return h('section', { class: 'jz' }, h('header', {}, h('b', { text: t('Przejazd') }), h('span', { text: (l[0].p.program || {}).nazwa || '' }), wybor), pole, h('ol', {}, wiersze));
 }
 

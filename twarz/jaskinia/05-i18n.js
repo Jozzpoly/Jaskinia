@@ -1646,7 +1646,7 @@ const EN = {
   'zmiana w jednym jest od razu w drugim': 'a change in one is at once in the other',
   'Nowa praca w tym oknie': 'A new work in this window',
   'ta zostaje na liście prac': 'this one stays on the list of works',
-  'Inne prace tego narzędzia…': 'Other works of this tool…',
+  'Jak daleko od startu skończył cały przejazd': 'How far from the start the whole ride ended', 'Otwórz tu inną pracę…': 'Open another work here…', 'z Jaskini albo z tej przeglądarki': 'from the house or from this browser', 'Tylko w tej przeglądarce': 'Only in this browser',
   'inna praca: {0}': 'another work: {0}',
   'nowa praca: {0}': 'a new work: {0}',
   'Nie udało się przeczytać listy prac: {0}': 'The list of works could not be read: {0}',
