@@ -31,8 +31,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      # przeglądarka osobno, poza repozytorium: Jaskinia sama Playwrighta nie potrzebuje (sharp: dwie próby patrzą na barwy zrzutu)
-      - run: mkdir -p ../pw && npm install --prefix ../pw --no-audit --no-fund playwright@1.63.0 sharp@0.35.4 && ../pw/node_modules/.bin/playwright install --with-deps chromium
+      # przeglądarka osobno, poza repozytorium: Jaskinia sama Playwrighta nie potrzebuje (sharp: dwie próby patrzą na barwy zrzutu).
+      # Bez --with-deps: biblioteki do Chrome są już na tej maszynie, a pobieranie ich przez apt trwało 24 XII raz szesnaście minut wobec trzech minut samych prób
+      - run: mkdir -p ../pw && npm install --prefix ../pw --no-audit --no-fund playwright@1.63.0 sharp@0.35.4 && ../pw/node_modules/.bin/playwright install --only-shell chromium
       - run: node proby/reka/wszystkie.mjs --czesc ${{ matrix.czesc }}/6 --zrzuty "$RUNNER_TEMP/zrzuty"
       - uses: actions/upload-artifact@v4
         if: failure()
