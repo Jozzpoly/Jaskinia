@@ -32,24 +32,24 @@ const wyniki = []; const ok = (n, c, d) => { wyniki.push(c); console.log((c ? 'T
     await p.waitForTimeout(700);
     return { h, c, h2, znak };
   };
-  const kat = await winRect('Kataster');
-  const celKat = [kat[0] + kat[2] / 2, kat[1] + kat[3] / 2];
+  const kar = await winRect('Karta'); // od 24 XII Start to Przestrzeń i Karta; Kataster stoi w Przeglądzie (proby/reka/nies.cjs)
+  const celKat = [kar[0] + kar[2] / 2, kar[1] + kar[3] / 2];
 
-  // A. ciekły (domyślny): kafel planet-matter-lab nad Katastrem
+  // A. ciekły (domyślny): kafel planet-matter-lab nad Kartą
   // dane żywe z domu przychodzą kilka sekund po wejściu i potrafią przestawić mozaikę: chwyt zaczyna się dopiero, gdy kafle stoją (24 XII: A4 padała tylko na GitHubie)
   const stoja = () => p.evaluate(() => JSON.stringify(Object.values([...window.__PRZESTRZEN.values()].pop().cele()).map(r => [r.x, r.y, r.w, r.h].map(Math.round))));
   for (let i = 0, bylo = '', spokoj = 0; i < 40 && spokoj < 4; i++) { const t = await stoja(); spokoj = t === bylo ? spokoj + 1 : 0; bylo = t; await p.waitForTimeout(500); }
   const a0 = await kafel('planet-matter-lab'); ok('A0 kafel planet-matter-lab widać', !!a0, JSON.stringify(a0));
   const r1 = await nies(a0, celKat);
-  ok('A1 nad Katastrem: przy ręce podpowiedź „puść: zaznacz planet-matter-lab”', /zaznacz planet-matter-lab/.test(r1.h || ''), r1.h);
-  ok('A2 Kataster podświetlony jako cel', r1.c.includes('Kataster'), JSON.stringify(r1.c));
+  ok('A1 nad Kartą: przy ręce podpowiedź „puść: zaznacz planet-matter-lab”', /zaznacz planet-matter-lab/.test(r1.h || ''), r1.h);
+  ok('A2 Karta podświetlona jako cel', r1.c.some(x => /Karta/.test(x)), JSON.stringify(r1.c));
   ok('A2b przy ręce jedzie znak rzeczy (nie sama chmurka)', r1.znak === true, String(r1.znak));
   ok('A3 po puszczeniu wybrany projekt to planet-matter-lab', /planet-matter-lab/.test(await wybrany()), await wybrany());
   const a4 = await kafel('planet-matter-lab');
   ok('A4 kafel wrócił na swoje miejsce w Przestrzeni (±3 px)', a4 && Math.abs(a4[2] - a0[2]) <= 3 && Math.abs(a4[3] - a0[3]) <= 3, JSON.stringify([a0, a4, await p.evaluate(() => [...window.__PRZESTRZEN.values()].pop().wiesc())]));
   ok('A5 podpowiedź zgasła', (await podpowiedz()) === null);
-  const wiersz = await p.evaluate(() => { const w = [...document.querySelectorAll('section.win')].find(e => e.offsetWidth && /Kataster/.test(e.querySelector('.wtype')?.textContent || '')); const b = w.querySelector('.wbody').getBoundingClientRect(); const r = w.querySelector('[data-repo="planet-matter-lab"]'); if (!r) return null; const q = r.getBoundingClientRect(); return q.top >= b.top - 1 && q.top < b.bottom - 10; });
-  ok('A6 Kataster pokazuje wiersz planet-matter-lab (przewinięty do niego)', wiersz === true, String(wiersz));
+  const karta = await p.evaluate(() => { const w = [...document.querySelectorAll('section.win')].find(e => e.offsetWidth && /Karta/.test(e.querySelector('.wtype')?.textContent || '')); return (w.querySelector('.wbody h2, .wbody h3, .wbody h1')?.textContent || w.querySelector('.wbody').textContent).trim().slice(0, 60); });
+  ok('A6 Karta pokazuje planet-matter-lab', /planet-matter-lab/.test(karta), karta);
 
   // B. Esc w trakcie: nic się nie dzieje, podpowiedź gaśnie
   const wyb0 = await wybrany();
@@ -79,7 +79,7 @@ const wyniki = []; const ok = (n, c, d) => { wyniki.push(c); console.log((c ? 'T
   // zamknij okno gry, żeby nie zasłaniało Przestrzeni
   await p.evaluate(() => { const w = [...document.querySelectorAll('section.win')].find(e => e.offsetWidth && /Gra/.test(e.querySelector('.wtype')?.textContent || '')); w?.querySelector('[title="Zamknij okno"]')?.click(); });
   await p.waitForTimeout(600);
-  // E. stały (t = 0): przełącznik „ciekły” → „stały”, potem kafel nad Katastrem
+  // E. stały (t = 0): przełącznik „ciekły” → „stały”, potem kafel nad Kartą
   await p.locator('section.win button', { hasText: 'ciekły' }).first().click(); await p.waitForTimeout(2200);
   const stan = await p.evaluate(() => { const a = [...window.__PRZESTRZEN.values()][0]; return a.t; });
   ok('E0 Przestrzeń jest stała (t = 0)', stan === 0, String(stan));
@@ -87,7 +87,7 @@ const wyniki = []; const ok = (n, c, d) => { wyniki.push(c); console.log((c ? 'T
   const wyglad = async (xy) => p.evaluate(([x, y]) => { let e = document.elementFromPoint(x, y), out = []; while (e && e.tagName !== 'SECTION') { const s = getComputedStyle(e); out.push(s.transform + '|' + s.boxShadow); e = e.parentElement; } return out.join(' ; '); }, xy);
   const wyg0 = e0 && await wyglad(e0); if (!e0) { await p.screenshot({ path: 'stal-brak.png' }); }
   const r5 = await nies(e0, celKat);
-  ok('E1 stały: nad Katastrem podpowiedź „puść: zaznacz …Combat…”', /zaznacz Combat/.test(r5.h || ''), r5.h);
+  ok('E1 stały: nad Kartą podpowiedź „puść: zaznacz …Combat…”', /zaznacz Combat/.test(r5.h || ''), r5.h);
   ok('E2 stały: wybrany projekt to Combat Lab', /Combat/.test(await wybrany()), await wybrany());
   const e3 = await kafel('Combat Lab') || await kafel('Combat');
   await p.mouse.move(5, H - 5); await p.waitForTimeout(1500);

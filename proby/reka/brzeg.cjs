@@ -9,7 +9,7 @@ const wyniki = []; const ok = (n, w, s = '') => wyniki.push((w ? 'TAK ' : 'NIE '
   await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
   await ctx.route('**/*', r => ['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' }));
   const p = await ctx.newPage(); const bledy = []; p.on('pageerror', e => bledy.push(e.message));
-  await p.goto(BAZA + '/jaskinia/#start', { waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
+  await p.goto(BAZA + '/jaskinia/#przeglad', { waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
   const rect = n => p.evaluate(n => { const e = [...document.querySelectorAll('section.win')].find(x => x.offsetWidth > 0 && !x.hidden && getComputedStyle(x).visibility !== 'hidden' && (x.querySelector('.wtype')?.textContent || '').includes(n)); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }, n);
   const g = await p.locator('section.win:visible', { has: p.locator('.wtype', { hasText: 'Kataster' }) }).locator('header.whead').first().boundingBox();
   await p.mouse.click(g.x + g.width - 260, g.y + g.height / 2, { button: 'right' }); await p.waitForTimeout(300);

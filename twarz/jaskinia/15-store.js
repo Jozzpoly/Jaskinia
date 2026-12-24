@@ -27,21 +27,32 @@ function newWinId(taken) {
   if (taken) taken.add(id);
   return id;
 }
-function presetLayout(key) {
-  const wins = {}, taken = new Set();
-  const w = (type, z = 1) => { const id = newWinId(taken); wins[id] = { type, z, pin: null, st: {} }; return leaf(id); };
-  let tree;
-  if (key === 'przeglad') tree = row(0.6, col(0.74, w('mapa'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9)));
-  else if (key === 'granie') tree = row(0.33, col(0.58, w('zagraj'), w('spis')), col(0.6, w('gra'), row(0.5, w('stan'), w('rytm'))));
-  else if (key === 'statystyki') tree = col(0.55, row(0.7, w('wykres'), w('zegar')), row(0.58, w('ranking'), w('rok')));
-  else if (key === 'projekt') tree = row(0.5, w('karta', 0.9), col(0.56, w('galezie'), row(0.5, w('stan'), w('rytm'))));
-  else if (key === 'sciana') tree = row(0.72, w('sciana'), w('karta', 0.85));
-  // Start (Przestrzeń, 10 Dec): the layout of Przegląd with the Przestrzeń where the parcel map was, its eyes beside it
-  else if (key === 'start') tree = row(0.7, col(0.78, w('przestrzen'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9)));
-  else if (key === 'tworzenie') tree = w('warsztat'); // one desk: the shelves, or the work taken from them (52c-warsztat.js)
-  else tree = w('wybor');
+/* Today's starting layouts. Until 24 Dec three of them said one thing twice: under a game stood the repository's notes and the working hours, „Projekt” had the
+   notes in the card and once more beside it, and „Start” was „Przegląd” with another map. Now a game has its whole height, and Start is one large space with
+   the chosen project's card beside it. */
+const UKLADY = {
+  przeglad: w => row(0.6, col(0.74, w('mapa'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9))),
+  granie: w => row(0.31, col(0.62, w('zagraj'), w('spis')), w('gra')),
+  statystyki: w => col(0.55, row(0.7, w('wykres'), w('zegar')), row(0.58, w('ranking'), w('rok'))),
+  projekt: w => row(0.5, w('karta', 0.9), col(0.62, w('galezie'), w('rytm'))),
+  sciana: w => row(0.72, w('sciana'), w('karta', 0.85)),
+  start: w => row(0.74, w('przestrzen'), w('karta', 0.85)),
+  tworzenie: w => w('warsztat'), // one desk: the shelves, or the work taken from them (52c-warsztat.js)
+};
+/* how those three came before: a layout that still stands exactly so, and that nobody touched, becomes today's (odnowStartowe) */
+const DAWNE_UKLADY = {
+  granie: w => row(0.33, col(0.58, w('zagraj'), w('spis')), col(0.6, w('gra'), row(0.5, w('stan'), w('rytm')))),
+  projekt: w => row(0.5, w('karta', 0.9), col(0.56, w('galezie'), row(0.5, w('stan'), w('rytm')))),
+  start: w => row(0.7, col(0.78, w('przestrzen'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9))),
+};
+function zUkladu(budowa, nowyId) {
+  const wins = {}, tree = budowa((type, z = 1) => { const id = nowyId(); wins[id] = { type, z, pin: null, st: {} }; return leaf(id); });
   return { tree, wins, floats: [], max: null, focus: null, stats: {} };
 }
+function presetLayout(key) { const taken = new Set(); return zUkladu(UKLADY[key] || (w => w('wybor')), () => newWinId(taken)); }
+// which windows stand where, without their names; zMiara false: also without how wide they are
+const ksztaltUkladu = (L, zMiara = true) => JSON.stringify(mapLeaves(L.tree, l => ({ t: 'w', okno: (L.wins[l.id] || {}).type })), (k, v) => (k === 'r' && !zMiara ? undefined : v));
+const wzorUkladu = (budowa, zMiara) => { let i = 0; return ksztaltUkladu(zUkladu(budowa, () => 'x' + ++i), zMiara); };
 const defaultSel = () => (FRESH.find(r => r.pages && !r.tab && r.life !== 'zakończone') || FRESH.find(r => r.pages && r.life !== 'zakończone') || FRESH[0]).name; // a game that can run in the game window
 function freshStore() {
   const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {} };
@@ -223,6 +234,7 @@ function loadStore() {
     }
     lsSet('jaskinia:tworzenie:dolozone', '1');
   }
+  odnowStartowe(out);
   if (lsGet('jaskinia:start:otwieraj') === '1') { const sp = out.spaces.find(x => x.preset === 'start'); if (sp) out.cur = sp.id; }
   synced(raw, out);
   if (!st) zapamietajUrodzenie(out);
@@ -303,8 +315,20 @@ function mergeSpace(bv, ov, tv) {
 function startowy(sp) {
   if (sp.start !== 1 || !PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || sp.purpose || arr(sp.L.floats).length || sp.L.max) return false;
   if (Object.values(sp.L.wins).some(w => w.pin || w.title || arr(obj(w.st).notes).length || obj(w.st).note)) return false;
-  const widok = L => JSON.stringify(mapLeaves(L.tree, l => ({ t: 'w', okno: (L.wins[l.id] || {}).type })));
-  return widok(sp.L) === widok(presetLayout(sp.preset));
+  return [UKLADY, DAWNE_UKLADY].some(U => U[sp.preset] && ksztaltUkladu(sp.L) === wzorUkladu(U[sp.preset]));
+}
+/* An untouched layout of before becomes today's; what its windows held goes with them by their kind. The windows' names are the same on every device, so two
+   of them renewing by themselves say the same thing and not two (mergeStores). A layout with his hand in it stays, and he is asked once (nowyUklad, 50-shell.js) */
+function odnowStartowe(st) {
+  let ile = 0;
+  for (const sp of arr(st.spaces)) {
+    if (!sp || !DAWNE_UKLADY[sp.preset] || !startowy(sp) || ksztaltUkladu(sp.L) !== wzorUkladu(DAWNE_UKLADY[sp.preset])) continue;
+    const zajete = new Set(st.spaces.flatMap(x => (x === sp ? [] : [...Object.keys(x.L.wins), ...arr(x.L.closed).map(c => c.id)]))), byly = Object.entries(sp.L.wins); let i = 0;
+    const L2 = zUkladu(UKLADY[sp.preset], () => { let id; do id = 'u' + sp.preset + ++i; while (zajete.has(id)); return id; });
+    for (const [id, w] of Object.entries(L2.wins)) { const d = byly.find(([, x]) => x.type === w.type); if (!d) continue; w.st = d[1].st || {}; w.z = d[1].z ?? w.z; if (st.views && st.views[d[0]]) st.views[id] = st.views[d[0]]; }
+    sp.L = { ...sp.L, tree: L2.tree, wins: L2.wins, focus: null }; ile++;
+  }
+  return ile;
 }
 /* The first time a browser meets his state in the house (55-feedback.js, domPrzyjmij): what it holds is mostly the starting layouts, which
    the house simply replaces. Taken for his own work, they won over his real layouts and went back to the house: after a first look at

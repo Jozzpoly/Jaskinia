@@ -7,7 +7,7 @@ const wyniki = []; const ok = (n, w, s = '') => wyniki.push((w ? 'TAK ' : 'NIE '
   await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
   await ctx.route('**/*', r => ['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' }));
   const p = await ctx.newPage(); const bledy = []; p.on('pageerror', e => bledy.push(e.message));
-  await p.goto(BAZA + '/jaskinia/#start', { waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
+  await p.goto(BAZA + '/jaskinia/#przeglad', { waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
   const okna = () => p.evaluate(() => [...document.querySelectorAll('section.win')].filter(e => !e.hidden && e.offsetWidth > 0 && getComputedStyle(e).visibility !== 'hidden').map(e => { const r = e.getBoundingClientRect(); return { id: e.dataset.id, n: (e.querySelector('.wtype')?.textContent || '').trim(), r: [r.x, r.y, r.width, r.height].map(Math.round) }; }));
   const guziki = () => p.evaluate(() => document.querySelectorAll('.jk-closed').length);
   const win = n => p.locator('section.win:visible', { has: p.locator('.wtype', { hasText: n }) }).first();

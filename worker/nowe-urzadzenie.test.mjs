@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 const T = (p) => readFileSync(new URL('../twarz/jaskinia/' + p, import.meta.url), 'utf8');
 const clone = (x) => structuredClone(x);
 const PAM = new Map(), S = new Function('localStorage', 'R', 'FRESH', 'clone',
-  T('10-model.js') + '\n' + T('15-store.js') + '\nreturn { freshStore, mergeStores, pierwszyPrzodek, startowy, partsOf, zapamietajUrodzenie, cosGinie, zostaja };')(
+  T('10-model.js') + '\n' + T('15-store.js') + '\nreturn { freshStore, mergeStores, pierwszyPrzodek, startowy, partsOf, zapamietajUrodzenie, cosGinie, zostaja, odnowStartowe, zUkladu, UKLADY, DAWNE_UKLADY, ksztaltUkladu, wzorUkladu };')(
   { getItem: (k) => PAM.get(k) ?? null, setItem: (k, v) => void PAM.set(k, v), removeItem: (k) => void PAM.delete(k) }, { gra: { name: 'gra' } }, [{ name: 'gra', pages: true, life: 'żywe' }], clone);
 const swiezy = () => { const s = S.freshStore(); s.cur = 'przeglad'; return s; };
 const u = (st, id) => st.spaces.find((x) => x.id === id);
@@ -115,4 +115,22 @@ test('NU8. druga linia, 23 XII: jego treść nigdy nie ustępuje po cichu, po ż
   const stary = swiezy(); for (const sp of stary.spaces) delete sp.start;
   const d = spotkanie(bezOkna(swiezy(), 'przeglad'), stary);
   assert.deepEqual(okna(d.st, 'przeglad'), okna(stary, 'przeglad')); assert.deepEqual(d.lost.map((x) => x.k), ['przeglad']);
+});
+
+const dawny = (id) => { let i = 0; const L = S.zUkladu(S.DAWNE_UKLADY[id], () => 'd' + id + ++i); return { id, name: { granie: 'Granie', projekt: 'Projekt', start: 'Start' }[id], preset: id, purpose: '', start: 1, L }; };
+const typy = (sp) => Object.values(sp.L.wins).map((w) => w.type).sort();
+test('NU-U1. układ startowy sprzed 24 XII, którego nikt nie ruszył, staje się dzisiejszym i niesie ze sobą to, co pamiętały okna; dwa urządzenia dają to samo', () => {
+  const stan = () => { const s = swiezy(); s.spaces = [...s.spaces.filter((x) => !['granie', 'projekt'].includes(x.id)), dawny('granie'), dawny('projekt'), dawny('start')]; const gra = Object.entries(u(s, 'granie').L.wins).find(([, w]) => w.type === 'gra'); gra[1].st = { wersja: 'abc' }; s.views = { [gra[0]]: { z: 2 } }; return s; };
+  const wspolny = stan(), a = clone(wspolny), b = clone(wspolny); assert.equal(S.odnowStartowe(a), 3); S.odnowStartowe(b);
+  assert.deepEqual([typy(u(a, 'granie')), typy(u(a, 'projekt')), typy(u(a, 'start'))], [['gra', 'spis', 'zagraj'], ['galezie', 'karta', 'rytm'], ['karta', 'przestrzen']]);
+  assert.equal(JSON.stringify(a.spaces), JSON.stringify(b.spaces), 'te same nazwy okien, więc spotkanie dwóch urządzeń nie jest sporem');
+  const [id, gra] = Object.entries(u(a, 'granie').L.wins).find(([, w]) => w.type === 'gra'); assert.deepEqual([gra.st, a.views[id]], [{ wersja: 'abc' }, { z: 2 }], 'gra pamięta wersję i przybliżenie');
+  assert.equal(S.odnowStartowe(a), 0, 'drugi raz nic nie robi'); for (const x of ['granie', 'projekt', 'start']) assert.ok(S.startowy(u(a, x)), x + ' dalej ma znak startowego');
+  assert.equal(S.mergeStores(S.partsOf(wspolny), a, b).lost.length, 0);
+});
+test('NU-U2. układ z jego ręką zostaje: bez znaku, z notatką, z przypiętym oknem, z oknem luzem albo o innym kształcie', () => {
+  const ruchy = [(sp) => delete sp.start, (sp) => { sp.name = 'Mój start'; }, (sp) => { Object.values(sp.L.wins)[0].pin = 'gra'; }, (sp) => { sp.L.tree.r = 0.55; }, (sp) => { sp.L.floats.push({ id: 'z' }); sp.L.wins.z = { type: 'notatki', st: {} }; }, (sp) => { sp.purpose = 'do pracy'; }];
+  for (const f of ruchy) { const s = swiezy(), sp = dawny('start'); f(sp); s.spaces.push(sp); const przed = JSON.stringify(sp); S.odnowStartowe(s); assert.equal(JSON.stringify(u(s, 'start')), przed, f.toString()); }
+  // kształt bez miary: po tym twarz poznaje, że to dawny układ tylko trochę przesunięty, i pyta raz
+  const sp = dawny('start'); sp.L.tree.r = 0.55; assert.equal(S.ksztaltUkladu(sp.L, false), S.wzorUkladu(S.DAWNE_UKLADY.start, false)); assert.notEqual(S.ksztaltUkladu(sp.L), S.wzorUkladu(S.DAWNE_UKLADY.start));
 });
