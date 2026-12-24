@@ -36,6 +36,10 @@ function bokPrzelacz(id0, typ) {
   });
   return nid;
 }
+/* the same for a window that is still starting: its panel opens when it knows what stands in it */
+function bokGdyGotowe(id, typ, n = 0) {
+  if (!L.wins[id] || bokOkna(id) || phone) return; if (bokTwarze(id).some(x => x.typ === typ)) { bokPrzelacz(id, typ); return; } if (n < 80) setTimeout(() => bokGdyGotowe(id, typ, n + 1), 250);
+}
 function bokZamknij(id) { const f = bokOkna(id); if (f) commit(t('zamknięcie panelu przy oknie {0}', tname(id)), () => { closeWin(L, f.id); }); }
 /* off the window and on its own: it lies where it lay, and stays with the work it showed */
 function bokOdczep(id) {

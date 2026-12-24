@@ -14623,6 +14623,10 @@ function bokPrzelacz(id0, typ) {
   });
   return nid;
 }
+/* the same for a window that is still starting: its panel opens when it knows what stands in it */
+function bokGdyGotowe(id, typ, n = 0) {
+  if (!L.wins[id] || bokOkna(id) || phone) return; if (bokTwarze(id).some(x => x.typ === typ)) { bokPrzelacz(id, typ); return; } if (n < 80) setTimeout(() => bokGdyGotowe(id, typ, n + 1), 250);
+}
 function bokZamknij(id) { const f = bokOkna(id); if (f) commit(t('zamknięcie panelu przy oknie {0}', tname(id)), () => { closeWin(L, f.id); }); }
 /* off the window and on its own: it lies where it lay, and stays with the work it showed */
 function bokOdczep(id) {
@@ -17577,7 +17581,7 @@ async function zywaPorownaj(id) {
   const rdzen = p.nazwa.replace(/ [B-Z]$/, ''), sa = new Set([...ZYWE.values()].map(q => q.nazwa)), litera = [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].find(l => !sa.has(rdzen + ' ' + l)) || 'Z', nazwa = rdzen + ' ' + litera, klucz = await zywaKopia(p, nazwa); if (!klucz || !L.wins[id]) return;
   const st = zywaStOkna(w, p); delete st.zywaDom; delete st.praca; delete st.oglad; const nid = zywaObok(id, w.type, { ...st, zywa: klucz }); if (!nid) return;
   L.wins[nid].title = winTitle(id).replace(/ [B-Z]$/, '') + ' ' + litera;
-  const pod = podRekaNarz(), otw = bokOkna(id); zywaDwaObok(id, nid, 0.485); if (pod && !otw) bokPrzelacz(nid, OKNO_PREF + pod.id); else if (otw) bokPrzelacz(nid, L.wins[otw.id].type); focusWin(nid); // the sliders of the copy stand at the copy
+  const pod = podRekaNarz(), otw = bokOkna(id); zywaDwaObok(id, nid, 0.485); if (pod || otw) bokGdyGotowe(nid, otw ? L.wins[otw.id].type : OKNO_PREF + pod.id); focusWin(nid); // the sliders of the copy stand at the copy
   zywaWiaz(id, nid, t('Obok stoi „{0}” na swojej kopii. Klawisze idą do obu okien.', nazwa), t('Obok stoi „{0}” na swojej kopii. To narzędzie nie umie dzielić klawiszy, więc każde okno prowadzisz osobno.', nazwa));
 }
 async function zywaLista(id) {
