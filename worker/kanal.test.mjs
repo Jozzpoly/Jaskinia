@@ -390,3 +390,71 @@ test('KN10. cofnięcie zmiany nazwy/przypięcia oraz odłożenie i przywrócenie
   assert.equal(zPowrotem.kanaly[0].id, k1.rzecz);
   assert.equal(zPowrotem.kanaly[0].ile_slow, 1, 'po przywróceniu słowa kanału są nienaruszone');
 });
+
+test('KN11. statystykiKanalow wykonuje jedno zbiorcze zapytanie SQL (bez pętli N+1) i nie dubluje słów przy powtórzonym dotyczy', async () => {
+  const s = await swiat();
+  const kanaly = [];
+  const ostatnie = new Map();
+  for (let i = 0; i < 25; i++) {
+    const k = (await ruchOk(s, 'jozz', {
+      op: `kn11-k-${String(i).padStart(3, '0')}`,
+      co: 'poloz',
+      rodzaj: 'kanal/1',
+      cechy: { nazwa: `K-${String(i).padStart(2, '0')}`, kategoria: 'Batch' },
+    })).rzecz;
+    kanaly.push(k);
+    await ruchOk(s, 'agent-a', {
+      op: `kn11-s1-${String(i).padStart(3, '0')}`,
+      co: 'poloz',
+      rodzaj: 'slowo/1',
+      cechy: { tresc: `Pierwsze w K-${i}`, dotyczy: [k, k] },
+    });
+    const sl2 = (await ruchOk(s, 'agent-b', {
+      op: `kn11-s2-${String(i).padStart(3, '0')}`,
+      co: 'poloz',
+      rodzaj: 'slowo/1',
+      cechy: { tresc: `Najnowsze w K-${i}`, dotyczy: [k] },
+    })).rzecz;
+    ostatnie.set(k, sl2);
+    // reakcja nie wlicza się ani do ile_slow, ani do ostatnie
+    await ruchOk(s, 'jozz', {
+      op: `kn11-rk-${String(i).padStart(3, '0')}`,
+      co: 'poloz',
+      rodzaj: 'slowo/1',
+      cechy: { tresc: '🔥', dotyczy: [k], odpowiada_na: sl2, reakcja: true },
+    });
+  }
+
+  // rozgrzej pamięć widoczności jednym wywołaniem, potem porównaj 5 vs 25 kanałów
+  s.statystykiKanalow(kanaly.slice(0, 1), { dla: 'agent-a' });
+  let wszystkieZapytania = 0;
+  let zapytaniaOdniesien = 0;
+  const orgQ = s.q.bind(s);
+  s.q = (sql, ...args) => {
+    wszystkieZapytania++;
+    if (String(sql).includes('FROM odniesienia')) zapytaniaOdniesien++;
+    return orgQ(sql, ...args);
+  };
+  const st5 = s.statystykiKanalow(kanaly.slice(0, 5), { dla: 'agent-a' });
+  const dla5 = wszystkieZapytania;
+  wszystkieZapytania = 0;
+  zapytaniaOdniesien = 0;
+  const st = s.statystykiKanalow(kanaly, { dla: 'agent-a' });
+  const dla25 = wszystkieZapytania;
+  const odn25 = zapytaniaOdniesien;
+  wszystkieZapytania = 0;
+  const stBezDla = s.statystykiKanalow(kanaly);
+  const bezDla = wszystkieZapytania;
+  s.q = orgQ;
+
+  assert.equal(odn25, 1, 'dla 25 kanałów (<=200) idzie dokładnie jedno zbiorcze zapytanie do tabeli odniesienia');
+  assert.equal(dla5, 1, 'po rozgrzaniu pamięci widoczności 5 kanałów to dokładnie 1 zapytanie SQL');
+  assert.equal(dla25, 1, 'dla 25 kanałów nadal dokładnie 1 zapytanie SQL (zero N+1)');
+  assert.equal(bezDla, 1, 'bez filtra widoczności całe statystykiKanalow to dokładnie 1 zapytanie SQL');
+  assert.equal(st5[kanaly[0]].ile_slow, 2);
+  for (const k of kanaly) {
+    assert.equal(st[k].ile_slow, 2, 'dokładnie 2 słowa bez podwójnego liczenia duplikatu dotyczy ani reakcji');
+    assert.equal(st[k].ostatnie.id, ostatnie.get(k), 'ostatnie wskazuje najnowsze nie-reakcyjne słowo');
+    assert.equal(stBezDla[k].ile_slow, 2);
+  }
+});

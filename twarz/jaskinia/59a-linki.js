@@ -187,7 +187,12 @@ const RZECZ_OTWIERA = {
   async slowo(r) {
     const id = openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 });
     rzPokazSlowo(r.id); await rzCzytaj(true);
-    return RZ.slowa.has(r.id) ? (rzRysuj(), id) : null; // put away, or older than the talk holds
+    if (!RZ.slowa.has(r.id) && r && !r.odlozone && r.cechy && typeof r.cechy.tresc === 'string') {
+      RZ.slowa.set(r.id, r);
+      if (RZ.doczytane) RZ.doczytane.set(r.id, r);
+      rzPokazSlowo(r.id);
+    }
+    return RZ.slowa.has(r.id) ? (rzRysuj(), id) : null; // put away, or unreadable
   },
   async kanal(r) {
     if (r.odlozone) return null;

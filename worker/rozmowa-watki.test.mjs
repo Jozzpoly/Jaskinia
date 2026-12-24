@@ -53,19 +53,44 @@ test('odpowiedź trafia do wątku niezależnie od kolejności czasu; pętla i ro
 });
 test('zmiana w domu w trakcie czytania nie ginie: po tym czytaniu idzie jeszcze jedno, i tylko jedno', async () => {
   const kod = plik.slice(plik.indexOf('function rzCzytaj'), plik.indexOf('/* who is who'));
-  let wolan = 0; const czeka = [];
-  const RZ = { slowa: new Map(), akt: 0, t: 0, wait: null, rysuj: new Set() };
-  const rzGet = () => { wolan++; return new Promise((r) => czeka.push(r)); };
-  const rzCzytaj = new Function('RZ', 'rzGet', 'hasMiejsce', 'RZ_SPIS', 'RZ_CO_ILE', 't', 'rzRysuj', kod + '\nreturn rzCzytaj;')(RZ, rzGet, () => true, '/x', 1000, (s) => s, () => {});
+  let wolan = 0; const czeka = []; const urle = []; let rysowan = 0;
+  const RZ = { slowa: new Map(), doczytane: new Map(), akt: 0, t: 0, wait: null, rysuj: new Set() };
+  const rzGet = (u) => { wolan++; urle.push(u); return new Promise((r) => czeka.push(r)); };
+  const rzCzytaj = new Function('RZ', 'rzGet', 'hasMiejsce', 'RZ_SPIS', 'RZ_CO_ILE', 't', 'rzRysuj', kod + '\nreturn rzCzytaj;')(RZ, rzGet, () => true, '/api/srodowisko/spis?rodzaj=slowo/1&ile=1000', 1000, (s) => s, () => { rysowan++; });
   rzCzytaj(true);
   rzCzytaj(5500); rzCzytaj(5500); // dwa akty w trakcie
   assert.equal(wolan, 1);
-  czeka.shift()({ status: 200, d: { rzeczy: [], akt: 1 } });
+  assert.equal(urle[0], '/api/srodowisko/spis?rodzaj=slowo/1&ile=1000', 'pierwsze czytanie ciągnie pełny spis');
+  czeka.shift()({ status: 200, d: { rzeczy: [slowo('s1', ['dom'])], akt: 10, wszystko: true } });
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(wolan, 2, 'po czytaniu z aktem w trakcie idzie drugie');
-  czeka.shift()({ status: 200, d: { rzeczy: [], akt: 2 } });
+  assert.equal(rysowan, 1);
+  assert.equal(urle[1], '/api/srodowisko/spis?rodzaj=slowo/1&ile=200&odlozone=razem&po=10', 'kolejne czytanie używa delty po=<akt> z odlozone=razem');
+  // pusta delta (akt bez zmian w słowach) NIE wywołuje zbędnego rzRysuj()
+  czeka.shift()({ status: 200, d: { rzeczy: [], akt: 12, wszystko: true } });
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(wolan, 2, 'bez nowego aktu nie ma trzeciego');
+  assert.equal(rysowan, 1, 'pusta delta nie przebudowuje okna Rozmowy');
+  assert.equal(RZ.akt, 12);
+
+  // kolejna delta dokłada nowe słowo i zdejmuje odłożone
+  rzCzytaj(true);
+  assert.equal(urle[2], '/api/srodowisko/spis?rodzaj=slowo/1&ile=200&odlozone=razem&po=12');
+  czeka.shift()({ status: 200, d: { rzeczy: [{ ...slowo('s1', ['dom']), odlozone: true }, slowo('s2', ['dom'])], akt: 15, wszystko: true } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(rysowan, 2, 'zmienione/odłożone słowa wywołują przerysowanie');
+  assert.equal(RZ.slowa.has('s1'), false, 'odłożone słowo znika z mapy');
+  assert.equal(RZ.slowa.has('s2'), true, 'nowe słowo trafia do mapy');
+
+  // przepełniona delta (wszystko: false) automatycznie wraca do pełnego odczytu
+  rzCzytaj(true);
+  czeka.shift()({ status: 200, d: { rzeczy: [slowo('s3', ['dom'])], akt: 300, wszystko: false } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(wolan, 5, 'wszystko: false wymusza pełne odświeżenie');
+  assert.equal(urle[4], '/api/srodowisko/spis?rodzaj=slowo/1&ile=1000');
+  czeka.shift()({ status: 200, d: { rzeczy: [slowo('s2', ['dom']), slowo('s3', ['dom'])], akt: 300, wszystko: true } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(RZ.slowa.size, 2);
 });
 test('słowo położone przy innym słowie (dotyczy[0]) bez odpowiada_na jest odpowiedzią na nie, nie osobną rozmową', () => {
   const w = rzZloz([slowo('a', ['dom']), slowo('b', ['a'])], 'dom', []);
@@ -116,7 +141,7 @@ test('skok do konkretnego słowa (blysk) odkleja od dołu, a przełączenie wąt
 
 const odK = plik.indexOf('/* <rozmowa-kanaly>'), doK2 = plik.indexOf('/* </rozmowa-kanaly> */');
 assert.ok(odK > 0 && doK2 > odK, 'znaczniki <rozmowa-kanaly> stoją w pliku');
-const { rzGrupujKanaly, rzMaStarsze } = new Function(plik.slice(odK, doK2) + '\nreturn { rzGrupujKanaly, rzMaStarsze };')();
+const { rzGrupujKanaly, rzWatkiKanalu, rzMaStarsze } = new Function(plik.slice(odK, doK2) + '\nreturn { rzGrupujKanaly, rzWatkiKanalu, rzMaStarsze };')();
 
 test('kanały (kanal/1) grupują się po kategoriach: bez kategorii najpierw, potem kategorie alfabetycznie, w środku po kolejności i nazwie', () => {
   const watki = [
@@ -140,4 +165,18 @@ test('guzik „Załaduj starsze słowa” znika, gdy wszystkie słowa kanału s�
   assert.equal(rzMaStarsze({ strSt: str, ileKanalu: 70, mamy: 50 }), true, 'gdy brakuje 20 starszych słów, guzik jest widoczny');
   assert.equal(rzMaStarsze({ strSt: { wiecej: false, starszeOd: null }, ileKanalu: 70, mamy: 50 }), false, 'gdy serwer mówi wiecej: false, guzik znika');
   assert.equal(rzMaStarsze({ strSt: str, ileKanalu: null, mamy: 50 }), true, 'bez znanej liczby całkowitej polegamy na strSt.wiecej');
+});
+
+test('wątki założone w kanale (rodzicKanal) układają się pod tym kanałem od najnowszego i nie łapią obcych wątków', () => {
+  const k1 = { id: 'k1', nazwa: 'Światy' };
+  const k2 = { id: 'k2', nazwa: 'Dom' };
+  const watki = [
+    { k: 'k1', kanal: k1, ost: { utworzono: '2026-12-24T10:00:00Z' } },
+    { k: 'w:1', kanal: null, rodzicKanal: k1, ost: { utworzono: '2026-12-24T11:00:00Z' } },
+    { k: 'w:2', kanal: null, rodzicKanal: k1, ost: { utworzono: '2026-12-24T12:30:00Z' } },
+    { k: 'w:3', kanal: null, rodzicKanal: k2, ost: { utworzono: '2026-12-24T13:00:00Z' } },
+    { k: 'w:4', kanal: null, rodzicKanal: null, ost: { utworzono: '2026-12-24T14:00:00Z' } },
+  ];
+  assert.deepEqual(rzWatkiKanalu(watki, 'k1').map((x) => x.k), ['w:2', 'w:1']);
+  assert.deepEqual(rzWatkiKanalu(watki, 'k2').map((x) => x.k), ['w:3']);
 });

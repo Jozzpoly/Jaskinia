@@ -917,7 +917,8 @@ export class Srodowisko {
   }
 
   // Liczba słów (bez reakcji i bez odłożonych) oraz najnowsze słowo dla listy kanałów/rzeczy, oczami czytającego.
-  // Porcjowane po 200 id (sufit 1000), więc >199 kanałów nie gubi ani ogona listy, ani rozmowy „Wszyscy”.
+  // Jedno zbiorcze zapytanie SQL (funkcje okna) na porcję 200 id zamiast pętli N+1; sufit 1000 id, więc >199 kanałów
+  // nie gubi ani ogona listy, ani rozmowy „Wszyscy”.
   statystykiKanalow(ids, { dla = undefined } = {}) {
     const lista = [...new Set((Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string' && ID.test(x)))].slice(0, 1000);
     const wynik = Object.fromEntries(lista.map((id) => [id, { ile_slow: 0, ostatnie: null }]));
@@ -927,29 +928,40 @@ export class Srodowisko {
     for (let i = 0; i < lista.length; i += 200) {
       const porcja = lista.slice(i, i + 200);
       for (const w of this.q(
-        `SELECT o.cel AS cel, COUNT(DISTINCT r.id) AS ile FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cecha = 'dotyczy' AND o.cel IN (SELECT value FROM json_each(?)) AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) != 1${filtr} GROUP BY o.cel`,
+        `WITH dopas AS (
+           SELECT DISTINCT o.cel AS _cel, r.*, z.tresc
+           FROM odniesienia o
+           JOIN rzeczy r ON r.id = o.od
+           JOIN zapisy z ON z.id = r.zapis
+           WHERE o.cecha = 'dotyczy'
+             AND o.cel IN (SELECT value FROM json_each(?))
+             AND r.rodzaj = 'slowo/1'
+             AND r.odlozone = 0
+             AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) != 1${filtr}
+         ),
+         ponumerowane AS (
+           SELECT *,
+             COUNT(*) OVER (PARTITION BY _cel) AS _ile,
+             ROW_NUMBER() OVER (PARTITION BY _cel ORDER BY utworzono DESC, id DESC) AS _rn
+           FROM dopas
+         )
+         SELECT * FROM ponumerowane WHERE _rn = 1`,
         JSON.stringify(porcja), ...par,
       )) {
-        if (wynik[w.cel]) wynik[w.cel].ile_slow = Number(w.ile) || 0;
+        const cel = w._cel;
+        if (!wynik[cel]) continue;
+        wynik[cel].ile_slow = Number(w._ile) || 0;
+        const rz = this._zWiersza(w);
+        const t = String(rz.cechy.tresc || '').replace(/\s+/g, ' ').trim();
+        wynik[cel].ostatnie = {
+          id: rz.id,
+          akt: rz.wersja,
+          utworzyl: rz.utworzyl,
+          ...(typeof rz.cechy.od === 'string' && rz.cechy.od ? { od: rz.cechy.od } : {}),
+          utworzono: rz.utworzono,
+          tresc: t.length > 160 ? t.slice(0, 159) + '…' : t,
+        };
       }
-    }
-    for (const id of lista) {
-      if (!wynik[id].ile_slow) continue;
-      const ost = this.q(
-        `SELECT r.*, z.tresc FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cel = ? AND o.cecha = 'dotyczy' AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) != 1${filtr} ORDER BY r.utworzono DESC, r.id DESC LIMIT 1`,
-        id, ...par,
-      )[0];
-      if (!ost) continue;
-      const rz = this._zWiersza(ost);
-      const t = String(rz.cechy.tresc || '').replace(/\s+/g, ' ').trim();
-      wynik[id].ostatnie = {
-        id: rz.id,
-        akt: rz.wersja,
-        utworzyl: rz.utworzyl,
-        ...(typeof rz.cechy.od === 'string' && rz.cechy.od ? { od: rz.cechy.od } : {}),
-        utworzono: rz.utworzono,
-        tresc: t.length > 160 ? t.slice(0, 159) + '…' : t,
-      };
     }
     return wynik;
   }
