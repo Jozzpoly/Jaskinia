@@ -1,30 +1,54 @@
 /* ---------- what agents say to him (24 Dec 2026; Fable's list before the recordings, points 2 and 3) ----------
    An agent answered and he did not see it while the window „Rozmowa” was closed (a helper waited 80 s), and the conversation had no
    button in any layout. So the bar carries it: always there for the owner, with a number when somebody speaks to him, and a bubble
-   when the word comes. „To him” is the house's own rule for an agent's inbox turned round: an answer to his word, a word that calls
-   Jozz, or one in a conversation he takes part in that calls nobody else. Agents talking to each other give no number.
+   when the word comes. Agents talking to each other give no number (slowaDoCiebie).
    It reads the house when the live channel says something changed, at most once in 20 s, and otherwise every two minutes; an open
    window „Rozmowa” reads by itself (55c-rozmowa.js), and what it brings counts here too. */
 const DC = { btn: null, znane: null, widz: '', t: 0, lista: [], dymek: null };
 const DC_DOBA = 864e5, DC_AKT = 20000, DC_CICHO = 120000;
-/* the words to him that he has not read: newest last. A conversation never opened in this browser counts one day back, not from the beginning */
-function doCiebie() {
+/* the words to him, newest last; `nowe`: he has not read it. A conversation never opened in this browser counts one day back, not from the beginning.
+   Until 24 Dec every word without a call, in any talk he had once spoken in, counted as said to him: 26 of 43 on that day, and they were agents answering
+   agents. Now a word is to him when it calls him; when it calls nobody and answers his; and when it stands on its own at a thing he has spoken about */
+function slowaDoCiebie(watki) {
   if (!RZ.ucz || !RZ.t) return [];
   const przeczytane = rzJson(KEY_RZ_WIDZ, {}), doba = new Date(Date.now() - DC_DOBA).toISOString(), moje = new Set(), out = [];
   for (const s of RZ.slowa.values()) if (rzAutor(s).ja) moje.add(s.id);
-  for (const w of rzWatki()) {
-    if (w.cicho) continue;
-    let mowil = false;
-    const od = przeczytane[w.k] || doba;
+  for (const w of watki || rzWatki()) {
+    let mowil = false; const od = przeczytane[w.k] || doba;
     for (const s of w.slowa) {
-      const a = rzAutor(s);
+      const a = rzAutor(s), wola = arr(s.cechy.wola), na = s.cechy.odpowiada_na;
       if (a.ja) { mowil = true; continue; }
-      const wola = arr(s.cechy.wola).map(x => String(x).toLowerCase());
-      if (s.utworzono > od && (moje.has(s.cechy.odpowiada_na) || wola.includes('jozz') || (mowil && !wola.length))) out.push({ s, a, k: w.k });
+      if (wola.length ? wola.some(wlCzyWlasciciel) : moje.has(na) || (mowil && !na && !w.wszyscy)) out.push({ s, a, w, k: w.k, nowe: !w.cicho && s.utworzono > od });
     }
   }
   return out.sort((x, y) => (x.s.utworzono < y.s.utworzono ? -1 : 1));
 }
+const doCiebie = () => slowaDoCiebie().filter(x => x.nowe);
+/* „Do Ciebie”, the first row of the conversations (24 Dec 2026). He had 37 new words and had to pick his own out of our talk about tests and numbers. It is not a
+   conversation of the house but a view of all of them: the words to him, his own answers under them, each with the way to where it was said. An answer goes there;
+   a word that answers nothing goes to everybody */
+const DC_K = 'do-ciebie', DC_ILE = 80;
+function dcWatek(watki) {
+  const l = slowaDoCiebie(watki).slice(-DC_ILE), nowe = l.filter(x => x.nowe), skad = new Map(l.map(x => [x.s.id, x.w])), dom = rzWszyscyId();
+  if (!l.length) return null;
+  for (const s of RZ.slowa.values()) if (rzAutor(s).ja && skad.has(s.cechy.odpowiada_na) && !skad.has(s.id)) { l.push({ s }); skad.set(s.id, skad.get(s.cechy.odpowiada_na)); }
+  const slowa = l.map(x => x.s).sort((x, y) => (x.utworzono < y.utworzono ? -1 : 1));
+  return { k: DC_K, doCiebie: true, slowa, dotyczy: dom ? [dom] : [], skad, ost: l.filter(x => x.a).pop().s, noweId: nowe.map(x => x.s.id), doKiedy: nowe.map(x => [x.k, x.s.utworzono]), nowe: nowe.length, nazwa: { co: 'do Ciebie', nazwa: t('Do Ciebie') }, kanal: null, wszyscy: false, cicho: false, stan: null };
+}
+const zDoCiebie = watki => { const w = miejsceJa === true ? dcWatek(watki) : null; return w ? [w, ...watki] : watki; };
+/* read here, read everywhere: each conversation up to the newest word to him in it */
+function dcPrzeczytane(w) {
+  const p = rzJson(KEY_RZ_WIDZ, {}); let zm = false;
+  for (const [k, kiedy] of (w && w.doKiedy) || []) if ((p[k] || '') < kiedy) { p[k] = kiedy; zm = true; }
+  if (zm) lsSet(KEY_RZ_WIDZ, JSON.stringify(p));
+}
+/* what was new when he came keeps its mark while he stays, until something newer comes */
+function dcOdNowych(stan, w) {
+  if (!w || !w.doCiebie) { stan.dcNowe = null; return null; }
+  if (w.noweId.length && !(stan.dcNowe || []).some(id => w.noweId.includes(id))) stan.dcNowe = w.noweId;
+  return (stan.dcNowe || [])[0] || null;
+}
+function dcOtworz() { RZ.otworz = DC_K; openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); rzRysuj(); }
 const dcRozmowaOtwarta = () => allIds().some(id => L.wins[id].type === 'rozmowa' && RT.get(id)?.el?.offsetWidth);
 function dcPokaz() {
   if (!DC.btn) return;
@@ -45,12 +69,12 @@ function dcPokaz() {
   lsSet(KEY_ROZ, JSON.stringify([...new Set([...widziane(), ...nowe.map(x => x.s.id)])].slice(-500))); // so that the same answer is not said twice (askRozmowa, 55-feedback.js)
   if (dcRozmowaOtwarta()) return;
   const x = nowe[nowe.length - 1];
-  jtoast(nowe.length === 1 ? t('{0} do Ciebie: {1}', x.a.imie, noteTitle(x.s.cechy.tresc)) : t('Nowe słowa do Ciebie: {0}. Ostatnie od {1}: {2}', nowe.length, x.a.imie, noteTitle(x.s.cechy.tresc)), { label: t('Pokaż'), act: () => pokazRozmowe(x.s.id) }, 12000);
+  jtoast(nowe.length === 1 ? t('{0} do Ciebie: {1}', x.a.imie, noteTitle(x.s.cechy.tresc)) : t('Nowe słowa do Ciebie: {0}. Ostatnie od {1}: {2}', nowe.length, x.a.imie, noteTitle(x.s.cechy.tresc)), { label: t('Pokaż'), act: dcOtworz }, 12000);
   DC.dymek = toastBox.lastElementChild;
 }
 /* the button in the bar (50-shell.js puts it before „Czeka na Ciebie”) */
 function rozmowaGuzik() {
-  DC.btn = h('button', { class: 'jk-rz-b', type: 'button', hidden: true, onclick: () => { DC.dymek?.remove(); const x = DC.lista[DC.lista.length - 1]; if (x) pokazRozmowe(x.s.id); else openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); } }, icon('t_rozmowa', 15), h('span', { class: 'cz-ile' }));
+  DC.btn = h('button', { class: 'jk-rz-b', type: 'button', hidden: true, onclick: () => { DC.dymek?.remove(); if (DC.lista.length) dcOtworz(); else openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); } }, icon('t_rozmowa', 15), h('span', { class: 'cz-ile' }));
   return DC.btn;
 }
 /* boot (50-shell.js) calls this once the door said whose browser it is */

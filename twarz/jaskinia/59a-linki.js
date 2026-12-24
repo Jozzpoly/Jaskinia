@@ -141,8 +141,8 @@ function oknaPoLinku(przed, skad = null, tylko = null) {
   for (const id of ida) closeWin(L, id);
   if (ida.length) afterChange(); else persist();
 }
-/* something of his that only this browser holds: steps in a work the house does not have, or changes to one he only looked at */
-function maSwoje(id) { const e = LIVE.get(id), p = e && e.zywa ? ZYWE.get(e.zywa) : null; return !!(e && e.pracaZmieniona) || !!(p && !p.dom && p.d.kroki.length); }
+/* something of his that only this browser holds: steps in a work the house does not have, changes to one he only looked at, or the rides he has recorded (52l) */
+function maSwoje(id) { const e = LIVE.get(id), p = e && e.zywa ? ZYWE.get(e.zywa) : null; return !!(e && (e.pracaZmieniona || arr(e.przebiegi).length)) || !!(p && !p.dom && p.d.kroki.length); }
 oknaSwoje = () => { let byly = false; if (L) for (const id of allIds()) if (oknoZLinku(L, id) && maSwoje(id)) { delete L.wins[id].link; byly = true; } return byly; };
 async function rzeczZAdresu(ogon, skad = L.focus) { // asked for in a window, the thing never takes that window's place
   const a = ADR.czytajOgon(ogon);
