@@ -55,7 +55,7 @@ const wyniki = []; const ok = (n, w, s = '') => wyniki.push((w ? 'TAK ' : 'NIE '
   // 3. Fable: the word to the agents opens with the passage and the address, caret under it
   await p.locator('.jk-menu.zazn .mi', { hasText: 'Fable' }).first().click(); await p.waitForTimeout(400);
   const s3 = await p.evaluate(() => { const i = document.querySelector('.jk-uwaga textarea.jk-in'); const ru = document.querySelector('.jk-uwaga')?.getBoundingClientRect(); window.__ru = ru && [ru.x, ru.y, ru.width, ru.height]; return i ? { v: i.value, kur: i.selectionStart, dl: i.value.length, fokus: document.activeElement === i, guzik: !!document.querySelector('.jk-zazn'), menu: !!document.querySelector('.jk-menu.zazn'), tytul: document.querySelector('.jk-uwaga h3')?.textContent } : null; });
-  ok('3a otwiera się okno „Słowo do agentów”', !!s3 && s3.tytul === 'Słowo do agentów', JSON.stringify(s3).slice(0, 200));
+  ok('3a otwiera się okno „Powiedz agentom”', !!s3 && s3.tytul === 'Powiedz agentom', JSON.stringify(s3).slice(0, 200));
   ok('3b w polu: „Do Fable: „<zaznaczony fragment>”” i nowy wiersz', !!s3 && s3.v.startsWith('@Fable „') && s3.v.includes(s1.sel.slice(0, 20)) && s3.v.endsWith('”\n'), s3 && JSON.stringify(s3.v));
   const ru = await p.evaluate(() => window.__ru);
   ok('3f okno pisania nie zasłania zaznaczonego fragmentu', !!ru && (ru[1] >= s1.rs[1] + s1.rs[3] - 1 || ru[1] + ru[3] <= s1.rs[1] + 1 || ru[0] >= s1.rs[0] + s1.rs[2] || ru[0] + ru[2] <= s1.rs[0]), JSON.stringify({ okno: ru, zazn: s1.rs }));

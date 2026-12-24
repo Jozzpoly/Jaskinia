@@ -42,5 +42,5 @@ async function rysuj() {
   $('#l').replaceChildren(...w);
 }
 function odswiez() { if (robi) return; clearTimeout(czeka); czeka = setTimeout(() => rysuj().catch(() => {}), 60); }
-(async () => { p = await jk.praca('pod-reka'); p.na((s, i) => { const n = p.klucz + p.krokow + '/' + p.cofnietych; if (n === ile && (i.samo || i.kto === 'samo' || i.kto === 'połączenie')) return; ile = n; odswiez(); }); setInterval(odswiez, 60000); })();
+(async () => { p = await jk.praca('pod-reka'); p.na((s, i) => { const n = p.klucz + p.krokow + '/' + p.cofnietych; if (n === ile && (i.samo || i.kto === 'samo' || i.kto === 'połączenie')) return; ile = n; odswiez(); }); odswiez(); setInterval(odswiez, 60000); })();
 </script></body></html>

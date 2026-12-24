@@ -30,11 +30,18 @@ html[style*="--jk-lewo"] .preview-panel{container-type:inline-size}
 .history-row{display:flex;justify-content:flex-end;gap:6px;margin:0 0 9px}.history-row .button{min-height:32px;padding:6px 11px;font-size:11px}
 .frame-list .frame-row{padding-right:9px}.frame-row.off>:not(.frame-tools){opacity:.38}.frame-row.off .frame-name{text-decoration:line-through}.back-button{width:auto;min-width:83px;padding:0 8px}
 @media(pointer:coarse){.tiny-button{width:32px;height:32px}.back-button{width:auto;min-width:104px}}
+/* 24 XII 2026: jak okno Jaskini, nie jak strona wklejona w okno. Tytuły krojem domu, drobne pismo 12 px zamiast 9–11, płyty bez cienia i gradientu, bez numerowanych nagłówków */
+.section-heading{align-items:baseline;margin-bottom:12px}.section-heading h2{font-family:var(--jk-kroj-tytul,inherit);font-size:17px;font-weight:800;letter-spacing:0}
+.panel{background:none;border:0;border-radius:0;box-shadow:none;padding:0}.import-panel{margin-bottom:20px}.stage,.dropzone{border-radius:8px}
+.muted,.dropzone .muted,.import-status,.field-label,.notice,.frame-name,.setting>span:first-child,.check-option,.frame-position,.progress-label,.stage-empty small,.pamiec,.pamiec .button,.wiecej summary,.sequence-panel select,.setting select,.setting input:not([type=checkbox]):not([type=color]),.history-row .button{font-size:12.5px}
+.frame-index,.frame-meta,.preview-footnote,.technical-note{font-size:11.5px}.button,.dropzone strong{font-size:13.5px}.button{font-weight:650}.stage-empty strong{font-size:14px}
+.frame-list-heading{color:var(--muted);font-size:12px;font-weight:600;letter-spacing:0}
+.stage{max-height:max(220px,calc(100vh - 430px))}.import-panel.zaladowane+.workspace .stage{max-height:max(220px,calc(100vh - 330px))}
 
 :root{--bg:var(--jk-tlo,#151513);--panel:var(--jk-plyta,#201f1b);--panel2:var(--jk-plyta,#282720);--line:var(--jk-linia,#3a382f);--muted:var(--jk-ciche,#a19b8e);--accent:var(--jk-akcent,#d99a51);--accent2:var(--jk-reka,#f0bb78)}
 body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}
 .download-button:disabled{opacity:.55;cursor:wait}
-.shell{padding-top:12px}.intro{padding:4px 2px 10px}.frame-list{max-height:210px}
+.shell{padding-top:16px}.intro,footer{display:none}.panel[style*="fixed"]{background:var(--panel);padding:14px 16px}.frame-list{max-height:210px}
 :root{color:var(--jk-tekst,#eee9df);background:var(--bg);--pole:color-mix(in srgb,var(--jk-tekst,#eee9df) 7%,var(--panel));--rysa:color-mix(in srgb,var(--jk-tekst,#eee9df) 24%,var(--panel));--kratka:color-mix(in srgb,var(--jk-tekst,#eee9df) 13%,var(--panel));--danger:var(--jk-znak,#e18b76);--ok:var(--jk-zywe,#9dc58f)}
 body{background:var(--bg)}
 .panel{background:var(--panel);box-shadow:none}
@@ -53,6 +60,8 @@ body{background:var(--bg)}
 progress::-webkit-progress-bar{background:var(--pole)}
 .result{background:var(--pole);border-color:var(--rysa)}
 
+.import-panel,.preview-panel{background:none}
+
 </style>
 </head>
 <body>
@@ -65,13 +74,13 @@ progress::-webkit-progress-bar{background:var(--pole)}
 
     <section class="panel import-panel">
       <div class="section-heading">
-        <div><p class="step">01 / MATERIAŁ</p><h2>Dodaj klatki</h2></div>
+        <div><h2>Dodaj klatki</h2></div>
         <span class="muted" id="file-count">Brak plików</span>
       </div>
       <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Przeciągnij PNG lub naciśnij Enter, aby wybrać pliki">
         <div class="drop-icon" aria-hidden="true">＋</div>
         <strong>Upuść tutaj pliki PNG</strong>
-        <span class="muted">Możesz wybrać wiele plików albo cały katalog. Format sprawdzam po zawartości.</span>
+        <span class="muted">Możesz wybrać wiele plików albo cały katalog. Zostają na Twoim urządzeniu.</span>
         <div class="actions">
           <button class="button primary" id="choose-files" type="button">Wybierz pliki</button>
           <button class="button secondary" id="choose-folder" type="button">Wybierz katalog</button>
@@ -87,20 +96,20 @@ progress::-webkit-progress-bar{background:var(--pole)}
     <section class="workspace">
       <section class="panel sequence-panel" data-jk-panel="lewy" data-jk-nazwa="Klatki" data-jk-rozmiar="280">
         <div class="section-heading">
-          <div><p class="step">02 / KOLEJNOŚĆ</p><h2>Sekwencja</h2></div>
+          <div><h2>Sekwencja</h2></div>
           <span class="muted" id="sequence-count">0 klatek</span>
         </div>
         <label class="field-label" for="candidate-select">Rozpoznane grupy</label>
         <select id="candidate-select" disabled><option>Najpierw dodaj pliki</option></select>
         <div id="sequence-notice" class="notice">Automatyka proponuje kolejność. Niejasne przypadki oznaczamy do sprawdzenia.</div>
         <div class="history-row"><button class="button secondary" id="undo-button" type="button" title="Cofnij (Ctrl+Z)" disabled>↶ Cofnij</button><button class="button secondary" id="redo-button" type="button" title="Ponów (Ctrl+Y)" disabled>↷ Ponów</button></div>
-        <div class="frame-list-heading"><span>KOLEJNOŚĆ ODTWARZANIA</span><span id="sort-state">—</span></div>
+        <div class="frame-list-heading"><span>Kolejność odtwarzania</span><span id="sort-state">—</span></div>
         <ol class="frame-list" id="frame-list"><li class="empty">Tutaj pojawią się klatki.</li></ol>
       </section>
 
       <section class="panel preview-panel">
         <div class="section-heading">
-          <div><p class="step">03 / PODGLĄD</p><h2>Animacja</h2></div>
+          <div><h2>Animacja</h2></div>
           <span class="muted" id="preview-state">Nie załadowano</span>
         </div>
         <div class="stage" id="stage">
@@ -125,11 +134,10 @@ progress::-webkit-progress-bar{background:var(--pole)}
 
     <section class="panel export-panel" data-jk-panel="prawy" data-jk-nazwa="Eksport" data-jk-rozmiar="280">
       <div class="section-heading">
-        <div><p class="step">04 / EKSPORT</p><h2>Utwórz GIF</h2></div>
-        <span class="format-chip">GIF 89a</span>
+        <div><h2>Utwórz GIF</h2></div>
       </div>
       <div class="export-grid glowne">
-        <label class="setting"><span>Jakość</span><select id="quality-select"><option value="ladna">Ładna: wierne kolory, mniej szumu</option><option value="lekka">Lekka: dużo mniejszy plik</option><option value="dotychczas">Jak dotychczas</option></select></label>
+        <label class="setting"><span>Jakość</span><select id="quality-select"><option value="ladna">Ładna: wierne kolory</option><option value="lekka">Lekka: dużo mniejszy plik</option><option value="dotychczas">Jak dotychczas</option></select></label>
         <label class="setting"><span>Nazwa pliku</span><input id="filename-input" type="text" value="animacja" maxlength="80" autocomplete="off"></label>
         <div class="setting"><span>Plik będzie miał</span><output id="size-estimate" class="odczyt">—</output></div>
       </div>
@@ -3198,7 +3206,7 @@ function selectManual() {
   state.frames = [...state.files].sort((a, b) => naturalCompare(filePath(a.file), filePath(b.file)));
   $('sequence-notice').textContent = 'Ręczna sekwencja obejmuje wszystkie wybrane pliki. Kolejność początkowa wynika z nazw — sprawdź ją i w razie potrzeby popraw.';
   $('sequence-notice').className = 'notice warning';
-  $('sort-state').textContent = 'KOLEJNOŚĆ ROBOCZA';
+  $('sort-state').textContent = 'robocza';
 }
 
 function selectCandidate(candidate) {
@@ -3216,11 +3224,11 @@ function selectCandidate(candidate) {
   if (warnings.length) {
     notice.textContent = 'Wymaga sprawdzenia: ' + warnings.join(' · ') + '. Niczego nie usunięto.';
     notice.className = 'notice warning';
-    $('sort-state').textContent = 'WYMAGA SPRAWDZENIA';
+    $('sort-state').textContent = 'do sprawdzenia';
   } else {
     notice.textContent = 'Rozpoznałem ' + candidate.frameCount + ' klatek po numerach i ułożyłem je po kolei.';
     notice.className = 'notice good';
-    $('sort-state').textContent = 'NUMERACJA';
+    $('sort-state').textContent = 'z numerów';
   }
 }
 
@@ -3441,7 +3449,7 @@ function moveFrame(from, to) {
 function powiedzRecznaKolejnosc() {
   $('sequence-notice').textContent = 'Kolejność zmieniona ręcznie. Oryginalne nazwy i pliki pozostały bez zmian.';
   $('sequence-notice').className = 'notice';
-  $('sort-state').textContent = 'KOLEJNOŚĆ RĘCZNA';
+  $('sort-state').textContent = 'Twoja';
 }
 
 function excludeFrame(index) {

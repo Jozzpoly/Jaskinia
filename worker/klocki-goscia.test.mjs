@@ -7,7 +7,7 @@
 // Trasę /gosc/<zapis> (kod z klockami w tej samej piaskownicy) sprawdza srodowisko.test.mjs przy kodzie gościa z zasiewu.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { zKlockami, WSTAWKA_KLOCKOW, WERSJA_KLOCKOW, bezWebRTC, WSTAWKA_BEZ_WEBRTC, WSTAWKA_WEJSCIA } from './klocki-goscia.mjs';
+import { zKlockami, WSTAWKA_KLOCKOW, WERSJA_KLOCKOW, bezWebRTC, WSTAWKA_BEZ_WEBRTC, WSTAWKA_WEJSCIA, WSTAWKA_KROJOW } from './klocki-goscia.mjs';
 const ZAWSZE = WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA; // to dostaje każde narzędzie
 import { WSTAWKA_PANELI } from './klocki-panele.mjs';
 
@@ -463,4 +463,20 @@ test('KG19. ręka weszła do okna: mysz przy naciśnięciu, palec przy puszczeni
   assert.deepEqual(daj('pointerdown', 'touch'), []);
   assert.deepEqual(daj('pointerup', 'touch'), ['dotyk']);
   assert.deepEqual(daj('pointerdown', 'mouse', false), []);
+});
+
+test('KG-K. kroje Jaskini: dostaje je kod z klasą jk albo z --jk-kroj; bajty bierze tylko od twarzy, raz, a zły krój nie psuje reszty', () => {
+  const zwykle = '<!doctype html><head></head><body>x</body>';
+  assert.equal(ile(zKlockami(zwykle), 'jaskinia-kroje'), 0, 'narzędzie, które o krój nie prosi, zostaje przy swoim');
+  for (const h of ['<!doctype html><head></head><body class="jk">x</body>', '<!doctype html><head><style>body{font:14px var(--jk-kroj)}</style></head><body>x</body>']) assert.equal(ile(zKlockami(h), 'id="jaskinia-kroje"'), 1);
+  assert.doesNotMatch(WSTAWKA_KROJOW, /fetch|XMLHttpRequest|WebSocket|localStorage|eval|https?:|url\(/, 'krój przychodzi wiadomością, nie z sieci');
+  assert.ok(WSTAWKA_KROJOW.length < 1300, 'mały dodatek: ' + WSTAWKA_KROJOW.length);
+  const js = /<script id="jaskinia-kroje">([\s\S]*?)<\/script>/.exec(WSTAWKA_KROJOW)[1], sl = [], dodane = [], zmienne = {}, parent = {}, win = {};
+  class FontFace { constructor(rodzina, dane, o) { if (!(dane instanceof ArrayBuffer)) throw new Error('to nie bajty'); Object.assign(this, { rodzina, ...o }); } }
+  new Function('window', 'parent', 'document', 'addEventListener', 'FontFace', js)(win, parent, { documentElement: { style: { setProperty: (k, v) => { zmienne[k] = v; } } }, fonts: { add: (f) => dodane.push(f) } }, (t, f) => sl.push(f), FontFace);
+  const mow = (d, source = parent) => sl.forEach((f) => f({ source, data: d })), krój = (r) => ({ rodzina: r, waga: '300 1000', rozciag: '50% 150%', zakres: 'U+0000-00FF', dane: new ArrayBuffer(8) });
+  mow({ jaskinia: 1, type: 'kroje', kroje: [krój('Obcy')] }, {}); mow({ type: 'kroje', kroje: [krój('Obcy')] }); mow({ jaskinia: 1, type: 'kroje', kroje: 'nie lista' }); assert.equal(dodane.length, 0, 'nie od twarzy albo nie lista: nic');
+  mow({ jaskinia: 1, type: 'kroje', kroje: [{ rodzina: 'Zły', dane: 'tekst' }, krój('Recursive V')] }); assert.deepEqual(dodane.map((f) => [f.rodzina, f.weight, f.stretch, f.unicodeRange]), [['Recursive V', '300 1000', '50% 150%', 'U+0000-00FF']], 'zły odpada, dobry zostaje');
+  mow({ jaskinia: 1, type: 'kroje', kroje: [krój('Drugi raz')] }); assert.equal(dodane.length, 1, 'raz na wczytanie');
+  mow({ jaskinia: 1, type: 'look', kroj: { tytul: { rodzina: '"Anybody V", sans-serif' } } }); assert.equal(zmienne['--jk-kroj-tytul'], '"Anybody V", sans-serif');
 });

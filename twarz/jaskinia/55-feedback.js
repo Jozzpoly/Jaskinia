@@ -333,7 +333,7 @@ function uwagaPop(anchor, liveId, opt) {
   // „przy” mówi zawsze to miejsce, do którego słowo naprawdę idzie (slowoDoMiejsca); przyrząd działający obok stoi w wierszu niżej
   const przy = opt ? opt.przy : slowoPrzyDomyslnie().nazwa;
   let close = null;
-  const inp = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Słowo do agentów'), placeholder: t('Co chcesz powiedzieć agentom o tym? Jedno zdanie wystarczy.') });
+  const inp = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Powiedz agentom'), placeholder: t('Co chcesz powiedzieć agentom o tym? Jedno zdanie wystarczy.') });
   // słowo, które nie doszło, leży w tej przeglądarce (Ustawienia → Uwagi); to, które doszło, w oknie „Rozmowa”
   const pokaz = { label: t('Pokaż'), act: () => openSettings('uwagi') };
   // po zapisie zawsze jedno z dwóch: „doszło” albo „zostało tylko tutaj”; gość dostaje drzwi i to samo słowo idzie po wejściu
@@ -342,7 +342,7 @@ function uwagaPop(anchor, liveId, opt) {
     if (sent && typeof RZ !== 'undefined' && RZ.rysuj.size) rzCzytaj(true); // otwarta rozmowa i czat pod oknem pokazują je od razu
     if (sent) { logEv(t('uwaga w Miejscu: {0}', noteTitle(text))); jtoast(jestRozmowa() ? t('Doszło: słowo jest w domu i agenci je widzą (przy: {0}). Odpowiedź przyjdzie pod nim w oknie „Rozmowa”.', przy)
       : t('Doszło: słowo jest w domu i agenci je widzą (przy: {0}). Ich odpowiedź pojawi się pod nim: Ustawienia → Uwagi.', przy), { label: t('Pokaż'), act: () => pokazRozmowe(sent) }, 9000); }
-    else if (sent === false) jtoast(t('Nie doszło: dom go nie przyjął. Słowo zostało tylko w tej przeglądarce (Ustawienia → Uwagi i paczka).'), pokaz, 9000);
+    else if (sent === false) jtoast(t('Nie doszło: dom go nie przyjął. Słowo zostało tylko w tej przeglądarce (Ustawienia → Moje słowa i paczka).'), pokaz, 9000);
     else jtoast(t('Nie doszło: ta rzecz nie ma jeszcze miejsca w domu, więc słowo zostało tylko w tej przeglądarce.'), pokaz, 9000);
     gotowe?.();
   });
@@ -383,14 +383,14 @@ function uwagaPop(anchor, liveId, opt) {
     pomin.hidden = !miejsceJa; // gość i tak pisze tylko tutaj: „pominięte” przy nim nic nie mówi
   }
   const pomin = h('small', { text: opt && opt.pominiete ? ' · ' + t('bez miejsca w domu, pominięte: {0}', opt.pominiete) : '' });
-  const el = h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Słowo do agentów') },
-    h('h3', { text: t('Słowo do agentów') }),
+  const el = h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Powiedz agentom') },
+    h('h3', { text: t('Powiedz agentom') }),
     gosc,
     h('p', { class: 'uw-przy', title: opt ? opt.nazwy.join(', ') : przy }, h('b', { text: t('przy: {0}', przy) }), pomin),
     h('p', { class: 'uw-ctx', text: t('Chwila {0}', hms(ctx.t)) + (where ? ' · ' + where : '') }),
     dokad,
     inp,
-    h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Zapisz'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
+    h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: miejsceJa ? t('Wyślij') : t('Zapisz'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
       h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' })));
   rysujDokad();
   // nie wiemy jeszcze, czyja to przeglądarka (drzwi nie były pytane): pytamy teraz, okno poprawia zdanie, gdy przyjdzie odpowiedź
@@ -444,7 +444,7 @@ function packageData(withNotes) {
     widoki: store.views,
     uwagi: uwagi.map(u => ({ ...u, czas: isoLocal(u.t) })),
     dziennik: jlog.map(e => ({ ...e, a: scrubNotes(e.a, needles), czas: isoLocal(e.t) })),
-    notatki: withNotes ? store.notes : { liczba: notesInfo.length, znakow: notesInfo.reduce((a, n) => a + (n.text || '').length, 0), tresc: 'pominięta (Ustawienia → Uwagi i paczka → dołącz treść notatek)' },
+    notatki: withNotes ? store.notes : { liczba: notesInfo.length, znakow: notesInfo.reduce((a, n) => a + (n.text || '').length, 0), tresc: 'pominięta (Ustawienia → Moje słowa i paczka → dołącz treść notatek)' },
     // what the labs running in windows said about themselves (their own claims), with their numbers in short
     przyrzady: [...LIVE.values()].filter(e => L.wins[e.id] || store.spaces.some(sp => sp.L.wins[e.id])).map(e => ({
       okno: e.id, typ: (store.spaces.map(sp => sp.L.wins[e.id]).find(Boolean) || {}).type || null, adres: e.url, nazwa: e.hello ? e.hello.name : null, wersja: e.hello ? e.hello.version : null, rozmawia: !!e.hello,
@@ -508,9 +508,9 @@ SET_SECTIONS.uwagi = (c, draw) => {
   const tutaj = new Set(uwagi.map(u => (uwagaWDomu(u) || {}).id).filter(Boolean));
   const zDomu = rozmowaDomu ? rozmowaDomu.uwagi.filter(x => !tutaj.has(x.id)) : [];
   return h('div', { class: 'set-body' },
-    setCard(t('To mnie uwiera'),
-      h('p', { class: 'set-note', text: t('Szybka uwaga przypięta do chwili: zapisuje godzinę co do sekundy, układ, okno, projekt i rozmiar ekranu. Przycisk z chorągiewką u góry albo Ctrl+. (na telefonie: menu pod logo).') }),
-      h('div', { class: 'set-acts' }, h('button', { class: 'btn', type: 'button', onclick: e => uwagaPop(e.currentTarget) }, icon('flag', 14), t('Nowa uwaga'))),
+    setCard(t('Powiedz agentom'),
+      h('p', { class: 'set-note', text: t('Słowo przypięte do chwili: zapisuje godzinę co do sekundy, układ, okno, projekt i rozmiar ekranu. Przycisk z chorągiewką u góry albo Ctrl+. (na telefonie: menu pod logo).') }),
+      h('div', { class: 'set-acts' }, h('button', { class: 'btn', type: 'button', onclick: e => uwagaPop(e.currentTarget) }, icon('flag', 14), t('Powiedz agentom'))),
       list.length ? h('ul', { class: 'set-list' }, list.map(u => h('li', null,
         h('div', { class: 'sl-main' }, h('b', { text: u.text }), h('small', { text: [isoLocal(u.t).slice(0, 19), u.u, u.okno, u.przyrzad && (u.przyrzad.nazwa || u.przyrzad.adres), u.projekt, u.ekran + (u.telefon ? ' · ' + t('telefon') : ''), u.v].filter(Boolean).join(' · ') }), uwAnswerEl(u), uwOdpEl(u)),
         h('div', { class: 'sl-acts' },
@@ -539,7 +539,7 @@ SET_SECTIONS.uwagi = (c, draw) => {
       jlog.length ? h('ol', { class: 'set-log' }, jlog.slice(-40).reverse().map(e => h('li', null, h('time', { text: hms(e.t) }), h('span', { text: (e.u ? '[' + e.u + '] ' : '') + e.a + (e.n ? ` ×${e.n}` : '') })))) : h('p', { class: 'set-note', text: t('Dziennik jest pusty.') }),
       jlog.length ? h('div', { class: 'set-acts' }, h('button', { class: 'btn ghost', type: 'button', onclick: e => askPop(e.currentTarget, { text: t('Wyczyścić dziennik ({0} wpisów)? Uwagi zostają.', jlog.length), ok: t('Wyczyść'), okClass: 'warn' }, () => { jlog = []; saveLog(); draw(); }) }, icon('trash', 14), t('Wyczyść dziennik'))) : null));
 };
-SETTINGS_SECS.splice(SETTINGS_SECS.findIndex(x => x[0] === 'dane') + 1, 0, ['uwagi', 'Uwagi i paczka', 'flag']);
+SETTINGS_SECS.splice(SETTINGS_SECS.findIndex(x => x[0] === 'dane') + 1, 0, ['uwagi', 'Moje słowa i paczka', 'flag']);
 
 /* ---------- cofanie mówi jednym wierszem, który się odświeża (R2, 15 XII 2026, linia Fable) ----------
    11 XII sześć Ctrl+Z dało w nagraniu Jozza stos „Cofnięte: …”, nachodzących na siebie i uciętych u góry. Komunikat cofania

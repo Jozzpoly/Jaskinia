@@ -316,6 +316,15 @@ test('SA-J1. co właściciel zrobił z prośbą, propozycją i potrzebą, dochod
   assert.deepEqual(razem.map((x) => [x.rzecz, x.stan ?? x.odebrane ?? x.jego_uwaga]), [[pr, 'zalatwiona'], [po, true], [po, 'świeci, ale za mocno'], [po, false]]); void projekt;
 });
 
+test('SA-J3. „najnowsze” też oddaje, co zrobił właściciel: od najświeższego, a starsze po „przed”', async () => {
+  const { pytaj, ruch, ok } = await swiat(), M = 'agent-muse-2', K = 'agent-krzemien', skrz = (kto, reszta = '') => pytaj(kto, '/api/srodowisko/skrzynka?najnowsze=true&ile=2' + reszta), id = [];
+  for (const n of ['pierwsza', 'druga', 'trzecia']) id.push(ok(await ruch(M, { co: 'poloz', rodzaj: 'prosba/1', cechy: { od: M, tresc: n, stan: 'czeka' } })).rzecz);
+  assert.equal((await skrz(M)).jego_ruchy, undefined, 'położenie to jeszcze nie jego ruch');
+  for (const r of id) ok(await ruch('jozz', { co: 'poloz', rodzaj: 'prosba/1', rzecz: r, wersja: 'dowolna', zmiany: { stan: 'zalatwiona', odpowiedz: 'tak' } }));
+  const a = await skrz(M), b = await skrz(M, '&przed=' + a.najstarszy); assert.deepEqual(a.jego_ruchy.map((x) => x.przy), ['trzecia', 'druga']); assert.equal(a.wiecej, true);
+  assert.deepEqual((b.jego_ruchy || []).map((x) => x.przy), ['pierwsza'], 'starsze po „przed”, bez powtórki'); assert.equal((await skrz(K)).jego_ruchy, undefined, 'kto tego nie kładł, nie dostaje');
+});
+
 test('SA-J2. przyjęta propozycja mówi autorowi, co z niej powstało, odrzucona mówi dlaczego, a odłożona prośba też jest odpowiedzią', async () => {
   const { s, pytaj, ruch, ok, projekt } = await swiat(), M = 'agent-muse-2', od = (await pytaj(M, '/api/srodowisko/skrzynka?od=0')).ostatni, zapr = async (nazwa) => { const w = ok(await ruch(M, { co: 'poloz', rodzaj: 'projekt/1', obszar: null, cechy: { nazwa } })); return w.propozycja || w.rzecz; };
   const a = await zapr('Latarnia'), b = await zapr('Wiatrak'), pr = ok(await ruch(M, { co: 'poloz', rodzaj: 'prosba/1', cechy: { od: M, tresc: 'Zerknij na wiatrak', stan: 'czeka' } })).rzecz; assert.equal(s.rzecz(a).rodzaj, 'propozycja/1');

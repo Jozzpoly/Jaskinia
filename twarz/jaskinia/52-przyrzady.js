@@ -412,7 +412,7 @@ function liveBar(c, e, extUrl) {
     // a game comes back as he left it, so it needs a way to begin again
     L.wins[c.id]?.type === 'gra' && !e.gosc ? h('button', { class: 'jk-tb lv-odnowa', type: 'button', title: t('Zacznij tę grę od nowa'), 'aria-label': t('Zacznij tę grę od nowa'), onclick: () => restartLive(e) }, icon('reset', 13)) : null,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
-    h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('Słowo do agentów o tym, co tu działa (w narzędziu agenta otwiera je też Ctrl+.)'), onclick: ev => { touchLive(c.id); slowoZOkna(e, ev.currentTarget); } }, icon('flag', 13), h('span', { text: t('Słowo') })),
+    h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('Powiedz agentom o tym, co tu działa (w narzędziu agenta też Ctrl+.)'), onclick: ev => { touchLive(c.id); slowoZOkna(e, ev.currentTarget); } }, icon('flag', 13), h('span', { text: t('Powiedz') })),
     e.url === DEMO_URL || e.gosc ? null : h('a', { class: 'jk-game-ext', href: extUrl || e.url, target: '_blank', rel: 'noopener', title: t('Gra nie rusza w oknie? Otwórz w nowej karcie') }, icon('ext', 13), t('Nowa karta')));
   const draw = () => {
     const on = !!e.hello;
@@ -430,7 +430,7 @@ function liveBar(c, e, extUrl) {
     eksport.hidden = !plik;
     odrzuc.hidden = !plik;
     // the button says what it gives: the file's name and its size (15 Dec)
-    eksport.lastChild.textContent = plik ? t('Pobierz {0}', plik.nazwa) + (plik.rozmiar ? ' · ' + (plik.rozmiar / 1048576).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB' : '') : t('Pobierz');
+    eksport.lastChild.textContent = plik ? t('Pobierz {0}', plik.nazwa) + (plik.rozmiar ? ' · ' + (plik.rozmiar < 1e6 ? Math.max(1, Math.round(plik.rozmiar / 1024)) + ' KB' : (plik.rozmiar / 1048576).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB') : '') : t('Pobierz');
     eksport.title = plik ? t('Pobierz plik: {0}', plik.nazwa) : t('Narzędzie nie przekazało pliku');
     eksport.setAttribute('aria-label', plik ? t('Pobierz plik {0}', plik.nazwa) : t('Pobierz plik'));
     const g = e.newer, znak = modulyZnak(e);
@@ -847,7 +847,7 @@ function greetLive(e) {
   const odslon = zaslonaPracy(e), moja = () => LIVE.get(e.id) === e && e.loads === run; // 52b-prace.js
   resolveGuestForGame(e).then(() => guestHost()).then(async go => {
     if (!moja()) return;
-    liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook(e)); paneleDlaNarzedzia(e);
+    liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, krojeDlaOkna()); liveTalk(e, guestLook(e)); paneleDlaNarzedzia(e);
     let dostal = null;
     const wrocilo = go ? await go.przypomnij(hostWindow(e), run, w => { dostal = w; liveTalk(e, w); }) : false;
     if (!moja()) return;
@@ -868,7 +868,26 @@ function guestLook(e = null) {
   const ciemny = de.dataset.theme ? de.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const rodzina = getComputedStyle(document.body).fontFamily;
   const ruch = ruchMniej() ? 0 : 1;
-  return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) };
+  const tytul = cs.getPropertyValue('--font-display').trim();
+  return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina }, ...(tytul ? { tytul: { rodzina: tytul } } : {}) } } : {}) };
+}
+/* The typefaces Jaskinia is set in, as bytes: a guest's page has no network, so until 24 Dec 2026 every tool fell back to what the system has and stood in its
+   window like something pasted in from another program. Read once from this page's own styles (they lie there as data addresses), said once for each load, before
+   the look that names them. On the tool's side: WSTAWKA_KROJOW (worker/klocki-goscia.mjs). */
+let krojeBajty = null;
+function krojeDlaOkna() {
+  if (!krojeBajty) {
+    krojeBajty = [];
+    for (const sh of document.styleSheets) {
+      let r = []; try { r = sh.cssRules; } catch { /* a style from elsewhere */ }
+      for (const x of r) if (x instanceof CSSFontFaceRule) {
+        const s = x.style, u = /url\(\s*["']?data:font\/woff2;base64,([A-Za-z0-9+/=]+)/.exec(s.getPropertyValue('src')); if (!u) continue;
+        const b = atob(u[1]), dane = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) dane[i] = b.charCodeAt(i);
+        krojeBajty.push({ rodzina: s.getPropertyValue('font-family').replace(/^["']|["']$/g, ''), waga: s.getPropertyValue('font-weight') || '400', rozciag: s.getPropertyValue('font-stretch') || 'normal', zakres: s.getPropertyValue('unicode-range'), dane: dane.buffer });
+      }
+    }
+  }
+  return { type: 'kroje', kroje: krojeBajty };
 }
 function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook(e)); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => lookToGuests());

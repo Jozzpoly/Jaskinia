@@ -26,13 +26,13 @@
 
     <section class="panel import-panel">
       <div class="section-heading">
-        <div><p class="step">01 / MATERIAŁ</p><h2>Dodaj klatki</h2></div>
+        <div><h2>Dodaj klatki</h2></div>
         <span class="muted" id="file-count">Brak plików</span>
       </div>
       <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Przeciągnij PNG lub naciśnij Enter, aby wybrać pliki">
         <div class="drop-icon" aria-hidden="true">＋</div>
         <strong>Upuść tutaj pliki PNG</strong>
-        <span class="muted">Możesz wybrać wiele plików albo cały katalog. Format sprawdzam po zawartości.</span>
+        <span class="muted">Możesz wybrać wiele plików albo cały katalog. Zostają na Twoim urządzeniu.</span>
         <div class="actions">
           <button class="button primary" id="choose-files" type="button">Wybierz pliki</button>
           <button class="button secondary" id="choose-folder" type="button">Wybierz katalog</button>
@@ -48,20 +48,20 @@
     <section class="workspace">
       <section class="panel sequence-panel" data-jk-panel="lewy" data-jk-nazwa="Klatki" data-jk-rozmiar="280">
         <div class="section-heading">
-          <div><p class="step">02 / KOLEJNOŚĆ</p><h2>Sekwencja</h2></div>
+          <div><h2>Sekwencja</h2></div>
           <span class="muted" id="sequence-count">0 klatek</span>
         </div>
         <label class="field-label" for="candidate-select">Rozpoznane grupy</label>
         <select id="candidate-select" disabled><option>Najpierw dodaj pliki</option></select>
         <div id="sequence-notice" class="notice">Automatyka proponuje kolejność. Niejasne przypadki oznaczamy do sprawdzenia.</div>
         <div class="history-row"><button class="button secondary" id="undo-button" type="button" title="Cofnij (Ctrl+Z)" disabled>↶ Cofnij</button><button class="button secondary" id="redo-button" type="button" title="Ponów (Ctrl+Y)" disabled>↷ Ponów</button></div>
-        <div class="frame-list-heading"><span>KOLEJNOŚĆ ODTWARZANIA</span><span id="sort-state">—</span></div>
+        <div class="frame-list-heading"><span>Kolejność odtwarzania</span><span id="sort-state">—</span></div>
         <ol class="frame-list" id="frame-list"><li class="empty">Tutaj pojawią się klatki.</li></ol>
       </section>
 
       <section class="panel preview-panel">
         <div class="section-heading">
-          <div><p class="step">03 / PODGLĄD</p><h2>Animacja</h2></div>
+          <div><h2>Animacja</h2></div>
           <span class="muted" id="preview-state">Nie załadowano</span>
         </div>
         <div class="stage" id="stage">
@@ -86,11 +86,10 @@
 
     <section class="panel export-panel" data-jk-panel="prawy" data-jk-nazwa="Eksport" data-jk-rozmiar="280">
       <div class="section-heading">
-        <div><p class="step">04 / EKSPORT</p><h2>Utwórz GIF</h2></div>
-        <span class="format-chip">GIF 89a</span>
+        <div><h2>Utwórz GIF</h2></div>
       </div>
       <div class="export-grid glowne">
-        <label class="setting"><span>Jakość</span><select id="quality-select"><option value="ladna">Ładna: wierne kolory, mniej szumu</option><option value="lekka">Lekka: dużo mniejszy plik</option><option value="dotychczas">Jak dotychczas</option></select></label>
+        <label class="setting"><span>Jakość</span><select id="quality-select"><option value="ladna">Ładna: wierne kolory</option><option value="lekka">Lekka: dużo mniejszy plik</option><option value="dotychczas">Jak dotychczas</option></select></label>
         <label class="setting"><span>Nazwa pliku</span><input id="filename-input" type="text" value="animacja" maxlength="80" autocomplete="off"></label>
         <div class="setting"><span>Plik będzie miał</span><output id="size-estimate" class="odczyt">—</output></div>
       </div>

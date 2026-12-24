@@ -153,7 +153,7 @@ function renderState(box, c) {
     h('section', { class: 'panel' }, h('h2', { text: t('Stan według repo') }),
       r.state ? B.stateNote(r) : h('p', { class: 'hint', text: r.projekt ? t('Ten projekt nie ma jeszcze repozytorium: zaczął się w Jaskini.') : r.empty ? t('Repo nie ma commitów.') : t('Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…).') })),
     h('section', { class: 'panel' }, h('h2', { text: t('Ustalenia') }),
-      fs.length ? h('ul', { class: 'finds compact' }, fs.map(f => B.findingItem(f, false))) : h('p', { class: 'faint', text: t('Reguły nie znalazły tu nic do zgłoszenia.') })),
+      fs.length ? B.dlaAgentow(t('Uwagi robocze dla agentów: {0}', fs.length), h('ul', { class: 'finds compact' }, fs.map(f => B.findingItem(f, false)))) : h('p', { class: 'faint', text: t('Reguły nie znalazły tu nic do zgłoszenia.') })),
     B.prPanel(r)));
 }
 

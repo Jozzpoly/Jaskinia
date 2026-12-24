@@ -11,6 +11,10 @@
 // Dom wstaje z tools/dom-u-siebie.mjs i nie pyta żywego adresu o nic. Próba, która wchodzi jako właściciel albo czyta dziennik domu, dostaje dom nietknięty,
 // a po niej wstaje następny. Kto dostał NIE, próbuje raz jeszcze od zera: wolna maszyna myli się raz, usterka dwa razy; wypis mówi, co przeszło dopiero za
 // drugim razem. Nowa próba wchodzi do przebiegu sama, jeśli bierze argumenty jak inne: const [BAZA, OUT, W, H] = …
+//
+// Spis projektów jest przypięty do jednej chwili (24 XII 2026): próby zakładają, że na wierzchu stoi JV Web, a tego dnia jeden zapis w innym projekcie zrobił
+// czerwone wszystkie gałęzie naraz. Na dzisiejszych danych: --zywe-dane; maszyna puszcza to raz w nocy, bo krzywy napis przy prawdziwej nazwie też jest usterką.
+// Gdy przypięta chwila się zestarzeje (projekty przestaną być „żywe”), przesuń STALE na nowszy zapis gałęzi gh-pages starej Jaskini i popraw próby razem z nim.
 import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, appendFileSync, openSync, closeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,6 +22,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const TU = dirname(fileURLToPath(import.meta.url)), KORZEN = resolve(TU, '../..'), arg = process.argv.slice(2);
+const STALE = 'https://raw.githubusercontent.com/Jozzpoly/Jozz-Cave-Workbench/e58dfc0b214e6f6294e4fcf8010536098eb75412/dane/library.json', zywe = arg.indexOf('--zywe-dane') >= 0 && arg.splice(arg.indexOf('--zywe-dane'), 1).length > 0;
 const opcja = (n, brak) => { const i = arg.indexOf('--' + n); return i < 0 ? brak : arg.splice(i, 2)[1]; };
 const [ktora, zIlu] = opcja('czesc', '1/1').split('/').map(Number), ZRZUTY = resolve(opcja('zrzuty', mkdtempSync(join(tmpdir(), 'reka-')))), PORT = +opcja('port', 8971), CZAS = 300e3;
 // argumenty prób, które piszą je po swojemu; klik.mjs i wersje.mjs prowadzą Edge albo Chrome z systemu, a prawdziwa-mysz/ prawdziwą mysz
@@ -35,7 +40,7 @@ let dom = null, uzyty = false, nrDomu = 0;
 async function zgas() { if (!dom) return; const d = dom; dom = null; if (d.p.exitCode !== null) return; await new Promise((r) => { d.p.once('exit', r); d.p.kill(); setTimeout(() => { d.p.kill('SIGKILL'); r(); }, 5000).unref(); }); }
 async function postaw() {
   await zgas(); const log = join(ZRZUTY, `dom-${++nrDomu}.log`), fd = openSync(log, 'w');
-  const p = spawn(process.execPath, ['tools/dom-u-siebie.mjs', '--port', String(PORT), '--od-nowa'], { cwd: KORZEN, stdio: ['ignore', fd, fd] }); closeSync(fd); dom = { p, log };
+  const p = spawn(process.execPath, ['tools/dom-u-siebie.mjs', '--port', String(PORT), '--od-nowa'], { cwd: KORZEN, stdio: ['ignore', fd, fd], env: { ...process.env, ...(zywe ? {} : { JASKINIA_FAKTY: process.env.JASKINIA_FAKTY || STALE }) } }); closeSync(fd); dom = { p, log };
   for (let i = 0; i < 120; i++) { await spij(500); if (p.exitCode !== null) break; if (/Klucz agenta/.test(readFileSync(log, 'utf8'))) { uzyty = false; return; } }
   throw new Error('dom u siebie nie wstał: ' + readFileSync(log, 'utf8').slice(-600));
 }
