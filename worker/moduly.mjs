@@ -88,7 +88,7 @@ function deklaratory(c, k, luzno = false) {
       czeka = false; continue;
     }
     if ('{[('.includes(z)) g++; else if ('}])'.includes(z)) { if (--g < 0) break; } else if (g === 0 && z === ',') { czeka = true; continue; }
-    else if (g === 0 && (z === ';' || (z === '\n' && !PO_CZYM_WYRAZENIE.test(ost) && !'/'.includes(ost || ' ') && /^\s*(?:export|import|const|let|var|function|class|async)\b/.test(c.slice(k, k + 80))))) break;
+    else if (g === 0 && (z === ';' || (z === '\n' && !PO_CZYM_WYRAZENIE.test(ost) && !'/.'.includes(ost || ' ') && /^\s*(?:export|import|const|let|var|function|class|async|if|for|while|do|switch|try|return|throw|break|continue|debugger)\b/.test(c.slice(k, k + 80))))) break;
     if (!/\s/.test(z)) ost = z;
   }
   return { nazwy, koniec: k };
@@ -156,7 +156,14 @@ function stronaZNazwami(html, sa) {
 // Co moduł z tej gry potrzebuje, a czego w niej nie ma: słowo dla autora, zanim zobaczy to w oknie.
 export function brakujace(nazwa, tekst, sa) {
   const l = new Set();
-  const teksty = nazwa === STRONA ? [...String(tekst).matchAll(SKRYPT_MODULU)].map((m) => m[2]) : [String(tekst)];
+  const skrypty = nazwa === STRONA ? [...String(tekst).matchAll(SKRYPT_MODULU)] : null;
+  if (skrypty) for (const [, a] of skrypty) {
+    const src = /\ssrc\s*=\s*(?:(["'])([^"']+)\1|([^\s>]+))/i.exec(a), s = src && (src[2] || src[3]);
+    if (!s || /^(?:https?:|blob:|data:|\/)/i.test(s)) continue;
+    const plik = /^(?:\.\/|gra\/)?(.+)$/.exec(s)[1];
+    if (!Object.hasOwn(sa, plik)) l.add(s);
+  }
+  const teksty = skrypty ? skrypty.map((m) => m[2]) : [String(tekst)];
   for (const t of teksty) for (const { nazwa: n } of importy(t)) {
     const nasz = /^(?:\.\/|gra\/)(.+)$/.exec(n);
     if (nasz ? !Object.hasOwn(sa, nasz[1]) : !Object.hasOwn(BIBLIOTEKI, n) && !/^(?:blob|data):/.test(n)) l.add(n);
@@ -178,7 +185,8 @@ W.__jkModuly={P:P,proba:null,skad:function(x){var s=String(x&&(x.error&&x.error.
 for(var n in M)I["gra/"+n]=M[n].e?posrednik(n,M[n]):adres(M[n].t,n);
 var s=document.createElement("script");s.type="importmap";s.textContent=JSON.stringify({imports:I});document.currentScript.after(s);
 function mow(t,d){d.jaskinia=1;d.type=t;if(parent!==W)parent.postMessage(d,"*")}
-function powiedz(cala){var sa={};for(var n in M)sa[n]={z:M[n].z,zywy:!!M[n].e};mow("moduly",{sa:sa,strona:STRONA_Z,cala:cala===1})}
+function powiedz(cala){var sa={};for(var n in M)sa[n]={z:M[n].z,zywy:!!M[n].e,e:M[n].e||0};mow("moduly",{sa:sa,strona:STRONA_Z,cala:cala===1})}
+function teSame(a,b){if(!a||!b||a.length!==b.length)return false;for(var i=0;i<a.length;i++)if(b.indexOf(a[i])<0)return false;return true}
 var kolej=Promise.resolve(),znane={},proba=null,nowi=[];
 function slad(x){var b=x&&(x.error||x.reason)||x;return W.__jkModuly.skad(x).split(":")[0]+"|"+String(b&&b.message||x&&x.message||b).slice(0,120)}
 function winny(e){var b=e.reason;if(e.type==="error")return !/^ResizeObserver loop/.test(e.message||"");return !/fetch|NetworkError|AbortError|TimeoutError/.test(String(b))&&nowi.some(function(n){return String(b&&b.stack||"").indexOf("gra/"+n)>=0})}
@@ -189,9 +197,9 @@ function ile(f){return proba?prosby[f]||0:0}
 W.requestAnimationFrame=function(f){if(typeof f!=="function")return raf(f);if(proba)prosby[f]=ile(f)+1;return raf(function(t){var bylo=ile(f),r;function dalej(){if(proba&&ile(f)===bylo)W.requestAnimationFrame(f)}
 try{r=f(t)}catch(b){dalej();throw b}if(proba&&r&&typeof r.then==="function")r.then(null,dalej)})};
 function powiedzGrze(l){W.dispatchEvent(new CustomEvent("jk-moduly",{detail:l}))}
-async function podmien(d){var n,nowe={},przed={};
-for(n in d.nowe){var x=d.nowe[n];if(!M[n]||!M[n].e||!P[n]||!x||!x.e)throw new Error(n+": ten moduł wchodzi tylko z całą nową wersją");M[n].e.forEach(function(k){if(x.e.indexOf(k)<0)throw new Error(n+": nie ma już "+k)})}
-for(n in d.nowe)nowe[n]=await import(adres(d.nowe[n].t,n));
+async function podmien(d){var n,nowe={},przed={},u={};
+for(n in d.nowe){var x=d.nowe[n];if(!M[n]||!M[n].e||!P[n]||!x||!x.e)throw new Error(n+": ten moduł wchodzi tylko z całą nową wersją");if(!teSame(M[n].e,x.e))throw new Error(n+": zmieniła się lista wystawianych nazw")}
+try{for(n in d.nowe){u[n]=adres(d.nowe[n].t,n);nowe[n]=await import(u[n])}}finally{for(n in u)URL.revokeObjectURL(u[n])}
 function wroc(){for(var k in przed){if(P[k].ns!==przed[k])try{if(typeof przed[k].przejmij==="function")przed[k].przejmij(nowe[k])}catch(b){}P[k].ustaw(przed[k]);P[k].ns=przed[k]}}
 try{for(n in nowe){przed[n]=P[n].ns;if(typeof nowe[n].przejmij==="function")nowe[n].przejmij(przed[n]);P[n].ustaw(nowe[n]);P[n].ns=nowe[n]}}
 catch(b){wroc();throw b}
