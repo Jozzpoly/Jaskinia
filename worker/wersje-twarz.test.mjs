@@ -26,7 +26,7 @@ function oknoGry({ wersje = [V(3), V(2), V(1)], st = {} } = {}) {
   const R = { JV: { name: 'JV', short: 'JV Web', pages: 'https://jozzpoly.github.io/JV/', life: 'żywe', branches: [], wersje }, Anvil: { name: 'Anvil', short: 'Anvil', pages: 'https://jozzpoly.github.io/Anvil/', life: 'żywe', branches: [] } };
   const L = { wins: { g1: { type: 'gra', pin: 'JV', st } } }, odlozone = [], wrocily = [];
   const g = { R, L, h, REPOS: Object.values(R), store: { sel: 'JV' }, t: (x) => x, noRepo: () => h('p'), pad: (...k) => h('div', null, k), sigil: () => null, gamesInWindow: () => true,
-    B: { versionsOf, verGra, verDomyslna, verLabel: (v) => v.nazwa, tylkoWKarcie: () => false }, guestForUrl: () => null, ramkaZTarcza: (f) => h('div', null, f), liveBar: () => h('div', { class: 'pasek' }),
+    B: { versionsOf, verGra, verDomyslna, verLabel: (v) => v.nazwa, tylkoWKarcie: () => false, doGrania: (r) => !!r.pages && r.life !== 'zakończone', kopieGry: (r) => r.kopie || [] }, guestForUrl: () => null, ramkaZTarcza: (f) => h('div', null, f), liveBar: () => h('div', { class: 'pasek' }),
     wrocDoGry: (c, box, url) => { const i = odlozone.findIndex((x) => x.e.url === url); if (i < 0) return null; const [x] = odlozone.splice(i, 1); wrocily.push(url); box.append(x.el); return x; },
     liveFrame: (url) => h('iframe', { src: url }), attachLive: (c, frame, url, title) => ({ url, title }), odlozGre: (e, el) => odlozone.push({ e, el }) };
   const { renderGame, wersjaOkna } = new Function(...Object.keys(g), kod + 'return { renderGame, wersjaOkna };')(...Object.values(g));
