@@ -104,7 +104,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function wczytajDane() {
     const d0 = P.dane(), d = M.rodzinyZReki(d0, regula);
     bezRodziny = String(d0.bezRodziny || ''); zDanych = { rodziny: new Map(d0.rodziny.map((f) => [f.id, f.nazwa])), rzeczy: new Map(d0.rzeczy.map((r) => [r.id, r.rodzina || ''])) };
-    rzeczy = d.rzeczy; rodziny = d.rodziny;
+    rzeczy = d.rzeczy.map((r) => (!r.rodzina || r.rodzina === bezRodziny ? { ...r, luzem: true } : r)); rodziny = d.rodziny;
     poId = new Map(rzeczy.map((r) => [r.id, r]));
     nazwyRodzin = new Map(rodziny.map((f) => [f.id, f.nazwa]));
   }
@@ -874,9 +874,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       if (w.zmiany.length) zapis.aktReki(w.zmiany);
       przeliczCiekly();
       poZmianieUkladu(ruchM.co === 'zamien' ? t_('zamiana w mozaice') : t_('wstawienie obok'), { reguleJuzMam: true });
-      const na = (i) => (poId.get(i) || {}).nazwa || String(i);
+      const na = (i) => (poId.get(i) || {}).nazwa || String(i), KRAWEDZ = { n: 'przy górnej krawędzi, obok wszystkiego', s: 'przy dolnej krawędzi, obok wszystkiego', e: 'przy prawej krawędzi, obok wszystkiego', w: 'przy lewej krawędzi, obok wszystkiego' };
       const STR = { n: 'nad {0}', s: 'pod {0}', e: 'z prawej od {0}', w: 'z lewej od {0}' };
-      powiedzWOknie(ruchM.co === 'zamien' ? t_('Zamienione miejscami: {0} ↔ {1}. Ctrl+Z cofa.', na(g.id), na(g.cel.cel)) : t_('{0} stoi teraz {1}. Ctrl+Z cofa.', na(g.id), t_(STR[g.cel.strefa] || 'obok {0}', na(g.cel.cel))));
+      powiedzWOknie(ruchM.co === 'zamien' ? t_('Zamienione miejscami: {0} ↔ {1}. Ctrl+Z cofa.', na(g.id), na(g.cel.cel)) : t_('{0} stoi teraz {1}. Ctrl+Z cofa.', na(g.id), g.cel.strefa[0] === 'K' ? t_(KRAWEDZ[g.cel.strefa[2]]) : g.cel.strefa[0] === 'D' ? t_(STR[g.cel.strefa[2]], t_('rodziny „{0}”', nazwaRodziny((g.zamrozony.dzielnice.find((d) => d.czlonkowie.includes(g.cel.cel)) || { klucz: 'r:' }).klucz.slice(2)))) : t_(STR[g.cel.strefa] || 'obok {0}', na(g.cel.cel))));
     } else {
       if (g.zmiany && g.zmiany.length) zapis.aktReki(g.zmiany);
       poZmianieUkladu(t_('położenie'));

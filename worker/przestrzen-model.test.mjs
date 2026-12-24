@@ -210,7 +210,7 @@ test('przestawienie rusza tylko to, czego ręka dotknęła: poza niesionym i cel
     const rz = zestaw(n), st = n === 29 ? STALY29 : M.ukladStaly({ rzeczy: rz, miara: 'c' }), kont = kontekst(rz, st, o), { regula, uklad: przed } = stan({}, kont), r = los(71), ids = rz.map((p) => p.id);
     let ile = 0, pod = 0, najw = 0;
     for (let i = 0; i < (n === 29 ? 600 : 80); i++) {
-      const id = ids[Math.floor(r() * ids.length)], pkt = { x: r() * o[0], y: r() * o[1] }, c = M.celUpuszczenia(przed, pkt, id); if (!c) continue;
+      const id = ids[Math.floor(r() * ids.length)], pkt = { x: r() * o[0], y: r() * o[1] }, c = M.celUpuszczenia(przed, pkt, id); if (!c || c.strefa.includes(':')) continue; // krawędź tacy i okna: osobny gest, przestrzen-luzem.test.mjs
       const po = stan(M.ruchMozaiki(regula, c.strefa === 'srodek' ? { co: 'zamien', a: id, b: c.cel } : { co: 'wstawObok', id, cel: c.cel, strona: c.strefa }, kont).regula, kont).uklad;
       const inne = ruszone(przed, po, [id, c.cel]); ile++; najw = Math.max(najw, inne.length); if (zawiera(po.komorki.get(id), pkt)) pod++;
       assert.ok(Math.abs(suma(po) - o[0] * o[1]) < 1, 'okno dalej wypełnione');
@@ -264,7 +264,7 @@ test('róg kafla daje dwie linie, brzeg jedną, środek żadnej; ciągnięty ró
   assert.deepEqual(M.linieW(null, { x: 1, y: 1 }), { linie: [], kursor: null }); assert.deepEqual(M.linieW(u, null), { linie: [], kursor: null });
 });
 // Druga linia (Fable, 24 XII): kafel przerzucony na drugą stronę sąsiada tracił blisko połowę pola, a sąsiad rósł do trzech razy.
-const poRuchach = (n, kont, ziarno) => { const ids = PROJEKTY.map((p) => p.id), r = los(ziarno); let { regula: R, uklad: u } = stan({}, kont); for (let i = 0; i < n; i++) { const id = ids[Math.floor(r() * ids.length)], c = M.celUpuszczenia(u, { x: r() * kont.okno.w, y: r() * kont.okno.h }, id); if (!c) continue; R = c.strefa === 'srodek' ? M.zamien(R, id, c.cel, kont) : M.wstawObok(R, id, c.cel, c.strefa, kont); u = stan(R, kont).uklad; } return { R, u }; };
+const poRuchach = (n, kont, ziarno) => { const ids = PROJEKTY.map((p) => p.id), r = los(ziarno); let { regula: R, uklad: u } = stan({}, kont); for (let i = 0; i < n; i++) { const id = ids[Math.floor(r() * ids.length)], c = M.celUpuszczenia(u, { x: r() * kont.okno.w, y: r() * kont.okno.h }, id); if (!c || c.strefa.includes(':')) continue; R = c.strefa === 'srodek' ? M.zamien(R, id, c.cel, kont) : M.wstawObok(R, id, c.cel, c.strefa, kont); u = stan(R, kont).uklad; } return { R, u }; };
 const paryLisci = (n, L = []) => { if (n && 'g' in n) paryLisci(n.w, L); else if (n && n.a) { if ('r' in n.a && 'r' in n.b) L.push([n.a.r, n.b.r], [n.b.r, n.a.r]); paryLisci(n.a, L); paryLisci(n.b, L); } return L; };
 test('przerzut na drugą stronę sąsiada z tej samej pary zostawia oba pola bez zmian i nie rusza nikogo innego, na świeżej planszy i po 40 ruchach', () => {
   // osiem ziaren na dużym oknie: do 24 XII pola czytało się z wagi węzła, a gdy para miała nad sobą wagę miejsca, przerzut zmieniał obie wielkości (ziarno 97 tego nie pokazywało)
@@ -327,7 +327,7 @@ test('upuszczenie b) cel i strefa z zamrożonego układu sprzed chwytu: ten sam 
     const zPodgladu = M.celUpuszczenia(podglad, pkt, 'p01');
     if (JSON.stringify(zPodgladu) !== JSON.stringify(c)) rozne++;
     punkty++;
-    if (c) { assert.notEqual(c.cel, 'p01'); assert.ok(zawiera(przed.komorki.get(c.cel), pkt)); assert.equal(c.strefa, M.strefaUpuszczenia(przed.komorki.get(c.cel), pkt)); }
+    if (c && !c.strefa.includes(':')) { assert.notEqual(c.cel, 'p01'); assert.ok(zawiera(przed.komorki.get(c.cel), pkt)); assert.equal(c.strefa, M.strefaUpuszczenia(przed.komorki.get(c.cel), pkt)); }
   }
   assert.equal(M.celUpuszczenia(przed, sr(przed.komorki.get('p01')), 'p01'), null, 'nad własną komórką nie ma celu');
   console.log(`[upuszczenie b] w ${rozne} z ${punkty} punktów cel liczony z pokazanego podglądu byłby inny niż z układu sprzed chwytu (to byłoby migotanie)`);
