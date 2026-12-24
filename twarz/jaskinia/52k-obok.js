@@ -31,8 +31,12 @@ function zywaRoznice(p, q, ile = 3) {
 }
 const zywaNapis = (p, s, v) => { const o = p.opis[zywaSlowa(s)] || {}; if (typeof v === 'number') { const m = o.krok > 0 ? Math.max(0, Math.min(3, Math.ceil(-Math.log10(o.krok) - 1e-9))) : 2; return String(+v.toFixed(m)).replace('.', ',') + (o.jedn ? ' ' + o.jedn : ''); } if (typeof v === 'boolean') return t(v ? 'tak' : 'nie'); const w = arr(o.wybor).find(x => (Array.isArray(x) ? x[0] : x) === v); return lstr(Array.isArray(w) ? w[1] : v, 24); };
 /* the cars (figures, cursors) of windows that are compared stand in one another's scene; for the tool each is a shadow (cien) that takes nobody's place */
+/* Which of the others a window is, seen from this one. The one its panel compares with is the first, and blue: its marks at the sliders, its ghost in the
+   picture and its line in the chart of a ride (52l) are one colour, so nobody has to read a legend twice */
+const ZYWA_BARWY = ['#6aa8ff', '#45d0a4', '#ff8ad0'];
+function zywaObokNr(g, x) { const p = zywaObokOkna(g), l = wejscieRazem(g).filter(o => o.id !== g).sort((a, b) => (b === p) - (a === p)); return Math.max(0, l.findIndex(o => o.id === x)) % 3; }
 function zywaGdzieObok(e, p, x) {
-  const byly = new Set(); for (const o of wejscieRazem(e.id)) { const q = o !== e && ZYWE.get(o.zywa); if (q && q !== p && !byly.has(q) && zywaNarz(o) === zywaNarz(e)) { byly.add(q); zywaGdzie(q, e.id, { x, imie: winTitle(e.id), cien: true }); } }
+  const byly = new Set(); for (const o of wejscieRazem(e.id)) { const q = o !== e && ZYWE.get(o.zywa); if (q && q !== p && !byly.has(q) && zywaNarz(o) === zywaNarz(e)) { byly.add(q); zywaGdzie(q, e.id, { x, imie: winTitle(e.id), cien: true, barwa: ZYWA_BARWY[zywaObokNr(o.id, e.id)] }); } }
 }
 function zywaCienie() { for (const p of ZYWE.values()) for (const o of (p.miejsca || new Map()).keys()) { const w = LIVE.get(o); if (w && w.zywa !== p.klucz && !wejscieRazem(o).some(x => x.zywa === p.klucz)) zywaGdzie(p, o, null); } }
 
