@@ -1,0 +1,32 @@
+// Biblioteki dla okien narzędzi (24 XII 2026, Opus Code). Jozz, 23 XII: Jaskinia ma być „kompletna i przygotowana zeby własnie zrobić na niej
+// w pełni jv web nowe”. Gra z fizyką i obrazem 3D nie mogła dotąd mieszkać w domu: każde narzędzie to jeden plik bez sieci, three.js z Box3D
+// waży półtora megabajta, a WebAssembly było w piaskownicy zamknięte. Zmiana w grze szła więc przez wydanie w cudzym repozytorium, po kilka minut.
+// Teraz narzędzie pisze zwyczajnie `import * as THREE from 'three'`, a dom podaje bibliotekę z własnego adresu. Kod samej gry zostaje mały, więc
+// nowa wersja to jedno żądanie i parę sekund.
+// Pliki składa tools/klocki-zbuduj.mjs. Wydany plik się nie zmienia. Nowa wersja biblioteki dochodzi obok i dostaje nazwę z numerem („three@0.190.0”);
+// gołe „three” przestawia dopiero ten, kto sprawdził narzędzia, które go używają.
+
+const THREE = '0.180.0', BOX3D = '0.0.2';
+export const DODATKI_THREE = [
+  'controls/OrbitControls.js', 'controls/MapControls.js', 'controls/TransformControls.js', 'controls/PointerLockControls.js', 'controls/DragControls.js',
+  'loaders/GLTFLoader.js', 'loaders/OBJLoader.js', 'loaders/MTLLoader.js', 'loaders/STLLoader.js', 'exporters/GLTFExporter.js',
+  'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js', 'geometries/RoundedBoxGeometry.js', 'geometries/ConvexGeometry.js', 'geometries/DecalGeometry.js',
+  'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/ShaderPass.js', 'postprocessing/OutputPass.js', 'postprocessing/UnrealBloomPass.js', 'postprocessing/GTAOPass.js', 'postprocessing/BokehPass.js', 'postprocessing/SMAAPass.js', 'postprocessing/OutlinePass.js',
+  'environments/RoomEnvironment.js', 'objects/Sky.js', 'objects/Water.js', 'objects/Reflector.js', 'csm/CSM.js',
+  'lines/Line2.js', 'lines/LineGeometry.js', 'lines/LineMaterial.js', 'lines/LineSegments2.js', 'lines/LineSegmentsGeometry.js',
+  'math/SimplexNoise.js', 'math/ImprovedNoise.js', 'math/Capsule.js', 'math/Octree.js', 'math/MeshSurfaceSampler.js', 'libs/stats.module.js',
+];
+const PLIK = { three: `/klocki/three-${THREE}.mjs`, dodatki: `/klocki/three-dodatki-${THREE}.mjs`, box3d: `/klocki/box3d-${BOX3D}.mjs` };
+export const BIBLIOTEKI = {
+  three: PLIK.three, [`three@${THREE}`]: PLIK.three, 'three/addons': PLIK.dodatki, box3d: PLIK.box3d, [`box3d@${BOX3D}`]: PLIK.box3d, 'box3d.js': PLIK.box3d, 'box3d.js/inline': PLIK.box3d,
+  ...Object.fromEntries(DODATKI_THREE.flatMap((s) => [['three/addons/' + s, PLIK.dodatki], ['three/examples/jsm/' + s, PLIK.dodatki]])),
+};
+export const PLIKI_BIBLIOTEK = [...new Set(Object.values(BIBLIOTEKI))];
+
+// Mapa importu dla strony narzędzia: tylko nazwy, które w nim stoją. Idzie przed każdy jego skrypt, bo przeglądarka czyta mapę raz, przed pierwszym modułem.
+export function mapaBibliotek(html) {
+  const uzyte = Object.keys(BIBLIOTEKI).filter((n) => html.includes(`'${n}'`) || html.includes(`"${n}"`) || html.includes('`' + n + '`'));
+  if (!uzyte.length || /<script[^>]*\btype\s*=\s*["']?importmap/i.test(html)) return '';
+  if (uzyte.some((n) => BIBLIOTEKI[n] === PLIK.dodatki) && !uzyte.includes('three')) uzyte.push('three'); // dodatki same biorą three
+  return `<script type="importmap" id="jaskinia-biblioteki">${JSON.stringify({ imports: Object.fromEntries(uzyte.map((n) => [n, BIBLIOTEKI[n]])) })}</script>`;
+}

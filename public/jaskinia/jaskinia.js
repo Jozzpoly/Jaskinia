@@ -8245,6 +8245,8 @@ const EN = {
   'kliknij, żeby zabrać ją temu oknu': 'click to take it back from this window',
   'tekst notatki: napis do 200 000 znaków': 'the text of a note: a string up to 200,000 characters',
   'notatka: co = wybierz | nowa | lista | czytaj | pisz': 'notatka: co = wybierz | nowa | lista | czytaj | pisz',
+  'Wejdź teraz': 'Bring it in now',
+  'podaj identyfikator pliku z domu (plik/1, 26 znaków)': 'give the id of a file in the house (plik/1, 26 characters)',
   'Jest nowa wersja tego okna; wejdzie, gdy skończysz tu pisać albo grać.': 'There is a new version of this window; it comes in when you finish writing or playing here.',
   'nowa wersja nie powiedziała „hello” w {0} s': 'the new version did not say “hello” within {0} s',
   'okno {0}: nowa wersja z domu startuje obok': 'window {0}: a new version from the house starts beside it',
@@ -15090,6 +15092,7 @@ addEventListener('message', ev => {
     return;
   }
   if (d.type === 'portret') { if (e.gosc) portretZOkna(e, d); return; } // the picture of a work, asked for a moment ago (52b-prace.js)
+  if (e.gosc && d.type === 'read' && d.what === 'plik') { oknoPlik(e, d); return; } // a model, a picture, a sound that lies in the house (52d-okno-rzecz.js)
   if (e.gosc && !LIVE_SPEECH.includes(d.type) && (d.id !== undefined || GOSC_PYTANIA.includes(d.type))) { askHost(e, d); return; } // a guest's question goes to the window host
   const now = Date.now();
   if (d.type === 'hello') {
@@ -15896,6 +15899,7 @@ async function readForGuestNow(o, path) {
   const r = await fetch(new URL(path, location.href).href, { headers: { accept: 'application/json', 'x-gosc': o.gosc.id }, credentials: guestPath(o.url) ? 'same-origin' : 'omit', cache: 'no-store', signal });
   const cost = /wiersze-czytane=(\d+)/.exec(r.headers.get('x-koszt') || '');
   guestRows += cost ? Number(cost[1]) : path.startsWith('/api/srodowisko/spis') ? 3000 : 50;
+  if (r.ok && path.startsWith('/api/srodowisko/bajty?')) return { typ: r.headers.get('content-type') || '', bajty: await r.arrayBuffer() };
   const d = await r.json().catch(() => null);
   if (!r.ok || !d || d.ok === false) throw new Error((d && (d.blad || d.error)) || t('Miejsce odpowiedziało: {0}', r.status));
   return d;
@@ -16974,6 +16978,22 @@ function oknoPowitaj(e, frame) {
     talk({ type: 'restore', state: s });
   });
 }
+/* a file of the house for the tool that asked (jk.plik): the bytes never change, so a window opened again asks for nothing. Four at a time: a game with
+   twenty models does not hold up the rest of the page */
+const OKNO_PLIKI = new Map(); let oknoPlikiLeci = 0; const oknoPlikiCzeka = [];
+async function oknoPlik(e, d) {
+  const id = typeof d.rzecz === 'string' && /^[0-9a-z]{26}$/.test(d.rzecz) ? d.rzecz : null, k = (e.gosc && e.gosc.id) + ':' + id; let o;
+  try {
+    if (!id) throw new Error(t('podaj identyfikator pliku z domu (plik/1, 26 znaków)'));
+    let p = OKNO_PLIKI.get(k); if (!p) { p = oknoPlikWez(e, id); OKNO_PLIKI.set(k, p); p.catch(() => OKNO_PLIKI.delete(k)); }
+    o = { type: 'result', id: d.id, ok: true, data: await p };
+  } catch (err) { o = { type: 'result', id: d.id, ok: false, error: String(err && err.message || err) }; }
+  liveTalk(e, o);
+}
+async function oknoPlikWez(e, id) {
+  if (oknoPlikiLeci >= 4) await new Promise(ok => oknoPlikiCzeka.push(ok));
+  oknoPlikiLeci++; try { return await readForGuestNow({ gosc: e.gosc, url: e.url }, '/api/srodowisko/bajty?rzecz=' + id); } finally { oknoPlikiLeci--; const n = oknoPlikiCzeka.shift(); if (n) n(); }
+}
 function oknoPas(e, tekst, guziki) {
   const p = e.okno.pas;
   if (!tekst) { p.hidden = true; p.replaceChildren(); return; }
@@ -17200,7 +17220,7 @@ function oknoPodmien(e, g) {
   if (e.okno.nowa && e.okno.nowa.url === g.url) return;
   if (e.okno.nowa) oknoPorzuc(e, null);
   if (oknoMaKlawisze(e) && document.hasFocus()) {
-    if (!e.okno.czeka) { e.okno.czeka = g; oknoPas(e, t('Jest nowa wersja tego okna; wejdzie, gdy skończysz tu pisać albo grać.')); const spr = () => { if (LIVE.get(e.id) !== e || !e.okno.czeka) return; if (oknoMaKlawisze(e) && document.hasFocus()) { setTimeout(spr, 500); return; } const g2 = e.okno.czeka; e.okno.czeka = null; oknoPodmien(e, g2); }; setTimeout(spr, 500); }
+    if (!e.okno.czeka) { e.okno.czeka = g; oknoPas(e, t('Jest nowa wersja tego okna; wejdzie, gdy skończysz tu pisać albo grać.'), [h('button', { class: 'jk-tb', type: 'button', text: t('Wejdź teraz'), onclick: () => { const n = e.okno.czeka; if (!n) return; e.okno.czeka = null; e.okno.klawiszePo = true; oknoPodmien(e, n); } })]); const spr = () => { if (LIVE.get(e.id) !== e || !e.okno.czeka) return; if (oknoMaKlawisze(e) && document.hasFocus()) { setTimeout(spr, 500); return; } const g2 = e.okno.czeka; e.okno.czeka = null; oknoPodmien(e, g2); }; setTimeout(spr, 500); }
     else e.okno.czeka = g;
     return;
   }
@@ -17239,7 +17259,8 @@ addEventListener('message', ev => {
       const wolno = (d.type === 'read' && d.what === 'projekt')
         || (d.type === 'notatka' && (d.co === 'lista' || d.co === 'czytaj'))
         || d.type === 'narzedzia';
-      if (d.type === 'praca' && ['otworz', 'stan', 'kroki'].includes(d.co)) zywaWiadomosc(e2, d); // it may read the work it will hold
+      if (d.type === 'read' && d.what === 'plik') oknoPlik(e2, d); // a game draws its first picture from its models
+      else if (d.type === 'praca' && ['otworz', 'stan', 'kroki'].includes(d.co)) zywaWiadomosc(e2, d); // it may read the work it will hold
       else if (d.type === 'praca' && d.co === 'zmien') (n.praca ||= []).push(d); // and what it writes at its start waits with it
       else if (wolno) oknoWiadomosc(e2, d);
       else if (d.id !== undefined) liveTalk(e2, { type: 'result', id: d.id, ok: false, error: t('to okno jeszcze nie weszło na miejsce poprzedniej wersji; zapytaj po hello') });
@@ -17258,6 +17279,7 @@ function oknoWejdz(e, n, d) {
   guestHosts.delete(e);
   e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [] }; e.helloT = Date.now();
   const st = L.wins[e.id]?.st; if (st) st.url = n.url;
+  if (e.okno.klawiszePo) { e.okno.klawiszePo = false; focusGame(e.id); } // he asked for it in the middle of a game: the keys go back to it
   e.okno.ostatniaPodmiana = Math.round(performance.now() - n.t0);
   zywaPoPodmianie(e, n.praca);
   oknoPas(e, null);

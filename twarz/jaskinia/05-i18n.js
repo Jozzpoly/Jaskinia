@@ -1633,6 +1633,8 @@ const EN = {
   'kliknij, żeby zabrać ją temu oknu': 'click to take it back from this window',
   'tekst notatki: napis do 200 000 znaków': 'the text of a note: a string up to 200,000 characters',
   'notatka: co = wybierz | nowa | lista | czytaj | pisz': 'notatka: co = wybierz | nowa | lista | czytaj | pisz',
+  'Wejdź teraz': 'Bring it in now',
+  'podaj identyfikator pliku z domu (plik/1, 26 znaków)': 'give the id of a file in the house (plik/1, 26 characters)',
   'Jest nowa wersja tego okna; wejdzie, gdy skończysz tu pisać albo grać.': 'There is a new version of this window; it comes in when you finish writing or playing here.',
   'nowa wersja nie powiedziała „hello” w {0} s': 'the new version did not say “hello” within {0} s',
   'okno {0}: nowa wersja z domu startuje obok': 'window {0}: a new version from the house starts beside it',

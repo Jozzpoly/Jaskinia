@@ -1,0 +1,94 @@
+// Druga część umowy okna (/umowa-okna): świat 3D z fizyką w jednym pliku (24 XII 2026, Opus Code). Przykład jest całym plikiem i działa tak, jak stoi:
+// test (umowa-gra.test.mjs) wycina go stąd i sprawdza składnię i nazwy, a ręka (proby/okna/gra-w-domu.mjs) nim jeździ.
+
+export const PRZYKLAD_GRY = String.raw`<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><title>Auto z pudełka</title>
+<style>html,body{height:100%;margin:0;overflow:hidden}canvas{display:block;width:100%;height:100%}</style></head>
+<body class="jk">
+<script type="module">
+import * as THREE from 'three';
+import Box3D from 'box3d';
+
+// scena: to, co człowiek może zmienić, cofnąć i zostawić. Suwaki, kroki, link i drugie okno przychodzą same
+const kolo = (id, nazwa, x, z, skreca) => ({ id, nazwa, x, z, r: 0.42, skreca });
+const p = await jk.praca({
+  nazwa: 'Auto z pudełka', format: 'auto-z-pudelka/1',
+  poczatek: { moc: 400, obroty: 45, sprezyny: 4, przyczepnosc: 1.4, barwa: '#d9534a', 
+    kola: [kolo('lp', 'lewe przednie', -0.95, -1.2, true), kolo('pp', 'prawe przednie', 0.95, -1.2, true), kolo('lt', 'lewe tylne', -0.95, 1.2, false), kolo('pt', 'prawe tylne', 0.95, 1.2, false)] },
+  opis: { moc: { nazwa: 'Moc', od: 0, do: 2000, jedn: 'Nm', poza: true }, obroty: { nazwa: 'Obroty kół', od: 5, do: 120, jedn: 'rad/s', poza: true }, sprezyny: { nazwa: 'Sprężyny', od: 0.5, do: 12, jedn: 'Hz' },
+    przyczepnosc: { nazwa: 'Przyczepność', od: 0, do: 3 }, barwa: { nazwa: 'Barwa' }, kola: { nazwa: 'Koła' }, 'kola.r': { nazwa: 'Promień', od: 0.15, do: 1.2, jedn: 'm' }, 'kola.x': { nazwa: 'W bok', od: -2, do: 2, jedn: 'm' }, 'kola.z': { nazwa: 'Wzdłuż', od: -3, do: 3, jedn: 'm' }, 'kola.skreca': { nazwa: 'Skręca' } }
+});
+
+const b = await Box3D(), def = b.b3DefaultWorldDef(); def.gravity = { x: 0, y: -9.8, z: 0 };
+const swiat = b.b3CreateWorld(def), { b3_staticBody: STOI, b3_dynamicBody: RUSZA } = b.b3BodyType;
+const cialo = (typ, x, y, z, czuwa) => { const d = b.b3DefaultBodyDef(); d.type = typ; d.enableSleep = !czuwa; d.position = { x, y, z }; return b.b3CreateBody(swiat, d); };
+const ksztalt = (gestosc, tarcie) => { const s = b.b3DefaultShapeDef(); s.density = gestosc; s.baseMaterial = { ...s.baseMaterial, friction: tarcie }; return s; };
+
+const obraz = new THREE.WebGLRenderer({ antialias: true }); document.body.append(obraz.domElement); obraz.shadowMap.enabled = true;
+const scena = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(60, 1, 0.1, 500); scena.background = new THREE.Color('#9db4c8'); scena.fog = new THREE.Fog('#9db4c8', 60, 220);
+const slonce = new THREE.DirectionalLight('#fff4e0', 3); slonce.castShadow = true; slonce.shadow.camera.left = slonce.shadow.camera.bottom = -25; slonce.shadow.camera.right = slonce.shadow.camera.top = 25; slonce.shadow.mapSize.set(2048, 2048);
+scena.add(slonce, slonce.target, new THREE.HemisphereLight('#dfefff', '#6b6257', 1.4), new THREE.GridHelper(400, 200, '#6d7a86', '#8794a0'));
+const pudlo = (x, y, z, barwa) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x, y, z), new THREE.MeshStandardMaterial({ color: barwa, roughness: 0.7 })); m.castShadow = m.receiveShadow = true; scena.add(m); return m; };
+
+b.b3CreateBoxShape(cialo(STOI, 0, -0.5, 0), ksztalt(1, 1), 200, 0.5, 200); pudlo(400, 1, 400, '#93a08f').position.y = -0.51;
+const skrzynki = Array.from({ length: 40 }, (_, i) => { const c = cialo(RUSZA, (i % 8 - 3.5) * 1.05, 0.5 + Math.floor(i / 8) * 1.02, -30); b.b3CreateBoxShape(c, ksztalt(20, 0.6), 0.5, 0.5, 0.5); return { c, m: pudlo(1, 1, 1, '#c9a26b') }; });
+
+let auto = null; // nadwozie, koła i ich obrazy; budowane ze sceny
+const OS = { v: { x: 0.5, y: 0.5, z: 0.5 }, s: 0.5 }; // koło: x ramy w górę (sprężyna i skręt), z ramy w bok (oś)
+function zbuduj(s, gdzie = { x: 0, y: 1.2, z: 0 }, obrot = null) {
+  if (auto) { for (const k of auto.kola) { b.b3DestroyBody(k.c); scena.remove(k.m); } b.b3DestroyBody(auto.c); scena.remove(auto.m); }
+  const c = cialo(RUSZA, gdzie.x, gdzie.y, gdzie.z, true), m = pudlo(1.5, 0.5, 3.2, s.barwa); b.b3CreateBoxShape(c, ksztalt(120, 0.5), 0.75, 0.25, 1.6); if (obrot) b.b3Body_SetTransform(c, gdzie, obrot);
+  auto = { c, m, kola: s.kola.map((k) => {
+    const p0 = { x: k.x, y: -0.2, z: k.z }, w = b.b3Body_GetWorldPoint(c, p0), q = cialo(RUSZA, w.x, w.y, w.z), j = b.b3DefaultWheelJointDef(); if (obrot) b.b3Body_SetTransform(q, w, obrot);
+    b.b3CreateSphereShape(q, ksztalt(60, s.przyczepnosc), { center: { x: 0, y: 0, z: 0 }, radius: k.r });
+    j.base = { ...j.base, bodyIdA: c, bodyIdB: q, localFrameA: { p: p0, q: OS }, localFrameB: { p: { x: 0, y: 0, z: 0 }, q: OS } };
+    Object.assign(j, { enableSuspensionSpring: true, suspensionHertz: s.sprezyny, suspensionDampingRatio: 0.7, enableSuspensionLimit: true, lowerSuspensionLimit: -0.25, upperSuspensionLimit: 0.25, enableSpinMotor: true, maxSpinTorque: s.moc, enableSteering: k.skreca, steeringHertz: 8, steeringDampingRatio: 1, maxSteeringTorque: 2000 });
+    const g = new THREE.CylinderGeometry(k.r, k.r, 0.3, 20).rotateZ(Math.PI / 2), o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#23262b', roughness: 0.9, flatShading: true })); o.castShadow = true; scena.add(o);
+    return { c: q, m: o, j: b.b3CreateWheelJoint(swiat, j), skreca: k.skreca };
+  }) };
+}
+// inny kształt auta: buduj w tym samym miejscu; sama liczba: przestaw, a auto jedzie dalej
+let ksztaltAuta = ''; p.na((s) => {
+  const k = JSON.stringify([s.kola, s.przyczepnosc, s.barwa]);
+  if (k !== ksztaltAuta) { ksztaltAuta = k; auto ? zbuduj(s, b.b3Body_GetPosition(auto.c), b.b3Body_GetRotation(auto.c)) : zbuduj(s); }
+  for (const x of auto.kola) { b.b3WheelJoint_SetMaxSpinTorque(x.j, s.moc); b.b3WheelJoint_SetSuspensionHertz(x.j, s.sprezyny); }
+});
+
+const kl = new Set(); addEventListener('keydown', (e) => { if (e.code === 'KeyR') zbuduj(p.stan); else if (/^(Key[WASD]|Arrow.*|Space)$/.test(e.code)) { kl.add(e.code); e.preventDefault(); } }); addEventListener('keyup', (e) => kl.delete(e.code)); addEventListener('blur', () => kl.clear());
+const jest = (...l) => l.some((x) => kl.has(x)), poloz = (m, c) => { m.position.copy(b.b3Body_GetPosition(c)); const q = b.b3Body_GetRotation(c); m.quaternion.set(q.v.x, q.v.y, q.v.z, q.s); };
+function krok() {
+  const gaz = jest('KeyW', 'ArrowUp') - jest('KeyS', 'ArrowDown'), skret = jest('KeyA', 'ArrowLeft') - jest('KeyD', 'ArrowRight');
+  for (const k of auto.kola) { b.b3WheelJoint_SetSpinMotorSpeed(k.j, jest('Space') ? 0 : -gaz * p.stan.obroty); b.b3WheelJoint_SetMaxSpinTorque(k.j, gaz || jest('Space') ? p.stan.moc : 12); if (k.skreca) b.b3WheelJoint_SetTargetSteeringAngle(k.j, skret * 0.5); }
+  b.b3World_Step(swiat, 1 / 60, 4);
+}
+let ost = 0, zapas = 0; const cel = new THREE.Vector3(), za = new THREE.Vector3(0, 3, 8);
+obraz.setAnimationLoop((t) => {
+  zapas = Math.min(0.1, zapas + (t - ost) / 1000); ost = t; while (zapas > 1 / 60) { krok(); zapas -= 1 / 60; } // zawsze ten sam krok fizyki, niezależnie od ekranu
+  poloz(auto.m, auto.c); for (const k of [...auto.kola, ...skrzynki]) poloz(k.m, k.c);
+  cel.lerp(auto.m.position, 0.2); kamera.position.lerp(za.set(0, 3, 8).applyQuaternion(auto.m.quaternion).setY(3).add(auto.m.position), 0.08); kamera.lookAt(cel.x, cel.y + 0.6, cel.z); slonce.position.copy(auto.m.position).add({ x: 14, y: 26, z: 10 }); slonce.target.position.copy(auto.m.position);
+  const { clientWidth: sz, clientHeight: wy } = obraz.domElement; if (obraz.domElement.width !== Math.floor(sz * devicePixelRatio) || obraz.domElement.height !== Math.floor(wy * devicePixelRatio)) { obraz.setPixelRatio(devicePixelRatio); obraz.setSize(sz, wy, false); kamera.aspect = sz / wy; kamera.updateProjectionMatrix(); }
+  obraz.render(scena, kamera);
+  if (Math.floor(t / 250) !== Math.floor((t - 16) / 250)) { const v = b.b3Body_GetLinearVelocity(auto.c); jk.mow('signals', { values: { 'prędkość km/h': Math.round(Math.hypot(v.x, v.y, v.z) * 36) / 10 } }); }
+});
+</script></body></html>`;
+
+export const UMOWA_GRY = `ŚWIAT 3D Z FIZYKĄ, TEŻ W JEDNYM PLIKU (od 24 XII 2026)
+Gra mieszka w domu tak samo jak każde okno: kładziesz ją dwoma żądaniami (niżej), a jej nowa wersja wchodzi w otwarte okno po paru sekundach i zostawia pracę.
+Biblioteki podaje dom, więc w pliku jest tylko Twój kod:
+  import * as THREE from 'three';                                            three.js 0.180
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js';    dodatki pod ścieżkami z dokumentacji three.js; które są: worker/biblioteki.mjs
+  import Box3D from 'box3d';                                                 Box3D 0.0.2: const b = await Box3D(), dalej nazwy jak w C (b.b3CreateWorld, b.b3World_Step…)
+  const model = await jk.plik('<id>');                                       plik z domu (plik/1: model, obraz, dźwięk, do 1,5 MB) jako Blob
+Spod żadnego innego adresu nic nie wejdzie: okno nie ma sieci. Brakuje Ci biblioteki, dołóż ją w worker/biblioteki.mjs.
+
+Cały plik, gotowy do użycia. Suwak każdego koła, kroki, cofanie, link i drugie okno na to samo auto przychodzą same:
+${PRZYKLAD_GRY}
+
+Co warto wiedzieć:
+  - W scenie (jk.praca) trzymaj to, z czego świat jest zbudowany. Położeń z każdej klatki tam nie wkładaj: liczy je fizyka w oknie, a innym pokazuje je p.tu.
+  - Fizyka idzie stałym krokiem, niezależnie od ekranu. Wtedy ten sam przejazd daje się powtórzyć co do kroku.
+  - Zmieniła się liczba: przestaw ją na żywym złączu, a auto jedzie dalej. Zmienił się kształt: zbuduj ciało od nowa w tym samym miejscu.
+  - Ciało, które zasnęło, nie słyszy silnika w kole. To, co prowadzi człowiek, ma enableSleep: false.
+  - Podaj w opisie od i do, nawet bardzo szeroko: z nich biorą się suwaki, los i cztery wersje obok siebie.
+  - Osobny wątek: new Worker(URL.createObjectURL(new Blob([kod], { type: 'text/javascript' })), { type: 'module' }). Nazw bibliotek nie zna, więc daj mu adres: import.meta.resolve('box3d').
+`.split('\n');

@@ -11,6 +11,7 @@ import { ogon, czytajOgon } from '../public/adres-rzeczy.mjs';
 import { sprawdzSpojnosc } from './spojnosc.mjs';
 import { policzUstawienia, policzUstawieniaDlaNazw, stronaUstawien } from './ustawienia.mjs';
 import { bajtyDlaCzytajacego, NAJWIEKSZY_PLIK } from './pliki.mjs';
+import { PLIKI_BIBLIOTEK } from './biblioteki.mjs';
 import { poprawneImie } from './miejsce.mjs';
 import { CZYTELNIK_PODGLADU } from './srodowisko.mjs';
 
@@ -24,7 +25,12 @@ const json = (o) => new Response(JSON.stringify(o), { status: o && o.ok === fals
 // i bez dostępu do czegokolwiek pod adresem Miejsca) i bez sieci. Izolacja jest brakiem wiązania, nie uważnym kodem.
 // Znana luka próby: gość może sam przejść pod obcy adres i wynieść to, co przeczytał przez okno. Dlatego gość ma
 // dostawać tylko to, co wolno zobaczyć gościowi (plan budowy, par. 0b, pkt 7), a nie to, co widzi właściciel.
-export const CSP_GOSCIA = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'; webrtc 'block'";
+// Od 24 XII 2026 gość bierze też biblioteki z domu (worker/biblioteki.mjs): gra z fizyką i obrazem 3D może mieszkać tutaj.
+//   - pliki bibliotek są wymienione z nazwy, nie przez folder: po niczym innym pod adresem domu skrypt gościa nie sięgnie, a wymyślony adres
+//     nie obudzi Workera (doba ma ich sto tysięcy i jest wspólna dla całego konta);
+//   - 'unsafe-eval' nie daje nic, czego gość nie miał: kod wpisany w stronę i tak uruchamia każdy tekst. Potrzebuje go WebAssembly i jego spoiwo;
+//   - blob: i data: to jego własne bajty, już w pamięci tego okna. Wątek z bloba dziedziczy ten sam nagłówek, więc też nie ma sieci.
+export const cspGoscia = (origin) => `sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' ${PLIKI_BIBLIOTEK.map((p) => origin + p).join(' ')}; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src data: blob:; frame-src 'none'; worker-src blob:; form-action 'none'; base-uri 'none'; webrtc 'block'`;
 
 // Ciało czytamy jako bajty i dekodujemy ściśle: zły zapis znaków odbija się od drzwi, a poprawna treść, w której
 // ktoś celowo użył znaku zastępczego, przechodzi (zmierzone 17 XI: curl z konsoli Windows wysłał polskie litery
@@ -36,7 +42,7 @@ export async function cialoTekstem(request) {
 
 const liczba = (x) => (x !== null && /^\d{1,15}$/.test(x) ? Number(x) : null);
 // Trasy, którymi strona gospodarza czyta w imieniu narzędzia w oknie (nagłówek X-Gosc): to, co nazywa umowa okna.
-const Z_OKNA = ['/api/srodowisko/spis', '/api/srodowisko/rzecz', '/api/srodowisko/ksztalty', '/api/srodowisko/ustawienia'];
+const Z_OKNA = ['/api/srodowisko/spis', '/api/srodowisko/rzecz', '/api/srodowisko/ksztalty', '/api/srodowisko/ustawienia', '/api/srodowisko/bajty'];
 
 // pola=<lista>: rzut każdej rzeczy spisu na wybrane pola (10 XII 2026, prośba Fable pod rzeczy dowolnego rodzaju na
 // powierzchni serca: przynależność widoku to zapytanie spisu, a powierzchni wystarcza kilka pól). Wiersze bazy są te same,
@@ -362,7 +368,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
   const znakow = liczba(p.get('znakow'));
   const dane = (o) => json(znakow === null ? o : zmiesc(o, Math.max(2000, znakow), JAK_DALEJ[sciezka] ? (c) => JAK_DALEJ[sciezka](p, c) : null));
   if (request.method === 'GET') {
-    if (goscCzyta !== null && !Z_OKNA.includes(sciezka)) return json({ ok: false, status: 403, blad: 'z okna czyta się tylko spis, rzecz, kształty i ustawienia (umowa okna: /umowa-okna)' });
+    if (goscCzyta !== null && !Z_OKNA.includes(sciezka)) return json({ ok: false, status: 403, blad: 'z okna czyta się tylko spis, rzecz, kształty, ustawienia i bajty pliku (umowa okna: /umowa-okna)' });
     // Skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika, nie widok miejsca.
     if (sciezka === '/api/srodowisko/skrzynka') return kto ? dane(skrzynkaZeSlowami(w, kto, { od: liczba(p.get('od')) ?? 0, ile: liczba(p.get('ile')) ?? 50, najnowsze: ['1', 'tak', 'true'].includes(p.get('najnowsze')), przed: liczba(p.get('przed')) })) : json({ ok: false, status: 401, blad: 'skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika' });
     // Narzędzie idące do ramki dostaje stronę pośrednią, z której ramka nie wyjdzie poza jego własny kod (okno-goscia.mjs).
@@ -384,7 +390,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       if (p.get('surowy') === '1') return tekst(kod);
       // Klocki Jaskini (klocki-goscia.mjs): style jk-* i zamiana look na zmienne --jk-*, żeby narzędzie agenta nie wyglądało
       // jak obca ramka (Jozz, 11 XII 04:44); zerowa szczegółowość, więc własny styl narzędzia wygrywa.
-      return new Response(bezWebRTC(zKlockami(kod)), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP_GOSCIA, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
+      return new Response(bezWebRTC(zKlockami(kod)), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': cspGoscia(origin), 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
     }
     if (sciezka === '/api/srodowisko/bajty') {
       const o = bajtyDlaCzytajacego(w, p.get('rzecz'), p.get('odcisk'));

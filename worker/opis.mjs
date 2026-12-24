@@ -9,6 +9,7 @@ import { ETAPY } from './ziarna.mjs';
 import { stanWydan } from './wydania.mjs';
 import { CZASOWNIKI_REKI } from '../public/reka.mjs';
 import { UMOWA_PRACY } from './umowa-praca.mjs';
+import { UMOWA_GRY } from './umowa-gra.mjs';
 
 const dzien = (iso) => String(iso).replace('T', ' ').slice(0, 16) + ' UTC';
 const wiersze = (...w) => w.flat(9).filter((x) => x !== null && x !== undefined && x !== false).join('\n');
@@ -635,6 +636,7 @@ export function umowaOkna() {
     'UMOWA OKNA, POKOLENIA 2 I 3 (okno/2, okno/3)',
     '',
     UMOWA_PRACY,
+    UMOWA_GRY,
     'NIŻEJ: PEŁNA UMOWA WIADOMOŚCI, dla narzędzi, które rozmawiają z Jaskinią same, bez jk',
     'Jak gość (narzędzie albo widok otwarty w oknie Jaskini) rozmawia z gospodarzem, czyli stroną, która go otworzyła.',
     'Pokolenie 1 to kontrakt przyrządu starej Jaskini (hello, state, signals, event, flag); pokolenie 2 dokłada czytanie rzeczy.',
@@ -662,6 +664,7 @@ export function umowaOkna() {
     '                                                    wynik niesie akt, do którego doczytano; po "changed" wystarczy zapytać o zmiany po swoim akcie',
     '  read     {id, what: "rzecz", rzecz: "<id>", historia?}   jedna rzecz z historią: najnowsze wersje, domyślnie 50, historia: ile (do 1000)',
     '  read     {id, what: "ksztalty"}                   rodzaje rzeczy z opisem cech',
+    '  read     {id, what: "plik", rzecz: "<id>"}         bajty pliku z domu (plik/1) jako {typ, bajty: ArrayBuffer}; tylko gdy hi mówi umie: ["plik"]. Prościej: await jk.plik("<id>") oddaje Blob',
     '  read     {id, what: "ja"}                         kim jest czytający, jako który gość jesteś otwarty i czy to okno może pisać',
     '  read     {id, what: "siedlisko", siedlisko?}      wskazane albo najnowsze siedlisko (siedlisko/1) tego świata: {siedlisko: rzecz | null}',
     '  move     {id, move: {co: "poloz"|"odloz"|"przywroc"|"cofnij", rodzaj, cechy, rzecz?, wersja?, obszar?, powod?, do?}, op?}   ruch z okna (tylko okno/3): te same pola co w drzwiach,',
