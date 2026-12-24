@@ -1489,6 +1489,7 @@ const EN = {
   '{0} przejazdy temu': '{0} rides ago',
   'poprzednio': 'before',
   'Czym różniło się od pierwszego; w nawiasie wartość stamtąd': 'How it differed from the first one; its value in brackets',
+  'Najwięcej w całym przejeździe. Najedź na wykres, a pokaże wartość z tej chwili.': 'The most in the whole run. Point at the chart to read the value at that moment.',
   'wartości są już inne': 'the values are different by now',
   'Co rysować': 'What to draw',
   'Ostatni powtórzony przejazd': 'The last repeated ride',
