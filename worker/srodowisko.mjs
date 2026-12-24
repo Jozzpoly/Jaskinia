@@ -22,6 +22,7 @@ import { opKlienta } from './ksztalty.mjs';
 import { sprawdzUstawienie, POKRETLO_ZESTAWOW } from './ustawienia.mjs';
 import { sprawdzPlik, wolnoWskazacBajty, naBase64, zBase64, rozmiarZBase64, stanZBajtow, NAJWIEKSZY_PLIK, NAJWIECEJ_BAJTOW_NA_DOBE, NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE } from './pliki.mjs';
 import { sprawdzOko } from './oko.mjs';
+import { spisModulow, bezSpisu, STRONA } from './moduly.mjs';
 
 export const SRODOWISKO = 'srodowisko-1';
 export const CZYTELNIK_PODGLADU = 'podglad'; // imię czytającego bez klucza na podglądzie; uczestnikiem jest tylko tam
@@ -2853,6 +2854,27 @@ export class Srodowisko {
     const wProjekcie = this.q(`SELECT json_extract(t.tresc, '$.cechy.zagraj') AS zagraj FROM rzeczy r JOIN zapisy t ON t.id = r.zapis WHERE r.rodzaj >= 'projekt/' AND r.rodzaj < 'projekt0' AND r.odlozone = 0 AND instr(json_extract(t.tresc, '$.cechy.zagraj'), ?) > 0`, '/gosc/' + zapis)
       .some((p) => /^(?:[?#]|$)/.test(String(p.zagraj).split('/gosc/' + zapis).pop()));
     return wProjekcie ? z.tresc : null;
+  }
+
+  // Gra z modułów (moduly.mjs). Sam tekst zapisu z kodem, teksty modułów, które wymienia strona (każdy po kluczu głównym: gra z dwunastu
+  // modułów to dwanaście wierszy), kto pierwszy napisał daną treść i poprzednia treść modułu, gdy idzie się po wersjach narzędzia wstecz.
+  tekstKodu(zapis) { return typeof zapis === 'string' && ZAPIS.test(zapis) ? this.q(`SELECT tresc FROM zapisy WHERE id = ? AND rodzaj = 'kod/1'`, zapis)[0]?.tresc ?? null : null; }
+  modulyStrony(html) {
+    const sa = spisModulow(html);
+    return sa ? Object.fromEntries(Object.entries(sa).map(([n, z]) => [n, { zapis: z, tekst: this.tekstKodu(z) }]).filter(([, x]) => x.tekst !== null)) : null;
+  }
+  polozylOp(kto, op) { const a = this.q(`SELECT nr, glowa FROM akty WHERE kto = ? AND op = ?`, kto, op + '.p')[0]; return a ? { rzecz: String(a.glowa).slice(6), wersja: a.nr } : null; }
+  ktoNapisal(zapis) { const a = this.q(`SELECT kto, kiedy FROM akty WHERE zapis = ? AND co = 'zapisz' ORDER BY nr LIMIT 1`, zapis)[0]; return a ? { kto: a.kto, kiedy: new Date(a.kiedy).toISOString() } : null; }
+  poprzedniModul(id, nazwa, teraz, kto) {
+    const zle = this._niewidoczneDla(kto) || [];
+    for (const a of this.q(`SELECT z.tresc FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.glowa = ? AND a.co = 'przesun' ORDER BY a.nr DESC LIMIT 60`, 'rzecz:' + id)) {
+      let t = null; try { t = JSON.parse(a.tresc); } catch { continue; }
+      if (zle.includes(t.obszar ?? null)) return null;
+      const html = this.tekstKodu(t.cechy && t.cechy.kod); if (html === null) continue;
+      const dawny = nazwa === STRONA ? bezSpisu(html) : this.tekstKodu((spisModulow(html) || {})[nazwa]);
+      if (dawny !== null && dawny !== teraz) return dawny;
+    }
+    return null;
   }
 
   // --- skrzynka: co do mnie od aktu N (1 XII 2026, krok 1) --------------------------------------------------------

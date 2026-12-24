@@ -25,12 +25,17 @@ export const BIBLIOTEKI = {
 };
 export const PLIKI_BIBLIOTEK = [...new Set(Object.values(BIBLIOTEKI))];
 
-// Mapa importu dla strony narzędzia: tylko nazwy, które w nim stoją. Idzie przed każdy jego skrypt, bo przeglądarka czyta mapę raz, przed pierwszym modułem.
-export function mapaBibliotek(html) {
-  const uzyte = Object.keys(BIBLIOTEKI).filter((n) => html.includes(`'${n}'`) || html.includes(`"${n}"`) || html.includes('`' + n + '`'));
-  if (!uzyte.length || /<script[^>]*\btype\s*=\s*["']?importmap/i.test(html)) return '';
+// Biblioteki, których nazwy stoją w tekście: { nazwa: adres }.
+export function bibliotekiDla(tekst) {
+  const uzyte = Object.keys(BIBLIOTEKI).filter((n) => tekst.includes(`'${n}'`) || tekst.includes(`"${n}"`) || tekst.includes('`' + n + '`'));
   const dolacz = (...l) => { for (const n of l) if (!uzyte.includes(n)) uzyte.push(n); }; // biblioteka sama bierze inne, a mapa jest jedna na całą stronę
   if (uzyte.includes('jaskinia/modele')) dolacz('three/addons/loaders/GLTFLoader.js', 'three/addons/loaders/OBJLoader.js', 'three/addons/utils/BufferGeometryUtils.js', 'three/addons/utils/SkeletonUtils.js');
   if (uzyte.some((n) => BIBLIOTEKI[n] === PLIK.dodatki)) dolacz('three');
-  return `<script type="importmap" id="jaskinia-biblioteki">${JSON.stringify({ imports: Object.fromEntries(uzyte.map((n) => [n, BIBLIOTEKI[n]])) })}</script>`;
+  return Object.fromEntries(uzyte.map((n) => [n, BIBLIOTEKI[n]]));
+}
+// Mapa importu dla strony narzędzia: tylko nazwy, które w nim stoją. Idzie przed każdy jego skrypt, bo przeglądarka czyta mapę raz, przed pierwszym modułem.
+export const maMape = (html) => /<script[^>]*\btype\s*=\s*["']?importmap/i.test(html);
+export function mapaBibliotek(html) {
+  const imports = maMape(html) ? {} : bibliotekiDla(html);
+  return Object.keys(imports).length ? `<script type="importmap" id="jaskinia-biblioteki">${JSON.stringify({ imports })}</script>` : '';
 }

@@ -8054,6 +8054,12 @@ const EN = {
   'położył w Miejscu: {0}{1}': 'put in the Place by: {0}{1}',
   'i jeszcze {0}: wszystkie w wyborze Przyrządu': 'and {0} more: all of them in the Instrument picker',
   'nowa wersja: wczytaj': 'new version: load it',
+  'okno nie odpowiedziało': 'the window did not answer',
+  '{0}: nowa wersja nie weszła w biegu ({1}); działa poprzednia': '{0}: the new version did not go in while running ({1}); the previous one runs',
+  '{0}: weszło w biegu: {1}': '{0}: went in while running: {1}',
+  'Ten kawałek gry właśnie się zmienił, a gra jedzie dalej': 'This part of the game has just changed, and the game goes on',
+  'weszło: {0}': 'went in: {0}',
+  'nowa wersja ma błąd: {0}': 'the new version has an error: {0}',
   'agent zdjął to narzędzie z Miejsca': 'an agent took this tool down from the Place',
   'Narzędzia „{0}” nie ma już w Miejscu: agent je zdjął.': 'The tool “{0}” is no longer in the Place: an agent took it down.',
   'ta Jaskinia nie pisze w Miejscu w imieniu narzędzia': 'this Jaskinia does not write to the Place on behalf of a tool',
@@ -15499,6 +15505,7 @@ addEventListener('message', ev => {
   if (d.reka === true && zPosredniej(e)) { if (d.type === 'dotyk' || d.co === 'dotyk') e.rekaGdzieIndziej = false; if (!e.rekaGdzieIndziej) e.rekaT = Date.now(); }
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) rekaPrzyszla(e); return; }
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
+  if (d.type === 'moduly' || d.type === 'moduly-wynik') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
   if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
   if (e.okno && oknoWiadomosc(e, d)) return; // a window from the house (52d-okno-rzecz.js)
@@ -15754,11 +15761,12 @@ function pobierzEksportGoscia(e) {
 function liveBar(c, e, extUrl) {
   const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' }), jazda = h('b', { class: 'lv-jazda', hidden: true }), rozni = h('span', { class: 'lv-rozni', hidden: true });
   const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
+  const biegu = h('span', { class: 'lv-newer', hidden: true }); // a part of the game that has just gone in, or why a new one did not (52m-moduly.js)
   const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
   const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
     onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
   const praca = pracaGuzik(e), nowina = pracaNowinaEl(e), oglad = pracaOgladEl(e); // „Zostaw w Jaskini” and an agent's version of this work (52b-prace.js)
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, jazda, what, rozni, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, jazda, what, rozni, biegu, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
     // a game comes back as he left it, so it needs a way to begin again
     L.wins[c.id]?.type === 'gra' && !e.gosc ? h('button', { class: 'jk-tb lv-odnowa', type: 'button', title: t('Zacznij tę grę od nowa'), 'aria-label': t('Zacznij tę grę od nowa'), onclick: () => restartLive(e) }, icon('reset', 13)) : null,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
@@ -15783,7 +15791,8 @@ function liveBar(c, e, extUrl) {
     eksport.lastChild.textContent = plik ? t('Pobierz {0}', plik.nazwa) + (plik.rozmiar ? ' · ' + (plik.rozmiar / 1048576).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB' : '') : t('Pobierz');
     eksport.title = plik ? t('Pobierz plik: {0}', plik.nazwa) : t('Narzędzie nie przekazało pliku');
     eksport.setAttribute('aria-label', plik ? t('Pobierz plik {0}', plik.nazwa) : t('Pobierz plik'));
-    const g = e.newer;
+    const g = e.newer, znak = modulyZnak(e);
+    biegu.hidden = !znak; if (znak && biegu.textContent !== znak.tekst) fill(biegu, h('span', { class: znak.klasa, role: 'status', title: znak.tytul, text: znak.tekst })); // drawn once, not with every number the game sends
     newer.hidden = !g;
     if (g === 'gone') fill(newer, h('span', { class: 'lv-gone', text: t('agent zdjął to narzędzie z Miejsca') }));
     else if (g) fill(newer, h('button', { class: 'jk-tb lv-upd', type: 'button', title: guestTip(g),
@@ -15979,7 +15988,7 @@ function guestNow(id) { return guests.list ? guests.list.find(g => g.id === id) 
    again for it: a second tab opened after a new version took the running game out of the first one (16 Dec). */
 function liveKlucz(st, e) {
   const id = st.gosc && typeof st.gosc === 'object' ? st.gosc.id : null;
-  return e && e.gosc && !e.gosc.gra && id && e.gosc.id === id ? ['gosc', id, e.url] : [st.url || ''];
+  return e && e.gosc && !e.gosc.gra && id && e.gosc.id === id ? ['gosc', id, e.odUrl || e.url] : [st.url || '']; // odUrl: parts of the game changed while it ran, the frame is the same one
 }
 /* </klucz-okna> */
 /* A running guest is never reloaded under the hand: when the list says its tool changed or left, the strip under it
@@ -15989,6 +15998,7 @@ function settleGuests() {
   graPoznaj(); // games that opened before the list (52h-pokoj.js)
   for (const e of [...LIVE.values()]) {
     if (!e.gosc || e.gosc.gra) continue;
+    if (modulyProbuj(e, guestNow(e.gosc.id))) continue; // only some parts of the game changed: they may go in while it runs (52m-moduly.js)
     if (e.okno) { oknoUstal(e); continue; }
     const g = guestNow(e.gosc.id);
     const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url ? g : null;
@@ -17767,6 +17777,7 @@ addEventListener('message', ev => {
     if (!n || n.frame.contentWindow !== ev.source) continue;
     if (d.type === 'blad') oknoPorzuc(e, t('błąd: {0}', lstr(d.tekst, 120)));
     else if (d.type === 'hello') oknoWejdz(e, n, d);
+    else if (d.type === 'moduly') n.moduly = modulyCzytaj(d); // what the new version is made of (52m-moduly.js)
     else { // before hello, a hidden new version may only read startup data (projekt, notatka lista/czytaj) and stage its header tools — never mutate layout/notes/UI (second line, Neon, 17 XII)
       const e2 = Object.create(e, { frame: { value: n.frame } });
       const wolno = (d.type === 'read' && d.what === 'projekt')
@@ -17789,7 +17800,7 @@ function oknoWejdz(e, n, d) {
   e.frame = n.frame; for (const [k, f] of [...(e.sceny || [])]) if (f !== n.frame) e.sceny.delete(k); /* scenes only the old version looked at */ e.url = n.url; e.gosc = goscSt(n.g); e.okno.nowa = null; e.okno.zla = null; e.loads = (e.loads || 0) + 1;
   // the new version's tools and note subscription, staged while it waited hidden, come in with it; the old one's go
   e.okno.narzedzia = n.narzedzia || null; e.okno.narzKlucz = n.narzKlucz || ''; e.okno.notatka = 'notatka' in n ? n.notatka : null; if (oknoZazn && oknoZazn.e === e) oknoZazn = null; updateHead(e.id);
-  guestHosts.delete(e);
+  guestHosts.delete(e); e.moduly = n.moduly || null; e.modulyNie = null; e.odUrl = null;
   e.hello = liveHello(d); e.helloT = Date.now();
   const st = L.wins[e.id]?.st; if (st) st.url = n.url;
   if (e.okno.klawiszePo) { e.okno.klawiszePo = false; focusGame(e.id); } // he asked for it in the middle of a game: the keys go back to it
@@ -19390,6 +19401,56 @@ function jazdaRysunek(e, st, zmien) {
     x.p.przechyl_max_st >= 60 ? h('span', { class: 'jz-zle', text: t('przewróciło się po {0}', jazdaIle(x.p.t_przechyl_max, 's')) }) : null, r ? h('small', { text: r, title: t('Czym różniło się od pierwszego; w nawiasie wartość stamtąd') }) : null, x.stare ? h('small', { text: t('wartości są już inne') }) : null); });
   const wybor = h('button', { class: 'jk-tb jz-ser', type: 'button', title: t('Co rysować'), 'aria-haspopup': 'menu', onclick: ev => openMenu(ev.currentTarget, serie.map(x => ({ label: x.nazwa, hint: x.j, checked: x === s, act: () => zmien(x.k) }))) }, h('span', { text: s.nazwa }), icon('chev', 11));
   return h('section', { class: 'jz' }, h('header', {}, h('b', { text: t('Przejazd') }), h('span', { text: (l[0].p.program || {}).nazwa || '' }), wybor), h('div', { class: 'jz-pole' }, svg, os), h('ol', {}, wiersze));
+}
+
+/* ===== Gra z modułów: nowy kawałek wchodzi w biegu =====
+   Opus Code, 24 XII 2026, z worker/moduly.mjs. Jozz, 23 XII: „minimalne suwaki (…) zajebiście mi przypomniały desktopowy JV”: suwak rusza liczbę w czasie
+   jazdy. Tu w czasie jazdy zmienia się sam wzór. Moduł, który mówi o sobie `export const zywy = true`, wchodzi w otwarte okno, a gra nie zaczyna od
+   nowa: auto jedzie dalej, tylko zawieszenie liczy już inaczej.
+   Okno mówi, z czego jest złożone. Gdy dom ma nowszą wersję, strona pyta go tylko o to, czego oknu brakuje, i podaje mu same zmienione moduły. Inna
+   strona gry, nowy moduł albo taki, który nie jest żywy, idzie zwykłą drogą: „nowa wersja: wczytaj” albo podmiana obok (52d-okno-rzecz.js). */
+const MODUL_ZAPIS = /^[0-9a-f]{64}$/, MODUL_NAZWA = /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}\.js$/;
+function modulyCzytaj(d) {
+  const sa = {};
+  if (d.sa && typeof d.sa === 'object') for (const [n, x] of Object.entries(d.sa).slice(0, 60)) if (MODUL_NAZWA.test(n) && x && MODUL_ZAPIS.test(x.z)) sa[n] = { z: x.z, zywy: x.zywy === true };
+  return { sa, strona: lstr(d.strona, 20) };
+}
+/* słowa ramki o modułach: z czego jest złożona i jak poszła podmiana */
+function modulyWiadomosc(e, d) {
+  if (d.type === 'moduly') { e.moduly = modulyCzytaj(d); return; }
+  const p = e.modulyPyt;
+  if (p && p.id === d.id) { e.modulyPyt = null; p.ok({ ok: d.ok === true, blad: lstr(d.blad, 200) }); }
+}
+/* true: próba trwa, więc zwykła droga nowej wersji czeka; po niej settleGuests zapyta jeszcze raz */
+function modulyProbuj(e, g) {
+  if (!g || !e.moduly || g.zewn || g.url === e.url || e.modulyNie === g.url) return false;
+  if (!e.modulyLeci) e.modulyLeci = modulyPodmien(e, g).catch(() => false).then(ok => { e.modulyLeci = null; if (!ok) e.modulyNie = g.url; if (LIVE.get(e.id) === e) settleGuests(); });
+  return true;
+}
+async function modulyPodmien(e, g) {
+  const ma = e.moduly, r = await fetch('/api/srodowisko/moduly?okno=tak&rzecz=' + g.id + '&znam=' + Object.values(ma.sa).map(x => x.z.slice(0, 10)).join(','), { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(o => (o.ok ? o.json() : null));
+  if (LIVE.get(e.id) !== e || !r || !r.ok || !MODUL_ZAPIS.test(r.kod) || r.strona !== ma.strona) return false;
+  const nazwy = Object.keys(r.sa), inne = nazwy.filter(n => !ma.sa[n] || ma.sa[n].z !== r.sa[n]);
+  if (nazwy.length !== Object.keys(ma.sa).length || inne.some(n => !ma.sa[n] || !ma.sa[n].zywy || !r.nowe[n] || !r.nowe[n].e)) return false;
+  if (inne.length) {
+    const o = await new Promise(ok => { const id = uid('m-'); e.modulyPyt = { id, ok }; setTimeout(() => ok(null), 6000); liveTalk(e, { type: 'moduly-nowe', id, nowe: Object.fromEntries(inne.map(n => [n, r.nowe[n]])) }); });
+    if (LIVE.get(e.id) !== e) return false;
+    if (!o || !o.ok) { e.modulyBlad = { url: g.url, tekst: (o && o.blad) || t('okno nie odpowiedziało') }; logEv(t('{0}: nowa wersja nie weszła w biegu ({1}); działa poprzednia', liveName(e), e.modulyBlad.tekst)); liveChanged(e); return false; }
+  }
+  const url = new URL('/gosc/' + r.kod, location.href).href, st = L.wins[e.id]?.st;
+  e.odUrl ??= e.url; e.url = url; e.newer = null; e.modulyBlad = null; if (e.okno) { e.okno.czeka = null; e.okno.zla = null; oknoPas(e, null); } if (st && st.gosc && st.gosc.id === g.id) { st.url = url; persist(); }
+  if (inne.length) {
+    e.wBiegu = { t: Date.now(), tekst: inne.map(n => n.replace(/\.js$/, '')).join(', ') + (g.url === url && g.kto ? ' · ' + wlZLoginu(g.kto) : '') };
+    setTimeout(() => { if (LIVE.get(e.id) === e) liveChanged(e); }, 12e3);
+    logEv(t('{0}: weszło w biegu: {1}', liveName(e), e.wBiegu.tekst));
+  }
+  liveChanged(e);
+  return true;
+}
+/* mały znak na pasku okna przez kilkanaście sekund: co przed chwilą weszło i czyje to; albo dlaczego nowa wersja nie ruszyła */
+function modulyZnak(e) {
+  if (e.modulyBlad && e.newer && e.newer.url === e.modulyBlad.url) return { klasa: 'lv-gone', tytul: e.modulyBlad.tekst, tekst: t('nowa wersja ma błąd: {0}', e.modulyBlad.tekst) };
+  return e.wBiegu && !e.newer && Date.now() - e.wBiegu.t < 11e3 ? { klasa: 'lv-biegu', tytul: t('Ten kawałek gry właśnie się zmienił, a gra jedzie dalej'), tekst: t('weszło: {0}', e.wBiegu.tekst) } : null;
 }
 
 /* ---------- live data from the house (A1, 10 Dec 2026, Opus Code, asked by Fable: "the open face learns about new facts

@@ -440,6 +440,7 @@ addEventListener('message', ev => {
     if (!n || n.frame.contentWindow !== ev.source) continue;
     if (d.type === 'blad') oknoPorzuc(e, t('błąd: {0}', lstr(d.tekst, 120)));
     else if (d.type === 'hello') oknoWejdz(e, n, d);
+    else if (d.type === 'moduly') n.moduly = modulyCzytaj(d); // what the new version is made of (52m-moduly.js)
     else { // before hello, a hidden new version may only read startup data (projekt, notatka lista/czytaj) and stage its header tools — never mutate layout/notes/UI (second line, Neon, 17 XII)
       const e2 = Object.create(e, { frame: { value: n.frame } });
       const wolno = (d.type === 'read' && d.what === 'projekt')
@@ -462,7 +463,7 @@ function oknoWejdz(e, n, d) {
   e.frame = n.frame; for (const [k, f] of [...(e.sceny || [])]) if (f !== n.frame) e.sceny.delete(k); /* scenes only the old version looked at */ e.url = n.url; e.gosc = goscSt(n.g); e.okno.nowa = null; e.okno.zla = null; e.loads = (e.loads || 0) + 1;
   // the new version's tools and note subscription, staged while it waited hidden, come in with it; the old one's go
   e.okno.narzedzia = n.narzedzia || null; e.okno.narzKlucz = n.narzKlucz || ''; e.okno.notatka = 'notatka' in n ? n.notatka : null; if (oknoZazn && oknoZazn.e === e) oknoZazn = null; updateHead(e.id);
-  guestHosts.delete(e);
+  guestHosts.delete(e); e.moduly = n.moduly || null; e.modulyNie = null; e.odUrl = null;
   e.hello = liveHello(d); e.helloT = Date.now();
   const st = L.wins[e.id]?.st; if (st) st.url = n.url;
   if (e.okno.klawiszePo) { e.okno.klawiszePo = false; focusGame(e.id); } // he asked for it in the middle of a game: the keys go back to it

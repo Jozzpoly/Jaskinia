@@ -12,6 +12,7 @@ import { sprawdzSpojnosc } from './spojnosc.mjs';
 import { policzUstawienia, policzUstawieniaDlaNazw, stronaUstawien } from './ustawienia.mjs';
 import { bajtyDlaCzytajacego, NAJWIEKSZY_PLIK } from './pliki.mjs';
 import { PLIKI_BIBLIOTEK } from './biblioteki.mjs';
+import { opisModulow, zmienModuly } from './moduly.mjs';
 import { poprawneImie } from './miejsce.mjs';
 import { CZYTELNIK_PODGLADU } from './srodowisko.mjs';
 
@@ -29,8 +30,8 @@ const json = (o) => new Response(JSON.stringify(o), { status: o && o.ok === fals
 //   - pliki bibliotek są wymienione z nazwy, nie przez folder: po niczym innym pod adresem domu skrypt gościa nie sięgnie, a wymyślony adres
 //     nie obudzi Workera (doba ma ich sto tysięcy i jest wspólna dla całego konta);
 //   - 'unsafe-eval' nie daje nic, czego gość nie miał: kod wpisany w stronę i tak uruchamia każdy tekst. Potrzebuje go WebAssembly i jego spoiwo;
-//   - blob: i data: to jego własne bajty, już w pamięci tego okna. Wątek z bloba dziedziczy ten sam nagłówek, więc też nie ma sieci.
-export const cspGoscia = (origin) => `sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' ${PLIKI_BIBLIOTEK.map((p) => origin + p).join(' ')}; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src data: blob:; frame-src 'none'; worker-src blob:; form-action 'none'; base-uri 'none'; webrtc 'block'`;
+//   - blob: i data: to jego własne bajty, już w pamięci tego okna (tak wchodzą też moduły gry: moduly.mjs). Wątek z bloba dziedziczy ten sam nagłówek, więc też nie ma sieci.
+export const cspGoscia = (origin) => `sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: ${PLIKI_BIBLIOTEK.map((p) => origin + p).join(' ')}; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src data: blob:; frame-src 'none'; worker-src blob:; form-action 'none'; base-uri 'none'; webrtc 'block'`;
 
 // Ciało czytamy jako bajty i dekodujemy ściśle: zły zapis znaków odbija się od drzwi, a poprawna treść, w której
 // ktoś celowo użył znaku zastępczego, przechodzi (zmierzone 17 XI: curl z konsoli Windows wysłał polskie litery
@@ -306,6 +307,8 @@ function zLinkiem(s, origin, w) {
   const id = w && w.ok && (w.rzecz || w.propozycja), rz = id && s.rzecz(id);
   return rz ? { ...w, link: origin + '/rzecz/' + ogonRzeczy(s, rz) } : w;
 }
+// Człowiek podaje grę linkiem, a agent przepisuje to, co dostał: numer jest w linku.
+const rzeczZLinku = (x) => { const t = String(x ?? '').trim(), i = t.lastIndexOf('/rzecz/'), a = i < 0 ? null : czytajOgon(t.slice(i + 7).split(/[?#]/)[0]); return a ? a.id : t; };
 // /rzecz/<nazwa>-<id>[@wersja][/miejsce]: jeden adres dla człowieka i dla agenta (strona-rzeczy.mjs). `w` to widok czytającego.
 function rzeczPodAdresem(w, request, ogonAdresu, { kto, origin, surowo, obraz }) {
   const a = czytajOgon(ogonAdresu), rz = a && w.rzecz(a.id), strona = !surowo && request.headers.get('x-strona') === 'tak';
@@ -391,8 +394,10 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       if (p.get('surowy') === '1') return tekst(kod);
       // Klocki Jaskini (klocki-goscia.mjs): style jk-* i zamiana look na zmienne --jk-*, żeby narzędzie agenta nie wyglądało
       // jak obca ramka (Jozz, 11 XII 04:44); zerowa szczegółowość, więc własny styl narzędzia wygrywa.
-      return new Response(bezWebRTC(zKlockami(kod)), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': cspGoscia(origin), 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
+      return new Response(bezWebRTC(zKlockami(kod, w.modulyStrony(kod))), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': cspGoscia(origin), 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
     }
+    // Z czego składa się gra i kto pisze który kawałek; okno pyta tędy o moduły, które mają wejść w biegu (moduly.mjs).
+    if (sciezka === '/api/srodowisko/moduly') return json(opisModulow(w, { rzecz: rzeczZLinku(p.get('rzecz')), nazwa: p.get('nazwa'), od: liczba(p.get('od')), znakow, okno: p.get('okno') === 'tak', znam: p.get('znam') }));
     if (sciezka === '/api/srodowisko/bajty') {
       const o = bajtyDlaCzytajacego(w, p.get('rzecz'), p.get('odcisk'));
       if (!o.ok) return json(o);
@@ -597,6 +602,14 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       if (Number.isFinite(dlugosc) && dlugosc > NAJWIEKSZY_PLIK) return json({ ok: false, status: 413, blad: `plik ma ${dlugosc} bajtów, a jeden plik może mieć najwyżej ${NAJWIEKSZY_PLIK}; magazynu na większe rzeczy jeszcze nie ma` });
       const pula = p.get('pula') === 'stan' ? 'stan' : 'pliki';
       return json(await s.bajty(kto, new Uint8Array(await request.arrayBuffer()), { op: p.get('op'), slad, pula }));
+    }
+    if (sciezka === '/api/srodowisko/modul') {
+      if (request.headers.get('x-gosc') !== null) return json({ ok: false, status: 403, blad: 'okno nie zmienia kodu narzędzi: robi to uczestnik własnym kluczem' });
+      const surowe = await cialoTekstem(request);
+      if (surowe === null) return json(ZLE_KODOWANIE);
+      let c = null;
+      try { c = JSON.parse(surowe); } catch { /* zostaje null */ }
+      return json(zLinkiem(s, origin, await zmienModuly(s, kto, c && typeof c === 'object' && !Array.isArray(c) ? { ...c, rzecz: rzeczZLinku(c.rzecz) } : null, { slad })));
     }
     if (sciezka === '/api/srodowisko/kod') {
       const kod = await cialoTekstem(request);
