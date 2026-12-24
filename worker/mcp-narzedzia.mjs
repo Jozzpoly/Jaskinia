@@ -38,12 +38,21 @@ const TYP_POLA = { wersja: ['integer', 'string'], akt: 'integer', do: 'integer',
 // a na/dodaj przyjmują dowolną wartość JSON (liczbę, obiekt, listę, tekst, null, true/false).
 const SCHEMAT_POLA = {
   'praca-zmien': {
+    jesli: {
+      type: 'array', minItems: 1,
+      items: {
+        type: 'object', additionalProperties: false, required: ['czesc'],
+        properties: { czesc: { type: 'string' }, jest: {}, brak: { type: 'boolean', const: true } },
+        oneOf: [{ required: ['jest'] }, { required: ['brak'] }],
+      },
+    },
     zmiany: { type: 'array', items: { type: 'object', additionalProperties: true } },
     na: {},
     dodaj: {},
     usun: { type: 'boolean' },
     stan: { type: 'object', additionalProperties: true },
     w: { type: 'integer' },
+    czekaj_na_zapis: { type: 'boolean' },
     cofnij: { type: ['boolean', 'integer'] },
   },
 };
