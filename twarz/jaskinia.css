@@ -985,7 +985,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .spis-b { flex: 1; min-width: 0; display: grid; grid-template-columns: var(--znak, 20px) minmax(0, 1fr) 8px auto; gap: 1px 8px; align-items: center; border: 0; background: transparent; color: var(--ink); text-align: left; padding: 4px 6px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px; }
 .spis-b:hover { background: var(--plate-2); }
 .spis-b .sig { width: var(--znak, 20px) !important; height: var(--znak, 20px) !important; }
-.spis-b .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spis-b .nm { font-weight: 600; min-width: 0; overflow-wrap: break-word; line-height: 1.2; } /* a name stands whole, in two lines when the column is narrow („Refle…”) */
 .spis-b .dot { width: 8px; height: 8px; border-radius: 50%; }
 .spis-b .dot.none { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--rule-2); }
 .spis-b .ago { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
@@ -994,7 +994,8 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .spis-w[data-forma="opis"] { --znak: 28px; } .spis-w[data-forma="opis"] .sig { grid-row: span 2; } .spis-w[data-forma="opis"] .opis { display: -webkit-box; -webkit-line-clamp: 1; }
 .spis-w[data-forma="ciasny"], .spis-w[data-forma="drobny"] { --znak: 16px; column-gap: 8px; } .spis-w:is([data-forma="ciasny"], [data-forma="drobny"]) .spis-b { padding: 1px 5px; font-size: 12.5px; line-height: 20px; }
 .spis-w:is([data-forma="ciasny"], [data-forma="drobny"]) .spis-f { padding: 4px 5px 1px; } .spis-w:is([data-forma="ciasny"], [data-forma="drobny"]) .spis-play { width: 22px; height: 20px; }
-.spis-w[data-forma="drobny"] :is(.ago, .spis-play) { display: none; } /* the colour of the dot still says how long ago */
+.spis-w[data-forma="drobny"] .spis-b { font-size: 12px; line-height: 18px; padding-block: 0; column-gap: 6px; } .spis-w[data-forma="drobny"] .nm { line-height: 1.3; padding-block: 1px; } .spis-w[data-forma="drobny"] .spis-f { padding-top: 3px; padding-bottom: 0; } .spis-w[data-forma="drobny"] > .jk-in { padding-block: 3px; }
+.spis-w[data-forma="drobny"] .spis-play { height: 18px; } .spis-w[data-forma="drobny"].waska :is(.ago, .spis-play) { display: none; } /* the colour of the dot still says how long ago */
 .spis-play { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--ink-3); flex: none; } .spis-play.gra-karta svg { display: none; } /* its ↗ alone: two signs stood one under the other */
 .spis-play:hover { color: var(--heat-text-hot); background: linear-gradient(180deg, var(--h4), var(--h3)); text-decoration: none; }
 @media (pointer: coarse) { .spis-b { padding-block: 8px; } .spis-play { width: 36px; height: 36px; } }

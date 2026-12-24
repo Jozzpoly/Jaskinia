@@ -67,15 +67,15 @@ function renderSpis(box, c) {
   if (c.phone) { w.dataset.forma = 'zwykly'; return; }
   /* every project in sight when it can be: as few columns as hold the list, and each row says as much as the room allows (the sentence about the project, the size of its sign) */
   naKsztalt(box, c, (W, Hh) => {
-    const kol = f => Math.max(1, Math.floor((W - 16) / SPIS_KOL[f])), stoi = f => {
-      for (let k = Math.min(Math.max(1, Math.ceil(W / 560)), kol(f)); k <= kol(f); k++) { w.style.columnCount = k; if (w.offsetHeight <= Hh + 1 && w.scrollWidth <= w.clientWidth + 1) return true; }
+    const kol = f => Math.max(1, Math.floor((W - 16) / SPIS_KOL[f])), ustaw = k => { w.style.columnCount = k; w.classList.toggle('waska', (W - 16) / k < 240); }, stoi = f => {
+      for (let k = Math.min(Math.max(1, Math.ceil(W / 560)), kol(f)); k <= kol(f); k++) { ustaw(k); if (w.offsetHeight <= Hh + 1 && w.scrollWidth <= w.clientWidth + 1) return true; }
       return false;
     };
     pierwszaCala(w, Object.keys(SPIS_KOL), stoi);
-    if (w.offsetHeight > Hh + 1) { w.dataset.forma = 'ciasny'; w.style.columnCount = kol('ciasny'); } // it scrolls anyway, so it says when, too
+    if (w.offsetHeight > Hh + 1) { const k = kol('ciasny'); w.dataset.forma = (W - 16) / k < 240 ? 'drobny' : 'ciasny'; ustaw(k); } // it scrolls anyway: where a row has the room, it says when, too
   });
 }
-const SPIS_KOL = { duzy: 300, opis: 236, zwykly: 210, ciasny: 192, drobny: 158 }; // the narrowest column each form reads in
+const SPIS_KOL = { duzy: 300, opis: 250, zwykly: 236, ciasny: 186, drobny: 164 }; // the narrowest column each form reads in
 
 /* which version of its project a game window plays (N5, 11 Dec); null is the project's main page. st.wersja holds what he picked:
    a commit, or 'glowna' for the main page. Nothing picked (22 Dec): the newest, the same one a plain „Zagraj” gives. That one is

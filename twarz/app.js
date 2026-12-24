@@ -1649,7 +1649,7 @@ function forestChart(r, width) {
   const Hh = top + brs.length * lane + 10;
   const svg = s('svg', { class: 'forest', viewBox: `0 0 ${W} ${Hh}`, width: W, height: Hh, role: 'img', 'aria-label': `Las gałęzi ${r.short}: ${pl(brs.length, 'gałąź', 'gałęzie', 'gałęzi')}` });
   const ax = s('g', { class: 'axis' });
-  const span = t1 - t0, stepD = span / DAY > 120 ? 30 : span / DAY > 40 ? 14 : span / DAY > 12 ? 7 : 1;
+  const span = t1 - t0, stepD = (span / DAY > 120 ? 30 : span / DAY > 40 ? 14 : span / DAY > 12 ? 7 : 1) * (W < 340 ? 2 : 1); // a narrow drawing has room for every second date
   const tick0 = Math.ceil(t0 / DAY / stepD) * stepD;
   for (let d = tick0; d * DAY <= t1; d += stepD) {
     const x = X(d * DAY);
