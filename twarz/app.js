@@ -1250,8 +1250,8 @@ function famGroup(f, rs, open, filtered, onOpen) {
   return h('section', { class: 'fam', id: 'fam-' + f.id, 'data-fam': f.id, 'aria-labelledby': 'h-' + f.id },
     h('div', { class: 'fam-h' },
       h('div', null, h('h3', { id: 'h-' + f.id, text: f.name }), h('p', { class: 'q', text: q }), senseBlock(key, f.question, () => render())),
-      h('div', { class: 'meta' }, filtered ? `${rs.length} z ${f.repos.length} ${plural(f.repos.length, 'świata', 'światów', 'światów')}` : pl(rs.length, 'świat', 'światy', 'światów'), h('br'),
-        pl(f.commits, 'commit', 'commity', 'commitów'), h('br'), 'ostatnio ', ago(f.last_ts))),
+      h('div', { class: 'meta' }, h('span', { text: filtered ? `${rs.length} z ${f.repos.length} ${plural(f.repos.length, 'świata', 'światów', 'światów')}` : pl(rs.length, 'świat', 'światy', 'światów') }), h('br'),
+        h('span', { text: pl(f.commits, 'commit', 'commity', 'commitów') }), h('br'), h('span', null, 'ostatnio ', ago(f.last_ts)))),
     h('div', { class: 'krows', role: 'list' }, rs.map(r => kRow(r, open, onOpen))));
 }
 /* opts (Jaskinia): st = this window's filters, open = Set of unfolded rows, save(), onOpen(set) */
@@ -1483,6 +1483,14 @@ function kadrKarty(r) {
   const kadr = kadrGry(r), o = obrazGry(r);
   return kadr ? ruchKadru(playA(r, { class: 'karta-kadr', title: `Zagraj: ${r.short}\nNa obrazie: ${o.co}`, 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, kadr, h('span', { class: 'kadr-znak' }, playIcon())), kadr) : null;
 }
+/* the name of a project is never broken inside a word („ReflexBr” over „ain” in a narrow window, 24 Dec 2026): its size follows from the room and from its longest word. The widths are those
+   of the display face at its card weight, in ems, measured letter by letter; the stylesheet gets the word's width as --naj */
+function nazwaKarty(nazwa) {
+  const em = c => (/[ijlIł.,:'()|]/.test(c) ? 0.42 : /[tfz]/.test(c) ? 0.61 : /[mwM]/.test(c) ? 1.1 : c === 'W' ? 1.16 : c === 'N' ? 0.9 : 0.775), ciasne = nazwa.length > 16;
+  const el = h('h1', { id: 'h-repo', style: { fontStretch: ciasne ? '86%' : '108%' }, text: nazwa });
+  el.style.setProperty('--naj', (Math.max(...nazwa.split(/[\s-]+/).map(x => [...x].reduce((a, c) => a + em(c), 0)), 3) * (ciasne ? 0.84 : 1)).toFixed(2));
+  return el;
+}
 function repoView(r) {
   const v = h('div', { class: 'view repo' });
   const fam = FAM[r.family];
@@ -1492,16 +1500,16 @@ function repoView(r) {
     sigil(r, 148),
     h('div', { style: { minWidth: 0 } },
       kadrKarty(r),
-      h('h1', { id: 'h-repo', style: { fontStretch: r.short.length > 16 ? '86%' : '108%' }, text: r.short }),
+      nazwaKarty(r.short),
       h('div', { class: 'sub' },
         // a project born in the Jaskinia has no repository: no code name, no "empty" twice (15 Dec 2026)
         r.projekt ? h('span', { class: 'chip new', text: r.pages ? 'projekt z Jaskini' : 'nowy projekt, jeszcze bez wersji' }) : [h('span', { class: 'code', text: r.name }), lifeBadge(r.life), heatChip(r)],
         r.private ? h('span', { class: 'chip priv', text: 'prywatne' }) : h('span', { class: 'chip', text: 'publiczne' }),
-        h('span', { text: `nr ${r.no} w kolejności założenia` }),
+        h('span', { class: 'nr', text: `nr ${r.no} w kolejności założenia` }),
         live.pushed[r.name] ? h('span', { class: 'chip new', text: 'nowe od zrzutu: ' + ago(live.pushed[r.name]) }) : null),
       h('div', { class: 'acts' },
         r.pages && r.life !== 'zakończone' ? playA(r, { class: 'btn hot' }, playIcon(), HOSTED ? 'Zagraj' : 'Zagraj na Pages') : null,
-        r.url ? h('a', { class: 'btn', href: r.url, target: '_blank', rel: 'noopener', text: 'Otwórz na GitHubie' }) : null,
+        r.url ? h('a', { class: 'btn', href: r.url, target: '_blank', rel: 'noopener', title: 'Otwórz na GitHubie' }, h('span', { class: 'gh-dlugo', text: 'Otwórz na GitHubie' }), h('span', { class: 'gh-krotko', 'aria-hidden': 'true', text: 'GitHub' })) : null,
         cap.comments ? h('button', { class: 'btn', type: 'button', onclick: async e => {
           const b = e.currentTarget;
           try { await cap.comments.openComposer({ element: header }); }
@@ -1630,7 +1638,7 @@ function forestChart(r, width) {
   const narrow = wrapW < 700;
   // a character of the name is 6.95 px wide: the column is as wide as the longest name needs, up to 42% of the drawing, and a name is cut where the column ends, never under a line
   const labelW = narrow ? 0 : Math.min(320, Math.round(wrapW * 0.42), 20 + Math.ceil(6.95 * Math.max(8, ...r.branches.map(b => b.n.length))));
-  const W = Math.max(320, wrapW - 2), lane = narrow ? 30 : 18, top = 26;
+  const W = Math.max(230, wrapW - 2), lane = narrow ? 30 : 18, top = 26;
   const brs = [...r.branches].sort((a, b) => {
     const pa = a.roles.includes('domyślna') ? 0 : a.roles.includes('wskazana') ? 1 : 2;
     const pb = b.roles.includes('domyślna') ? 0 : b.roles.includes('wskazana') ? 1 : 2;
@@ -1641,7 +1649,7 @@ function forestChart(r, width) {
   const Hh = top + brs.length * lane + 10;
   const svg = s('svg', { class: 'forest', viewBox: `0 0 ${W} ${Hh}`, width: W, height: Hh, role: 'img', 'aria-label': `Las gałęzi ${r.short}: ${pl(brs.length, 'gałąź', 'gałęzie', 'gałęzi')}` });
   const ax = s('g', { class: 'axis' });
-  const span = t1 - t0, stepD = span / DAY > 120 ? 30 : span / DAY > 40 ? 14 : span / DAY > 12 ? 7 : 1;
+  const span = t1 - t0, stepD = (span / DAY > 120 ? 30 : span / DAY > 40 ? 14 : span / DAY > 12 ? 7 : 1) * (W < 340 ? 2 : 1); // a narrow drawing has room for every second date
   const tick0 = Math.ceil(t0 / DAY / stepD) * stepD;
   for (let d = tick0; d * DAY <= t1; d += stepD) {
     const x = X(d * DAY);
@@ -1737,7 +1745,7 @@ function rhythmPanel(r) {
   const W = 600, Hh = 120, bw = W / n;
   const vals = []; let mx = 1;
   for (let i = 0; i < n; i++) { const dd = new Date((start + i) * DAY * 1000).toISOString().slice(0, 10); const v0 = r.days[dd] || 0; vals.push(v0); mx = Math.max(mx, v0); }
-  const svg = s('svg', { class: 'rhythm', viewBox: `0 0 ${W} ${Hh + 2}`, role: 'img', 'aria-label': `Commity dzień po dniu od ${day(r.first_ts)}; rekord ${r.max_day?.[1]} dnia ${r.max_day?.[0]}` });
+  const svg = s('svg', { class: 'rhythm', viewBox: `0 0 ${W} ${Hh + 2}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': `Commity dzień po dniu od ${day(r.first_ts)}; rekord ${r.max_day?.[1]} dnia ${r.max_day?.[0]}` });
   svg.append(s('line', { x1: 0, x2: W, y1: Hh + 0.5, y2: Hh + 0.5, stroke: 'var(--rule-2)' }));
   vals.forEach((v0, i) => {
     if (!v0) return;
@@ -1858,7 +1866,8 @@ function historyView() {
   v._after = () => { box.replaceChildren(ridgeline(Math.round(box.getBoundingClientRect().width))); };
   return v;
 }
-function ridgeline(W) {
+/* wys: the height of the window it stands in; the rows then take it whole, as long as a name can be read in them and a ridge does not grow into a tower */
+function ridgeline(W, wys) {
   const rs = D.repos.filter(r => r.first_ts && r.first_ts > Date.parse('2026-01-01') / 1000).sort((a, b) => a.first_ts - b.first_ts);
   const old = D.repos.filter(r => r.first_ts && r.first_ts <= Date.parse('2026-01-01') / 1000);
   const t0 = Date.parse('2026-05-01T00:00:00Z') / 1000, t1 = nowS();
@@ -1867,7 +1876,8 @@ function ridgeline(W) {
   // the label column is as wide as the longest name needs ("Box3D Character Controller" must not be cut); the founding
   // number left the label on 17 Dec (his word: hidden), so it no longer widens the column
   const longest = Math.max(0, ...rs.map(r => r.short.length));
-  const labelW = narrow ? 0 : Math.round(Math.min(280, Math.max(150, longest * 7 + 16))), rightW = narrow ? 0 : 70, rowH = narrow ? 24 : 27, amp = narrow ? 50 : 74, top = 30 + amp;
+  const labelW = narrow ? 0 : Math.round(Math.min(280, Math.max(150, longest * 7 + 16))), rightW = narrow ? 0 : 70, row0 = narrow ? 24 : 27, amp0 = narrow ? 50 : 74,
+    rowH = wys ? Math.max(row0 * 0.7, Math.min(row0 * 1.5, (wys - 78 - amp0) / Math.max(1, rs.length))) : row0, amp = amp0 * Math.min(1.2, rowH / row0), top = 30 + amp;
   const H = top + rs.length * rowH + 48;
   const X = d => labelW + (d / (nD - 1)) * (W - labelW - rightW - 8);
   let gmax = 1;
@@ -1879,17 +1889,18 @@ function ridgeline(W) {
     s('stop', { offset: '0%', 'stop-color': 'var(--plate)', 'stop-opacity': 1 }), s('stop', { offset: '55%', 'stop-color': 'var(--h2)', 'stop-opacity': .55 }), s('stop', { offset: '100%', 'stop-color': 'var(--h4)', 'stop-opacity': .95 })));
   svg.append(defs);
   const ax = s('g', { class: 'axis' });
-  for (let m = 4; m <= 9; m++) {
+  const pxMies = (W - labelW - rightW - 8) / (nD / 30.44), krotko = pxMies < 74; // a long name of a month runs into the next one in a narrow drawing
+  for (let m = 4; ; m++) { // to this month: until 24 Dec 2026 the axis stopped at October
     const ts = Date.UTC(2026, m, 1) / 1000; if (ts > t1) break;
     const x = X((ts - t0) / DAY);
-    ax.append(s('line', { x1: x, x2: x, y1: 18, y2: H - 36 }), s('text', { x: x + 4, y: 14, text: new Intl.DateTimeFormat('pl-PL', { month: narrow ? 'short' : 'long', timeZone: 'UTC' }).format(new Date(ts * 1000)).replace('.', '') }));
+    ax.append(s('line', { x1: x, x2: x, y1: 18, y2: H - 36 }), s('text', { x: x + 4, y: 14, text: new Intl.DateTimeFormat('pl-PL', { month: krotko ? 'short' : 'long', timeZone: 'UTC' }).format(new Date(ts * 1000)).replace('.', '') }));
   }
   svg.append(ax);
   const marks = s('g', { class: 'mark' });
   // markers sit on two label rows so neighbours never collide
   const mark = (dateStr, label, row) => {
     const x = X((Date.parse(dateStr + 'T12:00:00Z') / 1000 - t0) / DAY), ly = H - 22 + row * 14;
-    marks.append(s('line', { x1: x, x2: x, y1: 20, y2: ly - 10 }), s('circle', { cx: x, cy: ly - 10, r: 2.2 }), s('text', { x: x - 6, y: ly, 'text-anchor': 'end', text: label }));
+    marks.append(s('line', { x1: x, x2: x, y1: 20, y2: ly - 10 }), s('circle', { cx: x, cy: ly - 10, r: 2.2 }), s('text', { x: x < label.length * 6.2 ? Math.max(0, Math.min(x + 6, W - label.length * 6.2)) : x - 6, y: ly, 'text-anchor': x < label.length * 6.2 ? 'start' : 'end', text: label })); // on the side where it goes in whole
   };
   if (D.estate.totals.busiest_day) mark(D.estate.totals.busiest_day[0], `${DFS.format(new Date(D.estate.totals.busiest_day[0] + 'T12:00:00Z'))}: ${fmt(D.estate.totals.busiest_day[1])} commitów w jeden dzień`, 0);
   if (!narrow) mark('2026-10-03', 'powstaje Medium', 1);

@@ -7,6 +7,27 @@
 const GROUPS = [['all', 'Wszystkie projekty'], ['one', 'Zaznaczony projekt'], ['stat', 'Statystyki'], ['misc', 'Inne']];
 
 function pad(...kids) { return h('div', { class: 'jk-pad' }, ...kids); }
+/* The inside of a window takes the shape his hand gives it, in the same frame: a ResizeObserver is heard before the paint. Jozz, 24 Dec: „emrgencja jest chujowa, naprzykład w takim
+   układzie jak teraz (…) ile to przestrzeni marnuje, serio da się to zrobić lepiej”. What CSS can say stands in jaskinia.css, under „shape”; here is what needs counting. The room comes in
+   the pixels the content counts in, so the window's own zoom changes it too; uloz(w, h) is called only when the room really changed. Gives back a function for the time when what stands there did */
+function naKsztalt(box, c, uloz) {
+  const body = box.closest('.wbody');
+  if (!body || typeof ResizeObserver !== 'function') return () => {};
+  let bylo = '';
+  const licz = () => {
+    const z = parseFloat(box.style.zoom) || 1, w = body.clientWidth / z, hh = body.clientHeight / z, k = Math.round(w) + 'x' + Math.round(hh);
+    if (!w || !hh || k === bylo) return;
+    bylo = k; uloz(w, hh);
+  };
+  const ro = new ResizeObserver(licz); ro.observe(body); ro.observe(box); licz();
+  c.onDispose(() => ro.disconnect());
+  return () => { bylo = ''; licz(); };
+}
+/* the forms go from the one that says the most to the smallest; the first that stands whole in the window stays, and when none does, the last one scrolls */
+function pierwszaCala(el, formy, miesci) {
+  for (const f of formy) { el.dataset.forma = f; if (miesci(f)) return f; }
+  return el.dataset.forma;
+}
 /* what the colours mean: life as of the snapshot, calm when old, red only for what needs attention */
 function lifeLegend() {
   return h('div', { class: 'jk-legend', 'aria-label': t('Kolor: życie projektu w chwili danych') },
@@ -33,16 +54,29 @@ function renderSpis(box, c) {
         const lvl = r.life === 'zakończone' ? -1 : heatOf(r.last_ts);
         list.append(h('div', { class: 'spis-r', role: 'listitem', 'data-repo': r.name },
           h('button', { class: 'spis-b', type: 'button', onclick: () => c.select(r.name), title: `${r.short}: ${LIFE[r.life]?.label}, commit ${ago(r.last_ts)}` },
-            sigil(r, 20), h('span', { class: 'nm', text: r.short }), h('i', { class: 'dot' + (lvl < 0 ? ' none' : ''), style: { background: lvl === 0 ? 'var(--h0)' : `var(${heatVar(lvl)})` } }), h('span', { class: 'ago', text: r.last_ts ? ago(r.last_ts) : t('puste') })),
+            sigil(r, 40), h('span', { class: 'nm', text: r.short }), h('i', { class: 'dot' + (lvl < 0 ? ' none' : ''), style: { background: lvl === 0 ? 'var(--h0)' : `var(${heatVar(lvl)})` } }), h('span', { class: 'ago', text: r.last_ts ? ago(r.last_ts) : t('puste') }), h('span', { class: 'opis', text: B.workLine ? B.workLine(r) : B.senseText(r) })),
           r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'spis-play', title: t('Zagraj: {0}', r.short), 'aria-label': t('Zagraj: {0}', r.short) }, icon('play', 12)) : null));
       }
     }
     if (!list.firstChild) list.append(h('p', { class: 'jk-empty', text: t('Nic nie pasuje.') }));
   };
-  q.addEventListener('input', () => { st.q = q.value; c.save(); draw(); });
+  let odNowa = () => {};
+  q.addEventListener('input', () => { st.q = q.value; c.save(); draw(); if (!q.value) odNowa(); }); // the form stays while he types: a list that changed its size under every letter would run away from the eye
   draw();
-  box.append(h('div', { class: 'jk-pad spis-w' }, q, list));
+  const w = h('div', { class: 'jk-pad spis-w' }, q, list);
+  box.append(w);
+  if (c.phone) { w.dataset.forma = 'zwykly'; return; }
+  /* every project in sight when it can be: as few columns as hold the list, and each row says as much as the room allows (the sentence about the project, the size of its sign) */
+  odNowa = naKsztalt(box, c, (W, Hh) => {
+    const kol = f => Math.max(1, Math.floor((W - 16) / SPIS_KOL[f])), ustaw = k => { w.style.columnCount = k; w.classList.toggle('waska', (W - 16) / k < 240); }, stoi = f => {
+      for (let k = Math.min(Math.max(1, Math.ceil(W / 560)), kol(f)); k <= kol(f); k++) { ustaw(k); if (w.offsetHeight <= Hh + 1 && w.scrollWidth <= w.clientWidth + 1) return true; }
+      return false;
+    };
+    pierwszaCala(w, Object.keys(SPIS_KOL), stoi);
+    if (w.offsetHeight > Hh + 1) { const k = kol('ciasny'); w.dataset.forma = (W - 16) / k < 240 ? 'drobny' : 'ciasny'; ustaw(k); } // it scrolls anyway: where a row has the room, it says when, too
+  });
 }
+const SPIS_KOL = { duzy: 300, opis: 250, zwykly: 236, ciasny: 186, drobny: 164 }; // the narrowest column each form reads in
 
 /* which version of its project a game window plays (N5, 11 Dec); null is the project's main page. st.wersja holds what he picked:
    a commit, or 'glowna' for the main page. Nothing picked (22 Dec): the newest, the same one a plain „Zagraj” gives. That one is
@@ -223,30 +257,35 @@ function openStatsMenu(anchor, c, ranged) {
       act: () => c.setStats({ fams: f.fams.includes(fm.id) ? f.fams.filter(x => x !== fm.id) : [...f.fams, fm.id] }) })),
   ]);
 }
+/* low and wide: the five numbers as a list on the left and the chart beside them, all in the first look (jaskinia.css, .st.lezy) */
+const lezyOkno = c => !c.phone && c.size.h < 330 && c.size.w >= 600;
 function renderStatsAll(box, c) {
-  const m = statModel(statFilter(c.L)), W = c.size.w;
-  const glowny = h('section', { class: 'st-pl main' }, stHead(t('Commity dzień po dniu'), `${chartSpanNote(m)} · ${famLabel(m.fams)}`));
-  glowny.append(statTytul(glowny, statChart(m, W >= 1100 ? (W - 52) * 0.64 : W - 46, 260, c.select)));
+  const m = statModel(statFilter(c.L)), W = c.size.w, lezy = lezyOkno(c), dwie = W >= 1100 && !lezy;
+  const glowny = h('section', { class: 'st-pl main glowny' }, stHead(t('Commity dzień po dniu'), `${chartSpanNote(m)} · ${famLabel(m.fams)}`));
+  const godziny = h('section', { class: 'st-pl side' }, stHead(t('Kiedy powstają commity'), t('od początku')), statHours(m));
   const grid = h('div', { class: 'st-grid' },
     h('div', { class: 'st-pl wide' }, statKpis(m)),
-    glowny,
-    h('section', { class: 'st-pl side' }, stHead(t('Kiedy powstają commity'), t('od początku')), statHours(m)),
+    glowny, godziny,
     h('section', { class: 'st-pl main' }, stHead(t('Projekty w okresie'), t('{0} dni · kliknij, żeby zaznaczyć', m.N)), statRanking(m, c.select, c.selName())),
     h('section', { class: 'st-pl side' }, stHead(t('Rodzaje gałęzi'), t('po przedrostku nazwy')), statKinds(m)),
-    h('section', { class: 'st-pl main' }, stHead(t('Rok w commitach'), t('ostatnie 53 tygodnie')), statYear(m, W >= 1100 ? (W - 52) * 0.64 : W - 58)),
+    h('section', { class: 'st-pl main' }, stHead(t('Rok w commitach'), t('ostatnie 53 tygodnie')), statYear(m, dwie ? (W - 34) * 0.667 - 34 : W - 52)),
     h('section', { class: 'st-pl side' }, stHead(t('Ciekawostki'), t('liczone z danych')), statFacts(m)));
-  box.append(h('div', { class: 'jk-pad st' }, grid, h('p', { class: 'st-foot', text: t('Commity to praca Twoja i agentów razem: agenci podpisują się Twoim kontem, więc dziś nie da się ich rozdzielić. Ślad agenta dają tylko gałęzie codex/.') })));
+  box.append(h('div', { class: 'jk-pad st' + (lezy ? ' lezy' : '') }, grid, h('p', { class: 'st-foot', text: t('Commity to praca Twoja i agentów razem: agenci podpisują się Twoim kontem, więc dziś nie da się ich rozdzielić. Ślad agenta dają tylko gałęzie codex/.') })));
+  // the chart is as wide as its tile and as tall as the shape lets it: beside the hours it takes their height (a hole stood under it), in a low window all that is left of the first look
+  const s0 = getComputedStyle(glowny), szer = glowny.clientWidth - parseFloat(s0.paddingLeft) - parseFloat(s0.paddingRight), nad = glowny.firstChild.offsetHeight + parseFloat(s0.paddingTop) + parseFloat(s0.paddingBottom) + (parseFloat(s0.rowGap) || 0) + 2; // the tile itself is already as tall as its neighbour, so its head is measured, not it
+  const wys = lezy ? c.size.h - 18 - nad : dwie ? godziny.offsetHeight - nad : clamp(c.size.h * 0.34, 150, 300);
+  glowny.append(statTytul(glowny, statChart(m, szer > 60 ? szer : W - 46, wys > 90 ? wys : 260, c.select)));
 }
 function renderChart(box, c) {
-  const m = statModel(statFilter(c.L));
+  const m = statModel(statFilter(c.L)), lezy = lezyOkno(c);
   const kp = statKpis(m), chartBox = h('div', { class: 'st-chartbox' });
   const sec = h('section', { class: 'st-pl flat' }, stHead(t('Commity dzień po dniu'), `${chartSpanNote(m)} · ${famLabel(m.fams)}`), chartBox);
-  box.append(h('div', { class: 'jk-pad st' }, kp, sec));
+  box.append(h('div', { class: 'jk-pad st' + (lezy ? ' lezy sam' : '') }, kp, sec));
   return () => { // the chart takes whatever height the numbers above it leave
     const body = box.closest('.wbody');
     if (!body) return;
     const top = (chartBox.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop) / c.z;
-    chartBox.append(statTytul(sec, statChart(m, chartBox.clientWidth, clamp(c.size.h - top - 34, 150, 1400), c.select)));
+    chartBox.append(statTytul(sec, statChart(m, chartBox.clientWidth, clamp(c.size.h - top - (lezy ? 18 : 26), lezy ? 90 : 150, 1400), c.select)));
   };
 }
 function renderRanking(box, c) {
@@ -262,6 +301,45 @@ function renderWhen(box, c) {
   const m = statModel(statFilter(c.L));
   box.append(h('div', { class: 'jk-pad st' }, h('section', { class: 'st-pl flat' }, stHead(t('Kiedy powstają commity'), famLabel(m.fams)), statHours(m)),
     h('section', { class: 'st-pl flat' }, stHead(t('Rodzaje gałęzi'), t('po przedrostku nazwy')), statKinds(m))));
+}
+
+/* „Do zagrania” fills whatever shape the window has (Jozz, 24 Dec: „przy takim scisnięciu jak teraz, do zagrania powinno być przystosowane, czesto tak bym uzywał, przecież jest tutaj dosyć
+   miejsca na obrazek, na nazwę, na logo”). Of all the column counts the one that shows the most of the pictures with every game in sight wins, and each tile chooses its form for itself: the
+   words beside the picture („obok”), under it („pod”) or on it („na”). The newest games take the cells that would stand empty. Only where the tiles would be too small for a hand does the
+   window scroll, and then a part of the next row says that there is more. Returns what it chose (proby/reka/ksztalty-okien.cjs) */
+const KADR = 16 / 9, KAFEL_W = 128, KAFEL_H = 62;
+function formaKafla(w, hh) { // [form, how much of the tile works: the picture not cut away, the words up to what a sentence needs]
+  const r = w / hh, slowa = a => 0.35 * Math.min(a, 16000) / (w * hh), pw = Math.min(hh * KADR, w * 0.56, w - 165); // beside the picture a name needs 165 px: „Aeronautics” with its sign
+  const obok = r >= 2.35 && pw >= 90 ? pw / w * Math.min(pw / hh / KADR, 1) + slowa((w - pw) * hh) : 0, na = Math.min(r / KADR, KADR / r) - 0.5 * Math.min(0.5, 30 / hh);
+  if (obok > na) return ['obok', obok, pw];
+  const pod = hh - w / KADR;
+  if (w >= 200 && pod >= 66) return ['pod', 1 - pod / hh + slowa(pod * w)];
+  return ['na', na];
+}
+function ulozKafle(el, W, Hh, g = 8) {
+  const kafle = [...el.children], n = kafle.length;
+  let naj = null;
+  const proba = (k, rz, hh) => {
+    const w = (W - g * (k - 1)) / k, wolne = Math.min(k * rz - n, n), szer = w * 2 + g; // the empty cells go to the first tiles, two cells each
+    if (w < Math.min(KAFEL_W, W) || hh < KAFEL_H || wolne && k < 2) return;
+    const ocena = (wolne * 2 * formaKafla(szer, hh)[1] + (n - wolne) * formaKafla(w, hh)[1]) / (k * rz);
+    if (!naj || ocena > naj.ocena) naj = { k, rz, w, hh, wolne, ocena };
+  };
+  for (let k = 1; k <= n; k++) { const rz = Math.ceil(n / k); proba(k, rz, (Hh - g * (rz - 1)) / rz); }
+  const caly = !!naj;
+  if (!naj) { // no room for all: as many whole rows as go in, and the beginning of the next one
+    const k = Math.max(1, Math.floor((W + g) / (150 + g))), w = (W - g * (k - 1)) / k, rz = Math.ceil(n / k), h0 = w >= 230 ? 76 : clamp(w / KADR, KAFEL_H, 120), ile = Math.max(1, Math.floor((Hh + g) / (h0 + g)));
+    naj = { k, rz, w, hh: Math.max(KAFEL_H, (Hh - g * ile) / (ile + 0.35)), wolne: k > 1 ? k * rz - n : 0 };
+  }
+  el.classList.add('ulozone'); el.classList.toggle('przewija', !caly);
+  el.style.gridTemplateColumns = `repeat(${naj.k}, minmax(0, 1fr))`; el.style.gridAutoRows = naj.hh + 'px';
+  kafle.forEach((x, i) => {
+    const dwa = i < naj.wolne, w = dwa ? naj.w * 2 + g : naj.w, [f, , pw] = formaKafla(w, naj.hh), slowa = f === 'pod' ? naj.hh - w / KADR - 14 : f === 'obok' ? naj.hh - 12 : naj.hh * 0.42;
+    x.dataset.forma = f; x.style.gridColumn = dwa ? 'span 2' : ''; x.style.setProperty('--kadr-w', (pw || 0).toFixed(1) + 'px');
+    const imie = f === 'na' ? 24 : x.querySelector('.pt-ver') ? 48 : 21, linie = Math.floor((slowa - imie) / 16.6); // the lines of the sentence that go in whole, under the name and over the newest version, when it has one
+    x.style.setProperty('--linie', Math.max(1, Math.min(linie, 9))); x.classList.toggle('maly', f === 'na' && w < 156); x.classList.toggle('bez-zdania', linie < (f === 'na' ? 2 : 1) || (f === 'na' && w < 260));
+  });
+  return naj;
 }
 
 /* the parcel map: zooming in magnifies it (the window scrolls), zooming out gives each parcel more room */
@@ -363,7 +441,7 @@ const TYPES = {
     } },
   spis: { group: 'all', name: 'Spis projektów', glyph: 't_spis', desc: 'Krótka lista według rodzin, z wyszukiwarką. Klik zaznacza projekt.', render: renderSpis },
   zagraj: { group: 'all', name: 'Do zagrania', glyph: 't_zagraj', desc: 'Projekty ze stroną do grania, najświeższe pierwsze.',
-    render(box) { const sec = B.playStrip(); box.append(sec || pad(h('p', { class: 'jk-empty', text: t('Żaden projekt nie ma strony do grania.') }))); } },
+    render(box, c) { const sec = B.playStrip(); box.append(sec || pad(h('p', { class: 'jk-empty', text: t('Żaden projekt nie ma strony do grania.') }))); if (sec && !c.phone) naKsztalt(box, c, (W, Hh) => ulozKafle(sec.querySelector('.plays'), W - 16, Hh - 16)); } },
   ustalenia: { group: 'all', name: 'Ustalenia', glyph: 't_ustalenia', desc: 'Co reguły znalazły w repo, od poważnych do drobnych.',
     render(box, c) { const st = c.win.st; st.feed = Object.assign({ feedOpen: false, feedAll: false }, st.feed || {}); box.append(B.findingsFeed({ st: st.feed, save: () => c.save() })); } },
   zmiany: { group: 'all', name: 'Od poprzedniego zrzutu', glyph: 't_zmiany', desc: 'Co się ruszyło między dwoma ostatnimi zrzutami.',
@@ -390,7 +468,7 @@ const TYPES = {
   puls: { group: 'stat', sized: true, fill: true, name: 'Puls', glyph: 't_puls', desc: 'Wszystkie repo razem, dzień po dniu od maja.',
     render(box) { box.append(B.seismo()); } }, // as tall as the window leaves it (jaskinia.css): its heading may take two lines
   historia: { group: 'stat', sized: true, name: 'Historia', glyph: 't_historia', desc: 'Każdy projekt jako grzbiet w czasie, od najstarszego do najmłodszego.',
-    render(box, c) { box.append(pad(B.ridgeline(Math.max(300, Math.floor(c.size.w - 30))))); } },
+    render(box, c) { box.append(pad(B.ridgeline(Math.max(230, Math.floor(c.size.w - 30)), c.phone ? 0 : Math.floor(c.size.h - 32)))); } },
   notatki: { group: 'misc', name: 'Notatki', glyph: 't_notatki', desc: 'Twoje notatki. Zapisują się same; cofanie układu ich nie rusza.', render: renderNotes, ctx: notesCtx },
   wiedza: { group: 'misc', name: 'Wiedza', glyph: 't_wiedza', desc: 'Prawa Biblioteki, wspólne DNA projektów, lekcje i dziennik rozmów.', render(box) { box.append(B.knowledgeView()); } },
   ustawienia: { group: 'misc', name: 'Ustawienia', glyph: 't_ustawienia', desc: 'Wygląd, motywy, język, zapisane układy, kopie, kosz i przenoszenie.', render: renderSettings },
@@ -411,8 +489,10 @@ function chooser(c) {
   if (small) {
     readGuests(); // tools agents put in the Miejsce close the menu below (52-przyrzady.js)
     const pick = h('button', { class: 'btn ch-pick', type: 'button', onclick: e => openMenu(e.currentTarget, typeItems(null, k => c.setType(k), guestMenuItems(c)), null, 'types') }, icon('t_wybor', 16), t('Wybierz, co pokazać'), icon('chev', 12));
+    // every kind stands there as its sign and its name, what he used lately first: a small window held one button and an empty field (24 Dec); the button keeps the sentences and the tools
+    const reszta = GROUPS.flatMap(([g]) => Object.keys(TYPES).filter(k => TYPES[k].group === g && !recent.includes(k)));
     return h('div', { class: 'chooser small' }, h('p', { class: 'ch-lead', text: t('Co ma tu być?') }), pick,
-      recent.length ? h('div', { class: 'ch-recent' }, recent.map(k => h('button', { class: 'ch-mini', type: 'button', title: t(TYPES[k].desc), onclick: () => c.setType(k) }, icon(TYPES[k].glyph, 16), h('span', { text: t(TYPES[k].name) })))) : null);
+      h('div', { class: 'ch-recent' }, [...recent, ...reszta].map(k => h('button', { class: 'ch-mini', type: 'button', title: t(TYPES[k].desc), onclick: () => c.setType(k) }, icon(TYPES[k].glyph, 16), h('span', { text: t(TYPES[k].name) })))));
   }
   return h('div', { class: 'chooser' },
     h('p', { class: 'ch-lead', text: t('Co ma pokazywać to okno?') }),

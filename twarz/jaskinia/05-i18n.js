@@ -49,7 +49,7 @@ const EN = {
   'tydzień': 'week',
   'miesiąc': 'month',
   'Commity, jeden słupek to {0}. Najwięcej {1}.': 'Commits, one bar is a {0}. At most {1}.',
-  'typowy aktywny dzień: {0}–{1} commitów': 'typical active day: {0}–{1} commits',
+  'typowy aktywny dzień: {0}–{1} commitów': 'typical active day: {0}–{1} commits', 'typowo {0}–{1}': 'typically {0}–{1}',
   'typowy aktywny {0}: {1}–{2} commitów': 'typical active {0}: {1}–{2} commits',
   'rekord {0}': 'record {0}',
   'najwięcej: {0} ({1})': 'most: {0} ({1})',
