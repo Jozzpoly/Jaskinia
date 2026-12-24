@@ -144,6 +144,7 @@ addEventListener('message', ev => {
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) rekaPrzyszla(e); return; }
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
+  if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
   if (e.okno && oknoWiadomosc(e, d)) return; // a window from the house (52d-okno-rzecz.js)
   if (d.type === 'klawisz' && !e.okno && e.zywa && (d.ctrl || d.meta) && !d.alt && /^[zy]$/i.test(d.key)) { oknoKlawisz(e, d); return; } // a game on a living work: his Ctrl+Z in it is the same Ctrl+Z as everywhere (until 23 Dec it went nowhere); its other keys are its own
   if (d.type === 'skrot' && document.activeElement !== e.frame && !rekaWOknie(e)) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
@@ -159,7 +160,7 @@ addEventListener('message', ev => {
   if (d.type === 'hello') {
     const was = e.hello;
     e.helloT = now;
-    e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [], umie: Array.isArray(d.umie) ? d.umie.filter(x => typeof x === 'string').slice(0, 12) : [] };
+    e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [], umie: Array.isArray(d.umie) ? d.umie.filter(x => typeof x === 'string').slice(0, 12) : [], programy: Array.isArray(d.programy) ? d.programy.filter(x => typeof x === 'string' && x.length < 50).slice(0, 8) : [] };
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
     updateHead(e.id);
   } else if (d.type === 'state') {
@@ -394,13 +395,13 @@ function pobierzEksportGoscia(e) {
 
 /* the strip under a running page: who it is, what it says is happening, and the way out to a tab */
 function liveBar(c, e, extUrl) {
-  const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' }), rozni = h('span', { class: 'lv-rozni', hidden: true });
+  const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' }), jazda = h('b', { class: 'lv-jazda', hidden: true }), rozni = h('span', { class: 'lv-rozni', hidden: true });
   const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
   const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
   const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
     onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
   const praca = pracaGuzik(e), nowina = pracaNowinaEl(e), oglad = pracaOgladEl(e); // „Zostaw w Jaskini” and an agent's version of this work (52b-prace.js)
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, rozni, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, jazda, what, rozni, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
     // a game comes back as he left it, so it needs a way to begin again
     L.wins[c.id]?.type === 'gra' && !e.gosc ? h('button', { class: 'jk-tb lv-odnowa', type: 'button', title: t('Zacznij tę grę od nowa'), 'aria-label': t('Zacznij tę grę od nowa'), onclick: () => restartLive(e) }, icon('reset', 13)) : null,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
@@ -416,6 +417,7 @@ function liveBar(c, e, extUrl) {
     who.title = gNow ? guestTip(gNow) : e.url; // a guest's tooltip says what it does, who put it there and when
     what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : ''; // a silent page is nothing to report to him (the list of 16 Dec, position 12); the tooltip says why
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
+    const jz = e.przebiegi && e.przebiegi[0]; jazda.hidden = !jz; if (jz) { jazda.textContent = jazdaSlowa(jz.p); jazda.classList.toggle('stare', jz.w !== jazdaWersja(e)); jazda.title = t('Ostatni powtórzony przejazd') + ': ' + jazda.textContent + '. ' + t('Wykres jest w „Sygnałach”.'); } // how the last repeated ride ended (52l-przejazd.js)
     bar.classList.toggle('por', !!e.rozni); rozni.hidden = !e.rozni; rozni.textContent = e.rozni || ''; rozni.title = e.rozni ? t('Czym różni się od „{0}”; w nawiasie wartość stamtąd: {1}', e.rozniOd, e.rozni) : ''; // two or four under one hand (52k-obok.js)
     const plik = e.exportFile;
     eksport.hidden = !plik;
@@ -742,7 +744,7 @@ function guestHost() {
     ktoCzyta: () => ({ uczestnik: miejsceJa === true ? { imie: null, rola: 'wlasciciel' } : null, maKlucz: miejsceJa === true }),
     pokolenie: GOSC_PISZE ? 3 : 2,
     czytania: ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia'],
-    umie: ['look', 'export_file', 'praca', 'plik'],
+    umie: ['look', 'export_file', 'praca', 'przejazd', 'plik'],
     wolnoRuch: o => GOSC_PISZE && !!(o && o.gosc && o.gosc.umowa === 'okno/3'),
     wolnoSiedlisko: false,
     poZapisie: (o, w) => logEv(t('narzędzie „{0}” {1}', (o.gosc && o.gosc.nazwa) || '?', t(GOSC_ZROBILO[w && w.skutek] || 'zapisało w Miejscu')), { przyrzad: (o.gosc && o.gosc.nazwa) || null }),
@@ -822,7 +824,7 @@ async function resolveGuestForGame(e) {
   else { e.gosc.zAdresu = false; }
 }
 function greetLive(e) {
-  if (!e.gosc) { e.graNarz = undefined; liveTalk(e, { type: 'hi', v: 1, umie: ['praca'] }); return; } // a game may keep its settings here as a living work (52h, czyjaGra)
+  if (!e.gosc) { e.graNarz = undefined; liveTalk(e, { type: 'hi', v: 1, umie: ['praca', 'przejazd'] }); return; } // a game may keep its settings here as a living work (52h, czyjaGra)
   if (e.okno) { oknoPowitaj(e).catch(err => console.error(err)); return; } // its state lives in the layout and in 52f-zywa-praca.js
   const run = e.loads; // one restore for each time the tool's page loads
   e.baza = null; e.sladTeraz = null; e.oddane = null; e.mowila = false; e.pracaNieda = null; e.pracaBrak = false; e.pracaCzeka = true;
@@ -993,8 +995,9 @@ function signalsCtx(c) {
 }
 function renderSignals(box, c) {
   const st = c.win.st, span = (SIG_SPANS.some(s => s[0] === st.span) ? st.span : 60) * 1000;
+  const jazda = h('div'); let jazdaBylo = null; // the runs of the same ride, one on another (52l-przejazd.js)
   const head = h('div', { class: 'sg-head' }), rows = h('div', { class: 'sg-rows' }), evs = h('ol', { class: 'sg-evs' });
-  const wrap = h('div', { class: 'sg' }, head, rows, evs);
+  const wrap = h('div', { class: 'sg' }, jazda, head, rows, evs);
   box.append(wrap);
   const rowEls = new Map();
   let shownFor = null, raf = 0, alive = true, lastHead = '', lastEvs = '';
@@ -1010,6 +1013,7 @@ function renderSignals(box, c) {
     if (!alive || !wrap.isConnected || !box.clientWidth) return;
     const e = signalsSource(st);
     if (e !== shownFor) { shownFor = e; rowEls.clear(); rows.replaceChildren(); lastHead = ''; lastEvs = ''; }
+    const linie = e ? jazdaLinie(e) : [], jk = linie.map(x => x.nazwa + (x.stare ? '~' : '') + (x.p.skrot || '') + arr(x.p.probki).length).join('|') + '#' + (st.seria || ''); if (jk !== jazdaBylo) { jazdaBylo = jk; const r = linie.length ? jazdaRysunek(e, st, k => { c.win.st.seria = k; persist(); jazdaBylo = null; ask(); }) : null; jazda.replaceChildren(...(r ? [r] : [])); }
     if (!e) {
       const k = 'none';
       if (lastHead !== k) { lastHead = k; fill(head, h('p', { class: 'jk-empty', text: st.src ? t('Przyrządu, z którego czytało to okno, już tu nie ma.') : t('Tu pojawią się liczby z działającego przyrządu.') }),
@@ -1089,7 +1093,7 @@ function fmtNum(v) {
 GROUPS.splice(GROUPS.findIndex(g => g[0] === 'misc'), 0, ['live', 'Na żywo']);
 Object.assign(TYPES, {
   przyrzad: { key: 'przyrzad', group: 'live', live: true, fill: true, noZoom: true, name: 'Przyrząd', glyph: 't_przyrzad', liveKey: (st, id) => liveKlucz(st, LIVE.get(id)), nazwa: w => (w.st && w.st.url && lstr(w.st.title, 60)) || null,
-    desc: 'Twój lab, gra albo narzędzie pod dowolnym adresem, także narzędzia od agentów z Miejsca. Jaskinia go sama nie restartuje.', render: renderLive, ctx: c => [...wejscieCtx(c), ...zywaCtx(c), ...[].concat(liveHeadCtx(c) || [])], menu: id => [...zywaMenu(id), ...wejscieMenu(id)] }, // a tool behind either door has the same powers over its work
+    desc: 'Twój lab, gra albo narzędzie pod dowolnym adresem, także narzędzia od agentów z Miejsca. Jaskinia go sama nie restartuje.', render: renderLive, ctx: c => [...wejscieCtx(c), ...jazdaCtx(c), ...zywaCtx(c), ...[].concat(liveHeadCtx(c) || [])], menu: id => [...zywaMenu(id), ...jazdaWMenu(id), ...wejscieMenu(id)] }, // a tool behind either door has the same powers over its work
   sygnaly: { key: 'sygnaly', group: 'live', name: 'Sygnały', glyph: 't_sygnaly', desc: 'Liczby z działającego przyrządu, na żywo, z jego zdarzeniami i Twoimi uwagami.',
     render: renderSignals, ctx: signalsCtx },
 });
