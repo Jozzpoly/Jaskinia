@@ -569,6 +569,30 @@ test('dom: zapis bramki rzuca, a kolejne obudzenia nie wchodzą w wersje co minu
   } finally { globalThis.fetch = zwykly; }
 });
 
+test('dom: gdy automat zużył swój udział w dobie, fakty czekają, a nowa wersja gry i tak dochodzi, co dwadzieścia minut; pełna doba zatrzymuje wszystko', async () => {
+  let alarm = null, teraz = Date.parse('2026-12-23T21:00:00Z');
+  const obiekt = new Miejsce({ storage: { sql: sqlZNode(), getAlarm: async () => alarm, setAlarm: async (x) => { alarm = x; } } }, { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', WERSJE: 'tak' });
+  obiekt.rdzen.teraz = () => teraz; await obiekt._zasiew();
+  await obiekt.srod.ruch('obserwator', { op: 'obs-repo-jv-web-dosc', co: 'poloz', rodzaj: 'repo/1', obszar: obiekt.rdzen.meta('obszar_fakty'), cechy: { pelna_nazwa: PELNA, nazwa: 'JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: '2026-12-11T09:00:00Z' } });
+  obiekt.rdzen.ustawMeta('obserwator:proba', '{}'); let dosc = false, pelna = false; obiekt.budzet.automatMaDosc = () => dosc; obiekt.budzet.przekroczony = () => pelna;
+  let g = siec({ commity: [sha(1)] }), fakty = 0; const zwykly = globalThis.fetch, za = () => Math.round((alarm - Date.now()) / 60000), wskaznik = () => g.zapytania.filter((z) => z.includes('raw.githubusercontent.com')).length;
+  globalThis.fetch = async (u, o) => { if (String(u).includes('api.github.com/users')) { fakty++; return new Response('[]', { status: 403 }); } return g.fetchFn(u, o); };
+  try {
+    await obiekt.alarm(); assert.deepEqual([wersje(obiekt.srod).length, za()], [1, 1], 'zwykły dzień: przebieg, a fakty za minutę'); const f0 = fakty;
+    dosc = true; g = siec({ commity: [sha(1), sha(2)] }); teraz += 5 * 60000; await obiekt.alarm(); assert.deepEqual([wskaznik(), fakty, za()], [0, f0, 20], 'automat ma dość: nic teraz, następne pytanie za 20 minut');
+    teraz += 16 * 60000; await obiekt.alarm(); assert.deepEqual([wersje(obiekt.srod).length, fakty, za()], [2, f0, 20], 'nowa wersja leży w domu, fakty dalej czekają');
+    teraz += 60000; await obiekt.alarm(); assert.equal(wskaznik(), 1, 'nie częściej');
+    pelna = true; teraz += 60 * 60000; await obiekt.alarm(); assert.equal(wskaznik(), 1, 'dobowy limit miejsca zatrzymuje także wersje');
+  } finally { globalThis.fetch = zwykly; }
+});
+
+test('dom: po nowym wdrożeniu budzik nie czeka na swoją godzinę', async () => {
+  let alarm = Date.now() + 55 * 60000; const nowy = (env) => new Miejsce({ storage: { sql: sqlZNode(), getAlarm: async () => alarm, setAlarm: async (x) => { alarm = x; } } }, { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', ...env }), za = () => Math.round((alarm - Date.now()) / 60000);
+  const bez = nowy({}); await bez._zasiew(); await bez._pierwszyAlarm(); assert.equal(za(), 55, 'bez wiązania z wersją kodu nic się nie zmienia');
+  const z = nowy({ WERSJA_KODU: { id: 'wdrozenie-1' }, ASSETS: { fetch: async () => new Response('', { status: 404 }) } }); await z._zasiew(); await z._pierwszyAlarm(); assert.equal(za(), 1);
+  const { KLUCZ_WYDAN } = await import('./wydania.mjs'); z.rdzen.ustawMeta(KLUCZ_WYDAN, JSON.stringify({ wersja: 'wdrozenie-1' })); alarm = Date.now() + 55 * 60000; z.alarmSprawdzony = false; await z._pierwszyAlarm(); assert.equal(za(), 55, 'to wdrożenie dom już sprawdził: budzik zostaje, gdzie stał');
+});
+
 // --- dziury z ataku Muse 11 XII (H1, H2), zamknięte 16 XII ---------------------------------------------------------------
 test('H1: przyjęcie przez właściciela cudzej propozycji zmiany źródła nie pierze autorstwa; agent też jej nie przyjmie', async () => {
   let t = T0 - 3 * GODZ;

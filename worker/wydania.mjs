@@ -257,6 +257,9 @@ export async function wydajNarzedzia(m, { assets, wersja, teraz = m.rdzen.teraz(
   return stan;
 }
 
+// Czy to wdrożenie dom już sprawdził: po nowym budzik nie czeka na swoją godzinę (miejsce-do.mjs).
+export const wydanieCzeka = (rdzen, wersja) => !!wersja && (czytajStan(rdzen) || {}).wersja !== wersja;
+
 // Dla opisu domu (opis.mjs), oczami czytającego: narzędzie, którego on nie widzi, jest tu tym samym, czym narzędzie, którego nie ma.
 // Null: ten dom jeszcze nie sprawdzał spisu (nie ma alarmu albo wiązania z wersją kodu).
 export function stanWydan(s) {

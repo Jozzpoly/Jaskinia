@@ -26,6 +26,22 @@ function smallData(v) {
   if (v === undefined || v === null) return null;
   try { const s = JSON.stringify(v); return s.length <= LIVE_DATA ? JSON.parse(s) : { za_duze: s.length }; } catch { return null; }
 }
+/* Was his hand in this very window a moment ago? document.activeElement cannot say it: after a click straight from one
+   window's frame into another the browser goes on naming the first (a frame the page focused itself stays its focused element),
+   so the box he ticked in one tool right after playing in another was refused (a hand on a local house, 23 Dec). The page in
+   between knows (worker/okno-goscia.mjs): it stamps every word of its tool with reka, over whatever the tool wrote there.
+   A tool at its own address has no such page, so nobody can say for it that a hand was there, and it never acts in his name
+   (second line, 23 Dec: by the old measure it wrote a need for him while his hand was in another window).
+   The browser remembers a hand for 5 s and does not say when it came. So once his hand is seen in another window (dotyk), the
+   tool he left has to be touched again; what stays is a tool that lies about being touched in those few seconds. */
+function zPosredniej(e) { try { const u = new URL(e.frame.src); return u.origin === location.origin && /^\/gosc(-okno)?\//.test(u.pathname); } catch { return false; } }
+function rekaWOknie(e) { return !!(e && e.frame && zPosredniej(e)) && !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 2000; } // 2 s: the way from the word to the answer
+/* Which window he is in, no more. A game with its own address says it itself, so its word counts only while the mouse stands over its frame or the frame
+   holds the keys: otherwise it could press keys in the windows bound with it. In his name (a write, a note, a link) it still never acts. */
+const rekaTu = e => (zPosredniej(e) ? rekaWOknie(e) : !!(e && e.frame) && (e.frame.matches(':hover') || document.activeElement === e.frame));
+/* his hand went straight from one frame into another, which the browser does not say: from now on it is not in the others until it touches them again.
+   Whichever way the word of it came (dotyk from any tool of the house, praca/dotyk from one with a living work), a key he holds in the game beside goes on */
+function rekaPrzyszla(e) { if (typeof wejscieReka === 'function') wejscieReka(e); for (const x of LIVE.values()) x.rekaGdzieIndziej = x !== e; ramkaReki = e.id; if (L.focus === e.id) return false; focusWin(e.id, true); return true; }
 function liveOf(src) { for (const e of LIVE.values()) if (e.frame && e.frame.contentWindow === src) return e; return null; }
 function liveName(e) { return e.hello ? (e.hello.name + (e.hello.version ? ' ' + e.hello.version : '')) : (e.title || hostOf(e.url)); }
 const DEMO_URL = 'pokaz:pilki'; // the demo lab carried inside the build (LAB_DEMO, docs/przyrzad/demo.html)
@@ -50,7 +66,7 @@ function attachLive(c, frame, url, title, gosc) {
   LIVE.set(id, e);
   frame.addEventListener('load', () => {
     przyLoad(e, Date.now());
-    e.since = Date.now(); greetLive(e); liveChanged(e);
+    e.since = Date.now(); greetLive(e); liveChanged(e); bokStan();
   });
   liveOdejdzie(c, e);
   return e;
@@ -124,10 +140,13 @@ addEventListener('message', ev => {
   const e = liveOf(ev.source);
   if (!e) return; // only pages Jaskinia itself opened in a window may talk to it
   if (!LIVE_SPEECH.includes(d.type)) { const skad = liveSkad(e); if (skad && ev.origin !== skad) return; } // and only the page it opened there, not one that came after it
+  if (d.reka === true && zPosredniej(e)) { if (d.type === 'dotyk' || d.co === 'dotyk') e.rekaGdzieIndziej = false; if (!e.rekaGdzieIndziej) e.rekaT = Date.now(); }
+  if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) rekaPrzyszla(e); return; }
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
   if (e.okno && oknoWiadomosc(e, d)) return; // a window from the house (52d-okno-rzecz.js)
-  if (d.type === 'skrot' && document.activeElement !== e.frame) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
+  if (d.type === 'klawisz' && !e.okno && e.zywa && (d.ctrl || d.meta) && !d.alt && /^[zy]$/i.test(d.key)) { oknoKlawisz(e, d); return; } // a game on a living work: his Ctrl+Z in it is the same Ctrl+Z as everywhere (until 23 Dec it went nowhere); its other keys are its own
+  if (d.type === 'skrot' && document.activeElement !== e.frame && !rekaWOknie(e)) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
   if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
     if (e.gosc && d.co === 'calosc') toggleMax(e.id);
     else if (e.gosc && d.co === 'wroc' && L.max === e.id && L.lens) toggleMax(e.id);
@@ -808,7 +827,7 @@ function greetLive(e) {
   const odslon = zaslonaPracy(e), moja = () => LIVE.get(e.id) === e && e.loads === run; // 52b-prace.js
   resolveGuestForGame(e).then(() => guestHost()).then(async go => {
     if (!moja()) return;
-    liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook());
+    liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook(e));
     let dostal = null;
     const wrocilo = go ? await go.przypomnij(hostWindow(e), run, w => { dostal = w; liveTalk(e, w); }) : false;
     if (!moja()) return;
@@ -822,15 +841,16 @@ function greetLive(e) {
 const GOSC_ROLE = [['tlo', '--ground-2'], ['plyta', '--plate'], ['tekst', '--ink'], ['ciche', '--ink-3'], ['linia', '--rule'], ['akcent', '--hand'], ['reka', '--hand'],
   ['zywe', '--g5'], ['stare', '--g1'], ['znak', '--att'],
   ['ziemia', '--ground'], ['plyta2', '--plate-2'], ['tekst2', '--ink-2'], ['linia2', '--rule-2'], ['zimne', '--cold'], ['zycie1', '--h1'], ['zycie2', '--h2'], ['zycie3', '--h3'], ['zycie4', '--h4'], ['zycie5', '--h5']]; // the second row: what a window needs to look like the windows beside it (Fable, okno-rzecz); roles of the window contract's look (11 Dec: plyta, zywe, stare, znak and ruch were missing)
-function guestLook() {
+function guestLook(e = null) {
   const de = document.documentElement, cs = getComputedStyle(de), kolory = {};
   for (const [rola, token] of GOSC_ROLE) { const v = cs.getPropertyValue(token).trim(); if (v) kolory[rola] = v; }
+  kolory.pod = e && czyjBok(e.id) ? 'transparent' : kolory.tlo; // what the content stands on: a panel over a picture lets it through
   const ciemny = de.dataset.theme ? de.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const rodzina = getComputedStyle(document.body).fontFamily;
   const ruch = ruchMniej() ? 0 : 1;
   return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) };
 }
-function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook()); }
+function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook(e)); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => lookToGuests());
 function askHost(e, d) {
   if (d.type === 'remember' && d.state !== undefined) pracaRuszona(e, d);
@@ -862,13 +882,13 @@ const guestMoves = new Map(); // window id -> times of its moves in the last min
 async function writeForGuest(o, cialo) {
   if (miejsceJa !== true) return { ok: false, blad: t('tu jesteś gościem, więc narzędzie tylko czyta') };
   const e = LIVE.get(o.id), z = cialo.zmiany, pola = z && typeof z === 'object' && !Array.isArray(z) ? Object.keys(z) : [];
-  // the click was in this very window: the browser says there was one a moment ago, and the focus stands in its frame
-  if (!(navigator.userActivation && navigator.userActivation.isActive && e && e.frame && document.activeElement === e.frame)) return { ok: false, blad: t('narzędzie zapisuje tylko to, co właśnie kliknięto albo wpisano w jego oknie; samo z siebie niczego') };
+  if (!rekaWOknie(e)) return { ok: false, blad: t('narzędzie zapisuje tylko to, co właśnie kliknięto albo wpisano w jego oknie; samo z siebie niczego') };
   if (cialo.co !== 'poloz' || typeof cialo.rzecz !== 'string' || !pola.length || pola.some(k => !(z[k] === null || typeof z[k] === 'boolean' || (typeof z[k] === 'string' && z[k].length <= 4000)))) return { ok: false, blad: t('narzędzie może tu tylko zmienić wskazane pola rzeczy, która już stoi: {co: "poloz", rzecz, wersja, zmiany}') };
   const now = Date.now(), times = (guestMoves.get(o.id) || []).filter(x => now - x < 60e3);
   if (guestWritten >= GOSC_BUDZET_ZAPISOW || times.length >= GOSC_RUCHY_NA_MINUTE || (times.length && now - times[times.length - 1] < 400)) return { ok: false, blad: t('to narzędzie zapisuje za często; spróbuj za chwilę') };
   times.push(now); guestMoves.set(o.id, times);
-  const { d: x } = await rzGet('/api/srodowisko/rzecz?id=' + encodeURIComponent(cialo.rzecz)).catch(() => ({})), rz = x && x.rzecz, wolno = rz && GOSC_ZAPISUJE[String(rz.rodzaj).split('/')[0]];
+  // read with the tool's own eyes (X-Gosc): what it may not see, it does not change either, also when it knows the thing's name from elsewhere (Opus Code, 23 Dec)
+  const { d: x } = await rzGet('/api/srodowisko/rzecz?id=' + encodeURIComponent(cialo.rzecz), { 'x-gosc': o.gosc.id }).catch(() => ({})), rz = x && x.rzecz, wolno = rz && GOSC_ZAPISUJE[String(rz.rodzaj).split('/')[0]];
   if (!wolno || pola.some(k => !wolno.includes(k))) return { ok: false, blad: t('tego pola albo tej rzeczy narzędzie nie zapisuje w Twoim imieniu') };
   const przed = Object.fromEntries(pola.map(k => [k, rz.cechy[k] === undefined ? null : rz.cechy[k]])), r = await zapisReki(rz.id, cialo.wersja, z, 'reka w oknie gosc-' + o.gosc.id, cialo.op);
   if (r.ok) jtoast((o.gosc.nazwa || t('narzędzie')).slice(0, 30) + ': „' + lstr(String(rz.cechy.nazwa || rz.id), 50) + '” · ' + pola.map(k => k.replace(/_/g, ' ') + ': ' + (z[k] === null ? t('puste') : z[k] === true ? t('tak') : z[k] === false ? t('nie') : lstr(z[k], 40))).join(', ') + '.', { label: t('Cofnij'), act: () => cofnijZapis(rz.id, przed, z) }, 9000);
@@ -946,6 +966,7 @@ async function readForGuestNow(o, path) {
 /* ---------- Sygnały: the instrument's numbers, live ---------- */
 function signalsBeside(id) {
   if (!L.wins[id]) return;
+  if (!phone && bokTwarze(id).some(x => x.typ === 'sygnaly')) { bokPrzelacz(id, 'sygnaly'); return; } // over the picture, not in place of half of it
   const existing = allIds().find(k => L.wins[k].type === 'sygnaly' && L.wins[k].st.src === id);
   if (existing) { focusWin(existing); return; }
   const nid = newWinId(), side = phone ? 'bottom' : 'right';

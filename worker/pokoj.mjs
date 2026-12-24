@@ -13,7 +13,7 @@
 // punkt {n}. Do niej: jestes {w, zapis, ost, trwale, ja, pisze, obecni, opis, punkt, swiezy?}, ruch {w, co, …, k, n, trwale}, nie {n, powod?,
 // spor?}, obecni {lista}, silnik {tak}, punkt {wersja, w, n?}, gdzie {k, …}, odlozona {}.
 import { pokoj, GRANICE } from '../public/praca-wspolna.mjs';
-import { roznica, znajdz, rowne } from '../public/praca-zywa.mjs';
+import { roznica, znajdz, rowne, polecenieZ } from '../public/praca-zywa.mjs';
 
 export const PRZEDROSTEK = 'praca:';
 export const ADRES_PRACY = '/api/praca/', ADRES_PRACY_WEWN = '/wewn/praca';
@@ -66,6 +66,37 @@ export function zeZmian(stan, zmiany) {
   return { stan: s };
 }
 
+// Wersja wiąże decyzję z całym odczytem. „jesli” wiąże ją z wybranymi faktami,
+// także spoza zmienianych pól. Sprawdzamy wszystko przed pierwszą zmianą.
+function sprawdzPodstawe({ w, stan }, c) {
+  const zle = (blad) => json({ ok: false, blad, w }, 400);
+  if ('czekaj_na_zapis' in c && typeof c.czekaj_na_zapis !== 'boolean') return zle('czekaj_na_zapis przyjmuje true albo false');
+  if ('w' in c) {
+    if (!Number.isSafeInteger(c.w) || c.w < 1) return zle('w to numer wersji pokoju z odczytu');
+    if (c.w !== w) return json({ ok: false, w, blad: `ruch dotyczy wersji ${c.w}, a praca jest już na ${w}. Sprawdź aktualny stan. Gdy zegar lub ruch postaci stale zmienia numer, wyślij zmiany części z jesli zamiast w. Sprawdź wszystkie fakty, od których zależy decyzja.` }, 409);
+  }
+  if (!('jesli' in c)) return null;
+  if (!Array.isArray(c.jesli) || !c.jesli.length) return zle('jesli wymaga niepustej listy warunków');
+  for (const [i, warunek] of c.jesli.entries()) {
+    const blad = () => zle(`warunek ${i + 1}: podaj {czesc, jest: wartość} albo {czesc, brak: true} względem całej pracy`);
+    if (!obiekt(warunek) || typeof warunek.czesc !== 'string' || Object.keys(warunek).length !== 2 ||
+        !('jest' in warunek || warunek.brak === true)) return blad();
+    const adres = czescZ(warunek.czesc);
+    if (!adres.length || adres.some(k => ZLE_KLUCZE.has(k))) return blad();
+    const z = znajdz(stan, adres);
+    if ('jest' in warunek) {
+      if (z && rowne(z.wartosc, warunek.jest)) continue;
+    } else if (!z) {
+      // Gdy zniknęła cała osada, brak jej mostu nie oznacza, że można go budować.
+      const nad = znajdz(stan, adres.slice(0, -1))?.wartosc;
+      if (obiekt(nad) || Array.isArray(nad)) continue;
+    }
+    const czesc = warunek.czesc;
+    return json({ ok: false, w, czesc, warunek: i + 1, blad: `warunek ${i + 1} nie zachodzi przy „${czesc}”. Nic nie zmieniono. Sprawdź tę część przed ponowieniem.` }, 409);
+  }
+  return null;
+}
+
 // Od kiedy każda część jest taka, jaka jest: klucze jak w linku („mieszkancy/:neon/cel”). Z tego i z godziny domu świat da się policzyć bez zegara,
 // który ktoś musiałby trzymać. Mapa z setkami pól ma jedną chwilę na całość, a rzecz dołożona do listy własną
 export function kluczeLatki(stan, latka) {
@@ -108,16 +139,40 @@ export class PokojPracy {
     this.zdejmij(this.zegar); this.zegar = null; if (!this.brudnyOd) return;
     const t = JSON.stringify(this.p.zapis()), ile = Math.ceil(t.length / KAWALEK) || 1;
     const m = { ...this.m, w: this.p.w, kawalkow: ile }; this.naraz(() => { for (let i = 0; i < ile; i++) this._pisz('zapis:' + i, t.slice(i * KAWALEK, (i + 1) * KAWALEK)); this._pisz('meta', JSON.stringify(m)); }); // wszystko albo nic
-    this.m = m; this.brudnyOd = 0; this.trwale = this.p.w; this.swiezy = false; this._rozeslij({ t: 'punkt', ...this.m.punkt, trwale: this.trwale });
+    this.m = m; this.brudnyOd = 0; this.trwale = this.p.w; this.swiezy = false; this.skonczCzekanie?.(); this._rozeslij({ t: 'punkt', ...this.m.punkt, trwale: this.trwale });
   }
+  // Agent może odejść po odpowiedzi. Czeka na ten sam zapis co otwarte okna.
+  // Jedna obietnica na partię. Kolejny ruch nie przyspiesza ani nie dubluje zapisu.
+  async _odpowiedz(wynik, czekaj) {
+    if (czekaj && this.brudnyOd && this.trwale < wynik.w) {
+      if (!this.najblizszyZapis) {
+        this.najblizszyZapis = new Promise((resolve) => {
+          const koniec = () => {
+            if (this.skonczCzekanie !== koniec) return;
+            this.zdejmij(limit);
+            this.skonczCzekanie = this.najblizszyZapis = null;
+            resolve();
+          };
+          this.skonczCzekanie = koniec;
+          const limit = this.czekaj(koniec, CISZA_MASZYNY + 2000);
+        });
+      }
+      await this.najblizszyZapis;
+    }
+    const trwale = this.trwale;
+    const uwaga = czekaj && trwale < wynik.w ? 'Ruch przyjęty, brak potwierdzenia zapisu w pokoju. Sprawdź stan przed ponowieniem.' : null;
+    return json({ ok: true, ...wynik, trwale, ...(uwaga ? { uwaga } : {}) });
+  }
+
   // zapis, który nie wyszedł (wyczerpana dobowa pula bazy), nie zabija pokoju: praca zostaje w pamięci i u ludzi, a próba wraca coraz rzadziej
   sprobujZapisac() {
     try { this.zapisz(); this.nieWyszlo = 0; return true; } catch (e) {
+      this.skonczCzekanie?.();
       console.error('pokój: zapis nie wyszedł: ' + (e && e.message)); this.zdejmij(this.zegar);
       this.zegar = this.czekaj(() => { this.zegar = null; this.sprobujZapisac(); }, Math.min(300000, 10000 * 2 ** this.nieWyszlo++)); return false;
     }
   }
-  koniec() { this.zdejmij(this.zegar); this.zegar = null; this.brudnyOd = 0; } // dom u siebie gasi światło: nic już nie czeka na zapis
+  koniec() { this.zdejmij(this.zegar); this.zegar = null; this.brudnyOd = 0; this.skonczCzekanie?.(); } // dom u siebie gasi światło
   _brudny(reka) { // zegar trzyma obiekt na nogach do zapisu; potem pokój może zasnąć, a połączenia zostają
     const t = this.teraz(); if (!this.brudnyOd) this.brudnyOd = t;
     const za = reka ? Math.max(0, Math.min(CISZA, this.brudnyOd + NAJDLUZEJ - t)) : CISZA_MASZYNY; if (this.zegar && !reka) return;
@@ -135,8 +190,8 @@ export class PokojPracy {
   }
   _rozeslij(o, bez = null) { const t = JSON.stringify(o); this._doWszystkich((ws) => (ws === bez ? null : t)); }
   _obecni() { return this._weszli().map(([, s]) => ({ k: s.k, kto: s.kto || null, imie: s.imie || null, pisze: !!s.pisze })); }
-  _poRuchu(ruch, k, n) {
-    const reka = !ruch.samo; if (reka) { this.m.reka = ruch.w; this.m.kto = [...new Set([...this.m.kto, ruch.kto])].slice(-12); this.m.rekaT = this.teraz(); this._nastawPunkt(); }
+  _poRuchu(ruch, k, n, polecenie = false) {
+    const reka = !ruch.samo && !polecenie; if (reka) { this.m.reka = ruch.w; this.m.kto = [...new Set([...this.m.kto, ruch.kto])].slice(-12); this.m.rekaT = this.teraz(); this._nastawPunkt(); }
     const czas = this.teraz(), kiedy = kluczeLatki(this.p.stan, ruch.latka || (this.byl ? roznica(this.byl, this.p.stan) : [])), ma = (this.m.kiedy ||= {}); this.byl = this.p.stan; // cofnięcie nie niesie łatki, więc co zmieniło, mówi różnica
     for (const q of kiedy) { delete ma[q]; ma[q] = czas; } const kl = Object.keys(ma); if (kl.length > 240) for (const q of kl.slice(0, 60)) delete ma[q];
     this._brudny(reka); const o = { t: 'ruch', ...ruch, trwale: this.trwale, kiedy, czas }, t = JSON.stringify(o), moj = JSON.stringify({ ...o, moj: n }); // tylko autor dowiaduje się, że to jego ruch
@@ -154,7 +209,9 @@ export class PokojPracy {
     if (this.duza && r.latka.some((x) => ('i' in x ? x.w.length > 0 : 'j' in x))) return { powod: 'ta praca ma już ponad 4 MB: więcej się tu nie zmieści, ale możesz z niej ujmować' };
     if (r.skad) { // wersja agenta, którą wprowadziły już inne drzwi (drugie urządzenie, sam dom), nie wchodzi drugi raz
       if ((this.m.wzieto[r.skad.id] || 0) >= r.skad.w) return { nic: true }; this.m.wzieto = { ...this.m.wzieto, [r.skad.id]: r.skad.w }; }
-    try { return this.p.przyjmij({ ...r, kiedy: this._kiedy(r.kiedy), nazwa: tekst(r.nazwa, 80) }, kto); } catch (e) { return { powod: String((e && e.message) || e).slice(0, 160), nieaktualne: true }; }
+    // Polecenie dla postaci to krok z podpisem jak każdy inny, tylko kolejne składają się w jeden, a wersji w domu same nie robią: idą z następną ręką
+    const ciag = !r.samo && !r.obok && !r.skad ? polecenieZ(this.p.stan, r.latka, ...Object.values(this.m.opis || {})) : null; if (ciag) r = { ...r, ciag };
+    try { const o = this.p.przyjmij({ ...r, kiedy: this._kiedy(r.kiedy), nazwa: tekst(r.nazwa, 80) }, kto); return ciag && o.ruch ? { ...o, polecenie: true } : o; } catch (e) { return { powod: String((e && e.message) || e).slice(0, 160), nieaktualne: true }; }
   }
   _kiedy(t) { const n = this.teraz(); return Number.isFinite(t) && Math.abs(n - t) < 7 * 86400000 && t <= n + 60000 ? Math.round(t) : n; }
 
@@ -196,7 +253,7 @@ export class PokojPracy {
       if (d.samo && !(doklada && zegar && zegar.k !== s.k)) { if (zegar && zegar.k !== s.k && this._silnikZyje(rola)) { this._mow(ws, { t: 'nie', n, rola, powod: 'zegar tego świata puszcza inne okno' }); return; } if (this.silniki.size > 40) this.silniki.clear(); this.silniki.set(rola, { k: s.k, t: this.teraz() }); for (const o of Array.isArray(d.latka) ? d.latka : []) if (o && 'b' in o && 'j' in o && this.m.samo.length < 60) { const m = o.s.map((k) => (typeof k === 'number' ? '*' : k)).join('.'); if (!this.m.samo.includes(m)) this.m.samo.push(m); } }
       const cudzy = s.wl && typeof d.kto === 'string' && d.skad ? tekst(d.kto, 40) : null; // właściciel wprowadza wersję agenta: krok niesie imię agenta
       const o = this._przyjmij(d, cudzy || kto, { wlasciciel: s.wl }); this.m.ost[s.k] = n; const kl = Object.keys(this.m.ost); if (kl.length > 200) delete this.m.ost[kl[0]];
-      if (o.ruch) this._poRuchu(o.ruch, s.k, n); else if (o.nieaktualne) { delete this.m.ost[s.k]; this._mow(ws, this._calosc(s, n - 1)); } else this._mow(ws, { t: 'nie', n, ...(o.spor ? { spor: o.spor, krok: o.krok } : {}), ...(o.powod ? { powod: o.powod } : {}) });
+      if (o.ruch) this._poRuchu(o.ruch, s.k, n, o.polecenie); else if (o.nieaktualne) { delete this.m.ost[s.k]; this._mow(ws, this._calosc(s, n - 1)); } else this._mow(ws, { t: 'nie', n, ...(o.spor ? { spor: o.spor, krok: o.krok } : {}), ...(o.powod ? { powod: o.powod } : {}) });
       return;
     }
     if (d.t === 'silnik') {
@@ -310,9 +367,9 @@ export class PokojPracy {
     await this._zgodny(wersja); const link = origin + '/rzecz/' + this.id;
     if (request.method === 'GET') {
       const a = czescZ(sciezka), z = a.length ? gdzieJest(this.p.stan, a) : null;
-      const wspolne = { ok: true, praca: this.id, nazwa: this.m.nazwa, w: this.p.w, wersja_w_domu: this.m.punkt.wersja, obecni: this._obecni().map(({ kto: x, imie, pisze: q }) => ({ kto: x, imie, pisze: q })), link: link + (a.length ? '/' + a.map((k) => (typeof k === 'string' && k[0] === '#' ? ':' + encodeURIComponent(k.slice(1)) : encodeURIComponent(k))).join('/') : '') };
+      const wspolne = { ok: true, warunki: true, trwale: this.trwale, praca: this.id, nazwa: this.m.nazwa, w: this.p.w, wersja_w_domu: this.m.punkt.wersja, obecni: this._obecni().map(({ kto: x, imie, pisze: q }) => ({ kto: x, imie, pisze: q })), link: link + (a.length ? '/' + a.map((k) => (typeof k === 'string' && k[0] === '#' ? ':' + encodeURIComponent(k.slice(1)) : encodeURIComponent(k))).join('/') : '') };
       if (z) return z.brak !== undefined ? json({ ok: false, blad: `nie ma części „${sciezka}”: brakuje „${z.brak}”`, jest_tam: z.sa }, 404) : json({ ...wspolne, czesc: sciezka, wartosc: z.wartosc });
-      return json({ ...wspolne, stan: this.p.stan, opis_czesci: this.m.opis, od_kiedy: this.m.kiedy || {}, teraz: this.teraz(), kroki: this.p.kroki.slice(-60), cofniete: this.p.cofniete.slice(-20), ...(pisze ? { pisac: `POST ${ADRES_PRACY}${this.id} {"nazwa": "co zrobiłeś", "zmiany": [{"czesc": "…/:id/pole", "na": 5}, {"czesc": "lista", "dodaj": {…}}, {"czesc": "lista/:id", "usun": true}]} albo {"cofnij": true}; twoja zmiana jest krokiem z podpisem i od razu widzi ją każdy, kto ma tę pracę otwartą` } : {}) });
+      return json({ ...wspolne, stan: this.p.stan, opis_czesci: this.m.opis, od_kiedy: this.m.kiedy || {}, teraz: this.teraz(), kroki: this.p.kroki.slice(-60), cofniete: this.p.cofniete.slice(-20), ...(pisze ? { pisac: `POST ${ADRES_PRACY}${this.id} {"nazwa": "co zrobiłeś", "zmiany": [{"czesc": "…/:id/pole", "na": 5}, {"czesc": "lista", "dodaj": {…}}, {"czesc": "lista/:id", "usun": true}]} albo {"cofnij": true}. Opcjonalnie dołącz w z odczytu, żeby wymagać tej samej wersji całej pracy, lub jesli: [{czesc: "drzewa/:d3/x", jest: 1}, {czesc: "drzewa/:d4", brak: true}] dla wybranych faktów. Przy 409 sprawdź stan przed ponowieniem. Gdy zegar lub ruch postaci stale zmienia numer, wyślij zmiany części z jesli zamiast w. Sprawdź wszystkie fakty, od których zależy decyzja. Polegaj na samym numerze tylko przy trwale >= w w chwili odczytu. Po awarii niezapisany numer może wrócić z inną treścią. czekaj_na_zapis: true czeka na wspólny zapis pokoju (potwierdzony gdy trwale >= w). Twoja zmiana jest krokiem z podpisem (kolejne polecenia dla tej samej postaci składają się w jeden) i od razu widzi ją każdy, kto ma tę pracę otwartą` } : {}) });
     }
     if (request.method !== 'POST') return json({ ok: false, blad: 'GET czyta, POST zmienia' }, 405);
     if (!kto || !pisze) return json({ ok: false, blad: kto ? 'w tym obszarze możesz tylko proponować: połóż swoją wersję obok (siedlisko/1 z cechami z i z_wersji)' : 'do zmiany potrzebny jest klucz: nagłówek Authorization: Bearer <klucz>' }, kto ? 403 : 401);
@@ -321,23 +378,28 @@ export class PokojPracy {
     const pozaZakresem = (x) => (typeof x === 'number' ? !Number.isFinite(x) : x !== null && typeof x === 'object' && Object.values(x).some(pozaZakresem)); if (pozaZakresem(c)) return json({ ok: false, blad: 'jest tu liczba poza zakresem (np. 1e400): zapis zrobiłby z niej puste miejsce' }, 400);
     if (sciezka && c !== null && !obiekt(c)) c = { na: c }; // sama wartość pod adresem części: 1.6 na …/swiat/grawitacja
     if (!obiekt(c)) return json({ ok: false, blad: 'ciało: JSON {nazwa, zmiany: […]} albo {nazwa, stan, w?} albo {cofnij: true | numer kroku}; pod adresem części {nazwa, na: wartość} albo sama wartość' }, 400);
+    // Od sprawdzenia do przyjęcia kroku nie oddajemy sterowania innemu ruchowi.
+    const odmowa = sprawdzPodstawe(this.p, c);
+    if (odmowa) return odmowa;
     if (c.cofnij !== undefined && c.cofnij !== false) {
       const o = this._przyjmij({ co: 'cofnij', ...(Number.isInteger(c.cofnij) ? { nr: c.cofnij } : {}) }, kto, { wlasciciel });
       if (!o.ruch) return json({ ok: false, blad: o.powod || (o.spor ? `na tym kroku stoi późniejszy: ${o.spor.kto}: ${o.spor.nazwa} (nr ${o.spor.nr})` : 'nie masz tu swojego kroku do cofnięcia') }, o.spor ? 409 : 400);
-      this._poRuchu(o.ruch, 'agent', 0); return json({ ok: true, w: this.p.w, cofniete: o.krok, link });
+      this._poRuchu(o.ruch, 'agent', 0);
+      return this._odpowiedz({ w: this.p.w, cofniete: o.krok, link }, c.czekaj_na_zapis);
     }
     if (sciezka) c = { ...c, zmiany: [{ czesc: czescZ(sciezka), ...('na' in c ? { na: c.na } : {}), ...('dodaj' in c ? { dodaj: c.dodaj } : {}), ...(c.usun ? { usun: true } : {}) }] }; // POST na adres części zmienia tę część
     let latka, w = this.p.w;
     if (Array.isArray(c.zmiany)) { const z = zeZmian(this.p.stan, c.zmiany); if (z.blad) return json({ ok: false, blad: z.blad }, 400); latka = roznica(this.p.stan, z.stan); }
-    else if (obiekt(c.stan)) { if (Number.isInteger(c.w) && c.w !== this.p.w) return json({ ok: false, blad: `ta całość powstała na wersji ${c.w}, a praca jest już na ${this.p.w}: przeczytaj ją jeszcze raz albo wyślij same zmiany (zmiany: […]), one wchodzą zawsze na dzisiejszy stan`, w: this.p.w }, 409); latka = roznica(this.p.stan, c.stan); }
+    else if (obiekt(c.stan)) latka = roznica(this.p.stan, c.stan);
     else return json({ ok: false, blad: 'podaj zmiany: [{czesc, na | dodaj | usun}] albo stan' }, 400);
-    if (!latka.length) return json({ ok: true, w, nic: 'to już tak stoi', link });
+    if (!latka.length) return this._odpowiedz({ w, nic: 'to już tak stoi', link }, c.czekaj_na_zapis);
     // liczba zamieniona w słowo psuje pracę każdemu, kto ma ją otwartą, a zwykle to literówka
     const rodz = (v) => (Array.isArray(v) ? 'lista' : v === null ? 'nic' : { number: 'liczba', string: 'tekst', boolean: 'tak albo nie', object: 'grupa' }[typeof v]), inny = latka.find((o) => 'b' in o && 'j' in o && o.b !== null && o.j !== null && rodz(o.b) !== rodz(o.j));
     if (inny) return json({ ok: false, blad: `część „${inny.s.join('/')}” to ${rodz(inny.b)} (${JSON.stringify(inny.b).slice(0, 60)}), a przyszło: ${rodz(inny.j)}. Podaj ten sam rodzaj; gdy naprawdę ma być inny, najpierw ją usuń (usun: true)` }, 400);
     if (bajtow(this.p.stan) > NAJWIEKSZA) return json({ ok: false, blad: 'ta praca jest już za duża na pokój' }, 413);
     const i = 'a.' + losowe(), o = this._przyjmij({ co: 'zmien', w, latka, nazwa: tekst(c.nazwa, 80) || 'zmiana', i }, kto); if (!o.ruch) return json({ ok: false, blad: o.powod || 'nie weszło' }, 400);
-    this._poRuchu(o.ruch, 'agent', 0); return json({ ok: true, w: this.p.w, krok: o.krok, zmian: latka.length, link });
+    this._poRuchu(o.ruch, 'agent', 0, o.polecenie);
+    return this._odpowiedz({ w: this.p.w, krok: o.krok, zmian: latka.length, ...(o.polecenie ? { polecenie: true } : {}), link }, c.czekaj_na_zapis);
   }
   // --- prawa ---
   // Kto tu może patrzeć i pisać, rozstrzyga dom, a pokój pyta o to jeszcze raz: gdy dom mówi, że coś się zmieniło, i co dwadzieścia sekund, gdy

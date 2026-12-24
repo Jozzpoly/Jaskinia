@@ -201,6 +201,38 @@ function withAsleep(tree, closed) {
   }
   return t;
 }
+/* Back where it stood and as big as it stood, whichever of the sleeping ones comes first (Jozz's recording, 23 Dec: the sliders, 370 px wide beside the car,
+   came back over half of the screen, because the car's window slept too). `przed` is the layout from before the sleep with everybody in it, `byly` the
+   windows that were still awake when this one went. When all of a split that were awake then are here, it has the share it had; when some are missing, the
+   one that comes back takes the room it had and the rest stays with the others; a border between windows that were here all the time stays where he has
+   put it since.
+   False when he has rearranged the windows meanwhile: then dockBack and putPartBack find a place beside the old neighbours. */
+function tenKsztalt(a, b) { return !!a && !!b && a.t === b.t && (a.t === 'w' ? a.id === b.id : a.d === b.d && tenKsztalt(a.a, b.a) && tenKsztalt(a.b, b.b)); }
+function wrocNaMiejsce(L, node, przed, byly, W, H) {
+  byly = Array.isArray(byly) ? byly : null;
+  if (!node || !przed || !W || !H) return false;
+  const ids = leafIds(node), tu = leafIds(L.tree), sa = new Set([...tu, ...ids]), wszyscy = leafIds(przed);
+  if (ids.some(x => tu.includes(x) || !wszyscy.includes(x)) || !tu.every(x => wszyscy.includes(x))) return false;
+  let bez = prunePart(przed, sa); for (const x of ids) bez = without(bez, x);
+  if (!tenKsztalt(bez, L.tree)) return false;
+  const R0 = { ...layoutRects(przed, W, H).wins, ...(byly && byly.every(x => wszyscy.includes(x)) ? layoutRects(prunePart(przed, new Set(byly)), W, H).wins : {}) }, wsr = n => leafIds(n).filter(x => sa.has(x)), nowe = n => leafIds(n).some(x => ids.includes(x));
+  const mialy = (n, os) => { if (n.t === 'w') return sa.has(n.id) ? R0[n.id][os] : 0; const a = mialy(n.a, os), b = mialy(n.b, os); return (n.d === 'row') === (os === 'w') ? a + b + (a && b ? GAP : 0) : Math.max(a, b); };
+  const go = (n, cur, w, h) => {
+    if (wsr(n).every(x => ids.includes(x))) return node;
+    if (!nowe(n)) return cur;
+    if (!wsr(n.a).length) return go(n.b, cur, w, h);
+    if (!wsr(n.b).length) return go(n.a, cur, w, h);
+    const os = n.d === 'row' ? 'w' : 'h', S = Math.max(1, (os === 'w' ? w : h) - GAP), wA = nowe(n.a), strona = wA ? n.a : n.b, inne = wsr(strona).filter(x => !ids.includes(x));
+    let r;
+    if (inne.length && byly && sameSet(wsr(n).filter(x => !ids.includes(x)), leafIds(n).filter(x => byly.includes(x) && !ids.includes(x)))) r = cur.r;
+    else if (leafIds(n).every(x => sa.has(x) || (byly && !byly.includes(x)))) r = n.r;
+    else { const m = minSize(inne.length ? strona : node, os), d = Math.max(minSize(wA ? n.b : n.a, os), MINW), p = (S > m + d ? clamp(mialy(strona, os), m, S - d) : S / 2) / S; r = wA ? p : 1 - p; }
+    const k = Math.round(S * r), [aw, ah, bw, bh] = os === 'w' ? [k, h, S - k, h] : [w, k, w, S - k], ca = inne.length ? cur.a : cur, cb = inne.length ? cur.b : cur;
+    return { t: 's', d: n.d, r: clamp(r, 0.05, 0.95), a: wA ? go(n.a, ca, aw, ah) : ca, b: wA ? cb : go(n.b, cb, bw, bh) };
+  };
+  L.tree = go(przed, L.tree, W, H);
+  return true;
+}
 function floatOut(L, id, rect) {
   if (!hasLeaf(L.tree, id) || leafIds(L.tree).length < 2) return false;
   const anchor = anchorOf(L.tree, id);
@@ -228,7 +260,12 @@ function dockBack(L, id) {
   L.tree = splitAt(L.tree, still || biggestLeaf(L.tree), (a && a.side) || 'right', id, share);
   return true;
 }
+/* a panel standing at a window (50b-przy-oknie.js) goes with it */
+function bezBoku(L, id) {
+  for (const b of L.floats.filter(f => f.przy === id)) { L.floats.splice(L.floats.indexOf(b), 1); delete L.wins[b.id]; if (L.focus === b.id) L.focus = null; if (L.max === b.id) L.max = null; }
+}
 function closeWin(L, id) {
+  bezBoku(L, id);
   const fi = L.floats.findIndex(f => f.id === id);
   if (fi >= 0) L.floats.splice(fi, 1);
   else if (!hasLeaf(L.tree, id)) return false;
@@ -262,6 +299,9 @@ function validLayout(L, known) {
   const ids = leafIds(L.tree);
   if (!ids.length || new Set(ids).size !== ids.length) return false;
   L.floats = Array.isArray(L.floats) ? L.floats.filter(f => f && typeof f.id === 'string' && L.wins[f.id] && !ids.includes(f.id)) : [];
+  // a panel stands at a window of this layout, one at each, never at another panel; one without its window goes
+  const przy = new Set(), wolne = new Set([...ids, ...L.floats.filter(f => !f.przy).map(f => f.id)]);
+  L.floats = L.floats.filter(f => { if (!f.przy) return true; if (!wolne.has(f.przy) || przy.has(f.przy)) return false; przy.add(f.przy); f.szer = clamp(+f.szer || 300, 160, 900); return true; });
   // a float may stand past an edge (8 Dec: it goes wherever the hand takes it); the range only keeps garbage out
   for (const f of L.floats) { f.w = clamp(+f.w || 0.4, 0.08, 1); f.h = clamp(+f.h || 0.4, 0.08, 1); f.x = clamp(+f.x || 0, -1, 2); f.y = clamp(+f.y || 0, -1, 2); }
   for (const id of [...ids, ...L.floats.map(f => f.id)]) {

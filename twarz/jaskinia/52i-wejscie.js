@@ -6,13 +6,31 @@
    by itself that it can (hello, umie: ['wejscie']; JV Web since 23 Dec). */
 const wejscieUmie = x => !!x && ((!!x.gosc && guestPath(x.url)) || !!(x.hello && x.hello.umie && x.hello.umie.includes('wejscie')));
 const wejscieRazem = id => { const g = L.wins[id]?.st?.razem; return g ? [...LIVE.values()].filter(x => wejscieUmie(x) && L.wins[x.id]?.st?.razem === g) : []; };
+/* Over the panel of a game (50b-przy-oknie.js) his keys still drive: one hand on W, the other pulls a slider, as in the desktop JV. The press on the slider
+   takes the keyboard into the panel, and the game lets go of everything it held; the keyboard itself repeats only the last key, and a game may not count
+   repeats. So the page above knows what he holds: it presses those keys again in the game, and does not let them go when the hand comes back to it. */
+const wejscieBok = e => { const g = czyjBok(e.id), x = g && LIVE.get(g); return x && wejscieUmie(x) ? x : null; };
+function wejscieDo(x, m) {
+  const tr = (x.wejscieTr ||= new Map());
+  if (m.co === 'keydown') { liveTalk(x, { ...m, repeat: m.repeat && tr.has(m.code) }); tr.set(m.code, m); } else { if (m.co === 'keyup') tr.delete(m.code); else tr.clear(); liveTalk(x, m); }
+}
+function wejscieReka(e) { // his hand pressed in the panel of a game: what he holds goes on being held there
+  const x = wejscieBok(e), sam = x && x.wejscieSam; if (!sam || !sam.size) return; const l = [...sam.values()]; sam.clear();
+  setTimeout(() => { for (const m of l) if (!(x.wejscieTr && x.wejscieTr.has(m.code))) wejscieDo(x, { ...m, repeat: false }); }, 70);
+}
 function wejscieOd(e, d) {
   if (!oknoMaKlawisze(e)) return; // only the window under his hand speaks for his keys, never a tool by itself; when his hand goes straight from one frame to another, the page above still holds the former one for its active element (the trial of JV, 23 Dec)
   const m = { type: 'wejscie', co: d.co === 'keydown' || d.co === 'keyup' ? d.co : 'puszczone', key: lstr(d.key, 20), code: lstr(d.code, 30), kc: Number(d.kc) || 0, shift: !!d.shift, repeat: !!d.repeat };
-  for (const x of wejscieRazem(e.id)) if (x !== e) liveTalk(x, m);
+  if (czyjBok(e.id) && m.co === 'keydown' && !m.repeat && m.key.toLowerCase() === 'n') { bokZamknij(czyjBok(e.id)); return; } // N closes the panel from inside it too
+  const bok = wejscieBok(e), cele = [...new Set(bok ? [bok, ...wejscieRazem(bok.id)] : wejscieRazem(e.id))].filter(x => x !== e);
+  if (bok && m.co === 'puszczone') { // the hand came back to the game: it goes on with the same keys, as long as the game itself says he still holds one (a click into a third window looks the same from here)
+    const pusc = () => { for (const x of cele) wejscieDo(x, m); }; setTimeout(() => { if (document.activeElement !== bok.frame || !document.hasFocus()) { pusc(); return; } const od = Date.now(); setTimeout(() => { if (!(bok.wejscieT > od)) pusc(); else if (bok.wejscieTr) bok.wejscieTr.clear(); }, 700); }, 40); return;
+  }
+  if (!bok) { if (m.co === 'keydown') e.wejscieT = Date.now(); const sam = (e.wejscieSam ||= new Map()); if (m.co === 'keydown') sam.set(m.code, m); else if (m.co === 'keyup') sam.delete(m.code); else setTimeout(() => { if (document.activeElement !== e.frame) sam.clear(); }, 300); }
+  for (const x of cele) wejscieDo(x, m);
 }
 /* a window that belongs to a group is told to hand its keys over; a reloaded frame has forgotten it, so it hears it again */
-function wejscieMow() { for (const e of LIVE.values()) if (wejscieUmie(e)) { const n = wejscieRazem(e.id).length > 1; if (n !== !!e.wejscie || (n && e.wejscieL !== e.loads)) { e.wejscie = n; e.wejscieL = e.loads; liveTalk(e, { type: 'wejscie', nadaje: n }); } } }
+function wejscieMow() { for (const e of LIVE.values()) if (wejscieUmie(e)) { const n = wejscieRazem(e.id).length > 1 || !!wejscieBok(e) || !!bokOkna(e.id); if (n !== !!e.wejscie || (n && e.wejscieL !== e.loads)) { e.wejscie = n; e.wejscieL = e.loads; liveTalk(e, { type: 'wejscie', nadaje: n }); } } }
 setInterval(() => { if (!document.hidden) wejscieMow(); }, 1200);
 const wejscieNazwa = id => { const n = winTitle(id), takie = allIds().filter(x => wejscieUmie(LIVE.get(x)) && winTitle(x) === n); return takie.length > 1 ? n + ' (' + (takie.indexOf(id) + 1) + ')' : n; };
 function wejscieMenu(id) {
