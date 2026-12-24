@@ -514,6 +514,17 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .pk-i.cur { box-shadow: inset 3px 0 0 var(--sel); }
 .jk-menu.sheet.jk-picker .pk-i { min-height: 44px; }
 .jk-helpbox { width: min(600px, calc(100vw - 16px)); max-width: none; padding: 16px 18px; }
+/* the same for a window whose content goes on beyond its edge: the last lines fade, and at the end they do not. The scrollbars went on
+   8 Dec, and since then nothing said that a card has seven screens under it (my own debt from that day). Two sticky strips moved by the
+   scroll itself, no script; a window that fits has no scroll, so it has no strips either. */
+@supports (animation-timeline: scroll()) {
+  .win:not(.fill) > .wbody, .win > .wpn > .wpn-in { scroll-timeline: --kraw block; }
+  .win:not(.fill) > .wbody::before, .win:not(.fill) > .wbody::after, .win > .wpn > .wpn-in::before, .win > .wpn > .wpn-in::after {
+    content: ''; display: block; position: sticky; z-index: 2; height: 30px; pointer-events: none; opacity: 0; animation: kraw-wjedz linear both; animation-timeline: --kraw; }
+  .win:not(.fill) > .wbody::before, .win > .wpn > .wpn-in::before { top: 0; margin-bottom: -30px; background: linear-gradient(var(--ground-2), transparent); animation-range: 0px 56px; }
+  .win:not(.fill) > .wbody::after, .win > .wpn > .wpn-in::after { bottom: 0; margin-top: -30px; background: linear-gradient(transparent, var(--ground-2)); animation-direction: reverse; animation-range: calc(100% - 56px) 100%; }
+  @keyframes kraw-wjedz { from { opacity: 0; } to { opacity: 1; } }
+}
 /* a menu longer than its box fades at the edge where more is waiting: Jaskinia has no scrollbars, and the last cut line of
    „Jak tu pracować” read as text running over the window under it (a blind hand, 17 Dec); the same mask as the Kataster's
    counters and the phone's dock, upright */
@@ -757,7 +768,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 }
 .jk .play-tile .pt-play:hover, .jk .play-tile .pt-play:focus-visible, .jk .play-tile .pt-sig:hover ~ .pt-play { background: linear-gradient(180deg, var(--h4), var(--h3)); color: var(--heat-text-hot); }
 .jk .play-tile .pt-play svg { width: 16px; height: 16px; }
-.jk .play-tile .pt-meta { grid-area: 1 / 2 / span 2; gap: 3px; padding-top: 1px; } .jk .play-tile .pt-sense { -webkit-line-clamp: 6; }
+.jk .play-tile .pt-meta { grid-area: 1 / 2 / span 2; gap: 3px; padding-top: 1px; } .jk .play-tile .pt-sense { -webkit-line-clamp: 14; }
 @container win (min-width: 640px) {
   .jk .plays { gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
   .jk .play-tile { grid-template: auto auto / minmax(0, 1fr); align-content: start; padding: 0 0 12px; }
