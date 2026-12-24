@@ -307,6 +307,24 @@ function splitWin(L, id, side, newId, type = 'wybor') {
   L.wins[newId] = { type, z: 1, pin: null, st: {} };
   return true;
 }
+/* Where a window of a kind stood when he closed it with the cross. The next one of that kind comes to the same place, as wide as it was (his 24 Dec, 16:30, about „Granie”: he
+   closed a game, the list took the whole window and the next game floated over it, „psując całkowicie ustawienia i ergonomie tego całego okna granie”; his recording: 13 seconds
+   of putting it back by hand). One place for a kind, the last one; every tool of the house is a kind of its own. The way back is the one the sleeping windows use. */
+const SLADOW = 16, sladKlucz = w => (w.type === 'przyrzad' ? 'przyrzad ' + String((w.st && w.st.url) || '') : w.type);
+function zostawSlad(L, id) {
+  const w = L.wins[id], f = L.floats.find(x => x.id === id);
+  if (!w || w.type === 'wybor' || (f ? f.przy : !hasLeaf(L.tree, id) || leafIds(L.tree).length < 2)) return;
+  const s = f ? { id, float: { x: f.x, y: f.y, w: f.w, h: f.h } } : { id, anchor: anchorOf(L.tree, id), before: withAsleep(clone(L.tree), L.closed), byly: leafIds(L.tree) }, k = sladKlucz(w), { [k]: _, ...reszta } = L.slady || {};
+  L.slady = { ...Object.fromEntries(Object.entries(reszta).slice(1 - SLADOW)), [k]: s };
+}
+/* true: the new window stands where the last one of its kind stood; false: nobody remembers, or he has rearranged everything since */
+function naSlad(L, id, W, H) {
+  const s = (L.slady || {})[sladKlucz(L.wins[id])]; if (!s) return false;
+  if (s.float) { L.floats.push({ id, ...s.float, anchor: null }); return true; }
+  if (wrocNaMiejsce(L, leaf(id), s.before && replaceLeaf(s.before, s.id, id), s.byly, W, H)) return true;
+  const a = s.anchor && anchorFor(L.tree, s.before, [s.id], s.anchor), tu = leafIds(L.tree); if (!a || !a.leaves || !a.leaves.length || !a.leaves.every(x => tu.includes(x))) return false;
+  L.floats.push({ id, x: 0, y: 0, w: 0.4, h: 0.4, anchor: a }); return dockBack(L, id);
+}
 /* a tree as it should be: every branch has two sides, every window stands once; a share out of range comes back into it */
 function drzewoCale(n) {
   let bad = false;
@@ -362,6 +380,8 @@ function validLayout(L, known) {
     if (c.grp !== undefined && (typeof c.grp !== 'string' || !c.tree)) delete c.grp;
   }
   trimClosed(L);
+  const slad = s => s && typeof s === 'object' && typeof s.id === 'string' && (s.float ? ['x', 'y', 'w', 'h'].every(k => Number.isFinite(s.float[k])) : treeOk(s.before) && Array.isArray(s.byly) && s.byly.every(x => typeof x === 'string'));
+  if (L.slady !== undefined) { L.slady = Object.fromEntries(Object.entries(L.slady && typeof L.slady === 'object' ? L.slady : {}).filter(([, s]) => slad(s)).slice(-SLADOW)); if (!Object.keys(L.slady).length) delete L.slady; }
   return true;
 }
 function treeOk(n, depth = 0) {

@@ -8900,6 +8900,24 @@ function splitWin(L, id, side, newId, type = 'wybor') {
   L.wins[newId] = { type, z: 1, pin: null, st: {} };
   return true;
 }
+/* Where a window of a kind stood when he closed it with the cross. The next one of that kind comes to the same place, as wide as it was (his 24 Dec, 16:30, about „Granie”: he
+   closed a game, the list took the whole window and the next game floated over it, „psując całkowicie ustawienia i ergonomie tego całego okna granie”; his recording: 13 seconds
+   of putting it back by hand). One place for a kind, the last one; every tool of the house is a kind of its own. The way back is the one the sleeping windows use. */
+const SLADOW = 16, sladKlucz = w => (w.type === 'przyrzad' ? 'przyrzad ' + String((w.st && w.st.url) || '') : w.type);
+function zostawSlad(L, id) {
+  const w = L.wins[id], f = L.floats.find(x => x.id === id);
+  if (!w || w.type === 'wybor' || (f ? f.przy : !hasLeaf(L.tree, id) || leafIds(L.tree).length < 2)) return;
+  const s = f ? { id, float: { x: f.x, y: f.y, w: f.w, h: f.h } } : { id, anchor: anchorOf(L.tree, id), before: withAsleep(clone(L.tree), L.closed), byly: leafIds(L.tree) }, k = sladKlucz(w), { [k]: _, ...reszta } = L.slady || {};
+  L.slady = { ...Object.fromEntries(Object.entries(reszta).slice(1 - SLADOW)), [k]: s };
+}
+/* true: the new window stands where the last one of its kind stood; false: nobody remembers, or he has rearranged everything since */
+function naSlad(L, id, W, H) {
+  const s = (L.slady || {})[sladKlucz(L.wins[id])]; if (!s) return false;
+  if (s.float) { L.floats.push({ id, ...s.float, anchor: null }); return true; }
+  if (wrocNaMiejsce(L, leaf(id), s.before && replaceLeaf(s.before, s.id, id), s.byly, W, H)) return true;
+  const a = s.anchor && anchorFor(L.tree, s.before, [s.id], s.anchor), tu = leafIds(L.tree); if (!a || !a.leaves || !a.leaves.length || !a.leaves.every(x => tu.includes(x))) return false;
+  L.floats.push({ id, x: 0, y: 0, w: 0.4, h: 0.4, anchor: a }); return dockBack(L, id);
+}
 /* a tree as it should be: every branch has two sides, every window stands once; a share out of range comes back into it */
 function drzewoCale(n) {
   let bad = false;
@@ -8955,6 +8973,8 @@ function validLayout(L, known) {
     if (c.grp !== undefined && (typeof c.grp !== 'string' || !c.tree)) delete c.grp;
   }
   trimClosed(L);
+  const slad = s => s && typeof s === 'object' && typeof s.id === 'string' && (s.float ? ['x', 'y', 'w', 'h'].every(k => Number.isFinite(s.float[k])) : treeOk(s.before) && Array.isArray(s.byly) && s.byly.every(x => typeof x === 'string'));
+  if (L.slady !== undefined) { L.slady = Object.fromEntries(Object.entries(L.slady && typeof L.slady === 'object' ? L.slady : {}).filter(([, s]) => slad(s)).slice(-SLADOW)); if (!Object.keys(L.slady).length) delete L.slady; }
   return true;
 }
 function treeOk(n, depth = 0) {
@@ -9043,7 +9063,7 @@ function remapLayout(src, taken = new Set(), views = null) {
   nl.tree = mapLeaves(nl.tree, l => leaf(map[l.id] || l.id));
   nl.floats = nl.floats.map(f => ({ ...f, id: map[f.id], ...(f.przy ? { przy: map[f.przy] } : {}), anchor: f.anchor ? { ...f.anchor, leaves: (f.anchor.leaves || []).map(x => map[x] || x) } : null }));
   nl.max = nl.max ? map[nl.max] || null : null; nl.focus = nl.focus ? map[nl.focus] || null : null;
-  nl.closed = []; // a copy starts without the source's closed windows
+  nl.closed = []; delete nl.slady; // a copy starts without the source's closed windows and without the places they left
   if (views && store) for (const [o, n] of Object.entries(map)) if (views[o]) store.views[n] = clone(views[o]);
   return nl;
 }
@@ -13218,7 +13238,7 @@ function closeW(id) {
   if (czyjBok(id)) { bokZamknij(czyjBok(id)); return; }
   if (L.wins[id]?.st?.oglad) { koniecOgladania(id); return; }
   const name = tname(id);
-  if (commit(t('zamknięcie okna {0}', name), () => (closeWin(L, id) ? undefined : false)))
+  if (commit(t('zamknięcie okna {0}', name), () => { if (!phone) zostawSlad(L, id); return closeWin(L, id) ? undefined : false; }))
     jtoast(t('Zamknięte: {0}.', name), { label: t('Cofnij'), act: () => undo() });
 }
 /* ---------- a window carried past the stage edge falls asleep there ----------
@@ -13658,6 +13678,7 @@ function openWinOfType(type, opts = {}) {
     L.wins[id] = { type, z: 1, pin: opts.pin || null, st: { ...(opts.st || {}) } };
     if (type === 'notatki' && !L.wins[id].st.note) L.wins[id].st.note = noteNew();
     if (phone || !W) { const host = phoneCurrent() || leafIds(L.tree)[0]; L.tree = splitAt(L.tree, host, 'bottom', id, 0.5); }
+    else if (opts.x == null && opts.y == null && naSlad(L, id, W, Hh)) floatIntoView(id); // where the last one of its kind stood
     else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
   });
   focusWin(id);
@@ -14337,6 +14358,17 @@ function showDrop(r, zone) {
   dropEl.classList.toggle('swap', zone === 'center');
   dropEl.classList.toggle('sen', zone === 'sen');
 }
+
+/* A hand on a border, a bar or a panel's edge never selects text (his recording, 24 Dec, 1:12: he changed a window's width, the header of the Rozmowa stood selected
+   and „Powiedz agentom” came up by itself). The browser gets no selection from a press that began on one of them, and the text he was writing keeps its cursor. */
+const UCHWYTY = '.jk-div, .fring, .fh, .pn-u, .pn-h, .whead';
+let naUchwycie = false;
+document.addEventListener('mousedown', e => {
+  const u = e.button === 0 && e.target.closest?.(UCHWYTY); naUchwycie = !!u && !e.target.closest('input, textarea, select, [contenteditable]');
+  if (naUchwycie && !u.matches('.whead, .pn-h')) e.preventDefault();
+}, true);
+document.addEventListener('selectstart', e => { if (naUchwycie) e.preventDefault(); }, true);
+document.addEventListener('mouseup', () => setTimeout(() => { naUchwycie = false; }, 0), true);
 
 /* ---------- gestures: stretching a floating window from any edge ---------- */
 function resizeDown(e, id, dir) {
@@ -15518,7 +15550,7 @@ function boot() {
     // from a list that has the room: the game stands beside it, large, and the list becomes its column (KOLUMNY). It lay over the list until 24 Dec, and he carried it there himself every time
     const lista = !games.length && !phone && !L.max && !wybor.wersja && !o.beside ? [o.zOkna, L.focus].find(id => id && ['zagraj', 'spis'].includes(L.wins[id]?.type) && !isFloat(id) && (rects.wins[id]?.w || 0) >= 900 && rects.wins[id].h >= 400) : null;
     if (lista) {
-      const nid = newWinId(); if (commit(t('gra obok listy: {0}', what), () => { L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: {} }; winBeside(lista, nid, 'right', 0.5); })) { select(r.name); focusWin(nid); focusGame(nid); return true; }
+      const nid = newWinId(); if (commit(t('gra obok listy: {0}', what), () => { L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: {} }; if (!naSlad(L, nid, stage.clientWidth, stage.clientHeight)) winBeside(lista, nid, 'right', 0.5); /* where the last game stood, exactly as wide; only then the column */ })) { select(r.name); focusWin(nid); focusGame(nid); return true; }
     }
     if (!games.length) {
       // a version picked from a card's row: the game stands beside that window, not over it, so the row stays in reach (scene N5, 11 Dec)
