@@ -4192,6 +4192,8 @@ function plural(n, one, few, many) {
   return many;
 }
 const pl = (n, one, few, many) => `${fmt(n)} ${plural(n, one, few, many)}`;
+/* a project born in the Jaskinia has changes of its game, not commits (24 Dec) */
+const ileRuchow = r => r.projekt ? pl(r.commits, 'zmiana', 'zmiany', 'zmian') : pl(r.commits, 'commit', 'commity', 'commitów'), ruchOstatni = r => (r.projekt ? 'zmiana ' : 'commit ') + ago(r.last_ts);
 /* unknown is not zero: a repo the API could not see has no PR count, not a zero */
 const prOpenTxt = r => r.api === false ? 'otwarte PR: nieznane (brak danych z API)' : pl(r.prs.open, 'otwarty PR', 'otwarte PR', 'otwartych PR');
 
@@ -4502,7 +4504,7 @@ function parcelMap(width, height) {
       const gx = 1.5, x = c.x + gx, y = c.y + gx, w = Math.max(0, c.w - gx * 2), hh = Math.max(0, c.h - gx * 2);
       const fsev = doDecyzji(r);
       const p = s('g', { class: 'parcel' + (ash ? ' ash' : ''), tabindex: 0, role: 'link', 'data-repo': r.name,
-        'aria-label': `${r.short}. ${LIFE[r.life]?.label || ''}. Ostatni commit ${ago(r.last_ts)}. ${pl(r.commits, 'commit', 'commity', 'commitów')}.${fsev.length ? ' ' + pl(fsev.length, 'ustalenie', 'ustalenia', 'ustaleń') + ' do decyzji.' : ''}` });
+        'aria-label': `${r.short}. ${LIFE[r.life]?.label || ''}. ${r.projekt ? 'Ostatnia' : 'Ostatni'} ${ruchOstatni(r)}. ${ileRuchow(r)}.${fsev.length ? ' ' + pl(fsev.length, 'ustalenie', 'ustalenia', 'ustaleń') + ' do decyzji.' : ''}` });
       const fill = ash ? 'url(#ashx)' : lvl <= 0 ? (JASK ? (lvl === 0 ? 'var(--h0)' : 'url(#hatch)') : lvl === 0 ? 'url(#hatch)' : 'var(--ash)') : `var(${heatVar(lvl)})`;
       p.append(s('rect', { class: 'body', x, y, width: w, height: hh, rx: 2.5, fill }));
       if (lvl >= 1) p.append(s('rect', { class: 'sheen', x, y, width: w, height: hh, rx: 2.5, fill: 'url(#sheen)' }));
@@ -4524,7 +4526,7 @@ function parcelMap(width, height) {
         }
         if (w > 70) {
           p.append(s('text', { class: 'pmeta', x: x + 8, y: y + hh, fill: subCol, text: ash ? '✕ zakończone' : ago(r.last_ts) }));
-          if (w > 112) p.append(s('text', { class: 'pmeta', x: x + 8, y: y + hh, fill: subCol, text: pl(r.commits, 'commit', 'commity', 'commitów') }));
+          if (w > 112) p.append(s('text', { class: 'pmeta', x: x + 8, y: y + hh, fill: subCol, text: ileRuchow(r) }));
         }
       }
       // the founding number stands in the plot's tip, not on the plot: his word, 17 Dec 16:44 (through Muse in the house):
@@ -4551,7 +4553,7 @@ function parcelMap(width, height) {
     mine = tip(e, h('div', { class: 'tsig' }, sigil(r, 56), h('div', null,
       h('div', { class: 'tt' }, r.short, ' ', lifeBadge(r.life)),
       r.state?.status ? h('div', { class: 'tq', text: '„' + r.state.status + '”' }) : h('div', { class: 'ts', text: senseText(r) }),
-      h('div', { class: 'tm', text: `${FAM[r.family]?.name} · nr ${r.no} · ostatni commit ${ago(r.last_ts)} · ${pl(r.commits, 'commit', 'commity', 'commitów')} · ${pl(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')}${r.pages && r.life !== 'zakończone' ? ' · ▶ Pages' : ''}` }),
+      h('div', { class: 'tm', text: `${FAM[r.family]?.name} · nr ${r.no} · ${r.projekt ? 'ostatnia' : 'ostatni'} ${ruchOstatni(r)} · ${ileRuchow(r)}${r.projekt ? '' : ' · ' + pl(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')}${r.pages && r.life !== 'zakończone' ? (r.projekt ? ' · ▶ do zagrania' : ' · ▶ Pages') : ''}` }),
       (() => { const fs = (r.findings || []).filter(f => f.sev === 'high' || f.sev === 'mid'); return fs.length ? h('div', { class: 'tf' }, fs.slice(0, 3).map(f => h('div', null, sevTag(f.sev), ' ', ticks(f.title)))) : null; })())));
   });
   svg.addEventListener('pointerleave', () => { clearTimeout(offT); offT = setTimeout(lightsOff, 120); });
@@ -5103,7 +5105,7 @@ function playStrip() {
       // in the Jaskinia the tile is a thing the hand carries onto a window (the game's window plays it there; R16, his 21 Oct:
       // „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”); its links are not dragged as links
       const kadr = kadrGry(r);
-      return ruchKadru(h('article', { class: 'play-tile', 'data-repo': r.name, title: 'ostatni commit ' + ago(r.last_ts), style: { '--tile-heat': `var(${heatVar(lvl)})` } },
+      return ruchKadru(h('article', { class: 'play-tile', 'data-repo': r.name, title: (r.projekt ? 'ostatnia ' : 'ostatni ') + ruchOstatni(r), style: { '--tile-heat': `var(${heatVar(lvl)})` } },
         playA(r, { class: 'pt-sig', tabindex: -1, 'aria-hidden': 'true', draggable: 'false' }, kadr || sigil(r, 48)),
         h('div', { class: 'pt-meta' },
           h('a', { class: 'pt-name', href: routeFor(r.name), text: r.short, draggable: 'false' }),
@@ -5352,7 +5354,7 @@ function kRow(r, open, onOpen) {
     h('span', { class: 'kwho' },
       h('span', { class: 'kname' }, h('b', { text: r.short }), r.short !== r.name ? h('span', { class: 'code full', text: r.name }) : null,
         r.private ? h('span', { class: 'chip priv', text: 'prywatne' }) : null, live.pushed[r.name] ? h('span', { class: 'chip new', text: 'nowe od zrzutu' }) : null),
-      h('span', { class: 'kline' }, lifeBadge(r.life), h('span', { class: 'kwhen', text: r.last_ts ? 'commit ' + ago(r.last_ts) : 'bez commitów' }),
+      h('span', { class: 'kline' }, lifeBadge(r.life), h('span', { class: 'kwhen', text: r.last_ts ? ruchOstatni(r) : r.projekt ? 'jeszcze bez gry' : 'bez commitów' }),
         MOVED[r.name]?.commits > 0 ? h('span', { class: 'kdelta', title: 'Commity od poprzedniego zrzutu', text: '+' + MOVED[r.name].commits }) : null,
         r.state?.status && noteLag(r) > 14 ? h('span', { class: 'kdated', title: 'Notatka stanu jest dużo starsza niż ostatni commit w repo', text: 'notatka z ' + DS.format(new Date(r.state.last_ts * 1000)) }) : null,
         zdanieO(r) ? h('span', { class: 'kstate readme', text: zdanieO(r) }) : r.state?.status ? h('span', { class: 'kstate', text: r.state.status }) : r.readme?.lead ? h('span', { class: 'kstate readme', text: bezZnacznikow(r.readme.lead) }) : null)),
@@ -5503,7 +5505,7 @@ function openPlayer(r) {
   const close = () => { scrim.remove(); box.remove(); playerOpen = false; document.removeEventListener('keydown', onKey, true); back?.focus?.({ preventScroll: true }); };
   const scrim = h('div', { class: 'scrim', onclick: () => close() });
   const box = h('div', { class: 'player', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Gra: ${r.short}` },
-    h('header', null, sigil(r, 28), h('b', { text: r.short }), h('span', { class: 'pmeta', text: 'ostatni commit ' + ago(r.last_ts) }), h('span', { class: 'sp' }),
+    h('header', null, sigil(r, 28), h('b', { text: r.short }), h('span', { class: 'pmeta', text: (r.projekt ? 'ostatnia ' : 'ostatni ') + ruchOstatni(r) }), h('span', { class: 'sp' }),
       h('button', { class: 'btn mini', type: 'button', text: 'Pełny ekran', onclick: () => { try { frame.requestFullscreen?.().catch(() => {}); } catch { /* optional */ } } }),
       h('a', { class: 'btn mini ghost', href: r.pages, target: '_blank', rel: 'noopener', text: 'Nowa karta' }),
       h('a', { class: 'btn mini ghost', href: routeFor(r.name), text: 'Karta świata', onclick: () => close() }),
@@ -5651,8 +5653,14 @@ function repoView(r) {
   if (r.projekt) { // zeros of commits and branches say nothing about an idea; what comes next does
     // the owner's "Zmień" and "Odłóż" (jaskinia/55d-nowy-projekt.js): the shell knows the door, this file does not
     if (JASK && window.__BIB.projektGuziki) header.querySelector('.acts').append(...window.__BIB.projektGuziki(r));
-    v.append(h('div', { class: 'wrap' }, crumbs, header, h('section', { class: 'panel', 'aria-labelledby': 'h-dalej' }, h('h2', { id: 'h-dalej', text: 'Co dalej' }),
-      r.pages ? h('p', { text: 'Jest wersja do zagrania: przycisk „Zagraj” wyżej. Słowo zostawione z jej okna trafi do tego projektu.' })
+    // the game of the project lives in the house, so the card says who changed it, when and what for
+    const ruch = r.gra ? h('section', { class: 'panel', 'aria-labelledby': 'h-ruch' }, h('h2', { id: 'h-ruch', text: 'Co się tu dzieje' }),
+      h('p', { class: 'hint', text: [`${ileRuchow(r)} w grze „${r.gra.nazwa}”`, r.active_days > 1 ? pl(r.active_days, 'dzień', 'dni', 'dni') : null, (r.authors || []).map(([kto, n]) => kto + ' ' + fmt(n)).join(', ')].filter(Boolean).join(' · ') }),
+      h('ul', { class: 'doors' }, r.swiat ? h('li', null, h('div', null, h('span', { class: 't', text: 'Wspólny świat, ten sam dla wszystkich' }), h('a', { href: '/rzecz/' + r.swiat.id, text: r.swiat.nazwa })), h('span', { class: 'when' })) : null,
+        (r.ostatnie || []).slice(0, 6).map(z => h('li', null, h('div', null, h('span', { class: 't', text: z.kto }), z.co || 'zmiana w grze'), h('span', { class: 'when', text: ago(z.ts) }))))) : null;
+    v.append(h('div', { class: 'wrap' }, crumbs, header, ruch, h('section', { class: 'panel', 'aria-labelledby': 'h-dalej' }, h('h2', { id: 'h-dalej', text: 'Co dalej' }),
+      r.gra ? h('p', { text: 'Gra mieszka w Jaskini: „Zagraj” otwiera zawsze najnowszą wersję, a zmiany agentów wchodzą w otwarte okno. Słowo zostawione z jej okna trafi do tego projektu.' })
+        : r.pages ? h('p', { text: 'Jest wersja do zagrania: przycisk „Zagraj” wyżej. Słowo zostawione z jej okna trafi do tego projektu.' })
         : h('p', { text: 'Zdanie, od którego zacząłeś, leży przy projekcie jako Twoje słowo i agenci je dostają. Gdy ktoś je weźmie, zobaczysz to w „Czeka na Ciebie”. Gdy powstanie pierwsza wersja, pojawi się tu „Zagraj”.' }),
       h('p', { class: 'hint', text: 'Następne słowo zostawisz przy nim skrótem Ctrl+. albo prawym klikiem.' }))));
     return v;
@@ -6755,6 +6763,7 @@ const EN = {
   'wszystkie rodziny': 'all families',
   'od {0}': 'since {0}',
   'ostatnie {0} dni': 'the last {0} days',
+  'to, co wybrałeś': 'what you chose',
   'bez porównania': 'no comparison',
   'bez zmian wobec poprzednich': 'unchanged against the previous',
   '{0} {1}% wobec poprzednich': '{0} {1}% against the previous',
@@ -6829,6 +6838,7 @@ const EN = {
   'Ciągnij, żeby przenieść ramkę razem z zawartością. Dwuklik: zmień nazwę.': 'Drag to move the frame with what is inside. Double-click: rename.',
   'Ramka': 'Frame',
   'ostatni commit': 'last commit',
+  '„Zagraj” otwiera': '“Play” opens', 'jeszcze nic': 'nothing yet', 'to, co teraz': 'what it opens now', 'Światy': 'Worlds',
   'nowe': 'new',
   'Ciągnij, żeby przenieść notatkę': 'Drag to move the note',
   'Notatka…': 'A note…',
@@ -11269,7 +11279,7 @@ function renderGame(box, c) {
     // a downloaded file or Jozz's own server may frame the game; if a site refuses frames, the link in the bar still works.
     // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it lives in this house (/gosc/<kod>)
     // it gets the full guest window contract (hi v:2, look, remember/restore, export_file) just like Przyrząd.
-    const url = ver ? ver.adres : r.pages, title = ver ? `${r.short} · ${B.verLabel(ver)}` : r.short;
+    const url = ver ? ver.adres : adresZywejGry(r), title = ver ? `${r.short} · ${B.verLabel(ver)}` : r.short;
     const gosc = typeof guestForUrl === 'function' ? guestForUrl(url, title, r.name) : null;
     let x = wrocDoGry(c, box, url); // he was here a moment ago: the same page, as he left it
     if (!x) {
@@ -11307,6 +11317,8 @@ function renderGame(box, c) {
       ...proc)));
 }
 
+/* the game of a project may live in the house: then the newest the list knows, for the list comes after every act and the data of projects a moment later */
+const adresZywejGry = r => { const g = r.gra && typeof guestNow === 'function' ? guestNow(r.gra.id) : null; return g && g.url || r.pages; };
 function renderState(box, c) {
   const r = c.repo;
   if (!r) { box.append(noRepo()); return; }
@@ -16044,7 +16056,7 @@ async function restartLive(e) {
   if (!e || LIVE.get(e.id) !== e) return;
   logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(e)));
   // the house serves only the code a tool points to now: when that one is newer, starting again means drawing the window anew
-  if (e.gosc && !e.gosc.gra) {
+  if (e.gosc && (!e.gosc.gra || e.gosc.zyje)) {
     await readGuests(true);
     if (LIVE.get(e.id) !== e) return;
     const g = guestNow(e.gosc.id), rt = RT.get(e.id);
@@ -16170,7 +16182,7 @@ function settleGuests() {
   oknaZDomu(); // windows from the house (52d-okno-rzecz.js)
   graPoznaj(); // games that opened before the list (52h-pokoj.js)
   for (const e of [...LIVE.values()]) {
-    if (!e.gosc || e.gosc.gra) continue;
+    if (!e.gosc || (e.gosc.gra && !e.gosc.zyje)) continue;
     if (modulyProbuj(e, guestNow(e.gosc.id))) continue; // only some parts of the game changed: they may go in while it runs (52m-moduly.js)
     if (e.okno) { oknoUstal(e); continue; }
     const g = guestNow(e.gosc.id);
@@ -16345,8 +16357,11 @@ function guestForUrl(url, title, projectName) {
   if (!guestPath(url)) return null;
   let norm = '';
   try { norm = new URL(url, location.href).href.split(/[?#]/)[0]; } catch { return null; }
-  const match = guests.list ? guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
-  if (match) return { ...goscSt(match), gra: true };
+  // „Zagraj” of a project may lead to a game that lives in the house (r.gra, 24 Dec): the same game in every version, so it is known by its id and hears of its new versions like any tool
+  const zyje = projectName && R[projectName] && R[projectName].gra;
+  const match = guests.list ? guests.list.find(g => zyje && g.id === zyje.id) || guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
+  if (match) return { ...goscSt(match), gra: true, ...(zyje && zyje.id === match.id ? { zyje: true } : {}) };
+  if (zyje) return { id: zyje.id, nazwa: zyje.nazwa || lstr(title, 60) || null, umowa: 'okno/3', gra: true, zyje: true, zAdresu: !guests.tried };
   const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
   const pid = projectName && ids[projectName] && GOSC_ID.test(ids[projectName]) ? ids[projectName] : null;
   const kod = /\/gosc\/([0-9a-f]{64})/.exec(norm)?.[1] || '';
@@ -16359,8 +16374,8 @@ async function resolveGuestForGame(e) {
   if (LIVE.get(e.id) !== e || !e.gosc || !e.gosc.zAdresu) return;
   let norm = '';
   try { norm = new URL(e.url, location.href).href.split(/[?#]/)[0]; } catch { norm = ''; }
-  const match = norm && guests.list ? guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
-  if (match) { e.gosc = { ...goscSt(match), gra: !!e.gosc.gra }; guestHosts.delete(e); }
+  const match = guests.list ? guests.list.find(g => e.gosc.zyje && g.id === e.gosc.id) || (norm && guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm)) : null;
+  if (match) { e.gosc = { ...goscSt(match), gra: !!e.gosc.gra, ...(e.gosc.zyje ? { zyje: true } : {}) }; guestHosts.delete(e); }
   else { e.gosc.zAdresu = false; }
 }
 function greetLive(e) {
@@ -18300,12 +18315,18 @@ function zywaPola(p, tu, d, od = null) {
 /* the work of this window: from the page, from this browser, or new */
 async function zywaOtworz(e, d) {
   const w = oknoStan(e.id); if (!w) throw new Error(t('tego okna już nie ma'));
-  // the window „Gra” shows one game after another: each comes back to its own work
-  if (w.type === 'gra') { const g = stronaGry(e.url), byla = w.st.zywaGra; if (byla && byla !== g) { w.st.zyweGier = { ...(w.st.zyweGier || {}), [byla]: w.st.zywa }; w.st.zywa = w.st.zyweGier[g]; delete w.st.zywaDom; } w.st.zywaGra = g; }
+  let zProjektu = null; // the window „Gra” shows one game after another: each comes back to its own work
+  if (w.type === 'gra') {
+    const r = R[w.pin || store.sel], swiat = e.gosc && e.gosc.zyje && r && r.gra && r.gra.id === e.gosc.id && r.swiat, nowa = w.st.nowaPraca; delete w.st.nowaPraca;
+    const g = graOkna(e) + (swiat && r.projekt ? '@' + r.projekt : ''), byla = w.st.zywaGra; if (byla && byla !== g) { w.st.zyweGier = { ...(w.st.zyweGier || {}), [byla]: w.st.zywa }; w.st.zywa = w.st.zyweGier[g]; delete w.st.zywaDom; } w.st.zywaGra = g;
+    // a project whose „Zagraj” leads to a world in the house: the window opens that world, the same for everybody, unless he has chosen another work here
+    const byl = (w.st.swiaty || {})[g]; if (swiat && byl && byl.id !== swiat.id && w.st.zywa === byl.klucz) { delete w.st.zywa; delete w.st.zywaDom; } // since then the project leads to another world
+    if (swiat && !nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { w.st.zywaDom = swiat.id; zProjektu = { g, id: swiat.id }; }
+  }
   let klucz = ZYWA_KLUCZ.test(w.st.zywa || '') ? w.st.zywa : null, z = null;
   let odczyt = true; // a work this browser would not give back must never be written over by a new one
   if (klucz && !ZYWE.has(klucz)) { try { z = await zywaCzytaj(klucz); } catch (err) { odczyt = false; zywaNieOdczytana(e, err); } }
-  if (!klucz) { klucz = 'p-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20); w.st.zywa = klucz; persist(); }
+  if (!klucz) { klucz = 'p-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20); w.st.zywa = klucz; if (zProjektu) w.st.swiaty = { ...(w.st.swiaty || {}), [zProjektu.g]: { id: zProjektu.id, klucz } }; persist(); }
   const pocz = d.poczatek && typeof d.poczatek === 'object' ? d.poczatek : {};
   let p = ZYWE.get(klucz), zDomu; // another window on the same work may have come first
   // a work this browser has never seen: another device of his left it in the house, or he opened a version from there
@@ -18644,7 +18665,7 @@ function zywaMenu(id) {
 function zywaWstaw(id, klucz) {
   const w = L.wins[id];
   if (!w || !LIVE.get(id)) return;
-  commit(klucz ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ if (klucz) st.zywa = klucz; else { delete st.zywa; st.nr = (st.nr || 0) + 1; } });
+  commit(klucz ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ if (klucz) st.zywa = klucz; else { delete st.zywa; st.nr = (st.nr || 0) + 1; if (L.wins[id].type === 'gra') st.nowaPraca = 1; /* his own, also where the project leads to a world of all */ } });
   restartLive(LIVE.get(id));
 }
 /* his own copy of a scene others are in: it starts from what stands now, with its steps, and nothing of the shared one changes */
@@ -18978,6 +18999,7 @@ const zywaFormat = x => (typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,48}\/\d{
 const zywaNarz = e => (!e ? null : e.gosc ? e.gosc.id : e.graNarz || null);
 /* <czyja-gra> (worker/praca-zywa-okna.test.mjs runs this part) */
 const stronaGry = u => { try { const x = new URL(u, location.href); return x.origin + (/\.github\.io$/.test(x.hostname) ? x.pathname.split('/').slice(0, 2).join('/').replace(/\/?$/, '/') : x.pathname.replace(/[^/]*$/, '')); } catch { return null; } }; // on GitHub Pages one project, elsewhere the folder it lies in: a neighbour on the same host is somebody else
+const graOkna = e => (e.gosc && e.gosc.zyje ? 'gosc:' + e.gosc.id : stronaGry(e.url)); // a game that lives in the house has a new address in every version, and it is still the same game
 const taGra = (narz, strona) => { const a = stronaGry(narz), b = stronaGry(strona); return !!a && !!b && b.startsWith(a); };
 const graSzukaj = e => (e.graFormat && arr(guests.list).find(g => g.zewn && g.czyta.includes(e.graFormat) && taGra(g.url, e.url)) || {}).id || null;
 async function czyjaGra(e, d) {
@@ -19440,13 +19462,15 @@ const jazdaDlugosc = p => arr(p && p.odcinki).reduce((a, o) => a + jazdaSek(o), 
 function jazdaPrawdziwa(p) { const l = arr(p && p.odcinki); return !!l.length && l.some(jazdaCos) && jazdaDlugosc(p) >= 0.7; }
 /* The tool is somebody else's page, so what it hands over is put together anew, with an end to everything: a program goes to every window of the group each lap,
    and five runs stay with each window (second line: Fable, 24 Dec) */
-const JAZDA_ODC = 6000, JAZDA_DLUGA = 1800, JAZDA_PROBEK = 6000, JAZDA_POLA = ['s', 'kroki', 'gaz', 'hamulec', 'skret', 'skret_tempo'];
+const JAZDA_ODC = 6000, JAZDA_DLUGA = 1800, JAZDA_PROBEK = 6000, JAZDA_POLA = ['s', 'kroki', 'gaz', 'hamulec', 'skret', 'skret_tempo', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']; // k1 to k8: what else steers a machine that flies (24 Dec)
 const jazdaJson = (x, n) => { try { const s = JSON.stringify(x); return typeof s === 'string' && s.length <= n ? JSON.parse(s) : null; } catch { return null; } };
 function jazdaProgram(p) {
   if (!p || typeof p !== 'object' || typeof p.schemat !== 'string' || !Array.isArray(p.odcinki) || p.odcinki.length > JAZDA_ODC) return null;
   if (p.schemat !== 'wejscie/1') return jazdaJson(p, 200000); // a world that is not driven names its own program; it only comes back to it
   const odcinki = p.odcinki.filter(o => o && typeof o === 'object').map(o => Object.fromEntries(JAZDA_POLA.filter(k => Number.isFinite(o[k])).map(k => [k, o[k]]))).filter(o => jazdaSek(o) > 0);
-  return jazdaDlugosc({ odcinki }) <= JAZDA_DLUGA ? { schemat: 'wejscie/1', nazwa: lstr(p.nazwa, 80), odcinki } : null;
+  // od: where the drive began, in the game's own numbers (24 Dec): a car that stood somewhere else than at the start is repeated from there, in every window
+  const od = p.od && typeof p.od === 'object' ? Object.fromEntries(Object.entries(p.od).filter(([k, v]) => k.length < 20 && Number.isFinite(v)).slice(0, 8)) : null;
+  return jazdaDlugosc({ odcinki }) <= JAZDA_DLUGA ? { schemat: 'wejscie/1', nazwa: lstr(p.nazwa, 80), ...(od && Object.keys(od).length ? { od } : {}), odcinki } : null;
 }
 function jazdaPrzebieg(p) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.probki)) return null; const reszta = jazdaJson({ ...p, probki: 0 }, 60000), co = Math.ceil(p.probki.length / JAZDA_PROBEK) || 1; if (!reszta) return null;
@@ -20371,27 +20395,26 @@ function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } cat
    so it does not take the screen: the trial of the island (24 Dec) had two windows with a game on the computer, the phone beside it wrote first,
    because it was quiet, and a minute later the phone's layout stood on the computer in the middle of the game */
 let domPusty = false;
-/* what this browser sent to the house last. A page that is being left sends its layout and never hears the answer, so the next page in the same tab found its own
-   words in the house, took them for another tab's and said „To samo zmieniło się w dwóch kartach naraz” (a hand of Fable's, 24 Dec; made again here: one time in
-   eight). Now the page knows its own: what stands there is then what both sides share, and only what changed since counts */
-let domTresc = null; // (state) -> its content as a short sign; from stan-w-domu.mjs, once it is here
-const domZnak = tx => { let a = 2166136261, b = 5381; for (let i = 0; i < tx.length; i++) { const c = tx.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = (Math.imul(b, 33) + c) | 0; } return tx.length + '-' + (a >>> 0).toString(36) + '-' + (b >>> 0).toString(36); };
 const domSpotkany = (b = domBaza()) => !!(b.baza && Array.isArray(b.baza.spaces)); // has this browser ever taken his state from the house
 function domPrzyjmij(stan, kopie) {
   if (!stan || typeof stan !== 'object' || !Array.isArray(stan.spaces)) return;
   const b = domBaza();
   // ancestor: the state both sides last shared. A browser that meets the house for the first time has none: whatever stands there
   // untouched gives way, a note or a tab of its own stays, and a layout changed on both sides comes from the house (15-store.js)
-  const znane = domSpotkany(b), local = lsGet(KEY), obok = !znane && domPusty, nasze = !!(b.wyslane && domTresc && domTresc(stan) === b.wyslane);
-  takeForeign(JSON.stringify(stan), nasze ? partsOf(stan) : znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(store) : null, !znane && !obok && !nasze);
+  // What this very browser sent on its way out and never heard back about is no other tab's work: everything here has grown from it (24 Dec: each reload
+  // right after a move said „To samo zmieniło się w dwóch kartach naraz” to a man with one tab)
+  const znane = domSpotkany(b), nasz = !!stan.rev && arr(b.wyslane).includes(stan.rev), local = lsGet(KEY), obok = !znane && !nasz && domPusty;
+  takeForeign(JSON.stringify(stan), nasz ? partsOf(stan) : znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(store) : null, !znane && !nasz && !obok);
   lastText = local; dirty = true; persistNow(); // the merged state is this tab's own now: written here, then (rarely) home
   if (Array.isArray(kopie)) {
     const mine = readBackups(), ids = new Set(mine.map(x => x.id));
     const add = kopie.filter(x => x && x.id && x.data && x.at && !ids.has(x.id));
     if (add.length) writeBackups(zostaja([...mine, ...add].sort((a, c) => c.at - a.at)));
   }
-  lsSet(KEY_DOM, JSON.stringify({ baza: stan }));
+  domWspolny(stan);
 }
+/* the state both sides have now. Whatever this browser sent before it is an old one from now on: when somebody brings such a state back in the house, it is a change like any other */
+function domWspolny(stan) { const b = domBaza(), w = arr(b.wyslane), i = stan && stan.rev ? w.indexOf(stan.rev) : -1; lsSet(KEY_DOM, JSON.stringify({ ...b, baza: stan, wyslane: i < 0 ? w : w.slice(0, i) })); }
 /* he signed in on a page already open: his Jaskinia comes now, not after a reload, and from now on what he arranges here is kept in the house */
 document.addEventListener('jk:wlasciciel', () => domStanStart());
 function domStanStart() {
@@ -20402,18 +20425,17 @@ function domStanStart() {
   Promise.all([import(new URL('./stan-w-domu.mjs', src).href), get('/api/srodowisko/gesty?ile=1')]).then(([m, ja]) => {
     const czyje = ja && typeof ja.kto === 'string' ? ja.kto : null;
     if (!czyje || domStan) { domStanJuz(); return; }
-    domTresc = stan => domZnak(m.tresc(stan, null));
     domStan = m.stanWDomu({
       czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
       czytaj: () => get('/api/srodowisko/spis?rodzaj=stan-jaskini/1&gdzie.czyje=' + encodeURIComponent(czyje)).then(d => new Promise(tak => { const r = (Array.isArray(d.rzeczy) && d.rzeczy[0]) || null; if (!r) domPusty = true; gdyRekaWolna(() => tak(r)); })), // the state builds the bar anew: not under a pressing hand (53-dane-zywe.js)
       zapisz: (cialo, o) => { const body = JSON.stringify(cialo);
-        lsSet(KEY_DOM, JSON.stringify({ ...domBaza(), wyslane: domTresc(cialo.cechy.stan) }));
         return fetch(domApi('/api/srodowisko/ruch'), { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body,
           keepalive: !!o.keepalive && body.length < 60000 }) // a keepalive request carries at most 64 KB
           .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) })); },
       lokalny: () => { let stan = null; try { stan = JSON.parse(lsGet(KEY) || 'null'); } catch { stan = null; } return { stan, kopie: readBackups() }; },
       przyjmij: domPrzyjmij,
-      zapisano: stan => lsSet(KEY_DOM, JSON.stringify({ baza: stan })),
+      wysylam: stan => { const b = domBaza(); if (stan && stan.rev) lsSet(KEY_DOM, JSON.stringify({ ...b, wyslane: [stan.rev, ...arr(b.wyslane).filter(x => x !== stan.rev)].slice(0, 6) })); },
+      zapisano: domWspolny,
       powiedz: (kod, x) => {
         logEv(t('dom: {0}', kod));
         if (kod === 'za-duzy') jtoast(t('Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zapisy „całej Jaskini” (Ustawienia → Zapisane układy).', Math.round(x.bajtow / 1024)), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);
@@ -22142,6 +22164,13 @@ function npPokaz(name, id) {
   if (typeof pokazRzecz === 'function') { try { pokazRzecz(id); } catch (e) { console.error(e); } }
   if (!allIds().some(k => L.wins[k].type === 'karta' && !L.wins[k].pin)) openWinOfType('karta', { free: true });
 }
+/* What „Zagraj” of the project opens (24 Dec): a world or a game that lies in the house. The link is enough: the house finds the newest version of its game each time,
+   and the world is the same for everybody. The list: his and the agents' works, then the games; what the project holds already stays in it even when it is not there */
+const npGry = () => Promise.all([fetch(new URL('/api/srodowisko/spis?rodzaj=siedlisko/1&limit=200', location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(12000) }).then(r => (r.ok ? r.json() : null)).catch(() => null), readGuests()]).then(([d, narz]) => {
+  const l = arr(narz), swiaty = arr(d && d.rzeczy).filter(x => x && x.cechy && l.some(g => g.id === x.cechy.gosc && g.polka !== 'czesc' && polkaNarzedzia(g) !== 'podglad')).sort((a, b) => Date.parse(b.zmieniono) - Date.parse(a.zmieniono));
+  return { swiaty: swiaty.map(x => ({ id: x.id, nazwa: lstr(x.tytul || x.cechy.nazwa, 60), w: (l.find(g => g.id === x.cechy.gosc) || {}).tytul || '' })), gry: poStalemu(l.filter(g => polkaNarzedzia(g) === 'swiat')).map(g => ({ id: g.id, nazwa: g.tytul })) };
+});
+const npLink = id => new URL('/rzecz/' + id, location.href).href; // without the name: the project is read by everybody, and the world may lie where a guest does not look (59a-linki.js, nazwaWLinku)
 const npZmiany = new Map(); // project id -> what he typed in "Zmień" and has not saved: a click beside the window must not eat it
 /* at: a point on the screen (a right click in the Przestrzeń); anchor: the button that opened it; zm: the project to change
    (its record in this page), so one window starts a project and changes it */
@@ -22153,12 +22182,24 @@ function nowyProjekt(at, anchor, zm) {
   const zdanie = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Co to ma być?'), placeholder: zm ? t('Co to ma być?') : t('Co to ma być? Jedno zdanie wystarczy. Pójdzie do agentów jako Twoje słowo.') });
   const rodzina = h('select', { class: 'jk-in', 'aria-label': t('Rodzina') }, (D.families || []).map(f => h('option', { value: f.id, text: f.name || f.id, selected: (s.rodzina || 'nowe') === f.id })));
   nazwa.value = s.nazwa || ''; zdanie.value = s.zdanie || '';
+  const zagraj = h('select', { class: 'jk-in', 'aria-label': t('„Zagraj” otwiera') }, h('option', { value: '', text: t('jeszcze nic') }));
+  // what the project opens now and what he chose and has not saved stand in the list at once: the house may answer late, or not at all, and a choice must not fall to „nothing” by itself
+  const ma = zm && zm.gra ? zm.swiat || zm.gra : null, baza0 = (ma && ma.id) || '', chce = pisane || !zm ? (typeof s.zagraj === 'string' ? s.zagraj : baza0) : baza0;
+  for (const x of [ma, chce && chce !== baza0 && { id: chce, nazwa: s.zagrajNazwa || t('to, co wybrałeś') }]) if (x) zagraj.append(h('option', { value: x.id, text: x.nazwa })); zagraj.value = chce;
+  npGry().then(({ swiaty, gry }) => {
+    const teraz0 = zagraj.value, grupa = (nazwa, l) => (l.length ? h('optgroup', { label: nazwa }, l.map(x => h('option', { value: x.id, text: x.w ? x.nazwa + ' · ' + x.w : x.nazwa }))) : null);
+    const jest = new Set([...swiaty, ...gry].map(x => x.id)); for (const o of [...zagraj.options]) if (o.value && jest.has(o.value)) o.remove(); // from now on the list itself says it
+    for (const g of [grupa(t('Światy'), swiaty), grupa(t('Gry'), gry)]) if (g) zagraj.append(g);
+    if (zm && !zm.gra && zm.pages) zagraj.firstChild.textContent = t('to, co teraz');
+    zagraj.value = teraz0;
+  }).catch(() => {});
+  const graPole = () => (zagraj.value ? { zagraj: npLink(zagraj.value) } : {});
   const stan = h('p', { class: 'np-stan', role: 'status' });
   const zapiszB = h('button', { class: 'btn hot', type: 'button', text: zm ? t('Zapisz') : t('Zacznij projekt') });
   const wejdzB = h('button', { class: 'btn', type: 'button', text: t('Wejdź jako właściciel'), hidden: true });
   let close = null, trwa = false;
-  const szkic = () => { const x = { nazwa: nazwa.value, zdanie: zdanie.value, rodzina: rodzina.value }; if (zm) npZmiany.set(zm.projekt, x); else lsSet(KEY_NP, JSON.stringify(x)); };
-  for (const el of [nazwa, zdanie, rodzina]) el.addEventListener('input', szkic);
+  const szkic = () => { const x = { nazwa: nazwa.value, zdanie: zdanie.value, rodzina: rodzina.value, zagraj: zagraj.value, zagrajNazwa: zagraj.value && zagraj.selectedOptions[0] ? zagraj.selectedOptions[0].textContent.split(' · ')[0] : '' }; if (zm) npZmiany.set(zm.projekt, x); else lsSet(KEY_NP, JSON.stringify(x)); };
+  for (const el of [nazwa, zdanie, rodzina, zagraj]) el.addEventListener('input', szkic);
   // only his hand starts his project; a guest keeps the text and hears what to do, never "saved" when it is not
   const ktoJestem = () => {
     const gosc = miejsceJa === false;
@@ -22179,15 +22220,17 @@ function nowyProjekt(at, anchor, zm) {
   };
   const zmien = async () => {
     trwa = true; zapiszB.disabled = true; stan.textContent = t('Zapisuję…');
-    let w, n, z, nowaR;
+    let w, n, z, nowaR, naCo;
     try {
       if (!rz) await wczytaj();
       n = nazwa.value.trim(); z = zdanie.value.trim();
-      if (n === baza.nazwa.trim() && z === baza.zdanie.trim() && rodzina.value === baza.rodzina) { npZmiany.delete(zm.projekt); close(); return; }
+      const nowaGra = zagraj.value !== baza0; naCo = nowaGra ? zagraj.value : null;
+      if (n === baza.nazwa.trim() && z === baza.zdanie.trim() && rodzina.value === baza.rodzina && !nowaGra) { npZmiany.delete(zm.projekt); close(); return; }
       const cechy = { ...rz.cechy, nazwa: n, opis: z };
       if (!z) delete cechy.opis;
       nowaR = rodzina.value !== baza.rodzina ? rodzina.value : null;
       if (nowaR) cechy.rodzina = nowaR;
+      if (nowaGra) { delete cechy.zagraj; Object.assign(cechy, graPole()); }
       w = await npRuch({ op: npOp('npz'), co: 'poloz', rzecz: zm.projekt, wersja: rz.wersja, rodzaj: 'projekt/1', cechy });
     } catch (e) {
       let co = t('Nie zapisałem: {0}. Tekst zostaje tutaj.', npPowod(e));
@@ -22197,7 +22240,7 @@ function nowyProjekt(at, anchor, zm) {
     npZmiany.delete(zm.projekt);
     logEv(t('zmieniony projekt: {0}', n));
     stan.textContent = t('Zapisane. Czekam, aż okna to pokażą…');
-    const jakZapisany = r => r.short === n && (r.desc || '') === z && (!nowaR || r.family === nowaR);
+    const jakZapisany = r => r.short === n && (r.desc || '') === z && (!nowaR || r.family === nowaR) && (naCo === null || naCo === ((r.swiat || r.gra || {}).id || ''));
     const name = await npDoczekaj(zm.projekt, jakZapisany);
     close();
     if (name && nowaR) pokazRzecz(zm.projekt); // another family is another place in the Przestrzeń: it shows where
@@ -22212,7 +22255,7 @@ function nowyProjekt(at, anchor, zm) {
     trwa = true; zapiszB.disabled = true; stan.textContent = t('Zakładam…');
     let id;
     try {
-      const w = await npRuch({ op: npOp('np'), co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: n, ...(z ? { opis: z } : {}), ...(rodzina.value ? { rodzina: rodzina.value } : {}) } });
+      const w = await npRuch({ op: npOp('np'), co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: n, ...(z ? { opis: z } : {}), ...(rodzina.value ? { rodzina: rodzina.value } : {}), ...graPole() } });
       id = w.rzecz;
     } catch (e) { trwa = false; ktoJestem(); stan.textContent = t('Nie stanął: {0}. Tekst zostaje tutaj.', npPowod(e)); return; }
     lsSet(KEY_NP, '');
@@ -22239,7 +22282,7 @@ function nowyProjekt(at, anchor, zm) {
   const el = h('div', { class: 'jk-menu jk-confirm jk-uwaga jk-np', role: 'dialog', 'aria-label': zm ? t('Zmień projekt') : t('Nowy projekt') },
     h('h3', { text: zm ? t('Zmień projekt') : t('Nowy projekt') }),
     h('p', { class: 'uw-dokad', text: zm ? t('Zmienione zdanie opisuje projekt, ale nie idzie do agentów jako nowe słowo. Gdy chcesz im coś powiedzieć, zostaw słowo przy tym projekcie.') : t('Stanie między Twoimi projektami. Widzi go każdy, kto ogląda Twoją Jaskinię.') }),
-    nazwa, zdanie, h('label', { class: 'np-r' }, h('span', { text: t('Rodzina') }), rodzina), stan,
+    nazwa, zdanie, h('label', { class: 'np-r' }, h('span', { text: t('Rodzina') }), rodzina), h('label', { class: 'np-r' }, h('span', { text: t('„Zagraj” otwiera') }), zagraj), stan,
     h('div', { class: 'jk-row' }, zapiszB, wejdzB, h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => { if (zm) npZmiany.delete(zm.projekt); close(); } }), h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' })));
   el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target === nazwa)) { e.preventDefault(); if (e.target === nazwa && !(e.ctrlKey || e.metaKey)) zdanie.focus(); else ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
   close = showPopover(el, anchor || bar.querySelector('.jk-tab-add') || bar, at || null);

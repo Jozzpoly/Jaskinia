@@ -184,12 +184,18 @@ function zywaPola(p, tu, d, od = null) {
 /* the work of this window: from the page, from this browser, or new */
 async function zywaOtworz(e, d) {
   const w = oknoStan(e.id); if (!w) throw new Error(t('tego okna już nie ma'));
-  // the window „Gra” shows one game after another: each comes back to its own work
-  if (w.type === 'gra') { const g = stronaGry(e.url), byla = w.st.zywaGra; if (byla && byla !== g) { w.st.zyweGier = { ...(w.st.zyweGier || {}), [byla]: w.st.zywa }; w.st.zywa = w.st.zyweGier[g]; delete w.st.zywaDom; } w.st.zywaGra = g; }
+  let zProjektu = null; // the window „Gra” shows one game after another: each comes back to its own work
+  if (w.type === 'gra') {
+    const r = R[w.pin || store.sel], swiat = e.gosc && e.gosc.zyje && r && r.gra && r.gra.id === e.gosc.id && r.swiat, nowa = w.st.nowaPraca; delete w.st.nowaPraca;
+    const g = graOkna(e) + (swiat && r.projekt ? '@' + r.projekt : ''), byla = w.st.zywaGra; if (byla && byla !== g) { w.st.zyweGier = { ...(w.st.zyweGier || {}), [byla]: w.st.zywa }; w.st.zywa = w.st.zyweGier[g]; delete w.st.zywaDom; } w.st.zywaGra = g;
+    // a project whose „Zagraj” leads to a world in the house: the window opens that world, the same for everybody, unless he has chosen another work here
+    const byl = (w.st.swiaty || {})[g]; if (swiat && byl && byl.id !== swiat.id && w.st.zywa === byl.klucz) { delete w.st.zywa; delete w.st.zywaDom; } // since then the project leads to another world
+    if (swiat && !nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { w.st.zywaDom = swiat.id; zProjektu = { g, id: swiat.id }; }
+  }
   let klucz = ZYWA_KLUCZ.test(w.st.zywa || '') ? w.st.zywa : null, z = null;
   let odczyt = true; // a work this browser would not give back must never be written over by a new one
   if (klucz && !ZYWE.has(klucz)) { try { z = await zywaCzytaj(klucz); } catch (err) { odczyt = false; zywaNieOdczytana(e, err); } }
-  if (!klucz) { klucz = 'p-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20); w.st.zywa = klucz; persist(); }
+  if (!klucz) { klucz = 'p-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20); w.st.zywa = klucz; if (zProjektu) w.st.swiaty = { ...(w.st.swiaty || {}), [zProjektu.g]: { id: zProjektu.id, klucz } }; persist(); }
   const pocz = d.poczatek && typeof d.poczatek === 'object' ? d.poczatek : {};
   let p = ZYWE.get(klucz), zDomu; // another window on the same work may have come first
   // a work this browser has never seen: another device of his left it in the house, or he opened a version from there
@@ -528,7 +534,7 @@ function zywaMenu(id) {
 function zywaWstaw(id, klucz) {
   const w = L.wins[id];
   if (!w || !LIVE.get(id)) return;
-  commit(klucz ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ if (klucz) st.zywa = klucz; else { delete st.zywa; st.nr = (st.nr || 0) + 1; } });
+  commit(klucz ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ if (klucz) st.zywa = klucz; else { delete st.zywa; st.nr = (st.nr || 0) + 1; if (L.wins[id].type === 'gra') st.nowaPraca = 1; /* his own, also where the project leads to a world of all */ } });
   restartLive(LIVE.get(id));
 }
 /* his own copy of a scene others are in: it starts from what stands now, with its steps, and nothing of the shared one changes */

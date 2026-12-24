@@ -7,6 +7,7 @@
 //   zapisz(cialo, { keepalive }) -> Promise<{ status, odp }>; rzuca przy błędzie sieci     (POST /api/srodowisko/ruch)
 //   lokalny()                   -> { stan, kopie }: bieżące jaskinia:v3 i jaskinia:kopie jako obiekty
 //   przyjmij(stan, kopie, { pierwszy }) scala stan z domu z lokalnym (jak zapis innej karty) i zapisuje go lokalnie
+//   wysylam(stan)               stan właśnie wychodzi do domu (odpowiedź może już nie zastać tej strony)
 //   teraz(), zaplanuj(fn, ms) -> uchwyt, odwolaj(uchwyt), powiedz(kod, szczegoly), nowyOp()
 //
 // Zasady (pomiar z 8 XII, styk/raport-pomiar.md: jeden zapis rzeczy ok. 23 wiersze bazy, a strona zapisuje stan przy
@@ -122,6 +123,7 @@ export function stanWDomu(o) {
     let w;
     try {
       s.licznik.zapisow++;
+      if (o.wysylam) o.wysylam(l.stan); // zanim dom odpowie: strona, którą człowiek właśnie odświeża, odpowiedzi już nie usłyszy, a następna ma poznać w domu swój własny stan
       w = await zapisz(cialo, { keepalive: !!opcje.keepalive });
     } catch (e) {
       s.licznik.bledowSieci++;
