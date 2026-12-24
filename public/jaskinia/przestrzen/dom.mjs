@@ -1546,6 +1546,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const api = {
     get t() { return t; }, get tAnim() { return !!tAnim; }, get lupa() { return { ...lupa }; }, get okno() { return { ...okno }; }, get regula() { return kopia(regula); },
     get krok() { return krok; }, get punkt() { return punkt ? { ...punkt } : null; }, wiesc: () => (wiesc.hidden ? null : wiesc.textContent), get fokus() { return fokusKlaw ? fokus : null; }, get pomoc() { return pomoc; }, get zaznaczone() { return t === 0 ? reka.stan().zaznaczone : [...zaznaczone]; }, get styk() { return stykT(); },
+    rodziny: () => Object.fromEntries([...poId.keys()].map((id) => [id, rodzinaRzeczy(id)])),
     pokazane: () => Object.fromEntries([...wyswietlane].map(([id, r]) => [id, { ...r }])),
     cele: () => Object.fromEntries([...ostatnieCele].map(([id, r]) => [id, { ...r }])),
     ciekly: () => (ck ? { ciecia: ck.ciecia.map((c) => ({ sciezka: c.sciezka, d: c.d, pozycja: c.pozycja, region: c.region })), komorki: Object.fromEntries(ck.komorki), dzielnice: ck.dzielnice.map((D) => ({ klucz: D.klucz, nazwa: D.nazwa, drobne: !!D.drobne, prostokat: D.prostokat, naglowek: D.naglowek, czlonkowie: D.czlonkowie })) } : null),
