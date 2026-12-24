@@ -1598,6 +1598,9 @@ document.addEventListener('pointerup', e => {
   const top = n.on && !n.cancelled ? topWinAt(e.clientX, e.clientY) : null;
   if (top && top !== n.from) dropThing(n.name, e.clientX, e.clientY, n.from);
   niesieStop(n);
+  // he pulls a parcel inside the map to put it elsewhere, and the map lays itself out: say where he can, and open it right here (his 24 Dec 18:15 on „przegląd”: „zbyt pojebane, jak sztywne”)
+  if (!n.on && !n.cancelled && n.el.matches('.parcel') && Math.hypot(e.clientX - n.x, e.clientY - n.y) > 40 && TYPES.przestrzen)
+    jtoast(t('Mapa działek układa się sama, według wielkości projektów. Na Starcie każdy kafel kładziesz, gdzie chcesz.'), { label: t('Pokaż Start w tym oknie'), act: () => setType(n.from, 'przestrzen') }, 9000);
   // a shaky click that never left its window stays a click (a second line, 16 Dec: 10 px of a hand lost the click);
   // the click after a carry over another window, or an Esc, is not a click on the row
   if (!n.on && !n.cancelled) return;
