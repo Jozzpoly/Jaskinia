@@ -192,9 +192,9 @@ export const maOkno = (html) => /\bjk\.(pytaj|mow|na|praca|plik|wgraj)\(/.test(h
 // Wstawka idzie zaraz po <head> (z atrybutami albo bez), a gdy go nie ma: zaraz po <!doctype …> (nic przed doctype, żeby
 // strona nie przeszła w tryb dziwactw), a w samym fragmencie HTML na sam początek. Kod, który już ją niesie, zostaje bez zmian.
 // `moduly`: { nazwa: { zapis, tekst } } gry złożonej z modułów (moduly.mjs); klocki liczą się wtedy z całości, bo jk.praca może stać w module.
-export function zKlockami(html, moduly = null) {
+export function zKlockami(html, moduly = null, bez = []) {
   if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
-  const calosc = moduly ? html + '\n' + Object.values(moduly).map((m) => m.tekst).join('\n') : html, gra = moduly ? zModulami(html, moduly, bibliotekiDla(calosc), odciskStrony(html)) : null;
+  const calosc = moduly ? html + '\n' + Object.values(moduly).map((m) => m.tekst).join('\n') : html, gra = moduly ? zModulami(html, moduly, bibliotekiDla(calosc), odciskStrony(html), bez) : null;
   const wstawka = (gra ? gra.wstawka : mapaBibliotek(html)) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(calosc) ? WSTAWKA_PANELI : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maOkno(calosc) ? WSTAWKA_OKNA : '') + (maPrace(calosc) ? WSTAWKA_PRACY : '');
   return wGlowe(gra ? gra.html : html, wstawka);
 }

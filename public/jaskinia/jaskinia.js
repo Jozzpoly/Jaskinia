@@ -8068,6 +8068,8 @@ const EN = {
   'strona gry': 'the page of the game',
   'Po wczytaniu wejdzie: {0}': 'Comes in with the load: {0}',
   'w biegu nie weszło: {0}': 'did not go in while running: {0}',
+  'nowy kawałek nie wstał, gra jedzie na poprzednim: {0}': 'a new part did not start, the game runs on the previous one: {0}',
+  '{0}: kawałek nie wstał ({1})': '{0}: a part did not start ({1})',
   'agent zdjął to narzędzie z Miejsca': 'an agent took this tool down from the Place',
   'Narzędzia „{0}” nie ma już w Miejscu: agent je zdjął.': 'The tool “{0}” is no longer in the Place: an agent took it down.',
   'ta Jaskinia nie pisze w Miejscu w imieniu narzędzia': 'this Jaskinia does not write to the Place on behalf of a tool',
@@ -15576,7 +15578,7 @@ addEventListener('message', ev => {
   if (d.reka === true && zPosredniej(e)) { if (d.type === 'dotyk' || d.co === 'dotyk') e.rekaGdzieIndziej = false; if (!e.rekaGdzieIndziej) e.rekaT = Date.now(); }
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) rekaPrzyszla(e); return; }
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
-  if (d.type === 'moduly' || d.type === 'moduly-wynik') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
+  if (d.type === 'moduly' || d.type === 'moduly-wynik' || d.type === 'moduly-padl') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
   if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
   if (e.okno && oknoWiadomosc(e, d)) return; // a window from the house (52d-okno-rzecz.js)
@@ -16077,7 +16079,7 @@ function settleGuests() {
     if (modulyProbuj(e, guestNow(e.gosc.id))) continue; // only some parts of the game changed: they may go in while it runs (52m-moduly.js)
     if (e.okno) { oknoUstal(e); continue; }
     const g = guestNow(e.gosc.id);
-    const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url || e.modulyCzesc ? g : null; // modulyCzesc: only a part of a newer version went in here
+    const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url || (e.modulyCzesc && !e.bez) ? g : null; // modulyCzesc: only a part of a newer version went in here
     const key = now && now !== 'gone' ? now.url : now;
     if (key !== (e.newer && e.newer !== 'gone' ? e.newer.url : e.newer)) { e.newer = now; liveChanged(e); }
   }
@@ -17893,7 +17895,7 @@ function oknoUstal(e) {
   if (g === undefined) return;
   if (g === null) { oknoPas(e, t('Agent zdjął to okno z domu; działa do zamknięcia.')); return; }
   if (e.okno.czeka && e.okno.czeka.url !== g.url) e.okno.czeka = g;
-  if ((g.url !== e.url || e.modulyCzesc) && g.url !== e.okno.zla) oknoPodmien(e, g); // modulyCzesc: some parts here are newer than the version this window names (52m-moduly.js)
+  if ((g.url !== e.url || (e.modulyCzesc && !e.bez)) && g.url !== e.okno.zla) oknoPodmien(e, g); // modulyCzesc: some parts here are newer than the version this window names (52m-moduly.js)
   else if (g.url === e.url && e.okno.zla) { e.okno.zla = null; oknoPas(e, null); } // the house came back to what runs here
 }
 /* „Wróć do poprzedniej wersji”: one click, the thing in the house goes back a version (a new version itself, so it can be undone) */
@@ -19497,6 +19499,7 @@ function jazdaRysunek(e, st, zmien) {
    Okno mówi, z czego jest złożone. Gdy dom ma nowszą wersję, strona pyta go tylko o to, czego oknu brakuje, i podaje mu same zmienione moduły. Inna
    strona gry, nowy moduł albo taki, który nie jest żywy, idzie zwykłą drogą: „nowa wersja: wczytaj” albo podmiana obok (52d-okno-rzecz.js). Żywe wchodzą
    także wtedy, gdy reszta czeka: dwóch agentów pisało jedną grę (24 XII), jeden wysłał zwykły moduł i okno przestało dostawać żywe od obu, bez słowa.
+   Świeżo otwarta gra, która przez jeden kawałek nie wstaje, bierze go w poprzedniej treści (e.bez): literówka jednej linii nie gasi gry każdemu, kto ją otworzy.
    Okno, w którym weszła tylko część, stoi między wersjami (modulyCzesc): gdy dom cofnie się do tej, którą ono podaje za swoją, nowe kawałki też wracają. */
 const MODUL_ZAPIS = /^[0-9a-f]{64}$/, MODUL_NAZWA = /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}\.js$/;
 function modulyCzytaj(d) {
@@ -19511,9 +19514,17 @@ function modulyTeSameNazwy(a, b) {
 }
 /* słowa ramki o modułach: z czego jest złożona i jak poszła podmiana */
 function modulyWiadomosc(e, d) {
-  if (d.type === 'moduly') { e.moduly = modulyCzytaj(d); if (d.cala === true) e.modulyCzesc = false; return; } // cala: the page has just loaded, so it is one whole version
+  if (d.type === 'moduly') { e.moduly = modulyCzytaj(d); if (d.cala === true) { e.modulyCzesc = Array.isArray(d.bez) && d.bez.length > 0; if (!e.modulyCzesc) e.bez = null; } return; } // cala: the page has just loaded, so it is one whole version; bez: except for these parts
+  if (d.type === 'moduly-padl') { modulyPadl(e, d); return; }
   const p = e.modulyPyt;
   if (p && p.id === d.id) { e.modulyPyt = null; p.ok({ ok: d.ok === true, blad: lstr(d.blad, 200) }); }
+}
+/* the game did not get up because of one part: the same version once more, with that part one change older. Four parts and five changes back at the most, then he sees what there is */
+function modulyPadl(e, d) {
+  const n = lstr(d.nazwa, 70), bylo = e.bez || {}, ile = (bylo[n] || 0) + 1; if (!MODUL_NAZWA.test(n) || e.newer === 'gone') return;
+  const tekst = lstr(d.blad, 200); e.modulyBlad = { url: e.url, tekst, start: true }; logEv(t('{0}: kawałek nie wstał ({1})', liveName(e), tekst));
+  if (ile > 5 || (!bylo[n] && Object.keys(bylo).length > 3)) { liveChanged(e); return; }
+  e.bez = { ...bylo, [n]: ile }; e.navT = Date.now(); e.sceny = null; e.frame.src = ramkaGoscia(e.url) + '?bez=' + Object.entries(e.bez).map(([k, i]) => k + ':' + i).join(',');
 }
 /* a game nobody looks at draws no frames, so a slip in its new part would show only when somebody comes back to it (the second eyes, 24 Dec). Its living parts wait for that */
 const modulyWidac = e => !document.hidden && e.vis !== false;
@@ -19545,7 +19556,7 @@ async function modulyPodmien(e, g) {
     }
   }
   const url = new URL('/gosc/' + r.kod, location.href).href, st = L.wins[e.id]?.st, cala = !czeka.length && weszly.length === inne.length;
-  if (cala) { e.odUrl ??= e.url; e.url = url; e.modulyW = r.wersja; e.newer = null; e.modulyBlad = null; if (e.okno) { e.okno.czeka = null; e.okno.zla = null; oknoPas(e, null); } if (st && st.gosc && st.gosc.id === g.id) { st.url = url; persist(); } }
+  if (cala) { e.odUrl ??= e.url; e.url = url; e.modulyW = r.wersja; e.newer = null; e.modulyBlad = null; e.bez = null; if (e.okno) { e.okno.czeka = null; e.okno.zla = null; oknoPas(e, null); } if (st && st.gosc && st.gosc.id === g.id) { st.url = url; persist(); } }
   if (weszly.length) {
     e.wBiegu = { t: Date.now(), czesc: !cala, tekst: weszly.map(n => n.replace(/\.js$/, '')).join(', ') + (g.url === url && g.kto ? ' · ' + wlZLoginu(g.kto) + (g.zmiana ? ': ' + g.zmiana.replace(/^[^:]*\.(?:js|html): /, '') : '') : '') };
     setTimeout(() => { if (LIVE.get(e.id) !== e) return; liveChanged(e); if (e.okno) updateHead(e.id); }, 12e3);
@@ -19560,6 +19571,7 @@ async function modulyPodmien(e, g) {
 function modulyGlowa(id) { const e = LIVE.get(id), z = e && e.okno && modulyZnak(e); return z ? [h('span', { class: 'ok-biegu', role: 'status', title: z.tytul, text: z.tekst })] : []; }
 /* mały znak na pasku okna przez kilkanaście sekund: co przed chwilą weszło i czyje to; albo dlaczego nowa wersja nie ruszyła */
 function modulyZnak(e) {
+  if (e.bez && e.modulyCzesc && e.modulyBlad && e.modulyBlad.start) return { klasa: 'lv-gone', tytul: e.modulyBlad.tekst, tekst: t('nowy kawałek nie wstał, gra jedzie na poprzednim: {0}', e.modulyBlad.tekst) };
   if (e.modulyBlad && e.newer && e.newer.url === e.modulyBlad.url) return { klasa: 'lv-gone', tytul: e.modulyBlad.tekst, tekst: e.modulyBlad.razem ? t('w biegu nie weszło: {0}', e.modulyBlad.tekst) : t('nowa wersja ma błąd: {0}', e.modulyBlad.tekst) };
   return e.wBiegu && (!e.newer || e.wBiegu.czesc) && Date.now() - e.wBiegu.t < 11e3 ? { klasa: 'lv-biegu', tytul: t('Ten kawałek gry właśnie się zmienił, a gra jedzie dalej'), tekst: t('weszło: {0}', e.wBiegu.tekst) } : null;
 }

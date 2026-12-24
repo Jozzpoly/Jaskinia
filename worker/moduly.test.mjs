@@ -159,3 +159,13 @@ test('GM13. zmiana listy nazw żywego modułu (nowy albo usunięty eksport) idzi
   const twarz = readFileSync(new URL('../twarz/jaskinia/52m-moduly.js', import.meta.url), 'utf8');
   assert.match(twarz, /modulyTeSameNazwy/, 'twarz sprawdza równość nazw przed wysłaniem podmiany do ramki');
 });
+test('GM14. gra, która przez jeden moduł nie wstaje, ma obok siebie tę samą grę z poprzednią treścią tego modułu; dom nazywa literówkę po imieniu', async () => {
+  const d = await dom(); await d.gotowa(); const dobry = (await d.czytaj('kola.js')).tekst, kod = () => d.s.rzecz(d.id).cechy.kod, strona = async (bez) => (await d.zad('/gosc/' + kod() + '?w=1' + (bez ? '&bez=' + bez : ''), { kto: null })).tekst;
+  const drugi = await d.zmien({ nazwa: 'kola.js', zamien: [{ stare: 'x * 2', nowe: 'x * 3' }] }); assert.equal(drugi.stan, 200);
+  const zly = await d.zmien({ nazwa: 'kola.js', tresc: '// Koła\nexport const zywy = true;\nexport const sila = (x) => { return x * 4;\n' }); assert.equal(zly.stan, 200); assert.match(zly.d.uwaga, /kola\.js: nawias \{ z wiersza 3 nie ma pary/);
+  const wM = (h) => { const m = /"kola\.js":\{"z":"([0-9a-f]{64})","t":("(?:[^"\\]|\\.)*")/.exec(h); return [m[1], JSON.parse(m[2])]; }, bylo = (h) => /cala:cala===1,bez:(\[[^\]]*\])/.exec(h)[1];
+  assert.match(wM(await strona())[1], /x \* 4/); assert.equal(bylo(await strona()), '[]'); const raz = await strona('kola.js:1'); assert.match(wM(raz)[1], /x \* 3/, 'poprzednia treść'); assert.equal(bylo(raz), '["kola.js"]'); assert.equal(d.s.tekstKodu(wM(raz)[0]), wM(raz)[1], 'z własnym zapisem, więc okno wie, co ma');
+  assert.equal(wM(await strona('kola.js:2'))[1], dobry); assert.match(wM(await strona('kola.js:5'))[1], /x \* 4/, 'tylu zmian wstecz nie ma'); for (const b of ['nie-ma.js:1', 'kola.js:9', 'kola.js', '../x:1', 'kola.js:1;'] ) assert.equal(bylo(await strona(b)), '[]', b);
+  const okno = (await d.zad('/gosc-okno/' + kod() + '?bez=kola.js:1', { kto: null })).tekst; assert.match(okno, /src="\/gosc\/[0-9a-f]{64}\?w=1&amp;bez=kola\.js:1"/); assert.ok(!(await d.zad('/gosc-okno/' + kod() + '?bez="><script>', { kto: null })).tekst.includes('bez='));
+  assert.equal((raz.match(/__jkModuly\.dobieglo\+\+/g) || []).length, 1, 'skrypt strony mówi na końcu, że dobiegł');
+});
