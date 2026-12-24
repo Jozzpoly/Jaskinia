@@ -68,6 +68,12 @@ test('PP9. dom dokłada podpięcie tylko do gry, która o nie prosi, razem ze s�
   for (const id of ['jaskinia-okno', 'jaskinia-praca', 'jaskinia-podepnij']) assert.ok(z.includes(`id="${id}"`), id); assert.ok(!bez.includes('jaskinia-podepnij')); assert.ok(maPodepnij('jk.podepnij(x)') && !maPodepnij('jk.praca({})'));
 });
 
+test('PP13. dwa podpięcia na jednej stronie to jedna scena: drugie stoi w niej jako grupa ze swoją nazwą, a zmiany trafiają do właściwego obiektu', async () => {
+  const G = await gra("var gra = { spd: 5 }, potwory = { szczur: { spd: 2 } };", `(() => { const a = jk.podepnij(() => gra, { nazwa: 'Postać', format: 'postac/1', opis: { spd: { nazwa: 'Chód' } } }), b = jk.podepnij(() => potwory, { nazwa: 'Potwory z łąki', format: 'potwory/1', opis: { 'szczur.spd': { nazwa: 'Szczur' } } }); return Promise.all([a, b]).then((l) => l[0]); })()`); await G.wstan(); await G.klatka(2);
+  assert.equal(G.J.ZYWE.size, 1); assert.deepEqual(JSON.parse(JSON.stringify(G.w.p.stan)), { spd: 5, potwory_z_laki: { szczur: { spd: 2 } } }); const o = G.p().opis; assert.equal(o.potwory_z_laki.nazwa, 'Potwory z łąki'); assert.equal(o['potwory_z_laki.szczur.spd'].nazwa, 'Szczur'); assert.equal(G.w.p.nazwa, 'Postać');
+  G.w.zdarzenie('pointerdown'); G.w.p.zmien((s) => { s.potwory_z_laki.szczur.spd = 9; }); G.w.zdarzenie('pointerup'); await G.J.spokoj(); assert.equal(vm.runInContext('potwory.szczur.spd', G.w), 9); assert.equal(G.obiekt().spd, 5); assert.deepEqual(G.w.bledy, []);
+});
+
 // plik dla gry pod własnym adresem: co wychodzi z niej, dokąd i kiedy
 function strona({ nad = null, sama = false, dokument = {} } = {}) {
   const wyslane = [], parent = { postMessage: (m, dokad) => wyslane.push([dokad, m]) }, slucha = {}, w = { document: { currentScript: null, readyState: 'interactive', addEventListener() {}, title: 'Gra', ...dokument }, location: { ancestorOrigins: nad ? [nad] : undefined }, URL, setTimeout, clearTimeout, structuredClone, addEventListener: (n, f) => (slucha[n] ||= []).push(f), getSelection: () => null };

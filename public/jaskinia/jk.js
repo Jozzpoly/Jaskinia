@@ -839,21 +839,29 @@
     };
   }
 
+  // Strona to jedna scena. Drugie podepnij (postać osobno, potwory osobno: tak podłączyła Coopege ślepa ręka) dokłada swoje liczby do tej samej, w grupie ze swoją nazwą
+  var glowne = null, ile = 0, grupy = {}, scena = null;
+  function grupaDla(o, nr) { if (!nr) return []; var k = String(o.nazwa || 'grupa ' + (nr + 1)).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0142/g, 'l').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'grupa' + (nr + 1); while (grupy[k]) k += '_'; grupy[k] = true; return [k]; }
+
   jk.podepnij = function (skad, o) {
-    o = o || {}; var znam = ['nazwa', 'format', 'czyta', 'opis', 'poZmianie', 'sygnaly', 'odNowa', 'widok'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; }), zeStr = skad === undefined || skad === null || typeof skad === 'string' || !!skad.nodeType;
+    o = o || {}; var nr = ile++, wGrupie = grupaDla(o, nr); if (!nr) glowne = o; var znam = ['nazwa', 'format', 'czyta', 'opis', 'poZmianie', 'sygnaly', 'odNowa', 'widok'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; }), zeStr = skad === undefined || skad === null || typeof skad === 'string' || !!skad.nodeType;
     if (obce.length) blad('nie znam pól: ' + obce.join(', ') + '; znam: ' + znam.join(', '));
     var Z = zeStr ? zeStrony(skad) : zObiektu(skad, o.opis), pola = [], znane = {}, pierwsze = {}, zywe = {}, wylaczone = {}, twarde = {}, klik = 0, reka = 0, P = null, ostatni = null;
-    function id(f) { return f.s.join('.'); }
-    function poczatek(l) { var x = {}; l.forEach(function (f) { wpisz(x, f.s, f.daj()); }); return x; }
-    function opis() { var x = {}, a = Z.opis(), b = o.opis || {}; Object.keys(a).forEach(function (k) { x[k] = a[k]; }); if (zeStr) Object.keys(b).forEach(function (k) { x[k] = Object.assign({}, x[k], b[k]); }); return x; } // opis autora poprawia nazwy, które gra ma na stronie
+    function sc(f) { return wGrupie.concat(f.s); } // gdzie ta liczba stoi w scenie
+    function id(f) { return sc(f).join('.'); }
+    function poczatek(l) { var x = {}; l.forEach(function (f) { wpisz(x, sc(f), f.daj()); }); return x; }
+    function opis() { // opis autora poprawia nazwy, które gra ma na stronie
+      var x = {}, a = Z.opis(), b = o.opis || {}, przed = wGrupie.length ? wGrupie[0] + '.' : ''; if (przed) x[wGrupie[0]] = { nazwa: o.nazwa || 'Grupa ' + (nr + 1) };
+      Object.keys(a).forEach(function (k) { x[przed + k] = a[k]; }); if (zeStr) Object.keys(b).forEach(function (k) { x[przed + k] = Object.assign({}, x[przed + k], b[k]); }); return x;
+    }
     ['pointerup', 'keydown'].forEach(function (n) { addEventListener(n, function () { reka = Date.now(); if (n === 'pointerup') klik = reka; }, true); });
 
     // scena → gra. Suwak gry potrafi wartość przyciąć: wtedy scena dowiaduje się, z czym gra naprawdę chodzi
     function doGry(s) {
       var ruszone = [], przyciete = [];
-      pola.forEach(function (f) { var k = id(f), v = wez(s, f.s), t = f.daj(); if (wylaczone[k] || !prosta(v)) return; if (!rowne(v, t)) { var przed = t; try { f.wez(v); } catch (e) { /* zamrożone: widać to po wartości */ } t = f.daj(); if (t === undefined) return; if (rowne(t, przed)) { if (!twarde[k]) { twarde[k] = true; blad('gra nie przyjmuje zmian pola „' + k + '” (zamrożone albo tylko do odczytu)'); } } else ruszone.push(k); if (!rowne(v, t)) przyciete.push([f, t]); } znane[k] = t; });
+      pola.forEach(function (f) { var k = id(f), v = wez(s, sc(f)), t = f.daj(); if (wylaczone[k] || !prosta(v)) return; if (!rowne(v, t)) { var przed = t; try { f.wez(v); } catch (e) { /* zamrożone: widać to po wartości */ } t = f.daj(); if (t === undefined) return; if (rowne(t, przed)) { if (!twarde[k]) { twarde[k] = true; blad('gra nie przyjmuje zmian pola „' + k + '” (zamrożone albo tylko do odczytu)'); } } else ruszone.push(k); if (!rowne(v, t)) przyciete.push([f, t]); } znane[k] = t; });
       if (ruszone.length && o.poZmianie) { try { o.poZmianie(ruszone); } catch (e) { blad(e); } }
-      if (przyciete.length) setTimeout(function () { P.samo(function (x) { przyciete.forEach(function (q) { wpisz(x, q[0].s, q[1]); }); }); }, 0);
+      if (przyciete.length) setTimeout(function () { P.samo(function (x) { przyciete.forEach(function (q) { wpisz(x, sc(q[0]), q[1]); }); }); }, 0);
     }
     // gra → scena: ktoś ruszył jej własny guzik albo suwak. Co gra zmienia bez przerwy, nie jest nastawą i ze sceny schodzi
     function zGry() {
@@ -862,12 +870,12 @@
       if (padly.length) {
         padly.forEach(function (f) { wylaczone[id(f)] = true; }); l = l.filter(function (f) { return padly.indexOf(f) < 0; });
         if (o.opis) blad('pola ' + padly.map(id).join(', ') + ' gra zmienia sama, więc to nie nastawy; pokaż je przez sygnaly');
-        P.samo(function (s) { padly.forEach(function (f) { var g = wez(s, f.s.slice(0, -1)); if (g) delete g[f.s[f.s.length - 1]]; }); });
+        P.samo(function (s) { padly.forEach(function (f) { var a = sc(f), g = wez(s, a.slice(0, -1)); if (g) delete g[a[a.length - 1]]; }); });
       }
       if (!l.length) return;
       // „od nowa” bez kliknięcia w panel gry: wszystko, co się zmieniło, wróciło do tego, z czym gra wstała. To nie nowe nastawy, tylko nowy bieg, więc jego nastawy wracają do gry
       if (!zeStr && t - klik > 700 && l.every(function (f) { return rowne(f.daj(), pierwsze[id(f)]); })) { doGry(P.stan); return; }
-      var nowe = l.map(function (f) { var v = f.daj(); znane[id(f)] = v; return [f, v]; }), zmiana = function (s) { nowe.forEach(function (q) { wpisz(s, q[0].s, q[1]); }); };
+      var nowe = l.map(function (f) { var v = f.daj(); znane[id(f)] = v; return [f, v]; }), zmiana = function (s) { nowe.forEach(function (q) { wpisz(s, sc(q[0]), q[1]); }); };
       if (t - reka < 700) P.zmien(l.length === 1 ? (l[0].nazwa || (opis()[id(l[0])] || {}).nazwa || l[0].s[l[0].s.length - 1]) : null, zmiana); else P.samo(zmiana);
     }
     function wPetli() {
@@ -884,10 +892,11 @@
     // cisza, dopóki Jaskinia się nie odezwie: ta sama gra stoi też sama, pod swoim adresem
     return new Promise(function (ok) { jk.na('hi', ok); }).then(function () { return czekaj(function () { if (!Z.teraz()) return false; pola = Z.pola(); return pola.length > 0; }); }).then(function () {
       ostatni = Z.teraz(); pola.forEach(function (f) { znane[id(f)] = pierwsze[id(f)] = f.daj(); });
-      return jk.praca({ nazwa: o.nazwa || String(document.title || '').split(/\s+[|\u2014\u2013\u00b7]\s+/)[0] || 'Gra', format: o.format, czyta: o.czyta, widok: o.widok, poczatek: poczatek(pola), opis: opis() });
+      if (scena) return scena.then(function (p) { return p.dopisz({ poczatek: poczatek(pola), opis: opis() }); });
+      return scena = jk.praca({ nazwa: glowne.nazwa || String(document.title || '').split(/\s+[|\u2014\u2013\u00b7]\s+/)[0] || 'Gra', format: glowne.format, czyta: glowne.czyta, widok: glowne.widok, poczatek: poczatek(pola), opis: opis() });
     }).then(function (p) {
       P = p; p.na(function (s) { doGry(s); });
-      if (Z.slucha) Z.slucha(function (f) { var v = f.daj(); if (pola.indexOf(f) < 0 || v === undefined || rowne(v, znane[id(f)])) return; znane[id(f)] = v; P.zmien(f.nazwa, function (s) { wpisz(s, f.s, v); }); });
+      if (Z.slucha) Z.slucha(function (f) { var v = f.daj(); if (pola.indexOf(f) < 0 || v === undefined || rowne(v, znane[id(f)])) return; znane[id(f)] = v; P.zmien(f.nazwa, function (s) { wpisz(s, sc(f), v); }); });
       wPetli(); return p;
     }).catch(function (e) { blad(e); return null; });
   };

@@ -81,7 +81,7 @@ zmiana z suwaka jest w grze od razu, a zmiana zrobiona w grze sama wraca do Jask
 Tyle wystarczy grze, która ma na stronie suwaki, przełączniki, barwy albo listy: wchodzą wszystkie, z nazwami i zakresami. jk.podepnij('#panel') bierze tylko te z jednego miejsca.
 Gra ma liczby w kodzie? Podaj funkcję, która oddaje ich obiekt: może go jeszcze nie być, a po „od nowa” może być nowy. Wpisz to tam, gdzie obiekt widać:
   jk.podepnij(() => postac, { nazwa: "Postać", format: "postac/1", opis: { jumpSpeed: { nazwa: "Skok", od: 0, do: 40, jedn: "m/s" }, "cialo.masa": { nazwa: "Masa", od: 1, do: 2000, jedn: "kg" } } })
-  Kilka obiektów naraz: () => ({ postac, swiat }), a w opisie "postac.jumpSpeed", "swiat.gravity".
+  Kilka obiektów: () => ({ postac, swiat }), a w opisie "postac.jumpSpeed", "swiat.gravity"; albo osobne jk.podepnij dla każdego, wtedy następne stają w tej samej scenie jako grupy pod swoją nazwą.
   Liczba, którą gra ustawia funkcją: daj w obiekcie parę { get pitch() { return os.pitch; }, set pitch(v) { ustawOs('pitch', v); } }.
   Z opisem wchodzą tylko pola, które wymienia. Bez opisu wszystkie proste pola obiektu, a te, które gra zmienia sama, po chwili schodzą. Pole strony z data-jk-pomin zostaje w grze.
   Niekonieczne: poZmianie: (pola) => …  gdy po zmianie trzeba coś zbudować od nowa; sygnaly: () => ({ "prędkość m/s": v })  liczby na żywo; odNowa: () => …  porównywane okna ruszają razem.
