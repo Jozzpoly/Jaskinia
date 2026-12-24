@@ -239,33 +239,22 @@ const OPIS_ZASOBU = ['/.well-known/oauth-protected-resource', '/.well-known/oaut
 const OPIS_SERWERA = ['/.well-known/oauth-authorization-server', '/.well-known/oauth-authorization-server' + ADRES_MCP];
 const Z_PROGRAMOW = [ADRES_AGENTOW + 'token', ADRES_AGENTOW + 'rejestracja'];
 
+// Dom, który nie może otworzyć swojej bazy, mówi dlaczego i do kiedy (25 XII 2026). O 0:20 skończyła się dobowa pula darmowego planu, każda trasa z danymi
+// rzucała, a Jozz widział goły „error code: 1101”. Cloudflare pisze w błędzie, która to pula, a wszystkie wracają o 00:00 UTC. O innym błędzie wychodzi tylko to,
+// że był: jego treść zostaje w dzienniku Workera, bo może nieść coś z wnętrza.
+const PULE = { duration: 'czasu, przez który dom czuwa', 'rows read': 'wierszy czytanych z bazy', 'rows written': 'wierszy zapisywanych w bazie', 'volume of requests': 'żądań do domu', requests: 'żądań do domu' };
+const ZEGAR = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' });
+export function domMilczy(request, err, teraz = Date.now()) {
+  const m = /exceeded allowed (.{3,40}?) in durable objects free tier/i.exec(String((err && err.message) || err)), ktora = m ? m[1].toLowerCase() : null, wraca = new Date((Math.floor(teraz / 86400000) + 1) * 86400000);
+  const blad = m ? `dom odpoczywa do ${ZEGAR.format(wraca)}: skończyła się dobowa pula ${PULE[ktora] || ktora}. Nic nie zginęło` : 'dom się potknął i nie odpowiedział; błąd leży w jego dzienniku';
+  const naglowki = { 'cache-control': 'no-store', 'x-dom-milczy': m ? ktora : 'blad', ...(m ? { 'retry-after': String(Math.max(1, Math.ceil((wraca - teraz) / 1000))) } : {}) }, status = m ? 503 : 500;
+  if (request.method !== 'GET' || !/text\/html/.test(request.headers.get('accept') || '')) return new Response(JSON.stringify({ ok: false, status, blad, ...(m ? { pula: ktora, wraca: wraca.toISOString() } : {}) }), { status, headers: { ...naglowki, 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' } });
+  return new Response(`<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jaskinia odpoczywa</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#12141c;color:#e9ecf5;font:17px/1.5 system-ui,sans-serif}main{max-width:32rem;padding:2rem}h1{font-size:1.7rem;margin:0 0 .6rem}a{color:#7ee0a0}</style><main><h1>${m ? 'Jaskinia odpoczywa do ' + ZEGAR.format(wraca) : 'Jaskinia się potknęła'}</h1><p>${blad.charAt(0).toUpperCase() + blad.slice(1)}.</p><p><a href="/jaskinia/">Wejdź mimo to</a>: strona i gry spoza domu działają, a rozmowy i prace wrócą razem z domem.</p></main></html>`, { status, headers: { ...naglowki, 'content-type': 'text/html; charset=utf-8' } });
+}
+
 const worker = {
   async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    if (OPIS_ZASOBU.includes(url.pathname) || OPIS_SERWERA.includes(url.pathname)) {
-      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: PREFLIGHT });
-      return json(OPIS_ZASOBU.includes(url.pathname) ? metadaneZasobu(url.origin) : metadaneSerwera(url.origin), 200, CORS_MCP);
-    }
-    if (url.pathname === ADRES_MCP) {
-      const wewnetrzny = (r, kto) => { const u = new URL(r.url); return u.pathname.startsWith(ADRES_PRACY) ? praca(r, env, u, { kto }) : doSrodowiska(u.pathname) ? srodowisko(r, env, u, { kto }) : json({ blad: 'wtyczka woła tylko drzwi środowiska' }, 404); };
-      return obsluzMcp(request, env, { ktoTo, opcje: opcjeKto(env), wewnetrzny });
-    }
-    if (request.method === 'OPTIONS' && Z_PROGRAMOW.includes(url.pathname)) return new Response(null, { status: 204, headers: PREFLIGHT });
-    if (url.pathname.startsWith(ADRES_PRACY)) return praca(request, env, url);
-    if (doSrodowiska(url.pathname)) return srodowisko(request, env, url);
-    if (url.pathname === '/dom' || url.pathname.startsWith('/dom/')) return dom(url, env);
-    if (url.pathname === '/api/zdrowie') {
-      if (request.method !== 'GET') return json({ blad: 'tylko GET' }, 405);
-      return json(zdrowie(request, env));
-    }
-    if (url.pathname === '/api/fakty') {
-      if (request.method !== 'GET') return json({ blad: 'tylko GET' }, 405);
-      return json(await odpowiedz(env));
-    }
-    if (url.pathname === '/api/miejsce' || url.pathname.startsWith('/api/miejsce/')) return miejsce(request, env, ctx);
-    if (url.pathname.startsWith('/api/')) return json({ blad: 'nie ma takiej ścieżki' }, 404);
-    if (env && env.ASSETS) return env.ASSETS.fetch(request);
-    return new Response('Nie znaleziono', { status: 404 });
+    try { return await wejscie(request, env, ctx); } catch (err) { console.error(err); return domMilczy(request, err); }
   },
   // cron (gdy jest ustawiony w wrangler.jsonc): zbiera fakty do KV, żeby strona czytała je bez czekania
   async scheduled(controller, env, ctx) {
@@ -273,3 +262,31 @@ const worker = {
   },
 };
 export default worker;
+
+async function wejscie(request, env, ctx) {
+  const url = new URL(request.url);
+  if (OPIS_ZASOBU.includes(url.pathname) || OPIS_SERWERA.includes(url.pathname)) {
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: PREFLIGHT });
+    return json(OPIS_ZASOBU.includes(url.pathname) ? metadaneZasobu(url.origin) : metadaneSerwera(url.origin), 200, CORS_MCP);
+  }
+  if (url.pathname === ADRES_MCP) {
+    const wewnetrzny = (r, kto) => { const u = new URL(r.url); return u.pathname.startsWith(ADRES_PRACY) ? praca(r, env, u, { kto }) : doSrodowiska(u.pathname) ? srodowisko(r, env, u, { kto }) : json({ blad: 'wtyczka woła tylko drzwi środowiska' }, 404); };
+    return obsluzMcp(request, env, { ktoTo, opcje: opcjeKto(env), wewnetrzny });
+  }
+  if (request.method === 'OPTIONS' && Z_PROGRAMOW.includes(url.pathname)) return new Response(null, { status: 204, headers: PREFLIGHT });
+  if (url.pathname.startsWith(ADRES_PRACY)) return praca(request, env, url);
+  if (doSrodowiska(url.pathname)) return srodowisko(request, env, url);
+  if (url.pathname === '/dom' || url.pathname.startsWith('/dom/')) return dom(url, env);
+  if (url.pathname === '/api/zdrowie') {
+    if (request.method !== 'GET') return json({ blad: 'tylko GET' }, 405);
+    return json(zdrowie(request, env));
+  }
+  if (url.pathname === '/api/fakty') {
+    if (request.method !== 'GET') return json({ blad: 'tylko GET' }, 405);
+    return json(await odpowiedz(env));
+  }
+  if (url.pathname === '/api/miejsce' || url.pathname.startsWith('/api/miejsce/')) return miejsce(request, env, ctx);
+  if (url.pathname.startsWith('/api/')) return json({ blad: 'nie ma takiej ścieżki' }, 404);
+  if (env && env.ASSETS) return env.ASSETS.fetch(request);
+  return new Response('Nie znaleziono', { status: 404 });
+}

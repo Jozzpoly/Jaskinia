@@ -98,3 +98,12 @@ test('/dom bez ukośnika przekierowuje, a gdy Pages nie odpowiada, Worker mówi 
   const siec = await dom(new URL('https://x.dev/dom/'), {}, async () => { throw new Error('brak sieci'); });
   assert.equal(siec.status, 502);
 });
+
+// 25 XII 2026, 0:20–1:00: dobowa pula darmowego planu się skończyła i Jozz widział „error code: 1101”
+test('dom bez swojej bazy mówi, która pula się skończyła i do kiedy odpoczywa; przy innym błędzie nie wynosi jego treści', async () => {
+  const milczy = (blad) => ({ MIEJSCE: { idFromName: () => 'x', get: () => ({ fetch: async () => { throw new Error(blad); } }) } }), pula = milczy('Exceeded allowed duration in Durable Objects free tier.');
+  const r = await worker.fetch(new Request('https://dom.test/api/srodowisko/spis'), pula), d = await r.json(); assert.deepEqual([r.status, r.headers.get('x-dom-milczy'), d.ok, d.pula], [503, 'duration', false, 'duration']); assert.match(d.blad, /odpoczywa do (0?1|0?2):00: .*czuwa/);
+  assert.ok(Number(r.headers.get('retry-after')) <= 86400 && Date.parse(d.wraca) % 86400000 === 0, 'wraca o północy UTC');
+  const s = await worker.fetch(new Request('https://dom.test/rzecz/cos-1jwahfvwh9hanxymxwjs3412vg', { headers: { accept: 'text/html' } }), pula), h = await s.text(); assert.deepEqual([s.status, s.headers.get('content-type')], [503, 'text/html; charset=utf-8']); assert.match(h, /Jaskinia odpoczywa do/); assert.match(h, /href="\/jaskinia\/"/);
+  const z = await worker.fetch(new Request('https://dom.test/api/srodowisko/spis'), milczy('klucz-tajny-123')), t = await z.text(); assert.equal(z.status, 500); assert.ok(!t.includes('klucz-tajny-123')); assert.match(t, /potknął/);
+});
