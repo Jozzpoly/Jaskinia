@@ -76,21 +76,21 @@ function renderWarsztat(box, c) {
       wersje ? h('span', { class: 'wr-w', text: tn(wersje, 'wersja od agenta', 'wersje od agentów', 'wersji od agentów') }) : null);
   }
   function kartaNarzedzia(g) {
-    const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, icon('t_przyrzad', 24));
+    const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, obrazZnak('t_przyrzad', g.url, true));
     obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); });
     return h('button', { class: 'wr-k narz', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => { rememberLive(g.url, g.tytul, null, g); oknoZamiast(c.id, 'przyrzad', { ...narzedzieSt(g), nowa: 1 }); } },
       ob, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis.length > 92 ? g.opis.slice(0, 90) + '…' : g.opis })));
   }
   // built here, left nowhere: it opens in the window it came from, with everything it remembers
   function kartaNiezapisana(x) {
-    const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, icon('t_praca', 24));
+    const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, obrazZnak('t_praca', x.g.url, true));
     if (x.stan) pracaNarysuj({ id: 'l-' + x.okno, wersja: x.slad, gosc: x.g.id }, x.stan).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); });
     return h('div', { class: 'wr-kb' }, h('button', { class: 'wr-k bezzapisu', type: 'button', onclick: () => { rememberLive(x.g.url, x.g.tytul, null, x.g); oknoZamiast(c.id, 'przyrzad', narzedzieSt(x.g), nid => guestMemory.przenies(x.klucz, nid)); } },
       ob, h('span', { class: 'wr-t' }, h('b', { text: x.nazwa }), h('small', { text: [x.g.tytul, ago(Math.round(x.kiedy / 1000))].join(' · ') }))),
       h('button', { class: 'wr-x', type: 'button', title: t('Zdejmij z półki'), 'aria-label': t('Zdejmij z półki: {0}', x.nazwa), onclick: () => guestMemory.zapomnij(x.klucz).then(odswiez) }, icon('close', 12)));
   }
   // a kind of window of this house that also makes things (Materiały: his models and textures)
-  const kartaOkna = T => { const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, icon(T.glyph, 24)), g = T.okno && R_narzedzie(T.okno);
+  const kartaOkna = T => { const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, obrazZnak(T.glyph, null, true)), g = T.okno && R_narzedzie(T.okno);
     if (g) obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); }); // a window from the house draws its picture itself
     return h('button', { class: 'wr-k narz', type: 'button', 'data-okno': T.key, title: t(T.desc), onclick: () => oknoZamiast(c.id, T.key, null) },
     ob, h('span', { class: 'wr-t' }, h('b', { text: t(T.name) }), h('small', { text: t(T.desc) }))); };
