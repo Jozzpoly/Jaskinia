@@ -8235,6 +8235,7 @@ const EN = {
   'Ponów: {0}': 'Redo: {0}',
   'Cofnij: {0}': 'Undo: {0}',
   'Praca: {0}': 'Work: {0}',
+  'drugie okno otwiera tylko kliknięcie w tym oknie': 'a second window opens only after a click in this one',
   'Drugie okno na tę samą pracę': 'A second window on this work',
   'zmiana w jednym jest od razu w drugim': 'a change in one is at once in the other',
   'Nowa praca w tym oknie': 'A new work in this window',
@@ -15008,6 +15009,7 @@ function smallData(v) {
    The browser remembers a hand for 5 s and does not say when it came. So once his hand is seen in another window (dotyk), the
    tool he left has to be touched again; what stays is a tool that lies about being touched in those few seconds. */
 function zPosredniej(e) { try { const u = new URL(e.frame.src); return u.origin === location.origin && /^\/gosc(-okno)?\//.test(u.pathname); } catch { return false; } }
+const liveHello = d => { const l = (x, n) => arr(x).filter(y => typeof y === 'string' && y.length < 50).slice(0, n); return { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: l(d.wants, 8), umie: l(d.umie, 12), programy: l(d.programy, 8) }; }; // what a tool says of itself: the same when it starts and when a new version takes its place (52d)
 function rekaWOknie(e) { return !!(e && e.frame && zPosredniej(e)) && !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 2000; } // 2 s: the way from the word to the answer
 /* Which window he is in, no more. A game with its own address says it itself, so its word counts only while the mouse stands over its frame or the frame
    holds the keys: otherwise it could press keys in the windows bound with it. In his name (a write, a note, a link) it still never acts. */
@@ -15133,7 +15135,7 @@ addEventListener('message', ev => {
   if (d.type === 'hello') {
     const was = e.hello;
     e.helloT = now;
-    e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [], umie: Array.isArray(d.umie) ? d.umie.filter(x => typeof x === 'string').slice(0, 12) : [], programy: Array.isArray(d.programy) ? d.programy.filter(x => typeof x === 'string' && x.length < 50).slice(0, 8) : [] };
+    e.hello = liveHello(d);
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
     updateHead(e.id);
   } else if (d.type === 'state') {
@@ -17325,7 +17327,7 @@ function oknoWejdz(e, n, d) {
   // the new version's tools and note subscription, staged while it waited hidden, come in with it; the old one's go
   e.okno.narzedzia = n.narzedzia || null; e.okno.narzKlucz = n.narzKlucz || ''; e.okno.notatka = 'notatka' in n ? n.notatka : null; if (oknoZazn && oknoZazn.e === e) oknoZazn = null; updateHead(e.id);
   guestHosts.delete(e);
-  e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [] }; e.helloT = Date.now();
+  e.hello = liveHello(d); e.helloT = Date.now();
   const st = L.wins[e.id]?.st; if (st) st.url = n.url;
   if (e.okno.klawiszePo) { e.okno.klawiszePo = false; focusGame(e.id); } // he asked for it in the middle of a game: the keys go back to it
   e.okno.ostatniaPodmiana = Math.round(performance.now() - n.t0);
@@ -17688,6 +17690,7 @@ async function zywaWiadomosc(e, d) {
     if (d.co === 'stan') odp(true, zywaOpis(p));
     else if (d.co === 'widok') { const x = d.widok; if (oknoStan(e.id) && zywaGrupa(x) && JSON.stringify(x).length < 4000) zywaWidok(zywaWidokKlucz(e0, p), x); odp(true); }
     else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); zywaGdzieDalej(e0, p, { o: e.id, x: d.gdzie }); if (typeof zywaGdzieObok === 'function') zywaGdzieObok(e0, p, d.gdzie); } odp(true); }
+    else if (d.co === 'drugie') { const w = zywaGrupa(d.widok) && JSON.stringify(d.widok).length < 4000 ? d.widok : null; if (e0.zywa !== p.klucz || !rekaWOknie(e)) odp(false, t('drugie okno otwiera tylko kliknięcie w tym oknie')); else odp(true, { okno: zywaDrugie(e.id, false, { widok: w, nazwa: lstr(d.nazwa, 40) }) }); }
     else if (d.co === 'obecni') { e0.zywaObecni = true; odp(true, zywaObecniTeraz(p, e.id)); }
     else if (d.co === 'silnik') odp(true, zywaSilnik(p, e));
     else if (d.co === 'losuj' && e0.zywaPatrzy) odp(true, zywaLosuj(p, d));
@@ -18378,11 +18381,12 @@ function zywaInneOkna(id, p) {
 }
 /* One more window of the same tool on the same work, with a look of its own (Jozz, 16 Oct: „jedna gra w wielu oknach, ale każde okno inna
    kamera/perspektywa”). A game that knows a camera (hello, umie: ['kamera']) stands there as one: it has no car of its own on the ground, films the
-   one from the window beside, and his keys lead that car from both */
-function zywaDrugie(id, kamera = false) {
+   one from the window beside, and his keys lead that car from both. A tool may ask for it itself, right after his click in it (p.drugieOkno): the same scene
+   through the eyes of the one he clicked, or a car on the stand beside the car on the road (24 Dec) */
+function zywaDrugie(id, kamera = false, o = {}) {
   const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p) return null; if (phone) return zywaObok(id, w.type, zywaStOkna(w, p)); // one window at a time there: the second one waits in the bar
   const widok = okno => okno + ':' + ((e.gosc || {}).id || '-'), nid = zywaObok(id, w.type, { ...zywaStOkna(w, p), razem: undefined }); if (!nid) return null;
-  zywaWidok(widok(nid), { ...(zywaWidok(widok(id)) || {}), ...(kamera ? { kamera: true, kat: undefined } : {}) }); if (kamera) L.wins[nid].title = winTitle(id).replace(/ · .*$/, '') + ' · ' + t('kamera'); // the camera has an angle of its own: from where he drives he sees already
+  zywaWidok(widok(nid), { ...(zywaWidok(widok(id)) || {}), ...(kamera ? { kamera: true, kat: undefined } : {}), ...(o.widok || {}) }); if (kamera || o.nazwa) L.wins[nid].title = winTitle(id).replace(/ · .*$/, '') + ' · ' + (o.nazwa || t('kamera')); // the camera has an angle of its own: from where he drives he sees already
   zywaDwaObok(id, nid, 0.485); focusWin(kamera ? id : nid);
   if (kamera) zywaWiaz(id, nid, t('Obok stoi druga kamera na to samo auto: ciągnij, żeby ją obrócić. Klawisze prowadzą auto z obu okien.'), null);
   return nid;

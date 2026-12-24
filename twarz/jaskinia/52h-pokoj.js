@@ -164,11 +164,12 @@ function zywaInneOkna(id, p) {
 }
 /* One more window of the same tool on the same work, with a look of its own (Jozz, 16 Oct: „jedna gra w wielu oknach, ale każde okno inna
    kamera/perspektywa”). A game that knows a camera (hello, umie: ['kamera']) stands there as one: it has no car of its own on the ground, films the
-   one from the window beside, and his keys lead that car from both */
-function zywaDrugie(id, kamera = false) {
+   one from the window beside, and his keys lead that car from both. A tool may ask for it itself, right after his click in it (p.drugieOkno): the same scene
+   through the eyes of the one he clicked, or a car on the stand beside the car on the road (24 Dec) */
+function zywaDrugie(id, kamera = false, o = {}) {
   const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p) return null; if (phone) return zywaObok(id, w.type, zywaStOkna(w, p)); // one window at a time there: the second one waits in the bar
   const widok = okno => okno + ':' + ((e.gosc || {}).id || '-'), nid = zywaObok(id, w.type, { ...zywaStOkna(w, p), razem: undefined }); if (!nid) return null;
-  zywaWidok(widok(nid), { ...(zywaWidok(widok(id)) || {}), ...(kamera ? { kamera: true, kat: undefined } : {}) }); if (kamera) L.wins[nid].title = winTitle(id).replace(/ · .*$/, '') + ' · ' + t('kamera'); // the camera has an angle of its own: from where he drives he sees already
+  zywaWidok(widok(nid), { ...(zywaWidok(widok(id)) || {}), ...(kamera ? { kamera: true, kat: undefined } : {}), ...(o.widok || {}) }); if (kamera || o.nazwa) L.wins[nid].title = winTitle(id).replace(/ · .*$/, '') + ' · ' + (o.nazwa || t('kamera')); // the camera has an angle of its own: from where he drives he sees already
   zywaDwaObok(id, nid, 0.485); focusWin(kamera ? id : nid);
   if (kamera) zywaWiaz(id, nid, t('Obok stoi druga kamera na to samo auto: ciągnij, żeby ją obrócić. Klawisze prowadzą auto z obu okien.'), null);
   return nid;

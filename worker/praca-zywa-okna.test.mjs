@@ -174,7 +174,7 @@ test('ZO17. duża praca: jeden ruch kopiuje tylko to, czego dotknął, a structu
 
 test('ZO18. literówka w polu jk.praca mówi, czego nie zna i co zna, a narzędzie działa dalej', async () => {
   const J = jaskinia(), a = J.okno('a', "window.p = await jk.praca({ nazwa: 'L', poczatki: { moc: 1 }, opisy: {}, poczatek: { n: 2 } });"); await a.gotowe; await J.spokoj();
-  assert.deepEqual([stan(a), a.bledy], [{ n: 2 }, ['jk.praca: nie znam pól: poczatki, opisy; znam: nazwa, poczatek, opis, format, czyta, widok, ktora']]);
+  assert.deepEqual([stan(a), a.bledy], [{ n: 2 }, ['jk.praca: nie znam pól: poczatki, opisy; znam: nazwa, poczatek, opis, format, czyta, widok, ktora, umie, programy']]);
 });
 
 // „Pod ręką” naprawdę, na tyle strony, ile jej trzeba, żeby narysowała części

@@ -416,7 +416,7 @@ function oknoWejdz(e, n, d) {
   // the new version's tools and note subscription, staged while it waited hidden, come in with it; the old one's go
   e.okno.narzedzia = n.narzedzia || null; e.okno.narzKlucz = n.narzKlucz || ''; e.okno.notatka = 'notatka' in n ? n.notatka : null; if (oknoZazn && oknoZazn.e === e) oknoZazn = null; updateHead(e.id);
   guestHosts.delete(e);
-  e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [] }; e.helloT = Date.now();
+  e.hello = liveHello(d); e.helloT = Date.now();
   const st = L.wins[e.id]?.st; if (st) st.url = n.url;
   if (e.okno.klawiszePo) { e.okno.klawiszePo = false; focusGame(e.id); } // he asked for it in the middle of a game: the keys go back to it
   e.okno.ostatniaPodmiana = Math.round(performance.now() - n.t0);

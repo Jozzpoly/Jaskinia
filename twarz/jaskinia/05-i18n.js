@@ -1619,6 +1619,7 @@ const EN = {
   'Ponów: {0}': 'Redo: {0}',
   'Cofnij: {0}': 'Undo: {0}',
   'Praca: {0}': 'Work: {0}',
+  'drugie okno otwiera tylko kliknięcie w tym oknie': 'a second window opens only after a click in this one',
   'Drugie okno na tę samą pracę': 'A second window on this work',
   'zmiana w jednym jest od razu w drugim': 'a change in one is at once in the other',
   'Nowa praca w tym oknie': 'A new work in this window',

@@ -6,6 +6,7 @@ import { readFileSync, readdirSync, existsSync, writeFileSync, mkdtempSync, rmSy
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import vm from 'node:vm';
 import { BIBLIOTEKI, PLIKI_BIBLIOTEK, DODATKI_THREE, mapaBibliotek } from './biblioteki.mjs';
 import { zKlockami } from './klocki-goscia.mjs';
 import { cspGoscia, obsluzSrodowisko } from './srodowisko-http.mjs';
@@ -57,4 +58,13 @@ test('BI6. przykład świata z umowy jest cały w umowie, składa się i woła t
   const T = await import(P(BIBLIOTEKI.three)), b = await (await import(P(BIBLIOTEKI.box3d))).default();
   for (const [, x] of skrypt.matchAll(/\bTHREE\.([A-Za-z0-9]+)/g)) assert.ok(x in T, 'THREE.' + x); for (const [, x] of skrypt.matchAll(/\bb\.(b3[A-Za-z0-9_]+)/g)) assert.ok(x in b, x);
   assert.ok(skrypt.includes('jk.praca(') && !/localStorage|fetch\(|https?:/.test(skrypt));
+});
+test('BI7. narzędzie otwiera drugie okno na swoją scenę tylko zaraz po kliknięciu w nim samym, tylko na swoją pracę i z własnym spojrzeniem; nowa wersja mówi o sobie tyle co stara', async () => {
+  const zrodlo = (n) => readFileSync(new URL('../twarz/jaskinia/' + n, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), f = zrodlo('52f-zywa-praca.js'), i = f.indexOf('async function zywaWiadomosc'), kod = f.slice(i, f.indexOf('\n}\n', i) + 3), hello = /const liveHello = [^\n]+/.exec(zrodlo('52-przyrzady.js'))[0];
+  const otwarte = [], odp = [], e = { id: 'a', zywa: 'k' }, S = { zywaSerce: async () => {}, LIVE: new Map([['a', e], ['b', { id: 'b', zywa: 'inna' }]]), ZYWE: new Map([['k', { klucz: 'k' }]]), t: (x) => x, lstr: (x, n) => String(x ?? '').slice(0, n), arr: (x) => (Array.isArray(x) ? x : []), liveTalk: (o, m) => odp.push(m), rekaWOknie: () => S.reka, reka: true, JSON, String, Number, Array, zywaGrupa: (x) => Object.prototype.toString.call(x) === '[object Object]', zywaNaCo: () => null, zywaDrugie: (id, kam, o) => { otwarte.push(JSON.parse(JSON.stringify([id, kam, o]))); return 'nowe'; } };
+  vm.createContext(S); vm.runInContext(kod + '\n' + hello + '\n;globalThis.f = { zywaWiadomosc, liveHello };', S); const pytaj = async (o, d) => { odp.length = 0; await S.f.zywaWiadomosc(o, { co: 'drugie', klucz: 'k', id: 1, ...d }); return odp[0]; };
+  assert.equal((await pytaj(e, { widok: { kat: 90 }, nazwa: 'Z boku' + 'x'.repeat(90) })).ok, true); assert.deepEqual(otwarte[0].slice(0, 2), ['a', false]); assert.deepEqual([otwarte[0][2].widok, otwarte[0][2].nazwa.length], [{ kat: 90 }, 40]);
+  for (const widok of [{ x: 'y'.repeat(5000) }, 'nie', [1], null]) await pytaj(e, { widok }); assert.ok(otwarte.slice(1).every((x) => x[2].widok === null), 'zły albo olbrzymi widok po prostu nie idzie'); const ile = otwarte.length;
+  S.reka = false; assert.equal((await pytaj(e, {})).ok, false); S.reka = true; assert.equal((await pytaj(S.LIVE.get('b'), {})).ok, false, 'cudza praca'); assert.equal(otwarte.length, ile);
+  assert.deepEqual(JSON.parse(JSON.stringify(S.f.liveHello({ name: 'Auto', version: 7, umie: ['play', 5, 'stop'], programy: ['wejscie/1', 'x'.repeat(80)], wants: 'nie' }))), { name: 'Auto', version: '7', wants: [], umie: ['play', 'stop'], programy: ['wejscie/1'] }); assert.ok(zrodlo('52d-okno-rzecz.js').includes('e.hello = liveHello(d);'));
 });

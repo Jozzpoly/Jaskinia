@@ -35,6 +35,7 @@ function smallData(v) {
    The browser remembers a hand for 5 s and does not say when it came. So once his hand is seen in another window (dotyk), the
    tool he left has to be touched again; what stays is a tool that lies about being touched in those few seconds. */
 function zPosredniej(e) { try { const u = new URL(e.frame.src); return u.origin === location.origin && /^\/gosc(-okno)?\//.test(u.pathname); } catch { return false; } }
+const liveHello = d => { const l = (x, n) => arr(x).filter(y => typeof y === 'string' && y.length < 50).slice(0, n); return { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: l(d.wants, 8), umie: l(d.umie, 12), programy: l(d.programy, 8) }; }; // what a tool says of itself: the same when it starts and when a new version takes its place (52d)
 function rekaWOknie(e) { return !!(e && e.frame && zPosredniej(e)) && !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 2000; } // 2 s: the way from the word to the answer
 /* Which window he is in, no more. A game with its own address says it itself, so its word counts only while the mouse stands over its frame or the frame
    holds the keys: otherwise it could press keys in the windows bound with it. In his name (a write, a note, a link) it still never acts. */
@@ -160,7 +161,7 @@ addEventListener('message', ev => {
   if (d.type === 'hello') {
     const was = e.hello;
     e.helloT = now;
-    e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [], umie: Array.isArray(d.umie) ? d.umie.filter(x => typeof x === 'string').slice(0, 12) : [], programy: Array.isArray(d.programy) ? d.programy.filter(x => typeof x === 'string' && x.length < 50).slice(0, 8) : [] };
+    e.hello = liveHello(d);
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
     updateHead(e.id);
   } else if (d.type === 'state') {
