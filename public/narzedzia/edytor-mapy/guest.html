@@ -144,7 +144,7 @@ let mapa = [], nazwa = 'Wyspa', wybrany = 't', narz = 'pedzel', rozm = 1, rozmT 
 let kx = 0, ky = 0, ka = 16; // kamera: gdzie leży róg świata i ile pikseli ma połowa kafla
 const cel = { x: 0, y: 0, a: 16 };
 const pole = $('pole'), plotno = $('swiat'), C = plotno.getContext('2d');
-const warstwa = document.createElement('canvas'), S = warstwa.getContext('2d'); // świat bez ruchu; na plotno idzie razem z falami i podglądem
+const warstwa = document.createElement('canvas'), S = warstwa.getContext('2d'); // świat bez ruchu, z marginesem wokół okna; na plotno idzie razem z falami i podglądem
 let W = 1, H = 1, dpr = 1, brudne = true, zywe = true, schowane = false, ruch = true, ustawiony = false, tlo = '#0b0e1a';
 let samo = true; // widok pilnuje się sam (cała mapa w wolnym miejscu), dopóki ręka nie ustawi go kółkiem, przesunięciem albo palcami
 const los = (i, s = 0) => { let h = Math.imul(i + 1, 374761393) + Math.imul(s + 11, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
@@ -283,12 +283,13 @@ function policz() {
   for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) { const k = mapa[idx(u, v)], e = k.at(-1), j = v * N + u; pelna[j] = k.length - (e === 'w' || DEKOR[e] ? 1 : 0); lustro[j] = k.length - (DEKOR[e] ? 1 : 0); cienW[j] = pelna[j] + (DEKOR[e] && e !== 'f' ? DEKOR[e] * .8 : 0); }
   for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) { const j = v * N + u; if (lustro[j] === pelna[j]) continue; let d = 4; for (let b = -3; b < 4; b++) for (let a = -3; a < 4; a++) { const p = u + a, q = v + b; if (p >= 0 && q >= 0 && p < N && q < N && pelna[q * N + p] >= lustro[j]) d = Math.min(d, Math.hypot(a, b)); } brzeg[j] = d; }
 }
-function swiat(c, t) {
-  fale = []; spady = []; sc(c, '#2b2a4d', [0, 0, 0, N, 0, 0, N, N, 0, 0, N, 0]); sc(c, '#4b4570', [0, N, 0, N, N, 0, N, N, -.55, 0, N, -.55]); sc(c, '#38335c', [N, N, 0, N, 0, 0, N, 0, -.55, N, N, -.55]);
+let wycinek = null; // [lewo, góra, prawo, dół]: rysuje się tylko to, co tu sięga; null: całe okno
+function swiat(c, t, dopisz = false) { // dopisz: fale i wodospady kolumn spoza wycinka zostają, jakie były
+  const [gl0, gg, gp, gd] = wycinek || [0, 0, W, H], byloF = fale, byloS = spady, odw = dopisz ? new Uint8Array(N * N) : null; fale = []; spady = []; sc(c, '#2b2a4d', [0, 0, 0, N, 0, 0, N, N, 0, 0, N, 0]); sc(c, '#4b4570', [0, N, 0, N, N, 0, N, N, -.55, 0, N, -.55]); sc(c, '#38335c', [N, N, 0, N, 0, 0, N, 0, -.55, N, N, -.55]);
   wstaje.fill(0); if (spada.size) for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) if (spada.get(idx(u, v)) < 0) wstaje[v * N + u] = 1;
   for (let s = 0; s < 2 * N - 1; s++) for (let u = Math.max(0, s - N + 1); u <= Math.min(N - 1, s); u++) {
     const v = s - u, i = idx(u, v), kol = mapa[i], n = kol.length, j = v * N + u; if (!n) continue;
-    const x = X(u + .5, v + .5); if (x < -ka * 3 || x > W + ka * 3 || Y(u, v, n + 3) > H || Y(u + 1, v + 1, 0) < 0) continue;
+    const x = X(u + .5, v + .5); if (x < gl0 - ka * 3.5 || x > gp + ka * 3.5 || Y(u, v, n + 3) > gd + ka || Y(u + 1, v + 1, 0) < gg - ka * 1.8) continue; if (odw) odw[j] = 1;
     const hl = v + 1 < N ? pelna[j + N] - wstaje[j + N] : 0, hp = u + 1 < N ? pelna[j + 1] - wstaje[j + 1] : 0, sp = spada.get(i);
     for (let z = 0; z < n; z++) {
       const k = kol[z], nad = kol[z + 1]; let zz = z, m = 0;
@@ -306,6 +307,7 @@ function swiat(c, t) {
       }
     }
   }
+  if (odw) { fale = byloF.filter(([u, v]) => !odw[v * N + u]).concat(fale); spady = byloS.filter(([, u, v]) => !odw[v * N + u]).concat(spady); }
 }
 function woda(c, u, v, z, i, j, m, dno) { // barwa wody już wymieszana z dnem, które przez nią widać: płycizna nad piaskiem jaśnieje
   const g = z + .76, d = Math.min(1, Math.max(0, (brzeg[j] - 1) / 2.6)), f = (los(i, 91) - .5) * 9, n = parseInt(dno.slice(1), 16), kr = .72 + .28 * d, b = [[96 - 58 * d - m * 60, n >> 16], [205 - 70 * d - m * 90, n >> 8 & 255], [222 - 12 * d - m * 60, n & 255]].map(([w, q]) => Math.round((w + f) * kr + q * (1 - m) * (1 - kr))).join();
@@ -357,6 +359,28 @@ function duch(c, t) { // podgląd: dokładnie to, co położy się albo zniknie 
     obrys(c, u, v, DEKOR[po.at(-1)] ? z : po.at(-1) === 'w' ? z + .78 : po.length, 'rgba(255,255,255,.9)');
   }
 }
+/* Świat leży na warstwie większej od okna o margines, a przesuwanie i przybliżanie przesuwa gotowy obraz: na mapie 64 na 64 cały świat to ok. 30 ms, więc ręka
+   widziałaby skoki. Zmieniona kolumna rysuje od nowa tylko swoją okolicę, a ostry obraz w nowej skali powstaje, gdy ruch ustanie. Co się zmieniło, mówi porównanie
+   z tym, co ostatnio narysowano, więc nikt nie musi pamiętać, żeby to zgłosić. */
+const MARG = 180, niebo0 = document.createElement('canvas'); let wk = null, narys = [], spadaly = new Set(), znakNieba = '';
+function odswiezWarstwe(t) {
+  const x0 = kx, y0 = ky, a0 = ka, stoi = cel.x === kx && cel.y === ky && cel.a === ka, tenSam = wk && wk.o === obrot && wk.n === N && wk.w === W && wk.h === H && wk.d === dpr && narys.length === mapa.length, s = tenSam ? ka / wk.a : 1;
+  let calosc = !tenSam || s > 2.1 || s < .5 || (stoi && Math.abs(s - 1) > 1e-3); if (!calosc && !wk.cale) { const [a, b, c, d] = gdzieWarstwa(); calosc = a > 0 || b > 0 || a + c < W || b + d < H; }
+  const zm = new Set(spadaly); for (const i of spada.keys()) zm.add(i); if (!calosc) for (let i = 0; i < mapa.length && zm.size < 260; i++) if (mapa[i] !== narys[i]) zm.add(i);
+  const rama = [W + 2 * MARG, H + 2 * MARG], px = w => Math.round(w * dpr) / dpr;
+  if (calosc || zm.size >= 260) {
+    if (warstwa.width !== Math.round(rama[0] * dpr) || warstwa.height !== Math.round(rama[1] * dpr)) { warstwa.width = Math.round(rama[0] * dpr); warstwa.height = Math.round(rama[1] * dpr); }
+    kx = px(kx); ky = px(ky); wk = { x: kx, y: ky, a: ka, o: obrot, n: N, w: W, h: H, d: dpr, cale: X(0, N) > -MARG && X(N, 0) < W + MARG && Y(0, 0, MAX + 2) > -MARG && Y(N, N, -.7) < H + MARG };
+    S.setTransform(1, 0, 0, 1, 0, 0); S.clearRect(0, 0, warstwa.width, warstwa.height); S.setTransform(dpr, 0, 0, dpr, MARG * dpr, MARG * dpr); wycinek = [-MARG, -MARG, W + MARG, H + MARG]; swiat(S, t);
+  } else if (zm.size) {
+    kx = wk.x; ky = wk.y; ka = wk.a; let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+    for (const i of zm) { const x = i % N, y = i / N | 0, m = N - 1, [u, v] = obrot === 0 ? [x, y] : obrot === 1 ? [m - y, x] : obrot === 2 ? [m - x, m - y] : [y, m - x]; a = Math.min(a, X(u - 7, v + 8)); c = Math.max(c, X(u + 8, v - 7)); b = Math.min(b, Y(u - 7, v - 7, MAX + 2)); d = Math.max(d, Y(u + 8, v + 8, -.7)); }
+    a = Math.max(-MARG, Math.floor(a)); b = Math.max(-MARG, Math.floor(b)); c = Math.min(W + MARG, Math.ceil(c)); d = Math.min(H + MARG, Math.ceil(d));
+    if (c > a && d > b) { S.setTransform(dpr, 0, 0, dpr, MARG * dpr, MARG * dpr); S.save(); S.beginPath(); S.rect(a, b, c - a, d - b); S.clip(); S.clearRect(a, b, c - a, d - b); wycinek = [a, b, c, d]; swiat(S, t, true); S.restore(); }
+  }
+  wycinek = null; kx = x0; ky = y0; ka = a0; narys = mapa.slice(); spadaly = new Set(spada.keys());
+}
+const gdzieWarstwa = () => { const s = ka / wk.a, p = w => (s === 1 ? Math.round(w * dpr) / dpr : w); return [p(kx - (MARG + wk.x) * s), p(ky - (MARG + wk.y) * s), (W + 2 * MARG) * s, (H + 2 * MARG) * s]; };
 let ostatnia = 0, poprzednia = 0;
 function klatka(ms) { requestAnimationFrame(klatka); if (!schowane && ustawiony) rysuj(ms / 1000); }
 function rysuj(t) {
@@ -365,9 +389,9 @@ function rysuj(t) {
   if (d > .3) { kx += (cel.x - kx) * .28; ky += (cel.y - ky) * .28; ka += (cel.a - ka) * .28; brudne = true; } else if (d) { kx = cel.x; ky = cel.y; ka = cel.a; brudne = true; }
   for (const [i, s] of spada) if (t - Math.abs(s) > .17) { spada.delete(i); brudne = true; }
   if (spada.size) brudne = true; if (okruchy.length) zywe = true;
-  if (brudne) { S.setTransform(dpr, 0, 0, dpr, 0, 0); niebo(S, W, H); swiat(S, t); brudne = false; zywe = true; }
+  if (brudne) { const z = [W, H, dpr, tlo].join(); if (z !== znakNieba) { znakNieba = z; niebo0.width = W * dpr; niebo0.height = H * dpr; const q = niebo0.getContext('2d'); q.setTransform(dpr, 0, 0, dpr, 0, 0); niebo(q, W, H); } odswiezWarstwe(t); brudne = false; zywe = true; }
   if (!zywe && !(ruch && t - ostatnia > .045)) return; ostatnia = t; zywe = false;
-  C.setTransform(1, 0, 0, 1, 0, 0); C.drawImage(warstwa, 0, 0); C.setTransform(dpr, 0, 0, dpr, 0, 0); if (ruch) ruchWody(C, t);
+  C.setTransform(1, 0, 0, 1, 0, 0); C.drawImage(niebo0, 0, 0); C.setTransform(dpr, 0, 0, dpr, 0, 0); C.drawImage(warstwa, ...gdzieWarstwa()); if (ruch) ruchWody(C, t);
   okruchy = okruchy.filter(o => t - o.t < .45); for (const o of okruchy) { const q = Math.max(0, t - o.t), z = o.z + 1.6 * q - 5 * q * q; C.globalAlpha = 1 - q / .45; pudlo(C, o.b, o.u + o.a * q, o.v + o.d * q, .09, z, z + .18); } C.globalAlpha = 1;
   duch(C, t); if (inni.length) ludzie(C); if (gest) naBiezaco();
 }
@@ -681,8 +705,8 @@ addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) wczytaj(await f.text()); });
 addEventListener('paste', e => { if (pisze(e)) return; const s = e.clipboardData.getData('text'); if (s.includes('mapa-klockow/')) wczytaj(s); });
 function obrazek(szer = 960) { // cała wyspa od brzegu do brzegu, niezależnie od tego, na co patrzy okno
-  const stare = [kx, ky, ka, W, H], c = document.createElement('canvas'), [g, d] = obrys(), od = Math.min(...g), po = Math.max(...d); ka = szer / (2 * N + 3); W = szer; H = Math.round((po - od + 2.6) * ka); kx = W / 2; ky = (1.3 - od) * ka; c.width = W; c.height = H;
-  const q = c.getContext('2d'); niebo(q, W, H); swiat(q, 1e9); ruchWody(q, 2); [kx, ky, ka, W, H] = stare; brudne = true; return new Promise(r => c.toBlob(r, 'image/png')); // 1e9: wszystko już dawno stoi na swoim miejscu
+  const okno = [fale, spady], stare = [kx, ky, ka, W, H], c = document.createElement('canvas'), [g, d] = obrys(), od = Math.min(...g), po = Math.max(...d); ka = szer / (2 * N + 3); W = szer; H = Math.round((po - od + 2.6) * ka); kx = W / 2; ky = (1.3 - od) * ka; c.width = W; c.height = H;
+  const q = c.getContext('2d'); niebo(q, W, H); swiat(q, 1e9); ruchWody(q, 2); [kx, ky, ka, W, H] = stare; [fale, spady] = okno; brudne = true; return new Promise(r => c.toBlob(r, 'image/png')); // 1e9: wszystko już dawno stoi na swoim miejscu
 }
 window.jkPortret = obrazek; // Jaskinia prosi o ten obraz, gdy robi z mapy kartę pracy
 const plikNazwa = k => (nazwa.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'mapa') + '.' + k;
@@ -743,7 +767,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && zeg
 if (matchMedia('(prefers-reduced-motion:reduce)').matches) ruch = false;
 naBok(28); mapa = wyspa(START); wejdzNaScene().catch(e => { P = null; mow('Ta mapa została tylko w tym oknie: ' + (e && e.message || e)); }); policz(); ubierz(); wybierz('t'); narzedzie('pedzel'); pedzel(1); guziki(); gotowe = true;
 new ResizeObserver(() => {
-  const r = pole.getBoundingClientRect(), w = W, h = H; W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(2, devicePixelRatio || 1); plotno.width = warstwa.width = W * dpr; plotno.height = warstwa.height = H * dpr;
+  const r = pole.getBoundingClientRect(), w = W, h = H; W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(2, devicePixelRatio || 1); plotno.width = W * dpr; plotno.height = H * dpr;
   if (samo) { ustawiony = true; cala(true); } else { const a = (W - w) / 2, b = (H - h) / 2; kx += a; cel.x += a; ky += b; cel.y += b; } // widok ustawiony ręką zostaje: środek i przybliżenie te same
   brudne = true; if (!schowane) rysuj(performance.now() / 1000); // od razu, bo zmiana rozmiaru czyści płótno i przy ciąganiu okna mapa by mrugała
 }).observe(pole);
