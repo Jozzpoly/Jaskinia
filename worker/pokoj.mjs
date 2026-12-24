@@ -11,7 +11,7 @@
 //
 // Wiadomości (JSON). Od przeglądarki: wejdz {k}, zasiew {zapis, wersja}, ruch {co, n, w, …}, silnik {oddaje?}, opis {kod, opis}, gdzie {…},
 // punkt {n}. Do niej: jestes {w, zapis, ost, trwale, ja, pisze, obecni, opis, punkt, swiezy?}, ruch {w, co, …, k, n, trwale}, nie {n, powod?,
-// spor?}, obecni {lista}, silnik {tak}, punkt {wersja, w, n?}, gdzie {k, …}, odlozona {}.
+// spor?}, obecni {lista, pokaz?}, silnik {tak}, punkt {wersja, w, n?}, gdzie {k, …}, odlozona {}.
 import { pokoj, GRANICE } from '../public/praca-wspolna.mjs';
 import { roznica, znajdz, rowne, polecenieZ } from '../public/praca-zywa.mjs';
 import { NAJWIEKSZY_PLIK } from './pliki.mjs';
@@ -24,7 +24,7 @@ export const tenSamFormat = (a, b) => (a.format || b.format ? a.format === b.for
 export const nazwaDomu = (env) => (env && typeof env.MIEJSCE_NAZWA === 'string' && /^[a-z0-9-]{1,40}$/.test(env.MIEJSCE_NAZWA) ? env.MIEJSCE_NAZWA : 'dom');
 export const idPokoju = (nazwa) => { const m = /^praca:([0-9a-z]{26})$/.exec(typeof nazwa === 'string' ? nazwa : ''); return m ? m[1] : null; };
 
-const GNIAZD = 96, GOSCI = 40, NIEMY = 10000, PRAWA_CO = 20000, RAMKA = 900000, KAWALEK = 700000, NAJWIEKSZA = 4000000, STAN_W_DOMU = 65536;
+const GNIAZD = 96, GOSCI = 40, NIEMY = 10000, MILCZY = 70000, PRAWA_CO = 20000, RAMKA = 900000, KAWALEK = 700000, NAJWIEKSZA = 4000000, STAN_W_DOMU = 65536;
 const CISZA = 1500, NAJDLUZEJ = 5000, CISZA_MASZYNY = 15000, PUNKT_CISZA = 20000, PUNKT_CISZA_DUZEJ = 120000, DUZA_SCENA = 262144, PUNKT_CO = 300000;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const obiekt = (x) => Object.prototype.toString.call(x) === '[object Object]', bajtow = (x) => new TextEncoder().encode(JSON.stringify(x)).length;
@@ -130,8 +130,8 @@ export function kluczeLatki(stan, latka) {
 
 export class PokojPracy {
   // sql: baza obiektu; gniazda(): połączenia; dom(sciezka, {kto, cialo}): odpowiedź domu; budzik(ms): obudź obiekt o tej porze
-  constructor({ id, sql, naraz = (f) => f(), gniazda, przyjmijGniazdo = null, dom, budzik = async () => {}, wlasciciel = 'jozz', teraz = () => Date.now(), czekaj = (f, ms) => setTimeout(f, ms), zdejmij = (t) => clearTimeout(t), wTle = () => {} }) {
-    Object.assign(this, { id, sql, naraz, gniazda, przyjmijGniazdo, dom, budzik, wlasciciel, teraz, czekaj, zdejmij, wTle });
+  constructor({ id, sql, naraz = (f) => f(), gniazda, przyjmijGniazdo = null, ping = null, dom, budzik = async () => {}, wlasciciel = 'jozz', teraz = () => Date.now(), czekaj = (f, ms) => setTimeout(f, ms), zdejmij = (t) => clearTimeout(t), wTle = () => {} }) {
+    Object.assign(this, { id, sql, naraz, gniazda, przyjmijGniazdo, ping, dom, budzik, wlasciciel, teraz, czekaj, zdejmij, wTle });
     this.p = null; this.byl = null; this.start = null; this.zegar = null; this.brudnyOd = 0; this.trwale = 0; this.silniki = new Map(); this.budzikO = 0; this.robiPunkt = null; this.nieWyszlo = 0; this.prawaT = 0; this.przybylo = 0; this.duza = false; this.tempo = new WeakMap(); this.swieze = new WeakMap(); this.zalegli = new Set(); this.pyta = null;
   }
 
@@ -229,6 +229,17 @@ export class PokojPracy {
   _stan(ws) { try { return ws.deserializeAttachment() || {}; } catch { return {}; } }
   _mow(ws, o) { try { ws.send(JSON.stringify(o)); } catch { /* druga strona już wyszła */ } }
   _weszli() { return this.gniazda().map((ws) => [ws, this._stan(ws)]).filter(([, s]) => s.k); }
+  // Kto zniknął bez pożegnania (zamknięta klapa, zerwana sieć), nie zamyka gniazda, a stojący i tak nic nie mówią. Okno pinguje co 20 s i dostaje
+  // odpowiedź bez budzenia pokoju, więc pokój, gdy i tak coś się w nim dzieje, patrzy, kto dawno nie pytał. Zegara do tego nie ma: budziłby pokój.
+  // 70 s, bo schowana karta bywa budzona raz na minutę; kto był tylko uśpiony, wchodzi sam jeszcze raz. bez: ten, kto właśnie coś przysłał
+  _bezMilczacych(bez = null) {
+    if (!this.ping) return; const t = this.teraz(); let poszli = false;
+    for (const ws of this.gniazda()) {
+      if (ws === bez) continue; const s = this._stan(ws); if (!s.k || t - Math.max(+this.ping(ws) || 0, this.tempo.get(ws)?.t || 0, s.od || 0) <= MILCZY) continue;
+      try { ws.serializeAttachment({ ...s, k: null }); ws.close(4002, 'milczy'); } catch { /* już zamknięte */ } this._bezZegara(s.k); poszli = true;
+    }
+    if (poszli) this._rozeslij({ t: 'obecni', lista: this._obecni() });
+  }
   // Komu dom dawno nie potwierdził, że wolno mu patrzeć, ten czeka na potwierdzenie i dostaje potem całość: praca zamknięta w międzyczasie nie wycieka
   _doWszystkich(f) {
     const teraz = this.teraz(); for (const [ws, s] of this._weszli()) { if (!s.wl && teraz - (this.swieze.get(ws) || 0) > PRAWA_CO + 5000) { this.zalegli.add(ws); continue; } const t = f(ws, s); if (t) { try { ws.send(t); } catch { /* zamknięte */ } } }
@@ -267,7 +278,7 @@ export class PokojPracy {
   async otworz(request, { kto, imie, pisze, wlasciciel, wersja, pos }) {
     if (typeof WebSocketPair !== 'function' || !this.przyjmijGniazdo) return json({ ok: false, blad: 'to środowisko nie umie połączeń na żywo' }, 501);
     // goście mają własną pulę, a połączenie, które się nie przywitało, zwalnia miejsce: nikt nie zamknie właścicielowi drzwi samym staniem w nich
-    const t = this.teraz(); let gosci = 0; for (const ws of this.gniazda()) { const s = this._stan(ws); if (!s.k && t - (s.od || 0) > NIEMY) { try { ws.close(4002, 'nie przywitało się'); } catch { /* już zamknięte */ } } else if (!s.kto) gosci++; }
+    this._bezMilczacych(); const t = this.teraz(); let gosci = 0; for (const ws of this.gniazda()) { const s = this._stan(ws); if (!s.k && t - (s.od || 0) > NIEMY) { try { ws.close(4002, 'nie przywitało się'); } catch { /* już zamknięte */ } } else if (!s.kto) gosci++; }
     if (kto ? this.gniazda().length >= GNIAZD : gosci >= GOSCI) return json({ ok: false, blad: kto ? `w tym pokoju jest już ${GNIAZD} połączeń` : `tę pracę ogląda teraz ${GOSCI} gości; spróbuj za chwilę` }, 503);
     await this._zgodny(wersja); const para = new WebSocketPair(); this.przyjmijGniazdo(para[1]); this.swieze.set(para[1], this.teraz()); // dom sprawdził go przed chwilą
     para[1].serializeAttachment({ kto: kto || null, imie: imie || null, pisze: !!pisze, wl: !!wlasciciel, od: t, ...(pos ? { pos } : {}) });
@@ -277,7 +288,7 @@ export class PokojPracy {
   async wiadomosc(ws, t) {
     if (typeof t !== 'string' || t.length > RAMKA) { this._mow(ws, { t: 'nie', powod: 'za duża wiadomość' }); return; }
     let d; try { d = JSON.parse(t); } catch { return; } if (!obiekt(d)) return;
-    await this.gotowy(); const s = this._stan(ws), kto = this._kto(s), teraz = this.teraz();
+    await this.gotowy(); this._bezMilczacych(ws); const s = this._stan(ws), kto = this._kto(s), teraz = this.teraz();
     // Nikt nie zagłuszy pozostałych. Gdzie kto stoi, jest ulotne, więc nadmiar po prostu przepada; ruch nie przepada nigdy: kto wysyła ich za dużo, wraca
     // nowym połączeniem i przynosi je jeszcze raz
     const q = this.tempo.get(ws) || { t: teraz, n: 0, g: 0 }; if (teraz - q.t > 1000) { q.t = teraz; q.n = 0; q.g = 0; } this.tempo.set(ws, q);
@@ -341,7 +352,7 @@ export class PokojPracy {
     const tajne = typeof d.tajne === 'string' ? d.tajne.slice(0, 40) : ''; if (this._weszli().some(([w2, s2]) => w2 !== ws && s2.k === d.k && (s2.tajne || '') !== tajne)) { try { ws.close(4001, 'to imię okna jest zajęte'); } catch { /* już zamknięte */ } return; }
     const dawne = (Array.isArray(d.dawne) ? d.dawne : []).filter((x) => typeof x === 'string' && x.length < 25).slice(0, 8);
     for (const [w2, s2] of this._weszli()) if (w2 !== ws && s2.k === d.k) { try { w2.serializeAttachment({ ...s2, k: null }); w2.close(4000, 'weszło drugi raz'); } catch { /* już go nie ma */ } }
-    const n = { ...s, k: d.k, tajne, ...(dawne.length ? { dawne } : {}) }; ws.serializeAttachment(n); this._mow(ws, this._calosc(n)); this._rozeslij({ t: 'obecni', lista: this._obecni() }, ws);
+    const n = { ...s, k: d.k, tajne, ...(dawne.length ? { dawne } : {}) }; ws.serializeAttachment(n); this._mow(ws, this._calosc(n)); this._rozeslij({ t: 'obecni', lista: this._obecni(), pokaz: true }, ws);
   }
   // Kroki zrobione, zanim powstał pokój, wchodzą razem z pracą, ale tylko do pokoju, w którym nikt jeszcze nic nie zrobił, i tylko od tego, kto
   // zna tę samą wersję, z której pokój powstał. Wolno to tylko właścicielowi: kroki niosą podpisy, a agent mógłby dopisać cudze
@@ -357,7 +368,7 @@ export class PokojPracy {
   }
   async wyszedl(ws) {
     const s = this._stan(ws); try { ws.serializeAttachment({ ...s, k: null }); } catch { /* zamknięte */ } try { ws.close(1000, 'do zobaczenia'); } catch { /* druga strona już zamknęła */ }
-    if (!s.k) return; await this.gotowy(); this._bezZegara(s.k);
+    if (!s.k) return; await this.gotowy(); this._bezMilczacych(ws); this._bezZegara(s.k);
     this._rozeslij({ t: 'obecni', lista: this._obecni() }); if (!this._weszli().length) { if (this.brudnyOd) this.sprobujZapisac(); await this.punkt().catch(() => {}); }
   }
 
@@ -365,7 +376,7 @@ export class PokojPracy {
   _ciszaPunktu() { return (this.m.stanRozmiar || 0) > DUZA_SCENA ? PUNKT_CISZA_DUZEJ : PUNKT_CISZA; }
   _nastawPunkt(za = null) { const ile = za ?? this._ciszaPunktu(); const kiedy = this.teraz() + ile; if (this.budzikO > this.teraz() && this.budzikO <= kiedy) return; this.budzikO = kiedy; this.wTle(Promise.resolve(this.budzik(kiedy)).catch(() => { this.budzikO = 0; })); }
   async obudzony() {
-    await this.gotowy(); this.budzikO = 0; if (this.brudnyOd) this.sprobujZapisac(); if (this.m.reka <= this.m.punkt.w) return;
+    await this.gotowy(); this._bezMilczacych(); this.budzikO = 0; if (this.brudnyOd) this.sprobujZapisac(); if (this.m.reka <= this.m.punkt.w) return;
     const t = this.teraz(), cel = this._ciszaPunktu(), cisza = t - (this.m.rekaT || 0) >= cel - 500, dawno = t - (this.m.punktT || 0) >= PUNKT_CO;
     if (!cisza && !dawno) { this._nastawPunkt(); return; }
     const o = await this.punkt();
@@ -450,7 +461,7 @@ export class PokojPracy {
 
   // --- agent bez okna ---
   async http(request, { sciezka, kto, pisze, wlasciciel, origin, wersja }) {
-    await this._zgodny(wersja); const link = origin + '/rzecz/' + this.id;
+    await this._zgodny(wersja); this._bezMilczacych(); const link = origin + '/rzecz/' + this.id;
     if (request.method === 'GET') {
       const a = czescZ(sciezka), z = a.length ? gdzieJest(this.p.stan, a) : null;
       const wspolne = { ok: true, warunki: true, trwale: this.trwale, praca: this.id, nazwa: this.m.nazwa, w: this.p.w, wersja_w_domu: this.m.punkt.wersja, ...(this.m.punktBlad && this.m.reka > this.m.punkt.w ? { punkt_blad: this.m.punktBlad } : {}), obecni: this._obecni().map(({ kto: x, imie, pisze: q }) => ({ kto: x, imie, pisze: q })), link: link + (a.length ? '/' + a.map((k) => (typeof k === 'string' && k[0] === '#' ? ':' + encodeURIComponent(k.slice(1)) : encodeURIComponent(k))).join('/') : '') };
@@ -511,8 +522,8 @@ export class PokojPracy {
       const zap = !q.kto && this._wazne(s), pisze = !!q.pisze || (zap && !this.m.odlozona); if (pisze === !!s.pisze && !!q.wlasciciel === !!s.wl && (q.kto || null) === (s.kto || null)) continue;
       const n = { ...s, kto: q.kto || null, pisze, wl: !!q.wlasciciel, ...(q.kto ? {} : { imie: zap ? s.imie : null, pos: null }) }; inaczej = true; ws.serializeAttachment(n); if (!n.pisze) this._bezZegara(n.k); if (n.k) this._mow(ws, this._calosc(n));
     }
-    for (const ws of [...this.zalegli]) { this.zalegli.delete(ws); const s = this._stan(ws); if (s.k && this.swieze.get(ws) === kiedy) { this._mow(ws, this._calosc(s)); if (this.m.odlozona) this._mow(ws, { t: 'odlozona' }); } } // czekali na potwierdzenie: dostają wszystko, co ich ominęło
-    if (inaczej) this._rozeslij({ t: 'obecni', lista: this._obecni() }); return true;
+    let wrocili = false; for (const ws of [...this.zalegli]) { this.zalegli.delete(ws); const s = this._stan(ws); if (s.k && this.swieze.get(ws) === kiedy) { wrocili = true; this._mow(ws, this._calosc(s)); if (this.m.odlozona) this._mow(ws, { t: 'odlozona' }); } } // czekali na potwierdzenie: dostają wszystko, co ich ominęło
+    if (inaczej || wrocili) this._rozeslij({ t: 'obecni', lista: this._obecni(), ...(wrocili ? { pokaz: true } : {}) }); return true; // komu słowa o miejscach przepadły, gdy czekał, temu inni mówią je jeszcze raz
   }
   // dom mówi, że prawa mogły się zmienić: dawne potwierdzenia nic już nie znaczą, a kto nie jest właścicielem, czeka na nowe, choćby dom miał odpowiedzieć dopiero za chwilę
   async prawaInne() { this.swieze = new WeakMap(); for (const [ws, s] of this._weszli()) if (!s.wl) this.zalegli.add(ws); this._dopytaj(); await this.pyta; }
@@ -520,7 +531,7 @@ export class PokojPracy {
 
   // dom mówi: rzecz tej pracy się zmieniła albo ktoś położył obok jej kopię
   async slyszy({ id, wersja, z, odlozone }) {
-    await this.gotowy(); if (this.robiPunkt) await this.robiPunkt; // to może być echo naszego własnego zapisu, na który odpowiedź jeszcze idzie
+    await this.gotowy(); this._bezMilczacych(); if (this.robiPunkt) await this.robiPunkt; // to może być echo naszego własnego zapisu, na który odpowiedź jeszcze idzie
     if (id === this.id) { if (wersja <= this.m.punkt.wersja && !odlozone === !this.m.odlozona) return json({ ok: true, znane: true }); this.swieze = new WeakMap(); const ok = await this._zDomu(); await this.prawaInne(); return json({ ok }); } // rzecz mogła też zmienić obszar
     return json({ ok: z === this.id ? await this._zKopii(id, wersja) : false });
   }

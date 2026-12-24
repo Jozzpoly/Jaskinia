@@ -123,7 +123,7 @@ async function zywaWezPamiec(p) {
 function zywaZPokojuWyjdz(p) { if (!p.l) return; p.pamiec = p.u.czeka ? { id: p.pokojId, stad: true, ...p.u.pamiec() } : null; p.l.zamknij(); p.l = null; p.d = ZS.dokument(p.u.zapis()); p.u = null; p.miejsca = null; p.znak = p.d.znak(); }
 /* the work leaves its room when no window of this page holds it any more; what it has not sent yet waits in this browser */
 function zywaPokojePorzadek() { for (const p of ZYWE.values()) if (p.l && !zywaKto(p).length && !p.odchodzi) p.odchodzi = setTimeout(() => { p.odchodzi = 0; if (p.l && !zywaKto(p).length) { zywaZapisz(p); zywaZPokojuWyjdz(p); } }, 4000); else if (p.odchodzi && zywaKto(p).length) { clearTimeout(p.odchodzi); p.odchodzi = 0; } else if (!p.l && zywaKto(p).length) zywaDoPokoju(p); }
-setInterval(() => { zywaPokojePorzadek(); for (const p of ZYWE.values()) if (p.miejsca) { const zywi = new Set(p.l ? p.l.obecni.map(x => x.k) : []); for (const o of p.miejsca.keys()) if (!LIVE.has(o) && !zywi.has(o.split(':')[0])) zywaGdzie(p, o, null); } }, 2500);
+setInterval(() => { zywaPokojePorzadek(); for (const p of ZYWE.values()) if (p.miejsca) { const zywi = new Set(p.l ? p.l.obecni.map(x => x.k) : []); for (const o of p.miejsca.keys()) if (!LIVE.has(o) && !zywi.has(o.split(':')[0])) { if (p.l && !o.includes(':') && !p.miejsca.get(o).cien) p.l.gdzie({ o, x: null }); zywaGdzie(p, o, null); } } }, 2500); // zamknięte okno mówi to także przez sieć: stojącego nikt już sam nie przeterminuje
 /* a version in the history of the house now, not in a while: before a word that takes the work along */
 async function zywaPunkt(p) {
   p.l.zaraz(); for (let i = 0; i < 40 && (p.u.czeka || !p.l.gotowe); i++) await new Promise(r => setTimeout(r, 50));

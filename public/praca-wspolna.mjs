@@ -150,6 +150,7 @@ export function lacznik({ gniazdo, k = losowe(), u, zaproszenie = null, zasiew =
     if (kiedy > t) { if (zegar && zegarO <= kiedy) return; zdejmij(zegar); zegarO = kiedy; zegar = czekaj(() => { zegar = null; pchnij(); }, kiedy - t); return; }
     const m = u.doWyslania(); if (!m) return; ostatni = t; if (!mow({ t: 'ruch', ...m })) zerwane();
   }
+  const pokazSie = () => { for (const t of stoja.values()) mow({ ...JSON.parse(t), t: 'gdzie' }); };
   function wejdz() { gotowe = false; wszedlem = teraz(); mow({ t: 'wejdz', k, tajne, dawne: u.dawne, ...(zaproszenie ? { zaproszenie } : {}) }); }
   function slucham(tekst) {
     slychac = teraz(); if (tekst === 'pong') return; let d; try { d = JSON.parse(tekst); } catch { return; }
@@ -157,7 +158,7 @@ export function lacznik({ gniazdo, k = losowe(), u, zaproszenie = null, zasiew =
       if (Number.isFinite(d.czas)) roznica = Math.round(d.czas - (wszedlem + teraz()) / 2); kiedy = { ...(d.kiedy || {}) }; raz = 0; imie = d.zaproszony || null; u.ja = d.ja; u.pisze = !!d.pisze; obecni = d.obecni || [];
       if (d.swiezy && zasiew && !posiany && d.pisze) { posiany = true; const z = zasiew(d); if (z && mow({ t: 'zasiew', zapis: z.zapis, wersja: z.wersja })) return; } // kroki sprzed pokoju idą pierwsze; dom przywita nas jeszcze raz
       const delta = u.odNowa(d.zapis, d.w, d.ost, d.trwale); gotowe = true; zegary.clear();
-      powiedz('wszedl', d); powiedz('stan', delta, { skad: 'wejscie' }); powiedz('obecni', obecni); if (obecni.length > 1) for (const [t] of stoja.values()) mow({ ...JSON.parse(t), t: 'gdzie' }); pchnij(); return;
+      powiedz('wszedl', d); powiedz('stan', delta, { skad: 'wejscie' }); powiedz('obecni', obecni); if (obecni.length > 1) pokazSie(); pchnij(); return;
     }
     if (d.t === 'ruch') {
       if (!gotowe) return; const r = u.zDomu(d); if (r.luka) { wejdz(); return; } const zn = Array.isArray(d.kiedy) && Number.isFinite(d.czas) ? { kiedy: d.kiedy, chwila: d.czas } : {}; for (const q of zn.kiedy || []) kiedy[q] = d.czas;
@@ -165,7 +166,7 @@ export function lacznik({ gniazdo, k = losowe(), u, zaproszenie = null, zasiew =
       pchnij(); return;
     }
     if (d.t === 'nie') { const delta = u.odmowa(d.n); if (/zegar/.test(d.powod || '')) zegary.set(d.rola || '-', { moj: false, pytany: teraz() }); powiedz('stan', delta, { skad: 'odmowa' }); if (d.spor || (d.powod && !/zegar/.test(d.powod))) powiedz('nie', d); pchnij(); return; }
-    if (d.t === 'obecni') { const znani = new Set(obecni.map((x) => x.k)); obecni = d.lista || []; powiedz('obecni', obecni); if (obecni.some((x) => !znani.has(x.k))) for (const [t] of stoja.values()) mow({ ...JSON.parse(t), t: 'gdzie' }); pchnij(); return; } // kto właśnie wszedł, widzi od razu, gdzie stoją pozostali
+    if (d.t === 'obecni') { const znani = new Set(obecni.map((x) => x.k)); obecni = d.lista || []; powiedz('obecni', obecni); if (d.pokaz || obecni.some((x) => !znani.has(x.k))) pokazSie(); pchnij(); return; } // kto właśnie wszedł, widzi od razu, gdzie stoją pozostali; „pokaz” mówi pokój, gdy ktoś wrócił pod tym samym imieniem
     if (d.t === 'silnik') { const r = d.rola || '-', z = zegary.get(r); zegary.set(r, { moj: d.wolny ? null : !!d.tak, pytany: z ? z.pytany : 0 }); powiedz('silnik', !!d.tak, r); return; }
     if (d.t === 'punkt') { if (d.trwale) u.zapisane(d.trwale); powiedz('punkt', d); return; }
     if (d.t === 'odlozona') { powiedz('odlozona'); return; }
@@ -192,10 +193,12 @@ export function lacznik({ gniazdo, k = losowe(), u, zaproszenie = null, zasiew =
     // czy zegar tego świata mam puszczać ja. Pytamy pokój raz, a po odmowie najwyżej co 3 s
     silnik(rola = '-') { if (!gotowe) return true; const z = zegary.get(rola) || { moj: null, pytany: 0 }; if (z.moj === null || (z.moj === false && teraz() - z.pytany > 3000)) { z.pytany = teraz(); if (z.moj === null) z.moj = false; zegary.set(rola, z); mow({ t: 'silnik', rola }); } return z.moj === true; },
     oddajSilnik(rola = '-') { const z = zegary.get(rola); if (z && z.moj && gotowe) mow({ t: 'silnik', oddaje: true, rola }); zegary.delete(rola); },
-    // gdzie kto stoi, idzie tylko wtedy, gdy się zmieniło (i raz na 4 s: kto zamilkł na dłużej, tego gra uznaje za nieobecnego); postać, która stoi, nadawała to samo trzy razy na sekundę
+    // gdzie kto stoi, idzie tylko wtedy, gdy się zmieniło. Kto stoi, milczy: każde słowo budzi pokój, a dwie zostawione karty nie dawały mu zasnąć
+    // całą dobę. Że ktoś dalej tu jest, mówi lista obecnych, a kto dopiero wszedł albo wrócił, dostaje ostatnie słowa jeszcze raz (pokazSie).
+    // Zapamiętane jest także to, co przyszło bez połączenia, żeby po powrocie nie pokazać dawnego miejsca
     gdzie: (x) => {
-      if (!gotowe) return; const o = (x && x.o) || '', t = JSON.stringify(x), b = stoja.get(o); if (!x || x.x === null || x.x === undefined) stoja.delete(o); else { if (stoja.size > 40) stoja.clear(); if (obecni.length > 1 && b && b[0] === t && teraz() - b[1] < 4000) return; stoja.set(o, [t, teraz()]); }
-      if (obecni.length > 1) mow({ ...x, t: 'gdzie' });
+      const o = (x && x.o) || '', t = JSON.stringify(x); if (!x || x.x === null || x.x === undefined) stoja.delete(o); else { if (stoja.get(o) === t) return; if (stoja.size > 40) stoja.clear(); stoja.set(o, t); }
+      if (gotowe && obecni.length > 1) mow({ ...x, t: 'gdzie' });
     }, opis: (kod, opis, format) => { if (gotowe) mow({ t: 'opis', kod, opis, ...(format ? { format } : {}) }); }, punkt: () => { if (gotowe) mow({ t: 'punkt' }); },
     zaraz() { zdejmij(powrot); powrot = null; raz = 0; if (!ws) otworz(); else if (gotowe) { ostatni = 0; pchnij(); } },
     zamknij() { koniec = true; ostatni = 0; const m = gotowe && !u.wDrodze ? u.doWyslania() : null; if (m) mow({ t: 'ruch', ...m }); for (const x of [zegar, powrot, puls]) zdejmij(x); const g = ws; ws = null; gotowe = false; try { if (g) g.close(1000); } catch { /* zamknięte */ } },
