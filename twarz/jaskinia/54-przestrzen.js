@@ -18,8 +18,8 @@ function przLaduj() {
   const im = p => import(u(p));
   przModuly = Promise.all([im('./przestrzen/model.mjs'), im('./przestrzen/stan.mjs'), im('./przestrzen/dom.mjs'), im('../reka-silnik.mjs'), im('../reka-wskaznik.mjs'),
     im('../start/uklad.mjs'), im('../start/drabina.mjs'), im('../start/kolor-zycia.mjs'), im('../warsztat/doganianie.mjs'), im('../pokretla.mjs').catch(() => null),
-    im('./przestrzen/odczucie.mjs').catch(() => null), im('./przestrzen/slowo.mjs').catch(() => null)])
-    .then(([model, stan, dom, reka, wskaznik, uklad, drabina, kolor, dogan, pokretla, odczucie, slowo]) => {
+    im('./przestrzen/odczucie.mjs').catch(() => null), im('./przestrzen/slowo.mjs').catch(() => null), im('./przestrzen/uklady.mjs')])
+    .then(([model, stan, dom, reka, wskaznik, uklad, drabina, kolor, dogan, pokretla, odczucie, slowo, uklady]) => {
       const M = model.utworzModel({ uklad, reka, drabina, kolor });
       const pok = new Map((pokretla && pokretla.POKRETLA || []).map(p => [p.nazwa, p.domyslna]));
       // Strojenie (oko 1b): wartości zmienione w oknie „Strojenie” żyją w tej przeglądarce (localStorage), nie w domu
@@ -27,7 +27,7 @@ function przLaduj() {
       // pokrętła: wartości domyślne z public/pokretla.mjs; zmiana z konsoli działa bez przeładowania:
       // window.__PRZ_POKRETLA.ustaw('odczucie.miesistosc', 1.6)
       window.__PRZ_POKRETLA = { wartosci: pok, ustaw(n, v) { pok.set(n, v); for (const p of PRZ.values()) p.inst?.przeladuj(); for (const f of PRZ_STROJ_SLUCH) f(); } };
-      return { M, stan, dom, reka, wskaznik, drabina, kolor, dogan, pok, odczucie, pokretla, slowo };
+      return { M, stan, dom, reka, wskaznik, drabina, kolor, dogan, pok, odczucie, pokretla, slowo, uklady };
     });
   return przModuly;
 }
@@ -46,7 +46,9 @@ function przZapisStart(mod) {
     const z = mod.stan.stanPrzestrzeni({ widok, czytaj: bezDomu ? () => Promise.resolve({ status: 404, odp: {} }) : czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel,
       ja: wlasciciel ? 'właściciel' : null, dawcy: { ZnaneAkty: mod.dogan.ZnaneAkty },
       powiedz: (kod, x) => { logEv(t('przestrzeń: {0}', kod)); void x; } });
-    return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', String(e && e.message || e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu }));
+    return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', String(e && e.message || e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu,
+        // his arrangements of Start (przestrzen/uklady.mjs): the owner's lie in the house next to it, a guest's in this browser; one list per page, as the save is
+        uklady: mod.uklady.utworzUklady({ start: widok, czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel: wlasciciel && !bezDomu }) }));
   };
   przZapis = (async () => {
     if (!hasMiejsce()) return zrob('bez-domu', false, true);
@@ -151,7 +153,7 @@ function skladPanel(c, wrap, tBox, tIn, daj) {
   const rysuj = () => {
     const api = daj();
     if (!api || tBox.classList.contains('zw')) { ostatnio = ''; if (tIn.firstChild) tIn.replaceChildren(); return; }
-    const sk = api.regula.sklad, znak = JSON.stringify([sk || 0, api.styk]);
+    const sk = api.regula.sklad, znak = JSON.stringify([sk || 0, api.styk, api.przelacznikiUkladu().map(p => p.jest)]);
     if (znak === ostatnio) return;
     ostatnio = znak;
     const f0 = (tIn.contains(document.activeElement) ? document.activeElement.dataset.f : null) || bylo; bylo = null;
@@ -163,12 +165,15 @@ function skladPanel(c, wrap, tBox, tIn, daj) {
       ...skladRzedy(SKLAD_KAFLI, sk, (k, v) => skladKafliUstaw(api, k, v), przed),
       h('p', { class: 'wt-tip', text: t('To samo daje prawy klik na części kafla. Nazwa zostaje zawsze.') }),
       h('h3', { class: 'wt-h', text: t('Start') }),
+      api.uklady() ? narz('layers', t('Układy…'), 'U', () => api.uklady().otworz()) : null,
       api.nowyProjekt ? narz('plus', t('Nowy projekt…'), null, () => api.nowyProjekt()) : null,
       narz('fit', t('Pokaż wszystko'), 'Home', () => api.pokazWszystko()),
       h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t('Sąsiad') }), h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t('Sąsiad') }, [[true, 'ustępuje'], [false, 'stoi']].map(([v, label]) =>
         h('button', { type: 'button', role: 'radio', 'data-f': 'sasiad:' + v, 'aria-checked': String(api.styk === v), class: api.styk === v ? 'on' : '',
           title: v ? t('Karta położona na innej odsuwa ją na najbliższe wolne miejsce.') : t('Karty mogą na siebie nachodzić.'), onclick: e => { przed(e); api.ustawStyk(v); } }, t(label))))),
-      h('p', { class: 'wt-tip', text: t('K: stały i ciekły · T chowa ten panel') }));
+      ...api.przelacznikiUkladu().map(p => h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t(p.nazwa) }), h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t(p.nazwa), title: t(p.opis) }, [[true, 'tak'], [false, 'nie']].map(([v, label]) =>
+        h('button', { type: 'button', role: 'radio', 'data-f': p.klucz + ':' + v, 'aria-checked': String(p.jest === v), class: p.jest === v ? 'on' : '', onclick: e => { przed(e); api.ustawRegule(p.klucz, v); } }, t(label)))))),
+      h('p', { class: 'wt-tip', text: t('K: stały i ciekły · U: układy · T chowa ten panel') }));
     if (f0) requestAnimationFrame(() => { if (tIn.isConnected) tIn.querySelector(`[data-f="${CSS.escape(f0)}"]`)?.focus({ preventScroll: true }); });
   };
   const mo = new MutationObserver(rysuj); mo.observe(tBox, { attributes: true, attributeFilter: ['class'] }); c.onDispose(() => mo.disconnect());
@@ -212,7 +217,7 @@ function renderPrzestrzen(box, c) {
         return { czeka: czeka.length, wysokie: czeka.some(f => f.sev === 'high'), zdecydowane: fs.length - czeka.length, zdania: czeka.slice().sort((a, b) => (a.sev === 'high' ? 0 : 1) - (b.sev === 'high' ? 0 : 1)).map(f => ({ tekst: String(f.title || '').replace(/`/g, ''), wysokie: f.sev === 'high' })) }; },
       graWOknie: () => gamesInWindow(),
       mozeCofnac: () => H().undo.length > 0,
-      powiedz: s0 => jtoast(s0),
+      powiedz: s0 => jtoast(s0), powiedzZ: (s0, akcja) => jtoast(s0, akcja, 9000),
       zagrajObok: r => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(B.adresGry(r)); },
       // R16 (Opus czatu, 16 XII; Fable oddała to 15 XII 22:14): kafel niesiony nad innym oknem mówi przy ręce, co zrobi
       // puszczenie, a puszczony tam robi to w tamtym oknie (50-shell.js: dropOver, dropThing). Liczy się okno, które oko
@@ -242,7 +247,7 @@ function renderPrzestrzen(box, c) {
     box.append(wrap);
     if (!c.phone) rysujT = skladPanel(c, wrap, tBox, tIn, () => inst && inst.api);
     inst = mod.dom.utworzPrzestrzen({ box: miejsce, model: mod.M, Reka: mod.reka.Reka, podepnijReke: mod.wskaznik.podepnijReke, drabina: mod.drabina,
-      barwyZycia: mod.kolor.barwyZycia, mieszajHex: mod.kolor.mieszajHex, kolor: mod.kolor, odczucie: od, zapis: zp.z, powloka, pasek, winId: id });
+      barwyZycia: mod.kolor.barwyZycia, mieszajHex: mod.kolor.mieszajHex, kolor: mod.kolor, odczucie: od, zapis: zp.z, powloka, pasek, winId: id, uklady: zp.uklady });
     PRZ.set(id, { inst, pasek, box, zp }); przSlowoMod = mod;
     rysujT?.();
     (window.__PRZESTRZEN = window.__PRZESTRZEN || new Map()).set(id, inst.api);
@@ -297,7 +302,7 @@ Object.assign(TYPES, {
   przestrzen: { group: 'all', name: 'Przestrzeń', glyph: 't_przestrzen', fill: true, noZoom: true, key: 'przestrzen',
     desc: 'Twoje projekty w dwóch stanach: stały (tam, gdzie je położysz) i ciekły (wypełniają okno, ważniejsze większe). K przełącza.',
     stKey: st => (st && st.v) || 1, // the window keeps its own state (t, step of undo): no rebuild for it, onSt says it
-    menu: id => { const m = PRZ.get(id)?.inst?.api?.menuOkna?.(); return m ? [{ sep: true }, { label: t('Co pokazują kafle…'), icon: 'eye', desc: t('każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części kafla robi to samo'), sub: b => openMenu(b, skladKafliMenu(PRZ.get(id).inst.api)) }, { label: t('Rozmiar'), desc: m.miara.teraz, sub: b => openMenu(b, [{ head: t('Rozmiar') }, ...m.miara.wybor]) }, ...m.przelaczniki] : []; },
+    menu: id => { const m = PRZ.get(id)?.inst?.api?.menuOkna?.(); return m ? [{ sep: true }, ...m.uklady, { label: t('Co pokazują kafle…'), icon: 'eye', desc: t('każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części kafla robi to samo'), sub: b => openMenu(b, skladKafliMenu(PRZ.get(id).inst.api)) }, { label: t('Rozmiar'), desc: m.miara.teraz, sub: b => openMenu(b, [{ head: t('Rozmiar') }, ...m.miara.wybor]) }, ...m.przelaczniki] : []; },
     render: renderPrzestrzen, ctx: c => [PRZ_PASKI.get(c.id) || (PRZ_PASKI.set(c.id, h('span', { class: 'prz-pasek' })), PRZ_PASKI.get(c.id))] },
 });
 /* the look changed (theme, light/dark, life ramp: 45-settings.js applyLook sets data-* on <html>): colours follow without

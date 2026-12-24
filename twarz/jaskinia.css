@@ -502,6 +502,28 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 }
 .jk-menu.spaces { min-width: 280px; }
 @media (max-width: 760px) { .jk-menu.types { grid-template-columns: minmax(0, 1fr); } }
+/* „Układy”: the strip over Start with a picture of each arrangement (przestrzen/uklady.mjs). A hand on a picture lays his own projects that way under it;
+   the space takes one step back meanwhile, whole and in proportion, so nothing hides under the strip and it can still be worked on */
+.prz-miejsce { position: relative; }
+.jk .prz-scena { transform-origin: 50% 0; transition: transform .22s cubic-bezier(.2,.8,.25,1); } .jk .prz.cofnieta { background: var(--plate-2); } .jk .prz.cofnieta .prz-scena { background: var(--ground); box-shadow: 0 0 0 1px var(--rule-2); }
+@media (prefers-reduced-motion: reduce) { .jk .prz-scena { transition: none; } }
+.jk .prz-scena:focus-visible { outline: none; } /* the ring belongs to the tile under the keys (dom.mjs, fokusKlaw); around the whole space only its lower edge was seen, a green line under everything */
+.jk .prz-linia.prow { opacity: 1; background: var(--hand); }
+.prz-ukl { display: inline-flex; align-items: center; gap: 5px; max-width: 230px; } .prz-ukl svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; } .prz-ukl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .prz-ukl .prz-ukl-n { flex: none; font-weight: 400; color: var(--ink-3); } .prz-ukl[aria-expanded="true"] { background: var(--plate-3); }
+.prz-uk { position: absolute; left: 0; right: 0; top: 0; z-index: 40; box-sizing: border-box; padding: 6px 34px 7px 8px; border-bottom: 1px solid var(--rule-2); background: var(--plate); }
+.prz-uk-l { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; } .prz-uk-l::-webkit-scrollbar { display: none; }
+.prz-uk-g { flex: none; display: grid; gap: 2px; align-content: start; } .prz-uk-g + .prz-uk-g { border-left: 1px solid var(--rule); padding-left: 12px; }
+.prz-uk-h { font-size: 11.5px; line-height: 15px; color: var(--ink-3); padding-left: 5px; }
+.prz-uk-k { display: flex; gap: 2px; align-items: stretch; }
+.prz-uk-c { position: relative; flex: none; width: 122px; display: grid; align-content: start; }
+.prz-uk-b { display: grid; gap: 3px; align-content: start; justify-items: start; width: 100%; height: 100%; padding: 5px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; } .prz-uk-b canvas { display: block; border-radius: 3px; }
+.prz-uk-b:hover, .prz-uk-b:focus-visible { background: var(--plate-3); outline: none; } .prz-uk-c.on .prz-uk-b { box-shadow: inset 0 0 0 2px var(--hand); }
+.prz-uk-n { max-width: 100%; font-size: 12px; line-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .prz-uk-c.on .prz-uk-n { font-weight: 650; } .prz-uk-c.blad .prz-uk-n { color: var(--bad); }
+.prz-uk-i { position: absolute; left: 3px; bottom: 3px; box-sizing: border-box; width: calc(100% - 6px); height: 21px; padding: 0 4px; border: 1px solid var(--hand); border-radius: 5px; background: var(--plate); color: var(--ink); font: inherit; font-size: 12px; }
+.prz-uk-m { position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 24px; height: 20px; padding: 0 0 5px; border: 0; border-radius: 5px; background: color-mix(in srgb, var(--plate) 88%, transparent); color: var(--ink-2); font-size: 15px; line-height: 1; cursor: pointer; opacity: 0; } .prz-uk-c:hover .prz-uk-m, .prz-uk-m:focus-visible, .jk.phone .prz-uk-m { opacity: 1; } .prz-uk-m:hover { color: var(--ink); background: var(--plate); }
+.prz-uk-p { display: grid; place-items: center; width: 112px; min-height: 54px; height: 100%; box-sizing: border-box; border: 1px dashed var(--rule-2); border-radius: 5px; font-size: 22px; color: var(--ink-3); } .nowy .prz-uk-b { grid-template-rows: 1fr auto; } .nowy .prz-uk-b:hover .prz-uk-p { color: var(--hand); border-color: var(--hand); }
+.prz-uk-z { margin: 3px 0 0 5px; font-size: 12px; line-height: 16px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prz-uk-x { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--ink-3); font-size: 12px; cursor: pointer; } .prz-uk-x:hover, .prz-uk-x:focus-visible { background: var(--plate-3); color: var(--ink); outline: none; }
 /* „Skocz do…” (59d-skocz.js) comes from a key, not from a button: it stands in the middle of the screen */
 .jk-menu.skocz:not(.sheet) { left: 50% !important; transform: translateX(-50%); max-height: calc(100vh - 120px); }
 .jk-menu.sheet { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important; max-width: none; max-height: 78vh; border-radius: 18px 18px 0 0; padding: 8px 8px calc(10px + env(safe-area-inset-bottom, 0px)); grid-template-columns: minmax(0, 1fr); box-shadow: 0 -10px 40px rgba(0, 0, 0, .45); }

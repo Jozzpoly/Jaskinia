@@ -355,7 +355,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const przepis = M.przepisSkladu(regula);
     const sImie = M.szczebelSkladu(przepis, 'imie');
     const fraza = szukaj.trim().toLowerCase();
-    const wk = 1 - t; // waga twarzy karty
+    const wk = regula && regula.twarz === 'kafel' ? 0 : 1 - t; // waga twarzy karty; na pulpicie (uklady.mjs) kafel zostaje kaflem także puszczony luzem
     const wola = M.wolaSkladu(regula), tk = Math.round(t * 100) + JSON.stringify((regula && regula.sklad) || 0); // inny skład układa każdy kafel od nowa
     // przy wielu rzeczach w czasie przejścia treść zostaje z ostatniego ułożenia (tylko płyta zmienia rozmiar i barwę);
     // pełne ułożenie wraca w pierwszej klatce po przejściu
@@ -685,7 +685,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   // gdzie taca i nazwa stoją teraz na ekranie: gdy mozaika się zmienia, doganiają swoje miejsce w tempie kafli, zamiast przeskakiwać (24 XII)
   const dzWidac = new Map();
   function rysujDzielnice() {
-    const { uklad: ck, t, lupaDrobnych, staly, reka, mGest, dogon } = stan();
+    const { uklad: ck, t, lupaDrobnych, staly, reka, mGest, dogon, regula } = stan();
     const uzyte = new Set();
     const l = lupaTeraz(), zLupa = (r) => (l ? M.lupa(new Map([[0, r]]), l, 1).get(0) : r);
     const plynnie = (k, c) => { const w = dzWidac.get(k), n = !w || dogon >= 1 ? c : { x: w.x + (c.x - w.x) * dogon, y: w.y + (c.y - w.y) * dogon, w: w.w + (c.w - w.w) * dogon, h: w.h + (c.h - w.h) * dogon }; dzWidac.set(k, n); return n; };
@@ -716,7 +716,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       // wypełnienie zamiast przerywanej obwódki; nazwa z liczbą w lewym górnym rogu pola, chwyt za nią niesie rodzinę.
       // W stanie ciekłym to samo pole staje się tacą dzielnicy rodziny razem z nagłówkiem, jak ramka rodziny na starej
       // mapie działek; w przejściu płynie między jednym a drugim (11 XII: rodziny bez ramek i ciasno to była różnica)
-      const aP = tnij(1 - t * 2, 0, 1);
+      const aP = regula && regula.ramki === false ? 0 : tnij(1 - t * 2, 0, 1);
       const dzR = new Map();
       // klucz dzielnicy rodziny w stanie ciekłym to „r:<rodzina>”, klucz półki w stałym to sama rodzina
       if (ck && t > 0) for (const D of ck.dzielnice) if (!D.drobne) { const wR = !!nies && nies.D.klucz === D.klucz; dzR.set(String(D.klucz).replace(/^r:/, ''), wR ? { ...wRece('t:' + D.klucz, nies.D.prostokat), wR } : plynnie('t:' + D.klucz, zLupa(D.prostokat))); }

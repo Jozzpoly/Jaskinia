@@ -39,6 +39,11 @@ export const USTAWIENIA_REKI = Object.freeze({
   kMin: 0.05, kMax: 8,  // granice przybliżenia
   kolko: 0.0015,        // czułość kółka
   maxAktow: 200,        // ile gestów pamięta cofanie
+  // Pulpit Startu (24 XII 2026, Opus czatu); domyślnie wyłączone, więc dawne okna zachowują się jak dotąd
+  przyciaganie: 0,      // ekran: z jakiej odległości krawędź albo środek dosuwa się do innej rzeczy; 0 = wcale
+  odstepPrzyciagania: 8, // świat: równy odstęp, w którym rzecz staje obok sąsiada
+  brzegKazdej: false,   // brzeg każdej rzeczy zmienia jej rozmiar, nie tylko zaznaczonej
+  mniejszeNaWierzchu: false, // z leżących na sobie ręka bierze mniejszą (tak samo, jak twarz je rysuje)
 });
 
 export const KURSORY = Object.freeze({ n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize' });
@@ -55,6 +60,30 @@ const czesc = (a, b) => { // pole części wspólnej
   return w > 0 && h > 0 ? w * h : 0;
 };
 const nachodza = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+// Przyciąganie jak prowadnice w Illustratorze: krawędź `r` dosuwa się do tej samej krawędzi innej rzeczy, do równego odstępu obok niej, a środek do środka.
+// `boki`: które linie `r` się ruszają, np. {x: ['l','c','p'], y: [...]} przy niesieniu, {x: ['p']} przy ciągnięciu prawego brzegu; `rowne`: przy rozmiarze także ta sama
+// szerokość i wysokość co u sąsiada. Przy trzydziestu kaflach linia przypada co kilka pikseli, więc nie każda ciągnie: odstęp i środek liczą się tylko u tych, którzy stoją
+// tuż obok, a z dwóch podobnie bliskich linii wygrywa ta od bliższej rzeczy. Oddaje przesunięcie {dx, dy} i linie do narysowania [{os, poz, od, do}].
+export function przyciagnij(r, inne, { tol, odstep = 8, zasieg = Infinity, obok = 60, boki = { x: ['l', 'c', 'p'], y: ['l', 'c', 'p'] }, rowne: tePodobne = false } = {}) {
+  const linie = [], wynik = { dx: 0, dy: 0, linie };
+  for (const [os, p, d, q, e] of [['x', 'x', 'w', 'y', 'h'], ['y', 'y', 'h', 'x', 'w']]) {
+    const moje = boki[os] || []; if (!moje.length) continue;
+    const miejsce = { l: r[p], c: r[p] + r[d] / 2, p: r[p] + r[d] }, wPoprzek = (b) => Math.max(0, b[q] - (r[q] + r[e]), r[q] - (b[q] + b[e])); let naj = null;
+    for (const b of inne) {
+      const daleko = wPoprzek(b); if (daleko > zasieg) continue;
+      const blisko = daleko <= obok, cele = { l: [b[p], ...(blisko ? [b[p] + b[d] + odstep] : [])], p: [b[p] + b[d], ...(blisko ? [b[p] - odstep] : [])], c: blisko ? [b[p] + b[d] / 2] : [] };
+      if (tePodobne && blisko && moje.length === 1 && moje[0] !== 'c') cele[moje[0]].push(moje[0] === 'p' ? r[p] + b[d] : r[p] + r[d] - b[d]);
+      for (const m of moje) for (const c of cele[m]) { const o = c - miejsce[m], a = Math.abs(o); if (a > tol) continue; const koszt = a + (daleko / zasieg) * tol * 0.5 + (m === 'c' ? tol * 0.25 : 0); if (!naj || koszt < naj.koszt) naj = { koszt, o, poz: c, b }; }
+    }
+    if (!naj) continue;
+    wynik[os === 'x' ? 'dx' : 'dy'] = naj.o;
+    // linia biegnie przez wszystkie rzeczy w zasięgu, które na niej stoją
+    let od = Math.min(r[q], naj.b[q]), doo = Math.max(r[q] + r[e], naj.b[q] + naj.b[e]);
+    for (const b of inne) if (wPoprzek(b) <= zasieg && [b[p], b[p] + b[d]].some((x) => Math.abs(x - naj.poz) < 0.5)) { od = Math.min(od, b[q]); doo = Math.max(doo, b[q] + b[e]); }
+    linie.push({ os, poz: naj.poz, od, do: doo });
+  }
+  return wynik;
+}
 const luka = (a, b) => Math.max(0, b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
 const obrys = (rs) => {
   if (!rs.length) return null;
@@ -169,12 +198,14 @@ export class Reka {
 
   // --- trafienie ------------------------------------------------------------------------------------------------
   rzeczPod(sx, sy) {
-    const p = this.naSwiat(sx, sy);
+    const p = this.naSwiat(sx, sy); let naj = null;
     for (let i = this.kolejnosc.length - 1; i >= 0; i--) {
       const r = this.rzeczy.get(this.kolejnosc[i]);
-      if (r && zawiera(r, p)) return r.id;
+      if (!r || !zawiera(r, p)) continue;
+      if (!this.u.mniejszeNaWierzchu) return r.id;
+      if (!naj || pole(r) < pole(naj)) naj = r;
     }
-    return null;
+    return naj ? naj.id : null;
   }
   grupaPod(sx, sy) { // obrys grupy (margines wokół członków) też łapie grupę
     const p = this.naSwiat(sx, sy);
@@ -187,6 +218,14 @@ export class Reka {
     return g && this.grupy.has(g) && this.wejscie !== g ? g : id;
   }
   uchwytPod(sx, sy) {
+    const z = this._uchwytZaznaczonej(sx, sy); if (z || !this.u.brzegKazdej) return z;
+    // brzeg rzeczy, której ręka jeszcze nie zaznaczyła, łapany od środka: przy ciasnym układzie na zewnątrz stoi już sąsiad
+    const id = this.rzeczPod(sx, sy), r = id != null && this.rzeczy.get(id); if (!r || (r.grupa && this.wejscie !== r.grupa)) return null;
+    const e = this.naEkran(r), bx = Math.min(this.u.promienUchwytu, e.w / 5), by = Math.min(this.u.promienUchwytu, e.h / 5);
+    const uchwyt = (sy < e.y + by ? 'n' : sy > e.y + e.h - by ? 's' : '') + (sx < e.x + bx ? 'w' : sx > e.x + e.w - bx ? 'e' : '');
+    return uchwyt ? { id, uchwyt } : null;
+  }
+  _uchwytZaznaczonej(sx, sy) {
     if (this.zazn.size !== 1) return null;
     const [id] = this.zazn;
     const prost = this.prostokat(id);
@@ -239,6 +278,7 @@ export class Reka {
       return this._zmiana();
     }
     if (t.rodzaj === 'uchwyt') {
+      if (!this.zazn.has(t.id)) this.zazn = new Set([t.id]);
       const obrysPrzed = this.grupy.has(t.id) ? obrys(this.grupy.get(t.id).czlonkowie.map((i) => this.rzeczy.get(i))) : null;
       this._zacznij('rozmiar', start, [t.id], { uchwyt: t.uchwyt, id: t.id, obrysPrzed });
       return this._zmiana();
@@ -309,7 +349,10 @@ export class Reka {
     const G = this.gest;
     if (G.rodzaj === 'ruch') {
       let dx = (z.sx - G.start.sx) / this.kam.k, dy = (z.sy - G.start.sy) / this.kam.k;
-      if (z.shift) { if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0; } // Shift: jedna oś, jak w Photoshopie
+      let osie = { x: true, y: true };
+      if (z.shift) { if (Math.abs(dx) >= Math.abs(dy)) { dy = 0; osie.y = false; } else { dx = 0; osie.x = false; } } // Shift: jedna oś, jak w Photoshopie
+      const o = obrys([...G.niesione].map((i) => G.przed.get(i))), P = o && this._przyciag(G, z, { ...o, x: o.x + dx, y: o.y + dy }, { x: osie.x ? ['l', 'c', 'p'] : [], y: osie.y ? ['l', 'c', 'p'] : [] });
+      if (P) { dx += P.dx; dy += P.dy; }
       this._przesunNiesione(dx, dy);
     } else if (G.rodzaj === 'chwytG') {
       const mn = z.shift ? 0.1 : 1; // Shift: drobniej, jak w Blenderze
@@ -335,8 +378,9 @@ export class Reka {
           if (s) { s.x = B1.x + (s0.x - B0.x) * sx; s.y = B1.y + (s0.y - B0.y) * sy; s.w = Math.max(this.u.minW, s0.w * sx); s.h = Math.max(this.u.minH, s0.h * sy); }
         }
       } else {
-        const r = this.rzeczy.get(G.id);
-        Object.assign(r, this._rozmiarZ(G.przed.get(G.id), G.uchwyt, dx, dy, z));
+        const r = this.rzeczy.get(G.id), u = G.uchwyt, p0 = G.przed.get(G.id), mw = Math.min(this.u.minW, p0.w), mh = Math.min(this.u.minH, p0.h), R1 = this._rozmiarZ(p0, u, dx, dy, z, mw, mh); // rzecz węższa niż najmniejszy rozmiar nie rośnie od zwężania
+        const P = z.shift || z.alt ? null : this._przyciag(G, z, R1, { x: u.includes('e') ? ['p'] : u.includes('w') ? ['l'] : [], y: u.includes('s') ? ['p'] : u.includes('n') ? ['l'] : [] }, true);
+        Object.assign(r, P ? this._rozmiarZ(p0, u, dx + P.dx, dy + P.dy, z, mw, mh) : R1);
       }
       this._styk();
     }
@@ -556,6 +600,12 @@ export class Reka {
       } else ciala.push({ ids: [r.id] });
     }
     return ciala.filter((c) => !c.ids.some((i) => niesione.has(i)));
+  }
+  _przyciag(g, z, r, boki, rowne = false) {
+    g.linie = []; if (!(this.u.przyciaganie > 0) || z.ctrl || !r) return null; // Ctrl w trakcie ruchu: bez przyciągania
+    const k = this.kam.k, inne = [...this.rzeczy.values()].filter((x) => !g.niesione.has(x.id)).map((x) => g.przed.get(x.id));
+    const w = przyciagnij(r, inne, { tol: this.u.przyciaganie / k, odstep: this.u.odstepPrzyciagania, zasieg: 420 / k, obok: 60 / k, boki, rowne }); g.linie = w.linie;
+    return w;
   }
   _przesunNiesione(dx, dy) {
     const g = this.gest;
