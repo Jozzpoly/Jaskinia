@@ -125,7 +125,7 @@ export function sterowanie(opis, opcje = {}) {
   function slowem(a) { const T = SLOWA[jezyk]; if (tryb === 'dotyk') return a.os ? T.drazek : krotko(a); if (tryb === 'pad') { const g = guzikiPada().find(([x]) => x === a); return a.os ? (a.n === 'gaz' ? 'RT LT' : T.galka) : g ? PAD[g[1]] : ''; } return kolejno(a).map((i) => napisKlawisza(a.kody[i][0], jezyk === 'en')).filter(Boolean).join(' '); }
 
   /* ---------- jego klawisze: u niego, nie w scenie ---------- */
-  const SKLEP = 'jk-klawisze:' + (W.location ? W.location.pathname : ''), wezMoje = (d) => { moje = d && typeof d === 'object' && Object.keys(d).length ? d : null; rozdaj(); wcisniete.clear(); if (UI) UI.rysuj(); };
+  const SKLEP = 'jk-klawisze:' + (W.location ? W.location.pathname : ''), wezMoje = (d) => { moje = d && typeof d === 'object' && Object.keys(d).length ? d : null; rozdaj(); if (UI) UI.rysuj(); }; // co trzyma, trzyma dalej: odpowiedź Jaskini bywa później niż jego pierwszy klawisz
   const zPrzegladarki = () => { try { wezMoje(JSON.parse(localStorage.getItem(SKLEP))); } catch { /* piaskownica nie ma pamięci */ } }, doPrzegladarki = () => { try { if (moje) localStorage.setItem(SKLEP, JSON.stringify(moje)); else localStorage.removeItem(SKLEP); } catch { /* jak wyżej */ } };
   const zapisz = (d) => { wezMoje(d); if (jk) jk.pytaj('klawisze', { moje }).catch(doPrzegladarki); else doPrzegladarki(); };
   // nowy klawisz dla tej strony tej czynności; kto go miał, dostaje stary, więc nic nie zostaje bez klawisza. Oddaje, komu się przy tym zmieniło
