@@ -1696,7 +1696,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const doTeczkiMenu = (ids) => { const cele = teczki().filter((r) => !ids.includes(r.id)), obecna = ids.length === 1 && wSrodku.has(ids[0]) ? wSrodku.get(ids[0]).teczka : null; return P.podmenu ? { label: ids.length > 1 ? t_('Zaznaczone do teczki ({0})', ids.length) : t_('Do teczki'), icon: 'teczka', sub: (b) => P.podmenu(b, [{ label: t_('Nowa teczka'), desc: ids.length > 1 ? t_('z tych {0}', ids.length) : null, icon: 'plus', act: () => { if (obecna) { const x = ids[0]; wyjmij([x]); nowaTeczka([x]); } else nowaTeczka(ids); } }, ...(cele.length ? [{ sep: true }] : []), ...cele.map((r) => ({ label: r.nazwa, desc: String((r.zawartosc || []).length), checked: r.id === obecna, act: () => { if (r.id !== obecna) wlozDoTeczki(ids, r.id); } }))]) } : null; };
   const menuWTeczce = (id) => { const r = wSrodku.get(id); if (!r) return []; const rp = r.repo, gra = rp && rp.pages && rp.life !== 'zakończone'; return [{ head: r.nazwa }, rp ? { label: t_('Karta projektu'), icon: 't_karta', act: () => P.karta(rp.name) } : { label: r.dodane.r === 'notatka' ? t_('Pisz na karteczce') : t_('Otwórz'), icon: r.dodane.r === 'notatka' ? 'pencil' : 'play', act: () => (r.dodane.r === 'notatka' ? piszKarteczke(id) : P.otworzPolozona(r.dodane)) },
     gra ? { label: t_('Zagraj'), icon: 'play', act: () => P.zagraj(rp) } : null, { sep: true }, { label: t_('Wyjmij na pulpit'), icon: 'ext', act: () => wyjmij([id]) }, doTeczkiMenu([id])].filter(Boolean); };
-  function otworzPolozona(id) { const r = poId.get(id); if (!r || !r.dodane) return; if (r.dodane.r === 'teczka') teczka.otworz(id); else if (r.dodane.r === 'notatka') piszKarteczke(id); else if (P.otworzPolozona) P.otworzPolozona(r.dodane); }
+  function otworzPolozona(id) { const r = poId.get(id); if (!r || !r.dodane) return; P.kafelOtwarty?.(id); if (r.dodane.r === 'teczka') teczka.otworz(id); else if (r.dodane.r === 'notatka') piszKarteczke(id); else if (P.otworzPolozona) P.otworzPolozona(r.dodane); }
   const zmienWpis = (id, zm, etykieta) => { const r = poId.get(id) || wSrodku.get(id); if (!r || !r.dodane) return; regula = polozW(regula, id, { ...r.dodane, ...zm }); odswiezDane(); poZmianieUkladu(etykieta, { reguleJuzMam: true }); };
   // Karteczka: pisze się na niej, nie w okienku. Klik obok, Esc i Ctrl+Enter kończą i zostawiają tekst (do 24 XII Esc go wyrzucał, a Ctrl+Z nie miał czego oddać); pusta znika.
   let pisana = null;
@@ -1727,11 +1727,19 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (P.nazwij) P.nazwij(t_('Nazwa na Starcie'), r.nazwa, (n) => { if (n != null && n !== r.nazwa) zmienWpis(id, { moja: n }, t_('nazwa: {0}', n)); }, at || (b ? { x: b.left, y: b.bottom + 4 } : null));
   }
   function menuPolozonej(id, r) {
-    const w = r.dodane;
-    return w.r === 'notatka' ? [{ label: t_('Pisz na karteczce'), hint: t_('dwuklik'), icon: 'pencil', act: () => piszKarteczke(id) }, P.podmenu ? { label: t_('Kolor karteczki'), icon: 'eye', sub: (b) => P.podmenu(b, TONY.map((n, i) => ({ label: t_(n), probka: wyg.barwaKarteczki(i), checked: (w.ton || 0) === i, act: () => zmienWpis(id, { ton: i }, t_('kolor karteczki')) }))) } : null].filter(Boolean)
+    const w = r.dodane, moze = P.zywyMozliwy && P.zywyMozliwy(w), zyw = moze && t < 0.5;
+    // w mozaice wielkość to waga: „Większy” daje tyle pola, ile trzeba, żeby ożył, „Tylko ikona” najmniej, ile mozaika daje
+    const wMozaice = (waga, et) => { const L = M.liczby(regula); regula = { ...regula, z: 'reka', wagi: { ...(regula.wagi || {}), [id]: tnij(waga, L.wagaMin, L.wagaMax) } }; przeliczCiekly(); poZmianieUkladu(et, { reguleJuzMam: true }); };
+    const zyje = () => karty.get(id)?.kb.classList.contains('zk-zywy');
+    const mozaika = moze && t >= 0.5 ? [zyje() ? { label: t_('Tylko ikona'), icon: 'reset', act: () => wMozaice(0.01, t_('tylko ikona')) } : { label: t_('Większy: pokaże, co jest w środku'), icon: 'plus', act: () => wMozaice(Math.max(4, ((regula.wagi || {})[id] || 1) * 3), t_('żywy kafel')) }] : [];
+    const jest = zyw && karty.get(id)?.kb.classList.contains('zk-zywy'), tu = zyw && staly.prostokaty.get(id), k0 = zyw ? reka.kam.k : 1;
+    // the corner he sees stays where it is, the tile grows to the right and down, as far as the window has room
+    const naWielkosc = (szer, wys, etykieta) => { const x = Math.max(reka.kam.x + 8 / k0, Math.min(tu.x, reka.kam.x + (okno.w - 8) / k0 - szer)), y = Math.max(reka.kam.y + 8 / k0, Math.min(tu.y, reka.kam.y + (okno.h - 8) / k0 - wys)); zastosujZmiany([{ co: 'poloz', rodzaj: 'miejsce/1', rzecz: id, cechy: { rzecz: id, x: x + szer / 2, y: y + wys / 2, szer: Math.round(szer), wys: Math.round(wys), zrodlo: 'reka' } }], etykieta); if (!stykT()) przeloz([id]); };
+    const zywe = !tu ? [] : [jest ? { label: t_('Tylko ikona'), icon: 'reset', act: () => { const [a, b] = wielkoscPolozonej(w); naWielkosc(a, b, t_('tylko ikona')); } } : { label: t_('Większy: pokaże, co jest w środku'), icon: 'plus', act: () => naWielkosc(380 / k0, 300 / k0, t_('żywy kafel')) }];
+    return zywe.concat(mozaika, w.r === 'notatka' ? [{ label: t_('Pisz na karteczce'), hint: t_('dwuklik'), icon: 'pencil', act: () => piszKarteczke(id) }, P.podmenu ? { label: t_('Kolor karteczki'), icon: 'eye', sub: (b) => P.podmenu(b, TONY.map((n, i) => ({ label: t_(n), probka: wyg.barwaKarteczki(i), checked: (w.ton || 0) === i, act: () => zmienWpis(id, { ton: i }, t_('kolor karteczki')) }))) } : null].filter(Boolean)
       : [{ label: t_('Otwórz'), hint: t_('dwuklik'), icon: 'play', act: () => otworzPolozona(id) }, P.nazwij ? { label: t_('Zmień nazwę…'), hint: 'F2', desc: t_('tylko tutaj, na Starcie'), icon: 'pencil', act: () => nazwijRzecz(id, punktMenu) } : null,
         w.r === 'teczka' ? { label: t_('Rozpakuj teczkę'), desc: t_('wszystko z niej wraca na Start, teczka znika'), icon: 'ext', act: () => rozpakuj(id) } : null,
-        w.r === 'rzecz' && w.k === 'plik' && t < 0.5 ? { label: t_('Zrób z tego tło'), icon: 'eye', act: () => ustawTlo({ r: 'rzecz', id: w.id, p: 0.1 }) } : null].filter(Boolean);
+        w.r === 'rzecz' && w.k === 'plik' && t < 0.5 ? { label: t_('Zrób z tego tło'), icon: 'eye', act: () => ustawTlo({ r: 'rzecz', id: w.id, p: 0.1 }) } : null].filter(Boolean));
   }
   // Schowek jak w systemie: Ctrl+C / X / V i Ctrl+D dla tego, co sam położył (skróty, karteczki, obrazki), także między dwoma pulpitami i dwiema kartami przeglądarki
   const SCHOWEK = 'application/x-jaskinia';
@@ -2221,7 +2229,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   popros();
   return {
     api, naSt, naDane, ...(zapis.cofnijWersje ? { cofnijZDomu } : {}), paleta: () => { paleta(); odswiezKarty(); }, przeladuj: () => { if (od.przeladuj) od.przeladuj(); odswiezKarty(); },
-    zniszcz() { window.removeEventListener('keydown', klawiszPulpitu, true);
+    zniszcz() { for (const k of karty.values()) k.zk?.zniszcz(); window.removeEventListener('keydown', klawiszPulpitu, true);
       if (P.nadOknem) P.nadOknem(null, 0, 0); if (pasU) pasU.zniszcz(); tlo.zniszcz(); // podpowiedź i podświetlenie innego okna nie zostają po tym oknie
       cancelAnimationFrame(zaplanowana); clearInterval(kamPetla); zapiszKamere();
       if (odlacz) odlacz(); ro.disconnect(); document.removeEventListener('paste', wklejone); document.removeEventListener('copy', doSchowka); document.removeEventListener('cut', doSchowka); window.removeEventListener('keydown', klawisz); window.removeEventListener('keydown', cofnijPoPrzeladowaniu, true); window.removeEventListener('blur', utrata); window.removeEventListener('blur', utrataT0, true); if (odZapisu) odZapisu();
