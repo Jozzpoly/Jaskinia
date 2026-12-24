@@ -1,5 +1,9 @@
 # Ręka: twarz Jaskini używana tak, jak używa jej Jozz
 
+**Świeży dom to nie jego dom.** Te próby chodzą w pustej Jaskini, a on siedzi w układzie, który ręka układała tygodniami. 24 XII wszystkie były zielone, a na jego
+Starcie projekt miał 22 px szerokości. Zanim zmiana w twarzy wejdzie, obejrzyj ją na jego żywych danych: `node tools/na-zywych-danych.cjs "#start" zdjecie.png` (Twoje
+pliki, jego układ, tylko odczyt).
+
 **Pytanie.** Czy to, co twarz obiecuje ręce (kółko przybliża do kursora, punkt pod ręką zostaje pod nią,
 przycisk wygrywa ze ślizgiem, kafel niesiony na okno robi swoje), dzieje się w prawdziwej przeglądarce,
 a nie tylko w testach węzła?

@@ -666,7 +666,8 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   const POLE_MIN = 76, BLOK_MIN = 132; // px: węższy kafel nie mieści nawet krótkiego imienia; w bloku ma się zmieścić imię i data
   const pasek = (r) => Math.min(r.w, r.h) < POLE_MIN && Math.max(r.w, r.h) > 3.2 * Math.min(r.w, r.h);
   function kroj(el, w, h) { // el: [{n, u}] w kolejności z planszy; dzieli dłuższy bok, za każdym razem tam, gdzie wychodzą najbardziej kwadratowe pola
-    if (el.length === 1) return { n: el[0].n, zle: Math.max(w / h, h / w) }; const tot = el.reduce((a, e) => a + e.u, 0); let naj = null;
+    if (el.length === 1) return { n: el[0].n, zle: Math.max(w / h, h / w) * Math.max(1, 96 / w) ** 1.5 * Math.max(1, 48 / h) ** 1.5 }; // imię czyta się w poziomie, więc wąski kafel jest gorszy niż niski
+    const tot = el.reduce((a, e) => a + e.u, 0); let naj = null;
     for (const d of w >= h * 1.15 ? ['x', 'y'] : h >= w * 1.15 ? ['y', 'x'] : ['x', 'y']) for (let i = 1; i < el.length; i++) {
       const A = el.slice(0, i), B = el.slice(i), f = A.reduce((a, e) => a + e.u, 0) / tot, a = kroj(A, d === 'x' ? w * f : w, d === 'y' ? h * f : h), b = kroj(B, d === 'x' ? w * (1 - f) : w, d === 'y' ? h * (1 - f) : h), zle = Math.max(a.zle, b.zle);
       if (!naj || zle < naj.zle - 1e-9) naj = { zle, d, f, a: a.n, b: b.n };

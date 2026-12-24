@@ -20687,8 +20687,9 @@ function startOtworz(w) {
     .then(r => (r ? otworzRzecz(r, a) : oknoRzeczy(a))).catch(err => { console.error(err); oknoRzeczy(a); });
 }
 /* „Połóż tu…”: the list of Ctrl+K, only that a line puts the thing down instead of opening it */
-function startWybierz(at, poloz, { zdjete = [], oddaj } = {}) {
-  const l = []; let glowa = null; for (const x of skoczPozycje()) { if (x.head) { glowa = x; continue; } if (!x.co) continue; if (glowa) { l.push(glowa); glowa = null; } l.push({ ...x, ...(x.co.r === 'gra' ? { desc: t('gra') } : {}), act: () => poloz(x.co) }); }
+function startWybierz(at, poloz, { zdjete = [], oddaj, karteczka } = {}) {
+  const l = karteczka ? [{ label: t('Karteczka'), desc: t('notatka przyklejona do Startu; piszesz od razu'), icon: 'pencil', act: karteczka }] : []; // looked for here on a phone, by „kart” and „notat” (a stranger's hand, 24 Dec)
+  let glowa = null; for (const x of skoczPozycje()) { if (x.head) { glowa = x; continue; } if (!x.co) continue; if (glowa) { l.push(glowa); glowa = null; } l.push({ ...x, ...(x.co.r === 'gra' ? { desc: t('gra') } : {}), act: () => poloz(x.co) }); }
   const zd = zdjete.length ? [{ head: t('Zdjęte z tego układu') }, ...zdjete.map(z => ({ label: z.nazwa, desc: t('projekt wraca na Start'), icon: 't_karta', act: () => oddaj(z.id) }))] : [];
   openMenu(root.querySelector('.jk-brand') || root, zdjete.length > 6 ? [...l, ...zd] : [...zd, ...l], // a few taken off lie on top; an empty desk has all of them, at the end
     phone ? null : at || { x: innerWidth / 2 - 180, y: 90 }, 'types skocz', { szukaj: t('Połóż: okno, gra, praca, narzędzie, rozmowa…') });
