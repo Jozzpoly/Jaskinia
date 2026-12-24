@@ -20808,9 +20808,10 @@ function startOpisz(w) {
   return { nazwa: w.moja || nz || w.n || t('rzecz z domu'), opis: p ? (guestNow(p.gosc) ? t('praca w: {0}', guestNow(p.gosc).tytul) : t('praca')) : g ? lstr(g.opis, 90) : k ? lstr(k.opis, 90) || t('rozmowa') : { pulpit: t('pulpit z domu'), slowo: t('słowo w rozmowie'), plik: '' }[w.k] ?? '',
     glif: startZnak(START_ZNAK[w.k]), ton: w.k, ...(w.k === 'plik' ? { obraz: new URL('/api/srodowisko/bajty?rzecz=' + w.id, location.href).href } : {}) };
 }
-/* the picture of a work comes a moment later: it is read or drawn as in „Tworzenie” (52b-prace.js) */
+/* the picture of a work or a tool comes a moment later: it is read or drawn as in „Tworzenie” (52b-prace.js, 52c-warsztat.js) */
 async function startObraz(w) {
-  if (w.r !== 'rzecz' || w.k !== 'siedlisko' || !hasMiejsce()) return null;
+  if (w.r !== 'rzecz' || !['siedlisko', 'gosc'].includes(w.k) || !hasMiejsce()) return null;
+  if (w.k === 'gosc') { await readGuests(); const g = guestNow(w.id); return g ? obrazNarzedzia(g) : null; }
   await Promise.all([readGuests(), praceCzytaj()]); const p = praceLista().find(x => x.id === w.id); if (!p) return null;
   const r = await pracaPelna(p.id, p.wersja), c = r && r.cechy; if (!c) return null;
   return pracaObrazOk(c.obraz) ? c.obraz : c.stan ? await pracaNarysuj(p, c.stan) || null : null;
