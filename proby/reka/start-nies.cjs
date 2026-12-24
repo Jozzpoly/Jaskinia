@@ -16,7 +16,7 @@ const wyniki = []; const ok = (n, c, d) => { wyniki.push(c); console.log((c ? 'T
     const w = [...document.querySelectorAll('section.win')].find(e => e.offsetWidth && /Przestrzeń/.test(e.querySelector('.wtype')?.textContent || ''));
     const norm = (s) => s.replace(/\s+/g, ' ').trim();
     const all = [...w.querySelectorAll('*')].filter(e => e.childElementCount === 0 && norm(e.textContent) === txt);
-    for (const e of all) { const r = e.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; const top = document.elementFromPoint(x, y); if (top && w.contains(top)) return [x, y]; }
+    for (const e of all) { const r = e.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; const top = document.elementFromPoint(x, y), k = (e.closest('.prz-k') || e).getBoundingClientRect(); if (+getComputedStyle(e).opacity > 0.5 && top && w.contains(top)) return [x, y, k.x, k.y]; } // drugi napis tej samej nazwy (przezroczysty, po zmianie szerokości liter) i miejsce samego kafla
     return null;
   }, txt);
   const wybrany = async () => p.evaluate(() => (document.querySelector('.jk-selb b')?.textContent || '').trim());
@@ -46,7 +46,7 @@ const wyniki = []; const ok = (n, c, d) => { wyniki.push(c); console.log((c ? 'T
   ok('A2b przy ręce jedzie znak rzeczy (nie sama chmurka)', r1.znak === true, String(r1.znak));
   ok('A3 po puszczeniu wybrany projekt to planet-matter-lab', /planet-matter-lab/.test(await wybrany()), await wybrany());
   const a4 = await kafel('planet-matter-lab');
-  ok('A4 kafel wrócił na swoje miejsce w Przestrzeni (±3 px)', a4 && Math.abs(a4[0] - a0[0]) <= 3 && Math.abs(a4[1] - a0[1]) <= 3, JSON.stringify([a0, a4, await p.evaluate(() => [...window.__PRZESTRZEN.values()].pop().wiesc())]));
+  ok('A4 kafel wrócił na swoje miejsce w Przestrzeni (±3 px)', a4 && Math.abs(a4[2] - a0[2]) <= 3 && Math.abs(a4[3] - a0[3]) <= 3, JSON.stringify([a0, a4, await p.evaluate(() => [...window.__PRZESTRZEN.values()].pop().wiesc())]));
   ok('A5 podpowiedź zgasła', (await podpowiedz()) === null);
   const wiersz = await p.evaluate(() => { const w = [...document.querySelectorAll('section.win')].find(e => e.offsetWidth && /Kataster/.test(e.querySelector('.wtype')?.textContent || '')); const b = w.querySelector('.wbody').getBoundingClientRect(); const r = w.querySelector('[data-repo="planet-matter-lab"]'); if (!r) return null; const q = r.getBoundingClientRect(); return q.top >= b.top - 1 && q.top < b.bottom - 10; });
   ok('A6 Kataster pokazuje wiersz planet-matter-lab (przewinięty do niego)', wiersz === true, String(wiersz));
@@ -93,7 +93,7 @@ const wyniki = []; const ok = (n, c, d) => { wyniki.push(c); console.log((c ? 'T
   await p.mouse.move(5, H - 5); await p.waitForTimeout(1500);
   const wyg1 = await wyglad(e0);
   ok('E2b stały: po puszczeniu nad innym oknem kafel wygląda jak przed niesieniem (nie zostaje uniesiony)', wyg1 === wyg0, wyg1 === wyg0 ? '' : (wyg0 + ' → ' + wyg1).slice(0, 240));
-  ok('E3 stały: kafel wrócił na miejsce (±3 px)', e3 && Math.abs(e3[0] - e0[0]) <= 3 && Math.abs(e3[1] - e0[1]) <= 3, JSON.stringify([e0, e3]));
+  ok('E3 stały: kafel wrócił na miejsce (±3 px)', e3 && Math.abs(e3[2] - e0[2]) <= 3 && Math.abs(e3[3] - e0[3]) <= 3, JSON.stringify([e0, e3]));
   const e4 = await kafel('Splot'); const r6 = await nies(e4, [e4[0] + 60, e4[1] + 20]);
   const e5 = await kafel('Splot');
   ok('E4 stały: niesienie w środku dalej przesuwa kafel (bez podpowiedzi)', r6.h === null && e5 && (Math.abs(e5[0] - e4[0]) > 20 || Math.abs(e5[1] - e4[1]) > 8), JSON.stringify([e4, e5]));
