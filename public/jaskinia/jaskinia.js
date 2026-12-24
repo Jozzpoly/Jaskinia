@@ -5387,8 +5387,8 @@ function famGroup(f, rs, open, filtered, onOpen) {
   return h('section', { class: 'fam', id: 'fam-' + f.id, 'data-fam': f.id, 'aria-labelledby': 'h-' + f.id },
     h('div', { class: 'fam-h' },
       h('div', null, h('h3', { id: 'h-' + f.id, text: f.name }), h('p', { class: 'q', text: q }), senseBlock(key, f.question, () => render())),
-      h('div', { class: 'meta' }, filtered ? `${rs.length} z ${f.repos.length} ${plural(f.repos.length, 'świata', 'światów', 'światów')}` : pl(rs.length, 'świat', 'światy', 'światów'), h('br'),
-        pl(f.commits, 'commit', 'commity', 'commitów'), h('br'), 'ostatnio ', ago(f.last_ts))),
+      h('div', { class: 'meta' }, h('span', { text: filtered ? `${rs.length} z ${f.repos.length} ${plural(f.repos.length, 'świata', 'światów', 'światów')}` : pl(rs.length, 'świat', 'światy', 'światów') }), h('br'),
+        h('span', { text: pl(f.commits, 'commit', 'commity', 'commitów') }), h('br'), h('span', null, 'ostatnio ', ago(f.last_ts)))),
     h('div', { class: 'krows', role: 'list' }, rs.map(r => kRow(r, open, onOpen))));
 }
 /* opts (Jaskinia): st = this window's filters, open = Set of unfolded rows, save(), onOpen(set) */
@@ -6808,7 +6808,7 @@ const EN = {
   'tydzień': 'week',
   'miesiąc': 'month',
   'Commity, jeden słupek to {0}. Najwięcej {1}.': 'Commits, one bar is a {0}. At most {1}.',
-  'typowy aktywny dzień: {0}–{1} commitów': 'typical active day: {0}–{1} commits',
+  'typowy aktywny dzień: {0}–{1} commitów': 'typical active day: {0}–{1} commits', 'typowo {0}–{1}': 'typically {0}–{1}',
   'typowy aktywny {0}: {1}–{2} commitów': 'typical active {0}: {1}–{2} commits',
   'rekord {0}': 'record {0}',
   'najwięcej: {0} ({1})': 'most: {0} ({1})',
@@ -9695,6 +9695,7 @@ function diText(di, withYear = true) {
   if (prefs.lang === 'en') return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: withYear ? 'numeric' : undefined, timeZone: 'UTC' });
   return `${WDN[(d.getUTCDay() + 6) % 7]}, ${d.getUTCDate()} ${MON[d.getUTCMonth()]}${withYear ? ' ' + d.getUTCFullYear() : ''}`;
 }
+const diDzien = di => { const d = diDate(di); return prefs.lang === 'en' ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; }; // the day alone, for a tile with no room for the weekday and the year
 const quant = (arr, q) => { if (!arr.length) return 0; const a = arr.slice().sort((x, y) => x - y), i = (a.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return a[lo] + (a[hi] - a[lo]) * (i - lo); };
 const pct = (a, b) => (b == null || !b) ? null : Math.round(((a - b) / b) * 100);
 const sum = a => a.reduce((x, y) => x + y, 0);
@@ -9745,7 +9746,9 @@ function stHead(title, note) { return h('div', { class: 'st-h' }, h('h3', { text
 function statTytul(sec, chart) { const k = +chart?.dataset?.slupek || 1, b = sec.querySelector('.st-h h3'); if (b) b.textContent = k === 1 ? t('Commity dzień po dniu') : k === 7 ? t('Commity tydzień po tygodniu') : t('Commity miesiąc po miesiącu'); return chart; }
 function deltaEl(p, sub) {
   if (p == null) return h('span', { class: 'st-delta eq', text: sub || t('bez porównania') });
-  return h('span', { class: 'st-delta ' + (p > 0 ? 'up' : p < 0 ? 'dn' : 'eq'), text: p === 0 ? t('bez zmian wobec poprzednich') : t('{0} {1}% wobec poprzednich', p > 0 ? '▲' : '▼', Math.abs(p)) });
+  // the tail („against the previous”) goes first when the tile is narrow; what stays is the number, and the whole sentence stands under the pointer
+  const cale = p === 0 ? t('bez zmian wobec poprzednich') : t('{0} {1}% wobec poprzednich', p > 0 ? '▲' : '▼', Math.abs(p)), i = p === 0 ? cale.indexOf(' ', cale.indexOf(' ') + 1) : cale.indexOf('%') + 1, krotko = p === 0 ? '=' : cale.slice(0, i);
+  return h('span', { class: 'st-delta ' + (p > 0 ? 'up' : p < 0 ? 'dn' : 'eq') + (p === 0 ? ' rowno' : ''), title: cale }, h('span', { class: 'glowka', 'data-krotko': krotko, text: p === 0 ? cale.slice(0, i > 0 ? i : cale.length) : krotko }), h('span', { class: 'ogon', text: i > 0 ? cale.slice(i) : '' }));
 }
 function sparkSvg(v, cls = '', znak = -1) { // znak: the place of the best day, marked on the line of all of them
   return s('svg', { class: 'st-spark ' + cls, viewBox: '0 0 100 28', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
@@ -9764,13 +9767,13 @@ function statKpis(m) {
   // every number has its own line: until 24 Dec 2026 four of the five drew the commits, so the tiles told the same story five times
   const dni = f => bin(Array.from({ length: N }, (_, i) => f(N - 1 - i)), 40);
   const ruszane = dni(di => P.filter(p => p.v[di] > 0).length), galezie = dni(di => P.reduce((a, p) => a + p.tips.filter(x => x === di).length, 0)), linia = bin(chron, 40);
-  const k = (label, value, d, sub, spark, znak) => h('div', { class: 'st-kpi' }, h('span', { class: 'k', text: label }), h('b', null, value), d, sparkSvg(spark, '', znak), h('small', { text: sub }));
+  const k = (label, value, d, sub, spark, znak) => h('div', { class: 'st-kpi', title: `${label}: ${sub}` }, h('span', { class: 'k', text: label }), h('b', null, value), d, sparkSvg(spark, '', znak), h('small', { text: sub }));
   return h('div', { class: 'st-kpis' },
     k(t('Commity'), fmt(sum(cur)), deltaEl(all ? null : pct(sum(cur), sum(prev))), t('Ty i agenci razem, wszystkie gałęzie'), linia),
     k(t('Aktywne dni'), [String(act), h('small', { class: 'of', text: ' ' + t('z {0}', N) })], deltaEl(all ? null : pct(act, prevAct)), t('dni, w których był choć jeden commit'), bin(chron.map(x => x > 0 ? 1 : 0), 40)),
     k(t('Ruszane projekty'), `${touched}`, deltaEl(all ? null : pct(touched, prevT)), t('z {0} w wybranych rodzinach', P.length), ruszane),
     k(t('Gałęzie z ruchem'), `${br}`, deltaEl(all ? null : pct(br, prevB)), t('ostatni commit gałęzi w tym okresie'), galezie),
-    k(t('Najlepszy dzień'), m.best ? fmt(m.best) : '—', h('span', { class: 'st-delta eq', text: m.best ? diText(m.bestDi) : t('cisza') }), m.best ? t('typowy aktywny dzień: {0}–{1}', m.p25, m.p75) : t('w tym okresie nic'), linia, m.best ? Math.min(linia.length - 1, Math.floor((N - 1 - m.bestDi) / N * linia.length)) : -1));
+    k(t('Najlepszy dzień'), m.best ? fmt(m.best) : '—', m.best ? h('span', { class: 'st-delta eq', title: diText(m.bestDi) }, h('span', { class: 'ogon', text: diText(m.bestDi).split(', ')[0] + ', ' }), diDzien(m.bestDi), h('span', { class: 'ogon', text: ' ' + diDate(m.bestDi).getUTCFullYear() })) : h('span', { class: 'st-delta eq', text: t('cisza') }), m.best ? t('typowy aktywny dzień: {0}–{1}', m.p25, m.p75) : t('w tym okresie nic'), linia, m.best ? Math.min(linia.length - 1, Math.floor((N - 1 - m.bestDi) / N * linia.length)) : -1));
 }
 
 /* commits day by day; colour = how long before the snapshot the day was, record marked, typical day as a band.
@@ -9808,7 +9811,7 @@ function statChart(m, W, H, select) {
   if (p75 > 0) {
     const y1 = y(Math.min(p75, mx)), y2 = y(Math.min(p25, mx));
     svg.append(s('rect', { class: 'band', x: 0, y: y1, width: W, height: Math.max(1, y2 - y1) }));
-    bandLabel = s('text', { class: 'band-t', x: 6, y: brk && y1 - 5 < 28 ? Math.min(y2 - 3, y1 + 13) : Math.max(11, y1 - 5), text: k === 1 ? t('typowy aktywny dzień: {0}–{1} commitów', p25, p75) : t('typowy aktywny {0}: {1}–{2} commitów', unit, p25, p75) });
+    bandLabel = s('text', { class: 'band-t', x: 6, y: brk && y1 - 5 < 28 ? Math.min(y2 - 3, y1 + 13) : Math.max(11, y1 - 5), text: W < 560 ? t('typowo {0}–{1}', p25, p75) : k === 1 ? t('typowy aktywny dzień: {0}–{1} commitów', p25, p75) : t('typowy aktywny {0}: {1}–{2} commitów', unit, p25, p75) });
   }
   svg.append(s('line', { class: 'base', x1: 0, x2: W, y1: padT + ch + 0.5, y2: padT + ch + 0.5 }));
   const g = s('g'), bars = [];
@@ -9924,7 +9927,7 @@ function statYear(m, W) {
   const weeks = 53, start = weeks * 7 - 1 - (6 - wd0); // di of the Monday 52 weeks back
   // a row of 53 weeks is 450 px at its smallest: on a phone its last four months, the liveliest, stood behind the edge (24 Dec 2026); there the year goes in two halves
   const rzedy = W < 452 ? 2 : 1, naRzad = Math.ceil(weeks / rzedy);
-  const cell = clamp(Math.floor((Math.max(260, W) - 34) / naRzad) - 2, 6, 15), g = 2, step = cell + g, rzadH = 18 + 7 * step + 10;
+  const cell = clamp(Math.floor((Math.max(260, W) - 34) / naRzad) - 2, 6, 26), g = 2, step = cell + g, rzadH = 18 + 7 * step + 10;
   const Wv = 30 + naRzad * step, Hv = rzedy * rzadH - 10;
   const svg = s('svg', { class: 'st-year', viewBox: `0 0 ${Wv} ${Hv}`, width: Wv, height: Hv, role: 'img', 'aria-label': t('Rok w commitach: {0} aktywnych dni w ostatnich 53 tygodniach.', yearVals.length) });
   for (let q = 0; q < rzedy; q++) [0, 2, 4].forEach(i => svg.append(s('text', { class: 'wd', x: 0, y: q * rzadH + 18 + i * step + cell - 1, text: WDN[i] })));
@@ -11616,30 +11619,35 @@ function openStatsMenu(anchor, c, ranged) {
       act: () => c.setStats({ fams: f.fams.includes(fm.id) ? f.fams.filter(x => x !== fm.id) : [...f.fams, fm.id] }) })),
   ]);
 }
+/* low and wide: the five numbers as a list on the left and the chart beside them, all in the first look (jaskinia.css, .st.lezy) */
+const lezyOkno = c => !c.phone && c.size.h < 330 && c.size.w >= 600;
 function renderStatsAll(box, c) {
-  const m = statModel(statFilter(c.L)), W = c.size.w;
-  const glowny = h('section', { class: 'st-pl main' }, stHead(t('Commity dzień po dniu'), `${chartSpanNote(m)} · ${famLabel(m.fams)}`));
-  glowny.append(statTytul(glowny, statChart(m, W >= 1100 ? (W - 52) * 0.64 : W - 46, 260, c.select)));
+  const m = statModel(statFilter(c.L)), W = c.size.w, lezy = lezyOkno(c), dwie = W >= 1100 && !lezy;
+  const glowny = h('section', { class: 'st-pl main glowny' }, stHead(t('Commity dzień po dniu'), `${chartSpanNote(m)} · ${famLabel(m.fams)}`));
+  const godziny = h('section', { class: 'st-pl side' }, stHead(t('Kiedy powstają commity'), t('od początku')), statHours(m));
   const grid = h('div', { class: 'st-grid' },
     h('div', { class: 'st-pl wide' }, statKpis(m)),
-    glowny,
-    h('section', { class: 'st-pl side' }, stHead(t('Kiedy powstają commity'), t('od początku')), statHours(m)),
+    glowny, godziny,
     h('section', { class: 'st-pl main' }, stHead(t('Projekty w okresie'), t('{0} dni · kliknij, żeby zaznaczyć', m.N)), statRanking(m, c.select, c.selName())),
     h('section', { class: 'st-pl side' }, stHead(t('Rodzaje gałęzi'), t('po przedrostku nazwy')), statKinds(m)),
-    h('section', { class: 'st-pl main' }, stHead(t('Rok w commitach'), t('ostatnie 53 tygodnie')), statYear(m, W >= 1100 ? (W - 52) * 0.64 : W - 58)),
+    h('section', { class: 'st-pl main' }, stHead(t('Rok w commitach'), t('ostatnie 53 tygodnie')), statYear(m, dwie ? (W - 34) * 0.667 - 34 : W - 52)),
     h('section', { class: 'st-pl side' }, stHead(t('Ciekawostki'), t('liczone z danych')), statFacts(m)));
-  box.append(h('div', { class: 'jk-pad st' }, grid, h('p', { class: 'st-foot', text: t('Commity to praca Twoja i agentów razem: agenci podpisują się Twoim kontem, więc dziś nie da się ich rozdzielić. Ślad agenta dają tylko gałęzie codex/.') })));
+  box.append(h('div', { class: 'jk-pad st' + (lezy ? ' lezy' : '') }, grid, h('p', { class: 'st-foot', text: t('Commity to praca Twoja i agentów razem: agenci podpisują się Twoim kontem, więc dziś nie da się ich rozdzielić. Ślad agenta dają tylko gałęzie codex/.') })));
+  // the chart is as wide as its tile and as tall as the shape lets it: beside the hours it takes their height (a hole stood under it), in a low window all that is left of the first look
+  const s0 = getComputedStyle(glowny), szer = glowny.clientWidth - parseFloat(s0.paddingLeft) - parseFloat(s0.paddingRight), nad = glowny.firstChild.offsetHeight + parseFloat(s0.paddingTop) + parseFloat(s0.paddingBottom) + (parseFloat(s0.rowGap) || 0) + 2; // the tile itself is already as tall as its neighbour, so its head is measured, not it
+  const wys = lezy ? c.size.h - 18 - nad : dwie ? godziny.offsetHeight - nad : clamp(c.size.h * 0.34, 150, 300);
+  glowny.append(statTytul(glowny, statChart(m, szer > 60 ? szer : W - 46, wys > 90 ? wys : 260, c.select)));
 }
 function renderChart(box, c) {
-  const m = statModel(statFilter(c.L));
+  const m = statModel(statFilter(c.L)), lezy = lezyOkno(c);
   const kp = statKpis(m), chartBox = h('div', { class: 'st-chartbox' });
   const sec = h('section', { class: 'st-pl flat' }, stHead(t('Commity dzień po dniu'), `${chartSpanNote(m)} · ${famLabel(m.fams)}`), chartBox);
-  box.append(h('div', { class: 'jk-pad st' }, kp, sec));
+  box.append(h('div', { class: 'jk-pad st' + (lezy ? ' lezy sam' : '') }, kp, sec));
   return () => { // the chart takes whatever height the numbers above it leave
     const body = box.closest('.wbody');
     if (!body) return;
     const top = (chartBox.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop) / c.z;
-    chartBox.append(statTytul(sec, statChart(m, chartBox.clientWidth, clamp(c.size.h - top - 34, 150, 1400), c.select)));
+    chartBox.append(statTytul(sec, statChart(m, chartBox.clientWidth, clamp(c.size.h - top - (lezy ? 18 : 26), lezy ? 90 : 150, 1400), c.select)));
   };
 }
 function renderRanking(box, c) {
@@ -21509,12 +21517,12 @@ function czekaRozmowa(c) {
   const sekcje = [];
   const zStanem = (tytul, lista, klasa, tekst) => h('section', { class: 'cz-s' }, h('h4', { text: t(tytul) }),
     h('ul', { class: 'set-list cz-list' }, lista.slice().sort((a, b) => Date.parse(b.stan.kiedy) - Date.parse(a.stan.kiedy)).slice(0, 6).map(u => h('li', null, h('div', { class: 'sl-main' },
-      h('b', { text: noteTitle(u.tresc) }), h('small', null, h('span', { class: 'cz-stan ' + klasa, text: t(tekst, u.stan.od) + ' · ' + kiedy(u.stan.kiedy) })), dokad(u))))));
+      h('b', { text: noteTitle(u.tresc) }), h('small', null, h('span', { class: 'cz-stan ' + klasa, title: u.stan.od, text: t(tekst, czKto(u.stan.od)) + ' · ' + kiedy(u.stan.kiedy) })), dokad(u))))));
   if (robi.length) sekcje.push(zStanem('Twoje słowa, które ktoś wziął', robi, 'cz-biore', 'Wzięte: {0}'));
   if (zrobione.length) sekcje.push(zStanem('Zrobione po Twoim słowie', zrobione, 'cz-zrob', 'Zrobione: {0}'));
   if (odp.length) sekcje.push(h('section', { class: 'cz-s' }, h('h4', { text: t('Ostatnie odpowiedzi na Twoje uwagi') }),
     h('ul', { class: 'set-list cz-list' }, odp.slice(0, 5).map(({ u, o }) => h('li', null, h('div', { class: 'sl-main' },
-      h('b', { text: t('{0}: {1}', o.od, noteTitle(o.tresc)) }),
+      h('b', { title: o.od, text: t('{0}: {1}', czKto(o.od), noteTitle(o.tresc)) }),
       h('small', { text: [kiedy(o.kiedy), t('pod uwagą „{0}”', noteTitle(u.tresc))].filter(Boolean).join(' · ') }),
       h('p', { class: 'uw-ans', text: o.tresc }), dokad(u)))))));
   if (bez.length) sekcje.push(h('section', { class: 'cz-s' }, h('h4', { text: t('Twoje uwagi czekają na odpowiedź') }),
@@ -26622,10 +26630,17 @@ document.head.append(h('style', { id: 'jk-cn-styl', text: `
 .cn-w .cn-fl{top:4px;right:4px}.cn-d{margin:3px 0 0 103px;font-size:12px;color:var(--ink-3)}.jk.phone .cn-d{margin-left:85px}
 .cn-d summary{cursor:pointer;width:max-content;border-radius:5px}.cn-d summary:hover{color:var(--ink)}.cn-d ul{margin:5px 0 6px;padding-left:16px;display:grid;gap:5px;color:var(--ink-2);line-height:1.4}.cn-d small{color:var(--ink-3)}
 .cn-dane{margin:22px 0 4px}
-@container (min-width:640px){.cn-kb.pierwsza{grid-column:1/-1}.cn-kb.pierwsza .wr-k{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}.cn-kb.pierwsza .wr-t{padding:20px 22px;gap:9px;align-content:center;grid-template-rows:auto auto auto}
- .cn-kb.pierwsza .wr-t b{font:800 24px/1.15 var(--font-display)}.cn-kb.pierwsza .cn-z{font-size:15px;line-height:1.5}}
+@container (min-width:560px){.cn-kb.pierwsza{grid-column:1/-1}.cn-kb.pierwsza .wr-k{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}.cn-kb.pierwsza .wr-t{padding:clamp(12px,2.2cqw,22px);gap:clamp(5px,1cqw,9px);align-content:center;grid-template-rows:auto auto auto}
+ .cn-kb.pierwsza .wr-t b{font:800 clamp(18px,2.6cqw,24px)/1.15 var(--font-display)}.cn-kb.pierwsza .cn-z{font-size:clamp(13.5px,1.6cqw,15px);line-height:1.5}}
 @container (min-width:900px){.cn-obie{grid-template-columns:minmax(0,1fr) minmax(270px,330px)}.cn-s{grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}}
-@container (max-width:639px){.cn .cn-kb.pierwsza{grid-column:1/-1}.cn-kb .cn-z{-webkit-line-clamp:12}.cn-kb.pierwsza .wr-t b{font-size:18px}.cn-kb.pierwsza .cn-z{font-size:14.5px}}
+/* shape: in a column the picture stands beside the words, one thing under another (two columns of 60 px each broke every line, 24 Dec); the newest keeps its picture across */
+@container (max-width:479.98px){.cn .cn-s{grid-template-columns:minmax(0,1fr);gap:8px}.cn-kb:not(.pierwsza) .wr-k{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr)}.cn-kb:not(.pierwsza) .pr-ob.duza{height:100%;min-height:72px;aspect-ratio:auto}.cn-kb:not(.pierwsza) .cn-z{-webkit-line-clamp:3;font-size:12.5px}
+ .cn-kb.pierwsza .wr-t b{font-size:17px}.cn-kb.pierwsza .cn-z{font-size:13.5px;-webkit-line-clamp:4}}
+@container (min-width:480px) and (max-width:559.98px){.cn .cn-kb.pierwsza{grid-column:1/-1}.cn-kb.pierwsza .wr-t b{font-size:18px}.cn-kb.pierwsza .cn-z{font-size:14px}}
+/* a low window lies down: every thing is a small picture with its name and the beginning of its sentence, side by side, the newest like the rest */
+@container okno (max-height:330px){.cn .cn-s{grid-template-columns:repeat(auto-fill,minmax(min(100%,262px),1fr));gap:8px}.cn .cn-kb.pierwsza{grid-column:auto}.cn .cn-kb .wr-k{display:grid;grid-template-columns:112px minmax(0,1fr)}.cn .cn-kb .pr-ob.duza{height:100%;min-height:74px;aspect-ratio:auto}
+ .cn .cn-kb .wr-t{padding:6px 9px;gap:1px;align-content:center;grid-template-rows:auto auto auto}.cn .cn-kb .wr-t b{font:700 13.5px/1.2 var(--font-text,inherit)}.cn .cn-kb .cn-z{font-size:12px;line-height:1.35;-webkit-line-clamp:2}.cn .cn-kb .wr-t small{font-size:11px}.cn h3{font-size:14px;margin-bottom:6px}.cn .cn-obie{gap:12px 18px}}
+@container okno (max-height:430px) and (max-width:480px){.cn .cn-kb.pierwsza .wr-k{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr)}.cn .cn-kb.pierwsza .pr-ob.duza{height:100%;min-height:72px;aspect-ratio:auto}.cn .cn-kb.pierwsza .wr-t b{font-size:15px}.cn .cn-kb.pierwsza .cn-z{font-size:12.5px;-webkit-line-clamp:3}}
 .jk-snap .snap-n{font-style:normal;font-size:11px;font-weight:650;color:var(--hand);white-space:nowrap}
 ` }));
 

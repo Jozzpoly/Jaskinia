@@ -1250,8 +1250,8 @@ function famGroup(f, rs, open, filtered, onOpen) {
   return h('section', { class: 'fam', id: 'fam-' + f.id, 'data-fam': f.id, 'aria-labelledby': 'h-' + f.id },
     h('div', { class: 'fam-h' },
       h('div', null, h('h3', { id: 'h-' + f.id, text: f.name }), h('p', { class: 'q', text: q }), senseBlock(key, f.question, () => render())),
-      h('div', { class: 'meta' }, filtered ? `${rs.length} z ${f.repos.length} ${plural(f.repos.length, 'świata', 'światów', 'światów')}` : pl(rs.length, 'świat', 'światy', 'światów'), h('br'),
-        pl(f.commits, 'commit', 'commity', 'commitów'), h('br'), 'ostatnio ', ago(f.last_ts))),
+      h('div', { class: 'meta' }, h('span', { text: filtered ? `${rs.length} z ${f.repos.length} ${plural(f.repos.length, 'świata', 'światów', 'światów')}` : pl(rs.length, 'świat', 'światy', 'światów') }), h('br'),
+        h('span', { text: pl(f.commits, 'commit', 'commity', 'commitów') }), h('br'), h('span', null, 'ostatnio ', ago(f.last_ts)))),
     h('div', { class: 'krows', role: 'list' }, rs.map(r => kRow(r, open, onOpen))));
 }
 /* opts (Jaskinia): st = this window's filters, open = Set of unfolded rows, save(), onOpen(set) */
