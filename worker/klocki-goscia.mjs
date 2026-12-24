@@ -26,7 +26,7 @@ export const WERSJA_KLOCKOW = 'klocki/1';
 
 // Zmienne: wartości domyślne do chwili, gdy przyjdzie look (motyw Neon twarzy: --plate, --plate-2, --ink, --ink-2,
 // --rule-2, --hand, --g5, --g1, --att). Nazwy ról jak w komunikacie look: tlo, plyta, tekst, ciche, linia, akcent,
-// reka, zywe, stare, znak. Każda następna rola z look dostaje własną zmienną --jk-<rola> sama.
+// reka, zywe, stare, znak; pod: na czym stoi treść, w panelu na obrazie gry przezroczyste. Każda następna rola z look dostaje własną zmienną --jk-<rola> sama.
 const ZMIENNE = ':where(:root){color-scheme:dark;--jk-tlo:#0b0e1a;--jk-plyta:#11152a;--jk-tekst:#e9ecff;--jk-ciche:#a3abd6;'
   + '--jk-linia:#2c3570;--jk-akcent:#2ef2ff;--jk-reka:#2ef2ff;--jk-zywe:#39ff9f;--jk-stare:#2b5bb0;--jk-znak:#ff4d6d;'
   + '--jk-kroj:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--jk-kroj-kod:ui-monospace,"Cascadia Mono",Consolas,monospace;'
@@ -34,7 +34,7 @@ const ZMIENNE = ':where(:root){color-scheme:dark;--jk-tlo:#0b0e1a;--jk-plyta:#11
   + '@media (prefers-reduced-motion:reduce){:where(:root){--jk-ruch:0}}';
 
 const KLOCKI = [
-  ':where(.jk){margin:0;background:var(--jk-tlo);color:var(--jk-tekst);font:14px/1.45 var(--jk-kroj)}',
+  ':where(.jk){margin:0;background:var(--jk-pod,var(--jk-tlo));color:var(--jk-tekst);font:14px/1.45 var(--jk-kroj)}',
   ':where(.jk) :where(a){color:var(--jk-akcent)}',
   ':where(.jk-naglowek){margin:0 0 8px;font-size:15px;font-weight:750;letter-spacing:.01em}',
   ':where(.jk-ciche){color:var(--jk-ciche);font-size:12.5px}',
@@ -65,7 +65,7 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   + 'var k=d.kolory||{};for(var r in k){var v=k[r];if(/^[a-z0-9_-]{1,24}$/.test(r)&&typeof v==="string"&&v.length<80)R.style.setProperty("--jk-"+r,v);}'
   + 'var t=d.kroj&&d.kroj.tekst&&d.kroj.tekst.rodzina;if(typeof t==="string"&&t.length<300)R.style.setProperty("--jk-kroj",t);'
   + 'if(typeof d.ciemny==="boolean")R.style.colorScheme=d.ciemny?"dark":"light";'
-  + 'if(typeof d.ruch==="number"&&d.ruch>=0)R.style.setProperty("--jk-ruch",String(Math.min(1,d.ruch)));'
+  + 'if(typeof d.ruch==="number"&&d.ruch>=0)R.style.setProperty("--jk-ruch",Math.min(1,d.ruch));'
   + 'window.jaskiniaWyglad=d;});'
   + 'addEventListener("keydown",function(e){if(e.key!=="."||!(e.ctrlKey||e.metaKey)||e.altKey||e.repeat||parent===window)return;'
   + 'setTimeout(function(){if(e.defaultPrevented)return;if(document.pointerLockElement)document.exitPointerLock();'
@@ -84,9 +84,9 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   + 'function daj(b){parent.postMessage({jaskinia:1,type:"portret",blob:b||null},"*");}'
   + 'if(typeof window.jkPortret==="function"){Promise.resolve().then(window.jkPortret).then(daj,function(){daj(null);});return;}'
   + 'requestAnimationFrame(function(){var c=[].slice.call(document.querySelectorAll("canvas")).sort(function(a,b){return b.width*b.height-a.width*a.height;})[0];'
-  + 'if(!c||c.width<32||c.height<32){daj(null);return;}try{var k=Math.min(1,960/c.width),m=document.createElement("canvas");m.width=Math.round(c.width*k);m.height=Math.round(c.height*k);'
+  + 'if(!c||c.width<32||c.height<32)return daj(null);try{var k=Math.min(1,960/c.width),m=document.createElement("canvas");m.width=Math.round(c.width*k);m.height=Math.round(c.height*k);'
   + 'var g=m.getContext("2d");g.drawImage(c,0,0,m.width,m.height);var p=g.getImageData(0,0,m.width,m.height).data,z=0;for(var i=3;i<p.length;i+=404)if(p[i])z++;'
-  + 'if(!z){daj(null);return;}m.toBlob(daj,"image/webp",.85);}catch(x){daj(null);}});});'
+  + 'if(!z)return daj(null);m.toBlob(daj,"image/webp",.85);}catch(x){daj(null);}});});'
   + '})();';
 
 export const WSTAWKA_KLOCKOW = `<style id="jaskinia-klocki" data-wersja="${WERSJA_KLOCKOW}">${ZMIENNE}${KLOCKI}</style><script id="jaskinia-wyglad">${SKRYPT}</script>`;

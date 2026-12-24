@@ -688,6 +688,7 @@ export function umowaOkna() {
     '  result   {id, ok: true, data} albo {id, ok: false, error}   odpowiedź na read albo move o tym samym id',
     '  changed  {akt}                                    w Miejscu coś się zmieniło; jeśli pokazujesz rzeczy, przeczytaj je znowu',
     '  visible  {visible: true|false}                    okno schowane albo znowu widoczne; schowany gość może odpocząć',
+    '  zakryte  {prawo, lewo, gora, dol}                 tyle pikseli Twojego obrazu leży pod panelem Jaskini (suwaki, kroki): przesuń środek kamery i guziki obok; 0 znaczy, że panel zniknął',
     '  remark   {text, at}                               uwaga właściciela, tylko gdy prosiłeś o nią w hello (wants: ["remark"])',
     '  play     {id, program}                            przejedź ten program wejścia od startu; tylko do gościa, który mówi umie: ["play"]',
     '  record   {id}                                     oddaj jako program to, co przejechano od ostatniego startu; tylko przy umie: ["record"]',
