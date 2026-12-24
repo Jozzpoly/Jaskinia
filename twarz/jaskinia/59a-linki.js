@@ -211,18 +211,14 @@ async function zywaKluczDomu(gosc, id) {
   const l = await new Promise(ok => { const r = b.transaction('prace').objectStore('prace').index('gosc').getAll(gosc); r.onsuccess = () => ok(r.result || []); r.onerror = () => ok([]); });
   return (l.filter(x => x.dom && x.dom.id === id).sort((x, y) => y.kiedy - x.kiedy)[0] || {}).klucz || null;
 }
-/* „Pod ręką” beside a window: the parts of what he has in front of him, never on top of it. The work covered the whole screen a moment ago, or the
-   panel stood somewhere over it: both get their half */
+/* „Pod ręką” at a window: the parts of what he has in front of him, in the panel of that window (50b-przy-oknie.js); on a phone, one window at a time */
 const podRekaNarz = () => (guests.list || []).find(g => g.okno && g.okno.nazwa === 'Pod ręką' && TYPES[OKNO_PREF + g.id]) || null;
 const podRekaOkno = () => { const pod = podRekaNarz(); return pod ? allIds().find(q => L.wins[q].type === OKNO_PREF + pod.id) || null : null; };
 function podRekaObok(id) {
   const pod = podRekaNarz(); if (!pod) return null;
-  const jest = podRekaOkno(), f = L.floats.find(x => x.id === id), g = jest && L.floats.find(x => x.id === jest);
-  if (phone) { const w = jest || openWinOfType(OKNO_PREF + pod.id, { fresh: true }); phoneSwitch(w); return w; }
-  if (L.max === id || L.max === jest) { L.max = null; L.lens = false; }
-  if (f && f.x + f.w > 0.7) Object.assign(f, { x: 0.02, y: 0.05, w: 0.68, h: 0.88 });
-  if (g) { Object.assign(g, { x: 0.71, y: 0.09, w: 0.27, h: 0.8 }); raiseFloat(jest); }
-  afterChange(); return jest || openWinOfType(OKNO_PREF + pod.id, { fresh: true, w: 0.27, h: 0.8, x: 0.71, y: 0.09 });
+  const typ = OKNO_PREF + pod.id, b = bokOkna(id);
+  if (phone) { const w = podRekaOkno() || openWinOfType(typ, { fresh: true }); phoneSwitch(w); return w; }
+  return b && L.wins[b.id].type === typ ? b.id : bokPrzelacz(id, typ);
 }
 /* a place in a work: „Pod ręką” shows the part and flashes it, and the tool hears where he wants to look (jk.na('miejsce', …)) */
 function pokazMiejsce(id, miejsce, raz = 0) {
