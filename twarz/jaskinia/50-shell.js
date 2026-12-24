@@ -1153,7 +1153,7 @@ function panelNStart(id) {
   rt.pnBox = box; rt.pnIn = inner;
   const zapis = () => { const w = L.wins[id]; if (!w) return { st: {} }; const pp = ((w.st ||= {}).panele ||= {}); if (!pp.n) pp.n = { w: 320, zw: true }; return w; };
   const c = { get win() { return zapis(); }, save: () => { persist(); panelNRysuj(id); rt.bPn?.classList.toggle('on', panelNOtwarty(id)); }, onDispose: f => { rt.pnDispose = f; } };
-  rt.pn = panelOkna(c, { root: rt.el, panel: box, strona: 'r', klucz: 'n', min: 240, max: 560, dom: 320, klawisz: 'n', aktywny: () => panelNTu(id) });
+  rt.pn = panelOkna(c, { root: rt.el, panel: box, strona: 'r', klucz: 'n', nazwa: t('Karta projektu'), pole: () => ({ getBoundingClientRect: () => { const r = rt.el.getBoundingClientRect(), g = rt.head.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, top: g.bottom, height: r.bottom - g.bottom }; } }), min: 240, max: 560, dom: 320, klawisz: 'n', aktywny: () => panelNTu(id) });
   panelNRysuj(id);
 }
 function panelNOtwarty(id) { const w = L.wins[id]; return !!w && panelNTu(id) && !!w.st?.panele?.n && !w.st.panele.n.zw; }
@@ -1956,7 +1956,8 @@ function winMenu(id, anchor, at) {
       : { label: pelnyTel === id ? t('Wróć do układu') : t('Na cały ekran'), icon: pelnyTel === id ? 'restore' : 'max', act: () => toggleMax(id) },
     bokTu(id) ? { label: bokOkna(id) ? t('Schowaj panel przy oknie') : t('Panel przy oknie'), desc: bokTwarze(id).map(x => x.nazwa).join(' · '), icon: 'info', hint: 'N', act: () => { if (bokOkna(id)) bokZamknij(id); else bokPrzelacz(id); } } : null,
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
-    RT.get(id)?.pnT ? { label: RT.get(id).pnT.stan().zw ? t('Panel z lewej') : t('Schowaj panel z lewej'), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
+    RT.get(id)?.pnT ? { label: t(RT.get(id).pnT.stan().zw ? 'Pokaż panel: {0}' : 'Schowaj panel: {0}', RT.get(id).pnT.nazwa), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
+    ...[RT.get(id)?.pnT, panelNOtwarty(id) ? RT.get(id)?.pn : null].filter(p => p && p.naDruga && !p.stan().zw).map(p => ({ label: t('{0}: na drugą stronę', p.nazwa), desc: t('albo chwyć pasek panelu i przenieś'), icon: p.strona() === 'l' ? 'arrowR' : 'arrowL', act: () => p.naDruga() })),
     // his 15 Dec 23:28: „przesuwać zamykać, minimalizować, tak jak z oknami”; minimizing is the same sleep as carrying it off
     !phone && w.type !== 'wybor' ? { label: t('Zminimalizuj'), desc: t('zaśnie przy najbliższej krawędzi; guzik tam je przywróci'), icon: 'minim', disabled: allIds().length < 2, act: () => { const naCalym = L.max === id; if (naCalym) toggleMax(id); sleepW(id, null, null, naCalym); } } : null,
     !phone ? (fl ? { label: t('Wstaw z powrotem do układu'), icon: 'dock', act: () => dock(id) }

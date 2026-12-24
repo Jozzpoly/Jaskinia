@@ -1,4 +1,4 @@
-// T w Katastrze: filtry w panelu z lewej, lista obok; panel stoi, gdy lista się przewija; menu okna ma „Panel z lewej”.
+// T w Katastrze: filtry w panelu z lewej, lista obok; panel stoi, gdy lista się przewija; menu okna ma „Schowaj panel: Filtry”.
 // Tylko GET.
 const { chromium } = require('playwright');
 const [BAZA, W, H] = [process.argv[2], +(process.argv[3] || 1366), +(process.argv[4] || 768)];
@@ -36,11 +36,11 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   await p.waitForTimeout(300);
   const o4 = await okno(), y1 = await wiersz0();
   ok('A4 lista przewinięta (wiersz pojechał w górę), panel stoi na górze okna', y1 < y0 - 100 && Math.abs(o4.pn[1] - o1.pn[1]) < 3, JSON.stringify({ wiersz: [y0, y1].map(Math.round), panel: [o1.pn[1], o4.pn[1]] }));
-  // the window's menu: „Schowaj panel z lewej”
+  // the window's menu: „Schowaj panel: Filtry”
   await p.evaluate((id) => document.querySelector(`section.win[data-id="${id}"] .b-more`).click(), o1.id); await p.waitForTimeout(300);
   const menu = await p.evaluate(() => [...document.querySelectorAll('.jk-menu')].filter(e => e.offsetWidth).pop()?.innerText || '');
-  ok('A5 menu okna ma „Schowaj panel z lewej” (T)', /Schowaj panel z lewej/.test(menu), menu.replace(/\s+/g, ' ').slice(0, 120));
-  if (/Schowaj panel z lewej/.test(menu)) { await p.locator('.jk-menu :text("Schowaj panel z lewej")').last().click(); await p.waitForTimeout(500); }
+  ok('A5 menu okna ma „Schowaj panel: Filtry” (T)', /Schowaj panel: Filtry/.test(menu), menu.replace(/\s+/g, ' ').slice(0, 120));
+  if (/Schowaj panel: Filtry/.test(menu)) { await p.locator('.jk-menu :text("Schowaj panel: Filtry")').last().click(); await p.waitForTimeout(500); }
   const o5 = await okno();
   ok('A6 zamknięty: filtry wracają na górę', !o5.otw && !o5.filtryWPanelu, JSON.stringify(o5));
   await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
@@ -50,7 +50,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   await p.locator('.jk-tab', { hasText: 'Ściana' }).first().click(); await p.waitForTimeout(1500);
   await p.evaluate(() => { const w = document.querySelector('.wall2').closest('.win'); w.querySelector('.b-more').click(); }); await p.waitForTimeout(300);
   const menuS = await p.evaluate(() => [...document.querySelectorAll('.jk-menu')].filter(e => e.offsetWidth).pop()?.innerText || '');
-  ok('B1 menu okna Ściany też ma „Panel z lewej” (T)', /Panel z lewej/.test(menuS), menuS.replace(/\s+/g, ' ').slice(0, 120));
+  ok('B1 menu okna Ściany też ma „Pokaż panel: Skład kart” (T)', /Pokaż panel: Skład kart/.test(menuS), menuS.replace(/\s+/g, ' ').slice(0, 120));
   ok('Z bez błędów strony', bledy.length === 0, bledy.join(' / ').slice(0, 300));
   console.log(`${wyn.filter(Boolean).length}/${wyn.length}`);
   await b.close();

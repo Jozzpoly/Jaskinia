@@ -327,11 +327,10 @@ const TYPES = {
       box.append(wrap);
       if (typeof panelOkna !== 'function') return;
       const cT = { get win() { const w = c.win, pp = ((w.st ||= {}).panele ||= {}); if (!pp.l) pp.l = { w: 280, zw: true }; return w; }, save: () => c.save(), onDispose: f => c.onDispose(f) };
-      const panelT = panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', min: 220, max: 420, dom: 280, klawisz: 't' });
+      const panelT = panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', nazwa: t('Filtry'), min: 220, max: 420, dom: 280, klawisz: 't' });
       const tools = sec.querySelector('.ktools'), chips = sec.querySelector('.kcounts');
       c.panelT?.(panelT); // the window's menu offers it too (50-shell.js)
       const domy = [chips, tools].filter(Boolean).map(el => [el, el.parentNode, el.nextSibling]);
-      const naglowek = h('h3', { class: 'wt-h', text: t('Filtry') });
       // moved as nodes, so the search keeps what is typed; the keyboard goes back where it was (second line Muse, 16 Dec:
       // the move lost the search field's focus; only the tools were checked, the counts alone never moved)
       const przenies = () => {
@@ -339,8 +338,8 @@ const TYPES = {
         wrap.classList.toggle('t-otwarty', otw);
         if (!pierwszy) return;
         const ae = document.activeElement, wrocic = ae && domy.some(d => d[0].contains(ae)) ? ae : null;
-        if (otw && pierwszy.parentNode !== tIn) tIn.append(naglowek, ...domy.map(d => d[0]));
-        else if (!otw && pierwszy.parentNode === tIn) { for (const [el, par, nx] of domy) par.insertBefore(el, nx && nx.parentNode === par ? nx : null); naglowek.remove(); }
+        if (otw && pierwszy.parentNode !== tIn) tIn.append(...domy.map(d => d[0])); // the panel's bar says „Filtry”
+        else if (!otw && pierwszy.parentNode === tIn) { for (const [el, par, nx] of domy) par.insertBefore(el, nx && nx.parentNode === par ? nx : null); }
         if (wrocic && document.activeElement !== wrocic) wrocic.focus({ preventScroll: true });
       };
       const moT = new MutationObserver(przenies);

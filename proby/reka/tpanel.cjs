@@ -37,9 +37,9 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   ok('D1 drugie T chowa panel, ściana wraca do pełnej szerokości', s2.pn === 0 && Math.abs(s2.wall - s0.wall) <= 2, JSON.stringify(s2));
   // E. Widok → panel z lewej
   await p.locator('.jk-tb', { hasText: 'Widok' }).first().click(); await p.waitForTimeout(300);
-  await p.locator('.jk-menu :text("Panel z lewej: skład kart i narzędzia")').first().click(); await p.waitForTimeout(500);
+  await p.locator('.jk-menu :text("Panel: skład kart i narzędzia")').first().click(); await p.waitForTimeout(500);
   const s3 = await stan();
-  ok('E1 Widok → „Panel z lewej” otwiera go', s3.pn >= 220, JSON.stringify(s3));
+  ok('E1 Widok → „Panel: skład kart…” otwiera go', s3.pn >= 220, JSON.stringify(s3));
   // F. reload: zostaje otwarty, reguła z wykresem zostaje
   await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
   const s4 = await stan();
