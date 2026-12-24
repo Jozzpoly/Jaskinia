@@ -148,7 +148,8 @@ Teren w Box3D (ta sama siatka dla obrazu i dla fizyki):
 
 Dwie sceny w jednym oknie: auto stoi na mapie, którą ktoś układa w oknie obok.
   const mapa = await jk.praca({ scena: '<id pracy z domu>' });   na żywo i do czytania: mapa.na(s => …), mapa.stan, mapa.teraz(), mapa.tu({ … }) (gdzie w niej jestem), mapa.naObecnych(…)
-  Klocek postawiony w edytorze przychodzi od razu, a zmienia się ją tam, gdzie się ją buduje. Ctrl+Z w grze cofa grę, nie mapę. id wybranej mapy trzymaj w swojej scenie.
+  Klocek postawiony w edytorze przychodzi od razu, a zmienia się ją tam, gdzie się ją buduje. Ctrl+Z w grze cofa grę, nie mapę. id wybranej mapy trzymaj w swojej scenie, jako osobny tekst.
+  Nic więcej nie piszesz: dom sam czyta ze sceny id rzeczy, których praca używa (mapy, modelu, innej pracy). W menu okna mapy stoi wtedy, co na niej jeździ, a z Twojej gry wraca się na mapę.
   Obietnica odrzuca, gdy id jest puste albo złe i gdy dom nie oddał pracy: złap to (catch) i stań na własnej ziemi. Zmieniasz mapę: stara.zamknij(). Najwyżej 8 scen naraz.
   Co leży w domu: (await jk.pytaj('read', { what: 'spis', rodzaj: 'siedlisko/1' })).rzeczy, kształt mówi cechy.format. Otwórz ją obok po kliknięciu: jk.pytaj('open', { rzecz: '<id>' }), a w innym narzędziu, które ten format czyta: { rzecz, narzedzie: '<id>' }
   (które umieją: spis z rodzaj: 'gosc/1' i cechy.czyta).

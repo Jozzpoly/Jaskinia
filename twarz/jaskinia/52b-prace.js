@@ -15,7 +15,7 @@
    A work goes to the house when he says so („Zostaw w Jaskini”) or with his word; never by itself. A guest opens works and
    builds on them in his browser, and leaves nothing. Cost: one save about a dozen rows written; the list is one row per work. */
 ICONS.t_praca = 'M3 4.5 8 2l5 2.5v6L8 13l-5-2.5z M3 4.5 8 7l5-2.5 M8 7v6';
-const PRACE_SPIS = '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=200&pola=id,wersja,utworzyl,utworzono,zmienil,zmieniono,cechy.nazwa,cechy.gosc,cechy.format,cechy.opis,cechy.od,cechy.z,cechy.z_wersji';
+const PRACE_SPIS = '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=200&pola=id,wersja,utworzyl,utworzono,zmienil,zmieniono,cechy.nazwa,cechy.gosc,cechy.format,cechy.opis,cechy.od,cechy.z,cechy.z_wersji,uzywa';
 const PRACE_SWIEZE = 60e3, PRACA_WPROST = 65536, PRACA_NAJWIECEJ = 1500000, PRACA_OBRAZ = 46000;
 const PRACE = { lista: null, t: 0, padlo: 0, wait: null, pelne: new Map(), rysuj: new Set(), robi: new Map(), portrety: new Map() };
 
@@ -97,7 +97,7 @@ function pracaZ(r) {
   // a signature (od) is what an agent says about itself, so it never reads as the owner or as „Ty”; names lose signs that turn writing round
   const czysto = (x, n) => lstr(typeof x === 'string' ? x.replace(/[\p{Cc}\p{Cf}]/gu, '') : '', n), od = czysto(c.od, 40);
   const udaje = /^(?:ty|you|jozz.*|w[lł]a[sś]ciciel|owner)$/i.test(od.trim()), a = rzAutor({ cechy: { od: udaje ? '' : od }, utworzyl: r.utworzyl });
-  return { id: r.id, wersja: r.wersja, nazwa: czysto(c.nazwa, 80) || t('bez nazwy'), gosc: c.gosc, format: lstr(c.format, 60) || null, opis: czysto(c.opis, 240), od: a.imie, jego: !!a.ja, z: c.z || null, kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
+  return { id: r.id, wersja: r.wersja, nazwa: czysto(c.nazwa, 80) || t('bez nazwy'), gosc: c.gosc, format: lstr(c.format, 60) || null, opis: czysto(c.opis, 240), od: a.imie, jego: !!a.ja, z: c.z || null, uzywa: arr(r.uzywa).filter(x => GOSC_ID.test(x)), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
 }
 const praceRysuj = () => { for (const f of PRACE.rysuj) { try { f(); } catch (err) { console.error(err); } } };
 /* the works of the house, without their content (that one is read when somebody opens it) */
