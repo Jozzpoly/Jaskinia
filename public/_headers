@@ -24,6 +24,9 @@
 /jaskinia/modele.mjs
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
+/jaskinia/mieszkancy.mjs
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
 /klocki/*
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=31536000, immutable

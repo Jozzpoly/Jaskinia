@@ -86,6 +86,8 @@ export function zbuduj() {
     'czeka-rachunki.mjs': czytaj(T('czeka-rachunki.mjs')),
     // jego modele dla gier w domu (worker/biblioteki.mjs, 'jaskinia/modele'): czytnik Blockbencha jest jeden, ten z okna „Materiały”
     'modele.mjs': czytaj(T('modele.mjs')).replace('/*BLOCKBENCH*/', () => czytaj(T('jaskinia', '56b-blockbench.js')).trimEnd()),
+    // mieszkańcy mapy dla każdej gry w domu ('jaskinia/mieszkancy'): jedno życie, które liczy i wyspa, i samochód
+    'mieszkancy.mjs': czytaj(T('mieszkancy.mjs')),
     // Przestrzeń: moduły ES ładowane przez import() z 54-przestrzen.js (bez zmian, jak trzy wyżej)
     ...Object.fromEntries(readdirSync(T('przestrzen')).filter((f) => f.endsWith('.mjs')).sort().map((f) => ['przestrzen/' + f, czytaj(T('przestrzen', f))])),
   };
