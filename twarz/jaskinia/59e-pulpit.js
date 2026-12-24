@@ -6,7 +6,7 @@
    tab; an agent lays it with jaskinia_poloz, writing only columns of windows by the names he sees. A link opens it as a new tab, so nobody's own layout is touched. Who took
    it over and changed something gives back the same thing in its next version: the house keeps both, and the other one sees a dot on his tab.
    What never travels: his notes (unless he says so), an address with its query, a work that only this browser holds (it goes to the house first, as with a link). */
-const PULPIT_MAX = 58e3, PULPITY = { lista: null, kiedy: 0, pyta: null };
+const PULPIT_MAX = 58e3, PULPITY = { lista: null, kiedy: 0, pyta: null, rysuj: new Set(), slad: '' };
 /* <pulpit-czyste> */
 function pulpitCzyste(L0) {
   const L1 = JSON.parse(JSON.stringify(L0)); L1.closed = []; delete L1.slady;
@@ -183,7 +183,8 @@ function pulpityCzytaj(sila) {
     PULPITY.lista = d.rzeczy.map(r => ({ id: r.id, w: r.wersja, kto: pulpitKto(r.autor), jego: pulpitJego(r.autor), od: Date.parse(r.utworzono) || 0, kiedy: Date.parse(r.zmieniono) || 0, nazwa: lstr((r.cechy || {}).nazwa, 60), poco: lstr((r.cechy || {}).poco, 300), slad: (r.cechy || {}).slad || null, szkic: pulpitSzkic(r.cechy || {}) })); PULPITY.kiedy = Date.now();
     let kropka = false; for (const sp of store.spaces) if (sp.dom) { const p = PULPITY.lista.find(x => x.id === sp.dom.id), tenSam = p && p.slad && p.slad === pulpitSlad(sp); if (tenSam && (p.w > sp.dom.w || sp.dom.slad !== p.slad)) { sp.dom.w = Math.max(p.w, sp.dom.w); sp.dom.slad = p.slad; persist(); } // his other computer gave it back, and this one already shows it
       const n = p && !tenSam && p.w > sp.dom.w ? p.w : 0; if ((sp.dom.nowa || 0) !== n) { if (n) sp.dom.nowa = n; else delete sp.dom.nowa; kropka = true; } }
-    if (kropka) { persist(); renderTabs(); } PRACE.rysuj.forEach(f => { try { f(); } catch (e) { console.error(e); } });
+    if (kropka) { persist(); renderTabs(); }
+    const slad = JSON.stringify(PULPITY.lista.map(p => [p.id, p.w, p.nazwa, p.poco])), inne = slad !== PULPITY.slad; PULPITY.slad = slad; if (inne) PULPITY.rysuj.forEach(f => { try { f(); } catch (e) { console.error(e); } }); // only who shows desks, and only when they changed: a list repainted under the hand loses his click
     return PULPITY.lista;
   }).catch(() => PULPITY.lista || []).finally(() => { PULPITY.pyta = null; }));
 }
