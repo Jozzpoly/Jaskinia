@@ -450,7 +450,7 @@ function fitDistrictLabels(svg, blisko = 1, tylkoBraki = false) {
     const maxw = +t.dataset.maxw, q = $('tspan.q', t);
     if (q && q.dataset.t == null) q.dataset.t = q.textContent;
     t.style.display = ''; t.removeAttribute('font-size'); if (q) q.textContent = q.dataset.t;
-    if (t.getComputedTextLength() <= maxw) continue;
+    if (t.getComputedTextLength() + (q ? 8 : 0) <= maxw) continue; // the gap before the number is not in the measure: „7 światów” ran into the frame
     if (q) q.textContent = '';
     // the smallest size counts on the screen: up close a family's name gets in where at 100% it had no room
     let fs = 12;
@@ -1351,9 +1351,21 @@ function newestVersion(r) {
   if (!v) return null;
   const ts = Math.floor(Date.parse(v.kiedy || '') / 1000), nowa = Date.now() / 1000 - ts < 3 * 86400, kiedy = nowa ? ago(ts) : verWhen(v);
   return verPlayA(r, v, { class: 'pt-ver' + (nowa ? ' nowa' : ''), draggable: 'false', title: verLabel(v) + '\nKlik: zagraj tę wersję · Shift+klik: obok tej, która już gra' },
-    playIcon(), h('b', { text: nowa ? 'Nowa wersja' : 'Najnowsza wersja' }), kiedy ? h('span', { text: kiedy }) : null);
+    playIcon(), h('b', { text: nowa ? 'Nowa wersja' : 'Najnowsza wersja' }), kiedy ? wiekKawalki(kiedy).map(x => h('span', { text: x })) : null);
 }
+// „40 min temu” in pieces: where the whole has no room, „40 min” stands, not „40 min te…” (a row one line high, the rest wraps out of sight)
+function wiekKawalki(tekst) { const m = tekst.match(/^(.+) (temu|ago)$/); return m ? [m[1] + ' ', m[2]] : [tekst]; } // the space stays for a reader and a copy; on the screen it hangs unseen
 const verSeen = v => { const t = Date.parse(v.sprawdzona || ''); return Number.isFinite(t) ? DTF.format(new Date(t)) : null; };
+/* On a phone the four newest and a button with the rest: fourteen versions of JV pushed „Po co to jest” two screens down (24 Dec 2026). On a larger screen, where
+   he compares them side by side, eight. A button for one or two is not worth a click. Opened, the list stays open until the page is loaded again */
+const wersjeOtwarte = new Set();
+function listaWersji(r, items) {
+  const ile = typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches ? 4 : 8;
+  if (items.length <= ile + 2 || wersjeOtwarte.has(r.name)) return h('ul', { class: 'vers-l' }, items);
+  const reszta = items.slice(ile), ul = h('ul', { class: 'vers-l' }, items.slice(0, ile),
+    h('li', { class: 'vr wiecej' }, h('button', { type: 'button', class: 'vr-a', onclick: () => { wersjeOtwarte.add(r.name); ul.lastChild.replaceWith(...reszta); reszta[0].querySelector('a')?.focus({ preventScroll: true }); } }, `Starsze wersje (${reszta.length})`)));
+  return ul;
+}
 function versionsRow(r) {
   const vs = versionsOf(r);
   const schowane = Array.isArray(r.wersje_odlozone) ? r.wersje_odlozone.filter(x => x && x.nazwa).map(x => `„${x.nazwa}” (${x.kto || '?'})`) : [];
@@ -1386,7 +1398,7 @@ function versionsRow(r) {
   return h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' },
     h('div', { class: 'vers-h', title: 'Dom dokłada nowe wersje sam i raz na dobę sprawdza, czy adres każdej odpowiada. Przekreślona: nie odpowiedział dwa razy z rzędu.' }, h('b', { text: 'Wersje do zagrania' }),
       h('span', { text: martwe ? `${vs.length - martwe} z ${vs.length} odpowiada` : String(vs.length) })),
-    h('ul', { class: 'vers-l' }, items),
+    listaWersji(r, items),
     galaz && r.default && galaz !== r.default ? h('p', { class: 'vers-src', title: `To, co tu gra, nie musi stać na ${r.default}.`, text: `Budowane z gałęzi ${galaz}, nie z ${r.default}.` }) : null,
     uwaga);
 }
@@ -2243,7 +2255,7 @@ if (JASK) window.__BIB = {
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
-  seismo, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
+  seismo, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };

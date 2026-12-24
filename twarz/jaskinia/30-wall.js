@@ -293,7 +293,7 @@ function wcNastroj(e, im) { // e: what the wall keeps of a card; written only wh
   if (!im.pion) im.linie.forEach((x, i) => { if (n.children[i].textContent !== x) n.children[i].textContent = x; });
 }
 // how long ago, in whole pieces: where „3 min temu” has no room „3 min” stands, not „3 min t…”
-const wcWiek = r => { const w = r.last_ts ? ago(r.last_ts) : t('bez commitów'), m = w.match(/^(.+) (temu|ago)$/); return (m ? [m[1], m[2]] : [w]).map(x => h('span', { text: x })); };
+const wcWiek = r => B.wiekKawalki(r.last_ts ? ago(r.last_ts) : t('bez commitów')).map(x => h('span', { text: x }));
 function wallCardInner(r, lod, sw, sh, sk, im) {
   const att = null;
   if (lod === 'D') return [h('i', { class: 'wc-dot' })];
@@ -1346,6 +1346,8 @@ function wallViewMenu(anchor, c) {
   openMenu(anchor, [
     { head: t('Widok ściany') },
     { label: t('Pokaż wszystko'), icon: 'fit', hint: '0', act: () => api?.fit() },
+    { label: t('Rozmiar kart według'), desc: t(WALL_DRV.find(x => x[0] === (st.size || 'a28'))[1]), sub: b => openMenu(b, [{ head: t('Rozmiar kart według') },
+      ...WALL_DRV.map(([v, tx]) => ({ label: t(tx), checked: (st.size || 'a28') === v, act: () => { c.commit(t('rozmiar kart według: {0}', t(tx)), () => { st.size = v; }); c.save(); } }))]) },
     { sep: true },
     { label: t('Ramki'), checked: st.showFrames !== false, act: () => flip('showFrames', st.showFrames !== false ? t('ukrycie ramek') : t('pokazanie ramek')) },
     { label: t('Powiązania (lekcje)'), desc: t('co przeszło z projektu do projektu'), checked: !!st.links, act: () => flip('links', st.links ? t('ukrycie powiązań') : t('pokazanie powiązań')) },
@@ -1364,10 +1366,11 @@ function wallViewMenu(anchor, c) {
 }
 function wallCtx(c) {
   const st = c.win.st;
+  // a phone's head has room for three signs; what decides the size of the cards is in „Widok” there (24 Dec 2026: the choice was cut in half and the signs stood behind the edge)
   const sel = h('select', { class: 'jk-sel-in', 'aria-label': t('Rozmiar kart według'),
     onchange: e => { c.commit(t('rozmiar kart według: {0}', e.target.selectedOptions[0].text), () => { st.size = e.target.value; }); c.save(); } },
     WALL_DRV.map(([v, tx]) => h('option', { value: v, selected: (st.size || 'a28') === v, text: t(tx) })));
-  return [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar według') }), sel),
+  return [...(c.phone ? [] : [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar według') }), sel)]),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ułóż karty od nowa: według rodzin, życia albo świeżości'), onclick: e => arrangeMenu(e.currentTarget, c) }, icon('grid4', 13), h('span', { class: 'lab', text: t('Ułóż…') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Nowa notatka na środku widoku (albo dwuklik w pustym miejscu)'), onclick: () => WALLS.get(c.id)?.addNote() }, icon('note', 13), h('span', { class: 'lab', text: t('Notatka') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ramki, powiązania, mapka'), onclick: e => wallViewMenu(e.currentTarget, c) }, icon('eye', 13), h('span', { class: 'lab', text: t('Widok') }))];

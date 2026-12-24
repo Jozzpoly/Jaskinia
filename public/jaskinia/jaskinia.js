@@ -4587,7 +4587,7 @@ function fitDistrictLabels(svg, blisko = 1, tylkoBraki = false) {
     const maxw = +t.dataset.maxw, q = $('tspan.q', t);
     if (q && q.dataset.t == null) q.dataset.t = q.textContent;
     t.style.display = ''; t.removeAttribute('font-size'); if (q) q.textContent = q.dataset.t;
-    if (t.getComputedTextLength() <= maxw) continue;
+    if (t.getComputedTextLength() + (q ? 8 : 0) <= maxw) continue; // the gap before the number is not in the measure: „7 światów” ran into the frame
     if (q) q.textContent = '';
     // the smallest size counts on the screen: up close a family's name gets in where at 100% it had no room
     let fs = 12;
@@ -5488,9 +5488,21 @@ function newestVersion(r) {
   if (!v) return null;
   const ts = Math.floor(Date.parse(v.kiedy || '') / 1000), nowa = Date.now() / 1000 - ts < 3 * 86400, kiedy = nowa ? ago(ts) : verWhen(v);
   return verPlayA(r, v, { class: 'pt-ver' + (nowa ? ' nowa' : ''), draggable: 'false', title: verLabel(v) + '\nKlik: zagraj tę wersję · Shift+klik: obok tej, która już gra' },
-    playIcon(), h('b', { text: nowa ? 'Nowa wersja' : 'Najnowsza wersja' }), kiedy ? h('span', { text: kiedy }) : null);
+    playIcon(), h('b', { text: nowa ? 'Nowa wersja' : 'Najnowsza wersja' }), kiedy ? wiekKawalki(kiedy).map(x => h('span', { text: x })) : null);
 }
+// „40 min temu” in pieces: where the whole has no room, „40 min” stands, not „40 min te…” (a row one line high, the rest wraps out of sight)
+function wiekKawalki(tekst) { const m = tekst.match(/^(.+) (temu|ago)$/); return m ? [m[1] + ' ', m[2]] : [tekst]; } // the space stays for a reader and a copy; on the screen it hangs unseen
 const verSeen = v => { const t = Date.parse(v.sprawdzona || ''); return Number.isFinite(t) ? DTF.format(new Date(t)) : null; };
+/* On a phone the four newest and a button with the rest: fourteen versions of JV pushed „Po co to jest” two screens down (24 Dec 2026). On a larger screen, where
+   he compares them side by side, eight. A button for one or two is not worth a click. Opened, the list stays open until the page is loaded again */
+const wersjeOtwarte = new Set();
+function listaWersji(r, items) {
+  const ile = typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches ? 4 : 8;
+  if (items.length <= ile + 2 || wersjeOtwarte.has(r.name)) return h('ul', { class: 'vers-l' }, items);
+  const reszta = items.slice(ile), ul = h('ul', { class: 'vers-l' }, items.slice(0, ile),
+    h('li', { class: 'vr wiecej' }, h('button', { type: 'button', class: 'vr-a', onclick: () => { wersjeOtwarte.add(r.name); ul.lastChild.replaceWith(...reszta); reszta[0].querySelector('a')?.focus({ preventScroll: true }); } }, `Starsze wersje (${reszta.length})`)));
+  return ul;
+}
 function versionsRow(r) {
   const vs = versionsOf(r);
   const schowane = Array.isArray(r.wersje_odlozone) ? r.wersje_odlozone.filter(x => x && x.nazwa).map(x => `„${x.nazwa}” (${x.kto || '?'})`) : [];
@@ -5523,7 +5535,7 @@ function versionsRow(r) {
   return h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' },
     h('div', { class: 'vers-h', title: 'Dom dokłada nowe wersje sam i raz na dobę sprawdza, czy adres każdej odpowiada. Przekreślona: nie odpowiedział dwa razy z rzędu.' }, h('b', { text: 'Wersje do zagrania' }),
       h('span', { text: martwe ? `${vs.length - martwe} z ${vs.length} odpowiada` : String(vs.length) })),
-    h('ul', { class: 'vers-l' }, items),
+    listaWersji(r, items),
     galaz && r.default && galaz !== r.default ? h('p', { class: 'vers-src', title: `To, co tu gra, nie musi stać na ${r.default}.`, text: `Budowane z gałęzi ${galaz}, nie z ${r.default}.` }) : null,
     uwaga);
 }
@@ -6380,7 +6392,7 @@ if (JASK) window.__BIB = {
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
-  seismo, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
+  seismo, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };
@@ -6604,6 +6616,7 @@ const ICONS = {
   keyboard: 'M2 4.5h12v7H2z M4.5 7h.01 M7 7h.01 M9.5 7h.01 M12 7h.01 M5 9.5h6',
   info: 'M8 2a6 6 0 1 1 0 12A6 6 0 0 1 8 2z M8 7.5v4 M8 5v.01',
   archive: 'M2.5 3h11v3h-11z M3.5 6v7.5h9V6 M6.5 9h3',
+  filtr: 'M2.5 4h11 M4.7 8h6.6 M6.7 12h2.6',
   layers: 'M8 2.5 14 6 8 9.5 2 6z M2 9l6 3.5L14 9',
   eye: 'M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z M8 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
   grid4: 'M2.5 2.5h4.5v4.5H2.5z M9 2.5h4.5v4.5H9z M2.5 9h4.5v4.5H2.5z M9 9h4.5v4.5H9z',
@@ -9582,10 +9595,12 @@ function statYear(m, W) {
   const q1 = quant(yearVals, 0.25), q2 = quant(yearVals, 0.5), q3 = quant(yearVals, 0.8);
   const wd0 = (diDate(0).getUTCDay() + 6) % 7; // weekday of the snapshot day, Monday = 0
   const weeks = 53, start = weeks * 7 - 1 - (6 - wd0); // di of the Monday 52 weeks back
-  const cell = clamp(Math.floor((Math.max(260, W) - 34) / weeks) - 2, 6, 15), g = 2, step = cell + g;
-  const Wv = 30 + weeks * step, Hv = 18 + 7 * step;
+  // a row of 53 weeks is 450 px at its smallest: on a phone its last four months, the liveliest, stood behind the edge (24 Dec 2026); there the year goes in two halves
+  const rzedy = W < 452 ? 2 : 1, naRzad = Math.ceil(weeks / rzedy);
+  const cell = clamp(Math.floor((Math.max(260, W) - 34) / naRzad) - 2, 6, 15), g = 2, step = cell + g, rzadH = 18 + 7 * step + 10;
+  const Wv = 30 + naRzad * step, Hv = rzedy * rzadH - 10;
   const svg = s('svg', { class: 'st-year', viewBox: `0 0 ${Wv} ${Hv}`, width: Wv, height: Hv, role: 'img', 'aria-label': t('Rok w commitach: {0} aktywnych dni w ostatnich 53 tygodniach.', yearVals.length) });
-  [0, 2, 4].forEach(i => svg.append(s('text', { class: 'wd', x: 0, y: 18 + i * step + cell - 1, text: WDN[i] })));
+  for (let q = 0; q < rzedy; q++) [0, 2, 4].forEach(i => svg.append(s('text', { class: 'wd', x: 0, y: q * rzadH + 18 + i * step + cell - 1, text: WDN[i] })));
   let lastM = -1;
   for (let wk = 0; wk < weeks; wk++) {
     for (let d = 0; d < 7; d++) {
@@ -9593,9 +9608,9 @@ function statYear(m, W) {
       if (di < 0) continue;
       const v = di < STAT.SPAN ? full[di] : 0;
       const lvl = !v ? 0 : v <= q1 ? 1 : v <= q2 ? 2 : v <= q3 ? 3 : 4;
-      const x = 30 + wk * step, y = 18 + d * step;
+      const y0 = Math.floor(wk / naRzad) * rzadH, x = 30 + (wk % naRzad) * step, y = y0 + 18 + d * step;
       svg.append(s('rect', { class: 'c l' + lvl, x, y, width: cell, height: cell, rx: 2 }, s('title', { text: `${diText(di)}: ${tn(v, 'commit', 'commity', 'commitów')}` })));
-      if (d === 0) { const dt = diDate(di); if (dt.getUTCMonth() !== lastM && dt.getUTCDate() <= 7) { lastM = dt.getUTCMonth(); svg.append(s('text', { class: 'mo', x, y: 11, text: MON[lastM] })); } }
+      if (d === 0) { const dt = diDate(di); if (dt.getUTCMonth() !== lastM && dt.getUTCDate() <= 7) { lastM = dt.getUTCMonth(); svg.append(s('text', { class: 'mo', x, y: y0 + 11, text: MON[lastM] })); } }
     }
   }
   return h('div', { class: 'st-yw' }, svg, h('div', { class: 'st-legend' }, t('mniej'), [0, 1, 2, 3, 4].map(l => h('i', { class: 'l' + l })), t('więcej')));
@@ -9916,7 +9931,7 @@ function wcNastroj(e, im) { // e: what the wall keeps of a card; written only wh
   if (!im.pion) im.linie.forEach((x, i) => { if (n.children[i].textContent !== x) n.children[i].textContent = x; });
 }
 // how long ago, in whole pieces: where „3 min temu” has no room „3 min” stands, not „3 min t…”
-const wcWiek = r => { const w = r.last_ts ? ago(r.last_ts) : t('bez commitów'), m = w.match(/^(.+) (temu|ago)$/); return (m ? [m[1], m[2]] : [w]).map(x => h('span', { text: x })); };
+const wcWiek = r => B.wiekKawalki(r.last_ts ? ago(r.last_ts) : t('bez commitów')).map(x => h('span', { text: x }));
 function wallCardInner(r, lod, sw, sh, sk, im) {
   const att = null;
   if (lod === 'D') return [h('i', { class: 'wc-dot' })];
@@ -10969,6 +10984,8 @@ function wallViewMenu(anchor, c) {
   openMenu(anchor, [
     { head: t('Widok ściany') },
     { label: t('Pokaż wszystko'), icon: 'fit', hint: '0', act: () => api?.fit() },
+    { label: t('Rozmiar kart według'), desc: t(WALL_DRV.find(x => x[0] === (st.size || 'a28'))[1]), sub: b => openMenu(b, [{ head: t('Rozmiar kart według') },
+      ...WALL_DRV.map(([v, tx]) => ({ label: t(tx), checked: (st.size || 'a28') === v, act: () => { c.commit(t('rozmiar kart według: {0}', t(tx)), () => { st.size = v; }); c.save(); } }))]) },
     { sep: true },
     { label: t('Ramki'), checked: st.showFrames !== false, act: () => flip('showFrames', st.showFrames !== false ? t('ukrycie ramek') : t('pokazanie ramek')) },
     { label: t('Powiązania (lekcje)'), desc: t('co przeszło z projektu do projektu'), checked: !!st.links, act: () => flip('links', st.links ? t('ukrycie powiązań') : t('pokazanie powiązań')) },
@@ -10987,10 +11004,11 @@ function wallViewMenu(anchor, c) {
 }
 function wallCtx(c) {
   const st = c.win.st;
+  // a phone's head has room for three signs; what decides the size of the cards is in „Widok” there (24 Dec 2026: the choice was cut in half and the signs stood behind the edge)
   const sel = h('select', { class: 'jk-sel-in', 'aria-label': t('Rozmiar kart według'),
     onchange: e => { c.commit(t('rozmiar kart według: {0}', e.target.selectedOptions[0].text), () => { st.size = e.target.value; }); c.save(); } },
     WALL_DRV.map(([v, tx]) => h('option', { value: v, selected: (st.size || 'a28') === v, text: t(tx) })));
-  return [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar według') }), sel),
+  return [...(c.phone ? [] : [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar według') }), sel)]),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ułóż karty od nowa: według rodzin, życia albo świeżości'), onclick: e => arrangeMenu(e.currentTarget, c) }, icon('grid4', 13), h('span', { class: 'lab', text: t('Ułóż…') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Nowa notatka na środku widoku (albo dwuklik w pustym miejscu)'), onclick: () => WALLS.get(c.id)?.addNote() }, icon('note', 13), h('span', { class: 'lab', text: t('Notatka') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ramki, powiązania, mapka'), onclick: e => wallViewMenu(e.currentTarget, c) }, icon('eye', 13), h('span', { class: 'lab', text: t('Widok') }))];
@@ -11205,8 +11223,8 @@ function statsCtx(c) {
   const f = statFilter(c.L), ranged = !!(TYPES[c.win.type] || {}).ranged;
   const seg = ranged ? h('div', { class: 'jk-seg', role: 'group', 'aria-label': t('Okres') },
     RANGES.map(([k, tx, short]) => h('button', { type: 'button', class: f.range === k ? 'on' : '', 'aria-pressed': String(f.range === k), text: t(short || tx), title: short ? t(tx) : null, onclick: () => c.setStats({ range: k }) }))) : null;
-  const fam = h('button', { class: 'jk-tb fam', type: 'button', title: ranged ? t('Okres i rodziny: wspólne dla wszystkich okien statystyk w tym układzie') : t('Rodziny: wspólne dla wszystkich okien statystyk w tym układzie'),
-    onclick: e => openStatsMenu(e.currentTarget, c, ranged) }, ranged ? h('span', { class: 'rl', text: t(rangeLabel(f.range)) + ' ·' }) : null, h('span', { class: 'fl', text: famLabel(f.fams) }), icon('chev', 12));
+  const fam = h('button', { class: 'jk-tb fam' + (f.fams.length ? ' on' : ''), type: 'button', 'aria-label': (ranged ? t(rangeLabel(f.range)) + ', ' : '') + famLabel(f.fams), title: ranged ? t('Okres i rodziny: wspólne dla wszystkich okien statystyk w tym układzie') : t('Rodziny: wspólne dla wszystkich okien statystyk w tym układzie'),
+    onclick: e => openStatsMenu(e.currentTarget, c, ranged) }, ranged ? h('span', { class: 'rl', text: t(rangeLabel(f.range)) }) : icon('filtr', 13), ranged ? h('span', { class: 'sep', 'aria-hidden': 'true', text: '·' }) : null, h('span', { class: 'fl', text: famLabel(f.fams) }), icon('chev', 12));
   return [seg, fam].filter(Boolean);
 }
 function openStatsMenu(anchor, c, ranged) {
@@ -11228,7 +11246,7 @@ function renderStatsAll(box, c) {
     h('section', { class: 'st-pl side' }, stHead(t('Kiedy powstają commity'), t('od początku')), statHours(m)),
     h('section', { class: 'st-pl main' }, stHead(t('Projekty w okresie'), t('{0} dni · kliknij, żeby zaznaczyć', m.N)), statRanking(m, c.select, c.selName())),
     h('section', { class: 'st-pl side' }, stHead(t('Rodzaje gałęzi'), t('po przedrostku nazwy')), statKinds(m)),
-    h('section', { class: 'st-pl main' }, stHead(t('Rok w commitach'), t('ostatnie 53 tygodnie')), statYear(m, W >= 1100 ? (W - 52) * 0.64 : W - 46)),
+    h('section', { class: 'st-pl main' }, stHead(t('Rok w commitach'), t('ostatnie 53 tygodnie')), statYear(m, W >= 1100 ? (W - 52) * 0.64 : W - 58)),
     h('section', { class: 'st-pl side' }, stHead(t('Ciekawostki'), t('liczone z danych')), statFacts(m)));
   box.append(h('div', { class: 'jk-pad st' }, grid, h('p', { class: 'st-foot', text: t('Commity to praca Twoja i agentów razem: agenci podpisują się Twoim kontem, więc dziś nie da się ich rozdzielić. Ślad agenta dają tylko gałęzie codex/.') })));
 }
@@ -11250,7 +11268,7 @@ function renderRanking(box, c) {
 }
 function renderYear(box, c) {
   const m = statModel(statFilter(c.L));
-  box.append(h('div', { class: 'jk-pad st' }, h('section', { class: 'st-pl flat' }, stHead(t('Rok w commitach'), `${t('ostatnie 53 tygodnie')} · ${famLabel(m.fams)}`), statYear(m, c.size.w - 30)),
+  box.append(h('div', { class: 'jk-pad st' }, h('section', { class: 'st-pl flat' }, stHead(t('Rok w commitach'), `${t('ostatnie 53 tygodnie')} · ${famLabel(m.fams)}`), statYear(m, c.size.w - 58)),
     h('section', { class: 'st-pl flat' }, stHead(t('Ciekawostki'), t('liczone z danych')), statFacts(m))));
 }
 function renderWhen(box, c) {
@@ -11384,7 +11402,7 @@ const TYPES = {
   rok: { group: 'stat', stats: true, sized: true, name: 'Rok w commitach', glyph: 't_rok', desc: 'Kalendarz ostatnich 53 tygodni i ciekawostki.', render: renderYear, ctx: statsCtx },
   zegar: { group: 'stat', stats: true, name: 'Kiedy i jak', glyph: 't_zegar', desc: 'Godziny, dni tygodnia i rodzaje gałęzi.', render: renderWhen, ctx: statsCtx },
   puls: { group: 'stat', sized: true, fill: true, name: 'Puls', glyph: 't_puls', desc: 'Wszystkie repo razem, dzień po dniu od maja.',
-    render(box, c) { const sec = B.seismo(); const svg = sec.querySelector('svg'); svg.style.height = Math.max(50, c.size.h - 74) + 'px'; box.append(sec); } },
+    render(box) { box.append(B.seismo()); } }, // as tall as the window leaves it (jaskinia.css): its heading may take two lines
   historia: { group: 'stat', sized: true, name: 'Historia', glyph: 't_historia', desc: 'Każdy projekt jako grzbiet w czasie, od najstarszego do najmłodszego.',
     render(box, c) { box.append(pad(B.ridgeline(Math.max(300, Math.floor(c.size.w - 30))))); } },
   notatki: { group: 'misc', name: 'Notatki', glyph: 't_notatki', desc: 'Twoje notatki. Zapisują się same; cofanie układu ich nie rusza.', render: renderNotes, ctx: notesCtx },
@@ -12585,10 +12603,22 @@ function fixIds(box, id) {
    buttons, the version's date, the pin and the arrows (the keys and the menu have them), and never leaves a half of a button (Jozz's recording, 23 Dec:
    „Suw”, „S”, half of a bubble, in both windows he compared). The sliders stay the longest */
 const GLOWA_CIASNO = 6;
+// is this text cut, even by a part of a pixel? (scrollWidth is rounded and says no when the ellipsis is already there)
+function ucietyNapis(e) { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.05; }
 function zmiescGlowe(ctx) {
   const head = ctx.parentElement; if (!head || !ctx.clientWidth) return;
+  if (phone) { zmiescTel(head, ctx); return; }
   let n = 0; const ustaw = () => { for (let i = 1; i <= GLOWA_CIASNO; i++) head.classList.toggle('ciasno' + i, i <= n); };
   ustaw(); while (n < GLOWA_CIASNO && ctx.scrollWidth > ctx.clientWidth + 1) { n++; ustaw(); }
+}
+/* On a phone the head says whole words too (24 Dec 2026: „Commity dzień p…”, „Stan według re…”, „wsz…”, a sliver of a letter in the project's chip). The first of
+   these that goes in whole: the window's name a little narrower, the chips saying less (the project's keeps its sign, the filter its period; the bar above names the
+   project), the name narrower still, no pin; only a name that does not go in at its narrowest is cut */
+const GLOWA_TEL = ['', 'w88', 'krotko', 'krotko w88', 'krotko w76', 'krotko w76 bezpin', 'krotko w62 bezpin sam'];
+function zmiescTel(head, ctx) {
+  const ustaw = zb => { for (const k of ['w88', 'w76', 'w62', 'krotko', 'bezpin', 'sam']) head.classList.toggle('tel-' + k, zb.split(' ').includes(k)); };
+  const ciasno = () => [ctx, ...ctx.children].some(e => e.scrollWidth > e.clientWidth + 1) || [...head.querySelectorAll('.wtype .tn, .wctx b, .wctx span')].some(e => e.offsetParent && !e.children.length && ucietyNapis(e));
+  for (const zb of GLOWA_TEL) { ustaw(zb); if (!ciasno()) return; }
 }
 const glowaRO = typeof ResizeObserver === 'function' ? new ResizeObserver(l => { for (const x of l) zmiescGlowe(x.target); }) : null;
 function updateHead(id) {
@@ -12602,7 +12632,7 @@ function updateHead(id) {
   const kids = [];
   if (T.follows) {
     const n = w.pin || store.sel, r = R[n];
-    kids.push(h('button', { class: 'jk-proj', type: 'button', title: w.pin ? t('To okno jest przypięte do tego projektu. Kliknij, żeby wybrać inny.') : t('Pokazuje zaznaczony projekt. Kliknij, żeby wybrać inny.'),
+    kids.push(h('button', { class: 'jk-proj' + (w.pin && w.pin !== store.sel ? ' inny' : ''), type: 'button', 'aria-label': r ? r.short : null, title: w.pin ? t('To okno jest przypięte do tego projektu. Kliknij, żeby wybrać inny.') : t('Pokazuje zaznaczony projekt. Kliknij, żeby wybrać inny.'),
       onclick: e => openPicker(e.currentTarget, nm => pickProject(id, nm), n) }, r ? sigil(r, 18) : null, h('b', { text: r ? r.short : '—' }), icon('chev', 12)),
       wersjaGuzik(id), // which version of the project a game window plays (40-types.js)
       h('button', { class: 'jk-pin' + (w.pin ? ' on' : ''), type: 'button', 'aria-pressed': String(!!w.pin),
@@ -14079,9 +14109,10 @@ function selZwin() {
     b.classList.remove('tylko-znak');
     if (!phone) return;
     const n = b.querySelector('.sl b');
-    if (!n || n.scrollWidth <= n.clientWidth + 1) return;
-    const w = L && L.wins[phoneCurrent()];
-    const nazwaWOknie = !!(w && typeOf(w).follows && (w.pin || store.sel) === store.sel);
+    if (!n) return;
+    for (const st of ['', '88%', '76%', '64%']) { n.style.fontStretch = st; if (!ucietyNapis(n)) return; }
+    const w = L && L.wins[phoneCurrent()], wGlowie = RT.get(phoneCurrent())?.el.querySelector('.jk-proj b');
+    const nazwaWOknie = !!(w && typeOf(w).follows && (w.pin || store.sel) === store.sel && wGlowie && wGlowie.offsetParent && !ucietyNapis(wGlowie));
     if (nazwaWOknie || n.clientWidth < 48) b.classList.add('tylko-znak');
   });
 }
@@ -15136,7 +15167,8 @@ const rekaTu = e => (zPosredniej(e) ? rekaWOknie(e) : !!(e && e.frame) && (e.fra
    Whichever way the word of it came (dotyk from any tool of the house, praca/dotyk from one with a living work), a key he holds in the game beside goes on */
 function rekaPrzyszla(e) { if (typeof wejscieReka === 'function') wejscieReka(e); for (const x of LIVE.values()) x.rekaGdzieIndziej = x !== e; ramkaReki = e.id; if (L.focus === e.id) return false; focusWin(e.id, true); return true; }
 function liveOf(src) { for (const e of LIVE.values()) if (e.frame && e.frame.contentWindow === src) return e; return null; }
-function liveName(e) { return e.hello ? (e.hello.name + (e.hello.version ? ' ' + e.hello.version : '')) : (e.title || hostOf(e.url)); }
+/* a game that says a commit for its version („JV Web 93965b10a5…”) goes by the name its version has in the house („JV Web · powtórz przejazd”) */
+function liveName(e) { return !e.hello ? (e.title || hostOf(e.url)) : /^[0-9a-f]{7,40}$/i.test(e.hello.version || '') ? (e.title || e.hello.name) : e.hello.name + (e.hello.version ? ' ' + e.hello.version : ''); }
 const DEMO_URL = 'pokaz:pilki'; // the demo lab carried inside the build (LAB_DEMO, docs/przyrzad/demo.html)
 function hostOf(u) { if (u === DEMO_URL) return t('Piłki: pokaz kontraktu'); try { const x = new URL(u); return x.protocol === 'file:' ? x.pathname.split('/').pop() || u : x.host + (x.pathname.length > 1 ? x.pathname.replace(/\/$/, '') : ''); } catch { return u; } }
 /* where the page of this window came from. A tool of the house has no origin and can go nowhere (worker/okno-goscia.mjs). A game has its own, and what is
@@ -18002,7 +18034,9 @@ function zywaScal(p, z) {
 }
 /* </zywa-scal> */
 /* the motor between tabs: a lock of the browser, which lets go by itself when the tab is gone. A hidden tab, whose clocks the browser slows
-   down, gives it to a visible one, and so does a tab where the window that had it is closed */
+   down, gives it to a visible one, and so does a tab where the window that had it is closed. It keeps its hands off for three seconds then: the hidden
+   tab wakes once a second and the visible one asks a little less often, so with an unlucky beat the hidden one was first every time and the world on
+   his screen stood still (one start in fifty, Opus Code, 24 Dec) */
 function zywaZamek(p) {
   if (!navigator.locks || p.zamek) return true;
   if (!p.pytamZamek && Date.now() > (p.zamekT || 0)) {
@@ -18015,7 +18049,7 @@ function zywaZamek(p) {
   }
   return !p.obcySilnik;
 }
-function zywaOddajSilnik(klucz, widac) { const p = ZYWE.get(klucz); if (p && p.zamek && ((document.hidden && widac) || !zywaSilnikZyje(p))) p.zamek(); }
+function zywaOddajSilnik(klucz, widac) { const p = ZYWE.get(klucz); if (p && p.zamek && ((document.hidden && widac) || !zywaSilnikZyje(p))) { p.zamek(); p.obcySilnik = true; p.zamekT = Date.now() + 3000; } }
 const zywaSplucz = zegnaj => { for (const p of ZYWE.values()) zywaZapisz(p, zegnaj); };
 addEventListener('pagehide', () => zywaSplucz(true));
 addEventListener('beforeunload', () => zywaSplucz(true));
@@ -19434,6 +19468,7 @@ Object.assign(TYPES, {
   przestrzen: { group: 'all', name: 'Przestrzeń', glyph: 't_przestrzen', fill: true, noZoom: true, key: 'przestrzen',
     desc: 'Twoje projekty w dwóch stanach: stały (tam, gdzie je położysz) i ciekły (wypełniają okno, ważniejsze większe). K przełącza.',
     stKey: st => (st && st.v) || 1, // the window keeps its own state (t, step of undo): no rebuild for it, onSt says it
+    menu: id => { const m = PRZ.get(id)?.inst?.api?.menuOkna?.(); return m ? [{ sep: true }, { label: t('Rozmiar według'), desc: m.miara.teraz, sub: b => openMenu(b, [{ head: t('Rozmiar według') }, ...m.miara.wybor]) }, ...m.przelaczniki] : []; },
     render: renderPrzestrzen, ctx: c => [PRZ_PASKI.get(c.id) || (PRZ_PASKI.set(c.id, h('span', { class: 'prz-pasek' })), PRZ_PASKI.get(c.id))] },
 });
 /* the look changed (theme, light/dark, life ramp: 45-settings.js applyLook sets data-* on <html>): colours follow without
