@@ -1167,8 +1167,10 @@ const obcy = () => { if (UI.wlasciciel) return false; try { return !localStorage
 // zwin: a project's card keeps it folded for him too: its place, open, is the window „Stan według repo”, and until 24 Dec the tab „Projekt” showed the same English shorthand twice
 function stateNote(r, zwin) {
   const n = stateNoteEl(r), o = obcy();
-  return n && (zwin || o) ? h('details', { class: 'snote-g', 'data-obcy': o && !zwin ? '1' : null }, h('summary', { text: 'Notatka robocza agentów' }), n) : n;
+  return n && (zwin || o) ? zwinieta('Notatka robocza agentów', n, o && !zwin) : n;
 }
+const zwinieta = (tytul, co, dlaObcych) => h('details', { class: 'snote-g', 'data-obcy': dlaObcych ? '1' : null }, h('summary', { text: tytul }), co);
+const dlaAgentow = (tytul, co) => (obcy() ? zwinieta(tytul, co, true) : co); // agents' own shorthand: a stranger opens it if he wants to
 function stateNoteEl(r) {
   const st = r.state; if (!st) return null;
   const base = `${r.url}/blob/${st.sha || r.default}/${st.path}`;
@@ -2322,7 +2324,7 @@ if (JASK) window.__BIB = {
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
-  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
+  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, obrazGry, ruchKadru, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };

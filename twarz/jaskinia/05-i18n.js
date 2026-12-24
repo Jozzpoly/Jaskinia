@@ -1253,6 +1253,7 @@ const EN = {
   'z innej karty': 'from another tab', 'z tej karty, przed scaleniem': 'from this tab, before merging',
   'z tej przeglądarki, sprzed pierwszego wejścia': 'from this browser, before the first sign-in',
   'dwie karty zmieniły to samo: {0}': 'two tabs changed the same thing: {0}',
+  'Uwagi robocze dla agentów: {0}': 'Working notes for the agents: {0}',
   'To samo zmieniło się w dwóch kartach naraz. Nowsza notatka i układ z tej karty zostały, a druga wersja czeka w kopiach automatycznych.': 'The same thing changed in two tabs at once. The newer note and this tab\'s layout stayed; the other version waits in the automatic copies.',
   'pamięć wyczyszczona z zewnątrz, Jaskinia zapisana z powrotem': 'storage wiped from outside, Jaskinia written back',
   'Inna strona pod tym adresem wyczyściła pamięć przeglądarki. Zapisałem Jaskinię z powrotem z tej karty.': 'Another page at this address wiped the browser storage. I wrote Jaskinia back from this tab.',

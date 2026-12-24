@@ -296,7 +296,10 @@ function wcImie(nazwa, lod, sw, sh, sk) {
   };
   if (lod !== 'S') { const W = (sw / sh > 2.1 ? w * 0.46 : w - 29) - (znak ? (lod === 'XL' ? 55 : 41) : 0) - 7; n = wcRzad(nazwa, W, lod === 'XL' ? 19 : 15, 11.5) || { ...zPoczatku(W, 34, 14, 2) }; }
   else if (w < 58 && h0 > w * 1.5) n = { ...(wcRzad(nazwa, h0 - 13, 11.5, 9) || { linie: [nazwa], fs: 9, st: 62.5 }), pion: 1 };
-  else n = zPoczatku(w - 18.6, h0 - 9 - ex * 15, 12, 3);
+  else { // a name that goes in only without the margins takes them, before it would lose its end („Minecraft | Like” on a phone, 24 Dec: two pixels short)
+    const H = h0 - 9 - ex * 15, cala = wcCala(s, w - 18.6, H, 12, 3), bezMarg = cala ? null : wcCala(s, w - 11.6, H, 12, 3);
+    n = cala || (bezMarg ? { ...bezMarg, ciasna: 1 } : zPoczatku(w - 18.6, H, 12, 3));
+  }
   n.kod = `${n.fs}|${n.st}|${n.linie.join('/')}`; if (wcImiona.size > 2000) wcImiona.clear(); wcImiona.set(k, n); return n;
 }
 function wcNastroj(e, im) { // e: what the wall keeps of a card; written only when something changes, because each writing costs a frame of a zoom
@@ -544,7 +547,7 @@ function renderWall(box, c) {
       if (sx(it.x + it.w) < -60 || sx(it.x) > W + 60 || sy(it.y + it.h) < -60 || sy(it.y) > H + 60) { const e0 = els.get(it.k); if (e0) e0.el.hidden = true; continue; }
       const lod = wallLod(sw, sh), im = wcImie(r.short, lod, sw, sh, st.sklad);
       // rebuild when the representation changes (detail level, or a size bucket that changes what fits)
-      const key = `${lod}|${lod === 'XXL' ? 'x' : lod === 'S' ? Math.round(sw / 12) : Math.round(sh / 16)}|${Math.round(sw / sh * 4)}|${it.hand ? 'h' : ''}${it.nowe ? 'n' : ''}|${skKey}|${im ? im.linie.length + (im.pion ? 'p' : '') : ''}`;
+      const key = `${lod}|${lod === 'XXL' ? 'x' : lod === 'S' ? Math.round(sw / 12) : Math.round(sh / 16)}|${Math.round(sw / sh * 4)}|${it.hand ? 'h' : ''}${it.nowe ? 'n' : ''}|${skKey}|${im ? im.linie.length + (im.pion ? 'p' : im.ciasna ? 'c' : '') : ''}`;
       let e = els.get(it.k);
       // a few drawings per frame: a card on screen waiting for its turn keeps its drawing a frame or two longer, so a
       // whole wall crossing the same size at once is drawn over a few frames instead of in one long one
@@ -555,7 +558,7 @@ function renderWall(box, c) {
         const ne = h('div', { class: `wc lod-${lod}`, 'data-k': it.k, 'data-repo': r.name, tabindex: lod === 'D' ? -1 : 0, role: 'button',
           'aria-label': `${r.short}, ${LIFE[r.life]?.label || ''}, ${t('ostatni commit')} ${ago(r.last_ts)}`,
           style: { '--life': lvl === -2 ? 'var(--ash)' : lvl === -1 ? 'var(--ash)' : lvl === 0 ? 'var(--h0)' : `var(${heatVar(lvl)})` } },
-          h('div', { class: 'wc-box' + (lvl === -1 ? ' empty' : '') }, ...wallCardInner(r, lod, sw, sh, st.sklad, im)), wallAtt(r, lod, st.sklad),
+          h('div', { class: 'wc-box' + (lvl === -1 ? ' empty' : '') + (im && im.ciasna ? ' ciasna' : '') }, ...wallCardInner(r, lod, sw, sh, st.sklad, im)), wallAtt(r, lod, st.sklad),
           it.nowe && lod !== 'D' ? h('span', { class: 'wc-new', text: t('nowe') }) : null);
         if (lod === 'D') ne.title = r.short;
         if (it.hand) ne.classList.add('hand');

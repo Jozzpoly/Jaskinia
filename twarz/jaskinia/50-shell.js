@@ -2185,7 +2185,8 @@ function selZwin() {
     if (!phone) return;
     const n = b.querySelector('.sl b');
     if (!n) return;
-    for (const st of ['', '88%', '76%', '64%']) { n.style.fontStretch = st; if (!ucietyNapis(n)) return; }
+    // the number of the version goes before the project's name does (a phone 360 px wide, 24 Dec: „ReflexBrain” stood nowhere in „Statystyki”)
+    for (const ciasno of [false, true]) { bar.classList.toggle('jk-ciasno', ciasno); for (const st of ['', '88%', '76%', '64%']) { n.style.fontStretch = st; if (!ucietyNapis(n)) return; } }
     const w = L && L.wins[phoneCurrent()], wGlowie = RT.get(phoneCurrent())?.el.querySelector('.jk-proj b');
     const nazwaWOknie = !!(w && typeOf(w).follows && (w.pin || store.sel) === store.sel && wGlowie && wGlowie.offsetParent && !ucietyNapis(wGlowie));
     if (nazwaWOknie || n.clientWidth < 48) b.classList.add('tylko-znak');
@@ -2970,11 +2971,12 @@ function boot() {
   L = space.L;
   updateSelStyle(); renderSelBox(); renderTabs(); updateUndoUI();
   if (document.fonts) document.fonts.ready.then(() => selZwin()); // the display face changes the names' widths once it loads
+  if (typeof ResizeObserver === 'function') { const obok = new ResizeObserver(() => selZwin()); for (const x of selBox.parentElement.children) if (x !== selBox) obok.observe(x); } // a neighbour in the bar came or grew (a word to him, a request): the chip gives way again (24 Dec: „ReflexBr” beside the number)
   bindKeys();
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  drzwiStart = askDoor(); drzwiStart.then(ja => { if (ja) B.UI.wlasciciel = true; czekaStart(); wejsciaStart(); doCiebieStart(); if (ja) for (const d of document.querySelectorAll('.snote-g[data-obcy]')) d.replaceWith(...d.querySelectorAll('.snote')); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  drzwiStart = askDoor(); drzwiStart.then(ja => { if (ja) B.UI.wlasciciel = true; czekaStart(); wejsciaStart(); doCiebieStart(); if (ja) for (const d of document.querySelectorAll('.snote-g[data-obcy]')) d.replaceWith(...[...d.children].slice(1)); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   /* a drag that starts on what cannot be selected (a plot of the map, a card, a window's bar) selects nothing in the window it passes over either: the browser would mark
      the neighbour's text from there (a blind hand, 24 Dec, from the map over the Kataster) */
   stage.addEventListener('pointerdown', e => {

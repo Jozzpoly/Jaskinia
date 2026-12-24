@@ -36,6 +36,9 @@ const wyniki = []; const ok = (n, c, d) => { wyniki.push(c); console.log((c ? 'T
   const celKat = [kat[0] + kat[2] / 2, kat[1] + kat[3] / 2];
 
   // A. ciekły (domyślny): kafel planet-matter-lab nad Katastrem
+  // dane żywe z domu przychodzą kilka sekund po wejściu i potrafią przestawić mozaikę: chwyt zaczyna się dopiero, gdy kafle stoją (24 XII: A4 padała tylko na GitHubie)
+  const stoja = () => p.evaluate(() => JSON.stringify(Object.values([...window.__PRZESTRZEN.values()].pop().cele()).map(r => [r.x, r.y, r.w, r.h].map(Math.round))));
+  for (let i = 0, bylo = '', spokoj = 0; i < 40 && spokoj < 4; i++) { const t = await stoja(); spokoj = t === bylo ? spokoj + 1 : 0; bylo = t; await p.waitForTimeout(500); }
   const a0 = await kafel('planet-matter-lab'); ok('A0 kafel planet-matter-lab widać', !!a0, JSON.stringify(a0));
   const r1 = await nies(a0, celKat);
   ok('A1 nad Katastrem: przy ręce podpowiedź „puść: zaznacz planet-matter-lab”', /zaznacz planet-matter-lab/.test(r1.h || ''), r1.h);
@@ -43,7 +46,7 @@ const wyniki = []; const ok = (n, c, d) => { wyniki.push(c); console.log((c ? 'T
   ok('A2b przy ręce jedzie znak rzeczy (nie sama chmurka)', r1.znak === true, String(r1.znak));
   ok('A3 po puszczeniu wybrany projekt to planet-matter-lab', /planet-matter-lab/.test(await wybrany()), await wybrany());
   const a4 = await kafel('planet-matter-lab');
-  ok('A4 kafel wrócił na swoje miejsce w Przestrzeni (±3 px)', a4 && Math.abs(a4[0] - a0[0]) <= 3 && Math.abs(a4[1] - a0[1]) <= 3, JSON.stringify(a4));
+  ok('A4 kafel wrócił na swoje miejsce w Przestrzeni (±3 px)', a4 && Math.abs(a4[0] - a0[0]) <= 3 && Math.abs(a4[1] - a0[1]) <= 3, JSON.stringify([a0, a4, await p.evaluate(() => [...window.__PRZESTRZEN.values()].pop().wiesc())]));
   ok('A5 podpowiedź zgasła', (await podpowiedz()) === null);
   const wiersz = await p.evaluate(() => { const w = [...document.querySelectorAll('section.win')].find(e => e.offsetWidth && /Kataster/.test(e.querySelector('.wtype')?.textContent || '')); const b = w.querySelector('.wbody').getBoundingClientRect(); const r = w.querySelector('[data-repo="planet-matter-lab"]'); if (!r) return null; const q = r.getBoundingClientRect(); return q.top >= b.top - 1 && q.top < b.bottom - 10; });
   ok('A6 Kataster pokazuje wiersz planet-matter-lab (przewinięty do niego)', wiersz === true, String(wiersz));
