@@ -1240,7 +1240,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .whead.ciasno1 > .wgk, .whead.ciasno1 > .wgk-pod { padding: 0 6px; }
 .whead.ciasno2 .jk-pin span, .whead.ciasno2 .ok-narz:not(.ok-suw) .ok-opis, .whead.ciasno2 .ok-narz:not(.ok-suw):has(> svg) > span { display: none; }
 .whead.ciasno3 .gra-wer { min-width: 0; flex: none; } .whead.ciasno3 .gra-wer span { display: none; }
-.whead.ciasno4 .jk-pin, .whead.ciasno4 .ok-narz:not(.ok-suw):not(.on), .whead.ciasno4 .ok-pokoj { display: none; }
+.whead.ciasno4 .jk-pin, .whead.ciasno4 .ok-narz:not(.ok-suw):not(.ok-pow):not(.on), .whead.ciasno4 .ok-pokoj { display: none; }
 .whead.ciasno5 .ok-suw .ok-opis, .whead.ciasno5 .ok-suw:has(> svg) > span { display: none; }
 .whead.ciasno6 .gra-wer, .whead.ciasno6 .ok-narz:not(.ok-suw), .whead.ciasno6 .jk-proj .cv { display: none; }
 
@@ -2627,6 +2627,9 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .pr-karta .btn { flex: none; }
 .pr-ob { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 7px; background: var(--ground-2); color: var(--ink-3); }
 .pr-ob img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pr-znak { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; color: color-mix(in srgb, var(--ink-3) 62%, transparent); }
+.pr-znak .ic { stroke-width: 1.6px; } .pr-znak .ic path { vector-effect: non-scaling-stroke; }
+.pr-znak canvas { position: absolute; left: 50%; top: 50%; transform: translate(-26%, -36%); mask-image: radial-gradient(closest-side, #000 86%, transparent 99%); } /* the outer rings run up to the edge of their canvas: cut straight they looked like a mistake */
 .pr-ob.mala { width: 92px; height: 60px; }
 .pr-zeslowem { all: unset; justify-self: start; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); padding: 1px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--hand) 40%, var(--rule-2)); }
 .pr-zeslowem svg { color: var(--hand); }
@@ -2669,6 +2672,17 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 #kartka-rzeczy .kr-s { width: min(680px, 100%); } #kartka-rzeczy h1 { font-family: var(--font-display); font-size: clamp(24px, 4vw, 38px); line-height: 1.1; margin: 4px 0 14px; overflow-wrap: anywhere; }
 #kartka-rzeczy p { margin: 0 0 12px; } #kartka-rzeczy .kr-r, #kartka-rzeczy .kr-c { font-size: 13px; color: var(--ink-3); } #kartka-rzeczy .kr-t { font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 #kartka-rzeczy img { display: block; max-width: 100%; max-height: 52vh; border-radius: 10px; margin: 0 0 14px; }
+/* the same ride again and its runs, one on another (52l-przejazd.js) */
+.lv-jazda { flex: none; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; } .lv-jazda[hidden] { display: none; } .lv-jazda.stare { color: var(--ink-3); font-weight: 500; }
+.jz { border: 1px solid var(--rule); border-radius: 10px; padding: 8px 10px 9px; margin-bottom: 6px; background: var(--plate); }
+.jz header { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; min-width: 0; } .jz header span { color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jz header .jz-ser { margin-left: auto; flex: 0 1 auto; min-width: 0; font-size: 11.5px; padding: 2px 7px; } .jz header .jz-ser span { color: var(--ink-2); } .jz-pole { margin-top: 6px; }
+.bok-jz { display: flex; align-items: center; gap: 4px; flex: none; padding: 3px 8px 4px; border-bottom: 1px solid var(--rule); background: var(--ground-2); min-width: 0; } .bok-jz[hidden], .win:not(.przy) > .bok-jz { display: none; } .bok-jz .jk-tb { flex: none; padding: 2px 8px; font-size: 11.5px; }
+.bok-jz-w { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); } .bok-jz-w.stare { color: var(--ink-3); font-weight: 500; }
+.jz-pole { position: relative; } .jz-wyk { display: block; width: 100%; height: 112px; } .jz-l { stroke-width: 1.6; opacity: .95; } .jz-l.moja { stroke-width: 2.3; } .jz-l.dawna { opacity: .5; stroke-dasharray: 4 3; } .jz-os { stroke: var(--rule-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.jz-skala { position: absolute; inset: 0 2px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; font: 10.5px/1.1 var(--font-code); color: var(--ink-3); } .jz-skala span:last-child { display: flex; justify-content: flex-end; }
+.jz ol { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: 12px; } .jz li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; min-width: 0; } .jz li i { width: 9px; height: 9px; border-radius: 3px; flex: none; align-self: center; } .jz li b { font-weight: 600; } .jz li.stare b, .jz li.stare .jz-w { color: var(--ink-3); }
+.jz-w { font-variant-numeric: tabular-nums; color: var(--ink-2); } .jz-w.naj { color: var(--ink); font-weight: 700; } .jz-zle { color: var(--warn); } .jz li small { color: var(--ink-3); font-size: 11px; }
 
 </style>
 <div id="layer"></div>

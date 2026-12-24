@@ -1,0 +1,59 @@
+// Ten sam przejazd jeszcze raz (24 XII 2026, twarz/jaskinia/52l-przejazd.js): część <przejazd> biegnie tu sama, z grą, która odpowiada słowami umowy okna
+// (play, record, stop; played, recorded). Rękę sprawdza proby/okna/przejazd.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+
+const plik = readFileSync(new URL('../twarz/jaskinia/52l-przejazd.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), CZESC = plik.slice(plik.indexOf('/* <przejazd>'), plik.indexOf('/* </przejazd> */')), J = (x) => JSON.parse(JSON.stringify(x));
+const P = (odcinki, nazwa = 'jazda') => ({ schemat: 'wejscie/1', nazwa, odcinki }), JEGO = P([{ kroki: 300 }, { kroki: 120, gaz: 1 }, { kroki: 30, gaz: 1, skret: 0.4 }, { kroki: 60 }, { kroki: 40, hamulec: 1 }, { kroki: 900 }]);
+const przebieg = (v, x = {}) => ({ schemat: 'przebieg/1', kolumny: ['t', 'v_kmh', 'przechyl_st'], serie: [{ klucz: 't', nazwa: 'czas', jednostka: 's' }, { klucz: 'v_kmh', nazwa: 'prędkość', jednostka: 'km/h' }, { klucz: 'przechyl_st', nazwa: 'przechył', jednostka: '°' }], probki: [[0, 0, 0], [1, v / 2, 3], [2, v, 5], [3, v - 1, 4]], koniec: { t: 3, odleglosc_m: v / 2 }, przechyl_max_st: 5, t_przechyl_max: 2, warunki: { moc: v / 10, pokretla: { tarcie: 1.2 }, wersja: 'x' }, ...x });
+function stol(okna) { // okna: { id: { razem?, umie?, programy? } }
+  const wyslane = [], slowa = [], zegary = new Map(), LIVE = new Map(), ZYWE = new Map(), L = { wins: {} }; let nrZ = 0, teraz = 1000;
+  for (const [id, o] of Object.entries(okna)) { ZYWE.set('k' + id, { w: 1 }); LIVE.set(id, { id, zywa: 'k' + id, gosc: { id: 'jv' }, hello: { umie: o.umie || ['play', 'record', 'stop', 'wejscie'], programy: o.programy || ['wejscie/1'] } }); L.wins[id] = { type: 'gra', st: o.razem ? { razem: o.razem } : {} }; }
+  const S = { LIVE, ZYWE, L, console, Math, JSON, prefs: { lang: 'pl' }, arr: (x) => (Array.isArray(x) ? x : []), lstr: (x, n) => String(x ?? '').slice(0, n), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), jtoast: (x) => slowa.push(x), liveTalk: (e, m) => wyslane.push([e.id, J(m)]), liveChanged() {}, jazdaRysuj() {}, wejscieMow() {}, zywaGrupa: (x) => Object.prototype.toString.call(x) === '[object Object]', czyjBok: (id) => (LIVE.get(id) || {}).gosp || null,
+    wejscieRazem: (id) => { const g = L.wins[id]?.st?.razem; return g ? [...LIVE.values()].filter((x) => L.wins[x.id]?.st?.razem === g) : []; }, Date: { now: () => teraz }, setTimeout: (f, ms) => { zegary.set(++nrZ, [teraz + ms, f]); return nrZ; }, clearTimeout: (n) => zegary.delete(n) };
+  vm.createContext(S); vm.runInContext(CZESC + '\n;globalThis.f = { jazdaPowtorz, jazdaGraj, jazdaStop, jazdaSlyszy, jazdaKlawisz, jazdaTu, jazdaPrzytnij, jazdaPrawdziwa, jazdaDlugosc, jazdaSerie, jazdaPunkty, jazdaSlowa, jazdaRoznice, jazdaGotowe, JAZDA_OST };', S);
+  const minelo = (ms) => { teraz += ms; for (const [n, [kiedy, f]] of [...zegary].sort((a, b) => a[1][0] - b[1][0])) if (kiedy <= teraz && zegary.delete(n)) f(); };
+  const mow = (id, m) => S.f.jazdaSlyszy(LIVE.get(id), m), wez = (typ) => wyslane.filter((x) => x[1].type === typ), ost = (typ) => wez(typ).at(-1);
+  return { ...S.f, S, L, LIVE, ZYWE, wyslane, slowa, minelo, mow, wez, ost };
+}
+
+test('PR1. powtórzenie bierze to, co przejechał: pyta grę o nagranie, obcina czekanie na końcach i puszcza je od startu', () => {
+  const s = stol({ a: {} }); s.jazdaPowtorz('a'); const [, pyt] = s.ost('record'); s.mow('a', { type: 'recorded', id: pyt.id, ok: true, program: JEGO }); const [okno, play] = s.ost('play');
+  assert.equal(okno, 'a'); assert.deepEqual(play.program.odcinki, [{ kroki: 60 }, { kroki: 120, gaz: 1 }, { kroki: 30, gaz: 1, skret: 0.4 }, { kroki: 60 }, { kroki: 40, hamulec: 1 }, { kroki: 90 }], 'środek zostaje co do kroku, w tym chwila bez gazu');
+  s.mow('a', { type: 'played', id: play.id, ok: true, przebieg: przebieg(40) }); assert.equal(s.LIVE.get('a').przebiegi[0].p.koniec.odleglosc_m, 20); assert.equal(s.jazdaTu('a'), null, 'raz to raz'); assert.equal(s.wez('play').length, 1);
+  assert.deepEqual([s.jazdaPrawdziwa(P([{ s: 9 }])), s.jazdaPrawdziwa(P([{ s: 0.2, gaz: 1 }])), s.jazdaPrawdziwa(P([{ s: 1, gaz: -1 }])), s.jazdaPrawdziwa(null), s.jazdaPrawdziwa(P([]))], [false, false, true, false, false]);
+});
+test('PR2. stoi po nowym starcie: jedzie to, co przejechał przedtem (gra oddaje je sama); nigdy nie jechał: jedzie gotowa próba i mówi o tym; gra milczy: też nie wisi', () => {
+  const s = stol({ a: {} }); s.mow('a', { type: 'recorded', ok: true, program: JEGO }); s.jazdaPowtorz('a'); s.mow('a', { type: 'recorded', id: s.ost('record')[1].id, ok: true, program: P([{ kroki: 200 }]) }); assert.equal(s.ost('play')[1].program.odcinki[1].gaz, 1); assert.equal(s.slowa.length, 0);
+  const n = stol({ a: {} }); n.jazdaPowtorz('a'); n.mow('a', { type: 'recorded', id: n.ost('record')[1].id, ok: false, error: 'od ostatniego startu nic jeszcze nie przejechano' }); assert.equal(n.ost('play')[1].program.nazwa, 'Przyspieszanie na prostej'); assert.match(n.slowa[0], /Jeszcze nic tu nie przejechałeś/);
+  const m = stol({ a: {} }); m.jazdaPowtorz('a'); assert.equal(m.wez('play').length, 0); m.minelo(1600); assert.equal(m.wez('play').length, 1); m.mow('a', { type: 'recorded', id: m.ost('record')[1].id, ok: true, program: JEGO }); assert.equal(m.wez('play').length, 1, 'spóźniona odpowiedź nie rusza drugi raz');
+  const inny = stol({ a: { programy: ['ziarno/1'] } }); assert.deepEqual(J(inny.jazdaGotowe('a')), [], 'świat bez kierowcy nie dostaje przejazdów auta'); inny.jazdaPowtorz('a'); inny.minelo(1600); assert.equal(inny.wez('play').length, 0); assert.match(inny.slowa[0], /Zrób coś od startu/);
+});
+test('PR3. dwa okna jadą naraz to samo, a w kółko następne okrążenie rusza dopiero, gdy oba skończą; okno, które zasnęło, nie wstrzymuje reszty', () => {
+  const s = stol({ a: { razem: 'r' }, b: { razem: 'r' }, c: {}, kam: { razem: 'r' }, stare: { razem: 'r', umie: ['wejscie'] } }); s.jazdaGraj('a', JEGO, { kolko: true }); assert.deepEqual(s.wez('play').map((x) => x[0]), ['a', 'b', 'kam'], 'okno spoza grupy i takie, które nie umie, stoją z boku'); const id = s.ost('play')[1].id;
+  s.mow('kam', { type: 'played', id, ok: false, error: 'to okno jest kamerą' }); s.mow('a', { type: 'played', id, ok: true, przebieg: przebieg(40) }); s.minelo(5000); assert.equal(s.wez('play').length, 3); s.mow('b', { type: 'played', id, ok: true, przebieg: przebieg(50) }); assert.equal(s.wez('play').length, 3); s.minelo(800); assert.equal(s.wez('play').length, 6); assert.notEqual(s.ost('play')[1].id, id);
+  s.mow('a', { type: 'played', id, ok: true, przebieg: przebieg(99) }); assert.equal(s.LIVE.get('a').przebiegi.length, 1, 'odpowiedź z poprzedniego okrążenia przepada'); const id2 = s.ost('play')[1].id; s.mow('a', { type: 'played', id: id2, ok: true, przebieg: przebieg(41) }); s.mow('kam', { type: 'played', id: id2, ok: false, error: 'x' }); s.minelo(10000); assert.equal(s.wez('play').length, 6, 'wolniejsze ma jeszcze czas'); s.minelo(6000); s.minelo(800); assert.equal(s.wez('play').length, 9, 'b milczy, więc reszta jedzie dalej');
+  delete s.L.wins.a; s.LIVE.delete('a'); const id3 = s.ost('play')[1].id; for (const x of ['b', 'kam']) s.mow(x, { type: 'played', id: id3, ok: true, przebieg: przebieg(4) }); s.minelo(90000); assert.equal(s.wez('play').length, 9, 'okno, z którego ruszyło, zamknięte: koniec');
+});
+test('PR4. klawisz, którym jeździ, oddaje mu auto w biegu; Shift+R jedzie jeszcze raz; cyfry i reszta klawiszy niczego nie przerywają; gra, która nie umie stop, zaczyna od startu', () => {
+  const s = stol({ a: { razem: 'r' }, b: { razem: 'r' } }); s.LIVE.set('panel', { id: 'panel', gosp: 'a' }); const kl = (id, code, o = {}) => s.jazdaKlawisz(s.LIVE.get(id), { co: 'keydown', code, ...o });
+  s.jazdaGraj('a', JEGO, { kolko: true }); for (const x of ['Digit2', 'KeyC', 'KeyR', 'ShiftLeft']) assert.equal(kl('a', x), false); assert.ok(s.jazdaTu('a')); assert.equal(kl('panel', 'KeyW', { repeat: true }), false); assert.ok(s.jazdaTu('a')); assert.equal(kl('panel', 'KeyW'), false, 'klawisz idzie dalej do gry'); assert.equal(s.jazdaTu('a'), null); assert.deepEqual(s.wez('stop').map((x) => x[0]), ['a', 'b']);
+  const id = s.ost('play')[1].id; s.mow('a', { type: 'played', id, ok: false, error: 'przerwane' }); s.minelo(90000); assert.equal(s.wez('play').length, 2, 'po przejęciu nic samo nie rusza'); assert.equal(s.LIVE.get('a').przebiegi, undefined);
+  assert.equal(kl('b', 'KeyR', { shift: true }), true, 'Shift+R nie idzie do gry'); assert.equal(s.ost('record')[0], 'b'); s.mow('b', { type: 'recorded', id: s.ost('record')[1].id, ok: true, program: JEGO }); assert.deepEqual(s.wez('play').slice(-2).map((x) => x[0]), ['a', 'b']);
+  const d = stol({ a: { umie: ['play', 'record'] } }); d.jazdaGraj('a', JEGO); d.jazdaStop('a'); assert.equal(d.ost('od-startu')[0], 'a'); assert.equal(d.jazdaStop('a'), false); assert.equal(stol({ x: { umie: ['wejscie'] } }).jazdaKlawisz({ id: 'x' }, { co: 'keydown', code: 'KeyR', shift: true }), false, 'narzędzie, które nie nagrywa, dostaje swój klawisz');
+});
+test('PR6. gra jest cudzą stroną: olbrzymi albo połamany program i przebieg nie wchodzą do pamięci ani do następnego okrążenia; okno, które wyszło z grupy, też się zatrzymuje', () => {
+  const s = stol({ a: { razem: 'r' }, b: { razem: 'r' } }), oddaj = (program) => s.mow('a', { type: 'recorded', ok: true, program }), ma = () => s.JAZDA_OST.get('jv') || null;
+  for (const zly of [P(Array.from({ length: 6001 }, () => ({ kroki: 1, gaz: 1 }))), P([{ s: 1e9, gaz: 1 }]), P([null, 7, 'x']), P('nie'), null, 5, { schemat: 'ziarno/1', odcinki: [{ s: 1, gaz: 1, x: 'x'.repeat(300000) }] }]) { assert.doesNotThrow(() => oddaj(zly)); assert.equal(ma(), null); }
+  oddaj({ ...P([null, { s: 2, gaz: 1, wstaw: { x: 1 }, skret: 'nie' }, 3]), dodatek: 'x' }); assert.deepEqual(J(ma()), { schemat: 'wejscie/1', nazwa: 'jazda', odcinki: [{ s: 2, gaz: 1 }] });
+  s.jazdaGraj('a', JEGO); const id = s.ost('play')[1].id; assert.equal(s.LIVE.get('a').przebiegi, undefined); s.mow('a', { type: 'played', id, ok: true, przebieg: przebieg(40, { probki: Array.from({ length: 130000 }, (_, i) => (i % 7 === 3 ? null : [i / 60, i % 50, 1])) }) });
+  const p = s.LIVE.get('a').przebiegi[0].p; assert.ok(p.probki.length <= 6000 && p.probki.length > 4000, String(p.probki.length)); assert.ok(p.probki.every((r) => r.length === 3)); assert.equal(s.jazdaPunkty(p, 'v_kmh').at(-1)[0] > 2100, true, 'od początku do końca, tylko rzadziej');
+  s.L.wins.b.st = {}; assert.ok(s.jazdaTu('b'), 'wyszło z grupy w połowie, a dalej jedzie'); assert.equal(s.jazdaStop('b'), true); assert.deepEqual(s.wez('stop').map((x) => x[0]), ['a', 'b']); assert.equal(s.jazdaTu('a'), null);
+});
+test('PR5. przebieg mówi słowami świata, a różnica bierze się z warunków, z którymi ruszył', () => {
+  const s = stol({ a: {} }), a = przebieg(40), b = przebieg(52.4); assert.equal(s.jazdaSlowa(a), 'najwyżej 40 km/h · 20 m'); assert.equal(s.jazdaSlowa(przebieg(40, { przechyl_max_st: 88, t_przechyl_max: 2.34 })), 'najwyżej 40 km/h · 20 m · przewróciło się po 2,3 s');
+  assert.deepEqual(J(s.jazdaPunkty(a, 'v_kmh')), [[0, 0], [1, 20], [2, 40], [3, 39]]); assert.equal(s.jazdaRoznice(b, a), 'moc 5,24 (4)'); assert.equal(s.jazdaRoznice(a, a), ''); assert.equal(s.jazdaRoznice(przebieg(40, { warunki: { moc: 4, pokretla: { tarcie: 2, nowe: 1 } } }), a), 'tarcie 2 (1,2) · nowe 1 (–)');
+  const goly = { kolumny: ['wzrost', 'zycie'], probki: [[1, 5], [2, 'x'], [3, 9]] }; assert.deepEqual(J(s.jazdaPunkty(goly, 'zycie')), [[0, 5], [2, 9]], 'świat bez czasu i bez nazw liczy próbki'); assert.equal(s.jazdaSlowa(goly), 'najwyżej 3'); for (const zly of [null, {}, { probki: 'nie' }, { serie: [null, 5], probki: [[1]] }]) { assert.deepEqual(J(s.jazdaSerie(zly)), []); assert.deepEqual(J(s.jazdaPunkty(zly, 'v')), []); }
+});

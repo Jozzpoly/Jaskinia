@@ -31,8 +31,12 @@ function zywaRoznice(p, q, ile = 3) {
 }
 const zywaNapis = (p, s, v) => { const o = p.opis[zywaSlowa(s)] || {}; if (typeof v === 'number') { const m = o.krok > 0 ? Math.max(0, Math.min(3, Math.ceil(-Math.log10(o.krok) - 1e-9))) : 2; return String(+v.toFixed(m)).replace('.', ',') + (o.jedn ? ' ' + o.jedn : ''); } if (typeof v === 'boolean') return t(v ? 'tak' : 'nie'); const w = arr(o.wybor).find(x => (Array.isArray(x) ? x[0] : x) === v); return lstr(Array.isArray(w) ? w[1] : v, 24); };
 /* the cars (figures, cursors) of windows that are compared stand in one another's scene; for the tool each is a shadow (cien) that takes nobody's place */
+/* Which of the others a window is, seen from this one. The one its panel compares with is the first, and blue: its marks at the sliders, its ghost in the
+   picture and its line in the chart of a ride (52l) are one colour, so nobody has to read a legend twice */
+const ZYWA_BARWY = ['#6aa8ff', '#45d0a4', '#ff8ad0'];
+function zywaObokNr(g, x) { const p = zywaObokOkna(g), l = wejscieRazem(g).filter(o => o.id !== g).sort((a, b) => (b === p) - (a === p)); return Math.max(0, l.findIndex(o => o.id === x)) % 3; }
 function zywaGdzieObok(e, p, x) {
-  const byly = new Set(); for (const o of wejscieRazem(e.id)) { const q = o !== e && ZYWE.get(o.zywa); if (q && q !== p && !byly.has(q) && zywaNarz(o) === zywaNarz(e)) { byly.add(q); zywaGdzie(q, e.id, { x, imie: winTitle(e.id), cien: true }); } }
+  const byly = new Set(); for (const o of wejscieRazem(e.id)) { const q = o !== e && ZYWE.get(o.zywa); if (q && q !== p && !byly.has(q) && zywaNarz(o) === zywaNarz(e)) { byly.add(q); zywaGdzie(q, e.id, { x, imie: winTitle(e.id), cien: true, barwa: ZYWA_BARWY[zywaObokNr(o.id, e.id)] }); } }
 }
 function zywaCienie() { for (const p of ZYWE.values()) for (const o of (p.miejsca || new Map()).keys()) { const w = LIVE.get(o); if (w && w.zywa !== p.klucz && !wejscieRazem(o).some(x => x.zywa === p.klucz)) zywaGdzie(p, o, null); } }
 
@@ -116,11 +120,11 @@ const CZWORKA_SILA = [0.55, 1, 1.8]; // one close to it, one further, one wild: 
 async function zywaWarianty(id, { sila = 0.2, zamki = [] } = {}) {
   const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p || phone) return false; if (zywaRodzina(id).length) { zywaDalejOd(id, sila); return true; }
   if (!zywaLosowe(p.d.stan, p.opis, 0.5, zamki).ile) { jtoast(t('Nie ma tu czego losować: to narzędzie nie mówi, od ilu do ilu idą jego wartości.')); return false; }
-  const rdzen = p.nazwa.replace(/ [B-Z]$/, ''), sa = new Set([...ZYWE.values()].map(q => q.nazwa)), lit = [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(l => !sa.has(rdzen + ' ' + l)).slice(0, 3), klucze = [];
+  const rdzen = p.nazwa.replace(/ [B-Z]$/, ''), tytul = winTitle(id).replace(/ [B-Z]$/, ''), lit = zywaLitery(rdzen, tytul).slice(0, 3), klucze = [];
   for (const [i, l] of lit.entries()) { const k = await zywaKopia(p, rdzen + ' ' + l, zywaLosowe(p.d.stan, p.opis, Math.min(1, sila * CZWORKA_SILA[i]), zamki).stan, t('losowanie')); if (!k) return false; klucze.push(k); }
   if (!L.wins[id] || klucze.length < 3) return false;
   const gr = 'r' + Math.random().toString(36).slice(2, 9), wziete = new Set(), ids = lit.map(() => { const n = newWinId(wziete); wziete.add(n); return n; }), baza = { ...JSON.parse(JSON.stringify(w.st)), ...zywaStOkna(w, p) }; for (const k of ['zywaDom', 'praca', 'oglad', 'razem', 'bok', 'wariant', 'wraca', 'stan', 'panele']) delete baza[k];
-  const tytul = winTitle(id).replace(/ [B-Z]$/, ''), pin = w.type === 'gra' ? w.pin || store.sel : null, g = (e.gosc || {}).id, widok = g && zywaWidok(id + ':' + g);
+  const pin = w.type === 'gra' ? w.pin || store.sel : null, g = (e.gosc || {}).id, widok = g && zywaWidok(id + ':' + g);
   commit(t('cztery wersje: {0}', p.nazwa), () => {
     const cale = L.max === id; if (L.max) { L.max = null; L.lens = false; } const st = L.wins[id].st, bylo = L.floats.find(x => x.id === id), sam = !bylo && leafIds(L.tree).length < 2; delete L.wins[id].czat;
     st.wraca = { gr, ...(st.razem ? { razem: st.razem } : {}), ...(cale ? { cale } : {}), ...(sam ? {} : JSON.parse(JSON.stringify(bylo ? { plywa: bylo } : { drzewo: L.tree }))) }; st.razem = gr;
