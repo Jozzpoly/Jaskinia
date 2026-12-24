@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { roznica, zastosuj, odwroc, rowne } from '../public/praca-zywa.mjs';
-import { pokoj, uczestnik } from '../public/praca-wspolna.mjs';
+import { pokoj, uczestnik, lacznik } from '../public/praca-wspolna.mjs';
 
 const ILE = (n) => +process.env.PRACA_LOSOWYCH || n, js = JSON.stringify, klon = (x) => JSON.parse(js(x));
 function los(ziarno) { let a = ziarno >>> 0; const r = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; r.ile = (n) => Math.floor(r() * n); r.z = (l) => l[r.ile(l.length)]; return r; }
@@ -175,4 +175,16 @@ test('PW9. historia pełna po brzegi: kroki odchodzą u wszystkich te same, tak�
     S.doKonca(); S.zgoda(z); assert.ok(S.dom.kroki.length <= KR + Math.floor(KR / 10) + 1, `ziarno ${z}: ${S.dom.kroki.length} przy granicy ${KR}`); if (zrobione > S.dom.kroki.length + 5) odeszlo++;
   }
   assert.ok(odeszlo > ILE(400) / 2, String(odeszlo));
+});
+// Pokój usypia po kilku sekundach bez słowa i tylko wtedy nie kosztuje: dwie zostawione karty nie mogą mówić „gdzie” w kółko (24 XII 2026)
+test('PW10. dwoje stoi dziesięć minut: poza pierwszym słowem o miejscu idzie tylko ping; kto wejdzie albo wróci, dostaje je jeszcze raz', () => {
+  let t = 0, plan = [], ws = null; const wyslane = [], czekaj = (f, ms) => { const x = { f, kiedy: t + ms }; plan.push(x); return x; }, zdejmij = (x) => { plan = plan.filter((y) => y !== x); };
+  const l = lacznik({ k: 'oknomoje01', u: uczestnik({ k: 'oknomoje01' }), teraz: () => t, czekaj, zdejmij, gniazdo: () => (ws = { send: (x) => wyslane.push(x), close: () => {} }) });
+  const zDomu = (o) => ws.onmessage({ data: typeof o === 'string' ? o : JSON.stringify(o) }), ja = { k: 'oknomoje01' }, on = { k: 'oknojego01' };
+  ws.onopen(); zDomu({ t: 'jestes', w: 1, zapis: pokoj({ zapis: { stan: {} } }).zapis(), ost: {}, ja: 'ja', pisze: true, obecni: [ja, on] }); wyslane.length = 0;
+  const mija = (ms) => { for (const koniec = t + ms; t < koniec;) { t += 100; if (t % 300 === 0) l.gdzie({ o: 'auto', x: { p: [1, 2] } }); for (const x of plan.filter((y) => y.kiedy <= t)) { zdejmij(x); x.f(); zDomu('pong'); } } };
+  mija(600000); const bezPingu = () => wyslane.filter((x) => x !== 'ping'); assert.equal(bezPingu().length, 1, bezPingu().slice(0, 4).join()); assert.ok(wyslane.length > 25, 'ping idzie dalej');
+  zDomu({ t: 'obecni', lista: [ja, on] }); assert.equal(bezPingu().length, 1, 'ta sama lista nic nie zmienia');
+  zDomu({ t: 'obecni', lista: [ja, on], pokaz: true }); assert.equal(bezPingu().length, 2, 'wrócił pod tym samym imieniem'); zDomu({ t: 'obecni', lista: [ja, on, { k: 'nowy000001' }] }); assert.equal(bezPingu().length, 3, 'nowy');
+  l.gdzie({ o: 'auto', x: { p: [1, 3] } }); assert.equal(bezPingu().length, 4, 'ruch od razu'); l.gdzie({ o: 'auto', x: null }); assert.equal(bezPingu().length, 5, 'zniknięcie też'); l.zamknij();
 });
