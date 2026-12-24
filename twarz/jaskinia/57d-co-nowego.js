@@ -28,6 +28,7 @@ function coNowego() {
     const p = pracaZ(r), g = p && R_narzedzie(p.gosc), kiedy = Date.parse(r.utworzono) || 0;
     if (p && !p.jego && g && swieze(kiedy)) rzeczy.push({ k: p.id, kiedy, co: p.nazwa, zdanie: p.opis || t('Praca w narzędziu „{0}”.', g.tytul), kto: p.od, rzecz: p.id, obraz: () => pracaObraz(p, 'duza') });
   }
+  for (const p of PULPITY.lista || []) if (!p.jego && swieze(p.od)) rzeczy.push({ k: p.id, kiedy: p.od, co: p.nazwa, zdanie: p.poco || t('Okna ułożone do jednej roboty.'), kto: p.kto, rzecz: p.id, obraz: () => cnRama(pulpitMini(p.szkic, 'duza')) });
   const wersja = (k, kiedy, zdanie, kto, x) => {
     if (!zdanie || !swieze(kiedy)) return;
     const j = wersje.get(k) || { k: k + ':w', zdania: [], ...x }, taka = j.zdania.find(z => z.tekst === zdanie); wersje.set(k, j);

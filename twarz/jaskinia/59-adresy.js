@@ -7,6 +7,7 @@
      #gra~Name~a+b  two versions side by side; each is a commit (7 signs will do), `najnowsza` or `glowna` (the project's main page)
      #m~id        a material: the Materiały window shows it
      #pulpit~A+B*C  a whole desk: windows by their names, + one under another, * the next column
+     #pulpit~id   a desk of the house, exactly as somebody left it (59e-pulpit.js); the same as /rzecz/name-id
      #przeglad, #granie, #statystyki, #projekt, #sciana, #start, #tworzenie: that tab, whole; closed, it comes back
      #uklad~id    any other layout (a tab), by its id or its name
      #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama): that window; an address Jaskinia does not know says so
@@ -41,6 +42,7 @@ function route(hash, inner) {
     return true;
   }
   if (k === 'gra' && v) { logEv(t('adres: {0}', '#' + h0)); const tak = graZAdresu(v); if (!v.includes('+')) goscNaCalePole(); return tak; }
+  if (k === 'pulpit' && pulpitId(v)) { rzeczZAdresu(v, inner ? L.focus : null); return true; } // a desk of the house (59e-pulpit.js)
   if (k === 'pulpit' && v) { logEv(t('adres: {0}', '#' + h0)); pulpitZAdresu(v).catch(err => console.error(err)); return true; }
   if (k === 'skocz' && !v) { setTimeout(skoczDo, 0); return true; } // after the click that brought him: that click would close the list
   if (k === 'm' && v) { showMaterial(v); logEv(t('adres: {0}', '#' + h0)); return true; }
