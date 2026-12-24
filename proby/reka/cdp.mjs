@@ -15,7 +15,8 @@ export const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
 const GDZIE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   '/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
 const TYPY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.png': 'image/png' };
-const KODY = { z: ['KeyZ', 90], w: ['KeyW', 87], n: ['KeyN', 78], '.': ['Period', 190], Escape: ['Escape', 27], Enter: ['Enter', 13], Tab: ['Tab', 9] };
+const KODY = { '.': ['Period', 190], ' ': ['Space', 32], Escape: ['Escape', 27], Enter: ['Enter', 13], Tab: ['Tab', 9], Shift: ['ShiftLeft', 16], Control: ['ControlLeft', 17], Delete: ['Delete', 46], Backspace: ['Backspace', 8], ArrowLeft: ['ArrowLeft', 37], ArrowUp: ['ArrowUp', 38], ArrowRight: ['ArrowRight', 39], ArrowDown: ['ArrowDown', 40] };
+const kod = (k) => { const w = KODY[k] || (/^[a-z]$/i.test(k) ? ['Key' + k.toUpperCase(), k.toUpperCase().charCodeAt(0)] : /^\d$/.test(k) ? ['Digit' + k, 48 + Number(k)] : null); if (!w) throw new Error('nie znam klawisza ' + k + '; znam litery, cyfry i: ' + Object.keys(KODY).join(' ')); return w; };
 const BEZ_KURSORA = `(() => { let el = null; const z = () => document.dispatchEvent(new Event('pointerlockchange'));
   Object.defineProperty(Document.prototype, 'pointerLockElement', { configurable: true, get: () => el });
   Element.prototype.requestPointerLock = function () { return Promise.resolve().then(() => { el = this; z(); }); };
@@ -79,7 +80,18 @@ export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisa
       await mysz('mousePressed', p[0], p[1], { button: 'left', clickCount: 1, modifiers: mod }); await pauza(90); // tyle trzyma guzik człowiek; krótsze kliknięcie nie widzi, że coś przerysowuje się pod palcem
       await mysz('mouseReleased', p[0], p[1], { button: 'left', clickCount: 1, modifiers: mod }); await pauza(250);
     },
-    klawisz: async (key, mod = 0) => { const [code, windowsVirtualKeyCode] = KODY[key], o = { key, code, windowsVirtualKeyCode, modifiers: mod }; await cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...o, ...(mod & 2 || key.length > 1 ? {} : { text: key }) }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...o }); await pauza(250); },
+    // klawisze trzymane razem przez tyle milisekund, np. trzymaj(['w', 'a'], 2000); `wtedy` dzieje się w trakcie. Gra słyszy je po kliknięciu w jej obraz
+    trzymaj: async (klawisze, ms, wtedy = null) => {
+      const l = [].concat(klawisze).map((key) => ({ key, code: kod(key)[0], windowsVirtualKeyCode: kod(key)[1] })), t0 = Date.now(); for (const o of l) await cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...o });
+      try { if (wtedy) await wtedy(); await pauza(Math.max(0, ms - (Date.now() - t0))); } finally { for (const o of l) await cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...o }); }
+    },
+    ciagnij: async (z, na, { krokow = 14, co = 22 } = {}) => { // lewym guzikiem, z miejsca na miejsce
+      await mysz('mouseMoved', z[0], z[1]); await mysz('mousePressed', z[0], z[1], { button: 'left', clickCount: 1 });
+      for (let k = 1; k <= krokow; k++) { await mysz('mouseMoved', z[0] + (na[0] - z[0]) * k / krokow, z[1] + (na[1] - z[1]) * k / krokow, { button: 'left', buttons: 1 }); await pauza(co); }
+      await mysz('mouseReleased', na[0], na[1], { button: 'left', clickCount: 1 }); await pauza(150);
+    },
+    kolko: async (gdzie, ile) => { await mysz('mouseMoved', gdzie[0], gdzie[1]); await cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: gdzie[0], y: gdzie[1], deltaX: 0, deltaY: ile }); await pauza(120); }, // plus: od siebie, czyli w dół strony
+    klawisz: async (key, mod = 0) => { const [code, windowsVirtualKeyCode] = kod(key), o = { key, code, windowsVirtualKeyCode, modifiers: mod }; await cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...o, ...(mod & 2 || key.length > 1 ? {} : { text: key }) }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...o }); await pauza(250); },
     zamknij: async () => {
       try { await Promise.race([cdp('Browser.close'), pauza(3000)]); } catch { /* już zamknięta */ }
       if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(proces.pid), '/T', '/F'], { stdio: 'ignore' }); else proces.kill();

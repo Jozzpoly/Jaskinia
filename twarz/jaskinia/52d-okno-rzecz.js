@@ -479,7 +479,7 @@ function oknoUstal(e) {
   if (g === undefined) return;
   if (g === null) { oknoPas(e, t('Agent zdjął to okno z domu; działa do zamknięcia.')); return; }
   if (e.okno.czeka && e.okno.czeka.url !== g.url) e.okno.czeka = g;
-  if (g.url !== e.url && g.url !== e.okno.zla) oknoPodmien(e, g);
+  if ((g.url !== e.url || e.modulyCzesc) && g.url !== e.okno.zla) oknoPodmien(e, g); // modulyCzesc: some parts here are newer than the version this window names (52m-moduly.js)
   else if (g.url === e.url && e.okno.zla) { e.okno.zla = null; oknoPas(e, null); } // the house came back to what runs here
 }
 /* „Wróć do poprzedniej wersji”: one click, the thing in the house goes back a version (a new version itself, so it can be undone) */

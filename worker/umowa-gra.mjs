@@ -77,7 +77,7 @@ Gra mieszka w domu tak samo jak każde okno: kładziesz ją dwoma żądaniami (n
 Biblioteki podaje dom, więc w pliku jest tylko Twój kod:
   import * as THREE from 'three';                                            three.js 0.180
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';    dodatki pod ścieżkami z dokumentacji three.js; które są: worker/biblioteki.mjs
-  import Box3D from 'box3d';                                                 Box3D 0.0.2: const b = await Box3D(), dalej nazwy jak w C (b.b3CreateWorld, b.b3World_Step…)
+  import Box3D from 'box3d';                                                 Box3D 0.0.2: const b = await Box3D(), dalej nazwy jak w C (b.b3CreateWorld, b.b3World_Step…); teren niżej
   const plik = await jk.plik('<id>');                                        plik z domu (plik/1: model, obraz, dźwięk, do 1,5 MB) jako Blob
   import { model, czesci, wDomu } from 'jaskinia/modele';                           jego modele: .bbmodel prosto z zapisu Blockbencha, .glb, .gltf, .obj; await model(plik) to THREE.Group w metrach, a await model(plik, { czesc }) jedna grupa z pliku (które są: await czesci(plik)); { kosci: true } oddaje kości po nazwach z Blockbencha; .obj wchodzi samym kształtem; wDomu() mówi, które jego modele leżą w domu
   import { zycie } from 'jaskinia/mieszkancy';                                mieszkańcy mapy w Twojej grze: const Z = zycie(mapa), gdzie mapa to jk.praca (własna albo druga scena) w formacie mapa-klockow/2
@@ -105,9 +105,29 @@ Pierwszy moduł dołożysz tak samo do każdej gry, która leży w domu jako jed
 Moduł z linijką   export const zywy = true;   wchodzi w otwarte okna w biegu, po paru sekundach: auto jedzie dalej, a silnik liczy już inaczej.
   - Wystawia nazwane funkcje i stałe (bez export * i bez export let: zmienną podaj funkcją, export const ile = () => n) i ma dalej wszystkie nazwy, które miał. Z modułem, który bierze jego, nie bierze się w kółko.
   - Pamięta coś między klatkami? Niech to przejmie od poprzednika: export const przejmij = (stary) => { n = stary.ile(); };
-  - Liczbę przepisaną raz przy starcie (const R = PROMIEN * 2) gra zobaczy po staremu. Czytaj ją z modułu tam, gdzie jej używasz, albo przelicz na słowo window: addEventListener('jk-moduly', (e) => …), w e.detail są nazwy.
-Moduł bez tej linijki, nowy moduł i zmiana strony wchodzą z całą nową wersją gry: człowiek dostaje „nowa wersja: wczytaj”, a w oknie z własnym miejscem w menu wchodzi ona sama, gdy skończy grać.
-Błąd mówi, w którym module i wierszu (silnik.js:3). Moduł, który nie ruszył, nie wchodzi, a gra jedzie na poprzednim. Gość z linkiem dostaje nowe moduły po odświeżeniu.
+  - Liczbę przepisaną raz przy starcie (const R = PROMIEN * 2) gra zobaczy po staremu. Czytaj ją z modułu tam, gdzie jej używasz, albo przelicz na słowo window: addEventListener('jk-moduly', (e) => …), w e.detail są nazwy z końcówką: ['silnik.js'].
+  - Nasłuch (addEventListener) zakładaj na stronie albo w module, który nie jest żywy, i niech woła funkcję z żywego: addEventListener('keydown', (e) => klawisz(e)). Założony w żywym module zostałby przy starym kodzie.
+Moduł bez tej linijki, nowy moduł i zmiana strony wchodzą z całą nową wersją gry: człowiek dostaje „nowa wersja: wczytaj”, a w oknie z własnym miejscem w menu wchodzi ona sama, gdy skończy grać. Żywe moduły wchodzą dalej, także wtedy, gdy reszta na to czeka.
+Każda podmiana ma półtorej sekundy próby. Gdy gra sypnie wtedy błędem, którego przedtem nie było, okno samo wraca do poprzedniego modułu, jedzie dalej i mówi pod grą, gdzie to było (silnik.js:3). Poprawiony moduł wchodzi tak samo. W oknie, na które nikt nie patrzy, żywe moduły czekają, aż ktoś spojrzy. Gość z linkiem dostaje nowe po odświeżeniu.
+jk jest w każdym module, bez importu. Próbuj u siebie, nie na wspólnej grze: npm run dom -- --gra <folder> stawia folder z modułami w domu próbnym, a zapisany plik po chwili jest w otwartym oknie. Do prawdziwego domu wyślij to, co działa.
+
+Wspólne liczby gry. Każda linia dopisuje swoje do jednego modułu, a suwaki i scena mają je od razu, w środku jazdy:
+  // nastawy.js
+  export const zywy = true;
+  export const POCZATEK = { silnik: { moment: 420 }, kamera: { daleko: 9 } };
+  export const OPIS = { 'silnik.moment': { nazwa: 'Moment', od: 0, do: 3000, jedn: 'Nm' }, 'kamera.daleko': { nazwa: 'Kamera daleko', od: 2, do: 60, jedn: 'm' } };
+  // strona (<script type="module">)
+  import { POCZATEK, OPIS } from 'gra/nastawy.js';
+  const p = await jk.praca({ nazwa: 'Gra', format: 'gra/1', poczatek: POCZATEK, opis: OPIS });
+  addEventListener('jk-moduly', (e) => { if (e.detail.includes('nastawy.js')) p.dopisz({ poczatek: POCZATEK, opis: OPIS }); });
+  // każdy inny moduł dostaje scenę jako argument i czyta liczbę w chwili użycia: krok(cialo, p.stan)
+  Nowa liczba jest w p.stan od razu, a w scenie i na suwakach po próbie, gdy moduł zostaje.
+  Rządzi scena (p.stan). POCZATEK daje tylko to, czego w niej jeszcze nie ma: nowa liczba w module nie przestawi suwaka, który człowiek już ruszył. Chcesz ją zmienić w trwającej grze: jaskinia_praca-zmien albo p.zmien.
+
+Teren w Box3D (ta sama siatka dla obrazu i dla fizyki):
+  const siatka = b.b3CreateMesh(new Float32Array([x, y, z, …]), new Int32Array([a, b, c, …]));    dwie tablice, nie obiekt; null znaczy, że jej nie przyjął
+  b.b3CreateMeshShape(b.b3CreateBody(swiat, b.b3DefaultBodyDef()), b.b3DefaultShapeDef(), siatka, { x: 1, y: 1, z: 1 });
+  Trójkąt trzyma tylko z jednej strony: patrząc z góry, jego wierzchołki idą przeciwnie do zegara. W drugą stronę wszystko przez niego przelatuje, bez słowa.
 
 Dwie sceny w jednym oknie: auto stoi na mapie, którą ktoś układa w oknie obok.
   const mapa = await jk.praca({ scena: '<id pracy z domu>' });   na żywo i do czytania: mapa.na(s => …), mapa.stan, mapa.teraz(), mapa.tu({ … }) (gdzie w niej jestem), mapa.naObecnych(…)

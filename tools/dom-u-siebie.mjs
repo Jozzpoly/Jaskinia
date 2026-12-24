@@ -298,6 +298,30 @@ function pilnuj(katalog, co) {
   });
 }
 
+// Folder z grą staje w tym domu, a zapisany plik po chwili jest w otwartym oknie (żywy moduł w środku jazdy). Własna kopia do prób: wspólnej gry w prawdziwym
+// domu nikt przez to nie widzi zepsutej (24 XII 2026: dwóch agentów pisało jedną grę i próbowało na niej naraz, a liczby skakały obu).
+export async function graZFolderu(dom, folder, mow = () => {}) {
+  const JEGO = /^(?:index\.html|[A-Za-z0-9][A-Za-z0-9_-]{0,59}\.js)$/, H = { authorization: 'Bearer ' + dom.kluczAgenta };
+  // pusty plik to edytor w połowie zapisu: do następnego zapisu zostaje to, co było
+  const czytaj = (bylo = {}) => Object.fromEntries(readdirSync(folder).filter((n) => JEGO.test(n)).map((n) => [n, readFileSync(join(folder, n), 'utf8').replace(/\r\n/g, '\n')]).map(([n, t]) => [n, t.trim() ? t : bylo[n]]).filter(([, t]) => t));
+  const slij = async (droga, tresc, typ = 'application/json') => { const o = await (await fetch(dom.adres + '/api/srodowisko/' + droga, { method: 'POST', headers: { ...H, 'content-type': typ }, body: typ === 'text/html' ? tresc : JSON.stringify(tresc) })).json(); if (!o.ok) throw new Error(o.blad); return o; };
+  let ma = czytaj(); const strona = ma['index.html']; if (!strona) throw new Error(`w ${folder} nie ma index.html`);
+  const op = 'folder-' + Date.now().toString(36), nazwa = (/<title>([^<]{1,60})<\/title>/i.exec(strona) || [])[1]?.trim() || 'Gra z folderu';
+  const g = await slij('ruch', { op, co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa, opis: 'Gra z folderu na tym komputerze: zapisany plik wchodzi od razu.', kod: (await slij('kod?op=' + op + '-s', strona, 'text/html')).zapis, umowa: 'okno/2', polka: 'swiat' } });
+  const zmien = async (zmiany) => { const w = await slij('modul', { rzecz: g.rzecz, zmiany }); if (w.uwaga) mow('gra: ' + w.uwaga); return w; }, moduly = Object.entries(ma).filter(([n]) => n !== 'index.html');
+  if (moduly.length) await zmien(moduly.map(([n, tresc]) => ({ nazwa: n, tresc })));
+  const odswiez = async () => {
+    const teraz = czytaj(ma), rozne = Object.keys(teraz).filter((n) => teraz[n] !== ma[n]), zdjete = Object.keys(ma).filter((n) => !(n in teraz) && n !== 'index.html'); if (!rozne.length && !zdjete.length) return [];
+    // w tym domu rządzi folder: zapisany plik wchodzi także wtedy, gdy ktoś zmienił grę przez drzwi domu
+    const d = await (await fetch(`${dom.adres}/api/srodowisko/moduly?rzecz=${g.rzecz}`, { headers: H })).json(), jest = { 'index.html': d.strona, ...Object.fromEntries((d.moduly || []).map((m) => [m.nazwa, m.zapis])) };
+    const zmiany = [...rozne.map((n) => ({ nazwa: n, tresc: teraz[n], ...(jest[n] ? { po: jest[n] } : {}) })), ...zdjete.filter((n) => jest[n]).map((n) => ({ nazwa: n, usun: true }))];
+    if (!zmiany.length) { ma = teraz; return []; } const w = await zmien(zmiany); ma = teraz;
+    const zywe = new Set((w.moduly || []).filter((m) => m.zywy).map((m) => m.nazwa)); mow('gra: ' + zmiany.map((z) => z.nazwa + (z.usun ? ' zdjęty' : zywe.has(z.nazwa) ? ' (wchodzi w biegu)' : ' (po „wczytaj”)')).join(', ')); return zmiany.map((z) => z.nazwa);
+  };
+  let zegar = null, trwa = Promise.resolve(); const oko = watch(folder, () => { clearTimeout(zegar); zegar = setTimeout(() => { trwa = trwa.then(odswiez).catch((e) => mow('gra: ' + e.message)); }, 150); });
+  return { rzecz: g.rzecz, adres: dom.adres + '/rzecz/' + g.rzecz, nazwa, odswiez, zamknij: () => { clearTimeout(zegar); oko.close(); return trwa; } };
+}
+
 // Kod domu to pliki .mjs prosto w worker/ (bez sprawdzianów). Windows mówi też o samym katalogu, gdy ktoś go tylko przegląda
 // (antywirus po świeżym klonie), więc „uruchom od nowa” pada dopiero, gdy któryś z nich ma inną treść niż przy starcie
 // (próba świeżych oczu, 17 XII 2026: „zmienił się kod domu (rozmowa-atak)” po zapisie pliku narzędzia).
@@ -331,8 +355,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     `Klucz agenta, tylko do tego domu: ${dom.kluczAgenta}`, `  (nagłówek Authorization: Bearer …; drzwi do ruchu i wtyczka: ${dom.adres}/co-tu-jest)`,
     `Narzędzia: ${stan(dom.narzedzia)}`, zbudowane.length ? `Twarz zbudowana od nowa: ${zbudowane.join(', ')}` : 'Twarz odpowiada źródłom.',
     'Zapisz plik w public/narzedzia/, a po chwili stanie w domu jako nowa wersja. Zapisz w twarz/ i odśwież stronę. Po zmianie w worker/ uruchom od nowa.',
-    'Dane zostają w .dom/; pusty dom: npm run dom -- --od-nowa. Koniec: Ctrl+C.', '',
+    'Dane zostają w .dom/; pusty dom: npm run dom -- --od-nowa. Gra z folderu, świeża po każdym zapisie: npm run dom -- --gra <folder>. Koniec: Ctrl+C.', '',
   ].join('\n'));
+  if (jest('--gra')) try { const g = await graZFolderu(dom, resolve(String(po('--gra', ''))), mow); console.log(`Gra „${g.nazwa}”: ${g.adres} (jako właściciel; wejście wyżej)\n`); } catch (e) { console.error('Gra z folderu nie stanęła: ' + e.message); }
   pilnuj('public/narzedzia', async () => mow('narzędzia: ' + stan(await dom.odswiezNarzedzia())));
   pilnuj('twarz', () => { const co = twarz(); if (co.length) mow('twarz zbudowana (' + co.join(', ') + '): odśwież stronę'); });
   const zmienionyKod = kodDomu();
