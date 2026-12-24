@@ -35,7 +35,8 @@ function route(hash, inner) {
     const n = R[v] ? v : Object.keys(R).find(x => x.toLowerCase() === v.toLowerCase());
     if (!n) { nieMa(t('Nie znam projektu „{0}”.', v), inner); return false; }
     select(n, 'win');
-    if (!inner && !phone && !allIds().some(id => typeOf(L.wins[id]).follows && !L.wins[id].pin)) openWinOfType('karta', { free: true, w: 0.5, h: 0.8 });
+    if (!inner && phone) { const k0 = allIds().find(id => L.wins[id].type === 'karta' && !L.wins[id].pin); if (k0) phoneSwitch(k0); else openWinOfType('karta', {}); } // one window at a time: the project shows only when its card does
+    else if (!inner && !allIds().some(id => typeOf(L.wins[id]).follows && !L.wins[id].pin)) openWinOfType('karta', { free: true, w: 0.5, h: 0.8 });
     if (!inner) logEv(t('adres: {0}', '#' + h0));
     return true;
   }

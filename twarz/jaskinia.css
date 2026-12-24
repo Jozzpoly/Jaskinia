@@ -309,7 +309,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .tel-pelny-x:active, .tel-pelny-x:focus-visible { opacity: 1; }
 .tel-pas { position: fixed; z-index: 86; left: 0; right: 0; top: 0; height: calc(40px + env(safe-area-inset-top, 0px)); box-sizing: border-box; padding: env(safe-area-inset-top, 0px) 8px 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--plate); color: var(--ink); border-bottom: 1px solid var(--rule); }
 .tel-pas b { font-family: var(--font-display); font-weight: 760; font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tel-pas .btn { flex: none; min-height: 32px; }
+.tel-pas .btn { flex: none; min-height: 34px; } .tel-pas-p { flex: none; display: flex; gap: 6px; } .tel-pas .jk-gry { min-height: 34px; }
 .jk.phone.tel-pelny.tel-zlinku section.win.pelny-tel { top: calc(40px + env(safe-area-inset-top, 0px)) !important; height: calc(100dvh - 40px - env(safe-area-inset-top, 0px)) !important; }
 .wtype { display: inline-flex; align-items: center; gap: 7px; border: 0; background: transparent; color: var(--ink); padding: 4px 7px; border-radius: 6px; cursor: pointer; font-family: var(--font-display); font-weight: 720; font-stretch: 106%; font-size: 13.5px; white-space: nowrap; min-width: 0; flex: 0 1 auto; overflow: hidden; }
 .wtype .tn { overflow: hidden; text-overflow: ellipsis; }
@@ -606,7 +606,8 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk.phone .jk-selb.tylko-znak .sl { display: none; }
 .jk.phone .win { border-radius: 0; border-inline: 0; border-bottom: 0; }
 .jk.phone .whead { cursor: default; }
-.jk.phone .wtools > *:not(.b-more) { display: none; }
+.jk.phone .wtools > *:not(.b-more) { display: none; } .jk.phone .win.do-grania .wtools .b-mx { display: grid; place-items: center; width: 40px; height: 40px; } /* a game gets the whole phone with one tap */
+.jk .do-warsztatu { display: inline-flex; align-items: center; gap: 5px; } .jk.phone .do-warsztatu { min-width: 40px; min-height: 40px; justify-content: center; } .jk.phone .do-warsztatu span { display: none; }
 .jk.phone .wtools .b-more { width: 44px; height: 40px; }
 .jk.phone .wtype { font-size: 15px; padding: 6px 8px; flex-shrink: 0; max-width: 62%; } /* what the window shows, whole first (360 px: „G…” for „Gra”); the project's chip beside it gives way */
 /* 50-shell.js, zmiescTel: a head with too little room says less, never half a word */
