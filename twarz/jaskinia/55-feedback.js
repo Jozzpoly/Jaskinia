@@ -249,8 +249,10 @@ function domPrzyjmij(stan, kopie) {
     const add = kopie.filter(x => x && x.id && x.data && x.at && !ids.has(x.id));
     if (add.length) writeBackups(zostaja([...mine, ...add].sort((a, c) => c.at - a.at)));
   }
-  lsSet(KEY_DOM, JSON.stringify({ ...domBaza(), baza: stan }));
+  domWspolny(stan);
 }
+/* the state both sides have now. Whatever this browser sent before it is an old one from now on: when somebody brings such a state back in the house, it is a change like any other */
+function domWspolny(stan) { const b = domBaza(), w = arr(b.wyslane), i = stan && stan.rev ? w.indexOf(stan.rev) : -1; lsSet(KEY_DOM, JSON.stringify({ ...b, baza: stan, wyslane: i < 0 ? w : w.slice(0, i) })); }
 /* he signed in on a page already open: his Jaskinia comes now, not after a reload, and from now on what he arranges here is kept in the house */
 document.addEventListener('jk:wlasciciel', () => domStanStart());
 function domStanStart() {
@@ -271,7 +273,7 @@ function domStanStart() {
       lokalny: () => { let stan = null; try { stan = JSON.parse(lsGet(KEY) || 'null'); } catch { stan = null; } return { stan, kopie: readBackups() }; },
       przyjmij: domPrzyjmij,
       wysylam: stan => { const b = domBaza(); if (stan && stan.rev) lsSet(KEY_DOM, JSON.stringify({ ...b, wyslane: [stan.rev, ...arr(b.wyslane).filter(x => x !== stan.rev)].slice(0, 6) })); },
-      zapisano: stan => lsSet(KEY_DOM, JSON.stringify({ ...domBaza(), baza: stan })),
+      zapisano: domWspolny,
       powiedz: (kod, x) => {
         logEv(t('dom: {0}', kod));
         if (kod === 'za-duzy') jtoast(t('Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zapisy „całej Jaskini” (Ustawienia → Zapisane układy).', Math.round(x.bajtow / 1024)), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);

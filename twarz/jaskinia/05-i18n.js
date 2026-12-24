@@ -19,6 +19,7 @@ const EN = {
   'wszystkie rodziny': 'all families',
   'od {0}': 'since {0}',
   'ostatnie {0} dni': 'the last {0} days',
+  'to, co wybrałeś': 'what you chose',
   'bez porównania': 'no comparison',
   'bez zmian wobec poprzednich': 'unchanged against the previous',
   '{0} {1}% wobec poprzednich': '{0} {1}% against the previous',

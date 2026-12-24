@@ -818,14 +818,15 @@ export class Srodowisko {
   }
 
   // Kto, kiedy i po co zmieniał rzecz po akcie `nr`: życie projektu założonego w Jaskini (jaskinia-dane.mjs, 24 XII 2026). Czyta tylko nowe akty tej jednej
-  // rzeczy. Sam fakt zmiany jest jawny jak w historii, a powód tylko z wersji, która leżała tam, gdzie pytający ma wstęp.
+  // rzeczy. Sam fakt zmiany jest jawny jak w historii, a kod i powód tylko z wersji, która leżała tam, gdzie pytający ma wstęp. `zasieg` listy mówi, przy
+  // jakich zamkniętych obszarach była liczona: kto ją sobie zapamiętał, po zmianie zasięgu pyta od nowa.
   zmianyPo(id, nr, { dla = undefined } = {}) {
-    const zle = dla === undefined ? null : this._niewidoczneDla(dla);
-    return this.q(`SELECT a.nr, a.kto, a.kiedy, z.tresc FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.glowa = ? AND a.nr > ? AND a.co = 'przesun' ORDER BY a.nr`, 'rzecz:' + id, nr | 0).map((a) => {
+    const zle = dla === undefined ? null : this._niewidoczneDla(dla), l = this.q(`SELECT a.nr, a.kto, a.kiedy, z.tresc FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.glowa = ? AND a.nr > ? AND a.co = 'przesun' ORDER BY a.nr`, 'rzecz:' + id, nr | 0).map((a) => {
       let t = {}; try { t = JSON.parse(a.tresc) || {}; } catch { /* bez powodu */ }
       const jawna = !zle || !zle.length || !(obszarNieznany(t) || zle.includes(t.obszar ?? null)), c = t.cechy && typeof t.cechy === 'object' ? t.cechy : {}, z = jawna && typeof c.zmiana === 'string' && c.zmiana.startsWith(String(c.kod).slice(0, 10) + ' ') ? c.zmiana.slice(11) : '';
-      return { akt: a.nr, kto: a.kto, kiedy: a.kiedy, powod: z.replace(/^[^:]*\.(?:m?js|html): /, '') };
+      return { akt: a.nr, kto: a.kto, kiedy: a.kiedy, kod: jawna && typeof c.kod === 'string' ? c.kod.slice(0, 16) : null, powod: z.replace(/^[^:]*\.(?:m?js|html): /, '') };
     });
+    l.zasieg = JSON.stringify(zle || []); return l;
   }
 
   // Treść wcześniejszej wersji rzeczy (po znaczniku `akt` z historii).

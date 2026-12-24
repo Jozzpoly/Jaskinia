@@ -158,6 +158,29 @@ test('NP8. „Zagraj” z linkiem do pracy otwiera jej narzędzie i mówi, któr
   assert.equal(s.dla(null).rzecz(swiat.rzecz), null); assert.deepEqual([jest().short, jest().pages, jest().gra, jest().swiat, jest().life], ['U', null, undefined, undefined, 'puste']); assert.doesNotMatch(JSON.stringify(jest()), /Duża wyspa/);
 });
 
+// Zwykłe czytanie tej zmiany (24 XII 2026) znalazło cztery drogi, na których dokument mówił za dużo albo nieprawdę
+test('NP9. życie projektu: powód raz, przy tym, kto zmienił; po zamknięciu obszaru dawny powód znika; nazwa uczestnika jest świeża', async () => {
+  const { widok, ruch, s, r } = await dom(), kodZ = async (n) => (await s.kod('agent-x', '<!doctype html><title>' + n + '</title>', { op: 'np9-kod-0000' + n })).zapis, jest = () => widok().repos.at(-1), swieza = () => JSON.parse(new DaneJaskini().odpowiedz(r, s).tekst).repos.at(-1);
+  const obszar = async (nazwa) => (await ruch('jozz', { co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa, widzi: 'wszyscy' } })).rzecz, A = await obszar('A'), B = await obszar('B'), k1 = await kodZ(1), k2 = await kodZ(2);
+  const g = (await ruch('jozz', { co: 'poloz', rodzaj: 'gosc/1', obszar: A, cechy: { nazwa: 'Gra', opis: 'g', kod: k1, umowa: 'okno/3' } })).rzecz, zmien = async (kto, cechy, gdzie = A) => { const x = s.rzecz(g), o = await ruch(kto, { co: 'poloz', rzecz: g, wersja: x.wersja, rodzaj: 'gosc/1', obszar: gdzie, cechy: { ...x.cechy, ...cechy } }); assert.equal(o.ok, true, JSON.stringify(o)); };
+  await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'U', zagraj: 'https://dom.test/rzecz/' + g } });
+  await zmien('jozz', { kod: k2, zmiana: k2.slice(0, 10) + ' jazda.js: powód z obszaru A' }); await zmien('jozz', { nazwa: 'Gra, inna nazwa' }); await zmien('jozz', { kod: k1, zmiana: '' }); await zmien('jozz', { kod: k2, zmiana: k2.slice(0, 10) + ' jazda.js: powód z obszaru A' });
+  assert.deepEqual(jest().ostatnie.map((x) => x.co), ['', '', '', 'powód z obszaru A', ''], 'nowa nazwa i powrót do dawnego kodu to zmiany bez cudzego powodu'); assert.deepEqual(swieza(), jest());
+  await zmien('jozz', { zmiana: '' }, B); assert.match(JSON.stringify(jest()), /powód z obszaru A/); const oa = s.rzecz(A);
+  await ruch('jozz', { co: 'poloz', rzecz: A, wersja: oa.wersja, rodzaj: 'obszar/1', cechy: { ...oa.cechy, widzi: 'wlasciciel' } });
+  assert.doesNotMatch(JSON.stringify(jest()), /powód z obszaru A/, 'A jest już zamknięte, więc jego powody też'); assert.deepEqual(swieza(), jest()); assert.equal(jest().commits, 6, 'sam fakt zmian zostaje');
+  const u = s.wszystkie({ rodzaj: 'uczestnik/1' }).find((x) => x.cechy.imie === 'jozz'); await ruch('jozz', { co: 'poloz', rzecz: u.id, wersja: u.wersja, rodzaj: 'uczestnik/1', cechy: { ...u.cechy, nazwa: 'Nowa Nazwa' } });
+  assert.deepEqual([jest().ostatnie[0].kto, jest().authors[0][0]], ['Nowa Nazwa', 'Nowa Nazwa']); assert.deepEqual(swieza(), jest());
+});
+
+test('NP10. „Zagraj” z linkiem do jednej wersji gry otwiera właśnie ją i nie udaje żywej; link bez nazwy działa tak samo; zepsuty nie wywraca dokumentu', async () => {
+  const { widok, ruch, s } = await dom(), kodZ = async (n) => (await s.kod('agent-x', '<!doctype html><title>' + n + '</title>', { op: 'np10-kod-000' + n })).zapis, k1 = await kodZ(1), k2 = await kodZ(2);
+  const g = await ruch('agent-x', { co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Gra', opis: 'g', kod: k1, umowa: 'okno/3' } }); await ruch('agent-x', { co: 'poloz', rzecz: g.rzecz, wersja: g.wersja, rodzaj: 'gosc/1', cechy: { nazwa: 'Gra', opis: 'g', kod: k2, umowa: 'okno/3' } });
+  const p = await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'U', zagraj: 'https://dom.test/rzecz/gra-' + g.rzecz + '@' + g.wersja } }), jest = () => widok().repos.at(-1); assert.deepEqual([jest().pages, jest().gra, jest().life], ['https://dom.test/gosc/' + k1, undefined, 'puste']);
+  const daj = async (zagraj) => { await ruch('jozz', { co: 'poloz', rzecz: p.rzecz, wersja: s.rzecz(p.rzecz).wersja, rodzaj: 'projekt/1', cechy: { nazwa: 'U', zagraj } }); return jest(); };
+  assert.equal((await daj('https://dom.test/rzecz/' + g.rzecz)).pages, 'https://dom.test/gosc/' + k2); assert.equal((await daj('https://dom.test/rzecz/' + g.rzecz + '@9999')).pages, null); assert.equal((await daj('https://dom.test/rzecz/nie-ma')).pages, 'https://dom.test/rzecz/nie-ma');
+});
+
 test('NP3. nazwy: kolizja, sama interpunkcja, brak rodziny, adres do grania', () => {
   const p = (cechy, id = 'a1'.repeat(13)) => ({ id, rodzaj: 'projekt/1', utworzono: '2026-12-15T20:00:00.000Z', cechy });
   const rodziny = new Map([['materia', {}], ['nowe', {}]]);

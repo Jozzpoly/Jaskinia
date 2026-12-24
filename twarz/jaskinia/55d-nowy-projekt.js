@@ -50,7 +50,7 @@ const npGry = () => Promise.all([fetch(new URL('/api/srodowisko/spis?rodzaj=sied
   const l = arr(narz), swiaty = arr(d && d.rzeczy).filter(x => x && x.cechy && l.some(g => g.id === x.cechy.gosc && g.polka !== 'czesc' && polkaNarzedzia(g) !== 'podglad')).sort((a, b) => Date.parse(b.zmieniono) - Date.parse(a.zmieniono));
   return { swiaty: swiaty.map(x => ({ id: x.id, nazwa: lstr(x.tytul || x.cechy.nazwa, 60), w: (l.find(g => g.id === x.cechy.gosc) || {}).tytul || '' })), gry: poStalemu(l.filter(g => polkaNarzedzia(g) === 'swiat')).map(g => ({ id: g.id, nazwa: g.tytul })) };
 });
-const npLink = (id, nazwa) => new URL((typeof ADR === 'object' && ADR.adresRzeczy ? ADR.adresRzeczy({ id, nazwa }) : '/rzecz/' + id), location.href).href;
+const npLink = id => new URL('/rzecz/' + id, location.href).href; // without the name: the project is read by everybody, and the world may lie where a guest does not look (59a-linki.js, nazwaWLinku)
 const npZmiany = new Map(); // project id -> what he typed in "Zmień" and has not saved: a click beside the window must not eat it
 /* at: a point on the screen (a right click in the Przestrzeń); anchor: the button that opened it; zm: the project to change
    (its record in this page), so one window starts a project and changes it */
@@ -63,19 +63,22 @@ function nowyProjekt(at, anchor, zm) {
   const rodzina = h('select', { class: 'jk-in', 'aria-label': t('Rodzina') }, (D.families || []).map(f => h('option', { value: f.id, text: f.name || f.id, selected: (s.rodzina || 'nowe') === f.id })));
   nazwa.value = s.nazwa || ''; zdanie.value = s.zdanie || '';
   const zagraj = h('select', { class: 'jk-in', 'aria-label': t('„Zagraj” otwiera') }, h('option', { value: '', text: t('jeszcze nic') }));
+  // what the project opens now and what he chose and has not saved stand in the list at once: the house may answer late, or not at all, and a choice must not fall to „nothing” by itself
+  const ma = zm && zm.gra ? zm.swiat || zm.gra : null, baza0 = (ma && ma.id) || '', chce = pisane || !zm ? (typeof s.zagraj === 'string' ? s.zagraj : baza0) : baza0;
+  for (const x of [ma, chce && chce !== baza0 && { id: chce, nazwa: s.zagrajNazwa || t('to, co wybrałeś') }]) if (x) zagraj.append(h('option', { value: x.id, text: x.nazwa })); zagraj.value = chce;
   npGry().then(({ swiaty, gry }) => {
-    const ma = zm && zm.gra ? zm.swiat || zm.gra : null, grupa = (nazwa, l) => (l.length ? h('optgroup', { label: nazwa }, l.map(x => h('option', { value: x.id, text: x.w ? x.nazwa + ' · ' + x.w : x.nazwa }))) : null);
+    const teraz0 = zagraj.value, grupa = (nazwa, l) => (l.length ? h('optgroup', { label: nazwa }, l.map(x => h('option', { value: x.id, text: x.w ? x.nazwa + ' · ' + x.w : x.nazwa }))) : null);
+    const jest = new Set([...swiaty, ...gry].map(x => x.id)); for (const o of [...zagraj.options]) if (o.value && jest.has(o.value)) o.remove(); // from now on the list itself says it
     for (const g of [grupa(t('Światy'), swiaty), grupa(t('Gry'), gry)]) if (g) zagraj.append(g);
     if (zm && !zm.gra && zm.pages) zagraj.firstChild.textContent = t('to, co teraz');
-    const chce = s.zagraj || (ma && ma.id) || ''; if (chce && ![...zagraj.options].some(o => o.value === chce) && ma) zagraj.append(h('option', { value: ma.id, text: ma.nazwa })); zagraj.value = chce; if (zagraj.selectedIndex < 0) zagraj.value = '';
-    baza0 = zm ? (ma && ma.id) || '' : '';
+    zagraj.value = teraz0;
   }).catch(() => {});
-  let baza0 = ''; const graPole = () => (zagraj.value ? { zagraj: npLink(zagraj.value, zagraj.selectedOptions[0].textContent.split(' · ')[0]) } : {});
+  const graPole = () => (zagraj.value ? { zagraj: npLink(zagraj.value) } : {});
   const stan = h('p', { class: 'np-stan', role: 'status' });
   const zapiszB = h('button', { class: 'btn hot', type: 'button', text: zm ? t('Zapisz') : t('Zacznij projekt') });
   const wejdzB = h('button', { class: 'btn', type: 'button', text: t('Wejdź jako właściciel'), hidden: true });
   let close = null, trwa = false;
-  const szkic = () => { const x = { nazwa: nazwa.value, zdanie: zdanie.value, rodzina: rodzina.value, zagraj: zagraj.value }; if (zm) npZmiany.set(zm.projekt, x); else lsSet(KEY_NP, JSON.stringify(x)); };
+  const szkic = () => { const x = { nazwa: nazwa.value, zdanie: zdanie.value, rodzina: rodzina.value, zagraj: zagraj.value, zagrajNazwa: zagraj.value && zagraj.selectedOptions[0] ? zagraj.selectedOptions[0].textContent.split(' · ')[0] : '' }; if (zm) npZmiany.set(zm.projekt, x); else lsSet(KEY_NP, JSON.stringify(x)); };
   for (const el of [nazwa, zdanie, rodzina, zagraj]) el.addEventListener('input', szkic);
   // only his hand starts his project; a guest keeps the text and hears what to do, never "saved" when it is not
   const ktoJestem = () => {
@@ -97,11 +100,11 @@ function nowyProjekt(at, anchor, zm) {
   };
   const zmien = async () => {
     trwa = true; zapiszB.disabled = true; stan.textContent = t('Zapisuję…');
-    let w, n, z, nowaR;
+    let w, n, z, nowaR, naCo;
     try {
       if (!rz) await wczytaj();
       n = nazwa.value.trim(); z = zdanie.value.trim();
-      const nowaGra = zagraj.value !== baza0;
+      const nowaGra = zagraj.value !== baza0; naCo = nowaGra ? zagraj.value : null;
       if (n === baza.nazwa.trim() && z === baza.zdanie.trim() && rodzina.value === baza.rodzina && !nowaGra) { npZmiany.delete(zm.projekt); close(); return; }
       const cechy = { ...rz.cechy, nazwa: n, opis: z };
       if (!z) delete cechy.opis;
@@ -117,7 +120,7 @@ function nowyProjekt(at, anchor, zm) {
     npZmiany.delete(zm.projekt);
     logEv(t('zmieniony projekt: {0}', n));
     stan.textContent = t('Zapisane. Czekam, aż okna to pokażą…');
-    const jakZapisany = r => r.short === n && (r.desc || '') === z && (!nowaR || r.family === nowaR);
+    const jakZapisany = r => r.short === n && (r.desc || '') === z && (!nowaR || r.family === nowaR) && (naCo === null || naCo === ((r.swiat || r.gra || {}).id || ''));
     const name = await npDoczekaj(zm.projekt, jakZapisany);
     close();
     if (name && nowaR) pokazRzecz(zm.projekt); // another family is another place in the Przestrzeń: it shows where

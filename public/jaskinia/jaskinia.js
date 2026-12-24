@@ -6763,6 +6763,7 @@ const EN = {
   'wszystkie rodziny': 'all families',
   'od {0}': 'since {0}',
   'ostatnie {0} dni': 'the last {0} days',
+  'to, co wybrałeś': 'what you chose',
   'bez porównania': 'no comparison',
   'bez zmian wobec poprzednich': 'unchanged against the previous',
   '{0} {1}% wobec poprzednich': '{0} {1}% against the previous',
@@ -18308,16 +18309,18 @@ function zywaPola(p, tu, d, od = null) {
 /* the work of this window: from the page, from this browser, or new */
 async function zywaOtworz(e, d) {
   const w = oknoStan(e.id); if (!w) throw new Error(t('tego okna już nie ma'));
-  // the window „Gra” shows one game after another: each comes back to its own work
+  let zProjektu = null; // the window „Gra” shows one game after another: each comes back to its own work
   if (w.type === 'gra') {
-    const g = graOkna(e), byla = w.st.zywaGra; if (byla && byla !== g) { w.st.zyweGier = { ...(w.st.zyweGier || {}), [byla]: w.st.zywa }; w.st.zywa = w.st.zyweGier[g]; delete w.st.zywaDom; } w.st.zywaGra = g;
+    const r = R[w.pin || store.sel], swiat = e.gosc && e.gosc.zyje && r && r.gra && r.gra.id === e.gosc.id && r.swiat, nowa = w.st.nowaPraca; delete w.st.nowaPraca;
+    const g = graOkna(e) + (swiat && r.projekt ? '@' + r.projekt : ''), byla = w.st.zywaGra; if (byla && byla !== g) { w.st.zyweGier = { ...(w.st.zyweGier || {}), [byla]: w.st.zywa }; w.st.zywa = w.st.zyweGier[g]; delete w.st.zywaDom; } w.st.zywaGra = g;
     // a project whose „Zagraj” leads to a world in the house: the window opens that world, the same for everybody, unless he has chosen another work here
-    const r = R[w.pin || store.sel], s = e.gosc && e.gosc.zyje && r && r.gra && r.gra.id === e.gosc.id && r.swiat; if (s && !w.st.zywa && !w.st.zywaDom && !w.st.praca) w.st.zywaDom = s.id;
+    const byl = (w.st.swiaty || {})[g]; if (swiat && byl && byl.id !== swiat.id && w.st.zywa === byl.klucz) { delete w.st.zywa; delete w.st.zywaDom; } // since then the project leads to another world
+    if (swiat && !nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { w.st.zywaDom = swiat.id; zProjektu = { g, id: swiat.id }; }
   }
   let klucz = ZYWA_KLUCZ.test(w.st.zywa || '') ? w.st.zywa : null, z = null;
   let odczyt = true; // a work this browser would not give back must never be written over by a new one
   if (klucz && !ZYWE.has(klucz)) { try { z = await zywaCzytaj(klucz); } catch (err) { odczyt = false; zywaNieOdczytana(e, err); } }
-  if (!klucz) { klucz = 'p-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20); w.st.zywa = klucz; persist(); }
+  if (!klucz) { klucz = 'p-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20); w.st.zywa = klucz; if (zProjektu) w.st.swiaty = { ...(w.st.swiaty || {}), [zProjektu.g]: { id: zProjektu.id, klucz } }; persist(); }
   const pocz = d.poczatek && typeof d.poczatek === 'object' ? d.poczatek : {};
   let p = ZYWE.get(klucz), zDomu; // another window on the same work may have come first
   // a work this browser has never seen: another device of his left it in the house, or he opened a version from there
@@ -18656,7 +18659,7 @@ function zywaMenu(id) {
 function zywaWstaw(id, klucz) {
   const w = L.wins[id];
   if (!w || !LIVE.get(id)) return;
-  commit(klucz ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ if (klucz) st.zywa = klucz; else { delete st.zywa; st.nr = (st.nr || 0) + 1; } });
+  commit(klucz ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ if (klucz) st.zywa = klucz; else { delete st.zywa; st.nr = (st.nr || 0) + 1; if (L.wins[id].type === 'gra') st.nowaPraca = 1; /* his own, also where the project leads to a world of all */ } });
   restartLive(LIVE.get(id));
 }
 /* his own copy of a scene others are in: it starts from what stands now, with its steps, and nothing of the shared one changes */
@@ -20341,8 +20344,10 @@ function domPrzyjmij(stan, kopie) {
     const add = kopie.filter(x => x && x.id && x.data && x.at && !ids.has(x.id));
     if (add.length) writeBackups(zostaja([...mine, ...add].sort((a, c) => c.at - a.at)));
   }
-  lsSet(KEY_DOM, JSON.stringify({ ...domBaza(), baza: stan }));
+  domWspolny(stan);
 }
+/* the state both sides have now. Whatever this browser sent before it is an old one from now on: when somebody brings such a state back in the house, it is a change like any other */
+function domWspolny(stan) { const b = domBaza(), w = arr(b.wyslane), i = stan && stan.rev ? w.indexOf(stan.rev) : -1; lsSet(KEY_DOM, JSON.stringify({ ...b, baza: stan, wyslane: i < 0 ? w : w.slice(0, i) })); }
 /* he signed in on a page already open: his Jaskinia comes now, not after a reload, and from now on what he arranges here is kept in the house */
 document.addEventListener('jk:wlasciciel', () => domStanStart());
 function domStanStart() {
@@ -20363,7 +20368,7 @@ function domStanStart() {
       lokalny: () => { let stan = null; try { stan = JSON.parse(lsGet(KEY) || 'null'); } catch { stan = null; } return { stan, kopie: readBackups() }; },
       przyjmij: domPrzyjmij,
       wysylam: stan => { const b = domBaza(); if (stan && stan.rev) lsSet(KEY_DOM, JSON.stringify({ ...b, wyslane: [stan.rev, ...arr(b.wyslane).filter(x => x !== stan.rev)].slice(0, 6) })); },
-      zapisano: stan => lsSet(KEY_DOM, JSON.stringify({ ...domBaza(), baza: stan })),
+      zapisano: domWspolny,
       powiedz: (kod, x) => {
         logEv(t('dom: {0}', kod));
         if (kod === 'za-duzy') jtoast(t('Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zapisy „całej Jaskini” (Ustawienia → Zapisane układy).', Math.round(x.bajtow / 1024)), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);
@@ -22098,7 +22103,7 @@ const npGry = () => Promise.all([fetch(new URL('/api/srodowisko/spis?rodzaj=sied
   const l = arr(narz), swiaty = arr(d && d.rzeczy).filter(x => x && x.cechy && l.some(g => g.id === x.cechy.gosc && g.polka !== 'czesc' && polkaNarzedzia(g) !== 'podglad')).sort((a, b) => Date.parse(b.zmieniono) - Date.parse(a.zmieniono));
   return { swiaty: swiaty.map(x => ({ id: x.id, nazwa: lstr(x.tytul || x.cechy.nazwa, 60), w: (l.find(g => g.id === x.cechy.gosc) || {}).tytul || '' })), gry: poStalemu(l.filter(g => polkaNarzedzia(g) === 'swiat')).map(g => ({ id: g.id, nazwa: g.tytul })) };
 });
-const npLink = (id, nazwa) => new URL((typeof ADR === 'object' && ADR.adresRzeczy ? ADR.adresRzeczy({ id, nazwa }) : '/rzecz/' + id), location.href).href;
+const npLink = id => new URL('/rzecz/' + id, location.href).href; // without the name: the project is read by everybody, and the world may lie where a guest does not look (59a-linki.js, nazwaWLinku)
 const npZmiany = new Map(); // project id -> what he typed in "Zmień" and has not saved: a click beside the window must not eat it
 /* at: a point on the screen (a right click in the Przestrzeń); anchor: the button that opened it; zm: the project to change
    (its record in this page), so one window starts a project and changes it */
@@ -22111,19 +22116,22 @@ function nowyProjekt(at, anchor, zm) {
   const rodzina = h('select', { class: 'jk-in', 'aria-label': t('Rodzina') }, (D.families || []).map(f => h('option', { value: f.id, text: f.name || f.id, selected: (s.rodzina || 'nowe') === f.id })));
   nazwa.value = s.nazwa || ''; zdanie.value = s.zdanie || '';
   const zagraj = h('select', { class: 'jk-in', 'aria-label': t('„Zagraj” otwiera') }, h('option', { value: '', text: t('jeszcze nic') }));
+  // what the project opens now and what he chose and has not saved stand in the list at once: the house may answer late, or not at all, and a choice must not fall to „nothing” by itself
+  const ma = zm && zm.gra ? zm.swiat || zm.gra : null, baza0 = (ma && ma.id) || '', chce = pisane || !zm ? (typeof s.zagraj === 'string' ? s.zagraj : baza0) : baza0;
+  for (const x of [ma, chce && chce !== baza0 && { id: chce, nazwa: s.zagrajNazwa || t('to, co wybrałeś') }]) if (x) zagraj.append(h('option', { value: x.id, text: x.nazwa })); zagraj.value = chce;
   npGry().then(({ swiaty, gry }) => {
-    const ma = zm && zm.gra ? zm.swiat || zm.gra : null, grupa = (nazwa, l) => (l.length ? h('optgroup', { label: nazwa }, l.map(x => h('option', { value: x.id, text: x.w ? x.nazwa + ' · ' + x.w : x.nazwa }))) : null);
+    const teraz0 = zagraj.value, grupa = (nazwa, l) => (l.length ? h('optgroup', { label: nazwa }, l.map(x => h('option', { value: x.id, text: x.w ? x.nazwa + ' · ' + x.w : x.nazwa }))) : null);
+    const jest = new Set([...swiaty, ...gry].map(x => x.id)); for (const o of [...zagraj.options]) if (o.value && jest.has(o.value)) o.remove(); // from now on the list itself says it
     for (const g of [grupa(t('Światy'), swiaty), grupa(t('Gry'), gry)]) if (g) zagraj.append(g);
     if (zm && !zm.gra && zm.pages) zagraj.firstChild.textContent = t('to, co teraz');
-    const chce = s.zagraj || (ma && ma.id) || ''; if (chce && ![...zagraj.options].some(o => o.value === chce) && ma) zagraj.append(h('option', { value: ma.id, text: ma.nazwa })); zagraj.value = chce; if (zagraj.selectedIndex < 0) zagraj.value = '';
-    baza0 = zm ? (ma && ma.id) || '' : '';
+    zagraj.value = teraz0;
   }).catch(() => {});
-  let baza0 = ''; const graPole = () => (zagraj.value ? { zagraj: npLink(zagraj.value, zagraj.selectedOptions[0].textContent.split(' · ')[0]) } : {});
+  const graPole = () => (zagraj.value ? { zagraj: npLink(zagraj.value) } : {});
   const stan = h('p', { class: 'np-stan', role: 'status' });
   const zapiszB = h('button', { class: 'btn hot', type: 'button', text: zm ? t('Zapisz') : t('Zacznij projekt') });
   const wejdzB = h('button', { class: 'btn', type: 'button', text: t('Wejdź jako właściciel'), hidden: true });
   let close = null, trwa = false;
-  const szkic = () => { const x = { nazwa: nazwa.value, zdanie: zdanie.value, rodzina: rodzina.value, zagraj: zagraj.value }; if (zm) npZmiany.set(zm.projekt, x); else lsSet(KEY_NP, JSON.stringify(x)); };
+  const szkic = () => { const x = { nazwa: nazwa.value, zdanie: zdanie.value, rodzina: rodzina.value, zagraj: zagraj.value, zagrajNazwa: zagraj.value && zagraj.selectedOptions[0] ? zagraj.selectedOptions[0].textContent.split(' · ')[0] : '' }; if (zm) npZmiany.set(zm.projekt, x); else lsSet(KEY_NP, JSON.stringify(x)); };
   for (const el of [nazwa, zdanie, rodzina, zagraj]) el.addEventListener('input', szkic);
   // only his hand starts his project; a guest keeps the text and hears what to do, never "saved" when it is not
   const ktoJestem = () => {
@@ -22145,11 +22153,11 @@ function nowyProjekt(at, anchor, zm) {
   };
   const zmien = async () => {
     trwa = true; zapiszB.disabled = true; stan.textContent = t('Zapisuję…');
-    let w, n, z, nowaR;
+    let w, n, z, nowaR, naCo;
     try {
       if (!rz) await wczytaj();
       n = nazwa.value.trim(); z = zdanie.value.trim();
-      const nowaGra = zagraj.value !== baza0;
+      const nowaGra = zagraj.value !== baza0; naCo = nowaGra ? zagraj.value : null;
       if (n === baza.nazwa.trim() && z === baza.zdanie.trim() && rodzina.value === baza.rodzina && !nowaGra) { npZmiany.delete(zm.projekt); close(); return; }
       const cechy = { ...rz.cechy, nazwa: n, opis: z };
       if (!z) delete cechy.opis;
@@ -22165,7 +22173,7 @@ function nowyProjekt(at, anchor, zm) {
     npZmiany.delete(zm.projekt);
     logEv(t('zmieniony projekt: {0}', n));
     stan.textContent = t('Zapisane. Czekam, aż okna to pokażą…');
-    const jakZapisany = r => r.short === n && (r.desc || '') === z && (!nowaR || r.family === nowaR);
+    const jakZapisany = r => r.short === n && (r.desc || '') === z && (!nowaR || r.family === nowaR) && (naCo === null || naCo === ((r.swiat || r.gra || {}).id || ''));
     const name = await npDoczekaj(zm.projekt, jakZapisany);
     close();
     if (name && nowaR) pokazRzecz(zm.projekt); // another family is another place in the Przestrzeń: it shows where
