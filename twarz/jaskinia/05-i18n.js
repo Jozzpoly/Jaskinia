@@ -1667,6 +1667,7 @@ const EN = {
   'pliki w domu zostawia właściciel': 'only the owner leaves files in the house',
   'czekam na odpowiedź o poprzednim pliku': 'still waiting for the answer about the previous file',
   'Zostawić {0} w domu? Wtedy zobaczy to też telefon, znajomy z linku i agent.': 'Leave {0} in the house? Then the phone, a friend with the link and an agent will see it too.',
+  'to okno pytało już trzy razy w minucie i trzy razy usłyszało „nie”': 'this window has asked three times in a minute and heard “no” three times',
   'Zostaw w domu': 'Leave it in the house',
   'zostaje tylko tutaj': 'it stays only here',
   'w domu został plik z okna {0}: {1}': 'a file from the window {0} stays in the house: {1}',

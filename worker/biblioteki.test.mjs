@@ -79,4 +79,5 @@ test('BI8. plik upuszczony na okno zostaje w domu tylko po „tak” właścicie
   for (const zle of [[], [plik('x', 1500001)], [{ nazwa: 'x', bajty: 'tekst' }], 'nie', null]) { assert.equal((await wgraj(zle, true)).ok, false); assert.equal(pytania.length, 0); }
   S.miejsceJa = false; assert.equal((await wgraj([plik('a.glb', 9)], true)).ok, false); assert.deepEqual([pytania.length, wyslane.length], [0, 0], 'gościa nawet nie pyta'); S.miejsceJa = true;
   const pierwszy = S.f.oknoWgraj(e, { id: 1, pliki: [plik('a', 5)] }); await S.f.oknoWgraj(e, { id: 2, pliki: [plik('b', 5)] }); assert.equal(pytania.length, 1, 'jedno pytanie naraz'); zamknij(false); await pierwszy;
+  const zebrak = (e.wgrywaNie = []); for (let k = 0; k < 6; k++) await wgraj([plik('a.glb', 9)], false); assert.equal(e.wgrywaNie.length, 3); assert.deepEqual([pytania.length, odp[0].ok], [0, false], 'po trzech odmowach w minucie narzędzie już nie pyta'); e.wgrywaNie = e.wgrywaNie.map((x) => x - 61e3); assert.equal((await wgraj([plik('a.glb', 9)], true)).ok, true); assert.deepEqual([e.wgrywaNie.length, zebrak.length], [0, 0]);
 });
