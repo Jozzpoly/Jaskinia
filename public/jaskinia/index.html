@@ -2740,7 +2740,9 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .pr-ob.duza img { transition: transform .4s cubic-bezier(.2, .7, .2, 1); }
 .wr-k:hover .pr-ob.duza img { transform: scale(1.045); }
 .wr-t { display: grid; gap: 2px; padding: 9px 12px 11px; min-width: 0; }
-.wr-t b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-t b { font-size: 14.5px; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.cz-spokoj { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: min(56vh, 420px); padding: 24px; text-align: center; color: var(--ink-3); } .cz-spokoj svg { width: 40px; height: 40px; }
+.cz-spokoj b { font: 800 20px/1.2 var(--font-display); color: var(--ink); } .cz-spokoj p { margin: 0 0 8px; max-width: 42ch; font-size: 14px; line-height: 1.5; color: var(--ink-2); text-wrap: balance; }
 .wr-t small { font-size: 12.5px; line-height: 1.4; color: var(--ink-3); display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .wr-w { position: absolute; top: 8px; right: 8px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--ground); background: var(--hand); }
 .wr-reszta summary { cursor: pointer; width: max-content; color: var(--ink-3); font-size: 13px; padding: 4px 0; } .wr-reszta summary:hover { color: var(--ink); } .wr-reszta .jk-chips { margin-top: 8px; }

@@ -23,6 +23,7 @@ const EN = {
   'bez zmian wobec poprzednich': 'unchanged against the previous',
   '{0} {1}% wobec poprzednich': '{0} {1}% against the previous',
   'Wyślij': 'Send', 'Wróć do Warsztatu: wszystkie prace i narzędzia': 'Back to the Workshop: all works and tools',
+  'Nic na Ciebie nie czeka': 'Nothing waits for you', 'Gdy agent będzie czegoś od Ciebie potrzebował, stanie to tutaj, a w pasku u góry pojawi się liczba.': 'When an agent needs something from you, it will stand here, and a number will appear in the bar above.',
   'Strona z grami dla ludzi': 'The page with games for people', 'to widzi znajomy pod głównym adresem': 'what a friend sees at the main address',
   'Co dokładnie skąd': 'What exactly comes from where',
   'Commity': 'Commits',

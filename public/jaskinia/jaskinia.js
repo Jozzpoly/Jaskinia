@@ -6746,6 +6746,7 @@ const EN = {
   'bez zmian wobec poprzednich': 'unchanged against the previous',
   '{0} {1}% wobec poprzednich': '{0} {1}% against the previous',
   'Wyślij': 'Send', 'Wróć do Warsztatu: wszystkie prace i narzędzia': 'Back to the Workshop: all works and tools',
+  'Nic na Ciebie nie czeka': 'Nothing waits for you', 'Gdy agent będzie czegoś od Ciebie potrzebował, stanie to tutaj, a w pasku u góry pojawi się liczba.': 'When an agent needs something from you, it will stand here, and a number will appear in the bar above.',
   'Strona z grami dla ludzi': 'The page with games for people', 'to widzi znajomy pod głównym adresem': 'what a friend sees at the main address',
   'Co dokładnie skąd': 'What exactly comes from where',
   'Commity': 'Commits',
@@ -17396,7 +17397,7 @@ function renderWarsztat(box, c) {
     const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, obrazZnak('t_przyrzad', g.url, true));
     obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); });
     return h('button', { class: 'wr-k narz', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => { rememberLive(g.url, g.tytul, null, g); oknoZamiast(c.id, 'przyrzad', { ...narzedzieSt(g), nowa: 1 }); } },
-      ob, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis.length > 92 ? g.opis.slice(0, 90) + '…' : g.opis })));
+      ob, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis })));
   }
   // built here, left nowhere: it opens in the window it came from, with everything it remembers
   function kartaNiezapisana(x) {
@@ -20909,14 +20910,18 @@ function renderCzeka(box, c) {
     const pp = m.podziel(CZ.prosby || [], czPozniej());
     const wiersz = (p, odl) => (p.prosba ? czekaProsba(m, p, c, odl) : czekaWiersz(m, p, c, odl));
     const odlWszystkie = [...pp.odlozone, ...odlozone];
+    // nothing waits: said once and large, in the middle, not as three small lines in the corner of an empty window (a fresh pair of eyes, 24 Dec 2026)
+    const spokoj = ja && hasMiejsce() && CZ.surowe !== null && !CZ.nieDoszlo.pros && !CZ.nieDoszlo.prop && !pp.teraz.length && !teraz.length;
     // replaceChildren writes a null as the text "null" (h() skips it, the DOM does not): the list is filtered first
     body.replaceChildren(...[
+      spokoj ? h('div', { class: 'cz-spokoj' }, icon('t_czeka', 40), h('b', { text: t('Nic na Ciebie nie czeka') }), h('p', { text: t('Gdy agent będzie czegoś od Ciebie potrzebował, stanie to tutaj, a w pasku u góry pojawi się liczba.') }),
+        h('button', { class: 'btn ghost', type: 'button', text: t('Wejścia agentów…'), title: t('kto ma klucz do domu, zgoda kodem'), onclick: () => c.openType('wejscia', { free: true }) })) : null,
       CZ.nieDoszlo.pros && hasMiejsce() ? h('p', { class: 'set-note cz-blad', text: CZ.prosby ? t('Prośb nie udało się teraz odświeżyć; widzisz je z poprzedniego odczytu.') : t('Prośb agentów nie udało się przeczytać z domu; spróbuję znów za chwilę.') }) : null,
       pp.teraz.length ? h('section', { class: 'cz-s' },
         h('h4', { text: ja ? t('Prośby do Ciebie') : t('Prośby do właściciela') }, h('span', { class: 'cz-n', text: String(pp.teraz.length) })),
         h('ul', { class: 'set-list cz-list' }, pp.teraz.map(p => czekaProsba(m, p, c, false))),
         !ja ? h('p', { class: 'set-note', text: t('Załatwia właściciel.') }) : null) : null,
-      h('section', { class: 'cz-s' },
+      spokoj ? null : h('section', { class: 'cz-s' },
         h('h4', { text: ja ? t('Na Twoje słowo') : t('Na słowo właściciela') }, teraz.length ? h('span', { class: 'cz-n', text: String(teraz.length) }) : null),
         !hasMiejsce() ? h('p', { class: 'set-note', text: t('Ta strona nie ma domu, z którym mogłaby rozmawiać (kopia z pliku).') })
           : CZ.surowe === null ? h('p', { class: 'set-note', text: CZ.nieDoszlo.prop ? t('Propozycji nie udało się przeczytać z domu; spróbuję znów za chwilę.') : t('Czytam z domu…') })
@@ -20927,7 +20932,7 @@ function renderCzeka(box, c) {
         h('details', { class: 'cz-odlozone', open: czOtwarte(c, 'odlozone'), ontoggle: e => czOtworz(c, 'odlozone', e.currentTarget.open) }, h('summary', { text: t('Odłożone przez Ciebie: {0} (nie liczą się w pasku)', odlWszystkie.length) }),
           h('ul', { class: 'set-list cz-list' }, odlWszystkie.map(p => wiersz(p, true))))) : null,
       ...czekaRozmowa(c),
-      h('p', { class: 'set-note cz-stopka', text: t('Agenci wchodzą do domu drzwiami dla agentów: {0} (opis i wtyczka MCP: {1}).', miejsceAddr('/wejscie-agenta/'), miejsceAddr('/llms.txt')) })].filter(Boolean));
+      ja ? null : h('p', { class: 'set-note cz-stopka', text: t('Agenci wchodzą do domu drzwiami dla agentów: {0} (opis i wtyczka MCP: {1}).', miejsceAddr('/wejscie-agenta/'), miejsceAddr('/llms.txt')) })].filter(Boolean)); // the addresses are for agents; his way to them is the window „Wejścia agentów”
   };
   CZ.rysuj.add(draw);
   c.onDispose(() => CZ.rysuj.delete(draw));
