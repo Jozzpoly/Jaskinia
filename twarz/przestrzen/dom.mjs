@@ -64,14 +64,14 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const warstwaKart = h('div', { class: 'prz-karty' });
   const cien = h('div', { class: 'prz-cien', hidden: true });
   const ramka = h('div', { class: 'prz-ramka', hidden: true });
-  const linia = h('div', { class: 'prz-linia', hidden: true });
+  const linia = h('div', { class: 'prz-linia', hidden: true }), linia2 = h('div', { class: 'prz-linia', hidden: true }); // dwie, gdy ręka trzyma róg kafla
   const pyl = h('canvas', { class: 'prz-pyl', 'aria-hidden': 'true' });
   const budowa = h('div', { class: 'prz-budowa', title: t_('Przestrzeń jest w budowie: warstwy 1a i 1b. Mów, co nie gra.'), text: t_('w budowie') });
   // oko 1b: kropkowana siatka stanu stałego (idzie z kamerą), pola rodzin pod kartami, pas na dole okna (legenda rampy
   // w stanie ciekłym, przybliżenie w stałym), mapka i znak „rzeczy są tam”, gdy nie wszystko widać, pas sporu dwóch urządzeń
   const siatka = h('div', { class: 'prz-siatka', 'aria-hidden': 'true' });
   const warstwaPol = h('div', { class: 'prz-pola', 'aria-hidden': 'true' });
-  scena.append(siatka, warstwaPol, warstwaDz, cien, warstwaKart, linia, ramka, pyl);
+  scena.append(siatka, warstwaPol, warstwaDz, cien, warstwaKart, linia, linia2, ramka, pyl);
   const LEG = [['--h5', 'dobę temu'], ['--h4', '3 dni'], ['--h3', 'tydzień'], ['--h2', '2 tygodnie'], ['--h1', 'miesiąc'], ['--h0', 'dawniej']];
   const legenda = h('div', { class: 'prz-legenda', 'aria-label': t_('Kolor: ostatni commit w chwili danych') },
     h('span', { class: 'prz-lg-cap', text: t_('Ostatni commit:') }),
@@ -230,7 +230,11 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       plyna.add(r.id);
     }
   }
+  // Strzałki przesuwają zaznaczone (1 i z Shiftem 10, jak w Photoshopie); seria wciśnięć to jedno Ctrl+Z. Do 24 XII skakały po kaflach także wtedy, gdy ręka
+  // miała już coś zaznaczone, więc karty nie dało się dosunąć (obca ręka). Po Tabie dalej chodzą po rzeczach.
+  let strzalka = 0, seria = 0;
   function poAkcieReki(akt) {
+    const dolacz = strzalka && performance.now() - strzalka < 80 && performance.now() - seria < 900; if (strzalka) { seria = performance.now(); strzalka = 0; } else seria = 0;
     ustapPoPuszczeniu(akt);
     const zmiany = M.zAktuReki(akt, { widok: P.widokId || null, miejsca: zapis.miejsca(), grupy: [...zapis.grupy().values()] });
     if (zmiany.length) zapis.aktReki(zmiany);
@@ -238,7 +242,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const czas = teraz(), v = reka.v || { x: 0, y: 0 };
     for (const z of akt.zmiany || []) od.puszczenie({ id: z.id, vx: v.x * 1000, vy: v.y * 1000, czas });
     if (akt.zmiany && akt.zmiany.length === 1) przyleganie(akt.zmiany[0].id, czas);
-    poZmianieUkladu(akt.co === 'rozmiar' ? t_('rozmiar rzeczy') : akt.co === 'grupuj' || akt.co === 'rozgrupuj' ? t_('grupa') : t_('przesunięcie'));
+    poZmianieUkladu(akt.co === 'rozmiar' ? t_('rozmiar rzeczy') : akt.co === 'grupuj' || akt.co === 'rozgrupuj' ? t_('grupa') : t_('przesunięcie'), { dolacz });
   }
   function przyleganie(id, czas) {
     const a = reka.rzeczy.get(id);
@@ -255,7 +259,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   let krok = ok(st0.krok) ? st0.krok : 0;
   const migawka = () => ({ miejsca: Object.fromEntries(zapis.miejsca()), grupy: [...zapis.grupy().values()], regula: kopia(regula) });
   if (!hist.has(krok)) hist.set(krok, migawka());
-  function poZmianieUkladu(etykieta, { reguleJuzMam = false } = {}) {
+  function poZmianieUkladu(etykieta, { reguleJuzMam = false, dolacz = false } = {}) {
     przeliczStaly();
     if (!reguleJuzMam) {
       // drzewo w trybie `miejsca` przyjmuje nowe położenia sam (stanCiekly); reguła idzie do zapisu razem z aktem
@@ -265,7 +269,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     przekazStanDoReki();
     krok = Math.max(krok, ...hist.keys()) + 1;
     hist.set(krok, migawka());
-    P.krok(etykieta, krok);
+    if (dolacz) P.zapiszOko({ krok }); else P.krok(etykieta, krok);
     plynWszystko(); zapamietajOdcisk();
     popros(); rysujPasek();
   }
@@ -327,7 +331,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     return wyn;
   }
   const tau = () => { const v = P.pokretlo ? P.pokretlo('odczucie.ruch.doganianie') : 80; return ok(v) ? Math.max(1, v) : 80; };
-  let poprzedniaKlatka = 0;
+  let poprzedniaKlatka = 0, dogon = 1;
   const klatki = []; // czasy klatek (ms pracy), do pomiaru sceną
   function klatka(czas) {
     zaplanowana = 0;
@@ -347,6 +351,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const cel = cele();
     ostatnieCele = cel;
     const a = 1 - Math.exp(-dt / tau());
+    dogon = plyna.size ? a : 1; // tace i nazwy rodzin idą w tym samym tempie co kafle (wyglad.mjs)
     for (const [id, c] of cel) {
       let w = wyswietlane.get(id);
       if (!w || !plyna.has(id) || (mGest && mGest.id === id && mGest.niesie)) { wyswietlane.set(id, { ...c }); plyna.delete(id); continue; }
@@ -359,6 +364,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     // cień pola lądowania w mozaice = to, co pokaże przejście przy bieżącym t po puszczeniu (podgląd zmieszany ze stałym)
     if (mGest && mGest.niesie && mGest.rodzaj === 'mozaika') mGest.cien = mGest.podglad ? cel.get(mGest.id) || null : null;
     if (mGest && mGest.niesie && mGest.pod) wyswietlane.set(mGest.id, { ...mGest.pod });
+    if (mGest && mGest.niesie && mGest.ids) for (const [id, r] of mGest.r0) wyswietlane.set(id, { ...r, x: r.x + mGest.dx, y: r.y + mGest.dy });
     rysujKarty(czas);
     rysujDzielnice();
     rysujNakladki();
@@ -380,7 +386,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const wyg = utworzWyglad({
     M, P, t_, od, kolor, mieszajHex, IDENT, root, warstwaKart, warstwaDz, warstwaPol, pyl, siatka, zoom, legenda, zoomIle, powrot, mapka,
     karty, wyswietlane, popros, lupaTeraz, swiatRzeczy, pok: (n, z) => pok(n, z),
-    stan: () => ({ reka, t, tAnim, regula, okno, staly, ck, poId, nazwyRodzin, wizyta, zaznaczone, najechana, szukaj, mGest, fokus, fokusKlaw, lupaDrobnych, suwakCzas }),
+    stan: () => ({ reka, t, tAnim, regula, okno, staly, ck, poId, nazwyRodzin, wizyta, zaznaczone, najechana, szukaj, mGest, fokus, fokusKlaw, lupaDrobnych, suwakCzas, dogon, uklad: mGest && mGest.niesie && mGest.podglad ? mGest.podglad : ck }),
   });
   const { paleta, rysujKarty, rysujDzielnice, rysujPowierzchnie, wypelnij, mapkaSkala, pamiecImion } = wyg;
   function swiatRzeczy() {
@@ -437,6 +443,17 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (c) kameraDo(c);
     popros();
   }
+  // + i − pod ręką: w stanie stałym kamera, w ciekłym lupa (24 XII; działały tylko kółko i guziki)
+  function przyblizKlawiszem(kier) {
+    if (t < 0.5) { zoomStaly(kier); return; }
+    zoomLupy(nad && punkt ? lokalnie({ clientX: punkt.x, clientY: punkt.y }) : { x: okno.w / 2, y: okno.h / 2 }, lupa.k * (kier > 0 ? 1.25 : 0.8)); P.ustawWidok({ ...(P.widok() || {}), lupa });
+  }
+  function przyblizZaznaczone() { // F w stanie ciekłym, jak w stałym: to, co zaznaczone, na całe okno; bez zaznaczenia całość
+    const rs = zaznaczenie().map((id) => ck && ck.prostokaty.get(id)).filter(Boolean); if (!rs.length) { pokazWszystko(); return; }
+    const x0 = Math.min(...rs.map((r) => r.x)), y0 = Math.min(...rs.map((r) => r.y)), w = Math.max(...rs.map((r) => r.x + r.w)) - x0, hh = Math.max(...rs.map((r) => r.y + r.h)) - y0, k = tnij(Math.min(okno.w / w, okno.h / hh) * 0.94, 1, 8);
+    ustawLupeAnim({ k, x: x0 + w / 2 - okno.w / (2 * k), y: y0 + hh / 2 - okno.h / (2 * k) });
+  }
+  function ustawZaznaczone(ids) { zaznaczone = new Set(ids); if (t === 0 && reka) reka.zaznacz(ids); odswiezKarty(); }
   function zoomStaly(kier) {
     if (!reka) return;
     const kam = reka.kam, k1 = tnij(kam.k * (kier > 0 ? 1.25 : 0.8), reka.u.kMin || 0.05, 8);
@@ -468,14 +485,13 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const c = mGest && mGest.cien;
     if (c) { Object.assign(cien.style, { transform: `translate(${c.x}px, ${c.y}px)`, width: c.w + 'px', height: c.h + 'px' }); cien.hidden = false; }
     else cien.hidden = true;
-    const ln = (mGest && mGest.rodzaj === 'linia') ? mGest.c : liniaPod;
-    if (ln && t >= progReki()) {
-      const R = ln.region;
-      const pos = mGest && mGest.rodzaj === 'linia' ? mGest.pozycja : ln.pozycja;
-      if (ln.d === 'x') Object.assign(linia.style, { transform: `translate(${pos - 1}px, ${R.y}px)`, width: '2px', height: R.h + 'px' });
-      else Object.assign(linia.style, { transform: `translate(${R.x}px, ${pos - 1}px)`, width: R.w + 'px', height: '2px' });
-      linia.hidden = false;
-    } else linia.hidden = true;
+    const lns = t >= progReki() ? (mGest && mGest.rodzaj === 'linia' ? mGest.linie.map((c) => (ck && ck.ciecia.find((x) => x.sciezka === c.sciezka)) || c) : liniaPod || []) : [];
+    const l = lupaTeraz();
+    for (const [i, el] of [linia, linia2].entries()) {
+      const ln = lns[i]; el.hidden = !ln; if (!ln) continue;
+      const R0 = ln.d === 'x' ? { x: ln.pozycja, y: ln.region.y, w: 0, h: ln.region.h } : { x: ln.region.x, y: ln.pozycja, w: ln.region.w, h: 0 }, R = l ? M.lupa(new Map([[0, R0]]), l, 1).get(0) : R0;
+      Object.assign(el.style, ln.d === 'x' ? { transform: `translate(${R.x - 1}px, ${R.y}px)`, width: '2px', height: R.h + 'px' } : { transform: `translate(${R.x}px, ${R.y - 1}px)`, width: R.w + 'px', height: '2px' });
+    }
   }
 
   // --- przejście: przełącznik i suwak -------------------------------------------------------------------------------
@@ -545,11 +561,10 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     liniaPod = null;
     let c = 'default';
     if (t >= progReki() && ck) {
-      const q = lupaNaOkno(p);
-      const ln = M.ciecieW(ck, q, null, regula);
-      if (ln) { liniaPod = ln; c = ln.kursor; }
+      const L = M.linieW(ck, lupaNaOkno(p), regula);
+      if (L.linie.length) { liniaPod = L.linie; c = L.kursor; }
     }
-    if (c === 'default') { const id = rzeczPod(p); if (id != null) c = 'grab'; else if (dzielnicaPod(p)) c = 'pointer'; }
+    if (c === 'default') { const id = rzeczPod(p), D = id == null ? dzielnicaPod(p) : null; if (id != null) c = 'grab'; else if (D) c = D.naglowek && !D.drobne && t >= progReki() ? 'grab' : 'pointer'; }
     const n = rzeczPod(p);
     if (n !== najechana) { najechana = n; for (const k of karty.values()) k.ostatnie = ''; }
     scena.style.cursor = c;
@@ -576,19 +591,26 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (tAnim) { tAnim = null; P.zapiszOko({ t }); } // ręka zatrzymuje przejście tam, gdzie jest
     const q = lupaNaOkno(p);
     if (t >= progReki() && ck) {
-      const ln = M.ciecieW(ck, q, null, regula);
-      if (ln) { mGest = { rodzaj: 'linia', c: ln, r0: regula, pozycja: ln.pozycja, l: lupaTeraz() }; P.busy(true); scena.setPointerCapture(e.pointerId); return; }
+      const L = M.linieW(ck, q, regula), dotyk = e.pointerType === 'touch';
+      const linie = dotyk ? [M.ciecieW(ck, q, null, regula)].filter(Boolean) : L.linie; // palec jest za gruby na brzeg kafla: na nim niesie
+      // ręka trzyma linię w tym punkcie, w którym ją chwyciła: od brzegu kafla do linii jest parę pikseli i nic nie ma skoczyć
+      if (linie.length) { mGest = { rodzaj: 'linia', linie, r0: regula, uk0: ck, od: Object.fromEntries(linie.map((c) => [c.d, c.pozycja - (c.d === 'x' ? q.x : q.y)])) }; P.busy(true); scena.setPointerCapture(e.pointerId); return; }
     }
     const id = rzeczPod(p);
     if (id == null) {
       const D = dzielnicaPod(p);
+      if (D && D.naglowek && !D.drobne && t >= progReki() && ck) { // rodzina za nazwę, jak półka w stanie stałym (24 XII; obca ręka: „nic się nie dzieje”)
+        const ids = new Set(D.czlonkowie.filter((i) => wyswietlane.has(i)));
+        mGest = { rodzaj: 'dzielnica', D, ids, start: p, zamrozony: ck, r0: new Map([...ids].map((i) => [i, { ...wyswietlane.get(i) }])), dx: 0, dy: 0, niesie: false, shift: e.shiftKey || e.ctrlKey || e.metaKey };
+        P.busy(true); scena.setPointerCapture(e.pointerId); return;
+      }
       mGest = { rodzaj: 'pusto', start: p, D }; P.busy(true);
       scena.setPointerCapture(e.pointerId);
       return;
     }
     const r = wyswietlane.get(id);
     od.wcisniecie({ id, u: (p.x - r.x) / r.w, v: (p.y - r.y) / r.h, czas: teraz() });
-    mGest = { rodzaj: t >= progReki() ? 'mozaika' : 'mieszanka', id, start: p, ostatni: { ...p, czas: teraz() }, r0: { ...r }, niesie: false, shift: e.shiftKey,
+    mGest = { rodzaj: t >= progReki() ? 'mozaika' : 'mieszanka', id, start: p, ostatni: { ...p, czas: teraz() }, r0: { ...r }, niesie: false, shift: e.shiftKey || e.ctrlKey || e.metaKey,
       zamrozony: ck, dotyk: e.pointerType === 'touch', uzbrojony: e.pointerType !== 'touch' };
     P.busy(true);
     if (mGest.dotyk) dotykTimer = setTimeout(() => { if (mGest && mGest.id === id) { mGest.uzbrojony = true; od.wcisniecie({ id, u: 0.5, v: 0.5, czas: teraz() }); popros(); } }, 380);
@@ -612,18 +634,26 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       return;
     }
     if (g.rodzaj === 'linia') {
-      const q = lupaNaOkno(p);
-      const u = M.udzialZPunktu(g.c, q);
-      const R2 = M.przesunCiecie(g.r0, g.c.sciezka, u, kont());
-      regula = R2;
-      ck = M.ukladCiekly({ ...kont(), regula, drzewo: regula.drzewa[postura], miara: miara(), wagi: regula.wagi, liczby: M.liczby(regula), postura });
-      g.pozycja = (() => { const c2 = ck.ciecia.find((c) => c.sciezka === g.c.sciezka); return c2 ? c2.pozycja : g.pozycja; })();
-      if (g.l) g.pozycja = g.c.d === 'x' ? (g.pozycja - g.l.x) * g.l.k : (g.pozycja - g.l.y) * g.l.k;
-      g.ruszyl = true;
+      const q0 = lupaNaOkno(p), q = { x: q0.x + (g.od.x || 0), y: q0.y + (g.od.y || 0) };
+      // róg: najpierw linia zewnętrzna, potem wewnętrzna, liczona już z pola, które zostawiła pierwsza
+      let R2 = g.r0, uk = g.uk0;
+      for (const c of g.linie) {
+        R2 = M.przesunCiecie(R2, c.sciezka, M.udzialZPunktu(uk.ciecia.find((x) => x.sciezka === c.sciezka) || c, q), kont());
+        uk = M.ukladCiekly({ ...kont(), regula: R2, drzewo: R2.drzewa[postura], miara: miara(), wagi: R2.wagi, liczby: M.liczby(R2), postura });
+      }
+      regula = R2; ck = uk; g.ruszyl = true;
       popros(); return;
     }
     if (g.rodzaj === 'pusto') return;
     const dx = p.x - g.start.x, dy = p.y - g.start.y;
+    if (g.rodzaj === 'dzielnica') {
+      if (!g.niesie) { if (Math.hypot(dx, dy) < 4) return; g.niesie = true; scena.style.cursor = 'grabbing'; }
+      g.dx = dx; g.dy = dy;
+      const cel = M.celDzielnicy(g.zamrozony, lupaNaOkno(p), g.D.klucz, regula), k = cel ? cel.cel + '|' + cel.strefa : '';
+      if (k !== (g.celKlucz || '')) { g.celKlucz = k; g.cel = cel; g.podglad = cel ? M.podgladDzielnicy(regula, g.D.klucz, cel.cel, cel.strefa, kont()) : null; plynWszystko(); }
+      const D1 = g.podglad && g.podglad.dzielnice.find((d) => d.klucz === g.D.klucz); g.cien = D1 ? (lupaTeraz() ? M.lupa(new Map([[0, D1.prostokat]]), lupaTeraz(), 1).get(0) : D1.prostokat) : null;
+      popros(); return;
+    }
     if (!g.niesie) {
       if (g.dotyk && !g.uzbrojony) { if (Math.hypot(dx, dy) > 9) { clearTimeout(dotykTimer); mGest = { rodzaj: 'lupa', start: g.start, l0: { ...lupa } }; } return; }
       if (Math.hypot(dx, dy) < 4) return;
@@ -673,7 +703,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     mGest = null; P.busy(false); setTimeout(poGescie, 0);
     if (g.rodzaj === 'lupa') { P.ustawWidok({ ...(P.widok() || {}), lupa }); kursor(p); return; }
     if (g.rodzaj === 'linia') {
-      if (g.ruszyl) poZmianieUkladu(t_('linia mozaiki'), { reguleJuzMam: true });
+      if (g.ruszyl) poZmianieUkladu(g.linie.length > 1 ? t_('róg kafla') : t_('linia mozaiki'), { reguleJuzMam: true });
       kursor(p); popros(); return;
     }
     if (g.rodzaj === 'pusto') {
@@ -681,6 +711,19 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
         if (g.D && g.D.drobne) lupaNaDrobne(g.D);
         else if (!e.shiftKey) { zaznaczone = new Set(); odswiezKarty(); }
       }
+      kursor(p); popros(); return;
+    }
+    if (g.rodzaj === 'dzielnica') {
+      if (!g.niesie) { // klik w nazwę zaznacza całą rodzinę
+        const ids = [...g.D.czlonkowie]; ustawZaznaczone(g.shift ? [...new Set([...zaznaczenie(), ...ids])] : ids); kursor(p); return;
+      }
+      for (const i of g.ids) plyna.add(i);
+      if (g.cel) {
+        const w = M.ruchMozaiki(regula, g.cel.strefa === 'srodek' ? { co: 'zamienDzielnice', a: g.D.klucz, b: g.cel.cel } : { co: 'wstawDzielnice', id: g.D.klucz, cel: g.cel.cel, strona: g.cel.strefa }, kont());
+        const naz = (k) => (g.zamrozony.dzielnice.find((d) => d.klucz === k) || {}).nazwa || t_('drobne'), STR = { n: 'nad {0}', s: 'pod {0}', e: 'z prawej od {0}', w: 'z lewej od {0}' };
+        regula = w.regula; przeliczCiekly(); poZmianieUkladu(g.cel.strefa === 'srodek' ? t_('zamiana rodzin') : t_('rodzina obok'), { reguleJuzMam: true });
+        powiedzWOknie(g.cel.strefa === 'srodek' ? t_('Zamienione miejscami: {0} ↔ {1}. Ctrl+Z cofa.', naz(g.D.klucz), naz(g.cel.cel)) : t_('{0} stoi teraz {1}. Ctrl+Z cofa.', naz(g.D.klucz), t_(STR[g.cel.strefa], naz(g.cel.cel))));
+      } else plynWszystko();
       kursor(p); popros(); return;
     }
     const czas = teraz();
@@ -764,7 +807,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     punktMenu = at;
     const id = rzeczPod(p);
     // nazwa rodziny leży nad kartami: najpierw ona (R2: w stanie stałym prawy klik na nazwie dawał menu rzeczy pod nią)
-    const rama = e.target.closest('.prz-rama'), dz = e.target.closest('.prz-dz');
+    // (wciśnięcie łapie wskaźnik dla sceny, a Linux pokazuje menu już przy wciśnięciu: nazwę znajduje wtedy to, co leży pod kursorem, nie cel zdarzenia)
+    const podReka = (s) => e.target.closest(s) || document.elementsFromPoint(e.clientX, e.clientY).map((x) => (scena.contains(x) ? x.closest(s) : null)).find(Boolean) || null;
+    const rama = podReka('.prz-rama'), dz = podReka('.prz-dz');
     if (rama) return P.menu(menuGrupy(rama.dataset.klucz), at);
     if (id != null) return P.menu(menuRzeczy(id), at);
     if (rama || dz) return P.menu(menuGrupy((rama || dz).dataset.klucz), at);
@@ -861,6 +906,11 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === '?') { e.preventDefault(); ustawPomoc(!pomoc); return; }
     if (pomoc && e.key === 'Escape') { e.preventDefault(); ustawPomoc(false); return; }
     if (document.activeElement === scena && klawiszRzeczy(e)) return;
+    const sam = !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (sam && /^[+=_-]$/.test(e.key) && !(reka && reka.gest)) { e.preventDefault(); przyblizKlawiszem(e.key === '+' || e.key === '=' ? 1 : -1); return; }
+    if (sam && t >= progReki() && /^[fF.]$/.test(e.key)) { e.preventDefault(); przyblizZaznaczone(); return; }
+    // jak w Blenderze i na Ścianie: A zaznacza wszystko, a drugi raz odznacza; Ctrl+Shift+A (Illustrator) odznacza
+    if ((sam && !e.shiftKey && /^[aA]$/.test(e.key)) || ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && /^[aA]$/.test(e.key))) { e.preventDefault(); const pelne = !sam || zaznaczenie().length === poId.size; ustawZaznaczone(pelne ? [] : [...poId.keys()]); return; }
     if (t !== 0) {
       if (e.key === 'Escape') { if (mGest) { e.preventDefault(); przerwij(e); } else if (zaznaczone.size) { zaznaczone = new Set(); odswiezKarty(); } else if (lupaDrobnych) { lupaNaDrobne({ klucz: lupaDrobnych }); } }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); zaznaczone = new Set(poId.keys()); odswiezKarty(); }
@@ -908,6 +958,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function klawiszRzeczy(e) {
     const str = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (str && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (t === 0 && !fokusKlaw && reka && reka.stan().zaznaczone.length) { strzalka = performance.now(); return false; } // silnik ręki przesuwa zaznaczone
       e.preventDefault(); e.stopPropagation();
       if (!fokusKlaw) { fokusKlaw = true; if (fokus == null) fokus = pierwszaRzecz(); } else fokus = sasiad(fokus, str[0], str[1]);
       pokazFokus(); ogloszRzecz(); odswiezKarty(); return true;
@@ -954,9 +1005,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (tg.closest('.prz-nowe')) return t_('Kropka w barwie ręki: w tym projekcie coś przybyło od Twojej ostatniej wizyty.');
     if (tg.closest('.prz-zagraj')) return t_('Zagraj: klik gra w oknie Jaskini, Shift w nowym oknie obok, Ctrl w karcie przeglądarki. Przekreślone: link nie odpowiada.');
     if (tg.closest('.prz-rama')) return t_('Rodzina (stan stały): złap za nazwę, żeby nieść całą rodzinę. Prawy klik: zaznacz ją, przybliż, wróć pod regułę.');
-    if (tg.closest('.prz-dz')) return tg.closest('.prz-dz.drobne') ? t_('Dzielnica drobnych: rzeczy za małe na tekst w tym oknie. Klik przybliża, drugi klik wraca.') : t_('Rodzina (stan ciekły): nazwa i liczba światów. Prawy klik: zaznacz ją albo przybliż.');
+    if (tg.closest('.prz-dz')) return tg.closest('.prz-dz.drobne') ? t_('Dzielnica drobnych: rzeczy za małe na tekst w tym oknie. Klik przybliża, drugi klik wraca.') : t_('Rodzina (stan ciekły): złap za nazwę i przenieś ją całą; na środek innej rodziny: zamiana, na brzeg: obok. Klik zaznacza jej projekty, prawy klik: menu.');
     const p = lokalnie(e);
-    if (liniaPod && t >= progReki()) return t_('Linia mozaiki: ciągnij, żeby przesunąć granicę; sąsiedzi rosną i maleją razem, kolejność zostaje.');
+    if (liniaPod && t >= progReki()) return liniaPod.length > 1 ? t_('Róg kafla: ciągnij, żeby zmienić szerokość i wysokość naraz; sąsiedzi rosną i maleją razem, kolejność zostaje.') : t_('Linia mozaiki: ciągnij, żeby przesunąć granicę; sąsiedzi rosną i maleją razem, kolejność zostaje.');
     const id = t === 0 && reka ? reka.rzeczPod(p.x, p.y) : rzeczPod(p);
     if (id != null) {
       const r = poId.get(id), nazwa = r ? r.nazwa : '';
@@ -1147,7 +1198,13 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   });
   const pole = h('input', { class: 'prz-szukaj', type: 'search', placeholder: t_('szukaj'), 'aria-label': t_('Szukaj: niepasujące gasną w miejscu') });
   pole.addEventListener('input', () => { szukaj = pole.value; odswiezKarty(); });
-  pole.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { pole.value = ''; szukaj = ''; odswiezKarty(); } });
+  // Esc czyści i oddaje klawiaturę przestrzeni, Enter zaznacza to, co pasuje. Do 24 XII pole trzymało klawisze po Esc i następne skróty wpadały do niego (obca ręka: „+-0fghnt”)
+  pole.addEventListener('keydown', (e) => {
+    e.stopPropagation(); if (e.isComposing || (e.key !== 'Escape' && e.key !== 'Enter')) return;
+    e.preventDefault(); const ids = e.key === 'Enter' && szukaj.trim() ? rzeczy.filter((r) => M.pasuje(r, szukaj)).map((r) => r.id) : null;
+    pole.value = ''; szukaj = ''; ostatniaMysz = performance.now(); scena.focus({ preventScroll: true });
+    if (ids) { ustawZaznaczone(ids); powiedzWOknie(ids.length ? t_('Zaznaczone: {0}. Ciągnięcie niesie je razem.', ids.length) : t_('Nic takiego tu nie ma.')); } else odswiezKarty();
+  });
   const ikona = (d) => { const s0 = document.createElementNS(SVGNS, 'svg'); s0.setAttribute('viewBox', '0 0 16 16'); s0.setAttribute('aria-hidden', 'true'); const p0 = document.createElementNS(SVGNS, 'path'); p0.setAttribute('d', d); s0.append(p0); return s0; };
   const IK = { osobno: 'M2 3h5v5H2zM9 8h5v5H9z', razem: 'M2 3h5v5H2zM9 8h5v5H9zM7 5.5h2.5V8', ustepuje: 'M1.5 5h6v6h-6zM10 6.5l3 1.5-3 1.5M9 8h4', stoi: 'M1.5 5h6v6h-6zM9.5 5h5v6h-5z' };
   const guzikWiaz = h('button', { class: 'jk-tb prz-g prz-ik', type: 'button', onclick: () => { regula = { ...regula, wiazanie: regula.wiazanie === 'razem' ? 'osobno' : 'razem' }; poZmianieUkladu(t_('tryb mozaiki'), { reguleJuzMam: true }); } });

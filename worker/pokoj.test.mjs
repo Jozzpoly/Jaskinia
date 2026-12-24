@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { postaw } from '../tools/dom-u-siebie.mjs';
 import { uczestnik, lacznik } from '../public/praca-wspolna.mjs';
 import { rowne } from '../public/praca-zywa.mjs';
-import { zeZmian, gdzieJest } from './pokoj.mjs';
+import { zeZmian, gdzieJest, oNowych } from './pokoj.mjs';
 
 const dom = await postaw({ port: 0, katalog: null, siec: false }); after(() => dom.zamknij());
 const ciastko = (await fetch(dom.adres + '/__dom/wejdz', { redirect: 'manual' })).headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
@@ -305,4 +305,21 @@ test('PK30. gdzie kto stoi, idzie w świat tylko wtedy, gdy się zmienia: posta�
   const C = okno('gosc', id); await C.wszedl(); await az(() => C.gdzie.length === 2, 'nowy widzi obu, choć nikt się nie ruszył'); assert.deepEqual(C.gdzie.map((d) => [d.o, d.x.p]).sort(), [['okno1', [1, 3]], ['okno2', [7, 7]]]);
   A.l.gdzie({ o: 'okno1', x: null }); await az(() => C.gdzie.length === 3 && C.gdzie[2].x === null, 'zniknięcie dochodzi'); A.l.gdzie({ o: 'okno1', x: { p: [1, 3] } }); await az(() => C.gdzie.length === 4, 'i powrót w to samo miejsce też');
   for (const x of [A, B, C]) x.wyjdz();
+});
+
+// Fable, 24 XII 2026: dwa razy „podniosłem” kolumnę pod autem ścieżką „kolumny.18,17”, dom odpowiedział ok, a mapa stała, jak stała: obok niej powstała część o takiej nazwie
+test('PK31. agent, który pomylił kropkę z ukośnikiem, dowiaduje się z odpowiedzi, że założył nową część na górze pracy, a mapy nie ruszył', async () => {
+  const stan = { format: 'mapa-klockow/2', kolumny: { '18,17': 'pzp' }, pora: 10, drzewa: [{ id: 'd1', x: 1 }] };
+  const zla = zeZmian(stan, [{ czesc: 'kolumny.18,17', na: 'pzpkk' }]); assert.deepEqual(zla.nowe, ['kolumny.18,17']); assert.equal(zla.stan.kolumny['18,17'], 'pzp', 'mapa stoi, jak stała');
+  const zdanie = oNowych(stan, zla.nowe); assert.match(zdanie, /powstała nowa część „kolumny\.18,17”, a „kolumny” już tu jest/); assert.match(zdanie, /ukośnikiem: „kolumny\/18,17”/); assert.match(zdanie, /\{ czesc: "kolumny\.18,17", usun: true \}/);
+  assert.match(oNowych(stan, zeZmian(stan, [{ czesc: 'drzewa[0]', na: 1 }]).nowe), /„drzewa\/0”/, 'nawias też jest ścieżką z innego języka');
+  assert.equal(zeZmian(stan, [{ czesc: 'kolumny/18,17', na: 'pzpkk' }]).nowe, undefined, 'dobra ścieżka nie budzi uwagi'); assert.equal(zeZmian(stan, [{ czesc: 'kolumny/40,40', na: 'pt' }]).nowe, undefined, 'nowa kolumna w mapie to zwykła robota');
+  assert.equal(zeZmian(stan, [{ czesc: 'pora', na: 12 }]).nowe, undefined, 'zmiana istniejącej części też nie');
+  const dobra = zeZmian(stan, [{ czesc: 'pogoda', na: 'deszcz' }, { czesc: 'wiatr', na: 3 }]); assert.deepEqual(dobra.nowe, ['pogoda', 'wiatr']); assert.match(oNowych(stan, dobra.nowe), /powstała nowa część „pogoda” \(i 1 inna\)\. Dotąd były tu: format, kolumny, pora, drzewa\./, 'nową część wolno założyć, a dom mówi, obok czego stanęła');
+  assert.equal(zeZmian(stan, [{ czesc: 'na.chwile', na: 1 }, { czesc: 'na.chwile', usun: true }]).nowe.length, 0, 'założona i zabrana w tym samym żądaniu nie zostaje w zdaniu'); assert.equal(oNowych(stan, []), '');
+  // te same drzwi, którymi wchodzi agent
+  const { rzecz: id } = await nowa({ stan: { ...START(), kolumny: { '1,1': 'pt' } } }), drzwi = async (c) => (await fetch(dom.adres + '/api/praca/' + id, { method: 'POST', headers: { ...H.agent, 'content-type': 'application/json' }, body: JSON.stringify(c) })).json();
+  const o = await drzwi({ nazwa: 'kamień pod autem', zmiany: [{ czesc: 'kolumny.1,1', na: 'ptk' }] }); assert.equal(o.ok, true); assert.match(o.uwaga, /ukośnikiem: „kolumny\/1,1”/);
+  const p = await drzwi({ nazwa: 'kamień pod autem', zmiany: [{ czesc: 'kolumny.1,1', usun: true }, { czesc: 'kolumny/1,1', na: 'ptk' }] }); assert.equal(p.ok, true); assert.equal(p.uwaga, undefined, 'po poprawce cisza');
+  const q = await (await fetch(dom.adres + '/api/praca/' + id, { headers: H.agent })).json(); assert.equal(q.stan.kolumny['1,1'], 'ptk'); assert.equal('kolumny.1,1' in q.stan, false);
 });
