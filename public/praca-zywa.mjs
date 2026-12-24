@@ -437,12 +437,12 @@ export function silnikPracy() {
         let n = kroki.length - 1; for (let ile = 0; n >= 0 && ile < 60 && !ten(kroki[n]); n--) ile++;
         const g = n >= 0 && ten(kroki[n]) && !kroki[n].obok ? doGestu(n, l, kiedy, imie) : null; if (g) return { latka: l, krok: g.krok && krokInfo(g.krok) };
       }
-      const stary = stan; stan = zastosuj(stan, l);
+      const stary = stan; let wrocil = false; stan = zastosuj(stan, l);
       if (dalej) { // dalej ten sam gest. `bez`: praca bez tego, co w jego trakcie napisała maszyna, chyba że ręka właśnie po tym przeszła
         if (!przed || przed.nr !== o.nr) przed = { nr: o.nr, stan: zastosuj(w ? zastosuj(stary, odwroc(w.latka)) : stary, odwroc(o.latka)) }; // cofnięcie obok albo druga karta przerwały nam w środku
         const bez = w ? zastosuj(stan, przenies(odwroc(w.latka), l, 'przed').latka) : stan, razem = roznica(przed.stan, bez);
         kroki.length -= w ? 2 : 1;
-        if (razem.length) kroki.push({ ...o, latka: razem, kiedy, nazwa: imie(razem, o.nazwa) }); else przed = null; // gest wrócił tam, skąd wyszedł
+        if (razem.length) kroki.push({ ...o, latka: razem, kiedy, nazwa: imie(razem, o.nazwa) }); else { przed = null; wrocil = true; } // gest wrócił tam, skąd wyszedł
         if (w) warstwa(roznica(bez, stan), bez, w.byl);
       } else {
         if (cofniete.some((c) => (c.cof || c.kto) === kto)) { cofniete = []; cofBaza = stan; }
@@ -453,7 +453,7 @@ export function silnikPracy() {
         if (od > 0) { for (const k of kroki.slice(0, od)) if (!k.m) odeszly.add(k.nr); kroki = kroki.slice(od); }
         const ile = kroki.reduce((n, k) => n + (k.m ? 0 : 1), 0) - KR; if (ile > 0) ustap(ile);
       }
-      const k = kroki.filter((x) => !x.m).pop(); return { latka: l, krok: k ? krokInfo(k) : null };
+      const k = wrocil ? null : kroki.filter((x) => !x.m).pop(); return { latka: l, krok: k ? krokInfo(k) : null };
     }
     // numer kroku po imieniu, które nadał mu ten, kto go zrobił
     const nrPoImieniu = (i, l = kroki) => { const k = l.find((x) => x.i === i); return k ? k.nr : -1; };
