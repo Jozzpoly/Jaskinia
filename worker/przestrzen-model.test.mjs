@@ -228,6 +228,32 @@ test('sto ruchów ręką: okno wypełnione, nic nie nachodzi, każdy kafel jest;
   assert.equal(u.komorki.size, 29); assert.ok(Math.abs(suma(u) - 1920 * 1046) < 1, 'całe okno'); const P = [...u.komorki.values()]; for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) assert.ok(czescWspolna(P[i], P[j]) < 0.5);
   const cofniete = stan(M.nadmuchajOdNowa(M.bezPoprawek(R), kont), kont).uklad; assert.deepEqual(ruszone(c0, cofniete), []);
 });
+// Rodzina niesiona za nazwę i róg kafla (24 XII 2026, Opus czatu; obca ręka: „rodzina: nic się nie dzieje”, „róg zamienia kafle”)
+test('rodzina na środku innej zamienia się z nią polami, na brzegu staje obok; reszta rodzin stoi, wnętrza jadą w tych samych proporcjach, podgląd = wynik', () => {
+  for (const o of OKNA) {
+    const kont = kontekst(PROJEKTY, STALY29, o), { regula, uklad: u } = stan({}, kont), D = (x, k) => x.dzielnice.find((d) => d.klucz === k), klucze = u.dzielnice.map((d) => d.klucz); let zamian = 0, obok = 0, najw = 0;
+    for (const a of klucze) for (const b of klucze) for (const strefa of ['srodek', 'n', 's', 'e', 'w']) { if (a === b) continue;
+      const w = M.ruchMozaiki(regula, strefa === 'srodek' ? { co: 'zamienDzielnice', a, b } : { co: 'wstawDzielnice', id: a, cel: b, strona: strefa }, kont), po = stan(w.regula, kont).uklad; assert.deepEqual(w.zmiany, []); assert.equal(w.regula.z, 'reka');
+      assert.deepStrictEqual(posortowane(M.podgladDzielnicy(regula, a, b, strefa, kont).prostokaty), posortowane(po.prostokaty), 'podgląd = wynik'); assert.ok(Math.abs(suma(po) - o[0] * o[1]) < 1, 'okno dalej wypełnione'); assert.equal(po.komorki.size, 29);
+      const inne = klucze.filter((k) => k !== a && k !== b && ['x', 'y', 'w', 'h'].some((q) => Math.abs(D(po, k).prostokat[q] - D(u, k).prostokat[q]) > 0.01)); najw = Math.max(najw, inne.length);
+      if (strefa === 'srodek') { zamian++; assert.deepEqual(inne, []); for (const q of ['x', 'y', 'w', 'h']) { assert.ok(Math.abs(D(po, a).prostokat[q] - D(u, b).prostokat[q]) < 0.01); assert.ok(Math.abs(D(po, b).prostokat[q] - D(u, a).prostokat[q]) < 0.01); } }
+      else { obok++; const A = D(po, a).prostokat, B = D(po, b).prostokat, d = strefa === 'e' ? A.x - (B.x + B.w) : strefa === 'w' ? B.x - (A.x + A.w) : strefa === 's' ? A.y - (B.y + B.h) : B.y - (A.y + A.h); assert.ok(Math.abs(d) < 0.01, 'stoi przy wskazanym brzegu'); }
+      const udzial = (x, k) => { const cz = D(x, k).czlonkowie, pola = cz.map((i) => pole(x.komorki.get(i))), s0 = pola.reduce((p, q) => p + q, 0); return pola.map((p) => p / s0); }; udzial(po, a).forEach((v, i) => assert.ok(Math.abs(v - udzial(u, a)[i]) < 0.02, 'wnętrze jedzie z rodziną')); }
+    console.log(`[rodziny] ${o.join('×')}: ${zamian} zamian, ${obok} wstawień, najwięcej ruszonych innych rodzin ${najw}`); assert.ok(najw <= 3, String(najw));
+  }
+  const kont = kontekst(PROJEKTY, STALY29, [1920, 1046]), { regula, uklad: u } = stan({}, kont), D = u.dzielnice[0], E = u.dzielnice[1], sr = (p) => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 });
+  assert.deepEqual(M.celDzielnicy(u, sr(E.prostokat), D.klucz), { cel: E.klucz, strefa: 'srodek' }); assert.equal(M.celDzielnicy(u, sr(D.prostokat), D.klucz), null, 'nad sobą nic nie robi'); assert.equal(M.celDzielnicy(u, { x: -5, y: 3 }, D.klucz), null);
+  for (const r of [{ co: 'zamienDzielnice', a: D.klucz, b: 'nie ma' }, { co: 'wstawDzielnice', id: D.klucz, cel: D.klucz, strona: 'e' }]) assert.deepStrictEqual(posortowane(stan(M.ruchMozaiki(regula, r, kont).regula, kont).uklad.prostokaty), posortowane(u.prostokaty)); assert.equal(M.ruchMozaiki(regula, { co: 'wstawDzielnice', id: D.klucz, cel: E.klucz, strona: 'x' }, kont).regula, regula);
+});
+test('róg kafla daje dwie linie, brzeg jedną, środek żadnej; ciągnięty róg rośnie w obie strony i idzie za ręką', () => {
+  const kont = kontekst(PROJEKTY, STALY29, [1920, 1046]), { regula, uklad: u } = stan({}, kont); let rogow = 0, dwie = 0, za = 0, ciagnietych = 0;
+  for (const [id, r] of u.prostokaty) { assert.deepEqual(M.linieW(u, { x: r.x + r.w / 2, y: r.y + r.h / 2 }, regula).linie, [], 'środek niesie: ' + id);
+    for (const [kx, ky, kur] of [[1, 1, 'nwse-resize'], [0, 0, 'nwse-resize'], [1, 0, 'nesw-resize'], [0, 1, 'nesw-resize']]) { const q = { x: kx ? r.x + r.w - 3 : r.x + 3, y: ky ? r.y + r.h - 3 : r.y + 3 }, L = M.linieW(u, q, regula); if ((kx ? r.x + r.w > 1912 : r.x < 8) || (ky ? r.y + r.h > 1038 : r.y < 34)) continue; rogow++; if (L.linie.length !== 2) continue; dwie++; assert.equal(L.kursor, kur); assert.deepEqual(L.linie.map((c) => c.d).sort(), ['x', 'y']); assert.ok(L.linie[0].sciezka.length <= L.linie[1].sciezka.length);
+      const cel = { x: q.x + (kx ? 14 : -14), y: q.y + (ky ? 14 : -14) }; let R = regula, uk = u; for (const c of L.linie) { R = M.przesunCiecie(R, c.sciezka, M.udzialZPunktu(uk.ciecia.find((x) => x.sciezka === c.sciezka), { x: c.d === 'x' ? cel.x + c.pozycja - q.x : cel.x, y: c.d === 'y' ? cel.y + c.pozycja - q.y : cel.y }), kont); uk = stan(R, kont).uklad; }
+      const p = uk.prostokaty.get(id); ciagnietych++; if (Math.abs((kx ? p.x + p.w - (r.x + r.w) : r.x - p.x) - 14) < 1 && Math.abs((ky ? p.y + p.h - (r.y + r.h) : r.y - p.y) - 14) < 1) za++; } }
+  console.log(`[róg] ${dwie} z ${rogow} rogów wewnątrz okna daje dwie linie; ${za} z ${ciagnietych} idzie za ręką w obie strony`); assert.ok(dwie / rogow > 0.8, `${dwie}/${rogow}`); assert.ok(za / ciagnietych > 0.85, `${za}/${ciagnietych}`);
+  assert.deepEqual(M.linieW(null, { x: 1, y: 1 }), { linie: [], kursor: null }); assert.deepEqual(M.linieW(u, null), { linie: [], kursor: null });
+});
 // Druga linia (Fable, 24 XII): kafel przerzucony na drugą stronę sąsiada tracił blisko połowę pola, a sąsiad rósł do trzech razy.
 const poRuchach = (n, kont, ziarno) => { const ids = PROJEKTY.map((p) => p.id), r = los(ziarno); let { regula: R, uklad: u } = stan({}, kont); for (let i = 0; i < n; i++) { const id = ids[Math.floor(r() * ids.length)], c = M.celUpuszczenia(u, { x: r() * kont.okno.w, y: r() * kont.okno.h }, id); if (!c) continue; R = c.strefa === 'srodek' ? M.zamien(R, id, c.cel, kont) : M.wstawObok(R, id, c.cel, c.strefa, kont); u = stan(R, kont).uklad; } return { R, u }; };
 const paryLisci = (n, L = []) => { if (n && 'g' in n) paryLisci(n.w, L); else if (n && n.a) { if ('r' in n.a && 'r' in n.b) L.push([n.a.r, n.b.r], [n.b.r, n.a.r]); paryLisci(n.a, L); paryLisci(n.b, L); } return L; };
@@ -804,7 +830,8 @@ test('R4-2b. regula.liczby: zmieniona liczba zmienia dokładnie to, czego dotycz
   // złe wartości: domyślne
   const L = M.liczby({ liczby: { kartaBaza: -5, odstep: 'x', wagaMin: 0, minPas: NaN, nieznana: 3 } });
   assert.deepEqual([L.kartaBaza, L.odstep, L.wagaMin, L.minPas, L.nieznana], [M.LICZBY_DOMYSLNE.kartaBaza, 6, 0.2, 12, undefined]);
-  assert.deepEqual(Object.keys(M.LICZBY_DOMYSLNE).length, 31);
+  assert.deepEqual(M.linieW(u0, pkt, { liczby: { brzegKafla: 0 } }).linie, [], 'brzeg kafla o grubości 0: zostaje sama linia'); assert.ok(M.linieW(u0, pkt).linie.some((c) => c.sciezka === cc.sciezka));
+  assert.deepEqual(Object.keys(M.LICZBY_DOMYSLNE).length, 32);
 });
 
 test('R4-2c. drabina z reguły: regula.drabina zastępuje domyślną, części nieznane twarzy (sygnaly) przechodzą z alfą i miejscem; bez niej to samo co domyślna', () => {

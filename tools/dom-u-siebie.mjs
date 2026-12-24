@@ -152,6 +152,7 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
       acceptWebSocket: (ws) => { gniazda.add(ws); ws.obiekt = o; ws.wyszlo = () => gniazda.delete(ws); },
       getWebSockets: () => [...gniazda].filter((g) => !g.zamkniete),
       setWebSocketAutoResponse: (para) => { o.autoPing = para; },
+      getWebSocketAutoResponseTimestamp: (ws) => ws.pingT || null,
     };
     // uśpienie: pamięć obiektu znika, połączenia zostają (tak robi Cloudflare); upadek: znika jedno i drugie, zostaje baza
     o.zasnij = () => {
@@ -226,7 +227,8 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
     }
   });
 
-  // Najmniejszy WebSocket (RFC 6455), tylko krótkie ramki tekstowe: kanał, którym dom mówi stronom, że coś się zmieniło.
+  // Najmniejszy WebSocket (RFC 6455): kanał, którym dom mówi stronom, że coś się zmieniło, i pokoje żywych prac. Dużą wiadomość (powiększona mapa, 150 kB)
+  // przeglądarka dzieli na kilka ramek; sklejamy je, bo pół wiadomości ginęło po cichu, a okno czekało na odpowiedź bez końca (24 XII 2026)
   const ramka = (tekst, kod = 1) => {
     const t = Buffer.isBuffer(tekst) ? tekst : Buffer.from(tekst, 'utf8'), n = t.length, dluga = Buffer.alloc(10);
     if (n < 126) return Buffer.concat([Buffer.from([0x80 | kod, n]), t]);
@@ -246,23 +248,24 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
       klient.naZamkniecie = (kod, powod) => { const b = Buffer.alloc(2 + Buffer.byteLength(powod)); b.writeUInt16BE(kod); b.write(powod, 2); if (przewod.writable) przewod.end(ramka(b, 8)); };
       const koniec = async () => { if (wDomu.zamkniete) return; wDomu.zamkniete = true; wDomu.wyszlo?.(); try { await wDomu.obiekt.m.webSocketClose(wDomu); } catch { /* dom już wie */ } };
       przewod.on('close', koniec);
-      let bufor = Buffer.alloc(0);
+      let bufor = Buffer.alloc(0), kawalki = null, kodKawalkow = 0;
       przewod.on('data', async (dane) => {
         bufor = Buffer.concat([bufor, dane]);
         while (bufor.length >= 2) {
-          const kod = bufor[0] & 15, maska = (bufor[1] & 128) !== 0;
+          let kod = bufor[0] & 15; const cala = (bufor[0] & 128) !== 0, maska = (bufor[1] & 128) !== 0;
           let n = bufor[1] & 127, i = 2;
           if (n === 126) { if (bufor.length < 4) return; n = bufor.readUInt16BE(2); i = 4; } else if (n === 127) { if (bufor.length < 10) return; n = Number(bufor.readBigUInt64BE(2)); i = 10; }
           const koniecRamki = i + (maska ? 4 : 0) + n;
           if (bufor.length < koniecRamki) return;
-          const klucz = maska ? bufor.subarray(i, i + 4) : null, tresc = Buffer.from(bufor.subarray(koniecRamki - n, koniecRamki));
+          const klucz = maska ? bufor.subarray(i, i + 4) : null; let tresc = Buffer.from(bufor.subarray(koniecRamki - n, koniecRamki));
           if (klucz) for (let k = 0; k < n; k++) tresc[k] ^= klucz[k & 3];
           bufor = bufor.subarray(koniecRamki);
           if (kod === 8) { if (przewod.writable) przewod.end(ramka(tresc, 8)); await koniec(); return; }
           if (kod === 9) { przewod.write(ramka(tresc, 10)); continue; }
+          if (kod === 0 ? kawalki : !cala) { if (kod) { kawalki = []; kodKawalkow = kod; } kawalki.push(tresc); if (!cala) continue; tresc = Buffer.concat(kawalki); kod = kodKawalkow; kawalki = null; }
           if (kod !== 1) continue;
           const tekst = tresc.toString('utf8');
-          const ping = wDomu.obiekt.autoPing; if (ping && tekst === ping.pytanie) { przewod.write(ramka(ping.odpowiedz)); continue; }
+          const ping = wDomu.obiekt.autoPing; if (ping && tekst === ping.pytanie) { wDomu.pingT = new Date(); przewod.write(ramka(ping.odpowiedz)); continue; }
           try { await wDomu.obiekt.m.webSocketMessage(wDomu, tekst); } catch (e) { mow('kanał: ' + e.message); }
         }
       });

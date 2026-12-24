@@ -48,13 +48,13 @@ html:has(jk-rama) aside h2{display:none}
 #mowi.jest{opacity:1;transform:translate(-50%,0)}
 #mowi.zguzikiem.jest{pointer-events:auto;padding:4px 4px 4px 12px}
 #mowi button{margin-left:10px;border-color:var(--jk-linia,#2c3570)}
-#wczyt{position:absolute;right:10px;top:56px;width:min(340px,100% - 20px);max-height:calc(100% - 66px);overflow:auto;padding:12px;border-radius:calc(var(--jk-r,6px) + 4px);background:var(--jk-plyta,#11152a);border:1px solid var(--jk-linia,#2c3570);display:grid;gap:8px}
-#wczyt[hidden]{display:none}
+.okienko{position:absolute;right:10px;top:56px;width:min(340px,100% - 20px);max-height:calc(100% - 66px);overflow:auto;padding:12px;border-radius:calc(var(--jk-r,6px) + 4px);background:var(--jk-plyta,#11152a);border:1px solid var(--jk-linia,#2c3570);display:grid;gap:8px}
+.okienko[hidden]{display:none}#ileboku button{flex:1;border-color:var(--jk-linia,#2c3570)}
 textarea{width:100%;height:96px;resize:vertical;font:12px var(--jk-kroj-kod,ui-monospace,Consolas,monospace);color:inherit;background:var(--jk-tlo,#0b0e1a);border:1px solid var(--jk-linia,#2c3570);border-radius:var(--jk-r,6px);padding:7px}
 .glowny,.glowny:hover{background:var(--jk-akcent,#2ef2ff);color:var(--jk-tlo,#0b0e1a);font-weight:650}
 /* Im mniej miejsca, tym krócej: najpierw znikają klawisze, potem cztery guziki mapy chowają się pod jednym, na końcu z narzędzi zostają znaki. */
-@container pole (max-width:1130px){.grupa kbd{display:none}}
-@container pole (max-width:1010px){
+@container pole (max-width:1210px){.grupa kbd{display:none}}
+@container pole (max-width:1090px){
   #mapa{display:inline-flex}
   .lista{display:none;position:absolute;right:-1px;top:calc(100% + 5px);z-index:2;padding:3px;border-radius:calc(var(--jk-r,6px) + 4px);background:var(--jk-plyta,#11152a);border:1px solid var(--jk-linia,#2c3570)}
   .otwarte .lista{display:grid}
@@ -69,7 +69,7 @@ textarea{width:100%;height:96px;resize:vertical;font:12px var(--jk-kroj-kod,ui-m
   .pasek{inset:5px 5px auto;flex-direction:column;gap:5px}#narzedzia{display:grid;grid-template-columns:1fr 1fr}#mapowe{position:absolute;right:0;top:0}#widok{left:auto;right:5px;bottom:5px}
   .grupa{gap:0}.grupa button{min-height:26px;padding:2px 5px}button svg{width:16px;height:16px}.lista button{padding:2px 9px}
   #mowi{left:70px;right:5px;bottom:5px;width:auto;max-width:none;padding:4px 8px;font-size:12px;line-height:1.3;transform:translateY(8px)}#mowi.jest{transform:none}main:has(#mowi.jest) #widok{opacity:0;pointer-events:none}#mowi.zguzikiem.jest{padding:3px 3px 3px 8px}#mowi button{min-height:24px;padding:1px 7px}
-  #wczyt{top:5px;right:5px;width:min(340px,100% - 10px);max-height:calc(100% - 10px);padding:8px;gap:6px}textarea{height:56px}
+  .okienko{top:5px;right:5px;width:min(340px,100% - 10px);max-height:calc(100% - 10px);padding:8px;gap:6px}textarea{height:56px}
 }
 @media(max-height:480px){#skroty{display:none}}
 @media(max-height:260px){
@@ -85,7 +85,7 @@ textarea{width:100%;height:96px;resize:vertical;font:12px var(--jk-kroj-kod,ui-m
     #narzedzia{flex:1 1 100%;justify-content:space-between}
     #narzedzia button{flex-direction:column;gap:2px;padding:5px 3px 3px;font-size:11px;min-height:48px}
     #narzedzia span{display:inline}#mapa span{display:inline}#mapa{padding:4px 10px}
-    #mowi{bottom:66px}#wczyt{top:68px}
+    #mowi{bottom:66px}.okienko{top:68px}
   }
 }
 /* sam plik, bez domu, na telefonie: paleta pod mapą */
@@ -99,10 +99,15 @@ textarea{width:100%;height:96px;resize:vertical;font:12px var(--jk-kroj-kod,ui-m
     <div class="grupa" id="narzedzia"></div>
     <div class="grupa"><button id="cofnij" data-znak="cofnij" title="Cofnij (Ctrl+Z)" aria-label="Cofnij"></button><button id="ponow" data-znak="ponow" title="Ponów (Ctrl+Shift+Z)" aria-label="Ponów"></button></div>
     <div class="grupa" id="mapowe"><button id="mapa" data-znak="mapa" title="Nowa wyspa, zapis i wczytanie mapy" aria-label="Mapa" aria-expanded="false"><span>Mapa</span></button>
-      <div class="lista"><button id="nowa" title="Losuje nową wyspę. Poprzednia wraca guzikiem Cofnij.">Nowa wyspa</button><button id="obraz">Zapisz obraz</button><button id="zapisz">Zapisz mapę</button><button id="otworz" aria-expanded="false">Wczytaj</button></div></div>
+      <div class="lista"><button id="nowa" title="Losuje nową wyspę. Poprzednia wraca guzikiem Cofnij.">Nowa wyspa</button><button id="bok" aria-expanded="false" title="Większa albo mniejsza mapa. Co stoi, zostaje na swoim miejscu.">Rozmiar</button><button id="obraz">Zapisz obraz</button><button id="zapisz">Zapisz mapę</button><button id="otworz" aria-expanded="false">Wczytaj</button></div></div>
   </div>
   <div class="grupa" id="widok"><button id="wlewo" data-znak="lewo" title="Obróć świat w lewo (Q)" aria-label="Obróć świat w lewo"></button><button id="wprawo" data-znak="prawo" title="Obróć świat w prawo (E)" aria-label="Obróć świat w prawo"></button><button id="calosc" data-znak="calosc" title="Cała mapa (Home)" aria-label="Cała mapa"></button></div>
-  <div id="wczyt" hidden>
+  <div id="boki" class="okienko" hidden>
+    <b>Rozmiar mapy</b>
+    <div class="wiersz" id="ileboku"></div>
+    <p class="ciche">Większa zostawia wszystko na swoim miejscu, a obok dokłada nowy ląd. Mniejsza obcina to, co wystaje. Cofnij wraca do poprzedniej.</p>
+  </div>
+  <div id="wczyt" class="okienko" hidden>
     <b>Wczytaj mapę</b>
     <textarea id="wklej" placeholder="Wklej tu zapis mapy (JSON)" spellcheck="false"></textarea>
     <div class="wiersz"><button id="zplik">Z pliku…</button><span></span><button id="wczytaj" class="glowny">Wczytaj</button></div>
@@ -118,7 +123,10 @@ textarea{width:100%;height:96px;resize:vertical;font:12px var(--jk-kroj-kod,ui-m
 </aside>
 <script>
 'use strict';
-const $ = id => document.getElementById(id), N = 28, MAX = 16, K = .86, START = 7;
+const $ = id => document.getElementById(id), MAX = 16, K = .86, START = 7, BOKI = [28, 40, 52, 64]; // więcej niż 64 na 64 nie czytają jeszcze gry na tej mapie
+let N = 28; // bok mapy; mówi go scena (rozmiar), a okno idzie za nią
+const przyBoku = (n, f) => { const b = N; N = n; try { return f(); } finally { N = b; } }; // ten sam rachunek przy innym boku
+const dobryBok = n => Number.isInteger(n) && n > 3 && n <= 64 ? n : 0, bokSceny = s => dobryBok(s && s.rozmiar) || dobryBok(s && s.mapa && s.mapa.rozmiar) || 28;
 // Kolumna mapy to napis: litery klocków od dołu do góry. Woda i rzeczy stojące (drzewa, kwiaty, latarnia) są zawsze na wierzchu.
 const KLOCKI = [['t', 'Trawa', '#83c95c'], ['z', 'Ziemia', '#a87a50'], ['p', 'Piasek', '#efdaa2'], ['k', 'Kamień', '#a0a8b8'], ['w', 'Woda', '#48b4de'], ['d', 'Deski', '#cf9a5f'], ['c', 'Cegła', '#cf6350'], ['s', 'Śnieg', '#f4f8ff'], ['l', 'Drzewo', '#5cb356'], ['i', 'Świerk', '#3c9576'], ['f', 'Kwiaty', '#ff8db4'], ['o', 'Latarnia', '#ffd877']];
 const K_ = Object.fromEntries(KLOCKI.map(k => [k[0], { nazwa: k[1], b: k[2] }]));
@@ -146,12 +154,17 @@ const gl = t => t * t * (3 - 2 * t);
 function szum(x, y, s) { const X = Math.floor(x), Y = Math.floor(y), a = gl(x - X), b = gl(y - Y), q = (i, j) => los((Y + j + 50) * 211 + X + i + 50, s); return (q(0, 0) * (1 - a) + q(1, 0) * a) * (1 - b) + (q(0, 1) * (1 - a) + q(1, 1) * a) * b; }
 
 /* ---- świat na start: wyspa z ziarna ---- */
-function wyspa(z) {
-  const w = (x, y, s) => szum(x, y, s + z * 17);
-  const h = new Array(N * N), m = new Array(N * N), gx = N * (.33 + los(z, 1) * .08), gy = N * (.33 + los(z, 2) * .08);
+// Większy bok to nie ta sama wyspa rozciągnięta, tylko więcej wyspy: więcej gór, rzek i domów. `obok`: bok mapy, która już stoi w rogu i której nowy ląd
+// nie rusza; przy niej zaczyna się plażą.
+function wyspa(z, obok = 0) {
+  const w = (x, y, s) => szum(x, y, s + z * 17), razy = N > 28 ? (N / 28) ** 2 : 1, daleko = (x, y) => Math.hypot(Math.max(0, x - obok + 1), Math.max(0, y - obok + 1));
+  const h = new Array(N * N), m = new Array(N * N), gory = obok ? [] : [[N * (.33 + los(z, 1) * .08), N * (.33 + los(z, 2) * .08), 5.6]];
+  for (let i = 0; i < 300 && gory.length < Math.round(razy) - (obok ? 1 : 0); i++) { const a = los(i, z + 71) * 6.283, r = Math.sqrt(los(i, z + 72)) * N * .36, x = N / 2 + Math.cos(a) * r, y = N / 2 + Math.sin(a) * r, R = 4.4 + los(i, z + 73) * 4.6; if ((!obok || daleko(x, y) > R + 1) && gory.every(([p, q, o]) => Math.hypot(p - x, q - y) > o + R + 1)) gory.push([x, y, R]); }
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const d = Math.hypot((x + .5) / N * 2 - 1, (y + .5) / N * 2 - 1), n = w(x / 7, y / 7, 1) * .62 + w(x / 3.2, y / 3.2, 2) * .24, g = Math.max(0, 1 - Math.hypot(x - gx, y - gy) / 5.6);
-    h[y * N + x] = Math.round(Math.min(4.4, (n + .5 - d * 1.02 - Math.max(0, d - .74) * 2.6) * 6.2) + g * (6.2 + w(x / 2, y / 2, 5) * 2.6));
+    const d = Math.hypot((x + .5) / N * 2 - 1, (y + .5) / N * 2 - 1), n = w(x / 7, y / 7, 1) * .62 + w(x / 3.2, y / 3.2, 2) * .24, g = gory.reduce((s, [gx, gy, R]) => s + Math.max(0, 1 - Math.hypot(x - gx, y - gy) / R), 0);
+    // na dużej wyspie dolny szum robi też jeziora i zatoki, inaczej środek byłby jedną płaską łąką
+    const nizina = N > 28 ? Math.min(4.4, (n + .74 - Math.max(0, d - .5) * 1.5 - Math.max(0, d - .8) * 3 - Math.max(0, .42 - w(x / 11, y / 11, 8)) * 2.4) * 5.4) : Math.min(4.4, (n + .5 - d * 1.02 - Math.max(0, d - .74) * 2.6) * 6.2);
+    h[y * N + x] = Math.round(obok ? x < obok && y < obok ? 0 : Math.min(nizina + g * (6.2 + w(x / 2, y / 2, 5) * 2.6), .2 + daleko(x, y) * .75 + (w(x / 3, y / 3, 6) - .5) * 3) : nizina + g * (6.2 + w(x / 2, y / 2, 5) * 2.6));
   }
   for (let i = 0; i < N * N; i++) {
     const g = h[i], x = i % N, y = i / N | 0;
@@ -161,30 +174,43 @@ function wyspa(z) {
     m[i] = k;
   }
   // potok: od zbocza góry w dół do morza, w stronę patrzącego, nigdy pod górę
-  const potok = new Set(); { let x = Math.round(gx + 2), y = Math.round(gy + 1), p = h[y * N + x];
+  const potok = new Set(); for (const [gx, gy] of gory) { let x = Math.round(gx + 2), y = Math.round(gy + 1), p = h[y * N + x];
     for (let n = 0; n < 60 && x > 0 && y > 0 && x < N - 1 && y < N - 1; n++) {
       const i = y * N + x; if (h[i] < 1) break; potok.add(i); p = Math.max(1, Math.min(p, h[i])); h[i] = p; m[i] = 'p' + (p > 5 ? 'k' : 'z').repeat(p - 1) + 'w';
       const d = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([a, b], q) => [(y + b) * N + x + a, a, b, q]).filter(q => !potok.has(q[0])).sort((a, b) => h[a[0]] + a[3] * .45 + los(a[0], z) - h[b[0]] - b[3] * .45 - los(b[0], z))[0]; if (!d) break; x += d[1]; y += d[2]; } }
   const bezRzeczy = i => { if (DEKOR[m[i].at(-1)]) m[i] = m[i].slice(0, -1); };
   for (const i of potok) for (const q of [1, N, N + 1, 2, 2 * N, 2 * N + 1, N + 2]) if (m[i + q] && 'li'.includes(m[i + q].at(-1))) bezRzeczy(i + q); // przed potokiem nic go nie zasłania
-  // dom z czerwonym dachem tam, gdzie najrówniej blisko środka, ścieżka z piasku i pomost z latarnią
-  let naj = null;
+  // dom z czerwonym dachem tam, gdzie najrówniej blisko środka, ścieżka z piasku i pomost z latarnią; na dużej mapie kilka domów, każdy w swojej okolicy
+  const domy = []; for (let nr = 0; nr < Math.max(1, Math.round(razy * .75)); nr++) {
+  let naj = null; const cx = nr ? N * (.24 + .5 * los(nr, z + 81)) : N * .3, cy = nr ? N * (.24 + .5 * los(nr, z + 82)) : N * .6;
   for (let y = 3; y < N - 6; y++) for (let x = 3; x < N - 6; x++) {
-    let mn = 99, mx = 0; for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const g = h[(y + b) * N + x + a]; mn = Math.min(mn, g); mx = Math.max(mx, g); }
-    if (mn < 2 || mx > 4 || [0, 1, 2, 3].some(b => [-1, 0, 1, 2, 3].some(a => potok.has((y + b) * N + x + a)))) continue; const o = (mx - mn) * 5 + Math.hypot(x - N * .3, y - N * .6); if (!naj || o < naj.o) naj = { o, x, y, g: mx };
+    if (obok && daleko(x - 1, y - 1) < 3 || domy.some(q => Math.hypot(q.x - x, q.y - y) < 11)) continue; let mn = 99, mx = 0; for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const g = h[(y + b) * N + x + a]; mn = Math.min(mn, g); mx = Math.max(mx, g); }
+    if (mn < 2 || mx > 4 || [0, 1, 2, 3].some(b => [-1, 0, 1, 2, 3].some(a => potok.has((y + b) * N + x + a)))) continue; const o = (mx - mn) * 5 + Math.hypot(x - cx, y - cy); if (!naj || o < naj.o) naj = { o, x, y, g: mx };
   }
   if (naj) {
-    const { x, y, g } = naj, baza = 'p' + 'z'.repeat(g - 1) + 't';
+    domy.push(naj); const { x, y, g } = naj, baza = 'p' + 'z'.repeat(g - 1) + 't';
     for (let b = -1; b < 5; b++) for (let a = -1; a < 5; a++) bezRzeczy((y + b) * N + x + a);
     for (let b = 0; b < 4; b++) for (let a = 0; a < 3; a++) m[(y + b) * N + x + a] = baza + 'dd' + (a === 1 ? 'cc' : 'c') + (a === 1 && b === 0 ? 'k' : '');
     const p = (y + 4) * N + x + 1; if (h[p] > 0) m[p] += 'o';
     for (let yy = y + 2, xx = x + 3; xx < N; xx++) {
       const i = yy * N + xx;
       if (h[i] < 1) { for (let q = 0; q < 5 && xx + q < N - 1; q++) m[i + q] = q === 4 ? 'pdo' : 'pd'; break; }
-      bezRzeczy(i); if (potok.has(i)) m[i] = m[i].slice(0, -1) + 'd'; else if (h[i] > 1) m[i] = m[i].slice(0, -1) + 'p';
+      if (/[dc]/.test(m[i])) break; bezRzeczy(i); if (potok.has(i)) m[i] = m[i].slice(0, -1) + 'd'; else if (h[i] > 1) m[i] = m[i].slice(0, -1) + 'p';
     }
-  }
+  } }
   return m;
+}
+// Większa mapa. Co stoi, zostaje pod swoimi współrzędnymi, więc mieszkańcy i auta też stoją, gdzie stali; obok dochodzi nowy ląd, a przez wodę prowadzą mosty.
+function dosyp(stara, b, n, z) {
+  return przyBoku(n, () => {
+    const m = wyspa(z, b), woda = i => !m[i] || m[i].at(-1) === 'w'; for (let y = 0; y < b; y++) for (let x = 0; x < b; x++) m[y * n + x] = stara[y * b + x];
+    for (const bokiem of [0, 1]) { // most tam, gdzie woda między dawnym a nowym brzegiem jest najwęższa
+      let naj = null; const i = (a, q) => bokiem ? q * n + a : a * n + q; // a: wzdłuż brzegu, q: w poprzek
+      for (let a = 3; a < b - 3; a++) { let od = b - 1, po = b; while (od > b - 9 && woda(i(a, od))) od--; while (po < Math.min(n, b + 9) && woda(i(a, po))) po++; if (od > b - 9 && po < Math.min(n, b + 9) && po - od > 1 && (!naj || po - od + Math.abs(a - b / 2) * .3 < naj.o)) naj = { a, od, po, o: po - od + Math.abs(a - b / 2) * .3 }; }
+      if (naj) for (let q = naj.od + 1; q < naj.po; q++) for (const a of [naj.a, naj.a + 1]) if (woda(i(a, q))) m[i(a, q)] = 'pd'; // dwie deski szerokości: auto się mieści
+    }
+    return m;
+  });
 }
 
 /* ---- rysowanie ---- */
@@ -244,7 +270,12 @@ function klocek(c, k, u, v, z, i, o) { // o: które ściany widać (lw, pr, gr),
   else if (k === 'd') for (let q = 1; q < 3; q++) gora(c, 'rgba(70,35,10,.25)', u, v, z + 1, 0, q / 3 - .015, 1, q / 3 + .015, 0);
 }
 // pomocnicze pola w układzie widoku: wysokość klocków, lustro (z wodą), to, co rzuca cień, i odległość wody od brzegu
-const pelna = new Int8Array(N * N), lustro = new Int8Array(N * N), cienW = new Float32Array(N * N), brzeg = new Float32Array(N * N), wstaje = new Uint8Array(N * N); // wstaje: kolumna właśnie wychodzi spod ziemi, więc ściany za nią jeszcze widać
+let pelna, lustro, cienW, brzeg, wstaje, NAJWYZEJ; // wstaje: kolumna właśnie wychodzi spod ziemi, więc ściany za nią jeszcze widać. NAJWYZEJ: przy krawędzi świata teren schodzi w dół, żeby wyspa miała brzeg, a nie ścianę na przekroju
+function naBok(n) { // nowy bok: pola pomocnicze od nowa, a kolumny zostają pod swoimi współrzędnymi
+  const b = N, stare = mapa; N = n; const m = N * N; pelna = new Int8Array(m); lustro = new Int8Array(m); cienW = new Float32Array(m); brzeg = new Float32Array(m); wstaje = new Uint8Array(m);
+  NAJWYZEJ = Float32Array.from({ length: m }, (_, i) => Math.min(SZCZYT, 3 + 1.7 * Math.min(i % N, i / N | 0, N - 1 - i % N, N - 1 - (i / N | 0))));
+  mapa = Array.from({ length: m }, (_, i) => { const x = i % N, y = i / N | 0; return x < b && y < b && stare[y * b + x] || ''; }); spada.clear(); okruchy = []; gest = kursor = trzyma = null; brudne = true;
+}
 const spada = new Map(); // kiedy ruszył klocek na wierzchu: z plusem spada z góry, z minusem wstaje spod ziemi
 let okruchy = [], fale = [], spady = []; // fale, spady: widoczne lustra wody i ściany wodospadów
 function widac(x, y, g) { for (let q = .12; q < (MAX + 2 - g) * K; q += .3) { const a = Math.floor(x + q), b = Math.floor(y + q); if (a >= N || b >= N) return true; if (cienW[b * N + a] > g + q / K) return false; } return true; }
@@ -356,8 +387,6 @@ function zmien(k, b, n) { // zamiana wierzchu: drzewo zostaje, zmienia się grun
 // Ręka umie to samo co wyspa na start: woda, plaża, łąka, skała i śnieg biorą się z wysokości. Kolumna, którą ktoś ułożył po swojemu,
 // zachowuje swój wierzch, drzewa jadą w górę razem z ziemią, a domów, murów i pomostów (deski, cegła) pędzel terenu nie rusza.
 const SZCZYT = 12, PROMIEN = { 1: 1.9, 3: 3.7, 5: 5.8 }, teren = () => narz === 'wzgorze' ? 1 : narz === 'dolina' ? -1 : 0;
-// przy krawędzi świata teren schodzi w dół, żeby wyspa miała brzeg, a nie ścianę na przekroju
-const NAJWYZEJ = Float32Array.from({ length: N * N }, (_, i) => Math.min(SZCZYT, 3 + 1.7 * Math.min(i % N, i / N | 0, N - 1 - i % N, N - 1 - (i / N | 0))));
 const grunt = k => k.length - (k.at(-1) === 'w' || DEKOR[k.at(-1)] ? 1 : 0); // ile klocków ma sama ziemia, bez wody i drzewa na wierzchu
 const stroj = h => h < 2 ? 'pw' : h === 2 ? 'pp' : h < 6 ? 'p' + 'z'.repeat(h - 2) + 't' : h < 8 ? 'pz' + 'k'.repeat(h - 2) : 'pz' + 'k'.repeat(h - 3) + 's';
 function przebierz(k, h) { // ta sama kolumna, ale z ziemią wysoką na h klocków
@@ -424,6 +453,7 @@ function zamknij(opis, nazwy) {
 }
 function krok(z, d, ktory) {
   const r = z.pop(); if (!r || gest) return r && z.push(r); const t = performance.now() / 1000, nowe = new Map(r.zm.map(e => [e[0], e[ktory]]));
+  if (r.mapy) { naBok(r.boki[ktory - 1]); mapa = r.mapy[ktory - 1].slice(); if (samo) { policz(); cala(true); } }
   for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) if (nowe.has(idx(u, v))) wpisz(u, v, nowe.get(idx(u, v)), t);
   // cała mapa naraz (nowa, wczytana): po cofnięciu to znowu poprzednia praca, po ponowieniu znowu nowa
   if (r.nazwy) { nazwa = r.nazwy[ktory - 1]; zaczeta = ktory === 2; } d.push(r); policz(); ostatnio = (ktory === 1 ? 'cofnięto ruch ' : 'ponowiono ruch ') + '(' + r.opis + ')'; stan(); pamietaj(); guziki();
@@ -436,7 +466,7 @@ let P = null, zPamieci = null, inni = []; const kl = i => i % N + ',' + (i / N |
 const znane = k => [...String(k || '')].filter(l => K_[l]).slice(0, MAX).join('');
 const kolumnyZ = m => { const o = {}; m.forEach((k, i) => { if (k) o[kl(i)] = k; }); return o; };
 function naMape(s) { // scena w dowolnym zapisie; null: jeszcze pusta
-  if (s && s.kolumny) return Array.from({ length: N * N }, (_, i) => znane(s.kolumny[kl(i)]));
+  if (s && s.kolumny) return Array.from({ length: N * N }, (_, i) => znane(s.kolumny[kl(i)])); // w boku tego okna, które wcześniej poszło za sceną (naBok)
   return s && s.mapa && s.mapa.wiersze ? rozpakuj(s.mapa).m : null;
 }
 function naKolumny(s) { // dawny zapis (całe wiersze) staje się kolumnami raz, a litery, których ten edytor nie zna, zostają
@@ -452,14 +482,16 @@ function naBiezaco() { if (!P || zegarS || !gest || !gest.wyslane) return; zegar
 const nazwaGestu = () => gest.teren ? (gest.teren > 0 ? 'usypano wzgórze' : 'wykopano dolinę') : gest.zd ? 'zdjęto klocki' : 'położono klocek ' + K_[wybrany].nazwa;
 function zeSceny(s, info) {
   if (!s) return; if (!s.kolumny) P.samo(naKolumny);
-  nazwa = String(s.nazwa || (s.mapa || {}).nazwa || 'Wyspa').slice(0, 60); if (info.moja && !info.start) return guziki();
-  const m = naMape(s) || (info.start ? mapa : wyspa(START)), t = performance.now() / 1000, spadaja = ruch && !info.start && !info.calosc; let ile = 0;
+  nazwa = String(s.nazwa || (s.mapa || {}).nazwa || 'Wyspa').slice(0, 60); const b = N, bok = bokSceny(s), inny = bok !== N; if (info.moja && !info.start && !inny) return guziki();
+  if (inny) { clearTimeout(zegarS); zegarS = 0; naBok(bok); } // mapa urosła albo zmalała, tu albo w innym oknie
+  const m = naMape(s) || (info.start ? mapa : wyspa(START)), t = performance.now() / 1000, spadaja = ruch && !info.start && !info.calosc && !inny; let ile = 0;
   for (let i = 0; i < N * N; i++) {
     const po = m[i], byl = gest ? (gest.wyslane || gest.przed)[i] : mapa[i]; if (po === byl) continue; ile++;
     if (gest) { const mojaReka = mapa[i] !== byl; if (gest.wyslane) gest.wyslane[i] = po; gest.przed[i] = po; if (mojaReka) continue; } // ręka jest w środku pociągnięcia: cudze wchodzi pod nią
     if (spadaja && ile < 400) { if (po.length >= mapa[i].length) spada.set(i, t); } mapa[i] = po;
+    if (inny && bok > b && ruch && !info.start) { const x = i % N, y = i / N | 0; if (x >= b || y >= b) spada.set(i, -(t + Math.hypot(Math.max(0, x - b), Math.max(0, y - b)) * .012)); } // nowy ląd wstaje od dawnego brzegu
   }
-  if (ile || info.start) { policz(); brudne = true; if (!info.start && info.krok) ostatnio = (info.kto && info.kto !== 'ja' ? info.kto + ': ' : '') + info.krok; if (samo && ustawiony) cala(true); stan(); } guziki();
+  if (ile || inny || info.start) { policz(); brudne = true; if (!info.start && info.krok) ostatnio = (info.kto && info.kto !== 'ja' ? info.kto + ': ' : '') + info.krok; if (samo && ustawiony) cala(true); stan(); } guziki();
 }
 async function wejdzNaScene() {
   if (typeof jk === 'undefined' || !jk.praca) return;
@@ -468,8 +500,8 @@ async function wejdzNaScene() {
   P.na(zeSceny); P.naObecnych(l => { inni = l.filter(o => o && o.x && typeof o.x === 'object'); zywe = true; }); if (zPamieci) zeStarej(zPamieci, pusta); zPamieci = null;
 }
 function zeStarej(d, pusta) { // mapa, którą ta karta pamiętała, zanim mapy zamieszkały w Jaskini: nowej scenie daje treść, a obok istniejącej tylko mówi, że jest
-  let r; try { r = rozpakuj(d.mapa); } catch { return; } const m = naMape(P.stan); if (m && m.every((k, i) => k === r.m[i])) return;
-  const wez = () => { P.zmien('Twoja mapa z tej przeglądarki', s => { naKolumny(s); s.kolumny = kolumnyZ(r.m); s.nazwa = r.nazwa; }); zeSceny(P.stan, { calosc: true }); };
+  let r; try { r = rozpakuj(d.mapa); } catch { return; } const m = naMape(P.stan); if (m && r.bok === N && m.every((k, i) => k === r.m[i])) return;
+  const wez = () => { P.zmien('Twoja mapa z tej przeglądarki', s => { naKolumny(s); s.kolumny = przyBoku(r.bok, () => kolumnyZ(r.m)); s.rozmiar = r.bok; s.nazwa = r.nazwa; }); zeSceny(P.stan, { calosc: true }); };
   if (pusta) wez(); else if (!P.widok.stara) { P.patrz({ stara: 1 }); mow('Ta przeglądarka pamięta też Twoją mapę „' + r.nazwa + '” sprzed wspólnej sceny.', ['Pokaż ją', wez], 12000); }
 }
 /* Kto jest na tej wyspie teraz: postacie z okien gry i ręce innych edytorów. W scenie tego nie ma, bo to znika razem z nimi. */
@@ -484,7 +516,22 @@ function ludzie(c) {
     c.globalAlpha = 1;
   }
 }
-function calosc(m, opis, n = 'Wyspa') { const nazwy = [nazwa, n]; gest = { przed: mapa }; mapa = m; nazwa = n; spada.clear(); policz(); zamknij(opis, nazwy); brudne = true; }
+function calosc(m, opis, n = 'Wyspa', bok = N) {
+  if (bok !== N) return wymien(m, bok, opis, n); const nazwy = [nazwa, n]; gest = { przed: mapa }; mapa = m; nazwa = n; spada.clear(); policz(); zamknij(opis, nazwy); brudne = true; }
+function wymien(m, bok, opis, nowa = nazwa) { // mapa w innym boku: jeden krok, jedno cofnięcie
+  const b = N, byla = mapa.slice();
+  if (P) P.zmien(opis, s => { // liter, których ten edytor nie zna, w kolumnach, których ta zmiana nie rusza, nie gubimy
+    naKolumny(s); const dawne = s.kolumny, ma = {}; m.forEach((k, i) => { const x = i % bok, y = i / bok | 0, q = x + ',' + y, v = x < b && y < b && byla[y * b + x] === k && dawne[q] || k; if (v) ma[q] = v; }); s.kolumny = ma; s.rozmiar = bok; s.nazwa = nowa;
+  }); else { historia.push({ zm: [], mapy: [byla, m.slice()], boki: [b, bok], nazwy: [nazwa, nowa], opis }); if (historia.length > 200) historia.shift(); cofniete.length = 0; naBok(bok); mapa = m.slice(); nazwa = nowa; }
+  ostatnio = opis; policz(); cala(); stan(); pamietaj(); guziki(); brudne = true;
+}
+function zmienBok(bok) {
+  if (bok === N || gest) return; const b = N, stara = mapa.slice(), wiekszy = bok > b, ziarno = 1 + Math.floor(Math.random() * 9999);
+  const m = wiekszy ? dosyp(stara, b, bok, ziarno) : przyBoku(bok, () => Array.from({ length: bok * bok }, (_, i) => stara[(i / bok | 0) * b + i % bok])), ucieto = wiekszy ? 0 : stara.filter((k, i) => (i % b >= bok || (i / b | 0) >= bok) && k && k !== 'pw').length;
+  wymien(m, bok, 'mapa ' + bok + ' na ' + bok); const tu = 'Mapa ma teraz ' + bok + ' na ' + bok;
+  if (!wiekszy) return mow(tu + (ucieto ? ', a poza nią zostało ' + ucieto + ' kolumn z lądem' : '') + '.', ['Wróć do poprzedniej', cofnij]);
+  mow(tu + '. Obok doszedł nowy ląd.', ['Wolę samo morze', () => { if (N === bok) calosc(Array.from({ length: N * N }, (_, i) => { const x = i % N, y = i / N | 0; return x < b && y < b ? (mapa[i] === m[i] ? stara[y * b + x] : mapa[i]) : mapa[i] === m[i] ? 'pw' : mapa[i]; }), 'samo morze obok', nazwa); }], 20000); // czego ręka już dotknęła, to zostaje
+}
 
 /* ---- mysz i klawisze ---- */
 const gdzie = e => { const r = plotno.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -575,7 +622,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); spacja = true; pole.classList.add('reka'); return; }
   if (/^[0-9]$/.test(k)) return wybierz(KLOCKI[k === '0' ? 9 : k - 1][0]);
   const n = NARZ.find(q => q[2].toLowerCase() === k); if (n) return narzedzie(n[0]);
-  if (k === 'q') obroc(-1); else if (k === 'e') obroc(1); else if (k === '[') pedzel(Math.max(1, biezacy() - 2)); else if (k === ']') pedzel(Math.min(5, biezacy() + 2)); else if (k === 'home') { cala(); pamietaj(); } else if (k === 'escape') { if (!$('wczyt').hidden || $('mapowe').classList.contains('otwarte')) e.preventDefault(); zamknijWczyt(); menu(false); } // Escape, którego edytor nie użył, należy do Jaskini
+  if (k === 'q') obroc(-1); else if (k === 'e') obroc(1); else if (k === '[') pedzel(Math.max(1, biezacy() - 2)); else if (k === ']') pedzel(Math.min(5, biezacy() + 2)); else if (k === 'home') { cala(); pamietaj(); } else if (k === 'escape') { if (!$('wczyt').hidden || !$('boki').hidden || $('mapowe').classList.contains('otwarte')) e.preventDefault(); zamknijWczyt(); menu(false); } // Escape, którego edytor nie użył, należy do Jaskini
 });
 addEventListener('keyup', e => { if (e.code === 'Space') { spacja = false; pole.classList.remove('reka'); } if (e.key === 'Alt') e.preventDefault(); });
 addEventListener('blur', () => { spacja = false; pole.classList.remove('reka'); });
@@ -606,23 +653,25 @@ let zegar; function mow(s, guzik, ms) {
 const cicho = () => $('mowi').classList.remove('jest');
 function menu(o) { $('mapowe').classList.toggle('otwarte', o); $('mapa').setAttribute('aria-expanded', o); }
 $('mapa').onclick = () => menu(!$('mapowe').classList.contains('otwarte')); $('wlewo').onclick = () => obroc(-1); $('wprawo').onclick = () => obroc(1); $('calosc').onclick = () => { cala(); pamietaj(); };
-function zamknijWczyt() { $('wczyt').hidden = true; $('otworz').setAttribute('aria-expanded', false); }
+function zamknijWczyt() { for (const [o, g] of [['wczyt', 'otworz'], ['boki', 'bok']]) { $(o).hidden = true; $(g).setAttribute('aria-expanded', false); } }
+for (const n of BOKI) { const b = document.createElement('button'); b.textContent = n; b.title = n + ' na ' + n + ' kolumn'; b.onclick = () => { zamknijWczyt(); zmienBok(n); }; $('ileboku').append(b); }
+$('bok').onclick = () => { const o = $('boki').hidden; zamknijWczyt(); if (!o) return; $('boki').hidden = false; $('bok').setAttribute('aria-expanded', true); for (const b of $('ileboku').children) b.setAttribute('aria-pressed', +b.textContent === N); };
 $('cofnij').onclick = cofnij; $('ponow').onclick = ponow;
 $('nowa').onclick = () => { calosc(wyspa(1 + Math.floor(Math.random() * 9999)), 'nowa wyspa'); zaczeta = true; cala(); mow('Nowa wyspa.', ['Wróć do poprzedniej', cofnij]); };
-$('otworz').onclick = () => { const o = $('wczyt').hidden; $('wczyt').hidden = !o; $('otworz').setAttribute('aria-expanded', o); if (o) $('wklej').focus(); };
-document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.id !== 'mapa') menu(false); if (b && !b.closest('#wczyt') && b.id !== 'otworz') plotno.focus({ preventScroll: true }); });
+$('otworz').onclick = () => { const o = $('wczyt').hidden; zamknijWczyt(); if (!o) return; $('wczyt').hidden = false; $('otworz').setAttribute('aria-expanded', true); $('wklej').focus(); };
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.id !== 'mapa') menu(false); if (b && !b.closest('.okienko') && b.id !== 'otworz' && b.id !== 'bok') plotno.focus({ preventScroll: true }); });
 
 /* ---- zapis i odczyt ---- */
 function zapis() { const wiersze = []; for (let y = 0; y < N; y++) wiersze.push(mapa.slice(y * N, y * N + N).map(k => k || '.').join(' ')); return { format: 'mapa-klockow/1', nazwa, rozmiar: N, opis: 'Każdy wiersz to rząd kolumn; kolumna to litery klocków od dołu do góry, kropka to puste miejsce.', klocki: Object.fromEntries(KLOCKI.map(k => [k[0], k[1]])), wiersze }; }
 function rozpakuj(d) {
   if (!d || d.format !== 'mapa-klockow/1' || !Array.isArray(d.wiersze)) throw new Error('to nie jest zapis mapy z tego edytora');
-  const m = new Array(N * N).fill(''); let obce = 0;
-  d.wiersze.slice(0, N).forEach((r, y) => String(r).trim().split(/\s+/).slice(0, N).forEach((k, x) => { if (k === '.') return; const a = [...k].filter(l => K_[l] || (obce++, false)); m[y * N + x] = a.filter((l, i) => i === a.length - 1 || l !== 'w' && !DEKOR[l]).slice(0, MAX).join(''); }));
-  return { m, obce, nazwa: String(d.nazwa || 'Mapa').slice(0, 60) };
+  const bok = dobryBok(d.rozmiar) || dobryBok(d.wiersze.length) || (d.wiersze.length > 64 ? 64 : 28), m = new Array(bok * bok).fill(''); let obce = 0;
+  d.wiersze.slice(0, bok).forEach((r, y) => String(r).trim().split(/\s+/).slice(0, bok).forEach((k, x) => { if (k === '.') return; const a = [...k].filter(l => K_[l] || (obce++, false)); m[y * bok + x] = a.filter((l, i) => i === a.length - 1 || l !== 'w' && !DEKOR[l]).slice(0, MAX).join(''); }));
+  return { m, bok, obce, nazwa: String(d.nazwa || 'Mapa').slice(0, 60) };
 }
 function wczytaj(txt) {
   try {
-    const { m, obce, nazwa: n } = rozpakuj(JSON.parse(txt)); calosc(m, 'wczytano mapę', n); zaczeta = true; cala(); zamknijWczyt(); $('wklej').value = '';
+    const { m, bok, obce, nazwa: n } = rozpakuj(JSON.parse(txt)); calosc(m, 'wczytano mapę', n, bok); zaczeta = true; cala(); zamknijWczyt(); $('wklej').value = '';
     mow('Wczytano mapę „' + nazwa + '”' + (obce ? ', pominięto nieznane klocki: ' + obce : '') + '.', ['Wróć do poprzedniej', cofnij]);
   } catch (e) { mow('Nie wczytano: ' + (e instanceof SyntaxError ? 'zapis jest niepełny albo to nie JSON' : e.message) + '.'); }
 }
@@ -663,7 +712,7 @@ function przywroc(d) { // zwraca false, gdy stan jest nieznany: wtedy zostaje wy
   if (P) { if (d && d.mapa) zeStarej(d, false); return false; } if (typeof jk !== 'undefined' && jk.praca && d && d.mapa) { zPamieci = d; return false; }
   if (!d || d.v !== 1 || !d.mapa || ruszone) return false;
 
-  try { const r = rozpakuj(d.mapa), w = d.widok || {}; gotowe = false; mapa = r.m; nazwa = r.nazwa; obrot = [0, 1, 2, 3].includes(w.obrot) ? w.obrot : 0; spada.clear(); policz();
+  try { const r = rozpakuj(d.mapa), w = d.widok || {}; gotowe = false; if (r.bok !== N) naBok(r.bok); mapa = r.m; nazwa = r.nazwa; obrot = [0, 1, 2, 3].includes(w.obrot) ? w.obrot : 0; spada.clear(); policz();
     // stan sprzed pola samo: widok, którego ręka nie ruszyła, poznaję po liczbach, które dawało dawne „pokaż całość”
     const sam = w.samo ?? (Math.abs(w.u - w.v) < .001 && Math.abs(w.u - (N / 2 - 1.2 - 26 / w.a)) < .01);
     if (!sam && w.a >= 3 && w.a <= 70 && isFinite(w.u + w.v)) { samo = false; ka = cel.a = w.a; kx = cel.x = W / 2 - (w.u - w.v) * w.a; ky = cel.y = H / 2 - (w.u + w.v) * w.a / 2; } else cala(true);
@@ -679,8 +728,8 @@ function odNowa() { calosc(wyspa(START), 'od nowa'); cala(); clearTimeout(zegarP
 let zst; function stan() { clearTimeout(zst); zst = setTimeout(() => { // agent po drugiej stronie czatu widzi z tego, co jest na mapie i co się przed chwilą zmieniło
   const l = {}, wierzch = [], wysokosc = [];
   for (let y = 0; y < N; y++) { let a = '', b = ''; for (let x = 0; x < N; x++) { const k = mapa[y * N + x], e = k.at(-1); a += e || '.'; b += k.length.toString(36); if (e) l[K_[e].nazwa] = (l[K_[e].nazwa] || 0) + 1; } wierzch.push(a); wysokosc.push(b); }
-  const top = Object.entries(l).sort((a, b) => b[1] - a[1]), z = zapis(), data = { format: 'mapa-klockow/stan/1', nazwa, rozmiar: N, klocki: z.klocki, wierzch, wysokosc, na_wierzchu: l, w_reku: K_[wybrany].nazwa, ostatnio }, pelny = { ...data, opis: z.opis, wiersze: z.wiersze };
-  powiedz({ type: 'state', text: `Mapa „${nazwa}”, ${N} na ${N}: ${top.slice(0, 5).map(([n, c]) => n.toLowerCase() + ' ' + c).join(', ')}. Ostatnio: ${ostatnio}. W ręku: ${K_[wybrany].nazwa}.`.slice(0, 240), data: new Blob([JSON.stringify(pelny)]).size < 7800 ? pelny : data });
+  const top = Object.entries(l).sort((a, b) => b[1] - a[1]), z = zapis(), data = { format: 'mapa-klockow/stan/1', nazwa, rozmiar: N, klocki: z.klocki, wierzch, wysokosc, na_wierzchu: l, w_reku: K_[wybrany].nazwa, ostatnio }, pelny = { ...data, opis: z.opis, wiersze: z.wiersze }, ile = x => new Blob([JSON.stringify(x)]).size, { wysokosc: _, ...bezWysokosci } = data;
+  powiedz({ type: 'state', text: `Mapa „${nazwa}”, ${N} na ${N}: ${top.slice(0, 5).map(([n, c]) => n.toLowerCase() + ' ' + c).join(', ')}. Ostatnio: ${ostatnio}. W ręku: ${K_[wybrany].nazwa}.`.slice(0, 240), data: ile(pelny) < 7800 ? pelny : ile(data) < 7800 ? data : { ...bezWysokosci, cala: 'tu jest sam wierzch; całą mapę daje jaskinia_praca (kolumny)' } });
 }, 350); }
 function ubierz() { tlo = getComputedStyle(document.documentElement).getPropertyValue('--jk-tlo').trim() || '#0b0e1a'; brudne = true; if (samo && ustawiony) cala(true); } // strój zmienia krój, więc i szerokość guzików
 addEventListener('message', e => {
@@ -692,7 +741,7 @@ addEventListener('message', e => {
 
 document.addEventListener('visibilitychange', () => { if (document.hidden && zegarPam) oddajPamieci(); });
 if (matchMedia('(prefers-reduced-motion:reduce)').matches) ruch = false;
-mapa = wyspa(START); wejdzNaScene().catch(e => { P = null; mow('Ta mapa została tylko w tym oknie: ' + (e && e.message || e)); }); policz(); ubierz(); wybierz('t'); narzedzie('pedzel'); pedzel(1); guziki(); gotowe = true;
+naBok(28); mapa = wyspa(START); wejdzNaScene().catch(e => { P = null; mow('Ta mapa została tylko w tym oknie: ' + (e && e.message || e)); }); policz(); ubierz(); wybierz('t'); narzedzie('pedzel'); pedzel(1); guziki(); gotowe = true;
 new ResizeObserver(() => {
   const r = pole.getBoundingClientRect(), w = W, h = H; W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(2, devicePixelRatio || 1); plotno.width = warstwa.width = W * dpr; plotno.height = warstwa.height = H * dpr;
   if (samo) { ustawiony = true; cala(true); } else { const a = (W - w) / 2, b = (H - h) / 2; kx += a; cel.x += a; ky += b; cel.y += b; } // widok ustawiony ręką zostaje: środek i przybliżenie te same
