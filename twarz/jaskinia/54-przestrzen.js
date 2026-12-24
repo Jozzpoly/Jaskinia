@@ -251,7 +251,8 @@ function renderPrzestrzen(box, c) {
     PRZ.set(id, { inst, pasek, box, zp }); przSlowoMod = mod;
     rysujT?.();
     (window.__PRZESTRZEN = window.__PRZESTRZEN || new Map()).set(id, inst.api);
-    requestAnimationFrame(() => { if (zywa) startWez(inst.api); });
+    // what was laid from another tab lies down when Start is on the screen again (behind a tab it has no size, so no place to put it)
+    let naEkranie = false; const roS = new ResizeObserver(() => { const w = miejsce.clientWidth > 0; if (w && !naEkranie) requestAnimationFrame(() => { if (zywa) startWez(inst.api); }); naEkranie = w; }); roS.observe(miejsce); c.onDispose(() => roS.disconnect());
     updateHead(id);
   }).catch(err => { console.error(err); czeka.textContent = t('Przestrzeń nie dała się wczytać: {0}', String(err && err.message || err)); });
 }
