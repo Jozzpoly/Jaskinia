@@ -599,5 +599,5 @@ test('brzeg każdej rzeczy: rozmiar bez wcześniejszego zaznaczenia, z równanie
   const w = pulpit([{ id: 'w', x: 0, y: 0, w: 32, h: 400 }]); przeciagnij(w, [30, 200], [10, 200]); assert.equal(w.rzeczy.get('w').w, 32, 'węższa niż najmniejszy rozmiar nie rośnie od zwężania');
 });
 test('z leżących na sobie ręka bierze mniejszą, tak jak ją widać na wierzchu', () => {
-  const rz = [{ id: 'mala', x: 40, y: 40, w: 60, h: 40 }, { id: 'duza', x: 0, y: 0, w: 300, h: 200 }]; assert.equal(pulpit(rz).rzeczPod(60, 60), 'mala'); assert.equal(pulpit(rz).rzeczPod(200, 100), 'duza'); assert.equal(new Reka({ rzeczy: rz }).rzeczPod(60, 60), 'duza');
+  const rz = [{ id: 'mala', x: 40, y: 40, w: 60, h: 40 }, { id: 'duza', x: 0, y: 0, w: 300, h: 200 }]; assert.equal(pulpit(rz).rzeczPod(60, 60), 'mala'); assert.equal(pulpit(rz).rzeczPod(200, 100), 'duza'); assert.equal(new Reka({ rzeczy: rz }).rzeczPod(60, 60), 'duza'); assert.equal(pulpit(rz, { warstwa: (id) => (id === 'duza' ? 1 : 0) }).rzeczPod(60, 60), 'duza', 'położona ręką leży nad mniejszą');
 });

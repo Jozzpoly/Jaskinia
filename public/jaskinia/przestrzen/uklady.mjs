@@ -76,7 +76,7 @@ export function wzor(ktory, { rzeczy, rodziny = [], okno, regula = null, naSceni
   }
   // pulpit: każdy kafel zostaje tam, gdzie go widać, i ma tę samą wielkość; od teraz nic go nie trzyma
   const miejsca = {}; for (const [id, r] of widac || []) if (r && r.w > 0 && r.h > 0) miejsca[id] = { x: liczba(r.x + r.w / 2), y: liczba(r.y + r.h / 2), szer: Math.round(r.w), wys: Math.round(r.h), zrodlo: 'reka' };
-  return { regula: zReguly(regula, { ...kopia(regula || {}), ramki: false, twarz: 'kafel' }), miejsca, grupy: [], t: 0 };
+  return { regula: zReguly(regula, { ...kopia(regula || {}), ramki: false, twarz: 'kafel', styk: false }), miejsca, grupy: [], t: 0 };
 }
 
 // --- lista układów: w domu (właściciel) albo w tej przeglądarce (gość) ---------------------------------------------------
@@ -136,7 +136,7 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   const rzad = h('div', { class: 'prz-uk-l' }), zdanie = h('p', { class: 'prz-uk-z' }), koniec = h('button', { class: 'prz-uk-x', type: 'button', title: t_('Schowaj układy (U albo Esc)'), 'aria-label': t_('Schowaj układy'), text: '✕', onclick: () => zamknij() });
   const pas = h('div', { class: 'prz-uk', role: 'region', 'aria-label': t_('Układy'), hidden: true }, rzad, zdanie, koniec); box.append(pas);
   const miarka = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (otwarty()) naWysokosc(pas.offsetTop + pas.offsetHeight + 6); }) : null; if (miarka) miarka.observe(pas);
-  const ZACHETA = () => t_('Najedź na obrazek, a zobaczysz go na swoich projektach. Klik bierze, Ctrl+Z oddaje.');
+  const ZACHETA = () => (P.telefon ? t_('Stuknij w obrazek, a Start ułoży się tak samo. „Cofnij” oddaje.') : t_('Najedź na obrazek, a zobaczysz go na swoich projektach. Klik bierze, Ctrl+Z oddaje.'));
   let timer = 0, blad = null, czyta = false, edytuje = null, cisza = null; const obrazki = new Map(); // element karty -> funkcja rysująca
   const otwarty = () => !pas.hidden;
   const wolna = (n) => { const jest = new Set(uklady.lista.map((u) => u.nazwa)); if (!jest.has(n)) return n; for (let i = 2; ; i++) if (!jest.has(n + ' ' + i)) return n + ' ' + i; };
@@ -209,10 +209,11 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   function rysujObrazki() { requestAnimationFrame(() => { if (!otwarty()) return; for (const [el, f] of obrazki) if (el.isConnected) f(); }); }
   // to, co widać, zmieniło się pod ręką: obrazek bieżącego i wzorów idzie za tym
   function odswiez() { if (!otwarty() || pas.contains(document.activeElement) && edytuje) return; const k = odcisk(teraz()) + JSON.stringify([znak(), okno()]); if (k === kluczOst) return; const pierwszy = !kluczOst; kluczOst = k; if (!pierwszy) rysuj(); kluczOst = k; }
+  const pokazTeraz = () => { const e = rzad.querySelector('.prz-uk-c.on'); if (!e) return; const a = e.getBoundingClientRect(), b = rzad.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) rzad.scrollLeft += a.left - b.left - Math.max(0, (b.width - a.width) / 2); }; // obecny układ widać od razu, także na telefonie
   function przelacz() { if (otwarty()) zamknij(); else otworz(); }
   function otworz() {
-    if (otwarty()) return; pas.hidden = false; guzik.setAttribute('aria-expanded', 'true'); czyta = true; rysuj(); naWysokosc(pas.offsetTop + pas.offsetHeight + 6);
-    uklady.wczytaj().then(() => { blad = null; }, (e) => { blad = t_('Dom nie oddał Twoich układów ({0}). Wzory działają.', String((e && e.message) || e)); }).then(() => { czyta = false; if (!edytuje) rysuj(); });
+    if (otwarty()) return; pas.hidden = false; guzik.setAttribute('aria-expanded', 'true'); czyta = true; rysuj(); naWysokosc(pas.offsetTop + pas.offsetHeight + 6); pokazTeraz();
+    uklady.wczytaj().then(() => { blad = null; }, (e) => { blad = t_('Dom nie oddał Twoich układów ({0}). Wzory działają.', String((e && e.message) || e)); }).then(() => { czyta = false; if (!edytuje) { rysuj(); pokazTeraz(); } });
   }
   function zamknij() { clearTimeout(timer); podejrzyj(null); const bylFokus = pas.contains(document.activeElement); pas.hidden = true; naWysokosc(0); edytuje = null; obrazki.clear(); guzik.setAttribute('aria-expanded', 'false'); if (bylFokus && poPodgladzie) poPodgladzie(); }
   pas.addEventListener('pointerleave', () => { cisza = null; clearTimeout(timer); timer = setTimeout(() => { podejrzyj(null); if (otwarty() && !blad) zdanie.textContent = ZACHETA(); }, 70); });

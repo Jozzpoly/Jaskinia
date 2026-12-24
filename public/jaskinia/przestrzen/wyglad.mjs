@@ -23,7 +23,7 @@ function h(tag, a = null, ...dzieci) {
 }
 
 
-export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka, mieszajHex, od, P, pok, popros, powrot, pyl, root, siatka, swiatRzeczy, t_, warstwaDz, warstwaKart, warstwaPol, wyswietlane, zoom, zoomIle, stan }) {
+export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka, mieszajHex, od, P, pok, popros, powrot, pyl, root, siatka, swiatRzeczy, t_, warstwa = null, warstwaDz, warstwaKart, warstwaPol, wyswietlane, zoom, zoomIle, stan }) {
   // --- barwa: rampa życia motywu (ta sama co stara mapa działek: --h5…--h0, tusze --hk5…--hk0) -------------------------
   // Twarz kafla (t → 1): płyta w barwie wieku, między progami starej mapy ciągle (heatOf: 1, 3, 7, 14, 30 dni). Twarz karty
   // (t → 0): ciemna płyta motywu i jasny tusz, życie w pasie, kropce i wykresie. Pomiędzy barwa płyty miesza się funkcją t.
@@ -390,7 +390,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       k.el.classList.toggle('fokus', fokusKlaw && fokus === id);
       const zak = (zakryte.get(id) || 0) / Math.max(1, sw * sh) > 0.5;
       k.kb.classList.toggle('zakryta', zak);
-      const klucz = `${Math.round(p.x * 10)},${Math.round(p.y * 10)},${Math.round(sw * 10)},${Math.round(sh * 10)}|${stan}|${gasnie ? 1 : 0}|${niesione.has(id) ? 1 : 0}|${tk}`;
+      const klucz = `${Math.round(p.x * 10)},${Math.round(p.y * 10)},${Math.round(sw * 10)},${Math.round(sh * 10)}|${stan}|${gasnie ? 1 : 0}|${niesione.has(id) ? 1 : 0}|${warstwa ? warstwa(id) : 0}|${tk}`;
       if (klucz !== k.ostatnie) {
         const zmianaRozmiaru = !k.ostatnie || k.ostatnie.split('|')[0].split(',').slice(2).join() !== klucz.split('|')[0].split(',').slice(2).join() || k.tkOst !== tk;
         k.ostatnie = klucz; k.tkOst = tk;
@@ -403,7 +403,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
           k.el.style.width = sw + 'px'; k.el.style.height = sh + 'px';
           k.baza = { w: sw, h: sh };
         }
-        k.el.style.zIndex = niesione.has(id) ? '20000' : String(10 + Math.min(9000, Math.round(2e5 / Math.max(1, sw * sh))));
+        k.el.style.zIndex = niesione.has(id) ? '20000' : String(((q) => (q > 0 ? 9100 + q : q < 0 ? Math.max(1, 200 + q) : 201 + Math.min(8800, Math.round(9e6 / Math.max(1, sw * sh)))))(warstwa ? warstwa(id) : 0));
         k.el.classList.toggle('zazn', !!czyZazn);
         k.el.classList.toggle('niesiona', niesione.has(id));
         k.el.classList.toggle('gasnie', !!gasnie);

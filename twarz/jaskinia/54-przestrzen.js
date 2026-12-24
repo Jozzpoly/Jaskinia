@@ -153,7 +153,7 @@ function skladPanel(c, wrap, tBox, tIn, daj) {
   const rysuj = () => {
     const api = daj();
     if (!api || tBox.classList.contains('zw')) { ostatnio = ''; if (tIn.firstChild) tIn.replaceChildren(); return; }
-    const sk = api.regula.sklad, znak = JSON.stringify([sk || 0, api.styk, api.przelacznikiUkladu().map(p => p.jest)]);
+    const sk = api.regula.sklad, znak = JSON.stringify([sk || 0, api.przelacznikiUkladu().map(p => p.jest)]);
     if (znak === ostatnio) return;
     ostatnio = znak;
     const f0 = (tIn.contains(document.activeElement) ? document.activeElement.dataset.f : null) || bylo; bylo = null;
@@ -168,9 +168,6 @@ function skladPanel(c, wrap, tBox, tIn, daj) {
       api.uklady() ? narz('layers', t('Układy…'), 'U', () => api.uklady().otworz()) : null,
       api.nowyProjekt ? narz('plus', t('Nowy projekt…'), null, () => api.nowyProjekt()) : null,
       narz('fit', t('Pokaż wszystko'), 'Home', () => api.pokazWszystko()),
-      h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t('Sąsiad') }), h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t('Sąsiad') }, [[true, 'ustępuje'], [false, 'stoi']].map(([v, label]) =>
-        h('button', { type: 'button', role: 'radio', 'data-f': 'sasiad:' + v, 'aria-checked': String(api.styk === v), class: api.styk === v ? 'on' : '',
-          title: v ? t('Karta położona na innej odsuwa ją na najbliższe wolne miejsce.') : t('Karty mogą na siebie nachodzić.'), onclick: e => { przed(e); api.ustawStyk(v); } }, t(label))))),
       ...api.przelacznikiUkladu().map(p => h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t(p.nazwa) }), h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t(p.nazwa), title: t(p.opis) }, [[true, 'tak'], [false, 'nie']].map(([v, label]) =>
         h('button', { type: 'button', role: 'radio', 'data-f': p.klucz + ':' + v, 'aria-checked': String(p.jest === v), class: p.jest === v ? 'on' : '', onclick: e => { przed(e); api.ustawRegule(p.klucz, v); } }, t(label)))))),
       h('p', { class: 'wt-tip', text: t('K: stały i ciekły · U: układy · T chowa ten panel') }));

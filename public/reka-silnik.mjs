@@ -43,7 +43,8 @@ export const USTAWIENIA_REKI = Object.freeze({
   przyciaganie: 0,      // ekran: z jakiej odległości krawędź albo środek dosuwa się do innej rzeczy; 0 = wcale
   odstepPrzyciagania: 8, // świat: równy odstęp, w którym rzecz staje obok sąsiada
   brzegKazdej: false,   // brzeg każdej rzeczy zmienia jej rozmiar, nie tylko zaznaczonej
-  mniejszeNaWierzchu: false, // z leżących na sobie ręka bierze mniejszą (tak samo, jak twarz je rysuje)
+  mniejszeNaWierzchu: false, // z leżących na sobie ręka bierze tę, którą widać na wierzchu: wyższą `warstwa(id)`, a przy równej mniejszą
+  warstwa: null,        // (id) => liczba; mówi twarz, która je rysuje; null: wszystkie w jednej
 });
 
 export const KURSORY = Object.freeze({ n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize' });
@@ -203,9 +204,10 @@ export class Reka {
       const r = this.rzeczy.get(this.kolejnosc[i]);
       if (!r || !zawiera(r, p)) continue;
       if (!this.u.mniejszeNaWierzchu) return r.id;
-      if (!naj || pole(r) < pole(naj)) naj = r;
+      const w = this.u.warstwa ? this.u.warstwa(r.id) : 0;
+      if (!naj || w > naj.w || (w === naj.w && pole(r) < pole(naj.r))) naj = { r, w };
     }
-    return naj ? naj.id : null;
+    return naj ? naj.r.id : null;
   }
   grupaPod(sx, sy) { // obrys grupy (margines wokół członków) też łapie grupę
     const p = this.naSwiat(sx, sy);

@@ -120,7 +120,16 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   let regula = obrazZapisu().regula || { v: 1, miara: st0.miara || 'a28', grupuj: 'rodzina', z: 'miejsca' };
   if (!regula.miara) regula = { ...regula, miara: st0.miara || 'a28' };
   wczytajDane();
-  let styk = st0.styk !== false;
+  // czy sąsiad ustępuje: wybór należy do układu (na pulpicie karty leżą jedna na drugiej, w mozaice się odsuwają); układ, który o tym milczy, bierze dawny wybór z okna
+  let stykOkna = st0.styk !== false; const stykT = () => (regula.styk === undefined ? stykOkna : regula.styk !== false);
+  // Kto na kim leży, gdy karty mogą na siebie nachodzić: to, co położyła ręka, zostaje na wierzchu w kolejności kładzenia; reszta jak dotąd, mniejsza nad większą.
+  // Należy do układu (regula.wierzch, regula.spod: od spodu), więc zapisuje się i cofa razem z nim.
+  const warstwa = (id) => { const g = (regula.wierzch || []).indexOf(id); if (g >= 0) return g + 1; const d = (regula.spod || []).indexOf(id); return d >= 0 ? d - regula.spod.length : 0; };
+  function przeloz(ids, gora = true) {
+    const bez = (L) => (L || []).filter((x) => !ids.includes(x) && poId.has(x)), po = [...ids].sort((a, b) => warstwa(a) - warstwa(b)), { wierzch, spod, ...reszta } = regula || {}, g = gora ? [...bez(wierzch), ...po] : bez(wierzch), d = gora ? bez(spod) : [...po, ...bez(spod)];
+    regula = { ...reszta, ...(g.length ? { wierzch: g } : {}), ...(d.length ? { spod: d } : {}) };
+  }
+  const nastawyReki = () => ({ styk: stykT(), przyciaganie: regula.przyciaganie === false ? 0 : 7 });
   let nad = false; // wskaźnik nad oknem albo fokus w nim: klawisze należą do Przestrzeni
   let okno = { w: 0, h: 0 };
   let staly = null, ck = null, postura = null;
@@ -144,6 +153,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   let reka = null, odlacz = null;
   let fokus = null, fokusKlaw = false, ostatniaMysz = 0, pomoc = false; // klawiatura (oko 1b) i tryb „?”
   const kam0 = widok0.kam && ok(widok0.kam.k) ? widok0.kam : null;
+  const kamObca = () => !!(kam0 && Array.isArray(kam0.o) && (Math.abs(kam0.o[0] - okno.w) > okno.w * 0.12 || Math.abs(kam0.o[1] - okno.h) > okno.h * 0.12)); // zapisana w oknie innej wielkości (inny ekran, telefon): pokaż wszystko, zamiast ucinać
   // klawiatura dla łącznika bez Ctrl+Z/Y: te idą do powłoki (jedno cofanie dla całej Jaskini)
   const klawiatura = {
     wrap: new Map(),
@@ -164,7 +174,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function budujReke() {
     if (odlacz) { odlacz(); odlacz = null; }
     const kam = reka ? { ...reka.kam } : kam0;
-    reka = new Reka(M.stanDlaReki(staly, grupyTeraz(), { kamera: kam, ustawienia: { styk, przechyl: !!od.atrapa, kolko: KOLKO, przyciaganie: regula.przyciaganie === false ? 0 : 7, brzegKazdej: true, mniejszeNaWierzchu: true } }));
+    reka = new Reka(M.stanDlaReki(staly, grupyTeraz(), { kamera: kam, ustawienia: { ...nastawyReki(), przechyl: !!od.atrapa, kolko: KOLKO, brzegKazdej: true, mniejszeNaWierzchu: true, warstwa } }));
     granicaOddalenia();
     if (!kam && okno.w) dopasujKamere();
     reka.naAkt(poAkcieReki);
@@ -208,7 +218,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // na najbliższe wolne miejsce (ta sama zasada co reguła stanu stałego: model.wolneMiejsce), w tym samym akcie (jedno Ctrl+Z).
   // Przy „sąsiad stoi” (styk wyłączony) karty mogą nachodzić, bo tak się wybrało.
   function ustapPoPuszczeniu(akt) {
-    if (!styk || !akt || akt.co !== 'przesun' || !(akt.zmiany && akt.zmiany.length) || !M.wolneMiejsce) return;
+    if (!stykT() || !akt || akt.co !== 'przesun' || !(akt.zmiany && akt.zmiany.length) || !M.wolneMiejsce) return;
     const ruch = (z) => Math.hypot(z.po.x - z.przed.x, z.po.y - z.przed.y);
     const maks = Math.max(...akt.zmiany.map(ruch));
     if (!(maks > 0.5)) return;
@@ -241,6 +251,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function poAkcieReki(akt) {
     const dolacz = strzalka && performance.now() - strzalka < 80 && performance.now() - seria < 900; if (strzalka) { seria = performance.now(); strzalka = 0; } else seria = 0;
     ustapPoPuszczeniu(akt);
+    if (!stykT() && (akt.co === 'przesun' || akt.co === 'rozmiar')) przeloz([...reka.zazn].flatMap((id) => (reka.grupy.has(id) ? reka.grupy.get(id).czlonkowie : [id])));
     const zmiany = M.zAktuReki(akt, { widok: P.widokId || null, miejsca: zapis.miejsca(), grupy: [...zapis.grupy().values()] });
     if (zmiany.length) zapis.aktReki(zmiany);
     // odczucie: puszczenie z prędkością ręki; przyleganie krawędzi do sąsiada
@@ -281,7 +292,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // Ctrl+Z powłoki: st.krok wrócił do innej liczby; układ wraca do migawki tego kroku (nowa zmiana ręki w zapisie)
   function naSt(st) {
     if (!st) return;
-    if (st.styk !== undefined && (st.styk !== false) !== styk) { styk = st.styk !== false; if (reka) reka.u.styk = styk; rysujPasek(); }
+    if (st.styk !== undefined && (st.styk !== false) !== stykOkna) { stykOkna = st.styk !== false; if (reka) Object.assign(reka.u, nastawyReki()); rysujPasek(); }
     const k = ok(st.krok) ? st.krok : 0;
     if (k === krok || !hist.has(k)) return;
     if (wiesc) wiesc.hidden = true; // wieść o ruchu, który właśnie cofnięto, byłaby nieprawdą
@@ -456,7 +467,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   let suwakCzas = 0; // chwila ostatniego ruchu suwaka: wygląd tnie wtedy koszt przejścia przy wielu rzeczach
   const SVGNS = 'http://www.w3.org/2000/svg';
   const wyg = utworzWyglad({
-    M, P, t_, od, kolor, mieszajHex, IDENT, root, warstwaKart, warstwaDz, warstwaPol, pyl, siatka, zoom, legenda, zoomIle, powrot, mapka,
+    M, P, t_, warstwa, od, kolor, mieszajHex, IDENT, root, warstwaKart, warstwaDz, warstwaPol, pyl, siatka, zoom, legenda, zoomIle, powrot, mapka,
     karty, wyswietlane, popros, lupaTeraz, swiatRzeczy, pok: (n, z) => pok(n, z),
     stan: () => ({ reka, t, tAnim, regula, okno, staly, ck, poId, nazwyRodzin, wizyta, zaznaczone, najechana, szukaj, mGest, fokus, fokusKlaw, lupaDrobnych, suwakCzas, dogon, uklad: mGest && mGest.niesie && mGest.podglad ? mGest.podglad : ck }),
   });
@@ -995,6 +1006,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const sam = !e.ctrlKey && !e.metaKey && !e.altKey;
     if (sam && /^[+=_-]$/.test(e.key) && !(reka && reka.gest)) { e.preventDefault(); przyblizKlawiszem(e.key === '+' || e.key === '=' ? 1 : -1); return; }
     if (sam && t >= progReki() && /^[fF.]$/.test(e.key)) { e.preventDefault(); przyblizZaznaczone(); return; }
+    // jak w Illustratorze: na wierzch i na spód
+    if (t === 0 && !stykT() && !e.altKey && /^Bracket(Left|Right)$/.test(e.code) && (sam || ((e.ctrlKey || e.metaKey) && e.shiftKey)) && zaznaczenie().length) { e.preventDefault(); const g = e.code === 'BracketRight'; przeloz(zaznaczenie(), g); poZmianieUkladu(g ? t_('na wierzch') : t_('na spód'), { reguleJuzMam: true }); return; }
     // jak w Blenderze i na Ścianie: A zaznacza wszystko, a drugi raz odznacza; Ctrl+Shift+A (Illustrator) odznacza
     if ((sam && !e.shiftKey && /^[aA]$/.test(e.key)) || ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && /^[aA]$/.test(e.key))) { e.preventDefault(); const pelne = !sam || zaznaczenie().length === poId.size; ustawZaznaczone(pelne ? [] : [...poId.keys()]); return; }
     if (t !== 0) {
@@ -1099,7 +1112,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       const r = poId.get(id), nazwa = r ? r.nazwa : '';
       if (t === 0 && reka && /resize/.test(String(reka.kursor(p.x, p.y) || ''))) return t_('Krawędź rzeczy „{0}”: ciągnij, żeby zmienić rozmiar (każdy bok i róg). Rozmiar z ręki zostaje, aż wybierzesz „Rozmiar znów z miary”.', nazwa);
       return t_('Rzecz „{0}”: klik zaznacza i prowadzi Kartę, ciągnięcie niesie, dwuklik otwiera kartę na 90%, prawy klik menu. Barwa: życie, kółko: ustalenia, ▶: da się zagrać.', nazwa) +
-        (t >= progReki() ? ' ' + t_('W mozaice: upuść na środek innej, żeby się zamienić, na brzeg, żeby wstawić obok.') : ' ' + (styk ? t_('W stanie stałym: kładziesz ją, gdzie chcesz; karta, na którą ją położysz, odsuwa się na wolne miejsce (przełącznik w pasku).') : t_('W stanie stałym: kładziesz ją, gdzie chcesz; karty mogą na siebie nachodzić (przełącznik w pasku).')));
+        (t >= progReki() ? ' ' + t_('W mozaice: upuść na środek innej, żeby się zamienić, na brzeg, żeby wstawić obok.') : ' ' + (stykT() ? t_('W stanie stałym: kładziesz ją, gdzie chcesz; karta, na którą ją położysz, odsuwa się na wolne miejsce (przełącznik w pasku).') : t_('W stanie stałym: kładziesz ją, gdzie chcesz; karty mogą na siebie nachodzić (przełącznik w pasku).')));
     }
     if (scena.contains(tg)) return t < 0.5 ? t_('Puste miejsce: środkowy przycisk przesuwa widok, kółko przybliża, lewy ciągnięty zaznacza ramką, prawy klik: pokaż wszystko i układy. Home: wszystko w oknie.') : t_('Puste miejsce w mozaice: prawy klik daje Pokaż wszystko, Nadmuchaj od nowa, Ułóż od nowa. Kółko przybliża jak lupa, Home wraca.');
     return null;
@@ -1173,10 +1186,11 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // Przełączniki wyglądu i ręki, które należą do układu (jadą z nim, zapisują się i cofają razem z nim): ramki rodzin, kafle pełną barwą, przyciąganie.
   const PRZELACZNIKI = [['ramki', 'Ramki rodzin', 'nazwa rodziny nad jej kartami; za nazwę niesie się całą rodzinę', (R) => R.ramki !== false, (v) => (v ? undefined : false)],
     ['twarz', 'Kafle pełną barwą', 'luźna karta wygląda jak kafel w mozaice; bez tego jest biała, a barwa życia zostaje w pasku', (R) => R.twarz === 'kafel', (v) => (v ? 'kafel' : undefined)],
-    ['przyciaganie', 'Przyciąganie', 'krawędź i środek niesionej karty dosuwają się do sąsiadów; z Ctrl przy ruchu na chwilę nie', (R) => R.przyciaganie !== false, (v) => (v ? undefined : false)]];
+    ['przyciaganie', 'Przyciąganie', 'krawędź i środek niesionej karty dosuwają się do sąsiadów; z Ctrl przy ruchu na chwilę nie', (R) => R.przyciaganie !== false, (v) => (v ? undefined : false)],
+    ['styk', 'Sąsiad ustępuje', 'karta położona na innej odsuwa ją na wolne miejsce; bez tego leżą jedna na drugiej, mniejsza na wierzchu', () => stykT(), (v) => v]];
   function ustawRegule(klucz, v) {
     const p = PRZELACZNIKI.find((x) => x[0] === klucz); if (!p) return; const { [klucz]: _stare, ...R } = regula || {}, w = p[4](v); regula = w === undefined ? R : { ...R, [klucz]: w };
-    if (reka) reka.u.przyciaganie = regula.przyciaganie === false ? 0 : 7; poZmianieUkladu(t_(v ? '{0}: tak' : '{0}: nie', t_(p[1]).toLowerCase()), { reguleJuzMam: true });
+    if (reka) Object.assign(reka.u, nastawyReki()); poZmianieUkladu(t_(v ? '{0}: tak' : '{0}: nie', t_(p[1]).toLowerCase()), { reguleJuzMam: true });
   }
   const pozycjeUkladu = () => [...(pasU ? [{ label: t_('Układy…'), hint: 'U', icon: 'layers', desc: t_('Twoje ułożenia Startu i gotowe wzory, każdy z obrazkiem'), act: () => pasU.otworz() }] : [])];
   const pozycjePrzelacznikow = () => PRZELACZNIKI.map(([k, n, d, jest]) => ({ label: t_(n), desc: t_(d), checked: jest(regula || {}), act: () => ustawRegule(k, !jest(regula || {})) }));
@@ -1231,6 +1245,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       pozycjaRodziny(wielu ? zazn : [id]),
       { note: zdanie },
       { sep: true },
+      ...(t < 0.5 && !stykT() ? [{ label: t_('Na wierzch'), hint: 'Ctrl+Shift+]', act: () => { przeloz(wielu ? zazn : [id]); poZmianieUkladu(t_('na wierzch'), { reguleJuzMam: true }); } }, { label: t_('Na spód'), hint: 'Ctrl+Shift+[', act: () => { przeloz(wielu ? zazn : [id], false); poZmianieUkladu(t_('na spód'), { reguleJuzMam: true }); } }] : []),
       m ? { label: t_('Wróć pod regułę'), desc: t_('miejsce i rozmiar znów daje reguła'), act: () => zastosujZmiany([M.podRegule(id)], t_('pod regułę')) } : null,
       t >= 0.5 ? pozycjaMiary() : null,
       m && m.szer != null ? { label: t_('Rozmiar znów z miary'), desc: t_('miejsce zostaje'), act: () => zastosujZmiany([M.rozmiarZnowZMiary(id, m, { widok: P.widokId || null })], t_('rozmiar z miary')) } : null,
@@ -1354,7 +1369,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const ikona = (d) => { const s0 = document.createElementNS(SVGNS, 'svg'); s0.setAttribute('viewBox', '0 0 16 16'); s0.setAttribute('aria-hidden', 'true'); const p0 = document.createElementNS(SVGNS, 'path'); p0.setAttribute('d', d); s0.append(p0); return s0; };
   const IK = { uklady: 'M1.5 2.5h7v6h-7zM10.5 2.5h4v3h-4zM10.5 7.5h4v6h-4zM1.5 10.5h7v3h-7z', osobno: 'M2 3h5v5H2zM9 8h5v5H9z', razem: 'M2 3h5v5H2zM9 8h5v5H9zM7 5.5h2.5V8', ustepuje: 'M1.5 5h6v6h-6zM10 6.5l3 1.5-3 1.5M9 8h4', stoi: 'M1.5 5h6v6h-6zM9.5 5h5v6h-5z' };
   const guzikWiaz = h('button', { class: 'jk-tb prz-g prz-ik', type: 'button', onclick: () => { regula = { ...regula, wiazanie: regula.wiazanie === 'razem' ? 'osobno' : 'razem' }; poZmianieUkladu(t_('tryb mozaiki'), { reguleJuzMam: true }); } });
-  const guzikStyk = h('button', { class: 'jk-tb prz-g prz-ik', type: 'button', onclick: () => { styk = !styk; if (reka) reka.u.styk = styk; P.zapiszOko({ styk }); rysujPasek(); } });
+  const guzikStyk = h('button', { class: 'jk-tb prz-g prz-ik', type: 'button', onclick: () => ustawRegule('styk', !stykT()) });
   const zdanieZapisu = h('span', { class: 'prz-zapis', role: 'status' });
   // „gość: tylko w tej przeglądarce” prowadzi do drzwi właściciela (te same co w oknie słowa; R2, 15 XII)
   zdanieZapisu.addEventListener('click', () => { if (zdanieZapisu.classList.contains('drzwi') && P.wejdz) P.wejdz(); });
@@ -1395,10 +1410,10 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     guzikWiaz.setAttribute('aria-label', regula.wiazanie === 'razem' ? t_('mozaika: razem z miejscami') : t_('mozaika: osobno'));
     guzikWiaz.title = regula.wiazanie === 'razem' ? t_('Zamiana w mozaice przestawia też miejsca stałe. Kliknij: osobno.') : t_('Mozaika ma własną pamięć, miejsca stałe nietknięte. Kliknij: razem z miejscami.');
     guzikWiaz.setAttribute('aria-pressed', String(regula.wiazanie === 'razem'));
-    guzikStyk.replaceChildren(ikona(styk ? IK.ustepuje : IK.stoi));
-    guzikStyk.setAttribute('aria-label', styk ? t_('sąsiad ustępuje') : t_('sąsiad stoi'));
-    guzikStyk.title = styk ? t_('Sąsiad ustępuje: niesiona karta odpycha te, w które trąca, a położona na innej odsuwa ją na najbliższe wolne miejsce. Kliknij: karty mogą na siebie nachodzić.') : t_('Sąsiad stoi: karty mogą na siebie nachodzić. Kliknij: sąsiad ustępuje (karta położona na innej odsuwa ją).');
-    guzikStyk.setAttribute('aria-pressed', String(styk));
+    guzikStyk.replaceChildren(ikona(stykT() ? IK.ustepuje : IK.stoi));
+    guzikStyk.setAttribute('aria-label', stykT() ? t_('sąsiad ustępuje') : t_('sąsiad stoi'));
+    guzikStyk.title = stykT() ? t_('Sąsiad ustępuje: niesiona karta odpycha te, w które trąca, a położona na innej odsuwa ją na najbliższe wolne miejsce. Kliknij: karty mogą na siebie nachodzić.') : t_('Sąsiad stoi: karty mogą na siebie nachodzić. Kliknij: sąsiad ustępuje (karta położona na innej odsuwa ją).');
+    guzikStyk.setAttribute('aria-pressed', String(stykT()));
     const s = zapis.stan();
     let z = s.zdanie || '';
     if (P.bezDomu) z = t_('bez domu: układ żyje tylko w tej karcie');
@@ -1435,7 +1450,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     okno = n;
     wyg.ustawKroj(getComputedStyle(root).getPropertyValue('--prz-kroj').trim() || getComputedStyle(root).fontFamily);
     przeliczCiekly();
-    if (pierwszy) { if (!reka) budujReke(); if (!kam0) dopasujKamere(); }
+    if (pierwszy) { if (!reka) budujReke(); if (!kam0 || kamObca()) dopasujKamere(); }
     granicaOddalenia();
     if (lupa.k > 1) ustawLupe(lupa);
     for (const id of poId.keys()) plyna.delete(id);
@@ -1449,7 +1464,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   zmierzOkno();
   rysujPasek();
   // kamera stanu stałego wraca po odświeżeniu (store.views okna)
-  const zapiszKamere = () => { if (reka) P.ustawWidok({ ...(P.widok() || {}), kam: { ...reka.kam }, lupa }); };
+  const zapiszKamere = () => { if (reka) P.ustawWidok({ ...(P.widok() || {}), kam: { ...reka.kam, o: [okno.w, okno.h] }, lupa }); };
   let kamCzas = 0;
   const kamPetla = setInterval(() => { if (!reka || podglad) return; const k = JSON.stringify(reka.kam); if (k !== kamCzas) { kamCzas = k; zapiszKamere(); } }, 1500);
 
@@ -1480,7 +1495,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // --- pomiar dla scen (przyrząd ręki) -----------------------------------------------------------------------------
   const api = {
     get t() { return t; }, get tAnim() { return !!tAnim; }, get lupa() { return { ...lupa }; }, get okno() { return { ...okno }; }, get regula() { return kopia(regula); },
-    get krok() { return krok; }, get punkt() { return punkt ? { ...punkt } : null; }, wiesc: () => (wiesc.hidden ? null : wiesc.textContent), get fokus() { return fokusKlaw ? fokus : null; }, get pomoc() { return pomoc; }, get zaznaczone() { return t === 0 ? reka.stan().zaznaczone : [...zaznaczone]; }, get styk() { return styk; },
+    get krok() { return krok; }, get punkt() { return punkt ? { ...punkt } : null; }, wiesc: () => (wiesc.hidden ? null : wiesc.textContent), get fokus() { return fokusKlaw ? fokus : null; }, get pomoc() { return pomoc; }, get zaznaczone() { return t === 0 ? reka.stan().zaznaczone : [...zaznaczone]; }, get styk() { return stykT(); },
     pokazane: () => Object.fromEntries([...wyswietlane].map(([id, r]) => [id, { ...r }])),
     cele: () => Object.fromEntries([...ostatnieCele].map(([id, r]) => [id, { ...r }])),
     ciekly: () => (ck ? { ciecia: ck.ciecia.map((c) => ({ sciezka: c.sciezka, d: c.d, pozycja: c.pozycja, region: c.region })), komorki: Object.fromEntries(ck.komorki), dzielnice: ck.dzielnice.map((D) => ({ klucz: D.klucz, nazwa: D.nazwa, drobne: !!D.drobne, prostokat: D.prostokat, naglowek: D.naglowek, czlonkowie: D.czlonkowie })) } : null),
@@ -1490,8 +1505,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     klatki: () => klatki.slice(), czysc: () => { klatki.length = 0; },
     // to, na co w wąskim pasku nie ma miejsca, stoi w menu okna („…”): te same przełączniki, jedna droga (24 XII: na telefonie pół wyboru i cztery guziki za brzegiem)
     menuOkna: () => ({ miara: { teraz: t_(MIARY.find((x) => x[0] === miara())?.[1] || ''), wybor: MIARY.map(([v, tx]) => ({ label: t_(tx), checked: miara() === v, act: () => { wybMiary.value = v; wybMiary.dispatchEvent(new Event('change')); } })) },
-      uklady: pozycjeUkladu(), przelaczniki: [...pozycjePrzelacznikow(), { label: t_('Sąsiad ustępuje'), checked: styk, act: () => guzikStyk.click() }, { label: t_('Mozaika razem z miejscami stałymi'), checked: regula.wiazanie === 'razem', act: () => guzikWiaz.click() }, { label: t_('Co jest czym?'), icon: 'info', act: () => guzikPomoc.click() }] }),
-    przelacz, ustawT, pokazRzecz, ustawSklad, ustawRegule, podejrzyj, wezUklad, zWzoru, uklady: () => pasU, przelacznikiUkladu: () => PRZELACZNIKI.map(([k, n, d, jest]) => ({ klucz: k, nazwa: n, opis: d, jest: jest(regula || {}) })), get skalaSceny() { return skalaSceny(scena.getBoundingClientRect()); }, nowyProjekt: P.mozeNowyProjekt && P.mozeNowyProjekt() ? () => P.nowyProjekt(null) : null, ustawStyk: (v) => { if (v !== styk) guzikStyk.click(); }, odczucie: od, nazwy: () => Object.fromEntries(rzeczy.map((r) => [r.id, r.nazwa])),
+      uklady: pozycjeUkladu(), przelaczniki: [...pozycjePrzelacznikow(), { label: t_('Mozaika razem z miejscami stałymi'), checked: regula.wiazanie === 'razem', act: () => guzikWiaz.click() }, { label: t_('Co jest czym?'), icon: 'info', act: () => guzikPomoc.click() }] }),
+    przelacz, ustawT, pokazRzecz, ustawSklad, ustawRegule, podejrzyj, wezUklad, zWzoru, uklady: () => pasU, przelacznikiUkladu: () => PRZELACZNIKI.map(([k, n, d, jest]) => ({ klucz: k, nazwa: n, opis: d, jest: jest(regula || {}) })), get skalaSceny() { return skalaSceny(scena.getBoundingClientRect()); }, nowyProjekt: P.mozeNowyProjekt && P.mozeNowyProjekt() ? () => P.nowyProjekt(null) : null, ustawStyk: (v) => { if (v !== stykT()) ustawRegule('styk', v); }, odczucie: od, nazwy: () => Object.fromEntries(rzeczy.map((r) => [r.id, r.nazwa])),
     wezly: () => karty.size, pokazWszystko, nadmuchajOdNowa: () => { regula = M.nadmuchajOdNowa(regula, kont()); przeliczCiekly(); poZmianieUkladu(t_('nadmuchanie od nowa'), { reguleJuzMam: true }); }, kameraDo: (c) => kameraDo(c, 1),
     paryNachodzace: () => { const L0 = [...wyswietlane]; let n = 0; for (let i = 0; i < L0.length; i++) for (let j = i + 1; j < L0.length; j++) { const a0 = L0[i][1], b0 = L0[j][1]; if (Math.min(a0.x + a0.w, b0.x + b0.w) - Math.max(a0.x, b0.x) > 1 && Math.min(a0.y + a0.h, b0.y + b0.h) - Math.max(a0.y, b0.y) > 1) n++; } return n; },
     // sąsiedztwo kafli (komórki stykające się bokiem) przy wszystkich wagach ×(0,8–1,2): czy topologia stoi
