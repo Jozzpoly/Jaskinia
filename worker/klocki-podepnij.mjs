@@ -8,6 +8,7 @@
 //   jk.podepnij(() => postac, { opis })   to samo z żywego obiektu; funkcja, bo po „od nowa” gra często robi nowy, i bo może go jeszcze nie być
 // Dwie drogi, jeden kod: dom wkłada go do gry, która leży u niego (klocki-goscia.mjs), a gra pod własnym adresem bierze plik /jaskinia/jk.js.
 import { SKRYPT_PRACY } from './klocki-praca.mjs';
+import { SKRYPT_POSTOJU } from './klocki-postoj.mjs';
 
 export function klientPodepnij() {
   var jk = window.jk; if (!jk || jk.podepnij || !jk.praca) return;
@@ -198,6 +199,7 @@ export const maPodepnij = (html) => /\bjk\??\.podepnij\b/.test(html);
 export const DOM_JASKINI = 'https://jaskinia.jozzpoly.workers.dev';
 export function plikJk(skryptOkna) {
   const podmien = (t, a, b) => { if (t.split(a).length !== 2) throw new Error('jk.js: spodziewałem się dokładnie raz: ' + a); return t.replace(a, () => b); };
+  const postoj = podmien(podmien(SKRYPT_POSTOJU, "stoi: stoi }, '*')", 'stoi: stoi }, DOKAD)'), 'e.source !== parent ||', 'e.source !== parent || e.origin !== DOKAD ||'); // gra czeka, gdy on pisze (klocki-postoj.mjs)
   const okno = podmien(podmien(skryptOkna, 'parent.postMessage(m,"*")', 'parent.postMessage(m,DOKAD)'), 'if(e.source!==parent||', 'if(e.source!==parent||e.origin!==DOKAD||');
   return `// Jaskinia dla gry, która stoi pod własnym adresem. Jedna linijka w kodzie gry:
 //   if (parent !== window) import('${DOM_JASKINI}/jaskinia/jk.js').then(() => jk.podepnij(() => obiekt, { opis }), () => {});
@@ -209,6 +211,7 @@ export function plikJk(skryptOkna) {
   var nasza = nad === DOM || /^https:\\/\\/([a-z0-9-]+-)?jaskinia\\.jozzpoly\\.workers\\.dev$/.test(nad) || /^http:\\/\\/(127\\.0\\.0\\.1|localhost)(:\\d+)?$/.test(nad);
   if (parent === window || (nad && !nasza)) { window.jk = { poza: true, podepnij: function () { return Promise.resolve(null); } }; return; }
   var DOKAD = nad || DOM;
+${postoj}
 ${okno}
 ${SKRYPT_PRACY}
 ${SKRYPT_PODEPNIJ}

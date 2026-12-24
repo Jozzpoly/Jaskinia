@@ -45,6 +45,7 @@ export const USTAWIENIA_REKI = Object.freeze({
   brzegKazdej: false,   // brzeg każdej rzeczy zmienia jej rozmiar, nie tylko zaznaczonej
   mniejszeNaWierzchu: false, // z leżących na sobie ręka bierze tę, którą widać na wierzchu: wyższą `warstwa(id)`, a przy równej mniejszą
   warstwa: null,        // (id) => liczba; mówi twarz, która je rysuje; null: wszystkie w jednej
+  przytrzymanieDotyku: 0, // ms: palec, który ruszy wcześniej, przewija widok, a dopiero przytrzymany niesie rzecz, jak na ekranie telefonu; 0 = niesie od razu
 });
 
 export const KURSORY = Object.freeze({ n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize' });
@@ -273,7 +274,8 @@ export class Reka {
     const start = { sx: z.sx, sy: z.sy };
     if (z.przycisk === 1 || (z.przycisk === 0 && this.spacja)) { this.gest = { rodzaj: 'widok', start, kam0: { ...this.kam } }; return this._zmiana(); }
     if (z.przycisk !== 0) return; // prawy: menu twarzy, nie ręka
-    const t = this.trafienie(z.sx, z.sy);
+    let t = this.trafienie(z.sx, z.sy); const palec = !!z.dotyk && this.u.przytrzymanieDotyku > 0;
+    if (palec && t.rodzaj === 'uchwyt') t = { rodzaj: 'rzecz', id: this.celKliku(t.id), rzecz: this.rzeczy.has(t.id) ? t.id : null }; // brzeg kafla pod palcem to dalej kafel, nie jego rozmiar
     if (t.rodzaj === 'pusto') {
       if (z.dotyk) { this.gest = { rodzaj: 'widok', start, kam0: { ...this.kam } }; return this._zmiana(); }
       this.gest = { rodzaj: 'ramka', start, teraz: start, dokladaj: !!(z.shift || z.ctrl), zaznPrzed: new Set(this.zazn), wejsciePrzed: this.wejscie };
@@ -293,12 +295,12 @@ export class Reka {
     if (z.ctrl && t.rzecz != null) { id = t.rzecz; this.wejscie = grupaRzeczy || null; } // Ctrl: od razu w głąb, jak w Illustratorze
     else if (grupaRzeczy && id === grupaRzeczy && this.zazn.has(grupaRzeczy) && !z.shift) wejdz = { grupa: grupaRzeczy, rzecz: t.rzecz }; // drugi klik (bez ruchu) wejdzie w grupę; ciągnięcie niesie całą
     else if (this.wejscie && grupaRzeczy !== this.wejscie) this.wejscie = null; // klik poza grupą wychodzi z niej
-    let zwezAPoPuszczeniu = false;
+    let zwezAPoPuszczeniu = false; const zaznPrzed = palec ? new Set(this.zazn) : null;
     if (z.shift) { if (this.zazn.has(id)) this.zazn.delete(id); else this.zazn.add(id); }
     else if (!this.zazn.has(id)) this.zazn = new Set([id]);
     else zwezAPoPuszczeniu = this.zazn.size > 1; // klik bez ruchu w jedną z kilku zaznaczonych zostawia tylko ją
     this._oczyscZaznaczenie();
-    this.gest = { rodzaj: 'moze', start, id, zwez: zwezAPoPuszczeniu, shift: !!z.shift, dotyk: !!z.dotyk, wejdz, doklad };
+    this.gest = { rodzaj: 'moze', start, id, zwez: zwezAPoPuszczeniu, shift: !!z.shift, dotyk: !!z.dotyk, wejdz, doklad, ...(palec ? { od: ok(z.t) ? z.t : 0, zaznPrzed } : {}) };
     this._zmiana();
   }
 
@@ -348,6 +350,7 @@ export class Reka {
     if (g.rodzaj === 'moze') {
       if (Math.hypot(z.sx - g.start.sx, z.sy - g.start.sy) < this.u.progRuchu) return;
       if (g.shift && !this.zazn.has(g.id)) { this.gest = null; return; } // Shift odjął rzecz: nie ma czego nieść
+      if (g.zaznPrzed && ok(z.t) && z.t - g.od < this.u.przytrzymanieDotyku) { this.zazn = g.zaznPrzed; this.gest = { rodzaj: 'widok', start: { sx: z.sx, sy: z.sy }, kam0: { ...this.kam } }; return this._zmiana(); }
       this._zacznij('ruch', g.start, [...this.zazn], {});
     }
     const G = this.gest;

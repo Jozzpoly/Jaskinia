@@ -130,7 +130,7 @@ zapamiętanego”) i `uklad.wzor` (z którego wzoru wyszedł). Gość ma swoje w
 - Ręka na obrazku pokazuje układ na jego projektach: `podglad` w `dom.mjs` podmienia to, z czego liczy się ekran, a zapis i
   cofanie o tym nie wiedzą. Podgląd kończy się, zanim ręka czegokolwiek dotknie. Przestrzeń cofa się wtedy cała pod pas.
 - Do układu, nie do okna, należą też: ramki rodzin, kafle pełną barwą, przyciąganie i to, czy sąsiad ustępuje.
-- Nie ma jeszcze: wiadomości „wzór się zmienił, weź albo zostaw”, suwaka czasu, układów osobnych dla telefonu.
+- Nie ma jeszcze: wiadomości „wzór się zmienił, weź albo zostaw”, suwaka czasu.
 
 **Start jak pulpit** (24 XII, 18:15, jego słowa: „potrzebujemy własnego systemu operacyjnego niemal. pulpitu jak windowsie i w
 linuxach, w tą stronę będziemy się rozwijać”; `polozone.mjs`, twarz `54b-na-starcie.js`, sprawdzian
@@ -159,7 +159,11 @@ linuxach, w tą stronę będziemy się rozwijać”; `polozone.mjs`, twarz `54b-
   `uklad.szkic`: wzór, tło i rzeczy w częściach okna. Nie zna okna Jozza ani jego projektów z tamtej chwili, więc położenia liczy twarz (`zeSzkicu`):
   tam, gdzie wskazał, a gdy zajęte, najbliżej. `/jaskinia/#start~<id>` pokazuje go jako podgląd na prawdziwych kaflach; `#start~ikony` tak samo pokazuje wzór.
   Bierze guzik albo pierwszy dotyk, „Nie teraz” oddaje jego układ i okna. Wzięty jest kopią (`uklad.szkicu`), szkic agenta zostaje nietknięty.
-- Nie ma jeszcze: rzeczy dołożonej przez agenta do układu, który już stoi, teczki (kilka rzeczy w jednej), pulpitu osobnego dla telefonu.
+- **Pulpit na telefonie** (`telefon.mjs`): ten sam układ jako ekran z ikonami. Trzy kolumny, karteczka i obrazek na całą szerokość, na górze to, co położył,
+  niżej rodzina po rodzinie. Zapisuje się sama kolejność (`regula.telefon` = [id]), nie piksele, więc nic na nic nie zachodzi i pasuje każda szerokość, a miejsca
+  z komputera (`uklad.miejsca`) telefon czyta, ale ich nie rusza. Palec przewija; przytrzymany 0,36 s niesie, 0,56 s otwiera menu; stuknięcie otwiera to, co położone.
+  Pulpit zrobiony na telefonie dostaje miejsca policzone dla okna komputera. Mozaika na telefonie ma jak dotąd własne drzewo (`drzewa.pion`).
+- Nie ma jeszcze: rzeczy dołożonej przez agenta do układu, który już stoi, i teczki (kilka rzeczy w jednej).
 
 - `t`, kamera, lupa i zaznaczenie to stan oka: zostają w przeglądarce i wracają po odświeżeniu na tym urządzeniu.
 - Gość czyta tę samą rzecz i widzi układ właściciela; jego ruchy zostają w pamięci karty i pasek mówi to wprost.
