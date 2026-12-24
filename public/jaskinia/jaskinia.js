@@ -12227,6 +12227,27 @@ function pnPasek(o) {
   pasek.addEventListener('pointerup', puszcza); pasek.addEventListener('pointercancel', puszcza);
   return pasek;
 }
+/* ---------- panels inside a tool (24 Dec 2026) ----------
+   A tool only marks its panels; the bars, the borders and the hand come from the house (worker/klocki-panele.mjs). How he set them belongs to the window,
+   as in Jaskinia's own windows: it stands in the layout (st.pn: whose tool, and by the panel's name its side, sizes and whether it is folded), so it comes
+   back after a reload and on his other devices, also in a tool that remembers nothing by itself. What a tool says is data: names, sides and numbers. */
+function paneleCzyste(x) {
+  const out = {}; if (!x || typeof x !== 'object' || Array.isArray(x)) return out;
+  for (const [n, p] of Object.entries(x).slice(0, 12)) {
+    if (!p || typeof p !== 'object' || !n || n.length > 60) continue;
+    const q = { z: p.z === true }; if (['lewy', 'prawy', 'dolny'].includes(p.s)) q.s = p.s;
+    for (const k of ['r', 'w', 'b']) if (+p[k] >= 40 && +p[k] <= 4000) q[k] = Math.round(+p[k]);
+    out[n] = q;
+  }
+  return out;
+}
+function paneleOdNarzedzia(e, d) {
+  const w = L.wins[e.id]; if (!w || !e.gosc) return;
+  (w.st ||= {}).pn = { id: e.gosc.id, p: paneleCzyste(d.panele) }; persist();
+}
+function paneleDlaNarzedzia(e, mow = m => liveTalk(e, m)) {
+  const pn = L.wins[e.id]?.st?.pn; if (e.gosc && pn && pn.id === e.gosc.id) mow({ type: 'panele', panele: paneleCzyste(pn.p) });
+}
 
 /* ---------- workspaces, windows and the hand that arranges them ---------- */
 let space = null, L = null;  // the workspace on screen and its layout
@@ -15584,6 +15605,7 @@ addEventListener('message', ev => {
     else if (e.gosc && d.co === 'wroc' && L.max === e.id && L.lens) toggleMax(e.id);
     return;
   }
+  if (d.type === 'panele') { paneleOdNarzedzia(e, d); return; } // how he set the panels inside this tool: the window keeps it (48-panele.js)
   if (d.type === 'portret') { if (e.gosc) portretZOkna(e, d); return; } // the picture of a work, asked for a moment ago (52b-prace.js)
   if (e.gosc && d.type === 'wgraj') { oknoWgraj(e, d); return; } // a file he dropped on the window, to stay in the house
   if (e.gosc && d.type === 'read' && d.what === 'plik') { oknoPlik(e, d); return; } // a model, a picture, a sound that lies in the house (52d-okno-rzecz.js)
@@ -16266,7 +16288,7 @@ function greetLive(e) {
   const odslon = zaslonaPracy(e), moja = () => LIVE.get(e.id) === e && e.loads === run; // 52b-prace.js
   resolveGuestForGame(e).then(() => guestHost()).then(async go => {
     if (!moja()) return;
-    liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook(e));
+    liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook(e)); paneleDlaNarzedzia(e);
     let dostal = null;
     const wrocilo = go ? await go.przypomnij(hostWindow(e), run, w => { dostal = w; liveTalk(e, w); }) : false;
     if (!moja()) return;
@@ -17517,7 +17539,7 @@ function oknoPowitaj(e, frame) {
   const talk = msg => { try { (frame || e.frame).contentWindow?.postMessage({ jaskinia: 1, ...msg }, '*'); } catch { /* gone */ } };
   return guestHost().then(go => {
     talk(go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 });
-    talk(guestLook(e)); talk(oknoKontekstMsg(e, frame));
+    talk(guestLook(e)); paneleDlaNarzedzia(e, talk); talk(oknoKontekstMsg(e, frame));
     const st = L.wins[e.id]?.st, s = st && st.stan !== undefined ? st.stan : null;
     if (!frame) e.okno.stanWyslany = JSON.stringify(s);
     talk({ type: 'restore', state: s });

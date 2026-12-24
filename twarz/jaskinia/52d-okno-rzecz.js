@@ -111,7 +111,7 @@ function oknoPowitaj(e, frame) {
   const talk = msg => { try { (frame || e.frame).contentWindow?.postMessage({ jaskinia: 1, ...msg }, '*'); } catch { /* gone */ } };
   return guestHost().then(go => {
     talk(go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 });
-    talk(guestLook(e)); talk(oknoKontekstMsg(e, frame));
+    talk(guestLook(e)); paneleDlaNarzedzia(e, talk); talk(oknoKontekstMsg(e, frame));
     const st = L.wins[e.id]?.st, s = st && st.stan !== undefined ? st.stan : null;
     if (!frame) e.okno.stanWyslany = JSON.stringify(s);
     talk({ type: 'restore', state: s });

@@ -106,11 +106,11 @@ function stronaDlaPaneli(szer = 1000, wys = 700, { palec = false } = {}) {
   const html = element('html'), body = element('body');
   const szukaj = (q) => { const m = /^\[data-jk-panel(?:=(\w+))?\]$/.exec(q), w = []; const idz = (e) => { if ('data-jk-panel' in e.at && (!m[1] || e.at['data-jk-panel'] === m[1])) w.push(e); e.dzieci.forEach(idz); }; idz(body); return w; };
   const dok = { documentElement: html, body, createElement: element, querySelectorAll: szukaj };
-  const okno = {}; let obserwator = null;
+  const okno = {}, wyslane = [], rodzic = { postMessage: (d) => wyslane.push(d) }; let obserwator = null;
   const js = /<script id="jaskinia-panele-skrypt">([\s\S]*?)<\/script>/.exec(WSTAWKA_PANELI)[1];
   const matchMedia = () => ({ matches: palec }); if (palec) okno.matchMedia = matchMedia;
   new Function('srodowisko', 'with (srodowisko) {' + js + '}')({
-    window: okno, document: dok, matchMedia, addEventListener: (t, f) => { (sluchacze[t] ||= []).push(f); }, setTimeout: (f) => czeka.push(f), requestAnimationFrame: (f) => klatki.push(f),
+    window: okno, parent: rodzic, document: dok, matchMedia, addEventListener: (t, f) => { (sluchacze[t] ||= []).push(f); }, removeEventListener: (t, f) => { sluchacze[t] = (sluchacze[t] || []).filter((x) => x !== f); }, setTimeout: (f) => czeka.push(f), requestAnimationFrame: (f) => klatki.push(f),
     MutationObserver: function (f) { obserwator = f; this.observe = () => {}; }, getComputedStyle: (e) => (e.css ? e.css(e) : { paddingBottom: '0px', display: 'block', position: 'static' }), dispatchEvent: (z) => zdarzenia.push(z),
     CustomEvent: class { constructor(type, o) { this.type = type; this.detail = o.detail; } }, Event: class { constructor(type) { this.type = type; } }, get innerWidth() { return wymiar.w; }, get innerHeight() { return wymiar.h; } });
   const klatka = () => { obserwator(); for (const f of klatki.splice(0)) f(); };
@@ -118,7 +118,8 @@ function stronaDlaPaneli(szer = 1000, wys = 700, { palec = false } = {}) {
   const panel = (strona, at = {}) => { const p = element('aside'); p.at = { 'data-jk-panel': strona, ...at }; return body.appendChild(p); };
   const ramy = () => body.dzieci.filter((d) => d.tagName === 'JK-RAMA');
   const rozmiar = (w, h) => { wymiar.w = w; wymiar.h = h; for (const f of sluchacze.resize) f(); };
-  return { html, body, zapisy, zdarzenia, klatka, klawisz, panel, ramy, element, sluchacze, rozmiar };
+  const powiedz = (d, source = rodzic) => { for (const f of sluchacze.message) f({ data: d, source }); };
+  return { html, body, zapisy, zdarzenia, klatka, klawisz, panel, ramy, element, sluchacze, rozmiar, wyslane, powiedz };
 }
 
 test('KG7. panele idą tylko do kodu, który o nich mówi; reszta dostaje bajt w bajt to, co dotąd; skrypt bez elementów niczego nie rusza', () => {
@@ -129,9 +130,11 @@ test('KG7. panele idą tylko do kodu, który o nich mówi; reszta dostaje bajt w
     assert.equal(ile(zKlockami(zKlockami(nowe)), 'id="jaskinia-panele"'), 1);
   }
   assert.match(WSTAWKA_PANELI, /^<style id="jaskinia-panele">:where\(/);
-  assert.doesNotMatch(WSTAWKA_PANELI, /fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|Function\(|importScripts|document\.cookie|postMessage|url\(|https?:/, 'panele nie pytają sieci, nie piszą w pamięci przeglądarki i nie mówią do twarzy');
-  // 16 XII: 10,7 kB urosło do 12,2 kB, bo boki schodzą na dół na telefonie, a uchwyty są na palec; więcej niż 12,5 kB to już osobna rozmowa
-  assert.ok(WSTAWKA_PANELI.length < 12500, 'panele mają zostać małe: ' + WSTAWKA_PANELI.length);
+  assert.doesNotMatch(WSTAWKA_PANELI, /fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|Function\(|importScripts|document\.cookie|url\(|https?:/, 'panele nie pytają sieci i nie piszą w pamięci przeglądarki');
+  assert.equal(ile(WSTAWKA_PANELI, 'postMessage'), 1, 'do twarzy mówią jedno: jak ręka ustawiła panele (24 XII)');
+  // 16 XII: 10,7 kB urosło do 12,2 kB, bo boki schodzą na dół na telefonie, a uchwyty są na palec. 24 XII: 15 kB, bo panel daje się przenieść ręką na drugą
+  // stronę i na dół, a okno Jaskini pamięta, gdzie stanął. Dostaje to tylko narzędzie, które ma panele; więcej niż 15,2 kB to już osobna rozmowa
+  assert.ok(WSTAWKA_PANELI.length < 15200, 'panele mają zostać małe: ' + WSTAWKA_PANELI.length);
   const s = stronaDlaPaneli();
   s.body.appendChild(s.element('aside'));
   for (let i = 0; i < 3; i++) s.klatka();
@@ -154,7 +157,7 @@ test('KG8. T przełącza lewy, N prawy; reszta narzędzia dostaje miejsce; klawi
 
   s.klawisz('n');
   assert.deepEqual([odstep()[1], prawy.at['data-jk-zwiniety'], prawy.at['data-jk-rozmiar']], ['18px', '', '300']);
-  assert.deepEqual(s.zdarzenia.filter((z) => z.type === 'jk:panel').map((z) => z.detail), [{ strona: 'prawy', nazwa: 'Panel', rozmiar: 300, zwiniety: true }]);
+  assert.deepEqual(s.zdarzenia.filter((z) => z.type === 'jk:panel').map((z) => z.detail), [{ strona: 'prawy', gdzie: 'prawy', nazwa: 'Panel', rozmiar: 300, zwiniety: true }]);
   s.klawisz('T');
   assert.deepEqual(odstep().slice(0, 2), ['18px', '18px'], 'CapsLock nie przeszkadza');
   s.klawisz('n'); s.klawisz('t');
@@ -205,7 +208,7 @@ test('KG10. telefon: boczny panel schodzi na dół, bierze tyle, ile ma treści,
   assert.equal(odstep()[2], '380px', 'długa treść przewija się w panelu, a pracy zostaje 55% wysokości');
   s.klawisz('n');
   assert.equal(odstep()[2], '30px', 'zwinięty panel to uchwyt na palec');
-  assert.deepEqual(s.zdarzenia.filter((z) => z.type === 'jk:panel').map((z) => z.detail), [{ strona: 'prawy', nazwa: 'Klocki', rozmiar: 300, zwiniety: true }], 'wiadomość mówi o stronie i szerokości z umowy, nie o wysokości na telefonie');
+  assert.deepEqual(s.zdarzenia.filter((z) => z.type === 'jk:panel').map((z) => z.detail), [{ strona: 'prawy', gdzie: 'prawy', nazwa: 'Klocki', rozmiar: 300, zwiniety: true }], 'wiadomość mówi o stronie i szerokości z umowy, nie o wysokości na telefonie');
   s.klawisz('n');
 
   s.rozmiar(1200, 800);
@@ -255,6 +258,33 @@ test('KG13. małe okno poziome (węższe niż 520 px): panel boczny czeka jako u
   assert.equal(s.html.style.paddingRight, '220px', 'otwarty ręką zostawia pracy 45% okna');
   s.klawisz('n');
   assert.equal(s.html.style.paddingRight, '18px', 'ponowne zwinięcie oddaje całe okno');
+});
+
+test('KG14. pasek panelu chwycony ręką stawia go po drugiej stronie albo na dole; sąsiad stoi, Esc odwołuje, T i N idą za panelem, a umowa narzędzia zostaje', () => {
+  const s = stronaDlaPaneli(1200, 800), lewy = s.panel('lewy', { 'data-jk-nazwa': 'Klatki', 'data-jk-rozmiar': '280' }), prawy = s.panel('prawy', { 'data-jk-nazwa': 'Eksport', 'data-jk-rozmiar': '240' }); lewy.tresc = 90; s.klatka();
+  const odstep = () => [s.html.style.paddingLeft, s.html.style.paddingRight, s.html.style.wez['--jk-dol']], cel = () => s.body.dzieci.filter((d) => d.tagName === 'JK-CEL'), pasek = () => s.ramy().find((r) => r.b.textContent === 'Klatki').h;
+  const nies = (x, y, koniec = 'onpointerup') => { const g = pasek(); g.onpointerdown({ button: 0, pointerId: 1, clientX: 100, clientY: 12, target: g }); g.onpointermove({ clientX: 103, clientY: 14 }); const przed = cel().length; g.onpointermove({ clientX: x, clientY: y }); s.klatka(); const w = cel()[0]?.style.cssText || ''; if (koniec) g[koniec]({}); return { przed, w }; };
+  assert.deepEqual(odstep(), ['280px', '240px', '0px']);
+  let n = nies(1100, 300); assert.equal(n.przed, 0, 'drgnięcie ręki niczego nie zaczyna'); assert.match(n.w, /right:240px;width:280px$/, 'miejsce, na którym stanie, widać przed puszczeniem: obok tego, który tam stoi');
+  assert.deepEqual([...odstep(), cel().length], ['', '520px', '0px', 0]); assert.deepEqual([prawy.style.wez.right, lewy.style.wez.right], ['0px', '240px'], 'ten, który tam stał, nie rusza się; przeniesiony staje bliżej pracy');
+  assert.deepEqual([lewy.at['data-jk-panel'], lewy.at['data-jk-strona'], lewy.at['data-jk-rozmiar']], ['lewy', 'prawy', '280']); assert.deepEqual(s.zdarzenia.filter((z) => z.type === 'jk:panel').map((z) => z.detail), [{ strona: 'lewy', gdzie: 'prawy', nazwa: 'Klatki', rozmiar: 280, zwiniety: false }]);
+  s.klawisz('t'); assert.deepEqual(odstep(), ['', '520px', '0px'], 'po lewej nic nie stoi, więc T nic nie robi'); s.klawisz('n'); assert.deepEqual(odstep(), ['', '36px', '0px'], 'N zwija oba po prawej'); s.klawisz('n');
+  n = nies(600, 780); assert.match(n.w, /left:0px;right:240px;bottom:0px;height:200px$/); assert.deepEqual(odstep(), ['', '240px', '118px'], 'na dole tak wysoki jak jego treść, szerokość z boku nietknięta'); assert.equal(lewy.at['data-jk-rozmiar'], '280');
+  nies(900, 300, null); s.klawisz('Escape', { preventDefault() {}, stopPropagation() {} }); s.klatka(); assert.deepEqual([...odstep(), cel().length, lewy.at['data-jk-strona']], ['', '240px', '118px', 0, 'dolny'], 'Esc: nic się nie stało');
+  nies(900, 300, 'onpointercancel'); assert.equal(lewy.at['data-jk-strona'], 'dolny');
+  nies(20, 300); assert.deepEqual([...odstep(), 'data-jk-strona' in lewy.at], ['280px', '240px', '0px', false], 'z powrotem na swojej stronie nie zostaje po tym ślad');
+  lewy.setAttribute('data-jk-strona', 'gdzieś'); s.klatka(); assert.deepEqual(odstep(), ['280px', '240px', '0px'], 'zły zapis nie rusza układu');
+  s.rozmiar(390, 844); const g = pasek(); g.onpointerdown({ button: 0, pointerId: 1, clientX: 100, clientY: 500, target: g }); g.onpointermove({ clientX: 300, clientY: 100 }); assert.equal(cel().length, 0, 'na telefonie boki i tak stoją na dole: pasek nic nie przenosi');
+});
+
+test('KG15. jak ręka ustawiła panele, idzie do okna Jaskini i wraca przy wczytaniu, także do panelu, który narzędzie zbuduje później; obca wiadomość nic nie zmienia', () => {
+  const a = stronaDlaPaneli(1200, 800); a.panel('lewy', { 'data-jk-nazwa': 'Klatki' }); a.panel('prawy', { 'data-jk-nazwa': 'Eksport' }); a.klatka(); assert.deepEqual(a.wyslane, [], 'samo otwarcie nic nie mówi');
+  const g = a.ramy().find((r) => r.b.textContent === 'Klatki').h; g.onpointerdown({ button: 0, pointerId: 1, clientX: 100, clientY: 12, target: g }); g.onpointermove({ clientX: 1100, clientY: 300 }); g.onpointerup({}); a.klawisz('n'); a.klatka();
+  const zapis = a.wyslane.at(-1); assert.deepEqual([zapis.jaskinia, zapis.type, zapis.panele], [1, 'panele', { Klatki: { z: true, s: 'prawy', r: 0, w: 0, b: 0 }, Eksport: { z: true, s: 0, r: 0, w: 0, b: 0 } }]);
+  const b = stronaDlaPaneli(1200, 800), klatki = b.panel('lewy', { 'data-jk-nazwa': 'Klatki' }); b.klatka(); b.powiedz({ jaskinia: 1, type: 'panele', panele: { Klatki: { s: 'dolny', b: 150, z: false }, Eksport: { r: 300, z: false }, Inny: { s: 'lewy' } } });
+  assert.deepEqual([klatki.at['data-jk-strona'], b.html.style.wez['--jk-dol']], ['dolny', '150px']); assert.deepEqual(b.wyslane, [], 'oddany stan nie jest gestem ręki');
+  const eksport = b.panel('prawy', { 'data-jk-nazwa': 'Eksport', 'data-jk-zwiniety': '' }); b.klatka(); assert.deepEqual([b.html.style.paddingRight, 'data-jk-zwiniety' in eksport.at], ['300px', false], 'panel zbudowany później też dostaje swoje');
+  b.powiedz({ jaskinia: 1, type: 'panele', panele: { Klatki: { s: 'prawy' } } }, {}); b.powiedz({ type: 'panele', panele: { Klatki: { s: 'prawy' } } }); b.powiedz(null); assert.equal(klatki.at['data-jk-strona'], 'dolny', 'słucha tylko okna, w którym stoi');
 });
 
 // Skrypt domu w sztucznej ramce: nasłuchy, rodzic, zegar i klatka pod ręką.
