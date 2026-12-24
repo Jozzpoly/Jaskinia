@@ -94,7 +94,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   };
   const pamiecImion = new Map();
   // krój imion dochodzi po wejściu: pomiar sprzed jego załadowania mierzył krój zastępczy (imię ucięte o literę)
-  const poKrojach = () => { pamiecMiar.clear(); pamiecImion.clear(); for (const k of karty.values()) { k.ostatnie = ''; k.linie = '#'; } popros(); };
+  const poKrojach = () => { pamiecMiar.clear(); pamiecImion.clear(); for (const e of dzEl.values()) delete e.dataset.mk; for (const k of karty.values()) { k.ostatnie = ''; k.linie = '#'; } popros(); };
   if (document.fonts) { document.fonts.ready.then(poKrojach).catch(() => {}); document.fonts.addEventListener?.('loadingdone', poKrojach); }
   function imieDla(r, szer, wys, karta, sImie, szerPion = szer, wysPion = wys, utnij = false) {
     // kubełki po 4 px pola; rozmiar pisma idzie potem ciągle za polem (mnożnik), więc nic nie skacze
@@ -629,7 +629,12 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         const tekst = D.drobne ? `${D.nazwa || t_('drobne')}|${D.czlonkowie.length}${lupaDrobnych === D.klucz ? ' ↩' : ''}` : `${D.nazwa}|${D.czlonkowie.length}`;
         if (e.dataset.t !== tekst) { const [a0, b0] = tekst.split('|'); e.dataset.t = tekst; e.replaceChildren(h('span', { class: 'prz-dz-n', text: a0 }), h('span', { class: 'prz-dz-q', text: b0 })); e.title = D.drobne ? t_('Drobne: kliknij, żeby przybliżyć; drugie kliknięcie wraca') : t_('{0}: {1}', D.nazwa, P.ile ? P.ile(D.czlonkowie.length, 'świat', 'światy', 'światów') : D.czlonkowie.length); }
         e.style.transform = `translate(${q.x}px, ${q.y}px)`; e.style.width = q.w + 'px'; e.style.height = q.h + 'px';
-        e.style.fontSize = Math.max(9, Math.min(16, q.h * 0.62)) + 'px';
+        // nazwa rodziny cała: najpierw węższa, potem bez liczby światów, potem mniejsza, i dopiero potem urwana (24 XII: „Gry ze…”, „Pierws…” na telefonie)
+        const fs0 = Math.max(9, Math.min(16, q.h * 0.62)), nz = tekst.split('|')[0], ile = 9 + (tekst.length - nz.length - 1) * fs0 * 0.62, mk = `${Math.round(q.w)}|${fs0}|${tekst}|${krojImion}`;
+        if (e.dataset.mk !== mk) {
+          e.dataset.mk = mk; let u = null; for (const [bez, fs] of [[0, fs0], [1, fs0], [1, Math.max(9.5, fs0 * 0.8)]]) { const st = [100, 87.5, 75, 62.5].find(s => mierz(nz, s) * fs / 100 <= q.w - 9 - (bez ? 0 : ile)); if (st) { u = [bez, fs, st]; break; } }
+          const [bez, fs, st] = u || [1, Math.max(9.5, fs0 * 0.8), 62.5]; e.classList.toggle('ciasna', !!bez); e.style.fontSize = fs + 'px'; e.firstChild.style.fontStretch = st === 100 ? '' : st + '%';
+        }
         e.style.opacity = String(tnij((t - 0.5) * 2, 0, 1));
         e.style.pointerEvents = t >= 0.5 ? '' : 'none';
       }
