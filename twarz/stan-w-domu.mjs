@@ -34,9 +34,12 @@ export const bajtow = (x) => { const s = typeof x === 'string' ? x : JSON.string
 // Treść do porównań: bez rev/par, które persistNow nadaje przy każdym zapisie, także gdy nic się nie zmieniło, i bez
 // cur/sel (otwarta zakładka i zaznaczony projekt są każdej karty własne: scalanie zostawia je karcie, więc samo przełączenie
 // zakładki nie jest powodem do zapisu w domu, a dwa urządzenia nie przerzucają się nimi przy każdym otwarciu).
+// Kolejność pól też nie jest treścią: komputer i telefon zbierają te same mapy w różnej kolejności, i dopóki się liczyła, każde
+// otwarcie na jednym nadpisywało w domu zapis drugiego (24 XII: 19 zapisów na 20 otwarć, w których nikt niczego nie ruszył).
+const uloz = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]])) : o);
 export function tresc(stan, kopie) {
-  const s = stan && typeof stan === 'object' ? { ...stan } : stan;
-  if (s && typeof s === 'object') { delete s.rev; delete s.par; delete s.cur; delete s.sel; }
+  const s = uloz(stan);
+  if (s && typeof s === 'object') { delete s.rev; delete s.par; delete s.cur; delete s.sel; for (const k of ['notes', 'views', 'czytane']) if (k in s) s[k] = uloz(s[k]); }
   return JSON.stringify({ s, k: kopie ?? null });
 }
 export function losowyOp() {

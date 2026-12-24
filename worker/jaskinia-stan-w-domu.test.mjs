@@ -232,3 +232,14 @@ test('SD10. co wychodzi do domu, jest zapamiętane, zanim dom odpowie: odśwież
   await m.start(); st.lokalny = stan('B', { rev: 'r-drugi' }); m.brudne(); const w = m.schowaj(); await new Promise((r) => setImmediate(r));
   assert.deepEqual(slad, ['zapamiętane r-drugi', 'idzie r-drugi'], 'najpierw pamięć, potem droga, a odpowiedzi jeszcze nie ma'); pusc(); await w; assert.equal(slad.at(-1), 'dom potwierdził');
 });
+
+test('SD11. kolejność pól nie jest zmianą: dwa urządzenia otwierane na zmianę nie nadpisują sobie nawzajem zapisu w domu', async () => {
+  const komputer = { rev: 'k', v: 2, spaces: [{ id: 'u' }], notes: { a: { text: '1' }, b: { text: '2' } }, saved: [], trash: [], views: { x: { z: 1 }, y: { z: 2 } } };
+  const telefon = { v: 2, spaces: [{ id: 'u' }], views: { y: { z: 2 }, x: { z: 1 } }, notes: { b: { text: '2' }, a: { text: '1' } }, trash: [], saved: [], rev: 't' };
+  assert.equal(tresc(komputer, []), tresc(telefon, []));
+  assert.notEqual(tresc(komputer, []), tresc({ ...telefon, notes: { b: { text: '2' }, a: { text: 'inna' } } }, []), 'słowo w notatce dalej jest zmianą');
+  assert.notEqual(tresc(komputer, []), tresc({ ...telefon, spaces: [{ id: 'u' }, { id: 'nowa' }] }, []), 'nowa zakładka też'); assert.equal(tresc(null, null), JSON.stringify({ s: null, k: null }));
+  const z = zegar(), d = dom(); d.rzecz = { id: 'R11', wersja: 7, cechy: { czyje: 'jozz', stan: komputer, kopie: [] } };
+  const { m } = strona(z, d, telefon, { przyjmij: () => {} }); // to samo, tylko ułożone po swojemu: strona zostaje przy swoim
+  await m.start(); await z.idz(OPOZNIENIE_MS * 2); assert.equal(d.zapisy.length, 0, 'samo otwarcie niczego nie zapisuje');
+});
