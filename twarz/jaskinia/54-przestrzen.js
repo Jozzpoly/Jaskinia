@@ -222,8 +222,8 @@ function renderPrzestrzen(box, c) {
       // R16 (Opus czatu, 16 XII; Fable oddała to 15 XII 22:14): kafel niesiony nad innym oknem mówi przy ręce, co zrobi
       // puszczenie, a puszczony tam robi to w tamtym oknie (50-shell.js: dropOver, dropThing). Liczy się okno, które oko
       // widzi pod ręką: Przestrzeń nad innym oknem nie oddaje mu rzeczy, które ręka niesie w jej własnym środku.
-      nadOknem: (name, x, y) => (name && c.overOther(x, y) ? c.dropOver(name, x, y) : c.dropOver(null)),
-      upusc: (name, x, y) => !!name && c.overOther(x, y) && c.drop(name, x, y) === true,
+      nadOknem: (name, x, y) => (name && (c.overOther(x, y) || rekaNadZakladkaJest(x, y)) ? c.dropOver(name, x, y) : c.dropOver(null)),
+      upusc: (name, x, y) => !!name && (c.overOther(x, y) || rekaNadZakladkaJest(x, y)) && c.drop(name, x, y) === true,
       // słowo prosto z serca (zlecenie W): „Zostaw słowo przy …” z menu rzeczy, rodziny i pustego miejsca; okno pisania jest to samo co pod Ctrl+. (55-feedback.js)
       slowoMozna: ids => (!mod.slowo ? t('Słowo z serca się nie wczytało.') : ids.length ? slowoPowod(mod, ids) : null),
       // at: punkt na ekranie (prawy klik albo kursor), przy którym staje okno pisania
