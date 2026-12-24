@@ -13,12 +13,12 @@ const czyjBok = id => { const f = L.floats.find(x => x.id === id); return f && f
 /* the faces a panel of this window can have; a window with nothing to show there has no panel */
 function bokTwarze(id) {
   const w = L.wins[id], e = LIVE.get(id); if (!w || phone) return [];
-  const narz = n => (guests.list || []).find(g => g.okno && g.okno.nazwa === n && TYPES[OKNO_PREF + g.id]), l = [], pr = narz('Pod ręką'), kr = narz('Kroki'), repo = w.type === 'gra' ? [w.pin, w.st && w.st.repo, store.sel].find(n => n && R[n]) : null;
+  const narz = n => (guests.list || []).find(g => g.okno && g.okno.nazwa === n && TYPES[OKNO_PREF + g.id]), l = [], pr = narz('Pod ręką'), kr = narz('Kroki'), repo = w.type === 'gra' || BEZ_N.has(w.type) && w.type !== 'karta' && w.type !== 'wybor' || w.type.startsWith(OKNO_PREF) ? [w.pin, w.st && w.st.repo, store.sel].find(n => n && R[n]) : null;
   const praca = !!(e && e.zywa);
   if (praca && pr) l.push({ typ: OKNO_PREF + pr.id, nazwa: t('Suwaki'), glif: TYPES[OKNO_PREF + pr.id].glyph, opis: t('Części tego, co tu stoi: wartości, które możesz ciągnąć') });
   if (praca && kr) l.push({ typ: OKNO_PREF + kr.id, nazwa: t('Kroki'), glif: TYPES[OKNO_PREF + kr.id].glyph, opis: t('Każdy krok tej pracy, z powrotem do dowolnego') });
   if (e && e.sigs.size) l.push({ typ: 'sygnaly', nazwa: t('Sygnały'), glif: 't_sygnaly', opis: t('Liczby z tego, co tu działa, na żywo'), st: { src: id } });
-  if (repo) l.push({ typ: 'karta', nazwa: t('Projekt'), glif: 't_karta', opis: t('Karta projektu, z którego jest ta gra'), pin: repo });
+  if (repo) l.push({ typ: 'karta', nazwa: t('Projekt'), glif: 't_karta', opis: w.type === 'gra' ? t('Karta projektu, z którego jest ta gra') : t('Karta zaznaczonego projektu'), pin: repo });
   return l;
 }
 const bokTu = id => bokTwarze(id).length > 0;

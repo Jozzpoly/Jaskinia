@@ -967,14 +967,14 @@ function playStrip() {
       const own = senseOf('repo:' + r.name), fixed = own?.status === 'fix' && !!own.text;
       // in the Jaskinia the tile is a thing the hand carries onto a window (the game's window plays it there; R16, his 21 Oct:
       // „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”); its links are not dragged as links
-      const kadr = kadrGry(r);
-      return ruchKadru(h('article', { class: 'play-tile', 'data-repo': r.name, title: (r.projekt ? 'ostatnia ' : 'ostatni ') + ruchOstatni(r), style: { '--tile-heat': `var(${heatVar(lvl)})` } },
+      const kadr = kadrGry(r), milczy = !!r.zagraj && r.zagraj.ok === false; // Jozz, 24 Dec: „nie musisz dawać ikonki że da się zagrać, klikasz gdziekolwiek (…) a gry które nie da się zagrać dajemy ikonke”
+      return ruchKadru(h('article', { class: 'play-tile' + (kadr ? '' : ' bez-kadru') + (milczy ? ' milczy' : ''), 'data-repo': r.name, title: (r.projekt ? 'ostatnia ' : 'ostatni ') + ruchOstatni(r), style: { '--tile-heat': `var(${heatVar(lvl)})` } },
         playA(r, { class: 'pt-sig', tabindex: -1, 'aria-hidden': 'true', draggable: 'false' }, kadr || sigil(r, 48)),
         h('div', { class: 'pt-meta' },
-          h('a', { class: 'pt-name', href: routeFor(r.name), text: r.short, draggable: 'false' }),
+          h('span', { class: 'pt-name' }, kadr ? sigil(r, 22) : null, h('span', { text: r.short })),
           h('span', { class: 'pt-sense' + (fixed ? '' : ' hyp'), title: fixed ? 'Twoje zdanie o tym świecie' : 'Zdanie zaproponował Claude. Ty decydujesz.', text: workLine(r) }),
           newestVersion(r)),
-        playA(r, { class: 'pt-play', 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, playIcon(), 'Zagraj')), kadr);
+        playA(r, { class: 'pt-play', 'aria-label': `Zagraj: ${r.short}`, draggable: 'false', ...(milczy ? { title: 'Strona tej gry teraz nie odpowiada' } : {}) }, playIcon(), 'Zagraj')), kadr);
     })));
 }
 /* what a work is, in one line: its sense without its own name in front (the tile already shows the name) */

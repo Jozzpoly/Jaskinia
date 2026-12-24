@@ -241,6 +241,19 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 /* the card inside answers to the panel's width, as it does in a narrow Karta window (container „win”, like .wz) */
 .win > .wpn > .wpn-in { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; container: win / inline-size; }
 .wtools .b-pn.on { color: var(--hand); }
+/* T: the shelf, a left panel every window has (50c-polka.js). Closed, nothing shows. */
+.win > .wpt { position: absolute; top: var(--head-h); left: 0; bottom: 0; width: var(--pn-l, 260px); display: flex; flex-direction: column; background: var(--ground-2); border-right: 1px solid var(--rule); z-index: 3; }
+.win[data-pn-t="r"] > .wpt { left: auto; right: 0; width: var(--pn-r, 260px); border-right: 0; border-left: 1px solid var(--rule); }
+.win:not(.ma-pt) > .wpt { display: none; }
+.win.ma-pt > .wbody { margin-left: var(--pn-l, 260px); } .win.ma-pt[data-pn-t="r"] > .wbody { margin-left: 0; margin-right: var(--pn-r, 260px); }
+.wpt > .pk-s { margin: 10px 10px 0; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--ground); color: var(--ink); font: inherit; font-size: 13px; }
+.wpt > .pk-p { margin: 6px 12px 2px; font-size: 11.5px; line-height: 1.35; color: var(--ink-3); }
+.wpt > .pk-l { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 6px 12px; }
+.wpt h4 { margin: 12px 6px 4px; font-size: 11px; font-weight: 650; color: var(--ink-3); }
+.pk-r { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; padding: 6px; border: 0; border-radius: 8px; background: none; color: var(--ink); text-align: left; font: inherit; cursor: grab; touch-action: none; }
+.pk-r:hover, .pk-r:focus-visible { background: var(--plate-3); } .pk-r:active { cursor: grabbing; }
+.pk-r > span { min-width: 0; display: grid; } .pk-r b { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-r i { font-style: normal; font-size: 11.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* the border of a chat under a window says it stretches by the cursor, like the borders between windows; the grip bar
    shows only under the hand (8 Dec: „najezdzam na bok sciany, wtedy zmienia mi się wygląd kursora i wiem ze mogę przesuwać”) */
 @media (pointer: fine) { .jk .wczat-u::after { opacity: 0; transition: opacity .12s; } .jk .wczat-u:hover::after, .jk .wczat-u:active::after { opacity: 1; } }
@@ -770,27 +783,33 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .feed-sum { justify-content: flex-start; }
 .jk .play-sec { padding-block: 12px 16px; }
 .jk .play-sec .sec-h { display: none; }
-/* the games as a list of films (24 Dec): the picture on the left with „Zagraj” on it, the name and the whole sentence beside; in a wide window a wall of pictures.
-   A game without a picture keeps its sign in the same frame, so the list keeps its edges. */
-.jk .plays { margin-top: 0; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
-.jk .play-tile { grid-template: auto 1fr / minmax(132px, 41%) minmax(0, 1fr); gap: 0 12px; align-items: start; padding: 8px 10px 8px 8px; }
-.jk .play-tile::before { display: none; }
-.jk .play-tile .pt-sig { grid-area: 1 / 1; position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: 7px; overflow: hidden; background: var(--plate-3); box-shadow: inset 0 -3px 0 var(--tile-heat); }
-.jk .play-tile .pt-sig .kadr-gry { position: absolute; inset: 0; }
-.jk .play-tile .pt-play { grid-area: 1 / 1; align-self: end; justify-self: start; position: relative; z-index: 1; margin: 6px; padding: 4px 10px 4px 7px; border-color: transparent; background: rgb(14 17 28 / .78); color: #f1f3f9; }
-@container win (max-width: 639.98px) { /* on a small picture the sign alone; the word unfolds under the hand (it stays in the page for a reader) */
-  .jk .play-tile .pt-play { gap: 0; padding: 6px; font-size: 0; transition: background .15s, color .15s, font-size .15s, gap .15s, padding .15s; }
-  .jk .play-tile .pt-play:hover, .jk .play-tile .pt-play:focus-visible, .jk .play-tile .pt-sig:hover ~ .pt-play { gap: 6px; padding: 5px 10px 5px 7px; font-size: 12.5px; }
+/* the games: the whole tile is the game, a click anywhere plays it (Jozz, 24 Dec 16:26, about this window squeezed beside a game: „często tak bym uzywał, przecież jest tutaj
+   dosyć miejsca na obrazek, na nazwę, na logo”). It fits the shape he gives the window: a column shows pictures with the name on them, a wider one the picture with the
+   sentence beside, a wide one a wall. No sign says that a game can be played; only one that opens elsewhere, or does not answer, has a sign. */
+.jk .plays { margin-top: 0; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+.jk .play-tile { display: block; padding: 0; } .jk .play-tile::before { display: none; }
+.jk .play-tile .pt-sig { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; background: var(--plate-3); box-shadow: inset 0 -3px 0 var(--tile-heat); }
+.jk .play-tile .pt-sig .kadr-gry { position: absolute; inset: 0; } .jk .play-tile .pt-sig .sig { width: 44%; height: auto; max-height: 66%; }
+.jk .play-tile .pt-play { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: inherit; background: none; box-shadow: none; font-size: 0; }
+.jk .play-tile .pt-play svg { display: none; } .jk .play-tile .pt-play:focus-visible { outline: 2px solid var(--hand); outline-offset: -2px; }
+.jk .play-tile:hover { transform: none; border-color: var(--hand); }
+.jk .play-tile .pt-sig.gra-karta::after { content: none; }
+.jk .play-tile .pt-play.gra-karta::after, .jk .play-tile.milczy .pt-play::after { position: absolute; top: 7px; right: 7px; min-width: 20px; height: 20px; display: grid; place-items: center; margin: 0; border-radius: 6px; background: rgb(14 17 28 / .8); color: #f1f3f9; font-size: 13px; font-weight: 700; line-height: 1; }
+.jk .play-tile.milczy .pt-play::after { content: '✕'; } .jk .play-tile.milczy .pt-sig { filter: grayscale(1) brightness(.7); }
+.jk .play-tile .pt-name { display: flex; align-items: center; gap: 7px; } .jk .play-tile .pt-name .sig { flex: none; width: 22px; height: 22px; } .jk .play-tile .pt-name > span { min-width: 0; }
+.jk .play-tile .pt-meta { position: absolute; inset: auto 0 0; padding: 24px 9px 9px; background: linear-gradient(transparent, rgb(14 17 28 / .6) 40%, rgb(14 17 28 / .92)); }
+.jk .play-tile .pt-meta .pt-name { color: #f1f3f9; font-size: 14px; } .jk .play-tile :is(.pt-sense, .pt-ver) { display: none; }
+@container win (min-width: 340px) { /* room for the sentence: the picture on the left, the words beside it */
+  .jk .plays { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+  .jk .play-tile { display: grid; grid-template: auto / minmax(132px, 41%) minmax(0, 1fr); gap: 0 12px; align-items: start; padding: 8px 10px 8px 8px; }
+  .jk .play-tile .pt-sig { border-radius: 7px; }
+  .jk .play-tile .pt-meta { position: static; padding: 1px 0 0; gap: 4px; background: none; } .jk .play-tile .pt-meta .pt-name { color: var(--ink); font-size: 15.5px; }
+  .jk .play-tile .pt-sense { display: -webkit-box; -webkit-line-clamp: 14; } .jk .play-tile .pt-ver { display: inline-flex; position: relative; z-index: 2; }
 }
-.jk .play-tile .pt-play:hover, .jk .play-tile .pt-play:focus-visible, .jk .play-tile .pt-sig:hover ~ .pt-play { background: linear-gradient(180deg, var(--h4), var(--h3)); color: var(--heat-text-hot); }
-.jk .play-tile .pt-play svg { width: 16px; height: 16px; }
-.jk .play-tile .pt-meta { grid-area: 1 / 2 / span 2; gap: 3px; padding-top: 1px; } .jk .play-tile .pt-sense { -webkit-line-clamp: 14; }
-@container win (min-width: 640px) {
+@container win (min-width: 640px) { /* a wall of pictures, the words under each */
   .jk .plays { gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
   .jk .play-tile { grid-template: auto auto / minmax(0, 1fr); align-content: start; padding: 0 0 12px; }
-  .jk .play-tile .pt-sig { border-radius: 0; } .jk .play-tile .pt-sig .sig { width: 84px; height: 84px; }
-  .jk .play-tile .pt-play { margin: 10px; padding: 6px 13px 6px 10px; }
-  .jk .play-tile .pt-meta { grid-area: 2 / 1; padding: 11px 14px 0; }
+  .jk .play-tile .pt-sig { border-radius: 0; } .jk .play-tile .pt-meta { padding: 11px 14px 0; }
 }
 .jk .pt-name { overflow-wrap: break-word; word-break: normal; hyphens: manual; }
 .jk .pt-when, .jk .pt-sense { overflow-wrap: break-word; }

@@ -5104,14 +5104,14 @@ function playStrip() {
       const own = senseOf('repo:' + r.name), fixed = own?.status === 'fix' && !!own.text;
       // in the Jaskinia the tile is a thing the hand carries onto a window (the game's window plays it there; R16, his 21 Oct:
       // „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”); its links are not dragged as links
-      const kadr = kadrGry(r);
-      return ruchKadru(h('article', { class: 'play-tile', 'data-repo': r.name, title: (r.projekt ? 'ostatnia ' : 'ostatni ') + ruchOstatni(r), style: { '--tile-heat': `var(${heatVar(lvl)})` } },
+      const kadr = kadrGry(r), milczy = !!r.zagraj && r.zagraj.ok === false; // Jozz, 24 Dec: „nie musisz dawać ikonki że da się zagrać, klikasz gdziekolwiek (…) a gry które nie da się zagrać dajemy ikonke”
+      return ruchKadru(h('article', { class: 'play-tile' + (kadr ? '' : ' bez-kadru') + (milczy ? ' milczy' : ''), 'data-repo': r.name, title: (r.projekt ? 'ostatnia ' : 'ostatni ') + ruchOstatni(r), style: { '--tile-heat': `var(${heatVar(lvl)})` } },
         playA(r, { class: 'pt-sig', tabindex: -1, 'aria-hidden': 'true', draggable: 'false' }, kadr || sigil(r, 48)),
         h('div', { class: 'pt-meta' },
-          h('a', { class: 'pt-name', href: routeFor(r.name), text: r.short, draggable: 'false' }),
+          h('span', { class: 'pt-name' }, kadr ? sigil(r, 22) : null, h('span', { text: r.short })),
           h('span', { class: 'pt-sense' + (fixed ? '' : ' hyp'), title: fixed ? 'Twoje zdanie o tym świecie' : 'Zdanie zaproponował Claude. Ty decydujesz.', text: workLine(r) }),
           newestVersion(r)),
-        playA(r, { class: 'pt-play', 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, playIcon(), 'Zagraj')), kadr);
+        playA(r, { class: 'pt-play', 'aria-label': `Zagraj: ${r.short}`, draggable: 'false', ...(milczy ? { title: 'Strona tej gry teraz nie odpowiada' } : {}) }, playIcon(), 'Zagraj')), kadr);
     })));
 }
 /* what a work is, in one line: its sense without its own name in front (the tile already shows the name) */
@@ -8556,6 +8556,7 @@ const EN = {
   'prośba': 'request', 'widok': 'view', 'rodzina projektów': 'family of projects', 'rodzaj rzeczy': 'kind of thing', 'punkt zapisu': 'save point', 'pokrętło': 'dial', 'ustawienie': 'setting', 'relacja': 'relation',
   'zestaw ustawień': 'set of settings', 'chwila': 'moment', 'wiadomość': 'message', 'miara': 'measure', 'kanał': 'channel',
   'model 3D': '3D model', 'Weź do Materiałów': 'Take into Materials', 'Pobierz plik': 'Download the file', 'Przeciągnij: obrót · kółko: bliżej i dalej': 'Drag: turn · wheel: closer and further', 'Ten model potrzebuje jeszcze plików obok: {0}.': 'This model also needs files beside it: {0}.', 'Model nie przyszedł z domu ({0}).': 'The model did not come from the house ({0}).',
+  'Strona tej gry teraz nie odpowiada': 'The page of this game does not answer now', 'Półka': 'Shelf', 'Panel T: półka': 'Panel T: shelf', 'Szukaj na półce': 'Search the shelf', 'Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.': 'Take it and put it where you like. A click opens it over the rest.', 'Nic takiego tu nie ma.': 'Nothing like that here.', 'Światy i prace': 'Worlds and works', 'Schowaj półkę': 'Hide the shelf', 'Półka: co tu postawić': 'Shelf: what to put here', 'Karta zaznaczonego projektu': 'Card of the selected project',
   'Odłóż kanał': 'Put channel away', 'Odłożono kanał #{0}.': 'Put channel #{0} away.', 'kanał odłożony: {0}': 'channel put away: {0}',
   'Przywrócono kanał #{0}.': 'Restored channel #{0}.', 'Zmieniono kanał #{0}.': 'Updated channel #{0}.', 'Założono kanał #{0}.': 'Created channel #{0}.',
   'Cofnięto zmianę w #{0}.': 'Undid change in #{0}.', 'Cofnięto zmianę przypięć w #{0}.': 'Undid pin change in #{0}.',
@@ -12314,7 +12315,7 @@ function panelOkna(c, o) {
   const ustaw = (patch) => { Object.assign(zapis(), patch); naRoot(); c.save(); };
   const przelacz = () => ustaw({ zw: !zapis().zw });
   const naDruga = () => { if (o.nazwa) ustaw({ str: s === 'l' ? 'r' : 'l' }); };
-  if (o.nazwa) panel.prepend(pnPasek({ nazwa: o.nazwa, klaw, okno: () => root.closest('.win') || root, pole: o.pole || (() => root), panel, aktywny, strona: () => s, szer: () => zapis().w, zamknij: przelacz, przenies: n => { if (n !== s) ustaw({ str: n }); } }));
+  if (o.nazwa) panel.prepend(pnPasek({ nazwa: o.nazwa, klaw: klaw || o.znak, okno: () => root.closest('.win') || root, pole: o.pole || (() => root), panel, aktywny, strona: () => s, szer: () => zapis().w, zamknij: przelacz, przenies: n => { if (n !== s) ustaw({ str: n }); } }));
   let ciag = null;
   u.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !aktywny()) return;
@@ -12341,17 +12342,17 @@ function panelOkna(c, o) {
   };
   u.addEventListener('pointerup', koniec); u.addEventListener('pointercancel', koniec);
   u.addEventListener('dblclick', e => { e.preventDefault(); e.stopPropagation(); if (aktywny()) przelacz(); });
-  // klawisz: tylko w oknie z fokusem, nigdy przy pisaniu, ze skrótem ani gdy mysz trzyma gra
+  // klawisz: tylko w oknie pod ręką, nigdy przy pisaniu, ze skrótem ani gdy mysz trzyma gra
   const naKlawisz = e => {
     if (!klaw || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing || e.key.toLowerCase() !== klaw) return;
     const tg = e.target; if (/^(input|textarea|select)$/i.test(tg?.tagName || '') || tg?.isContentEditable || document.pointerLockElement) return;
-    if (!root.isConnected || !root.closest('.win.focused') || !aktywny()) return;
+    if (!root.isConnected || root.closest('.win')?.dataset.id !== oknoPodReka() || !aktywny()) return; // the window under the pointer, as in Blender (50c-polka.js)
     e.preventDefault(); przelacz();
   };
   document.addEventListener('keydown', naKlawisz);
   c.onDispose(() => document.removeEventListener('keydown', naKlawisz));
   naRoot();
-  return { przelacz, ustaw, stan: zapis, naDruga: o.nazwa ? naDruga : null, nazwa: o.nazwa || '', strona: () => s };
+  return { przelacz, ustaw, odswiez: naRoot, stan: zapis, naDruga: o.nazwa ? naDruga : null, nazwa: o.nazwa || '', strona: () => s };
 }
 /* the bar of a panel. Held and carried, the panel goes with the hand and the half of the window it would stand on lights up; let go
    there, it stands there. Let go where it was, or Esc: nothing happened. */
@@ -12966,11 +12967,11 @@ function makeWin(id) {
   stage.insertBefore(el, dropEl);
   const rt = { id, el, head, typeBtn, ctx, tools, back, zoomer, body, ro, zv, bFl, bMx, bPn, key: null, view: null, timer: 0, space: space.id, busy: false, pending: false, disposers: [], onSel: null };
   RT.set(id, rt);
-  panelNStart(id);
+  panelNStart(id); if (polkaOtwarta(id)) polkaStart(id);
   return rt;
 }
 function dispose(rt) { const ds = rt.disposers.splice(0); for (const f of ds) { try { f(); } catch (err) { console.error(err); } } rt.onSel = null; rt.onSt = null; }
-function dropWin(id) { const rt = RT.get(id); if (!rt) return; przerwijZoom(id); celReki.delete(id); dispose(rt); rt.ro.disconnect(); rt.pnDispose?.(); rt.el.remove(); rt.ring?.remove(); RT.delete(id); }
+function dropWin(id) { const rt = RT.get(id); if (!rt) return; przerwijZoom(id); celReki.delete(id); dispose(rt); rt.ro.disconnect(); rt.pnDispose?.(); rt.ptDispose?.(); rt.el.remove(); rt.ring?.remove(); RT.delete(id); }
 function wantKey(id) {
   const w = L.wins[id], T = typeOf(w), rt = RT.get(id);
   const repo = T.follows ? (w.pin || store.sel) : null;
@@ -13096,7 +13097,7 @@ function updateHead(id) {
   const rt = RT.get(id), w = L.wins[id];
   if (!rt || !w) return;
   if (rt.bPn) { const bok = !czyjBok(id) && bokTu(id); rt.bPn.hidden = !bok && !panelNTu(id); rt.bPn.classList.toggle('on', panelNOtwarty(id) || !!bokOkna(id)); rt.bPn.title = bok ? t('Panel przy oknie (N): suwaki, kroki, sygnały, karta projektu') : t('Panel z kartą projektu (N)'); }
-  panelNRysuj(id);
+  panelNRysuj(id); polkaStan(id);
   const T = typeOf(w);
   fill(rt.typeBtn, icon(T.glyph, 15), h('span', { class: 'tn', text: winTitle(id) }), icon('chev', 12, 'cv'));
   const swoja = w.title || (T.okno && T.nazwa(w)); rt.typeBtn.title = swoja ? t('{0} — pokazuje: {1}. Kliknij, żeby zmienić.', swoja, t(T.name)) : t('Zmień, co pokazuje to okno');
@@ -13691,8 +13692,10 @@ function winBeside(anchor, nid, side, share) {
    points at shows its properties without a second window. The border is pulled by the hand; a double click on it or N
    again closes it; width and state ride with the window (Fable's panelOkna, 48-panele.js). Closed, it leaves nothing on
    screen (8 Dec: „takich guwien jest cała masa”): N, the window menu or the header's tool open it. */
-const PANEL_N = new Set(['mapa', 'kataster', 'spis', 'sciana', 'puls']); // a game has the card in the panel at its window (50b-przy-oknie.js)
-const panelNTu = id => !phone && PANEL_N.has(L.wins[id]?.type);
+/* Every window has it, also one nobody has written yet; until 24 Dec it was a list of five, and in the other thirty „nacisniecie "n" (…) chuja daje”. Without it: the card
+   itself, an empty window, and what runs a page of its own, which has the card in the panel at its window (50b-przy-oknie.js). */
+const BEZ_N = new Set(['karta', 'wybor', 'gra', 'przyrzad']);
+const panelNTu = id => { const k = L.wins[id]?.type; return !phone && !!k && !BEZ_N.has(k) && !k.startsWith(OKNO_PREF) && !czyjBok(id); };
 function panelNStart(id) {
   const rt = RT.get(id);
   if (!rt || rt.pnBox || typeof panelOkna !== 'function') return;
@@ -14506,6 +14509,7 @@ function winMenu(id, anchor, at) {
     !phone ? { label: mx ? powrotNapis() : t('Na cały ekran'), icon: mx ? 'restore' : 'max', hint: mx ? 'Esc' : 'Ctrl+Spacja', act: () => toggleMax(id) }
       : { label: pelnyTel === id ? t('Wróć do układu') : t('Na cały ekran'), icon: pelnyTel === id ? 'restore' : 'max', act: () => toggleMax(id) },
     bokTu(id) ? { label: bokOkna(id) ? t('Schowaj panel przy oknie') : t('Panel przy oknie'), desc: bokTwarze(id).map(x => x.nazwa).join(' · '), icon: 'info', hint: 'N', act: () => { if (bokOkna(id)) bokZamknij(id); else bokPrzelacz(id); } } : null,
+    phone || czyjBok(id) ? null : { label: polkaOtwarta(id) ? t('Schowaj półkę') : t('Półka: co tu postawić'), icon: 't_wybor', hint: 'T', act: () => polkaPrzelacz(id) },
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
     RT.get(id)?.pnT ? { label: t(RT.get(id).pnT.stan().zw ? 'Pokaż panel: {0}' : 'Schowaj panel: {0}', RT.get(id).pnT.nazwa), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
     ...[RT.get(id)?.pnT, panelNOtwarty(id) ? RT.get(id)?.pn : null].filter(p => p && p.naDruga && !p.stan().zw).map(p => ({ label: t('{0}: na drugą stronę', p.nazwa), desc: t('albo chwyć pasek panelu i przenieś'), icon: p.strona() === 'l' ? 'arrowR' : 'arrowL', act: () => p.naDruga() })),
@@ -15513,12 +15517,12 @@ const czyjBok = id => { const f = L.floats.find(x => x.id === id); return f && f
 /* the faces a panel of this window can have; a window with nothing to show there has no panel */
 function bokTwarze(id) {
   const w = L.wins[id], e = LIVE.get(id); if (!w || phone) return [];
-  const narz = n => (guests.list || []).find(g => g.okno && g.okno.nazwa === n && TYPES[OKNO_PREF + g.id]), l = [], pr = narz('Pod ręką'), kr = narz('Kroki'), repo = w.type === 'gra' ? [w.pin, w.st && w.st.repo, store.sel].find(n => n && R[n]) : null;
+  const narz = n => (guests.list || []).find(g => g.okno && g.okno.nazwa === n && TYPES[OKNO_PREF + g.id]), l = [], pr = narz('Pod ręką'), kr = narz('Kroki'), repo = w.type === 'gra' || BEZ_N.has(w.type) && w.type !== 'karta' && w.type !== 'wybor' || w.type.startsWith(OKNO_PREF) ? [w.pin, w.st && w.st.repo, store.sel].find(n => n && R[n]) : null;
   const praca = !!(e && e.zywa);
   if (praca && pr) l.push({ typ: OKNO_PREF + pr.id, nazwa: t('Suwaki'), glif: TYPES[OKNO_PREF + pr.id].glyph, opis: t('Części tego, co tu stoi: wartości, które możesz ciągnąć') });
   if (praca && kr) l.push({ typ: OKNO_PREF + kr.id, nazwa: t('Kroki'), glif: TYPES[OKNO_PREF + kr.id].glyph, opis: t('Każdy krok tej pracy, z powrotem do dowolnego') });
   if (e && e.sigs.size) l.push({ typ: 'sygnaly', nazwa: t('Sygnały'), glif: 't_sygnaly', opis: t('Liczby z tego, co tu działa, na żywo'), st: { src: id } });
-  if (repo) l.push({ typ: 'karta', nazwa: t('Projekt'), glif: 't_karta', opis: t('Karta projektu, z którego jest ta gra'), pin: repo });
+  if (repo) l.push({ typ: 'karta', nazwa: t('Projekt'), glif: 't_karta', opis: w.type === 'gra' ? t('Karta projektu, z którego jest ta gra') : t('Karta zaznaczonego projektu'), pin: repo });
   return l;
 }
 const bokTu = id => bokTwarze(id).length > 0;
@@ -15621,6 +15625,68 @@ addEventListener('keydown', e => {
   if (!id || !L.wins[id] || !bokTu(id)) return;
   e.preventDefault(); e.stopImmediatePropagation(); if (bokOkna(id)) bokZamknij(id); else bokPrzelacz(id);
 }, true);
+
+/* ---------- N and T in every window (24 Dec 2026, Opus Code) ----------
+   Jozz, 24 Dec 16:09: „nacisniecie "n" i "t" nadal chuja daje”. Counted that hour with a hand in every window: N did something in 5 of the 35 kinds and T
+   in 4, because each window had to ask for it on a list. Now a window has both by being a window, also one nobody has written yet: N opens the card of the
+   project it looks at (panelNStart, 50-shell.js), T a shelf with everything that can stand in this space. A window with a panel of its own for the key keeps
+   that one: it hears the key first, and only a key nobody took comes here. As in Blender the key belongs to the window under the pointer, not to the one
+   that was clicked last (his 15 Dec 23:28: „w różnych oknach mogą być to ruzne panele”).
+   A thing on the shelf is taken in the hand and carried out: it comes off as a window and goes on with the pointer like any window, to where he lets it go
+   (his R16, 21 Oct: „prubowałem przerzucić przedmioty na scene, przeciagając je”). A click opens it over the others. */
+const oknoPodReka = () => { const nad = pointer.x >= 0 ? topWinAt(pointer.x, pointer.y) : null; return nad && L.wins[nad] ? nad : L.focus && L.wins[L.focus] ? L.focus : null; };
+const polkaOtwarta = id => { const z = L.wins[id]?.st?.panele?.t; return !!z && !z.zw; };
+/* everything that can stand in a space, one shape for all: a kind of window, a tool of the house, a world he or somebody made */
+function polkaRzeczy() {
+  const okno = T => ({ nazwa: t(T.name), opis: t(T.desc), glif: T.glyph, typ: T.key, st: () => ({}) });
+  const narz = g => ({ nazwa: g.tytul, opis: g.opis, glif: g.okno && TYPES[OKNO_PREF + g.id] ? TYPES[OKNO_PREF + g.id].glyph : 't_przyrzad', typ: typNarzedzia(g), st: () => { rememberLive(g.url, g.tytul, null, g); return narzedzieSt(g); } });
+  const praca = p => { const g = (guests.list || []).find(x => x.id === p.gosc); return g && { nazwa: p.nazwa, opis: [g.tytul, p.jego ? '' : p.od].filter(Boolean).join(' · '), glif: 't_praca', typ: typNarzedzia(g), st: () => { rememberLive(g.url, g.tytul, null, g); return { ...narzedzieSt(g), zywaDom: p.id }; } }; };
+  const ost = (Array.isArray(prefs.recent) ? prefs.recent : []).filter(k => TYPES[k] && TYPES[k].group).slice(0, 4), swiaty = praceLista().map(praca).filter(Boolean).slice(0, 8), n = (guests.list || []).filter(g => !g.okno && ['tworzenie', 'swiat'].includes(polkaNarzedzia(g)));
+  return [[t('Ostatnio'), ost.map(k => okno(TYPES[k]))], [t('Światy i prace'), swiaty], [t('Narzędzia'), n.map(narz)], ...GROUPS.map(([g, label]) => [t(label), Object.values(TYPES).filter(T => T.group === g).map(okno)])].filter(([, l]) => l.length);
+}
+function polkaPoloz(x, gdzie = null) {
+  const W = stage.clientWidth || 1600, Hh = stage.clientHeight || 900, w = clamp(620 / W, 0.28, 0.6), hh = clamp(460 / Hh, 0.36, 0.7), s = stageRect();
+  const id = openWinOfType(x.typ, { fresh: true, free: true, w, h: hh, st: x.st(), ...(gdzie ? { x: (gdzie.x - s.left) / W - w / 2, y: (gdzie.y - s.top - 14) / Hh } : {}) });
+  if (id && TYPES[x.typ] && TYPES[x.typ].group) rememberType(x.typ);
+  return id;
+}
+function polkaNies(e, x) {
+  if (e.button !== 0 || phone) return;
+  const x0 = e.clientX, y0 = e.clientY, koniec = () => { removeEventListener('pointermove', rusz, true); removeEventListener('pointerup', koniec, true); removeEventListener('pointercancel', koniec, true); };
+  const rusz = q => {
+    if (Math.hypot(q.clientX - x0, q.clientY - y0) < 8) return;
+    koniec(); swallowClick(); const id = polkaPoloz(x, { x: q.clientX, y: q.clientY }), rt = id && RT.get(id); if (!rt) return;
+    headDown({ button: 0, clientX: q.clientX, clientY: q.clientY, pointerId: q.pointerId, shiftKey: q.shiftKey, target: rt.head, currentTarget: rt.head, preventDefault() {}, stopPropagation() {} }, id);
+  };
+  addEventListener('pointermove', rusz, true); addEventListener('pointerup', koniec, true); addEventListener('pointercancel', koniec, true);
+}
+function polkaRysuj(rt) {
+  const q = rt.ptSzukaj.value.trim().toLowerCase(), bez = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l'), pasuje = x => !q || bez(x.nazwa + ' ' + x.opis).includes(bez(q)), byly = new Set();
+  const wiersz = x => h('button', { class: 'pk-r', type: 'button', title: x.opis || x.nazwa, onclick: () => polkaPoloz(x), onpointerdown: e => polkaNies(e, x) }, icon(x.glif, 16), h('span', null, h('b', { text: x.nazwa }), x.opis ? h('i', { text: x.opis }) : null));
+  const dzialy = polkaRzeczy().map(([nazwa, l]) => [nazwa, l.filter(x => pasuje(x) && !(q && (byly.has(x.typ + x.nazwa) || !byly.add(x.typ + x.nazwa))))]).filter(([, l]) => l.length);
+  fill(rt.ptLista, dzialy.length ? dzialy.map(([nazwa, l]) => h('section', null, h('h4', { text: nazwa }), l.map(wiersz))) : h('p', { class: 'jk-empty', text: t('Nic takiego tu nie ma.') }));
+}
+function polkaStart(id) {
+  const rt = RT.get(id); if (!rt || rt.ptBox) return rt && rt.pt;
+  const szukaj = h('input', { type: 'search', class: 'pk-s', placeholder: t('Napisz, czego szukasz…'), 'aria-label': t('Szukaj na półce'), oninput: () => polkaRysuj(rt), onkeydown: e => { if (e.key === 'Enter') rt.ptLista.querySelector('.pk-r')?.click(); else if (e.key === 'Escape') { e.stopPropagation(); szukaj.value = ''; szukaj.blur(); polkaRysuj(rt); } } });
+  rt.ptSzukaj = szukaj; rt.ptLista = h('div', { class: 'pk-l' }); const box = rt.ptBox = h('aside', { class: 'wpt', 'aria-label': t('Panel T: półka') }, szukaj, h('p', { class: 'pk-p', text: t('Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.') }), rt.ptLista); rt.el.append(box);
+  const zapis = () => { const w = L.wins[id]; if (!w) return { st: {} }; const pp = ((w.st ||= {}).panele ||= {}); if (!pp.t) pp.t = { w: 260, zw: true }; return w; };
+  const pokaz = rt.ptPokaz = () => { const on = !!L.wins[id] && polkaOtwarta(id), byla = rt.el.classList.contains('ma-pt'); rt.el.classList.toggle('ma-pt', on); if (on && !byla) polkaRysuj(rt); };
+  const c = { get win() { return zapis(); }, save: () => { persist(); pokaz(); }, onDispose: f => { rt.ptDispose = f; } };
+  rt.pt = panelOkna(c, { root: rt.el, panel: box, strona: 'l', klucz: 't', nazwa: t('Półka'), klawisz: null, znak: 't', min: 200, max: 460, dom: 260, pole: () => ({ getBoundingClientRect: () => { const r = rt.el.getBoundingClientRect(), g = rt.head.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, top: g.bottom, height: r.bottom - g.bottom }; } }) });
+  pokaz(); readGuests(); praceCzytaj().then(() => { if (RT.get(id) === rt && polkaOtwarta(id)) polkaRysuj(rt); }).catch(() => {});
+  return rt.pt;
+}
+/* the layout stepped back or came from another device: the shelf stands as the layout says */
+function polkaStan(id) { const rt = RT.get(id); if (!rt) return; if (rt.ptBox) { if (rt.el.classList.contains('ma-pt') !== polkaOtwarta(id)) { rt.pt.odswiez(); rt.ptPokaz(); } } else if (polkaOtwarta(id)) polkaStart(id); }
+function polkaPrzelacz(id) { if (phone || !L.wins[id]) return; polkaStart(id)?.przelacz(); }
+/* the key nobody took: a panel of the window's own has already heard it (48-panele.js) and so has the panel at a game (50b) */
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(); if ((k !== 'n' && k !== 't') || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing || phone || drag || openPop) return;
+  const tg = e.target; if (/^(input|textarea|select)$/i.test(tg?.tagName || '') || tg?.isContentEditable || document.pointerLockElement) return;
+  const id0 = oknoPodReka(), id = id0 && (czyjBok(id0) || id0); if (!id) return;
+  e.preventDefault(); if (k === 't') polkaPrzelacz(id); else panelNPrzelacz(id);
+});
 
 /* ---------- the middle button moves what a window shows ----------
    The owner, 8 Dec 05:14: the scroll bar steals space, and moving the view is what his middle mouse button is for (16 Nov
