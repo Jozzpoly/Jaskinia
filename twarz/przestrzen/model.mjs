@@ -660,7 +660,45 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     if (/^luzem:/.test(n.g) ? 'r' in n.w && n.g === 'luzem:' + n.w.r : !bezR.has(n.g)) return n;
     const w = wLuz(n.w); return mnoznik(n) === 1 ? w : { ...w, m: mnoznik(w) * mnoznik(n) };
   }
-  const bezLuznych = (d, rzeczy, grupuj) => { if (!d || grupuj !== 'rodzina') return d; const L = (rzeczy || []).filter((r) => r.luzem); if (!L.length) return d; const k = rozklej(d.korzen, new Set(L.map((r) => 'r:' + kluczRodziny(r)))); return k === d.korzen ? d : { ...d, korzen: k }; };
+  // Rozklejeni w miejscu zostawali jednak w tym samym ciasnym słupku: na jego Starcie „Jaskinia” miała 22 px szerokości i 575 wysokości (24 XII, 20:43, żywy adres).
+  // Blok = największe poddrzewo z samych luźnych. Gdy ktoś w nim jest paskiem, blok kroi się od nowa na pola możliwie bliskie kafla (wagi zostają, najlżejszy dostaje co najmniej
+  // połowę średniej), a za wąski poszerza się kosztem sąsiada obok. Kto nie jest paskiem, tego się nie rusza, więc to, co ułożyła ręka, stoi.
+  const POLE_MIN = 76, BLOK_MIN = 132; // px: węższy kafel nie mieści nawet krótkiego imienia; w bloku ma się zmieścić imię i data
+  const pasek = (r) => Math.min(r.w, r.h) < POLE_MIN && Math.max(r.w, r.h) > 3.2 * Math.min(r.w, r.h);
+  function kroj(el, w, h) { // el: [{n, u}] w kolejności z planszy; dzieli dłuższy bok, za każdym razem tam, gdzie wychodzą najbardziej kwadratowe pola
+    if (el.length === 1) return { n: el[0].n, zle: Math.max(w / h, h / w) }; const tot = el.reduce((a, e) => a + e.u, 0); let naj = null;
+    for (const d of w >= h * 1.15 ? ['x', 'y'] : h >= w * 1.15 ? ['y', 'x'] : ['x', 'y']) for (let i = 1; i < el.length; i++) {
+      const A = el.slice(0, i), B = el.slice(i), f = A.reduce((a, e) => a + e.u, 0) / tot, a = kroj(A, d === 'x' ? w * f : w, d === 'y' ? h * f : h), b = kroj(B, d === 'x' ? w * (1 - f) : w, d === 'y' ? h * (1 - f) : h), zle = Math.max(a.zle, b.zle);
+      if (!naj || zle < naj.zle - 1e-9) naj = { zle, d, f, a: a.n, b: b.n };
+    }
+    return { n: { d: naj.d, a: naj.a, b: naj.b, f: naj.f }, zle: naj.zle };
+  }
+  const zUdzialami = (n, W, wg) => { if ('r' in n || 'g' in n) return oWadze(n, W, wg); const { f, ...k } = n; return { ...k, a: zUdzialami(n.a, W * f, wg), b: zUdzialami(n.b, W * (1 - f), wg) }; };
+  function bezPaskow(korzen, kontekst, wg) {
+    const u = ukladCiekly({ ...kontekst, drzewo: { korzen } }), luzny = (n) => ('r' in n ? false : 'g' in n ? /^luzem:/.test(n.g) : luzny(n.a) && luzny(n.b)), zbierz = (n, out = []) => { if ('g' in n) out.push(n); else { zbierz(n.a, out); zbierz(n.b, out); } return out; };
+    const zReki = (n) => !('g' in n) && !('r' in n) && (!!n.reka || zReki(n.a) || zReki(n.b)), pole = (n) => { const R = liscie(n).map((id) => u.komorki.get(id)).filter(Boolean); return R.length ? obrys(R) : null; };
+    const idz = (n) => {
+      if (!n || 'r' in n || 'g' in n) return n;
+      const boki = [n.a, n.b].map((x) => { if (!('g' in x) && !luzny(x)) return idz(x); if (!luzny(x)) return x; const L = zbierz(x), P = pole(x), R = L.map((q) => u.komorki.get(liscie(q)[0])).filter(Boolean); if (!P || L.length > 7 || zReki(x) || !R.some(pasek)) return x;
+        // sam jeden pasek poszerza się niżej; blok kroi się w polu, które za chwilę dostanie
+        const w = n.d === 'x' ? Math.max(P.w, BLOK_MIN) : P.w, h = n.d === 'y' ? Math.max(P.h, POLE_MIN) : P.h, sr = L.reduce((a, q) => a + wg(q), 0) / L.length, el = L.map((q, i) => ({ n: q, u: Math.max(wg(q), sr / 2), i })).sort((a, b) => { const p = u.komorki.get(liscie(a.n)[0]), q = u.komorki.get(liscie(b.n)[0]); return Math.abs(p.y - q.y) > 8 ? p.y - q.y : p.x - q.x; });
+        return L.length > 1 ? oWadze(zUdzialami(kroj(el, w, h).n, wg(x), wg), wg(x), wg) : x; });
+      let k = boki[0] === n.a && boki[1] === n.b ? n : { ...n, a: boki[0], b: boki[1] };
+      const cale = n.reka ? null : pole(n); if (!cale) return k;
+      for (const [s, t2] of [['a', 'b'], ['b', 'a']]) { // za wąski blok obok kogoś, kto ma z czego oddać
+        const x = n[s], P = luzny(x) && pole(x), dl = n.d === 'x' ? cale.w : cale.h, ma = P && (n.d === 'x' ? P.w : P.h), chce = n.d === 'x' ? BLOK_MIN : POLE_MIN;
+        if (!P || !(ma < chce) || !zbierz(x).some((q) => { const r = u.komorki.get(liscie(q)[0]); return r && pasek(r); }) || dl < 4 * chce) continue;
+        const W = wg(k.a) + wg(k.b), f = chce / dl; k = { ...k, [s]: oWadze(k[s], f * W, wg), [t2]: oWadze(k[t2], (1 - f) * W, wg) }; break;
+      }
+      return k;
+    };
+    return idz(korzen);
+  }
+  const bezLuznych = (d, rzeczy, grupuj, kontekst = null) => {
+    if (!d || grupuj !== 'rodzina') return d; const L = (rzeczy || []).filter((r) => r.luzem); if (!L.length) return d; let k = rozklej(d.korzen, new Set(L.map((r) => 'r:' + kluczRodziny(r))));
+    if (kontekst && kontekst.okno && kontekst.okno.w >= 560 && kontekst.okno.h >= 360) k = bezPaskow(k, kontekst, wagiWezlow(new Map((rzeczy || []).map((r) => [r.id, r])), kontekst.miara, kontekst.wagi, kontekst.liczby));
+    return k === d.korzen ? d : { ...d, korzen: k };
+  };
   function drzewoDla(regula, kontekst = {}) {
     const R = regula || {};
     const opcje = opcjeReguly(R, kontekst);
@@ -670,6 +708,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     else if (R.z !== 'reka' && kontekst.staly && podpisMiejsc((kontekst.rzeczy || []).slice().sort(wgId), kontekst.staly) !== d.podpis) d = zbudujDrzewo({ ...opcje, poprzednie: d });
     const ids = (kontekst.rzeczy || []).map((r) => r.id).sort().join('\u0001');
     if (liscie(d.korzen).sort().join('\u0001') !== ids) d = dopasujDrzewo(d, opcje);
+    d = bezLuznych(d, kontekst.rzeczy, opcje.grupuj, opcje); // na końcu, gdy każdy już stoi: nikt luźny nie zostaje paskiem
     return { regula: d === dz[P] ? R : { ...R, drzewa: { ...dz, [P]: d } }, drzewo: d, postura: P };
   }
   function stanCiekly(regula, kontekst = {}) {
@@ -794,7 +833,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   // (wyrównana co do bitu na jednym liściu strony b), więc przodkowie i reszta okna stoją. Granica poprawki jednej rzeczy
   // 0,2–6: gdy blokuje, linia staje na granicy.
   function przesunCiecie(regula, sciezka, nowyUdzial, kontekst = {}) {
-    const { regula: R0, drzewo } = drzewoDla(regula, kontekst);
+    const { regula: R0, drzewo, postura: P0 } = drzewoDla(regula, kontekst);
     const n = drzewo && wezel(drzewo.korzen, sciezka);
     if (!n || !('d' in n) || !ok(nowyUdzial)) return R0;
     const miara = R0.miara || kontekst.miara || 'a28';
@@ -834,7 +873,8 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
         wagi[id] = p0;
       }
     }
-    return { ...R0, z: 'reka', wagi };
+    // linia pociągnięta ręką jest jego: kto przez nią jest wąski, zostaje wąski (bezPaskow go nie poprawia)
+    return { ...R0, z: 'reka', wagi, ...(n.reka ? {} : { drzewa: { ...R0.drzewa, [P0]: { ...drzewo, korzen: podmien(drzewo.korzen, n, { ...n, reka: 1 }) } } }) };
   }
   const f64 = new Float64Array(1), u64 = new BigInt64Array(f64.buffer);
   const nextUp = (x) => { f64[0] = x; u64[0] += 1n; return f64[0]; };
@@ -858,7 +898,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     const O = ukladSprzedChwytu.okno || {}, brzeg = (p, pas) => { const b = [['w', punkt.x - p.x], ['e', p.x + p.w - punkt.x], ['n', punkt.y - p.y], ['s', p.y + p.h - punkt.y]].sort((a, c) => a[1] - c[1])[0]; return b[1] >= 0 && b[1] < pas ? b[0] : null; };
     const D = (ukladSprzedChwytu.dzielnice || []).find((d) => zawiera(d.prostokat, punkt)), kto = cel ?? (D && D.czlonkowie.find((id) => id !== idNiesionej)) ?? null;
     if (O.w > 0 && ukladSprzedChwytu.komorki.size > 1) { const b = brzeg({ x: 0, y: 0, w: O.w, h: O.h }, 6), i = kto != null && kto !== idNiesionej ? kto : [...ukladSprzedChwytu.komorki.keys()].find((id) => id !== idNiesionej); if (b && i != null) return { cel: i, strefa: 'K:' + b }; }
-    if (D && D.klucz.startsWith('r:') && kto != null && D.czlonkowie.some((id) => id !== idNiesionej)) { const b = brzeg(D.prostokat, Math.min(13, D.prostokat.w * 0.12, D.prostokat.h * 0.12)); if (b && !(D.naglowek && zawiera(D.naglowek, punkt) && b === 'n' && punkt.y - D.prostokat.y > 6)) return { cel: kto === idNiesionej ? D.czlonkowie.find((id) => id !== idNiesionej) : kto, strefa: 'D:' + b }; }
+    if (D && D.klucz.startsWith('r:') && kto != null && D.czlonkowie.some((id) => id !== idNiesionej)) { const b = brzeg(D.prostokat, Math.min(26, D.prostokat.w * 0.16, D.prostokat.h * 0.16)); if (b && !(D.naglowek && zawiera(D.naglowek, punkt) && b === 'n' && punkt.y - D.prostokat.y > 6)) return { cel: kto === idNiesionej ? D.czlonkowie.find((id) => id !== idNiesionej) : kto, strefa: 'D:' + b }; }
     if (cel == null || cel === idNiesionej) return null;
     return { cel, strefa: strefaUpuszczenia(ukladSprzedChwytu.komorki.get(cel), punkt, regula) };
   }
@@ -897,13 +937,15 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   // Pole czyta się jako udział w całym drzewie, nie jako wagę węzła: gdy para ma nad sobą wagę miejsca, sama waga mówiła co innego niż pole i przerzut w parze zmieniał
   // obu wielkość (24 XII, wyszło na innym ziarnie losowania niż w próbie).
   const udzialW = (n, wezel0, wg, u = 1) => { if (!n) return null; if (n === wezel0) return u; if ('r' in n) return null; if ('g' in n) return udzialW(n.w, wezel0, wg, u); const a = wg(n.a), b = wg(n.b), s = a + b; return s > 0 ? udzialW(n.a, wezel0, wg, (u * a) / s) ?? udzialW(n.b, wezel0, wg, (u * b) / s) : null; };
-  const POLE_MIN = 76; // px: węższy kafel nie mieści nawet krótkiego imienia
-  const minUdzialu = (uklad, cel, strona) => { const r = uklad && uklad.komorki.get(cel); return r ? tnij(POLE_MIN / Math.max(1, 'ew'.includes(strona.slice(-1)) ? r.w : r.h), 1 / 3, 1 / 2) : 1 / 3; };
+  const minUdzialu = (uklad, cel, strona) => { // obok kafla dwaj dzielą jego pole; obok całej rodziny (D:) albo wszystkiego (K:) wystarczy tyle, żeby było co przeczytać
+    const g = strona[1] === ':' ? strona[0] : '', x = 'ew'.includes(strona.slice(-1)), D = uklad && g === 'D' && uklad.dzielnice.find((d) => d.czlonkowie.includes(cel)), r = !uklad ? null : g === 'K' ? uklad.okno : g === 'D' ? D && D.prostokat : uklad.komorki.get(cel), od = g ? 0.12 : 1 / 3;
+    return r ? tnij((g && x ? BLOK_MIN : POLE_MIN) / Math.max(1, x ? r.w : r.h), od, 1 / 2) : od;
+  };
   function wstawLisc(k, id, cel, strona, wg, uMin = 1 / 3) {
     const gdzie = strona[1] === ':' ? strona[0] : '', X = znajdzLisc(k, id), bezId = X ? wyjmij(k, X, wg) : k;
     if (gdzie) { // obok całej rodziny albo obok wszystkiego: osobna dzielnica bez tacy
       const C = bezId && (gdzie === 'K' ? bezId : dzielnicaZ(bezId, cel)); if (!C) return k;
-      const wC = wg(C), sam = { g: 'luzem:' + id, nag: false, w: { r: id } }, nX = wg({ r: id }), u = nX > 0 && wC > 0 ? tnij(nX / (nX + wC), 0.12, 0.5) : 0.25;
+      const wC = wg(C), sam = { g: 'luzem:' + id, nag: false, w: { r: id } }, nX = wg({ r: id }), u = nX > 0 && wC > 0 ? tnij(nX / (nX + wC), Math.max(0.12, Math.min(uMin, 0.5)), 0.5) : 0.25;
       return podmien(bezId, C, obok(oWadze(C, (1 - u) * wC, wg), oWadze(sam, u * wC, wg), strona[2]));
     }
     const C0 = znajdzLisc(k, cel), C = bezId && znajdzLisc(bezId, cel);

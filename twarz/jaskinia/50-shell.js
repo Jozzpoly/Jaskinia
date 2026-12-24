@@ -2016,7 +2016,7 @@ function closeMenus() { if (openPop) openPop.close(); }
    the house or from another tab (takeForeign) and a change made elsewhere (afterChange) closed every open box, so twice in a
    row the answer he was writing vanished under his hands. Only the background closers ask this; his own click still closes. */
 const piszeWOknie = () => { const a = document.activeElement; return !!(openPop && openPop.el && a && openPop.el.contains(a) && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' || a.isContentEditable)); };
-function closeMenusWTle() { if (!piszeWOknie()) closeMenus(); }
+function closeMenusWTle() { if (!piszeWOknie() && !(openPop && openPop.el.querySelector('[data-zostaje]'))) closeMenus(); } // a chooser he tries things in (Start's background) stays open through its own changes
 function openMenu(anchor, items, at, cls = '', opts = {}) {
   B.untip?.(); // one answer at a time: the hover note under the hand goes when a menu opens (a blind hand, 17 Dec: the map's note stayed under the menu)
   const el = h('div', { class: 'jk-menu ' + cls, role: 'menu' });
@@ -2035,6 +2035,7 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
     if (it.sep) { el.append(h('div', { class: 'mi-sep', role: 'separator' })); continue; }
     if (it.head) { el.append(h('div', { class: 'mi-head', text: it.head })); continue; }
     if (it.note) { el.append(h('p', { class: 'mi-note', text: it.note })); continue; }
+    if (it.wezel) { el.append(it.wezel); continue; } // a chooser of its own between the lines (the background of Start)
     const b = h('button', { title: cls === 'types' ? it.desc : null, class: 'mi' + (it.checked ? ' on' : '') + (it.danger ? ' danger' : '') + (it.sub ? ' has-sub' : ''), type: 'button', disabled: !!it.disabled,
       role: it.checked != null ? 'menuitemradio' : 'menuitem', 'aria-checked': it.checked != null ? String(!!it.checked) : null,
       onclick: () => { if (it.sub) { it.sub(b); return; } logEv(t('wybrane: {0}', it.log || it.label)); close(); it.act?.(); } },

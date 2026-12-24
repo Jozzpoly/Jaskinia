@@ -44,13 +44,18 @@ async function startMniejszy(plik) {
   const b = await createImageBitmap(plik).catch(() => null); if (!b) return null; const k = Math.min(1, 1800 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
   for (const q of [0.9, 0.75, 0.55]) { const o = await new Promise(ok => c.toBlob(ok, 'image/jpeg', q)); if (o && o.size <= OKNO_WGRYWA) return { u8: new Uint8Array(await o.arrayBuffer()), w: c.width, h: c.height }; } return null;
 }
-async function startPlik(plik, at) {
+async function startPlik(plik, at, tlem = false) {
   if (miejsceJa !== true) { jtoast(hasMiejsce() ? t('Obrazek na Starcie zostawia właściciel, bo leży w domu.') : t('Tu nie ma domu, w którym obrazek mógłby leżeć.')); return null; }
   const m = await startMniejszy(plik); if (!m) { jtoast(t('Tego obrazka nie umiem przeczytać: {0}.', plik.name)); return null; }
-  const nazwa = lstr(plik.name, 80) || t('obrazek'), tak = await new Promise(wynik => { askPop(oknoKotwica(at), { title: t('Obrazek na Start'), text: t('Położyć „{0}” ({1}) na Starcie? Zostanie w domu i zobaczy go każdy, kto wejdzie do Jaskini.', nazwa, oknoRozmiar(m.u8.length)), ok: t('Połóż'), okClass: '', cancel: t('Nie') }, () => wynik(true)); oknoPoZamknieciu(() => setTimeout(() => wynik(false), 0)); });
+  const nazwa = lstr(plik.name, 80) || t('obrazek'), tak = await new Promise(wynik => { askPop(oknoKotwica(at), { title: tlem ? t('Obrazek na tło') : t('Obrazek na Start'), text: tlem ? t('Zrobić z „{0}” ({1}) tło Startu? Zostanie w domu i zobaczy go każdy, kto wejdzie do Jaskini.', nazwa, oknoRozmiar(m.u8.length)) : t('Położyć „{0}” ({1}) na Starcie? Zostanie w domu i zobaczy go każdy, kto wejdzie do Jaskini.', nazwa, oknoRozmiar(m.u8.length)), ok: tlem ? t('Ustaw tło') : t('Połóż'), okClass: '', cancel: t('Nie') }, () => wynik(true)); oknoPoZamknieciu(() => setTimeout(() => wynik(false), 0)); });
   if (!tak) return null;
   try { const id = await plikDoDomu(m.u8, nazwa), k = Math.min(1, 320 / m.w, 260 / m.h); return { r: 'rzecz', k: 'plik', id, n: nazwa.replace(/\.[a-z0-9]{2,5}$/i, ''), szer: Math.max(90, Math.round(m.w * k)), wys: Math.max(70, Math.round(m.h * k)) }; } catch (err) { jtoast(t('dom nie przyjął pliku: {0}', String(err && err.message || err).slice(0, 160)), null, 9000); return null; }
 }
+/* the background of a layout (przestrzen/tlo.mjs): a picture he laid on Start, a frame of a game, or a file from his computer */
+const startObrazTla = w => (w.r === 'rzecz' ? new URL('/api/srodowisko/bajty?rzecz=' + w.id, location.href).href : w.r === 'gra' && R[w.repo] && B.obrazGry(R[w.repo]) ? String(B.obrazGry(R[w.repo]).src) : null);
+const startTla = () => [...startObrazyLezace(), ...REPOS.filter(r => B.obrazGry(r)).map(r => ({ tlo: { r: 'gra', repo: r.name }, nazwa: r.short || r.name }))];
+const startObrazyLezace = () => { const api = startZywy(), d = (api && api.regula.dodane) || {}, o = api && api.regula.tlo, l = Object.values(d).filter(x => x && x.r === 'rzecz' && x.k === 'plik').map(x => ({ tlo: { r: 'rzecz', id: x.id }, nazwa: x.moja || x.n || t('obrazek') })); return o && o.r === 'rzecz' && !l.some(x => x.tlo.id === o.id) ? [{ tlo: { r: 'rzecz', id: o.id }, nazwa: t('obecne') }, ...l] : l; };
+const startTloZPliku = at => new Promise(wynik => { const p = h('input', { type: 'file', accept: 'image/*' }); p.addEventListener('change', async () => { const f = p.files[0]; wynik(f ? await startPlik(f, at, true).then(w => w && { r: 'rzecz', id: w.id }) : null); }); p.addEventListener('cancel', () => wynik(null)); p.click(); });
 /* a link into this Jaskinia lands as the thing it leads to, not as an address */
 async function startZAdresu(url) {
   const u = new URL(url, location.href); if (u.origin !== location.origin) return null;
@@ -104,5 +109,5 @@ function startPasRysuj() {
       na.length || sp.some(c => c.razem) ? h('button', { class: 'prz-ok pulp', type: 'button', title: na.length ? t('Pokaż pulpit: chowa wszystkie okna nad nim (D)') : t('Oddaj okna, które stały nad pulpitem (D)'), 'aria-label': na.length ? t('Pokaż pulpit') : t('Oddaj okna'), onclick: e => { e.stopPropagation(); startPokazPulpit(); } }, icon(na.length ? 'minim' : 'restore', 13)) : null);
   }
 }
-const startPowloka = () => ({ pasekOkien: h('div', { class: 'prz-okna', role: 'toolbar', 'aria-label': t('Okna nad Startem') }), pokazPulpit: startPokazPulpit, ikona: (g, px) => icon(startZnak(g), px), opiszPolozona: startOpisz, obrazPolozonej: startObraz, otworzPolozona: startOtworz, wybierzDoPolozenia: startWybierz, plikNaStart: startPlik, zAdresu: startZAdresu,
+const startPowloka = () => ({ pasekOkien: h('div', { class: 'prz-okna', role: 'toolbar', 'aria-label': t('Okna nad Startem') }), pokazPulpit: startPokazPulpit, ikona: (g, px) => icon(startZnak(g), px), opiszPolozona: startOpisz, obrazPolozonej: startObraz, otworzPolozona: startOtworz, wybierzDoPolozenia: startWybierz, plikNaStart: startPlik, obrazTla: startObrazTla, tla: startTla, tloZPliku: startTloZPliku, zAdresu: startZAdresu,
   ktoWidzi: () => (miejsceJa === true ? t('Widzi ją każdy, kto wejdzie do Jaskini, tak jak cały Start. Gotowe? Dotknij obok.') : t('Zostaje w tej przeglądarce. Gotowe? Dotknij obok.')) });

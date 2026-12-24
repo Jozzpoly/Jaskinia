@@ -9,6 +9,8 @@
 // reguła niesie `uklad: {id, nazwa}`, czyli który z nich teraz widać; pozostałe leżą obok jako własne rzeczy widok/1 z `uklad.z` = id Startu. Przejście z A do B
 // zapisuje A tak, jak je zostawił, więc próba niczego nie niszczy. `uklad.punkt` to stan, do którego wraca „Wróć do zapamiętanego”.
 
+import { malujMini } from './tlo.mjs';
+
 const ok = (n) => typeof n === 'number' && Number.isFinite(n);
 const kopia = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 const tnij = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -42,7 +44,7 @@ export function rzedy(ids, W, H) {
 }
 const POSTURY = { poziom: (o) => (o.w >= o.h ? o : { w: o.h, h: o.w }), pion: (o) => (o.w < o.h ? o : { w: o.h, h: o.w }) };
 // Reguła wzoru zachowuje to, co jest jego wyborem o rzeczach, a nie o ich ułożeniu: skład kafli, rodziny z ręki, ich nazwy, drabinę.
-const ZOSTAJE = ['sklad', 'rodziny', 'nazwy', 'drabina', 'dodane', 'ukryte'];
+const ZOSTAJE = ['sklad', 'rodziny', 'nazwy', 'drabina', 'dodane', 'ukryte', 'tlo'];
 const zReguly = (regula, x) => ({ v: 1, ...Object.fromEntries(ZOSTAJE.filter((k) => regula && regula[k] !== undefined).map((k) => [k, kopia(regula[k])])), ...x });
 export const WZORY = Object.freeze([
   ['waga', 'Żywsze większe', 'rodziny w ramkach, a kto żyje, ten jest większy'],
@@ -222,7 +224,8 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   function rysujObrazek(cv, m) {
     const o = okno(), W = 112, H = Math.round(tnij((W * (o.h || 1)) / (o.w || 1.6), 54, 84)), d = Math.min(2, window.devicePixelRatio || 1); cv.width = W * d; cv.height = H * d; cv.style.width = W + 'px'; cv.style.height = H + 'px';
     const g = cv.getContext('2d'), st = getComputedStyle(pas), barwaZ = (x) => (/^var\(/.test(x) ? st.getPropertyValue(x.slice(4, -1)).trim() : x) || '#8a94a6'; let r; try { r = prostokaty(m); } catch { return; }
-    const P0 = [...r.prostokaty]; if (!P0.length) { g.scale(d, d); g.fillStyle = barwaZ('var(--ink-3)'); g.globalAlpha = 0.55; for (let y = 8; y < H; y += 11) for (let x = 7; x < W; x += 11) { g.beginPath(); g.arc(x, y, 0.9, 0, 7); g.fill(); } return; } /* pusty pulpit: sama siatka kropek, jak na nim */ let x0 = 0, y0 = 0, k = r.okno && r.okno.w ? W / r.okno.w : 0, ky = r.okno && r.okno.h ? H / r.okno.h : 0;
+    if (m && m.t === 0 && m.regula && m.regula.tlo) { g.save(); g.scale(d, d); malujMini(g, W, H, m.regula.tlo, { ciemno: getComputedStyle(pas).colorScheme === 'dark', adres: P.obrazTla, potem: () => { if (cv.isConnected) rysujObrazek(cv, m); } }); g.restore(); }
+    const P0 = [...r.prostokaty]; if (!P0.length) { if (m && m.regula && m.regula.tlo) return; g.scale(d, d); g.fillStyle = barwaZ('var(--ink-3)'); g.globalAlpha = 0.55; for (let y = 8; y < H; y += 11) for (let x = 7; x < W; x += 11) { g.beginPath(); g.arc(x, y, 0.9, 0, 7); g.fill(); } return; } /* pusty pulpit: sama siatka kropek, jak na nim */ let x0 = 0, y0 = 0, k = r.okno && r.okno.w ? W / r.okno.w : 0, ky = r.okno && r.okno.h ? H / r.okno.h : 0;
     if (!k) { const xs = P0.map(([, q]) => q), a = Math.min(...xs.map((q) => q.x)), b = Math.min(...xs.map((q) => q.y)), w = Math.max(...xs.map((q) => q.x + q.w)) - a, hh = Math.max(...xs.map((q) => q.y + q.h)) - b; k = ky = Math.min((W - 6) / w, (H - 6) / hh); x0 = a - (W / k - w) / 2; y0 = b - (H / k - hh) / 2; }
     g.scale(d, d); for (const [id, q] of P0) { const x = (q.x - x0) * k, y = (q.y - y0) * ky, w = Math.max(1, q.w * k - 1), hh = Math.max(1, q.h * ky - 1); g.fillStyle = barwaZ(barwa(id)); g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, hh, 1.5); else g.rect(x, y, w, hh); g.fill(); }
   }
@@ -252,7 +255,7 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   }
   function rysujObrazki() { requestAnimationFrame(() => { if (!otwarty()) return; for (const [el, f] of obrazki) if (el.isConnected) f(); }); }
   // to, co widać, zmieniło się pod ręką: obrazek bieżącego i wzorów idzie za tym
-  function odswiez() { if (!otwarty() || pas.contains(document.activeElement) && edytuje) return; const k = odcisk(teraz()) + JSON.stringify([znak(), okno()]); if (k === kluczOst) return; const pierwszy = !kluczOst; kluczOst = k; if (!pierwszy) rysuj(); kluczOst = k; }
+  function odswiez() { if (!otwarty() || pas.contains(document.activeElement) && edytuje) return; const k = odcisk(teraz()) + JSON.stringify([znak(), okno(), uklady.lista.map((u) => [u.id, u.nazwa])]); if (k === kluczOst) return; const pierwszy = !kluczOst; kluczOst = k; if (!pierwszy) rysuj(); kluczOst = k; }
   const pokazTeraz = () => { const e = rzad.querySelector('.prz-uk-c.on'); if (!e) return; const a = e.getBoundingClientRect(), b = rzad.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) rzad.scrollLeft += a.left - b.left - Math.max(0, (b.width - a.width) / 2); }; // obecny układ widać od razu, także na telefonie
   function przelacz() { if (otwarty()) zamknij(); else otworz(); }
   function otworz() {
