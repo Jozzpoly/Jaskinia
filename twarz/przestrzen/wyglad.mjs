@@ -360,7 +360,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     // pełne ułożenie wraca w pierwszej klatce po przejściu
     const tanio = (!!tAnim || performance.now() - suwakCzas < 160) && wyswietlane.size > 80;
     let budzet = wyswietlane.size > 80 ? 36 : Infinity; // po tanim przejściu pełne ułożenie wraca po kawałku, nie jedną długą klatką
-    brudnych = 0; if (znakiBudzet <= 0) brudnych++; znakiBudzet = 6;
+    brudnych = 0; znakiBudzet = 6;
     // punkt pośredni: mniejsze leży na wierzchu; rzecz zakryta w ponad połowie traci tekst (zostaje barwa)
     const zakryte = new Map();
     if (t > 0 && t < 1 && wyswietlane.size <= 150) {
@@ -495,10 +495,10 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const aI = a('imie');
     const sygPion = (k.ust.czeka || k.nowa) && aS > 0.01 ? 20 : 0;
     const poleBez = sw - padL - padX - sygW - 2; // 2 px zapasu na zaokrąglenie kubełka
-    // mała karta (niższa niż 72 px) nosi znak jako stempel w lewym dolnym rogu, obok ▶ i numeru, a imię ma całą szerokość;
+    // mała karta (niższa niż 72 px albo za wąska na znak obok imienia) nosi znak jako stempel w lewym dolnym rogu, obok ▶ i numeru, a imię ma całą szerokość;
     // większa karta nosi go w głowie obok imienia. Tak każda karta od progu ma znak, a układ zależy od rozmiaru, nie od
     // długości imienia (11 XII, po drugim sumieniu: przy 1366 połowa kart miała znak, połowa nie)
-    let stempel = aZ >= 0.01 && sh < 72;
+    let stempel = aZ >= 0.01 && (sh < 72 || sw - padL - padX - zs - 9 < 86); // obok znaku musi się zmieścić wiersz życia, inaczej pół karty stoi puste (Cave Workbench, 24 XII)
     const poleSzer = poleBez - (stempel ? 0 : (zs + 9) * aZ);
     // stempel zajmuje dolny wiersz (16 px i odstęp), więc imię i części kończą się nad nim, jak nad stopką
     const imieW = (pole) => {
@@ -531,7 +531,10 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     k.znak.style.width = ((stempel ? zsZ : zs + 9) * aZ).toFixed(1) + 'px'; k.znak.style.height = (zsZ * aZ).toFixed(1) + 'px';
     k.znak.style.opacity = String(aZ);
     k.znak.hidden = aZ < 0.01;
-    if (aZ >= 0.01 && !k.znak.firstChild && r.repo && P.znak && znakiBudzet-- > 0) { try { k.znak.append(P.znak(r.repo, SZER_ZNAKU)); } catch { /* znak to ozdoba prawdy, nie warunek */ } }
+    if (aZ >= 0.01 && !k.znak.firstChild && r.repo && P.znak) {
+      if (znakiBudzet > 0) { znakiBudzet--; try { k.znak.append(P.znak(r.repo, SZER_ZNAKU)); } catch { /* znak to ozdoba prawdy, nie warunek */ } }
+      else { k.brudna = true; brudnych++; } // ta klatka ma dość: dorysuje go następna. Do 24 XII karty, na które nie starczyło ostatniej klatki przejścia, zostawały bez znaku, z pustym miejscem po nim
+    }
     if (k.znak.firstChild) k.znak.firstChild.style.transform = `scale(${((zsZ * aZ) / SZER_ZNAKU).toFixed(3)})`; // rośnie razem z miejscem, nie pod imieniem
     const pion = !!(u && u.pionowo);
     if (pion || podSyg) k.kol.style.paddingRight = '0px'; // imię wzdłuż boku zaczyna się pod sygnałami, więc nie oddaje im szerokości

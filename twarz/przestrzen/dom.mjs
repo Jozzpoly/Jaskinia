@@ -66,7 +66,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const ramka = h('div', { class: 'prz-ramka', hidden: true });
   const linia = h('div', { class: 'prz-linia', hidden: true }), linia2 = h('div', { class: 'prz-linia', hidden: true }); // dwie, gdy ręka trzyma róg kafla
   const pyl = h('canvas', { class: 'prz-pyl', 'aria-hidden': 'true' });
-  const budowa = h('div', { class: 'prz-budowa', title: t_('Przestrzeń jest w budowie: warstwy 1a i 1b. Mów, co nie gra.'), text: t_('w budowie') });
+  const budowa = h('div', { class: 'prz-budowa', title: t_('W budowie: tu spotkają się Przegląd i Ściana. Mów, co nie gra.'), text: t_('w budowie') });
   // oko 1b: kropkowana siatka stanu stałego (idzie z kamerą), pola rodzin pod kartami, pas na dole okna (legenda rampy
   // w stanie ciekłym, przybliżenie w stałym), mapka i znak „rzeczy są tam”, gdy nie wszystko widać, pas sporu dwóch urządzeń
   const siatka = h('div', { class: 'prz-siatka', 'aria-hidden': 'true' });
@@ -93,7 +93,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   root.append(scena, mapka, powrot, spor, pasDol, info, pomocEl, ogloszenie);
   for (const [e, tx] of [[mapka, 'Mapka: cała przestrzeń w barwach życia, ramka to okno. Klik: jedź tam.'], [powrot, 'Znak powrotu: rzeczy są w tę stronę. Klik albo Home: pokaż wszystko.'],
     [zoomMniej, 'Oddal stan stały (kółko w dół).'], [zoomWiecej, 'Przybliż stan stały (kółko w górę).'], [zoomCaly, 'Pokaż wszystko (Home albo 0).'], [zoomIle, 'Przybliżenie stanu stałego w procentach.'],
-    [legenda, 'Legenda: barwa rzeczy to czas od ostatniego commita w chwili danych; kółko z liczbą to ustalenia do Twojej decyzji.'], [budowa, 'Znak: Przestrzeń jest w budowie (warstwy 1a i 1b).'],
+    [legenda, 'Legenda: barwa rzeczy to czas od ostatniego commita w chwili danych; kółko z liczbą to ustalenia do Twojej decyzji.'], [budowa, 'W budowie: tu spotkają się Przegląd i Ściana. Mów, co nie gra.'],
     [spor, 'Pas sporu: zmiana z innego urządzenia wygrała z Twoją. „przywróć moje” oddaje Twoją wersję.']]) e.dataset.pomoc = t_(tx);
   box.append(root);
 

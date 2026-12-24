@@ -22,6 +22,7 @@ const EN = {
   'bez porównania': 'no comparison',
   'bez zmian wobec poprzednich': 'unchanged against the previous',
   '{0} {1}% wobec poprzednich': '{0} {1}% against the previous',
+  'Strona z grami dla ludzi': 'The page with games for people', 'to widzi znajomy pod głównym adresem': 'what a friend sees at the main address',
   'Commity': 'Commits',
   'Ty i agenci razem, wszystkie gałęzie': 'You and the agents together, all branches',
   'Aktywne dni': 'Active days',

@@ -523,11 +523,11 @@ a.mv:hover { border-color: var(--ink-3); background: var(--plate); }
 .vers-h b { color: var(--ink); font-size: var(--t-m); }
 .vers-l { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .vers-l .vr { position: relative; display: flex; align-items: center; min-width: 0; max-width: 100%; }
-.vers-l .vr-a { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 46ch; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 8px; color: var(--ink); text-decoration: none; background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.vers-l .vr-a { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 100%; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 8px; color: var(--ink); text-decoration: none; background: color-mix(in srgb, var(--ink) 3%, transparent); }
 .vers-l .wiecej button { cursor: pointer; font: inherit; background: transparent; color: var(--ink-2); border-style: dashed; }
 .vers-l a:hover, .vers-l a:focus-visible, .vers-l .wiecej button:hover, .vers-l .wiecej button:focus-visible { border-color: var(--link); background: color-mix(in srgb, var(--link) 9%, transparent); }
 .vers-l svg { width: 12px; height: 12px; align-self: center; flex: none; }
-.vers-l .vr-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vers-l .vr-n { min-width: 0; text-wrap: pretty; } /* a version is known by its whole name: a long one takes a second line instead of three dots (24 Dec 2026) */
 .vers-l .vr-m { font-size: var(--t-xs); color: var(--ink-3); white-space: nowrap; }
 /* zagraj obok: koniec tej samej pigułki, widać go dopiero pod ręką i pod klawiaturą, więc rząd stoi spokojnie */
 .vers-l .vr-b { position: absolute; inset: 1px 1px 1px auto; width: 56px; padding-right: 9px; display: grid; place-items: center end; border-radius: 0 7px 7px 0; background: linear-gradient(90deg, transparent, var(--plate-2) 45%); color: var(--ink-2); opacity: 0; transition: opacity .12s; }
@@ -1635,7 +1635,6 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
   /* four rows of filters stood before the first world: the search takes one, the three choices share the second, each under its name */
   .jk .kataster .ktools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .jk .kataster .ktools .ksearch { grid-column: 1 / -1; } .jk .kataster .ktools .ksel { display: grid; gap: 2px; justify-items: stretch; } .jk .kataster .ktools .ksel select { width: 100%; min-width: 0; text-overflow: ellipsis; }
-  .jk .vers-l .vr-a { max-width: none; } .jk .vers-l .vr-n { white-space: normal; }
 }
 @container win (max-width: 760px) {
   .jk .kataster .fam { padding-top: 12px; }

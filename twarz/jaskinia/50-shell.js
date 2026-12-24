@@ -2264,6 +2264,8 @@ function mainMenu(anchor) {
     // mozliwosc tak zrobic a pozniej to odsunąć”); the browser's own F11 does the same
     document.fullscreenEnabled ? { label: document.fullscreenElement ? t('Wyjdź z pełnego ekranu') : t('Cała Jaskinia na pełnym ekranie'), icon: document.fullscreenElement ? 'restore' : 'max', hint: 'F11',
       act: () => pelnyEkran() } : null,
+    // the main address belongs to people since 24 Dec 2026 and takes him straight here, so the way to see it as they do stands in his menu
+    hasMiejsce() ? { label: t('Strona z grami dla ludzi'), desc: t('to widzi znajomy pod głównym adresem'), icon: 'ext', act: () => { window.open('/?gry', '_blank', 'noopener'); } } : null,
     { sep: true },
     { label: t('Zapisz ten układ'), desc: t('zapamiętaj „{0}” w obecnym kształcie', spaceName(space)), icon: 'save', hint: 'Ctrl+S', act: () => saveCurrent() },
     { label: t('Zapisane układy i kopie…'), icon: 'archive', act: () => openSettings('uklady') },

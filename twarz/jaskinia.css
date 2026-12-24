@@ -750,7 +750,6 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
   /* four rows of filters stood before the first world: the search takes one, the three choices share the second, each under its name */
   .jk .kataster .ktools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .jk .kataster .ktools .ksearch { grid-column: 1 / -1; } .jk .kataster .ktools .ksel { display: grid; gap: 2px; justify-items: stretch; } .jk .kataster .ktools .ksel select { width: 100%; min-width: 0; text-overflow: ellipsis; }
-  .jk .vers-l .vr-a { max-width: none; } .jk .vers-l .vr-n { white-space: normal; }
 }
 @container win (max-width: 760px) {
   .jk .kataster .fam { padding-top: 12px; }

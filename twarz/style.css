@@ -504,11 +504,11 @@ a.mv:hover { border-color: var(--ink-3); background: var(--plate); }
 .vers-h b { color: var(--ink); font-size: var(--t-m); }
 .vers-l { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .vers-l .vr { position: relative; display: flex; align-items: center; min-width: 0; max-width: 100%; }
-.vers-l .vr-a { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 46ch; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 8px; color: var(--ink); text-decoration: none; background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.vers-l .vr-a { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 100%; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 8px; color: var(--ink); text-decoration: none; background: color-mix(in srgb, var(--ink) 3%, transparent); }
 .vers-l .wiecej button { cursor: pointer; font: inherit; background: transparent; color: var(--ink-2); border-style: dashed; }
 .vers-l a:hover, .vers-l a:focus-visible, .vers-l .wiecej button:hover, .vers-l .wiecej button:focus-visible { border-color: var(--link); background: color-mix(in srgb, var(--link) 9%, transparent); }
 .vers-l svg { width: 12px; height: 12px; align-self: center; flex: none; }
-.vers-l .vr-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vers-l .vr-n { min-width: 0; text-wrap: pretty; } /* a version is known by its whole name: a long one takes a second line instead of three dots (24 Dec 2026) */
 .vers-l .vr-m { font-size: var(--t-xs); color: var(--ink-3); white-space: nowrap; }
 /* zagraj obok: koniec tej samej pigułki, widać go dopiero pod ręką i pod klawiaturą, więc rząd stoi spokojnie */
 .vers-l .vr-b { position: absolute; inset: 1px 1px 1px auto; width: 56px; padding-right: 9px; display: grid; place-items: center end; border-radius: 0 7px 7px 0; background: linear-gradient(90deg, transparent, var(--plate-2) 45%); color: var(--ink-2); opacity: 0; transition: opacity .12s; }
