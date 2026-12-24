@@ -20878,7 +20878,7 @@ function czatPrzyOknie(id) {
   const jest = CZAT.get(id);
   if (jest && (!on || jest.rt !== rt)) czatZdejmij(id);
   if (on && !CZAT.has(id)) czatPostaw(id, rt);
-  if (on) { const x = CZAT.get(id).el; x.style.height = czatWys(rt, w.czat.h) + 'px'; x.classList.toggle('nad', nad); x.hidden = !widac; czatMiejsce(id); } // hidden, not taken down: what he has written stays in the field
+  if (on) { const x = CZAT.get(id).el; x.style.height = (nad ? Math.max(130, Math.min(czatWys(rt, w.czat.h), Math.round(rt.body.clientHeight * 0.55))) : czatWys(rt, w.czat.h)) + 'px'; x.classList.toggle('nad', nad); x.hidden = !widac; czatMiejsce(id); } // hidden, not taken down: what he has written stays in the field
 }
 /* over the picture it leaves the window's strip and the panel of sliders uncovered (50b-przy-oknie.js, bokZakryte) */
 function czatMiejsce(id) {
