@@ -66,7 +66,8 @@ export function wzor(ktory, { rzeczy, rodziny = [], okno, regula = null, naSceni
   if (ktory === 'pusty') { const { dodane: _d, ...R } = zReguly(regula, { miara, ramki: false, twarz: 'kafel', styk: false }); return { regula: { ...R, ukryte: Object.fromEntries(rzeczy.filter((r) => !r.dodane).map((r) => [r.id, 1])) }, miejsca: {}, grupy: [], t: 0 }; }
   // jak pulpit w Windowsie: małe kafle w kolumnach od lewej, rodzina przy rodzinie, a w niej najświeższe pierwsze; to, co sam położył, zostaje, gdzie leży
   if (ktory === 'ikony') {
-    const szer = 132, wys = 92, G = 10, B = 16, wKol = Math.max(3, Math.floor((o.h - 2 * B + G) / (wys + G))), ile = new Map(); for (const r of swieze) if (!r.dodane) ile.set(r.rodzina || '', (ile.get(r.rodzina || '') || 0) + 1);
+    // wielkość ikon taka, żeby kolumny zajęły najwyżej połowę okna: pulpit ma mieć wolne miejsce także na laptopie
+    const G = 10, B = 16, n = rzeczy.filter((r) => !r.dodane).length, rzedow = (w) => Math.max(3, Math.floor((o.h - 2 * B + G) / (w + G))), IKONY = [[132, 92], [118, 82], [106, 72], [94, 62]], [szer, wys] = IKONY.find(([s, w]) => Math.ceil(n / rzedow(w)) * (s + G) + B <= o.w / 2) || IKONY.at(-1), wKol = rzedow(wys), ile = new Map(); for (const r of swieze) if (!r.dodane) ile.set(r.rodzina || '', (ile.get(r.rodzina || '') || 0) + 1);
     const miejsca = {}, R = swieze.map((r, i) => ({ r, i })).filter((x) => !x.r.dodane).sort((a, b) => { const p = a.r.rodzina || '', q = b.r.rodzina || ''; return p === q ? a.i - b.i : (!p) - (!q) || ile.get(q) - ile.get(p) || (p < q ? -1 : 1); });
     R.forEach(({ r }, i) => { miejsca[r.id] = { x: B + Math.floor(i / wKol) * (szer + G) + szer / 2, y: B + (i % wKol) * (wys + G) + wys / 2, szer, wys, zrodlo: 'reka' }; });
     return { regula: zReguly(regula, { miara, ramki: false, twarz: 'kafel', styk: false, tlo: (regula && regula.tlo) || { r: 'okno' } }), miejsca, grupy: [], t: 0 };
