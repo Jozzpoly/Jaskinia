@@ -145,16 +145,17 @@ export const SKRYPT_PODEPNIJ = `(function(){var __name=function(f){return f};(${
 export const WSTAWKA_PODEPNIJ = `<script id="jaskinia-podepnij">${SKRYPT_PODEPNIJ.replace(/<\/script/gi, '<\\/script')}</script>`;
 export const maPodepnij = (html) => /\bjk\??\.podepnij\b/.test(html);
 
-// Plik dla gry pod własnym adresem: <script src="https://jaskinia.jozzpoly.workers.dev/jaskinia/jk.js"></script>. Słowa okna są te same co w domu
-// (skryptOkna), tylko idą wyłącznie do Jaskini, a nie do każdej strony, która wzięła grę w ramkę. Poza Jaskinią zostaje samo jk.podepnij, które nic nie robi.
+// Plik dla gry pod własnym adresem. Gra bierze go sama i tylko wtedy, gdy stoi w ramce: otwarta poza Jaskinią nie pyta naszego domu o nic i na nic nie
+// czeka (ślepa ręka D, 24 XII: goła linijka <script src> kazałaby jej czekać na nas zawsze). Słowa okna są te same co w domu (skryptOkna), tylko idą
+// wyłącznie do Jaskini, a nie do każdej strony, która wzięła grę w ramkę. W cudzej ramce zostaje samo jk.podepnij, które nic nie robi.
 export const DOM_JASKINI = 'https://jaskinia.jozzpoly.workers.dev';
 export function plikJk(skryptOkna) {
   const podmien = (t, a, b) => { if (t.split(a).length !== 2) throw new Error('jk.js: spodziewałem się dokładnie raz: ' + a); return t.replace(a, () => b); };
   const okno = podmien(podmien(skryptOkna, 'parent.postMessage(m,"*")', 'parent.postMessage(m,DOKAD)'), 'if(e.source!==parent||', 'if(e.source!==parent||e.origin!==DOKAD||');
-  return `// Jaskinia dla gry, która stoi pod własnym adresem. Jedna linijka przed skryptami gry:
-//   <script src="${DOM_JASKINI}/jaskinia/jk.js"></script>
-// i jedno słowo: window.jk?.podepnij() bierze suwaki z jej strony, window.jk?.podepnij(() => obiekt, { opis }) liczby z jej kodu.
-// Poza Jaskinią ten plik milczy. Cała umowa: ${DOM_JASKINI}/umowa-okna. Składa go tools/twarz-zbuduj.mjs z worker/klocki-*.mjs.
+  return `// Jaskinia dla gry, która stoi pod własnym adresem. Jedna linijka w kodzie gry:
+//   if (parent !== window) import('${DOM_JASKINI}/jaskinia/jk.js').then(() => jk.podepnij(() => obiekt, { opis }), () => {});
+// jk.podepnij() bez niczego bierze suwaki, które gra ma na swojej stronie. W cudzej ramce ten plik milczy. Cała umowa: ${DOM_JASKINI}/umowa-okna.
+// Składa go tools/twarz-zbuduj.mjs z worker/klocki-*.mjs.
 (function () {
   if (window.jk) return;
   var S = document.currentScript, DOM = S && S.src ? new URL(S.src).origin : ${JSON.stringify(DOM_JASKINI)}, nad = (location.ancestorOrigins && location.ancestorOrigins[0]) || '';
@@ -164,7 +165,7 @@ export function plikJk(skryptOkna) {
 ${okno}
 ${SKRYPT_PRACY}
 ${SKRYPT_PODEPNIJ}
-  if (S && S.hasAttribute('data-podepnij')) { var co = S.getAttribute('data-podepnij') || undefined, rusz = function () { jk.podepnij(co); }; if (document.readyState === 'loading') addEventListener('DOMContentLoaded', rusz); else rusz(); }
+  if (document.readyState === 'complete') jk.mow('hello', { name: document.title || 'Gra', version: '', czekam: true }); // przyszedł po wczytaniu strony, więc powitanie Jaskini mogło już paść: prosi o nie jeszcze raz
 })();
 `;
 }

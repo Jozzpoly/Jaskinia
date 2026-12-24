@@ -69,8 +69,8 @@ test('PP9. dom dokłada podpięcie tylko do gry, która o nie prosi, razem ze s�
 });
 
 // plik dla gry pod własnym adresem: co wychodzi z niej, dokąd i kiedy
-function strona({ nad = null, sama = false } = {}) {
-  const wyslane = [], parent = { postMessage: (m, dokad) => wyslane.push([dokad, m]) }, slucha = {}, w = { document: { currentScript: { src: DOM_JASKINI + '/jaskinia/jk.js', hasAttribute: () => false }, addEventListener() {}, title: 'Gra' }, location: { ancestorOrigins: nad ? [nad] : undefined }, URL, setTimeout, clearTimeout, structuredClone, addEventListener: (n, f) => (slucha[n] ||= []).push(f), getSelection: () => null };
+function strona({ nad = null, sama = false, dokument = {} } = {}) {
+  const wyslane = [], parent = { postMessage: (m, dokad) => wyslane.push([dokad, m]) }, slucha = {}, w = { document: { currentScript: null, readyState: 'interactive', addEventListener() {}, title: 'Gra', ...dokument }, location: { ancestorOrigins: nad ? [nad] : undefined }, URL, setTimeout, clearTimeout, structuredClone, addEventListener: (n, f) => (slucha[n] ||= []).push(f), getSelection: () => null };
   w.window = w; w.parent = sama ? w : parent; vm.createContext(w); vm.runInContext(plikJk(SKRYPT_OKNA), w); return { w, wyslane, daj: (origin, data) => (slucha.message || []).forEach((f) => f({ source: parent, origin, data })) };
 }
 test('PP10. poza Jaskinią plik milczy: gra sama i gra w cudzej ramce mają tylko podepnij, które nic nie robi', async () => {
@@ -81,4 +81,7 @@ test('PP11. w Jaskini słowa idą tylko pod jej adres i tylko stamtąd są słuc
     const s = strona({ nad }); assert.equal(typeof s.w.jk.praca, 'function'); s.w.jk.mow('state', { text: 'x' }); assert.deepEqual(s.wyslane.map((x) => x[0]), [dokad]);
     let slyszal = 0; s.w.jk.na('look', () => { slyszal++; }); s.daj('https://obca.example', { jaskinia: 1, type: 'look' }); assert.equal(slyszal, 0); s.daj(dokad, { jaskinia: 1, type: 'look' }); assert.equal(slyszal, 1);
   }
+});
+test('PP12. wczytany po stronie prosi o powitanie jeszcze raz, a wczytany przed nią czeka na nie w ciszy', () => {
+  const po = strona({ nad: DOM_JASKINI, dokument: { readyState: 'complete' } }); assert.deepEqual(po.wyslane.map(([, m]) => [m.type, m.czekam]), [['hello', true]]); assert.equal(strona({ nad: DOM_JASKINI }).wyslane.length, 0);
 });

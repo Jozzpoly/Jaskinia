@@ -24,6 +24,7 @@ export const BIBLIOTEKI = {
   ...Object.fromEntries(DODATKI_THREE.flatMap((s) => [['three/addons/' + s, PLIK.dodatki], ['three/examples/jsm/' + s, PLIK.dodatki]])),
 };
 export const PLIKI_BIBLIOTEK = [...new Set(Object.values(BIBLIOTEKI))];
+export const DLA_KAZDEGO = [...PLIKI_BIBLIOTEK, '/jaskinia/jk.js']; // co strona z innego adresu może od nas wczytać (public/_headers); jk.js bierze gra, która stoi u siebie
 
 // Biblioteki, których nazwy stoją w tekście: { nazwa: adres }.
 export function bibliotekiDla(tekst) {

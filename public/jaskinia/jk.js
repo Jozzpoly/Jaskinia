@@ -1,7 +1,7 @@
-// Jaskinia dla gry, która stoi pod własnym adresem. Jedna linijka przed skryptami gry:
-//   <script src="https://jaskinia.jozzpoly.workers.dev/jaskinia/jk.js"></script>
-// i jedno słowo: window.jk?.podepnij() bierze suwaki z jej strony, window.jk?.podepnij(() => obiekt, { opis }) liczby z jej kodu.
-// Poza Jaskinią ten plik milczy. Cała umowa: https://jaskinia.jozzpoly.workers.dev/umowa-okna. Składa go tools/twarz-zbuduj.mjs z worker/klocki-*.mjs.
+// Jaskinia dla gry, która stoi pod własnym adresem. Jedna linijka w kodzie gry:
+//   if (parent !== window) import('https://jaskinia.jozzpoly.workers.dev/jaskinia/jk.js').then(() => jk.podepnij(() => obiekt, { opis }), () => {});
+// jk.podepnij() bez niczego bierze suwaki, które gra ma na swojej stronie. W cudzej ramce ten plik milczy. Cała umowa: https://jaskinia.jozzpoly.workers.dev/umowa-okna.
+// Składa go tools/twarz-zbuduj.mjs z worker/klocki-*.mjs.
 (function () {
   if (window.jk) return;
   var S = document.currentScript, DOM = S && S.src ? new URL(S.src).origin : "https://jaskinia.jozzpoly.workers.dev", nad = (location.ancestorOrigins && location.ancestorOrigins[0]) || '';
@@ -892,5 +892,5 @@
     }).catch(function (e) { blad(e); return null; });
   };
 })();})();
-  if (S && S.hasAttribute('data-podepnij')) { var co = S.getAttribute('data-podepnij') || undefined, rusz = function () { jk.podepnij(co); }; if (document.readyState === 'loading') addEventListener('DOMContentLoaded', rusz); else rusz(); }
+  if (document.readyState === 'complete') jk.mow('hello', { name: document.title || 'Gra', version: '', czekam: true }); // przyszedł po wczytaniu strony, więc powitanie Jaskini mogło już paść: prosi o nie jeszcze raz
 })();

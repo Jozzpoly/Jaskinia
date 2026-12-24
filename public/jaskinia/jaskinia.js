@@ -15823,6 +15823,7 @@ addEventListener('message', ev => {
   const now = Date.now();
   if (d.type === 'hello') {
     const was = e.hello;
+    if (d.czekam === true) liveTalk(e, { type: 'hi', v: 1, umie: ['praca', 'przejazd'] }); // a game that fetched our script after its page had loaded has missed the greeting (worker/klocki-podepnij.mjs)
     e.helloT = now;
     e.hello = liveHello(d);
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
