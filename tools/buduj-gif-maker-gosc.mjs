@@ -224,8 +224,8 @@ export function buildGuestHtml(root = ROOT) {
   html = one(html,'  <script type="module" src="./app.mjs?v=20261224-1"></script>','  <script type="module">\n__GUEST_BUNDLE__\n  </script>','script slot');
   const css = read('public/narzedzia/gif-maker/styles.css')
     + '\n:root{--bg:var(--jk-tlo,#151513);--panel:var(--jk-plyta,#201f1b);--panel2:var(--jk-plyta,#282720);--line:var(--jk-linia,#3a382f);--muted:var(--jk-ciche,#a19b8e);--accent:var(--jk-akcent,#d99a51);--accent2:var(--jk-reka,#f0bb78)}\n'
-    + 'body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}\n.download-button:disabled{opacity:.55;cursor:wait}\n.shell{padding-top:12px}.intro{padding:4px 2px 10px}.frame-list{max-height:210px}\n'
-    + BARWY_DOMU;
+    + 'body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}\n.download-button:disabled{opacity:.55;cursor:wait}\n.shell{padding-top:16px}.intro,footer{display:none}.panel[style*="fixed"]{background:var(--panel);padding:14px 16px}.frame-list{max-height:210px}\n'
+    + BARWY_DOMU + '\n.import-panel,.preview-panel{background:none}\n';
   html = html.replace('</head>','<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src \'none\'; worker-src \'none\'; frame-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">\n<style>\n'+css+'\n</style>\n</head>');
 
   const app = patchApp(read('public/narzedzia/gif-maker/app.mjs'));

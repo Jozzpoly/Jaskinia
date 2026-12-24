@@ -10,12 +10,14 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
   const p = await ctx.newPage(); const bledy = []; p.on('pageerror', e => bledy.push(e.message));
   await p.goto(BAZA + '/jaskinia/', { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+  // zaznaczony jest zawsze ten sam projekt: domyślnie to ostatnio ruszany, więc 24 XII po commitach w ReflexBrain próba czytała co innego niż dzień wcześniej
+  await p.locator('.jk-selb').click(); await p.waitForTimeout(300); await p.keyboard.type('JV Web'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
   await p.locator('.jk-tab', { hasText: 'Granie' }).first().click(); await p.waitForTimeout(2500);
   const gra = await p.evaluate(() => { const w = [...document.querySelectorAll('section.win')].find(e => e.offsetWidth && /^Gra/.test(e.querySelector('.wtype')?.textContent || '') && e.querySelector('iframe')); if (!w) return null; const f = w.querySelector('iframe').getBoundingClientRect(), hd = w.querySelector('.whead').getBoundingClientRect(); return { id: w.dataset.id, src: w.querySelector('iframe').src, f: [f.x, f.y, f.width, f.height], hd: [hd.x + hd.width * 0.35, hd.y + hd.height / 2] }; });
   if (!gra) { ok('A0 w Graniu jest okno gry z ramką gry', false); await b.close(); return; }
-  const zag = await p.evaluate(() => { const w = [...document.querySelectorAll('section.win')].find(e => e.offsetWidth && /Do zagrania/.test(e.querySelector('.wtype')?.textContent || '')); if (!w) return null; const r = w.querySelector('.wbody').getBoundingClientRect(); return { id: w.dataset.id, xy: [r.x + r.width / 2, r.y + 30] }; });
+  const zag = await p.evaluate(() => { const w = [...document.querySelectorAll('section.win')].find(e => e.offsetWidth && /Do zagrania/.test(e.querySelector('.wtype')?.textContent || '')); if (!w) return null; const r = w.querySelector('.whead').getBoundingClientRect(); return { id: w.dataset.id, xy: [r.x + r.width * 0.6, r.y + r.height / 2] }; }); // pasek okna: klik w jego treść trafia w kafel i gra to, co akurat stoi pierwsze
   let fr = null;
-  for (let i = 0; i < 40 && !fr; i++) { fr = p.frames().find(f => f.url() && f.url().startsWith(gra.src.split('?')[0].slice(0, 40)) && f !== p.mainFrame()); if (!fr) await p.waitForTimeout(250); }
+  for (let i = 0; i < 40 && !fr; i++) { const el = await p.$(`section.win[data-id="${gra.id}"] iframe`); fr = el && await el.contentFrame(); if (!fr || !/^https?:/.test(fr.url())) { fr = null; await p.waitForTimeout(250); } } // ramka z okna gry, nie pierwsza o podobnym adresie
   let plotno = false;
   for (let i = 0; i < 40 && fr && !plotno; i++) { plotno = await fr.evaluate(() => !!document.querySelector('canvas')).catch(() => false); if (!plotno) await p.waitForTimeout(400); }
   ok('A0 gra w oknie stoi (ramka z płótnem)', !!fr && plotno, gra.src);

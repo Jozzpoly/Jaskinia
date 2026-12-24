@@ -106,7 +106,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   function imieDla(r, szer, wys, karta, sImie, szerPion = szer, wysPion = wys, utnij = false) {
     // kubełki po 4 px pola; rozmiar pisma idzie potem ciągle za polem (mnożnik), więc nic nie skacze
     const q = (x) => Math.max(4, Math.round(x / 4) * 4);
-    const bw = q(szer), bh = q(wys), pw = q(szerPion), ph = q(wysPion);
+    const bw = q(szer), bh = q(wys), pw = szerPion < 24 ? Math.max(4, Math.round(szerPion)) : q(szerPion), ph = q(wysPion); // wąski pas co do piksela: 14 px mieści najmniejsze pismo (13 px), a zaokrąglone do 12 zostawiało „FrameMatter” 24 × 248 bez nazwy
     const kw = Math.round(karta.w / 4) * 4, kh = Math.round(karta.h / 4) * 4;
     const k = r.id + '|' + bw + '|' + bh + '|' + kw + '|' + kh + '|' + pw + '|' + ph + '|' + Math.round(sImie.rozmiar.do * 2) + (utnij ? '|u' : '');
     let u = pamiecImion.get(k);
@@ -376,8 +376,9 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     for (const [id, p0] of wyswietlane) {
       const r = poId.get(id);
       if (!r) continue;
-      const e0 = brzegi && brzegi.get(id), dW = WCIECIE * t;
-      const p = e0 ? { x: p0.x + dW * e0.l, y: p0.y + dW * e0.g, w: p0.w - dW * (e0.l + e0.p), h: p0.h - dW * (e0.g + e0.d) } : p0;
+      // wąski pas nie oddaje wcięciu szerokości, której potrzebuje jego nazwa: na telefonie „FrameMatter” miał 18 px, a po wcięciu 10 px i ani litery
+      const e0 = brzegi && brzegi.get(id), wc = (x) => t * tnij((x - 18) / 4, 0, WCIECIE), dX = wc(p0.w), dY = wc(p0.h);
+      const p = e0 ? { x: p0.x + dX * e0.l, y: p0.y + dY * e0.g, w: p0.w - dX * (e0.l + e0.p), h: p0.h - dY * (e0.g + e0.d) } : p0;
       let k = karty.get(id);
       if (!k) { k = nowaKarta(r); karty.set(id, k); warstwaKart.append(k.el); }
       const sw = Math.max(1, p.w), sh = Math.max(1, p.h);
@@ -465,17 +466,17 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     if (wlasnaKarty) sImie = { ...sImie, rozmiar: { ...sImie.rozmiar, do: sImie.rozmiar.do + (IMIE_KARTY_DO - sImie.rozmiar.do) * wsz } };
     // kafel mniejszy niż 64×40 nie niesie znaków ani liczb (zostaje barwa życia), chyba że to pas długi na 64 px. O samym imieniu nie decyduje próg,
     // tylko to, czy się mieści (ulozImieRzeczy, od 11 px): do 24 XII pas 380×30 px i kafel 59×46 px na telefonie były szare i bez nazwy
-    const zaMaly = (sw < 64 || sh < 40) && !(sw >= 22 && sh >= 1.6 * sw) && !(Math.min(sw, sh) >= 22 && Math.max(sw, sh) >= 64), bezImienia = Math.min(sw, sh) < 20 || Math.max(sw, sh) < 34;
+    const zaMaly = (sw < 64 || sh < 40) && !(sw >= 22 && sh >= 1.6 * sw) && !(Math.min(sw, sh) >= 22 && Math.max(sw, sh) >= 64), waski = sw >= 17 && sw < 24 && sh >= 1.6 * sw, bezImienia = !waski && (Math.min(sw, sh) < 20 || Math.max(sw, sh) < 34);
     let bezStopki = false, podSyg = 0, utnij = false; // gdy razem się nie mieszczą: ▶ i numer ustępują imieniu, imię schodzi pod sygnały, na końcu zostaje jego początek
     // alfa części stromiej niż w przepisie: część jest albo jej nie ma, a przejście zostaje płynne, tylko krótsze
     // (11 XII, sumienie kroku 1: półprzezroczysty opis i półprzezroczysty znak wyglądały jak usterka)
     // imię ma próg niżej: jest pierwsze, więc wolimy je całe niż blade (blade imię w wąskim kaflu wyglądało jak usterka)
-    const a = (co) => ((co === 'imie' ? bezImienia : zaMaly) || (bezStopki && (co === 'granie' || co === 'kolejnosc')) || (k.pusty && k.pusty[co]) ? 0 : tnij(((cz.get(co) || 0) - (co === 'imie' ? 0.1 : 0.3)) / 0.4, 0, 1));
+    const a = (co) => ((co === 'imie' ? bezImienia : zaMaly) || (bezStopki && (co === 'granie' || co === 'kolejnosc')) || (k.pusty && k.pusty[co]) ? 0 : co === 'imie' && waski ? 1 : tnij(((cz.get(co) || 0) - (co === 'imie' ? 0.1 : 0.3)) / 0.4, 0, 1));
     const kb = k.kb;
-    k.el.classList.toggle('kropka', sw < 18 || sh < 14);
+    k.el.classList.toggle('kropka', !waski && (sw < 18 || sh < 14));
     // marginesy rosną z rzeczą: mała karta oddaje je imieniu (karta 100 px: 6 px zamiast 11)
     const fP = tnij((Math.min(sw, sh * 1.6) - 60) / 100, 0.55, 1);
-    const padT = (5 + 4 * wk) * fP, padX = (7 + 4 * wk) * fP, padL = padX + 4 * wk;
+    const padT = (5 + 4 * wk) * fP, padX = waski ? (sw - 15.4) / 2 : (7 + 4 * wk) * fP, padL = padX + (waski ? 0 : 4 * wk); // pas 17–24 px oddaje margines nazwie wzdłuż boku
     kb.style.padding = `${padT.toFixed(1)}px ${padX.toFixed(1)}px ${padT.toFixed(1)}px ${padL.toFixed(1)}px`;
     kb.style.borderRadius = (3 + 7 * wk).toFixed(1) + 'px';
     // sygnały w rogu: liczba ustaleń do decyzji i kropka „nowe”

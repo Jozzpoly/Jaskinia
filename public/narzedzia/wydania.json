@@ -54,8 +54,8 @@
       "rzecz": "vtr3h5gm8bk8x7a4s6vemdyygt",
       "plik": "gif-maker/guest.html",
       "od": "426cbf07b7eac28c38b5d2ecbb87795173b1f3c428e661f605b6e6329bd088c4",
-      "co": "każdą klatkę można wyrzucić z sekwencji i przywrócić (plik zostaje), a zmiany kolejności cofnąć i ponowić (Ctrl+Z, Ctrl+Y).",
-      "kto": "Opus Code"
+      "co": "wygląda jak reszta Jaskini: jej krój, bez numerowanych nagłówków, a podgląd z guzikiem „Odtwórz” mieści się na ekranie.",
+      "kto": "Opus (czat)"
     },
     {
       "nazwa": "Stół Materii",
@@ -94,8 +94,8 @@
         "znak": "M4 5.3v1.4 M4 9.3v1.4 M4 2.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M4 6.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M4 10.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M7.5 4h6 M7.5 8h4.5 M7.5 12h6"
       },
       "od": "bff0ea5a91faf8cde0cad0e6a6996a55108de55851efce9c3a2337f9097f8421",
-      "co": "każdy krok ma podpis, a kliknięcie w dawny wraca do tamtej chwili i niczego po niej nie gubi.",
-      "kto": "Opus Code"
+      "co": "otwarte, zanim cokolwiek zbudujesz, mówi, co tu stanie, zamiast stać puste.",
+      "kto": "Opus (czat)"
     }
   ]
 }

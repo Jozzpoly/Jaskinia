@@ -15,7 +15,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   const a = await pt('.jk-map g.district[data-fam] .district-label');
   await p.mouse.click(a[0], a[1], { button: 'right' }); await p.waitForTimeout(400);
   const m1 = await menu();
-  ok('A1 prawy klik na nazwie rodziny na mapie: menu rodziny', /·\s*\d+\s*świat/i.test(m1 || '') && /Zostaw słowo przy rodzinie/.test(m1 || ''), m1 && m1.slice(0, 160));
+  ok('A1 prawy klik na nazwie rodziny na mapie: menu rodziny', /·\s*\d+\s*świat/i.test(m1 || '') && /Powiedz agentom o rodzinie/.test(m1 || ''), m1 && m1.slice(0, 160));
   ok('A2 menu ma „Zagraj coś z tej rodziny” i „Przybliż tę rodzinę”', /Zagraj coś z tej rodziny/.test(m1 || '') && /Przybliż tę rodzinę/.test(m1 || ''));
   // A3. przybliż
   await p.locator('.jk-menu :text("Przybliż tę rodzinę")').first().click(); await p.waitForTimeout(700);
@@ -52,7 +52,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   const d = await pt('.kataster .fam-h h3');
   await p.mouse.click(d[0], d[1], { button: 'right' }); await p.waitForTimeout(400);
   const m4 = await menu();
-  ok('D1 nagłówek rodziny w Katastrze: menu rodziny bez „Przybliż”', /Zostaw słowo przy rodzinie/.test(m4 || '') && !/Przybliż tę rodzinę/.test(m4 || ''), m4 && m4.slice(0, 160));
+  ok('D1 nagłówek rodziny w Katastrze: menu rodziny bez „Przybliż”', /Powiedz agentom o rodzinie/.test(m4 || '') && !/Przybliż tę rodzinę/.test(m4 || ''), m4 && m4.slice(0, 160));
   await zamknij();
   // E. tekst w wierszu Katastru: bez naszego menu
   await p.evaluate(() => { const h = document.querySelector('.kataster .krow .khead'); h && h.click(); }); await p.waitForTimeout(500);

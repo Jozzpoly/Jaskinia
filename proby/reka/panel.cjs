@@ -8,6 +8,8 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   await ctx.route('**/*', r => ['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' }));
   const p = await ctx.newPage(); const bledy = []; p.on('pageerror', e => bledy.push(e.message));
   await p.goto(BAZA + '/jaskinia/', { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
+  // zaznaczony jest zawsze ten sam projekt: domyślnie to ostatnio ruszany, więc 24 XII po commitach w ReflexBrain próba czytała co innego niż dzień wcześniej
+  await p.locator('.jk-selb').click(); await p.waitForTimeout(300); await p.keyboard.type('JV Web'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
   const okno = async (re) => p.evaluate((re) => { const w = [...document.querySelectorAll('section.win')].find(e => e.offsetWidth && !e.hidden && new RegExp(re).test(e.querySelector('.wtype')?.textContent || '')); if (!w) return null; const r = w.getBoundingClientRect(), bd = w.querySelector('.wbody').getBoundingClientRect(), pn = w.querySelector('.wpn'); const pr = pn && pn.getBoundingClientRect(); return { r: [r.x, r.y, r.width, r.height].map(Math.round), body: Math.round(bd.width), pn: pn && getComputedStyle(pn).display !== 'none' ? { w: Math.round(pr.width), x: Math.round(pr.x), tekst: (pn.innerText || '').slice(0, 40).replace(/\s+/g, ' ') } : null, sx: w.querySelector('.wbody').scrollWidth > w.querySelector('.wbody').clientWidth + 2, id: w.dataset.id }; }, re);
   const m0 = await okno('Mapa');
   const widacPaneli = await p.evaluate(() => [...document.querySelectorAll('.wpn')].filter(e => getComputedStyle(e).display !== 'none').length);
