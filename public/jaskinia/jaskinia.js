@@ -12687,7 +12687,8 @@ let gryEl, zLinku = false, drzwiStart = Promise.resolve(false); // drzwiStart: t
 const goscZLinku = () => zLinku && miejsceJa === false; // null: the door has not answered yet, and it may be Jozz himself
 const powrotNapis = () => (goscZLinku() ? t('Wejdź głębiej') : t('Wróć do układu'));
 // the way back to the page he came from (a path of this very house, nothing else); a guest who came by a link to one game has not seen that page yet: for him it is the main address
-const zGier = () => { if (miejsceJa !== false || !hasMiejsce()) return ''; try { const a = sessionStorage.getItem('jaskinia:z-gier') || ''; if (/^\/(?!\/)[\w./-]*$/.test(a)) return a; } catch { /* a page without a session */ } return '/'; };
+const zGierZnak = () => { if (miejsceJa !== false || !hasMiejsce()) return ''; try { const a = sessionStorage.getItem('jaskinia:z-gier') || ''; return /^\/(?!\/)[\w./-]*$/.test(a) ? a : ''; } catch { return ''; } };
+const zGier = () => zGierZnak() || (miejsceJa === false && hasMiejsce() ? '/' : '');
 // a link to one game: for him it takes the whole field, not a window in the middle of a cockpit he has never seen
 function goscNaCalePole() {
   if (zLinku) drzwiStart.then(() => {
@@ -12706,7 +12707,8 @@ function przyszedlZLinku(v) {
 }
 const pasekZapisz = () => { try { sessionStorage.setItem(KEY_PASEK, kluczAdresu(location.pathname.startsWith('/rzecz/') ? location.pathname : readHash(location.hash))); } catch { /* as above */ } };
 function wszedlGlebiej() { if (!zLinku) return; zLinku = false; try { sessionStorage.removeItem(KEY_ZL); } catch { /* nothing was kept */ } for (const x of allIds()) updateHead(x); if (miejsceJa === false) firstHint(); }
-function drogaDoGier() { const a = zGier(); gryEl.hidden = !a; if (a) gryEl.href = a; root.classList.toggle('z-gier', !!a); }
+function drogaDoGier() { const a = phone ? zGierZnak() : zGier(); // a phone's bar has room for it only when he came that way; elsewhere it stands above the game
+  gryEl.hidden = !a; if (a) gryEl.href = a; root.classList.toggle('z-gier', !!a); }
 /* ---------- a window ---------- */
 function makeWin(id) {
   const el = h('section', { class: 'win', 'data-id': id });
@@ -12916,9 +12918,9 @@ function zmiescGlowe(ctx) {
 /* On a phone the head says whole words too (24 Dec 2026: „Commity dzień p…”, „Stan według re…”, „wsz…”, a sliver of a letter in the project's chip). The first of
    these that goes in whole: the window's name a little narrower, the chips saying less (the project's keeps its sign, the filter its period; the bar above names the
    project), the name narrower still, no pin; only a name that does not go in at its narrowest is cut */
-const GLOWA_TEL = ['', 'w88', 'krotko', 'krotko w88', 'krotko w76', 'krotko w76 bezpin', 'krotko w62 bezpin sam'];
+const GLOWA_TEL = ['', 'w88', 'bezmax', 'bezmax w88', 'krotko bezmax', 'krotko w88 bezmax', 'krotko w76 bezmax', 'krotko w76 bezpin bezmax', 'krotko w62 bezpin sam bezmax']; // the game's own ⛶ goes first: the menu and the phone turned on its side do the same
 function zmiescTel(head, ctx) {
-  const ustaw = zb => { for (const k of ['w88', 'w76', 'w62', 'krotko', 'bezpin', 'sam']) head.classList.toggle('tel-' + k, zb.split(' ').includes(k)); };
+  const ustaw = zb => { for (const k of ['w88', 'w76', 'w62', 'krotko', 'bezpin', 'sam', 'bezmax']) head.classList.toggle('tel-' + k, zb.split(' ').includes(k)); };
   const ciasno = () => [ctx, ...ctx.children].some(e => e.scrollWidth > e.clientWidth + 1) || [...head.querySelectorAll('.wtype .tn, .wctx b, .wctx span')].some(e => e.offsetParent && !e.children.length && ucietyNapis(e));
   for (const zb of GLOWA_TEL) { ustaw(zb); if (!ciasno()) return; }
 }
