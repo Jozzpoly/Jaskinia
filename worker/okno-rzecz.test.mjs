@@ -21,7 +21,7 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
   const store = { spaces: [{ L: { wins: {} } }], sel: 'JV-Web', notes: { n1: { text: 'Notatka 1', upd: 1000 }, n2: { text: 'Notatka 2', upd: 2000 } } };
   const L = { wins: { w1: { id: 'w1', type: 'g-aaaaaaaaaaaaaaaaaaaaaaaaaa', st: { stan: { x: 1 } }, z } }, focus: 'w1' };
   const prefs = { lang: 'pl', cz };
-  const calls = { select: [], openWinOfType: [], undo: 0, jtoast: [], askPop: [], openMenu: [], commit: [], persist: 0, noteSet: [], talks: [], klawisze: [] };
+  const calls = { rzeczy: [], obok: [], select: [], openWinOfType: [], undo: 0, jtoast: [], askPop: [], openMenu: [], commit: [], persist: 0, noteSet: [], talks: [], klawisze: [] };
   let activeElement = null;
   const reka = { isActive: false }, historia = { undo: [], redo: [] }; // was a hand here a moment ago; the layout's undo
   const document = {
@@ -63,7 +63,7 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
     fill() {}, icon: () => ({}), pad: (...x) => x,
     liveTalk: (e, m) => calls.talks.push({ frame: e.frame?.name, m }),
     select: (p, how) => calls.select.push([p, how]),
-    openWinOfType: (ty) => calls.openWinOfType.push(ty),
+    openWinOfType: (ty) => calls.openWinOfType.push(ty), rzeczZAdresu: async (id) => { calls.rzeczy.push(id); L.wins.w9 = { type: 'edytor', st: {} }; return 'w9'; }, zywaDwaObok: (a, b) => calls.obok.push([a, b]),
     undo: () => { calls.undo++; },
     jtoast: (tx) => calls.jtoast.push(tx),
     askPop: (_a, opts, tak) => { calls.askPop.push({ ...opts, tak }); return () => {}; },
@@ -254,6 +254,14 @@ test('OR7. Ctrl+Z z okna i z gry: przechodzi, gdy ręka w nim jest, a zmyślony 
   gra.nad = true; s.document.activeElement = { tagName: 'TEXTAREA' }; assert.equal(k(gra, 'z'), 0, 'mysz leży nad grą, a on pisze w notatce Jaskini: gra klawisza nie wymyśli'); s.document.activeElement = fr;
   assert.deepEqual(Array.from({ length: 9 }, () => k(gra, 'z')), [1, 1, 1, 1, 1, 0, 0, 0, 0], 'gra: pięć przechodzi'); assert.equal(s.calls.jtoast.length, 1, 'i jeden komunikat, gdzie cofać dalej');
   assert.equal(k(okno, 'y'), 1, 'okno obok ma własny licznik');
+});
+
+test('OR8. narzędzie otwiera obok siebie rzecz z domu: tylko zaraz po kliknięciu w nim albo w jego menu, jedną na kliknięcie i tylko po prawdziwym id', async () => {
+  const s = srodowisko(), id = 'b'.repeat(26), e = { id: 'w1', frame: { name: 'A', isConnected: true, dataset: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 300 }) }, okno: { pas: { hidden: true, replaceChildren() {} }, nowa: null } }; s.LIVE.set('w1', e); s.document.activeElement = e.frame;
+  const pytaj = async (d) => { s.calls.talks.length = 0; s.api.oknoWiadomosc(e, { id: 'q', type: 'open', ...d }); await new Promise((r) => setTimeout(r, 1)); return (s.calls.talks.at(-1) || {}).m; };
+  assert.equal((await pytaj({ rzecz: id })).ok, false, 'samo z siebie nie'); s.reka.isActive = true; e.rekaT = 5; for (const zle of ['krótkie', '../kosz', 7, null]) assert.equal((await pytaj({ rzecz: zle })).ok, false); assert.deepEqual(s.calls.rzeczy, []);
+  assert.deepEqual([(await pytaj({ rzecz: id })).data, s.calls.rzeczy, s.calls.obok], [{ okno: 'w9' }, [id], [['w1', 'w9']]]); assert.equal((await pytaj({ rzecz: id })).ok, false, 'jedno kliknięcie, jedna rzecz');
+  e.rekaGdzieIndziej = true; s.api.oknoWiadomosc(e, { id: 'm', type: 'menu', pozycje: [{ id: 'obok', label: 'Buduj obok' }] }); s.calls.openMenu.at(-1)[0].act(); assert.deepEqual([Date.now() - e.rekaT < 1000, e.rekaGdzieIndziej, (await pytaj({ rzecz: id })).ok], [true, false, true], 'wybór z menu tego okna to też jego ręka');
 });
 
 test('OR6. zgoda na notatkę w zapisie: zabrana w jednej karcie zostaje zabrana po scaleniu z drugą, dana nie ginie, a notatka narzędzia nie idzie do kosza', () => {

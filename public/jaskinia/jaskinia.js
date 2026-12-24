@@ -8359,6 +8359,11 @@ const EN = {
   'Zostawić {0} w domu? Zobaczy to każdy, kto widzi tę pracę, także na telefonie, i agenci.': 'Leave {0} in the house? Everyone who sees this work will see it, on a phone too, and the agents.',
   'Zostawić {0} w domu? Zobaczy to każdy, kto wejdzie do Jaskini, także na telefonie, i agenci.': 'Leave {0} in the house? Everyone who comes into Jaskinia will see it, on a phone too, and the agents.',
   'dom nie powiedział teraz, gdzie leży ta praca; upuść plik za chwilę jeszcze raz': 'the house did not say just now where this work lies; drop the file again in a moment',
+  'rzecz z domu otwiera tylko kliknięcie w tym oknie': 'a thing of the house opens only after a click in this window',
+  'tej rzeczy nie da się teraz otworzyć': 'this thing cannot be opened just now',
+  'scena: podaj id pracy, która leży w domu': 'scena: give the id of a work that lies in the house',
+  'dom nie oddał teraz tej sceny': 'the house did not give this scene just now',
+  'ta scena stoi w tym oknie do czytania; zmienia się ją tam, gdzie się ją buduje': 'this scene stands in this window for reading; it is changed where it is built',
   'Plik zostaje tylko tutaj: {0}.': 'The file stays only here: {0}.',
   'To okno dostało właśnie nową wersję. Upuść plik jeszcze raz.': 'This window has just got a new version. Drop the file once more.',
   'W domu zostało {0} z {1} plików: {2}': '{0} of {1} files stayed in the house: {2}',
@@ -17334,6 +17339,10 @@ function oknoWiadomosc(e, d) {
     if (d.type === 'klawisz') { oknoKlawisz(e, d); return true; }
     if (d.type === 'dymek') { oknoDymek(e, d.tekst ? d : null); return true; }
     if (d.type === 'select') { if (typeof d.projekt !== 'string' || !Object.hasOwn(R, d.projekt)) { odp(false, t('nie ma projektu {0}', String(d.projekt).slice(0, 60))); return true; } select(d.projekt, 'win'); odp(true, { projekt: d.projekt }); return true; }
+    if (d.type === 'open' && d.rzecz !== undefined) { // a thing of the house beside the window that asks: the map this car stands on, in the editor it is built in
+      if (!rekaWOknie(e) || e.otwartaReka === e.rekaT || typeof d.rzecz !== 'string' || !GOSC_ID.test(d.rzecz)) { odp(false, t('rzecz z domu otwiera tylko kliknięcie w tym oknie')); return true; }
+      e.otwartaReka = e.rekaT; rzeczZAdresu(d.rzecz).then(id => { if (!id) { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); odp(true, { okno: id }); }, err => odp(false, err && err.message || err)); return true;
+    }
     if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } openWinOfType(d.typ); odp(true, null); return true; }
     if (d.type === 'cofnij') { const s0 = H().undo[H().undo.length - 1]; if (!rekaWOknie(e) || !s0 || s0.okno !== e.id) { odp(false, t('okno cofa tylko własny ostatni krok, zaraz po kliknięciu w nim; resztę cofa właściciel (Ctrl+Z)')); return true; } undo(); odp(true, null); return true; }
     if (d.type === 'menu') { oknoMenuZOkna(e, d, odp); return true; }
@@ -17400,7 +17409,7 @@ function oknoMenuZOkna(e, d, odp) {
     if (p.head) return { head: lstr(p.head, 60) };
     const id = typeof p.id === 'string' ? p.id.slice(0, 80) : null;
     return { label: lstr(p.label, 80) || '…', desc: lstr(p.desc, 100) || null, icon: typeof p.icon === 'string' && Object.hasOwn(ICONS, p.icon) ? p.icon : null,
-      checked: typeof p.checked === 'boolean' ? p.checked : null, disabled: !!p.disabled, danger: !!p.grozne, act: () => { wybrane = id; } };
+      checked: typeof p.checked === 'boolean' ? p.checked : null, disabled: !!p.disabled, danger: !!p.grozne, act: () => { wybrane = id; e.rekaT = Date.now(); e.rekaGdzieIndziej = false; } }; // what he chooses in the menu of this window he did in this window
   }).filter(Boolean);
   if (!items.length) { odp(false, t('menu bez pozycji')); return; }
   openMenu(null, items, oknoPunkt(e, d.x, d.y));
