@@ -8571,6 +8571,23 @@ const EN = {
   'praca w: {0}': 'a work in: {0}', 'zagraj': 'play', 'Prace': 'Works', 'Rozmowy': 'Talks', 'zakładka': 'tab', 'Zakładki': 'Tabs', 'Projekty': 'Projects',
   'rzecz, której tu nie ma': 'a thing that is not here', 'rzecz bez nazwy': 'a thing without a name', 'Zaplecze domu: {0}': 'The back room of the house: {0}', 'Propozycja agenta': 'An agent’s proposal',
   'Wyślij odpowiedź': 'Send the answer', '{0} ją przeczyta, a prośba zejdzie z listy.': '{0} will read it and the request will leave the list.', 'Enter wysyła, Shift+Enter nowy wiersz.': 'Enter sends, Shift+Enter starts a new line.',
+  'Układ': 'Layout', 'Układy': 'Layouts', 'Układy…': 'Layouts…', 'Mój Start': 'My Start', 'Mój układ': 'My layout', 'Nowy układ': 'New layout', 'Twoje układy': 'Your layouts', 'Twoje układy, w tej przeglądarce': 'Your layouts, in this browser', 'Gotowe wzory': 'Ready patterns',
+  'Układ: {0}. Klik albo U: Twoje układy i gotowe wzory.': 'Layout: {0}. Click or U: your layouts and ready patterns.', 'Twoje ułożenia Startu i gotowe wzory, każdy z obrazkiem': 'your arrangements of Start and ready patterns, each with a picture',
+  'Układy: Twoje ułożenia Startu obok siebie i gotowe wzory. Najedź na obrazek, a zobaczysz go na swoich projektach; klik go bierze. Klawisz U.': 'Layouts: your arrangements of Start side by side and ready patterns. Hover a picture to see it on your projects; a click takes it. Key U.',
+  'Najedź na obrazek, a zobaczysz go na swoich projektach. Klik bierze, Ctrl+Z oddaje.': 'Hover a picture to see it on your projects. A click takes it, Ctrl+Z gives the old one back.', 'Stuknij w obrazek, a Start tak się ułoży.': 'Tap a picture and Start lays itself out that way.',
+  'Schowaj układy (U albo Esc)': 'Hide layouts (U or Esc)', 'Schowaj układy': 'Hide layouts', 'Kopia tego, co widać, do psucia': 'A copy of what you see, to break', 'To jest układ, który teraz widać.': 'This is the layout you see now.', '„{0}”, taki, jaki go zostawiłeś.': '“{0}”, just as you left it.', 'Klik robi z niego nowy układ.': 'A click makes a new layout of it.',
+  'Żywsze większe': 'Livelier is bigger', 'rodziny w ramkach, a kto żyje, ten jest większy': 'families in frames, and what is alive is bigger', 'Jedna mozaika': 'One mosaic', 'bez ramek: każdy kafel postawisz obok każdego': 'no frames: any tile can stand beside any other', 'Jeden na scenie': 'One on stage', 'zaznaczony projekt na pół okna, reszta obok': 'the selected project takes half the window, the rest beside it',
+  'Od najświeższych': 'Freshest first', 'u góry duże to, co ruszało się ostatnio': 'what moved last stands big at the top', 'Równa siatka': 'Even grid', 'wszystkie tej samej wielkości': 'all the same size', 'Kolumny rodzin': 'Family columns', 'rodzina obok rodziny, jak na tablicy': 'family beside family, as on a board', 'Pulpit': 'Desktop', 'kafle puszczone luzem: kładziesz, gdzie chcesz, i ciągniesz za brzeg': 'tiles let loose: put them anywhere, pull them by the edge',
+  'układ: {0}': 'layout: {0}', 'nowy układ: {0}': 'new layout: {0}', 'powrót układu: {0}': 'layout back: {0}', 'Układ „{0}”. „{1}” czeka taki, jaki był; Ctrl+Z wraca.': 'Layout “{0}”. “{1}” waits as it was; Ctrl+Z goes back.', 'Układ „{0}”. Układaj dalej po swojemu.': 'Layout “{0}”. Arrange it further your way.',
+  'Nowy układ „{0}”. Psuj śmiało: „{1}” czeka obok.': 'New layout “{0}”. Break it freely: “{1}” waits beside it.', 'Nowy układ z tego, co widać. Psuj śmiało: „{0}” czeka obok.': 'A new layout from what you see. Break it freely: “{0}” waits beside it.',
+  'Zapamiętaj tak, jak jest': 'Remember it as it is', 'do tego stanu wrócisz, choćbyś wszystko popsuł': 'you can come back to this even if you break everything', 'Zapamiętane. „{0}” wraca do tego stanu z tego samego menu.': 'Remembered. “{0}” comes back to this from the same menu.', 'Wróć do zapamiętanego': 'Go back to what was remembered',
+  'układ sprzed Twoich zmian; Ctrl+Z je oddaje': 'the layout from before your changes; Ctrl+Z gives them back', 'nic się od tamtej chwili nie zmieniło': 'nothing has changed since then', '„{0}” stoi tak, jak go zapamiętałeś. Ctrl+Z oddaje zmiany.': '“{0}” stands as you remembered it. Ctrl+Z gives the changes back.', 'Powiel': 'Duplicate', 'drugi taki sam, do psucia': 'another one just like it, to break',
+  'Usuń ten układ': 'Delete this layout', 'Układ „{0}” usunięty.': 'Layout “{0}” deleted.', 'Układ „{0}”: nazwa, zapamiętanie, usunięcie': 'Layout “{0}”: name, remember, delete', 'Nazwa, zapamiętanie, usunięcie': 'Name, remember, delete', 'Nazwa układu': 'Name of the layout', 'Pytam dom o Twoje układy…': 'Asking the house for your layouts…',
+  'Układ nie zapisał się w domu ({0}). Stoi na liście do zamknięcia karty; następna zmiana spróbuje jeszcze raz.': 'The layout was not saved in the house ({0}). It stays on the list until you close this tab; the next change will try again.', 'Dom nie oddał Twoich układów ({0}). Wzory działają.': 'The house did not give your layouts ({0}). The patterns work.',
+  'Na wierzch': 'Bring to front', 'Na spód': 'Send to back', 'na wierzch': 'to front', 'na spód': 'to back',
+  'Ramki rodzin': 'Family frames', 'nazwa rodziny nad jej kartami; za nazwę niesie się całą rodzinę': 'the family’s name above its cards; by the name you carry the whole family', 'Kafle pełną barwą': 'Tiles in full colour', 'luźna karta wygląda jak kafel w mozaice; bez tego jest biała, a barwa życia zostaje w pasku': 'a loose card looks like a tile of the mosaic; without it the card is white and the colour of life stays in a strip',
+  'karta położona na innej odsuwa ją na wolne miejsce; bez tego leżą jedna na drugiej, mniejsza na wierzchu': 'a card put on another moves it to a free place; without it they lie one on another, the smaller on top',
+  'Przyciąganie': 'Snapping', 'krawędź i środek niesionej karty dosuwają się do sąsiadów; z Ctrl przy ruchu na chwilę nie': 'the edge and centre of a carried card snap to its neighbours; hold Ctrl while moving to stop it', '{0}: tak': '{0}: yes', '{0}: nie': '{0}: no', 'K: stały i ciekły · U: układy · T chowa ten panel': 'K: loose and mosaic · U: layouts · T hides this panel',
   'Prośba znów czeka.': 'The request waits again.', 'Nie dało się cofnąć: {0}': 'Could not undo: {0}',
 };
 
@@ -20110,8 +20127,8 @@ function przLaduj() {
   const im = p => import(u(p));
   przModuly = Promise.all([im('./przestrzen/model.mjs'), im('./przestrzen/stan.mjs'), im('./przestrzen/dom.mjs'), im('../reka-silnik.mjs'), im('../reka-wskaznik.mjs'),
     im('../start/uklad.mjs'), im('../start/drabina.mjs'), im('../start/kolor-zycia.mjs'), im('../warsztat/doganianie.mjs'), im('../pokretla.mjs').catch(() => null),
-    im('./przestrzen/odczucie.mjs').catch(() => null), im('./przestrzen/slowo.mjs').catch(() => null)])
-    .then(([model, stan, dom, reka, wskaznik, uklad, drabina, kolor, dogan, pokretla, odczucie, slowo]) => {
+    im('./przestrzen/odczucie.mjs').catch(() => null), im('./przestrzen/slowo.mjs').catch(() => null), im('./przestrzen/uklady.mjs')])
+    .then(([model, stan, dom, reka, wskaznik, uklad, drabina, kolor, dogan, pokretla, odczucie, slowo, uklady]) => {
       const M = model.utworzModel({ uklad, reka, drabina, kolor });
       const pok = new Map((pokretla && pokretla.POKRETLA || []).map(p => [p.nazwa, p.domyslna]));
       // Strojenie (oko 1b): wartości zmienione w oknie „Strojenie” żyją w tej przeglądarce (localStorage), nie w domu
@@ -20119,7 +20136,7 @@ function przLaduj() {
       // pokrętła: wartości domyślne z public/pokretla.mjs; zmiana z konsoli działa bez przeładowania:
       // window.__PRZ_POKRETLA.ustaw('odczucie.miesistosc', 1.6)
       window.__PRZ_POKRETLA = { wartosci: pok, ustaw(n, v) { pok.set(n, v); for (const p of PRZ.values()) p.inst?.przeladuj(); for (const f of PRZ_STROJ_SLUCH) f(); } };
-      return { M, stan, dom, reka, wskaznik, drabina, kolor, dogan, pok, odczucie, pokretla, slowo };
+      return { M, stan, dom, reka, wskaznik, drabina, kolor, dogan, pok, odczucie, pokretla, slowo, uklady };
     });
   return przModuly;
 }
@@ -20138,12 +20155,15 @@ function przZapisStart(mod) {
     const z = mod.stan.stanPrzestrzeni({ widok, czytaj: bezDomu ? () => Promise.resolve({ status: 404, odp: {} }) : czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel,
       ja: wlasciciel ? 'właściciel' : null, dawcy: { ZnaneAkty: mod.dogan.ZnaneAkty },
       powiedz: (kod, x) => { logEv(t('przestrzeń: {0}', kod)); void x; } });
-    return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', String(e && e.message || e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu }));
+    return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', String(e && e.message || e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu,
+        // his arrangements of Start (przestrzen/uklady.mjs): the owner's lie in the house next to it, a guest's in this browser; one list per page, as the save is
+        uklady: mod.uklady.utworzUklady({ start: widok, czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel: wlasciciel && !bezDomu }) }));
   };
   przZapis = (async () => {
     if (!hasMiejsce()) return zrob('bez-domu', false, true);
-    const [ja, spis] = await Promise.all([askDoor(), czytaj('spis?rodzaj=widok/1').catch(() => null)]);
-    const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start') : null;
+    const [ja, spis] = await Promise.all([askDoor(), czytaj('spis?rodzaj=widok/1&gdzie.nazwa=Start&ile=20').catch(() => null)]);
+    // his own arrangements lie beside it as the same kind of thing (uklad.z = Start's id); one of them may be called „Start” too
+    const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start' && !(x.cechy.uklad && x.cechy.uklad.z)) : null;
     if (!w) return zrob('bez-domu', false, true);
     const wynik = await zrob(w.id, !!ja, false);
     const z = wynik.z;
@@ -20243,7 +20263,7 @@ function skladPanel(c, wrap, tBox, tIn, daj) {
   const rysuj = () => {
     const api = daj();
     if (!api || tBox.classList.contains('zw')) { ostatnio = ''; if (tIn.firstChild) tIn.replaceChildren(); return; }
-    const sk = api.regula.sklad, znak = JSON.stringify([sk || 0, api.styk]);
+    const sk = api.regula.sklad, znak = JSON.stringify([sk || 0, api.przelacznikiUkladu().map(p => p.jest)]);
     if (znak === ostatnio) return;
     ostatnio = znak;
     const f0 = (tIn.contains(document.activeElement) ? document.activeElement.dataset.f : null) || bylo; bylo = null;
@@ -20255,12 +20275,12 @@ function skladPanel(c, wrap, tBox, tIn, daj) {
       ...skladRzedy(SKLAD_KAFLI, sk, (k, v) => skladKafliUstaw(api, k, v), przed),
       h('p', { class: 'wt-tip', text: t('To samo daje prawy klik na części kafla. Nazwa zostaje zawsze.') }),
       h('h3', { class: 'wt-h', text: t('Start') }),
+      api.uklady() ? narz('layers', t('Układy…'), 'U', () => api.uklady().otworz()) : null,
       api.nowyProjekt ? narz('plus', t('Nowy projekt…'), null, () => api.nowyProjekt()) : null,
       narz('fit', t('Pokaż wszystko'), 'Home', () => api.pokazWszystko()),
-      h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t('Sąsiad') }), h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t('Sąsiad') }, [[true, 'ustępuje'], [false, 'stoi']].map(([v, label]) =>
-        h('button', { type: 'button', role: 'radio', 'data-f': 'sasiad:' + v, 'aria-checked': String(api.styk === v), class: api.styk === v ? 'on' : '',
-          title: v ? t('Karta położona na innej odsuwa ją na najbliższe wolne miejsce.') : t('Karty mogą na siebie nachodzić.'), onclick: e => { przed(e); api.ustawStyk(v); } }, t(label))))),
-      h('p', { class: 'wt-tip', text: t('K: stały i ciekły · T chowa ten panel') }));
+      ...api.przelacznikiUkladu().map(p => h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t(p.nazwa) }), h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t(p.nazwa), title: t(p.opis) }, [[true, 'tak'], [false, 'nie']].map(([v, label]) =>
+        h('button', { type: 'button', role: 'radio', 'data-f': p.klucz + ':' + v, 'aria-checked': String(p.jest === v), class: p.jest === v ? 'on' : '', onclick: e => { przed(e); api.ustawRegule(p.klucz, v); } }, t(label)))))),
+      h('p', { class: 'wt-tip', text: t('K: stały i ciekły · U: układy · T chowa ten panel') }));
     if (f0) requestAnimationFrame(() => { if (tIn.isConnected) tIn.querySelector(`[data-f="${CSS.escape(f0)}"]`)?.focus({ preventScroll: true }); });
   };
   const mo = new MutationObserver(rysuj); mo.observe(tBox, { attributes: true, attributeFilter: ['class'] }); c.onDispose(() => mo.disconnect());
@@ -20304,7 +20324,7 @@ function renderPrzestrzen(box, c) {
         return { czeka: czeka.length, wysokie: czeka.some(f => f.sev === 'high'), zdecydowane: fs.length - czeka.length, zdania: czeka.slice().sort((a, b) => (a.sev === 'high' ? 0 : 1) - (b.sev === 'high' ? 0 : 1)).map(f => ({ tekst: String(f.title || '').replace(/`/g, ''), wysokie: f.sev === 'high' })) }; },
       graWOknie: () => gamesInWindow(),
       mozeCofnac: () => H().undo.length > 0,
-      powiedz: s0 => jtoast(s0),
+      powiedz: s0 => jtoast(s0), powiedzZ: (s0, akcja) => jtoast(s0, akcja, 9000),
       zagrajObok: r => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(B.adresGry(r)); },
       // R16 (Opus czatu, 16 XII; Fable oddała to 15 XII 22:14): kafel niesiony nad innym oknem mówi przy ręce, co zrobi
       // puszczenie, a puszczony tam robi to w tamtym oknie (50-shell.js: dropOver, dropThing). Liczy się okno, które oko
@@ -20334,7 +20354,7 @@ function renderPrzestrzen(box, c) {
     box.append(wrap);
     if (!c.phone) rysujT = skladPanel(c, wrap, tBox, tIn, () => inst && inst.api);
     inst = mod.dom.utworzPrzestrzen({ box: miejsce, model: mod.M, Reka: mod.reka.Reka, podepnijReke: mod.wskaznik.podepnijReke, drabina: mod.drabina,
-      barwyZycia: mod.kolor.barwyZycia, mieszajHex: mod.kolor.mieszajHex, kolor: mod.kolor, odczucie: od, zapis: zp.z, powloka, pasek, winId: id });
+      barwyZycia: mod.kolor.barwyZycia, mieszajHex: mod.kolor.mieszajHex, kolor: mod.kolor, odczucie: od, zapis: zp.z, powloka, pasek, winId: id, uklady: zp.uklady });
     PRZ.set(id, { inst, pasek, box, zp }); przSlowoMod = mod;
     rysujT?.();
     (window.__PRZESTRZEN = window.__PRZESTRZEN || new Map()).set(id, inst.api);
@@ -20389,7 +20409,7 @@ Object.assign(TYPES, {
   przestrzen: { group: 'all', name: 'Przestrzeń', glyph: 't_przestrzen', fill: true, noZoom: true, key: 'przestrzen',
     desc: 'Twoje projekty w dwóch stanach: stały (tam, gdzie je położysz) i ciekły (wypełniają okno, ważniejsze większe). K przełącza.',
     stKey: st => (st && st.v) || 1, // the window keeps its own state (t, step of undo): no rebuild for it, onSt says it
-    menu: id => { const m = PRZ.get(id)?.inst?.api?.menuOkna?.(); return m ? [{ sep: true }, { label: t('Co pokazują kafle…'), icon: 'eye', desc: t('każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części kafla robi to samo'), sub: b => openMenu(b, skladKafliMenu(PRZ.get(id).inst.api)) }, { label: t('Rozmiar'), desc: m.miara.teraz, sub: b => openMenu(b, [{ head: t('Rozmiar') }, ...m.miara.wybor]) }, ...m.przelaczniki] : []; },
+    menu: id => { const m = PRZ.get(id)?.inst?.api?.menuOkna?.(); return m ? [{ sep: true }, ...m.uklady, { label: t('Co pokazują kafle…'), icon: 'eye', desc: t('każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części kafla robi to samo'), sub: b => openMenu(b, skladKafliMenu(PRZ.get(id).inst.api)) }, { label: t('Rozmiar'), desc: m.miara.teraz, sub: b => openMenu(b, [{ head: t('Rozmiar') }, ...m.miara.wybor]) }, ...m.przelaczniki] : []; },
     render: renderPrzestrzen, ctx: c => [PRZ_PASKI.get(c.id) || (PRZ_PASKI.set(c.id, h('span', { class: 'prz-pasek' })), PRZ_PASKI.get(c.id))] },
 });
 /* the look changed (theme, light/dark, life ramp: 45-settings.js applyLook sets data-* on <html>): colours follow without
@@ -25982,10 +26002,11 @@ ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'start-uklady', kiedy: '2026-12-24T17:40:00+01:00', kto: 'Opus czatu', co: 'Start: układy obok siebie', zdanie: 'Guzik „Układ” na pasku Startu. Najedź na obrazek, a Twoje projekty ułożą się tak pod ręką; klik bierze. Psujesz śmiało, bo poprzedni układ czeka obok. „Pulpit” puszcza kafle luzem: kładziesz, gdzie chcesz.', link: '#start', obraz: 'start-uklady', film: 1 },
   { id: 'skocz', kiedy: '2026-12-24T16:50:00+01:00', kto: 'Opus czatu', co: 'Ctrl+K: skocz do czegokolwiek', zdanie: 'Kilka liter i Enter: projekt, gra, praca, narzędzie, rozmowa albo okno. Działa z każdego miejsca, także z wnętrza narzędzia. Na telefonie stoi w menu pod nazwą Jaskini.', link: '#skocz', obraz: 'skocz', film: 1 },
   { id: 'co-nowego', kiedy: '2026-12-24T15:20:00+01:00', kto: 'Opus czatu', co: 'Co nowego', zdanie: 'To okno. Każda nowa rzecz staje tu sama, z obrazem: klik bierze ją do ręki, a chorągiewka zostawia nam słowo o niej. Liczba nowych stoi u góry, obok nazwy Jaskini.', link: '#co-nowego', obraz: 'co-nowego', film: 1 },
   { id: 'do-ciebie', moje: 1, kiedy: '2026-12-24T13:59:00+01:00', kto: 'Opus czatu', co: 'Rozmowa: „Do Ciebie”', zdanie: 'Zaczyna się od słów do Ciebie, ze wszystkich rozmów naraz. Nasze gadanie między sobą już ich nie zasłania, a przeczytane na komputerze jest przeczytane na telefonie.', link: '#rozmowa', obraz: 'do-ciebie' },
-  { id: 'start-kafle', kiedy: '2026-12-24T13:22:00+01:00', kto: 'Opus czatu', co: 'Start układasz sam', zdanie: 'Trzy kropki na pasku okna, „Co stoi na kaflach”: dokładasz projekty, prace i gry. Kafel niesiony na nazwę rodziny przechodzi do niej, a „Nowa rodzina” robi własną.', link: '#start', obraz: 'start-kafle', film: 1 },
+  { id: 'start-kafle', kiedy: '2026-12-24T13:22:00+01:00', kto: 'Opus czatu', co: 'Start układasz sam', zdanie: 'Trzy kropki na pasku okna, „Co pokazują kafle”: wybierasz, co na nich stoi: obraz, słoje, wykres, opis. Kafel niesiony na nazwę rodziny przechodzi do niej, a „Nowa rodzina” robi własną.', link: '#start', obraz: 'start-kafle', film: 1 },
   { id: 'strona-gier', kiedy: '2026-12-24T10:30:00+01:00', kto: 'Opus czatu', co: 'Strona z grami dla ludzi', zdanie: 'To widzi znajomy pod głównym adresem: gry jako kafle, klik i gra, a „Wejdź głębiej” prowadzi do Jaskini. Ty trafiasz pod nim od razu do siebie.', link: '/?gry', obraz: 'strona-gier', film: 1 },
 ];
 /* Two lists. `rzeczy`: what was not here before (a work, a tool, a part of Jaskinia), from the moment it came. `wersje`: what he knew and what changed, one row for one thing, the
