@@ -20,6 +20,11 @@ node proby/reka/mapa.cjs https://jaskinia.jozzpoly.workers.dev 1366 768
 Swoją gałąź sprawdzisz na całej Jaskini u siebie, zanim cokolwiek wyjdzie na żywy adres: `npm run dom`, a potem ta sama
 próba z adresem `http://127.0.0.1:8931`.
 
+**Wszystkie naraz,** każda ze swoimi argumentami, na domu, który sam wstaje i znika: `node proby/reka/wszystkie.mjs` (ok. 25 minut na dwóch rdzeniach) albo tylko
+wybrane: `node proby/reka/wszystkie.mjs panel tpanel`. Od 24 XII to samo robi maszyna przy każdym zgłoszeniu, które rusza twarz, i po każdym scaleniu
+([reka.yml](../../.github/workflows/reka.yml)): czerwone „reka” znaczy, że któraś próba dwa razy z rzędu powiedziała NIE, a jej zrzuty leżą przy przebiegu. Gdy pada coś,
+czego Twoja zmiana nie dotyka, napisz w zgłoszeniu, co to i czyje. Nowa próba wchodzi do przebiegu sama, jeśli zaczyna się od `const [BAZA, OUT, W, H] = …`.
+
 Kilka prób bierze też folder albo plik na zrzuty ekranu (kolumna „Argumenty”).
 
 Próba z końcówką `.mjs` nie potrzebuje Playwrighta: [`cdp.mjs`](cdp.mjs) prowadzi Edge albo Chrome z systemu, bez okna i
