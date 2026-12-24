@@ -23,7 +23,7 @@ function zywaZapros(id) {
   promptPop(RT.get(id)?.head || document.body, t('Kogo zapraszasz do budowania? (imię)'), '', v => { if (!v) return; p.zaprasza = { okno: id }; p.l.zaproszenia('zapros', { nazwa: v }); });
 }
 async function zywaDajLink(p, c, nowe) {
-  const a = adresOkna(c && L.wins[c.okno] ? c.okno : (zywaKto(p)[0] || {}).id); if (!a || !a.id) return;
+  const a = adresOkna(c && L.wins[c.okno] ? c.okno : (zywaKto(p).find(x => x.zywa === p.klucz) || {}).id); if (!a || !a.id) return;
   const link = await kopiujLink(a, '#z=' + nowe.tajne, t('{0} zbuduje tu z Tobą. Link jest skopiowany, wyślij go. Kto go ma, ten buduje; odwołasz to w menu tego okna.', nowe.nazwa));
   if (link) logEv(t('zaproszenie: {0}', nowe.nazwa));
 }

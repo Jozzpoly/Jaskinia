@@ -77,7 +77,7 @@ async function zywaDoPokoju(p, swieza = false) { // swieza: this very moment lai
         p.razem = !!d.razem; p.agenciTu = !!d.agenci; p.punktBlad = d.punkt_blad || null; if (d.format) p.format = d.format; if (p.dom && d.punkt) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.punkt.wersja, baza: s, reka: s, doszly: [] }; }
         if (zm && p.moge && !p.wniesione) { p.wniesione = true; const r = p.u.przyjmij({ baza, latka: zm, kto: 'ja', nazwa: t('zmiany z tego urządzenia'), kiedy: Date.now() }); if (r.zmiana) zywaZPokoju(p, r.zmiana.latka, { skad: 'ruch', kto: 'ja', krok: r.zmiana.krok }); p.l.pchnij(); }
         for (const q of p.poczatki || []) { const pelny = zywaDopelnij(p.d.stan, q.pocz, new Set(q.znane)); if (pelny !== p.d.stan) zywaZmiana(p, ZS.roznica(p.d.stan, pelny), { samo: true, od: null }); } // what the tools open here add to a scene of somebody else
-        if (p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy || {}, p.format); zywaGuziki(p, true); // the windows get the whole state a moment later, with what the entry changed ('wejscie')
+        if (p.moge && !p.tylkoScena) p.l.opis(zywaSkrotOpisu(p), p.opisy || {}, p.format); zywaGuziki(p, true); // the windows get the whole state a moment later, with what the entry changed ('wejscie')
       },
       wyszedl: () => zywaGuziki(p, true), obecni: () => zywaGuziki(p, true),
       nie: d => { if (d.spor) zywaPowiedzCofniete(p, { spor: { ...d.spor, kto: d.spor.kto === p.jaTu ? 'ja' : d.spor.kto }, krok: d.krok }); else if (d.powod) jtoast(p.nazwa + ': ' + d.powod, null, 6000); },
@@ -110,7 +110,7 @@ function zywaZPokoju(p, delta, s) {
 }
 /* somebody else did something in the work under his eyes: said once for a row of steps, with the way to take it back */
 function zywaPowiedzCudzy(p, s) {
-  if (!zywaKto(p).length || Date.now() - (p.cudzyT || 0) < 6000) return; p.cudzyT = Date.now();
+  if (p.tylkoScena || !zywaKto(p).length || Date.now() - (p.cudzyT || 0) < 6000) return; p.cudzyT = Date.now();
   jtoast(zywaImie(s.kto) + ' · ' + p.nazwa + ': ' + s.krok.nazwa + '.', p.moge ? { label: t('Cofnij'), act: () => zywaPowiedzCofniete(p, zywaCofnij(p, { nr: s.krok.nr })) } : null, 7000);
 }
 const zywaImie = kto => (kto === 'ja' ? t('Ty') : kto === 'gość' || !kto ? t('gość') : String(kto).startsWith('gość:') ? kto.slice(5) + ' (' + t('gość') + ')' : rzAutor({ cechy: {}, utworzyl: kto }).imie || kto);

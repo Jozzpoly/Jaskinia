@@ -25,7 +25,7 @@ const zywaGosp = e => (typeof czyjBok === 'function' ? czyjBok(e.id) : null); //
 const zywaPrzypieta = e => { const g = zywaGosp(e); return ZYWE.get(g ? (LIVE.get(g) || {}).zywa : ((oknoStan(e.id) || {}).st || {}).zywaPrzy) || null; };
 const zywaNaCo = e => zywaPrzypieta(e) || (zywaGosp(e) ? null : zywaTeraz());
 const zywaOkna = id => { const e = LIVE.get(id); return e ? ZYWE.get(e.zywa) || (e.zywaPatrzy ? zywaNaCo(e) : null) : null; };
-const zywaKto = p => [...LIVE.values()].filter(x => x.zywa === p.klucz || (x.zywaPatrzy && zywaNaCo(x) === p));
+const zywaKto = p => [...LIVE.values()].filter(x => x.zywa === p.klucz || (x.sceny && x.sceny.has(p.klucz)) || (x.zywaPatrzy && zywaNaCo(x) === p));
 function zywaPowiedz(p, msg, bez) { for (const x of zywaKto(p)) if (x.id !== bez) liveTalk(x, { ...msg, klucz: p.klucz, w: p.w }); }
 /* names a person can read: the tool may describe its parts (opis: { 'swiatlo.moc': { nazwa, od, do, krok, jedn, wybor } }), else
    the last word of the path */
@@ -203,6 +203,23 @@ async function zywaOtworz(e, d) {
   if (typeof pasekAdresu === 'function') pasekAdresu(); // the bar names the work, not only the tool (59a-linki.js)
   return p;
 }
+/* A second scene in one window (24 Dec): the car stands on the map that is being built in the window beside it (Jozz: one map, and every game reads it in its own way).
+   The window hears that scene live and may say where in it it is; it is changed where it is built. Opened here by another window it is the same document, so a block put
+   down there is here at once; otherwise it comes through its room, and nothing of it is kept in this browser */
+async function zywaScena(e, id) {
+  if (!guestPath(e.url)) throw new Error(t('na cudze prace patrzy tylko okno z tego domu'));
+  if (typeof id !== 'string' || !GOSC_ID.test(id)) throw new Error(t('scena: podaj id pracy, która leży w domu'));
+  const jest = () => [...ZYWE.values()].find(x => zywaRzeczPokoju(x) === id && !x.oglada); let p = jest();
+  if (!p) {
+    const r = await pracaPelna(id, null), c = r && r.cechy; if (!c || !c.stan || typeof c.stan !== 'object') throw new Error(t('dom nie oddał teraz tej sceny')); p = jest(); // another window may have asked for it meanwhile
+    if (!p) {
+      const klucz = 'p-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20), tu = typeof c.gosc === 'string' ? c.gosc : null;
+      p = { klucz, tylkoScena: true, d: ZS.dokument({ stan: c.stan }), w: 1, ost: [], laczy: [], znane: [], samo: new Set(arr(c.samo).filter(s => typeof s === 'string')), dom: null, zrodlo: { id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 80) }, wDrodze: null, opis: {}, opisy: {}, nazwa: lstr(c.stan.nazwa, 40) || lstr(c.nazwa, 40), gosc: tu, format: zywaFormat(c.format), pamiec: null, tm: 0, brudna: false, bezZapisu: false, cofT: 0, kiedy: 0 };
+      p.znak = p.d.znak(); p.byl = p.d.stan; ZYWE.set(klucz, p);
+    }
+  }
+  (e.sceny ||= new Set()).add(p.klucz); zywaDoPokoju(p); return p;
+}
 /* what is kept of a work in this browser */
 const zywaRekord = (p, kiedy) => ({ klucz: p.klucz, gosc: p.gosc, nazwa: p.nazwa, laczy: p.laczy, znane: p.znane, samo: [...p.samo], zapis: p.d.zapis(), dom: p.dom || null, zrodlo: p.zrodlo || null, wDrodze: p.wDrodze || null, format: p.format || null, opisy: p.opisy || {}, pamiec: p.l ? (p.u.czeka ? { id: p.pokojId, ...p.u.pamiec() } : null) : p.pamiec ? { ...p.pamiec, stad: undefined } : null, kiedy });
 /* a work that just came takes the values it goes after, and gives its own to those that go after it */
@@ -226,12 +243,20 @@ async function zywaWiadomosc(e, d) {
     if (d.co === 'obok') { if (e0.zywaPatrzy) { e0.zywaObokChce = true; e0.zywaObokK = null; } odp(true); return; } // a panel that can show two works at once (52k-obok.js)
     if (d.co === 'otworz') {
       if (d.ktora === 'pod-reka') { if (!guestPath(e0.url)) throw new Error(t('na cudze prace patrzy tylko okno z tego domu')); /* a page from elsewhere could carry them away */ e0.zywaPatrzy = true; odp(true, zywaPatrzOpis(e0)); return; }
+      if (d.scena) { odp(true, { ...zywaOpis(await zywaScena(e0, d.scena)), okno: e.id }); return; }
       await czyjaGra(e0, d); const p = await zywaOtworz(e0, d);
       odp(true, { ...zywaOpis(p), okno: e.id, widok: zywaWidok(zywaWidokKlucz(e0, p)) }); // okno: the name others see this window under (praca-obecni)
       if (L.focus === e.id) zywaFokus(e.id); else if (!zywaReka || p.klucz === zywaOstatnia) zywaFokus(e.id, true); // after a reload the panel looks where it looked
       return;
     }
-    const p = ZYWE.get(d.klucz); // only a work this window holds or looks at
+    const p = ZYWE.get(d.klucz), scena = !!p && e0.zywa !== p.klucz && !!e0.sceny && e0.sceny.has(p.klucz); // only a work this window holds or looks at
+    if (scena) { // a second scene: read, and where in it this window is
+      if (d.co === 'stan') odp(true, zywaOpis(p));
+      else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); zywaGdzieDalej((e0.sceneGdzie ||= {}), p, { o: e.id, x: d.gdzie }); } odp(true); }
+      else if (d.co === 'obecni') { e0.zywaObecni = true; odp(true, zywaObecniTeraz(p, e.id)); }
+      else odp(false, t('ta scena stoi w tym oknie do czytania; zmienia się ją tam, gdzie się ją buduje'));
+      return;
+    }
     if (!p || (e0.zywa !== p.klucz && !(e0.zywaPatrzy && zywaNaCo(e0) === p))) {
       if (d.co === 'zmien') odp(true, { nieaktualne: true });
       else if (d.co === 'stan' && e0.zywaPatrzy) odp(true, zywaOpis(zywaNaCo(e0)));
@@ -279,6 +304,7 @@ function zywaFokus(id, sama) { // sama: nobody touched it, the page chose it for
 function zywaPoPodmianie(e, czeka) {
   const p = ZYWE.get(e.zywa);
   if (p) liveTalk(e, { type: 'praca-calosc', ...zywaOpis(p) }); else if (e.zywaPatrzy) zywaPokaz(e);
+  for (const k of e.sceny || []) { const q = ZYWE.get(k); if (q) liveTalk(e, { type: 'praca-calosc', ...zywaOpis(q) }); }
   for (const d of (czeka || [])) zywaWiadomosc(e, d); // what it wrote at its start, while it still waited hidden
 }
 /* the layout says this window holds another work now (Ctrl+Z over „Nowa praca”, a choice from the list, another tab of his) */
@@ -320,7 +346,7 @@ const ZYWA_BC = (() => { try { return new BroadcastChannel('jaskinia-zywa-praca'
    put down became four (the attack, 22 Dec). The time of the last save lies in a store of its own, for a look costs nothing there */
 function zywaZapisz(p, zegnaj) {
   clearTimeout(p.tm); p.tm = 0;
-  if (!p.brudna || p.bezZapisu) return;
+  if (!p.brudna || p.bezZapisu || p.tylkoScena) return;
   if (!zywaBaza) { zywaOtworzBaze().then(b => { if (b) zywaZapisz(p); }); return; }
   const zle = err => { p.brudna = true; console.error(err); if (Date.now() - (p.mowilem || 0) > 60000) { p.mowilem = Date.now(); jtoast(t('Ta przeglądarka nie zapisała pracy „{0}”: {1}. Praca zostaje na ekranie; spróbuję przy następnej zmianie.', p.nazwa, zywaTekst(err)), null, 15000); } };
   try {
