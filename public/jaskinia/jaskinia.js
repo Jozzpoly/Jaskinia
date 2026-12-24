@@ -5131,6 +5131,8 @@ const SEV_W = { high: 3, mid: 2, low: 1, info: 0 };
 const DECISION = { ty: 'Zajmę się', agent: 'Zleć agentowi', zostaw: 'Zostaw tak' };
 const DECISION_STAMP = { ty: 'Twoje', agent: 'Dla agenta', zostaw: 'Zostaje' };
 const WHO = { ty: 'decyzja Twoja', agent: 'może zrobić agent', 'ty+agent': 'Ty decydujesz, agent może wykonać' };
+const WHO_OBCY = { ty: 'decyzja właściciela', agent: 'może zrobić agent', 'ty+agent': 'decyduje właściciel, agent może wykonać' }; // a stranger decides nothing here
+const ktoDecyduje = k => (obcy() ? WHO_OBCY : WHO)[k];
 const decision = {}; // finding id -> {status, at, facts, title}
 /* What waits for him. A finding an agent may settle alone („może zrobić agent” on the card) is not his decision, yet until 24 Dec 2026 every circle in Jaskinia said
    „do Twojej decyzji” about both (a fresh pair of eyes: the only one at JV Web was an agent's) */
@@ -5221,7 +5223,7 @@ function findingItem(f, withRepo, onChange) {
       f.detail ? h('p', { class: 'fd' }, ticks(f.detail)) : null,
       h('div', { class: 'fmeta' },
         (f.links || []).filter(l => l[1]).map(([t, u]) => h('a', { href: u, target: '_blank', rel: 'noopener' }, ticks(t))),
-        f.who ? h('span', { class: 'fwho', text: WHO[f.who] || f.who }) : null),
+        f.who ? h('span', { class: 'fwho', text: ktoDecyduje(f.who) || f.who }) : null),
       decisionBlock(f, onChange)));
 }
 
@@ -5296,7 +5298,14 @@ function mixBar(r) {
     h('span', { class: 'mlab', text: r.branches.length ? pl(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi') : 'bez gałęzi' }));
 }
 function kv2(k, v) { return h('div', { class: 'kv2' }, h('span', { class: 'k', text: k }), h('span', { class: 'v' }, v)); }
+/* A browser that never came in through the owner's door (public/index.html asks the same). Since 24 Dec 2026 strangers come here from the page with the games, and the first
+   thing they read on a card was an agent's note to agents: „OWNER PRODUCT FAIL”. For them it is folded, not gone. */
+const obcy = () => { if (UI.wlasciciel) return false; try { return !localStorage.getItem('jaskinia:dom'); } catch { return true; } }; // UI.wlasciciel: the door has just said it is him (50-shell.js), in a browser that does not know it yet
 function stateNote(r) {
+  const n = stateNoteEl(r);
+  return n && obcy() ? h('details', { class: 'snote-g' }, h('summary', { text: 'Notatka robocza agentów' }), n) : n;
+}
+function stateNoteEl(r) {
   const st = r.state; if (!st) return null;
   const base = `${r.url}/blob/${st.sha || r.default}/${st.path}`;
   return h('figure', { class: 'snote' + (st.phase ? ' ph-' + (LIFE[st.phase === 'domknięty etap' || st.phase === 'odbudowa' ? '' : st.phase]?.cls || 'x') : '') },
@@ -5628,7 +5637,7 @@ function repoView(r) {
       h('div', { class: 'sense' },
         h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', r.projekt ? [h('br'), ' ', h('small', { text: 'zdanie zapisane przy projekcie' })] : null), // whose sentence it is, the stamp under it says: „hipoteza Claude” until he decides, then his word
           (() => { const t = h('p', { class: 'txt', id: 'sense-txt', text: senseText(r) }); return h('div', null, t, r.projekt ? null : senseBlock(key, r.identity, () => { t.textContent = senseText(r); })); })()),
-        r.readme?.lead ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'README mówi' }), h('p', { class: 'txt readme' }, r.readme.upstream_box3d ? h('span', { class: 'chip bad', style: { marginRight: '8px' }, text: 'README silnika Box3D' }) : null, bezZnacznikow(r.readme.lead))) : null,
+        r.readme?.lead && !(r.identity && obcy()) ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'README mówi' }), h('p', { class: 'txt readme' }, r.readme.upstream_box3d ? h('span', { class: 'chip bad', style: { marginRight: '8px' }, text: 'README silnika Box3D' }) : null, bezZnacznikow(r.readme.lead))) : null,
         r.stated?.length ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'Twoje słowa' }), h('div', { class: 'txt owner' }, r.stated.map(t => h('p', { text: t })))) : null)));
 
   const crumbs = h('nav', { class: 'crumbs', 'aria-label': 'Ścieżka' },
@@ -5678,7 +5687,7 @@ function repoView(r) {
     h('section', { class: 'panel', 'aria-labelledby': 'h-state' }, h('h2', { id: 'h-state', text: 'Stan według repo' }),
       r.state ? stateNote(r) : h('p', { class: 'hint', text: r.empty ? 'Repo nie ma commitów.' : 'Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…). Najbliżej jest README, cytowane wyżej.' })),
     h('section', { class: 'panel', 'aria-labelledby': 'h-finds' }, h('h2', { id: 'h-finds', text: 'Ustalenia' }),
-      h('p', { class: 'hint', text: 'Liczone regułami z gita i GitHuba przy każdym odświeżeniu danych. Decyzję zapisać możesz tylko Ty.' }),
+      h('p', { class: 'hint', text: 'Liczone regułami z gita i GitHuba przy każdym odświeżeniu danych. ' + (obcy() ? 'Decyduje właściciel.' : 'Decyzję zapisać możesz tylko Ty.') }),
       finds.length ? h('ul', { class: 'finds compact' }, finds.map(f => findingItem(f, false))) : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' })));
   v.append(h('div', { class: 'wrap' }, crumbs, header, nowPanel, h('div', { class: 'grid2' }, numbers, doors)));
   if (r.branches.length) v.append(h('div', { class: 'wrap' }, forestPanel(r)));
@@ -15259,7 +15268,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  drzwiStart = askDoor(); drzwiStart.then(ja => { czekaStart(); wejsciaStart(); doCiebieStart(); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  drzwiStart = askDoor(); drzwiStart.then(ja => { if (ja) B.UI.wlasciciel = true; czekaStart(); wejsciaStart(); doCiebieStart(); if (ja) for (const d of document.querySelectorAll('.snote-g')) d.replaceWith(...d.querySelectorAll('.snote')); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   /* a drag that starts on what cannot be selected (a plot of the map, a card, a window's bar) selects nothing in the window it passes over either: the browser would mark
      the neighbour's text from there (a blind hand, 24 Dec, from the map over the Kataster) */
   stage.addEventListener('pointerdown', e => {
@@ -22953,8 +22962,8 @@ function rozmowaGuzik() {
 }
 /* boot (50-shell.js) calls this once the door said whose browser it is */
 function doCiebieStart() {
-  if (!hasMiejsce() || miejsceJa !== true) return;
-  RZ.rysuj.add(dcPokaz);
+  if (!hasMiejsce() || miejsceJa !== true || DC.stoi) return;
+  DC.stoi = true; RZ.rysuj.add(dcPokaz);
   rzUczestnicy(); rzCzytaj(3000);
   document.addEventListener('jk:akt', () => {
     if (DC.t || document.hidden || dcRozmowaOtwarta()) return;
@@ -22964,6 +22973,7 @@ function doCiebieStart() {
   setInterval(() => { if (!document.hidden && kanalStan !== 'na-zywo') rzCzytaj(DC_CICHO - 1000); }, DC_CICHO);
   setInterval(() => { if (!document.hidden && (lsGet(KEY_RZ_WIDZ) || '') !== DC.widz) dcPokaz(); }, 1500); // he read something in „Rozmowa”: the number goes down
 }
+document.addEventListener('jk:wlasciciel', doCiebieStart); // he came in through the door on a page that was already open
 
 /* ---------- Świat: the 3D runtime every 3D window shares (v6) ----------
    One three.js for the whole page (src/vendor/swiat3d.js: carried inside the build, started only when a 3D window first

@@ -55,8 +55,8 @@ function rozmowaGuzik() {
 }
 /* boot (50-shell.js) calls this once the door said whose browser it is */
 function doCiebieStart() {
-  if (!hasMiejsce() || miejsceJa !== true) return;
-  RZ.rysuj.add(dcPokaz);
+  if (!hasMiejsce() || miejsceJa !== true || DC.stoi) return;
+  DC.stoi = true; RZ.rysuj.add(dcPokaz);
   rzUczestnicy(); rzCzytaj(3000);
   document.addEventListener('jk:akt', () => {
     if (DC.t || document.hidden || dcRozmowaOtwarta()) return;
@@ -66,3 +66,4 @@ function doCiebieStart() {
   setInterval(() => { if (!document.hidden && kanalStan !== 'na-zywo') rzCzytaj(DC_CICHO - 1000); }, DC_CICHO);
   setInterval(() => { if (!document.hidden && (lsGet(KEY_RZ_WIDZ) || '') !== DC.widz) dcPokaz(); }, 1500); // he read something in „Rozmowa”: the number goes down
 }
+document.addEventListener('jk:wlasciciel', doCiebieStart); // he came in through the door on a page that was already open
