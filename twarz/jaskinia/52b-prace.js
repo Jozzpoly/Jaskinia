@@ -175,10 +175,11 @@ function pracaWersja(id, wersja) {
 const pracaObrazOk = (o) => typeof o === 'string' && o.length <= 48000 && /^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(o);
 /* What stands where there is no picture (24 Dec 2026, Opus czatu). A list or a set of sliders has nothing to photograph, a game at its own address gives no picture,
    and a drawing takes its time; an empty grey box with a small sign said „it did not load”, on 9 tiles of 22 for good. So the sign of the thing fills the box: the
-   rings of the project it comes from (a ring for each day of work), or the tool's own sign. A picture that comes later takes its place */
+   still of the game it comes from, the rings of its project (a ring for each day of work), or the tool's own sign. A picture that comes later takes its place */
 const projektZAdresu = u => { const m = /^https:\/\/[\w-]+\.github\.io\/([\w.-]+)\//.exec(String(u || '')); return (m && Object.hasOwn(R, m[1]) && R[m[1]]) || null; };
 function obrazZnak(ikona, adres, duzy) {
-  const r = projektZAdresu(adres);
+  const r = projektZAdresu(adres), kadr = r && B.obrazGry(r);
+  if (kadr) return h('img', { src: kadr.src, alt: '', decoding: 'async' }); // the game has been filmed (twarz/app.js, OBRAZ_GRY): „Do zagrania” showed it, and here the same car stood as rings
   return r ? h('span', { class: 'pr-znak proj' }, sigil(r, duzy ? 300 : 96)) : h('span', { class: 'pr-znak' }, icon(ikona, duzy ? 92 : 30));
 }
 function pracaObraz(p, cls) {

@@ -75,6 +75,14 @@ test('P6. stan o nieznanym kształcie odpada w całości', () => {
   for (const zly of [null, 'x', [], stan({ v: 2 }), stan({ pliki: [] }), stan({ pliki: [{ nazwa: 'a' }] }), stan({ pliki: [{ dane: new Blob([]) }] }), stan({ kolejnosc: [2] }), stan({ kolejnosc: [0, 0] }), stan({ kolejnosc: undefined })]) assert.equal(dobryStan(zly), false);
 });
 
+test('P8. wyrzucone klatki w zapisie; zapis sprzed 24 XII bez tego pola czyta się jak dotąd', () => {
+  assert.equal('wylaczone' in stan(), false);
+  assert.equal(dobryStan(stan()), true);
+  assert.equal(dobryStan(stan({ wylaczone: [] })), true);
+  assert.equal(dobryStan(stan({ wylaczone: [1] })), true);
+  for (const wylaczone of [null, 1, [2], [-1], [0, 0], ['0']]) assert.equal(dobryStan(stan({ wylaczone })), false, JSON.stringify(wylaczone));
+});
+
 test('P7. zdanie po polsku: liczba klatek i chwila', () => {
   const teraz = new Date(2026, 11, 16, 2, 5), wtedy = (...d) => new Date(2026, ...d).toISOString();
   assert.equal(zdanieWrocilo(30, wtedy(11, 15, 21, 14), teraz), 'Wróciło 30 klatek z wczoraj, 21:14.');

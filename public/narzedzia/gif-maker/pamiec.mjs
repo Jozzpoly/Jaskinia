@@ -13,8 +13,9 @@ export function dobryStan(stan) {
   if (!stan || typeof stan !== 'object' || stan.v !== WERSJA_STANU || !Array.isArray(stan.pliki) || !stan.pliki.length) return false;
   if (!stan.pliki.every((p) => p && typeof p.nazwa === 'string' && (p.dane instanceof Blob || typeof p.blad === 'string'))) return false;
   const ile = stan.pliki.length;
-  return Array.isArray(stan.kolejnosc) && new Set(stan.kolejnosc).size === stan.kolejnosc.length
-    && stan.kolejnosc.every((i) => Number.isInteger(i) && i >= 0 && i < ile);
+  const numery = (lista) => Array.isArray(lista) && new Set(lista).size === lista.length && lista.every((i) => Number.isInteger(i) && i >= 0 && i < ile);
+  // wyrzucone klatki doszły 24 XII 2026 bez zmiany wersji: zapis bez tego pola czyta się jak dotąd
+  return numery(stan.kolejnosc) && (stan.wylaczone === undefined || numery(stan.wylaczone));
 }
 
 function odmiana(n, jedna, kilka, wiele) {
