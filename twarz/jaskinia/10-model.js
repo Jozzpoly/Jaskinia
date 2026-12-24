@@ -98,6 +98,26 @@ function zoneRect(rect, zone, stageW, stageH, k2 = 0.5) { // k2: what part of it
   if (zone === 'bottom') return { x, y: y + hh / 2, w, h: hh / 2 };
   return { x, y, w, h: hh };
 }
+/* ---- a floating window at an edge of the stage ----
+   Jozz, 24 Dec 18:15: „potrzebujemy własnego systemu operacyjnego niemal. pulpitu jak windowsie i w linuxach”. A hand used to Windows carried a game to the left edge that evening and
+   waited for half of the screen; the window went away instead. The places are shares, as of every float, so two halves meet in one line at any width of the browser.
+   `przed` is the place and the size the window goes back to. It also says that the window lies at an edge, and then its height is a share of what stands above the strip under
+   Start (floatPx, 50-shell.js): a window on a half never covers the names of the other windows. Moved from the edges by anything else, it is a float like the rest. */
+const MIEJSCA = { lewa: [0, 0, 0.5, 1], prawa: [0.5, 0, 0.5, 1], lg: [0, 0, 0.5, 0.5], pg: [0.5, 0, 0.5, 0.5], ld: [0, 0.5, 0.5, 0.5], pd: [0.5, 0.5, 0.5, 0.5] };
+const PRZY = 0.002; // as near as this share is at the edge
+const przyKrawedzi = f => !!(f && f.przed) && (f.x < PRZY || f.x + f.w > 1 - PRZY) && (f.y < PRZY || f.y + f.h > 1 - PRZY);
+const miaraF = f => ({ x: f.x, y: f.y, w: f.w, h: f.h });
+const przedTym = f => (przyKrawedzi(f) ? f.przed : miaraF(f)); // from half to half it remembers the size from before the first one
+function naMiejsce(f, m, przed = przedTym(f)) { const [x, y, w, h] = MIEJSCA[m]; Object.assign(f, { x, y, w, h, przed }); }
+const stoiNa = (f, m) => MIEJSCA[m].every((v, i) => Math.abs(v - [f.x, f.y, f.w, f.h][i]) < PRZY);
+// two works compared and four versions of one lie on exactly these places too, laid there by the code and with nothing to go back to (52b, 52k): beside one he put there himself they are as tall
+const przyLinii = f => przyKrawedzi(f) || Object.keys(MIEJSCA).some(m => stoiNa(f, m));
+function przedCale(f) { // from the store: a place it can go back to, or none
+  if (!f || f.przed === undefined) return;
+  const p = f.przed, ok = p && typeof p === 'object' && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(p[k]));
+  if (ok) f.przed = { x: clamp(p.x, -1, 2), y: clamp(p.y, -1, 2), w: clamp(p.w, 0.08, 1), h: clamp(p.h, 0.08, 1) };
+  if (!ok || !przyKrawedzi(f)) delete f.przed;
+}
 /* ---- structural changes; each returns true when the layout changed ---- */
 function moveTiled(L, id, target, zone) {
   if (!hasLeaf(L.tree, id)) return false;
@@ -314,7 +334,7 @@ const SLADOW = 16, sladKlucz = w => (w.type === 'przyrzad' ? 'przyrzad ' + Strin
 function zostawSlad(L, id) {
   const w = L.wins[id], f = L.floats.find(x => x.id === id);
   if (!w || w.type === 'wybor' || (f ? f.przy : !hasLeaf(L.tree, id) || leafIds(L.tree).length < 2)) return;
-  const s = f ? { id, float: { x: f.x, y: f.y, w: f.w, h: f.h } } : { id, anchor: anchorOf(L.tree, id), before: withAsleep(clone(L.tree), L.closed), byly: leafIds(L.tree) }, k = sladKlucz(w), { [k]: _, ...reszta } = L.slady || {};
+  const s = f ? { id, float: { ...miaraF(f), ...(przyKrawedzi(f) ? { przed: f.przed } : {}) } } : { id, anchor: anchorOf(L.tree, id), before: withAsleep(clone(L.tree), L.closed), byly: leafIds(L.tree) }, k = sladKlucz(w), { [k]: _, ...reszta } = L.slady || {};
   L.slady = { ...Object.fromEntries(Object.entries(reszta).slice(1 - SLADOW)), [k]: s };
 }
 /* true: the new window stands where the last one of its kind stood; false: nobody remembers, or he has rearranged everything since */
@@ -345,7 +365,7 @@ function validLayout(L, known) {
   const przy = new Set(), wolne = new Set([...ids, ...L.floats.filter(f => !f.przy).map(f => f.id)]);
   L.floats = L.floats.filter(f => { if (!f.przy) return true; if (!wolne.has(f.przy) || przy.has(f.przy)) return false; przy.add(f.przy); f.szer = clamp(+f.szer || 300, 160, 900); return true; });
   // a float may stand past an edge (8 Dec: it goes wherever the hand takes it); the range only keeps garbage out
-  for (const f of L.floats) { f.w = clamp(+f.w || 0.4, 0.08, 1); f.h = clamp(+f.h || 0.4, 0.08, 1); f.x = clamp(+f.x || 0, -1, 2); f.y = clamp(+f.y || 0, -1, 2); }
+  for (const f of L.floats) { f.w = clamp(+f.w || 0.4, 0.08, 1); f.h = clamp(+f.h || 0.4, 0.08, 1); f.x = clamp(+f.x || 0, -1, 2); f.y = clamp(+f.y || 0, -1, 2); przedCale(f); }
   for (const id of [...ids, ...L.floats.map(f => f.id)]) {
     const w = L.wins[id];
     if (!w || typeof w !== 'object') return false;
@@ -378,9 +398,10 @@ function validLayout(L, known) {
     if (c.tree !== undefined && !treeOk(c.tree)) { delete c.tree; delete c.grp; }
     if (c.before !== undefined && !treeOk(c.before)) delete c.before;
     if (c.grp !== undefined && (typeof c.grp !== 'string' || !c.tree)) delete c.grp;
+    przedCale(c.float);
   }
   trimClosed(L);
-  const slad = s => s && typeof s === 'object' && typeof s.id === 'string' && (s.float ? ['x', 'y', 'w', 'h'].every(k => Number.isFinite(s.float[k])) : treeOk(s.before) && Array.isArray(s.byly) && s.byly.every(x => typeof x === 'string'));
+  const slad = s => s && typeof s === 'object' && typeof s.id === 'string' && (s.float ? (przedCale(s.float), ['x', 'y', 'w', 'h'].every(k => Number.isFinite(s.float[k]))) : treeOk(s.before) && Array.isArray(s.byly) && s.byly.every(x => typeof x === 'string'));
   if (L.slady !== undefined) { L.slady = Object.fromEntries(Object.entries(L.slady && typeof L.slady === 'object' ? L.slady : {}).filter(([, s]) => slad(s)).slice(-SLADOW)); if (!Object.keys(L.slady).length) delete L.slady; }
   return true;
 }

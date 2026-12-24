@@ -141,13 +141,17 @@ function oknaPoLinku(przed, skad = null, tylko = null) {
   for (const id of ida) closeWin(L, id);
   if (ida.length) afterChange(); else persist();
 }
+/* What he opens in „Co nowego” is a window like one opened from Start or with Ctrl+K: it stays when the next one comes, and it is there when the browser is opened again. Until 24 Dec it
+   was taken for the window of a link, which lives as long as this card of the browser: the game and the notes came back in the morning, the drone from „Co nowego” did not */
+function oknoSwoje(id) { const w = L.wins[id]; if (w && w.link) { delete w.link; persist(); } }
 /* something of his that only this browser holds: steps in a work the house does not have, changes to one he only looked at, or the rides he has recorded (52l) */
 function maSwoje(id) { const e = LIVE.get(id), p = e && e.zywa ? ZYWE.get(e.zywa) : null; return !!(e && (e.pracaZmieniona || arr(e.przebiegi).length)) || !!(p && !p.dom && p.d.kroki.length); }
 oknaSwoje = () => { let byly = false; if (L) for (const id of allIds()) if (oknoZLinku(L, id) && maSwoje(id)) { delete L.wins[id].link; byly = true; } return byly; };
-async function rzeczZAdresu(ogon, skad = L.focus) { // asked for in a window, the thing never takes that window's place
+async function rzeczZAdresu(ogon, skad = L.focus, swoje = false) { // asked for in a window, the thing never takes that window's place; swoje: he took it off a shelf of his own (cnLink, 57d)
   const a = ADR.czytajOgon(ogon);
   if (!a) { jtoast(t('Ten link jest zepsuty: nie ma w nim adresu rzeczy.')); return null; }
   if (!hasMiejsce()) { jtoast(t('Tu nie ma domu, z którego można wziąć tę rzecz.')); return null; }
+  if (swoje && !a.wersja && !a.miejsce.length && !a.okno) { const x = rzeczNaWierzch(a.id); if (x) { oknoSwoje(x); return x; } }
   const slowo = slowoZOgona(ogon); if (slowo && miejsceJa !== true) zywaZaproszenie(a.id, slowo); // he was invited to build (52j)
   adresCzeka = true;
   const zKartki = window.__JASK_RZECZ; window.__JASK_RZECZ = null; let okno = null, przed = null; // the card shown before the windows stood asked for it already (ladowanie.mjs)
@@ -156,7 +160,7 @@ async function rzeczZAdresu(ogon, skad = L.focus) { // asked for in a window, th
     const r = d && d.rzecz && d.rzecz.id === a.id ? d.rzecz : null; przed = linkPrzed();
     return (okno = r ? await otworzRzecz(r, a) : oknoRzeczy(a, { brak: status }));
   } catch (err) { console.error(err); przed ||= linkPrzed(); return (okno = oknoRzeczy(a, {})); } finally {
-    if (okno && przed) oknaPoLinku(przed, skad, [okno]);
+    if (okno && przed) { if (swoje) oknoSwoje(okno); else oknaPoLinku(przed, skad, [okno]); }
     const d = okno && adresOkna(okno); // a name for the link: what the window calls it, or the name it came with
     if (okno && (a.wersja || a.miejsce.length || !d || d.id !== a.id)) cele.set(okno, { a: { ...a, nazwa: (d && d.id === a.id && d.nazwa) || nazwaZOgona(ogon) }, okna: JSON.stringify(d), od: Math.max(Date.now(), rekaKiedy) }); else cele.delete(okno);
     adresCzeka = false; pasekAdresu(); zdejmijKartke(okno); if (okno) goscNaCalePole();
@@ -231,10 +235,25 @@ const RZECZ_OTWIERA = {
     return n && graZAdresu(n + '~' + v.commit) ? L.focus : null;
   },
 };
+/* One door to every thing of the house: a link, „Co nowego”, a tile of Start, Ctrl+K and „Rzecz” all come through here. The house is asked before a window can stand, so the second click
+   of a double click found no window yet and made another one: two drones, one over the other (24 Dec). While a thing is on its way whoever asks for it gets the same window, and one that
+   is here already is not opened again. A second window on purpose has its own way („Drugie okno na tę samą pracę”, 52h) */
+const RZECZ_W_DRODZE = new Map();
+function rzeczOtworz(rodzaj, r, a) {
+  const f = RZECZ_OTWIERA[rodzaj]; if (!f) return Promise.resolve(null);
+  const k = [space.id, rodzaj, r.id, a.wersja || '', a.okno || ''].join(' '), idzie = RZECZ_W_DRODZE.get(k); if (idzie) return idzie;
+  const p = (async () => (a.wersja || a.okno ? null : rzeczNaWierzch(r.id)) || f(r, a))().finally(() => RZECZ_W_DRODZE.delete(k));
+  RZECZ_W_DRODZE.set(k, p); return p;
+}
+/* the window of this layout that already shows it comes to the front, and one put away comes back as it was. The layout itself knows which one, so nobody waits for the house */
+function rzeczNaWierzch(id) {
+  const ta = w => { const st = w.st || {}; return !st.oglad && (w.type === OKNO_PREF + id || (w.type === 'przyrzad' && (st.gosc || {}).id === id) || (st.zywaDom || (st.praca || {}).id) === id); }, stoi = () => allIds().filter(x => ta(L.wins[x])).at(-1);
+  const c = stoi() || phone ? null : (L.closed || []).filter(q => ta(q.win)).at(-1); if (c) restoreClosed(c.key);
+  const x = stoi(); return x ? naWierzch(x) : null;
+}
 async function otworzRzecz(r, a) {
   if (ADR.toRozmowa(a)) return otworzRozmowePrzy(r);
-  const f = !a.wersja || linkRodzaj(r) === 'siedlisko' ? RZECZ_OTWIERA[linkRodzaj(r)] : null; // an older version of anything else is a page of history
-  let id = null; try { id = f ? await f(r, a) : null; } catch (err) { console.error(err); }
+  let id = null; if (!a.wersja || linkRodzaj(r) === 'siedlisko') try { id = await rzeczOtworz(linkRodzaj(r), r, a); } catch (err) { console.error(err); } // an older version of anything else is a page of history
   if (!id) return oknoRzeczy(a, { rzecz: r });
   if (a.miejsce.length) pokazMiejsce(id, a.miejsce);
   logEv(t('adres: {0}', '/rzecz/' + ADR.ogon(a)));
@@ -326,10 +345,10 @@ document.addEventListener('click', e => {
   if (u.origin !== location.origin) return;
   if (u.searchParams.get('tekst') === '1') return; // the plain text for agents is what was asked for
   const a = ADR.czytajLink(u.href, location.href);
-  const skad = el.closest('section.win')?.dataset.id || null; // the window he clicked it in
-  if (a) { e.preventDefault(); rzeczZAdresu(ADR.ogon(a), skad); return; }
+  const skad = el.closest('section.win')?.dataset.id || null, swoje = !phone && el.matches('.cn-k'); // the window he clicked it in; „Co nowego” is a shelf, not a link somebody sent. On a phone he taps through it one after another, and they would all lie on his Start at the desk
+  if (a) { e.preventDefault(); rzeczZAdresu(ADR.ogon(a), skad, swoje); return; }
   if (/^\/jaskinia\/?$/.test(u.pathname) && u.hash.length > 1 && el.matches('.jk-a, .cz-otworz, .cn-k')) { // „Otwórz” of a request too: when the address bar already named the project, the browser's own way did nothing
-    e.preventDefault(); const przed = linkPrzed(); if (!route(u.hash)) jtoast(t('Tego linku nie umiem otworzyć: {0}', u.hash)); else oknaPoLinku(przed, skad); }
+    e.preventDefault(); const przed = linkPrzed(); if (!route(u.hash)) jtoast(t('Tego linku nie umiem otworzyć: {0}', u.hash)); else if (swoje) oknoSwoje(L.focus); else oknaPoLinku(przed, skad); }
 });
 document.head.append(h('style', { id: 'jk-a-styl', text: `
 .jk-a{color:var(--hand);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--hand) 45%,transparent);text-underline-offset:2px;overflow-wrap:anywhere}
