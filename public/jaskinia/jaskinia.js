@@ -7531,6 +7531,7 @@ const EN = {
   'Przyszły nowe dane: „{0}” ma teraz mniejszy kafel (miara {1}).': 'New data came: “{0}” has a smaller tile now (measure {1}).',
   'K: najedź kursorem na Przestrzeń, którą przełączyć (na stronie są {0}).': 'K: point at the Space you want to switch ({0} are on the page).',
   'potem ciągnięcie niesie je razem, a prawy klik na jednej daje słowo przy wszystkich': 'then dragging carries them together, and a right click on one gives a word at all of them',
+  'Wszystkie wielkości z miary': 'All sizes from the measure', 'większe znowu znaczy ważniejsze; kafle zostają przy swoich sąsiadach, Ctrl+Z oddaje': 'bigger means more important again; tiles stay beside their neighbours, Ctrl+Z gives it back', 'wielkości z miary': 'sizes from the measure',
   'Mozaika od nowa z moich miejsc': 'Mosaic anew from my places', 'kafle ułożą się tak, jak leżą karty w stanie stałym; Ctrl+Z oddaje mozaikę': 'tiles follow where the cards lie in the solid state; Ctrl+Z gives the mosaic back',
   'Otwieraj Jaskinię na zakładce „Start”': 'Open Jaskinia on the “Start” tab', 'Jaskinia otwiera się na „Start” (kliknij: tam, gdzie ją zostawię)': 'Jaskinia opens on “Start” (click: where I leave it)',
   'po wejściu na stronę od razu ta zakładka, nie ostatnio oglądana': 'right after opening the page, this tab, not the last one seen',

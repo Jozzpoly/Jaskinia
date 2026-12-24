@@ -799,11 +799,14 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     const zamiast = (stary, id) => { const { m, ...n } = stary; return oWadze({ ...n, r: id }, wg(stary), wg); };
     return podmien(podmien(k, A, zamiast(A, b)), B, zamiast(B, a));
   }
-  // udział wstawionej w polu celu: tyle, ile obie ważyły dotąd, ale nie mniej niż jedna trzecia dla każdej (inaczej robi się pasek)
+  // Udział wstawionej w polu celu. Gdy puste pole po niej wziął sam cel, to przestawienie w parze: oba zachowują pola co do piksela.
+  // Przy obcym celu dzielą jego pole według ważności samych rzeczy, bez wag miejsc (te z różnych części planszy nie są w jednej skali),
+  // ale nie mniej niż jedna trzecia dla każdej, bo inaczej robi się pasek (druga linia Fable, 24 XII: przerzut zabierał pół pola).
   function wstawLisc(k, id, cel, strona, wg) {
-    const X = znajdzLisc(k, id), wX = X ? wg(X) : wg({ r: id }), bezId = X ? wyjmij(k, id, wg) : k, C = bezId && znajdzLisc(bezId, cel);
+    const X = znajdzLisc(k, id), C0 = znajdzLisc(k, cel), bezId = X ? wyjmij(k, id, wg) : k, C = bezId && znajdzLisc(bezId, cel);
     if (!C) return k;
-    const wC = wg(C), u = wX > 0 && wC > 0 ? tnij(wX / (wX + wC), 1 / 3, 2 / 3) : 0.5;
+    const wC = wg(C), wzial = X && C0 && wC > wg(C0) * (1 + 1e-9), nX = wg({ r: id }), nC = wg({ r: cel });
+    const u = wzial ? (wC - wg(C0)) / wC : nX > 0 && nC > 0 ? tnij(nX / (nX + nC), 1 / 3, 2 / 3) : 0.5;
     return podmien(bezId, C, obok(oWadze(C, (1 - u) * wC, wg), oWadze({ r: id }, u * wC, wg), strona));
   }
   // Ruch w mozaice (runda 4): {co: 'zamien', a, b} albo {co: 'wstawObok', id, cel, strona}. Oddaje {regula, zmiany}.
@@ -975,8 +978,9 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     return SKLAD_DOMYSLNY.szczeble.map((d) => {
       const s = szczebelSkladu(P, d.co);
       if ('rozmiar' in s) {
-        const u = s.ucinaj || { szer_od: 64, wys_od: 22 };
-        return { co: d.co, alfa: f(tnij((sw - 0.5 * u.szer_od) / (0.5 * u.szer_od || 1), 0, 1) * tnij((sh - 0.5 * u.wys_od) / (0.5 * u.wys_od || 1), 0, 1)) };
+        const u = s.ucinaj || { szer_od: 64, wys_od: 22 }, a = (w, h) => tnij((w - 0.5 * u.szer_od) / (0.5 * u.szer_od || 1), 0, 1) * tnij((h - 0.5 * u.wys_od) / (0.5 * u.wys_od || 1), 0, 1);
+        // w kaflu wyższym niż szerokim imię idzie wzdłuż boku (ulozImieRzeczy, od proporcji 1,6), więc jego miejscem jest wysokość: liczone jak poziome, w kaflu 35 px było blade i ucięte („Mi”, 24 XII)
+        return { co: d.co, alfa: f(Math.max(a(sw, sh), a(sh, sw) * tnij((sh / sw - 1.3) / 0.3, 0, 1))) };
       }
       return { co: d.co, alfa: f(drabina ? drabina.alfa(s, sw, sh) : 0) };
     });
@@ -1000,7 +1004,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   // Imię rzeczy (oko 1b): poziomo w najwyżej `maxLinie` wierszach i najwyżej dwóch szerokościach kroju; pionowo tylko
   // w kaflu węższym niż `pionSzer` px i co najmniej `pionProporcja` razy wyższym niż szerokim; nigdy mniejsze niż
   // rozmiar.od szczebla (11 px). Rozmiar idzie ciągle (bisekcja jak ulozImiePlynnie). null = imienia nie ma.
-  function ulozImieRzeczy(tytul, s, karta, pole, mierz, { szerokosci = [100, 75], maxLinie = 2, pionSzer = 64, pionProporcja = 3, trzy = true } = {}) {
+  function ulozImieRzeczy(tytul, s, karta, pole, mierz, { szerokosci = [100, 75], maxLinie = 2, pionSzer = 64, pionProporcja = 3, trzy = true, ratuj = trzy, utnij = false } = {}) {
     if (!drabina || !s || !s.rozmiar) return null;
     const LIN = drabina.LINIA_IMIENIA || 1.18;
     // pionowo zawsze w wąskim wysokim kaflu; w kaflu ≥ 1,6 razy wyższym niż szerokim także wtedy, gdy poziomo imię nie
@@ -1031,6 +1035,17 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
       const u3 = ulozImieRzeczy(t3, s, karta, pole, mierz, { szerokosci, maxLinie: 3, pionSzer: 0, pionProporcja: Infinity, trzy: false });
       if (u3) return bezLacz(u3);
     }
+    // ostatni ratunek (24 XII 2026): na telefonie 15 z 29 kafli Startu stało bez imienia, choć zwykle brakowało paru pikseli („MultiWorld” w kaflu
+    // 59 px). Kafel, który inaczej nie miałby imienia, łamie jeden wyraz tam, gdzie zaczyna się drugi („Multi | World”), potem bierze węższą odmianę
+    // kroju (oś szerokości sięga 50%), a gdy jest choć trochę wyższy niż szeroki, kładzie je wzdłuż boku. Pozostałe zostają przy dwóch szerokościach.
+    if (!w0 && ratuj) {
+      const dalej = (o, n = tytul) => ulozImieRzeczy(n, s, karta, pole, mierz, { maxLinie, ratuj: false, ...o }), poz = { pionSzer: 0, pionProporcja: Infinity };
+      const zrosle = /^\S*\p{Ll}\p{Lu}\S*$/u.test(String(tytul)) ? String(tytul).replace(/(\p{Ll})(?=\p{Lu})/gu, '$1\u2009') : null;
+      for (const sz of zrosle ? [szerokosci, [62.5]] : []) { const z = dalej({ szerokosci: sz, trzy: false, ...poz }, zrosle); if (z) return { ...z, linie: z.linie.map((l) => l.replace(/\s+/g, '')) }; }
+      return dalej({ szerokosci: [62.5], ...poz }) || (karta.h > karta.w ? dalej({ szerokosci: [75, 62.5], pionSzer: Infinity, pionProporcja: 1 }) : null)
+        // na życzenie twarzy, gdy całe nie mieści się w żaden sposób: tyle pierwszych słów, ile wchodzi („Box3D…”)
+        || (utnij ? String(tytul).split(/\s+/).slice(0, -1).reduceRight((u, _, i, L) => u || dalej({ szerokosci: [75, 62.5], ...poz }, L.slice(0, i + 1).join(' ') + '…'), null) : null);
+    }
     if (!w0) return null;
     const { przy, proby, i } = w0;
     let a = proby[i], u = przy(a);
@@ -1056,6 +1071,8 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     const s = lezyTuBoGole(rzecz, miejsce, regula, opcje);
     return (opcje.stan === 'ciekly' ? 'W stanie ciekłym (mozaika): ' : 'W stanie stałym: ') + s.charAt(0).toLocaleLowerCase('pl') + s.slice(1);
   }
+  // waga miejsca, które rzecz zajmuje: iloczyn m od korzenia do niej, bez dzielnicy drobnych (tę waży budowa, nie ręka)
+  const wagaMiejsca = (n, id, m = 1) => (!n ? null : 'r' in n ? (n.r === id ? m * mnoznik(n) : null) : 'g' in n ? wagaMiejsca(n.w, id, m * (n.g === 'drobne' ? 1 : mnoznik(n))) : wagaMiejsca(n.a, id, m * mnoznik(n)) ?? wagaMiejsca(n.b, id, m * mnoznik(n)));
   function lezyTuBoGole(rzecz, miejsce, regula, { stan = 'staly', nazwa = (k) => k, odsunieta = false, przeniesiona = false } = {}) {
     const R = regula || {};
     const id = rzecz && rzecz.id;
@@ -1063,7 +1080,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     if (stan === 'ciekly') {
       const miara = NAZWY_MIAR[R.miara] || NAZWY_MIAR.a28;
       // ręka zmienia wielkość linią (waga rzeczy) albo przestawieniem (rzecz bierze pole miejsca, na które ją puszczono)
-      const wg = (R.wagi && ok(R.wagi[id]) && Math.abs(R.wagi[id] - 1) > 1e-9) || Object.values(R.drzewa || {}).some((d) => { const l = d && znajdzLisc(d.korzen, id); return !!l && mnoznik(l) !== 1; });
+      const wg = (R.wagi && ok(R.wagi[id]) && Math.abs(R.wagi[id] - 1) > 1e-9) || Object.values(R.drzewa || {}).some((d) => Math.abs((wagaMiejsca(d && d.korzen, id) ?? 1) - 1) > 1e-6);
       const wielkosc = R.miara === 'eq' ? 'wszystkie po równo' : `większe według ${miara}`;
       const czesci = [];
       if (przeniesiona) czesci.push('ręka przeniosła ją do innej rodziny');

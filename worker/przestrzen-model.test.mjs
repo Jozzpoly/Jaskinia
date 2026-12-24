@@ -228,6 +228,27 @@ test('sto ruchów ręką: okno wypełnione, nic nie nachodzi, każdy kafel jest;
   assert.equal(u.komorki.size, 29); assert.ok(Math.abs(suma(u) - 1920 * 1046) < 1, 'całe okno'); const P = [...u.komorki.values()]; for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) assert.ok(czescWspolna(P[i], P[j]) < 0.5);
   const cofniete = stan(M.nadmuchajOdNowa(M.bezPoprawek(R), kont), kont).uklad; assert.deepEqual(ruszone(c0, cofniete), []);
 });
+// Druga linia (Fable, 24 XII): kafel przerzucony na drugą stronę sąsiada tracił blisko połowę pola, a sąsiad rósł do trzech razy.
+const poRuchach = (n, kont, ziarno) => { const ids = PROJEKTY.map((p) => p.id), r = los(ziarno); let { regula: R, uklad: u } = stan({}, kont); for (let i = 0; i < n; i++) { const id = ids[Math.floor(r() * ids.length)], c = M.celUpuszczenia(u, { x: r() * kont.okno.w, y: r() * kont.okno.h }, id); if (!c) continue; R = c.strefa === 'srodek' ? M.zamien(R, id, c.cel, kont) : M.wstawObok(R, id, c.cel, c.strefa, kont); u = stan(R, kont).uklad; } return { R, u }; };
+const paryLisci = (n, L = []) => { if (n && 'g' in n) paryLisci(n.w, L); else if (n && n.a) { if ('r' in n.a && 'r' in n.b) L.push([n.a.r, n.b.r], [n.b.r, n.a.r]); paryLisci(n.a, L); paryLisci(n.b, L); } return L; };
+test('przerzut na drugą stronę sąsiada z tej samej pary zostawia oba pola bez zmian i nie rusza nikogo innego, na świeżej planszy i po 40 ruchach', () => {
+  for (const o of [[1920, 1046], [390, 733]]) for (const ile of [0, 40]) {
+    const kont = kontekst(PROJEKTY, STALY29, o), { R, u } = poRuchach(ile, kont, 97), d = R.drzewa[Object.keys(R.drzewa).find((P) => R.drzewa[P] && R.drzewa[P].korzen)].korzen, pary = paryLisci(d); assert.ok(pary.length >= 8, 'są pary do sprawdzenia: ' + pary.length);
+    for (const [x, c] of pary) for (const strona of ['n', 's', 'e', 'w']) {
+      const po = stan(M.wstawObok(R, x, c, strona, kont), kont).uklad; assert.deepEqual(ruszone(u, po, [x, c]), [], `${x} przy ${c} (${strona}) rusza innych`);
+      for (const k of [x, c]) assert.ok(Math.abs(pole(po.komorki.get(k)) / pole(u.komorki.get(k)) - 1) < 1e-6, `${k}: pole ${pole(u.komorki.get(k)).toFixed(0)} → ${pole(po.komorki.get(k)).toFixed(0)}`);
+    }
+  }
+});
+test('„wszystkie wielkości z miary”: po 40 ruchach ręką drzewo zostaje to samo, a pola wracają do miary; „Leży tu, bo” mówi o ręce także wtedy, gdy wagę niesie grupa nad kaflem', () => {
+  const kont = kontekst(PROJEKTY, STALY29, [1920, 1046]), { R, u } = poRuchach(40, kont, 97), Z = M.bezPoprawek(R), po = stan(Z, kont).uklad, bezM = (n) => JSON.stringify(n, (k, v) => (k === 'm' ? undefined : v));
+  for (const P of Object.keys(R.drzewa)) assert.equal(bezM(Z.drzewa[P].korzen), bezM(R.drzewa[P].korzen), 'te same miejsca');
+  const waga = (id) => M.wagaRzeczy(PROJEKTY.find((p) => p.id === id), 'c'), razem = PROJEKTY.reduce((a, p) => a + waga(p.id), 0), odchyl = (w) => [...w.komorki].map(([id, k]) => pole(k) / (1920 * 1046) / (waga(id) / razem)), [przed, teraz] = [odchyl(u), odchyl(po)];
+  console.log(`[wielkości z miary] pole wobec miary przed: ${Math.min(...przed).toFixed(2)}–${Math.max(...przed).toFixed(2)}, po: ${Math.min(...teraz).toFixed(2)}–${Math.max(...teraz).toFixed(2)}`);
+  assert.ok(Math.min(...teraz) > 0.6 && Math.max(...teraz) < 1.15); assert.ok(Math.max(...przed) > 2, 'było co przywracać');
+  const zdanie = (reg, id) => M.lezyTuBo(PROJEKTY.find((p) => p.id === id), null, reg, { stan: 'ciekly' }), oderwane = [...u.komorki.keys()].filter((id, i) => Math.abs(przed[i] / teraz[i] - 1) > 0.5);
+  assert.ok(oderwane.length > 5); for (const id of oderwane) assert.match(zdanie(R, id), /ręka zmieniła jej wielkość/, id); for (const id of u.komorki.keys()) assert.doesNotMatch(zdanie(Z, id), /zmieniła jej wielkość/, id);
+});
 test('nowa rzecz na planszy ułożonej ręką dzieli pole najbliższego sąsiada, a reszta stoi; gdy zniknie, sąsiad ma swoje pole z powrotem', () => {
   const kont = kontekst(PROJEKTY, STALY29, [1920, 1046]), R = M.wstawObok(stan({}, kont).regula, 'p01', 'p22', 'e', kont), przed = stan(R, kont).uklad;
   for (const nowa of [{ id: 'p99', nazwa: 'Projekt-99', rodzina: 'rod-b', miary: { c: 300, a28: 10 } }, { id: 'p98', nazwa: 'Projekt-98', rodzina: 'rod-z', miary: { c: 50 } }]) {
@@ -915,19 +936,22 @@ test('przydział miejsca: suma wysokości części nigdy nie przekracza miejsca 
   }
   assert.equal(zle, 0, `[${zle}] przekroczeń`);
 });
-test('imię rzeczy: najwyżej 2 wiersze (3 tylko, gdy w 2 nie mieści się w 11 px), nigdy mniej niż 11 px, pionowo tylko w kaflu węższym niż 64 px i ≥ 3× wyższym albo ≥ 1,6× wyższym, gdy poziomo się nie mieści', () => {
+test('imię rzeczy: najwyżej 2 wiersze (3 tylko, gdy w 2 nie mieści się w 11 px), nigdy mniej niż 11 px, pionowo tylko w kaflu węższym niż 64 px i ≥ 3× wyższym albo ≥ 1,6× wyższym, gdy poziomo się nie mieści; najwęższa odmiana i pion w kaflu ledwie wyższym tylko tam, gdzie inaczej nie byłoby imienia', () => {
   const s = M.SKLAD_DOMYSLNY.szczeble.find((x) => x.co === 'imie');
-  let zle = 0, pionow = 0, bez = 0;
+  let zle = 0, pionow = 0, bez = 0, ratunki = 0;
   for (const nazwa of ['JV Web', 'Box3D Character Controller', 'planet-matter-lab', 'Voxel Aeronautics Workshop', 'JURE']) {
     for (let w = 30; w <= 400; w += 10) for (const h of [24, 40, 60, 120, 200, 300]) {
       const u = M.ulozImieRzeczy(nazwa, s, { w, h }, { szer: w - 16, wys: h * 0.6 }, mierzProsto);
       if (!u) { bez++; continue; }
       if (u.rozmiar < 11 - 1e-9) zle++;
+      const zwykle = M.ulozImieRzeczy(nazwa, s, { w, h }, { szer: w - 16, wys: h * 0.6 }, mierzProsto, { ratuj: false }); if (zwykle) assert.deepEqual(u, zwykle, 'ratunek nie zmienia kafla, który imię już ma'); else { ratunki++; assert.ok(u.szerokosc === 62.5 || (u.pionowo && h > w)); assert.equal(u.linie.join('').replace(/\s/g, ''), nazwa.replace(/\s/g, ''), 'całe imię'); continue; }
       if (u.linie.length > 2 && (u.linie.length > 3 || M.ulozImieRzeczy(nazwa, s, { w, h }, { szer: w - 16, wys: h * 0.6 }, mierzProsto, { maxLinie: 2, pionSzer: 0, pionProporcja: Infinity, trzy: false }) || u.pionowo)) zle++;
       if (u.pionowo) { pionow++; if (!(w < 64 && h >= 3 * w) && !(h >= 1.6 * w)) zle++; }
     }
   }
-  assert.equal(zle, 0, `[${zle}] naruszeń (pionowo: ${pionow}, bez imienia: ${bez})`);
+  assert.equal(zle, 0, `[${zle}] naruszeń (pionowo: ${pionow}, bez imienia: ${bez})`); for (const [nazwa, linie] of [['MultiWorld', 'Multi World'], ['ReflexBrain', 'Reflex Brain']]) assert.equal(M.ulozImieRzeczy(nazwa, s, { w: 59, h: 46 }, { szer: 40, wys: 40 }, mierzProsto)?.linie.join(' '), linie); assert.equal(M.ulozImieRzeczy('MultiWorld', s, { w: 160, h: 60 }, { szer: 150, wys: 50 }, mierzProsto).linie.join('|'), 'MultiWorld', 'gdzie się mieści, stoi w całości');
+  const dlugie = (o) => M.ulozImieRzeczy('Box3D Character Controller', s, { w: 47, h: 61 }, { szer: 38, wys: 50 }, mierzProsto, o); assert.equal(dlugie(), null); assert.equal(dlugie({ utnij: true })?.linie.join(' '), 'Box3D…', 'gdy całe nie wchodzi, zostaje początek, ale tylko na życzenie twarzy');
+  console.log(`[imię] ratunek dał imię ${ratunki} kaflom, bez imienia zostało ${bez}`);
 });
 test('imię rzeczy: rozmiar rośnie ciągle z szerokością (bez schodków większych niż 1,5 px na 2 px szerokości)', () => {
   const s = M.SKLAD_DOMYSLNY.szczeble.find((x) => x.co === 'imie');
