@@ -7798,7 +7798,7 @@ const EN = {
   'Uwaga zapisana i wysłana do agentów (Miejsce, przy projekcie {0}).': 'Remark saved and sent to the agents (the Place, on project {0}).',
   'Uwaga zapisana w domu i wysłana do agentów (przy projekcie {0}). Ich odpowiedź pojawi się pod nią: Ustawienia → Uwagi.': 'Remark saved in the house and sent to the agents (on project {0}). Their answer will appear under it: Settings → Remarks.',
   '{0} odpowiada na Twoją uwagę „{1}”: {2}': '{0} answers your remark “{1}”: {2}',
-  '{0} nowe odpowiedzi na Twoje uwagi; ostatnia od {1}.': '{0} new answers to your remarks; the last from {1}.',
+  'Nowe odpowiedzi na Twoje uwagi: {0}. Ostatnia od {1}.': 'New answers to your remarks: {0}. The last from {1}.',
   'odpowiedź na uwagę od {0}': 'answer to a remark from {0}',
   'W domu: agenci ją widzą, odpowiedzi jeszcze nie ma.': 'In the house: the agents see it, no answer yet.',
   'Z drugiego urządzenia': 'From your other device',
@@ -12604,6 +12604,7 @@ function apply() {
     for (const id of ids) { RT.get(id).el.classList.toggle('off', id !== cur); RT.get(id).el.classList.remove('behind'); place(id, { x: 0, y: 0, w: W, h: Hh }, false, 0, false); }
     // what lies below the stage (the hint's strip, the dock, the phone's own edge): the sheet and the toasts stand above it
     document.documentElement.style.setProperty('--pod-sceny', Math.max(0, Math.round(innerHeight - stage.getBoundingClientRect().bottom)) + 'px');
+    document.documentElement.style.setProperty('--nad-scena', Math.max(0, Math.round(stage.getBoundingClientRect().top)) + 'px');
     rects = { wins: {}, divs: [] };
     drawDividers([]);
   } else {
@@ -20327,7 +20328,7 @@ function askRozmowa(force) {
       for (const u of d.uwagi) for (const o of arr(u.odpowiedzi)) if (!byly.has(o.id)) nowe.push({ u, o });
       if (nowe.length) {
         const { u, o } = nowe[nowe.length - 1];
-        jtoast(nowe.length === 1 ? t('{0} odpowiada na Twoją uwagę „{1}”: {2}', o.od, noteTitle(u.tresc), noteTitle(o.tresc)) : t('{0} nowe odpowiedzi na Twoje uwagi; ostatnia od {1}.', nowe.length, o.od),
+        jtoast(nowe.length === 1 ? t('{0} odpowiada na Twoją uwagę „{1}”: {2}', o.od, noteTitle(u.tresc), noteTitle(o.tresc)) : t('Nowe odpowiedzi na Twoje uwagi: {0}. Ostatnia od {1}.', nowe.length, o.od),
           { label: t('Pokaż'), act: () => pokazRozmowe(o.id) }, 12000);
         logEv(t('odpowiedź na uwagę od {0}', o.od));
         lsSet(KEY_ROZ, JSON.stringify([...byly, ...nowe.map(x => x.o.id)].slice(-500)));
@@ -20370,14 +20371,19 @@ function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } cat
    so it does not take the screen: the trial of the island (24 Dec) had two windows with a game on the computer, the phone beside it wrote first,
    because it was quiet, and a minute later the phone's layout stood on the computer in the middle of the game */
 let domPusty = false;
+/* what this browser sent to the house last. A page that is being left sends its layout and never hears the answer, so the next page in the same tab found its own
+   words in the house, took them for another tab's and said „To samo zmieniło się w dwóch kartach naraz” (a hand of Fable's, 24 Dec; made again here: one time in
+   eight). Now the page knows its own: what stands there is then what both sides share, and only what changed since counts */
+let domTresc = null; // (state) -> its content as a short sign; from stan-w-domu.mjs, once it is here
+const domZnak = tx => { let a = 2166136261, b = 5381; for (let i = 0; i < tx.length; i++) { const c = tx.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = (Math.imul(b, 33) + c) | 0; } return tx.length + '-' + (a >>> 0).toString(36) + '-' + (b >>> 0).toString(36); };
 const domSpotkany = (b = domBaza()) => !!(b.baza && Array.isArray(b.baza.spaces)); // has this browser ever taken his state from the house
 function domPrzyjmij(stan, kopie) {
   if (!stan || typeof stan !== 'object' || !Array.isArray(stan.spaces)) return;
   const b = domBaza();
   // ancestor: the state both sides last shared. A browser that meets the house for the first time has none: whatever stands there
   // untouched gives way, a note or a tab of its own stays, and a layout changed on both sides comes from the house (15-store.js)
-  const znane = domSpotkany(b), local = lsGet(KEY), obok = !znane && domPusty;
-  takeForeign(JSON.stringify(stan), znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(store) : null, !znane && !obok);
+  const znane = domSpotkany(b), local = lsGet(KEY), obok = !znane && domPusty, nasze = !!(b.wyslane && domTresc && domTresc(stan) === b.wyslane);
+  takeForeign(JSON.stringify(stan), nasze ? partsOf(stan) : znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(store) : null, !znane && !obok && !nasze);
   lastText = local; dirty = true; persistNow(); // the merged state is this tab's own now: written here, then (rarely) home
   if (Array.isArray(kopie)) {
     const mine = readBackups(), ids = new Set(mine.map(x => x.id));
@@ -20396,10 +20402,12 @@ function domStanStart() {
   Promise.all([import(new URL('./stan-w-domu.mjs', src).href), get('/api/srodowisko/gesty?ile=1')]).then(([m, ja]) => {
     const czyje = ja && typeof ja.kto === 'string' ? ja.kto : null;
     if (!czyje || domStan) { domStanJuz(); return; }
+    domTresc = stan => domZnak(m.tresc(stan, null));
     domStan = m.stanWDomu({
       czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
       czytaj: () => get('/api/srodowisko/spis?rodzaj=stan-jaskini/1&gdzie.czyje=' + encodeURIComponent(czyje)).then(d => new Promise(tak => { const r = (Array.isArray(d.rzeczy) && d.rzeczy[0]) || null; if (!r) domPusty = true; gdyRekaWolna(() => tak(r)); })), // the state builds the bar anew: not under a pressing hand (53-dane-zywe.js)
       zapisz: (cialo, o) => { const body = JSON.stringify(cialo);
+        lsSet(KEY_DOM, JSON.stringify({ ...domBaza(), wyslane: domTresc(cialo.cechy.stan) }));
         return fetch(domApi('/api/srodowisko/ruch'), { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body,
           keepalive: !!o.keepalive && body.length < 60000 }) // a keepalive request carries at most 64 KB
           .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) })); },
@@ -20795,7 +20803,7 @@ function czekaPokaz() {
   if (CZ.btn) {
     CZ.btn.hidden = !n;
     CZ.btn.querySelector('.cz-ile').textContent = String(n);
-    CZ.btn.title = n === 1 ? t('Na Twoje słowo czeka 1 rzecz: otwórz „Czeka na Ciebie”') : t('Na Twoje słowo czeka {0} rzeczy: otwórz „Czeka na Ciebie”', n);
+    CZ.btn.title = t('{0} na Twoje słowo: otwórz „Czeka na Ciebie”', tn(n, 'rzecz czeka', 'rzeczy czekają', 'rzeczy czeka'));
     CZ.btn.setAttribute('aria-label', CZ.btn.title);
   }
   for (const f of CZ.rysuj) { try { f(); } catch (e) { console.error(e); } }

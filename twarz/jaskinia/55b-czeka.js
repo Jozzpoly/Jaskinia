@@ -87,7 +87,7 @@ function czekaPokaz() {
   if (CZ.btn) {
     CZ.btn.hidden = !n;
     CZ.btn.querySelector('.cz-ile').textContent = String(n);
-    CZ.btn.title = n === 1 ? t('Na Twoje słowo czeka 1 rzecz: otwórz „Czeka na Ciebie”') : t('Na Twoje słowo czeka {0} rzeczy: otwórz „Czeka na Ciebie”', n);
+    CZ.btn.title = t('{0} na Twoje słowo: otwórz „Czeka na Ciebie”', tn(n, 'rzecz czeka', 'rzeczy czekają', 'rzeczy czeka'));
     CZ.btn.setAttribute('aria-label', CZ.btn.title);
   }
   for (const f of CZ.rysuj) { try { f(); } catch (e) { console.error(e); } }

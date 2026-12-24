@@ -306,6 +306,7 @@ function apply() {
     for (const id of ids) { RT.get(id).el.classList.toggle('off', id !== cur); RT.get(id).el.classList.remove('behind'); place(id, { x: 0, y: 0, w: W, h: Hh }, false, 0, false); }
     // what lies below the stage (the hint's strip, the dock, the phone's own edge): the sheet and the toasts stand above it
     document.documentElement.style.setProperty('--pod-sceny', Math.max(0, Math.round(innerHeight - stage.getBoundingClientRect().bottom)) + 'px');
+    document.documentElement.style.setProperty('--nad-scena', Math.max(0, Math.round(stage.getBoundingClientRect().top)) + 'px');
     rects = { wins: {}, divs: [] };
     drawDividers([]);
   } else {

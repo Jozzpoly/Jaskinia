@@ -190,7 +190,7 @@ function askRozmowa(force) {
       for (const u of d.uwagi) for (const o of arr(u.odpowiedzi)) if (!byly.has(o.id)) nowe.push({ u, o });
       if (nowe.length) {
         const { u, o } = nowe[nowe.length - 1];
-        jtoast(nowe.length === 1 ? t('{0} odpowiada na Twoją uwagę „{1}”: {2}', o.od, noteTitle(u.tresc), noteTitle(o.tresc)) : t('{0} nowe odpowiedzi na Twoje uwagi; ostatnia od {1}.', nowe.length, o.od),
+        jtoast(nowe.length === 1 ? t('{0} odpowiada na Twoją uwagę „{1}”: {2}', o.od, noteTitle(u.tresc), noteTitle(o.tresc)) : t('Nowe odpowiedzi na Twoje uwagi: {0}. Ostatnia od {1}.', nowe.length, o.od),
           { label: t('Pokaż'), act: () => pokazRozmowe(o.id) }, 12000);
         logEv(t('odpowiedź na uwagę od {0}', o.od));
         lsSet(KEY_ROZ, JSON.stringify([...byly, ...nowe.map(x => x.o.id)].slice(-500)));
@@ -233,14 +233,19 @@ function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } cat
    so it does not take the screen: the trial of the island (24 Dec) had two windows with a game on the computer, the phone beside it wrote first,
    because it was quiet, and a minute later the phone's layout stood on the computer in the middle of the game */
 let domPusty = false;
+/* what this browser sent to the house last. A page that is being left sends its layout and never hears the answer, so the next page in the same tab found its own
+   words in the house, took them for another tab's and said „To samo zmieniło się w dwóch kartach naraz” (a hand of Fable's, 24 Dec; made again here: one time in
+   eight). Now the page knows its own: what stands there is then what both sides share, and only what changed since counts */
+let domTresc = null; // (state) -> its content as a short sign; from stan-w-domu.mjs, once it is here
+const domZnak = tx => { let a = 2166136261, b = 5381; for (let i = 0; i < tx.length; i++) { const c = tx.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = (Math.imul(b, 33) + c) | 0; } return tx.length + '-' + (a >>> 0).toString(36) + '-' + (b >>> 0).toString(36); };
 const domSpotkany = (b = domBaza()) => !!(b.baza && Array.isArray(b.baza.spaces)); // has this browser ever taken his state from the house
 function domPrzyjmij(stan, kopie) {
   if (!stan || typeof stan !== 'object' || !Array.isArray(stan.spaces)) return;
   const b = domBaza();
   // ancestor: the state both sides last shared. A browser that meets the house for the first time has none: whatever stands there
   // untouched gives way, a note or a tab of its own stays, and a layout changed on both sides comes from the house (15-store.js)
-  const znane = domSpotkany(b), local = lsGet(KEY), obok = !znane && domPusty;
-  takeForeign(JSON.stringify(stan), znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(store) : null, !znane && !obok);
+  const znane = domSpotkany(b), local = lsGet(KEY), obok = !znane && domPusty, nasze = !!(b.wyslane && domTresc && domTresc(stan) === b.wyslane);
+  takeForeign(JSON.stringify(stan), nasze ? partsOf(stan) : znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(store) : null, !znane && !obok && !nasze);
   lastText = local; dirty = true; persistNow(); // the merged state is this tab's own now: written here, then (rarely) home
   if (Array.isArray(kopie)) {
     const mine = readBackups(), ids = new Set(mine.map(x => x.id));
@@ -259,10 +264,12 @@ function domStanStart() {
   Promise.all([import(new URL('./stan-w-domu.mjs', src).href), get('/api/srodowisko/gesty?ile=1')]).then(([m, ja]) => {
     const czyje = ja && typeof ja.kto === 'string' ? ja.kto : null;
     if (!czyje || domStan) { domStanJuz(); return; }
+    domTresc = stan => domZnak(m.tresc(stan, null));
     domStan = m.stanWDomu({
       czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
       czytaj: () => get('/api/srodowisko/spis?rodzaj=stan-jaskini/1&gdzie.czyje=' + encodeURIComponent(czyje)).then(d => new Promise(tak => { const r = (Array.isArray(d.rzeczy) && d.rzeczy[0]) || null; if (!r) domPusty = true; gdyRekaWolna(() => tak(r)); })), // the state builds the bar anew: not under a pressing hand (53-dane-zywe.js)
       zapisz: (cialo, o) => { const body = JSON.stringify(cialo);
+        lsSet(KEY_DOM, JSON.stringify({ ...domBaza(), wyslane: domTresc(cialo.cechy.stan) }));
         return fetch(domApi('/api/srodowisko/ruch'), { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body,
           keepalive: !!o.keepalive && body.length < 60000 }) // a keepalive request carries at most 64 KB
           .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) })); },

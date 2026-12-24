@@ -82,6 +82,8 @@ dane są inne, więc liczby mogą się różnić; trzy próby mapy sprawdziłem 
 | [`reka.cjs`](reka.cjs) | Próba ręki na lokalnej kopii twarzy: okno idzie za ręką, wysunięte zasypia; granica dociśnięta usypia część. | adres, folder na zrzuty, szer., wys., motyw (light/dark) | 29/29, 16 XII 15:46 |
 | [`sasiad.cjs`](sasiad.cjs) | R9 na Ścianie: karta położona lekko na dole innej odsuwa ją odrobinę w górę (nie w dół pod siebie); jedno Ctrl+Z cofa oba ruchy; „Sąsiad stoi” zostawia nachodzenie. | adres, szer., wys. | 8/8, 16 XII 15:37 |
 | [`sciana.cjs`](sciana.cjs) | Ściana po ręce Opusa Code (16 XII): karta na pływającą Grę nad Ścianą, prawy klik w ramce (rodzinie), słowo przy karcie. | adres, folder na zrzuty, szer., wys. | 17/17, 16 XII 15:46 |
+| [`start-rodziny.cjs`](start-rodziny.cjs) | Start: własna rodzina z zaznaczonych kafli, zmiana nazwy, powrót do swojej, cofanie i odświeżenie. | adres, szer., wys., plik .png | 13/13, 24 XII |
+| [`swoj-slad-w-domu.cjs`](swoj-slad-w-domu.cjs) | Strona, która nie usłyszała odpowiedzi domu, nie mówi potem o „dwóch kartach naraz”. | adres, szer., wys. | 5/5, 24 XII |
 | [`sklad-kafli.cjs`](sklad-kafli.cjs) | Start: co stoi na kaflach, wybiera on (panel T, prawy klik na części kafla, menu okna na telefonie; cofanie i odświeżenie). | adres, szer., wys., plik .png | 14/14, 24 XII |
 | [`sklad.cjs`](sklad.cjs) | O9: skład karty jego ręką na Ścianie (prawy klik na części karty; lista w Widoku). | adres, szer., wys. | 11/11, 16 XII 15:38 |
 | [`skroty.cjs`](skroty.cjs) | Skróty z Blendera i Photoshopa na Ścianie: F, Home, Shift+A, F2, Spacja+lewy; lista w Ustawieniach. | adres, szer., wys. | 8/8, 16 XII 15:38 |
