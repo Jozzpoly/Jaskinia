@@ -149,6 +149,17 @@ function kanalZdanie() {
     : kanalStan ? t('Połączenie na żywo z domem jest teraz zerwane; strona próbuje je odnowić, a do tego czasu nowe dane pokaże odświeżenie.')
     : t('Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.');
 }
+/* why the house has been silent about GitHub: it may have used up what it may write in one day on looking there, and looks again after midnight UTC. Then
+   it is a pause with an hour, not a fault (the recording of 23 Dec: an amber „dom dawno nie potwierdził danych” over his whole evening) */
+const PRZERWA = { t: 0, do: 0 };
+function snapPrzerwa() {
+  if (Date.now() - PRZERWA.t > 15 * 60e3) {
+    PRZERWA.t = Date.now(); fetch('/api/srodowisko/opis?czesci=budzet').then(o => (o.ok ? o.json() : null)).then(d => {
+      const b = d && d.budzet, byla = PRZERWA.do; PRZERWA.do = b && b.automat_czeka ? Date.parse(b.dzien + 'T00:00:00Z') + 864e5 || 0 : 0; if (byla !== PRZERWA.do) renderSnap();
+    }).catch(() => {});
+  }
+  return PRZERWA.do > Date.now() ? new Date(PRZERWA.do).toLocaleTimeString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { hour: 'numeric', minute: '2-digit' }) : null;
+}
 function renderSnap() {
   const el = bar && bar.querySelector('.jk-snap');
   if (!el) return;
@@ -160,12 +171,13 @@ function renderSnap() {
     const wiek = (Date.now() - spr) / 864e5;
     // a dot and how long ago: words and amber only when something is wrong (the list of 16 Dec, position 9: an amber sentence stood
     // there every day). The house confirms every 2 minutes: 20 minutes without a confirmation is news, a day means it stands
-    const stare = wiek > 20 / 1440;
+    const stare = wiek > 20 / 1440, dalej = stare && kanalStan !== 'zerwany' ? snapPrzerwa() : null;
     fill(el, h('i', { class: 'snap-k' + (kanalStan === 'na-zywo' ? ' zywe' : ''), 'aria-hidden': 'true' }), h('b', { text: agoShort(spr) }),
-      stare ? h('small', { text: kanalStan === 'zerwany' ? t('bez połączenia z domem') : t('dom dawno nie potwierdził danych') }) : null);
-    el.classList.toggle('stale', stare);
+      stare ? h('small', { text: kanalStan === 'zerwany' ? t('bez połączenia z domem') : dalej ? t('nowe commity od {0}', dalej) : t('dom dawno nie potwierdził danych') }) : null);
+    el.classList.toggle('stale', stare && !dalej);
     el.classList.toggle('old', wiek > 1);
-    el.title = skad + '. ' + t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0}.', dshort(new Date(spr)))
+    el.title = skad + '. ' + (dalej ? t('Dom zużył to, co wolno mu dziś zapisać przy sprawdzaniu GitHuba, i wraca do tego o {0}. Światy, rozmowy i zapisy działają jak zwykle; później przyjdą tylko nowe commity i wydania gier.', dalej)
+      : t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0}.', dshort(new Date(spr))))
       + ' ' + kanalZdanie() + (polaZPliku().length ? ' ' + t('Część pól jest jeszcze z pliku starej Jaskini: lista w „O danych”.') : '');
     return;
   }
@@ -2071,8 +2083,21 @@ function jtoast(msg, action, ms) {
   toastBox.append(el);
   // one voice at a time: a new word replaces the one before (the bar's Undo and Ctrl+Z keep every step)
   while (toastBox.children.length > 1) toastBox.firstChild.remove();
-  setTimeout(() => el.remove(), ms || (action ? 7000 : 2800));
-  return el;
+  // it waits while his hand is on it, and goes as soon as he goes on: a word about the last move must not lie over the next one. A click in a game does not
+  // come here as a click, only as the focus leaving the page
+  const od = Date.now(); let z = 0; const zejdz = za => { clearTimeout(z); z = setTimeout(koniec, za); };
+  const dalej = e => { if (!el.isConnected) koniec(); else if (Date.now() - od > 1200 && !el.contains(e.target)) zejdz(500); };
+  const koniec = () => { clearTimeout(z); el.remove(); removeEventListener('pointerdown', dalej, true); removeEventListener('blur', dalej); };
+  el.addEventListener('pointerenter', () => clearTimeout(z)); el.addEventListener('pointerleave', () => zejdz(1500));
+  addEventListener('pointerdown', dalej, true); addEventListener('blur', dalej); zejdz(ms || (action ? 7000 : 2800)); jtoastMiejsce(el); return el;
+}
+/* never over a field he writes in: the message stands above the chat (the recording of 23 Dec: „Uśpione przy krawędzi” lay on „Napisz przy: JV Web”) */
+function jtoastMiejsce(el) {
+  toastBox.style.bottom = ''; const r = el.getBoundingClientRect(); if (!r.width) return; let gora = Infinity;
+  for (const x of [r.left + 8, r.left + r.width / 2, r.right - 8]) for (const y of [r.top + 4, r.bottom - 4]) for (const q of document.elementsFromPoint(x, y)) {
+    if (toastBox.contains(q)) continue; const p = q.closest('.wczat, .rz-pisz, form, textarea, input'); if (p) gora = Math.min(gora, p.getBoundingClientRect().top); break;
+  }
+  if (gora < Infinity && gora - r.height > 60) toastBox.style.bottom = Math.round(innerHeight - gora + 10) + 'px';
 }
 
 /* ---------- the main menu (the brand) ---------- */
