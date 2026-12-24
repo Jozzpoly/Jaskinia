@@ -20780,12 +20780,15 @@ function startPoloz(wpis) {
 let startUkladCzeka = null;
 function startUklad(co) {
   const ma = s => Object.values(s.L.wins).some(q => q.type === 'przestrzen'), teraz = store.spaces.find(s => s.id === store.cur), sp = teraz && ma(teraz) ? teraz : store.spaces.find(s => s.preset === 'start' && ma(s)) || store.spaces.find(ma);
-  startUkladCzeka = { co, od: Date.now() }; if (sp && sp.id !== store.cur) setSpace(sp.id); if (!allIds().some(id => L.wins[id].type === 'przestrzen')) openWinOfType('przestrzen', { w: 0.8, h: 0.86 });
+  startUkladCzeka = { co, od: Date.now() }; if (sp && sp.id !== store.cur) setSpace(sp.id); if (L.max && L.wins[L.max] && L.wins[L.max].type !== 'przestrzen') toggleMax(L.max); if (!allIds().some(id => L.wins[id].type === 'przestrzen')) openWinOfType('przestrzen', { w: 0.8, h: 0.86 });
   const id = allIds().find(x => L.wins[x].type === 'przestrzen') || null; if (phone && id && phoneCurrent() !== id) phoneSwitch(id); setTimeout(startUkladPokaz, 0); return id;
 }
 function startUkladPokaz() {
   const c = startUkladCzeka, p = c && [...PRZ.values()].find(q => q.inst && q.box.isConnected && q.box.clientWidth > 0 && q.inst.api.okno.w > 0); if (!p) return;
-  startUkladCzeka = null; if (Date.now() - c.od < 30000) p.inst.api.pokazUklad(c.co).catch(err => console.error(err));
+  startUkladCzeka = null; if (Date.now() - c.od > 30000) return;
+  // windows over Start would cover what he came to see: they go down to its bar, as with D, and „Nie teraz” gives them back
+  const zeszly = !phone && startNadStartem().length > 0 && startPokazPulpit() !== false;
+  p.inst.api.pokazUklad(c.co, { poNie: zeszly ? () => { if (!startNadStartem().length) startPokazPulpit(); } : null }).catch(err => console.error(err));
 }
 function startWez(api) { // Start stands: what waited for it lies down in a row from the middle
   startUkladPokaz();
