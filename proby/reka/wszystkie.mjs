@@ -47,7 +47,7 @@ function pusc(p, raz) {
     const stop = setTimeout(() => { tx += '\nNIE próba nie skończyła się w 5 minut\n'; c.kill('SIGKILL'); }, CZAS);
     for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { tx += d; });
     c.on('close', (kod) => { clearTimeout(stop); writeFileSync(join(folder, 'wynik.txt'), tx); const nie = tx.split('\n').filter((l) => /^\s*NIE\b/.test(l)), tak = tx.split('\n').filter((l) => /^\s*TAK\b/.test(l)).length;
-      r({ tak, nie, kod, s: Math.round((Date.now() - od) / 1000), dobrze: kod === 0 && !nie.length && tak > 0, koniec: tx.trim().split('\n').slice(-3).join(' ⏎ ').slice(0, 400) }); });
+      r({ tak, nie, kod, s: Math.round((Date.now() - od) / 1000), dobrze: kod === 0 && !nie.length && tak > 0, koniec: ((/^.*(?:Error|Cannot find module|Timeout).*$/m.exec(tx) || [])[0] || tx.trim().split('\n').slice(-3).join(' ⏎ ')).trim().slice(0, 400) }); });
   });
 }
 

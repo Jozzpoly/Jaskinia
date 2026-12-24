@@ -246,20 +246,22 @@ function wcKroj() { // read once in a pass: read between writes it would make th
    measured in the face that stood in for it, and after every reload seven of fifty lost their ends („Ciało i ru…”, „MinecraftL…”; a blind hand, 24 Dec) */
 const wcPoKrojach = () => { wcMiary.clear(); wcImiona.clear(); wcWer++; for (const w of WALLS.values()) w.paint(); };
 document.fonts?.ready?.then(wcPoKrojach); document.fonts?.addEventListener?.('loadingdone', wcPoKrojach);
-function wcSzer(tekst, st) { // width per pixel of type size
-  const k = st + '|' + tekst; let w = wcMiary.get(k);
+// The width at this very size, not of a large one scaled down: a screen that sets letters on whole pixels makes a small name up to two per cent wider, and there the
+// last letter went (GitHub's machine, 24 Dec: „MiniFeniks”, „planet-matter-lab”; Windows at 100% may do the same)
+function wcSzer(tekst, st, fs) {
+  const k = st + '|' + fs + '|' + tekst; let w = wcMiary.get(k);
   if (w === undefined) {
     wcPlotno ||= document.createElement('canvas').getContext('2d');
-    wcPlotno.font = `760 100px ${wcKroj()}`; wcPlotno.fontStretch = st === 87.5 ? 'semi-condensed' : st === 75 ? 'condensed' : st === 62.5 ? 'extra-condensed' : 'normal';
-    w = wcPlotno.measureText(tekst).width / 100; if (wcMiary.size > 3000) wcMiary.clear(); wcMiary.set(k, w);
+    wcPlotno.font = `760 ${fs}px ${wcKroj()}`; wcPlotno.fontStretch = st === 87.5 ? 'semi-condensed' : st === 75 ? 'condensed' : st === 62.5 ? 'extra-condensed' : 'normal';
+    w = wcPlotno.measureText(tekst).width; if (wcMiary.size > 12000) wcMiary.clear(); wcMiary.set(k, w);
   }
   return w;
 }
 function wcCala(slowa, W, H, fs0 = 12, ile = 3) { // { linie, fs, st } or null: these words do not go in W × H in so many lines
   const zrosle = slowa.length === 1 ? slowa[0].split(/(?<=-)|(?<=\p{Ll})(?=\p{Lu})/u) : [];
   const zawin = (cz, sep, fs, st) => {
-    const L = []; for (const c of cz) { const o = L[L.length - 1], x = o + sep + c; if (o !== undefined && wcSzer(x, st) * fs <= W) L[L.length - 1] = x; else L.push(c); }
-    return L.length <= ile && L.length * fs * 1.2 <= H && L.every(x => wcSzer(x, st) * fs <= W) ? L : null;
+    const L = []; for (const c of cz) { const o = L[L.length - 1], x = o + sep + c; if (o !== undefined && wcSzer(x, st, fs) <= W) L[L.length - 1] = x; else L.push(c); }
+    return L.length <= ile && L.length * fs * 1.2 <= H && L.every(x => wcSzer(x, st, fs) <= W) ? L : null;
   };
   let naj = null;
   for (const st of [100, 87.5, 75, 62.5]) for (const [cz, sep] of [[slowa, ' '], ...(zrosle.length > 1 ? [[zrosle, '']] : [])]) for (let fs = fs0; fs >= 9; fs -= 0.5) {
@@ -270,8 +272,8 @@ function wcCala(slowa, W, H, fs0 = 12, ile = 3) { // { linie, fs, st } or null: 
 }
 // one line: narrower first, then smaller (never below min); null: it does not go in
 function wcRzad(nazwa, W, fs, min) {
-  const st = [100, 87.5, 75, 62.5].find(x => wcSzer(nazwa, x) * fs * (x === 100 ? 1.02 : 1) <= W); if (st) return { linie: [nazwa], fs, st };
-  const f = Math.floor(W / wcSzer(nazwa, 62.5) * 4) / 4; return f >= min ? { linie: [nazwa], fs: f, st: 62.5 } : null;
+  const st = [100, 87.5, 75, 62.5].find(x => wcSzer(nazwa, x, fs) * (x === 100 ? 1.02 : 1) <= W); if (st) return { linie: [nazwa], fs, st };
+  let f = Math.floor(W / wcSzer(nazwa, 62.5, 100) * 400) / 4; while (f >= min && wcSzer(nazwa, 62.5, f) > W) f -= 0.25; return f >= min ? { linie: [nazwa], fs: f, st: 62.5 } : null;
 }
 const WC_ZAWSZE = ['wiek', 'stan', 'dalej', 'liczby', 'wykres', 'zagraj'];
 /* The name of a card at this size. S: under its sign, or upright on a tall strip (pion), like a narrow parcel on the map; larger: beside its sign, in one line and
@@ -512,7 +514,7 @@ function renderWall(box, c) {
       if (inView(it)) onScreen++;
       const fz = clamp(z * 1.4, 0.45, 1.12); e.el.style.setProperty('--fz', String(fz)); wcKroj();
       const wz = `${wcWer}|${Math.floor(sw / 2)}|${fz}`; if (e.wz !== wz) { // „Gry ze znajomymi” over a narrow frame, not „Gry ze z…”: a narrower cut first, then narrower margins
-        e.wz = wz; const n = f.label || t('Ramka'), ciasna = wcSzer(n, 62.5) * 13 * fz > sw - 6 - 40 * fz, x1 = wcRzad(n, sw - 6 - (ciasna ? 20 : 40) * fz, 13 * fz, 1), st1 = !x1 || x1.st < 100 ? (x1?.st || 62.5) + '%' : '';
+        e.wz = wz; const n = f.label || t('Ramka'), ciasna = wcSzer(n, 62.5, 13 * fz) > sw - 6 - 40 * fz, x1 = wcRzad(n, sw - 6 - (ciasna ? 20 : 40) * fz, 13 * fz, 1), st1 = !x1 || x1.st < 100 ? (x1?.st || 62.5) + '%' : '';
         if (e.imie !== st1 + ciasna) { e.imie = st1 + ciasna; e.el.classList.toggle('ciasna', ciasna); e.el.firstChild.style.fontStretch = st1; }
       }
       /* far away the frame writes its name across itself, in a size its longest word fits (a blind hand, 16 Dec: at 17%

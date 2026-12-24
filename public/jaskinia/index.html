@@ -1303,7 +1303,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 /* where there is room only for a sign (a tile of „Do zagrania”, the bar's „Zagraj”), the sign alone; its title says the rest */
 /* (the phone's sheet under a picked project too: there the words pushed the project's name out, a blind hand, 17 Dec) */
 .jk.phone .vr-b { display: none; } /* a phone shows one window at a time */
-.jk .play-tile a.gra-karta::after, .jk .prz-zagraj.gra-karta::after, .jk a.gra-karta.jk-selplay::after, .jk a.gra-karta.spis-play::after, .jk a.gra-karta.sh-play::after { content: '↗'; }
+.jk .play-tile a.gra-karta::after, .jk a.prz-zagraj.gra-karta::after, .jk a.gra-karta.jk-selplay::after, .jk a.gra-karta.spis-play::after, .jk a.gra-karta.sh-play::after { content: '↗'; }
 
 /* where a carried window will land */
 .jk-drop { position: absolute; z-index: 50; border: 2px solid var(--hand); background: color-mix(in srgb, var(--hand) 15%, transparent); border-radius: 8px; pointer-events: none; display: grid; place-items: center; transition: left .08s, top .08s, width .08s, height .08s; }
@@ -2473,7 +2473,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk .prz-imie { font-family: var(--prz-kroj); font-weight: 760; line-height: 1.18; white-space: pre; overflow: hidden; transition: opacity .16s; letter-spacing: .004em; }
 .jk .prz-imiebox { position: relative; flex: none; overflow: hidden; }
 .jk .prz-imiebox .prz-imie { position: absolute; left: 0; top: 0; }
-.jk .prz-imie.pion { writing-mode: vertical-rl; transform: rotate(180deg); top: auto; bottom: 3px; }
+.jk .prz-imie.pion { writing-mode: vertical-rl; transform: rotate(180deg); top: auto; bottom: 0; } /* at the very bottom: three pixels up, and a name that just fits lost its last letter („Combaı Lab”, 24 Dec) */
 .jk .prz-c { overflow: hidden; font-size: 11.5px; line-height: 15px; color: var(--cichy); flex: none; box-sizing: border-box; }
 .jk .prz-zy { display: flex; align-items: center; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
 .jk .prz-zyt { min-width: 0; height: 15px; overflow: hidden; display: flex; flex-wrap: wrap; white-space: pre; } /* one line high: a piece with no room goes below it, whole */
@@ -2512,7 +2512,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk .prz-wks .a { fill: color-mix(in srgb, currentColor 9%, transparent); }
 .jk .prz-stopka { margin-top: auto; display: flex; align-items: flex-end; gap: 6px; flex: none; min-width: 0; overflow: hidden; font-size: 10.5px; line-height: 15px; color: var(--cichy); font-variant-numeric: tabular-nums; }
 .jk .prz-lb { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.jk .prz-nr { flex: none; font-weight: 600; white-space: nowrap; }
+.jk .prz-nr { flex: none; font-weight: 600; white-space: nowrap; } .jk .prz-nr:empty { display: none; } /* no number, no gap kept for it: ▶ stands in the corner */
 .jk .prz-syg { position: absolute; z-index: 2; display: flex; align-items: center; gap: 4px; pointer-events: auto; }
 .jk .prz-blask { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255,255,255,.16) 0, rgba(255,255,255,.05) 7%, rgba(255,255,255,0) 55%, rgba(0,0,0,.12) 100%); }
 .jk .prz-u { min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--fnd-fill-mid); color: var(--fnd-ink-mid); font-size: 10.5px; font-weight: 800; display: grid; place-items: center; line-height: 1; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ground-2) 70%, transparent), inset 0 0 0 2px var(--fnd-ring-mid); cursor: help; font-family: var(--font-text); }
@@ -2520,7 +2520,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk .prz-nowe { width: 6px; height: 6px; border-radius: 50%; background: var(--hand); cursor: help; }
 .jk .prz-zagraj { flex: none; display: inline-flex; align-items: center; gap: 0; padding: 1px 4px 1px 2px; border-radius: 4px; color: inherit; text-decoration: none; font-size: 11px; font-weight: 700; line-height: 15px; cursor: pointer; }
 .jk .prz-zagraj svg { width: 14px; height: 14px; flex: none; }
-.jk .prz-zagraj .prz-zl { overflow: hidden; white-space: nowrap; display: inline-block; padding-left: 4px; box-sizing: border-box; }
+.jk .prz-zagraj .prz-zl { overflow: hidden; white-space: nowrap; display: inline-block; box-sizing: border-box; transition: max-width .14s, padding-left .14s, opacity .14s; }
 .jk .prz-zagraj:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
 .jk .prz-zagraj.martwy { text-decoration: line-through; color: var(--att); }
 .jk .prz-k.gasnie { opacity: .16; }
@@ -2576,7 +2576,8 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk .prz-str-n { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jk .prz-str-v { color: var(--ink-3); font-variant-numeric: tabular-nums; text-align: right; }
 .jk .prz-str input[type=range] { width: 100%; accent-color: var(--hand); }
-.jk .prz-dz { position: absolute; left: 0; top: 0; padding: 0 4px; color: var(--ink-2); font-weight: 600; letter-spacing: .02em; white-space: nowrap; overflow: hidden;
+/* the name starts where the tiles below it start and stands in the middle between the tray's edge and them, not glued into the corner (24 Dec) */
+.jk .prz-dz { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 2px 8px 0; color: var(--ink-2); font-weight: 600; letter-spacing: .02em; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; display: flex; align-items: center; pointer-events: auto; cursor: default; }
 .jk .prz-dz.drobne { cursor: zoom-in; color: var(--ink-3); }
 .jk .prz-rama { position: absolute; left: 0; top: 0; font-size: 12px; color: var(--ink-2); font-weight: 600; cursor: grab; white-space: nowrap; pointer-events: auto; padding: 3px 6px; display: flex; overflow: hidden; box-sizing: border-box; }

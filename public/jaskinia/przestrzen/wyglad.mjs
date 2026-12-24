@@ -86,11 +86,18 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   const plotno = document.createElement('canvas').getContext('2d');
   const pamiecMiar = new Map();
   let krojImion = '';
-  const mierz = (tekst, sz) => {
+  const mierz = (tekst, sz) => { // 0,4 px na znak przy 100 px: odstęp liter z arkusza (.prz-imie, .004em), którego płótno nie zna
     const k = sz + '|' + tekst;
     let w = pamiecMiar.get(k);
-    if (w === undefined) { plotno.font = `760 100px ${krojImion}`; plotno.fontStretch = sz === 100 ? 'normal' : sz === 87.5 ? 'semi-condensed' : sz === 62.5 ? 'extra-condensed' : 'condensed'; w = plotno.measureText(tekst).width; if (pamiecMiar.size > 6000) pamiecMiar.clear(); pamiecMiar.set(k, w); }
+    if (w === undefined) { const zapas = zapasEkranu(); plotno.font = `760 100px ${krojImion}`; plotno.fontStretch = sz === 100 ? 'normal' : sz === 87.5 ? 'semi-condensed' : sz === 62.5 ? 'extra-condensed' : 'condensed'; w = (plotno.measureText(tekst).width + tekst.length * 0.4) * zapas; if (pamiecMiar.size > 6000) pamiecMiar.clear(); pamiecMiar.set(k, w); }
     return w;
+  };
+  // Ekran, który stawia litery na całych pikselach, poszerza drobne pismo o parę procent wobec dużego (maszyna GitHuba, 24 XII: „MiniFeniks” 70 px zamiast 68,6), a model skaluje
+  // miarę ze 100 px: dostaje więc zapas zmierzony na tym ekranie. Gdzie litery stoją między pikselami, zapas jest zerem.
+  const zapasEkranu = () => {
+    if (pamiecMiar.has('zapas')) return pamiecMiar.get('zapas'); let z = 1; plotno.fontStretch = 'normal'; const szer = (x, px) => { plotno.font = `760 ${px}px ${krojImion}`; return plotno.measureText(x).width / px; };
+    for (const x of ['planet-matter-lab', 'MiniFeniks', 'MinecraftLike', 'Companion', 'Workshop']) { const w = szer(x, 100); for (const px of [11, 12, 13, 15]) z = Math.max(z, szer(x, px) / w); }
+    z = Math.min(1.04, z < 1.002 ? 1 : z); pamiecMiar.set('zapas', z); return z;
   };
   const pamiecImion = new Map();
   // krój imion dochodzi po wejściu: pomiar sprzed jego załadowania mierzył krój zastępczy (imię ucięte o literę)
@@ -611,9 +618,10 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       k.zagraj.style.opacity = String(ag);
       k.zagraj.style.pointerEvents = ag > 0.5 ? '' : 'none';
       k.zagraj.tabIndex = ag > 0.5 ? 0 : -1;
-      const aL = tnij((sw - 160) / 50, 0, 1) * ag; // ▶ rozwija się w „Zagraj” przy większym rozmiarze (jeden guzik)
-      // miejsce na napis rośnie ciągle, a sam napis pojawia się dopiero, gdy zmieści się cały (żadnego „Zaj”)
-      if (k.zagrajNapis) { k.zagrajNapis.style.maxWidth = (52 * aL).toFixed(1) + 'px'; k.zagrajNapis.style.opacity = String(tnij((aL - 0.85) / 0.15, 0, 1)); }
+      // ▶ rozwija się w „Zagraj” przy większym rozmiarze (jeden guzik): albo cały napis, albo sam znak w rogu; płynność daje przejście z arkusza (.prz-zl).
+      // Miejsce rosnące razem z kaflem (od 160 do 210 px) zostawiało spoczywający kafel ze znakiem w połowie wiersza, obok pustki na niewidoczny napis.
+      const aL = sw >= 195 ? ag : 0;
+      if (k.zagrajNapis) { k.zagrajNapis.style.maxWidth = (52 * aL).toFixed(1) + 'px'; k.zagrajNapis.style.paddingLeft = (4 * aL).toFixed(1) + 'px'; k.zagrajNapis.style.opacity = aL > 0.5 ? '1' : '0'; }
     }
   }
   // dzielnice (stan ciekły): nazwa rodziny w nagłówku, z alfą t; półki rodzin (stan stały): nazwa nad półką, chwyt niesie rodzinę
@@ -633,11 +641,11 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         const q = l ? M.lupa(new Map([[0, n]]), l, 1).get(0) : n;
         const tekst = D.drobne ? `${D.nazwa || t_('drobne')}|${D.czlonkowie.length}${lupaDrobnych === D.klucz ? ' ↩' : ''}` : `${D.nazwa}|${D.czlonkowie.length}`;
         if (e.dataset.t !== tekst) { const [a0, b0] = tekst.split('|'); e.dataset.t = tekst; e.replaceChildren(h('span', { class: 'prz-dz-n', text: a0 }), h('span', { class: 'prz-dz-q', text: b0 })); e.title = D.drobne ? t_('Drobne: kliknij, żeby przybliżyć; drugie kliknięcie wraca') : t_('{0}: {1}', D.nazwa, P.ile ? P.ile(D.czlonkowie.length, 'świat', 'światy', 'światów') : D.czlonkowie.length); }
-        e.style.transform = `translate(${q.x}px, ${q.y}px)`; e.style.width = q.w + 'px'; e.style.height = q.h + 'px';
+        e.style.transform = `translate(${q.x}px, ${q.y}px)`; e.style.width = q.w + 'px'; e.style.height = q.h + (D.drobne ? 0 : 4) + 'px'; // pas nazwy sięga górnej krawędzi kafli
         // nazwa rodziny cała: najpierw węższa, potem bez liczby światów, potem mniejsza, i dopiero potem urwana (24 XII: „Gry ze…”, „Pierws…” na telefonie)
         const fs0 = Math.max(9, Math.min(16, q.h * 0.62)), nz = tekst.split('|')[0], ile = 9 + (tekst.length - nz.length - 1) * fs0 * 0.62, mk = `${Math.round(q.w)}|${fs0}|${tekst}|${krojImion}`;
         if (e.dataset.mk !== mk) {
-          e.dataset.mk = mk; let u = null; for (const [bez, fs] of [[0, fs0], [1, fs0], [1, Math.max(9.5, fs0 * 0.8)]]) { const st = [100, 87.5, 75, 62.5].find(s => mierz(nz, s) * fs / 100 <= q.w - 9 - (bez ? 0 : ile)); if (st) { u = [bez, fs, st]; break; } }
+          e.dataset.mk = mk; let u = null; for (const [bez, fs] of [[0, fs0], [1, fs0], [1, Math.max(9.5, fs0 * 0.8)]]) { const st = [100, 87.5, 75, 62.5].find(s => mierz(nz, s) * fs / 100 <= q.w - 17 - (bez ? 0 : ile)); if (st) { u = [bez, fs, st]; break; } }
           const [bez, fs, st] = u || [1, Math.max(9.5, fs0 * 0.8), 62.5]; e.classList.toggle('ciasna', !!bez); e.style.fontSize = fs + 'px'; e.firstChild.style.fontStretch = st === 100 ? '' : st + '%';
         }
         e.style.opacity = String(tnij((t - 0.5) * 2, 0, 1));
