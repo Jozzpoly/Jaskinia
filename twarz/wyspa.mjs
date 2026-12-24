@@ -69,7 +69,7 @@ const KSZTALT = {
   o: () => zlep([[0.34, 0.24, 0.34, 0, 0.12, 0, '#4b4f5a'], [0.13, 2.9, 0.13, 0, 1.5, 0, '#4b4f5a', 0.03], [0.62, 0.1, 0.62, 0, 3.42, 0, '#3a3d47', 0.03]]), // latarnia
   f: () => zlep([[0.05, 0.4, 0.05, -0.5, 0.2, 0.3, '#4fa349'], [0.05, 0.5, 0.05, 0.4, 0.25, -0.4, '#4fa349'], [0.05, 0.36, 0.05, 0.5, 0.18, 0.6, '#4fa349'], [0.26, 0.16, 0.26, -0.5, 0.46, 0.3, '#f08bb4'], [0.3, 0.18, 0.3, 0.4, 0.56, -0.4, '#ffd76a'], [0.24, 0.16, 0.24, 0.5, 0.42, 0.6, '#ffffff']]), // kwiaty
 };
-const WAGA = { l: [0.28, 3.6, 190], i: [0.26, 3.8, 170], o: [0.13, 3.3, 60] }; // promień pnia, wysokość, masa
+const WAGA = { l: [0.28, 3.6, 190, 0.5], i: [0.26, 3.8, 170, 0.5], o: [0.13, 3.3, 60, 0.3] }; // promień pnia, wysokość, masa, szerokość stopy: na szerokiej latarnia nie padała, tylko sunęła na stojąco przed kołem (nagranie Jozza z 24 XII)
 // pora: [godzina, niebo w górze, przy ziemi, światło, jego siła, światło z nieba]
 const PORY = [[0, '#0a1026', '#1d2846', '#9db4ff', 0.9, 0.8], [5, '#1a2148', '#6a4a63', '#c98aa0', 0.9, 0.9], [6.5, '#5a6fa8', '#f0b48c', '#ffb27a', 2.2, 1.6], [9, '#4f8fd0', '#d3e3ec', '#fff0d8', 3, 2.2], [15.5, '#4f8fd0', '#dbe6e6', '#fff0d8', 3, 2.2], [17.6, '#6d86c4', '#f6c299', '#ffbf80', 3.1, 2.1], [19.2, '#2c3569', '#c9736a', '#ff8a5c', 1.3, 1.1], [21, '#0f1633', '#2b3052', '#9db4ff', 0.9, 0.8], [24, '#0a1026', '#1d2846', '#9db4ff', 0.9, 0.8]];
 function szaraFaktura() { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 256; g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 256, 256); let z = 9; const los = () => (z = z * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 2600; i++) { g.fillStyle = los() > 0.5 ? '#ffffff55' : '#00000018'; const r = 1 + los() * 7; g.fillRect(Math.floor(los() * 32) * 8, Math.floor(los() * 32) * 8, 8 * Math.ceil(r / 5), 8); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.anisotropy = 8; return t; }
@@ -93,7 +93,7 @@ function menuWGrze(x, y, l, teraz) {
 // obraz: Twój WebGLRenderer, gdy chcesz ten sam ton i te same cienie co w innych grach. Gra, która ma własny porządek w fizyce, podaje jeszcze:
 //   ksztalt(gestosc, tarcie, rodzaj: 'grunt' | 'mur' | 'rzecz') → b3ShapeDef  własne filtry zderzeń
 //   rusz(cialo, obiekt) → cokolwiek, niech(to)  drzewa i latarnie prowadzi gra sama (wygładza ruch, łapie je hakiem); wyspa ich wtedy nie przestawia
-//   blad(x)  wybrana mapa się nie otworzyła; wyspa spróbuje jeszcze raz za kwadrans minuty
+//   blad(x, 'mapa' | 'okno')  wybrana mapa się nie otworzyła (wyspa spróbuje jeszcze raz za 15 s) albo Jaskinia nie otworzyła okna obok
 export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = null, rusz = null, niech = null, blad = null } = {}) {
   const jk = globalThis.jk, grupa = new THREE.Group(), wys = new Float32Array(POLE * POLE), sluchacze = new Set(), A = new THREE.Color(), B = new THREE.Color(), kier = new THREE.Vector3(0, 1, 0), stoja = new Map(), geo = {}; scena.add(grupa);
   let mapa = null, znak = '', kratka = 5, pol = 300, start = { x: 0, z: 0, kat: 0 }, ziemia = null, grunt = null, gruntDane = null, praca = null, zyja = null, obecni = [], idMapy = null, wlasna = null, godzina = 12, zegar = 1, inna = true, lad = false, naPiachu = false, nieMa = null, ponow = 0; const faktury = {};
@@ -131,7 +131,7 @@ export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = n
       if (!q) { const c = b && swiat ? cialo('b3_staticBody', { x: 0, y: 0, z: 0 }) : null, o = cien(new THREE.Mesh(zlep(mapa.mury.map(([x, y, j, z, h]) => { const [px, pz] = naMape(mapa, x, y), m = z === 'd' ? 0.04 : 0.02, py = pietro(j) + h / 2; if (c) pudlo(c, px, py, pz, BOK - m, h, BOK - m, def(1, 0.9, 'mur')); return [BOK - m, h, BOK - m, px, py, pz, MUR[z] ? MUR[z][1] : BARWA[z] || BARWA.k, 0.06]; })), matRzeczy)); grupa.add(o); stoja.set(k, { c, o, wlasna: true }); continue; }
       const [x, z] = naMape(mapa, q.x, q.y), y = q.wolno ? teren(x, z) : pietro(q.h) + (mapa.mury.some((m) => m[0] === q.x && m[1] === q.y && m[2] === q.h - 1 && m[3] === 'd') ? 0.3 - PIETRO : 0), kat = ((q.x * 7 + q.y * 13) % 12) / 12 * Math.PI * 2, o = cien(new THREE.Mesh(geo[q.c] ||= KSZTALT[q.c](), matRzeczy)), w = WAGA[q.c], swieci = q.c === 'o';
       if (swieci) o.add(new THREE.Mesh(geo.swiatlo ||= new RoundedBoxGeometry(0.42, 0.42, 0.42, 1, 0.06).translate(0, 3.16, 0), matSwieci)); o.position.set(x, y, z); o.rotation.y = kat; grupa.add(o); const r = { o, stal: { x, y, z }, swieci, c: null };
-      if (w && b && swiat) { r.c = cialo('b3_dynamicBody', { x, y, z }, kat, true); const s = def(w[2] / (0.7 * 0.5 * 0.7 + 4 * w[0] * w[0] * w[1]), 0.8, 'rzecz'); pudlo(r.c, 0, 0.25, 0, 0.7, 0.5, 0.7, s); pudlo(r.c, 0, w[1] / 2, 0, w[0] * 2, w[1], w[0] * 2, s); if (rusz) r.r = rusz(r.c, o); } stoja.set(k, r);
+      if (w && b && swiat) { r.c = cialo('b3_dynamicBody', { x, y, z }, kat, true); const s = def(w[2] / (w[3] * 0.3 * w[3] + 4 * w[0] * w[0] * w[1]), 1, 'rzecz'); pudlo(r.c, 0, 0.15, 0, w[3], 0.3, w[3], s); pudlo(r.c, 0, w[1] / 2, 0, w[0] * 2, w[1], w[0] * 2, s); if (rusz) r.r = rusz(r.c, o); } stoja.set(k, r);
     }
   }
   function ustawPore(h) {
@@ -149,7 +149,7 @@ export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = n
   }
   async function otworz(id) { // żywa: co ktoś postawi w edytorze, jest tu od razu
     if (id === idMapy) return; odloz(); idMapy = id; let m;
-    try { m = await jk.praca({ scena: id }); } catch (e) { if (idMapy !== id) throw e; idMapy = null; nieMa = id; if (blad) blad(e); clearTimeout(ponow); ponow = setTimeout(() => { nieMa = null; if (gra && wybrana(gra.stan) === id) otworz(id).catch(() => {}); }, 15000); if (ponow.unref) ponow.unref(); throw e; }
+    try { m = await jk.praca({ scena: id }); } catch (e) { if (idMapy !== id) throw e; idMapy = null; nieMa = id; if (blad) blad(e, 'mapa'); clearTimeout(ponow); ponow = setTimeout(() => { nieMa = null; if (gra && wybrana(gra.stan) === id) otworz(id).catch(() => {}); }, 15000); if (ponow.unref) ponow.unref(); throw e; }
     if (idMapy !== id) { if (m.zamknij) m.zamknij(); return; } praca = m; zyja = zycie(m); nieMa = null; inna = true; znak = ''; zmien(m.stan); m.na((st) => { if (idMapy === id) zmien(st); }); if (m.naObecnych) m.naObecnych((l) => { if (idMapy === id) obecni = l; });
   }
   function odloz() { if (praca) { if (praca.tu) praca.tu(null); if (praca.zamknij) praca.zamknij(); } praca = zyja = idMapy = null; obecni = []; }
@@ -163,7 +163,7 @@ export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = n
     // mapę, na której się stoi, buduje się obok: każde narzędzie, które umie ten format, jest na liście samo, dziś edytor i gra wyspy, jutro każde następne
     const l = await mapyDomu(), tu = l.find((q) => q.id === idMapy), n = idMapy ? await jk.pytaj('read', { what: 'spis', rodzaj: 'gosc/1' }).catch(() => null) : null, inne = ((n && n.rzeczy) || []).filter((q) => q.id !== (tu && tu.cechy.gosc) && q.cechy && Array.isArray(q.cechy.czyta) && q.cechy.czyta.includes('mapa-klockow/2')).slice(0, 6), mapy = l.map((m) => ({ id: m.id, label: m.cechy.nazwa || 'mapa', checked: m.id === idMapy }));
     const w = await jk.pytaj('menu', { x, y, pozycje: [...(idMapy ? [{ id: 'obok', label: 'Buduj tę mapę w oknie obok', desc: 'klocek postawiony tam jest tu od razu' }, ...inne.map((q) => ({ id: 'w' + q.id, label: 'Otwórz ją obok: ' + (q.cechy.nazwa || 'inne narzędzie'), desc: 'ta sama wyspa i ci sami ludzie, tylko innymi oczami' })), { sep: true }] : []), { head: 'Na której mapie' }, ...(naPiachu ? [{ id: 'piach', label: 'Piach próbny', checked: !idMapy }] : []), ...mapy] }).catch(() => menuWGrze(x, y, l, idMapy)); if (!w || !w.wybrane) return null;
-    if (w.wybrane === 'obok' || w.wybrane[0] === 'w') { jk.pytaj('open', { rzecz: idMapy, ...(w.wybrane === 'obok' ? {} : { narzedzie: w.wybrane.slice(1) }) }).catch((e) => { if (blad) blad(e); }); return null; }
+    if (w.wybrane === 'obok' || w.wybrane[0] === 'w') { jk.pytaj('open', { rzecz: idMapy, ...(w.wybrane === 'obok' ? {} : { narzedzie: w.wybrane.slice(1) }) }).catch((e) => { if (blad) blad(e, 'okno'); }); return null; }
     const m = l.find((q) => q.id === w.wybrane); if (!m && w.wybrane !== 'piach') return null; if (gra) gra.zmien('ziemia: ' + String(m ? m.cechy.nazwa || 'mapa' : 'piach próbny').slice(0, 40), (s) => { s.swiat ||= {}; if (m) s.swiat.mapa = m.id; else delete s.swiat.mapa; }); else if (m) await otworz(m.id); return m ? m.id : null;
   }
 
@@ -180,13 +180,13 @@ export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = n
   function klatka(dt = 0, { kamera = null, cel = null } = {}) {
     if (b && swiat) for (const x of stoja.values()) if (x.c && x.stal) { const czuwa = b.b3Body_IsAwake(x.c); if (!czuwa && !x.czuwal) continue; x.czuwal = czuwa; const q = b.b3Body_GetRotation(x.c), o = b.b3Body_GetPosition(x.c); if (!rusz) { x.o.position.copy(o); x.o.quaternion.set(q.v.x, q.v.y, q.v.z, q.s); } x.ruszone ||= Math.hypot(o.x - x.stal.x, o.y - x.stal.y, o.z - x.stal.z) > 0.08 || q.v.x * q.v.x + q.v.z * q.v.z > 0.002; } // obudzone stoi dalej na swoim miejscu; ruszone jest dopiero to, co się przesunęło albo przechyliło
     const sr = cel || (kamera && kamera.position); if (sr) { slonce.position.copy(sr).addScaledVector(kier, 60); slonce.target.position.copy(sr); } if (kamera) { kopula.position.copy(kamera.position); const w = Math.max(0, kamera.position.y - 14); scena.fog.near = 70 + w * 1.6; scena.fog.far = Math.min(1500, 330 + w * 7); } // im wyżej, tym dalej widać
-    if ((zegar += dt) < 0.4) return; zegar = 0; ustawPore(pora()); const noc = godzina > 18.6 || godzina < 6.2, l = noc && sr ? [...stoja.values()].filter((x) => x.swieci).map((x) => [x.o.position.distanceToSquared(sr), x]).sort((p, q) => p[0] - q[0]).slice(0, 3) : [];
+    if ((zegar += dt) < 0.4) return; zegar = 0; ustawPore(pora()); const noc = godzina > 18.6 || godzina < 6.2, oko = kamera ? kamera.position : sr, l = noc && oko ? [...stoja.values()].filter((x) => x.swieci).map((x) => [x.o.position.distanceToSquared(oko), x]).sort((p, q) => p[0] - q[0]).slice(0, 3) : [];
     matSwieci.emissiveIntensity = noc ? 3.2 : 0.35; zarowki.forEach((z, i) => { z.intensity = l[i] ? 34 : 0; if (l[i]) l[i][1].o.localToWorld(z.position.set(0, 3, 0)); });
   }
   ustawPore(12);
   const W = {
     WODA, BOK, PIETRO, grupa, zmien, zPracy, wybierz, klatka, krok, plywa, wSwiecie, teren, wierzch, pora, ludzie: () => (zyja ? zyja.ludzie(obecni) : []), naMape: (u, v) => naMape(mapa, u, v), naCzym: (x, z) => (mapa ? naCzymStoi(mapa, x, z) : 'p'), naZmiane: (f) => { sluchacze.add(f); return () => sluchacze.delete(f); }, ustawPore: (h) => { wlasna = h === null ? null : h24(h); ustawPore(pora()); },
-    get mapa() { return mapa; }, get start() { return start; }, get praca() { return praca; }, get idMapy() { return idMapy; }, get nazwa() { return mapa ? (praca && praca.nazwa) || 'Mapa' : 'Piach'; }, get polowa() { return pol; }, get rzeczy() { return [...stoja.values()]; },
+    get mapa() { return mapa; }, get start() { return start; }, get praca() { return praca; }, get idMapy() { return idMapy; }, get gotowa() { return lad; }, get nazwa() { return mapa ? (praca && praca.nazwa) || 'Mapa' : 'Piach'; }, get polowa() { return pol; }, get rzeczy() { return [...stoja.values()]; },
     zwolnij() { for (const x of stoja.values()) zdejmij(x); stoja.clear(); if (b && grunt) b.b3DestroyBody(grunt); if (b && gruntDane) b.b3DestroyHeightField?.(gruntDane); grunt = gruntDane = null; clearTimeout(ponow); odloz(); grupa.removeFromParent(); for (const o of [ziemia, kopula, woda, glebia]) if (o) { o.geometry.dispose(); o.material.dispose(); } for (const g of Object.values(geo)) g.dispose(); for (const x of [...Object.values(faktury), matRzeczy, matSwieci, slonce]) x.dispose(); },
   };
   return W;
