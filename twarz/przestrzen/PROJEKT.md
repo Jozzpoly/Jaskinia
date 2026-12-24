@@ -140,11 +140,19 @@ linuxach, w tą stronę będziemy się rozwijać”; `polozone.mjs`, twarz `54b-
 - `regula.ukryte` = {id projektu: 1}: projekt zdjęty z tego układu. Sam projekt i jego miejsce zostają. Wzór „Pusty pulpit” zdejmuje wszystkie.
 - Dwuklik otwiera rzecz tak, jak otwiera się wszędzie: okno pływa nad Startem, praca wchodzi żywa. Karteczka pisze się na sobie.
 - Karteczkę i obrazek widzi każdy, kto wejdzie do Jaskini (Start gościa to ten sam widok); pole pisania i pytanie o plik mówią to wprost.
+- Rodzina idzie za miejscem, a nie odwrotnie: najpierw ruch na planszy, którą widać, potem przynależność (`rodzinyPo`). Taca nie kłamie:
+  kto w niej stoi, ten do niej należy, także po zamianie. W „drobnych” i w jednej mozaice tacy nie ma, więc rodzina zostaje.
+- Skrót, karteczka i obrazek nie wchodzą do rodziny od samego położenia (`celDla`); daje je tam menu albo upuszczenie na nazwę.
+- Kto nie ma rodziny, nie zostaje paskiem (`bezPaskow`): blok samych luźnych kroi się od nowa, a za wąski poszerza się kosztem sąsiada.
+  Linia pociągnięta ręką jest jego (`reka: 1` na cięciu) i tego nikt nie poprawia.
+- Napis przy ręce (`opisCelu`) mówi, co się stanie, zanim się stanie. „Puść luzem” to wzór „Pulpit” wzięty z tego, co widać.
+- `regula.tlo` (`tlo.mjs`): barwa, obrazek albo „Za oknem”, który rysuje się z prawdziwej daty: słońce dla 52° N, faza księżyca, pora roku.
+  Raz na kwadrans jedna klatka. W mozaice gaśnie, bo w szczelinach byłoby tylko szumem.
 - Kto nie ma rodziny, jest w mozaice własną dzielnicą `luzem:<id>` bez nazwy. Do 24 XII „Bez rodziny” była rodziną sklejoną jak inne. Przy
-  krawędzi tacy (13 px) kafel staje obok całej rodziny (`D:<strona>`), przy krawędzi okna (6 px) obok wszystkiego (`K:<strona>`).
+  krawędzi tacy (26 px albo 16% jej boku) kafel staje obok całej rodziny (`D:<strona>`), przy krawędzi okna (6 px) obok wszystkiego (`K:<strona>`).
 - Okna otwarte nad Startem stoją na jego dolnym pasku (`startPasRysuj`): klik na wierzch, drugi chowa, trzeci oddaje takie, jakie było; D
   chowa wszystkie i oddaje wszystkie. Schowane śpią tak, jak okno wyniesione za brzeg (`L.closed` z `pas: 1`), więc gra gra dalej.
-- Nie ma jeszcze: rzeczy położonej przez agenta na układzie Jozza (dziś zostawia mu się `pulpit/1`), tapety, teczki (kilka rzeczy w jednej), pulpitu osobnego dla telefonu.
+- Nie ma jeszcze: rzeczy położonej przez agenta na układzie Jozza (dziś zostawia mu się `pulpit/1`), teczki (kilka rzeczy w jednej), pulpitu osobnego dla telefonu.
 
 - `t`, kamera, lupa i zaznaczenie to stan oka: zostają w przeglądarce i wracają po odświeżeniu na tym urządzeniu.
 - Gość czyta tę samą rzecz i widzi układ właściciela; jego ruchy zostają w pamięci karty i pasek mówi to wprost.
