@@ -125,7 +125,7 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
     if (!dane || sciezka === '/_redirects') return new Response('Nie znaleziono', { status: 404 }); // samego spisu przekierowań żywy dom też nie podaje
     // dom czyta ten sam spis co żywy, tylko z identyfikatorami, które narzędzia dostały tutaj
     if (sciezka === SPIS) { const s = JSON.parse(dane); s.narzedzia = s.narzedzia.filter((w) => tutaj[w.rzecz]).map((w) => ({ ...w, ...tutaj[w.rzecz] })); dane = JSON.stringify(s); }
-    return new Response(zadanie.method === 'HEAD' ? null : dane, { headers: { 'content-type': TYPY[extname(sciezka)] || 'application/octet-stream', 'cache-control': 'no-cache', ...(sciezka.startsWith('/klocki/') ? { 'access-control-allow-origin': '*' } : {}) } }); // jak public/_headers
+    return new Response(zadanie.method === 'HEAD' ? null : dane, { headers: { 'content-type': TYPY[extname(sciezka)] || 'application/octet-stream', 'cache-control': 'no-cache', ...(sciezka.startsWith('/klocki/') || sciezka === '/jaskinia/modele.mjs' ? { 'access-control-allow-origin': '*' } : {}) } }); // jak public/_headers
   } };
 
   let m = null, zamkniety = false;

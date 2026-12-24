@@ -6670,7 +6670,7 @@ const EN = {
   // counted nouns for tn()
   'dzień': ['day', 'days'], 'gałąź': ['branch', 'branches'], 'karta': ['card', 'cards'], 'okno': ['window', 'windows'], 'otwarty': ['open', 'open'],
   'karta została': ['card stayed', 'cards stayed'], 'rzecz': ['thing', 'things'], 'rzeczy': ['thing', 'things'], 'układ': ['layout', 'layouts'], 'ustalenie': ['finding', 'findings'], 'znak': ['character', 'characters'],
-  'commit': ['commit', 'commits'],
+  'commit': ['commit', 'commits'], 'model': ['model', 'models'],
 
   'od założenia konta': 'since account creation',
   'od konta': 'since account',
@@ -7938,7 +7938,6 @@ const EN = {
   'Dodaj cały folder: modele z ich teksturami, reszta plików nie jest czytana': 'Add a whole folder: models with their textures; other files are not read',
   'Plik z układami, notatkami i zapisami. Na innym urządzeniu (albo po wyczyszczeniu przeglądarki) wczytasz go w imporcie. Modeli z Materiałów w nim nie ma: zostają w bibliotece tej przeglądarki, a ich pliki masz u siebie na dysku.': 'A file with layouts, notes and saves. On another device (or after clearing the browser) you load it in the import. Models from Materials are not in it: they stay in this browser\'s library, and you have their files on your disk.',
   'Układy, notatki, zapisy, kopie, kosz i Materiały są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam.': 'Layouts, notes, saves, copies, the trash and Materials are only in this browser, on this device. I send them nowhere.',
-  'Układy, notatki, zapisy, kopie i kosz są w tej przeglądarce i w domu (po wejściu właściciela); Materiały tylko w tej przeglądarce.': 'Layouts, notes, saves, copies and the trash are in this browser and in the house (after the owner\'s entry); Materials only in this browser.',
   'Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach strona czyta przy otwarciu: z GitHuba przez Miejsce i z pliku faktów; odświeżają się same.': 'Several Jaskinia tabs at once merge their changes. To move Jaskinia, use the export (without models). The page reads the project data when it opens: from GitHub through the Place and from the facts file; they refresh by themselves.',
   'Po wejściu właściciela jadą też do domu.': 'After the owner\'s entry they also go to the house.',
   'Sam': 'Auto', 'Paski, przyciski i zakładki. „Sam”: zwarty przy myszy, jak w Blenderze, żeby miejsce należało do treści; na dotyku większy.': 'Bars, buttons and tabs. “Auto”: compact with a mouse, like Blender, so the space belongs to the content; larger on touch.',
@@ -8335,6 +8334,25 @@ const EN = {
   'kliknij, żeby zabrać ją temu oknu': 'click to take it back from this window',
   'tekst notatki: napis do 200 000 znaków': 'the text of a note: a string up to 200,000 characters',
   'notatka: co = wybierz | nowa | lista | czytaj | pisz': 'notatka: co = wybierz | nowa | lista | czytaj | pisz',
+  '{0} z {1}: {2}': '{0} of {1}: {2}',
+  'Dom przerwał: {0}': 'The house stopped: {0}',
+  'Dom przerwał po {0} z {1}: {2}': 'The house stopped after {0} of {1}: {2}',
+  'Dom nie powiedział teraz, co w nim leży ({0}).': 'The house did not say just now what lies in it ({0}).',
+  'Zapytaj jeszcze raz': 'Ask again',
+  'Chwila, poprzednie jeszcze idą.': 'A moment, the previous ones are still going.',
+  'Druga karta Jaskini właśnie to robi.': 'Another tab of Jaskinia is doing this right now.',
+  'Nie przyszły z domu: {0}.': 'These did not come from the house: {0}.',
+  'nowsza wersja': 'newer version',
+  'i jeszcze {0}': 'and {0} more',
+  'Układy, notatki, zapisy, kopie i kosz są w tej przeglądarce i w domu (po wejściu właściciela). Materiały są w tej przeglądarce, a te, które zostawisz w domu, także tam.': 'Layouts, notes, saves, copies and the bin are in this browser and in the house (after the owner comes in). Materials are in this browser, and those you leave in the house are there too.',
+  '{0} ({1}): {2}. Potem masz je też na telefonie, a gry i edytory w Jaskini mogą z nich budować. Zobaczy je każdy, kto wejdzie do Jaskini, i agenci.': '{0} ({1}): {2}. Then you have them on the phone too, and the games and editors in Jaskinia can build with them. Everyone who comes into Jaskinia will see them, and the agents.',
+  'W domu: {0}': 'In the house: {0}',
+  'Zostaw w domu ({0})': 'Leave in the house ({0})',
+  'W domu, a nie w tej przeglądarce': 'In the house, not in this browser',
+  'Weź wszystkie': 'Take all of them',
+  'Zostają tylko tutaj, bo mają pliki obok albo ważą ponad 1,5 MB: {0}. Zapisane jako .bbmodel albo .glb wejdą całe.': 'These stay only here, because they need files beside them or weigh over 1.5 MB: {0}. Saved as .bbmodel or .glb they fit whole.',
+  'Wszystkie te modele leżą też w domu.': 'All of these models lie in the house too.',
+  'Upuść model w dowolne miejsce Jaskini, a trafi tutaj, do tej przeglądarki. Ten sam plik z nową treścią to nowa wersja, nie podmiana.': 'Drop a model anywhere in Jaskinia and it lands here, in this browser. The same file with new content is a new version, not a replacement.',
   'nie ma czego zostawić: jeden plik ma najwyżej 1,5 MB': 'nothing to leave here: one file may have at most 1.5 MB',
   'pliki w domu zostawia właściciel': 'only the owner leaves files in the house',
   'czekam na odpowiedź o poprzednim pliku': 'still waiting for the answer about the previous file',
@@ -11732,7 +11750,7 @@ const SET_SECTIONS = {
         h('li', null, h('span', { text: t('pokrycie') }), h('b', { text: `${C.collected}/${C.expected} repo` })),
         h('li', null, h('span', { text: t('razem') }), h('b', { text: `${fmt(T.commits)} commitów · ${T.branches} gałęzi` })),
         h('li', null, h('span', { text: t('zapis Jaskini w tej przeglądarce') }), h('b', { text: storageOK ? `${Math.round(bytes / 1024)} KB` : t('niedostępny') })))),
-      setCard(t('Gdzie to wszystko jest'), h('p', { class: 'set-note', text: (miejsceJa ? t('Układy, notatki, zapisy, kopie i kosz są w tej przeglądarce i w domu (po wejściu właściciela); Materiały tylko w tej przeglądarce.') : t('Układy, notatki, zapisy, kopie, kosz i Materiały są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam.'))
+      setCard(t('Gdzie to wszystko jest'), h('p', { class: 'set-note', text: (miejsceJa ? t('Układy, notatki, zapisy, kopie i kosz są w tej przeglądarce i w domu (po wejściu właściciela). Materiały są w tej przeglądarce, a te, które zostawisz w domu, także tam.') : t('Układy, notatki, zapisy, kopie, kosz i Materiały są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam.'))
           + ' ' + t('Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach strona czyta przy otwarciu: z GitHuba przez Miejsce i z pliku faktów; odświeżają się same.') })),
       setCard(t('Wersja'), h('ul', { class: 'set-facts' },
         h('li', null, h('span', { text: t('wersja') }), h('b', { text: 'Jaskinia ' + VER })),
@@ -17258,6 +17276,11 @@ async function oknoPlikWez(e, id) {
    not say where the work lies keeps the file here: it must not end up in front of more people than the work. A guest of this page leaves nothing */
 const OKNO_WGRYWA = 1500000, oknoRozmiar = n => (n < 1e6 ? Math.max(1, Math.round(n / 1000)) + ' KB' : (n / 1e6).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { maximumFractionDigits: 1 }) + ' MB');
 const oknoTypPliku = u8 => { const h16 = [...u8.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join(''), z = [['image/png', '89504e47'], ['image/jpeg', 'ffd8ff'], ['image/gif', '47494638'], ['audio/ogg', '4f676753'], ['audio/mpeg', '494433'], ['audio/mpeg', 'fffb']].find(x => h16.startsWith(x[1])); return z ? z[0] : h16.startsWith('52494646') ? ({ '57454250': 'image/webp', '57415645': 'audio/wav' }[h16.slice(16)] || 'application/octet-stream') : 'application/octet-stream'; };
+async function plikDoDomu(u8, nazwa, gdzie = { obszar: null }, op = uid('plik-dom-').replace(/[^A-Za-z0-9_-]/g, '')) { // one file of his into the house; gives its id. Only after his yes: whoever may see the house may take it
+  const wyslij = async (sciezka, co) => { const r = await fetch(new URL(sciezka, location.href).href, { method: 'POST', cache: 'no-store', ...co, signal: AbortSignal.timeout(60000) }), x = await r.json().catch(() => null); if (!r.ok || !x || x.ok === false) throw new Error((x && (x.blad || x.error)) || r.status); return x; };
+  const z = await wyslij('/api/srodowisko/bajty?op=' + op + '-b', { headers: { 'content-type': 'application/octet-stream' }, body: u8 });
+  return (await wyslij('/api/srodowisko/ruch', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'plik/1', ...gdzie, cechy: { nazwa, tresc: z.zapis, typ: oknoTypPliku(u8), rozmiar: u8.length } }) })).rzecz;
+}
 async function oknoWgraj(e, d) {
   const ramka = e.frame, odp = (ok, x) => { if (e.frame === ramka) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x } : { type: 'result', id: d.id, ok: false, error: String(x) }); }; // a newer version that came in meanwhile asked for nothing
   const l = arr(d.pliki).slice(0, 12).map(p => (p && p.bajty instanceof ArrayBuffer && p.bajty.byteLength > 0 && p.bajty.byteLength <= OKNO_WGRYWA ? { nazwa: lstr(p.nazwa, 80) || t('plik'), u8: new Uint8Array(p.bajty) } : null)), ok = l.filter(Boolean);
@@ -17276,9 +17299,8 @@ async function oknoWgraj(e, d) {
     for (const [i, q] of l.entries()) {
       if (!q) continue;
       try {
-        const op = uid('okno-plik-').replace(/[^A-Za-z0-9_-]/g, ''), typ = oknoTypPliku(q.u8), wyslij = async (sciezka, co) => { const r = await fetch(new URL(sciezka, location.href).href, { method: 'POST', cache: 'no-store', ...co, signal: AbortSignal.timeout(60000) }), x = await r.json().catch(() => null); if (!r.ok || !x || x.ok === false) throw new Error((x && (x.blad || x.error)) || r.status); return x; };
-        const z = await wyslij('/api/srodowisko/bajty?op=' + op + '-b', { headers: { 'content-type': 'application/octet-stream' }, body: q.u8 }), r = await wyslij('/api/srodowisko/ruch', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'plik/1', ...gdzie, cechy: { nazwa: q.nazwa, tresc: z.zapis, typ, rozmiar: q.u8.length } }) });
-        oknoPlikPamietaj((e.gosc && e.gosc.id) + ':' + r.rzecz, Promise.resolve({ typ, bajty: q.u8.buffer })); id[i] = r.rzecz; ile++;
+        const rz = await plikDoDomu(q.u8, q.nazwa, gdzie);
+        oknoPlikPamietaj((e.gosc && e.gosc.id) + ':' + rz, Promise.resolve({ typ: oknoTypPliku(q.u8), bajty: q.u8.buffer })); id[i] = rz; ile++;
       } catch (err) { powod = String(err && err.message || err).slice(0, 160); break; } // what came in stays, and the tool hears which ones
     }
     if (ile) logEv(t('w domu został plik z okna {0}: {1}', typeOf(L.wins[e.id]).name, nazwy));
@@ -18876,13 +18898,13 @@ function zywaZestaw(p, nr, odloz = false) {
     const nowe = z ? p.d.stan.zestawy.map(x => (x && x.id === id ? { ...x, w } : x)) : [...arr(p.d.stan.zestawy), { id, nazwa: '', w }].sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1)), r = ZS.roznica(p.d.stan, { ...p.d.stan, zestawy: nowe }); if (r.length) zywaZmiana(p, r, { nazwa: t('zestaw {0} odłożony', nr) }); return { nr, odlozony: true };
   }
   if (!z) return null; const l = []; for (const k of Object.keys(z.w).slice(0, ZYWA_ZESTAW)) { const q = k.length < 400 ? zywaWDrodze(p.d.stan, k) : null, v = q ? zywaZZestawu(p.opis, q.s, z.w[k], q.wartosc) : undefined; if (v !== undefined && v !== q.wartosc) l.push({ s: q.s, b: q.wartosc, j: v }); }
-  if (l.length) zywaZmiana(p, l, { nazwa: t('zestaw {0}', nr) + (z.nazwa ? ': ' + lstr(z.nazwa, 24) : '') }); return { nr, ile: l.length };
+  if (l.length) zywaZmiana(p, l, { nazwa: t('zestaw {0}', nr) + (z.nazwa ? ': ' + lstr(z.nazwa, 24) : '') }); return { nr, ile: l.length, nazwa: lstr(z.nazwa || '', 24) };
 }
 /* a digit pressed in a window that hands its keys over (52i): true when it was his set. Only the work under his hand: two compared cars may stand on two sets */
 function zywaCyfra(e, m) {
   const nr = m.co === 'keydown' && !m.repeat && /^Digit[1-9]$/.test(m.code) ? Number(m.code[5]) : 0, g = nr ? LIVE.get(czyjBok(e.id) || e.id) : null, p = g && ZYWE.get(g.zywa); if (!p) return false;
   const r = m.shift || zywaZestawy(p).some(z => z.id === 'z' + nr) ? zywaZestaw(p, nr, m.shift) : null; if (!r) return false;
-  jtoast(r.odlozony ? t('Zestaw {0} odłożony. Wraca klawiszem {0}, także w czasie jazdy.', nr) : t('Zestaw {0}', nr) + (r.ile ? '' : ': ' + t('już tak stoi')), null, r.odlozony ? 3500 : 1200); return true;
+  jtoast(r.odlozony ? t('Zestaw {0} odłożony. Wraca klawiszem {0}, także w czasie jazdy.', nr) : t('Zestaw {0}', nr) + (r.nazwa ? ': ' + r.nazwa : '') + (r.ile ? '' : ' · ' + t('już tak stoi')), null, r.odlozony ? 3500 : 1200); return true;
 }
 /* </zywa-obok> */
 setInterval(() => { if (!document.hidden) zywaObokMow(); }, 200); setInterval(zywaCienie, 2500);
@@ -23373,9 +23395,9 @@ function renderMaterialy(box, c) {
   // a whole folder at once (Blockbench's saves): its models with their pictures; files of other kinds are not read
   const dirIn = h('input', { type: 'file', multiple: true, hidden: true, webkitdirectory: '', class: 'mt-dirin' });
   const dirB = h('button', { class: 'jk-tb mt-add', type: 'button', title: t('Dodaj cały folder: modele z ich teksturami, reszta plików nie jest czytana'), onclick: () => dirIn.click() }, icon('t_folder', 12), h('span', { text: t('Folder') }));
-  const repoBox = h('section', { class: 'mt-repo' });
-  const side = h('div', { class: 'mt-side' }, h('div', { class: 'mt-head' }, h('b', { text: t('Materiały') }), count, dirB, addB, input, dirIn), grid, repoBox,
-    h('p', { class: 'mt-note', text: t('Pliki zostają w tej przeglądarce. Upuść model w dowolne miejsce Jaskini, a trafi tutaj. Ten sam plik z nową treścią to nowa wersja, nie podmiana.') }));
+  const repoBox = h('section', { class: 'mt-repo' }), domBox = h('section', { class: 'mt-repo mt-dom' }); let rysujDom = null; // the same library in the house (57c)
+  const side = h('div', { class: 'mt-side' }, h('div', { class: 'mt-head' }, h('b', { text: t('Materiały') }), count, dirB, addB, input, dirIn), grid, domBox, repoBox,
+    h('p', { class: 'mt-note', text: t(hasMiejsce() ? 'Upuść model w dowolne miejsce Jaskini, a trafi tutaj, do tej przeglądarki. Ten sam plik z nową treścią to nowa wersja, nie podmiana.' : 'Pliki zostają w tej przeglądarce. Upuść model w dowolne miejsce Jaskini, a trafi tutaj. Ten sam plik z nową treścią to nowa wersja, nie podmiana.') }));
   const root = h('div', { class: 'mt' }, view, side);
   box.append(h('div', { class: 'mt-c' }, root));
 
@@ -23433,6 +23455,7 @@ function renderMaterialy(box, c) {
     empty.hidden = !!items.length;
     if (!items.length) drawEmpty();
     drawRepo(items);
+    if (rysujDom) rysujDom(); else rysujDom = matDomPas(domBox, sel, say);
   }
   function drawEmpty() {
     empty.replaceChildren(h('div', { class: 'mt-empty-in' },
@@ -24469,6 +24492,88 @@ let ruchSeq = 0;
 ICONS.ruch = 'M8 7.4v1.2 M3.2 8a4.8 4.8 0 0 1 8.2-3.4 M12.8 8a4.8 4.8 0 0 1-8.2 3.4 M11.6 2.2v2.6H9 M4.4 13.8v-2.6H7';
 ICONS.ruch_przesuw = 'M2 5.5h5v5H2z M7 8h6.5 M11 5.5l2.5 2.5L11 10.5';
 ICONS.stop = 'M4.5 4.5h7v7h-7z';
+
+/* ---------- the same library in the house ----------
+   What he brought from Blockbench lived in one browser: the phone did not have it, and no game in the house could build with it (his need 472). „Zostaw w domu"
+   lays his models there after one question, and any other Jaskinia of his takes them back. A file in the house is one file, so a model that needs others beside
+   it (.gltf with a .bin, .obj with pictures) stays here, and the window says so. The tools read the same files (jk.plik, jaskinia/modele).
+   A model is known by what is in it, not by its name and size: a cube moved by one pixel in Blockbench gives a file exactly as long as before (the second eyes,
+   24 Dec). The house names bytes by the SHA-256 of its own record of them (worker/miejsce.mjs, przygotujZapis), and the same can be counted here */
+let MAT_DOM = null, matDomRobi = false; // MAT_DOM: { tresci, rozmiary, najnowsze: name → the newest file under it }; null: not asked yet
+const MAT_ODCISK = new Map(), matImie = n => String(n || '').toLowerCase(), matPlikNazwa = m => m.name + '.' + extOf(m.main.name);
+document.addEventListener('jk:materialy', ev => { if (ev.detail && ev.detail.dom && ev.detail.other) MAT_DOM = null; }); // another tab of his laid something there
+/* <mat-dom> (worker/materialy-w-domu.test.mjs) */
+async function matDom(swiezo = false) {
+  if (MAT_DOM && !swiezo) return MAT_DOM;
+  const w = { tresci: new Set(), rozmiary: new Set(), najnowsze: new Map() }; let mam = 0;
+  for (let k = 0; hasMiejsce() && k < 20; k++) {
+    const { d, status } = await rzGet('/api/srodowisko/spis?rodzaj=plik/1&ile=500' + (mam ? '&pomin=' + mam : '') + '&pola=id,cechy.nazwa,cechy.rozmiar,cechy.tresc');
+    if (!d || !Array.isArray(d.rzeczy)) throw new Error(t('Dom nie powiedział teraz, co w nim leży ({0}).', status)); // a silent house is not an empty one
+    for (const x of d.rzeczy) { const c = x.cechy || {}, n = matImie(c.nazwa); if (!MAT_MODEL.test(n)) continue; w.tresci.add(c.tresc); w.rozmiary.add(c.rozmiar); if (!w.najnowsze.has(n)) w.najnowsze.set(n, { id: x.id, nazwa: c.nazwa, rozmiar: c.rozmiar, tresc: c.tresc }); }
+    mam += d.rzeczy.length; if (!d.rzeczy.length || mam >= (d.razem || 0)) break;
+  }
+  return (MAT_DOM = w);
+}
+async function matOdcisk(sha) { // the name these bytes have in the house
+  if (!MAT_ODCISK.has(sha)) { const b64 = await new Promise(async (ok, zle) => { try { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => zle(r.error); r.readAsDataURL(await fileBlob(sha)); } catch (err) { zle(err); } }); MAT_ODCISK.set(sha, await sha256(new Blob(['bajty/1\n' + b64]))); }
+  return MAT_ODCISK.get(sha);
+}
+async function matZnaki(modele, dom) { const w = new Map(); for (const m of modele) if (m.main && dom.rozmiary.has(m.main.size)) w.set(m.id, await matOdcisk(m.main.sha)); return w; } // counted only where the size says it may lie there
+/* what goes to the house, what may be brought from it (the newest under each name, also newer than the one here), and what has to stay here */
+function matRoznica(lokalne, wszystkie, dom, znaki) {
+  const modele = lokalne.filter(m => m.kind === 'model' && m.main), nowe = modele.filter(m => !dom.tresci.has(znaki.get(m.id))), zostaja = nowe.filter(m => arr(m.deps).length > 0 || m.main.size > OKNO_WGRYWA), mam = new Set(wszystkie.map(m => znaki.get(m.id)).filter(Boolean)), nazwy = new Set(modele.map(m => matImie(matPlikNazwa(m))));
+  return { doDomu: nowe.filter(m => !zostaja.includes(m)).sort((a, b) => a.main.size - b.main.size), zostaja, stad: [...dom.najnowsze.values()].filter(x => !mam.has(x.tresc)).map(x => ({ ...x, nowsza: nazwy.has(matImie(x.nazwa)) })) };
+}
+/* one after another, the smallest first. The same content asked for twice within the hour (an answer lost on the way, two windows) is one thing: the house knows it by op */
+async function matZostaw(lista, krok) {
+  let ile = 0;
+  try {
+    const dom = await matDom(true); // another window or tab may have laid some of them a moment ago
+    for (const m of lista) {
+      krok(ile + 1, lista.length, m.name); const o = await matOdcisk(m.main.sha), nazwa = matPlikNazwa(m);
+      if (!dom.tresci.has(o)) { const id = await plikDoDomu(new Uint8Array(await (await fileBlob(m.main.sha)).arrayBuffer()), nazwa, { obszar: null }, 'mat-' + o.slice(0, 32) + '-' + Math.floor(Date.now() / 3600e3)); dom.tresci.add(o); dom.rozmiary.add(m.main.size); dom.najnowsze.set(matImie(nazwa), { id, nazwa, rozmiar: m.main.size, tresc: o }); }
+      ile++;
+    }
+  } catch (err) { throw Object.assign(new Error(ile ? t('Dom przerwał po {0} z {1}: {2}', ile, lista.length, String(err && err.message || err).slice(0, 160)) : t('Dom przerwał: {0}', String(err && err.message || err).slice(0, 160))), { ile }); }
+  return ile;
+}
+/* each model comes in by itself: one that did not come does not throw away those that did */
+async function matWez(lista, krok) {
+  const w = { done: [], skipped: [], nie: [] }; let i = 0;
+  for (const x of lista) {
+    krok(++i, lista.length, x.nazwa);
+    try { const r = await fetch(new URL('/api/srodowisko/bajty?rzecz=' + encodeURIComponent(x.id), location.href).href, { signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(r.status); const q = await matImport([{ name: x.nazwa, blob: await r.blob() }], 'dom'); w.done.push(...q.done); w.skipped.push(...q.skipped); }
+    catch { w.nie.push(x.nazwa); if (w.nie.length > 4 && !w.done.length) break; } // the house is not answering at all
+  }
+  return w;
+}
+/* </mat-dom> */
+/* the strip under the tiles; it draws itself again when the library or the house changes, in every window and tab */
+function matDomPas(host, sel, say) {
+  let nr = 0; const nazwyKrotko = l => { const n = l.slice(0, 4).map(m => m.name); return n.join(', ') + (l.length > 4 ? ' ' + t('i jeszcze {0}', l.length - 4) : ''); };
+  const rysuj = async (swiezo = false) => {
+    const ten = ++nr; if (!hasMiejsce()) { host.replaceChildren(); return; }
+    if (matDomRobi) { for (const b of host.querySelectorAll('button')) b.disabled = true; return; }
+    let dom, r; try { if (miejsceJa === null) await askDoor(); dom = await matDom(swiezo); const wszystkie = [...(await matAll()).values()].filter(m => !m.gone && m.kind === 'model' && m.main); r = matRoznica(await matList(), wszystkie, dom, await matZnaki(wszystkie, dom)); }
+    catch (err) { if (ten === nr && host.isConnected) host.replaceChildren(h('p', { class: 'mt-note' }, String(err && err.message || err) + ' ', h('button', { class: 'jk-chip', type: 'button', onclick: () => rysuj(true) }, h('span', { text: t('Zapytaj jeszcze raz') })))); return; }
+    if (ten !== nr || !host.isConnected || matDomRobi) return; const { doDomu, zostaja, stad } = r, wl = miejsceJa === true, waga = l => oknoRozmiar(l.reduce((a, x) => a + (x.main ? x.main.size : x.rozmiar || 0), 0));
+    const praca = async co => { // one window of one tab at a time
+      if (matDomRobi) { jtoast(t('Chwila, poprzednie jeszcze idą.')); return; } matDomRobi = true; for (const b of host.querySelectorAll('button')) b.disabled = true;
+      const zrob = () => co((i, n, nazwa) => say(t('{0} z {1}: {2}', i, n, nazwa)));
+      try { if (navigator.locks) await navigator.locks.request('jaskinia-materialy-dom', { ifAvailable: true }, l => { if (!l) throw new Error(t('Druga karta Jaskini właśnie to robi.')); return zrob(); }); else await zrob(); }
+      catch (err) { jtoast(String(err && err.message || err).slice(0, 220), null, 9000); } finally { matDomRobi = false; say(''); matEmit({ dom: true }); }
+    };
+    const wez = l => praca(async krok => { const w = await matWez(l, krok); if (w.done.length) matSay(w, sel); if (w.nie.length) { MAT_DOM = null; jtoast(t('Nie przyszły z domu: {0}.', w.nie.slice(0, 5).join(', ')), null, 9000); } });
+    const zostaw = ev => askPop(ev.currentTarget, { title: t('Zostaw w domu'), text: t('{0} ({1}): {2}. Potem masz je też na telefonie, a gry i edytory w Jaskini mogą z nich budować. Zobaczy je każdy, kto wejdzie do Jaskini, i agenci.', tn(doDomu.length, 'model', 'modele', 'modeli'), waga(doDomu), nazwyKrotko(doDomu)), ok: t('Zostaw w domu'), okClass: '', cancel: t('Nie') }, () => praca(async krok => { const n = await matZostaw(doDomu, krok); jtoast(t('W domu: {0}', tn(n, 'model', 'modele', 'modeli'))); }));
+    host.replaceChildren(...[
+      wl && doDomu.length ? h('button', { class: 'btn mt-dodomu', type: 'button', onclick: zostaw }, icon('t_materialy', 14), h('span', { text: t('Zostaw w domu ({0})', doDomu.length) })) : null,
+      stad.length ? h('h4', { text: t('W domu, a nie w tej przeglądarce') }) : null,
+      stad.length ? h('div', { class: 'jk-chips' }, stad.length > 1 ? h('button', { class: 'jk-chip', type: 'button', onclick: () => wez(stad) }, icon('plus', 13), h('span', { text: t('Weź wszystkie') }), h('small', { text: tn(stad.length, 'model', 'modele', 'modeli') + ' · ' + waga(stad) })) : null, stad.slice(0, 60).map(x => h('button', { class: 'jk-chip', type: 'button', title: x.nazwa, onclick: () => wez([x]) }, icon('t_materialy', 13), h('span', { text: stem(x.nazwa) }), h('small', { text: (x.nowsza ? t('nowsza wersja') + ' · ' : '') + oknoRozmiar(x.rozmiar || 0) }))), stad.length > 60 ? h('span', { class: 'mt-note', text: t('i jeszcze {0}', stad.length - 60) }) : null) : null,
+      wl && zostaja.length ? h('p', { class: 'mt-note', text: t('Zostają tylko tutaj, bo mają pliki obok albo ważą ponad 1,5 MB: {0}. Zapisane jako .bbmodel albo .glb wejdą całe.', nazwyKrotko(zostaja)) }) : null,
+      wl && !doDomu.length && !zostaja.length && !stad.length && dom.tresci.size ? h('p', { class: 'mt-note', text: t('Wszystkie te modele leżą też w domu.') }) : null].filter(Boolean));
+  };
+  rysuj(true); return rysuj;
+}
 
 /* ---------- window.Jaskinia: what other tools may use (v6) ----------
    A small, deliberate surface, so that work living in another repository (Feniks Studio first) can add its own windows
