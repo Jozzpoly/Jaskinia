@@ -1701,7 +1701,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk .prz-dz.drobne { cursor: zoom-in; color: var(--ink-3); }
 .jk .prz-rama { position: absolute; left: 0; top: 0; font-size: 12px; color: var(--ink-2); font-weight: 600; cursor: grab; white-space: nowrap; pointer-events: auto; padding: 3px 6px; display: flex; overflow: hidden; box-sizing: border-box; }
 .jk .prz-rama .prz-dz-n, .jk .prz-dz .prz-dz-n { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.jk .prz-dz .prz-dz-n { font-family: var(--prz-kroj); font-weight: 760; letter-spacing: 0; } .jk .prz-dz.ciasna .prz-dz-q { display: none; }
+.jk .prz-dz .prz-dz-n, .jk .prz-rama .prz-dz-n { font-family: var(--prz-kroj); font-weight: 760; letter-spacing: 0; } .jk .prz-dz.ciasna .prz-dz-q, .jk .prz-rama.ciasna .prz-dz-q { display: none; }
 .jk .prz-rama:hover { color: var(--ink); }
 /* above the resting cards (wyglad.mjs gives them 10…9010), under a carried one (20000) */
 .jk .prz-rama.przyklejona { background: var(--plate); border-radius: 0 0 5px 0; box-shadow: 0 1px 0 var(--rule); z-index: 19000; }
