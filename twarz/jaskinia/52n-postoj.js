@@ -37,19 +37,23 @@ function postojGra(e) {
   if (e.gosc) { const g = guestNow(e.gosc.id); return !!e.gosc.gra || (!!g && polkaNarzedzia(g) === 'swiat'); }
   return !e.okno;
 }
+/* A game he cannot see stands too: in another tab, minimized, behind a window on the whole screen, and on a phone every one but the current (Opus czatu and Neon, 25 Dec: frames of
+   tabs he had left went on drawing). It is not unloaded, so what it holds is there when he comes back. A whole page that went out of sight changes nothing here: the browser itself
+   stops its pictures, and music may play on */
 function postojPowiedz() {
+  if (document.hidden) return;
   for (const e of LIVE.values()) {
-    const ma = !!POSTOJ.pole && e.vis !== false && !jazdaTu(e.id); /* vis: null until the layout is drawn again after the page came */ if (ma === !!e.postoj) continue;
+    const ma = (!!POSTOJ.pole || e.vis === false) && !jazdaTu(e.id); /* vis: null until the layout is drawn again after the page came */ if (ma === !!e.postoj) continue;
     e.postoj = ma; liveTalk(e, { type: 'postoj', stoi: ma, gra: postojGra(e) });
   }
 }
-function postojNowa(e) { e.postoj = false; if (e.stoi) { e.stoi = false; postojZnak(e); } if (POSTOJ.pole) postojPowiedz(); } // another page stands in the window: it knows nothing yet
+function postojNowa(e) { e.postoj = false; if (e.stoi) { e.stoi = false; postojZnak(e); } if (POSTOJ.pole || e.vis === false) postojPowiedz(); } // another page stands in the window: it knows nothing yet
 function postojSlyszy(e, d) { e.stoi = d.stoi === true; postojZnak(e); } // only what the game itself says: no sign over one that goes on
 /* </postoj> */
 ICONS.czeka = 'M5.5 3.5v9 M10.5 3.5v9';
 function postojZnak(e) {
   const rt = RT.get(e.id), r = rt && (rt.body.querySelector('.jk-ramka') || rt.body.querySelector('.jk-live')); if (!r) return; const z = r.querySelector('.jz-czeka');
-  if (!e.stoi || phone) z?.remove(); else if (!z) r.append(h('div', { class: 'jz-czeka', role: 'status' }, icon('czeka', 13), h('b', { text: t('Czeka, aż skończysz pisać') })));
+  if (!e.stoi || !POSTOJ.pole || phone) z?.remove(); else if (!z) r.append(h('div', { class: 'jz-czeka', role: 'status' }, icon('czeka', 13), h('b', { text: t('Czeka, aż skończysz pisać') })));
 }
 {
   let reka = { el: null, t: 0 }; const pole = el => el instanceof Element && el.matches(POSTOJ_POLA);

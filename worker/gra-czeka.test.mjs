@@ -77,9 +77,9 @@ function twarz() {
   return { w, js, pole, wez: () => wyslane.splice(0), wejdz: (p, wprost, t) => { w.document.activeElement = w._p = p; js(`postojWejscie(_p, ${wprost}, ${t})`); }, sprawdz: (t) => js(`postojSprawdz(${t})`), pisze: (p) => { w._p = p; js('postojTrwa(_p, postojTekst(_p))'); } };
 }
 
-test('GC7. wchodzi w pole: stają okna, które widać; które z nich są grą, mówi twarz; okno, w którym powtarza się przejazd, idzie dalej', () => {
-  const T = twarz(); T.w.jazda.add('lab'); T.wejdz(T.pole(), true, 1000); assert.deepEqual(T.wez(), [['gra', 'postoj', true, true], ['auto', 'postoj', true, true], ['mapa', 'postoj', true, false], ['bok', 'postoj', true, false]]);
-  T.w.jazda.clear(); T.w.LIVE.get('schowana').vis = true; T.sprawdz(1200); assert.deepEqual(T.wez(), [['lab', 'postoj', true, true], ['schowana', 'postoj', true, true]], 'przejazd się skończył, a ukryte okno wróciło na wierzch');
+test('GC7. wchodzi w pole: stają wszystkie okna; które z nich są grą, mówi twarz; okno, w którym powtarza się przejazd, idzie dalej', () => {
+  const T = twarz(); T.w.jazda.add('lab'); T.wejdz(T.pole(), true, 1000); assert.deepEqual(T.wez(), [['gra', 'postoj', true, true], ['auto', 'postoj', true, true], ['mapa', 'postoj', true, false], ['bok', 'postoj', true, false], ['schowana', 'postoj', true, true]]);
+  T.w.jazda.clear(); T.w.LIVE.get('schowana').vis = true; T.sprawdz(1200); assert.deepEqual(T.wez(), [['lab', 'postoj', true, true]], 'przejazd się skończył; ukryte okno wróciło na wierzch i dalej stoi, bo on pisze');
   T.w.document.activeElement = { tagName: 'IFRAME', closest: () => null }; T.sprawdz(1400); assert.deepEqual(T.wez().map((x) => x[2]), Array(6).fill(false), 'klik w grę: wszystkie ruszają');
 });
 
@@ -93,4 +93,12 @@ test('GC8. wysłane słowo puszcza grę, choć kursor zostaje w polu: pole opró
 test('GC9. rozmowa narysowana od nowa pod jego ręką niczego nie rusza, a sam skasowany tekst to jeszcze nie wysłane słowo', () => {
   const T = twarz(), p = T.pole(); T.wejdz(p, true, 1000); p.value = 'pół zdania'; T.pisze(p); T.wez(); const drugie = T.pole('pół zdania'); p.isConnected = false; T.w.document.activeElement = null; T.sprawdz(1200); assert.deepEqual(T.wez(), [], 'chwila na powrót'); T.wejdz(drugie, false, 1300); T.sprawdz(1500); assert.deepEqual(T.wez(), []);
   drugie.value = ''; T.pisze(drugie); T.sprawdz(1700); assert.deepEqual(T.wez(), [], 'skasował litery i dalej tam stoi'); drugie.isConnected = false; T.w.document.activeElement = null; T.sprawdz(1900); T.sprawdz(2400); assert.equal(T.wez()[0][2], false, 'pole zniknęło na dobre');
+});
+
+// Opus czatu i Neon, 25 XII 2026: gry z opuszczonych zakładek rysowały dalej, a komputer stał na 100%
+test('GC10. gra, której nie widać, stoi i rusza, gdy wróci na wierzch; schowanie całej strony niczego tu nie zmienia, a powtórka w ukrytym oknie idzie dalej', () => {
+  const T = twarz(), idz = () => { T.js('postojPowiedz()'); return T.wez(); }; assert.deepEqual(idz(), [['schowana', 'postoj', true, true]]); assert.deepEqual(idz(), [], 'mówi raz');
+  T.w.LIVE.get('gra').vis = false; T.w.document.hidden = true; assert.deepEqual(idz(), []); T.w.document.hidden = false; assert.deepEqual(idz(), [['gra', 'postoj', true, true]]);
+  T.w.LIVE.get('schowana').vis = true; assert.deepEqual(idz(), [['schowana', 'postoj', false, true]]); T.w.jazda.add('gra'); assert.deepEqual(idz(), [['gra', 'postoj', false, true]]);
+  T.w.jazda.clear(); idz(); T.js('postojNowa(LIVE.get("gra"))'); assert.deepEqual(T.wez(), [['gra', 'postoj', true, true]], 'nowa strona w ukrytym oknie też to słyszy');
 });
