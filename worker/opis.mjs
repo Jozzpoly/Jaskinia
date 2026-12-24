@@ -2,6 +2,7 @@
 // Wszystko tu powstaje z danych w chwili pytania. Stałe są tylko zdania opisujące drzwi i umowę okna.
 // Goły tekst, bo najsłabsze ciało agenta umie tylko wejść pod adres i przeczytać.
 import { TYPY, STOPNIE, USTAWIENIA } from './srodowisko.mjs';
+import { zBase64, stanZBajtow } from './pliki.mjs';
 import { znajdz } from '../public/praca-zywa.mjs';
 import { OBSERWATOR, PREFIKS_PLIKU } from './obserwator.mjs';
 import { WERSJA } from './miejsce.mjs';
@@ -9,6 +10,7 @@ import { ETAPY } from './ziarna.mjs';
 import { stanWydan } from './wydania.mjs';
 import { CZASOWNIKI_REKI } from '../public/reka.mjs';
 import { UMOWA_PRACY } from './umowa-praca.mjs';
+import { UMOWA_GRY } from './umowa-gra.mjs';
 
 const dzien = (iso) => String(iso).replace('T', ' ').slice(0, 16) + ' UTC';
 const wiersze = (...w) => w.flat(9).filter((x) => x !== null && x !== undefined && x !== false).join('\n');
@@ -51,7 +53,7 @@ export function czasowniki(s) {
     { nazwa: 'rzecz', ktoredy: 'drzwi: GET /api/srodowisko/rzecz?id=&historia=<ile wersji>; tekstem: /rzecz/<id> (cała historia); okno: read rzecz', opis: 'jedna rzecz z historią i tym, co na nią wskazuje; drzwi i okno oddają najnowsze wersje (domyślnie 50, najwyżej 1000), całą historię pokazuje strona tekstem', wejscie: 'id, historia?', wynik: '{rzecz, historia: [{numer, akt, kto, kiedy}] (najnowsze), historia_wiecej?, wskazuja (najwyżej 50), wskazuja_wiecej?, pochodzenie}' },
     { nazwa: 'wersja', ktoredy: 'drzwi: GET /api/srodowisko/wersja?id=&akt=', opis: 'treść wcześniejszej wersji rzeczy (akt to znacznik z jej historii)', wejscie: 'id, akt', wynik: '{wersja: {rzecz, akt, numer, kto, kiedy, rodzaj, obszar, cechy, odlozone}}' },
     { nazwa: 'praca', ktoredy: 'drzwi: GET /api/praca/<id>[/<czesc>]', opis: 'przeczytaj wspólną żywą pracę (siedlisko/1) albo jedną jej część na żywo — tę samą, którą widzą otwarte okna, telefon i gra. Bez pola czesc oddaje cały stan, opis_czesci, obecnych, od_kiedy, teraz i ostatnie kroki; z polem czesc (np. "mieszkancy/:neon" albo "mapa/wiersze/0") samą wartość tej części', wejscie: 'id, czesc?', wynik: '{ok, warunki, praca, nazwa, w, trwale, wersja_w_domu, obecni, link, stan?, opis_czesci?, od_kiedy?, teraz?, kroki?, cofniete?, czesc?, wartosc?}' },
-    { nazwa: 'praca-zmien', ktoredy: 'drzwi: POST /api/praca/<id>[/<czesc>]', opis: 'zmień wspólną żywą pracę (siedlisko/1) jako krok z Twoim podpisem — zmianę od razu widać w otwartych oknach, w grze i na telefonie, a każdy widzi ją w historii i może cofnąć. Użyj albo zmiany: [{czesc, na|dodaj|usun}], albo pola czesc razem z na/dodaj/usun dla jednej części, albo stan, albo cofnij: true | numer_kroku. Po odczycie z warunki=true możesz dołączyć w lub jesli. Gdy zegar lub ruch postaci stale zmienia numer, wyślij zmiany części z jesli zamiast w. Sprawdź wszystkie fakty, od których zależy decyzja. Przy niespełnieniu warunku nic nie wchodzi (409). Bez warunków ruch działa na aktualnym stanie', wejscie: '{id: <identyfikator pracy siedlisko/1 (26 znaków) albo link do niej od człowieka>, czesc?: <ścieżka jednej części jak w linku, np. "mieszkancy/:neon/cel"; wtedy podaj na, dodaj albo usun zamiast listy zmiany>, nazwa?: <krótka nazwa kroku (do 80 znaków), widoczna w historii>, zmiany?: <lista zmian [{czesc, na | dodaj | usun, przed?}] — wchodzą na aktualny stan>, na?: <nowa wartość dla pola czesc>, dodaj?: <nowy element do listy wskazanej przez czesc>, usun?: <true: usuń pole albo element wskazany przez czesc>, stan?: <cały nowy stan zamiast zmiany>, w?: <wymagaj tej wersji całej pracy. Polegaj na samym numerze tylko wtedy, gdy już przy odczycie trwale było równe w lub większe. Po awarii numer niezapisanego ruchu może wrócić z inną treścią>, jesli?: <wszystkie warunki względem całej pracy przed ruchem, np. [{czesc: "mosty/:m1/otwarty", jest: true}, {czesc: "transporty/:t1", brak: true}]. Brak dotyczy ostatniego pola w istniejącej grupie lub elementu listy>, czekaj_na_zapis?: <true czeka na wspólny zapis pokoju do 17 s. ok oznacza przyjęcie. Dopiero trwale równe w lub większe potwierdza zapis w pokoju. Po utracie odpowiedzi najpierw sprawdź stan>, cofnij?: <true (ostatni Twój krok) albo numer kroku (liczba całkowita)>}', wynik: '{ok, w, trwale, uwaga?, krok?, zmian?, cofniete?, nic?, link}' },
+    { nazwa: 'praca-zmien', ktoredy: 'drzwi: POST /api/praca/<id>[/<czesc>]', opis: 'zmień wspólną żywą pracę (siedlisko/1) jako krok z Twoim podpisem — zmianę od razu widać w otwartych oknach, w grze i na telefonie, a każdy widzi ją w historii i może cofnąć. Użyj albo zmiany: [{czesc, na|dodaj|usun}], albo pola czesc razem z na/dodaj/usun dla jednej części, albo stan, albo cofnij: true | numer_kroku. Po odczycie z warunki=true możesz dołączyć w lub jesli. Gdy zegar lub ruch postaci stale zmienia numer, wyślij zmiany części z jesli zamiast w. Sprawdź wszystkie fakty, od których zależy decyzja. Przy niespełnieniu warunku nic nie wchodzi (409). Bez warunków ruch działa na aktualnym stanie', wejscie: '{id: <identyfikator pracy siedlisko/1 (26 znaków) albo link do niej od człowieka>, czesc?: <ścieżka jednej części jak w linku, np. "mieszkancy/:neon/cel"; wtedy podaj na, dodaj albo usun zamiast listy zmiany>, nazwa?: <krótka nazwa kroku (do 80 znaków), widoczna w historii>, zmiany?: <lista zmian [{czesc, na | dodaj | usun, przed?}] — wchodzą na aktualny stan>, na?: <nowa wartość dla pola czesc>, dodaj?: <nowy element do listy wskazanej przez czesc>, usun?: <true: usuń pole albo element wskazany przez czesc>, stan?: <cały nowy stan zamiast zmiany>, w?: <wymagaj tej wersji całej pracy. Polegaj na samym numerze tylko wtedy, gdy już przy odczycie trwale było równe w lub większe. Po awarii numer niezapisanego ruchu może wrócić z inną treścią>, jesli?: <wszystkie warunki względem całej pracy przed ruchem, np. [{czesc: "mosty/:m1/otwarty", jest: true}, {czesc: "transporty/:t1", brak: true}]. Brak dotyczy ostatniego pola w istniejącej grupie lub elementu listy>, raz?: <Twój własny znak tego rozkazu, 8 do 100 znaków z [A-Za-z0-9_.:-]: wejdzie najwyżej raz. Ponowiony po zgubionej odpowiedzi wraca jako powtorzone (weszlo_w: w której wersji, od: kto go dostarczył), także gdy człowiek go potem cofnął (cofniety: true: nie ponawiaj go sam z siebie). Nowy znak dostaje tylko rozkaz, którego jeszcze nie było. Pokój pamięta 300 ostatnich>, czekaj_na_zapis?: <true czeka na wspólny zapis pokoju do 17 s. ok oznacza przyjęcie. Dopiero trwale równe w lub większe potwierdza zapis w pokoju. Po utracie odpowiedzi najpierw sprawdź stan>, cofnij?: <true (ostatni Twój krok) albo numer kroku (liczba całkowita)>}', wynik: '{ok, w, trwale, uwaga?, krok?, zmian?, cofniete?, nic?, powtorzone?, weszlo_w?, od?, cofniety?, link}' },
     { nazwa: 'kanaly', ktoredy: 'drzwi: GET /api/srodowisko/kanaly', opis: 'lista kanałów rozmowy (kanal/1) z kategoriami, liczbą słów i ostatnim słowem każdego kanału oraz rozmowy „Wszyscy”, bez czytania wszystkich słów domu', wejscie: '-', wynik: '{kanaly: [{id, nazwa, kategoria?, opis?, kolejnosc?, stare_nazwy?, przypiete, ile_slow, ostatnie?}], wszyscy?, akt}' },
     { nazwa: 'kanal', ktoredy: 'drzwi: GET /api/srodowisko/kanal?id=&starsze_od=&po=&ile=', opis: 'strona słów jednego kanału (kanal/1) albo rozmowy przy dowolnej rzeczy, czytana po indeksie bez skanowania reszty domu; oddaje też przypięte słowa i reakcje. Dalszy ciąg w tył: starsze_od=<pole dalej.starsze_od>; doganianie nowych: po=<akt>', wejscie: 'id, starsze_od?, po?, ile?', wynik: '{cel, przypiete, slowa, reakcje, wiecej, dalej?, akt}' },
     { nazwa: 'widzialem', ktoredy: 'drzwi: POST /api/srodowisko/widzialem', opis: 'zapisz swoją wizytę: następny odczyt /co-tu-jest tym samym kluczem pokaże tylko to, co zmieniło się po niej', wejscie: '{akt?}', wynik: '{widziane_do}' },
@@ -62,7 +64,7 @@ export function czasowniki(s) {
     { nazwa: 'przywroc-uklad', ktoredy: 'drzwi: POST /api/srodowisko/ruch z co: przywroc-uklad', opis: 'ustawia położenia widoku tak, jak leżały w zapisanej chwili (rzecz chwila/1: nazwa, widok, akt); zapisuje tylko różnicę', wejscie: '{op, co: "przywroc-uklad", chwila: <id>, gest?, publikuj?}', wynik: '{skutek: "przywrocony-uklad", rzeczy}; ta sama granica publikacji co przy cofnij' },
     { nazwa: 'gesty', ktoredy: 'drzwi: GET /api/srodowisko/gesty?ile=', opis: 'ostatnie gesty pytającego: znak, ile rzeczy ruszył, kiedy', wejscie: 'ile? (domyślnie 20); potrzebny klucz', wynik: '{gesty: [{gest, rzeczy, akt, kiedy}]}' },
     { nazwa: 'widok-w-chwili', ktoredy: 'drzwi: GET /api/srodowisko/widok-w-chwili?widok=&akt=', opis: 'położenia widoku takie, jakie były przy danym akcie', wejscie: 'widok: identyfikator widoku, akt: numer aktu', wynik: '{polozenia: [{rzecz, akt, cechy}]}' },
-    { nazwa: 'bajty', ktoredy: 'drzwi: POST /api/srodowisko/bajty?op=<identyfikator czynności> (bajty w ciele żądania) i GET /api/srodowisko/bajty?rzecz=<id>&odcisk=', opis: 'duża treść: bajty pliku wchodzą jako niezmienny zapis (do 1500000 bajtów), a wychodzą przez rzecz rodzaju plik/1, oczami czytającego; z odciskiem zawsze te same', wejscie: 'POST: ciało to bajty; potem rzecz plik/1 {nazwa, typ, rozmiar, tresc: <zapis>} zwykłym ruchem poloz. GET: rzecz = id pliku, odcisk (niewymagany) = przypięta wersja', wynik: 'POST: {zapis, rozmiar}; GET: bajty z typem z rzeczy' },
+    { nazwa: 'bajty', ktoredy: 'drzwi: POST /api/srodowisko/bajty?op=<identyfikator czynności>[&pula=stan] (bajty w ciele żądania) i GET /api/srodowisko/bajty?rzecz=<id>&odcisk=', opis: 'duża treść: bajty pliku albo dużego stanu siedliska (>64 KB) wchodzą jako niezmienny zapis (do 1500000 bajtów) i wychodzą przez rzecz plik/1 albo siedlisko/1 (stan_zapis), oczami czytającego; pula=stan przyjmuje tylko poprawny JSON stanu i ma własną dobową pulę osobną od plików i kodu', wejscie: 'POST: ciało to bajty (dla siedlisko/1.stan_zapis dodaj &pula=stan); potem rzecz plik/1 {nazwa, typ, rozmiar, tresc: <zapis>} albo siedlisko/1 {stan_zapis: <zapis>, stan_rozmiar}. GET: rzecz = id rzeczy, odcisk (niewymagany) = przypięta wersja', wynik: 'POST: {zapis, rozmiar}; GET: bajty z typem z rzeczy' },
     { nazwa: 'ustawienia', ktoredy: 'drzwi: GET /api/srodowisko/ustawienia?dla=&nakladki=&nazwy=&deklaracje=tak (tekstem: /ustawienia)', opis: 'wartości wszystkich pokręteł policzone dla zasięgu: rzecz, jej obszar i obszary w górę, całe Miejsce, z włączonymi zestawami (motyw, preset)', wejscie: 'dla?: rzecz, przez którą patrzysz (bez niej całe Miejsce); nakladki?: profile albo inne rzeczy przed łańcuchem; nazwy?: tylko te pokrętła; deklaracje?', wynik: '{wartosci: {nazwa: {wartosc, skad, zasieg, rzecz}}, lancuch, akt}' },
     { nazwa: 'spojnosc', ktoredy: 'drzwi: GET /api/srodowisko/spojnosc?ile=&pomin=&rodzaj=&najwyzej=', opis: 'sprawdzian spójności: które rzeczy NIE zgadzają się ze swoim własnym kształtem — leżą w innym obszarze niż rzecz, od której kształt każe im brać obszar (lezy_z), albo nie przechodzą dzisiejszego sprawdzenia cech. Tylko czyta, niczego nie naprawia: naprawa rzeczy jest ruchem i ma mieć autora. Przy urwaniu na budżecie mówi to wprost, bo nieznane to nie zero', wejscie: 'ile? (ile rzeczy naraz, domyślnie 3000), pomin?, rodzaj?, najwyzej? (ile niezgodności wypisać)', wynik: '{akt, sprawdzone, urwane, nastepne, bez_ksztaltu, ile_niezgodnych, rodziny: {lezy_z, ksztalt}, niezgodne: [{rzecz, rodzaj, obszar, rodzina, mowi}], mowi}' },
     { nazwa: 'wywoz', ktoredy: 'drzwi: GET /api/miejsce/eksport (tylko właściciel)', opis: 'całe Miejsce jako jeden plik: niezmienne zapisy, dziennik aktów i głowy; z tego da się odtworzyć spis bez kodu Jaskini', wejscie: '-', wynik: '{format: "jaskinia-miejsce", wersja, zebrane, zapisy, akty, glowy, odczyty}' },
@@ -581,7 +583,14 @@ function czescRzeczy(s, rz, miejsce, dawna, czesc) {
     const slowa = s.slowaPrzy(rz.id, { ile: 40 });
     return ['', slowa.length ? `ROZMOWA PRZY TEJ RZECZY (${slowa.length} ostatnich słów)` : 'Przy tej rzeczy nikt jeszcze nic nie napisał.', ...slowa.map((x) => `  ${dzien(x.utworzono)}, ${ktoJest(s, x.utworzyl)} (/rzecz/${x.id}): ${obetnij(x.cechy.tresc, 600)}`), ''];
   }
-  const stan = (dawna || rz).cechy.stan, z = stan && typeof stan === 'object' ? znajdz(stan, miejsce.map((k, i, l) => (/^\d+$/.test(k) && Array.isArray((znajdz(stan, l.slice(0, i).map((q) => (/^\d+$/.test(q) ? Number(q) : q))) || {}).wartosc) ? Number(k) : k))) : null;
+  const zrodlo = dawna || rz;
+  let stan = zrodlo.cechy.stan;
+  if ((!stan || typeof stan !== 'object') && typeof zrodlo.cechy.stan_zapis === 'string' && typeof s._bajtyZapisu === 'function') {
+    const zb = s._bajtyZapisu(zrodlo.cechy.stan_zapis);
+    const p = zb ? stanZBajtow(zBase64(zb.tresc)) : null;
+    if (p && p.ok) stan = p.stan;
+  }
+  const z = stan && typeof stan === 'object' ? znajdz(stan, miejsce.map((k, i, l) => (/^\d+$/.test(k) && Array.isArray((znajdz(stan, l.slice(0, i).map((q) => (/^\d+$/.test(q) ? Number(q) : q))) || {}).wartosc) ? Number(k) : k))) : null;
   return ['', z ? `MIEJSCE W PRACY: ${gdzie} = ${obetnij(JSON.stringify(z.wartosc), 1500)}` : `Miejsca „${gdzie}” w tej rzeczy nie ma; niżej cała rzecz.`, ''];
 }
 // wersja i miejsce przychodzą z adresu (public/adres-rzeczy.mjs), link składa dom: agent ma go wkleić człowiekowi zamiast adresu całej Jaskini.
@@ -611,6 +620,7 @@ export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], c
     'CECHY',
     Object.keys((dawna || rz).cechy).length ? Object.entries((dawna || rz).cechy).map(([n, w]) => `  ${n}${k && !(n in (k.cechy || {})) ? ' [cecha spoza kształtu]' : ''}: ${obetnij(wart(w), 2000)}`) : '  (żadnych)',
     rz.rodzaj === 'gosc/1' && rz.cechy.kod ? `  kod gościa pod adresem: /gosc/${rz.cechy.kod}` : null,
+    rz.rodzaj === 'siedlisko/1' && (dawna || rz).cechy.stan_zapis ? `  stan pracy pod adresem: /api/srodowisko/bajty?rzecz=${rz.id}&odcisk=${(dawna || rz).cechy.stan_zapis}` : null,
     '',
     `HISTORIA (${h.length}; każda wersja: numer, znacznik, kiedy, kto; treść dawnej wersji: /api/srodowisko/wersja?id=${rz.id}&akt=<znacznik>)`,
     h.map((a) => `  wersja ${a.numer}, znacznik ${a.akt}, ${dzien(a.kiedy)}, ${a.kto}${a.cialo ? ' [' + a.cialo + ']' : ''}`),
@@ -637,6 +647,7 @@ export function umowaOkna() {
     'UMOWA OKNA, POKOLENIA 2 I 3 (okno/2, okno/3)',
     '',
     UMOWA_PRACY,
+    UMOWA_GRY,
     'NIŻEJ: PEŁNA UMOWA WIADOMOŚCI, dla narzędzi, które rozmawiają z Jaskinią same, bez jk',
     'Jak gość (narzędzie albo widok otwarty w oknie Jaskini) rozmawia z gospodarzem, czyli stroną, która go otworzyła.',
     'Pokolenie 1 to kontrakt przyrządu starej Jaskini (hello, state, signals, event, flag); pokolenie 2 dokłada czytanie rzeczy.',
@@ -664,6 +675,7 @@ export function umowaOkna() {
     '                                                    wynik niesie akt, do którego doczytano; po "changed" wystarczy zapytać o zmiany po swoim akcie',
     '  read     {id, what: "rzecz", rzecz: "<id>", historia?}   jedna rzecz z historią: najnowsze wersje, domyślnie 50, historia: ile (do 1000)',
     '  read     {id, what: "ksztalty"}                   rodzaje rzeczy z opisem cech',
+    '  read     {id, what: "plik", rzecz: "<id>"}         bajty pliku z domu (plik/1) jako {typ, bajty: ArrayBuffer}; tylko gdy hi mówi umie: ["plik"]. Prościej: await jk.plik("<id>") oddaje Blob',
     '  read     {id, what: "ja"}                         kim jest czytający, jako który gość jesteś otwarty i czy to okno może pisać',
     '  read     {id, what: "siedlisko", siedlisko?}      wskazane albo najnowsze siedlisko (siedlisko/1) tego świata: {siedlisko: rzecz | null}',
     '  move     {id, move: {co: "poloz"|"odloz"|"przywroc"|"cofnij", rodzaj, cechy, rzecz?, wersja?, obszar?, powod?, do?}, op?}   ruch z okna (tylko okno/3): te same pola co w drzwiach,',
@@ -683,7 +695,8 @@ export function umowaOkna() {
     '  event    {text (do 200), level: "info"|"uwaga"|"blad"}',
     '  flag     {}                                       właściciel chce zostawić uwagę przy tym gościu',
     '  played   {id, ok: true, przebieg} albo {id, ok: false, error}   odpowiedź na play o tym samym id (PROGRAM WEJŚCIA)',
-    '  recorded {id, ok: true, program, obciete} albo {id, ok: false, error}   odpowiedź na record o tym samym id',
+    '  recorded {id, ok: true, program, obciete} albo {id, ok: false, error}   odpowiedź na record o tym samym id; bez id, sam z siebie: człowiek właśnie zaczyna od nowa,',
+    '                                                    a to jest jego przejazd, który by przepadł (tylko gdy gospodarz mówi w hi umie: ["przejazd"]; Shift+R należy wtedy do niego: jeszcze raz to samo)',
     '',
     'Od gospodarza:',
     '  hi       {v: 2, umowy: ["okno/2", "okno/3"]}      po załadowaniu strony; odpowiedz hello',
@@ -695,6 +708,7 @@ export function umowaOkna() {
     '  remark   {text, at}                               uwaga właściciela, tylko gdy prosiłeś o nią w hello (wants: ["remark"])',
     '  play     {id, program}                            przejedź ten program wejścia od startu; tylko do gościa, który mówi umie: ["play"]',
     '  record   {id}                                     oddaj jako program to, co przejechano od ostatniego startu; tylko przy umie: ["record"]',
+    '  stop     {}                                       człowiek wziął prowadzenie: przerwij program, który grasz, i od tej chwili słuchaj jego ręki, w tym miejscu i w tym biegu; tylko przy umie: ["stop"], inaczej przychodzi od-startu',
     '  restore  {state, at}                              praca, którą to narzędzie zapamiętało (remember): raz po hi, tylko gdy coś jest; przywróć ją, jeśli człowiek niczego jeszcze nie ruszył, i sprawdź jej kształt (np. pole v);',
     '                                                    praca: {nazwa, od?} stoi obok, gdy stan przyszedł z domu: od mówi, czyja to wersja (PRACE niżej)',
     '  portret? {}                                       daj obraz tego, co teraz stoi w narzędziu: odpowiedz portret {blob: png albo webp}. Dom robi to za Ciebie największym płótnem;',

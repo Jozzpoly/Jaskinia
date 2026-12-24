@@ -20,7 +20,7 @@ import { poprawneImie, skrot } from './miejsce.mjs';
 import { PRZEDROSTEK_GOSCIA } from './klucze.mjs';
 import { opKlienta } from './ksztalty.mjs';
 import { sprawdzUstawienie, POKRETLO_ZESTAWOW } from './ustawienia.mjs';
-import { sprawdzPlik, wolnoWskazacBajty, naBase64, NAJWIEKSZY_PLIK, NAJWIECEJ_BAJTOW_NA_DOBE, NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE } from './pliki.mjs';
+import { sprawdzPlik, wolnoWskazacBajty, naBase64, zBase64, rozmiarZBase64, stanZBajtow, NAJWIEKSZY_PLIK, NAJWIECEJ_BAJTOW_NA_DOBE, NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE } from './pliki.mjs';
 import { sprawdzOko } from './oko.mjs';
 
 export const SRODOWISKO = 'srodowisko-1';
@@ -550,6 +550,7 @@ export class Srodowisko {
       // Pamiętane liczby są liczone DLA KOGOŚ, odkąd czytanie zależy od tego, kto czyta. Wspólny klucz podałby
       // zwiedzającemu liczbę policzoną dla uczestnika (albo odwrotnie) i to byłby wyciek przez licznik, nie przez listę.
       pamietaj: (klucz, licz) => cel.pamietaj(`${klucz}|dla:${kto ?? ''}`, licz),
+      _wersjaZeStanemZapisu: (id, odcisk) => cel._wersjaZeStanemZapisu(id, odcisk, kto),
       czytelnik: kto,
     };
     return new Proxy(cel, {
@@ -1043,8 +1044,9 @@ export class Srodowisko {
   // kliknięciem. Nazwa, miejsce, odłożenie i sama zgoda idą dalej zwykłym prawem, a obszar, w którym agentom nie wolno nic, wygrywa.
   _budujaRazem(stara, rodzaj, obszar, cechy) {
     if (!stara || stara.rodzaj !== 'siedlisko/1' || rodzaj !== 'siedlisko/1' || stara.odlozone || stara.cechy.razem !== true || !cechy || (stara.obszar ?? null) !== (obszar ?? null)) return false;
-    if (!cechy.stan || typeof cechy.stan !== 'object') return false; // pusty zapis nie jest krokiem, tylko wyzerowaniem
-    return [...new Set([...Object.keys(stara.cechy), ...Object.keys(cechy)])].every((n) => n === 'stan' || kanon(stara.cechy[n] ?? null) === kanon(cechy[n] ?? null));
+    const maStan = (cechy.stan && typeof cechy.stan === 'object') || typeof cechy.stan_zapis === 'string';
+    if (!maStan) return false; // pusty zapis nie jest krokiem, tylko wyzerowaniem
+    return [...new Set([...Object.keys(stara.cechy), ...Object.keys(cechy)])].every((n) => n === 'stan' || n === 'stan_zapis' || n === 'stan_rozmiar' || kanon(stara.cechy[n] ?? null) === kanon(cechy[n] ?? null));
   }
 
   _prawoWObszarze(rodzaj, obszar, kto = null) {
@@ -1535,7 +1537,7 @@ export class Srodowisko {
       if (z) return blad(422, z);
     }
     if (rodzaj === 'siedlisko/1') {
-      const zs = this._wadaSiedliska(cechy);
+      const zs = this._wadaSiedliska(cechy, stara, widzi);
       if (zs) return blad(422, zs);
     }
     // Stan twarzy Jaskini (8 XII 2026): jak siedlisko, mały JSON wprost w rzeczy
@@ -1577,13 +1579,30 @@ export class Srodowisko {
     return null;
   }
 
-  // Siedlisko świata (warstwa 2A): mały stan JSON mieści się wprost w cesze stan (do 64 KB), większy idzie przez plik/1.
+  // Siedlisko świata (warstwa 2A): mały stan JSON mieści się wprost w cesze stan (do 64 KB), większy idzie w stan_zapis
+  // (niezmienny zapis bajty/1 do 1,5 MB) albo przez osobny plik/1.
   // akt_swiata to nieujemny licznik kroków/zrzutów po stronie świata, który przy zwykłym zapisie (_poloz) nie cofa się.
-  _wadaSiedliska(cechy) {
+  _wadaSiedliska(cechy, stara = null, widzi = null) {
     if (cechy.akt_swiata !== undefined && (!Number.isSafeInteger(cechy.akt_swiata) || cechy.akt_swiata < 0))
       return 'siedlisko: akt_swiata ma być liczbą całkowitą nieujemną (0, 1, 2…)';
+    if (cechy.stan !== undefined && cechy.stan_zapis !== undefined)
+      return 'siedlisko: podaj albo stan (do 64 KB), albo stan_zapis (powyżej 64 KB), nie oba naraz (w zmianach zdejmij poprzednie przez null)';
     if (cechy.stan !== undefined && bajtowJson(cechy.stan) > NAJWIEKSZY_STAN_SIEDLISKA)
-      return `siedlisko: cecha stan mieści najwyżej ${NAJWIEKSZY_STAN_SIEDLISKA} bajtów JSON (64 KB); większy stan wgraj jako plik/1 i wskaż w cesze plik`;
+      return `siedlisko: cecha stan mieści najwyżej ${NAJWIEKSZY_STAN_SIEDLISKA} bajtów JSON (64 KB); większy stan wgraj przez POST /api/srodowisko/bajty i wskaż w stan_zapis (albo jako plik/1 w cesze plik)`;
+    if (cechy.stan_rozmiar !== undefined && cechy.stan_zapis === undefined)
+      return 'siedlisko: stan_rozmiar idzie tylko razem ze stan_zapis';
+    if (cechy.stan_zapis !== undefined) {
+      const z = typeof cechy.stan_zapis === 'string' && wolnoWskazacBajty(this, cechy.stan_zapis, stara, widzi) ? this._bajtyZapisu(cechy.stan_zapis) : null;
+      if (!z) return 'siedlisko: stan_zapis musi wskazywać istniejący zapis bajtów (POST /api/srodowisko/bajty), który sam wgrałeś albo już widzisz';
+      const rozmiar = rozmiarZBase64(z.tresc);
+      if (cechy.stan_rozmiar !== undefined && (!Number.isSafeInteger(cechy.stan_rozmiar) || cechy.stan_rozmiar !== rozmiar))
+        return `siedlisko: stan_rozmiar mówi ${JSON.stringify(cechy.stan_rozmiar)}, a zapis ma ${rozmiar} bajtów`;
+      // Gdy ta rzecz już niosła ten sam zapis (np. zmiana nazwy albo opisu), jego JSON był już sprawdzony przy zapisie
+      if (!(stara && stara.rodzaj === 'siedlisko/1' && stara.cechy.stan_zapis === cechy.stan_zapis)) {
+        const parsed = stanZBajtow(zBase64(z.tresc));
+        if (!parsed.ok) return 'siedlisko: ' + parsed.blad;
+      }
+    }
     if (cechy.obraz !== undefined && (typeof cechy.obraz !== 'string' || cechy.obraz.length > NAJWIEKSZY_OBRAZ_PRACY || !OBRAZ_PRACY.test(cechy.obraz)))
       return `siedlisko: obraz to mały obraz bitowy wpisany wprost (data:image/webp;base64,… albo png, jpeg), najwyżej ${NAJWIEKSZY_OBRAZ_PRACY} znaków`;
     return null;
@@ -2357,12 +2376,15 @@ export class Srodowisko {
     // właściciela co ona, nie do niej samej. Z nowym stanem nie zostaje to, co opisywało dawny: obraz i zapiski o tym, co już weszło.
     if (zr.rodzaj === 'siedlisko/1') {
       const ma = (n) => !!c.zmien && Object.hasOwn(c.zmien, n);
+      const zmienilStan = ma('stan') || ma('stan_zapis');
       if (!ma('razem')) delete cechy.razem; // zgoda dotyczy tej jednej pracy, nie jej kopii
-      if (ma('stan')) for (const n of ['obraz', 'wzieto', 'bez']) if (!ma(n)) delete cechy[n];
+      if (ma('stan') && !ma('stan_zapis')) { delete cechy.stan_zapis; delete cechy.stan_rozmiar; }
+      if (ma('stan_zapis') && !ma('stan')) delete cechy.stan;
+      if (zmienilStan) for (const n of ['obraz', 'wzieto', 'bez']) if (!ma(n)) delete cechy[n];
       if (!publikacja && !ma('z')) {
         const jego = zr.utworzyl === this.wlasciciel || typeof zr.cechy.z !== 'string';
         if (jego) cechy.z = zr.id;
-        if (!ma('z_wersji')) { if (ma('stan')) delete cechy.z_wersji; else if (jego) cechy.z_wersji = zr.wersja; }
+        if (!ma('z_wersji')) { if (zmienilStan) delete cechy.z_wersji; else if (jego) cechy.z_wersji = zr.wersja; }
       }
     }
     const cele = [{ nowa: true, rz: { id: idKopii }, rodzaj: zr.rodzaj, obszar, cechy, odlozone: false, przed }];
@@ -2733,18 +2755,24 @@ export class Srodowisko {
   // Sam zapis niczego nie otwiera: bajty wychodzą drzwiami tylko przez rzecz, którą czytający widzi, a rzecz może
   // wskazać zapis tylko wtedy, gdy piszący sam go wgrał albo widzi plik, który go niesie (worker/pliki.mjs). Akt zapisu
   // bajtów jest w jądrze prywatny: w dzienniku widzą go właściciel i ten, kto wgrał.
-  async bajty(kto, u8, { op, slad = null } = {}) {
+  async bajty(kto, u8, { op, slad = null, pula = 'pliki' } = {}) {
     const rola = this.rola(kto);
     if (rola === 'zwiedzajacy') return blad(401, this.powodBrakuPrawa(kto, 'do zapisania pliku'));
     if (kto === AUTOMAT) return blad(403, `imię ${AUTOMAT} jest zastrzeżone dla samego środowiska`);
     if (!(u8 instanceof Uint8Array) || u8.length === 0) return blad(400, 'ciało żądania: bajty pliku');
     if (u8.length > NAJWIEKSZY_PLIK) return blad(413, `plik ma ${u8.length} bajtów, a jeden plik może mieć najwyżej ${NAJWIEKSZY_PLIK}; magazynu na większe rzeczy jeszcze nie ma`);
     if (!opKlienta(op)) return blad(400, 'op: w adresie, ?op=<8 do 100 znaków z [A-Za-z0-9_-]>');
+    const czyStan = pula === 'stan';
+    if (czyStan) {
+      // Pula stanów przyjmuje wyłącznie poprawny JSON siedliska: nikt nie obejdzie nią limitu obrazów ani plików binarnych.
+      const spr = stanZBajtow(u8);
+      if (!spr.ok) return blad(400, 'pula=stan przyjmuje tylko poprawny stan JSON: ' + spr.blad);
+    }
     return this._wKolejce(async () => {
       const tresc = naBase64(u8);
       const przyg = await this.r.przygotujZapis({ rodzaj: 'bajty/1', tresc, prywatne: true });
       if (!przyg.ok) return przyg;
-      const g = this._granicaBajtow(kto, rola, przyg.id, u8.length);
+      const g = this._granicaBajtow(kto, rola, przyg.id, u8.length, czyStan ? 'stan' : 'pliki');
       if (!g.ok) return g;
       const w = await this.r.wykonaj(kto, { op: op + '.bajty', co: 'zapisz', rodzaj: 'bajty/1', tresc, prywatne: true }, { slad });
       if (!w.ok) return w;
@@ -2753,20 +2781,25 @@ export class Srodowisko {
     });
   }
 
-  // Dobowe granice bajtów, wspólne dla plików (bajty/1) i kodu gości (kod/1): bezpiecznik zapisów liczy wiersze, a jeden
-  // wiersz z plikiem albo z kodem waży tyle, co tysiące zwykłych. Liczą się tylko NOWE zapisy: te same bajty wysłane drugi
-  // raz niczego w magazynie nie dokładają, a liczone pozwalały jednemu agentowi tym samym plikiem pod nowymi op zamknąć
-  // wgrywanie całemu Miejscu do północy (niezależny atak, 18 XI 2026). Trzy granice: całe Miejsce, wszyscy poza
-  // właścicielem razem (połowa, więc właściciel zawsze ma swoją część) i każdy z nich z osobna. Oddaje liczniki, którym
-  // _doliczBajty dolicza rozmiar dopiero po zapisie, który naprawdę coś dołożył.
-  _granicaBajtow(kto, rola, idZapisu, rozmiar) {
-    const dzien = 'bajty:' + new Date(this.r.teraz()).toISOString().slice(0, 10);
-    const liczniki = [[dzien, NAJWIECEJ_BAJTOW_NA_DOBE, 'to Miejsce przyjęło dziś']];
-    if (rola !== 'wlasciciel') liczniki.push([dzien + ':inni', NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, 'uczestnicy poza właścicielem wgrali dziś razem'], [dzien + ':' + kto, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, 'wgrałeś dziś']);
+  // Dobowe granice bajtów: osobne dla plików/kodu gości (pula 'pliki') oraz dla dużych stanów prac (pula 'stan'),
+  // żeby częste wersje dużej mapy nie zamykały wgrywania obrazów, fontów i narzędzi. Liczą się tylko NOWE zapisy:
+  // te same bajty wysłane drugi raz niczego w magazynie nie dokładają. Trzy granice w każdej puli: całe Miejsce,
+  // wszyscy poza właścicielem razem (połowa) i każdy z nich z osobna.
+  _granicaBajtow(kto, rola, idZapisu, rozmiar, pula = 'pliki') {
+    const czyStan = pula === 'stan';
+    const data = new Date(this.r.teraz()).toISOString().slice(0, 10);
+    const dzien = (czyStan ? 'bajty-stan:' : 'bajty:') + data;
+    const limM = czyStan ? NAJWIECEJ_BAJTOW_STANU_NA_DOBE : NAJWIECEJ_BAJTOW_NA_DOBE;
+    const limI = czyStan ? NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE : NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE;
+    const limU = czyStan ? NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE : NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE;
+    const czego = czyStan ? 'dużych stanów prac' : 'nowych plików i kodu gości';
+    const dopisek = czyStan ? ' (osobna od plików i kodu)' : '';
+    const liczniki = [[dzien, limM, 'to Miejsce przyjęło dziś']];
+    if (rola !== 'wlasciciel') liczniki.push([dzien + ':inni', limI, 'uczestnicy poza właścicielem wgrali dziś razem'], [dzien + ':' + kto, limU, 'wgrałeś dziś']);
     if (!this._maZapis(idZapisu)) {
       for (const [klucz, granica, zdanie] of liczniki) {
         const jest = Number(this.r.meta(klucz)) || 0;
-        if (jest + rozmiar > granica) return blad(429, `${zdanie} ${jest} bajtów nowych plików i kodu gości; dobowa granica to ${granica} i chroni magazyn, wraca o północy czasu UTC`);
+        if (jest + rozmiar > granica) return blad(429, `${zdanie} ${jest} bajtów ${czego}; dobowa granica to ${granica} i chroni magazyn${dopisek}, wraca o północy czasu UTC`);
       }
     }
     return { ok: true, liczniki };
@@ -2786,6 +2819,20 @@ export class Srodowisko {
     if (typeof zapis !== 'string' || !ZAPIS.test(zapis)) return null;
     const z = this.q(`SELECT rodzaj, tresc FROM zapisy WHERE id = ?`, zapis)[0];
     return z && z.rodzaj === 'bajty/1' ? z : null;
+  }
+
+  // Dawna wersja siedliska wskazująca podany zapis stanu, przefiltrowana okularami czytającego (`dla`):
+  // wersja z obszaru, którego czytający nie widzi, nie otworzy bajtów nawet po przeniesieniu siedliska do jawnego.
+  _wersjaZeStanemZapisu(id, odcisk, dla = undefined) {
+    if (typeof id !== 'string' || !ID.test(id) || typeof odcisk !== 'string' || !ZAPIS.test(odcisk)) return null;
+    const widok = dla === undefined ? this : this.dla(dla);
+    if (widok.rzecz(id) === null) return null;
+    const akty = this.q(`SELECT a.nr FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.glowa = ? AND json_extract(z.tresc, '$.cechy.stan_zapis') = ? ORDER BY a.nr DESC LIMIT 20`, 'rzecz:' + id, odcisk);
+    for (const { nr } of akty) {
+      const vw = widok.wersja(id, nr);
+      if (vw && vw.cechy && vw.cechy.stan_zapis === odcisk) return vw;
+    }
+    return null;
   }
 
   // Kod wychodzi pod adresem dopiero wtedy, gdy wskazuje go jakiś gość (rzecz rodzaju gosc): sam zapis, którego nikt

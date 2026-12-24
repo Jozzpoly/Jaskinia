@@ -80,6 +80,32 @@ export function silnikPracy() {
     for (const x of Object.keys(o)) { w[x] = o[x]; if (x === po) w[k] = v; }
     return w;
   }
+  // Wiele kluczy jednej grupy naraz (wklejony obszar mapy, wypełnienie, mapa rosnąca o tysiące kolumn): to samo co pętla niżej klucz po kluczu, tylko że
+  // kolejność kluczy trzyma lista, a grupa jest przepisywana raz, nie przy każdym nowym kluczu. Przedtem 2000 nowych kolumn w mapie z 36 tys. trwało 23 s
+  // w pokoju i w każdej otwartej przeglądarce (Fable, 24 XII 2026). Grupa z kluczami-liczbami zostaje przy starej drodze: tam kolejność ustawia sam język.
+  const HURT = 16, LICZBA = /^(0|[1-9]\d{0,9})$/;
+  function wieleKluczy(x, wg) {
+    const klucze = Object.keys(x); if (klucze.some((k) => LICZBA.test(k) || k === '__proto__')) return null;
+    for (const k of wg.keys()) if (typeof k !== 'string' || LICZBA.test(k) || k === '__proto__') return null;
+    return (glebiej, g) => {
+      const w = new Map(), nast = new Map(), poprz = new Map(); let pierwszy = null, ostatni = null;
+      const naKoniec = (k) => { poprz.set(k, ostatni); nast.set(k, null); if (ostatni === null) pierwszy = k; else nast.set(ostatni, k); ostatni = k; };
+      for (const k of klucze) { w.set(k, x[k]); naKoniec(k); }
+      for (const [k, lk] of wg) {
+        const cel = lk.find((o) => o.s.length === g + 1 && !ciecie(o));
+        if (!cel) { if (!ma(x, k)) throw new Error('łatka nie pasuje: brak miejsca ' + lk[0].s.slice(0, g + 1).join('.')); const v = glebiej(k, lk); if (w.has(k)) w.set(k, v); else { w.set(k, v); naKoniec(k); } }
+        else if (!ma(cel, 'j')) { if (w.has(k)) { const a = poprz.get(k), b = nast.get(k); if (a === null) pierwszy = b; else nast.set(a, b); if (b === null) ostatni = a; else poprz.set(b, a); w.delete(k); nast.delete(k); poprz.delete(k); } }
+        else if (w.has(k)) w.set(k, cel.j);
+        else {
+          const po = cel.po, zaCzym = po !== undefined && (po === null || w.has(po)); w.set(k, cel.j);
+          if (!zaCzym) naKoniec(k);
+          else if (po === null) { poprz.set(k, null); nast.set(k, pierwszy); if (pierwszy === null) ostatni = k; else poprz.set(pierwszy, k); pierwszy = k; }
+          else { const b = nast.get(po); nast.set(po, k); poprz.set(k, po); nast.set(k, b); if (b === null) ostatni = k; else poprz.set(b, k); }
+        }
+      }
+      const y = {}; for (let k = pierwszy; k !== null; k = nast.get(k)) y[k] = w.get(k); return y;
+    };
+  }
   function zastosuj(x, l, g = 0) {
     if (!l.length) return x;
     const calosc = l.find((o) => o.s.length === g && !ciecie(o));
@@ -88,7 +114,9 @@ export function silnikPracy() {
     let y = lista(x) ? x.slice() : { ...x };
     const wg = new Map();
     for (const o of l) if (o.s.length > g) { const k = o.s[g]; if (!wg.has(k)) wg.set(k, []); wg.get(k).push(o); }
-    for (const [k, lk] of wg) {
+    const hurt = !lista(x) && wg.size >= HURT && wieleKluczy(x, wg);
+    if (hurt) y = hurt((k, lk) => zastosuj(x[k], lk, g + 1), g);
+    else for (const [k, lk] of wg) {
       const cel = lk.find((o) => o.s.length === g + 1 && !ciecie(o));
       if (!cel) { if (!ma(x, k)) throw new Error('łatka nie pasuje: brak miejsca ' + lk[0].s.slice(0, g + 1).join('.')); y[k] = zastosuj(x[k], lk, g + 1); }
       else if (!ma(cel, 'j')) delete y[k];
@@ -409,12 +437,12 @@ export function silnikPracy() {
         let n = kroki.length - 1; for (let ile = 0; n >= 0 && ile < 60 && !ten(kroki[n]); n--) ile++;
         const g = n >= 0 && ten(kroki[n]) && !kroki[n].obok ? doGestu(n, l, kiedy, imie) : null; if (g) return { latka: l, krok: g.krok && krokInfo(g.krok) };
       }
-      const stary = stan; stan = zastosuj(stan, l);
+      const stary = stan; let wrocil = false; stan = zastosuj(stan, l);
       if (dalej) { // dalej ten sam gest. `bez`: praca bez tego, co w jego trakcie napisała maszyna, chyba że ręka właśnie po tym przeszła
         if (!przed || przed.nr !== o.nr) przed = { nr: o.nr, stan: zastosuj(w ? zastosuj(stary, odwroc(w.latka)) : stary, odwroc(o.latka)) }; // cofnięcie obok albo druga karta przerwały nam w środku
         const bez = w ? zastosuj(stan, przenies(odwroc(w.latka), l, 'przed').latka) : stan, razem = roznica(przed.stan, bez);
         kroki.length -= w ? 2 : 1;
-        if (razem.length) kroki.push({ ...o, latka: razem, kiedy, nazwa: imie(razem, o.nazwa) }); else przed = null; // gest wrócił tam, skąd wyszedł
+        if (razem.length) kroki.push({ ...o, latka: razem, kiedy, nazwa: imie(razem, o.nazwa) }); else { przed = null; wrocil = true; } // gest wrócił tam, skąd wyszedł
         if (w) warstwa(roznica(bez, stan), bez, w.byl);
       } else {
         if (cofniete.some((c) => (c.cof || c.kto) === kto)) { cofniete = []; cofBaza = stan; }
@@ -425,7 +453,7 @@ export function silnikPracy() {
         if (od > 0) { for (const k of kroki.slice(0, od)) if (!k.m) odeszly.add(k.nr); kroki = kroki.slice(od); }
         const ile = kroki.reduce((n, k) => n + (k.m ? 0 : 1), 0) - KR; if (ile > 0) ustap(ile);
       }
-      const k = kroki.filter((x) => !x.m).pop(); return { latka: l, krok: k ? krokInfo(k) : null };
+      const k = wrocil ? null : kroki.filter((x) => !x.m).pop(); return { latka: l, krok: k ? krokInfo(k) : null };
     }
     // numer kroku po imieniu, które nadał mu ten, kto go zrobił
     const nrPoImieniu = (i, l = kroki) => { const k = l.find((x) => x.i === i); return k ? k.nr : -1; };

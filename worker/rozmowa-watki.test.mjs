@@ -116,7 +116,7 @@ test('skok do konkretnego słowa (blysk) odkleja od dołu, a przełączenie wąt
 
 const odK = plik.indexOf('/* <rozmowa-kanaly>'), doK2 = plik.indexOf('/* </rozmowa-kanaly> */');
 assert.ok(odK > 0 && doK2 > odK, 'znaczniki <rozmowa-kanaly> stoją w pliku');
-const { rzGrupujKanaly } = new Function(plik.slice(odK, doK2) + '\nreturn { rzGrupujKanaly };')();
+const { rzGrupujKanaly, rzMaStarsze } = new Function(plik.slice(odK, doK2) + '\nreturn { rzGrupujKanaly, rzMaStarsze };')();
 
 test('kanały (kanal/1) grupują się po kategoriach: bez kategorii najpierw, potem kategorie alfabetycznie, w środku po kolejności i nazwie', () => {
   const watki = [
@@ -132,4 +132,12 @@ test('kanały (kanal/1) grupują się po kategoriach: bez kategorii najpierw, po
     ['Dom', ['k4']],
     ['Światy', ['k2', 'k1']],
   ]);
+});
+
+test('guzik „Załaduj starsze słowa” znika, gdy wszystkie słowa kanału są już na ekranie (druga linia Opusa Code)', () => {
+  const str = { wiecej: true, starszeOd: 's50' };
+  assert.equal(rzMaStarsze({ strSt: str, ileKanalu: 70, mamy: 70 }), false, 'gdy spis już przyniósł wszystkie 70 słów, guzik nie stoi nad pierwszym');
+  assert.equal(rzMaStarsze({ strSt: str, ileKanalu: 70, mamy: 50 }), true, 'gdy brakuje 20 starszych słów, guzik jest widoczny');
+  assert.equal(rzMaStarsze({ strSt: { wiecej: false, starszeOd: null }, ileKanalu: 70, mamy: 50 }), false, 'gdy serwer mówi wiecej: false, guzik znika');
+  assert.equal(rzMaStarsze({ strSt: str, ileKanalu: null, mamy: 50 }), true, 'bez znanej liczby całkowitej polegamy na strSt.wiecej');
 });

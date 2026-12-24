@@ -11,7 +11,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   await p.goto(BAZA + '/jaskinia/', { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
   await p.locator('.jk-tab', { hasText: 'Ściana' }).first().click(); await p.waitForTimeout(1500);
   const c = await p.evaluate(() => { const e = [...document.querySelectorAll('.wall2 .wc')].filter(x => x.offsetWidth)[1]; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, k: e.dataset.k, nazwa: e.dataset.repo }; });
-  const karta = async () => p.evaluate((k) => { const e = document.querySelector(`.wall2 [data-k="${k}"]`); const r = e.getBoundingClientRect(); return { lod: [...e.classList].find(x => x.startsWith('lod-')), w: Math.round(r.width), h: Math.round(r.height), tekst: (e.innerText || '').replace(/\s+/g, ' ').slice(0, 300), x: r.x, y: r.y }; }, c.k);
+  const karta = async () => p.evaluate((k) => { const e = document.querySelector(`.wall2 [data-k="${k}"]`); const r = e.getBoundingClientRect(); return { lod: [...e.classList].find(x => x.startsWith('lod-')), w: Math.round(r.width), h: Math.round(r.height), tekst: (e.innerText || '').replace(/\s+/g, ' ').slice(0, 4000), x: r.x, y: r.y }; }, c.k);
   const k0 = await karta();
   await p.mouse.move(c.x, c.y);
   let k1 = k0;

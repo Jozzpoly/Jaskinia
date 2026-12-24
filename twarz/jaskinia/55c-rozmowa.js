@@ -29,7 +29,7 @@ const RZ_KANALY = '/api/srodowisko/kanaly';
 const RZ_UCZ = '/api/srodowisko/spis?rodzaj=uczestnik/1&pola=id,cechy.imie,cechy.rola,cechy.moze_budzic&ile=100';
 const RZ_CO_ILE = 120e3, RZ_DLUGIE = 700, RZ_NAZWY_NA_RAZ = 40;
 const KEY_RZ_WIDZ = 'jaskinia:rozmowa:przeczytane', KEY_RZ_SZKIC = 'jaskinia:rozmowa:szkice', KEY_RZ_NAZWY = 'jaskinia:rozmowa:nazwy', KEY_RZ_CICHO = 'jaskinia:rozmowa:cicho';
-const RZ = { slowa: new Map(), doczytane: new Map(), kanaly: new Map(), kanalyT: 0, kanalyWait: null, strony: new Map(), akt: 0, t: 0, wait: null, ucz: null, uczWait: null, blad: null, rysuj: new Set(), nazwy: null, pytane: new Set(), wlasne: new Map(), puste: new Map() };
+const RZ = { slowa: new Map(), doczytane: new Map(), kanaly: new Map(), wszyscy: null, kanalyT: 0, kanalyWait: null, strony: new Map(), akt: 0, t: 0, wait: null, ucz: null, uczWait: null, blad: null, rysuj: new Set(), nazwy: null, pytane: new Set(), wlasne: new Map(), puste: new Map() };
 const rzJson = (k, d) => { try { const v = JSON.parse(lsGet(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch { return d; } };
 const rzGet = (p, naglowki) => fetch(new URL(p, location.href).href, { headers: { accept: 'application/json', ...naglowki }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
   .then(async r => ({ status: r.status, d: await r.json().catch(() => null) }));
@@ -69,7 +69,10 @@ function rzCzytajKanaly(force) {
   if (RZ.kanalyT && Date.now() - RZ.kanalyT < wiek) return Promise.resolve(RZ.kanaly);
   RZ.kanalyWait = rzGet(RZ_KANALY).then(({ d }) => {
     if (d && Array.isArray(d.kanaly)) {
-      RZ.kanaly = new Map(d.kanaly.filter(k => k && typeof k.id === 'string').map(k => [k.id, k]));
+      const nowe = new Map(d.kanaly.filter(k => k && typeof k.id === 'string').map(k => [k.id, k]));
+      for (const id of RZ.kanaly.keys()) if (!nowe.has(id)) { RZ.strony.delete(id); RZ.puste.delete(id); }
+      RZ.kanaly = nowe;
+      RZ.wszyscy = d.wszyscy && typeof d.wszyscy === 'object' ? d.wszyscy : RZ.wszyscy;
       RZ.kanalyT = Date.now();
     }
     return RZ.kanaly;
@@ -268,6 +271,11 @@ function rzGrupujKanaly(watki) {
     else grupy.push({ kategoria: kat, kanaly: [w] });
   }
   return grupy;
+}
+function rzMaStarsze({ strSt, ileKanalu, mamy }) {
+  if (!strSt || !strSt.wiecej || !strSt.starszeOd) return false;
+  if (Number.isInteger(ileKanalu) && ileKanalu >= 0 && mamy >= ileKanalu) return false;
+  return true;
 }
 /* </rozmowa-kanaly> */
 const rzWszyscyId = () => ((D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}).Jaskinia || null;
@@ -509,7 +517,41 @@ function renderRozmowa(box, c) {
       { label: t('Nowy wątek…'), desc: t('własny tytuł, przy: {0}', w.tytul ? w.nazwa.przy || nazwaW(w) : nazwaW(w)), icon: 'plus', act: () => nowyWatek(anchor, w, null, tekst()) },
     ], null);
   }
-  /* nowy kanał albo edycja istniejącego kanal/1 (tylko właściciel): zmiana nazwy dopisuje dawną do stare_nazwy */
+  /* cofnięcie zmiany w kanal/1 albo przywrócenie odłożonego kanału z guzika „Cofnij” w komunikacie */
+  function kanalRuch(cialo) {
+    return fetch(new URL('/api/srodowisko/ruch', location.href).href, {
+      method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify(cialo), signal: AbortSignal.timeout(12000),
+    }).then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
+      .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }));
+  }
+  function kanalCofnij(kanalId, nowaWersja, poprzedniaWersja, napisOk) {
+    if (!miejsceJa || !kanalId) return;
+    const op = 'jk-kcf-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    const cialo = { op, co: 'cofnij', rzecz: kanalId, wersja: Number.isInteger(nowaWersja) ? nowaWersja : 'dowolna', ...(Number.isInteger(poprzedniaWersja) ? { do: poprzedniaWersja } : {}) };
+    kanalRuch(cialo).then(({ status, d }) => {
+      if (status >= 200 && status < 300 && d && d.ok !== false) {
+        jtoast(napisOk);
+        rzCzytajKanaly(true);
+        rzCzytajKanal(kanalId);
+      } else {
+        jtoast(String((d && d.blad) || t('Nie udało się cofnąć ({0}).', status)).slice(0, 140));
+      }
+    });
+  }
+  function kanalPrzywroc(kanalId, wersja, nazwa) {
+    if (!miejsceJa || !kanalId) return;
+    const op = 'jk-kpr-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    kanalRuch({ op, co: 'przywroc', rzecz: kanalId, wersja: Number.isInteger(wersja) ? wersja : 'dowolna' }).then(({ status, d }) => {
+      if (status >= 200 && status < 300 && d && d.ok !== false) {
+        jtoast(t('Przywrócono kanał #{0}.', nazwa));
+        rzCzytajKanaly(true).then(() => otworz(kanalId));
+      } else {
+        jtoast(String((d && d.blad) || t('Nie udało się przywrócić kanału ({0}).', status)).slice(0, 140));
+      }
+    });
+  }
+  /* nowy kanał albo edycja/odłożenie istniejącego kanal/1 (tylko właściciel): zmiana nazwy dopisuje dawną do stare_nazwy */
   function kanalDialog(anchor, kanal) {
     if (!miejsceJa) return;
     let close = null;
@@ -521,14 +563,16 @@ function renderRozmowa(box, c) {
     const inOpis = h('input', { class: 'jk-in', value: kanal ? kanal.opis || '' : '', placeholder: t('Jedno zdanie, o czym tu rozmawiamy'), maxlength: 180, 'aria-label': t('Opis kanału') });
     const blad = h('div', { class: 'rz-st zle', role: 'alert' });
     const zapiszBtn = h('button', { class: 'btn', type: 'button', text: kanal ? t('Zapisz zmiany') : t('Załóż kanał') });
+    const odlozBtn = kanal ? h('button', { class: 'btn ghost', type: 'button', style: 'margin-left:auto;color:var(--bad,#e66)', text: t('Odłóż kanał') }) : null;
     const wyslij = () => {
       const nazwa = inNazwa.value.trim();
       if (!nazwa) { blad.textContent = t('Podaj nazwę kanału.'); inNazwa.focus(); return; }
       const kat = inKat.value.trim();
       const opis = inOpis.value.trim();
-      zapiszBtn.disabled = true;
+      zapiszBtn.disabled = true; if (odlozBtn) odlozBtn.disabled = true;
       blad.textContent = '';
       const op = 'jk-kan-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      const poprzedniaWersja = kanal && Number.isInteger(kanal.wersja) ? kanal.wersja : null;
       let cialo;
       if (kanal) {
         const zmiany = { nazwa, kategoria: kat || null, opis: opis || null };
@@ -541,21 +585,41 @@ function renderRozmowa(box, c) {
         const cechy = { nazwa, ...(kat ? { kategoria: kat } : {}), ...(opis ? { opis } : {}) };
         cialo = { op, co: 'poloz', rodzaj: 'kanal/1', cechy };
       }
-      fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(cialo), signal: AbortSignal.timeout(12000) })
-        .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
-        .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }))
-        .then(({ status, d }) => {
-          zapiszBtn.disabled = false;
-          if (status >= 200 && status < 300 && d && d.ok !== false) {
-            const celId = kanal ? kanal.id : d.rzecz;
-            if (close) close();
-            logEv(kanal ? t('kanał zmieniony: {0}', nazwa) : t('nowy kanał: {0}', nazwa));
-            rzCzytajKanaly(true).then(() => { if (celId) otworz(celId); });
-            return;
+      kanalRuch(cialo).then(({ status, d }) => {
+        zapiszBtn.disabled = false; if (odlozBtn) odlozBtn.disabled = false;
+        if (status >= 200 && status < 300 && d && d.ok !== false) {
+          const celId = kanal ? kanal.id : d.rzecz;
+          if (close) close();
+          logEv(kanal ? t('kanał zmieniony: {0}', nazwa) : t('nowy kanał: {0}', nazwa));
+          if (kanal) {
+            jtoast(t('Zmieniono kanał #{0}.', nazwa), { label: t('Cofnij'), act: () => kanalCofnij(kanal.id, d.wersja, poprzedniaWersja, t('Cofnięto zmianę w #{0}.', kanal.nazwa)) }, 8000);
+          } else {
+            jtoast(t('Założono kanał #{0}.', nazwa), { label: t('Odłóż kanał'), act: () => kanalRuch({ op: 'jk-kod-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'odloz', rzecz: celId, wersja: d.wersja || 'dowolna' }).then(({ status: s2, d: d2 }) => { if (s2 >= 200 && s2 < 300 && d2 && d2.ok !== false) { RZ.kanaly.delete(celId); RZ.strony.delete(celId); RZ.puste.delete(celId); if (c.win.st.watek === celId) ustaw({ watek: rzWszyscyId() || null }); rzCzytajKanaly(true); jtoast(t('Odłożono kanał #{0}.', nazwa), { label: t('Cofnij'), act: () => kanalPrzywroc(celId, d2.wersja, nazwa) }, 8000); } }) }, 8000);
           }
-          blad.textContent = String((d && d.blad) || t('Dom odmówił ({0}).', status)).slice(0, 180);
-        });
+          rzCzytajKanaly(true).then(() => { if (celId) otworz(celId); });
+          return;
+        }
+        blad.textContent = String((d && d.blad) || t('Dom odmówił ({0}).', status)).slice(0, 180);
+      });
     };
+    if (odlozBtn) odlozBtn.addEventListener('click', () => {
+      zapiszBtn.disabled = true; odlozBtn.disabled = true;
+      blad.textContent = '';
+      const op = 'jk-kod-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      kanalRuch({ op, co: 'odloz', rzecz: kanal.id, wersja: kanal.wersja || 'dowolna' }).then(({ status, d }) => {
+        zapiszBtn.disabled = false; odlozBtn.disabled = false;
+        if (status >= 200 && status < 300 && d && d.ok !== false) {
+          if (close) close();
+          RZ.kanaly.delete(kanal.id); RZ.strony.delete(kanal.id); RZ.puste.delete(kanal.id);
+          if (c.win.st.watek === kanal.id) ustaw({ watek: rzWszyscyId() || null });
+          logEv(t('kanał odłożony: {0}', kanal.nazwa));
+          jtoast(t('Odłożono kanał #{0}.', kanal.nazwa), { label: t('Cofnij'), act: () => kanalPrzywroc(kanal.id, d.wersja, kanal.nazwa) }, 9000);
+          rzCzytajKanaly(true);
+          return;
+        }
+        blad.textContent = String((d && d.blad) || t('Dom odmówił ({0}).', status)).slice(0, 180);
+      });
+    });
     zapiszBtn.addEventListener('click', wyslij);
     for (const poleEl of [inNazwa, inKat, inOpis]) poleEl.addEventListener('keydown', e => {
       e.stopPropagation();
@@ -568,7 +632,7 @@ function renderRozmowa(box, c) {
       h('label', { class: 'jk-lab', text: t('Kategoria') }), inKat, dlKat,
       h('label', { class: 'jk-lab', text: t('Opis') }), inOpis,
       blad,
-      h('div', { class: 'jk-row' }, zapiszBtn, h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close && close() })));
+      h('div', { class: 'jk-row' }, zapiszBtn, h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close && close() }), odlozBtn));
     close = showPopover(el, anchor);
     inNazwa.focus(); inNazwa.select?.();
   }
@@ -578,16 +642,13 @@ function renderRozmowa(box, c) {
     const teraz = Array.isArray(kanal.przypiete) ? kanal.przypiete : [];
     const jest = teraz.includes(slowoId);
     const nowe = jest ? teraz.filter(x => x !== slowoId) : [...teraz, slowoId].slice(-30);
+    const poprzedniaWersja = Number.isInteger(kanal.wersja) ? kanal.wersja : null;
     const op = 'jk-pin-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-    fetch(new URL('/api/srodowisko/ruch', location.href).href, {
-      method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ op, co: 'poloz', rzecz: kanal.id, wersja: kanal.wersja || 'dowolna', zmiany: { przypiete: nowe } }),
-      signal: AbortSignal.timeout(12000),
-    }).then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
-      .catch(() => ({ status: 0, d: {} }))
+    kanalRuch({ op, co: 'poloz', rzecz: kanal.id, wersja: kanal.wersja || 'dowolna', zmiany: { przypiete: nowe } })
       .then(({ status, d }) => {
         if (status >= 200 && status < 300 && d && d.ok !== false) {
-          jtoast(jest ? t('Odpięto słowo w #{0}.', kanal.nazwa) : t('Przypięto słowo w #{0}.', kanal.nazwa));
+          jtoast(jest ? t('Odpięto słowo w #{0}.', kanal.nazwa) : t('Przypięto słowo w #{0}.', kanal.nazwa),
+            { label: t('Cofnij'), act: () => kanalCofnij(kanal.id, d.wersja, poprzedniaWersja, t('Cofnięto zmianę przypięć w #{0}.', kanal.nazwa)) }, 8000);
           rzCzytajKanaly(true);
           rzCzytajKanal(kanal.id);
         } else {
@@ -722,7 +783,13 @@ function renderRozmowa(box, c) {
         tok.append(det);
       }
     }
-    if (strSt && strSt.wiecej && strSt.starszeOd) {
+    const ileKanalu = w.kanal && Number.isInteger(w.kanal.ile_slow) ? w.kanal.ile_slow : (w.wszyscy && RZ.wszyscy && Number.isInteger(RZ.wszyscy.ile_slow) ? RZ.wszyscy.ile_slow : null);
+    let mamyWKanalu = w.slowa.length;
+    if (ileKanalu !== null) {
+      mamyWKanalu = 0;
+      for (const s of RZ.slowa.values()) if (s.cechy.reakcja !== true && Array.isArray(s.cechy.dotyczy) && s.cechy.dotyczy.includes(w.k)) mamyWKanalu++;
+    }
+    if (rzMaStarsze({ strSt, ileKanalu, mamy: mamyWKanalu })) {
       tok.append(h('button', {
         class: 'rz-starsze', type: 'button', disabled: strSt.ladowanie || null,
         text: strSt.ladowanie ? t('Ładuję starsze…') : t('↑ Załaduj starsze słowa'),

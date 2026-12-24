@@ -31,10 +31,14 @@ function zywaRoznice(p, q, ile = 3) {
 }
 const zywaNapis = (p, s, v) => { const o = p.opis[zywaSlowa(s)] || {}; if (typeof v === 'number') { const m = o.krok > 0 ? Math.max(0, Math.min(3, Math.ceil(-Math.log10(o.krok) - 1e-9))) : 2; return String(+v.toFixed(m)).replace('.', ',') + (o.jedn ? ' ' + o.jedn : ''); } if (typeof v === 'boolean') return t(v ? 'tak' : 'nie'); const w = arr(o.wybor).find(x => (Array.isArray(x) ? x[0] : x) === v); return lstr(Array.isArray(w) ? w[1] : v, 24); };
 /* the cars (figures, cursors) of windows that are compared stand in one another's scene; for the tool each is a shadow (cien) that takes nobody's place */
+/* Which of the others a window is, seen from this one. The one its panel compares with is the first, and blue: its marks at the sliders, its ghost in the
+   picture and its line in the chart of a ride (52l) are one colour, so nobody has to read a legend twice */
+const ZYWA_BARWY = ['#6aa8ff', '#45d0a4', '#ff8ad0'];
+function zywaObokNr(g, x) { const p = zywaObokOkna(g), l = wejscieRazem(g).filter(o => o.id !== g).sort((a, b) => (b === p) - (a === p)); return Math.max(0, l.findIndex(o => o.id === x)) % 3; }
 function zywaGdzieObok(e, p, x) {
-  const byly = new Set(); for (const o of wejscieRazem(e.id)) { const q = o !== e && ZYWE.get(o.zywa); if (q && q !== p && !byly.has(q) && zywaNarz(o) === zywaNarz(e)) { byly.add(q); zywaGdzie(q, e.id, { x, imie: winTitle(e.id), cien: true }); } }
+  const byly = new Set(); for (const o of wejscieRazem(e.id)) { const q = o !== e && ZYWE.get(o.zywa); if (q && q !== p && !byly.has(q) && zywaNarz(o) === zywaNarz(e)) { byly.add(q); zywaGdzie(q, e.id, { x, imie: winTitle(e.id), cien: true, barwa: ZYWA_BARWY[zywaObokNr(o.id, e.id)] }); } }
 }
-function zywaCienie() { for (const p of ZYWE.values()) for (const o of (p.miejsca || new Map()).keys()) { const w = LIVE.get(o); if (w && w.zywa !== p.klucz && !wejscieRazem(o).some(x => x.zywa === p.klucz)) zywaGdzie(p, o, null); } }
+function zywaCienie() { for (const p of ZYWE.values()) for (const o of (p.miejsca || new Map()).keys()) { const w = LIVE.get(o); if (w && w.zywa !== p.klucz && !(w.sceny && w.sceny.has(p.klucz)) && !wejscieRazem(o).some(x => x.zywa === p.klucz)) zywaGdzie(p, o, null); } }
 
 /* Settings by chance. Only parts that say their range (opis: od, do) and are not locked; sila: how far a value goes, as a part of its range; from 1 on it is
    anywhere, and where the tool lets a value out of its range, also past its end. A colour goes the same way, towards a chance one */
@@ -91,13 +95,13 @@ function zywaZestaw(p, nr, odloz = false) {
     const nowe = z ? p.d.stan.zestawy.map(x => (x && x.id === id ? { ...x, w } : x)) : [...arr(p.d.stan.zestawy), { id, nazwa: '', w }].sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1)), r = ZS.roznica(p.d.stan, { ...p.d.stan, zestawy: nowe }); if (r.length) zywaZmiana(p, r, { nazwa: t('zestaw {0} odłożony', nr) }); return { nr, odlozony: true };
   }
   if (!z) return null; const l = []; for (const k of Object.keys(z.w).slice(0, ZYWA_ZESTAW)) { const q = k.length < 400 ? zywaWDrodze(p.d.stan, k) : null, v = q ? zywaZZestawu(p.opis, q.s, z.w[k], q.wartosc) : undefined; if (v !== undefined && v !== q.wartosc) l.push({ s: q.s, b: q.wartosc, j: v }); }
-  if (l.length) zywaZmiana(p, l, { nazwa: t('zestaw {0}', nr) + (z.nazwa ? ': ' + lstr(z.nazwa, 24) : '') }); return { nr, ile: l.length };
+  if (l.length) zywaZmiana(p, l, { nazwa: t('zestaw {0}', nr) + (z.nazwa ? ': ' + lstr(z.nazwa, 24) : '') }); return { nr, ile: l.length, nazwa: lstr(z.nazwa || '', 24) };
 }
 /* a digit pressed in a window that hands its keys over (52i): true when it was his set. Only the work under his hand: two compared cars may stand on two sets */
 function zywaCyfra(e, m) {
   const nr = m.co === 'keydown' && !m.repeat && /^Digit[1-9]$/.test(m.code) ? Number(m.code[5]) : 0, g = nr ? LIVE.get(czyjBok(e.id) || e.id) : null, p = g && ZYWE.get(g.zywa); if (!p) return false;
   const r = m.shift || zywaZestawy(p).some(z => z.id === 'z' + nr) ? zywaZestaw(p, nr, m.shift) : null; if (!r) return false;
-  jtoast(r.odlozony ? t('Zestaw {0} odłożony. Wraca klawiszem {0}, także w czasie jazdy.', nr) : t('Zestaw {0}', nr) + (r.ile ? '' : ': ' + t('już tak stoi')), null, r.odlozony ? 3500 : 1200); return true;
+  jtoast(r.odlozony ? t('Zestaw {0} odłożony. Wraca klawiszem {0}, także w czasie jazdy.', nr) : t('Zestaw {0}', nr) + (r.nazwa ? ': ' + r.nazwa : '') + (r.ile ? '' : ' · ' + t('już tak stoi')), null, r.odlozony ? 3500 : 1200); return true;
 }
 /* </zywa-obok> */
 setInterval(() => { if (!document.hidden) zywaObokMow(); }, 200); setInterval(zywaCienie, 2500);
@@ -116,11 +120,11 @@ const CZWORKA_SILA = [0.55, 1, 1.8]; // one close to it, one further, one wild: 
 async function zywaWarianty(id, { sila = 0.2, zamki = [] } = {}) {
   const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p || phone) return false; if (zywaRodzina(id).length) { zywaDalejOd(id, sila); return true; }
   if (!zywaLosowe(p.d.stan, p.opis, 0.5, zamki).ile) { jtoast(t('Nie ma tu czego losować: to narzędzie nie mówi, od ilu do ilu idą jego wartości.')); return false; }
-  const rdzen = p.nazwa.replace(/ [B-Z]$/, ''), sa = new Set([...ZYWE.values()].map(q => q.nazwa)), lit = [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(l => !sa.has(rdzen + ' ' + l)).slice(0, 3), klucze = [];
+  const rdzen = p.nazwa.replace(/ [B-Z]$/, ''), tytul = winTitle(id).replace(/ [B-Z]$/, ''), lit = zywaLitery(rdzen, tytul).slice(0, 3), klucze = [];
   for (const [i, l] of lit.entries()) { const k = await zywaKopia(p, rdzen + ' ' + l, zywaLosowe(p.d.stan, p.opis, Math.min(1, sila * CZWORKA_SILA[i]), zamki).stan, t('losowanie')); if (!k) return false; klucze.push(k); }
   if (!L.wins[id] || klucze.length < 3) return false;
   const gr = 'r' + Math.random().toString(36).slice(2, 9), wziete = new Set(), ids = lit.map(() => { const n = newWinId(wziete); wziete.add(n); return n; }), baza = { ...JSON.parse(JSON.stringify(w.st)), ...zywaStOkna(w, p) }; for (const k of ['zywaDom', 'praca', 'oglad', 'razem', 'bok', 'wariant', 'wraca', 'stan', 'panele']) delete baza[k];
-  const tytul = winTitle(id).replace(/ [B-Z]$/, ''), pin = w.type === 'gra' ? w.pin || store.sel : null, g = (e.gosc || {}).id, widok = g && zywaWidok(id + ':' + g);
+  const pin = w.type === 'gra' ? w.pin || store.sel : null, g = (e.gosc || {}).id, widok = g && zywaWidok(id + ':' + g);
   commit(t('cztery wersje: {0}', p.nazwa), () => {
     const cale = L.max === id; if (L.max) { L.max = null; L.lens = false; } const st = L.wins[id].st, bylo = L.floats.find(x => x.id === id), sam = !bylo && leafIds(L.tree).length < 2; delete L.wins[id].czat;
     st.wraca = { gr, ...(st.razem ? { razem: st.razem } : {}), ...(cale ? { cale } : {}), ...(sam ? {} : JSON.parse(JSON.stringify(bylo ? { plywa: bylo } : { drzewo: L.tree }))) }; st.razem = gr;

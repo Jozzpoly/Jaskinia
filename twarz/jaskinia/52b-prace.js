@@ -16,7 +16,7 @@
    builds on them in his browser, and leaves nothing. Cost: one save about a dozen rows written; the list is one row per work. */
 ICONS.t_praca = 'M3 4.5 8 2l5 2.5v6L8 13l-5-2.5z M3 4.5 8 7l5-2.5 M8 7v6';
 const PRACE_SPIS = '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=200&pola=id,wersja,utworzyl,utworzono,zmienil,zmieniono,cechy.nazwa,cechy.gosc,cechy.opis,cechy.od,cechy.z,cechy.z_wersji';
-const PRACE_SWIEZE = 60e3, PRACA_NAJWIECEJ = 65536, PRACA_OBRAZ = 46000;
+const PRACE_SWIEZE = 60e3, PRACA_WPROST = 65536, PRACA_NAJWIECEJ = 1500000, PRACA_OBRAZ = 46000;
 const PRACE = { lista: null, t: 0, padlo: 0, wait: null, pelne: new Map(), rysuj: new Set(), robi: new Map(), portrety: new Map() };
 
 /* <prace> (worker/prace-twarz.test.mjs runs this part by itself) */
@@ -123,17 +123,38 @@ function praceCzytaj(force) {
   return PRACE.wait;
 }
 const praceLista = (gosc) => (PRACE.lista || []).map(pracaZ).filter(p => p && (!gosc || p.gosc === gosc)).sort((a, b) => b.kiedy - a.kiedy);
+/* a work > 64 KB keeps its JSON in bajty/1 (cecha stan_zapis); read it transparently so every caller sees cechy.stan */
+async function pracaCechyZStanem(id, c) {
+  if (!c || typeof c !== 'object') return null;
+  if (c.stan && typeof c.stan === 'object') return c;
+  const adres = typeof c.stan_zapis === 'string'
+    ? '/api/srodowisko/bajty?rzecz=' + encodeURIComponent(id) + '&odcisk=' + encodeURIComponent(c.stan_zapis)
+    : typeof c.plik === 'string'
+      ? '/api/srodowisko/bajty?rzecz=' + encodeURIComponent(c.plik)
+      : null;
+  if (!adres) return c;
+  const r = await fetch(new URL(adres, location.href).href, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) return null;
+  const stan = await r.json().catch(() => null);
+  return stan && typeof stan === 'object' ? { ...c, stan } : null;
+}
 /* one work with its content, at a version: kept for the page, because a version never changes */
 function pracaPelna(id, wersja) {
   const k = id + '/' + (wersja || '');
   if (!wersja) PRACE.pelne.delete(k); // „the newest” is asked each time
   if (PRACE.pelne.has(k)) return PRACE.pelne.get(k);
   const get = (u) => fetch(new URL(u, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null));
-  const p = get('/api/srodowisko/rzecz?historia=1&id=' + encodeURIComponent(id)).then(d => {
+  const p = get('/api/srodowisko/rzecz?historia=1&id=' + encodeURIComponent(id)).then(async d => {
     const r = d && d.rzecz;
     if (!r) return null;
-    if (!wersja || r.wersja === wersja) return r;
-    return get('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja).then(w => (w && w.wersja && w.wersja.cechy ? { ...r, cechy: w.wersja.cechy, wersja } : null)); // no version, no picture of another one under its number
+    if (!wersja || r.wersja === wersja) {
+      const cechy = await pracaCechyZStanem(id, r.cechy);
+      return cechy ? { ...r, cechy } : null;
+    }
+    const w = await get('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja);
+    if (!w || !w.wersja || !w.wersja.cechy) return null; // no version, no picture of another one under its number
+    const cechy = await pracaCechyZStanem(id, w.wersja.cechy);
+    return cechy ? { ...r, cechy, wersja } : null;
   }).catch(() => null);
   p.then(r => { if (!r) PRACE.pelne.delete(k); });
   PRACE.pelne.set(k, p);
@@ -144,14 +165,24 @@ const PRACE_WERSJE = new Map();
 function pracaWersja(id, wersja) {
   const k = id + '/' + wersja;
   if (!PRACE_WERSJE.has(k)) {
-    const p = fetch(new URL('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).then(d => (d && d.wersja && d.wersja.cechy) || null).catch(() => null);
+    const p = fetch(new URL('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => (d && d.wersja && d.wersja.cechy ? pracaCechyZStanem(id, d.wersja.cechy) : null)).catch(() => null);
     p.then(c => { if (!c) PRACE_WERSJE.delete(k); }); PRACE_WERSJE.set(k, p); if (PRACE_WERSJE.size > 80) PRACE_WERSJE.delete(PRACE_WERSJE.keys().next().value);
   }
   return PRACE_WERSJE.get(k);
 }
 const pracaObrazOk = (o) => typeof o === 'string' && o.length <= 48000 && /^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(o);
+/* What stands where there is no picture (24 Dec 2026, Opus czatu). A list or a set of sliders has nothing to photograph, a game at its own address gives no picture,
+   and a drawing takes its time; an empty grey box with a small sign said „it did not load”, on 9 tiles of 22 for good. So the sign of the thing fills the box: the
+   rings of the project it comes from (a ring for each day of work), or the tool's own sign. A picture that comes later takes its place */
+const projektZAdresu = u => { const m = /^https:\/\/[\w-]+\.github\.io\/([\w.-]+)\//.exec(String(u || '')); return (m && Object.hasOwn(R, m[1]) && R[m[1]]) || null; };
+function obrazZnak(ikona, adres, duzy) {
+  const r = projektZAdresu(adres);
+  return r ? h('span', { class: 'pr-znak proj' }, sigil(r, duzy ? 300 : 96)) : h('span', { class: 'pr-znak' }, icon(ikona, duzy ? 92 : 30));
+}
 function pracaObraz(p, cls) {
-  const box = h('span', { class: 'pr-ob ' + (cls || ''), 'aria-hidden': 'true' }, icon('t_praca', 20));
+  const box = h('span', { class: 'pr-ob ' + (cls || ''), 'aria-hidden': 'true' }, obrazZnak('t_praca', (guestNow(p.gosc) || {}).url, cls === 'duza'));
   const daj = o => { if (pracaObrazOk(o)) fill(box, h('img', { src: o, alt: '', decoding: 'async' })); };
   pracaPelna(p.id, p.wersja).then(r => { if (!r || !r.cechy) return; if (pracaObrazOk(r.cechy.obraz)) daj(r.cechy.obraz); else if (r.cechy.stan) pracaNarysuj(p, r.cechy.stan).then(daj); });
   return box;
@@ -175,18 +206,19 @@ function pracaNarysuj(p, stan) {
   if (mam) return Promise.resolve(mam.o);
   if (maluje.has(k)) return maluje.get(k);
   if (document.hidden) return Promise.resolve(null);
-  const w = doMalarza(() => pracaNarysujRaz(p, stan)).then(o => { if (o) lsSet(KEY_PRACE_OBRAZY, JSON.stringify([{ k, o }, ...zapas().filter(x => x.k !== k)].slice(0, 32))); return o; });
+  // a tool that did not manage to load while two others were loading gets one more try, at the end of the queue
+  const w = doMalarza(() => pracaNarysujRaz(p, stan)).then(o => (o === undefined ? doMalarza(() => pracaNarysujRaz(p, stan)) : o)).then(o => { if (o) lsSet(KEY_PRACE_OBRAZY, JSON.stringify([{ k, o }, ...zapas().filter(x => x.k !== k)].slice(0, 32))); return o; });
   maluje.set(k, w);
   return w;
 }
-async function pracaNarysujRaz(p, stan) {
+async function pracaNarysujRaz(p, stan) { // a picture; null: the tool has none to give; undefined: it did not answer in time
   await readGuests();
   const g = guestNow(p.gosc);
-  if (!g) return null;
+  if (!g || !guestPath(g.url)) return null; // a game at its own address does not know the question, and a whole 3D scene would load for nothing
   const frame = liveFrame(g.url, g.tytul, goscSt(g)), kadr = h('div', { class: 'pr-malarz', 'aria-hidden': 'true', inert: '' }, frame);
   frame.tabIndex = -1;
   const mow = m => { try { frame.contentWindow?.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* gone */ } };
-  let odbior; const obraz = new Promise(res => { odbior = res; });
+  let odbior, koniec; const obraz = new Promise(res => { odbior = res; }), dosc = new Promise(res => { koniec = res; });
   const slucham = ev => {
     const d = ev.data;
     if (ev.source !== frame.contentWindow || !d || d.jaskinia !== 1) return;
@@ -198,10 +230,11 @@ async function pracaNarysujRaz(p, stan) {
   addEventListener('message', slucham);
   frame.addEventListener('load', () => {
     mow({ type: 'hi', v: 2, umowy: ['okno/2'], umie: ['remember'] }); mow({ ...guestLook(), ruch: 0 }); if (stan) mow({ type: 'restore', state: stan, at: null });
-    setTimeout(() => mow({ type: 'portret?' }), 1300);
+    setTimeout(() => mow({ type: 'portret?' }), 1300); setTimeout(() => koniec(undefined), 6000);
   });
   document.body.append(kadr); // out of sight, but on the screen: a browser stops drawing frames that are off it
-  try { return await malyObraz(await Promise.race([obraz, new Promise(r => setTimeout(() => r(null), 6000))])); }
+  setTimeout(() => koniec(undefined), 14000); // six seconds from the moment it has loaded, not from the moment it was asked to: with three at once on a slow computer the island never made it
+  try { const b = await Promise.race([obraz, dosc]); return b === undefined ? undefined : await malyObraz(b); }
   finally { removeEventListener('message', slucham); kadr.remove(); }
 }
 
@@ -241,7 +274,7 @@ function koniecOgladania(id, klawisz = false) {
     const b = RT.get(id)?.el.querySelector('.pr-oglad .btn.hot'); if (b) { b.focus(); b.classList.remove('blysk'); void b.offsetWidth; b.classList.add('blysk'); }
     return;
   }
-  const zmienil = !!(e && e.pracaZmieniona), f = L.floats.find(x => x.id === id);
+  const zmienil = !!(e && e.pracaZmieniona), f = L.floats.find(x => x.id === id); wszedlGlebiej();
   L.floats = L.floats.filter(x => x.id !== id); delete L.wins[id];
   const z = o.z && L.wins[o.z] ? o.z : null;
   L.lens = false; L.max = z && o.max ? z : null; L.focus = z;
@@ -308,15 +341,15 @@ function pracaOgladEl(e) {
   const box = h('span', { class: 'pr-oglad', hidden: true });
   return { el: box, rysuj: () => {
     const w = L.wins[e.id], o = w && w.st.oglad;
-    const zy = e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, zywo = !!(o && zy && zy.l && !zy.moge && miejsceJa !== true), k = zywo ? 'zywo' : 'wersja'; // a guest on a living scene watches it as it goes; to build he takes a copy of his own
+    const zy = e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, zywo = !!(o && zy && zy.l && !zy.moge && miejsceJa !== true), k = (zywo ? 'zywo' : 'wersja') + (goscZLinku() ? '-link' : ''); // a guest on a living scene watches it as it goes; to build he takes a copy of his own
     box.hidden = !o;
     if (!o || (box.childElementCount && box.dataset.k === k)) return;
     box.dataset.k = k;
-    if (zywo) { fill(box, h('button', { class: 'btn mini hot', type: 'button', title: t('Twoja kopia zostaje w tej przeglądarce, a ta wspólna, jak jest. Od tej chwili budujesz na swojej.'), onclick: () => zywaOsobno(e.id) }, t('Buduj na swojej kopii')), h('button', { class: 'btn mini ghost', type: 'button', onclick: () => koniecOgladania(e.id) }, t('Wróć'))); return; }
+    if (zywo) { fill(box, h('button', { class: 'btn mini hot', type: 'button', title: t('Twoja kopia zostaje w tej przeglądarce, a ta wspólna, jak jest. Od tej chwili budujesz na swojej.'), onclick: () => zywaOsobno(e.id) }, t('Buduj na swojej kopii')), h('button', { class: 'btn mini ghost', type: 'button', onclick: () => koniecOgladania(e.id) }, goscZLinku() ? t('Wejdź głębiej') : t('Wróć'))); return; }
     const zPracy = !!(o.z && L.wins[o.z] && pracaOkna(o.z)) || !!(o.z && LIVE.get(o.z)?.gosc); // he came from his own work, not from the shelves
     fill(box, h('button', { class: 'btn mini hot', type: 'button', title: zPracy ? t('Ta wersja stanie w miejscu Twojego okna. Twoja praca zostaje w domu pod swoją nazwą.') : t('Otwiera się do pracy; tamta wersja zostaje, jak jest'), onclick: () => dalejNaTej(e.id) }, t('Buduj dalej na tej')),
       zPracy ? h('button', { class: 'btn mini ghost', type: 'button', title: t('Obie na pół ekranu'), onclick: () => obokMojej(e.id) }, t('Obok mojej')) : null,
-      h('button', { class: 'btn mini ghost', type: 'button', onclick: () => koniecOgladania(e.id) }, zPracy ? t('Wróć do mojej') : t('Wróć')));
+      h('button', { class: 'btn mini ghost', type: 'button', onclick: () => koniecOgladania(e.id) }, zPracy ? t('Wróć do mojej') : goscZLinku() ? t('Wejdź głębiej') : t('Wróć')));
   } };
 }
 /* the newest version of his work known here: the layout names one, the list of the house may already know a later one. An agent's
@@ -448,7 +481,7 @@ async function malyObraz(b) {
 }
 function portretZOkna(e, d) { PRACE.portrety.get(e.id)?.(d.blob || null); }
 const KEY_PRACE_W_DRODZE = 'jaskinia:prace:w-drodze';
-const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 64 KB). Zostaje w tej przeglądarce.', binarne: 'To narzędzie trzyma pracę w postaci, której dom jeszcze nie przyjmuje (dane binarne zamiast zwykłego JSON-a). Zostaje w tej przeglądarce.', ksztalt: 'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.' };
+const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 1,5 MB). Zostaje w tej przeglądarce.', binarne: 'To narzędzie trzyma pracę w postaci, której dom jeszcze nie przyjmuje (dane binarne zamiast zwykłego JSON-a). Zostaje w tej przeglądarce.', ksztalt: 'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.' };
 /* one save of one window at a time; { ok, id, wersja } or { ok: false, powod } in words for him */
 function zostawPrace(e, opcje = {}) {
   if (PRACE.robi.has(e.id)) return PRACE.robi.get(e.id);
@@ -486,7 +519,18 @@ async function zostawRaz(e, { nazwa, jakoNowa } = {}) {
   const inne = moja ? [] : (await praceCzytaj(true), praceLista(e.gosc.id).filter(x => x.jego).map(x => x.nazwa));
   const n = nazwa || (moja ? byla.nazwa : pracaNazwa(byla ? { nazwa: byla.nazwa } : j.stan, e.gosc.nazwa, inne));
   const z = moja ? { z: byla.z, z_wersji: byla.z_wersji } : b ? { z: b.id, z_wersji: b.w } : {};
-  const cechy = { nazwa: n, gosc: e.gosc.id, stan: j.stan, ...(e.state && e.state.text ? { opis: e.state.text } : {}), ...(obraz ? { obraz } : {}), ...(z.z ? { z: z.z } : {}), ...(z.z && z.z_wersji ? { z_wersji: z.z_wersji } : {}) };
+  let stanPola = { stan: j.stan };
+  if (j.bajtow > PRACA_WPROST) {
+    const u8 = new TextEncoder().encode(JSON.stringify(j.stan));
+    const opB = 'jk-pb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    let rb;
+    try { rb = await fetch(new URL('/api/srodowisko/bajty?pula=stan&op=' + encodeURIComponent(opB), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, signal: AbortSignal.timeout(20000), body: u8 }); }
+    catch { return { ok: false, powod: t('nie ma połączenia z domem; to, co zbudowałeś, zostaje w tej przeglądarce') }; }
+    const db = (await rb.json().catch(() => null)) || {};
+    if (rb.status < 200 || rb.status > 299 || db.ok === false || typeof db.zapis !== 'string') return { ok: false, powod: t('Dom nie przyjął bajtów pracy: {0}', String(db.blad || rb.status).slice(0, 160)) };
+    stanPola = { stan_zapis: db.zapis, stan_rozmiar: u8.length };
+  }
+  const cechy = { nazwa: n, gosc: e.gosc.id, ...stanPola, ...(e.state && e.state.text ? { opis: e.state.text } : {}), ...(obraz ? { obraz } : {}), ...(z.z ? { z: z.z } : {}), ...(z.z && z.z_wersji ? { z_wersji: z.z_wersji } : {}) };
   // an answer lost on the way: the same save goes again, word for word, and the house knows it by its op instead of making a second work
   const wyslij = async (wiecej) => {
     const klucz = [wiecej.rzecz, wiecej.wersja, cechy.nazwa, slad].join('|');

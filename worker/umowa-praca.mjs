@@ -33,11 +33,11 @@ Piszesz, jak pokazać stan i jak go zmienić. Stan mieszka w Jaskini, Twoje narz
 Cały plik, gotowy do użycia (jk i style jk-* dokłada dom):
 ${PRZYKLAD}
 
-Co to okno umie od razu, bez Twojego kodu:
+Co to okno umie od razu:
   Ctrl+Z i Ctrl+Shift+Z krok po kroku, także po odświeżeniu; strzałki w nagłówku
   pamięć: zamknięte wraca takie, jakie było
-  „Pod ręką”: kontrolka każdej części stanu (suwak, barwa, tekst, przełącznik, wybór), wg wartości i opis
-  „Kroki”: historia, powrót do dowolnej chwili, wyjęcie jednego kroku ze środka
+  „Suwaki”: kontrolka każdej części stanu (suwak, barwa, tekst, przełącznik, wybór), wg wartości i opis
+  „Kroki”: historia, powrót do dowolnej chwili, wyjęcie kroku ze środka
   połączenia: część może iść za częścią tego samego rodzaju w innym narzędziu
   wygląd i motywy Jaskini; nowa wersja kodu wchodzi w otwarte okno, a praca zostaje
 
@@ -52,9 +52,9 @@ Zasady:
   - Gdy coś jest bieżące lub wybrane (barwa, pędzel, warstwa, rzecz z listy), trzymaj w stanie też samą wartość, np. kolor: "#rrggbb", nie tylko id: za id inne narzędzie nie pójdzie.
   - Rysuj z tego, co dostajesz w na, a w pętli animacji z p.stan (zawsze dzisiejszy). Własną kopię stanu omija cofnięcie i cudza zmiana.
   - Stan zmieniają tylko p.zmien (co robi człowiek) i p.samo (co dzieje się samo); s zmieniasz wprost, a p.stan jest do czytania.
-  - Stan to zwykły JSON: liczby, napisy, tak/nie, listy, obiekty. Barwy jako "#rrggbb". Rzeczy na listach dostają własne id (napis): inne okna trafią w nie także po przesunięciu.
+  - Stan to zwykły JSON. Barwy jako "#rrggbb". Rzeczy na listach dostają własne id (napis): inne okna trafią w nie także po przesunięciu.
   - Zegar, symulacja, dane z zewnątrz: p.samo(s => { … }). To nie krok. Gdy scenę widzi kilka okien, liczy jedno, a w pozostałych p.samo oddaje false.
-  - Funkcja w p.zmien i p.samo zmienia tylko s, nie jest async i może pobiec drugi raz: policz przedtem, w środku wpisz wynik.
+  - Funkcja w p.zmien i p.samo zmienia tylko s, nie jest async i może pobiec dwa razy: policz przedtem, wpisz wynik.
   - Gest (od naciśnięcia do puszczenia, z tym, co z niego wynikło, np. rozpędem) to jeden krok, choćby p.zmien poszło sto razy. Możesz go nazwać: p.zmien("Postawiona latarnia", s => { … }).
   - Cofania, zapisu i panelu ustawień nie pisz: już są.
   - opis (niekonieczny): klucz to ścieżka z kropkami, bez numerów z list ("lampy.moc" opisuje moc każdej lampy), a pola to nazwa (także grupy), od, do, krok, jedn, poza (true: wolno więcej, niż sięga suwak), domyslna (prawy klik przywraca), ukryj, wybor: [["noc", "Noc"]], polecenie (true: np. cel postaci z listy; kolejne to 1 krok).
@@ -64,7 +64,8 @@ Więcej:
   p.na((stan, info) => …)      info: {start} | {moja: true, samo?} | {moja: false, kto, krok, cofa} | {calosc}
   p.zmien("nazwa", nowyStan)   zamiast funkcji cały nowy stan
   await p.cofnij(), await p.ponow(), await p.kroki()
-  p.patrz({ kat: 30 }), p.widok   kamera i zaznaczenie: należą do okna, nie do sceny; wracają po odświeżeniu (początek: jk.praca({ widok: { kat: 0 } }))
+  p.patrz({ kat: 30 }), p.widok   kamera i zaznaczenie: należą do okna, nie do sceny, i wracają (początek: widok: { kat: 0 })
+  p.drugieOkno({ kat: 90 }, "Z boku")   po kliknięciu: obok staje drugie okno na tę samą scenę, z tym widokiem
   p.tu({ x, y })                  gdzie teraz jestem (kursor, postać): bez kroku i zapisu; p.naObecnych(l => …) daje innych: {o, kto, imie, x: <to, co dali>}
   p.patrze                        true, gdy ten człowiek tylko patrzy: jego zmiany zostają u niego
   p.teraz(), p.odKiedy("lampy/:l3")   wspólna chwila (ms) i od kiedy część jest taka: świat liczony z nich jest u każdego ten sam i żyje bez widzów
@@ -72,7 +73,7 @@ Więcej:
   jk.pytaj("toast", {tekst})   komunikat; jk.pytaj("menu", {x, y, pozycje: [{id, label}]}) → {wybrane}; jk.pytaj("ask", {x, y, tytul, tekst, tak, nie}) → {tak}
   jk.pytaj("narzedzia", {pozycje: [{id, label, checked}]})   guziki w nagłówku okna; klik przychodzi jako jk.na("narzedzie", d => d.id)
   jk.na("kontekst", k => …)    rozmiar, język, telefon, zaznaczony projekt
-Sieci, localStorage i plików z adresów nie ma: wszystko w jednym pliku.
+Sieci i localStorage nie ma. Biblioteki 3D i fizykę podaje dom.
 
 Jak je położyć: dwa żądania z kluczem (/co-tu-jest, punkt 5d). Najpierw kod, potem rzecz:
   {"op": "<własny>", "co": "poloz", "rodzaj": "gosc/1", "cechy": {"nazwa": "Latarnia", "opis": "Jedno zdanie, co to robi", "kod": "<zapis>", "umowa": "okno/3",

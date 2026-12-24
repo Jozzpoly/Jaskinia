@@ -21,6 +21,7 @@
 
 import { WSTAWKA_PANELI, maPanele } from './klocki-panele.mjs';
 import { WSTAWKA_PRACY, maPrace } from './klocki-praca.mjs';
+import { mapaBibliotek } from './biblioteki.mjs';
 
 export const WERSJA_KLOCKOW = 'klocki/1';
 
@@ -153,10 +154,10 @@ export const maJk = (html) => /<body(?:\s[^>]*)?\sclass\s*=\s*(["'])(?:[^"']*\s)
 // działały z kursorem w oknie; zaznaczony tekst (poza polem do pisania) idzie jako „zaznaczenie” z prostokątem, żeby guzik
 // „Powiedz agentom” i Ctrl+. widziały fragment w oknie tak jak na stronie (Opus czatu, 17 XII). Idzie tylko do kodu, który
 // mówi jk.pytaj / jk.mow / jk.na; reszta narzędzi nie dostaje ani bajtu więcej.
-const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,cz={},sl={},ost={};'
+const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,znak=Math.random().toString(36).slice(2,7)+"-",cz={},sl={},ost={};' // znak: odpowiedź spóźniona o jedną wersję narzędzia nie trafi w pytanie nowej
   + 'function mow(t,d){var m={jaskinia:1,type:t};if(d)for(var k in d)if(k!=="jaskinia"&&k!=="type")m[k]=d[k];parent.postMessage(m,"*");}'
-  + 'function pytaj(t,d,ms){return new Promise(function(ok,zle){var id="jk"+(++n);cz[id]=[ok,zle];var m={};if(d)for(var k in d)m[k]=d[k];m.id=id;mow(t,m);'
-  + 'if(ms||!(t==="menu"||t==="ask"||t==="notatka"))setTimeout(function(){if(cz[id]){delete cz[id];zle(new Error("skorupa nie odpowiedziała na "+t));}},ms||20000);});}'
+  + 'function pytaj(t,d,ms){return new Promise(function(ok,zle){var id="jk"+znak+(++n);cz[id]=[ok,zle];var m={};if(d)for(var k in d)m[k]=d[k];m.id=id;mow(t,m);'
+  + 'if(ms||!(t==="menu"||t==="ask"||t==="notatka"||t==="wgraj"))setTimeout(function(){if(cz[id]){delete cz[id];zle(new Error("skorupa nie odpowiedziała na "+t));}},ms||20000);});}'
   + 'function na(t,f){(sl[t]=sl[t]||[]).push(f);if(ost[t])try{f(ost[t])}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}}'
   + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1)return;'
   + 'if(d.type==="result"&&cz[d.id]){var c=cz[d.id];delete cz[d.id];if(d.ok)c[0](d.data);else c[1](new Error(d.error||"odmowa"));return;}'
@@ -179,15 +180,18 @@ const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,cz
   + 'document.addEventListener("selectionchange",zazn);addEventListener("scroll",function(){if(zo)zazn();},true);'
   // Ctrl+. zaraz po zaznaczeniu: zaznaczenie idzie od razu, przed słowem flag z klocków (ono idzie po chwili, w setTimeout)
   + 'addEventListener("keydown",function(e){if(e.key==="."&&(e.ctrlKey||e.metaKey)&&!e.repeat)zteraz();},true);'
-  + 'window.jk={pytaj:pytaj,mow:mow,na:na,get kontekst(){return ost.kontekst||null}};})();';
+  // plik z domu (plik/1: model, obraz, dźwięk): okno nie ma sieci, więc bajty podaje mu Jaskinia, a czyta je jego oczami
+  + 'window.jk={pytaj:pytaj,mow:mow,na:na,plik:function(id){return pytaj("read",{what:"plik",rzecz:String(id)},60000).then(function(d){return new Blob([d.bajty],{type:d.typ})})},'
+  // plik upuszczony na okno zostaje w domu, gdy człowiek się zgodzi (pyta go sama Jaskinia); wraca jego identyfikator, a za duży plik jako null
+  + 'wgraj:function(l,g){return Promise.all((l&&l.length!==undefined?Array.from(l):[l]).map(function(f){return f.arrayBuffer().then(function(b){return{nazwa:f.name||"",bajty:b}})})).then(function(p){return pytaj("wgraj",{pliki:p,x:g&&g.x,y:g&&g.y})})},get kontekst(){return ost.kontekst||null}};})();';
 export const WSTAWKA_OKNA = `<script id="jaskinia-okno">${SKRYPT_OKNA}</script>`;
-export const maOkno = (html) => /\bjk\.(pytaj|mow|na|praca)\(/.test(html);
+export const maOkno = (html) => /\bjk\.(pytaj|mow|na|praca|plik|wgraj)\(/.test(html);
 
 // Wstawka idzie zaraz po <head> (z atrybutami albo bez), a gdy go nie ma: zaraz po <!doctype …> (nic przed doctype, żeby
 // strona nie przeszła w tryb dziwactw), a w samym fragmencie HTML na sam początek. Kod, który już ją niesie, zostaje bez zmian.
 export function zKlockami(html) {
   if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
-  const wstawka = WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(html) ? WSTAWKA_PANELI : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maOkno(html) ? WSTAWKA_OKNA : '') + (maPrace(html) ? WSTAWKA_PRACY : '');
+  const wstawka = mapaBibliotek(html) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(html) ? WSTAWKA_PANELI : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maOkno(html) ? WSTAWKA_OKNA : '') + (maPrace(html) ? WSTAWKA_PRACY : '');
   const head = /<head(?:\s[^>]*)?>/i.exec(html);
   if (head) {
     const i = head.index + head[0].length;

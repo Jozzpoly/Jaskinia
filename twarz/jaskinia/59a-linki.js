@@ -52,7 +52,7 @@ function adresProjektu(r) { const id = repoRzeczy()[r.name]; return id ? { id, n
 function adresWatku(k) {
   if (!k || k.startsWith('nowy:')) return null;
   if (k.startsWith('w:')) { const s = RZ.slowa.get(k.slice(2)); return { id: k.slice(2), nazwa: s ? s.cechy.watek || s.cechy.tresc : '' }; }
-  if (GOSC_ID.test(k)) { const n = rzNazwa(k); return { id: k, nazwa: k === rzWszyscyId() ? 'Jaskinia' : n ? n.nazwa : '', miejsce: ['rozmowa'] }; }
+  if (GOSC_ID.test(k)) { const n = rzNazwa(k); return RZ.kanaly && RZ.kanaly.has(k) ? { id: k, nazwa: n ? n.nazwa : '' } : { id: k, nazwa: k === rzWszyscyId() ? 'Jaskinia' : n ? n.nazwa : '', miejsce: ['rozmowa'] }; }
   const w = rzWatki().find(x => x.k === k); // a talk about several things has no thing of its own: its newest word stands for it
   return w && w.ost ? { id: w.ost.id, nazwa: w.ost.cechy.tresc } : null;
 }
@@ -158,6 +158,16 @@ const RZECZ_OTWIERA = {
     const id = openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 });
     rzPokazSlowo(r.id); await rzCzytaj(true);
     return RZ.slowa.has(r.id) ? (rzRysuj(), id) : null; // put away, or older than the talk holds
+  },
+  async kanal(r) {
+    if (r.odlozone) return null;
+    if (!RZ.kanaly.has(r.id) && r.cechy) {
+      RZ.kanaly.set(r.id, { id: r.id, wersja: r.wersja, nazwa: r.cechy.nazwa || r.tytul || r.id.slice(0, 8), kategoria: r.cechy.kategoria || '', opis: r.cechy.opis || '', kolejnosc: r.cechy.kolejnosc, stare_nazwy: r.cechy.stare_nazwy || [], przypiete: Array.isArray(r.cechy.przypiete) ? r.cechy.przypiete : [], ile_slow: 0 });
+    }
+    const id = otworzRozmowePrzy(r);
+    await Promise.all([rzCzytajKanaly(true), rzCzytajKanal(r.id)]);
+    rzRysuj();
+    return id;
   },
   repo(r) { const n = repoPoId(r.id); if (!n) return null; select(n, 'win'); const id = openWinOfType('karta', { free: true, w: 0.5, h: 0.8 }); return id; },
   async gosc(r) {

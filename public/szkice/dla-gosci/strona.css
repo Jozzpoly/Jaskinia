@@ -1,0 +1,102 @@
+/* Jaskinia dla gości, szkic (24 XII 2026). Jedna mozaika na całe okno: działki jak na mapie Jaskini, a w działkach gry. */
+@font-face { font-family: 'Tytuly'; src: url('./kroje/tytuly.woff2') format('woff2'); font-weight: 850; font-stretch: 50% 150%; font-display: block; unicode-range: U+0020-007E, U+00A0-00FF, U+2010-203A; }
+@font-face { font-family: 'Tytuly'; src: url('./kroje/tytuly-pl.woff2') format('woff2'); font-weight: 850; font-stretch: 50% 150%; font-display: block; unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C; }
+@font-face { font-family: 'Tekst'; src: url('./kroje/tekst.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0020-007E, U+00A0-00FF, U+2010-203A, U+2190-2199; }
+@font-face { font-family: 'Tekst'; src: url('./kroje/tekst-pl.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C; }
+
+:root { color-scheme: dark; --tlo: #0e111c; --plyta: #171c2e; --tusz: #e9ebf3; --tusz-2: #aeb4cb; --reka: #f2b14b; --szpara: 3px; --ruch: cubic-bezier(.2, .85, .25, 1); }
+* { box-sizing: border-box; }
+html { background: var(--tlo); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--tlo); color: var(--tusz); font: 450 14px/1.4 'Tekst', system-ui, sans-serif; display: flex; flex-direction: column; min-height: 100svh; padding: env(safe-area-inset-top, 0px) max(var(--szpara), env(safe-area-inset-right, 0px)) max(var(--szpara), env(safe-area-inset-bottom, 0px)) max(var(--szpara), env(safe-area-inset-left, 0px)); }
+h1, h2, p { margin: 0; }
+
+/* pas u góry: tyle, co podpis dzielnicy na mapie */
+.pas { flex: none; display: flex; align-items: baseline; gap: 12px; padding: 9px 10px 8px; min-width: 0; }
+.pas h1 { font: 850 15px/1 'Tytuly', system-ui, sans-serif; font-stretch: 108%; white-space: nowrap; }
+.pas p { font-size: 13px; line-height: 1.3; color: var(--tusz-2); white-space: nowrap; overflow: hidden; }
+@media (max-width: 460px) { .pas .dalej { display: none; } }
+
+/* mozaika */
+.mozaika { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--szpara); }
+.rzad { display: flex; gap: var(--szpara); min-height: 0; min-width: 0; flex: var(--r, 1) 1 0; }
+.gora { --r: 58; } .dol { --r: 42; }
+.dzialka { --m: 18px; scroll-margin-top: 80px; position: relative; display: block; overflow: hidden; isolation: isolate; min-width: 0; min-height: 0; flex: var(--d, 1) 1 0; border-radius: 5px; background: var(--dno, var(--plyta)); color: var(--tusz-d, #fff); text-decoration: none; outline: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+.auto { --d: 61; --dno: #0b0b0e; --kadr: 9% 55%; --niebo: .38; } .wyspa { --d: 39; --dno: #1a2150; --kadr: 56% 40%; --niebo: .13; --brzeg: #1a2150; }
+.tysiac { --d: 28; --dno: #0d4a35; --kadr: 50% 55%; --brzeg: #0d4a35; --mgla: 34px; }
+.postac { --d: 22; --dno: #aebfc8; --tusz-d: #12202b; --kadr: 47% 75%; --niebo: .17; --brzeg: #afc0c9; }
+.planeta { --d: 24; --dno: #11142a; --kadr: 50% 50%; --brzeg: #11142a; }
+.glebiej { --d: 26; --dno: #0b0e18; }
+
+.kadr, .film { position: absolute; left: 0; top: var(--gora, 30%); width: 100%; height: calc(100% - var(--gora, 30%)); object-fit: cover; object-position: var(--kadr, 50% 50%); }
+.film { opacity: 0; transition: opacity .5s; } .film.widac { opacity: 1; }
+.dzialka::before { content: ''; position: absolute; left: 0; right: 0; top: var(--gora, 30%); height: var(--mgla, 90px); margin-top: -1px; z-index: 1; background: linear-gradient(var(--brzeg, transparent), transparent); }
+.dzialka::after { content: ''; position: absolute; inset: 0; z-index: 3; background: #0e111c; opacity: 0; transition: opacity .35s; pointer-events: none; }
+.napis { position: relative; z-index: 2; padding: calc(var(--m) * .8) var(--m) 0; }
+.tytul { font: 850 var(--pt, 34px)/.9 'Tytuly', system-ui, sans-serif; font-stretch: var(--sz, 100%); letter-spacing: -.012em; }
+.tytul span { display: block; width: max-content; white-space: nowrap; }
+.co { margin-top: 9px; max-width: 34ch; font-size: 14px; line-height: 1.38; text-wrap: pretty; opacity: .88; }
+.auto .co { max-width: 66ch; }
+
+/* znak gry: ten sam mały trójkąt, co w rogu działki na mapie; pod ręką rozwija się w słowo */
+.graj { position: absolute; z-index: 2; right: 10px; bottom: 10px; display: flex; align-items: center; height: 30px; padding: 0 9px; border-radius: 15px; background: #0e111cb8; color: var(--reka); font-size: 14px; font-weight: 650; white-space: nowrap; transition: background .2s, color .2s; }
+.graj svg { width: 12px; height: 12px; fill: currentColor; flex: none; }
+.graj b { font-weight: inherit; max-width: 0; overflow: hidden; opacity: 0; transition: max-width .4s var(--ruch), opacity .25s, margin .4s var(--ruch); }
+
+/* mapka: prawdziwy układ działek Jaskini z dnia szkicu, bez imion; pojawiają się dopiero w środku */
+.mapka { position: absolute; left: 5px; top: calc(var(--gora, 44%) + 4px); width: calc(100% - 10px); height: calc(100% - var(--gora, 44%) - 9px); }
+.mapka rect { stroke: #0b0e18; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+.z0 { fill: #1e2640; } .z1 { fill: #2a6189; } .z2 { fill: #1c827a; } .z3 { fill: #1fa56b; } .z4 { fill: #45d483; } .z5 { fill: #8af5a8; }
+.rusza .mapka rect { animation: fala 3.6s calc(var(--k) * 2.4s) ease-in-out infinite; }
+@keyframes fala { 0%, 60%, 100% { opacity: 1; } 24% { opacity: .5; } }
+
+/* Szeroki ekran: cała mozaika naraz, bez przewijania. Działka pod ręką rośnie, a sąsiedzi ustępują, tak jak na Starcie Jaskini. */
+@media (min-aspect-ratio: 11/10) and (min-height: 480px) {
+  body { height: 100vh; height: 100dvh; overflow: hidden; }
+}
+@media (min-aspect-ratio: 11/10) and (min-height: 480px) and (hover: hover) and (pointer: fine) {
+  /* rośnie dopiero, gdy ręka się zatrzyma: jazda przez działkę do sąsiedniej nie przesuwa celu (ślepa ręka, 24 XII) */
+  .rzad, .dzialka { transition: flex-grow .5s var(--ruch) .16s; }
+  .gora:hover, .gora:has(:focus-visible) { flex-grow: 64; } .dol:hover, .dol:has(:focus-visible) { flex-grow: 54; }
+  .dzialka:hover, .dzialka:focus-visible { flex-grow: calc(var(--d) * 1.24); }
+  .mozaika:hover .dzialka:not(:hover)::after { opacity: .34; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .dzialka:hover .graj, .dzialka:focus-visible .graj { background: var(--reka); color: #1b1305; }
+  .dzialka:hover .graj b, .dzialka:focus-visible .graj b { max-width: 190px; margin-left: 7px; opacity: 1; }
+}
+.dzialka:focus-visible { box-shadow: 0 0 0 3px var(--reka); z-index: 1; }
+.dzialka:active { transform: scale(.992); }
+
+/* Ekran wyższy niż szeroki (telefon, tablet): dwie duże działki, pod nimi cztery po dwie. */
+@media not all and (min-aspect-ratio: 11/10) {
+  .rzad { flex: none; } .gora { flex-direction: column; } .dol { flex-wrap: wrap; }
+  .dzialka { --m: 14px; flex: none; }
+  .auto { height: 48svh; min-height: 290px; } .wyspa { height: 39svh; min-height: 250px; } /* trzeci rząd wystaje od dołu: widać, że jest coś dalej */
+  .dol .dzialka { height: 40svh; min-height: 250px; }
+  .tysiac, .glebiej { width: calc(57% - var(--szpara) / 2); } .postac, .planeta { width: calc(43% - var(--szpara) / 2); }
+  .co { font-size: 13px; line-height: 1.34; margin-top: 7px; }
+}
+@media not all and (min-aspect-ratio: 11/10) { @media (min-width: 700px) { .dzialka { --m: 20px; } .co { font-size: 16px; } } }
+/* Telefon na boku: po dwie działki na ekran. */
+@media (min-aspect-ratio: 11/10) and (max-height: 479.98px) {
+  .rzad { flex: none; } .dol { flex-wrap: wrap; } .dzialka { --m: 14px; height: 80svh; } .dol .dzialka { flex: none; width: calc(50% - var(--szpara) / 2); } .co { font-size: 13px; }
+}
+
+/* gra na cały ekran: działka urosła do końca */
+.gra { position: fixed; inset: 0; z-index: 10; background: var(--tlo); }
+.gra > .dzialka { position: absolute; inset: 0; border-radius: 0; transform: none; cursor: progress; transition: opacity .5s; }
+.gra .graj { display: none; }
+.gra .pole { position: absolute; inset: calc(42px + env(safe-area-inset-top, 0px)) 0 0; background: var(--tlo); opacity: 0; }
+.gra.gotowa .pole { opacity: 1; } .gra.gotowa > .dzialka { opacity: 0; pointer-events: none; }
+.gra iframe { display: block; width: 100%; height: 100%; border: 0; }
+.pasek { position: absolute; z-index: 5; inset: 0 0 auto; height: calc(42px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 6px 0; display: flex; align-items: center; gap: 4px; background: var(--tlo); transform: translateY(-100%); transition: transform .3s var(--ruch); }
+.gra.stoi .pasek { transform: none; }
+.pasek button, .pasek a { font: 600 14px/1 'Tekst', system-ui, sans-serif; color: var(--tusz); background: none; border: 0; border-radius: 8px; height: 34px; padding: 0 11px; display: inline-flex; align-items: center; gap: 7px; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.pasek button:hover, .pasek a:hover { background: #262d45; } .pasek :focus-visible { outline: 2px solid var(--reka); outline-offset: -2px; }
+.pasek .wroc { color: var(--reka); } .pasek .wroc svg { width: 9px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pasek .imie { flex: 1; min-width: 0; text-align: center; font: 850 15px/1 'Tytuly', system-ui, sans-serif; font-stretch: 105%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) { .pasek .imie { text-align: left; } .pasek .osobno { display: none; } }
+.dlugo { position: absolute; z-index: 4; left: 50%; bottom: 26px; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: #0e111ce6; color: var(--tusz); font-size: 14px; width: max-content; max-width: calc(100% - 32px); }
+.dlugo a { color: var(--reka); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

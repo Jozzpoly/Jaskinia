@@ -117,6 +117,63 @@ function oknoPowitaj(e, frame) {
     talk({ type: 'restore', state: s });
   });
 }
+/* a file of the house for the tool that asked (jk.plik): the bytes never change, so a window opened again asks for nothing. Four at a time: a game with
+   twenty models does not hold up the rest of the page */
+const OKNO_PLIKI = new Map(); let oknoPlikiLeci = 0, oknoPlikiWaga = 0; const oknoPlikiCzeka = [];
+function oknoPlikPamietaj(k, p) { // 60 MB at most, the oldest go first: a long evening with an agent who keeps bringing models only grew
+  OKNO_PLIKI.set(k, p); p.then(x => { p.waga = (x && x.bajty && x.bajty.byteLength) || 0; oknoPlikiWaga += p.waga; for (const [q, r] of OKNO_PLIKI) { if (oknoPlikiWaga <= 60e6) break; if (r !== p && r.waga) { OKNO_PLIKI.delete(q); oknoPlikiWaga -= r.waga; } } }, () => { if (OKNO_PLIKI.get(k) === p) OKNO_PLIKI.delete(k); });
+  return p;
+}
+async function oknoPlik(e, d) {
+  const id = typeof d.rzecz === 'string' && /^[0-9a-z]{26}$/.test(d.rzecz) ? d.rzecz : null, k = (e.gosc && e.gosc.id) + ':' + id; let o;
+  try {
+    if (!id) throw new Error(t('podaj identyfikator pliku z domu (plik/1, 26 znaków)'));
+    const p = OKNO_PLIKI.get(k) || oknoPlikPamietaj(k, oknoPlikWez(e, id));
+    o = { type: 'result', id: d.id, ok: true, data: await p };
+  } catch (err) { o = { type: 'result', id: d.id, ok: false, error: String(err && err.message || err) }; }
+  liveTalk(e, o);
+}
+async function oknoPlikWez(e, id) {
+  if (oknoPlikiLeci >= 4) await new Promise(ok => oknoPlikiCzeka.push(ok));
+  oknoPlikiLeci++; try { return await readForGuestNow({ gosc: e.gosc, url: e.url }, '/api/srodowisko/bajty?rzecz=' + id); } finally { oknoPlikiLeci--; const n = oknoPlikiCzeka.shift(); if (n) n(); }
+}
+/* What he drops on a tool's window may stay in the house: the phone, a friend and an agent see it too, and the scene keeps only its name (jk.wgraj). Jaskinia
+   asks him itself, each time, and says who will see it: the file lies where the work lies, and with no work in the house it lies in the open. A house that does
+   not say where the work lies keeps the file here: it must not end up in front of more people than the work. A guest of this page leaves nothing */
+const OKNO_WGRYWA = 1500000, oknoRozmiar = n => (n < 1e6 ? Math.max(1, Math.round(n / 1000)) + ' KB' : (n / 1e6).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { maximumFractionDigits: 1 }) + ' MB');
+const oknoTypPliku = u8 => { const h16 = [...u8.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join(''), z = [['image/png', '89504e47'], ['image/jpeg', 'ffd8ff'], ['image/gif', '47494638'], ['audio/ogg', '4f676753'], ['audio/mpeg', '494433'], ['audio/mpeg', 'fffb']].find(x => h16.startsWith(x[1])); return z ? z[0] : h16.startsWith('52494646') ? ({ '57454250': 'image/webp', '57415645': 'audio/wav' }[h16.slice(16)] || 'application/octet-stream') : 'application/octet-stream'; };
+async function plikDoDomu(u8, nazwa, gdzie = { obszar: null }, op = uid('plik-dom-').replace(/[^A-Za-z0-9_-]/g, '')) { // one file of his into the house; gives its id. Only after his yes: whoever may see the house may take it
+  const wyslij = async (sciezka, co) => { const r = await fetch(new URL(sciezka, location.href).href, { method: 'POST', cache: 'no-store', ...co, signal: AbortSignal.timeout(60000) }), x = await r.json().catch(() => null); if (!r.ok || !x || x.ok === false) throw new Error((x && (x.blad || x.error)) || r.status); return x; };
+  const z = await wyslij('/api/srodowisko/bajty?op=' + op + '-b', { headers: { 'content-type': 'application/octet-stream' }, body: u8 });
+  return (await wyslij('/api/srodowisko/ruch', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'plik/1', ...gdzie, cechy: { nazwa, tresc: z.zapis, typ: oknoTypPliku(u8), rozmiar: u8.length } }) })).rzecz;
+}
+async function oknoWgraj(e, d) {
+  const ramka = e.frame, odp = (ok, x) => { if (e.frame === ramka) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x } : { type: 'result', id: d.id, ok: false, error: String(x) }); }; // a newer version that came in meanwhile asked for nothing
+  const l = arr(d.pliki).slice(0, 12).map(p => (p && p.bajty instanceof ArrayBuffer && p.bajty.byteLength > 0 && p.bajty.byteLength <= OKNO_WGRYWA ? { nazwa: lstr(p.nazwa, 80) || t('plik'), u8: new Uint8Array(p.bajty) } : null)), ok = l.filter(Boolean);
+  if (!ok.length) { odp(false, t('nie ma czego zostawić: jeden plik ma najwyżej 1,5 MB')); return; }
+  if (miejsceJa !== true) { odp(false, t('pliki w domu zostawia właściciel')); return; }
+  if (e.wgrywa) { odp(false, t('czekam na odpowiedź o poprzednim pliku')); return; }
+  const nie = (e.wgrywaNie || []).filter(x => Date.now() - x < 60e3); if (nie.length >= 3) { odp(false, t('to okno pytało już trzy razy w minucie i trzy razy usłyszało „nie”')); return; } e.wgrywa = true; // a tool that keeps asking does not wear him out
+  const nazwy = ok.length === 1 ? '„' + ok[0].nazwa + '” (' + oknoRozmiar(ok[0].u8.length) + ')' : tn(ok.length, 'plik', 'pliki', 'plików') + ' (' + oknoRozmiar(ok.reduce((a, p) => a + p.u8.length, 0)) + ')';
+  try {
+    const p = ZYWE.get(e.zywa), praca = p && p.dom ? p.dom.id : null, gdzie = !praca ? {} : await fetch(new URL('/api/srodowisko/rzecz?id=' + praca, location.href).href, { cache: 'no-store', signal: AbortSignal.timeout(12000) }).then(r => (r.ok ? r.json() : null)).then(x => (x && x.rzecz ? { obszar: x.rzecz.obszar ?? null } : null)).catch(() => null);
+    if (!gdzie) { const powod = t('dom nie powiedział teraz, gdzie leży ta praca; upuść plik za chwilę jeszcze raz'); jtoast(t('Plik zostaje tylko tutaj: {0}.', powod), null, 9000); odp(false, powod); return; }
+    const tak = await new Promise(wynik => { askPop(oknoKotwica(oknoPunkt(e, d.x, d.y)), { title: typeOf(L.wins[e.id]).name, text: t(praca ? 'Zostawić {0} w domu? Zobaczy to każdy, kto widzi tę pracę, także na telefonie, i agenci.' : 'Zostawić {0} w domu? Zobaczy to każdy, kto wejdzie do Jaskini, także na telefonie, i agenci.', nazwy), ok: t('Zostaw w domu'), okClass: '', cancel: t('Nie'), zwloka: 700 }, () => wynik(true)); oknoPoZamknieciu(() => setTimeout(() => wynik(false), 0)); });
+    e.wgrywaNie = tak ? [] : [...nie, Date.now()]; if (!tak) { odp(false, t('zostaje tylko tutaj')); return; }
+    if (e.frame !== ramka) { jtoast(t('To okno dostało właśnie nową wersję. Upuść plik jeszcze raz.'), null, 8000); return; } // nobody is left to take the names of these files
+    const id = l.map(() => null); let ile = 0, powod = null;
+    for (const [i, q] of l.entries()) {
+      if (!q) continue;
+      try {
+        const rz = await plikDoDomu(q.u8, q.nazwa, gdzie);
+        oknoPlikPamietaj((e.gosc && e.gosc.id) + ':' + rz, Promise.resolve({ typ: oknoTypPliku(q.u8), bajty: q.u8.buffer })); id[i] = rz; ile++;
+      } catch (err) { powod = String(err && err.message || err).slice(0, 160); break; } // what came in stays, and the tool hears which ones
+    }
+    if (ile) logEv(t('w domu został plik z okna {0}: {1}', typeOf(L.wins[e.id]).name, nazwy));
+    if (powod) jtoast(ile ? t('W domu zostało {0} z {1} plików: {2}', ile, ok.length, powod) : t('dom nie przyjął pliku: {0}', powod), null, 9000);
+    if (ile) odp(true, id); else odp(false, t('dom nie przyjął pliku: {0}', powod));
+  } catch (err) { odp(false, String(err && err.message || err).slice(0, 160)); } finally { e.wgrywa = false; focusGame(e.id); }
+}
 function oknoPas(e, tekst, guziki) {
   const p = e.okno.pas;
   if (!tekst) { p.hidden = true; p.replaceChildren(); return; }
@@ -143,6 +200,11 @@ function oknoWiadomosc(e, d) {
     if (d.type === 'klawisz') { oknoKlawisz(e, d); return true; }
     if (d.type === 'dymek') { oknoDymek(e, d.tekst ? d : null); return true; }
     if (d.type === 'select') { if (typeof d.projekt !== 'string' || !Object.hasOwn(R, d.projekt)) { odp(false, t('nie ma projektu {0}', String(d.projekt).slice(0, 60))); return true; } select(d.projekt, 'win'); odp(true, { projekt: d.projekt }); return true; }
+    if (d.type === 'open' && d.rzecz !== undefined) { // a thing of the house beside the window that asks: the map this car stands on, in the editor it is built in
+      if (typeof d.rzecz !== 'string' || !GOSC_ID.test(d.rzecz) || !zywaWolnoOtworzyc(e)) { odp(false, t('rzecz z domu otwiera tylko kliknięcie w tym oknie')); return true; }
+      // a work in its own tool and nothing else: a talk, a project or an older version of a game is not for a tool to put before him
+      rzGet('/api/srodowisko/rzecz?id=' + d.rzecz).then(x => (x.d && x.d.rzecz && linkRodzaj(x.d.rzecz) === 'siedlisko' ? rzeczZAdresu(d.rzecz) : null)).then(id => { if (!id) { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); odp(true, { okno: id }); }, err => odp(false, err && err.message || err)); return true;
+    }
     if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } openWinOfType(d.typ); odp(true, null); return true; }
     if (d.type === 'cofnij') { const s0 = H().undo[H().undo.length - 1]; if (!rekaWOknie(e) || !s0 || s0.okno !== e.id) { odp(false, t('okno cofa tylko własny ostatni krok, zaraz po kliknięciu w nim; resztę cofa właściciel (Ctrl+Z)')); return true; } undo(); odp(true, null); return true; }
     if (d.type === 'menu') { oknoMenuZOkna(e, d, odp); return true; }
@@ -201,7 +263,7 @@ function oknoPoZamknieciu(fn) {
   mo.observe(document.body, { childList: true });
 }
 function oknoMenuZOkna(e, d, odp) {
-  const poz = Array.isArray(d.pozycje) ? d.pozycje.slice(0, 40) : [];
+  const poz = Array.isArray(d.pozycje) ? d.pozycje.slice(0, 40) : [], zReki = rekaWOknie(e); // a menu he opened by a click here: what he chooses in it he did in this window. One the tool opened by itself gives it no hand
   let wybrane = null;
   const items = poz.map(p => {
     if (!p || typeof p !== 'object') return null;
@@ -209,7 +271,7 @@ function oknoMenuZOkna(e, d, odp) {
     if (p.head) return { head: lstr(p.head, 60) };
     const id = typeof p.id === 'string' ? p.id.slice(0, 80) : null;
     return { label: lstr(p.label, 80) || '…', desc: lstr(p.desc, 100) || null, icon: typeof p.icon === 'string' && Object.hasOwn(ICONS, p.icon) ? p.icon : null,
-      checked: typeof p.checked === 'boolean' ? p.checked : null, disabled: !!p.disabled, danger: !!p.grozne, act: () => { wybrane = id; } };
+      checked: typeof p.checked === 'boolean' ? p.checked : null, disabled: !!p.disabled, danger: !!p.grozne, act: () => { wybrane = id; if (zReki) { e.rekaT = Date.now(); e.rekaGdzieIndziej = false; } } };
   }).filter(Boolean);
   if (!items.length) { odp(false, t('menu bez pozycji')); return; }
   openMenu(null, items, oknoPunkt(e, d.x, d.y));
@@ -238,8 +300,9 @@ document.addEventListener('pointerdown', () => { ramkaReki = null; }, true);
 const oknoMaKlawisze = e => (ramkaReki && LIVE.has(ramkaReki) ? ramkaReki === e.id && document.activeElement?.tagName === 'IFRAME' : document.activeElement === e.frame);
 function oknoKlawisz(e, d) {
   if (typeof d.key !== 'string' || d.key.length > 20) return;
-  // every key a hand presses wakes the page, only Escape does not: a key nobody pressed goes nowhere. A game at its own address sends only Ctrl+Z and Ctrl+Y (52-przyrzady.js)
-  if (d.key === 'Escape' ? !oknoMaKlawisze(e) : !rekaTu(e)) return;
+  // every key a hand presses wakes the page, only Escape does not: a key nobody pressed goes nowhere. A game at its own address sends only Ctrl+Z and Ctrl+Y (52-przyrzady.js),
+  // and a key pressed in a frame means that some frame has the keyboard: a game under a resting mouse could make one up while he wrote in a note of Jaskinia (Muse, 24 Dec)
+  if (d.key === 'Escape' ? !oknoMaKlawisze(e) : !rekaTu(e) || document.activeElement?.tagName !== 'IFRAME') return;
   // Ctrl+Z and Ctrl+Y come from a hand one at a time: the made-up ones stop at five in five seconds (Neon, 23 Dec; one count with what a tool asks for, 52f)
   if ((d.ctrl || d.meta) && /^[zy]$/i.test(d.key) && !zywaCofaReka(e)) return;
   const ev = new KeyboardEvent('keydown', { key: d.key, code: typeof d.code === 'string' ? d.code.slice(0, 30) : '', ctrlKey: !!d.ctrl, shiftKey: !!d.shift, altKey: !!d.alt, metaKey: !!d.meta, bubbles: true, cancelable: true });
@@ -337,12 +400,13 @@ document.addEventListener('jk:note', ev => {
    The new code starts hidden beside the old one, gets the kontekst and the state, and takes its place only when it says hello.
    No hello in 5 s, or an error first: the old one stays and the strip says so in one sentence. While he writes or plays in
    this window (the keyboard is in its frame), the swap waits. */
+const oknoZajete = e => !!e.wgrywa || (oknoMaKlawisze(e) && document.hasFocus()); // he writes or plays here, or his answer is on its way to this very version (oknoWgraj)
 function oknoPodmien(e, g) {
   if (!e.okno || LIVE.get(e.id) !== e) return;
   if (e.okno.nowa && e.okno.nowa.url === g.url) return;
   if (e.okno.nowa) oknoPorzuc(e, null);
-  if (oknoMaKlawisze(e) && document.hasFocus()) {
-    if (!e.okno.czeka) { e.okno.czeka = g; oknoPas(e, t('Jest nowa wersja tego okna; wejdzie, gdy skończysz tu pisać albo grać.')); const spr = () => { if (LIVE.get(e.id) !== e || !e.okno.czeka) return; if (oknoMaKlawisze(e) && document.hasFocus()) { setTimeout(spr, 500); return; } const g2 = e.okno.czeka; e.okno.czeka = null; oknoPodmien(e, g2); }; setTimeout(spr, 500); }
+  if (oknoZajete(e)) {
+    if (!e.okno.czeka) { e.okno.czeka = g; oknoPas(e, t('Jest nowa wersja tego okna; wejdzie, gdy skończysz tu pisać albo grać.'), [h('button', { class: 'jk-tb', type: 'button', text: t('Wejdź teraz'), onclick: () => { const n = e.okno.czeka; if (!n) return; e.okno.czeka = null; e.okno.klawiszePo = true; oknoPodmien(e, n); } })]); const spr = () => { if (LIVE.get(e.id) !== e || !e.okno.czeka) return; if (oknoZajete(e)) { setTimeout(spr, 500); return; } const g2 = e.okno.czeka; e.okno.czeka = null; oknoPodmien(e, g2); }; setTimeout(spr, 500); }
     else e.okno.czeka = g;
     return;
   }
@@ -381,7 +445,8 @@ addEventListener('message', ev => {
       const wolno = (d.type === 'read' && d.what === 'projekt')
         || (d.type === 'notatka' && (d.co === 'lista' || d.co === 'czytaj'))
         || d.type === 'narzedzia';
-      if (d.type === 'praca' && ['otworz', 'stan', 'kroki'].includes(d.co)) zywaWiadomosc(e2, d); // it may read the work it will hold
+      if (d.type === 'read' && d.what === 'plik') oknoPlik(e2, d); // a game draws its first picture from its models
+      else if (d.type === 'praca' && ['otworz', 'stan', 'kroki'].includes(d.co)) zywaWiadomosc(e2, d); // it may read the work it will hold
       else if (d.type === 'praca' && d.co === 'zmien') (n.praca ||= []).push(d); // and what it writes at its start waits with it
       else if (wolno) oknoWiadomosc(e2, d);
       else if (d.id !== undefined) liveTalk(e2, { type: 'result', id: d.id, ok: false, error: t('to okno jeszcze nie weszło na miejsce poprzedniej wersji; zapytaj po hello') });
@@ -394,12 +459,13 @@ function oknoWejdz(e, n, d) {
   const stara = e.frame;
   n.frame.classList.remove('ok-nowa'); n.frame.dataset.gotowe = '1';
   stara.remove();
-  e.frame = n.frame; e.url = n.url; e.gosc = goscSt(n.g); e.okno.nowa = null; e.okno.zla = null; e.loads = (e.loads || 0) + 1;
+  e.frame = n.frame; for (const [k, f] of [...(e.sceny || [])]) if (f !== n.frame) e.sceny.delete(k); /* scenes only the old version looked at */ e.url = n.url; e.gosc = goscSt(n.g); e.okno.nowa = null; e.okno.zla = null; e.loads = (e.loads || 0) + 1;
   // the new version's tools and note subscription, staged while it waited hidden, come in with it; the old one's go
   e.okno.narzedzia = n.narzedzia || null; e.okno.narzKlucz = n.narzKlucz || ''; e.okno.notatka = 'notatka' in n ? n.notatka : null; if (oknoZazn && oknoZazn.e === e) oknoZazn = null; updateHead(e.id);
   guestHosts.delete(e);
-  e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [] }; e.helloT = Date.now();
+  e.hello = liveHello(d); e.helloT = Date.now();
   const st = L.wins[e.id]?.st; if (st) st.url = n.url;
+  if (e.okno.klawiszePo) { e.okno.klawiszePo = false; focusGame(e.id); } // he asked for it in the middle of a game: the keys go back to it
   e.okno.ostatniaPodmiana = Math.round(performance.now() - n.t0);
   zywaPoPodmianie(e, n.praca);
   oknoPas(e, null);
@@ -484,9 +550,9 @@ function oknoNarzLista(e, p, anchor) {
 }
 function oknoNarzedziaCtx(c) {
   const e = LIVE.get(c.id), poz = e && e.okno && e.okno.narzedzia;
-  if (!poz || phone) return [...wejscieCtx(c), ...zywaCtx(c)];
+  if (!poz || phone) return [...wejscieCtx(c), ...jazdaCtx(c), ...zywaCtx(c)];
   const skad = t('z okna „{0}”', typeOf(L.wins[c.id]).name); // a tool of the window, not of the shell: the tooltip says whose
-  return [...wejscieCtx(c), ...zywaCtx(c), ...poz.map(p => h('button', { class: 'jk-tb ok-narz' + (p.checked ? ' on' : ''), type: 'button', disabled: p.disabled, title: (p.tytul || p.label) + ' · ' + skad,
+  return [...wejscieCtx(c), ...jazdaCtx(c), ...zywaCtx(c), ...poz.map(p => h('button', { class: 'jk-tb ok-narz' + (p.checked ? ' on' : ''), type: 'button', disabled: p.disabled, title: (p.tytul || p.label) + ' · ' + skad,
     'aria-pressed': p.checked === null || p.pozycje ? null : String(p.checked), 'aria-haspopup': p.pozycje ? 'menu' : null,
     onclick: ev => (p.pozycje ? oknoNarzLista(e, p, ev.currentTarget) : oknoKlik(e, p.id)) },
   p.icon ? icon(p.icon, 13) : null, h('span', { text: p.label }), p.pozycje ? icon('chev', 12) : null))];

@@ -11,6 +11,7 @@ import { ogon, czytajOgon } from '../public/adres-rzeczy.mjs';
 import { sprawdzSpojnosc } from './spojnosc.mjs';
 import { policzUstawienia, policzUstawieniaDlaNazw, stronaUstawien } from './ustawienia.mjs';
 import { bajtyDlaCzytajacego, NAJWIEKSZY_PLIK } from './pliki.mjs';
+import { PLIKI_BIBLIOTEK } from './biblioteki.mjs';
 import { poprawneImie } from './miejsce.mjs';
 import { CZYTELNIK_PODGLADU } from './srodowisko.mjs';
 
@@ -24,7 +25,12 @@ const json = (o) => new Response(JSON.stringify(o), { status: o && o.ok === fals
 // i bez dostępu do czegokolwiek pod adresem Miejsca) i bez sieci. Izolacja jest brakiem wiązania, nie uważnym kodem.
 // Znana luka próby: gość może sam przejść pod obcy adres i wynieść to, co przeczytał przez okno. Dlatego gość ma
 // dostawać tylko to, co wolno zobaczyć gościowi (plan budowy, par. 0b, pkt 7), a nie to, co widzi właściciel.
-export const CSP_GOSCIA = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'; webrtc 'block'";
+// Od 24 XII 2026 gość bierze też biblioteki z domu (worker/biblioteki.mjs): gra z fizyką i obrazem 3D może mieszkać tutaj.
+//   - pliki bibliotek są wymienione z nazwy, nie przez folder: po niczym innym pod adresem domu skrypt gościa nie sięgnie, a wymyślony adres
+//     nie obudzi Workera (doba ma ich sto tysięcy i jest wspólna dla całego konta);
+//   - 'unsafe-eval' nie daje nic, czego gość nie miał: kod wpisany w stronę i tak uruchamia każdy tekst. Potrzebuje go WebAssembly i jego spoiwo;
+//   - blob: i data: to jego własne bajty, już w pamięci tego okna. Wątek z bloba dziedziczy ten sam nagłówek, więc też nie ma sieci.
+export const cspGoscia = (origin) => `sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' ${PLIKI_BIBLIOTEK.map((p) => origin + p).join(' ')}; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src data: blob:; frame-src 'none'; worker-src blob:; form-action 'none'; base-uri 'none'; webrtc 'block'`;
 
 // Ciało czytamy jako bajty i dekodujemy ściśle: zły zapis znaków odbija się od drzwi, a poprawna treść, w której
 // ktoś celowo użył znaku zastępczego, przechodzi (zmierzone 17 XI: curl z konsoli Windows wysłał polskie litery
@@ -36,7 +42,7 @@ export async function cialoTekstem(request) {
 
 const liczba = (x) => (x !== null && /^\d{1,15}$/.test(x) ? Number(x) : null);
 // Trasy, którymi strona gospodarza czyta w imieniu narzędzia w oknie (nagłówek X-Gosc): to, co nazywa umowa okna.
-const Z_OKNA = ['/api/srodowisko/spis', '/api/srodowisko/rzecz', '/api/srodowisko/ksztalty', '/api/srodowisko/ustawienia', '/api/srodowisko/kanal', '/api/srodowisko/kanaly'];
+const Z_OKNA = ['/api/srodowisko/spis', '/api/srodowisko/rzecz', '/api/srodowisko/ksztalty', '/api/srodowisko/ustawienia', '/api/srodowisko/bajty', '/api/srodowisko/kanal', '/api/srodowisko/kanaly'];
 
 // pola=<lista>: rzut każdej rzeczy spisu na wybrane pola (10 XII 2026, prośba Fable pod rzeczy dowolnego rodzaju na
 // powierzchni serca: przynależność widoku to zapytanie spisu, a powierzchni wystarcza kilka pól). Wiersze bazy są te same,
@@ -363,7 +369,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
   const znakow = liczba(p.get('znakow'));
   const dane = (o) => json(znakow === null ? o : zmiesc(o, Math.max(2000, znakow), JAK_DALEJ[sciezka] ? (c) => JAK_DALEJ[sciezka](p, c) : null));
   if (request.method === 'GET') {
-    if (goscCzyta !== null && !Z_OKNA.includes(sciezka)) return json({ ok: false, status: 403, blad: 'z okna czyta się tylko spis, rzecz, kształty i ustawienia (umowa okna: /umowa-okna)' });
+    if (goscCzyta !== null && !Z_OKNA.includes(sciezka)) return json({ ok: false, status: 403, blad: 'z okna czyta się tylko spis, rzecz, kształty, ustawienia i bajty pliku (umowa okna: /umowa-okna)' });
     // Skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika, nie widok miejsca.
     if (sciezka === '/api/srodowisko/skrzynka') return kto ? dane(skrzynkaZeSlowami(w, kto, { od: liczba(p.get('od')) ?? 0, ile: liczba(p.get('ile')) ?? 50, najnowsze: ['1', 'tak', 'true'].includes(p.get('najnowsze')), przed: liczba(p.get('przed')) })) : json({ ok: false, status: 401, blad: 'skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika' });
     // Narzędzie idące do ramki dostaje stronę pośrednią, z której ramka nie wyjdzie poza jego własny kod (okno-goscia.mjs).
@@ -385,7 +391,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       if (p.get('surowy') === '1') return tekst(kod);
       // Klocki Jaskini (klocki-goscia.mjs): style jk-* i zamiana look na zmienne --jk-*, żeby narzędzie agenta nie wyglądało
       // jak obca ramka (Jozz, 11 XII 04:44); zerowa szczegółowość, więc własny styl narzędzia wygrywa.
-      return new Response(bezWebRTC(zKlockami(kod)), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP_GOSCIA, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
+      return new Response(bezWebRTC(zKlockami(kod)), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': cspGoscia(origin), 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
     }
     if (sciezka === '/api/srodowisko/bajty') {
       const o = bajtyDlaCzytajacego(w, p.get('rzecz'), p.get('odcisk'));
@@ -453,7 +459,18 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       const wszystko = pomin + rz.length >= razem;
       // Nazwą słowa jest jego treść (do 300 znaków), więc w odpowiedzi z granicą nazwy zjadały piątą część miejsca na same powtórki.
       const tytul = (x) => { const t = w.tytul(x); return znakow !== null && t.length > 80 ? t.slice(0, 79) + '…' : t; };
-      return dane({ ok: true, ...(uwagi.length ? { uwagi } : {}), rzeczy: rz.map((x) => (pola ? rzutPol({ ...x, tytul: tytul(x) }, pola) : { ...x, tytul: tytul(x) })), razem, pokazane: rz.length, pominiete: pomin, wszystko, ...(wszystko ? {} : { dalej: { pomin: pomin + rz.length } }), akt: w.ostatniNr() });
+      // Spis bez pola= nie wypluwa całych scen prac (siedlisko/1): jedna praca ma do 64 KB wprost w stan, więc dwadzieścia prac to megabajt w jednym spisie.
+      // Pełny stan daje /api/srodowisko/rzecz?id=<id>, /api/praca/<id> albo jawne pola=…,cechy.stan.
+      let pominieteStany = 0;
+      const bezStanuPracy = (x) => {
+        if (x.rodzaj !== 'siedlisko/1' || !x.cechy || !Object.hasOwn(x.cechy, 'stan')) return { ...x, tytul: tytul(x) };
+        pominieteStany++;
+        const { stan: _s, ...reszta } = x.cechy;
+        return { ...x, cechy: reszta, tytul: tytul(x), stan_pominiety: true };
+      };
+      const lista = rz.map((x) => (pola ? rzutPol({ ...x, tytul: tytul(x) }, pola) : bezStanuPracy(x)));
+      if (pominieteStany) uwagi.push('W spisie pominięto cechy.stan prac (siedlisko/1), żeby nie wysyłać całych scen: pełny stan jednej pracy oddaje /api/srodowisko/rzecz?id=<id> albo /api/praca/<id>, a w spisie jawne pola=id,cechy.nazwa,cechy.stan.');
+      return dane({ ok: true, ...(uwagi.length ? { uwagi } : {}), rzeczy: lista, razem, pokazane: rz.length, pominiete: pomin, wszystko, ...(wszystko ? {} : { dalej: { pomin: pomin + rz.length } }), akt: w.ostatniNr() });
     }
     if (sciezka === '/api/srodowisko/rzecz') {
       const rz = w.rzecz(p.get('id') || '');
@@ -464,11 +481,13 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       const wsk = w.wskazujaNa(rz.id);
       const limitHist = Math.max(1, Math.min(1000, liczba(p.get('historia')) || 50));
       const hist = w.historia(rz.id, { limit: limitHist, numer: rz.numer });
-      return dane({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, link: origin + '/rzecz/' + ogonRzeczy(w, rz), historia: hist, ...(hist.wiecej ? { historia_wiecej: true } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
+      const stanBajty = rz.rodzaj === 'siedlisko/1' && typeof rz.cechy.stan_zapis === 'string' ? `/api/srodowisko/bajty?rzecz=${rz.id}&odcisk=${rz.cechy.stan_zapis}` : null;
+      return dane({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, link: origin + '/rzecz/' + ogonRzeczy(w, rz), ...(stanBajty ? { stan_bajty: stanBajty } : {}), historia: hist, ...(hist.wiecej ? { historia_wiecej: true } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
     }
     if (sciezka === '/api/srodowisko/wersja') {
       const ws = w.wersja(p.get('id') || '', liczba(p.get('akt')));
-      return ws ? dane({ ok: true, wersja: ws, link: origin + '/rzecz/' + ogonRzeczy(w, w.rzecz(p.get('id')), { wersja: liczba(p.get('akt')) }) }) : json({ ok: false, status: 404, blad: 'nie ma takiej wersji; znaczniki wersji (pole akt) stoją w historii rzeczy: /api/srodowisko/rzecz?id=<id>' });
+      const stanBajty = ws && ws.rodzaj === 'siedlisko/1' && ws.cechy && typeof ws.cechy.stan_zapis === 'string' ? `/api/srodowisko/bajty?rzecz=${ws.rzecz}&odcisk=${ws.cechy.stan_zapis}` : null;
+      return ws ? dane({ ok: true, wersja: ws, ...(stanBajty ? { stan_bajty: stanBajty } : {}), link: origin + '/rzecz/' + ogonRzeczy(w, w.rzecz(p.get('id')), { wersja: liczba(p.get('akt')) }) }) : json({ ok: false, status: 404, blad: 'nie ma takiej wersji; znaczniki wersji (pole akt) stoją w historii rzeczy: /api/srodowisko/rzecz?id=<id>' });
     }
     // Lista kanałów (kanal/1) ze statystykami liczonymi po indeksie odniesień, bez skanowania wszystkich słów domu.
     if (sciezka === '/api/srodowisko/kanaly') {
@@ -576,7 +595,8 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     if (sciezka === '/api/srodowisko/bajty') {
       const dlugosc = Number(request.headers.get('content-length'));
       if (Number.isFinite(dlugosc) && dlugosc > NAJWIEKSZY_PLIK) return json({ ok: false, status: 413, blad: `plik ma ${dlugosc} bajtów, a jeden plik może mieć najwyżej ${NAJWIEKSZY_PLIK}; magazynu na większe rzeczy jeszcze nie ma` });
-      return json(await s.bajty(kto, new Uint8Array(await request.arrayBuffer()), { op: p.get('op'), slad }));
+      const pula = p.get('pula') === 'stan' ? 'stan' : 'pliki';
+      return json(await s.bajty(kto, new Uint8Array(await request.arrayBuffer()), { op: p.get('op'), slad, pula }));
     }
     if (sciezka === '/api/srodowisko/kod') {
       const kod = await cialoTekstem(request);

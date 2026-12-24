@@ -1014,6 +1014,13 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const label = !ids.length ? t_('Zostaw słowo o tym widoku') : rodzaj === 'rodzina' ? t_('Zostaw słowo przy rodzinie ({0})', ids.length) : rodzaj === 'zaznaczone' ? t_('Zostaw słowo przy zaznaczonych ({0})', ids.length) : t_('Zostaw słowo przy tym');
     return { label, desc: powod || (P.slowoOpis ? P.slowoOpis() : t_('agenci dostaną je razem z tym, na co teraz patrzysz')), icon: 'flag', disabled: !!powod, act: () => P.slowo(ids, rodzaj, punktMenu) };
   }
+  // Po wielu przestawieniach kafel ma pole miejsca, na które go puszczono, a nie swojej ważności (model.mjs, wstawLisc). Droga powrotna, która
+  // nie burzy tego, co ułożył: wielkości z miary, sąsiedzi zostają. W stanie ciekłym kafle wypełniają okno, więc musi stać też w menu kafla.
+  function pozycjaMiary() {
+    const R = M.bezPoprawek(regula), { wagi, ...teraz } = regula || {};
+    if (JSON.stringify(R) === JSON.stringify(wagi && Object.keys(wagi).length ? { ...teraz, wagi } : teraz)) return null;
+    return { label: t_('Wszystkie wielkości z miary'), desc: t_('większe znowu znaczy ważniejsze; kafle zostają przy swoich sąsiadach, Ctrl+Z oddaje'), act: () => { regula = R; przeliczCiekly(); poZmianieUkladu(t_('wielkości z miary'), { reguleJuzMam: true }); } };
+  }
   function menuRzeczy(id) {
     const r = poId.get(id), rp = r && r.repo;
     const m = zapis.miejsca().get(id);
@@ -1031,6 +1038,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       { note: zdanie },
       { sep: true },
       m ? { label: t_('Wróć pod regułę'), desc: t_('miejsce i rozmiar znów daje reguła'), act: () => zastosujZmiany([M.podRegule(id)], t_('pod regułę')) } : null,
+      t >= 0.5 ? pozycjaMiary() : null,
       m && m.szer != null ? { label: t_('Rozmiar znów z miary'), desc: t_('miejsce zostaje'), act: () => zastosujZmiany([M.rozmiarZnowZMiary(id, m, { widok: P.widokId || null })], t_('rozmiar z miary')) } : null,
       rp && rp.url ? { label: t_('Otwórz na GitHubie'), icon: 'ext', act: () => window.open(rp.url, '_blank', 'noopener') } : null,
       // ten sam „nowy projekt” co w menu pustego miejsca: pustego tła bywa tu mało (Neon, 16 XII 01:44: ok. 17% okna)
@@ -1050,6 +1058,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       { label: t_('Zaznacz całą rodzinę'), desc: t_('potem ciągnięcie niesie je razem, a prawy klik na jednej daje słowo przy wszystkich'), act: () => { zaznaczone = new Set(ids); if (t === 0) reka.zaznacz(ids); odswiezKarty(); } },
       { label: t_('Przybliż tę rodzinę'), desc: t_('Home wraca do całości'), act: () => przyblizRodzine(ids, klucz) },
       pozycjaSlowa(ids, 'rodzina'),
+      t >= 0.5 ? pozycjaMiary() : null,
       zReki.length ? { label: t_('Wróć pod regułę: cała rodzina'), act: () => zastosujZmiany(zReki.map((i) => M.podRegule(i)), t_('rodzina pod regułę')) } : null,
       { label: t_('Pokaż wszystko'), hint: 'Home', act: () => pokazWszystko() },
       ...POZYCJE_MENU.grupa.map((f) => { try { return f(kontekst); } catch { return null; } }),
@@ -1102,6 +1111,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       // Z6: projekt zaczyna się tu, gdzie kliknął; okno daje powłoka (55d-nowy-projekt.js), bez niej pozycji nie ma
       P.mozeNowyProjekt && P.mozeNowyProjekt() ? { label: t_('Zacznij tu nowy projekt…'), desc: t_('nazwa i jedno zdanie; stanie między pozostałymi'), act: () => P.nowyProjekt(punktMenu) } : null,
       { label: t_('Pokaż wszystko'), hint: 'Home', act: () => pokazWszystko() },
+      pozycjaMiary(),
       { label: t_('Mozaika od nowa z moich miejsc'), desc: t_('kafle ułożą się tak, jak leżą karty w stanie stałym; Ctrl+Z oddaje mozaikę'), act: () => { regula = M.nadmuchajOdNowa(regula, kont()); przeliczCiekly(); poZmianieUkladu(t_('nadmuchanie od nowa'), { reguleJuzMam: true }); } },
       { label: t_('Ułóż od nowa według reguły'), desc: t_('wszystkie miejsca z ręki wracają pod regułę; Ctrl+Z oddaje układ'), act: () => {
         const zm = [...zapis.miejsca().keys()].map((i) => M.podRegule(i));
@@ -1261,6 +1271,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     miejsca: () => Object.fromEntries(zapis.miejsca()),
     kamera: () => ({ ...reka.kam }), reka: () => reka, zapis: () => zapis.stan(), licznik: () => zapis.licznik,
     klatki: () => klatki.slice(), czysc: () => { klatki.length = 0; },
+    // to, na co w wąskim pasku nie ma miejsca, stoi w menu okna („…”): te same przełączniki, jedna droga (24 XII: na telefonie pół wyboru i cztery guziki za brzegiem)
+    menuOkna: () => ({ miara: { teraz: t_(MIARY.find((x) => x[0] === miara())?.[1] || ''), wybor: MIARY.map(([v, tx]) => ({ label: t_(tx), checked: miara() === v, act: () => { wybMiary.value = v; wybMiary.dispatchEvent(new Event('change')); } })) },
+      przelaczniki: [{ label: t_('Sąsiad ustępuje'), checked: styk, act: () => guzikStyk.click() }, { label: t_('Mozaika razem z miejscami stałymi'), checked: regula.wiazanie === 'razem', act: () => guzikWiaz.click() }, { label: t_('Co jest czym?'), icon: 'info', act: () => guzikPomoc.click() }] }),
     przelacz, ustawT, pokazRzecz, odczucie: od, nazwy: () => Object.fromEntries(rzeczy.map((r) => [r.id, r.nazwa])),
     wezly: () => karty.size, pokazWszystko, nadmuchajOdNowa: () => { regula = M.nadmuchajOdNowa(regula, kont()); przeliczCiekly(); poZmianieUkladu(t_('nadmuchanie od nowa'), { reguleJuzMam: true }); }, kameraDo: (c) => kameraDo(c, 1),
     paryNachodzace: () => { const L0 = [...wyswietlane]; let n = 0; for (let i = 0; i < L0.length; i++) for (let j = i + 1; j < L0.length; j++) { const a0 = L0[i][1], b0 = L0[j][1]; if (Math.min(a0.x + a0.w, b0.x + b0.w) - Math.max(a0.x, b0.x) > 1 && Math.min(a0.y + a0.h, b0.y + b0.h) - Math.max(a0.y, b0.y) > 1) n++; } return n; },

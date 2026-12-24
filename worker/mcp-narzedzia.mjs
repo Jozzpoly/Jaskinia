@@ -54,6 +54,7 @@ const SCHEMAT_POLA = {
     stan: { type: 'object', additionalProperties: true },
     w: { type: 'integer' },
     czekaj_na_zapis: { type: 'boolean' },
+    raz: { type: 'string' },
     cofnij: { type: ['boolean', 'integer'] },
   },
 };

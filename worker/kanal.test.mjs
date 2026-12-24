@@ -364,3 +364,29 @@ test('KN9. granice skali (druga linia Muse): reakcjeDla ma twardy LIMIT, a staty
   const poHttp = await (await zad(s, `/api/srodowisko/kanal?id=${ostatniKanal}`, { kto: 'agent-a' })).json();
   assert.equal(poHttp.reakcje.length, 500, 'GET /api/srodowisko/kanal nie zwraca nieograniczonej liczby reakcji');
 });
+
+test('KN10. cofnięcie zmiany nazwy/przypięcia oraz odłożenie i przywrócenie kanału (druga linia Opusa Code)', async () => {
+  const s = await swiat();
+  const k1 = await ruchOk(s, 'jozz', { op: 'kn10-kan-0001', co: 'poloz', rodzaj: 'kanal/1', cechy: { nazwa: 'Roboczy', kategoria: 'Dom' } });
+  const sl = await ruchOk(s, 'jozz', { op: 'kn10-sl-00001', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'Ważne zdanie', dotyczy: [k1.rzecz] } });
+
+  // Zmiana nazwy + przypięcie -> cofnięcie przywraca poprzednią wersję bez utraty słów
+  const k2 = await ruchOk(s, 'jozz', { op: 'kn10-ren-0001', co: 'poloz', rzecz: k1.rzecz, wersja: k1.wersja, zmiany: { nazwa: 'Przemianowany', stare_nazwy: ['Roboczy'], przypiete: [sl.rzecz] } });
+  assert.equal(s.rzecz(k1.rzecz).cechy.nazwa, 'Przemianowany');
+  assert.deepEqual(s.rzecz(k1.rzecz).cechy.przypiete, [sl.rzecz]);
+
+  const k3 = await ruchOk(s, 'jozz', { op: 'kn10-cof-0001', co: 'cofnij', rzecz: k1.rzecz, wersja: k2.wersja, do: k1.wersja });
+  assert.equal(s.rzecz(k1.rzecz).cechy.nazwa, 'Roboczy');
+  assert.equal(s.rzecz(k1.rzecz).cechy.przypiete, undefined);
+
+  // Odłożenie kanału zdejmuje go z /kanaly, a przywrócenie oddaje razem ze słowami
+  const k4 = await ruchOk(s, 'jozz', { op: 'kn10-odl-0001', co: 'odloz', rzecz: k1.rzecz, wersja: k3.wersja });
+  const bez = await (await zad(s, '/api/srodowisko/kanaly', { kto: 'jozz' })).json();
+  assert.deepEqual(bez.kanaly, [], 'odłożony kanał znika ze spisu /kanaly');
+
+  await ruchOk(s, 'jozz', { op: 'kn10-prz-0001', co: 'przywroc', rzecz: k1.rzecz, wersja: k4.wersja });
+  const zPowrotem = await (await zad(s, '/api/srodowisko/kanaly', { kto: 'jozz' })).json();
+  assert.equal(zPowrotem.kanaly.length, 1);
+  assert.equal(zPowrotem.kanaly[0].id, k1.rzecz);
+  assert.equal(zPowrotem.kanaly[0].ile_slow, 1, 'po przywróceniu słowa kanału są nienaruszone');
+});
