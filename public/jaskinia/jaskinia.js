@@ -4587,7 +4587,7 @@ function fitDistrictLabels(svg, blisko = 1, tylkoBraki = false) {
     const maxw = +t.dataset.maxw, q = $('tspan.q', t);
     if (q && q.dataset.t == null) q.dataset.t = q.textContent;
     t.style.display = ''; t.removeAttribute('font-size'); if (q) q.textContent = q.dataset.t;
-    if (t.getComputedTextLength() <= maxw) continue;
+    if (t.getComputedTextLength() + (q ? 8 : 0) <= maxw) continue; // the gap before the number is not in the measure: „7 światów” ran into the frame
     if (q) q.textContent = '';
     // the smallest size counts on the screen: up close a family's name gets in where at 100% it had no room
     let fs = 12;
@@ -5488,9 +5488,21 @@ function newestVersion(r) {
   if (!v) return null;
   const ts = Math.floor(Date.parse(v.kiedy || '') / 1000), nowa = Date.now() / 1000 - ts < 3 * 86400, kiedy = nowa ? ago(ts) : verWhen(v);
   return verPlayA(r, v, { class: 'pt-ver' + (nowa ? ' nowa' : ''), draggable: 'false', title: verLabel(v) + '\nKlik: zagraj tę wersję · Shift+klik: obok tej, która już gra' },
-    playIcon(), h('b', { text: nowa ? 'Nowa wersja' : 'Najnowsza wersja' }), kiedy ? h('span', { text: kiedy }) : null);
+    playIcon(), h('b', { text: nowa ? 'Nowa wersja' : 'Najnowsza wersja' }), kiedy ? wiekKawalki(kiedy).map(x => h('span', { text: x })) : null);
 }
+// „40 min temu” in pieces: where the whole has no room, „40 min” stands, not „40 min te…” (a row one line high, the rest wraps out of sight)
+function wiekKawalki(tekst) { const m = tekst.match(/^(.+) (temu|ago)$/); return m ? [m[1] + ' ', m[2]] : [tekst]; } // the space stays for a reader and a copy; on the screen it hangs unseen
 const verSeen = v => { const t = Date.parse(v.sprawdzona || ''); return Number.isFinite(t) ? DTF.format(new Date(t)) : null; };
+/* On a phone the four newest and a button with the rest: fourteen versions of JV pushed „Po co to jest” two screens down (24 Dec 2026). On a larger screen, where
+   he compares them side by side, eight. A button for one or two is not worth a click. Opened, the list stays open until the page is loaded again */
+const wersjeOtwarte = new Set();
+function listaWersji(r, items) {
+  const ile = typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches ? 4 : 8;
+  if (items.length <= ile + 2 || wersjeOtwarte.has(r.name)) return h('ul', { class: 'vers-l' }, items);
+  const reszta = items.slice(ile), ul = h('ul', { class: 'vers-l' }, items.slice(0, ile),
+    h('li', { class: 'vr wiecej' }, h('button', { type: 'button', class: 'vr-a', onclick: () => { wersjeOtwarte.add(r.name); ul.lastChild.replaceWith(...reszta); reszta[0].querySelector('a')?.focus({ preventScroll: true }); } }, `Starsze wersje (${reszta.length})`)));
+  return ul;
+}
 function versionsRow(r) {
   const vs = versionsOf(r);
   const schowane = Array.isArray(r.wersje_odlozone) ? r.wersje_odlozone.filter(x => x && x.nazwa).map(x => `„${x.nazwa}” (${x.kto || '?'})`) : [];
@@ -5523,7 +5535,7 @@ function versionsRow(r) {
   return h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' },
     h('div', { class: 'vers-h', title: 'Dom dokłada nowe wersje sam i raz na dobę sprawdza, czy adres każdej odpowiada. Przekreślona: nie odpowiedział dwa razy z rzędu.' }, h('b', { text: 'Wersje do zagrania' }),
       h('span', { text: martwe ? `${vs.length - martwe} z ${vs.length} odpowiada` : String(vs.length) })),
-    h('ul', { class: 'vers-l' }, items),
+    listaWersji(r, items),
     galaz && r.default && galaz !== r.default ? h('p', { class: 'vers-src', title: `To, co tu gra, nie musi stać na ${r.default}.`, text: `Budowane z gałęzi ${galaz}, nie z ${r.default}.` }) : null,
     uwaga);
 }
@@ -6380,7 +6392,7 @@ if (JASK) window.__BIB = {
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
-  seismo, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
+  seismo, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };
@@ -6604,6 +6616,7 @@ const ICONS = {
   keyboard: 'M2 4.5h12v7H2z M4.5 7h.01 M7 7h.01 M9.5 7h.01 M12 7h.01 M5 9.5h6',
   info: 'M8 2a6 6 0 1 1 0 12A6 6 0 0 1 8 2z M8 7.5v4 M8 5v.01',
   archive: 'M2.5 3h11v3h-11z M3.5 6v7.5h9V6 M6.5 9h3',
+  filtr: 'M2.5 4h11 M4.7 8h6.6 M6.7 12h2.6',
   layers: 'M8 2.5 14 6 8 9.5 2 6z M2 9l6 3.5L14 9',
   eye: 'M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z M8 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
   grid4: 'M2.5 2.5h4.5v4.5H2.5z M9 2.5h4.5v4.5H9z M2.5 9h4.5v4.5H2.5z M9 9h4.5v4.5H9z',
@@ -8321,7 +8334,7 @@ const EN = {
   'notatka: co = wybierz | nowa | lista | czytaj | pisz': 'notatka: co = wybierz | nowa | lista | czytaj | pisz',
   '{0} z {1}: {2}': '{0} of {1}: {2}',
   'Dom przerwał: {0}': 'The house stopped: {0}',
-  '{0} ({1}). Potem masz je też na telefonie, a gry i edytory w Jaskini mogą z nich budować. Zobaczy je też znajomy z linku i agent, bo dom jest otwarty.': '{0} ({1}). Then you have them on the phone too, and the games and editors in Jaskinia can build with them. A friend with the link and an agent will see them too, because the house is open.',
+  '{0} ({1}). Potem masz je też na telefonie, a gry i edytory w Jaskini mogą z nich budować. Zobaczy je każdy, kto wejdzie do Jaskini, i agenci.': '{0} ({1}). Then you have them on the phone too, and the games and editors in Jaskinia can build with them. Everyone who comes into Jaskinia will see them, and the agents.',
   'W domu: {0}': 'In the house: {0}',
   'Zostaw w domu ({0})': 'Leave in the house ({0})',
   'W domu, a nie w tej przeglądarce': 'In the house, not in this browser',
@@ -8332,7 +8345,12 @@ const EN = {
   'nie ma czego zostawić: jeden plik ma najwyżej 1,5 MB': 'nothing to leave here: one file may have at most 1.5 MB',
   'pliki w domu zostawia właściciel': 'only the owner leaves files in the house',
   'czekam na odpowiedź o poprzednim pliku': 'still waiting for the answer about the previous file',
-  'Zostawić {0} w domu? Wtedy zobaczy to też telefon, znajomy z linku i agent.': 'Leave {0} in the house? Then the phone, a friend with the link and an agent will see it too.',
+  'Zostawić {0} w domu? Zobaczy to każdy, kto widzi tę pracę, także na telefonie, i agenci.': 'Leave {0} in the house? Everyone who sees this work will see it, on a phone too, and the agents.',
+  'Zostawić {0} w domu? Zobaczy to każdy, kto wejdzie do Jaskini, także na telefonie, i agenci.': 'Leave {0} in the house? Everyone who comes into Jaskinia will see it, on a phone too, and the agents.',
+  'dom nie powiedział teraz, gdzie leży ta praca; upuść plik za chwilę jeszcze raz': 'the house did not say just now where this work lies; drop the file again in a moment',
+  'Plik zostaje tylko tutaj: {0}.': 'The file stays only here: {0}.',
+  'To okno dostało właśnie nową wersję. Upuść plik jeszcze raz.': 'This window has just got a new version. Drop the file once more.',
+  'W domu zostało {0} z {1} plików: {2}': '{0} of {1} files stayed in the house: {2}',
   'to okno pytało już trzy razy w minucie i trzy razy usłyszało „nie”': 'this window has asked three times in a minute and heard “no” three times',
   'Zostaw w domu': 'Leave it in the house',
   'zostaje tylko tutaj': 'it stays only here',
@@ -9587,10 +9605,12 @@ function statYear(m, W) {
   const q1 = quant(yearVals, 0.25), q2 = quant(yearVals, 0.5), q3 = quant(yearVals, 0.8);
   const wd0 = (diDate(0).getUTCDay() + 6) % 7; // weekday of the snapshot day, Monday = 0
   const weeks = 53, start = weeks * 7 - 1 - (6 - wd0); // di of the Monday 52 weeks back
-  const cell = clamp(Math.floor((Math.max(260, W) - 34) / weeks) - 2, 6, 15), g = 2, step = cell + g;
-  const Wv = 30 + weeks * step, Hv = 18 + 7 * step;
+  // a row of 53 weeks is 450 px at its smallest: on a phone its last four months, the liveliest, stood behind the edge (24 Dec 2026); there the year goes in two halves
+  const rzedy = W < 452 ? 2 : 1, naRzad = Math.ceil(weeks / rzedy);
+  const cell = clamp(Math.floor((Math.max(260, W) - 34) / naRzad) - 2, 6, 15), g = 2, step = cell + g, rzadH = 18 + 7 * step + 10;
+  const Wv = 30 + naRzad * step, Hv = rzedy * rzadH - 10;
   const svg = s('svg', { class: 'st-year', viewBox: `0 0 ${Wv} ${Hv}`, width: Wv, height: Hv, role: 'img', 'aria-label': t('Rok w commitach: {0} aktywnych dni w ostatnich 53 tygodniach.', yearVals.length) });
-  [0, 2, 4].forEach(i => svg.append(s('text', { class: 'wd', x: 0, y: 18 + i * step + cell - 1, text: WDN[i] })));
+  for (let q = 0; q < rzedy; q++) [0, 2, 4].forEach(i => svg.append(s('text', { class: 'wd', x: 0, y: q * rzadH + 18 + i * step + cell - 1, text: WDN[i] })));
   let lastM = -1;
   for (let wk = 0; wk < weeks; wk++) {
     for (let d = 0; d < 7; d++) {
@@ -9598,9 +9618,9 @@ function statYear(m, W) {
       if (di < 0) continue;
       const v = di < STAT.SPAN ? full[di] : 0;
       const lvl = !v ? 0 : v <= q1 ? 1 : v <= q2 ? 2 : v <= q3 ? 3 : 4;
-      const x = 30 + wk * step, y = 18 + d * step;
+      const y0 = Math.floor(wk / naRzad) * rzadH, x = 30 + (wk % naRzad) * step, y = y0 + 18 + d * step;
       svg.append(s('rect', { class: 'c l' + lvl, x, y, width: cell, height: cell, rx: 2 }, s('title', { text: `${diText(di)}: ${tn(v, 'commit', 'commity', 'commitów')}` })));
-      if (d === 0) { const dt = diDate(di); if (dt.getUTCMonth() !== lastM && dt.getUTCDate() <= 7) { lastM = dt.getUTCMonth(); svg.append(s('text', { class: 'mo', x, y: 11, text: MON[lastM] })); } }
+      if (d === 0) { const dt = diDate(di); if (dt.getUTCMonth() !== lastM && dt.getUTCDate() <= 7) { lastM = dt.getUTCMonth(); svg.append(s('text', { class: 'mo', x, y: y0 + 11, text: MON[lastM] })); } }
     }
   }
   return h('div', { class: 'st-yw' }, svg, h('div', { class: 'st-legend' }, t('mniej'), [0, 1, 2, 3, 4].map(l => h('i', { class: 'l' + l })), t('więcej')));
@@ -9921,7 +9941,7 @@ function wcNastroj(e, im) { // e: what the wall keeps of a card; written only wh
   if (!im.pion) im.linie.forEach((x, i) => { if (n.children[i].textContent !== x) n.children[i].textContent = x; });
 }
 // how long ago, in whole pieces: where „3 min temu” has no room „3 min” stands, not „3 min t…”
-const wcWiek = r => { const w = r.last_ts ? ago(r.last_ts) : t('bez commitów'), m = w.match(/^(.+) (temu|ago)$/); return (m ? [m[1], m[2]] : [w]).map(x => h('span', { text: x })); };
+const wcWiek = r => B.wiekKawalki(r.last_ts ? ago(r.last_ts) : t('bez commitów')).map(x => h('span', { text: x }));
 function wallCardInner(r, lod, sw, sh, sk, im) {
   const att = null;
   if (lod === 'D') return [h('i', { class: 'wc-dot' })];
@@ -10974,6 +10994,8 @@ function wallViewMenu(anchor, c) {
   openMenu(anchor, [
     { head: t('Widok ściany') },
     { label: t('Pokaż wszystko'), icon: 'fit', hint: '0', act: () => api?.fit() },
+    { label: t('Rozmiar kart według'), desc: t(WALL_DRV.find(x => x[0] === (st.size || 'a28'))[1]), sub: b => openMenu(b, [{ head: t('Rozmiar kart według') },
+      ...WALL_DRV.map(([v, tx]) => ({ label: t(tx), checked: (st.size || 'a28') === v, act: () => { c.commit(t('rozmiar kart według: {0}', t(tx)), () => { st.size = v; }); c.save(); } }))]) },
     { sep: true },
     { label: t('Ramki'), checked: st.showFrames !== false, act: () => flip('showFrames', st.showFrames !== false ? t('ukrycie ramek') : t('pokazanie ramek')) },
     { label: t('Powiązania (lekcje)'), desc: t('co przeszło z projektu do projektu'), checked: !!st.links, act: () => flip('links', st.links ? t('ukrycie powiązań') : t('pokazanie powiązań')) },
@@ -10992,10 +11014,11 @@ function wallViewMenu(anchor, c) {
 }
 function wallCtx(c) {
   const st = c.win.st;
+  // a phone's head has room for three signs; what decides the size of the cards is in „Widok” there (24 Dec 2026: the choice was cut in half and the signs stood behind the edge)
   const sel = h('select', { class: 'jk-sel-in', 'aria-label': t('Rozmiar kart według'),
     onchange: e => { c.commit(t('rozmiar kart według: {0}', e.target.selectedOptions[0].text), () => { st.size = e.target.value; }); c.save(); } },
     WALL_DRV.map(([v, tx]) => h('option', { value: v, selected: (st.size || 'a28') === v, text: t(tx) })));
-  return [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar według') }), sel),
+  return [...(c.phone ? [] : [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar według') }), sel)]),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ułóż karty od nowa: według rodzin, życia albo świeżości'), onclick: e => arrangeMenu(e.currentTarget, c) }, icon('grid4', 13), h('span', { class: 'lab', text: t('Ułóż…') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Nowa notatka na środku widoku (albo dwuklik w pustym miejscu)'), onclick: () => WALLS.get(c.id)?.addNote() }, icon('note', 13), h('span', { class: 'lab', text: t('Notatka') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ramki, powiązania, mapka'), onclick: e => wallViewMenu(e.currentTarget, c) }, icon('eye', 13), h('span', { class: 'lab', text: t('Widok') }))];
@@ -11210,8 +11233,8 @@ function statsCtx(c) {
   const f = statFilter(c.L), ranged = !!(TYPES[c.win.type] || {}).ranged;
   const seg = ranged ? h('div', { class: 'jk-seg', role: 'group', 'aria-label': t('Okres') },
     RANGES.map(([k, tx, short]) => h('button', { type: 'button', class: f.range === k ? 'on' : '', 'aria-pressed': String(f.range === k), text: t(short || tx), title: short ? t(tx) : null, onclick: () => c.setStats({ range: k }) }))) : null;
-  const fam = h('button', { class: 'jk-tb fam', type: 'button', title: ranged ? t('Okres i rodziny: wspólne dla wszystkich okien statystyk w tym układzie') : t('Rodziny: wspólne dla wszystkich okien statystyk w tym układzie'),
-    onclick: e => openStatsMenu(e.currentTarget, c, ranged) }, ranged ? h('span', { class: 'rl', text: t(rangeLabel(f.range)) + ' ·' }) : null, h('span', { class: 'fl', text: famLabel(f.fams) }), icon('chev', 12));
+  const fam = h('button', { class: 'jk-tb fam' + (f.fams.length ? ' on' : ''), type: 'button', 'aria-label': (ranged ? t(rangeLabel(f.range)) + ', ' : '') + famLabel(f.fams), title: ranged ? t('Okres i rodziny: wspólne dla wszystkich okien statystyk w tym układzie') : t('Rodziny: wspólne dla wszystkich okien statystyk w tym układzie'),
+    onclick: e => openStatsMenu(e.currentTarget, c, ranged) }, ranged ? h('span', { class: 'rl', text: t(rangeLabel(f.range)) }) : icon('filtr', 13), ranged ? h('span', { class: 'sep', 'aria-hidden': 'true', text: '·' }) : null, h('span', { class: 'fl', text: famLabel(f.fams) }), icon('chev', 12));
   return [seg, fam].filter(Boolean);
 }
 function openStatsMenu(anchor, c, ranged) {
@@ -11233,7 +11256,7 @@ function renderStatsAll(box, c) {
     h('section', { class: 'st-pl side' }, stHead(t('Kiedy powstają commity'), t('od początku')), statHours(m)),
     h('section', { class: 'st-pl main' }, stHead(t('Projekty w okresie'), t('{0} dni · kliknij, żeby zaznaczyć', m.N)), statRanking(m, c.select, c.selName())),
     h('section', { class: 'st-pl side' }, stHead(t('Rodzaje gałęzi'), t('po przedrostku nazwy')), statKinds(m)),
-    h('section', { class: 'st-pl main' }, stHead(t('Rok w commitach'), t('ostatnie 53 tygodnie')), statYear(m, W >= 1100 ? (W - 52) * 0.64 : W - 46)),
+    h('section', { class: 'st-pl main' }, stHead(t('Rok w commitach'), t('ostatnie 53 tygodnie')), statYear(m, W >= 1100 ? (W - 52) * 0.64 : W - 58)),
     h('section', { class: 'st-pl side' }, stHead(t('Ciekawostki'), t('liczone z danych')), statFacts(m)));
   box.append(h('div', { class: 'jk-pad st' }, grid, h('p', { class: 'st-foot', text: t('Commity to praca Twoja i agentów razem: agenci podpisują się Twoim kontem, więc dziś nie da się ich rozdzielić. Ślad agenta dają tylko gałęzie codex/.') })));
 }
@@ -11255,7 +11278,7 @@ function renderRanking(box, c) {
 }
 function renderYear(box, c) {
   const m = statModel(statFilter(c.L));
-  box.append(h('div', { class: 'jk-pad st' }, h('section', { class: 'st-pl flat' }, stHead(t('Rok w commitach'), `${t('ostatnie 53 tygodnie')} · ${famLabel(m.fams)}`), statYear(m, c.size.w - 30)),
+  box.append(h('div', { class: 'jk-pad st' }, h('section', { class: 'st-pl flat' }, stHead(t('Rok w commitach'), `${t('ostatnie 53 tygodnie')} · ${famLabel(m.fams)}`), statYear(m, c.size.w - 58)),
     h('section', { class: 'st-pl flat' }, stHead(t('Ciekawostki'), t('liczone z danych')), statFacts(m))));
 }
 function renderWhen(box, c) {
@@ -11389,7 +11412,7 @@ const TYPES = {
   rok: { group: 'stat', stats: true, sized: true, name: 'Rok w commitach', glyph: 't_rok', desc: 'Kalendarz ostatnich 53 tygodni i ciekawostki.', render: renderYear, ctx: statsCtx },
   zegar: { group: 'stat', stats: true, name: 'Kiedy i jak', glyph: 't_zegar', desc: 'Godziny, dni tygodnia i rodzaje gałęzi.', render: renderWhen, ctx: statsCtx },
   puls: { group: 'stat', sized: true, fill: true, name: 'Puls', glyph: 't_puls', desc: 'Wszystkie repo razem, dzień po dniu od maja.',
-    render(box, c) { const sec = B.seismo(); const svg = sec.querySelector('svg'); svg.style.height = Math.max(50, c.size.h - 74) + 'px'; box.append(sec); } },
+    render(box) { box.append(B.seismo()); } }, // as tall as the window leaves it (jaskinia.css): its heading may take two lines
   historia: { group: 'stat', sized: true, name: 'Historia', glyph: 't_historia', desc: 'Każdy projekt jako grzbiet w czasie, od najstarszego do najmłodszego.',
     render(box, c) { box.append(pad(B.ridgeline(Math.max(300, Math.floor(c.size.w - 30))))); } },
   notatki: { group: 'misc', name: 'Notatki', glyph: 't_notatki', desc: 'Twoje notatki. Zapisują się same; cofanie układu ich nie rusza.', render: renderNotes, ctx: notesCtx },
@@ -12590,10 +12613,22 @@ function fixIds(box, id) {
    buttons, the version's date, the pin and the arrows (the keys and the menu have them), and never leaves a half of a button (Jozz's recording, 23 Dec:
    „Suw”, „S”, half of a bubble, in both windows he compared). The sliders stay the longest */
 const GLOWA_CIASNO = 6;
+// is this text cut, even by a part of a pixel? (scrollWidth is rounded and says no when the ellipsis is already there)
+function ucietyNapis(e) { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.05; }
 function zmiescGlowe(ctx) {
   const head = ctx.parentElement; if (!head || !ctx.clientWidth) return;
+  if (phone) { zmiescTel(head, ctx); return; }
   let n = 0; const ustaw = () => { for (let i = 1; i <= GLOWA_CIASNO; i++) head.classList.toggle('ciasno' + i, i <= n); };
   ustaw(); while (n < GLOWA_CIASNO && ctx.scrollWidth > ctx.clientWidth + 1) { n++; ustaw(); }
+}
+/* On a phone the head says whole words too (24 Dec 2026: „Commity dzień p…”, „Stan według re…”, „wsz…”, a sliver of a letter in the project's chip). The first of
+   these that goes in whole: the window's name a little narrower, the chips saying less (the project's keeps its sign, the filter its period; the bar above names the
+   project), the name narrower still, no pin; only a name that does not go in at its narrowest is cut */
+const GLOWA_TEL = ['', 'w88', 'krotko', 'krotko w88', 'krotko w76', 'krotko w76 bezpin', 'krotko w62 bezpin sam'];
+function zmiescTel(head, ctx) {
+  const ustaw = zb => { for (const k of ['w88', 'w76', 'w62', 'krotko', 'bezpin', 'sam']) head.classList.toggle('tel-' + k, zb.split(' ').includes(k)); };
+  const ciasno = () => [ctx, ...ctx.children].some(e => e.scrollWidth > e.clientWidth + 1) || [...head.querySelectorAll('.wtype .tn, .wctx b, .wctx span')].some(e => e.offsetParent && !e.children.length && ucietyNapis(e));
+  for (const zb of GLOWA_TEL) { ustaw(zb); if (!ciasno()) return; }
 }
 const glowaRO = typeof ResizeObserver === 'function' ? new ResizeObserver(l => { for (const x of l) zmiescGlowe(x.target); }) : null;
 function updateHead(id) {
@@ -12607,7 +12642,7 @@ function updateHead(id) {
   const kids = [];
   if (T.follows) {
     const n = w.pin || store.sel, r = R[n];
-    kids.push(h('button', { class: 'jk-proj', type: 'button', title: w.pin ? t('To okno jest przypięte do tego projektu. Kliknij, żeby wybrać inny.') : t('Pokazuje zaznaczony projekt. Kliknij, żeby wybrać inny.'),
+    kids.push(h('button', { class: 'jk-proj' + (w.pin && w.pin !== store.sel ? ' inny' : ''), type: 'button', 'aria-label': r ? r.short : null, title: w.pin ? t('To okno jest przypięte do tego projektu. Kliknij, żeby wybrać inny.') : t('Pokazuje zaznaczony projekt. Kliknij, żeby wybrać inny.'),
       onclick: e => openPicker(e.currentTarget, nm => pickProject(id, nm), n) }, r ? sigil(r, 18) : null, h('b', { text: r ? r.short : '—' }), icon('chev', 12)),
       wersjaGuzik(id), // which version of the project a game window plays (40-types.js)
       h('button', { class: 'jk-pin' + (w.pin ? ' on' : ''), type: 'button', 'aria-pressed': String(!!w.pin),
@@ -14084,9 +14119,10 @@ function selZwin() {
     b.classList.remove('tylko-znak');
     if (!phone) return;
     const n = b.querySelector('.sl b');
-    if (!n || n.scrollWidth <= n.clientWidth + 1) return;
-    const w = L && L.wins[phoneCurrent()];
-    const nazwaWOknie = !!(w && typeOf(w).follows && (w.pin || store.sel) === store.sel);
+    if (!n) return;
+    for (const st of ['', '88%', '76%', '64%']) { n.style.fontStretch = st; if (!ucietyNapis(n)) return; }
+    const w = L && L.wins[phoneCurrent()], wGlowie = RT.get(phoneCurrent())?.el.querySelector('.jk-proj b');
+    const nazwaWOknie = !!(w && typeOf(w).follows && (w.pin || store.sel) === store.sel && wGlowie && wGlowie.offsetParent && !ucietyNapis(wGlowie));
     if (nazwaWOknie || n.clientWidth < 48) b.classList.add('tylko-znak');
   });
 }
@@ -15141,7 +15177,8 @@ const rekaTu = e => (zPosredniej(e) ? rekaWOknie(e) : !!(e && e.frame) && (e.fra
    Whichever way the word of it came (dotyk from any tool of the house, praca/dotyk from one with a living work), a key he holds in the game beside goes on */
 function rekaPrzyszla(e) { if (typeof wejscieReka === 'function') wejscieReka(e); for (const x of LIVE.values()) x.rekaGdzieIndziej = x !== e; ramkaReki = e.id; if (L.focus === e.id) return false; focusWin(e.id, true); return true; }
 function liveOf(src) { for (const e of LIVE.values()) if (e.frame && e.frame.contentWindow === src) return e; return null; }
-function liveName(e) { return e.hello ? (e.hello.name + (e.hello.version ? ' ' + e.hello.version : '')) : (e.title || hostOf(e.url)); }
+/* a game that says a commit for its version („JV Web 93965b10a5…”) goes by the name its version has in the house („JV Web · powtórz przejazd”) */
+function liveName(e) { return !e.hello ? (e.title || hostOf(e.url)) : /^[0-9a-f]{7,40}$/i.test(e.hello.version || '') ? (e.title || e.hello.name) : e.hello.name + (e.hello.version ? ' ' + e.hello.version : ''); }
 const DEMO_URL = 'pokaz:pilki'; // the demo lab carried inside the build (LAB_DEMO, docs/przyrzad/demo.html)
 function hostOf(u) { if (u === DEMO_URL) return t('Piłki: pokaz kontraktu'); try { const x = new URL(u); return x.protocol === 'file:' ? x.pathname.split('/').pop() || u : x.host + (x.pathname.length > 1 ? x.pathname.replace(/\/$/, '') : ''); } catch { return u; } }
 /* where the page of this window came from. A tool of the house has no origin and can go nowhere (worker/okno-goscia.mjs). A game has its own, and what is
@@ -17188,12 +17225,16 @@ function oknoPowitaj(e, frame) {
 }
 /* a file of the house for the tool that asked (jk.plik): the bytes never change, so a window opened again asks for nothing. Four at a time: a game with
    twenty models does not hold up the rest of the page */
-const OKNO_PLIKI = new Map(); let oknoPlikiLeci = 0; const oknoPlikiCzeka = [];
+const OKNO_PLIKI = new Map(); let oknoPlikiLeci = 0, oknoPlikiWaga = 0; const oknoPlikiCzeka = [];
+function oknoPlikPamietaj(k, p) { // 60 MB at most, the oldest go first: a long evening with an agent who keeps bringing models only grew
+  OKNO_PLIKI.set(k, p); p.then(x => { p.waga = (x && x.bajty && x.bajty.byteLength) || 0; oknoPlikiWaga += p.waga; for (const [q, r] of OKNO_PLIKI) { if (oknoPlikiWaga <= 60e6) break; if (r !== p && r.waga) { OKNO_PLIKI.delete(q); oknoPlikiWaga -= r.waga; } } }, () => { if (OKNO_PLIKI.get(k) === p) OKNO_PLIKI.delete(k); });
+  return p;
+}
 async function oknoPlik(e, d) {
   const id = typeof d.rzecz === 'string' && /^[0-9a-z]{26}$/.test(d.rzecz) ? d.rzecz : null, k = (e.gosc && e.gosc.id) + ':' + id; let o;
   try {
     if (!id) throw new Error(t('podaj identyfikator pliku z domu (plik/1, 26 znaków)'));
-    let p = OKNO_PLIKI.get(k); if (!p) { p = oknoPlikWez(e, id); OKNO_PLIKI.set(k, p); p.catch(() => OKNO_PLIKI.delete(k)); }
+    const p = OKNO_PLIKI.get(k) || oknoPlikPamietaj(k, oknoPlikWez(e, id));
     o = { type: 'result', id: d.id, ok: true, data: await p };
   } catch (err) { o = { type: 'result', id: d.id, ok: false, error: String(err && err.message || err) }; }
   liveTalk(e, o);
@@ -17203,7 +17244,8 @@ async function oknoPlikWez(e, id) {
   oknoPlikiLeci++; try { return await readForGuestNow({ gosc: e.gosc, url: e.url }, '/api/srodowisko/bajty?rzecz=' + id); } finally { oknoPlikiLeci--; const n = oknoPlikiCzeka.shift(); if (n) n(); }
 }
 /* What he drops on a tool's window may stay in the house: the phone, a friend and an agent see it too, and the scene keeps only its name (jk.wgraj). Jaskinia
-   asks him itself, each time, because whoever may see the scene may take the file. It lies where the scene lies. A guest of this page leaves nothing here */
+   asks him itself, each time, and says who will see it: the file lies where the work lies, and with no work in the house it lies in the open. A house that does
+   not say where the work lies keeps the file here: it must not end up in front of more people than the work. A guest of this page leaves nothing */
 const OKNO_WGRYWA = 1500000, oknoRozmiar = n => (n < 1e6 ? Math.max(1, Math.round(n / 1000)) + ' KB' : (n / 1e6).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { maximumFractionDigits: 1 }) + ' MB');
 const oknoTypPliku = u8 => { const h16 = [...u8.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join(''), z = [['image/png', '89504e47'], ['image/jpeg', 'ffd8ff'], ['image/gif', '47494638'], ['audio/ogg', '4f676753'], ['audio/mpeg', '494433'], ['audio/mpeg', 'fffb']].find(x => h16.startsWith(x[1])); return z ? z[0] : h16.startsWith('52494646') ? ({ '57454250': 'image/webp', '57415645': 'audio/wav' }[h16.slice(16)] || 'application/octet-stream') : 'application/octet-stream'; };
 async function plikDoDomu(u8, nazwa, gdzie = { obszar: null }) { // one file of his into the house; gives its id. Only after his yes: whoever may see the house may take it
@@ -17212,23 +17254,31 @@ async function plikDoDomu(u8, nazwa, gdzie = { obszar: null }) { // one file of 
   return (await wyslij('/api/srodowisko/ruch', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'plik/1', ...gdzie, cechy: { nazwa, tresc: z.zapis, typ: oknoTypPliku(u8), rozmiar: u8.length } }) })).rzecz;
 }
 async function oknoWgraj(e, d) {
-  const odp = (ok, x) => liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x } : { type: 'result', id: d.id, ok: false, error: String(x) });
+  const ramka = e.frame, odp = (ok, x) => { if (e.frame === ramka) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x } : { type: 'result', id: d.id, ok: false, error: String(x) }); }; // a newer version that came in meanwhile asked for nothing
   const l = arr(d.pliki).slice(0, 12).map(p => (p && p.bajty instanceof ArrayBuffer && p.bajty.byteLength > 0 && p.bajty.byteLength <= OKNO_WGRYWA ? { nazwa: lstr(p.nazwa, 80) || t('plik'), u8: new Uint8Array(p.bajty) } : null)), ok = l.filter(Boolean);
   if (!ok.length) { odp(false, t('nie ma czego zostawić: jeden plik ma najwyżej 1,5 MB')); return; }
   if (miejsceJa !== true) { odp(false, t('pliki w domu zostawia właściciel')); return; }
   if (e.wgrywa) { odp(false, t('czekam na odpowiedź o poprzednim pliku')); return; }
   const nie = (e.wgrywaNie || []).filter(x => Date.now() - x < 60e3); if (nie.length >= 3) { odp(false, t('to okno pytało już trzy razy w minucie i trzy razy usłyszało „nie”')); return; } e.wgrywa = true; // a tool that keeps asking does not wear him out
   const nazwy = ok.length === 1 ? '„' + ok[0].nazwa + '” (' + oknoRozmiar(ok[0].u8.length) + ')' : tn(ok.length, 'plik', 'pliki', 'plików') + ' (' + oknoRozmiar(ok.reduce((a, p) => a + p.u8.length, 0)) + ')';
-  const tak = await new Promise(wynik => { askPop(oknoKotwica(oknoPunkt(e, d.x, d.y)), { title: typeOf(L.wins[e.id]).name, text: t('Zostawić {0} w domu? Wtedy zobaczy to też telefon, znajomy z linku i agent.', nazwy), ok: t('Zostaw w domu'), okClass: '', cancel: t('Nie'), zwloka: 700 }, () => wynik(true)); oknoPoZamknieciu(() => setTimeout(() => wynik(false), 0)); });
   try {
+    const p = ZYWE.get(e.zywa), praca = p && p.dom ? p.dom.id : null, gdzie = !praca ? {} : await fetch(new URL('/api/srodowisko/rzecz?id=' + praca, location.href).href, { cache: 'no-store', signal: AbortSignal.timeout(12000) }).then(r => (r.ok ? r.json() : null)).then(x => (x && x.rzecz ? { obszar: x.rzecz.obszar ?? null } : null)).catch(() => null);
+    if (!gdzie) { const powod = t('dom nie powiedział teraz, gdzie leży ta praca; upuść plik za chwilę jeszcze raz'); jtoast(t('Plik zostaje tylko tutaj: {0}.', powod), null, 9000); odp(false, powod); return; }
+    const tak = await new Promise(wynik => { askPop(oknoKotwica(oknoPunkt(e, d.x, d.y)), { title: typeOf(L.wins[e.id]).name, text: t(praca ? 'Zostawić {0} w domu? Zobaczy to każdy, kto widzi tę pracę, także na telefonie, i agenci.' : 'Zostawić {0} w domu? Zobaczy to każdy, kto wejdzie do Jaskini, także na telefonie, i agenci.', nazwy), ok: t('Zostaw w domu'), okClass: '', cancel: t('Nie'), zwloka: 700 }, () => wynik(true)); oknoPoZamknieciu(() => setTimeout(() => wynik(false), 0)); });
     e.wgrywaNie = tak ? [] : [...nie, Date.now()]; if (!tak) { odp(false, t('zostaje tylko tutaj')); return; }
-    const p = ZYWE.get(e.zywa), gdzie = p && p.dom ? await fetch(new URL('/api/srodowisko/rzecz?id=' + p.dom.id, location.href).href, { cache: 'no-store', signal: AbortSignal.timeout(12000) }).then(r => r.json()).then(x => (x && x.rzecz ? { obszar: x.rzecz.obszar ?? null } : {})) : {}, id = [];
-    for (const q of l) {
-      if (!q) { id.push(null); continue; }
-      const rz = await plikDoDomu(q.u8, q.nazwa, gdzie); OKNO_PLIKI.set((e.gosc && e.gosc.id) + ':' + rz, Promise.resolve({ typ: oknoTypPliku(q.u8), bajty: q.u8.buffer })); id.push(rz);
+    if (e.frame !== ramka) { jtoast(t('To okno dostało właśnie nową wersję. Upuść plik jeszcze raz.'), null, 8000); return; } // nobody is left to take the names of these files
+    const id = l.map(() => null); let ile = 0, powod = null;
+    for (const [i, q] of l.entries()) {
+      if (!q) continue;
+      try {
+        const rz = await plikDoDomu(q.u8, q.nazwa, gdzie);
+        oknoPlikPamietaj((e.gosc && e.gosc.id) + ':' + rz, Promise.resolve({ typ: oknoTypPliku(q.u8), bajty: q.u8.buffer })); id[i] = rz; ile++;
+      } catch (err) { powod = String(err && err.message || err).slice(0, 160); break; } // what came in stays, and the tool hears which ones
     }
-    logEv(t('w domu został plik z okna {0}: {1}', typeOf(L.wins[e.id]).name, nazwy)); odp(true, id);
-  } catch (err) { odp(false, t('dom nie przyjął pliku: {0}', String(err && err.message || err).slice(0, 160))); } finally { e.wgrywa = false; focusGame(e.id); }
+    if (ile) logEv(t('w domu został plik z okna {0}: {1}', typeOf(L.wins[e.id]).name, nazwy));
+    if (powod) jtoast(ile ? t('W domu zostało {0} z {1} plików: {2}', ile, ok.length, powod) : t('dom nie przyjął pliku: {0}', powod), null, 9000);
+    if (ile) odp(true, id); else odp(false, t('dom nie przyjął pliku: {0}', powod));
+  } catch (err) { odp(false, String(err && err.message || err).slice(0, 160)); } finally { e.wgrywa = false; focusGame(e.id); }
 }
 function oknoPas(e, tekst, guziki) {
   const p = e.okno.pas;
@@ -17451,12 +17501,13 @@ document.addEventListener('jk:note', ev => {
    The new code starts hidden beside the old one, gets the kontekst and the state, and takes its place only when it says hello.
    No hello in 5 s, or an error first: the old one stays and the strip says so in one sentence. While he writes or plays in
    this window (the keyboard is in its frame), the swap waits. */
+const oknoZajete = e => !!e.wgrywa || (oknoMaKlawisze(e) && document.hasFocus()); // he writes or plays here, or his answer is on its way to this very version (oknoWgraj)
 function oknoPodmien(e, g) {
   if (!e.okno || LIVE.get(e.id) !== e) return;
   if (e.okno.nowa && e.okno.nowa.url === g.url) return;
   if (e.okno.nowa) oknoPorzuc(e, null);
-  if (oknoMaKlawisze(e) && document.hasFocus()) {
-    if (!e.okno.czeka) { e.okno.czeka = g; oknoPas(e, t('Jest nowa wersja tego okna; wejdzie, gdy skończysz tu pisać albo grać.'), [h('button', { class: 'jk-tb', type: 'button', text: t('Wejdź teraz'), onclick: () => { const n = e.okno.czeka; if (!n) return; e.okno.czeka = null; e.okno.klawiszePo = true; oknoPodmien(e, n); } })]); const spr = () => { if (LIVE.get(e.id) !== e || !e.okno.czeka) return; if (oknoMaKlawisze(e) && document.hasFocus()) { setTimeout(spr, 500); return; } const g2 = e.okno.czeka; e.okno.czeka = null; oknoPodmien(e, g2); }; setTimeout(spr, 500); }
+  if (oknoZajete(e)) {
+    if (!e.okno.czeka) { e.okno.czeka = g; oknoPas(e, t('Jest nowa wersja tego okna; wejdzie, gdy skończysz tu pisać albo grać.'), [h('button', { class: 'jk-tb', type: 'button', text: t('Wejdź teraz'), onclick: () => { const n = e.okno.czeka; if (!n) return; e.okno.czeka = null; e.okno.klawiszePo = true; oknoPodmien(e, n); } })]); const spr = () => { if (LIVE.get(e.id) !== e || !e.okno.czeka) return; if (oknoZajete(e)) { setTimeout(spr, 500); return; } const g2 = e.okno.czeka; e.okno.czeka = null; oknoPodmien(e, g2); }; setTimeout(spr, 500); }
     else e.okno.czeka = g;
     return;
   }
@@ -17876,7 +17927,11 @@ async function zywaWiadomosc(e, d) {
     if (d.co === 'stan') odp(true, zywaOpis(p));
     else if (d.co === 'widok') { const x = d.widok; if (oknoStan(e.id) && zywaGrupa(x) && JSON.stringify(x).length < 4000) zywaWidok(zywaWidokKlucz(e0, p), x); odp(true); }
     else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); zywaGdzieDalej(e0, p, { o: e.id, x: d.gdzie }); if (typeof zywaGdzieObok === 'function') zywaGdzieObok(e0, p, d.gdzie); } odp(true); }
-    else if (d.co === 'drugie') { const w = zywaGrupa(d.widok) && JSON.stringify(d.widok).length < 4000 ? d.widok : null; if (e0.zywa !== p.klucz || !rekaWOknie(e)) odp(false, t('drugie okno otwiera tylko kliknięcie w tym oknie')); else odp(true, { okno: zywaDrugie(e.id, false, { widok: w, nazwa: lstr(d.nazwa, 40) }) }); }
+    else if (d.co === 'drugie') { // one click, one window
+      const w = zywaGrupa(d.widok) && JSON.stringify(d.widok).length < 4000 ? d.widok : null;
+      if (e0.zywa !== p.klucz || !rekaWOknie(e) || e0.drugieReka === e.rekaT) odp(false, t('drugie okno otwiera tylko kliknięcie w tym oknie'));
+      else { e0.drugieReka = e.rekaT; odp(true, { okno: zywaDrugie(e.id, false, { widok: w, nazwa: lstr(d.nazwa, 40) }) }); }
+    }
     else if (d.co === 'obecni') { e0.zywaObecni = true; odp(true, zywaObecniTeraz(p, e.id)); }
     else if (d.co === 'silnik') odp(true, zywaSilnik(p, e));
     else if (d.co === 'losuj' && e0.zywaPatrzy) odp(true, zywaLosuj(p, d));
@@ -18593,9 +18648,10 @@ function zywaInneOkna(id, p) {
    one from the window beside, and his keys lead that car from both. A tool may ask for it itself, right after his click in it (p.drugieOkno): the same scene
    through the eyes of the one he clicked, or a car on the stand beside the car on the road (24 Dec) */
 function zywaDrugie(id, kamera = false, o = {}) {
-  const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p) return null; if (phone) return zywaObok(id, w.type, zywaStOkna(w, p)); // one window at a time there: the second one waits in the bar
+  const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p) return null;
   const widok = okno => okno + ':' + ((e.gosc || {}).id || '-'), nid = zywaObok(id, w.type, { ...zywaStOkna(w, p), razem: undefined }); if (!nid) return null;
   zywaWidok(widok(nid), { ...(zywaWidok(widok(id)) || {}), ...(kamera ? { kamera: true, kat: undefined } : {}), ...(o.widok || {}) }); if (kamera || o.nazwa) L.wins[nid].title = winTitle(id).replace(/ · .*$/, '') + ' · ' + (o.nazwa || t('kamera')); // the camera has an angle of its own: from where he drives he sees already
+  if (phone) { updateHead(nid); return nid; } // one window at a time there: the second one has the whole screen, the first one waits in the bar
   zywaDwaObok(id, nid, 0.485); focusWin(kamera ? id : nid);
   if (kamera) zywaWiaz(id, nid, t('Obok stoi druga kamera na to samo auto: ciągnij, żeby ją obrócić. Klawisze prowadzą auto z obu okien.'), null);
   return nid;
@@ -19426,6 +19482,7 @@ Object.assign(TYPES, {
   przestrzen: { group: 'all', name: 'Przestrzeń', glyph: 't_przestrzen', fill: true, noZoom: true, key: 'przestrzen',
     desc: 'Twoje projekty w dwóch stanach: stały (tam, gdzie je położysz) i ciekły (wypełniają okno, ważniejsze większe). K przełącza.',
     stKey: st => (st && st.v) || 1, // the window keeps its own state (t, step of undo): no rebuild for it, onSt says it
+    menu: id => { const m = PRZ.get(id)?.inst?.api?.menuOkna?.(); return m ? [{ sep: true }, { label: t('Rozmiar według'), desc: m.miara.teraz, sub: b => openMenu(b, [{ head: t('Rozmiar według') }, ...m.miara.wybor]) }, ...m.przelaczniki] : []; },
     render: renderPrzestrzen, ctx: c => [PRZ_PASKI.get(c.id) || (PRZ_PASKI.set(c.id, h('span', { class: 'prz-pasek' })), PRZ_PASKI.get(c.id))] },
 });
 /* the look changed (theme, light/dark, life ramp: 45-settings.js applyLook sets data-* on <html>): colours follow without
@@ -24447,7 +24504,7 @@ function matDomPas(host, sel, say) {
     const praca = async (co) => { if (robi) return; robi = true; try { await co((i, n, nazwa) => say(t('{0} z {1}: {2}', i, n, nazwa))); } catch (err) { jtoast(t('Dom przerwał: {0}', String(err && err.message || err).slice(0, 160)), null, 9000); } finally { robi = false; say(''); rysuj(); } };
     const wez = l => praca(async krok => { matSay(await matWez(l, krok), sel); });
     host.replaceChildren(...[
-      wl && doDomu.length ? h('button', { class: 'btn mt-dodomu', type: 'button', onclick: ev => askPop(ev.currentTarget, { title: t('Zostaw w domu'), text: t('{0} ({1}). Potem masz je też na telefonie, a gry i edytory w Jaskini mogą z nich budować. Zobaczy je też znajomy z linku i agent, bo dom jest otwarty.', tn(doDomu.length, 'model', 'modele', 'modeli'), waga(doDomu)), ok: t('Zostaw w domu'), okClass: '', cancel: t('Nie') }, () => praca(async krok => { const n = await matZostaw(doDomu, krok); jtoast(t('W domu: {0}', tn(n, 'model', 'modele', 'modeli'))); })) }, icon('t_materialy', 14), h('span', { text: t('Zostaw w domu ({0})', doDomu.length) })) : null,
+      wl && doDomu.length ? h('button', { class: 'btn mt-dodomu', type: 'button', onclick: ev => askPop(ev.currentTarget, { title: t('Zostaw w domu'), text: t('{0} ({1}). Potem masz je też na telefonie, a gry i edytory w Jaskini mogą z nich budować. Zobaczy je każdy, kto wejdzie do Jaskini, i agenci.', tn(doDomu.length, 'model', 'modele', 'modeli'), waga(doDomu)), ok: t('Zostaw w domu'), okClass: '', cancel: t('Nie') }, () => praca(async krok => { const n = await matZostaw(doDomu, krok); jtoast(t('W domu: {0}', tn(n, 'model', 'modele', 'modeli'))); })) }, icon('t_materialy', 14), h('span', { text: t('Zostaw w domu ({0})', doDomu.length) })) : null,
       stad.length ? h('h4', { text: t('W domu, a nie w tej przeglądarce') }) : null,
       stad.length ? h('div', { class: 'jk-chips' }, stad.length > 1 ? h('button', { class: 'jk-chip', type: 'button', onclick: () => wez(stad) }, icon('plus', 13), h('span', { text: t('Weź wszystkie') }), h('small', { text: waga(stad) })) : null, stad.slice(0, 60).map(x => h('button', { class: 'jk-chip', type: 'button', title: x.nazwa, onclick: () => wez([x]) }, icon('t_materialy', 13), h('span', { text: stem(x.nazwa) }), h('small', { text: oknoRozmiar(x.rozmiar || 0) })))) : null,
       wl && zostaja.length ? h('p', { class: 'mt-note', text: t('Zostają tylko tutaj, bo mają pliki obok albo ważą ponad 1,5 MB: {0}. Zapisane jako .bbmodel albo .glb wejdą całe.', zostaja.map(m => m.name).slice(0, 6).join(', ')) }) : null,
