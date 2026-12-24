@@ -509,8 +509,10 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         nazwa: { typ: 'tekst', wymagana: true, opis: 'nazwa tego siedliska, np. "Wieża z siostrzenicą" albo "Kolonia #3"' },
         gosc: { typ: 'rzecz', rodzaj: 'gosc', wymagana: true, opis: 'narzędzie, którym ta praca otwiera się sama; praca do niego nie należy: otworzy ją każde inne, które czyta jej format' },
         format: { typ: 'tekst', opis: 'kształt stanu, np. mapa-klockow/2: po nim narzędzia poznają prace, które umieją otworzyć (cecha czyta narzędzia). Bez niego pracę otwiera tylko jej narzędzie i panele, które czytają wszystko' },
-        stan: { typ: 'dowolne', opis: 'mały stan świata wprost w rzeczy (JSON do 64 KB: bryły, pozycje, ziarno); większy stan leży w pliku wskazanym cechą plik' },
-        plik: { typ: 'rzecz', rodzaj: 'plik/1', opis: 'plik ze stanem świata, gdy stan jest większy niż 64 KB' },
+        stan: { typ: 'dowolne', opis: 'mały stan świata wprost w rzeczy (JSON do 64 KB: bryły, pozycje, ziarno); większy stan leży w zapisie bajtów (stan_zapis) albo w pliku (cecha plik)' },
+        stan_zapis: { typ: 'zapis', rodzaj: 'bajty/1', opis: 'większy stan świata (UTF-8 JSON powyżej 64 KB, do 1,5 MB) zapisany przez POST /api/srodowisko/bajty; do pobrania przez GET /api/srodowisko/bajty?rzecz=<id>&odcisk=<stan_zapis>' },
+        stan_rozmiar: { typ: 'liczba', opis: 'rozmiar stanu w bajtach UTF-8, gdy stan leży w stan_zapis' },
+        plik: { typ: 'rzecz', rodzaj: 'plik/1', opis: 'plik ze stanem świata, gdy stan leży jako osobny plik/1' },
         akt_swiata: { typ: 'liczba', opis: 'kolejny numer kroku albo zrzutu po stronie świata (liczba całkowita >= 0); chroni przed nadpisaniem nowszego stanu starszym zrzutem z uśpionej karty' },
         opis: { typ: 'tekst', opis: 'co w tym siedlisku zbudowano albo jaki to moment świata' },
         // 16 XII 2026 (Opus Code): praca z narzędzia, którą właściciel i agenci robią razem; opis drogi: /umowa-okna, część PRACE
