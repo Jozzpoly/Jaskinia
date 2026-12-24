@@ -33,3 +33,20 @@ test('LZ4. dwaj luźni postawieni obok siebie dalej są osobno, a członek rodzi
 test('LZ5. nowy projekt bez rodziny staje osobno, a nie w cudzej tacy', () => {
   const { regula } = start(), nowy = { id: 'n1', nazwa: 'Nowy', rodzina: 'nowe', luzem: true, miary: { a28: 0, a90: 0, c: 0, br: 0 } }, u = M.stanCiekly({ ...regula, z: 'reka' }, { rzeczy: [...rzeczy, nowy], okno }).uklad; assert.ok(dz(u).includes('luzem:n1')); assert.ok(u.dzielnice.filter((d) => /^r:/.test(d.klucz)).every((d) => !d.czlonkowie.includes('n1')));
 });
+// 24 XII, 20:05: próba z myszą na innym ziarnie pokazała, że duży projekt bez rodziny puszczony przy kaflu małej rodziny przestawiał wszystkie 27 pozostałych i sam robił się
+// paskiem 38 px. Rodzina zmieniała się przed ruchem, więc plansza liczyła pola od nowa z wag. Teraz ruch jest pierwszy, a rodzina idzie za miejscem.
+test('LZ6. kto staje między kaflami innej rodziny, należy do niej, a rusza się najwyżej rodzina, która bierze po nim puste pole; podgląd = wynik', () => {
+  const { regula, uklad: u } = start(), K = { rzeczy, okno }, dzS = new Map(u.dzielnice.flatMap((d) => d.czlonkowie.map((i) => [i, d.klucz]))); let ruchow = 0, najw = 0;
+  for (const X of rzeczy) for (const C of rzeczy) { if (X === C) continue; for (const co of ['n', 's', 'e', 'w', 'srodek']) {
+    const zm = co === 'srodek', pod = M.podgladUpuszczenia(regula, X.id, C.id, co, K), w = M.ruchMozaiki(regula, zm ? { co: 'zamien', a: X.id, b: C.id } : { co: 'wstawObok', id: X.id, cel: C.id, strona: co }, K).regula, rod = (r) => (r.luzem ? { rodzina: 'nowe', luzem: true } : { rodzina: r.rodzina });
+    const po = rzeczy.map((r) => { const { luzem: _l, ...b } = r; return r === X ? { ...b, ...rod(C) } : zm && r === C ? { ...b, ...rod(X) } : r; }), st = M.stanCiekly(w, { rzeczy: po, okno }).uklad; ruchow++;
+    for (const r of rzeczy) for (const [i, v] of kom(st, r.id).entries()) assert.ok(Math.abs(v - kom(pod, r.id)[i]) <= 24, `podgląd = wynik: ${X.id} ${co} ${C.id}, ${r.id}`); // pasek nazwy rodziny ma 24 px
+    for (const d of st.dzielnice) assert.ok(d.czlonkowie.every((i) => { const r = po.find((x) => x.id === i); return d.klucz === (r.luzem ? 'luzem:' + i : 'r:' + r.rodzina); }), 'każdy stoi w tacy swojej rodziny');
+    const ruszeni = rzeczy.filter((r) => r !== X && r !== C && kom(st, r.id).some((v, i) => Math.abs(v - kom(u, r.id)[i]) > 24)).map((r) => dzS.get(r.id)); if (zm) assert.deepEqual(ruszeni, [], `zamiana ${X.id} ${C.id}`); najw = Math.max(najw, new Set(ruszeni).size);
+    const [, , a, b] = kom(st, X.id), [, , c, d] = kom(u, C.id); if (!zm && dzS.get(X.id) !== dzS.get(C.id)) assert.ok(a >= 0.3 * c && b >= 0.3 * d, `nie pasek: ${X.id} ${co} ${C.id} ${a}×${b} w polu ${c}×${d}`); } }
+  console.log(`[rodzina za miejscem] ${ruchow} ruchów, najwięcej ruszonych cudzych rodzin ${najw}`); assert.ok(najw <= 2, String(najw));
+});
+test('LZ7. rodzina zmieniona z menu w mozaice też rusza tylko sąsiadów, a z pulpitu plansza liczy się jak dotąd', () => {
+  const { regula, uklad: u } = start(), K = { rzeczy, okno }, po = rzeczy.map((r) => { const { luzem: _l, ...b } = r; return r.id === 'r7' ? { ...b, rodzina: 'c' } : r; }), ile = (x) => rzeczy.filter((r) => r.id !== 'r7' && kom(x, r.id).some((v, i) => Math.abs(v - kom(u, r.id)[i]) > 24)).length;
+  const reka = M.stanCiekly(M.wyjmijZDrzew(regula, ['r7'], K), { rzeczy: po, okno }), wagi = M.stanCiekly(M.wyjmijZDrzew(regula, ['r7']), { rzeczy: po, okno }); assert.equal(reka.regula.z, 'reka'); assert.notEqual(wagi.regula.z, 'reka'); assert.ok(ile(reka.uklad) <= 4 && ile(reka.uklad) < ile(wagi.uklad), `${ile(reka.uklad)} i ${ile(wagi.uklad)}`);
+});

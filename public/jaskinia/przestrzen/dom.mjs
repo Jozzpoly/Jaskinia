@@ -882,16 +882,20 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       const ruchM = g.cel.strefa === 'srodek' ? { co: 'zamien', a: g.id, b: g.cel.cel } : { co: 'wstawObok', id: g.id, cel: g.cel.cel, strona: g.cel.strefa };
       // Jak w stanie stałym: kto staje między kaflami rodziny, należy do niej, a kto staje obok niej, obok wszystkiego albo przy kimś bez rodziny, należy do siebie.
       // Do 24 XII „Jaskinia” puszczona między kafle Feniksa stała w jego tacy i podnosiła jego licznik, a rodziny nie zmieniała (obca ręka).
-      const rn = poId.get(g.id) || {}, rc = poId.get(g.cel.cel) || {}, stara = rn.luzem ? '' : rn.rodzina || '', nowa = ruchM.co !== 'wstawObok' ? stara : g.cel.strefa.includes(':') || rc.luzem ? '' : rc.rodzina || '';
-      if (nowa !== stara) { regula = zRodzinami(new Map([[g.id, nowa || bezRodziny]])); odswiezDane(); przeliczStaly(); przeliczCiekly(); }
+      // Najpierw ruch na planszy, którą widać, a rodzina zaraz po nim: kafel stoi już w jej tacy. Odwrotna kolejność wkładała go najpierw do nowej rodziny według wagi i ruszała wszystkich.
+      const rod = (r) => (!r || r.luzem ? '' : r.rodzina || ''), rn = rod(poId.get(g.id)), rc = rod(poId.get(g.cel.cel)), idzie = new Map();
+      if (ruchM.co === 'zamien') { if (rn !== rc) idzie.set(g.id, rc).set(g.cel.cel, rn); } else { const nowa = g.cel.strefa.includes(':') ? '' : rc; if (nowa !== rn) idzie.set(g.id, nowa); }
       const w = M.ruchMozaiki(regula, ruchM, kont());
-      regula = w.regula;
+      regula = w.regula; if (idzie.size) { regula = zRodzinami(new Map([...idzie].map(([id, k]) => [id, k || bezRodziny])), null, null, true); odswiezDane(); przeliczStaly(); }
       if (w.zmiany.length) zapis.aktReki(w.zmiany);
       przeliczCiekly();
       poZmianieUkladu(ruchM.co === 'zamien' ? t_('zamiana w mozaice') : t_('wstawienie obok'), { reguleJuzMam: true });
       const na = (i) => (poId.get(i) || {}).nazwa || String(i), KRAWEDZ = { n: 'przy górnej krawędzi, obok wszystkiego', s: 'przy dolnej krawędzi, obok wszystkiego', e: 'przy prawej krawędzi, obok wszystkiego', w: 'przy lewej krawędzi, obok wszystkiego' };
       const STR = { n: 'nad {0}', s: 'pod {0}', e: 'z prawej od {0}', w: 'z lewej od {0}' };
-      powiedzWOknie(ruchM.co === 'zamien' ? t_('Zamienione miejscami: {0} ↔ {1}. Ctrl+Z cofa.', na(g.id), na(g.cel.cel)) : t_('{0} stoi teraz {1}. Ctrl+Z cofa.', na(g.id), g.cel.strefa[0] === 'K' ? t_(KRAWEDZ[g.cel.strefa[2]]) : g.cel.strefa[0] === 'D' ? t_(STR[g.cel.strefa[2]], t_('rodziny „{0}”', nazwaRodziny((g.zamrozony.dzielnice.find((d) => d.czlonkowie.includes(g.cel.cel)) || { klucz: 'r:' }).klucz.slice(2)))) : t_(STR[g.cel.strefa] || 'obok {0}', na(g.cel.cel))));
+      const S = g.cel.strefa, wR = idzie.get(g.id), tacka = (g.zamrozony.dzielnice.find((d) => d.czlonkowie.includes(g.cel.cel)) || { klucz: 'r:' }).klucz.slice(2);
+      const gdzie = S[0] === 'K' ? t_(KRAWEDZ[S[2]]) : S[0] === 'D' ? t_(STR[S[2]], t_('rodziny „{0}”', nazwaRodziny(tacka))) : t_(STR[S] || 'obok {0}', na(g.cel.cel));
+      powiedzWOknie(ruchM.co === 'zamien' ? t_(idzie.size ? 'Zamienione miejscami i rodzinami: {0} ↔ {1}. Ctrl+Z cofa.' : 'Zamienione miejscami: {0} ↔ {1}. Ctrl+Z cofa.', na(g.id), na(g.cel.cel))
+        : wR ? t_('{0} stoi teraz {1}, w rodzinie „{2}”. Ctrl+Z cofa.', na(g.id), gdzie, nazwaRodziny(wR)) : t_(idzie.size ? '{0} stoi teraz {1}, poza rodzinami. Ctrl+Z cofa.' : '{0} stoi teraz {1}. Ctrl+Z cofa.', na(g.id), gdzie));
     } else {
       if (g.zmiany && g.zmiany.length) zapis.aktReki(g.zmiany);
       poZmianieUkladu(t_('położenie'));
@@ -1255,13 +1259,14 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     poZmianieUkladu(etykieta, { reguleJuzMam: true });
   }
   // reguła po zmianie rodzin: id -> klucz ('' = poza rodzinami, null = z powrotem do swojej z danych)
-  function zRodzinami(zmiany, klucz = null, nazwa = null) {
+  function zRodzinami(zmiany, klucz = null, nazwa = null, stoja = false) { // stoja: na planszy każdy stoi już tam, gdzie ma stać
     const cel = (id) => (zmiany.get(id) === null ? zDanych.rzeczy.get(id) || '' : zmiany.get(id)), R = { ...(regula.rodziny || {}) }, N = { ...(regula.nazwy || {}) }, ruszone = [...zmiany.keys()].filter((id) => poId.has(id) && (poId.get(id).rodzina || '') !== cel(id));
     for (const id of zmiany.keys()) if (cel(id) === (zDanych.rzeczy.get(id) || '')) delete R[id]; else R[id] = cel(id);
     if (nazwa !== null) { if (nazwa) N[klucz] = nazwa; else delete N[klucz]; }
     for (const k of Object.keys(N)) if (/^moja:/.test(k) && !Object.values(R).includes(k)) delete N[k]; // rodziny, z której wszyscy wyszli, już nie ma
     const { rodziny: _r, nazwy: _n, ...reszta } = regula;
-    return M.wyjmijZDrzew({ ...reszta, ...(Object.keys(R).length ? { rodziny: R } : {}), ...(Object.keys(N).length ? { nazwy: N } : {}) }, ruszone);
+    const nowaR = { ...reszta, ...(Object.keys(R).length ? { rodziny: R } : {}), ...(Object.keys(N).length ? { nazwy: N } : {}) };
+    return stoja ? nowaR : M.wyjmijZDrzew(nowaR, ruszone, t >= 0.5 ? kont() : null); // w mozaice rusza się tylko to, czego dotknęła ręka
   }
   const nazwaRodziny = (k) => nazwyRodzin.get(k) || k || t_('Bez rodziny');
   const nowaRodzina = (ids) => P.nazwij(t_('Nazwa nowej rodziny'), '', (n) => { if (n) dajRodzine(ids, 'moja:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t_('nowa rodzina: {0}', n), n); }, punktMenu);
