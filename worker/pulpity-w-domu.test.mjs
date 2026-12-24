@@ -227,6 +227,15 @@ test('gość i strona bez domu nie wołają tego pliku; stary stan bez pulpitów
   assert.equal(zamien(x, () => { throw new Error('nie tu'); }), x);
 });
 
+test('treść nie ustępuje wskazaniu bez rzeczy, a niedoszłe „wspólne” nie pozwala po cichu przykryć tutejszej pracy', () => {
+  const o = pulpit(2), t = pulpit(3), cz = { v: 1, h: odciskD(o.d), czeka: 1 };
+  assert.equal(scalPodloge(o, o, { v: 1, h: 'inny', czeka: 1 }).v, o);
+  assert.ok(Object.keys(scalPodloge(cz, o, t).v.d.regula.dodane).length === 3);
+  assert.equal(scalPodloge(cz, o, t).przegrany, null);
+  const t2 = { v: 1, d: { uklad: { v: 1, miejsca: {}, grupy: [], t: 0 }, regula: { v: 1, dodane: { 'd:inne00': { r: 'notatka', tekst: 'z innego' } } } } };
+  assert.ok(scalPodloge(cz, o, t2).v.d.regula.dodane[rzeczNa(0)[0]], 'to, co było tylko tutaj, zostaje');
+});
+
 test('odcisk nie zależy od kolejności pól', () => {
   assert.equal(odciskD({ uklad: { a: 1, b: 2 } }), odciskD({ uklad: { b: 2, a: 1 } }));
 });

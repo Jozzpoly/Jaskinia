@@ -61,7 +61,11 @@ function trzy(b, o, t, wglab, licz) {
 export function scalPodloge(b, o, t) {
   const hb = odciskPodlogi(b), ho = odciskPodlogi(o), ht = odciskPodlogi(t);
   if (ho === ht) return { v: zTrescia(o) || !zTrescia(t) ? o : t, przegrany: null };
-  if (ho === hb) return { v: t, przegrany: null };
+  // treścią nigdy nie przykrywamy wskazania na coś, czego w domu nie ma
+  if (zTrescia(o) && wskazaniem(t) && !t.w) return { v: o, przegrany: null };
+  // „wspólne”, które nigdy do domu nie doszło (czeka, bez rzeczy), nie dowodzi, że ta strona nic nie zmieniła: wtedy sumujemy
+  const niedoszle = wskazaniem(b) && !!b.czeka && !b.w;
+  if (ho === hb && !(niedoszle && zTrescia(o) && zTrescia(t))) return { v: t, przegrany: null };
   if (ht === hb) return { v: o, przegrany: null };
   if (!o) return { v: t, przegrany: null };
   if (!t) return { v: o, przegrany: null };
@@ -216,14 +220,16 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     zamien(stan, (p, droga) => { if (zTrescia(p)) { const id = zakladka(stan, droga); if (id) zywe.push({ p, id, nazwa: stan.spaces[droga[1]].name }); else migawki.push(p); } return p; });
     zamien(kopie, (p) => { if (zTrescia(p)) migawki.push(p); return p; });
     if (!zywe.length && !migawki.length) { uwazaj(waga(stan)); return zapisz(cialo, o); }
-    const wsk = new Map(), czekaja = new Map();
+    const wsk = new Map(), czekaja = new Map(), przed = zderzone.size;
     // najpierw zakładki: zapisany układ o tej samej treści bierze potem ich rzecz i nic nie kosztuje
     for (const { p, id, nazwa } of zywe) {
       const w = await wyslijZakladke(id, p.d, nazwa, o);
-      if (w === 'zderzenie') { zderzone.add(id); return { status: 409, odp: { ok: false, status: 409, blad: 'pulpit zmienił się na innym urządzeniu' } }; }
+      if (w === 'zderzenie') { zderzone.add(id); continue; }
       if (w) wsk.set(p, w);
       else { const r = zak[id]; wsk.set(p, r ? { v: 1, w: r.w, h: r.h, a: r.wersja, czeka: 1 } : { v: 1, h: odciskD(p.d), czeka: 1 }); czekaja.set(p, id); }
     }
+    // wszystkie zderzenia naraz, żeby jeden odczyt i jedno scalenie je załatwiły; stan czeka
+    if (zderzone.size > przed) return { status: 409, odp: { ok: false, status: 409, blad: 'pulpit zmienił się na innym urządzeniu' } };
     let niepelne = czekaja.size > 0;
     for (const p of migawki) {
       const w = await wyslijMigawke(p.d, o);
