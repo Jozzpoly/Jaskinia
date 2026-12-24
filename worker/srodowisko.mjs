@@ -2870,7 +2870,7 @@ export class Srodowisko {
   ktoNapisal(zapis, gra = null) {
     const a = this.q(`SELECT kto, kiedy, op FROM akty WHERE zapis = ? AND co = 'zapisz' ORDER BY nr LIMIT 1`, zapis)[0]; if (!a) return null;
     const op = gra && /^(.+)-\d+-\d+\.kod$/.exec(a.op), r = op && this.q(`SELECT a.glowa, z.tresc FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.kto = ? AND a.op = ?`, a.kto, op[1] + '.p')[0];
-    let powod = ''; if (r && r.glowa === 'rzecz:' + gra) try { powod = String(JSON.parse(r.tresc).cechy.zmiana || '').replace(/^[^:]*\.(?:js|html): /, ''); } catch { /* bez powodu */ }
+    let powod = ''; if (r && r.glowa === 'rzecz:' + gra) try { powod = String(JSON.parse(r.tresc).cechy.zmiana || '').replace(/^[0-9a-f]{10} [^:]*\.(?:js|html): /, ''); } catch { /* bez powodu */ }
     return { kto: a.kto, kiedy: new Date(a.kiedy).toISOString(), ...(powod ? { powod } : {}) };
   }
   poprzedniModul(id, nazwa, teraz, kto) {

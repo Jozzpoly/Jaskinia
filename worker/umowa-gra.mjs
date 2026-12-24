@@ -108,7 +108,7 @@ Moduł z linijką   export const zywy = true;   wchodzi w otwarte okna w biegu, 
   - Liczbę przepisaną raz przy starcie (const R = PROMIEN * 2) gra zobaczy po staremu. Czytaj ją z modułu tam, gdzie jej używasz, albo przelicz na słowo window: addEventListener('jk-moduly', (e) => …), w e.detail są nazwy z końcówką: ['silnik.js'].
   - Nasłuch (addEventListener) zakładaj na stronie albo w module, który nie jest żywy, i niech woła funkcję z żywego: addEventListener('keydown', (e) => klawisz(e)). Założony w żywym module zostałby przy starym kodzie.
 Moduł bez tej linijki, nowy moduł i zmiana strony wchodzą z całą nową wersją gry: człowiek dostaje „nowa wersja: wczytaj”, a w oknie z własnym miejscem w menu wchodzi ona sama, gdy skończy grać. Żywe moduły wchodzą dalej, także wtedy, gdy reszta na to czeka.
-Każda podmiana ma półtorej sekundy próby. Gdy gra sypnie wtedy błędem, którego przedtem nie było, okno samo wraca do poprzedniego modułu, jedzie dalej i mówi, gdzie to było (silnik.js:3). Gość z linkiem dostaje nowe moduły po odświeżeniu.
+Każda podmiana ma półtorej sekundy próby. Gdy gra sypnie wtedy błędem, którego przedtem nie było, okno samo wraca do poprzedniego modułu, jedzie dalej i mówi pod grą, gdzie to było (silnik.js:3). Poprawiony moduł wchodzi tak samo. W oknie, na które nikt nie patrzy, żywe moduły czekają, aż ktoś spojrzy. Gość z linkiem dostaje nowe po odświeżeniu.
 jk jest w każdym module, bez importu. Próbuj u siebie, nie na wspólnej grze: npm run dom -- --gra <folder> stawia folder z modułami w domu próbnym, a zapisany plik po chwili jest w otwartym oknie. Do prawdziwego domu wyślij to, co działa.
 
 Wspólne liczby gry. Każda linia dopisuje swoje do jednego modułu, a suwaki i scena mają je od razu, w środku jazdy:
@@ -116,10 +116,12 @@ Wspólne liczby gry. Każda linia dopisuje swoje do jednego modułu, a suwaki i 
   export const zywy = true;
   export const POCZATEK = { silnik: { moment: 420 }, kamera: { daleko: 9 } };
   export const OPIS = { 'silnik.moment': { nazwa: 'Moment', od: 0, do: 3000, jedn: 'Nm' }, 'kamera.daleko': { nazwa: 'Kamera daleko', od: 2, do: 60, jedn: 'm' } };
-  // strona
+  // strona (<script type="module">)
+  import { POCZATEK, OPIS } from 'gra/nastawy.js';
   const p = await jk.praca({ nazwa: 'Gra', format: 'gra/1', poczatek: POCZATEK, opis: OPIS });
   addEventListener('jk-moduly', (e) => { if (e.detail.includes('nastawy.js')) p.dopisz({ poczatek: POCZATEK, opis: OPIS }); });
   // każdy inny moduł dostaje scenę jako argument i czyta liczbę w chwili użycia: krok(cialo, p.stan)
+  Nowa liczba jest w p.stan od razu, a w scenie i na suwakach po próbie, gdy moduł zostaje.
   Rządzi scena (p.stan). POCZATEK daje tylko to, czego w niej jeszcze nie ma: nowa liczba w module nie przestawi suwaka, który człowiek już ruszył. Chcesz ją zmienić w trwającej grze: jaskinia_praca-zmien albo p.zmien.
 
 Teren w Box3D (ta sama siatka dla obrazu i dla fizyki):

@@ -1352,6 +1352,7 @@ const EN = {
   'nowa wersja ma błąd: {0}': 'the new version has an error: {0}',
   'strona gry': 'the page of the game',
   'Po wczytaniu wejdzie: {0}': 'Comes in with the load: {0}',
+  'w biegu nie weszło: {0}': 'did not go in while running: {0}',
   'agent zdjął to narzędzie z Miejsca': 'an agent took this tool down from the Place',
   'Narzędzia „{0}” nie ma już w Miejscu: agent je zdjął.': 'The tool “{0}” is no longer in the Place: an agent took it down.',
   'ta Jaskinia nie pisze w Miejscu w imieniu narzędzia': 'this Jaskinia does not write to the Place on behalf of a tool',

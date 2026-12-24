@@ -8066,6 +8066,7 @@ const EN = {
   'nowa wersja ma błąd: {0}': 'the new version has an error: {0}',
   'strona gry': 'the page of the game',
   'Po wczytaniu wejdzie: {0}': 'Comes in with the load: {0}',
+  'w biegu nie weszło: {0}': 'did not go in while running: {0}',
   'agent zdjął to narzędzie z Miejsca': 'an agent took this tool down from the Place',
   'Narzędzia „{0}” nie ma już w Miejscu: agent je zdjął.': 'The tool “{0}” is no longer in the Place: an agent took it down.',
   'ta Jaskinia nie pisze w Miejscu w imieniu narzędzia': 'this Jaskinia does not write to the Place on behalf of a tool',
@@ -15732,6 +15733,7 @@ function liveVisibility() {
     const vis = !!(rt && !rt.el.hidden && !rt.el.classList.contains('off') && !rt.el.classList.contains('behind') && !document.hidden);
     if (vis !== e.vis) { e.vis = vis; liveTalk(e, { type: 'visible', visible: vis }); if (vis && e.changedLater) changedToGuest(e); }
   }
+  if (typeof modulyWidoczne === 'function') modulyWidoczne(); // the living parts of a game that nobody looked at (52m-moduly.js)
 }
 document.addEventListener('visibilitychange', liveVisibility);
 
@@ -15814,7 +15816,7 @@ function pobierzEksportGoscia(e) {
 function liveBar(c, e, extUrl) {
   const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' }), jazda = h('b', { class: 'lv-jazda', hidden: true }), rozni = h('span', { class: 'lv-rozni', hidden: true });
   const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
-  const biegu = h('span', { class: 'lv-newer', hidden: true }); // a part of the game that has just gone in, or why a new one did not (52m-moduly.js)
+  let narysowane = ''; const biegu = h('span', { class: 'lv-newer', hidden: true }); // a part of the game that has just gone in, or why a new one did not (52m-moduly.js)
   const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
   const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
     onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
@@ -15847,9 +15849,13 @@ function liveBar(c, e, extUrl) {
     const g = e.newer, znak = modulyZnak(e);
     biegu.hidden = !znak; if (znak && biegu.textContent !== znak.tekst) fill(biegu, h('span', { class: znak.klasa, role: 'status', title: znak.tytul, text: znak.tekst })); // drawn once, not with every number the game sends
     newer.hidden = !g;
-    if (g === 'gone') fill(newer, h('span', { class: 'lv-gone', text: t('agent zdjął to narzędzie z Miejsca') }));
-    else if (g) fill(newer, h('button', { class: 'jk-tb lv-upd', type: 'button', title: (e.modulyCzeka && e.modulyCzeka.url === g.url ? t('Po wczytaniu wejdzie: {0}', e.modulyCzeka.co) + '\n' : '') + guestTip(g),
-      onclick: () => c.rerender() }, icon('reset', 13), h('span', { text: t('nowa wersja: wczytaj') }))); // drawing takes the version of the day (renderLive); no undo step, the house no longer serves the old one
+    const nowe = !g ? '' : g === 'gone' ? 'gone' : (e.modulyCzeka && e.modulyCzeka.url === g.url ? t('Po wczytaniu wejdzie: {0}', e.modulyCzeka.co) + '\n' : '') + guestTip(g);
+    if (nowe !== narysowane) { // a button drawn anew between the press and the release of the mouse never gets its click, and a game sends its numbers many times a second (hand, 24 Dec)
+      narysowane = nowe;
+      if (g === 'gone') fill(newer, h('span', { class: 'lv-gone', text: t('agent zdjął to narzędzie z Miejsca') }));
+      else if (g) fill(newer, h('button', { class: 'jk-tb lv-upd', type: 'button', title: nowe,
+        onclick: () => c.rerender() }, icon('reset', 13), h('span', { text: t('nowa wersja: wczytaj') }))); // drawing takes the version of the day (renderLive); no undo step, the house no longer serves the old one
+    }
   };
   const sub = x => { if (x === e) draw(); };
   liveSubs.add(sub);
@@ -16009,7 +16015,7 @@ function guestOf(r) {
     : typeof c.adres === 'string' && (/^https:\/\//.test(c.adres) || (NA_TYM_KOMPIE && /^http:\/\/127\.0\.0\.1[:/]/.test(c.adres))) ? liveSafeUrl(c.adres) : null;
   if (!url) return null;
   return { id: r.id, url, tytul: lstr(r.tytul || c.nazwa, 60) || t('narzędzie bez nazwy'), opis: lstr(c.opis, 240),
-    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, polka: ['tworzenie', 'swiat', 'podglad', 'czesc'].includes(c.polka) ? c.polka : null, zmiana: lstr(c.zmiana, 160), kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0, od: Date.parse(r.utworzono || r.zmieniono) || 0, okno: oknoOf(c.okno), format: typeof c.format === 'string' ? c.format.slice(0, 60) : null, czyta: arr(c.czyta).filter(x => typeof x === 'string').slice(0, 20), zewn: !(typeof c.kod === 'string' && GOSC_KOD.test(c.kod)), wersja: r.wersja }; // okno, wersja: 52d-okno-rzecz.js
+    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, polka: ['tworzenie', 'swiat', 'podglad', 'czesc'].includes(c.polka) ? c.polka : null, zmiana: typeof c.zmiana === 'string' && c.zmiana.startsWith(String(c.kod).slice(0, 10) + ' ') ? lstr(c.zmiana.slice(11), 160) : '', kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0, od: Date.parse(r.utworzono || r.zmieniono) || 0, okno: oknoOf(c.okno), format: typeof c.format === 'string' ? c.format.slice(0, 60) : null, czyta: arr(c.czyta).filter(x => typeof x === 'string').slice(0, 20), zewn: !(typeof c.kod === 'string' && GOSC_KOD.test(c.kod)), wersja: r.wersja }; // okno, wersja: 52d-okno-rzecz.js
 }
 /* only a page that came with data from the Miejsce (dane-starej.mjs writes estate.zrodla) has a Miejsce to ask; a copy
    saved as a file or built the old way has none, and asking would only leave a failed request behind */
@@ -16054,7 +16060,7 @@ function settleGuests() {
     if (modulyProbuj(e, guestNow(e.gosc.id))) continue; // only some parts of the game changed: they may go in while it runs (52m-moduly.js)
     if (e.okno) { oknoUstal(e); continue; }
     const g = guestNow(e.gosc.id);
-    const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url ? g : null;
+    const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url || e.modulyCzesc ? g : null; // modulyCzesc: only a part of a newer version went in here
     const key = now && now !== 'gone' ? now.url : now;
     if (key !== (e.newer && e.newer !== 'gone' ? e.newer.url : e.newer)) { e.newer = now; liveChanged(e); }
   }
@@ -17870,7 +17876,7 @@ function oknoUstal(e) {
   if (g === undefined) return;
   if (g === null) { oknoPas(e, t('Agent zdjął to okno z domu; działa do zamknięcia.')); return; }
   if (e.okno.czeka && e.okno.czeka.url !== g.url) e.okno.czeka = g;
-  if (g.url !== e.url && g.url !== e.okno.zla) oknoPodmien(e, g);
+  if ((g.url !== e.url || e.modulyCzesc) && g.url !== e.okno.zla) oknoPodmien(e, g); // modulyCzesc: some parts here are newer than the version this window names (52m-moduly.js)
   else if (g.url === e.url && e.okno.zla) { e.okno.zla = null; oknoPas(e, null); } // the house came back to what runs here
 }
 /* „Wróć do poprzedniej wersji”: one click, the thing in the house goes back a version (a new version itself, so it can be undone) */
@@ -18152,8 +18158,9 @@ function zywaDopelnij(st, pocz, znane, s = []) {
    a ride, when another hand has just added a number to the game (p.dopisz). od: the window that has these fields already */
 function zywaPola(p, tu, d, od = null) {
   const pocz = d.poczatek && typeof d.poczatek === 'object' ? d.poczatek : {}, pelny = zywaDopelnij(p.d.stan, pocz, new Set(p.znane)), nowe = pelny === p.d.stan ? null : ZS.roznica(p.d.stan, pelny);
-  p.poczatki = [...(p.poczatki || []).slice(-9), { pocz, znane: [...p.znane] }]; // the room the work lives in may not have these fields yet (52h-pokoj.js)
-  p.znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])];
+  const znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])]; // the room the work lives in may not have these fields yet (52h-pokoj.js); a call that brings nothing new must not push the first ones out
+  if (!p.poczatki || znane.length > p.znane.length || nowe) p.poczatki = [...(p.poczatki || []).slice(-9), { pocz, znane: [...p.znane] }];
+  p.znane = znane;
   if (nowe) zywaZmiana(p, nowe, { samo: true, od });
   zywaOpisz(p, tu, d.opis && typeof d.opis === 'object' ? d.opis : {}); if (p.l && p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy, p.format); // the scene keeps what this tool says of its parts, also when the tool is closed
 }
@@ -19472,7 +19479,8 @@ function jazdaRysunek(e, st, zmien) {
    nowa: auto jedzie dalej, tylko zawieszenie liczy już inaczej.
    Okno mówi, z czego jest złożone. Gdy dom ma nowszą wersję, strona pyta go tylko o to, czego oknu brakuje, i podaje mu same zmienione moduły. Inna
    strona gry, nowy moduł albo taki, który nie jest żywy, idzie zwykłą drogą: „nowa wersja: wczytaj” albo podmiana obok (52d-okno-rzecz.js). Żywe wchodzą
-   także wtedy, gdy reszta czeka: dwóch agentów pisało jedną grę (24 XII), jeden wysłał zwykły moduł i okno przestało dostawać żywe od obu, bez słowa. */
+   także wtedy, gdy reszta czeka: dwóch agentów pisało jedną grę (24 XII), jeden wysłał zwykły moduł i okno przestało dostawać żywe od obu, bez słowa.
+   Okno, w którym weszła tylko część, stoi między wersjami (modulyCzesc): gdy dom cofnie się do tej, którą ono podaje za swoją, nowe kawałki też wracają. */
 const MODUL_ZAPIS = /^[0-9a-f]{64}$/, MODUL_NAZWA = /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}\.js$/;
 function modulyCzytaj(d) {
   const sa = {};
@@ -19481,31 +19489,37 @@ function modulyCzytaj(d) {
 }
 /* słowa ramki o modułach: z czego jest złożona i jak poszła podmiana */
 function modulyWiadomosc(e, d) {
-  if (d.type === 'moduly') { e.moduly = modulyCzytaj(d); return; }
+  if (d.type === 'moduly') { e.moduly = modulyCzytaj(d); if (d.cala === true) e.modulyCzesc = false; return; } // cala: the page has just loaded, so it is one whole version
   const p = e.modulyPyt;
   if (p && p.id === d.id) { e.modulyPyt = null; p.ok({ ok: d.ok === true, blad: lstr(d.blad, 200) }); }
 }
+/* a game nobody looks at draws no frames, so a slip in its new part would show only when somebody comes back to it (the second eyes, 24 Dec). Its living parts wait for that */
+const modulyWidac = e => !document.hidden && e.vis !== false;
+function modulyWidoczne() { let l = false; for (const e of LIVE.values()) if (e.modulyPotem && modulyWidac(e)) { e.modulyPotem = null; l = true; } if (l) settleGuests(); }
 /* true: próba trwa, więc zwykła droga nowej wersji czeka; po niej settleGuests zapyta jeszcze raz */
 function modulyProbuj(e, g) {
-  if (!g || !e.moduly || g.zewn || g.url === e.url) return false;
+  if (!g || !e.moduly || g.zewn || (g.url === e.url && !e.modulyCzesc)) return false;
   if (e.modulyW && !(g.wersja > e.modulyW)) return true; // the list is older than what already went in here: a fresh one is on its way, and nothing older is offered
   if (e.modulyNie === g.url) return false;
-  if (!e.modulyLeci) e.modulyLeci = modulyPodmien(e, g).catch(() => false).then(ok => { e.modulyLeci = null; if (!ok) e.modulyNie = g.url; if (LIVE.get(e.id) !== e) return; if (ok && e.url !== g.url) readGuests(true); else settleGuests(); }); // two lines wrote one after another: the house gave the newer one (a review, 24 Dec: asked again at once, it asked seventy times a second)
+  if (e.modulyPotem === g.url && !modulyWidac(e)) return true;
+  if (!e.modulyLeci) e.modulyLeci = modulyPodmien(e, g).catch(() => false).then(ok => { e.modulyLeci = null; if (e.modulyPotem) { modulyWidoczne(); return; } if (!ok) e.modulyNie = g.url; if (LIVE.get(e.id) !== e) return; if (ok && e.url !== g.url) readGuests(true); else settleGuests(); }); // two lines wrote one after another: the house gave the newer one (a review, 24 Dec: asked again at once, it asked seventy times a second)
   return true;
 }
 async function modulyPodmien(e, g) {
+  e.modulyPotem = null;
   const ma = e.moduly, r = await fetch('/api/srodowisko/moduly?okno=tak&rzecz=' + g.id + '&znam=' + Object.values(ma.sa).map(x => x.z.slice(0, 10)).join(','), { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(o => (o.ok ? o.json() : null));
   if (LIVE.get(e.id) !== e || !r || !r.ok || !MODUL_ZAPIS.test(r.kod)) return false;
   const inne = Object.keys(r.sa).filter(n => !ma.sa[n] || ma.sa[n].z !== r.sa[n]), zywe = inne.filter(n => ma.sa[n] && ma.sa[n].zywy && r.nowe[n] && r.nowe[n].e);
   const czeka = [...(r.strona !== ma.strona ? [t('strona gry')] : []), ...inne.filter(n => !zywe.includes(n)), ...Object.keys(ma.sa).filter(n => !r.sa[n])]; // these need the whole new version
   if (czeka.length && !zywe.length) return false;
-  let weszly = zywe;
+  if (zywe.length && !modulyWidac(e) && !(e.okno && czeka.length)) { e.modulyPotem = g.url; return false; } // a window from the house takes a whole new version best when nobody looks
+  let weszly = zywe, zle = '';
   if (zywe.length) {
     const podaj = l => new Promise(ok => { const id = uid('m-'); e.modulyPyt = { id, ok }; setTimeout(() => ok(null), 7500); liveTalk(e, { type: 'moduly-nowe', id, nowe: Object.fromEntries(l.map(n => [n, r.nowe[n]])) }); });
-    let o = await podaj(zywe), zle = o && !o.ok ? o.blad : o ? '' : t('okno nie odpowiedziało'); if (LIVE.get(e.id) !== e) return false;
+    let o = await podaj(zywe); zle = o && !o.ok ? o.blad : o ? '' : t('okno nie odpowiedziało'); if (LIVE.get(e.id) !== e) return false;
     if (zle) { // a slip of one hand must not hold back what the others wrote: each part has its own try
       weszly = []; if (o && zywe.length > 1) for (const n of zywe) { o = await podaj([n]); if (LIVE.get(e.id) !== e) return false; if (o && o.ok) weszly.push(n); else zle = (o && o.blad) || t('okno nie odpowiedziało'); }
-      if (weszly.length < zywe.length) { if (!czeka.length) e.modulyBlad = { url: g.url, tekst: zle }; /* with the rest waiting it may only need what waits, and comes in together with it */ logEv(t('{0}: nowa wersja nie weszła w biegu ({1}); działa poprzednia', liveName(e), zle)); }
+      if (weszly.length < zywe.length) { e.modulyBlad = { url: g.url, tekst: zle, razem: !!czeka.length }; /* razem: with the rest waiting it may only need what waits, and comes in together with it */ logEv(t('{0}: nowa wersja nie weszła w biegu ({1}); działa poprzednia', liveName(e), zle)); }
     }
   }
   const url = new URL('/gosc/' + r.kod, location.href).href, st = L.wins[e.id]?.st, cala = !czeka.length && weszly.length === inne.length;
@@ -19515,6 +19529,7 @@ async function modulyPodmien(e, g) {
     setTimeout(() => { if (LIVE.get(e.id) !== e) return; liveChanged(e); if (e.okno) updateHead(e.id); }, 12e3);
     logEv(t('{0}: weszło w biegu: {1}', liveName(e), e.wBiegu.tekst));
   }
+  e.modulyCzesc = !cala && (weszly.length > 0 || !!e.modulyCzesc);
   e.modulyCzeka = cala ? null : { url: g.url, co: [...czeka, ...zywe.filter(n => !weszly.includes(n))].join(', ') };
   liveChanged(e); if (e.okno) updateHead(e.id);
   return cala;
@@ -19523,7 +19538,7 @@ async function modulyPodmien(e, g) {
 function modulyGlowa(id) { const e = LIVE.get(id), z = e && e.okno && modulyZnak(e); return z ? [h('span', { class: 'ok-biegu', role: 'status', title: z.tytul, text: z.tekst })] : []; }
 /* mały znak na pasku okna przez kilkanaście sekund: co przed chwilą weszło i czyje to; albo dlaczego nowa wersja nie ruszyła */
 function modulyZnak(e) {
-  if (e.modulyBlad && e.newer && e.newer.url === e.modulyBlad.url) return { klasa: 'lv-gone', tytul: e.modulyBlad.tekst, tekst: t('nowa wersja ma błąd: {0}', e.modulyBlad.tekst) };
+  if (e.modulyBlad && e.newer && e.newer.url === e.modulyBlad.url) return { klasa: 'lv-gone', tytul: e.modulyBlad.tekst, tekst: e.modulyBlad.razem ? t('w biegu nie weszło: {0}', e.modulyBlad.tekst) : t('nowa wersja ma błąd: {0}', e.modulyBlad.tekst) };
   return e.wBiegu && (!e.newer || e.wBiegu.czesc) && Date.now() - e.wBiegu.t < 11e3 ? { klasa: 'lv-biegu', tytul: t('Ten kawałek gry właśnie się zmienił, a gra jedzie dalej'), tekst: t('weszło: {0}', e.wBiegu.tekst) } : null;
 }
 

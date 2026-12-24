@@ -169,21 +169,25 @@ export function brakujace(nazwa, tekst, sa) {
 // Podmiana ma próbę: przez półtorej sekundy okno patrzy, czy gra nie sypie błędem, którego przedtem nie było. Sypie, to wraca poprzedni moduł razem z
 // pamięcią. Bez tego jedna literówka zatrzymywałaby jazdę u każdego, a odkąd żywy moduł wchodzi także wtedy, gdy reszta gry czeka na wczytanie, mógłby
 // do niej nie pasować. Wyjątek w klatce kończy pętlę gry (requestAnimationFrame, także w three.js), zanim poprosi ona o następną, więc na czas próby prosi
-// o nią okno; gra, która prosiła na początku klatki, nie dostaje drugiej, bo szłaby dwa razy szybciej.
+// o nią okno; gra, która prosiła na początku klatki, nie dostaje drugiej, bo szłaby dwa razy szybciej. Odmowa sieci i obietnica odrzucona poza nowymi
+// modułami winy na nie nie zrzucają. `proba` mówi grze, czy moduł zostaje: liczby, które dopisuje (p.dopisz), idą do sceny dopiero wtedy.
 const START = String.raw`(function(M,I){var A={},P={},W=window;
 function adres(t,n){var u=URL.createObjectURL(new Blob([t+"\n//# sourceURL=gra/"+n],{type:"text/javascript"}));A[u]=n;return u}
 function posrednik(n,m){var N=JSON.stringify(n);return adres("import * as __m from "+JSON.stringify(adres(m.t,n))+";let "+m.e.map(function(x,i){return "__"+i+"=__m["+JSON.stringify(x)+"]"}).join(",")+";export{"+m.e.map(function(x,i){return "__"+i+" as "+x}).join(",")+"};window.__jkModuly.P["+N+"]={ns:__m,ustaw:function(n){"+m.e.map(function(x,i){return "__"+i+"=n["+JSON.stringify(x)+"]"}).join(";")+"}};",n)}
-W.__jkModuly={P:P,skad:function(x){var s=String(x&&(x.error&&x.error.stack||x.stack)||""),m=/gra\/([\w-]+\.js):(\d+)/.exec(s);return m?m[1]+":"+m[2]:x&&A[x.filename]?A[x.filename]+(x.lineno?":"+x.lineno:""):""}};
+W.__jkModuly={P:P,proba:null,skad:function(x){var s=String(x&&(x.error&&x.error.stack||x.stack)||""),m=/gra\/([\w-]+\.js):(\d+)/.exec(s);return m?m[1]+":"+m[2]:x&&A[x.filename]?A[x.filename]+(x.lineno?":"+x.lineno:""):""}};
 for(var n in M)I["gra/"+n]=M[n].e?posrednik(n,M[n]):adres(M[n].t,n);
 var s=document.createElement("script");s.type="importmap";s.textContent=JSON.stringify({imports:I});document.currentScript.after(s);
 function mow(t,d){d.jaskinia=1;d.type=t;if(parent!==W)parent.postMessage(d,"*")}
-function powiedz(){var sa={};for(var n in M)sa[n]={z:M[n].z,zywy:!!M[n].e};mow("moduly",{sa:sa,strona:STRONA_Z})}
-var kolej=Promise.resolve(),znane={},proba=null;
+function powiedz(cala){var sa={};for(var n in M)sa[n]={z:M[n].z,zywy:!!M[n].e};mow("moduly",{sa:sa,strona:STRONA_Z,cala:cala===1})}
+var kolej=Promise.resolve(),znane={},proba=null,nowi=[];
 function slad(x){var b=x&&(x.error||x.reason)||x;return W.__jkModuly.skad(x).split(":")[0]+"|"+String(b&&b.message||x&&x.message||b).slice(0,120)}
-function slysze(e){var s=slad(e);if(Object.hasOwn(znane,s))return;if(proba)proba(e);else if(Object.keys(znane).length<300)znane[s]=1}
+function winny(e){var b=e.reason;if(e.type==="error")return !/^ResizeObserver loop/.test(e.message||"");return !/fetch|NetworkError|AbortError|TimeoutError/.test(String(b))&&nowi.some(function(n){return String(b&&b.stack||"").indexOf("gra/"+n)>=0})}
+function slysze(e){var s=slad(e);if(Object.hasOwn(znane,s))return;if(proba&&winny(e))proba(e);else if(Object.keys(znane).length<300)znane[s]=1}
 addEventListener("error",slysze);addEventListener("unhandledrejection",slysze);
-var raf=W.requestAnimationFrame.bind(W),prosby=0;
-W.requestAnimationFrame=function(f){prosby++;return raf(function(t){var p=prosby;try{f(t)}catch(b){if(proba&&prosby===p)W.requestAnimationFrame(f);throw b}})};
+var raf=W.requestAnimationFrame.bind(W),prosby={};
+function ile(f){return proba?prosby[f]||0:0}
+W.requestAnimationFrame=function(f){if(typeof f!=="function")return raf(f);if(proba)prosby[f]=ile(f)+1;return raf(function(t){var bylo=ile(f),r;function dalej(){if(proba&&ile(f)===bylo)W.requestAnimationFrame(f)}
+try{r=f(t)}catch(b){dalej();throw b}if(proba&&r&&typeof r.then==="function")r.then(null,dalej)})};
 function powiedzGrze(l){W.dispatchEvent(new CustomEvent("jk-moduly",{detail:l}))}
 async function podmien(d){var n,nowe={},przed={};
 for(n in d.nowe){var x=d.nowe[n];if(!M[n]||!M[n].e||!P[n]||!x||!x.e)throw new Error(n+": ten moduł wchodzi tylko z całą nową wersją");M[n].e.forEach(function(k){if(x.e.indexOf(k)<0)throw new Error(n+": nie ma już "+k)})}
@@ -191,13 +195,13 @@ for(n in d.nowe)nowe[n]=await import(adres(d.nowe[n].t,n));
 function wroc(){for(var k in przed){if(P[k].ns!==przed[k])try{if(typeof przed[k].przejmij==="function")przed[k].przejmij(nowe[k])}catch(b){}P[k].ustaw(przed[k]);P[k].ns=przed[k]}}
 try{for(n in nowe){przed[n]=P[n].ns;if(typeof nowe[n].przejmij==="function")nowe[n].przejmij(przed[n]);P[n].ustaw(nowe[n]);P[n].ns=nowe[n]}}
 catch(b){wroc();throw b}
-var zle=null,l=Object.keys(nowe);
-await new Promise(function(ok){proba=function(e){if(!zle){zle=e;ok()}};powiedzGrze(l);setTimeout(ok,1500)});proba=null;
+var zle=null,l=nowi=Object.keys(nowe),koniec;prosby={};W.__jkModuly.proba=new Promise(function(ok){koniec=ok});
+await new Promise(function(ok){proba=function(e){if(!zle){zle=e;ok()}};powiedzGrze(l);setTimeout(ok,1500)});proba=W.__jkModuly.proba=null;koniec(!zle);
 if(zle){wroc();powiedzGrze(l);throw zle.error||zle.reason||zle}
 for(n in nowe)M[n]=d.nowe[n];powiedz()}
 addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1||d.type!=="moduly-nowe"||!d.nowe)return;
 kolej=kolej.then(function(){return podmien(d)}).then(function(){mow("moduly-wynik",{id:d.id,ok:true})},function(x){var g=W.__jkModuly.skad(x);mow("moduly-wynik",{id:d.id,ok:false,blad:((g?g+": ":"")+(x&&x.message||x)).slice(0,300)})})});
-powiedz()})`;
+powiedz(1)})`;
 const wSkrypcie = (o) => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
 // Moduł taki, jakiego potrzebuje okno: zapis, tekst z nazwami tej gry i nazwy, które wystawia (null: nie wchodzi w biegu).
@@ -325,7 +329,7 @@ export async function zmienModuly(s, kto, c, { slad = null } = {}) {
     const k = await s.kod(kto, calosc, { op: `${op}-${proba}-s`, slad });
     if (!k.ok) return k;
     const { zmiana: _, ...cechy } = rz.cechy, powod = typeof c.powod === 'string' ? c.powod.trim() : ''; // po co ta zmiana: stoi przy wersji gry, w spisie modułów i na pasku okna, w które wchodzi
-    const o = await s.ruch(kto, { op, co: 'poloz', rodzaj: 'gosc/1', rzecz: rz.id, wersja: rz.wersja, cechy: { ...cechy, kod: k.zapis, ...(powod ? { zmiana: `${zmiany.map((z) => z.nazwa).join(', ')}: ${powod}`.slice(0, 300) } : {}) } }, { slad });
+    const o = await s.ruch(kto, { op, co: 'poloz', rodzaj: 'gosc/1', rzecz: rz.id, wersja: rz.wersja, cechy: { ...cechy, kod: k.zapis, ...(powod ? { zmiana: `${k.zapis.slice(0, 10)} ${zmiany.map((z) => z.nazwa).join(', ')}: ${powod}`.slice(0, 300) } : {}) } }, { slad });
     if (!o.ok && o.status === 409) { const dzis = s.rzecz(rz.id); if (dzis && dzis.wersja !== rz.wersja) continue; }
     if (!o.ok) return o;
     if (o.skutek === 'propozycja') uwagi.push('To propozycja całej gry z tej chwili: gdy ktoś zmieni grę, zanim ją przyjmą, wyślij zmianę jeszcze raz.');

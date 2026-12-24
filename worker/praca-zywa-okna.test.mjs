@@ -82,6 +82,13 @@ test('ZO6b. liczba dopisana w środku jazdy (p.dopisz): stoi w scenie, w drugim 
   assert.deepEqual(J.ZYWE.get(J.LIVE.get('a').zywa).d.kroki.length, 1, 'to nie jest krok'); reka(r, () => r.p.zmien((s) => { s.mgla = 0.9; })); await J.spokoj(); assert.equal(stan(a).mgla, 0.9);
   await vm.runInContext("p.dopisz({ poczatek: { mgla: 0.1 } })", a); await J.spokoj(); assert.equal(stan(a).mgla, 0.9, 'nowa liczba początkowa nie nadpisuje tego, co stoi');
   assert.match(await vm.runInContext("p.dopisz({ poczatek: { x: 1 } }).then(() => 'weszło', (e) => e.message)", r), /tylko patrzy/); assert.deepEqual(J.slowa, []);
+  // w trakcie próby nowego modułu (worker/moduly.mjs): w p.stan od razu, do sceny dopiero, gdy moduł zostaje; cofnięty nie zostawia po sobie nic
+  vm.runInContext("window.__jkModuly = { proba: new Promise((ok) => { window.koniec = ok; }) }; window.q = p.dopisz({ poczatek: { moc: 1, zbedne: 1, wiatr: { sila: 3 } }, opis: { 'wiatr.sila': { nazwa: 'Wiatr' } } })", a);
+  assert.deepEqual([stan(a).wiatr, 'zbedne' in stan(a), stan(b).wiatr, stan(a).moc], [{ sila: 3 }, false, undefined, 7], 'gra liczy z nowej liczby od następnej klatki'); vm.runInContext('koniec(false)', a); await vm.runInContext('q', a); await J.spokoj();
+  assert.deepEqual([stan(a).wiatr, stan(b).wiatr, a.p.opis['wiatr.sila']], [undefined, undefined, undefined], 'moduł cofnięty');
+  vm.runInContext("window.__jkModuly = { proba: Promise.resolve(true) }; window.q = p.dopisz({ poczatek: { wiatr: { sila: 420 } }, opis: { 'wiatr.sila': { nazwa: 'Wiatr' } } })", a); await vm.runInContext('q', a); await J.spokoj();
+  assert.deepEqual([stan(a).wiatr, stan(b).wiatr, r.p.opis['wiatr.sila']?.nazwa], [{ sila: 420 }, { sila: 420 }, 'Wiatr'], 'poprawiony wchodzi ze swoją liczbą');
+  const n = J.ZYWE.get(J.LIVE.get('a').zywa).poczatki.length; for (let i = 0; i < 12; i++) await vm.runInContext("p.dopisz({ poczatek: { moc: 1 } })", a); assert.equal(J.ZYWE.get(J.LIVE.get('a').zywa).poczatki.length, n, 'to samo jeszcze raz niczego nie dokłada');
 });
 
 test('ZO7. okno dostaje tylko swoją pracę: cudzego klucza nie przeczyta ani nie zmieni', async () => {

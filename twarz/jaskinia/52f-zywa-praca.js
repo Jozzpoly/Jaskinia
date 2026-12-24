@@ -175,8 +175,9 @@ function zywaDopelnij(st, pocz, znane, s = []) {
    a ride, when another hand has just added a number to the game (p.dopisz). od: the window that has these fields already */
 function zywaPola(p, tu, d, od = null) {
   const pocz = d.poczatek && typeof d.poczatek === 'object' ? d.poczatek : {}, pelny = zywaDopelnij(p.d.stan, pocz, new Set(p.znane)), nowe = pelny === p.d.stan ? null : ZS.roznica(p.d.stan, pelny);
-  p.poczatki = [...(p.poczatki || []).slice(-9), { pocz, znane: [...p.znane] }]; // the room the work lives in may not have these fields yet (52h-pokoj.js)
-  p.znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])];
+  const znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])]; // the room the work lives in may not have these fields yet (52h-pokoj.js); a call that brings nothing new must not push the first ones out
+  if (!p.poczatki || znane.length > p.znane.length || nowe) p.poczatki = [...(p.poczatki || []).slice(-9), { pocz, znane: [...p.znane] }];
+  p.znane = znane;
   if (nowe) zywaZmiana(p, nowe, { samo: true, od });
   zywaOpisz(p, tu, d.opis && typeof d.opis === 'object' ? d.opis : {}); if (p.l && p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy, p.format); // the scene keeps what this tool says of its parts, also when the tool is closed
 }

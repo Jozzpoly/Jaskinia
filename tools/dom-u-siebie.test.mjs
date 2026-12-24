@@ -50,7 +50,7 @@ test('dom u siebie: gość czyta, właściciel wchodzi jednym adresem, zapisany 
   assert.equal(globalThis.fetch, siecPrzed, 'po zamknięciu sieć wraca do poprzedniego stanu');
 });
 
-test('gra z folderu: staje w domu próbnym, a zapisany plik jest po chwili nową wersją; plik z błędem nie zatrzymuje pilnowania', { timeout: 60000 }, async () => {
+test('gra z folderu: staje w domu próbnym, a zapisany plik jest po chwili nową wersją; odmowa, plik w połowie zapisu i cudza zmiana nie zatrzymują pilnowania', { timeout: 60000 }, async () => {
   const katalog = mkdtempSync(join(tmpdir(), 'dom-gra-')), gra = mkdtempSync(join(tmpdir(), 'gra-')), dom = await postaw({ port: 0, katalog, siec: false }), slowa = [];
   try {
     writeFileSync(join(gra, 'index.html'), '<!doctype html><title>Kulka</title><script type="module">import { ile } from "./kula.js"; ile();</script>'); writeFileSync(join(gra, 'kula.js'), '// Kula\r\nexport const zywy = true;\r\nexport const ile = () => 1;\r\n'); writeFileSync(join(gra, 'notatki.txt'), 'nie idzie');
@@ -58,7 +58,12 @@ test('gra z folderu: staje w domu próbnym, a zapisany plik jest po chwili nową
     assert.deepEqual([g.nazwa, (await stan()).moduly.map((m) => [m.nazwa, m.zywy])], ['Kulka', [['kula.js', true]]]);
     writeFileSync(join(gra, 'kula.js'), '// Kula\nexport const zywy = true;\nexport const ile = () => 2;\n'); assert.ok(await az(async () => (await stan('kula.js')).tekst.includes('=> 2')), 'zapisany plik stoi w domu'); assert.ok(await az(() => slowa.some((t) => /kula\.js \(wchodzi w biegu\)/.test(t))), slowa.join(' | '));
     writeFileSync(join(gra, 'teren.js'), '// Teren\nexport const y = 0;\n'); writeFileSync(join(gra, 'index.html'), '<!doctype html><title>Kulka</title><script type="module">import { ile } from "./kula.js"; import { y } from "./teren.js"; ile(y);</script>');
-    assert.ok(await az(async () => { const s = await stan('index.html'); return s.ok && s.tekst.includes('teren.js') && (await stan()).moduly.length === 2; }), 'nowy moduł i strona'); rmSync(join(gra, 'teren.js')); assert.ok(await az(async () => (await stan()).moduly.length === 1), 'zdjęty plik znika z gry'); await g.zamknij();
+    assert.ok(await az(async () => { const s = await stan('index.html'); return s.ok && s.tekst.includes('teren.js') && (await stan()).moduly.length === 2; }), 'nowy moduł i strona'); rmSync(join(gra, 'teren.js')); assert.ok(await az(async () => (await stan()).moduly.length === 1), 'zdjęty plik znika z gry');
+    const STR = '<!doctype html><title>Kulka</title><script type="module">import { ile } from "./kula.js"; ile();</script>', cudza = (nazwa, zamien) => fetch(dom.adres + '/api/srodowisko/modul', { method: 'POST', headers: { ...H.headers, 'content-type': 'application/json' }, body: JSON.stringify({ rzecz: g.rzecz, nazwa, zamien }) }).then((o) => o.json());
+    writeFileSync(join(gra, 'index.html'), '<script type="importmap">{"imports":{}}</script>' + STR); assert.ok(await az(() => slowa.some((t) => /własną mapę importu/.test(t))), 'odmowa domu jest powiedziana: ' + slowa.join(' | '));
+    writeFileSync(join(gra, 'kula.js'), ''); await new Promise((r) => setTimeout(r, 400)); assert.equal((await stan()).moduly.length, 1, 'pusty plik to zapis w połowie, nie zdjęcie');
+    assert.equal((await cudza('index.html', [{ stare: 'Kulka', nowe: 'Kulka 2' }])).ok, true); writeFileSync(join(gra, 'index.html'), STR + '<!-- po cudzej -->'); writeFileSync(join(gra, 'kula.js'), '// Kula\nexport const zywy = true;\nexport const ile = () => 3;\n');
+    assert.ok(await az(async () => (await stan('index.html')).tekst.includes('po cudzej') && (await stan('kula.js')).tekst.includes('=> 3')), 'zapis po cudzej zmianie: ' + slowa.join(' | ')); await g.zamknij();
   } finally { await dom.zamknij(); for (const k of [katalog, gra]) rmSync(k, { recursive: true, force: true }); }
 });
 
