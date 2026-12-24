@@ -247,7 +247,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function wsunWWidok(akt) {
     if (!akt || akt.co !== 'przesun' || t !== 0 || !(akt.zmiany && akt.zmiany.length)) return; const R = akt.zmiany.map((z) => reka.rzeczy.get(z.id)).filter(Boolean), K = reka.kam, m = 6 / K.k; if (!R.length) return;
     const x0 = Math.min(...R.map((r) => r.x)), y0 = Math.min(...R.map((r) => r.y)), W = Math.max(...R.map((r) => r.x + r.w)) - x0, H = Math.max(...R.map((r) => r.y + r.h)) - y0, vx = K.x + m, vy = K.y + m, vw = okno.w / K.k - 2 * m, vh = okno.h / K.k - 2 * m; if (W > vw || H > vh) return;
-    const dx = x0 < vx ? vx - x0 : x0 + W > vx + vw ? vx + vw - x0 - W : 0, dy = y0 < vy ? vy - y0 : y0 + H > vy + vh ? vy + vh - y0 - H : 0; if ((!dx && !dy) || Math.abs(dx) > 0.65 * W || Math.abs(dy) > 0.65 * H) return;
+    const cz = 1 / K.k, dx = x0 < K.x - cz ? vx - x0 : x0 + W > K.x + okno.w / K.k + cz ? vx + vw - x0 - W : 0, dy = y0 < K.y - cz ? vy - y0 : y0 + H > K.y + okno.h / K.k + cz ? vy + vh - y0 - H : 0; // tylko naprawdę ucięta: dosunięta do sąsiada przy samym brzegu zostaje na jego linii
+    if ((!dx && !dy) || Math.abs(dx) > 0.65 * W || Math.abs(dy) > 0.65 * H) return;
     for (const z of akt.zmiany) { const r = reka.rzeczy.get(z.id); if (!r) continue; r.x += dx; r.y += dy; z.po = { ...z.po, x: z.po.x + dx, y: z.po.y + dy }; plyna.add(r.id); }
   }
   function ustapPoPuszczeniu(akt) {
