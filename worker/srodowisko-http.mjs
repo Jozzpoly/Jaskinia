@@ -212,20 +212,25 @@ function ktoWzial(s, id) {
 }
 // Co właściciel zrobił z tym, co pytający położył i na co czeka: odpowiedź na prośbę, przyjęcie albo odrzucenie propozycji z powodem,
 // haczyk i uwaga przy potrzebie. To idzie w samą rzecz, a skrzynka czytała tylko słowa, więc twarz mówiła mu „agent to przeczyta”,
-// a agent nie miał skąd się dowiedzieć (Fable, 24 XII 2026). Prośby i propozycje czyta po rodzaju, bo jest ich kilka; potrzeb jest
-// kilkaset, więc tylko po akcie: kto pyta co krok, czyta kilka wierszy, a kto pyta bez kursora, znajdzie je na samej liście.
-const JEGO_RUCH = { 'prosba/1': ['stan', 'odpowiedz'], 'propozycja/1': ['stan', 'powod'], 'potrzeba/1': ['odebrane', 'jego_uwaga'] };
+// a agent nie miał skąd się dowiedzieć (Fable, 24 XII 2026). Liczy się po dzienniku, nie po stanie rzeczy: stan pamięta tylko ostatnią
+// rękę, więc odpowiedź ginęła, gdy ktoś potem tę rzecz poprawił. Jeden wpis to jeden jego ruch i tylko to, co ten ruch zmienił; sama
+// poprawka treści nie jest odpowiedzią. Bez kursora patrzy na ostatnie 2000 aktów domu.
+const JEGO_RUCH = { 'prosba/1': ['stan', 'odpowiedz'], 'propozycja/1': ['stan', 'powod', 'wynik'], 'potrzeba/1': ['odebrane', 'jego_uwaga'] };
 function jegoRuchy(s, kto, { od, ile, najnowsze }) {
   if (najnowsze || kto === s.wlasciciel) return { ruchy: [], wiecej: false };
-  const blisko = s.ostatniNr() - od < 400, l = [];
-  for (const [rodzaj, pola] of Object.entries(JEGO_RUCH)) {
-    if (rodzaj === 'potrzeba/1' && !blisko) continue;
-    for (const x of s.wszystkie({ rodzaj, ...(blisko ? { po: od } : {}) })) {
-      if (x.utworzyl !== kto || x.zmienil !== s.wlasciciel || x.wersja <= od) continue;
-      l.push({ rzecz: x.id, akt: x.wersja, od: x.zmienil, kiedy: x.zmieniono, rodzaj, przy: s.tytul(x), ...Object.fromEntries(pola.filter((p) => x.cechy[p] !== undefined && x.cechy[p] !== null).map((p) => [p, x.cechy[p]])) });
-    }
+  const akty = s.aktyRekiNa({ reka: s.wlasciciel, czyje: kto, rodzaje: Object.keys(JEGO_RUCH), od: od > 0 ? od : Math.max(0, s.ostatniNr() - 2000) }), ruchy = [];
+  const rzeczy = akty.length ? s.rzeczyWiele([...new Set(akty.map((a) => a.rzecz))]) : new Map();
+  for (const a of akty) {
+    const x = rzeczy.get(a.rzecz), h = x ? s.historia(x.id) : [], i = h.findIndex((w) => w.akt === a.akt), teraz = x ? s.wersja(x.id, a.akt) : null, przedtem = i > 0 ? s.wersja(x.id, h[i - 1].akt) : null;
+    if (!teraz) continue; // leży tam, dokąd pytający nie ma wstępu
+    const zmiana = Object.fromEntries(JEGO_RUCH[x.rodzaj].filter((p) => JSON.stringify(teraz.cechy[p]) !== JSON.stringify(przedtem?.cechy[p])).map((p) => [p, teraz.cechy[p] ?? null]));
+    if (teraz.odlozone !== !!przedtem?.odlozone) zmiana.odlozone = teraz.odlozone;
+    if (!Object.keys(zmiana).length) continue;
+    if (ruchy.length === ile) return { ruchy, wiecej: true };
+    const c = x.cechy.tresc?.cechy || {}, przy = x.rodzaj === 'propozycja/1' ? String(c.nazwa || c.tytul || c.tresc || x.cechy.rodzaj).slice(0, 200) : s.tytul(x);
+    ruchy.push({ rzecz: x.id, akt: a.akt, od: s.wlasciciel, kiedy: teraz.kiedy, rodzaj: x.rodzaj, przy, ...zmiana });
   }
-  l.sort((a, b) => a.akt - b.akt); return { ruchy: l.slice(0, ile), wiecej: l.length > ile };
+  return { ruchy, wiecej: false };
 }
 // Wiadomości i słowa na jednym kursorze: gdy którejś listy jest więcej, kursor staje na jej ostatnim pokazanym akcie, a druga
 // lista kończy się tam samo, więc następne pytanie niczego nie zgubi ani nie powtórzy. Gdy pokazano wszystko, kursorem jest

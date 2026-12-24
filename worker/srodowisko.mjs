@@ -789,6 +789,13 @@ export class Srodowisko {
     return this.q(`SELECT a.nr, a.kto, a.kiedy, a.glowa, a.z_zapisu, a.cialo, (SELECT json_extract(z.tresc, '$.cechy.od') FROM zapisy z WHERE z.id = a.zapis) AS od_wtedy FROM akty a WHERE a.co = 'przesun' AND a.glowa LIKE 'rzecz:%' AND a.nr > ? ORDER BY a.nr DESC LIMIT ?`, od | 0, limit);
   }
 
+  // Numery aktów, którymi `reka` (właściciel) ruszyła rzeczy położone przez `czyje`, od aktu `od`, najstarsze pierwsze. Treści nie oddaje:
+  // podaje ją wersja(), a ta patrzy oczami pytającego. CROSS JOIN trzyma kolejność: najpierw świeży ogon dziennika, potem rzecz po kluczu.
+  aktyRekiNa({ reka, czyje, rodzaje, od }) {
+    return this.q(`SELECT a.nr AS akt, r.id AS rzecz FROM akty a CROSS JOIN rzeczy r ON r.id = substr(a.glowa, 7)
+      WHERE a.nr > ? AND a.kto = ? AND a.co = 'przesun' AND a.glowa LIKE 'rzecz:%' AND r.utworzyl = ? AND r.rodzaj IN (SELECT value FROM json_each(?)) ORDER BY a.nr`, od | 0, reka, czyje, JSON.stringify(rodzaje));
+  }
+
   // Historia rzeczy: każda wersja ma kolejny numer (1, 2, 3…) i znacznik `akt`, czyli numer aktu, który ją ustawił.
   // Z opcjonalnym `limit` (np. 50 przy GET /api/srodowisko/rzecz) czyta od końca B-drzewa akty_glowa najwyżej `limit + 1`
   // najnowszych wpisów: z nadmiarowego wiersza wie od razu, czy historia jest ucięta (`lista.wiecej = true`), a numery
