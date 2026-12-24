@@ -73,14 +73,14 @@ test('ZB-W2. karta, która przejęła zapis w drodze od drugiej karty, nie cofa 
   for (let i = 0; i < 6; i++) { A.zmien(p, (s) => { s.l.push(3 + i); }); await Z.idz(26000, () => B.zmien(q, (s) => { s.czas++; }, { samo: true }), 400); } await Z.idz(60000);
   t.diagnostic(JSON.stringify([p.d.stan.l, q.d.stan.l, D.rzecz(p.dom.id).cechy.stan.l, 'wDrodze w B: ' + !!q.wDrodze, 'wersje A/B/dom: ' + [p.dom.w, q.dom.w, D.rzecz(p.dom.id).wersja]])); assert.deepEqual([p.d.stan.l, q.d.stan.l], Array(2).fill([1, 2, 3, 4, 5, 6, 7, 8]));
 });
-test('ZB-W3. karta w tle i karta na ekranie: po przejściu prawo ruszania świata ma ta na ekranie, a świat idzie pełnym tempem', async (t) => {
-  const D = await dom(), Z = zegar(), zamek = { wzial: null }, locks = (kto) => ({ request: (_, o, cb) => { if (zamek.wzial) return Promise.resolve(cb(null)); zamek.wzial = kto; return Promise.resolve(cb({})).finally(() => { zamek.wzial = null; }); } });
+test('ZB-W3. karta w tle i karta na ekranie: po przejściu prawo ruszania świata ma ta na ekranie, a świat idzie pełnym tempem', async (t) => { for (const faza of [0, 480, 990]) { // karta w tle budzi się równo z sekundą, więc liczy się, w którym jej ułamku stoi ta na ekranie; przy 0 i 990 świat stał
+  const D = await dom(), Z = zegar(); Z.t += faza - Z.t % 1000; const zamek = { wzial: null }, locks = (kto) => ({ request: (_, o, cb) => { if (zamek.wzial) return Promise.resolve(cb(null)); zamek.wzial = kto; return Promise.resolve(cb({})).finally(() => { zamek.wzial = null; }); } });
   const S = [0, 1].map((i) => { const s = strona(D, Z, { a: { zywa: 'p-wspolna1' } }); s.navigator.locks = locks('karta' + i); return s; }), w = []; for (const s of S) w.push(await s.otworz('a', { czas: 0 })); S.forEach((s, i) => { s.naKanal = (m) => { if (m.silnik) Z.ustaw(() => S[1 - i].S.zywaOddajSilnik(m.silnik, m.widac), 2); }; });
   const n = [0, 0], T = [0, 1].map(() => ({ wolno: true, spytam: 0 })), tyk = (i) => { const x = T[i], e = S[i].LIVE.get('a'); if (!x.wolno) { if (Z.t > x.spytam) { x.wolno = S[i].S.zywaSilnik(w[i], e); x.spytam = Z.t + 1000; } return; } if (S[i].S.zywaSilnik(w[i], e)) n[i]++; else { x.wolno = false; x.spytam = Z.t + 1000; } }; // tak robi moge() w narzędziu
   const petla = (i) => { const krok = () => { tyk(i); const co = S[i].document.hidden ? 1000 : 250; Z.ustaw(krok, S[i].document.hidden ? 1000 - (Z.t % 1000) : co); }; Z.ustaw(krok, 10 + i * 40); }; S[1].document.hidden = true; petla(0); petla(1); await Z.idz(20000);
   const przed = [...n]; S[0].ukryj(true); if (w[0].zamek) w[0].zamek(); S[1].ukryj(false); const okna = []; for (let i = 0; i < 6; i++) { const m = [...n]; await Z.idz(20000); okna.push([n[0] - m[0], n[1] - m[1]]); }
-  t.diagnostic('pierwsze 20 s (karta 1 na ekranie): ' + JSON.stringify(przed) + '; po przejściu do karty 2, co 20 s [w tle, na ekranie]: ' + JSON.stringify(okna)); assert.ok(okna[1][1] >= 60, 'na ekranie powinno być ok. 80 tyknięć na 20 s: ' + JSON.stringify(okna));
-});
+  t.diagnostic('pierwsze 20 s (karta 1 na ekranie): ' + JSON.stringify(przed) + '; po przejściu do karty 2, co 20 s [w tle, na ekranie]: ' + JSON.stringify(okna)); assert.ok(okna[1][1] >= 60, 'na ekranie powinno być ok. 80 tyknięć na 20 s (ułamek ' + faza + '): ' + JSON.stringify(okna)); assert.equal(okna.at(-1)[0], 0, 'karta w tle nie rusza świata');
+} });
 
 // --- ile dom dostaje zapisów ---
 test('ZB-B0. stół działa: ręka zmienia, praca idzie do domu raz po ciszy, wersja agenta wchodzi jako krok', async () => {
