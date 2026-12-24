@@ -228,8 +228,11 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const kiedy = P.kiedy ? P.kiedy(rp.last_ts) : '';
     const ile = P.ile ? P.ile(rp.commits || 0, 'commit', 'commity', 'commitów') : `${rp.commits || 0} ${t_('commitów')}`;
     const zyA = k.ash ? t_('zakończone') : rp.last_ts ? kiedy : rp.projekt ? t_('nowy projekt') : t_('pusto: bez commitów'), zyB = k.ash || rp.last_ts ? ile : '';
-    k.zyT.replaceChildren(h('span', { class: 'prz-zy-a', text: zyA }), ...(zyB ? [h('span', { class: 'prz-zy-s', text: ' · ' }), h('span', { class: 'prz-zy-b', text: zyB })] : []));
+    // całymi kawałkami: gdzie „4 godz. temu” albo „2045 commitów” się nie mieści, zostaje „4 godz.” i „2045”, a nie „4 godz. te…” i „2045 com…” (obca ręka na 1366 px, 24 XII)
+    const kawalki = (x, przed) => { const d = x.indexOf(': '), i = x.lastIndexOf(' '), l = d > 0 ? [x.slice(0, d), x.slice(d)] : i > 0 && x.split(' ').length <= 3 ? [x.slice(0, i), ' ' + x.slice(i + 1)] : [x]; return l.map((y, j) => h('span', null, !j && przed ? h('span', { class: 'prz-zy-s', text: przed }) : null, y)); };
+    k.zyT.replaceChildren(h('span', { class: 'prz-zy-a' }, ...kawalki(zyA)), ...(zyB ? [h('span', { class: 'prz-zy-b' }, ...kawalki(zyB, ' · '))] : []));
     k.dlZycia = [zyA.length, zyB.length];
+    k.najZycia = Math.max(...[...k.zyT.querySelectorAll('.prz-zy-a > :first-child, .prz-zy-b > :first-child')].map((x) => x.lastChild.textContent.length), 0); // najdłuższy kawałek, bez którego wiersz nic nie mówi
     // co to jest: opis z repo, a pierwsze zdanie README tylko wtedy, gdy samo nie jest techniką (notatki „[!IMPORTANT]” itp.)
     const lead0 = rp.readme && rp.readme.lead ? pierwszeZdanie(rp.readme.lead) : '';
     const lead = lead0 && !TECH.test(lead0) ? lead0 : '';
@@ -554,7 +557,8 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     ];
     const kolW = sw - padL - padX - zW - sygW;
     // wiersz życia tylko tam, gdzie zmieści sens; próg stromy, bo blady wiek w kolorze prawie tła wyglądał jak usterka
-    czesci[1].alfa *= zyDwa ? tnij((kolW - 46) / 8, 0, 1) : tnij((kolW - 70) / 10, 0, 1);
+    // „zakończone” to jedno słowo: gdzie nie wchodzi całe, wiersza nie ma
+    czesci[1].alfa *= zyDwa ? tnij((kolW - 46) / 8, 0, 1) : tnij((kolW - 70) / 10, 0, 1); czesci[1].alfa *= tnij((kolW - (k.najZycia || 0) * 6.9 - 12 * wk) / 2 + 1, 0, 1);
     const P2 = M.przydzialMiejsca(czesci, wys, dostepne);
     // wykres jest sprężysty: miejsce, którego nic już nie wzięło, idzie w jego wysokość (do 30% rzeczy), więc duży kafel
     // nie zostaje pustą płytą, a wykres w dużym ma rozdzielczość, nie większy krój

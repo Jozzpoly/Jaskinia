@@ -242,7 +242,10 @@ function wcKroj() { // read once in a pass: read between writes it would make th
   }
   return wcKrojD;
 }
-document.fonts?.ready?.then(() => { wcMiary.clear(); wcImiona.clear(); wcWer++; });
+/* The title face comes after the first drawing when the page opens on the wall: at that moment nothing was loading yet, so „ready” had long been said, the names were
+   measured in the face that stood in for it, and after every reload seven of fifty lost their ends („Ciało i ru…”, „MinecraftL…”; a blind hand, 24 Dec) */
+const wcPoKrojach = () => { wcMiary.clear(); wcImiona.clear(); wcWer++; for (const w of WALLS.values()) w.paint(); };
+document.fonts?.ready?.then(wcPoKrojach); document.fonts?.addEventListener?.('loadingdone', wcPoKrojach);
 function wcSzer(tekst, st) { // width per pixel of type size
   const k = st + '|' + tekst; let w = wcMiary.get(k);
   if (w === undefined) {

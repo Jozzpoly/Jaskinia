@@ -189,6 +189,25 @@ function patchApp(source) {
   return source;
 }
 
+// Narzędzie powstało na ciemnym tle i do 24 XII brało z motywu Jaskini tylko tło i płytę: w jasnym wyglądzie nagłówki i „Upuść tutaj pliki PNG” były prawie białe
+// na białym, a u góry stała ciemna smuga (obca ręka, 24 XII). W oknie każda barwa ma więc źródło w motywie: tekst, pola, kreski i komunikaty są mieszane z jego ról.
+const TX = 'var(--jk-tekst,#eee9df)', mix = (kolor, ile, tlo = 'var(--panel)') => `color-mix(in srgb,${kolor} ${ile}%,${tlo})`;
+const SZACHOWNICA = `background-color:${mix(TX, 5)};background-image:` + [[45, '25%,transparent 25%', 1], [-45, '25%,transparent 25%', 1], [45, '75%', 0], [-45, '75%', 0]].map(([k, x, pierwszy]) => (pierwszy ? `linear-gradient(${k}deg,var(--kratka) ${x})` : `linear-gradient(${k}deg,transparent 75%,var(--kratka) ${x})`)).join(',');
+const BARWY_DOMU = [
+  `:root{color:${TX};background:var(--bg);--pole:${mix(TX, 7)};--rysa:${mix(TX, 24)};--kratka:${mix(TX, 13)};--danger:var(--jk-znak,#e18b76);--ok:var(--jk-zywe,#9dc58f)}`,
+  'body{background:var(--bg)}', '.panel{background:var(--panel);box-shadow:none}',
+  `.dropzone{border-color:var(--rysa);background:${mix('var(--accent)', 6, 'transparent')}}.dropzone:focus-visible,.dropzone.drag-over{background:${mix('var(--accent)', 14, 'transparent')}}`,
+  `.drop-icon{background:${mix('var(--accent)', 18)};color:var(--accent)}`, '.button.primary{color:var(--jk-tlo,#211a12)}',
+  `.button.secondary,.icon-button,.tiny-button{background:var(--pole);border-color:var(--rysa);color:${TX}}.button.secondary:hover:not(:disabled){background:${mix(TX, 14)}}`,
+  `.button.danger{background:${mix('var(--danger)', 14)};border-color:${mix('var(--danger)', 45)};color:var(--danger)}`,
+  `.sequence-panel select,.setting input:not([type=checkbox]):not([type=color]),.setting select,.color-setting{background:var(--bg);border-color:var(--rysa);color:${TX}}`,
+  `.notice{color:${TX};background:${mix('var(--accent)', 10)}}.notice.warning{color:${TX};background:${mix('var(--danger)', 12)}}.notice.good{color:${TX};background:${mix('var(--ok)', 12)}}`,
+  '.frame-list-heading,.preview-footnote,.technical-note,.stage-empty,footer{color:var(--muted)}.stage-empty span{border-color:var(--rysa)}',
+  `.frame-row{border-bottom-color:var(--line)}.frame-row.current{background:${mix('var(--accent)', 10, 'transparent')}}.frame-position strong,.check-option{color:${TX}}`,
+  `.stage,.result-preview{border-color:var(--rysa);${SZACHOWNICA}}`, `.format-chip{color:var(--accent);border-color:${mix('var(--accent)', 45)}}`, '.option-row{border-color:var(--line)}',
+  'progress::-webkit-progress-bar{background:var(--pole)}', '.result{background:var(--pole);border-color:var(--rysa)}',
+].join('\n') + '\n';
+
 export function buildGuestHtml(root = ROOT) {
   // klon na Windows ma CRLF; znaczniki i wynik liczymy na LF, żeby budowa była ta sama na każdym komputerze
   const read = (file) => readFileSync(path.join(root,file),'utf8').replace(/\r\n/g,'\n');
@@ -203,7 +222,8 @@ export function buildGuestHtml(root = ROOT) {
   html = one(html,'  <script type="module" src="./app.mjs?v=20261207-5"></script>','  <script type="module">\n__GUEST_BUNDLE__\n  </script>','script slot');
   const css = read('public/narzedzia/gif-maker/styles.css')
     + '\n:root{--bg:var(--jk-tlo,#151513);--panel:var(--jk-plyta,#201f1b);--panel2:var(--jk-plyta,#282720);--line:var(--jk-linia,#3a382f);--muted:var(--jk-ciche,#a19b8e);--accent:var(--jk-akcent,#d99a51);--accent2:var(--jk-reka,#f0bb78)}\n'
-    + 'body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}\n.download-button:disabled{opacity:.55;cursor:wait}\n.shell{padding-top:12px}.intro{padding:4px 2px 10px}.frame-list{max-height:210px}\n';
+    + 'body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}\n.download-button:disabled{opacity:.55;cursor:wait}\n.shell{padding-top:12px}.intro{padding:4px 2px 10px}.frame-list{max-height:210px}\n'
+    + BARWY_DOMU;
   html = html.replace('</head>','<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src \'none\'; worker-src \'none\'; frame-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">\n<style>\n'+css+'\n</style>\n</head>');
 
   const app = patchApp(read('public/narzedzia/gif-maker/app.mjs'));
