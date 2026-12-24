@@ -1210,8 +1210,39 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 @container frame (max-width: 540px) { .b-sr, .b-sc { display: none; } }
 @container frame (max-width: 430px) { .b-fl { display: none; } }
 @container frame (max-width: 640px) { .jk-pin span { display: none; } }
-@container frame (max-width: 700px) { .ok-narz .ok-opis { display: none; } } /* in a narrow window its name is worth more than the words on the buttons: two cars beside each other were both „J…” */
 @container frame (max-width: 340px) { .wctx { display: none; } }
+
+.jk-menu .mi-szukaj { position: sticky; top: 0; z-index: 2; width: 100%; box-sizing: border-box; margin: 0 0 4px; }
+.jk-menu.types .mi-szukaj { grid-column: 1 / -1; column-span: all; }
+.jk-menu .mi[hidden], .jk-menu .mi-head[hidden] { display: none; }
+.jk-menu .mi.kb { background: var(--plate-2); outline: 1px solid color-mix(in srgb, var(--hand) 60%, transparent); outline-offset: -1px; }
+/* ---------- a panel standing at a window (50b-przy-oknie.js) ----------
+   Over the picture, along its right side, and the picture shows through its ground: the game keeps its whole size, as the viewport under the N panel in Blender */
+.win.przy { border: 0; border-left: 1px solid var(--rule-2); border-radius: 0; background: color-mix(in srgb, var(--ground-2) 84%, transparent); box-shadow: -18px 0 30px -26px rgba(0, 0, 0, .9); }
+.win.przy > .whead { background: color-mix(in srgb, var(--plate) 60%, transparent); padding: 0 3px 0 5px; cursor: grab; }
+.win.przy > .wbody, .win.przy .jk-live { background: transparent; }
+.win.przy .wtype, .win.przy .wgk, .win.przy .wgk-pod, .win.przy .wback, .win.przy .wtools > *:not(.b-fl):not(.b-x), .win.przy .jk-game-bar { display: none !important; }
+.win.przy .wctx { display: flex; }
+.win.przy .wtools > .b-fl, .win.przy .wtools > .b-x { display: grid; }
+.win.przy > .fh-w { display: block; top: 0; bottom: 0; }
+.bok-tw { display: flex; gap: 1px; min-width: 0; margin-right: auto; }
+.bok-tw button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--ink-3); font: inherit; font-size: 12px; font-weight: 600; padding: 3px 7px; border-radius: 6px; cursor: pointer; white-space: nowrap; min-width: 0; }
+.bok-tw button:hover { color: var(--ink); background: var(--plate-2); }
+.bok-tw button.on { color: var(--ink); background: var(--plate-2); }
+.bok-tw button.on .ic { color: var(--hand); }
+.bok-tw button:not(.on) span { display: none; } /* one is named, the others wait as signs; the pointer says which is which */
+/* what gives way in a crowded head, step by step (50-shell.js, zmiescGlowe). The name of the window and of its project are the last to be cut: of two games
+   beside each other „Gra” and „Gra B” are all that tells them apart */
+.jk:not(.phone) .whead > .wtype, .jk:not(.phone) .whead .jk-proj { flex-shrink: 0; }
+.jk:not(.phone) .whead > .wtype .tn { max-width: 26ch; } .jk:not(.phone) .whead.ciasno3 > .wtype .tn { max-width: 14ch; }
+.jk:not(.phone) .whead.ciasno6 > .wtype, .jk:not(.phone) .whead.ciasno6 .jk-proj { flex-shrink: 1; }
+.whead.ciasno1 > .wgk span, .whead.ciasno1 > .wgk-pod span { display: none; }
+.whead.ciasno1 > .wgk, .whead.ciasno1 > .wgk-pod { padding: 0 6px; }
+.whead.ciasno2 .jk-pin span, .whead.ciasno2 .ok-narz:not(.ok-suw) .ok-opis, .whead.ciasno2 .ok-narz:not(.ok-suw):has(> svg) > span { display: none; }
+.whead.ciasno3 .gra-wer { min-width: 0; flex: none; } .whead.ciasno3 .gra-wer span { display: none; }
+.whead.ciasno4 .jk-pin, .whead.ciasno4 .ok-narz:not(.ok-suw):not(.on), .whead.ciasno4 .ok-pokoj { display: none; }
+.whead.ciasno5 .ok-suw .ok-opis, .whead.ciasno5 .ok-suw:has(> svg) > span { display: none; }
+.whead.ciasno6 .gra-wer, .whead.ciasno6 .ok-narz:not(.ok-suw), .whead.ciasno6 .jk-proj .cv { display: none; }
 
 /* stretching a floating window: every edge and corner */
 .fh { position: absolute; display: none; z-index: 4; touch-action: none; }
@@ -2170,6 +2201,12 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .sg-evs .ev-uwaga-jozz { color: var(--hand); font-weight: 650; }
 @container frame (max-width: 960px) { .jk-seg.sg-span { display: inline-flex; } }
 @container frame (max-width: 400px) { .jk-seg.sg-span { display: none; } }
+/* in a panel the name of a number stands whole and its curve lies under it („prędkość …” told nobody what it was) */
+@container frame (max-width: 430px) {
+  .sg-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .sg-rng { grid-row: 2; grid-column: 1 / -1; }
+  .sg-cv { grid-row: 3; grid-column: 1 / -1; }
+}
 
 /* ---------- v6: Materiały (57-materialy.js) and the 3D stage, Wejdź (56-swiat.js) ---------- */
 .mt-c { container-type: inline-size; height: 100%; min-height: 0; }
@@ -2619,9 +2656,8 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .ok-pas { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 8px; align-items: center; padding: 5px 8px 5px 12px; font-size: 12px; color: var(--ink); background: var(--plate); border: 1px solid var(--rule-2); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
 .ok-pas > span { flex: 1; }
 .ok-rzecz iframe { background: transparent; } /* the window's own plate shows through; colour schemes of all three documents agree (relay follows look) */
-/* a window from the house: its tools stand in its header as the shell's own buttons (52d-okno-rzecz.js, narzedzia); a narrow
-   window keeps only those with an icon to their icons, the names stay in the tooltip and in the window's menu */
-@container frame (max-width: 520px) { .ok-narz:has(> svg) > span { display: none; } }
+/* a window from the house: its tools stand in its header as the shell's own buttons (52d-okno-rzecz.js, narzedzia); in a crowded
+   head their words give way first (ciasno2), and stay in the tooltip and in the window's menu */
 /* the thing a link leads to, on screen before the windows stand (ladowanie.mjs, 59a-linki.js) */
 #kartka-rzeczy { position: fixed; inset: 0; z-index: 2000; overflow: auto; display: grid; place-items: center; padding: 24px; background: var(--ground); color: var(--ink); font-family: var(--font-text); transition: opacity .2s; }
 #kartka-rzeczy.idzie { opacity: 0; pointer-events: none; }

@@ -38,12 +38,22 @@ const TYP_POLA = { wersja: ['integer', 'string'], akt: 'integer', do: 'integer',
 // a na/dodaj przyjmują dowolną wartość JSON (liczbę, obiekt, listę, tekst, null, true/false).
 const SCHEMAT_POLA = {
   'praca-zmien': {
+    jesli: {
+      type: 'array', minItems: 1,
+      items: {
+        type: 'object', additionalProperties: false, required: ['czesc'],
+        // Jedno z dwojga sprawdza pokój. Czytnik narzędzi nie musi obsługiwać oneOf i const.
+        description: 'Podaj czesc i dokładnie jedno z pól jest albo brak. Dla brak jedyna poprawna wartość to true.',
+        properties: { czesc: { type: 'string' }, jest: {}, brak: { type: 'boolean' } },
+      },
+    },
     zmiany: { type: 'array', items: { type: 'object', additionalProperties: true } },
     na: {},
     dodaj: {},
     usun: { type: 'boolean' },
     stan: { type: 'object', additionalProperties: true },
     w: { type: 'integer' },
+    czekaj_na_zapis: { type: 'boolean' },
     cofnij: { type: ['boolean', 'integer'] },
   },
 };

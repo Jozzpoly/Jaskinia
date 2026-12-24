@@ -26,7 +26,7 @@ export const WERSJA_KLOCKOW = 'klocki/1';
 
 // Zmienne: wartości domyślne do chwili, gdy przyjdzie look (motyw Neon twarzy: --plate, --plate-2, --ink, --ink-2,
 // --rule-2, --hand, --g5, --g1, --att). Nazwy ról jak w komunikacie look: tlo, plyta, tekst, ciche, linia, akcent,
-// reka, zywe, stare, znak. Każda następna rola z look dostaje własną zmienną --jk-<rola> sama.
+// reka, zywe, stare, znak; pod: na czym stoi treść, w panelu na obrazie gry przezroczyste. Każda następna rola z look dostaje własną zmienną --jk-<rola> sama.
 const ZMIENNE = ':where(:root){color-scheme:dark;--jk-tlo:#0b0e1a;--jk-plyta:#11152a;--jk-tekst:#e9ecff;--jk-ciche:#a3abd6;'
   + '--jk-linia:#2c3570;--jk-akcent:#2ef2ff;--jk-reka:#2ef2ff;--jk-zywe:#39ff9f;--jk-stare:#2b5bb0;--jk-znak:#ff4d6d;'
   + '--jk-kroj:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--jk-kroj-kod:ui-monospace,"Cascadia Mono",Consolas,monospace;'
@@ -34,7 +34,7 @@ const ZMIENNE = ':where(:root){color-scheme:dark;--jk-tlo:#0b0e1a;--jk-plyta:#11
   + '@media (prefers-reduced-motion:reduce){:where(:root){--jk-ruch:0}}';
 
 const KLOCKI = [
-  ':where(.jk){margin:0;background:var(--jk-tlo);color:var(--jk-tekst);font:14px/1.45 var(--jk-kroj)}',
+  ':where(.jk){margin:0;background:var(--jk-pod,var(--jk-tlo));color:var(--jk-tekst);font:14px/1.45 var(--jk-kroj)}',
   ':where(.jk) :where(a){color:var(--jk-akcent)}',
   ':where(.jk-naglowek){margin:0 0 8px;font-size:15px;font-weight:750;letter-spacing:.01em}',
   ':where(.jk-ciche){color:var(--jk-ciche);font-size:12.5px}',
@@ -65,11 +65,15 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   + 'var k=d.kolory||{};for(var r in k){var v=k[r];if(/^[a-z0-9_-]{1,24}$/.test(r)&&typeof v==="string"&&v.length<80)R.style.setProperty("--jk-"+r,v);}'
   + 'var t=d.kroj&&d.kroj.tekst&&d.kroj.tekst.rodzina;if(typeof t==="string"&&t.length<300)R.style.setProperty("--jk-kroj",t);'
   + 'if(typeof d.ciemny==="boolean")R.style.colorScheme=d.ciemny?"dark":"light";'
-  + 'if(typeof d.ruch==="number"&&d.ruch>=0)R.style.setProperty("--jk-ruch",String(Math.min(1,d.ruch)));'
+  + 'if(typeof d.ruch==="number"&&d.ruch>=0)R.style.setProperty("--jk-ruch",Math.min(1,d.ruch));'
   + 'window.jaskiniaWyglad=d;});'
   + 'addEventListener("keydown",function(e){if(e.key!=="."||!(e.ctrlKey||e.metaKey)||e.altKey||e.repeat||parent===window)return;'
   + 'setTimeout(function(){if(e.defaultPrevented)return;if(document.pointerLockElement)document.exitPointerLock();'
   + 'parent.postMessage({jaskinia:1,type:"flag"},"*");},0);});'
+  // ręka weszła do tego okna (23 XII 2026): po kliknięciu prosto z innego okna twarz sama tego nie zobaczy, bo dla niej nic się
+  // nie rusza, i dalej brała poprzednie okno za używane (Ctrl+Z, F2 i zapis haczyka szły nie tam). Mysz budzi przeglądarkę przy
+  // naciśnięciu, palec przy puszczeniu, a czy ręka była naprawdę, stempluje strona pośrednia (okno-goscia.mjs).
+  + '["down","up"].forEach(function(n,i){addEventListener("pointer"+n,function(e){if(e.isTrusted&&!i==(e.pointerType=="mouse"))parent.postMessage({jaskinia:1,type:"dotyk"},"*")},true)});'
   // Ctrl+Spacja i Esc (16 XII 2026): klawisze okna wciśnięte w narzędziu wracają do twarzy (na cały ekran; koniec oglądania
   // cudzej wersji). Esc idzie tylko wtedy, gdy narzędzie samo go nie wzięło, a twarz słucha go tylko przy oglądaniu.
   + 'addEventListener("keydown",function(e){if(parent===window||e.repeat)return;var c=e.code==="Space"&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey?"calosc":e.key==="Escape"?"wroc":"";if(!c)return;'
@@ -80,9 +84,9 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   + 'function daj(b){parent.postMessage({jaskinia:1,type:"portret",blob:b||null},"*");}'
   + 'if(typeof window.jkPortret==="function"){Promise.resolve().then(window.jkPortret).then(daj,function(){daj(null);});return;}'
   + 'requestAnimationFrame(function(){var c=[].slice.call(document.querySelectorAll("canvas")).sort(function(a,b){return b.width*b.height-a.width*a.height;})[0];'
-  + 'if(!c||c.width<32||c.height<32){daj(null);return;}try{var k=Math.min(1,960/c.width),m=document.createElement("canvas");m.width=Math.round(c.width*k);m.height=Math.round(c.height*k);'
+  + 'if(!c||c.width<32||c.height<32)return daj(null);try{var k=Math.min(1,960/c.width),m=document.createElement("canvas");m.width=Math.round(c.width*k);m.height=Math.round(c.height*k);'
   + 'var g=m.getContext("2d");g.drawImage(c,0,0,m.width,m.height);var p=g.getImageData(0,0,m.width,m.height).data,z=0;for(var i=3;i<p.length;i+=404)if(p[i])z++;'
-  + 'if(!z){daj(null);return;}m.toBlob(daj,"image/webp",.85);}catch(x){daj(null);}});});'
+  + 'if(!z)return daj(null);m.toBlob(daj,"image/webp",.85);}catch(x){daj(null);}});});'
   + '})();';
 
 export const WSTAWKA_KLOCKOW = `<style id="jaskinia-klocki" data-wersja="${WERSJA_KLOCKOW}">${ZMIENNE}${KLOCKI}</style><script id="jaskinia-wyglad">${SKRYPT}</script>`;
@@ -93,7 +97,6 @@ const SKRYPT_WEJSCIA = '(function(){if(parent===window||window.__jkWejscie)retur
   + 'var nd=0,tr={};function klw(e){if(!nd||!e.isTrusted||e.ctrlKey||e.metaKey)return;var t=e.target;if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable))return;'
   + 'parent.postMessage({jaskinia:1,type:"wejscie",co:e.type,key:e.key,code:e.code,kc:e.keyCode,shift:e.shiftKey,repeat:e.repeat},"*");}'
   + 'addEventListener("keydown",klw,true);addEventListener("keyup",klw,true);addEventListener("blur",function(){if(nd)parent.postMessage({jaskinia:1,type:"wejscie",co:"puszczone"},"*");});'
-  + 'addEventListener("pointerdown",function(e){if(nd&&e.isTrusted)parent.postMessage({jaskinia:1,type:"praca",co:"dotyk"},"*");},true);' // z ramki do ramki: strona nad nimi sama tego nie widzi
   + 'function pusc(co,d){var v=new KeyboardEvent(co,{key:d.key,code:d.code,shiftKey:!!d.shift,repeat:!!d.repeat,bubbles:true,cancelable:true});try{Object.defineProperty(v,"keyCode",{value:d.kc||0});Object.defineProperty(v,"which",{value:d.kc||0});}catch(x){}'
   + 'if(co==="keydown")tr[d.code]=d;else delete tr[d.code];(document.activeElement||document.body||document).dispatchEvent(v);}'
   + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1||d.type!=="wejscie")return;if("nadaje" in d){nd=d.nadaje?1:0;if(!nd)for(var a in tr)pusc("keyup",tr[a]);return;}'
@@ -153,7 +156,7 @@ export const maJk = (html) => /<body(?:\s[^>]*)?\sclass\s*=\s*(["'])(?:[^"']*\s)
 const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,cz={},sl={},ost={};'
   + 'function mow(t,d){var m={jaskinia:1,type:t};if(d)for(var k in d)if(k!=="jaskinia"&&k!=="type")m[k]=d[k];parent.postMessage(m,"*");}'
   + 'function pytaj(t,d,ms){return new Promise(function(ok,zle){var id="jk"+(++n);cz[id]=[ok,zle];var m={};if(d)for(var k in d)m[k]=d[k];m.id=id;mow(t,m);'
-  + 'if(ms||!(t==="menu"||t==="ask"))setTimeout(function(){if(cz[id]){delete cz[id];zle(new Error("skorupa nie odpowiedziała na "+t));}},ms||20000);});}'
+  + 'if(ms||!(t==="menu"||t==="ask"||t==="notatka"))setTimeout(function(){if(cz[id]){delete cz[id];zle(new Error("skorupa nie odpowiedziała na "+t));}},ms||20000);});}'
   + 'function na(t,f){(sl[t]=sl[t]||[]).push(f);if(ost[t])try{f(ost[t])}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}}'
   + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1)return;'
   + 'if(d.type==="result"&&cz[d.id]){var c=cz[d.id];delete cz[d.id];if(d.ok)c[0](d.data);else c[1](new Error(d.error||"odmowa"));return;}'
