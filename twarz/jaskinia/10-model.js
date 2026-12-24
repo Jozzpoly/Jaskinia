@@ -260,6 +260,17 @@ function dockBack(L, id) {
   L.tree = splitAt(L.tree, still || biggestLeaf(L.tree), (a && a.side) || 'right', id, share);
   return true;
 }
+/* four versions over the whole field (52k-obok.js): the window they grew out of keeps where it stood (st.wraca) and goes back there when none of them is
+   left, whichever way they went. When he moved other windows meanwhile, it goes back to its neighbours, not over their heads */
+function wrocZCzworki(L) {
+  for (const id of Object.keys(L.wins)) {
+    const st = L.wins[id].st, w = st && st.wraca; if (!w || Object.values(L.wins).some(x => x.st && x.st.wariant && x.st.wariant.gr === w.gr)) continue;
+    delete st.wraca; if (st.razem === w.gr) { delete st.razem; if (typeof w.razem === 'string' && Object.values(L.wins).some(x => x.st && x.st.razem === w.razem)) st.razem = w.razem; } const i = L.floats.findIndex(f => f.id === id);
+    if (i >= 0 && w.plywa && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(w.plywa[k]))) Object.assign(L.floats[i], { x: w.plywa.x, y: w.plywa.y, w: w.plywa.w, h: w.plywa.h });
+    else if (i >= 0 && w.drzewo) { if (drzewoCale(w.drzewo) && hasLeaf(w.drzewo, id) && sameSet(leafIds(w.drzewo), [...leafIds(L.tree), id])) { L.floats.splice(i, 1); L.tree = w.drzewo; } else dockBack(L, id); }
+    if (w.cale && !L.max) L.max = id;
+  }
+}
 /* a panel standing at a window (50b-przy-oknie.js) goes with it */
 function bezBoku(L, id) {
   for (const b of L.floats.filter(f => f.przy === id)) { L.floats.splice(L.floats.indexOf(b), 1); delete L.wins[b.id]; if (L.focus === b.id) L.focus = null; if (L.max === b.id) L.max = null; }
@@ -274,9 +285,11 @@ function closeWin(L, id) {
     if (L.max === id) L.max = null;
     return true;
   } else L.tree = without(L.tree, id);
+  const czworka = L.wins[id].st && L.wins[id].st.wariant;
   delete L.wins[id];
   if (L.max === id) L.max = null;
   if (L.focus === id) L.focus = null;
+  if (czworka) wrocZCzworki(L);
   return true;
 }
 function splitWin(L, id, side, newId, type = 'wybor') {
@@ -285,19 +298,21 @@ function splitWin(L, id, side, newId, type = 'wybor') {
   L.wins[newId] = { type, z: 1, pin: null, st: {} };
   return true;
 }
-/* repair whatever came back from storage; false = unusable */
-function validLayout(L, known) {
-  if (!L || typeof L !== 'object' || !L.tree || !L.wins || typeof L.wins !== 'object') return false;
+/* a tree as it should be: every branch has two sides, every window stands once; a share out of range comes back into it */
+function drzewoCale(n) {
   let bad = false;
   (function chk(n) {
     if (!n || typeof n !== 'object') { bad = true; return; }
     if (n.t === 'w') { if (typeof n.id !== 'string') bad = true; return; }
     if (n.t !== 's' || (n.d !== 'row' && n.d !== 'col')) { bad = true; return; }
     n.r = clamp(+n.r || 0.5, 0.05, 0.95); chk(n.a); chk(n.b);
-  })(L.tree);
-  if (bad) return false;
-  const ids = leafIds(L.tree);
-  if (!ids.length || new Set(ids).size !== ids.length) return false;
+  })(n);
+  if (bad) return false; const ids = leafIds(n); return ids.length > 0 && new Set(ids).size === ids.length;
+}
+/* repair whatever came back from storage; false = unusable */
+function validLayout(L, known) {
+  if (!L || typeof L !== 'object' || !L.tree || !L.wins || typeof L.wins !== 'object') return false;
+  if (!drzewoCale(L.tree)) return false; const ids = leafIds(L.tree);
   L.floats = Array.isArray(L.floats) ? L.floats.filter(f => f && typeof f.id === 'string' && L.wins[f.id] && !ids.includes(f.id)) : [];
   // a panel stands at a window of this layout, one at each, never at another panel; one without its window goes
   const przy = new Set(), wolne = new Set([...ids, ...L.floats.filter(f => !f.przy).map(f => f.id)]);
