@@ -112,6 +112,7 @@ function jaskiniaKanal(stan) {
   if (kanalStan === stan) return;
   kanalStan = stan;
   renderSnap();
+  if (stan === 'na-zywo') document.dispatchEvent(new CustomEvent('jk:na-zywo')); // what was said while the channel was closed (a break, or before it opened) no act will tell of any more: whoever shows words reads once again
 }
 
 window.__JASK_DANE = { przyjmij: jaskiniaPrzyjmij, sprawdzone: jaskiniaSprawdzone, kanal: jaskiniaKanal, akt: jaskiniaAkt, obecni: lista => { if (typeof wlObecni === 'function') wlObecni(lista); } };

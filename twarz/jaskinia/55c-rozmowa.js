@@ -494,7 +494,7 @@ function renderRozmowa(box, c) {
   const ustaw = (patch) => { Object.assign(c.win.st, patch); c.save(); };
   const otworz = (k) => { stan.dcNowe = null; RZ.cel = null; odp = null; stan.komunikat = null; stan.przewin = true; przew.przyDole = true; przew.nowe = 0; ustaw({ watek: k }); rysuj(); oznaczPrzeczytane(k); if (/^[0-9a-z]{26}$/.test(String(k || ''))) rzCzytajKanal(k); if (k !== DC_K) requestAnimationFrame(() => watek.querySelector('.rz-in')?.focus({ preventScroll: true })); };
   const widacRozmowe = () => root.offsetWidth > 0 && !document.hidden; // a window behind another tab, or a browser he is not looking at, reads nothing for him
-  const oznaczPrzeczytane = (k) => { if (k === DC_K) return; const w = rzWatki().find(x => x.k === k); if (!w || !w.ost) return; const p = rzJson(KEY_RZ_WIDZ, {}); if ((p[k] || '') < w.ost.utworzono) { p[k] = w.ost.utworzono; lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); } };
+  const oznaczPrzeczytane = (k) => { if (k === DC_K) return; const w = rzWatki().find(x => x.k === k); if (!w || !w.ost) return; const p = rzJson(KEY_RZ_WIDZ, {}); if ((p[k] || '') < w.ost.utworzono) { p[k] = w.ost.utworzono; lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); czytaneWymien(); } };
   const nazwaW = (w) => (w.nazwa ? w.nazwa.nazwa : t('rzecz {0}', w.k.slice(0, 6)));
   const doRzeczy = (w) => {
     const n = w.nazwa;
@@ -987,7 +987,7 @@ function renderRozmowa(box, c) {
   const naAkt = () => { if (stan.aktT || document.hidden) return; stan.aktT = setTimeout(() => { stan.aktT = 0; if (!document.hidden) { rzCzytaj(5500); rzCzytajKanaly(5500); } }, Math.max(700, 6000 - (Date.now() - RZ.t))); };
   const naWidok = () => { if (!document.hidden) { rzCzytaj(); rzCzytajKanaly(); } };
   const naRozmowe = () => rysuj();
-  document.addEventListener('jk:akt', naAkt);
+  document.addEventListener('jk:akt', naAkt); document.addEventListener('jk:na-zywo', naAkt);
   document.addEventListener('jk:rozmowa', naRozmowe);
   addEventListener('visibilitychange', naWidok);
   // otwarta rozmowa sama prosi dom o odpowiedzi agentów (askRozmowa dociąga je z Commons, najwyżej raz na dwie minuty)
@@ -996,7 +996,7 @@ function renderRozmowa(box, c) {
   CZ.rysuj.add(czekaDraw);
   const zPracami = () => { if (watek.querySelector('.pr-karta')) { stan.przewin = false; rysuj(); } };
   if (typeof PRACE !== 'undefined') PRACE.rysuj.add(zPracami);
-  c.onDispose(() => { anulujPrzewin(); roTok.disconnect(); if (typeof PRACE !== 'undefined') PRACE.rysuj.delete(zPracami); RZ.rysuj.delete(rysujZDomu); CZ.rysuj.delete(czekaDraw); ro.disconnect(); clearInterval(co); clearTimeout(stan.aktT); document.removeEventListener('jk:akt', naAkt); document.removeEventListener('jk:rozmowa', naRozmowe); removeEventListener('visibilitychange', naWidok); });
+  c.onDispose(() => { anulujPrzewin(); roTok.disconnect(); if (typeof PRACE !== 'undefined') PRACE.rysuj.delete(zPracami); RZ.rysuj.delete(rysujZDomu); CZ.rysuj.delete(czekaDraw); ro.disconnect(); clearInterval(co); clearTimeout(stan.aktT); document.removeEventListener('jk:akt', naAkt); document.removeEventListener('jk:na-zywo', naAkt); document.removeEventListener('jk:rozmowa', naRozmowe); removeEventListener('visibilitychange', naWidok); });
   if (jeden) c.rysuj = () => { odp = null; stan.komunikat = null; stan.wymus = true; stan.przewin = true; rysuj(); };
   stan.wymus = true; rysuj();
   rzUczestnicy();

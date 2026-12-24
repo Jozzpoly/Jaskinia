@@ -9072,9 +9072,17 @@ function migrateV1(raw) {
   if (!o || !Array.isArray(o.spaces)) return null;
   return { v: 2, cur: o.cur, sel: o.sel, spaces: o.spaces.map(sp => sp && ({ id: sp.id, name: sp.name, preset: sp.preset, purpose: '', L: sp.L })).filter(Boolean), notes: {}, saved: [], trash: [], views: {} };
 }
+/* how far he has read each conversation (55i-do-ciebie.js), so that what he read on the computer is read on the phone. Only forward: whichever side has read
+   further is right, so this never is a conflict. The newest CZYTANE_ILE of the last three weeks go with his state, which the house takes up to 60 KB */
+const CZYTANE_ILE = 80, CZYTANE_MS = 21 * 864e5;
+function czytaneRazem(a, b, teraz = Date.now()) {
+  const od = new Date(teraz - CZYTANE_MS).toISOString(), m = {};
+  for (const x of [a, b]) for (const [k, v] of Object.entries(obj(x))) if (typeof v === 'string' && k.length < 60 && v.length === 24 && v > od && v > (m[k] || '')) m[k] = v;
+  return Object.fromEntries(Object.entries(m).sort((x, y) => (x[1] === y[1] ? (x[0] < y[0] ? -1 : 1) : x[1] > y[1] ? -1 : 1)).slice(0, CZYTANE_ILE));
+}
 function repair(st) {
   st.v = 2;
-  st.notes = obj(st.notes); st.saved = arr(st.saved); st.trash = arr(st.trash); st.views = obj(st.views);
+  st.notes = obj(st.notes); st.saved = arr(st.saved); st.trash = arr(st.trash); st.views = obj(st.views); st.czytane = czytaneRazem(st.czytane);
   for (const [k, n] of Object.entries(st.notes)) if (!n || typeof n !== 'object' || typeof n.text !== 'string') delete st.notes[k];
   const seenSp = new Set(), seenWin = new Set(), good = [];
   const prev = store; store = st;
@@ -9252,14 +9260,14 @@ function ancestorFor(theirs) { return (theirs && theirs.par && known.get(theirs.
 let onForeign = null;   // set by the shell: takes in a state written by another tab (text) before this tab writes
 const asMap = (list, key = 'id') => Object.fromEntries(arr(list).filter(x => x && x[key] != null).map(x => [x[key], JSON.stringify(x)]));
 const jsonMap = o => Object.fromEntries(Object.entries(obj(o)).map(([k, v]) => [k, JSON.stringify(v)]));
-function partsOf(st) { return { spaces: asMap(st.spaces), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash) }; }
+function partsOf(st) { return { spaces: asMap(st.spaces), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane) }; }
 function synced(text, st) {
   lastText = text; base = partsOf(st);
   if (st && st.rev) { known.set(st.rev, base); while (known.size > 16) known.delete(known.keys().next().value); }
 }
 const sameMap = (a, b) => { const ka = Object.keys(a); return ka.length === Object.keys(b).length && ka.every(k => a[k] === b[k]); };
 /* the same layouts, notes, views, saved states and trash (cur and sel are each tab's own) */
-function sameParts(x, y) { const a = partsOf(x), b = partsOf(y); return a.order.join('\n') === b.order.join('\n') && ['spaces', 'notes', 'views', 'saved', 'trash'].every(k => sameMap(a[k], b[k])); }
+function sameParts(x, y, czytane = true) { const a = partsOf(x), b = partsOf(y); return a.order.join('\n') === b.order.join('\n') && ['spaces', 'notes', 'views', 'saved', 'trash', ...(czytane ? ['czytane'] : [])].every(k => sameMap(a[k], b[k])); }
 /* each map: id -> JSON text. pick(ours, theirs) settles a real conflict and says which one lost */
 function merge3(b, o, t0, pick) {
   const out = {}, lost = [];
@@ -9383,7 +9391,7 @@ function mergeStores(b0, ours, theirs, zDomu = false) {
   for (const id of Object.keys(sp.out)) if (!ids.includes(id)) ids.push(id);
   const parse = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, JSON.parse(v)]));
   const byAt = m => Object.values(m).map(v => JSON.parse(v)).sort((a, b) => (b.at || 0) - (a.at || 0));
-  const st = { v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), rev: theirs.rev || null, par: theirs.par || null };
+  const st = { v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), rev: theirs.rev || null, par: theirs.par || null };
   const lost = [...sp.lost.map(x => ({ ...x, kind: 'space', name: JSON.parse(x.v).name })), ...nt.lost.map(x => ({ ...x, kind: 'note', name: noteTitle(JSON.parse(x.v).text) }))];
   return { st, lost };
 }
@@ -14808,7 +14816,11 @@ function handleLegacy() {
 function adoptStore(next) {
   // the house mostly brings back exactly what this page already shows (every opening on the same computer): then nothing is built
   // anew, so an open menu stays open and nothing changes under his hand (22 Dec)
-  if (next.cur === store.cur && next.sel === store.sel && sameParts(bezOkienKarty(store), bezOkienKarty(next))) { store.rev = next.rev; store.par = next.par; return; }
+  if (next.cur === store.cur && next.sel === store.sel && sameParts(bezOkienKarty(store), bezOkienKarty(next), false)) {
+    store.rev = next.rev; store.par = next.par;
+    if (!sameMap(obj(store.czytane), obj(next.czytane))) { store.czytane = next.czytane; document.dispatchEvent(new CustomEvent('jk:stan')); } // he read something elsewhere
+    return;
+  }
   const prevNotes = store.notes, tekst = sp => JSON.stringify(bezPatrzenia(sp.L));
   for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id); if (!old || tekst(old) !== tekst(sp)) delete hist[sp.id]; }
   store = next;
@@ -19972,6 +19984,7 @@ function jaskiniaKanal(stan) {
   if (kanalStan === stan) return;
   kanalStan = stan;
   renderSnap();
+  if (stan === 'na-zywo') document.dispatchEvent(new CustomEvent('jk:na-zywo')); // what was said while the channel was closed (a break, or before it opened) no act will tell of any more: whoever shows words reads once again
 }
 
 window.__JASK_DANE = { przyjmij: jaskiniaPrzyjmij, sprawdzone: jaskiniaSprawdzone, kanal: jaskiniaKanal, akt: jaskiniaAkt, obecni: lista => { if (typeof wlObecni === 'function') wlObecni(lista); } };
@@ -21745,7 +21758,7 @@ function renderRozmowa(box, c) {
   const ustaw = (patch) => { Object.assign(c.win.st, patch); c.save(); };
   const otworz = (k) => { stan.dcNowe = null; RZ.cel = null; odp = null; stan.komunikat = null; stan.przewin = true; przew.przyDole = true; przew.nowe = 0; ustaw({ watek: k }); rysuj(); oznaczPrzeczytane(k); if (/^[0-9a-z]{26}$/.test(String(k || ''))) rzCzytajKanal(k); if (k !== DC_K) requestAnimationFrame(() => watek.querySelector('.rz-in')?.focus({ preventScroll: true })); };
   const widacRozmowe = () => root.offsetWidth > 0 && !document.hidden; // a window behind another tab, or a browser he is not looking at, reads nothing for him
-  const oznaczPrzeczytane = (k) => { if (k === DC_K) return; const w = rzWatki().find(x => x.k === k); if (!w || !w.ost) return; const p = rzJson(KEY_RZ_WIDZ, {}); if ((p[k] || '') < w.ost.utworzono) { p[k] = w.ost.utworzono; lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); } };
+  const oznaczPrzeczytane = (k) => { if (k === DC_K) return; const w = rzWatki().find(x => x.k === k); if (!w || !w.ost) return; const p = rzJson(KEY_RZ_WIDZ, {}); if ((p[k] || '') < w.ost.utworzono) { p[k] = w.ost.utworzono; lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); czytaneWymien(); } };
   const nazwaW = (w) => (w.nazwa ? w.nazwa.nazwa : t('rzecz {0}', w.k.slice(0, 6)));
   const doRzeczy = (w) => {
     const n = w.nazwa;
@@ -22238,7 +22251,7 @@ function renderRozmowa(box, c) {
   const naAkt = () => { if (stan.aktT || document.hidden) return; stan.aktT = setTimeout(() => { stan.aktT = 0; if (!document.hidden) { rzCzytaj(5500); rzCzytajKanaly(5500); } }, Math.max(700, 6000 - (Date.now() - RZ.t))); };
   const naWidok = () => { if (!document.hidden) { rzCzytaj(); rzCzytajKanaly(); } };
   const naRozmowe = () => rysuj();
-  document.addEventListener('jk:akt', naAkt);
+  document.addEventListener('jk:akt', naAkt); document.addEventListener('jk:na-zywo', naAkt);
   document.addEventListener('jk:rozmowa', naRozmowe);
   addEventListener('visibilitychange', naWidok);
   // otwarta rozmowa sama prosi dom o odpowiedzi agentów (askRozmowa dociąga je z Commons, najwyżej raz na dwie minuty)
@@ -22247,7 +22260,7 @@ function renderRozmowa(box, c) {
   CZ.rysuj.add(czekaDraw);
   const zPracami = () => { if (watek.querySelector('.pr-karta')) { stan.przewin = false; rysuj(); } };
   if (typeof PRACE !== 'undefined') PRACE.rysuj.add(zPracami);
-  c.onDispose(() => { anulujPrzewin(); roTok.disconnect(); if (typeof PRACE !== 'undefined') PRACE.rysuj.delete(zPracami); RZ.rysuj.delete(rysujZDomu); CZ.rysuj.delete(czekaDraw); ro.disconnect(); clearInterval(co); clearTimeout(stan.aktT); document.removeEventListener('jk:akt', naAkt); document.removeEventListener('jk:rozmowa', naRozmowe); removeEventListener('visibilitychange', naWidok); });
+  c.onDispose(() => { anulujPrzewin(); roTok.disconnect(); if (typeof PRACE !== 'undefined') PRACE.rysuj.delete(zPracami); RZ.rysuj.delete(rysujZDomu); CZ.rysuj.delete(czekaDraw); ro.disconnect(); clearInterval(co); clearTimeout(stan.aktT); document.removeEventListener('jk:akt', naAkt); document.removeEventListener('jk:na-zywo', naAkt); document.removeEventListener('jk:rozmowa', naRozmowe); removeEventListener('visibilitychange', naWidok); });
   if (jeden) c.rysuj = () => { odp = null; stan.komunikat = null; stan.wymus = true; stan.przewin = true; rysuj(); };
   stan.wymus = true; rysuj();
   rzUczestnicy();
@@ -23239,8 +23252,18 @@ const zDoCiebie = watki => { const w = miejsceJa === true ? dcWatek(watki) : nul
 function dcPrzeczytane(w) {
   const p = rzJson(KEY_RZ_WIDZ, {}); let zm = false;
   for (const [k, kiedy] of (w && w.doKiedy) || []) if ((p[k] || '') < kiedy) { p[k] = kiedy; zm = true; }
-  if (zm) lsSet(KEY_RZ_WIDZ, JSON.stringify(p));
+  if (zm) { lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); czytaneWymien(); }
 }
+/* the marks of this browser and those that travel with his state (15-store.js): each takes from the other what is further */
+function czytaneWymien() {
+  if (!store) return false;
+  const p = rzJson(KEY_RZ_WIDZ, {}), razem = czytaneRazem(p, store.czytane); let tu = false;
+  for (const [k, v] of Object.entries(razem)) if ((p[k] || '') < v) { p[k] = v; tu = true; }
+  if (tu) lsSet(KEY_RZ_WIDZ, JSON.stringify(p));
+  if (!sameMap(razem, obj(store.czytane))) { store.czytane = razem; persist(); }
+  return tu;
+}
+document.addEventListener('jk:stan', () => { if (czytaneWymien()) rzRysuj(); }); // read on another device or in another tab: the number here goes down too
 /* what was new when he came keeps its mark while he stays, until something newer comes */
 function dcOdNowych(stan, w) {
   if (!w || !w.doCiebie) { stan.dcNowe = null; return null; }
@@ -23279,12 +23302,13 @@ function rozmowaGuzik() {
 /* boot (50-shell.js) calls this once the door said whose browser it is */
 function doCiebieStart() {
   if (!hasMiejsce() || miejsceJa !== true || DC.stoi) return;
-  DC.stoi = true; RZ.rysuj.add(dcPokaz);
+  DC.stoi = true; RZ.rysuj.add(dcPokaz); czytaneWymien();
   rzUczestnicy(); rzCzytaj(3000);
-  document.addEventListener('jk:akt', () => {
+  const naAkt = () => {
     if (DC.t || document.hidden || dcRozmowaOtwarta()) return;
     DC.t = setTimeout(() => { DC.t = 0; if (!document.hidden) rzCzytaj(DC_AKT - 1000); }, Math.max(1500, DC_AKT - (Date.now() - RZ.t)));
-  });
+  };
+  document.addEventListener('jk:akt', naAkt); document.addEventListener('jk:na-zywo', naAkt);
   addEventListener('visibilitychange', () => { if (!document.hidden) { rzCzytaj(DC_AKT); dcPokaz(); } });
   setInterval(() => { if (!document.hidden && kanalStan !== 'na-zywo') rzCzytaj(DC_CICHO - 1000); }, DC_CICHO);
   setInterval(() => { if (!document.hidden && (lsGet(KEY_RZ_WIDZ) || '') !== DC.widz) dcPokaz(); }, 1500); // he read something in „Rozmowa”: the number goes down

@@ -37,3 +37,18 @@ test('OK4. po odświeżeniu wracają tylko okna z linków, oglądana praca nie; 
   for (const zly of ['', '{', '{}', 'null', '[1,null,{"id":7}]', '[{"id":"l","w":{"type":"mapa"},"f":{"id":"inne"}}]', '[{"id":"l","w":null,"f":null}]']) { sesja.set('jaskinia:okna-karty', zly); assert.deepEqual(X.oknaKartyWczytaj(), [], zly); }
   assert.equal(X.oknoZLinku(X.bezZnakuLinku(klon(L)), 'l'), false);
 });
+
+// Znaki przeczytania jadą z jego stanem (15-store.js: czytaneRazem): przeczytane na komputerze jest przeczytane na telefonie.
+const teraz = Date.parse('2026-12-24T12:00:00Z'), kiedy = (dni) => new Date(teraz - dni * 864e5).toISOString();
+const Y = new Function('localStorage', 'R', 'FRESH', 'clone', T('10-model.js') + S15 + '\nreturn { czytaneRazem, mergeStores, sameParts, partsOf, CZYTANE_ILE };')({ getItem: () => null, setItem() {}, removeItem() {} }, {}, [], klon);
+test('OK5. wygrywa ten, kto przeczytał dalej; stare i cudze śmieci odpadają, a mapa nie rośnie bez końca', () => {
+  assert.deepEqual(Y.czytaneRazem({ a: kiedy(1), b: kiedy(5) }, { a: kiedy(3), b: kiedy(2), c: kiedy(4) }, teraz), { a: kiedy(1), b: kiedy(2), c: kiedy(4) });
+  assert.deepEqual(Y.czytaneRazem({ dawna: kiedy(30), liczba: 7, zdanie: 'przeczytane', ['k'.repeat(80)]: kiedy(1) }, null, teraz), {});
+  const duzo = Object.fromEntries(Array.from({ length: 200 }, (_, i) => ['r' + i, kiedy(i / 20)])), m = Y.czytaneRazem(duzo, {}, teraz); assert.equal(Object.keys(m).length, Y.CZYTANE_ILE); assert.ok(m.r0 && !m.r199); assert.deepEqual(Y.czytaneRazem(m, duzo, teraz), m, 'drugi raz to samo, więc nie ma zapisu za zapisem');
+  assert.ok(JSON.stringify(m).length < 6000, 'jedna dziesiąta tego, co dom przyjmuje w jego stanie');
+});
+test('OK6. scalanie dwóch urządzeń niesie znaki obu, a sama różnica znaków nie jest zmianą układu', () => {
+  const st = (czytane) => ({ v: 2, cur: 'u', sel: 'x', spaces: [{ id: 'u', name: 'U', L: uklad() }], notes: {}, views: {}, saved: [], trash: [], czytane }), swiezy = new Date().toISOString(), dawniej = new Date(Date.now() - 864e5).toISOString();
+  const { st: po, lost } = Y.mergeStores(Y.partsOf(st({})), st({ a: swiezy, b: dawniej }), st({ b: swiezy })); assert.deepEqual(po.czytane, { a: swiezy, b: swiezy }); assert.equal(lost.length, 0);
+  assert.equal(Y.sameParts(st({ a: swiezy }), st({})), false, 'idzie do domu'); assert.equal(Y.sameParts(st({ a: swiezy }), st({}), false), true, 'ale ekran stoi, jak stał');
+});
