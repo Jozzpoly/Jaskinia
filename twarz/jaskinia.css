@@ -1628,7 +1628,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk .prz-rod { white-space: nowrap; text-overflow: ellipsis; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; }
 .jk .prz-wk { display: flex; margin-top: auto; position: relative; }
 /* skala rytmu słowami: ile dni i ile commitów (11 XII) */
-.jk .prz-wk.zpod > svg { margin-top: 13px; }
+.jk .prz-wk.zpod > svg { margin-top: 13px; height: calc(100% - 13px); }
 .jk .prz-wkp { position: absolute; left: 0; top: 4px; font-size: 9.5px; line-height: 12px; color: var(--cichy); opacity: .85; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
 .jk .prz-wk:not([hidden]) ~ .prz-stopka { margin-top: 0; }
 /* obraz najnowszej wersji (15 XII): okno do jego świata w wolnym miejscu rzeczy, nad rytmem i stopką */

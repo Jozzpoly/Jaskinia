@@ -65,7 +65,7 @@
 // `kontekst` to wejście stanu ciekłego: {rzeczy, staly (wynik ukladStaly), okno, miara, grupy, naglowek, nazwyRodzin}.
 // Reguła widoku: {v: 1, miara, grupuj: 'rodzina'|'grupa'|'nic', z: 'miejsca'|'reka', podzial: 'waga' (domyślnie) | 'liczba',
 //                 progPrzebudowy (ułamek, domyślnie 0,25), drzewa: {poziom?, pion?}, wagi: {id: poprawka}, drobne: {minPole, udzial},
-//                 sklad: {część kafla: 'zawsze' | 'nigdy'} (wolaSkladu)}.
+//                 sklad: {część kafla: 'zawsze' | 'nigdy'} (wolaSkladu), rodziny: {rzecz: klucz}, nazwy: {klucz rodziny: nazwa} (rodzinyZReki)}.
 // Wagi są WSPÓLNE dla obu postur (rozstrzygnięcie Fable, runda 3): ważność rzeczy jest jedna w widoku, więc przesunięcie
 // linii w jednej posturze zmienia też wielkości w drugiej (ciągle, bez zmiany topologii). Osobna mozaika na telefon to
 // później osobny widok, nie druga porcja wag. Przestawienie (zamiana, wstawienie obok) rusza tylko to, czego ręka dotknęła:
@@ -143,7 +143,10 @@ export const SKLAD_DOMYSLNY = zamroz({
   miejsce: zamroz(['stopka', 'zycie', 'wykres', 'opis', 'czeka', 'ostatni', 'cytat', 'krok', 'pr', 'autorzy', 'rodzina']),
 });
 const ZNAK_LICZB = Symbol('liczby');
-export function liczbyZ(regula = null, jawne = null) {
+// Małe okno (telefon) spłaszcza wagi: przy tych samych co na ekranie dwa projekty brały na 390 × 700 px pół powierzchni, a dziesięć innych stało w paskach z nazwą
+// wzdłuż boku (Fable, 24 XII). Płynnie od 450 do 300 tys. px², tylko gdy reguła nie mówi inaczej; kto większy, ten dalej większy.
+const STALA_MALEGO_OKNA = 16;
+export function liczbyZ(regula = null, jawne = null, okno = null) {
   if (jawne && jawne[ZNAK_LICZB]) return jawne;
   const R = regula || {};
   const dawne = {
@@ -158,6 +161,7 @@ export function liczbyZ(regula = null, jawne = null) {
     if (k === 'polkiKsztalty') { if (Array.isArray(v) && v.length && v.every((x) => Number.isFinite(x) && x > 0)) L[k] = v.slice(); continue; }
     if (Number.isFinite(v) && v >= 0) L[k] = v;
   }
+  if (okno && okno.w > 0 && okno.h > 0 && !('wagaStala' in zrodlo)) L.wagaStala += (STALA_MALEGO_OKNA - L.wagaStala) * Math.max(0, Math.min(1, (450e3 - okno.w * okno.h) / 150e3));
   if (!(L.wagaMin > 0)) L.wagaMin = LICZBY_DOMYSLNE.wagaMin;
   if (L.wagaMax < L.wagaMin) L.wagaMax = L.wagaMin;
   Object.defineProperty(L, ZNAK_LICZB, { value: true });
@@ -482,9 +486,11 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   // mają wagę, każda dostaje co najmniej min(L/4, minPas) px, gdzie L to długość pola w poprzek cięcia; bez tego rzecz
   // o poprawce 0,2 obok rzeczy o poprawce 6 dostawałaby pas węższy niż odstęp. Strona o wadze 0 (rzeczy już nie ma) nie
   // dostaje nic. Nagłówek dzielnicy rośnie ciągle (rampa wyżej).
-  function ukladCiekly({ drzewo = null, regula = null, rzeczy = [], okno, miara = null, wagi = null, odstep: odstepJawny = null, naglowek = null, minPas: minPasJawny = null, postura: jawna = null, poprzedniaPostura = null, liczby = null } = {}) {
+  function ukladCiekly({ drzewo = null, regula = null, rzeczy = [], okno, miara = null, wagi = null, odstep: odstepJawny = null, naglowek = null, minPas: minPasJawny = null, postura: jawna = null, poprzedniaPostura = null, liczby = null, nazwyRodzin = null } = {}) {
     const W = okno && ok(okno.w) ? okno.w : 0, H = okno && ok(okno.h) ? okno.h : 0;
     const R = regula || {};
+    // nazwa rodziny idzie z danych (albo z jego ręki), nie z drzewa: drzewo pamięta tę, z którą powstało, więc zmieniona nazwa stała tu po staremu (24 XII)
+    const NR = jakoMapa(nazwyRodzin), nazwaDz = (n) => (/^r:/.test(n.g) && NR.get(n.g.slice(2))) || (n.n ?? (n.g === 'drobne' ? 'drobne' : n.g));
     const L = liczbyZ(R, liczby);
     const odstep = ok(odstepJawny) ? odstepJawny : L.odstep, minPas = ok(minPasJawny) ? minPasJawny : L.minPas;
     const dr = drzewo || (R.drzewa ? R.drzewa[posturaZ({ okno, postura: jawna, poprzedniaPostura, liczby: L })] : null);
@@ -506,7 +512,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
       }
       if ('g' in n) {
         const hN = n.nag === false ? 0 : wysNaglowka(w, h, NG);
-        const D = { klucz: n.g, nazwa: n.n ?? (n.g === 'drobne' ? 'drobne' : n.g), prostokat: { x, y, w, h }, naglowek: hN > 0 ? { x, y, w, h: hN } : null, czlonkowie: [], drobne: n.g === 'drobne', obce: [], sciezka: sc };
+        const D = { klucz: n.g, nazwa: nazwaDz(n), prostokat: { x, y, w, h }, naglowek: hN > 0 ? { x, y, w, h: hN } : null, czlonkowie: [], drobne: n.g === 'drobne', obce: [], sciezka: sc };
         dzielnice.push(D);
         idz(n.w, x, y + hN, w, Math.max(0, h - hN), sc + 'w', D);
         return;
@@ -637,7 +643,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   const opcjeReguly = (R, kontekst) => ({
     ...kontekst, grupuj: R.grupuj || 'rodzina', miara: R.miara || kontekst.miara || 'a28', wagi: R.wagi || null, drobne: R.drobne || null,
     podzial: R.podzial === 'liczba' ? 'liczba' : 'waga', z: R.z === 'reka' ? 'reka' : 'miejsca',
-    liczby: liczbyZ(R, kontekst.progPrzebudowy != null && !(R.liczby && 'progPrzebudowy' in R.liczby) && !ok(R.progPrzebudowy) ? { progPrzebudowy: kontekst.progPrzebudowy } : null),
+    liczby: liczbyZ(R, kontekst.progPrzebudowy != null && !(R.liczby && 'progPrzebudowy' in R.liczby) && !ok(R.progPrzebudowy) ? { progPrzebudowy: kontekst.progPrzebudowy } : null, kontekst.okno),
     progPrzebudowy: null,
   });
   function drzewoDla(regula, kontekst = {}) {
@@ -653,7 +659,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   }
   function stanCiekly(regula, kontekst = {}) {
     const { regula: R, drzewo, postura: P } = drzewoDla(regula, kontekst);
-    return { regula: R, postura: P, uklad: ukladCiekly({ ...kontekst, drzewo, miara: R.miara || kontekst.miara, wagi: R.wagi, liczby: liczbyZ(R) }) };
+    return { regula: R, postura: P, uklad: ukladCiekly({ ...kontekst, drzewo, miara: R.miara || kontekst.miara, wagi: R.wagi, liczby: liczbyZ(R, null, kontekst.okno) }) };
   }
   function dopasujDoRzeczy(regula, rzeczy, staly, kontekst = {}) {
     const R = regula || {};
@@ -665,6 +671,24 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
       const okno = P0 === P ? ok2 : { w: ok2.h, h: ok2.w };
       drzewa[P] = dopasujDrzewo(d, { ...opcjeReguly(R, kontekst), rzeczy, staly, okno });
     }
+    return { ...R, drzewa };
+  }
+  // Rodziny z jego ręki (24 XII 2026): regula.rodziny = {rzecz: klucz rodziny}, regula.nazwy = {klucz rodziny: nazwa}. Rodzina z danych jest propozycją
+  // agentów, jego wybór ją zastępuje w obu stanach naraz, bo model dostaje już zmienione dane. Rodzina, w której nikogo nie ma, znika sama.
+  function rodzinyZReki({ rzeczy = [], rodziny = [] } = {}, regula = null) {
+    const obiekt = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), R = obiekt(regula && regula.rodziny), N = obiekt(regula && regula.nazwy);
+    const nazwa = (k, d) => { const n = Object.hasOwn(N, k) && typeof N[k] === 'string' ? N[k].trim().slice(0, 60) : ''; return n || d; };
+    const rz = rzeczy.map((r) => { const k = Object.hasOwn(R, r.id) && typeof R[r.id] === 'string' ? R[r.id] : null, z = r.rodzina || ''; return k != null && k !== z ? { ...r, rodzina: k, rodzinaZDanych: z } : r; });
+    const znane = new Map(rodziny.map((f) => [String(f.id), { ...f, nazwa: nazwa(String(f.id), f.nazwa) }]));
+    for (const r of rz) { const k = String(r.rodzina || ''); if (!znane.has(k) && (k || nazwa('', ''))) znane.set(k, { id: k, nazwa: nazwa(k, k || 'Bez rodziny') }); }
+    return { rzeczy: rz, rodziny: [...znane.values()] };
+  }
+  // Rzecz zmieniła rodzinę: z drzew obu postur schodzi jej liść, a zwykłe przyjmowanie nowych rzeczy (dopasujDrzewo) stawia ją przy nowej rodzinie; reszta stoi.
+  function wyjmijZDrzew(regula, ids) {
+    const R = regula || {};
+    if (!R.drzewa) return R;
+    const drzewa = {};
+    for (const [P, d] of Object.entries(R.drzewa)) { let k = d && d.korzen; for (const id of ids) if (k && znajdzLisc(k, id)) k = bez(k, id); if (k) drzewa[P] = { ...d, korzen: k }; }
     return { ...R, drzewa };
   }
   function nadmuchajOdNowa(regula, kontekst = {}) {
@@ -744,7 +768,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     const miara = R0.miara || kontekst.miara || 'a28';
     const poId = new Map((kontekst.rzeczy || []).map((r) => [r.id, r]));
     const wagi = { ...(R0.wagi || {}) };
-    const L = liczbyZ(R0);
+    const L = liczbyZ(R0, null, kontekst.okno);
     const wg = wagiWezlow(poId, miara, wagi, L);
     const wa = wg(n.a), wb = wg(n.b), tot = wa + wb;
     if (!(wa > 0) || !(wb > 0)) return R0;
@@ -807,7 +831,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   // co ma się nie dziać: „gdy przesuwam projekt, i dotykam inny lekko od jego dołu, to ten (…) leci w chuj dół” (16 XI).
   // Teraz pole należy do miejsca: zamiana oddaje sobie nawzajem pola, wstawienie dzieli pole celu, a puste pole bierze ten,
   // kto przy nim stał. Reszta planszy stoi. Waga samej rzeczy (`wagi`) zostaje, więc „Mozaika od nowa z moich miejsc” wraca do miary.
-  const wagiZ = (R, kontekst) => wagiWezlow(new Map((kontekst.rzeczy || []).map((r) => [r.id, r])), R.miara || kontekst.miara || 'a28', R.wagi, liczbyZ(R));
+  const wagiZ = (R, kontekst) => wagiWezlow(new Map((kontekst.rzeczy || []).map((r) => [r.id, r])), R.miara || kontekst.miara || 'a28', R.wagi, liczbyZ(R, null, kontekst.okno));
   // ten sam węzeł, ale waży tyle, ile ważyło jego nowe miejsce
   const oWadze = (n, cel, wg) => { const v = wg(n); if (!(v > 0) || !(cel > 0)) return n; const { m, ...reszta } = n, k = (mnoznik(n) * cel) / v; return Math.abs(k - 1) < 1e-12 ? reszta : { ...reszta, m: k }; };
   // kto bierze puste pole: po cięciach tego samego kierunku aż do tego, kto przy nim stoi, żeby dalsi nie płynęli razem z nim
@@ -831,11 +855,14 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   // Udział wstawionej w polu celu. Gdy puste pole po niej wziął sam cel, to przestawienie w parze: oba zachowują pola co do piksela.
   // Przy obcym celu dzielą jego pole według ważności samych rzeczy, bez wag miejsc (te z różnych części planszy nie są w jednej skali),
   // ale nie mniej niż jedna trzecia dla każdej, bo inaczej robi się pasek (druga linia Fable, 24 XII: przerzut zabierał pół pola).
+  // Pole czyta się jako udział w całym drzewie, nie jako wagę węzła: gdy para ma nad sobą wagę miejsca, sama waga mówiła co innego niż pole i przerzut w parze zmieniał
+  // obu wielkość (24 XII, wyszło na innym ziarnie losowania niż w próbie).
+  const udzialW = (n, wezel0, wg, u = 1) => { if (!n) return null; if (n === wezel0) return u; if ('r' in n) return null; if ('g' in n) return udzialW(n.w, wezel0, wg, u); const a = wg(n.a), b = wg(n.b), s = a + b; return s > 0 ? udzialW(n.a, wezel0, wg, (u * a) / s) ?? udzialW(n.b, wezel0, wg, (u * b) / s) : null; };
   function wstawLisc(k, id, cel, strona, wg) {
     const X = znajdzLisc(k, id), C0 = znajdzLisc(k, cel), bezId = X ? wyjmij(k, X, wg) : k, C = bezId && znajdzLisc(bezId, cel);
     if (!C) return k;
-    const wC = wg(C), wzial = X && C0 && wC > wg(C0) * (1 + 1e-9), nX = wg({ r: id }), nC = wg({ r: cel });
-    const u = wzial ? (wC - wg(C0)) / wC : nX > 0 && nC > 0 ? tnij(nX / (nX + nC), 1 / 3, 2 / 3) : 0.5;
+    const wC = wg(C), pC = udzialW(bezId, C, wg), pC0 = X && C0 ? udzialW(k, C0, wg) : null, wzial = pC0 > 0 && pC > pC0 * (1 + 1e-9), nX = wg({ r: id }), nC = wg({ r: cel });
+    const u = wzial ? (pC - pC0) / pC : nX > 0 && nC > 0 ? tnij(nX / (nX + nC), 1 / 3, 2 / 3) : 0.5;
     return podmien(bezId, C, obok(oWadze(C, (1 - u) * wC, wg), oWadze({ r: id }, u * wC, wg), strona));
   }
   // Dzielnica rodziny niesiona za nazwę (24 XII 2026, Opus czatu): ta sama zasada co przy kaflu. Zamiana oddaje sobie nawzajem pola, wstawienie dzieli
@@ -850,8 +877,8 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   function wstawDzielnice(k, id, cel, strona, wg) {
     const p = paraDzielnic(k, id, cel); if (!p) return k;
     const [X, C0] = p, bezX = wyjmij(k, X, wg), C = bezX && znajdzDzielnice(bezX, cel); if (!C) return k;
-    const sama = bezMnoznika(X), wC = wg(C), wzial = wC > wg(C0) * (1 + 1e-9), nX = wg(sama), nC = wg(bezMnoznika(C0));
-    const u = wzial ? (wC - wg(C0)) / wC : nX > 0 && nC > 0 ? tnij(nX / (nX + nC), 1 / 3, 2 / 3) : 0.5;
+    const sama = bezMnoznika(X), wC = wg(C), pC = udzialW(bezX, C, wg), pC0 = udzialW(k, C0, wg), wzial = pC > pC0 * (1 + 1e-9), nX = wg(sama), nC = wg(bezMnoznika(C0));
+    const u = wzial ? (pC - pC0) / pC : nX > 0 && nC > 0 ? tnij(nX / (nX + nC), 1 / 3, 2 / 3) : 0.5;
     return podmien(bezX, C, obok(oWadze(C, (1 - u) * wC, wg), oWadze(sama, u * wC, wg), strona));
   }
   // cel z układu sprzed chwytu, jak celUpuszczenia: pod ręką jest cudza dzielnica, a w niej środek albo brzeg
@@ -863,7 +890,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   function podgladDzielnicy(regula, id, cel, strefa, kontekst = {}) {
     const { regula: R, drzewo } = drzewoDla(regula, kontekst), wg = wagiZ(R, kontekst);
     const k = drzewo && drzewo.korzen ? (strefa === 'srodek' ? zamienDzielnice(drzewo.korzen, id, cel, wg) : wstawDzielnice(drzewo.korzen, id, cel, strefa, wg)) : null;
-    return ukladCiekly({ ...kontekst, drzewo: { korzen: k }, miara: R.miara || kontekst.miara, wagi: R.wagi, liczby: liczbyZ(R) });
+    return ukladCiekly({ ...kontekst, drzewo: { korzen: k }, miara: R.miara || kontekst.miara, wagi: R.wagi, liczby: liczbyZ(R, null, kontekst.okno) });
   }
   // Ruch w mozaice (runda 4): {co: 'zamien', a, b} albo {co: 'wstawObok', id, cel, strona}; dla dzielnic 'zamienDzielnice' i 'wstawDzielnice' (te ruszają
   // samą mozaikę, także przy wiazaniu 'razem': w stanie stałym rodzinę niesie się za nazwę osobno). Oddaje {regula, zmiany}.
@@ -914,9 +941,9 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   // Podgląd w trakcie ciągnięcia: jedna operacja na drzewie bieżącej postury i jeden układ (bez drugiej postury).
   function podgladUpuszczenia(regula, id, cel, strefa, kontekst = {}) {
     const { regula: R, drzewo } = drzewoDla(regula, kontekst);
-    if (!drzewo || !drzewo.korzen || id === cel) return ukladCiekly({ ...kontekst, drzewo, miara: R.miara || kontekst.miara, wagi: R.wagi, liczby: liczbyZ(R) });
+    if (!drzewo || !drzewo.korzen || id === cel) return ukladCiekly({ ...kontekst, drzewo, miara: R.miara || kontekst.miara, wagi: R.wagi, liczby: liczbyZ(R, null, kontekst.okno) });
     const wg = wagiZ(R, kontekst), k = strefa === 'srodek' ? zamienLiscie(drzewo.korzen, id, cel, wg) : wstawLisc(drzewo.korzen, id, cel, strefa, wg);
-    return ukladCiekly({ ...kontekst, drzewo: { korzen: k }, miara: R.miara || kontekst.miara, wagi: R.wagi, liczby: liczbyZ(R) });
+    return ukladCiekly({ ...kontekst, drzewo: { korzen: k }, miara: R.miara || kontekst.miara, wagi: R.wagi, liczby: liczbyZ(R, null, kontekst.okno) });
   }
 
   // --- przejście i lupa --------------------------------------------------------------------------------------------
@@ -1227,7 +1254,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   return {
     pasuje,
     STALE, MIARY, rozmiarZMiary, maxMiary, wagaRzeczy, rozmiarRzeczy, zSrodka, doSrodka,
-    ukladStaly, wolneMiejsce, postura, zbudujDrzewo, ukladCiekly, drzewoDla, stanCiekly, dopasujDoRzeczy, nadmuchajOdNowa, bezPoprawek,
+    ukladStaly, wolneMiejsce, postura, zbudujDrzewo, ukladCiekly, drzewoDla, stanCiekly, dopasujDoRzeczy, nadmuchajOdNowa, bezPoprawek, rodzinyZReki, wyjmijZDrzew,
     ciecieW, linieW, udzialZPunktu, przesunCiecie, strefaUpuszczenia, celUpuszczenia, zamien, wstawObok, ruchMozaiki, podgladUpuszczenia, celDzielnicy, podgladDzielnicy,
     rekaPrzyT, miejsceZUpuszczenia, osiadzie, rozmiarZnowZMiary, podRegule, liczby: liczbyZ, LICZBY_DOMYSLNE, drabinaZ,
     lupa, przejscie, naEkran,

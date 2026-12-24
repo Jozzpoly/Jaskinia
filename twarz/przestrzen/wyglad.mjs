@@ -245,6 +245,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const ob = (r.obraz && (r.obraz.src || r.obraz)) || (rp && rp.obraz && (rp.obraz.src || rp.obraz)) || '';
     const src = typeof ob === 'string' && /^(https?:\/\/|\/)/.test(ob) ? ob : '';
     if (src !== k.obrazSrc) { k.obrazSrc = src; k.obraz.replaceChildren(); k.obraz.hidden = true; }
+    k.czesci.rodzina.textContent = stan().nazwyRodzin.get(r.rodzina) || '';
     if (!rp) return;
     const kiedy = P.kiedy ? P.kiedy(rp.last_ts) : '';
     const ile = P.ile ? P.ile(rp.commits || 0, 'commit', 'commity', 'commitów') : `${rp.commits || 0} ${t_('commitów')}`;
@@ -471,7 +472,8 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     // (11 XII, sumienie kroku 1: półprzezroczysty opis i półprzezroczysty znak wyglądały jak usterka)
     // imię ma próg niżej: jest pierwsze, więc wolimy je całe niż blade (blade imię w wąskim kaflu wyglądało jak usterka)
     // jego wybór (regula.sklad) jest przed miarą: „nigdy” to nigdy, „zawsze” od najmniejszego kafla, który niesie cokolwiek poza nazwą
-    const zMiary = (co) => tnij(((cz.get(co) || 0) - (co === 'imie' ? 0.1 : 0.3)) / 0.4, 0, 1);
+    // ▶ jest albo go nie ma: blady na telefonie wyglądał jak wyłączony guzik (24 XII)
+    const zMiary = (co) => { const v = tnij(((cz.get(co) || 0) - (co === 'imie' ? 0.1 : 0.3)) / 0.4, 0, 1); return co === 'granie' ? (v > 0.35 ? 1 : 0) : v; };
     const a = (co) => ((co === 'imie' ? bezImienia : zaMaly) || wola(co) === 'nigdy' || (bezStopki && (co === 'granie' || co === 'kolejnosc')) || (k.pusty && k.pusty[co]) ? 0 : wola(co) ? 1 : zMiary(co));
     const kb = k.kb;
     k.el.classList.toggle('kropka', sw < 18 || sh < 14);
@@ -514,6 +516,8 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       return u0;
     };
     let u = imieW(poleSzer);
+    // kółko w rogu zabierało szerokość i krótka nazwa kładła się wzdłuż boku („JURE”, „Coopege” na telefonie, 24 XII): najpierw pod kółkiem, na całą szerokość, poziomo
+    if (u && u.pionowo && sygW > 0 && aI > 0.001) { podSyg = 20; const v = imieW(sw - padL - padX - 2); if (v && !v.pionowo) u = v; else podSyg = 0; }
     // imię jest pierwsze: gdy przy znaku w głowie się nie mieści, znak idzie na stempel; gdy i nad stemplem się nie mieści,
     // znak tej karcie ustępuje całkiem (karta bez imienia jest gorsza niż karta bez znaku)
     if (aZ >= 0.01 && aI > 0.001 && !u && !stempel) { stempel = true; u = imieW(poleBez); }
@@ -644,7 +648,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const qs = P2.stopka;
     k.stopka.style.height = qs.wys.toFixed(1) + 'px';
     k.stopka.hidden = qs.wys < 0.5;
-    const ws = tnij((qs.wys - 13) / 5, 0, 1); // wiersz stopki pokazuje się dopiero, gdy mieści się cały (żadnego uciętego „nr”)
+    const ws = qs.wys >= 16 ? 1 : 0; // wiersz stopki pokazuje się dopiero, gdy mieści się cały (żadnego uciętego „nr” ani bladego ▶)
     k.liczby.style.opacity = String(a('liczby') * ws);
     k.nr.style.opacity = String(a('kolejnosc') * ws);
     if (k.zagraj) {

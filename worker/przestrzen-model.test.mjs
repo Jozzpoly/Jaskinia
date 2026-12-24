@@ -84,7 +84,7 @@ test('drzewo cięć przy budowie to sot dawcy (podział waga, domyślny, i liczb
     const kont = { ...kontekst(rz, st, [W, H]), naglowek: { wys: 0 }, odstep: 0, minPas: 0 };
     const { uklad: c } = stan(regula, kont);
     const o = st.granice;
-    const el = rz.map((r, i) => { const s = sr(st.prostokaty.get(r.id)); return { i, v: M.wagaRzeczy(r, 'c'), cx: (s.x - o.x) / o.w, cy: (s.y - o.y) / o.h, klucz: r.id }; });
+    const el = rz.map((r, i) => { const s = sr(st.prostokaty.get(r.id)); return { i, v: M.wagaRzeczy(r, 'c', 1, M.liczby(null, null, { w: W, h: H })), cx: (s.x - o.x) / o.w, cy: (s.y - o.y) / o.h, klucz: r.id }; });
     for (const [i, p] of uklad.sot(el, 0, 0, W, H, { podzial })) {
       const q = c.komorki.get(rz[i].id);
       for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(q[k] - p[k]) <= 1e-9 * Math.max(W, H), `${podzial} ${rz[i].id}.${k}: ${q[k]} ≠ ${p[k]}`);
@@ -205,7 +205,8 @@ test('linia za ręką: przesunCiecie o 10 px kładzie linię ±0,5 px od ręki, 
 const ruszone = (przed, po, bez = [], eps = 0.01) => [...przed.komorki].filter(([id, a]) => { const b = po.komorki.get(id); return !bez.includes(id) && (!b || Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.w - b.w), Math.abs(a.h - b.h)) > eps); }).map(([id]) => id);
 const suma = (u) => [...u.komorki.values(), ...u.dzielnice.map((D) => D.naglowek).filter(Boolean)].reduce((a, p) => a + pole(p), 0); // kafle i nagłówki rodzin: razem całe okno
 test('przestawienie rusza tylko to, czego ręka dotknęła: poza niesionym i celem najwyżej 3 kafle z 29 (8 z 600), a kafel leży tam, gdzie go puszczono', () => {
-  for (const [n, granica] of [[29, 3], [600, 8]]) for (const o of OKNA) {
+  for (const [n, granica0] of [[29, 3], [600, 8]]) for (const o of OKNA) {
+    const granica = n === 29 && o[0] * o[1] < 300e3 ? 6 : granica0; // na telefonie wagi są płaskie, więc puste pole bierze czasem cały rząd małych kafli
     const rz = zestaw(n), st = n === 29 ? STALY29 : M.ukladStaly({ rzeczy: rz, miara: 'c' }), kont = kontekst(rz, st, o), { regula, uklad: przed } = stan({}, kont), r = los(71), ids = rz.map((p) => p.id);
     let ile = 0, pod = 0, najw = 0;
     for (let i = 0; i < (n === 29 ? 600 : 80); i++) {
@@ -239,7 +240,7 @@ test('rodzina na środku innej zamienia się z nią polami, na brzegu staje obok
       if (strefa === 'srodek') { zamian++; assert.deepEqual(inne, []); for (const q of ['x', 'y', 'w', 'h']) { assert.ok(Math.abs(D(po, a).prostokat[q] - D(u, b).prostokat[q]) < 0.01); assert.ok(Math.abs(D(po, b).prostokat[q] - D(u, a).prostokat[q]) < 0.01); } }
       else { obok++; const A = D(po, a).prostokat, B = D(po, b).prostokat, d = strefa === 'e' ? A.x - (B.x + B.w) : strefa === 'w' ? B.x - (A.x + A.w) : strefa === 's' ? A.y - (B.y + B.h) : B.y - (A.y + A.h); assert.ok(Math.abs(d) < 0.01, 'stoi przy wskazanym brzegu'); }
       const udzial = (x, k) => { const cz = D(x, k).czlonkowie, pola = cz.map((i) => pole(x.komorki.get(i))), s0 = pola.reduce((p, q) => p + q, 0); return pola.map((p) => p / s0); }; udzial(po, a).forEach((v, i) => assert.ok(Math.abs(v - udzial(u, a)[i]) < 0.02, 'wnętrze jedzie z rodziną')); }
-    console.log(`[rodziny] ${o.join('×')}: ${zamian} zamian, ${obok} wstawień, najwięcej ruszonych innych rodzin ${najw}`); assert.ok(najw <= 3, String(najw));
+    console.log(`[rodziny] ${o.join('×')}: ${zamian} zamian, ${obok} wstawień, najwięcej ruszonych innych rodzin ${najw}`); assert.ok(najw <= (o[0] * o[1] < 450e3 ? 5 : 3), String(najw));
   }
   const kont = kontekst(PROJEKTY, STALY29, [1920, 1046]), { regula, uklad: u } = stan({}, kont), D = u.dzielnice[0], E = u.dzielnice[1], sr = (p) => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 });
   assert.deepEqual(M.celDzielnicy(u, sr(E.prostokat), D.klucz), { cel: E.klucz, strefa: 'srodek' }); assert.equal(M.celDzielnicy(u, sr(D.prostokat), D.klucz), null, 'nad sobą nic nie robi'); assert.equal(M.celDzielnicy(u, { x: -5, y: 3 }, D.klucz), null);
@@ -258,8 +259,9 @@ test('róg kafla daje dwie linie, brzeg jedną, środek żadnej; ciągnięty ró
 const poRuchach = (n, kont, ziarno) => { const ids = PROJEKTY.map((p) => p.id), r = los(ziarno); let { regula: R, uklad: u } = stan({}, kont); for (let i = 0; i < n; i++) { const id = ids[Math.floor(r() * ids.length)], c = M.celUpuszczenia(u, { x: r() * kont.okno.w, y: r() * kont.okno.h }, id); if (!c) continue; R = c.strefa === 'srodek' ? M.zamien(R, id, c.cel, kont) : M.wstawObok(R, id, c.cel, c.strefa, kont); u = stan(R, kont).uklad; } return { R, u }; };
 const paryLisci = (n, L = []) => { if (n && 'g' in n) paryLisci(n.w, L); else if (n && n.a) { if ('r' in n.a && 'r' in n.b) L.push([n.a.r, n.b.r], [n.b.r, n.a.r]); paryLisci(n.a, L); paryLisci(n.b, L); } return L; };
 test('przerzut na drugą stronę sąsiada z tej samej pary zostawia oba pola bez zmian i nie rusza nikogo innego, na świeżej planszy i po 40 ruchach', () => {
-  for (const o of [[1920, 1046], [390, 733]]) for (const ile of [0, 40]) {
-    const kont = kontekst(PROJEKTY, STALY29, o), { R, u } = poRuchach(ile, kont, 97), d = R.drzewa[Object.keys(R.drzewa).find((P) => R.drzewa[P] && R.drzewa[P].korzen)].korzen, pary = paryLisci(d); assert.ok(pary.length >= 8, 'są pary do sprawdzenia: ' + pary.length);
+  // osiem ziaren na dużym oknie: do 24 XII pola czytało się z wagi węzła, a gdy para miała nad sobą wagę miejsca, przerzut zmieniał obie wielkości (ziarno 97 tego nie pokazywało)
+  for (const [o, ziarna] of [[[1920, 1046], [97, 1, 2, 3, 4, 5, 6, 7]], [[390, 733], [97]]]) for (const ziarno of ziarna) for (const ile of ziarno === 97 ? [0, 40] : [40]) {
+    const kont = kontekst(PROJEKTY, STALY29, o), { R, u } = poRuchach(ile, kont, ziarno), d = R.drzewa[Object.keys(R.drzewa).find((P) => R.drzewa[P] && R.drzewa[P].korzen)].korzen, pary = paryLisci(d); assert.ok(pary.length >= 8, 'są pary do sprawdzenia: ' + pary.length);
     for (const [x, c] of pary) for (const strona of ['n', 's', 'e', 'w']) {
       const po = stan(M.wstawObok(R, x, c, strona, kont), kont).uklad; assert.deepEqual(ruszone(u, po, [x, c]), [], `${x} przy ${c} (${strona}) rusza innych`);
       for (const k of [x, c]) assert.ok(Math.abs(pole(po.komorki.get(k)) / pole(u.komorki.get(k)) - 1) < 1e-6, `${k}: pole ${pole(u.komorki.get(k)).toFixed(0)} → ${pole(po.komorki.get(k)).toFixed(0)}`);
@@ -768,7 +770,7 @@ test('R4-2a. bez regula.liczby i regula.drabina wynik jest bit w bit taki jak w 
   // od oka 1b domyślne liczby są gęstsze; odcisk rundy 3 trzyma się przy liczbach starej Ściany podanych jako dana
   // (regula.liczby = LICZBY_SCIANY), a samo pole `liczby` nie wchodzi do odcisku: ten sam rachunek, te same wyniki
   const dodaj = (x) => h.update(JSON.stringify(x, (k, v) => (k === 'liczby' ? undefined : v instanceof Map ? [...v].sort(([a], [b]) => (a < b ? -1 : 1)) : v)));
-  const RS = { liczby: LICZBY_SCIANY };
+  const RS = { liczby: { ...LICZBY_SCIANY, wagaStala: 4 } }; // stała wagi wprost: od 24 XII małe okno spłaszcza wagi samo, gdy reguła milczy
   for (const rz of [PROJEKTY, generuj(600, 3)]) {
     const miejsca = new Map(rz.slice(0, 5).map((p, i) => [p.id, { x: 300 * i, y: -400 }]));
     const st = M.ukladStaly({ rzeczy: rz, miejsca, rodziny: RODZINY, miara: 'c', regula: RS });
@@ -1018,4 +1020,55 @@ test('skład kafli jest częścią reguły widoku: zmiana danych, nadmuchanie i 
   const R0 = { v: 1, miara: 'a28', grupuj: 'rodzina', z: 'miejsca', sklad: { opis: 'nigdy' } };
   const R1 = M.stanCiekly(R0, kont).regula, R2 = M.nadmuchajOdNowa(R1, kont), R3 = M.bezPoprawek(R2);
   for (const R of [R1, R2, R3]) assert.deepEqual(R.sklad, { opis: 'nigdy' });
+});
+
+const RODZINY_Z_DANYCH = [{ id: 'a', nazwa: 'Maszyny' }, { id: 'b', nazwa: 'Istoty' }];
+const rzeczyRodzin = () => Array.from({ length: 9 }, (_, i) => ({ id: 'r' + i, nazwa: 'Projekt ' + i, rodzina: i < 4 ? 'a' : i < 8 ? 'b' : '', miary: { a28: 10 + i * 3 } }));
+test('rodziny z ręki (24 XII): jego wybór zastępuje rodzinę z danych, nowa rodzina ma jego nazwę, a zły zapis nic nie psuje', () => {
+  const rz = rzeczyRodzin();
+  for (const zla of [null, {}, { rodziny: null, nazwy: 7 }, { rodziny: ['x'], nazwy: [] }, { rodziny: { r0: 5, nieMa: 'b' }, nazwy: { a: 3 } }]) {
+    const w = M.rodzinyZReki({ rzeczy: rz, rodziny: RODZINY_Z_DANYCH }, zla);
+    assert.deepEqual(w.rzeczy.map((r) => r.rodzina), rz.map((r) => r.rodzina)); assert.deepEqual(w.rodziny.map((f) => f.nazwa), ['Maszyny', 'Istoty']);
+  }
+  const w = M.rodzinyZReki({ rzeczy: rz, rodziny: RODZINY_Z_DANYCH }, { rodziny: { r0: 'moja:1', r5: 'moja:1', r8: 'b', r1: 'a' }, nazwy: { 'moja:1': '  Auta i ciała  ', b: 'Żywe' } });
+  assert.deepEqual(['r0', 'r5', 'r8', 'r1'].map((id) => { const r = w.rzeczy.find((x) => x.id === id); return [r.rodzina, r.rodzinaZDanych]; }), [['moja:1', 'a'], ['moja:1', 'b'], ['b', ''], ['a', undefined]]);
+  assert.deepEqual(w.rodziny.map((f) => [f.id, f.nazwa]), [['a', 'Maszyny'], ['b', 'Żywe'], ['moja:1', 'Auta i ciała']]);
+  assert.equal(rz[0].rodzina, 'a', 'dane zostają nietknięte');
+  assert.deepEqual(M.rodzinyZReki({ rzeczy: rz, rodziny: RODZINY_Z_DANYCH }, { nazwy: { '': 'Luzem' } }).rodziny.at(-1), { id: '', nazwa: 'Luzem' }, 'także „Bez rodziny” da się nazwać');
+});
+test('rodziny z ręki: w obu stanach rzecz stoi w nowej rodzinie, w mozaice rusza się tylko ona, a powrót oddaje dawną', () => {
+  const rz = rzeczyRodzin(), okno = { w: 1200, h: 800 };
+  const uloz = (regula, rodziny0 = rz) => { const d = M.rodzinyZReki({ rzeczy: rodziny0, rodziny: RODZINY_Z_DANYCH }, regula), staly = M.ukladStaly({ rzeczy: d.rzeczy, miejsca: new Map(), rodziny: d.rodziny, miara: 'a28', regula });
+    const w = M.stanCiekly(regula, { rzeczy: d.rzeczy, staly, okno, miara: 'a28', nazwyRodzin: new Map(d.rodziny.map((f) => [f.id, f.nazwa])) }); return { staly, ...w, dz: Object.fromEntries(w.uklad.dzielnice.map((D) => [D.klucz, D.czlonkowie.slice().sort()])) }; };
+  const A = uloz({ v: 1, miara: 'a28', grupuj: 'rodzina', z: 'reka' });
+  const R1 = M.wyjmijZDrzew({ ...A.regula, rodziny: { r0: 'moja:1', r5: 'moja:1' }, nazwy: { 'moja:1': 'Razem' } }, ['r0', 'r5']);
+  const B = uloz(R1);
+  const moja = B.uklad.dzielnice.find((D) => D.klucz === 'r:moja:1');
+  assert.deepEqual([moja && moja.nazwa, moja && moja.czlonkowie.slice().sort()], ['Razem', ['r0', 'r5']], 'mozaika ma nową tacę');
+  assert.deepEqual(B.staly.ramki.find((f) => f.klucz === 'moja:1').czlonkowie.slice().sort(), ['r0', 'r5'], 'stan stały też');
+  assert.ok(!B.dz['r:a'].includes('r0') && !B.dz['r:b'].includes('r5'));
+  // porządek pozostałych w ich rodzinach się nie zmienia
+  const kol = (x, k) => { const D = x.uklad.dzielnice.find((d) => d.klucz === k); return D.czlonkowie.filter((i) => !['r0', 'r5'].includes(i)); };
+  for (const k of ['r:a', 'r:b']) assert.deepEqual(kol(B, k), kol(A, k), k);
+  assert.equal([...B.uklad.prostokaty.keys()].length, 9, 'nikt nie zginął');
+  const C = uloz(M.wyjmijZDrzew((({ rodziny, nazwy, ...r }) => r)(B.regula), ['r0', 'r5']));
+  assert.deepEqual(C.dz, A.dz, 'po powrocie każdy jest u siebie');
+  assert.deepEqual(M.wyjmijZDrzew({ v: 1 }, ['r0']), { v: 1 }); assert.deepEqual(M.wyjmijZDrzew(A.regula, ['nieMa']).drzewa, A.regula.drzewa, 'rzecz, której nie ma w drzewie, niczego nie rusza');
+});
+test('rodziny z ręki: wszyscy w jednej rodzinie i z powrotem, bez pustych drzew', () => {
+  const rz = rzeczyRodzin(), ids = rz.map((r) => r.id), okno = { w: 700, h: 900 };
+  const d0 = M.rodzinyZReki({ rzeczy: rz, rodziny: RODZINY_Z_DANYCH }, null), staly = M.ukladStaly({ rzeczy: d0.rzeczy, miejsca: new Map(), rodziny: d0.rodziny, miara: 'a28', regula: null });
+  const A = M.stanCiekly({ v: 1, miara: 'a28', grupuj: 'rodzina', z: 'miejsca' }, { rzeczy: d0.rzeczy, staly, okno, miara: 'a28' });
+  const R = M.wyjmijZDrzew({ ...A.regula, rodziny: Object.fromEntries(ids.map((i) => [i, 'moja:x'])) }, ids);
+  assert.deepEqual(R.drzewa, {}, 'pustego drzewa nie zostawia');
+  const d = M.rodzinyZReki({ rzeczy: rz, rodziny: RODZINY_Z_DANYCH }, R), s2 = M.ukladStaly({ rzeczy: d.rzeczy, miejsca: new Map(), rodziny: d.rodziny, miara: 'a28', regula: R });
+  const B = M.stanCiekly(R, { rzeczy: d.rzeczy, staly: s2, okno, miara: 'a28' });
+  assert.equal(B.uklad.prostokaty.size, 9); assert.deepEqual(B.uklad.dzielnice.filter((D) => !D.drobne).map((D) => D.klucz), ['r:moja:x']);
+});
+test('małe okno spłaszcza wagi (24 XII): na telefonie największy kafel nie zjada nazw pozostałych; duże okno i reguła, która mówi sama, bez zmian', () => {
+  const st = (w, h, r = null) => M.liczby(r, null, { w, h }).wagaStala;
+  assert.deepEqual([st(1920, 1046), st(951, 517), st(800, 562.5)], [4, 4, 4], 'od 450 tys. px² jak dotąd'); assert.equal(st(390, 733), 16); assert.ok(st(700, 536) > 4 && st(700, 536) < 16, 'pomiędzy płynnie');
+  assert.equal(st(390, 733, { liczby: { wagaStala: 4 } }), 4, 'reguła wygrywa'); assert.equal(M.liczby().wagaStala, 4);
+  const udzialNaj = (liczby) => { const { uklad: u } = stan({ ...(liczby ? { liczby } : {}) }, kontekst(PROJEKTY, STALY29, [390, 733])), P = [...u.komorki.values()]; return Math.max(...P.map(pole)) / (390 * 733); };
+  const przed = udzialNaj({ wagaStala: 4 }), po = udzialNaj(null); console.log(`[telefon] największy kafel: ${pct(przed, 1)} → ${pct(po, 1)} okna`); assert.ok(po < przed);
 });

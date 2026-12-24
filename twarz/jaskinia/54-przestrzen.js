@@ -142,13 +142,15 @@ function skladKafliMenu(api) {
     ...SKLAD_KAFLI.map(([k, name]) => ({ label: t(name), desc: t(SKLAD_STAN.find(x => x[0] === skl(sk(), k))[1]), sub: b => openMenu(b, skladMenu(sk(), k, (k1, v) => skladKafliUstaw(api, k1, v), SKLAD_KAFLI, 'Na kaflach: {0}')) }))];
 }
 /* T: the left panel, as on the wall. Closed, it leaves nothing on the screen; on the phone the same choices stand in the window's menu. */
-function skladPanel(c, wrap, tBox, tIn, api) {
+// it stands in its place before Start measures its window: a mosaic first cut for a window 270 px narrower kept those cuts, and Ctrl+Z gave back another one (start-kafel.cjs, K5)
+function skladPanel(c, wrap, tBox, tIn, daj) {
   const cT = { get win() { const w = c.win, pp = ((w.st ||= {}).panele ||= {}); if (!pp.l) pp.l = { w: 270, zw: true }; return w; }, save: () => c.save(), onDispose: f => c.onDispose(f) };
   const panelT = panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', nazwa: t('Skład kafli'), min: 220, max: 440, dom: 270, klawisz: 't' });
   c.panelT?.(panelT);
   let bylo = null, ostatnio = '';
   const rysuj = () => {
-    if (tBox.classList.contains('zw')) { ostatnio = ''; if (tIn.firstChild) tIn.replaceChildren(); return; }
+    const api = daj();
+    if (!api || tBox.classList.contains('zw')) { ostatnio = ''; if (tIn.firstChild) tIn.replaceChildren(); return; }
     const sk = api.regula.sklad, znak = JSON.stringify([sk || 0, api.styk]);
     if (znak === ostatnio) return;
     ostatnio = znak;
@@ -195,7 +197,7 @@ function renderPrzestrzen(box, c) {
       otworz: typ => c.openType(typ, { free: true }),
       zagrajA: r => B.playA(r, { class: 'prz-zagraj', title: t('Zagraj: {0}', r.short) }, B.playIcon(), h('span', { text: t('Zagraj') })),
       zagraj: r => { if (B.HOOK.play?.(r) !== true) B.openUrl(B.adresGry(r)); },
-      menu: (items, at) => openMenu(null, items, at), busy: on => c.busy(on), telefon: c.phone,
+      menu: (items, at) => openMenu(null, items, at), podmenu: (b, items) => openMenu(b, items), nazwij: (label, v, ok, at) => promptPop(null, label, v, ok, false, at || { x: innerWidth / 2 - 140, y: innerHeight / 3 }), busy: on => c.busy(on), telefon: c.phone,
       pokretlo: n => mod.pok.get(n),
       paleta: () => ({ plyta: przKolor('--plate'), plyta2: przKolor('--plate-2'), zywe: przKolor('--g4') || przKolor('--h5'), dawne: przKolor('--g1') || przKolor('--cold'),
         tekst: przKolor('--ink'), tekst2: przKolor('--ink-2'), tlo: przKolor('--ground'), reka: przKolor('--hand'), zimny: przKolor('--h0') || przKolor('--cold'),
@@ -238,10 +240,11 @@ function renderPrzestrzen(box, c) {
     const tIn = h('div', { class: 'wpn-in' }), tBox = h('aside', { class: 'wpn-l', 'aria-label': t('Panel T: skład kafli') }, tIn), miejsce = h('div', { class: 'prz-miejsce' });
     const wrap = c.phone ? miejsce : h('div', { class: 'wall-wrap prz-wrap' }, tBox, miejsce);
     box.append(wrap);
+    if (!c.phone) rysujT = skladPanel(c, wrap, tBox, tIn, () => inst && inst.api);
     inst = mod.dom.utworzPrzestrzen({ box: miejsce, model: mod.M, Reka: mod.reka.Reka, podepnijReke: mod.wskaznik.podepnijReke, drabina: mod.drabina,
       barwyZycia: mod.kolor.barwyZycia, mieszajHex: mod.kolor.mieszajHex, kolor: mod.kolor, odczucie: od, zapis: zp.z, powloka, pasek, winId: id });
     PRZ.set(id, { inst, pasek, box, zp }); przSlowoMod = mod;
-    if (!c.phone) rysujT = skladPanel(c, wrap, tBox, tIn, inst.api);
+    rysujT?.();
     (window.__PRZESTRZEN = window.__PRZESTRZEN || new Map()).set(id, inst.api);
     updateHead(id);
   }).catch(err => { console.error(err); czeka.textContent = t('Przestrzeń nie dała się wczytać: {0}', String(err && err.message || err)); });

@@ -2668,7 +2668,7 @@ function renameSpace(id) {
   inp.focus(); inp.select();
 }
 /* a small form in a pop-up: one line of text */
-function promptPop(anchor, label, value, onOk, multi) {
+function promptPop(anchor, label, value, onOk, multi, at) {
   let close = null;
   const inp = h(multi ? 'textarea' : 'input', { class: 'jk-in', value: value || '', 'aria-label': label, maxlength: multi ? 400 : 60, rows: multi ? 3 : null });
   if (multi) inp.value = value || '';
@@ -2676,7 +2676,7 @@ function promptPop(anchor, label, value, onOk, multi) {
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (!multi || e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
   const el = h('div', { class: 'jk-menu jk-confirm', role: 'dialog', 'aria-label': label }, h('label', { class: 'jk-lab', text: label }), inp,
     h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Zapisz'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() })));
-  close = showPopover(el, anchor);
+  close = showPopover(el, anchor, at);
   inp.focus(); inp.select?.();
 }
 function purposeSpace(id, anchor) {
