@@ -21798,7 +21798,7 @@ function rzStyl() {
 .jk.phone .rz-in{font-size:16px;line-height:22px;min-height:40px;padding:9px 8px}.jk.phone .rz-gdzie{height:34px;margin:4px 2px 4px 4px}.jk.phone .rz-wy{width:40px;height:36px}
 .rz-ak{flex-wrap:wrap;row-gap:2px}.rz-ak button{white-space:nowrap}
 /* a wide window: the matters, and the open one beside them */
-.rz-w.dwa{display:grid;grid-template-columns:minmax(0,1fr) min(var(--pn-r,760px),calc(100% - 372px))}.rz-w.dwa[data-pn-temat="l"]{grid-template-columns:min(var(--pn-l,760px),calc(100% - 372px)) minmax(0,1fr)}.rz-w.dwa[data-pn-temat="l"]>.rz-ot{order:-1;border-left:0;border-right:1px solid var(--rule)}
+.rz-w.dwa{display:grid;grid-template-columns:minmax(0,1fr) min(var(--pn-r,740px),calc(100% - 372px))}.rz-w.dwa[data-pn-temat="l"]{grid-template-columns:min(var(--pn-l,740px),calc(100% - 372px)) minmax(0,1fr)}.rz-w.dwa[data-pn-temat="l"]>.rz-ot{order:-1;border-left:0;border-right:1px solid var(--rule)}
 .rz-tm{display:grid;grid-template:auto minmax(0,1fr) auto / minmax(0,1fr);min-width:0;min-height:0;position:relative;container:tematy / inline-size}
 .rz-ot{display:flex;flex-direction:column;min-width:0;min-height:0;border-left:1px solid var(--rule);background:var(--plate)}.rz-ot>.rz-stol{flex:1;height:auto}
 .rz-w.dwa .rz-gl,.rz-ot>.pn-h{box-sizing:border-box;height:34px;padding-block:0;flex-wrap:nowrap}.rz-w.dwa .rz-gl{padding-inline:14px 8px;gap:9px;white-space:nowrap}.rz-w.dwa .rz-gl>*{flex:none}.rz-w.dwa .rz-gl h3{flex:0 1 auto;min-width:0;font:700 13.5px var(--font-text);overflow:hidden;text-overflow:ellipsis}.rz-w.dwa .rz-gl .rz-sp{flex:1}
@@ -21813,7 +21813,7 @@ function rzStyl() {
 @container tematy (min-width:680px){.rz-te{grid-template:18px 1fr / 28px minmax(0,1fr) 172px}.rz-te>.rz-te-g{grid-area:1/2}.rz-te>.rz-te-x{grid-area:2/2}.rz-te>.rz-te-d{grid-area:1/3/3/4;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;align-items:center;justify-items:start;gap:2px 6px;margin:1px 0 0 14px}.rz-te-d>*{line-height:17px}.rz-te-d>:is(.rz-te-ost,.rz-stan,.rz-te-na,.rz-te-w){grid-column:1/3;margin:0;max-width:100%;box-sizing:border-box}.rz-te-w{padding-right:26px}.rz-te-ost::before,.rz-te-na::before{content:none}.rz-te-g .rz-kropka{position:absolute;top:8px;right:8px}}
 .rz-te-kto{display:inline-flex;flex:none}.rz-te-kto .rz-av{font-size:7.5px}.rz-te-kto .rz-av+.rz-av{margin-left:-4px;box-shadow:0 0 0 1.5px var(--ground-2)}
 .rz-w.dwa .rz-ot .rz-tok{padding:8px 18px 14px 14px}.rz-w.dwa :is(.rz-tok,.rz-pisz)>*{max-width:none}
-.rz-ot .rz-gr{gap:0 11px}.rz-ot .rz-s{max-width:none}.rz-ot .rz-tx{font-size:15px;line-height:1.55}.rz-ot .rz-s.zw .rz-tx{max-height:31em}.rz-ot .rz-ak>:is(.rz-stan,.rz-dok,.rz-wiecej){order:-1}
+.rz-ot .rz-gr{gap:0 11px}.rz-ot .rz-s{max-width:664px}.rz-ot .rz-tx{font-size:15px;line-height:1.55}.rz-ot .rz-s.zw .rz-tx{max-height:31em}.rz-ot .rz-ak>:is(.rz-stan,.rz-dok,.rz-wiecej){order:-1}
 @media (hover:hover) and (pointer:fine){.rz-s .rz-ak button:not(.rz-wiecej){opacity:0;transition:opacity .12s}.rz-s:hover .rz-ak button,.rz-s:focus-within .rz-ak button{opacity:1}}
 ` }));
 }
@@ -21831,7 +21831,7 @@ function renderRozmowa(box, c) {
   root.append(h('div', { class: 'rz-l' }, h('div', { class: 'rz-l-gor' }, szukaj, nowyKanalBtn), lista), watek);
   box.append(root);
   if (!c.przy) panelOkna(c, { root, panel: root.firstChild, strona: 'l', min: 200, max: 560, dom: 300, aktywny: () => !root.classList.contains('waski') }); // lista rozmów: szerokość ręką, T zwija (48-panele.js)
-  const panelN = c.przy ? null : panelOkna(c, { root: watek, panel: ot, strona: 'r', klucz: 'temat', nazwa: t('Temat'), min: 420, max: 860, dom: 760, aktywny: dwa }); // N zwija
+  const panelN = c.przy ? null : panelOkna(c, { root: watek, panel: ot, strona: 'r', klucz: 'temat', nazwa: t('Temat'), min: 420, max: 836, dom: 740, aktywny: dwa }); // N zwija; no wider than the text needs, for a line stays under about 85 signs
   const pasekN = ot.querySelector(':scope > .pn-h'), nazwaN = pasekN && pasekN.querySelector('b'), opisN = h('span', { class: 'rz-ot-o' }); // the bar of the pane says what lies in it
   if (nazwaN) nazwaN.after(opisN);
   const temGl = h('div', { class: 'rz-tm-g' }), lewy = h('div', { class: 'rz-tl', role: 'list', 'aria-label': t('Tematy') }), temPole = h('div', { class: 'rz-tm-p' }), guzikTem = h('button', { class: 'rz-dol', type: 'button', hidden: true, onclick: () => { lw.dol = true; lwUstaw(); } });
