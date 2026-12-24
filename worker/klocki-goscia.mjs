@@ -79,8 +79,9 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   + '["down","up"].forEach(function(n,i){addEventListener("pointer"+n,function(e){if(e.isTrusted&&!i==(e.pointerType=="mouse"))parent.postMessage({jaskinia:1,type:"dotyk"},"*")},true)});'
   // Ctrl+Spacja i Esc (16 XII 2026): klawisze okna wciśnięte w narzędziu wracają do twarzy (na cały ekran; koniec oglądania
   // cudzej wersji). Esc idzie tylko wtedy, gdy narzędzie samo go nie wzięło, a twarz słucha go tylko przy oglądaniu.
-  + 'addEventListener("keydown",function(e){if(parent===window||e.repeat)return;var c=e.code==="Space"&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey?"calosc":e.key==="Escape"?"wroc":"";if(!c)return;'
-  + 'if(c==="calosc")e.preventDefault();setTimeout(function(){if(c==="wroc"&&e.defaultPrevented)return;parent.postMessage({jaskinia:1,type:"skrot",co:c},"*");},0);});'
+  // Ctrl+K („Skocz do…”, 24 XII 2026) też wraca do strony, chyba że narzędzie ma własne.
+  + 'addEventListener("keydown",function(e){if(parent===window||e.repeat)return;var m=(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey,c=m&&e.code==="Space"?"calosc":m&&e.code==="KeyK"&&!e.defaultPrevented?"skocz":e.key==="Escape"?"wroc":"";if(!c)return;'
+  + 'if(c!=="wroc")e.preventDefault();if(c==="skocz"&&document.pointerLockElement)document.exitPointerLock();setTimeout(function(){if(c==="wroc"&&e.defaultPrevented)return;parent.postMessage({jaskinia:1,type:"skrot",co:c},"*");},0);});'
   // portret pracy (16 XII 2026): twarz prosi o obraz, gdy właściciel zostawia pracę w domu. Narzędzie rysuje go samo
   // (window.jkPortret: funkcja, która oddaje Blob), a za resztę narzędzi odpowiada ten skrypt największym płótnem, jakie stoi.
   + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1||d.type!=="portret?")return;'

@@ -1,0 +1,26 @@
+// Link do słowa i „w: … ↗” stają na tym słowie (24 XII 2026, Opus czatu, na rękę Fable: z 12 linków trafiały 2, słowo leżało i 61 000 pikseli pod widokiem). Rozmowa ma 70 słów,
+// część bardzo długa. L: link do słowa z początku, ze środka, z końca i do długiego, zwiniętego. N: gdy on czyta słowo z linku, nowe słowo na dole nie zabiera mu miejsca.
+// K: po linku kółko jest jego, okno go nie cofa. W: „w: … ↗” z „Do Ciebie”. O: słowo z linku zostaje w oku, gdy okno się zwęzi.
+const { chromium } = require('playwright'), fs = require('fs'); const [BAZA, OUT, LOG] = process.argv.slice(2); fs.mkdirSync(OUT, { recursive: true });
+const wyn = []; const ok = (n, w, x) => { wyn.push(!!w); console.log((w ? 'TAK ' : 'NIE ') + n + (x === undefined ? '' : ' — ' + String(x).slice(0, 420))); };
+const op = p => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+(async () => {
+  const klucz = /Klucz agenta, tylko do tego domu: (\S+)/.exec(fs.readFileSync(LOG, 'utf8'))[1], H = { authorization: 'Bearer ' + klucz, 'content-type': 'application/json' };
+  const api = async (u, c) => (await fetch(BAZA + u, { headers: H, ...(c ? { method: 'POST', body: JSON.stringify(c) } : {}) })).json(), poloz = async (rodzaj, cechy) => (await api('/api/srodowisko/ruch', { op: op('p'), co: 'poloz', rodzaj, cechy })).rzecz;
+  const kan = await poloz('kanal/1', { nazwa: 'Wyspa' }), id = [];
+  const zdanie = 'Wyspa ma teraz dłuższy brzeg i auto nie staje w wodzie, bo koła dostają siłę od dna. ';
+  for (let i = 0; i < 70; i++) id.push(await poloz('slowo/1', { tresc: `Słowo ${i}. ` + (i === 21 ? zdanie.repeat(60) : zdanie.repeat(1 + (i * 7) % 9)), dotyczy: [kan], ...(i === 33 ? { wola: ['Jozz'] } : {}) }));
+  const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 1500, height: 900 } }), bledy = []; await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
+  const p = await c.newPage(); p.on('pageerror', e => bledy.push(e.message)); await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' });
+  const gdzie = i => p.evaluate(i => { const e = [...document.querySelectorAll('#rz-' + CSS.escape(i))].find(x => x.offsetWidth), tok = [...document.querySelectorAll('.rz-tok')].find(x => x.offsetWidth); if (!e || !tok) return { jest: false }; const q = e.getBoundingClientRect(), r = tok.getBoundingClientRect(); return { jest: true, wOku: q.top < r.bottom - 24 && q.bottom > r.top + 24 && (q.top >= r.top - 4 || q.height > r.height), od: Math.round(q.top - r.top), okno: Math.round(r.height), top: Math.round(tok.scrollTop), doDna: Math.round(tok.scrollHeight - tok.clientHeight - tok.scrollTop) }; }, i);
+  const link = async i => { await p.goto('about:blank'); await p.goto(BAZA + '/rzecz/x-' + id[i], { waitUntil: 'load' }); await p.waitForTimeout(5500); return gdzie(id[i]); };
+  for (const [i, co] of [[0, 'pierwszego'], [21, 'długiego, zwiniętego'], [40, 'ze środka'], [66, 'spod końca'], [69, 'ostatniego']]) { const s = await link(i); ok(`L link do słowa ${co} staje na nim`, s.wOku, JSON.stringify(s)); if (i === 21) await p.screenshot({ path: OUT + '/link-do-slowa.png' }); }
+  const n0 = await link(40); await poloz('slowo/1', { tresc: 'Świeże słowo na dole. ' + zdanie.repeat(4), dotyczy: [kan] }); await p.waitForTimeout(6000); const n1 = await gdzie(id[40]);
+  ok('N nowe słowo na dole nie zabiera mu miejsca czytania', n1.wOku && Math.abs(n1.od - n0.od) < 60, JSON.stringify([n0, n1]));
+  await p.setViewportSize({ width: 1150, height: 760 }); await p.waitForTimeout(1200); const o = await gdzie(id[40]); ok('O gdy okno się zwęzi, słowo zostaje w oku', o.wOku, JSON.stringify(o)); await p.setViewportSize({ width: 1500, height: 900 }); await p.waitForTimeout(800);
+  await link(40); const r = await p.evaluate(() => { const q = [...document.querySelectorAll('.rz-tok')].find(x => x.offsetWidth).getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }); await p.mouse.move(r[0], r[1]); for (let i = 0; i < 5; i++) { await p.mouse.wheel(0, 600); await p.waitForTimeout(80); } await p.waitForTimeout(400);
+  const top = () => p.evaluate(() => Math.round([...document.querySelectorAll('.rz-tok')].find(x => x.offsetWidth).scrollTop)); const k0 = await top(); await p.waitForTimeout(3000); const k1 = await top(); ok('K po kółku miejsce jest jego: okno go nie cofa do słowa', Math.abs(k1 - k0) < 40 && !(await gdzie(id[40])).wOku, JSON.stringify([k0, k1]));
+  await p.goto('about:blank'); await p.goto(BAZA + '/jaskinia/#przeglad', { waitUntil: 'load' }); await p.waitForTimeout(4000); if (!await p.locator('.rz-l').count()) await p.locator('.jk-rz-b').click(); await p.waitForTimeout(2000); await p.locator('.rz-l .rz-r', { hasText: 'Do Ciebie' }).first().click(); await p.waitForTimeout(1500); await p.locator('.rz-skad', { hasText: 'Wyspa' }).first().click(); await p.waitForTimeout(3500);
+  const w = await gdzie(id[33]); ok('W „w: Wyspa ↗” w „Do Ciebie” staje na tym słowie', w.wOku, JSON.stringify(w)); ok('bez błędów na stronie', !bledy.length, bledy.join(' | '));
+  await b.close(); const z = wyn.filter(x => !x).length; console.log(`${wyn.length - z}/${wyn.length}`); process.exit(z ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

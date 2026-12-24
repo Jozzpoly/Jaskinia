@@ -60,9 +60,10 @@ test('podpowiedzi: „@” daje imiona i „@wake”, „@wake ” daje kogo obu
   for (const z of ['@wake Fable ', '@Fable ', 'a@w', 'bez', '@wake xyz']) assert.equal(p(z), null, z);
 });
 test('login z domu mówi się imieniem i nie stoi na liście drugi raz', () => {
-  assert.deepEqual(['agent-fable', 'agent-opus-code', 'agent-muse-2', 'agent-gemini-neon-rodzynek', 'agent-krzemien', 'agent-claude'].map(wlZLoginu), ['Fable', 'Opus Code', 'Muse', 'Neon', 'Krzemień', 'Claude']);
+  assert.deepEqual(['agent-fable', 'agent-opus-code', 'agent-muse-2', 'agent-gemini-neon-rodzynek', 'agent-krzemien', 'agent-claude'].map(wlZLoginu), ['Fable', 'Opus Code', 'Muse', 'Neon', 'Krzemień', 'Opus czatu']);
   const { wlImiona } = new Function('RZ', src + '\nreturn { wlImiona };')({ ucz: new Map([['jozz', 'wlasciciel'], ['obserwator', 'automat'], ['agent-fable', 'agent'], ['agent-claude', 'agent']]) });
-  assert.deepEqual(wlImiona(), [...WL_STALI, 'Claude']);
+  assert.deepEqual(wlImiona(), [...WL_STALI, 'Claude'], 'dawne imię dalej woła');
+  assert.deepEqual(wlImiona({ podpowiedz: true }), WL_STALI, 'ale lista go nie podpowiada: to ten sam mieszkaniec');
 });
 
 test('podświetlanie podczas pisania używa tej samej gramatyki co wysyłka i rozróżnia stany (sonda Muse)', () => {
