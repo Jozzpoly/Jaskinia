@@ -186,7 +186,9 @@ function zywaDrugie(id, kamera = false, o = {}) {
 /* two windows that are looked at together stand in full view: one lying over the other shows neither */
 function zywaDwaObok(id, nid, szer) {
   if (L.max) { L.max = null; L.lens = false; } // from a window over the whole screen the second one would stand hidden behind it
-  const f = L.floats.find(x => x.id === id), g = L.floats.find(x => x.id === nid); if (f && g) { Object.assign(f, { x: 0.01, y: 0.05, w: szer, h: 0.88 }); Object.assign(g, { x: 0.015 + szer, y: 0.05, w: szer, h: 0.88 }); } afterChange(); return !!(f && g);
+  const f = L.floats.find(x => x.id === id), g = L.floats.find(x => x.id === nid); if (f && g) { Object.assign(f, { x: 0.01, y: 0.05, w: szer, h: 0.88 }); 
+    // a third window goes under the second, not over it: the one he works in keeps its half, the others share the other half
+    const x = 0.015 + szer, tam = [...L.floats.filter(o => o !== f && o !== g && Math.abs(o.x - x) < 0.02 && Math.abs(o.w - szer) < 0.02 && o.y < 0.93).sort((a, b) => a.y - b.y).slice(-2), g], h = (0.88 - 0.01 * (tam.length - 1)) / tam.length; tam.forEach((o, i) => Object.assign(o, { x, y: 0.05 + i * (h + 0.01), w: szer, h })); } afterChange(); return !!(f && g);
 }
 /* the second window says what it can when it has loaded; then both get the same keys */
 function zywaWiaz(id, nid, tak, nie, n = 0) {
