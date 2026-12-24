@@ -31,7 +31,9 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
   let klatka = 0, poprzedniaKlatka = 0, nad = false, zjedzMenu = false;
   let czeka = null; // wciśnięcie lewym na guziku: { pointerId, x, y, prog, wcisniecie } do pierwszego ruchu za progiem
   const palce = new Map(); // dotyk: pointerId → { x, y } w układzie okna, żeby dwa palce dały środek i odległość
-  const lokalnie = (e) => { const b = element.getBoundingClientRect(); return { sx: e.clientX - b.left, sy: e.clientY - b.top }; };
+  // element pokazany w skali (Start cofnięty pod pasem układów): punkt wraca do jego własnych pikseli; różnica do 1 px to zaokrąglenie, nie skala
+  const skalaEl = (b) => { const W = element.offsetWidth; return W > 0 && b.width > 0 && Math.abs(b.width - W) > 1 ? b.width / W : 1; };
+  const lokalnie = (e) => { const b = element.getBoundingClientRect(), s = skalaEl(b); return { sx: (e.clientX - b.left) / s, sy: (e.clientY - b.top) / s }; };
   const mod = (e) => ({ shift: !!e.shiftKey, ctrl: !!(e.ctrlKey || e.metaKey), alt: !!e.altKey });
   const raf = globalThis.requestAnimationFrame || ((f) => setTimeout(() => f(Date.now()), 16));
   const caf = globalThis.cancelAnimationFrame || clearTimeout;
@@ -57,8 +59,8 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
     setTimeout(() => element.removeEventListener?.('click', zjedz, { capture: true }), 400);
   };
   const dwaPalce = () => {
-    const [a, b] = [...palce.values()], r = element.getBoundingClientRect();
-    return { sx: (a.x + b.x) / 2 - r.left, sy: (a.y + b.y) / 2 - r.top, d: Math.hypot(a.x - b.x, a.y - b.y) };
+    const [a, b] = [...palce.values()], r = element.getBoundingClientRect(), s = skalaEl(r);
+    return { sx: ((a.x + b.x) / 2 - r.left) / s, sy: ((a.y + b.y) / 2 - r.top) / s, d: Math.hypot(a.x - b.x, a.y - b.y) / s };
   };
   const dol = (e) => {
     if (e.pointerType === 'touch') {

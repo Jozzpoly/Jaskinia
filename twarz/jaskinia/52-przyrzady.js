@@ -165,6 +165,7 @@ addEventListener('message', ev => {
   const now = Date.now();
   if (d.type === 'hello') {
     const was = e.hello;
+    if (d.czekam === true) liveTalk(e, { type: 'hi', v: 1, umie: ['praca', 'przejazd'] }); // a game that fetched our script after its page had loaded has missed the greeting (worker/klocki-podepnij.mjs)
     e.helloT = now;
     e.hello = liveHello(d);
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
@@ -364,11 +365,17 @@ function piaskownicaRamki(url, gosc) {
   return u.origin === location.origin ? null : STRONA_PIASKOWNICA;
 }
 /* </piaskownica> */
+/* a page that has not come yet is white, whatever stands around it: 0.3 s of white over the car each time he opened its sliders (his recording, 24 Dec). The frame shows when it
+   has something to show: when it has loaded or said its first word */
+function wstaje(f) {
+  f.classList.add('jk-wstaje'); const jest = () => { f.classList.remove('jk-wstaje'); removeEventListener('message', slowo); clearTimeout(z); }, slowo = e => { if (e.source === f.contentWindow) jest(); }, z = setTimeout(jest, 2000);
+  f.addEventListener('load', jest, { once: true }); addEventListener('message', slowo); return f;
+}
 function liveFrame(url, title, gosc) {
   if (url === DEMO_URL) return h('iframe', { srcdoc: typeof LAB_DEMO === 'string' ? LAB_DEMO : '', title: title || hostOf(url), allow: LIVE_ALLOW });
   // a guest from the Miejsce runs in the same sandbox as on the other faces of the new Jaskinia: scripts and pointer
   // lock, no origin of its own (so no reach into this page or its storage), no forms, no popups
-  return h('iframe', { sandbox: piaskownicaRamki(url, gosc), src: ramkaGoscia(url), title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW + (gosc || guestPath(url) ? '' : LIVE_CICHO) });
+  return wstaje(h('iframe', { sandbox: piaskownicaRamki(url, gosc), src: ramkaGoscia(url), title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW + (gosc || guestPath(url) ? '' : LIVE_CICHO) }));
 }
 
 function pobierzEksportGoscia(e) {

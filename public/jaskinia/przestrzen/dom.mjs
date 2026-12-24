@@ -14,6 +14,7 @@
 // i guziki powłoki cofają też Przestrzeń (hak `onSt` w 50-shell.js mówi oknu o zmianie `st` bez przebudowy).
 
 import { utworzWyglad } from './wyglad.mjs';
+import { utworzPasUkladow, wzor } from './uklady.mjs';
 
 // Pozycje menu od innych nurtów (np. „Zapytaj agentów o to”): funkcje (kontekst) => pozycja | null.
 export const POZYCJE_MENU = { rzecz: [], grupa: [], puste: [] };
@@ -47,7 +48,7 @@ function h(tag, a = null, ...dzieci) {
 }
 
 
-export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, barwyZycia, mieszajHex, kolor = null, odczucie = null, zapis, powloka: P, pasek, winId }) {
+export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, barwyZycia, mieszajHex, kolor = null, odczucie = null, zapis, powloka: P, pasek, winId, uklady = null }) {
   const t_ = (s, ...a) => (P.t ? P.t(s, ...a) : s.replace(/\{(\d)\}/g, (_, i) => a[i]));
   const od = odczucie || atrapaOdczucia();
   const teraz = () => performance.now();
@@ -99,10 +100,10 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // --- dane ------------------------------------------------------------------------------------------------------
   let rzeczy = [], poId = new Map(), rodziny = [], nazwyRodzin = new Map(), wizyta = 0;
   try { wizyta = Number(localStorage.getItem('jaskinia:przestrzen:wizyta')) || 0; localStorage.setItem('jaskinia:przestrzen:wizyta', String(Math.floor(Date.now() / 1000))); } catch { /* bez pamięci: wszystko „nowe” nie, nic */ }
-  let zDanych = { rodziny: new Map(), rzeczy: new Map() }; // co mówią dane, zanim jego ręka coś zmieniła (droga powrotna w menu)
+  let bezRodziny = '', zDanych = { rodziny: new Map(), rzeczy: new Map() }; // co mówią dane, zanim jego ręka coś zmieniła (droga powrotna w menu)
   function wczytajDane() {
     const d0 = P.dane(), d = M.rodzinyZReki(d0, regula);
-    zDanych = { rodziny: new Map(d0.rodziny.map((f) => [f.id, f.nazwa])), rzeczy: new Map(d0.rzeczy.map((r) => [r.id, r.rodzina || ''])) };
+    bezRodziny = String(d0.bezRodziny || ''); zDanych = { rodziny: new Map(d0.rodziny.map((f) => [f.id, f.nazwa])), rzeczy: new Map(d0.rzeczy.map((r) => [r.id, r.rodzina || ''])) };
     rzeczy = d.rzeczy; rodziny = d.rodziny;
     poId = new Map(rzeczy.map((r) => [r.id, r]));
     nazwyRodzin = new Map(rodziny.map((f) => [f.id, f.nazwa]));
@@ -119,15 +120,27 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   let regula = obrazZapisu().regula || { v: 1, miara: st0.miara || 'a28', grupuj: 'rodzina', z: 'miejsca' };
   if (!regula.miara) regula = { ...regula, miara: st0.miara || 'a28' };
   wczytajDane();
-  let styk = st0.styk !== false;
+  // czy sąsiad ustępuje: wybór należy do układu (na pulpicie karty leżą jedna na drugiej, w mozaice się odsuwają); układ, który o tym milczy, bierze dawny wybór z okna
+  let stykOkna = st0.styk !== false; const stykT = () => (regula.styk === undefined ? stykOkna : regula.styk !== false);
+  // Kto na kim leży, gdy karty mogą na siebie nachodzić: to, co położyła ręka, zostaje na wierzchu w kolejności kładzenia; reszta jak dotąd, mniejsza nad większą.
+  // Należy do układu (regula.wierzch, regula.spod: od spodu), więc zapisuje się i cofa razem z nim.
+  const warstwa = (id) => { const g = (regula.wierzch || []).indexOf(id); if (g >= 0) return g + 1; const d = (regula.spod || []).indexOf(id); return d >= 0 ? d - regula.spod.length : 0; };
+  function przeloz(ids, gora = true) {
+    const bez = (L) => (L || []).filter((x) => !ids.includes(x) && poId.has(x)), po = [...ids].sort((a, b) => warstwa(a) - warstwa(b)), { wierzch, spod, ...reszta } = regula || {}, g = gora ? [...bez(wierzch), ...po] : bez(wierzch), d = gora ? bez(spod) : [...po, ...bez(spod)];
+    regula = { ...reszta, ...(g.length ? { wierzch: g } : {}), ...(d.length ? { spod: d } : {}) };
+  }
+  const nastawyReki = () => ({ styk: stykT(), przyciaganie: regula.przyciaganie === false ? 0 : 7 });
   let nad = false; // wskaźnik nad oknem albo fokus w nim: klawisze należą do Przestrzeni
   let okno = { w: 0, h: 0 };
   let staly = null, ck = null, postura = null;
   const miara = () => regula.miara || 'a28';
   const kont = () => ({ rzeczy, staly, okno, miara: miara(), nazwyRodzin, poprzedniaPostura: postura });
 
+  // Podgląd układu (ręka na obrazku w pasie „Układy”): przez chwilę wszystko liczy się z cudzej migawki, a zapis i cofanie o niczym nie wiedzą.
+  let podglad = null; // { regula, t, kam, lupa: sprzed podglądu; miejsca, grupy: z migawki }
+  const miejscaTeraz = () => (podglad ? podglad.miejsca : zapis.miejsca()), grupyTeraz = () => (podglad ? podglad.grupy : [...zapis.grupy().values()]);
   function przeliczStaly() {
-    staly = M.ukladStaly({ rzeczy, miejsca: zapis.miejsca(), rodziny, miara: miara(), regula });
+    staly = M.ukladStaly({ rzeczy, miejsca: miejscaTeraz(), rodziny, miara: miara(), regula });
   }
   function przeliczCiekly() {
     if (!(okno.w > 0 && okno.h > 0)) { ck = null; return; }
@@ -140,6 +153,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   let reka = null, odlacz = null;
   let fokus = null, fokusKlaw = false, ostatniaMysz = 0, pomoc = false; // klawiatura (oko 1b) i tryb „?”
   const kam0 = widok0.kam && ok(widok0.kam.k) ? widok0.kam : null;
+  const kamObca = () => !!(kam0 && Array.isArray(kam0.o) && (Math.abs(kam0.o[0] - okno.w) > okno.w * 0.12 || Math.abs(kam0.o[1] - okno.h) > okno.h * 0.12)); // zapisana w oknie innej wielkości (inny ekran, telefon): pokaż wszystko, zamiast ucinać
   // klawiatura dla łącznika bez Ctrl+Z/Y: te idą do powłoki (jedno cofanie dla całej Jaskini)
   const klawiatura = {
     wrap: new Map(),
@@ -160,13 +174,13 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function budujReke() {
     if (odlacz) { odlacz(); odlacz = null; }
     const kam = reka ? { ...reka.kam } : kam0;
-    reka = new Reka(M.stanDlaReki(staly, [...zapis.grupy().values()], { kamera: kam, ustawienia: { styk, przechyl: !!od.atrapa, kolko: KOLKO } }));
+    reka = new Reka(M.stanDlaReki(staly, grupyTeraz(), { kamera: kam, ustawienia: { ...nastawyReki(), przechyl: !!od.atrapa, kolko: KOLKO, brzegKazdej: true, mniejszeNaWierzchu: true, warstwa } }));
     granicaOddalenia();
     if (!kam && okno.w) dopasujKamere();
     reka.naAkt(poAkcieReki);
     // nowy łącznik nie wie, że wskaźnik już jest nad sceną (pointerenter nie przyjdzie): fokus w scenie daje mu klawisze
-    if (nad && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) scena.focus({ preventScroll: true });
-    odlacz = podepnijReke(scena, reka, { naZmiane: () => { rekaWRuchu(); popros(); }, naDwuklik: () => {}, chwyt: chwytRodziny, klawiatura });
+    if (nad && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.closest?.('.prz-uk')) scena.focus({ preventScroll: true }); // fokus w pasie układów zostaje: klawisze chodzą tam po obrazkach
+    odlacz = podepnijReke(scena, reka, { naZmiane: () => { rekaWRuchu(); policzWRece(); popros(); }, naDwuklik: () => {}, chwyt: chwytRodziny, klawiatura });
   }
   // „okno w ręku” (jak Ściana): każdy gest silnika trzyma okno, powłoka nie przebudowuje go do końca gestu,
   // a dane żywe czekają; anulowanie (Esc, pointercancel, utrata okna) też zdejmuje, bo silnik wraca wtedy do spoczynku
@@ -175,7 +189,25 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const w = !!(reka && (reka.gest || reka.szczyp));
     if (w !== rekaBusy) { rekaBusy = w; P.busy(w || !!mGest); if (!w) poGescie(); }
   }
-  function poGescie() { if (daneCzekaja && !mGest && !(reka && reka.gest)) { daneCzekaja = false; naDane(); } }
+  // Rodzina rzeczy, którą niesie ręka w stanie stałym (model.rodzinaWRece): ramki widać od razu takie, jakie zostaną po puszczeniu
+  let wRece = new Map();
+  const zRamkami = () => regula.ramki !== false && (regula.grupuj || 'rodzina') === 'rodzina', rodzinaRzeczy = (id) => { const k = (poId.get(id) || {}).rodzina || ''; return k === bezRodziny ? '' : k; };
+  function policzWRece() {
+    const g = reka && reka.gest, niesie = t === 0 && !!g && (g.rodzaj === 'ruch' || g.rodzaj === 'chwytG') && !!g.niesione && zRamkami(), k = reka ? reka.kam.k : 1;
+    wRece = niesie ? M.rodzinaWRece({ rodzina: rodzinaRzeczy, prostokaty: reka.rzeczy, przed: g.przed, niesione: g.niesione, marg: 8 / k, prog: 48 / k }) : new Map();
+  }
+  // Na pulpicie duży kafel potrafi przykryć mały w całości (obca ręka, 24 XII: MiniFeniks zniknął i nic o nim nie mówiło)
+  function powiedzCoPodSpodem(akt) {
+    const na = new Set([...reka.zazn].flatMap((id) => (reka.grupy.has(id) ? reka.grupy.get(id).czlonkowie : [id]))), przed = new Map((akt.zmiany || []).map((z) => [z.id, z.przed])), cz = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    const pod = [...reka.rzeczy.values()].filter((r) => !na.has(r.id) && [...na].some((id) => { const n = reka.rzeczy.get(id), p = przed.get(id); return n && cz(n, r) > 0.94 * r.w * r.h && !(p && cz(p, r) > 0.94 * r.w * r.h); })).map((r) => (poId.get(r.id) || {}).nazwa || r.id);
+    if (pod.length) powiedzWOknie(t_('Pod spodem leży teraz: {0}. Klawisz [ odsyła ten kafel na spód.', pod.join(', ')), 9000);
+  }
+  function rodzinyPoAkcie(akt) {
+    if (akt.co !== 'przesun' || !zRamkami() || !(akt.zmiany && akt.zmiany.length)) return null;
+    const niesione = [...reka.zazn].flatMap((id) => (reka.grupy.has(id) ? reka.grupy.get(id).czlonkowie : [id])), k = reka.kam.k;
+    const w = M.rodzinaWRece({ rodzina: rodzinaRzeczy, prostokaty: reka.rzeczy, przed: new Map(akt.zmiany.map((z) => [z.id, z.przed])), niesione, marg: 8 / k, prog: 48 / k }); return w.size ? w : null;
+  }
+  function poGescie() { if (daneCzekaja && !mGest && !podglad && !(reka && reka.gest)) { daneCzekaja = false; naDane(); } }
   let daneCzekaja = false;
   function dopasujKamere() {
     const g = staly && staly.granice;
@@ -194,7 +226,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function przekazStanDoReki() {
     if (!reka) return;
     if (reka.gest) return void (czekaNaReke = true);
-    const s = M.stanDlaReki(staly, [...zapis.grupy().values()]);
+    const s = M.stanDlaReki(staly, grupyTeraz());
     reka.ustawRzeczy(s.rzeczy);
   }
   let czekaNaReke = false;
@@ -204,7 +236,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // na najbliższe wolne miejsce (ta sama zasada co reguła stanu stałego: model.wolneMiejsce), w tym samym akcie (jedno Ctrl+Z).
   // Przy „sąsiad stoi” (styk wyłączony) karty mogą nachodzić, bo tak się wybrało.
   function ustapPoPuszczeniu(akt) {
-    if (!styk || !akt || akt.co !== 'przesun' || !(akt.zmiany && akt.zmiany.length) || !M.wolneMiejsce) return;
+    if (!stykT() || !akt || akt.co !== 'przesun' || !(akt.zmiany && akt.zmiany.length) || !M.wolneMiejsce) return;
     const ruch = (z) => Math.hypot(z.po.x - z.przed.x, z.po.y - z.przed.y);
     const maks = Math.max(...akt.zmiany.map(ruch));
     if (!(maks > 0.5)) return;
@@ -237,9 +269,16 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function poAkcieReki(akt) {
     const dolacz = strzalka && performance.now() - strzalka < 80 && performance.now() - seria < 900; if (strzalka) { seria = performance.now(); strzalka = 0; } else seria = 0;
     ustapPoPuszczeniu(akt);
+    if (!stykT() && (akt.co === 'przesun' || akt.co === 'rozmiar')) przeloz([...reka.zazn].flatMap((id) => (reka.grupy.has(id) ? reka.grupy.get(id).czlonkowie : [id])));
+    if (!stykT() && (akt.co === 'przesun' || akt.co === 'rozmiar')) powiedzCoPodSpodem(akt);
     const zmiany = M.zAktuReki(akt, { widok: P.widokId || null, miejsca: zapis.miejsca(), grupy: [...zapis.grupy().values()] });
     if (zmiany.length) zapis.aktReki(zmiany);
     // odczucie: puszczenie z prędkością ręki; przyleganie krawędzi do sąsiada
+    const wr = rodzinyPoAkcie(akt); wRece = new Map();
+    if (wr) { // jeden krok cofania razem z położeniem
+      regula = zRodzinami(new Map([...wr].map(([id, k]) => [id, k || bezRodziny]))); odswiezDane(); const L0 = [...wr], n0 = (id) => (poId.get(id) || {}).nazwa || id, [id1, k1] = L0[0];
+      powiedzWOknie(L0.length > 1 ? t_('Zaznaczone zmieniły rodzinę ({0}). Ctrl+Z cofa.', L0.length) : k1 ? t_('{0} jest teraz w rodzinie „{1}”. Ctrl+Z cofa.', n0(id1), nazwaRodziny(k1)) : t_('{0} leży teraz luzem, poza rodzinami. Ctrl+Z cofa.', n0(id1)));
+    }
     const czas = teraz(), v = reka.v || { x: 0, y: 0 };
     for (const z of akt.zmiany || []) od.puszczenie({ id: z.id, vx: v.x * 1000, vy: v.y * 1000, czas });
     if (akt.zmiany && akt.zmiany.length === 1) przyleganie(akt.zmiany[0].id, czas);
@@ -258,7 +297,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
 
   // --- zmiana układu: zapis, przeliczenie, krok cofania --------------------------------------------------------------
   let krok = ok(st0.krok) ? st0.krok : 0;
-  const migawka = () => ({ miejsca: Object.fromEntries(zapis.miejsca()), grupy: [...zapis.grupy().values()], regula: kopia(regula) });
+  const migawka = () => ({ miejsca: Object.fromEntries(zapis.miejsca()), grupy: [...zapis.grupy().values()], regula: kopia(regula), t: tAnim ? tAnim.do : t });
   if (!hist.has(krok)) hist.set(krok, migawka());
   function poZmianieUkladu(etykieta, { reguleJuzMam = false, dolacz = false } = {}) {
     przeliczStaly();
@@ -277,11 +316,14 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // Ctrl+Z powłoki: st.krok wrócił do innej liczby; układ wraca do migawki tego kroku (nowa zmiana ręki w zapisie)
   function naSt(st) {
     if (!st) return;
-    if (st.styk !== undefined && (st.styk !== false) !== styk) { styk = st.styk !== false; if (reka) reka.u.styk = styk; rysujPasek(); }
+    if (st.styk !== undefined && (st.styk !== false) !== stykOkna) { stykOkna = st.styk !== false; if (reka) Object.assign(reka.u, nastawyReki()); rysujPasek(); }
     const k = ok(st.krok) ? st.krok : 0;
     if (k === krok || !hist.has(k)) return;
     if (wiesc) wiesc.hidden = true; // wieść o ruchu, który właśnie cofnięto, byłaby nieprawdą
-    przywroc(hist.get(k));
+    podejrzyj(null, 0);
+    const m = hist.get(k), innyUklad = znakUkladu(m.regula) !== znakUkladu(regula);
+    przywroc(m);
+    if (innyUklad && ok(m.t)) naStan(m.t); // cofnięte przejście do innego układu oddaje też stan, w którym tamten stał; zwykłe K krokiem nie jest
     krok = k;
   }
   function przywroc(m) {
@@ -303,6 +345,69 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     budujReke();
     plynWszystko(); zapamietajOdcisk(); popros(); rysujPasek();
   }
+
+  // --- układy (24 XII): podgląd, przejście i to, co pas o nich wie ---------------------------------------------------
+  // Pas z obrazkami stoi u góry, a przestrzeń robi krok w tył: cała, w tych samych proporcjach, więc podgląd nie chowa się pod pasem i dalej da się na niej pracować.
+  let cofniete = 0; // ile pikseli u góry zajmuje pas; 0 = pasa nie ma
+  function cofnijScene(wys) {
+    cofniete = wys; const H = scena.offsetHeight, k = wys > 0 && H > 0 ? tnij((H - wys - 4) / H, 0.4, 1) : 1;
+    root.classList.toggle('cofnieta', k < 1); scena.style.transform = k < 1 ? `translateY(${wys}px) scale(${k})` : '';
+  }
+  const skalaSceny = (b) => { const W = scena.offsetWidth; return W > 0 && b.width > 0 && Math.abs(b.width - W) > 1 ? b.width / W : 1; };
+  const znakUkladu = (R) => (R && R.uklad && R.uklad.id) || '';
+  function naStan(doT, ile = 420) {
+    const z = tAnim ? tAnim.do : t; if (z === doT && !tAnim) return;
+    if (doT !== 0 && reka && reka.gest) reka.anulowanie();
+    tAnim = { z: t, do: doT, od: performance.now(), ile: document.documentElement.dataset.motion === 'less' ? 1 : Math.max(1, ile) }; if (doT === 0) bylStaly = true; popros(); rysujPasek();
+  }
+  // Pulpit zrobiony z tego, co widać, ma stanąć dokładnie tam; układ z innego okna albo szerszy niż okno mieści się cały.
+  function kameraUkladu() {
+    const g = swiatRzeczy(); if (!g || !(okno.w > 0)) return;
+    const wOknie = g.x >= -2 && g.y >= -2 && g.x + g.w <= okno.w + 2 && g.y + g.h <= okno.h + 2 && (g.w > okno.w * 0.6 || g.h > okno.h * 0.6);
+    const c = wOknie ? { k: 1, x: 0, y: 0 } : celPokazWszystko(); if (c) reka.kam = c;
+  }
+  function podejrzyj(m, ile = 420) {
+    if (!m && !podglad) return false;
+    if (mGest || (reka && (reka.gest || reka.szczyp))) return false;
+    kamAnim = null;
+    if (m) {
+      if (!podglad) podglad = { regula, t: tAnim ? tAnim.do : t, kam: { ...reka.kam }, lupa: { ...lupa }, widac: new Map(ostatnieCele) };
+      podglad.miejsca = new Map(Object.entries(m.miejsca || {})); podglad.grupy = kopia(m.grupy || []); regula = kopia(m.regula) || { v: 1 };
+      lupa = { k: 1, x: 0, y: 0 };
+    } else { regula = podglad.regula; lupa = podglad.lupa; }
+    const wraca = m ? null : podglad; if (!m) podglad = null;
+    odswiezDane(); przeliczStaly(); przeliczCiekly(); budujReke();
+    if (wraca) reka.kam = wraca.kam; else kameraUkladu();
+    if (ile > 0) { plynWszystko(); naStan(m ? (ok(m.t) ? m.t : 1) : wraca.t, ile); } else { tAnim = null; t = m ? (ok(m.t) ? m.t : 1) : wraca.t; suwak.value = String(Math.round(t * 1000)); }
+    root.classList.toggle('podglad', !!podglad); popros(); rysujPasek();
+    if (!m && daneCzekaja) poGescie();
+    return true;
+  }
+  // Bierze układ: to jeden krok cofania. `znak` {id, nazwa} mówi, który to z listy; null = roboczy bez imienia.
+  function wezUklad(m, znak, etykieta, { patrzTak = false } = {}) { // patrzTak: kamera i lupa zostają (kopia tego, co widać)
+    if (mGest || (reka && reka.gest)) return false;
+    const skad = podglad ? podglad.t : tAnim ? tAnim.do : t, przed = hist.get(krok); if (przed) przed.t = skad;
+    if (podglad) { regula = podglad.regula; podglad = null; root.classList.remove('podglad'); }
+    const { uklad: _stary, ...R } = kopia(m.regula) || { v: 1 }, doT = ok(m.t) ? m.t : 1;
+    const kam = { ...reka.kam }; if (!patrzTak) lupa = { k: 1, x: 0, y: 0 }; kamAnim = null;
+    przywroc({ miejsca: m.miejsca || {}, grupy: m.grupy || [], regula: znak ? { ...R, uklad: { id: znak.id, nazwa: znak.nazwa, t: doT } } : R }); // `t`: gdy dom odda ten układ po przeładowaniu albo z innego urządzenia, wiadomo też, czy był pulpitem
+    if (patrzTak) reka.kam = kam; else kameraUkladu(); naStan(doT); zapiszKamere();
+    krok = Math.max(krok, ...hist.keys()) + 1; hist.set(krok, { ...migawka(), t: doT });
+    P.krok(etykieta, krok); P.zapiszOko({ t: doT }); rysujPasek();
+    return true;
+  }
+  // zmiana samego znaku (nowa nazwa, układ odłożony): nic się nie rusza i nie jest krokiem cofania
+  function nazwijUklad(znak) {
+    const { uklad: _stary, ...R } = regula || {}; regula = znak ? { ...R, uklad: znak } : R; zapis.regula(regula); for (const m of hist.values()) if (m.regula && m.regula.uklad && (!znak || m.regula.uklad.id === znak.id)) { if (znak) m.regula.uklad = znak; }
+    zapamietajOdcisk(); rysujPasek();
+  }
+  // prostokąty układu dla obrazka w pasie: ten sam rachunek co na ekranie, w kształcie tego okna
+  function prostokatyUkladu(m) {
+    const d = M.rodzinyZReki(P.dane(), m.regula), R = m.regula || { v: 1 }, st = M.ukladStaly({ rzeczy: d.rzeczy, miejsca: new Map(Object.entries(m.miejsca || {})), rodziny: d.rodziny, miara: R.miara || 'a28', regula: R });
+    if (ok(m.t) && m.t < 0.5) return { prostokaty: st.prostokaty, okno: null };
+    return { prostokaty: M.stanCiekly(R, { rzeczy: d.rzeczy, staly: st, okno, miara: R.miara || 'a28', nazwyRodzin: new Map(d.rodziny.map((f) => [f.id, f.nazwa])), poprzedniaPostura: postura }).uklad.prostokaty, okno };
+  }
+  const zWzoru = (ktory) => { const d = M.rodzinyZReki(P.dane(), podglad ? podglad.regula : regula), z = zaznaczenie(); return wzor(ktory, { rzeczy: d.rzeczy, rodziny: d.rodziny, okno, regula: podglad ? podglad.regula : regula, naScenie: z.length === 1 ? z[0] : null, widac: podglad ? podglad.widac : new Map(ostatnieCele) }); };
 
   // --- wyświetlanie: cele, płynięcie, karty ------------------------------------------------------------------------
   const karty = new Map(); // id -> {el, kb, czesci, imie, ...}
@@ -345,7 +450,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       const u = tnij((czas - tAnim.od) / tAnim.ile, 0, 1);
       t = tAnim.z + (tAnim.do - tAnim.z) * u;
       const zapas = tAnim.opozn ? Math.max(0, ...tAnim.opozn.values()) : 0;
-      if (u >= 1 && czas - tAnim.od >= tAnim.ile + zapas) { t = tAnim.do; tAnim = null; P.zapiszOko({ t }); rysujPasek(); } else dalej = true;
+      if (u >= 1 && czas - tAnim.od >= tAnim.ile + zapas) { t = tAnim.do; tAnim = null; if (!podglad) P.zapiszOko({ t }); rysujPasek(); } else dalej = true;
       suwak.value = String(Math.round(t * 1000));
     }
     if (!reka) return;
@@ -386,9 +491,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   let suwakCzas = 0; // chwila ostatniego ruchu suwaka: wygląd tnie wtedy koszt przejścia przy wielu rzeczach
   const SVGNS = 'http://www.w3.org/2000/svg';
   const wyg = utworzWyglad({
-    M, P, t_, od, kolor, mieszajHex, IDENT, root, warstwaKart, warstwaDz, warstwaPol, pyl, siatka, zoom, legenda, zoomIle, powrot, mapka,
+    M, P, t_, warstwa, od, kolor, mieszajHex, IDENT, root, warstwaKart, warstwaDz, warstwaPol, pyl, siatka, zoom, legenda, zoomIle, powrot, mapka,
     karty, wyswietlane, popros, lupaTeraz, swiatRzeczy, pok: (n, z) => pok(n, z),
-    stan: () => ({ reka, t, tAnim, regula, okno, staly, ck, poId, nazwyRodzin, wizyta, zaznaczone, najechana, szukaj, mGest, fokus, fokusKlaw, lupaDrobnych, suwakCzas, dogon, uklad: mGest && mGest.niesie && mGest.podglad ? mGest.podglad : ck }),
+    stan: () => ({ wRece, bezRodziny, reka, t, tAnim, regula, okno, staly, ck, poId, nazwyRodzin, wizyta, zaznaczone, najechana, szukaj, mGest, fokus, fokusKlaw, lupaDrobnych, suwakCzas, dogon, uklad: mGest && mGest.niesie && mGest.podglad ? mGest.podglad : ck }),
   });
   const { paleta, rysujKarty, rysujDzielnice, rysujPowierzchnie, wypelnij, mapkaSkala, pamiecImion } = wyg;
   function swiatRzeczy() {
@@ -488,8 +593,13 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (c) { Object.assign(cien.style, { transform: `translate(${c.x}px, ${c.y}px)`, width: c.w + 'px', height: c.h + 'px' }); cien.hidden = false; }
     else cien.hidden = true;
     const lns = t >= progReki() ? (mGest && mGest.rodzaj === 'linia' ? mGest.linie.map((c) => (ck && ck.ciecia.find((x) => x.sciezka === c.sciezka)) || c) : liniaPod || []) : [];
-    const l = lupaTeraz();
+    const l = lupaTeraz(), prow = t === 0 && reka.gest && reka.gest.linie ? reka.gest.linie : [];
     for (const [i, el] of [linia, linia2].entries()) {
+      el.classList.toggle('prow', !!prow[i]);
+      if (prow[i]) { // prowadnica: do czego krawędź albo środek się dosunął; biegnie przez wszystkie karty, które na niej stoją
+        const p = prow[i], R = reka.naEkran(p.os === 'x' ? { x: p.poz, y: p.od, w: 0, h: p.do - p.od } : { x: p.od, y: p.poz, w: p.do - p.od, h: 0 }); el.hidden = false;
+        Object.assign(el.style, p.os === 'x' ? { transform: `translate(${Math.round(R.x)}px, ${R.y - 10}px)`, width: '1px', height: R.h + 20 + 'px' } : { transform: `translate(${R.x - 10}px, ${Math.round(R.y)}px)`, width: R.w + 20 + 'px', height: '1px' }); continue;
+      }
       const ln = lns[i]; el.hidden = !ln; if (!ln) continue;
       const R0 = ln.d === 'x' ? { x: ln.pozycja, y: ln.region.y, w: 0, h: ln.region.h } : { x: ln.region.x, y: ln.pozycja, w: ln.region.w, h: 0 }, R = l ? M.lupa(new Map([[0, R0]]), l, 1).get(0) : R0;
       Object.assign(el.style, ln.d === 'x' ? { transform: `translate(${R.x - 1}px, ${R.y}px)`, width: '2px', height: R.h + 'px' } : { transform: `translate(${R.x}px, ${R.y - 1}px)`, width: R.w + 'px', height: '2px' });
@@ -498,6 +608,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
 
   // --- przejście: przełącznik i suwak -------------------------------------------------------------------------------
   const progReki = () => M.liczby(regula).progReki;
+  // Linia cięcia staje na kaflu, który po dalszym ruchu nie pokazałby już nazwy (obca ręka, 24 XII: Companion Brain zniknął w pasku 12 px, bez słowa); węższy, zanim ręka zaczęła, zostaje.
+  const zgniata = (uk, uk0) => { for (const [id, r] of uk.prostokaty) { const p = uk0.prostokaty.get(id); if (p && (r.w < Math.min(40, p.w) - 0.5 || r.h < Math.min(28, p.h) - 0.5)) return true; } return false; };
   function przelacz(x = null, y = null) {
     const z = tAnim ? tAnim.do : t;
     const doT = z < 0.5 ? 1 : 0; // drugie naciśnięcie wraca
@@ -539,7 +651,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
 
   // --- ręka poza silnikiem: mozaika (t ≥ próg) i mieszanka (0 < t < próg) --------------------------------------------
   let liniaPod = null;
-  const lokalnie = (e) => { const b = scena.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  const lokalnie = (e) => { const b = scena.getBoundingClientRect(), s = skalaSceny(b); return { x: (e.clientX - b.left) / s, y: (e.clientY - b.top) / s }; };
   function rzeczPod(p) {
     let naj = null;
     for (const [id, r] of wyswietlane) if (zawiera(r, p)) naj = id; // ostatnia narysowana leży na wierzchu
@@ -640,8 +752,11 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       // róg: najpierw linia zewnętrzna, potem wewnętrzna, liczona już z pola, które zostawiła pierwsza
       let R2 = g.r0, uk = g.uk0;
       for (const c of g.linie) {
-        R2 = M.przesunCiecie(R2, c.sciezka, M.udzialZPunktu(uk.ciecia.find((x) => x.sciezka === c.sciezka) || c, q), kont());
-        uk = M.ukladCiekly({ ...kont(), regula: R2, drzewo: R2.drzewa[postura], miara: miara(), wagi: R2.wagi, liczby: M.liczby(R2, null, okno), postura });
+        const R1 = R2, cz = uk.ciecia.find((x) => x.sciezka === c.sciezka) || c, cel = M.udzialZPunktu(cz, q);
+        const licz = (u) => { const R = M.przesunCiecie(R1, c.sciezka, u, kont()); return [R, M.ukladCiekly({ ...kont(), regula: R, drzewo: R.drzewa[postura], miara: miara(), wagi: R.wagi, liczby: M.liczby(R, null, okno), postura })]; };
+        let w = licz(cel);
+        if (zgniata(w[1], g.uk0)) { let a = cz.udzial, z = cel, dobry = null; for (let i = 0; i < 9; i++) { const m = (a + z) / 2, v = licz(m); if (zgniata(v[1], g.uk0)) z = m; else { a = m; dobry = v; } } w = dobry || licz(cz.udzial); }
+        [R2, uk] = w;
       }
       regula = R2; ck = uk; g.ruszyl = true;
       popros(); return;
@@ -822,6 +937,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (rama || dz) return P.menu(menuGrupy((rama || dz).dataset.klucz), at);
     P.menu(menuPustego(), at);
   }
+  // podgląd układu kończy się, zanim ręka czegokolwiek dotknie: gest zawsze rusza prawdziwy układ, nie cudzy z obrazka
+  for (const n of ['pointerdown', 'wheel', 'dblclick', 'contextmenu']) root.addEventListener(n, () => { if (podglad) podejrzyj(null, 0); }, { capture: true, passive: true });
   for (const [n, f] of [['pointerdown', dol], ['pointermove', ruch], ['pointerup', gora], ['pointercancel', przerwij], ['dblclick', dwuklik], ['contextmenu', menu]]) root.addEventListener(n, f, true);
   root.addEventListener('wheel', kolko, { capture: true, passive: false });
   root.addEventListener('pointerleave', () => { if (!mGest && najechana != null) { najechana = null; liniaPod = null; odswiezKarty(); } });
@@ -910,12 +1027,16 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       if (widoczne.length !== 1) { powiedzWOknie(t_('K: najedź kursorem na Przestrzeń, którą przełączyć (na stronie są {0}).', widoczne.length)); return; }
     }
     if (tuK) { e.preventDefault(); przelacz(); return; }
+    if (pasU && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && /^[uU]$/.test(e.key)) { e.preventDefault(); pasU.przelacz(); return; }
+    if (pasU && e.key === 'Escape' && pasU.otwarty()) { e.preventDefault(); pasU.zamknij(); return; }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === '?') { e.preventDefault(); ustawPomoc(!pomoc); return; }
     if (pomoc && e.key === 'Escape') { e.preventDefault(); ustawPomoc(false); return; }
     if (document.activeElement === scena && klawiszRzeczy(e)) return;
     const sam = !e.ctrlKey && !e.metaKey && !e.altKey;
     if (sam && /^[+=_-]$/.test(e.key) && !(reka && reka.gest)) { e.preventDefault(); przyblizKlawiszem(e.key === '+' || e.key === '=' ? 1 : -1); return; }
     if (sam && t >= progReki() && /^[fF.]$/.test(e.key)) { e.preventDefault(); przyblizZaznaczone(); return; }
+    // jak w Illustratorze: na wierzch i na spód
+    if (t === 0 && !stykT() && !e.altKey && /^Bracket(Left|Right)$/.test(e.code) && (sam || ((e.ctrlKey || e.metaKey) && e.shiftKey)) && zaznaczenie().length) { e.preventDefault(); const g = e.code === 'BracketRight'; przeloz(zaznaczenie(), g); poZmianieUkladu(g ? t_('na wierzch') : t_('na spód'), { reguleJuzMam: true }); return; }
     // jak w Blenderze i na Ścianie: A zaznacza wszystko, a drugi raz odznacza; Ctrl+Shift+A (Illustrator) odznacza
     if ((sam && !e.shiftKey && /^[aA]$/.test(e.key)) || ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && /^[aA]$/.test(e.key))) { e.preventDefault(); const pelne = !sam || zaznaczenie().length === poId.size; ustawZaznaczone(pelne ? [] : [...poId.keys()]); return; }
     if (t !== 0) {
@@ -987,8 +1108,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     }
     if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
       e.preventDefault(); e.stopPropagation();
-      const q = wyswietlane.get(fokus), b = scena.getBoundingClientRect();
-      if (q) P.menu(menuRzeczy(fokus), { x: b.left + q.x + Math.min(q.w / 2, 40), y: b.top + q.y + Math.min(q.h / 2, 30) });
+      const q = wyswietlane.get(fokus), b = scena.getBoundingClientRect(), s = skalaSceny(b);
+      if (q) P.menu(menuRzeczy(fokus), { x: b.left + s * (q.x + Math.min(q.w / 2, 40)), y: b.top + s * (q.y + Math.min(q.h / 2, 30)) });
       return true;
     }
     return false;
@@ -1020,7 +1141,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       const r = poId.get(id), nazwa = r ? r.nazwa : '';
       if (t === 0 && reka && /resize/.test(String(reka.kursor(p.x, p.y) || ''))) return t_('Krawędź rzeczy „{0}”: ciągnij, żeby zmienić rozmiar (każdy bok i róg). Rozmiar z ręki zostaje, aż wybierzesz „Rozmiar znów z miary”.', nazwa);
       return t_('Rzecz „{0}”: klik zaznacza i prowadzi Kartę, ciągnięcie niesie, dwuklik otwiera kartę na 90%, prawy klik menu. Barwa: życie, kółko: ustalenia, ▶: da się zagrać.', nazwa) +
-        (t >= progReki() ? ' ' + t_('W mozaice: upuść na środek innej, żeby się zamienić, na brzeg, żeby wstawić obok.') : ' ' + (styk ? t_('W stanie stałym: kładziesz ją, gdzie chcesz; karta, na którą ją położysz, odsuwa się na wolne miejsce (przełącznik w pasku).') : t_('W stanie stałym: kładziesz ją, gdzie chcesz; karty mogą na siebie nachodzić (przełącznik w pasku).')));
+        (t >= progReki() ? ' ' + t_('W mozaice: upuść na środek innej, żeby się zamienić, na brzeg, żeby wstawić obok.') : ' ' + (stykT() ? t_('W stanie stałym: kładziesz ją, gdzie chcesz; karta, na którą ją położysz, odsuwa się na wolne miejsce (przełącznik w pasku).') : t_('W stanie stałym: kładziesz ją, gdzie chcesz; karty mogą na siebie nachodzić (przełącznik w pasku).')));
     }
     if (scena.contains(tg)) return t < 0.5 ? t_('Puste miejsce: środkowy przycisk przesuwa widok, kółko przybliża, lewy ciągnięty zaznacza ramką, prawy klik: pokaż wszystko i układy. Home: wszystko w oknie.') : t_('Puste miejsce w mozaice: prawy klik daje Pokaż wszystko, Nadmuchaj od nowa, Ułóż od nowa. Kółko przybliża jak lupa, Home wraca.');
     return null;
@@ -1091,18 +1212,33 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     regula = Object.keys(sk).length ? { ...R, sklad: sk } : R;
     poZmianieUkladu(etykieta, { reguleJuzMam: true });
   }
+  // Przełączniki wyglądu i ręki, które należą do układu (jadą z nim, zapisują się i cofają razem z nim): ramki rodzin, kafle pełną barwą, przyciąganie.
+  const PRZELACZNIKI = [['ramki', 'Ramki rodzin', 'nazwa rodziny nad jej kartami; za nazwę niesie się całą rodzinę', (R) => R.ramki !== false, (v) => (v ? undefined : false)],
+    ['twarz', 'Kafle pełną barwą', 'luźna karta wygląda jak kafel w mozaice; bez tego jest biała, a barwa życia zostaje w pasku', (R) => R.twarz === 'kafel', (v) => (v ? 'kafel' : undefined)],
+    ['przyciaganie', 'Przyciąganie', 'krawędź i środek niesionej karty dosuwają się do sąsiadów; z Ctrl przy ruchu na chwilę nie', (R) => R.przyciaganie !== false, (v) => (v ? undefined : false)],
+    ['styk', 'Sąsiad ustępuje', 'karta położona na innej odsuwa ją na wolne miejsce; bez tego leżą jedna na drugiej, mniejsza na wierzchu', () => stykT(), (v) => v]];
+  function ustawRegule(klucz, v) {
+    const p = PRZELACZNIKI.find((x) => x[0] === klucz); if (!p) return; const { [klucz]: _stare, ...R } = regula || {}, w = p[4](v); regula = w === undefined ? R : { ...R, [klucz]: w };
+    if (reka) Object.assign(reka.u, nastawyReki()); poZmianieUkladu(t_(v ? '{0}: tak' : '{0}: nie', t_(p[1]).toLowerCase()), { reguleJuzMam: true });
+  }
+  const pozycjeUkladu = () => [...(pasU ? [{ label: t_('Układy…'), hint: 'U', icon: 'layers', desc: t_('Twoje ułożenia Startu i gotowe wzory, każdy z obrazkiem'), act: () => pasU.otworz() }] : [])];
+  const pozycjePrzelacznikow = () => PRZELACZNIKI.map(([k, n, d, jest]) => ({ label: t_(n), desc: t_(d), checked: jest(regula || {}), act: () => ustawRegule(k, !jest(regula || {})) }));
   const odswiezDane = () => { wczytajDane(); for (const [id, k] of karty) { const r = poId.get(id); if (r) { k.r = r; wypelnij(k); } } };
   // Rodzina z ręki: zaznaczone rzeczy idą do rodziny `klucz` (jego nowej albo jednej z tych, które są); null = każda wraca do swojej z danych.
   // Działa w obu stanach naraz, a w mozaice rusza się tylko to, co zmieniło rodzinę.
   function dajRodzine(ids, klucz, etykieta, nazwa = null) {
-    const R = { ...(regula.rodziny || {}) }, N = { ...(regula.nazwy || {}) }, ruszone = ids.filter((id) => poId.has(id) && (poId.get(id).rodzina || '') !== (klucz === null ? zDanych.rzeczy.get(id) || '' : klucz));
-    for (const id of ids) if (klucz === null || klucz === (zDanych.rzeczy.get(id) || '')) delete R[id]; else R[id] = klucz;
+    regula = zRodzinami(new Map(ids.map((id) => [id, klucz])), klucz, nazwa);
+    odswiezDane(); przeliczStaly(); przeliczCiekly();
+    poZmianieUkladu(etykieta, { reguleJuzMam: true });
+  }
+  // reguła po zmianie rodzin: id -> klucz ('' = poza rodzinami, null = z powrotem do swojej z danych)
+  function zRodzinami(zmiany, klucz = null, nazwa = null) {
+    const cel = (id) => (zmiany.get(id) === null ? zDanych.rzeczy.get(id) || '' : zmiany.get(id)), R = { ...(regula.rodziny || {}) }, N = { ...(regula.nazwy || {}) }, ruszone = [...zmiany.keys()].filter((id) => poId.has(id) && (poId.get(id).rodzina || '') !== cel(id));
+    for (const id of zmiany.keys()) if (cel(id) === (zDanych.rzeczy.get(id) || '')) delete R[id]; else R[id] = cel(id);
     if (nazwa !== null) { if (nazwa) N[klucz] = nazwa; else delete N[klucz]; }
     for (const k of Object.keys(N)) if (/^moja:/.test(k) && !Object.values(R).includes(k)) delete N[k]; // rodziny, z której wszyscy wyszli, już nie ma
     const { rodziny: _r, nazwy: _n, ...reszta } = regula;
-    regula = M.wyjmijZDrzew({ ...reszta, ...(Object.keys(R).length ? { rodziny: R } : {}), ...(Object.keys(N).length ? { nazwy: N } : {}) }, ruszone);
-    odswiezDane(); przeliczStaly(); przeliczCiekly();
-    poZmianieUkladu(etykieta, { reguleJuzMam: true });
+    return M.wyjmijZDrzew({ ...reszta, ...(Object.keys(R).length ? { rodziny: R } : {}), ...(Object.keys(N).length ? { nazwy: N } : {}) }, ruszone);
   }
   const nazwaRodziny = (k) => nazwyRodzin.get(k) || k || t_('Bez rodziny');
   const nowaRodzina = (ids) => P.nazwij(t_('Nazwa nowej rodziny'), '', (n) => { if (n) dajRodzine(ids, 'moja:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t_('nowa rodzina: {0}', n), n); }, punktMenu);
@@ -1124,11 +1260,22 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const el = document.elementsFromPoint(x, y).find((e) => scena.contains(e) && e.closest('.prz-k'));
     return el ? (CZESCI_KAFLA.find(([s]) => el.closest(s)) || [])[1] || null : null;
   }
+  // Większy i mniejszy bez szukania linii: w mozaice rośnie waga rzeczy, na pulpicie i w stanie stałym sama karta, od środka
+  function zmienWielkosc(ids, kier) {
+    const f = kier > 0 ? 1.45 : 1 / 1.45, et = kier > 0 ? t_('większy') : t_('mniejszy');
+    if (t >= 0.5) {
+      const W0 = { ...(regula.wagi || {}) }, po = { ...W0 }, L = M.liczby(regula); let ruszyl = false; for (const id of ids) { const a = ok(W0[id]) ? W0[id] : 1, b = tnij(a * f, L.wagaMin, L.wagaMax); if (Math.abs(b - a) > 1e-9) { po[id] = b; ruszyl = true; } }
+      if (!ruszyl) { powiedzWOknie(kier > 0 ? t_('Większy już nie będzie.') : t_('Mniejszy już nie będzie.')); return; }
+      regula = { ...regula, z: 'reka', wagi: po }; przeliczCiekly(); poZmianieUkladu(et, { reguleJuzMam: true }); return;
+    }
+    const g = Math.sqrt(f), zm = ids.map((id) => { const r = staly.prostokaty.get(id); return r && { co: 'poloz', rodzaj: 'miejsce/1', rzecz: id, cechy: { rzecz: id, x: r.x + r.w / 2, y: r.y + r.h / 2, szer: Math.round(Math.max(48, r.w * g)), wys: Math.round(Math.max(32, r.h * g)), zrodlo: 'reka' } }; }).filter(Boolean);
+    if (zm.length) zastosujZmiany(zm, et);
+  }
   function menuRzeczy(id, czesc = null) {
     const r = poId.get(id), rp = r && r.repo;
     const m = zapis.miejsca().get(id);
     const skad = staly && staly.skad.get(id);
-    const zdanie = M.lezyTuBo(r, m || null, regula, { stan: t >= 0.5 ? 'ciekly' : 'staly', nazwa: (k) => k, odsunieta: !!(skad && skad.odsunieta) });
+    const zdanie = M.lezyTuBo(r, m || null, regula, { stan: t >= 0.5 ? 'ciekly' : 'staly', nazwa: (k) => k, ja: P.wlasciciel ? 'właściciel' : null, odsunieta: !!(skad && skad.odsunieta) });
     const graSie = rp && rp.pages && rp.life !== 'zakończone';
     const zazn = zaznaczenie();
     const kontekst = { id, rzecz: r, repo: rp, t, zaznaczone: zazn };
@@ -1139,9 +1286,11 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       graSie ? { label: t_('Zagraj'), icon: 'play', act: () => P.zagraj(rp) } : null,
       graSie && P.zagrajObok && (!P.graWOknie || P.graWOknie()) ? { label: t_('Zagraj w nowym oknie obok'), icon: 'play', act: () => P.zagrajObok(rp) } : null,
       wielu ? pozycjaSlowa(zazn, 'zaznaczone') : pozycjaSlowa([id], 'rzecz'),
-      pozycjaRodziny(wielu ? zazn : [id]),
+      pozycjaRodziny(wielu ? zazn : [id]), ...pozycjeUkladu(),
       { note: zdanie },
       { sep: true },
+      { label: t_('Większy'), desc: t < 0.5 ? null : t_('zabiera miejsce sąsiadom'), icon: 'plus', act: () => zmienWielkosc(wielu ? zazn : [id], 1) }, { label: t_('Mniejszy'), icon: 'minus', act: () => zmienWielkosc(wielu ? zazn : [id], -1) },
+      ...(t < 0.5 && !stykT() ? [{ label: t_('Na wierzch'), hint: 'Ctrl+Shift+]', act: () => { przeloz(wielu ? zazn : [id]); poZmianieUkladu(t_('na wierzch'), { reguleJuzMam: true }); } }, { label: t_('Na spód'), hint: 'Ctrl+Shift+[', act: () => { przeloz(wielu ? zazn : [id], false); poZmianieUkladu(t_('na spód'), { reguleJuzMam: true }); } }] : []),
       m ? { label: t_('Wróć pod regułę'), desc: t_('miejsce i rozmiar znów daje reguła'), act: () => zastosujZmiany([M.podRegule(id)], t_('pod regułę')) } : null,
       t >= 0.5 ? pozycjaMiary() : null,
       m && m.szer != null ? { label: t_('Rozmiar znów z miary'), desc: t_('miejsce zostaje'), act: () => zastosujZmiany([M.rozmiarZnowZMiary(id, m, { widok: P.widokId || null })], t_('rozmiar z miary')) } : null,
@@ -1216,6 +1365,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function menuPustego() {
     const zazn = zaznaczenie();
     return [
+      ...pozycjeUkladu(), pasU ? { sep: true } : null,
       pozycjaSlowa(zazn, 'zaznaczone'),
       zazn.length > 1 ? pozycjaRodziny(zazn) : null,
       // Z6: projekt zaczyna się tu, gdzie kliknął; okno daje powłoka (55d-nowy-projekt.js), bez niej pozycji nie ma
@@ -1231,6 +1381,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
         przeliczCiekly();
         poZmianieUkladu(t_('ułożenie od nowa'), { reguleJuzMam: true });
       } },
+      ...(t < 0.5 ? [{ sep: true }, ...pozycjePrzelacznikow()] : []),
       { sep: true },
       P.otworz ? { label: t_('Strojenie: mięsistość i wygląd (okno obok)'), act: () => P.otworz('strojenie') } : null,
       P.mozeStart ? { label: P.startTutaj() ? t_('Jaskinia otwiera się na „Start” (kliknij: tam, gdzie ją zostawię)') : t_('Otwieraj Jaskinię na zakładce „Start”'), desc: P.startTutaj() ? null : t_('po wejściu na stronę od razu ta zakładka, nie ostatnio oglądana'), icon: P.startTutaj() ? 'check' : null, act: () => { P.startTutaj(!P.startTutaj()); rysujPasek(); } } : null,
@@ -1261,9 +1412,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (ids) { ustawZaznaczone(ids); powiedzWOknie(ids.length ? t_('Zaznaczone: {0}. Ciągnięcie niesie je razem.', ids.length) : t_('Nic takiego tu nie ma.')); } else odswiezKarty();
   });
   const ikona = (d) => { const s0 = document.createElementNS(SVGNS, 'svg'); s0.setAttribute('viewBox', '0 0 16 16'); s0.setAttribute('aria-hidden', 'true'); const p0 = document.createElementNS(SVGNS, 'path'); p0.setAttribute('d', d); s0.append(p0); return s0; };
-  const IK = { osobno: 'M2 3h5v5H2zM9 8h5v5H9z', razem: 'M2 3h5v5H2zM9 8h5v5H9zM7 5.5h2.5V8', ustepuje: 'M1.5 5h6v6h-6zM10 6.5l3 1.5-3 1.5M9 8h4', stoi: 'M1.5 5h6v6h-6zM9.5 5h5v6h-5z' };
+  const IK = { uklady: 'M1.5 2.5h7v6h-7zM10.5 2.5h4v3h-4zM10.5 7.5h4v6h-4zM1.5 10.5h7v3h-7z', osobno: 'M2 3h5v5H2zM9 8h5v5H9z', razem: 'M2 3h5v5H2zM9 8h5v5H9zM7 5.5h2.5V8', ustepuje: 'M1.5 5h6v6h-6zM10 6.5l3 1.5-3 1.5M9 8h4', stoi: 'M1.5 5h6v6h-6zM9.5 5h5v6h-5z' };
   const guzikWiaz = h('button', { class: 'jk-tb prz-g prz-ik', type: 'button', onclick: () => { regula = { ...regula, wiazanie: regula.wiazanie === 'razem' ? 'osobno' : 'razem' }; poZmianieUkladu(t_('tryb mozaiki'), { reguleJuzMam: true }); } });
-  const guzikStyk = h('button', { class: 'jk-tb prz-g prz-ik', type: 'button', onclick: () => { styk = !styk; if (reka) reka.u.styk = styk; P.zapiszOko({ styk }); rysujPasek(); } });
+  const guzikStyk = h('button', { class: 'jk-tb prz-g prz-ik', type: 'button', onclick: () => ustawRegule('styk', !stykT()) });
   const zdanieZapisu = h('span', { class: 'prz-zapis', role: 'status' });
   // „gość: tylko w tej przeglądarce” prowadzi do drzwi właściciela (te same co w oknie słowa; R2, 15 XII)
   zdanieZapisu.addEventListener('click', () => { if (zdanieZapisu.classList.contains('drzwi') && P.wejdz) P.wejdz(); });
@@ -1281,11 +1432,20 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     [wybMiary, 'Rozmiar: co robi rzecz większą w obu stanach (aktywność, commity, gałęzie albo po równo).'], [pole, 'Szukaj: niepasujące gasną w miejscu, nic się nie przestawia. Esc czyści.'],
     [guzikWiaz, 'Mozaika osobno albo razem z miejscami stałymi: czy zamiana w mozaice przestawia też Twoje miejsca w stanie stałym.'], [guzikStyk, 'Sąsiad ustępuje (karta położona na innej odsuwa ją na wolne miejsce) albo stoi (karty mogą na siebie nachodzić).'],
     [zdanieZapisu, 'Stan zapisu jednym zdaniem; pełne zdanie w podpowiedzi.'], [guzikPomoc, 'Ten tryb: najedź na element, żeby zobaczyć, czym jest. Esc albo ? wyłącza.']]) e.dataset.pomoc = t_(tx);
-  pasek.replaceChildren(guzikTryb, suwakBox, wybMiary, pole, guzikWiaz, guzikStyk, guzikPomoc, zdanieZapisu, wiesc);
+  // „Układy”: imię tego, który widać; klik albo U otwiera pas z obrazkami (uklady.mjs)
+  const guzikUklad = h('button', { class: 'jk-tb prz-g prz-ukl', type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: () => pasU && pasU.przelacz() });
+  guzikUklad.dataset.pomoc = t_('Układy: Twoje ułożenia Startu obok siebie i gotowe wzory. Najedź na obrazek, a zobaczysz go na swoich projektach; klik go bierze. Klawisz U.');
+  const pasU = uklady ? utworzPasUkladow({ h, box, P, t_, uklady, guzik: guzikUklad, powiedz: (tx) => powiedzWOknie(tx), ikona: () => ikona(IK.uklady),
+    okno: () => okno, teraz: () => ({ ...(podglad ? { miejsca: Object.fromEntries(zapis.miejsca()), grupy: [...zapis.grupy().values()], regula: kopia(podglad.regula), t: podglad.t } : migawka()) }), znak: () => { const R = podglad ? podglad.regula : regula; return R && R.uklad && R.uklad.id ? R.uklad : null; },
+    podejrzyj, wez: wezUklad, nazwij: nazwijUklad, prostokaty: prostokatyUkladu, zWzoru, barwa: (id) => { const k = karty.get(id); return (k && k.zyOst) || 'var(--rule-2)'; }, poPodgladzie: () => { ostatniaMysz = performance.now(); scena.focus({ preventScroll: true }); }, naWysokosc: cofnijScene }) : null;
+  if (!pasU) guzikUklad.hidden = true;
+  pasek.replaceChildren(guzikUklad, guzikTryb, suwakBox, wybMiary, pole, guzikWiaz, guzikStyk, guzikPomoc, zdanieZapisu, wiesc);
   wiesc.dataset.pomoc = t_('Wieść: jednym zdaniem, co się właśnie stało w Przestrzeni (zamiana, nowe dane). Gaśnie sama; Ctrl+Z cofa ruch ręki.');
   function rysujPasek() {
     if (P.poRegule) P.poRegule(); // panel „Skład kafli” mówi to samo co kafle, także po Ctrl+Z i po zmianie z innego urządzenia
-    const cel = tAnim ? tAnim.do : t;
+    const cel = tAnim ? tAnim.do : t, RU = podglad ? podglad.regula : regula, imieU = (RU && RU.uklad && RU.uklad.nazwa) || t_('Mój Start');
+    if (guzikUklad.dataset.imie !== imieU) { guzikUklad.dataset.imie = imieU; guzikUklad.replaceChildren(ikona(IK.uklady), h('span', { class: 'prz-ukl-n', text: t_('Układ') }), h('span', { text: imieU })); guzikUklad.title = t_('Układ: {0}. Klik albo U: Twoje układy i gotowe wzory.', imieU); guzikUklad.setAttribute('aria-label', guzikUklad.title); }
+    if (pasU) pasU.odswiez();
     guzikTryb.textContent = cel >= 0.5 ? t_('ciekły') : t_('stały');
     guzikTryb.setAttribute('aria-pressed', String(cel >= 0.5));
     if (!tAnim) suwak.value = String(Math.round(t * 1000));
@@ -1295,10 +1455,10 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     guzikWiaz.setAttribute('aria-label', regula.wiazanie === 'razem' ? t_('mozaika: razem z miejscami') : t_('mozaika: osobno'));
     guzikWiaz.title = regula.wiazanie === 'razem' ? t_('Zamiana w mozaice przestawia też miejsca stałe. Kliknij: osobno.') : t_('Mozaika ma własną pamięć, miejsca stałe nietknięte. Kliknij: razem z miejscami.');
     guzikWiaz.setAttribute('aria-pressed', String(regula.wiazanie === 'razem'));
-    guzikStyk.replaceChildren(ikona(styk ? IK.ustepuje : IK.stoi));
-    guzikStyk.setAttribute('aria-label', styk ? t_('sąsiad ustępuje') : t_('sąsiad stoi'));
-    guzikStyk.title = styk ? t_('Sąsiad ustępuje: niesiona karta odpycha te, w które trąca, a położona na innej odsuwa ją na najbliższe wolne miejsce. Kliknij: karty mogą na siebie nachodzić.') : t_('Sąsiad stoi: karty mogą na siebie nachodzić. Kliknij: sąsiad ustępuje (karta położona na innej odsuwa ją).');
-    guzikStyk.setAttribute('aria-pressed', String(styk));
+    guzikStyk.replaceChildren(ikona(stykT() ? IK.ustepuje : IK.stoi));
+    guzikStyk.setAttribute('aria-label', stykT() ? t_('sąsiad ustępuje') : t_('sąsiad stoi'));
+    guzikStyk.title = stykT() ? t_('Sąsiad ustępuje: niesiona karta odpycha te, w które trąca, a położona na innej odsuwa ją na najbliższe wolne miejsce. Kliknij: karty mogą na siebie nachodzić.') : t_('Sąsiad stoi: karty mogą na siebie nachodzić. Kliknij: sąsiad ustępuje (karta położona na innej odsuwa ją).');
+    guzikStyk.setAttribute('aria-pressed', String(stykT()));
     const s = zapis.stan();
     let z = s.zdanie || '';
     if (P.bezDomu) z = t_('bez domu: układ żyje tylko w tej karcie');
@@ -1320,22 +1480,29 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   let odcisk = '';
   const odciskTeraz = () => JSON.stringify(zapis.dokument || null);
   const zapamietajOdcisk = () => { odcisk = odciskTeraz(); };
-  const odZapisu = zapis.naZmiane ? zapis.naZmiane(() => { rysujPasek(); queueMicrotask(() => { if (odciskTeraz() !== odcisk) { const R0 = zapis.obraz().regula; if (R0) regula = R0; naDane(); } }); }) : null;
+  const odZapisu = zapis.naZmiane ? zapis.naZmiane(() => { rysujPasek(); queueMicrotask(() => { if (odciskTeraz() !== odcisk) { const R0 = zapis.obraz().regula, inny = !!R0 && znakUkladu(R0) !== znakUkladu(podglad ? podglad.regula : regula); if (R0) { if (podglad) podglad.regula = R0; else regula = R0; } naDane(); if (inny && !podglad && R0.uklad && ok(R0.uklad.t)) { naStan(R0.uklad.t); if (R0.uklad.t === 0) kameraUkladu(); } } }); }) : null;
   zapamietajOdcisk();
 
   // --- rozmiar okna -----------------------------------------------------------------------------------------------
+  // Stan stały po zmianie kształtu okna (jego nagranie, 24 XII: po każdym przestawieniu Rozmowy Start zostawał ucięty i poprawiał go ręką): jeśli przedtem widać było wszystko,
+  // kamera dobiera się sama, w obie strony, dopóki jej nie ruszy. Przybliżony kawałek zostaje, jaki był.
+  let kamSama = null, kamPrzed = null; const taKamera = (a, b) => !!a && !!b && Math.abs(a.k - b.k) < 1e-4 && Math.abs(a.x - b.x) * a.k < 1 && Math.abs(a.y - b.y) * a.k < 1;
+  const widacWszystko = (o) => { const c = reka.kam; return [...reka.rzeczy.values()].every((r) => (r.x - c.x) * c.k >= -2 && (r.y - c.y) * c.k >= -2 && (r.x + r.w - c.x) * c.k <= o.w + 2 && (r.y + r.h - c.y) * c.k <= o.h + 2); };
   function zmierzOkno() {
     const br = root.getBoundingClientRect();
     if (br.width > 0) root.classList.toggle('z-pasem', br.width >= 640 && br.height >= 340); // przed pomiarem sceny: pas zabiera jej dół
     const b = scena.getBoundingClientRect();
-    const n = { w: Math.round(b.width), h: Math.round(b.height) };
+    const n = skalaSceny(b) === 1 ? { w: Math.round(b.width), h: Math.round(b.height) } : { w: scena.offsetWidth, h: scena.offsetHeight };
+    if (cofniete) cofnijScene(cofniete);
     if (n.w === okno.w && n.h === okno.h) return false;
-    const pierwszy = !okno.w;
+    const pierwszy = !okno.w, sama = !pierwszy && !podglad && reka && !reka.gest && (taKamera(reka.kam, kamSama) || widacWszystko(okno));
+    if (sama && !taKamera(reka.kam, kamSama)) kamPrzed = { w: okno.w, h: okno.h, kam: { ...reka.kam } }; // ten sam kształt okna oddaje ten sam widok, co do piksela
     okno = n;
     wyg.ustawKroj(getComputedStyle(root).getPropertyValue('--prz-kroj').trim() || getComputedStyle(root).fontFamily);
     przeliczCiekly();
-    if (pierwszy) { if (!reka) budujReke(); if (!kam0) dopasujKamere(); }
+    if (pierwszy) { if (!reka) budujReke(); if (!kam0 || kamObca()) dopasujKamere(); }
     granicaOddalenia();
+    if (sama && (kamSama || !widacWszystko(okno))) { kamAnim = null; const c = kamPrzed && kamPrzed.w === okno.w && kamPrzed.h === okno.h ? { ...kamPrzed.kam } : celPokazWszystko(); if (c) reka.kam = c; kamSama = { ...reka.kam }; }
     if (lupa.k > 1) ustawLupe(lupa);
     for (const id of poId.keys()) plyna.delete(id);
     popros();
@@ -1348,13 +1515,13 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   zmierzOkno();
   rysujPasek();
   // kamera stanu stałego wraca po odświeżeniu (store.views okna)
-  const zapiszKamere = () => { if (reka) P.ustawWidok({ ...(P.widok() || {}), kam: { ...reka.kam }, lupa }); };
+  const zapiszKamere = () => { if (reka) P.ustawWidok({ ...(P.widok() || {}), kam: { ...reka.kam, o: [okno.w, okno.h] }, lupa }); };
   let kamCzas = 0;
-  const kamPetla = setInterval(() => { if (!reka) return; const k = JSON.stringify(reka.kam); if (k !== kamCzas) { kamCzas = k; zapiszKamere(); } }, 1500);
+  const kamPetla = setInterval(() => { if (!reka || podglad) return; const k = JSON.stringify(reka.kam); if (k !== kamCzas) { kamCzas = k; zapiszKamere(); } }, 1500);
 
   // --- dane od nowa (53-dane-zywe.js: dokument domu zmienił się na żywo) --------------------------------------------
   function naDane() {
-    if (mGest || (reka && (reka.gest || reka.szczyp))) { daneCzekaja = true; return; } // nic nie przerywa ruchu ręki
+    if (podglad || mGest || (reka && (reka.gest || reka.szczyp))) { daneCzekaja = true; return; } // nic nie przerywa ruchu ręki ani podglądu układu
     // R2 (15 XII): w nagraniu Jozza kafel Coopege urósł bez gestu (t 36–39, 238 → 297 commitów): to dane żywe przeliczyły
     // mozaikę. Zostaje płynne przejście, ale okno mówi w pasku, co urosło albo zmalało i dlaczego.
     const przed = new Map(rzeczy.map((r) => [r.id, r.miary ? r.miary[miara()] : null])), celePrzed = new Map(ostatnieCele);
@@ -1379,7 +1546,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // --- pomiar dla scen (przyrząd ręki) -----------------------------------------------------------------------------
   const api = {
     get t() { return t; }, get tAnim() { return !!tAnim; }, get lupa() { return { ...lupa }; }, get okno() { return { ...okno }; }, get regula() { return kopia(regula); },
-    get krok() { return krok; }, get punkt() { return punkt ? { ...punkt } : null; }, wiesc: () => (wiesc.hidden ? null : wiesc.textContent), get fokus() { return fokusKlaw ? fokus : null; }, get pomoc() { return pomoc; }, get zaznaczone() { return t === 0 ? reka.stan().zaznaczone : [...zaznaczone]; }, get styk() { return styk; },
+    get krok() { return krok; }, get punkt() { return punkt ? { ...punkt } : null; }, wiesc: () => (wiesc.hidden ? null : wiesc.textContent), get fokus() { return fokusKlaw ? fokus : null; }, get pomoc() { return pomoc; }, get zaznaczone() { return t === 0 ? reka.stan().zaznaczone : [...zaznaczone]; }, get styk() { return stykT(); },
+    rodziny: () => Object.fromEntries([...poId.keys()].map((id) => [id, rodzinaRzeczy(id)])),
     pokazane: () => Object.fromEntries([...wyswietlane].map(([id, r]) => [id, { ...r }])),
     cele: () => Object.fromEntries([...ostatnieCele].map(([id, r]) => [id, { ...r }])),
     ciekly: () => (ck ? { ciecia: ck.ciecia.map((c) => ({ sciezka: c.sciezka, d: c.d, pozycja: c.pozycja, region: c.region })), komorki: Object.fromEntries(ck.komorki), dzielnice: ck.dzielnice.map((D) => ({ klucz: D.klucz, nazwa: D.nazwa, drobne: !!D.drobne, prostokat: D.prostokat, naglowek: D.naglowek, czlonkowie: D.czlonkowie })) } : null),
@@ -1389,8 +1557,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     klatki: () => klatki.slice(), czysc: () => { klatki.length = 0; },
     // to, na co w wąskim pasku nie ma miejsca, stoi w menu okna („…”): te same przełączniki, jedna droga (24 XII: na telefonie pół wyboru i cztery guziki za brzegiem)
     menuOkna: () => ({ miara: { teraz: t_(MIARY.find((x) => x[0] === miara())?.[1] || ''), wybor: MIARY.map(([v, tx]) => ({ label: t_(tx), checked: miara() === v, act: () => { wybMiary.value = v; wybMiary.dispatchEvent(new Event('change')); } })) },
-      przelaczniki: [{ label: t_('Sąsiad ustępuje'), checked: styk, act: () => guzikStyk.click() }, { label: t_('Mozaika razem z miejscami stałymi'), checked: regula.wiazanie === 'razem', act: () => guzikWiaz.click() }, { label: t_('Co jest czym?'), icon: 'info', act: () => guzikPomoc.click() }] }),
-    przelacz, ustawT, pokazRzecz, ustawSklad, nowyProjekt: P.mozeNowyProjekt && P.mozeNowyProjekt() ? () => P.nowyProjekt(null) : null, ustawStyk: (v) => { if (v !== styk) guzikStyk.click(); }, odczucie: od, nazwy: () => Object.fromEntries(rzeczy.map((r) => [r.id, r.nazwa])),
+      uklady: pozycjeUkladu(), przelaczniki: [...pozycjePrzelacznikow(), { label: t_('Mozaika razem z miejscami stałymi'), checked: regula.wiazanie === 'razem', act: () => guzikWiaz.click() }, { label: t_('Co jest czym?'), icon: 'info', act: () => guzikPomoc.click() }] }),
+    przelacz, ustawT, pokazRzecz, ustawSklad, ustawRegule, podejrzyj, wezUklad, zWzoru, uklady: () => pasU, przelacznikiUkladu: () => PRZELACZNIKI.map(([k, n, d, jest]) => ({ klucz: k, nazwa: n, opis: d, jest: jest(regula || {}) })), get skalaSceny() { return skalaSceny(scena.getBoundingClientRect()); }, nowyProjekt: P.mozeNowyProjekt && P.mozeNowyProjekt() ? () => P.nowyProjekt(null) : null, ustawStyk: (v) => { if (v !== stykT()) ustawRegule('styk', v); }, odczucie: od, nazwy: () => Object.fromEntries(rzeczy.map((r) => [r.id, r.nazwa])),
     wezly: () => karty.size, pokazWszystko, nadmuchajOdNowa: () => { regula = M.nadmuchajOdNowa(regula, kont()); przeliczCiekly(); poZmianieUkladu(t_('nadmuchanie od nowa'), { reguleJuzMam: true }); }, kameraDo: (c) => kameraDo(c, 1),
     paryNachodzace: () => { const L0 = [...wyswietlane]; let n = 0; for (let i = 0; i < L0.length; i++) for (let j = i + 1; j < L0.length; j++) { const a0 = L0[i][1], b0 = L0[j][1]; if (Math.min(a0.x + a0.w, b0.x + b0.w) - Math.max(a0.x, b0.x) > 1 && Math.min(a0.y + a0.h, b0.y + b0.h) - Math.max(a0.y, b0.y) > 1) n++; } return n; },
     // sąsiedztwo kafli (komórki stykające się bokiem) przy wszystkich wagach ×(0,8–1,2): czy topologia stoi
@@ -1411,7 +1579,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   return {
     api, naSt, naDane, ...(zapis.cofnijWersje ? { cofnijZDomu } : {}), paleta: () => { paleta(); odswiezKarty(); }, przeladuj: () => { if (od.przeladuj) od.przeladuj(); odswiezKarty(); },
     zniszcz() {
-      if (P.nadOknem) P.nadOknem(null, 0, 0); // podpowiedź i podświetlenie innego okna nie zostają po tym oknie
+      if (P.nadOknem) P.nadOknem(null, 0, 0); if (pasU) pasU.zniszcz(); // podpowiedź i podświetlenie innego okna nie zostają po tym oknie
       cancelAnimationFrame(zaplanowana); clearInterval(kamPetla); zapiszKamere();
       if (odlacz) odlacz(); ro.disconnect(); window.removeEventListener('keydown', klawisz); window.removeEventListener('keydown', cofnijPoPrzeladowaniu, true); window.removeEventListener('blur', utrata); window.removeEventListener('blur', utrataT0, true); if (odZapisu) odZapisu();
       root.remove();

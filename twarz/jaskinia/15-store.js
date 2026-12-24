@@ -70,7 +70,7 @@ function remapLayout(src, taken = new Set(), views = null) {
   nl.tree = mapLeaves(nl.tree, l => leaf(map[l.id] || l.id));
   nl.floats = nl.floats.map(f => ({ ...f, id: map[f.id], ...(f.przy ? { przy: map[f.przy] } : {}), anchor: f.anchor ? { ...f.anchor, leaves: (f.anchor.leaves || []).map(x => map[x] || x) } : null }));
   nl.max = nl.max ? map[nl.max] || null : null; nl.focus = nl.focus ? map[nl.focus] || null : null;
-  nl.closed = []; // a copy starts without the source's closed windows
+  nl.closed = []; delete nl.slady; // a copy starts without the source's closed windows and without the places they left
   if (views && store) for (const [o, n] of Object.entries(map)) if (views[o]) store.views[n] = clone(views[o]);
   return nl;
 }

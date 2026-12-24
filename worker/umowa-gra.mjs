@@ -72,6 +72,23 @@ obraz.setAnimationLoop((t) => {
 });
 </script></body></html>`;
 
+// Gra, która już jest (worker/klocki-podepnij.mjs). Tekst dopisany po próbie ze ślepymi rękami, 24 XII 2026: przed nim słaby agent podłączał laboratorium postaci
+// 311 wierszami i bez suwaków Jaskini, z nim 24 i ze wszystkim. Zdanie o tym, że zmiany wpisują się same, jest stąd, że jedna ręka napisała tę pętlę drugi raz.
+export const UMOWA_GRY_KTORA_JEST = `GRA, KTÓRA JUŻ JEST: JEDNA LINIJKA (jk.podepnij, od 24 XII 2026)
+Gra zostaje tam, gdzie stoi, i trzyma swoje liczby po swojemu. Suwaki Jaskini, kroki, Ctrl+Z, pamięć, link, drugie okno i ręka agenta przychodzą same. Mostu, pętli, zapisu ani własnego panelu nie pisz:
+zmiana z suwaka jest w grze od razu, a zmiana zrobiona w grze sama wraca do Jaskini. W kodzie gry:
+  if (parent !== window) import('https://jaskinia.jozzpoly.workers.dev/jaskinia/jk.js').then(() => jk.podepnij(), () => {});
+Tyle wystarczy grze, która ma na stronie suwaki, przełączniki, barwy albo listy: wchodzą wszystkie, z nazwami i zakresami. jk.podepnij('#panel') bierze tylko te z jednego miejsca.
+Gra ma liczby w kodzie? Podaj funkcję, która oddaje ich obiekt: może go jeszcze nie być, a po „od nowa” może być nowy. Wpisz to tam, gdzie obiekt widać:
+  jk.podepnij(() => postac, { nazwa: "Postać", format: "postac/1", opis: { jumpSpeed: { nazwa: "Skok", od: 0, do: 40, jedn: "m/s" }, "cialo.masa": { nazwa: "Masa", od: 1, do: 2000, jedn: "kg" } } })
+  Kilka obiektów: () => ({ postac, swiat }), a w opisie "postac.jumpSpeed", "swiat.gravity"; albo osobne jk.podepnij dla każdego, wtedy następne stają w tej samej scenie jako grupy pod swoją nazwą.
+  Liczba, którą gra ustawia funkcją: daj w obiekcie parę { get pitch() { return os.pitch; }, set pitch(v) { ustawOs('pitch', v); } }.
+  Z opisem wchodzą tylko pola, które wymienia. Bez opisu wszystkie proste pola obiektu, a te, które gra zmienia sama, po chwili schodzą. Pole strony z data-jk-pomin zostaje w grze.
+  Niekonieczne: poZmianie: (pola) => …  gdy po zmianie trzeba coś zbudować od nowa; sygnaly: () => ({ "prędkość m/s": v })  liczby na żywo; odNowa: () => …  porównywane okna ruszają razem.
+Obietnica oddaje pracę, tę samą co jk.praca (p.tu, p.naObecnych, p.drugieOkno…), a poza Jaskinią null. Gra otwarta poza Jaskinią niczego stąd nie wczytuje.
+Gra w jednym pliku, która leży w domu, mówi samo jk.podepnij(…), bez importu. Karta gry pod własnym adresem: {"nazwa", "opis", "adres": "https://…", "umowa": "okno/3", "format": "postac/1"}.
+`.split('\n');
+
 export const UMOWA_GRY = `ŚWIAT 3D Z FIZYKĄ, TEŻ W JEDNYM PLIKU (od 24 XII 2026)
 Gra mieszka w domu tak samo jak każde okno: kładziesz ją dwoma żądaniami (niżej), a jej nowa wersja wchodzi w otwarte okno po paru sekundach i zostawia pracę.
 Biblioteki podaje dom, więc w pliku jest tylko Twój kod:

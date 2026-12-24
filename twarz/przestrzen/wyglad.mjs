@@ -23,7 +23,7 @@ function h(tag, a = null, ...dzieci) {
 }
 
 
-export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka, mieszajHex, od, P, pok, popros, powrot, pyl, root, siatka, swiatRzeczy, t_, warstwaDz, warstwaKart, warstwaPol, wyswietlane, zoom, zoomIle, stan }) {
+export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka, mieszajHex, od, P, pok, popros, powrot, pyl, root, siatka, swiatRzeczy, t_, warstwa = null, warstwaDz, warstwaKart, warstwaPol, wyswietlane, zoom, zoomIle, stan }) {
   // --- barwa: rampa życia motywu (ta sama co stara mapa działek: --h5…--h0, tusze --hk5…--hk0) -------------------------
   // Twarz kafla (t → 1): płyta w barwie wieku, między progami starej mapy ciągle (heatOf: 1, 3, 7, 14, 30 dni). Twarz karty
   // (t → 0): ciemna płyta motywu i jasny tusz, życie w pasie, kropce i wykresie. Pomiędzy barwa płyty miesza się funkcją t.
@@ -355,7 +355,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const przepis = M.przepisSkladu(regula);
     const sImie = M.szczebelSkladu(przepis, 'imie');
     const fraza = szukaj.trim().toLowerCase();
-    const wk = 1 - t; // waga twarzy karty
+    const wk = regula && regula.twarz === 'kafel' ? 0 : 1 - t; // waga twarzy karty; na pulpicie (uklady.mjs) kafel zostaje kaflem także puszczony luzem
     const wola = M.wolaSkladu(regula), tk = Math.round(t * 100) + JSON.stringify((regula && regula.sklad) || 0); // inny skład układa każdy kafel od nowa
     // przy wielu rzeczach w czasie przejścia treść zostaje z ostatniego ułożenia (tylko płyta zmienia rozmiar i barwę);
     // pełne ułożenie wraca w pierwszej klatce po przejściu
@@ -390,7 +390,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       k.el.classList.toggle('fokus', fokusKlaw && fokus === id);
       const zak = (zakryte.get(id) || 0) / Math.max(1, sw * sh) > 0.5;
       k.kb.classList.toggle('zakryta', zak);
-      const klucz = `${Math.round(p.x * 10)},${Math.round(p.y * 10)},${Math.round(sw * 10)},${Math.round(sh * 10)}|${stan}|${gasnie ? 1 : 0}|${niesione.has(id) ? 1 : 0}|${tk}`;
+      const klucz = `${Math.round(p.x * 10)},${Math.round(p.y * 10)},${Math.round(sw * 10)},${Math.round(sh * 10)}|${stan}|${gasnie ? 1 : 0}|${niesione.has(id) ? 1 : 0}|${warstwa ? warstwa(id) : 0}|${tk}`;
       if (klucz !== k.ostatnie) {
         const zmianaRozmiaru = !k.ostatnie || k.ostatnie.split('|')[0].split(',').slice(2).join() !== klucz.split('|')[0].split(',').slice(2).join() || k.tkOst !== tk;
         k.ostatnie = klucz; k.tkOst = tk;
@@ -403,7 +403,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
           k.el.style.width = sw + 'px'; k.el.style.height = sh + 'px';
           k.baza = { w: sw, h: sh };
         }
-        k.el.style.zIndex = niesione.has(id) ? '20000' : String(10 + Math.min(9000, Math.round(2e5 / Math.max(1, sw * sh))));
+        k.el.style.zIndex = niesione.has(id) ? '20000' : String(((q) => (q > 0 ? 9100 + q : q < 0 ? Math.max(1, 200 + q) : 201 + Math.min(8800, Math.round(9e6 / Math.max(1, sw * sh)))))(warstwa ? warstwa(id) : 0));
         k.el.classList.toggle('zazn', !!czyZazn);
         k.el.classList.toggle('niesiona', niesione.has(id));
         k.el.classList.toggle('gasnie', !!gasnie);
@@ -443,7 +443,8 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       const cs = cn > 0.05 ? `0 ${Math.min(16, cn * 0.5).toFixed(1)}px ${Math.min(40, cn * 1.25).toFixed(1)}px rgba(0,0,0,${tnij(0.16 + cn * 0.012, 0, 0.45).toFixed(2)})` : '';
       const bl = e.blysk && e.blysk.alfa > 0.01 ? { n: '0 -2px', s: '0 2px', e: '2px 0', w: '-2px 0' }[e.blysk.krawedz] : null;
       const krawedz = tanio ? (k.krawedzOst || '') : wk > 0.02 ? `inset 0 0 0 1px color-mix(in srgb, var(--rule-2) ${Math.round(wk * 100)}%, transparent), 0 ${(14 * wk).toFixed(1)}px ${(30 * wk).toFixed(1)}px -${(18 * wk).toFixed(1)}px rgba(0,0,0,${(0.55 * wk).toFixed(2)})` : '';
-      const sh2 = [cs, bl ? `inset ${bl} 0 color-mix(in srgb, var(--hand) ${Math.round(e.blysk.alfa * 100)}%, transparent)` : '', krawedz].filter(Boolean).join(', ');
+      const lezy = !tanio && wk <= 0.02 && t < 0.5 ? `0 0 0 1.5px ${K.tlo || 'transparent'}, 0 8px 18px -10px rgba(0,0,0,.55)` : ''; // pulpit: brzeg i cień, żeby było widać, gdzie kończy się jedna, a zaczyna druga
+      const sh2 = [cs, lezy, bl ? `inset ${bl} 0 color-mix(in srgb, var(--hand) ${Math.round(e.blysk.alfa * 100)}%, transparent)` : '', krawedz].filter(Boolean).join(', ');
       if (!tanio) k.krawedzOst = krawedz;
       if (sh2 !== k.cien) { k.cien = sh2; k.kb.style.boxShadow = sh2; }
     }
@@ -618,10 +619,10 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     if (obrazH && !k.filmGotow && k.r.obraz && k.r.obraz.film && P.ruchKadru) { k.filmGotow = true; k.obraz.dataset.film = k.r.obraz.film; P.ruchKadru(k.el, k.obraz); } // pod myszą obraz gry się rusza (24 XII)
     k.obraz.hidden = !obrazH;
     if (obrazH) k.obraz.style.height = obrazH.toFixed(1) + 'px';
-    // wykres: ostatnie N dni z 91, N rośnie z szerokością (6 px na dzień)
+    // wykres: ostatnie N dni z 91
     if (P2.wykres.wys > 0.5 && !k.wykresSvg) { const w0 = wykres(r); k.wykresSvg = w0.svg; k.wykresV = w0.v; k.wykresPodpis = h('span', { class: 'prz-wkp' }); k.czesci.wykres.replaceChildren(k.wykresSvg, k.wykresPodpis); }
     if (k.wykresSvg) {
-      const N = Math.round(tnij((sw - padL - padX) / 6, DNI_MIN, DNI_WYKRESU));
+      const N = sw - padL - padX >= 4 * 60 ? DNI_WYKRESU : DNI_MIN; // miesiąc albo kwartał; do 24 XII N rosło z każdym pikselem i ten sam kafel mówił „91 dni: 60 commitów”, a po oddaleniu „74 dni: 45”
       k.wykresSvg.setAttribute('viewBox', `${DNI_WYKRESU - N} 0 ${N} 20`);
       // skala słowami (11 XII, drugie sumienie: „wykres bez skali, w płaskich przypadkach włos”): ile dni pokazuje i ile
       // w nich było commitów; tylko gdy wykres jest dość wysoki, żeby podpis nie zasłaniał linii
@@ -685,7 +686,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   // gdzie taca i nazwa stoją teraz na ekranie: gdy mozaika się zmienia, doganiają swoje miejsce w tempie kafli, zamiast przeskakiwać (24 XII)
   const dzWidac = new Map();
   function rysujDzielnice() {
-    const { uklad: ck, t, lupaDrobnych, staly, reka, mGest, dogon } = stan();
+    const { uklad: ck, t, lupaDrobnych, staly, reka, mGest, dogon, regula } = stan();
     const uzyte = new Set();
     const l = lupaTeraz(), zLupa = (r) => (l ? M.lupa(new Map([[0, r]]), l, 1).get(0) : r);
     const plynnie = (k, c) => { const w = dzWidac.get(k), n = !w || dogon >= 1 ? c : { x: w.x + (c.x - w.x) * dogon, y: w.y + (c.y - w.y) * dogon, w: w.w + (c.w - w.w) * dogon, h: w.h + (c.h - w.h) * dogon }; dzWidac.set(k, n); return n; };
@@ -716,24 +717,26 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       // wypełnienie zamiast przerywanej obwódki; nazwa z liczbą w lewym górnym rogu pola, chwyt za nią niesie rodzinę.
       // W stanie ciekłym to samo pole staje się tacą dzielnicy rodziny razem z nagłówkiem, jak ramka rodziny na starej
       // mapie działek; w przejściu płynie między jednym a drugim (11 XII: rodziny bez ramek i ciasno to była różnica)
-      const aP = tnij(1 - t * 2, 0, 1);
+      const ramkiW = regula && regula.ramki === false ? 0 : tnij(1 - t * 2, 0, 1), { wRece: niesieDo = new Map(), bezRodziny = '' } = stan(); // kafel w ręce -> rodzina, do której teraz należy
       const dzR = new Map();
       // klucz dzielnicy rodziny w stanie ciekłym to „r:<rodzina>”, klucz półki w stałym to sama rodzina
       if (ck && t > 0) for (const D of ck.dzielnice) if (!D.drobne) { const wR = !!nies && nies.D.klucz === D.klucz; dzR.set(String(D.klucz).replace(/^r:/, ''), wR ? { ...wRece('t:' + D.klucz, nies.D.prostokat), wR } : plynnie('t:' + D.klucz, zLupa(D.prostokat))); }
       for (const ram of staly.ramki || []) {
-        const klucz = 'r:' + ram.klucz;
+        const klucz = 'r:' + ram.klucz, aP = ram.klucz && ram.klucz !== bezRodziny ? ramkiW : 0; // kto nie ma rodziny, leży luzem: ramka wokół takich przecinała cudze (jego nagranie, 24 XII)
         uzyte.add(klucz);
         let e = dzEl.get(klucz), f = dzEl.get('f:' + ram.klucz);
         if (!e) { e = h('div', { class: 'prz-rama', 'data-klucz': ram.klucz, title: t_('Złap za nazwę, żeby nieść całą rodzinę') }, h('span', { class: 'prz-dz-n' }), h('span', { class: 'prz-dz-q' })); dzEl.set(klucz, e); warstwaKart.prepend(e); }
         if (!f) { f = h('div', { class: 'prz-pole' }); dzEl.set('f:' + ram.klucz, f); warstwaPol.append(f); }
         uzyte.add('f:' + ram.klucz);
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-        for (const id of ram.czlonkowie) { const q = wyswietlane.get(id); if (!q) continue; x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h); }
+        const swoi = niesieDo.size && t < 0.5 ? [...ram.czlonkowie.filter((id) => !niesieDo.has(id) || niesieDo.get(id) === ram.klucz), ...[...niesieDo].filter(([id, k]) => k === ram.klucz && !ram.czlonkowie.includes(id)).map(([id]) => id)] : ram.czlonkowie;
+        f.classList.toggle('bierze', swoi !== ram.czlonkowie && swoi.length > ram.czlonkowie.length);
+        for (const id of swoi) { const q = wyswietlane.get(id); if (!q) continue; x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h); }
         if (!(x1 > x0)) { e.hidden = true; f.hidden = true; continue; }
         const m = tnij(8 * reka.kam.k, 4, 12), nag = 20;
         const R = dzR.get(ram.klucz); f.classList.toggle('niesiona', !!(R && R.wR));
         e.hidden = aP < 0.01; f.hidden = !R && aP < 0.01;
-        e.firstChild.textContent = ram.nazwa; e.lastChild.textContent = String(ram.czlonkowie.length);
+        e.firstChild.textContent = ram.nazwa; e.lastChild.textContent = String(swoi.length);
         // nazwa zostaje w oknie, dopóki widać rodzinę (Fable, 15 XII 22:14: karta wypchnięta do góry wynosiła nazwę rodziny
         // nad okno); przyklejona do brzegu stoi nad kartami i ma płytkę, żeby dało się ją czytać
         const nx0 = x0 - m, ny0 = y0 - m - nag;
@@ -742,7 +745,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         const przyklejona = ny > ny0 + m;
         e.classList.toggle('przyklejona', przyklejona); // jaskinia.css: płytka i miejsce nad leżącymi kartami
         e.style.transform = `translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px)`;
-        const szerR = Math.max(40, x1 + m - nx); e.style.maxWidth = szerR + 'px'; wpiszNazwe(e, ram.nazwa, String(ram.czlonkowie.length), szerR - 12, 13);
+        const szerR = Math.max(40, x1 + m - nx); e.style.maxWidth = szerR + 'px'; wpiszNazwe(e, ram.nazwa, String(swoi.length), szerR - 12, 13);
         e.style.opacity = String(aP);
         e.style.pointerEvents = t === 0 ? '' : 'none';
         let fx = x0 - m, fy = y0 - m - nag, fw = x1 - x0 + 2 * m, fh = y1 - y0 + 2 * m + nag;
@@ -794,9 +797,13 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     mapka.hidden = !pokazMapke;
     if (pokazMapke) {
       const k = `${Math.round(kam.x)},${Math.round(kam.y)},${kam.k.toFixed(3)},${okno.w},${okno.h},${wyswietlane.size},${K && K.plyta}`;
-      if (k !== mapkaKlucz) { mapkaKlucz = k; rysujMapke(); }
+      if (k !== mapkaKlucz) { mapkaKlucz = k; rysujMapke(); pokazMapkeNaChwile(); }
     }
   }
+  // Mapka jest potrzebna, gdy się jedzie; potem zasłaniała róg kafla (jego nagranie, 24 XII, 4:15). Gaśnie po chwili, wraca z ruchem kamery i gdy ręka zbliża się do rogu.
+  let mapkaT = 0;
+  function pokazMapkeNaChwile(ms = 2200) { mapka.classList.remove('cicho'); clearTimeout(mapkaT); mapkaT = setTimeout(() => { if (!mapka.matches(':hover')) mapka.classList.add('cicho'); }, ms); }
+  root.addEventListener('pointermove', (e) => { if (mapka.hidden) return; const b = root.getBoundingClientRect(); if (b.right - e.clientX < 60 && b.bottom - e.clientY < 60) pokazMapkeNaChwile(1200); }, { passive: true });
   const MAPKA = { w: 150, h: 96 };
   function mapkaSkala() {
     const { reka, okno } = stan();

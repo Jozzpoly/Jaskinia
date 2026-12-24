@@ -693,6 +693,7 @@ test('12. zAktuReki: przesunięcie dwóch rzeczy, zmiana rozmiaru i grupowanie z
 test('„Leży tu, bo”: jedno zdanie po polsku z pochodzenia (ręka z kim i kiedy, agent, propozycja, reguła, stan ciekły)', () => {
   const r = PROJEKTY[0];
   assert.equal(M.lezyTuBo(r, { x: 1, y: 2, kto: 'u1', kiedy: '2026-12-09T20:00:00Z' }, null, { nazwa: () => 'Jozz' }), 'W stanie stałym: położył ją tu Jozz 9 XII 2026.');
+  assert.equal(M.lezyTuBo(r, { x: 1, y: 2, kto: 'właściciel', kiedy: '2026-12-24T14:00:00Z' }, null, { ja: 'właściciel' }), 'W stanie stałym: położyłeś ją tu 24 XII 2026.', 'do niego, nie o nim');
   assert.match(M.lezyTuBo(r, { x: 1, y: 2, zrodlo: 'agent', kto: 'Muse' }, null), /^W stanie stałym: położył ją tu agent Muse\.$/);
   assert.match(M.lezyTuBo(r, { x: 1, y: 2, zrodlo: 'propozycja', kto: 'Fable' }, null), /proponuje Fable; czeka na decyzję/);
   assert.match(M.lezyTuBo(r, null, null), /nikt jej jeszcze nie położył/);
@@ -1079,4 +1080,18 @@ test('małe okno spłaszcza wagi (24 XII): na telefonie największy kafel nie zj
   assert.equal(st(390, 733, { liczby: { wagaStala: 4 } }), 4, 'reguła wygrywa'); assert.equal(M.liczby().wagaStala, 4);
   const udzialNaj = (liczby) => { const { uklad: u } = stan({ ...(liczby ? { liczby } : {}) }, kontekst(PROJEKTY, STALY29, [390, 733])), P = [...u.komorki.values()]; return Math.max(...P.map(pole)) / (390 * 733); };
   const przed = udzialNaj({ wagaStala: 4 }), po = udzialNaj(null); console.log(`[telefon] największy kafel: ${pct(przed, 1)} → ${pct(po, 1)} okna`); assert.ok(po < przed);
+});
+
+// --- kafel z ręki a rodzina w stanie stałym (24 XII 2026, z jego nagrania: „kafla nie da się wyjąć z rodziny, ramka ciągnie się za nim”) ---------------------------
+test('RW1. wychodzi, gdy odsunie się od swoich; drgnięcie przy nich nic nie zmienia; wchodzi tam, gdzie leży jego środek', () => {
+  const R = { a: 'x', b: 'x', c: 'y', d: 'y', luzem: '' }, P0 = new Map([['a', { x: 0, y: 0, w: 100, h: 60 }], ['b', { x: 110, y: 0, w: 100, h: 60 }], ['c', { x: 600, y: 0, w: 100, h: 60 }], ['d', { x: 710, y: 0, w: 100, h: 60 }], ['luzem', { x: 0, y: 500, w: 100, h: 60 }]]);
+  const nies = (id, x, y, wiecej = []) => { const po = new Map(P0); for (const i of [id, ...wiecej]) { const r = P0.get(i); po.set(i, { ...r, x: r.x + x - P0.get(id).x, y: r.y + y - P0.get(id).y }); } return [...M.rodzinaWRece({ rodzina: (i) => R[i], prostokaty: po, przed: P0, niesione: [id, ...wiecej] })]; };
+  assert.deepEqual(nies('a', 20, 12), [], 'drgnięcie'); assert.deepEqual(nies('a', -30, 0), [], 'odrobinę dalej'); assert.deepEqual(nies('a', 0, 260), [['a', '']], 'odniesiony na bok wychodzi'); assert.deepEqual(nies('a', 640, 10), [['a', 'y']], 'położony między cudzymi wchodzi do nich');
+  assert.deepEqual(nies('a', 0, 300, ['b']), [], 'cała rodzina w ręku zostaje rodziną'); assert.deepEqual(nies('luzem', 50, 5), [['luzem', 'x']]); assert.deepEqual(nies('luzem', 300, 700), []);
+  const sam = new Map([['s', { x: 0, y: 0, w: 90, h: 60 }]]); assert.equal(M.rodzinaWRece({ rodzina: () => 'z', prostokaty: new Map([['s', { x: 900, y: 0, w: 90, h: 60 }]]), przed: sam, niesione: ['s'] }).size, 0, 'ostatni nie ma od kogo odejść');
+});
+test('RW2. wyjęty z rodziny zostawia po sobie puste miejsce na półce: nikt inny w stanie stałym nie drgnie, a w ramkach są ci, którzy w rodzinie naprawdę są', () => {
+  const kto = PROJEKTY.find((r) => r.rodzina && PROJEKTY.filter((x) => x.rodzina === r.rodzina).length > 2), a = M.ukladStaly({ rzeczy: PROJEKTY, rodziny: RODZINY, miejsca: null }), p = a.prostokaty.get(kto.id), miejsca = new Map([[kto.id, { x: p.x + 2000, y: p.y + 900, szer: p.w, wys: p.h, zrodlo: 'reka' }]]);
+  for (const klucz of ['', PROJEKTY.find((r) => r.rodzina && r.rodzina !== kto.rodzina).rodzina]) { const d = M.rodzinyZReki({ rzeczy: PROJEKTY, rodziny: RODZINY }, { rodziny: { [kto.id]: klucz } }), b = M.ukladStaly({ rzeczy: d.rzeczy, rodziny: d.rodziny, miejsca });
+    for (const [id, r] of a.prostokaty) if (id !== kto.id) assert.deepEqual(b.prostokaty.get(id), r, id); assert.ok(!b.ramki.find((f) => f.klucz === kto.rodzina).czlonkowie.includes(kto.id)); assert.ok(b.ramki.find((f) => f.klucz === klucz).czlonkowie.includes(kto.id)); }
 });

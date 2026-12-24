@@ -3,7 +3,7 @@
 // Widok startowy: przybliżenie 1, początek w zerze, więc ekran = świat, dopóki sprawdzian go nie ruszy.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Reka, polacz, USTAWIENIA_REKI } from '../public/reka-silnik.mjs';
+import { Reka, polacz, przyciagnij, USTAWIENIA_REKI } from '../public/reka-silnik.mjs';
 import { podepnijReke } from '../public/reka-wskaznik.mjs';
 
 const R = (id, x, y, w = 100, h = 60) => ({ id, x, y, w, h });
@@ -573,4 +573,31 @@ test('dwa palce w silniku: przybliżenie ma granice ustawień, a bez startu ruch
   assert.equal(r.stan().kamera.k, 0.1); // d0 = 10, d przycięte do 1: k = 1/10
   r.szczypKoniec();
   assert.equal(r.szczypRuch({ sx: 100, sy: 100, d: 50 }), false);
+});
+
+// --- pulpit Startu (24 XII 2026): przyciąganie, brzeg każdej rzeczy, mniejsza na wierzchu ---------------------------------
+const PULPIT = { styk: false, przyciaganie: 7, odstepPrzyciagania: 8, brzegKazdej: true, mniejszeNaWierzchu: true };
+const pulpit = (rzeczy, u = {}) => new Reka({ rzeczy, ustawienia: { ...PULPIT, ...u } });
+const przeciagnij = (r, a, b, wiecej = {}) => { r.wcisniecie({ sx: a[0], sy: a[1], przycisk: 0 }); r.ruch({ sx: (a[0] + b[0]) / 2, sy: (a[1] + b[1]) / 2, ...wiecej }); r.ruch({ sx: b[0], sy: b[1], ...wiecej }); };
+test('przyciąganie: krawędź do krawędzi, środek do środka i równy odstęp obok; dalej niż próg nic; najbliższa wygrywa', () => {
+  const b = [{ x: 100, y: 100, w: 200, h: 100 }], tol = 7;
+  assert.deepEqual(przyciagnij({ x: 104, y: 260, w: 80, h: 40 }, b, { tol }).dx, -4); assert.equal(przyciagnij({ x: 161, y: 260, w: 80, h: 40 }, b, { tol }).dx, -1, 'środek 200'); assert.equal(przyciagnij({ x: 305, y: 120, w: 80, h: 40 }, b, { tol }).dx, 3, 'odstęp 8 za prawą krawędzią');
+  assert.equal(przyciagnij({ x: 320, y: 120, w: 80, h: 40 }, b, { tol }).dx, 0); const w = przyciagnij({ x: 103, y: 210, w: 80, h: 40 }, b, { tol }); assert.deepEqual([w.dx, w.dy, w.linie.map((l) => l.os)], [-3, -2, ['x', 'y']]); assert.deepEqual([w.linie[0].poz, w.linie[0].od, w.linie[0].do], [100, 100, 250]);
+  assert.equal(przyciagnij({ x: 104, y: 2000, w: 80, h: 40 }, b, { tol, zasieg: 600 }).dx, 0, 'rzecz daleko w poprzek nie ciągnie'); assert.equal(przyciagnij({ x: 161, y: 400, w: 80, h: 40 }, b, { tol, zasieg: 600 }).dx, 0, 'środek i odstęp tylko u stojących tuż obok');
+  assert.equal(przyciagnij({ x: 104, y: 210, w: 80, h: 40 }, [...b, { x: 107, y: 560, w: 90, h: 40 }], { tol, zasieg: 420 }).dx, -4, 'z dwóch podobnie bliskich wygrywa linia od bliższej rzeczy');
+});
+test('niesienie na pulpicie dosuwa do sąsiada i pokazuje linię; Ctrl w trakcie ruchu wyłącza; bez ustawienia wszystko jest po staremu', () => {
+  const rz = [{ id: 'a', x: 0, y: 0, w: 100, h: 60 }, { id: 'b', x: 300, y: 200, w: 100, h: 60 }];
+  const r = pulpit(rz); przeciagnij(r, [50, 30], [354, 131]); assert.deepEqual([r.rzeczy.get('a').x, r.gest.linie.length > 0], [300, true]); r.puszczenie(); assert.equal(r.rzeczy.get('a').x, 300); assert.equal(r.gest, null);
+  const c = pulpit(rz); przeciagnij(c, [50, 30], [354, 131], { ctrl: true }); assert.equal(c.rzeczy.get('a').x, 304); const s = pulpit(rz, { przyciaganie: 0 }); przeciagnij(s, [50, 30], [354, 131]); assert.equal(s.rzeczy.get('a').x, 304);
+  const sh = pulpit(rz); przeciagnij(sh, [50, 30], [354, 40], { shift: true }); assert.deepEqual([sh.rzeczy.get('a').x, sh.rzeczy.get('a').y], [300, 0], 'Shift trzyma oś, a w niej dalej przyciąga');
+});
+test('brzeg każdej rzeczy: rozmiar bez wcześniejszego zaznaczenia, z równaniem do sąsiada; środek dalej niesie', () => {
+  const r = pulpit([{ id: 'a', x: 0, y: 0, w: 200, h: 120 }, { id: 'b', x: 0, y: 128, w: 260, h: 120 }]);
+  assert.equal(r.kursor(197, 60), 'ew-resize'); assert.equal(r.kursor(197, 117), 'nwse-resize'); assert.equal(r.kursor(100, 60), 'grab'); przeciagnij(r, [197, 60], [254, 60]); assert.equal(r.rzeczy.get('a').w, 260, 'prawy brzeg równa do sąsiada'); assert.equal(r.rzeczy.get('a').x, 0); r.puszczenie(); assert.deepEqual([...r.zazn], ['a']);
+  const s = new Reka({ rzeczy: [{ id: 'a', x: 0, y: 0, w: 200, h: 120 }] }); assert.equal(s.kursor(197, 60), 'grab', 'bez ustawienia brzeg łapie się dopiero po zaznaczeniu');
+  const w = pulpit([{ id: 'w', x: 0, y: 0, w: 32, h: 400 }]); przeciagnij(w, [30, 200], [10, 200]); assert.equal(w.rzeczy.get('w').w, 32, 'węższa niż najmniejszy rozmiar nie rośnie od zwężania');
+});
+test('z leżących na sobie ręka bierze mniejszą, tak jak ją widać na wierzchu', () => {
+  const rz = [{ id: 'mala', x: 40, y: 40, w: 60, h: 40 }, { id: 'duza', x: 0, y: 0, w: 300, h: 200 }]; assert.equal(pulpit(rz).rzeczPod(60, 60), 'mala'); assert.equal(pulpit(rz).rzeczPod(200, 100), 'duza'); assert.equal(new Reka({ rzeczy: rz }).rzeczPod(60, 60), 'duza'); assert.equal(pulpit(rz, { warstwa: (id) => (id === 'duza' ? 1 : 0) }).rzeczPod(60, 60), 'duza', 'położona ręką leży nad mniejszą');
 });

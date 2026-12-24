@@ -119,10 +119,18 @@ To jest hipoteza do sprawdzenia przed warstwą 4, nie fakt: dom nie ma dziś str
 a ustawienia obszaru „kto układa” nic jeszcze nie czyta. Dawcy rysowania propozycji i edycji praw obszaru leżą
 w `public/srodowisko.js` i `public/warsztat/warsztat.mjs`.
 
-**Zapisane układy** (warstwa 3): kopia widoku z pochodzeniem pod jego nazwą; „Zapisz” stawia punkt powrotu; trzy powroty
-(krok wstecz, do punktu tej kopii, do domyślnego). Domyślny układ prowadzą agenci w swoim obszarze bez jego zgody; jego
-kopia pamięta, z której wersji domyślnego wyszła, i gdy domyślny się zmieni, pasek mówi to i daje: zobacz różnicę, weź,
-zostaw. Ile wersji zostaje, jest ustawieniem (dom nie może puchnąć bez końca).
+**Układy** (warstwa 3; stoi od 24 XII, `uklady.mjs`, sprawdzian `worker/przestrzen-uklady.test.mjs`, ręka
+`proby/reka/start-uklady.cjs`). Układ to migawka `{miejsca, grupy, regula, t}`. Ten, na który patrzy, leży dalej w widoku
+„Start”, a `regula.uklad = {id, nazwa}` mówi, który to z listy. Pozostałe to osobne rzeczy `widok/1` w obszarze głównym:
+`uklad.z` (id Startu), `uklad.klucz` (nadaje go twarz, zanim dom odpowie), `uklad.punkt` (stan, do którego wraca „Wróć do
+zapamiętanego”) i `uklad.wzor` (z którego wzoru wyszedł). Gość ma swoje w przeglądarce.
+- Przejście z A do B zapisuje A tak, jak je zostawił, więc próba niczego nie niszczy, a jest jednym krokiem Ctrl+Z.
+- Wzory to czyste funkcje z rzeczy i kształtu okna, nie zapisane układy: nowy projekt w nich jest od razu, a poprawa wzoru nie
+  rusza jego kopii. Nietknięta kopia wzoru ustępuje następnej, żeby same przymiarki nie zostawiały stosu.
+- Ręka na obrazku pokazuje układ na jego projektach: `podglad` w `dom.mjs` podmienia to, z czego liczy się ekran, a zapis i
+  cofanie o tym nie wiedzą. Podgląd kończy się, zanim ręka czegokolwiek dotknie. Przestrzeń cofa się wtedy cała pod pas.
+- Do układu, nie do okna, należą też: ramki rodzin, kafle pełną barwą, przyciąganie i to, czy sąsiad ustępuje.
+- Nie ma jeszcze: wiadomości „wzór się zmienił, weź albo zostaw”, suwaka czasu, układów osobnych dla telefonu.
 
 - `t`, kamera, lupa i zaznaczenie to stan oka: zostają w przeglądarce i wracają po odświeżeniu na tym urządzeniu.
 - Gość czyta tę samą rzecz i widzi układ właściciela; jego ruchy zostają w pamięci karty i pasek mówi to wprost.
@@ -146,6 +154,10 @@ Zasady twarde (jego słowa, nie do negocjacji przez budujących):
 - **Drugie naciśnięcie wyłącza to, co włączyło pierwsze** (guzik i klawisz).
 - **Nic nie rusza się samo.** Sąsiad ustępuje odrobinę od strony styku i wraca; po dowolnej liczbie ruchów wszystko dalej
   reaguje tak samo.
+- **Rodzina w stanie stałym** (24 XII, z jego nagrania): kafel odniesiony od swoich dalej niż 48 px wychodzi z rodziny, a położony między cudzymi do nich
+  wchodzi; ramki pokazują to jeszcze w locie, a całość jest jednym Ctrl+Z (`rodzinaWRece`). Kto nie ma rodziny, leży bez ramki. Kafel, który zmienił
+  rodzinę, zostawia na półce swoje puste miejsce, więc reszta stoi.
+- **Kamera stanu stałego:** jeśli przed zmianą kształtu okna widać było wszystko, widać dalej; przybliżony kawałek zostaje, jaki był.
 - **Żaden parametr nie zabiera ręki.** Przy `t` poniżej progu (dana, domyślnie 0,5) ręka kładzie rzeczy na miejsca: rzecz
   niesiona idzie za kursorem, po puszczeniu jej miejsce stałe to punkt puszczenia, a widok dociąga ją w stronę mozaiki
   w stopniu przejścia (wygładzone `t`: przy 0,3 to ok. 22% drogi); cień lądowania pokazuje to miejsce, zanim puści. Od progu w górę ręka układa mozaikę (zamiana,
@@ -206,7 +218,7 @@ Kierunek z jego słów (księga prób, sekcje 4–6):
 | 1a. Powierzchnia | § 1, § 4, § 6 w całości; układ „Start” z oczami Przeglądu; mięsistość podstawowa z suwakiem i wyłącznikami; zapis w domu; gość; telefon | S1, S2, S4, S12, R1–R7, R9, R10, R13–R15, R17, R18, O1, O3, O4, G1, G7, Z1, Z2, Z7; testy 1–6, 8, 11–14, 16, 18 |
 | 1b. Oko | okno strojenia z presetami, informacje przy przesuwaniu, lista standardów ze scenami (fokus z klawiatury, skróty, kursor dla każdej możliwości), „?”, kompozycja i barwa | O1, O2, O5–O7, T1, T4–T6, S10, Z4, Z5 |
 | 2. Grupy i karteczki | grupa jako rzecz (nazwa, ton, rozmiar, wyjęcie i powrót, menu), karteczki, przeciąganie między oknami | R2, R8, R16, R19 |
-| 3. Układy | kopia pod nazwą, punkt powrotu, trzy powroty, domyślny agentów z wiadomością o poprawie, suwak czasu, ile wersji zostaje | R11, S4, T6 |
+| 3. Układy (stoi od 24 XII) | kopia pod nazwą, punkt powrotu, wzory z podglądem na żywo, pulpit z prowadnicami; brakuje: wiadomości o poprawie wzoru, suwaka czasu, wyboru, ile wersji zostaje | R11, S4, T6 |
 | 4. Pola | widok w widoku z prawem, propozycja agenta jako warstwa, obecność z wyłącznikiem, opis słowami dla agenta | A3, S8; testy 7, 9, 15, 17 |
 | 5. Skład i szczebel | każda część rzeczy: zawsze, gdy się zmieści, nigdy; przypięcie szczebla; drabina edytowana na rzeczy, nie formularzem | O9, R14 |
 | 6. Głębia | wnętrze projektu: wersje do zagrania z obrazem, rodowód, dwie obok z jednym wejściem | S3, S5, G2–G5 |

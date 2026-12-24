@@ -14,6 +14,8 @@ import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ADRES_DOMU } from '../twarz/dane-starej.mjs';
+import { SKRYPT_OKNA } from '../worker/klocki-goscia.mjs';
+import { plikJk } from '../worker/klocki-podepnij.mjs';
 
 const KORZEN = join(dirname(fileURLToPath(import.meta.url)), '..');
 const T = (...a) => join(KORZEN, 'twarz', ...a);
@@ -86,6 +88,8 @@ export function zbuduj() {
     'czeka-rachunki.mjs': czytaj(T('czeka-rachunki.mjs')),
     // jego modele dla gier w domu (worker/biblioteki.mjs, 'jaskinia/modele'): czytnik Blockbencha jest jeden, ten z okna „Materiały”
     'modele.mjs': czytaj(T('modele.mjs')).replace('/*BLOCKBENCH*/', () => czytaj(T('jaskinia', '56b-blockbench.js')).trimEnd()),
+    // jedna linijka dla gry, która stoi pod własnym adresem (worker/klocki-podepnij.mjs)
+    'jk.js': plikJk(SKRYPT_OKNA).replace(/\r\n/g, '\n'), // źródła na Windows mają CRLF, a wydany plik ma być wszędzie ten sam
     // mieszkańcy mapy dla każdej gry w domu ('jaskinia/mieszkancy'): jedno życie, które liczy i wyspa, i samochód
     'mieszkancy.mjs': czytaj(T('mieszkancy.mjs')),
     // Przestrzeń: moduły ES ładowane przez import() z 54-przestrzen.js (bez zmian, jak trzy wyżej)
