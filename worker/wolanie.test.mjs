@@ -165,7 +165,7 @@ test('@Jozz (właściciel) działa w podświetlaniu, wysyłce i wyróżnieniu w 
   const poza = wlPozaTrescia({ cechy: { tresc: 'Gotowe do wglądu', wola: ['jozz', 'Fable'] } });
   const pozaPills = poza.dz.filter(x => x.tag === 'span');
   assert.deepEqual(pozaPills.map(p => [p.text, p.class]), [
-    ['jozz', 'wl-wola wl-ja'],
+    ['Jozz', 'wl-wola wl-ja'], // imię, nie login: „agent-gemini-neon-rodzynek” stało tak w Rozmowie (24 XII)
     ['Fable', 'wl-wola'],
   ]);
 });

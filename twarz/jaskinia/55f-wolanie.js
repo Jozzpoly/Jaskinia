@@ -192,7 +192,7 @@ function wlPozaTrescia(s) {
   const wTresci = wlWolane(s.cechy.tresc, wola), w = wola.filter(i => !wTresci.includes(i)); // „@wake Fable” też jest w treści
   return w.length ? h('div', { class: 'wl-kogo' }, h('small', { text: t('woła:') }), ...w.slice(0, 8).map(i => {
     const ja = wlCzyWlasciciel(i);
-    return h('span', { class: 'wl-wola' + (ja ? ' wl-ja' : ''), title: ja ? (typeof miejsceJa !== 'undefined' && miejsceJa ? t('Woła Ciebie') : t('Woła właściciela')) : null, text: i });
+    return h('span', { class: 'wl-wola' + (ja ? ' wl-ja' : ''), title: ja ? (typeof miejsceJa !== 'undefined' && miejsceJa ? t('Woła Ciebie') : t('Woła właściciela')) : null, text: wlZLoginu(i) || i });
   })) : null;
 }
 /* a word sent: the calls go to the house as the feature wola and the ringing ones also as obudz (only when there are any) */
