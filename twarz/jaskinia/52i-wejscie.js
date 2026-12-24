@@ -22,6 +22,7 @@ function wejscieOd(e, d) {
   if (!oknoMaKlawisze(e)) return; // only the window under his hand speaks for his keys, never a tool by itself; when his hand goes straight from one frame to another, the page above still holds the former one for its active element (the trial of JV, 23 Dec)
   const m = { type: 'wejscie', co: d.co === 'keydown' || d.co === 'keyup' ? d.co : 'puszczone', key: lstr(d.key, 20), code: lstr(d.code, 30), kc: Number(d.kc) || 0, shift: !!d.shift, repeat: !!d.repeat };
   if (czyjBok(e.id) && m.co === 'keydown' && !m.repeat && m.key.toLowerCase() === 'n') { bokZamknij(czyjBok(e.id)); return; } // N closes the panel from inside it too
+  if (jazdaKlawisz(e, m)) return; // Shift+R: the same ride again; a key he drives with gives him the car back (52l-przejazd.js)
   if (zywaCyfra(e, m)) return; // 1 to 9 while he drives: the settings he put aside under that number (52k-obok.js)
   const bok = wejscieBok(e), cele = [...new Set(bok ? [bok, ...wejscieRazem(bok.id)] : wejscieRazem(e.id))].filter(x => x !== e);
   if (bok && m.co === 'puszczone') { // the hand came back to the game: it goes on with the same keys, as long as the game itself says he still holds one (a click into a third window looks the same from here)
@@ -30,8 +31,9 @@ function wejscieOd(e, d) {
   if (!bok) { if (m.co === 'keydown') e.wejscieT = Date.now(); const sam = (e.wejscieSam ||= new Map()); if (m.co === 'keydown') sam.set(m.code, m); else if (m.co === 'keyup') sam.delete(m.code); else setTimeout(() => { if (document.activeElement !== e.frame) sam.clear(); }, 300); }
   for (const x of cele) wejscieDo(x, m);
 }
-/* a window that belongs to a group is told to hand its keys over; a reloaded frame has forgotten it, so it hears it again */
-function wejscieMow() { for (const e of LIVE.values()) if (wejscieUmie(e)) { const n = wejscieRazem(e.id).length > 1 || !!wejscieBok(e) || !!bokOkna(e.id) || zywaZestawy(ZYWE.get(e.zywa)).length > 0; if (n !== !!e.wejscie || (n && e.wejscieL !== e.loads)) { e.wejscie = n; e.wejscieL = e.loads; liveTalk(e, { type: 'wejscie', nadaje: n }); } } }
+/* A window that belongs to a group is told to hand its keys over, and so is every game that stands on a work: 1 to 9 are his sets and Shift+R his ride from the first second,
+   before any panel was opened (Fable's hand, 24 Dec). A reloaded frame has forgotten it, so it hears it again */
+function wejscieMow() { for (const e of LIVE.values()) if (wejscieUmie(e)) { const n = !!e.zywa || jazdaUmie(e) || wejscieRazem(e.id).length > 1 || !!wejscieBok(e) || !!bokOkna(e.id); if (n !== !!e.wejscie || (n && e.wejscieL !== e.loads)) { e.wejscie = n; e.wejscieL = e.loads; liveTalk(e, { type: 'wejscie', nadaje: n }); } } }
 setInterval(() => { if (!document.hidden) wejscieMow(); }, 1200);
 const wejscieNazwa = id => { const n = winTitle(id), takie = allIds().filter(x => wejscieUmie(LIVE.get(x)) && winTitle(x) === n); return takie.length > 1 ? n + ' (' + (takie.indexOf(id) + 1) + ')' : n; };
 function wejscieMenu(id) {

@@ -247,11 +247,12 @@ test('OR5. notatki: okno widzi tylko te, które właściciel dał mu ręką, pis
 });
 
 test('OR7. Ctrl+Z z okna i z gry: przechodzi, gdy ręka w nim jest, a zmyślony po piątym w pięć sekund nie; gra nie jest oknem i ma ten sam licznik', () => {
-  const s = srodowisko(), fr = { name: 'A' }, k = (e, key, x = { ctrl: true }) => { const n = s.calls.klawisze.length; s.api.oknoKlawisz(e, { key, ...x }); return s.calls.klawisze.length - n; };
+  const s = srodowisko(), fr = { name: 'A', tagName: 'IFRAME' }, k = (e, key, x = { ctrl: true }) => { const n = s.calls.klawisze.length; s.api.oknoKlawisz(e, { key, ...x }); return s.calls.klawisze.length - n; };
   const okno = { id: 'w1', frame: fr, okno: {} }, gra = { id: 'w2', frame: { name: 'gra' }, obcy: true, nad: false }; s.LIVE.set('w1', okno); s.LIVE.set('w2', gra);
   assert.equal(k(okno, 'z'), 0, 'bez ręki nic'); assert.equal(k(gra, 'z'), 0);
   s.reka.isActive = true; s.document.activeElement = fr; assert.equal(k(okno, 'n', {}), 1); assert.equal(k(okno, 'z'), 1);
-  gra.nad = true; assert.deepEqual(Array.from({ length: 9 }, () => k(gra, 'z')), [1, 1, 1, 1, 1, 0, 0, 0, 0], 'gra: pięć przechodzi'); assert.equal(s.calls.jtoast.length, 1, 'i jeden komunikat, gdzie cofać dalej');
+  gra.nad = true; s.document.activeElement = { tagName: 'TEXTAREA' }; assert.equal(k(gra, 'z'), 0, 'mysz leży nad grą, a on pisze w notatce Jaskini: gra klawisza nie wymyśli'); s.document.activeElement = fr;
+  assert.deepEqual(Array.from({ length: 9 }, () => k(gra, 'z')), [1, 1, 1, 1, 1, 0, 0, 0, 0], 'gra: pięć przechodzi'); assert.equal(s.calls.jtoast.length, 1, 'i jeden komunikat, gdzie cofać dalej');
   assert.equal(k(okno, 'y'), 1, 'okno obok ma własny licznik');
 });
 

@@ -190,17 +190,21 @@ export class PokojPracy {
   // zapis, który nie wyszedł (wyczerpana dobowa pula bazy), nie zabija pokoju: praca zostaje w pamięci i u ludzi, a próba wraca coraz rzadziej
   sprobujZapisac() {
     if (this.zamkniety) return false;
-    try { this.zapisz(); this.nieWyszlo = 0; return true; } catch (e) {
+    this.probaT = this.teraz(); try { this.zapisz(); this.nieWyszlo = 0; return true; } catch (e) {
       this.skonczCzekanie?.();
       console.error('pokój: zapis nie wyszedł: ' + (e && e.message)); this.zdejmij(this.zegar);
       this.zegar = this.czekaj(() => { this.zegar = null; this.sprobujZapisac(); }, Math.min(300000, 10000 * 2 ** this.nieWyszlo++)); return false;
     }
   }
   koniec() { this.zamkniety = true; this.zdejmij(this.zegar); this.zegar = null; this.brudnyOd = 0; this.skonczCzekanie?.(); } // dom u siebie gasi światło
-  _brudny(reka) { // zegar trzyma obiekt na nogach do zapisu; potem pokój może zasnąć, a połączenia zostają
+  // Kiedy niezapisane idzie do bazy. Ruch ręki czeka chwilę w pamięci, bo zaraz przyjdzie następny. Ruch maszyny (zegar świata tyka, póki ktoś patrzy) idzie
+  // od razu, gdy poprzedni zapis jest dawny: dopóki czeka setTimeout, obiekt nie zasypia, a za każdą taką sekundę płaci wspólna pula całego konta. Wyspa
+  // zostawiona na dobę w karcie gospodarza zjadała jej 85% (pomiar Fable'a, 24 XII 2026). Gęsty strumień czeka jak dawniej, żeby nie pisać co chwilę
+  _brudny(reka) {
     if (this.zamkniety) return;
-    const t = this.teraz(); if (!this.brudnyOd) this.brudnyOd = t;
-    const za = reka ? Math.max(0, Math.min(CISZA, this.brudnyOd + NAJDLUZEJ - t)) : CISZA_MASZYNY; if (this.zegar && !reka) return;
+    const t = this.teraz(), dawno = t - (this.probaT || 0); if (!this.brudnyOd) this.brudnyOd = t; if (this.zegar && !reka) return;
+    if (!reka && dawno >= CISZA_MASZYNY - 3000) { this.sprobujZapisac(); return; }
+    const za = reka ? Math.max(0, Math.min(CISZA, this.brudnyOd + NAJDLUZEJ - t)) : CISZA_MASZYNY - dawno;
     this.zdejmij(this.zegar); this.zegar = this.czekaj(() => { this.zegar = null; this.sprobujZapisac(); }, za);
   }
 
@@ -219,8 +223,8 @@ export class PokojPracy {
     const reka = !ruch.samo && !polecenie; if (reka) { this.m.reka = ruch.w; this.m.kto = [...new Set([...this.m.kto, ruch.kto])].slice(-12); this.m.rekaT = this.teraz(); this.punktNie = 0; this._nastawPunkt(); }
     const czas = this.teraz(), kiedy = kluczeLatki(this.p.stan, ruch.latka || (this.byl ? roznica(this.byl, this.p.stan) : [])), ma = (this.m.kiedy ||= {}); this.byl = this.p.stan; // cofnięcie nie niesie łatki, więc co zmieniło, mówi różnica
     for (const q of kiedy) { delete ma[q]; ma[q] = czas; } const kl = Object.keys(ma); if (kl.length > 240) for (const q of kl.slice(0, 60)) delete ma[q];
-    this._brudny(reka); const o = { t: 'ruch', ...ruch, trwale: this.trwale, kiedy, czas }, t = JSON.stringify(o), moj = JSON.stringify({ ...o, moj: n }); // tylko autor dowiaduje się, że to jego ruch
-    this._doWszystkich((ws, s) => (s.k === k ? moj : t));
+    const o = { t: 'ruch', ...ruch, trwale: this.trwale, kiedy, czas }, t = JSON.stringify(o), moj = JSON.stringify({ ...o, moj: n }); // tylko autor dowiaduje się, że to jego ruch
+    this._doWszystkich((ws, s) => (s.k === k ? moj : t)); this._brudny(reka); // najpierw ruch, potem zapis: potwierdzenie nie może wyprzedzić tego, co potwierdza
   }
   // wspólne dla gniazda i dla agenta bez okna. Oddaje to, co oddał pokój, i mówi, dlaczego nie
   _przyjmij(r, kto, { wlasciciel = false } = {}) {

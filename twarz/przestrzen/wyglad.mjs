@@ -481,7 +481,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       const dol = stempel ? 18 : 0;
       const stopkaMin = Math.max(a('granie') * (k.zagraj ? 1 : 0), k.nr.textContent ? a('kolejnosc') : 0, stempel ? 1 : 0) * WYS.stopka;
       const poleWys = Math.min(Math.max(0, (sh - 2 * padT - dol - podSyg) * 0.62), 2 * sImie.rozmiar.do * 1.18 + 2);
-      const szerPion = sw - padL - padX - 2, wysPion = sh - 2 * padT - sygPion - stopkaMin;
+      const szerPion = sw - padL - padX - 2, wysPion = sh - 2 * padT - sygPion - stopkaMin - 3;
       let u0 = aI > 0.001 && (pole > 10 || szerPion > 10) && poleWys > 10 ? imieDla(r, pole, poleWys, { w: sw, h: sh }, sImie, szerPion, wysPion, utnij) : null;
       // imię jest pierwsze: gdy nie mieści się w 62% wysokości, bierze całą wysokość nad stopką (reszta części ustąpi)
       if (!u0 && aI > 0.001 && pole > 10) { const pw2 = sh - 2 * padT - dol - podSyg; if (pw2 > poleWys + 2) u0 = imieDla(r, pole, pw2, { w: sw, h: sh }, sImie, szerPion, wysPion, utnij); }
@@ -500,7 +500,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       if (!u) { bezStopki = false; podSyg = 0; }
     }
     const stopkaMin = Math.max(a('granie') * (k.zagraj ? 1 : 0), k.nr.textContent ? a('kolejnosc') : 0, stempel ? 1 : 0) * WYS.stopka;
-    const wysPion = sh - 2 * padT - sygPion - stopkaMin;
+    const wysPion = sh - 2 * padT - sygPion - stopkaMin - 3;
     const zsZ = stempel ? 16 : zs; // stempel ma stałe 16 px
     k.znak.classList.toggle('stempel', stempel);
     if (stempel) { k.znak.style.left = padL.toFixed(1) + 'px'; k.znak.style.bottom = (padT + 1).toFixed(1) + 'px'; }
