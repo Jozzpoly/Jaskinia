@@ -819,7 +819,7 @@ function sleepW(id, side, pos, naCalym) {
     L.closed = (L.closed || []).filter(c => c.id !== back.id); L.closed.push(back);
     trimClosed(L);
   });
-  if (ok) { freshAsleep(back.key); sennyToast = jtoast(t('Uśpione przy krawędzi: {0}. Guzik na krawędzi je przywróci.', name), { label: t('Cofnij'), act: () => undo() }); }
+  if (ok && !(naPasku(back) && startPasStoi())) { freshAsleep(back.key); sennyToast = jtoast(t('Uśpione przy krawędzi: {0}. Guzik na krawędzi je przywróci.', name), { label: t('Cofnij'), act: () => undo() }); }
   return ok;
 }
 /* A part of the layout squeezed to nothing by a border (several windows side by side) sleeps as one: one button, and it
@@ -851,7 +851,7 @@ function sleepPart(ids, side, pos) {
     L.closed = (L.closed || []).filter(c => !ids.includes(c.id)).concat(entries);
     trimClosed(L);
   });
-  if (ok && entries.length) { freshAsleep(entries[0].key); sennyToast = jtoast(t('Uśpione przy krawędzi: „{0}”. Guzik na krawędzi je przywróci.', names), { label: t('Cofnij'), act: () => undo() }); }
+  if (ok && entries.length && !(naPasku(entries[0]) && startPasStoi())) { freshAsleep(entries[0].key); sennyToast = jtoast(t('Uśpione przy krawędzi: „{0}”. Guzik na krawędzi je przywróci.', names), { label: t('Cofnij'), act: () => undo() }); }
   return ok;
 }
 /* the button a window just went to sleep into answers once, so the eye finds where it went */
@@ -949,14 +949,11 @@ function forgetClosed(key) {
 }
 function drawClosed(W, Hh) {
   // a part asleep as one has one button (its first window's entry speaks for all)
-  const naPasie = startPasStoi() || startWstaje(), list = phone || L.max ? [] : (L.closed || []).filter((c, i, all) => (!c.grp || all.findIndex(x => x.grp === c.grp) === i) && !(c.pas && naPasie)); // Start's own bar holds that button
+  const naPasie = startPasStoi() || startWstaje(), list = phone || L.max ? [] : (L.closed || []).filter((c, i, all) => (!c.grp || all.findIndex(x => x.grp === c.grp) === i) && !(naPasku(c) && naPasie)); // Start's own bar holds that button
   const LEN = 40, GAP = 4, used = { left: [], right: [], top: [], bottom: [] };
-  // what already lives on the lower edge keeps its place: the zoom of the Przestrzeń stood under the button of a sleeping „Puls” (his recording, 24 Dec, 0:36)
-  const sr = list.some(c => c.side === 'bottom') ? stage.getBoundingClientRect() : null, zajete = !sr ? [] : [...stage.querySelectorAll('.prz-zoom, .prz-okna')].map(e => e.getBoundingClientRect()).filter(r => r.width && sr.bottom - r.bottom < 30).map(r => [r.left - sr.left - GAP, r.right - sr.left + GAP]);
   fill(closedBox, list.map(c => {
     const vert = c.side === 'left' || c.side === 'right', span = vert ? Hh : W;
     let a = clamp(c.pos * span - LEN / 2, 4, Math.max(4, span - LEN - 4));
-    if (c.side === 'bottom') for (const [l, p] of zajete) if (a < p && a + LEN > l) a = p + LEN + 4 <= span ? p : Math.max(4, l - LEN);
     // two on the same spot of one edge stand next to each other
     for (let n = 0; n < 40 && used[c.side].some(b => Math.abs(b - a) < LEN + GAP); n++) a = Math.min(a + LEN + GAP, span - LEN - 4) === a ? a - LEN - GAP : a + LEN + GAP;
     used[c.side].push(a);
@@ -1779,7 +1776,7 @@ function headDown(e, id) {
     const side = Object.keys(over).reduce((a, b) => (over[b] > over[a] ? b : a));
     if (!(over[side] > 0)) return null;
     const vert = side === 'left' || side === 'right', c = vert ? r.y + r.h / 2 : r.x + r.w / 2;
-    return { side, pos: clamp(c / (vert ? hh : w), 0, 1) };
+    return { side, pos: clamp(c / (vert ? hh : w), 0, 1), pas: side === 'bottom' && L.wins[id].type !== 'wybor' && startPasStoi(id) };
   };
   /* The same question for a float: { miejsce } at an edge, { side, pos, pas } when it goes to sleep (pas: onto the strip under Start), null in the middle. The hand at an edge is
      asked about that edge alone: with the bar in hand a window is always almost whole below the bottom one, and the lower corners would never be reached */
@@ -1798,7 +1795,7 @@ function headDown(e, id) {
     if (!bok && przy('bottom') && poziom && pion) return { miejsce: poziom + pion };
     if (bok && !wyszlo(bok)) return pion ? { miejsce: (bok === 'left' ? 'l' : 'p') + pion } : polowa(bok);
     const side = bok || (przy('bottom') ? 'bottom' : Object.keys(poza).filter(wyszlo).sort((a, b) => poza[b] - poza[a])[0]); if (!side) return null;
-    if (side === 'bottom') return { side, pos: clamp((r.x + r.w / 2) / w, 0, 1), pas: L.wins[id].type !== 'wybor' && startPasStoi() };
+    if (side === 'bottom') return { side, pos: clamp((r.x + r.w / 2) / w, 0, 1), pas: L.wins[id].type !== 'wybor' && startPasStoi(id) };
     return shift ? polowa(side) : { side, pos: clamp((r.y + r.h / 2) / hh, 0, 1) }; // with Shift nothing sleeps here either: a window taken by the far end of its bar can stand on that half too
   };
   /* while it is set to sleep the window already slides out, all but a strip of it, so the hand sees it going before it

@@ -82,8 +82,11 @@ function startWez(api) { // Start stands: what waited for it lies down in a row 
    A button is a window: a click brings it to the front, a click on the one in front puts it away, the next one gives it back as it was. The last button shows the desk and
    gives the windows back (D). They sleep the way a window carried past the edge sleeps (50-shell.js), so a game goes on where it stood; `pas` says that this bar holds the button. */
 const startNadStartem = () => { const kol = Object.keys(L.wins); return L.floats.filter(f => !f.przy && L.wins[f.id] && L.wins[f.id].type !== 'przestrzen').map(f => f.id).sort((a, b) => kol.indexOf(a) - kol.indexOf(b)); };
-const startSpiace = () => (L.closed || []).filter(c => c.pas && !c.grp);
-const startPasStoi = () => !phone && !L.max && [...PRZ.values()].some(p => p.pasOkien && p.pasOkien.offsetWidth > 0);
+/* What sleeps at the lower edge has its button here too, a tile of the layout like a window over the desk: as a button of that edge it lay on the legend, on the names or on the zoom
+   (his recording, 24 Dec, 0:36: „Puls” over the zoom) */
+const naPasku = c => !!c.pas || c.side === 'bottom';
+const startSpiace = () => (L.closed || []).filter((c, i, l) => naPasku(c) && (!c.grp || l.findIndex(x => x.grp === c.grp) === i));
+const startPasStoi = (bez = null) => !phone && !L.max && [...PRZ].some(([id, p]) => id !== bez && startDol(p)); // bez: Start itself in the hand takes its strip along
 /* The strip itself (with the zoom, the legend and those buttons). Where it stands at the bottom of the stage, a window on a half ends above it, as above the taskbar of a system */
 const startDol = p => { const d = p.pasOkien && p.pasOkien.parentElement; return d && d.offsetHeight ? d : null; };
 let startPasByl = '';
@@ -92,7 +95,7 @@ function startPodloga(Hh) { // asked by apply() alone, so it also remembers what
   startPasByl = startPasJest(); for (const [id, p] of PRZ) { const r = rects.wins[id], d = r && r.y + r.h > Hh - 2 && startDol(p); if (d) return d.offsetHeight + 1; } return 0;
 }
 function startPasPx() { // the strip in px of the stage, for the picture of a window going down onto it
-  const d = [...PRZ.values()].map(p => p.pasOkien && p.pasOkien.offsetWidth ? startDol(p) : null).find(Boolean), s = stageRect(), r = d && d.getBoundingClientRect(); return r ? { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height } : { x: 0, y: s.height - 24, w: s.width, h: 24 };
+  const d = [...PRZ.values()].map(startDol).find(Boolean), s = stageRect(), r = d && d.getBoundingClientRect(); return r ? { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height } : { x: 0, y: s.height - 24, w: s.width, h: 24 };
 }
 /* Start comes up a second or more after the windows, and its strip with it. Until 24 Dec the buttons of the windows put away on it were drawn on the lower edge meanwhile, and nobody took them off
    when the strip came: they lay over the names on it until some window moved („duchy”, a blind hand). So they wait for the strip, eight seconds at the most (a Start that did not load
