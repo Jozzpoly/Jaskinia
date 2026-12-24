@@ -81,7 +81,7 @@ test('GM5. dwie linie zmieniają dwa moduły w tej samej chwili: wchodzą obie z
   const d = await dom(); await d.gotowa(); const przed = d.s.rzecz(d.id).numer;
   const [a, b] = await Promise.all([d.zmien({ nazwa: 'jazda.js', tresc: JAZDA + '// a\n', powod: 'gaz' }, 'agent-a'), d.zmien({ nazwa: 'kola.js', zamien: [{ stare: 'x * 2', nowe: 'x * 7' }], powod: 'więcej siły' }, 'agent-b')]);
   assert.equal(a.stan, 200, a.tekst); assert.equal(b.stan, 200, b.tekst);
-  const o = await d.czytaj(), m = Object.fromEntries(o.moduly.map((x) => [x.nazwa, x])); assert.equal(m['jazda.js'].kto, 'agent-a'); assert.equal(m['kola.js'].kto, 'agent-b'); assert.equal(m['kola.js'].opis, 'Koła: ile siły oddaje opona'); assert.equal(m['kola.js'].zywy, true); assert.equal(m['jazda.js'].zywy, false);
+  const o = await d.czytaj(), m = Object.fromEntries(o.moduly.map((x) => [x.nazwa, x])); assert.equal(m['jazda.js'].kto, 'agent-a'); assert.equal(m['kola.js'].kto, 'agent-b'); assert.equal(m['kola.js'].opis, 'Koła: ile siły oddaje opona'); assert.equal(m['kola.js'].zywy, true); assert.equal(m['jazda.js'].zywy, false); assert.deepEqual([m['jazda.js'].powod, m['kola.js'].powod], ['gaz', 'więcej siły'], 'i po co');
   assert.match((await d.czytaj('kola.js')).tekst, /x \* 7/); assert.match((await d.czytaj('jazda.js')).tekst, /\/\/ a/); assert.equal(d.s.rzecz(d.id).numer, przed + 2, 'każda zmiana to jedna wersja gry');
   const tekstem = (await d.zad('/rzecz/' + d.id + '?tekst=1')).tekst; assert.match(tekstem, /MODUŁY \(2;/); assert.match(tekstem, /kola\.js \[wchodzi w biegu\]: Koła: ile siły oddaje opona \(\d+ znaków, agent-b/);
 });

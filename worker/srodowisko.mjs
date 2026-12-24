@@ -2866,7 +2866,13 @@ export class Srodowisko {
     return sa ? Object.fromEntries(Object.entries(sa).map(([n, z]) => [n, { zapis: z, tekst: this.tekstKodu(z) }]).filter(([, x]) => x.tekst !== null)) : null;
   }
   polozylOp(kto, op) { const a = this.q(`SELECT nr, glowa FROM akty WHERE kto = ? AND op = ?`, kto, op + '.p')[0]; return a ? { rzecz: String(a.glowa).slice(6), wersja: a.nr } : null; }
-  ktoNapisal(zapis) { const a = this.q(`SELECT kto, kiedy FROM akty WHERE zapis = ? AND co = 'zapisz' ORDER BY nr LIMIT 1`, zapis)[0]; return a ? { kto: a.kto, kiedy: new Date(a.kiedy).toISOString() } : null; }
+  // `gra`: id gry, o którą pytają. Powód mówi się tylko z jej własnej historii: ten sam tekst mógł najpierw powstać w grze, której pytający nie widzi.
+  ktoNapisal(zapis, gra = null) {
+    const a = this.q(`SELECT kto, kiedy, op FROM akty WHERE zapis = ? AND co = 'zapisz' ORDER BY nr LIMIT 1`, zapis)[0]; if (!a) return null;
+    const op = gra && /^(.+)-\d+-\d+\.kod$/.exec(a.op), r = op && this.q(`SELECT a.glowa, z.tresc FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.kto = ? AND a.op = ?`, a.kto, op[1] + '.p')[0];
+    let powod = ''; if (r && r.glowa === 'rzecz:' + gra) try { powod = String(JSON.parse(r.tresc).cechy.zmiana || '').replace(/^[^:]*\.(?:js|html): /, ''); } catch { /* bez powodu */ }
+    return { kto: a.kto, kiedy: new Date(a.kiedy).toISOString(), ...(powod ? { powod } : {}) };
+  }
   poprzedniModul(id, nazwa, teraz, kto) {
     const zle = this._niewidoczneDla(kto) || [];
     for (const a of this.q(`SELECT z.tresc FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.glowa = ? AND a.co = 'przesun' ORDER BY a.nr DESC LIMIT 60`, 'rzecz:' + id)) {

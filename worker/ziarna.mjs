@@ -356,6 +356,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         polka: { typ: 'wybor', wartosci: ['tworzenie', 'swiat', 'podglad', 'czesc'], opis: 'na której półce Warsztatu stoi (zakładka „Tworzenie”): tworzenie (człowiek coś w tym robi), swiat (żyje, można się bawić), podglad (pokazuje coś z domu), czesc (część innego narzędzia, próbka); dwie ostatnie stoją zwinięte na dole' },
         kod: { typ: 'zapis', rodzaj: 'kod/1', opis: 'zapis rodzaju kod/1 z jednym plikiem HTML; powstaje przez POST /api/srodowisko/kod' },
         adres: { typ: 'adres', opis: 'adres strony, która żyje poza Jaskinią (np. gra)' },
+        zmiana: { typ: 'tekst', opis: 'co zmieniło się w tej wersji gry i po co, jednym zdaniem; kładzie je modul-zmien z pola powod' },
         umowa: { typ: 'tekst', opis: 'pokolenie umowy okna, którym gość mówi: okno/2 (czyta rzeczy) albo okno/3 (czyta i pisze: ruch z okna pod własnym imieniem gościa)' },
         czasowniki: { typ: 'dowolne', opis: 'lista {nazwa, opis, wejscie, wynik}: co ten gość umie zrobić na prośbę' },
         format: { typ: 'tekst', opis: 'jaki kształt mają prace, które robi to narzędzie, np. "mapa-klockow/2": po tym inne okna wiedzą, że umieją je otworzyć' },

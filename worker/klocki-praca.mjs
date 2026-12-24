@@ -152,6 +152,13 @@ export function klientPracy(S) {
     P._obok = function (d) { P.obok = d.obok || null; obokN.slice().forEach(function (f) { try { f(P.obok); } catch (x) { blad(x); } }); };
     P.wObok = function (s) { var z = P.obok ? S.znajdz(P.obok.stan, S.adres(P.stan, s)) : null; return z ? z.wartosc : undefined; };
     P.losuj = function (d) { return pyt('losuj', d); }; P.warianty = function (d) { return pyt('warianty', d); }; P.zestaw = function (nr, odloz) { return pyt('zestaw', { nr: nr, odloz: !!odloz }); };
+    // nowa liczba w środku jazdy: ktoś dopisał ją do modułu z nastawami, a scena i suwaki mają ją od razu, bez wczytywania gry. Co już stoi, zostaje, jakie jest
+    P.dopisz = function (d) {
+      var x = d || {}, obce = Object.keys(x).filter(function (k) { return k !== 'poczatek' && k !== 'opis'; }); if (o.scena || o.ktora === 'pod-reka') return Promise.reject(new Error('p.dopisz: to okno tylko patrzy na cudzą pracę'));
+      if (obce.length) blad('p.dopisz: nie znam pól: ' + obce.join(', ') + '; znam: poczatek, opis');
+      try { JSON.stringify(x.poczatek === undefined ? null : x.poczatek, sprawdz); } catch (e) { blad('p.dopisz, poczatek: ' + e.message); return Promise.reject(e); }
+      o.opis = Object.assign({}, o.opis, x.opis); return pyt('dopisz', { poczatek: zwykla(x.poczatek || {}), opis: zwykla(o.opis) }).then(function (r) { P.opis = r.opis || P.opis; return P; });
+    };
     P.adres = function (s) { return S.adres(P.stan, s); };
     P.znajdz = function (a) { return S.znajdz(P.stan, a); };
     P.polacz = function (od, adres) { return pyt('polacz', { od: od, adres: adres }); };
