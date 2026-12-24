@@ -282,6 +282,7 @@ test('PK28. agent dokłada do dużej mapy setki nowych kolumn jednym żądaniem:
   const brak = gdzieJest(stan, ['kolumny', '900,900']); assert.equal(brak.brak, '900,900'); assert.deepEqual(brak.sa.slice(0, 3), ['0,0', '1,0', '2,0']); assert.equal(brak.sa.length, 24);
   assert.match(zeZmian(stan, [{ czesc: 'kolumny/900,900', usun: true }]).blad, /nie ma czego usunąć: „kolumny\/900,900”; jest: 0,0, 1,0, 2,0/);
   assert.match(zeZmian(stan, [{ czesc: 'niema/5,5', na: 'pt' }]).blad, /brakuje „niema”; w tym miejscu jest: kolumny/);
+});
 
 // Obiekt, na który czeka setTimeout, nie zasypia, a za każdą sekundę na nogach płaci pula całego konta (24 XII 2026: wyspa zostawiona w karcie zjadała 85% doby)
 test('PK29. sam zegar świata nie trzyma pokoju na nogach: tyknięcie po ciszy zapisuje się od razu i nic nie czeka; gęsty strumień i ręka czekają jak dawniej', async () => {
