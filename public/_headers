@@ -27,6 +27,9 @@
 /jaskinia/mieszkancy.mjs
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
+/jaskinia/wyspa.mjs
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
 /jaskinia/sterowanie.mjs
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff

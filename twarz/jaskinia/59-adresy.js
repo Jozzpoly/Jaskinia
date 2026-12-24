@@ -172,7 +172,7 @@ function renderAgents(box, c) {
   const used = notesReferenced();
   const wrap = h('div', { class: 'wrap sec agents-jk' });
   const sec = (title, ...kids) => h('section', { class: 'agent-text' }, h('h2', { text: title }), ...kids);
-  const winList = allIds().map(id => { const w = L.wins[id]; return `${winTitle(id)}${w.pin ? ' (' + t('przypięte: {0}', R[w.pin]?.short || w.pin) + ')' : ''}`; });
+  const winList = allIds().map(id => { const w = L.wins[id]; return `${nazwaGlowy(id)}${w.pin ? ' (' + t('przypięte: {0}', R[w.pin]?.short || w.pin) + ')' : ''}`; });
   wrap.append(
     sec(t('Dla agentów'),
       h('p', { text: t('Ta sama Jaskinia jako zwykły tekst: dla GPT czytającego przez Operę, dla Codexa i dla Claude. Zasady pracy są w pliku AGENTS.md repozytorium Jaskini, a wejście dla agentów pod /llms.txt. Ta strona tylko czyta; decyzje podejmuje Jozz.') }),

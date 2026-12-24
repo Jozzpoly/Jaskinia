@@ -1,0 +1,46 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><title>Kula na wyspie</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#dbe6e6;font:14px system-ui}canvas{display:block}#pod{position:fixed;left:12px;bottom:12px;padding:6px 10px;border-radius:8px;background:#0008;color:#fff}#mapa{position:fixed;right:12px;top:12px}</style>
+<div id="pod">WSAD albo strzałki toczą kulę, spacja skacze, R wraca na start</div><button id="mapa">Mapa</button>
+<script type="module">
+// Najmniejsza gra na wspólnej wyspie: cała ziemia, woda, drzewa, niebo i fizyka gruntu to dwa wiersze z „wyspa”
+import * as THREE from 'three';
+import Box3D from 'box3d';
+import { wyspa } from 'jaskinia/wyspa';
+
+const p = await jk.praca({ nazwa: 'Kula na wyspie', format: 'kula-na-wyspie/1', poczatek: { swiat: { mapa: '' }, kula: { promien: 1, sila: 22, skok: 8, barwa: '#ff7a45' } }, opis: {
+  'kula.promien': { nazwa: 'Promień', od: 0.3, do: 4, krok: 0.1 }, 'kula.sila': { nazwa: 'Siła', od: 1, do: 200, krok: 1 }, 'kula.skok': { nazwa: 'Skok', od: 0, do: 60, krok: 0.5 }, 'kula.barwa': { nazwa: 'Barwa', rodzaj: 'kolor' } } });
+const obraz = new THREE.WebGLRenderer({ antialias: true }), scena = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(58, 1, 0.1, 2000); document.body.prepend(obraz.domElement);
+const b = await Box3D(), dw = b.b3DefaultWorldDef(); dw.gravity = { x: 0, y: -14, z: 0 }; const swiat = b.b3CreateWorld(dw);
+
+const W = wyspa({ scena, obraz, b, swiat });
+await W.zPracy(p);
+
+const wyglad = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.6 })); wyglad.castShadow = true; scena.add(wyglad);
+let kula = null, znak = '';
+function postaw(gdzie) { // kula od nowa: na starcie albo tam, gdzie była
+  if (kula) b.b3DestroyBody(kula); const k = p.stan.kula, d = b.b3DefaultBodyDef(), s = b.b3DefaultShapeDef(); d.type = b.b3BodyType.b3_dynamicBody; d.angularDamping = 0.6; d.position = gdzie || { x: W.start.x, y: W.teren(W.start.x, W.start.z) + k.promien + 0.5, z: W.start.z };
+  s.density = 1; s.baseMaterial = { ...s.baseMaterial, friction: 1, restitution: 0.25 }; kula = b.b3CreateBody(swiat, d); b.b3CreateSphereShape(kula, s, { center: { x: 0, y: 0, z: 0 }, radius: k.promien }); wyglad.scale.setScalar(k.promien); wyglad.material.color.set(k.barwa);
+}
+const zPracy = () => { const z = JSON.stringify(p.stan.kula); if (z !== znak) { postaw(kula ? b.b3Body_GetPosition(kula) : null); znak = z; } };
+zPracy(); p.na(zPracy); W.naZmiane((inna) => { const q = b.b3Body_GetPosition(kula), y = W.teren(q.x, q.z) + p.stan.kula.promien; if (inna) postaw(); else if (q.y < y) postaw({ x: q.x, y, z: q.z }); }); // suwak zmienia kulę w locie; inna mapa to nowy start, a klocek postawiony pod kulą ją podnosi
+
+const wcisniete = new Set(), rzut = (a, c) => (wcisniete.has(a) ? 1 : 0) - (wcisniete.has(c) ? 1 : 0);
+addEventListener('keydown', (e) => { wcisniete.add(e.code); if (e.code === 'KeyR') postaw(); if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); }); addEventListener('keyup', (e) => wcisniete.delete(e.code)); addEventListener('blur', () => wcisniete.clear());
+document.getElementById('mapa').onclick = (e) => W.wybierz(e.clientX, e.clientY);
+
+let przed = performance.now(), reszta = 0, kat = W.start.kat;
+obraz.setAnimationLoop((t) => {
+  const dt = Math.min(0.05, (t - przed) / 1000), k = p.stan.kula; przed = t; if (kamera.userData.w !== innerWidth || kamera.userData.h !== innerHeight) { Object.assign(kamera.userData, { w: innerWidth, h: innerHeight }); obraz.setPixelRatio(Math.min(2, devicePixelRatio)); obraz.setSize(innerWidth, innerHeight); kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); }
+  const naprzod = rzut('KeyW', 'KeyS') || rzut('ArrowUp', 'ArrowDown'), bok = rzut('KeyD', 'KeyA') || rzut('ArrowRight', 'ArrowLeft'); kat -= bok * dt * 1.8;
+  for (reszta += dt; reszta >= 1 / 60; reszta -= 1 / 60) {
+    const q = b.b3Body_GetPosition(kula), v = b.b3Body_GetLinearVelocity(kula), m = b.b3Body_GetMass(kula), nurt = W.WODA - (q.y - k.promien); // tyle kuli jest pod wodą
+    b.b3Body_ApplyForceToCenter(kula, { x: -Math.sin(kat) * naprzod * k.sila * m, y: nurt > 0 ? m * Math.min(2, nurt / k.promien) * 14 - v.y * m * 2 : 0, z: -Math.cos(kat) * naprzod * k.sila * m }, naprzod !== 0 || nurt > 0);
+    if (wcisniete.has('Space') && (nurt > 0 || q.y - k.promien - W.teren(q.x, q.z) < 0.25) && v.y < 1) b.b3Body_SetLinearVelocity(kula, { x: v.x, y: k.skok, z: v.z });
+    b.b3World_Step(swiat, 1 / 60, 4);
+  }
+  const q = b.b3Body_GetPosition(kula), o = b.b3Body_GetRotation(kula); wyglad.position.copy(q); wyglad.quaternion.set(o.v.x, o.v.y, o.v.z, o.s);
+  const oko = new THREE.Vector3(q.x + Math.sin(kat) * 11, 0, q.z + Math.cos(kat) * 11); oko.y = Math.max(q.y + 5, W.teren(oko.x, oko.z) + 1.5); kamera.position.lerp(oko, kamera.userData.byla ? 1 - Math.exp(-dt * 6) : 1); kamera.userData.byla = true; kamera.lookAt(q.x, q.y + 1, q.z);
+  W.klatka(dt, { kamera, cel: wyglad.position }); obraz.render(scena, kamera);
+});
+globalThis.PROBA = { W, b, kula: () => b.b3Body_GetPosition(kula) };
+</script></html>

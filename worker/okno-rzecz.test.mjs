@@ -89,8 +89,9 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
   };
   const cofaReka = new Function('jtoast', 't', kodCofania + '\nreturn zywaCofaReka;')((...a) => env.jtoast(...a), (...a) => env.t(...a));
   const teraz = { t: 1e6 }, wolnoOtworzyc = new Function('rekaWOknie', 'Date', kodZ('zywaWolnoOtworzyc') + '\nreturn zywaWolnoOtworzyc;')((e) => env.rekaWOknie(e), { now: () => teraz.t });
+  Object.assign(env, { nazwaSceny: (e) => e.scena || null, liveName: () => 'Auto z części 1' });
   const keys = Object.keys(env);
-  const api = new Function(...keys, src52d + '\nreturn { oknoTyp, oknoWiadomosc, oknoZaznaczony, oknoPunkt, oknoPorzuc, oknoWejdz, oknoMenu, oknoKlawisz };')(...keys.map((k) => env[k]));
+  const api = new Function(...keys, src52d + '\nreturn { oknoTyp, oknoWiadomosc, oknoZaznaczony, oknoPunkt, oknoPorzuc, oknoWejdz, oknoMenu, oknoKlawisz, graPyta };')(...keys.map((k) => env[k]));
   api.oknoTyp('aaaaaaaaaaaaaaaaaaaaaaaaaa', { nazwa: 'Okno A', opis: '', grupa: 'misc', zaznaczony: false, znak: '' });
   return { api, listeners, LIVE, R, store, L, calls, document, reka, historia, teraz };
 }
@@ -266,6 +267,19 @@ test('OR8. narzędzie otwiera obok siebie pracę z domu: tylko zaraz po kliknię
   s.teraz.t += 20000; assert.equal((await pytaj({ rzecz: 'b'.repeat(25) + 'w' })).ok, false, 'rozmowy narzędzie przed nim nie postawi'); assert.equal(s.calls.rzeczy.length, 1);
   const wybor = (reka) => { s.reka.isActive = reka; Object.assign(e, { rekaT: 0, rekaGdzieIndziej: true }); s.api.oknoWiadomosc(e, { id: 'm', type: 'menu', pozycje: [{ id: 'obok', label: 'Buduj obok' }] }); s.calls.openMenu.at(-1)[0].act(); return [Date.now() - e.rekaT < 1000, e.rekaGdzieIndziej]; };
   assert.deepEqual([wybor(true), wybor(false)], [[true, false], [false, true]], 'wybór w menu otwartym jego kliknięciem to jego ręka; menu, które narzędzie otworzyło samo, ręki mu nie daje');
+});
+
+test('OR9. gra dostaje od powłoki to samo co narzędzie: menu, pytanie i komunikat; menu i pytanie tylko od jego ręki, komunikaty z umiarem, reszta idzie dalej swoją drogą', async () => {
+  const s = srodowisko(), fr = { name: 'gra', isConnected: true, dataset: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 300 }) }, gra = { id: 'w1', frame: fr, scena: 'JV na wyspie', rekaT: 0 }; s.LIVE.set('w1', gra); s.document.activeElement = fr;
+  const pytaj = async (d) => { s.calls.talks.length = 0; const wzieta = s.api.graPyta(gra, { id: 'q', ...d }); await new Promise((ok) => setTimeout(ok, 2)); return [wzieta, (s.calls.talks.at(-1) || {}).m]; }, menu = { type: 'menu', x: 1, y: 1, pozycje: [{ id: 'piach', label: 'Piach próbny' }] };
+  let [wzieta, m] = await pytaj(menu); assert.equal(wzieta, true); assert.equal(m.ok, false, 'sama z siebie menu nie otworzy'); assert.match(m.error, /kliknięcie/); assert.equal(s.calls.openMenu.length, 0);
+  gra.rekaT = Date.now() - 6000; await pytaj(menu); assert.equal(s.calls.openMenu.length, 1, 'kliknął sześć sekund temu, a gra najpierw czytała listę map z domu'); s.calls.openMenu[0][0].act(); assert.ok(Date.now() - gra.rekaT < 1000, 'wybór w menu to jego ręka');
+  gra.rekaGdzieIndziej = true; [, m] = await pytaj({ type: 'ask', tekst: 'Na pewno?' }); assert.equal(m.ok, false, 'ręka jest już w innym oknie'); gra.rekaGdzieIndziej = false; await pytaj({ type: 'ask', tekst: 'Na pewno?' }); assert.equal(s.calls.askPop.length, 1); assert.match(s.calls.askPop[0].title, /JV na wyspie/);
+  gra.rekaT = 0; await pytaj({ type: 'toast', tekst: 'Odpadło koło' }); assert.deepEqual(s.calls.jtoast, ['JV na wyspie: Odpadło koło'], 'komunikat nie potrzebuje kliknięcia: koło odpada samo'); [, m] = await pytaj({ type: 'toast', tekst: 'i jeszcze' }); assert.equal(m.ok, false, 'ale nie dwa naraz'); assert.equal(s.calls.jtoast.length, 1);
+  gra.mowilo = Array.from({ length: 12 }, (_, i) => Date.now() - 50000 + i * 2000); [, m] = await pytaj({ type: 'toast', tekst: 'trzynasty w minucie' }); assert.equal(m.ok, false);
+  for (const type of ['read', 'remember', 'move', 'cofnij', 'notatka', 'select', 'narzedzia', 'hello', 'klawisz']) assert.equal((await pytaj({ type }))[0], false, type + ' gra dalej zadaje gospodarzowi okna albo wcale');
+  const obca = { id: 'w1', frame: fr, obcyAdres: true, obcy: true, nad: false }; assert.equal(s.api.graPyta(obca, { id: 'q', ...menu }), true); assert.equal(s.calls.openMenu.length, 1, 'gra pod własnym adresem: bez myszy nad nią nic'); obca.nad = true; s.api.graPyta(obca, { id: 'q', ...menu }); assert.equal(s.calls.openMenu.length, 2);
+  assert.equal(s.api.graPyta({ id: 'nie-ma', frame: fr }, menu), false, 'okno, którego już nie ma');
 });
 
 test('OR6. zgoda na notatkę w zapisie: zabrana w jednej karcie zostaje zabrana po scaleniu z drugą, dana nie ginie, a notatka narzędzia nie idzie do kosza', () => {

@@ -40,7 +40,7 @@ process.on('unhandledRejection', e => { ok('BŁĄD PRÓBY', false, String(e && e
     await naKarte(p);
     const a = zagrajWKarcie(p);
     const href = await a.getAttribute('href', { timeout: 4000 }).catch(() => null);
-    const tab = await p.evaluate(h => { const r = Object.values(window.__BIB.R).find(x => x && x.pages && h && h.startsWith(x.pages)); return r ? { name: r.name, tab: !!r.tab } : null; }, href);
+    const tab = await p.evaluate(h => { const r = Object.values(window.__BIB.R).find(x => x && x.pages && h && h.startsWith(x.pages)); return r ? { name: r.name, short: r.short, tab: !!r.tab } : null; }, href);
     ok('telefon: na Karcie zaznaczonej gry jest „Zagraj” gry, która umie okno', !!href && tab && !tab.tab, JSON.stringify(tab));
     if (href) {
       await tapnij(p, a); await p.waitForTimeout(1500);
@@ -50,7 +50,7 @@ process.on('unhandledRejection', e => { ok('BŁĄD PRÓBY', false, String(e && e
       const zeton = await p.evaluate(() => [...document.querySelectorAll('section.win .wgk, section.win .wgk-pod')].some(e => e.getBoundingClientRect().width > 0));
       ok('telefon: bez żetonu „Klawisze ma gra” (telefon nie ma klawiatury, żeton zabierał nazwę okna)', !zeton);
       const pasek = await p.evaluate(() => (document.querySelector('.dk-i.on') || {}).textContent || '');
-      ok('telefon: dolny pasek pokazuje okno z grą jako bieżące', /^Gra$/.test(pasek.trim()), pasek);
+      ok('telefon: dolny pasek pokazuje okno z grą jako bieżące, pod nazwą tej gry', !!tab && pasek.trim() === tab.short, pasek);
       // cały ekran z menu okna (ślepa ręka L, 17 XII: gra miała 72% wysokości i drogę tylko do nowej karty)
       const naCaly = async () => {
         try {
