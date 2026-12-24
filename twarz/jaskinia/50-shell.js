@@ -74,6 +74,7 @@ function buildChrome() {
   root = h('div', { class: 'jk' });
   const brand = h('button', { class: 'jk-brand', type: 'button', 'aria-haspopup': 'menu', title: t('Menu Jaskini: ustawienia, zapisane układy, kopie, kosz'), onclick: e => mainMenu(e.currentTarget) },
     h('span', { class: 'mark', 'aria-hidden': 'true' }), h('b', { text: 'Jaskinia' }), h('small', { class: 'jk-ver', text: VER, title: t('Wersja Jaskini: {0}, wydana {1}', VER, builtShort()) }), icon('chev', 12, 'cv'));
+  gryEl = h('a', { class: 'jk-gry', hidden: true, title: t('Z powrotem do strony z grami') }, icon('arrowL', 14), h('span', { text: t('Wszystkie gry') }));
   const snap = h('button', { class: 'jk-snap', type: 'button', onclick: e => snapInfo(e.currentTarget) });
   tabsEl = h('div', { class: 'jk-tabs', role: 'tablist', 'aria-label': t('Twoje układy okien') });
   tabsEl.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tabsEl.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
@@ -95,7 +96,7 @@ function buildChrome() {
   // not „F11”: the browser's F11 is another full screen, Esc does not end it (second line Muse, 16 Dec)
   fsBtn = document.fullscreenEnabled ? ibtn('max', t('Cała Jaskinia na pełnym ekranie. Esc wraca.'), () => pelnyEkran(), 'jk-fs-b') : null;
   const uwBtn = h('button', { class: 'jk-uw-b', type: 'button', title: t('To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)'), 'aria-label': t('To mnie uwiera'), onclick: e => slowoTeraz(e.currentTarget) }, icon('flag', 15));
-  bar = h('header', { class: 'jk-bar' }, brand, snap, spaceBtn, tabsW,
+  bar = h('header', { class: 'jk-bar' }, gryEl, brand, snap, spaceBtn, tabsW,
     h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, czekaGuzik(), wejsciaGuzik(), uwBtn, fsBtn, helpBtn)); // czekaGuzik: what waits for his word (55b-czeka.js)
   stage = h('main', { class: 'jk-stage', 'aria-label': t('Okna') });
   dropEl = h('div', { class: 'jk-drop', hidden: true }, h('span'));
@@ -333,6 +334,20 @@ function drawDividers(divs) {
   for (const el of stage.querySelectorAll('.jk-div')) if (!keep.has(el)) el.remove();
 }
 
+/* ---------- a guest who came by a link ----------
+   Jozz, 1 Nov: a side of Jaskinia for friends, people who have nothing to do with AI; 6 Dec: „kliknięcie wejdź dalej, wejdź
+   głebiej”. A friend with a link sees the one thing it leads to, big; „Wróć do układu” would send him back to a layout he has never
+   seen. Until he leaves that view for the first time, the way out is called „Wejdź głębiej”. When he came from the page with the
+   games (public/szkice/dla-gosci/, it leaves its own address for this tab), the way back to it stands in the top left corner,
+   where a way back is looked for (a blind hand, 24 Dec: on the phone it found none and took the browser's). */
+let gryEl, zLinku = false, drzwiStart = Promise.resolve(false); // drzwiStart: the first answer of the door, whose browser this is
+const goscZLinku = () => zLinku && miejsceJa === false; // null: the door has not answered yet, and it may be Jozz himself
+const powrotNapis = () => (goscZLinku() ? t('Wejdź głębiej') : t('Wróć do układu'));
+const zGier = () => { try { const a = sessionStorage.getItem('jaskinia:z-gier') || ''; return miejsceJa === false && /^\/(?!\/)[\w./-]*$/.test(a) ? a : ''; } catch { return ''; } }; // a path of this very house, nothing else
+// a link to one game: for him it takes the whole field, not a window in the middle of a cockpit he has never seen
+function goscNaCalePole() { if (zLinku && !phone) drzwiStart.then(() => { if (goscZLinku() && L.wins[L.focus]?.type === 'gra' && L.max !== L.focus) toggleMax(L.focus); }); }
+function wszedlGlebiej() { if (!zLinku) return; zLinku = false; for (const x of allIds()) updateHead(x); if (miejsceJa === false) firstHint(); }
+function drogaDoGier() { const a = zGier(); gryEl.hidden = !a; if (a) gryEl.href = a; root.classList.toggle('z-gier', !!a); }
 /* ---------- a window ---------- */
 function makeWin(id) {
   const el = h('section', { class: 'win', 'data-id': id });
@@ -580,7 +595,9 @@ function updateHead(id) {
   rt.bFl.title = fl ? t('Wstaw z powrotem do układu') : t('Wyjmij: niech pływa nad resztą');
   rt.bFl.setAttribute('aria-label', rt.bFl.title);
   fill(rt.bMx, icon(mx ? 'restore' : 'max'));
-  rt.bMx.title = mx ? t('Wróć do układu (Esc)') : t('Na cały ekran (Ctrl+Spacja)');
+  rt.bMx.title = mx ? powrotNapis() + ' (Esc)' : t('Na cały ekran (Ctrl+Spacja)');
+  rt.back.title = rt.bMx.title; rt.back.lastChild.textContent = powrotNapis();
+  if (mx) lensEl.title = powrotNapis() + ' (Esc)';
   rt.bMx.setAttribute('aria-label', rt.bMx.title);
   rt.el.setAttribute('aria-label', t('Okno: {0}', winTitle(id)));
   if (typeof czatPrzyOknie === 'function') czatPrzyOknie(id); // the chat under this window (55e-czat.js)
@@ -842,7 +859,7 @@ function toggleMax(id) {
   if (phone) { pelnyTelefon(id); return; } // a phone: the window takes the whole screen, Jaskinia's bars go (below)
   if (L.max === id && L.wins[id].st?.oglad) { koniecOgladania(id, true); return; } // a work he only looked at leaves no window (52b-prace.js)
   L.max = L.max === id ? null : id;
-  L.lens = false;
+  L.lens = false; if (!L.max) wszedlGlebiej();
   logEv(L.max ? t('na cały ekran: {0}', tname(id)) : t('powrót do układu z {0}', tname(id)));
   closeMenus(); apply();
   for (const x of allIds()) updateHead(x);
@@ -1935,7 +1952,7 @@ function winMenu(id, anchor, at) {
     !phone ? { label: t('Podziel: nowe okno obok'), icon: 'splitRow', act: () => split(id, 'right') } : null,
     { label: phone ? t('Dodaj okno pod tym') : t('Podziel: nowe okno pod spodem'), icon: 'splitCol', act: () => split(id, 'bottom') },
     typeof czatWolno === 'function' && czatWolno(w) ? { label: w.czat ? t('Schowaj czat') : t('Czat pod tym oknem'), icon: 't_rozmowa', act: () => czatPrzelacz(id) } : null,
-    !phone ? { label: mx ? t('Wróć do układu') : t('Na cały ekran'), icon: mx ? 'restore' : 'max', hint: mx ? 'Esc' : 'Ctrl+Spacja', act: () => toggleMax(id) }
+    !phone ? { label: mx ? powrotNapis() : t('Na cały ekran'), icon: mx ? 'restore' : 'max', hint: mx ? 'Esc' : 'Ctrl+Spacja', act: () => toggleMax(id) }
       : { label: pelnyTel === id ? t('Wróć do układu') : t('Na cały ekran'), icon: pelnyTel === id ? 'restore' : 'max', act: () => toggleMax(id) },
     bokTu(id) ? { label: bokOkna(id) ? t('Schowaj panel przy oknie') : t('Panel przy oknie'), desc: bokTwarze(id).map(x => x.nazwa).join(' · '), icon: 'info', hint: 'N', act: () => { if (bokOkna(id)) bokZamknij(id); else bokPrzelacz(id); } } : null,
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
@@ -2772,7 +2789,7 @@ const hintText = () => [h('b', { text: t('Ten ekran układasz Ty. ') }), phone ?
 let hintEl = null;
 function hintDone() { if (!hintEl) return; hintEl.remove(); hintEl = null; lsSet('jaskinia:hint', '1'); }
 function firstHint() {
-  if (lsGet('jaskinia:hint') === '1') return;
+  if (lsGet('jaskinia:hint') === '1' || hintEl || /^#(gra|rzecz)~/i.test(location.hash) && (zLinku || miejsceJa === null)) return; // he came to one thing; how the screen is arranged is said when he goes deeper
   const el = h('div', { class: 'jk-hint', role: 'status' },
     h('p', null, ...hintText()),
     h('button', { class: 'btn mini', type: 'button', text: t('Pokaż wszystkie ruchy'), onclick: e => openHelp(e.currentTarget) }),
@@ -2806,7 +2823,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  askDoor().then(ja => { czekaStart(); wejsciaStart(); if (!ja) domStanJuz(); if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  drzwiStart = askDoor(); drzwiStart.then(ja => { czekaStart(); wejsciaStart(); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   stage.addEventListener('click', e => { // links inside windows go to that thing in Jaskinia instead of navigating away
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.defaultPrevented) return;

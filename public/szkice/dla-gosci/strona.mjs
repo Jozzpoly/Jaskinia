@@ -53,7 +53,8 @@ function dopasuj(dzialka, W, H) {
   const pod = dzialka.querySelector('.napis').offsetHeight + 6, niebo = parseFloat(getComputedStyle(dzialka).getPropertyValue('--niebo')) || 0;
   dzialka.style.setProperty('--gora', Math.round(Math.min(H * 0.62, Math.max(0, (pod - niebo * H) / (1 - niebo)))) + 'px');
 }
-const wielkosci = new ResizeObserver((zmiany) => { for (const z of zmiany) dopasuj(z.target, z.contentRect.width, z.contentRect.height); });
+const wielkosci = new ResizeObserver((zmiany) => { for (const z of new Set(zmiany.map((x) => x.target.closest('.dzialka')))) dopasuj(z, z.clientWidth, z.clientHeight); });
+const mierz = (d) => { wielkosci.observe(d); wielkosci.observe(d.querySelector('.co')); }; // opis też: po wejściu kroju łamie się inaczej, a od niego zaczyna się obraz
 
 // ---------- ruch: jeden film naraz ----------
 // Rusza działka pod ręką. Gdy nikt nic nie wskazuje, ruch przechodzi po kolei przez te, które widać.
@@ -120,7 +121,7 @@ async function otworz(d, odRazu = false) {
   const start = obrys(d.getBoundingClientRect());
   document.body.append(gra);
   document.documentElement.style.overflow = 'hidden';
-  wielkosci.observe(kopia);
+  mierz(kopia);
   if (!odRazu && !spokoj.matches) await gra.animate([{ inset: start }, { inset: '0px' }], { duration: 460, easing: RUCH }).finished.catch(() => {});
   if (wGrze?.gra !== gra) return;
   if (d.dataset.sposob === 'dom') { // Jaskinia pokaże przy tej pracy drogę z powrotem tutaj (twarz/jaskinia/50-shell.js)
@@ -131,7 +132,7 @@ async function otworz(d, odRazu = false) {
   const pasek = el('div', { class: 'pasek' },
     el('button', { class: 'wroc', type: 'button', onclick: () => wroc() }),
     el('span', { class: 'imie' }, d.querySelector('.tytul').textContent.trim()),
-    el('button', { class: 'wyslij', type: 'button', onclick: (e) => wyslij(e.currentTarget) }, 'Wyślij znajomym'),
+    el('button', { class: 'wyslij', type: 'button', onclick: (e) => { wyslij(e.currentTarget); gra.querySelector('iframe')?.focus(); } }, 'Wyślij znajomym'), // klawisze od razu wracają do gry
     el('a', { class: 'osobno', href: d.dataset.adres, target: '_blank', rel: 'noopener' }, 'Osobna karta'));
   pasek.querySelector('.wroc').innerHTML = '<svg viewBox="0 0 9 12" aria-hidden="true"><path d="M7 1.5 2 6l5 4.5"/></svg>Wszystkie gry';
   const ramka = el('iframe', { sandbox: PIASKOWNICA, allow: WOLNO, allowfullscreen: '', referrerpolicy: 'no-referrer', title: d.querySelector('.tytul').textContent.trim(), src: d.dataset.adres });
@@ -148,7 +149,7 @@ async function zamknij(odRazu = false) {
   gra.classList.remove('stoi', 'gotowa');
   document.documentElement.style.overflow = '';
   if (!odRazu && !spokoj.matches) await gra.animate([{ inset: '0px' }, { inset: obrys(d.getBoundingClientRect()) }], { duration: 380, easing: RUCH }).finished.catch(() => {});
-  wielkosci.unobserve(gra.querySelector('.dzialka'));
+  for (const x of gra.querySelectorAll('.dzialka, .co')) wielkosci.unobserve(x);
   gra.remove();
   d.focus({ preventScroll: true });
   zegar = setTimeout(nastepna, 1200);
@@ -179,7 +180,7 @@ for (const d of dzialki) d.addEventListener('click', (e) => {
 
 // ---------- start ----------
 await Promise.all([document.fonts.load("850 40px 'Tytuly'", 'Wsiadaj'), document.fonts.load("850 40px 'Tytuly'", 'głębiej')]).catch(() => {});
-for (const d of dzialki) { wielkosci.observe(d); if (!oszczednie()) d.querySelector('.kadr')?.decode().catch(() => {}); }
+for (const d of dzialki) { mierz(d); if (!oszczednie()) d.querySelector('.kadr')?.decode().catch(() => {}); }
 document.documentElement.classList.add('gotowe');
 const od = zAdresu();
 if (od) otworz(od, true); else setTimeout(nastepna, 600);
