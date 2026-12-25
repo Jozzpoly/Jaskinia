@@ -254,7 +254,7 @@ function niesRzecz(e, opis, { dotyk = e.pointerType === 'touch', nieudane = null
     S.zywy = true; drag = { cancel: () => koniec(null, true) };
     root.classList.add('dragging', 'reka-niesie'); S.tips = B.HOOK.noTips; B.HOOK.noTips = true; B.untip?.();
     if (skad.closest?.('.jk-menu')) closeMenus(); // the list he took it from would lie over every place to put it
-    try { document.documentElement.setPointerCapture(S.pid); } catch { /* the pointer is gone */ }
+    try { (skad.isConnected ? skad : document.documentElement).setPointerCapture(S.pid); } catch { /* the pointer is gone */ } // on the pressed thing itself, so a shaky click that never left its list still clicks it
     try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
     if (document.activeElement?.tagName === 'IFRAME') window.focus();
   };
@@ -292,7 +292,7 @@ function niesRzecz(e, opis, { dotyk = e.pointerType === 'touch', nieudane = null
     rekaSprzatnij(S);
     if (!zywy) return;
     root.classList.remove('dragging', 'reka-niesie'); drag = null; B.HOOK.noTips = S.tips;
-    try { document.documentElement.releasePointerCapture(S.pid); } catch { /* gone */ }
+    try { (skad.isConnected ? skad : document.documentElement).releasePointerCapture(S.pid); } catch { /* gone */ }
     // the click that ends a carry is not a click; a shaky hand that never left its own list keeps it (16 Dec)
     if (widac || (S.wyszlo && S.ruszyl) || (S.dotyk && S.ruszyl)) swallowClick();
     if (!q) return;
