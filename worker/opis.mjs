@@ -12,6 +12,7 @@ import { stanWydan } from './wydania.mjs';
 import { CZASOWNIKI_REKI } from '../public/reka.mjs';
 import { UMOWA_PRACY } from './umowa-praca.mjs';
 import { UMOWA_GRY, UMOWA_GRY_KTORA_JEST } from './umowa-gra.mjs';
+import { UZYWA_NAJWIECEJ } from './uzywa.mjs';
 
 const dzien = (iso) => String(iso).replace('T', ' ').slice(0, 16) + ' UTC';
 const wiersze = (...w) => w.flat(9).filter((x) => x !== null && x !== undefined && x !== false).join('\n');
@@ -610,7 +611,7 @@ export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], c
   const dawna = wersja && wersja !== rz.wersja ? s.wersja(id, wersja) : null;
   const h = s.historia(id);
   const wsk = s.wskazujaNa(id);
-  const uzywa = rz.rodzaj === 'siedlisko/1' ? [...s.rzeczyWiele(s.uzywane([id]).get(id) || []).values()] : []; // z jej sceny, worker/uzywa.mjs
+  const uzyte = (rz.rodzaj === 'siedlisko/1' && s.uzywane([id], { reszta: true }).get(id)) || [], uzywa = [...s.rzeczyWiele(uzyte).values()]; // z jej sceny, worker/uzywa.mjs
   const k = s.ksztaltDla(rz.rodzaj);
   const ob = rz.obszar ? s.rzecz(rz.obszar) : null;
   const prawo = s.prawo(kto, { rodzaj: rz.rodzaj, obszar: rz.obszar, rzecz: rz });
@@ -639,7 +640,7 @@ export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], c
     '',
     wsk.length ? `CO NA NIĄ WSKAZUJE (${wsk.length})` : 'Nic na nią nie wskazuje.',
     wsk.map((w) => { const x = s.rzecz(w.od); return `  ${x ? obetnij(s.tytul(x), 70) + ' [' + x.rodzaj + ']' : '?'} ${w.cecha === 'uzywa' ? 'używa jej w swojej scenie' : 'przez cechę ' + w.cecha} -> /rzecz/${w.od}`; }),
-    ...(uzywa.length ? ['', `CZEGO UŻYWA (${uzywa.length}; dom czyta to sam ze sceny, z id wpisanych jako osobny tekst)`, uzywa.map((x) => `  ${obetnij(s.tytul(x), 70)} [${x.rodzaj}] -> /rzecz/${x.id}`)] : []),
+    ...(uzywa.length ? ['', `CZEGO UŻYWA (${uzywa.length}${uzyte.wiecej ? ` i jeszcze ${uzyte.wiecej}, których spis już nie mieści: ich id stoją w scenie, ale te rzeczy nie wiedzą, że ta praca ich używa` : ''}; dom czyta to sam ze sceny, z id wpisanych jako osobny tekst)`, uzywa.map((x) => `  ${obetnij(s.tytul(x), 70)} [${x.rodzaj}] -> /rzecz/${x.id}`)] : []),
     '',
     'CO MOŻESZ Z NIĄ ZROBIĆ',
     prawo.tryb === 'skutek' ? '  Twój ruch na tej rzeczy ma skutek od razu.' : prawo.tryb === 'propozycja' ? `  Twój ruch na tej rzeczy stanie się propozycją: ${prawo.powod}.` : `  ${prawo.powod}.`,
@@ -778,8 +779,9 @@ export function umowaOkna() {
     '  read ustawienia -> {wartosci: {<nazwa pokrętła>: {wartosc, skad, z?}}, akt, format}   wejście: {nazwy: [nazwy pokręteł], dla?: <id rzeczy>};',
     '                   narzędzie czyta tak także pokrętła, które samo zadeklarowało (rzecz rodzaju pokretlo/1); wszystkie pokrętła: /ustawienia',
     '  read spis     -> {rzeczy: [{id, rodzaj, obszar, cechy, tytul, wersja, numer, utworzyl, utworzono, zmienil, zmieniono}], razem, pokazane, pominiete, wszystko}',
-    '  read rzecz    -> {rzecz: {…jak wyżej…}, historia: [{numer, akt, kto, kiedy}], historia_wiecej?, wskazuja: [{od, cecha}], uzywa?: [<id>]}   wejście: {rzecz: <id>, historia?: <ile wersji>};',
-    '                   uzywa: rzeczy, których id praca (siedlisko/1) trzyma w scenie, np. mapa pod autem; przy tamtej rzeczy praca stoi w wskazuja z cechą uzywa',
+    '  read rzecz    -> {rzecz: {…jak wyżej…}, historia: [{numer, akt, kto, kiedy}], historia_wiecej?, wskazuja: [{od, cecha}], uzywa?: [<id>], uzywa_wiecej?: <ile>}   wejście: {rzecz: <id>, historia?: <ile wersji>};',
+    '                   uzywa: rzeczy, których id praca (siedlisko/1) trzyma w scenie, np. mapa pod autem; przy tamtej rzeczy praca stoi w wskazuja z cechą uzywa;',
+    `                   spis trzyma pierwsze ${UZYWA_NAJWIECEJ} takie rzeczy, a uzywa_wiecej mówi, ile ich jeszcze stoi w scenie`,
     '                   historia to najnowsze wersje, domyślnie 50, najwyżej 1000; historia_wiecej: true mówi, że starszych jest więcej',
     'Daty (utworzono, zmieniono, kiedy) są w zapisie ISO 8601 w czasie UTC, więc porządkują się jak zwykłe napisy. numer to która to wersja rzeczy; wersja to znacznik do zmiany.',
     '  read ksztalty -> {ksztalty: [{dla, opis, tytul, cechy: {nazwa: {typ, opis, wymagana}}, rzecz}]}',

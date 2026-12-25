@@ -518,9 +518,9 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       const wsk = w.wskazujaNa(rz.id);
       const limitHist = Math.max(1, Math.min(1000, liczba(p.get('historia')) || 50));
       const hist = w.historia(rz.id, { limit: limitHist, numer: rz.numer });
-      const uzywa = rz.rodzaj === 'siedlisko/1' ? w.uzywane([rz.id]).get(rz.id) : null;
+      const uzywa = rz.rodzaj === 'siedlisko/1' ? w.uzywane([rz.id], { reszta: true }).get(rz.id) : null;
       const stanBajty = rz.rodzaj === 'siedlisko/1' && typeof rz.cechy.stan_zapis === 'string' ? `/api/srodowisko/bajty?rzecz=${rz.id}&odcisk=${rz.cechy.stan_zapis}` : null;
-      return dane({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, link: origin + '/rzecz/' + ogonRzeczy(w, rz), ...(stanBajty ? { stan_bajty: stanBajty } : {}), historia: hist, ...(hist.wiecej ? { historia_wiecej: true } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), ...(uzywa ? { uzywa } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
+      return dane({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, link: origin + '/rzecz/' + ogonRzeczy(w, rz), ...(stanBajty ? { stan_bajty: stanBajty } : {}), historia: hist, ...(hist.wiecej ? { historia_wiecej: true } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), ...(uzywa ? { uzywa, ...(uzywa.wiecej ? { uzywa_wiecej: uzywa.wiecej } : {}) } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
     }
     if (sciezka === '/api/srodowisko/wersja') {
       const ws = w.wersja(p.get('id') || '', liczba(p.get('akt')));

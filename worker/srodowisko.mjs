@@ -548,7 +548,7 @@ export class Srodowisko {
       // Jednym zapytaniem i z górną granicą: widoczność liczy się z obszaru wiersza, bez pytania o każdą rzecz osobno.
       wskazujaNa: (id) => cel.wskazujaNa(id, { dla: kto }),
       // I w drugą stronę: czego używa praca. Mapa zamknięta przed czytającym nie zdradza tędy ani nazwy, ani tego, że jest.
-      uzywane: (ids) => cel.uzywane(ids, { dla: kto }),
+      uzywane: (ids, o = {}) => cel.uzywane(ids, { ...o, dla: kto }),
       // Widok w wybranej chwili też jest czytaniem: położenia i chwila przechodzą przez te same okulary.
       widokNa: (widok, akt) => cel.widokNa(widok, akt, { dla: kto }),
       // Pochodzenie kopii (warianty, 19 XI 2026): tylko przy kopii, którą czytający widzi, a o źródle jego oczami.
@@ -904,16 +904,24 @@ export class Srodowisko {
 
   // Czego używają te prace (id pracy → id rzeczy z jej sceny, worker/uzywa.mjs), oczami czytającego. Rzecz odłożona, zamknięta przed nim i taka, której nie ma,
   // brzmią tak samo: nie stoi tu i nic o niej nie mówi. Tak samo praca, której czytający nie widzi. Jedno zapytanie po indeksie na pięćset prac.
-  uzywane(ids, { dla = undefined } = {}) {
-    const lista = [...new Set((ids || []).filter((x) => typeof x === 'string' && ID.test(x)))], mapa = new Map();
+  // Spis trzyma najwyżej UZYWA_NAJWIECEJ rzeczy jednej pracy. Z `reszta` lista z pełnego spisu ma znacznik `wiecej`: ile rzeczy stoi jeszcze w scenie, tymi samymi oczami.
+  uzywane(ids, { dla = undefined, reszta = false } = {}) {
+    const lista = [...new Set((ids || []).filter((x) => typeof x === 'string' && ID.test(x)))], mapa = new Map(), wSpisie = new Map();
     if (!lista.length) return mapa;
     const zle = dla === undefined ? null : this._niewidoczneDla(dla), ukryte = (id, obszar) => !!zle && (zle.includes(obszar ?? null) || zle.includes(id));
     for (let i = 0; i < lista.length; i += 500) {
-      for (const w of this.q(`SELECT o.od, o.cel, c.obszar AS obszar_celu, p.obszar AS obszar_pracy FROM odniesienia o JOIN rzeczy c ON c.id = o.cel JOIN rzeczy p ON p.id = o.od WHERE o.od IN (SELECT value FROM json_each(?)) AND o.cecha = ? AND c.odlozone = 0`, JSON.stringify(lista.slice(i, i + 500)), UZYWA)) {
-        if (ukryte(w.cel, w.obszar_celu) || ukryte(w.od, w.obszar_pracy)) continue;
+      for (const w of this.q(`SELECT o.od, o.cel, c.obszar AS obszar_celu, c.odlozone, p.obszar AS obszar_pracy FROM odniesienia o JOIN rzeczy c ON c.id = o.cel JOIN rzeczy p ON p.id = o.od WHERE o.od IN (SELECT value FROM json_each(?)) AND o.cecha = ?`, JSON.stringify(lista.slice(i, i + 500)), UZYWA)) {
+        if (ukryte(w.od, w.obszar_pracy)) continue;
+        if (reszta) { if (!wSpisie.has(w.od)) wSpisie.set(w.od, new Set()); wSpisie.get(w.od).add(w.cel); }
+        if (w.odlozone || ukryte(w.cel, w.obszar_celu)) continue;
         if (!mapa.has(w.od)) mapa.set(w.od, []);
         mapa.get(w.od).push(w.cel);
       }
+    }
+    for (const [od, stoja] of wSpisie) {
+      const poza = stoja.size < UZYWA_NAJWIECEJ ? [] : this._uzyteWPracy(od, this.rzecz(od).cechy).filter((x) => !stoja.has(x));
+      const ile = poza.length ? this.q(`SELECT id, obszar FROM rzeczy WHERE odlozone = 0 AND id IN (SELECT value FROM json_each(?))`, JSON.stringify(poza)).filter((w) => !ukryte(w.id, w.obszar)).length : 0;
+      if (ile) { if (!mapa.has(od)) mapa.set(od, []); Object.defineProperty(mapa.get(od), 'wiecej', { value: ile }); }
     }
     return mapa;
   }
@@ -2686,7 +2694,7 @@ export class Srodowisko {
   // Zapisujemy tylko różnicę: praca zapisuje się co chwilę, a jej odniesienia prawie nigdy się nie zmieniają. Do 24 XII każdy zapis kasował je i wpisywał od nowa.
   _odniesienia(id, rodzaj, cechy, ksztalt) {
     const odn = odniesieniaZCech(ksztalt, cechy);
-    if (rodzaj === 'siedlisko/1') for (const cel of this._uzyteWPracy(id, cechy)) odn.push([UZYWA, cel]);
+    if (rodzaj === 'siedlisko/1') for (const cel of this._uzyteWPracy(id, cechy).slice(0, UZYWA_NAJWIECEJ)) odn.push([UZYWA, cel]);
     if (rodzaj === 'propozycja/1' && typeof cechy.rzecz === 'string' && ID.test(cechy.rzecz) && !odn.some(([, c]) => c === cechy.rzecz)) odn.push(['rzecz', cechy.rzecz]);
     // Wartość, która włącza zestawy w zasięgu, wskazuje je: zmiana zestawu musi wiedzieć, w których zasięgach działa.
     if (rodzaj === 'wartosc/1' && cechy.pokretlo === POKRETLO_ZESTAWOW && Array.isArray(cechy.wartosc)) for (const z of cechy.wartosc) if (typeof z === 'string' && ID.test(z)) odn.push(['wartosc', z]);
@@ -2702,7 +2710,7 @@ export class Srodowisko {
     }
   }
 
-  // Rzeczy domu, których id stoją w scenie pracy (worker/uzywa.mjs), w kolejności ze sceny. Duża scena leży w osobnym zapisie, który się nie zmienia,
+  // Rzeczy domu, których id stoją w scenie pracy (worker/uzywa.mjs), w kolejności ze sceny, wszystkie: ile z nich wchodzi do spisu, rozstrzyga _odniesienia. Duża scena leży w osobnym zapisie, który się nie zmienia,
   // więc raz przeczytaną pamiętamy: zmiana nazwy pracy nie czyta półtora megabajta drugi raz.
   _uzyteWPracy(id, cechy) {
     let l = [];
@@ -2718,7 +2726,7 @@ export class Srodowisko {
     }
     if (!l.length) return [];
     const sa = new Set(this.q(`SELECT id FROM rzeczy WHERE id IN (SELECT value FROM json_each(?))`, JSON.stringify(l)).map((w) => w.id));
-    return l.filter((x) => x !== id && sa.has(x)).slice(0, UZYWA_NAJWIECEJ);
+    return l.filter((x) => x !== id && sa.has(x));
   }
 
   // Prawo do skutku propozycji, jedno dla rozstrzygnięcia i dla ruchu "domyslny": rozstrzyga właściciel albo uczestnik,
