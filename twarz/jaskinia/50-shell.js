@@ -287,6 +287,7 @@ function snapPrzerwa() {
 function renderSnap() {
   const el = bar && bar.querySelector('.jk-snap');
   if (!el) return;
+  nowszaPokaz(); // 57e-nowsza.js
   const age = snapAgeDays(), ile = cnIle(), nowe = () => (ile ? h('em', { class: 'snap-n', text: tn(ile, 'nowa rzecz', 'nowe rzeczy', 'nowych rzeczy') }) : null);
   // where the data came from (ladowanie.mjs): the house's document, or the old Jaskinia's file when the house did not answer
   const Z = D.estate.zrodla, skad = !Z ? t('dane') : Z.zlozone === 'dom' ? t('dane z domu') : t('dane ze starej');
@@ -2468,7 +2469,7 @@ function jtoast(msg, action, ms) {
 function jtoastMiejsce(el) {
   toastBox.style.bottom = ''; const r = el.getBoundingClientRect(); if (!r.width) return; let gora = Infinity;
   for (const x of [r.left + 8, r.left + r.width / 2, r.right - 8]) for (const y of [r.top + 4, r.bottom - 4]) for (const q of document.elementsFromPoint(x, y)) {
-    if (toastBox.contains(q)) continue; const p = q.closest('.wczat, .rz-pisz, .jk-hint, form, textarea, input'); if (p) gora = Math.min(gora, p.getBoundingClientRect().top); break;
+    if (toastBox.contains(q)) continue; const p = q.closest('.wczat, .rz-pisz, .jk-hint, form, textarea, input, .wizyt'); if (p) gora = Math.min(gora, p.getBoundingClientRect().top); break;
   }
   if (gora < Infinity && gora - r.height > 60) toastBox.style.bottom = Math.round(innerHeight - gora + 10) + 'px';
 }
@@ -2560,7 +2561,7 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
   let theirs;
   try { theirs = JSON.parse(text); } catch { return; }
   if (!theirs || typeof theirs !== 'object' || !Array.isArray(theirs.spaces)) return;
-  theirs = repair(theirs);
+  theirs = repair(theirs); theirs.ust = ustBezObcych(theirs.ust); if (zDomu || (!ustPoDomu && ustZnaDom())) ustPierwszyRaz(theirs.ust); // 46b-ustawienia.js; the second: another tab of this browser has met the house
   const mine = store, karta = oknaKarty(store), nasze = bezOkienKarty(store), m = mergeStores(zDomu ? pierwszyPrzodek(nasze) : anc || ancestorFor(theirs), nasze, theirs, zDomu);
   synced(text, theirs);
   // at the first meeting with the house whatever of this browser is not in the merged state goes into a copy, also when nothing lost a conflict
@@ -2611,9 +2612,9 @@ function adoptStore(next) {
   // the house mostly brings back exactly what this page already shows (every opening on the same computer): then nothing is built
   // anew, so an open menu stays open and nothing changes under his hand (22 Dec)
   if (next.cur === store.cur && next.sel === store.sel && sameParts(bezOkienKarty(store), bezOkienKarty(next), false)) {
-    store.rev = next.rev; store.par = next.par;
+    store.rev = next.rev; store.par = next.par; Object.assign(store, polaNieznane(next));
     if (!sameMap(obj(store.czytane), obj(next.czytane))) { store.czytane = next.czytane; document.dispatchEvent(new CustomEvent('jk:stan')); } // he read something elsewhere
-    return;
+    store.ust = next.ust; ustWez(); return;
   }
   const prevNotes = store.notes, tekst = sp => JSON.stringify(bezPatrzenia(sp.L));
   for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id); if (!old || tekst(old) !== tekst(sp)) delete hist[sp.id]; }
@@ -2634,7 +2635,7 @@ function adoptStore(next) {
   renderTabs(); updateUndoUI(); updateSelStyle(); renderSelBox(); renderDock();
   apply();
   for (const id of allIds()) refreshWin(id);
-  document.dispatchEvent(new CustomEvent('jk:stan'));
+  document.dispatchEvent(new CustomEvent('jk:stan')); ustWez();
 }
 function restoreBackup(id, quiet) {
   const b = readBackups().find(x => x.id === id);
@@ -3184,7 +3185,7 @@ function firstHint() {
   hintZegar = setInterval(() => { if (document.visibilityState === 'visible' && el.checkVisibility() && ++widziana >= 20) hintDone(); }, 1000);
 }
 function boot() {
-  applyLook();
+  ustPrzed(); applyLook(); // 46b-ustawienia.js
   buildChrome();
   const zapisane = lsGet(KEY);
   store = loadStore();
@@ -3208,7 +3209,7 @@ function boot() {
   updateSelStyle(); renderSelBox(); renderTabs(); updateUndoUI();
   if (document.fonts) document.fonts.ready.then(() => selZwin()); // the display face changes the names' widths once it loads
   if (typeof ResizeObserver === 'function') { const obok = new ResizeObserver(() => selZwin()); for (const x of selBox.parentElement.children) if (x !== selBox) obok.observe(x); } // a neighbour in the bar came or grew (a word to him, a request): the chip gives way again (24 Dec: „ReflexBr” beside the number)
-  bindKeys();
+  bindKeys(); nowszaStart();
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
@@ -3232,6 +3233,7 @@ function boot() {
   B.HOOK.nadOknem = (name, x, y, from) => rekaNadObcym(name, x, y, from);
   B.HOOK.upusc = (name, x, y, from) => rekaPuscObcy(name, x, y, from);
   B.HOOK.refresh = () => { for (const id of allIds()) { const rt = RT.get(id); if (rt && !typeOf(L.wins[id]).live) rt.key = null; refreshWin(id); } }; // a theme change never restarts a running lab
+  ustStart(); // what he has set may differ from what this browser remembers, so it is taken in only when every window can be drawn anew
   /* "Zagraj" (the owner's note, 18 Oct): the plain click changes the game in the game window he is using, so he can try
      many games quickly; Shift+Zagraj opens the game in a new window beside the last one (v6's way, M1, for playing two
      at once). Ctrl+click stays the browser's new tab. Other game windows that follow the selection are pinned to what
@@ -3296,6 +3298,6 @@ function boot() {
   firstHint();
   routeStart();
   handleLegacy(); // what older builds wrote while this one was closed
-  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, pulpityCzytaj, prefs, openSettings, readBackups, persistNow, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
+  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, pulpityCzytaj, prefs, openSettings, readBackups, persistNow, nowszaPytaj, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
     live: () => [...LIVE.values()].map(e => ({ id: e.id, url: e.url, gosc: e.gosc, hello: e.hello, state: e.state, sigs: [...e.sigs.keys()], n: Object.fromEntries([...e.sigs].map(([k, v]) => [k, v.v.length])), evs: e.evs.map(x => x.text), marks: e.marks.length, last: e.last, vis: e.vis })) };
 }

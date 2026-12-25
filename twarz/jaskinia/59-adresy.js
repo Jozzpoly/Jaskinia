@@ -11,6 +11,7 @@
      #pulpit~id   a desk of the house, exactly as somebody left it (59e-pulpit.js); the same as /rzecz/name-id; #pulpity: the list of them
      #przeglad, #granie, #statystyki, #projekt, #sciana, #start, #tworzenie: that tab, whole; closed, it comes back
      #uklad~id    any other layout (a tab), by its id or its name
+     #ustawienia  the settings; #ustawienia~wyglad (zachowanie, jezyk, uklady, …) that section of them
      #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama): that window; an address Jaskinia does not know says so
    The bar names what stands in the window under his hand (59a-linki.js, ustawPasek), else the selected project, through replaceState, which never adds a history step. While the phone's
    Back guard stands (50-shell.js: one history entry under the sheets), the address is left as it is: the entry under the
@@ -67,6 +68,7 @@ function route(hash, inner) {
     setSpace(sp.id);
     return true;
   }
+  if (k === 'ustawienia') { openSettings(v.toLowerCase() || 'wyglad'); logEv(t('adres: {0}', '#' + h0)); return true; }
   const type = ROUTE_WIN[k];
   if (type && TYPES[type]) { openWinOfType(type, { free: true, w: 0.62, h: 0.82 }); logEv(t('adres: {0}', '#' + h0)); return true; }
   return false;

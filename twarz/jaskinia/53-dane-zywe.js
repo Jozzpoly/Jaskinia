@@ -13,12 +13,15 @@ const RYSUJ_CO_MS = 30 * 60e3;  // relative ages and heat colours are drawn agai
 const NIE_Z_DANYCH = new Set(['notatki', 'ustawienia']);
 const zDanych = (w) => { const T = typeOf(w); return !T.live && T.group !== 'live' && !NIE_Z_DANYCH.has(w.type); };
 // a window Jozz is typing in (search, a remark) is drawn again only when he leaves it: new data never take the caret away
-const czekaNaDane = new Set();
+const czekaNaDane = new Set(), poPisaniu = [], pisze = (a = document.activeElement) => !!a && a !== document.body && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || (a.tagName === 'INPUT' && !/^(checkbox|radio|range|button|color|file)$/.test(a.type)) || a.isContentEditable);
+/* the same for what is built outside a window (a card on Start, on a desk): it waits until he has written what he writes */
+function gdyNiePisze(f) { if (!pisze() && !poPisaniu.length) return void f(); poPisaniu.push(f); }
+document.addEventListener('focusout', () => setTimeout(() => { while (poPisaniu.length && !pisze()) { try { poPisaniu.shift()(); } catch (e) { console.error(e); } } }, 0));
 function przerysujOkno(id) {
   const rt = RT.get(id), w = L.wins[id];
   if (!rt || !w || !zDanych(w)) return;
   const a = document.activeElement;
-  if (a && a !== document.body && rt.el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { czekaNaDane.add(id); return; }
+  if (pisze(a) && rt.el.contains(a)) { czekaNaDane.add(id); return; }
   czekaNaDane.delete(id);
   rt.key = null;
   refreshWin(id); // a busy window waits (setBusy), a hidden one is drawn when it shows up
@@ -51,6 +54,8 @@ const przerysujDane = () => gdyRekaWolna(rysujDane);
 function rysujDane() {
   if (!L) return; // before boot nothing is drawn yet: boot draws from the data as they are
   for (const id of allIds()) przerysujOkno(id);
+  // a window of another tab is drawn anew when he goes there (25 Dec: the map kept the families and the numbers from before he left it)
+  const tu = new Set(allIds()); for (const sp of store.spaces) for (const [id, w] of Object.entries(sp.L.wins)) { const rt = tu.has(id) ? null : RT.get(id); if (rt && zDanych(w)) rt.key = null; }
   ostatnieRysowanie = Date.now();
   renderSnap(); renderSelBox(); renderDock();
 }
@@ -76,6 +81,7 @@ function powiedzNowaWersje(przed) {
 function jaskiniaPrzyjmij(n) {
   const przed = grajaceWersje();
   if (!B.przyjmijDane(n)) return false;
+  rodzNoweDane(); // his families go over the ones the data came with (54e-rodziny.js)
   SNAP = B.SNAP;
   FRESH.splice(0, FRESH.length, ...REPOS.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)));
   Object.assign(STAT, liczStat());

@@ -28,7 +28,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   const karta = await p.evaluate(() => { const c = [...document.querySelectorAll('.set-card')].find(e => /Pod siebie: kolory/.test(e.querySelector('h3')?.textContent || '')); return c ? { suwaki: c.querySelectorAll('input[type=range]').length, tekst: c.innerText.replace(/\s+/g, ' ').slice(0, 160) } : null; });
   ok('A1 Ustawienia → Wygląd: karta „Pod siebie: kolory” z siedmioma suwakami', !!karta && karta.suwaki === 7, JSON.stringify(karta));
   const suwak = async (k, v) => p.evaluate(([k, v]) => { const r = document.querySelector(`input[data-stroj="${k}"]`); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); }, [k, v]);
-  const przyciski = async () => p.evaluate(() => [...document.querySelectorAll('.stj-akcje button')].map(b => b.disabled));
+  const przyciski = async () => p.evaluate(() => [...document.querySelectorAll('.stj-akcje:not(.th-pasek) button')].map(b => b.disabled));
   const pz0 = await przyciski();
   await suwak('ah', 200); await p.waitForTimeout(200);
   const hand1 = await barwa('--hand');

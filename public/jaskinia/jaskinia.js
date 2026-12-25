@@ -6617,6 +6617,7 @@ const PREF_CHOICES = {
   pixels: ['ostre', 'gladkie'],
 };
 const PREFS_DEF = { theme: 'jaskinia', scheme: 'auto', life: 'zielen', density: 'auto', cz: 1, lang: 'pl', wheel: 'zoom', tips: true, motion: 'auto', okna: 'miesiste', games: 'auto', pixels: 'ostre', pv: 3 };
+const obj0 = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
 function sanitizePrefs(p) {
   const out = { ...PREFS_DEF };
   if (!p || typeof p !== 'object') return out;
@@ -6626,15 +6627,18 @@ function sanitizePrefs(p) {
   if (p.jazdaKolko === true) out.jazdaKolko = true; // a repeated ride goes round and round (52l-przejazd.js)
   if (p.czatNarz === 0 || p.czatNarz === 1) out.czatNarz = p.czatNarz; // the chat under a tool opened to make something (52c-warsztat.js)
   // the colour tuning per theme and brightness (46-stroj.js): numbers in their ranges, nothing else
+  const strojLiczby = v => { const w = {}; if (v && typeof v === 'object') for (const [n, lo, hi] of [['ah', 0, 360], ['th', -180, 180], ['tc', 0, 4], ['tl', -0.15, 0.15], ['k', 0.6, 1.4], ['zh', -180, 180], ['zc', 0, 1.8]]) if (v[n] != null && Number.isFinite(+v[n])) w[n] = clamp(+v[n], lo, hi); return w; };
   if (p.stroj && typeof p.stroj === 'object' && !Array.isArray(p.stroj)) {
     const o = {};
     // the keys are checked before the count is cut: a good tuning after junk keys is kept (second line Muse, 16 Dec)
-    for (const [k, v] of Object.entries(p.stroj).filter(([k0, v0]) => /^[a-z]{2,16}$/.test(k0) && v0 && typeof v0 === 'object').slice(0, 24)) {
-      const w = {};
-      for (const [n, lo, hi] of [['ah', 0, 360], ['th', -180, 180], ['tc', 0, 4], ['tl', -0.15, 0.15], ['k', 0.6, 1.4], ['zh', -180, 180], ['zc', 0, 1.8]]) if (v[n] != null && Number.isFinite(+v[n])) w[n] = clamp(+v[n], lo, hi);
-      if (Object.keys(w).length) o[k] = w;
-    }
+    for (const [k, v] of Object.entries(p.stroj).filter(([k0, v0]) => /^[a-z]{2,16}$/.test(k0) && v0 && typeof v0 === 'object').slice(0, 48)) { const w = strojLiczby(v); if (Object.keys(w).length) o[k] = w; }
     if (Object.keys(o).length) out.stroj = o;
+  }
+  // his own themes (46c-motywy.js): id -> a name, the theme of ours it grew from, and the place he returns to
+  if (p.motywy && typeof p.motywy === 'object' && !Array.isArray(p.motywy)) {
+    const o = {}, z = (k, v) => (PREF_CHOICES[k].includes(v) ? v : PREFS_DEF[k]);
+    for (const [k, v] of Object.entries(p.motywy)) if (/^m[a-z]{7}$/.test(k) && v && typeof v === 'object' && typeof v.n === 'string' && v.n.trim() && PREF_CHOICES.theme.includes(v.baza) && Object.keys(o).length < 40) o[k] = { n: v.n.trim().slice(0, 40), baza: v.baza, scheme: z('scheme', v.scheme), life: z('life', v.life), zap: { scheme: z('scheme', obj0(v.zap).scheme), life: z('life', obj0(v.zap).life), stroj: strojLiczby(obj0(v.zap).stroj) } };
+    if (Object.keys(o).length) { out.motywy = o; if (typeof p.motyw === 'string' && o[p.motyw]) { out.motyw = p.motyw; out.theme = o[p.motyw].baza; out.wspolne = { scheme: z('scheme', obj0(p.wspolne).scheme), life: z('life', obj0(p.wspolne).life) }; } }
   }
   return out;
 }
@@ -6650,7 +6654,7 @@ const prefs = (() => { try { const raw = JSON.parse(localStorage.getItem(PREFS_K
    once, when he comes in through his door (ruchWlasciciela, 45-settings.js); what he chooses later stays. */
 const ruchSystemu = matchMedia('(prefers-reduced-motion: reduce)');
 function ruchMniej() { return prefs.motion === 'less' || (prefs.motion === 'auto' && ruchSystemu.matches); }
-function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); return true; } catch { return false; } }
+function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); return true; } catch { return false; } finally { if (typeof ustZmiana === 'function') ustZmiana(); } } // and with him to his other devices (46b-ustawienia.js)
 
 /* ---------- interface language: Polish source strings, English beside them (05-i18n.js) ---------- */
 function t(src, ...a) {
@@ -8654,6 +8658,285 @@ const EN = {
   'Dom nie odpowiedział ({0}). Tekst został w polu; spróbuj za chwilę.': 'The house did not answer ({0}). The text is still in the field; try again in a moment.',
   'Dom odmówił: {0}. Tekst został w polu.': 'The house refused: {0}. The text is still in the field.', 'rozmowa: gość próbował pisać': 'talk: a guest tried to write', 'rozmowa: słowo przy {0}': 'talk: a word at {0}',
   'rozmowa: dom odmówił ({0})': 'talk: the house refused ({0})', 'temat': ['topic', 'topics'], 'odpowiedź': ['reply', 'replies'],
+
+  // the nights of 23 to 25 December: until then these stood in Polish also for whoever chose English (the review of the week, 25 Dec)
+  'Pulpit „{0}” z drugiego urządzenia, {1}': 'Desk “{0}” from another device, {1}',
+  'Ściana projektów. Przeciągnij kartę, żeby ją przenieść; środkowy przycisk przesuwa widok; przeciągnięcie po pustym zaznacza kilka; kółko przybliża; 0 pokazuje wszystko.': 'Project wall. Drag a card to move it; the middle button pans the view; dragging over empty space selects several; the wheel zooms; 0 shows everything.',
+  'ustalenia do Twojej decyzji': 'findings for your decision', 'Ten projekt nie ma jeszcze repozytorium: zaczął się w Jaskini.': 'This project has no repository yet: it started in Jaskinia.', 'Ruch okien': 'Window motion',
+  'Jak okno się otwiera, układa i siada po puszczeniu. „Mięsisty” wyrasta z tego, co kliknąłeś, i przechyla się w ręce.': 'How a window opens, settles and sits down on release. “Meaty” grows out of what you clicked and tilts in your hand.',
+  'pełny ekran przeglądarki; wychodzi się z niego też F11. Guzik w pasku robi to samo, a wychodzi się Esc': 'full screen of the browser; F11 also leaves it. The button in the bar does the same, and Esc leaves it',
+  'Motyw zostaje sobą, a suwaki przesuwają jego kolory; trzymany suwak pokazuje Jaskinię za oknem. Każdy motyw ma swój strój, ten sam w jasnej i ciemnej. Czerwień zostaje dla tego, co wymaga uwagi. Teraz: {0}.': 'The theme stays itself, and the sliders shift its colours; a held slider shows Jaskinia behind the window. Each theme has its own outfit, the same in light and dark. Red stays for what needs attention. Now: {0}.',
+  'ustawienia z innego urządzenia: {0}': 'settings from another device: {0}', 'To, co tu wybierzesz, idzie za Tobą na każde urządzenie.': 'What you choose here follows you to every device.',
+  'Rozmiar interfejsu i treści oraz kółko myszy ma osobno komputer, osobno telefon.': 'Computer and phone each keep their own interface and content size and mouse wheel.',
+  'To, co tu wybierzesz, zostaje w tej przeglądarce.': 'What you choose here stays in this browser.', 'Nazwa Twojego motywu': 'Your theme\'s name', 'Mój {0}': 'My {0}',
+  '„{0}” jest Twój. Psuj śmiało: „Wróć do zapisanego” oddaje to, co widzisz teraz.': '“{0}” is yours. Break it freely: “Back to saved” returns what you see now.', '„{0}” wrócił do zapisanego.': '“{0}” went back to saved.',
+  '„{0}” zapisany: tu będziesz wracał.': '“{0}” saved: this is where you\'ll come back.', 'Motyw „{0}” usunięty.': 'Theme “{0}” deleted.', 'Nazwa motywu': 'Theme name', 'Twój, z motywu {0}': 'Yours, from the theme {0}',
+  'ruszony od zapisu': 'changed since the save', 'Zrób z tego swój motyw': 'Make this your theme',
+  'Kopia z Twoją nazwą: stroisz ją, psujesz i wracasz do zapisanej.': 'A copy with your name: tune it, break it, go back to the saved one.', 'Zapisz „{0}”': 'Save “{0}”', 'Wróć do zapisanego': 'Back to saved', 'Skopiuj': 'Copy',
+  'Usuń': 'Delete', 'Ciągnij, żeby zmienić szerokość; dwuklik zwija i rozwija': 'Drag to change the width; double-click collapses and expands', 'Wszystkie pulpity (W)': 'All desks (W)', 'dane z domu': 'data from the house',
+  'dane ze starej': 'data from the old one', 'Dom nie podał danych ({0}), więc są z pliku starej Jaskini.': 'The house gave no data ({0}), so it comes from the old Jaskinia file.',
+  'okno {0} na zakładkę „{1}”': 'window {0} to tab “{1}”', 'Okno „{0}” jest na zakładce „{1}”.': 'Window “{0}” is on tab “{1}”.', 'puść: przejdzie na „{0}”': 'release: goes to “{0}”', 'Zawsze na wierzchu': 'Always on top',
+  'zostaje nad innymi, także gdy klikasz w inne': 'stays above others, even when you click on others', 'okno {0}: zawsze na wierzchu': 'window {0}: always on top', 'Przenieś na zakładkę': 'Move to tab',
+  'Przenieś okno na zakładkę': 'Move window to tab', 'Połóż na tym pulpicie': 'Put on this desk', 'skrót do tego okna; dwuklik otwiera je znowu': 'shortcut to this window; double-click opens it again',
+  'Pulpit jeszcze się wczytuje.': 'The desk is still loading.', 'Połóż na Starcie': 'Put on Start', 'jak skrót na pulpicie: dwuklik otwiera to znowu': 'like a desk shortcut: double-click opens it again',
+  'schowa się na pasku na dole; klik tam oddaje je takie, jakie było': 'hides on the bar at the bottom; click there and it comes back as it was',
+  'schowa się na pasku pod Startem; klik tam oddaje je takie, jakie było': 'hides on the bar under Start; click there and it comes back as it was', 'Wszystkie pulpity': 'All desks',
+  'każdy jako obrazek; przenoś okna, zamykaj, nazywaj': 'each as a picture; move windows, close, name', 'Rozmowa': 'Talk', 'Wejścia agentów…': 'Agent access…', 'czeka próśb: {0}': 'requests waiting: {0}',
+  'kto ma klucz do domu, zgoda kodem': 'who has the house key, approval by code',
+  'Dom nie podał danych ({0}), więc ta strona złożyła je sama z pliku starej Jaskini i spisu Miejsca.': 'The house gave no data ({0}), so this page put it together itself from the old Jaskinia file and the Place list.',
+  'Przestrzeń (zakładka Start):': 'Space (Start tab):',
+  'K albo przełącznik: stały (rzeczy tam, gdzie je kładziesz) i ciekły (wypełniają okno, ważniejsze większe); suwak zatrzymuje każdy punkt pomiędzy. Lewy klik zaznacza, ciągnięcie niesie, dwuklik: karta na 90%, prawy: menu, środkowy przesuwa, kółko przybliża, Home wraca do całości. W mozaice: upuść na środek, żeby zamienić, na brzeg, żeby wstawić obok; linia między kaflami i róg kafla zmieniają rozmiar, a rodzinę niesiesz całą, za jej nazwę. W stanie stałym strzałki dosuwają zaznaczone karty (Shift: dalej), + i − przybliżają, F pokazuje zaznaczone, A zaznacza wszystko. Tab wchodzi do rzeczy, strzałki idą do sąsiada, Enter zaznacza, Spacja dokłada, Shift+F10 menu. „?” w pasku mówi, co jest czym.': 'K or the switch: solid (things stay where you put them) or liquid (they fill the window, the more important ones bigger); the slider stops at every point between. Click selects, drag carries, double-click opens a card at 90%, right click opens the menu, middle button pans, wheel zooms, Home shows everything. In the mosaic, drop in the middle to swap, on the edge to insert beside; the line between tiles and a tile\'s corner resize, and you carry a whole family by its name. In solid mode, arrows pull the selected cards closer (Shift: further), + and − zoom, F shows the selected, A selects all. Tab enters items, arrows move to the neighbour, Enter selects, Space adds, Shift+F10 menu. “?” in the bar explains what is what.',
+  'Pusty pulpit': 'Empty desk', 'kładziesz na nim ikony, karteczki i teczki, a okna stoją nad nim, gdzie chcesz': 'you put icons, notes and folders on it, and windows stand above it wherever you want',
+  'każdy jako obrazek': 'each as a picture', 'Pasuje': 'Fits', 'Nie udało się przekazać pliku do pobrania: {0}': 'The file could not be handed over for download: {0}', 'Przekazano do pobrania: {0}': 'Handed over for download: {0}',
+  'Pobierz': 'Download', 'Odrzuć ten plik: nic się nie zapisze': 'Discard this file: nothing will be saved', 'Odrzuć plik': 'Discard file', 'Pobierz {0}': 'Download {0}', 'Pobierz plik: {0}': 'Download file: {0}',
+  'Narzędzie nie przekazało pliku': 'The tool did not hand over the file', 'Pobierz plik {0}': 'Download file {0}', 'narzędzie „{0}” {1}': 'tool “{0}” {1}',
+  'tu jesteś gościem, więc narzędzie tylko czyta': 'you are a guest here, so the tool only reads',
+  'narzędzie „{0}” chciało zapisać, ale ta przeglądarka jest tu gościem: zapis działa po wejściu linkiem właściciela': 'tool “{0}” wanted to save, but this browser is a guest here: saving works after entering by the owner\'s link',
+  'tu jesteś gościem (ta przeglądarka nie weszła drzwiami właściciela), więc narzędzie tylko czyta; zapis działa po wejściu linkiem-zaproszeniem właściciela': 'you are a guest here (this browser did not come in through the owner\'s door), so the tool only reads; saving works after entering by the owner\'s invite link',
+  'Ta wersja gry działa jako przypięty kod projektu bez osobnego wpisu narzędzia w Miejscu, więc nie czyta spisu Miejsca.': 'This game version runs as a pinned project code with no separate tool entry in Place, so it does not read the Place list.',
+  'okno zakłada najwyżej trzy notatki na minutę': 'the window creates at most three notes a minute', 'gość': 'guest', 'przestrzeń: {0}': 'space: {0}', 'przestrzeń: odczyt nie wyszedł ({0})': 'space: reading failed ({0})',
+  'kafle: {0} — {1}': 'tiles: {0}, {1}', 'Co pokazują kafle': 'What the tiles show', 'kafle: {0}': 'tiles: {0}', 'Skład kafli': 'Tile makeup',
+  'To samo daje prawy klik na części kafla. Nazwa zostaje zawsze.': 'Right-clicking part of a tile does the same. The name always stays.', 'Jaskinia będzie się otwierać na zakładce „Start”.': 'Jaskinia will open on the “Start” tab.',
+  'Jaskinia otwiera się tam, gdzie ją zostawisz.': 'Jaskinia opens where you left it.', 'Panel T: skład kafli': 'Panel T: tile makeup', 'Przestrzeń nie dała się wczytać: {0}': 'The space could not be loaded: {0}',
+  'Strojenie się wczytuje…': 'Tuning is loading…', 'Preset „{0}”: nakłada swoje wartości na pokrętła odczucia': 'Preset “{0}”: applies its values to the feel knobs', 'Domyślne': 'Defaults',
+  'Zmiana działa od razu w każdej otwartej Przestrzeni.': 'The change works at once in every open Space.', 'Informacje przy przesuwaniu (położenie, przesunięcie, wymiary)': 'Info while moving (position, offset, size)',
+  'Kopiuj dla agentów': 'Copy for agents', 'Wartości jako JSON do schowka': 'Values as JSON to the clipboard', 'Skopiowane: {0} pokręteł jako JSON.': 'Copied: {0} knobs as JSON.',
+  'Strojenie nie dało się wczytać: {0}': 'Tuning could not be loaded: {0}', 'Połóż pod okna: Start staje się pulpitem': 'Put under the windows: Start becomes a desk',
+  'ten sam Start, tylko pod oknami; reszta stoi, gdzie stała, a Ctrl+Z oddaje': 'the same Start, just under the windows; the rest stays where it was, and Ctrl+Z gives it back', 'Co pokazują kafle…': 'What the tiles show…',
+  'każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części kafla robi to samo': 'each part: always, when it fits, never; right-clicking part of a tile does the same', 'Tego okna już nie ma.': 'This window is gone.',
+  'Teczka': 'Folder', 'rzecz z domu': 'thing from the house', 'pulpit z domu': 'desk from the house', 'słowo w rozmowie': 'word in the talk', 'Tego projektu nie ma w danych.': 'This project is not in the data.', 'Karteczka': 'Note',
+  'notatka przyklejona do pulpitu; piszesz od razu': 'note stuck to the desk; you write at once', 'notatka przyklejona do Startu; piszesz od razu': 'note stuck to Start; you write at once', 'Nowa teczka': 'New folder',
+  'folder: wkładasz do niej, co chcesz': 'folder: put in it whatever you want', 'Zdjęte z tego układu': 'Removed from this layout', 'kafel projektu na tym pulpicie': 'project tile on this desk',
+  'projekt wraca na Start': 'the project goes back to Start', 'Połóż: okno, gra, praca, narzędzie, rozmowa…': 'Put: window, game, work, tool, talk…',
+  'Obrazek na Starcie zostawia właściciel, bo leży w domu.': 'The owner leaves the picture on Start, because it lies in the house.',
+  'Tu nie ma domu, w którym obrazek mógłby leżeć.': 'There is no house here where a picture could lie.', 'Tego obrazka nie umiem przeczytać: {0}.': 'I can\'t read this picture: {0}.', 'obrazek': 'picture',
+  'Obrazek na tło': 'Picture for background', 'Obrazek na pulpit': 'Picture for desk', 'Obrazek na Start': 'Picture for Start', 'Ustaw tło': 'Set background', 'Połóż': 'Put', 'obecne': 'current',
+  '„{0}” leży na Starcie.': '“{0}” lies on Start.', 'pulpit na wierzchu': 'desk on top', 'okna z powrotem nad pulpitem': 'windows back above the desk',
+  'Pokaż pulpit: chowa wszystkie okna nad nim (D)': 'Show desk: hides all windows above it (D)', 'Oddaj okna, które stały nad pulpitem (D)': 'Give back the windows that stood above the desk (D)', 'Pokaż pulpit': 'Show desk',
+  'Oddaj okna': 'Give back windows', '{0}: klik chowa, następny oddaje': '{0}: click hides, the next one gives back', '{0}: klik daje na wierzch': '{0}: click brings to the top',
+  '{0}: schowane, klik oddaje takie, jakie było': '{0}: hidden, click restores it as it was', 'takie, jakie było, na swoje miejsce': 'as it was, back in its place', 'Okna nad Startem': 'Windows above Start',
+  'Widzi ją każdy, kto wejdzie do Jaskini, tak jak cały Start. Gotowe? Dotknij obok.': 'Everyone who enters Jaskinia sees it, just like all of Start. Done? Tap beside it.',
+  'Zostaje w tej przeglądarce. Gotowe? Dotknij obok.': 'It stays in this browser. Done? Tap beside it.',
+  'Ten pulpit jest pełny: zdejmij coś albo połóż to na nowym (plus przy zakładkach).': 'This desk is full: take something off, or put this on a new one (plus at the tabs).', 'mozaika na pulpicie': 'mosaic on the desk',
+  'z mozaiki na pulpit': 'from the mosaic to the desk', 'Leży na tym pulpicie. Gotowe? Kliknij obok.': 'It lies on this desk. Done? Click beside it.',
+  'Przytrzymaj palec w pustym miejscu, a położysz tu, co chcesz.': 'Hold your finger on an empty spot and you\'ll put here whatever you want.',
+  'Plus na dole albo T otwiera okno, prawy klik kładzie tu, co chcesz, a dwuklik pisze karteczkę.': 'Plus at the bottom or T opens a window, right click puts here whatever you want, double-click writes a note.',
+  'Wczytuję pulpit…': 'Loading the desk…', 'Menu pulpitu: połóż, szukaj, układ, tło': 'Desk menu: put, search, layout, background', 'Otwórz okno na tym pulpicie': 'Open a window on this desk',
+  'Okna tej zakładki': 'Windows of this tab', 'pulpit z zakładki „{0}”': 'desk from tab “{0}”', 'okna w siatce': 'windows in a grid', 'Start pod oknami': 'Start under the windows', 'Start jako okno': 'Start as a window',
+  'Pulpit: Start': 'Desk: Start', 'Pulpit „{0}”': 'Desk “{0}”', 'Szukaj na pulpicie…': 'Search the desk…', 'co nie pasuje, gaśnie; Enter zaznacza resztę': 'what doesn\'t match fades; Enter selects the rest',
+  'Kafle i ręka…': 'Tiles and hand…', 'co na nich widać, wielkość, przyciąganie, podpowiedzi': 'what shows on them, size, snapping, hints', 'chowa wszystkie okna na pasek': 'hides all windows onto the bar',
+  'te, które stały nad pulpitem': 'those that stood above the desk', 'Zrób z pulpitu okno': 'Make the desk a window',
+  'Start staje w oknie, a pod nim znowu nic nie leży; Ctrl+Z oddaje': 'Start stands in a window, and again nothing lies under it; Ctrl+Z gives it back',
+  'Połóż Start pod okna: staje się pulpitem': 'Put Start under the windows: it becomes a desk', 'Puść okna z siatki': 'Release windows from the grid', 'Zrób z tej zakładki pulpit': 'Make this tab a desk',
+  'okna zostają tam, gdzie są, a Start leży pod nimi; Ctrl+Z oddaje': 'windows stay where they are, and Start lies under them; Ctrl+Z gives it back',
+  'okna zostają dokładnie tam, gdzie są, tylko już swobodne; Ctrl+Z oddaje siatkę': 'windows stay exactly where they are, only free now; Ctrl+Z restores the grid', 'Ułóż okna w siatkę': 'Arrange windows in a grid',
+  'ci sami sąsiedzi, bez dziur między nimi; Ctrl+Z oddaje': 'the same neighbours, no gaps between them; Ctrl+Z gives it back', 'Otwórz okno…': 'Open window…',
+  'edytor, gra, praca, rozmowa: staje od razu na wolnym miejscu': 'editor, game, work, talk: appears at once on a free spot', 'Otwórz okno': 'Open window',
+  'Enter albo klik otwiera na wolnym miejscu. Przeciągnij, żeby postawić samemu.': 'Enter or click opens it on a free spot. Drag to place it yourself.', 'Pisz na karteczce': 'Write on a note',
+  'Zaznacz coś na pulpicie, a tu stanie jego karta.': 'Select something on the desk, and its card will appear here.', 'wczoraj {0}': 'yesterday {0}', 'Jeszcze nic tu nie zapisałeś.': 'You haven\'t saved anything here yet.',
+  'od Twojej wizyty: {0}': 'since your visit: {0}', 'Pokaż, które': 'Show which', 'Schowaj do następnej zmiany': 'Hide until the next change', 'Moja rodzina': 'My family',
+  'Zapisane układy i kosz są już prawie za duże, żeby przechodzić na drugie urządzenie: opróżnij kosz albo usuń stare układy.': 'Saved layouts and the bin are already almost too big to move to a second device: empty the bin or delete old layouts.',
+  'dom: {0}': 'house: {0}',
+  'Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zapisy „całej Jaskini” (Ustawienia → Zapisane układy).': 'Jaskinia weighs {0} KB, and the house takes at most 60 KB, so it stays only in this browser. The heaviest are the saves of “the whole Jaskinia” (Settings → Saved layouts).',
+  'dom: kopie ważą {0} KB, idą bez nich': 'house: copies weigh {0} KB, they go without them', 'dom: stan wczytany': 'house: state loaded', 'dom: stanu nie da się wczytać ({0})': 'house: state cannot be loaded ({0})',
+  '{0} na Twoje słowo: otwórz „Czeka na Ciebie”': '{0} at your word: open “Waiting for you”', 'propozycja przyjęta: {0}': 'proposal accepted: {0}', 'propozycja odrzucona: {0}': 'proposal rejected: {0}',
+  'Przyjęte: {0} od {1}. Leży teraz w domu.': 'Accepted: {0} from {1}. It now lies in the house.',
+  'Odrzucone: propozycja od {0}. Zostaje w historii domu z Twoim powodem.': 'Rejected: proposal from {0}. It stays in the house\'s history with your reason.', 'To jest publikacja': 'This is a publication',
+  'Przyjmij i pokaż': 'Accept and show', 'Rozstrzyga właściciel: wejdź swoim linkiem albo odciskiem.': 'The owner decides: enter with your link or fingerprint.',
+  'Dom nie odpowiedział ({0}); spróbuj za chwilę.': 'The house did not answer ({0}); try again in a moment.', 'propozycja: dom odmówił ({0})': 'proposal: the house refused ({0})', 'Dlaczego nie': 'Why not',
+  'Dlaczego nie (zostanie przy propozycji, agent to przeczyta)': 'Why not (it stays with the proposal, the agent will read it)', 'Odrzuć z powodem': 'Reject with a reason', 'Odrzuć': 'Reject',
+  'Dzisiejszego stanu nie dało się przeczytać.': 'Today\'s state could not be read.', 'Czytam, jak ta rzecz wygląda dziś…': 'Reading how this thing looks today…',
+  'Co zmieni wobec dzisiejszego stanu': 'What it changes from today\'s state', '{0} proponuje {1}': '{0} proposes {1}', 'powód agenta: {0}': 'agent\'s reason: {0}', 'Całe słowo': 'Whole word', 'Dane propozycji': 'Proposal data',
+  '(ucięte: pokazane {0} z {1} znaków; całość w domu)': '(cut off: showing {0} of {1} characters; the whole thing is in the house)', 'Pokaż projekt {0}': 'Show project {0}',
+  'Przyjmij w dzisiejszej wersji': 'Accept in today\'s version', 'Przyjmij': 'Accept', 'Przyjmij: {0}': 'Accept: {0}', 'Odrzuć: {0}': 'Reject: {0}', 'z powodem': 'with a reason', 'Odrzuć z powodem: {0}': 'Reject with a reason: {0}',
+  'Wróć do listy': 'Back to the list', 'Znów liczy się w pasku': 'Counts again in the bar',
+  'Odkłada bez odpowiedzi: przestaje liczyć się w pasku, na każdym urządzeniu; wraca jednym kliknięciem': 'Sets aside without an answer: stops counting in the bar, on every device; comes back with one click',
+  'Twoja odpowiedź czeka w „Odpowiedz”, nic nie zginęło.': 'Your answer waits in “Reply”, nothing was lost.', 'prośba załatwiona: {0}': 'request handled: {0}',
+  'Załatwione. {0} przeczyta Twoją odpowiedź w domu.': 'Handled. {0} will read your reply in the house.', 'Załatwione: prośba od {0} schodzi z listy.': 'Handled: the request from {0} leaves the list.',
+  'Załatwia właściciel: wejdź swoim linkiem albo odciskiem.': 'The owner handles it: enter with your link or fingerprint.',
+  'Ktoś zmienił tę prośbę przed chwilą; lista się odświeżyła, spróbuj jeszcze raz.': 'Someone changed this request a moment ago; the list refreshed, try again.',
+  'Twoja odpowiedź (zostanie przy prośbie, agent ją przeczyta)': 'Your reply (it stays with the request, the agent will read it)', 'Odpowiedz: {0}': 'Reply: {0}', 'prosi {0}': 'asked by {0}', 'pilne': 'urgent',
+  'Otwórz · {0}': 'Open · {0}', 'Załatwione': 'Handled', 'Zdejmuje prośbę z listy; agent widzi, że załatwiona': 'Takes the request off the list; the agent sees it is handled', 'Załatwione: {0}': 'Handled: {0}',
+  'Napisz odpowiedź; prośba schodzi jako załatwiona, a agent ją przeczyta': 'Write a reply; the request goes off as handled, and the agent will read it', 'Układ „{0}” z tej chwili': 'Layout “{0}” from this moment',
+  'Ostatnie odpowiedzi na Twoje uwagi': 'Latest replies to your remarks', 'pod uwagą „{0}”': 'under the remark “{0}”', 'Twoje uwagi czekają na odpowiedź': 'Your remarks wait for a reply', 'w domu od {0}': 'in the house since {0}',
+  'Prośb nie udało się teraz odświeżyć; widzisz je z poprzedniego odczytu.': 'The requests could not be refreshed now; you see them from the last read.',
+  'Prośb agentów nie udało się przeczytać z domu; spróbuję znów za chwilę.': 'The agent requests could not be read from the house; I\'ll try again in a moment.', 'Prośby do Ciebie': 'Requests to you',
+  'Prośby do właściciela': 'Requests to the owner', 'Załatwia właściciel.': 'The owner handles it.', 'Na Twoje słowo': 'At your word', 'Na słowo właściciela': 'At the owner\'s word',
+  'Ta strona nie ma domu, z którym mogłaby rozmawiać (kopia z pliku).': 'This page has no house to talk to (a copy from the file).',
+  'Propozycji nie udało się przeczytać z domu; spróbuję znów za chwilę.': 'Proposals could not be read from the house; I\'ll try again in a moment.',
+  'Żaden agent nic Ci teraz nie proponuje.': 'No agent is proposing anything to you now.',
+  'Prośby agentów do Ciebie też pojawiają się tutaj; część pytań przychodzi jeszcze w rozmowie z nimi.': 'Agent requests to you also appear here; some questions still come in the talk with them.',
+  'Żaden agent nic teraz nie proponuje właścicielowi.': 'No agent is proposing anything to the owner now.', 'Przyjmuje albo odrzuca właściciel.': 'The owner accepts or rejects.',
+  'Odłożone przez Ciebie: {0} (nie liczą się w pasku)': 'Set aside by you: {0} (not counted in the bar)',
+  'Agenci wchodzą do domu drzwiami dla agentów: {0} (opis i wtyczka MCP: {1}).': 'Agents enter the house through the agent door: {0} (description and MCP plugin: {1}).',
+  'Okno nie dało się wczytać: {0}': 'The window could not be loaded: {0}', 'czeka': 'waiting', '{0} · {1}': '{0} · {1}', 'czeka na odpowiedź': 'waiting for a reply',
+  'Nikt jeszcze nic do Ciebie nie napisał.': 'Nobody has written to you yet.', 'Rozmowa: czeka na Ciebie nowe stanowisko ({0}), nowych słów: {1}': 'Talk: a new position is waiting for you ({0}), new words: {1}',
+  'Tego nie da się tu położyć.': 'This can\'t be put here.', 'Pulpit się nie wczytał, więc nic tam nie położyłem.': 'The desk did not load, so nothing was put there.',
+  'tu nie da się położyć: to okno nie ma linku': 'can\'t put it here: this window has no link', 'puść: wklei tekst do słowa': 'release: pastes the text into the word',
+  'puść: wstawi link do słowa': 'release: inserts the link into the word', 'to zakładka, na której jesteś': 'this is the tab you\'re on', 'puść: ikona na „{0}”': 'release: icon on “{0}”',
+  'zatrzymaj: przejdziesz · puść: ikona na „{0}”': 'hold: you go there · release: icon on “{0}”', 'tu nie da się położyć': 'can\'t put it here', 'zatrzymaj: przejdziesz na „{0}”': 'hold: you go to “{0}”',
+  'puść: do teczki „{0}”': 'release: into folder “{0}”', 'puść: okno tutaj · z Altem ikona': 'release: window here · with Alt, an icon', 'puść: ikona na pulpicie': 'release: icon on the desk',
+  'puść: „{0}” wraca na pulpit, tutaj': 'release: “{0}” goes back to the desk, here', 'puść: karteczka tutaj': 'release: note here', 'puść: {0}': 'release: {0}', 'puść: otworzy się w tym oknie': 'release: opens in this window',
+  'puść: okno tutaj': 'release: window here', 'puść: menu tej rzeczy': 'release: this thing\'s menu', 'puść: nic się nie zmieni': 'release: nothing will change', 'Nie udało się położyć: {0}': 'Could not put it down: {0}',
+  '„{0}” leży w teczce „{1}”.': '“{0}” lies in folder “{1}”.', 'Połóż na pulpicie': 'Put on the desk', 'skrót do tej rzeczy, nic się nie przenosi': 'shortcut to this thing, nothing moves', 'Do teczki…': 'To folder…',
+  'najpierw otwórz Start': 'open Start first', 'Na zakładkę…': 'To tab…', 'Skopiowane: {0}. Ctrl+V kładzie skrót na pulpicie, a w tekście daje link.': 'Copied: {0}. Ctrl+V puts a shortcut on the desk, and in text gives a link.',
+  'Wklejone: {0}. Ctrl+Z oddaje.': 'Pasted: {0}. Ctrl+Z gives it back.',
+  'Mapa działek układa się sama, według wielkości projektów. Na Starcie każdy kafel kładziesz, gdzie chcesz.': 'The land map arranges itself by project size. On Start you put each tile wherever you want.',
+  'Pokaż Start w tym oknie': 'Show Start in this window', 'dom odpowiedział {0}': 'the house answered {0}',
+  'ta przeglądarka nie umie podpisać dotknięciem; zatwierdź na telefonie': 'this browser can\'t sign with a touch; approve on the phone', 'przeglądarka nie podała podpisu': 'the browser gave no signature',
+  'Na Twoją zgodę czeka 1 prośba agenta: otwórz „Wejścia agentów”': '1 agent request waits for your consent: open “Agent access”',
+  'Na Twoją zgodę czeka próśb agentów: {0}. Otwórz „Wejścia agentów”': 'Agent requests waiting for your consent: {0}. Open “Agent access”',
+  'program na komputerze, na którym otwarto prośbę (np. Claude Code)': 'program on the computer where the request was opened (e.g. Claude Code)',
+  'zwykły adres konektora w Claude (czat, Cowork)': 'a plain connector address in Claude (chat, Cowork)',
+  'Tego adresu nie da się odczytać. Wpuść tylko, jeśli wiesz, skąd ta prośba.': 'This address cannot be read. Let it in only if you know where this request comes from.',
+  'Ten adres nie należy ani do Claude, ani do tego komputera: wpuść tylko, jeśli znasz program, który o to prosi.': 'This address belongs neither to Claude nor to this computer: let it in only if you know the program asking.',
+  'Kod z ekranu prośby': 'Code from the request screen', 'Znajdź prośbę': 'Find the request', 'Wpisz kod z ekranu prośby.': 'Enter the code from the request screen.', 'Wpuść (odcisk)': 'Let in (fingerprint)',
+  'ta przeglądarka nie umie podpisać dotknięciem': 'this browser can\'t sign with a touch', 'Odmów': 'Refuse', 'Wpuszczony jako {0}. Ekran z prośbą sam ruszy dalej.': 'Let in as {0}. The request screen moves on by itself.',
+  'wejście agenta: wpuszczony {0}': 'agent entry: let in {0}', 'Odmówione. Program dostanie odmowę.': 'Refused. The program will get a refusal.', 'wejście agenta: odmowa': 'agent entry: refusal', 'Program': 'Program', 'Kod': 'Code',
+  'Wraca pod adres': 'Returns to address', 'Imię w domu': 'Name in the house',
+  'nowy klucz obok tego, który {0} już ma (inna rozmowa albo inny komputer tego samego programu)': 'a new key next to the one {0} already has (another talk or another computer of the same program)',
+  'Sprawdź, czy kod, program i adres są te same co na ekranie prośby. Wpuszczasz tylko tę prośbę.': 'Check that the code, program and address are the same as on the request screen. You let in only this request.',
+  'Wpuszczać agentów i odbierać im klucze możesz tylko jako właściciel. Ta przeglądarka nie weszła jeszcze Twoimi drzwiami.': 'Only the owner can let agents in and take their keys back. This browser has not yet come in through your door.',
+  'Czeka {0} o wejście. Wpuszczasz tylko tę, której kod widzisz na swoim ekranie.': '{0} waits to enter. You let in only the one whose code you see on your screen.', 'Kto ma klucz': 'Who has a key',
+  'Lista się nie wczytała: {0}': 'The list did not load: {0}', 'program: {0}, wraca pod {1}': 'program: {0}, returns to {1}', 'klucz od {0}, odebrany {1}{2}': 'key from {0}, taken back {1}{2}', 'klucz od {0}{1}': 'key from {0}{1}',
+  ', ostatnio w domu {0}': ', last in the house {0}', 'Na pewno? Odbierz': 'Are you sure? Take back', 'Odbierz klucz': 'Take back key',
+  'Od następnego żądania {0} nie wejdzie, a jego połączenia na żywo się zamkną; ślady w historii zostają.': 'From its next request, {0} will not get in, and its live connections will close; traces stay in the history.',
+  'Odbierz klucz: {0}': 'Take back key: {0}', 'Klucz odebrany: {0}.': 'Key taken back: {0}.', 'wejście agenta: klucz odebrany {0}': 'agent entry: key taken back {0}', 'Żaden agent nie ma teraz klucza.': 'No agent has a key now.',
+  '„Może budzić innych”: jego „@wake Imię” budzi wołanego od razu, jak Twoje. Bez tego wołany przeczyta słowo, gdy sam wstanie.': '“May wake others”: his “@wake Name” wakes the one called at once, like yours. Without it, the one called reads the word when they wake up themselves.',
+  'Odebrane klucze: {0}': 'Keys taken back: {0}',
+  'Tu wpuszczasz agentów do domu i odbierasz im klucze. Gdy agent prosi o wejście (z Claude Code, z konektora w Claude albo z innego programu), jego program pokazuje kod: wpisz go tutaj i wpuść odciskiem.': 'Here you let agents into the house and take their keys back. When an agent asks to enter (from Claude Code, from a connector in Claude, or from another program), its program shows a code: type it here and let it in with your fingerprint.',
+  'Prośba o wejście': 'Request to enter',
+  'To samo działa na stronie {0}, także na telefonie. Klucza agenta to okno nie widzi: dostaje go program.': 'The same works on the {0} page, also on the phone. This window does not see the agent\'s key: the program gets it.',
+  'Na pulpicie': 'On the desk', 'karteczka': 'note', 'teczka': 'folder', 'link': 'link', 'skrót': 'shortcut', '{0} w teczce „{1}”': '{0} in folder “{1}”', '{0} na pulpicie': '{0} on the desk',
+  '„{0}” stoi w nowej zakładce. Ctrl+Z ją zabiera.': '“{0}” stands in a new tab. Ctrl+Z takes it away.', '„{0}” odłożone. Leży w domu, nic się nie zmieniło.': '“{0}” set aside. It lies in the house, nothing changed.',
+  'Wróć do niego': 'Go back to it', 'przejęcie pulpitu „{0}”': 'taking over desk “{0}”', 'Na pulpicie pod oknami: {0}': 'On the desk under the windows: {0}',
+  'Ten pulpit jest za duży o {0} KB, więc nic nie poszło. Najwięcej miejsca zajmują: {1}.': 'This desk is {0} KB too big, so nothing went through. The most space is taken by: {1}.',
+  'Oddaję stanowisko „{0}”.': 'Handing over the position “{0}”.', 'Co zrobiłem i co dalej': 'What I did and what\'s next', 'Co zrobiłem, co dalej?': 'What I did, what\'s next?',
+  'Co tu jest do zrobienia? Puste zostawia sam pulpit.': 'What is to be done here? Left empty, the desk does it alone.', 'obudź od razu (zużyje limit)': 'wake now (uses up the limit)', 'Kto ma to dostać': 'Who gets this',
+  'Dla kogo:': 'For whom:', 'z treścią notatek i karteczek': 'with the text of notes and sticky notes', 'Pokaż wizytówkę pulpitu': 'Show the desk\'s card',
+  'kto zostawił, na czym stoi i co dalej': 'who left it, where it stands and what\'s next', '{0} zostawia Ci stanowisko „{1}”.': '{0} leaves you the position “{1}”.', 'Weź': 'Take', 'stanowisko · {0} · {1}': 'position · {0} · {1}',
+  'Dalej: {0}': 'Next: {0}', 'Schowaj': 'Hide', 'Zniknie stąd do następnej wersji. Zostaje w „Pulpity w domu”.': 'It will disappear from here until the next version. It stays in “Desks in the house”.',
+  '{0}: nowa wersja stanowiska, {1}': '{0}: new version of the position, {1}', 'Nowe słowa przy tym: {0}. {1}: {2}': 'New words with this: {0}. {1}: {2}', '„{0}”: zmienione przez: {1}': '“{0}”: changed by: {1}',
+  '{0}: nowa wersja gry „{1}”': '{0}: new version of the game “{1}”', 'Wizytówka stanowiska': 'Workstation card', 'Rozwiń wizytówkę; można ją przenieść': 'Expand the card; it can be moved', 'Twoje stanowisko': 'Your position',
+  'zostawia {0}': 'leaves {0}', 'Zwiń do paska z nazwą': 'Collapse to a bar with the name', 'Zwiń wizytówkę': 'Collapse card', 'Schowaj. Wraca z menu zakładki.': 'Hide. It comes back from the tab menu.',
+  'Schowaj wizytówkę': 'Hide card', 'Wizytówka schowana. Wraca z prawego kliknięcia na zakładce.': 'Card hidden. It comes back from a right click on the tab.', 'Dalej': 'Next', 'odhaczony krok': 'ticked step',
+  'krok znów do zrobienia': 'step to do again', 'Od Twojego ostatniego spojrzenia': 'Since your last look', 'Od Twojego ostatniego spojrzenia nic się nie ruszyło.': 'Nothing has moved since your last look.',
+  'Jest nowsza wersja. ': 'There is a newer version. ', 'Biorę': 'I\'ll take it', 'Zostaje u Ciebie; po prostu pracuj': 'Stays with you; just work',
+  'Zakładka znika, stanowisko zostaje w domu': 'The tab disappears, the position stays in the house', 'Oddaj…': 'Give back…', 'Zostaw z powrotem z jednym zdaniem': 'Leave it back with one sentence', 'Napisz': 'Write',
+  'Powiedz coś przy tym stanowisku': 'Say something about this position', 'przeniesiona wizytówka': 'moved card', 'Zamknij pulpit „{0}” (do kosza; Ctrl+Z oddaje)': 'Close desk “{0}” (to the bin; Ctrl+Z gives it back)',
+  'Zamknij pulpit „{0}”': 'Close desk “{0}”', 'Dwuklik: zmień nazwę': 'Double-click: rename', 'schowane: {0}': 'hidden: {0}', 'nowa zakładka, czysta': 'new tab, clean', 'Zostawione przez agentów': 'Left by agents',
+  'zamknięcie pulpitu „{0}”': 'closing desk “{0}”', 'Pulpit „{0}” zamknięty: leży w koszu.': 'Desk “{0}” closed: it lies in the bin.', 'kolejność pulpitów': 'order of desks', 'nazwa pulpitu „{0}”': 'name of desk “{0}”',
+  'Przejdź tutaj': 'Go here', 'Przesuń wcześniej': 'Move earlier', 'Przesuń dalej': 'Move later', 'Zamknij pulpit (do kosza)': 'Close desk (to the bin)', 'Pulpity': 'Desks', 'Zamknij (Esc)': 'Close (Esc)', 'schowane': 'hidden',
+  'Na tym pulpicie jest tylko jedno okno.': 'There is only one window on this desk.', 'Przełącz okno': 'Switch window', 'przestrzeń': 'space',
+  'Przestrzeń: Twoje projekty. Strzałki: następna rzecz, Enter: zaznacz, Spacja: dołóż do zaznaczenia, Shift+F10: menu, K: stały i ciekły, ?: co to jest.': 'Space: your projects. Arrows: next thing, Enter: select, Space: add to selection, Shift+F10: menu, K: solid and liquid, ?: what is this.',
+  'Kolor: ostatni commit w chwili danych': 'Colour: last commit at the time of the data', 'Ostatni commit:': 'Last commit:', 'zakończone': 'finished', 'Oddal (kółko w dół)': 'Zoom out (wheel down)', 'Oddal': 'Zoom out',
+  'Przybliżenie stanu stałego': 'Zoom of the solid state', 'Przybliż (kółko w górę)': 'Zoom in (wheel up)', 'Przybliż': 'Zoom in', 'Pokaż wszystko (Home albo 0)': 'Show all (Home or 0)',
+  'Mapka: kliknij, żeby tam pojechać': 'Mini-map: click to go there', 'Rzeczy są poza oknem. Kliknij: pokaż wszystko (Home)': 'Things are outside the window. Click: show all (Home)', 'rzeczy są tam': 'things are there',
+  'kolejność na telefonie': 'order on the phone', 'rozmiar rzeczy': 'size of things', 'grupa': 'group', 'przesunięcie': 'move', 'do rodziny „{0}”': 'to family “{0}”', 'do teczki „{0}”': 'to folder “{0}”',
+  'zamiana z „{0}”, razem z rodzinami': 'swap with “{0}”, together with the families', 'zamiana z „{0}”': 'swap with “{0}”', 'przy krawędzi, obok wszystkiego': 'at the edge, beside everything',
+  'obok rodziny „{0}”': 'beside family “{0}”', 'obok „{0}”, do rodziny „{1}”': 'beside “{0}”, into family “{1}”', 'obok „{0}”, poza rodzinami': 'beside “{0}”, outside the families', 'obok „{0}”': 'beside “{0}”',
+  'róg kafla': 'tile corner', 'linia mozaiki': 'mosaic line', 'drobne': 'small', 'zamiana rodzin': 'family swap', 'rodzina obok': 'family beside', 'do rodziny: {0}': 'to family: {0}', 'zamiana w mozaice': 'swap in the mosaic',
+  'wstawienie obok': 'insert beside', 'położenie': 'position', 'wielkość zaznaczonych': 'size of selected', 'Zaznacz najpierw kafle, z których zrobić ramkę.': 'First select the tiles to make a frame from.',
+  'Tryb „?”: najedź na cokolwiek w Przestrzeni albo w jej pasku. Esc albo „?” wyłącza.': '“?” mode: hover over anything in the Space or its bar. Esc or “?” turns it off.',
+  'Ustalenia do Twojej decyzji: liczba w kółku. Pomarańcz zwykle, czerwień, gdy któreś jest wysokie. Podpowiedź mówi też, ile już zdecydowanych.': 'Findings for your decision: the number in the circle. Orange usually, red when one is high. The hint also says how many are already decided.',
+  'Kropka w barwie ręki: w tym projekcie coś przybyło od Twojej ostatniej wizyty.': 'Dot in the hand\'s colour: something has been added to this project since your last visit.',
+  'Zagraj: klik gra w oknie Jaskini, Shift w nowym oknie obok, Ctrl w karcie przeglądarki. Przekreślone: link nie odpowiada.': 'Play: click plays in the Jaskinia window, Shift in a new window beside, Ctrl in a browser tab. Struck through: the link does not respond.',
+  'Rodzina (stan stały): złap za nazwę, żeby nieść całą rodzinę. Prawy klik: zaznacz ją, przybliż, wróć pod regułę.': 'Family (solid state): grab the name to carry the whole family. Right click: select it, zoom in, go back under the rule.',
+  'Dzielnica drobnych: rzeczy za małe na tekst w tym oknie. Klik przybliża, drugi klik wraca.': 'Small-things district: things too small for text in this window. Click zooms in, a second click goes back.',
+  'Rodzina (stan ciekły): złap za nazwę i przenieś ją całą; na środek innej rodziny: zamiana, na brzeg: obok. Klik zaznacza jej projekty, prawy klik: menu.': 'Family (liquid state): grab the name and move it whole; onto the middle of another family: swap, at the edge: beside. Click selects its projects, right click: menu.',
+  'Róg kafla: ciągnij, żeby zmienić szerokość i wysokość naraz; sąsiedzi rosną i maleją razem, kolejność zostaje.': 'Tile corner: drag to change width and height at once; neighbours grow and shrink together, the order stays.',
+  'Linia mozaiki: ciągnij, żeby przesunąć granicę; sąsiedzi rosną i maleją razem, kolejność zostaje.': 'Mosaic line: drag to move the boundary; neighbours grow and shrink together, the order stays.',
+  'Krawędź rzeczy „{0}”: ciągnij, żeby zmienić rozmiar (każdy bok i róg). Rozmiar z ręki zostaje, aż wybierzesz „Rozmiar znów z miary”.': 'Edge of “{0}”: drag to resize (each side and corner). A hand-set size stays until you choose “Size from the measure again”.',
+  'Rzecz „{0}”: klik zaznacza i prowadzi Kartę, ciągnięcie niesie, dwuklik otwiera kartę na 90%, prawy klik menu. Barwa: życie, kółko: ustalenia, ▶: da się zagrać.': 'Thing “{0}”: click selects and leads the Card, drag carries, double-click opens the card at 90%, right click opens the menu. Colour: life, circle: findings, ▶: can be played.',
+  'W mozaice: upuść na środek innej, żeby się zamienić, na brzeg, żeby wstawić obok.': 'In the mosaic: drop on the middle of another to swap, on the edge to insert beside.',
+  'W stanie stałym: kładziesz ją, gdzie chcesz; karta, na którą ją położysz, odsuwa się na wolne miejsce (przełącznik w pasku).': 'In solid state you put it where you want; the card you put it on moves aside to a free spot (switch in the bar).',
+  'W stanie stałym: kładziesz ją, gdzie chcesz; karty mogą na siebie nachodzić (przełącznik w pasku).': 'In solid state you put it where you want; cards may overlap (switch in the bar).',
+  'Puste miejsce: środkowy przycisk przesuwa widok, kółko przybliża, lewy ciągnięty zaznacza ramką, prawy klik: pokaż wszystko i układy. Home: wszystko w oknie.': 'Empty space: the middle button pans the view, the wheel zooms, left drag selects with a frame, right click: show all and layouts. Home: everything in the window.',
+  'Puste miejsce w mozaice: prawy klik daje Pokaż wszystko, Nadmuchaj od nowa, Ułóż od nowa. Kółko przybliża jak lupa, Home wraca.': 'Empty space in the mosaic: right click gives Show all, Inflate again, Arrange again. The wheel zooms like a magnifier, Home goes back.',
+  'Gość nie cofa wersji domu.': 'A guest does not undo the house version.', 'Nie ma wcześniejszej wersji układu do cofnięcia.': 'There is no earlier layout version to undo.',
+  'Cofnięte: poprzednia wersja układu (z domu)': 'Undone: previous layout version (from the house)', 'Rozwiń ramkę': 'Expand frame', 'Zwiń ramkę do paska': 'Collapse frame to a bar',
+  'W ramce leży też: {0}. Wyciągnij, a przestanie do niej należeć.': 'The frame also holds: {0}. Pull it out and it stops belonging to it.', 'zwinięta ramka': 'collapsed frame', 'rozwinięta ramka': 'expanded frame',
+  'rozwiązana ramka': 'dissolved frame', 'Ramka „{0}” rozwiązana; kafle zostały, gdzie były. Ctrl+Z oddaje.': 'Frame “{0}” dissolved; the tiles stayed where they were. Ctrl+Z gives it back.',
+  'W tej ramce nic nie leży.': 'Nothing lies in this frame.', 'Kolor ramki': 'Frame colour', 'kolor ramki': 'frame colour', 'Rozwiń': 'Expand', 'Zwiń do paska': 'Collapse to bar',
+  'zostaje sama nazwa i liczba; klik rozwija': 'only the name and number stay; click expands', 'Rozwiąż ramkę': 'Dissolve frame', 'kafle zostają, gdzie są': 'tiles stay where they are',
+  'piszesz od razu tutaj': 'you write right here at once', 'Połóż tu…': 'Put here…', 'wielkość ramki': 'frame size', 'ramka przesunięta': 'frame moved', 'tło': 'background', 'Tło…': 'Background…',
+  'barwa, widok za oknem albo Twój obrazek; każdy układ ma swoje': 'colour, the view behind the window or your picture; each layout has its own', 'Tło tego układu': 'Background of this layout',
+  'Ułóż według wzoru…': 'Arrange by pattern…', 'ikony, teczki, siatka, mozaika; jedno Ctrl+Z oddaje': 'icons, folders, grid, mosaic; one Ctrl+Z gives it back', 'Bez rodziny': 'No family',
+  'Nazwa nowej rodziny': 'Name of the new family', 'nowa rodzina: {0}': 'new family: {0}', 'Rodzina zaznaczonych ({0})': 'Family of selected ({0})', 'Rodzina: {0}': 'Family: {0}',
+  'Zaznaczone idą do rodziny': 'Selected go to the family', 'Ten projekt idzie do rodziny': 'This project goes to the family', 'Nowa rodzina…': 'New family…', 'z tych {0}; nazwę dajesz Ty': 'of these {0}; you give the name',
+  'nazwę dajesz Ty': 'you give the name', 'Wróć do swojej: {0}': 'Return to your own: {0}', 'Wróć do swoich rodzin': 'Return to your families', 'do swojej rodziny': 'to its own family', 'położone: {0}': 'placed: {0}',
+  'zdjęte ze Startu': 'taken off Start', 'Zdjęta teczka „{0}” razem z tym, co w niej było ({1}). Ctrl+Z oddaje.': 'Folder “{0}” taken off together with what was in it ({1}). Ctrl+Z gives it back.',
+  'Zdjęte ze Startu: {0}. Ctrl+Z oddaje.': 'Taken off Start: {0}. Ctrl+Z gives it back.',
+  '„{0}” nie leży już na tym układzie; projekt jest cały. Ctrl+Z oddaje.': '“{0}” no longer lies on this layout; the project is whole. Ctrl+Z gives it back.',
+  'Zdjęte: „{0}”. Ctrl+Z oddaje.': 'Taken off: “{0}”. Ctrl+Z gives it back.', 'z powrotem na Starcie: {0}': 'back on Start: {0}', '„{0}” do teczki „{1}”': '“{0}” into folder “{1}”', '{0} do teczki „{1}”': '{0} into folder “{1}”',
+  '„{0}” jest w teczce „{1}”. Ctrl+Z oddaje.': '“{0}” is in folder “{1}”. Ctrl+Z gives it back.', 'W teczce „{1}”: +{0}. Ctrl+Z oddaje.': 'In folder “{1}”: +{0}. Ctrl+Z gives it back.', 'nowa teczka': 'new folder',
+  'wyjęte z teczki': 'taken out of the folder', '„{0}” leży znowu na Starcie. Ctrl+Z oddaje.': '“{0}” lies on Start again. Ctrl+Z gives it back.',
+  'Wyjęte z teczki: {0}. Ctrl+Z oddaje.': 'Taken out of the folder: {0}. Ctrl+Z gives it back.', 'rozpakowana teczka: {0}': 'unpacked folder: {0}',
+  'Teczka „{0}” rozpakowana. Ctrl+Z oddaje.': 'Folder “{0}” unpacked. Ctrl+Z gives it back.', '„{0}” z teczki': '“{0}” from the folder', 'Zaznaczone do teczki ({0})': 'Selected to folder ({0})', 'Do teczki': 'To folder',
+  'z tych {0}': 'of these {0}', 'Wyjmij na pulpit': 'Take out to the desk', 'Napisz…': 'Write…', 'Połóż…': 'Put…',
+  'okno, grę, pracę, narzędzie, rozmowę; dwuklik na tym otwiera': 'window, game, work, tool, talk; double-click on this opens',
+  'wkładasz do niej, co chcesz: upuść kafel na teczce': 'you put in it whatever you want: drop a tile on the folder', 'Oddaj zdjęte projekty ({0})': 'Give back the taken-off projects ({0})',
+  'każdy wraca tam, skąd zszedł': 'each goes back to where it came from',
+  '„{0}” to projekt, a jego nazwa jest wspólna dla całej Jaskini. Własną nazwę mają skróty, okna i rodziny.': '“{0}” is a project, and its name is shared by the whole Jaskinia. Shortcuts, windows and families have their own names.',
+  'Nazwa na Starcie': 'Name on Start', 'nazwa: {0}': 'name: {0}', 'Tylko ikona': 'Icon only', 'tylko ikona': 'icon only', 'Większy: pokaże, co jest w środku': 'Larger: it will show what is inside', 'żywy kafel': 'live tile',
+  'Kolor karteczki': 'Note colour', 'kolor karteczki': 'note colour', 'Zmień nazwę…': 'Rename…', 'tylko tutaj, na Starcie': 'only here, on Start', 'Rozpakuj teczkę': 'Unpack folder',
+  'wszystko z niej wraca na Start, teczka znika': 'everything from it goes back to Start, the folder disappears', 'Zrób z tego tło': 'Make this the background',
+  'Wycięte: {0}. Ctrl+V kładzie, Ctrl+Z oddaje.': 'Cut: {0}. Ctrl+V puts it down, Ctrl+Z gives it back.', 'Skopiowane: {0}. Ctrl+V kładzie, także na innym pulpicie.': 'Copied: {0}. Ctrl+V puts it down, also on another desk.',
+  'Puść kafle luzem': 'Release tiles loose', 'zostają, gdzie są, a od teraz każdy jeździ osobno': 'they stay where they are, and from now on each moves alone',
+  'zostają, gdzie są, a od teraz każdy jeździ osobno; ten układ czeka obok': 'they stay where they are, and from now on each moves alone; this layout waits beside', 'Wyrównaj i ułóż': 'Align and arrange',
+  'skróty w kolumnie': 'shortcuts in a column', 'Nic nie trzeba przesuwać.': 'Nothing needs moving.', 'Nie ma czego układać.': 'There is nothing to arrange.', 'ułożone według: {0}': 'arranged by: {0}', 'rozsunięte': 'spread apart',
+  'Rozsunięte: {0}. Reszta stoi. Ctrl+Z oddaje.': 'Spread apart: {0}. The rest stays. Ctrl+Z gives it back.', 'siatka: nie': 'grid: no', 'siatka: tak': 'grid: yes', 'Wielkość zaznaczonych': 'Size of selected',
+  'Wielkość ikon': 'Icon size', 'albo Ctrl + kółko nad nimi': 'or Ctrl + wheel over them', 'wszystkich ikon na tym pulpicie': 'of all icons on this desk', 'Według {0}': 'By {0}', 'Rozsuń nachodzące': 'Spread overlapping',
+  'rusza tylko te, które na siebie wchodzą': 'moves only those that overlap', 'Przyciągaj do siatki': 'Snap to grid', 'puszczony kafel siada w kratce': 'a released tile sits in a cell', 'Skróty w kolumnie': 'Shortcuts in a column',
+  'same skróty; karteczki i projekty zostają': 'only shortcuts; notes and projects stay', 'zaznaczone: kolumnami albo bez nachodzenia': 'selected: in columns or without overlapping',
+  'kafle kolumnami albo bez nachodzenia': 'tiles in columns or without overlapping', 'Niech Start ułoży to sam': 'Let Start arrange it itself', 'miejsce i wielkość jak sprzed Twojej ręki': 'place and size as before your hand',
+  'pod regułę': 'under the rule', 'Wielkość znów według ruchu w projekcie': 'Size again by the movement in the project', 'miejsce zostaje': 'place stays', 'rozmiar z miary': 'size from the measure',
+  'Zaznaczone ({0})': 'Selected ({0})', 'na 90% okna': 'at 90% of the window', 'Zrób ramkę z zaznaczonych': 'Make a frame from the selected', 'Zrób ramkę': 'Make frame',
+  'płyta pod kaflami; za nazwę niesiesz razem': 'a plate under the tiles; carry it together by its name', 'Zdejmij zaznaczone ze Startu ({0})': 'Take the selected off Start ({0})', 'Zdejmij ze Startu': 'Take off Start',
+  'Ctrl+Z oddaje': 'Ctrl+Z gives it back', 'projekt zostaje; wraca przez „Połóż tu…”': 'the project stays; it returns via “Put here…”', 'Więcej…': 'More…', 'rodzina, układy, na wierzch, GitHub': 'family, layouts, to the top, GitHub',
+  'ułożenie od Startu, wielkości z miary, GitHub, nowy projekt': 'arrangement from Start, sizes from the measure, GitHub, new project', 'Home wraca do całości': 'Home returns to the whole', 'Zmień nazwę rodziny…': 'Rename family…',
+  'Nazwa rodziny': 'Family name', 'nazwa rodziny: {0}': 'family name: {0}', 'Rozwiąż tę rodzinę': 'Dissolve this family', 'każdy projekt wraca do swojej': 'each project goes back to its own',
+  'rozwiązana rodzina: {0}': 'dissolved family: {0}', 'Zrób z niej teczkę': 'Make it a folder', 'jeden kafel zamiast {0}; dwuklik otwiera': 'one tile instead of {0}; double-click opens',
+  'Wróć pod regułę: cała rodzina': 'Back under the rule: whole family', 'rodzina pod regułę': 'family under the rule', 'nadmuchanie od nowa': 'inflate again',
+  'Niech Start ułoży wszystko od nowa': 'Let Start arrange everything again',
+  'wszystko, co ułożyła ręka, wraca na miejsca od Startu; Ctrl+Z oddaje układ': 'everything the hand arranged returns to places from Start; Ctrl+Z gives back the layout', 'ułożenie od nowa': 'arrange again',
+  'Strojenie: mięsistość i wygląd (okno obok)': 'Tuning: meatiness and look (window beside)', 'albo przeciągnij prawym po pustym': 'or drag with the right button over empty space', 'Kolejność od nowa': 'Order again',
+  'na górze to, co położyłeś, niżej rodzina po rodzinie': 'on top, what you put down; below, family by family', 'pokaż wszystko, ramki rodzin, strojenie': 'show all, family frames, tuning',
+  'ułożenie od nowa, strojenie': 'arrange again, tuning', 'Stały | ciekły (K); drugie naciśnięcie wraca': 'Solid | liquid (K); a second press goes back', 'Przejście stały ↔ ciekły': 'Solid ↔ liquid switch',
+  'Przejście: każdy punkt da się zatrzymać. Kreska: od niej ręka układa mozaikę.': 'Transition: each point can be stopped. Line: from it the hand arranges the mosaic.', 'rozmiar według: {0}': 'size by: {0}',
+  'Szukaj: niepasujące gasną w miejscu': 'Search: non-matching items fade in place', 'Zaznaczone: {0}. Ciągnięcie niesie je razem.': 'Selected: {0}. Dragging carries them together.', 'tryb mozaiki': 'mosaic mode',
+  '„Cofnij” u góry $1': '“Undo” at the top $1', 'Tryb „?”: co jest czym i jakim gestem się to rusza': '“?” mode: what is what and with which gesture it moves',
+  'Co jest czym? Najedź na element (klawisz ?)': 'What is what? Hover over an element (the ? key)', 'Połóż coś na Starcie': 'Put something on Start',
+  'Połóż na Starcie: okno, grę, pracę, narzędzie, rozmowę, karteczkę (to samo daje prawy klik w pustym miejscu)': 'Put on Start: window, game, work, tool, talk, note (right click on empty space does the same)',
+  'Połóż coś na Starcie: okno, grę, pracę, narzędzie, rozmowę, karteczkę. Obrazek, link albo tekst możesz też wkleić (Ctrl+V) albo upuścić.': 'Put something on Start: window, game, work, tool, talk, note. You can also paste (Ctrl+V) or drop a picture, link or text.',
+  'Mozaika staje się pulpitem: kafle zostają, gdzie są, ale odtąd kładziesz każdy, gdzie chcesz, i między nimi, co chcesz.': 'The mosaic becomes a desk: tiles stay where they are, but from now on you put each one where you want, and between them whatever you want.',
+  'Wieść: jednym zdaniem, co się właśnie stało w Przestrzeni (zamiana, nowe dane). Gaśnie sama; Ctrl+Z cofa ruch ręki.': 'News: one sentence on what just happened in the Space (swap, new data). It fades on its own; Ctrl+Z undoes the hand\'s move.',
+  'Leży na nim tylko to, co położysz: okno, gra, praca, rozmowa, karteczka. Prawy klik kładzie, dwuklik w pustym miejscu pisze, a obrazek, link i tekst możesz wkleić.': 'Only what you put on it lies here: window, game, work, talk, note. Right click puts, double-click on empty space writes, and you can paste a picture, link and text.',
+  'Połóż coś…': 'Put something…', 'Mozaika': 'Mosaic', 'Puść luzem': 'Release loose',
+  'Wróć do mozaiki „{0}”; ten pulpit zostaje tak, jak leży, i wraca tym samym guzikiem.': 'Return to mosaic “{0}”; this desk stays as it lies, and comes back with the same button.',
+  'Puść kafle luzem: zostają, gdzie są, a od teraz każdy jeździ osobno, jak okna na pulpicie. To nowy układ, ten czeka obok.': 'Release tiles loose: they stay where they are, and from now on each moves separately, like windows on the desk. It is a new layout; this one waits beside.',
+  'Zamiana w mozaice przestawia też miejsca stałe. Kliknij: osobno.': 'A swap in the mosaic also moves the solid places. Click: separately.',
+  'Mozaika ma własną pamięć, miejsca stałe nietknięte. Kliknij: razem z miejscami.': 'The mosaic has its own memory, solid places untouched. Click: together with the places.',
+  'Sąsiad ustępuje: niesiona karta odpycha te, w które trąca, a położona na innej odsuwa ją na najbliższe wolne miejsce. Kliknij: karty mogą na siebie nachodzić.': 'Neighbour gives way: a carried card pushes aside those it touches, and one put on another moves it to the nearest free spot. Click: cards may overlap.',
+  'Sąsiad stoi: karty mogą na siebie nachodzić. Kliknij: sąsiad ustępuje (karta położona na innej odsuwa ją).': 'Neighbour stays: cards may overlap. Click: neighbour gives way (a card put on another moves it aside).',
+  'bez domu: układ żyje tylko w tej karcie': 'no house: layout lives only in this card', 'zapisze się w domu po chwili ciszy': 'will save to the house after a moment of quiet', 'zapisane w domu': 'saved in the house',
+  'w domu': 'in the house', 'tylko do odczytu': 'read only', 'wejdź, żeby zapisać': 'enter to save', 'ustąpiło: zobacz pas na dole': 'gave way: see the bar at the bottom',
+  'bez domu: tylko w tej karcie': 'no house: only in this card', 'oszczędnie: co 5 minut': 'economical: every 5 minutes', 'powód: {0}': 'reason: {0}',
+  'kafle wypełniają cały pulpit; drugie K wraca': 'tiles fill the whole desk; a second K goes back', 'Mozaika razem z miejscami stałymi': 'Mosaic together with solid places', 'Co jest czym?': 'What is what?',
+  'Zagraj w {0}': 'Play {0}', 'Zamknij teczkę': 'Close folder', 'Zamknij teczkę (Esc)': 'Close folder (Esc)', 'Pusta. Przytrzymaj kafel i upuść go na teczce.': 'Empty. Hold a tile and drop it on the folder.',
+  'Pusta. Upuść na niej kafel z pulpitu.': 'Empty. Drop a tile from the desk on it.', 'Teczka: {0}': 'Folder: {0}', 'Przygaszenie tła': 'Background dimming', 'Przygaszenie': 'Dimming', 'Spokojne': 'Calm', 'Żywe': 'Lively',
+  'Za oknem': 'Behind the window', 'Idzie za dniem: wschód, zmierzch, faza księżyca i pora roku są prawdziwe.': 'It follows the day: sunrise, dusk, moon phase and season are real.', 'Obrazki': 'Pictures', 'Z pliku…': 'From file…',
+  '„{0}”, taki, jaki go zostawiłeś. Ten sam guzik wraca do „{1}”.': '“{0}”, as you left it. The same button returns to “{1}”.',
+  '„{0}” stoi tak, jak stał. „Puść luzem” oddaje pulpit „{1}”.': '“{0}” stands as it stood. “Release loose” gives back the desk “{1}”.', 'Otwórz: {0}': 'Open: {0}',
+  'Link „Zagraj” nie odpowiada (status {0} przy ostatnim sprawdzeniu)': 'The “Play” link does not respond (status {0} at the last check)', 'Zagraj (Shift: w nowym oknie obok)': 'Play (Shift: in a new window beside)',
+  'nowe od ostatniej wizyty': 'new since your last visit', 'commitów': 'commits', 'pusto: bez commitów': 'empty: no commits', 'Ostatni commit na {0}': 'Last commit on {0}',
+  'Stan według notatki w repo': 'State according to the note in the repo', 'gałęzi': 'branches', '{0} do Twojej decyzji': '{0} for your decision', '{0} zdecydowanych': '{0} decided',
+  'Aktywność z {0} dni: {1}': 'Activity over {0} days: {1}', 'Drobne: kliknij, żeby przybliżyć; drugie kliknięcie wraca': 'Small: click to zoom in; a second click goes back',
+  'Złap za nazwę, żeby nieść całą rodzinę': 'Grab the name to carry the whole family',
+  'jest nowsza Jaskinia': 'there is a newer Jaskinia', 'Jest nowsza Jaskinia niż ta na ekranie.': 'There is a newer Jaskinia than the one on the screen.', 'Odśwież': 'Refresh', 'nowsza Jaskinia': 'newer Jaskinia',
+  'Ta strona jest starsza od domu. Kliknij, a powiem, co się stanie.': 'This page is older than the house. Click, and I will say what happens.', 'Jest nowsza Jaskinia niż ta na ekranie': 'There is a newer Jaskinia than the one on the screen',
+  'Układ, karteczki i niewysłany tekst zostają.': 'The layout, notes and unsent text stay.', 'To, co gra w oknie, zacznie się od nowa, a zapisana praca wróci.': 'What plays in a window starts anew, and saved work comes back.', 'Najpierw zobacz, co nowego': 'First see what is new',
+  'wersja gry': 'a version of a game',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -9173,7 +9456,8 @@ const BAK_MAX = 10, BAK_EVERY = 8 * 3600e3, TRASH_MAX = 200;
 let store = null;
 const notices = []; // what went wrong (or was done) while loading; told once, plainly
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return e || false; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); if (UST_LS_KLUCZE.has(k)) ustZmiana(undefined, k); return true; } catch (e) { return e || false; } }; // some of what he sets lies under its own key: it goes with him too (46b-ustawienia.js)
+const UST_LS_KLUCZE = new Set(['jaskinia:przestrzen:strojenie', 'jaskinia:start:otwieraj', 'jaskinia:rozmowa:cicho']);
 const storageOK = (() => { try { const k = 'jaskinia:próba'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch { return false; } })();
 const arr = x => Array.isArray(x) ? x : [];
 const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
@@ -9217,7 +9501,7 @@ const ksztaltUkladu = (L, zMiara = true) => JSON.stringify(mapLeaves(L.tree, l =
 const wzorUkladu = (budowa, zMiara) => { let i = 0; return ksztaltUkladu(zUkladu(budowa, () => 'x' + ++i), zMiara); };
 const defaultSel = () => (FRESH.find(r => r.pages && !r.tab && r.life !== 'zakończone') || FRESH.find(r => r.pages && r.life !== 'zakończone') || FRESH[0]).name; // a game that can run in the game window
 function freshStore() {
-  const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {} };
+  const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {}, ust: {} };
   const prev = store; store = st; // newWinId looks at the store being built
   for (const k of Object.keys(PRESETS)) if (k !== 'start' && k !== 'tworzenie') st.spaces.push({ id: k, name: PRESETS[k], preset: k, purpose: '', start: 1, L: presetLayout(k) });
   store = prev;
@@ -9299,9 +9583,23 @@ function czytaneRazem(a, b, teraz = Date.now()) {
   for (const x of [a, b]) for (const [k, v] of Object.entries(obj(x))) if (typeof v === 'string' && k.length < 60 && v.length === 24 && v > od && v > (m[k] || '')) m[k] = v;
   return Object.fromEntries(Object.entries(m).sort((x, y) => (x[1] === y[1] ? (x[0] < y[0] ? -1 : 1) : x[1] > y[1] ? -1 : 1)).slice(0, CZYTANE_ILE));
 }
+/* what he has set (46b-ustawienia.js): name -> { w: the value, null when he took it away; t: when he chose it }. The later choice of each wins, so two devices never argue; of two from the same
+   moment always the same one, whichever side merges. The order of the fields inside a value says nothing, so it is always the same here.
+   A page from before 25 Dec knows nothing of it and drops it: a side without it takes nothing away. Over the limit the oldest of what was taken away goes first */
+const UST_ILE = 1500, UST_ZNAKOW = 6000;
+const ustPorz = v => (Array.isArray(v) ? v.map(ustPorz) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ustPorz(v[k])])) : v);
+function ustRazem(a, b) {
+  const m = new Map(), tx = v => JSON.stringify(v);
+  for (const x of [a, b]) for (const [k, v] of Object.entries(obj(x))) {
+    if (!/^[a-z][a-zA-Z0-9]{1,30}([.@][^\u0000-\u001f]{1,90})?$/.test(k) || !v || typeof v !== 'object' || !Number.isFinite(v.t) || v.w === undefined) continue;
+    const w = ustPorz(v.w), y = m.get(k); if (tx(w).length > UST_ZNAKOW || (y && (y.t > v.t || (y.t === v.t && tx(y.w) >= tx(w))))) continue; m.set(k, v.g ? { w, t: v.t, g: 1 } : { w, t: v.t });
+  }
+  let l = [...m]; if (l.length > UST_ILE) l = l.sort(([, x], [, y]) => (x.w === null) - (y.w === null) || y.t - x.t).slice(0, UST_ILE);
+  return Object.fromEntries(l.sort(([x], [y]) => (x < y ? -1 : 1)));
+}
 function repair(st) {
   st.v = 2;
-  st.notes = obj(st.notes); st.saved = arr(st.saved); st.trash = arr(st.trash); st.views = obj(st.views); st.czytane = czytaneRazem(st.czytane);
+  st.notes = obj(st.notes); st.saved = arr(st.saved); st.trash = arr(st.trash); st.views = obj(st.views); st.czytane = czytaneRazem(st.czytane); st.ust = ustRazem(st.ust);
   for (const [k, n] of Object.entries(st.notes)) if (!n || typeof n !== 'object' || typeof n.text !== 'string') delete st.notes[k];
   const seenSp = new Set(), seenWin = new Set(), good = [];
   const prev = store; store = st;
@@ -9482,14 +9780,14 @@ function ancestorFor(theirs) { return (theirs && theirs.par && known.get(theirs.
 let onForeign = null;   // set by the shell: takes in a state written by another tab (text) before this tab writes
 const asMap = (list, key = 'id') => Object.fromEntries(arr(list).filter(x => x && x[key] != null).map(x => [x[key], JSON.stringify(x)]));
 const jsonMap = o => Object.fromEntries(Object.entries(obj(o)).map(([k, v]) => [k, JSON.stringify(v)]));
-function partsOf(st) { return { spaces: asMap(arr(st.spaces).map(zDrutu)), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane) }; }
+function partsOf(st) { return { spaces: asMap(arr(st.spaces).map(zDrutu)), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane), ust: jsonMap(st.ust) }; }
 function synced(text, st) {
   lastText = text; base = partsOf(st);
   if (st && st.rev) { known.set(st.rev, base); while (known.size > 16) known.delete(known.keys().next().value); }
 }
 const sameMap = (a, b) => { const ka = Object.keys(a); return ka.length === Object.keys(b).length && ka.every(k => a[k] === b[k]); };
 /* the same layouts, notes, views, saved states and trash (cur and sel are each tab's own) */
-function sameParts(x, y, czytane = true) { const a = partsOf(x), b = partsOf(y); return a.order.join('\n') === b.order.join('\n') && ['spaces', 'notes', 'views', 'saved', 'trash', ...(czytane ? ['czytane'] : [])].every(k => sameMap(a[k], b[k])); }
+function sameParts(x, y, czytane = true) { const a = partsOf(x), b = partsOf(y); return a.order.join('\n') === b.order.join('\n') && ['spaces', 'notes', 'views', 'saved', 'trash', ...(czytane ? ['czytane', 'ust'] : [])].every(k => sameMap(a[k], b[k])); }
 /* each map: id -> JSON text. pick(ours, theirs) settles a real conflict and says which one lost */
 function merge3(b, o, t0, pick) {
   const out = {}, lost = [];
@@ -9613,6 +9911,10 @@ function oddajPulpity(A, B) {
   for (const m of ['spaces', 'saved', 'trash']) for (const [k, a] of Object.entries(A[m])) { const b = B[m][k]; if (b === undefined || a === b || !a.includes('"podloga":')) continue; const x = JSON.parse(a); byl = false; daj(x, JSON.parse(b)); if (byl) A[m][k] = JSON.stringify(x); }
   for (const [k, v] of Object.entries(B.views)) if (k.startsWith('p:') && A.views[k] === undefined && A.spaces[k.slice(2).replace(/:t$/, '')] !== undefined) A.views[k] = v;
 }
+/* What this page does not know it passes on untouched. A field added by a newer Jaskinia must not die because an older page, open since yesterday, wrote the state back without it: his
+   settings and his own theme did (the second line, 25 Dec). What comes from outside wins, for here it was only ever carried */
+const POLA_STANU = new Set(['v', 'cur', 'sel', 'spaces', 'notes', 'views', 'saved', 'trash', 'czytane', 'ust', 'rev', 'par']);
+const polaNieznane = (...strony) => Object.fromEntries(strony.flatMap(s => Object.entries(obj(s))).filter(([k, v]) => !POLA_STANU.has(k) && v !== undefined));
 /* returns { st, lost }: st is the merged store (this tab's cur and sel); lost lists what lost a real conflict, with the side
    it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy. `zDomu`: the first meeting with the
    house, where his layouts from there win, because what wins here goes to every device he has */
@@ -9646,7 +9948,7 @@ function mergeStores(b0, ours, theirs, zDomu = false) {
   for (const id of Object.keys(sp.out)) if (!ids.includes(id)) ids.push(id);
   const parse = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, JSON.parse(v)]));
   const byAt = m => Object.values(m).map(v => JSON.parse(v)).sort((a, b) => (b.at || 0) - (a.at || 0));
-  const st = { v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), rev: theirs.rev || null, par: theirs.par || null };
+  const st = { ...polaNieznane(ours, theirs), v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), ust: ustRazem(ours.ust, theirs.ust), rev: theirs.rev || null, par: theirs.par || null };
   for (const s0 of przegranePulpity) pulpitDoZapisanych(st.saved, s0);
   const lost = [...sp.lost.map(x => ({ ...x, kind: 'space', name: JSON.parse(x.v).name })), ...nt.lost.map(x => ({ ...x, kind: 'note', name: noteTitle(JSON.parse(x.v).text) }))];
   return { st, lost };
@@ -12077,13 +12379,14 @@ const KEY_RUCH_WL = 'jaskinia:ruch:wlasciciel';
 function ruchWlasciciela() {
   if (lsGet(KEY_RUCH_WL) === '1') return;
   lsSet(KEY_RUCH_WL, '1');
-  if (prefs.motion === 'auto') setPref('motion', 'full');
+  if (prefs.motion === 'auto') ustSamo(() => setPref('motion', 'full')); // set by Jaskinia, not by him: it never stands over what he has chosen elsewhere
 }
 /* a preference changed: apply it, keep it, redraw what depends on it */
 function setPref(k, v) {
-  if (prefs[k] === v) return;
+  if (prefs[k] === v && !(k === 'theme' && prefs.motyw)) return;
   logEv(t('ustawienie: {0} = {1}', k, v));
-  prefs[k] = v;
+  prefs[k] = v; if (prefs.motyw && (k === 'scheme' || k === 'life')) prefs.motywy[prefs.motyw][k] = v; // the brightness and the life colours belong to the theme of his that is on (46c-motywy.js)
+  if (k === 'theme' && prefs.motyw) { Object.assign(prefs, obj(prefs.wspolne)); delete prefs.motyw; delete prefs.wspolne; }
   const p = sanitizePrefs(prefs);
   Object.assign(prefs, p, { recent: prefs.recent });
   savePrefs();
@@ -12122,7 +12425,7 @@ function renderSettings(box, c) {
       onclick: () => { st.sec = k; c.save(); draw(); pane.scrollTop = 0; box.closest('.wbody')?.scrollTo?.(0, 0); } }, icon(ic, 15), h('span', { text: t(label) }),
       k === 'kosz' ? countBadge(store.trash.filter(x => x.kind !== 'broken').length + orphanNotes().length) : null)));
     const sec = SET_SECTIONS[st.sec];
-    fill(pane, h('h2', { class: 'set-h', text: t(SETTINGS_SECS.find(x => x[0] === st.sec)[1]) }), sec(c, draw));
+    fill(pane, h('h2', { class: 'set-h', text: t(SETTINGS_SECS.find(x => x[0] === st.sec)[1]) }), ['wyglad', 'zachowanie', 'jezyk'].includes(st.sec) ? h('p', { class: 'set-note set-gdzie', text: ustZdanie() }) : null, sec(c, draw));
   };
   draw();
   box.append(h('div', { class: 'set' }, nav, pane));
@@ -12156,8 +12459,8 @@ const SET_SECTIONS = {
     const th = prefs.theme;
     return h('div', { class: 'set-body' },
       setCard(t('Motyw'),
-        h('div', { class: 'th-grid' }, Object.entries(THEMES).map(([k, T]) => h('button', { class: 'th-card' + (th === k ? ' on' : ''), type: 'button', 'aria-pressed': String(th === k),
-          onclick: () => { setPref('theme', k); draw(); } }, themePreview(k), h('b', { text: t(T.name) }), h('small', { text: t(T.desc) })))),
+        h('div', { class: 'th-grid' }, Object.entries(THEMES).map(([k, T]) => h('button', { class: 'th-card' + (th === k && !prefs.motyw ? ' on' : ''), type: 'button', 'aria-pressed': String(th === k && !prefs.motyw),
+          onclick: () => { setPref('theme', k); draw(); } }, themePreview(k), h('b', { text: t(T.name) }), h('small', { text: t(T.desc) }))), ...Object.keys(obj(prefs.motywy)).map(motywKarta)), motywPasekZ(),
         THEMES[th].schemes ? setRow(t('Jasność'), t('„Jak system” idzie za ustawieniem telefonu albo komputera.'),
           setSeg(t('Jasność'), prefs.scheme, [['auto', 'Jak system'], ['ciemna', 'Ciemna'], ['jasna', 'Jasna']], v => { setPref('scheme', v); draw(); }))
           : h('p', { class: 'set-note', text: t('Ten motyw ma jedną jasność: tak został pomyślany.') })),
@@ -12426,7 +12729,7 @@ const STROJ_SUWAKI = [
   ['zh', 'Odcień życia', 'w którą stronę idą kolory życia (zieleń albo żar)', -180, 180, 1, 0],
   ['zc', 'Barwność życia', 'jak mocne są kolory życia', 0, 1.8, 0.02, 1],
 ];
-const strojKlucz = () => document.documentElement.dataset.jk || 'jaskinia';
+const strojKlucz = () => prefs.motyw || document.documentElement.dataset.jk || 'jaskinia'; // a theme of his has its own (46c-motywy.js)
 const strojTu = () => (prefs.stroj || {})[strojKlucz()] || {};
 
 /* sRGB (0..255) to OKLCH (Björn Ottosson's OKLab) */
@@ -12453,12 +12756,9 @@ function strojAtt() {
   const [r, gg, b, a] = g.getImageData(0, 0, 1, 1).data;
   return a < 250 ? null : strojOklch(r, gg, b).h;
 }
-function strojCzytaj() {
-  if (!strojSonda || !strojSonda.isConnected) {
-    strojSonda = document.createElement('span');
-    strojSonda.style.display = 'none';
-    (document.body || document.documentElement).append(strojSonda);
-  }
+function strojCzytaj(gdzie = document.body || document.documentElement) {
+  if (!strojSonda) { strojSonda = document.createElement('span'); strojSonda.style.display = 'none'; }
+  if (strojSonda.parentNode !== gdzie) gdzie.append(strojSonda);
   if (!strojPedzel) { const cv = document.createElement('canvas'); cv.width = cv.height = 1; strojPedzel = cv.getContext('2d', { willReadFrequently: true }); }
   const out = {};
   for (const k of STROJ_TOKENY) {
@@ -12492,19 +12792,23 @@ function strojDoGosci() {
 function strojZastosuj() {
   const de = document.documentElement;
   for (const k of STROJ_TOKENY) de.style.removeProperty(k);
-  const s = strojTu();
-  if (!Object.keys(s).length) { strojDoGosci(); return; }
-  const b = strojCzytaj(), plate = b['--plate'], hAtt = strojAtt();
+  for (const [n, v] of Object.entries(strojTokeny(strojTu()))) de.style.setProperty(n, v);
+  strojDoGosci();
+}
+/* the colours a tuning gives over the theme that `gdzie` stands in: token -> colour, only those that move */
+function strojTokeny(s, gdzie) {
+  const out = {}; if (!Object.keys(s).length) return out;
+  const b = strojCzytaj(gdzie), plate = b['--plate'], hAtt = strojAtt();
   // a grey has no hue of its own: it takes the plate's (or a night blue when the plate is grey too)
   const hTla = plate && plate.C > 0.004 ? plate.h : 255;
   const th = s.th || 0, tc = s.tc ?? 1, tl = s.tl || 0, k = s.k ?? 1, zh = s.zh || 0, zc = s.zc ?? 1;
   // (a grey given colourfulness starts from a hint of colour, so the slider tints it smoothly)
-  if (th || tc !== 1 || tl) for (const n of STROJ.tlo) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(c.L + tl, c.C * tc + (c.C < 0.004 ? 0.01 * Math.max(0, tc - 1) : 0), (c.C > 0.004 ? c.h : hTla) + th)); }
-  if (plate && (k !== 1 || tl)) for (const n of STROJ.tekst) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(plate.L + tl + (c.L - plate.L) * k, c.C, c.h)); }
-  if (s.ah != null && b['--hand']) { const c = b['--hand']; de.style.setProperty('--hand', strojBarwa(c.L, Math.max(c.C, 0.09), strojBezCzerwieni(s.ah, hAtt))); }
+  if (th || tc !== 1 || tl) for (const n of STROJ.tlo) { const c = b[n]; if (c) out[n] = strojBarwa(c.L + tl, c.C * tc + (c.C < 0.004 ? 0.01 * Math.max(0, tc - 1) : 0), (c.C > 0.004 ? c.h : hTla) + th); }
+  if (plate && (k !== 1 || tl)) for (const n of STROJ.tekst) { const c = b[n]; if (c) out[n] = strojBarwa(plate.L + tl + (c.L - plate.L) * k, c.C, c.h); }
+  if (s.ah != null && b['--hand']) { const c = b['--hand']; out['--hand'] = strojBarwa(c.L, Math.max(c.C, 0.09), strojBezCzerwieni(s.ah, hAtt)); }
   // (only colours with a hue of their own move: a near-grey stays grey; a coloured one keeps out of the red)
-  if (zh || zc !== 1) for (const n of STROJ.zycie) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(c.L, c.C * zc, c.C > 0.03 ? strojBezCzerwieni(c.h + zh, hAtt) : c.h + zh)); }
-  strojDoGosci();
+  if (zh || zc !== 1) for (const n of STROJ.zycie) { const c = b[n]; if (c) out[n] = strojBarwa(c.L, c.C * zc, c.C > 0.03 ? strojBezCzerwieni(c.h + zh, hAtt) : c.h + zh); }
+  return out;
 }
 /* one slider moved (v null: back to the theme's own) */
 function strojUstaw(k, v) {
@@ -12515,7 +12819,7 @@ function strojUstaw(k, v) {
   prefs.stroj = Object.keys(all).length ? all : undefined;
   if (!prefs.stroj) delete prefs.stroj;
   savePrefs();
-  strojZastosuj();
+  strojZastosuj(); motywPasek();
 }
 /* the accent's hue as the theme has it (what the slider shows before it is moved) */
 function strojAkcentMotywu() {
@@ -12575,7 +12879,7 @@ function strojKarta(draw) {
   });
   const ma = Object.keys(s).length > 0;
   const karta = setCard(t('Pod siebie: kolory'),
-    h('p', { class: 'set-note', text: t('Motyw zostaje sobą, a suwaki przesuwają jego kolory; trzymany suwak pokazuje Jaskinię za oknem. Każdy motyw ma swój strój, ten sam w jasnej i ciemnej; zapisuje się sam. Czerwień zostaje dla tego, co wymaga uwagi. Teraz: {0}.', t(THEMES[jk]?.name || jk)) }),
+    h('p', { class: 'set-note', text: t('Motyw zostaje sobą, a suwaki przesuwają jego kolory; trzymany suwak pokazuje Jaskinię za oknem. Każdy motyw ma swój strój, ten sam w jasnej i ciemnej. Czerwień zostaje dla tego, co wymaga uwagi. Teraz: {0}.', motywNazwa()) }),
     ...STROJ_SUWAKI.map(wiersz),
     h('div', { class: 'stj-akcje' },
       h('button', { class: 'jk-tb', type: 'button', 'data-gdy-stroj': '1', disabled: !ma, onclick: () => { const all = { ...(prefs.stroj || {}) }; delete all[strojKlucz()]; prefs.stroj = all; if (!Object.keys(all).length) delete prefs.stroj; savePrefs(); strojZastosuj(); draw(); } }, icon('reset', 13), h('span', { text: t('Wszystko jak w motywie') })),
@@ -12590,6 +12894,178 @@ function strojKarta(draw) {
 }
 // a system switching between light and dark changes which tuning applies when the theme follows the system
 try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => strojZastosuj()); } catch { /* old browsers */ }
+
+/* ---------- what he sets goes with him (25 Dec 2026, Opus czatu) ----------
+   His theme, colours, language and habits of the hand lay in the memory of one browser. On the phone, in a new browser or after a cleaned one Jaskinia stood as if he
+   had never touched it, while the card of the colours told him „zapisuje się sam” (the review of the week, 25 Dec; his „wracam po miesiącu i młotek leży tam, gdzie leżał,
+   na każdym urządzeniu”). Now every setting travels in his state (store.ust, 15-store.js, ustRazem) by itself, with the moment he chose it, and the later choice wins.
+   What belongs to the device (how large the interface and the text are, what the wheel does) has one value for his computers and another for his phones.
+   Nobody else sets these: what Jaskinia switches by itself (ustSamo) never stands over a choice of his. A guest's stay in his browser, as before.
+   Three rules came from the second line (25 Dec), who lost his things in the first version with two open pages:
+   1. A setting is the smallest thing his hand moves: one slider, the name of his theme, the place it returns to. Whole objects overwrote each other.
+   2. A choice is a change under his hand on this page (ustBylo), not a difference from what came. A page that only stood open chose nothing.
+   3. What comes from elsewhere never takes a caret, a game or a press from under his hand. A language chosen elsewhere builds the page anew, so it waits until nothing plays and nobody writes. */
+const UST_PROSTE = ['lang', 'motion', 'okna', 'games', 'pixels', 'tips', 'jazdaKolko', 'czatNarz'], UST_URZADZENIA = ['density', 'cz', 'wheel'], UST_MOTYWU = ['n', 'baza', 'scheme', 'life', 'zap'];
+const UST_LS = { strojenie: { klucz: 'jaskinia:przestrzen:strojenie', mapa: 1 }, cicho: { klucz: 'jaskinia:rozmowa:cicho', mapa: 1 }, start: { klucz: 'jaskinia:start:otwieraj' } };
+const UST_TEL = matchMedia('(pointer: coarse)').matches, ustImie = k => (UST_URZADZENIA.includes(k) ? k + (UST_TEL ? '@tel' : '@kom') : k); // the device, not the width: a narrow window on the computer is no phone
+const UST_DOMYSLNE = { motyw: PREFS_DEF.theme, scheme: PREFS_DEF.scheme, life: PREFS_DEF.life, ...Object.fromEntries([...UST_PROSTE, ...UST_URZADZENIA].map(k => [ustImie(k), PREFS_DEF[k] ?? null])) };
+let ustStoi = false, ustCisza = 0; const ustBylo = new Map(), ustNieDa = new Map(); // what this page showed last; what came and could not be shown here (a theme that has not come whole), so it is not tried over and over
+const ustJ = v => JSON.stringify(v === undefined ? null : ustPorz(v)), ustGrupa = k => UST_LS[k.split('.')[0]] || null;
+const ustMoje = k => k in UST_DOMYSLNE || /^motywy\.m[a-z]{7}\.(n|baza|scheme|life|zap)$/.test(k) || /^stroj\.[a-z]{2,16}\.[a-z]{1,3}$/.test(k) || !!ustGrupa(k);
+/* A copy under a key of its own, written at once. A page from before 25 December standing open in another tab does not know these settings: it writes the whole state and the preferences
+   back without them, here and in the house, and took his own theme with it for good. It does not know this key. And a tab closed in the second after a choice has it written already */
+const KEY_UST = 'jaskinia:ustawienia', ustZKopii = () => { try { return ustRazem(JSON.parse(lsGet(KEY_UST) || 'null')); } catch { return {}; } };
+function ustKopia() { const k = ustZKopii(); store.ust = ustBezObcych(ustRazem(k, store.ust)); const j = JSON.stringify(store.ust); if (j !== JSON.stringify(k)) lsSet(KEY_UST, j); }
+/* A choice made without his door, in a browser that has never met his house, is his brother's, or his own before he came in. It says so itself (g), and once the browser meets the house such
+   choices are gone from every tab, also from one the guest left open and from one that writes last (the second line, 25 Dec: a guest's English and Neon went to all his devices) */
+let ustDomZnany = false, ustPoDomu = false; // this browser has met his house; this page's own settings have given way to it (ustPierwszyRaz)
+const ustZnaDom = () => (ustDomZnany ||= domSpotkany()), ustObca = () => miejsceJa !== true && !ustZnaDom();
+const ustBezObcych = ust => (ustZnaDom() ? Object.fromEntries(Object.entries(obj(ust)).filter(([, x]) => !(x && x.g))) : ust);
+/* everything he can set here, as it stands on this page now: name -> value. `motyw` is the look that is on, one of ours or one of his; the brightness and the life colours are those of our themes, for a theme of his carries its own */
+function ustTeraz() {
+  const o = {}, moj = obj(prefs.motywy)[prefs.motyw] ? prefs.motyw : null, nasze = moj ? obj(prefs.wspolne) : prefs;
+  o.motyw = moj || prefs.theme; for (const k of ['scheme', 'life']) o[k] = nasze[k] || PREFS_DEF[k];
+  for (const k of [...UST_PROSTE, ...UST_URZADZENIA]) o[ustImie(k)] = prefs[k] ?? null;
+  for (const [id, m] of Object.entries(obj(prefs.motywy))) for (const p of UST_MOTYWU) if (m[p] != null) o[`motywy.${id}.${p}`] = m[p];
+  for (const [id, s] of Object.entries(obj(prefs.stroj))) for (const [p, v] of Object.entries(obj(s))) o[`stroj.${id}.${p}`] = v;
+  for (const [n, x] of Object.entries(UST_LS)) { const s = lsGet(x.klucz); if (!x.mapa) { if (s) o[n] = s; continue; } let m = {}; try { m = obj(JSON.parse(s || '{}')); } catch { /* unreadable: nothing set */ } for (const [p, v] of Object.entries(m)) if (v != null) o[`${n}.${p}`] = v; }
+  return o;
+}
+const ustZapamietaj = (teraz, wziete) => { for (const k of new Set([...ustBylo.keys(), ...Object.keys(teraz)])) if (!wziete || !ustGrupa(k) || wziete.has(k)) ustBylo.set(k, ustJ(teraz[k])); }; // what another tab wrote under a key of its own is not shown here until it is taken in
+/* His hand has changed something on this page: what is not as it was a moment ago is his newest choice, newer than any he has seen here, whatever the clock of this device says.
+   `klucz`: the change lies under a key of its own (lsSet), shared by the tabs at once, so only the page that wrote it chose. kiedy 0: Jaskinia did it by itself */
+function ustZmiana(kiedy = Date.now(), klucz = null) {
+  if (!ustStoi || ustCisza || !store) return;
+  const teraz = ustTeraz(), ust = { ...obj(store.ust) }, obca = ustObca() ? { g: 1 } : {}; let nowe = false;
+  for (const k of new Set([...Object.keys(teraz), ...ustBylo.keys()])) {
+    const j = ustJ(teraz[k]), g = ustGrupa(k); if ((g ? g.klucz : null) !== klucz || j === (ustBylo.get(k) || 'null')) continue;
+    ustBylo.set(k, j); const x = ust[k]; if ((x && (!kiedy || ustJ(x.w) === j)) || j.length > UST_ZNAKOW) continue;
+    ust[k] = { w: teraz[k] ?? null, t: Math.max(kiedy, x ? x.t + 1 : 0), ...obca }; nowe = true;
+  }
+  if (nowe) { store.ust = ustRazem(ust); ustKopia(); persist(); }
+}
+const ustCicho = f => { ustCisza++; try { f(); } finally { ustCisza--; } };
+const ustSamo = f => { ustCicho(f); ustZmiana(0); ustWez(); }; // Jaskinia switches something by itself: the weakest moment, under any choice of his
+/* the same thing decided outside this file (the families, 54e-rodziny.js): name -> value, null takes it away */
+function ustWpisz(zmiany, kiedy = Date.now()) {
+  const ust = { ...obj(store.ust) }, obca = ustObca() ? { g: 1 } : {}; let nowe = false;
+  for (const [k, w] of Object.entries(zmiany)) { const x = ust[k]; if (x ? kiedy < 2 || ustJ(x.w) === ustJ(w) : w === null) continue; ust[k] = { w, t: Math.max(kiedy, x ? x.t + 1 : 0), ...obca }; nowe = true; }
+  if (nowe) { store.ust = ustRazem(ust); ustKopia(); persist(); } return nowe;
+}
+/* what stands here otherwise than in his state */
+const ustInne = (ust, teraz) => Object.entries(obj(ust)).filter(([k, x]) => ustMoje(k) && ustNieDa.get(k) !== ustJ(x) && (ustJ(teraz[k]) !== ustJ(x.w) || (ustStoi && ustGrupa(k) && (ustBylo.get(k) || 'null') !== ustJ(x.w))));
+/* the preferences with these put in; a theme of his needs a name and the theme it grew from, without them it was deleted elsewhere or has not come whole */
+function ustZloz(teraz, inne) {
+  const w = { ...teraz }, m = {}, s = {}, p = { ...prefs }; for (const [k, x] of inne) w[k] = x.w;
+  for (const k of [...UST_PROSTE, ...UST_URZADZENIA]) p[k] = w[ustImie(k)] ?? PREFS_DEF[k];
+  for (const [k, v] of Object.entries(w)) { const [a, b, c] = k.split('.'); if (v === null || !c || !ustMoje(k)) continue; if (a === 'motywy') (m[b] ||= {})[c] = v; else if (a === 'stroj') (s[b] ||= {})[c] = v; }
+  for (const id of Object.keys(m)) if (!m[id].n || !m[id].baza) delete m[id];
+  const moj = m[w.motyw], nasze = { scheme: w.scheme ?? PREFS_DEF.scheme, life: w.life ?? PREFS_DEF.life };
+  Object.assign(p, { motywy: m, stroj: s, motyw: undefined, wspolne: undefined }, moj ? { motyw: w.motyw, theme: moj.baza, scheme: moj.scheme, life: moj.life, wspolne: nasze } : { ...nasze, theme: PREF_CHOICES.theme.includes(w.motyw) ? w.motyw : prefs.theme });
+  return sanitizePrefs(p);
+}
+function ustWloz(teraz, inne) {
+  ustCicho(() => {
+    const p = ustZloz(teraz, inne); for (const k of [...UST_PROSTE, ...UST_URZADZENIA, 'theme', 'scheme', 'life', 'motyw', 'wspolne', 'motywy', 'stroj']) if (p[k] === undefined) delete prefs[k]; else prefs[k] = p[k];
+    savePrefs();
+    for (const [n, z] of Object.entries(UST_LS)) { const l = inne.filter(([k]) => ustGrupa(k) === z); if (!l.length) continue; if (!z.mapa) { lsSet(z.klucz, String(l[0][1].w ?? '')); continue; }
+      let m = {}; try { m = obj(JSON.parse(lsGet(z.klucz) || '{}')); } catch { /* unreadable: from the beginning */ } for (const [k, x] of l) { const p1 = k.slice(n.length + 1); if (x.w === null) delete m[p1]; else if (p1 !== '__proto__') m[p1] = x.w; } lsSet(z.klucz, JSON.stringify(m)); }
+  });
+}
+/* from the house or another tab: what stands here gives way to a later choice of his */
+function ustWez() {
+  if (!ustStoi || !store) return; ustKopia();
+  if (rodzNaloz()) przerysujDane(); // 54e-rodziny.js
+  if (ustInne(store.ust, ustTeraz()).length) gdyRekaWolna(ustNaloz);
+}
+const ustSpokoj = () => !pisze() && !allIds().some(id => typeOf(L.wins[id]).live);
+function ustNaloz() {
+  const teraz = ustTeraz(), inne = ustInne(store.ust, teraz).filter(([k]) => k !== 'lang' || ustSpokoj()); if (!inne.length) return;
+  const lang0 = prefs.lang, gest0 = prefs.density, cz0 = prefs.cz, ma = re => inne.some(([k]) => re.test(k));
+  ustWloz(teraz, inne); const po = ustTeraz(); ustZapamietaj(po, new Set(inne.map(([k]) => k))); for (const [k, x] of inne) if (ustJ(po[k]) !== ustJ(x.w)) ustNieDa.set(k, ustJ(x));
+  logEv(t('ustawienia z innego urządzenia: {0}', [...new Set(inne.map(([k]) => k.split(/[.@]/)[0]))].join(', ')));
+  if (prefs.lang !== lang0) { applyLook(); relaunch(); return; }
+  applyLook(); // the colours stand at once; a window he writes in is drawn anew when he leaves it (przerysujOkno, 53-dane-zywe.js)
+  if (prefs.cz !== cz0) for (const [id, rt] of RT) { const w = L.wins[id]; if (w) rt.zoomer.style.zoom = zEff(w); }
+  if (prefs.density !== gest0) apply();
+  if (ma(/^(motyw|scheme|life|games|cz@|density@|motywy\.|stroj\.)/)) for (const id of allIds()) przerysujOkno(id);
+  if (ma(/^strojenie\./)) gdyNiePisze(przStrojenieWez);
+  if (ma(/^cicho\./) && typeof rzRysuj === 'function') rzRysuj();
+  if (ma(/^pixels$/)) document.dispatchEvent(new CustomEvent('jk:pixels'));
+  for (const id of allIds()) if (L.wins[id].type === 'ustawienia') refreshWin(id);
+  if (ustNieDa.has('motyw') && obj(prefs.motywy)[obj(store.ust.motyw).w]) { ustNieDa.delete('motyw'); ustNaloz(); } // the theme that was missing has come whole
+}
+/* This browser meets his house for the first time. Somebody may have used it before him (his brother's computer, a guest): what was chosen here then is not his, and he finds his Jaskinia as it
+   is in the house, the same as with the layouts (mergeStores, zDomu). What he has set himself since he came in, before the house answered, stays and has its moment (a simulated life of three
+   devices found it lost, 25 Dec). Only when the house knows no setting yet does what stood here before him stay too, as the weakest of all */
+function ustPierwszyRaz(dom) {
+  if (!ustStoi || !store) return; const d = ustRazem(dom), teraz = ustTeraz(), pusty = !Object.keys(d).length, o = {}; ustNieDa.clear(); ustPoDomu = true;
+  for (const [k, x] of Object.entries(obj(store.ust))) if (x.t > 1 && !x.g) o[k] = x; else if (pusty && ustMoje(k)) o[k] = { w: x.w, t: Math.min(x.t, 0.5) };
+  store.ust = ustRazem(o); lsSet(KEY_UST, JSON.stringify(store.ust));
+  const inne = Object.entries(teraz).filter(([k, v]) => !d[k] && !store.ust[k] && ustJ(v) !== ustJ(UST_DOMYSLNE[k])).map(([k]) => [k, { w: UST_DOMYSLNE[k] ?? null }]);
+  if (inne.length) { ustWloz(teraz, inne); ustZapamietaj(ustTeraz()); }
+}
+/* before anything is drawn: what this browser last knew of his choices stands over the preferences a page from yesterday may have written back */
+function ustPrzed() { const ust = ustBezObcych(ustZKopii()), teraz = ustTeraz(), inne = ustInne(ust, teraz); if (inne.length) ustWloz(teraz, inne); }
+/* once, at the end of the start. What lies here without a moment (chosen before 25 Dec) counts as the oldest: over a page nobody has touched and under every later choice */
+function ustStart() {
+  ustPoDomu = ustZnaDom(); ustKopia(); const teraz = ustTeraz(), stare = {}; ustZapamietaj(teraz); ustStoi = true;
+  for (const [k, v] of Object.entries(teraz)) if (!store.ust[k] && ustJ(v) !== ustJ(UST_DOMYSLNE[k]) && !(k === 'motion' && v === 'full' && lsGet(KEY_RUCH_WL) === '1')) stare[k] = v; // the last: switched on at his first entry, not chosen (45-settings.js)
+  ustWpisz(stare, 1); ustNaloz(); if (rodzNaloz()) przerysujDane();
+}
+/* the sentence in the settings: where these go */
+const ustZdanie = (calosc = true) => (miejsceJa ? t('To, co tu wybierzesz, idzie za Tobą na każde urządzenie.') + (calosc ? ' ' + t('Rozmiar interfejsu i treści oraz kółko myszy ma osobno komputer, osobno telefon.') : '') : t('To, co tu wybierzesz, zostaje w tej przeglądarce.'));
+
+/* ---------- his own themes (25 Dec 2026, Opus czatu) ----------
+   Jozz, 18 Nov 21:34: „Presety bedę robił ja sam (…) ważne abym mógł w prosty intuicyjny i ergonomiczny sposob wziąść default przygotowany i zarzadzany przez was,
+   skopiować, nazwać swoim i w dowolny sposub ustawiać pod swoje wymogi, całkowicie zepsuć poprawić, częśc wyjebać xD, jak znajdę interesujacy dla mnie układ zapisuje i
+   pozniej mogę niszczyć dalej z możliwoscią powrotu do defaultu tego nowego presetu”. Layouts have worked like this since 8 December („Zapisz ten układ”, „Przywróć…”,
+   „Powiel”). The look did not: four themes of ours, one tuning over each, and a file to carry it (the review of the week, 25 Dec).
+   So a theme of his is a copy with a name: prefs.motywy, id -> { n, baza, scheme, life, zap }. While it is on (prefs.motyw) the sliders, the brightness and the life colours
+   move only it; „Zapisz” makes what he sees the place he returns to, „Wróć do zapisanego” goes back there. The one it grew from stays as it was, and we may go on improving
+   it: a theme of his is that theme with his tuning over it. It goes with him to every device (46b-ustawienia.js). */
+const motywTu = () => obj(prefs.motywy)[prefs.motyw] || null;
+const motywNazwa = () => (motywTu() ? motywTu().n : t(THEMES[prefs.theme]?.name || prefs.theme));
+const motywZywy = id => { const m = prefs.motywy[id]; return { scheme: m.scheme, life: m.life, stroj: { ...obj(prefs.stroj)[id] } }; };
+const motywUloz = x => JSON.stringify([x.scheme, x.life, Object.entries(x.stroj).sort((a, b) => (a[0] < b[0] ? -1 : 1))]);
+const motywRuszony = id => motywUloz(motywZywy(id)) !== motywUloz(prefs.motywy[id].zap);
+/* one change of the themes: what is on is drawn, kept, and he can take the step back from the word about it */
+function motywZmien(f) {
+  const przed = { motywy: clone(obj(prefs.motywy)), stroj: clone(obj(prefs.stroj)), motyw: prefs.motyw, wspolne: prefs.wspolne, theme: prefs.theme, scheme: prefs.scheme, life: prefs.life };
+  const wloz = x => { // `wspolne`: the brightness and the life colours our themes had when he went to one of his; they wait there for him
+    if (x.motyw && !x.wspolne) x.wspolne = { scheme: przed.scheme, life: przed.life }; if (!x.motyw && x.wspolne) { x.scheme = x.wspolne.scheme; x.life = x.wspolne.life; x.wspolne = undefined; }
+    if (x.wspolne) prefs.wspolne = x.wspolne; else delete prefs.wspolne; for (const k of ['motywy', 'stroj']) if (Object.keys(x[k]).length) prefs[k] = x[k]; else delete prefs[k]; if (x.motyw) prefs.motyw = x.motyw; else delete prefs.motyw; prefs.theme = x.theme; prefs.scheme = x.scheme; prefs.life = x.life; savePrefs(); applyLook(); setTimeout(() => B.HOOK.refresh(), 30); for (const id of allIds()) if (L.wins[id].type === 'ustawienia') refreshWin(id); };
+  const x = clone(przed); f(x); wloz(x); return () => wloz(przed);
+}
+function motywZrob(punkt) {
+  const baza = prefs.theme;
+  promptPop(null, t('Nazwa Twojego motywu'), t('Mój {0}', motywTu() ? motywTu().n.replace(/^Mój /, '') : motywNazwa()), v => {
+    const n = String(v || '').trim().slice(0, 40); if (!n) return; let id; do id = 'm' + Array.from({ length: 7 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join(''); while (obj(prefs.motywy)[id]);
+    const st = { ...obj(prefs.stroj)[strojKlucz()] }, cofnij = motywZmien(x => { x.motywy[id] = { n, baza, scheme: prefs.scheme, life: prefs.life, zap: { scheme: prefs.scheme, life: prefs.life, stroj: { ...st } } }; if (Object.keys(st).length) x.stroj[id] = st; x.motyw = id; });
+    jtoast(t('„{0}” jest Twój. Psuj śmiało: „Wróć do zapisanego” oddaje to, co widzisz teraz.', n), { label: t('Cofnij'), act: cofnij }, 9000);
+  }, false, punkt);
+}
+function motywWez(id) { if (prefs.motyw !== id) motywZmien(x => { const m = x.motywy[id]; x.motyw = id; x.theme = m.baza; x.scheme = m.scheme; x.life = m.life; }); }
+function motywWroc(id) { const z = prefs.motywy[id].zap, cofnij = motywZmien(x => { Object.assign(x.motywy[id], { scheme: z.scheme, life: z.life }); if (Object.keys(z.stroj).length) x.stroj[id] = { ...z.stroj }; else delete x.stroj[id]; if (x.motyw === id) { x.scheme = z.scheme; x.life = z.life; } }); jtoast(t('„{0}” wrócił do zapisanego.', prefs.motywy[id].n), { label: t('Cofnij'), act: cofnij }, 9000); }
+function motywZapisz(id) { const cofnij = motywZmien(x => { x.motywy[id].zap = motywZywy(id); }); jtoast(t('„{0}” zapisany: tu będziesz wracał.', prefs.motywy[id].n), { label: t('Cofnij'), act: cofnij }, 9000); }
+function motywUsun(id) { const n = prefs.motywy[id].n, cofnij = motywZmien(x => { delete x.motywy[id]; delete x.stroj[id]; if (x.motyw === id) x.motyw = undefined; }); jtoast(t('Motyw „{0}” usunięty.', n), { label: t('Cofnij'), act: cofnij }, 12000); }
+function motywNazwij(id, punkt) { promptPop(null, t('Nazwa motywu'), prefs.motywy[id].n, v => { const n = String(v || '').trim().slice(0, 40); if (n && n !== prefs.motywy[id].n) motywZmien(x => { x.motywy[id].n = n; }); }, false, punkt); }
+/* a card in the grid of themes: drawn in its own colours, not only in those of the theme it grew from */
+function motywKarta(id) {
+  const m = prefs.motywy[id], p = themePreview(m.baza); p.dataset.life = m.life;
+  requestAnimationFrame(() => { if (p.isConnected) for (const [n, v] of Object.entries(strojTokeny(obj(prefs.stroj)[id] || {}, p))) p.style.setProperty(n, v); });
+  return h('button', { class: 'th-card th-moj' + (prefs.motyw === id ? ' on' : ''), type: 'button', 'data-motyw': id, 'aria-pressed': String(prefs.motyw === id), onclick: () => motywWez(id), ondblclick: e => motywNazwij(id, { x: e.clientX, y: e.clientY }) },
+    p, h('b', { text: m.n }), h('small', { text: t('Twój, z motywu {0}', t(THEMES[m.baza].name)) + (motywRuszony(id) ? ' · ' + t('ruszony od zapisu') : '') }));
+}
+/* the row under the grid: what can be done with the one that is on */
+function motywPasekZ() {
+  const m = motywTu(), id = prefs.motyw, g = (ic, tx, act, o = {}) => h('button', { class: 'jk-tb', type: 'button', ...o, onclick: e => act({ x: e.clientX || innerWidth / 2, y: e.clientY || innerHeight / 2 }) }, icon(ic, 13), h('span', { text: tx }));
+  if (!m) return h('div', { class: 'stj-akcje th-pasek' }, g('plus', t('Zrób z tego swój motyw'), motywZrob, { 'data-m': 'zrob' }), h('small', { text: t('Kopia z Twoją nazwą: stroisz ją, psujesz i wracasz do zapisanej.') }));
+  const r = motywRuszony(id);
+  return h('div', { class: 'stj-akcje th-pasek' }, g('save', t('Zapisz „{0}”', m.n), () => motywZapisz(id), { disabled: !r, 'data-m': 'zapisz' }), g('reset', t('Wróć do zapisanego'), () => motywWroc(id), { disabled: !r, 'data-m': 'wroc' }), g('pencil', t('Zmień nazwę'), pt => motywNazwij(id, pt), { 'data-m': 'nazwa' }), g('copy', t('Skopiuj'), motywZrob, { 'data-m': 'kopia' }), g('trash', t('Usuń'), () => motywUsun(id), { 'data-m': 'usun' }));
+}
+/* a slider moved: the row says at once that there is something to save */
+function motywPasek() { for (const p of document.querySelectorAll('.th-pasek')) p.replaceWith(motywPasekZ()); }
 
 /* ---------- panele wewnątrz okna ----------
    Jozz, 15 XII 23:28: „tak jak mogę przesuwać i zmieniac rozmiary okien, tak powinienem wewnątrz okien też móc dostosowywać
@@ -13043,6 +13519,7 @@ function snapPrzerwa() {
 function renderSnap() {
   const el = bar && bar.querySelector('.jk-snap');
   if (!el) return;
+  nowszaPokaz(); // 57e-nowsza.js
   const age = snapAgeDays(), ile = cnIle(), nowe = () => (ile ? h('em', { class: 'snap-n', text: tn(ile, 'nowa rzecz', 'nowe rzeczy', 'nowych rzeczy') }) : null);
   // where the data came from (ladowanie.mjs): the house's document, or the old Jaskinia's file when the house did not answer
   const Z = D.estate.zrodla, skad = !Z ? t('dane') : Z.zlozone === 'dom' ? t('dane z domu') : t('dane ze starej');
@@ -15224,7 +15701,7 @@ function jtoast(msg, action, ms) {
 function jtoastMiejsce(el) {
   toastBox.style.bottom = ''; const r = el.getBoundingClientRect(); if (!r.width) return; let gora = Infinity;
   for (const x of [r.left + 8, r.left + r.width / 2, r.right - 8]) for (const y of [r.top + 4, r.bottom - 4]) for (const q of document.elementsFromPoint(x, y)) {
-    if (toastBox.contains(q)) continue; const p = q.closest('.wczat, .rz-pisz, .jk-hint, form, textarea, input'); if (p) gora = Math.min(gora, p.getBoundingClientRect().top); break;
+    if (toastBox.contains(q)) continue; const p = q.closest('.wczat, .rz-pisz, .jk-hint, form, textarea, input, .wizyt'); if (p) gora = Math.min(gora, p.getBoundingClientRect().top); break;
   }
   if (gora < Infinity && gora - r.height > 60) toastBox.style.bottom = Math.round(innerHeight - gora + 10) + 'px';
 }
@@ -15316,7 +15793,7 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
   let theirs;
   try { theirs = JSON.parse(text); } catch { return; }
   if (!theirs || typeof theirs !== 'object' || !Array.isArray(theirs.spaces)) return;
-  theirs = repair(theirs);
+  theirs = repair(theirs); theirs.ust = ustBezObcych(theirs.ust); if (zDomu || (!ustPoDomu && ustZnaDom())) ustPierwszyRaz(theirs.ust); // 46b-ustawienia.js; the second: another tab of this browser has met the house
   const mine = store, karta = oknaKarty(store), nasze = bezOkienKarty(store), m = mergeStores(zDomu ? pierwszyPrzodek(nasze) : anc || ancestorFor(theirs), nasze, theirs, zDomu);
   synced(text, theirs);
   // at the first meeting with the house whatever of this browser is not in the merged state goes into a copy, also when nothing lost a conflict
@@ -15367,9 +15844,9 @@ function adoptStore(next) {
   // the house mostly brings back exactly what this page already shows (every opening on the same computer): then nothing is built
   // anew, so an open menu stays open and nothing changes under his hand (22 Dec)
   if (next.cur === store.cur && next.sel === store.sel && sameParts(bezOkienKarty(store), bezOkienKarty(next), false)) {
-    store.rev = next.rev; store.par = next.par;
+    store.rev = next.rev; store.par = next.par; Object.assign(store, polaNieznane(next));
     if (!sameMap(obj(store.czytane), obj(next.czytane))) { store.czytane = next.czytane; document.dispatchEvent(new CustomEvent('jk:stan')); } // he read something elsewhere
-    return;
+    store.ust = next.ust; ustWez(); return;
   }
   const prevNotes = store.notes, tekst = sp => JSON.stringify(bezPatrzenia(sp.L));
   for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id); if (!old || tekst(old) !== tekst(sp)) delete hist[sp.id]; }
@@ -15390,7 +15867,7 @@ function adoptStore(next) {
   renderTabs(); updateUndoUI(); updateSelStyle(); renderSelBox(); renderDock();
   apply();
   for (const id of allIds()) refreshWin(id);
-  document.dispatchEvent(new CustomEvent('jk:stan'));
+  document.dispatchEvent(new CustomEvent('jk:stan')); ustWez();
 }
 function restoreBackup(id, quiet) {
   const b = readBackups().find(x => x.id === id);
@@ -15940,7 +16417,7 @@ function firstHint() {
   hintZegar = setInterval(() => { if (document.visibilityState === 'visible' && el.checkVisibility() && ++widziana >= 20) hintDone(); }, 1000);
 }
 function boot() {
-  applyLook();
+  ustPrzed(); applyLook(); // 46b-ustawienia.js
   buildChrome();
   const zapisane = lsGet(KEY);
   store = loadStore();
@@ -15964,7 +16441,7 @@ function boot() {
   updateSelStyle(); renderSelBox(); renderTabs(); updateUndoUI();
   if (document.fonts) document.fonts.ready.then(() => selZwin()); // the display face changes the names' widths once it loads
   if (typeof ResizeObserver === 'function') { const obok = new ResizeObserver(() => selZwin()); for (const x of selBox.parentElement.children) if (x !== selBox) obok.observe(x); } // a neighbour in the bar came or grew (a word to him, a request): the chip gives way again (24 Dec: „ReflexBr” beside the number)
-  bindKeys();
+  bindKeys(); nowszaStart();
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
@@ -15988,6 +16465,7 @@ function boot() {
   B.HOOK.nadOknem = (name, x, y, from) => rekaNadObcym(name, x, y, from);
   B.HOOK.upusc = (name, x, y, from) => rekaPuscObcy(name, x, y, from);
   B.HOOK.refresh = () => { for (const id of allIds()) { const rt = RT.get(id); if (rt && !typeOf(L.wins[id]).live) rt.key = null; refreshWin(id); } }; // a theme change never restarts a running lab
+  ustStart(); // what he has set may differ from what this browser remembers, so it is taken in only when every window can be drawn anew
   /* "Zagraj" (the owner's note, 18 Oct): the plain click changes the game in the game window he is using, so he can try
      many games quickly; Shift+Zagraj opens the game in a new window beside the last one (v6's way, M1, for playing two
      at once). Ctrl+click stays the browser's new tab. Other game windows that follow the selection are pinned to what
@@ -16052,7 +16530,7 @@ function boot() {
   firstHint();
   routeStart();
   handleLegacy(); // what older builds wrote while this one was closed
-  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, pulpityCzytaj, prefs, openSettings, readBackups, persistNow, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
+  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, pulpityCzytaj, prefs, openSettings, readBackups, persistNow, nowszaPytaj, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
     live: () => [...LIVE.values()].map(e => ({ id: e.id, url: e.url, gosc: e.gosc, hello: e.hello, state: e.state, sigs: [...e.sigs.keys()], n: Object.fromEntries([...e.sigs].map(([k, v]) => [k, v.v.length])), evs: e.evs.map(x => x.text), marks: e.marks.length, last: e.last, vis: e.vis })) };
 }
 
@@ -20753,12 +21231,15 @@ const RYSUJ_CO_MS = 30 * 60e3;  // relative ages and heat colours are drawn agai
 const NIE_Z_DANYCH = new Set(['notatki', 'ustawienia']);
 const zDanych = (w) => { const T = typeOf(w); return !T.live && T.group !== 'live' && !NIE_Z_DANYCH.has(w.type); };
 // a window Jozz is typing in (search, a remark) is drawn again only when he leaves it: new data never take the caret away
-const czekaNaDane = new Set();
+const czekaNaDane = new Set(), poPisaniu = [], pisze = (a = document.activeElement) => !!a && a !== document.body && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || (a.tagName === 'INPUT' && !/^(checkbox|radio|range|button|color|file)$/.test(a.type)) || a.isContentEditable);
+/* the same for what is built outside a window (a card on Start, on a desk): it waits until he has written what he writes */
+function gdyNiePisze(f) { if (!pisze() && !poPisaniu.length) return void f(); poPisaniu.push(f); }
+document.addEventListener('focusout', () => setTimeout(() => { while (poPisaniu.length && !pisze()) { try { poPisaniu.shift()(); } catch (e) { console.error(e); } } }, 0));
 function przerysujOkno(id) {
   const rt = RT.get(id), w = L.wins[id];
   if (!rt || !w || !zDanych(w)) return;
   const a = document.activeElement;
-  if (a && a !== document.body && rt.el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { czekaNaDane.add(id); return; }
+  if (pisze(a) && rt.el.contains(a)) { czekaNaDane.add(id); return; }
   czekaNaDane.delete(id);
   rt.key = null;
   refreshWin(id); // a busy window waits (setBusy), a hidden one is drawn when it shows up
@@ -20791,6 +21272,8 @@ const przerysujDane = () => gdyRekaWolna(rysujDane);
 function rysujDane() {
   if (!L) return; // before boot nothing is drawn yet: boot draws from the data as they are
   for (const id of allIds()) przerysujOkno(id);
+  // a window of another tab is drawn anew when he goes there (25 Dec: the map kept the families and the numbers from before he left it)
+  const tu = new Set(allIds()); for (const sp of store.spaces) for (const [id, w] of Object.entries(sp.L.wins)) { const rt = tu.has(id) ? null : RT.get(id); if (rt && zDanych(w)) rt.key = null; }
   ostatnieRysowanie = Date.now();
   renderSnap(); renderSelBox(); renderDock();
 }
@@ -20816,6 +21299,7 @@ function powiedzNowaWersje(przed) {
 function jaskiniaPrzyjmij(n) {
   const przed = grajaceWersje();
   if (!B.przyjmijDane(n)) return false;
+  rodzNoweDane(); // his families go over the ones the data came with (54e-rodziny.js)
   SNAP = B.SNAP;
   FRESH.splice(0, FRESH.length, ...REPOS.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)));
   Object.assign(STAT, liczStat());
@@ -20886,14 +21370,20 @@ function przLaduj() {
     .then(([model, stan, dom, reka, wskaznik, uklad, drabina, kolor, dogan, pokretla, odczucie, slowo, uklady, zakladka]) => {
       const M = model.utworzModel({ uklad, reka, drabina, kolor });
       const pok = new Map((pokretla && pokretla.POKRETLA || []).map(p => [p.nazwa, p.domyslna]));
-      // Strojenie (oko 1b): wartości zmienione w oknie „Strojenie” żyją w tej przeglądarce (localStorage), nie w domu
+      // Strojenie (oko 1b): wartości zmienione w oknie „Strojenie” leżą pod własnym kluczem i idą za właścicielem z resztą ustawień (46b-ustawienia.js)
       try { const z = JSON.parse(lsGet(PRZ_STROJENIE) || '{}'); for (const [n, v] of Object.entries(z)) if (pok.has(n)) pok.set(n, v); } catch { /* zły zapis: domyślne */ }
       // pokrętła: wartości domyślne z public/pokretla.mjs; zmiana z konsoli działa bez przeładowania:
       // window.__PRZ_POKRETLA.ustaw('odczucie.miesistosc', 1.6)
-      window.__PRZ_POKRETLA = { wartosci: pok, ustaw(n, v) { pok.set(n, v); for (const p of PRZ.values()) p.inst?.przeladuj(); for (const f of PRZ_STROJ_SLUCH) f(); } };
+      window.__PRZ_POKRETLA = { wartosci: pok, dekl: (pokretla && pokretla.POKRETLA) || [], ustaw(n, v) { pok.set(n, v); for (const p of PRZ.values()) p.inst?.przeladuj(); for (const f of PRZ_STROJ_SLUCH) f(); } };
       return { M, stan, dom, reka, wskaznik, drabina, kolor, dogan, pok, odczucie, pokretla, slowo, uklady, zakladka };
     });
   return przModuly;
+}
+/* the tuning came from another device or tab: every knob takes its value from there, the rest goes back to its own */
+function przStrojenieWez() {
+  const P = window.__PRZ_POKRETLA; if (!P) return; let z = {}; try { z = JSON.parse(lsGet(PRZ_STROJENIE) || '{}'); } catch { z = {}; }
+  for (const d of P.dekl) if (/^(odczucie\.|wyglad\.przestrzen\.)/.test(d.nazwa)) P.wartosci.set(d.nazwa, z && d.nazwa in z ? z[d.nazwa] : d.domyslna);
+  P.ustaw('odczucie.miesistosc', P.wartosci.get('odczucie.miesistosc'));
 }
 /* the save of the view "Start": the owner writes to the house (stan.mjs), a guest keeps his moves in this browser (24 Dec: until then a reload took them), a page
    without a house (a file) too. One save per page, shared by all Przestrzeń windows. */
@@ -20921,7 +21411,7 @@ function przZapisStart(mod) {
     const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start' && !(x.cechy.uklad && (x.cechy.uklad.z || x.cechy.uklad.szkic))) : null;
     if (!w) return zrob('bez-domu', false, true);
     const wynik = await zrob(w.id, !!ja, false);
-    const z = wynik.z;
+    const z = wynik.z; rodzZeStartu(z); z.naZmiane(() => queueMicrotask(() => rodzZeStartu(z))); // his families hold in every window (54e-rodziny.js)
     // back to the tab: catch up with what other devices did (one pulse, then the difference only when the house moved)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { if (wynik.wlasciciel) z.schowaj(); return; }
@@ -20934,12 +21424,13 @@ function przZapisStart(mod) {
   return przZapis;
 }
 const przKolor = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-function przDane() {
+/* `swoje`: the families as the data brought them, for Start, which keeps his over them in its own rule (54e-rodziny.js); a desk of a tab takes the ones that hold everywhere */
+function przDane(swoje = false) {
   const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
-  const rzeczy = REPOS.map(r => ({ id: ids[r.name] || r.name, nazwa: r.short || r.name, rodzina: r.family || '', repo: r, obraz: B.obrazGry(r),
+  const rzeczy = REPOS.map(r => ({ id: ids[r.name] || r.name, nazwa: r.short || r.name, rodzina: (swoje && r.family0 !== undefined ? r.family0 : r.family) || '', repo: r, obraz: B.obrazGry(r),
     miary: { a28: wallMeasure(r, 'a28'), a90: wallMeasure(r, 'a90'), c: r.commits || 0, br: Array.isArray(r.branches) ? r.branches.length : 0 },
     zycie: r.last_ts ? new Date(r.last_ts * 1000).toISOString() : null }));
-  const rodziny = (D.families || []).map(f => ({ id: f.id, nazwa: f.name || f.id }));
+  const rodziny = ((swoje && rodzDane) || D.families || []).map(f => ({ id: f.id, nazwa: f.name || f.id }));
   // projects of no family stand in the data under a key of their own; on Start they lie loose, without a frame
   return { rzeczy, rodziny, bezRodziny: (rodziny.find(f => f.nazwa === 'Bez rodziny') || { id: '' }).id };
 }
@@ -21063,7 +21554,7 @@ function renderPrzestrzen(box, c) {
       t: (s, ...a) => t(s, ...a), wlasciciel: zp.wlasciciel, widokId: zp.bezDomu ? null : zp.widok, bezDomu: zp.bezDomu, mozeStart: true,
       st: () => c.win.st, zapiszOko: patch => { Object.assign(c.win.st, patch); c.save(); },
       krok: (label, n) => { if (c.commit(label, () => { c.win.st.krok = n; })) H().undo[H().undo.length - 1].start = id; }, // after a reload the house takes this one back (50-shell.js)
-      widok: () => c.view(), ustawWidok: v => c.setView(v), dane: przDane,
+      widok: () => c.view(), ustawWidok: v => c.setView(v), dane: () => przDane(!(pdl && pdl.zapis)),
       zaznacz: n => c.select(n), karta: n => { c.select(n); c.openType('karta', { free: true, lens: true }); },
       otworz: typ => c.openType(typ, { free: true }),
       zagrajA: r => B.playA(r, { class: 'prz-zagraj', title: t('Zagraj: {0}', r.short) }, B.playIcon(), h('span', { text: t('Zagraj') })),
@@ -21127,7 +21618,7 @@ function renderPrzestrzen(box, c) {
 /* Strojenie (oko 1b, umowa § 7): mięsistość i wygląd Przestrzeni jako okno powłoki, które stawia się obok Przestrzeni.
    Presety Spokój / Rzemiosło / Soczyście z odczucie.mjs (PRESETY_ODCZUCIA; fala tylko w Soczyście), wyłączniki efektów,
    liczby z deklaracji (public/pokretla.mjs: odczucie.* i wyglad.przestrzen.*), „Kopiuj dla agentów”. Zmiana działa od razu
-   (__PRZ_POKRETLA.ustaw); wartości zapisuje ta przeglądarka, a okno mówi to wprost. Dawca układu: public/srodowisko.js. */
+   (__PRZ_POKRETLA.ustaw); wartości idą za właścicielem, a okno mówi to wprost. Dawca układu: public/srodowisko.js. */
 function renderStrojenie(box, c) {
   const wrap = h('div', { class: 'jk-pad prz-str' }, h('p', { class: 'prz-czeka', text: t('Strojenie się wczytuje…') }));
   box.append(wrap);
@@ -21156,7 +21647,7 @@ function renderStrojenie(box, c) {
     const grupy = new Map();
     for (const d of dekl) { if (d === glowny || d === info) continue; const g = (d.grupa || '').replace(/^Odczucie \/ /, ''); if (!grupy.has(g)) grupy.set(g, []); grupy.get(g).push(d); }
     wrap.replaceChildren(
-      h('p', { class: 'prz-str-lead', text: t('Zmiana działa od razu w każdej otwartej Przestrzeni. Wartości żyją w tej przeglądarce (nie w domu): dom ma ustawienia jako dane, ale ta warstwa ich nie rusza.') }),
+      h('p', { class: 'prz-str-lead', text: t('Zmiana działa od razu w każdej otwartej Przestrzeni.') + ' ' + ustZdanie(false) }),
       presety,
       glowny ? h('div', { class: 'prz-str-glowny' }, suwak(glowny)) : null,
       info ? h('div', { class: 'prz-str-glowny' }, (() => { const e = przel(info); e.querySelector('.prz-str-n').textContent = t('Informacje przy przesuwaniu (położenie, przesunięcie, wymiary)'); return e; })()) : null,
@@ -21194,10 +21685,17 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { 
 const START_CZEKA = 'jaskinia:start:polozyc'; // laid from another tab, while Start was not on the screen: it takes them in when it stands
 const START_ZNAK = { siedlisko: 't_praca', gosc: 't_przyrzad', kanal: 't_rozmowa', slowo: 't_rozmowa', pulpit: 'layers', plik: 't_materialy', wersja: 'play' };
 const startZnak = g => (ICONS[g] ? g : 't_karta');
+const startIkona = (g, px) => (String(g).startsWith('repo~') && R[g.slice(5)] ? B.sigil(R[g.slice(5)], px) : icon(startZnak(g), px)); // a shortcut to a project carries the project's own rings (25 Dec: a chain link said nothing about whose it was)
+/* a link into Jaskinia shows what it leads to: the project or the game, with its name and picture */
+function startLink(w) {
+  const m = /^\/jaskinia\/#(repo|gra)~([^~]+)(~.*)?$/.exec(w.url || ''), r = m && R[(() => { try { return decodeURIComponent(m[2]); } catch { return m[2]; } })()]; if (!r) return { glif: 'link', ton: 'link' };
+  if (m[1] === 'repo') return { nazwa: w.moja || r.short || r.name, opis: t('projekt'), glif: 'repo~' + r.name, ton: 'link' };
+  const o = B.obrazGry(r); return { nazwa: w.moja || w.n || r.short || r.name, opis: m[3] ? t('wersja gry') : t('gra'), glif: 'play', ton: 'gra', obraz: o ? o.src : '' };
+}
 function startOpisz(w) {
   if (w.r === 'okno') { const T = TYPES[w.okno]; return { nazwa: w.moja || (T ? t(T.name) : w.n || w.okno), opis: T ? t(T.desc) : t('Tego okna już nie ma.'), glif: startZnak(T && T.glyph), ton: 'okno' }; }
   if (w.r === 'gra') { const r = R[w.repo], o = r && B.obrazGry(r); return { nazwa: w.moja || (r ? r.short || r.name : w.n || w.repo), opis: t('gra'), glif: 'play', ton: 'gra', obraz: o ? String(o.src || o) : '' }; }
-  if (w.r === 'link') return { glif: 'link', ton: 'link' }; if (w.r === 'teczka') return { nazwa: w.moja || w.n || t('Teczka'), ton: 'teczka', glif: 'teczka' };
+  if (w.r === 'link') return startLink(w); if (w.r === 'teczka') return { nazwa: w.moja || w.n || t('Teczka'), ton: 'teczka', glif: 'teczka' };
   if (w.r !== 'rzecz') return {};
   const g = w.k === 'gosc' ? guestNow(w.id) : null, p = w.k === 'siedlisko' ? praceLista().find(x => x.id === w.id) : null, k = w.k === 'kanal' && RZ.kanaly ? RZ.kanaly.get(w.id) : null, nz = p ? p.nazwa : g ? g.tytul : k ? '#' + k.nazwa : '';
   return { nazwa: w.moja || nz || w.n || t('rzecz z domu'), opis: p ? (guestNow(p.gosc) ? t('praca w: {0}', guestNow(p.gosc).tytul) : t('praca')) : g ? lstr(g.opis, 90) : k ? lstr(k.opis, 90) || t('rozmowa') : { pulpit: t('pulpit z domu'), slowo: t('słowo w rozmowie'), plik: '' }[w.k] ?? '',
@@ -21358,7 +21856,7 @@ function startPasRysuj() { // one strip for Start and for a tab that is a desk; 
     if (pulp) fill(pulp, pokaz);
   }
 }
-const startPowloka = () => ({ pasekOkien: h('div', { class: 'prz-okna', role: 'toolbar', 'aria-label': t('Okna nad Startem') }), pokazPulpit: startPokazPulpit, ikona: (g, px) => icon(startZnak(g), px), opiszPolozona: startOpisz, obrazPolozonej: startObraz, otworzPolozona: startOtworz, wybierzDoPolozenia: startWybierz, plikNaStart: startPlik, obrazTla: startObrazTla, tla: startTla, tloZPliku: startTloZPliku, zAdresu: startZAdresu,
+const startPowloka = () => ({ pasekOkien: h('div', { class: 'prz-okna', role: 'toolbar', 'aria-label': t('Okna nad Startem') }), pokazPulpit: startPokazPulpit, ikona: startIkona, opiszPolozona: startOpisz, obrazPolozonej: startObraz, otworzPolozona: startOtworz, wybierzDoPolozenia: startWybierz, plikNaStart: startPlik, obrazTla: startObrazTla, tla: startTla, tloZPliku: startTloZPliku, zAdresu: startZAdresu,
   ktoWidzi: () => (miejsceJa === true ? t('Widzi ją każdy, kto wejdzie do Jaskini, tak jak cały Start. Gotowe? Dotknij obok.') : t('Zostaje w tej przeglądarce. Gotowe? Dotknij obok.')) });
 
 /* ---------- the desk under the windows of a tab (24 Dec 2026, Opus czatu) ----------
@@ -21542,7 +22040,7 @@ function podlogaKarta() { if (PDL.karta) { pdlZamknij('karta'); return; } pdlPan
 function pdlKartaRysuj() {
   if (!PDL.karta) return; const a = pdlApi(), z = a ? a.zaznaczone : [], r = z.length === 1 ? a.rzeczyStartu().find(x => x.id === z[0]) : null, w = r && r.dodane, p = w && w.r === 'gra' ? w.repo : null;
   const nazwa = r && !w ? Object.keys(R).find(n => (((D.estate || {}).zrodla || {}).repo_id || {})[n] === r.id || n === r.id) : p, klucz = w && !p ? 'd:' + r.id + r.nazwa : nazwa || store.sel, el = PDL.karta.querySelector('.pdl-kt'); if (el.dataset.klucz === klucz) return; el.dataset.klucz = klucz;
-  if (w && !p) { const o = startOpisz(w), txt = w.r === 'notatka' ? w.tekst : o.opis; fill(el, h('div', { class: 'jk-pad pdl-k1' }, w.r === 'notatka' ? null : icon(startZnak(o.glif), 34), h('h3', { text: r.nazwa }), txt && txt.trim() !== r.nazwa.trim() ? h('p', { text: txt }) : null, r.zawartosc ? h('ul', null, r.zawartosc.map(x => h('li', { text: x.nazwa }))) : null, h('button', { class: 'btn', type: 'button', text: w.r === 'notatka' ? t('Pisz na karteczce') : t('Otwórz'), onclick: () => pdlApi()?.otworzPolozona(r.id) }))); return; }
+  if (w && !p) { const o = startOpisz(w), txt = w.r === 'notatka' ? w.tekst : o.opis; fill(el, h('div', { class: 'jk-pad pdl-k1' }, w.r === 'notatka' ? null : startIkona(o.glif, 34), h('h3', { text: r.nazwa }), txt && txt.trim() !== r.nazwa.trim() ? h('p', { text: txt }) : null, r.zawartosc ? h('ul', null, r.zawartosc.map(x => h('li', { text: x.nazwa }))) : null, h('button', { class: 'btn', type: 'button', text: w.r === 'notatka' ? t('Pisz na karteczce') : t('Otwórz'), onclick: () => pdlApi()?.otworzPolozona(r.id) }))); return; }
   el.replaceChildren(R[klucz] && B.repoView ? B.repoView(R[klucz]) : h('p', { class: 'jk-empty jk-pad', text: t('Zaznacz coś na pulpicie, a tu stanie jego karta.') }));
 }
 
@@ -21804,6 +22302,38 @@ function zkStyl() {
 ` }));
 }
 
+/* ---------- one family of a project, in every window (25 Dec 2026, Opus czatu) ----------
+   On Start he carries a project to another family, makes families of his own and gives them names (24 Dec). Only Start knew of it: on the map, in the rows of the Kataster, on
+   the Wall, in „Skocz do…” and in the talks the same project stood in the old family, so Jaskinia said two things about one (the review of the week, 25 Dec). A family is a fact
+   about the project, not about a window. What he decides on Start goes with his settings (46b-ustawienia.js: rodzina.<project> -> family, nazwaRodziny.<family> -> name), and the
+   data every window reads say it. The family the data came with stays beside, in `family0`: Start works from it, and it is the way back. */
+let rodzDane = null; // D.families as the data brought them; null: new data, to be read again
+const rodzWybor = () => { const o = { r: {}, n: {} }; for (const [k, x] of Object.entries(obj(store && store.ust))) { const m = /^(rodzina|nazwaRodziny)\.(.+)$/.exec(k); if (m && typeof x.w === 'string' && m[2] !== '__proto__') o[m[1] === 'rodzina' ? 'r' : 'n'][m[2]] = x.w; } return o; };
+let rodzMowil = null; // what Start on this page said last: only what changes there is a decision, for a Start open since yesterday on another computer still shows yesterday's families
+function rodzNaloz() {
+  if (!rodzDane) { rodzDane = D.families.map(f => ({ ...f, repos: f.repos.slice() })); for (const r of REPOS) r.family0 = r.family; }
+  const { r: kto, n: imie } = rodzWybor(), luzem = (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id, przed = REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join();
+  const nazwa = (k, d) => (typeof imie[k] === 'string' && imie[k].trim() ? imie[k].trim().slice(0, 60) : d), w = new Map(rodzDane.map(f => [f.id, { ...f, name: nazwa(f.id, f.name), repos: [] }]));
+  for (const r of [...rodzDane.flatMap(f => f.repos.map(n => R[n])), ...REPOS].filter((r, i, a) => r && a.indexOf(r) === i)) {
+    const k = typeof kto[r.name] === 'string' ? kto[r.name] || luzem || r.family0 : r.family0; r.family = k; if (!k) continue;
+    if (!w.has(k)) w.set(k, { id: k, name: nazwa(k, t('Moja rodzina')), question: '', repos: [], moja: 1 }); w.get(k).repos.push(r.name);
+  }
+  // a family everybody has left is not drawn as an empty district; the sums follow the people
+  const nowe = [...w.values()].filter(f => f.repos.length || (rodzDane.find(x => x.id === f.id) || { repos: [1] }).repos.length === 0).map(f => { const rs = f.repos.map(n => R[n]).filter(Boolean); return { ...f, commits: rs.reduce((a, r) => a + (r.commits || 0), 0), last_ts: rs.reduce((a, r) => Math.max(a, r.last_ts || 0), 0) || f.last_ts, branches: rs.reduce((a, r) => a + (Array.isArray(r.branches) ? r.branches.length : 0), 0) }; });
+  D.families.splice(0, D.families.length, ...nowe); for (const k of Object.keys(B.FAM)) delete B.FAM[k]; for (const f of D.families) B.FAM[f.id] = f;
+  return przed !== REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join();
+}
+/* new data from the house (53-dane-zywe.js): they carry the families as the agents set them, his go over them again */
+function rodzNoweDane() { rodzDane = null; rodzNaloz(); }
+/* Start says what he has there now: the rule of the layout on it, with projects by the house's ids */
+function rodzZeStartu(z) {
+  const R0 = obj(z.obraz().regula), ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, poId = new Map(REPOS.map(r => [ids[r.name] || r.name, r.name])), mowi = {};
+  for (const [id, k] of Object.entries(obj(R0.rodziny))) if (poId.has(id) && typeof k === 'string' && k.length < 60) mowi['rodzina.' + poId.get(id)] = k;
+  for (const [k, n] of Object.entries(obj(R0.nazwy))) if (typeof n === 'string' && k.length < 60) mowi['nazwaRodziny.' + k] = n.slice(0, 60);
+  const bylo = rodzMowil; rodzMowil = mowi; const nowe = bylo ? Object.fromEntries([...new Set([...Object.keys(mowi), ...Object.keys(bylo)])].filter(k => mowi[k] !== bylo[k]).map(k => [k, mowi[k] ?? null])) : mowi;
+  if (ustWpisz(nowe, bylo ? Date.now() : 1) && rodzNaloz()) przerysujDane();
+}
+
 /* ---------- cheap feedback: a log of what happened, a note pinned to the moment, a package for Claude ----------
    jaskinia:dziennik  the last few hundred things that happened (time, what, in which layout), in this browser only
    jaskinia:uwagi     Jozz's "to mnie uwiera" notes; each is pinned to the moment the button was pressed, the layout,
@@ -22041,9 +22571,12 @@ function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } cat
    because it was quiet, and a minute later the phone's layout stood on the computer in the middle of the game */
 let domPusty = false;
 const domSpotkany = (b = domBaza()) => !!(b.baza && Array.isArray(b.baza.spaces)); // has this browser ever taken his state from the house
-function domPrzyjmij(stan, kopie) {
+function domPrzyjmij(stan, kopie, o = {}) {
   if (!stan || typeof stan !== 'object' || !Array.isArray(stan.spaces)) return;
-  const b = domBaza();
+  const teraz = domBaza(), b = o.przed && domSpotkany(o.przed) ? { ...teraz, baza: o.przed.baza } : teraz, obca = lsGet(KEY); // what was shared when the page asked: the answer has grown from it (stan-w-domu.mjs)
+  // The ancestor below belongs to the whole browser, this state to one tab. When the other tab has just taken in the same house, the ancestor knows its new note and this tab does not yet: it looked
+  // removed here, and it was gone from the house and from every device (a simulated life with two tabs, 25 Dec). So first what the other tab wrote, then the house (the state is always written before the ancestor)
+  if (obca != null && obca !== lastText && onForeign) onForeign(obca);
   // ancestor: the state both sides last shared. A browser that meets the house for the first time has none: whatever stands there
   // untouched gives way, a note or a tab of its own stays, and a layout changed on both sides comes from the house (15-store.js)
   // What this very browser sent on its way out and never heard back about is no other tab's work: everything here has grown from it (24 Dec: each reload
@@ -22089,7 +22622,7 @@ function domStanStart() {
       czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
       czytaj: () => pulpity.czytaj().then(r => new Promise(tak => gdyRekaWolna(() => tak(r)))), // the state builds the bar anew: not under a pressing hand (53-dane-zywe.js)
       zapisz: pulpity.zapisz, waga: pulpity.waga, lokalny,
-      przyjmij: domPrzyjmij,
+      przyjmij: domPrzyjmij, przodek: domBaza,
       wysylam: stan => { const b = domBaza(); if (stan && stan.rev) lsSet(KEY_DOM, JSON.stringify({ ...b, wyslane: [stan.rev, ...arr(b.wyslane).filter(x => x !== stan.rev)].slice(0, 6) })); },
       zapisano: domWspolny,
       powiedz: (kod, x) => {
@@ -27715,6 +28248,9 @@ ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'wlasny-motyw', kiedy: '2026-12-25T06:40:00+01:00', kto: 'Opus czatu', co: 'Twój motyw, na każdym urządzeniu', zdanie: 'Ustawienia, „Wygląd”: „Zrób z tego swój motyw” robi kopię z Twoją nazwą. Psujesz ją suwakami, zapisujesz, gdy trafisz, a „Wróć do zapisanego” oddaje to miejsce. Motyw, kolory, ruch okien i język idą teraz za Tobą także na telefon.', link: '#ustawienia', obraz: 'wlasny-motyw', film: 1 },
+  { id: 'schowek', kiedy: '2026-12-25T06:38:00+01:00', kto: 'Opus czatu', co: 'Ctrl+C na rzeczy, Ctrl+V na pulpicie', zdanie: 'Najedź na projekt, grę albo pracę i naciśnij Ctrl+C. Ctrl+V na pulpicie kładzie skrót tam, gdzie masz kursor, a w rozmowie i w każdym polu tekstowym wkleja link.', link: '#pulpit', obraz: 'schowek', film: 1 },
+  { id: 'rodzina-wszedzie', kiedy: '2026-12-25T06:36:00+01:00', kto: 'Opus czatu', co: 'Rodzina zmienia się wszędzie', zdanie: 'Przeciągnij na Starcie projekt do innej rodziny albo nazwij ją po swojemu, a mapa, „Skocz do…” i każde inne okno mówią od tej chwili to samo. „Wróć do swojej” w menu kafla oddaje rodzinę z danych.', link: '#start', obraz: 'rodzina-wszedzie', film: 1 },
   { id: 'pulpit-zakladka', kiedy: '2026-12-25T02:50:00+01:00', kto: 'Opus czatu', co: 'Czysty pulpit na jedną robotę', zdanie: 'Plus obok zakładek daje „Pusty pulpit”. T otwiera okno z listy, okno dociągnięte do krawędzi zajmuje połowę, a dwuklik w puste miejsce pisze karteczkę. Nazwij go i zamknij kartę: po powrocie stoi tak samo.', link: '#pulpit', obraz: 'pulpit-zakladka', film: 1 },
   { id: 'wszystkie-pulpity', kiedy: '2026-12-25T02:48:00+01:00', kto: 'Opus czatu', co: 'Wszystkie pulpity naraz', zdanie: 'Ikona warstw obok zakładek (klawisz W) pokazuje każdy pulpit w małym. Okno przeciągasz z jednego na drugi, a kilka liter znajduje to, w którym jest gra albo rozmowa. Alt+` przełącza okna, jak w systemie.', link: '#wszystkie-pulpity', obraz: 'wszystkie-pulpity', film: 1 },
   { id: 'jedna-reka', kiedy: '2026-12-25T02:46:00+01:00', kto: 'Opus czatu', co: 'Weź rzecz i upuść, gdzie chcesz', zdanie: 'Gra, projekt, praca albo słowo z rozmowy dają się wziąć w rękę. Na pulpicie otwiera się okno, z Altem zostaje ikona, w polu rozmowy wchodzi link, a nad zakładką otwiera się tamten pulpit. Napis mówi to, zanim puścisz.', link: '#pulpit', obraz: 'jedna-reka', film: 1 },
@@ -27870,6 +28406,44 @@ document.head.append(h('style', { id: 'jk-cn-styl', text: `
  .cn .cn-kb .wr-t{padding:6px 9px;gap:1px;align-content:center;grid-template-rows:auto auto auto}.cn .cn-kb .wr-t b{font:700 13.5px/1.2 var(--font-text,inherit)}.cn .cn-kb .cn-z{font-size:12px;line-height:1.35;-webkit-line-clamp:2}.cn .cn-kb .wr-t small{font-size:11px}.cn .cn-kb .cn-fl{right:auto;left:7px;top:7px}.cn h3{font-size:14px;margin-bottom:6px}.cn .cn-obie{gap:12px 18px}}
 @container okno (max-height:430px) and (max-width:480px){.cn .cn-kb.pierwsza .wr-k{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr)}.cn .cn-kb.pierwsza .pr-ob.duza{height:100%;min-height:72px;aspect-ratio:auto}.cn .cn-kb.pierwsza .wr-t b{font-size:15px}.cn .cn-kb.pierwsza .cn-z{font-size:12.5px;-webkit-line-clamp:3}}
 .jk-snap .snap-n{font-style:normal;font-size:11px;font-weight:650;color:var(--hand);white-space:nowrap}
+` }));
+
+/* ---------- a newer Jaskinia than the one on the screen (25 Dec 2026, Opus czatu) ----------
+   He keeps Jaskinia open for days, and we release it many times a day. Nothing told him that the page in front of him is from yesterday: what he had just been told about was not
+   there, and an old page beside a new one wrote over it (the trials of 25 Dec). So the page asks for the mark of its own code (the ETag of jaskinia.js: an answer without a body,
+   from the edge, nothing in the house is read) when he comes back to it after a while, and every half an hour while he looks at it. When the mark is another one, a quiet word
+   stands in the bar and stays. Nothing reloads by itself: a game may be running, or a sentence half written. */
+const NOWSZA = { znak: null, t: 0, jest: false, el: null }, NOWSZA_CO = 30 * 60e3, NOWSZA_WROCIL = 4 * 60e3;
+async function nowszaPytaj() {
+  if (NOWSZA.jest || !hasMiejsce()) return; NOWSZA.t = Date.now();
+  const src = (document.querySelector('script[src*="jaskinia.js"]') || {}).src; if (!src) return;
+  const znak = async o => { try { const r = await fetch(src, { signal: AbortSignal.timeout(8000), ...o }); r.body?.cancel(); return r.ok ? String(r.headers.get('etag') || '').replace(/^W\//, '') : null; } catch { return null; } }; // the edge marks a compressed answer with W/, the same file all the same
+  if (!NOWSZA.znak) NOWSZA.znak = await znak({ cache: 'only-if-cached', mode: 'same-origin' }); // the very file this page runs, out of the browser's own memory
+  const z = await znak({ method: 'HEAD', cache: 'no-store' });
+  if (!z) return; if (!NOWSZA.znak) { NOWSZA.znak = z; return; }
+  if (z === NOWSZA.znak) return; NOWSZA.jest = true; logEv(t('jest nowsza Jaskinia')); nowszaPokaz();
+}
+function nowszaPokaz() {
+  if (!NOWSZA.jest || !bar) return;
+  if (phone) { if (!NOWSZA.el) { NOWSZA.el = true; jtoast(t('Jest nowsza Jaskinia niż ta na ekranie.'), { label: t('Odśwież'), act: nowszaWez }, 60000); } return; }
+  if (NOWSZA.el && NOWSZA.el !== true && NOWSZA.el.isConnected) return; const snap = bar.querySelector('.jk-snap'); if (!snap) return;
+  NOWSZA.el = h('button', { class: 'jk-nowsza', type: 'button', title: t('Ta strona jest starsza od domu. Kliknij, a powiem, co się stanie.'), onclick: e => nowszaMenu(e.currentTarget) }, icon('reset', 13), h('span', { text: t('nowsza Jaskinia') })); snap.after(NOWSZA.el);
+}
+const nowszaGra = () => allIds().some(id => ['gra', 'przyrzad'].includes(L.wins[id].type) || typeOf(L.wins[id]).okno);
+function nowszaMenu(a) {
+  openMenu(a, [{ head: t('Jest nowsza Jaskinia niż ta na ekranie') },
+    { note: t('Układ, karteczki i niewysłany tekst zostają.') + (nowszaGra() ? ' ' + t('To, co gra w oknie, zacznie się od nowa, a zapisana praca wróci.') : '') },
+    { label: t('Odśwież'), icon: 'reset', act: nowszaWez }, { label: t('Najpierw zobacz, co nowego'), icon: 't_nowe', act: () => cnOtworz() }]);
+}
+function nowszaWez() { persistNow(); location.reload(); }
+function nowszaStart() {
+  setTimeout(nowszaPytaj, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - NOWSZA.t > NOWSZA_WROCIL) nowszaPytaj(); });
+  setInterval(() => { if (!document.hidden && Date.now() - NOWSZA.t > NOWSZA_CO) nowszaPytaj(); }, 60e3);
+}
+document.head.append(h('style', { id: 'jk-nowsza-styl', text: `
+.jk-nowsza{display:inline-flex;align-items:center;gap:5px;flex:none;height:22px;padding:0 9px 0 7px;border:0;border-radius:999px;background:color-mix(in srgb,var(--hand) 18%,transparent);color:var(--ink);font:inherit;font-size:11.5px;font-weight:650;white-space:nowrap;cursor:pointer}
+.jk-nowsza:hover{background:color-mix(in srgb,var(--hand) 30%,transparent)}.jk .jk-bar.pas-dane .jk-nowsza span{display:none}.jk .jk-bar.pas-dane .jk-nowsza{padding:0 6px}
 ` }));
 
 /* ---------- window.Jaskinia: what other tools may use (v6) ----------
@@ -28330,6 +28904,29 @@ addEventListener('contextmenu', e => {
   if (!e.target.closest('section.win') || e.target.closest('.rz-av, .rz-kto, .rz-cz-t, a.jk-a, .pk-r, .mt-tile, [data-dom-plik], [data-reka-repo], .cn-kb, .cn-w, .vr-a')) e.preventDefault(); // the browser's own menu would lie over ours
 }, true);
 
+/* ---------- Ctrl+C and Ctrl+V, for anything the hand can take ----------
+   On a desk they have worked like in a system since 24 December (przestrzen/dom.mjs, SCHOWEK): what he copies on one goes down on another. A project on the map, a card on the
+   Wall, a word in the talks, a game on the list could be carried and had a menu, and Ctrl+C over them did nothing (the review of the week, 25 Dec). Now the thing under the
+   pointer goes to the clipboard in both tongues: as a shortcut for a desk and as its address for any text, in Jaskinia or outside. What he has selected as text comes first,
+   and so do a field, a desk with something selected on it and a tool in its frame: they answer before this does. */
+let rekaPod = null; addEventListener('pointerover', e => { rekaPod = e.target; }, { capture: true, passive: true });
+const rekaWPolu = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+document.addEventListener('copy', e => {
+  if (e.defaultPrevented || !e.clipboardData || String(getSelection() || '') || rekaWPolu() || !rekaPod || !rekaPod.isConnected || rekaPod.closest?.('.prz-scena')) return;
+  let o = null; try { o = rekaOpisPod({ target: rekaPod }); } catch (err) { console.error(err); }
+  const wpis = o && rekaWpis(o); if (!wpis) return;
+  e.preventDefault(); e.clipboardData.setData('text/plain', rekaLink(o) || o.nazwa); e.clipboardData.setData('application/x-jaskinia', JSON.stringify({ v: 1, x: 40, y: 40, rzeczy: [{ wpis: wpis.n || wpis.r === 'gra' || wpis.r === 'notatka' ? wpis : { ...wpis, n: o.nazwa }, dx: 0, dy: 0, w: 150, h: 118 }] }));
+  jtoast(t('Skopiowane: {0}. Ctrl+V kładzie skrót na pulpicie, a w tekście daje link.', o.nazwa));
+});
+/* over a window, or nowhere in particular: the thing goes to the first free place of the desk of this tab. Over the desk itself the desk has already taken it */
+addEventListener('paste', e => {
+  if (e.defaultPrevented || !e.clipboardData || rekaWPolu() || !pulpitTu()) return;
+  let d = null; try { d = JSON.parse(e.clipboardData.getData('application/x-jaskinia') || 'null'); } catch { d = null; }
+  const l = d && d.v === 1 && Array.isArray(d.rzeczy) ? d.rzeczy.filter(x => x && x.wpis && x.wpis.r).slice(0, 24) : []; if (!l.length) return;
+  e.preventDefault(); let ile = 0; for (const x of l) if (pulpitPoloz(x.wpis, null, { szer: x.w, wys: x.h })) ile++;
+  if (ile) jtoast(t('Wklejone: {0}. Ctrl+Z oddaje.', ile));
+});
+
 /* a source of one's own calls this from pointerdown. A mouse carries after 7 px, a finger after being held: moving sooner scrolls */
 function niesRzecz(e, opis, { dotyk = e.pointerType === 'touch', nieudane = null } = {}) {
   if (e.button !== 0 || reka58 || drag || !opis || !opis.nazwa) return;
@@ -28420,6 +29017,9 @@ const rekaOpisGry = (name, zOkna = null) => {
 const rekaOpisWpisu = (wpis, nazwa, extra = {}) => { const f = startOpisz(wpis); return { wpis, wpisWazny: true, nazwa: nazwa || f.nazwa || wpis.n || '', glif: f.glif, obraz: f.obraz, okno: rekaOknoWpisu(wpis), typ: wpis.r === 'gra' ? 'gra' : null, ...extra }; };
 /* `lista`: a row or a tile of a list keeps its click inside its own window */
 REKA_ZRODLA.push(
+  // a card and a sticky note of the Wall: the Wall carries them itself (30-wall.js)
+  { sel: '.wc[data-repo]', tylkoMenu: 1, opis: el => (R[el.dataset.repo] ? rekaOpisProjektu(el.dataset.repo, el.closest('section.win')?.dataset.id) : null) },
+  { sel: '.wn[data-k]', tylkoMenu: 1, opis: el => { const tekst = (el.querySelector('textarea')?.value ?? el.querySelector('.wn-t, .wn-txt')?.textContent ?? el.textContent ?? '').trim(); return tekst ? { nazwa: tekst.split('\n')[0].slice(0, 40), glif: 't_notatki', wpis: { r: 'notatka', tekst: tekst.slice(0, 1000) }, wpisWazny: true } : null; } },
   // a version of a game, before the tile it stands on
   { sel: 'a.vr-a[data-wersja]', opis: el => {
     const w = L.wins[el.closest('section.win')?.dataset.id], name = el.closest('[data-repo]')?.dataset.repo || el.closest('[data-reka-repo]')?.dataset.rekaRepo || w?.pin || store.sel, r = R[name], v = el.dataset.wersja;
@@ -28470,6 +29070,7 @@ REKA_ZRODLA.push(
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0 || reka58 || !e.target.closest) return;
   for (const z of REKA_ZRODLA) {
+    if (z.tylkoMenu) continue; // carried by a hand of its own (the Wall): only named here, for the menu and for Ctrl+C
     const el = e.target.closest(z.sel); if (!el) continue;
     const inner = e.target.closest('button, a, input, select, textarea, summary, label');
     if (inner && inner !== el && el.contains(inner) && !inner.matches('.spis-b') && !el.matches('.play-tile, .cn-kb, .cn-w')) return;
@@ -28592,6 +29193,7 @@ function cialoZReki(id) {
      #pulpit~id   a desk of the house, exactly as somebody left it (59e-pulpit.js); the same as /rzecz/name-id; #pulpity: the list of them
      #przeglad, #granie, #statystyki, #projekt, #sciana, #start, #tworzenie: that tab, whole; closed, it comes back
      #uklad~id    any other layout (a tab), by its id or its name
+     #ustawienia  the settings; #ustawienia~wyglad (zachowanie, jezyk, uklady, …) that section of them
      #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama): that window; an address Jaskinia does not know says so
    The bar names what stands in the window under his hand (59a-linki.js, ustawPasek), else the selected project, through replaceState, which never adds a history step. While the phone's
    Back guard stands (50-shell.js: one history entry under the sheets), the address is left as it is: the entry under the
@@ -28648,6 +29250,7 @@ function route(hash, inner) {
     setSpace(sp.id);
     return true;
   }
+  if (k === 'ustawienia') { openSettings(v.toLowerCase() || 'wyglad'); logEv(t('adres: {0}', '#' + h0)); return true; }
   const type = ROUTE_WIN[k];
   if (type && TYPES[type]) { openWinOfType(type, { free: true, w: 0.62, h: 0.82 }); logEv(t('adres: {0}', '#' + h0)); return true; }
   return false;
@@ -29728,7 +30331,8 @@ async function pulpitOtworz(r) {
   pulpitZrobione(sp.L, c.zrobione);
   wizytowkaWejscie(sp); persist(); renderTabs(); apply(); updateUndoUI();
   logEv(t('pulpit z domu: {0}', sp.name));
-  jtoast([t('„{0}” stoi w nowej zakładce. Ctrl+Z ją zabiera.', sp.name), nie.length ? t('Tego nie znam: {0}.', nie.join(', ')) : ''].filter(Boolean).join(' '), { label: t('Cofnij'), act: () => { if (store.spaces.includes(sp)) pulpitNieTeraz(sp); } }, nie.length ? 20000 : 7000);
+  // the card of the workstation says whose it is and has „Nie teraz”: one voice is enough, unless something of it is not known here (25 Dec: the word lay over the card's own buttons)
+  if (nie.length || phone) jtoast([t('„{0}” stoi w nowej zakładce. Ctrl+Z ją zabiera.', sp.name), nie.length ? t('Tego nie znam: {0}.', nie.join(', ')) : ''].filter(Boolean).join(' '), { label: t('Cofnij'), act: () => { if (store.spaces.includes(sp)) pulpitNieTeraz(sp); } }, nie.length ? 20000 : 7000);
   return L.focus || allIds()[0] || true;
 }
 /* what the card of a desk says, kept with the tab: it stands also before the house answers */
@@ -30019,7 +30623,7 @@ function wizytowka() {
         d.nowa ? h('p', { class: 'wiz-nowsza' }, t('Jest nowsza wersja. '), h('button', { class: 'btn mini', type: 'button', text: t('Pokaż ją'), onclick: async () => { const { d: o } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + d.id).catch(() => ({})); if (o && o.rzecz) pulpitWez(sp, o.rzecz); } })) : null),
       h('footer', { class: 'wiz-n' },
         d.swiezy ? h('button', { class: 'btn wiz-biore', type: 'button', text: t('Biorę'), title: t('Zostaje u Ciebie; po prostu pracuj'), onclick: () => { delete d.swiezy; stan('pigulka'); updateUndoUI(); } }) : null,
-        d.swiezy ? h('button', { class: 'btn ghost wiz-nie', type: 'button', text: t('Nie teraz'), title: t('Zakładka znika, stanowisko zostaje w domu'), onclick: () => pulpitNieTeraz(sp) }) : null,
+        d.swiezy ? h('button', { class: 'btn ghost wiz-nie', type: 'button', text: t('Nie teraz'), title: t('Zakładka znika, stanowisko zostaje w domu') + ' (Ctrl+Z)', onclick: () => pulpitNieTeraz(sp) }) : null,
         miejsceJa ? h('button', { class: 'btn ghost wiz-oddaj', type: 'button', text: t('Oddaj…'), title: t('Zostaw z powrotem z jednym zdaniem'), onclick: e => pulpitZostaw(sp.id, e.currentTarget) }) : null,
         miejsceJa ? h('button', { class: 'btn ghost', type: 'button', text: t('Napisz'), title: t('Powiedz coś przy tym stanowisku'), onclick: e => uwagaPop(e.currentTarget, null, { dotyczy: [d.id], nazwy: [spaceName(sp)], przy: t('pulpit „{0}”', spaceName(sp)) }) }) : null));
     el.querySelector('.wiz-s').addEventListener('wheel', e => e.stopPropagation(), { passive: true });
