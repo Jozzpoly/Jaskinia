@@ -17,7 +17,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   // A. N nad Katastrem, gdy fokus ma Mapa (klik w jej pasek)
   const m0 = await okno('Mapa'), k0 = await okno('Kataster');
   if (!m0 || !k0) { ok('A0 na starcie są Mapa i Kataster', false, JSON.stringify([m0, k0])); await b.close(); return; }
-  await p.mouse.click(m0.r[0] + 200, m0.r[1] + 12); await p.waitForTimeout(200);
+  await p.mouse.click(m0.r[0] + m0.r[2] * 0.5, m0.r[1] + 12); await p.waitForTimeout(200);
   await p.mouse.move(k0.r[0] + k0.r[2] / 2, k0.r[1] + k0.r[3] * 0.6); await p.waitForTimeout(100);
   await p.keyboard.press('n'); await p.waitForTimeout(700);
   const m1 = await okno('Mapa'), k1 = await okno('Kataster');
