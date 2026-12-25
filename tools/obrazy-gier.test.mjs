@@ -25,7 +25,7 @@ test('każda nowość samej Jaskini ma obraz, zdanie i drogę do ręki', () => {
   const kat = korzen + 'public/obrazy/nowe/', kod = readFileSync(korzen + 'twarz/jaskinia/57d-co-nowego.js', 'utf8'), lista = new Function('return ' + /const NOWE_TU = (\[[\s\S]*?\n\]);/.exec(kod)[1])(), znane = new Set();
   assert.equal(new Set(lista.map((n) => n.id)).size, lista.length);
   for (const n of lista) {
-    assert.ok(Number.isFinite(Date.parse(n.kiedy)) && /[+-]\d\d:\d\d$/.test(n.kiedy), n.id + ': chwila ze strefą'); assert.ok(n.kto && n.co.length < 40 && n.zdanie.length > 30 && n.zdanie.length < 240, n.id + ': nazwa i jedno zdanie'); assert.match(n.link, /^(#[a-z-]+|\/\S*)$/, n.id);
+    assert.ok(Number.isFinite(Date.parse(n.kiedy)) && /[+-]\d\d:\d\d$/.test(n.kiedy), n.id + ': chwila ze strefą'); assert.ok(n.kto && n.co.length < 40 && n.zdanie.length > 30 && n.zdanie.length < 240, n.id + ': nazwa i jedno zdanie'); assert.match(n.link, /^(#[a-z-]+(~[a-z0-9-]+)?|\/\S*)$/, n.id);
     assert.match(n.obraz, /^[a-z0-9-]+$/); znane.add(n.obraz + '.webp'); assert.ok(statSync(kat + n.obraz + '.webp').size < 60 * 1024, n.id + ': kadr do 60 KB');
     if (n.film) { znane.add(n.obraz + '.avif'); assert.ok(statSync(kat + n.obraz + '.avif').size < 400 * 1024, n.id + ': film do 400 KB'); }
   }
