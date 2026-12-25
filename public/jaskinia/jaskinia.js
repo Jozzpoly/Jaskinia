@@ -15609,7 +15609,8 @@ function klawiszeGry() {
    resting there (second line, 16 Dec: a hand working with Tab elsewhere lost its keyboard into a game). A field being
    written in keeps its keys, as in Blender: then the pane lies over the game, and its click gives the game the keys. */
 const piszeWPolu = () => { const a = document.activeElement; return !!a && (/^(input|textarea|select)$/i.test(a.tagName) || a.isContentEditable); };
-function dajGrzeKlawisze(fr) { try { fr.focus(); fr.contentWindow?.focus(); } catch { /* a click inside the game still gives it the keys */ } }
+/* Asked again while it has them, a frame would lose them for a blink (the browser moves the focus to this page and back), and a gesture under way in it, such as the middle button, would end */
+function dajGrzeKlawisze(fr) { try { if (document.activeElement !== fr) fr.focus(); fr.contentWindow?.focus(); } catch { /* a click inside the game still gives it the keys */ } }
 /* until the game draws its first picture its window shows the still of that game, not an empty dark box (his recording, 24 Dec: three and a half seconds of
    nothing after „Zagraj”). It goes when the page has loaded, or at once under the hand's press, so it never stands between him and the game. */
 function ramkaObraz(wr, frame, r) {
@@ -15624,7 +15625,8 @@ function ramkaZTarcza(frame, r = null) {
     wr.dataset.nad = '1';
     if (e.pointerType === 'touch' || niesie || drag || root.classList.contains('dragging')) return; // a finger has no keys
     const w = okno(), id = w?.dataset.id;
-    if (!id || !L.wins[id] || document.activeElement === frame) return;
+    if (!id || !L.wins[id]) return;
+    if (document.activeElement === frame) { if (panelMaKlawisze && czyjBok(panelMaKlawisze) === id) { panelMaKlawisze = null; dajGrzeKlawisze(frame); } return; } // he wrote a number in the panel beside: the keys are there, while this page still names the game
     if (piszeWPolu()) { w.classList.add('gra-czeka'); return; }
     focusWin(id, true);
     dajGrzeKlawisze(frame);
@@ -15923,23 +15925,46 @@ function bokOdczep(id) {
   return commit(t('panel jako osobne okno'), () => { const q = L.floats.find(x => x.id === id); delete q.przy; delete q.szer; Object.assign(q, { x: r.x / W, y: r.y / Hh, w: r.w / W, h: r.h / Hh }); if (klucz && L.wins[id].type.startsWith(OKNO_PREF)) L.wins[id].st.zywaPrzy = klucz; });
 }
 /* the picture a window shows: a game's frame without the strip and the chat under it */
+const bokUstapione = new Map(); // window → { w: px given to its panel, fr: how much of that its bare frame gave }
 const bokObraz = rt => rt.body.querySelector('.jk-ramka') || rt.body.querySelector('.jk-live > iframe, .jk-game > iframe') || rt.body;
 function bokPx(f) {
   const rt = RT.get(f.przy); if (!rt || !rt.rect || rt.el.hidden) return null;
-  const s = stageRect(); let o = bokObraz(rt).getBoundingClientRect(); if (o.width < 80 || o.height < 60) o = rt.body.getBoundingClientRect(); if (o.width < 40 || o.height < 40) return null;
+  const s = stageRect(); let o = bokObraz(rt).getBoundingClientRect(); const dal = (bokUstapione.get(f.przy) || {}).fr; if (dal) o = { right: o.right + dal, top: o.top, width: o.width + dal, height: o.height }; if (o.width < 80 || o.height < 60) o = rt.body.getBoundingClientRect(); if (o.width < 40 || o.height < 40) return null;
   const w = Math.round(Math.min(o.width, Math.min(clamp(+f.szer || BOK_SZER, BOK_MIN, BOK_MAX), Math.max(BOK_MIN, o.width * 0.72))));
   return { x: o.right - s.left - w, y: o.top - s.top, w, h: o.height };
 }
 /* the game is told how much of its picture lies under the panel, so it can move its middle, its buttons and its eye to the side that is seen
-   (umowa okna: zakryte); one that does not know the word is simply covered there */
-function bokZakryte(id, prawo) { const e = LIVE.get(id); if (!e || (e.zakryte === prawo && e.zakryteL === e.loads) || (!prawo && !e.zakryte)) return; e.zakryte = prawo; e.zakryteL = e.loads; if (typeof czatMiejsce === 'function') czatMiejsce(id); liveTalk(e, { type: 'zakryte', prawo, lewo: 0, gora: 0, dol: 0 }); }
+   (umowa okna: zakryte) */
+const bokZna = e => !!e && (e.zna === true || !!(e.hello && e.hello.umie.includes('zakryte')));
+function bokZakryte(id, prawo) { const e = LIVE.get(id); if (!e || (e.zakryte === prawo && e.zakryteL === e.loads) || (!prawo && !e.zakryte)) return; e.zakryte = prawo; e.zakryteL = e.loads; liveTalk(e, { type: 'zakryte', prawo, lewo: 0, gora: 0, dol: 0 }); }
+/* One that does not know the word gives way with its whole frame, so nothing of it is hidden (25 Dec 2026: over Coopege the panel lay on the minimap and on „Edytuj świat”, and no game of his knew the word).
+   Where too little would be left the panel covers, as before: at 370 px JV Web turned into its phone (his recording, 23 Dec). While the edge of the panel is in his hand the frame waits, so the game is drawn
+   for its new size once */
+const BOK_ZOSTAJE = 720;
+function bokUstap(id, w) {
+  const e = LIVE.get(id), cialo = RT.get(id)?.body, wr = cialo?.querySelector('.jk-ramka'), fr = !wr && cialo?.querySelector('.jk-live > iframe, .jk-game > iframe'), juz = bokUstapione.get(id); if (!wr && !fr) { bokUstapione.delete(id); return false; }
+  const tak = !!w && !bokZna(e) && (wr || fr.parentElement).clientWidth - w >= BOK_ZOSTAJE; if (tak && juz && root.classList.contains('dragging')) return true;
+  if (wr) wr.style.paddingRight = tak ? w + 'px' : ''; else fr.style.width = tak ? `calc(100% - ${w}px)` : '';
+  if (tak) bokUstapione.set(id, { w, fr: wr ? 0 : w }); else bokUstapione.delete(id);
+  return tak;
+}
+/* Who has the keys after a press inside a frame. A game that keeps its press to itself (preventDefault) never gets them from the browser, and no click in it brought them back. And over a panel he pulls a slider
+   with the mouse and drives with the other hand: the game beside it gets them straight back, if it had them. A field he writes in keeps them (25 Dec 2026: after a slider the character in Coopege stood still,
+   and a click in the game did not help). The window says itself whether it has them (klocki-goscia.mjs, dotyk po): asked for again, they would leave it for a blink and end a gesture under way */
+let panelMaKlawisze = null; // the panel the keys are in now, while this page still names the game beside it
+function dotykKlawisze(e, po) {
+  const h0 = czyjBok(e.id), fr = h0 ? LIVE.get(h0)?.frame : e.frame; if (!fr) return;
+  if (!h0) { if (panelMaKlawisze && czyjBok(panelMaKlawisze) === e.id) panelMaKlawisze = null; if (!po.ma && po.pisze === false) dajGrzeKlawisze(fr); return; }
+  if (po.ma) panelMaKlawisze = e.id; if (po.pisze === false && document.activeElement === fr) { panelMaKlawisze = null; dajGrzeKlawisze(fr); }
+}
 let bokRaf = 0; const bokPatrzy = new Set();
 const bokRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { cancelAnimationFrame(bokRaf); bokRaf = requestAnimationFrame(bokStan); }) : null; // the chat opened, a strip came under the game: the panel goes along
 /* where every panel stands now; apply() asks after it has placed the windows themselves */
 function bokStan() {
   const boki = phone ? [] : L.floats.filter(f => f.przy), obrazy = new Set();
   for (const id of allIds()) if (!boki.some(f => f.id === id)) RT.get(id)?.el.classList.remove('przy');
-  for (const e of LIVE.values()) if (e.zakryte && !boki.some(f => f.przy === e.id)) bokZakryte(e.id, 0);
+  for (const e of LIVE.values()) if ((e.zakryte || e.bokSzer) && !boki.some(f => f.przy === e.id)) { bokZakryte(e.id, 0); e.bokSzer = 0; if (typeof czatMiejsce === 'function') czatMiejsce(e.id); }
+  for (const id of [...bokUstapione.keys()]) if (!boki.some(f => f.przy === id)) bokUstap(id, 0);
   const krok = L.floats.length > 9 ? 1 : 2;
   for (const f of boki) {
     const rt = RT.get(f.id), gosp = RT.get(f.przy); if (!rt) continue;
@@ -15948,7 +15973,8 @@ function bokStan() {
     if (!r) continue;
     const st = rt.el.style, i = L.floats.findIndex(x => x.id === f.przy);
     st.left = Math.round(r.x) + 'px'; st.top = Math.round(r.y) + 'px'; st.width = Math.round(r.w) + 'px'; st.height = Math.round(r.h) + 'px';
-    st.zIndex = L.max === f.przy ? 31 : i >= 0 ? String(11 + i * krok) : 8; rt.rect = r; bokZakryte(f.przy, Math.round(r.w));
+    st.zIndex = L.max === f.przy ? 31 : i >= 0 ? String(11 + i * krok) : 8; rt.rect = r;
+    const e = LIVE.get(f.przy), w = Math.round(r.w); bokZakryte(f.przy, bokUstap(f.przy, w) ? 0 : w); if (e && e.bokSzer !== w) { e.bokSzer = w; if (typeof czatMiejsce === 'function') czatMiejsce(f.przy); }
   }
   if (bokRO) { for (const o of [...bokPatrzy]) if (!obrazy.has(o)) { bokRO.unobserve(o); bokPatrzy.delete(o); } for (const o of obrazy) if (!bokPatrzy.has(o)) { bokRO.observe(o); bokPatrzy.add(o); } }
 }
@@ -15973,7 +15999,7 @@ function bokSzerokosc(e, id) {
   e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); root.classList.add('dragging');
   const rusz = q => { w = w0 + x0 - q.clientX; f.szer = Math.round(clamp(w, BOK_MIN, BOK_MAX)); RT.get(id)?.el.classList.toggle('zasypia', w < BOK_MIN / 2); bokStan(); };
   const koniec = (q, nie) => {
-    el.removeEventListener('pointermove', rusz); el.removeEventListener('pointerup', puscil); el.removeEventListener('pointercancel', puscil); root.classList.remove('dragging'); drag = null; RT.get(id)?.el.classList.remove('zasypia');
+    el.removeEventListener('pointermove', rusz); el.removeEventListener('pointerup', puscil); el.removeEventListener('pointercancel', puscil); root.classList.remove('dragging'); drag = null; RT.get(id)?.el.classList.remove('zasypia'); bokStan();
     if (nie) { replaceL(before); return; }
     if (w < BOK_MIN / 2) { f.szer = Math.round(w0); bokZamknij(f.przy); return; }
     if (f.szer !== Math.round(w0)) { pushUndo(t('szerokość panelu przy oknie {0}', tname(f.przy)), before); prefs.bokSzer = f.szer; savePrefs(); persist(); }
@@ -16248,7 +16274,8 @@ addEventListener('message', ev => {
   if (!e) return; // only pages Jaskinia itself opened in a window may talk to it
   if (!LIVE_SPEECH.includes(d.type)) { const skad = liveSkad(e); if (skad && ev.origin !== skad) return; } // and only the page it opened there, not one that came after it
   if (d.reka === true && zPosredniej(e)) { if (d.type === 'dotyk' || d.co === 'dotyk') e.rekaGdzieIndziej = false; if (!e.rekaGdzieIndziej) e.rekaT = Date.now(); }
-  if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) rekaPrzyszla(e); return; }
+  if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) { if (d.po) dotykKlawisze(e, d.po); else rekaPrzyszla(e); } return; }
+  if (d.type === 'umie') { if (arr(d.umie).includes('zakryte') && !e.zna) { e.zna = true; bokStan(); } return; } // a game that moves its own things from under the panel (50b-przy-oknie.js)
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
   if (d.type === 'klawisze') { klawiszeCzlowieka(e, d); return; } // his own keys in this game (twarz/sterowanie.mjs)
   if (d.type === 'moduly' || d.type === 'moduly-wynik' || d.type === 'moduly-padl') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
@@ -23717,10 +23744,10 @@ function czatPrzyOknie(id) {
   if (on && !CZAT.has(id)) czatPostaw(id, rt);
   if (on) { const x = CZAT.get(id).el; x.style.height = (nad ? Math.max(130, Math.min(czatWys(rt, w.czat.h), Math.round(rt.body.clientHeight * 0.55))) : czatWys(rt, w.czat.h)) + 'px'; x.classList.toggle('nad', nad); x.hidden = !widac; czatMiejsce(id); } // hidden, not taken down: what he has written stays in the field
 }
-/* over the picture it leaves the window's strip and the panel of sliders uncovered (50b-przy-oknie.js, bokZakryte) */
+/* over the picture it leaves the window's strip and the panel of sliders uncovered (50b-przy-oknie.js, bokStan) */
 function czatMiejsce(id) {
   const x = CZAT.get(id); if (!x) return; const nad = x.el.classList.contains('nad'), e = typeof LIVE !== 'undefined' ? LIVE.get(id) : null, pasek = nad && x.rt.body.querySelector('.lv-bar');
-  x.el.style.bottom = nad ? ((pasek && pasek.offsetHeight) || 0) + 'px' : ''; x.el.style.right = nad ? ((e && e.zakryte) || 0) + 'px' : '';
+  x.el.style.bottom = nad ? ((pasek && pasek.offsetHeight) || 0) + 'px' : ''; x.el.style.right = nad ? ((e && e.bokSzer) || 0) + 'px' : '';
 }
 function czatZdejmij(id) {
   const x = CZAT.get(id);
