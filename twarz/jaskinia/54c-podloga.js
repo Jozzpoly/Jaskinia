@@ -34,7 +34,7 @@ function pdlCtx(rodzaj, s) {
     id: PDL_ID[rodzaj], phone, L, get win() { const p = dom && L.podloga && L.podloga.start ? L.podloga : { st: {} }; return { st: (p.st ||= {}) }; },
     save: () => persist(), commit: (label, fn) => commit(label, fn), busy: () => {}, select: n => { select(n, 'win'); pdlKartaRysuj(); }, openType: (typ, o) => openWinOfType(typ, o), onSt: () => {}, onDispose: f => s.disposers.push(f),
     view: () => store.views[pdlWidok()] || null, setView: v => { if (!pulpitTu() || !PDL.el.offsetWidth || pdlRodzaj() !== rodzaj || JSON.stringify(store.views[pdlWidok()]) === JSON.stringify(v)) return; store.views[pdlWidok()] = v; persist(); },
-    overOther: (x, y) => !!topWinAt(x, y), dropOver: (n, x, y) => dropOver(n, x, y, null), drop: (n, x, y) => dropThing(n, x, y, null),
+    overOther: (x, y) => !!topWinAt(x, y), dropOver: (n, x, y) => rekaNadObcym(n, x, y, null), drop: (n, x, y) => rekaPuscObcy(n, x, y, null),
     podloga: {
       zapis: dom ? null : mod => ({ z: PDL.zapis ||= mod.zakladka.zapisZakladki({ wez: pdlWez, daj: pdlDaj, powiedz: () => jtoast(t('Ten pulpit jest pełny: zdejmij coś albo połóż to na nowym (plus przy zakładkach).'), null, 8000) }), widok: null, bezDomu: true, wlasciciel: true, uklady: null, nazwa: () => spaceName(space) }),
       powloka: ({ pasek, zp }) => ({

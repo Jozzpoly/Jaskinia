@@ -63,11 +63,17 @@ function rekaOtworzOkno(opis, x, y, m) {
   if (id && TYPES[o.typ].group) rememberType(o.typ);
   return id;
 }
-/* the Przestrzeń under the hand: its window, its api, and the open folder if the hand is on it */
+/* the Przestrzeń under the hand: in a window or as the desk under the windows (54c-podloga.js), and the open folder if the hand is on it */
 function rekaPrzestrzen(x, y) {
-  const el = document.elementFromPoint(x, y), win = el && el.closest('section.win'), p = win && PRZ.get(win.dataset.id);
-  if (!p || !p.inst || !el.closest('.prz-scena, .prz-tecz')) return null;
-  return { id: win.dataset.id, api: p.inst.api, teczka: el.closest('.prz-tecz'), scena: el.closest('.prz-scena') || win.querySelector('.prz-scena') };
+  const el = document.elementFromPoint(x, y); if (!el || !el.closest('.prz-scena, .prz-tecz')) return null;
+  const host = el.closest('section.win, #podloga'); if (!host) return null;
+  const pod = host.id === 'podloga', api = pod ? pdlApi() : PRZ.get(host.dataset.id)?.inst?.api;
+  return api ? { id: pod ? null : host.dataset.id, api, teczka: el.closest('.prz-tecz'), scena: el.closest('.prz-scena') || el.closest('.prz-tecz').parentElement.querySelector('.prz-scena') } : null;
+}
+/* the desk of the tab on the screen: the one under its windows, or a window Przestrzeń that is seen */
+function rekaBiurko() {
+  if (pulpitTu()) { const a = pdlApi(); return a && a.okno.w > 0 ? a : null; }
+  const id = allIds().find(x => L.wins[x].type === 'przestrzen' && PRZ.get(x)?.inst?.api.okno.w > 0); return id ? PRZ.get(id).inst.api : null;
 }
 /* lays the thing on a desk at the point; a project already hidden there comes back, anything else becomes a shortcut */
 function rekaNaPulpit(api, opis, at, teczka = null) {
@@ -82,9 +88,7 @@ function rekaNaPulpit(api, opis, at, teczka = null) {
 function rekaNaZakladke(sp, opis) {
   if (sp.id !== store.cur) setSpace(sp.id);
   let n = 0; const czekaj = () => {
-    const id = allIds().find(x => L.wins[x].type === 'przestrzen' && PRZ.get(x)?.inst?.api.okno.w > 0);
-    if (id) return rekaNaPulpit(PRZ.get(id).inst.api, opis, null);
-    if (!allIds().some(x => L.wins[x].type === 'przestrzen') && typeof pulpitTu === 'function' && typeof pulpitPoloz === 'function' && pulpitTu()) return pulpitPoloz(rekaWpis(opis), null);
+    const api = rekaBiurko(); if (api) return rekaNaPulpit(api, opis, null);
     if (++n < 160) return void setTimeout(czekaj, 50);
     jtoast(t('Pulpit się nie wczytał, więc nic tam nie położyłem.'));
   };
@@ -115,12 +119,8 @@ function rekaCelZakladka(x, y, o, S) {
 }
 function rekaNadPulpitem(x, y, o, S) {
   const p = rekaPrzestrzen(x, y);
-  if (p && p.id === o.zOkna) return null;
-  if (!p) { // a desk of a tab without the window (54c-podloga.js)
-    if (typeof pulpitTu !== 'function' || typeof pulpitPoloz !== 'function' || !pulpitTu() || topWinAt(x, y)) return null;
-    const s = stageRect(); if (x < s.left || x > s.right || y < s.top || y > s.bottom || (o.okno && !S.alt && !phone) || !rekaWpis(o)) return null;
-    return { mowi: t('puść: ikona na pulpicie'), poloz: () => pulpitPoloz(rekaWpis(o), { x, y }) };
-  }
+  if (p && p.id && p.id === o.zOkna) return null;
+  if (!p) return null;
   const api = p.api, wpis = rekaWpis(o);
   const T = wpis && wpis.r !== 'teczka' && api.teczkaW ? (p.teczka ? api.teczkaOtwarta() : api.teczkaW({ x, y })) : null;
   if (T) return { mowi: t('puść: do teczki „{0}”', T.nazwa), zaznacz: () => { api.nadTeczka(T.id); return () => api.nadTeczka(null); }, poloz: () => rekaNaPulpit(api, o, { x, y }, T) };
@@ -201,13 +201,11 @@ async function rekaPolozyc(S, c, e) {
 
 /* ---------- the same without carrying: three lines in the menu of every thing that can be carried ----------
    A phone shows one window at a time, so there is nowhere to drag to: a thing goes to a desk, a folder or a tab from its own menu (the right button, or a finger held on it) */
-const rekaDesk = () => { const id = allIds().find(x => L.wins[x].type === 'przestrzen' && PRZ.get(x)?.inst?.api.okno.w > 0); return id ? PRZ.get(id).inst.api : startZywy(); }; // the desk on the screen, or the Start that lives behind a tab
+const rekaDesk = () => rekaBiurko() || startZywy(); // the desk on the screen, or the Start that lives behind a tab
 async function rekaDokoncz(o) { if (o.czekaj) { const w = await o.czekaj.catch(() => null); if (w) o.wpis = w; } return o; }
 async function rekaPolozNaPulpicie(o) {
   await rekaDokoncz(o);
-  const tu = allIds().some(x => L.wins[x].type === 'przestrzen' && PRZ.get(x)?.inst?.api.okno.w > 0);
-  if (!tu && typeof pulpitTu === 'function' && typeof pulpitPoloz === 'function' && pulpitTu()) return pulpitPoloz(rekaWpis(o), null);
-  const api = tu && rekaDesk(); if (api) return rekaNaPulpit(api, o, null);
+  const api = rekaBiurko(); if (api) return rekaNaPulpit(api, o, null);
   startPoloz(rekaWpis(o)); // no desk here: it goes to Start, and says so
 }
 async function rekaDoTeczki(o, teczka) { // teczka null: a new one
@@ -405,3 +403,4 @@ document.head.append(h('style', { id: 'jk-reka-styl', text: `
 .rz-gr>.rz-av,.rz-kto small,.rz-cz-t,[data-reka-repo] h1,[data-reka-repo]>:first-child,.cn-w,.mt-tile,[data-dom-plik]{cursor:grab}
 .jk.phone :is(.rz-gr>.rz-av,.rz-kto small,.rz-cz-t,.play-tile,.cn-kb,.cn-w,.mt-tile,[data-reka-repo] h1,.spis-r,.krow>.khead,a.jk-a){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 ` }));
+window.__REKA = { nowyPulpit: o => nowyPulpit(o), pulpitPoloz: (w, p) => pulpitPoloz(w, p), pulpitTu: () => pulpitTu(), pdlApi: () => pdlApi() }; // for the probe: these live inside the shell's own scope
