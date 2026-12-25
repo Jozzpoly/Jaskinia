@@ -133,6 +133,21 @@ const glPowloka = () => ({
   teczkaWPulpit: nazwa => ({ r: 'pulpit', p: uid('u'), n: uniqueName(nazwa || t('Pulpit')) }), // the things of the folder go there as any others do, by doPulpitu, so one Ctrl+Z gives the folder back and leaves no second set of them
 });
 
+/* ---------- a copy has desks of its own inside ----------
+   „Powiel” and a new desk from a saved one gave a second picture of the same inner desk, so what he moved inside the copy moved in the first one as well. A copy gets its own ones, all the way down; a ring of desks is copied once.
+   What lies inside goes into the saved one with it, because by then the inner desk may be long gone */
+function glWnetrza(L1, zn = {}) { for (const [, w] of glWpisy({ L: L1 })) { const sp = zn[w.p] ? null : glZnany(w.p); if (!sp) continue; zn[w.p] = { name: sp.name, purpose: sp.purpose || '', L: clone(sp.L) }; glWnetrza(sp.L, zn); } return zn; }
+const glPulpitZ = (p, z, views) => { if (!z || !validLayout(z.L, TYPES)) return null; const sp = { id: p, name: uniqueName(String(z.name || t('Pulpit')).slice(0, 60)), preset: null, purpose: String(z.purpose || ''), L: remapLayout(z.L, new Set(), { ...store.views, ...obj(views) }) }; for (const w of Object.values(sp.L.wins)) if (w.type === 'notatki') ensureNoteWin(store, w); store.spaces.push(sp); return sp; };
+function glOsobno(L1, d = null, nowe = new Map()) { // L1: a layout that stands nowhere yet; gives it back with pictures of new desks. d: the saved one or the file it came from
+  const dod = glDod(L1), w1 = obj(d && d.wnetrza); for (const [id, w] of glWpisy({ L: L1 })) {
+    if (!nowe.has(w.p)) { const p = uid('u'); nowe.set(w.p, p); const sp = glPulpitZ(p, w1[w.p] || glZnany(w.p), d && d.views); if (sp) glOsobno(sp.L, d, nowe); }
+    dod[id] = { ...w, p: nowe.get(w.p) };
+  }
+  return L1;
+}
+/* a saved one read back into its own desk keeps the pictures it had: the same desks, and those that are gone come back as they were when it was saved */
+function glOdtworz(d) { for (const [p, z] of Object.entries(obj(d && d.wnetrza))) if (!glZnany(p)) glPulpitZ(p, z, d.views); }
+
 /* ---------- after every change of the desk: the bar shows what lies on no desk, and the pictures are of now ---------- */
 function glPilnuj() {
   const z = glWidoczne().map(s => s.id).join(); for (const k of GL.kafle) k.rysuj();

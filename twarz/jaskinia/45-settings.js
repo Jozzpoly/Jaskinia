@@ -333,15 +333,17 @@ function importAdd(o) {
   const d = o.data;
   const list = o.kind === 'space' ? [{ name: d.name, preset: d.preset, purpose: d.purpose, L: d.L, views: d.views }] : arr(d.spaces).map(sp => ({ ...sp, views: d.views }));
   for (const [id, n] of Object.entries(obj(d.notes))) if (!store.notes[id]) store.notes[id] = notatkaZPliku(n);
-  let added = 0, last = null;
+  let last = null; const dodane = [], nowe = new Map(); // nowe: the tab in the file, the tab it became here
   for (const sp of list) {
     const L0 = clone(sp.L);
     if (!validLayout(L0, TYPES)) continue;
     const nl = remapLayout(L0, new Set(), obj(sp.views));
     for (const w of Object.values(nl.wins)) if (w.type === 'notatki') ensureNoteWin(store, w);
     const s0 = { id: uid('u'), name: uniqueName(sp.name || t('Import')), preset: PRESETS[sp.preset] ? sp.preset : null, purpose: sp.purpose || '', L: nl };
-    store.spaces.push(s0); added++; last = s0;
+    store.spaces.push(s0); dodane.push(s0); if (sp.id) nowe.set(sp.id, s0.id); last = s0;
   }
+  for (const s0 of dodane) glOsobno(s0.L, d, nowe); // the desks lying on a desk come with it, and a picture leads to the tab that came in the same file
+  const added = dodane.length;
   if (o.kind === 'all' && Array.isArray(d.saved)) for (const x of d.saved) if (x && x.id && !store.saved.some(y => y.id === x.id)) store.saved.push(x);
   persist();
   if (last) setSpace(last.id);

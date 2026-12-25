@@ -76,6 +76,31 @@ function wszKafel(sp) {
 const wszPustyKafel = () => h('div', { class: 'wsz-k nowy' + (WSZ.zazn === '+' ? ' zazn' : ''), 'data-sp': '+', role: 'option', 'aria-label': t('Pusty pulpit') },
   h('div', { class: 'wsz-mini' }, icon('plus', 26)), h('div', { class: 'wsz-pod' }, h('span', { class: 'wsz-nazwa', text: t('Pusty pulpit') }), h('small', { text: t('nowa zakładka, czysta') })));
 
+/* ---- what he has saved, as pictures ----
+   Jozz, 18 Nov: „Presety bedę robił ja sam”, and 21:34: he takes a default, copies it, names it his own, saves what he likes and comes back. Saving was there (Ctrl+S), but the saved ones stood as a list of names in Settings.
+   Here a picture of a desk dropped on the row stays there, and a click on one makes a new desk from it. Two sides of one desk that did not go together (pulpitDoZapisanych) are no patterns: they wait in Settings */
+const wszWzoryLista = () => store.saved.filter(x => x.kind === 'space' && !x.id.startsWith('zp') && obj(x.data).L && validLayout(x.data.L, TYPES)).slice(0, 30);
+function wszWzoryRysuj() {
+  if (!WSZ.el) return; const l = wszWzoryLista(), byl = WSZ.wzory.querySelector('.wsz-obce-r')?.scrollLeft || 0;
+  fill(WSZ.wzory, h('span', { class: 'wsz-h', text: t('Twoje wzory') }), l.length ? h('div', { class: 'wsz-obce-r' }, l.map(x => { const sp = { id: x.id, name: x.name, L: x.data.L };
+    return h('button', { class: 'wsz-ob wz' + (x.id === WSZ.nowyWzor ? ' nowy' : ''), type: 'button', 'data-wz': x.id, 'data-n': String(x.name).toLowerCase(), title: t('Nowy pulpit z „{0}”. Prawy klik: nazwa, usuń', x.name), onclick: () => wszZWzoru(x.id), oncontextmenu: e => { e.preventDefault(); e.stopPropagation(); wszWzorMenu(x.id, e.currentTarget, { x: e.clientX, y: e.clientY }); } },
+      h('span', { class: 'wsz-mini' + (sp.L.podloga ? ' pulpit' : '') }, ...wszPulpit(sp), ...wszOkna(sp)), h('span', { class: 'wsz-ob-t' }, h('b', { text: x.name }), h('small', { text: ago(Math.round(x.at / 1000)) }))); }))
+    : h('span', { class: 'wsz-zacheta', text: phone ? t('Przytrzymaj pulpit i wybierz „Zapisz jako wzór”.') : t('Upuść tu obrazek pulpitu, a jednym klikiem zrobisz z niego następny.') }));
+  const r = WSZ.wzory.querySelector('.wsz-obce-r'); if (r) r.scrollLeft = byl; const n = WSZ.wzory.querySelector('.nowy'); if (n) n.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function wszZapiszWzor(id) {
+  const sp = store.spaces.find(s => s.id === id); if (!sp) return; const it = saveSpaceState(sp, wszWolnaNazwa(spaceName(sp))); WSZ.nowyWzor = it.id;
+  const oddaj = () => { const i = store.saved.findIndex(x => x.id === it.id); if (i >= 0) { store.saved.splice(i, 1); persist(); } wszWzoryRysuj(); }, krok = krokWspolny(t('wzór „{0}”', it.name), oddaj, [], { ponow: () => { store.saved.unshift(it); persist(); wszWzoryRysuj(); } });
+  wszWzoryRysuj(); jtoast(t('„{0}” jest wzorem: klik zrobi z niego nowy pulpit.', it.name), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } });
+}
+const wszWolnaNazwa = n => { const sa = new Set(store.saved.map(x => x.name)); let v = n, i = 2; while (sa.has(v)) v = n + ' ' + i++; return v; };
+function wszZWzoru(id) { const mini = WSZ.wzory.querySelector(`[data-wz="${id}"] .wsz-mini`), sp = openSaved(id); if (sp) wszZamknij(mini); }
+function wszWzorMenu(id, anchor, at) {
+  const x = store.saved.find(s => s.id === id); if (!x) return;
+  openMenu(anchor, [{ head: x.name }, { label: t('Nowy pulpit z tego wzoru'), icon: 'plus', act: () => wszZWzoru(id) }, { label: t('Zmień nazwę'), icon: 'pencil', act: () => promptPop(anchor, t('Nazwa wzoru'), x.name, v => { if (v && v.trim()) { x.name = v.trim().slice(0, 60); persist(); wszWzoryRysuj(); } }) }, { sep: true },
+    { label: t('Usuń wzór (do kosza)'), icon: 'trash', danger: true, act: () => { const i = store.saved.indexOf(x); if (i < 0) return; store.saved.splice(i, 1); const tr = toTrash('saved', x.name, x); wszWzoryRysuj(); krokWspolny(t('usunięcie wzoru „{0}”', x.name), () => { if (restoreTrash(tr.id)) wszWzoryRysuj(); }); jtoast(t('Wzór „{0}” jest w koszu. Ctrl+Z oddaje.', x.name)); } }], at);
+}
+
 /* ---- desks agents left in the house (59e-pulpit.js) ---- */
 const wszObceLista = () => (PULPITY.lista || []).filter(p => !p.jego && !store.spaces.some(s => s.dom && s.dom.id === p.id)).slice(0, 8);
 function wszObceRysuj() {
@@ -103,7 +128,7 @@ function wszRysuj() {
   const sc = WSZ.siatka.scrollTop;
   WSZ.siatka.style.setProperty('--wsz-asp', wszAsp().toFixed(3));
   fill(WSZ.siatka, store.spaces.map(wszKafel), wszPustyKafel());
-  wszObceRysuj(); wszRozmiar(); wszFiltr(false); WSZ.siatka.scrollTop = sc;
+  wszWzoryRysuj(); wszObceRysuj(); wszRozmiar(); wszFiltr(false); WSZ.siatka.scrollTop = sc;
 }
 function wszFiltr(przeskocz = true) {
   const q = WSZ.filtr.trim().toLowerCase();
@@ -117,6 +142,7 @@ function wszFiltr(przeskocz = true) {
     if (ok && !pierwszy) pierwszy = k.dataset.sp;
     if (ok && k.dataset.sp === WSZ.zazn) jest = true;
   }
+  for (const k of WSZ.el.querySelectorAll('.wsz-ob')) k.classList.toggle('nie', !!q && !String(k.dataset.n).includes(q));
   if (przeskocz && q && !jest && pierwszy) wszZaznacz(pierwszy);
 }
 function wszZaznacz(id) {
@@ -193,7 +219,8 @@ function wszMenu(id, anchor, at) {
   openMenu(anchor, [{ head: spaceName(sp) },
     { label: t('Przejdź tutaj'), icon: 'arrowR', act: () => wszPrzejdz(id) },
     { label: t('Zmień nazwę'), icon: 'pencil', act: () => wszNazwij(id) },
-    { label: t('Powiel'), icon: 'copy', act: () => { const cur = store.cur, n = addSpace(spaceName(sp) + ' ' + t('(kopia)'), remapLayout(sp.L, new Set(), store.views), sp.preset, id, sp.purpose); setSpace(cur); WSZ.zazn = n.id; wszRysuj(); } },
+    { label: t('Powiel'), icon: 'copy', act: () => { const cur = store.cur, n = addSpace(spaceName(sp) + ' ' + t('(kopia)'), glOsobno(remapLayout(sp.L, new Set(), store.views)), sp.preset, id, sp.purpose); setSpace(cur); WSZ.zazn = n.id; wszRysuj(); } },
+    { label: t('Zapisz jako wzór'), desc: t('stanie niżej, a klik zrobi z niego nowy pulpit'), icon: 'save', act: () => wszZapiszWzor(id) },
     i > 0 ? { label: t('Przesuń wcześniej'), icon: 'arrowL', act: () => wszPrzestaw(id, i - 1) } : null,
     i < store.spaces.length - 1 ? { label: t('Przesuń dalej'), icon: 'arrowR', act: () => wszPrzestaw(id, i + 1) } : null,
     { sep: true }, { label: t('Zamknij pulpit (do kosza)'), icon: 'trash', danger: true, disabled: store.spaces.length < 2, act: () => wszUsun(id) },
@@ -215,7 +242,7 @@ function wszReka(e) {
   e.preventDefault();
   WSZ.bylRuch = false;
   let duch = null, cel = null, ox = 0, oy = 0;
-  const zdejmij = () => { for (const x of WSZ.siatka.querySelectorAll('.cel, .przed, .po, .niesiony')) x.classList.remove('cel', 'przed', 'po', 'niesiony'); duch?.remove(); duch = null; };
+  const zdejmij = () => { for (const x of WSZ.siatka.querySelectorAll('.cel, .przed, .po, .niesiony')) x.classList.remove('cel', 'przed', 'po', 'niesiony'); WSZ.wzory?.classList.remove('cel'); duch?.remove(); duch = null; };
   const ruch = ev => {
     if (!duch) {
       if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 7) return;
@@ -227,7 +254,7 @@ function wszReka(e) {
     }
     duch.style.transform = `translate(${ev.clientX - ox}px, ${ev.clientY - oy}px)`;
     for (const x of WSZ.siatka.querySelectorAll('.cel, .przed, .po')) x.classList.remove('cel', 'przed', 'po');
-    const nad = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.wsz-k'); cel = null;
+    const pod = document.elementFromPoint(ev.clientX, ev.clientY), nad = pod?.closest('.wsz-k'), wz = !win && !!pod?.closest('.wsz-wzory'); cel = null; WSZ.wzory.classList.toggle('cel', wz); if (wz) { cel = { wzor: true }; return; }
     if (!nad || nad.dataset.sp === id) return;
     if (win) { if (nad.dataset.sp !== '+') { cel = { id: nad.dataset.sp }; nad.classList.add('cel'); } }
     else if (nad.dataset.sp !== '+') { const i = store.spaces.findIndex(s => s.id === id), j = store.spaces.findIndex(s => s.id === nad.dataset.sp); cel = { j }; nad.classList.add(j < i ? 'przed' : 'po'); }
@@ -235,6 +262,7 @@ function wszReka(e) {
   const koniec = ev => {
     removeEventListener('pointermove', ruch, true); removeEventListener('pointerup', koniec, true); removeEventListener('pointercancel', koniec, true);
     const byl = !!duch; zdejmij(); if (!byl || !cel || ev.type === 'pointercancel' || !WSZ.el) return;
+    if (cel.wzor) return wszZapiszWzor(id);
     if (win) { if (przeniesZMenu(win.dataset.win, cel.id)) { WSZ.zazn = cel.id; wszRysuj(); } } else wszPrzestaw(id, cel.j);
   };
   addEventListener('pointermove', ruch, true); addEventListener('pointerup', koniec, true); addEventListener('pointercancel', koniec, true);
@@ -243,7 +271,7 @@ function wszKlik(e) {
   if (WSZ.bylRuch) { WSZ.bylRuch = false; return; }
   const x = e.target.closest('.wsz-x'), k = e.target.closest('.wsz-k');
   if (x) { wszUsun(k.dataset.sp); return; }
-  if (!k) { if (!e.target.closest('.wsz-obce, input, .wsz-top')) wszZamknij(); return; }
+  if (!k) { if (!e.target.closest('.wsz-obce, .wsz-wzory, input, .wsz-top')) wszZamknij(); return; }
   if (e.target.closest('input')) return;
   const id = k.dataset.sp;
   clearTimeout(WSZ.klik);
@@ -251,15 +279,15 @@ function wszKlik(e) {
   if (e.target.closest('.wsz-nazwa') && id !== '+') { if (e.detail < 2) WSZ.klik = setTimeout(() => wszPrzejdz(id), 260); return; }
   wszPrzejdz(id, e.target.closest('.wsz-win')?.dataset.win);
 }
-function wszystkiePulpity() {
-  if (WSZ.el) { wszZamknij(); return; }
+function wszystkiePulpity(wzor = null) { // wzor: the saved one just made, brought into sight
+  if (WSZ.el) { wszZamknij(); return; } WSZ.nowyWzor = typeof wzor === 'string' ? wzor : null;
   closeMenus(); hideSheet();
   WSZ.filtr = ''; WSZ.zazn = store.cur; WSZ.bylRuch = false;
   WSZ.filtrEl = h('p', { class: 'wsz-filtr', role: 'status' });
   WSZ.siatka = h('div', { class: 'wsz-siatka', role: 'listbox', 'aria-label': t('Pulpity') });
-  WSZ.obce = h('div', { class: 'wsz-obce', hidden: true });
+  WSZ.obce = h('div', { class: 'wsz-obce', hidden: true }); WSZ.wzory = h('div', { class: 'wsz-obce wsz-wzory' });
   WSZ.el = h('div', { class: 'jk-wsz' + (phone ? ' tel' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Wszystkie pulpity') },
-    h('div', { class: 'wsz-top' }, h('h2', { text: t('Wszystkie pulpity') }), WSZ.filtrEl, ibtn('close', t('Zamknij (Esc)'), () => wszZamknij())), WSZ.siatka, WSZ.obce);
+    h('div', { class: 'wsz-top' }, h('h2', { text: t('Wszystkie pulpity') }), WSZ.filtrEl, ibtn('close', t('Zamknij (Esc)'), () => wszZamknij())), WSZ.siatka, h('div', { class: 'wsz-dol' }, WSZ.wzory, WSZ.obce));
   WSZ.el.addEventListener('pointerdown', wszReka);
   WSZ.el.addEventListener('click', wszKlik);
   WSZ.el.addEventListener('dblclick', e => { const k = e.target.closest('.wsz-k'); if (k && k.dataset.sp !== '+' && e.target.closest('.wsz-nazwa')) wszNazwij(k.dataset.sp); });

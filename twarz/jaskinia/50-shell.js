@@ -2686,7 +2686,7 @@ function restoreBackup(id, quiet) {
 }
 function saveCurrent(name) {
   const it = saveSpaceState(space, name);
-  jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => openSettings('uklady') });
+  jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => wszystkiePulpity(it.id) });
 }
 /* Settings stand at the right edge, so the left of the layout stays in sight while he tunes (S10, „Stroję, bo lubię”; a blind
    hand, 16 Dec: „Okno ustawień zasłania to, co stroję”). Centred, they covered the middle of every layout. */
@@ -2805,11 +2805,11 @@ function newSpaceMenu(anchor) {
     hasMiejsce() ? { sep: true } : null,
     { head: t('Nowy układ') },
     { label: t('Pusty: jedno okno do wypełnienia'), icon: 't_wybor', act: () => addSpace(t('Mój układ'), presetLayout('pusty')) },
-    { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => addSpace(spaceName(space) + ' ' + t('(kopia)'), remapLayout(L, new Set(), store.views), space.preset, space.id, space.purpose) },
+    { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => addSpace(spaceName(space) + ' ' + t('(kopia)'), glOsobno(remapLayout(L, new Set(), store.views)), space.preset, space.id, space.purpose) },
     hasMiejsce() ? { label: t('Pulpity w domu…'), desc: t('okna, które ktoś ułożył do jednej roboty i zostawił'), icon: 'archive', act: () => pulpityMenu(anchor) } : null,
     { sep: true }, { head: t('Gotowe układy') },
     ...Object.entries(PRESETS).map(([k, n]) => ({ label: t(n), icon: PRESET_ICON[k], act: () => addSpace(t(n), presetLayout(k), k) })),
-    saved.length ? { sep: true } : null, saved.length ? { head: t('Z zapisanych') } : null,
+    saved.length ? { sep: true } : null, saved.length ? { head: t('Z zapisanych') } : null, saved.length ? { label: t('Wybierz z obrazków…'), desc: t('wszystkie zapisane i te, które masz otwarte'), icon: 'layers', act: () => wszystkiePulpity(saved[0].id) } : null,
     ...saved.map(x => ({ label: x.name, desc: dshort(new Date(x.at)), icon: 'archive', act: () => openSaved(x.id) })),
   ]);
 }
@@ -2836,7 +2836,7 @@ function spaceMenu(id, anchor, at) {
     ...pdlSiatkaMenu(sp.L, f => { if (id !== store.cur) setSpace(id); f(); }), // the grid and the desk (54c-podloga.js)
     { sep: true },
     ...pulpitWMenu(sp, anchor), // a desk that goes from hand to hand (59e-pulpit.js)
-    { label: t('Zapisz ten układ'), icon: 'save', hint: id === store.cur ? 'Ctrl+S' : null, act: () => { const it = saveSpaceState(sp); jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => openSettings('uklady') }); } },
+    { label: t('Zapisz ten układ'), icon: 'save', hint: id === store.cur ? 'Ctrl+S' : null, desc: t('wracasz do niego, kiedy chcesz, albo robisz z niego nowy'), act: () => { const it = saveSpaceState(sp); jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => wszystkiePulpity(it.id) }); } },
     { label: t('Przywróć…'), icon: 'reset', sub: b => openMenu(b, [
       { head: t('Przywróć „{0}” do…', spaceName(sp)) },
       sp.preset && PRESETS[sp.preset] ? { label: t('Ustawienia startowego „{0}”', t(PRESETS[sp.preset])), icon: PRESET_ICON[sp.preset], act: () => resetSpace(id) } : null,
@@ -2845,7 +2845,7 @@ function spaceMenu(id, anchor, at) {
       { sep: true }, { label: t('Wszystkie zapisane…'), icon: 'archive', act: () => openSettings('uklady') },
     ]) },
     // a copy keeps the way back to the start it came from (8 Dec; the owner, 18 Nov 21:34)
-    { label: t('Powiel'), icon: 'copy', act: () => addSpace(spaceName(sp) + ' ' + t('(kopia)'), remapLayout(sp.L, new Set(), store.views), sp.preset, id, sp.purpose) },
+    { label: t('Powiel'), icon: 'copy', act: () => addSpace(spaceName(sp) + ' ' + t('(kopia)'), glOsobno(remapLayout(sp.L, new Set(), store.views)), sp.preset, id, sp.purpose) },
     id === store.cur ? { label: t('Zamknij puste okna'), desc: emptyWins().length ? tn(emptyWins().length, 'okno „Pusty”', 'okna „Pusty”', 'okien „Pusty”') : t('nie ma pustych'), icon: 'close', disabled: !emptyWins().length, act: () => closeEmpty() } : null,
     { label: t('Eksportuj ten układ…'), icon: 'download', act: () => openSettings('dane') },
     { sep: true },
@@ -2877,7 +2877,7 @@ function loadSavedInto(savedId, spaceId) {
   if (spaceId !== store.cur) setSpace(spaceId);
   const nl = layoutFromSaved(x.data);
   if (!nl) { jtoast(t('Tego zapisu nie da się odczytać.')); return; }
-  const before = clone(L);
+  const before = clone(L); glOdtworz(x.data);
   space.L = L = nl;
   pushUndo(t('wczytanie zapisu „{0}”', x.name), before);
   afterChange();
@@ -2889,7 +2889,7 @@ function openSaved(savedId) {
   if (x.kind === 'all') { restoreSavedAll(x); return; }
   const nl = layoutFromSaved(x.data);
   if (!nl) { jtoast(t('Tego zapisu nie da się odczytać.')); return; }
-  addSpace(x.data.name || x.name, nl, x.data.preset, null, x.data.purpose || '');
+  return addSpace(x.name, glOsobno(nl, x.data), x.data.preset, null, x.data.purpose || '');
 }
 function restoreSavedAll(x) {
   const before = makeBackup('przed wczytaniem zapisu');

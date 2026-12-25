@@ -29,7 +29,7 @@ export function swiat({ los = Math.random, siec = 120 } = {}) {
 }
 
 function strona(S, u, drzewo, sesja) {
-  const nowa = existsSync(drzewo + '/twarz/jaskinia/59g-glebia.js'), M = MOD[drzewo], sh = T(drzewo, '50-shell.js'), fb = T(drzewo, '55-feedback.js'), base = T(drzewo, '00-base.js'), pdl = T(drzewo, '54c-podloga.js'), ws = T(drzewo, '59f-wszystkie.js'), ust = existsSync(drzewo + '/twarz/jaskinia/46b-ustawienia.js');
+  const nowa = existsSync(drzewo + '/twarz/jaskinia/59g-glebia.js'), wzory = T(drzewo, '15-store.js').includes('function spaceState('), M = MOD[drzewo], sh = T(drzewo, '50-shell.js'), fb = T(drzewo, '55-feedback.js'), base = T(drzewo, '00-base.js'), pdl = T(drzewo, '54c-podloga.js'), ws = T(drzewo, '59f-wszystkie.js'), ust = existsSync(drzewo + '/twarz/jaskinia/46b-ustawienia.js');
   const karta = { u, nowa, martwa: false, toasty: [], uid: u.PAM.size * 1000 + S.nr, sesja: sesja || new Map() }, PAM = u.PAM;
   const localStorage = { getItem: k => PAM.get(k) ?? null, removeItem: k => void PAM.delete(k), setItem: (k, v) => { v = String(v); const bylo = PAM.get(k); PAM.set(k, v); if (bylo === v || k !== 'jaskinia:v3') return; for (const x of u.karty) if (x !== karta) S.zaplanuj(() => { if (!x.martwa) x.obcyZapis(v); }, 1 + 4 * S.los()); } };
   const Zegar = class extends Date { constructor(...a) { super(...(a.length ? a : [S.t])); } static now() { return S.t; } };
@@ -59,6 +59,7 @@ function strona(S, u, drzewo, sesja) {
     ${wyt(sh, 'function deleteSpace(id) {', 'function forgetTrash(')}
     ${wyt(sh, 'function przeniesNaZakladke(id, na) {', 'const zakladkaPod = ')}
     ${wyt(ws, 'function krokWspolny(label, cofnij', 'const winTitle0')}
+    ${wzory ? wyt(sh, 'function loadSavedInto(', 'function restoreSavedAll(') + wyt(T(drzewo, '45-settings.js'), 'const notatkaZPliku', 'function importReplace(') : ''}
     ${wyt(fb, "const KEY_DOM = 'jaskinia:dom';", 'let domStan = null;')}
     ${wyt(fb, 'function domBaza()', '/* he signed in on a page already open')}
     ${wyt(pdl, 'const pulpitTu = ', 'const pdlRodzaj')}
@@ -85,7 +86,9 @@ function strona(S, u, drzewo, sesja) {
       nowyWSrodku(nazwa) { let id = null; P.nowyPulpit(w => { id = reka.poloz({ ...w, n: nazwa || w.n }); return id; }); return id; },
       wejdz(id) { const w = dod()[id]; if (!w || w.r !== 'pulpit') return false; if (w.p === space.id || glSciezka(space).some(s => s.id === w.p)) return false; const sp = glDaj(w); GL.skad[sp.id] = space.id; setSpace(sp.id); return true; },
       wyjdz() { const g = glRodzic(space.id); if (!g) return false; setSpace(g.id); return true; },
-      powiel(id) { const sp = store.spaces.find(x => x.id === id); return addSpace(spaceName(sp) + ' (kopia)', remapLayout(sp.L, new Set(), store.views), sp.preset, id, sp.purpose); },
+      powiel(id, osobno = false) { const sp = store.spaces.find(x => x.id === id), L1 = remapLayout(sp.L, new Set(), store.views); return addSpace(spaceName(sp) + ' (kopia)', osobno ? glOsobno(L1) : L1, sp.preset, id, sp.purpose); },
+      zapisz(id) { return saveSpaceState(store.spaces.find(x => x.id === id)); }, plik(id) { return exportText(id ? 'space' : 'all', store.spaces.find(x => x.id === id)); },
+      ${wzory ? 'zZapisu(id) { return openSaved(id); }, przywroc(z, id) { loadSavedInto(z, id); }, zPliku(tx) { importAdd(parseImport(tx)); return space; },' : ''}
     }; const P = ${nowa ? 'glPowloka()' : '{}'};
     return { reka, dod, POL, get store() { return store; }, get space() { return space; }, get L() { return L; }, setSpace, undo, redo, hist, deleteSpace, restoreTrash, persist, persistNow, noteNew, readBackups, domPrzyjmij, domWspolny, domBaza, lsSet, KEY_DOM, takeForeign, get lastText() { return lastText; }, pusty(v) { domPusty = v; }, scal(f) { scalPodloge = f; }, cofanieZapisz, ${nowa ? 'glWidoczne, glSciezka, glRodzic, glDaj, glWloz, glWyjmij, glCofa: typeof glCofa === "undefined" ? null : glCofa, glWpisy, GL,' : ''} addSpace };
   `;

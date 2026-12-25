@@ -635,11 +635,16 @@ function maybeAutoBackup() { const b = readBackups()[0]; if (b ? Date.now() - b.
 /* ---------- saved layouts (Jozz saves them on purpose) ---------- */
 function referencedNotes(spaces) { const used = new Set(); for (const sp of spaces) notesIn(sp.L, used); return Object.fromEntries([...used].filter(id => store.notes[id]).map(id => [id, store.notes[id].text])); }
 function viewsOf(L0) { return Object.fromEntries(Object.keys(L0.wins).filter(id => store.views[id]).map(id => [id, clone(store.views[id])])); }
+/* all that one layout needs to stand anywhere else, the same for a saved one and for a file: its notes, the zoom of its windows and the desks lying on it (59g-glebia.js),
+   because by the time it is opened the inner desk may be long gone, or on another computer */
+function spaceState(sp) {
+  const w = glWnetrza(sp.L), all = [sp, ...Object.values(w)];
+  return { name: sp.name, preset: sp.preset, purpose: sp.purpose || '', L: clone(sp.L), notes: referencedNotes(all), views: Object.assign({}, ...all.map(x => viewsOf(x.L))), ...(Object.keys(w).length ? { wnetrza: w } : {}) };
+}
 function saveSpaceState(sp, name) {
   // `space`: the layout it was saved from, so a renamed layout still finds its own saves (8 Dec; the owner, 18 Nov 21:34:
   // he copies a default, names it his own, saves what he likes and comes back to it)
-  const it = { id: uid('z'), kind: 'space', name: name || sp.name, at: Date.now(), from: sp.name, space: sp.id,
-    data: { name: sp.name, preset: sp.preset, purpose: sp.purpose || '', L: clone(sp.L), notes: referencedNotes([sp]), views: viewsOf(sp.L) } };
+  const it = { id: uid('z'), kind: 'space', name: name || sp.name, at: Date.now(), from: sp.name, space: sp.id, data: spaceState(sp) };
   store.saved.unshift(it);
   persist();
   return it;
@@ -671,7 +676,7 @@ function toTrash(kind, name, data, extra = {}) {
 /* ---------- export / import ---------- */
 function exportText(kind, sp) {
   const at = new Date().toISOString();
-  if (kind === 'space') return JSON.stringify({ app: 'jaskinia', v: 2, kind: 'space', at, data: { name: sp.name, preset: sp.preset, purpose: sp.purpose || '', L: sp.L, notes: referencedNotes([sp]), views: viewsOf(sp.L) } }, null, 1);
+  if (kind === 'space') return JSON.stringify({ app: 'jaskinia', v: 2, kind: 'space', at, data: spaceState(sp) }, null, 1);
   return JSON.stringify({ app: 'jaskinia', v: 2, kind: 'all', at, data: { ...snapshotAll(), saved: store.saved } }, null, 1);
 }
 /* returns {kind, data} or throws an Error with a sentence for Jozz */

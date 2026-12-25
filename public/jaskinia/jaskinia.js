@@ -8946,6 +8946,7 @@ const EN = {
   '„{0}” stoi znowu między zakładkami.': '“{0}” stands among the tabs again.', 'Na pulpicie „{0}” leży Start, wspólny dla wszystkich. Połóż to na innym pulpicie.': 'On the desk “{0}” lies Start, the same one for everybody. Put this on another desk.', 'Pulpit „{0}” dopiero idzie z domu. Spróbuj za chwilę.': 'The desk “{0}” is still on its way from the house. Try again in a moment.', 'Pulpit „{0}” jest pełny: zdejmij z niego coś albo połóż to gdzie indziej.': 'The desk “{0}” is full: take something off it or put this elsewhere.', 'na pulpit „{0}”': 'onto the desk “{0}”', '{0} na pulpit „{1}”': '{0} onto the desk “{1}”', 'Na pulpicie „{1}”: +{0}. Ctrl+Z oddaje.': 'On the desk “{1}”: +{0}. Ctrl+Z gives them back.',
   'pulpit z teczki „{0}”': 'a desk out of the folder “{0}”', '„{0}” to teraz pulpit: dwuklik wchodzi, Esc wychodzi.': '“{0}” is a desk now: a double click goes in, Esc comes out.', 'Nowy pulpit w środku': 'A new desk inside',
   'dwuklik wchodzi, a tam znów okna, ikony i karteczki; Esc wychodzi': 'a double click goes in, and there are windows, icons and notes again; Esc comes out', 'Zrób z niej pulpit': 'Make it a desk', 'to samo w środku, ale z miejscem na okna': 'the same inside, but with room for windows',
+  'Wybierz z obrazków…': 'Choose from pictures…', 'wszystkie zapisane i te, które masz otwarte': 'all the saved ones and those you have open', 'wracasz do niego, kiedy chcesz, albo robisz z niego nowy': 'you come back to it when you want, or make a new one from it', 'Twoje wzory': 'Your patterns', 'Nowy pulpit z „{0}”. Prawy klik: nazwa, usuń': 'A new desk from “{0}”. Right click: name, delete', 'Przytrzymaj pulpit i wybierz „Zapisz jako wzór”.': 'Hold a desk and choose “Save as a pattern”.', 'Upuść tu obrazek pulpitu, a jednym klikiem zrobisz z niego następny.': 'Drop the picture of a desk here, and one click will make the next one from it.', 'wzór „{0}”': 'pattern “{0}”', '„{0}” jest wzorem: klik zrobi z niego nowy pulpit.': '“{0}” is a pattern: a click makes a new desk from it.', 'Nowy pulpit z tego wzoru': 'A new desk from this pattern', 'Nazwa wzoru': 'Name of the pattern', 'Usuń wzór (do kosza)': 'Delete the pattern (to the trash)', 'usunięcie wzoru „{0}”': 'deleting the pattern “{0}”', 'Wzór „{0}” jest w koszu. Ctrl+Z oddaje.': 'The pattern “{0}” is in the trash. Ctrl+Z gives it back.', 'Zapisz jako wzór': 'Save as a pattern', 'stanie niżej, a klik zrobi z niego nowy pulpit': 'it will stand below, and a click will make a new desk from it',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -10110,11 +10111,16 @@ function maybeAutoBackup() { const b = readBackups()[0]; if (b ? Date.now() - b.
 /* ---------- saved layouts (Jozz saves them on purpose) ---------- */
 function referencedNotes(spaces) { const used = new Set(); for (const sp of spaces) notesIn(sp.L, used); return Object.fromEntries([...used].filter(id => store.notes[id]).map(id => [id, store.notes[id].text])); }
 function viewsOf(L0) { return Object.fromEntries(Object.keys(L0.wins).filter(id => store.views[id]).map(id => [id, clone(store.views[id])])); }
+/* all that one layout needs to stand anywhere else, the same for a saved one and for a file: its notes, the zoom of its windows and the desks lying on it (59g-glebia.js),
+   because by the time it is opened the inner desk may be long gone, or on another computer */
+function spaceState(sp) {
+  const w = glWnetrza(sp.L), all = [sp, ...Object.values(w)];
+  return { name: sp.name, preset: sp.preset, purpose: sp.purpose || '', L: clone(sp.L), notes: referencedNotes(all), views: Object.assign({}, ...all.map(x => viewsOf(x.L))), ...(Object.keys(w).length ? { wnetrza: w } : {}) };
+}
 function saveSpaceState(sp, name) {
   // `space`: the layout it was saved from, so a renamed layout still finds its own saves (8 Dec; the owner, 18 Nov 21:34:
   // he copies a default, names it his own, saves what he likes and comes back to it)
-  const it = { id: uid('z'), kind: 'space', name: name || sp.name, at: Date.now(), from: sp.name, space: sp.id,
-    data: { name: sp.name, preset: sp.preset, purpose: sp.purpose || '', L: clone(sp.L), notes: referencedNotes([sp]), views: viewsOf(sp.L) } };
+  const it = { id: uid('z'), kind: 'space', name: name || sp.name, at: Date.now(), from: sp.name, space: sp.id, data: spaceState(sp) };
   store.saved.unshift(it);
   persist();
   return it;
@@ -10146,7 +10152,7 @@ function toTrash(kind, name, data, extra = {}) {
 /* ---------- export / import ---------- */
 function exportText(kind, sp) {
   const at = new Date().toISOString();
-  if (kind === 'space') return JSON.stringify({ app: 'jaskinia', v: 2, kind: 'space', at, data: { name: sp.name, preset: sp.preset, purpose: sp.purpose || '', L: sp.L, notes: referencedNotes([sp]), views: viewsOf(sp.L) } }, null, 1);
+  if (kind === 'space') return JSON.stringify({ app: 'jaskinia', v: 2, kind: 'space', at, data: spaceState(sp) }, null, 1);
   return JSON.stringify({ app: 'jaskinia', v: 2, kind: 'all', at, data: { ...snapshotAll(), saved: store.saved } }, null, 1);
 }
 /* returns {kind, data} or throws an Error with a sentence for Jozz */
@@ -12711,15 +12717,17 @@ function importAdd(o) {
   const d = o.data;
   const list = o.kind === 'space' ? [{ name: d.name, preset: d.preset, purpose: d.purpose, L: d.L, views: d.views }] : arr(d.spaces).map(sp => ({ ...sp, views: d.views }));
   for (const [id, n] of Object.entries(obj(d.notes))) if (!store.notes[id]) store.notes[id] = notatkaZPliku(n);
-  let added = 0, last = null;
+  let last = null; const dodane = [], nowe = new Map(); // nowe: the tab in the file, the tab it became here
   for (const sp of list) {
     const L0 = clone(sp.L);
     if (!validLayout(L0, TYPES)) continue;
     const nl = remapLayout(L0, new Set(), obj(sp.views));
     for (const w of Object.values(nl.wins)) if (w.type === 'notatki') ensureNoteWin(store, w);
     const s0 = { id: uid('u'), name: uniqueName(sp.name || t('Import')), preset: PRESETS[sp.preset] ? sp.preset : null, purpose: sp.purpose || '', L: nl };
-    store.spaces.push(s0); added++; last = s0;
+    store.spaces.push(s0); dodane.push(s0); if (sp.id) nowe.set(sp.id, s0.id); last = s0;
   }
+  for (const s0 of dodane) glOsobno(s0.L, d, nowe); // the desks lying on a desk come with it, and a picture leads to the tab that came in the same file
+  const added = dodane.length;
   if (o.kind === 'all' && Array.isArray(d.saved)) for (const x of d.saved) if (x && x.id && !store.saved.some(y => y.id === x.id)) store.saved.push(x);
   persist();
   if (last) setSpace(last.id);
@@ -15958,7 +15966,7 @@ function restoreBackup(id, quiet) {
 }
 function saveCurrent(name) {
   const it = saveSpaceState(space, name);
-  jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => openSettings('uklady') });
+  jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => wszystkiePulpity(it.id) });
 }
 /* Settings stand at the right edge, so the left of the layout stays in sight while he tunes (S10, „Stroję, bo lubię”; a blind
    hand, 16 Dec: „Okno ustawień zasłania to, co stroję”). Centred, they covered the middle of every layout. */
@@ -16077,11 +16085,11 @@ function newSpaceMenu(anchor) {
     hasMiejsce() ? { sep: true } : null,
     { head: t('Nowy układ') },
     { label: t('Pusty: jedno okno do wypełnienia'), icon: 't_wybor', act: () => addSpace(t('Mój układ'), presetLayout('pusty')) },
-    { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => addSpace(spaceName(space) + ' ' + t('(kopia)'), remapLayout(L, new Set(), store.views), space.preset, space.id, space.purpose) },
+    { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => addSpace(spaceName(space) + ' ' + t('(kopia)'), glOsobno(remapLayout(L, new Set(), store.views)), space.preset, space.id, space.purpose) },
     hasMiejsce() ? { label: t('Pulpity w domu…'), desc: t('okna, które ktoś ułożył do jednej roboty i zostawił'), icon: 'archive', act: () => pulpityMenu(anchor) } : null,
     { sep: true }, { head: t('Gotowe układy') },
     ...Object.entries(PRESETS).map(([k, n]) => ({ label: t(n), icon: PRESET_ICON[k], act: () => addSpace(t(n), presetLayout(k), k) })),
-    saved.length ? { sep: true } : null, saved.length ? { head: t('Z zapisanych') } : null,
+    saved.length ? { sep: true } : null, saved.length ? { head: t('Z zapisanych') } : null, saved.length ? { label: t('Wybierz z obrazków…'), desc: t('wszystkie zapisane i te, które masz otwarte'), icon: 'layers', act: () => wszystkiePulpity(saved[0].id) } : null,
     ...saved.map(x => ({ label: x.name, desc: dshort(new Date(x.at)), icon: 'archive', act: () => openSaved(x.id) })),
   ]);
 }
@@ -16108,7 +16116,7 @@ function spaceMenu(id, anchor, at) {
     ...pdlSiatkaMenu(sp.L, f => { if (id !== store.cur) setSpace(id); f(); }), // the grid and the desk (54c-podloga.js)
     { sep: true },
     ...pulpitWMenu(sp, anchor), // a desk that goes from hand to hand (59e-pulpit.js)
-    { label: t('Zapisz ten układ'), icon: 'save', hint: id === store.cur ? 'Ctrl+S' : null, act: () => { const it = saveSpaceState(sp); jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => openSettings('uklady') }); } },
+    { label: t('Zapisz ten układ'), icon: 'save', hint: id === store.cur ? 'Ctrl+S' : null, desc: t('wracasz do niego, kiedy chcesz, albo robisz z niego nowy'), act: () => { const it = saveSpaceState(sp); jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => wszystkiePulpity(it.id) }); } },
     { label: t('Przywróć…'), icon: 'reset', sub: b => openMenu(b, [
       { head: t('Przywróć „{0}” do…', spaceName(sp)) },
       sp.preset && PRESETS[sp.preset] ? { label: t('Ustawienia startowego „{0}”', t(PRESETS[sp.preset])), icon: PRESET_ICON[sp.preset], act: () => resetSpace(id) } : null,
@@ -16117,7 +16125,7 @@ function spaceMenu(id, anchor, at) {
       { sep: true }, { label: t('Wszystkie zapisane…'), icon: 'archive', act: () => openSettings('uklady') },
     ]) },
     // a copy keeps the way back to the start it came from (8 Dec; the owner, 18 Nov 21:34)
-    { label: t('Powiel'), icon: 'copy', act: () => addSpace(spaceName(sp) + ' ' + t('(kopia)'), remapLayout(sp.L, new Set(), store.views), sp.preset, id, sp.purpose) },
+    { label: t('Powiel'), icon: 'copy', act: () => addSpace(spaceName(sp) + ' ' + t('(kopia)'), glOsobno(remapLayout(sp.L, new Set(), store.views)), sp.preset, id, sp.purpose) },
     id === store.cur ? { label: t('Zamknij puste okna'), desc: emptyWins().length ? tn(emptyWins().length, 'okno „Pusty”', 'okna „Pusty”', 'okien „Pusty”') : t('nie ma pustych'), icon: 'close', disabled: !emptyWins().length, act: () => closeEmpty() } : null,
     { label: t('Eksportuj ten układ…'), icon: 'download', act: () => openSettings('dane') },
     { sep: true },
@@ -16149,7 +16157,7 @@ function loadSavedInto(savedId, spaceId) {
   if (spaceId !== store.cur) setSpace(spaceId);
   const nl = layoutFromSaved(x.data);
   if (!nl) { jtoast(t('Tego zapisu nie da się odczytać.')); return; }
-  const before = clone(L);
+  const before = clone(L); glOdtworz(x.data);
   space.L = L = nl;
   pushUndo(t('wczytanie zapisu „{0}”', x.name), before);
   afterChange();
@@ -16161,7 +16169,7 @@ function openSaved(savedId) {
   if (x.kind === 'all') { restoreSavedAll(x); return; }
   const nl = layoutFromSaved(x.data);
   if (!nl) { jtoast(t('Tego zapisu nie da się odczytać.')); return; }
-  addSpace(x.data.name || x.name, nl, x.data.preset, null, x.data.purpose || '');
+  return addSpace(x.name, glOsobno(nl, x.data), x.data.preset, null, x.data.purpose || '');
 }
 function restoreSavedAll(x) {
   const before = makeBackup('przed wczytaniem zapisu');
@@ -30906,6 +30914,31 @@ function wszKafel(sp) {
 const wszPustyKafel = () => h('div', { class: 'wsz-k nowy' + (WSZ.zazn === '+' ? ' zazn' : ''), 'data-sp': '+', role: 'option', 'aria-label': t('Pusty pulpit') },
   h('div', { class: 'wsz-mini' }, icon('plus', 26)), h('div', { class: 'wsz-pod' }, h('span', { class: 'wsz-nazwa', text: t('Pusty pulpit') }), h('small', { text: t('nowa zakładka, czysta') })));
 
+/* ---- what he has saved, as pictures ----
+   Jozz, 18 Nov: „Presety bedę robił ja sam”, and 21:34: he takes a default, copies it, names it his own, saves what he likes and comes back. Saving was there (Ctrl+S), but the saved ones stood as a list of names in Settings.
+   Here a picture of a desk dropped on the row stays there, and a click on one makes a new desk from it. Two sides of one desk that did not go together (pulpitDoZapisanych) are no patterns: they wait in Settings */
+const wszWzoryLista = () => store.saved.filter(x => x.kind === 'space' && !x.id.startsWith('zp') && obj(x.data).L && validLayout(x.data.L, TYPES)).slice(0, 30);
+function wszWzoryRysuj() {
+  if (!WSZ.el) return; const l = wszWzoryLista(), byl = WSZ.wzory.querySelector('.wsz-obce-r')?.scrollLeft || 0;
+  fill(WSZ.wzory, h('span', { class: 'wsz-h', text: t('Twoje wzory') }), l.length ? h('div', { class: 'wsz-obce-r' }, l.map(x => { const sp = { id: x.id, name: x.name, L: x.data.L };
+    return h('button', { class: 'wsz-ob wz' + (x.id === WSZ.nowyWzor ? ' nowy' : ''), type: 'button', 'data-wz': x.id, 'data-n': String(x.name).toLowerCase(), title: t('Nowy pulpit z „{0}”. Prawy klik: nazwa, usuń', x.name), onclick: () => wszZWzoru(x.id), oncontextmenu: e => { e.preventDefault(); e.stopPropagation(); wszWzorMenu(x.id, e.currentTarget, { x: e.clientX, y: e.clientY }); } },
+      h('span', { class: 'wsz-mini' + (sp.L.podloga ? ' pulpit' : '') }, ...wszPulpit(sp), ...wszOkna(sp)), h('span', { class: 'wsz-ob-t' }, h('b', { text: x.name }), h('small', { text: ago(Math.round(x.at / 1000)) }))); }))
+    : h('span', { class: 'wsz-zacheta', text: phone ? t('Przytrzymaj pulpit i wybierz „Zapisz jako wzór”.') : t('Upuść tu obrazek pulpitu, a jednym klikiem zrobisz z niego następny.') }));
+  const r = WSZ.wzory.querySelector('.wsz-obce-r'); if (r) r.scrollLeft = byl; const n = WSZ.wzory.querySelector('.nowy'); if (n) n.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function wszZapiszWzor(id) {
+  const sp = store.spaces.find(s => s.id === id); if (!sp) return; const it = saveSpaceState(sp, wszWolnaNazwa(spaceName(sp))); WSZ.nowyWzor = it.id;
+  const oddaj = () => { const i = store.saved.findIndex(x => x.id === it.id); if (i >= 0) { store.saved.splice(i, 1); persist(); } wszWzoryRysuj(); }, krok = krokWspolny(t('wzór „{0}”', it.name), oddaj, [], { ponow: () => { store.saved.unshift(it); persist(); wszWzoryRysuj(); } });
+  wszWzoryRysuj(); jtoast(t('„{0}” jest wzorem: klik zrobi z niego nowy pulpit.', it.name), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } });
+}
+const wszWolnaNazwa = n => { const sa = new Set(store.saved.map(x => x.name)); let v = n, i = 2; while (sa.has(v)) v = n + ' ' + i++; return v; };
+function wszZWzoru(id) { const mini = WSZ.wzory.querySelector(`[data-wz="${id}"] .wsz-mini`), sp = openSaved(id); if (sp) wszZamknij(mini); }
+function wszWzorMenu(id, anchor, at) {
+  const x = store.saved.find(s => s.id === id); if (!x) return;
+  openMenu(anchor, [{ head: x.name }, { label: t('Nowy pulpit z tego wzoru'), icon: 'plus', act: () => wszZWzoru(id) }, { label: t('Zmień nazwę'), icon: 'pencil', act: () => promptPop(anchor, t('Nazwa wzoru'), x.name, v => { if (v && v.trim()) { x.name = v.trim().slice(0, 60); persist(); wszWzoryRysuj(); } }) }, { sep: true },
+    { label: t('Usuń wzór (do kosza)'), icon: 'trash', danger: true, act: () => { const i = store.saved.indexOf(x); if (i < 0) return; store.saved.splice(i, 1); const tr = toTrash('saved', x.name, x); wszWzoryRysuj(); krokWspolny(t('usunięcie wzoru „{0}”', x.name), () => { if (restoreTrash(tr.id)) wszWzoryRysuj(); }); jtoast(t('Wzór „{0}” jest w koszu. Ctrl+Z oddaje.', x.name)); } }], at);
+}
+
 /* ---- desks agents left in the house (59e-pulpit.js) ---- */
 const wszObceLista = () => (PULPITY.lista || []).filter(p => !p.jego && !store.spaces.some(s => s.dom && s.dom.id === p.id)).slice(0, 8);
 function wszObceRysuj() {
@@ -30933,7 +30966,7 @@ function wszRysuj() {
   const sc = WSZ.siatka.scrollTop;
   WSZ.siatka.style.setProperty('--wsz-asp', wszAsp().toFixed(3));
   fill(WSZ.siatka, store.spaces.map(wszKafel), wszPustyKafel());
-  wszObceRysuj(); wszRozmiar(); wszFiltr(false); WSZ.siatka.scrollTop = sc;
+  wszWzoryRysuj(); wszObceRysuj(); wszRozmiar(); wszFiltr(false); WSZ.siatka.scrollTop = sc;
 }
 function wszFiltr(przeskocz = true) {
   const q = WSZ.filtr.trim().toLowerCase();
@@ -30947,6 +30980,7 @@ function wszFiltr(przeskocz = true) {
     if (ok && !pierwszy) pierwszy = k.dataset.sp;
     if (ok && k.dataset.sp === WSZ.zazn) jest = true;
   }
+  for (const k of WSZ.el.querySelectorAll('.wsz-ob')) k.classList.toggle('nie', !!q && !String(k.dataset.n).includes(q));
   if (przeskocz && q && !jest && pierwszy) wszZaznacz(pierwszy);
 }
 function wszZaznacz(id) {
@@ -31023,7 +31057,8 @@ function wszMenu(id, anchor, at) {
   openMenu(anchor, [{ head: spaceName(sp) },
     { label: t('Przejdź tutaj'), icon: 'arrowR', act: () => wszPrzejdz(id) },
     { label: t('Zmień nazwę'), icon: 'pencil', act: () => wszNazwij(id) },
-    { label: t('Powiel'), icon: 'copy', act: () => { const cur = store.cur, n = addSpace(spaceName(sp) + ' ' + t('(kopia)'), remapLayout(sp.L, new Set(), store.views), sp.preset, id, sp.purpose); setSpace(cur); WSZ.zazn = n.id; wszRysuj(); } },
+    { label: t('Powiel'), icon: 'copy', act: () => { const cur = store.cur, n = addSpace(spaceName(sp) + ' ' + t('(kopia)'), glOsobno(remapLayout(sp.L, new Set(), store.views)), sp.preset, id, sp.purpose); setSpace(cur); WSZ.zazn = n.id; wszRysuj(); } },
+    { label: t('Zapisz jako wzór'), desc: t('stanie niżej, a klik zrobi z niego nowy pulpit'), icon: 'save', act: () => wszZapiszWzor(id) },
     i > 0 ? { label: t('Przesuń wcześniej'), icon: 'arrowL', act: () => wszPrzestaw(id, i - 1) } : null,
     i < store.spaces.length - 1 ? { label: t('Przesuń dalej'), icon: 'arrowR', act: () => wszPrzestaw(id, i + 1) } : null,
     { sep: true }, { label: t('Zamknij pulpit (do kosza)'), icon: 'trash', danger: true, disabled: store.spaces.length < 2, act: () => wszUsun(id) },
@@ -31045,7 +31080,7 @@ function wszReka(e) {
   e.preventDefault();
   WSZ.bylRuch = false;
   let duch = null, cel = null, ox = 0, oy = 0;
-  const zdejmij = () => { for (const x of WSZ.siatka.querySelectorAll('.cel, .przed, .po, .niesiony')) x.classList.remove('cel', 'przed', 'po', 'niesiony'); duch?.remove(); duch = null; };
+  const zdejmij = () => { for (const x of WSZ.siatka.querySelectorAll('.cel, .przed, .po, .niesiony')) x.classList.remove('cel', 'przed', 'po', 'niesiony'); WSZ.wzory?.classList.remove('cel'); duch?.remove(); duch = null; };
   const ruch = ev => {
     if (!duch) {
       if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 7) return;
@@ -31057,7 +31092,7 @@ function wszReka(e) {
     }
     duch.style.transform = `translate(${ev.clientX - ox}px, ${ev.clientY - oy}px)`;
     for (const x of WSZ.siatka.querySelectorAll('.cel, .przed, .po')) x.classList.remove('cel', 'przed', 'po');
-    const nad = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.wsz-k'); cel = null;
+    const pod = document.elementFromPoint(ev.clientX, ev.clientY), nad = pod?.closest('.wsz-k'), wz = !win && !!pod?.closest('.wsz-wzory'); cel = null; WSZ.wzory.classList.toggle('cel', wz); if (wz) { cel = { wzor: true }; return; }
     if (!nad || nad.dataset.sp === id) return;
     if (win) { if (nad.dataset.sp !== '+') { cel = { id: nad.dataset.sp }; nad.classList.add('cel'); } }
     else if (nad.dataset.sp !== '+') { const i = store.spaces.findIndex(s => s.id === id), j = store.spaces.findIndex(s => s.id === nad.dataset.sp); cel = { j }; nad.classList.add(j < i ? 'przed' : 'po'); }
@@ -31065,6 +31100,7 @@ function wszReka(e) {
   const koniec = ev => {
     removeEventListener('pointermove', ruch, true); removeEventListener('pointerup', koniec, true); removeEventListener('pointercancel', koniec, true);
     const byl = !!duch; zdejmij(); if (!byl || !cel || ev.type === 'pointercancel' || !WSZ.el) return;
+    if (cel.wzor) return wszZapiszWzor(id);
     if (win) { if (przeniesZMenu(win.dataset.win, cel.id)) { WSZ.zazn = cel.id; wszRysuj(); } } else wszPrzestaw(id, cel.j);
   };
   addEventListener('pointermove', ruch, true); addEventListener('pointerup', koniec, true); addEventListener('pointercancel', koniec, true);
@@ -31073,7 +31109,7 @@ function wszKlik(e) {
   if (WSZ.bylRuch) { WSZ.bylRuch = false; return; }
   const x = e.target.closest('.wsz-x'), k = e.target.closest('.wsz-k');
   if (x) { wszUsun(k.dataset.sp); return; }
-  if (!k) { if (!e.target.closest('.wsz-obce, input, .wsz-top')) wszZamknij(); return; }
+  if (!k) { if (!e.target.closest('.wsz-obce, .wsz-wzory, input, .wsz-top')) wszZamknij(); return; }
   if (e.target.closest('input')) return;
   const id = k.dataset.sp;
   clearTimeout(WSZ.klik);
@@ -31081,15 +31117,15 @@ function wszKlik(e) {
   if (e.target.closest('.wsz-nazwa') && id !== '+') { if (e.detail < 2) WSZ.klik = setTimeout(() => wszPrzejdz(id), 260); return; }
   wszPrzejdz(id, e.target.closest('.wsz-win')?.dataset.win);
 }
-function wszystkiePulpity() {
-  if (WSZ.el) { wszZamknij(); return; }
+function wszystkiePulpity(wzor = null) { // wzor: the saved one just made, brought into sight
+  if (WSZ.el) { wszZamknij(); return; } WSZ.nowyWzor = typeof wzor === 'string' ? wzor : null;
   closeMenus(); hideSheet();
   WSZ.filtr = ''; WSZ.zazn = store.cur; WSZ.bylRuch = false;
   WSZ.filtrEl = h('p', { class: 'wsz-filtr', role: 'status' });
   WSZ.siatka = h('div', { class: 'wsz-siatka', role: 'listbox', 'aria-label': t('Pulpity') });
-  WSZ.obce = h('div', { class: 'wsz-obce', hidden: true });
+  WSZ.obce = h('div', { class: 'wsz-obce', hidden: true }); WSZ.wzory = h('div', { class: 'wsz-obce wsz-wzory' });
   WSZ.el = h('div', { class: 'jk-wsz' + (phone ? ' tel' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Wszystkie pulpity') },
-    h('div', { class: 'wsz-top' }, h('h2', { text: t('Wszystkie pulpity') }), WSZ.filtrEl, ibtn('close', t('Zamknij (Esc)'), () => wszZamknij())), WSZ.siatka, WSZ.obce);
+    h('div', { class: 'wsz-top' }, h('h2', { text: t('Wszystkie pulpity') }), WSZ.filtrEl, ibtn('close', t('Zamknij (Esc)'), () => wszZamknij())), WSZ.siatka, h('div', { class: 'wsz-dol' }, WSZ.wzory, WSZ.obce));
   WSZ.el.addEventListener('pointerdown', wszReka);
   WSZ.el.addEventListener('click', wszKlik);
   WSZ.el.addEventListener('dblclick', e => { const k = e.target.closest('.wsz-k'); if (k && k.dataset.sp !== '+' && e.target.closest('.wsz-nazwa')) wszNazwij(k.dataset.sp); });
@@ -31319,6 +31355,21 @@ const glPowloka = () => ({
   nazwaPulpitu: (w, n) => { const sp = glDaj(w, n); sp.name = String(n).slice(0, 60); persist(); renderTabs(); for (const k of GL.kafle) k.rysuj(); },
   teczkaWPulpit: nazwa => ({ r: 'pulpit', p: uid('u'), n: uniqueName(nazwa || t('Pulpit')) }), // the things of the folder go there as any others do, by doPulpitu, so one Ctrl+Z gives the folder back and leaves no second set of them
 });
+
+/* ---------- a copy has desks of its own inside ----------
+   „Powiel” and a new desk from a saved one gave a second picture of the same inner desk, so what he moved inside the copy moved in the first one as well. A copy gets its own ones, all the way down; a ring of desks is copied once.
+   What lies inside goes into the saved one with it, because by then the inner desk may be long gone */
+function glWnetrza(L1, zn = {}) { for (const [, w] of glWpisy({ L: L1 })) { const sp = zn[w.p] ? null : glZnany(w.p); if (!sp) continue; zn[w.p] = { name: sp.name, purpose: sp.purpose || '', L: clone(sp.L) }; glWnetrza(sp.L, zn); } return zn; }
+const glPulpitZ = (p, z, views) => { if (!z || !validLayout(z.L, TYPES)) return null; const sp = { id: p, name: uniqueName(String(z.name || t('Pulpit')).slice(0, 60)), preset: null, purpose: String(z.purpose || ''), L: remapLayout(z.L, new Set(), { ...store.views, ...obj(views) }) }; for (const w of Object.values(sp.L.wins)) if (w.type === 'notatki') ensureNoteWin(store, w); store.spaces.push(sp); return sp; };
+function glOsobno(L1, d = null, nowe = new Map()) { // L1: a layout that stands nowhere yet; gives it back with pictures of new desks. d: the saved one or the file it came from
+  const dod = glDod(L1), w1 = obj(d && d.wnetrza); for (const [id, w] of glWpisy({ L: L1 })) {
+    if (!nowe.has(w.p)) { const p = uid('u'); nowe.set(w.p, p); const sp = glPulpitZ(p, w1[w.p] || glZnany(w.p), d && d.views); if (sp) glOsobno(sp.L, d, nowe); }
+    dod[id] = { ...w, p: nowe.get(w.p) };
+  }
+  return L1;
+}
+/* a saved one read back into its own desk keeps the pictures it had: the same desks, and those that are gone come back as they were when it was saved */
+function glOdtworz(d) { for (const [p, z] of Object.entries(obj(d && d.wnetrza))) if (!glZnany(p)) glPulpitZ(p, z, d.views); }
 
 /* ---------- after every change of the desk: the bar shows what lies on no desk, and the pictures are of now ---------- */
 function glPilnuj() {
