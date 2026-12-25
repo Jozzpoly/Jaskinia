@@ -7,7 +7,7 @@
    steps of one history. The view „Start” may lie under the windows as well: its things go on living in the house (54-przestrzen.js), and a second engine shows them.
    A window is never moved to another parent in the document: a game's frame would load again. */
 const PP_PAS = 30; // the strip: one line, px
-const PDL = { el: null, pas: null, guzik: null, okna: null, prawa: null, pulp: null, czeka: null, zapis: null, s: { d: null, start: null }, zazn: null, polka: null, karta: null };
+const PDL = { el: null, pas: null, guzik: null, plus: null, okna: null, prawa: null, pulp: null, czeka: null, zapis: null, s: { d: null, start: null }, zazn: null, polka: null, karta: null };
 const PDL_ID = { d: 'pulpit', start: 'pulpit-start' };
 const pulpitTu = () => !!(L && L.podloga);
 const pdlRodzaj = () => (L.podloga.start ? 'start' : 'd');
@@ -39,12 +39,12 @@ function pdlCtx(rodzaj, s) {
       zapis: dom ? null : mod => ({ z: PDL.zapis ||= mod.zakladka.zapisZakladki({ wez: pdlWez, daj: pdlDaj, powiedz: () => jtoast(t('Ten pulpit jest pełny: zdejmij coś albo połóż to na nowym (plus przy zakładkach).'), null, 8000) }), widok: null, bezDomu: true, wlasciciel: true, uklady: null, nazwa: () => spaceName(space) }),
       powloka: ({ pasek, zp }) => ({
         pasekOkien: null, pasPowloki: ({ zoom }) => { s.prawa.replaceChildren(pasek, zoom); }, pokazPulpit: () => pulpitTu() && startPokazPulpit(), t: (x, ...a) => t((dom ? PDL_SLOWA : PDL_SLOWA_D)[x] || x, ...a),
-        menu: (items, at, po = null) => { openMenu(at ? null : PDL.guzik, items, at || undefined); if (po) oknoPoZamknieciu(po); }, wybierzDoPolozenia: (at, poloz, o) => startWybierz(at, poloz, { ...o, naPulpit: !dom }),
+        menu: (items, at, po = null) => { openMenu(at ? null : PDL.guzik, items, at || undefined); if (po) oknoPoZamknieciu(po); }, wybierzDoPolozenia: (at, poloz, o) => startWybierz(at, poloz, { ...o, naPulpit: !dom }), nadPolozeniem: () => (phone ? null : podlogaOtworz()),
         ...(dom ? {} : {
           bezHistorii: true, stanWDokumencie: true, bezDomu: false, wejdz: null, mozeStart: false, mozeCofnac: () => true, mozeNowyProjekt: () => false, st: () => ({ t: zp.z.dokument.uklad.t }),
           krok: label => { s.tenSam = true; queueMicrotask(() => { s.tenSam = false; }); zp.z.krok(label); },
           zapiszOko: x => { if ('krok' in x) zp.z.dolacz(); if (Number.isFinite(x.t)) zp.z.ustawStan(x.t, s.tenSam ? null : x.t >= 0.5 ? t('mozaika na pulpicie') : t('z mozaiki na pulpit')); }, // a pattern taken and the state it stands in are one step
-          ktoWidzi: () => t('Leży na tym pulpicie. Gotowe? Kliknij obok.'), pusto: () => (phone ? t('Przytrzymaj palec w pustym miejscu, a położysz tu, co chcesz.') : t('Prawy klik kładzie tu, co chcesz, dwuklik pisze karteczkę, a T otwiera półkę z oknami.')),
+          ktoWidzi: () => t('Leży na tym pulpicie. Gotowe? Kliknij obok.'), pusto: () => (phone ? t('Przytrzymaj palec w pustym miejscu, a położysz tu, co chcesz.') : t('Plus na dole albo T otwiera okno, prawy klik kładzie tu, co chcesz, a dwuklik pisze karteczkę.')),
         }) }),
       gotowe: inst => { s.inst = inst; if (PDL.zazn && inst.api.zaznacz) inst.api.zaznacz(PDL.zazn); PDL.zazn = null; if (s.u !== space.id) podlogaStan(); },
     } };
@@ -61,11 +61,15 @@ function podlogaBuduj() {
   if (PDL.el) return;
   PDL.el = h('div', { id: 'podloga', class: 'pdl', hidden: true }, PDL.czeka = h('p', { class: 'pdl-czeka', hidden: true, role: 'status', text: t('Wczytuję pulpit…') }));
   PDL.guzik = h('button', { class: 'pdl-g', type: 'button', 'aria-haspopup': 'menu', title: t('Menu pulpitu: połóż, szukaj, układ, tło'), onclick: e => podlogaMenu(e.currentTarget) }, icon('t_przestrzen', 15), h('span', { text: t('Pulpit') }));
+  PDL.plus = h('button', { class: 'pdl-plus', type: 'button', title: t('Otwórz okno na tym pulpicie') + ' (T)', 'aria-label': t('Otwórz okno na tym pulpicie'), onclick: () => podlogaPolka() }, icon('plus', 13));
   PDL.okna = h('div', { class: 'prz-okna pdl-okna', role: 'toolbar', 'aria-label': t('Okna tej zakładki') }); PDL.prawa = h('div', { class: 'pdl-prawa' }); PDL.pulp = h('span', { class: 'pdl-pulp' });
-  PDL.pas = h('div', { class: 'pdl-pas', hidden: true }, PDL.guzik, PDL.okna, PDL.prawa, PDL.pulp);
+  PDL.pas = h('div', { class: 'pdl-pas', hidden: true }, PDL.guzik, PDL.plus, PDL.okna, PDL.prawa, PDL.pulp);
   PDL.pas.addEventListener('contextmenu', e => { if (e.target.closest('input, select')) return; e.preventDefault(); podlogaMenu(null, { x: e.clientX, y: e.clientY }); });
   PDL.el.addEventListener('pointerup', () => setTimeout(pdlKartaRysuj, 0)); // the card beside the desk (N) goes with what is selected
   stage.prepend(PDL.el); stage.append(PDL.pas);
+  // the shelf is a list to choose from, not a panel to live beside: a hand that goes elsewhere puts it away. A hand in a game's frame is heard only by the page losing the focus
+  document.addEventListener('pointerdown', e => { if (PDL.polka && !PDL.polka.contains(e.target) && !PDL.plus.contains(e.target)) pdlZamknij('polka'); }, true);
+  addEventListener('blur', () => setTimeout(() => { if (PDL.polka && document.activeElement && document.activeElement.tagName === 'IFRAME') pdlZamknij('polka'); }, 0));
 }
 /* asked by apply(): the desk of the tab on the screen, as its layout says. After Ctrl+Z, a change from another tab or device and a switch of tabs the same engine reads what is there now */
 function podlogaStan() {
@@ -136,7 +140,7 @@ function podlogaNaOkno() {
 function podlogaMenu(anchor, at) {
   const a = pdlApi(), m = a && a.menuOkna(), start = !!L.podloga.start, sa = allIds().length > 0;
   openMenu(anchor, [
-    { head: start ? t('Pulpit: Start') : spaceName(space) === t('Pulpit') ? t('Pulpit') : t('Pulpit „{0}”', spaceName(space)) }, ...(m ? m.polozenie : []),
+    { head: start ? t('Pulpit: Start') : spaceName(space) === t('Pulpit') ? t('Pulpit') : t('Pulpit „{0}”', spaceName(space)) }, ...(m ? m.polozenie : [podlogaOtworz()]),
     a ? { label: t('Szukaj na pulpicie…'), desc: t('co nie pasuje, gaśnie; Enter zaznacza resztę'), icon: 'search', act: () => a.szukaj() } : null, { sep: true },
     ...(m ? [...m.uklady, m.luzem, m.mozaika, m.tlo, { label: t('Kafle i ręka…'), desc: t('co na nich widać, wielkość, przyciąganie, podpowiedzi'), icon: 'more', sub: b => openMenu(b, [m.calosc, { sep: true }, { label: t('Co pokazują kafle…'), icon: 'eye', sub: q => openMenu(q, skladKafliMenu(a)) }, { label: t('Rozmiar'), desc: m.miara.teraz, sub: q => openMenu(q, [{ head: t('Rozmiar') }, ...m.miara.wybor]) }, ...m.przelaczniki].filter(Boolean)) }] : []), { sep: true },
     sa || (L.closed || []).some(c => c.razem) ? { label: sa ? t('Pokaż pulpit') : t('Oddaj okna'), hint: 'D', desc: sa ? t('chowa wszystkie okna na pasek') : t('te, które stały nad pulpitem'), icon: sa ? 'minim' : 'restore', act: () => startPokazPulpit() } : null,
@@ -162,15 +166,18 @@ function pdlWolnyPas(w) { // [from, to] in shares of the field, for a window w w
   return dok - od >= w * W ? [od / W, dok / W] : [0, 1];
 }
 function pdlZamknij(klucz) { PDL[klucz]?.remove(); PDL[klucz] = null; }
+const podlogaOtworz = () => ({ label: t('Otwórz okno…'), hint: 'T', desc: t('edytor, gra, praca, rozmowa: staje od razu na wolnym miejscu'), icon: 't_przyrzad', act: () => { pdlZamknij('polka'); podlogaPolka(); } });
+/* T, a word, Enter, and the window stands: what he chose puts the shelf away, so nothing covers the window and nothing has to be closed. A thing carried from the shelf leaves it open for the next one */
 function podlogaPolka() {
   if (PDL.polka) { pdlZamknij('polka'); return; } const rt = {};
-  rt.ptSzukaj = h('input', { type: 'search', class: 'pk-s', placeholder: t('Napisz, czego szukasz…'), 'aria-label': t('Szukaj na półce'), oninput: () => polkaRysuj(rt), onkeydown: e => { if (e.key === 'Enter') rt.ptLista.querySelector('.pk-r')?.click(); else if (e.key === 'Escape') { e.stopPropagation(); pdlZamknij('polka'); } } });
-  rt.ptLista = h('div', { class: 'pk-l' }); rt.el = pdlPanel('polka', t('Półka'), 'T', [rt.ptSzukaj, h('p', { class: 'pk-p', text: t('Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.') }), rt.ptLista]); polkaRysuj(rt); readGuests(); praceCzytaj().then(() => { if (PDL.polka === rt.el) polkaRysuj(rt); }).catch(() => {});
+  rt.ptSzukaj = h('input', { type: 'search', class: 'pk-s', placeholder: t('Napisz, czego szukasz…'), 'aria-label': t('Szukaj na półce'), oninput: () => polkaRysuj(rt), onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); rt.ptLista.querySelector('.pk-r')?.click(); } else if (e.key === 'Escape') { e.stopPropagation(); pdlZamknij('polka'); } } });
+  rt.ptLista = h('div', { class: 'pk-l', onclick: e => { if (e.target.closest('.pk-r')) pdlZamknij('polka'); } }); rt.el = pdlPanel('polka', t('Otwórz okno'), 'Esc', [rt.ptSzukaj, h('p', { class: 'pk-p', text: t('Enter albo klik otwiera na wolnym miejscu. Przeciągnij, żeby postawić samemu.') }), rt.ptLista]);
+  polkaRysuj(rt); rt.ptSzukaj.focus({ preventScroll: true }); readGuests(); praceCzytaj().then(() => { if (PDL.polka === rt.el) polkaRysuj(rt); }).catch(() => {});
 }
 function podlogaKarta() { if (PDL.karta) { pdlZamknij('karta'); return; } pdlPanel('karta', t('Karta'), 'N', [h('div', { class: 'pdl-kt' })]); pdlKartaRysuj(); }
 function pdlKartaRysuj() {
   if (!PDL.karta) return; const a = pdlApi(), z = a ? a.zaznaczone : [], r = z.length === 1 ? a.rzeczyStartu().find(x => x.id === z[0]) : null, w = r && r.dodane, p = w && w.r === 'gra' ? w.repo : null;
   const nazwa = r && !w ? Object.keys(R).find(n => (((D.estate || {}).zrodla || {}).repo_id || {})[n] === r.id || n === r.id) : p, klucz = w && !p ? 'd:' + r.id + r.nazwa : nazwa || store.sel, el = PDL.karta.querySelector('.pdl-kt'); if (el.dataset.klucz === klucz) return; el.dataset.klucz = klucz;
-  if (w && !p) { const o = startOpisz(w), txt = w.r === 'notatka' ? w.tekst : o.opis; fill(el, h('div', { class: 'jk-pad pdl-k1' }, w.r === 'notatka' ? null : icon(startZnak(o.glif), 34), h('h3', { text: r.nazwa }), txt ? h('p', { text: txt }) : null, r.zawartosc ? h('ul', null, r.zawartosc.map(x => h('li', { text: x.nazwa }))) : null, h('button', { class: 'btn', type: 'button', text: w.r === 'notatka' ? t('Pisz na karteczce') : t('Otwórz'), onclick: () => pdlApi()?.otworzPolozona(r.id) }))); return; }
+  if (w && !p) { const o = startOpisz(w), txt = w.r === 'notatka' ? w.tekst : o.opis; fill(el, h('div', { class: 'jk-pad pdl-k1' }, w.r === 'notatka' ? null : icon(startZnak(o.glif), 34), h('h3', { text: r.nazwa }), txt && txt.trim() !== r.nazwa.trim() ? h('p', { text: txt }) : null, r.zawartosc ? h('ul', null, r.zawartosc.map(x => h('li', { text: x.nazwa }))) : null, h('button', { class: 'btn', type: 'button', text: w.r === 'notatka' ? t('Pisz na karteczce') : t('Otwórz'), onclick: () => pdlApi()?.otworzPolozona(r.id) }))); return; }
   el.replaceChildren(R[klucz] && B.repoView ? B.repoView(R[klucz]) : h('p', { class: 'jk-empty jk-pad', text: t('Zaznacz coś na pulpicie, a tu stanie jego karta.') }));
 }
