@@ -97,6 +97,8 @@ export function zbuduj() {
     'wyspa.mjs': czytaj(T('wyspa.mjs')),
     // sterowanie dla każdej gry ('jaskinia/sterowanie'): klawisze i ich zmiana, telefon, pad, podpowiedź i ten sam przejazd jeszcze raz
     'sterowanie.mjs': czytaj(T('sterowanie.mjs')),
+    // te same tekstury w edytorze i w każdej grze ('jaskinia/tekstury'): kafel jako tekst, warstwy dla karty graficznej
+    'tekstury.mjs': czytaj(T('tekstury.mjs')),
     // Przestrzeń: moduły ES ładowane przez import() z 54-przestrzen.js (bez zmian, jak trzy wyżej)
     ...Object.fromEntries(readdirSync(T('przestrzen')).filter((f) => f.endsWith('.mjs')).sort().map((f) => ['przestrzen/' + f, czytaj(T('przestrzen', f))])),
   };
