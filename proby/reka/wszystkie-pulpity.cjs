@@ -74,7 +74,7 @@ const DZIEWIEC = () => {
     ok('A1. Alt+` pokazuje okna od ostatnio używanego, zaznacza poprzednie, puszczenie Alta je bierze', karty[0] === ids[0] && karty[1] === ids[2] && zazn === ids[2] && await fok() === ids[2] && await p.locator('.jk-alt').count() === 0, J([ids, karty, zazn, await fok()]));
     await p.keyboard.down('Alt'); await p.keyboard.press('KeyQ'); await p.keyboard.press('KeyQ'); await p.keyboard.press('KeyQ'); await p.keyboard.press('Shift+KeyQ'); await p.waitForTimeout(200); const z2 = await p.locator('.alt-k.on').getAttribute('data-id'), k2 = await p.locator('.alt-k').evaluateAll(l => l.map(e => e.dataset.id)); await p.keyboard.up('Alt'); await p.waitForTimeout(400);
     ok('A2. Alt+Q: każde następne idzie dalej, z Shiftem wstecz', z2 === k2[2] && await fok() === k2[2], J([z2, k2]));
-    const min = await fok(); await p.locator(`section.win[data-id="${min}"] .b-min`).click(); await p.waitForTimeout(700);
+    const min = await fok(); await p.locator(`section.win[data-id="${min}"] .whead`).hover({ position: { x: 200, y: 8 } }); await p.waitForTimeout(250); await p.locator(`section.win[data-id="${min}"] .b-min`).click(); await p.waitForTimeout(700);
     await p.keyboard.down('Alt'); await p.keyboard.press('Backquote'); await p.waitForTimeout(200); const sch = await p.locator('.alt-k.schowane').count(); let n = 0; while (n++ < 6 && !(await p.locator('.alt-k.on.schowane').count())) await p.keyboard.press('Backquote'); await p.keyboard.up('Alt'); await p.waitForTimeout(800);
     ok('A3. schowane okno jest na liście i wraca', sch === 1 && await p.locator(`section.win[data-id="${min}"]`).isVisible(), J([sch, min]));
     await p.close();

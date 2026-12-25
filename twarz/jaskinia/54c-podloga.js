@@ -157,12 +157,6 @@ function pdlSiatkaMenu(L0 = L, naTej = f => f()) {
 /* ---------- T and N over the bare desk ----------
    In a window they open its shelf and the card of its project (50c-polka.js); over the desk the same two, at the edges of the field. They belong to this card of the browser and leave nothing behind */
 const nadPulpitem = () => { if (!pulpitTu() || phone || !PDL.el || pointer.x < 0) return false; const e = document.elementFromPoint(pointer.x, pointer.y); return !!e && (PDL.el.contains(e) || PDL.pas.contains(e)); };
-/* A game or an editor holds the keyboard and the hand is over the bare desk: a key it has no use for comes back from its frame, and the desk hears it (first walk, 25 Dec: right after the
-   editor stood on the desk T was dead until a click). A window of the house gives its keys back by its own way (oknoKlawisz, 52d-okno-rzecz.js) */
-addEventListener('message', e => {
-  const d = e.data; if (!d || d.jaskinia !== 1 || d.type !== 'klawisz' || d.ctrl || d.meta || d.alt || d.shift || !/^[nt]$/i.test(d.key || '') || !nadPulpitem()) return;
-  if ([...LIVE.values()].some(x => x.frame && x.frame.contentWindow === e.source && !x.okno)) { if (d.key.toLowerCase() === 't') podlogaPolka(); else podlogaKarta(); }
-});
 function pdlPanele() { const tak = pulpitTu() && !phone; for (const k of ['polka', 'karta']) if (PDL[k]) PDL[k].hidden = !tak; }
 function pdlPanel(klucz, nazwa, znak, tresc) { const box = h('aside', { class: 'pdl-panel pdl-' + klucz, 'aria-label': nazwa }, h('div', { class: 'pdl-ph' }, h('b', { text: nazwa }), h('button', { type: 'button', title: t('Zamknij panel') + ' (' + znak + ')', 'aria-label': t('Zamknij panel'), onclick: () => pdlZamknij(klucz) }, icon('close', 12))), ...tresc); stage.append(box); return PDL[klucz] = box; }
 /* what the shelf and the card cover, in px of the field: a window comes to what is left between them, not under them (seen on the first walk, 25 Dec: the editor dropped from the shelf lay half under it) */
