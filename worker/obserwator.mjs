@@ -531,7 +531,7 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
     // --- rodziny z pliku: rzeczy rodzina/1; zwraca znak -> identyfikator rzeczy -----------------------------------
     const rodziny = async () => {
       const mapa = new Map();
-      const sa = new Map(s.wszystkie({ rodzaj: 'rodzina/1', odlozone: 'razem' }).map((x) => [x.cechy.znak, x]));
+      const sa = new Map(s.wszystkieZMigawki('rodzina/1').map((x) => [x.cechy.znak, x]));
       for (const f of plik.rodziny) {
         const bylo = sa.get(f.znak);
         const w = wedlugWieku(bylo, { znak: f.znak, nazwa: f.nazwa, ...(f.pytanie ? { pytanie: f.pytanie } : {}) }, RODZINA_CECHY, plik.zebrane);
@@ -546,7 +546,7 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
     // Wołana w obu drogach (API odpowiada albo odmawia), bo wiedzę całości ma tylko plik.
     const wiedzaCalosci = async () => {
       if (!plik || !plik.wiedza) return;
-      const sa = new Map(s.wszystkie({ rodzaj: 'wiedza/1', odlozone: 'razem' }).map((x) => [x.cechy.dzial + '\n' + x.cechy.znak, x]));
+      const sa = new Map(s.wszystkieZMigawki('wiedza/1').map((x) => [x.cechy.dzial + '\n' + x.cechy.znak, x]));
       const sa_teraz = new Set();
       for (const w of plik.wiedza.wpisy) {
         const kl = w.dzial + '\n' + w.znak;
@@ -606,7 +606,7 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
     const galezieRepo = (repoId) => {
       if (!galezieWgRepo) {
         galezieWgRepo = new Map();
-        for (const x of s.wszystkie({ rodzaj: 'galaz/1', odlozone: 'razem' })) {
+        for (const x of s.wszystkieZMigawki('galaz/1')) {
           if (!galezieWgRepo.has(x.cechy.repo)) galezieWgRepo.set(x.cechy.repo, []);
           galezieWgRepo.get(x.cechy.repo).push(x);
         }
@@ -614,7 +614,7 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
       return galezieWgRepo.get(repoId) || [];
     };
     const istnieja = new Map();
-    for (const x of s.wszystkie({ rodzaj: 'repo/1', odlozone: 'razem' })) if (typeof x.cechy.pelna_nazwa === 'string') istnieja.set(x.cechy.pelna_nazwa, x);
+    for (const x of s.wszystkieZMigawki('repo/1')) if (typeof x.cechy.pelna_nazwa === 'string') istnieja.set(x.cechy.pelna_nazwa, x);
     const plikRepos = new Map();
     if (plikOk) for (const r of plik.repos) plikRepos.set(pelnaNazwa(owner, r.nazwa), r);
 
