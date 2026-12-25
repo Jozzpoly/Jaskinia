@@ -143,7 +143,7 @@
       if (!wolno && !pytam && Date.now() > spytam) { pytam = true; pyt('silnik').then(function (r) { wolno = r === true; }, function () {}).then(function () { pytam = false; spytam = Date.now() + 1000; }); }
       return wolno;
     }
-    function wez(d) { if (d.klucz !== P.klucz) wolno = true; P.klucz = d.klucz; P.stan = zamroz(d.stan === undefined ? null : d.stan); P.nazwa = d.nazwa || null; P.opis = d.opis || {}; P.laczy = d.laczy || []; P.krokow = d.krokow || 0; P.cofnietych = d.cofnietych || 0; P.patrze = !!d.patrze || !!o.scena; if (o.scena) P.zmieniam = zgoda && !d.patrze; P.gosc = !!d.gosc; P.imie = d.imie || null; roznica = d.czas || 0; if (d.kiedy) od = d.kiedy; P.format = d.format || null; if (o.ktora === 'pod-reka' && 'widok' in d) P.widok = d.widok || {}; w = d.w || 0; }
+    function wez(d) { if (o.ktora === 'pod-reka' && 'reka' in d) P.reka = d.reka || null; /* gra pod ręką, która nie ma suwaków: { nazwa, otwarta } */ if (d.klucz !== P.klucz) wolno = true; P.klucz = d.klucz; P.stan = zamroz(d.stan === undefined ? null : d.stan); P.nazwa = d.nazwa || null; P.opis = d.opis || {}; P.laczy = d.laczy || []; P.krokow = d.krokow || 0; P.cofnietych = d.cofnietych || 0; P.patrze = !!d.patrze || !!o.scena; if (o.scena) P.zmieniam = zgoda && !d.patrze; P.gosc = !!d.gosc; P.imie = d.imie || null; roznica = d.czas || 0; if (d.kiedy) od = d.kiedy; P.format = d.format || null; if (o.ktora === 'pod-reka' && 'widok' in d) P.widok = d.widok || {}; w = d.w || 0; }
     function pyt(co, d) { var m = { co: co, klucz: P.klucz }; for (var k in d || {}) m[k] = d[k]; return jk.pytaj('praca', m); }
     // Stan od nowa. Póki idzie, nic stąd nie wychodzi: zmiana wysłana w tej chwili weszłaby w Jaskini, a tutaj znikłaby pod stanem, który
     // jej jeszcze nie zna (złapał to test zderzeń). Czeka więc w `powtorz` i idzie zaraz po nim.
@@ -944,16 +944,23 @@
        początek był inny. Znalazła to ręka Fable, 24 XII.) */
     function zmierzReszte() {
       if (!Z.reszta) return; var t = Date.now(), dt = Math.max(16, t - kiedyReszta), n = Z.reszta(); kiedyReszta = t;
-      Object.keys(n).forEach(function (k) { var v = +n[k], r = reszta[k]; if (!r) { reszta[k] = { v: v, t: 0 }; return; } var d = Math.abs(v - r.v) / dt; if (d) r.t = r.t ? r.t * 0.7 + Math.min(d, r.t * 2) * 0.3 : d; r.v = v; }); // t: jak szybko to zwykle biegnie
+      Object.keys(n).forEach(function (k) { var v = +n[k], r = reszta[k]; if (!r) { reszta[k] = { v: v, t: 0 }; return; } var d = Math.abs(v - r.v) / dt; if (d) r.ile = (r.ile || 0) + 1; if (d) r.t = r.t ? r.t * 0.7 + Math.min(d, r.t * 2) * 0.3 : d; r.v = v; }); // t: jak szybko to zwykle biegnie
     }
     function przeskoczyla() { // null: poza nastawami nic tu nie żyje
       if (!Z.reszta) return null; var n = Z.reszta(), dt = Math.max(16, Date.now() - kiedyReszta), nasze = {}, zywych = 0, skoki = 0; pola.forEach(function (f) { nasze[f.s.join('.')] = 1; });
-      Object.keys(reszta).forEach(function (k) { var r = reszta[k]; if (nasze[k] || !r.t || !(k in n)) return; zywych++; if (Math.abs(+n[k] - r.v) > r.t * dt * 4 + 1e-6) skoki++; }); return zywych ? skoki >= zywych / 2 : null;
+      Object.keys(reszta).forEach(function (k) { var r = reszta[k]; if (nasze[k] || !r.t || r.ile < 3 || !(k in n)) return; zywych++; /* ile: co zmieniło się raz (życie po wyborze klasy), jeszcze nie biegnie */ if (Math.abs(+n[k] - r.v) > r.t * dt * 4 + 1e-6) skoki++; }); return zywych ? skoki >= zywych / 2 : null;
     }
     function nowyBieg(l, zReki, t) {
       if (!l.every(function (f) { return rowne(f.daj(), pierwsze[id(f)]); })) return false; if (!zReki || l.some(function (f) { return f.nowa; })) return true; var p = przeskoczyla(); if (p !== null) return p;
       // Obiekt samych nastaw albo suwaki na stronie: zostaje to, co nacisnął. Guzik i klawisz mówią, po co są; bez słowa skok liczby do początku to nowy bieg tylko w obiekcie, bo na stronie suwaki wracają z jego woli
       if (l.every(function (f) { return t - (rekaPola[id(f)] || -1e9) < 3000; })) return false; return nacisniete === 'start' || (nacisniete === 'plotno' && !zeStr && l.some(function (f) { return typeof f.daj() === 'number'; }));
+    }
+    /* Wybór klasy, wczytany zapis: gra ustawia naraz kilka nastaw i resztę obiektu, ale na inne liczby niż na początku. Co on ustawił suwakiem, zostaje; resztę scena bierze od gry i od niej
+       liczy się następny początek. Jozz, 25 XII, Coopege: „są suwaki, ale gra nie reaguje na zmiany”; prędkość 382 z ekranu klas wojownik zamieniał na swoje 130. Zestaw liczb w grze to
+       co innego: reszta obiektu biegnie dalej, więc zestaw zostaje taki, jaki wybrał */
+    function innyStart(l, zReki) {
+      if (!zReki || zeStr || !Z.reszta || l.length < 2 || przeskoczyla() === false) return false; var n = Z.reszta(), nasze = {}, ruszone = 0; pola.forEach(function (f) { nasze[f.s.join('.')] = 1; });
+      Object.keys(n).forEach(function (k) { var r = reszta[k]; if (!nasze[k] && r && +n[k] !== r.v) ruszone++; }); return ruszone >= 3;
     }
     // „od nowa” zrobiło nowy obiekt: dostaje te same nastawy
     function nowyObiekt() { var x = Z.teraz(); if (!x || tenSam(x, ostatni)) return false; ostatni = x; znane = {}; zmierzReszte(); doGry(P.stan); return true; }
@@ -972,6 +979,10 @@
     function zGryTeraz(t, zReki) {
       var l = pola.filter(function (f) { var k = id(f), v = f.daj(); return !wylaczone[k] && prosta(v) && !rowne(v, znane[k]); }); if (!l.length) return;
       if (nowyBieg(l, zReki, t)) { doGry(P.stan); return; }
+      if (innyStart(l, zReki)) {
+        var gry = l.filter(function (f) { return rowne(wez(P.stan, sc(f)), pierwsze[id(f)]); }).map(function (f) { return [f, f.daj()]; }); l.forEach(function (f) { pierwsze[id(f)] = znane[id(f)] = f.daj(); });
+        if (gry.length) P.zmien('Nowy start', function (s) { gry.forEach(function (q) { wpisz(s, sc(q[0]), q[1]); }); }); doGry(P.stan); return;
+      }
       if (zReki) l.forEach(function (f) { rekaPola[id(f)] = t; }); // co zmienia gracz, choćby dwadzieścia razy, jest nastawą
       var padly = zReki ? [] : l.filter(function (f) { var k = id(f), z = zywe[k] = (zywe[k] || []).filter(function (x) { return t - x < 30000; }); z.push(t); wlasne[k] = (wlasne[k] || 0) + 1; return z.length > 7 || z.filter(function (x) { return t - x < 4000; }).length > 5 || (!zeStr && !o.opis && wlasne[k] > 2); }); // bez opisu wystarczą trzy zmiany z samej gry
       if (padly.length) {

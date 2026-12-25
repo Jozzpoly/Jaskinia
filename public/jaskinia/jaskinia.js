@@ -16414,7 +16414,8 @@ addEventListener('message', ev => {
   if (d.type === 'postoj') { postojSlyszy(e, d); return; } // a game says whether it stands while he writes (52n-postoj.js)
   if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
   if (e.okno ? oknoWiadomosc(e, d) : graPyta(e, d)) return; // a window from the house, and a game that asks for a menu, a message or a question (52d-okno-rzecz.js)
-  if (d.type === 'klawisz' && !e.okno && e.zywa && (d.ctrl || d.meta) && !d.alt && /^[zy]$/i.test(d.key)) { oknoKlawisz(e, d); return; } // a game on a living work: his Ctrl+Z in it is the same Ctrl+Z as everywhere (until 23 Dec it went nowhere); its other keys are its own
+  // a game gives back what it did not use: Ctrl+Z and Ctrl+Y on a living work, the same as everywhere (until 23 Dec they went nowhere), and a bare N and T, the panel and the shelf of the window under the hand (Fable's hand, 24 Dec: over a game both were silent). Its other keys are its own
+  if (d.type === 'klawisz' && !e.okno && !d.alt && (d.ctrl || d.meta ? e.zywa && /^[zy]$/i.test(d.key) : !d.shift && /^[nt]$/i.test(d.key))) { oknoKlawisz(e, d); return; }
   if (d.type === 'skrot' && document.activeElement !== e.frame && !rekaWOknie(e)) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
   if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
     if (e.gosc && d.co === 'calosc') toggleMax(e.id);
@@ -16587,6 +16588,7 @@ function liveVisibility() {
     const vis = !!(rt && !rt.el.hidden && !rt.el.classList.contains('off') && !rt.el.classList.contains('behind') && !document.hidden);
     if (vis !== e.vis) { e.vis = vis; liveTalk(e, { type: 'visible', visible: vis }); if (vis && e.changedLater) changedToGuest(e); }
   }
+  if (typeof postojPowiedz === 'function') postojPowiedz(); // a game nobody sees stands (52n-postoj.js)
   if (typeof modulyWidoczne === 'function') modulyWidoczne(); // the living parts of a game that nobody looked at (52m-moduly.js)
 }
 document.addEventListener('visibilitychange', liveVisibility);
@@ -19266,11 +19268,25 @@ async function zywaWiadomosc(e, d) {
 }
 /* a panel looks at many works: how it looks at each (what is folded, what the dice leave alone) belongs to that work and outlives the panel itself */
 const zywaWidokKlucz = (e, p) => (e.zywaPatrzy ? 'patrzy:' + p.klucz : e.id) + ':' + ((e.gosc || {}).id || '-');
-const zywaPatrzOpis = e => { const p = zywaNaCo(e); return { ...zywaOpis(p), widok: p ? zywaWidok(zywaWidokKlucz(e, p)) : null }; };
+const zywaPatrzOpis = e => { const p = zywaNaCo(e); return { ...zywaOpis(p), widok: p ? zywaWidok(zywaWidokKlucz(e, p)) : null, reka: zywaGosp(e) ? null : zywaBezSuwakow(p) }; };
+/* Jozz, 25 Dec, beside a Coopege without a work: „pod ręką (…) wykrywa coopege i są suwaki, ale gra nie reaguje na zmiany”. They were the sliders of another Coopege. A panel that
+   goes after the hand says so when the game under the hand has none; the work it shows stays, for he may have gone to that game only for a moment */
+let graBezPracy = null;
+function zywaBezSuwakow(p) { const e = graBezPracy && LIVE.get(graBezPracy); return e && L.wins[graBezPracy] && !e.zywa ? { nazwa: liveName(e).slice(0, 60), otwarta: !!p && [...LIVE.values()].some(x => x.zywa === p.klucz) } : null; }
+function zywaRekaWGrze(id, e) { // the last game he touched, when it holds no work; a list or a talk he touches on the way changes nothing
+  const bez = e && e.zywa ? null : e && !e.zywaPatrzy && postojGra(e) ? id : graBezPracy; if (bez === graBezPracy) return; graBezPracy = bez;
+  for (const x of LIVE.values()) if (x.zywaPatrzy && !zywaGosp(x)) zywaPokaz(x); // one that stays with its work says it too: carried off a window it lies beside whatever he plays next
+}
+/* the project in the bar goes after the game he plays: its card, „Zagraj” and N then speak of this one (Opus czatu, 24 Dec). Where another game window follows the project of the bar it stays,
+   because that window would start another game under him */
+function zywaProjektGry(id, e) {
+  const w = L.wins[id]; if (!w || !e) return; const n = w.type === 'gra' ? w.pin : e.gosc && !e.okno ? Object.keys(R).find(k => R[k].gra && R[k].gra.id === e.gosc.id) : null;
+  if (n && R[n] && store.sel !== n && !allIds().some(x => x !== id && L.wins[x].type === 'gra' && !L.wins[x].pin)) select(n);
+}
 function zywaPokaz(e) { liveTalk(e, { type: 'praca-inna', ...zywaPatrzOpis(e) }); zywaGuzik(e.id); }
 /* which work is under the hand: the last window he touched that holds one; a panel looking at it is no work itself */
 function zywaFokus(id, sama) { // sama: nobody touched it, the page chose it for want of a better one
-  const e = LIVE.get(id);
+  const e = LIVE.get(id); if (!sama) { zywaRekaWGrze(id, e); zywaProjektGry(id, e); }
   if (!e || !e.zywa || !ZYWE.has(e.zywa) || e.zywa === zywaReka) return;
   zywaReka = e.zywa; if (!sama) { zywaOstatnia = zywaReka; zywaPamietajReke(); }
   for (const x of LIVE.values()) if (x.zywaPatrzy && !zywaPrzypieta(x) && !zywaGosp(x)) zywaPokaz(x);
@@ -20648,19 +20664,23 @@ function postojGra(e) {
   if (e.gosc) { const g = guestNow(e.gosc.id); return !!e.gosc.gra || (!!g && polkaNarzedzia(g) === 'swiat'); }
   return !e.okno;
 }
+/* A game he cannot see stands too: in another tab, minimized, behind a window on the whole screen, and on a phone every one but the current (Opus czatu and Neon, 25 Dec: frames of
+   tabs he had left went on drawing). It is not unloaded, so what it holds is there when he comes back. A whole page that went out of sight changes nothing here: the browser itself
+   stops its pictures, and music may play on */
 function postojPowiedz() {
+  if (document.hidden) return;
   for (const e of LIVE.values()) {
-    const ma = !!POSTOJ.pole && e.vis !== false && !jazdaTu(e.id); /* vis: null until the layout is drawn again after the page came */ if (ma === !!e.postoj) continue;
+    const ma = (!!POSTOJ.pole || e.vis === false) && !jazdaTu(e.id); /* vis: null until the layout is drawn again after the page came */ if (ma === !!e.postoj) continue;
     e.postoj = ma; liveTalk(e, { type: 'postoj', stoi: ma, gra: postojGra(e) });
   }
 }
-function postojNowa(e) { e.postoj = false; if (e.stoi) { e.stoi = false; postojZnak(e); } if (POSTOJ.pole) postojPowiedz(); } // another page stands in the window: it knows nothing yet
+function postojNowa(e) { e.postoj = false; if (e.stoi) { e.stoi = false; postojZnak(e); } if (POSTOJ.pole || e.vis === false) postojPowiedz(); } // another page stands in the window: it knows nothing yet
 function postojSlyszy(e, d) { e.stoi = d.stoi === true; postojZnak(e); } // only what the game itself says: no sign over one that goes on
 /* </postoj> */
 ICONS.czeka = 'M5.5 3.5v9 M10.5 3.5v9';
 function postojZnak(e) {
   const rt = RT.get(e.id), r = rt && (rt.body.querySelector('.jk-ramka') || rt.body.querySelector('.jk-live')); if (!r) return; const z = r.querySelector('.jz-czeka');
-  if (!e.stoi || phone) z?.remove(); else if (!z) r.append(h('div', { class: 'jz-czeka', role: 'status' }, icon('czeka', 13), h('b', { text: t('Czeka, aż skończysz pisać') })));
+  if (!e.stoi || !POSTOJ.pole || phone) z?.remove(); else if (!z) r.append(h('div', { class: 'jz-czeka', role: 'status' }, icon('czeka', 13), h('b', { text: t('Czeka, aż skończysz pisać') })));
 }
 {
   let reka = { el: null, t: 0 }; const pole = el => el instanceof Element && el.matches(POSTOJ_POLA);

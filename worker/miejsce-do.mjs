@@ -13,7 +13,7 @@ import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { obejdz, PROBA } from './obserwator.mjs';
 import { przebiegWersji, poraNaWersje, wersjePoPushu } from './wersje.mjs';
 import { WLASCICIEL as WLASCICIEL_GITHUBA } from './fakty.mjs';
-import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
+import { liczacySql, Budzet, naglowekKosztu, drogaZadania } from './budzet.mjs';
 import { stanGniazda, ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, rozglosWszystkim, zadzwon, zrobMiejsce } from './zywe.mjs';
 import { rzutOka, KLUCZ_PCHNIEC } from './rzut.mjs';
 import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi, ADRES_SESJI_WEWN, sesjaZZetonow } from './drzwi-http.mjs';
@@ -68,9 +68,11 @@ export class Miejsce {
     // Ta sama klasa pod nazwą „praca:<id>” to pokój jednej pracy (pokoj.mjs), nie dom: nie zasiewa, nie ma obserwatora ani drzwi.
     const praca = idPokoju(ctx.id && ctx.id.name);
     if (praca) {
-      this.pokoj = new PokojPracy({ id: praca, sql: ctx.storage.sql, ...(typeof ctx.storage.transactionSync === 'function' ? { naraz: (f) => ctx.storage.transactionSync(f) } : {}), gniazda: () => (typeof ctx.getWebSockets === 'function' ? ctx.getWebSockets() : []), przyjmijGniazdo: typeof ctx.acceptWebSocket === 'function' ? (ws) => ctx.acceptWebSocket(ws) : null, ping: typeof ctx.getWebSocketAutoResponseTimestamp === 'function' ? (ws) => ctx.getWebSocketAutoResponseTimestamp(ws) : null,
+      // Pokój ma własną bazę z tej samej puli konta, a licznik domu jej nie widzi: ile przeczytał i zapisał, mówi przy każdym pytaniu do domu (budzet.mjs, dolicz)
+      const sql = liczacySql(ctx.storage.sql); let bylo = { czytane: 0, zapisane: 0 }; const zuzyl = () => { const l = sql.licznik, o = [l.czytane - bylo.czytane, l.zapisane - bylo.zapisane]; bylo = { ...l }; return o.join(','); };
+      this.pokoj = new PokojPracy({ id: praca, sql, ...(typeof ctx.storage.transactionSync === 'function' ? { naraz: (f) => ctx.storage.transactionSync(f) } : {}), gniazda: () => (typeof ctx.getWebSockets === 'function' ? ctx.getWebSockets() : []), przyjmijGniazdo: typeof ctx.acceptWebSocket === 'function' ? (ws) => ctx.acceptWebSocket(ws) : null, ping: typeof ctx.getWebSocketAutoResponseTimestamp === 'function' ? (ws) => ctx.getWebSocketAutoResponseTimestamp(ws) : null,
         wlasciciel: env.WLASCICIEL || WLASCICIEL_DOMU, budzik: async (t) => ctx.storage.setAlarm(t), wTle: (p) => { if (typeof ctx.waitUntil === 'function') ctx.waitUntil(p); },
-        dom: (sciezka, { kto, cialo = null, bajty = null, typ = null, wewn = false }) => env.MIEJSCE.get(env.MIEJSCE.idFromName(nazwaDomu(env))).fetch(new Request('https://miejsce' + sciezka, { method: bajty !== null || cialo !== null ? 'POST' : 'GET', headers: { 'x-kto': kto, ...(wewn ? { 'x-wewnetrzne': 'tak' } : {}), ...(bajty !== null ? { 'content-type': typ || 'application/octet-stream' } : cialo !== null ? { 'content-type': 'application/json' } : {}) }, body: bajty !== null ? bajty : cialo !== null ? JSON.stringify(cialo) : undefined })) });
+        dom: (sciezka, { kto, cialo = null, bajty = null, typ = null, wewn = false }) => env.MIEJSCE.get(env.MIEJSCE.idFromName(nazwaDomu(env))).fetch(new Request('https://miejsce' + sciezka, { method: bajty !== null || cialo !== null ? 'POST' : 'GET', headers: { 'x-kto': kto, 'x-pokoj-koszt': zuzyl(), ...(wewn ? { 'x-wewnetrzne': 'tak' } : {}), ...(bajty !== null ? { 'content-type': typ || 'application/octet-stream' } : cialo !== null ? { 'content-type': 'application/json' } : {}) }, body: bajty !== null ? bajty : cialo !== null ? JSON.stringify(cialo) : undefined })) });
       try { if (typeof WebSocketRequestResponsePair === 'function' && typeof ctx.setWebSocketAutoResponse === 'function') ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch { /* bez tej wygody kanał działa dalej */ }
       return;
     }
@@ -96,6 +98,7 @@ export class Miejsce {
     this.daneJaskini = new DaneJaskini();
     // Dobowy limit zapisów tego Miejsca (BUDZET_ZAPISOW_NA_DOBE); bez ustawienia Miejsce tylko liczy.
     this.budzet = new Budzet(this.rdzen, this.sql.licznik, { limit: env.BUDZET_ZAPISOW_NA_DOBE });
+    this.budzet.dolicz('rozruch obiektu', this.sql.licznik); // co kosztuje samo obudzenie domu, zanim ktokolwiek o coś zapyta
     this.zasiane = null;
     this.alarmSprawdzony = false;
     this.host = null;
@@ -340,7 +343,7 @@ export class Miejsce {
     // Dom za chwilę wraca do wcześniejszej chwili (maszyna czasu): to, co obserwator by teraz zapisał, i tak by zniknęło.
     if (this._odtwarzanie) return;
     await this._punktWersji();
-    let rzadko = false, liczy = false, zaMs = null; const dosc = this.budzet.automatMaDosc();
+    let rzadko = false, liczy = false, zaMs = null, coRobil = 'rzut oka'; const dosc = this.budzet.automatMaDosc();
     const znacznik = this.budzet.otworz();
     const przed = this.srod.ostatniNr();
     const zywy = this._zywyDom();
@@ -348,20 +351,20 @@ export class Miejsce {
       await this._zasiew();
       // Po sprawdzeniu wydań obserwator idzie dopiero następnym obudzeniem, za minutę: podżądania jednego wywołania są policzone
       // (NAJWIECEJ_PODZADAN w obserwator.mjs), a pliki narzędzi też nimi są.
-      if (await this._wydania()) zaMs = MINUTA_MS;
+      if (await this._wydania()) { zaMs = MINUTA_MS; coRobil = 'wydania narzędzi'; }
       // Obserwator ma w dobowym limicie zapisów swój udział (budzet.mjs, UDZIAL_AUTOMATU): po nim czeka do jutra,
       // a reszta limitu zostaje dla ręki właściciela i dla uczestników. Fakty poczekają; ręka nie ma dostawać odmowy
       // dlatego, że automat zapisał swoje.
       // Wersje do zagrania mają własne obudzenie, tak samo jak wydania narzędzi wyżej: obserwator wraca za minutę. Chwila stoi
       // przed przebiegiem, żeby jego błąd nie zostawił domu bez następnego obudzenia o czasie. Idą także po udziale automatu.
       else if (!this.budzet.przekroczony() && this._wersjeNaCzasie(dosc)) {
-        zaMs = (dosc ? WERSJE_BEZ_RZUTU_MIN : 1) * MINUTA_MS;
+        zaMs = (dosc ? WERSJE_BEZ_RZUTU_MIN : 1) * MINUTA_MS; coRobil = 'wersje gier';
         const w = await this._wersje();
         if (!w.ok) console.error('wersje: ' + JSON.stringify(w.luki).slice(0, 300));
       } else if (!dosc) {
-        if (zywy) zaMs = await this._rytmZywy();
+        if (zywy) { const bylo = this.rdzen.meta(OSTATNIE_PELNE); zaMs = await this._rytmZywy(); if (this.rdzen.meta(OSTATNIE_PELNE) !== bylo) coRobil = 'pełne obejście'; }
         else {
-          const w = await this._obejdz();
+          coRobil = 'pełne obejście'; const w = await this._obejdz();
           rzadko = !!(w && w.zrodlo === 'plik' && w.kolo_spokojne === true);
           // tylko gdy to koło coś policzyło: odmowa albo limit GitHuba nie może budzić domu co 2 minuty przez całą dobę (każde
           // obudzenie czyta tysiące wierszy wspólnego dobowego limitu konta, AGENTS.md pkt 13)
@@ -389,7 +392,7 @@ export class Miejsce {
           spi = teraz - ost > SEN_OBSERWATORA_MS && this._gniazda().length === 0;
         } catch { /* budzik zostaje na chodzie */ }
       }
-      this.budzet.zamknij(znacznik);
+      this.budzet.zamknij(znacznik, 'budzik: ' + coRobil);
       if (spi) {
         this.alarmSprawdzony = false;
       } else {
@@ -416,9 +419,10 @@ export class Miejsce {
   async fetch(request) {
     if (this.pokoj) return this._wPokoju(request);
     if (this._gotowe) await this._gotowe;
-    const znacznik = this.budzet.otworz();
+    const znacznik = this.budzet.otworz(), pokoj = /^(\d+),(\d+)$/.exec(request.headers.get('x-pokoj-koszt') || ''); // tylko od pokoju: Worker buduje nagłówki do domu od zera
+    if (pokoj) this.budzet.dolicz('pokoje prac, ich osobne bazy', { czytane: +pokoj[1], zapisane: +pokoj[2] });
     const odp = await this._obsluz(request);
-    const koszt = this.budzet.zamknij(znacznik);
+    const koszt = this.budzet.zamknij(znacznik, drogaZadania(request.method, new URL(request.url)));
     if (odp.status !== 101) {
       try { odp.headers.set('x-koszt', naglowekKosztu(koszt)); } catch { /* odpowiedź, której nagłówków nie da się zmienić, zostaje bez miary */ }
     }

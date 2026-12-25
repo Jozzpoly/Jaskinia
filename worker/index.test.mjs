@@ -98,3 +98,16 @@ test('/dom bez ukośnika przekierowuje, a gdy Pages nie odpowiada, Worker mówi 
   const siec = await dom(new URL('https://x.dev/dom/'), {}, async () => { throw new Error('brak sieci'); });
   assert.equal(siec.status, 502);
 });
+
+// 25 XII 2026, 0:20–1:00: dobowa pula darmowego planu się skończyła i Jozz widział „error code: 1101”
+test('dom bez swojej bazy mówi, która pula się skończyła i do kiedy odpoczywa; przy innym błędzie nie wynosi jego treści', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 24, 23, 20) });
+  const milczy = (blad) => ({ MIEJSCE: { idFromName: () => 'x', get: () => ({ fetch: async () => { throw new Error(blad); } }) } }), pula = milczy('Exceeded allowed duration in Durable Objects free tier.');
+  const r = await worker.fetch(new Request('https://dom.test/api/srodowisko/spis'), pula), d = await r.json(); assert.deepEqual([r.status, r.headers.get('x-dom-milczy'), d.ok, d.pula], [503, 'duration', false, 'duration']); assert.match(d.blad, /odpoczywa do (0?1|0?2):00: .*czuwa/);
+  assert.ok(Number(r.headers.get('retry-after')) <= 86400 && Date.parse(d.wraca) % 86400000 === 0, 'wraca o północy UTC');
+  const s = await worker.fetch(new Request('https://dom.test/rzecz/cos-1jwahfvwh9hanxymxwjs3412vg', { headers: { accept: 'text/html' } }), pula), h = await s.text(); assert.deepEqual([s.status, s.headers.get('content-type')], [503, 'text/html; charset=utf-8']); assert.match(h, /Jaskinia odpoczywa do/); assert.match(h, /href="\/jaskinia\/"/);
+  const w = await (await worker.fetch(new Request('https://dom.test/api/srodowisko/spis'), milczy('Exceeded allowed rows read or written in Durable Objects free tier.'))).json(); assert.match(w.blad, /pula wierszy bazy, czytanych albo zapisywanych/, 'tak brzmiało to 25 XII'); assert.equal(w.pula, 'rows read or written');
+  const z = await worker.fetch(new Request('https://dom.test/api/srodowisko/spis'), milczy('klucz-tajny-123')), tx = await z.text(); assert.equal(z.status, 500); assert.ok(!tx.includes('klucz-tajny-123')); assert.match(tx, /potknął/);
+  // pula odnowiła się o północy UTC, a baza odmawiała jeszcze przez cztery minuty: nie wysyłaj nikogo na jutro
+  t.mock.timers.setTime(Date.UTC(2026, 11, 25, 0, 3)); const zr = await worker.fetch(new Request('https://dom.test/api/srodowisko/spis'), pula), dz = await zr.json(); assert.ok(Number(zr.headers.get('retry-after')) <= 300); assert.match(dz.blad, /zaraz wróci/); assert.match(await (await worker.fetch(new Request('https://dom.test/rzecz/cos-1jwahfvwh9hanxymxwjs3412vg', { headers: { accept: 'text/html' } }), pula)).text(), /zaraz wróci/);
+});
