@@ -22,14 +22,20 @@ function przLaduj() {
     .then(([model, stan, dom, reka, wskaznik, uklad, drabina, kolor, dogan, pokretla, odczucie, slowo, uklady, zakladka]) => {
       const M = model.utworzModel({ uklad, reka, drabina, kolor });
       const pok = new Map((pokretla && pokretla.POKRETLA || []).map(p => [p.nazwa, p.domyslna]));
-      // Strojenie (oko 1b): wartości zmienione w oknie „Strojenie” żyją w tej przeglądarce (localStorage), nie w domu
+      // Strojenie (oko 1b): wartości zmienione w oknie „Strojenie” leżą pod własnym kluczem i idą za właścicielem z resztą ustawień (46b-ustawienia.js)
       try { const z = JSON.parse(lsGet(PRZ_STROJENIE) || '{}'); for (const [n, v] of Object.entries(z)) if (pok.has(n)) pok.set(n, v); } catch { /* zły zapis: domyślne */ }
       // pokrętła: wartości domyślne z public/pokretla.mjs; zmiana z konsoli działa bez przeładowania:
       // window.__PRZ_POKRETLA.ustaw('odczucie.miesistosc', 1.6)
-      window.__PRZ_POKRETLA = { wartosci: pok, ustaw(n, v) { pok.set(n, v); for (const p of PRZ.values()) p.inst?.przeladuj(); for (const f of PRZ_STROJ_SLUCH) f(); } };
+      window.__PRZ_POKRETLA = { wartosci: pok, dekl: (pokretla && pokretla.POKRETLA) || [], ustaw(n, v) { pok.set(n, v); for (const p of PRZ.values()) p.inst?.przeladuj(); for (const f of PRZ_STROJ_SLUCH) f(); } };
       return { M, stan, dom, reka, wskaznik, drabina, kolor, dogan, pok, odczucie, pokretla, slowo, uklady, zakladka };
     });
   return przModuly;
+}
+/* the tuning came from another device or tab: every knob takes its value from there, the rest goes back to its own */
+function przStrojenieWez() {
+  const P = window.__PRZ_POKRETLA; if (!P) return; let z = {}; try { z = JSON.parse(lsGet(PRZ_STROJENIE) || '{}'); } catch { z = {}; }
+  for (const d of P.dekl) if (/^(odczucie\.|wyglad\.przestrzen\.)/.test(d.nazwa)) P.wartosci.set(d.nazwa, z && d.nazwa in z ? z[d.nazwa] : d.domyslna);
+  P.ustaw('odczucie.miesistosc', P.wartosci.get('odczucie.miesistosc'));
 }
 /* the save of the view "Start": the owner writes to the house (stan.mjs), a guest keeps his moves in this browser (24 Dec: until then a reload took them), a page
    without a house (a file) too. One save per page, shared by all Przestrzeń windows. */
@@ -57,7 +63,7 @@ function przZapisStart(mod) {
     const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start' && !(x.cechy.uklad && (x.cechy.uklad.z || x.cechy.uklad.szkic))) : null;
     if (!w) return zrob('bez-domu', false, true);
     const wynik = await zrob(w.id, !!ja, false);
-    const z = wynik.z;
+    const z = wynik.z; rodzZeStartu(z); z.naZmiane(() => queueMicrotask(() => rodzZeStartu(z))); // his families hold in every window (54e-rodziny.js)
     // back to the tab: catch up with what other devices did (one pulse, then the difference only when the house moved)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { if (wynik.wlasciciel) z.schowaj(); return; }
@@ -70,12 +76,13 @@ function przZapisStart(mod) {
   return przZapis;
 }
 const przKolor = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-function przDane() {
+/* `swoje`: the families as the data brought them, for Start, which keeps his over them in its own rule (54e-rodziny.js); a desk of a tab takes the ones that hold everywhere */
+function przDane(swoje = false) {
   const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
-  const rzeczy = REPOS.map(r => ({ id: ids[r.name] || r.name, nazwa: r.short || r.name, rodzina: r.family || '', repo: r, obraz: B.obrazGry(r),
+  const rzeczy = REPOS.map(r => ({ id: ids[r.name] || r.name, nazwa: r.short || r.name, rodzina: (swoje && r.family0 !== undefined ? r.family0 : r.family) || '', repo: r, obraz: B.obrazGry(r),
     miary: { a28: wallMeasure(r, 'a28'), a90: wallMeasure(r, 'a90'), c: r.commits || 0, br: Array.isArray(r.branches) ? r.branches.length : 0 },
     zycie: r.last_ts ? new Date(r.last_ts * 1000).toISOString() : null }));
-  const rodziny = (D.families || []).map(f => ({ id: f.id, nazwa: f.name || f.id }));
+  const rodziny = ((swoje && rodzDane) || D.families || []).map(f => ({ id: f.id, nazwa: f.name || f.id }));
   // projects of no family stand in the data under a key of their own; on Start they lie loose, without a frame
   return { rzeczy, rodziny, bezRodziny: (rodziny.find(f => f.nazwa === 'Bez rodziny') || { id: '' }).id };
 }
@@ -199,7 +206,7 @@ function renderPrzestrzen(box, c) {
       t: (s, ...a) => t(s, ...a), wlasciciel: zp.wlasciciel, widokId: zp.bezDomu ? null : zp.widok, bezDomu: zp.bezDomu, mozeStart: true,
       st: () => c.win.st, zapiszOko: patch => { Object.assign(c.win.st, patch); c.save(); },
       krok: (label, n) => { if (c.commit(label, () => { c.win.st.krok = n; })) H().undo[H().undo.length - 1].start = id; }, // after a reload the house takes this one back (50-shell.js)
-      widok: () => c.view(), ustawWidok: v => c.setView(v), dane: przDane,
+      widok: () => c.view(), ustawWidok: v => c.setView(v), dane: () => przDane(!(pdl && pdl.zapis)),
       zaznacz: n => c.select(n), karta: n => { c.select(n); c.openType('karta', { free: true, lens: true }); },
       otworz: typ => c.openType(typ, { free: true }),
       zagrajA: r => B.playA(r, { class: 'prz-zagraj', title: t('Zagraj: {0}', r.short) }, B.playIcon(), h('span', { text: t('Zagraj') })),
@@ -263,7 +270,7 @@ function renderPrzestrzen(box, c) {
 /* Strojenie (oko 1b, umowa § 7): mięsistość i wygląd Przestrzeni jako okno powłoki, które stawia się obok Przestrzeni.
    Presety Spokój / Rzemiosło / Soczyście z odczucie.mjs (PRESETY_ODCZUCIA; fala tylko w Soczyście), wyłączniki efektów,
    liczby z deklaracji (public/pokretla.mjs: odczucie.* i wyglad.przestrzen.*), „Kopiuj dla agentów”. Zmiana działa od razu
-   (__PRZ_POKRETLA.ustaw); wartości zapisuje ta przeglądarka, a okno mówi to wprost. Dawca układu: public/srodowisko.js. */
+   (__PRZ_POKRETLA.ustaw); wartości idą za właścicielem, a okno mówi to wprost. Dawca układu: public/srodowisko.js. */
 function renderStrojenie(box, c) {
   const wrap = h('div', { class: 'jk-pad prz-str' }, h('p', { class: 'prz-czeka', text: t('Strojenie się wczytuje…') }));
   box.append(wrap);
@@ -292,7 +299,7 @@ function renderStrojenie(box, c) {
     const grupy = new Map();
     for (const d of dekl) { if (d === glowny || d === info) continue; const g = (d.grupa || '').replace(/^Odczucie \/ /, ''); if (!grupy.has(g)) grupy.set(g, []); grupy.get(g).push(d); }
     wrap.replaceChildren(
-      h('p', { class: 'prz-str-lead', text: t('Zmiana działa od razu w każdej otwartej Przestrzeni. Wartości żyją w tej przeglądarce (nie w domu): dom ma ustawienia jako dane, ale ta warstwa ich nie rusza.') }),
+      h('p', { class: 'prz-str-lead', text: t('Zmiana działa od razu w każdej otwartej Przestrzeni.') + ' ' + ustZdanie(false) }),
       presety,
       glowny ? h('div', { class: 'prz-str-glowny' }, suwak(glowny)) : null,
       info ? h('div', { class: 'prz-str-glowny' }, (() => { const e = przel(info); e.querySelector('.prz-str-n').textContent = t('Informacje przy przesuwaniu (położenie, przesunięcie, wymiary)'); return e; })()) : null,

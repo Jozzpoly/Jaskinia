@@ -159,7 +159,8 @@ async function pulpitOtworz(r) {
   pulpitZrobione(sp.L, c.zrobione);
   wizytowkaWejscie(sp); persist(); renderTabs(); apply(); updateUndoUI();
   logEv(t('pulpit z domu: {0}', sp.name));
-  jtoast([t('„{0}” stoi w nowej zakładce. Ctrl+Z ją zabiera.', sp.name), nie.length ? t('Tego nie znam: {0}.', nie.join(', ')) : ''].filter(Boolean).join(' '), { label: t('Cofnij'), act: () => { if (store.spaces.includes(sp)) pulpitNieTeraz(sp); } }, nie.length ? 20000 : 7000);
+  // the card of the workstation says whose it is and has „Nie teraz”: one voice is enough, unless something of it is not known here (25 Dec: the word lay over the card's own buttons)
+  if (nie.length || phone) jtoast([t('„{0}” stoi w nowej zakładce. Ctrl+Z ją zabiera.', sp.name), nie.length ? t('Tego nie znam: {0}.', nie.join(', ')) : ''].filter(Boolean).join(' '), { label: t('Cofnij'), act: () => { if (store.spaces.includes(sp)) pulpitNieTeraz(sp); } }, nie.length ? 20000 : 7000);
   return L.focus || allIds()[0] || true;
 }
 /* what the card of a desk says, kept with the tab: it stands also before the house answers */

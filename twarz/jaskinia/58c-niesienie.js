@@ -246,6 +246,29 @@ addEventListener('contextmenu', e => {
   if (!e.target.closest('section.win') || e.target.closest('.rz-av, .rz-kto, .rz-cz-t, a.jk-a, .pk-r, .mt-tile, [data-dom-plik], [data-reka-repo], .cn-kb, .cn-w, .vr-a')) e.preventDefault(); // the browser's own menu would lie over ours
 }, true);
 
+/* ---------- Ctrl+C and Ctrl+V, for anything the hand can take ----------
+   On a desk they have worked like in a system since 24 December (przestrzen/dom.mjs, SCHOWEK): what he copies on one goes down on another. A project on the map, a card on the
+   Wall, a word in the talks, a game on the list could be carried and had a menu, and Ctrl+C over them did nothing (the review of the week, 25 Dec). Now the thing under the
+   pointer goes to the clipboard in both tongues: as a shortcut for a desk and as its address for any text, in Jaskinia or outside. What he has selected as text comes first,
+   and so do a field, a desk with something selected on it and a tool in its frame: they answer before this does. */
+let rekaPod = null; addEventListener('pointerover', e => { rekaPod = e.target; }, { capture: true, passive: true });
+const rekaWPolu = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+document.addEventListener('copy', e => {
+  if (e.defaultPrevented || !e.clipboardData || String(getSelection() || '') || rekaWPolu() || !rekaPod || !rekaPod.isConnected || rekaPod.closest?.('.prz-scena')) return;
+  let o = null; try { o = rekaOpisPod({ target: rekaPod }); } catch (err) { console.error(err); }
+  const wpis = o && rekaWpis(o); if (!wpis) return;
+  e.preventDefault(); e.clipboardData.setData('text/plain', rekaLink(o) || o.nazwa); e.clipboardData.setData('application/x-jaskinia', JSON.stringify({ v: 1, x: 40, y: 40, rzeczy: [{ wpis: wpis.n || wpis.r === 'gra' || wpis.r === 'notatka' ? wpis : { ...wpis, n: o.nazwa }, dx: 0, dy: 0, w: 150, h: 118 }] }));
+  jtoast(t('Skopiowane: {0}. Ctrl+V kładzie skrót na pulpicie, a w tekście daje link.', o.nazwa));
+});
+/* over a window, or nowhere in particular: the thing goes to the first free place of the desk of this tab. Over the desk itself the desk has already taken it */
+addEventListener('paste', e => {
+  if (e.defaultPrevented || !e.clipboardData || rekaWPolu() || !pulpitTu()) return;
+  let d = null; try { d = JSON.parse(e.clipboardData.getData('application/x-jaskinia') || 'null'); } catch { d = null; }
+  const l = d && d.v === 1 && Array.isArray(d.rzeczy) ? d.rzeczy.filter(x => x && x.wpis && x.wpis.r).slice(0, 24) : []; if (!l.length) return;
+  e.preventDefault(); let ile = 0; for (const x of l) if (pulpitPoloz(x.wpis, null, { szer: x.w, wys: x.h })) ile++;
+  if (ile) jtoast(t('Wklejone: {0}. Ctrl+Z oddaje.', ile));
+});
+
 /* a source of one's own calls this from pointerdown. A mouse carries after 7 px, a finger after being held: moving sooner scrolls */
 function niesRzecz(e, opis, { dotyk = e.pointerType === 'touch', nieudane = null } = {}) {
   if (e.button !== 0 || reka58 || drag || !opis || !opis.nazwa) return;
@@ -336,6 +359,9 @@ const rekaOpisGry = (name, zOkna = null) => {
 const rekaOpisWpisu = (wpis, nazwa, extra = {}) => { const f = startOpisz(wpis); return { wpis, wpisWazny: true, nazwa: nazwa || f.nazwa || wpis.n || '', glif: f.glif, obraz: f.obraz, okno: rekaOknoWpisu(wpis), typ: wpis.r === 'gra' ? 'gra' : null, ...extra }; };
 /* `lista`: a row or a tile of a list keeps its click inside its own window */
 REKA_ZRODLA.push(
+  // a card and a sticky note of the Wall: the Wall carries them itself (30-wall.js)
+  { sel: '.wc[data-repo]', tylkoMenu: 1, opis: el => (R[el.dataset.repo] ? rekaOpisProjektu(el.dataset.repo, el.closest('section.win')?.dataset.id) : null) },
+  { sel: '.wn[data-k]', tylkoMenu: 1, opis: el => { const tekst = (el.querySelector('textarea')?.value ?? el.querySelector('.wn-t, .wn-txt')?.textContent ?? el.textContent ?? '').trim(); return tekst ? { nazwa: tekst.split('\n')[0].slice(0, 40), glif: 't_notatki', wpis: { r: 'notatka', tekst: tekst.slice(0, 1000) }, wpisWazny: true } : null; } },
   // a version of a game, before the tile it stands on
   { sel: 'a.vr-a[data-wersja]', opis: el => {
     const w = L.wins[el.closest('section.win')?.dataset.id], name = el.closest('[data-repo]')?.dataset.repo || el.closest('[data-reka-repo]')?.dataset.rekaRepo || w?.pin || store.sel, r = R[name], v = el.dataset.wersja;
@@ -386,6 +412,7 @@ REKA_ZRODLA.push(
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0 || reka58 || !e.target.closest) return;
   for (const z of REKA_ZRODLA) {
+    if (z.tylkoMenu) continue; // carried by a hand of its own (the Wall): only named here, for the menu and for Ctrl+C
     const el = e.target.closest(z.sel); if (!el) continue;
     const inner = e.target.closest('button, a, input, select, textarea, summary, label');
     if (inner && inner !== el && el.contains(inner) && !inner.matches('.spis-b') && !el.matches('.play-tile, .cn-kb, .cn-w')) return;

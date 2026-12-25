@@ -41,7 +41,7 @@ export const bajtow = (x) => { const s = typeof x === 'string' ? x : JSON.string
 const uloz = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]])) : o);
 export function tresc(stan, kopie) {
   const s = uloz(stan);
-  if (s && typeof s === 'object') { delete s.rev; delete s.par; delete s.cur; delete s.sel; for (const k of ['notes', 'views', 'czytane']) if (k in s) s[k] = uloz(s[k]); }
+  if (s && typeof s === 'object') { delete s.rev; delete s.par; delete s.cur; delete s.sel; for (const k of ['notes', 'views', 'czytane', 'ust']) if (k in s) s[k] = uloz(s[k]); }
   return JSON.stringify({ s, k: kopie ?? null });
 }
 export function losowyOp() {

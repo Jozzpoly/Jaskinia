@@ -11,7 +11,8 @@ const BAK_MAX = 10, BAK_EVERY = 8 * 3600e3, TRASH_MAX = 200;
 let store = null;
 const notices = []; // what went wrong (or was done) while loading; told once, plainly
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return e || false; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); if (UST_LS_KLUCZE.has(k)) ustZmiana(); return true; } catch (e) { return e || false; } }; // some of what he sets lies under its own key: it goes with him too (46b-ustawienia.js)
+const UST_LS_KLUCZE = new Set(['jaskinia:przestrzen:strojenie', 'jaskinia:start:otwieraj', 'jaskinia:rozmowa:cicho']);
 const storageOK = (() => { try { const k = 'jaskinia:próba'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch { return false; } })();
 const arr = x => Array.isArray(x) ? x : [];
 const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
@@ -55,7 +56,7 @@ const ksztaltUkladu = (L, zMiara = true) => JSON.stringify(mapLeaves(L.tree, l =
 const wzorUkladu = (budowa, zMiara) => { let i = 0; return ksztaltUkladu(zUkladu(budowa, () => 'x' + ++i), zMiara); };
 const defaultSel = () => (FRESH.find(r => r.pages && !r.tab && r.life !== 'zakończone') || FRESH.find(r => r.pages && r.life !== 'zakończone') || FRESH[0]).name; // a game that can run in the game window
 function freshStore() {
-  const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {} };
+  const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {}, ust: {} };
   const prev = store; store = st; // newWinId looks at the store being built
   for (const k of Object.keys(PRESETS)) if (k !== 'start' && k !== 'tworzenie') st.spaces.push({ id: k, name: PRESETS[k], preset: k, purpose: '', start: 1, L: presetLayout(k) });
   store = prev;
@@ -137,9 +138,17 @@ function czytaneRazem(a, b, teraz = Date.now()) {
   for (const x of [a, b]) for (const [k, v] of Object.entries(obj(x))) if (typeof v === 'string' && k.length < 60 && v.length === 24 && v > od && v > (m[k] || '')) m[k] = v;
   return Object.fromEntries(Object.entries(m).sort((x, y) => (x[1] === y[1] ? (x[0] < y[0] ? -1 : 1) : x[1] > y[1] ? -1 : 1)).slice(0, CZYTANE_ILE));
 }
+/* what he has set (46b-ustawienia.js): name -> { w: the value, t: when he chose it }. The later choice of each wins, so two devices never argue; at the same moment the other side's, so both end with one.
+   A page from before 25 Dec knows nothing of it and drops it: a side without it takes nothing away */
+const UST_ILE = 200, UST_ZNAKOW = 6000;
+function ustRazem(a, b) {
+  const m = {};
+  for (const x of [a, b]) for (const [k, v] of Object.entries(obj(x))) if (/^[a-z][a-zA-Z0-9.@]{1,39}$/.test(k) && v && typeof v === 'object' && Number.isFinite(v.t) && v.w !== undefined && JSON.stringify(v.w).length <= UST_ZNAKOW && (!m[k] || v.t >= m[k].t)) m[k] = { w: v.w, t: v.t };
+  return Object.fromEntries(Object.keys(m).sort().slice(0, UST_ILE).map(k => [k, m[k]]));
+}
 function repair(st) {
   st.v = 2;
-  st.notes = obj(st.notes); st.saved = arr(st.saved); st.trash = arr(st.trash); st.views = obj(st.views); st.czytane = czytaneRazem(st.czytane);
+  st.notes = obj(st.notes); st.saved = arr(st.saved); st.trash = arr(st.trash); st.views = obj(st.views); st.czytane = czytaneRazem(st.czytane); st.ust = ustRazem(st.ust);
   for (const [k, n] of Object.entries(st.notes)) if (!n || typeof n !== 'object' || typeof n.text !== 'string') delete st.notes[k];
   const seenSp = new Set(), seenWin = new Set(), good = [];
   const prev = store; store = st;
@@ -320,14 +329,14 @@ function ancestorFor(theirs) { return (theirs && theirs.par && known.get(theirs.
 let onForeign = null;   // set by the shell: takes in a state written by another tab (text) before this tab writes
 const asMap = (list, key = 'id') => Object.fromEntries(arr(list).filter(x => x && x[key] != null).map(x => [x[key], JSON.stringify(x)]));
 const jsonMap = o => Object.fromEntries(Object.entries(obj(o)).map(([k, v]) => [k, JSON.stringify(v)]));
-function partsOf(st) { return { spaces: asMap(arr(st.spaces).map(zDrutu)), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane) }; }
+function partsOf(st) { return { spaces: asMap(arr(st.spaces).map(zDrutu)), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane), ust: jsonMap(st.ust) }; }
 function synced(text, st) {
   lastText = text; base = partsOf(st);
   if (st && st.rev) { known.set(st.rev, base); while (known.size > 16) known.delete(known.keys().next().value); }
 }
 const sameMap = (a, b) => { const ka = Object.keys(a); return ka.length === Object.keys(b).length && ka.every(k => a[k] === b[k]); };
 /* the same layouts, notes, views, saved states and trash (cur and sel are each tab's own) */
-function sameParts(x, y, czytane = true) { const a = partsOf(x), b = partsOf(y); return a.order.join('\n') === b.order.join('\n') && ['spaces', 'notes', 'views', 'saved', 'trash', ...(czytane ? ['czytane'] : [])].every(k => sameMap(a[k], b[k])); }
+function sameParts(x, y, czytane = true) { const a = partsOf(x), b = partsOf(y); return a.order.join('\n') === b.order.join('\n') && ['spaces', 'notes', 'views', 'saved', 'trash', ...(czytane ? ['czytane', 'ust'] : [])].every(k => sameMap(a[k], b[k])); }
 /* each map: id -> JSON text. pick(ours, theirs) settles a real conflict and says which one lost */
 function merge3(b, o, t0, pick) {
   const out = {}, lost = [];
@@ -484,7 +493,7 @@ function mergeStores(b0, ours, theirs, zDomu = false) {
   for (const id of Object.keys(sp.out)) if (!ids.includes(id)) ids.push(id);
   const parse = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, JSON.parse(v)]));
   const byAt = m => Object.values(m).map(v => JSON.parse(v)).sort((a, b) => (b.at || 0) - (a.at || 0));
-  const st = { v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), rev: theirs.rev || null, par: theirs.par || null };
+  const st = { v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), ust: ustRazem(ours.ust, theirs.ust), rev: theirs.rev || null, par: theirs.par || null };
   for (const s0 of przegranePulpity) pulpitDoZapisanych(st.saved, s0);
   const lost = [...sp.lost.map(x => ({ ...x, kind: 'space', name: JSON.parse(x.v).name })), ...nt.lost.map(x => ({ ...x, kind: 'note', name: noteTitle(JSON.parse(x.v).text) }))];
   return { st, lost };

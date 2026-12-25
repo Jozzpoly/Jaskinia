@@ -1,0 +1,20 @@
+// Strona otwarta od wczoraj mówi, że dom ma już nowszą (twarz/jaskinia/57e-nowsza.js; 25 XII 2026, Opus czatu). Nic nie odświeża się samo, a po odświeżeniu stoi wszystko, co miał.
+// node proby/reka/nowsza.cjs <adres domu> [folder na obrazy]
+const { chromium } = require('playwright'), fs = require('fs'), [BAZA, OUT] = [process.argv[2], process.argv[3] || '/tmp/zrzuty-nowsza']; fs.mkdirSync(OUT, { recursive: true });
+let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 300) : '')); }, s = (n) => new Promise((f) => setTimeout(f, n * 1000));
+(async () => {
+  const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce' }), bledy = []; let znak = '"ten-plik"', pytania = 0, wejscia = 0; // dom na komputerze nie podaje znaku pliku, a ten na Cloudflare podaje: tu mówi go próba
+  await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch { /* */ } }); await c.route((u) => !u.href.startsWith(BAZA), (r) => r.abort());
+  await c.route('**/jaskinia/jaskinia.js', (r) => { if (r.request().method() !== 'HEAD') return r.continue(); pytania++; return r.fulfill({ status: 200, headers: { etag: znak } }); });
+  { const p = await c.newPage(); await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' }); await p.close(); }
+  const p = await c.newPage(); p.on('pageerror', (e) => bledy.push(e.message.slice(0, 160))); p.on('load', () => wejscia++); await p.goto(BAZA + '/jaskinia/#przeglad', { waitUntil: 'load' }); await p.waitForFunction(() => window.__JASK && window.__JASK.store, null, { timeout: 30000 }); await s(7);
+  const slowo = () => p.locator('.jk-nowsza'); ok('N1. świeża strona nic nie mówi', !(await slowo().count()) && pytania === 1, pytania);
+  await p.evaluate(() => window.__JASK.nowszaPytaj()); await s(.5); ok('N2. dopóki dom oddaje ten sam plik, też nie', !(await slowo().count()) && pytania === 2);
+  await p.evaluate(() => window.__JASK.openWinOfType('rozmowa', { free: true, w: 0.5, h: 0.7 })); await s(2.5); const w = p.locator('.win[data-type="rozmowa"]'); if (!(await w.locator('textarea:visible').count())) { await w.locator('.rz-l .rz-r').first().click(); await s(1); } await w.locator('textarea:visible').first().fill('zdanie w połowie'); await s(.8);
+  znak = '"inny-plik"'; await p.evaluate(() => window.__JASK.nowszaPytaj()); await s(.6); ok('N3. nowszy plik: ciche słowo w pasku', await slowo().isVisible(), await slowo().innerText()); await p.screenshot({ path: OUT + '/n3.png', clip: { x: 0, y: 0, width: 1600, height: 260 } });
+  await s(4); ok('N4. sama strona się nie odświeża', wejscia === 1 && (await w.locator('textarea:visible').first().inputValue()) === 'zdanie w połowie', wejscia);
+  await slowo().click(); await s(.4); const m = await p.locator('.jk-menu').innerText(); ok('N5. klik mówi, co się stanie, a o grze milczy, gdy żadna nie gra', /niewysłany tekst zostają/.test(m) && /Odśwież/.test(m) && !/gra w oknie/.test(m), m.replace(/\n/g, ' ')); await p.screenshot({ path: OUT + '/n5.png', clip: { x: 0, y: 0, width: 1600, height: 260 } });
+  await p.locator('.jk-menu .mi', { hasText: 'Odśwież' }).click(); await p.waitForFunction(() => window.__JASK && window.__JASK.store, null, { timeout: 30000 }); await s(6); if (!(await w.locator('textarea:visible').count())) { await w.locator('.rz-l .rz-r').first().click(); await s(1); }
+  ok('N6. po odświeżeniu okno stoi, a zdanie w połowie czeka', wejscia === 2 && (await w.locator('textarea:visible').first().inputValue()) === 'zdanie w połowie', [wejscia, await w.locator('textarea:visible').first().inputValue()]); ok('N7. i słowa już nie ma', !(await slowo().count()));
+  ok('bez błędów na stronie', !bledy.length, bledy.slice(0, 3)); await b.close(); console.log(tak + '/' + razem); process.exit(tak === razem ? 0 : 1);
+})().catch((e) => { console.error('PRZERWANA', String((e && e.stack) || e).slice(0, 900)); console.log(`${tak}/${razem} (przerwana)`); process.exit(1); });

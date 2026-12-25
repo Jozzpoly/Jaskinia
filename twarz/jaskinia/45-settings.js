@@ -34,13 +34,14 @@ const KEY_RUCH_WL = 'jaskinia:ruch:wlasciciel';
 function ruchWlasciciela() {
   if (lsGet(KEY_RUCH_WL) === '1') return;
   lsSet(KEY_RUCH_WL, '1');
-  if (prefs.motion === 'auto') setPref('motion', 'full');
+  if (prefs.motion === 'auto') ustSamo(() => setPref('motion', 'full')); // set by Jaskinia, not by him: it never stands over what he has chosen elsewhere
 }
 /* a preference changed: apply it, keep it, redraw what depends on it */
 function setPref(k, v) {
-  if (prefs[k] === v) return;
+  if (prefs[k] === v && !(k === 'theme' && prefs.motyw)) return;
   logEv(t('ustawienie: {0} = {1}', k, v));
-  prefs[k] = v;
+  prefs[k] = v; if (prefs.motyw && (k === 'scheme' || k === 'life')) prefs.motywy[prefs.motyw][k] = v; // the brightness and the life colours belong to the theme of his that is on (46c-motywy.js)
+  if (k === 'theme' && prefs.motyw) { Object.assign(prefs, obj(prefs.wspolne)); delete prefs.motyw; delete prefs.wspolne; }
   const p = sanitizePrefs(prefs);
   Object.assign(prefs, p, { recent: prefs.recent });
   savePrefs();
@@ -79,7 +80,7 @@ function renderSettings(box, c) {
       onclick: () => { st.sec = k; c.save(); draw(); pane.scrollTop = 0; box.closest('.wbody')?.scrollTo?.(0, 0); } }, icon(ic, 15), h('span', { text: t(label) }),
       k === 'kosz' ? countBadge(store.trash.filter(x => x.kind !== 'broken').length + orphanNotes().length) : null)));
     const sec = SET_SECTIONS[st.sec];
-    fill(pane, h('h2', { class: 'set-h', text: t(SETTINGS_SECS.find(x => x[0] === st.sec)[1]) }), sec(c, draw));
+    fill(pane, h('h2', { class: 'set-h', text: t(SETTINGS_SECS.find(x => x[0] === st.sec)[1]) }), ['wyglad', 'zachowanie', 'jezyk'].includes(st.sec) ? h('p', { class: 'set-note set-gdzie', text: ustZdanie() }) : null, sec(c, draw));
   };
   draw();
   box.append(h('div', { class: 'set' }, nav, pane));
@@ -113,8 +114,8 @@ const SET_SECTIONS = {
     const th = prefs.theme;
     return h('div', { class: 'set-body' },
       setCard(t('Motyw'),
-        h('div', { class: 'th-grid' }, Object.entries(THEMES).map(([k, T]) => h('button', { class: 'th-card' + (th === k ? ' on' : ''), type: 'button', 'aria-pressed': String(th === k),
-          onclick: () => { setPref('theme', k); draw(); } }, themePreview(k), h('b', { text: t(T.name) }), h('small', { text: t(T.desc) })))),
+        h('div', { class: 'th-grid' }, Object.entries(THEMES).map(([k, T]) => h('button', { class: 'th-card' + (th === k && !prefs.motyw ? ' on' : ''), type: 'button', 'aria-pressed': String(th === k && !prefs.motyw),
+          onclick: () => { setPref('theme', k); draw(); } }, themePreview(k), h('b', { text: t(T.name) }), h('small', { text: t(T.desc) }))), ...Object.keys(obj(prefs.motywy)).map(motywKarta)), motywPasekZ(),
         THEMES[th].schemes ? setRow(t('Jasność'), t('„Jak system” idzie za ustawieniem telefonu albo komputera.'),
           setSeg(t('Jasność'), prefs.scheme, [['auto', 'Jak system'], ['ciemna', 'Ciemna'], ['jasna', 'Jasna']], v => { setPref('scheme', v); draw(); }))
           : h('p', { class: 'set-note', text: t('Ten motyw ma jedną jasność: tak został pomyślany.') })),
