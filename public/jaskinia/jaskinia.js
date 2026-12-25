@@ -29636,7 +29636,12 @@ async function pulpitOkno1(o, nie) {
     return okno('rzecz', { st: { ...st, rzecz: r.id, nazwa: lstr(r.tytul, 80) } });
   }
   if (o.adres) { if (!/^(https:\/\/|\/)/.test(String(o.adres))) return pusty(String(o.adres).slice(0, 60)); return okno('przyrzad', { st: { ...st, url: new URL(o.adres, location.href).href, title: lstr(o.nazwa, 60) || undefined } }); }
-  let T0 = typ(o.okno); if (!T0) { await readGuests(true); oknaZDomu(); T0 = typ(o.okno); } if (!T0) return pusty(String(o.okno || '?').slice(0, 60));
+  let T0 = typ(o.okno); if (!T0) { await readGuests(true); oknaZDomu(); T0 = typ(o.okno); }
+  if (!T0) { // the shelf shows the tools of the house and the works beside the kinds of windows, all by their names, so all three may be written the same way (film of 25 Dec: „Tego nie znam: Edytor mapy”)
+    await praceCzytaj(); const m = String(o.okno || '').trim().toLowerCase(), g0 = m ? arr(guests.list).find(g => String(g.tytul || '').toLowerCase() === m) : null, p = m && !g0 ? praceLista().find(q => String(q.nazwa || '').toLowerCase() === m) : null, g = g0 || (p && guestNow(p.gosc));
+    if (!g) return pusty(String(o.okno || '?').slice(0, 60)); const T1 = typNarzedzia(g); rememberLive(g.url, g.tytul, null, g);
+    return okno(T1, { st: { ...st, ...(p || T1 === 'przyrzad' ? narzedzieSt(g, p || undefined) : {}), ...(p ? { zywaDom: p.id } : {}) }, ...(o.nazwa ? { title: lstr(o.nazwa, 60) } : {}) });
+  }
   const n = o.projekt ? repo(o.projekt) : null; if (o.projekt && !n) nie.push(t('projekt „{0}”', String(o.projekt).slice(0, 40)));
   if (T0 === 'gra' && o.wersja) st.wersja = B.versionsOf(R[n] || {}).find(v => v.commit.startsWith(String(o.wersja)))?.commit || (o.wersja === 'glowna' ? 'glowna' : undefined);
   return okno(T0, { pin: n || null, ...(o.nazwa ? { title: lstr(o.nazwa, 60) } : {}) });
@@ -29976,10 +29981,30 @@ function wizytowka() {
   wzNies(el.querySelector('.wiz-uchwyt'));
   wzMiejsce();
 }
+/* the first place of a card nobody has put anywhere: where it covers the least, the names of the windows last of all. Counted once and kept (film of 25 Dec: it lay over the bars of both
+   windows, with half of the desk empty below) */
+function wzWolne(W, H0, w, hh) {
+  const sr = stage.getBoundingClientRect(), l = [];
+  for (const id of allIds()) { const r = RT.get(id) && RT.get(id).rect; if (r) l.push([r.x, r.y, r.w, r.h, 1], [r.x, r.y, r.w, 36, 6]); }
+  for (const k of stage.querySelectorAll('#podloga .prz-k')) { const r = k.getBoundingClientRect(); if (r.width) l.push([r.left - sr.left, r.top - sr.top, r.width, r.height, 2]); }
+  let naj = null; const srodek = (W - w) / 2;
+  for (let y = 8; y <= Math.max(8, H0 - hh - 44); y += 16) for (let x = 12; x <= Math.max(12, W - w - 12); x += 16) {
+    let koszt = y * 0.6 + Math.abs(x - srodek) * 0.25; for (const [a, b, c, d, waga] of l) koszt += waga * Math.max(0, Math.min(x + w, a + c) - Math.max(x, a)) * Math.max(0, Math.min(y + hh, b + d) - Math.max(y, b));
+    if (!naj || koszt < naj.koszt) naj = { koszt, x, y };
+  }
+  return { x: +((naj.x + w / 2) / W).toFixed(4), y: +(naj.y / H0).toFixed(4) };
+}
 /* where he put it, in parts of the stage (the middle of its upper edge), never further out than a strip he can catch */
 function wzMiejsce() {
   const el = WZ.el; if (!el || !stage) return;
-  const W = stage.clientWidth, H0 = stage.clientHeight, s = (L && L.stanowisko) || {}, w = el.offsetWidth, hh = el.offsetHeight; if (!W || !w) return;
+  const W = stage.clientWidth, H0 = stage.clientHeight, w = el.offsetWidth, hh = el.offsetHeight, d = space && space.dom; if (!W || !w) return;
+  if (d && !d.gdzie && !phone && !Number.isFinite((L.stanowisko || {}).x) && d.karta === 'pelna') {
+    const czeka = L.podloga && !WZ.odkad; if (!WZ.odkad) WZ.odkad = Date.now(); // what lies on the desk is drawn a moment after its windows: the card comes once, to a place it will keep
+    if (L.podloga && !stage.querySelector('#podloga .prz-k') && Date.now() - WZ.odkad < 700) { el.style.visibility = 'hidden'; if (czeka) for (const za of [150, 400, 720]) setTimeout(() => { if (WZ.el === el) wzMiejsce(); }, za); return; }
+    d.gdzie = wzWolne(W, H0, w, hh); persist();
+  }
+  WZ.odkad = 0; el.style.visibility = '';
+  const s = { ...(d && d.gdzie), ...(L && L.stanowisko) };
   const x = Number.isFinite(s.x) ? s.x * W - w / 2 : (W - w) / 2, y = Number.isFinite(s.y) ? s.y * H0 : 8;
   el.style.left = Math.round(Math.max(4, Math.min(W - w - 4, x))) + 'px'; el.style.top = Math.round(Math.max(4, Math.min(H0 - Math.min(hh, 40) - 4, y))) + 'px';
 }

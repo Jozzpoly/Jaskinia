@@ -80,10 +80,30 @@ function wizytowka() {
   wzNies(el.querySelector('.wiz-uchwyt'));
   wzMiejsce();
 }
+/* the first place of a card nobody has put anywhere: where it covers the least, the names of the windows last of all. Counted once and kept (film of 25 Dec: it lay over the bars of both
+   windows, with half of the desk empty below) */
+function wzWolne(W, H0, w, hh) {
+  const sr = stage.getBoundingClientRect(), l = [];
+  for (const id of allIds()) { const r = RT.get(id) && RT.get(id).rect; if (r) l.push([r.x, r.y, r.w, r.h, 1], [r.x, r.y, r.w, 36, 6]); }
+  for (const k of stage.querySelectorAll('#podloga .prz-k')) { const r = k.getBoundingClientRect(); if (r.width) l.push([r.left - sr.left, r.top - sr.top, r.width, r.height, 2]); }
+  let naj = null; const srodek = (W - w) / 2;
+  for (let y = 8; y <= Math.max(8, H0 - hh - 44); y += 16) for (let x = 12; x <= Math.max(12, W - w - 12); x += 16) {
+    let koszt = y * 0.6 + Math.abs(x - srodek) * 0.25; for (const [a, b, c, d, waga] of l) koszt += waga * Math.max(0, Math.min(x + w, a + c) - Math.max(x, a)) * Math.max(0, Math.min(y + hh, b + d) - Math.max(y, b));
+    if (!naj || koszt < naj.koszt) naj = { koszt, x, y };
+  }
+  return { x: +((naj.x + w / 2) / W).toFixed(4), y: +(naj.y / H0).toFixed(4) };
+}
 /* where he put it, in parts of the stage (the middle of its upper edge), never further out than a strip he can catch */
 function wzMiejsce() {
   const el = WZ.el; if (!el || !stage) return;
-  const W = stage.clientWidth, H0 = stage.clientHeight, s = (L && L.stanowisko) || {}, w = el.offsetWidth, hh = el.offsetHeight; if (!W || !w) return;
+  const W = stage.clientWidth, H0 = stage.clientHeight, w = el.offsetWidth, hh = el.offsetHeight, d = space && space.dom; if (!W || !w) return;
+  if (d && !d.gdzie && !phone && !Number.isFinite((L.stanowisko || {}).x) && d.karta === 'pelna') {
+    const czeka = L.podloga && !WZ.odkad; if (!WZ.odkad) WZ.odkad = Date.now(); // what lies on the desk is drawn a moment after its windows: the card comes once, to a place it will keep
+    if (L.podloga && !stage.querySelector('#podloga .prz-k') && Date.now() - WZ.odkad < 700) { el.style.visibility = 'hidden'; if (czeka) for (const za of [150, 400, 720]) setTimeout(() => { if (WZ.el === el) wzMiejsce(); }, za); return; }
+    d.gdzie = wzWolne(W, H0, w, hh); persist();
+  }
+  WZ.odkad = 0; el.style.visibility = '';
+  const s = { ...(d && d.gdzie), ...(L && L.stanowisko) };
   const x = Number.isFinite(s.x) ? s.x * W - w / 2 : (W - w) / 2, y = Number.isFinite(s.y) ? s.y * H0 : 8;
   el.style.left = Math.round(Math.max(4, Math.min(W - w - 4, x))) + 'px'; el.style.top = Math.round(Math.max(4, Math.min(H0 - Math.min(hh, 40) - 4, y))) + 'px';
 }

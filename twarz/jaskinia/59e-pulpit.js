@@ -113,7 +113,12 @@ async function pulpitOkno1(o, nie) {
     return okno('rzecz', { st: { ...st, rzecz: r.id, nazwa: lstr(r.tytul, 80) } });
   }
   if (o.adres) { if (!/^(https:\/\/|\/)/.test(String(o.adres))) return pusty(String(o.adres).slice(0, 60)); return okno('przyrzad', { st: { ...st, url: new URL(o.adres, location.href).href, title: lstr(o.nazwa, 60) || undefined } }); }
-  let T0 = typ(o.okno); if (!T0) { await readGuests(true); oknaZDomu(); T0 = typ(o.okno); } if (!T0) return pusty(String(o.okno || '?').slice(0, 60));
+  let T0 = typ(o.okno); if (!T0) { await readGuests(true); oknaZDomu(); T0 = typ(o.okno); }
+  if (!T0) { // the shelf shows the tools of the house and the works beside the kinds of windows, all by their names, so all three may be written the same way (film of 25 Dec: „Tego nie znam: Edytor mapy”)
+    await praceCzytaj(); const m = String(o.okno || '').trim().toLowerCase(), g0 = m ? arr(guests.list).find(g => String(g.tytul || '').toLowerCase() === m) : null, p = m && !g0 ? praceLista().find(q => String(q.nazwa || '').toLowerCase() === m) : null, g = g0 || (p && guestNow(p.gosc));
+    if (!g) return pusty(String(o.okno || '?').slice(0, 60)); const T1 = typNarzedzia(g); rememberLive(g.url, g.tytul, null, g);
+    return okno(T1, { st: { ...st, ...(p || T1 === 'przyrzad' ? narzedzieSt(g, p || undefined) : {}), ...(p ? { zywaDom: p.id } : {}) }, ...(o.nazwa ? { title: lstr(o.nazwa, 60) } : {}) });
+  }
   const n = o.projekt ? repo(o.projekt) : null; if (o.projekt && !n) nie.push(t('projekt „{0}”', String(o.projekt).slice(0, 40)));
   if (T0 === 'gra' && o.wersja) st.wersja = B.versionsOf(R[n] || {}).find(v => v.commit.startsWith(String(o.wersja)))?.commit || (o.wersja === 'glowna' ? 'glowna' : undefined);
   return okno(T0, { pin: n || null, ...(o.nazwa ? { title: lstr(o.nazwa, 60) } : {}) });
