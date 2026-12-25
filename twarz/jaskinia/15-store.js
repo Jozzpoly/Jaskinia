@@ -70,7 +70,6 @@ function remapLayout(src, taken = new Set(), views = null) {
   nl.tree = mapLeaves(nl.tree, l => leaf(map[l.id] || l.id));
   nl.floats = nl.floats.map(f => ({ ...f, id: map[f.id], ...(f.przy ? { przy: map[f.przy] } : {}), anchor: f.anchor ? { ...f.anchor, leaves: (f.anchor.leaves || []).map(x => map[x] || x) } : null }));
   nl.max = nl.max ? map[nl.max] || null : null; nl.focus = nl.focus ? map[nl.focus] || null : null;
-  if (nl.podloga && nl.podloga.d) { delete nl.podloga.w; delete nl.podloga.h; } // the copy's desk is its own thing, also in the house
   nl.closed = []; delete nl.slady; // a copy starts without the source's closed windows and without the places they left
   if (views && store) for (const [o, n] of Object.entries(map)) if (views[o]) store.views[n] = clone(views[o]);
   return nl;
@@ -368,11 +367,13 @@ function mergeSpace(bv, ov, tv) {
   return { v: JSON.stringify(out), clash: !!(sh.clash || nm.clash || wm.lost.length || pul.przegrany), pulpit: pul.przegrany ? sT : null };
 }
 // by the things on the desk (pulpity-w-domu.mjs, a module: it comes in with the house, 55-feedback.js); without it the desk is taken whole
-let scalPulpituModul = null;
+let scalPodloge = null;
 function scalPulpit(sB, sO, sT) {
-  const b = sB && sB.L.podloga, o = sO.L.podloga, t0 = sT.L.podloga;
-  if (scalPulpituModul) return scalPulpituModul(b, o, t0);
-  const w = scalPodloge(b, o, t0); return { v: w.p, przegrany: w.clash ? t0 : null }; // 10-model.js
+  const b = sB && sB.L.podloga, o = sO.L.podloga, t0 = sT.L.podloga, j = JSON.stringify;
+  if (scalPodloge) return scalPodloge(b, o, t0);
+  if (j(o) === j(t0) || j(t0) === j(b)) return { v: o, przegrany: null };
+  if (j(o) === j(b)) return { v: t0, przegrany: null };
+  return { v: o || t0, przegrany: o ? t0 : null };
 }
 /* what lost a real conflict on a desk also waits among the saved layouts, with its name and the hour */
 function pulpitDoZapisanych(zapisy, strona) {

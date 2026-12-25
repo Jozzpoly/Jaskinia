@@ -123,7 +123,7 @@ function cofanieWczytaj(zapisane) {
    Neon's reading, 24 Dec: a second Ctrl+Z pressed while the house is still answering waits its turn, and a Start that is only loading after the reload is not a closed one */
 let startCofa = 0; // 0: nothing on its way; 1: a step of Start; each number more: a Ctrl+Z pressed meanwhile
 async function cofnijNaStarcie(s0) {
-  const hh = H(), inst = () => PRZ.get(s0.start)?.inst, stoi = () => allIds().includes(s0.start) || (s0.start === PDL_ID.start && !!(L.podloga && L.podloga.start)); let dalej = false;
+  const hh = H(), inst = () => PRZ.get(s0.start)?.inst, stoi = () => allIds().includes(s0.start) || (s0.start === 'pulpit-start' && !!(L.podloga && L.podloga.start)); let dalej = false;
   startCofa = 1; updateUndoUI();
   try {
     for (let i = 0; i < 40 && !inst() && stoi(); i++) await new Promise(ok => setTimeout(ok, 100));

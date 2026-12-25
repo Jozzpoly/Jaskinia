@@ -264,7 +264,7 @@ function domStanStart() {
   Promise.all([import(new URL('./stan-w-domu.mjs', src).href), get('/api/srodowisko/gesty?ile=1'), import(new URL('./pulpity-w-domu.mjs', src).href)]).then(([m, ja, pm]) => {
     const czyje = ja && typeof ja.kto === 'string' ? ja.kto : null;
     if (!czyje || domStan) { domStanJuz(); return; }
-    scalPulpituModul = pm.scalPodloge; // merging two sides of a desk (15-store.js)
+    scalPodloge = pm.scalPodloge; // merging two sides of a desk (15-store.js)
     const lokalny = () => { let stan = null; try { stan = JSON.parse(lsGet(KEY) || 'null'); } catch { stan = null; } return { stan, kopie: readBackups() }; };
     // what a desk of a tab holds goes to the house beside the state, not in it (pulpity-w-domu.mjs); everything here still sees the whole state
     const pulpity = pm.pulpityWDomu({
