@@ -1,5 +1,5 @@
 // „Rozmowa” w każdym kształcie i czat pod wąskim oknem (25 XII 2026). Jozz, 24 XII, o wąskiej Rozmowie: „emrgencja jest chujowa, (…) ile to przestrzeni marnuje, serio da się to zrobić lepiej :D”.
-// R: szerokości 180 220 260 300 412 690 1414 1900 px: pole pisania przez całą szerokość od pierwszego znaku, nie rusza się po wpisaniu litery ani po wysłaniu. S: przy dużym oknie temat i pole biorą szerokość.
+// R: szerokości 180 220 260 300 412 690 1414 1900 px: pole pisania przez całą szerokość od pierwszego znaku, nie rusza się po wpisaniu litery ani po wysłaniu. S: przy dużym oknie temat i pole biorą szerokość (temat prawie połowę: tyle, ile linia tekstu; szerszy miałby obok niej pusty pas, którego pilnuje rozmowa-szeroka P).
 // P: pas czatu pod wąskim oknem: krzyżyk i nazwa w obrębie okna, pas najwyżej ok. 1/3 okna, chyba że go rozciągnął; nagłówek mówi o ostatnim słowie.
 // node rozmowa-ksztalty.cjs <adres domu> <folder na zrzuty> <plik, do którego dom wypisał klucz agenta>; NODE_PATH do Playwrighta; świeży dom
 const { chromium } = require('playwright'), fs = require('fs'); const [BAZA, OUT, LOG] = process.argv.slice(2); fs.mkdirSync(OUT, { recursive: true });
@@ -30,7 +30,7 @@ const op = () => 'rk-' + Date.now().toString(36) + Math.random().toString(36).sl
     await p.locator(g + ' .rz-wy:visible').first().click({ timeout: 5000 }); await p.waitForTimeout(500); ok(`R ${szer} px: strzałka daje się kliknąć i wysyła`, (await ta.inputValue()) === '', await ta.inputValue()); const s1 = await pole(g); await p.waitForTimeout(1500); const s2 = await pole(g); await p.screenshot({ path: `${OUT}/r-${szer}-wyslane.png` });
     ok(`R ${szer} px: po wysłaniu i „doszło” pole zostaje na miejscu`, stoi(x0, s1) && stoi(x0, s2), JSON.stringify([[x0.x, x0.y, x0.pole], [s1.x, s1.y, s1.pole], [s2.x, s2.y, s2.pole]]));
     if (dwa) { await p.locator('.rz-te:visible', { hasText: 'Temat 2.' }).first().click(); await p.waitForTimeout(700); const d = await p.evaluate(() => { const ot = [...document.querySelectorAll('.rz-ot')].find(e => e.offsetWidth), tx = [...ot.querySelectorAll('.rz-tx')].find(e => e.offsetWidth && e.textContent.length > 120), okn = ot.closest('section.win').offsetWidth; return { okno: okn, temat: ot.offsetWidth, linia: tx ? Math.round(tx.getBoundingClientRect().width) : 0 }; });
-      ok(`S ${szer} px: otwarty temat i pole biorą szerokość, linia tekstu czytelna`, d.temat / d.okno >= 0.5 && x0.ramka >= d.temat - 40 && d.linia >= 480 && d.linia <= 720, JSON.stringify([d, Math.round(100 * d.temat / d.okno) + '%', x0.ramka])); }
+      ok(`S ${szer} px: otwarty temat i pole biorą szerokość, linia tekstu czytelna`, d.temat / d.okno >= 0.48 && x0.ramka >= d.temat - 40 && d.linia >= 480 && d.linia <= 720, JSON.stringify([d, Math.round(100 * d.temat / d.okno) + '%', x0.ramka])); }
   }
   // P. pas pod wąskim oknem: okno „Stan” z czatem
   await p.evaluate(() => { const J = window.__JASK, id = 'c1'; J.commit('próba', () => { J.L.max = null; J.L.wins[id] = { type: 'stan', z: 1, pin: null, st: {} }; J.L.tree = { t: 's', d: 'row', r: 0.3, a: { t: 'w', id }, b: J.L.tree }; }); });
