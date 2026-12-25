@@ -142,5 +142,5 @@ document.head.append(h('style', { id: 'jk-wizyt-styl', text: `
 .wiz-s h4{margin:8px 0 3px;font-size:11.5px;font-weight:700;color:var(--ink-3)}
 .wiz-d label{display:flex;gap:8px;align-items:flex-start;padding:3px 0;cursor:pointer}.wiz-d input{flex:none;margin:2px 0 0;width:15px;height:15px;accent-color:var(--hand)}.wiz-d label.ok span{color:var(--ink-3);text-decoration:line-through}
 .wiz-r ul{margin:0 0 8px;padding-left:16px;color:var(--ink-2);font-size:12.5px}.wiz-cisza{color:var(--ink-3);font-size:12px;margin-top:8px!important}
-.wiz-n{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 10px}.wiz-n .btn{margin:0}.wiz-biore{background:var(--hand);border-color:var(--hand);color:var(--ground)}
+.wiz-n{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 10px}.wiz-n .btn{margin:0}.wizyt .btn.wiz-biore{background:var(--hand);border-color:var(--hand);color:var(--ground);font-weight:700}
 @media (pointer:coarse){.wiz-x{width:34px;height:34px}.wiz-d label{padding:7px 0}.wiz-p{padding:9px 14px}}` }));

@@ -2133,7 +2133,8 @@ function showPopover(el, anchor, at, opts = {}) {
     if (y + hh > innerHeight - 8) y = Math.max(8, innerHeight - 8 - hh);
     el.style.left = x + 'px'; el.style.top = y + 'px';
   }
-  const scrim = asSheet ? h('div', { class: 'jk-scrim', onclick: () => close() }) : null;
+  // a sheet opened by a held finger comes under that finger: letting it go is a click on what lies behind the sheet, and it closed the menu he had just opened (the overview on a phone, 25 Dec)
+  let naTle = false; const scrim = asSheet ? h('div', { class: 'jk-scrim', onpointerdown: () => { naTle = true; }, onclick: e => { if (naTle || e.detail === 0) close(); } }) : null;
   if (scrim) document.body.insertBefore(scrim, el);
   // the scrim closes a sheet on its own click, so the tap never reaches what lies beneath it
   const outside = ev => { if (scrim && ev.target === scrim) return; if (!el.contains(ev.target) && !(anchor && anchor.contains(ev.target))) close(); };

@@ -15,7 +15,8 @@ let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console
   await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' }); await p.goto(BAZA + '/jaskinia/#start', { waitUntil: 'load' }); await w(5000);
   await p.locator('.jk-tab-add').first().click(); await w(400); await p.locator('.jk-menu .mi').filter({ hasText: 'Pusty pulpit' }).first().click(); await w(1500);
   await p.mouse.move(900, 400); await p.keyboard.press('t'); await w(900); await ruchy();
-  const wiersz = async (n) => { const r = p.locator('.pk-r:visible').filter({ hasText: n }).first(); await r.scrollIntoViewIfNeeded(); return r; };
+  const wiersz = async (n) => { if (!await p.locator('.pk-r:visible').count()) { const l = await okna(), wolne = l.length ? [Math.min(...l.map((x) => x.r[0])) / 2, 700] : [900, 400]; await p.mouse.move(...wolne); await p.keyboard.press('t'); await w(900); } // półka schodzi po wyborze, więc drugą rzecz bierze się z niej od nowa
+    const r = p.locator('.pk-r:visible').filter({ hasText: n }).first(); await r.scrollIntoViewIfNeeded(); return r; };
 
   let r = await wiersz('Rozmowa'), q = await r.boundingBox(); await r.click(); await w(700); const s = await scena(); let l = await ruchy((x) => !x.cien), o = l[0] && skad(l[0]);
   ok('C1. okno wyrasta z wiersza, który kliknął', l.length === 1 && o && Math.abs(o.x + s[0] - q.x) < 6 && Math.abs(o.y + s[1] - q.y) < 6 && l[0].do === 'none', [l[0], q]);
