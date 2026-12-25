@@ -9003,7 +9003,7 @@ const EN = {
   'ułożenie od Startu, wielkości z miary, GitHub, nowy projekt': 'arrangement from Start, sizes from the measure, GitHub, new project', 'Home wraca do całości': 'Home returns to the whole', 'Zmień nazwę rodziny…': 'Rename family…',
   'Nazwa rodziny': 'Family name', 'nazwa rodziny: {0}': 'family name: {0}', 'Rozwiąż tę rodzinę': 'Dissolve this family', 'każdy projekt wraca do swojej': 'each project goes back to its own',
   'rozwiązana rodzina: {0}': 'dissolved family: {0}', 'Zrób z niej teczkę': 'Make it a folder', 'jeden kafel zamiast {0}; dwuklik otwiera': 'one tile instead of {0}; double-click opens',
-  'Nadmuchaj': 'Inflate', 'Spuść powietrze': 'Let the air out', 'Nadmuchaj od nowa': 'Inflate again', 'Nadmuchana Ściana': 'The inflated Wall', 'nadmuchana Ściana': 'the inflated Wall', 'Ściana z powrotem': 'the Wall back', 'Mapa': 'Map', 'Karty': 'Cards',
+  'Nadmuchaj': 'Inflate', 'Spuść powietrze': 'Let the air out', 'Nadmuchaj od nowa': 'Inflate again', 'Śpiące': 'Sleeping', 'Śpiące w jednej grupie': 'The sleeping ones in one group', 'projekty bez ruchu od miesięcy schodzą razem na bok, a żywe rosną; układ liczy się od nowa': 'projects without a move for months go aside together and the living ones grow; the layout is counted anew', 'śpiące w jednej grupie': 'the sleeping ones in one group', 'śpiące z powrotem w rodzinach': 'the sleeping ones back in their families', 'Śpiące z powrotem w rodzinach': 'The sleeping ones back in their families', 'Nadmuchana Ściana': 'The inflated Wall', 'nadmuchana Ściana': 'the inflated Wall', 'Ściana z powrotem': 'the Wall back', 'Mapa': 'Map', 'Karty': 'Cards',
   'granica na nadmuchanej Ścianie': 'a border on the inflated Wall', 'przesunięcie na nadmuchanej Ścianie': 'a move on the inflated Wall', 'projekty jako mapa': 'projects as a map', 'projekty jako karty': 'projects as cards',
   'miejsca, wielkości i rodziny prosto ze Ściany; to, co zrobiłeś tu ręką, odchodzi (Ctrl+Z oddaje)': 'places, sizes and families straight from the Wall; what you did here by hand goes away (Ctrl+Z gives it back)', 'obraz gry': 'the picture of the game',
   'Te same projekty jako mapa działek: wielkość z całej roboty, kolor z ostatniego ruchu': 'The same projects as a map of parcels: size from all the work, colour from the last move', 'Te same projekty jako karty Ściany, z notatkami i ramkami': 'The same projects as cards of the Wall, with notes and frames',
@@ -10989,7 +10989,7 @@ function wallCardInner(r, lod, sw, sh, sk, im) {
   const head = h('div', { class: 'wc-head' }, ma('znak') ? sigil(r, lod === 'XL' ? 46 : 32) : null,
     h('div', { class: 'wc-tt' }, h('b', { class: 'wc-name' }, im.linie.map(l => h('span', { text: l }))), ma('wiek') ? h('span', { class: 'wc-meta' }, B.lifeBadge(r.life), wcWiek(r)) : null));
   const foot = h('div', { class: 'wc-foot' });
-  if (((big || (wide && sw > 330)) && ma('liczby')) || zaw('liczby')) foot.append(h('span', { class: 'wc-nums', text: `${fmt(r.commits)} · ${tn(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')} · ${r.api === false ? '? PR' : tn(r.prs.open, 'otwarty PR', 'otwarte PR', 'otwartych PR')}`, 'data-tip': r.api === false ? t('Liczby PR nie znam: API GitHuba nie widziało tego repo w tym zrzucie.') : null }));
+  if (((big || (wide && sw > 470)) && ma('liczby')) || zaw('liczby')) foot.append(h('span', { class: 'wc-nums', text: `${fmt(r.commits)} · ${tn(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')} · ${r.api === false ? '? PR' : tn(r.prs.open, 'otwarty PR', 'otwarte PR', 'otwartych PR')}`, 'data-tip': r.api === false ? t('Liczby PR nie znam: API GitHuba nie widziało tego repo w tym zrzucie.') : null }));
   if ((((big || wide) && ma('zagraj')) || zaw('zagraj')) && r.pages && r.life !== 'zakończone') foot.append(B.playA(r, { class: 'wc-play' }, B.playIcon(), t('Zagraj')));
   if (wide) return [h('div', { class: 'wc-in wide' }, head, wykres ? sparkSvg(v28, 'wc-sp') : null, foot.firstChild ? foot : null), att];
   // what fits is decided by the card's real height: the bottom row first, then activity, the state quote, the next step
@@ -11143,8 +11143,8 @@ function renderWall(box, c) {
   const placed = r => st.cards[r.name] && Number.isFinite(st.cards[r.name].x);
   let surowo = 0; const wReku = k => surowo && wPolu ? undefined : live.get(k); // what the hand carries over the field is still in its old place on the Wall
   const naScianie = fn => { surowo++; try { return fn(); } finally { surowo--; } }; // the places on the Wall itself, also while the field shows
-  const pole = wPolu ? polePamiec({ st, wW: () => [W, H], rects: () => naScianie(() => [...(st.showFrames === false ? [] : st.frames.map(frameRect)), ...REPOS.filter(placed).map(cardRect), ...st.notes.map(noteRect)]), ramy: () => (st.showFrames === false ? [] : arr(st.nad.ramy)) }) : null;
-  const ramki = () => (st.showFrames === false ? [] : wPolu ? [...st.frames, ...arr(st.nad.ramy)] : st.frames);
+  const pole = wPolu ? polePamiec({ st, wW: () => [W, H], rects: () => naScianie(() => [...(st.showFrames === false ? [] : st.frames.map(frameRect)), ...REPOS.filter(placed).map(cardRect), ...st.notes.map(noteRect)]), ramy: () => (st.showFrames === false ? [] : arr(st.nad.ramy)), spiace: () => (st.nad.spiace ? new Set(REPOS.filter(r => placed(r) && !/^(żywe|stygnące)$/.test(r.life)).map(r => 'c:' + r.name)) : null) }) : null, SPI = { id: 'spiace', label: t('Śpiące'), tone: '' };
+  const ramki = () => (st.showFrames === false ? [] : wPolu ? [...st.frames, ...arr(st.nad.ramy), ...(st.nad.spiace ? [SPI] : [])].filter(f => pole.miejsce('f:' + f.id)) : st.frames);
   const wPole = it => { if (surowo) return it; if (pole && W && H) { const q = pole.miejsce(it.k); if (q) { const lv = live.get(it.k); it.w = q.w; it.h = q.h; it.x = lv ? lv.x : q.x; it.y = lv ? lv.y : q.y; } } return lot && !live.has(it.k) ? lot.gdzie(it, cam, W, H) : it; };
   let lot = null;
   function cardRect(r) {
@@ -11159,7 +11159,7 @@ function renderWall(box, c) {
   function itemByKey(k) {
     if (k.startsWith('c:')) { const r = R[k.slice(2)]; return r && st.cards[r.name] ? cardRect(r) : null; }
     if (k.startsWith('n:')) { const n = st.notes.find(x => x.id === k.slice(2)); return n ? noteRect(n) : null; }
-    const f = [...st.frames, ...(wPolu ? arr(st.nad.ramy) : [])].find(x => x.id === k.slice(2)); return f ? frameRect(f) : null;
+    const f = [...st.frames, ...(wPolu ? [...arr(st.nad.ramy), SPI] : [])].find(x => x.id === k.slice(2)); return f ? frameRect(f) : null;
   }
 
   /* ---- painting ---- */
@@ -11374,7 +11374,7 @@ function renderWall(box, c) {
     }
     return best;
   }
-  const granica = (e, tol) => { if (!pole || !e.target.closest || e.target.closest('.w2-zbar, .wh')) return null; const p = localXY(e); return pole.granica(wx(p.x), wy(p.y), tol / cam.z); };
+  const granica = (e, tol) => { if (!pole || lot || !e.target.closest || e.target.closest('.w2-zbar, .wh')) return null; const p = localXY(e); return pole.granica(wx(p.x), wy(p.y), tol / cam.z); };
   el.addEventListener('pointermove', e => {
     if (g || e.buttons || e.pointerType === 'touch') return;
     const gr = granica(e, 6), fe = gr ? null : frameEdge(e), cur = gr ? (gr.o === 'x' ? 'ew-resize' : 'ns-resize') : fe ? CUR[fe.dir] : '';
@@ -11951,6 +11951,7 @@ function renderWall(box, c) {
       return;
     }
     const items = [{ head: it.kind === 'n' ? t('Notatka') : (it.f.label || t('Ramka')) }];
+    if (it.f === SPI) { openMenu(anchor, [{ head: t('Śpiące') }, { label: t('Śpiące z powrotem w rodzinach'), icon: 'reset', act: () => { c.commit(t('śpiące z powrotem w rodzinach'), () => { delete st.nad.spiace; delete st.nad.u; }); c.save(); } }], at); return; }
     if (it.kind === 'f') items.push({ label: t('Zmień nazwę'), icon: 'pencil', act: () => renameFrame(it.f.id) },
       { label: t('Dopasuj do zawartości'), icon: 'fit', act: () => fitFrame(it.f) });
     const tones = it.kind === 'f' ? ['', ...TONES] : TONES;
@@ -12047,7 +12048,8 @@ function arrangeMenu(anchor, c) {
     if (aside) jtoast(t('Notatki, które zasłoniłyby karty, stoją teraz z prawej ({0}).', aside), { label: t('Cofnij'), act: () => undo() });
   };
   openMenu(anchor, [
-    ...(st.nad && st.nad.on ? [{ head: t('Nadmuchana Ściana') }, { label: t('Nadmuchaj od nowa'), desc: t('miejsca, wielkości i rodziny prosto ze Ściany; to, co zrobiłeś tu ręką, odchodzi (Ctrl+Z oddaje)'), icon: 'nadmuchaj', disabled: !st.nad.u, act: () => { c.commit(t('nadmuchanie od nowa'), () => { delete st.nad.u; delete st.nad.dom; delete st.nad.ramy; }); c.save(); } }, { sep: true }] : []),
+    ...(st.nad && st.nad.on ? [{ head: t('Nadmuchana Ściana') }, { label: t('Nadmuchaj od nowa'), desc: t('miejsca, wielkości i rodziny prosto ze Ściany; to, co zrobiłeś tu ręką, odchodzi (Ctrl+Z oddaje)'), icon: 'nadmuchaj', disabled: !st.nad.u, act: () => { c.commit(t('nadmuchanie od nowa'), () => { delete st.nad.u; delete st.nad.dom; delete st.nad.ramy; }); c.save(); } },
+      { label: t('Śpiące w jednej grupie'), desc: t('projekty bez ruchu od miesięcy schodzą razem na bok, a żywe rosną; układ liczy się od nowa'), icon: 'layers', checked: !!st.nad.spiace, act: () => { c.commit(st.nad.spiace ? t('śpiące z powrotem w rodzinach') : t('śpiące w jednej grupie'), () => { if (st.nad.spiace) delete st.nad.spiace; else st.nad.spiace = 1; delete st.nad.u; }); c.save(); } }, { sep: true }] : []),
     { head: t('Ułóż karty od nowa') },
     { note: t('Karty zmienią miejsca (Ctrl+Z cofa). Rozmiary ustawione ręką, Twoje ramki i notatki zostają; tylko notatka, która zasłoniłaby kartę, przesunie się w bok.') },
     { label: t('Według rodzin'), desc: t('ramka dla każdej rodziny, najżywsze pierwsze'), icon: 'frame', act: () => go('rodziny', t('ułożenie ściany według rodzin')) },
@@ -12160,12 +12162,15 @@ const POLE = { w: 88, h: 60, luka: 8, brzeg: 7, nagl: 27, moc: 1.35 };
 const poleKlucz = w => typeof w === 'string' ? w : w.r || null;
 function poleKlucze(w, out = []) { if (!w) return out; if (typeof w === 'string') out.push(w); else if (w.r) { out.push(w.r); poleKlucze(w.d, out); } else { poleKlucze(w.a, out); poleKlucze(w.b, out); } return out; }
 /* what lies on the Wall, families with what is in them: a thing belongs to the smallest frame round its middle */
-function poleRzeczy(rects, dom0 = {}, ramyPola = []) {
+function poleRzeczy(rects, dom0 = {}, ramyPola = [], spi = null) {
   const ramy = rects.filter(q => q.k.startsWith('f:')), dom = q => { const cx = q.x + q.w / 2, cy = q.y + q.h / 2; return ramy.filter(f => f !== q && (!q.k.startsWith('f:') || f.w * f.h > q.w * q.h) && cx > f.x && cx < f.x + f.w && cy > f.y && cy < f.y + f.h).sort((a, b) => a.w * a.h - b.w * b.h)[0] || null; };
   const m = new Map(rects.map(q => [q.k, { ...q, cx: q.x + q.w / 2, cy: q.y + q.h / 2, dzieci: q.k.startsWith('f:') ? [] : null, w0: 0 }])), gora = [];
+  /* „a im mniejszy projekt mniej ważny (…) to mogły by sie nawet mergować wtedy w jedna grupe” (16 Nov): when he asks for it, the sleeping ones go together, and a family that sleeps whole has no frame of its own here */
+  if (spi && spi.size) { ramyPola = [...ramyPola, { id: 'spiace' }]; dom0 = { ...dom0 }; for (const q of rects) if (spi.has(q.k) && !dom0[q.k]) { const f = dom(q); dom0[q.k] = { r: 'f:spiace', s: f ? f.k : '' }; } }
   for (const f of ramyPola) m.set('f:' + f.id, { k: 'f:' + f.id, x: 0, y: 0, w: 0, h: 0, cx: 0, cy: 0, dzieci: [], rama: '', pola: true });
   for (const q of rects) { const f = dom(q), x = m.get(q.k), o = x.dzieci ? null : dom0[q.k]; x.s0 = f ? f.k : ''; x.rama = o && o.s === x.s0 && (!o.r || (m.get(o.r) || {}).dzieci) ? o.r || '' : x.s0; (x.rama ? m.get(x.rama).dzieci : gora).push(x); }
   for (const f of ramyPola) { const x = m.get('f:' + f.id), l = x.dzieci; gora.push(x); if (l.length) { x.x = Math.min(...l.map(q => q.x)); x.y = Math.min(...l.map(q => q.y)); x.w = Math.max(...l.map(q => q.x + q.w)) - x.x; x.h = Math.max(...l.map(q => q.y + q.h)) - x.y; x.cx = x.x + x.w / 2; x.cy = x.y + x.h / 2; } } // a group made here lies, for its neighbours, where its things lie
+  if (spi && spi.size) for (const x of [...m.values()]) if (x.dzieci && !x.dzieci.length && !x.pola && rects.some(q => spi.has(q.k) && (dom(q) || {}).k === x.k)) { m.delete(x.k); const l = x.rama ? m.get(x.rama).dzieci : gora; l.splice(l.indexOf(x), 1); }
   const najm = Math.min(...rects.filter(q => !q.k.startsWith('f:')).map(q => q.w * q.h), 1e9), waz = x => (x.waga = x.dzieci && x.dzieci.length ? x.dzieci.reduce((s, y) => s + waz(y), 0) : Math.max(1, (x.dzieci ? najm : x.w * x.h) / 1000) ** POLE.moc);
   for (const x of gora) waz(x); return { gora, m };
 }
@@ -12189,6 +12194,12 @@ function poleUloz(rz, W, H) {
   };
   const got = d => d.o ? { o: d.o, a: got(d.a), b: got(d.b) } : d.x.dzieci ? { r: d.x.k, d: poleUloz(d.x.dzieci, Math.max(20, d.w - 2 * POLE.brzeg), Math.max(20, d.h - POLE.nagl - POLE.brzeg)) } : d.x.k;
   return got(rek(rz, W, H).d);
+}
+/* the sleeping ones: a low strip at the bottom, all alike, as many rows as their names need; the living ones have the rest */
+function poleZeSpiacymi(gora, W, H) {
+  const s = gora.find(x => x.k === 'f:spiace'), reszta = gora.filter(x => x !== s); if (!s || !s.dzieci.length) return poleUloz(reszta, W, H); const l = [...s.dzieci].sort((a, b) => a.cy - b.cy || a.cx - b.cx), n = l.length, kol = Math.max(1, Math.min(n, Math.floor((W - 2 * POLE.brzeg) / (POLE.w * 1.25 + POLE.luka)))), rz = Math.ceil(n / kol);
+  const rowno = (q, o, T) => { const k = q.length; if (k === 1) return q[0]; const x = (T - (k - 1) * POLE.luka) / k; return { o, p: x / (T - POLE.luka), a: q[0], b: rowno(q.slice(1), o, T - x - POLE.luka) }; }, h = Math.min(H * 0.5, rz * (POLE.h + 10 + POLE.luka) + POLE.nagl + POLE.brzeg), wiersze = Array.from({ length: rz }, (_, i) => l.slice(Math.round(i * n / rz), Math.round((i + 1) * n / rz)).map(x => x.k)).filter(q => q.length), w = { r: s.k, d: rowno(wiersze.map(q => rowno(q, 'x', W - 2 * POLE.brzeg)), 'y', (reszta.length ? h : H) - POLE.nagl - POLE.brzeg) };
+  if (!reszta.length) return w; return { o: 'y', p: 1 - h / (H - POLE.luka), a: poleUloz(reszta, W, H - h - POLE.luka), b: w };
 }
 const poleWaga = (w, m) => !w ? 0 : typeof w === 'string' || w.r ? (m.get(poleKlucz(w)) || { waga: 1 }).waga : poleWaga(w.a, m) + poleWaga(w.b, m);
 function poleMin(w) {
@@ -12251,17 +12262,17 @@ function poleDopasuj(d, { gora, m }) {
 /* ---- the field on a living Wall (30-wall.js asks it; the cards, notes and frames are the Wall's own) ---- */
 const POLE_PAM = new Map(); // window id -> where everything last stood on the screen: the next drawing of the same window starts its flight there, also after Ctrl+Z
 const POLE_MOWI = { w: 'Stanie z lewej od: {0}', e: 'Stanie z prawej od: {0}', n: 'Stanie nad: {0}', s: 'Stanie pod: {0}', za: 'Zamieni się miejscem z: {0}', do: 'Wejdzie do: {0}' };
-function polePamiec({ st, wW, rects, ramy }) {
+function polePamiec({ st, wW, rects, ramy, spiace }) {
   let swieze = false, podpis = '', kto = null, rz = null, d = null, klucz = '', stoi = null, reka = null;
   const odswiez = () => {
-    if (swieze) return; swieze = true; const [W, H] = wW(), l = rects(), rp = ramy(), dom = (st.nad && st.nad.dom) || {}, p = rp.map(f => f.id).join() + JSON.stringify(dom) + l.map(q => q.k + Math.round(q.x) + ',' + Math.round(q.y) + ',' + Math.round(q.w) + ',' + Math.round(q.h)).join(';'), u = st.nad && st.nad.u, ksztalt = u ? '' : String(Math.round(Math.log(W / H) / 0.2));
-    if (p !== podpis || kto !== u || !d) { rz = poleRzeczy(l, dom, rp); d = u ? poleDopasuj(u, rz) : null; podpis = p; kto = u; klucz = ''; stoi = null; }
-    if (!u && klucz !== ksztalt) { d = poleUloz(rz.gora, W - 2 * POLE.luka, H - 2 * POLE.luka); klucz = ksztalt; stoi = null; }
+    if (swieze) return; swieze = true; const [W, H] = wW(), l = rects(), rp = ramy(), spi = spiace(), dom = (st.nad && st.nad.dom) || {}, p = (spi ? [...spi].join() : '') + rp.map(f => f.id).join() + JSON.stringify(dom) + l.map(q => q.k + Math.round(q.x) + ',' + Math.round(q.y) + ',' + Math.round(q.w) + ',' + Math.round(q.h)).join(';'), u = st.nad && st.nad.u, ksztalt = u ? '' : String(Math.round(Math.log(W / H) / 0.2));
+    if (p !== podpis || kto !== u || !d) { rz = poleRzeczy(l, dom, rp, spi); d = u ? poleDopasuj(u, rz) : null; podpis = p; kto = u; klucz = ''; stoi = null; }
+    if (!u && klucz !== ksztalt) { d = poleZeSpiacymi(rz.gora, W - 2 * POLE.luka, H - 2 * POLE.luka); klucz = ksztalt; stoi = null; }
     const m = `${W}|${H}|${reka ? reka.p : ''}`; if (!stoi || stoi.z !== m) stoi = { z: m, ...poleMiejsca(reka ? reka.u : d, POLE.luka, POLE.luka, W - 2 * POLE.luka, H - 2 * POLE.luka, rz.m) };
   };
   const ma = (q, x, y, t = 0) => x >= q.x - t && x <= q.x + q.w + t && y >= q.y - t && y <= q.y + q.h + t, liscie = () => [...stoi.m].filter(([k]) => !k.startsWith('f:')), kopia = () => JSON.parse(JSON.stringify(poleZamroz(d, stoi.udzialy)));
   /* whose family here differs from the one on the Wall */
-  const domy = (ks, rama) => { const o = {}; for (const [k, x] of rz.m) { if (x.dzieci) continue; const r = ks.includes(k) ? rama : x.rama; if (r !== x.s0) o[k] = { r, s: x.s0 }; } return o; };
+  const domy = (ks, rama) => { const o = {}; for (const [k, x] of rz.m) { if (x.dzieci) continue; const r = ks.includes(k) ? rama : x.rama; if (r !== x.s0 && (r !== 'f:spiace' || ks.includes(k)) || r === x.s0 && ks.includes(k) && st.nad.spiace) o[k] = { r, s: x.s0 }; } return o; };
   const bez = (u, k) => { const [W, H] = wW(); return poleWyjmij(u, k, W - 2 * POLE.luka, H - 2 * POLE.luka); }, naGorze = k => { let x = rz.m.get(k); while (x && x.rama) x = rz.m.get(x.rama); return x ? x.k : null; };
   return {
     nowaKlatka() { swieze = false; odswiez(); }, miejsce(k) { odswiez(); return stoi.m.get(k); },
@@ -29138,7 +29149,7 @@ const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PR
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
-  { id: 'nadmuchaj', kiedy: '2026-12-25T21:00:00+01:00', kto: 'Opus czatu', co: 'Ściana się nadmuchuje', zdanie: '„Nadmuchaj” w pasku Ściany: Twoje karty rosną z miejsca, aż wypełnią całe okno, ważniejsze bardziej. Ciągniesz granice między nimi i przestawiasz je ręką. „Spuść powietrze” oddaje Ścianę dokładnie taką, jaka była.', link: '#proba~nadmuchaj', obraz: 'nadmuchaj', film: 1 },
+  { id: 'nadmuchaj', kiedy: '2026-12-25T21:00:00+01:00', kto: 'Opus czatu', co: 'Ściana się nadmuchuje', zdanie: '„Nadmuchaj” w pasku Ściany: Twoje karty rosną z miejsca, aż wypełnią całe okno, ważniejsze bardziej. Ciągniesz granice między nimi i przestawiasz je ręką, a w „Ułóż…” śpiące schodzą razem na bok. „Spuść powietrze” oddaje Ścianę dokładnie taką, jaka była.', link: '#proba~nadmuchaj', obraz: 'nadmuchaj', film: 1 },
   { id: 'slowo-przy-kroku', kiedy: '2026-12-25T17:03:00+01:00', kto: 'Opus czatu', co: 'Próbę oddajesz jednym ruchem', zdanie: 'Karta z „Co nowego” rozkłada pulpit z krokami. Odhaczasz je, przy każdym dopisujesz, jak poszło, i oddajesz, a słowa trafiają do tego, kto to zrobił. Tak samo na stanowisku od agenta.', link: '#proba~slowo-przy-kroku', obraz: 'slowo-przy-kroku', film: 1 },
   { id: 'okna-male', kiedy: '2026-12-25T17:02:00+01:00', kto: 'Opus czatu', co: 'Widać, co w oknie stoi', zdanie: 'We „Wszystkich pulpitach” (klawisz W) mapa, Start i wykresy wyglądają tak, jak je zostawiłeś. Ręka nad guzikiem okna na dole pokazuje to okno, także schowane.', link: '#wszystkie-pulpity', obraz: 'okna-male', film: 1 },
   { id: 'tekstury-relief', kiedy: '2026-12-25T17:01:00+01:00', kto: 'Opus czatu', co: 'Relief z gliny, lampy po zmroku', zdanie: 'W Teksturach malujesz relief, a kostka robi się gliną w świetle z boku. Malujesz światło i zapada noc. Model z Blockbencha zostaje w pracy cały: po odświeżeniu stoi, a jedno Ctrl+Z oddaje kształt razem z malunkiem.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'tekstury-relief', film: 1 },
