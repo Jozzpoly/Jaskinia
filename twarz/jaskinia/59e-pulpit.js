@@ -237,7 +237,7 @@ function pulpitZostaw(id, anchor) {
   const nt = h('input', { type: 'checkbox' }), stan = h('small', { class: 'pl-stan', role: 'status' });
   // who gets it: an agent the house can wake, or whoever comes. The one who left it stands chosen
   const agenci = [...(RZ.ucz || [])].filter(([l, rola]) => rola === 'agent' && RZ.budza && RZ.budza.has(l)).map(([l]) => wlZLoginu(l)), zost = sp.dom && sp.dom.c && sp.dom.c.autor && !pulpitJego(sp.dom.c.autor) ? wlZLoginu(sp.dom.c.autor) : '';
-  let komu = agenci.includes(zost) ? zost : 'ktokolwiek'; const obudz = h('input', { type: 'checkbox' }), obudzW = h('label', { class: 'pl-nt' }, obudz, ' ' + t('obudź od razu (zużyje limit)'));
+  let komu = agenci.includes(zost) ? zost : 'ktokolwiek'; const obudz = h('input', { type: 'checkbox' }), obudzW = h('label', { class: 'pl-obudz' }, obudz, ' ' + t('obudź od razu (zużyje limit)'));
   const chipy = h('div', { class: 'pl-komu', role: 'group', 'aria-label': t('Kto ma to dostać') }, h('small', { text: t('Dla kogo:') }), ...[...agenci, 'ktokolwiek'].map(a => h('button', { class: 'btn mini', type: 'button', 'aria-pressed': String(a === komu), 'data-k': a, text: a, onclick: e => { komu = a; for (const b of chipy.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === e.currentTarget)); obudzW.hidden = a === 'ktokolwiek'; } })));
   obudzW.hidden = komu === 'ktokolwiek';
   const karteczki = Object.values((L.podloga && L.podloga.d && L.podloga.d.regula && L.podloga.d.regula.dodane) || {}).filter(w => w && w.r === 'notatka').length;
@@ -365,6 +365,6 @@ document.head.append(h('style', { id: 'jk-pl-styl', text: `
 .pl-dla{display:grid;gap:8px;padding:8px 14px;min-height:0;overflow:auto;align-content:start;flex:0 1 auto}
 .pl-karta{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:10px;border:1px solid var(--rule-2);border-radius:10px;background:var(--plate);max-width:560px;margin-top:6px;white-space:normal}.pl-karta .pl-mini{width:168px}.pl-kt{min-width:min(100%,190px);flex:1 1 190px;display:grid;gap:2px}.pl-kt>b{font-size:14px}.pl-kt small{color:var(--ink-3)}.pl-kt p{margin:2px 0 0;font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}.pl-kt .pl-krok{color:var(--ink-2)}.pl-ruch{display:flex;gap:6px;margin-top:6px}
 .pl-gora{display:flex;gap:12px;align-items:center;margin:0 0 10px}.pl-gora p{margin:0;font-size:12.5px;line-height:1.4;color:var(--ink-2)}
-.pl-z .jk-in[type=text]{width:100%;margin:0 0 8px;box-sizing:border-box}.pl-nt{display:block;margin:6px 2px 0;font-size:12.5px;color:var(--ink-2)}.pl-stan{color:var(--ink-2)}
+.pl-z .jk-in[type=text]{width:100%;margin:0 0 8px;box-sizing:border-box}.pl-obudz[hidden]{display:none}.pl-nt,.pl-obudz{display:block;margin:6px 2px 0;font-size:12.5px;color:var(--ink-2)}.pl-stan{color:var(--ink-2)}
 .jk-tab .pl-kropka{display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:var(--hand);vertical-align:.12em}
 @media (max-width:420px){.pl-gora .pl-mini{width:96px}.pl-karta{flex-direction:column}.pl-karta .pl-mini{width:100%}}` }));
