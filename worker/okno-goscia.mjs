@@ -20,7 +20,7 @@
 
 const RAMKA = ['iframe', 'frame', 'embed', 'object'];
 export const DO_RAMKI = (naglowek) => RAMKA.includes(String(naglowek || '').toLowerCase());
-const POZWOLENIA = 'fullscreen *; xr-spatial-tracking *; gamepad *; autoplay *; clipboard-write *; accelerometer *; gyroscope *; magnetometer *; screen-wake-lock *';
+const POZWOLENIA = 'fullscreen *; xr-spatial-tracking *; gamepad *; autoplay *; clipboard-write *; accelerometer *; gyroscope *; magnetometer *; screen-wake-lock *; cross-origin-isolated *';
 
 const SKRYPT = '(function(){if(parent===window)return;var g=document.getElementById("g"),gotowe=false,czeka=[];'
   + 'function daj(){if(!document.hasFocus())return;g.focus();g.contentWindow.focus()}function oddaj(){daj();setTimeout(daj,60)}'
