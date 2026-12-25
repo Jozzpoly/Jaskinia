@@ -32,6 +32,7 @@ function undo() {
   if (startCofa) { startCofa++; return; } // a step of Start is on its way to the house: this one goes after it, in its own turn
   const s0 = H().undo.pop();
   if (!s0) { jtoast(t('Nie ma czego cofnąć')); return; }
+  if (s0.przen) { if (cofnijPrzejscie(s0.przen)) { H().redo.push(s0); H().redoT = Date.now(); jtoast(t('Cofnięte: {0}', s0.label)); updateUndoUI(); } return; }
   if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().undo = []; updateUndoUI(); jtoast(t('Nie ma czego cofnąć')); return; } // written by a build whose layouts this one cannot read
   H().redo.push({ label: s0.label, L: clone(L), ...krokZnaki(s0) }); H().redoT = Date.now();
@@ -43,6 +44,7 @@ function redo() {
   if (startCofa) return;
   const s0 = H().redo.pop();
   if (!s0) { jtoast(t('Nie ma czego ponowić')); return; }
+  if (s0.przen) { const r = przeniesNaZakladke(s0.przen.id, s0.przen.d); if (r) { H().undo.push({ ...s0, przen: r, t: Date.now() }); jtoast(t('Ponowione: {0}', s0.label)); updateUndoUI(); } return; }
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().redo = []; updateUndoUI(); jtoast(t('Nie ma czego ponowić')); return; }
   H().undo.push({ label: s0.label, L: clone(L), t: Date.now(), ...krokZnaki(s0) });
   replaceL(s0.L, s0.zapis);
@@ -72,6 +74,7 @@ function cofanieTekst(uklady, historia) {
     const wez = kroki => {
       const out = []; let po = teraz;
       for (const k of kroki.slice().reverse()) {
+        if (k.przen) break; // okno przeniesione między zakładkami: starsze kroki liczyły się od układu sprzed
         if (k.start) { out.push({ label: k.label, t: k.t, start: k.start }); if (k.L) po = JSON.stringify(bezPatrzenia(k.L)); continue; }
         const L1 = JSON.stringify(bezPatrzenia(k.L));
         if (L1 === po) continue;
@@ -347,8 +350,8 @@ function apply() {
   } else {
     for (const id of ids) RT.get(id).el.classList.remove('off');
     rects = layoutRects(L.tree, W, Hh); podStartem = startPodloga(Hh);
-    for (const [id, r] of Object.entries(rects.wins)) place(id, r, false, 0);
-    const krokZ = L.floats.length > 9 ? 1 : 2; L.floats.forEach((f, i) => { if (!f.przy) { place(f.id, floatPx(f, W, Hh), true, i * krokZ); RT.get(f.id).el.classList.toggle('przyp', przyLinii(f)); } }); // room between two floats for the panel of the lower one
+    for (const [id, r] of Object.entries(rects.wins)) { place(id, r, false, 0); RT.get(id).el.classList.remove('nawierzchu'); }
+    const krokZ = L.floats.length > 9 ? 1 : 2, nad = L.floats.length * krokZ; L.floats.forEach((f, i) => { if (!f.przy) { place(f.id, floatPx(f, W, Hh), true, i * krokZ + (f.gora ? nad : 0)); const k = RT.get(f.id).el.classList; k.toggle('przyp', przyLinii(f)); k.toggle('nawierzchu', !!f.gora); } }); // room between two floats for the panel of the lower one
     // a lens (a card double-clicked on the Wall) takes 90% of the screen and leaves the rest showing, dimmed (the owner, 16 Nov)
     if (L.max) place(L.max, L.lens ? { x: W * 0.05, y: Hh * 0.05, w: W * 0.9, h: Hh * 0.9 } : { x: 0, y: 0, w: W, h: Hh }, isFloat(L.max), 0, true);
     for (const id of ids) RT.get(id).el.classList.toggle('behind', !!L.max && L.max !== id && !L.lens);
@@ -899,7 +902,7 @@ function closedEntry(id, side0, pos0) {
   const pos = pos0 != null ? pos0 : side === 'left' || side === 'right' ? (r.y + r.h / 2) / Hh : (r.x + r.w / 2) / W;
   const win = clone(w); delete win.link; // carried to the edge by hand: his window from now on
   return { key: uid('c'), id, at: Date.now(), win, side, pos: clamp(pos, 0, 1),
-    float: f ? { ...miaraF(f), anchor: f.anchor || null, ...(przyKrawedzi(f) ? { przed: f.przed } : {}) } : null,
+    float: f ? { ...miaraF(f), ...(f.gora ? { gora: 1 } : {}), anchor: f.anchor || null, ...(przyKrawedzi(f) ? { przed: f.przed } : {}) } : null,
     bok: bokZapis(id), anchor: f ? null : anchorOf(L.tree, id), before: f ? null : withAsleep(clone(L.tree), L.closed), byly: f ? null : leafIds(L.tree), scroll: rt ? [Math.round(rt.body.scrollLeft), Math.round(rt.body.scrollTop)] : null };
 }
 /* A game or a tool asleep at the edge keeps its running page: the window stays in the document, hidden (taking an iframe
@@ -1004,6 +1007,69 @@ function floatWin(id) {
   commit(t('wyjęcie okna {0}', tname(id)), () => floatOut(L, id, { x: x / W, y: y / Hh, w: w / W, h: hh / Hh }));
 }
 function dock(id) { commit(t('wstawienie okna {0} do układu', tname(id)), () => dockBack(L, id)); }
+/* ---------- okna jak w systemie (25 XII 2026) ----------
+   Klik w ŚRODEK okna wyciąga je na wierzch także wtedy, gdy w środku jest ramka (narzędzie, gra, edytor): strona nie słyszy tam kliknięcia, słyszy za to,
+   że straciła fokus, a `document.activeElement` to ta ramka. Ramka, która już miała klawisze (gra po najechaniu ręką), milczy: dlatego przykrytej grze bez
+   protokołu okna ręka nie daje klawiszy samym najechaniem (ramkaZTarcza), a narzędzie z protokołem mówi „dotyk” przy każdym naciśnięciu. Nic się nie
+   wczytuje od nowa: zmienia się tylko z-index. */
+let ramkaNajechana = 0; // fokus, który ramka dostała od samego najechania, nie jest kliknięciem
+function wyciagnijNaWierzch(id) { if (!L.wins[id] || drag || phone) return; focusWin(id, true); if (isFloat(czyjBok(id) || id)) raiseFloat(id); }
+const przykryte = id => {
+  const i = L.floats.findIndex(f => f.id === id), a = i < 0 ? null : RT.get(id)?.rect; if (!a) return false;
+  const wyzej = L.floats.filter((f, j) => !f.przy && f.id !== id && (f.gora ? 1 : 0) * 1000 + j > (L.floats[i].gora ? 1 : 0) * 1000 + i);
+  return wyzej.some(f => { const b = RT.get(f.id)?.rect; return !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; });
+};
+addEventListener('blur', () => setTimeout(() => {
+  const a = document.activeElement; if (a?.tagName !== 'IFRAME' || Date.now() - ramkaNajechana < 200) return;
+  const id = a.closest('.win')?.dataset.id; if (id) wyciagnijNaWierzch(id);
+}, 0));
+// z ramki do ramki strona nie słyszy nic: ręka nad przykrytym oknem zabiera fokus z cudzej ramki, żeby klik dało się usłyszeć
+document.addEventListener('pointerover', e => {
+  const f = e.target, a = document.activeElement; if (f?.tagName !== 'IFRAME' || a?.tagName !== 'IFRAME' || a === f || e.pointerType === 'touch' || drag) return;
+  const id = f.closest('.win')?.dataset.id; if (id && przykryte(id)) { a.blur(); window.focus(); }
+}, true);
+addEventListener('message', ev => {
+  const d = ev.data; if (!d || d.jaskinia !== 1 || !(d.type === 'dotyk' || (d.type === 'praca' && d.co === 'dotyk'))) return;
+  for (const f of L.floats) if ([...(RT.get(f.id)?.body.querySelectorAll('iframe') || [])].some(x => x.contentWindow === ev.source)) return wyciagnijNaWierzch(f.id);
+});
+/* ---------- okno na inną zakładkę (25 XII) ----------
+   Element okna zostaje w scenie (gra się nie wczytuje): zmienia się tylko `rt.space` i układy obu zakładek. Okno przechodzi jako swobodne, tej samej wielkości. */
+function przeniesNaZakladke(id, na) {
+  const z = store.spaces.find(s => s.L.wins[id]), d = store.spaces.find(s => s.id === na), rt = RT.get(id), W = stage.clientWidth, Hh = stage.clientHeight;
+  if (!z || !d || z === d || phone || !W || !Hh) return null;
+  const Ls = z.L, Ld = d.L, przed = [clone(Ls), clone(Ld)], boki = Ls.floats.filter(f => f.przy === id).map(clone);
+  let f = Ls.floats.find(x => x.id === id); f = f ? clone(f) : null;
+  if (!f) { const r = rt?.rect || { x: W * 0.2, y: Hh * 0.1, w: W * 0.5, h: Hh * 0.7 }; f = { id, x: r.x / W, y: r.y / Hh, w: r.w / W, h: r.h / Hh }; }
+  f.anchor = null;
+  const ids = [id, ...boki.map(b => b.id)]; for (const k of ids) Ld.wins[k] = clone(Ls.wins[k]);
+  if (!Ls.floats.some(x => x.id === id) && leafIds(Ls.tree).length < 2) { // jedyne okno układu: zostaje po nim puste
+    const n = newWinId(); for (const k of ids) delete Ls.wins[k]; Ls.floats = Ls.floats.filter(x => !ids.includes(x.id)); Ls.wins[n] = { type: 'wybor', z: 1, pin: null, st: {} }; Ls.tree = leaf(n); Ls.max = null; Ls.focus = null;
+  } else closeWin(Ls, id);
+  Ld.max = null; Ld.floats.push(f, ...boki); Ld.focus = id;
+  for (const k of ids) { const r = RT.get(k); if (r) r.space = d.id; }
+  delete z.start; delete d.start;
+  poPrzejsciu();
+  return { id, z: z.id, d: d.id, ids, przed, po: [JSON.stringify(Ls), JSON.stringify(Ld)] };
+}
+function poPrzejsciu() { persist(); apply(); for (const x of allIds()) updateHead(x); renderTabs(); updateUndoUI(); }
+function cofnijPrzejscie(r) {
+  const z = store.spaces.find(s => s.id === r.z), d = store.spaces.find(s => s.id === r.d); if (!z || !d || !d.L.wins[r.id]) return false;
+  if (JSON.stringify(z.L) === r.po[0] && JSON.stringify(d.L) === r.po[1]) { // nic się od tej pory nie ruszyło: oba układy co do piksela jak były
+    z.L = clone(r.przed[0]); d.L = clone(r.przed[1]); if (space === z || space === d) L = space.L;
+    for (const k of r.ids) { const q = RT.get(k); if (q) q.space = z.id; }
+    poPrzejsciu();
+  } else przeniesNaZakladke(r.id, r.z);
+  return true;
+}
+function zapiszPrzejscie(r) {
+  const s = store.spaces.find(x => x.id === r.d), z = store.spaces.find(x => x.id === r.z); if (!s || !z) return null;
+  r.po = [JSON.stringify(z.L), JSON.stringify(s.L)];
+  const krok = { label: t('okno {0} na zakładkę „{1}”', nazwaOkna(s.L.wins[r.id]), spaceName(s)), przen: r, t: Date.now() }, hh = H(); logEv(krok.label); hh.undo.push(krok); hh.redo = []; updateUndoUI();
+  jtoast(t('Okno „{0}” jest na zakładce „{1}”.', nazwaOkna(s.L.wins[r.id]), spaceName(s)), { label: t('Cofnij'), act: () => { if (H().undo.at(-1) === krok) undo(); else cofnijPrzejscie(r); } }, 8000);
+  return krok;
+}
+const przeniesZMenu = (id, na) => { const r = przeniesNaZakladke(id, na); if (r) zapiszPrzejscie(r); };
+const zakladkaPod = (x, y) => [...tabsEl.querySelectorAll('.jk-tab:not([hidden])')].find(b => { const r = b.getBoundingClientRect(); return r.width && x >= r.left && x <= r.right && y >= r.top - 8 && y <= r.bottom + 4; }) || null;
 function raiseFloat(id) {
   id = czyjBok(id) || id;
   const i = L.floats.findIndex(f => f.id === id);
@@ -1763,6 +1829,7 @@ function headDown(e, id) {
   const f = fl ? L.floats.find(x => x.id === id) : null, orig = f ? clone(f) : null, wraca = f ? { ...przedTym(f) } : null;
   let f0 = orig, miejsce = null; // miejsce: the place at an edge the hand points at (MIEJSCE_NAZWA)
   const r0 = fl ? null : { ...(rects.wins[id] || rt.rect) };
+  let celZ = null, naBelce = false, czekaZ = 0, dalej = e.dalej || null; // celZ: zakładka, na którą przejdzie puszczone okno
   let hint = null, klawisze = null; // klawisze: the frame of a game or a tool that had the keyboard. While its window is carried Esc and Shift are for the hand; into the frame they went unheard
   const W = () => stage.clientWidth, Hh = () => stage.clientHeight;
   /* pulled off an edge or down from the whole field it has its own size again at once, and the hand holds the same part of its bar, as in Windows */
@@ -1848,9 +1915,43 @@ function headDown(e, id) {
     const bx = (fl ? 0 : dx) + o[0], by = (fl ? 0 : dy) + o[1];
     rt.el.style.transform = bx || by ? `translate(${Math.round(bx)}px, ${Math.round(by)}px)` : '';
   };
+  /* nagłówek zakładki ma pierwszeństwo przed górną krawędzią (dotąd puszczone tam okno rozlewało się na cały ekran) */
+  const nadZakladka = ev => {
+    const b = czyjBok(id) ? null : zakladkaPod(ev.clientX, ev.clientY), na = b && b.dataset.sp !== store.cur ? b.dataset.sp : null;
+    naBelce = !!b;
+    if (na !== celZ) {
+      tabsEl.querySelector('.jk-tab.cel')?.classList.remove('cel'); clearTimeout(czekaZ); celZ = na;
+      if (na) { b.classList.add('cel'); czekaZ = setTimeout(przejdz, 500); }
+    }
+    if (!b) return false;
+    target = null; zone = null; miejsce = null; sleep = null; compassEl.hidden = true; showDrop(null); rt.el.classList.remove('zasypia');
+    hint.hidden = !na; if (!na) return true;
+    hint.children[2].textContent = t('puść: przejdzie na „{0}”', spaceName(store.spaces.find(s => s.id === na))); hint.lastChild.hidden = true;
+    hint.style.left = clamp(ev.clientX + 14, 8, innerWidth - hint.offsetWidth - 8) + 'px'; hint.style.top = ev.clientY + 22 + 'px';
+    return true;
+  };
+  /* zatrzymane nad nagłówkiem: zakładka się przełącza, a okno jedzie w ręce dalej */
+  const przejdz = () => {
+    const na = celZ, ev = lastEv; if (!na || !started) return;
+    zdejmij(); settle();
+    const gdzie = nowRect(); if (fl) { Object.assign(f, orig); L.max = before.max; }
+    if (dalej) cofnijPrzejscie(dalej); // z drugiej zakładki na trzecią to wciąż jeden krok, liczony od pierwszej
+    const r = przeniesNaZakladke(id, na); setSpace(na);
+    const q = L.floats.find(x => x.id === id); if (!q) return;
+    q.x = gdzie.x / W(); q.y = gdzie.y / Hh(); apply(); if (r) r.po = [r.po[0], JSON.stringify(L)];
+    headDown({ button: 0, clientX: ev.clientX, clientY: ev.clientY, pointerId: pid, shiftKey: shift, target: rt.head, dalej: r }, id);
+  };
+  const zdejmij = () => {
+    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+    removeEventListener('keydown', onShift, true); removeEventListener('keyup', onShift, true);
+    try { rt.head.releasePointerCapture(pid); } catch { /* gone */ }
+    clearTimeout(czekaZ); tabsEl.querySelector('.jk-tab.cel')?.classList.remove('cel');
+    root.classList.remove('dragging'); hint?.remove(); showDrop(null); compassEl.hidden = true; drag = null;
+  };
   const showZone = ev => {
     const sr = stageRect(), px = ev.clientX - sr.left, py = ev.clientY - sr.top;
     target = null; zone = null;
+    if (nadZakladka(ev)) return;
     const k = fl ? krawedz(ev) : null; miejsce = k && k.miejsce || null; sleep = fl ? (k && k.side ? k : null) : sleepAt(ev);
     rt.el.classList.toggle('zasypia', !!sleep);
     hint.hidden = !sleep;
@@ -1915,16 +2016,18 @@ function headDown(e, id) {
   };
   const settle = () => { clearTimeout(slideT); rt.el.style.transform = ''; rt.el.classList.remove('niesione', 'zasypia', 'jedzie', 'wysuwa'); };
   const finish = (ev, cancel) => {
-    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
-    removeEventListener('keydown', onShift, true); removeEventListener('keyup', onShift, true);
-    try { rt.head.releasePointerCapture(pid); } catch { /* gone */ }
-    root.classList.remove('dragging');
-    hint?.remove(); showDrop(null); compassEl.hidden = true;
-    drag = null;
+    zdejmij();
     if (!started) { settle(); return; }
     swallowClick(); if (klawisze && !(sleep && !cancel)) dajGrzeKlawisze(klawisze);
-    if (cancel) { settle(); replaceL(before); return; }
+    if (cancel) { settle(); replaceL(before); if (dalej) { cofnijPrzejscie(dalej); setSpace(dalej.z); } return; }
     hintDone(); // the first real carry of a window: the hint has done its job
+    if (naBelce) { // puszczone na belce: nic nie rozlewa się na ekran
+      settle(); const na = celZ; if (fl) { Object.assign(f, orig); L.max = before.max; }
+      if (na) { if (dalej) cofnijPrzejscie(dalej); const r = przeniesNaZakladke(id, na); if (r) zapiszPrzejscie(r); else apply(); }
+      else { apply(); if (dalej) zapiszPrzejscie(dalej); }
+      return;
+    }
+    if (dalej) { settle(); if (miejsce) naMiejsce(f, miejsce === 'cale' ? 'lewa' : miejsce, wraca); apply(); persist(); zapiszPrzejscie(dalej); return; } // przyszło z innej zakładki: jeden krok cofania
     if (miejsce) { // where the picture stood
       settle(); const m = miejsce, cale = m === 'cale';
       if (cale) { Object.assign(f, wraca); L.max = id; L.lens = false; } else naMiejsce(f, m, wraca);
@@ -1959,6 +2062,7 @@ function headDown(e, id) {
   const up = ev => { if (ev.pointerId === pid) finish(ev, false); };
   document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
   drag = { cancel: () => finish(null, true) };
+  if (dalej) { lastEv = e; begin(); }
 }
 /* a drag that ended on a button must not also click it */
 function swallowClick() {
@@ -2136,7 +2240,7 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
       h('span', { class: 'mi-i' }, it.probka ? h('i', { class: 'mi-pr', style: { background: it.probka } }) : it.icon ? icon(it.icon, 15) : it.checked ? icon('check', 15) : null),
       h('span', { class: 'mi-l' }, h('span', { text: it.label }), it.desc ? h('small', { text: it.desc }) : null),
       it.hint ? h('kbd', { class: 'mi-h', text: it.hint }) : it.sub ? icon('arrowR', 13, 'mi-sub') : null);
-    if (it.dubel) b.dataset.dubel = '1'; btns.push(b); el.append(b);
+    if (it.dubel) b.dataset.dubel = '1'; if (it.szukaj) b.dataset.szukaj = it.szukaj; btns.push(b); el.append(b);
   }
   // anywhere in the menu (an item, a group's title, the margin): caught before it reaches what it landed on
   el.addEventListener('click', ev => { if (ev.detail > 1 && performance.now() - openedAt < 700) { ev.stopPropagation(); ev.preventDefault(); close(); opts.onDouble?.(); } }, true);
@@ -2151,7 +2255,7 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
   if (szuk) {
     const bezOgonkow = s => String(s).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const rysuj = () => { const q = bezOgonkow(szuk.value.trim()).split(/\s+/).filter(Boolean); el.classList.toggle('szuka', !!q.length); const widac = new Set();
-      for (const b of btns) { const s = bezOgonkow(b.textContent), on = q.every(x => s.includes(x)) && !(b.dataset.dubel && q.length); b.hidden = !on; if (on) widac.add(b); }
+      for (const b of btns) { const s = bezOgonkow(b.textContent + ' ' + (b.dataset.szukaj || '')), on = q.every(x => s.includes(x)) && !(b.dataset.dubel && q.length); b.hidden = !on; if (on) widac.add(b); }
       let glowa = null; for (const x of el.children) { if (x.classList.contains('mi-head')) { glowa = x; x.hidden = true; } else if (widac.has(x) && glowa) { glowa.hidden = false; glowa = null; } }
       const n = q.length ? btns.filter(b => !b.hidden && !b.disabled).sort((a, b) => (bezOgonkow(b.querySelector('.mi-l span').textContent).startsWith(q[0]) ? 1 : 0) - (bezOgonkow(a.querySelector('.mi-l span').textContent).startsWith(q[0]) ? 1 : 0))[0] : null; for (const b of btns) b.classList.toggle('pod-enter', b === n); };
     szuk.addEventListener('input', rysuj);
@@ -2222,6 +2326,8 @@ function winMenu(id, anchor, at) {
     !phone ? { label: mx ? powrotNapis() : t('Na cały ekran'), icon: mx ? 'restore' : 'max', hint: mx ? 'Esc' : 'Ctrl+Spacja', act: () => toggleMax(id) }
       : { label: pelnyTel === id ? t('Wróć do układu') : t('Na cały ekran'), icon: pelnyTel === id ? 'restore' : 'max', act: () => toggleMax(id) },
     ...(!phone && fl && !w.st?.oglad ? miejscaWMenu(id) : []),
+    !phone && fl && !h0 ? { label: t('Zawsze na wierzchu'), desc: t('zostaje nad innymi, także gdy klikasz w inne'), icon: 'pin', checked: !!L.floats.find(f => f.id === id).gora, act: () => commit(t('okno {0}: zawsze na wierzchu', tname(id)), () => { const q = L.floats.find(f => f.id === id); if (q.gora) delete q.gora; else q.gora = 1; }) } : null,
+    !phone && !h0 && store.spaces.length > 1 ? { label: t('Przenieś na zakładkę'), icon: 'dock', sub: b => openMenu(b, [{ head: t('Przenieś okno na zakładkę') }, ...store.spaces.filter(s => s.id !== store.cur).map(s => ({ label: spaceName(s), icon: PRESET_ICON[s.preset] || 't_karta', act: () => przeniesZMenu(id, s.id) }))]) } : null,
     bokTu(id) ? { label: bokOkna(id) ? t('Schowaj panel przy oknie') : t('Panel przy oknie'), desc: bokTwarze(id).map(x => x.nazwa).join(' · '), icon: 'info', hint: 'N', act: () => { if (bokOkna(id)) bokZamknij(id); else bokPrzelacz(id); } } : null,
     phone || czyjBok(id) ? null : { label: polkaOtwarta(id) ? t('Schowaj półkę') : t('Półka: co tu postawić'), icon: 't_wybor', hint: 'T', act: () => polkaPrzelacz(id) },
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
@@ -2973,7 +3079,7 @@ function klawiszeGry() {
    resting there (second line, 16 Dec: a hand working with Tab elsewhere lost its keyboard into a game). A field being
    written in keeps its keys, as in Blender: then the pane lies over the game, and its click gives the game the keys. */
 const piszeWPolu = () => { const a = document.activeElement; return !!a && (/^(input|textarea|select)$/i.test(a.tagName) || a.isContentEditable); };
-function dajGrzeKlawisze(fr) { try { fr.focus(); fr.contentWindow?.focus(); } catch { /* a click inside the game still gives it the keys */ } }
+function dajGrzeKlawisze(fr) { ramkaNajechana = Date.now(); try { fr.focus(); fr.contentWindow?.focus(); } catch { /* a click inside the game still gives it the keys */ } }
 /* until the game draws its first picture its window shows the still of that game, not an empty dark box (his recording, 24 Dec: three and a half seconds of
    nothing after „Zagraj”). It goes when the page has loaded, or at once under the hand's press, so it never stands between him and the game. */
 function ramkaObraz(wr, frame, r) {
@@ -2990,6 +3096,7 @@ function ramkaZTarcza(frame, r = null) {
     const w = okno(), id = w?.dataset.id;
     if (!id || !L.wins[id] || document.activeElement === frame) return;
     if (piszeWPolu()) { w.classList.add('gra-czeka'); return; }
+    if (przykryte(id) && !LIVE.get(id)?.hello) { if (document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } return; } // przykryta: klik ma ją wyciągnąć, a tego nie słychać, gdy ramka już ma fokus
     focusWin(id, true);
     dajGrzeKlawisze(frame);
   });
