@@ -737,3 +737,45 @@ test('WY33. cudza wersja nowego narzędzia: dom jej nie nadpisuje i mówi, że t
   d.zNowym({ nowe: undefined, rzecz: o.id, od: obca }); await d.wdroz();
   assert.deepEqual(d.outlinery().map((r) => [r.id, d.nr1(r)]), [[o.id, '2']]);
 });
+
+test('WY34. bliźniaka poznaje się po obu nazwach z wpisu: tej ze spisu i tej, pod którą narzędzie ma stać w domu', async () => {
+  for (const nazwa of ['Piła do modeli', 'pila']) {
+  const d = await domZNowym({ wpis: { nazwa: 'pila', nazwa_w_domu: 'Piła do modeli' } }), kod = await d.kod('agent-neon', lista('reka'));
+  const reczna = await d.R('agent-neon', { co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa, opis: 'położona ręką', kod } });
+  await d.wdroz(); await d.wdroz();
+  assert.deepEqual([d.outlinery().map((r) => r.id), (await d.stan()).stan], [[reczna.rzecz], 'blizniak'], nazwa);
+  }
+});
+
+test('WY35. klucz zmieniony w spisie po przemianowaniu: to dalej to samo narzędzie, odłożone zostaje odłożone, a odrzucona propozycja nie pyta drugi raz', async () => {
+  const d = await domZNowym(); await d.wdroz();
+  let o = d.outlinery()[0]; assert.ok(o);
+  await d.R('jozz', { co: 'poloz', rodzaj: 'gosc/1', rzecz: o.id, wersja: o.wersja, cechy: { ...o.cechy, nazwa: 'Spis części' } });
+  d.zNowym({ nowe: 'spis-czesci' }); await d.wdroz(); await d.przeprowadz(); await d.wdroz();
+  assert.deepEqual(d.outlinery().map((r) => [r.id, r.cechy.nazwa]), [[o.id, 'Spis części']]);
+  d.pliki.set(OUT, lista(2)); await d.wdroz();
+  o = d.outlinery()[0]; assert.deepEqual([d.outlinery().length, d.nr1(o)], [1, '2'], 'następna wersja wchodzi do niego');
+  await d.R('jozz', { co: 'odloz', rzecz: o.id, wersja: o.wersja, powod: 'nie teraz' });
+  d.zNowym({ nowe: 'jeszcze-inny' }); await d.wdroz();
+  assert.deepEqual(d.outlinery().map((r) => [r.id, r.odlozone]), [[o.id, true]]);
+  assert.equal((await slowa(d)).filter((x) => /^Nowe narzędzie/.test(x.cechy.tresc)).length, 1);
+  // propozycja odrzucona pod starym kluczem
+  const e = await domZNowym(), rz = await e.rz(); await e.R('jozz', { co: 'poloz', rodzaj: 'gosc/1', rzecz: e.id, wersja: rz.wersja, obszar: null, cechy: rz.cechy });
+  await e.wdroz(); await e.R('jozz', { co: 'odrzuc', propozycja: (await e.czekaja())[0].id });
+  e.zNowym({ nowe: 'spis-czesci' }); await e.wdroz();
+  assert.deepEqual([(await e.czekaja()).length, e.outlinery().length, (await e.stan()).stan], [0, 0, 'zdjeta']);
+  // dwa klucze z jednego pliku: drugi wpis odpada z powodem, a nie bierze cudzej rzeczy
+  const f = await domZNowym(); f.pliki.set(SPIS, JSON.stringify({ narzedzia: [NOWY, { ...NOWY, nowe: 'drugi' }] })); await f.wdroz();
+  assert.equal(f.outlinery().length, 1); assert.match((await f.zad('', '/api/srodowisko/opis?czesci=wydania')).tekst, /z tego samego pliku zakłada już/);
+});
+
+test('WY36. dom pada między założeniem narzędzia a zdaniem o nim: zdanie pada przy następnym obejściu, raz', async () => {
+  const d = await domZNowym(); d.nr++; d.teraz += 10 * MINUTA; d.obudz(); await d.m._zasiew();
+  const ruch = d.m.srod.ruch.bind(d.m.srod);
+  d.m.srod.ruch = async (kto, x, ...reszta) => { if (/^wyd-slowo-nowe_/.test(x.op)) throw new Error('prąd'); return ruch(kto, x, ...reszta); };
+  await d.m.alarm(); assert.equal(d.outlinery().length, 1);
+  const zdania = async () => (await slowa(d)).filter((x) => /^Nowe narzędzie/.test(x.cechy.tresc)).length;
+  assert.equal(await zdania(), 0, 'scena: narzędzie stoi, a zdania nie ma');
+  d.obudz(); await d.wdroz(); assert.equal(await zdania(), 1);
+  await d.wdroz(); await d.przeprowadz(); await d.wdroz(); assert.deepEqual([await zdania(), d.outlinery().length], [1, 1]);
+});
