@@ -2164,4 +2164,8 @@ const EN = {
   'Stan według notatki w repo': 'State according to the note in the repo', 'gałęzi': 'branches', '{0} do Twojej decyzji': '{0} for your decision', '{0} zdecydowanych': '{0} decided',
   'Aktywność z {0} dni: {1}': 'Activity over {0} days: {1}', 'Drobne: kliknij, żeby przybliżyć; drugie kliknięcie wraca': 'Small: click to zoom in; a second click goes back',
   'Złap za nazwę, żeby nieść całą rodzinę': 'Grab the name to carry the whole family',
+  'jest nowsza Jaskinia': 'there is a newer Jaskinia', 'Jest nowsza Jaskinia niż ta na ekranie.': 'There is a newer Jaskinia than the one on the screen.', 'Odśwież': 'Refresh', 'nowsza Jaskinia': 'newer Jaskinia',
+  'Ta strona jest starsza od domu. Kliknij, a powiem, co się stanie.': 'This page is older than the house. Click, and I will say what happens.', 'Jest nowsza Jaskinia niż ta na ekranie': 'There is a newer Jaskinia than the one on the screen',
+  'Układ, karteczki i niewysłany tekst zostają.': 'The layout, notes and unsent text stay.', 'To, co gra w oknie, zacznie się od nowa, a zapisana praca wróci.': 'What plays in a window starts anew, and saved work comes back.', 'Najpierw zobacz, co nowego': 'First see what is new',
+  'wersja gry': 'a version of a game',
 };

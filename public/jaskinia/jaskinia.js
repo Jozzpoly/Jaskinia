@@ -8933,6 +8933,10 @@ const EN = {
   'Stan według notatki w repo': 'State according to the note in the repo', 'gałęzi': 'branches', '{0} do Twojej decyzji': '{0} for your decision', '{0} zdecydowanych': '{0} decided',
   'Aktywność z {0} dni: {1}': 'Activity over {0} days: {1}', 'Drobne: kliknij, żeby przybliżyć; drugie kliknięcie wraca': 'Small: click to zoom in; a second click goes back',
   'Złap za nazwę, żeby nieść całą rodzinę': 'Grab the name to carry the whole family',
+  'jest nowsza Jaskinia': 'there is a newer Jaskinia', 'Jest nowsza Jaskinia niż ta na ekranie.': 'There is a newer Jaskinia than the one on the screen.', 'Odśwież': 'Refresh', 'nowsza Jaskinia': 'newer Jaskinia',
+  'Ta strona jest starsza od domu. Kliknij, a powiem, co się stanie.': 'This page is older than the house. Click, and I will say what happens.', 'Jest nowsza Jaskinia niż ta na ekranie': 'There is a newer Jaskinia than the one on the screen',
+  'Układ, karteczki i niewysłany tekst zostają.': 'The layout, notes and unsent text stay.', 'To, co gra w oknie, zacznie się od nowa, a zapisana praca wróci.': 'What plays in a window starts anew, and saved work comes back.', 'Najpierw zobacz, co nowego': 'First see what is new',
+  'wersja gry': 'a version of a game',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -13445,6 +13449,7 @@ function snapPrzerwa() {
 function renderSnap() {
   const el = bar && bar.querySelector('.jk-snap');
   if (!el) return;
+  nowszaPokaz(); // 57e-nowsza.js
   const age = snapAgeDays(), ile = cnIle(), nowe = () => (ile ? h('em', { class: 'snap-n', text: tn(ile, 'nowa rzecz', 'nowe rzeczy', 'nowych rzeczy') }) : null);
   // where the data came from (ladowanie.mjs): the house's document, or the old Jaskinia's file when the house did not answer
   const Z = D.estate.zrodla, skad = !Z ? t('dane') : Z.zlozone === 'dom' ? t('dane z domu') : t('dane ze starej');
@@ -16366,7 +16371,7 @@ function boot() {
   updateSelStyle(); renderSelBox(); renderTabs(); updateUndoUI();
   if (document.fonts) document.fonts.ready.then(() => selZwin()); // the display face changes the names' widths once it loads
   if (typeof ResizeObserver === 'function') { const obok = new ResizeObserver(() => selZwin()); for (const x of selBox.parentElement.children) if (x !== selBox) obok.observe(x); } // a neighbour in the bar came or grew (a word to him, a request): the chip gives way again (24 Dec: „ReflexBr” beside the number)
-  bindKeys(); ustStart();
+  bindKeys(); ustStart(); nowszaStart();
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
@@ -16454,7 +16459,7 @@ function boot() {
   firstHint();
   routeStart();
   handleLegacy(); // what older builds wrote while this one was closed
-  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, pulpityCzytaj, prefs, openSettings, readBackups, persistNow, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
+  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, pulpityCzytaj, prefs, openSettings, readBackups, persistNow, nowszaPytaj, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
     live: () => [...LIVE.values()].map(e => ({ id: e.id, url: e.url, gosc: e.gosc, hello: e.hello, state: e.state, sigs: [...e.sigs.keys()], n: Object.fromEntries([...e.sigs].map(([k, v]) => [k, v.v.length])), evs: e.evs.map(x => x.text), marks: e.marks.length, last: e.last, vis: e.vis })) };
 }
 
@@ -21606,10 +21611,17 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { 
 const START_CZEKA = 'jaskinia:start:polozyc'; // laid from another tab, while Start was not on the screen: it takes them in when it stands
 const START_ZNAK = { siedlisko: 't_praca', gosc: 't_przyrzad', kanal: 't_rozmowa', slowo: 't_rozmowa', pulpit: 'layers', plik: 't_materialy', wersja: 'play' };
 const startZnak = g => (ICONS[g] ? g : 't_karta');
+const startIkona = (g, px) => (String(g).startsWith('repo~') && R[g.slice(5)] ? B.sigil(R[g.slice(5)], px) : icon(startZnak(g), px)); // a shortcut to a project carries the project's own rings (25 Dec: a chain link said nothing about whose it was)
+/* a link into Jaskinia shows what it leads to: the project or the game, with its name and picture */
+function startLink(w) {
+  const m = /^\/jaskinia\/#(repo|gra)~([^~]+)(~.*)?$/.exec(w.url || ''), r = m && R[(() => { try { return decodeURIComponent(m[2]); } catch { return m[2]; } })()]; if (!r) return { glif: 'link', ton: 'link' };
+  if (m[1] === 'repo') return { nazwa: w.moja || r.short || r.name, opis: t('projekt'), glif: 'repo~' + r.name, ton: 'link' };
+  const o = B.obrazGry(r); return { nazwa: w.moja || w.n || r.short || r.name, opis: m[3] ? t('wersja gry') : t('gra'), glif: 'play', ton: 'gra', obraz: o ? o.src : '' };
+}
 function startOpisz(w) {
   if (w.r === 'okno') { const T = TYPES[w.okno]; return { nazwa: w.moja || (T ? t(T.name) : w.n || w.okno), opis: T ? t(T.desc) : t('Tego okna już nie ma.'), glif: startZnak(T && T.glyph), ton: 'okno' }; }
   if (w.r === 'gra') { const r = R[w.repo], o = r && B.obrazGry(r); return { nazwa: w.moja || (r ? r.short || r.name : w.n || w.repo), opis: t('gra'), glif: 'play', ton: 'gra', obraz: o ? String(o.src || o) : '' }; }
-  if (w.r === 'link') return { glif: 'link', ton: 'link' }; if (w.r === 'teczka') return { nazwa: w.moja || w.n || t('Teczka'), ton: 'teczka', glif: 'teczka' };
+  if (w.r === 'link') return startLink(w); if (w.r === 'teczka') return { nazwa: w.moja || w.n || t('Teczka'), ton: 'teczka', glif: 'teczka' };
   if (w.r !== 'rzecz') return {};
   const g = w.k === 'gosc' ? guestNow(w.id) : null, p = w.k === 'siedlisko' ? praceLista().find(x => x.id === w.id) : null, k = w.k === 'kanal' && RZ.kanaly ? RZ.kanaly.get(w.id) : null, nz = p ? p.nazwa : g ? g.tytul : k ? '#' + k.nazwa : '';
   return { nazwa: w.moja || nz || w.n || t('rzecz z domu'), opis: p ? (guestNow(p.gosc) ? t('praca w: {0}', guestNow(p.gosc).tytul) : t('praca')) : g ? lstr(g.opis, 90) : k ? lstr(k.opis, 90) || t('rozmowa') : { pulpit: t('pulpit z domu'), slowo: t('słowo w rozmowie'), plik: '' }[w.k] ?? '',
@@ -21770,7 +21782,7 @@ function startPasRysuj() { // one strip for Start and for a tab that is a desk; 
     if (pulp) fill(pulp, pokaz);
   }
 }
-const startPowloka = () => ({ pasekOkien: h('div', { class: 'prz-okna', role: 'toolbar', 'aria-label': t('Okna nad Startem') }), pokazPulpit: startPokazPulpit, ikona: (g, px) => icon(startZnak(g), px), opiszPolozona: startOpisz, obrazPolozonej: startObraz, otworzPolozona: startOtworz, wybierzDoPolozenia: startWybierz, plikNaStart: startPlik, obrazTla: startObrazTla, tla: startTla, tloZPliku: startTloZPliku, zAdresu: startZAdresu,
+const startPowloka = () => ({ pasekOkien: h('div', { class: 'prz-okna', role: 'toolbar', 'aria-label': t('Okna nad Startem') }), pokazPulpit: startPokazPulpit, ikona: startIkona, opiszPolozona: startOpisz, obrazPolozonej: startObraz, otworzPolozona: startOtworz, wybierzDoPolozenia: startWybierz, plikNaStart: startPlik, obrazTla: startObrazTla, tla: startTla, tloZPliku: startTloZPliku, zAdresu: startZAdresu,
   ktoWidzi: () => (miejsceJa === true ? t('Widzi ją każdy, kto wejdzie do Jaskini, tak jak cały Start. Gotowe? Dotknij obok.') : t('Zostaje w tej przeglądarce. Gotowe? Dotknij obok.')) });
 
 /* ---------- the desk under the windows of a tab (24 Dec 2026, Opus czatu) ----------
@@ -21954,7 +21966,7 @@ function podlogaKarta() { if (PDL.karta) { pdlZamknij('karta'); return; } pdlPan
 function pdlKartaRysuj() {
   if (!PDL.karta) return; const a = pdlApi(), z = a ? a.zaznaczone : [], r = z.length === 1 ? a.rzeczyStartu().find(x => x.id === z[0]) : null, w = r && r.dodane, p = w && w.r === 'gra' ? w.repo : null;
   const nazwa = r && !w ? Object.keys(R).find(n => (((D.estate || {}).zrodla || {}).repo_id || {})[n] === r.id || n === r.id) : p, klucz = w && !p ? 'd:' + r.id + r.nazwa : nazwa || store.sel, el = PDL.karta.querySelector('.pdl-kt'); if (el.dataset.klucz === klucz) return; el.dataset.klucz = klucz;
-  if (w && !p) { const o = startOpisz(w), txt = w.r === 'notatka' ? w.tekst : o.opis; fill(el, h('div', { class: 'jk-pad pdl-k1' }, w.r === 'notatka' ? null : icon(startZnak(o.glif), 34), h('h3', { text: r.nazwa }), txt && txt.trim() !== r.nazwa.trim() ? h('p', { text: txt }) : null, r.zawartosc ? h('ul', null, r.zawartosc.map(x => h('li', { text: x.nazwa }))) : null, h('button', { class: 'btn', type: 'button', text: w.r === 'notatka' ? t('Pisz na karteczce') : t('Otwórz'), onclick: () => pdlApi()?.otworzPolozona(r.id) }))); return; }
+  if (w && !p) { const o = startOpisz(w), txt = w.r === 'notatka' ? w.tekst : o.opis; fill(el, h('div', { class: 'jk-pad pdl-k1' }, w.r === 'notatka' ? null : startIkona(o.glif, 34), h('h3', { text: r.nazwa }), txt && txt.trim() !== r.nazwa.trim() ? h('p', { text: txt }) : null, r.zawartosc ? h('ul', null, r.zawartosc.map(x => h('li', { text: x.nazwa }))) : null, h('button', { class: 'btn', type: 'button', text: w.r === 'notatka' ? t('Pisz na karteczce') : t('Otwórz'), onclick: () => pdlApi()?.otworzPolozona(r.id) }))); return; }
   el.replaceChildren(R[klucz] && B.repoView ? B.repoView(R[klucz]) : h('p', { class: 'jk-empty jk-pad', text: t('Zaznacz coś na pulpicie, a tu stanie jego karta.') }));
 }
 
@@ -28159,6 +28171,9 @@ ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'wlasny-motyw', kiedy: '2026-12-25T07:06:00+01:00', kto: 'Opus czatu', co: 'Twój motyw, na każdym urządzeniu', zdanie: 'Ustawienia, „Wygląd”: „Zrób z tego swój motyw” robi kopię z Twoją nazwą. Psujesz ją suwakami, zapisujesz, gdy trafisz, a „Wróć do zapisanego” oddaje to miejsce. Motyw, kolory, ruch okien i język idą teraz za Tobą także na telefon.', link: '#ustawienia', obraz: 'wlasny-motyw', film: 1 },
+  { id: 'schowek', kiedy: '2026-12-25T07:04:00+01:00', kto: 'Opus czatu', co: 'Ctrl+C na rzeczy, Ctrl+V na pulpicie', zdanie: 'Najedź na projekt, grę albo pracę i naciśnij Ctrl+C. Ctrl+V na pulpicie kładzie skrót tam, gdzie masz kursor, a w rozmowie i w każdym polu tekstowym wkleja link.', link: '#pulpit', obraz: 'schowek', film: 1 },
+  { id: 'rodzina-wszedzie', kiedy: '2026-12-25T07:02:00+01:00', kto: 'Opus czatu', co: 'Rodzina zmienia się wszędzie', zdanie: 'Przeciągnij na Starcie projekt do innej rodziny albo nazwij ją po swojemu, a mapa, „Skocz do…” i każde inne okno mówią od tej chwili to samo. „Wróć do swojej” w menu kafla oddaje rodzinę z danych.', link: '#start', obraz: 'rodzina-wszedzie', film: 1 },
   { id: 'pulpit-zakladka', kiedy: '2026-12-25T02:50:00+01:00', kto: 'Opus czatu', co: 'Czysty pulpit na jedną robotę', zdanie: 'Plus obok zakładek daje „Pusty pulpit”. T otwiera okno z listy, okno dociągnięte do krawędzi zajmuje połowę, a dwuklik w puste miejsce pisze karteczkę. Nazwij go i zamknij kartę: po powrocie stoi tak samo.', link: '#pulpit', obraz: 'pulpit-zakladka', film: 1 },
   { id: 'wszystkie-pulpity', kiedy: '2026-12-25T02:48:00+01:00', kto: 'Opus czatu', co: 'Wszystkie pulpity naraz', zdanie: 'Ikona warstw obok zakładek (klawisz W) pokazuje każdy pulpit w małym. Okno przeciągasz z jednego na drugi, a kilka liter znajduje to, w którym jest gra albo rozmowa. Alt+` przełącza okna, jak w systemie.', link: '#wszystkie-pulpity', obraz: 'wszystkie-pulpity', film: 1 },
   { id: 'jedna-reka', kiedy: '2026-12-25T02:46:00+01:00', kto: 'Opus czatu', co: 'Weź rzecz i upuść, gdzie chcesz', zdanie: 'Gra, projekt, praca albo słowo z rozmowy dają się wziąć w rękę. Na pulpicie otwiera się okno, z Altem zostaje ikona, w polu rozmowy wchodzi link, a nad zakładką otwiera się tamten pulpit. Napis mówi to, zanim puścisz.', link: '#pulpit', obraz: 'jedna-reka', film: 1 },
@@ -28314,6 +28329,44 @@ document.head.append(h('style', { id: 'jk-cn-styl', text: `
  .cn .cn-kb .wr-t{padding:6px 9px;gap:1px;align-content:center;grid-template-rows:auto auto auto}.cn .cn-kb .wr-t b{font:700 13.5px/1.2 var(--font-text,inherit)}.cn .cn-kb .cn-z{font-size:12px;line-height:1.35;-webkit-line-clamp:2}.cn .cn-kb .wr-t small{font-size:11px}.cn .cn-kb .cn-fl{right:auto;left:7px;top:7px}.cn h3{font-size:14px;margin-bottom:6px}.cn .cn-obie{gap:12px 18px}}
 @container okno (max-height:430px) and (max-width:480px){.cn .cn-kb.pierwsza .wr-k{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr)}.cn .cn-kb.pierwsza .pr-ob.duza{height:100%;min-height:72px;aspect-ratio:auto}.cn .cn-kb.pierwsza .wr-t b{font-size:15px}.cn .cn-kb.pierwsza .cn-z{font-size:12.5px;-webkit-line-clamp:3}}
 .jk-snap .snap-n{font-style:normal;font-size:11px;font-weight:650;color:var(--hand);white-space:nowrap}
+` }));
+
+/* ---------- a newer Jaskinia than the one on the screen (25 Dec 2026, Opus czatu) ----------
+   He keeps Jaskinia open for days, and we release it many times a day. Nothing told him that the page in front of him is from yesterday: what he had just been told about was not
+   there, and an old page beside a new one wrote over it (the trials of 25 Dec). So the page asks for the mark of its own code (the ETag of jaskinia.js: an answer without a body,
+   from the edge, nothing in the house is read) when he comes back to it after a while, and every half an hour while he looks at it. When the mark is another one, a quiet word
+   stands in the bar and stays. Nothing reloads by itself: a game may be running, or a sentence half written. */
+const NOWSZA = { znak: null, t: 0, jest: false, el: null }, NOWSZA_CO = 30 * 60e3, NOWSZA_WROCIL = 4 * 60e3;
+async function nowszaPytaj() {
+  if (NOWSZA.jest || !hasMiejsce()) return; NOWSZA.t = Date.now();
+  const src = (document.querySelector('script[src*="jaskinia.js"]') || {}).src; if (!src) return;
+  const znak = async o => { try { const r = await fetch(src, { signal: AbortSignal.timeout(8000), ...o }); r.body?.cancel(); return r.ok ? String(r.headers.get('etag') || '').replace(/^W\//, '') : null; } catch { return null; } }; // the edge marks a compressed answer with W/, the same file all the same
+  if (!NOWSZA.znak) NOWSZA.znak = await znak({ cache: 'only-if-cached', mode: 'same-origin' }); // the very file this page runs, out of the browser's own memory
+  const z = await znak({ method: 'HEAD', cache: 'no-store' });
+  if (!z) return; if (!NOWSZA.znak) { NOWSZA.znak = z; return; }
+  if (z === NOWSZA.znak) return; NOWSZA.jest = true; logEv(t('jest nowsza Jaskinia')); nowszaPokaz();
+}
+function nowszaPokaz() {
+  if (!NOWSZA.jest || !bar) return;
+  if (phone) { if (!NOWSZA.el) { NOWSZA.el = true; jtoast(t('Jest nowsza Jaskinia niż ta na ekranie.'), { label: t('Odśwież'), act: nowszaWez }, 60000); } return; }
+  if (NOWSZA.el && NOWSZA.el !== true && NOWSZA.el.isConnected) return; const snap = bar.querySelector('.jk-snap'); if (!snap) return;
+  NOWSZA.el = h('button', { class: 'jk-nowsza', type: 'button', title: t('Ta strona jest starsza od domu. Kliknij, a powiem, co się stanie.'), onclick: e => nowszaMenu(e.currentTarget) }, icon('reset', 13), h('span', { text: t('nowsza Jaskinia') })); snap.after(NOWSZA.el);
+}
+const nowszaGra = () => allIds().some(id => typeOf(L.wins[id]).live || L.wins[id].type === 'gra');
+function nowszaMenu(a) {
+  openMenu(a, [{ head: t('Jest nowsza Jaskinia niż ta na ekranie') },
+    { note: t('Układ, karteczki i niewysłany tekst zostają.') + (nowszaGra() ? ' ' + t('To, co gra w oknie, zacznie się od nowa, a zapisana praca wróci.') : '') },
+    { label: t('Odśwież'), icon: 'reset', act: nowszaWez }, { label: t('Najpierw zobacz, co nowego'), icon: 't_nowe', act: () => cnOtworz() }]);
+}
+function nowszaWez() { persistNow(); location.reload(); }
+function nowszaStart() {
+  setTimeout(nowszaPytaj, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - NOWSZA.t > NOWSZA_WROCIL) nowszaPytaj(); });
+  setInterval(() => { if (!document.hidden && Date.now() - NOWSZA.t > NOWSZA_CO) nowszaPytaj(); }, 60e3);
+}
+document.head.append(h('style', { id: 'jk-nowsza-styl', text: `
+.jk-nowsza{display:inline-flex;align-items:center;gap:5px;flex:none;height:22px;padding:0 9px 0 7px;border:0;border-radius:999px;background:color-mix(in srgb,var(--hand) 18%,transparent);color:var(--ink);font:inherit;font-size:11.5px;font-weight:650;white-space:nowrap;cursor:pointer}
+.jk-nowsza:hover{background:color-mix(in srgb,var(--hand) 30%,transparent)}.jk .jk-bar.pas-dane .jk-nowsza span{display:none}.jk .jk-bar.pas-dane .jk-nowsza{padding:0 6px}
 ` }));
 
 /* ---------- window.Jaskinia: what other tools may use (v6) ----------
@@ -29063,6 +29116,7 @@ function cialoZReki(id) {
      #pulpit~id   a desk of the house, exactly as somebody left it (59e-pulpit.js); the same as /rzecz/name-id; #pulpity: the list of them
      #przeglad, #granie, #statystyki, #projekt, #sciana, #start, #tworzenie: that tab, whole; closed, it comes back
      #uklad~id    any other layout (a tab), by its id or its name
+     #ustawienia  the settings; #ustawienia~wyglad (zachowanie, jezyk, uklady, …) that section of them
      #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama): that window; an address Jaskinia does not know says so
    The bar names what stands in the window under his hand (59a-linki.js, ustawPasek), else the selected project, through replaceState, which never adds a history step. While the phone's
    Back guard stands (50-shell.js: one history entry under the sheets), the address is left as it is: the entry under the
@@ -29119,6 +29173,7 @@ function route(hash, inner) {
     setSpace(sp.id);
     return true;
   }
+  if (k === 'ustawienia') { openSettings(v.toLowerCase() || 'wyglad'); logEv(t('adres: {0}', '#' + h0)); return true; }
   const type = ROUTE_WIN[k];
   if (type && TYPES[type]) { openWinOfType(type, { free: true, w: 0.62, h: 0.82 }); logEv(t('adres: {0}', '#' + h0)); return true; }
   return false;
