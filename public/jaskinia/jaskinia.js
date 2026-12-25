@@ -9338,7 +9338,7 @@ function repair(st) {
   if (!R[st.sel]) st.sel = defaultSel();
   st.saved = st.saved.filter(x => x && typeof x.id === 'string' && x.data && typeof x.data === 'object' && (x.kind === 'space' || x.kind === 'all'));
   st.trash = st.trash.filter(x => x && typeof x.id === 'string' && typeof x.kind === 'string').slice(0, TRASH_MAX);
-  const pulpity = new Set(good.filter(sp => sp.L.podloga).map(sp => 'p:' + sp.id)); // where his eye stood over a desk under the windows (54c-podloga.js)
+  const pulpity = new Set(good.filter(sp => sp.L.podloga).flatMap(sp => ['p:' + sp.id, 'p:' + sp.id + ':t'])); // where his eye stood over a desk under the windows, on a computer and on a phone (54c-podloga.js)
   for (const k of Object.keys(st.views)) if (!(seenWin.has(k) || pulpity.has(k)) || !st.views[k] || typeof st.views[k] !== 'object') delete st.views[k];
   return st;
 }
@@ -15328,6 +15328,7 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
   odnowStartowe(m.st);
   adoptStore(zOknamiKarty(repair(m.st), karta));
   if (!sameParts(bezOkienKarty(store), theirs)) dirty = true; // this tab still holds something the other one has not seen
+  if (dirty && theirs.spaces.some(s => s.L.podloga && !s.L.podloga.d && !s.L.podloga.start)) persist(); // a page from before the desks, open in the next tab, copied a bare pointer from the house over what stands here: the memory they share gets it back at once
 }
 /* the layouts this browser had before it met the house, back over the ones from there, and the other way round: what they replace is kept by
    this very page (and in a copy, when there is room for one), so the way back is one click too */
@@ -21385,7 +21386,7 @@ function pdlDaj(etykieta, d, { sklej = null } = {}) {
   if (!etykieta || (sklej && ost && ost.sklej === sklej && Date.now() - ost.t < 1500)) { wloz(); if (!etykieta || sklej) persist(); podlogaStan(); return true; }
   if (commit(etykieta, () => { wloz(); }) && sklej) H().undo.at(-1).sklej = sklej; return true;
 }
-const pdlWidok = () => 'p:' + space.id; // where the eye stood over this desk: of the tab, not of a window
+const pdlWidok = () => 'p:' + space.id + (phone ? ':t' : ''); // where the eye stood over this desk: of the tab, not of a window; the phone has its own, so a finger does not move the desk on the computer
 function pdlCtx(rodzaj, s) {
   const dom = rodzaj === 'start', c = {
     id: PDL_ID[rodzaj], phone, L, get win() { const p = dom && L.podloga && L.podloga.start ? L.podloga : { st: {} }; return { st: (p.st ||= {}) }; },

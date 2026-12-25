@@ -28,7 +28,7 @@ function pdlDaj(etykieta, d, { sklej = null } = {}) {
   if (!etykieta || (sklej && ost && ost.sklej === sklej && Date.now() - ost.t < 1500)) { wloz(); if (!etykieta || sklej) persist(); podlogaStan(); return true; }
   if (commit(etykieta, () => { wloz(); }) && sklej) H().undo.at(-1).sklej = sklej; return true;
 }
-const pdlWidok = () => 'p:' + space.id; // where the eye stood over this desk: of the tab, not of a window
+const pdlWidok = () => 'p:' + space.id + (phone ? ':t' : ''); // where the eye stood over this desk: of the tab, not of a window; the phone has its own, so a finger does not move the desk on the computer
 function pdlCtx(rodzaj, s) {
   const dom = rodzaj === 'start', c = {
     id: PDL_ID[rodzaj], phone, L, get win() { const p = dom && L.podloga && L.podloga.start ? L.podloga : { st: {} }; return { st: (p.st ||= {}) }; },
