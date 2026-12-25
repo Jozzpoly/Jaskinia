@@ -14,7 +14,7 @@
      #proba~id    a new gesture on the table: a desk with what it needs and a note what to do (57d-co-nowego.js)
      #ustawienia  the settings; #ustawienia~wyglad (zachowanie, jezyk, uklady, …) that section of them
      #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama): that window; an address Jaskinia does not know says so
-   The bar names what stands in the window under his hand (59a-linki.js, ustawPasek), else the selected project, through replaceState, which never adds a history step. While the phone's
+   The bar names what stands in the window under his hand (59a-linki.js, ustawPasek), on a desk else the desk itself, anywhere else the selected project, through replaceState, which never adds a history step. While the phone's
    Back guard stands (50-shell.js: one history entry under the sheets), the address is left as it is: the entry under the
    guard keeps the same address, so stepping Back off the guard changes nothing and only closes the sheet. */
 const ROUTE_WIN = { rozmowa: 'rozmowa', agenci: 'agenci', notatki: 'notatki', materialy: 'materialy', historia: 'historia', wiedza: 'wiedza', mapa: 'mapa', panorama: 'mapa', sciana: 'sciana', statystyki: 'statystyki', kataster: 'kataster', spis: 'spis', zagraj: 'zagraj', czeka: 'czeka', rzecz: 'rzecz', 'co-nowego': 'nowe', nowe: 'nowe' };
@@ -65,7 +65,7 @@ function route(hash, inner) {
   }
   if (k === 'uklad' && v) {
     const sp = store.spaces.find(s => s.id === v) || store.spaces.find(s => s.name.toLowerCase() === v.toLowerCase());
-    if (!sp) { nieMa(t('Nie ma układu „{0}”.', v), inner); return false; }
+    if (!sp) { nieMa(/^u[0-9a-z]{4,12}$/.test(v) ? t('Tego pulpitu tu nie ma. Stoi na urządzeniach tego, kto go ułożył; „Zostaw ten pulpit…” w menu jego zakładki daje link, który działa u każdego.') : t('Nie ma układu „{0}”.', v), inner); return false; }
     setSpace(sp.id);
     return true;
   }
@@ -149,7 +149,7 @@ function routeStart() {
   if (!v) return;
   if (/^repo~/i.test(v) && v.slice(5).toLowerCase() === String(store.sel || '').toLowerCase()) return;
   // the same project under its address of a thing (/rzecz/…): written by this page too, so a reload puts nothing on the screen; the card he had just put to sleep at the edge came back by it (Fable's hand, 24 Dec)
-  if (/^rzecz~/i.test(v)) { const a = ADR.czytajOgon(v.slice(6)), n = a && !a.wersja && !a.miejsce.length ? repoPoId(a.id) : null; let stal = null; try { stal = sessionStorage.getItem(KEY_PASEK); } catch { /* a page without a session: a link */ } if (n && n === store.sel && stal === kluczAdresu(v)) { setTimeout(pasekAdresu, 0); return; } }
+  if (/^rzecz~/i.test(v)) { const a = ADR.czytajOgon(v.slice(6)), n = a && !a.wersja && !a.miejsce.length ? repoPoId(a.id) : null; let stal = null; try { stal = sessionStorage.getItem(KEY_PASEK); } catch { /* a page without a session: a link */ } const swoj = a && !a.wersja && !a.miejsce.length && (space.dom || {}).id === a.id; if ((n && n === store.sel || swoj) && stal === kluczAdresu(v)) { document.getElementById('kartka-rzeczy')?.remove(); setTimeout(pasekAdresu, 0); return; } } // the card from the first moment of the page (ladowanie.mjs) would stand over his windows for 12 s
   zLinku = /^(gra|rzecz)~/i.test(v) && przyszedlZLinku(v); // he came to one thing; what that changes for a guest: 50-shell.js
   setTimeout(() => zAdresu(h0, true), 0);
 }

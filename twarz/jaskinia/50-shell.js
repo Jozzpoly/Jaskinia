@@ -146,7 +146,7 @@ async function cofnijNaStarcie(s0) {
     while (ile-- > 0 && H() === hh) undo(); // the next of them may be Start's again: then the rest wait for it in the same way
   }
 }
-function afterChange() { bezPustejPodlogi(L); closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
+function afterChange() { bezPustejPodlogi(L); closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); pasekAdresu(); }
 function updateUndoUI() {
   // the arrows of the bar are Ctrl+Z: what goes is the later of a move of the windows and a step in the work under the hand (52f)
   const hh = H(), u = zywaKolej(false) || hh.undo[hh.undo.length - 1] || (typeof pulpitCofka === 'function' ? pulpitCofka() : null), r0 = zywaKolej(true) || hh.redo[hh.redo.length - 1];
@@ -373,7 +373,7 @@ function apply() {
   startPasRysuj(); // the windows over Start, on its lower edge (54b-na-starcie.js)
   drawClosed(W, Hh);
   if (pelnyTel && (!phone || !L.wins[pelnyTel])) pelnyTelefon(null);
-  root.classList.toggle('has-max', !phone && !!L.max); root.classList.toggle('pulpit-tu', pulpitTu());
+  root.classList.toggle('has-max', !phone && !!L.max); root.classList.toggle('pulpit-tu', pulpitTu()); root.classList.toggle('pulpit-pusty', pulpitTu() && !allIds().length);
   root.classList.toggle('has-lens', !phone && !!L.max && !!L.lens);
   if (lensEl) lensEl.hidden = phone || !L.max || !L.lens;
   if (was !== phone) { for (const id of ids) updateHead(id); hideSheet(); logEv(phone ? t('tryb telefonu: jedno okno naraz ({0})', `${W}×${Hh}`) : t('tryb biurka ({0})', `${W}×${Hh}`)); }
@@ -808,9 +808,11 @@ function split(id, side, type = 'wybor') {
   if (isFloat(id)) return splitFloat(id, side, type);
   const nid = newWinId();
   if (phone) side = 'bottom';
-  if (commit(t('podział okna {0}', tname(id)), () => { if (!splitWin(L, id, side, nid, type)) return false; if (type === 'notatki') L.wins[nid].st.note = noteNew(); })) { focusWin(nid); if (phone) apply(); return nid; }
+  if (commit(t('podział okna {0}', tname(id)), () => { if (!splitWin(L, id, side, nid, type)) return false; if (type === 'notatki') L.wins[nid].st.note = noteNew(); })) { focusWin(nid); if (phone) apply(); else pustePisz(nid); return nid; }
   return null;
 }
+/* a window he has just made and that is empty: the field is ready for a few letters. Only from his hand: a layout that comes by itself takes no caret */
+const pustePisz = id => requestAnimationFrame(() => { if (L.wins[id]?.type === 'wybor' && L.focus === id && !pisze(document.activeElement)) RT.get(id)?.body.querySelector('.ch-s')?.focus({ preventScroll: true }); });
 /* dividing a floating window: the new window floats beside it (04_PC 00:50: "Pływające okno najpierw wstaw do układu" twice).
    Halves of a big float; a small one gets a twin next to it. */
 function splitFloat(id, side, type) {
@@ -832,7 +834,7 @@ function splitFloat(id, side, type) {
     L.floats.push({ id: nid, ...n, anchor: null });
   });
   if (!ok) return null;
-  focusWin(nid);
+  focusWin(nid); pustePisz(nid);
   return nid;
 }
 /* after a session of splitting (04_PC: about 20 "Pusty" windows), the empty ones go in one step */
@@ -2774,7 +2776,7 @@ function setSpace(id) {
   renderTabs(); updateUndoUI();
   apply();
   for (const wid of allIds()) refreshWin(wid);
-  persist(); nowyUklad(sp);
+  persist(); nowyUklad(sp); pasekAdresu();
 }
 /* his own layout of before stays his; once in a browser he hears what the starting one is now, and one click takes it (Ctrl+Z gives his back) */
 const NOWE_UKLADY = { start: 'Start ma nowy układ: jedna duża przestrzeń, a obok karta zaznaczonego projektu.', granie: 'Granie ma nowy układ: gra stoi na całą wysokość okna.', projekt: 'Projekt ma nowy układ: notatki nie stoją już dwa razy.' };

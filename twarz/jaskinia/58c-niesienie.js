@@ -143,8 +143,7 @@ function rekaNadPustym(x, y, o) {
   if (!w || w.type !== 'wybor' || id === o.zOkna || !o.okno) return null;
   return { mowi: t('puść: otworzy się w tym oknie'), zaznacz: rekaKlasa(RT.get(id).el, 'cel'), poloz: () => {
     const x0 = o.okno(); if (!x0) return;
-    commit(t('zmiana okna na {0}', t(TYPES[x0.typ].name)), () => { const q = L.wins[id]; q.type = x0.typ; q.st = { ...x0.st }; q.pin = x0.pin || null; delete q.lost; });
-    focusWin(id); if (TYPES[x0.typ].group) rememberType(x0.typ);
+    oknoZmien(id, x0); // 50c-polka.js
   } };
 }
 /* windows that take a project of their own (dropThing): a game carried there plays, an empty one becomes its Karta */
@@ -179,7 +178,7 @@ function rekaDuch(o) {
 }
 function rekaZgas(S) { if (S.gasi) { S.gasi(); S.gasi = null; } }
 function rekaRysuj(S, x, y) {
-  if (!S.duch) { S.duch = rekaDuch(S.opis); document.body.append(S.duch); }
+  if (!S.duch) { S.duch = rekaDuch(S.opis); document.body.append(S.duch); S.opis.el?.classList.add('w-rece'); } // the thing is in his hand, so where it lay it pales
   rekaZgas(S);
   const c = S.cel = rekaCel(x, y, S);
   if (c && c.zaznacz && (!S.dotyk || S.ruszyl)) S.gasi = c.zaznacz() || null;
@@ -192,7 +191,7 @@ function rekaRysuj(S, x, y) {
   if (!S.obcy) rekaNadZakladka(x, y, () => { if (reka58 !== S) return; S.opis.zOkna = null; rekaRysuj(S, S.x, S.y); });
   return c;
 }
-function rekaSprzatnij(S) { rekaNadZakladka(); clearTimeout(S.czekaT); rekaZgas(S); S.duch?.remove(); S.duch = null; }
+function rekaSprzatnij(S) { rekaNadZakladka(); clearTimeout(S.czekaT); rekaZgas(S); S.duch?.remove(); S.duch = null; S.opis.el?.classList.remove('w-rece'); }
 async function rekaPolozyc(S, c, e) {
   if (!c || !c.poloz || c.nie) return false;
   if (S.opis.czekaj) { const w = await S.opis.czekaj.catch(() => null); if (w) S.opis.wpis = w; }
@@ -229,7 +228,7 @@ let rekaMenuOpis = null;
 function rekaOpisPod(e) {
   const cel = e.target.closest?.bind(e.target);
   if (!cel || e.target.closest('input, textarea, select')) return null;
-  const shelf = cel('.pk-r'); if (shelf) return shelf.rekaOpis || null;
+  const shelf = cel('.pk-r, .ch-tile.ob'); if (shelf) return shelf.rekaOpis || null;
   for (const z of REKA_ZRODLA) { const el = cel(z.sel); if (el) { const o = z.opis(el, e); if (o) return o; } }
   return null;
 }
@@ -401,6 +400,7 @@ REKA_ZRODLA.push(
     return rekaOpisWpisu(d.praca ? { r: 'rzecz', id: d.praca, k: 'siedlisko', n } : d.gosc ? { r: 'rzecz', id: d.gosc, k: 'gosc', n } : { r: 'okno', okno: d.okno }, n, { obraz });
   } },
   // the tiles of an empty window: a kind of window or a tool
+  { sel: '.ch-tile.ob', opis: el => (el.rekaOpis ? { ...el.rekaOpis } : null) },
   { sel: '.ch-tile[data-type], .ch-tile[data-gosc]', opis: el => { const d = el.dataset, n = el.querySelector('b')?.textContent || ''; return rekaOpisWpisu(d.gosc ? { r: 'rzecz', id: d.gosc, k: 'gosc', n } : { r: 'okno', okno: d.type }, n); } },
   // the name of a project anywhere else: a link to it (the findings, the changes), a row that is about it (the facts of the year, the ridges of the history). One mark for whatever window comes next: data-projekt
   { sel: 'a[href^="#repo~"], [data-projekt]', opis: el => { const n = el.dataset.projekt || decodeURIComponent(el.getAttribute('href').slice(6)); return R[n] ? rekaOpisProjektu(n, el.closest('section.win')?.dataset.id) : null; } },
@@ -447,7 +447,7 @@ document.addEventListener('pointerdown', e => {
     if (inner && inner !== el && el.contains(inner) && !inner.matches('.spis-b') && !el.matches('.play-tile, .cn-kb, .cn-w')) return;
     if (e.pointerType === 'touch' && el.closest('.jk-menu')) return;
     const opis = z.opis(el, e); if (!opis) continue;
-    return niesRzecz(e, opis, { nieudane: z.nieudane && z.nieudane(el, e.clientX, e.clientY) });
+    return niesRzecz(e, { el, ...opis }, { nieudane: z.nieudane && z.nieudane(el, e.clientX, e.clientY) });
   }
 }, true);
 document.head.append(h('style', { id: 'jk-reka-styl', text: `
@@ -455,7 +455,7 @@ document.head.append(h('style', { id: 'jk-reka-styl', text: `
 .jk-reka .znak{grid-row:1/3;width:34px;height:34px;border-radius:7px;overflow:hidden;background:var(--plate)}.jk-ghost.jk-reka .znak>img{width:100%;height:100%;object-fit:cover}.jk-reka .znak>canvas,.jk-reka .znak>svg{max-width:30px;max-height:30px}
 .jk-ghost.jk-reka b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .jk-ghost.jk-reka span.co{grid-column:2;margin:0;font-size:13px;font-weight:650;color:var(--hand);text-wrap:balance}.jk-ghost.jk-reka.nie{border-color:var(--rule-2)}.jk-ghost.jk-reka.nie span.co{color:var(--ink-3);font-weight:500}
-.jk .reka-cel{outline:2px solid var(--hand)!important;outline-offset:-2px}.jk .jk-tab.reka-cel{background:color-mix(in srgb,var(--hand) 22%,transparent)}
+.jk .w-rece{opacity:.4}.jk .reka-cel{outline:2px solid var(--hand)!important;outline-offset:-2px}.jk .jk-tab.reka-cel{background:color-mix(in srgb,var(--hand) 22%,transparent)}
 .jk.reka-niesie,.jk.reka-niesie *{cursor:grabbing!important;user-select:none}.jk.dragging.reka-niesie .wbody{pointer-events:auto}
 .rz-gr>.rz-av,.rz-kto small,.rz-cz-t,[data-reka-repo] h1,[data-reka-repo]>:first-child,.cn-w,.mt-tile,[data-dom-plik]{cursor:grab}
 .jk.phone :is(.rz-gr>.rz-av,.rz-kto small,.rz-cz-t,.play-tile,.cn-kb,.cn-w,.mt-tile,[data-reka-repo] h1,.spis-r,.krow>.khead,a.jk-a){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

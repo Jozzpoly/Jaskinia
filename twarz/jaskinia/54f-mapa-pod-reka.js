@@ -85,7 +85,7 @@ function rodzPod(x, y) { // the family that lies under the hand, in any window t
 }
 const mapaOkno = el => el.closest('section.win')?.dataset.id;
 (window.REKA_ZRODLA ||= []).push(
-  { sel: '.jk-map .district-h, .jk-map .district-label', opis: el => { const id = el.closest('g.district')?.dataset.fam; return FAM[id] ? { nazwa: FAM[id].name, glif: 'frame', rodzina: id, zOkna: mapaOkno(el), uSiebie: (x, y) => { const c = rodzPod(x, y); return !!c && c.fam !== id; } } : null; } },
+  { sel: '.jk-map .district-h, .jk-map .district-label', opis: el => { const id = el.closest('g.district')?.dataset.fam; return FAM[id] ? { nazwa: FAM[id].name, glif: 'frame', rodzina: id, el: el.closest('g.district'), zOkna: mapaOkno(el), uSiebie: (x, y) => { const c = rodzPod(x, y); return !!c && c.fam !== id; } } : null; } },
   { sel: '.jk-map .parcel', opis: el => { const n = el.dataset.repo; return R[n] ? { ...rekaOpisProjektu(n, mapaOkno(el)), uSiebie: (x, y) => { const c = rodzPod(x, y); return !!c && c.dz !== el; } } : null; } }, // a shaky click stays a click: the carry begins when it leaves the parcel
   { sel: '.kataster .krow > .khead, .spis-r', opis: el => { const n = el.closest('[data-repo]')?.dataset.repo; return R[n] && mapaOkno(el) ? { ...rekaOpisProjektu(n, mapaOkno(el)), uSiebie: (x, y) => { const c = rodzPod(x, y); return !!c && c.fam !== R[n].family; } } : null; } },
 );

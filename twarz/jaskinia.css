@@ -634,6 +634,10 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .btn.warn:hover { background: color-mix(in srgb, var(--warn) 12%, transparent); }
 .jk-hint { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 9; max-width: min(620px, calc(100vw - 32px)); display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 16px; background: var(--plate-2); border: 1px solid var(--hand); border-radius: 12px; box-shadow: var(--shadow); font-size: 13.5px; color: var(--ink-2); line-height: 1.4; }
 .jk-hint b { color: var(--ink); }
+/* a desk has its strip of windows at the bottom: what says something stands above it, not under it or over its buttons (Grok Bot in the house, 25 Dec: the first hint was cut by the strip) */
+.jk.pulpit-tu:not(.phone) .jk-hint { bottom: calc(44px + env(safe-area-inset-bottom, 0px)); }
+.jk.pulpit-pusty .jk-hint { display: none; } /* an empty desk says in the same place what the hand can do on it */
+.jk.pulpit-tu:not(.phone) ~ .jk-toasts { bottom: calc(44px + env(safe-area-inset-bottom, 0px)); }
 /* on a phone the first hint takes its own strip above the dock: the window gives it room and nothing under it is hidden
    (a blind hand, 17 Dec: floating over the map it covered the whole legend) */
 .jk.phone > .jk-dock { order: 2; }
@@ -775,12 +779,16 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .ch-tile { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 3px 10px; text-align: left; align-items: start; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--rule); background: var(--plate); color: var(--ink); cursor: pointer; font: inherit; }
 .ch-tile:hover, .ch-tile:focus-visible { border-color: var(--hand); background: var(--plate-2); outline: none; }
 .ch-tile .ic { grid-row: span 2; color: var(--hand); margin-top: 1px; }
+/* one shelf for every way to a new window (50c-polka.js): the field, what it finds, and his worlds with their pictures */
+.ch-s { padding: 9px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--ground); color: var(--ink); font: inherit; font-size: 14px; max-width: 560px; width: 100%; box-sizing: border-box; } .ch-s:focus { border-color: var(--hand); outline: none; } .ch-wyn { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 8px; align-content: start; } .ch-dzialy, .ch-swiaty { display: grid; gap: 18px; } .ch-swiaty:empty { display: none; }
+.ch-grid.ob { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .ch-tile.ob { grid-template-columns: minmax(0, 1fr); padding: 0 0 9px; gap: 2px; overflow: hidden; align-content: start; } .ch-tile.ob b, .ch-tile.ob span { padding: 0 10px; } .ch-tile.ob b { font-size: 13.5px; margin-top: 6px; } .ch-kadr { display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--plate-3) center / cover no-repeat; } .ch-kadr .ic { grid-row: auto; margin: 0; opacity: .55; }
 .ch-tile b { font-family: var(--font-display); font-weight: 740; font-size: 14.5px; line-height: 1.2; }
 .ch-tile span { font-size: 12px; color: var(--ink-3); line-height: 1.4; }
 /* a tool's long id in its description wraps inside the tile, never past it (a blind hand, 16 Dec: „(vtr3h5gm8bk8…)” ran out) */
 .ch-tile b, .ch-tile span { overflow-wrap: anywhere; min-width: 0; }
 .chooser.small { padding: 12px; gap: 10px; align-content: start; }
 .chooser.small .ch-lead { font-size: 16px; }
+.chooser.small .ch-swiaty { gap: 10px; } .chooser.small .ch-grid.ob { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px; } .chooser.small .ch-tile.ob b { font-size: 12.5px; } .chooser.small .ch-tile.ob span { font-size: 11px; }
 .ch-pick { justify-self: start; display: inline-flex; align-items: center; gap: 8px; }
 .ch-recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 5px; } @media (pointer: coarse) { .ch-recent .ch-mini { min-height: 40px; } .jk .set-n:not(.on) { padding: 11px 12px; } }
 .ch-mini { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 8px; border-radius: 999px; border: 1px solid var(--rule-2); background: var(--plate); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; max-width: 100%; }
@@ -975,7 +983,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk-map svg.map { width: 100%; height: auto; }
 /* the map under his hand (54f-mapa-pod-reka.js) */
 .jk-map .district-h { fill: transparent; cursor: grab; transition: fill .12s; } .jk-map .district-h:hover { fill: color-mix(in srgb, var(--ink) 9%, transparent); } .jk-map .district-label { cursor: grab; pointer-events: none; }
-.jk-map .parcel.reka-cel rect.ring { stroke: var(--sel); stroke-width: 3; opacity: 1; } .jk-map g.district.reka-cel > .district-rule { stroke: var(--sel); stroke-width: 2.5; }
+.jk-map .parcel, .jk-map g.district { transition: opacity .12s; } .jk-map .parcel.reka-cel rect.ring { stroke: var(--sel); stroke-width: 3; opacity: 1; } .jk .jk-map :is(.parcel, g.district).reka-cel { outline: none !important; } .jk-map g.district.reka-cel > .district-rule { stroke: var(--sel); stroke-width: 2.5; }
 .kataster .fam-h.reka-cel, .spis-f.reka-cel { border-radius: 6px; box-shadow: 0 0 0 2px var(--sel); }
 .jk-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 11px; color: var(--ink-3); }
 .jk-legend .lg-i { display: inline-flex; align-items: center; gap: 5px; }

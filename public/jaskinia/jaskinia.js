@@ -7602,6 +7602,8 @@ const EN = {
   'Gra otworzy się w nowej karcie, bo tak jest ustawione (Ustawienia → Zachowanie → Gry). Może też grać w tym oknie.': 'The game opens in a new tab because that is the setting (Settings → Behaviour → Games). It can also play in this window.',
   'Gra otworzy się w nowej karcie: w claude.ai strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo postawionej na własnym serwerze zagrasz w tym oknie.': 'The game opens in a new tab: inside claude.ai a page cannot show another site in a window. In Jaskinia downloaded as a file, or on your own server, it plays in this window.',
   'ustawienie: {0} = {1}': 'setting: {0} = {1}',
+  'karta projektu': 'project card',
+  'Tego pulpitu tu nie ma. Stoi na urządzeniach tego, kto go ułożył; „Zostaw ten pulpit…” w menu jego zakładki daje link, który działa u każdego.': 'This desk is not here. It stands on the devices of whoever arranged it; “Leave this desk…” in its tab menu gives a link that works for anybody.',
   'Gry': 'Games',
   'Gdzie otwierać gry': 'Where games open',
   'W oknie Jaskini, także na telefonie: grasz bez wychodzenia z Jaskini, a „Na cały ekran” w menu okna daje grze cały ekran. Kilka gier działa tylko w osobnej karcie: ich „Zagraj” mówi to od razu.': 'In a Jaskinia window, on a phone too: you play without leaving Jaskinia, and "Full screen" in the window\'s menu gives the game the whole screen. A few games work only in their own tab: their "Play" says so at once.',
@@ -12385,15 +12387,15 @@ function chooser(c) {
     const pick = h('button', { class: 'btn ch-pick', type: 'button', onclick: e => openMenu(e.currentTarget, typeItems(null, k => c.setType(k), guestMenuItems(c)), null, 'types') }, icon('t_wybor', 16), t('Wybierz, co pokazać'), icon('chev', 12));
     // every kind stands there as its sign and its name, what he used lately first: a small window held one button and an empty field (24 Dec); the button keeps the sentences and the tools
     const reszta = GROUPS.flatMap(([g]) => Object.keys(TYPES).filter(k => TYPES[k].group === g && !recent.includes(k)));
-    return h('div', { class: 'chooser small' }, h('p', { class: 'ch-lead', text: t('Co ma tu być?') }), pick,
-      h('div', { class: 'ch-recent' }, [...recent, ...reszta].map(k => h('button', { class: 'ch-mini', type: 'button', title: t(TYPES[k].desc), onclick: () => c.setType(k) }, icon(TYPES[k].glyph, 16), h('span', { text: t(TYPES[k].name) })))));
+    const male = h('div', { class: 'ch-recent' }, [...recent, ...reszta].map(k => h('button', { class: 'ch-mini', type: 'button', title: t(TYPES[k].desc), onclick: () => c.setType(k) }, icon(TYPES[k].glyph, 16), h('span', { text: t(TYPES[k].name) }))));
+    const swiaty = c.size.w >= 230 && c.size.h >= 380 ? pusteSwiaty(c) : null; // his works and the games with their pictures, also in a narrow window and on a phone
+    return h('div', { class: 'chooser small' }, h('p', { class: 'ch-lead', text: t('Co ma tu być?') }), ...pusteSzukaj(c, [swiaty, pick, male]), swiaty, pick, male); // one shelf for every way to a new window (50c-polka.js)
   }
-  return h('div', { class: 'chooser' },
-    h('p', { class: 'ch-lead', text: t('Co ma pokazywać to okno?') }),
-    recent.length ? h('section', { class: 'ch-g' }, h('h4', { text: t('Ostatnio wybierane') }), h('div', { class: 'ch-grid' }, recent.map(k => tile(TYPES[k])))) : null,
-    guestSection(c, 'first'), // tools agents put in the Miejsce (52-przyrzady.js); hidden while there are none
-    GROUPS.filter(([g]) => g !== 'tworz').map(([g, label]) => h('section', { class: 'ch-g' }, h('h4', { text: t(label) }),
-      h('div', { class: 'ch-grid' }, Object.values(TYPES).filter(T => T.group === g).map(tile)))));
+  const dzialy = [recent.length ? h('section', { class: 'ch-g' }, h('h4', { text: t('Ostatnio wybierane') }), h('div', { class: 'ch-grid' }, recent.map(k => tile(TYPES[k])))) : null,
+    pusteSwiaty(c), guestSection(c, 'first'), // tools agents put in the Miejsce (52-przyrzady.js); hidden while there are none
+    ...GROUPS.filter(([g]) => g !== 'tworz').map(([g, label]) => h('section', { class: 'ch-g' }, h('h4', { text: t(label) }),
+      h('div', { class: 'ch-grid' }, Object.values(TYPES).filter(T => T.group === g).map(tile))))].filter(Boolean), kryj = h('div', { class: 'ch-dzialy' }, dzialy);
+  return h('div', { class: 'chooser' }, h('p', { class: 'ch-lead', text: t('Co ma pokazywać to okno?') }), ...pusteSzukaj(c, [kryj]), kryj); // one shelf for every way to a new window (50c-polka.js)
 }
 
 /* ---------- the look (themes) and the settings window ----------
@@ -13441,7 +13443,7 @@ async function cofnijNaStarcie(s0) {
     while (ile-- > 0 && H() === hh) undo(); // the next of them may be Start's again: then the rest wait for it in the same way
   }
 }
-function afterChange() { bezPustejPodlogi(L); closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
+function afterChange() { bezPustejPodlogi(L); closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); pasekAdresu(); }
 function updateUndoUI() {
   // the arrows of the bar are Ctrl+Z: what goes is the later of a move of the windows and a step in the work under the hand (52f)
   const hh = H(), u = zywaKolej(false) || hh.undo[hh.undo.length - 1] || (typeof pulpitCofka === 'function' ? pulpitCofka() : null), r0 = zywaKolej(true) || hh.redo[hh.redo.length - 1];
@@ -13668,7 +13670,7 @@ function apply() {
   startPasRysuj(); // the windows over Start, on its lower edge (54b-na-starcie.js)
   drawClosed(W, Hh);
   if (pelnyTel && (!phone || !L.wins[pelnyTel])) pelnyTelefon(null);
-  root.classList.toggle('has-max', !phone && !!L.max); root.classList.toggle('pulpit-tu', pulpitTu());
+  root.classList.toggle('has-max', !phone && !!L.max); root.classList.toggle('pulpit-tu', pulpitTu()); root.classList.toggle('pulpit-pusty', pulpitTu() && !allIds().length);
   root.classList.toggle('has-lens', !phone && !!L.max && !!L.lens);
   if (lensEl) lensEl.hidden = phone || !L.max || !L.lens;
   if (was !== phone) { for (const id of ids) updateHead(id); hideSheet(); logEv(phone ? t('tryb telefonu: jedno okno naraz ({0})', `${W}×${Hh}`) : t('tryb biurka ({0})', `${W}×${Hh}`)); }
@@ -14103,9 +14105,11 @@ function split(id, side, type = 'wybor') {
   if (isFloat(id)) return splitFloat(id, side, type);
   const nid = newWinId();
   if (phone) side = 'bottom';
-  if (commit(t('podział okna {0}', tname(id)), () => { if (!splitWin(L, id, side, nid, type)) return false; if (type === 'notatki') L.wins[nid].st.note = noteNew(); })) { focusWin(nid); if (phone) apply(); return nid; }
+  if (commit(t('podział okna {0}', tname(id)), () => { if (!splitWin(L, id, side, nid, type)) return false; if (type === 'notatki') L.wins[nid].st.note = noteNew(); })) { focusWin(nid); if (phone) apply(); else pustePisz(nid); return nid; }
   return null;
 }
+/* a window he has just made and that is empty: the field is ready for a few letters. Only from his hand: a layout that comes by itself takes no caret */
+const pustePisz = id => requestAnimationFrame(() => { if (L.wins[id]?.type === 'wybor' && L.focus === id && !pisze(document.activeElement)) RT.get(id)?.body.querySelector('.ch-s')?.focus({ preventScroll: true }); });
 /* dividing a floating window: the new window floats beside it (04_PC 00:50: "Pływające okno najpierw wstaw do układu" twice).
    Halves of a big float; a small one gets a twin next to it. */
 function splitFloat(id, side, type) {
@@ -14127,7 +14131,7 @@ function splitFloat(id, side, type) {
     L.floats.push({ id: nid, ...n, anchor: null });
   });
   if (!ok) return null;
-  focusWin(nid);
+  focusWin(nid); pustePisz(nid);
   return nid;
 }
 /* after a session of splitting (04_PC: about 20 "Pusty" windows), the empty ones go in one step */
@@ -16069,7 +16073,7 @@ function setSpace(id) {
   renderTabs(); updateUndoUI();
   apply();
   for (const wid of allIds()) refreshWin(wid);
-  persist(); nowyUklad(sp);
+  persist(); nowyUklad(sp); pasekAdresu();
 }
 /* his own layout of before stays his; once in a browser he hears what the starting one is now, and one click takes it (Ctrl+Z gives his back) */
 const NOWE_UKLADY = { start: 'Start ma nowy układ: jedna duża przestrzeń, a obok karta zaznaczonego projektu.', granie: 'Granie ma nowy układ: gra stoi na całą wysokość okna.', projekt: 'Projekt ma nowy układ: notatki nie stoją już dwa razy.' };
@@ -16789,31 +16793,57 @@ addEventListener('keydown', e => {
    (his R16, 21 Oct: „prubowałem przerzucić przedmioty na scene, przeciagając je”). A click opens it over the others. */
 const oknoPodReka = () => { const nad = pointer.x >= 0 ? topWinAt(pointer.x, pointer.y) : null; return nad && L.wins[nad] ? nad : L.focus && L.wins[L.focus] ? L.focus : null; };
 const polkaOtwarta = id => { const z = L.wins[id]?.st?.panele?.t; return !!z && !z.zw; };
-/* everything that can stand in a space, one shape for all: a kind of window, a tool of the house, a world he or somebody made */
-function polkaRzeczy() {
+/* everything that can stand in a space, one shape for all: a kind of window, a tool of the house, a world he or somebody made, a game and the card of a project.
+   wszystko: for a few letters written in the field, so nothing is cut; the shelf itself stays short */
+function polkaRzeczy(wszystko = false) {
   const okno = T => ({ nazwa: t(T.name), opis: t(T.desc), glif: T.glyph, typ: T.key, st: () => ({}), wpis: T.key === 'przestrzen' ? null : { r: 'okno', okno: T.key } });
   const narz = g => ({ nazwa: g.tytul, opis: g.opis, glif: g.okno && TYPES[OKNO_PREF + g.id] ? TYPES[OKNO_PREF + g.id].glyph : 't_przyrzad', typ: typNarzedzia(g), wpis: GOSC_ID.test(g.id || '') ? { r: 'rzecz', id: g.id, k: 'gosc', n: g.tytul } : null, st: () => { rememberLive(g.url, g.tytul, null, g); return narzedzieSt(g); } });
   const praca = p => { const g = (guests.list || []).find(x => x.id === p.gosc); return g && { nazwa: p.nazwa, opis: [g.tytul, p.jego ? '' : p.od].filter(Boolean).join(' · '), glif: 't_praca', typ: typNarzedzia(g), wpis: { r: 'rzecz', id: p.id, k: 'siedlisko', n: p.nazwa }, st: () => { rememberLive(g.url, g.tytul, null, g); return { ...narzedzieSt(g), zywaDom: p.id }; } }; };
-  const ost = (Array.isArray(prefs.recent) ? prefs.recent : []).filter(k => TYPES[k] && TYPES[k].group).slice(0, 4), swiaty = praceLista().map(praca).filter(Boolean).slice(0, 8), n = (guests.list || []).filter(g => !g.okno && ['tworzenie', 'swiat'].includes(polkaNarzedzia(g)));
-  return [[t('Ostatnio'), ost.map(k => okno(TYPES[k]))], [t('Światy i prace'), swiaty], [t('Narzędzia'), n.map(narz)], ...GROUPS.map(([g, label]) => [t(label), Object.values(TYPES).filter(T => T.group === g).map(okno)])].filter(([, l]) => l.length);
+  const ost = (Array.isArray(prefs.recent) ? prefs.recent : []).filter(k => TYPES[k] && TYPES[k].group).slice(0, 4), swiaty = praceLista().map(praca).filter(Boolean).slice(0, wszystko ? 400 : 8), n = (guests.list || []).filter(g => !g.okno && (wszystko || ['tworzenie', 'swiat'].includes(polkaNarzedzia(g))));
+  const gry = REPOS.filter(r => zGra(r.name) && gamesInWindow()).sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)).map(r => ({ nazwa: r.short || r.name, opis: t('gra'), glif: 'play', typ: 'gra', pin: r.name, repo: r.name, st: () => ({}), wpis: { r: 'gra', repo: r.name } })), karty = !wszystko ? [] : REPOS.map(r => ({ nazwa: r.short || r.name, opis: t('karta projektu'), glif: 't_karta', typ: 'karta', pin: r.name, repo: r.name, st: () => ({}), wpis: { r: 'link', url: '/jaskinia/#repo~' + r.name, n: r.short || r.name } }));
+  return [[t('Ostatnio'), ost.map(k => okno(TYPES[k]))], [t('Światy i prace'), swiaty], [t('Gry'), wszystko ? gry : gry.slice(0, 6)], [t('Karta projektu'), karty], [t('Narzędzia'), n.map(narz)], ...GROUPS.map(([g, label]) => [t(label), Object.values(TYPES).filter(T => T.group === g).map(okno)])].filter(([, l]) => l.length);
 }
 function polkaPoloz(x, gdzie = null) {
   const W = stage.clientWidth || 1600, Hh = stage.clientHeight || 900, w = clamp(620 / W, 0.28, 0.6), hh = clamp(460 / Hh, 0.36, 0.7), s = stageRect();
-  const id = openWinOfType(x.typ, { fresh: true, free: true, w, h: hh, st: x.st(), ...(gdzie ? { x: (gdzie.x - s.left) / W - w / 2, y: (gdzie.y - s.top - 14) / Hh } : {}) });
+  const id = openWinOfType(x.typ, { fresh: true, free: true, w, h: hh, st: x.st(), ...(x.pin ? { pin: x.pin } : {}), ...(gdzie ? { x: (gdzie.x - s.left) / W - w / 2, y: (gdzie.y - s.top - 14) / Hh } : {}) });
   if (id && TYPES[x.typ] && TYPES[x.typ].group) rememberType(x.typ);
   return id;
 }
 /* a thing on the shelf is carried by the one hand (58c-niesienie.js): a window under the hand, a half at an edge, with Alt an icon on a desk */
-const polkaOpis = x => ({ nazwa: x.nazwa, glif: x.glif, wpis: x.wpis, wpisWazny: true, okno: () => ({ typ: x.typ, st: x.st() }) });
+const polkaOpis = x => ({ nazwa: x.nazwa, glif: x.glif, wpis: x.wpis, wpisWazny: true, okno: () => ({ typ: x.typ, st: x.st(), pin: x.pin }) });
 const polkaNies = (e, x) => niesRzecz(e, polkaOpis(x));
 /* what a few letters give: a name that begins with them, a word of a name, a name with them inside, and only then a description (first film, 25 Dec: „edytor” and Enter opened „Zejście na
    wyspę”, because its description speaks of the Edytor mapy). Nothing typed: the shelf in its sections */
+const polkaBez = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+function polkaSzukaj(napis) {
+  const q = polkaBez(napis.trim()), byly = new Set(), ile = x => { const n = polkaBez(x.nazwa), tez = polkaBez((TYPES[x.typ] || {}).szukaj); return n.startsWith(q) ? 0 : (n + ' ' + tez).split(/[^a-z0-9]+/).some(w => w.startsWith(q)) ? 1 : n.includes(q) ? 2 : polkaBez(x.opis).includes(q) ? 3 : q.split(/\s+/).every(w => (n + ' ' + polkaBez(x.opis)).includes(w)) ? 4 : 9; };
+  return polkaRzeczy(true).flatMap(([, l]) => l).filter(x => { const k = x.typ + (x.pin || '') + x.nazwa; if (byly.has(k)) return false; byly.add(k); return true; }).map((x, i) => [ile(x), i, x]).filter(([n]) => n < 9).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , x]) => x).slice(0, 60);
+}
+const polkaWiersz = (x, naKlik = polkaPoloz) => Object.assign(h('button', { class: 'pk-r', type: 'button', title: x.opis || x.nazwa, onclick: () => naKlik(x), onpointerdown: e => polkaNies(e, x) }, icon(x.glif, 16), h('span', null, h('b', { text: x.nazwa }), x.opis ? h('i', { text: x.opis }) : null)), { rekaOpis: polkaOpis(x) });
 function polkaRysuj(rt) {
-  const bez = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l'), q = bez(rt.ptSzukaj.value.trim()), byly = new Set();
-  const wiersz = x => Object.assign(h('button', { class: 'pk-r', type: 'button', title: x.opis || x.nazwa, onclick: () => polkaPoloz(x), onpointerdown: e => polkaNies(e, x) }, icon(x.glif, 16), h('span', null, h('b', { text: x.nazwa }), x.opis ? h('i', { text: x.opis }) : null)), { rekaOpis: polkaOpis(x) });
-  const ile = x => { const n = bez(x.nazwa), tez = bez((TYPES[x.typ] || {}).szukaj); return n.startsWith(q) ? 0 : (n + ' ' + tez).split(/[^a-z0-9]+/).some(w => w.startsWith(q)) ? 1 : n.includes(q) ? 2 : bez(x.opis).includes(q) ? 3 : q.split(/\s+/).every(w => (n + ' ' + bez(x.opis)).includes(w)) ? 4 : 9; };
-  const l0 = polkaRzeczy(), dzialy = q ? [[t('Pasuje'), l0.flatMap(([, l]) => l).filter(x => { const k = x.typ + x.nazwa; if (byly.has(k)) return false; byly.add(k); return true; }).map((x, i) => [ile(x), i, x]).filter(([n]) => n < 9).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , x]) => x)]].filter(([, l]) => l.length) : l0;
-  fill(rt.ptLista, dzialy.length ? dzialy.map(([nazwa, l]) => h('section', null, h('h4', { text: nazwa }), l.map(wiersz))) : h('p', { class: 'jk-empty', text: t('Nic takiego tu nie ma.') }));
+  const q = rt.ptSzukaj.value.trim(), dzialy = q ? [[t('Pasuje'), polkaSzukaj(q)]].filter(([, l]) => l.length) : polkaRzeczy();
+  fill(rt.ptLista, dzialy.length ? dzialy.map(([nazwa, l]) => h('section', null, h('h4', { text: nazwa }), l.map(x => polkaWiersz(x)))) : h('p', { class: 'jk-empty', text: t('Nic takiego tu nie ma.') }));
+}
+/* ---------- an empty window chooses from the same shelf ----------
+   Two ways to a new window showed two different things: „Podziel: nowe okno obok” gave a window in which the airship he was looking for could not be found, „+” on the bar found it by three
+   letters (Grok Bot in the house, 25 Dec, building a ship). One list now, and what he picks stands in this very window */
+function oknoZmien(id, x) { // x: { typ, st, pin }
+  commit(t('zmiana okna na {0}', t(TYPES[x.typ].name)), () => { const q = L.wins[id]; q.type = x.typ; q.st = { ...x.st }; q.pin = x.pin || null; delete q.lost; }); focusWin(id); if (TYPES[x.typ].group) rememberType(x.typ);
+}
+/* the split that made it is the last step: taking the step back gives its neighbour the whole place again */
+function pusteZdejmij(id) { const k = H().undo.at(-1); if (k && k.L && !k.L.wins[id]) undo(); else closeW(id); }
+const pusteWez = (c, x) => oknoZmien(c.id, { typ: x.typ, st: x.st(), pin: x.pin });
+function pusteSzukaj(c, reszta) { // the field, and under it what it finds instead of the rest
+  const wyn = h('div', { class: 'ch-wyn', hidden: true }), rysuj = () => { const q = pole.value.trim(); wyn.hidden = !q; for (const e of reszta) if (e) e.hidden = !!q; if (!q) return; const l = polkaSzukaj(q); fill(wyn, l.length ? l.map(x => polkaWiersz(x, y => pusteWez(c, y))) : h('p', { class: 'jk-empty', text: t('Nic takiego tu nie ma.') })); };
+  const pole = h('input', { type: 'search', class: 'pk-s ch-s', placeholder: t('Napisz, czego szukasz…'), 'aria-label': t('Szukaj na półce'), oninput: rysuj, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); wyn.querySelector('.pk-r')?.click(); } else if (e.key === 'Escape') { e.stopPropagation(); if (pole.value) { pole.value = ''; rysuj(); } else if (!phone && allIds().length > 1) pusteZdejmij(c.id); } } }); // Esc once: the letters go; once more: he changed his mind and the empty window goes too
+  return [pole, wyn];
+}
+/* his works and the games, with their pictures: what he most often wants beside another window */
+function pusteSwiaty(c) {
+  const sek = h('div', { class: 'ch-swiaty' }), rysuj = () => fill(sek, polkaRzeczy().filter(([n]) => n === t('Światy i prace') || n === t('Gry')).map(([n, l]) => h('section', { class: 'ch-g' }, h('h4', { text: n }), h('div', { class: 'ch-grid ob' }, l.map(x => {
+    const kadr = h('i', { class: 'ch-kadr' }, x.repo ? sigil(R[x.repo], 58) : icon(x.glif, 20)), wstaw = src => { if (src) { kadr.replaceChildren(); kadr.style.backgroundImage = `url("${String(src).replace(/"/g, '%22')}")`; } }, o = x.repo ? (B.obrazGry(R[x.repo]) || {}).src : wszObrazRzeczy(x.wpis, () => ({ replaceChildren: i => wstaw(i.src) })); if (o) wstaw(o);
+    return Object.assign(h('button', { class: 'ch-tile ob', type: 'button', title: x.nazwa, onclick: () => pusteWez(c, x) }, kadr, h('b', { text: x.nazwa }), h('span', { text: x.opis })), { rekaOpis: polkaOpis(x) });
+  }))))); rysuj(); Promise.all([readGuests(), praceCzytaj()]).then(() => { if (sek.isConnected) rysuj(); }).catch(() => {}); return sek;
 }
 function polkaStart(id) {
   const rt = RT.get(id); if (!rt || rt.ptBox) return rt && rt.pt;
@@ -22536,7 +22566,7 @@ function rodzPod(x, y) { // the family that lies under the hand, in any window t
 }
 const mapaOkno = el => el.closest('section.win')?.dataset.id;
 (window.REKA_ZRODLA ||= []).push(
-  { sel: '.jk-map .district-h, .jk-map .district-label', opis: el => { const id = el.closest('g.district')?.dataset.fam; return FAM[id] ? { nazwa: FAM[id].name, glif: 'frame', rodzina: id, zOkna: mapaOkno(el), uSiebie: (x, y) => { const c = rodzPod(x, y); return !!c && c.fam !== id; } } : null; } },
+  { sel: '.jk-map .district-h, .jk-map .district-label', opis: el => { const id = el.closest('g.district')?.dataset.fam; return FAM[id] ? { nazwa: FAM[id].name, glif: 'frame', rodzina: id, el: el.closest('g.district'), zOkna: mapaOkno(el), uSiebie: (x, y) => { const c = rodzPod(x, y); return !!c && c.fam !== id; } } : null; } },
   { sel: '.jk-map .parcel', opis: el => { const n = el.dataset.repo; return R[n] ? { ...rekaOpisProjektu(n, mapaOkno(el)), uSiebie: (x, y) => { const c = rodzPod(x, y); return !!c && c.dz !== el; } } : null; } }, // a shaky click stays a click: the carry begins when it leaves the parcel
   { sel: '.kataster .krow > .khead, .spis-r', opis: el => { const n = el.closest('[data-repo]')?.dataset.repo; return R[n] && mapaOkno(el) ? { ...rekaOpisProjektu(n, mapaOkno(el)), uSiebie: (x, y) => { const c = rodzPod(x, y); return !!c && c.fam !== R[n].family; } } : null; } },
 );
@@ -29044,8 +29074,7 @@ function rekaNadPustym(x, y, o) {
   if (!w || w.type !== 'wybor' || id === o.zOkna || !o.okno) return null;
   return { mowi: t('puść: otworzy się w tym oknie'), zaznacz: rekaKlasa(RT.get(id).el, 'cel'), poloz: () => {
     const x0 = o.okno(); if (!x0) return;
-    commit(t('zmiana okna na {0}', t(TYPES[x0.typ].name)), () => { const q = L.wins[id]; q.type = x0.typ; q.st = { ...x0.st }; q.pin = x0.pin || null; delete q.lost; });
-    focusWin(id); if (TYPES[x0.typ].group) rememberType(x0.typ);
+    oknoZmien(id, x0); // 50c-polka.js
   } };
 }
 /* windows that take a project of their own (dropThing): a game carried there plays, an empty one becomes its Karta */
@@ -29080,7 +29109,7 @@ function rekaDuch(o) {
 }
 function rekaZgas(S) { if (S.gasi) { S.gasi(); S.gasi = null; } }
 function rekaRysuj(S, x, y) {
-  if (!S.duch) { S.duch = rekaDuch(S.opis); document.body.append(S.duch); }
+  if (!S.duch) { S.duch = rekaDuch(S.opis); document.body.append(S.duch); S.opis.el?.classList.add('w-rece'); } // the thing is in his hand, so where it lay it pales
   rekaZgas(S);
   const c = S.cel = rekaCel(x, y, S);
   if (c && c.zaznacz && (!S.dotyk || S.ruszyl)) S.gasi = c.zaznacz() || null;
@@ -29093,7 +29122,7 @@ function rekaRysuj(S, x, y) {
   if (!S.obcy) rekaNadZakladka(x, y, () => { if (reka58 !== S) return; S.opis.zOkna = null; rekaRysuj(S, S.x, S.y); });
   return c;
 }
-function rekaSprzatnij(S) { rekaNadZakladka(); clearTimeout(S.czekaT); rekaZgas(S); S.duch?.remove(); S.duch = null; }
+function rekaSprzatnij(S) { rekaNadZakladka(); clearTimeout(S.czekaT); rekaZgas(S); S.duch?.remove(); S.duch = null; S.opis.el?.classList.remove('w-rece'); }
 async function rekaPolozyc(S, c, e) {
   if (!c || !c.poloz || c.nie) return false;
   if (S.opis.czekaj) { const w = await S.opis.czekaj.catch(() => null); if (w) S.opis.wpis = w; }
@@ -29130,7 +29159,7 @@ let rekaMenuOpis = null;
 function rekaOpisPod(e) {
   const cel = e.target.closest?.bind(e.target);
   if (!cel || e.target.closest('input, textarea, select')) return null;
-  const shelf = cel('.pk-r'); if (shelf) return shelf.rekaOpis || null;
+  const shelf = cel('.pk-r, .ch-tile.ob'); if (shelf) return shelf.rekaOpis || null;
   for (const z of REKA_ZRODLA) { const el = cel(z.sel); if (el) { const o = z.opis(el, e); if (o) return o; } }
   return null;
 }
@@ -29302,6 +29331,7 @@ REKA_ZRODLA.push(
     return rekaOpisWpisu(d.praca ? { r: 'rzecz', id: d.praca, k: 'siedlisko', n } : d.gosc ? { r: 'rzecz', id: d.gosc, k: 'gosc', n } : { r: 'okno', okno: d.okno }, n, { obraz });
   } },
   // the tiles of an empty window: a kind of window or a tool
+  { sel: '.ch-tile.ob', opis: el => (el.rekaOpis ? { ...el.rekaOpis } : null) },
   { sel: '.ch-tile[data-type], .ch-tile[data-gosc]', opis: el => { const d = el.dataset, n = el.querySelector('b')?.textContent || ''; return rekaOpisWpisu(d.gosc ? { r: 'rzecz', id: d.gosc, k: 'gosc', n } : { r: 'okno', okno: d.type }, n); } },
   // the name of a project anywhere else: a link to it (the findings, the changes), a row that is about it (the facts of the year, the ridges of the history). One mark for whatever window comes next: data-projekt
   { sel: 'a[href^="#repo~"], [data-projekt]', opis: el => { const n = el.dataset.projekt || decodeURIComponent(el.getAttribute('href').slice(6)); return R[n] ? rekaOpisProjektu(n, el.closest('section.win')?.dataset.id) : null; } },
@@ -29348,7 +29378,7 @@ document.addEventListener('pointerdown', e => {
     if (inner && inner !== el && el.contains(inner) && !inner.matches('.spis-b') && !el.matches('.play-tile, .cn-kb, .cn-w')) return;
     if (e.pointerType === 'touch' && el.closest('.jk-menu')) return;
     const opis = z.opis(el, e); if (!opis) continue;
-    return niesRzecz(e, opis, { nieudane: z.nieudane && z.nieudane(el, e.clientX, e.clientY) });
+    return niesRzecz(e, { el, ...opis }, { nieudane: z.nieudane && z.nieudane(el, e.clientX, e.clientY) });
   }
 }, true);
 document.head.append(h('style', { id: 'jk-reka-styl', text: `
@@ -29356,7 +29386,7 @@ document.head.append(h('style', { id: 'jk-reka-styl', text: `
 .jk-reka .znak{grid-row:1/3;width:34px;height:34px;border-radius:7px;overflow:hidden;background:var(--plate)}.jk-ghost.jk-reka .znak>img{width:100%;height:100%;object-fit:cover}.jk-reka .znak>canvas,.jk-reka .znak>svg{max-width:30px;max-height:30px}
 .jk-ghost.jk-reka b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .jk-ghost.jk-reka span.co{grid-column:2;margin:0;font-size:13px;font-weight:650;color:var(--hand);text-wrap:balance}.jk-ghost.jk-reka.nie{border-color:var(--rule-2)}.jk-ghost.jk-reka.nie span.co{color:var(--ink-3);font-weight:500}
-.jk .reka-cel{outline:2px solid var(--hand)!important;outline-offset:-2px}.jk .jk-tab.reka-cel{background:color-mix(in srgb,var(--hand) 22%,transparent)}
+.jk .w-rece{opacity:.4}.jk .reka-cel{outline:2px solid var(--hand)!important;outline-offset:-2px}.jk .jk-tab.reka-cel{background:color-mix(in srgb,var(--hand) 22%,transparent)}
 .jk.reka-niesie,.jk.reka-niesie *{cursor:grabbing!important;user-select:none}.jk.dragging.reka-niesie .wbody{pointer-events:auto}
 .rz-gr>.rz-av,.rz-kto small,.rz-cz-t,[data-reka-repo] h1,[data-reka-repo]>:first-child,.cn-w,.mt-tile,[data-dom-plik]{cursor:grab}
 .jk.phone :is(.rz-gr>.rz-av,.rz-kto small,.rz-cz-t,.play-tile,.cn-kb,.cn-w,.mt-tile,[data-reka-repo] h1,.spis-r,.krow>.khead,a.jk-a){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
@@ -29468,7 +29498,7 @@ function cialoZReki(id) {
      #proba~id    a new gesture on the table: a desk with what it needs and a note what to do (57d-co-nowego.js)
      #ustawienia  the settings; #ustawienia~wyglad (zachowanie, jezyk, uklady, …) that section of them
      #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama): that window; an address Jaskinia does not know says so
-   The bar names what stands in the window under his hand (59a-linki.js, ustawPasek), else the selected project, through replaceState, which never adds a history step. While the phone's
+   The bar names what stands in the window under his hand (59a-linki.js, ustawPasek), on a desk else the desk itself, anywhere else the selected project, through replaceState, which never adds a history step. While the phone's
    Back guard stands (50-shell.js: one history entry under the sheets), the address is left as it is: the entry under the
    guard keeps the same address, so stepping Back off the guard changes nothing and only closes the sheet. */
 const ROUTE_WIN = { rozmowa: 'rozmowa', agenci: 'agenci', notatki: 'notatki', materialy: 'materialy', historia: 'historia', wiedza: 'wiedza', mapa: 'mapa', panorama: 'mapa', sciana: 'sciana', statystyki: 'statystyki', kataster: 'kataster', spis: 'spis', zagraj: 'zagraj', czeka: 'czeka', rzecz: 'rzecz', 'co-nowego': 'nowe', nowe: 'nowe' };
@@ -29519,7 +29549,7 @@ function route(hash, inner) {
   }
   if (k === 'uklad' && v) {
     const sp = store.spaces.find(s => s.id === v) || store.spaces.find(s => s.name.toLowerCase() === v.toLowerCase());
-    if (!sp) { nieMa(t('Nie ma układu „{0}”.', v), inner); return false; }
+    if (!sp) { nieMa(/^u[0-9a-z]{4,12}$/.test(v) ? t('Tego pulpitu tu nie ma. Stoi na urządzeniach tego, kto go ułożył; „Zostaw ten pulpit…” w menu jego zakładki daje link, który działa u każdego.') : t('Nie ma układu „{0}”.', v), inner); return false; }
     setSpace(sp.id);
     return true;
   }
@@ -29603,7 +29633,7 @@ function routeStart() {
   if (!v) return;
   if (/^repo~/i.test(v) && v.slice(5).toLowerCase() === String(store.sel || '').toLowerCase()) return;
   // the same project under its address of a thing (/rzecz/…): written by this page too, so a reload puts nothing on the screen; the card he had just put to sleep at the edge came back by it (Fable's hand, 24 Dec)
-  if (/^rzecz~/i.test(v)) { const a = ADR.czytajOgon(v.slice(6)), n = a && !a.wersja && !a.miejsce.length ? repoPoId(a.id) : null; let stal = null; try { stal = sessionStorage.getItem(KEY_PASEK); } catch { /* a page without a session: a link */ } if (n && n === store.sel && stal === kluczAdresu(v)) { setTimeout(pasekAdresu, 0); return; } }
+  if (/^rzecz~/i.test(v)) { const a = ADR.czytajOgon(v.slice(6)), n = a && !a.wersja && !a.miejsce.length ? repoPoId(a.id) : null; let stal = null; try { stal = sessionStorage.getItem(KEY_PASEK); } catch { /* a page without a session: a link */ } const swoj = a && !a.wersja && !a.miejsce.length && (space.dom || {}).id === a.id; if ((n && n === store.sel || swoj) && stal === kluczAdresu(v)) { document.getElementById('kartka-rzeczy')?.remove(); setTimeout(pasekAdresu, 0); return; } } // the card from the first moment of the page (ladowanie.mjs) would stand over his windows for 12 s
   zLinku = /^(gra|rzecz)~/i.test(v) && przyszedlZLinku(v); // he came to one thing; what that changes for a guest: 50-shell.js
   setTimeout(() => zAdresu(h0, true), 0);
 }
@@ -29807,10 +29837,13 @@ function celOkna(id) {
   else if (c.okna !== okna) { cele.delete(id); return null; } // he went on to another conversation, another work
   return c.a;
 }
+/* a desk is what he looks at, also when none of its windows holds a thing: the bar said another project's name over it (Grok Bot in the house, 25 Dec). One that lies in the house has the
+   house's address, good for anybody; his own is known to his devices */
+const adresPulpitu = () => (space.dom && /^[0-9a-z]{26}$/.test(space.dom.id || '') ? sciezkaAdresu({ id: space.dom.id, nazwa: space.dom.nazwa || '' }) : '/jaskinia/#uklad~' + space.id);
 function pasekAdresu() { if (!pasekRaf) pasekRaf = requestAnimationFrame(() => { pasekRaf = 0; ustawPasek(); }); }
 function ustawPasek() {
   if (!store || !L || (typeof backGuard !== 'undefined' && backGuard.on) || adresCzeka) return;
-  const a = L.focus ? celOkna(L.focus) || adresOkna(L.focus) : null, w = a && a.id ? sciezkaAdresu(a) : store.sel ? '/jaskinia/#repo~' + store.sel : '/jaskinia/';
+  const a = L.focus ? celOkna(L.focus) || adresOkna(L.focus) : null, w = a && a.id ? sciezkaAdresu(a) : pulpitTu() ? adresPulpitu() : store.sel ? '/jaskinia/#repo~' + store.sel : '/jaskinia/';
   if (!location.pathname.startsWith('/jaskinia') && !location.pathname.startsWith('/rzecz/')) return; // a host with other addresses keeps its own
   if (location.pathname + location.hash === w || decodeURI(location.pathname + location.hash) === w) return;
   try { history.replaceState(history.state, '', w); } catch { /* a host that forbids it keeps its own address */ }

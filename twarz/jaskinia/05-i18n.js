@@ -830,6 +830,8 @@ const EN = {
   'Gra otworzy się w nowej karcie, bo tak jest ustawione (Ustawienia → Zachowanie → Gry). Może też grać w tym oknie.': 'The game opens in a new tab because that is the setting (Settings → Behaviour → Games). It can also play in this window.',
   'Gra otworzy się w nowej karcie: w claude.ai strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo postawionej na własnym serwerze zagrasz w tym oknie.': 'The game opens in a new tab: inside claude.ai a page cannot show another site in a window. In Jaskinia downloaded as a file, or on your own server, it plays in this window.',
   'ustawienie: {0} = {1}': 'setting: {0} = {1}',
+  'karta projektu': 'project card',
+  'Tego pulpitu tu nie ma. Stoi na urządzeniach tego, kto go ułożył; „Zostaw ten pulpit…” w menu jego zakładki daje link, który działa u każdego.': 'This desk is not here. It stands on the devices of whoever arranged it; “Leave this desk…” in its tab menu gives a link that works for anybody.',
   'Gry': 'Games',
   'Gdzie otwierać gry': 'Where games open',
   'W oknie Jaskini, także na telefonie: grasz bez wychodzenia z Jaskini, a „Na cały ekran” w menu okna daje grze cały ekran. Kilka gier działa tylko w osobnej karcie: ich „Zagraj” mówi to od razu.': 'In a Jaskinia window, on a phone too: you play without leaving Jaskinia, and "Full screen" in the window\'s menu gives the game the whole screen. A few games work only in their own tab: their "Play" says so at once.',
