@@ -8,6 +8,7 @@ export const PRZYKLAD_GRY = String.raw`<!doctype html>
 <script type="module">
 import * as THREE from 'three';
 import Box3D from 'box3d';
+import { sterowanie } from 'jaskinia/sterowanie';
 
 // scena: to, co człowiek może zmienić, cofnąć i zostawić. Suwaki, kroki, link i drugie okno przychodzą same
 const kolo = (id, nazwa, x, z, skreca) => ({ id, nazwa, x, z, r: 0.42, skreca });
@@ -31,7 +32,7 @@ scena.add(slonce, slonce.target, new THREE.HemisphereLight('#dfefff', '#6b6257',
 const pudlo = (x, y, z, barwa) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x, y, z), new THREE.MeshStandardMaterial({ color: barwa, roughness: 0.7 })); m.castShadow = m.receiveShadow = true; scena.add(m); return m; };
 
 b.b3CreateBoxShape(cialo(STOI, 0, -0.5, 0), ksztalt(1, 1), 200, 0.5, 200); pudlo(400, 1, 400, '#93a08f').position.y = -0.51;
-const skrzynki = Array.from({ length: 40 }, (_, i) => { const c = cialo(RUSZA, (i % 8 - 3.5) * 1.05, 0.5 + Math.floor(i / 8) * 1.02, -30); b.b3CreateBoxShape(c, ksztalt(20, 0.6), 0.5, 0.5, 0.5); return { c, m: pudlo(1, 1, 1, '#c9a26b') }; });
+const skrzynki = Array.from({ length: 40 }, (_, i) => { const g = { x: (i % 8 - 3.5) * 1.05, y: 0.5 + Math.floor(i / 8) * 1.02, z: -30 }, c = cialo(RUSZA, g.x, g.y, g.z); b.b3CreateBoxShape(c, ksztalt(20, 0.6), 0.5, 0.5, 0.5); return { c, g, q: b.b3Body_GetRotation(c), m: pudlo(1, 1, 1, '#c9a26b') }; });
 
 let auto = null; // nadwozie, koła i ich obrazy; budowane ze sceny
 const OS = { v: { x: 0.5, y: 0.5, z: 0.5 }, s: 0.5 }; // koło: x ramy w górę (sprężyna i skręt), z ramy w bok (oś)
@@ -54,11 +55,14 @@ let ksztaltAuta = ''; p.na((s) => {
   for (const x of auto.kola) { b.b3WheelJoint_SetMaxSpinTorque(x.j, s.moc); b.b3WheelJoint_SetSuspensionHertz(x.j, s.sprezyny); }
 });
 
-const kl = new Set(); addEventListener('keydown', (e) => { if (e.code === 'KeyR') zbuduj(p.stan); else if (/^(Key[WASD]|Arrow.*|Space)$/.test(e.code)) { kl.add(e.code); e.preventDefault(); } }); addEventListener('keyup', (e) => kl.delete(e.code)); addEventListener('blur', () => kl.clear());
-const jest = (...l) => l.some((x) => kl.has(x)), poloz = (m, c) => { m.position.copy(b.b3Body_GetPosition(c)); const q = b.b3Body_GetRotation(c); m.quaternion.set(q.v.x, q.v.y, q.v.z, q.s); };
+// co się w tej grze robi: z tego są klawisze i ich zmiana, podpowiedź, drążek i guziki na telefonie, pad, a z odNowa i S.krok() „Powtórz”
+const zero = { x: 0, y: 0, z: 0 }, start = () => { for (const s of skrzynki) { b.b3Body_SetTransform(s.c, s.g, s.q); b.b3Body_SetLinearVelocity(s.c, zero); b.b3Body_SetAngularVelocity(s.c, zero); } zbuduj(p.stan); };
+const S = sterowanie({ gaz: { nazwa: 'Gaz i wstecz', os: ['KeyW', 'KeyS'] }, skret: { nazwa: 'Skręt', os: ['KeyD', 'KeyA'] }, hamulec: { nazwa: 'Hamulec', klawisz: 'Space' } },
+  { odNowa: start, sygnaly: () => { const v = b.b3Body_GetLinearVelocity(auto.c); return { 'prędkość km/h': Math.round(Math.hypot(v.x, v.y, v.z) * 36) / 10 }; } });
+const poloz = (m, c) => { m.position.copy(b.b3Body_GetPosition(c)); const q = b.b3Body_GetRotation(c); m.quaternion.set(q.v.x, q.v.y, q.v.z, q.s); };
 function krok() {
-  const gaz = jest('KeyW', 'ArrowUp') - jest('KeyS', 'ArrowDown'), skret = jest('KeyA', 'ArrowLeft') - jest('KeyD', 'ArrowRight');
-  for (const k of auto.kola) { b.b3WheelJoint_SetSpinMotorSpeed(k.j, jest('Space') ? 0 : -gaz * p.stan.obroty); b.b3WheelJoint_SetMaxSpinTorque(k.j, gaz || jest('Space') ? p.stan.moc : 12); if (k.skreca) b.b3WheelJoint_SetTargetSteeringAngle(k.j, skret * 0.5); }
+  S.krok(); const { gaz, skret, hamulec } = S;
+  for (const k of auto.kola) { b.b3WheelJoint_SetSpinMotorSpeed(k.j, hamulec ? 0 : -gaz * p.stan.obroty); b.b3WheelJoint_SetMaxSpinTorque(k.j, gaz || hamulec ? p.stan.moc : 12); if (k.skreca) b.b3WheelJoint_SetTargetSteeringAngle(k.j, -skret * 0.5); }
   b.b3World_Step(swiat, 1 / 60, 4);
 }
 let ost = 0, zapas = 0; const cel = new THREE.Vector3(), za = new THREE.Vector3(0, 3, 8);
@@ -68,7 +72,6 @@ obraz.setAnimationLoop((t) => {
   cel.lerp(auto.m.position, 0.2); kamera.position.lerp(za.set(0, 3, 8).applyQuaternion(auto.m.quaternion).setY(3).add(auto.m.position), 0.08); kamera.lookAt(cel.x, cel.y + 0.6, cel.z); slonce.position.copy(auto.m.position).add({ x: 14, y: 26, z: 10 }); slonce.target.position.copy(auto.m.position);
   const { clientWidth: sz, clientHeight: wy } = obraz.domElement; if (obraz.domElement.width !== Math.floor(sz * devicePixelRatio) || obraz.domElement.height !== Math.floor(wy * devicePixelRatio)) { obraz.setPixelRatio(devicePixelRatio); obraz.setSize(sz, wy, false); kamera.aspect = sz / wy; kamera.updateProjectionMatrix(); }
   obraz.render(scena, kamera);
-  if (Math.floor(t / 250) !== Math.floor((t - 16) / 250)) { const v = b.b3Body_GetLinearVelocity(auto.c); jk.mow('signals', { values: { 'prędkość km/h': Math.round(Math.hypot(v.x, v.y, v.z) * 36) / 10 } }); }
 });
 </script></body></html>`;
 
@@ -116,6 +119,14 @@ Biblioteki podaje dom, więc w pliku jest tylko Twój kod:
     Klocek postawiony w edytorze jest w Twojej grze od razu, a W.naZmiane((pierwsza, przed) => …) mówi, że mapa się zmieniła: pierwsza to inna ziemia, więc stań na W.start; w przeciwnym razie przed.teren(x, z) to wysokość sprzed zmiany.
     W.start { x, z, kat } skąd ruszyć, W.teren(x, z) wysokość ziemi w metrach, W.WODA poziom morza, W.naCzym(x, z) litera klocka pod nogami, W.wierzch(x, z) po czym się tu chodzi (ziemia, mur, pomost, woda), W.ludzie() to samo co Z.ludzie wyżej, W.praca: praca tej mapy.
     W.wybierz(x, y) menu map Jaskini, z „Buduj tę mapę w oknie obok”. Kolumna ma 5 m, klocek 1,5 m, środek mapy to 0, 0. Powtórka od pierwszego kroku, własne filtry zderzeń, hak na drzewa: W.wSwiecie, ksztalt i rusz na początku twarz/wyspa.mjs.
+    Maszyna zmienia wyspę: wyspa({ …, zmieniam: true }), a w odpowiedzi na klawisz W.podnies(x, z) zdejmuje klocek z wierzchu i oddaje, co podniosła ({ c, x, y, z, bok, wys, barwa, kolumna, bylo } albo null), a W.poloz(x, z, c) kładzie go na ziemi albo w morzu.
+  import { sterowanie } from 'jaskinia/sterowanie';                           co się w grze robi, a z tego samego opisu: klawisze i ich zmiana, podpowiedź na dole, drążek i guziki na telefonie, pad, „Powtórz”. Własnych nasłuchów klawiszy, guzików i podpowiedzi nie pisz
+    const S = sterowanie({ gaz: { nazwa: 'Gaz i wstecz', os: ['KeyW', 'KeyS'] }, skret: { nazwa: 'Skręt', os: ['KeyD', 'KeyA'] }, skok: { nazwa: 'Skok', klawisz: 'Space' }, kamera: { nazwa: 'Kamera', klawisz: 'KeyC', rob: () => zmienKamere() } }, { odNowa: start });
+    os: [plus, minus]; S.gaz i S.skret od -1 do 1, S.skok 0 albo 1, S.wcisnieto('skok') raz na naciśnięcie, rob robi się samo. Strzałki dochodzą same, a R i guzik „Od nowa” z opcji odNowa. Gdy grę zaczyna od nowa sama gra (spadł, przegrał), niech woła S.odNowa(), nie start().
+    S.krok() na początku każdego kroku fizyki (60 na sekundę, zawsze ten sam krok): wtedy okno ma „Powtórz”, a dwa auta z innymi suwakami jadą tym samym przejazdem. start() ma ustawić cały świat tak samo jak za pierwszym razem.
+    Czynności nazwij gaz, skret, hamulec, jeżeli to pojazd: telefon dostaje dwa drążki, pad spusty, a Jaskinia gotowe przejazdy. Osie z W/S i A/D trafiają na jeden drążek, reszta na guziki. Nazwy są dla człowieka: „Skok”, nie „jump”.
+    Niekonieczne: sygnaly: () => ({ 'prędkość km/h': v }) na żywo i na wykres powtórki; miejsce: () => ({ x, z, kat }), a wtedy odNowa(od) dostaje, skąd ruszyć; S.klawisz('skok') słowo do napisu w grze („spacja”, na telefonie „Skok”); S.zmien({ … }) nowe czynności w biegu.
+    Napisy gry na dole po lewej? Podnieś podpowiedź: :root { --jk-ster-dol: 60px }. N, T, cyfry i Shift+R zostaw Jaskini. Klawisze, które człowiek sobie zmienił, zostają u niego, nie w scenie.
   const [id] = await jk.wgraj(e.dataTransfer.files);                          plik upuszczony na okno zostaje w domu (Jaskinia pyta o to człowieka); id trzymaj w scenie
     Najwyżej 12 naraz. null stoi przy pliku, którego dom nie wziął (ponad 1,5 MB, koniec dobowej puli). Gdy człowiek powie „nie”, gdy to gość albo poprzednie pytanie jeszcze stoi,
     wgraj odrzuca obietnicę, więc łap to (try, catch) i pokaż plik tylko u niego. Plik zobaczy każdy, kto widzi pracę, a gdy praca nie leży w domu: każdy, kto wejdzie do Jaskini.
@@ -161,7 +172,10 @@ Teren w Box3D (ta sama siatka dla obrazu i dla fizyki):
 
 Dwie sceny w jednym oknie: auto stoi na mapie, którą ktoś układa w oknie obok.
   const mapa = await jk.praca({ scena: '<id pracy z domu>' });   na żywo i do czytania: mapa.na(s => …), mapa.stan, mapa.teraz(), mapa.tu({ … }) (gdzie w niej jestem), mapa.naObecnych(…)
-  Klocek postawiony w edytorze przychodzi od razu, a zmienia się ją tam, gdzie się ją buduje. Ctrl+Z w grze cofa grę, nie mapę. id wybranej mapy trzymaj w swojej scenie.
+  Maszyna może też zmieniać świat, po którym jeździ (hak bierze klocek z wyspy): jk.praca({ scena, czyta: ['mapa-klockow/2'], zmieniam: true }), a potem mapa.zmien('Hak: klocek w górę', (s) => { … }) w odpowiedzi na klawisz albo klik.
+    To krok tej mapy: edytor obok widzi go od razu, dom go trzyma, a Ctrl+Z w Twojej grze cofa to, co było ostatnie, klocek albo część maszyny. mapa.zmieniam mówi, czy wolno; zegar gry i ktoś, kto tylko patrzy, mapy nie ruszą.
+  Klocek postawiony w edytorze przychodzi od razu. Bez zmieniam mapę zmienia się tam, gdzie się ją buduje, a Ctrl+Z w grze cofa grę, nie mapę. id wybranej mapy trzymaj w swojej scenie, jako osobny tekst.
+  Nic więcej nie piszesz: dom sam czyta ze sceny id rzeczy, których praca używa (mapy, modelu, innej pracy). W menu okna mapy stoi wtedy, co na niej jeździ, a z Twojej gry wraca się na mapę.
   Obietnica odrzuca, gdy id jest puste albo złe i gdy dom nie oddał pracy: złap to (catch) i stań na własnej ziemi. Zmieniasz mapę: stara.zamknij(). Najwyżej 8 scen naraz.
   Co leży w domu: (await jk.pytaj('read', { what: 'spis', rodzaj: 'siedlisko/1' })).rzeczy, kształt mówi cechy.format. Otwórz ją obok po kliknięciu: jk.pytaj('open', { rzecz: '<id>' }), a w innym narzędziu, które ten format czyta: { rzecz, narzedzie: '<id>' }
   (które umieją: spis z rodzaj: 'gosc/1' i cechy.czyta).

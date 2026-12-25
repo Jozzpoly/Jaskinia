@@ -52,7 +52,7 @@ const Z_OKNA = ['/api/srodowisko/spis', '/api/srodowisko/rzecz', '/api/srodowisk
 // odpowiedź niesie tylko to, czego czytający chce: spis repo/1 to 205 KB, prawie całość w cechach. Pola górne pod swoimi
 // nazwami, cechy pojedynczo jako cechy.<nazwa>, autor to ten, kto rzecz założył. Nieznane pole odpada bez błędu: u czytającego
 // brak pola znaczy brak danej, jak przy rzeczy bez tej cechy.
-const POLA_GORNE = new Set(['id', 'rodzaj', 'tytul', 'obszar', 'wersja', 'numer', 'utworzyl', 'utworzono', 'zmienil', 'zmieniono', 'odlozone']);
+const POLA_GORNE = new Set(['id', 'rodzaj', 'tytul', 'obszar', 'wersja', 'numer', 'utworzyl', 'utworzono', 'zmienil', 'zmieniono', 'odlozone', 'uzywa']);
 export function polaZAdresu(p) {
   const s = p.get('pola');
   if (!s) return null;
@@ -502,7 +502,9 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
         const { stan: _s, ...reszta } = x.cechy;
         return { ...x, cechy: reszta, tytul: tytul(x), stan_pominiety: true };
       };
-      const lista = rz.map((x) => (pola ? rzutPol({ ...x, tytul: tytul(x) }, pola) : bezStanuPracy(x)));
+      // uzywa: rzeczy, których id praca trzyma w scenie (worker/uzywa.mjs); liczone tylko, gdy ktoś o nie pyta, jednym zapytaniem na całą listę.
+      const uzywa = pola && pola.includes('uzywa') ? w.uzywane(rz.filter((x) => x.rodzaj === 'siedlisko/1').map((x) => x.id)) : null;
+      const lista = rz.map((x) => (pola ? rzutPol({ ...x, tytul: tytul(x), uzywa: uzywa?.get(x.id) }, pola) : bezStanuPracy(x)));
       if (pominieteStany) uwagi.push('W spisie pominięto cechy.stan prac (siedlisko/1), żeby nie wysyłać całych scen: pełny stan jednej pracy oddaje /api/srodowisko/rzecz?id=<id> albo /api/praca/<id>, a w spisie jawne pola=id,cechy.nazwa,cechy.stan.');
       return dane({ ok: true, ...(uwagi.length ? { uwagi } : {}), rzeczy: lista, razem, pokazane: rz.length, pominiete: pomin, wszystko, ...(wszystko ? {} : { dalej: { pomin: pomin + rz.length } }), akt: w.ostatniNr() });
     }
@@ -515,8 +517,9 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       const wsk = w.wskazujaNa(rz.id);
       const limitHist = Math.max(1, Math.min(1000, liczba(p.get('historia')) || 50));
       const hist = w.historia(rz.id, { limit: limitHist, numer: rz.numer });
+      const uzywa = rz.rodzaj === 'siedlisko/1' ? w.uzywane([rz.id]).get(rz.id) : null;
       const stanBajty = rz.rodzaj === 'siedlisko/1' && typeof rz.cechy.stan_zapis === 'string' ? `/api/srodowisko/bajty?rzecz=${rz.id}&odcisk=${rz.cechy.stan_zapis}` : null;
-      return dane({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, link: origin + '/rzecz/' + ogonRzeczy(w, rz), ...(stanBajty ? { stan_bajty: stanBajty } : {}), historia: hist, ...(hist.wiecej ? { historia_wiecej: true } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
+      return dane({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, link: origin + '/rzecz/' + ogonRzeczy(w, rz), ...(stanBajty ? { stan_bajty: stanBajty } : {}), historia: hist, ...(hist.wiecej ? { historia_wiecej: true } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), ...(uzywa ? { uzywa } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
     }
     if (sciezka === '/api/srodowisko/wersja') {
       const ws = w.wersja(p.get('id') || '', liczba(p.get('akt')));

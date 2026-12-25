@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Łódka</title>
+<style>html,body{height:100%;margin:0;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none}</style></head>
+<body class="jk">
+<script type="module">
+// Łódka: przykład na jaskinia/sterowanie. Gra mówi tylko, co się w niej robi. Klawisze i ich zmiana, podpowiedź, drążek i guziki na telefonie, pad i „Powtórz” przychodzą same.
+import * as THREE from 'three';
+import { sterowanie } from 'jaskinia/sterowanie';
+
+const p = await jk.praca({ nazwa: 'Łódka', format: 'lodka-przyklad/1', poczatek: { moc: 9, skret: 1.6, skok: 6, barwa: '#e2532f' },
+  opis: { moc: { nazwa: 'Moc silnika', od: 1, do: 60, jedn: 'm/s²' }, skret: { nazwa: 'Jak ostro skręca', od: 0.2, do: 6 }, skok: { nazwa: 'Hop', od: 0, do: 30, jedn: 'm/s' }, barwa: { nazwa: 'Barwa' } } });
+
+let lodz, oko = 0; const start = () => { lodz = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, kat: 0, zebrane: new Set() }; }; start();
+const S = sterowanie({
+  gaz: { nazwa: 'Gaz i wstecz', os: ['KeyW', 'KeyS'] },
+  skret: { nazwa: 'Skręt', os: ['KeyD', 'KeyA'] },
+  hop: { nazwa: 'Hop', klawisz: 'Space' },
+  kamera: { nazwa: 'Kamera', klawisz: 'KeyC', rob: () => { oko = (oko + 1) % 2; } },
+}, { odNowa: start, sygnaly: () => ({ 'prędkość km/h': Math.hypot(lodz.vx, lodz.vz) * 3.6 }) });
+
+const obraz = new THREE.WebGLRenderer({ antialias: true }); document.body.append(obraz.domElement); obraz.shadowMap.enabled = true;
+const scena = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(58, 1, 0.1, 600); scena.background = new THREE.Color('#bfe3f2'); scena.fog = new THREE.Fog('#bfe3f2', 60, 260);
+const slonce = new THREE.DirectionalLight('#fff2da', 3); slonce.castShadow = true; Object.assign(slonce.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 }); scena.add(slonce, slonce.target, new THREE.HemisphereLight('#e8f6ff', '#4c7f93', 1.6));
+const bryla = (g, barwa, x = 0, y = 0, z = 0, gdzie = scena) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: barwa, roughness: 0.6, flatShading: true })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; gdzie.add(m); return m; };
+const morze = bryla(new THREE.PlaneGeometry(700, 700, 90, 90).rotateX(-Math.PI / 2), '#2f8fbe'), fala = (x, z, t) => Math.sin(x * 0.16 + t) * 0.22 + Math.sin(z * 0.21 - t * 0.8) * 0.18; morze.castShadow = false;
+const boje = Array.from({ length: 24 }, (_, i) => { const a = i * 0.9, r = 12 + i * 5; return bryla(new THREE.SphereGeometry(0.9, 10, 8), i % 2 ? '#f3c14b' : '#f7f4ec', Math.sin(a) * r, 0.3, -Math.cos(a) * r); });
+const L = new THREE.Group(), kadlub = bryla(new THREE.BoxGeometry(1.7, 0.7, 3.6), '#fff', 0, 0.3, 0, L); bryla(new THREE.ConeGeometry(0.85, 1.5, 4).rotateX(-Math.PI / 2).rotateZ(Math.PI / 4), '#f7f4ec', 0, 0.35, -2.4, L); bryla(new THREE.BoxGeometry(1.1, 0.8, 1.2), '#f7f4ec', 0, 1, 0.5, L); scena.add(L);
+p.na((s) => kadlub.material.color.set(s.barwa));
+
+function krok() { // 60 razy na sekundę, zawsze tak samo: dlatego „Powtórz” płynie co do metra tą samą drogą
+  S.krok(); const l = lodz, dt = 1 / 60, wPrzod = [Math.sin(l.kat), -Math.cos(l.kat)], v = l.vx * wPrzod[0] + l.vz * wPrzod[1], naWodzie = l.y <= 0;
+  if (naWodzie) l.kat += S.skret * p.stan.skret * dt * Math.min(1, Math.abs(v) / 5) * Math.sign(v || 1); const F = naWodzie ? S.gaz * p.stan.moc : 0;
+  const nv = v + (F - v * 0.55) * dt, bok = [l.vx - wPrzod[0] * v, l.vz - wPrzod[1] * v]; l.vx = wPrzod[0] * nv + bok[0] * 0.95; l.vz = wPrzod[1] * nv + bok[1] * 0.95;
+  if (naWodzie && S.wcisnieto('hop')) l.vy = p.stan.skok; l.vy -= 14 * dt; l.y += l.vy * dt; if (l.y < 0) l.y = l.vy = 0; l.x += l.vx * dt; l.z += l.vz * dt;
+  boje.forEach((b, i) => { if (Math.hypot(b.position.x - l.x, b.position.z - l.z) < 2.4) l.zebrane.add(i); });
+}
+let ost = 0, zapas = 0; const za = new THREE.Vector3(), pkt = morze.geometry.attributes.position; obraz.setAnimationLoop((t) => {
+  zapas = Math.min(0.1, zapas + (t - ost) / 1000); ost = t; while (zapas > 1 / 60) { krok(); zapas -= 1 / 60; }
+  const l = lodz, T = t / 900; for (let i = 0; i < pkt.count; i++) pkt.setY(i, fala(pkt.getX(i), pkt.getZ(i), T)); pkt.needsUpdate = true;
+  L.position.set(l.x, l.y + fala(l.x, l.z, T), l.z); L.rotation.set(fala(l.x, l.z + 1, T) * 0.3 + l.vy * 0.03, -l.kat, -S.skret * 0.16); boje.forEach((b, i) => { b.visible = !l.zebrane.has(i); b.position.y = 0.3 + fala(b.position.x, b.position.z, T); });
+  za.set(Math.sin(l.kat) * -9, oko ? 26 : 4.6, Math.cos(l.kat) * 9).add(L.position); kamera.position.lerp(za, 0.07); kamera.lookAt(L.position.x, L.position.y + 1, L.position.z); slonce.position.copy(L.position).add({ x: 12, y: 24, z: 8 }); slonce.target.position.copy(L.position);
+  const { clientWidth: sz, clientHeight: wy } = obraz.domElement; if (kamera.aspect !== sz / wy) { obraz.setPixelRatio(devicePixelRatio); obraz.setSize(sz, wy, false); kamera.aspect = sz / wy; kamera.updateProjectionMatrix(); } obraz.render(scena, kamera);
+});
+globalThis.PROBA = { S, get lodz() { return lodz; } };
+</script></body></html>

@@ -15,7 +15,7 @@ const jazdaOkna = id => { const l = wejscieRazem(id).filter(jazdaUmie).map(x => 
 const jazdaTu = id => JAZDY.get(jazdaKlucz(id)) || [...JAZDY.values()].find(J => J.ids.includes(id)) || null; // also a window that left the group while the ride goes on in it
 /* a program of input: how long it is, whether anybody did anything in it, and without the waiting at both ends (he drove, stopped and went for a slider) */
 const jazdaSek = o => (Number.isFinite(o.kroki) ? o.kroki / 60 : Number(o.s) || 0);
-const jazdaCos = o => !!(Number(o.gaz) || Number(o.hamulec) || Number(o.skret) || Number(o.skret_tempo));
+const jazdaCos = o => JAZDA_POLA.some(k => k !== 's' && k !== 'kroki' && Number(o[k])); // k1 to k8 too: a game without gas (a jump, a flight) drives in them alone (24 Dec, twarz/sterowanie.mjs)
 const jazdaDlugosc = p => arr(p && p.odcinki).reduce((a, o) => a + jazdaSek(o), 0);
 function jazdaPrawdziwa(p) { const l = arr(p && p.odcinki); return !!l.length && l.some(jazdaCos) && jazdaDlugosc(p) >= 0.7; }
 /* The tool is somebody else's page, so what it hands over is put together anew, with an end to everything: a program goes to every window of the group each lap,
@@ -89,6 +89,7 @@ function jazdaSlyszy(e, d) {
     const f = e.jazdaPyta; if (f && d.id === f.id) { e.jazdaPyta = null; f.dalej(); } return;
   }
   const J = [...JAZDY.values()].find(x => d.id === 'jazda-' + x.nr); if (!J || !J.czeka.delete(e.id)) return;
+  if (d.ok !== true && d.error === 'prowadzi człowiek' && rekaTu(e)) { jazdaStop(J.id); jtoast(t('Prowadzisz Ty.'), null, 1200); return; } // he drives with a key of his own, which the page above does not know, or with a pad: the game says so itself
   const pb = d.ok === true ? jazdaPrzebieg(d.przebieg) : null; if (pb) { J.dobrze++; e.przebiegi = [{ p: pb, w: e.jazdaW, stan: e.jazdaS, nr: J.nr }, ...arr(e.przebiegi)].slice(0, 5); liveChanged(e); }
   else if (d.error) J.zle.push(lstr(d.error, 160));
   if (!J.czeka.size) jazdaMeta(J); else if (J.dobrze === 1 && d.ok === true) { clearTimeout(J.zegar); J.zegar = setTimeout(() => { if (JAZDY.get(J.kl) === J) jazdaMeta(J); }, Math.max(4000, J.dlugo * 600)); } // one is home: the rest has as long as it needs to be half as fast

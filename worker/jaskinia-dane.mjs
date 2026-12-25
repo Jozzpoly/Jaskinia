@@ -23,6 +23,7 @@ import { wersjeDlaTwarzy, uwagiWersji, RODZAJ_WERSJI } from './wersje.mjs';
 export const ADRES_JASKINI = '/api/srodowisko/jaskinia';
 // przedrostek „pochodne:” nie idzie do wywozu Miejsca (miejsce.mjs, eksport): to lustro pliku starej, obserwator przynosi je od nowa
 export const KLUCZ_PLIKU = 'pochodne:jaskinia:plik';
+const KLUCZ_GRA_KODU = 'jaskinia:gra-kodu'; // { <zapis kodu>: <id gry>, albo doba, w której nikt go nie miał }
 export const KLUCZ_PLIKU_CZAS = 'pochodne:jaskinia:plik:zebrane';
 // Chwila, w której dom ostatnio potwierdził z GitHuba, że commity, gałęzie i głowy są takie, jakie ma (rzut oka albo pełne
 // obejście bez luk; miejsce-do.mjs). Pasek twarzy mówi z niej wiek danych, a nie z chwili ostatniej zmiany (A1, 10 XII 2026).
@@ -136,8 +137,12 @@ export const RODZINA_NOWYCH = 'nowe';
 // „Zagraj” może prowadzić na stronę albo do rzeczy z tego domu (link …/rzecz/<nazwa>-<id>, 24 XII 2026): do gry albo do pracy, w której się gra. Właściciel przyjmuje
 // wtedy grę raz, a nie każdą jej wersję: „Zagraj” otwiera najnowszą, a praca jest wspólnym światem wszystkich okien. Rzecz musi widzieć gość, bo ten dokument czyta każdy.
 // Link z numerem wersji (@…) prowadzi do tej jednej, zamrożonej: ma stronę, ale nie jest żywą grą.
-export function graZDomu(zagraj, widok) { // undefined: to zwykły adres; null: link do rzeczy, w którą gość nie zagra
-  let u; try { u = new URL(zagraj); } catch { return undefined; } const l = u.pathname.startsWith('/rzecz/') ? czytajOgon(u.pathname.slice(7)) : null; if (!l) return undefined;
+// Karta sprzed 24 XII wskazuje sam zapis kodu (…/gosc/<zapis>). Jozz, 25 XII, przy Coopege: „nie potrafię tego zlokalizowac, nie ma tego”. Jego kafel włączał kod z 16 XII,
+// a suwaki miała ta sama gra osiem dni później. Taki adres jest więc grą, do której ten kod należy (graKodu), i otwiera jej dzisiejszą wersję.
+export function graZDomu(zagraj, widok, graKodu = () => null) { // undefined: to zwykły adres; null: link do rzeczy, w którą gość nie zagra
+  let u; try { u = new URL(zagraj); } catch { return undefined; } const dawny = !u.search && !u.hash && /^\/gosc\/([0-9a-f]{64})\/?$/.exec(u.pathname);
+  if (dawny) { const id = graKodu(dawny[1]), x = id && widok.rzecz(id); return x && !x.odlozone && x.rodzaj === 'gosc/1' && /^[0-9a-f]{64}$/.test(x.cechy.kod || '') ? { gra: x, swiat: null, strona: u.origin + '/gosc/' + x.cechy.kod } : undefined; }
+  const l = u.pathname.startsWith('/rzecz/') ? czytajOgon(u.pathname.slice(7)) : null; if (!l) return undefined;
   const jest = (id) => { const x = widok.rzecz(id); return x && !x.odlozone ? x : null; }, x = jest(l.id), swiat = x && x.rodzaj === 'siedlisko/1' ? x : null, gra = swiat ? jest(l.okno || String(swiat.cechy.gosc || '')) : x;
   const kod = !gra || gra.rodzaj !== 'gosc/1' ? null : l.wersja && !swiat ? ((widok.wersja(gra.id, l.wersja) || {}).cechy || {}).kod : gra.cechy.kod; if (!/^[0-9a-f]{64}$/.test(kod || '')) return null;
   return { ...(l.wersja && !swiat ? {} : { gra, swiat }), strona: u.origin + '/gosc/' + kod };
@@ -418,6 +423,14 @@ export class DaneJaskini {
       gra: { id: gra.id, nazwa: String(gra.cechy.nazwa || '').slice(0, 80) }, swiat: swiat ? { id: swiat.id, nazwa: String(swiat.cechy.nazwa || '').slice(0, 80) } : null };
   }
 
+  // Czyj to kod, raz znalezione, nie zmienia się nigdy, więc zostaje w domu na stałe i kolejne złożenia nie czytają historii narzędzi. Gdy nie jest niczyj, pyta się raz na dobę.
+  _graKodu(rdzen, srod, zapis, teraz) {
+    let znane = null; try { znane = JSON.parse(rdzen.meta(KLUCZ_GRA_KODU) || '{}'); } catch { /* od nowa */ } if (!znane || typeof znane !== 'object' || Array.isArray(znane)) znane = {};
+    const doba = Math.floor(teraz / 86400000), z = Object.hasOwn(znane, zapis) ? znane[zapis] : null; if (typeof z === 'string') return z; if (z === doba) return null;
+    const id = srod.graKodu(zapis); try { rdzen.ustawMeta(KLUCZ_GRA_KODU, JSON.stringify(Object.fromEntries([...Object.entries(znane).filter(([k]) => k !== zapis).slice(-199), [zapis, id || doba]]))); } catch { /* policzy się jeszcze raz */ }
+    return id;
+  }
+
   // Złożenie dokumentu z miejscami zastępczymi, raz na zmianę treści. { status: 200, akt, znak } albo { status, blad }.
   _zloz(rdzen, srod) {
     const plik = this._plik(rdzen);
@@ -442,7 +455,7 @@ export class DaneJaskini {
           // w obszarze, w którym agent pisze wprost (Nowe), mógłby sam podmienić adres gry: „Zagraj” idzie tylko z wersji, którą
           // położył albo przyjął właściciel (atak z 16 XII 2026); projekt i jego słowa zostają
           .map((p) => (p.zmienil === rdzen.wlasciciel ? p : { ...p, cechy: { ...p.cechy, zagraj: undefined } }))
-          .map((p) => { const z = graZDomu(p.cechy.zagraj, srod.dla(null)); return z === undefined ? p : { ...p, cechy: { ...p.cechy, zagraj: z ? z.strona : undefined }, gra: z && z.gra ? this._zycieGry(srod, z, teraz, imie) : null }; });
+          .map((p) => { const z = graZDomu(p.cechy.zagraj, srod.dla(null), (zapis) => this._graKodu(rdzen, srod, zapis, teraz)); return z === undefined ? p : { ...p, cechy: { ...p.cechy, zagraj: z ? z.strona : undefined }, gra: z && z.gra ? this._zycieGry(srod, z, teraz, imie) : null }; });
         const wersje = wersjeDlaTwarzy(srod.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI, odlozone: 'razem' }), srod);
         const dane = zlozWidok(plik, repo, { projekty, wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) }, wersje, uwagi: uwagiWersji(rdzen) });
         this.ts = Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0;
