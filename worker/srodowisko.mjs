@@ -835,6 +835,9 @@ export class Srodowisko {
     l.zasieg = JSON.stringify(zle || []); return l;
   }
 
+  // Czy po akcie `nr` ruszyło się coś, co nie jest jednym z rodzajów `poza` (jaskinia-dane.mjs, 25 XII 2026). Czyta tylko rzeczy zmienione po tym akcie i oddaje samo tak albo nie.
+  ruszyloSie(nr, poza = []) { return this.q(`SELECT 1 AS jest FROM rzeczy WHERE akt > ? AND rodzaj NOT IN (${poza.map(() => '?').join(', ') || "''"}) LIMIT 1`, nr | 0, ...poza).length > 0; }
+
   // Treść wcześniejszej wersji rzeczy (po znaczniku `akt` z historii).
   wersja(id, akt) {
     if (typeof id !== 'string' || !ID.test(id) || !Number.isInteger(akt)) return null;

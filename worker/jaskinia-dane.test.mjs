@@ -124,6 +124,17 @@ test('JD2. dokument liczy się raz na chwilę domu, a zmiana w domu (nowy akt) d
   assert.equal(dane.odpowiedz(r, s).znak, a.znak);
 });
 
+// 25 XII 2026: dom padł o 0:20 na dobowej puli wierszy, a dokument składał się od nowa po każdym słowie w Rozmowie i co dwie minuty przy dzwonku
+test('JD10. słowo i okno nie składają dokumentu od nowa, projekt tak; obudzony obiekt zna odcisk bez składania, a nowa wersja kodu mu nie ufa', async () => {
+  const { r, s } = await swiat(); await s.zasiej(ziarna({ wlasciciel: 'jozz' })); zapamietajPlik(r, { napis: JSON.stringify(plikFaktow('2026-12-08T04:30+00:00')), zebrane: '2026-12-08T04:30:00.000Z' });
+  let skladal = 0; const dla = s.dla.bind(s); s.dla = (k) => { const w = dla(k); return new Proxy(w, { get: (o, n) => (n === 'wszystkie' ? (f) => { if (f.rodzaj === 'repo/1') skladal++; return o.wszystkie(f); } : typeof o[n] === 'function' ? o[n].bind(o) : o[n]) }); };
+  let nr = 0; const ruch = async (c) => { const w = await s.ruch('jozz', { op: 'jd10-ruch-' + ++nr, ...c }); assert.equal(w.ok, true, JSON.stringify(w)); return w; }, d = new DaneJaskini('kod-a'), a = d.odpowiedz(r, s); assert.equal(a.status, 200); assert.equal(skladal, 1);
+  const p = await ruch({ co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'Wyspa', opis: 'próba', rodzina: 'nowe' } }), b = d.odpowiedz(r, s); assert.equal(skladal, 2, 'projekt wchodzi do dokumentu'); assert.notEqual(b.odcisk, a.odcisk);
+  await ruch({ co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'hej', dotyczy: [p.rzecz] } }); const c = d.odpowiedz(r, s); assert.equal(skladal, 2, 'słowo nie'); assert.equal(c.odcisk, b.odcisk); assert.notEqual(c.znak, b.znak); assert.equal(JSON.parse(c.tekst).estate.zrodla.akt, s.ostatniNr(), 'numer aktu dalej prawdziwy');
+  const e = new DaneJaskini('kod-a').stan(r, s); assert.deepEqual([e.status, e.odcisk, skladal], [200, b.odcisk, 2], 'obiekt wstał z pustą pamięcią, a dzwonek zna odcisk'); assert.equal(new DaneJaskini('kod-b').stan(r, s).status, 200); assert.equal(skladal, 3, 'nowy kod może złożyć inny dokument');
+  await ruch({ co: 'poloz', rzecz: p.rzecz, wersja: p.wersja, rodzaj: 'projekt/1', cechy: { nazwa: 'Wyspa druga', opis: 'próba', rodzina: 'nowe' } }); const f = new DaneJaskini('kod-a').stan(r, s); assert.equal(skladal, 4); assert.notEqual(f.odcisk, b.odcisk, 'a po zmianie projektu składa i mówi nowy');
+});
+
 test('JD3. trasa domu: gość bez klucza czyta dane Jaskini po obejściu obserwatora; przedtem 503 z powodem', async () => {
   const ctx = { storage: { sql: sqlZNode() } };
   const env = { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', OBSERWATOR_WLASCICIEL: WLAS, OBSERWATOR_BIBLIOTEKA: BIBLIOTEKA };

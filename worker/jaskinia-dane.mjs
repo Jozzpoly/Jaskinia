@@ -363,8 +363,13 @@ function wstaw(tekst, wartosci) {
 
 // Pamięć w instancji obiektu Miejsca: plik parsujemy raz na jego wersję, a dokument składamy raz na akt. Kolejne otwarcia
 // strony w tej samej chwili domu kosztują jeden odczyt meta, bez czytania rzeczy.
+/* Dokument projektów składa się z kilkuset wierszy, a do 25 XII 2026 składał się od nowa po każdym słowie w Rozmowie i co dwie minuty, bo obiekt budzi się do dzwonka z pustą pamięcią (ok. 470 do 990
+   wierszy za każdym razem, z puli 5 mln na dobę). Tych rodzajów w dokumencie nie ma, więc ruch w nich go nie zmienia. Rodzaj spoza listy liczy się jako ważny. */
+const POZA_DOKUMENTEM = ['slowo/1', 'stan-jaskini/1', 'okno/1', 'okno/2', 'miejsce/1', 'wiadomosc/1', 'potrzeba/1', 'prosba/1', 'propozycja/1', 'galaz/1', 'miara/1', 'pulpit/1', 'plik/1', 'chwila/1'];
+const KLUCZ_ODCISKU = 'pochodne:jaskinia:odcisk'; // { klucz, akt, odcisk }: jaki dokument złożył się ostatnio i z czego, żeby dzwonek po obudzeniu nie składał go jeszcze raz
+
 export class DaneJaskini {
-  constructor() { this.zycia = new Map(); this.plik = null; this.plikCzas = null; this.tekst = null; this.znak = null; this.porazka = null; this.odcisk = null; this.ts = 0; this._sprawdzone = undefined; }
+  constructor(kod = '') { this.kod = String(kod || ''); this.akt = -1; this.klucz = null; this.zycia = new Map(); this.plik = null; this.plikCzas = null; this.tekst = null; this.znak = null; this.porazka = null; this.odcisk = null; this.ts = 0; this._sprawdzone = undefined; }
 
   _plik(rdzen) {
     const czas = rdzen.meta(KLUCZ_PLIKU_CZAS);
@@ -389,6 +394,10 @@ export class DaneJaskini {
 
   // Sam stan dla dzwonka (miejsce-do.mjs): { status, odcisk, sprawdzone } bez sklejania tekstu odpowiedzi.
   stan(rdzen, srod) {
+    if (!this.tekst) {
+      const z = this._zapamietany(rdzen), k = z && this._klucz(rdzen);
+      if (k && z.klucz === k && !srod.ruszyloSie(z.akt, POZA_DOKUMENTEM)) return { status: 200, odcisk: z.odcisk, sprawdzone: this.sprawdzone(rdzen) };
+    }
     const o = this._zloz(rdzen, srod);
     return o.status === 200 ? { status: 200, odcisk: this.odcisk, sprawdzone: this.sprawdzone(rdzen) } : o;
   }
@@ -431,16 +440,21 @@ export class DaneJaskini {
     return id;
   }
 
+  // Od czego poza rzeczami zależy dokument: wersja kodu, plik, liczby commitów i PR oraz godzina (wiek, ciepło i życie liczą się od chwili złożenia, więc składa się co najmniej raz na godzinę).
+  _klucz(rdzen, teraz = typeof rdzen.teraz === 'function' ? rdzen.teraz() : Date.now()) {
+    const czas = rdzen.meta(KLUCZ_PLIKU_CZAS); return czas ? [this.kod, czas, rdzen.meta(KLUCZ_ZNAKU) || '', rdzen.meta(KLUCZ_PR_ZNAK) || '', Math.floor(teraz / 3600000)].join('|') : null;
+  }
+  _zapamietany(rdzen) { try { const z = JSON.parse(rdzen.meta(KLUCZ_ODCISKU) || 'null'); return z && typeof z.klucz === 'string' && typeof z.odcisk === 'string' && Number.isSafeInteger(z.akt) ? z : null; } catch { return null; } }
+
   // Złożenie dokumentu z miejscami zastępczymi, raz na zmianę treści. { status: 200, akt, znak } albo { status, blad }.
   _zloz(rdzen, srod) {
     const plik = this._plik(rdzen);
     if (!plik) return { status: 503, blad: 'dom nie ma jeszcze danych Jaskini: obserwator zapisuje je przy najbliższym obejściu (do 30 minut po wdrożeniu)' };
     const akt = srod.ostatniNr();
-    // wiek, ciepło i życie liczą się od chwili złożenia: dokument składa się od nowa co najmniej raz na godzinę
-    const teraz = typeof rdzen.teraz === 'function' ? rdzen.teraz() : Date.now();
-    const znak = this.plikCzas + '|' + akt + '|' + (rdzen.meta(KLUCZ_ZNAKU) || '') + '|' + (rdzen.meta(KLUCZ_PR_ZNAK) || '') + '|' + Math.floor(teraz / 3600000);
+    const teraz = typeof rdzen.teraz === 'function' ? rdzen.teraz() : Date.now(), klucz = this._klucz(rdzen, teraz), znak = akt + '|' + klucz;
     // porażka złożenia jest zapamiętana do następnej chwili domu: gość nie wymusi drogiego przeliczania przy każdym żądaniu
     if (this.porazka && this.porazka.znak === znak) return { status: 503, blad: this.porazka.blad };
+    if (this.tekst && this.klucz === klucz && (this.akt === akt || !srod.ruszyloSie(this.akt, POZA_DOKUMENTEM))) { this.akt = akt; this.znak = znak; }
     if (this.znak !== znak || !this.tekst) {
       try {
         const repo = srod.dla(null).wszystkie({ rodzaj: 'repo/1' });
@@ -466,8 +480,9 @@ export class DaneJaskini {
         const tekst = JSON.stringify(dane);
         this.odcisk = odciskTresci(tekst);
         this.tekst = tekst;
-        this.znak = znak;
+        this.znak = znak; this.klucz = klucz; this.akt = akt;
         this.porazka = null;
+        const z = this._zapamietany(rdzen); if (!z || z.klucz !== klucz || z.odcisk !== this.odcisk || akt - z.akt > 100) { try { rdzen.ustawMeta(KLUCZ_ODCISKU, JSON.stringify({ klucz, akt, odcisk: this.odcisk })); } catch { /* następny dzwonek złoży dokument sam */ } }
       } catch (e) {
         this.porazka = { znak, blad: 'dom nie złożył danych Jaskini z tego pliku: ' + String((e && e.message) || e).slice(0, 160) };
         return { status: 503, blad: this.porazka.blad };
