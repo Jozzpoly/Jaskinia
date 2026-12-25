@@ -2580,6 +2580,7 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
   odnowStartowe(m.st);
   adoptStore(zOknamiKarty(repair(m.st), karta));
   if (!sameParts(bezOkienKarty(store), theirs)) dirty = true; // this tab still holds something the other one has not seen
+  if (dirty && theirs.spaces.some(s => s.L.podloga && !s.L.podloga.d && !s.L.podloga.start)) persist(); // a page from before the desks, open in the next tab, copied a bare pointer from the house over what stands here: the memory they share gets it back at once
 }
 /* the layouts this browser had before it met the house, back over the ones from there, and the other way round: what they replace is kept by
    this very page (and in a copy, when there is room for one), so the way back is one click too */
