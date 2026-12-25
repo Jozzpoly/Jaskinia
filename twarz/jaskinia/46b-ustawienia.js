@@ -83,6 +83,7 @@ function ustWloz(teraz, inne) {
 function ustWez() {
   if (!ustStoi || !store) return; ustKopia();
   if (rodzNaloz()) przerysujDane(); // 54e-rodziny.js
+  if (typeof czymGraRysuj === 'function') czymGraRysuj(); // 40-types.js: what a game is played with, learned on another device
   if (ustInne(store.ust, ustTeraz()).length) gdyRekaWolna(ustNaloz);
 }
 const ustSpokoj = () => !pisze() && !allIds().some(id => typeOf(L.wins[id]).live);
