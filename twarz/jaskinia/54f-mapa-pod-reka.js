@@ -4,13 +4,14 @@
    - a parcel put on another one of its family changes places with it. Each takes the other's place and size, so nothing else on the map moves;
    - put on another family it goes there, in every window (54e-rodziny.js); the name of a family in the Kataster and in the Spis takes it the same way;
    - a family taken by its name changes places with the one it is put on.
-   Kept like the rest of what he sets, the smallest thing by itself (46b-ustawienia.js): mapa.<project> = the project whose place it stands in, mapaRodziny.<family> the same for families. A place keeps
+   Kept like the rest of what he sets, the smallest thing by itself (46b-ustawienia.js): mapa.<project> = the project whose place it stands in, mapaRodziny.<family> the same for families. mapaDzien = the day
+   whose numbers made the plan (app.js, planMapy); without it the plan is the same for everybody. A place keeps
    the size its own project gives it, so the map still grows with the work, and one Ctrl+Z gives everything back. */
-const MAPA = { miejsce: {}, rodziny: {}, przed: new Map() };
-B.HOOK.miejsceDzialki = n => MAPA.miejsce[n] || null; B.HOOK.miejsceRodziny = id => MAPA.rodziny[id] || null;
+const MAPA = { miejsce: {}, rodziny: {}, dzien: null, przed: new Map() };
+B.HOOK.miejsceDzialki = n => MAPA.miejsce[n] || null; B.HOOK.miejsceRodziny = id => MAPA.rodziny[id] || null; B.HOOK.dzienMapy = () => MAPA.dzien;
 function mapaZUstawien() { // called by rodzNaloz with every change of what he sets; gives back a mark of what stands
   const m = {}, r = {}; for (const [k, x] of Object.entries(obj(store && store.ust))) { const q = /^(mapa|mapaRodziny)\.(.+)$/.exec(k); if (q && typeof x.w === 'string' && x.w && q[2] !== '__proto__') (q[1] === 'mapa' ? m : r)[q[2]] = x.w; }
-  MAPA.miejsce = m; MAPA.rodziny = r; return JSON.stringify([m, r]);
+  const d = obj(obj(store && store.ust).mapaDzien).w; MAPA.miejsce = m; MAPA.rodziny = r; MAPA.dzien = /^\d{4}-\d\d-\d\d$/.test(d) ? d : null; return JSON.stringify([m, r, MAPA.dzien]);
 }
 const mapaOkna = () => allIds().filter(id => L.wins[id].type === 'mapa');
 /* the maps are drawn again, and what changed its place goes there under his eyes (renderMap calls mapaPlyn) */
@@ -37,7 +38,9 @@ function mapaZamien(rodzaj, a, b, krok) {
 }
 const mapaZDanych = () => Object.fromEntries(Object.keys(obj(store.ust)).filter(k => /^mapa(Rodziny)?\./.test(k) && store.ust[k].w !== null).map(k => [k, null]));
 function mapaOdNowa() {
-  const po = mapaZDanych(), przed = Object.fromEntries(Object.keys(po).map(k => [k, store.ust[k].w])), zrob = co => { if (ustWpisz(co) && rodzNaloz()) mapaRysuj(); };
+  // the plan goes by the numbers of the last closed day: today's still grow, and a plan made of them would move by itself until midnight (app.js, planMapy)
+  const po = { ...mapaZDanych(), mapaDzien: isoLocal(Date.now() - 864e5).slice(0, 10) }, przed = Object.fromEntries(Object.keys(po).map(k => [k, obj(store.ust[k]).w ?? null])), zrob = co => { if (ustWpisz(co) && rodzNaloz()) mapaRysuj(); };
+  if (Object.keys(po).every(k => (przed[k] ?? null) === po[k])) { jtoast(t('Mapa stoi już według wielkości projektów.')); return; }
   zrob(po); krokWspolny(t('mapa ułożona z danych'), () => zrob(przed), [], { ponow: () => zrob(po) }); jtoast(t('Mapa ułożona według wielkości projektów. Ctrl+Z oddaje Twoje miejsca.'));
 }
 

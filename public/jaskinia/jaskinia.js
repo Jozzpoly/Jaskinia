@@ -4471,15 +4471,68 @@ function squarify(items, x, y, w, hgt, wzor) {
   return out;
 }
 
+/* ---------- the plan of the map (25 Dec 2026, Opus czatu) ----------
+   A treemap laid from today's numbers moves by itself: a week of work in one project and its family jumps over the others; one project put into another family and eight families changed their
+   places (seen on the film of that very gesture). His 19 Dec: „nigdy nie może moja głowa zrobić standardu że wie gdzie patrzeć”. So the map is laid once, from the numbers of one closed day and
+   the families the data gave, and keeps that plan: who stands beside whom. The sizes go with today's work. Who came later stands at the end of the plan, in the corner of the smallest;
+   who has gone leaves the room to the neighbours. „Ułóż mapę z danych” takes the numbers of yesterday for a new plan. */
+const MAPA_DZIEN = '2026-12-24';
+function rzedyPlanu(items, w, hgt) { // items { id, v }, the largest first: the rows a treemap of this size would have, and which way they run
+  const total = items.reduce((a, b) => a + b.v, 0), out = [], rest = items.map(it => ({ id: it.id, a: (it.v * w * hgt) / (total || 1) })); let kw = w, kh = hgt;
+  const worst = (row, side) => { const sum = row.reduce((a, b) => a + b.a, 0); return Math.max(...row.map(it => Math.max((side * side * it.a) / (sum * sum), (sum * sum) / (side * side * it.a)))); };
+  while (rest.length) {
+    const side = Math.min(kw, kh), row = [rest.shift()]; while (rest.length && worst([...row, rest[0]], side) <= worst(row, side)) row.push(rest.shift());
+    const kol = kw >= kh, sum = row.reduce((a, b) => a + b.a, 0); out.push({ kol, ids: row.map(it => it.id) }); if (kol) kw = Math.max(1e-6, kw - sum / kh); else kh = Math.max(1e-6, kh - sum / kw);
+  }
+  return out;
+}
+/* the rows of the plan with today's sizes: Map id → { x, y, w, h } over w × hgt. ids: who is here today; who is not in the plan shares the last row's corner */
+function ulozRzedy(rows, ids, val, w, hgt) {
+  const jest = new Set(ids), wPlanie = new Set(rows.flatMap(r => r.ids)), nowi = ids.filter(id => !wPlanie.has(id)).map(id => ({ id, v: val(id) })).sort((a, b) => b.v - a.v || (a.id < b.id ? -1 : 1)).map(x => x.id);
+  const l = rows.map(r => ({ kol: r.kol, ids: r.ids.filter(id => jest.has(id)) })).filter(r => r.ids.length), out = new Map(); if (nowi.length) { if (l.length) Object.assign(l.at(-1), { ids: [...l.at(-1).ids, ...nowi], razem: true }); else l.push({ kol: w >= hgt, ids: nowi, razem: true }); }
+  let x = 0, y = 0, rw = w, rh = hgt, zostalo = l.reduce((a, r) => a + (r.v = r.ids.reduce((q, id) => q + val(id), 0)), 0);
+  l.forEach((r, i) => {
+    const cz = i === l.length - 1 ? 1 : r.v / zostalo, W1 = r.kol ? rw * cz : rw, H1 = r.kol ? rh : rh * cz;
+    if (r.razem) for (const q of squarify(r.ids.map(id => ({ id, v: val(id) })), x, y, W1, H1)) out.set(q.id, { x: q.x, y: q.y, w: q.w, h: q.h });
+    else { let d = 0; for (const id of r.ids) { const u = val(id) / r.v; out.set(id, r.kol ? { x, y: y + d, w: W1, h: H1 * u } : { x: x + d, y, w: W1 * u, h: H1 }); d += (r.kol ? H1 : W1) * u; } }
+    if (r.kol) { x += W1; rw -= W1; } else { y += H1; rh -= H1; } zostalo -= r.v;
+  });
+  return out;
+}
+/* who stands in whose place, every one exactly once, whatever the settings say: Map place → who */
+function ktoGdzie(ids, gdzie) {
+  const u = new Map(), jest = new Set(ids), luz = []; for (const id of ids) { const m = gdzie(id); if (m && m !== id && jest.has(m) && !u.has(m)) u.set(m, id); else luz.push(id); }
+  const bez = luz.filter(id => { if (u.has(id)) return true; u.set(id, id); return false; }), wolne = ids.filter(id => !u.has(id)); bez.forEach((id, i) => u.set(wolne[i], id)); return u;
+}
+const MAPA_PAD = 5, MAPA_TOP = 22;
+/* rodziny: [{ id, repos }] as they are today; o(name): { v: its size today, v0: its size on the day of the plan or null when it was not here yet, f0: its family in the data }.
+   Gives [{ id, x, y, w, h, dzialki: [{ n, x, y, w, h }] }] */
+function planMapy(rodziny, o, width, H, gdzieRodzina = () => null, gdzieDzialka = () => null) {
+  // three plans, for a wide, a square and a tall window: the families stay by their neighbours when the window changes its size (a blind hand, 24 Dec: they changed places by themselves)
+  const ksztalt = width / H, P = ksztalt >= 1.25 ? { w: 1000, h: 625 } : ksztalt > 0.8 ? { w: 800, h: 800 } : { w: 480, h: 780 }, zyja = rodziny.filter(f => f.repos.length), malo = (a, b) => b.v - a.v || (a.id < b.id ? -1 : 1);
+  const w0 = new Map(); for (const n of zyja.flatMap(f => f.repos)) { const x = o(n); if (x.v0 !== null && x.f0) { if (!w0.has(x.f0)) w0.set(x.f0, []); w0.get(x.f0).push({ id: n, v: x.v0 }); } } for (const l of w0.values()) l.sort(malo);
+  const rows = rzedyPlanu([...w0].map(([id, l]) => ({ id, v: l.reduce((a, x) => a + x.v, 0) })).sort(malo), P.w, P.h), poRep = new Map(zyja.map(f => [f.id, f.repos])), suma = id => poRep.get(id).reduce((a, n) => a + o(n).v, 0);
+  const plan0 = ulozRzedy(rows, [...w0.keys()], id => w0.get(id).reduce((a, x) => a + x.v, 0), P.w, P.h), ids = zyja.map(f => f.id), dzis = ulozRzedy(rows, ids, suma, P.w, P.h), sx = width / P.w, sy = H / P.h, out = [];
+  const kto = ktoGdzie(ids, gdzieRodzina);
+  for (const [miejsce, d] of dzis) {
+    const id = kto.get(miejsce), k = plan0.get(miejsce) || d, wn = { w: Math.max(1, k.w - MAPA_PAD * 2), h: Math.max(1, k.h - MAPA_TOP - MAPA_PAD) }, x = d.x * sx, y = d.y * sy, w = d.w * sx, h1 = d.h * sy, repos = poRep.get(id);
+    const cells = ulozRzedy(rzedyPlanu(w0.get(id) || [], wn.w, wn.h), repos, n => o(n).v, wn.w, wn.h), pd = Math.min(MAPA_PAD, w * 0.15), gora = Math.min(MAPA_TOP, h1 * 0.45), kx = (w - pd * 2) / wn.w, ky = (h1 - gora - pd * Math.min(1, h1 / 60)) / wn.h, stoi = ktoGdzie(repos, gdzieDzialka);
+    out.push({ id, x, y, w, h: h1, dzialki: [...cells].map(([m, c]) => ({ n: stoi.get(m), x: x + pd + c.x * kx, y: y + gora + c.y * ky, w: c.w * kx, h: c.h * ky })) }); // in the order of the plan, the largest first: that is how Tab goes
+  }
+  return out;
+}
+/* what a project weighed on the evening of that day; null: it was not here yet */
+function wagaDnia(r, dzien) {
+  const n = Object.entries(r.days || {}).reduce((a, [d, k]) => a + (d <= dzien ? k : 0), 0);
+  return n || String(r.created || '').slice(0, 10) <= dzien && r.created ? parcelValue({ commits: n }) : null;
+}
+
 /* ---------------- the parcel map ---------------- */
 function parcelMap(width, height) {
   const H = height ? Math.max(120, Math.round(height)) : Math.round(Math.max(360, Math.min(600, width * 0.5)));
   // his hand puts a parcel or a family in the place of another (jaskinia/54f-mapa-pod-reka.js): the place keeps its size and its turn, so nothing else moves
-  const naMiejscu = r => R[HOOK.miejsceDzialki?.(r.name)] || r, suma = f => f.repos.reduce((a, n) => a + parcelValue(naMiejscu(R[n])), 0), ktore = f => { const m = HOOK.miejsceRodziny?.(f.id), i = m ? D.families.findIndex(x => x.id === m) : -1; return i < 0 ? D.families.indexOf(f) : i; };
-  const fams = D.families.map(f => { const i = ktore(f); return { f, v: suma(D.families[i]), i }; }).sort((a, b) => b.v - a.v || a.i - b.i);
-  // three plans, for a wide, a square and a tall window: the families stay by their neighbours when the window changes its size (a blind hand, 24 Dec: they changed places by themselves)
-  const ksztalt = width / H, plan = ksztalt >= 1.25 ? { w: 1000, h: 625 } : ksztalt > 0.8 ? { w: 800, h: 800 } : { w: 480, h: 780 };
-  const districts = squarify(fams, 0, 0, width, H, plan);
+  const dzien = HOOK.dzienMapy?.() || MAPA_DZIEN, wagi = new Map(D.families.flatMap(f => f.repos).map(n => [n, { v: parcelValue(R[n]), v0: wagaDnia(R[n], dzien), f0: R[n].family0 || R[n].family }]));
+  const districts = planMapy(D.families, n => wagi.get(n), width, H, id => HOOK.miejsceRodziny?.(id), n => HOOK.miejsceDzialki?.(n));
   const svg = s('svg', { class: 'map', 'data-own-tip': '', viewBox: `0 0 ${width} ${H}`, width, height: H, role: 'group', 'aria-label': 'Mapa: każde repo to działka; wielkość rośnie z liczbą commitów, kolor to czas od ostatniego commita.' });
   const defs = s('defs');
   defs.append(s('pattern', { id: 'hatch', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
@@ -4492,18 +4545,15 @@ function parcelMap(width, height) {
   svg.append(defs);
   const parcels = [];
   for (const d of districts) {
-    const g = s('g', { class: 'district', 'data-fam': d.f.id });
-    const pad = 5, top = 22;
+    const f = FAM[d.id], g = s('g', { class: 'district', 'data-fam': d.id }), top = MAPA_TOP;
     g.append(s('rect', { class: 'district-rule', x: d.x + 1.5, y: d.y + 1.5, width: Math.max(0, d.w - 3), height: Math.max(0, d.h - 3), rx: 3 }));
     if (JASK && d.w > 12) g.append(s('rect', { class: 'district-h', x: d.x + 3, y: d.y + 3, width: d.w - 6, height: top - 4, rx: 2 })); // the family is taken by this strip
     const lab = s('text', { class: 'district-label', x: d.x + 9, y: d.y + 16, 'data-maxw': Math.max(0, d.w - 16) });
-    lab.append(s('tspan', { text: d.f.name }));
-    lab.append(s('tspan', { class: 'q', dx: 8, text: pl(d.f.repos.length, 'świat', 'światy', 'światów') }));
+    lab.append(s('tspan', { text: f.name }));
+    lab.append(s('tspan', { class: 'q', dx: 8, text: pl(f.repos.length, 'świat', 'światy', 'światów') }));
     g.append(lab);
-    const items = d.f.repos.map((n, i) => { const m = naMiejscu(R[n]), j = d.f.repos.indexOf(m.name); return { r: R[n], v: parcelValue(m), i: j < 0 ? i : j }; }).sort((a, b) => b.v - a.v || a.i - b.i);
-    const cells = squarify(items, d.x + pad, d.y + top, d.w - pad * 2, d.h - top - pad, { w: Math.max(1, d.k.w - pad * 2), h: Math.max(1, d.k.h - top - pad) });
-    for (const c of cells) {
-      const r = c.r, ash = r.life === 'zakończone', lvl = ash ? 0 : heatOf(r.last_ts);
+    for (const c of d.dzialki) {
+      const r = R[c.n], ash = r.life === 'zakończone', lvl = ash ? 0 : heatOf(r.last_ts);
       const gx = 1.5, x = c.x + gx, y = c.y + gx, w = Math.max(0, c.w - gx * 2), hh = Math.max(0, c.h - gx * 2);
       const fsev = doDecyzji(r);
       const p = s('g', { class: 'parcel' + (ash ? ' ash' : ''), tabindex: 0, role: 'link', 'data-repo': r.name,
@@ -7603,6 +7653,7 @@ const EN = {
   'Gra otworzy się w nowej karcie: w claude.ai strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo postawionej na własnym serwerze zagrasz w tym oknie.': 'The game opens in a new tab: inside claude.ai a page cannot show another site in a window. In Jaskinia downloaded as a file, or on your own server, it plays in this window.',
   'ustawienie: {0} = {1}': 'setting: {0} = {1}',
   'karta projektu': 'project card',
+  'Mapa stoi już według wielkości projektów.': 'The map already goes by the size of the projects.',
   'Tego pulpitu tu nie ma. Stoi na urządzeniach tego, kto go ułożył; „Zostaw ten pulpit…” w menu jego zakładki daje link, który działa u każdego.': 'This desk is not here. It stands on the devices of whoever arranged it; “Leave this desk…” in its tab menu gives a link that works for anybody.',
   'Gry': 'Games',
   'Gdzie otwierać gry': 'Where games open',
@@ -14911,7 +14962,7 @@ function mapaMenu(id, at) {
     gry.length ? { label: t('Zagraj coś losowego'), desc: t('jeden z {0} projektów z grą, w oknie gry', gry.length), icon: 'play', act: () => zagrajLos(gry) } : null,
     w.z && w.z !== 1 ? { label: t('Cała mapa w oknie'), desc: t('przybliżenie 100%'), act: () => setZoom(id, 1) } : null,
     typeof nowyProjekt === 'function' ? { label: t('Nowy projekt…'), desc: t('nazwa i jedno zdanie; stanie między pozostałymi'), act: () => nowyProjekt(at) } : null,
-    Object.keys(mapaZDanych()).length ? { label: t('Ułóż mapę z danych'), desc: t('każdy wraca na miejsce według wielkości projektu; Ctrl+Z oddaje Twoje'), icon: 'reset', act: mapaOdNowa } : null,
+    { label: t('Ułóż mapę z danych'), desc: t('każdy wraca na miejsce według wielkości projektu; Ctrl+Z oddaje Twoje'), icon: 'reset', act: mapaOdNowa },
     typeof slowoTeraz === 'function' ? { label: t('Powiedz agentom o tym widoku'), icon: 'flag', act: () => slowoTeraz() } : null,
     { sep: true },
     { label: t('Menu okna…'), act: () => winMenu(id, null, at) },
@@ -22487,13 +22538,14 @@ function rodzZeStartu(z) {
    - a parcel put on another one of its family changes places with it. Each takes the other's place and size, so nothing else on the map moves;
    - put on another family it goes there, in every window (54e-rodziny.js); the name of a family in the Kataster and in the Spis takes it the same way;
    - a family taken by its name changes places with the one it is put on.
-   Kept like the rest of what he sets, the smallest thing by itself (46b-ustawienia.js): mapa.<project> = the project whose place it stands in, mapaRodziny.<family> the same for families. A place keeps
+   Kept like the rest of what he sets, the smallest thing by itself (46b-ustawienia.js): mapa.<project> = the project whose place it stands in, mapaRodziny.<family> the same for families. mapaDzien = the day
+   whose numbers made the plan (app.js, planMapy); without it the plan is the same for everybody. A place keeps
    the size its own project gives it, so the map still grows with the work, and one Ctrl+Z gives everything back. */
-const MAPA = { miejsce: {}, rodziny: {}, przed: new Map() };
-B.HOOK.miejsceDzialki = n => MAPA.miejsce[n] || null; B.HOOK.miejsceRodziny = id => MAPA.rodziny[id] || null;
+const MAPA = { miejsce: {}, rodziny: {}, dzien: null, przed: new Map() };
+B.HOOK.miejsceDzialki = n => MAPA.miejsce[n] || null; B.HOOK.miejsceRodziny = id => MAPA.rodziny[id] || null; B.HOOK.dzienMapy = () => MAPA.dzien;
 function mapaZUstawien() { // called by rodzNaloz with every change of what he sets; gives back a mark of what stands
   const m = {}, r = {}; for (const [k, x] of Object.entries(obj(store && store.ust))) { const q = /^(mapa|mapaRodziny)\.(.+)$/.exec(k); if (q && typeof x.w === 'string' && x.w && q[2] !== '__proto__') (q[1] === 'mapa' ? m : r)[q[2]] = x.w; }
-  MAPA.miejsce = m; MAPA.rodziny = r; return JSON.stringify([m, r]);
+  const d = obj(obj(store && store.ust).mapaDzien).w; MAPA.miejsce = m; MAPA.rodziny = r; MAPA.dzien = /^\d{4}-\d\d-\d\d$/.test(d) ? d : null; return JSON.stringify([m, r, MAPA.dzien]);
 }
 const mapaOkna = () => allIds().filter(id => L.wins[id].type === 'mapa');
 /* the maps are drawn again, and what changed its place goes there under his eyes (renderMap calls mapaPlyn) */
@@ -22520,7 +22572,9 @@ function mapaZamien(rodzaj, a, b, krok) {
 }
 const mapaZDanych = () => Object.fromEntries(Object.keys(obj(store.ust)).filter(k => /^mapa(Rodziny)?\./.test(k) && store.ust[k].w !== null).map(k => [k, null]));
 function mapaOdNowa() {
-  const po = mapaZDanych(), przed = Object.fromEntries(Object.keys(po).map(k => [k, store.ust[k].w])), zrob = co => { if (ustWpisz(co) && rodzNaloz()) mapaRysuj(); };
+  // the plan goes by the numbers of the last closed day: today's still grow, and a plan made of them would move by itself until midnight (app.js, planMapy)
+  const po = { ...mapaZDanych(), mapaDzien: isoLocal(Date.now() - 864e5).slice(0, 10) }, przed = Object.fromEntries(Object.keys(po).map(k => [k, obj(store.ust[k]).w ?? null])), zrob = co => { if (ustWpisz(co) && rodzNaloz()) mapaRysuj(); };
+  if (Object.keys(po).every(k => (przed[k] ?? null) === po[k])) { jtoast(t('Mapa stoi już według wielkości projektów.')); return; }
   zrob(po); krokWspolny(t('mapa ułożona z danych'), () => zrob(przed), [], { ponow: () => zrob(po) }); jtoast(t('Mapa ułożona według wielkości projektów. Ctrl+Z oddaje Twoje miejsca.'));
 }
 
