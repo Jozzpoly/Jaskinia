@@ -113,6 +113,51 @@ test('KS-goly. goły spis czyta tyle, o ile pytano: idzie po indeksie aktu, nie 
   }
 });
 
+test('KS-autor. spis po autorze odsiewa baza: ta sama lista i liczba co odsianie w pamięci, bez czytania całego spisu z treścią', async () => {
+  const { s, slad, ruch } = await swiat();
+  const { wybierzRzeczy } = await import('./opis.mjs');
+  // drugi autor: uczestnik kładzie słowo; trzeci to samo środowisko (ziarna)
+  const w = await s.ruch('agent-probny', { op: 'koszt-spisu-autor-0001', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'Słowo uczestnika', dotyczy: [] } });
+  assert.equal(w.ok, true, JSON.stringify(w));
+  await ruch({ co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'Słowo właściciela', dotyczy: [] } });
+  const autorzy = [...new Set(s.spis({ odlozone: 'razem', limit: 2000 }).map((x) => x.utworzyl))];
+  assert.ok(autorzy.length >= 2 && autorzy.includes('agent-probny') && autorzy.includes('jozz'), 'jest co odsiewać: ' + autorzy.join(', '));
+  let sprawdzonych = 0;
+  for (const kto of CZYTAJACY) for (const odlozone of ['nie', 'tak', 'razem']) for (const autor of [...autorzy, 'nikt-taki']) for (const reszta of [{}, { rodzaj: 'projekt/1' }, { rodzaj: 'slowo' }, { rodzaje: ['projekt', 'slowo/1'] }, { obszar: null }]) {
+    const czyta = oczami(s, kto), f = { odlozone, ...reszta };
+    const recznie = czyta.spis({ ...f, limit: 2000 }).filter((x) => x.utworzyl === autor).map((x) => x.id);
+    slad.length = 0;
+    const { rzeczy, razem } = wybierzRzeczy(czyta, { ...f, autor }, { ile: 2000 });
+    const opis = `${kto} ${odlozone} ${autor} ${JSON.stringify(reszta)}`;
+    assert.deepEqual(rzeczy.map((x) => x.id), recznie, 'ta sama lista w tej samej kolejności: ' + opis);
+    assert.equal(razem, recznie.length, 'ta sama liczba: ' + opis);
+    const listy = slad.filter(([q]) => /FROM rzeczy r/.test(q) && /LIMIT \? OFFSET \?/.test(q));
+    assert.equal(listy.length, 1, 'jedno pytanie o listę, nie cały spis kawałkami: ' + opis);
+    assert.match(listy[0][0], /r\.utworzyl = \?/, 'autora odsiewa baza: ' + opis);
+    const licz = slad.filter(([q]) => /SELECT COUNT\(\*\) AS n FROM rzeczy r/.test(q));
+    assert.equal(licz.length, 1, 'jedno liczenie: ' + opis);
+    assert.match(licz[0][0], /r\.utworzyl = \?/, 'liczy tylko rzeczy autora: ' + opis);
+    assert.doesNotMatch(licz[0][0], /JOIN zapisy/, 'liczenie nie czyta treści: ' + opis);
+    if (recznie.length > 2) assert.deepEqual(wybierzRzeczy(czyta, { ...f, autor }, { ile: 2, pomin: 1 }).rzeczy.map((x) => x.id), recznie.slice(1, 3), 'kawałek zgadza się z całością: ' + opis);
+    sprawdzonych++;
+  }
+  assert.equal(sprawdzonych, CZYTAJACY.length * 3 * (autorzy.length + 1) * 5);
+  // Ta sama droga przez adres, którym pytają linie i podglądy: spis?autor=…&odlozone=razem
+  const czytaj = async (q, kto) => (await obsluzSrodowisko(s, new Request('https://dom.test/api/srodowisko/spis?' + q, { headers: { 'x-kto': kto } }))).json();
+  for (const kto of ['jozz', 'agent-probny']) {
+    const recznie = s.dla(kto).spis({ odlozone: 'razem', limit: 2000 }).filter((x) => x.utworzyl === 'jozz').map((x) => x.id);
+    slad.length = 0;
+    const d = await czytaj('autor=jozz&odlozone=razem&ile=5&pola=id', kto);
+    assert.deepEqual(d.rzeczy.map((x) => x.id), recznie.slice(0, 5), 'adres oddaje pierwsze pięć rzeczy autora: ' + kto);
+    assert.equal(d.razem, recznie.length, 'i mówi, ile ich jest: ' + kto);
+    const bez = slad.filter(([q]) => /FROM rzeczy r/.test(q) && /LIMIT \? OFFSET \?/.test(q) && !/r\.utworzyl = \?/.test(q) && !/r\.rodzaj = \?/.test(q)); // pytania o jeden rodzaj (kształty) trasa zadaje zawsze i są tanie
+    assert.equal(bez.length, 0, 'żadne pytanie o cały spis nie idzie bez autora: ' + kto + ' ' + JSON.stringify(bez).slice(0, 600));
+  }
+  // Goły spis z samym autorem dalej idzie po indeksie aktu i kończy po limicie.
+  slad.length = 0; s.spis({ autor: 'jozz', limit: 3 });
+  assert.match(slad.find(([q]) => /LIMIT \? OFFSET \?/.test(q))[0], /INDEXED BY rzeczy_akt/);
+});
+
 // Niezależna od kodu Miejsca odpowiedź: liczona tutaj z pełnej listy, którą widzi czytający.
 const POPRAWNY = /^[a-z][a-z0-9_.-]{0,79}(\/[1-9][0-9]{0,5})?$/;
 function policzRecznie(wszystkie, { rodzaje, odlozone, obszar }) {
