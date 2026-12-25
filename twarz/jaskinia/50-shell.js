@@ -2468,7 +2468,7 @@ function jtoast(msg, action, ms) {
 function jtoastMiejsce(el) {
   toastBox.style.bottom = ''; const r = el.getBoundingClientRect(); if (!r.width) return; let gora = Infinity;
   for (const x of [r.left + 8, r.left + r.width / 2, r.right - 8]) for (const y of [r.top + 4, r.bottom - 4]) for (const q of document.elementsFromPoint(x, y)) {
-    if (toastBox.contains(q)) continue; const p = q.closest('.wczat, .rz-pisz, .jk-hint, form, textarea, input'); if (p) gora = Math.min(gora, p.getBoundingClientRect().top); break;
+    if (toastBox.contains(q)) continue; const p = q.closest('.wczat, .rz-pisz, .jk-hint, form, textarea, input, .wizyt'); if (p) gora = Math.min(gora, p.getBoundingClientRect().top); break;
   }
   if (gora < Infinity && gora - r.height > 60) toastBox.style.bottom = Math.round(innerHeight - gora + 10) + 'px';
 }

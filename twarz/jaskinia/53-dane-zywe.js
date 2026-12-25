@@ -51,6 +51,8 @@ const przerysujDane = () => gdyRekaWolna(rysujDane);
 function rysujDane() {
   if (!L) return; // before boot nothing is drawn yet: boot draws from the data as they are
   for (const id of allIds()) przerysujOkno(id);
+  // a window of another tab is drawn anew when he goes there (25 Dec: the map kept the families and the numbers from before he left it)
+  const tu = new Set(allIds()); for (const sp of store.spaces) for (const [id, w] of Object.entries(sp.L.wins)) { const rt = tu.has(id) ? null : RT.get(id); if (rt && zDanych(w)) rt.key = null; }
   ostatnieRysowanie = Date.now();
   renderSnap(); renderSelBox(); renderDock();
 }
