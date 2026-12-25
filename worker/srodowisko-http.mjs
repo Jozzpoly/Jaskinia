@@ -11,7 +11,7 @@ import { ogon, czytajOgon } from '../public/adres-rzeczy.mjs';
 import { sprawdzSpojnosc } from './spojnosc.mjs';
 import { policzUstawienia, policzUstawieniaDlaNazw, stronaUstawien } from './ustawienia.mjs';
 import { bajtyDlaCzytajacego, NAJWIEKSZY_PLIK } from './pliki.mjs';
-import { PLIKI_BIBLIOTEK } from './biblioteki.mjs';
+import { PLIKI_BIBLIOTEK, chceRdzeni, NAGLOWEK_RDZENI } from './biblioteki.mjs';
 import { opisModulow, zmienModuly } from './moduly.mjs';
 import { poprawneImie } from './miejsce.mjs';
 import { CZYTELNIK_PODGLADU } from './srodowisko.mjs';
@@ -423,7 +423,8 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       // Klocki Jaskini (klocki-goscia.mjs): style jk-* i zamiana look na zmienne --jk-*, żeby narzędzie agenta nie wyglądało
       // jak obca ramka (Jozz, 11 XII 04:44); zerowa szczegółowość, więc własny styl narzędzia wygrywa.
       const { moduly, bez } = w.modulyStronyBez(sciezka.slice(6), kod, bezModulow(p));
-      return new Response(bezWebRTC(zKlockami(kod, moduly, bez)), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': cspGoscia(origin), 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
+      const calosc = moduly ? kod + '\n' + Object.values(moduly).map((m) => m.tekst).join('\n') : kod;
+      return new Response(bezWebRTC(zKlockami(kod, moduly, bez)), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': cspGoscia(origin), ...(chceRdzeni(calosc) ? NAGLOWEK_RDZENI : {}), 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
     }
     // Z czego składa się gra i kto pisze który kawałek; okno pyta tędy o moduły, które mają wejść w biegu (moduly.mjs).
     if (sciezka === '/api/srodowisko/moduly') return json(opisModulow(w, { rzecz: rzeczZLinku(p.get('rzecz')), nazwa: p.get('nazwa'), od: liczba(p.get('od')), znakow, okno: p.get('okno') === 'tak', znam: p.get('znam') }));

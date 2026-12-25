@@ -17,9 +17,9 @@ export const DODATKI_THREE = [
   'math/SimplexNoise.js', 'math/ImprovedNoise.js', 'math/Capsule.js', 'math/Octree.js', 'math/MeshSurfaceSampler.js', 'libs/stats.module.js',
 ];
 // Czytnik jego modeli, życie mieszkańców, sama wyspa i sterowanie są nasze i rosną razem z domem, więc nie mają numeru: zawsze bieżące, spod /jaskinia/ (twarz/modele.mjs, twarz/mieszkancy.mjs, twarz/wyspa.mjs, twarz/sterowanie.mjs).
-const PLIK = { modele: '/jaskinia/modele.mjs', mieszkancy: '/jaskinia/mieszkancy.mjs', wyspa: '/jaskinia/wyspa.mjs', sterowanie: '/jaskinia/sterowanie.mjs', three: `/klocki/three-${THREE}.mjs`, dodatki: `/klocki/three-dodatki-${THREE}.mjs`, box3d: `/klocki/box3d-${BOX3D}.mjs` };
+const PLIK = { modele: '/jaskinia/modele.mjs', mieszkancy: '/jaskinia/mieszkancy.mjs', wyspa: '/jaskinia/wyspa.mjs', sterowanie: '/jaskinia/sterowanie.mjs', three: `/klocki/three-${THREE}.mjs`, dodatki: `/klocki/three-dodatki-${THREE}.mjs`, box3d: `/klocki/box3d-${BOX3D}.mjs`, box3dMt: `/klocki/box3d-mt-${BOX3D}.mjs` };
 export const BIBLIOTEKI = {
-  three: PLIK.three, [`three@${THREE}`]: PLIK.three, 'three/addons': PLIK.dodatki, box3d: PLIK.box3d, [`box3d@${BOX3D}`]: PLIK.box3d, 'box3d.js': PLIK.box3d, 'box3d.js/inline': PLIK.box3d,
+  three: PLIK.three, [`three@${THREE}`]: PLIK.three, 'three/addons': PLIK.dodatki, box3d: PLIK.box3d, [`box3d@${BOX3D}`]: PLIK.box3d, 'box3d.js': PLIK.box3d, 'box3d.js/inline': PLIK.box3d, 'box3d.js/mt': PLIK.box3dMt, 'box3d.js/mt-inline': PLIK.box3dMt,
   'jaskinia/modele': PLIK.modele, 'jaskinia/mieszkancy': PLIK.mieszkancy, 'jaskinia/wyspa': PLIK.wyspa, 'jaskinia/sterowanie': PLIK.sterowanie,
   ...Object.fromEntries(DODATKI_THREE.flatMap((s) => [['three/addons/' + s, PLIK.dodatki], ['three/examples/jsm/' + s, PLIK.dodatki]])),
 };
@@ -35,6 +35,10 @@ export function bibliotekiDla(tekst) {
   if (uzyte.some((n) => BIBLIOTEKI[n] === PLIK.dodatki)) dolacz('three');
   return Object.fromEntries(uzyte.map((n) => [n, BIBLIOTEKI[n]]));
 }
+// Kilka rdzeni procesora dla jednego okna (25 XII 2026): strona, która bierze Box3D na wątkach albo sama mówi o wspólnej pamięci, dostaje nagłówek, który odgradza tylko ją. Dom wokół i gry spod innych
+// adresów w ramkach obok niczego nie tracą. Działa w przeglądarkach na Chromium (Chrome, Edge, Opera); gdzie indziej self.crossOriginIsolated jest fałszem i gra ma zejść na jeden wątek.
+export const chceRdzeni = (tekst) => typeof tekst === 'string' && (/\bSharedArrayBuffer\b/.test(tekst) || /['"`]box3d\.js\/mt(-inline)?['"`]/.test(tekst));
+export const NAGLOWEK_RDZENI = { 'document-isolation-policy': 'isolate-and-credentialless' };
 // Mapa importu dla strony narzędzia: tylko nazwy, które w nim stoją. Idzie przed każdy jego skrypt, bo przeglądarka czyta mapę raz, przed pierwszym modułem.
 export const maMape = (html) => /<script[^>]*\btype\s*=\s*["']?importmap/i.test(html);
 export function mapaBibliotek(html) {
