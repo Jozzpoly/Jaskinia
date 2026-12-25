@@ -667,8 +667,8 @@ function ctxFor(id, size, repoName) {
     openType: (type, opts) => openWinOfType(type, opts),
     rerender: () => { if (rt) { rt.key = null; refreshWin(id); } },
     // a thing carried out of this window over another one, and let go there (dropThing)
-    dropOver: (name, x, y) => dropOver(name, x, y, id),
-    drop: (name, x, y) => dropThing(name, x, y, id),
+    dropOver: (name, x, y) => rekaNadObcym(name, x, y, id),
+    drop: (name, x, y) => rekaPuscObcy(name, x, y, id),
     // another window stands over this one at that point (a floating „Gra” over the wall: the hand is already there)
     overOther: (x, y) => { const top = topWinAt(x, y); return !!top && top !== id; },
   };
@@ -1412,26 +1412,9 @@ function dropWhat(id, name) {
   if (typeOf(w).follows && w.pin) return { kind: 'pin', label: t('puść: to okno pokaże {0}', r.short) };
   return { kind: 'sel', label: t('puść: zaznacz {0}', r.short) };
 }
-let dropHover = null, dropHint = null;
-function dropOver(name, x, y, from) {
-  const id = name ? winAt(x, y, from) : null, what = id ? dropWhat(id, name) : null;
-  const on = what && what.kind ? id : null;
-  if (dropHover !== on) { if (dropHover) RT.get(dropHover)?.el.classList.remove('cel'); if (on) RT.get(on)?.el.classList.add('cel'); dropHover = on; }
-  if (!what) { dropHint?.remove(); dropHint = null; return null; }
-  // the carried thing itself rides by the hand (its sign), not only the words: outside its own window the hand saw a hole
-  // and a cloud instead of the tile (blind hand, 16 Dec)
-  if (!dropHint) { dropHint = h('div', { class: 'jk-ghost jk-cel-hint' }, h('i', { class: 'znak' }), h('b'), h('span')); document.body.append(dropHint); }
-  if (dropHint.dataset.repo !== name) { dropHint.dataset.repo = name; dropHint.firstChild.replaceChildren(R[name] ? sigil(R[name], 22) : ''); }
-  dropHint.children[1].textContent = winTitle(id);
-  dropHint.lastChild.textContent = what.label;
-  dropHint.classList.toggle('nie', !what.kind);
-  dropHint.style.left = clamp(x + 16, 8, innerWidth - dropHint.offsetWidth - 8) + 'px';
-  dropHint.style.top = clamp(y + 16, 8, innerHeight - dropHint.offsetHeight - 8) + 'px';
-  return what.label;
-}
+/* the word by the hand and the places that take a thing are the one hand's (58c-niesienie.js); this stays what a window does with a project */
 function dropThing(name, x, y, from) {
   const id = winAt(x, y, from), what = id ? dropWhat(id, name) : null;
-  dropOver(null);
   if (!what || !what.kind) return false;
   const w = L.wins[id], r = R[name];
   if (what.kind === 'gra') { B.HOOK.play(r, { into: id }); return true; }
@@ -1590,80 +1573,10 @@ document.addEventListener('wheel', e => {
   e.preventDefault();
 }, { capture: true, passive: false });
 
-/* ---------- a project carried out of a list or the map onto another window (R16 beyond the wall) ----------
-   His words, 21 Oct: „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”. The wall carries its own cards
-   (30-wall.js), the Przestrzeń its tiles (dom.mjs, through B.HOOK.nadOknem / B.HOOK.upusc); a row of the Kataster or the
-   Spis, a row of a statistics table and a parcel of the map had no hand for it (16 Dec: a Kataster row let go on the „Gra”
-   did nothing). These never select text (jaskinia.css), so a press there carried over another window can only mean the
-   project itself. Nothing happens while the hand is still over its own window: there the row keeps its click. A finger
-   scrolls lists, so this is for the mouse and the pen. */
-// „Do zagrania” too: a game's tile carried onto the game's window plays there (16 Dec: its tiles were links and stayed put)
+/* ---------- a project carried out of a list or the map (R16 beyond the wall) ----------
+   His words, 21 Oct: „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”. Since 25 Dec one hand carries every thing (58c-niesienie.js);
+   these rows, parcels and tiles are among its sources, and the list here is the one the right button knows them by. */
 const NIESIONE = '.krow > .khead, .spis-r, .st-tbl tr[data-repo], .parcel, .play-tile';
-let niesie = null;
-function niesieStop(n) {
-  n.ghost?.remove();
-  if (n.armed && n.tips !== undefined) { B.HOOK.noTips = n.tips; n.tips = undefined; }
-  if (n.armed) root.classList.remove('dragging');
-  if (n.on) dropOver(null);
-}
-document.addEventListener('pointerdown', e => {
-  if (e.button !== 0 || e.pointerType === 'touch' || niesie || !e.target.closest) return;
-  const el = e.target.closest(NIESIONE);
-  // the row's own button carries it (the Kataster's head, the Spis's name); a link or a field inside it keeps its job, but
-  // a game's tile is carried by any of its parts (its links still take a click: the carry starts only past a few pixels)
-  const inner = el && e.target.closest('button, a, input, select, textarea, summary, label');
-  if (!el || (inner && inner !== el && !inner.matches('.spis-b') && !el.matches('.play-tile'))) return;
-  const win = el.closest('section.win'), name = el.closest('[data-repo]')?.dataset.repo;
-  if (!win || !name || !R[name]) return;
-  niesie = { name, from: win.dataset.id, x: e.clientX, y: e.clientY, pid: e.pointerId, el, armed: false, on: false, ghost: null };
-}, true);
-document.addEventListener('pointermove', e => {
-  const n = niesie;
-  if (!n || e.pointerId !== n.pid || n.cancelled) return;
-  if (!n.armed) {
-    if (Math.hypot(e.clientX - n.x, e.clientY - n.y) < 8) return;
-    // past a few pixels the hand holds the row: a game's frame on the way must not swallow the pointer (and its release)
-    n.armed = true; root.classList.add('dragging');
-    // a parcel's tip must not ride along with the hand (a second line, 16 Dec): hidden, and no new one while carrying
-    n.tips = B.HOOK.noTips; B.HOOK.noTips = true; B.untip?.();
-    try { n.el.setPointerCapture(n.pid); } catch { /* the row is gone */ }
-    try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
-  }
-  const top = topWinAt(e.clientX, e.clientY);
-  if (!n.on) {
-    if (!top || top === n.from) return;
-    n.on = true;
-  }
-  // over its own window again, or over nothing that takes it: the project still rides by the hand
-  const said = top && top !== n.from ? dropOver(n.name, e.clientX, e.clientY, n.from) : dropOver(null);
-  if (!said) {
-    if (!n.ghost) { n.ghost = h('div', { class: 'jk-ghost' }, h('b', { text: R[n.name].short }), h('span', { text: t('puść na inne okno') })); document.body.append(n.ghost); }
-    n.ghost.hidden = false;
-    n.ghost.style.left = clamp(e.clientX + 16, 8, innerWidth - n.ghost.offsetWidth - 8) + 'px';
-    n.ghost.style.top = clamp(e.clientY + 16, 8, innerHeight - n.ghost.offsetHeight - 8) + 'px';
-  } else if (n.ghost) n.ghost.hidden = true;
-}, true);
-document.addEventListener('pointerup', e => {
-  const n = niesie;
-  if (!n || e.pointerId !== n.pid) return;
-  niesie = null;
-  if (!n.armed) return; // a plain click: the row's own
-  const top = n.on && !n.cancelled ? topWinAt(e.clientX, e.clientY) : null;
-  if (top && top !== n.from) dropThing(n.name, e.clientX, e.clientY, n.from);
-  niesieStop(n);
-  // he pulls a parcel inside the map to put it elsewhere, and the map lays itself out: say where he can, and open it right here (his 24 Dec 18:15 on „przegląd”: „zbyt pojebane, jak sztywne”)
-  if (!n.on && !n.cancelled && n.el.matches('.parcel') && Math.hypot(e.clientX - n.x, e.clientY - n.y) > 40 && TYPES.przestrzen)
-    jtoast(t('Mapa działek układa się sama, według wielkości projektów. Na Starcie każdy kafel kładziesz, gdzie chcesz.'), { label: t('Pokaż Start w tym oknie'), act: () => setType(n.from, 'przestrzen') }, 9000);
-  // a shaky click that never left its window stays a click (a second line, 16 Dec: 10 px of a hand lost the click);
-  // the click after a carry over another window, or an Esc, is not a click on the row
-  if (!n.on && !n.cancelled) return;
-  const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
-  document.addEventListener('click', stop, { capture: true, once: true });
-  setTimeout(() => document.removeEventListener('click', stop, true), 0);
-}, true);
-document.addEventListener('pointercancel', e => { const n = niesie; if (n && e.pointerId === n.pid) { niesie = null; niesieStop(n); } }, true);
-// Esc lets the project go back; the release that follows is still the carry's, so its click does not reach the row
-addEventListener('keydown', e => { if (e.key === 'Escape' && niesie && niesie.armed && !niesie.cancelled) { e.preventDefault(); e.stopPropagation(); niesie.cancelled = true; niesieStop(niesie); } }, true); // only the carry: a maximized window stays
 
 /* ---------- gestures: borders ----------
    A border goes where the hand takes it. Past the smallest size the squeezed part keeps following the hand, and under half
@@ -2134,6 +2047,7 @@ function closeMenusWTle() { if (!piszeWOknie() && !(openPop && openPop.el.queryS
 function openMenu(anchor, items, at, cls = '', opts = {}) {
   B.untip?.(); // one answer at a time: the hover note under the hand goes when a menu opens (a blind hand, 17 Dec: the map's note stayed under the menu)
   const el = h('div', { class: 'jk-menu ' + cls, role: 'menu' });
+  if (typeof rekaMenuOpis !== 'undefined' && rekaMenuOpis) { const o = rekaMenuOpis; rekaMenuOpis = null; const l = rzeczMenuPozycje(o); if (l.length) items = [...items, { sep: true }, ...l]; } // a thing under the right button carries its three lines (58c)
   const head0 = items.find(it => it && it.head);
   logEv(t('menu: {0}', head0 ? head0.head : (() => { const it = items.find(x => x && x.label); return it ? it.log || it.label : '…'; })()));
   const btns = [];
@@ -2156,7 +2070,7 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
       h('span', { class: 'mi-i' }, it.probka ? h('i', { class: 'mi-pr', style: { background: it.probka } }) : it.icon ? icon(it.icon, 15) : it.checked ? icon('check', 15) : null),
       h('span', { class: 'mi-l' }, h('span', { text: it.label }), it.desc ? h('small', { text: it.desc }) : null),
       it.hint ? h('kbd', { class: 'mi-h', text: it.hint }) : it.sub ? icon('arrowR', 13, 'mi-sub') : null);
-    if (it.dubel) b.dataset.dubel = '1'; btns.push(b); el.append(b);
+    if (it.dubel) b.dataset.dubel = '1'; if (it.co || it.projekt) b.rekaCo = it; btns.push(b); el.append(b);
   }
   // anywhere in the menu (an item, a group's title, the margin): caught before it reaches what it landed on
   el.addEventListener('click', ev => { if (ev.detail > 1 && performance.now() - openedAt < 700) { ev.stopPropagation(); ev.preventDefault(); close(); opts.onDouble?.(); } }, true);
@@ -3013,7 +2927,7 @@ function ramkaZTarcza(frame, r = null) {
   const okno = () => wr.closest('.win');
   frame.addEventListener('pointerenter', e => {
     wr.dataset.nad = '1';
-    if (e.pointerType === 'touch' || niesie || drag || root.classList.contains('dragging')) return; // a finger has no keys
+    if (e.pointerType === 'touch' || reka58 || drag || root.classList.contains('dragging')) return; // a finger has no keys
     const w = okno(), id = w?.dataset.id;
     if (!id || !L.wins[id] || document.activeElement === frame) return;
     if (piszeWPolu()) { w.classList.add('gra-czeka'); return; }
@@ -3193,8 +3107,8 @@ function boot() {
   });
   B.HOOK.go = hash => route(hash, true); // the Library's own links and clicks inside windows
   // a thing carried out of a window of its own (the Przestrzeń's tiles): from = that window's id (section.win[data-id])
-  B.HOOK.nadOknem = (name, x, y, from) => dropOver(name, x, y, from);
-  B.HOOK.upusc = (name, x, y, from) => dropThing(name, x, y, from);
+  B.HOOK.nadOknem = (name, x, y, from) => rekaNadObcym(name, x, y, from);
+  B.HOOK.upusc = (name, x, y, from) => rekaPuscObcy(name, x, y, from);
   B.HOOK.refresh = () => { for (const id of allIds()) { const rt = RT.get(id); if (rt && !typeOf(L.wins[id]).live) rt.key = null; refreshWin(id); } }; // a theme change never restarts a running lab
   /* "Zagraj" (the owner's note, 18 Oct): the plain click changes the game in the game window he is using, so he can try
      many games quickly; Shift+Zagraj opens the game in a new window beside the last one (v6's way, M1, for playing two
