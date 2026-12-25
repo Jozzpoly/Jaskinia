@@ -23,7 +23,7 @@ const PDL_SLOWA = { 'stały': 'pulpit', 'ciekły': 'mozaika' }, PDL_SLOWA_D = { 
 /* the document of the tab on the screen, taken and given back. With a label it is a step of the tab's own history (Ctrl+Z), without one it joins the step that is already there */
 const pdlWez = () => (pulpitTu() && !L.podloga.start && L.podloga.d) || null;
 function pdlDaj(etykieta, d, { sklej = null } = {}) {
-  if (!pulpitTu() || L.podloga.start) return false; const ile = JSON.stringify(d).length; if (ile > PODLOGA_ZNAKOW && ile > JSON.stringify(L.podloga.d || 0).length) return false;
+  if (!pulpitTu() || L.podloga.start) return false; const tresc = x => JSON.stringify((x && x.regula) || 0).length; if (JSON.stringify(d).length > PODLOGA_ZNAKOW && tresc(d) > tresc(L.podloga.d)) return false; // a full desk takes nothing new; moving what lies on it always works
   const wloz = () => { const { sama, ...p } = L.podloga; L.podloga = { ...p, d, ...(sama && !etykieta && !podlogaMaCos({ d }) ? { sama } : {}) }; }, ost = H().undo.at(-1);
   if (!etykieta || (sklej && ost && ost.sklej === sklej && Date.now() - ost.t < 1500)) { wloz(); if (!etykieta || sklej) persist(); podlogaStan(); return true; }
   if (commit(etykieta, () => { wloz(); }) && sklej) H().undo.at(-1).sklej = sklej; return true;

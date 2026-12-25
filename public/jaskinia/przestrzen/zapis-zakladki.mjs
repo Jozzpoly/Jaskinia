@@ -27,13 +27,13 @@ export function zwiezly(dok) {
 export function zapisZakladki({ wez, daj, powiedz = () => {} }) {
   const sluchacze = new Set();
   let nasz = zwiezly(pustyDokument()), jest = false, brudny = false, licznik = { zapisow: 0 };
-  const zmiana = () => { for (const f of sluchacze) { try { f(stan()); } catch { /* słuchacz nie zatrzymuje zapisu */ } } };
+  const zmiana = (odmowa) => { for (const f of sluchacze) { try { f(odmowa ? { ...stan(), odmowa: true } : stan()); } catch { /* słuchacz nie zatrzymuje zapisu */ } } };
   // Zmiana, po której nie przyszedł krok (nowa nazwa układu, wielkości przeliczone po cichu), i tak ma trafić do układu; w tym samym obrocie pętli krok zdąży ją zabrać
   const poChwili = () => { if (brudny) return; brudny = true; queueMicrotask(() => { if (brudny) oddaj(null); }); };
   function oddaj(etykieta, o = {}) {
     brudny = false; licznik.zapisow++;
     if (daj(etykieta, kopia(nasz), o) !== false) return true;
-    powiedz('pelny'); wczytaj({ sila: true }); return false; // nie zmieścił się: na ekranie zostaje to, co naprawdę jest zapisane
+    powiedz('pelny'); wczytaj({ cicho: true, sila: true }); zmiana(true); return false; // nie zmieścił się: na ekranie zostaje to, co naprawdę jest zapisane (dom.mjs zna już ten dokument i bez słowa `odmowa` nie rysowałby go drugi raz)
   }
   // Dokument zmienił się poza tą ręką: cofnięcie, druga karta, drugi komputer, inna zakładka. Oddaje true, gdy jest co pokazać; `cicho`: silnik i tak zaraz przeczyta całość (inna zakładka)
   function wczytaj({ cicho = false, sila = false } = {}) {
