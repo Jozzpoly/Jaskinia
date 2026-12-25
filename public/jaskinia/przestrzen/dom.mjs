@@ -2149,10 +2149,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   let kamSama = null, kamPrzed = null; const taKamera = (a, b) => !!a && !!b && Math.abs(a.k - b.k) < 1e-4 && Math.abs(a.x - b.x) * a.k < 1 && Math.abs(a.y - b.y) * a.k < 1;
   const widacWszystko = (o) => { const c = reka.kam; return [...reka.rzeczy.values()].every((r) => (r.x - c.x) * c.k >= -2 && (r.y - c.y) * c.k >= -2 && (r.x + r.w - c.x) * c.k <= o.w + 2 && (r.y + r.h - c.y) * c.k <= o.h + 2); };
   function zmierzOkno() {
-    const br = root.getBoundingClientRect();
-    if (br.width > 0) root.classList.toggle('z-pasem', !P.pasPowloki && br.width >= 640 && br.height >= 340); // przed pomiarem sceny: pas zabiera jej dół
-    const b = scena.getBoundingClientRect();
-    const n = skalaSceny(b) === 1 ? { w: Math.round(b.width), h: Math.round(b.height) } : { w: scena.offsetWidth, h: scena.offsetHeight };
+    // miary układu, nie oka: okno w drodze (jaskinia/58d-cialo.js) jest przez chwilę przeskalowane, a pytamy tylko raz, na początku drogi
+    if (root.offsetWidth > 0) root.classList.toggle('z-pasem', !P.pasPowloki && root.offsetWidth >= 640 && root.offsetHeight >= 340); // przed pomiarem sceny: pas zabiera jej dół
+    const n = { w: scena.offsetWidth, h: scena.offsetHeight };
     if (cofniete) cofnijScene(cofniete);
     if (P.pasPowloki && !(n.w > 0)) return false; // pulpit innej zakładki na ekranie: tego nie widać, więc nic się nie przelicza i kamera czeka
     if (n.w === okno.w && n.h === okno.h) return false;
