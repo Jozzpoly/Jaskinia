@@ -1,6 +1,6 @@
 // Drzwi MCP w samym Workerze (9 XII 2026, Opus Code, wejście agentów). Status: próba (TYMCZASOWE.md).
 //
-// Do 9 XII narzędzia Jaskini dla agenta istniały tylko jako proces na komputerze (proby/n1-narzedzia-agenta), więc agent
+// Do 9 XII narzędzia Jaskini dla agenta istniały tylko jako proces na komputerze (próba n1, dziś w historii gita), więc agent
 // w chmurze (Muse, Opus czatu) nie miał czym wejść. Tu ten sam rdzeń (mcp-narzedzia.mjs) stoi pod adresem domu: transport
 // HTTP z MCP 2025-06-18, jedna wiadomość JSON-RPC w POST, odpowiedź JSON, bez strumienia i bez sesji po stronie serwera.
 //

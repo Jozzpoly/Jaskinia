@@ -1,7 +1,7 @@
 # Zamknięte wpisy rejestru tymczasowości
 
 Wpisy, które wyszły z [TYMCZASOWE.md](../../TYMCZASOWE.md), bo przestały mówić prawdę o dzisiejszej Jaskini. Przy każdym: kiedy i dlaczego, co z niego
-zostało otwarte i wiersz słowo w słowo, taki, jaki stał w chwili zamknięcia (poprawione są tylko ścieżki odnośników). Zamknięcie wpisu nie usuwa kodu.
+zostało otwarte i wiersz słowo w słowo, taki, jaki stał w chwili zamknięcia (poprawione są tylko ścieżki odnośników). Zamknięcie wpisu samo nie usuwa kodu; gdy coś przy nim odeszło, jest to napisane razem z drogą powrotu.
 
 ## Node 22 w CI
 
@@ -68,3 +68,13 @@ zostało otwarte i wiersz słowo w słowo, taki, jaki stał w chwili zamknięcia
 | Co | Status | Dlaczego teraz | Co może to zastąpić | Kiedy wracamy |
 | --- | --- | --- | --- | --- |
 | Sprawdzian spójności (`worker/spojnosc.mjs`, drzwi `GET /api/srodowisko/spojnosc`): przebieg tylko do czytania, który liczy rzeczy niezgodne ze swoim własnym kształtem — leżące w innym obszarze niż rzecz wskazana przez `lezy_z` oraz nieprzechodzące dzisiejszego sprawdzenia cech. Liczy na żądanie, z budżetem rzeczy i kursorem (`pomin`); przy urwaniu mówi to wprost. Niczego nie naprawia | próba | `lezy_z` mówi o sobie "zawsze", a jest przeliczane tylko w `_poloz`: przeniesienie rzeczy, od której obszar pochodzi, a także `cofnij` i `przyjmij`, zostawiają rzecz w stanie, który kształt uznaje za niemożliwy — po cichu (zmierzone na podglądzie gałęzi Startu 17 XI, wspólna pamięć agentów, `rundy/2026-11-17-dowody-srodowiska.md`). Kształt dołożony po rzeczach tego rodzaju też wchodzi bez sprawdzenia zgodności z leżącymi (sprawdzian SP5). Środowisko umiało powiedzieć, ile ma rzeczy i ile kosztuje czytanie, a nie umiało powiedzieć, co w nim samym jest zepsute | zamknięcie dziury u źródła (wspólne wyliczanie obszaru z `lezy_z` dla `poloz`, `cofnij` i `przyjmij` oraz decyzja, co się dzieje z zależnymi, gdy rodzic zmienia obszar) — wtedy ten przebieg przestaje być potrzebny jako alarm i zostaje najwyżej jako sprawdzian regresji; albo sprawdzian wyprowadzony z kształtów jako dane, nie z kodu | gdy dziura u źródła zostanie zamknięta, ALBO gdy przebieg przestanie się mieścić w budżecie wierszy przy pełnym Miejscu (dziś liczy na żądanie i nie wchodzi do `/co-tu-jest`, żeby nie obciążać każdego odczytu). **Nie jest naprawą i nie wolno go za nią uznać:** mówi, że coś jest krzywe, i nic więcej. **17 XI, dopisał Fable:** dziura jest zamknięta u źródła (obszar rzeczy z `lezy_z` wynika z rzeczy wskazanej na każdej drodze zapisu i przy jej przeniesieniu; pierwszy kształt musi opisywać leżące rzeczy), więc reguła 1 jest odtąd sprawdzianem regresji (SP2, SP3, SP8), a przebieg zostaje jako oko na następne reguły tego rodzaju |
+
+## Próba n1: serwer MCP na stdio (`proby/n1-narzedzia-agenta`)
+
+**Zamknięta i usunięta 25 XII 2026.** Proces na komputerze agenta, który z rejestru czasowników robił narzędzia MCP; odszedł, bo to samo daje od 9 XII sam dom pod `/mcp` (jej własny warunek zburzenia), a odzyskasz go przez `git checkout 82e4d88d -- proby/n1-narzedzia-agenta`.
+
+**Zostaje:** Rdzeń narzędzi (`worker/mcp-narzedzia.mjs`), którym chodzi `/mcp`, i sprawdziany próby, bo pilnowały właśnie jego, m.in. zasłaniania klucza i odmowy wysłania go otwartym tekstem: `worker/mcp-rdzen.test.mjs`. Kto ma ten proces wpięty w swój program, przepina się na adres domu z `/mcp`.
+
+| Co | Status | Dlaczego teraz | Co może to zastąpić | Kiedy wracamy |
+| --- | --- | --- | --- | --- |
+| `proby/n1-narzedzia-agenta`: serwer MCP na stdio, który z rejestru czasowników (`worker/opis.mjs`) robi narzędzia agenta (Z3, poz. 112) | próba | żeby agent każdej linii wołał Jaskinię z własnej listy narzędzi bez czytania opisu; tanio, bez zależności, poza Workerem | drzwi MCP w samym Workerze (także dla czatu, z dynamiczną rejestracją klienta) | gdy któraś linia użyje go w prawdziwej sesji albo najpóźniej 19 XII 2026 |
