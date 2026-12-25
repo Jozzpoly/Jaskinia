@@ -10988,10 +10988,10 @@ function wallCardInner(r, lod, sw, sh, sk, im) {
   const big = lod === 'L' || lod === 'XL', wide = wcSzeroka(sw, sh), wykres = ma('wykres') && (zaw('wykres') || v28.some(Boolean)); // four weeks of silence are a flat line across the card: the age says it
   const head = h('div', { class: 'wc-head' }, ma('znak') ? sigil(r, lod === 'XL' ? 46 : 32) : null,
     h('div', { class: 'wc-tt' }, h('b', { class: 'wc-name' }, im.linie.map(l => h('span', { text: l }))), ma('wiek') ? h('span', { class: 'wc-meta' }, B.lifeBadge(r.life), wcWiek(r)) : null));
-  const foot = h('div', { class: 'wc-foot' });
+  const foot = h('div', { class: 'wc-foot' }), obok = wide ? (sw - 29) * 0.42 - 14 : 0; // lying flat: what is left beside the name; the button goes in whole or not at all (his live projects, 25 Dec: „Zagraj” cut at the card's edge)
   if (((big || (wide && sw > 470)) && ma('liczby')) || zaw('liczby')) foot.append(h('span', { class: 'wc-nums', text: `${fmt(r.commits)} · ${tn(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')} · ${r.api === false ? '? PR' : tn(r.prs.open, 'otwarty PR', 'otwarte PR', 'otwartych PR')}`, 'data-tip': r.api === false ? t('Liczby PR nie znam: API GitHuba nie widziało tego repo w tym zrzucie.') : null }));
-  if ((((big || wide) && ma('zagraj')) || zaw('zagraj')) && r.pages && r.life !== 'zakończone') foot.append(B.playA(r, { class: 'wc-play' }, B.playIcon(), t('Zagraj')));
-  if (wide) return [h('div', { class: 'wc-in wide' }, head, wykres ? sparkSvg(v28, 'wc-sp') : null, foot.firstChild ? foot : null), att];
+  if ((((big || (wide && obok >= 90)) && ma('zagraj')) || zaw('zagraj')) && r.pages && r.life !== 'zakończone') foot.append(B.playA(r, { class: 'wc-play' }, B.playIcon(), t('Zagraj')));
+  if (wide) return [h('div', { class: 'wc-in wide' }, head, wykres && (zaw('wykres') || obok - (foot.firstChild ? 104 : 0) >= 54) ? sparkSvg(v28, 'wc-sp') : null, foot.firstChild ? foot : null), att];
   // what fits is decided by the card's real height: the bottom row first, then activity, the state quote, the next step
   const GAPV = 7, LINE = 16;
   let room = sh - 22 - Math.max(lod === 'XL' ? 46 : 34, Math.round(im.linie.length * im.fs * 1.1) + (ma('wiek') ? 18 : 0));
