@@ -206,14 +206,14 @@ function wallSeparate(st) {
    (st.sklad), saved and undone with the wall. The name is never hidden. */
 const SKLAD = [
   ['znak', 'znak projektu'], ['wiek', 'życie i wiek'], ['stan', 'co to jest'], ['wykres', 'wykres aktywności'],
-  ['dalej', 'następny krok'], ['liczby', 'liczby: commity, gałęzie, PR'], ['zagraj', '„Zagraj”'], ['ustalenia', 'ustalenia do decyzji'],
+  ['obraz', 'obraz gry'], ['dalej', 'następny krok'], ['liczby', 'liczby: commity, gałęzie, PR'], ['zagraj', '„Zagraj”'], ['ustalenia', 'ustalenia do decyzji'],
 ];
 const SKLAD_STAN = [['zawsze', 'zawsze'], ['miesci', 'gdy się zmieści'], ['nigdy', 'nigdy']];
 // a value from an old or broken state counts as „when it fits” (second line Muse, 16 Dec: a broken rule broke the View menu)
 const skl = (sk, k) => { const v = sk && sk[k]; return v === 'zawsze' || v === 'nigdy' ? v : 'miesci'; };
 // which part of a card the hand points at (a right click on it sets that part's rule)
 function skladPod(target) {
-  const m = [['.wc-sp, .wc-in svg', 'wykres'], ['.wc-nums', 'liczby'], ['.wc-play', 'zagraj'], ['.wc-st', 'stan'], ['.wc-next', 'dalej'],
+  const m = [['.wc-sp, .wc-in svg', 'wykres'], ['.wc-nums', 'liczby'], ['.wc-play', 'zagraj'], ['.wc-kadr', 'obraz'], ['.wc-st', 'stan'], ['.wc-next', 'dalej'],
     ['.wc-att', 'ustalenia'], ['.wc-meta', 'wiek'], ['.wc-badge, .wc-head > canvas, .wc-head > .sig, .wc-head > svg', 'znak']];
   for (const [sel, k] of m) if (target.closest(sel)) return k;
   return null;
@@ -335,7 +335,7 @@ function wallCardInner(r, lod, sw, sh, sk, im) {
     if (zaw('liczby')) ex.push(h('span', { class: 'wc-sx-l wc-nums', text: `${fmt(r.commits)} · ${r.branches.length} · ${r.api === false ? '? PR' : tn(r.prs.open, 'otwarty PR', 'otwarte PR', 'otwartych PR')}` }));
     if (zaw('wykres')) { const p0 = STAT.byName[r.name]; ex.push(sparkSvg(p0 ? p0.v.slice(0, 28).reverse() : [], 'wc-sp wc-sx-sp')); }
     if (zaw('zagraj') && r.pages && r.life !== 'zakończone') ex.push(B.playA(r, { class: 'wc-play wc-sx-play' }, B.playIcon(), t('Zagraj')));
-    const sg = Math.round(Math.min(sw - 24, sh - nameH - 20 - ex.length * 15, 60));
+    const sg = Math.round(Math.min(sw - 24, sh - nameH - 20 - (ex.length ? 9 : 0) - ex.length * 15, 60)); // with a line under the name there is one gap more
     return [sg >= 16 && ma('znak') ? h('div', { class: 'wc-badge' }, sigil(r, sg)) : null,
       h('div', { class: 'wc-sname lines', lang: 'en', title: r.short }, im.linie.map(l => h('span', { text: l }))),
       ex.length ? h('div', { class: 'wc-sx' }, ex) : null, att];
@@ -362,13 +362,16 @@ function wallCardInner(r, lod, sw, sh, sk, im) {
   const showSpark = wykres && (zaw('wykres') || room >= sparkH + GAPV);
   if (showSpark) room -= sparkH + GAPV;
   const quote = quoteAll;
-  const wejdzie = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 6 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0, lines = srednia && wejdzie < 2 ? 0 : wejdzie;
+  const wejdzie = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 6 : big ? 5 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0, lines = srednia && wejdzie < 2 ? 0 : wejdzie;
   if (lines > (zawStan ? 1 : 0)) room -= (lines - (zawStan ? 1 : 0)) * LINE + GAPV;
   const next = ma('dalej') && (lod === 'XL' || zaw('dalej')) && r.state?.next?.length && (zaw('dalej') || room >= LINE + GAPV) ? r.state.next[0].t : '';
-  const wyzszy = lod === 'XL' ? Math.round(clamp(44 + room - (next ? LINE + GAPV : 0), 44, 240)) : 0; // on a big card the weeks take the room nothing else needs
+  // where a game has a picture and a good hand of room is left, the picture takes it (his 15 Dec: „zwłaszcza gdzie są spoko zdjęcia, ale bez musu”)
+  const kadr = ma('obraz') && B.kadrGry && (zaw('obraz') || big && room >= 92) ? B.kadrGry(r) : null; if (kadr) room = 0;
+  const reszta = room - (next ? LINE + GAPV : 0), wyzszy = lod === 'XL' ? Math.round(clamp(44 + reszta, 44, 240)) : lod === 'L' && reszta >= 46 ? Math.round(clamp(24 + reszta, 60, 200)) : 0; // on a big card the weeks take the room nothing else needs
   return [h('div', { class: 'wc-in', style: wyzszy ? { '--wykres': wyzszy + 'px' } : null }, head,
+    kadr ? h('div', { class: 'wc-kadr' }, kadr) : null,
     lines > 0 ? h('p', { class: 'wc-st' + (r.state?.status && !B.zdanieO(r) ? '' : ' rd'), style: { webkitLineClamp: String(lines) }, text: quote }) : null,
-    showSpark ? (lod === 'XL' ? B.spark(r, 28, Math.max(120, Math.round(sw - 28)), wyzszy) : sparkSvg(v28, 'wc-sp')) : null,
+    showSpark ? (wyzszy ? B.spark(r, 28, Math.max(120, Math.round(sw - 28)), wyzszy) : sparkSvg(v28, 'wc-sp')) : null,
     next ? h('p', { class: 'wc-next', text: '→ ' + next }) : null,
     foot.firstChild ? foot : null), att];
 }
@@ -496,7 +499,8 @@ function renderWall(box, c) {
   const placed = r => st.cards[r.name] && Number.isFinite(st.cards[r.name].x);
   let surowo = 0; const wReku = k => surowo && wPolu ? undefined : live.get(k); // what the hand carries over the field is still in its old place on the Wall
   const naScianie = fn => { surowo++; try { return fn(); } finally { surowo--; } }; // the places on the Wall itself, also while the field shows
-  const pole = wPolu ? polePamiec({ st, wW: () => [W, H], rects: () => naScianie(() => [...(st.showFrames === false ? [] : st.frames.map(frameRect)), ...REPOS.filter(placed).map(cardRect), ...st.notes.map(noteRect)]) }) : null;
+  const pole = wPolu ? polePamiec({ st, wW: () => [W, H], rects: () => naScianie(() => [...(st.showFrames === false ? [] : st.frames.map(frameRect)), ...REPOS.filter(placed).map(cardRect), ...st.notes.map(noteRect)]), ramy: () => (st.showFrames === false ? [] : arr(st.nad.ramy)) }) : null;
+  const ramki = () => (st.showFrames === false ? [] : wPolu ? [...st.frames, ...arr(st.nad.ramy)] : st.frames);
   const wPole = it => { if (surowo) return it; if (pole && W && H) { const q = pole.miejsce(it.k); if (q) { const lv = live.get(it.k); it.w = q.w; it.h = q.h; it.x = lv ? lv.x : q.x; it.y = lv ? lv.y : q.y; } } return lot && !live.has(it.k) ? lot.gdzie(it, cam, W, H) : it; };
   let lot = null;
   function cardRect(r) {
@@ -511,7 +515,7 @@ function renderWall(box, c) {
   function itemByKey(k) {
     if (k.startsWith('c:')) { const r = R[k.slice(2)]; return r && st.cards[r.name] ? cardRect(r) : null; }
     if (k.startsWith('n:')) { const n = st.notes.find(x => x.id === k.slice(2)); return n ? noteRect(n) : null; }
-    const f = st.frames.find(x => x.id === k.slice(2)); return f ? frameRect(f) : null;
+    const f = [...st.frames, ...(wPolu ? arr(st.nad.ramy) : [])].find(x => x.id === k.slice(2)); return f ? frameRect(f) : null;
   }
 
   /* ---- painting ---- */
@@ -530,7 +534,7 @@ function renderWall(box, c) {
     let onScreen = 0, budzet = 6, zalegle = false; const ramkiNazwy = [];
     const inView = it => sx(it.x + it.w) >= 0 && sx(it.x) <= W && sy(it.y + it.h) >= 0 && sy(it.y) <= H;
     // frames (below everything)
-    for (const f of st.showFrames === false ? [] : st.frames) {
+    for (const f of ramki()) {
       const it = frameRect(f), k = it.k;
       seen.add(k);
       let e = els.get(k);
@@ -548,7 +552,8 @@ function renderWall(box, c) {
       if (inView(it)) onScreen++;
       const fz = clamp(z * 1.4, 0.45, 1.12); e.el.style.setProperty('--fz', String(fz)); wcKroj();
       const wz = `${wcWer}|${Math.floor(sw / 2)}|${fz}`; if (e.wz !== wz) { // „Gry ze znajomymi” over a narrow frame, not „Gry ze z…”: a narrower cut first, then narrower margins
-        e.wz = wz; const n = f.label || t('Ramka'), ciasna = wcSzer(n, 62.5, 13 * fz) > sw - 6 - 40 * fz, x1 = wcRzad(n, sw - 6 - (ciasna ? 20 : 40) * fz, 13 * fz, 1); e.stSam = x1?.st || 62.5; e.ciasna = ciasna;
+        e.wz = wz; const n = f.label || t('Ramka'), ciasna = wPolu || wcSzer(n, 62.5, 13 * fz) > sw - 6 - 40 * fz, x1 = wcRzad(n, sw - 6 - (wPolu ? 24 : (ciasna ? 20 : 40) * fz), 13 * fz, 1); e.stSam = x1?.st || 62.5; e.ciasna = ciasna;
+        if (wPolu) e.el.firstChild.style.fontSize = x1 && x1.fs < 13 * fz ? Math.max(8.5, x1.fs) + 'px' : '';
       }
       /* far away the frame writes its name across itself, in a size its longest word fits (a blind hand, 16 Dec: at 17%
          „Gry ze znajomymi” ran over „Feniks”); a frame too small for any readable name keeps it for the hover */
@@ -567,9 +572,9 @@ function renderWall(box, c) {
       const it = cardRect(r), sw = it.w * z, sh = it.h * z;
       seen.add(it.k);
       if (sx(it.x + it.w) < -60 || sx(it.x) > W + 60 || sy(it.y + it.h) < -60 || sy(it.y) > H + 60) { const e0 = els.get(it.k); if (e0) e0.el.hidden = true; continue; }
-      const lod = wallLod(sw, sh), im = wcImie(r.short, lod, sw, sh, st.sklad);
+      const lod0 = wallLod(sw, sh), lod = wPolu && lod0 === 'XXL' && z < 1.4 ? 'XL' : lod0, sk1 = wPolu ? polSklad(st.sklad, lod, sw, sh) : st.sklad, im = wcImie(r.short, lod, sw, sh, sk1);
       // rebuild when the representation changes (detail level, or a size bucket that changes what fits)
-      const key = `${lod}|${lod === 'XXL' ? 'x' : lod === 'S' ? Math.round(sw / 12) : Math.round(sh / 16)}|${Math.round(sw / sh * 4)}|${it.hand ? 'h' : ''}${it.nowe ? 'n' : ''}|${skKey}|${im ? im.linie.length + (im.pion ? 'p' : im.ciasna ? 'c' : '') : ''}`;
+      const key = `${lod}|${lod === 'XXL' ? 'x' : lod === 'S' ? Math.round(sw / 12) + (wPolu ? 'x' + Math.round(sh / 10) + sk1.wiek : '') : Math.round(sh / 16)}|${Math.round(sw / sh * 4)}|${it.hand ? 'h' : ''}${it.nowe ? 'n' : ''}|${skKey}|${im ? im.linie.length + (im.pion ? 'p' : im.ciasna ? 'c' : '') : ''}`;
       let e = els.get(it.k);
       // a few drawings per frame: a card on screen waiting for its turn keeps its drawing a frame or two longer, so a
       // whole wall crossing the same size at once is drawn over a few frames instead of in one long one
@@ -580,7 +585,7 @@ function renderWall(box, c) {
         const ne = h('div', { class: `wc lod-${lod}`, 'data-k': it.k, 'data-repo': r.name, tabindex: lod === 'D' ? -1 : 0, role: 'button',
           'aria-label': `${r.short}, ${LIFE[r.life]?.label || ''}, ${t('ostatni commit')} ${ago(r.last_ts)}`,
           style: { '--life': lvl === -2 ? 'var(--ash)' : lvl === -1 ? 'var(--ash)' : lvl === 0 ? 'var(--h0)' : `var(${heatVar(lvl)})` } },
-          h('div', { class: 'wc-box' + (lvl === -1 ? ' empty' : '') + (im && im.ciasna ? ' ciasna' : '') }, ...wallCardInner(r, lod, sw, sh, st.sklad, im)), wallAtt(r, lod, st.sklad),
+          h('div', { class: 'wc-box' + (lvl === -1 ? ' empty' : '') + (im && im.ciasna ? ' ciasna' : '') }, ...wallCardInner(r, lod, sw, sh, sk1, im)), wallAtt(r, lod, sk1),
           it.nowe && lod !== 'D' ? h('span', { class: 'wc-new', text: t('nowe') }) : null);
         if (lod === 'D') ne.title = r.short;
         if (it.hand) ne.classList.add('hand');
@@ -880,8 +885,8 @@ function renderWall(box, c) {
     if (wPolu) { g.cel = pole.cel(wx(p.x), wy(p.y), g.k); poleCelPokaz(celEl, g.cel, sx, sy, cam.z); }
     readout.hidden = false;
     readout.textContent = g.items.length > 1 ? t('Przesuwasz: {0}', tn(g.items.length, 'rzecz', 'rzeczy', 'rzeczy')) : t('Przesuwasz: {0}', main?.r ? main.r.short : main?.kind === 'n' ? t('notatkę') : t('ramkę'));
-    if (g.cel) readout.textContent = t(POLE_MOWI[g.cel.strona], (q => !q ? '' : q.r ? q.r.short : q.n ? t('notatka') : q.f.label || t('Ramka'))(naScianie(() => itemByKey(g.cel.k))));
-    Object.assign(readout.style, { left: clamp(p.x + 16, 6, W - 220) + 'px', top: clamp(p.y + 18, 4, H - 34) + 'px' });
+    if (g.cel) readout.textContent = t(POLE_MOWI[g.cel.strona], (q => !q ? '' : q.r ? q.r.short : q.n ? t('notatka') : q.f.label || t('Ramka'))(itemByKey(g.cel.k)));
+    Object.assign(readout.style, { left: clamp(p.x + 16, 6, Math.max(6, W - readout.offsetWidth - 8)) + 'px', top: clamp(p.y + 18, 4, H - 34) + 'px' });
     edgePan(p);
     paint();
   }
@@ -926,17 +931,11 @@ function renderWall(box, c) {
       setTimeout(() => { for (const m of ustap) els.get(m.k)?.el.classList.remove('ustapil'); }, 300);
     }
   }
-  /* put down on the field: beside the one under the hand, or in its place. Within one family only the field changes; into another family (or out of all) the thing goes there on the Wall
-     too, to the nearest free place, because a family is a fact about the project's place and not a trick of this view */
+  /* put down on the field: beside the one under the hand, or in its place; also into another family. The Wall under it does not know of it (30c-pole.js) */
   function endPole(gg, cancel) {
     const cel = gg.cel; live.clear(); if (cancel || !cel) { paint(); return; }
-    const ks = [gg.k, ...[...picked].filter(k => k !== gg.k && !k.startsWith('f:') && !gg.k.startsWith('f:') && k !== cel.k)], wynik = pole.poloz(ks, cel), nazwa = naScianie(() => itemByKey(gg.k)); if (!wynik) { paint(); return; }
-    c.commit(nazwa?.r ? t('przesunięcie karty {0}', nazwa.r.short) : nazwa?.kind === 'n' ? t('przesunięcie notatki') : t('przesunięcie ramki'), () => {
-      for (const k of wynik.przenies) naScianie(() => { const a = itemByKey(k), b = itemByKey(cel.k); if (!a || !b) return; const q = wolneObok({ w: a.w, h: a.h, bez: [k] }, wynik.rama && b.k !== wynik.rama ? b : itemByKey(wynik.rama) || b, !wynik.rama);
-        if (k.startsWith('c:')) { const c0 = st.cards[k.slice(2)]; c0.x = q.x + a.w / 2; c0.y = q.y + a.h / 2; delete c0.nowe; } else { const n = st.notes.find(y => y.id === k.slice(2)); if (n) { n.x = q.x; n.y = q.y; } } });
-      st.nad.u = wynik.u;
-    });
-    c.save();
+    const w = pole.poloz([gg.k, ...[...picked].filter(k => k !== gg.k && !k.startsWith('f:') && !gg.k.startsWith('f:') && k !== cel.k)], cel), n = itemByKey(gg.k); if (!w) { paint(); return; }
+    c.commit(n?.r ? t('przesunięcie karty {0}', n.r.short) : n?.kind === 'n' ? t('przesunięcie notatki') : t('przesunięcie ramki'), () => { Object.assign(st.nad, w); }); c.save();
   }
   /* R9 „Sąsiad ustępuje”. His words 16 Nov: „dotykam inny lekko od jego dołu, to ten zamiast przesunąć się dorobine w gurę
      to leci w chuj dół pod ten moj, bez sensu, kontrintuicyjne”; sto-procent R9: „sąsiad reaguje odrobinę i sensownie”,
@@ -1191,10 +1190,10 @@ function renderWall(box, c) {
   /* ---- things Jozz adds ---- */
   function addNote(x, y, text = '') {
     const id = noteNew(text), w = 220, hh = 150;
-    if (wPolu) { const q = naScianie(() => wolneObok({ w, h: hh }, itemByKey((x == null ? [...picked][0] : pole.pod(x, y)) || ''))); x = q.x + w / 2; y = q.y + 20; }
+    const duza = wPolu && pole.najwieksza(), miejsce = duza && naScianie(() => wolneObok({ w, h: hh }, itemByKey(duza.k))); if (miejsce) { x = miejsce.x + w / 2; y = miejsce.y + 20; }
     if (x == null) { x = cam.cx; y = cam.cy; }
-    const u = wPolu ? pole.zamroz() : null;
-    c.commit(t('nowa notatka na ścianie'), () => { if (u) st.nad.u = u; st.notes.push({ id, x: Math.round(x - w / 2), y: Math.round(y - 20), w, h: hh, tone: 'zolty' }); });
+    const pw = duza && pole.dodaj('n:' + id, duza);
+    c.commit(t('nowa notatka na ścianie'), () => { if (pw) Object.assign(st.nad, pw); if (miejsce && miejsce.f) { const f = st.frames.find(q => q.id === miejsce.f.id); if (f) Object.assign(f, miejsce.rama); } st.notes.push({ id, x: Math.round(x - w / 2), y: Math.round(y - 20), w, h: hh, tone: 'zolty' }); });
     c.save();
     picked.clear(); picked.add('n:' + id);
     paint();
@@ -1204,21 +1203,14 @@ function renderWall(box, c) {
     requestAnimationFrame(() => focusNew());
   }
   /* on the Wall itself: the nearest free place beside a thing, in its family when it has one */
-  function wolneObok(a, b, bezRamy) {
-    const ramy = st.showFrames === false ? [] : st.frames.map(frameRect), bb = wallBBox(st, vm()); b = b || { x: bb.x, y: bb.y + bb.h, w: 1, h: 1 };
-    const cx = b.x + b.w / 2, cy = b.y + b.h / 2, f = bezRamy ? null : b.kind === 'f' ? b : ramy.filter(q => cx > q.x && cx < q.x + q.w && cy > q.y && cy < q.y + q.h).sort((p, q) => p.w * p.h - q.w * q.h)[0] || null;
-    const q = poleWolne(a, b, f, [...REPOS.filter(placed).map(cardRect), ...st.notes.map(noteRect)].filter(o => !(a.bez || []).includes(o.k)), ramy); if (q.rama && f) Object.assign(f.f, q.rama); return q;
-  }
-  /* a family made on the blown up Wall: the picked things go together to the nearest free place on the Wall, and the frame stands round them there */
-  function ramaZPola(its) {
-    const l = naScianie(() => its.map(it => itemByKey(it.k))).map(it => ({ k: it.k, w: it.w, h: it.h })), pole0 = l.reduce((s, q) => s + (q.w + WGAP) * (q.h + WGAP), 0), box = shelfPack(l, Math.max(Math.sqrt(pole0 * 1.4), ...l.map(q => q.w)), WGAP), W1 = box.w + 44, H1 = box.h + 80;
-    const q = naScianie(() => wolneObok({ w: W1, h: H1, bez: l.map(o => o.k) }, itemByKey(l[0].k), true)); for (const o of l) { if (o.k.startsWith('c:')) { const c0 = st.cards[o.k.slice(2)]; c0.x = q.x + 22 + o.px + o.w / 2; c0.y = q.y + 58 + o.py + o.h / 2; } else { const n = st.notes.find(y => 'n:' + y.id === o.k); if (n) { n.x = q.x + 22 + o.px; n.y = q.y + 58 + o.py; } } }
-    return { x: q.x, y: q.y, w: Math.round(W1), h: Math.round(H1) };
+  function wolneObok(a, b) {
+    const ramy = st.showFrames === false ? [] : st.frames.map(frameRect), bb = wallBBox(st, vm()); b = b || { x: bb.x, y: bb.y + bb.h, w: 1, h: 1 }; const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const f = ramy.filter(q => cx > q.x && cx < q.x + q.w && cy > q.y && cy < q.y + q.h).sort((p, q) => p.w * p.h - q.w * q.h)[0] || null, q = poleWolne(a, b, f, [...REPOS.filter(placed).map(cardRect), ...st.notes.map(noteRect)], ramy); return { ...q, f: q.rama && f ? f.f : null };
   }
   function addFrame(x, y) {
     const ks = [...picked].map(itemByKey).filter(it => it && it.kind !== 'f'); let u = null;
     let fr;
-    if (wPolu) fr = { id: 'f' + uid(), x: 0, y: 0, w: 440, h: 300, label: t('Nowa ramka'), tone: '' }, u = ks.length ? pole.grupa(ks.map(it => it.k), 'f:' + fr.id) : pole.zamroz();
+    if (wPolu) fr = { id: 'f' + uid(), x: 0, y: 0, w: 440, h: 300, label: t('Nowa ramka'), tone: '' }, u = pole.grupa(ks.map(it => it.k), 'f:' + fr.id);
     else if (ks.length) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const it of ks) { x0 = Math.min(x0, it.x); y0 = Math.min(y0, it.y); x1 = Math.max(x1, it.x + it.w); y1 = Math.max(y1, it.y + it.h); }
@@ -1227,14 +1219,14 @@ function renderWall(box, c) {
       if (x == null) { x = cam.cx; y = cam.cy; }
       fr = { id: 'f' + uid(), x: Math.round(x - 220), y: Math.round(y - 150), w: 440, h: 300, label: t('Nowa ramka'), tone: '' };
     }
-    c.commit(t('nowa ramka'), () => { st.showFrames = true; if (wPolu) Object.assign(fr, ks.length ? ramaZPola(ks) : (q => ({ x: q.x, y: q.y }))(naScianie(() => wolneObok({ w: 440, h: 300 }, null, true)))); st.frames.push(fr); if (u) st.nad.u = u; });
+    c.commit(t('nowa ramka'), () => { st.showFrames = true; if (u) { delete fr.x; delete fr.y; delete fr.w; delete fr.h; Object.assign(st.nad, u, { ramy: [...arr(st.nad.ramy), fr] }); } else st.frames.push(fr); });
     c.save();
     picked.clear(); picked.add('f:' + fr.id);
     paint();
-    setTimeout(() => renameFrame(fr.id), 30);
+    setTimeout(() => (WALLS.get(c.id) || api).nazwij(fr.id), wPolu ? 420 : 60); // the step may have drawn the wall anew: the name is asked for where the frame stands now, not where its first drawing was
   }
   function renameFrame(id) {
-    const f = st.frames.find(x => x.id === id), e0 = els.get('f:' + id);
+    const f = (itemByKey('f:' + id) || {}).f, e0 = els.get('f:' + id);
     if (!f || !e0) return;
     promptPop(e0.el.querySelector('.wf-lab'), t('Nazwa ramki'), f.label, v => { c.commit(t('nazwa ramki'), () => { f.label = v || t('Ramka'); }); c.save(); paint(); });
   }
@@ -1244,7 +1236,7 @@ function renderWall(box, c) {
     for (const k of ns) { const n = st.notes.find(x => x.id === k.slice(2)); if (n) toTrash('wallnote', noteTitle(noteText(n.id)) || t('notatka'), { win: c.id, note: n }); }
     c.commit(ns.length && fs.length ? t('usunięcie notatek i ramek') : ns.length ? t('notatka ze ściany do kosza') : t('usunięcie ramki'), () => {
       st.notes = st.notes.filter(n => !picked.has('n:' + n.id));
-      st.frames = st.frames.filter(f => !picked.has('f:' + f.id));
+      st.frames = st.frames.filter(f => !picked.has('f:' + f.id)); if (wPolu && st.nad.ramy) st.nad.ramy = st.nad.ramy.filter(f => !picked.has('f:' + f.id));
     });
     c.save();
     picked.clear();
@@ -1376,7 +1368,7 @@ function renderWall(box, c) {
     ], at);
   }
 
-  const api = { panelT: () => panelT?.przelacz(), sklad: skladUstaw, paint: () => paint(), fit: () => fit(true), addNote: () => addNote(), addFrame: () => addFrame(), zoomBy: f => zoomAt(cam.z * f), picked, cam: () => cam, setCam: c1 => { cam = { ...cam, ...c1 }; paint(); saveCam(); }, aspect: () => (W && H ? W / H : 1.6) };
+  const api = { nazwij: id => renameFrame(id), panelT: () => panelT?.przelacz(), sklad: skladUstaw, paint: () => paint(), fit: () => fit(true), addNote: () => addNote(), addFrame: () => addFrame(), zoomBy: f => zoomAt(cam.z * f), picked, cam: () => cam, setCam: c1 => { cam = { ...cam, ...c1 }; paint(); saveCam(); }, aspect: () => (W && H ? W / H : 1.6) };
   WALLS.set(c.id, api);
   c.onSel(name => { const k = 'c:' + name; if (!(picked.size === 1 && picked.has(k))) { if (![...picked].some(x => x === k)) { picked.clear(); picked.add(k); } } paint(); });
   /* A wall drawn again in the same field (Ctrl+Z, a reload, the map let down) does not move under his eyes because of a card he had put further out: it moves only when something would not be seen
@@ -1406,12 +1398,12 @@ function arrangeMenu(anchor, c) {
   const go = (kind, label) => {
     const a = WALLS.get(c.id)?.aspect() || 1.6;
     let aside = 0;
-    c.commit(label, () => { wallApplyArrangement(st, wallArrange(st, kind, a)); if (st.nad) delete st.nad.u; aside = wallNotesAside(st); });
+    c.commit(label, () => { wallApplyArrangement(st, wallArrange(st, kind, a)); if (st.nad) { delete st.nad.u; delete st.nad.dom; delete st.nad.ramy; } aside = wallNotesAside(st); });
     c.save(); setTimeout(() => WALLS.get(c.id)?.fit(), 40);
     if (aside) jtoast(t('Notatki, które zasłoniłyby karty, stoją teraz z prawej ({0}).', aside), { label: t('Cofnij'), act: () => undo() });
   };
   openMenu(anchor, [
-    ...(st.nad && st.nad.on ? [{ head: t('Nadmuchana Ściana') }, { label: t('Nadmuchaj od nowa'), desc: t('miejsca i wielkości prosto ze Ściany; granice i przestawienia zrobione tu ręką odchodzą'), icon: 'nadmuchaj', disabled: !st.nad.u, act: () => { c.commit(t('nadmuchanie od nowa'), () => { delete st.nad.u; }); c.save(); } }, { sep: true }] : []),
+    ...(st.nad && st.nad.on ? [{ head: t('Nadmuchana Ściana') }, { label: t('Nadmuchaj od nowa'), desc: t('miejsca, wielkości i rodziny prosto ze Ściany; to, co zrobiłeś tu ręką, odchodzi (Ctrl+Z oddaje)'), icon: 'nadmuchaj', disabled: !st.nad.u, act: () => { c.commit(t('nadmuchanie od nowa'), () => { delete st.nad.u; delete st.nad.dom; delete st.nad.ramy; }); c.save(); } }, { sep: true }] : []),
     { head: t('Ułóż karty od nowa') },
     { note: t('Karty zmienią miejsca (Ctrl+Z cofa). Rozmiary ustawione ręką, Twoje ramki i notatki zostają; tylko notatka, która zasłoniłaby kartę, przesunie się w bok.') },
     { label: t('Według rodzin'), desc: t('ramka dla każdej rodziny, najżywsze pierwsze'), icon: 'frame', act: () => go('rodziny', t('ułożenie ściany według rodzin')) },

@@ -6,15 +6,19 @@
    neighbours and a family stays in its frame. How much each gets comes from the size it has there (his measure or his hand), sharpened, so the important ones grow more.
    What he then does with his hand (a border pulled, a card put elsewhere) makes the cuts his: they are kept in `st.nad.u` and nothing moves by itself any more.
    Start has an older field of its own (przestrzen/model.mjs, its mosaic): one thought, two engines, until the two screens become one.
+   All of it stays in the field: who went to which family here (`st.nad.dom`: { key: { r: frame here, s: frame on the Wall then } }), and the groups made here (`st.nad.ramy`). „Spuść powietrze” gives back
+   the Wall exactly as it was (a blind hand, 25 Dec: a card moved here had made a hole in a family there); what he later changes on the Wall itself wins over what was said here.
    A node: 'c:name' | 'n:id' | { r: 'f:id', d: node or null } | { o: 'x' or 'y', p: his share or none, a, b }. No DOM here (worker/pole.test.mjs). */
 const POLE = { w: 88, h: 60, luka: 8, brzeg: 7, nagl: 27, moc: 1.35 };
 const poleKlucz = w => typeof w === 'string' ? w : w.r || null;
 function poleKlucze(w, out = []) { if (!w) return out; if (typeof w === 'string') out.push(w); else if (w.r) { out.push(w.r); poleKlucze(w.d, out); } else { poleKlucze(w.a, out); poleKlucze(w.b, out); } return out; }
 /* what lies on the Wall, families with what is in them: a thing belongs to the smallest frame round its middle */
-function poleRzeczy(rects) {
+function poleRzeczy(rects, dom0 = {}, ramyPola = []) {
   const ramy = rects.filter(q => q.k.startsWith('f:')), dom = q => { const cx = q.x + q.w / 2, cy = q.y + q.h / 2; return ramy.filter(f => f !== q && (!q.k.startsWith('f:') || f.w * f.h > q.w * q.h) && cx > f.x && cx < f.x + f.w && cy > f.y && cy < f.y + f.h).sort((a, b) => a.w * a.h - b.w * b.h)[0] || null; };
   const m = new Map(rects.map(q => [q.k, { ...q, cx: q.x + q.w / 2, cy: q.y + q.h / 2, dzieci: q.k.startsWith('f:') ? [] : null, w0: 0 }])), gora = [];
-  for (const q of rects) { const f = dom(q), x = m.get(q.k); x.rama = f ? f.k : ''; (f ? m.get(f.k).dzieci : gora).push(x); }
+  for (const f of ramyPola) m.set('f:' + f.id, { k: 'f:' + f.id, x: 0, y: 0, w: 0, h: 0, cx: 0, cy: 0, dzieci: [], rama: '', pola: true });
+  for (const q of rects) { const f = dom(q), x = m.get(q.k), o = x.dzieci ? null : dom0[q.k]; x.s0 = f ? f.k : ''; x.rama = o && o.s === x.s0 && (!o.r || (m.get(o.r) || {}).dzieci) ? o.r || '' : x.s0; (x.rama ? m.get(x.rama).dzieci : gora).push(x); }
+  for (const f of ramyPola) { const x = m.get('f:' + f.id), l = x.dzieci; gora.push(x); if (l.length) { x.x = Math.min(...l.map(q => q.x)); x.y = Math.min(...l.map(q => q.y)); x.w = Math.max(...l.map(q => q.x + q.w)) - x.x; x.h = Math.max(...l.map(q => q.y + q.h)) - x.y; x.cx = x.x + x.w / 2; x.cy = x.y + x.h / 2; } } // a group made here lies, for its neighbours, where its things lie
   const najm = Math.min(...rects.filter(q => !q.k.startsWith('f:')).map(q => q.w * q.h), 1e9), waz = x => (x.waga = x.dzieci && x.dzieci.length ? x.dzieci.reduce((s, y) => s + waz(y), 0) : Math.max(1, (x.dzieci ? najm : x.w * x.h) / 1000) ** POLE.moc);
   for (const x of gora) waz(x); return { gora, m };
 }
@@ -76,9 +80,9 @@ function poleWyjmij(d, k, w, h) {
   const poz = d.o === 'x', l = poz ? w : h, L = l - POLE.luka, la = (d.p ?? 0.5) * L, lb = L - la, a = poleWyjmij(d.a, k, poz ? la : w, poz ? h : la), b = poleWyjmij(d.b, k, poz ? lb : w, poz ? h : lb);
   return a && b ? { ...d, a, b } : a ? poleTrzymaj(a, d.o, la, l, true) : b ? poleTrzymaj(b, d.o, lb, l, false) : null;
 }
-/* `co` put beside `cel` (w, e, n, s) in half of its place, or into an empty frame („do”): nobody else moves */
-function poleWstaw(d, cel, strona, co, pol) {
-  if (!d) return d; if (poleKlucz(d) === cel) { if (strona === 'do') return { r: cel, d: d.d ? { o: 'x', a: d.d, b: co } : co }; const przed = strona === 'w' || strona === 'n'; return { o: strona === 'w' || strona === 'e' ? 'x' : 'y', ...(pol ? { p: 0.5 } : {}), a: przed ? co : d, b: przed ? d : co }; }
+/* `co` put beside `cel` (w, e, n, s) in its place, taking the share `pol` of it, or into an empty frame („do”): nobody else moves */
+function poleWstaw(d, cel, strona, co, pol = 0) {
+  if (!d) return d; if (poleKlucz(d) === cel) { if (strona === 'do') return { r: cel, d: d.d ? { o: 'x', a: d.d, b: co } : co }; const przed = strona === 'w' || strona === 'n'; return { o: strona === 'w' || strona === 'e' ? 'x' : 'y', ...(pol ? { p: przed ? pol : 1 - pol } : {}), a: przed ? co : d, b: przed ? d : co }; }
   if (typeof d === 'string') return d; return d.r ? { r: d.r, d: poleWstaw(d.d, cel, strona, co, pol) } : { ...d, a: poleWstaw(d.a, cel, strona, co, pol), b: poleWstaw(d.b, cel, strona, co, pol) };
 }
 function poleZamien(d, k1, k2) { const a = poleWezel(d, k1), b = poleWezel(d, k2); if (!a || !b || poleWezel(a, k2) || poleWezel(b, k1)) return d; const rek = q => !q ? q : q === a ? b : q === b ? a : typeof q === 'string' ? (q === k1 ? b : q === k2 ? a : q) : q.r ? { r: q.r, d: rek(q.d) } : { ...q, a: rek(q.a), b: rek(q.b) }; return rek(d); }
@@ -87,7 +91,8 @@ function poleDopasuj(d, { gora, m }) {
   const czysc = (q, g = 0) => !q || g > 60 ? null : typeof q === 'string' ? q : typeof q !== 'object' ? null : typeof q.r === 'string' ? { r: q.r, d: czysc(q.d, g + 1) } : q.o === 'x' || q.o === 'y' ? (() => { const a = czysc(q.a, g + 1), b = czysc(q.b, g + 1); return a && b ? { o: q.o, ...(Number.isFinite(q.p) && q.p > 0 && q.p < 1 ? { p: q.p } : {}), a, b } : a || b; })() : null;
   let t = czysc(d); const jest = new Set(), idz = (q, rama) => { // one of each, in the family it has on the Wall
     if (!q) return null; if (typeof q === 'string') { const x = m.get(q); if (!x || x.dzieci || x.rama !== rama || jest.has(q)) return null; jest.add(q); return q; }
-    if (q.r) { const x = m.get(q.r); if (!x || !x.dzieci || x.rama !== rama || jest.has(q.r)) return null; jest.add(q.r); return { r: q.r, d: idz(q.d, q.r) }; }
+    if (q.r) { const x = m.get(q.r); if (!x) return idz(q.d, rama); if (!x.dzieci || x.rama !== rama || jest.has(q.r)) return null; // a frame taken away: what was in it stays where it stood
+      jest.add(q.r); return { r: q.r, d: idz(q.d, q.r) }; }
     const a = idz(q.a, rama), b = idz(q.b, rama); return a && b ? { ...q, a, b } : a || b;
   }; t = idz(t, '');
   const dodaj = l => { for (const x of [...l].sort((a, b) => (b.dzieci ? 1 : 0) - (a.dzieci ? 1 : 0))) {
@@ -99,15 +104,17 @@ function poleDopasuj(d, { gora, m }) {
 /* ---- the field on a living Wall (30-wall.js asks it; the cards, notes and frames are the Wall's own) ---- */
 const POLE_PAM = new Map(); // window id -> where everything last stood on the screen: the next drawing of the same window starts its flight there, also after Ctrl+Z
 const POLE_MOWI = { w: 'Stanie z lewej od: {0}', e: 'Stanie z prawej od: {0}', n: 'Stanie nad: {0}', s: 'Stanie pod: {0}', za: 'Zamieni się miejscem z: {0}', do: 'Wejdzie do: {0}' };
-function polePamiec({ st, wW, rects }) {
+function polePamiec({ st, wW, rects, ramy }) {
   let swieze = false, podpis = '', kto = null, rz = null, d = null, klucz = '', stoi = null, reka = null;
   const odswiez = () => {
-    if (swieze) return; swieze = true; const [W, H] = wW(), l = rects(), p = l.map(q => q.k + Math.round(q.x) + ',' + Math.round(q.y) + ',' + Math.round(q.w) + ',' + Math.round(q.h)).join(';'), u = st.nad && st.nad.u, ksztalt = u ? '' : String(Math.round(Math.log(W / H) / 0.2));
-    if (p !== podpis || kto !== u || !d) { rz = poleRzeczy(l); d = u ? poleDopasuj(u, rz) : null; podpis = p; kto = u; klucz = ''; stoi = null; }
+    if (swieze) return; swieze = true; const [W, H] = wW(), l = rects(), rp = ramy(), dom = (st.nad && st.nad.dom) || {}, p = rp.map(f => f.id).join() + JSON.stringify(dom) + l.map(q => q.k + Math.round(q.x) + ',' + Math.round(q.y) + ',' + Math.round(q.w) + ',' + Math.round(q.h)).join(';'), u = st.nad && st.nad.u, ksztalt = u ? '' : String(Math.round(Math.log(W / H) / 0.2));
+    if (p !== podpis || kto !== u || !d) { rz = poleRzeczy(l, dom, rp); d = u ? poleDopasuj(u, rz) : null; podpis = p; kto = u; klucz = ''; stoi = null; }
     if (!u && klucz !== ksztalt) { d = poleUloz(rz.gora, W - 2 * POLE.luka, H - 2 * POLE.luka); klucz = ksztalt; stoi = null; }
     const m = `${W}|${H}|${reka ? reka.p : ''}`; if (!stoi || stoi.z !== m) stoi = { z: m, ...poleMiejsca(reka ? reka.u : d, POLE.luka, POLE.luka, W - 2 * POLE.luka, H - 2 * POLE.luka, rz.m) };
   };
   const ma = (q, x, y, t = 0) => x >= q.x - t && x <= q.x + q.w + t && y >= q.y - t && y <= q.y + q.h + t, liscie = () => [...stoi.m].filter(([k]) => !k.startsWith('f:')), kopia = () => JSON.parse(JSON.stringify(poleZamroz(d, stoi.udzialy)));
+  /* whose family here differs from the one on the Wall */
+  const domy = (ks, rama) => { const o = {}; for (const [k, x] of rz.m) { if (x.dzieci) continue; const r = ks.includes(k) ? rama : x.rama; if (r !== x.s0) o[k] = { r, s: x.s0 }; } return o; };
   const bez = (u, k) => { const [W, H] = wW(); return poleWyjmij(u, k, W - 2 * POLE.luka, H - 2 * POLE.luka); }, naGorze = k => { let x = rz.m.get(k); while (x && x.rama) x = rz.m.get(x.rama); return x ? x.k : null; };
   return {
     nowaKlatka() { swieze = false; odswiez(); }, miejsce(k) { odswiez(); return stoi.m.get(k); },
@@ -124,14 +131,17 @@ function polePamiec({ st, wW, rects }) {
     },
     poloz(ks, cel) {
       odswiez(); const m = rz.m, rama = cel.strona === 'do' ? cel.k : (m.get(cel.k) || {}).rama; if (rama === undefined || !m.get(ks[0])) return null; let u = kopia(), za = ks[0];
-      if (cel.strona === 'za') u = poleZamien(u, ks[0], cel.k); else { const w = poleWezel(u, ks[0]); u = poleWstaw(bez(u, ks[0]), cel.k, cel.strona, w, true); }
+      if (cel.strona === 'za') u = poleZamien(u, ks[0], cel.k); else { const w = poleWezel(u, ks[0]); u = poleWstaw(bez(u, ks[0]), cel.k, cel.strona, w, 0.5); }
       for (const k of ks.slice(1)) { const w = poleWezel(u, k); if (!w) continue; u = poleWstaw(bez(u, k), za, cel.strona === 'w' || cel.strona === 'e' ? 's' : 'e', w); za = k; }
-      return { u, rama, przenies: ks.filter(k => !k.startsWith('f:') && m.get(k) && m.get(k).rama !== rama) };
+      return { u, dom: domy(ks, rama) };
     },
     /* what stands now, his from here on: a thing added to it takes room from its neighbour alone */
     zamroz() { odswiez(); return kopia(); },
+    /* a new thing takes a third of the biggest card's place, along its longer side: the small ones have nothing to give */
+    najwieksza() { odswiez(); return liscie().filter(([k]) => k.startsWith('c:')).sort((a, b) => b[1].w * b[1].h - a[1].w * a[1].h).map(([k, q]) => ({ k, bok: q.w > q.h * 1.15 ? 'e' : 's' }))[0] || null; },
+    dodaj(k, c) { odswiez(); const x = rz.m.get(c.k); return { u: poleWstaw(kopia(), c.k, c.bok, k, 0.34), dom: x.rama === x.s0 ? domy([], '') : { ...domy([], ''), [k]: { r: x.rama, s: x.s0 } } }; },
     /* a family made of the picked things stands where the first of them stood, laid out for that place */
-    grupa(ks, id) { odswiez(); const l = ks.map(k => rz.m.get(k)).filter(Boolean); if (!l.length) return kopia(); let u = kopia(); for (const x of l.slice(1)) u = bez(u, x.k); const q = stoi.m.get(l[0].k), w = { r: id, d: poleUloz(l, Math.max(40, q.w), Math.max(40, q.h)) }, wstaw = d => !d ? d : poleKlucz(d) === l[0].k ? w : typeof d === 'string' ? d : d.r ? { r: d.r, d: wstaw(d.d) } : { ...d, a: wstaw(d.a), b: wstaw(d.b) }; return wstaw(u); },
+    grupa(ks, id) { odswiez(); const l = ks.map(k => rz.m.get(k)).filter(Boolean); let u = kopia(); if (!l.length) return { u: { o: 'y', p: 0.86, a: u, b: { r: id, d: null } }, dom: domy([], '') }; for (const x of l.slice(1)) u = bez(u, x.k); const q = stoi.m.get(l[0].k), w = { r: id, d: poleUloz(l, Math.max(40, q.w), Math.max(40, q.h)) }, wstaw = d => !d ? d : poleKlucz(d) === l[0].k ? w : typeof d === 'string' ? d : d.r ? { r: d.r, d: wstaw(d.d) } : { ...d, a: wstaw(d.a), b: wstaw(d.b) }; return { u: wstaw(u), dom: domy(ks, id) }; },
     sasiad(k, [dx, dy]) {
       odswiez(); const a = stoi.m.get(k), r0 = (rz.m.get(k) || {}).rama; if (!a) return null; let naj = null, ile = Infinity;
       for (const [q, r] of stoi.m) { if (q === k || (rz.m.get(q) || {}).rama !== r0) continue; const przod = dx ? (dx > 0 ? r.x - a.x - a.w : a.x - r.x - r.w) : dy > 0 ? r.y - a.y - a.h : a.y - r.y - r.h, bok = dx ? Math.max(r.y - a.y - a.h, a.y - r.y - r.h) : Math.max(r.x - a.x - a.w, a.x - r.x - r.w); if (przod < 0 || bok > 0) continue; const o = przod + Math.abs(dx ? r.y + r.h / 2 - a.y - a.h / 2 : r.x + r.w / 2 - a.x - a.w / 2) / 4; if (o < ile) { ile = o; naj = q; } }
@@ -159,4 +169,6 @@ function poleLot(id, nad, paint) {
     const a = p.m.get(it.k), X = (it.x - cam.cx) * cam.z + W / 2, Y = (it.y - cam.cy) * cam.z + H / 2, w = it.w * cam.z, h = it.h * cam.z, b = a || [X + w * 0.3, Y + h * 0.3, w * 0.4, h * 0.4], k = s((performance.now() - t0) / czas), mix = (x, y) => x + (y - x) * k;
     it.w = Math.max(4, mix(b[2], w)) / cam.z; it.h = Math.max(4, mix(b[3], h)) / cam.z; it.x = (mix(b[0], X) - W / 2) / cam.z + cam.cx; it.y = (mix(b[1], Y) - H / 2) / cam.z + cam.cy; return it; } };
 }
+/* what a card shows in the field: the agents' English „next step” only when he asked for it, and how long ago already on a small card, which has room for it here */
+const polSklad = (sk, lod, sw, sh) => ({ ...(sk || {}), dalej: skl(sk, 'dalej') === 'zawsze' ? 'zawsze' : 'nigdy', ...(lod === 'S' && sh >= 88 && sw >= 118 && skl(sk, 'wiek') !== 'nigdy' ? { wiek: 'zawsze' } : {}) });
 function poleCelPokaz(el, c, sx, sy, z) { el.hidden = !c; if (!c) return; el.classList.toggle('za', c.strona === 'za' || c.strona === 'do'); Object.assign(el.style, { left: sx(c.x) + 'px', top: sy(c.y) + 'px', width: c.w * z + 'px', height: c.h * z + 'px' }); }

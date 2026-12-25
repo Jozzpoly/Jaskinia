@@ -16,7 +16,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   await p.mouse.click(wr[0] + wr[2] - 30, wr[1] + wr[3] / 2); await p.waitForTimeout(200);
   await p.keyboard.press('t'); await p.waitForTimeout(600);
   const s1 = await stan();
-  ok('A1 T na Ścianie: z lewej panel ze składem kart (osiem części, trzy wybory każda)', s1.pn >= 220 && s1.segs === 8 && s1.wall < s0.wall - 200, JSON.stringify(s1));
+  ok('A1 T na Ścianie: z lewej panel ze składem kart (dziewięć części, trzy wybory każda)', s1.pn >= 220 && s1.segs === 9 && s1.wall < s0.wall - 200, JSON.stringify(s1));
   if (OUT) await p.screenshot({ path: OUT });
   // B. klik „nigdy” przy wykresie w panelu
   const przed = await p.evaluate(() => [...document.querySelectorAll('.wall2 .wc')].filter(e => !e.hidden && e.offsetWidth && e.querySelector('.wc-sp, .wc-in > svg.spark')).length);
