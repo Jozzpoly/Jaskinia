@@ -58,17 +58,16 @@ function glKafel(wpis, kb) {
 const glOpisz = w => { const sp = store.spaces.find(x => x.id === w.p), n = sp ? leafIds(sp.L.tree).length + sp.L.floats.filter(f => !f.przy).length : 0; return { nazwa: sp ? spaceName(sp) : w.moja || w.n || t('Pulpit'), opis: sp && n ? tn(n, 'okno', 'okna', 'okien') : t('pusty pulpit'), glif: 't_przestrzen', ton: 'pulpit' }; };
 
 /* ---------- things that go inside without him going there ----------
-   Laid on the picture of a desk they stand on it in rows from the upper left corner, in the first free places, in the size they had. One Ctrl+Z on the desk he is on takes the move
+   Laid on the picture of a desk they stand on it in rows from the upper left corner, in the first free places, in the size they had, beside its windows while there is room in sight. One Ctrl+Z on the desk he is on takes the move
    back from both: `przy` of the step (50-shell.js) takes out of the inner desk exactly what this move brought, whatever else has been done there since */
-function glWolne(zajete, w, h, W) {
-  const kol = r => zajete.some(z => r.x < z.x + z.w + 10 && z.x < r.x + r.w + 10 && r.y < z.y + z.h + 10 && z.y < r.y + r.h + 10);
-  for (let y = 24; y < 6000; y += 26) for (let x = 24; x === 24 || x + w <= W - 24; x += 26) { const r = { x, y, w, h }; if (!kol(r)) { zajete.push(r); return r; } }
-  return { x: 24, y: 24, w, h };
+function glWolne(zajete, w, h, W, okna = [], H = 0) {
+  const szukaj = (przeszkody, doY) => { for (let y = 24; y < doY; y += 26) for (let x = 24; x === 24 || x + w <= W - 24; x += 26) { const r = { x, y, w, h }; if (!przeszkody.some(z => r.x < z.x + z.w + 10 && z.x < r.x + r.w + 10 && r.y < z.y + z.h + 10 && z.y < r.y + r.h + 10)) { zajete.push(r); return r; } } return null; };
+  return (okna.length && szukaj([...zajete, ...okna], H - h - 24)) || szukaj(zajete, 6000) || { x: 24, y: 24, w, h };
 }
 function glWloz(sp, rzeczy) {
-  const P0 = obj(sp.L.podloga).d ? sp.L.podloga : nowaPodloga(), d = clone(P0.d), M = obj(d.uklad.miejsca), zajete = Object.values(M).filter(m => Number.isFinite(m.x)).map(m => ({ x: m.x - (m.w || 150) / 2, y: m.y - (m.h || 118) / 2, w: m.w || 150, h: m.h || 118 })), W = stage.clientWidth || 1600;
+  const P0 = obj(sp.L.podloga).d ? sp.L.podloga : nowaPodloga(), d = clone(P0.d), M = obj(d.uklad.miejsca), zajete = Object.values(M).filter(m => Number.isFinite(m.x)).map(m => ({ x: m.x - (m.w || 150) / 2, y: m.y - (m.h || 118) / 2, w: m.w || 150, h: m.h || 118 })), W = stage.clientWidth || 1600, Hh = (stage.clientHeight || 850) - PP_PAS, okna = phone ? [] : sp.L.floats.filter(f => !f.anchor).map(f => ({ x: f.x * W, y: f.y * (Hh + PP_PAS), w: f.w * W, h: f.h * (Hh + PP_PAS) }));
   d.regula.dodane = { ...obj(d.regula.dodane) }; d.regula.tylko = { ...obj(d.regula.tylko) }; d.uklad.miejsca = { ...M };
-  for (const r of rzeczy) { if (r.dodane) d.regula.dodane[r.id] = clone(r.dodane); else if (!r.wSrodku) d.regula.tylko[r.id] = 1; if (r.wSrodku) continue; const q = glWolne(zajete, r.w, r.h, W); d.uklad.miejsca[r.id] = { x: q.x + r.w / 2, y: q.y + r.h / 2, w: r.w, h: r.h }; }
+  for (const r of rzeczy) { if (r.dodane) d.regula.dodane[r.id] = clone(r.dodane); else if (!r.wSrodku) d.regula.tylko[r.id] = 1; if (r.wSrodku) continue; const q = glWolne(zajete, r.w, r.h, W, okna, Hh); d.uklad.miejsca[r.id] = { x: q.x + r.w / 2, y: q.y + r.h / 2, w: r.w, h: r.h }; }
   const { sama, ...reszta } = P0; void sama; sp.L.podloga = { ...reszta, d }; persist(); for (const k of GL.kafle) k.rysuj();
 }
 function glWyjmij(id, ids) {

@@ -22,7 +22,6 @@ const LIVE_SPAN = 10 * 60e3, LIVE_PTS = 6000, LIVE_SIGS = 24, LIVE_EVS = 300, LI
 const KEY_LIVE_RECENT = 'jaskinia:przyrzady';
 let pendingGuestExport = null; // jeden Blob oczekujący na jawny gest pobrania właściciela
 const lstr = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
-const wstr = (v, n) => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, n) : ''; // a few lines stay a few lines
 function smallData(v) {
   if (v === undefined || v === null) return null;
   try { const s = JSON.stringify(v); return s.length <= LIVE_DATA ? JSON.parse(s) : { za_duze: s.length }; } catch { return null; }

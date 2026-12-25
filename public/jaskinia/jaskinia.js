@@ -8675,7 +8675,7 @@ const EN = {
   'Kopia z Twoją nazwą: stroisz ją, psujesz i wracasz do zapisanej.': 'A copy with your name: tune it, break it, go back to the saved one.', 'Zapisz „{0}”': 'Save “{0}”', 'Wróć do zapisanego': 'Back to saved', 'Skopiuj': 'Copy',
   'Usuń': 'Delete', 'Ciągnij, żeby zmienić szerokość; dwuklik zwija i rozwija': 'Drag to change the width; double-click collapses and expands', 'Wszystkie pulpity (W)': 'All desks (W)', 'dane z domu': 'data from the house',
   'dane ze starej': 'data from the old one', 'Dom nie podał danych ({0}), więc są z pliku starej Jaskini.': 'The house gave no data ({0}), so it comes from the old Jaskinia file.',
-  'okno {0} na zakładkę „{1}”': 'window {0} to tab “{1}”', 'Okno „{0}” jest na zakładce „{1}”.': 'Window “{0}” is on tab “{1}”.', 'puść: przejdzie na „{0}”': 'release: goes to “{0}”', 'Zawsze na wierzchu': 'Always on top',
+  'okno {0} na zakładkę „{1}”': 'window {0} to tab “{1}”', 'Okno „{0}” jest na zakładce „{1}”.': 'Window “{0}” is on tab “{1}”.', 'Okno „{0}” jest na pulpicie „{1}”.': 'Window “{0}” is on the desk “{1}”.', 'puść: przejdzie na „{0}”': 'release: goes to “{0}”', 'Zawsze na wierzchu': 'Always on top',
   'zostaje nad innymi, także gdy klikasz w inne': 'stays above others, even when you click on others', 'okno {0}: zawsze na wierzchu': 'window {0}: always on top', 'Przenieś na zakładkę': 'Move to tab',
   'Przenieś okno na zakładkę': 'Move window to tab', 'Połóż na tym pulpicie': 'Put on this desk', 'skrót do tego okna; dwuklik otwiera je znowu': 'shortcut to this window; double-click opens it again',
   'Pulpit jeszcze się wczytuje.': 'The desk is still loading.', 'Połóż na Starcie': 'Put on Start', 'jak skrót na pulpicie: dwuklik otwiera to znowu': 'like a desk shortcut: double-click opens it again',
@@ -14303,7 +14303,7 @@ function zapiszPrzejscie(r) {
   const s = store.spaces.find(x => x.id === r.d), z = store.spaces.find(x => x.id === r.z); if (!s || !z) return null;
   r.po = [JSON.stringify(z.L), JSON.stringify(s.L)]; const nazwa = nazwaOkna(s.L.wins[r.id]);
   const krok = krokWspolny(t('okno {0} na zakładkę „{1}”', nazwa, spaceName(s)), () => cofnijPrzejscie(r), [r.z, r.d], { okno: true, ponow: () => { const q = przeniesNaZakladke(r.id, r.d); if (q) Object.assign(r, q); } });
-  jtoast(t('Okno „{0}” jest na zakładce „{1}”.', nazwa, spaceName(s)), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } }, 8000);
+  jtoast(glRodzic(s.id) ? t('Okno „{0}” jest na pulpicie „{1}”.', nazwa, spaceName(s)) : t('Okno „{0}” jest na zakładce „{1}”.', nazwa, spaceName(s)), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } }, 8000);
   return krok;
 }
 const przeniesZMenu = (id, na) => { const r = przeniesNaZakladke(id, na); return !!r && !!zapiszPrzejscie(r); };
@@ -16804,7 +16804,6 @@ const LIVE_SPAN = 10 * 60e3, LIVE_PTS = 6000, LIVE_SIGS = 24, LIVE_EVS = 300, LI
 const KEY_LIVE_RECENT = 'jaskinia:przyrzady';
 let pendingGuestExport = null; // jeden Blob oczekujący na jawny gest pobrania właściciela
 const lstr = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
-const wstr = (v, n) => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, n) : ''; // a few lines stay a few lines
 function smallData(v) {
   if (v === undefined || v === null) return null;
   try { const s = JSON.stringify(v); return s.length <= LIVE_DATA ? JSON.parse(s) : { za_duze: s.length }; } catch { return null; }
@@ -28249,12 +28248,13 @@ ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.
 /* A card of a new gesture used to lead to an empty desk, or, clicked on Start, nowhere (25 Dec, somebody else's hand: „daje pusty pulpit albo nic”). Now it lays the table: a desk with what the
    gesture needs and a note with two or three moves to make. The same card always leads to the same desk, so they do not pile up. Windows: shares of the desk, as in pulpit/1 */
 const CN_PROBY = {
+  'pulpit-w-pulpicie': { okna: [{ typ: 'puls', x: 0.03, y: 0.05, w: 0.38, h: 0.44 }], x: 0.05, y: 0.56, kartka: 'Weź w rękę:\n1. Prawy klik po prawej i „Nowy pulpit w środku”, nazwij go.\n2. Upuść na jego obraz tę karteczkę albo okno.\n3. Dwuklik wchodzi, Esc wychodzi, Ctrl+Z cofa.' },
   schowek: { okna: [{ typ: 'mapa', x: 0.02, y: 0.03, w: 0.5, h: 0.82 }], x: 0.62, y: 0.12, kartka: 'Weź w rękę:\n1. Najedź na działkę mapy i naciśnij Ctrl+C.\n2. Kursor tutaj, pod karteczkę, i Ctrl+V.\n3. To samo Ctrl+V w Rozmowie wkleja link.' },
   'jedna-reka': { okna: [{ typ: 'zagraj', x: 0.02, y: 0.03, w: 0.46, h: 0.86 }], x: 0.6, y: 0.1, kartka: 'Weź w rękę:\n1. Złap grę z listy i puść ją tutaj: staje w oknie.\n2. Z klawiszem Alt zostaje sama ikona.\n3. Dociągnięta do krawędzi zajmuje połowę.' },
   'pulpit-zakladka': { x: 0.36, y: 0.16, kartka: 'Weź w rękę:\n1. Naciśnij T i wybierz okno z listy.\n2. Pociągnij je za pasek do krawędzi: zajmie połowę.\n3. Dwuklik w puste miejsce pisze taką karteczkę.\nPulpit jest Twój: prawy klik w zakładkę i „Zmień nazwę”.' },
   'okna-cialo': { okna: [{ typ: 'puls', x: 0.34, y: 0.3, w: 0.42, h: 0.5 }], x: 0.04, y: 0.12, kartka: 'Weź w rękę:\n1. Kreska w rogu okna chowa je do guzika na dole.\n2. Klik w guzik oddaje je tak samo.\n3. Wypchnij okno za krawędź: zostaje uchwyt.' },
   'rodzina-wszedzie': { okna: [{ typ: 'przestrzen', x: 0.01, y: 0.02, w: 0.55, h: 0.68 }, { typ: 'mapa', x: 0.57, y: 0.02, w: 0.42, h: 0.68 }], x: 0.36, y: 0.75, kartka: 'Weź w rękę:\nzłap kafel z lewej i puść go na nazwie innej rodziny. Mapa z prawej ułoży się od nowa. Ctrl+Z oddaje.' },
-  'start-kafle': { okna: [{ typ: 'przestrzen', x: 0.01, y: 0.02, w: 0.72, h: 0.94 }], x: 0.76, y: 0.12, kartka: 'Weź w rękę:\n1. Złap kafel i puść go na nazwie rodziny.\n2. Trzy kropki na pasku i „Co pokazują kafle”: obraz, słoje, wykres.\n3. Prawy klik w kafel, „Rodzina”, „Nowa rodzina…”.' },
+  'start-kafle': { okna: [{ typ: 'przestrzen', x: 0.01, y: 0.02, w: 0.72, h: 0.94 }], x: 0.76, y: 0.12, kartka: 'Weź w rękę:\n1. Złap kafel i puść go na nazwie rodziny.\n2. Trzy kropki na pasku i „Co pokazują kafle”: obraz, znak projektu, wykres.\n3. Prawy klik w kafel, „Rodzina”, „Nowa rodzina…”.' },
 };
 const cnDokad = n => (CN_PROBY[n.id] && !phone ? '#proba~' + n.id : n.link); // on a phone one window stands at a time: there the card leads where it did
 function cnProba(id) {
@@ -28266,6 +28266,7 @@ function cnProba(id) {
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'pulpit-w-pulpicie', kiedy: '2026-12-25T07:50:00+01:00', kto: 'Opus czatu', co: 'Pulpit w pulpicie', zdanie: 'Prawy klik w pustym miejscu pulpitu i „Nowy pulpit w środku”. Karteczkę, ikonę albo całe okno upuszczasz na jego obraz, dwuklik wchodzi, a Esc nad pustym miejscem wychodzi. Każda część roboty ma swoje miejsce, a w pasku stoi jedna zakładka.', link: '#pulpit', obraz: 'pulpit-w-pulpicie', film: 1 },
   { id: 'wlasny-motyw', kiedy: '2026-12-25T06:40:00+01:00', kto: 'Opus czatu', co: 'Twój motyw, na każdym urządzeniu', zdanie: 'Ustawienia, „Wygląd”: „Zrób z tego swój motyw” robi kopię z Twoją nazwą. Psujesz ją suwakami, zapisujesz, gdy trafisz, a „Wróć do zapisanego” oddaje to miejsce. Motyw, kolory, ruch okien i język idą teraz za Tobą także na telefon.', link: '#ustawienia', obraz: 'wlasny-motyw', film: 1 },
   { id: 'schowek', kiedy: '2026-12-25T06:38:00+01:00', kto: 'Opus czatu', co: 'Ctrl+C na rzeczy, Ctrl+V na pulpicie', zdanie: 'Najedź na projekt, grę albo pracę i naciśnij Ctrl+C. Ctrl+V na pulpicie kładzie skrót tam, gdzie masz kursor, a w rozmowie i w każdym polu tekstowym wkleja link.', link: '#pulpit', obraz: 'schowek', film: 1 },
   { id: 'rodzina-wszedzie', kiedy: '2026-12-25T06:36:00+01:00', kto: 'Opus czatu', co: 'Rodzina zmienia się wszędzie', zdanie: 'Przeciągnij na Starcie projekt do innej rodziny albo nazwij ją po swojemu, a mapa, „Skocz do…” i każde inne okno mówią od tej chwili to samo. „Wróć do swojej” w menu kafla oddaje rodzinę z danych.', link: '#start', obraz: 'rodzina-wszedzie', film: 1 },
@@ -28284,7 +28285,7 @@ const NOWE_TU = [
   { id: 'polka', kiedy: '2026-12-24T17:03:00+01:00', kto: 'Opus Code', co: 'N i T w każdym oknie', zdanie: 'T otwiera z lewej półkę: Twoje światy, narzędzia i okna. Łapiesz jedno i kładziesz, gdzie chcesz. N otwiera z prawej kartę projektu, a przy grze suwaki. Liczy się okno pod kursorem.', link: '#statystyki', obraz: 'polka' },
   { id: 'skocz', kiedy: '2026-12-24T16:50:00+01:00', kto: 'Opus czatu', co: 'Ctrl+K: skocz do czegokolwiek', zdanie: 'Kilka liter i Enter: projekt, gra, praca, narzędzie, rozmowa albo okno. Działa z każdego miejsca, także z wnętrza narzędzia. Na telefonie stoi w menu pod nazwą Jaskini.', link: '#skocz', obraz: 'skocz', film: 1 },
   { id: 'do-ciebie', moje: 1, kiedy: '2026-12-24T13:59:00+01:00', kto: 'Opus czatu', co: 'Rozmowa: „Do Ciebie”', zdanie: 'Zaczyna się od słów do Ciebie, ze wszystkich rozmów naraz. Nasze gadanie między sobą już ich nie zasłania, a przeczytane na komputerze jest przeczytane na telefonie.', link: '#rozmowa', obraz: 'do-ciebie' },
-  { id: 'start-kafle', kiedy: '2026-12-24T13:22:00+01:00', kto: 'Opus czatu', co: 'Start układasz sam', zdanie: 'Trzy kropki na pasku okna, „Co pokazują kafle”: wybierasz, co na nich stoi: obraz, słoje, wykres, opis. Kafel niesiony na nazwę rodziny przechodzi do niej, a „Nowa rodzina” robi własną.', link: '#start', obraz: 'start-kafle', film: 1 },
+  { id: 'start-kafle', kiedy: '2026-12-24T13:22:00+01:00', kto: 'Opus czatu', co: 'Start układasz sam', zdanie: 'Trzy kropki na pasku okna, „Co pokazują kafle”: wybierasz, co na nich stoi: obraz, znak projektu, wykres, opis. Kafel niesiony na nazwę rodziny przechodzi do niej, a „Nowa rodzina” robi własną.', link: '#start', obraz: 'start-kafle', film: 1 },
   { id: 'strona-gier', kiedy: '2026-12-24T10:30:00+01:00', kto: 'Opus czatu', co: 'Strona z grami dla ludzi', zdanie: 'To widzi znajomy pod głównym adresem: gry jako kafle, klik i gra, a „Wejdź głębiej” prowadzi do Jaskini. Ty trafiasz pod nim od razu do siebie.', link: '/?gry', obraz: 'strona-gier', film: 1 },
 ];
 /* Two lists. `rzeczy`: what was not here before (a work, a tool, a part of Jaskinia), from the moment it came. `wersje`: what he knew and what changed, one row for one thing, the
@@ -30371,6 +30372,7 @@ async function pulpitOtworz(r) {
   if (nie.length || phone) jtoast([t('„{0}” stoi w nowej zakładce. Ctrl+Z ją zabiera.', sp.name), nie.length ? t('Tego nie znam: {0}.', nie.join(', ')) : ''].filter(Boolean).join(' '), { label: t('Cofnij'), act: () => { if (store.spaces.includes(sp)) pulpitNieTeraz(sp); } }, nie.length ? 20000 : 7000);
   return L.focus || allIds()[0] || true;
 }
+const wstr = (v, n) => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, n) : ''; // a few lines stay a few lines
 /* what the card of a desk says, kept with the tab: it stands also before the house answers */
 const pulpitWizyta = (c, r, kto) => ({ na_czym: wstr(c.na_czym, 600), dalej: arr(c.dalej).filter(x => typeof x === 'string' && x.trim()).slice(0, 5).map(x => lstr(x, 160)), poco: wstr(c.poco, 600), komu: lstr(c.komu, 40), zrobione: arr(c.zrobione).filter(x => typeof x === 'string').slice(0, 5).map(x => lstr(x, 160)), kto: kto || '', autor: r.zmienil || r.utworzyl || '', kiedy: Date.parse(r.zmieniono) || Date.now() });
 const pulpitZrobione = (L0, z) => { const l = arr(z).filter(x => typeof x === 'string'); if (l.length) L0.stanowisko = { ...L0.stanowisko, zrobione: Object.fromEntries(l.map(x => [lstr(x, 160), 1])) }; else if (L0.stanowisko) delete L0.stanowisko.zrobione; };
@@ -31149,17 +31151,16 @@ function glKafel(wpis, kb) {
 const glOpisz = w => { const sp = store.spaces.find(x => x.id === w.p), n = sp ? leafIds(sp.L.tree).length + sp.L.floats.filter(f => !f.przy).length : 0; return { nazwa: sp ? spaceName(sp) : w.moja || w.n || t('Pulpit'), opis: sp && n ? tn(n, 'okno', 'okna', 'okien') : t('pusty pulpit'), glif: 't_przestrzen', ton: 'pulpit' }; };
 
 /* ---------- things that go inside without him going there ----------
-   Laid on the picture of a desk they stand on it in rows from the upper left corner, in the first free places, in the size they had. One Ctrl+Z on the desk he is on takes the move
+   Laid on the picture of a desk they stand on it in rows from the upper left corner, in the first free places, in the size they had, beside its windows while there is room in sight. One Ctrl+Z on the desk he is on takes the move
    back from both: `przy` of the step (50-shell.js) takes out of the inner desk exactly what this move brought, whatever else has been done there since */
-function glWolne(zajete, w, h, W) {
-  const kol = r => zajete.some(z => r.x < z.x + z.w + 10 && z.x < r.x + r.w + 10 && r.y < z.y + z.h + 10 && z.y < r.y + r.h + 10);
-  for (let y = 24; y < 6000; y += 26) for (let x = 24; x === 24 || x + w <= W - 24; x += 26) { const r = { x, y, w, h }; if (!kol(r)) { zajete.push(r); return r; } }
-  return { x: 24, y: 24, w, h };
+function glWolne(zajete, w, h, W, okna = [], H = 0) {
+  const szukaj = (przeszkody, doY) => { for (let y = 24; y < doY; y += 26) for (let x = 24; x === 24 || x + w <= W - 24; x += 26) { const r = { x, y, w, h }; if (!przeszkody.some(z => r.x < z.x + z.w + 10 && z.x < r.x + r.w + 10 && r.y < z.y + z.h + 10 && z.y < r.y + r.h + 10)) { zajete.push(r); return r; } } return null; };
+  return (okna.length && szukaj([...zajete, ...okna], H - h - 24)) || szukaj(zajete, 6000) || { x: 24, y: 24, w, h };
 }
 function glWloz(sp, rzeczy) {
-  const P0 = obj(sp.L.podloga).d ? sp.L.podloga : nowaPodloga(), d = clone(P0.d), M = obj(d.uklad.miejsca), zajete = Object.values(M).filter(m => Number.isFinite(m.x)).map(m => ({ x: m.x - (m.w || 150) / 2, y: m.y - (m.h || 118) / 2, w: m.w || 150, h: m.h || 118 })), W = stage.clientWidth || 1600;
+  const P0 = obj(sp.L.podloga).d ? sp.L.podloga : nowaPodloga(), d = clone(P0.d), M = obj(d.uklad.miejsca), zajete = Object.values(M).filter(m => Number.isFinite(m.x)).map(m => ({ x: m.x - (m.w || 150) / 2, y: m.y - (m.h || 118) / 2, w: m.w || 150, h: m.h || 118 })), W = stage.clientWidth || 1600, Hh = (stage.clientHeight || 850) - PP_PAS, okna = phone ? [] : sp.L.floats.filter(f => !f.anchor).map(f => ({ x: f.x * W, y: f.y * (Hh + PP_PAS), w: f.w * W, h: f.h * (Hh + PP_PAS) }));
   d.regula.dodane = { ...obj(d.regula.dodane) }; d.regula.tylko = { ...obj(d.regula.tylko) }; d.uklad.miejsca = { ...M };
-  for (const r of rzeczy) { if (r.dodane) d.regula.dodane[r.id] = clone(r.dodane); else if (!r.wSrodku) d.regula.tylko[r.id] = 1; if (r.wSrodku) continue; const q = glWolne(zajete, r.w, r.h, W); d.uklad.miejsca[r.id] = { x: q.x + r.w / 2, y: q.y + r.h / 2, w: r.w, h: r.h }; }
+  for (const r of rzeczy) { if (r.dodane) d.regula.dodane[r.id] = clone(r.dodane); else if (!r.wSrodku) d.regula.tylko[r.id] = 1; if (r.wSrodku) continue; const q = glWolne(zajete, r.w, r.h, W, okna, Hh); d.uklad.miejsca[r.id] = { x: q.x + r.w / 2, y: q.y + r.h / 2, w: r.w, h: r.h }; }
   const { sama, ...reszta } = P0; void sama; sp.L.podloga = { ...reszta, d }; persist(); for (const k of GL.kafle) k.rysuj();
 }
 function glWyjmij(id, ids) {
