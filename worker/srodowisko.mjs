@@ -689,16 +689,25 @@ export class Srodowisko {
     // INDEXED BY zamiast nadziei na planistę: gdyby indeksu aktu zabrakło, zapytanie padnie głośno (i sprawdziany
     // z nim), zamiast po cichu wrócić do czytania całego wycinka przy każdej zmianie w każdej otwartej stronie.
     const zrodlo = poAkcie ? 'rzeczy r INDEXED BY rzeczy_akt' : 'rzeczy r';
-    return { gdzie: war.length ? 'WHERE ' + war.join(' AND ') : '', par, trzebaTresci, zrodlo };
+    // Goły spis: pytanie bez rodzaju, wycinka, obszaru, cech i szukania, czyli „pokaż, co tu jest, od najświeższego”.
+    // Żaden indeks nie stoi po czasie zmiany, więc takie pytanie przeglądało i sortowało CAŁĄ tabelę, żeby oddać choćby
+    // jedną rzecz (pod żywym adresem 25 XII 2026: 12 344 wiersze przy ile=1 i tyle samo przy ile=1000, a bez pola= ok. 25,8 tys.;
+    // tego dnia 36 takich pytań zjadło 41% wszystkiego, co dom przeczytał). Numer aktu rośnie razem z czasem zmiany
+    // (oba zapisuje ten sam ruch), więc ta sama kolejność leży już w indeksie aktu i spis może przestać czytać po `limit` rzeczach.
+    const goly = !poAkcie && !rodzaj && (rodzaje === null || rodzaje === undefined) && obszar === undefined && !trzebaTresci && !(typeof szukaj === 'string' && szukaj.trim());
+    return { gdzie: war.length ? 'WHERE ' + war.join(' AND ') : '', par, trzebaTresci, zrodlo, goly };
   }
 
   // Lista rzeczy od ostatnio zmienionej. `pomin` i `limit` dają kawałek; ile jest wszystkich, mówi `ile()`.
   spis({ limit = 1000, pomin = 0, ...filtr } = {}) {
-    const { gdzie, par, zrodlo } = this._warunek(filtr);
+    const { gdzie, par, zrodlo, goly } = this._warunek(filtr);
     const calkowita = (x, domyslna) => { const l = Math.trunc(Number(x)); return Number.isFinite(l) ? l : domyslna; };
     const n = Math.max(1, Math.min(2000, calkowita(limit, 1000) || 1000));
     const od = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, calkowita(pomin, 0)));
-    const w = this.q(`SELECT r.*, z.tresc FROM ${zrodlo} JOIN zapisy z ON z.id = r.zapis ${gdzie} ORDER BY r.zmieniono DESC, r.id LIMIT ? OFFSET ?`, ...par, n, od);
+    // INDEXED BY, nie nadzieja na planistę: jak przy doganianiu, brak indeksu ma paść głośno, a nie po cichu wrócić do przeglądu.
+    const w = goly
+      ? this.q(`SELECT r.*, z.tresc FROM rzeczy r INDEXED BY rzeczy_akt JOIN zapisy z ON z.id = r.zapis ${gdzie} ORDER BY r.akt DESC, r.id LIMIT ? OFFSET ?`, ...par, n, od)
+      : this.q(`SELECT r.*, z.tresc FROM ${zrodlo} JOIN zapisy z ON z.id = r.zapis ${gdzie} ORDER BY r.zmieniono DESC, r.id LIMIT ? OFFSET ?`, ...par, n, od);
     return w.map((x) => this._zWiersza(x));
   }
 

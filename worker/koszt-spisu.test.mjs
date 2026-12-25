@@ -79,6 +79,40 @@ test('KS1. doganianie po zmianie idzie po indeksie aktu, nie po całym wycinku, 
   assert.deepEqual(oczami(s, 'jozz').spis({ ...f, odlozone: 'nie' }).map((x) => x.id), [nowa.rzecz], 'bez odłożonych: tylko żywe');
 });
 
+test('KS-goly. goły spis czyta tyle, o ile pytano: idzie po indeksie aktu, nie przegląda i nie sortuje całej tabeli, a oddaje tę samą kolejność', async () => {
+  const { s, slad, plan, ruch, odloz } = await swiat();
+  // rzeczy różnych rodzajów zmieniane na przemian, żeby kolejność po zmianie nie była kolejnością powstania
+  const a = (await ruch({ co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'Goly A' } })).rzecz;
+  const b = (await ruch({ co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Goly B', ile_wolno: 'proponowac', widzi: 'wszyscy' } })).rzecz;
+  await ruch({ co: 'poloz', rzecz: a, wersja: s.rzecz(a).wersja, rodzaj: 'projekt/1', cechy: { nazwa: 'Goly A po zmianie' } });
+  await odloz((await ruch({ co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'Goly odlozony' } })).rzecz);
+  const poCzasie = (l) => [...l].sort((x, y) => (x.zmieniono < y.zmieniono ? 1 : x.zmieniono > y.zmieniono ? -1 : x.id < y.id ? -1 : 1)).map((x) => x.id);
+  let sprawdzonych = 0;
+  for (const kto of CZYTAJACY) for (const odlozone of ['nie', 'tak', 'razem']) {
+    const czyta = oczami(s, kto), f = { odlozone };
+    const wszystkie = czyta.spis({ ...f, limit: 2000 });
+    assert.deepEqual(wszystkie.map((x) => x.id), poCzasie(wszystkie), `ta sama kolejność co po czasie zmiany (${kto} ${odlozone})`);
+    slad.length = 0;
+    const kawalek = czyta.spis({ ...f, limit: 3, pomin: 1 });
+    assert.deepEqual(kawalek.map((x) => x.id), wszystkie.slice(1, 4).map((x) => x.id), `kawałek zgadza się z całością (${kto} ${odlozone})`);
+    const pytania = slad.filter(([q]) => /FROM rzeczy r/.test(q) && /LIMIT \? OFFSET \?/.test(q));
+    assert.equal(pytania.length, 1, 'jedno pytanie o listę');
+    const pl = plan(...pytania[0]);
+    assert.match(pl, /USING INDEX rzeczy_akt/, `goły spis idzie po indeksie aktu (${kto} ${odlozone}): ${pl}`);
+    assert.doesNotMatch(pl, /SCAN r\b(?! USING INDEX rzeczy_akt)/, `i nie przegląda całej tabeli: ${pl}`);
+    assert.doesNotMatch(pl, /USE TEMP B-TREE FOR ORDER BY/, `ani nie sortuje wszystkiego przed oddaniem trzech rzeczy: ${pl}`);
+    sprawdzonych++;
+  }
+  assert.equal(sprawdzonych, CZYTAJACY.length * 3);
+  // Pytanie z rodzajem, wycinkiem, obszarem, cechą albo szukaniem zostaje przy swojej dawnej drodze i kolejności.
+  for (const f of [{ rodzaj: 'projekt/1' }, { rodzaje: W }, { obszar: null }, { gdzie: { nazwa: 'Goly B' } }, { szukaj: 'goly' }]) {
+    slad.length = 0; s.spis({ ...f, limit: 3 });
+    const q = slad.find(([x]) => /LIMIT \? OFFSET \?/.test(x))[0];
+    assert.match(q, /ORDER BY r\.zmieniono DESC, r\.id/, `dawna kolejność: ${JSON.stringify(f)}`);
+    assert.doesNotMatch(q, /INDEXED BY rzeczy_akt/, `bez wymuszonego indeksu aktu: ${JSON.stringify(f)}`);
+  }
+});
+
 // Niezależna od kodu Miejsca odpowiedź: liczona tutaj z pełnej listy, którą widzi czytający.
 const POPRAWNY = /^[a-z][a-z0-9_.-]{0,79}(\/[1-9][0-9]{0,5})?$/;
 function policzRecznie(wszystkie, { rodzaje, odlozone, obszar }) {
