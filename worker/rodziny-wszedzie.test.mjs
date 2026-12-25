@@ -3,11 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const kod = readFileSync(new URL('../twarz/jaskinia/54e-rodziny.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), J = (x) => JSON.parse(JSON.stringify(x));
+const T = (p) => readFileSync(new URL('../twarz/jaskinia/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), wytnij = (p, od, doo) => { const x = T(p), i = x.indexOf(od), j = x.indexOf(doo, i + 1); assert.ok(i >= 0 && j > i, p + ': ' + od); return x.slice(i, j); };
+const USTAWIENIA = wytnij('15-store.js', 'const UST_ILE', 'function repair(') + wytnij('46b-ustawienia.js', 'const ustJ =', ', ustGrupa') + ';' + wytnij('46b-ustawienia.js', 'function ustWpisz(', '/* what stands here'); // prawdziwe wpisywanie ustawień, bez kopii w przeglądarce
 function swiat() {
   const repo = (name, family, commits, last_ts) => ({ name, family, commits, last_ts, branches: [1, 2] });
   const REPOS = [repo('JV', 'pojazdy', 10, 100), repo('Dron', 'pojazdy', 5, 300), repo('Anvil', 'narzedzia', 7, 200), repo('Medium', 'inne', 3, 50), repo('Nowy', 'inne', 1, 60)], R = Object.fromEntries(REPOS.map((r) => [r.name, r]));
   const D = { estate: { zrodla: { repo_id: { JV: 'id-jv', Dron: 'id-dron' } } }, families: [{ id: 'pojazdy', name: 'Pojazdy', question: 'q', repos: ['JV', 'Dron'] }, { id: 'narzedzia', name: 'Narzędzia', repos: ['Anvil'] }, { id: 'inne', name: 'Bez rodziny', repos: ['Medium', 'Nowy'] }] }, B = { FAM: {} }, store = { ust: {} }, slad = { zapisy: 0, rysowania: 0 };
-  const F = new Function('D', 'R', 'REPOS', 'B', 'store', 'obj', 't', 'ustRazem', 'persist', 'przerysujDane', kod + '\nreturn { rodzNaloz, rodzNoweDane, rodzZeStartu };')(D, R, REPOS, B, store, obj, (s) => s, (x) => x, () => { slad.zapisy++; }, () => { slad.rysowania++; });
+  const F = new Function('D', 'R', 'REPOS', 'B', 'store', 'obj', 't', 'ustKopia', 'persist', 'przerysujDane', USTAWIENIA + kod + '\nreturn { rodzNaloz, rodzNoweDane, rodzZeStartu, ustRazem };')(D, R, REPOS, B, store, obj, (s) => s, () => {}, () => { slad.zapisy++; }, () => { slad.rysowania++; });
   return { REPOS, R, D, B, store, slad, ...F, zycie: () => Object.fromEntries(D.families.map((f) => [f.name, f.repos.slice()])) };
 }
 const zStartu = (regula) => ({ obraz: () => ({ regula }) });
@@ -25,4 +27,11 @@ test('RW3. poza rodzinami, powrót do swojej i nowe dane z domu', () => {
   const s = swiat(); s.rodzNaloz(); s.rodzZeStartu(zStartu({ rodziny: { 'id-jv': '' } })); assert.equal(s.R.JV.family, 'inne', 'luzem na Starcie to „Bez rodziny” gdzie indziej');
   s.D.families.splice(0, 9, { id: 'pojazdy', name: 'Pojazdy 2', repos: ['JV', 'Dron'] }, { id: 'inne', name: 'Bez rodziny', repos: ['Medium', 'Nowy', 'Anvil'] }); for (const r of s.REPOS) { delete r.family0; r.family = { JV: 'pojazdy', Dron: 'pojazdy' }[r.name] || 'inne'; } s.rodzNoweDane();
   assert.deepEqual(s.zycie(), { 'Pojazdy 2': ['Dron'], 'Bez rodziny': ['JV', 'Medium', 'Nowy', 'Anvil'] }); s.rodzZeStartu(zStartu({})); assert.deepEqual(s.zycie(), { 'Pojazdy 2': ['JV', 'Dron'], 'Bez rodziny': ['Medium', 'Nowy', 'Anvil'] }); assert.equal(s.R.JV.family, 'pojazdy');
+});
+
+test('RW4. Start otwarty od wczoraj na drugim komputerze pokazuje dawne rodziny: ruszony na nim kafel niczego nie zmienia, a jego decyzja tam zmienia tylko tę jedną rzecz', () => {
+  const a = swiat(), b = swiat(), wczoraj = { rodziny: { Anvil: 'pojazdy' } }; a.rodzNaloz(); b.rodzNaloz(); a.rodzZeStartu(zStartu(wczoraj)); b.rodzZeStartu(zStartu(wczoraj)); assert.equal(a.store.ust['rodzina.Anvil'].t, 1, 'to, co zastał, nie ma chwili wyboru');
+  a.rodzZeStartu(zStartu({ rodziny: { Anvil: 'pojazdy', 'id-dron': 'moja:a1' }, nazwy: { 'moja:a1': 'Latające' } })); b.store.ust = b.ustRazem(b.store.ust, a.store.ust); b.rodzNaloz(); const zap = b.slad.zapisy;
+  b.rodzZeStartu(zStartu({ ...wczoraj, ruszone: { x: 1 } })); assert.equal(b.slad.zapisy, zap); assert.equal(b.R.Dron.family, 'moja:a1', 'Start tego komputera jeszcze tego nie wie, a reszta twarzy tak');
+  b.rodzZeStartu(zStartu({ rodziny: { Anvil: 'pojazdy', Medium: 'pojazdy' } })); a.store.ust = a.ustRazem(a.store.ust, b.store.ust); a.rodzNaloz(); for (const s of [a, b]) assert.deepEqual(s.zycie(), { Pojazdy: ['JV', 'Anvil', 'Medium'], 'Bez rodziny': ['Nowy'], Latające: ['Dron'] });
 });

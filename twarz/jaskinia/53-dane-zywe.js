@@ -13,12 +13,15 @@ const RYSUJ_CO_MS = 30 * 60e3;  // relative ages and heat colours are drawn agai
 const NIE_Z_DANYCH = new Set(['notatki', 'ustawienia']);
 const zDanych = (w) => { const T = typeOf(w); return !T.live && T.group !== 'live' && !NIE_Z_DANYCH.has(w.type); };
 // a window Jozz is typing in (search, a remark) is drawn again only when he leaves it: new data never take the caret away
-const czekaNaDane = new Set();
+const czekaNaDane = new Set(), poPisaniu = [], pisze = (a = document.activeElement) => !!a && a !== document.body && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || (a.tagName === 'INPUT' && !/^(checkbox|radio|range|button|color|file)$/.test(a.type)) || a.isContentEditable);
+/* the same for what is built outside a window (a card on Start, on a desk): it waits until he has written what he writes */
+function gdyNiePisze(f) { if (!pisze() && !poPisaniu.length) return void f(); poPisaniu.push(f); }
+document.addEventListener('focusout', () => setTimeout(() => { while (poPisaniu.length && !pisze()) { try { poPisaniu.shift()(); } catch (e) { console.error(e); } } }, 0));
 function przerysujOkno(id) {
   const rt = RT.get(id), w = L.wins[id];
   if (!rt || !w || !zDanych(w)) return;
   const a = document.activeElement;
-  if (a && a !== document.body && rt.el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { czekaNaDane.add(id); return; }
+  if (pisze(a) && rt.el.contains(a)) { czekaNaDane.add(id); return; }
   czekaNaDane.delete(id);
   rt.key = null;
   refreshWin(id); // a busy window waits (setBusy), a hidden one is drawn when it shows up
