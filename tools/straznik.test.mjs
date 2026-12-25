@@ -1,10 +1,11 @@
 // Testy strażnika. Wzorce są zmyślone; prawdziwe leżą poza repo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parsePatterns, scanText, scanCommitMeta, hashTerm, normalize, scanStaged, scanTree, scanCommits } from './straznik.mjs';
 
 const FAKE = parsePatterns(['# zmyślone wzorce', 'Tajne Repo Xyz', 'Żółwik-Testowy', `sha256:${hashTerm('Ukryta Nazwa')}`].join('\n'));
@@ -89,9 +90,53 @@ test('nazwy plików z polskimi literami: strażnik czyta je w indeksie i w drzew
   } finally { process.chdir(cwd); }
 });
 
+// Skan zakresu dla zgłoszeń (25 XII 2026): do tego dnia --commits czytał tylko autora i opis commita, więc tego, co commit dołożył do plików, nie widział.
+const CLI = fileURLToPath(new URL('./straznik.mjs', import.meta.url));
+function repo() {
+  const dir = mkdtempSync(join(tmpdir(), 'straznik-zakres-'));
+  const g = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  g('init', '-q', '-b', 'main'); g('config', 'user.name', 'Agent'); g('config', 'user.email', 'agent@example.com'); g('config', 'core.autocrlf', 'false');
+  const kladz = (plik, tresc, opis) => { writeFileSync(join(dir, plik), tresc); g('add', '-A'); g('commit', '-qm', opis); };
+  const { JASKINIA_WZORCE: _, ...env } = process.env, cli = (...a) => { const r = spawnSync(process.execPath, [CLI, ...a], { cwd: dir, env, encoding: 'utf8' }); return { kod: r.status, tekst: r.stdout + r.stderr }; };
+  return { dir, g, kladz, cli };
+}
+
+test('sekret dodany i usunięty w następnym commicie: drzewo jest czyste, a skan zakresu go zatrzymuje i nie pokazuje', () => {
+  const { g, kladz, cli } = repo();
+  kladz('a.txt', 'raz\ndwa\n', 'start'); g('checkout', '-qb', 'praca');
+  kladz('a.txt', `raz\ndwa\ntoken = ${fakeGh}\n`, 'dodane'); const zly = g('rev-parse', 'HEAD').slice(0, 10); kladz('a.txt', 'raz\ndwa\ntrzy\n', 'usunięte');
+  assert.equal(cli('--tree', 'HEAD').kod, 0, 'drzewo HEAD go nie widzi');
+  const w = cli('--commits', 'main..HEAD');
+  assert.equal(w.kod, 1, w.tekst); assert.match(w.tekst, new RegExp(`BLOK · ${zly} · a\\.txt · linia 3 · token-github`)); assert.ok(!w.tekst.includes(fakeGh.slice(0, 12)), 'log CI jest publiczny');
+  assert.match(w.tekst, /commitów: 2/);
+});
+
+test('skan zakresu bierze to, co commit dołożył: nie stare wiersze pliku, nie cudzą pracę wciągniętą scaleniem, ale tak to, co weszło w samym scaleniu', () => {
+  const { dir, g, kladz, cli } = repo();
+  kladz('a.txt', `${fakeKey}\nraz\n`, 'stary wiersz sprzed gałęzi'); g('checkout', '-qb', 'praca'); kladz('a.txt', `nowy\n${fakeKey}\nraz\n`, 'wiersz obok');
+  g('checkout', '-q', 'main'); kladz('obcy.txt', `token ${fakeGh}\n`, 'cudze'); g('checkout', '-q', 'praca'); g('merge', '-q', '--no-edit', 'main');
+  assert.deepEqual([cli('--commits', 'main..HEAD').kod, cli('--commits', 'HEAD~1..HEAD').kod], [0, 1], 'zakres zgłoszenia nie bierze commitów z main; zakres, w którym są, bierze');
+  g('checkout', '-q', 'main'); kladz('b.txt', 'main\n', 'main idzie dalej'); g('checkout', '-q', 'praca'); g('merge', '-q', '--no-commit', '--no-ff', 'main');
+  writeFileSync(join(dir, 'w scaleniu żółw.txt'), `x\n${fakeGh}\n`); g('add', '-A'); g('commit', '-qm', 'scalenie z dokładką'); g('rm', '-q', 'w scaleniu żółw.txt'); g('commit', '-qm', 'usunięte');
+  const w = cli('--commits', 'main..HEAD'); assert.equal(w.kod, 1, w.tekst); assert.match(w.tekst, /w scaleniu żółw\.txt · linia 2 · token-github/);
+});
+
+test('pliki binarne, usunięte i oznaczone w .gitattributes: atrybut -diff nie chowa sekretu, a obraz i usunięcie nie wywracają skanu', () => {
+  const { dir, g, kladz, cli } = repo();
+  kladz('a.txt', 'x\n', 'start'); g('checkout', '-qb', 'praca'); writeFileSync(join(dir, 'o.png'), Buffer.from([1, 0, 2, 0, 255])); kladz('stary.txt', 'y\n', 'obraz'); g('rm', '-q', 'stary.txt'); g('commit', '-qm', 'usunięty plik');
+  assert.equal(cli('--commits', 'main..HEAD').kod, 0);
+  writeFileSync(join(dir, '.gitattributes'), '*.txt -diff\n'); kladz('b.txt', `${fakeGh}\n`, 'schowany'); assert.equal(cli('--commits', 'main..HEAD').kod, 1);
+});
+
+test('płytkie pobranie i zakres, którego nie ma, zatrzymują skan zamiast udawać sprawdzenie', () => {
+  const { dir, kladz, cli } = repo(); kladz('a.txt', `${fakeGh}\n`, 'dodane'); kladz('a.txt', 'x\n', 'usunięte'); kladz('a.txt', 'y\n', 'dalej');
+  const plytkie = mkdtempSync(join(tmpdir(), 'straznik-plytkie-')); execFileSync('git', ['clone', '-q', '--depth', '1', pathToFileURL(dir).href, plytkie]);
+  const { JASKINIA_WZORCE: _, ...env } = process.env, w = spawnSync(process.execPath, [CLI, '--commits', 'HEAD'], { cwd: plytkie, env, encoding: 'utf8' });
+  assert.equal(w.status, 2); assert.match(w.stderr, /płytk/);
+  assert.notEqual(cli('--commits', 'nie-ma-takiej..HEAD').kod, 0); assert.notEqual(cli('--commits').kod, 0);
+});
+
 // Znalezisko Opusa Code z 4 XI: zła ścieżka do wzorców dawała cichy wynik "czysto".
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { resolvePatternsPath } from './straznik.mjs';
 
 test('wskazany, ale nieistniejący plik wzorców zatrzymuje strażnika zamiast udawać sprawdzenie', () => {

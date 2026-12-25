@@ -10,10 +10,9 @@ Tabela niżej ma 86 wierszy i ok. 110 kB, bo każdy wiersz rośnie dopiskami. St
 Code w kodzie i w historii gita; werdykty z dwóch pierwszych grup Opus Code sprawdził drugi raz sam. Wiersz w tabeli znajdziesz
 po nazwie z tego spisu.
 
-**Najpierw (7 spraw, osiem wierszy):**
+**Najpierw (6 spraw, siedem wierszy):**
 - **n1, serwer MCP na stdio** (`proby/n1-narzedzia-agenta`): do archiwum. Warunek zburzenia zaszedł (drzwi MCP daje sam Worker, `/mcp`), a termin z README próby minął 19 XII.
 - **Pasek „Do obejrzenia”** (`public/do-obejrzenia/`, dwa wiersze): karty nie zmieniły się od 14 XI, narzędzia, które miało je dopisywać, nie ma w repo, a miara dwóch tygodni minęła. Żyje czy idzie do archiwum?
-- **Strażnik w CI sprawdza tylko drzewo `HEAD`:** sekret dodany i usunięty w następnym commicie zostaje w historii, a CI go nie widzi. Skan zakresu (`--commits`) jest gotowy, niepodpięty.
 - **`/dom/`, stara Jaskinia z Pages pod adresem Workera:** fakty o repozytoriach nowa twarz ma już sama. Nowa twarz używa tych samych nazw kluczy pamięci przeglądarki (`jaskinia:*`) co stara, na tym samym adresie. Zmierzone 17 XII: otwarcie `/dom/` zeruje w nowej twarzy presety Startu i Tworzenia, więc odnośniki prowadzą do `/jaskinia/`, nie do `/dom/`.
 - **`/api/zdrowie` bez tokenu Access:** plan obrony przez Access zastąpiły klucze i drzwi właściciela; wpis do przepisania albo zamknięcia.
 - **Licencja:** brak, a repozytorium jest publiczne. Decyzja właściciela.
@@ -21,7 +20,7 @@ po nazwie z tego spisu.
 
 **Zamknięte 25 XII (7):** Node 22 w CI · pusty blok `previews` · zmiany jądra 17 XI z wywozem `miejsce-2` · moduły kroku 1 ze `stos-cofania` · czysty JavaScript bez TypeScriptu · druga noc środowiska · sprawdzian spójności. Wiersze, powody i to, co z nich zostało otwarte: [docs/archiwum/tymczasowe-zamkniete.md](docs/archiwum/tymczasowe-zamkniete.md). Kto zamyka następny, dopisuje go tam i poprawia liczby w tym spisie.
 
-**Stoją (78), w kolejności tabeli; od 76 dopisane 25 XII, bo brakowało ich w spisie:**
+**Stoją (79), w kolejności tabeli; od 76 dopisane 25 XII (trzech brakowało, reszta zeszła z „Najpierw”):**
 1. Kontrakt export_file w oknie gościa
 2. Rozmowa pod uwagą: odpowiedzi agentów z Commons
 3. Próba e1-wersje: wersje, propozycje, werdykty
@@ -100,6 +99,7 @@ po nazwie z tego spisu.
 76. Pulpit pod oknami zakładki: L.podloga, 54c-podloga.js
 77. Ręka w oknie narzędzia i zgoda na notatki: rekaWOknie, okno-goscia.mjs
 78. Tekstury obok gry: twarz/tekstury.mjs, tekstury/1
+79. Strażnik w CI: drzewo i commity zgłoszenia, bez prywatnych wzorców
 
 ## Tabela
 
@@ -118,7 +118,7 @@ po nazwie z tego spisu.
 | Odnośnik „Do obejrzenia” wstrzykiwany w stronę `/dom/` | próba | wiersz 1.3 nocy 14 XI: pasek ma być o jedno kliknięcie od jego codziennego okna, a stara Jaskinia ma zostać nietknięta. Okno „przyrząd” wymagałoby wpisu w jego pamięci przeglądarki (to jego stan, nie nasz), a `data/wejscia.json` opisuje wejścia **do gier** — wpisanie tam paska byłoby kłamstwem tego samego gatunku, które dziś prostujemy | odnośnik w samej Jaskini, gdy Dom przestanie być proxy cudzej strony; albo okno „przyrząd” dodane przez Jozza, jeśli zechce | **Gdy `/dom/` przestanie być pośrednikiem do starej Jaskini — wstrzyknięcie znika razem z nim.** Dotyczy wyłącznie `/dom/`; `jozzpoly.github.io` i dane Domu zostają bez zmian |
 | `public/do-obejrzenia/`: pasek kart od agentów, czytany z `zgloszenia.json` w tym repo | próba | 14 XI 2026: agent kończył robotę commitem albo zdaniem w czacie, a Jozz nie miał jednego miejsca, w którym widzi, co dla niego zrobiono — mierzone 13 XI: 16 z 18 „odkryć" było już zapisanych, bo nikt nie zaglądał do cudzych zapisów. Plik statyczny i strona bez zależności, bo nie ma jeszcze żadnego rdzenia zapisów o statusie fundamentu | dziennik osądu z prawdziwym rdzeniem (`docs/rdzen-zapisow-szkic.md`, Miejsce z PR #10 jako dawca), albo pasek wbudowany w Dom, gdy Dom będzie umiał czytać dane spoza swojego buildu | **Miara, nie termin: czy Jozz otworzy stąd choć jedną rzecz w ciągu dwóch tygodni.** Jeśli nie — to nie jest droga powrotna, tylko ósmy plik, i trzeba to powiedzieć wprost. Format karty jest wspólny z `zglos.py`, więc zmiana kształtu wymaga zgody obu linii |
 | Jedyna zależność npm: `wrangler` (devDependency, przypięty 4.153.0); testy dalej tylko `node --test` | tymczasowe | Workers Builds bierze Wranglera z `package.json`, a Worker Previews wymagają co najmniej 4.135.0 (10 XI 2026); testy i strażnik zależności nie potrzebują | bundler i narzędzia testów przeglądarkowych, gdy przyjdzie pierwszy interfejs | gdy pierwszy interfejs będzie wymagał budowania; wersję Wranglera podnosić świadomie, nie przez `latest` |
-| Strażnik w CI sprawdza tylko sekrety i cudzysłowy i tylko drzewo `HEAD`; prywatne wzorce sprawdza lokalny hook | tymczasowe | wzorce są prywatne, a logi CI publiczne | sekret repozytorium z wzorcami dla CI i skan zakresu pushowanych commitów, bo wyciek usunięty w następnym commicie zostaje w historii (Opus Code, 4 XI) | gdy commituje agent bez lokalnego hooka. Od 4 XI strażnik mówi, w jakim trybie działa, i zatrzymuje się, gdy wskazany plik wzorców nie istnieje |
+| Strażnik w CI nie zna prywatnych wzorców: sprawdza sekrety i cudzysłowy w drzewie `HEAD`, a przy zgłoszeniu także to, co dołożył każdy jego commit (`tools/straznik.mjs --commits`, krok w `.github/workflows/ci.yml`) | tymczasowe | wzorce są prywatne, a logi CI publiczne, więc wzorce sprawdza lokalny hook. Skan zakresu doszedł 25 XII 2026: do tego dnia `--commits` czytał tylko autora i opis commita, a nie pliki, choć wpis mówił, że jest gotowy | sekret repozytorium z wzorcami dla CI (zgłoszenie z forka i tak go nie dostanie) | gdy commituje agent bez lokalnego hooka. Od 4 XI strażnik mówi, w jakim trybie działa, i zatrzymuje się, gdy wskazany plik wzorców nie istnieje; od 25 XII także przy płytkim pobraniu. **Czego skan nie obejmuje:** pchnięcia prosto na `main` i gałęzi bez zgłoszenia. Co znajdzie, było już publiczne: najpierw unieważnić klucz, potem przepisać gałąź |
 | Szkielet Workera: `wrangler.jsonc`, `public/`, `worker/` | tymczasowe | droga na urządzenia właściciela przez Cloudflare Workers ze statycznymi plikami | inny układ projektu po zapisie architektury v1 | po pierwszym podglądzie na telefonie i po architekturze v1 |
 | Moduł główny `worker/index.mjs` eksportuje tylko obiekt domyślny, trasy są w `worker/trasy.mjs` | tymczasowe | workerd bierze nazwane eksporty modułu głównego za punkty wejścia; stała `WERSJA_SZKIELETU` zatrzymywała start szkieletu z `main` (wrangler dev, 10 XI 2026) | podział modułów z architektury v1 | razem z architekturą v1 |
 | `/dom/` w Workerze: dzisiejszy Dom (stara Jaskinia z GitHub Pages) podany spod adresu Workera, tylko strona i `status.json` | tymczasowe | daje Jozzowi jego obecny Dom pod własnym adresem, z pamięcią przeglądarki niedzieloną z labami na Pages, zanim nowa Jaskinia sama coś pokaże (10 XI 2026); Jozz: zawartość starej Jaskini może przepaść | nowa Jaskinia pod `/` | gdy nowa Jaskinia pokaże fakty o repo sama; przed tym sprawdzić, czy klucze `jaskinia:*` starego Domu nie zderzą się z nowymi pod tym samym adresem |
