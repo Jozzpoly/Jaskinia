@@ -171,16 +171,24 @@ function zlozWSiatke(L, W, H) {
   L.floats = L.floats.filter(f => f.przy); if (L.podloga && !podlogaMaCos(L.podloga) && JSON.stringify(L.podloga.d.regula.tlo || 0) === JSON.stringify(nowaPodloga().d.regula.tlo)) delete L.podloga; // nothing of his on it: a grid as before
   return true;
 }
-/* Where a window opened on a desk stands: the first free place from the left, not on the others and, when there is room, not on what lies there. Nothing that stands is moved for it; when
-   there is no room it comes a little smaller, and only then over the rest, never exactly on another one. All in px of the field; zajete: windows, ikony: what lies on the desk */
+/* Where a window opened on a desk stands: the first free place from the left, edge to edge with what already stands there, not on the others and, while there is room, not on what lies on the
+   desk. Nothing that stands is moved for it. When there is less room it comes smaller, each side on its own, down to a size that can still be read; only then over the rest, and never exactly
+   on another one. All in px of the field; zajete: windows, ikony: what lies on the desk */
 function wolneMiejsceOkna(chce, pole, zajete = [], ikony = []) {
-  const M = 14, K = 24, nach = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)), suma = (a, l) => l.reduce((n, b) => n + nach(a, b), 0);
-  const rozm = s => ({ w: Math.round(clamp(chce.w * s, Math.min(300, pole.w - 2 * M), pole.w - 2 * M)), h: Math.round(clamp(chce.h * s, Math.min(220, pole.h - 2 * M), pole.h - 2 * M)) });
-  const szukaj = (s, przeszkody) => { const { w, h } = rozm(s); for (let x = M; x + w <= pole.w - M + 0.5; x += K) for (let y = M; y + h <= pole.h - M + 0.5; y += K) if (!suma({ x: x - 6, y: y - 6, w: w + 12, h: h + 12 }, przeszkody)) return { x, y, w, h }; return null; };
-  for (const s of [1, 0.85, 0.7]) { const r = szukaj(s, [...zajete, ...ikony]); if (r) return r; }
-  for (const s of [1, 0.85, 0.7, 0.55]) { const r = szukaj(s, zajete); if (r) return r; }
-  const { w, h } = rozm(0.85); let naj = null;
-  for (let x = M; x + w <= pole.w - M + 0.5; x += K) for (let y = M; y + h <= pole.h - M + 0.5; y += K) { const na = zajete.some(b => Math.abs(b.x - x) < 28 && Math.abs(b.y - y) < 28) ? pole.w * pole.h : 0, c = suma({ x, y, w, h }, zajete) + na + (x + y) * 40; if (!naj || c < naj.c) naj = { c, x, y }; }
+  const M = 14, D = 12, S = [1, 0.85, 0.7, 0.55, 0.42, 0.33], nach = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)), suma = (a, l) => l.reduce((n, b) => n + nach(a, b), 0), byly = new Set();
+  const wys = (w, h) => Math.round(clamp(Math.min(h, chce.prop ? w * chce.prop : h), Math.min(220, pole.h - 2 * M), pole.h - 2 * M)), rozm = (a, b) => { const w = Math.round(clamp(chce.w * a, Math.min(300, pole.w - 2 * M), pole.w - 2 * M)); return { w, h: wys(w, chce.h * b) }; }; // prop: a picture is not taller than its width asks for
+  const pary = S.flatMap(a => S.map(b => ({ ...rozm(a, b), s: a * b, r: Math.abs(a - b) }))).sort((p, q) => q.s - p.s || p.r - q.r).filter(r => !byly.has(r.w + 'x' + r.h) && byly.add(r.w + 'x' + r.h));
+  const siatka = (os, dl, l) => [...new Set([...Array.from({ length: Math.max(1, Math.floor((pole[dl] - 2 * M) / 24)) }, (_, i) => M + i * 24), ...l.map(o => Math.round(o[os] + o[dl] + D))])].filter(v => v >= M).sort((a, b) => a - b), XS = siatka('x', 'w', zajete), YS = siatka('y', 'h', zajete);
+  const wolny = (k, l) => !l.some(b => nach({ x: k.x - D / 2, y: k.y - D / 2, w: k.w + D, h: k.h + D }, b) > 0);
+  const szukaj = (r, l) => { for (const x of XS) { if (x + r.w > pole.w - M + 0.5) break; for (const y of YS) { if (y + r.h > pole.h - M + 0.5) break; const k = { x, y, w: r.w, h: r.h }; if (wolny(k, l)) return rosnij(k, l); } } return null; };
+  const rosnij = (k, l) => { // what is left beside it stays for the next window; when that is too little for any, this one takes it
+    const wolne = (o0, d0, o1, d1) => Math.min(pole[d0] - M, ...l.filter(b => b[o1] < k[o1] + k[d1] + D && b[o1] + b[d1] > k[o1] - D && b[o0] >= k[o0] + k[d0]).map(b => b[o0] - D)) - k[o0];
+    for (const [o0, d0, o1, d1, min] of [['x', 'w', 'y', 'h', 300], ['y', 'h', 'x', 'w', 220]]) { const v = wolne(o0, d0, o1, d1); if (v > k[d0] && v - k[d0] < min + D) k[d0] = Math.round(Math.max(k[d0], Math.min(v, chce[d0] * 1.25))); } return k;
+  };
+  for (const r of pary) { if (r.s < 0.49) break; const m = szukaj(r, [...zajete, ...ikony]); if (m) return m; }
+  for (const r of pary) { const m = szukaj(r, zajete); if (m) return m; }
+  const { w, h } = rozm(0.85, 0.85); let naj = null;
+  for (const x of XS) for (const y of YS) { if (x + w > pole.w - M + 0.5 || y + h > pole.h - M + 0.5) continue; const na = zajete.some(b => Math.abs(b.x - x) < 28 && Math.abs(b.y - y) < 28) ? pole.w * pole.h : 0, c = suma({ x, y, w, h }, zajete) + na + (x + y) * 40; if (!naj || c < naj.c) naj = { c, x, y }; }
   return naj ? { x: naj.x, y: naj.y, w, h } : { x: M, y: M, w, h };
 }
 /* ---- structural changes; each returns true when the layout changed ---- */
