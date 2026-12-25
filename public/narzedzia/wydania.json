@@ -8,8 +8,9 @@
     "Gdy właściciel cofnie wersję (albo cały dom maszyną czasu), linia staje: nic więcej nie wchodzi samo, dopóki w jej wpisie nie dopiszesz cofniete z kodem tej wersji (co najmniej 12 znaków; dom podaje go w opisie). Tak mówisz, że wiesz o jego cofnięciu; ta wersja już nigdy sama nie wróci. Wersję cofniętą przez agenta dom pomija, a następna wchodzi. Wycofany commit przywraca poprzednią wersję, a dom mówi o tym jako o powrocie. Narzędzie odłożone dostaje nową wersję, ale zostaje odłożone.",
     "kto to Twój podpis przy zdaniu co: zmieniasz co, wpisz siebie. Nazwa nadana narzędziu ręką zostaje: spis kładzie nazwa_w_domu tylko wtedy, gdy ją zmienisz.",
     "Czy weszła i dlaczego nie: /api/srodowisko/opis?czesci=wydania pod adresem domu albo /co-tu-jest, punkt 2.",
-    "okno (niekonieczne): jakim oknem jest to narzędzie. W domu właściciela mówi to sama rzecz (cecha okno); stąd bierze je dom u siebie, żeby stało w nim tak samo.",
-    "Nowe narzędzie w spisie: rzecz to jego identyfikator w domu (26 znaków), plik to ścieżka od public/narzedzia/, od to jego dzisiejsza cecha kod.",
+    "okno (niekonieczne): jakim oknem jest to narzędzie. W domu właściciela mówi to sama rzecz (cecha okno); stąd bierze je nowe narzędzie, gdy powstaje, i dom u siebie, żeby stało w nim tak samo.",
+    "Nowe narzędzie, którego w domu jeszcze nie ma: połóż plik i dopisz wpis z nowe (krótki stały klucz, np. \"outliner\"; potem go nie zmieniaj), nazwa, opis, plik, kto i co, bez rzecz i od, a po scaleniu dom raz założy je sam obok pozostałych i dalej będzie wydawał jego wersje.",
+    "Narzędzie, które ktoś już położył w domu ręką: rzecz to jego identyfikator w domu (26 znaków), plik to ścieżka od public/narzedzia/, od to jego dzisiejsza cecha kod.",
     "format i czyta (niekonieczne): jaki kształt mają prace tego narzędzia i jakie umie otworzyć, np. \"mapa-klockow/2\". Idą na kartę narzędzia razem z nową wersją; po nich dom wie, co pokazać w „Otwórz to samo w…”."
   ],
   "narzedzia": [

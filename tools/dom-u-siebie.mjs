@@ -9,8 +9,9 @@
 //
 // Co to jest. Ten sam Worker (worker/index.mjs), ten sam obiekt domu (worker/miejsce-do.mjs) i te same strony z public/, tylko
 // baza jest z node:sqlite, z granicami bazy Cloudflare. Narzędzia ze spisu public/narzedzia/wydania.json wchodzą tą samą drogą
-// co po wydaniu: zapisz plik, a po chwili stoi w domu jego nowa wersja, z historią i cofaniem. Zmiana w twarz/ buduje twarz od
-// nowa (odśwież stronę), zmiana w worker/ wymaga uruchomienia od nowa. Dane leżą w .dom/ i przeżywają Ctrl+C.
+// co po wydaniu: zapisz plik, a po chwili stoi w domu jego nowa wersja, z historią i cofaniem; narzędzie z wpisu nowe dom zakłada sam.
+// Zmiana w twarz/ buduje twarz od nowa (odśwież stronę), zmiana w worker/ wymaga uruchomienia od nowa. Dane leżą w .dom/ i przeżywają
+// Ctrl+C.
 //
 // Czego nie oddaje: kosztu w wierszach (x-koszt stoi na zerze), uśpienia obiektu, maszyny czasu i limitów konta. Do sieci
 // wychodzi tylko po to, co publiczne: raz na dobę po spis projektów, z którego dom bierze fakty, gdy GitHub mu odmawia, i co kilka
@@ -94,7 +95,7 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
   if (katalog) mkdirSync(katalog, { recursive: true });
   const trwale = (nazwa, brak) => (katalog ? czytajJson(join(katalog, nazwa), brak) : brak), zapisz = (nazwa, o) => { if (katalog) writeFileSync(join(katalog, nazwa), JSON.stringify(o, null, 1)); };
   const otworzSiec = zamknijSiec(katalog, siec, mow);
-  const worker = (await modul('worker/index.mjs')).default, { Miejsce } = await modul('worker/miejsce-do.mjs'), { sqlZNode } = await modul('worker/sql-node.mjs'), { noweZaproszenie } = await modul('tools/zaproszenie.mjs');
+  const worker = (await modul('worker/index.mjs')).default, { Miejsce } = await modul('worker/miejsce-do.mjs'), { sqlZNode } = await modul('worker/sql-node.mjs'), { kartaNarzedzia } = await modul('worker/wydania.mjs'), { noweZaproszenie } = await modul('tools/zaproszenie.mjs');
 
   // klucze tylko tego domu, losowane przy pierwszym uruchomieniu; klucza właściciela nie zna nikt, wchodzi się przez /__dom/wejdz
   const klucze = trwale('klucze.json', null) || { agent: randomBytes(24).toString('base64url') };
@@ -124,8 +125,8 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
     const u = new URL(zadanie.url), sciezka = decodeURIComponent(u.pathname.endsWith('/') ? u.pathname + 'index.html' : u.pathname);
     let dane = await plikPublic(sciezka);
     if (!dane || sciezka === '/_redirects') return new Response('Nie znaleziono', { status: 404 }); // samego spisu przekierowań żywy dom też nie podaje
-    // dom czyta ten sam spis co żywy, tylko z identyfikatorami, które narzędzia dostały tutaj
-    if (sciezka === SPIS) { const s = JSON.parse(dane); s.narzedzia = s.narzedzia.filter((w) => tutaj[w.rzecz]).map((w) => ({ ...w, ...tutaj[w.rzecz] })); dane = JSON.stringify(s); }
+    // dom czyta ten sam spis co żywy, tylko z identyfikatorami, które narzędzia dostały tutaj; wpis nowe (bez rzecz) idzie bez zmian
+    if (sciezka === SPIS) { const s = JSON.parse(dane); s.narzedzia = s.narzedzia.filter((w) => !w.rzecz || tutaj[w.rzecz]).map((w) => ({ ...w, ...tutaj[w.rzecz] })); dane = JSON.stringify(s); }
     return new Response(zadanie.method === 'HEAD' ? null : dane, { headers: { 'content-type': TYPY[extname(sciezka)] || 'application/octet-stream', 'cache-control': 'no-cache', ...(DLA_KAZDEGO.includes(sciezka) ? { 'access-control-allow-origin': '*' } : {}) } }); // jak public/_headers
   } };
 
@@ -181,12 +182,15 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
   async function odswiezNarzedzia() {
     const spis = JSON.parse(await plikPublic(SPIS)).narzedzia;
     for (const w of spis) {
-      if (tutaj[w.rzecz]) continue;
+      if (!w.rzecz || tutaj[w.rzecz]) continue;
+      // narzędzie, które ten dom założył kiedyś sam z wpisu nowe, ma ten sam identyfikator co w żywym: drugiego nie kładziemy
+      const jest = (await (await zapytaj('/api/srodowisko/rzecz?id=' + w.rzecz)).json()).rzecz;
+      if (jest) { tutaj[w.rzecz] = { rzecz: jest.id, od: jest.cechy.kod }; zapisz('narzedzia.json', tutaj); continue; }
       const plik = await plikPublic('/narzedzia/' + w.plik);
       if (!plik) { mow(`${w.nazwa}: nie ma pliku public/narzedzia/${w.plik}`); continue; }
       const op = 'u-siebie-' + randomBytes(8).toString('hex');
       const kod = (await ruchAgenta('/api/srodowisko/kod?op=' + op, plik, 'text/html')).zapis;
-      const r = await ruchAgenta('/api/srodowisko/ruch', JSON.stringify({ op: op + '-rzecz', co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: w.nazwa_w_domu || w.nazwa, opis: w.opis_w_domu || w.opis || '', umowa: w.okno ? 'okno/3' : 'okno/2', kod, ...(w.format ? { format: w.format } : {}), ...(w.czyta ? { czyta: w.czyta } : {}), ...(w.okno ? { okno: w.okno } : {}) } }), 'application/json');
+      const r = await ruchAgenta('/api/srodowisko/ruch', JSON.stringify({ op: op + '-rzecz', co: 'poloz', rodzaj: 'gosc/1', cechy: { ...kartaNarzedzia(w), kod } }), 'application/json');
       tutaj[w.rzecz] = { rzecz: r.rzecz, od: kod };
       zapisz('narzedzia.json', tutaj);
     }
