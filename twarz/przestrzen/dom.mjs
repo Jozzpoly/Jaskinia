@@ -132,6 +132,10 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const obrazZapisu = () => zapis.obraz();
   let regula = obrazZapisu().regula || { v: 1, miara: st0.miara || 'a28', grupuj: 'rodzina', z: 'miejsca' };
   if (!regula.miara) regula = { ...regula, miara: st0.miara || 'a28' };
+  // Tryb (mozaika czy pulpit) pamięta okno, a układ dom. Zapisują się osobno i gdy zamyka przeglądarkę, dochodzi czasem tylko jedno z nich: runda rąk Fable 24 XII pokazała nazwę „Mój Start”
+  // z trybem „Pulpitu”, a przy następnym przejściu karta „Mojego Startu” zapisała się już zepsuta. Dlatego tryb z okna liczy się tylko przy tym układzie, przy którym powstał.
+  const znakOka = () => (regula && regula.uklad && regula.uklad.id) || null, zapiszT = (v = t) => P.zapiszOko({ t: v, uk: znakOka() });
+  if (st0.uk !== undefined && st0.uk !== znakOka()) t = regula.uklad && ok(regula.uklad.t) ? tnij(regula.uklad.t, 0, 1) : 1;
   wczytajDane();
   // czy sąsiad ustępuje: wybór należy do układu (na pulpicie karty leżą jedna na drugiej, w mozaice się odsuwają); układ, który o tym milczy, bierze dawny wybór z okna
   let stykOkna = st0.styk !== false; const stykT = () => (regula.styk === undefined ? stykOkna : regula.styk !== false);
@@ -456,7 +460,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     przywroc({ miejsca: m.miejsca || {}, grupy: m.grupy || [], regula: znak ? { ...R, uklad: { id: znak.id, nazwa: znak.nazwa, t: doT } } : R }); // `t`: gdy dom odda ten układ po przeładowaniu albo z innego urządzenia, wiadomo też, czy był pulpitem
     if (patrzTak) reka.kam = kam; else kameraUkladu(); naStan(doT); zapiszKamere();
     krok = Math.max(krok, ...hist.keys()) + 1; hist.set(krok, { ...migawka(), t: doT });
-    P.krok(etykieta, krok); P.zapiszOko({ t: doT }); rysujPasek();
+    P.krok(etykieta, krok); zapiszT(doT); if (znak && zapis.wyslij) setTimeout(() => { zapis.wyslij(); }, 400); rysujPasek(); // przejście do innego układu to jeden świadomy ruch: idzie do domu od razu, nie po ciszy
     return true;
   }
   // zmiana samego znaku (nowa nazwa, układ odłożony): nic się nie rusza i nie jest krokiem cofania
@@ -520,7 +524,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       const u = tnij((czas - tAnim.od) / tAnim.ile, 0, 1);
       t = tAnim.z + (tAnim.do - tAnim.z) * u;
       const zapas = tAnim.opozn ? Math.max(0, ...tAnim.opozn.values()) : 0;
-      if (u >= 1 && czas - tAnim.od >= tAnim.ile + zapas) { t = tAnim.do; tAnim = null; if (!podglad) P.zapiszOko({ t }); rysujPasek(); } else dalej = true;
+      if (u >= 1 && czas - tAnim.od >= tAnim.ile + zapas) { t = tAnim.do; tAnim = null; if (!podglad) zapiszT(); rysujPasek(); } else dalej = true;
       suwak.value = String(Math.round(t * 1000));
     }
     if (!reka) return; tlo.naStan(t);
@@ -719,7 +723,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     przedZmianaT(n);
     t = n;
     od.przejscie({ t: 'suwak', x: null, y: null, czas: teraz() });
-    P.zapiszOko({ t });
+    zapiszT();
     popros(); rysujPasek();
   }
   function przedZmianaT(n) {
@@ -781,7 +785,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       return;
     }
     if (e.button !== 0) return;
-    if (tAnim) { tAnim = null; P.zapiszOko({ t }); } // ręka zatrzymuje przejście tam, gdzie jest
+    if (tAnim) { tAnim = null; zapiszT(); } // ręka zatrzymuje przejście tam, gdzie jest
     const q = lupaNaOkno(p);
     if (t >= progReki() && ck) {
       const L = M.linieW(ck, q, regula), dotyk = e.pointerType === 'touch';
@@ -2205,7 +2209,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function odloz() {
     if (pisana) pisana.zostaw(); if (pasU && pasU.otwarty()) pasU.zamknij(); podejrzyj(null, 0); teczka.zamknij(false); ustawPomoc(false);
     if (mGest) { if (mGest.rodzaj === 'linia') { regula = mGest.r0; przeliczCiekly(); } anulujGest(); } if (reka && (reka.gest || reka.szczyp)) reka.anulowanie();
-    if (tAnim) { t = tAnim.do; tAnim = null; P.zapiszOko({ t }); } kamAnim = null; if (okno.w > 0) zapiszKamere();
+    if (tAnim) { t = tAnim.do; tAnim = null; zapiszT(); } kamAnim = null; if (okno.w > 0) zapiszKamere();
   }
   function innyDokument() {
     const o = zapis.obraz(), w = P.widok() || {}, K = w.kam && ok(w.kam.k) ? w.kam : null; regula = o.regula || { v: 1, miara: 'a28', grupuj: 'rodzina', z: 'miejsca' };

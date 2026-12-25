@@ -1,0 +1,30 @@
+// Układ Startu i jego tryb (mozaika czy pulpit) zapisują się osobno, a przy zamknięciu przeglądarki dochodzi czasem tylko jedno z nich. Runda rąk Fable z nocy 24 XII: świeża
+// przeglądarka pokazała „Mój Start” z trybem „Pulpitu”, a przy następnym przejściu karta „Mojego Startu” zapisała się już zepsuta. Tu połowa zapisu ginie zawsze, więc próba nie zależy
+// od szczęścia. node start-uklad-i-tryb.cjs <adres domu> <folder na zrzuty>; świeży dom; NODE_PATH do Playwrighta.
+const { chromium } = require('playwright'), fs = require('fs'); const [BAZA, OUT] = process.argv.slice(2); fs.mkdirSync(OUT, { recursive: true });
+let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + JSON.stringify(d).slice(0, 400) : '')); };
+(async () => {
+  const b = await chromium.launch(), bledy = [];
+  const wejdz = async (kto) => { const c = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' }); await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch { /* bez pamięci */ } }); await c.route((u) => !u.href.startsWith(BAZA) && !/^(data|blob):/.test(u.href), (r) => r.abort()); const p = await c.newPage(); p.on('pageerror', (e) => bledy.push(kto + ': ' + e.message.slice(0, 200)));
+    await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' }); await p.goto(BAZA + '/jaskinia/#start', { waitUntil: 'load' }); await p.waitForTimeout(6000); return p; };
+  const st = (p) => p.evaluate(() => { const A = [...window.__PRZESTRZEN.values()].pop(), n = A.nazwy(), J = window.__JASK, w = Object.values(J.L.wins).find((x) => x.type === 'przestrzen'); return { t: A.t, u: A.regula.uklad ? A.regula.uklad.nazwa : null, oko: w && [w.st.t, w.st.uk], k: Object.fromEntries(Object.entries(A.cele ? A.cele() : A.pokazane()).map(([i, r]) => [n[i], [r.x, r.y, r.w, r.h].map(Math.round)])) }; });
+  const inne = (a, c) => Object.keys(a.k).filter((n) => !c.k[n] || a.k[n].some((v, i) => Math.abs(v - c.k[n][i]) > 2));
+  const wez = async (p, nazwa) => { await p.mouse.move(700, 500); if (!await p.evaluate(() => { const e = document.querySelector('.prz-uk'); return !!e && !e.hidden; })) { await p.keyboard.press('u'); await p.waitForTimeout(900); }
+    const q = await p.evaluate((n) => { const l = [...document.querySelectorAll('.prz-uk-c')], e = l.find((x) => x.dataset.uklad === 'wzor:' + n) || l.find((x) => !String(x.dataset.uklad || '').startsWith('wzor:') && x.querySelector('.prz-uk-n').textContent === n); if (!e) return null; e.scrollIntoView({ inline: 'nearest', block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 3]; }, nazwa);
+    if (!q) return false; await p.mouse.click(q[0], q[1]); await p.waitForTimeout(1500); await p.keyboard.press('Escape'); await p.waitForTimeout(700); return true; };
+  const dom = (p) => p.evaluate(async () => { const J = async (u) => (await fetch(u, { cache: 'no-store' })).json(), w = (await J('/api/srodowisko/spis?rodzaj=widok/1&ile=100')).rzeczy, s = (await J('/api/srodowisko/spis?rodzaj=stan-jaskini/1')).rzeczy[0], sp = s && s.cechy.stan.spaces.find((x) => Object.values(x.L.wins).some((q) => q.type === 'przestrzen'));
+    return { doc: w.map((x) => [x.id, x.cechy.nazwa, x.cechy.regula && x.cechy.regula.uklad]).filter((x) => x[2]), oko: sp && Object.values(sp.L.wins).filter((q) => q.type === 'przestrzen').map((q) => [q.st.t, q.st.uk])[0] }; });
+
+  const A = await wejdz('A'); const s0 = await st(A); ok('T0. Start stoi w mozaice', s0.t === 1 && Object.keys(s0.k).length >= 20, [s0.t, s0.u]);
+  await wez(A, 'pulpit'); const s1 = await st(A); ok('T1. „Pulpit” to drugi układ, w swoim trybie, a tryb pamięta, czyj jest', s1.t === 0 && s1.u === 'Pulpit' && s1.oko && s1.oko[0] === 0 && typeof s1.oko[1] === 'string', [s1.u, s1.oko]);
+  await wez(A, 'Mój Start'); const s2 = await st(A); ok('T2. i z powrotem do „Mój Start”: mozaika co do piksela', s2.t === 1 && s2.u === 'Mój Start' && !inne(s0, s2).length, [s2.u, s2.oko, inne(s0, s2)]);
+  let d = null; for (let i = 0; i < 40; i++) { await A.waitForTimeout(2000); if (i % 5 === 4) await A.evaluate(() => window.dispatchEvent(new Event('pagehide'))); d = await dom(A); if (d.oko && d.oko[0] === 1 && d.doc.length === 1 && d.doc[0][2].nazwa === 'Mój Start') break; }
+  ok('T3. dom ma jedno i drugie', d.oko && d.oko[0] === 1 && d.doc.length === 1 && d.doc[0][2].nazwa === 'Mój Start', d);
+  // od tej chwili dokument Startu nie dochodzi, a reszta stanu tak: dokładnie ta połowa, która została po zamknięciu
+  const doc = d.doc[0][0]; let zgubione = 0; await A.context().route('**/api/srodowisko/ruch', (r) => { let x = null; try { x = r.request().postDataJSON(); } catch { x = null; } if (x && x.rzecz === doc) { zgubione++; return r.abort(); } return r.continue(); });
+  await wez(A, 'Pulpit'); const s3 = await st(A); for (let i = 0; i < 25; i++) { await A.waitForTimeout(2000); if (i % 4 === 3) await A.evaluate(() => window.dispatchEvent(new Event('pagehide'))); d = await dom(A); if (d.oko && d.oko[0] === 0) break; }
+  ok('T4. w domu stoi tryb „Pulpitu” i dokument „Mojego Startu”: połowa', s3.u === 'Pulpit' && zgubione > 0 && d.oko && d.oko[0] === 0 && d.doc[0][2].nazwa === 'Mój Start', [zgubione, d]); await A.context().close();
+  const B = await wejdz('B'); const s4 = await st(B); await B.screenshot({ path: OUT + '/1-swieza.png' }); ok('T5. świeża przeglądarka: „Mój Start” w swojej mozaice, nie w trybie „Pulpitu”', s4.u === 'Mój Start' && s4.t === 1 && !inne(s0, s4).length, [s4.u, s4.t, inne(s0, s4).slice(0, 6)]);
+  await wez(B, 'Pulpit'); const s5 = await st(B); await wez(B, 'Mój Start'); const s6 = await st(B); ok('T6. przejście tam i z powrotem niczego nie psuje', s5.u === 'Pulpit' && s5.t === 0 && s6.t === 1 && !inne(s0, s6).length, [s5.u, s5.t, s6.u, s6.t, inne(s0, s6).slice(0, 6)]);
+  ok('bez błędów strony', !bledy.length, bledy.slice(0, 3)); console.log(tak + '/' + razem); await b.close(); process.exit(tak === razem ? 0 : 1);
+})().catch((e) => { console.error('PRZERWANA', String(e.stack).slice(0, 700)); process.exit(1); });
