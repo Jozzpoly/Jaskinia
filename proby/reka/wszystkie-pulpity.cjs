@@ -67,7 +67,7 @@ const DZIEWIEC = () => {
     // przełącznik okien
     await p.locator(`.jk-tab`).filter({ hasText: 'Statystyki' }).first().click(); await p.waitForTimeout(700);
     const ids = await p.locator('section.win:visible').evaluateAll(l => l.map(e => e.dataset.id));
-    for (const i of [2, 0]) await p.locator(`section.win[data-id="${ids[i]}"] .whead`).click({ position: { x: 300 > 0 ? 8 : 0, y: 8 } });
+    for (const i of [2, 0]) { await p.locator(`section.win[data-id="${ids[i]}"] .whead`).click({ position: { x: 8, y: 8 } }); await p.waitForTimeout(250); await p.keyboard.press('Escape'); await p.waitForTimeout(250); } // klik w nazwę otwiera listę okien, a ona zasłania pasek drugiego
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     const fok = () => p.locator('section.win.focused').evaluateAll(l => l.filter(e => e.offsetWidth).map(e => e.dataset.id)[0]);
     await p.keyboard.down('Alt'); await p.keyboard.press('Backquote'); await p.waitForTimeout(300); const karty = await p.locator('.alt-k').evaluateAll(l => l.map(e => e.dataset.id)), zazn = await p.locator('.alt-k.on').getAttribute('data-id'); await p.screenshot({ path: OUT + '/5-alt.png' }); await p.keyboard.up('Alt'); await p.waitForTimeout(400);
