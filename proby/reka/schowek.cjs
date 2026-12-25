@@ -1,6 +1,6 @@
 // Ctrl+C i Ctrl+V dla każdej rzeczy, którą bierze ręka: projekt z mapy, gra z listy, karta ze Ściany, słowo z Rozmowy; na pulpicie zostaje skrót, w tekście link (twarz/jaskinia/58c-niesienie.js; 25 XII 2026, Opus czatu).
 // node proby/reka/schowek.cjs <adres domu> [folder na obrazy]
-const { chromium } = require('playwright'), fs = require('fs'), BAZA = process.argv[2], OUT = process.argv[3] || '/tmp/zrzuty-schowek'; fs.mkdirSync(OUT, { recursive: true });
+const { chromium } = require('playwright'), fs = require('fs'), [BAZA, OUT] = [process.argv[2], process.argv[3] || '/tmp/zrzuty-schowek']; fs.mkdirSync(OUT, { recursive: true });
 let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 420) : '')); }, s = (n) => new Promise((f) => setTimeout(f, n * 1000));
 (async () => {
   const b = await chromium.launch(), bledy = [], c = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark', permissions: ['clipboard-read', 'clipboard-write'] }); await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch { /* */ } }); await c.route((u) => !u.href.startsWith(BAZA), (r) => r.abort());

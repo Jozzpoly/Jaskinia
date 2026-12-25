@@ -1,6 +1,6 @@
 // To, co ustawia, idzie za nim: motyw, kolory, ruch, język i strojenie na każde urządzenie; rozmiar i kółko osobno dla komputera i telefonu (twarz/jaskinia/46b-ustawienia.js; 25 XII 2026, Opus czatu).
 // node proby/reka/ustawienia.cjs <adres domu> [folder na obrazy]
-const { chromium } = require('playwright'), fs = require('fs'), BAZA = process.argv[2], OUT = process.argv[3] || '/tmp/zrzuty-ustawienia'; fs.mkdirSync(OUT, { recursive: true });
+const { chromium } = require('playwright'), fs = require('fs'), [BAZA, OUT] = [process.argv[2], process.argv[3] || '/tmp/zrzuty-ustawienia']; fs.mkdirSync(OUT, { recursive: true });
 let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 420) : '')); }, s = (n) => new Promise((f) => setTimeout(f, n * 1000));
 (async () => {
   const b = await chromium.launch(), bledy = [], zapisy = [];

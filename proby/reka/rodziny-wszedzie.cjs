@@ -1,6 +1,6 @@
 // Rodzina nadana na Starcie stoi tak samo na mapie, w Katastrze, na Ścianie, w „Skocz do…” i na drugim urządzeniu, które Startu nie otwierało (twarz/jaskinia/54e-rodziny.js; 25 XII 2026, Opus czatu).
 // node proby/reka/rodziny-wszedzie.cjs <adres domu> [folder na obrazy]
-const { chromium } = require('playwright'), fs = require('fs'), BAZA = process.argv[2], OUT = process.argv[3] || '/tmp/zrzuty-rodziny'; fs.mkdirSync(OUT, { recursive: true });
+const { chromium } = require('playwright'), fs = require('fs'), [BAZA, OUT] = [process.argv[2], process.argv[3] || '/tmp/zrzuty-rodziny']; fs.mkdirSync(OUT, { recursive: true });
 let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 420) : '')); }, s = (n) => new Promise((f) => setTimeout(f, n * 1000));
 (async () => {
   const b = await chromium.launch(), bledy = [];

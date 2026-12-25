@@ -1,6 +1,6 @@
 // Strona otwarta od wczoraj mówi, że dom ma już nowszą (twarz/jaskinia/57e-nowsza.js; 25 XII 2026, Opus czatu). Nic nie odświeża się samo, a po odświeżeniu stoi wszystko, co miał.
 // node proby/reka/nowsza.cjs <adres domu> [folder na obrazy]
-const { chromium } = require('playwright'), fs = require('fs'), BAZA = process.argv[2], OUT = process.argv[3] || '/tmp/zrzuty-nowsza'; fs.mkdirSync(OUT, { recursive: true });
+const { chromium } = require('playwright'), fs = require('fs'), [BAZA, OUT] = [process.argv[2], process.argv[3] || '/tmp/zrzuty-nowsza']; fs.mkdirSync(OUT, { recursive: true });
 let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 300) : '')); }, s = (n) => new Promise((f) => setTimeout(f, n * 1000));
 (async () => {
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce' }), bledy = []; let znak = '"ten-plik"', pytania = 0, wejscia = 0; // dom na komputerze nie podaje znaku pliku, a ten na Cloudflare podaje: tu mówi go próba
