@@ -253,6 +253,20 @@ addEventListener('contextmenu', e => {
   if (!e.target.closest('section.win') || e.target.closest('.rz-av, .rz-kto, .rz-cz-t, a.jk-a, .pk-r, .mt-tile, [data-dom-plik], [data-reka-repo], .cn-kb, .cn-w, .vr-a')) e.preventDefault(); // the browser's own menu would lie over ours
 }, true);
 
+/* ---------- two clicks open it, in every window ----------
+   On the Wall and on Start two clicks on a project open its card over 90% of the screen, and Esc comes back. On the map, in the Kataster, the Spis, the statistics, the history and the changes the same two clicks
+   did nothing (measured 25 Dec, eight windows). One click still only picks the project. Two clicks on a word of a note pick the word, as anywhere: that is how he copies a sentence */
+const REKA_WLASNY_DWUKLIK = new Set(['sciana', 'przestrzen', 'zagraj']); // the Wall and Start have it themselves; in „Do zagrania” the first click has already opened the game
+document.addEventListener('dblclick', e => {
+  const win = !e.defaultPrevented && !e.button && !phone && e.target.closest?.('section.win'), w = win && L.wins[win.dataset.id];
+  if (!w || REKA_WLASNY_DWUKLIK.has(w.type) || e.target.closest('input, textarea, select, button.jk-tb')) return;
+  let o = null; try { o = rekaOpisPod(e) || rekaOpisPod({ target: document.elementFromPoint(e.clientX, e.clientY) || e.target }); } catch (err) { console.error(err); } // the first click may have drawn the window anew: the row under the hand is another node by now
+  if (!o || !o.projekt || o.wpisWazny || !R[o.projekt]) return;
+  const zazn = getSelection(), slowo = zazn && zazn.anchorNode && e.target.contains(zazn.anchorNode) ? String(zazn).trim().toLowerCase() : ''; if (slowo && !String(o.nazwa).toLowerCase().includes(slowo)) return; // over a drawing the browser picks a word that lies somewhere near: that one is nobody's
+  e.preventDefault(); try { getSelection().removeAllRanges(); } catch { /* nothing selected */ }
+  select(o.projekt, 'menu'); openWinOfType('karta', { free: true, lens: true });
+});
+
 /* ---------- Ctrl+C and Ctrl+V, for anything the hand can take ----------
    On a desk they have worked like in a system since 24 December (przestrzen/dom.mjs, SCHOWEK): what he copies on one goes down on another. A project on the map, a card on the
    Wall, a word in the talks, a game on the list could be carried and had a menu, and Ctrl+C over them did nothing (the review of the week, 25 Dec). Now the thing under the
