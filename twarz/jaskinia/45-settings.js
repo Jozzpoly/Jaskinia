@@ -342,7 +342,7 @@ function importAdd(o) {
     const s0 = { id: uid('u'), name: uniqueName(sp.name || t('Import')), preset: PRESETS[sp.preset] ? sp.preset : null, purpose: sp.purpose || '', L: nl };
     store.spaces.push(s0); dodane.push(s0); if (sp.id) nowe.set(sp.id, s0.id); last = s0;
   }
-  for (const s0 of dodane) glOsobno(s0.L, d, nowe); // the desks lying on a desk come with it, and a picture leads to the tab that came in the same file
+  for (const s0 of dodane) glOsobno(s0.L, d, nowe, null); // the desks lying on a desk come with it, and a picture leads to the tab that came in the same file
   const added = dodane.length;
   if (o.kind === 'all' && Array.isArray(d.saved)) for (const x of d.saved) if (x && x.id && !store.saved.some(y => y.id === x.id)) store.saved.push(x);
   persist();

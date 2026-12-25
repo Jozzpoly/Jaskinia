@@ -235,6 +235,12 @@ function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } cat
    because it was quiet, and a minute later the phone's layout stood on the computer in the middle of the game */
 let domPusty = false;
 const domSpotkany = (b = domBaza()) => !!(b.baza && Array.isArray(b.baza.spaces)); // has this browser ever taken his state from the house
+/* When the state did not fit, it went home without some of the long notes in the saved layouts (lzejszyStan, pulpity-w-domu.mjs). A saved one never changes after it is saved, so what is missing in the one that comes
+   is filled from the same one here, on both sides: otherwise it would look changed here, and one he took away on the phone would come back from the computer */
+function zTekstamiStad() {
+  const tu = new Map(arr(store && store.saved).filter(x => x && x.data && obj(x.data).notes).map(x => [x.id, x.data.notes]));
+  return st => (!tu.size || !st || !Array.isArray(st.saved) ? st : { ...st, saved: st.saved.map(x => (x && x.data && tu.has(x.id) ? { ...x, data: { ...x.data, notes: { ...tu.get(x.id), ...obj(x.data.notes) } } } : x)) });
+}
 function domPrzyjmij(stan, kopie, o = {}) {
   if (!stan || typeof stan !== 'object' || !Array.isArray(stan.spaces)) return;
   const teraz = domBaza(), b = o.przed && domSpotkany(o.przed) ? { ...teraz, baza: o.przed.baza } : teraz, obca = lsGet(KEY); // what was shared when the page asked: the answer has grown from it (stan-w-domu.mjs)
@@ -245,8 +251,8 @@ function domPrzyjmij(stan, kopie, o = {}) {
   // untouched gives way, a note or a tab of its own stays, and a layout changed on both sides comes from the house (15-store.js)
   // What this very browser sent on its way out and never heard back about is no other tab's work: everything here has grown from it (24 Dec: each reload
   // right after a move said „To samo zmieniło się w dwóch kartach naraz” to a man with one tab)
-  const znane = domSpotkany(b), nasz = !!stan.rev && arr(b.wyslane).includes(stan.rev), local = lsGet(KEY), obok = !znane && !nasz && domPusty;
-  takeForeign(JSON.stringify(stan), nasz ? partsOf(o.wspolny || stan) : znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(bezOkienKarty(store)) : null, !znane && !nasz && !obok);
+  const znane = domSpotkany(b), nasz = !!stan.rev && arr(b.wyslane).includes(stan.rev), local = lsGet(KEY), obok = !znane && !nasz && domPusty, pelny = zTekstamiStad();
+  takeForeign(JSON.stringify(pelny(stan)), nasz ? partsOf(pelny(o.wspolny || stan)) : znane ? partsOf(pelny(b.baza)) : obok ? pierwszyPrzodek(bezOkienKarty(store)) : null, !znane && !nasz && !obok);
   lastText = local; dirty = true; persistNow(); // the merged state is this tab's own now: written here, then (rarely) home
   if (Array.isArray(kopie)) {
     const mine = readBackups(), ids = new Set(mine.map(x => x.id));
@@ -285,13 +291,14 @@ function domStanStart() {
     domStan = m.stanWDomu({
       czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
       czytaj: () => pulpity.czytaj().then(r => new Promise(tak => gdyRekaWolna(() => tak(r)))), // the state builds the bar anew: not under a pressing hand (53-dane-zywe.js)
-      zapisz: pulpity.zapisz, waga: pulpity.waga, lokalny,
+      zapisz: pulpity.zapisz, waga: pulpity.waga, lzejszy: pulpity.lzejszy, lokalny,
       przyjmij: domPrzyjmij, przodek: domBaza,
       wysylam: stan => { const b = domBaza(); if (stan && stan.rev) lsSet(KEY_DOM, JSON.stringify({ ...b, wyslane: [stan.rev, ...arr(b.wyslane).filter(x => x !== stan.rev)].slice(0, 6) })); },
       zapisano: domWspolny,
       powiedz: (kod, x) => {
         logEv(t('dom: {0}', kod));
-        if (kod === 'za-duzy') jtoast(t('Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zapisy „całej Jaskini” (Ustawienia → Zapisane układy).', Math.round(x.bajtow / 1024)), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);
+        if (kod === 'za-duzy') jtoast(t('Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zwykle długie notatki i zapisy „całej Jaskini” (Ustawienia → Zapisane układy).', Math.round(x.bajtow / 1024)), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);
+        if (kod === 'bez-tekstow') jtoast(t('Zapisane układy ważą za dużo, żeby przejść całe na inne urządzenie. Długie notatki z nich ({0}) zostają tylko w tej przeglądarce, a reszta idzie jak zawsze.', x.zapisy.slice(0, 3).join(', ') + (x.zapisy.length > 3 ? '…' : '')), { label: t('Pokaż'), act: () => openSettings('uklady') }, 12000);
         if (kod === 'kopie-za-duze') logEv(t('dom: kopie ważą {0} KB, idą bez nich', Math.round(x.bajtow / 1024)));
       },
     });

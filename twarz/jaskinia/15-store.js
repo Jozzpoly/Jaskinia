@@ -473,6 +473,17 @@ function oddajPulpity(A, B) {
    settings and his own theme did (the second line, 25 Dec). What comes from outside wins, for here it was only ever carried */
 const POLA_STANU = new Set(['v', 'cur', 'sel', 'spaces', 'notes', 'views', 'saved', 'trash', 'czytane', 'ust', 'rev', 'par']);
 const polaNieznane = (...strony) => Object.fromEntries(strony.flatMap(s => Object.entries(obj(s))).filter(([k, v]) => !POLA_STANU.has(k) && v !== undefined));
+/* One window stands on one desk. Carried to another one while his other device changed one of the two, it stood on both afterwards, or on neither: a desk changed on two sides is merged by itself and knows nothing
+   of the next one (the second line, 25 Dec). It stands where it was carried to (to two places at once: where this tab has it), with what either side wrote in it. What stood double before is left alone */
+function jednoOkno(spaces, ...strony) {
+  const [b, o, t0] = strony.map(m => { const w = new Map(); for (const [k, v] of Object.entries(m)) { const L1 = JSON.parse(v).L; for (const [id, x] of Object.entries(L1.wins)) w.set(id, w.has(id) ? null : { k, x: JSON.stringify(x), f: arr(L1.floats).find(f => f.id === id) }); } return w; });
+  for (const [id, p] of b) {
+    const po = o.get(id), pt = t0.get(id), cel = p && po && pt && po.k !== pt.k ? (po.k !== p.k ? po : pt) : null, tu = cel && spaces.find(s => s.id === cel.k); if (!tu) continue;
+    for (const s of spaces) if (s !== tu && s.L.wins[id]) closeWin(s.L, id);
+    if (!tu.L.wins[id]) tu.L.floats.push(cel.f || { id, x: 0.22, y: 0.1, w: 0.5, h: 0.66, anchor: null });
+    tu.L.wins[id] = JSON.parse(merge3({ x: p.x }, { x: po.x }, { x: pt.x }, a => a).out.x);
+  }
+}
 /* returns { st, lost }: st is the merged store (this tab's cur and sel); lost lists what lost a real conflict, with the side
    it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy. `zDomu`: the first meeting with the
    house, where his layouts from there win, because what wins here goes to every device he has */
@@ -507,6 +518,7 @@ function mergeStores(b0, ours, theirs, zDomu = false) {
   const parse = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, JSON.parse(v)]));
   const byAt = m => Object.values(m).map(v => JSON.parse(v)).sort((a, b) => (b.at || 0) - (a.at || 0));
   const st = { ...polaNieznane(ours, theirs), v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), ust: ustRazem(ours.ust, theirs.ust), rev: theirs.rev || null, par: theirs.par || null };
+  if (!zDomu) jednoOkno(st.spaces, B0.spaces, O.spaces, T.spaces);
   for (const s0 of przegranePulpity) pulpitDoZapisanych(st.saved, s0);
   const lost = [...sp.lost.map(x => ({ ...x, kind: 'space', name: JSON.parse(x.v).name })), ...nt.lost.map(x => ({ ...x, kind: 'note', name: noteTitle(JSON.parse(x.v).text) }))];
   return { st, lost };
@@ -657,10 +669,10 @@ function saveAllState(name) {
   return it;
 }
 /* a saved layout comes back with its own window ids; notes that were deleted for good come back from the saved text */
-function layoutFromSaved(data) {
+function layoutFromSaved(data, kopia = false) { // kopia: a new desk, whose pages of notes will be its own (notatkiOsobne, 59g-glebia.js)
   const L0 = clone(data.L);
   if (!validLayout(L0, TYPES)) return null;
-  for (const [id, text] of Object.entries(obj(data.notes))) if (!store.notes[id]) store.notes[id] = { text, upd: Date.now() };
+  if (!kopia) for (const [id, text] of Object.entries(obj(data.notes))) if (!store.notes[id]) store.notes[id] = { text, upd: Date.now() };
   return remapLayout(L0, new Set(), obj(data.views));
 }
 

@@ -92,6 +92,16 @@ export function scalPodloge(b, o, t) {
 const NA_WAGE = { v: 1, w: 'x'.repeat(26), h: 'x'.repeat(20), a: 1000000 };
 const enc = new TextEncoder();
 export const waga = (x) => enc.encode(JSON.stringify(zamien(x, (p) => (zTrescia(p) ? NA_WAGE : p)))).length;
+/* Zapisany układ niesie teksty notatek, żeby wrócić cały także wtedy, gdy notatki już nie ma. Osiem zapisów z długą notatką ważyło przez to 116 KB i do domu nie szło NIC: ani przesunięte okno, ani ustawienie (druga linia, 25 XII).
+   Teraz do domu idzie wtedy stan bez części tych tekstów: najpierw bez tych, które i tak stoją w nim obok jako żywe notatki, potem od najdłuższych. W tej przeglądarce zostają całe, a trójstronne scalanie bierze je stąd,
+   bo przodkiem jest to, co naprawdę poszło. Oddaje { stan, bez: nazwy zapisów, które straciły tekst } albo null, gdy i to za mało */
+export function lzejszyStan(stan, granica) {
+  const s = JSON.parse(JSON.stringify(stan)), z = (Array.isArray(s.saved) ? s.saved : []).filter((x) => x && x.data && x.data.notes && typeof x.data.notes === 'object'), zywe = s.notes || {}, tekst = (n) => (typeof n === 'string' ? n : (n && n.text) || ''), bez = new Set();
+  for (const x of z) for (const [id, n] of Object.entries(x.data.notes)) if (zywe[id] && zywe[id].text === tekst(n)) delete x.data.notes[id];
+  let ile = waga(s); const l = z.flatMap((x) => Object.entries(x.data.notes).map(([id, n]) => ({ x, id, b: enc.encode(JSON.stringify(n)).length }))).sort((p, q) => q.b - p.b);
+  for (const q of l) { if (ile <= granica) break; delete q.x.data.notes[q.id]; ile -= q.b; bez.add(String(q.x.name || '')); } // szacunek z góry: każdy tekst waży co najmniej tyle
+  return waga(s) <= granica ? { stan: s, bez: [...bez] } : null;
+}
 
 // czytaj() i zapisz(cialo, o): to samo, co dostaje stanWDomu. pobierz(adres) -> { status, odp }, rzuca przy błędzie sieci.
 // lokalny() -> { stan, kopie } (pełne), baza() -> ostatni stan wspólny z domem, pamiec: { czytaj() -> obiekt, pisz(obiekt) }.
@@ -299,5 +309,5 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     return { ...odp, niepelne: true, stanDomu: zamien(stan, (p) => (czekaja.has(p) ? wspolne.get(czekaja.get(p)) || wsk.get(p) : p)) };
   }
 
-  return { czytaj: czytajCale, zapisz: zapiszCale, waga };
+  return { czytaj: czytajCale, zapisz: zapiszCale, waga, lzejszy: lzejszyStan };
 }

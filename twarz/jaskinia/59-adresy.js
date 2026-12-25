@@ -72,7 +72,7 @@ function route(hash, inner) {
   if (k === 'proba' && v) { if (!cnProba(v)) { nieMa(t('Tej próby już nie ma.'), inner); return false; } logEv(t('adres: {0}', '#' + h0)); return true; }
   if (k === 'ustawienia') { openSettings(v.toLowerCase() || 'wyglad'); logEv(t('adres: {0}', '#' + h0)); return true; }
   const type = ROUTE_WIN[k];
-  if (type && TYPES[type]) { openWinOfType(type, { free: true, w: 0.62, h: 0.82 }); logEv(t('adres: {0}', '#' + h0)); return true; }
+  if (type && TYPES[type]) { openWinOfType(type, { free: true, w: 0.62, h: 0.82, czyta: !inner }); logEv(t('adres: {0}', '#' + h0)); return true; }
   return false;
 }
 /* the link an agent sends him with a new build: one click, and both versions stand under his hand (22 Dec). What already stands

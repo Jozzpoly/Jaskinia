@@ -52,7 +52,7 @@ export function losowyOp() {
 
 export function stanWDomu(o) {
   const { czytaj, zapisz, lokalny, przyjmij, przodek = () => null, teraz = () => Date.now(), zaplanuj = (f, ms) => setTimeout(f, ms), odwolaj = (u) => clearTimeout(u),
-    powiedz = () => {}, nowyOp = losowyOp, waga = bajtow, czyje, nazwa = 'Jaskinia', urzadzenie = '', opoznienie = OPOZNIENIE_MS, granica = GRANICA_B } = o;
+    powiedz = () => {}, nowyOp = losowyOp, waga = bajtow, lzejszy = null, czyje, nazwa = 'Jaskinia', urzadzenie = '', opoznienie = OPOZNIENIE_MS, granica = GRANICA_B } = o;
   if (typeof czyje !== 'string' || !czyje) throw new Error('stanWDomu: czyje (imię właściciela) jest wymagane');
   const s = {
     gotowy: false, id: null, wersja: null, ostatnia: null, brudne: false, timer: null, wLocie: null, ponow: false,
@@ -114,12 +114,16 @@ export function stanWDomu(o) {
   async function proba(opcje, kolizji) {
     if (teraz() < s.przerwaDo) return 'przerwa';
     const l = lokalny();
+    // z pulpitami liczy się to, co naprawdę idzie; co się nie mieści, idzie bez tekstów notatek w zapisanych układach (pulpity-w-domu.mjs)
+    const caly = l.stan, lekki = lzejszy && caly && waga(caly) > granica ? lzejszy(caly, granica) : null;
+    if (lekki) l.stan = lekki.stan;
     const t = tresc(l.stan, l.kopie);
     if (t === s.ostatnia) { s.brudne = false; return 'bez-zmian'; }
-    if (waga(l.stan) > granica) { // z pulpitami liczy się to, co naprawdę idzie (pulpity-w-domu.mjs)
+    if (waga(l.stan) > granica) {
       if (s.zaDuzo !== t) { s.zaDuzo = t; powiedz('za-duzy', { bajtow: waga(l.stan), granica }); }
       return 'za-duzy';
     }
+    if (lekki && lekki.bez.length && s.bezTekstow !== lekki.bez.join('\n')) { s.bezTekstow = lekki.bez.join('\n'); powiedz('bez-tekstow', { zapisy: lekki.bez }); }
     const cechy = { nazwa, czyje, format: FORMAT, stan: l.stan, urzadzenie, zapisano: new Date(teraz()).toISOString() };
     if (l.kopie !== undefined && l.kopie !== null) {
       if (waga(l.kopie) > granica) { if (s.zaDuzo !== 'k' + t) { s.zaDuzo = 'k' + t; powiedz('kopie-za-duze', { bajtow: waga(l.kopie), granica }); } }

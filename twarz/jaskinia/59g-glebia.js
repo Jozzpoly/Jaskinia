@@ -17,6 +17,11 @@ function glWidoczne() {
   for (const sp of store.spaces) if (!sa.has(sp.id)) { gora.add(sp.id); idz(sp); }
   return store.spaces.filter(sp => gora.has(sp.id));
 }
+/* the desks that lie in this one and nowhere else, all the way down: they go to the trash with it and come back with it. Left behind, they stood among the tabs as something he never put there (the second line, 25 Dec) */
+function glTylkoTu(sp) {
+  const w = new Set(), idz = x => { for (const [, q] of glWpisy(x)) { const y = store.spaces.find(z => z.id === q.p); if (y && y !== sp && !w.has(y)) { w.add(y); idz(y); } } }; idz(sp);
+  for (let zmiana = true; zmiana;) { zmiana = false; for (const y of [...w]) if (store.spaces.some(x => x !== sp && x !== y && !w.has(x) && glMa(x, y.id))) { w.delete(y); zmiana = true; } } return [...w];
+}
 const glPusty = sp => !sp.L.tree && !sp.L.floats.length && !podlogaMaCos(sp.L.podloga || {}) && !arr(sp.L.closed).length;
 const glNietkniety = sp => glPusty(sp) && GL.swieze.get(sp.id) === sp.name && !sp.purpose && JSON.stringify(obj(obj(obj(sp.L.podloga).d).regula).tlo || 0) === JSON.stringify(nowaPodloga().d.regula.tlo); // empty, and nothing else of his on it either: no name, no background, no purpose
 const glKosz = id => store.trash.find(x => x.kind === 'space' && obj(x.data).sp && x.data.sp.id === id), glZnany = id => store.spaces.find(x => x.id === id) || glKosz(id)?.data.sp || null; // a closed one is known as well: its picture shows what comes back with a double click
@@ -141,14 +146,22 @@ const glPowloka = () => ({
    „Powiel” and a new desk from a saved one gave a second picture of the same inner desk, so what he moved inside the copy moved in the first one as well. A copy gets its own ones, all the way down; a ring of desks is copied once.
    What lies inside goes into the saved one with it, because by then the inner desk may be long gone */
 function glWnetrza(L1, zn = {}) { for (const [, w] of glWpisy({ L: L1 })) { const sp = zn[w.p] ? null : glZnany(w.p); if (!sp) continue; zn[w.p] = { name: sp.name, purpose: sp.purpose || '', L: clone(sp.L) }; glWnetrza(sp.L, zn); } return zn; }
-const glPulpitZ = (p, z, views) => { if (!z || !validLayout(z.L, TYPES)) return null; const sp = { id: p, name: uniqueName(String(z.name || t('Pulpit')).slice(0, 60)), preset: null, purpose: String(z.purpose || ''), L: remapLayout(z.L, new Set(), { ...store.views, ...obj(views) }) }; for (const w of Object.values(sp.L.wins)) if (w.type === 'notatki') ensureNoteWin(store, w); store.spaces.push(sp); return sp; };
-function glOsobno(L1, d = null, nowe = new Map()) { // L1: a layout that stands nowhere yet; gives it back with pictures of new desks. d: the saved one or the file it came from
-  const dod = glDod(L1), w1 = obj(d && d.wnetrza); for (const [id, w] of glWpisy({ L: L1 })) {
-    if (!nowe.has(w.p)) { const p = uid('u'); nowe.set(w.p, p); const sp = glPulpitZ(p, w1[w.p] || glZnany(w.p), d && d.views); if (sp) glOsobno(sp.L, d, nowe); }
+const glPulpitZ = (p, z, views, zNotatkami = true) => { if (!z || !validLayout(z.L, TYPES)) return null; const sp = { id: p, name: uniqueName(String(z.name || t('Pulpit')).slice(0, 60)), preset: null, purpose: String(z.purpose || ''), L: remapLayout(z.L, new Set(), { ...store.views, ...obj(views) }) }; if (zNotatkami) for (const w of Object.values(sp.L.wins)) if (w.type === 'notatki') ensureNoteWin(store, w); store.spaces.push(sp); return sp; };
+function glOsobno(L1, d = null, nowe = new Map(), kartki = new Map()) { // L1: a layout that stands nowhere yet; gives it back with pictures of new desks. d: the saved one or the file it came from; nowe: a desk → its copy, also the one L1 itself is made from, so a ring closes in the copy; kartki: a page of notes → its copy, null: the pages stay the ones they were (a file read in)
+  const dod = glDod(L1), w1 = obj(d && d.wnetrza); if (kartki) notatkiOsobne(L1, obj(d && d.notes), kartki); for (const [id, w] of glWpisy({ L: L1 })) {
+    if (!nowe.has(w.p)) { const p = uid('u'); nowe.set(w.p, p); const sp = glPulpitZ(p, w1[w.p] || glZnany(w.p), d && d.views, !kartki); if (sp) glOsobno(sp.L, d, nowe, kartki); }
     dod[id] = { ...w, p: nowe.get(w.p) };
   }
   return L1;
 }
+/* A page of notes in a copy is a page of its own, with the words it had when the pattern was saved. Shared, what he wrote on the new desk stood in the first one and in every desk made from that pattern (the second
+   line, 25 Dec). One page in two windows of the copy stays one page */
+function notatkiOsobne(L1, teksty, kartki) {
+  for (const w of [...Object.values(L1.wins), ...arr(L1.closed).map(c => c && c.win).filter(Boolean)]) { const id = w.type === 'notatki' && w.st && w.st.note; if (!id) continue;
+    if (!kartki.has(id)) { const x = teksty[id], tx = typeof x === 'string' ? x : obj(x).text; kartki.set(id, noteNew(typeof tx === 'string' ? tx : (store.notes[id] || {}).text || '')); } w.st = { ...w.st, note: kartki.get(id) }; }
+}
+/* „Powiel”, wherever it stands: a copy through and through */
+function powielPulpit(sp, L0 = sp.L) { const id = uid('u'); return addSpace(spaceName(sp) + ' ' + t('(kopia)'), glOsobno(remapLayout(L0, new Set(), store.views), null, new Map([[sp.id, id]])), sp.preset, sp.id, sp.purpose, false, id); }
 /* a saved one read back into its own desk keeps the pictures it had: the same desks, and those that are gone come back as they were when it was saved */
 function glOdtworz(d) { for (const [p, z] of Object.entries(obj(d && d.wnetrza))) if (!glZnany(p)) glPulpitZ(p, z, d.views); }
 

@@ -51,6 +51,7 @@ function przZapisStart(mod) {
   const zrob = (widok, wlasciciel, bezDomu) => {
     const z = mod.stan.stanPrzestrzeni({ widok, czytaj: bezDomu ? () => Promise.resolve({ status: 404, odp: {} }) : czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel,
       ja: wlasciciel ? 'właściciel' : null, dawcy: { ZnaneAkty: mod.dogan.ZnaneAkty },
+      probyOdczytu: bezDomu ? [] : [700, 2200], pytajDalej: !bezDomu,
       powiedz: (kod, x) => { logEv(t('przestrzeń: {0}', kod)); void x; } });
     return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', String(e && e.message || e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu,
         // his arrangements of Start (przestrzen/uklady.mjs): the owner's lie in the house next to it, a guest's in this browser; one list per page, as the save is
@@ -69,7 +70,7 @@ function przZapisStart(mod) {
     const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start' && !(x.cechy.uklad && (x.cechy.uklad.z || x.cechy.uklad.szkic))) : null;
     if (!w) return wKarcie();
     const wynik = await zrob(w.id, !!ja, false);
-    const z = wynik.z; rodzZeStartu(z); z.naZmiane(() => queueMicrotask(() => rodzZeStartu(z))); // his families hold in every window (54e-rodziny.js)
+    const z = wynik.z, mow = () => { if (z.stan().wersja != null) rodzZeStartu(z); }; mow(); z.naZmiane(() => queueMicrotask(mow)); // his families hold in every window (54e-rodziny.js); a Start the house has not answered about yet knows none and says none
     // back to the tab: catch up with what other devices did (one pulse, then the difference only when the house moved)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { if (wynik.wlasciciel) z.schowaj(); return; }

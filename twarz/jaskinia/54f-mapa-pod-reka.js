@@ -29,26 +29,34 @@ function mapaPlyn(svg, id) {
   }
 }
 
-/* one move on the map, one step of history */
+/* one move on the map, one step of history. Going back it gives back only what still stands as it left it: a parcel changed since then on his other device stays where that device put it (the second line, 25 Dec:
+   Ctrl+Z after „Ułóż mapę z danych” took off a swap made later on the phone) */
+function mapaKrok(krok, po, przed) {
+  const wpisz = (co, jesli) => { const moje = Object.entries(co).filter(([k]) => !jesli || (obj(store.ust[k]).w ?? null) === (jesli[k] ?? null)); if (ustWpisz(Object.fromEntries(moje)) && rodzNaloz()) mapaRysuj();
+    if (moje.length < Object.keys(co).length) setTimeout(() => jtoast(t('Na mapie zostaje to, co potem przestawiło inne urządzenie.')), 0); };
+  wpisz(po); krokWspolny(krok, () => wpisz(przed, po), [], { ponow: () => wpisz(po, przed) });
+}
+/* A swap goes from what he sees. Two devices swapping at once can leave two parcels wanting one place; the drawing settles it (app.js, ktoGdzie), so the swap writes down what the drawing settled, or the parcel
+   he pulls would not go where the hint said (the second line, 25 Dec) */
 function mapaZamien(rodzaj, a, b, krok) {
-  const m = rodzaj === 'mapa' ? MAPA.miejsce : MAPA.rodziny, gdzie = n => m[n] || n, po = {}, przed = {};
-  for (const [n, p] of [[a, gdzie(b)], [b, gdzie(a)]]) { po[rodzaj + '.' + n] = p === n ? null : p; przed[rodzaj + '.' + n] = m[n] || null; }
-  const zrob = co => { if (ustWpisz(co) && rodzNaloz()) mapaRysuj(); };
-  zrob(po); krokWspolny(krok, () => zrob(przed), [], { ponow: () => zrob(po) });
+  const ids = rodzaj === 'mapa' ? (D.families.find(f => f.repos.includes(a)) || { repos: [a, b] }).repos : D.families.filter(f => f.repos.length).map(f => f.id), m = rodzaj === 'mapa' ? MAPA.miejsce : MAPA.rodziny, po = {}, przed = {};
+  const stoi = new Map([...B.ktoGdzie(ids, n => m[n])].map(([miejsce, kto]) => [kto, miejsce])), A = stoi.get(a); stoi.set(a, stoi.get(b)); stoi.set(b, A);
+  for (const [n, p] of stoi) if (p === n ? ids.includes(m[n]) && m[n] !== n : m[n] !== p) { po[rodzaj + '.' + n] = p === n ? null : p; przed[rodzaj + '.' + n] = m[n] || null; }
+  mapaKrok(krok, po, przed);
 }
 const mapaZDanych = () => Object.fromEntries(Object.keys(obj(store.ust)).filter(k => /^mapa(Rodziny)?\./.test(k) && store.ust[k].w !== null).map(k => [k, null]));
 function mapaOdNowa() {
   // the plan goes by the numbers of the last closed day: today's still grow, and a plan made of them would move by itself until midnight (app.js, planMapy)
-  const po = { ...mapaZDanych(), mapaDzien: isoLocal(Date.now() - 864e5).slice(0, 10) }, przed = Object.fromEntries(Object.keys(po).map(k => [k, obj(store.ust[k]).w ?? null])), zrob = co => { if (ustWpisz(co) && rodzNaloz()) mapaRysuj(); };
+  const po = { ...mapaZDanych(), mapaDzien: isoLocal(Date.now() - 864e5).slice(0, 10) }, przed = Object.fromEntries(Object.keys(po).map(k => [k, obj(store.ust[k]).w ?? null]));
   if (Object.keys(po).every(k => (przed[k] ?? null) === po[k])) { jtoast(t('Mapa stoi już według wielkości projektów.')); return; }
-  zrob(po); krokWspolny(t('mapa ułożona z danych'), () => zrob(przed), [], { ponow: () => zrob(po) }); jtoast(t('Mapa ułożona według wielkości projektów. Ctrl+Z oddaje Twoje miejsca.'));
+  mapaKrok(t('mapa ułożona z danych'), po, przed); jtoast(t('Mapa ułożona według wielkości projektów. Ctrl+Z oddaje Twoje miejsca.'));
 }
 
 /* ---------- a project goes to another family from any window ----------
    Start keeps its families in its own rule, so the rule is what changes: its save wakes every window (rodzZeStartu), and an open Start takes it as it takes a change from another device.
    zm: project -> family, '' for none, null for the one the data gave it; nazwy: names of families of his own. Gives back what stood there, for Ctrl+Z */
 async function rodzDaj(zm, nazwy = {}) {
-  const mod = await przLaduj(), zp = await przZapisStart(mod), { z } = zp; if (zp.siec) throw new Error(t('dom teraz nie odpowiada, spróbuj za chwilę')); // said, not pretended: without the house the change would be nowhere
+  const mod = await przLaduj(), zp = await przZapisStart(mod), { z } = zp; if (zp.siec || !zp.bezDomu && z.stan().wersja == null && !await z.doczytaj()) throw new Error(t('dom teraz nie odpowiada, spróbuj za chwilę')); // said, not pretended: without the house the change would be nowhere
   const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, R0 = z.obraz().regula || { v: 1, miara: 'a28', grupuj: 'rodzina', z: 'miejsca' };
   const rod = { ...obj(R0.rodziny) }, imie = { ...obj(R0.nazwy), ...nazwy }, przed = {}, ruszone = [];
   for (const [n, k] of Object.entries(zm)) { const id = ids[n] || n; przed[n] = id in rod ? rod[id] : null; ruszone.push(id); if (k === null || k === (R[n] && R[n].family0)) delete rod[id]; else rod[id] = k; }
@@ -61,11 +69,12 @@ async function rodzDaj(zm, nazwy = {}) {
 const rodzLuzem = () => (rodzDane && (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id) || null, rodzNazwa = id => (FAM[id] ? FAM[id].name : t('Bez rodziny'));
 async function rodzPrzenies(names, fam, nazwa = null) {
   const k = fam && fam === rodzLuzem() ? '' : fam, zm = Object.fromEntries(names.map(n => [n, k])), nazwy = nazwa && k ? { [k]: nazwa } : {};
+  const cisza = setTimeout(() => jtoast(t('Czekam, aż dom odpowie…'), null, 12000), 900), nieWyszlo = err => { console.error(err); jtoast(t('Nie udało się zmienić rodziny: {0}', String((err && err.message) || err).slice(0, 120))); };
   try {
     const przed = await rodzDaj(zm, nazwy), kto = names.length === 1 ? R[names[0]].short : tn(names.length, 'projekt', 'projekty', 'projektów'), gdzie = nazwa || (fam === null ? t('swoja rodzina') : rodzNazwa(fam));
-    krokWspolny(t('do rodziny: {0}', gdzie), () => { rodzDaj(przed.zm, przed.nazwy); }, [], { ponow: () => { rodzDaj(zm, nazwy); } });
+    krokWspolny(t('do rodziny: {0}', gdzie), () => { rodzDaj(przed.zm, przed.nazwy).catch(nieWyszlo); }, [], { ponow: () => { rodzDaj(zm, nazwy).catch(nieWyszlo); } });
     jtoast(t('„{0}” jest teraz w rodzinie „{1}”, w każdym oknie.', kto, gdzie), { label: t('Cofnij'), act: () => undo() });
-  } catch (err) { console.error(err); jtoast(t('Nie udało się zmienić rodziny: {0}', String((err && err.message) || err).slice(0, 120))); }
+  } catch (err) { nieWyszlo(err); } finally { clearTimeout(cisza); }
 }
 /* the same choice in the menu of a project, wherever its name stands */
 function rodzMenu(name, at) {

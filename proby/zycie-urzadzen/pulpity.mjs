@@ -30,7 +30,7 @@ export function swiat({ los = Math.random, siec = 120 } = {}) {
 
 function strona(S, u, drzewo, sesja) {
   const nowa = existsSync(drzewo + '/twarz/jaskinia/59g-glebia.js'), wzory = T(drzewo, '15-store.js').includes('function spaceState('), M = MOD[drzewo], sh = T(drzewo, '50-shell.js'), fb = T(drzewo, '55-feedback.js'), base = T(drzewo, '00-base.js'), pdl = T(drzewo, '54c-podloga.js'), ws = T(drzewo, '59f-wszystkie.js'), ust = existsSync(drzewo + '/twarz/jaskinia/46b-ustawienia.js');
-  const karta = { u, nowa, martwa: false, toasty: [], uid: u.PAM.size * 1000 + S.nr, sesja: sesja || new Map() }, PAM = u.PAM;
+  const karta = { u, nowa, martwa: false, toasty: [], mowi: [], uid: u.PAM.size * 1000 + S.nr, sesja: sesja || new Map() }, PAM = u.PAM;
   const localStorage = { getItem: k => PAM.get(k) ?? null, removeItem: k => void PAM.delete(k), setItem: (k, v) => { v = String(v); const bylo = PAM.get(k); PAM.set(k, v); if (bylo === v || k !== 'jaskinia:v3') return; for (const x of u.karty) if (x !== karta) S.zaplanuj(() => { if (!x.martwa) x.obcyZapis(v); }, 1 + 4 * S.los()); } };
   const Zegar = class extends Date { constructor(...a) { super(...(a.length ? a : [S.t])); } static now() { return S.t; } };
   const setT = (f, ms) => { const x = S.zaplanuj(() => { if (!karta.martwa) f(); }, ms); x.karta = karta; return x; }, clrT = x => x && S.odwolaj(x);
@@ -56,7 +56,8 @@ function strona(S, u, drzewo, sesja) {
     ${wyt(sh, 'function takeForeign(text, anc, zDomu = false) {', '/* the layouts this browser had before it met the house')}
     ${wyt(sh, 'function adoptStore(next) {', 'function restoreBackup(')}
     ${wyt(sh, 'function uniqueName(base) {', 'function newSpaceMenu(')}
-    ${wyt(sh, 'function deleteSpace(id) {', 'function forgetTrash(')}
+    ${wyt(sh, 'function zdejmijPulpity(l) {', 'function forgetTrash(')}
+    ${wyt(T(drzewo, '59e-pulpit.js'), 'function pulpitOdcisk(L0) {', '/* </pulpit-czyste> */')}
     ${wyt(sh, 'function przeniesNaZakladke(id, na) {', 'const zakladkaPod = ')}
     ${wyt(ws, 'function krokWspolny(label, cofnij', 'const winTitle0')}
     ${wzory ? wyt(sh, 'function loadSavedInto(', 'function restoreSavedAll(') + wyt(T(drzewo, '45-settings.js'), 'const notatkaZPliku', 'function importReplace(') : ''}
@@ -88,6 +89,7 @@ function strona(S, u, drzewo, sesja) {
       wyjdz() { const g = glRodzic(space.id); if (!g) return false; setSpace(g.id); return true; },
       powiel(id, osobno = false) { const sp = store.spaces.find(x => x.id === id), L1 = remapLayout(sp.L, new Set(), store.views); return addSpace(spaceName(sp) + ' (kopia)', osobno ? glOsobno(L1) : L1, sp.preset, id, sp.purpose); },
       zapisz(id) { return saveSpaceState(store.spaces.find(x => x.id === id)); }, plik(id) { return exportText(id ? 'space' : 'all', store.spaces.find(x => x.id === id)); },
+      ${sh.includes('function krokNowego(') ? 'kopia(id) { return krokNowego(store.cur, () => powielPulpit(store.spaces.find(x => x.id === id))); }, pusty() { return krokNowego(store.cur, () => addSpace("Pulpit", { tree: null, wins: {}, floats: [], closed: [], max: null, focus: null, stats: {}, podloga: nowaPodloga() })); },' : ''}
       ${wzory ? 'zZapisu(id) { return openSaved(id); }, przywroc(z, id) { loadSavedInto(z, id); }, zPliku(tx) { importAdd(parseImport(tx)); return space; },' : ''}
     }; const P = ${nowa ? 'glPowloka()' : '{}'};
     return { reka, dod, POL, get store() { return store; }, get space() { return space; }, get L() { return L; }, setSpace, undo, redo, hist, deleteSpace, restoreTrash, persist, persistNow, noteNew, readBackups, domPrzyjmij, domWspolny, domBaza, lsSet, KEY_DOM, takeForeign, get lastText() { return lastText; }, pusty(v) { domPusty = v; }, scal(f) { scalPodloge = f; }, cofanieZapisz, ${nowa ? 'glWidoczne, glSciezka, glRodzic, glDaj, glWloz, glWyjmij, glCofa: typeof glCofa === "undefined" ? null : glCofa, glWpisy, GL,' : ''} addSpace };
@@ -101,7 +103,7 @@ function strona(S, u, drzewo, sesja) {
     F.scal(M.pul.scalPodloge);
     const pulpity = M.pul.pulpityWDomu({ lokalny, baza: () => F.domBaza().baza, czytaj: () => zSieci(() => { const r = S.dom.stan(); if (!r) F.pusty(true); return r ? kop({ id: r.id, wersja: r.wersja, obszar: r.obszar, cechy: r.cechy }) : null; }), zapisz: c => zSieci(() => { const w = S.dom.przyjmij(c); if (S.dziennik) S.dziennik(u.nazwa + '#' + u.karty.indexOf(karta), c, w); return w; }), pobierz: a => zSieci(() => { const w = S.dom.pobierz(a); if (S.dziennik) S.dziennik(u.nazwa + '#' + u.karty.indexOf(karta), { czyta: a.replace(/.*id=/, '').replace(/^rz0+/, 'rz') }, w); return w; }), obszarDomyslny: async () => 'obszar',
       pamiec: { czytaj: () => JSON.parse(PAM.get(M.pul.KLUCZ) || '{}'), pisz: x => PAM.set(M.pul.KLUCZ, JSON.stringify(x)) }, powiedz: () => {} });
-    karta.dom = M.dom.stanWDomu({ czyje: 'on', urzadzenie: u.nazwa, teraz: () => S.t, zaplanuj: setT, odwolaj: clrT, lokalny, czytaj: pulpity.czytaj, zapisz: pulpity.zapisz, waga: pulpity.waga, przyjmij: F.domPrzyjmij, przodek: F.domBaza, zapisano: F.domWspolny,
+    karta.dom = M.dom.stanWDomu({ czyje: 'on', urzadzenie: u.nazwa, teraz: () => S.t, zaplanuj: setT, odwolaj: clrT, lokalny, czytaj: pulpity.czytaj, zapisz: pulpity.zapisz, waga: pulpity.waga, lzejszy: pulpity.lzejszy, powiedz: (kod, x) => karta.mowi.push([kod, x]), przyjmij: F.domPrzyjmij, przodek: F.domBaza, zapisano: F.domWspolny,
       wysylam: s => { const b = F.domBaza(); if (s && s.rev) F.lsSet(F.KEY_DOM, JSON.stringify({ ...b, wyslane: [s.rev, ...(b.wyslane || []).filter(x => x !== s.rev)].slice(0, 6) })); } });
     karta.dom.start().catch(e => { S.blad = e; });
   };

@@ -6539,7 +6539,7 @@ if (JASK) window.__BIB = {
   przyjmijDane: bibPrzyjmijDane, ustawChwile: bibUstawChwile,
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
-  sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
+  sigil, drawSigil, redrawSigils, spark, squarify, ktoGdzie, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
   seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, kadrGry, doGrania, kopieGry, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, obcy, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, obrazGry, ruchKadru, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
@@ -7653,7 +7653,10 @@ const EN = {
   'Gra otworzy się w nowej karcie: w claude.ai strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo postawionej na własnym serwerze zagrasz w tym oknie.': 'The game opens in a new tab: inside claude.ai a page cannot show another site in a window. In Jaskinia downloaded as a file, or on your own server, it plays in this window.',
   'ustawienie: {0} = {1}': 'setting: {0} = {1}',
   'karta projektu': 'project card',
-  'dom teraz nie odpowiada, spróbuj za chwilę': 'the house does not answer now, try again in a moment', 'Weź Start z domu': 'Take Start from the house',
+  'Zapisane układy ważą za dużo, żeby przejść całe na inne urządzenie. Długie notatki z nich ({0}) zostają tylko w tej przeglądarce, a reszta idzie jak zawsze.': 'The saved layouts are too heavy to go to another device whole. The long notes in them ({0}) stay only in this browser, and the rest goes as always.',
+  'nowy pulpit „{0}”': 'new desk “{0}”', 'Układ „{0}” jest w koszu, a z nim {1} z jego wnętrza.': 'The layout “{0}” is in the trash, and with it {1} from inside it.',
+  'dom teraz nie odpowiada, spróbuj za chwilę': 'the house does not answer now, try again in a moment', 'Czekam, aż dom odpowie…': 'Waiting for the house to answer…',
+  'Na mapie zostaje to, co potem przestawiło inne urządzenie.': 'What another device moved on the map afterwards stays.', 'Weź Start z domu': 'Take Start from the house',
   'Dom znowu odpowiada. To, co przestawiłeś na Starcie bez niego, jest tylko w tej karcie.': 'The house answers again. What you moved on Start without it is only in this tab.',
   'Nowy pulpit z tym oknem': 'New desk with this window',
   'Mapa stoi już według wielkości projektów.': 'The map already goes by the size of the projects.',
@@ -8810,7 +8813,7 @@ const EN = {
   'od Twojej wizyty: {0}': 'since your visit: {0}', 'Pokaż, które': 'Show which', 'Schowaj do następnej zmiany': 'Hide until the next change', 'Moja rodzina': 'My family',
   'Zapisane układy i kosz są już prawie za duże, żeby przechodzić na drugie urządzenie: opróżnij kosz albo usuń stare układy.': 'Saved layouts and the bin are already almost too big to move to a second device: empty the bin or delete old layouts.',
   'dom: {0}': 'house: {0}',
-  'Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zapisy „całej Jaskini” (Ustawienia → Zapisane układy).': 'Jaskinia weighs {0} KB, and the house takes at most 60 KB, so it stays only in this browser. The heaviest are the saves of “the whole Jaskinia” (Settings → Saved layouts).',
+  'Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zwykle długie notatki i zapisy „całej Jaskini” (Ustawienia → Zapisane układy).': 'Jaskinia weighs {0} KB, and the house takes at most 60 KB, so it stays only in this browser. The heaviest are the saves of “the whole Jaskinia” (Settings → Saved layouts).',
   'dom: kopie ważą {0} KB, idą bez nich': 'house: copies weigh {0} KB, they go without them', 'dom: stan wczytany': 'house: state loaded', 'dom: stanu nie da się wczytać ({0})': 'house: state cannot be loaded ({0})',
   '{0} na Twoje słowo: otwórz „Czeka na Ciebie”': '{0} at your word: open “Waiting for you”', 'propozycja przyjęta: {0}': 'proposal accepted: {0}', 'propozycja odrzucona: {0}': 'proposal rejected: {0}',
   'Przyjęte: {0} od {1}. Leży teraz w domu.': 'Accepted: {0} from {1}. It now lies in the house.',
@@ -10019,6 +10022,17 @@ function oddajPulpity(A, B) {
    settings and his own theme did (the second line, 25 Dec). What comes from outside wins, for here it was only ever carried */
 const POLA_STANU = new Set(['v', 'cur', 'sel', 'spaces', 'notes', 'views', 'saved', 'trash', 'czytane', 'ust', 'rev', 'par']);
 const polaNieznane = (...strony) => Object.fromEntries(strony.flatMap(s => Object.entries(obj(s))).filter(([k, v]) => !POLA_STANU.has(k) && v !== undefined));
+/* One window stands on one desk. Carried to another one while his other device changed one of the two, it stood on both afterwards, or on neither: a desk changed on two sides is merged by itself and knows nothing
+   of the next one (the second line, 25 Dec). It stands where it was carried to (to two places at once: where this tab has it), with what either side wrote in it. What stood double before is left alone */
+function jednoOkno(spaces, ...strony) {
+  const [b, o, t0] = strony.map(m => { const w = new Map(); for (const [k, v] of Object.entries(m)) { const L1 = JSON.parse(v).L; for (const [id, x] of Object.entries(L1.wins)) w.set(id, w.has(id) ? null : { k, x: JSON.stringify(x), f: arr(L1.floats).find(f => f.id === id) }); } return w; });
+  for (const [id, p] of b) {
+    const po = o.get(id), pt = t0.get(id), cel = p && po && pt && po.k !== pt.k ? (po.k !== p.k ? po : pt) : null, tu = cel && spaces.find(s => s.id === cel.k); if (!tu) continue;
+    for (const s of spaces) if (s !== tu && s.L.wins[id]) closeWin(s.L, id);
+    if (!tu.L.wins[id]) tu.L.floats.push(cel.f || { id, x: 0.22, y: 0.1, w: 0.5, h: 0.66, anchor: null });
+    tu.L.wins[id] = JSON.parse(merge3({ x: p.x }, { x: po.x }, { x: pt.x }, a => a).out.x);
+  }
+}
 /* returns { st, lost }: st is the merged store (this tab's cur and sel); lost lists what lost a real conflict, with the side
    it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy. `zDomu`: the first meeting with the
    house, where his layouts from there win, because what wins here goes to every device he has */
@@ -10053,6 +10067,7 @@ function mergeStores(b0, ours, theirs, zDomu = false) {
   const parse = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, JSON.parse(v)]));
   const byAt = m => Object.values(m).map(v => JSON.parse(v)).sort((a, b) => (b.at || 0) - (a.at || 0));
   const st = { ...polaNieznane(ours, theirs), v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), ust: ustRazem(ours.ust, theirs.ust), rev: theirs.rev || null, par: theirs.par || null };
+  if (!zDomu) jednoOkno(st.spaces, B0.spaces, O.spaces, T.spaces);
   for (const s0 of przegranePulpity) pulpitDoZapisanych(st.saved, s0);
   const lost = [...sp.lost.map(x => ({ ...x, kind: 'space', name: JSON.parse(x.v).name })), ...nt.lost.map(x => ({ ...x, kind: 'note', name: noteTitle(JSON.parse(x.v).text) }))];
   return { st, lost };
@@ -10203,10 +10218,10 @@ function saveAllState(name) {
   return it;
 }
 /* a saved layout comes back with its own window ids; notes that were deleted for good come back from the saved text */
-function layoutFromSaved(data) {
+function layoutFromSaved(data, kopia = false) { // kopia: a new desk, whose pages of notes will be its own (notatkiOsobne, 59g-glebia.js)
   const L0 = clone(data.L);
   if (!validLayout(L0, TYPES)) return null;
-  for (const [id, text] of Object.entries(obj(data.notes))) if (!store.notes[id]) store.notes[id] = { text, upd: Date.now() };
+  if (!kopia) for (const [id, text] of Object.entries(obj(data.notes))) if (!store.notes[id]) store.notes[id] = { text, upd: Date.now() };
   return remapLayout(L0, new Set(), obj(data.views));
 }
 
@@ -12796,7 +12811,7 @@ function importAdd(o) {
     const s0 = { id: uid('u'), name: uniqueName(sp.name || t('Import')), preset: PRESETS[sp.preset] ? sp.preset : null, purpose: sp.purpose || '', L: nl };
     store.spaces.push(s0); dodane.push(s0); if (sp.id) nowe.set(sp.id, s0.id); last = s0;
   }
-  for (const s0 of dodane) glOsobno(s0.L, d, nowe); // the desks lying on a desk come with it, and a picture leads to the tab that came in the same file
+  for (const s0 of dodane) glOsobno(s0.L, d, nowe, null); // the desks lying on a desk come with it, and a picture leads to the tab that came in the same file
   const added = dodane.length;
   if (o.kind === 'all' && Array.isArray(d.saved)) for (const x of d.saved) if (x && x.id && !store.saved.some(y => y.id === x.id)) store.saved.push(x);
   persist();
@@ -14450,8 +14465,8 @@ const przeniesZMenu = (id, na) => { const r = przeniesNaZakladke(id, na); return
 /* a window dropped on „Pusty pulpit” in all desks, or sent there from its menu: a desk of its own, named after it. Ctrl+Z takes the window back, and the desk with it when nothing else has come to stand there */
 function oknoNaNowyPulpit(id) {
   const z = store.spaces.find(s => s.L.wins[id]); if (!z || phone) return null;
-  const cur = store.cur, sp = nowyPulpit({ nazwa: lstr(nazwaOkna(z.L.wins[id]), 40) }), precz = () => {
-    const i = store.spaces.findIndex(s => s.id === sp.id), s = store.spaces[i]; if (i < 0 || leafIds(s.L.tree).length || s.L.floats.length || podlogaMaCos(s.L.podloga)) return;
+  const cur = store.cur, sp = nowyPulpit({ nazwa: lstr(nazwaOkna(z.L.wins[id]), 40) }), urodzony = JSON.stringify(znakPulpitu(sp)), precz = () => { // a desk he has named, painted or put something on stays
+    const i = store.spaces.findIndex(s => s.id === sp.id), s = store.spaces[i]; if (i < 0 || JSON.stringify(znakPulpitu(s)) !== urodzony) return;
     if (store.cur === s.id) setSpace(z.id); store.spaces.splice(i, 1); delete hist[s.id]; renderTabs(); persist();
   };
   setSpace(cur); const r = przeniesNaZakladke(id, sp.id), krok = r && zapiszPrzejscie(r); if (!krok) { precz(); return null; }
@@ -14724,7 +14739,7 @@ function openWinOfType(type, opts = {}) {
     // on a phone one window fills the screen whichever way it stands; over the layout, not in it: opened there, it cut his Start on the computer in half and Ctrl+Z was grey (a blind hand, 24 Dec)
     if (phone || !W) L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
     else if (opts.x == null && opts.y == null && naSlad(L, id, W, Hh)) floatIntoView(id); // where the last one of its kind stood
-    else if (pulpitTu() && opts.x == null && opts.y == null) L.floats.push({ id, ...miejsceNaPulpicie(type, id), anchor: null });
+    else if (pulpitTu() && opts.x == null && opts.y == null) L.floats.push({ id, ...miejsceNaPulpicie(type, id, opts.czyta), anchor: null });
     else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
   });
   focusWin(id);
@@ -14733,11 +14748,11 @@ function openWinOfType(type, opts = {}) {
   return id;
 }
 /* where a window opened on a desk stands (10-model.js, wolneMiejsceOkna). The size is of its kind: a tool and a game take a good half of the field, what is read from top to bottom comes as the
-   column it wants to be, a small window of the house (steps, sliders) as a panel. What is read never comes lower than half its height: a list 240 px high in the last free corner showed one line and a half (25 Dec). So four things opened one after another stand beside each other and nobody has to carry them */
-function miejsceNaPulpicie(type, bez = null) {
+   column it wants to be, a small window of the house (steps, sliders) as a panel. czyta: a link brought him to this one window (59-adresy.js), so it stands over the others rather than lower than half its height: „Co nowego” 240 px high in the last free corner showed one card and a half (25 Dec). So four things opened one after another stand beside each other and nobody has to carry them */
+function miejsceNaPulpicie(type, bez = null, czyta = false) {
   const W = stage.clientWidth, Hh = stage.clientHeight, pole = { w: W, h: poleH() }, kol = KOLUMNY[type], a = pdlApi(), k = a && a.kamera(), stoja = allIds().filter(x => x !== bez && !czyjBok(x) && x !== L.max).map(x => { const f = L.floats.find(q => q.id === x); return f ? floatPx(f, W, Hh) : rects.wins[x]; }).filter(Boolean);
   const ikony = a && k && a.t < 0.5 ? Object.values(a.cele()).map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h })) : [], praca = type === 'przyrzad' || type === 'gra';
-  const r = wolneMiejsceOkna(kol ? { w: kol + 60, h: Math.min(pole.h * 0.86, 720), min: 0.55 } : String(type).startsWith(OKNO_PREF) ? { w: 400, h: Math.min(pole.h * 0.62, 520) } : { w: clamp((praca ? 0.54 : 0.44) * W, Math.min(560, W), 1300), h: Math.min(pole.h * (praca ? 0.88 : 0.8), 900), ...(praca ? { prop: 0.66 } : {}) }, pole, [...stoja, ...pdlZajete()], ikony);
+  const r = wolneMiejsceOkna(kol ? { w: kol + 60, h: Math.min(pole.h * 0.86, 720), min: czyta ? 0.55 : 0 } : String(type).startsWith(OKNO_PREF) ? { w: 400, h: Math.min(pole.h * 0.62, 520) } : { w: clamp((praca ? 0.54 : 0.44) * W, Math.min(560, W), 1300), h: Math.min(pole.h * (praca ? 0.88 : 0.8), 900), ...(praca ? { prop: 0.66 } : {}) }, pole, [...stoja, ...pdlZajete()], ikony);
   return { x: r.x / W, y: r.y / Hh, w: r.w / W, h: r.h / Hh };
 }
 /* the window shown big over the layout, 90% of the screen; Esc, its back button or a click beside it returns */
@@ -16153,8 +16168,7 @@ function uniqueName(base) {
   while (store.spaces.some(sp => sp.name === n)) n = `${base} ${i++}`;
   return n;
 }
-function addSpace(name, layout, preset, after, purpose = '', cicho = false) {
-  const id = uid('u');
+function addSpace(name, layout, preset, after, purpose = '', cicho = false, id = uid('u')) {
   const sp = { id, name: uniqueName(name), preset: preset || null, purpose, L: layout };
   const i = after ? store.spaces.findIndex(x => x.id === after) : -1;
   if (i >= 0) store.spaces.splice(i + 1, 0, sp); else store.spaces.push(sp);
@@ -16165,13 +16179,13 @@ function addSpace(name, layout, preset, after, purpose = '', cicho = false) {
 function newSpaceMenu(anchor) {
   const saved = store.saved.filter(x => x.kind === 'space').slice(0, 8);
   openMenu(anchor, [
-    { label: t('Pusty pulpit'), desc: t('kładziesz na nim ikony, karteczki i teczki, a okna stoją nad nim, gdzie chcesz'), icon: 't_przestrzen', act: () => nowyPulpit() },
+    { label: t('Pusty pulpit'), desc: t('kładziesz na nim ikony, karteczki i teczki, a okna stoją nad nim, gdzie chcesz'), icon: 't_przestrzen', act: () => krokNowego(store.cur, () => nowyPulpit()) },
     { sep: true },
     hasMiejsce() ? { label: t('Nowy projekt…'), desc: t('nazwa i jedno zdanie; stanie między Twoimi projektami'), icon: 'plus', act: () => nowyProjekt(null, anchor) } : null,
     hasMiejsce() ? { sep: true } : null,
     { head: t('Nowy układ') },
     { label: t('Pusty: jedno okno do wypełnienia'), icon: 't_wybor', act: () => addSpace(t('Mój układ'), presetLayout('pusty')) },
-    { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => addSpace(spaceName(space) + ' ' + t('(kopia)'), glOsobno(remapLayout(L, new Set(), store.views)), space.preset, space.id, space.purpose) },
+    { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => krokNowego(store.cur, () => powielPulpit(space, L)) },
     hasMiejsce() ? { label: t('Pulpity w domu…'), desc: t('okna, które ktoś ułożył do jednej roboty i zostawił'), icon: 'archive', act: () => pulpityMenu(anchor) } : null,
     { sep: true }, { head: t('Gotowe układy') },
     ...Object.entries(PRESETS).map(([k, n]) => ({ label: t(n), icon: PRESET_ICON[k], act: () => addSpace(t(n), presetLayout(k), k) })),
@@ -16211,7 +16225,7 @@ function spaceMenu(id, anchor, at) {
       { sep: true }, { label: t('Wszystkie zapisane…'), icon: 'archive', act: () => openSettings('uklady') },
     ]) },
     // a copy keeps the way back to the start it came from (8 Dec; the owner, 18 Nov 21:34)
-    { label: t('Powiel'), icon: 'copy', act: () => addSpace(spaceName(sp) + ' ' + t('(kopia)'), glOsobno(remapLayout(sp.L, new Set(), store.views)), sp.preset, id, sp.purpose) },
+    { label: t('Powiel'), icon: 'copy', act: () => krokNowego(store.cur, () => powielPulpit(sp)) },
     id === store.cur ? { label: t('Zamknij puste okna'), desc: emptyWins().length ? tn(emptyWins().length, 'okno „Pusty”', 'okna „Pusty”', 'okien „Pusty”') : t('nie ma pustych'), icon: 'close', disabled: !emptyWins().length, act: () => closeEmpty() } : null,
     { label: t('Eksportuj ten układ…'), icon: 'download', act: () => openSettings('dane') },
     { sep: true },
@@ -16253,9 +16267,25 @@ function openSaved(savedId) {
   const x = store.saved.find(s0 => s0.id === savedId);
   if (!x) return;
   if (x.kind === 'all') { restoreSavedAll(x); return; }
-  const nl = layoutFromSaved(x.data);
+  const nl = layoutFromSaved(x.data, true);
   if (!nl) { jtoast(t('Tego zapisu nie da się odczytać.')); return; }
-  return addSpace(x.name, glOsobno(nl, x.data), x.data.preset, null, x.data.purpose || '');
+  const id = uid('u'); return krokNowego(store.cur, () => addSpace(x.name, glOsobno(nl, x.data, new Map(x.space ? [[x.space, id]] : [])), x.data.preset, null, x.data.purpose || '', false, id));
+}
+/* a new desk is a step like any other: Ctrl+Z takes it away and goes back to where he was. Untouched, it just goes; with anything of his on it, it waits in the trash. Until 25 Dec Ctrl+Z said „Nie ma czego cofnąć” */
+const znakPulpitu = x => [x.name, x.purpose, pulpitOdcisk(x.L), obj(obj(obj(x.L.podloga).d).regula).tlo || 0, arr(x.L.closed).map(c => c.id)]; // whether his hand has been on a new desk
+function krokNowego(skad, zrob) {
+  const przed = new Set(Object.keys(store.notes)), sp = zrob(); if (!sp || !store.spaces.includes(sp)) return sp || null;
+  const kartki = Object.keys(store.notes).filter(k => !przed.has(k)), tekst = new Map(kartki.map(k => [k, store.notes[k].text])); let wroci = null;
+  const odcisk = l => JSON.stringify(l.map(znakPulpitu).concat([kartki.map(k => (store.notes[k] || {}).text === tekst.get(k))])), bylo = odcisk([sp, ...glTylkoTu(sp)]);
+  krokWspolny(t('nowy pulpit „{0}”', spaceName(sp)), () => {
+    const teraz = store.spaces.find(q => q.id === sp.id), l = teraz && [teraz, ...glTylkoTu(teraz)], tu = store.cur; wroci = null; if (!l || store.spaces.length < 2) return;
+    if (odcisk(l) === bylo && store.spaces.length > l.length) { // nothing of his on it: it goes, and the copies of the pages with it
+      const z = zdejmijPulpity(l); wroci = { z, kartki: Object.fromEntries(kartki.filter(k => store.notes[k]).map(k => [k, store.notes[k]])) }; for (const k of kartki) delete store.notes[k];
+      if (z.some(q => q.sp.id === tu)) setSpace((store.spaces.find(s => s.id === skad) || store.spaces[0]).id);
+    } else { wroci = deleteSpace(sp.id, true); if (tu === sp.id && store.spaces.some(s => s.id === skad)) setSpace(skad); }
+    renderTabs(); persist();
+  }, [skad, sp.id], { ponow: () => { if (!wroci) return; if (wroci.z) { Object.assign(store.notes, wroci.kartki); postawPulpity(wroci.z); setSpace(sp.id); } else restoreTrash(wroci.id, true); } });
+  return sp;
 }
 function restoreSavedAll(x) {
   const before = makeBackup('przed wczytaniem zapisu');
@@ -16303,30 +16333,37 @@ function purposeSpace(id, anchor) {
   if (!sp) return;
   promptPop(anchor && anchor.isConnected ? anchor : (tabsEl.querySelector(`[data-sp="${id}"]:not([hidden])`) || (phone ? spaceBtn : tabsW.querySelector('.jk-tall'))), t('Po co ten układ? (jedno zdanie dla siebie)'), sp.purpose || '', v => { sp.purpose = v; renderTabs(); persist(); }, true);
 }
-function deleteSpace(id) {
-  const i = store.spaces.findIndex(x => x.id === id);
-  if (i < 0 || store.spaces.length < 2) return;
-  const [sp] = store.spaces.splice(i, 1);
-  const tr = toTrash('space', sp.name, { sp, idx: i, views: viewsOf(sp.L) });
-  for (const [wid, rt] of [...RT]) if (rt.space === sp.id) dropWin(wid);
-  delete hist[sp.id];
-  if (store.cur === id) setSpace(store.spaces[Math.max(0, i - 1)].id); else { renderTabs(); persist(); }
-  jtoast(t('Układ „{0}” jest w koszu.', spaceName(sp)), { label: t('Przywróć'), act: () => restoreTrash(tr.id) });
+/* desks out of the tabs, with their windows and their steps; what comes back is all it takes to put them there again */
+function zdejmijPulpity(l) {
+  const z = l.map(sp => ({ sp, idx: store.spaces.indexOf(sp), views: viewsOf(sp.L) }));
+  for (const { sp } of z) { store.spaces.splice(store.spaces.indexOf(sp), 1); for (const [wid, rt] of [...RT]) if (rt.space === sp.id) dropWin(wid); delete hist[sp.id]; } return z;
 }
-function restoreTrash(trId) {
+function postawPulpity(z) {
+  for (const { sp, idx, views } of [...z].sort((a, b) => (a.idx ?? 1e9) - (b.idx ?? 1e9))) {
+    const used = allWinIds(); if (Object.keys(sp.L.wins).some(id => used.has(id))) sp.L = remapLayout(sp.L, new Set(), views); else Object.assign(store.views, obj(views));
+    if (store.spaces.some(x => x.id === sp.id)) sp.id = uid('u');
+    store.spaces.splice(clamp(idx ?? store.spaces.length, 0, store.spaces.length), 0, sp);
+  }
+}
+/* the desks that lie only in this one go to the trash with it, each as a thing of its own (z: whose it was), so an older page finds them there too */
+function deleteSpace(id, cicho = false) {
+  const i = store.spaces.findIndex(x => x.id === id), sp = store.spaces[i];
+  if (i < 0 || store.spaces.length < 2) return null;
+  const w = glTylkoTu(sp), wewn = store.spaces.length - w.length > 1 ? w : [], tu = store.cur, z = zdejmijPulpity([sp, ...wewn]);
+  const [tr] = [...z].reverse().map(q => toTrash('space', q.sp.name, { sp: q.sp, idx: q.idx, views: q.views, ...(q.sp !== sp ? { z: sp.id } : {}) })).slice(-1);
+  if (z.some(q => q.sp.id === tu)) setSpace(store.spaces[clamp(i - 1, 0, store.spaces.length - 1)].id); else { renderTabs(); persist(); }
+  if (!cicho) jtoast(wewn.length ? t('Układ „{0}” jest w koszu, a z nim {1} z jego wnętrza.', spaceName(sp), tn(wewn.length, 'pulpit', 'pulpity', 'pulpitów')) : t('Układ „{0}” jest w koszu.', spaceName(sp)), { label: t('Przywróć'), act: () => restoreTrash(tr.id) });
+  return tr;
+}
+function restoreTrash(trId, cicho = false) {
   const i = store.trash.findIndex(x => x.id === trId);
   if (i < 0) return false;
   const it = store.trash[i];
   if (it.kind === 'space') {
-    const sp = clone(it.data.sp);
-    const used = allWinIds();
-    if (Object.keys(sp.L.wins).some(id => used.has(id))) sp.L = remapLayout(sp.L, new Set(), it.data.views);
-    else Object.assign(store.views, obj(it.data.views));
-    if (store.spaces.some(x => x.id === sp.id)) sp.id = uid('u');
-    store.spaces.splice(clamp(it.data.idx ?? store.spaces.length, 0, store.spaces.length), 0, sp);
-    store.trash.splice(i, 1);
-    setSpace(sp.id);
-    jtoast(t('Przywrócony układ „{0}”.', spaceName(sp)));
+    const razem = [it, ...store.trash.filter(x => x.kind === 'space' && x !== it && obj(x.data).z === it.data.sp.id)], z = razem.map(x => clone(x.data)), zewn = z[0].sp;
+    store.trash = store.trash.filter(x => !razem.includes(x)); postawPulpity(z);
+    setSpace(zewn.id);
+    if (!cicho) jtoast(t('Przywrócony układ „{0}”.', spaceName(zewn)));
   } else if (it.kind === 'saved') {
     store.saved.unshift(it.data);
     store.trash.splice(i, 1);
@@ -21606,6 +21643,7 @@ function przZapisStart(mod) {
   const zrob = (widok, wlasciciel, bezDomu) => {
     const z = mod.stan.stanPrzestrzeni({ widok, czytaj: bezDomu ? () => Promise.resolve({ status: 404, odp: {} }) : czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel,
       ja: wlasciciel ? 'właściciel' : null, dawcy: { ZnaneAkty: mod.dogan.ZnaneAkty },
+      probyOdczytu: bezDomu ? [] : [700, 2200], pytajDalej: !bezDomu,
       powiedz: (kod, x) => { logEv(t('przestrzeń: {0}', kod)); void x; } });
     return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', String(e && e.message || e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu,
         // his arrangements of Start (przestrzen/uklady.mjs): the owner's lie in the house next to it, a guest's in this browser; one list per page, as the save is
@@ -21624,7 +21662,7 @@ function przZapisStart(mod) {
     const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start' && !(x.cechy.uklad && (x.cechy.uklad.z || x.cechy.uklad.szkic))) : null;
     if (!w) return wKarcie();
     const wynik = await zrob(w.id, !!ja, false);
-    const z = wynik.z; rodzZeStartu(z); z.naZmiane(() => queueMicrotask(() => rodzZeStartu(z))); // his families hold in every window (54e-rodziny.js)
+    const z = wynik.z, mow = () => { if (z.stan().wersja != null) rodzZeStartu(z); }; mow(); z.naZmiane(() => queueMicrotask(mow)); // his families hold in every window (54e-rodziny.js); a Start the house has not answered about yet knows none and says none
     // back to the tab: catch up with what other devices did (one pulse, then the difference only when the house moved)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { if (wynik.wlasciciel) z.schowaj(); return; }
@@ -22598,26 +22636,34 @@ function mapaPlyn(svg, id) {
   }
 }
 
-/* one move on the map, one step of history */
+/* one move on the map, one step of history. Going back it gives back only what still stands as it left it: a parcel changed since then on his other device stays where that device put it (the second line, 25 Dec:
+   Ctrl+Z after „Ułóż mapę z danych” took off a swap made later on the phone) */
+function mapaKrok(krok, po, przed) {
+  const wpisz = (co, jesli) => { const moje = Object.entries(co).filter(([k]) => !jesli || (obj(store.ust[k]).w ?? null) === (jesli[k] ?? null)); if (ustWpisz(Object.fromEntries(moje)) && rodzNaloz()) mapaRysuj();
+    if (moje.length < Object.keys(co).length) setTimeout(() => jtoast(t('Na mapie zostaje to, co potem przestawiło inne urządzenie.')), 0); };
+  wpisz(po); krokWspolny(krok, () => wpisz(przed, po), [], { ponow: () => wpisz(po, przed) });
+}
+/* A swap goes from what he sees. Two devices swapping at once can leave two parcels wanting one place; the drawing settles it (app.js, ktoGdzie), so the swap writes down what the drawing settled, or the parcel
+   he pulls would not go where the hint said (the second line, 25 Dec) */
 function mapaZamien(rodzaj, a, b, krok) {
-  const m = rodzaj === 'mapa' ? MAPA.miejsce : MAPA.rodziny, gdzie = n => m[n] || n, po = {}, przed = {};
-  for (const [n, p] of [[a, gdzie(b)], [b, gdzie(a)]]) { po[rodzaj + '.' + n] = p === n ? null : p; przed[rodzaj + '.' + n] = m[n] || null; }
-  const zrob = co => { if (ustWpisz(co) && rodzNaloz()) mapaRysuj(); };
-  zrob(po); krokWspolny(krok, () => zrob(przed), [], { ponow: () => zrob(po) });
+  const ids = rodzaj === 'mapa' ? (D.families.find(f => f.repos.includes(a)) || { repos: [a, b] }).repos : D.families.filter(f => f.repos.length).map(f => f.id), m = rodzaj === 'mapa' ? MAPA.miejsce : MAPA.rodziny, po = {}, przed = {};
+  const stoi = new Map([...B.ktoGdzie(ids, n => m[n])].map(([miejsce, kto]) => [kto, miejsce])), A = stoi.get(a); stoi.set(a, stoi.get(b)); stoi.set(b, A);
+  for (const [n, p] of stoi) if (p === n ? ids.includes(m[n]) && m[n] !== n : m[n] !== p) { po[rodzaj + '.' + n] = p === n ? null : p; przed[rodzaj + '.' + n] = m[n] || null; }
+  mapaKrok(krok, po, przed);
 }
 const mapaZDanych = () => Object.fromEntries(Object.keys(obj(store.ust)).filter(k => /^mapa(Rodziny)?\./.test(k) && store.ust[k].w !== null).map(k => [k, null]));
 function mapaOdNowa() {
   // the plan goes by the numbers of the last closed day: today's still grow, and a plan made of them would move by itself until midnight (app.js, planMapy)
-  const po = { ...mapaZDanych(), mapaDzien: isoLocal(Date.now() - 864e5).slice(0, 10) }, przed = Object.fromEntries(Object.keys(po).map(k => [k, obj(store.ust[k]).w ?? null])), zrob = co => { if (ustWpisz(co) && rodzNaloz()) mapaRysuj(); };
+  const po = { ...mapaZDanych(), mapaDzien: isoLocal(Date.now() - 864e5).slice(0, 10) }, przed = Object.fromEntries(Object.keys(po).map(k => [k, obj(store.ust[k]).w ?? null]));
   if (Object.keys(po).every(k => (przed[k] ?? null) === po[k])) { jtoast(t('Mapa stoi już według wielkości projektów.')); return; }
-  zrob(po); krokWspolny(t('mapa ułożona z danych'), () => zrob(przed), [], { ponow: () => zrob(po) }); jtoast(t('Mapa ułożona według wielkości projektów. Ctrl+Z oddaje Twoje miejsca.'));
+  mapaKrok(t('mapa ułożona z danych'), po, przed); jtoast(t('Mapa ułożona według wielkości projektów. Ctrl+Z oddaje Twoje miejsca.'));
 }
 
 /* ---------- a project goes to another family from any window ----------
    Start keeps its families in its own rule, so the rule is what changes: its save wakes every window (rodzZeStartu), and an open Start takes it as it takes a change from another device.
    zm: project -> family, '' for none, null for the one the data gave it; nazwy: names of families of his own. Gives back what stood there, for Ctrl+Z */
 async function rodzDaj(zm, nazwy = {}) {
-  const mod = await przLaduj(), zp = await przZapisStart(mod), { z } = zp; if (zp.siec) throw new Error(t('dom teraz nie odpowiada, spróbuj za chwilę')); // said, not pretended: without the house the change would be nowhere
+  const mod = await przLaduj(), zp = await przZapisStart(mod), { z } = zp; if (zp.siec || !zp.bezDomu && z.stan().wersja == null && !await z.doczytaj()) throw new Error(t('dom teraz nie odpowiada, spróbuj za chwilę')); // said, not pretended: without the house the change would be nowhere
   const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, R0 = z.obraz().regula || { v: 1, miara: 'a28', grupuj: 'rodzina', z: 'miejsca' };
   const rod = { ...obj(R0.rodziny) }, imie = { ...obj(R0.nazwy), ...nazwy }, przed = {}, ruszone = [];
   for (const [n, k] of Object.entries(zm)) { const id = ids[n] || n; przed[n] = id in rod ? rod[id] : null; ruszone.push(id); if (k === null || k === (R[n] && R[n].family0)) delete rod[id]; else rod[id] = k; }
@@ -22630,11 +22676,12 @@ async function rodzDaj(zm, nazwy = {}) {
 const rodzLuzem = () => (rodzDane && (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id) || null, rodzNazwa = id => (FAM[id] ? FAM[id].name : t('Bez rodziny'));
 async function rodzPrzenies(names, fam, nazwa = null) {
   const k = fam && fam === rodzLuzem() ? '' : fam, zm = Object.fromEntries(names.map(n => [n, k])), nazwy = nazwa && k ? { [k]: nazwa } : {};
+  const cisza = setTimeout(() => jtoast(t('Czekam, aż dom odpowie…'), null, 12000), 900), nieWyszlo = err => { console.error(err); jtoast(t('Nie udało się zmienić rodziny: {0}', String((err && err.message) || err).slice(0, 120))); };
   try {
     const przed = await rodzDaj(zm, nazwy), kto = names.length === 1 ? R[names[0]].short : tn(names.length, 'projekt', 'projekty', 'projektów'), gdzie = nazwa || (fam === null ? t('swoja rodzina') : rodzNazwa(fam));
-    krokWspolny(t('do rodziny: {0}', gdzie), () => { rodzDaj(przed.zm, przed.nazwy); }, [], { ponow: () => { rodzDaj(zm, nazwy); } });
+    krokWspolny(t('do rodziny: {0}', gdzie), () => { rodzDaj(przed.zm, przed.nazwy).catch(nieWyszlo); }, [], { ponow: () => { rodzDaj(zm, nazwy).catch(nieWyszlo); } });
     jtoast(t('„{0}” jest teraz w rodzinie „{1}”, w każdym oknie.', kto, gdzie), { label: t('Cofnij'), act: () => undo() });
-  } catch (err) { console.error(err); jtoast(t('Nie udało się zmienić rodziny: {0}', String((err && err.message) || err).slice(0, 120))); }
+  } catch (err) { nieWyszlo(err); } finally { clearTimeout(cisza); }
 }
 /* the same choice in the menu of a project, wherever its name stands */
 function rodzMenu(name, at) {
@@ -22910,6 +22957,12 @@ function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } cat
    because it was quiet, and a minute later the phone's layout stood on the computer in the middle of the game */
 let domPusty = false;
 const domSpotkany = (b = domBaza()) => !!(b.baza && Array.isArray(b.baza.spaces)); // has this browser ever taken his state from the house
+/* When the state did not fit, it went home without some of the long notes in the saved layouts (lzejszyStan, pulpity-w-domu.mjs). A saved one never changes after it is saved, so what is missing in the one that comes
+   is filled from the same one here, on both sides: otherwise it would look changed here, and one he took away on the phone would come back from the computer */
+function zTekstamiStad() {
+  const tu = new Map(arr(store && store.saved).filter(x => x && x.data && obj(x.data).notes).map(x => [x.id, x.data.notes]));
+  return st => (!tu.size || !st || !Array.isArray(st.saved) ? st : { ...st, saved: st.saved.map(x => (x && x.data && tu.has(x.id) ? { ...x, data: { ...x.data, notes: { ...tu.get(x.id), ...obj(x.data.notes) } } } : x)) });
+}
 function domPrzyjmij(stan, kopie, o = {}) {
   if (!stan || typeof stan !== 'object' || !Array.isArray(stan.spaces)) return;
   const teraz = domBaza(), b = o.przed && domSpotkany(o.przed) ? { ...teraz, baza: o.przed.baza } : teraz, obca = lsGet(KEY); // what was shared when the page asked: the answer has grown from it (stan-w-domu.mjs)
@@ -22920,8 +22973,8 @@ function domPrzyjmij(stan, kopie, o = {}) {
   // untouched gives way, a note or a tab of its own stays, and a layout changed on both sides comes from the house (15-store.js)
   // What this very browser sent on its way out and never heard back about is no other tab's work: everything here has grown from it (24 Dec: each reload
   // right after a move said „To samo zmieniło się w dwóch kartach naraz” to a man with one tab)
-  const znane = domSpotkany(b), nasz = !!stan.rev && arr(b.wyslane).includes(stan.rev), local = lsGet(KEY), obok = !znane && !nasz && domPusty;
-  takeForeign(JSON.stringify(stan), nasz ? partsOf(o.wspolny || stan) : znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(bezOkienKarty(store)) : null, !znane && !nasz && !obok);
+  const znane = domSpotkany(b), nasz = !!stan.rev && arr(b.wyslane).includes(stan.rev), local = lsGet(KEY), obok = !znane && !nasz && domPusty, pelny = zTekstamiStad();
+  takeForeign(JSON.stringify(pelny(stan)), nasz ? partsOf(pelny(o.wspolny || stan)) : znane ? partsOf(pelny(b.baza)) : obok ? pierwszyPrzodek(bezOkienKarty(store)) : null, !znane && !nasz && !obok);
   lastText = local; dirty = true; persistNow(); // the merged state is this tab's own now: written here, then (rarely) home
   if (Array.isArray(kopie)) {
     const mine = readBackups(), ids = new Set(mine.map(x => x.id));
@@ -22960,13 +23013,14 @@ function domStanStart() {
     domStan = m.stanWDomu({
       czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
       czytaj: () => pulpity.czytaj().then(r => new Promise(tak => gdyRekaWolna(() => tak(r)))), // the state builds the bar anew: not under a pressing hand (53-dane-zywe.js)
-      zapisz: pulpity.zapisz, waga: pulpity.waga, lokalny,
+      zapisz: pulpity.zapisz, waga: pulpity.waga, lzejszy: pulpity.lzejszy, lokalny,
       przyjmij: domPrzyjmij, przodek: domBaza,
       wysylam: stan => { const b = domBaza(); if (stan && stan.rev) lsSet(KEY_DOM, JSON.stringify({ ...b, wyslane: [stan.rev, ...arr(b.wyslane).filter(x => x !== stan.rev)].slice(0, 6) })); },
       zapisano: domWspolny,
       powiedz: (kod, x) => {
         logEv(t('dom: {0}', kod));
-        if (kod === 'za-duzy') jtoast(t('Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zapisy „całej Jaskini” (Ustawienia → Zapisane układy).', Math.round(x.bajtow / 1024)), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);
+        if (kod === 'za-duzy') jtoast(t('Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zwykle długie notatki i zapisy „całej Jaskini” (Ustawienia → Zapisane układy).', Math.round(x.bajtow / 1024)), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);
+        if (kod === 'bez-tekstow') jtoast(t('Zapisane układy ważą za dużo, żeby przejść całe na inne urządzenie. Długie notatki z nich ({0}) zostają tylko w tej przeglądarce, a reszta idzie jak zawsze.', x.zapisy.slice(0, 3).join(', ') + (x.zapisy.length > 3 ? '…' : '')), { label: t('Pokaż'), act: () => openSettings('uklady') }, 12000);
         if (kod === 'kopie-za-duze') logEv(t('dom: kopie ważą {0} KB, idą bez nich', Math.round(x.bajtow / 1024)));
       },
     });
@@ -29652,7 +29706,7 @@ function route(hash, inner) {
   if (k === 'proba' && v) { if (!cnProba(v)) { nieMa(t('Tej próby już nie ma.'), inner); return false; } logEv(t('adres: {0}', '#' + h0)); return true; }
   if (k === 'ustawienia') { openSettings(v.toLowerCase() || 'wyglad'); logEv(t('adres: {0}', '#' + h0)); return true; }
   const type = ROUTE_WIN[k];
-  if (type && TYPES[type]) { openWinOfType(type, { free: true, w: 0.62, h: 0.82 }); logEv(t('adres: {0}', '#' + h0)); return true; }
+  if (type && TYPES[type]) { openWinOfType(type, { free: true, w: 0.62, h: 0.82, czyta: !inner }); logEv(t('adres: {0}', '#' + h0)); return true; }
   return false;
 }
 /* the link an agent sends him with a new build: one click, and both versions stand under his hand (22 Dec). What already stands
@@ -31190,7 +31244,7 @@ const wszPustyKafel = () => h('div', { class: 'wsz-k nowy' + (WSZ.zazn === '+' ?
    Jozz, 18 Nov: „Presety bedę robił ja sam”, and 21:34: he takes a default, copies it, names it his own, saves what he likes and comes back. Saving was there (Ctrl+S), but the saved ones stood as a list of names in Settings.
    Here a picture of a desk dropped on the row stays there, and a click on one makes a new desk from it. Two sides of one desk that did not go together (pulpitDoZapisanych: „zp” and a short sum) are no patterns: they wait in Settings.
    His own id is „z” and the clock, so for 47 seconds in every 28 minutes it begins with „zp” too, and is longer (the second line, 25 Dec: such a pattern was nowhere to be seen) */
-const wszWzoryLista = () => store.saved.filter(x => x.kind === 'space' && !/^zp[0-9a-z]{1,7}$/.test(x.id) && obj(x.data).L && validLayout(x.data.L, TYPES)).slice(0, 30);
+const wszWzoryLista = () => store.saved.filter(x => x.kind === 'space' && !/^zp[0-9a-z]{1,7}$/.test(x.id) && obj(x.data).L && validLayout(x.data.L, TYPES)).slice(0, 60);
 function wszWzoryRysuj() {
   if (!WSZ.el) return; const l = wszWzoryLista(), byl = WSZ.wzory.querySelector('.wsz-obce-r')?.scrollLeft || 0;
   fill(WSZ.wzory, h('span', { class: 'wsz-h', text: t('Twoje wzory') }), l.length ? h('div', { class: 'wsz-obce-r' }, l.map(x => { const sp = { id: x.id, name: x.name, L: x.data.L };
@@ -31209,7 +31263,7 @@ function wszZWzoru(id) { const mini = WSZ.wzory.querySelector(`[data-wz="${id}"]
 function wszWzorMenu(id, anchor, at) {
   const x = store.saved.find(s => s.id === id); if (!x) return;
   openMenu(anchor, [{ head: x.name }, { label: t('Nowy pulpit z tego wzoru'), icon: 'plus', act: () => wszZWzoru(id) }, { label: t('Zmień nazwę'), icon: 'pencil', act: () => promptPop(anchor, t('Nazwa wzoru'), x.name, v => { if (v && v.trim()) { x.name = v.trim().slice(0, 60); persist(); wszWzoryRysuj(); } }) }, { sep: true },
-    { label: t('Usuń wzór (do kosza)'), icon: 'trash', danger: true, act: () => { const i = store.saved.indexOf(x); if (i < 0) return; store.saved.splice(i, 1); const tr = toTrash('saved', x.name, x); wszWzoryRysuj(); krokWspolny(t('usunięcie wzoru „{0}”', x.name), () => { if (restoreTrash(tr.id)) wszWzoryRysuj(); }); jtoast(t('Wzór „{0}” jest w koszu. Ctrl+Z oddaje.', x.name)); } }], at);
+    { label: t('Usuń wzór (do kosza)'), icon: 'trash', danger: true, act: () => { let tr = null; const usun = () => { const y = store.saved.find(q => q.id === id); if (!y) return; store.saved.splice(store.saved.indexOf(y), 1); tr = toTrash('saved', y.name, y); wszWzoryRysuj(); }; usun(); if (!tr) return; krokWspolny(t('usunięcie wzoru „{0}”', x.name), () => { if (restoreTrash(tr.id)) wszWzoryRysuj(); }, [], { ponow: usun }); jtoast(t('Wzór „{0}” jest w koszu. Ctrl+Z oddaje.', x.name)); } }], at);
 }
 
 /* ---- desks agents left in the house (59e-pulpit.js) ---- */
@@ -31291,13 +31345,12 @@ function wszPrzejdz(id, win) {
 }
 function wszNowy() {
   wszZamknij();
-  if (typeof nowyPulpit === 'function') nowyPulpit(); else addSpace(t('Pulpit'), presetLayout('pusty'));
+  krokNowego(store.cur, () => nowyPulpit());
 }
 function wszUsun(id) {
   const i = store.spaces.findIndex(s => s.id === id); if (i < 0 || store.spaces.length < 2) return;
   const sp = store.spaces[i], nazwa = spaceName(sp), bylem = store.cur;
-  deleteSpace(id);
-  const tr = store.trash.find(x => x.kind === 'space' && x.data.sp.id === id); if (!tr) return;
+  const tr = deleteSpace(id, true); if (!tr) return;
   const krok = krokWspolny(t('zamknięcie pulpitu „{0}”', nazwa), () => { const cur = store.cur; if (restoreTrash(tr.id)) { if (bylem !== id && store.spaces.some(s => s.id === cur)) setSpace(cur); } });
   jtoast(t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } });
   WSZ.zazn = (store.spaces[Math.min(i, store.spaces.length - 1)] || {}).id; wszRysuj();
@@ -31330,7 +31383,7 @@ function wszMenu(id, anchor, at) {
   openMenu(anchor, [{ head: spaceName(sp) },
     { label: t('Przejdź tutaj'), icon: 'arrowR', act: () => wszPrzejdz(id) },
     { label: t('Zmień nazwę'), icon: 'pencil', act: () => wszNazwij(id) },
-    { label: t('Powiel'), icon: 'copy', act: () => { const cur = store.cur, n = addSpace(spaceName(sp) + ' ' + t('(kopia)'), glOsobno(remapLayout(sp.L, new Set(), store.views)), sp.preset, id, sp.purpose); setSpace(cur); WSZ.zazn = n.id; wszRysuj(); } },
+    { label: t('Powiel'), icon: 'copy', act: () => { const cur = store.cur, n = krokNowego(cur, () => powielPulpit(sp)); setSpace(cur); WSZ.zazn = n.id; wszRysuj(); } },
     { label: t('Zapisz jako wzór'), desc: t('stanie niżej, a klik zrobi z niego nowy pulpit'), icon: 'save', act: () => wszZapiszWzor(id) },
     i > 0 ? { label: t('Przesuń wcześniej'), icon: 'arrowL', act: () => wszPrzestaw(id, i - 1) } : null,
     i < store.spaces.length - 1 ? { label: t('Przesuń dalej'), icon: 'arrowR', act: () => wszPrzestaw(id, i + 1) } : null,
@@ -31517,6 +31570,11 @@ function glWidoczne() {
   for (const sp of store.spaces) if (!sa.has(sp.id)) { gora.add(sp.id); idz(sp); }
   return store.spaces.filter(sp => gora.has(sp.id));
 }
+/* the desks that lie in this one and nowhere else, all the way down: they go to the trash with it and come back with it. Left behind, they stood among the tabs as something he never put there (the second line, 25 Dec) */
+function glTylkoTu(sp) {
+  const w = new Set(), idz = x => { for (const [, q] of glWpisy(x)) { const y = store.spaces.find(z => z.id === q.p); if (y && y !== sp && !w.has(y)) { w.add(y); idz(y); } } }; idz(sp);
+  for (let zmiana = true; zmiana;) { zmiana = false; for (const y of [...w]) if (store.spaces.some(x => x !== sp && x !== y && !w.has(x) && glMa(x, y.id))) { w.delete(y); zmiana = true; } } return [...w];
+}
 const glPusty = sp => !sp.L.tree && !sp.L.floats.length && !podlogaMaCos(sp.L.podloga || {}) && !arr(sp.L.closed).length;
 const glNietkniety = sp => glPusty(sp) && GL.swieze.get(sp.id) === sp.name && !sp.purpose && JSON.stringify(obj(obj(obj(sp.L.podloga).d).regula).tlo || 0) === JSON.stringify(nowaPodloga().d.regula.tlo); // empty, and nothing else of his on it either: no name, no background, no purpose
 const glKosz = id => store.trash.find(x => x.kind === 'space' && obj(x.data).sp && x.data.sp.id === id), glZnany = id => store.spaces.find(x => x.id === id) || glKosz(id)?.data.sp || null; // a closed one is known as well: its picture shows what comes back with a double click
@@ -31641,14 +31699,22 @@ const glPowloka = () => ({
    „Powiel” and a new desk from a saved one gave a second picture of the same inner desk, so what he moved inside the copy moved in the first one as well. A copy gets its own ones, all the way down; a ring of desks is copied once.
    What lies inside goes into the saved one with it, because by then the inner desk may be long gone */
 function glWnetrza(L1, zn = {}) { for (const [, w] of glWpisy({ L: L1 })) { const sp = zn[w.p] ? null : glZnany(w.p); if (!sp) continue; zn[w.p] = { name: sp.name, purpose: sp.purpose || '', L: clone(sp.L) }; glWnetrza(sp.L, zn); } return zn; }
-const glPulpitZ = (p, z, views) => { if (!z || !validLayout(z.L, TYPES)) return null; const sp = { id: p, name: uniqueName(String(z.name || t('Pulpit')).slice(0, 60)), preset: null, purpose: String(z.purpose || ''), L: remapLayout(z.L, new Set(), { ...store.views, ...obj(views) }) }; for (const w of Object.values(sp.L.wins)) if (w.type === 'notatki') ensureNoteWin(store, w); store.spaces.push(sp); return sp; };
-function glOsobno(L1, d = null, nowe = new Map()) { // L1: a layout that stands nowhere yet; gives it back with pictures of new desks. d: the saved one or the file it came from
-  const dod = glDod(L1), w1 = obj(d && d.wnetrza); for (const [id, w] of glWpisy({ L: L1 })) {
-    if (!nowe.has(w.p)) { const p = uid('u'); nowe.set(w.p, p); const sp = glPulpitZ(p, w1[w.p] || glZnany(w.p), d && d.views); if (sp) glOsobno(sp.L, d, nowe); }
+const glPulpitZ = (p, z, views, zNotatkami = true) => { if (!z || !validLayout(z.L, TYPES)) return null; const sp = { id: p, name: uniqueName(String(z.name || t('Pulpit')).slice(0, 60)), preset: null, purpose: String(z.purpose || ''), L: remapLayout(z.L, new Set(), { ...store.views, ...obj(views) }) }; if (zNotatkami) for (const w of Object.values(sp.L.wins)) if (w.type === 'notatki') ensureNoteWin(store, w); store.spaces.push(sp); return sp; };
+function glOsobno(L1, d = null, nowe = new Map(), kartki = new Map()) { // L1: a layout that stands nowhere yet; gives it back with pictures of new desks. d: the saved one or the file it came from; nowe: a desk → its copy, also the one L1 itself is made from, so a ring closes in the copy; kartki: a page of notes → its copy, null: the pages stay the ones they were (a file read in)
+  const dod = glDod(L1), w1 = obj(d && d.wnetrza); if (kartki) notatkiOsobne(L1, obj(d && d.notes), kartki); for (const [id, w] of glWpisy({ L: L1 })) {
+    if (!nowe.has(w.p)) { const p = uid('u'); nowe.set(w.p, p); const sp = glPulpitZ(p, w1[w.p] || glZnany(w.p), d && d.views, !kartki); if (sp) glOsobno(sp.L, d, nowe, kartki); }
     dod[id] = { ...w, p: nowe.get(w.p) };
   }
   return L1;
 }
+/* A page of notes in a copy is a page of its own, with the words it had when the pattern was saved. Shared, what he wrote on the new desk stood in the first one and in every desk made from that pattern (the second
+   line, 25 Dec). One page in two windows of the copy stays one page */
+function notatkiOsobne(L1, teksty, kartki) {
+  for (const w of [...Object.values(L1.wins), ...arr(L1.closed).map(c => c && c.win).filter(Boolean)]) { const id = w.type === 'notatki' && w.st && w.st.note; if (!id) continue;
+    if (!kartki.has(id)) { const x = teksty[id], tx = typeof x === 'string' ? x : obj(x).text; kartki.set(id, noteNew(typeof tx === 'string' ? tx : (store.notes[id] || {}).text || '')); } w.st = { ...w.st, note: kartki.get(id) }; }
+}
+/* „Powiel”, wherever it stands: a copy through and through */
+function powielPulpit(sp, L0 = sp.L) { const id = uid('u'); return addSpace(spaceName(sp) + ' ' + t('(kopia)'), glOsobno(remapLayout(L0, new Set(), store.views), null, new Map([[sp.id, id]])), sp.preset, sp.id, sp.purpose, false, id); }
 /* a saved one read back into its own desk keeps the pictures it had: the same desks, and those that are gone come back as they were when it was saved */
 function glOdtworz(d) { for (const [p, z] of Object.entries(obj(d && d.wnetrza))) if (!glZnany(p)) glPulpitZ(p, z, d.views); }
 
