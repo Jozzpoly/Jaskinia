@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rdzen } from './miejsce.mjs';
 import { sqlZNode } from './sql-node.mjs';
-import { liczacySql, Budzet, naglowekKosztu, LIMIT_KONTA, UDZIAL_AUTOMATU } from './budzet.mjs';
+import { liczacySql, Budzet, naglowekKosztu, LIMIT_KONTA, UDZIAL_AUTOMATU, drogaZadania } from './budzet.mjs';
 import { Miejsce } from './miejsce-do.mjs';
 
 // Baza, która podaje liczby wierszy tak jak baza Durable Object: na kursorze. Uproszczenie sprawdzianu: zapytanie
@@ -219,4 +219,15 @@ test('B7. opis budżetu niesie rozmiar bazy i sufity planu; zdanie mówi, ile z 
   const b2 = new Budzet(r2, { czytane: 0, zapisane: 0 });
   assert.equal(b2.opis().rozmiar_bazy, null);
   assert.equal(zdanieRozmiaru(b2.opis()), '');
+});
+
+// 25 XII 2026: dom padł o 0:20, a suma doby nie mówiła, co ją zjadło
+test('B8. opis mówi, którędy schodzi pula: żądania z różnymi id to jedna droga, obudzenie obiektu osobno, a po zaśnięciu i po północy nic nie ginie', () => {
+  const d = (m, u) => drogaZadania(m, new URL('https://dom.test' + u)), id = '1jwahfvwh9hanxymxwjs3412vg'; assert.deepEqual([d('GET', '/api/srodowisko/spis?rodzaj=gosc/1&ile=5'), d('GET', '/rzecz/coopege-' + id), d('GET', '/api/praca/' + id), d('POST', '/api/srodowisko/ruch'), d('GET', '/gosc/' + 'a'.repeat(64)), d('GET', '/api/srodowisko/spis?od=7')],
+    ['/api/srodowisko/spis gosc/1', '/rzecz/<id>', '/api/praca/<id>', 'POST /api/srodowisko/ruch', '/gosc/<zapis>', '/api/srodowisko/spis od']);
+  let teraz = Date.UTC(2026, 11, 25, 10); const sql = liczacySql(sqlZLiczbami()), r = new Rdzen(sql, { teraz: () => teraz }), b = new Budzet(r, sql.licznik, { teraz: () => teraz });
+  for (let i = 0; i < 3; i++) { const z = b.otworz(); r.ustawMeta('a' + i, i); b.zamknij(z, 'POST /api/srodowisko/ruch'); } b.dolicz('rozruch obiektu', { czytane: 5000, zapisane: 0 }); const z = b.otworz(); r.ustawMeta('x', 1); b.zamknij(z, '/api/x');
+  const pierwsze = b.opis().drogi; assert.deepEqual([pierwsze[0].droga, pierwsze[0].czytane, pierwsze.find((x) => x.droga === 'POST /api/srodowisko/ruch').razy], ['rozruch obiektu', 5000, 3]);
+  const b2 = new Budzet(r, sql.licznik, { teraz: () => teraz }); assert.deepEqual(b2.opis().drogi, pierwsze, 'obiekt zasnął i wstał'); for (let i = 0; i < 100; i++) b2.dolicz('/droga' + i, { czytane: 1 }); assert.ok(b2.drogi.size <= 61); assert.ok(b2.drogi.get('inne')[0] > 30);
+  teraz += 86400000; const jutro = new Budzet(r, sql.licznik, { teraz: () => teraz }); assert.deepEqual(jutro.opis().drogi, []); assert.equal(jutro.opis().wczoraj.drogi[0].droga, 'rozruch obiektu');
 });
