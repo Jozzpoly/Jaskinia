@@ -21394,7 +21394,7 @@ function pdlCtx(rodzaj, s) {
           zapiszOko: x => { if ('krok' in x) zp.z.dolacz(); if (Number.isFinite(x.t)) zp.z.ustawStan(x.t, s.tenSam ? null : x.t >= 0.5 ? t('mozaika na pulpicie') : t('z mozaiki na pulpit')); }, // a pattern taken and the state it stands in are one step
           ktoWidzi: () => t('Leży na tym pulpicie. Gotowe? Kliknij obok.'), pusto: () => (phone ? t('Przytrzymaj palec w pustym miejscu, a położysz tu, co chcesz.') : t('Plus na dole albo T otwiera okno, prawy klik kładzie tu, co chcesz, a dwuklik pisze karteczkę.')),
         }) }),
-      gotowe: inst => { s.inst = inst; if (PDL.zazn && inst.api.zaznacz) inst.api.zaznacz(PDL.zazn); PDL.zazn = null; if (s.u !== space.id) podlogaStan(); },
+      gotowe: inst => { s.inst = inst; if (PDL.zazn && inst.api.zaznacz) inst.api.zaznacz(PDL.zazn); PDL.zazn = null; if (s.u !== space.id || rodzaj === 'd') podlogaStan(); }, // the layout may have changed while the engine was starting: an agent's note came in between and was not drawn until the next move (25 Dec)
     } };
   return c;
 }
@@ -24001,6 +24001,8 @@ function renderRozmowa(box, c) {
     const tok = stol.querySelector('.rz-tok');
     if (tok && tok.clientHeight > 0 && !przew.przyDole) { przew.scroll = tok.scrollTop; przew.kotwica = kotwicaZ(tok); }
     if (jeden) { const z = jeden(), kk = rzKlucz(z.dotyczy); if (z.dotyczy.length && !RZ.puste.has(kk)) RZ.puste.set(kk, { k: kk, dotyczy: z.dotyczy }); stan.domyslny = z.dotyczy.length ? kk : null; }
+    // a window set at a thing nobody has spoken at yet stands there with an empty talk and its field: a desk left for him showed the list of all talks instead (25 Dec)
+    const przy = c.win.st.watek; if (!jeden && RZ.t && przy && /^[0-9a-hjkmnp-tv-z]{26}$/.test(przy) && !RZ.puste.has(przy) && !rzWatki().some(w => w.k === przy)) RZ.puste.set(przy, { k: przy, dotyczy: [przy] });
     const watki = jeden ? rzWatki() : zDoCiebie(rzWatki()); // „Do Ciebie” stands first (55i-do-ciebie.js)
     rzDoczytajNazwy([...new Set(watki.flatMap(w => w.dotyczy))]);
     // „Pokaż” przy świeżym słowie: otwiera jego rozmowę i podświetla je, gdy tylko dom je odda

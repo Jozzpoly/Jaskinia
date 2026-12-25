@@ -1240,6 +1240,8 @@ function renderRozmowa(box, c) {
     const tok = stol.querySelector('.rz-tok');
     if (tok && tok.clientHeight > 0 && !przew.przyDole) { przew.scroll = tok.scrollTop; przew.kotwica = kotwicaZ(tok); }
     if (jeden) { const z = jeden(), kk = rzKlucz(z.dotyczy); if (z.dotyczy.length && !RZ.puste.has(kk)) RZ.puste.set(kk, { k: kk, dotyczy: z.dotyczy }); stan.domyslny = z.dotyczy.length ? kk : null; }
+    // a window set at a thing nobody has spoken at yet stands there with an empty talk and its field: a desk left for him showed the list of all talks instead (25 Dec)
+    const przy = c.win.st.watek; if (!jeden && RZ.t && przy && /^[0-9a-hjkmnp-tv-z]{26}$/.test(przy) && !RZ.puste.has(przy) && !rzWatki().some(w => w.k === przy)) RZ.puste.set(przy, { k: przy, dotyczy: [przy] });
     const watki = jeden ? rzWatki() : zDoCiebie(rzWatki()); // „Do Ciebie” stands first (55i-do-ciebie.js)
     rzDoczytajNazwy([...new Set(watki.flatMap(w => w.dotyczy))]);
     // „Pokaż” przy świeżym słowie: otwiera jego rozmowę i podświetla je, gdy tylko dom je odda
