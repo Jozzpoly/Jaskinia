@@ -32,6 +32,7 @@ function undo() {
   if (startCofa) { startCofa++; return; } // a step of Start is on its way to the house: this one goes after it, in its own turn
   const s0 = H().undo.pop();
   if (!s0) { jtoast(t('Nie ma czego cofnąć')); return; }
+  if (s0.razem) { s0.razem.cofnij(); updateUndoUI(); return; } // a move that touched more than one tab (59f-wszystkie.js)
   if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().undo = []; updateUndoUI(); jtoast(t('Nie ma czego cofnąć')); return; } // written by a build whose layouts this one cannot read
   H().redo.push({ label: s0.label, L: clone(L), ...krokZnaki(s0) }); H().redoT = Date.now();
@@ -72,6 +73,7 @@ function cofanieTekst(uklady, historia) {
     const wez = kroki => {
       const out = []; let po = teraz;
       for (const k of kroki.slice().reverse()) {
+        if (k.razem) continue; // its way back lives in this page only
         if (k.start) { out.push({ label: k.label, t: k.t, start: k.start }); if (k.L) po = JSON.stringify(bezPatrzenia(k.L)); continue; }
         const L1 = JSON.stringify(bezPatrzenia(k.L));
         if (L1 === po) continue;
@@ -175,7 +177,7 @@ function buildChrome() {
   const snap = h('button', { class: 'jk-snap', type: 'button', onclick: e => (hasMiejsce() ? cnOtworz() : snapInfo(e.currentTarget)) }); // its age and „N nowych” open „Co nowego” (57d-co-nowego.js); where the data come from is told there and in the menu under the name
   tabsEl = h('div', { class: 'jk-tabs', role: 'tablist', 'aria-label': t('Twoje układy okien') });
   const addBtn = h('button', { class: 'jk-tab-add', type: 'button', title: hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), 'aria-label': hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), onclick: e => newSpaceMenu(e.currentTarget) }, icon('plus', 14));
-  const allBtn = ibtn('layers', t('Wszystkie układy'), e => allSpacesMenu(e.currentTarget), 'jk-tall');
+  const allBtn = ibtn('layers', t('Wszystkie pulpity (W)'), () => wszystkiePulpity(), 'jk-tall'); // 59f-wszystkie.js
   allBtn.append(h('span', { class: 'jk-more', text: t('Więcej') })); // the word shows only when some tabs are not in the bar (zmiescPas)
   tabsW = h('nav', { class: 'jk-tabs-w', 'aria-label': t('Układy') }, tabsEl, allBtn, addBtn);
   spaceBtn = h('button', { class: 'jk-spacebtn', type: 'button', 'aria-haspopup': 'menu', onclick: e => allSpacesMenu(e.currentTarget) });
@@ -1078,6 +1080,7 @@ function pelnyTelefon(id, wl) {
 let lastGameWin = null; // the game window Jozz used last: where a plain "Zagraj" goes
 // bezKlawiatury: the window becomes the focused one, but the keyboard's place in the page stays (a key pressed over it, below)
 function focusWin(id, bezKlawiatury) {
+  mruZapisz(id); // Alt+` (59f-wszystkie.js)
   if (L.wins[id]?.type === 'gra') lastGameWin = id;
   if (phone) telOkno = id; zywaFokus(id); if (ramkaReki !== id) ramkaReki = null; // 52d, 52f: where the hand is, said by the tool itself
   const e0 = LIVE.get(id); if (e0) e0.rekaGdzieIndziej = false; // he came back to it by its bar or a key (rekaWOknie, 52-przyrzady.js)
@@ -2451,6 +2454,7 @@ function mainMenu(anchor) {
     // the main address belongs to people since 24 Dec 2026 and takes him straight here, so the way to see it as they do stands in his menu
     hasMiejsce() ? { label: t('Strona z grami dla ludzi'), desc: t('to widzi znajomy pod głównym adresem'), icon: 'ext', act: () => { window.open('/?gry', '_blank', 'noopener'); } } : null,
     { sep: true },
+    { label: t('Wszystkie pulpity'), desc: t('każdy jako obrazek; przenoś okna, zamykaj, nazywaj'), icon: 'layers', hint: 'W', act: () => wszystkiePulpity() },
     { label: t('Zapisz ten układ'), desc: t('zapamiętaj „{0}” w obecnym kształcie', spaceName(space)), icon: 'save', hint: 'Ctrl+S', act: () => saveCurrent() },
     { label: t('Zapisane układy i kopie…'), icon: 'archive', act: () => openSettings('uklady') },
     { label: nTrash ? t('Kosz ({0})', nTrash) : t('Kosz'), desc: t('usunięte układy i notatki bez okna'), icon: 'trash', act: () => openSettings('kosz') },
@@ -2745,6 +2749,7 @@ function newSpaceMenu(anchor) {
 }
 function allSpacesMenu(anchor) {
   openMenu(anchor, [
+    { label: t('Wszystkie pulpity'), desc: t('każdy jako obrazek'), icon: 'layers', act: () => wszystkiePulpity() },
     { head: t('Twoje układy') },
     ...store.spaces.map(sp => ({ label: spaceName(sp), desc: sp.purpose || tn(leafIds(sp.L.tree).length + sp.L.floats.length, 'okno', 'okna', 'okien'), checked: sp.id === store.cur, act: () => setSpace(sp.id) })),
     { sep: true },

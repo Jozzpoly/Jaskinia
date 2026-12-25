@@ -1,0 +1,362 @@
+/* ---------- all desks at a glance, and Alt+Tab (24/25 Dec 2026) ----------
+   Jozz, 17 Dec: „każda indywidualna akcja czy kampanie może wymagać od nas własnie tego aby odpowiednio dobrać okna, narzedzia i cały workspace” and „to aby w tym
+   wszystkim muc sie połapać odnaleść i dobrze czuc od tego zależy czy ten workspace da nam skrzydła czy będzie ograniczeniem”. Until that night the layers icon gave a list
+   of names with a number of windows. Now every desk stands as a picture of itself: the windows where they stand, the icons of its desk, the background. Nothing is
+   photographed and nothing is asked of the network: a picture is drawn from the layout, the same numbers that draw the screen. */
+const WSZ = { el: null, siatka: null, obce: null, filtrEl: null, filtr: '', zazn: null, nazwa: null, klik: 0, barwy: null, obs: null };
+const wszAsp = () => (phone ? 4 / 3 : (stage.clientWidth || 1600) / (stage.clientHeight || 900));
+const wszScena = () => (phone ? { w: 1600, h: 1200 } : { w: stage.clientWidth || 1600, h: stage.clientHeight || 900 });
+const wszMniejRuchu = () => document.documentElement.dataset.motion === 'less' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---- one step of history for a move that touches more than one tab: Ctrl+Z takes it back, from the overlay and after it ---- */
+function krokWspolny(label, cofnij, karty = []) {
+  const k = { done: false, cofnij() { if (this.done) return undo(); this.done = true; cofnij(); logEv(t('cofnięte: {0}', label)); jtoast(t('Cofnięte: {0}', label)); wszRysuj(); } };
+  for (const id of new Set([store.cur, ...karty])) { if (!store.spaces.some(s => s.id === id)) continue; const hh = hist[id] || (hist[id] = { undo: [], redo: [] }); hh.undo.push({ label, razem: k, t: Date.now() }); if (hh.undo.length > 120) hh.undo.shift(); hh.redo = []; }
+  logEv(label); updateUndoUI(); return k;
+}
+/* a window goes to another tab with whatever runs in it: a game is not loaded again. Name agreed with the other ways of doing it (tab bar, window menu) */
+function oknoNaZakladke(idOkna, idZakladki) {
+  const src = store.spaces.find(s => s.L.wins[idOkna]), dst = store.spaces.find(s => s.id === idZakladki);
+  if (!src || !dst || src === dst) return false;
+  const nazwa = winTitle0(src.L.wins[idOkna]), przed = [JSON.stringify(src.L), JSON.stringify(dst.L)], w = clone(src.L.wins[idOkna]);
+  if (!closeWin(src.L, idOkna)) return false;
+  if (src.L.wins[idOkna]) { const n = newWinId(); src.L.wins[n] = src.L.wins[idOkna]; delete src.L.wins[idOkna]; src.L.tree = replaceLeaf(src.L.tree, idOkna, n); } // the last window of a grid stays, emptied, under a number of its own
+  const D = dst.L, pusty = leafIds(D.tree).find(x => (D.wins[x] || {}).type === 'wybor');
+  D.wins[idOkna] = w;
+  if (pusty) { delete D.wins[pusty]; D.tree = replaceLeaf(D.tree, pusty, idOkna); }
+  else { const k = (D.floats.length % 5) * 0.03; D.floats.push({ id: idOkna, x: 0.2 + k, y: 0.12 + k, w: 0.55, h: 0.68, anchor: null }); }
+  D.focus = idOkna; D.max = null;
+  const po = [JSON.stringify(src.L), JSON.stringify(D)];
+  const przenies = (a, b) => { const rt = RT.get(idOkna); if (rt) rt.space = b.id; if (space === a || space === b) afterChange(); else { persist(); renderTabs(); } };
+  przenies(src, D === dst.L ? dst : src);
+  const krok = krokWspolny(t('okno „{0}” na pulpit „{1}”', nazwa, spaceName(dst)), () => {
+    if (JSON.stringify(src.L) === po[0] && JSON.stringify(dst.L) === po[1]) { for (const [s, tx] of [[src, przed[0]], [dst, przed[1]]]) { for (const k of Object.keys(s.L)) delete s.L[k]; Object.assign(s.L, JSON.parse(tx)); } przenies(dst, src); }
+    else if (dst.L.wins[idOkna] && store.spaces.includes(src)) { const o = dst.L.wins[idOkna]; closeWin(dst.L, idOkna); if (!src.L.wins[idOkna]) { src.L.wins[idOkna] = o; src.L.floats.push({ id: idOkna, x: 0.2, y: 0.15, w: 0.55, h: 0.65, anchor: null }); } przenies(dst, src); }
+  }, [src.id, dst.id]);
+  jtoast(t('„{0}” jest na pulpicie „{1}”.', nazwa, spaceName(dst)), { label: t('Cofnij'), act: () => { if (!krok.done) krok.cofnij(); } });
+  return true;
+}
+const winTitle0 = w => nazwaOkna(w);
+
+/* ---- the picture of one tab ---- */
+const wszProjekt = w => { const n = w.pin || (typeOf(w).follows || w.type === 'gra' ? store.sel : null); return n && R[n] ? R[n] : null; };
+function wszOknoMini(id, w, r, klasa) {
+  const p = wszProjekt(w), o = p && (w.type === 'gra' || w.type === 'karta') && B.obrazGry(p), nazwa = nazwaOkna(w), pelna = nazwa + (p && !nazwa.includes(p.short) ? ': ' + p.short : '');
+  return h('div', { class: 'wsz-win' + klasa, 'data-win': id, 'data-typ': w.type, 'data-n': pelna.toLowerCase(), title: pelna, style: `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%` },
+    h('span', { class: 'wsz-gl' }, icon(typeOf(w).glyph, 11), h('b', { text: w.type === 'gra' && p ? p.short : nazwa })),
+    h('span', { class: 'wsz-tr' }, o ? h('img', { src: o.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }) : icon(typeOf(w).glyph, 18, 'wsz-zn')));
+}
+function wszOkna(sp) {
+  const L1 = sp.L, { w: W, h: Hh } = wszScena(), proc = r => ({ x: +(r.x / W * 100).toFixed(2), y: +(r.y / Hh * 100).toFixed(2), w: +(r.w / W * 100).toFixed(2), h: +(r.h / Hh * 100).toFixed(2) });
+  const siatka = L1.tree ? layoutRects(L1.tree, W, Hh).wins : {}, out = [];
+  if (L1.max && L1.wins[L1.max]) return [wszOknoMini(L1.max, L1.wins[L1.max], { x: 0, y: 0, w: 100, h: 100 }, ' cale')];
+  for (const [id, r] of Object.entries(siatka)) if (L1.wins[id]) out.push(wszOknoMini(id, L1.wins[id], proc(r), ''));
+  for (const f of L1.floats) if (L1.wins[f.id] && !f.przy) out.push(wszOknoMini(f.id, L1.wins[f.id], proc(floatPx(f, W, Hh)), ' luzem'));
+  return out;
+}
+/* the desk under the windows, when the tab has one: its background and its things as small plates, where the hand put them */
+function wszPulpit(sp) {
+  const P = sp.L.podloga; if (!P) return [];
+  const d = P.d || {}, regula = d.regula || {}, u = d.uklad || {}, { w: W, h: Hh } = wszScena(), H1 = Math.max(1, Hh - 30), tlo = h('div', { class: 'wsz-tlo' }), T = regula.tlo;
+  if (T && T.r === 'barwa' && WSZ.barwy && WSZ.barwy[T.b]) { const [, kat, j, c] = WSZ.barwy[T.b]; tlo.style.backgroundImage = `linear-gradient(${kat}deg, light-dark(${j[0]}, ${c[0]}), light-dark(${j[1]}, ${c[1]}))`; }
+  else if (T && T.r === 'gra' && R[T.repo] && B.obrazGry(R[T.repo])) tlo.style.backgroundImage = `url("${B.obrazGry(R[T.repo]).src}")`;
+  else if (T && T.r === 'okno') tlo.classList.add('niebo');
+  const rzeczy = Object.entries(u.miejsca || {}).map(([id, m]) => {
+    if (!m || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return null;
+    const wpis = (regula.dodane || {})[id], ww = m.w || m.szer || 106, hh = m.h || m.wys || 72, p = wpis ? (wpis.r === 'gra' ? R[wpis.repo] : null) : R[id] || R[Object.keys(repoRzeczy()).find(n => repoRzeczy()[n] === id)], o = p && B.obrazGry(p);
+    const nazwa = (wpis && (wpis.moja || wpis.n || wpis.tekst)) || (p && p.short) || '';
+    return h('i', { class: 'wsz-ik' + (wpis ? ' r-' + wpis.r : ''), 'data-n': String(nazwa).toLowerCase().slice(0, 60), style: `left:${((m.x - ww / 2) / W * 100).toFixed(2)}%;top:${((m.y - hh / 2) / Hh * 100).toFixed(2)}%;width:${(ww / W * 100).toFixed(2)}%;height:${(hh / H1 * H1 / Hh * 100).toFixed(2)}%` },
+      o ? h('img', { src: o.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }) : h('span', { text: String(nazwa).trim().slice(0, 1).toUpperCase() }));
+  }).filter(Boolean);
+  if (P.start && !rzeczy.length) for (let i = 0; i < 12; i++) rzeczy.push(h('i', { class: 'wsz-ik duch', style: `left:${2 + Math.floor(i / 4) * 8}%;top:${5 + (i % 4) * 20}%;width:6.5%;height:14%` }));
+  return [tlo, ...rzeczy, h('i', { class: 'wsz-pas' })];
+}
+function wszKafel(sp) {
+  const n = leafIds(sp.L.tree).length + sp.L.floats.filter(f => !f.przy).length, sch = (sp.L.closed || []).length;
+  const k = h('div', { class: 'wsz-k' + (sp.id === store.cur ? ' tu' : '') + (WSZ.zazn === sp.id ? ' zazn' : ''), 'data-sp': sp.id, role: 'option', 'aria-selected': String(WSZ.zazn === sp.id), 'aria-label': spaceName(sp) },
+    h('div', { class: 'wsz-mini' + (sp.L.podloga ? ' pulpit' : '') }, ...wszPulpit(sp), ...wszOkna(sp)),
+    store.spaces.length > 1 ? h('button', { class: 'wsz-x', type: 'button', title: t('Zamknij pulpit „{0}” (do kosza; Ctrl+Z oddaje)', spaceName(sp)), 'aria-label': t('Zamknij pulpit „{0}”', spaceName(sp)) }, icon('close', 13)) : null,
+    h('div', { class: 'wsz-pod' }, h('span', { class: 'wsz-nazwa', title: t('Dwuklik: zmień nazwę'), text: spaceName(sp) }), h('small', { text: tn(n, 'okno', 'okna', 'okien') + (sch ? ' · ' + t('schowane: {0}', sch) : '') })));
+  return k;
+}
+const wszPustyKafel = () => h('div', { class: 'wsz-k nowy' + (WSZ.zazn === '+' ? ' zazn' : ''), 'data-sp': '+', role: 'option', 'aria-label': t('Pusty pulpit') },
+  h('div', { class: 'wsz-mini' }, icon('plus', 26)), h('div', { class: 'wsz-pod' }, h('span', { class: 'wsz-nazwa', text: t('Pusty pulpit') }), h('small', { text: t('nowa zakładka, czysta') })));
+
+/* ---- desks agents left in the house (59e-pulpit.js) ---- */
+const wszObceLista = () => (PULPITY.lista || []).filter(p => !p.jego && !store.spaces.some(s => s.dom && s.dom.id === p.id)).slice(0, 8);
+function wszObceRysuj() {
+  if (!WSZ.el) return;
+  const l = hasMiejsce() ? wszObceLista() : [];
+  WSZ.obce.hidden = !l.length;
+  fill(WSZ.obce, h('span', { class: 'wsz-h', text: t('Zostawione przez agentów') }), h('div', { class: 'wsz-obce-r' }, l.map(p => h('button', { class: 'wsz-ob', type: 'button', 'data-dom': p.id, 'data-n': String(p.nazwa).toLowerCase(), title: [p.nazwa, p.poco].filter(Boolean).join('\n'), onclick: () => { wszZamknij(); rzeczZAdresu(p.id); } },
+    h('span', { class: 'wsz-mini' }, (p.szkic || []).map(([x, y, w, hh, typ, repo]) => wszOknoMini('', { type: TYPES[typ] ? typ : 'wybor', pin: repo || null, st: {} }, { x, y, w, h: hh }, ''))),
+    h('span', { class: 'wsz-ob-t' }, h('b', { text: p.nazwa || t('Pulpit') }), h('small', { text: [p.kto, ago(Math.round(p.kiedy / 1000))].filter(Boolean).join(' · ') }))))));
+}
+
+/* ---- the grid: as big as the screen lets them be ---- */
+function wszRozmiar() {
+  if (!WSZ.el) return;
+  const s = WSZ.siatka, ile = s.children.length, W = s.clientWidth, Hh = s.clientHeight, g = 26, cap = 46;
+  if (!ile || !W) return;
+  if (phone) { s.style.setProperty('--wsz-w', Math.floor((W - 12) / 2) + 'px'); return; }
+  const a = wszAsp(); let best = 150;
+  for (let c = 1; c <= ile; c++) { const r = Math.ceil(ile / c), w = Math.min((W - (c - 1) * g) / c, ((Hh - r * cap - (r - 1) * g) / r) * a); if (w > best) best = w; }
+  s.style.setProperty('--wsz-w', Math.floor(Math.min(best, Math.min(560, W))) + 'px');
+}
+function wszRysuj() {
+  if (!WSZ.el || WSZ.nazwa) return;
+  if (WSZ.zazn !== '+' && !store.spaces.some(s => s.id === WSZ.zazn)) WSZ.zazn = store.cur;
+  const sc = WSZ.siatka.scrollTop;
+  WSZ.siatka.style.setProperty('--wsz-asp', wszAsp().toFixed(3));
+  fill(WSZ.siatka, store.spaces.map(wszKafel), wszPustyKafel());
+  wszObceRysuj(); wszRozmiar(); wszFiltr(false); WSZ.siatka.scrollTop = sc;
+}
+function wszFiltr(przeskocz = true) {
+  const q = WSZ.filtr.trim().toLowerCase();
+  WSZ.filtrEl.textContent = WSZ.filtr || t(phone ? 'Dotknij pulpit, żeby przejść; przytrzymaj, żeby zmienić' : 'Pisz, żeby znaleźć · strzałki i Enter · Delete zamyka · Esc wraca');
+  WSZ.filtrEl.classList.toggle('pisze', !!WSZ.filtr);
+  let pierwszy = null, jest = false;
+  for (const k of WSZ.siatka.querySelectorAll('.wsz-k:not(.nowy)')) {
+    const sp = store.spaces.find(s => s.id === k.dataset.sp), poNazwie = !!q && spaceName(sp).toLowerCase().includes(q);
+    let trafia = 0; for (const e of k.querySelectorAll('[data-n]')) { const tak = !!q && e.dataset.n.includes(q); e.classList.toggle('trafione', tak); if (tak) trafia++; }
+    const ok = !q || poNazwie || trafia > 0; k.classList.toggle('nie', !ok);
+    if (ok && !pierwszy) pierwszy = k.dataset.sp;
+    if (ok && k.dataset.sp === WSZ.zazn) jest = true;
+  }
+  if (przeskocz && q && !jest && pierwszy) wszZaznacz(pierwszy);
+}
+function wszZaznacz(id) {
+  WSZ.zazn = id;
+  for (const k of WSZ.siatka.children) { const tak = k.dataset.sp === id; k.classList.toggle('zazn', tak); k.setAttribute('aria-selected', String(tak)); if (tak) k.scrollIntoView({ block: 'nearest' }); }
+}
+
+/* ---- the scene shrinks into its picture, and the chosen picture grows into the scene ---- */
+function wszPrzejscie(mini, wejscie) {
+  if (wszMniejRuchu() || !mini || !WSZ.el.animate) return 0;
+  const s = stageRect(), m = mini.getBoundingClientRect(), g = WSZ.siatka.getBoundingClientRect(); if (!m.width || !s.width) return 0;
+  const k = s.width / m.width, tx = s.left - g.left - (m.left - g.left) * k, ty = s.top - g.top - (m.top - g.top) * k;
+  const duzy = { transform: `translate(${tx}px, ${ty}px) scale(${k})` }, maly = { transform: 'none' }, ms = 210, o = { duration: ms, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'both' };
+  WSZ.siatka.style.transformOrigin = '0 0';
+  WSZ.siatka.animate(wejscie ? [duzy, maly] : [maly, duzy], o);
+  WSZ.el.animate(wejscie ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], wejscie ? { ...o, duration: 140 } : { ...o, delay: 60, duration: ms - 60 });
+  return ms;
+}
+const wszMini = id => WSZ.siatka.querySelector(`.wsz-k[data-sp="${id}"] .wsz-mini`);
+function wszZamknij(mini = null) {
+  const el = WSZ.el; if (!el) return;
+  clearTimeout(WSZ.klik); wszNazwaKoniec(true); closeMenus();
+  const ms = wszPrzejscie(mini || wszMini(store.cur), false);
+  WSZ.el = null; WSZ.obs?.disconnect(); PULPITY.rysuj.delete(wszObceRysuj); el.classList.add('wychodzi');
+  if (ms) setTimeout(() => el.remove(), ms); else el.remove();
+}
+function wszPrzejdz(id, win) {
+  if (!WSZ.el) return;
+  if (id === '+') return wszNowy();
+  const sp = store.spaces.find(s => s.id === id); if (!sp) return;
+  const mini = wszMini(id);
+  if (id !== store.cur) setSpace(id);
+  if (win && L.wins[win]) { if (phone) phoneSwitch(win); else { focusWin(win); if (isFloat(win)) raiseFloat(win); if (L.max && L.max !== win) toggleMax(win); } }
+  wszZamknij(mini);
+}
+function wszNowy() {
+  wszZamknij();
+  if (typeof nowyPulpit === 'function') nowyPulpit(); else addSpace(t('Pulpit'), presetLayout('pusty'));
+}
+function wszUsun(id) {
+  const i = store.spaces.findIndex(s => s.id === id); if (i < 0 || store.spaces.length < 2) return;
+  const sp = store.spaces[i], nazwa = spaceName(sp), bylem = store.cur;
+  deleteSpace(id);
+  const tr = store.trash.find(x => x.kind === 'space' && x.data.sp.id === id); if (!tr) return;
+  const krok = krokWspolny(t('zamknięcie pulpitu „{0}”', nazwa), () => { const cur = store.cur; if (restoreTrash(tr.id)) { if (bylem !== id && store.spaces.some(s => s.id === cur)) setSpace(cur); } });
+  jtoast(t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa), { label: t('Cofnij'), act: () => { if (!krok.done) krok.cofnij(); } });
+  WSZ.zazn = (store.spaces[Math.min(i, store.spaces.length - 1)] || {}).id; wszRysuj();
+}
+function wszPrzestaw(id, na) {
+  const i = store.spaces.findIndex(s => s.id === id), j = Math.max(0, Math.min(store.spaces.length - 1, na));
+  if (i < 0 || i === j) return;
+  const bylo = store.spaces.map(s => s.id), [sp] = store.spaces.splice(i, 1);
+  store.spaces.splice(j, 0, sp); renderTabs(); persist();
+  krokWspolny(t('kolejność pulpitów'), () => { const m = x => { const n = bylo.indexOf(x.id); return n < 0 ? bylo.length : n; }; store.spaces.sort((a, b) => m(a) - m(b)); renderTabs(); persist(); });
+  wszRysuj();
+}
+function wszNazwaKoniec(zapisz) {
+  const n = WSZ.nazwa; if (!n) return; WSZ.nazwa = null;
+  const v = n.inp.value.trim().slice(0, 60), bylo = n.sp.name;
+  if (zapisz && v && v !== spaceName(n.sp)) { n.sp.name = v; renderTabs(); persist(); krokWspolny(t('nazwa pulpitu „{0}”', v), () => { n.sp.name = bylo; renderTabs(); persist(); }); }
+  wszRysuj();
+}
+function wszNazwij(id) {
+  clearTimeout(WSZ.klik);
+  const sp = store.spaces.find(s => s.id === id), el = WSZ.siatka.querySelector(`.wsz-k[data-sp="${id}"] .wsz-nazwa`); if (!sp || !el) return;
+  const inp = h('input', { class: 'wsz-in', value: spaceName(sp), maxlength: 60, 'aria-label': t('Nazwa pulpitu') });
+  el.replaceWith(inp); WSZ.nazwa = { sp, inp };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); wszNazwaKoniec(true); } else if (e.key === 'Escape') { e.preventDefault(); wszNazwaKoniec(false); } });
+  inp.addEventListener('blur', () => wszNazwaKoniec(true));
+  inp.focus(); inp.select();
+}
+function wszMenu(id, anchor, at) {
+  const sp = store.spaces.find(s => s.id === id), i = store.spaces.indexOf(sp); if (!sp) return;
+  openMenu(anchor, [{ head: spaceName(sp) },
+    { label: t('Przejdź tutaj'), icon: 'arrowR', act: () => wszPrzejdz(id) },
+    { label: t('Zmień nazwę'), icon: 'pencil', act: () => wszNazwij(id) },
+    { label: t('Powiel'), icon: 'copy', act: () => { const cur = store.cur, n = addSpace(spaceName(sp) + ' ' + t('(kopia)'), remapLayout(sp.L, new Set(), store.views), sp.preset, id, sp.purpose); setSpace(cur); WSZ.zazn = n.id; wszRysuj(); } },
+    i > 0 ? { label: t('Przesuń wcześniej'), icon: 'arrowL', act: () => wszPrzestaw(id, i - 1) } : null,
+    i < store.spaces.length - 1 ? { label: t('Przesuń dalej'), icon: 'arrowR', act: () => wszPrzestaw(id, i + 1) } : null,
+    { sep: true }, { label: t('Zamknij pulpit (do kosza)'), icon: 'trash', danger: true, disabled: store.spaces.length < 2, act: () => wszUsun(id) },
+  ], at);
+}
+
+/* ---- the hand ---- */
+function wszReka(e) {
+  if (e.button !== 0) return;
+  const k = e.target.closest('.wsz-k'); if (!k || k.dataset.sp === '+' || e.target.closest('.wsz-x, input')) return;
+  const sx = e.clientX, sy = e.clientY, id = k.dataset.sp, win = e.target.closest('.wsz-win');
+  if (e.pointerType === 'touch') { // a finger scrolls; held in place it opens the menu
+    let zegar = setTimeout(() => { koniec(); WSZ.bylRuch = true; navigator.vibrate?.(12); wszMenu(id, k, { x: sx, y: sy }); }, 360);
+    const ruch = ev => { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 9) koniec(); };
+    const koniec = () => { clearTimeout(zegar); removeEventListener('pointermove', ruch, true); removeEventListener('pointerup', koniec, true); removeEventListener('pointercancel', koniec, true); };
+    addEventListener('pointermove', ruch, true); addEventListener('pointerup', koniec, true); addEventListener('pointercancel', koniec, true);
+    WSZ.bylRuch = false; return;
+  }
+  e.preventDefault();
+  WSZ.bylRuch = false;
+  let duch = null, cel = null, ox = 0, oy = 0;
+  const zdejmij = () => { for (const x of WSZ.siatka.querySelectorAll('.cel, .przed, .po, .niesiony')) x.classList.remove('cel', 'przed', 'po', 'niesiony'); duch?.remove(); duch = null; };
+  const ruch = ev => {
+    if (!duch) {
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 7) return;
+      WSZ.bylRuch = true; clearTimeout(WSZ.klik);
+      const zr = win || k.querySelector('.wsz-mini'), r = zr.getBoundingClientRect();
+      ox = sx - r.left; oy = sy - r.top;
+      duch = zr.cloneNode(true); duch.classList.add('wsz-duch'); Object.assign(duch.style, { left: '0', top: '0', width: r.width + 'px', height: r.height + 'px' }); WSZ.el.append(duch);
+      (win || k).classList.add('niesiony');
+    }
+    duch.style.transform = `translate(${ev.clientX - ox}px, ${ev.clientY - oy}px)`;
+    for (const x of WSZ.siatka.querySelectorAll('.cel, .przed, .po')) x.classList.remove('cel', 'przed', 'po');
+    const nad = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.wsz-k'); cel = null;
+    if (!nad || nad.dataset.sp === id) return;
+    if (win) { if (nad.dataset.sp !== '+') { cel = { id: nad.dataset.sp }; nad.classList.add('cel'); } }
+    else if (nad.dataset.sp !== '+') { const i = store.spaces.findIndex(s => s.id === id), j = store.spaces.findIndex(s => s.id === nad.dataset.sp); cel = { j }; nad.classList.add(j < i ? 'przed' : 'po'); }
+  };
+  const koniec = ev => {
+    removeEventListener('pointermove', ruch, true); removeEventListener('pointerup', koniec, true); removeEventListener('pointercancel', koniec, true);
+    const byl = !!duch; zdejmij(); if (!byl || !cel || ev.type === 'pointercancel' || !WSZ.el) return;
+    if (win) { if (oknoNaZakladke(win.dataset.win, cel.id)) { WSZ.zazn = cel.id; wszRysuj(); } } else wszPrzestaw(id, cel.j);
+  };
+  addEventListener('pointermove', ruch, true); addEventListener('pointerup', koniec, true); addEventListener('pointercancel', koniec, true);
+}
+function wszKlik(e) {
+  if (WSZ.bylRuch) { WSZ.bylRuch = false; return; }
+  const x = e.target.closest('.wsz-x'), k = e.target.closest('.wsz-k');
+  if (x) { wszUsun(k.dataset.sp); return; }
+  if (!k) { if (!e.target.closest('.wsz-obce, input, .wsz-top')) wszZamknij(); return; }
+  if (e.target.closest('input')) return;
+  const id = k.dataset.sp;
+  clearTimeout(WSZ.klik);
+  // a click on a name waits a moment: the second one of a double click writes a new name instead
+  if (e.target.closest('.wsz-nazwa') && id !== '+') { if (e.detail < 2) WSZ.klik = setTimeout(() => wszPrzejdz(id), 260); return; }
+  wszPrzejdz(id, e.target.closest('.wsz-win')?.dataset.win);
+}
+function wszystkiePulpity() {
+  if (WSZ.el) { wszZamknij(); return; }
+  closeMenus(); hideSheet();
+  WSZ.filtr = ''; WSZ.zazn = store.cur; WSZ.bylRuch = false;
+  WSZ.filtrEl = h('p', { class: 'wsz-filtr', role: 'status' });
+  WSZ.siatka = h('div', { class: 'wsz-siatka', role: 'listbox', 'aria-label': t('Pulpity') });
+  WSZ.obce = h('div', { class: 'wsz-obce', hidden: true });
+  WSZ.el = h('div', { class: 'jk-wsz' + (phone ? ' tel' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Wszystkie pulpity') },
+    h('div', { class: 'wsz-top' }, h('h2', { text: t('Wszystkie pulpity') }), WSZ.filtrEl, ibtn('close', t('Zamknij (Esc)'), () => wszZamknij())), WSZ.siatka, WSZ.obce);
+  WSZ.el.addEventListener('pointerdown', wszReka);
+  WSZ.el.addEventListener('click', wszKlik);
+  WSZ.el.addEventListener('dblclick', e => { const k = e.target.closest('.wsz-k'); if (k && k.dataset.sp !== '+' && e.target.closest('.wsz-nazwa')) wszNazwij(k.dataset.sp); });
+  WSZ.el.addEventListener('contextmenu', e => { e.preventDefault(); const k = e.target.closest('.wsz-k'); if (k && k.dataset.sp !== '+' && !phone) wszMenu(k.dataset.sp, k, { x: e.clientX, y: e.clientY }); });
+  document.body.append(WSZ.el);
+  document.activeElement?.blur?.(); // a game that held the keyboard lets it go
+  wszRysuj();
+  wszPrzejscie(wszMini(store.cur), true);
+  WSZ.obs = new ResizeObserver(() => wszRozmiar()); WSZ.obs.observe(WSZ.siatka);
+  if (hasMiejsce()) { PULPITY.rysuj.add(wszObceRysuj); pulpityCzytaj(false).then(() => { wszObceRysuj(); wszRozmiar(); }); }
+  if (!WSZ.barwy) import(new URL('przestrzen/tlo.mjs', document.baseURI).href).then(m => { WSZ.barwy = m.BARWY_TLA; if (store.spaces.some(s => s.L.podloga)) wszRysuj(); }).catch(() => {});
+}
+function wszKlawisz(e) {
+  if (openPop || WSZ.nazwa) return;
+  const k = e.key, stop = () => { e.preventDefault(); e.stopPropagation(); };
+  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z' && !e.shiftKey) { stop(); undo(); wszRysuj(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === 'Escape') { stop(); if (WSZ.filtr) { WSZ.filtr = ''; wszFiltr(); } else wszZamknij(); return; }
+  if (k === 'Tab') return;
+  stop();
+  const kafle = [...WSZ.siatka.querySelectorAll('.wsz-k:not(.nie)')], tu = kafle.find(x => x.dataset.sp === WSZ.zazn) || kafle[0];
+  if (k === 'Enter') { if (tu) wszPrzejdz(tu.dataset.sp); }
+  else if (k === 'Delete') { if (tu && tu.dataset.sp !== '+') wszUsun(tu.dataset.sp); }
+  else if (k === 'F2') { if (tu && tu.dataset.sp !== '+') wszNazwij(tu.dataset.sp); }
+  else if (k.startsWith('Arrow')) {
+    if (!tu) return;
+    const i = kafle.indexOf(tu); let n = null;
+    if (k === 'ArrowLeft') n = kafle[i - 1]; else if (k === 'ArrowRight') n = kafle[i + 1];
+    else { const r = tu.getBoundingClientRect(), dol = k === 'ArrowDown', inne = kafle.map(x => ({ x, r: x.getBoundingClientRect() })).filter(o => (dol ? o.r.top > r.top + 8 : o.r.top < r.top - 8)).sort((a, b) => Math.abs(a.r.top - r.top) - Math.abs(b.r.top - r.top) || Math.abs(a.r.left - r.left) - Math.abs(b.r.left - r.left)); n = inne[0]?.x; }
+    if (n) wszZaznacz(n.dataset.sp);
+  } else if (k === 'Backspace') { WSZ.filtr = WSZ.filtr.slice(0, -1); wszFiltr(); }
+  else if (k.length === 1) { WSZ.filtr += k; wszFiltr(); }
+}
+
+/* ---------- Alt+Tab: the windows of this tab, the last used first ----------
+   The browser keeps Alt+Tab for itself, so it is Alt+` (the key above Tab) and Alt+Q. Which window was used when is remembered by the page only. */
+const MRU = new Map(); // tab id -> window ids, the last used first
+function mruZapisz(id) { if (!space || !id) return; MRU.set(space.id, [id, ...(MRU.get(space.id) || []).filter(x => x !== id)].slice(0, 40)); }
+const PRZ_ALT = { el: null, lista: [], i: 0 };
+function przelaczLista() {
+  const tu = allIds().filter(id => L.wins[id] && !L.floats.some(f => f.id === id && f.przy)).map(id => ({ id, w: L.wins[id] }));
+  const schowane = (L.closed || []).filter((c, i, all) => !c.grp || all.findIndex(x => x.grp === c.grp) === i).map(c => ({ id: c.id, key: c.key, w: c.win, nazwa: closedName(c) }));
+  const m = MRU.get(space.id) || [], gdzie = x => { const i = m.indexOf(x.id); return i >= 0 ? i : x.id === L.focus ? -1 : x.key ? 2000 : 1000; };
+  return [...tu, ...schowane].sort((a, b) => gdzie(a) - gdzie(b));
+}
+function przelaczRysuj() {
+  const { w: W, h: Hh } = wszScena(), siatka = L.tree ? layoutRects(L.tree, W, Hh).wins : {};
+  const gdzie = x => { const f = L.floats.find(q => q.id === x.id), r = siatka[x.id] || (f && floatPx(f, W, Hh)); return r ? h('i', { style: `left:${r.x / W * 100}%;top:${r.y / Hh * 100}%;width:${r.w / W * 100}%;height:${r.h / Hh * 100}%` }) : null; };
+  fill(PRZ_ALT.el.firstChild, PRZ_ALT.lista.map((x, i) => {
+    const p = wszProjekt(x.w), o = p && (x.w.type === 'gra' || x.w.type === 'karta') && B.obrazGry(p), nazwa = x.nazwa || nazwaOkna(x.w);
+    return h('button', { class: 'alt-k' + (i === PRZ_ALT.i ? ' on' : '') + (x.key ? ' schowane' : ''), type: 'button', 'data-id': x.id, title: nazwa, onpointermove: () => przelaczNa(i), onclick: () => { PRZ_ALT.i = i; przelaczWybierz(); } },
+      h('span', { class: 'alt-obraz' }, o ? h('img', { src: o.src, alt: '', draggable: 'false' }) : icon(typeOf(x.w).glyph, 34), h('span', { class: 'alt-gdzie' }, x.key ? null : gdzie(x))),
+      h('b', { text: nazwa }), h('small', { text: x.key ? t('schowane') : p && !nazwa.includes(p.short) ? p.short : t(typeOf(x.w).name) }));
+  }));
+}
+function przelaczNa(i) { if (PRZ_ALT.i === i) return; PRZ_ALT.i = i; [...PRZ_ALT.el.firstChild.children].forEach((b, n) => b.classList.toggle('on', n === i)); PRZ_ALT.el.firstChild.children[i]?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+function przelaczKrok(wstecz) {
+  if (!PRZ_ALT.el) {
+    const l = przelaczLista(); if (l.length < 2) { if (l.length) jtoast(t('Na tym pulpicie jest tylko jedno okno.')); return; }
+    closeMenus(); PRZ_ALT.lista = l; PRZ_ALT.i = wstecz ? l.length - 1 : 1;
+    PRZ_ALT.el = h('div', { class: 'jk-alt', role: 'dialog', 'aria-label': t('Przełącz okno') }, h('div', { class: 'alt-pas' }));
+    document.body.append(PRZ_ALT.el); przelaczRysuj(); return;
+  }
+  const n = PRZ_ALT.lista.length; przelaczNa((PRZ_ALT.i + (wstecz ? n - 1 : 1)) % n);
+}
+function przelaczZamknij() { PRZ_ALT.el?.remove(); PRZ_ALT.el = null; }
+function przelaczWybierz() {
+  if (!PRZ_ALT.el) return;
+  const x = PRZ_ALT.lista[PRZ_ALT.i]; przelaczZamknij(); if (!x) return;
+  if (x.key) { const id = restoreClosed(x.key); if (id) mruZapisz(id); return; }
+  const id = x.id; if (!L.wins[id]) return;
+  if (phone) { phoneSwitch(id); return; }
+  focusWin(id); mruZapisz(id);
+  if (L.max && L.max !== id) toggleMax(id);
+  else if (isFloat(id)) { raiseFloat(id); if (!commit(t('przywołanie okna {0} na ekran', tname(id)), () => floatIntoView(id))) apply(); }
+  const rt = RT.get(id); if (rt) { rt.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); }
+}
+
+addEventListener('keydown', e => {
+  if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'Backquote' || e.code === 'KeyQ')) { e.preventDefault(); e.stopPropagation(); if (!WSZ.el && space) przelaczKrok(e.shiftKey); return; }
+  if (PRZ_ALT.el) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); przelaczZamknij(); }
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); przelaczWybierz(); }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); przelaczKrok(e.key === 'ArrowLeft'); }
+    return;
+  }
+  if (WSZ.el) { wszKlawisz(e); return; }
+  // W: only when nobody writes, no game holds the keys, and the hand is not over the 3D world, where W walks
+  if (e.code !== 'KeyW' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || openPop || drag || !space) return;
+  if (piszeWPolu() || document.activeElement?.tagName === 'IFRAME' || e.target.closest?.('.win[data-type="swiat"]') || document.elementFromPoint(pointer.x, pointer.y)?.closest('.win[data-type="swiat"]')) return;
+  e.preventDefault(); e.stopPropagation(); wszystkiePulpity();
+}, true);
+addEventListener('keyup', e => { if (e.key === 'Alt' && PRZ_ALT.el) { e.preventDefault(); przelaczWybierz(); } }, true);
+addEventListener('blur', () => { if (PRZ_ALT.el) przelaczZamknij(); });
