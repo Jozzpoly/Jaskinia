@@ -61,8 +61,8 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   // back over the game, then a slip over its edge and back: the keys stay with the game
   await p.mouse.move(tx, ty, { steps: 6 }); await p.waitForTimeout(300);
   const s3 = await stan();
-  await p.mouse.move(g2[0] - 4, ty, { steps: 2 }); await p.waitForTimeout(60); await p.mouse.move(g2[0] + 30, ty, { steps: 2 }); await p.waitForTimeout(400);
-  const s4 = await stan();
+  // a slip is short (the page waits 300 ms): on a busy machine these moves alone took longer and it was no slip any more (25 Dec), so a too long one is made again
+  let s4 = null; for (let i = 0, ile = 999; i < 5 && ile > 240; i++) { await p.mouse.move(tx, ty, { steps: 3 }); await p.waitForTimeout(300); const od = Date.now(); await p.mouse.move(g2[0] - 4, ty); await p.waitForTimeout(40); await p.mouse.move(g2[0] + 30, ty); ile = Date.now() - od; await p.waitForTimeout(400); s4 = await stan(); }
   ok('G6 ręka znów nad grą: klawisze u gry; poślizg przez jej brzeg na chwilę ich nie zabiera', s3.ae === 'IFRAME' && s4.ae === 'IFRAME', JSON.stringify({ s3: s3.ae, s4: s4.ae }));
   // a slip onto the bar under the game (still the game's window) for a while: the keys stay with the game
   const pasekPod = await p.evaluate((id) => { const e = document.querySelector(`section.win[data-id="${id}"] .jk-game-bar`); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width * 0.3, r.y + r.height / 2]; }, gra.id);
