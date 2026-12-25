@@ -24,7 +24,7 @@ const STROJ_SUWAKI = [
   ['zh', 'Odcień życia', 'w którą stronę idą kolory życia (zieleń albo żar)', -180, 180, 1, 0],
   ['zc', 'Barwność życia', 'jak mocne są kolory życia', 0, 1.8, 0.02, 1],
 ];
-const strojKlucz = () => document.documentElement.dataset.jk || 'jaskinia';
+const strojKlucz = () => prefs.motyw || document.documentElement.dataset.jk || 'jaskinia'; // a theme of his has its own (46c-motywy.js)
 const strojTu = () => (prefs.stroj || {})[strojKlucz()] || {};
 
 /* sRGB (0..255) to OKLCH (Björn Ottosson's OKLab) */
@@ -51,12 +51,9 @@ function strojAtt() {
   const [r, gg, b, a] = g.getImageData(0, 0, 1, 1).data;
   return a < 250 ? null : strojOklch(r, gg, b).h;
 }
-function strojCzytaj() {
-  if (!strojSonda || !strojSonda.isConnected) {
-    strojSonda = document.createElement('span');
-    strojSonda.style.display = 'none';
-    (document.body || document.documentElement).append(strojSonda);
-  }
+function strojCzytaj(gdzie = document.body || document.documentElement) {
+  if (!strojSonda) { strojSonda = document.createElement('span'); strojSonda.style.display = 'none'; }
+  if (strojSonda.parentNode !== gdzie) gdzie.append(strojSonda);
   if (!strojPedzel) { const cv = document.createElement('canvas'); cv.width = cv.height = 1; strojPedzel = cv.getContext('2d', { willReadFrequently: true }); }
   const out = {};
   for (const k of STROJ_TOKENY) {
@@ -90,19 +87,23 @@ function strojDoGosci() {
 function strojZastosuj() {
   const de = document.documentElement;
   for (const k of STROJ_TOKENY) de.style.removeProperty(k);
-  const s = strojTu();
-  if (!Object.keys(s).length) { strojDoGosci(); return; }
-  const b = strojCzytaj(), plate = b['--plate'], hAtt = strojAtt();
+  for (const [n, v] of Object.entries(strojTokeny(strojTu()))) de.style.setProperty(n, v);
+  strojDoGosci();
+}
+/* the colours a tuning gives over the theme that `gdzie` stands in: token -> colour, only those that move */
+function strojTokeny(s, gdzie) {
+  const out = {}; if (!Object.keys(s).length) return out;
+  const b = strojCzytaj(gdzie), plate = b['--plate'], hAtt = strojAtt();
   // a grey has no hue of its own: it takes the plate's (or a night blue when the plate is grey too)
   const hTla = plate && plate.C > 0.004 ? plate.h : 255;
   const th = s.th || 0, tc = s.tc ?? 1, tl = s.tl || 0, k = s.k ?? 1, zh = s.zh || 0, zc = s.zc ?? 1;
   // (a grey given colourfulness starts from a hint of colour, so the slider tints it smoothly)
-  if (th || tc !== 1 || tl) for (const n of STROJ.tlo) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(c.L + tl, c.C * tc + (c.C < 0.004 ? 0.01 * Math.max(0, tc - 1) : 0), (c.C > 0.004 ? c.h : hTla) + th)); }
-  if (plate && (k !== 1 || tl)) for (const n of STROJ.tekst) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(plate.L + tl + (c.L - plate.L) * k, c.C, c.h)); }
-  if (s.ah != null && b['--hand']) { const c = b['--hand']; de.style.setProperty('--hand', strojBarwa(c.L, Math.max(c.C, 0.09), strojBezCzerwieni(s.ah, hAtt))); }
+  if (th || tc !== 1 || tl) for (const n of STROJ.tlo) { const c = b[n]; if (c) out[n] = strojBarwa(c.L + tl, c.C * tc + (c.C < 0.004 ? 0.01 * Math.max(0, tc - 1) : 0), (c.C > 0.004 ? c.h : hTla) + th); }
+  if (plate && (k !== 1 || tl)) for (const n of STROJ.tekst) { const c = b[n]; if (c) out[n] = strojBarwa(plate.L + tl + (c.L - plate.L) * k, c.C, c.h); }
+  if (s.ah != null && b['--hand']) { const c = b['--hand']; out['--hand'] = strojBarwa(c.L, Math.max(c.C, 0.09), strojBezCzerwieni(s.ah, hAtt)); }
   // (only colours with a hue of their own move: a near-grey stays grey; a coloured one keeps out of the red)
-  if (zh || zc !== 1) for (const n of STROJ.zycie) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(c.L, c.C * zc, c.C > 0.03 ? strojBezCzerwieni(c.h + zh, hAtt) : c.h + zh)); }
-  strojDoGosci();
+  if (zh || zc !== 1) for (const n of STROJ.zycie) { const c = b[n]; if (c) out[n] = strojBarwa(c.L, c.C * zc, c.C > 0.03 ? strojBezCzerwieni(c.h + zh, hAtt) : c.h + zh); }
+  return out;
 }
 /* one slider moved (v null: back to the theme's own) */
 function strojUstaw(k, v) {
@@ -113,7 +114,7 @@ function strojUstaw(k, v) {
   prefs.stroj = Object.keys(all).length ? all : undefined;
   if (!prefs.stroj) delete prefs.stroj;
   savePrefs();
-  strojZastosuj();
+  strojZastosuj(); motywPasek();
 }
 /* the accent's hue as the theme has it (what the slider shows before it is moved) */
 function strojAkcentMotywu() {
@@ -173,7 +174,7 @@ function strojKarta(draw) {
   });
   const ma = Object.keys(s).length > 0;
   const karta = setCard(t('Pod siebie: kolory'),
-    h('p', { class: 'set-note', text: t('Motyw zostaje sobą, a suwaki przesuwają jego kolory; trzymany suwak pokazuje Jaskinię za oknem. Każdy motyw ma swój strój, ten sam w jasnej i ciemnej; zapisuje się sam. Czerwień zostaje dla tego, co wymaga uwagi. Teraz: {0}.', t(THEMES[jk]?.name || jk)) }),
+    h('p', { class: 'set-note', text: t('Motyw zostaje sobą, a suwaki przesuwają jego kolory; trzymany suwak pokazuje Jaskinię za oknem. Każdy motyw ma swój strój, ten sam w jasnej i ciemnej. Czerwień zostaje dla tego, co wymaga uwagi. Teraz: {0}.', motywNazwa()) }),
     ...STROJ_SUWAKI.map(wiersz),
     h('div', { class: 'stj-akcje' },
       h('button', { class: 'jk-tb', type: 'button', 'data-gdy-stroj': '1', disabled: !ma, onclick: () => { const all = { ...(prefs.stroj || {}) }; delete all[strojKlucz()]; prefs.stroj = all; if (!Object.keys(all).length) delete prefs.stroj; savePrefs(); strojZastosuj(); draw(); } }, icon('reset', 13), h('span', { text: t('Wszystko jak w motywie') })),

@@ -6617,6 +6617,7 @@ const PREF_CHOICES = {
   pixels: ['ostre', 'gladkie'],
 };
 const PREFS_DEF = { theme: 'jaskinia', scheme: 'auto', life: 'zielen', density: 'auto', cz: 1, lang: 'pl', wheel: 'zoom', tips: true, motion: 'auto', okna: 'miesiste', games: 'auto', pixels: 'ostre', pv: 3 };
+const obj0 = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
 function sanitizePrefs(p) {
   const out = { ...PREFS_DEF };
   if (!p || typeof p !== 'object') return out;
@@ -6626,15 +6627,18 @@ function sanitizePrefs(p) {
   if (p.jazdaKolko === true) out.jazdaKolko = true; // a repeated ride goes round and round (52l-przejazd.js)
   if (p.czatNarz === 0 || p.czatNarz === 1) out.czatNarz = p.czatNarz; // the chat under a tool opened to make something (52c-warsztat.js)
   // the colour tuning per theme and brightness (46-stroj.js): numbers in their ranges, nothing else
+  const strojLiczby = v => { const w = {}; if (v && typeof v === 'object') for (const [n, lo, hi] of [['ah', 0, 360], ['th', -180, 180], ['tc', 0, 4], ['tl', -0.15, 0.15], ['k', 0.6, 1.4], ['zh', -180, 180], ['zc', 0, 1.8]]) if (v[n] != null && Number.isFinite(+v[n])) w[n] = clamp(+v[n], lo, hi); return w; };
   if (p.stroj && typeof p.stroj === 'object' && !Array.isArray(p.stroj)) {
     const o = {};
     // the keys are checked before the count is cut: a good tuning after junk keys is kept (second line Muse, 16 Dec)
-    for (const [k, v] of Object.entries(p.stroj).filter(([k0, v0]) => /^[a-z]{2,16}$/.test(k0) && v0 && typeof v0 === 'object').slice(0, 24)) {
-      const w = {};
-      for (const [n, lo, hi] of [['ah', 0, 360], ['th', -180, 180], ['tc', 0, 4], ['tl', -0.15, 0.15], ['k', 0.6, 1.4], ['zh', -180, 180], ['zc', 0, 1.8]]) if (v[n] != null && Number.isFinite(+v[n])) w[n] = clamp(+v[n], lo, hi);
-      if (Object.keys(w).length) o[k] = w;
-    }
+    for (const [k, v] of Object.entries(p.stroj).filter(([k0, v0]) => /^[a-z]{2,16}$/.test(k0) && v0 && typeof v0 === 'object').slice(0, 48)) { const w = strojLiczby(v); if (Object.keys(w).length) o[k] = w; }
     if (Object.keys(o).length) out.stroj = o;
+  }
+  // his own themes (46c-motywy.js): id -> a name, the theme of ours it grew from, and the place he returns to
+  if (p.motywy && typeof p.motywy === 'object' && !Array.isArray(p.motywy)) {
+    const o = {}, z = (k, v) => (PREF_CHOICES[k].includes(v) ? v : PREFS_DEF[k]);
+    for (const [k, v] of Object.entries(p.motywy)) if (/^m[a-z]{7}$/.test(k) && v && typeof v === 'object' && typeof v.n === 'string' && v.n.trim() && PREF_CHOICES.theme.includes(v.baza) && Object.keys(o).length < 40) o[k] = { n: v.n.trim().slice(0, 40), baza: v.baza, scheme: z('scheme', v.scheme), life: z('life', v.life), zap: { scheme: z('scheme', obj0(v.zap).scheme), life: z('life', obj0(v.zap).life), stroj: strojLiczby(obj0(v.zap).stroj) } };
+    if (Object.keys(o).length) { out.motywy = o; if (typeof p.motyw === 'string' && o[p.motyw]) { out.motyw = p.motyw; out.theme = o[p.motyw].baza; out.wspolne = { scheme: z('scheme', obj0(p.wspolne).scheme), life: z('life', obj0(p.wspolne).life) }; } }
   }
   return out;
 }
@@ -6650,7 +6654,7 @@ const prefs = (() => { try { const raw = JSON.parse(localStorage.getItem(PREFS_K
    once, when he comes in through his door (ruchWlasciciela, 45-settings.js); what he chooses later stays. */
 const ruchSystemu = matchMedia('(prefers-reduced-motion: reduce)');
 function ruchMniej() { return prefs.motion === 'less' || (prefs.motion === 'auto' && ruchSystemu.matches); }
-function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); return true; } catch { return false; } }
+function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); return true; } catch { return false; } finally { if (typeof ustZmiana === 'function') ustZmiana(); } } // and with him to his other devices (46b-ustawienia.js)
 
 /* ---------- interface language: Polish source strings, English beside them (05-i18n.js) ---------- */
 function t(src, ...a) {
@@ -9173,7 +9177,8 @@ const BAK_MAX = 10, BAK_EVERY = 8 * 3600e3, TRASH_MAX = 200;
 let store = null;
 const notices = []; // what went wrong (or was done) while loading; told once, plainly
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return e || false; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); if (UST_LS_KLUCZE.has(k)) ustZmiana(); return true; } catch (e) { return e || false; } }; // some of what he sets lies under its own key: it goes with him too (46b-ustawienia.js)
+const UST_LS_KLUCZE = new Set(['jaskinia:przestrzen:strojenie', 'jaskinia:start:otwieraj', 'jaskinia:rozmowa:cicho']);
 const storageOK = (() => { try { const k = 'jaskinia:próba'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch { return false; } })();
 const arr = x => Array.isArray(x) ? x : [];
 const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
@@ -9217,7 +9222,7 @@ const ksztaltUkladu = (L, zMiara = true) => JSON.stringify(mapLeaves(L.tree, l =
 const wzorUkladu = (budowa, zMiara) => { let i = 0; return ksztaltUkladu(zUkladu(budowa, () => 'x' + ++i), zMiara); };
 const defaultSel = () => (FRESH.find(r => r.pages && !r.tab && r.life !== 'zakończone') || FRESH.find(r => r.pages && r.life !== 'zakończone') || FRESH[0]).name; // a game that can run in the game window
 function freshStore() {
-  const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {} };
+  const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {}, ust: {} };
   const prev = store; store = st; // newWinId looks at the store being built
   for (const k of Object.keys(PRESETS)) if (k !== 'start' && k !== 'tworzenie') st.spaces.push({ id: k, name: PRESETS[k], preset: k, purpose: '', start: 1, L: presetLayout(k) });
   store = prev;
@@ -9299,9 +9304,17 @@ function czytaneRazem(a, b, teraz = Date.now()) {
   for (const x of [a, b]) for (const [k, v] of Object.entries(obj(x))) if (typeof v === 'string' && k.length < 60 && v.length === 24 && v > od && v > (m[k] || '')) m[k] = v;
   return Object.fromEntries(Object.entries(m).sort((x, y) => (x[1] === y[1] ? (x[0] < y[0] ? -1 : 1) : x[1] > y[1] ? -1 : 1)).slice(0, CZYTANE_ILE));
 }
+/* what he has set (46b-ustawienia.js): name -> { w: the value, t: when he chose it }. The later choice of each wins, so two devices never argue; at the same moment the other side's, so both end with one.
+   A page from before 25 Dec knows nothing of it and drops it: a side without it takes nothing away */
+const UST_ILE = 200, UST_ZNAKOW = 6000;
+function ustRazem(a, b) {
+  const m = {};
+  for (const x of [a, b]) for (const [k, v] of Object.entries(obj(x))) if (/^[a-z][a-zA-Z0-9.@]{1,39}$/.test(k) && v && typeof v === 'object' && Number.isFinite(v.t) && v.w !== undefined && JSON.stringify(v.w).length <= UST_ZNAKOW && (!m[k] || v.t >= m[k].t)) m[k] = { w: v.w, t: v.t };
+  return Object.fromEntries(Object.keys(m).sort().slice(0, UST_ILE).map(k => [k, m[k]]));
+}
 function repair(st) {
   st.v = 2;
-  st.notes = obj(st.notes); st.saved = arr(st.saved); st.trash = arr(st.trash); st.views = obj(st.views); st.czytane = czytaneRazem(st.czytane);
+  st.notes = obj(st.notes); st.saved = arr(st.saved); st.trash = arr(st.trash); st.views = obj(st.views); st.czytane = czytaneRazem(st.czytane); st.ust = ustRazem(st.ust);
   for (const [k, n] of Object.entries(st.notes)) if (!n || typeof n !== 'object' || typeof n.text !== 'string') delete st.notes[k];
   const seenSp = new Set(), seenWin = new Set(), good = [];
   const prev = store; store = st;
@@ -9482,14 +9495,14 @@ function ancestorFor(theirs) { return (theirs && theirs.par && known.get(theirs.
 let onForeign = null;   // set by the shell: takes in a state written by another tab (text) before this tab writes
 const asMap = (list, key = 'id') => Object.fromEntries(arr(list).filter(x => x && x[key] != null).map(x => [x[key], JSON.stringify(x)]));
 const jsonMap = o => Object.fromEntries(Object.entries(obj(o)).map(([k, v]) => [k, JSON.stringify(v)]));
-function partsOf(st) { return { spaces: asMap(arr(st.spaces).map(zDrutu)), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane) }; }
+function partsOf(st) { return { spaces: asMap(arr(st.spaces).map(zDrutu)), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane), ust: jsonMap(st.ust) }; }
 function synced(text, st) {
   lastText = text; base = partsOf(st);
   if (st && st.rev) { known.set(st.rev, base); while (known.size > 16) known.delete(known.keys().next().value); }
 }
 const sameMap = (a, b) => { const ka = Object.keys(a); return ka.length === Object.keys(b).length && ka.every(k => a[k] === b[k]); };
 /* the same layouts, notes, views, saved states and trash (cur and sel are each tab's own) */
-function sameParts(x, y, czytane = true) { const a = partsOf(x), b = partsOf(y); return a.order.join('\n') === b.order.join('\n') && ['spaces', 'notes', 'views', 'saved', 'trash', ...(czytane ? ['czytane'] : [])].every(k => sameMap(a[k], b[k])); }
+function sameParts(x, y, czytane = true) { const a = partsOf(x), b = partsOf(y); return a.order.join('\n') === b.order.join('\n') && ['spaces', 'notes', 'views', 'saved', 'trash', ...(czytane ? ['czytane', 'ust'] : [])].every(k => sameMap(a[k], b[k])); }
 /* each map: id -> JSON text. pick(ours, theirs) settles a real conflict and says which one lost */
 function merge3(b, o, t0, pick) {
   const out = {}, lost = [];
@@ -9646,7 +9659,7 @@ function mergeStores(b0, ours, theirs, zDomu = false) {
   for (const id of Object.keys(sp.out)) if (!ids.includes(id)) ids.push(id);
   const parse = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, JSON.parse(v)]));
   const byAt = m => Object.values(m).map(v => JSON.parse(v)).sort((a, b) => (b.at || 0) - (a.at || 0));
-  const st = { v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), rev: theirs.rev || null, par: theirs.par || null };
+  const st = { v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), ust: ustRazem(ours.ust, theirs.ust), rev: theirs.rev || null, par: theirs.par || null };
   for (const s0 of przegranePulpity) pulpitDoZapisanych(st.saved, s0);
   const lost = [...sp.lost.map(x => ({ ...x, kind: 'space', name: JSON.parse(x.v).name })), ...nt.lost.map(x => ({ ...x, kind: 'note', name: noteTitle(JSON.parse(x.v).text) }))];
   return { st, lost };
@@ -12077,13 +12090,14 @@ const KEY_RUCH_WL = 'jaskinia:ruch:wlasciciel';
 function ruchWlasciciela() {
   if (lsGet(KEY_RUCH_WL) === '1') return;
   lsSet(KEY_RUCH_WL, '1');
-  if (prefs.motion === 'auto') setPref('motion', 'full');
+  if (prefs.motion === 'auto') ustSamo(() => setPref('motion', 'full')); // set by Jaskinia, not by him: it never stands over what he has chosen elsewhere
 }
 /* a preference changed: apply it, keep it, redraw what depends on it */
 function setPref(k, v) {
-  if (prefs[k] === v) return;
+  if (prefs[k] === v && !(k === 'theme' && prefs.motyw)) return;
   logEv(t('ustawienie: {0} = {1}', k, v));
-  prefs[k] = v;
+  prefs[k] = v; if (prefs.motyw && (k === 'scheme' || k === 'life')) prefs.motywy[prefs.motyw][k] = v; // the brightness and the life colours belong to the theme of his that is on (46c-motywy.js)
+  if (k === 'theme' && prefs.motyw) { Object.assign(prefs, obj(prefs.wspolne)); delete prefs.motyw; delete prefs.wspolne; }
   const p = sanitizePrefs(prefs);
   Object.assign(prefs, p, { recent: prefs.recent });
   savePrefs();
@@ -12122,7 +12136,7 @@ function renderSettings(box, c) {
       onclick: () => { st.sec = k; c.save(); draw(); pane.scrollTop = 0; box.closest('.wbody')?.scrollTo?.(0, 0); } }, icon(ic, 15), h('span', { text: t(label) }),
       k === 'kosz' ? countBadge(store.trash.filter(x => x.kind !== 'broken').length + orphanNotes().length) : null)));
     const sec = SET_SECTIONS[st.sec];
-    fill(pane, h('h2', { class: 'set-h', text: t(SETTINGS_SECS.find(x => x[0] === st.sec)[1]) }), sec(c, draw));
+    fill(pane, h('h2', { class: 'set-h', text: t(SETTINGS_SECS.find(x => x[0] === st.sec)[1]) }), ['wyglad', 'zachowanie', 'jezyk'].includes(st.sec) ? h('p', { class: 'set-note set-gdzie', text: ustZdanie() }) : null, sec(c, draw));
   };
   draw();
   box.append(h('div', { class: 'set' }, nav, pane));
@@ -12156,8 +12170,8 @@ const SET_SECTIONS = {
     const th = prefs.theme;
     return h('div', { class: 'set-body' },
       setCard(t('Motyw'),
-        h('div', { class: 'th-grid' }, Object.entries(THEMES).map(([k, T]) => h('button', { class: 'th-card' + (th === k ? ' on' : ''), type: 'button', 'aria-pressed': String(th === k),
-          onclick: () => { setPref('theme', k); draw(); } }, themePreview(k), h('b', { text: t(T.name) }), h('small', { text: t(T.desc) })))),
+        h('div', { class: 'th-grid' }, Object.entries(THEMES).map(([k, T]) => h('button', { class: 'th-card' + (th === k && !prefs.motyw ? ' on' : ''), type: 'button', 'aria-pressed': String(th === k && !prefs.motyw),
+          onclick: () => { setPref('theme', k); draw(); } }, themePreview(k), h('b', { text: t(T.name) }), h('small', { text: t(T.desc) }))), ...Object.keys(obj(prefs.motywy)).map(motywKarta)), motywPasekZ(),
         THEMES[th].schemes ? setRow(t('Jasność'), t('„Jak system” idzie za ustawieniem telefonu albo komputera.'),
           setSeg(t('Jasność'), prefs.scheme, [['auto', 'Jak system'], ['ciemna', 'Ciemna'], ['jasna', 'Jasna']], v => { setPref('scheme', v); draw(); }))
           : h('p', { class: 'set-note', text: t('Ten motyw ma jedną jasność: tak został pomyślany.') })),
@@ -12426,7 +12440,7 @@ const STROJ_SUWAKI = [
   ['zh', 'Odcień życia', 'w którą stronę idą kolory życia (zieleń albo żar)', -180, 180, 1, 0],
   ['zc', 'Barwność życia', 'jak mocne są kolory życia', 0, 1.8, 0.02, 1],
 ];
-const strojKlucz = () => document.documentElement.dataset.jk || 'jaskinia';
+const strojKlucz = () => prefs.motyw || document.documentElement.dataset.jk || 'jaskinia'; // a theme of his has its own (46c-motywy.js)
 const strojTu = () => (prefs.stroj || {})[strojKlucz()] || {};
 
 /* sRGB (0..255) to OKLCH (Björn Ottosson's OKLab) */
@@ -12453,12 +12467,9 @@ function strojAtt() {
   const [r, gg, b, a] = g.getImageData(0, 0, 1, 1).data;
   return a < 250 ? null : strojOklch(r, gg, b).h;
 }
-function strojCzytaj() {
-  if (!strojSonda || !strojSonda.isConnected) {
-    strojSonda = document.createElement('span');
-    strojSonda.style.display = 'none';
-    (document.body || document.documentElement).append(strojSonda);
-  }
+function strojCzytaj(gdzie = document.body || document.documentElement) {
+  if (!strojSonda) { strojSonda = document.createElement('span'); strojSonda.style.display = 'none'; }
+  if (strojSonda.parentNode !== gdzie) gdzie.append(strojSonda);
   if (!strojPedzel) { const cv = document.createElement('canvas'); cv.width = cv.height = 1; strojPedzel = cv.getContext('2d', { willReadFrequently: true }); }
   const out = {};
   for (const k of STROJ_TOKENY) {
@@ -12492,19 +12503,23 @@ function strojDoGosci() {
 function strojZastosuj() {
   const de = document.documentElement;
   for (const k of STROJ_TOKENY) de.style.removeProperty(k);
-  const s = strojTu();
-  if (!Object.keys(s).length) { strojDoGosci(); return; }
-  const b = strojCzytaj(), plate = b['--plate'], hAtt = strojAtt();
+  for (const [n, v] of Object.entries(strojTokeny(strojTu()))) de.style.setProperty(n, v);
+  strojDoGosci();
+}
+/* the colours a tuning gives over the theme that `gdzie` stands in: token -> colour, only those that move */
+function strojTokeny(s, gdzie) {
+  const out = {}; if (!Object.keys(s).length) return out;
+  const b = strojCzytaj(gdzie), plate = b['--plate'], hAtt = strojAtt();
   // a grey has no hue of its own: it takes the plate's (or a night blue when the plate is grey too)
   const hTla = plate && plate.C > 0.004 ? plate.h : 255;
   const th = s.th || 0, tc = s.tc ?? 1, tl = s.tl || 0, k = s.k ?? 1, zh = s.zh || 0, zc = s.zc ?? 1;
   // (a grey given colourfulness starts from a hint of colour, so the slider tints it smoothly)
-  if (th || tc !== 1 || tl) for (const n of STROJ.tlo) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(c.L + tl, c.C * tc + (c.C < 0.004 ? 0.01 * Math.max(0, tc - 1) : 0), (c.C > 0.004 ? c.h : hTla) + th)); }
-  if (plate && (k !== 1 || tl)) for (const n of STROJ.tekst) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(plate.L + tl + (c.L - plate.L) * k, c.C, c.h)); }
-  if (s.ah != null && b['--hand']) { const c = b['--hand']; de.style.setProperty('--hand', strojBarwa(c.L, Math.max(c.C, 0.09), strojBezCzerwieni(s.ah, hAtt))); }
+  if (th || tc !== 1 || tl) for (const n of STROJ.tlo) { const c = b[n]; if (c) out[n] = strojBarwa(c.L + tl, c.C * tc + (c.C < 0.004 ? 0.01 * Math.max(0, tc - 1) : 0), (c.C > 0.004 ? c.h : hTla) + th); }
+  if (plate && (k !== 1 || tl)) for (const n of STROJ.tekst) { const c = b[n]; if (c) out[n] = strojBarwa(plate.L + tl + (c.L - plate.L) * k, c.C, c.h); }
+  if (s.ah != null && b['--hand']) { const c = b['--hand']; out['--hand'] = strojBarwa(c.L, Math.max(c.C, 0.09), strojBezCzerwieni(s.ah, hAtt)); }
   // (only colours with a hue of their own move: a near-grey stays grey; a coloured one keeps out of the red)
-  if (zh || zc !== 1) for (const n of STROJ.zycie) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(c.L, c.C * zc, c.C > 0.03 ? strojBezCzerwieni(c.h + zh, hAtt) : c.h + zh)); }
-  strojDoGosci();
+  if (zh || zc !== 1) for (const n of STROJ.zycie) { const c = b[n]; if (c) out[n] = strojBarwa(c.L, c.C * zc, c.C > 0.03 ? strojBezCzerwieni(c.h + zh, hAtt) : c.h + zh); }
+  return out;
 }
 /* one slider moved (v null: back to the theme's own) */
 function strojUstaw(k, v) {
@@ -12515,7 +12530,7 @@ function strojUstaw(k, v) {
   prefs.stroj = Object.keys(all).length ? all : undefined;
   if (!prefs.stroj) delete prefs.stroj;
   savePrefs();
-  strojZastosuj();
+  strojZastosuj(); motywPasek();
 }
 /* the accent's hue as the theme has it (what the slider shows before it is moved) */
 function strojAkcentMotywu() {
@@ -12575,7 +12590,7 @@ function strojKarta(draw) {
   });
   const ma = Object.keys(s).length > 0;
   const karta = setCard(t('Pod siebie: kolory'),
-    h('p', { class: 'set-note', text: t('Motyw zostaje sobą, a suwaki przesuwają jego kolory; trzymany suwak pokazuje Jaskinię za oknem. Każdy motyw ma swój strój, ten sam w jasnej i ciemnej; zapisuje się sam. Czerwień zostaje dla tego, co wymaga uwagi. Teraz: {0}.', t(THEMES[jk]?.name || jk)) }),
+    h('p', { class: 'set-note', text: t('Motyw zostaje sobą, a suwaki przesuwają jego kolory; trzymany suwak pokazuje Jaskinię za oknem. Każdy motyw ma swój strój, ten sam w jasnej i ciemnej. Czerwień zostaje dla tego, co wymaga uwagi. Teraz: {0}.', motywNazwa()) }),
     ...STROJ_SUWAKI.map(wiersz),
     h('div', { class: 'stj-akcje' },
       h('button', { class: 'jk-tb', type: 'button', 'data-gdy-stroj': '1', disabled: !ma, onclick: () => { const all = { ...(prefs.stroj || {}) }; delete all[strojKlucz()]; prefs.stroj = all; if (!Object.keys(all).length) delete prefs.stroj; savePrefs(); strojZastosuj(); draw(); } }, icon('reset', 13), h('span', { text: t('Wszystko jak w motywie') })),
@@ -12590,6 +12605,118 @@ function strojKarta(draw) {
 }
 // a system switching between light and dark changes which tuning applies when the theme follows the system
 try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => strojZastosuj()); } catch { /* old browsers */ }
+
+/* ---------- what he sets goes with him (25 Dec 2026, Opus czatu) ----------
+   His theme, colours, language and habits of the hand lay in the memory of one browser. On the phone, in a new browser or after a cleaned one Jaskinia stood as if he
+   had never touched it, while the card of the colours told him „zapisuje się sam” (the review of the week, 25 Dec; his „wracam po miesiącu i młotek leży tam, gdzie leżał,
+   na każdym urządzeniu”). Now every setting travels in his state (store.ust, 15-store.js, ustRazem) by itself, with the moment he chose it, and the later choice wins.
+   What belongs to the device (how large the interface and the text are, what the wheel does) has one value for his computers and another for his phones.
+   Nobody else sets these: what Jaskinia switches by itself (ustSamo) never stands over a choice of his. A guest's stay in his browser, as before. */
+const UST_WSZEDZIE = ['theme', 'motyw', 'wspolne', 'scheme', 'life', 'lang', 'motion', 'okna', 'games', 'pixels', 'tips', 'jazdaKolko', 'czatNarz'], UST_URZADZENIA = ['density', 'cz', 'wheel'], UST_ZBIORY = ['stroj', 'motywy']; // each theme's tuning and each theme of his is a setting of its own: two devices tuning two themes do not take anything from each other
+const UST_LS = { strojenie: { klucz: 'jaskinia:przestrzen:strojenie', puste: '{}' }, cicho: { klucz: 'jaskinia:rozmowa:cicho', puste: '{}' }, start: { klucz: 'jaskinia:start:otwieraj', puste: '""' } };
+const UST_TEL = matchMedia('(pointer: coarse)').matches, ustImie = k => (UST_URZADZENIA.includes(k) ? k + (UST_TEL ? '@tel' : '@kom') : k); // the device, not the width: a narrow window on the computer is no phone
+let ustStoi = false, ustCisza = 0; const ustPokazane = new Map(); // what lies under its own key is shared by the tabs at once, so each page remembers which of it it shows
+const ustJ = v => JSON.stringify(v === undefined ? null : v);
+/* everything he can set here, as it stands on this page now: name -> [value, the value of a page nobody has touched] */
+function ustTeraz() {
+  const o = {};
+  for (const k of [...UST_WSZEDZIE, ...UST_URZADZENIA]) o[ustImie(k)] = [prefs[k] === undefined ? null : prefs[k], PREFS_DEF[k] === undefined ? null : PREFS_DEF[k]];
+  for (const z of UST_ZBIORY) for (const k of new Set([...Object.keys(obj(prefs[z])), ...Object.keys(obj(store && store.ust)).filter(n => n.startsWith(z + '.')).map(n => n.slice(z.length + 1))])) o[z + '.' + k] = [obj(prefs[z])[k] === undefined ? null : prefs[z][k], null];
+  for (const [k, x] of Object.entries(UST_LS)) { let v = null; const s = lsGet(x.klucz); if (k === 'start') v = s || ''; else { try { v = JSON.parse(s || x.puste); } catch { v = JSON.parse(x.puste); } } o[k] = [v, JSON.parse(x.puste)]; }
+  return o;
+}
+/* he has changed something: what differs from what his state holds is his newest choice. A page still taking in what came (ustWez) or switching something by itself chooses nothing */
+function ustZmiana(kiedy = Date.now()) {
+  if (!ustStoi || ustCisza || !store) return;
+  const ust = { ...obj(store.ust) }; let nowe = false;
+  for (const [k, [v, puste]] of Object.entries(ustTeraz())) { const j = ustJ(v); if (ust[k] ? ustJ(ust[k].w) === j : j === ustJ(puste)) continue; if (j.length > UST_ZNAKOW) continue; ust[k] = { w: v, t: kiedy }; nowe = true; }
+  for (const k of Object.keys(UST_LS)) ustPokazane.set(k, lsGet(UST_LS[k].klucz));
+  if (nowe) { store.ust = ustRazem(ust); persist(); }
+}
+const ustCicho = f => { ustCisza++; try { f(); } finally { ustCisza--; } };
+/* Jaskinia switches something by itself: written down with the weakest moment, under any choice of his */
+const ustSamo = f => { ustCicho(f); ustZmiana(0); };
+/* from the house or another tab: what stands here gives way to a later choice of his. All at once, one drawing; a change of the language builds the page anew, so it waits for a free hand */
+function ustWez() {
+  if (!ustStoi || !store) return;
+  if (rodzNaloz()) przerysujDane(); // 54e-rodziny.js
+  const teraz = ustTeraz(), inne = Object.entries(obj(store.ust)).filter(([k, x]) => teraz[k] && (ustJ(teraz[k][0]) !== ustJ(x.w) || (UST_LS[k] && ustPokazane.get(k) !== lsGet(UST_LS[k].klucz)))); if (!inne.length) return;
+  const lang0 = prefs.lang, gest0 = prefs.density, cz0 = prefs.cz, p = { ...prefs };
+  ustCicho(() => {
+    for (const z of UST_ZBIORY) p[z] = { ...obj(p[z]) };
+    for (const [k, x] of inne) { const n = k.split('@')[0], z = UST_LS[k], zb = UST_ZBIORY.find(q => k.startsWith(q + '.')); if (zb) { if (x.w === null) delete p[zb][k.slice(zb.length + 1)]; else p[zb][k.slice(zb.length + 1)] = x.w; } else if (z) lsSet(z.klucz, k === 'start' ? String(x.w || '') : JSON.stringify(x.w)); else if (x.w === null) delete p[n]; else p[n] = x.w; }
+    const czyste = sanitizePrefs(p); for (const k of [...UST_WSZEDZIE, ...UST_URZADZENIA, ...UST_ZBIORY]) { if (czyste[k] === undefined) delete prefs[k]; else prefs[k] = czyste[k]; }
+    savePrefs();
+  });
+  for (const k of Object.keys(UST_LS)) ustPokazane.set(k, lsGet(UST_LS[k].klucz));
+  logEv(t('ustawienia z innego urządzenia: {0}', inne.map(([k]) => k.split('@')[0]).join(', ')));
+  if (prefs.lang !== lang0) { gdyRekaWolna(() => { applyLook(); relaunch(); }); return; }
+  applyLook(); B.HOOK.refresh();
+  if (prefs.cz !== cz0) for (const [id, rt] of RT) { const w = L.wins[id]; if (w) rt.zoomer.style.zoom = zEff(w); }
+  if (prefs.density !== gest0) apply();
+  if (inne.some(([k]) => k === 'strojenie')) przStrojenieWez();
+  if (inne.some(([k]) => k === 'cicho') && typeof rzRysuj === 'function') rzRysuj();
+  for (const id of allIds()) if (L.wins[id].type === 'ustawienia') refreshWin(id);
+}
+/* once at the start of the page. Choices from before 25 Dec have no moment: they count as the oldest, over a page nobody has touched and under every later one */
+function ustStart() {
+  ustStoi = true; for (const k of Object.keys(UST_LS)) ustPokazane.set(k, lsGet(UST_LS[k].klucz));
+  if (!obj(store.ust).motion && prefs.motion === 'full' && lsGet(KEY_RUCH_WL) === '1') store.ust = ustRazem(store.ust, { motion: { w: 'full', t: 0 } }); // switched on at his first entry, not chosen (45-settings.js)
+  ustZmiana(1); ustWez();
+}
+/* the sentence in the settings: where these go */
+const ustZdanie = (calosc = true) => (miejsceJa ? t('To, co tu wybierzesz, idzie za Tobą na każde urządzenie.') + (calosc ? ' ' + t('Rozmiar interfejsu i treści oraz kółko myszy ma osobno komputer, osobno telefon.') : '') : t('To, co tu wybierzesz, zostaje w tej przeglądarce.'));
+
+/* ---------- his own themes (25 Dec 2026, Opus czatu) ----------
+   Jozz, 18 Nov 21:34: „Presety bedę robił ja sam (…) ważne abym mógł w prosty intuicyjny i ergonomiczny sposob wziąść default przygotowany i zarzadzany przez was,
+   skopiować, nazwać swoim i w dowolny sposub ustawiać pod swoje wymogi, całkowicie zepsuć poprawić, częśc wyjebać xD, jak znajdę interesujacy dla mnie układ zapisuje i
+   pozniej mogę niszczyć dalej z możliwoscią powrotu do defaultu tego nowego presetu”. Layouts have worked like this since 8 December („Zapisz ten układ”, „Przywróć…”,
+   „Powiel”). The look did not: four themes of ours, one tuning over each, and a file to carry it (the review of the week, 25 Dec).
+   So a theme of his is a copy with a name: prefs.motywy, id -> { n, baza, scheme, life, zap }. While it is on (prefs.motyw) the sliders, the brightness and the life colours
+   move only it; „Zapisz” makes what he sees the place he returns to, „Wróć do zapisanego” goes back there. The one it grew from stays as it was, and we may go on improving
+   it: a theme of his is that theme with his tuning over it. It goes with him to every device (46b-ustawienia.js). */
+const motywTu = () => obj(prefs.motywy)[prefs.motyw] || null;
+const motywNazwa = () => (motywTu() ? motywTu().n : t(THEMES[prefs.theme]?.name || prefs.theme));
+const motywZywy = id => { const m = prefs.motywy[id]; return { scheme: m.scheme, life: m.life, stroj: { ...obj(prefs.stroj)[id] } }; };
+const motywUloz = x => JSON.stringify([x.scheme, x.life, Object.entries(x.stroj).sort((a, b) => (a[0] < b[0] ? -1 : 1))]);
+const motywRuszony = id => motywUloz(motywZywy(id)) !== motywUloz(prefs.motywy[id].zap);
+/* one change of the themes: what is on is drawn, kept, and he can take the step back from the word about it */
+function motywZmien(f) {
+  const przed = { motywy: clone(obj(prefs.motywy)), stroj: clone(obj(prefs.stroj)), motyw: prefs.motyw, wspolne: prefs.wspolne, theme: prefs.theme, scheme: prefs.scheme, life: prefs.life };
+  const wloz = x => { // `wspolne`: the brightness and the life colours our themes had when he went to one of his; they wait there for him
+    if (x.motyw && !x.wspolne) x.wspolne = { scheme: przed.scheme, life: przed.life }; if (!x.motyw && x.wspolne) { x.scheme = x.wspolne.scheme; x.life = x.wspolne.life; x.wspolne = undefined; }
+    if (x.wspolne) prefs.wspolne = x.wspolne; else delete prefs.wspolne; for (const k of ['motywy', 'stroj']) if (Object.keys(x[k]).length) prefs[k] = x[k]; else delete prefs[k]; if (x.motyw) prefs.motyw = x.motyw; else delete prefs.motyw; prefs.theme = x.theme; prefs.scheme = x.scheme; prefs.life = x.life; savePrefs(); applyLook(); setTimeout(() => B.HOOK.refresh(), 30); for (const id of allIds()) if (L.wins[id].type === 'ustawienia') refreshWin(id); };
+  const x = clone(przed); f(x); wloz(x); return () => wloz(przed);
+}
+function motywZrob(punkt) {
+  const baza = prefs.theme;
+  promptPop(null, t('Nazwa Twojego motywu'), t('Mój {0}', motywTu() ? motywTu().n.replace(/^Mój /, '') : motywNazwa()), v => {
+    const n = String(v || '').trim().slice(0, 40); if (!n) return; let id; do id = 'm' + Array.from({ length: 7 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join(''); while (obj(prefs.motywy)[id]);
+    const st = { ...obj(prefs.stroj)[strojKlucz()] }, cofnij = motywZmien(x => { x.motywy[id] = { n, baza, scheme: prefs.scheme, life: prefs.life, zap: { scheme: prefs.scheme, life: prefs.life, stroj: { ...st } } }; if (Object.keys(st).length) x.stroj[id] = st; x.motyw = id; });
+    jtoast(t('„{0}” jest Twój. Psuj śmiało: „Wróć do zapisanego” oddaje to, co widzisz teraz.', n), { label: t('Cofnij'), act: cofnij }, 9000);
+  }, false, punkt);
+}
+function motywWez(id) { if (prefs.motyw !== id) motywZmien(x => { const m = x.motywy[id]; x.motyw = id; x.theme = m.baza; x.scheme = m.scheme; x.life = m.life; }); }
+function motywWroc(id) { const z = prefs.motywy[id].zap, cofnij = motywZmien(x => { Object.assign(x.motywy[id], { scheme: z.scheme, life: z.life }); if (Object.keys(z.stroj).length) x.stroj[id] = { ...z.stroj }; else delete x.stroj[id]; if (x.motyw === id) { x.scheme = z.scheme; x.life = z.life; } }); jtoast(t('„{0}” wrócił do zapisanego.', prefs.motywy[id].n), { label: t('Cofnij'), act: cofnij }, 9000); }
+function motywZapisz(id) { const cofnij = motywZmien(x => { x.motywy[id].zap = motywZywy(id); }); jtoast(t('„{0}” zapisany: tu będziesz wracał.', prefs.motywy[id].n), { label: t('Cofnij'), act: cofnij }, 9000); }
+function motywUsun(id) { const n = prefs.motywy[id].n, cofnij = motywZmien(x => { delete x.motywy[id]; delete x.stroj[id]; if (x.motyw === id) x.motyw = undefined; }); jtoast(t('Motyw „{0}” usunięty.', n), { label: t('Cofnij'), act: cofnij }, 12000); }
+function motywNazwij(id, punkt) { promptPop(null, t('Nazwa motywu'), prefs.motywy[id].n, v => { const n = String(v || '').trim().slice(0, 40); if (n && n !== prefs.motywy[id].n) motywZmien(x => { x.motywy[id].n = n; }); }, false, punkt); }
+/* a card in the grid of themes: drawn in its own colours, not only in those of the theme it grew from */
+function motywKarta(id) {
+  const m = prefs.motywy[id], p = themePreview(m.baza); p.dataset.life = m.life;
+  requestAnimationFrame(() => { if (p.isConnected) for (const [n, v] of Object.entries(strojTokeny(obj(prefs.stroj)[id] || {}, p))) p.style.setProperty(n, v); });
+  return h('button', { class: 'th-card th-moj' + (prefs.motyw === id ? ' on' : ''), type: 'button', 'data-motyw': id, 'aria-pressed': String(prefs.motyw === id), onclick: () => motywWez(id), ondblclick: e => motywNazwij(id, { x: e.clientX, y: e.clientY }) },
+    p, h('b', { text: m.n }), h('small', { text: t('Twój, z motywu {0}', t(THEMES[m.baza].name)) + (motywRuszony(id) ? ' · ' + t('ruszony od zapisu') : '') }));
+}
+/* the row under the grid: what can be done with the one that is on */
+function motywPasekZ() {
+  const m = motywTu(), id = prefs.motyw, g = (ic, tx, act, o = {}) => h('button', { class: 'jk-tb', type: 'button', ...o, onclick: e => act({ x: e.clientX || innerWidth / 2, y: e.clientY || innerHeight / 2 }) }, icon(ic, 13), h('span', { text: tx }));
+  if (!m) return h('div', { class: 'stj-akcje th-pasek' }, g('plus', t('Zrób z tego swój motyw'), motywZrob, { 'data-m': 'zrob' }), h('small', { text: t('Kopia z Twoją nazwą: stroisz ją, psujesz i wracasz do zapisanej.') }));
+  const r = motywRuszony(id);
+  return h('div', { class: 'stj-akcje th-pasek' }, g('save', t('Zapisz „{0}”', m.n), () => motywZapisz(id), { disabled: !r, 'data-m': 'zapisz' }), g('reset', t('Wróć do zapisanego'), () => motywWroc(id), { disabled: !r, 'data-m': 'wroc' }), g('pencil', t('Zmień nazwę'), pt => motywNazwij(id, pt), { 'data-m': 'nazwa' }), g('copy', t('Skopiuj'), motywZrob, { 'data-m': 'kopia' }), g('trash', t('Usuń'), () => motywUsun(id), { 'data-m': 'usun' }));
+}
+/* a slider moved: the row says at once that there is something to save */
+function motywPasek() { for (const p of document.querySelectorAll('.th-pasek')) p.replaceWith(motywPasekZ()); }
 
 /* ---------- panele wewnątrz okna ----------
    Jozz, 15 XII 23:28: „tak jak mogę przesuwać i zmieniac rozmiary okien, tak powinienem wewnątrz okien też móc dostosowywać
@@ -15369,7 +15496,7 @@ function adoptStore(next) {
   if (next.cur === store.cur && next.sel === store.sel && sameParts(bezOkienKarty(store), bezOkienKarty(next), false)) {
     store.rev = next.rev; store.par = next.par;
     if (!sameMap(obj(store.czytane), obj(next.czytane))) { store.czytane = next.czytane; document.dispatchEvent(new CustomEvent('jk:stan')); } // he read something elsewhere
-    return;
+    store.ust = next.ust; ustWez(); return;
   }
   const prevNotes = store.notes, tekst = sp => JSON.stringify(bezPatrzenia(sp.L));
   for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id); if (!old || tekst(old) !== tekst(sp)) delete hist[sp.id]; }
@@ -15390,7 +15517,7 @@ function adoptStore(next) {
   renderTabs(); updateUndoUI(); updateSelStyle(); renderSelBox(); renderDock();
   apply();
   for (const id of allIds()) refreshWin(id);
-  document.dispatchEvent(new CustomEvent('jk:stan'));
+  document.dispatchEvent(new CustomEvent('jk:stan')); ustWez();
 }
 function restoreBackup(id, quiet) {
   const b = readBackups().find(x => x.id === id);
@@ -15964,7 +16091,7 @@ function boot() {
   updateSelStyle(); renderSelBox(); renderTabs(); updateUndoUI();
   if (document.fonts) document.fonts.ready.then(() => selZwin()); // the display face changes the names' widths once it loads
   if (typeof ResizeObserver === 'function') { const obok = new ResizeObserver(() => selZwin()); for (const x of selBox.parentElement.children) if (x !== selBox) obok.observe(x); } // a neighbour in the bar came or grew (a word to him, a request): the chip gives way again (24 Dec: „ReflexBr” beside the number)
-  bindKeys();
+  bindKeys(); ustStart();
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
@@ -20816,6 +20943,7 @@ function powiedzNowaWersje(przed) {
 function jaskiniaPrzyjmij(n) {
   const przed = grajaceWersje();
   if (!B.przyjmijDane(n)) return false;
+  rodzNoweDane(); // his families go over the ones the data came with (54e-rodziny.js)
   SNAP = B.SNAP;
   FRESH.splice(0, FRESH.length, ...REPOS.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)));
   Object.assign(STAT, liczStat());
@@ -20886,14 +21014,20 @@ function przLaduj() {
     .then(([model, stan, dom, reka, wskaznik, uklad, drabina, kolor, dogan, pokretla, odczucie, slowo, uklady, zakladka]) => {
       const M = model.utworzModel({ uklad, reka, drabina, kolor });
       const pok = new Map((pokretla && pokretla.POKRETLA || []).map(p => [p.nazwa, p.domyslna]));
-      // Strojenie (oko 1b): wartości zmienione w oknie „Strojenie” żyją w tej przeglądarce (localStorage), nie w domu
+      // Strojenie (oko 1b): wartości zmienione w oknie „Strojenie” leżą pod własnym kluczem i idą za właścicielem z resztą ustawień (46b-ustawienia.js)
       try { const z = JSON.parse(lsGet(PRZ_STROJENIE) || '{}'); for (const [n, v] of Object.entries(z)) if (pok.has(n)) pok.set(n, v); } catch { /* zły zapis: domyślne */ }
       // pokrętła: wartości domyślne z public/pokretla.mjs; zmiana z konsoli działa bez przeładowania:
       // window.__PRZ_POKRETLA.ustaw('odczucie.miesistosc', 1.6)
-      window.__PRZ_POKRETLA = { wartosci: pok, ustaw(n, v) { pok.set(n, v); for (const p of PRZ.values()) p.inst?.przeladuj(); for (const f of PRZ_STROJ_SLUCH) f(); } };
+      window.__PRZ_POKRETLA = { wartosci: pok, dekl: (pokretla && pokretla.POKRETLA) || [], ustaw(n, v) { pok.set(n, v); for (const p of PRZ.values()) p.inst?.przeladuj(); for (const f of PRZ_STROJ_SLUCH) f(); } };
       return { M, stan, dom, reka, wskaznik, drabina, kolor, dogan, pok, odczucie, pokretla, slowo, uklady, zakladka };
     });
   return przModuly;
+}
+/* the tuning came from another device or tab: every knob takes its value from there, the rest goes back to its own */
+function przStrojenieWez() {
+  const P = window.__PRZ_POKRETLA; if (!P) return; let z = {}; try { z = JSON.parse(lsGet(PRZ_STROJENIE) || '{}'); } catch { z = {}; }
+  for (const d of P.dekl) if (/^(odczucie\.|wyglad\.przestrzen\.)/.test(d.nazwa)) P.wartosci.set(d.nazwa, z && d.nazwa in z ? z[d.nazwa] : d.domyslna);
+  P.ustaw('odczucie.miesistosc', P.wartosci.get('odczucie.miesistosc'));
 }
 /* the save of the view "Start": the owner writes to the house (stan.mjs), a guest keeps his moves in this browser (24 Dec: until then a reload took them), a page
    without a house (a file) too. One save per page, shared by all Przestrzeń windows. */
@@ -20921,7 +21055,7 @@ function przZapisStart(mod) {
     const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start' && !(x.cechy.uklad && (x.cechy.uklad.z || x.cechy.uklad.szkic))) : null;
     if (!w) return zrob('bez-domu', false, true);
     const wynik = await zrob(w.id, !!ja, false);
-    const z = wynik.z;
+    const z = wynik.z; rodzZeStartu(z); z.naZmiane(() => queueMicrotask(() => rodzZeStartu(z))); // his families hold in every window (54e-rodziny.js)
     // back to the tab: catch up with what other devices did (one pulse, then the difference only when the house moved)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { if (wynik.wlasciciel) z.schowaj(); return; }
@@ -20934,12 +21068,13 @@ function przZapisStart(mod) {
   return przZapis;
 }
 const przKolor = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-function przDane() {
+/* `swoje`: the families as the data brought them, for Start, which keeps his over them in its own rule (54e-rodziny.js); a desk of a tab takes the ones that hold everywhere */
+function przDane(swoje = false) {
   const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
-  const rzeczy = REPOS.map(r => ({ id: ids[r.name] || r.name, nazwa: r.short || r.name, rodzina: r.family || '', repo: r, obraz: B.obrazGry(r),
+  const rzeczy = REPOS.map(r => ({ id: ids[r.name] || r.name, nazwa: r.short || r.name, rodzina: (swoje && r.family0 !== undefined ? r.family0 : r.family) || '', repo: r, obraz: B.obrazGry(r),
     miary: { a28: wallMeasure(r, 'a28'), a90: wallMeasure(r, 'a90'), c: r.commits || 0, br: Array.isArray(r.branches) ? r.branches.length : 0 },
     zycie: r.last_ts ? new Date(r.last_ts * 1000).toISOString() : null }));
-  const rodziny = (D.families || []).map(f => ({ id: f.id, nazwa: f.name || f.id }));
+  const rodziny = ((swoje && rodzDane) || D.families || []).map(f => ({ id: f.id, nazwa: f.name || f.id }));
   // projects of no family stand in the data under a key of their own; on Start they lie loose, without a frame
   return { rzeczy, rodziny, bezRodziny: (rodziny.find(f => f.nazwa === 'Bez rodziny') || { id: '' }).id };
 }
@@ -21063,7 +21198,7 @@ function renderPrzestrzen(box, c) {
       t: (s, ...a) => t(s, ...a), wlasciciel: zp.wlasciciel, widokId: zp.bezDomu ? null : zp.widok, bezDomu: zp.bezDomu, mozeStart: true,
       st: () => c.win.st, zapiszOko: patch => { Object.assign(c.win.st, patch); c.save(); },
       krok: (label, n) => { if (c.commit(label, () => { c.win.st.krok = n; })) H().undo[H().undo.length - 1].start = id; }, // after a reload the house takes this one back (50-shell.js)
-      widok: () => c.view(), ustawWidok: v => c.setView(v), dane: przDane,
+      widok: () => c.view(), ustawWidok: v => c.setView(v), dane: () => przDane(!(pdl && pdl.zapis)),
       zaznacz: n => c.select(n), karta: n => { c.select(n); c.openType('karta', { free: true, lens: true }); },
       otworz: typ => c.openType(typ, { free: true }),
       zagrajA: r => B.playA(r, { class: 'prz-zagraj', title: t('Zagraj: {0}', r.short) }, B.playIcon(), h('span', { text: t('Zagraj') })),
@@ -21127,7 +21262,7 @@ function renderPrzestrzen(box, c) {
 /* Strojenie (oko 1b, umowa § 7): mięsistość i wygląd Przestrzeni jako okno powłoki, które stawia się obok Przestrzeni.
    Presety Spokój / Rzemiosło / Soczyście z odczucie.mjs (PRESETY_ODCZUCIA; fala tylko w Soczyście), wyłączniki efektów,
    liczby z deklaracji (public/pokretla.mjs: odczucie.* i wyglad.przestrzen.*), „Kopiuj dla agentów”. Zmiana działa od razu
-   (__PRZ_POKRETLA.ustaw); wartości zapisuje ta przeglądarka, a okno mówi to wprost. Dawca układu: public/srodowisko.js. */
+   (__PRZ_POKRETLA.ustaw); wartości idą za właścicielem, a okno mówi to wprost. Dawca układu: public/srodowisko.js. */
 function renderStrojenie(box, c) {
   const wrap = h('div', { class: 'jk-pad prz-str' }, h('p', { class: 'prz-czeka', text: t('Strojenie się wczytuje…') }));
   box.append(wrap);
@@ -21156,7 +21291,7 @@ function renderStrojenie(box, c) {
     const grupy = new Map();
     for (const d of dekl) { if (d === glowny || d === info) continue; const g = (d.grupa || '').replace(/^Odczucie \/ /, ''); if (!grupy.has(g)) grupy.set(g, []); grupy.get(g).push(d); }
     wrap.replaceChildren(
-      h('p', { class: 'prz-str-lead', text: t('Zmiana działa od razu w każdej otwartej Przestrzeni. Wartości żyją w tej przeglądarce (nie w domu): dom ma ustawienia jako dane, ale ta warstwa ich nie rusza.') }),
+      h('p', { class: 'prz-str-lead', text: t('Zmiana działa od razu w każdej otwartej Przestrzeni.') + ' ' + ustZdanie(false) }),
       presety,
       glowny ? h('div', { class: 'prz-str-glowny' }, suwak(glowny)) : null,
       info ? h('div', { class: 'prz-str-glowny' }, (() => { const e = przel(info); e.querySelector('.prz-str-n').textContent = t('Informacje przy przesuwaniu (położenie, przesunięcie, wymiary)'); return e; })()) : null,
@@ -21802,6 +21937,38 @@ function zkStyl() {
 .jk .zk-linijka button:hover{color:var(--ink);background:var(--ground-2)}.jk .zk-l-t{min-width:0;overflow:hidden}.jk .zk-l-t i{width:7px;height:7px;border-radius:50%;background:var(--hand);flex:none}
 .jk.phone .zk-linijka button{min-height:32px}
 ` }));
+}
+
+/* ---------- one family of a project, in every window (25 Dec 2026, Opus czatu) ----------
+   On Start he carries a project to another family, makes families of his own and gives them names (24 Dec). Only Start knew of it: on the map, in the rows of the Kataster, on
+   the Wall, in „Skocz do…” and in the talks the same project stood in the old family, so Jaskinia said two things about one (the review of the week, 25 Dec). A family is a fact
+   about the project, not about a window. What he decides on Start goes with his settings (46b-ustawienia.js: ust.rodziny, { r: project -> family, n: family -> name }), and the
+   data every window reads say it. The family the data came with stays beside, in `family0`: Start works from it, and it is the way back. */
+let rodzDane = null; // D.families as the data brought them; null: new data, to be read again
+const rodzWybor = () => { const w = obj(obj(obj(store && store.ust).rodziny).w); return { r: obj(w.r), n: obj(w.n) }; };
+function rodzNaloz() {
+  if (!rodzDane) { rodzDane = D.families.map(f => ({ ...f, repos: f.repos.slice() })); for (const r of REPOS) r.family0 = r.family; }
+  const { r: kto, n: imie } = rodzWybor(), luzem = (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id, przed = REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join();
+  const nazwa = (k, d) => (typeof imie[k] === 'string' && imie[k].trim() ? imie[k].trim().slice(0, 60) : d), w = new Map(rodzDane.map(f => [f.id, { ...f, name: nazwa(f.id, f.name), repos: [] }]));
+  for (const r of [...rodzDane.flatMap(f => f.repos.map(n => R[n])), ...REPOS].filter((r, i, a) => r && a.indexOf(r) === i)) {
+    const k = typeof kto[r.name] === 'string' ? kto[r.name] || luzem || r.family0 : r.family0; r.family = k; if (!k) continue;
+    if (!w.has(k)) w.set(k, { id: k, name: nazwa(k, t('Moja rodzina')), question: '', repos: [], moja: 1 }); w.get(k).repos.push(r.name);
+  }
+  // a family everybody has left is not drawn as an empty district; the sums follow the people
+  const nowe = [...w.values()].filter(f => f.repos.length || (rodzDane.find(x => x.id === f.id) || { repos: [1] }).repos.length === 0).map(f => { const rs = f.repos.map(n => R[n]).filter(Boolean); return { ...f, commits: rs.reduce((a, r) => a + (r.commits || 0), 0), last_ts: rs.reduce((a, r) => Math.max(a, r.last_ts || 0), 0) || f.last_ts, branches: rs.reduce((a, r) => a + (Array.isArray(r.branches) ? r.branches.length : 0), 0) }; });
+  D.families.splice(0, D.families.length, ...nowe); for (const k of Object.keys(B.FAM)) delete B.FAM[k]; for (const f of D.families) B.FAM[f.id] = f;
+  return przed !== REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join();
+}
+/* new data from the house (53-dane-zywe.js): they carry the families as the agents set them, his go over them again */
+function rodzNoweDane() { rodzDane = null; rodzNaloz(); }
+/* Start says what he has there now: the rule of the layout on it, with projects by the house's ids */
+function rodzZeStartu(z) {
+  const R0 = obj(z.obraz().regula), ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, poId = new Map(REPOS.map(r => [ids[r.name] || r.name, r.name])), kto = {}, imie = {};
+  for (const [id, k] of Object.entries(obj(R0.rodziny))) if (poId.has(id) && typeof k === 'string' && k.length < 60) kto[poId.get(id)] = k;
+  for (const [k, n] of Object.entries(obj(R0.nazwy))) if (typeof n === 'string' && k.length < 60) imie[k] = n.slice(0, 60);
+  const uloz = o => Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]])), w = { r: uloz(kto), n: uloz(imie) }, jest = rodzWybor();
+  if (JSON.stringify({ r: uloz(jest.r), n: uloz(jest.n) }) === JSON.stringify(w)) return;
+  store.ust = ustRazem({ ...obj(store.ust), rodziny: { w, t: Date.now() } }); persist(); if (rodzNaloz()) przerysujDane();
 }
 
 /* ---------- cheap feedback: a log of what happened, a note pinned to the moment, a package for Claude ----------
@@ -28330,6 +28497,29 @@ addEventListener('contextmenu', e => {
   if (!e.target.closest('section.win') || e.target.closest('.rz-av, .rz-kto, .rz-cz-t, a.jk-a, .pk-r, .mt-tile, [data-dom-plik], [data-reka-repo], .cn-kb, .cn-w, .vr-a')) e.preventDefault(); // the browser's own menu would lie over ours
 }, true);
 
+/* ---------- Ctrl+C and Ctrl+V, for anything the hand can take ----------
+   On a desk they have worked like in a system since 24 December (przestrzen/dom.mjs, SCHOWEK): what he copies on one goes down on another. A project on the map, a card on the
+   Wall, a word in the talks, a game on the list could be carried and had a menu, and Ctrl+C over them did nothing (the review of the week, 25 Dec). Now the thing under the
+   pointer goes to the clipboard in both tongues: as a shortcut for a desk and as its address for any text, in Jaskinia or outside. What he has selected as text comes first,
+   and so do a field, a desk with something selected on it and a tool in its frame: they answer before this does. */
+let rekaPod = null; addEventListener('pointerover', e => { rekaPod = e.target; }, { capture: true, passive: true });
+const rekaWPolu = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+document.addEventListener('copy', e => {
+  if (e.defaultPrevented || !e.clipboardData || String(getSelection() || '') || rekaWPolu() || !rekaPod || !rekaPod.isConnected || rekaPod.closest?.('.prz-scena')) return;
+  let o = null; try { o = rekaOpisPod({ target: rekaPod }); } catch (err) { console.error(err); }
+  const wpis = o && rekaWpis(o); if (!wpis) return;
+  e.preventDefault(); e.clipboardData.setData('text/plain', rekaLink(o) || o.nazwa); e.clipboardData.setData('application/x-jaskinia', JSON.stringify({ v: 1, x: 40, y: 40, rzeczy: [{ wpis: wpis.n || wpis.r === 'gra' || wpis.r === 'notatka' ? wpis : { ...wpis, n: o.nazwa }, dx: 0, dy: 0, w: 150, h: 118 }] }));
+  jtoast(t('Skopiowane: {0}. Ctrl+V kładzie skrót na pulpicie, a w tekście daje link.', o.nazwa));
+});
+/* over a window, or nowhere in particular: the thing goes to the first free place of the desk of this tab. Over the desk itself the desk has already taken it */
+addEventListener('paste', e => {
+  if (e.defaultPrevented || !e.clipboardData || rekaWPolu() || !pulpitTu()) return;
+  let d = null; try { d = JSON.parse(e.clipboardData.getData('application/x-jaskinia') || 'null'); } catch { d = null; }
+  const l = d && d.v === 1 && Array.isArray(d.rzeczy) ? d.rzeczy.filter(x => x && x.wpis && x.wpis.r).slice(0, 24) : []; if (!l.length) return;
+  e.preventDefault(); let ile = 0; for (const x of l) if (pulpitPoloz(x.wpis, null, { szer: x.w, wys: x.h })) ile++;
+  if (ile) jtoast(t('Wklejone: {0}. Ctrl+Z oddaje.', ile));
+});
+
 /* a source of one's own calls this from pointerdown. A mouse carries after 7 px, a finger after being held: moving sooner scrolls */
 function niesRzecz(e, opis, { dotyk = e.pointerType === 'touch', nieudane = null } = {}) {
   if (e.button !== 0 || reka58 || drag || !opis || !opis.nazwa) return;
@@ -28420,6 +28610,9 @@ const rekaOpisGry = (name, zOkna = null) => {
 const rekaOpisWpisu = (wpis, nazwa, extra = {}) => { const f = startOpisz(wpis); return { wpis, wpisWazny: true, nazwa: nazwa || f.nazwa || wpis.n || '', glif: f.glif, obraz: f.obraz, okno: rekaOknoWpisu(wpis), typ: wpis.r === 'gra' ? 'gra' : null, ...extra }; };
 /* `lista`: a row or a tile of a list keeps its click inside its own window */
 REKA_ZRODLA.push(
+  // a card and a sticky note of the Wall: the Wall carries them itself (30-wall.js)
+  { sel: '.wc[data-repo]', tylkoMenu: 1, opis: el => (R[el.dataset.repo] ? rekaOpisProjektu(el.dataset.repo, el.closest('section.win')?.dataset.id) : null) },
+  { sel: '.wn[data-k]', tylkoMenu: 1, opis: el => { const tekst = (el.querySelector('textarea')?.value ?? el.querySelector('.wn-t, .wn-txt')?.textContent ?? el.textContent ?? '').trim(); return tekst ? { nazwa: tekst.split('\n')[0].slice(0, 40), glif: 't_notatki', wpis: { r: 'notatka', tekst: tekst.slice(0, 1000) }, wpisWazny: true } : null; } },
   // a version of a game, before the tile it stands on
   { sel: 'a.vr-a[data-wersja]', opis: el => {
     const w = L.wins[el.closest('section.win')?.dataset.id], name = el.closest('[data-repo]')?.dataset.repo || el.closest('[data-reka-repo]')?.dataset.rekaRepo || w?.pin || store.sel, r = R[name], v = el.dataset.wersja;
@@ -28470,6 +28663,7 @@ REKA_ZRODLA.push(
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0 || reka58 || !e.target.closest) return;
   for (const z of REKA_ZRODLA) {
+    if (z.tylkoMenu) continue; // carried by a hand of its own (the Wall): only named here, for the menu and for Ctrl+C
     const el = e.target.closest(z.sel); if (!el) continue;
     const inner = e.target.closest('button, a, input, select, textarea, summary, label');
     if (inner && inner !== el && el.contains(inner) && !inner.matches('.spis-b') && !el.matches('.play-tile, .cn-kb, .cn-w')) return;

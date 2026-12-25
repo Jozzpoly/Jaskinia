@@ -76,6 +76,7 @@ function powiedzNowaWersje(przed) {
 function jaskiniaPrzyjmij(n) {
   const przed = grajaceWersje();
   if (!B.przyjmijDane(n)) return false;
+  rodzNoweDane(); // his families go over the ones the data came with (54e-rodziny.js)
   SNAP = B.SNAP;
   FRESH.splice(0, FRESH.length, ...REPOS.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)));
   Object.assign(STAT, liczStat());

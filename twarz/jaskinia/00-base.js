@@ -42,6 +42,7 @@ const PREF_CHOICES = {
   pixels: ['ostre', 'gladkie'],
 };
 const PREFS_DEF = { theme: 'jaskinia', scheme: 'auto', life: 'zielen', density: 'auto', cz: 1, lang: 'pl', wheel: 'zoom', tips: true, motion: 'auto', okna: 'miesiste', games: 'auto', pixels: 'ostre', pv: 3 };
+const obj0 = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
 function sanitizePrefs(p) {
   const out = { ...PREFS_DEF };
   if (!p || typeof p !== 'object') return out;
@@ -51,15 +52,18 @@ function sanitizePrefs(p) {
   if (p.jazdaKolko === true) out.jazdaKolko = true; // a repeated ride goes round and round (52l-przejazd.js)
   if (p.czatNarz === 0 || p.czatNarz === 1) out.czatNarz = p.czatNarz; // the chat under a tool opened to make something (52c-warsztat.js)
   // the colour tuning per theme and brightness (46-stroj.js): numbers in their ranges, nothing else
+  const strojLiczby = v => { const w = {}; if (v && typeof v === 'object') for (const [n, lo, hi] of [['ah', 0, 360], ['th', -180, 180], ['tc', 0, 4], ['tl', -0.15, 0.15], ['k', 0.6, 1.4], ['zh', -180, 180], ['zc', 0, 1.8]]) if (v[n] != null && Number.isFinite(+v[n])) w[n] = clamp(+v[n], lo, hi); return w; };
   if (p.stroj && typeof p.stroj === 'object' && !Array.isArray(p.stroj)) {
     const o = {};
     // the keys are checked before the count is cut: a good tuning after junk keys is kept (second line Muse, 16 Dec)
-    for (const [k, v] of Object.entries(p.stroj).filter(([k0, v0]) => /^[a-z]{2,16}$/.test(k0) && v0 && typeof v0 === 'object').slice(0, 24)) {
-      const w = {};
-      for (const [n, lo, hi] of [['ah', 0, 360], ['th', -180, 180], ['tc', 0, 4], ['tl', -0.15, 0.15], ['k', 0.6, 1.4], ['zh', -180, 180], ['zc', 0, 1.8]]) if (v[n] != null && Number.isFinite(+v[n])) w[n] = clamp(+v[n], lo, hi);
-      if (Object.keys(w).length) o[k] = w;
-    }
+    for (const [k, v] of Object.entries(p.stroj).filter(([k0, v0]) => /^[a-z]{2,16}$/.test(k0) && v0 && typeof v0 === 'object').slice(0, 48)) { const w = strojLiczby(v); if (Object.keys(w).length) o[k] = w; }
     if (Object.keys(o).length) out.stroj = o;
+  }
+  // his own themes (46c-motywy.js): id -> a name, the theme of ours it grew from, and the place he returns to
+  if (p.motywy && typeof p.motywy === 'object' && !Array.isArray(p.motywy)) {
+    const o = {}, z = (k, v) => (PREF_CHOICES[k].includes(v) ? v : PREFS_DEF[k]);
+    for (const [k, v] of Object.entries(p.motywy)) if (/^m[a-z]{7}$/.test(k) && v && typeof v === 'object' && typeof v.n === 'string' && v.n.trim() && PREF_CHOICES.theme.includes(v.baza) && Object.keys(o).length < 40) o[k] = { n: v.n.trim().slice(0, 40), baza: v.baza, scheme: z('scheme', v.scheme), life: z('life', v.life), zap: { scheme: z('scheme', obj0(v.zap).scheme), life: z('life', obj0(v.zap).life), stroj: strojLiczby(obj0(v.zap).stroj) } };
+    if (Object.keys(o).length) { out.motywy = o; if (typeof p.motyw === 'string' && o[p.motyw]) { out.motyw = p.motyw; out.theme = o[p.motyw].baza; out.wspolne = { scheme: z('scheme', obj0(p.wspolne).scheme), life: z('life', obj0(p.wspolne).life) }; } }
   }
   return out;
 }
@@ -75,7 +79,7 @@ const prefs = (() => { try { const raw = JSON.parse(localStorage.getItem(PREFS_K
    once, when he comes in through his door (ruchWlasciciela, 45-settings.js); what he chooses later stays. */
 const ruchSystemu = matchMedia('(prefers-reduced-motion: reduce)');
 function ruchMniej() { return prefs.motion === 'less' || (prefs.motion === 'auto' && ruchSystemu.matches); }
-function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); return true; } catch { return false; } }
+function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); return true; } catch { return false; } finally { if (typeof ustZmiana === 'function') ustZmiana(); } } // and with him to his other devices (46b-ustawienia.js)
 
 /* ---------- interface language: Polish source strings, English beside them (05-i18n.js) ---------- */
 function t(src, ...a) {
