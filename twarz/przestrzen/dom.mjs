@@ -319,8 +319,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       plyna.add(r.id);
     }
   }
-  // Strzałki przesuwają zaznaczone (1 i z Shiftem 10, jak w Photoshopie); seria wciśnięć to jedno Ctrl+Z. Do 24 XII skakały po kaflach także wtedy, gdy ręka
-  // miała już coś zaznaczone, więc karty nie dało się dosunąć (obca ręka). Po Tabie dalej chodzą po rzeczach.
+  // Strzałki chodzą po rzeczach jak na pulpicie systemu, a z Ctrl przesuwają zaznaczone o 1 (z Shiftem o 10); seria wciśnięć to jedno Ctrl+Z. Rozstrzygnięte
+  // 25 XII, gdy Start stał się pulpitem; dzień wcześniej same strzałki przesuwały to, co zaznaczyła mysz, i dwie obce ręce czekały na dwie różne rzeczy.
   let strzalka = 0, seria = 0;
   let dolaczNastepny = 0; // wyjęte z teczki pod ręką: puszczenie jest tym samym krokiem cofania co wyjęcie
   function poAkcieReki(akt) {

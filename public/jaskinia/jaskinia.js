@@ -12767,7 +12767,7 @@ function commit(label, fn) {
 function undo() {
   if (startCofa) { startCofa++; return; } // a step of Start is on its way to the house: this one goes after it, in its own turn
   const s0 = H().undo.pop();
-  if (!s0) { jtoast(t('Nie ma czego cofnąć')); return; }
+  if (!s0) { if (typeof pulpitCofnijPrzejecie === 'function' && pulpitCofnijPrzejecie()) return; jtoast(t('Nie ma czego cofnąć')); return; }
   if (s0.razem) { if (!s0.razem.cofnij()) return undo(); if (s0.razem.ponow) { H().redo.push(s0); H().redoT = Date.now(); } updateUndoUI(); return; } // a move that touched more than one tab (59f-wszystkie.js)
   if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().undo = []; updateUndoUI(); jtoast(t('Nie ma czego cofnąć')); return; } // written by a build whose layouts this one cannot read
@@ -12881,7 +12881,7 @@ async function cofnijNaStarcie(s0) {
 function afterChange() { bezPustejPodlogi(L); closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
 function updateUndoUI() {
   // the arrows of the bar are Ctrl+Z: what goes is the later of a move of the windows and a step in the work under the hand (52f)
-  const hh = H(), u = zywaKolej(false) || hh.undo[hh.undo.length - 1], r0 = zywaKolej(true) || hh.redo[hh.redo.length - 1];
+  const hh = H(), u = zywaKolej(false) || hh.undo[hh.undo.length - 1] || (typeof pulpitCofka === 'function' ? pulpitCofka() : null), r0 = zywaKolej(true) || hh.redo[hh.redo.length - 1];
   undoBtn.disabled = !u; redoBtn.disabled = !r0;
   undoBtn.title = u ? t('Cofnij: {0} (Ctrl+Z)', u.label) : t('Cofnij (Ctrl+Z): nic do cofnięcia');
   redoBtn.title = r0 ? t('Ponów: {0} (Ctrl+Shift+Z)', r0.label) : t('Ponów (Ctrl+Shift+Z): nic do ponowienia');
@@ -13107,6 +13107,7 @@ function apply() {
   renderDock();
   zmiescPas();
   liveVisibility();
+  if (typeof wizytowka === 'function') wizytowka(); // the card of a desk taken over (59f-wizytowka.js)
 }
 let fsBtn = null;
 function pelnyEkran() {
@@ -23150,7 +23151,7 @@ function rzStyl() {
 .rz-wiersz>:is(.rz-gdzie,.pr-pole){flex:none;box-sizing:border-box;max-width:100%;margin:2px 3px 0}.rz-gdzie,.rz-wiersz .pr-zeslowem{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;height:20px;padding:0 4px;border-radius:5px;cursor:pointer;font-size:12px;color:var(--ink-3);white-space:nowrap}:is(.rz-gdzie,.rz-wiersz .pr-zeslowem)>:is(b,span){overflow:hidden;text-overflow:ellipsis}.rz-gdzie>span{flex:none}
 .rz-gdzie b{font-weight:650;color:var(--ink-2)}:is(.rz-gdzie,.rz-wiersz button.pr-zeslowem):hover{background:var(--plate-3);color:var(--ink-2)}.rz-gdzie:hover b{color:var(--ink)}:is(.rz-gdzie,.rz-wiersz .pr-zeslowem):focus-visible{outline:2px solid var(--hand)}.rz-wiersz .pr-zeslowem.bez{text-decoration:line-through}
 .rz-hint{display:none;position:absolute;right:36px;bottom:7px;font-size:11.5px;color:var(--ink-3);white-space:nowrap;pointer-events:none}.rz-wiersz:not(.pelny):is(:hover,:focus-within) .rz-hint{display:block}@container pole (max-width:560px){.rz-wiersz .rz-hint{display:none!important}}
-.rz-wy{all:unset;position:absolute;right:2px;bottom:1px;box-sizing:border-box;display:grid;place-items:center;width:28px;height:26px;margin:2px;border-radius:7px;cursor:pointer;color:var(--ink-3)}.rz-wy:hover{color:var(--ink);background:var(--plate-2)}.rz-wiersz.pelny .rz-wy{background:var(--hand);color:var(--ground)}.rz-wy:focus-visible{outline:2px solid var(--ink)}.rz-wy[disabled]{opacity:.5;cursor:default}
+.rz-wy{all:unset;position:absolute;z-index:3;right:2px;bottom:1px;box-sizing:border-box;display:grid;place-items:center;width:28px;height:26px;margin:2px;border-radius:7px;cursor:pointer;color:var(--ink-3)}.rz-wy:hover{color:var(--ink);background:var(--plate-2)}.rz-wiersz.pelny .rz-wy{background:var(--hand);color:var(--ground)}.rz-wy:focus-visible{outline:2px solid var(--ink)}.rz-wy[disabled]{opacity:.5;cursor:default}
 @container pole (max-width:260px){.rz-wiersz:has(>.rz-gdzie) .rz-wy{top:0;bottom:auto;height:22px}.rz-wiersz:has(>.rz-gdzie) textarea{padding-right:7px}.rz-wiersz>.rz-gdzie{max-width:calc(100% - 34px)}}
 .rz-pisz{position:relative}.rz-pisz>.rz-st:not(:empty){position:absolute;left:0;right:0;bottom:100%;z-index:4;box-sizing:border-box;padding:5px 12px;background:var(--plate-2);border-top:1px solid var(--rule-2)}.rz-pisz>.rz-st.cicho{width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);border:0}
 .rz-st{font-size:12px;line-height:1.35;color:var(--ink-3)}.rz-st:not(:empty){padding:4px 3px 0}.rz-st.ok{color:var(--ok)}.rz-st.zle{color:var(--hand)}
@@ -23561,7 +23562,7 @@ function renderRozmowa(box, c) {
       || w.slowa.some(s => String(s.cechy.tresc).toLowerCase().includes(q) || rzAutor(s).imie.toLowerCase().includes(q));
     const pp = przypiete();
     const ost = (w) => (w.ost ? w.ost.utworzono : w.nowy ? '9' : '');
-    const widac = watki.filter(pasuje).filter(w => w.ost || w.wszyscy || w.nowy || w.kanal || w.k === k).sort((a, b) => (pp[b.k] ? 1 : 0) - (pp[a.k] ? 1 : 0) || (ost(a) < ost(b) ? 1 : -1));
+    const widac = watki.filter(pasuje).filter(w => w.ost || w.doCiebie || w.wszyscy || w.nowy || w.kanal || w.k === k).sort((a, b) => (pp[b.k] ? 1 : 0) - (pp[a.k] ? 1 : 0) || (ost(a) < ost(b) ? 1 : -1));
     const wsz = widac.find(w => w.wszyscy), moje = widac.find(w => w.doCiebie);
     // prośby agentów (prosba/1) liczą się tu tak samo jak w pasku (od 17 XII)
     const czeka = miejsceJa ? [...(CZ.prosby || []), ...(CZ.surowe || [])].filter(p => !czPozniej().has(p.id)) : [];
@@ -23608,6 +23609,7 @@ function renderRozmowa(box, c) {
     if (kogo) el.append(kogo);
     const praca = typeof pracaPodSlowem === 'function' ? pracaPodSlowem(s, jeden ? String(c.id).replace(/~czat$/, '') : null) : null; // 52b-prace.js
     if (praca) el.append(praca);
+    const stanowisko = typeof pulpitPodSlowem === 'function' ? pulpitPodSlowem(s) : null; if (stanowisko) el.append(stanowisko); // 59e-pulpit.js
     const ak = h('div', { class: 'rz-ak' });
     if (dlugie) ak.append(h('button', { class: 'rz-wiecej', type: 'button', text: t('Pokaż całość ({0} znaków)', s.cechy.tresc.length), onclick: () => { rozwiniete.add(s.id); zachowajPozycje(); stan.przewin = false; rysuj(); } }));
     else if (!a.ja && s.cechy.tresc.length > prog) ak.append(h('button', { type: 'button', text: t('Zwiń'), onclick: () => { rozwiniete.delete(s.id); zachowajPozycje(); stan.przewin = false; rysuj(); } }));
@@ -23630,6 +23632,7 @@ function renderRozmowa(box, c) {
   }
   /* the pinned words of a channel; over the stream, or over the matters */
   function przypieteEl(w, strSt) {
+    if (w.doCiebie) return typeof pulpityDoMnieEl === 'function' ? pulpityDoMnieEl() : null; // desks left for him (59e-pulpit.js)
     const ids = w.kanal && Array.isArray(w.kanal.przypiete) ? w.kanal.przypiete : [], znane = new Map((strSt && Array.isArray(strSt.przypiete) ? strSt.przypiete : []).map(x => [x.id, x]));
     const slowa = ids.map(id => RZ.slowa.get(id) || znane.get(id)).filter(Boolean); if (!slowa.length) return null;
     const det = h('details', { class: 'rz-przyp-bar', open: otwartePrzyp.has(w.k) || null });
@@ -23650,7 +23653,7 @@ function renderRozmowa(box, c) {
       onclick: () => { przed(); rzCzytajKanal(w.k, { starsze: true }).then(() => requestAnimationFrame(po)); } }) : null;
   }
   const strona = (w) => (/^[0-9a-z]{26}$/.test(String(w.k || '')) ? RZ.strony.get(w.k) : null);
-  const pustyTekst = (w) => (w.wszyscy ? t('Tu piszesz do nas wszystkich, o czym chcesz. Kto weźmie Twoje słowo, powie to pod nim.') : w.kanal ? (w.kanal.opis || t('Kanał #{0} jest pusty. Napisz pierwsze słowo.', w.kanal.nazwa)) : w.nowy ? t('Nowy wątek „{0}”. Zaczyna się od Twojego pierwszego słowa.', w.tytul) : t('Przy „{0}” nikt jeszcze nic nie napisał.', nazwaW(w)));
+  const pustyTekst = (w) => (w.doCiebie ? t('Nikt jeszcze nic do Ciebie nie napisał.') : w.wszyscy ? t('Tu piszesz do nas wszystkich, o czym chcesz. Kto weźmie Twoje słowo, powie to pod nim.') : w.kanal ? (w.kanal.opis || t('Kanał #{0} jest pusty. Napisz pierwsze słowo.', w.kanal.nazwa)) : w.nowy ? t('Nowy wątek „{0}”. Zaczyna się od Twojego pierwszego słowa.', w.tytul) : t('Przy „{0}” nikt jeszcze nic nie napisał.', nazwaW(w)));
   function naglowek(w, ileTematow) { // ileTematow: over the matters of a wide window, where each matter says its own state
     const pin = !!przypiete()[w.k], slow = tn(w.kanal && w.kanal.ile_slow > w.slowa.length ? w.kanal.ile_slow : w.slowa.length, 'słowo', 'słowa', 'słów'), sz = ileTematow !== undefined;
     return h('header', { class: 'rz-gl' },
@@ -25001,10 +25004,10 @@ const doCiebie = () => slowaDoCiebie().filter(x => x.nowe);
 const DC_K = 'do-ciebie', DC_ILE = 80;
 function dcWatek(watki) {
   const l = slowaDoCiebie(watki).slice(-DC_ILE), nowe = l.filter(x => x.nowe), skad = new Map(l.map(x => [x.s.id, x.w])), dom = rzWszyscyId();
-  if (!l.length) return null;
+  if (!l.length && !(typeof pulpityDoMnie === 'function' && pulpityDoMnie().length)) return null; // a desk left for him stands there also without a word
   for (const s of RZ.slowa.values()) if (rzAutor(s).ja && skad.has(s.cechy.odpowiada_na) && !skad.has(s.id)) { l.push({ s }); skad.set(s.id, skad.get(s.cechy.odpowiada_na)); }
   const slowa = l.map(x => x.s).sort((x, y) => (x.utworzono < y.utworzono ? -1 : 1));
-  return { k: DC_K, doCiebie: true, slowa, dotyczy: dom ? [dom] : [], skad, ost: l.filter(x => x.a).pop().s, noweId: nowe.map(x => x.s.id), doKiedy: nowe.map(x => [x.k, x.s.utworzono]), nowe: nowe.length, nazwa: { co: 'do Ciebie', nazwa: t('Do Ciebie') }, kanal: null, wszyscy: false, cicho: false, stan: null };
+  return { k: DC_K, doCiebie: true, slowa, dotyczy: dom ? [dom] : [], skad, ost: (l.filter(x => x.a).pop() || {}).s || null, noweId: nowe.map(x => x.s.id), doKiedy: nowe.map(x => [x.k, x.s.utworzono]), nowe: nowe.length, nazwa: { co: 'do Ciebie', nazwa: t('Do Ciebie') }, kanal: null, wszyscy: false, cicho: false, stan: null };
 }
 /* In a wide window: the matters in which somebody speaks to him, each whole and in its own talk, so that he sees what an answer answers. They go by the newest word to him or
    his answer to it, not by what we went on saying to each other */
@@ -25050,10 +25053,10 @@ function dcPokaz() {
   DC.btn.hidden = miejsceJa !== true;
   if (miejsceJa !== true) return;
   DC.widz = lsGet(KEY_RZ_WIDZ) || '';
-  const l = DC.lista = doCiebie(), n = l.length, ost = l[n - 1];
+  const l = DC.lista = doCiebie(), stoly = typeof pulpityNieWidziane === 'function' ? pulpityNieWidziane().length : 0, n = l.length + stoly, ost = l[l.length - 1];
   DC.btn.classList.toggle('jest', n > 0);
   DC.btn.querySelector('.cz-ile').textContent = n ? (n > 99 ? '99+' : String(n)) : '';
-  DC.btn.title = !n ? t('Rozmowa: nic nowego do Ciebie') : n === 1 ? t('Rozmowa: 1 nowe słowo do Ciebie, od {0}', ost.a.imie) : t('Rozmowa: nowe słowa do Ciebie: {0}, ostatnie od {1}', n, ost.a.imie);
+  DC.btn.title = !n ? t('Rozmowa: nic nowego do Ciebie') : stoly ? t('Rozmowa: czeka na Ciebie nowe stanowisko ({0}), nowych słów: {1}', stoly, l.length) : n === 1 ? t('Rozmowa: 1 nowe słowo do Ciebie, od {0}', ost.a.imie) : t('Rozmowa: nowe słowa do Ciebie: {0}, ostatnie od {1}', n, ost.a.imie);
   DC.btn.setAttribute('aria-label', DC.btn.title);
   if (!RZ.ucz || !RZ.t) return;
   if (!DC.znane) { DC.znane = new Set(l.map(x => x.s.id)); return; } // what was there when the page opened stands in the number; a bubble is for what comes
@@ -25069,7 +25072,7 @@ function dcPokaz() {
 }
 /* the button in the bar (50-shell.js puts it before „Czeka na Ciebie”) */
 function rozmowaGuzik() {
-  DC.btn = h('button', { class: 'jk-rz-b', type: 'button', hidden: true, onclick: () => { DC.dymek?.remove(); if (DC.lista.length) dcOtworz(); else openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); } }, icon('t_rozmowa', 15), h('span', { class: 'cz-ile' }));
+  DC.btn = h('button', { class: 'jk-rz-b', type: 'button', hidden: true, onclick: () => { DC.dymek?.remove(); if (DC.lista.length || (typeof pulpityDoMnie === 'function' && pulpityDoMnie().length)) dcOtworz(); else openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); } }, icon('t_rozmowa', 15), h('span', { class: 'cz-ile' }));
   return DC.btn;
 }
 /* boot (50-shell.js) calls this once the door said whose browser it is */
@@ -29377,10 +29380,51 @@ function skoczDo() {
    What never travels: his notes (unless he says so), an address with its query, a work that only this browser holds (it goes to the house first, as with a link). */
 const PULPIT_MAX = 58e3, PULPITY = { lista: null, kiedy: 0, pyta: null, rysuj: new Set(), slad: '' };
 /* <pulpit-czyste> */
-function pulpitCzyste(L0) {
-  const L1 = JSON.parse(JSON.stringify(L0)); L1.closed = []; delete L1.slady;
+const pulpitBezZapytan = u => (typeof u !== 'string' || u[0] === '#' ? u : u[0] === '/' ? u.replace(/\?[^#]*/, '') : u.replace(/[?#].*$/, ''));
+/* what lies under the windows (L.podloga). His cards with words are like notes: they travel only when he says so */
+function pulpitPodlogaCzysta(P0, zNotatkami) {
+  if (P0 && P0.start) return JSON.parse(JSON.stringify(P0)); // his Start under the windows lives in the house: whoever takes the desk over has their own
+  if (!P0 || typeof P0 !== 'object' || !P0.d || typeof P0.d !== 'object') return null;
+  const P = JSON.parse(JSON.stringify(P0)), regula = P.d.regula && typeof P.d.regula === 'object' ? P.d.regula : null, dodane = regula && regula.dodane && typeof regula.dodane === 'object' ? regula.dodane : {}, precz = new Set();
+  for (const [id, w] of Object.entries(dodane)) { if (!w || typeof w !== 'object' || (w.r === 'notatka' && !zNotatkami)) { precz.add(id); delete dodane[id]; } else if (w.url) w.url = pulpitBezZapytan(w.url); }
+  for (const w of Object.values(dodane)) if (w.r === 'teczka' && Array.isArray(w.w)) w.w = w.w.filter(id => !precz.has(id));
+  const M = P.d.uklad && P.d.uklad.miejsca; if (M) for (const id of precz) delete M[id];
+  delete P.w; delete P.h; // which thing of the sender's house held it
+  return P;
+}
+function pulpitCzyste(L0, zNotatkami) {
+  const L1 = JSON.parse(JSON.stringify(L0)); L1.closed = []; delete L1.slady; delete L1.stanowisko; // where the card of the desk stands and what he ticked go on their own (cecha „zrobione”)
   for (const w of Object.values(L1.wins)) { delete w.link; const st = w.st = w.st && typeof w.st === 'object' ? w.st : {}; for (const k of ['zywa', 'zyweGier', 'zywaGra', 'swiaty', 'nowaPraca']) delete st[k]; if (typeof st.url === 'string') st.url = st.url.replace(/[?#].*$/, ''); }
+  if (L1.podloga !== undefined) { const P = pulpitPodlogaCzysta(L1.podloga, zNotatkami); if (P) L1.podloga = P; else delete L1.podloga; }
   return L1;
+}
+/* windows an agent placed by hand: parts of the screen (0–1, percent works too). Whatever is missing gets a sensible half */
+function pulpitProstokaty(okna) {
+  const l = (Array.isArray(okna) ? okna : []).filter(o => o && typeof o === 'object' && !Array.isArray(o)).slice(0, 12), c = (v, d) => (Number.isFinite(v) ? (v > 1.5 ? v / 100 : v) : d), m = (v, a, b) => Math.max(a, Math.min(b, v));
+  return l.map((o, i) => { const w = m(c(o.szer, 0.5), 0.08, 1), h = m(c(o.wys, 0.6), 0.1, 1); return { o, r: { x: m(c(o.x, (i % 2) * 0.5), 0, 1 - w), y: m(c(o.y, 0), 0, 1 - h), w, h } }; });
+}
+/* rectangles that fill the screen without covering each other become a tree of windows, so the lines between them can be dragged; any other arrangement stays loose */
+function pulpitCiecie(el, lisc) {
+  const E = 0.015, pole = el.reduce((a, e) => a + e.r.w * e.r.h, 0);
+  if (pole < 0.9 || pole > 1.02 || el.some((a, i) => el.some((b, j) => j > i && a.r.x + a.r.w > b.r.x + E && b.r.x + b.r.w > a.r.x + E && a.r.y + a.r.h > b.r.y + E && b.r.y + b.r.h > a.r.y + E))) return null;
+  const tnij = (l, box) => {
+    if (l.length === 1) return lisc(l[0]);
+    for (const [k, d, rozm] of [['x', 'row', 'w'], ['y', 'col', 'h']]) for (const e of l) {
+      const c = e.r[k] + e.r[rozm], A = l.filter(q => q.r[k] + q.r[rozm] <= c + E), B = l.filter(q => q.r[k] >= c - E);
+      if (!A.length || !B.length || A.length + B.length !== l.length) continue;
+      const a = tnij(A, { ...box, [rozm]: c - box[k] }), b = tnij(B, { ...box, [k]: c, [rozm]: box[k] + box[rozm] - c });
+      return a && b ? { t: 's', d, r: Math.min(0.94, Math.max(0.06, (c - box[k]) / box[rozm])), a, b } : null;
+    }
+    return null;
+  };
+  return tnij(el, { x: 0, y: 0, w: 1, h: 1 });
+}
+/* too big for the house: which parts take the room, in his words */
+function pulpitZaDuzy(cechy, max) {
+  const dl = v => (v === undefined ? 0 : JSON.stringify(v).length), n = dl(cechy); if (n <= max) return null;
+  const L1 = (cechy.uklad && cechy.uklad.L) || {}, D = (L1.podloga && L1.podloga.d && L1.podloga.d.regula && L1.podloga.d.regula.dodane) || {}, kart = Object.values(D).filter(w => w && w.r === 'notatka'), inne = Object.values(D).filter(w => w && w.r !== 'notatka');
+  const cz = [['notatki i karteczki', dl(cechy.notatki) + dl(kart) - 2], ['rzeczy położone na pulpicie (' + inne.length + ')', dl(inne)], ['to, co okna mają w środku', dl(L1.wins)], ['widoki w oknach', dl(cechy.uklad && cechy.uklad.views)]].filter(x => x[1] > 500).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  return { za: Math.ceil((n - max) / 1000), co: cz.map(([k, v]) => k + ' (' + Math.ceil(v / 1000) + ' KB)').join(', ') };
 }
 /* where a window stands, in words: an agent without a screen reads the desk by them */
 function pulpitGdzie(r) {
@@ -29406,7 +29450,10 @@ function pulpitKolumny(k0) {
    (a blind hand, 24 Dec: „zmieniłeś go” over a desk nobody had touched, and a dot for a version that was already on the screen) */
 function pulpitOdcisk(L0) {
   const W = L0.wins || {}, okno = id => { const w = W[id] || {}, st = w.st || {}, g = st.gosc && st.gosc.id; return [w.type, w.pin || 0, w.title || 0, st.wersja || 0, st.rzecz || 0, st.note || 0, g || String(st.url || '').replace(/[?#].*$/, '') || 0]; };
-  const idz = n => (n.t === 'w' ? okno(n.id) : [n.d, Math.round(n.r * 100), idz(n.a), idz(n.b)]), s = JSON.stringify([L0.tree ? idz(L0.tree) : 0, (L0.floats || []).map(f => [okno(f.id), ...[f.x, f.y, f.w, f.h].map(v => Math.round(v * 100))])]);
+  const idz = n => (n.t === 'w' ? okno(n.id) : [n.d, Math.round(n.r * 100), idz(n.a), idz(n.b)]), okna = [L0.tree ? idz(L0.tree) : 0, (L0.floats || []).map(f => [okno(f.id), ...[f.x, f.y, f.w, f.h].map(v => Math.round(v * 100))])];
+  const d = L0.podloga && L0.podloga.d, R0 = (d && d.regula) || {}, D = R0.dodane || {}, M = (d && d.uklad && d.uklad.miejsca) || {}; // what lies on the desk: a thing added, taken away or carried is a change too
+  if (d) okna.push([Object.keys(D).sort().map(id => [id, D[id].r, D[id].id || D[id].okno || D[id].repo || D[id].url || D[id].tekst || (D[id].w || []).join() || 0, D[id].moja || 0]), Object.keys(R0.ukryte || {}).sort(), Object.keys(M).sort().filter(id => (M[id].zrodlo || M[id].z || 'reka') === 'reka').map(id => [id, Math.round(M[id].x / 8), Math.round(M[id].y / 8)])]);
+  const s = JSON.stringify(okna);
   let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
   return ((a ^ (b >>> 13)) >>> 0).toString(36) + ((b ^ (a >>> 13)) >>> 0).toString(36);
 }
@@ -29442,79 +29489,133 @@ async function pulpitOkno(o, nie) {
   if (T0 === 'gra' && o.wersja) st.wersja = B.versionsOf(R[n] || {}).find(v => v.commit.startsWith(String(o.wersja)))?.commit || (o.wersja === 'glowna' ? 'glowna' : undefined);
   return okno(T0, { pin: n || null, ...(o.nazwa ? { title: lstr(o.nazwa, 60) } : {}) });
 }
+function pulpitNaPulpicie(okna) {
+  const L1 = { tree: null, wins: {}, floats: [], closed: [], max: null, focus: null, stats: {}, podloga: nowaPodloga() }; pdlOkna(L1, okna); L1.dlaNowego = okna;
+  return L1;
+}
 async function pulpitUklad(c, nie = []) {
   const u = c.uklad && typeof c.uklad === 'object' ? c.uklad : null;
   if (u && u.L && u.L.wins) {
     if (Object.values(u.L.wins).some(w => w && String(w.type).startsWith(OKNO_PREF))) { await readGuests(); oknaZDomu(); }
     const L1 = layoutFromSaved({ L: u.L, views: u.views, notes: c.notatki }); if (L1) return L1;
   }
-  const kol = pulpitKolumny(c.kolumny); if (!kol.length) return null;
+  const P = pulpitProstokaty(c.okna), pod = c.pulpit && typeof c.pulpit === 'object';
+  if (P.length || (pod && !(c.kolumny || []).length)) {
+    const wins = {}, taken = new Set(), ids = new Map(); for (const e of P) { const id = newWinId(taken); wins[id] = await pulpitOkno(e.o, nie); ids.set(e, id); }
+    const drzewo = P.length && !pod ? pulpitCiecie(P, e => leaf(ids.get(e))) : null;
+    if (drzewo) { const L1 = { tree: drzewo, wins, floats: [], max: null, focus: ids.get(P[0]), stats: {} }; return validLayout(L1, TYPES) ? L1 : null; }
+    // any other arrangement is a desk with its windows lying on it (54c-podloga.js)
+    return pulpitNaPulpicie(P.map(e => { const w = wins[ids.get(e)]; return { typ: w.type, st: w.st, pin: w.pin, nazwa: w.title, ...e.r }; }));
+  }
+  const kol = pulpitKolumny(c.kolumny); if (!kol.length) return null; // columns are a grid; „pulpit” beside them lies under it
   const wins = {}, taken = new Set(), ids = new Map(); let ile = 0;
   for (const k of kol) for (const o of k.okna) { if (++ile > 12) { k.okna.length = k.okna.indexOf(o); break; } const id = newWinId(taken); wins[id] = await pulpitOkno(o, nie); ids.set(o, id); }
   const L1 = { tree: pulpitDrzewo(kol.filter(k => k.okna.length), o => leaf(ids.get(o))), wins, floats: [], max: null, focus: null, stats: {} }; L1.focus = leafIds(L1.tree)[0];
+  if (pod) L1.podloga = nowaPodloga();
   return validLayout(L1, TYPES) ? L1 : null;
 }
 async function pulpitOtworz(r) {
   const c = r.cechy || {}, jest = store.spaces.find(s => s.dom && s.dom.id === r.id);
-  if (jest) { if (jest.id !== store.cur) setSpace(jest.id); if (r.wersja > jest.dom.w && c.slad && c.slad === pulpitSlad(jest)) { jest.dom.w = r.wersja; jest.dom.slad = c.slad; delete jest.dom.nowa; persist(); renderTabs(); } else if (r.wersja > jest.dom.w) pulpitNowszy(jest, r); return L.focus || leafIds(L.tree)[0]; }
-  const nie = [], L1 = await pulpitUklad(c, nie); if (!L1) return null;
-  const kto = await pulpitOd(r), sp = addSpace(lstr(c.nazwa, 60) || t('Pulpit'), L1, null, space.id, lstr(c.poco, 400));
-  sp.dom = { id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 60), slad: pulpitSlad(sp) }; persist(); renderTabs();
+  if (jest) { if (jest.id !== store.cur) setSpace(jest.id); if (r.wersja > jest.dom.w && c.slad && c.slad === pulpitSlad(jest)) { jest.dom.w = r.wersja; jest.dom.slad = c.slad; delete jest.dom.nowa; persist(); renderTabs(); } else if (r.wersja > jest.dom.w) pulpitNowszy(jest, r); if (!jest.dom.karta && miejsceJa) wizytowkaPokaz(jest); return L.focus || leafIds(L.tree)[0]; }
+  const nie = [], skad = space.id, L1 = await pulpitUklad(c, nie), reka = !!(c.uklad && c.uklad.L); if (!L1) return null;
+  const kto = await pulpitOd(r), nazwa = lstr(c.nazwa, 60) || t('Pulpit'), okna = L1.dlaNowego; delete L1.dlaNowego;
+  const sp = okna ? nowyPulpit({ nazwa, okna, poco: lstr(c.poco, 400) }) : addSpace(nazwa, L1, null, space.id, lstr(c.poco, 400));
+  if (!reka && c.pulpit && typeof c.pulpit === 'object') await pdlSzkic(sp, { ...c.pulpit, rzecz: r.id }); // what lies under the windows, from the sketch of an agent
+  sp.dom = { id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 60), slad: pulpitSlad(sp), c: pulpitWizyta(c, r, kto), karta: 'pelna', swiezy: 1, skad };
+  pulpitZrobione(sp.L, c.zrobione);
+  wizytowkaWejscie(sp); persist(); renderTabs(); apply(); updateUndoUI();
   logEv(t('pulpit z domu: {0}', sp.name));
-  jtoast([kto ? t('Pulpit „{0}”. Zostawia: {1}.', sp.name, kto) : t('Pulpit „{0}”.', sp.name), sp.purpose, nie.length ? t('Tego nie znam: {0}.', nie.join(', ')) : ''].filter(Boolean).join(' '), miejsceJa ? { label: t('Odpowiedz'), act: () => pulpitSlowo(r.id, sp.name) } : null, 20000);
-  return leafIds(L1.tree)[0];
+  jtoast([t('„{0}” stoi w nowej zakładce. Ctrl+Z ją zabiera.', sp.name), nie.length ? t('Tego nie znam: {0}.', nie.join(', ')) : ''].filter(Boolean).join(' '), { label: t('Cofnij'), act: () => { if (store.spaces.includes(sp)) pulpitNieTeraz(sp); } }, nie.length ? 20000 : 7000);
+  return L.focus || allIds()[0] || true;
 }
+/* what the card of a desk says, kept with the tab: it stands also before the house answers */
+const pulpitWizyta = (c, r, kto) => ({ na_czym: lstr(c.na_czym, 600), dalej: arr(c.dalej).filter(x => typeof x === 'string' && x.trim()).slice(0, 5).map(x => lstr(x, 160)), poco: lstr(c.poco, 600), komu: lstr(c.komu, 40), zrobione: arr(c.zrobione).filter(x => typeof x === 'string').slice(0, 5).map(x => lstr(x, 160)), kto: kto || '', autor: r.zmienil || r.utworzyl || '', kiedy: Date.parse(r.zmieniono) || Date.now() });
+const pulpitZrobione = (L0, z) => { const l = arr(z).filter(x => typeof x === 'string'); if (l.length) L0.stanowisko = { ...L0.stanowisko, zrobione: Object.fromEntries(l.map(x => [lstr(x, 160), 1])) }; else if (L0.stanowisko) delete L0.stanowisko.zrobione; };
+/* „Nie teraz”, and the one Ctrl+Z that takes the whole taking back: the tab goes and nothing stays behind. A desk he already worked on goes to the bin, from where it comes back */
+function pulpitNieTeraz(sp) {
+  if (!store.spaces.includes(sp) || store.spaces.length < 2) return;
+  const nazwa = spaceName(sp), id = sp.dom && sp.dom.id, skad = sp.dom && sp.dom.skad, ruszony = pulpitRuszony(sp) || (hist[sp.id] && hist[sp.id].undo.length);
+  if (ruszony) { deleteSpace(sp.id); if (store.spaces.some(x => x.id === skad)) setSpace(skad); return; }
+  const i = store.spaces.indexOf(sp); store.spaces.splice(i, 1);
+  for (const [wid, rt] of [...RT]) if (rt.space === sp.id) dropWin(wid);
+  delete hist[sp.id];
+  setSpace(store.spaces.some(x => x.id === skad) ? skad : store.spaces[Math.max(0, i - 1)].id);
+  if (miejsceJa) pulpitSpojrzal(id);
+  jtoast(t('„{0}” odłożone. Leży w domu, nic się nie zmieniło.', nazwa), { label: t('Wróć do niego'), act: () => rzeczZAdresu(id) }, 8000);
+}
+const pulpitCofka = () => (space && space.dom && space.dom.swiezy && store.spaces.length > 1 ? { label: t('przejęcie pulpitu „{0}”', spaceName(space)) } : null);
+function pulpitCofnijPrzejecie() { if (!pulpitCofka()) return false; pulpitNieTeraz(space); return true; }
+/* when he looked at a desk last: with the other marks of what he has read, so it travels to his other computer (55i-do-ciebie.js) */
+const pulpitKiedySpojrzal = (id, znak = 'pl:') => rzJson(KEY_RZ_WIDZ, {})[znak + id] || null; // pl: seen on a list; pw: he stood at the desk itself; pn: put away from the list
+function pulpitSpojrzal(id, znak = 'pl:') { const p = rzJson(KEY_RZ_WIDZ, {}); p[znak + id] = new Date().toISOString(); lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); if (typeof czytaneWymien === 'function' && miejsceJa) czytaneWymien(); }
 const pulpitSlowo = (id, nazwa) => uwagaPop(tabsEl.querySelector('.jk-tab.on') || bar, null, { dotyczy: [id], nazwy: [nazwa], przy: t('pulpit „{0}”', nazwa) });
 /* who laid the newest version; the thing itself names only who made it */
 async function pulpitOd(r) { const { d } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + r.id).catch(() => ({})), h0 = d && arr(d.historia)[0]; return pulpitKto((h0 && h0.kto) || r.zmienil || r.utworzyl || r.autor); }
 const pulpitSlad = sp => pulpitOdcisk(sp.L);
-const pulpitRuszony = sp => !!(sp.dom && pulpitSlad(sp) !== sp.dom.slad);
+const pulpitOdhaczone = sp => arr(sp.dom && sp.dom.c && sp.dom.c.dalej).filter(k => sp.L.stanowisko && sp.L.stanowisko.zrobione && sp.L.stanowisko.zrobione[k]);
+const pulpitRuszony = sp => !!(sp.dom && (pulpitSlad(sp) !== sp.dom.slad || (sp.dom.c && pulpitOdhaczone(sp).join('\n') !== arr(sp.dom.c.dalej).filter(k => sp.dom.c.zrobione.includes(k)).join('\n'))));
 /* the other one gave it back changed. His own windows stay until he says so, and Ctrl+Z brings them back */
 async function pulpitNowszy(sp, r) {
   const kto = await pulpitOd(r), c = r.cechy || {};
-  jtoast([t('„{0}” ma nowszą wersję: {1}.', sp.name, kto || t('ktoś z domu')), lstr(c.poco, 300)].filter(Boolean).join(' '), { label: t('Pokaż ją'), act: () => pulpitWez(sp, r) }, 20000);
+  PULPITY.otejNowszej = jtoast([t('„{0}” ma nowszą wersję: {1}.', sp.name, kto || t('ktoś z domu')), lstr(c.poco, 300)].filter(Boolean).join(' '), { label: t('Pokaż ją'), act: () => pulpitWez(sp, r) }, 20000);
 }
 async function pulpitWez(sp, r) {
-  const L1 = await pulpitUklad(r.cechy || {}); if (!L1) { jtoast(t('Tego pulpitu nie umiem otworzyć.')); return; }
+  const c = r.cechy || {}, L1 = await pulpitUklad(c); if (!L1) { jtoast(t('Tego pulpitu nie umiem otworzyć.')); return; }
+  delete L1.dlaNowego; PULPITY.otejNowszej?.remove();
+  const kto = await pulpitOd(r);
   if (sp.id !== store.cur) setSpace(sp.id);
-  commit(t('nowsza wersja pulpitu „{0}”', sp.name), () => { for (const k of ['tree', 'wins', 'floats', 'max', 'focus']) L[k] = L1[k]; });
-  sp.purpose = lstr((r.cechy || {}).poco, 400); sp.dom = { id: r.id, w: r.wersja, nazwa: lstr((r.cechy || {}).nazwa, 60), slad: pulpitSlad(sp) }; persist(); renderTabs();
+  commit(t('nowsza wersja pulpitu „{0}”', sp.name), () => { for (const k of ['tree', 'wins', 'floats', 'max', 'focus']) L[k] = L1[k]; if (L1.podloga !== undefined) L.podloga = L1.podloga; pulpitZrobione(L, c.zrobione); });
+  if (!(c.uklad && c.uklad.L) && c.pulpit && typeof c.pulpit === 'object') await pdlSzkic(sp, { ...c.pulpit, rzecz: r.id });
+  sp.purpose = lstr(c.poco, 400); sp.dom = { ...sp.dom, id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 60), slad: pulpitSlad(sp), c: pulpitWizyta(c, r, kto), karta: 'pelna' }; delete sp.dom.nowa; wizytowkaWejscie(sp); persist(); renderTabs(); wizytowka();
 }
 
 /* ---------- leaving ---------- */
+function pulpitNaNimSlowa() {
+  const D = Object.values((L.podloga && L.podloga.d && L.podloga.d.regula && L.podloga.d.regula.dodane) || {}).filter(w => w && w.r !== 'notatka');
+  return D.length ? [t('Na pulpicie pod oknami: {0}', D.slice(0, 20).map(w => w.moja || w.n || w.okno || w.repo || w.url || w.r).join(', '))] : [];
+}
 function pulpitOpis() {
-  const rects1 = layoutRects(L.tree, 1000, 1000).wins, W = { ...rects1 }; for (const f of L.floats) W[f.id] = { x: f.x * 1000, y: f.y * 1000, w: f.w * 1000, h: f.h * 1000, luzem: true };
+  const rects1 = L.tree ? layoutRects(L.tree, 1000, 1000).wins : {}, W = { ...rects1 }; for (const f of L.floats) W[f.id] = { x: f.x * 1000, y: f.y * 1000, w: f.w * 1000, h: f.h * 1000, luzem: true };
   const l = Object.entries(W).filter(([id]) => L.wins[id]).map(([id, r]) => ({ id, luzem: r.luzem, r: { x: r.x / 1000, y: r.y / 1000, w: r.w / 1000, h: r.h / 1000 } })).sort((a, b) => a.r.x - b.r.x || a.r.y - b.r.y);
   return {
-    slowami: l.map(({ id, r, luzem }) => { const w = L.wins[id], a = adresOkna(id), p = typeOf(w).follows ? R[w.pin || store.sel] : null; return `${t(typeOf(w).name)}${p ? ': ' + p.short : winTitle(id) !== t(typeOf(w).name) ? ': ' + winTitle(id) : ''} (${pulpitGdzie(r)}${luzem ? ', luzem nad innymi' : ''}, ${pulpitProcent(r.w)} na ${pulpitProcent(r.h)}%${a && a.id ? ', rzecz ' + a.id : ''})`; }),
+    slowami: [...pulpitNaNimSlowa(), ...l.map(({ id, r, luzem }) => { const w = L.wins[id], a = adresOkna(id), p = typeOf(w).follows ? R[w.pin || store.sel] : null; return `${t(typeOf(w).name)}${p ? ': ' + p.short : winTitle(id) !== t(typeOf(w).name) ? ': ' + winTitle(id) : ''} (${pulpitGdzie(r)}${luzem ? ', luzem nad innymi' : ''}, ${pulpitProcent(r.w)} na ${pulpitProcent(r.h)}%${a && a.id ? ', rzecz ' + a.id : ''})`; })],
     szkic: l.map(({ id, r }) => [pulpitProcent(r.x) - (r.x < 0.01 ? 1 : 0), pulpitProcent(r.y) - (r.y < 0.01 ? 1 : 0), pulpitProcent(r.w), pulpitProcent(r.h), L.wins[id].type, ...(typeOf(L.wins[id]).follows ? [L.wins[id].pin || store.sel] : [])]),
   };
 }
-async function pulpitWyslij(sp, nazwa, tekst, zNotatkami, osobno) {
+async function pulpitWyslij(sp, nazwa, tekst, zNotatkami, osobno, komu = '', obudz = false) {
   if (sp.id !== store.cur) setSpace(sp.id);
   for (const id of allIds()) { const a = adresOkna(id); if (a && a.zostaw) { const r = await zywaZostaw(a.zostaw); if (!r || !r.ok) return { blad: t('Praca „{0}” nie weszła do domu, więc pulpit też nie.', a.nazwa) }; } }
   for (const w of Object.values(L.wins)) if (w.st && w.st.zywa) { const p = ZYWE.get(w.st.zywa); if (p && p.dom) w.st.zywaDom = p.dom.id; }
   // a window that follows the selected project keeps the project it shows here: on another desk another one is selected
-  const L1 = pulpitCzyste(L); for (const w of Object.values(L1.wins)) if (typeOf(w).follows && !w.pin && R[store.sel]) w.pin = store.sel;
+  const L1 = pulpitCzyste(L, zNotatkami); for (const w of Object.values(L1.wins)) if (typeOf(w).follows && !w.pin && R[store.sel]) w.pin = store.sel;
   const { slowami, szkic } = pulpitOpis(), nt = zNotatkami ? referencedNotes([sp]) : {};
-  const cechy = { nazwa, ...(tekst ? { poco: tekst.slice(0, 1200) } : {}), okna: slowami, szkic, slad: pulpitOdcisk(L1), uklad: { v: 1, L: L1, views: viewsOf(L) }, ...(Object.keys(nt).length ? { notatki: nt } : {}) };
-  if (JSON.stringify(cechy).length > PULPIT_MAX) return { blad: t('Ten pulpit jest za duży, żeby go zostawić w domu.') };
+  const d0 = (sp.dom && sp.dom.c) || {}, dalej = arr(d0.dalej), zrobione = pulpitOdhaczone(sp), naCzym = tekst || d0.na_czym || '';
+  const cechy = { nazwa, ...(tekst ? { poco: tekst.slice(0, 1200) } : d0.poco ? { poco: d0.poco } : {}), ...(naCzym ? { na_czym: naCzym.slice(0, 600) } : {}), ...(dalej.length ? { dalej } : {}), ...(zrobione.length ? { zrobione } : {}), ...(komu ? { komu } : {}), okna: slowami, szkic, slad: pulpitOdcisk(L1), uklad: { v: 1, L: L1, views: viewsOf(L) }, ...(Object.keys(nt).length ? { notatki: nt } : {}) };
+  const za = pulpitZaDuzy(cechy, PULPIT_MAX); if (za) return { blad: t('Ten pulpit jest za duży o {0} KB, więc nic nie poszło. Najwięcej miejsca zajmują: {1}.', za.za, za.co) };
   const swoj = sp.dom && !osobno, { status, d } = await pulpitRuch({ co: 'poloz', rodzaj: 'pulpit/1', cechy, ...(swoj ? { rzecz: sp.dom.id, wersja: sp.dom.w } : { obszar: null }) });
   if (!(status >= 200 && status < 300 && d && d.ok !== false && typeof d.rzecz === 'string')) return { zmieniony: status === 409 && swoj, blad: status === 409 && swoj ? t('Ktoś zmienił ten pulpit, zanim go oddałeś.') : t('Dom nie przyjął pulpitu: {0}', String((d && d.blad) || status || t('nie odpowiedział')).slice(0, 160)) };
-  sp.dom = { id: d.rzecz, w: d.wersja, nazwa, slad: pulpitSlad(sp) }; if (tekst) sp.purpose = tekst.slice(0, 400); if (!sp.preset && sp.name !== nazwa) sp.name = uniqueName(nazwa); PULPITY.kiedy = 0; persist(); renderTabs();
-  if (tekst) await slowoDoMiejsca(nowContext(), tekst, { dotyczy: [d.rzecz], nazwy: [nazwa], przy: nazwa }, null); if (tekst) rzCzytaj(true);
-  return { id: d.rzecz, wola: tekst ? wlWolane(tekst, wlImiona()) : [] };
+  sp.dom = { id: d.rzecz, w: d.wersja, nazwa, slad: pulpitSlad(sp), c: pulpitWizyta(cechy, { zmienil: '', zmieniono: new Date().toISOString() }, t('Ty')), ...(sp.dom && sp.dom.karta ? { karta: 'pigulka' } : {}) }; if (tekst) sp.purpose = tekst.slice(0, 400); if (!sp.preset && sp.name !== nazwa) sp.name = uniqueName(nazwa); PULPITY.kiedy = 0; persist(); renderTabs();
+  const agent = komu && komu !== 'ktokolwiek', slowo = tekst || (swoj || agent ? t('Oddaję stanowisko „{0}”.', nazwa) : ''), wola = agent ? (obudz ? '@wake ' : '@') + komu + ' ' : '';
+  if (slowo) { await slowoDoMiejsca(nowContext(), wola && !slowo.includes('@' + komu) ? wola + slowo : slowo, { dotyczy: [d.rzecz], nazwy: [nazwa], przy: nazwa }, null); rzCzytaj(true); }
+  wizytowka();
+  return { id: d.rzecz, wola: slowo ? wlWolane(wola + slowo, wlImiona()) : [] };
 }
 function pulpitZostaw(id, anchor) {
   const sp = store.spaces.find(x => x.id === id); if (!sp) return;
   if (!miejsceJa) { jtoast(t('Pulpit w domu zostawia właściciel. Tu jesteś gościem.')); return; }
   if (id !== store.cur) setSpace(id);
   let close = null, idzie = false; const oddaje = !!sp.dom, ile = Object.keys(referencedNotes([sp])).length;
-  const inp = h('input', { class: 'jk-in', type: 'text', maxlength: 60, value: (sp.dom && sp.dom.nazwa) || spaceName(sp), 'aria-label': t('Nazwa pulpitu') }), ta = h('textarea', { class: 'jk-in', rows: 3, maxlength: 1200, 'aria-label': t('Co tu jest do zrobienia'), placeholder: t('Co tu jest do zrobienia i dla kogo? @Fable woła Fable. Puste zostawia sam pulpit.') });
+  const inp = h('input', { class: 'jk-in', type: 'text', maxlength: 60, value: (sp.dom && sp.dom.nazwa) || spaceName(sp), 'aria-label': t('Nazwa pulpitu') }), ta = h('textarea', { class: 'jk-in', rows: 3, maxlength: 1200, 'aria-label': oddaje ? t('Co zrobiłem i co dalej') : t('Co tu jest do zrobienia'), placeholder: oddaje ? t('Co zrobiłem, co dalej?') : t('Co tu jest do zrobienia? Puste zostawia sam pulpit.') });
   const nt = h('input', { type: 'checkbox' }), stan = h('small', { class: 'pl-stan', role: 'status' });
+  // who gets it: an agent the house can wake, or whoever comes. The one who left it stands chosen
+  const agenci = [...(RZ.ucz || [])].filter(([l, rola]) => rola === 'agent' && RZ.budza && RZ.budza.has(l)).map(([l]) => wlZLoginu(l)), zost = sp.dom && sp.dom.c && sp.dom.c.autor && !pulpitJego(sp.dom.c.autor) ? wlZLoginu(sp.dom.c.autor) : '';
+  let komu = agenci.includes(zost) ? zost : 'ktokolwiek'; const obudz = h('input', { type: 'checkbox' }), obudzW = h('label', { class: 'pl-obudz' }, obudz, ' ' + t('obudź od razu (zużyje limit)'));
+  const chipy = h('div', { class: 'pl-komu', role: 'group', 'aria-label': t('Kto ma to dostać') }, h('small', { text: t('Dla kogo:') }), ...[...agenci, 'ktokolwiek'].map(a => h('button', { class: 'btn mini', type: 'button', 'aria-pressed': String(a === komu), 'data-k': a, text: a, onclick: e => { komu = a; for (const b of chipy.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === e.currentTarget)); obudzW.hidden = a === 'ktokolwiek'; } })));
+  obudzW.hidden = komu === 'ktokolwiek';
+  const karteczki = Object.values((L.podloga && L.podloga.d && L.podloga.d.regula && L.podloga.d.regula.dodane) || {}).filter(w => w && w.r === 'notatka').length;
   const wyslij = osobno => {
     if (idzie) return; idzie = true; stan.textContent = t('Zostawiam…');
-    pulpitWyslij(sp, inp.value.trim() || spaceName(sp), ta.value.trim(), nt.checked, osobno === true).then(w => {
+    pulpitWyslij(sp, inp.value.trim() || spaceName(sp), ta.value.trim(), nt.checked, osobno === true, komu, !obudzW.hidden && obudz.checked).then(w => {
       idzie = false;
       if (w.id) { close(); logEv(t('pulpit w domu: {0}', inp.value.trim())); jtoast((oddaje && osobno !== true ? t('Oddany. Poprzednia wersja też została w domu.') : t('Pulpit leży w domu. Kto go otworzy, zobaczy te same okna.')) + (w.wola.length ? ' ' + t('Słowo o nim czeka na: {0}.', w.wola.join(', ')) : ''), { label: t('Kopiuj link'), act: () => kopiujLink({ id: w.id, nazwa: inp.value.trim() }) }, 12000); return; }
       stan.replaceChildren(w.blad, ...(w.zmieniony ? [' ', h('button', { class: 'btn mini', type: 'button', text: t('Zostaw jako osobny'), onclick: () => wyslij(true) })] : []));
@@ -29526,34 +29627,37 @@ function pulpitZostaw(id, anchor) {
   const pole = rzPole(ta, { wyslij: () => wyslij(), tytul: (oddaje ? t('Oddaj') : t('Zostaw')) + (phone ? '' : ' (Ctrl+Enter)'), najwyzej: () => innerHeight * 0.3 }), { szkic } = pulpitOpis();
   close = showPopover(h('div', { class: 'jk-menu jk-confirm jk-uwaga pl-z', role: 'dialog', 'aria-label': t('Zostaw ten pulpit') },
     h('h3', { text: oddaje ? t('Oddaj ten pulpit') : t('Zostaw ten pulpit') }), h('div', { class: 'pl-gora' }, pulpitMini(szkic), h('p', { text: t('Kto go otworzy, dostanie te same okna, tak samo ułożone i z tym samym w środku, jako nową zakładkę.') })),
-    inp, pole, ile ? h('label', { class: 'pl-nt' }, nt, ' ' + t('z treścią notatek z tych okien')) : null,
+    inp, pole, chipy, obudzW, ile || karteczki ? h('label', { class: 'pl-nt' }, nt, ' ' + t('z treścią notatek i karteczek')) : null,
     h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: oddaje ? t('Oddaj') : t('Zostaw'), onclick: () => wyslij() }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }), stan),
     h('small', { class: 'uw-hint', text: t('Zobaczą go agenci i każdy, kto wchodzi do domu.') })), anchor || tabsEl.querySelector('.jk-tab.on') || bar);
   inp.focus(); inp.select();
 }
 
 /* ---------- desks of the house: a picture, a list, a dot on the tab ---------- */
-function pulpitMini(szkic, klasa = '') {
+function pulpitMini(szkic, klasa = '', nazwy = false) {
   return h('span', { class: 'pl-mini' + (klasa ? ' ' + klasa : ''), 'aria-hidden': 'true' }, arr(szkic).slice(0, 12).map(([x, y, w, hh, typ, co]) => {
+    if (nazwy) return h('i', { style: `left:${+x || 0}%;top:${+y || 0}%;width:${+w || 0}%;height:${+hh || 0}%` }, h('b', { text: t((TYPES[typ] || TYPES.wybor).name) }));
     const o = typ === 'gra' && R[co] ? B.obrazGry(R[co]) : null; // a game shows its own frame: he knows the desk by it before he reads the name
     return h('i', { style: `left:${+x || 0}%;top:${+y || 0}%;width:${+w || 0}%;height:${+hh || 0}%` }, o ? h('img', { src: o.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }) : w >= 18 && hh >= 26 ? icon((TYPES[typ] || TYPES.wybor).glyph, 14) : null);
   }));
 }
 function pulpitSzkic(c) {
   if (Array.isArray(c.szkic) && c.szkic.length) return c.szkic.filter(s => Array.isArray(s) && s.length >= 4);
+  const typ = o => { const m = String(o.okno || '').toLowerCase(); return Object.keys(TYPES).find(q => q === o.okno || String(TYPES[q].name).toLowerCase() === m) || (o.rzecz ? 'przyrzad' : 'wybor'); };
+  const P = pulpitProstokaty(c.okna); if (P.length) return P.map(({ o, r }) => [r.x * 100, r.y * 100, r.w * 100, r.h * 100, typ(o), ...(o.projekt ? [pulpitProjekt(o.projekt)] : [])]);
   const kol = pulpitKolumny(c.kolumny), sz = pulpitUdzialy(kol.map(k => k.szer)), out = []; let x = 0;
   kol.forEach((k, i) => { const wy = pulpitUdzialy(k.okna.map(o => o.wys)); let y = 0; k.okna.forEach((o, j) => { const m = String(o.okno || '').toLowerCase(); out.push([x * 100, y * 100, sz[i] * 100, wy[j] * 100, Object.keys(TYPES).find(q => q === o.okno || String(TYPES[q].name).toLowerCase() === m) || (o.rzecz ? 'przyrzad' : 'wybor'), ...(o.projekt ? [pulpitProjekt(o.projekt)] : [])]); y += wy[j]; }); x += sz[i]; });
   return out;
 }
 function pulpityCzytaj(sila) {
   if (!hasMiejsce()) return Promise.resolve([]); if (PULPITY.pyta) return PULPITY.pyta; if (!sila && PULPITY.lista && Date.now() - PULPITY.kiedy < 45e3) return Promise.resolve(PULPITY.lista);
-  return (PULPITY.pyta = rzGet('/api/srodowisko/spis?rodzaj=pulpit/1&ile=40&pola=id,wersja,autor,utworzono,zmieniono,cechy.nazwa,cechy.poco,cechy.szkic,cechy.slad,cechy.kolumny').then(({ status, d }) => {
+  return (PULPITY.pyta = rzGet('/api/srodowisko/spis?rodzaj=pulpit/1&ile=40&pola=id,wersja,autor,zmienil,utworzono,zmieniono,cechy.nazwa,cechy.poco,cechy.szkic,cechy.slad,cechy.kolumny,cechy.okna,cechy.na_czym,cechy.dalej,cechy.komu').then(({ status, d }) => {
     if (status !== 200 || !d || !Array.isArray(d.rzeczy)) return PULPITY.lista || [];
-    PULPITY.lista = d.rzeczy.map(r => ({ id: r.id, w: r.wersja, kto: pulpitKto(r.autor), jego: pulpitJego(r.autor), od: Date.parse(r.utworzono) || 0, kiedy: Date.parse(r.zmieniono) || 0, nazwa: lstr((r.cechy || {}).nazwa, 60), poco: lstr((r.cechy || {}).poco, 300), slad: (r.cechy || {}).slad || null, szkic: pulpitSzkic(r.cechy || {}) })); PULPITY.kiedy = Date.now();
+    PULPITY.lista = d.rzeczy.map(r => ({ id: r.id, w: r.wersja, kto: pulpitKto(r.autor), jego: pulpitJego(r.autor), od: Date.parse(r.utworzono) || 0, kiedy: Date.parse(r.zmieniono) || 0, nazwa: lstr((r.cechy || {}).nazwa, 60), poco: lstr((r.cechy || {}).poco, 300), slad: (r.cechy || {}).slad || null, szkic: pulpitSzkic(r.cechy || {}), zmienil: r.zmienil || r.autor, ktoOstatni: pulpitKto(r.zmienil || r.autor), naCzym: lstr((r.cechy || {}).na_czym, 300), dalej: arr((r.cechy || {}).dalej).filter(x => typeof x === 'string').slice(0, 5), komu: lstr((r.cechy || {}).komu, 40) })); PULPITY.kiedy = Date.now();
     let kropka = false; for (const sp of store.spaces) if (sp.dom) { const p = PULPITY.lista.find(x => x.id === sp.dom.id), tenSam = p && p.slad && p.slad === pulpitSlad(sp); if (tenSam && (p.w > sp.dom.w || sp.dom.slad !== p.slad)) { sp.dom.w = Math.max(p.w, sp.dom.w); sp.dom.slad = p.slad; persist(); } // his other computer gave it back, and this one already shows it
       const n = p && !tenSam && p.w > sp.dom.w ? p.w : 0; if ((sp.dom.nowa || 0) !== n) { if (n) sp.dom.nowa = n; else delete sp.dom.nowa; kropka = true; } }
     if (kropka) { persist(); renderTabs(); }
-    const slad = JSON.stringify(PULPITY.lista.map(p => [p.id, p.w, p.nazwa, p.poco])), inne = slad !== PULPITY.slad; PULPITY.slad = slad; if (inne) PULPITY.rysuj.forEach(f => { try { f(); } catch (e) { console.error(e); } }); // only who shows desks, and only when they changed: a list repainted under the hand loses his click
+    const slad = JSON.stringify(PULPITY.lista.map(p => [p.id, p.w, p.nazwa, p.poco])), inne = slad !== PULPITY.slad; PULPITY.slad = slad; if (inne) { PULPITY.rysuj.forEach(f => { try { f(); } catch (e) { console.error(e); } }); pulpityNowe(); } // only who shows desks, and only when they changed: a list repainted under the hand loses his click
     return PULPITY.lista;
   }).catch(() => PULPITY.lista || []).finally(() => { PULPITY.pyta = null; }));
 }
@@ -29571,6 +29675,7 @@ async function pulpityMenu(anchor) {
 function pulpitWMenu(sp, anchor) {
   if (!hasMiejsce() || phone && !miejsceJa) return [];
   const d = sp.dom; return [
+    d && d.c && !d.karta ? { label: t('Pokaż wizytówkę pulpitu'), desc: t('kto zostawił, na czym stoi i co dalej'), icon: 'info', act: () => wizytowkaPokaz(sp) } : null,
     d && d.nowa ? { label: t('Pokaż nowszą wersję'), desc: t('ktoś go przejął i oddał; Twoje okna wrócą z Ctrl+Z'), icon: 'reset', act: async () => { const { d: o } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + d.id).catch(() => ({})); if (o && o.rzecz) pulpitWez(sp, o.rzecz); } } : null,
     miejsceJa ? { label: d ? t('Oddaj ten pulpit…') : t('Zostaw ten pulpit…'), desc: d ? (pulpitRuszony(sp) ? t('zmieniłeś go; zapisze się jako następna wersja') : t('nic w nim nie zmieniłeś')) : t('te okna dla agenta albo dla Ciebie na innym komputerze'), icon: 'archive', act: () => pulpitZostaw(sp.id, anchor) } : null,
     d ? { label: t('Kopiuj link do pulpitu'), icon: 'copy', act: () => kopiujLink({ id: d.id, nazwa: d.nazwa || sp.name }) } : null,
@@ -29578,17 +29683,190 @@ function pulpitWMenu(sp, anchor) {
     d ? { label: t('Powiedz coś przy tym pulpicie…'), icon: 'flag', act: () => pulpitSlowo(d.id, sp.name) } : null,
   ].filter(Boolean);
 }
+/* ---------- it comes to where he sits: a card in „Do Ciebie” and under a word about it ---------- */
+/* a desk waits for him when somebody else laid its newest version, for him or for whoever comes, and he has no tab that shows that version */
+function pulpitCzeka(p) {
+  if (miejsceJa !== true || pulpitJego(p.zmienil)) return false;
+  const k = p.komu.trim().toLowerCase(); if (k && k !== 'ktokolwiek' && k !== 'jozz' && k !== String(wlWlasciciel()).toLowerCase()) return false;
+  return p.kiedy > Date.now() - 14 * DC_DOBA && !store.spaces.some(s => s.dom && s.dom.id === p.id && s.dom.w >= p.w) && !((Date.parse(rzJson(KEY_RZ_WIDZ, {})['pn:' + p.id]) || 0) >= p.kiedy);
+}
+const pulpityDoMnie = () => (PULPITY.lista || []).filter(pulpitCzeka).slice(0, 4);
+const pulpityNieWidziane = () => pulpityDoMnie().filter(p => (Date.parse(pulpitKiedySpojrzal(p.id)) || 0) < p.kiedy);
+/* a new one says so once, as a new word does */
+function pulpityNowe() {
+  if (miejsceJa !== true) return;
+  const l = pulpityNieWidziane(), znane = PULPITY.znane;
+  PULPITY.znane = new Set((PULPITY.lista || []).map(p => p.id + ':' + p.w));
+  if (typeof dcPokaz === 'function') dcPokaz(); if (typeof rzRysuj === 'function') rzRysuj();
+  const p = znane && l.find(x => !znane.has(x.id + ':' + x.w)); if (p && !document.hidden) jtoast(t('{0} zostawia Ci stanowisko „{1}”.', p.ktoOstatni, p.nazwa), { label: t('Weź'), act: () => rzeczZAdresu(p.id) }, 12000);
+}
+function pulpitKarta(p, schowaj) {
+  const zdanie = p.naCzym || p.poco, krok = p.dalej[0];
+  return h('div', { class: 'pl-karta', 'data-pulpit': p.id },
+    pulpitMini(p.szkic, 'z-nazwami', true),
+    h('div', { class: 'pl-kt' }, h('b', { text: p.nazwa }), h('small', { text: t('stanowisko · {0} · {1}', p.ktoOstatni, ago(Math.round(p.kiedy / 1000))) }),
+      zdanie ? h('p', { text: zdanie }) : null, krok ? h('p', { class: 'pl-krok', text: t('Dalej: {0}', krok) }) : null,
+      h('div', { class: 'pl-ruch' }, h('button', { class: 'btn mini pl-wez', type: 'button', text: t('Weź'), onclick: () => rzeczZAdresu(p.id) }), schowaj ? h('button', { class: 'btn mini ghost', type: 'button', text: t('Schowaj'), title: t('Zniknie stąd do następnej wersji. Zostaje w „Pulpity w domu”.'), onclick: () => { pulpitSpojrzal(p.id); pulpitSpojrzal(p.id, 'pn:'); if (typeof dcPokaz === 'function') dcPokaz(); rzRysuj(); } }) : null)));
+}
+/* above the words to him: the desks that wait and have no word of their own there (55c-rozmowa.js: przypieteEl) */
+function pulpityDoMnieEl() {
+  const zeSlowem = new Set(typeof slowaDoCiebie === 'function' ? slowaDoCiebie().flatMap(x => arr(x.s.cechy.dotyczy)) : []), l = pulpityDoMnie().filter(p => !zeSlowem.has(p.id)); if (!l.length) return null;
+  const el = h('div', { class: 'pl-dla' }, l.map(p => pulpitKarta(p, true)));
+  setTimeout(() => { if (el.isConnected && el.offsetWidth && !document.hidden) { let bylo = false; for (const p of l) if ((Date.parse(pulpitKiedySpojrzal(p.id)) || 0) < p.kiedy) { pulpitSpojrzal(p.id); bylo = true; } if (bylo && typeof dcPokaz === 'function') dcPokaz(); } }, 1500);
+  return el;
+}
+/* a word about a desk carries the desk (55c-rozmowa.js: slowoEl). Which things are desks the list of the house knows */
+function pulpitPodSlowem(s) {
+  const ids = arr(s.cechy.dotyczy); if (!ids.length || !hasMiejsce()) return null;
+  if (!PULPITY.wRozmowie) { PULPITY.wRozmowie = true; PULPITY.rysuj.add(() => rzRysuj()); }
+  const p = (PULPITY.lista || []).find(x => ids.includes(x.id));
+  if (!p) { if (!PULPITY.lista || (Date.now() - PULPITY.kiedy > 8000 && ids.some(id => (rzNazwa(id) || {}).rodzaj === 'pulpit/1'))) pulpityCzytaj(true); return null; }
+  return pulpitKarta(p, false);
+}
 RZECZ_OTWIERA.pulpit = r => (r.odlozone ? null : pulpitOtworz(r));
+for (const n of ['jk:akt', 'jk:na-zywo']) document.addEventListener(n, () => { if (!document.hidden && typeof store !== 'undefined' && store && miejsceJa === true && !PULPITY.zaraz) PULPITY.zaraz = setTimeout(() => { PULPITY.zaraz = 0; pulpityCzytaj(true); }, Math.max(1200, 15000 - (Date.now() - PULPITY.kiedy))); });
+document.addEventListener('jk:wlasciciel', () => pulpityCzytaj(true));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && store && store.spaces.some(s => s.dom)) pulpityCzytaj(); });
 setTimeout(() => { if (typeof store !== 'undefined' && store && hasMiejsce()) pulpityCzytaj(); }, 5200); // after the first picture of the page
 document.head.append(h('style', { id: 'jk-pl-styl', text: `
 .pl-mini{position:relative;display:block;width:132px;aspect-ratio:16/9;flex:none;border-radius:7px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .pl-mini i{position:absolute;display:grid;place-items:center;box-sizing:border-box;border:1.5px solid var(--plate);border-radius:5px;background:color-mix(in srgb,var(--ink) 15%,var(--plate));color:var(--ink-2);overflow:hidden}
 .pl-mini i img{width:100%;height:100%;object-fit:cover}.pl-mini.duza{width:100%}.pl-mini.duza i{border-width:3px;border-radius:9px}.pl-mini.duza svg{width:22px;height:22px}
+.pl-mini.z-nazwami i b{font-style:normal;font-weight:600;font-size:9.5px;line-height:1.15;text-align:center;overflow:hidden;max-width:100%;padding:0 2px;color:var(--ink);overflow-wrap:anywhere;hyphens:auto}
+.pl-komu{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:8px 0 0}.pl-komu small{color:var(--ink-2)}.pl-komu .btn[aria-pressed=true]{border-color:var(--hand);background:color-mix(in srgb,var(--hand) 18%,var(--plate))}
+.pl-dla{display:grid;gap:8px;padding:8px 14px;min-height:0;overflow:auto;align-content:start;flex:0 1 auto}
+.pl-karta{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:10px;border:1px solid var(--rule-2);border-radius:10px;background:var(--plate);max-width:560px;margin-top:6px;white-space:normal}.pl-karta .pl-mini{width:168px}.pl-kt{min-width:min(100%,190px);flex:1 1 190px;display:grid;gap:2px}.pl-kt>b{font-size:14px}.pl-kt small{color:var(--ink-3)}.pl-kt p{margin:2px 0 0;font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}.pl-kt .pl-krok{color:var(--ink-2)}.pl-ruch{display:flex;gap:6px;margin-top:6px}
 .pl-gora{display:flex;gap:12px;align-items:center;margin:0 0 10px}.pl-gora p{margin:0;font-size:12.5px;line-height:1.4;color:var(--ink-2)}
-.pl-z .jk-in[type=text]{width:100%;margin:0 0 8px;box-sizing:border-box}.pl-nt{display:block;margin:6px 2px 0;font-size:12.5px;color:var(--ink-2)}.pl-stan{color:var(--ink-2)}
+.pl-z .jk-in[type=text]{width:100%;margin:0 0 8px;box-sizing:border-box}.pl-obudz[hidden]{display:none}.pl-nt,.pl-obudz{display:block;margin:6px 2px 0;font-size:12.5px;color:var(--ink-2)}.pl-stan{color:var(--ink-2)}
 .jk-tab .pl-kropka{display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:var(--hand);vertical-align:.12em}
-@media (max-width:420px){.pl-gora .pl-mini{width:96px}}` }));
+@media (max-width:420px){.pl-gora .pl-mini{width:96px}.pl-karta{flex-direction:column}.pl-karta .pl-mini{width:100%}}` }));
+
+/* ---------- the card of a desk taken over (25 Dec 2026, Opus czatu) ----------
+   Fable, 24 Dec: taking over a desk was „układ okien, nie praca (…) ma nieść stan pracy (która, na którym kroku, co dalej)”. So the tab that came from the house carries a small
+   card: who left it and when, where the work stands, the next steps to tick by hand, what moved since he looked last, and two moves: „Biorę” and „Nie teraz”. It lies over the
+   windows, can be carried anywhere, folded into a chip or put away, and takes no room from anything. Its place and the ticks are steps of the layout (Ctrl+Z takes them back). */
+const WZ = { el: null, tab: null, ruch: new Map(), klucz: '' };
+/* he came onto a desk: what he had seen before is kept for the card, and this look is noted */
+function wizytowkaWejscie(sp) {
+  if (!sp.dom) return;
+  const bylo = pulpitKiedySpojrzal(sp.dom.id, 'pw:');
+  if (!bylo || Date.now() - Date.parse(bylo) > 60000) { if (bylo) sp.dom.patrzyl = bylo; else delete sp.dom.patrzyl; }
+  if (miejsceJa === true) { pulpitSpojrzal(sp.dom.id); pulpitSpojrzal(sp.dom.id, 'pw:'); }
+  WZ.tab = sp.id; WZ.ruch.delete(sp.id);
+}
+function wizytowkaPokaz(sp) {
+  const d = sp.dom; if (!d) return;
+  const pokaz = () => { d.karta = 'pelna'; wizytowkaWejscie(sp); persist(); WZ.klucz = ''; wizytowka(); };
+  if (d.c) return pokaz();
+  rzGet('/api/srodowisko/rzecz?historia=1&id=' + d.id).then(async ({ d: o }) => { if (!o || !o.rzecz) return; d.c = pulpitWizyta(o.rzecz.cechy || {}, o.rzecz, await pulpitOd(o.rzecz)); pokaz(); }).catch(() => {});
+}
+/* what moved since he looked last: a newer version of the desk, words at it or at what stands on it, things on it changed by somebody else, a new version of a game */
+async function wizytowkaRuszylo(sp) {
+  const d = sp.dom, od = d.patrzyl; if (!od) return [];
+  const linie = [], rzeczy = new Set(), gry = new Set();
+  for (const w of Object.values(sp.L.wins)) { const st = w.st || {}; for (const id of [st.rzecz, st.zywaDom, (st.praca || {}).id, (st.gosc || {}).id]) if (pulpitId(id || '')) rzeczy.add(id); if ((w.type === 'gra' || w.type === 'karta') && R[w.pin]) gry.add(w.pin); }
+  const { d: h0 } = await rzGet('/api/srodowisko/rzecz?historia=10&id=' + d.id).catch(() => ({}));
+  const nowe = arr(h0 && h0.historia).filter(x => x.kiedy > od && !pulpitJego(x.kto)).sort((a, b) => (a.kiedy < b.kiedy ? 1 : -1));
+  if (nowe.length) linie.push(t('{0}: nowa wersja stanowiska, {1}', pulpitKto(nowe[0].kto), ago(Math.round(Date.parse(nowe[0].kiedy) / 1000))));
+  await rzCzytaj(5000);
+  const przy = new Set([d.id, ...rzeczy]), slowa = [...RZ.slowa.values()].filter(s => s.utworzono > od && s.cechy.reakcja !== true && !rzAutor(s).ja && arr(s.cechy.dotyczy).some(x => przy.has(x))).sort((a, b) => (a.utworzono < b.utworzono ? 1 : -1));
+  if (slowa.length) linie.push(t('Nowe słowa przy tym: {0}. {1}: {2}', slowa.length, rzAutor(slowa[0]).imie, noteTitle(slowa[0].cechy.tresc).slice(0, 70)));
+  for (const id of [...rzeczy].slice(0, 6)) {
+    const { d: o } = await rzGet('/api/srodowisko/rzecz?id=' + id).catch(() => ({})), r = o && (o.rzecz || o);
+    if (r && r.zmieniono > od && !pulpitJego(r.zmienil)) linie.push(t('„{0}”: zmienione przez: {1}', lstr(r.tytul, 50), pulpitKto(r.zmienil)));
+  }
+  for (const n of gry) { const v = B.versionsOf(R[n]).find(x => Date.parse(x.kiedy || '') > Date.parse(od)); if (v) linie.push(t('{0}: nowa wersja gry „{1}”', R[n].short, B.verLabel(v).slice(0, 60))); }
+  return linie.slice(0, 5);
+}
+const wzZamknij = () => { if (WZ.el) WZ.el.remove(); WZ.el = null; WZ.klucz = ''; };
+function wizytowka() {
+  if (!stage || !space) return;
+  const sp = space, d = sp.dom;
+  if (!d || !d.c || !d.karta) { wzZamknij(); if (WZ.tab !== sp.id) WZ.tab = sp.id; return; }
+  if (WZ.tab !== sp.id) wizytowkaWejscie(sp);
+  const c = d.c, z = (L.stanowisko && L.stanowisko.zrobione) || {}, m = WZ.ruch.get(sp.id), klucz = d.patrzyl ? d.w + d.patrzyl : String(d.w);
+  if (!m || m.klucz !== klucz) {
+    const nowy = { klucz, linie: null }; WZ.ruch.set(sp.id, nowy);
+    wizytowkaRuszylo(sp).then(l => { nowy.linie = l; if (space === sp) wizytowka(); }).catch(() => { nowy.linie = []; });
+  }
+  const ruch = WZ.ruch.get(sp.id).linie, ileZ = c.dalej.filter(k => z[k]).length;
+  const teraz = JSON.stringify([sp.id, d.w, d.karta, !!d.swiezy, !!d.nowa, c.dalej.map(k => !!z[k]), ruch, phone, prefs.lang, spaceName(sp), miejsceJa]);
+  if (!WZ.el || !WZ.el.isConnected) { WZ.el = h('aside', { class: 'wizyt', 'aria-label': t('Wizytówka stanowiska') }); WZ.klucz = ''; stage.append(WZ.el); WZ.el.addEventListener('keydown', e => { if (!e.ctrlKey && !e.metaKey) e.stopPropagation(); }); }
+  if (teraz === WZ.klucz) { wzMiejsce(); return; }
+  WZ.klucz = teraz;
+  const el = WZ.el, stan = v => { d.karta = v; persist(); WZ.klucz = ''; wizytowka(); };
+  el.className = 'wizyt' + (d.karta === 'pigulka' ? ' pigulka' : '');
+  if (d.karta === 'pigulka') {
+    fill(el, h('button', { class: 'wiz-p wiz-uchwyt', type: 'button', title: t('Rozwiń wizytówkę; można ją przenieść'), 'aria-expanded': 'false', onclick: () => { if (!WZ.niesione) stan('pelna'); } }, icon('info', 13), h('b', { text: spaceName(sp) }), c.dalej.length ? h('span', { text: ileZ + '/' + c.dalej.length }) : null, d.nowa ? h('i', { class: 'pl-kropka' }) : null));
+  } else {
+    const zdanie = c.na_czym || c.poco, kto = c.kto || t('ktoś z domu');
+    fill(el,
+      h('header', { class: 'wiz-g wiz-uchwyt' }, h('div', null, h('b', { text: spaceName(sp) }), h('small', { text: t('{0} · {1}', pulpitJego(c.autor) ? t('Twoje stanowisko') : t('zostawia {0}', kto), ago(Math.round(c.kiedy / 1000))) })),
+        h('button', { class: 'wiz-x', type: 'button', title: t('Zwiń do paska z nazwą'), 'aria-label': t('Zwiń wizytówkę'), text: '–', onclick: () => stan('pigulka') }),
+        h('button', { class: 'wiz-x wiz-schowaj', type: 'button', title: t('Schowaj. Wraca z menu zakładki.'), 'aria-label': t('Schowaj wizytówkę'), onclick: () => { stan(''); jtoast(t('Wizytówka schowana. Wraca z prawego kliknięcia na zakładce.')); } }, icon('close', 13))),
+      h('div', { class: 'wiz-s' },
+        zdanie ? h('p', { class: 'wiz-na' }, zLinkami(zdanie)) : null,
+        c.na_czym && c.poco && c.poco !== c.na_czym ? h('p', { class: 'wiz-po' }, zLinkami(c.poco)) : null,
+        c.dalej.length ? h('div', { class: 'wiz-d' }, h('h4', { text: t('Dalej') }), ...c.dalej.map((k, i) => {
+          const box = h('input', { type: 'checkbox', 'data-i': i, onchange: e => { const on = e.target.checked; e.target.blur(); commit(on ? t('odhaczony krok') : t('krok znów do zrobienia'), () => { const s0 = L.stanowisko = { ...L.stanowisko }; const zr = { ...s0.zrobione }; if (on) zr[k] = 1; else delete zr[k]; s0.zrobione = zr; }); } });
+          box.checked = !!z[k]; return h('label', { class: z[k] ? 'ok' : null }, box, h('span', { text: k }));
+        })) : null,
+        d.patrzyl && ruch && ruch.length ? h('div', { class: 'wiz-r' }, h('h4', { text: t('Od Twojego ostatniego spojrzenia') }), h('ul', null, ruch.map(x => h('li', { text: x })))) : d.patrzyl && ruch ? h('p', { class: 'wiz-cisza', text: t('Od Twojego ostatniego spojrzenia nic się nie ruszyło.') }) : null,
+        d.nowa ? h('p', { class: 'wiz-nowsza' }, t('Jest nowsza wersja. '), h('button', { class: 'btn mini', type: 'button', text: t('Pokaż ją'), onclick: async () => { const { d: o } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + d.id).catch(() => ({})); if (o && o.rzecz) pulpitWez(sp, o.rzecz); } })) : null),
+      h('footer', { class: 'wiz-n' },
+        d.swiezy ? h('button', { class: 'btn wiz-biore', type: 'button', text: t('Biorę'), title: t('Zostaje u Ciebie; po prostu pracuj'), onclick: () => { delete d.swiezy; stan('pigulka'); updateUndoUI(); } }) : null,
+        d.swiezy ? h('button', { class: 'btn ghost wiz-nie', type: 'button', text: t('Nie teraz'), title: t('Zakładka znika, stanowisko zostaje w domu'), onclick: () => pulpitNieTeraz(sp) }) : null,
+        miejsceJa ? h('button', { class: 'btn ghost wiz-oddaj', type: 'button', text: t('Oddaj…'), title: t('Zostaw z powrotem z jednym zdaniem'), onclick: e => pulpitZostaw(sp.id, e.currentTarget) }) : null,
+        miejsceJa ? h('button', { class: 'btn ghost', type: 'button', text: t('Napisz'), title: t('Powiedz coś przy tym stanowisku'), onclick: e => uwagaPop(e.currentTarget, null, { dotyczy: [d.id], nazwy: [spaceName(sp)], przy: t('pulpit „{0}”', spaceName(sp)) }) }) : null));
+    el.querySelector('.wiz-s').addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+  }
+  wzNies(el.querySelector('.wiz-uchwyt'));
+  wzMiejsce();
+}
+/* where he put it, in parts of the stage (the middle of its upper edge), never further out than a strip he can catch */
+function wzMiejsce() {
+  const el = WZ.el; if (!el || !stage) return;
+  const W = stage.clientWidth, H0 = stage.clientHeight, s = (L && L.stanowisko) || {}, w = el.offsetWidth, hh = el.offsetHeight; if (!W || !w) return;
+  const x = Number.isFinite(s.x) ? s.x * W - w / 2 : (W - w) / 2, y = Number.isFinite(s.y) ? s.y * H0 : 8;
+  el.style.left = Math.round(Math.max(4, Math.min(W - w - 4, x))) + 'px'; el.style.top = Math.round(Math.max(4, Math.min(H0 - Math.min(hh, 40) - 4, y))) + 'px';
+}
+function wzNies(uchwyt) {
+  if (!uchwyt) return;
+  uchwyt.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('.wiz-x')) return;
+    const el = WZ.el, x0 = e.clientX, y0 = e.clientY, l0 = el.offsetLeft, t0 = el.offsetTop; let idzie = false; WZ.niesione = false;
+    const ruch = q => {
+      if (!idzie && Math.hypot(q.clientX - x0, q.clientY - y0) < 7) return;
+      if (!idzie) { idzie = true; WZ.niesione = true; try { uchwyt.setPointerCapture(e.pointerId); } catch { /* already let go */ } el.classList.add('niesie'); }
+      el.style.left = Math.round(Math.max(4, Math.min(stage.clientWidth - el.offsetWidth - 4, l0 + q.clientX - x0))) + 'px'; el.style.top = Math.round(Math.max(4, Math.min(stage.clientHeight - 40, t0 + q.clientY - y0))) + 'px';
+    };
+    const koniec = q => {
+      removeEventListener('pointermove', ruch, true); removeEventListener('pointerup', koniec, true); removeEventListener('pointercancel', koniec, true); el.classList.remove('niesie');
+      if (!idzie) return;
+      document.activeElement?.blur?.(); // a box he ticked a moment ago would keep Ctrl+Z to itself
+      if (q.type === 'pointercancel') { wzMiejsce(); return; }
+      const x = (el.offsetLeft + el.offsetWidth / 2) / stage.clientWidth, y = el.offsetTop / stage.clientHeight;
+      commit(t('przeniesiona wizytówka'), () => { L.stanowisko = { ...L.stanowisko, x: +x.toFixed(4), y: +y.toFixed(4) }; });
+      setTimeout(() => { WZ.niesione = false; }, 0);
+    };
+    addEventListener('pointermove', ruch, true); addEventListener('pointerup', koniec, true); addEventListener('pointercancel', koniec, true);
+  });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (space && space.dom && miejsceJa === true) pulpitSpojrzal(space.dom.id, 'pw:'); WZ.tab = null; });
+document.head.append(h('style', { id: 'jk-wizyt-styl', text: `
+.wizyt{position:absolute;z-index:45;width:min(360px,calc(100% - 8px));max-height:min(72%,560px);display:flex;flex-direction:column;background:var(--plate);color:var(--ink);border:1px solid var(--rule-2);border-top:3px solid var(--hand);border-radius:12px;box-shadow:var(--shadow);font-size:13px;line-height:1.45}
+.wizyt.pigulka{width:auto;max-width:min(360px,calc(100% - 8px));border-top-width:1px;border-color:var(--hand);border-radius:999px}
+.wizyt.niesie{opacity:.9;cursor:grabbing}
+.wiz-uchwyt{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.wiz-p{display:flex;gap:7px;align-items:center;padding:4px 12px;border:0;background:none;color:inherit;font:inherit;font-size:12.5px;min-width:0}.wiz-p b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wiz-p span{color:var(--ink-3)}.wiz-p svg{flex:none;color:var(--hand)}
+.wiz-g{display:flex;gap:4px;align-items:flex-start;padding:8px 6px 6px 12px}.wiz-g>div{flex:1;min-width:0}.wiz-g b{display:block;font-size:14.5px;overflow-wrap:anywhere}.wiz-g small{color:var(--ink-3);font-size:11.5px}
+.wiz-x{flex:none;width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:7px;background:none;color:var(--ink-2);font:inherit;font-size:17px;line-height:1;cursor:pointer}.wiz-x:hover{background:var(--plate-2);color:var(--ink)}
+.wiz-s{min-height:0;overflow:auto;padding:0 12px;overscroll-behavior:contain}.wiz-s p{margin:0 0 8px;overflow-wrap:anywhere}.wiz-po{color:var(--ink-2)}
+.wiz-s h4{margin:8px 0 3px;font-size:11.5px;font-weight:700;color:var(--ink-3)}
+.wiz-d label{display:flex;gap:8px;align-items:flex-start;padding:3px 0;cursor:pointer}.wiz-d input{flex:none;margin:2px 0 0;width:15px;height:15px;accent-color:var(--hand)}.wiz-d label.ok span{color:var(--ink-3);text-decoration:line-through}
+.wiz-r ul{margin:0 0 8px;padding-left:16px;color:var(--ink-2);font-size:12.5px}.wiz-cisza{color:var(--ink-3);font-size:12px;margin-top:8px!important}
+.wiz-n{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 10px}.wiz-n .btn{margin:0}.wiz-biore{background:var(--hand);border-color:var(--hand);color:var(--ground)}
+@media (pointer:coarse){.wiz-x{width:34px;height:34px}.wiz-d label{padding:7px 0}.wiz-p{padding:9px 14px}}` }));
 
 /* ---------- all desks at a glance, and Alt+Tab (24/25 Dec 2026) ----------
    Jozz, 17 Dec: „każda indywidualna akcja czy kampanie może wymagać od nas własnie tego aby odpowiednio dobrać okna, narzedzia i cały workspace” and „to aby w tym
