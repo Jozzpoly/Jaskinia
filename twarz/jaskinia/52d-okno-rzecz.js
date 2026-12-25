@@ -87,6 +87,8 @@ function renderOknoRzecz(box, c) {
   e.okno = { c, wrap, pas, nowa: null, stanWyslany: undefined, notatka: null, dymek: null };
   box.append(wrap);
   if (c.win.st.oglad) { const og = pracaOgladEl(e); og.rysuj(); wrap.append(h('div', { class: 'jk-game-bar lv-bar on' }, og.el)); } // he looks at a version: the ways out stand under it (52b-prace.js)
+  const plikTu = liveEksport(e), pasPliku = h('div', { class: 'jk-game-bar lv-bar on ok-plik', hidden: true }, h('span', { class: 'lv-what', text: t('Plik czeka na Ciebie') }), ...plikTu.el), rysujPlik = x => { if (x === e) { plikTu.rysuj(); pasPliku.hidden = !e.exportFile; } }; // 52-przyrzady.js
+  wrap.append(pasPliku); liveSubs.add(rysujPlik); c.onDispose(() => liveSubs.delete(rysujPlik)); rysujPlik(e);
   c.onSel(() => oknoKontekst(e));
   c.onSt(st => { oknoKontekst(e); oknoRestore(e, st); zywaUklad(e, st); }); // undo, redo, a pin: the window hears it without a reload
   const ro = new ResizeObserver(() => { clearTimeout(e.okno.roT); e.okno.roT = setTimeout(() => oknoKontekst(e), 120); });

@@ -8577,7 +8577,7 @@ const EN = {
   'narzędzie': 'tool', 'wersja gry': 'version of a game', 'zdolność domu': 'an ability of the house', 'drogowskaz': 'signpost', 'obszar domu': 'area of the house', 'mieszkaniec': 'resident', 'propozycja': 'proposal',
   'prośba': 'request', 'widok': 'view', 'rodzina projektów': 'family of projects', 'rodzaj rzeczy': 'kind of thing', 'punkt zapisu': 'save point', 'pokrętło': 'dial', 'ustawienie': 'setting', 'relacja': 'relation',
   'zestaw ustawień': 'set of settings', 'chwila': 'moment', 'wiadomość': 'message', 'miara': 'measure', 'kanał': 'channel',
-  'model 3D': '3D model', 'Weź do Materiałów': 'Take into Materials', 'Pobierz plik': 'Download the file', 'Przeciągnij: obrót · kółko: bliżej i dalej': 'Drag: turn · wheel: closer and further', 'Ten model potrzebuje jeszcze plików obok: {0}.': 'This model also needs files beside it: {0}.', 'Model nie przyszedł z domu ({0}).': 'The model did not come from the house ({0}).',
+  'model 3D': '3D model', 'Weź do Materiałów': 'Take into Materials', 'Pobierz plik': 'Download the file', 'Plik czeka na Ciebie': 'A file is waiting for you', 'Przeciągnij: obrót · kółko: bliżej i dalej': 'Drag: turn · wheel: closer and further', 'Ten model potrzebuje jeszcze plików obok: {0}.': 'This model also needs files beside it: {0}.', 'Model nie przyszedł z domu ({0}).': 'The model did not come from the house ({0}).',
   'Publiczna kopia: {0}': 'Public copy: {0}', 'osobna strona dla ludzi, zwykle starsza': 'a page of its own for people, usually older',
   'Strona tej gry teraz nie odpowiada': 'The page of this game does not answer now', 'gra obok listy: {0}': 'game beside the list: {0}', 'Powtórka w kółko': 'Repeating', 'Powtórka': 'Repeat', 'kliknij, a prowadzisz Ty': 'click and you drive', 'Półka': 'Shelf', 'Panel T: półka': 'Panel T: shelf', 'Szukaj na półce': 'Search the shelf', 'Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.': 'Take it and put it where you like. A click opens it over the rest.', 'Nic takiego tu nie ma.': 'Nothing like that here.', 'Światy i prace': 'Worlds and works', 'Schowaj półkę': 'Hide the shelf', 'Półka: co tu postawić': 'Shelf: what to put here', 'Karta zaznaczonego projektu': 'Card of the selected project',
   'Na tej mapie': 'On this map', 'Używają tego': 'Used by', 'Stoi na: {0}': 'Stands on: {0}', 'Używa: {0}': 'Uses: {0}', 'otwórz obok': 'open it beside', 'i jeszcze {0}: są w Warsztacie': 'and {0} more: they are in the Workshop',
@@ -17199,16 +17199,29 @@ function pobierzEksportGoscia(e) {
   jtoast(t('Przekazano do pobrania: {0}', plik.nazwa));
 }
 
+/* a file the tool handed over: it waits for his click, with its name and its size, and the cross throws it away. The same pair stands in the strip under a page and under a window from the house, which
+   has no strip: there „Zapisz jako PNG” said the file was waiting and it was nowhere (25 Dec, 52d-okno-rzecz.js) */
+function liveEksport(e) {
+  const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
+  const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
+    onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
+  return { el: [eksport, odrzuc], rysuj() {
+    const plik = e.exportFile;
+    eksport.hidden = !plik;
+    odrzuc.hidden = !plik;
+    // the button says what it gives: the file's name and its size (15 Dec)
+    eksport.lastChild.textContent = plik ? t('Pobierz {0}', plik.nazwa) + (plik.rozmiar ? ' · ' + (plik.rozmiar < 1e6 ? Math.max(1, Math.round(plik.rozmiar / 1024)) + ' KB' : (plik.rozmiar / 1048576).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB') : '') : t('Pobierz');
+    eksport.title = plik ? t('Pobierz plik: {0}', plik.nazwa) : t('Narzędzie nie przekazało pliku');
+    eksport.setAttribute('aria-label', plik ? t('Pobierz plik {0}', plik.nazwa) : t('Pobierz plik'));
+  } };
+}
 /* the strip under a running page: who it is, what it says is happening, and the way out to a tab */
 function liveBar(c, e, extUrl) {
   const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' }), jazda = h('b', { class: 'lv-jazda', hidden: true }), rozni = h('span', { class: 'lv-rozni', hidden: true });
   const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
   let narysowane = ''; const biegu = h('span', { class: 'lv-newer', hidden: true }); // a part of the game that has just gone in, or why a new one did not (52m-moduly.js)
-  const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
-  const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
-    onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
-  const praca = pracaGuzik(e), nowina = pracaNowinaEl(e), oglad = pracaOgladEl(e); // „Zostaw w Jaskini” and an agent's version of this work (52b-prace.js)
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, jazda, what, rozni, biegu, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
+  const plikTu = liveEksport(e), praca = pracaGuzik(e), nowina = pracaNowinaEl(e), oglad = pracaOgladEl(e); // „Zostaw w Jaskini” and an agent's version of this work (52b-prace.js)
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, jazda, what, rozni, biegu, newer, ...plikTu.el, nowina.el, oglad.el, praca.el,
     // a game comes back as he left it, so it needs a way to begin again
     L.wins[c.id]?.type === 'gra' && !e.gosc ? h('button', { class: 'jk-tb lv-odnowa', type: 'button', title: t('Zacznij tę grę od nowa'), 'aria-label': t('Zacznij tę grę od nowa'), onclick: () => restartLive(e) }, icon('reset', 13)) : null,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
@@ -17226,13 +17239,7 @@ function liveBar(c, e, extUrl) {
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
     const jz = e.przebiegi && e.przebiegi[0]; jazda.hidden = !jz; if (jz) { jazda.textContent = jazdaSlowa(jz.p); jazda.classList.toggle('stare', jz.w !== jazdaWersja(e)); jazda.title = t('Ostatni powtórzony przejazd') + ': ' + jazda.textContent + '. ' + t('Wykres jest w „Sygnałach”.'); } // how the last repeated ride ended (52l-przejazd.js)
     bar.classList.toggle('por', !!e.rozni); rozni.hidden = !e.rozni; rozni.textContent = e.rozni || ''; rozni.title = e.rozni ? t('Czym różni się od „{0}”; w nawiasie wartość stamtąd: {1}', e.rozniOd, e.rozni) : ''; // two or four under one hand (52k-obok.js)
-    const plik = e.exportFile;
-    eksport.hidden = !plik;
-    odrzuc.hidden = !plik;
-    // the button says what it gives: the file's name and its size (15 Dec)
-    eksport.lastChild.textContent = plik ? t('Pobierz {0}', plik.nazwa) + (plik.rozmiar ? ' · ' + (plik.rozmiar < 1e6 ? Math.max(1, Math.round(plik.rozmiar / 1024)) + ' KB' : (plik.rozmiar / 1048576).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB') : '') : t('Pobierz');
-    eksport.title = plik ? t('Pobierz plik: {0}', plik.nazwa) : t('Narzędzie nie przekazało pliku');
-    eksport.setAttribute('aria-label', plik ? t('Pobierz plik {0}', plik.nazwa) : t('Pobierz plik'));
+    plikTu.rysuj();
     const g = e.newer, znak = modulyZnak(e);
     biegu.hidden = !znak; if (znak && biegu.textContent !== znak.tekst) fill(biegu, h('span', { class: znak.klasa, role: 'status', title: znak.tytul, text: znak.tekst })); // drawn once, not with every number the game sends
     newer.hidden = !g;
@@ -18915,6 +18922,8 @@ function renderOknoRzecz(box, c) {
   e.okno = { c, wrap, pas, nowa: null, stanWyslany: undefined, notatka: null, dymek: null };
   box.append(wrap);
   if (c.win.st.oglad) { const og = pracaOgladEl(e); og.rysuj(); wrap.append(h('div', { class: 'jk-game-bar lv-bar on' }, og.el)); } // he looks at a version: the ways out stand under it (52b-prace.js)
+  const plikTu = liveEksport(e), pasPliku = h('div', { class: 'jk-game-bar lv-bar on ok-plik', hidden: true }, h('span', { class: 'lv-what', text: t('Plik czeka na Ciebie') }), ...plikTu.el), rysujPlik = x => { if (x === e) { plikTu.rysuj(); pasPliku.hidden = !e.exportFile; } }; // 52-przyrzady.js
+  wrap.append(pasPliku); liveSubs.add(rysujPlik); c.onDispose(() => liveSubs.delete(rysujPlik)); rysujPlik(e);
   c.onSel(() => oknoKontekst(e));
   c.onSt(st => { oknoKontekst(e); oknoRestore(e, st); zywaUklad(e, st); }); // undo, redo, a pin: the window hears it without a reload
   const ro = new ResizeObserver(() => { clearTimeout(e.okno.roT); e.okno.roT = setTimeout(() => oknoKontekst(e), 120); });
@@ -26327,7 +26336,7 @@ function bbModel(j, mgr, missing) {
     if (tx.source && /^data:image\//.test(tx.source)) map = tl.load(tx.source);
     else if (tx.name) missing.add(tx.name);
     const mat = bbLook(map, CLAY);
-    mat.name = tx.name || 'texture ' + i;
+    mat.name = tx.name || 'texture ' + i; mat.userData.tekstura = i; // which picture of the file it wears: 'jaskinia/blockbench' puts a painted one there (ubierz)
     return { uuid: tx.uuid, uvw, uvh, mat };
   });
   const noTex = bbLook(null, CLAY);
