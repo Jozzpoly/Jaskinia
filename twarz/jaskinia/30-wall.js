@@ -11,7 +11,8 @@
        selected item                „najezdzam na bok sciany, wtedy zmienia mi się wygląd kursora i wiem ze mogę przesuwać”)
      Shift + drag empty           add to the picked     double-click empty        a new note
      double-click a card          its project card over 90% of the screen, the wall dimmed around (16 Nov); Esc back
-   Arranging happens only on request (Ułóż…), and every change is one step of undo. */
+   Arranging happens only on request (Ułóż…), and every change is one step of undo.
+   Blown up („Nadmuchaj”, 30c-pole.js) the same cards, notes and frames fill the window; there the hand pulls the borders between them and puts one beside another. */
 const WALL_DRV = [['a28', 'aktywność 28 dni'], ['a90', 'aktywność 90 dni'], ['c', 'wszystkie commity'], ['br', 'liczba gałęzi'], ['eq', 'równo']];
 const WALLS = new Map();     // window id -> live wall (for the header buttons)
 // a choice made with the keyboard in a wall's T panel: the wall is drawn anew by the change, and the keyboard finds the same
@@ -126,9 +127,9 @@ const wallFresh = st => st.v !== 2 || !st.cards || typeof st.cards !== 'object';
 function wallPrepare(st, aspect = 1.6) {
   let changed = false;
   if (wallFresh(st)) {
-    const old = { pins: obj(st.pins), hand: obj(st.hand), drv: st.drv, links: st.links };
+    const old = { pins: obj(st.pins), hand: obj(st.hand), drv: st.drv, links: st.links }, zostaje = { ...(st.druga ? { druga: st.druga } : {}), ...(st.nad ? { nad: st.nad } : {}) }; // the map this window was a moment ago, with his plan in it, waits under a first Wall too
     for (const k of Object.keys(st)) delete st[k];
-    Object.assign(st, { v: 2, size: WALL_DRV.some(d => d[0] === old.drv) ? old.drv : 'a28', links: !!old.links, showFrames: true, mini: true, cards: {}, notes: [], frames: [] });
+    Object.assign(st, zostaje, { v: 2, size: WALL_DRV.some(d => d[0] === old.drv) ? old.drv : 'a28', links: !!old.links, showFrames: true, mini: true, cards: {}, notes: [], frames: [] });
     for (const [n, hs] of Object.entries(old.hand)) if (R[n] && hs && hs.w > 20 && hs.h > 20) st.cards[n] = { w: Math.round(hs.w), h: Math.round(hs.h) };
     const lay = wallArrange(st, 'rodziny', aspect);
     wallApplyArrangement(st, lay);
@@ -285,6 +286,7 @@ function wcRzad(nazwa, W, fs, min) {
   const st = [100, 87.5, 75, 62.5].find(x => wcSzer(nazwa, x, fs) * (x === 100 ? 1.04 : 1) <= W); if (st) return { linie: [nazwa], fs, st };
   let f = Math.floor(W / wcSzer(nazwa, 62.5, 100) * 400) / 4; while (f >= min && wcSzer(nazwa, 62.5, f) > W) f -= 0.25; return f >= min ? { linie: [nazwa], fs: f, st: 62.5 } : null;
 }
+const wcSzeroka = (sw, sh) => sw / sh > 2.1 && sh < 100; // lying flat a card has its parts in a row; where a sentence goes in under the name they stand one under another
 const WC_ZAWSZE = ['wiek', 'stan', 'dalej', 'liczby', 'wykres', 'zagraj'];
 /* The name of a card at this size. S: under its sign, or upright on a tall strip (pion), like a narrow parcel on the map; larger: beside its sign, in one line and
    in two when one is not enough („Voxel Aeronautics Workshop”) */
@@ -296,7 +298,7 @@ function wcImie(nazwa, lod, sw, sh, sk) {
     let x = wcCala(s, W, H, fs0, ile); for (let i = s.length - 1; !x && i > 0; i--) x = wcCala([...s.slice(0, i - 1), s[i - 1].replace(/[\s:;,.(–-]+$/, '') + '…'], W, H, fs0, ile);
     return x || { linie: [s[0] || nazwa], fs: 9, st: 62.5 };
   };
-  if (lod !== 'S') { const W = (sw / sh > 2.1 ? w * 0.46 : w - 29) - (znak ? (lod === 'XL' ? 55 : 41) : 0) - 7; n = wcRzad(nazwa, W, lod === 'XL' ? 19 : 15, 11.5) || { ...zPoczatku(W, 34, 14, 2) }; }
+  if (lod !== 'S') { const W = (w - 29) * (wcSzeroka(sw, sh) ? 0.58 : 1) - (znak ? (lod === 'XL' ? 55 : 41) : 0) - 7; n = wcRzad(nazwa, W, lod === 'XL' ? 19 : 15, 11.5) || { ...zPoczatku(W, 34, 14, 2) }; }
   else if (w < 58 && h0 > w * 1.5) n = { ...(wcRzad(nazwa, h0 - 13, 11.5, 9) || { linie: [nazwa], fs: 9, st: 62.5 }), pion: 1 };
   else { // a name that goes in only without the margins takes them, before it would lose its end („Minecraft | Like” on a phone, 24 Dec: two pixels short)
     const H = h0 - 9 - ex * 15, cala = wcCala(s, w - 18.6, H, 12, 3), bezMarg = cala ? null : wcCala(s, w - 11.6, H, 12, 3);
@@ -339,11 +341,11 @@ function wallCardInner(r, lod, sw, sh, sk, im) {
       ex.length ? h('div', { class: 'wc-sx' }, ex) : null, att];
   }
   const p = STAT.byName[r.name], v28 = p ? p.v.slice(0, 28).reverse() : [];
-  const big = lod === 'L' || lod === 'XL', wide = sw / sh > 2.1, wykres = ma('wykres') && (zaw('wykres') || v28.some(Boolean)); // four weeks of silence are a flat line across the card: the age says it
+  const big = lod === 'L' || lod === 'XL', wide = wcSzeroka(sw, sh), wykres = ma('wykres') && (zaw('wykres') || v28.some(Boolean)); // four weeks of silence are a flat line across the card: the age says it
   const head = h('div', { class: 'wc-head' }, ma('znak') ? sigil(r, lod === 'XL' ? 46 : 32) : null,
     h('div', { class: 'wc-tt' }, h('b', { class: 'wc-name' }, im.linie.map(l => h('span', { text: l }))), ma('wiek') ? h('span', { class: 'wc-meta' }, B.lifeBadge(r.life), wcWiek(r)) : null));
   const foot = h('div', { class: 'wc-foot' });
-  if (((big || wide) && ma('liczby')) || zaw('liczby')) foot.append(h('span', { class: 'wc-nums', text: `${fmt(r.commits)} · ${tn(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')} · ${r.api === false ? '? PR' : tn(r.prs.open, 'otwarty PR', 'otwarte PR', 'otwartych PR')}`, 'data-tip': r.api === false ? t('Liczby PR nie znam: API GitHuba nie widziało tego repo w tym zrzucie.') : null }));
+  if (((big || (wide && sw > 330)) && ma('liczby')) || zaw('liczby')) foot.append(h('span', { class: 'wc-nums', text: `${fmt(r.commits)} · ${tn(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')} · ${r.api === false ? '? PR' : tn(r.prs.open, 'otwarty PR', 'otwarte PR', 'otwartych PR')}`, 'data-tip': r.api === false ? t('Liczby PR nie znam: API GitHuba nie widziało tego repo w tym zrzucie.') : null }));
   if ((((big || wide) && ma('zagraj')) || zaw('zagraj')) && r.pages && r.life !== 'zakończone') foot.append(B.playA(r, { class: 'wc-play' }, B.playIcon(), t('Zagraj')));
   if (wide) return [h('div', { class: 'wc-in wide' }, head, wykres ? sparkSvg(v28, 'wc-sp') : null, foot.firstChild ? foot : null), att];
   // what fits is decided by the card's real height: the bottom row first, then activity, the state quote, the next step
@@ -360,24 +362,27 @@ function wallCardInner(r, lod, sw, sh, sk, im) {
   const showSpark = wykres && (zaw('wykres') || room >= sparkH + GAPV);
   if (showSpark) room -= sparkH + GAPV;
   const quote = quoteAll;
-  const wejdzie = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 4 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0, lines = srednia && wejdzie < 2 ? 0 : wejdzie;
+  const wejdzie = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 6 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0, lines = srednia && wejdzie < 2 ? 0 : wejdzie;
   if (lines > (zawStan ? 1 : 0)) room -= (lines - (zawStan ? 1 : 0)) * LINE + GAPV;
   const next = ma('dalej') && (lod === 'XL' || zaw('dalej')) && r.state?.next?.length && (zaw('dalej') || room >= LINE + GAPV) ? r.state.next[0].t : '';
-  return [h('div', { class: 'wc-in' }, head,
+  const wyzszy = lod === 'XL' ? Math.round(clamp(44 + room - (next ? LINE + GAPV : 0), 44, 240)) : 0; // on a big card the weeks take the room nothing else needs
+  return [h('div', { class: 'wc-in', style: wyzszy ? { '--wykres': wyzszy + 'px' } : null }, head,
     lines > 0 ? h('p', { class: 'wc-st' + (r.state?.status && !B.zdanieO(r) ? '' : ' rd'), style: { webkitLineClamp: String(lines) }, text: quote }) : null,
-    showSpark ? (lod === 'XL' ? B.spark(r, 28, 280, 44) : sparkSvg(v28, 'wc-sp')) : null,
+    showSpark ? (lod === 'XL' ? B.spark(r, 28, Math.max(120, Math.round(sw - 28)), wyzszy) : sparkSvg(v28, 'wc-sp')) : null,
     next ? h('p', { class: 'wc-next', text: '→ ' + next }) : null,
     foot.firstChild ? foot : null), att];
 }
 
 function renderWall(box, c) {
   const st = c.win.st;
+  /* blown up (30c-pole.js) the same cards stand where the field puts them, in px of the window; its eye is its own, so the Wall waits under it as he left it */
+  const wPolu = !!(st.nad && st.nad.on), widok = () => { const v = c.view(); return wPolu ? (v && v.nad) || null : v; }, widokZapisz = q => c.setView(wPolu ? { ...(c.view() || {}), nad: q } : { ...(c.view() || {}), ...q });
   let pending = wallFresh(st);
   if (!pending && wallPrepare(st)) c.save();
   const picked = WALL_PICK.get(c.id) || new Set();
   WALL_PICK.set(c.id, picked);
   const el = h('div', { class: 'wall2', tabindex: 0, role: 'application', 'aria-roledescription': t('ściana projektów'),
-    'aria-label': t('Ściana projektów. Przeciągnij kartę, żeby ją przenieść; środkowy przycisk przesuwa widok; przeciągnięcie po pustym zaznacza kilka; kółko przybliża; 0 pokazuje wszystko.') });
+    'data-nad': wPolu ? '1' : null, 'aria-label': t('Ściana projektów. Przeciągnij kartę, żeby ją przenieść; środkowy przycisk przesuwa widok; przeciągnięcie po pustym zaznacza kilka; kółko przybliża; 0 pokazuje wszystko.') });
   const grid = h('div', { class: 'w2-grid', 'aria-hidden': 'true' });
   const lFrames = h('div', { class: 'w2-layer' });
   const links = s('svg', { class: 'w2-links', 'aria-hidden': 'true' });
@@ -396,7 +401,8 @@ function renderWall(box, c) {
   zv.addEventListener('click', () => fit(true));
   // when the view holds nothing (a pinch that landed in empty space: 05_MOBILE 02:19), say so and offer the way back
   const emptyEl = h('button', { class: 'w2-empty', type: 'button', hidden: true, onclick: () => fit(true) }, icon('fit', 15), h('span', { text: t('Tu nic nie ma · pokaż wszystko') }));
-  el.append(grid, lFrames, links, lItems, selBoxEl, band, readout, mini, zbar, emptyEl);
+  const celEl = h('div', { class: 'w2-cel', hidden: true });
+  el.append(grid, lFrames, links, lItems, selBoxEl, celEl, band, readout, mini, zbar, emptyEl);
   /* T: the wall's left panel, as in Blender (his 15 Dec 23:28: „w blenderze (…) przycisk "t" lewy panel”): what the cards
      show (O9) at one glance, every part with its three choices, and the wall's own tools. Closed, it leaves nothing on
      screen; T, the view menu or the window menu open it; its border is pulled by the hand (Fable's panelOkna). */
@@ -410,7 +416,7 @@ function renderWall(box, c) {
   if (panelT) c.panelT?.(panelT); // the window's menu offers it too (50-shell.js)
 
   let W = 0, H = 0;
-  let cam = (c.view() && c.view().cam) || null;
+  let cam = (widok() && widok().cam) || null;
   let g = null;              // the gesture in progress
   const live = new Map();   // item key -> {x, y, w, h} (world, top-left) while the hand holds it
   const els = new Map();    // item key -> {el, k}
@@ -423,6 +429,7 @@ function renderWall(box, c) {
   /* the whole wall in view; on a tall narrow screen (a phone held upright) the width fills and the wall scrolls down.
      czytelnie: a view he did not ask for. In a narrow window it keeps the names readable and begins at the wall's corner; the rest is there to be moved to */
   function fitCam(all, czytelnie) {
+    if (wPolu) return { cx: W / 2, cy: H / 2, z: 1 };
     const bb = wallBBox(st, vm()), tall = W / H < 0.8, m = tall ? 14 : 40;
     const zw = (W - m * 2) / Math.max(1, bb.w), zh = (H - m * 2) / Math.max(1, bb.h);
     if (czytelnie && !all && W < WASKA && (tall && zh < zw * 0.9 ? zw : Math.min(zw, zh)) < WCZYTA) {
@@ -438,11 +445,11 @@ function renderWall(box, c) {
     clearTimeout(camT);
     camT = setTimeout(() => {
       // „calosc”: the view is still the one „show everything” gave, kept with the camera so a redrawn wall knows it too
-      c.setView({ ...(c.view() || {}), cam: { cx: Math.round(cam.cx * 100) / 100, cy: Math.round(cam.cy * 100) / 100, z: Math.round(cam.z * 1e5) / 1e5 }, calosc: jestCalosc() ? (fitBy.all ? 'all' : 'tak') : undefined, wh: [W, H] });
+      widokZapisz({ cam: { cx: Math.round(cam.cx * 100) / 100, cy: Math.round(cam.cy * 100) / 100, z: Math.round(cam.z * 1e5) / 1e5 }, calosc: jestCalosc() ? (fitBy.all ? 'all' : 'tak') : undefined, wh: [W, H] });
       if (!zLogged || Math.abs(Math.log(cam.z / zLogged)) > 0.15) { zLogged = cam.z; logEv(t('ściana: przybliżenie {0}%', Math.round(cam.z * 100))); }
     }, 250);
   };
-  let lastFit = 0, fitBy = cam && c.view()?.calosc ? { ...cam, all: c.view().calosc === 'all', sam: c.view().calosc !== 'all' } : null; // sam: the view came by itself, nobody has just asked for everything
+  let lastFit = 0, fitBy = cam && widok()?.calosc ? { ...cam, all: widok().calosc === 'all', sam: widok().calosc !== 'all' } : null; // sam: the view came by itself, nobody has just asked for everything
   const jestCalosc = () => !!(cam && fitBy && Math.abs(cam.cx - fitBy.cx) < 0.5 && Math.abs(cam.cy - fitBy.cy) < 0.5 && Math.abs(cam.z - fitBy.z) < 0.0005);
   function fit(animate, all) {
     // a second press right after the first shows the whole wall even on a tall screen
@@ -487,15 +494,20 @@ function renderWall(box, c) {
 
   /* ---- what is on the wall right now (world rects, top-left) ---- */
   const placed = r => st.cards[r.name] && Number.isFinite(st.cards[r.name].x);
+  let surowo = 0; const wReku = k => surowo && wPolu ? undefined : live.get(k); // what the hand carries over the field is still in its old place on the Wall
+  const naScianie = fn => { surowo++; try { return fn(); } finally { surowo--; } }; // the places on the Wall itself, also while the field shows
+  const pole = wPolu ? polePamiec({ st, wW: () => [W, H], rects: () => naScianie(() => [...(st.showFrames === false ? [] : st.frames.map(frameRect)), ...REPOS.filter(placed).map(cardRect), ...st.notes.map(noteRect)]) }) : null;
+  const wPole = it => { if (surowo) return it; if (pole && W && H) { const q = pole.miejsce(it.k); if (q) { const lv = live.get(it.k); it.w = q.w; it.h = q.h; it.x = lv ? lv.x : q.x; it.y = lv ? lv.y : q.y; } } return lot && !live.has(it.k) ? lot.gdzie(it, cam, W, H) : it; };
+  let lot = null;
   function cardRect(r) {
-    const k = 'c:' + r.name, lv = live.get(k);
+    const k = 'c:' + r.name, lv = wReku(k);
     const sz = lv && lv.w ? { w: lv.w, h: lv.h, hand: true } : wallSizeOf(st, r, vm());
     const c0 = st.cards[r.name];
     const cx = lv ? lv.x + sz.w / 2 : c0.x, cy = lv ? lv.y + sz.h / 2 : c0.y;
-    return { k, kind: 'c', r, x: cx - sz.w / 2, y: cy - sz.h / 2, w: sz.w, h: sz.h, hand: !!sz.hand, nowe: !!c0.nowe };
+    return wPole({ k, kind: 'c', r, x: cx - sz.w / 2, y: cy - sz.h / 2, w: sz.w, h: sz.h, hand: !!sz.hand, nowe: !!c0.nowe });
   }
-  const noteRect = n => { const lv = live.get('n:' + n.id); return { k: 'n:' + n.id, kind: 'n', n, x: lv ? lv.x : n.x, y: lv ? lv.y : n.y, w: lv && lv.w ? lv.w : n.w, h: lv && lv.h ? lv.h : n.h }; };
-  const frameRect = f => { const lv = live.get('f:' + f.id); return { k: 'f:' + f.id, kind: 'f', f, x: lv ? lv.x : f.x, y: lv ? lv.y : f.y, w: lv && lv.w ? lv.w : f.w, h: lv && lv.h ? lv.h : f.h }; };
+  const noteRect = n => { const lv = wReku('n:' + n.id); return wPole({ k: 'n:' + n.id, kind: 'n', n, x: lv ? lv.x : n.x, y: lv ? lv.y : n.y, w: lv && lv.w ? lv.w : n.w, h: lv && lv.h ? lv.h : n.h }); };
+  const frameRect = f => { const lv = wReku('f:' + f.id); return wPole({ k: 'f:' + f.id, kind: 'f', f, x: lv ? lv.x : f.x, y: lv ? lv.y : f.y, w: lv && lv.w ? lv.w : f.w, h: lv && lv.h ? lv.h : f.h }); };
   function itemByKey(k) {
     if (k.startsWith('c:')) { const r = R[k.slice(2)]; return r && st.cards[r.name] ? cardRect(r) : null; }
     if (k.startsWith('n:')) { const n = st.notes.find(x => x.id === k.slice(2)); return n ? noteRect(n) : null; }
@@ -503,11 +515,14 @@ function renderWall(box, c) {
   }
 
   /* ---- painting ---- */
-  let painting = 0;
+  let painting = 0, pierwsza = true;
   const paint = () => { if (!painting) painting = requestAnimationFrame(paintNow); };
   function paintNow() {
     painting = 0;
     if (!W || !H || !cam) return;
+    if (pole) pole.nowaKlatka();
+    if (pierwsza) { pierwsza = false; lot = poleLot(c.id, wPolu, paint); }
+    if (lot && lot.stoi()) lot = null;
     const z = cam.z, gs = 24 * z;
     grid.style.backgroundSize = gs >= 6 ? `${gs}px ${gs}px` : '0 0';
     grid.style.backgroundPosition = `${(W / 2 - cam.cx * z) % gs}px ${(H / 2 - cam.cy * z) % gs}px`;
@@ -606,7 +621,8 @@ function renderWall(box, c) {
     paintLinks(z);
     paintSel(z);
     paintMini();
-    zv.textContent = Math.round(z * 100) + '%';
+    zv.textContent = Math.round(z * 100) + '%'; if (wPolu) el.classList.toggle('calosc', jestCalosc()); // blown up and whole there is nothing to zoom back from, and a card lies under these buttons
+    polePamietaj(c.id, wPolu, els); if (lot) paint();
   }
   function place(node, it, z) {
     const s0 = node.style;
@@ -649,12 +665,12 @@ function renderWall(box, c) {
     selBoxEl.hidden = false;
     Object.assign(selBoxEl.style, { left: (sx(x0) - pad) + 'px', top: (sy(y0) - pad) + 'px', width: ((x1 - x0) * z + pad * 2) + 'px', height: ((y1 - y0) * z + pad * 2) + 'px' });
     selBoxEl.classList.toggle('one', ks.length === 1);
-    const bezRozmiaru = ks.length !== 1 || !!g && g.type === 'move';
+    const bezRozmiaru = wPolu || ks.length !== 1 || !!g && g.type === 'move'; // blown up it is the border between two that is pulled
     for (const zn of selBoxEl.children) zn.hidden = bezRozmiaru;
   }
   function paintMini() {
     const bb = wallBBox(st, vm()), vw = W / cam.z, vh = H / cam.z, vx = cam.cx - vw / 2, vy = cam.cy - vh / 2;
-    const show = st.mini !== false && (vx > bb.x + 2 || vy > bb.y + 2 || vx + vw < bb.x + bb.w - 2 || vy + vh < bb.y + bb.h - 2) && W > 560 && H > 380; // on a phone the corner map would cover the cards
+    const show = !wPolu && st.mini !== false && (vx > bb.x + 2 || vy > bb.y + 2 || vx + vw < bb.x + bb.w - 2 || vy + vh < bb.y + bb.h - 2) && W > 560 && H > 380; // on a phone the corner map would cover the cards
     mini.hidden = !show;
     if (!show) return;
     const MW = 168, MH = 112, dpr = Math.min(2, devicePixelRatio || 1);
@@ -697,7 +713,7 @@ function renderWall(box, c) {
      R8 „zmienić rozmiar”; a blind hand, 16 Dec: a frame's corner pulled did nothing unless the frame was picked first) */
   const EDGE = 7, CUR = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize' };
   function frameEdge(e) {
-    if (st.showFrames === false || !e.target.closest || e.target.closest('.wc, .wn, [data-grip], [data-rz], .w2-zbar, .w2-mini')) return null;
+    if (wPolu || st.showFrames === false || !e.target.closest || e.target.closest('.wc, .wn, [data-grip], [data-rz], .w2-zbar, .w2-mini')) return null;
     let best = null;
     for (const f of st.frames) {
       const fe = els.get('f:' + f.id)?.el;
@@ -709,9 +725,10 @@ function renderWall(box, c) {
     }
     return best;
   }
+  const granica = (e, tol) => { if (!pole || !e.target.closest || e.target.closest('.w2-zbar, .wh')) return null; const p = localXY(e); return pole.granica(wx(p.x), wy(p.y), tol / cam.z); };
   el.addEventListener('pointermove', e => {
     if (g || e.buttons || e.pointerType === 'touch') return;
-    const fe = frameEdge(e), cur = fe ? CUR[fe.dir] : '';
+    const gr = granica(e, 6), fe = gr ? null : frameEdge(e), cur = gr ? (gr.o === 'x' ? 'ew-resize' : 'ns-resize') : fe ? CUR[fe.dir] : '';
     if (el.style.cursor !== cur) el.style.cursor = cur;
   });
   el.addEventListener('pointerleave', () => { if (!g) el.style.cursor = ''; });
@@ -737,6 +754,8 @@ function renderWall(box, c) {
       const fe = frameEdge(e), it = fe && itemByKey(fe.k);
       if (it) { picked.clear(); picked.add(fe.k); begin(e, { type: 'resize', dir: fe.dir, k: fe.k, it0: { ...it }, sx: p.x, sy: p.y }); paint(); return; }
     }
+    const gr = granica(e, e.pointerType === 'touch' ? 10 : 6);
+    if (gr) { begin(e, { type: 'ciecie', gr, sx: p.x, sy: p.y }); return; }
     if (what.kind === 'mini') { begin(e, { type: 'mini' }); miniJump(p); return; }
     if (what.kind === 'handle') { const k = [...picked][0], it = itemByKey(k); if (!it) return; begin(e, { type: 'resize', dir: what.dir, k, it0: { ...it }, sx: p.x, sy: p.y }); return; }
     // Ctrl (Cmd) adds to the picked ones too, as Shift does (a blind hand, 16 Dec: Ctrl+click picked only the last card)
@@ -781,6 +800,7 @@ function renderWall(box, c) {
     if (g.type === 'pan') { cam.cx = g.cam0.cx - dx / cam.z; cam.cy = g.cam0.cy - dy / cam.z; paint(); }
     else if (g.type === 'move') moveTo(dx, dy, p, e);
     else if (g.type === 'resize') resizeTo(dx, dy, p);
+    else if (g.type === 'ciecie') { g.ruch = g.ruch || dist > 2; if (g.ruch) { pole.ciagnij(g.gr, g.gr.o === 'x' ? wx(p.x) - wx(g.sx) : wy(p.y) - wy(g.sy)); paint(); } }
     else if (g.type === 'band') bandTo(p);
     else if (g.type === 'mini') miniJump(p);
   });
@@ -799,6 +819,7 @@ function renderWall(box, c) {
     else if (gg.type === 'pan' || gg.type === 'mini') saveCam();
     else if (gg.type === 'move') endMove(gg, cancel, e);
     else if (gg.type === 'resize') endResize(gg, cancel);
+    else if (gg.type === 'ciecie') { const u = !cancel && gg.ruch && pole.puszczona(); pole.ciagnij(null); if (u) { c.commit(t('granica na nadmuchanej Ścianie'), () => { st.nad.u = u; }); c.save(); } }
     else if (gg.type === 'band') endBand(gg);
     readout.hidden = true;
     c.busy(false);
@@ -837,7 +858,7 @@ function renderWall(box, c) {
     for (const k of [...keys]) if (k.startsWith('f:')) {
       const f = itemByKey(k);
       for (const r of REPOS.filter(placed)) { const it = cardRect(r), cx = it.x + it.w / 2, cy = it.y + it.h / 2; if (cx > f.x && cx < f.x + f.w && cy > f.y && cy < f.y + f.h) keys.add(it.k); }
-      for (const n of st.notes) { const cx = n.x + n.w / 2, cy = n.y + n.h / 2; if (cx > f.x && cx < f.x + f.w && cy > f.y && cy < f.y + f.h) keys.add('n:' + n.id); }
+      for (const n of st.notes) { const q = noteRect(n), cx = q.x + q.w / 2, cy = q.y + q.h / 2; if (cx > f.x && cx < f.x + f.w && cy > f.y && cy < f.y + f.h) keys.add('n:' + n.id); }
     }
     g.items = [...keys].map(itemByKey).filter(Boolean).map(it => ({ k: it.k, x0: it.x, y0: it.y, w: it.kind === 'c' && it.hand ? it.w : 0, h: it.kind === 'c' && it.hand ? it.h : 0 }));
     g.type = 'move';
@@ -856,8 +877,10 @@ function renderWall(box, c) {
     const main = itemByKey(g.k);
     if (e && c.dropOver && outOne(g, p, e)) { readout.hidden = true; c.dropOver(g.k.slice(2), e.clientX, e.clientY); paint(); return; }
     c.dropOver?.(null);
+    if (wPolu) { g.cel = pole.cel(wx(p.x), wy(p.y), g.k); poleCelPokaz(celEl, g.cel, sx, sy, cam.z); }
     readout.hidden = false;
     readout.textContent = g.items.length > 1 ? t('Przesuwasz: {0}', tn(g.items.length, 'rzecz', 'rzeczy', 'rzeczy')) : t('Przesuwasz: {0}', main?.r ? main.r.short : main?.kind === 'n' ? t('notatkę') : t('ramkę'));
+    if (g.cel) readout.textContent = t(POLE_MOWI[g.cel.strona], (q => !q ? '' : q.r ? q.r.short : q.n ? t('notatka') : q.f.label || t('Ramka'))(naScianie(() => itemByKey(g.cel.k))));
     Object.assign(readout.style, { left: clamp(p.x + 16, 6, W - 220) + 'px', top: clamp(p.y + 18, 4, H - 34) + 'px' });
     edgePan(p);
     paint();
@@ -873,7 +896,8 @@ function renderWall(box, c) {
     el.classList.remove('moving');
     // let go over another window: the card goes back to its place on the wall and that window takes the project
     if (!cancel && e && c.drop && outOne(gg, localXY(e), e) && c.drop(gg.k.slice(2), e.clientX, e.clientY)) { live.clear(); paint(); return; }
-    c.dropOver?.(null);
+    c.dropOver?.(null); celEl.hidden = true;
+    if (wPolu) { endPole(gg, cancel); return; }
     const moves = gg.items.map(it => ({ k: it.k, x: Math.round(it.x0 + (gg.dwx || 0)), y: Math.round(it.y0 + (gg.dwy || 0)) }));
     live.clear();
     if (cancel || (!gg.dwx && !gg.dwy)) { paint(); return; }
@@ -901,6 +925,18 @@ function renderWall(box, c) {
       for (const m of ustap) els.get(m.k)?.el.classList.add('ustapil');
       setTimeout(() => { for (const m of ustap) els.get(m.k)?.el.classList.remove('ustapil'); }, 300);
     }
+  }
+  /* put down on the field: beside the one under the hand, or in its place. Within one family only the field changes; into another family (or out of all) the thing goes there on the Wall
+     too, to the nearest free place, because a family is a fact about the project's place and not a trick of this view */
+  function endPole(gg, cancel) {
+    const cel = gg.cel; live.clear(); if (cancel || !cel) { paint(); return; }
+    const ks = [gg.k, ...[...picked].filter(k => k !== gg.k && !k.startsWith('f:') && !gg.k.startsWith('f:') && k !== cel.k)], wynik = pole.poloz(ks, cel), nazwa = naScianie(() => itemByKey(gg.k)); if (!wynik) { paint(); return; }
+    c.commit(nazwa?.r ? t('przesunięcie karty {0}', nazwa.r.short) : nazwa?.kind === 'n' ? t('przesunięcie notatki') : t('przesunięcie ramki'), () => {
+      for (const k of wynik.przenies) naScianie(() => { const a = itemByKey(k), b = itemByKey(cel.k); if (!a || !b) return; const q = wolneObok({ w: a.w, h: a.h, bez: [k] }, wynik.rama && b.k !== wynik.rama ? b : itemByKey(wynik.rama) || b, !wynik.rama);
+        if (k.startsWith('c:')) { const c0 = st.cards[k.slice(2)]; c0.x = q.x + a.w / 2; c0.y = q.y + a.h / 2; delete c0.nowe; } else { const n = st.notes.find(y => y.id === k.slice(2)); if (n) { n.x = q.x; n.y = q.y; } } });
+      st.nad.u = wynik.u;
+    });
+    c.save();
   }
   /* R9 „Sąsiad ustępuje”. His words 16 Nov: „dotykam inny lekko od jego dołu, to ten zamiast przesunąć się dorobine w gurę
      to leci w chuj dół pod ten moj, bez sensu, kontrintuicyjne”; sto-procent R9: „sąsiad reaguje odrobinę i sensownie”,
@@ -1140,6 +1176,7 @@ function renderWall(box, c) {
     const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
     if (!dir || !picked.size) return;
     e.preventDefault();
+    if (wPolu) { const u = picked.size === 1 && pole.sasiad([...picked][0], dir); if (u) { c.commit(t('przesunięcie na nadmuchanej Ścianie'), () => { st.nad.u = u; }); c.save(); } return; }
     const step = e.shiftKey ? 40 : 8;
     if (!nudge) nudge = { items: [...picked].map(itemByKey).filter(Boolean).map(it => ({ k: it.k, x0: it.x, y0: it.y, w: it.kind === 'c' && it.hand ? it.w : 0, h: it.kind === 'c' && it.hand ? it.h : 0 })), dx: 0, dy: 0 };
     nudge.dx += dir[0] * step; nudge.dy += dir[1] * step;
@@ -1154,8 +1191,10 @@ function renderWall(box, c) {
   /* ---- things Jozz adds ---- */
   function addNote(x, y, text = '') {
     const id = noteNew(text), w = 220, hh = 150;
+    if (wPolu) { const q = naScianie(() => wolneObok({ w, h: hh }, itemByKey((x == null ? [...picked][0] : pole.pod(x, y)) || ''))); x = q.x + w / 2; y = q.y + 20; }
     if (x == null) { x = cam.cx; y = cam.cy; }
-    c.commit(t('nowa notatka na ścianie'), () => { st.notes.push({ id, x: Math.round(x - w / 2), y: Math.round(y - 20), w, h: hh, tone: 'zolty' }); });
+    const u = wPolu ? pole.zamroz() : null;
+    c.commit(t('nowa notatka na ścianie'), () => { if (u) st.nad.u = u; st.notes.push({ id, x: Math.round(x - w / 2), y: Math.round(y - 20), w, h: hh, tone: 'zolty' }); });
     c.save();
     picked.clear(); picked.add('n:' + id);
     paint();
@@ -1164,10 +1203,23 @@ function renderWall(box, c) {
     const focusNew = (tries = 8) => { const ta = document.querySelector(`.wall2 [data-k="n:${id}"] textarea`); if (ta) ta.focus({ preventScroll: true }); else if (tries > 0) requestAnimationFrame(() => focusNew(tries - 1)); };
     requestAnimationFrame(() => focusNew());
   }
+  /* on the Wall itself: the nearest free place beside a thing, in its family when it has one */
+  function wolneObok(a, b, bezRamy) {
+    const ramy = st.showFrames === false ? [] : st.frames.map(frameRect), bb = wallBBox(st, vm()); b = b || { x: bb.x, y: bb.y + bb.h, w: 1, h: 1 };
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2, f = bezRamy ? null : b.kind === 'f' ? b : ramy.filter(q => cx > q.x && cx < q.x + q.w && cy > q.y && cy < q.y + q.h).sort((p, q) => p.w * p.h - q.w * q.h)[0] || null;
+    const q = poleWolne(a, b, f, [...REPOS.filter(placed).map(cardRect), ...st.notes.map(noteRect)].filter(o => !(a.bez || []).includes(o.k)), ramy); if (q.rama && f) Object.assign(f.f, q.rama); return q;
+  }
+  /* a family made on the blown up Wall: the picked things go together to the nearest free place on the Wall, and the frame stands round them there */
+  function ramaZPola(its) {
+    const l = naScianie(() => its.map(it => itemByKey(it.k))).map(it => ({ k: it.k, w: it.w, h: it.h })), pole0 = l.reduce((s, q) => s + (q.w + WGAP) * (q.h + WGAP), 0), box = shelfPack(l, Math.max(Math.sqrt(pole0 * 1.4), ...l.map(q => q.w)), WGAP), W1 = box.w + 44, H1 = box.h + 80;
+    const q = naScianie(() => wolneObok({ w: W1, h: H1, bez: l.map(o => o.k) }, itemByKey(l[0].k), true)); for (const o of l) { if (o.k.startsWith('c:')) { const c0 = st.cards[o.k.slice(2)]; c0.x = q.x + 22 + o.px + o.w / 2; c0.y = q.y + 58 + o.py + o.h / 2; } else { const n = st.notes.find(y => 'n:' + y.id === o.k); if (n) { n.x = q.x + 22 + o.px; n.y = q.y + 58 + o.py; } } }
+    return { x: q.x, y: q.y, w: Math.round(W1), h: Math.round(H1) };
+  }
   function addFrame(x, y) {
-    const ks = [...picked].map(itemByKey).filter(it => it && it.kind !== 'f');
+    const ks = [...picked].map(itemByKey).filter(it => it && it.kind !== 'f'); let u = null;
     let fr;
-    if (ks.length) {
+    if (wPolu) fr = { id: 'f' + uid(), x: 0, y: 0, w: 440, h: 300, label: t('Nowa ramka'), tone: '' }, u = ks.length ? pole.grupa(ks.map(it => it.k), 'f:' + fr.id) : pole.zamroz();
+    else if (ks.length) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const it of ks) { x0 = Math.min(x0, it.x); y0 = Math.min(y0, it.y); x1 = Math.max(x1, it.x + it.w); y1 = Math.max(y1, it.y + it.h); }
       fr = { id: 'f' + uid(), x: Math.round(x0 - 22), y: Math.round(y0 - 58), w: Math.round(x1 - x0 + 44), h: Math.round(y1 - y0 + 80), label: t('Nowa ramka'), tone: '' };
@@ -1175,7 +1227,7 @@ function renderWall(box, c) {
       if (x == null) { x = cam.cx; y = cam.cy; }
       fr = { id: 'f' + uid(), x: Math.round(x - 220), y: Math.round(y - 150), w: 440, h: 300, label: t('Nowa ramka'), tone: '' };
     }
-    c.commit(t('nowa ramka'), () => { st.showFrames = true; st.frames.push(fr); });
+    c.commit(t('nowa ramka'), () => { st.showFrames = true; if (wPolu) Object.assign(fr, ks.length ? ramaZPola(ks) : (q => ({ x: q.x, y: q.y }))(naScianie(() => wolneObok({ w: 440, h: 300 }, null, true)))); st.frames.push(fr); if (u) st.nad.u = u; });
     c.save();
     picked.clear(); picked.add('f:' + fr.id);
     paint();
@@ -1270,7 +1322,8 @@ function renderWall(box, c) {
     items.push({ sep: true }, { label: it.kind === 'n' ? t('Do kosza') : t('Usuń ramkę (karty zostają)'), icon: 'trash', danger: true, act: () => { picked.clear(); picked.add(k); removePicked(); } });
     openMenu(anchor, items, at);
   }
-  function fitFrame(f) {
+  function fitFrame(f) { return naScianie(() => fitFrame1(f)); }
+  function fitFrame1(f) {
     const inside = REPOS.filter(placed).map(cardRect).filter(it => { const cx = it.x + it.w / 2, cy = it.y + it.h / 2; return cx > f.x && cx < f.x + f.w && cy > f.y && cy < f.y + f.h; });
     if (!inside.length) { jtoast(t('W tej ramce nie ma kart.')); return; }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -1328,7 +1381,7 @@ function renderWall(box, c) {
   c.onSel(name => { const k = 'c:' + name; if (!(picked.size === 1 && picked.has(k))) { if (![...picked].some(x => x === k)) { picked.clear(); picked.add(k); } } paint(); });
   /* A wall drawn again in the same field (Ctrl+Z, a reload, the map let down) does not move under his eyes because of a card he had put further out: it moves only when something would not be seen
      (25 Dec, found by going to the map and back: every card stood 22 px beside its place) */
-  let swieza = true; const bezZmian = () => { const v = c.view(), bb = wallBBox(st, vm()); return !!v && Array.isArray(v.wh) && v.wh[0] === W && v.wh[1] === H && sx(bb.x) >= 0 && sy(bb.y) >= 0 && sx(bb.x + bb.w) <= W && sy(bb.y + bb.h) <= H; };
+  let swieza = true; const bezZmian = () => { const v = widok(), bb = wallBBox(st, vm()); return !!v && Array.isArray(v.wh) && v.wh[0] === W && v.wh[1] === H && sx(bb.x) >= 0 && sy(bb.y) >= 0 && sx(bb.x + bb.w) <= W && sy(bb.y + bb.h) <= H; };
   const ro = new ResizeObserver(() => {
     const nw = el.clientWidth, nh = el.clientHeight;
     if (!nw || !nh) return;
@@ -1345,7 +1398,7 @@ function renderWall(box, c) {
   const onTheme = () => paint();
   const mo = new MutationObserver(onTheme);
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-jk', 'data-theme', 'data-life'] });
-  c.onDispose(() => { ro.disconnect(); mo.disconnect(); clearTimeout(camT); if (nudge) clearTimeout(nudge.t); cancelAnimationFrame(painting); if (WALLS.get(c.id) === api) WALLS.delete(c.id); });
+  c.onDispose(() => { const pm = POLE_PAM.get(c.id); if (pm) pm.zeszla = performance.now(); ro.disconnect(); mo.disconnect(); clearTimeout(camT); if (nudge) clearTimeout(nudge.t); cancelAnimationFrame(painting); if (WALLS.get(c.id) === api) WALLS.delete(c.id); });
 }
 
 function arrangeMenu(anchor, c) {
@@ -1353,11 +1406,12 @@ function arrangeMenu(anchor, c) {
   const go = (kind, label) => {
     const a = WALLS.get(c.id)?.aspect() || 1.6;
     let aside = 0;
-    c.commit(label, () => { wallApplyArrangement(st, wallArrange(st, kind, a)); aside = wallNotesAside(st); });
+    c.commit(label, () => { wallApplyArrangement(st, wallArrange(st, kind, a)); if (st.nad) delete st.nad.u; aside = wallNotesAside(st); });
     c.save(); setTimeout(() => WALLS.get(c.id)?.fit(), 40);
     if (aside) jtoast(t('Notatki, które zasłoniłyby karty, stoją teraz z prawej ({0}).', aside), { label: t('Cofnij'), act: () => undo() });
   };
   openMenu(anchor, [
+    ...(st.nad && st.nad.on ? [{ head: t('Nadmuchana Ściana') }, { label: t('Nadmuchaj od nowa'), desc: t('miejsca i wielkości prosto ze Ściany; granice i przestawienia zrobione tu ręką odchodzą'), icon: 'nadmuchaj', disabled: !st.nad.u, act: () => { c.commit(t('nadmuchanie od nowa'), () => { delete st.nad.u; }); c.save(); } }, { sep: true }] : []),
     { head: t('Ułóż karty od nowa') },
     { note: t('Karty zmienią miejsca (Ctrl+Z cofa). Rozmiary ustawione ręką, Twoje ramki i notatki zostają; tylko notatka, która zasłoniłaby kartę, przesunie się w bok.') },
     { label: t('Według rodzin'), desc: t('ramka dla każdej rodziny, najżywsze pierwsze'), icon: 'frame', act: () => go('rodziny', t('ułożenie ściany według rodzin')) },
@@ -1374,7 +1428,7 @@ function wallViewMenu(anchor, c) {
     { head: t('Widok ściany') },
     { label: t('Pokaż wszystko'), icon: 'fit', hint: '0', act: () => api?.fit() },
     { label: t('Rozmiar kart według'), desc: t(WALL_DRV.find(x => x[0] === (st.size || 'a28'))[1]), sub: b => openMenu(b, [{ head: t('Rozmiar kart według') },
-      ...WALL_DRV.map(([v, tx]) => ({ label: t(tx), checked: (st.size || 'a28') === v, act: () => { c.commit(t('rozmiar kart według: {0}', t(tx)), () => { st.size = v; }); c.save(); } }))]) },
+      ...WALL_DRV.map(([v, tx]) => ({ label: t(tx), checked: (st.size || 'a28') === v, act: () => { c.commit(t('rozmiar kart według: {0}', t(tx)), () => { st.size = v; if (st.nad && st.nad.u) st.nad.u = poleBezP(st.nad.u); }); c.save(); } }))]) },
     { sep: true },
     { label: t('Ramki'), checked: st.showFrames !== false, act: () => flip('showFrames', st.showFrames !== false ? t('ukrycie ramek') : t('pokazanie ramek')) },
     { label: t('Powiązania (lekcje)'), desc: t('co przeszło z projektu do projektu'), checked: !!st.links, act: () => flip('links', st.links ? t('ukrycie powiązań') : t('pokazanie powiązań')) },
@@ -1395,9 +1449,9 @@ function wallCtx(c) {
   const st = c.win.st;
   // a phone's head has room for three signs; what decides the size of the cards is in „Widok” there (24 Dec 2026: the choice was cut in half and the signs stood behind the edge)
   const sel = h('select', { class: 'jk-sel-in', 'aria-label': t('Rozmiar kart według'),
-    onchange: e => { c.commit(t('rozmiar kart według: {0}', e.target.selectedOptions[0].text), () => { st.size = e.target.value; }); c.save(); } },
+    onchange: e => { c.commit(t('rozmiar kart według: {0}', e.target.selectedOptions[0].text), () => { st.size = e.target.value; if (st.nad && st.nad.u) st.nad.u = poleBezP(st.nad.u); }); c.save(); } },
     WALL_DRV.map(([v, tx]) => h('option', { value: v, selected: (st.size || 'a28') === v, text: t(tx) })));
-  return [nadPrzycisk(c), ...(c.phone ? [] : [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar:') }), sel)]),
+  return [nadPrzycisk(c), mapaPrzycisk(c), ...(c.phone ? [] : [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar:') }), sel)]),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ułóż karty od nowa: według rodzin, życia albo świeżości'), onclick: e => arrangeMenu(e.currentTarget, c) }, icon('grid4', 13), h('span', { class: 'lab', text: t('Ułóż…') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Nowa notatka na środku widoku (albo dwuklik w pustym miejscu)'), onclick: () => WALLS.get(c.id)?.addNote() }, icon('note', 13), h('span', { class: 'lab', text: t('Notatka') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ramki, powiązania, mapka'), onclick: e => wallViewMenu(e.currentTarget, c) }, icon('eye', 13), h('span', { class: 'lab', text: t('Widok') }))];

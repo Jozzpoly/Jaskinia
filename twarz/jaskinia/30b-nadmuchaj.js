@@ -1,9 +1,7 @@
-/* ---------- the Wall and the map are two states of one place (25 Dec 2026, Opus czatu) ----------
-   Jozz, 13 Nov: „jedynie miejsce dla mnie to sciana i przegląd, który dzisiaj uważam ze powinno być jednym erkanem startowym (…) bo w ejdnym brakuje mi tego co jest w drugim”;
-   16 Nov: „co gdyby był przełącznik który nagle nadmuchiwał by wszystkie projekty, tak aby zajmowały całe okno tak jak jest to w przeglądzie”.
-   So the window with cards has „Nadmuchaj”: every card swells where it lies until together they fill the window, the more work in a project the bigger; the window with the map has
-   „Spuść powietrze”: the same projects fall back to where they lay on the Wall. Each state keeps what it had (places, notes, the eye) in the window itself, so going there and
-   back loses nothing, and Ctrl+Z goes back like after any other step. */
+/* ---------- the Wall, the Wall blown up, and the map: three states of one window (25 Dec 2026, Opus czatu) ----------
+   Jozz, 13 Nov: „jedynie miejsce dla mnie to sciana i przegląd, który dzisiaj uważam ze powinno być jednym erkanem startowym (…) bo w ejdnym brakuje mi tego co jest w drugim”.
+   „Nadmuchaj” (30c-pole.js) makes the Wall's own cards fill the window. „Mapa” and „Karty” turn the same window into the map of parcels and back: every project flies from its card to its
+   parcel. Each state keeps what it had (places, notes, the eye) in the window itself, so going there and back loses nothing, and Ctrl+Z goes back like after any other step. */
 const NAD_INNE = { sciana: 'mapa', mapa: 'sciana' }, nadSelektor = '.wc[data-repo], svg.map g.parcel[data-repo]';
 /* a card is glass over the wall; in flight it would show every other card under it. This is the colour the eye sees: the glass laid on what is behind it */
 let nadPl = null; function nadPelny(kolor, tlo) { nadPl ||= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }); nadPl.clearRect(0, 0, 1, 1); for (const k of [tlo, kolor]) { nadPl.fillStyle = 'transparent'; nadPl.fillStyle = k; nadPl.fillRect(0, 0, 1, 1); } const [r, g, b] = nadPl.getImageData(0, 0, 1, 1).data; return `rgb(${r}, ${g}, ${b})`; }
@@ -35,15 +33,19 @@ function nadLec(id, przed, od) {
   };
   requestAnimationFrame(rusz);
 }
-function nadmuchaj(id, przycisk) {
+function zamienWidok(id, przycisk) {
   const w = L.wins[id], na = w && NAD_INNE[w.type]; if (!na) return; const rt = RT.get(id), b = rt && rt.el.querySelector('.wbody').getBoundingClientRect(), g = przycisk && przycisk.getBoundingClientRect(), przed = nadZbierz(id);
   przerwijZoom(id); celReki.delete(id);
-  commit(na === 'mapa' ? t('nadmuchane projekty') : t('projekty z powrotem na Ścianie'), () => {
-    const x = L.wins[id], { druga, ...st } = x.st || {}, d = druga && druga.t === na ? druga : { st: {} };
+  commit(na === 'mapa' ? t('projekty jako mapa') : t('projekty jako karty'), () => {
+    const x = L.wins[id], { druga, ...st } = x.st || {}, d = druga && druga.t === na ? druga : { st: na === 'sciana' ? { nad: { on: 1 } } : {} }; // from the map, which fills the window, the cards come filling it too
     const stad = { t: x.type, st, ...(x.z ? { z: x.z } : {}) }; x.type = na; x.z = d.z || 1; x.st = { ...d.st, druga: stad }; bezBoku(L, id);
   });
   nadLec(id, przed, g && b ? { x: g.left + g.width / 2 - b.left, y: g.top - b.top } : { x: 0, y: 0 });
 }
-const nadPrzycisk = c => h('button', { class: 'jk-tb nad-b', type: 'button', title: c.win.type === 'sciana' ? t('Projekty rosną z miejsca, aż wypełnią całe okno: im więcej roboty, tym większy') : t('Te same projekty wracają kartami na Ścianę, tam gdzie leżały'), onclick: e => nadmuchaj(c.id, e.currentTarget) },
-  icon(c.win.type === 'sciana' ? 'nadmuchaj' : 'spusc', 13), h('span', { class: 'lab', text: c.win.type === 'sciana' ? t('Nadmuchaj') : t('Spuść powietrze') }));
+const mapaPrzycisk = c => h('button', { class: 'jk-tb', type: 'button', title: c.win.type === 'sciana' ? t('Te same projekty jako mapa działek: wielkość z całej roboty, kolor z ostatniego ruchu') : t('Te same projekty jako karty Ściany, z notatkami i ramkami'), onclick: e => zamienWidok(c.id, e.currentTarget) },
+  icon(c.win.type === 'sciana' ? 't_mapa' : 't_sciana', 13), h('span', { class: 'lab', text: c.win.type === 'sciana' ? t('Mapa') : t('Karty') }));
+const nadPrzycisk = c => { const on = !!(c.win.st && c.win.st.nad && c.win.st.nad.on);
+  return h('button', { class: 'jk-tb nad-b' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), title: on ? t('Karty wracają tam, gdzie leżały na Ścianie') : t('Karty rosną z miejsca, aż wypełnią całe okno: im ważniejszy projekt, tym bardziej. Potem przestawiasz je i ciągniesz granice między nimi'),
+    onclick: () => { c.commit(on ? t('Ściana z powrotem') : t('nadmuchana Ściana'), () => { const st = c.win.st; st.nad = { ...(st.nad || {}), on: on ? 0 : 1 }; }); } },
+    icon(on ? 'spusc' : 'nadmuchaj', 13), h('span', { class: 'lab', text: on ? t('Spuść powietrze') : t('Nadmuchaj') })); };
 Object.assign(ICONS, { nadmuchaj: 'M6 6L2.5 2.5M2.5 5.5v-3h3 M10 6l3.5-3.5M10.5 2.5h3v3 M6 10l-3.5 3.5M2.5 10.5v3h3 M10 10l3.5 3.5M13.5 10.5v3h-3', spusc: 'M2.5 2.5L6 6M6 3v3H3 M13.5 2.5L10 6M10 3v3h3 M2.5 13.5L6 10M6 13v-3H3 M13.5 13.5L10 10M10 13v-3h3' });

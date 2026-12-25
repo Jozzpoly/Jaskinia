@@ -37,7 +37,7 @@ function h(tag, attrs, ...kids) {
     else if (k === 'text') el.textContent = v;
     else if (k === 'html') el.innerHTML = v;
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k === 'style' && typeof v === 'object') for (const [x, y] of Object.entries(v)) { if (x.startsWith('--')) el.style.setProperty(x, y); else el.style[x] = y; } // a colour of its own („--life”) is not a property of style: assigned like one it vanished without a word, and no card said how alive its project is (25 Dec 2026)
     else el.setAttribute(k, v === true ? '' : v);
   }
   for (const k of kids.flat(Infinity)) {
@@ -55,8 +55,11 @@ function plural(n, one, few, many) {
   return many;
 }
 const pl = (n, one, few, many) => `${fmt(n)} ${plural(n, one, few, many)}`;
+/* the language he chose: the Jaskinia hands over its dictionary (BIB.slownik), so an age, a count and a word on the map speak like everything around them (25 Dec 2026) */
+let slownik = null;
+const t_ = (x, ...a) => slownik ? slownik.t(x, ...a) : a.length ? x.replace(/\{(\d)\}/g, (_, i) => a[+i] ?? '') : x, tn_ = (n, ...f) => slownik ? slownik.tn(n, ...f) : pl(n, ...f);
 /* a project born in the Jaskinia has changes of its game, not commits (24 Dec) */
-const ileRuchow = r => r.projekt ? pl(r.commits, 'zmiana', 'zmiany', 'zmian') : pl(r.commits, 'commit', 'commity', 'commitów'), ruchOstatni = r => (r.projekt ? 'zmiana ' : 'commit ') + ago(r.last_ts);
+const ileRuchow = r => r.projekt ? tn_(r.commits, 'zmiana', 'zmiany', 'zmian') : tn_(r.commits, 'commit', 'commity', 'commitów'), ruchOstatni = r => t_(r.projekt ? 'zmiana' : 'commit') + ' ' + ago(r.last_ts);
 /* unknown is not zero: a repo the API could not see has no PR count, not a zero */
 const prOpenTxt = r => r.api === false ? 'otwarte PR: nieznane (brak danych z API)' : pl(r.prs.open, 'otwarty PR', 'otwarte PR', 'otwartych PR');
 
@@ -67,18 +70,21 @@ function heatOf(ts) {
   if (a == null) return -1;
   if (a <= 1) return 5; if (a <= 3) return 4; if (a <= 7) return 3; if (a <= 14) return 2; if (a <= 30) return 1; return 0;
 }
+/* o ile kartek z kalendarza (jego strefa) leży jedna chwila od drugiej; południe w obu dniach, więc zmiana czasu niczego nie przesuwa */
+function dniKalendarza(ts, teraz) { const p = x => { const d = new Date(x * 1000); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }; return Math.round((p(teraz) - p(ts)) / 864e5); }
 function ago(ts) {
-  if (!ts) return 'nigdy';
+  if (!ts) return t_('nigdy');
   const sec = nowS() - ts;
-  if (sec < 90) return 'przed chwilą';
-  if (sec < 3600) return `${Math.round(sec / 60)} min temu`;
-  if (sec < DAY) return `${Math.round(sec / 3600)} godz. temu`;
-  const d = Math.floor(sec / DAY);
-  if (d === 1) return 'wczoraj';
-  if (d < 60) return `${d} dni temu`;
-  if (d < 365) return `${Math.round(d / 30)} mies. temu`;
+  if (sec < 90) return t_('przed chwilą');
+  if (sec < 3600) return t_('{0} min temu', Math.round(sec / 60));
+  if (sec < DAY) return t_('{0} godz. temu', Math.round(sec / 3600));
+  // dni z kalendarza, nie z doby: zmiana sprzed 47 godzin była przedwczoraj, a kafel obok, który pokazuje godzinę, tak właśnie mówi
+  const d = dniKalendarza(ts, nowS());
+  if (d <= 1) return t_('wczoraj');
+  if (d < 60) return t_('{0} temu', tn_(d, 'dzień', 'dni', 'dni'));
+  if (d < 365) return t_('{0} mies. temu', Math.round(d / 30));
   const y = d / 365;
-  return y < 1.5 ? 'ponad rok temu' : `${String(y.toFixed(1)).replace('.', ',')} roku temu`;
+  return y < 1.5 ? t_('ponad rok temu') : t_('{0} roku temu', y.toFixed(1).replace('.', ','));
 }
 const DTF = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' });
 const DF = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Warsaw' });
@@ -452,7 +458,7 @@ function parcelMap(width, height) {
             s('circle', { cx: x + w - 12, cy: y + 12, r: 8.5 }), s('text', { x: x + w - 12, y: y + 15.6, 'text-anchor': 'middle', text: String(fsev.length) })));
         }
         if (w > 70) {
-          p.append(s('text', { class: 'pmeta', x: x + 8, y: y + hh, fill: subCol, text: ash ? '✕ zakończone' : ago(r.last_ts) }));
+          p.append(s('text', { class: 'pmeta', x: x + 8, y: y + hh, fill: subCol, text: ash ? '✕ ' + t_('zakończone') : ago(r.last_ts) }));
           if (w > 112) p.append(s('text', { class: 'pmeta', x: x + 8, y: y + hh, fill: subCol, text: ileRuchow(r) }));
         }
       }
@@ -480,7 +486,7 @@ function parcelMap(width, height) {
     mine = tip(e, h('div', { class: 'tsig' }, sigil(r, 56), h('div', null,
       h('div', { class: 'tt' }, r.short, ' ', lifeBadge(r.life)),
       r.state?.status ? h('div', { class: 'tq', text: '„' + r.state.status + '”' }) : h('div', { class: 'ts', text: senseText(r) }),
-      h('div', { class: 'tm', text: `${FAM[r.family]?.name} · nr ${r.no} · ${r.projekt ? 'ostatnia' : 'ostatni'} ${ruchOstatni(r)} · ${ileRuchow(r)}${r.projekt ? '' : ' · ' + pl(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')}${r.pages && r.life !== 'zakończone' ? (r.projekt ? ' · ▶ do zagrania' : ' · ▶ Pages') : ''}` }),
+      h('div', { class: 'tm', text: `${FAM[r.family]?.name} · ${t_('nr {0}', r.no)} · ${r.projekt ? t_('ostatnia zmiana') : t_('ostatni commit')} ${ago(r.last_ts)} · ${ileRuchow(r)}${r.projekt ? '' : ' · ' + tn_(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')}${r.pages && r.life !== 'zakończone' ? ' · ▶ ' + (r.projekt ? t_('do zagrania') : 'Pages') : ''}` }),
       (() => { const fs = (r.findings || []).filter(f => f.sev === 'high' || f.sev === 'mid'); return fs.length ? h('div', { class: 'tf' }, fs.slice(0, 3).map(f => h('div', null, sevTag(f.sev), ' ', ticks(f.title)))) : null; })())));
   });
   svg.addEventListener('pointerleave', () => { clearTimeout(offT); offT = setTimeout(lightsOff, 120); });
@@ -1382,7 +1388,7 @@ function katasterSection(opts = {}) {
 function heatChip(r) {
   const lvl = heatOf(r.last_ts);
   return h('span', { class: 'heat l' + lvl, title: r.last_ts ? 'Ostatni commit: ' + when(r.last_ts) : '' },
-    h('i', { style: { background: `var(${heatVar(lvl)})` } }), r.last_ts ? ago(r.last_ts) : 'puste');
+    h('i', { style: { background: `var(${heatVar(lvl)})` } }), r.last_ts ? ago(r.last_ts) : t_('puste'));
 }
 /* Play. Inside the claude.ai artifact a game can only open in a new tab: frames of other sites are blocked there.
    A self-hosted build (render.py --host web) opens the game inside the page, in the player below. */
@@ -2410,6 +2416,7 @@ function bibUstawChwile(ts) {
 
 /* Jaskinia reuses every panel of the Library through this one door */
 if (JASK) window.__BIB = {
+  mowJak: s => { slownik = s; },
   przyjmijDane: bibPrzyjmijDane, ustawChwile: bibUstawChwile,
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,

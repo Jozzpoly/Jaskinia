@@ -271,7 +271,7 @@ function agoShort(ms) {
   if (sec < 90) return t('przed chwilą');
   if (sec < 3600) return t('{0} min temu', Math.round(sec / 60));
   if (sec < DAY) return t('{0} godz. temu', Math.round(sec / 3600));
-  return t('{0} temu', tn(Math.max(1, Math.round(sec / DAY)), 'dzień', 'dni', 'dni'));
+  return ago(Math.round(ms / 1000)); // days as everywhere else: by the calendar
 }
 /* what the house counts itself and what still comes from the old Jaskinia's file (estate.zrodla.pola, worker/jaskinia-dane.mjs) */
 function polaZDomu() {
