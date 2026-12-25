@@ -1,13 +1,13 @@
 // Plik Blockbencha tam i z powrotem bez straty (25 XII 2026, Opus czatu): `import { czytajBb, zapiszBb } from 'jaskinia/blockbench'`.
 // Jozz, 25 XII, 03:14: „edytora 3d nie będziemy jeszcze robić, ale import i expory z blockbencha”. Jego model wychodzi z Jaskini tym samym plikiem: zmienia się tylko obraz tej tekstury, którą namalował,
 // reszta zostaje co do znaku. Kształt rysuje 'jaskinia/modele'; tutaj są same obrazki, warstwy i zapis. Bez ekranu, więc ten sam kod sprawdza `node --test worker/blockbench.test.mjs`.
-//   const m = await czytajBb(tekst)      { json, nazwa, tekstury: [{ i, nazwa, w, h, klatki, kafel } albo { i, nazwa, brak: 'dlaczego' }] }   kafel w formacie tekstury/1, z warstwami, jeżeli miał je w Blockbenchu
+//   const m = await czytajBb(tekst)      { json, nazwa, tekstury: [{ i, nazwa, w, h, kafel, klatki: [dalsze klatki animacji] } albo { i, nazwa, brak: 'dlaczego' }] }   kafel w formacie tekstury/1, z warstwami, jeżeli miał je w Blockbenchu
 //   const tekst2 = await zapiszBb(m.json, st, { 0: 'id kafla', … })   ten sam plik z obrazami z zestawu `st`; tekstura, w której nie zmienił się żaden piksel, wraca nietknięta
 //   await zPng(bajty) → { w, h, d }   await doPng(d, w, h) → bajty      co do piksela, także półprzezroczyste (płótno przeglądarki je zaokrągla)
 // W grze: jego model w teksturach, które ktoś właśnie maluje w „Teksturach”. Praca trzyma modele: [{ id, nazwa, plik, tekstury: [{ i, kafel }] }], a plik to id pliku w domu.
-//   const p = await jk.praca({ czyta: ['tekstury/1'], … }), m = p.stan.modele[0], o = await model(await jk.plik(m.plik)), u = ubierz(THREE, o, gdzieModelu(m)); u.odswiez(p.stan); p.na((st) => u.odswiez(st));
-import { PUSTY, kafel, kafelZ, piksele, rozmiar, barwyKafla, warstwyKafla, cechy } from './tekstury.mjs';
-import { naZnaki } from './warsztat-tekstur.mjs';
+//   const p = await jk.praca({ czyta: ['tekstury/1'], … }), m = p.stan.modele[0], o = await model(await jk.plik(m.plik)), u = ubierz(THREE, o, gdzieModelu(m)); i w pętli rysowania u.odswiez(p.stan, gdzieModelu(m, p.stan, p.teraz())): każdy piksel, który ktoś maluje, i każda animacja w swoim tempie; gdy nic się nie zmieniło, nie kosztuje to nic
+import { PUSTY, kafel, kafelZ, piksele, rozmiar, barwyKafla, warstwyKafla, cechy, klatkiZ, klatkaW, tempoZ } from './tekstury.mjs';
+import { naZnaki, tnijNaKlatki } from './warsztat-tekstur.mjs';
 const NAJWIEKSZY = 256, przez = async (u8, s) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(s)).arrayBuffer());
 
 /* ---------- PNG ---------- */
@@ -48,16 +48,21 @@ async function warstwyBb(tx, w, h) {
 /* ile klatek stoi w obrazie jedna pod drugą: tak samo liczy je Blockbench (Texture.frameCount) */
 export function klatkiBb(tx, w, h, res = {}) { const uw = tx.uv_width || res.width || w, uh = tx.uv_height || res.height || h, n = (h / w) / (uh / uw); return n > 1 && Math.abs(n - Math.round(n)) < 1e-6 ? Math.round(n) : 1; }
 
+// ten sam podział co `tnijNaKlatki`, tylko bez granicy 256 wierszy, bo pasek z klatkami bywa wyższy niż kafel
+function naKlatki(k, w, hk, n) { if (n < 2) return [k]; const kaw = (px, i) => Object.fromEntries(Array.from({ length: hk }, (_, y) => [String(y).padStart(2, '0'), px[String(i * hk + y).padStart(2, '0')]]).filter(([, t]) => t !== undefined)); return Array.from({ length: n }, (_, i) => ({ ...(i ? {} : { id: '', nazwa: k.nazwa, barwy: k.barwy }), w, h: hk, ...(k.warstwy ? { warstwy: k.warstwy.map((l) => ({ ...l, px: kaw(l.px, i) })) } : { px: kaw(k.px, i) }) })); }
+
 /* ---------- tam ---------- */
 export async function czytajBb(tekst, nazwaPliku = '') {
   const json = JSON.parse(tekst); if (!json || !Array.isArray(json.elements)) throw new Error('to nie jest zapis modelu z Blockbencha'); const tekstury = [];
   for (const [i, tx] of (json.textures || []).entries()) {
     const nazwa = String(tx.name || 'tekstura ' + (i + 1)).replace(/\.(png|tga|jpe?g|webp)$/i, '').slice(0, 60); let o = null, brak = '';
     if (!tx.source) brak = 'w pliku nie ma jej obrazu'; else try { o = await obrazek(tx.source); if (!o) brak = 'nie jest zapisana jako PNG'; } catch (e) { brak = String((e && e.message) || e); }
-    if (o && (o.w > NAJWIEKSZY || o.h > NAJWIEKSZY)) { brak = `ma ${o.w}×${o.h} pikseli, a kafel najwyżej ${NAJWIEKSZY}×${NAJWIEKSZY}`; o = null; } if (!o) { tekstury.push({ i, nazwa, brak }); continue; }
-    const k = kafelZ(o.d, o.w, o.h, { id: '', nazwa }), l = await warstwyBb(tx, o.w, o.h), klatki = klatkiBb(tx, o.w, o.h, json.resolution);
+    const n = o ? klatkiBb(tx, o.w, o.h, json.resolution) : 1; if (o && (o.w > NAJWIEKSZY || o.h / n > NAJWIEKSZY || n > 64)) { brak = n > 64 ? `ma ${n} klatek, a biorę najwyżej 64` : `ma ${o.w}×${o.h / n} pikseli, a kafel najwyżej ${NAJWIEKSZY}×${NAJWIEKSZY}`; o = null; } if (!o) { tekstury.push({ i, nazwa, brak }); continue; }
+    const k = kafelZ(o.d, o.w, o.h, { id: '', nazwa }), l = await warstwyBb(tx, o.w, o.h);
     if (l) { const s = { bok: o.w, kafle: [k] }; k.warstwy = l.map((x, j) => ({ id: 'w' + (j + 1), n: x.n, px: naZnaki(s, '', x.d, o.w, o.h), ...(x.moc !== 100 ? { moc: x.moc } : {}), ...(x.tryb !== 'zwykla' ? { tryb: x.tryb } : {}), ...(x.ukryta ? { ukryta: 1 } : {}) })); delete k.px; }
-    tekstury.push({ i, nazwa, w: o.w, h: o.h, klatki, kafel: k, ...(tx.layers_enabled && !l ? { zlane: true } : {}) });
+    // animacja stoi w pliku jako jeden wysoki obraz, a tu każda klatka jest osobnym kaflem, więc maluje się ją jak każdy inny; tik gry to 50 ms
+    const kl = naKlatki(k, o.w, o.h / n, n); if (n > 1 && +tx.frame_time > 0) kl[0].tempo = Math.min(5000, Math.max(20, Math.round(tx.frame_time * 50)));
+    tekstury.push({ i, nazwa, w: o.w, h: o.h / n, kafel: kl[0], klatki: kl.slice(1), ...(tx.layers_enabled && !l ? { zlane: true } : {}) });
   }
   return { json, nazwa: String(json.name || nazwaPliku || 'model').replace(/\.bbmodel$/i, '').slice(0, 60), tekstury };
 }
@@ -65,13 +70,15 @@ export async function czytajBb(tekst, nazwaPliku = '') {
 /* ---------- i z powrotem ----------
    Blockbench na komputerze woli plik obok modelu od obrazu w środku (js/formats/bbmodel.js: relative_path, path), więc namalowana tekstura traci ścieżkę i staje się wewnętrzna: inaczej otworzyłby starą */
 export async function zapiszBb(json, st, gdzie) {
-  const j = JSON.parse(JSON.stringify(json)); let zmienione = 0;
+  const j = JSON.parse(JSON.stringify(json)); let zmienione = 0; const cechyW = (k) => JSON.stringify(warstwyKafla(k).map((l) => [l.n, l.moc ?? 100, l.tryb || 'zwykla', !!l.ukryta]));
   for (const [i, id] of Object.entries(gdzie || {})) {
-    const tx = (j.textures || [])[i], k = kafel(st, id); if (!tx || !k) continue; const [w, h] = rozmiar(st, k), d = piksele(st, k), byl = await obrazek(tx.source).catch(() => null), lk = warstwyKafla(k), maW = Array.isArray(k.warstwy) && k.warstwy.length > 0, lb = byl ? await warstwyBb(tx, byl.w, byl.h) : null, jedna = (l) => piksele(st, { ...k, warstwy: undefined }, [{ ...l, moc: 100, tryb: '', ukryta: 0 }]);
-    const warstwyTe = maW ? !!lb && lb.length === lk.length && lb.every((x, n) => x.n === lk[n].n && x.moc === (lk[n].moc ?? 100) && x.tryb === (lk[n].tryb || 'zwykla') && x.ukryta === !!lk[n].ukryta && teSame(x.d, jedna(lk[n]))) : !lb;
-    if (byl && byl.w === w && byl.h === h && warstwyTe && (lb || teSame(byl.d, d))) continue;
-    zmienione++; tx.source = naUrl(await doPng(d, w, h)); Object.assign(tx, { width: w, height: h, internal: true, saved: true, path: '' }); delete tx.relative_path;
-    if (maW) { tx.layers_enabled = true; tx.layers = []; for (const l of lk) tx.layers.push({ name: l.n || 'Warstwa', offset: [0, 0], scale: [1, 1], opacity: l.moc ?? 100, visible: !l.ukryta, blend_mode: BB_TRYB[l.tryb || 'zwykla'] || 'default', width: w, height: h, data_url: naUrl(await doPng(jedna(l), w, h)) }); } else { tx.layers_enabled = false; delete tx.layers; delete tx.selected_layer; }
+    const tx = (j.textures || [])[i], k = kafel(st, id); if (!tx || !k) continue; const kl = klatkiZ(st, id).map((q) => kafel(st, q)), [w, hk] = rozmiar(st, k), h = hk * kl.length, byl = await obrazek(tx.source).catch(() => null);
+    const sklej = (f) => { const o = new Uint8ClampedArray(w * h * 4); kl.forEach((q, n) => o.set(f(q), n * w * hk * 4)); return o; }, d = sklej((q) => piksele(st, q)), teTempo = !tx.frame_time || !kafel(st, kl[0].id).tempo || Math.round(tx.frame_time * 50) === tempoZ(st, id); // klatki wracają jedna pod drugą
+    const lk = warstwyKafla(k), maW = Array.isArray(k.warstwy) && k.warstwy.length > 0 && kl.every((q) => cechyW(q) === cechyW(k)), lb = byl ? await warstwyBb(tx, byl.w, byl.h) : null, jedna = (n) => sklej((q) => piksele(st, { ...q, warstwy: undefined }, [{ ...warstwyKafla(q)[n], moc: 100, tryb: '', ukryta: 0 }]));
+    const warstwyTe = maW ? !!lb && lb.length === lk.length && lb.every((x, n) => x.n === lk[n].n && x.moc === (lk[n].moc ?? 100) && x.tryb === (lk[n].tryb || 'zwykla') && x.ukryta === !!lk[n].ukryta && teSame(x.d, jedna(n))) : !lb;
+    if (byl && byl.w === w && byl.h === h && warstwyTe && teTempo && (lb || teSame(byl.d, d))) continue;
+    zmienione++; tx.source = naUrl(await doPng(d, w, h)); Object.assign(tx, { width: w, height: h, internal: true, saved: true, path: '' }); delete tx.relative_path; if (!teTempo) tx.frame_time = Math.max(1, Math.round(tempoZ(st, id) / 50));
+    if (maW) { tx.layers_enabled = true; tx.layers = []; for (const [n, l] of lk.entries()) tx.layers.push({ name: l.n || 'Warstwa', offset: [0, 0], scale: [1, 1], opacity: l.moc ?? 100, visible: !l.ukryta, blend_mode: BB_TRYB[l.tryb || 'zwykla'] || 'default', width: w, height: h, data_url: naUrl(await doPng(jedna(n), w, h)) }); } else { tx.layers_enabled = false; delete tx.layers; delete tx.selected_layer; }
   }
   return { tekst: JSON.stringify(j), zmienione };
 }
@@ -86,23 +93,26 @@ export function siatkaBb(json, i, w, h) {
     else if (Array.isArray(f.uv)) { const [a, b, c, d] = f.uv; if (a !== c && b !== d) dodaj([[Math.min(a, c), Math.min(b, d)], [Math.max(a, c), Math.min(b, d)], [Math.max(a, c), Math.max(b, d)], [Math.min(a, c), Math.max(b, d)]].map(([x, y]) => [x * kx, y * ky])); } }
   return l;
 }
-// prostokąt ściany w pikselach [x0, y0, x1, y1) z narożników trafionego trójkąta (uv z three.js, v w górę); klatka `nr` o wysokości `hk`: pędzel nie wychodzi poza nią na sąsiednią ścianę
-export function scianaZ(uv, w, hk, nr = 0) {
-  const x = uv.map((q) => q[0] * w), y = uv.map((q) => (1 - q[1]) * hk), o = nr * hk, a = Math.max(0, Math.floor(Math.min(...x) + 1e-3)), b = Math.max(0, Math.floor(Math.min(...y) + 1e-3)), c = Math.min(w, Math.ceil(Math.max(...x) - 1e-3)), d = Math.min(hk, Math.ceil(Math.max(...y) - 1e-3));
-  return [Math.min(a, w - 1), Math.min(b, hk - 1) + o, Math.max(c, Math.min(a, w - 1) + 1), Math.max(d, Math.min(b, hk - 1) + 1) + o];
+// prostokąt ściany w pikselach [x0, y0, x1, y1) z narożników trafionego trójkąta (uv z three.js, v w górę): pędzel nie wychodzi poza nią na sąsiednią ścianę
+export function scianaZ(uv, w, h) {
+  const x = uv.map((q) => q[0] * w), y = uv.map((q) => (1 - q[1]) * h), a = Math.max(0, Math.floor(Math.min(...x) + 1e-3)), b = Math.max(0, Math.floor(Math.min(...y) + 1e-3)), c = Math.min(w, Math.ceil(Math.max(...x) - 1e-3)), d = Math.min(h, Math.ceil(Math.max(...y) - 1e-3));
+  return [Math.min(a, w - 1), Math.min(b, h - 1), Math.max(c, Math.min(a, w - 1) + 1), Math.max(d, Math.min(b, h - 1) + 1)];
 }
 
 /* ---------- model w teksturach z pracy ----------
    Materiały z 'jaskinia/modele' mówią, której teksturze pliku odpowiadają (userData.tekstura). Dostają obraz kafla, a z map jego relief, połysk i światło, tak samo jak bryły w `oblep` */
-export const gdzieModelu = (m) => Object.fromEntries(((m && m.tekstury) || []).map((t) => [t.i, t.kafel]));
-export function ubierz(THREE, obiekt, gdzie0, { klatki = {} } = {}) {
-  const na = new Map(), T = new Map(); let gdzie = { ...gdzie0 };
+// który kafel nosi która tekstura; ze stanem i chwilą (ms): która klatka stoi teraz, każda animacja w swoim tempie
+export const gdzieModelu = (m, st = null, ms = 0) => Object.fromEntries(((m && m.tekstury) || []).map((t) => [t.i, st ? klatkaW(st, t.kafel, ms) : t.kafel]));
+export function ubierz(THREE, obiekt, gdzie0 = {}) {
+  const na = new Map(), obrazy = new Map(), T = new Map(), ubrane = new Set(); let gdzie = { ...gdzie0 }, byl = null; // na: tekstura pliku → jej materiały; obrazy: kafel → jego tekstury na karcie; T: który stoi teraz na której
   obiekt.traverse((x) => { if (x.isMesh) for (const m of [].concat(x.material)) { const i = m && m.userData ? m.userData.tekstura : undefined; if (i === undefined) continue; if (!na.has(i)) na.set(i, new Set()); na.get(i).add(m); } });
   const nowa = (w, h, barwa) => { const t = new THREE.DataTexture(new Uint8Array(w * h * 4), w, h); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; if (barwa) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const wlej = (t, d, w, h) => { for (let y = 0; y < h; y++) t.image.data.set(d.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4); t.needsUpdate = true; }; // pierwszy wiersz danych to dół obrazu
-  const okno = (i) => { const r = T.get(i); if (!r) return; const n = Math.max(1, klatki[i] || 1); r.map.repeat.set(1, 1 / n); r.map.offset.set(0, 1 - ((r.nr % n) + 1) / n); };
-  const zaloz = (m, r) => {
-    Object.assign(m, { map: r.map, alphaTest: 0.05, roughness: 1, metalness: 0 }); if (m.color) m.color.set(0xffffff); const u = { tkC: { get value() { return r.cechy; } } };
+  // kafel jako tekstury: liczony od nowa tylko wtedy, gdy coś się w nim zmieniło, więc klatka, która wraca, jest gotowa
+  const obrazZ = (st, k) => { let r = obrazy.get(k.id); if (r && r.st === st) return r; const [w, h] = rozmiar(st, k), slad = JSON.stringify([barwyKafla(st, k), k.px, k.warstwy, w, h, k.wys, k.polysk, k.swiatlo]); if (r && r.slad === slad) { r.st = st; return r; }
+    if (!r || r.map.image.width !== w || r.map.image.height !== h) { if (r) { r.map.dispose(); r.cechy.dispose(); } r = { map: nowa(w, h, true), cechy: nowa(w, h, false), nr: 0 }; obrazy.set(k.id, r); } wlej(r.map, piksele(st, k), w, h); wlej(r.cechy, cechy(st, k), w, h); r.slad = slad; r.st = st; r.nr++; return r; };
+  const zaloz = (m, i) => { if (ubrane.has(m)) { m.map = T.get(i).map; return; } ubrane.add(m);
+    Object.assign(m, { map: T.get(i).map, alphaTest: 0.05, roughness: 1, metalness: 0 }); if (m.color) m.color.set(0xffffff); const u = { tkC: { get value() { return T.get(i).cechy; } } };
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u); const po = (gdzieW, co) => { s.fragmentShader = s.fragmentShader.replace(gdzieW, gdzieW + '\n' + co); }; po('#include <common>', 'uniform sampler2D tkC;\nvec4 tkM;'); po('#include <map_fragment>', 'tkM = texture2D(tkC, vMapUv);');
       po('#include <roughnessmap_fragment>', 'roughnessFactor *= 1.0 - 0.94 * tkM.b;'); po('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * tkM.a * 3.0;');
@@ -110,15 +120,12 @@ export function ubierz(THREE, obiekt, gdzie0, { klatki = {} } = {}) {
     };
     m.customProgramCacheKey = () => 'jaskinia-model-1'; m.needsUpdate = true;
   };
-  const u = {
-    // przepisuje tylko te tekstury, w których coś się zmieniło; oddaje ich numery
-    odswiez(st, gdzieTeraz) { if (gdzieTeraz) gdzie = { ...gdzieTeraz }; const zm = [];
-      for (const [i, mat] of na) { const k = gdzie[i] == null ? null : kafel(st, gdzie[i]); if (!k) continue; const [w, h] = rozmiar(st, k), slad = JSON.stringify([barwyKafla(st, k), k.px, k.warstwy, w, h, k.wys, k.polysk, k.swiatlo]); let r = T.get(i); if (r && r.slad === slad) continue;
-        if (!r || r.map.image.width !== w || r.map.image.height !== h) { const nr = r ? r.nr : 0; if (r) { r.map.dispose(); r.cechy.dispose(); } r = Object.assign(r || {}, { map: nowa(w, h, true), cechy: nowa(w, h, false), nr }); T.set(i, r); for (const m of mat) zaloz(m, r); okno(i); }
-        r.slad = slad; wlej(r.map, piksele(st, k), w, h); wlej(r.cechy, cechy(st, k), w, h); zm.push(i); }
-      return zm; },
-    klatka(i, nr) { const r = T.get(i); if (r && r.nr !== nr) { r.nr = nr; okno(i); return true; } return false; },
-    ileKlatek(k) { klatki = { ...k }; for (const i of T.keys()) okno(i); },
-    zdejmij() { for (const r of T.values()) { r.map.dispose(); r.cechy.dispose(); } T.clear(); },
-  }; return u;
+  return {
+    // przepisuje tylko to, co się zmieniło, i oddaje numery tekstur pliku, na których widać teraz co innego
+    odswiez(st, gdzieTeraz) {
+      if (gdzieTeraz) gdzie = { ...gdzieTeraz }; const znak = Object.values(gdzie).join('|'); if (byl && byl.st === st && byl.znak === znak) return []; const zm = [];
+      for (const [i, mat] of na) { const k = gdzie[i] == null ? null : kafel(st, gdzie[i]); if (!k) continue; const r = obrazZ(st, k), bylo = T.get(i); if (bylo && bylo.r === r && bylo.nr === r.nr) continue; const inny = !bylo || bylo.map !== r.map; T.set(i, { r, nr: r.nr, map: r.map, cechy: r.cechy }); if (inny) for (const m of mat) zaloz(m, i); zm.push(i); }
+      if (!byl || byl.st !== st) for (const [id, r] of obrazy) if (!kafel(st, id)) { r.map.dispose(); r.cechy.dispose(); obrazy.delete(id); } byl = { st, znak }; return zm; },
+    zdejmij() { for (const r of obrazy.values()) { r.map.dispose(); r.cechy.dispose(); } obrazy.clear(); T.clear(); byl = null; },
+  };
 }

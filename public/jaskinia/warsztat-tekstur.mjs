@@ -3,7 +3,7 @@
 // Jozz, 25 XII, 04:55: „nie wolno nam isć naiwnie jak w dotychczasowych narzedziach i edytorach, bedziemy budować profesionalne narzedzia na najwyzszej półce”.
 //
 // Każda funkcja zmieniająca bierze stan z p.zmien: p.zmien('Obrót', (s) => { … }). Nic tu nie wie o ekranie ani o domu.
-import { PUSTY, TRYBY, MAPY, SPOKOJ, kafel, rozmiar, klucz, znak, rgba, barwaZ, jasnosc, barwyKafla, piksele, wiersz, warstwyKafla, maluj, mapa, znakBarwy } from './tekstury.mjs';
+import { PUSTY, TRYBY, MAPY, SPOKOJ, kafel, rozmiar, klucz, znak, rgba, barwaZ, jasnosc, barwyKafla, piksele, wiersz, warstwyKafla, maluj, mapa, znakBarwy, pierwszaZ, klatkiZ, malujaBarwami } from './tekstury.mjs';
 export { TRYBY, MAPY, SPOKOJ, maluj, mapa };
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), zaw = (v, m) => ((v % m) + m) % m;
@@ -29,9 +29,42 @@ export function scalWDol(s, id, wid) {
   const k = kafel(s, id), l = maWarstwy(k) ? k.warstwy : [], i = l.findIndex((x) => x.id === wid); if (i < 1) return null; const [w, h] = rozmiar(s, k), dol = l[i - 1], gora = l[i];
   dol.px = naZnaki(s, id, piksele(s, k, [{ ...dol, moc: 100, tryb: '', ukryta: 0 }, { ...gora, ukryta: 0 }]), w, h); l.splice(i, 1); const z = dol.id; prosty(k); return maWarstwy(k) ? z : '';
 }
+/* ---------- klatki ----------
+   Kolejność to kolejność kafli w zestawie, a klatka niesie swoje id ze sobą, więc agent, który ją właśnie maluje, trafia w nią i po przestawieniu. Tylko pierwsza jest zawsze samym kaflem, bo pod jego id pytają gry:
+   gdy zmienia się pierwsza, przechodzą obrazy. */
+const OBRAZ = ['px', 'warstwy', 'wys', 'polysk', 'swiatlo'], wez = (k) => Object.fromEntries(OBRAZ.filter((n) => k[n] !== undefined).map((n) => [n, JSON.parse(JSON.stringify(k[n]))])), daj = (k, o) => { for (const n of OBRAZ) if (o[n] === undefined) delete k[n]; else k[n] = o[n]; };
+export function nowaKlatka(s, id, { pusta = false, obraz = null } = {}) { // za klatką `id`: jej kopia, czysta albo z podanym obrazem
+  const k = kafel(s, id); if (!k) return null; const w = pierwszaZ(s, id), wz = kafel(s, w), [sz, wy] = rozmiar(s, wz); let n = 2; while (kafel(s, w + '-k' + n)) n++; const nowa = { id: w + '-k' + n, nazwa: (wz.nazwa || w) + ', klatka ' + (klatkiZ(s, w).length + 1), w: sz, h: wy, klatkaZ: w, ...(obraz || (pusta ? { px: {} } : wez(k))) };
+  const l = klatkiZ(s, w), po = l.indexOf(id), za = kafel(s, l[po]); s.kafle.splice(s.kafle.indexOf(za) + 1, 0, nowa); return nowa.id;
+}
+const zaKafel = (s, id, za) => { const [k] = s.kafle.splice(s.kafle.indexOf(kafel(s, id)), 1); s.kafle.splice(s.kafle.indexOf(kafel(s, za)) + 1, 0, k); }, zamien = (s, a, b) => { const x = wez(kafel(s, a)), y = wez(kafel(s, b)); daj(kafel(s, a), y); daj(kafel(s, b), x); };
+export function przestawKlatke(s, id, na) { // na które miejsce; oddaje id, pod którym ten obraz teraz stoi
+  const l = klatkiZ(s, id), z = l.indexOf(id), d = Math.min(l.length - 1, Math.max(0, na)); if (z < 0 || z === d) return id;
+  if (d === 0) { zamien(s, l[0], id); zaKafel(s, id, l[0]); return l[0]; } if (z === 0) { zamien(s, l[0], l[1]); if (d > 1) zaKafel(s, l[1], l[d]); return l[1]; } zaKafel(s, id, z < d ? l[d] : l[d - 1]); return id;
+}
+export function usunKlatke(s, id) { const l = klatkiZ(s, id), i = l.indexOf(id); if (l.length < 2 || i < 0) return null; if (!i) daj(kafel(s, id), wez(kafel(s, l[1]))); s.kafle.splice(s.kafle.indexOf(kafel(s, l[i || 1])), 1); return i ? l[i + 1] || l[i - 1] : id; } // oddaje tę, która weszła na jej miejsce
+export function powielKafel(s, id, { odmiana = false } = {}) { // z całym ruchem: `id` to pierwsza klatka albo którakolwiek; oddaje id nowego. Odmiana maluje barwami wzoru, osobny dostaje własne
+  const w = pierwszaZ(s, id), z = kafel(s, w), wzor = z.odmiana || w, b = odmiana ? wzor : w; let n = b; for (let j = 2; kafel(s, n); j++) n = b + '-' + j;
+  const kop = JSON.parse(JSON.stringify(z)), nazwa = odmiana ? (kafel(s, wzor).nazwa || wzor) + ' ' + ((s.kafle || []).filter((k) => k.id === wzor || k.odmiana === wzor).length + 1) : (z.nazwa || w) + ' 2', nowe = [{ ...kop, id: n, nazwa, ...(odmiana ? { odmiana: wzor, barwy: z.odmiana ? kop.barwy : {} } : { barwy: barwyKafla(s, z) }) }]; if (!odmiana) delete nowe[0].odmiana;
+  klatkiZ(s, w).slice(1).forEach((q, j) => { const k = JSON.parse(JSON.stringify(kafel(s, q))); nowe.push({ ...k, id: n + '-k' + (j + 2), nazwa: nazwa + ', klatka ' + (j + 2), klatkaZ: n }); });
+  const rodz = (s.kafle || []).findLastIndex((k) => (odmiana ? k.id === wzor || k.odmiana === wzor || malujaBarwami(s, wzor).includes(k) : klatkiZ(s, w).includes(k.id))); s.kafle.splice(rodz + 1, 0, ...nowe); return n;
+}
+// kafel ze wszystkim, co jest jego: klatkami, a gdy to wzór, jego odmiany zostają i pierwsza z nich przejmuje barwy
+export function usunKafel(s, id) {
+  const w = pierwszaZ(s, id), z = kafel(s, w); if (!z) return; const kl = new Set(klatkiZ(s, w)), dz = s.kafle.filter((q) => q.odmiana === w);
+  if (dz.length) { const n = dz[0]; n.barwy = { ...z.barwy, ...n.barwy }; delete n.odmiana; for (const q of dz.slice(1)) q.odmiana = n.id; } for (let i = s.kafle.length - 1; i >= 0; i--) if (kl.has(s.kafle[i].id)) s.kafle.splice(i, 1);
+}
+const kawalek = (px, od, ile) => Object.fromEntries(Object.entries(px || {}).map(([y, t]) => [Number(y) - od, t]).filter(([y]) => y >= 0 && y < ile).map(([y, t]) => [klucz(y), t]));
+// obraz z klatkami jedna pod drugą (albo obok siebie: `wBok`) → pierwsza zostaje pod tym id, reszta staje za nią
+export function tnijNaKlatki(s, id, ile, { wBok = false } = {}) {
+  const k = kafel(s, id); if (!k || k.klatkaZ || klatkiZ(s, id).length > 1) return 0; const [w, h] = rozmiar(s, k), wk = wBok ? w / ile : w, hk = wBok ? h : h / ile; if (!(ile > 1) || !Number.isInteger(wk) || !Number.isInteger(hk)) return 0;
+  const kaw = wBok ? (px, i) => Object.fromEntries(Object.entries(px || {}).map(([y, t]) => [y, t.slice(i * wk, (i + 1) * wk)])) : (px, i) => kawalek(px, i * hk, hk);
+  const o = Array.from({ length: ile }, (_, i) => ({ ...(k.warstwy ? { warstwy: k.warstwy.map((l) => ({ ...l, px: kaw(l.px, i) })) } : { px: kaw(k.px, i) }), ...Object.fromEntries(['wys', 'polysk', 'swiatlo'].filter((n) => k[n]).map((n) => [n, kaw(k[n], i)])) }));
+  k.w = wk; k.h = hk; daj(k, o[0]); let po = id; for (let i = 1; i < ile; i++) po = nowaKlatka(s, po, { obraz: o[i] }); return ile;
+}
 export const wierszNa = (s, k, wid, y) => wiersz(s, k, y, warstwa(k, wid));
-// barwy, których nie używa ani ten kafel, ani jego odmiany
-export function zbedneBarwy(s, id) { const k = kafel(s, id), uzyte = new Set(); for (const q of [k, ...(s.kafle || []).filter((q) => q.odmiana === id)]) for (const l of warstwyKafla(q)) for (const t of Object.values(l.px || {})) for (const z of t) uzyte.add(z); return Object.keys(k.barwy || {}).filter((z) => !uzyte.has(z)); }
+// barwy, których nie używa ani ten kafel, ani jego odmiany i klatki
+export function zbedneBarwy(s, id) { const k = kafel(s, id), uzyte = new Set(); for (const q of malujaBarwami(s, id)) for (const l of warstwyKafla(q)) for (const t of Object.values(l.px || {})) for (const z of t) uzyte.add(z); return Object.keys(k.barwy || {}).filter((z) => !uzyte.has(z)); }
 
 /* ---------- mapy: wypukłość, połysk, świecenie ---------- */
 export function wpiszMape(s, id, m, pkt) { // [[x, y, 0–15], …]
@@ -112,7 +145,7 @@ export function rampa(barwa, ile = 6, { chlod = 1, rozpietosc = 1 } = {}) {
 export function przesunBarwe(b, { h = 0, s = 1, l = 0 } = {}) { const [a, c, d] = hsl(b), n = zHsl((a + h + 360) % 360, c * s, d + l), al = rgba(b)[3]; return al < 255 ? n + al.toString(16).padStart(2, '0') : n; }
 // ile barw, tyle barw: najbliższe sobie zlewają się, dopóki nie zostanie `ile`; częstsza wygrywa
 export function uproscBarwy(s, id, ile = 16) {
-  const k = kafel(s, id), rodzina = [k, ...(s.kafle || []).filter((q) => q.odmiana === id)], wszystkie = rodzina.flatMap((q) => warstwyKafla(q).map((x) => x.px || {})), l = Object.entries(k.barwy || {}), n = new Map(); for (const px of wszystkie) for (const t of Object.values(px)) for (const z of t) n.set(z, (n.get(z) || 0) + 1);
+  const k = kafel(s, id), rodzina = malujaBarwami(s, id), wszystkie = rodzina.flatMap((q) => warstwyKafla(q).map((x) => x.px || {})), l = Object.entries(k.barwy || {}), n = new Map(); for (const px of wszystkie) for (const t of Object.values(px)) for (const z of t) n.set(z, (n.get(z) || 0) + 1);
   let g = l.filter(([z]) => n.get(z)).map(([z, b]) => ({ z, c: rgba(b), n: n.get(z), kto: [z] })); if (g.length <= ile) return 0; const przed = g.length;
   const odl = (a, b) => { const r = (a[0] + b[0]) / 2; return (2 + r / 256) * (a[0] - b[0]) ** 2 + 4 * (a[1] - b[1]) ** 2 + (2 + (255 - r) / 256) * (a[2] - b[2]) ** 2; };
   while (g.length > ile) { let naj = null; for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) { const d = odl(g[i].c, g[j].c) * Math.min(g[i].n, g[j].n); if (!naj || d < naj[0]) naj = [d, i, j]; } const [, i, j] = naj, [a, b] = g[i].n >= g[j].n ? [g[i], g[j]] : [g[j], g[i]]; a.n += b.n; a.kto.push(...b.kto); g = g.filter((q) => q !== b); }

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { zPng, doPng, zUrl, naUrl, czytajBb, zapiszBb, klatkiBb, siatkaBb, scianaZ, gdzieModelu } from '../twarz/blockbench.mjs';
-import { piksele, maluj, barwyKafla, znakBarwy } from '../twarz/tekstury.mjs';
+import { piksele, maluj, barwyKafla, znakBarwy, klatkiZ, tempoZ } from '../twarz/tekstury.mjs';
 const Z_PILLOW = {
   "rgba": [
     "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAABE0lEQVR4XgEIAff+AIK3DoB/GlAAvvB+gDR/Bv9u0I8Bx1EkAeNAQwACa24BBNPdkoETQ8SA2hs6ACA/gQE7G3L+5tCdT9XVA7T0+7n/AIMLt4AJ1ruABOcX/1xkPAHssLX+gOw3/ryXEoAuaq7+BDZA980myfQAK4k1AELPBv4sMhoBYYdJgBuz5X/isv0CAEJD0wBW3r4BHteWAehW6ICi9YxN8M5LAMFb/01cLftNAbggtv9ZfAT/flzNAQe21P9vRCVPh/sTsSrF+QH6HycCAOa6q/5IVWVN9JAo/9VX102KDmQB4Vxw/1wV8QFUG0QAAryiTAPKf4kAzpRAAuqp3DMEw9b+3rYqATuYpUzuu43+jaR8F0Kf2W8AAAAASUVORK5CYII=",
@@ -32,7 +32,7 @@ const Z_PILLOW = {
 const bajty = (b) => Uint8Array.from(Buffer.from(b, 'base64')), obraz = (w, h, f) => { const d = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.set(f(x, y), (y * w + x) * 4); return d; }, url = async (d, w, h) => naUrl(await doPng(d, w, h));
 const A = obraz(16, 16, (x, y) => (x === 3 && y === 4 ? [10, 200, 30, 77] : x < 2 ? [0, 0, 0, 0] : [x * 10, y * 10, 50, 255])), B = obraz(16, 64, (x, y) => [y * 3, 20, x * 5, 255]);
 const plik = async (tekstury) => JSON.stringify({ meta: { format_version: '5.0', model_format: 'free', box_uv: false }, name: 'Koło', resolution: { width: 16, height: 16 }, elements: [{ name: 'cube', from: [0, 0, 0], to: [16, 16, 16], uuid: 'e1', origin: [8, 8, 8], faces: { north: { uv: [0, 0, 16, 16], texture: 0 } } }], outliner: ['e1'], textures: tekstury, animations: [{ name: 'obrót', length: 1.25 }] });
-const st0 = (m) => ({ format: 'tekstury/1', bok: 16, kafle: m.tekstury.filter((t) => t.kafel).map((t) => ({ ...structuredClone(t.kafel), id: 't' + t.i })) }), gdzie = (m) => Object.fromEntries(m.tekstury.filter((t) => t.kafel).map((t) => [t.i, 't' + t.i]));
+const st0 = (m) => ({ format: 'tekstury/1', bok: 16, kafle: m.tekstury.filter((t) => t.kafel).flatMap((t) => [{ ...structuredClone(t.kafel), id: 't' + t.i }, ...t.klatki.map((k, n) => ({ ...structuredClone(k), id: `t${t.i}-k${n + 2}`, klatkaZ: 't' + t.i }))]) }), gdzie = (m) => Object.fromEntries(m.tekstury.filter((t) => t.kafel).map((t) => [t.i, 't' + t.i]));
 
 test('PNG1. cudze PNG w każdym rodzaju: paleta, szarości, jeden bit, filtry wierszy, co do piksela', async () => { for (const [n, [png, raw]] of Object.entries(Z_PILLOW)) { const o = await zPng(bajty(png)); assert.deepEqual([o.w, o.h], [8, 8], n); assert.deepEqual([...o.d], [...bajty(raw)], n); } });
 test('PNG2. nasz PNG wraca co do piksela, także półprzezroczysty; to, co nim nie jest, mówi o tym', async () => {
@@ -40,7 +40,7 @@ test('PNG2. nasz PNG wraca co do piksela, także półprzezroczysty; to, co nim 
 });
 
 test('BB1. model wczytany i oddany bez ruszenia czegokolwiek jest tym samym plikiem', async () => {
-  const t = await plik([{ name: 'kolo.png', path: 'C:\\x\\kolo.png', relative_path: '../kolo.png', uuid: 'u1', source: await url(A, 16, 16) }, { name: 'anim.png', uuid: 'u2', uv_width: 16, uv_height: 16, source: await url(B, 16, 64) }]), m = await czytajBb(t); assert.equal(m.nazwa, 'Koło'); assert.deepEqual(m.tekstury.map((x) => [x.nazwa, x.w, x.h, x.klatki]), [['kolo', 16, 16, 1], ['anim', 16, 64, 4]]);
+  const t = await plik([{ name: 'kolo.png', path: 'C:\\x\\kolo.png', relative_path: '../kolo.png', uuid: 'u1', source: await url(A, 16, 16) }, { name: 'anim.png', uuid: 'u2', uv_width: 16, uv_height: 16, source: await url(B, 16, 64) }]), m = await czytajBb(t); assert.equal(m.nazwa, 'Koło'); assert.deepEqual(m.tekstury.map((x) => [x.nazwa, x.w, x.h, x.klatki.length]), [['kolo', 16, 16, 0], ['anim', 16, 16, 3]], 'pasek z animacją to pierwsza klatka i trzy dalsze');
   const st = st0(m); assert.deepEqual([...piksele(st, st.kafle[0])], [...A].map((v, i) => (A[(i >> 2) * 4 + 3] ? v : 0))); const w = await zapiszBb(m.json, st, gdzie(m)); assert.equal(w.zmienione, 0); assert.equal(w.tekst, JSON.stringify(JSON.parse(t)));
 });
 test('BB2. namalowany piksel zmienia tylko swoją teksturę: obraz w środku, ścieżka do starego pliku znika, reszta modelu co do znaku', async () => {
@@ -63,8 +63,13 @@ test('BB5. gdzie na obrazie leżą ściany: kostki prostokątami, siatki wielok�
   const j = { resolution: { width: 16, height: 16 }, textures: [{ uuid: 'a', uv_width: 32, uv_height: 16 }, { uuid: 'b' }], elements: [{ faces: { north: { uv: [0, 0, 8, 4], texture: 0 }, south: { uv: [8, 4, 0, 0], texture: 0 }, up: { uv: [8, 0, 16, 16], texture: 'b' }, down: { uv: [0, 0, 0, 0], texture: 0 }, east: { uv: [0, 0, 4, 4], texture: null } } }, { type: 'mesh', faces: { x: { texture: 0, vertices: ['p', 'q', 'r', 's'], uv: { p: [0, 8], q: [4, 8], r: [0, 12], s: [4, 12] } } } }] };
   assert.deepEqual(siatkaBb(j, 0, 64, 32), [[[0, 0], [16, 0], [16, 8], [0, 8]], [[0, 16], [8, 16], [8, 24], [0, 24]]], 'uv 32×16 na obrazie 64×32, więc razy dwa; odwrócona ściana to to samo miejsce'); assert.deepEqual(siatkaBb(j, 1, 16, 64), [[[8, 0], [16, 0], [16, 16], [8, 16]]], 'cztery klatki: obrys na pierwszej'); assert.deepEqual(siatkaBb(j, 7, 16, 16), []);
 });
-test('BB6. ściana pod ręką: z narożników trójkąta wychodzi jej prostokąt w pikselach, także w dalszej klatce, przy odwróconym obrazie i ułamkach', () => {
-  const uv = (x, y, w, h) => [x / w, 1 - y / h]; assert.deepEqual(scianaZ([uv(4, 0, 16, 16), uv(4, 8, 16, 16), uv(12, 0, 16, 16)], 16, 16), [4, 0, 12, 8]); assert.deepEqual(scianaZ([uv(12, 8, 16, 16), uv(12, 0, 16, 16), uv(4, 8, 16, 16)], 16, 16, 2), [4, 32, 12, 40]);
+test('BB6. ściana pod ręką: z narożników trójkąta wychodzi jej prostokąt w pikselach, także przy odwróconym obrazie i ułamkach', () => {
+  const uv = (x, y, w, h) => [x / w, 1 - y / h]; assert.deepEqual(scianaZ([uv(4, 0, 16, 16), uv(4, 8, 16, 16), uv(12, 0, 16, 16)], 16, 16), [4, 0, 12, 8]); assert.deepEqual(scianaZ([uv(12, 8, 16, 16), uv(12, 0, 16, 16), uv(4, 8, 16, 16)], 16, 16), [4, 0, 12, 8]);
   assert.deepEqual(scianaZ([uv(0.5, 0.25, 16, 16), uv(0.5, 2.5, 16, 16), uv(3.2, 0.25, 16, 16)], 16, 16), [0, 0, 4, 3], 'ściana zaczęta w środku piksela bierze go całego'); assert.deepEqual(scianaZ([uv(16, 16, 16, 16), uv(16, 16, 16, 16), uv(16, 16, 16, 16)], 16, 16), [15, 15, 16, 16], 'ściana bez pola ma jeden piksel, nie zero');
   assert.deepEqual(gdzieModelu({ tekstury: [{ i: 0, kafel: 'a' }, { i: 3, kafel: 'b' }] }), { 0: 'a', 3: 'b' }); assert.deepEqual(gdzieModelu(null), {});
+});
+test('BB7. animacja: każda klatka jest osobnym kaflem, a wraca jeden wysoki obraz; tempo idzie w tikach gry po 50 ms', async () => {
+  const t = await plik([{ name: 'ogien.png', uuid: 'u2', path: '/o.png', uv_width: 16, uv_height: 16, frame_time: 3, source: await url(B, 16, 64) }]), m = await czytajBb(t), st = st0(m); assert.deepEqual(klatkiZ(st, 't0'), ['t0', 't0-k2', 't0-k3', 't0-k4']); assert.equal(tempoZ(st, 't0'), 150); for (const [n, id] of klatkiZ(st, 't0').entries()) assert.deepEqual([...piksele(st, st.kafle.find((k) => k.id === id))], [...B.slice(n * 1024, n * 1024 + 1024)], id);
+  assert.equal((await zapiszBb(m.json, st, gdzie(m))).zmienione, 0); maluj(st, 't0-k3', [[2, 5, znakBarwy(st, 't0-k3', '#00ff00')]]); const j = JSON.parse((await zapiszBb(m.json, st, gdzie(m))).tekst), o = await zPng(zUrl(j.textures[0].source)); assert.deepEqual([o.w, o.h], [16, 64]); const inne = []; for (let i = 0; i < o.d.length; i += 4) if (o.d[i] !== B[i] || o.d[i + 1] !== B[i + 1] || o.d[i + 2] !== B[i + 2]) inne.push(i / 4); assert.deepEqual(inne, [37 * 16 + 2], 'jeden piksel, w trzeciej klatce'); assert.equal(j.textures[0].frame_time, 3);
+  st.kafle.push({ ...structuredClone(st.kafle.find((k) => k.id === 't0-k4')), id: 't0-k5' }); st.kafle[0].tempo = 100; const j2 = JSON.parse((await zapiszBb(m.json, st, gdzie(m))).tekst), o2 = await zPng(zUrl(j2.textures[0].source)); assert.deepEqual([o2.w, o2.h, j2.textures[0].height, j2.textures[0].frame_time], [16, 80, 80, 2]); const m2 = await czytajBb(JSON.stringify(j2)); assert.equal(m2.tekstury[0].klatki.length, 4, 'dołożona klatka wraca z pliku'); assert.deepEqual(gdzieModelu({ tekstury: [{ i: 0, kafel: 't0' }] }, st, 250), { 0: 't0-k3' });
 });
