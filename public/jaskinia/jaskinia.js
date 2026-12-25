@@ -6044,7 +6044,7 @@ function ridgeline(W, wys) {
   const overlay = s('g', { class: 'labels', 'pointer-events': 'none' });
   series.forEach((sr, i) => {
     const base = top + i * rowH;
-    const g = s('g', { class: 'ridge' });
+    const g = s('g', { class: 'ridge', 'data-projekt': sr.r.name });
     let d = `M${X(0)} ${base}`;
     sr.sm.forEach((v0, j) => { d += ` L${X(j).toFixed(1)} ${(base - amp * Math.sqrt(v0 / gmax)).toFixed(1)}`; });
     d += ` L${X(nD - 1)} ${base} Z`;
@@ -10432,12 +10432,12 @@ function statFacts(m) {
   const seen = P.filter(p => p.r.api !== false), mostPr = seen.slice().sort((a, b) => b.r.prs.open - a.r.prs.open)[0]; // a repo the API did not see has no count
   const ws = m.ws, activeSince = full.slice(0, ws.start + 1).filter(x => x > 0).length;
   const T = D.estate.totals;
-  const f = (k, v, sub) => h('li', null, h('span', { text: k }), h('b', { text: v }), h('small', { text: sub }));
+  const f = (k, v, sub, repo) => h('li', repo ? { 'data-projekt': repo } : null, h('span', { text: k }), h('b', { text: v }), h('small', { text: sub }));
   return h('ul', { class: 'st-facts' },
     f(t('rekord dnia'), allBest ? tn(allBest, 'commit', 'commity', 'commitów') : '—', allBest ? diText(allBestDi) : ''),
     f(t('najdłuższa seria'), tn(bestRun, 'dzień', 'dni', 'dni') + t(' z rzędu'), bestRun ? t('do {0}', diText(runEnd)) : ''),
-    f(t('najwięcej gałęzi'), mostBr ? mostBr.r.short : '—', mostBr ? tn(mostBr.r.branches.length, 'gałąź', 'gałęzie', 'gałęzi') : ''),
-    f(t('najwięcej otwartych PR'), mostPr && mostPr.r.prs.open ? mostPr.r.short : seen.length ? '—' : '?', mostPr && mostPr.r.prs.open ? tn(mostPr.r.prs.open, 'otwarty', 'otwarte', 'otwartych') : seen.length ? t('brak') : t('nie wiem: brak danych z API')),
+    f(t('najwięcej gałęzi'), mostBr ? mostBr.r.short : '—', mostBr ? tn(mostBr.r.branches.length, 'gałąź', 'gałęzie', 'gałęzi') : '', mostBr && mostBr.r.name),
+    f(t('najwięcej otwartych PR'), mostPr && mostPr.r.prs.open ? mostPr.r.short : seen.length ? '—' : '?', mostPr && mostPr.r.prs.open ? tn(mostPr.r.prs.open, 'otwarty', 'otwarte', 'otwartych') : seen.length ? t('brak') : t('nie wiem: brak danych z API'), mostPr && mostPr.r.prs.open ? mostPr.r.name : null),
     f(t('aktywne dni od początku'), t('{0} z {1}', activeSince, ws.start + 1),
       ws.before ? t('od {0}; pierwszy commit {1}', diText(ws.start), diText(ws.first)) : t('pierwszy commit {0}', diText(ws.first))),
     f(t('całość na GitHubie'), tn(T.commits, 'commit', 'commity', 'commitów'), t('{0} repo · {1} · {2} · {3} PR', T.repos, tn(T.branches, 'gałąź', 'gałęzie', 'gałęzi'), tn(T.ci_runs, 'przebieg CI', 'przebiegi CI', 'przebiegów CI'), T.prs)));
@@ -14786,7 +14786,7 @@ function projektMenu(name, at) {
 document.addEventListener('contextmenu', e => {
   if (e.defaultPrevented || !e.target.closest || e.target.closest('input, textarea, select')) return;
   const at = { x: e.clientX, y: e.clientY };
-  const el = e.target.closest(NIESIONE), name = el && el.closest('[data-repo]')?.dataset.repo;
+  const el = e.target.closest(NIESIONE + ', a[href^="#repo~"], [data-projekt]'), name = el && (el.closest('[data-repo]')?.dataset.repo || el.dataset.projekt || (el.hash || '').slice(6));
   if (el && name && R[name] && el.closest('section.win')) { e.preventDefault(); projektMenu(name, at); return; }
   // R17 beyond the things (blind hands, 16 Dec: the empty map and the family headers of the Przegląd had no menu): a family
   // on the map, a family header of the Kataster or the Spis, and the empty map. Text in a Kataster row keeps the browser's
@@ -16525,7 +16525,7 @@ function boot() {
   firstHint();
   routeStart();
   handleLegacy(); // what older builds wrote while this one was closed
-  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, pulpityCzytaj, prefs, openSettings, readBackups, persistNow, nowszaPytaj, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
+  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, pulpityCzytaj, prefs, openSettings, readBackups, persistNow, nowszaPytaj, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; }, TYPES, praceLista, get narzedzia() { return arr(guests.list); },
     live: () => [...LIVE.values()].map(e => ({ id: e.id, url: e.url, gosc: e.gosc, hello: e.hello, state: e.state, sigs: [...e.sigs.keys()], n: Object.fromEntries([...e.sigs].map(([k, v]) => [k, v.v.length])), evs: e.evs.map(x => x.text), marks: e.marks.length, last: e.last, vis: e.vis })) };
 }
 
@@ -28910,16 +28910,23 @@ function rekaOpisPod(e) {
   for (const z of REKA_ZRODLA) { const el = cel(z.sel); if (el) { const o = z.opis(el, e); if (o) return o; } }
   return null;
 }
+/* The menu of a thing that has none of its own, the same wherever it lies: it opens, takes a word about it, goes where he wants it. A project keeps its own menu, also by its name on its card
+   (the matrix of 25 Dec: a tool said „Połóż na pulpicie” and had no „Otwórz”, and the names in the findings, the changes, the history and the empty window were dead under the hand) */
+function rzeczMenu(o, at) {
+  if (o.projekt && !o.wpisWazny && R[o.projekt]) { projektMenu(o.projekt, at); return; } // openMenu adds the three lines at its end
+  rekaMenuOpis = null; const w = rekaWpis(o) || {};
+  openMenu(null, [{ head: o.nazwa },
+    w.r && w.r !== 'notatka' ? { label: t('Otwórz'), icon: w.r === 'gra' ? 'play' : 'float', act: () => startOtworz(w) } : null,
+    ...rzeczMenuPozycje(o),
+    w.r === 'rzecz' && w.k !== 'slowo' && miejsceJa ? { label: t('Powiedz agentom o tym'), icon: 'flag', act: () => uwagaPop(null, null, { dotyczy: [w.id], nazwy: [o.nazwa], przy: o.nazwa, at }) } : null,
+  ].filter(Boolean), at);
+}
 addEventListener('contextmenu', e => {
   if (reka58?.zywy) return;
   let o = null; try { o = rekaOpisPod(e); } catch (err) { console.error(err); }
   if (!o) return;
   rekaMenuOpis = o; const at = { x: e.clientX, y: e.clientY };
-  setTimeout(() => { // nobody else opened a menu for this thing (openMenu takes the description when it does)
-    if (rekaMenuOpis !== o) return;
-    rekaMenuOpis = null;
-    openMenu(null, [{ head: o.nazwa }, ...rzeczMenuPozycje(o)], at);
-  }, 0);
+  setTimeout(() => { if (rekaMenuOpis === o) rzeczMenu(o, at); }, 0); // nobody else opened a menu for this thing (openMenu takes the description when it does)
   if (!e.target.closest('section.win') || e.target.closest('.rz-av, .rz-kto, .rz-cz-t, a.jk-a, .pk-r, .mt-tile, [data-dom-plik], [data-reka-repo], .cn-kb, .cn-w, .vr-a')) e.preventDefault(); // the browser's own menu would lie over ours
 }, true);
 
@@ -29060,6 +29067,10 @@ REKA_ZRODLA.push(
     const d = el.dataset, n = el.querySelector('b')?.textContent || el.title, obraz = el.querySelector('img')?.src;
     return rekaOpisWpisu(d.praca ? { r: 'rzecz', id: d.praca, k: 'siedlisko', n } : d.gosc ? { r: 'rzecz', id: d.gosc, k: 'gosc', n } : { r: 'okno', okno: d.okno }, n, { obraz });
   } },
+  // the tiles of an empty window: a kind of window or a tool
+  { sel: '.ch-tile[data-type], .ch-tile[data-gosc]', opis: el => { const d = el.dataset, n = el.querySelector('b')?.textContent || ''; return rekaOpisWpisu(d.gosc ? { r: 'rzecz', id: d.gosc, k: 'gosc', n } : { r: 'okno', okno: d.type }, n); } },
+  // the name of a project anywhere else: a link to it (the findings, the changes), a row that is about it (the facts of the year, the ridges of the history). One mark for whatever window comes next: data-projekt
+  { sel: 'a[href^="#repo~"], [data-projekt]', opis: el => { const n = el.dataset.projekt || decodeURIComponent(el.getAttribute('href').slice(6)); return R[n] ? rekaOpisProjektu(n, el.closest('section.win')?.dataset.id) : null; } },
   // „Co nowego”: the new thing itself
   { sel: '.cn-kb[data-nowe], .cn-w[data-nowe]', opis: el => {
     const { rzeczy, wersje } = coNowego(), k = el.dataset.nowe, n = rzeczy.find(x => x.k === k) || wersje.find(x => x.k === k);

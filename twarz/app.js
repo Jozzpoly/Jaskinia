@@ -1907,7 +1907,7 @@ function ridgeline(W, wys) {
   const overlay = s('g', { class: 'labels', 'pointer-events': 'none' });
   series.forEach((sr, i) => {
     const base = top + i * rowH;
-    const g = s('g', { class: 'ridge' });
+    const g = s('g', { class: 'ridge', 'data-projekt': sr.r.name });
     let d = `M${X(0)} ${base}`;
     sr.sm.forEach((v0, j) => { d += ` L${X(j).toFixed(1)} ${(base - amp * Math.sqrt(v0 / gmax)).toFixed(1)}`; });
     d += ` L${X(nD - 1)} ${base} Z`;
