@@ -684,6 +684,7 @@ export function umowaOkna() {
     '  hello    {name (do 60 znaków), version (do 40), wants: ["rzeczy"]}   przedstaw się; wants: ["rzeczy"] znaczy, że chcesz czytać rzeczy i dostawać "changed"',
     '                                                    umie: ["play", "record"] mówi, co zrobisz na prośbę gospodarza (PROGRAM WEJŚCIA niżej); bez tego pola gospodarz o nic nie prosi',
     '                                                    programy: ["wejscie/1"] mówi, jakie schematy programu grasz; gospodarz wysyła play tylko z takim',
+    '                                                    umie: ["klawisze"] mówi, że w grę gra się klawiaturą, a "dotyk", że także palcem: gra, która mówi tylko "klawisze", ma to na kaflu w telefonie. Kto używa jaskinia/sterowanie, nie musi mówić nic',
     '  read     {id, what: "spis", rodzaj?, obszar?, pomin?, po?, odlozone?}   lista rzeczy; rodzaj np. "projekt/1" (z pokoleniem) albo samo "projekt" (wszystkie pokolenia);',
     '                                                    po: numer aktu, wraca tylko to, co zmieniło się po nim (z odlozone: "razem" także rzeczy odłożone po nim);',
     '                                                    wynik niesie akt, do którego doczytano; po "changed" wystarczy zapytać o zmiany po swoim akcie',

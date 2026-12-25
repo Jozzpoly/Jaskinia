@@ -173,7 +173,7 @@ addEventListener('message', ev => {
     e.helloT = now;
     e.hello = liveHello(d);
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
-    updateHead(e.id); postojNowa(e);
+    updateHead(e.id); postojNowa(e); graUczy(e);
   } else if (d.type === 'state') {
     e.state = { t: now, text: lstr(d.text, 240), data: smallData(d.data) };
     for (const f of e.waiting.splice(0)) f(e.state);
@@ -615,6 +615,7 @@ function klawiszeCzyste(m) {
 }
 function klawiszeWszystkie() { try { const l = JSON.parse(lsGet(KEY_KLAWISZE) || '[]'); return arr(l).filter(x => Array.isArray(x) && typeof x[0] === 'string' && klawiszeCzyste(x[1])); } catch { return []; } }
 function klawiszeCzlowieka(e, d) {
+  if (!e.sterowanie) { e.sterowanie = true; graUczy(e); } // only that module asks: the game has a stick and buttons for a finger (40-types.js)
   const n = klawiszeNarz(e), odp = (ok, x) => { if (d.id !== undefined) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x } : { type: 'result', id: d.id, ok: false, error: x }); };
   if (d.moje !== undefined) {
     if (!rekaTu(e)) { odp(false, t('klawisze zmienia tylko ręka w tym oknie')); return; } const m = klawiszeCzyste(d.moje);

@@ -145,6 +145,7 @@ function renderGame(box, c) {
     if (!x) {
       const frame = liveFrame(url, `${title}: gra`, gosc), e = attachLive(c, frame, url, title, gosc);
       if (ver) frame.dataset.wersja = ver.commit;
+      e.graRepo = (ver || null) === (B.verDomyslna(r) || null) ? r.name : null; // what it says of itself goes on its tile (graUczy)
       // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
       x = { e, el: h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame, r) : frame, liveBar(c, e)) };
       box.append(x.el);
@@ -386,8 +387,18 @@ function renderMap(box, c) {
   };
 }
 
-/* games no finger can play: opened one by one on a phone's screen, 25 Dec. Voxel says it itself, Combat Lab only listens to W A S D */
+/* games no finger can play: opened one by one on a phone's screen, 25 Dec. Voxel says it itself, Combat Lab only listens to W A S D. The list is for games that say nothing to Jaskinia */
 const CHCE_KLAWIATURY = new Set(['voxel-aeronautics-workshop', 'Combat-Lab']);
+/* <czym-sie-gra> (worker/sterowanie.test.mjs runs this part) */
+/* What it is played with, a game says itself when it greets: umie: ['klawisze'] without 'dotyk' wants a keyboard. One built on 'jaskinia/sterowanie' asks for his keys, and that module draws a stick and
+   buttons under his thumbs. „wejscie” tells nothing here: JV takes keys from the window beside it and is driven with a thumb. The tile stands on the shelf before the game is opened, so the answer lies
+   with his settings (store.ust, ustWpisz): one short entry a game, written only when it changes; learned on the computer, it is there on the phone. Only the version the tile opens speaks for it (graRepo) */
+const czymGra = e => { const u = arr(e.hello && e.hello.umie); return e.sterowanie || u.includes('dotyk') ? 'dotyk' : u.includes('klawisze') ? 'klawiatura' : null; };
+function graUczy(e) { clearTimeout(e.czymT); if (e.graRepo) e.czymT = setTimeout(() => { if (LIVE.get(e.id) === e && ustWpisz({ ['czymGra.' + e.graRepo]: czymGra(e) })) czymGraRysuj(); }, 3000); } // the greeting and the question about the keys come in any order
+const graChceKlaw = n => { const w = obj(obj(store && store.ust)['czymGra.' + n]).w; return w ? w === 'klawiatura' : CHCE_KLAWIATURY.has(n); };
+let czymGraStoi = '[]';
+function czymGraRysuj() { const j = JSON.stringify(Object.entries(obj(store && store.ust)).filter(([k]) => k.startsWith('czymGra.')).map(([k, x]) => [k, x.w])); if (j === czymGraStoi) return; czymGraStoi = j; for (const id of allIds()) if (L.wins[id].type === 'zagraj') przerysujOkno(id); }
+/* </czym-sie-gra> */
 ICONS.klawiatura = 'M1.5 4.5h13v7h-13z M4 7h.01 M6.5 7h.01 M9 7h.01 M11.5 7h.01 M5 9.3h6';
 const TYPES = {
   wybor: { name: 'Pusty', glyph: 't_wybor', desc: 'Wybierz, co ma tu być.', sized: true, render: (box, c) => box.append(...[lostNote(c), chooser(c)].filter(Boolean)) }, // append(null) wrote „null” under the bar (old v6.4.1 too; blind hand 8 Dec)
@@ -444,7 +455,7 @@ const TYPES = {
     } },
   spis: { group: 'all', name: 'Spis projektów', glyph: 't_spis', desc: 'Krótka lista według rodzin, z wyszukiwarką. Klik zaznacza projekt.', render: renderSpis },
   zagraj: { group: 'all', name: 'Do zagrania', glyph: 't_zagraj', desc: 'Projekty ze stroną do grania, najświeższe pierwsze.',
-    render(box, c) { const sec = B.playStrip(); if (sec && UST_TEL) for (const k of sec.querySelectorAll('.play-tile')) if (CHCE_KLAWIATURY.has(k.dataset.repo)) { k.classList.add('chce-klaw'); k.querySelector('.pt-name').after(h('span', { class: 'pt-klaw' }, icon('klawiatura', 14), t('na komputer: chce klawiatury'))); } box.append(sec || pad(h('p', { class: 'jk-empty', text: t('Żaden projekt nie ma strony do grania.') }))); if (sec && !c.phone) naKsztalt(box, c, (W, Hh) => ulozKafle(sec.querySelector('.plays'), W - 16, Hh - 16)); } },
+    render(box, c) { const sec = B.playStrip(); if (sec && UST_TEL) for (const k of sec.querySelectorAll('.play-tile')) if (graChceKlaw(k.dataset.repo)) { k.classList.add('chce-klaw'); k.querySelector('.pt-name').after(h('span', { class: 'pt-klaw' }, icon('klawiatura', 14), t('na komputer: chce klawiatury'))); } box.append(sec || pad(h('p', { class: 'jk-empty', text: t('Żaden projekt nie ma strony do grania.') }))); if (sec && !c.phone) naKsztalt(box, c, (W, Hh) => ulozKafle(sec.querySelector('.plays'), W - 16, Hh - 16)); } },
   ustalenia: { group: 'all', name: 'Ustalenia', glyph: 't_ustalenia', desc: 'Co reguły znalazły w repo, od poważnych do drobnych.',
     render(box, c) { const st = c.win.st; st.feed = Object.assign({ feedOpen: false, feedAll: false }, st.feed || {}); box.append(B.findingsFeed({ st: st.feed, save: () => c.save() })); } },
   zmiany: { group: 'all', name: 'Od poprzedniego zrzutu', glyph: 't_zmiany', desc: 'Co się ruszyło między dwoma ostatnimi zrzutami.',
