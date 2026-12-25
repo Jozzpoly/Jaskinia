@@ -497,7 +497,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   // Od 26 XII najmniejsze pole liczy się z tego, co po danej stronie stoi: tyle, żeby każde imię leżało w poziomie (kafelMinSzer × kafelMinWys na kafel, plus nazwa rodziny).
   // Na jego Starcie FrameMatter i Splat Game Lab miały po 24 px, a jeden kafel 14 px wysokości i żadnego imienia. Gdy na wszystkich nie starcza (potrzeby od 0,75 do 1,25
   // długości), reguła gaśnie płynnie i wracają same wagi. Linia pociągnięta ręką (`reka`) tego nie słucha: wąski z jego ręki zostaje wąski.
-  function ukladCiekly({ drzewo = null, regula = null, rzeczy = [], okno, miara = null, wagi = null, odstep: odstepJawny = null, naglowek = null, minPas: minPasJawny = null, postura: jawna = null, poprzedniaPostura = null, liczby = null, nazwyRodzin = null } = {}) {
+  function ukladCiekly({ drzewo = null, regula = null, rzeczy = [], okno, miara = null, wagi = null, odstep: odstepJawny = null, naglowek = null, minPas: minPasJawny = null, postura: jawna = null, poprzedniaPostura = null, liczby = null, nazwyRodzin = null, bezPotrzeb = false } = {}) {
     const W = okno && ok(okno.w) ? okno.w : 0, H = okno && ok(okno.h) ? okno.h : 0;
     const R = regula || {};
     // nazwa rodziny idzie z danych (albo z jego ręki), nie z drzewa: drzewo pamięta tę, z którą powstało, więc zmieniona nazwa stała tu po staremu (24 XII)
@@ -511,7 +511,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     if (!korzen || W <= 0 || H <= 0) return wynik;
     const poId = new Map(rzeczy.map((r) => [r.id, r]));
     const wg = wagiWezlow(poId, miara || R.miara || 'a28', wagi || R.wagi, L);
-    const NG = NAGLOWEK(naglowek, L), pamPotrzeb = new Map(), starcza = tnij((W * H - 300e3) / 150e3, 0, 1); // na telefonie nie ma z czego dawać: tam rządzą same wagi (te same progi co STALA_MALEGO_OKNA)
+    const NG = NAGLOWEK(naglowek, L), pamPotrzeb = new Map(), starcza = bezPotrzeb || !(L.kafelMinSzer + L.kafelMinWys > 0) ? 0 : tnij((W * H - 300e3) / 150e3, 0, 1); // na telefonie nie ma z czego dawać: tam rządzą same wagi (te same progi co STALA_MALEGO_OKNA)
     const potrzeba = (n) => { // [szer, wys] najmniejszego pola, w którym każdy po tej stronie ma swoje imię
       if (pamPotrzeb.has(n)) return pamPotrzeb.get(n);
       let v; if (!(wg(n) > 0)) v = [0, 0]; else if ('r' in n) v = [L.kafelMinSzer, L.kafelMinWys]; else if ('g' in n) { const q = potrzeba(n.w); v = [q[0], q[1] + (n.nag === false ? 0 : NG.wys)]; }
@@ -691,7 +691,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   }
   const zUdzialami = (n, W, wg) => { if ('r' in n || 'g' in n) return oWadze(n, W, wg); const { f, ...k } = n; return { ...k, a: zUdzialami(n.a, W * f, wg), b: zUdzialami(n.b, W * (1 - f), wg) }; };
   function bezPaskow(korzen, kontekst, wg) {
-    const u = ukladCiekly({ ...kontekst, drzewo: { korzen } }), luzny = (n) => ('r' in n ? false : 'g' in n ? /^luzem:/.test(n.g) : luzny(n.a) && luzny(n.b)), zbierz = (n, out = []) => { if ('g' in n) out.push(n); else { zbierz(n.a, out); zbierz(n.b, out); } return out; };
+    const u = ukladCiekly({ ...kontekst, drzewo: { korzen }, bezPotrzeb: true }), luzny = (n) => ('r' in n ? false : 'g' in n ? /^luzem:/.test(n.g) : luzny(n.a) && luzny(n.b)), zbierz = (n, out = []) => { if ('g' in n) out.push(n); else { zbierz(n.a, out); zbierz(n.b, out); } return out; };
     const zReki = (n) => !('g' in n) && !('r' in n) && (!!n.reka || zReki(n.a) || zReki(n.b)), pole = (n) => { const R = liscie(n).map((id) => u.komorki.get(id)).filter(Boolean); return R.length ? obrys(R) : null; };
     const idz = (n) => {
       if (!n || 'r' in n || 'g' in n) return n;

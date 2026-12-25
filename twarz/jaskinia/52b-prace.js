@@ -190,7 +190,7 @@ function pracaObraz(p, cls) {
 }
 /* An agent rarely brings a picture, and a version without one is a pig in a poke. So the tool draws it here: it runs for two
    seconds out of sight, gets the work, gives its picture and goes. Three at a time, once per version, kept in this browser. */
-const KEY_PRACE_OBRAZY = 'jaskinia:prace:obrazy';
+const KEY_PRACE_OBRAZY = 'jaskinia:prace:obrazy'; // „2:” in a key below: drawn since 26 Dec 2026, when a 3D scene stopped answering with a black rectangle; the older ones are drawn once more
 const MALARZY = 3, malarzeCzeka = [];
 let malarzeMaluja = 0;
 function doMalarza(f) {
@@ -202,7 +202,7 @@ function doMalarza(f) {
 }
 const maluje = new Map(); // what is being drawn now, or could not be drawn in this page: never asked twice
 function pracaNarysuj(p, stan) {
-  const k = p.id + '/' + p.wersja, zapas = () => { try { return arr(JSON.parse(lsGet(KEY_PRACE_OBRAZY) || '[]')).filter(x => x && typeof x.k === 'string' && pracaObrazOk(x.o)); } catch { return []; } };
+  const k = '2:' + p.id + '/' + p.wersja, zapas = () => { try { return arr(JSON.parse(lsGet(KEY_PRACE_OBRAZY) || '[]')).filter(x => x && typeof x.k === 'string' && pracaObrazOk(x.o)); } catch { return []; } };
   const mam = zapas().find(x => x.k === k);
   if (mam) return Promise.resolve(mam.o);
   if (maluje.has(k)) return maluje.get(k);

@@ -90,11 +90,12 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   // (window.jkPortret: funkcja, która oddaje Blob), a za resztę narzędzi odpowiada ten skrypt największym płótnem, jakie stoi.
   + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1||d.type!=="portret?")return;'
   + 'function daj(b){parent.postMessage({jaskinia:1,type:"portret",blob:b||null},"*");}'
-  + 'if(typeof window.jkPortret==="function"){Promise.resolve().then(window.jkPortret).then(daj,function(){daj(null);});return;}'
-  + 'requestAnimationFrame(function(){var c=[].slice.call(document.querySelectorAll("canvas")).sort(function(a,b){return b.width*b.height-a.width*a.height;})[0];'
-  + 'if(!c||c.width<32||c.height<32)return daj(null);try{var k=Math.min(1,960/c.width),m=document.createElement("canvas");m.width=Math.round(c.width*k);m.height=Math.round(c.height*k);'
-  + 'var g=m.getContext("2d");g.drawImage(c,0,0,m.width,m.height);var p=g.getImageData(0,0,m.width,m.height).data,z=0;for(var i=3;i<p.length;i+=404)if(p[i])z++;'
-  + 'if(!z)return daj(null);m.toBlob(daj,"image/webp",.85);}catch(x){daj(null);}});});'
+  + 'if(typeof window.jkPortret==="function"){Promise.resolve().then(window.jkPortret).then(daj,()=>daj());return;}'
+  // Płótno jednej barwy to jeszcze nie obraz (26 XII 2026): scena 3D po 1,3 s od wczytania dopiero powstaje, a kto rysuje rzadziej niż co klatkę, ma między rysunkami puste płótno.
+  // Jej karta w „Co nowego” dostawała czarny prostokąt. Mała próbka patrzy co klatkę, aż coś na niej będzie; po 3,5 s „nie ma” i karta zostaje przy znaku.
+  + '(function patrz(t){requestAnimationFrame(function(){var c=[].slice.call(document.querySelectorAll("canvas")).sort((a,b)=>b.width*b.height-a.width*a.height)[0];'
+  + 'function m(w){var k=Math.min(1,w/c.width),q=document.createElement("canvas");q.width=Math.ceil(c.width*k);q.height=Math.ceil(c.height*k);q.g=q.getContext("2d");q.g.drawImage(c,0,0,q.width,q.height);return q;}'
+  + 'if(!c||c.width<32||c.height<32)return daj();try{var q=m(64);if(!q.g.getImageData(0,0,q.width,q.height).data.some((v,i,p)=>Math.abs(v-p[i%4])>8))return Date.now()<t?patrz(t):daj();m(960).toBlob(daj,"image/webp",.85);}catch(x){daj();}});})(Date.now()+3500);});'
   + '})();';
 
 export const WSTAWKA_KLOCKOW = `<style id="jaskinia-klocki" data-wersja="${WERSJA_KLOCKOW}">${ZMIENNE}${KLOCKI}</style><script id="jaskinia-wyglad">${SKRYPT}</script>`;
