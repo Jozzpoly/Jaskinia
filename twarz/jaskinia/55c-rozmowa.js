@@ -147,6 +147,7 @@ function rzNazwa(id) {
   if (repo && R[repo]) return { co: 'projekt', nazwa: R[repo].short || R[repo].name, repo };
   const g = guests.list && guests.list.find(x => x.id === id);
   if (g) return { co: 'narzędzie', nazwa: g.tytul, gosc: g };
+  const pr = arr(PRACE.lista).find(x => x.id === id); if (pr && pr.cechy && pr.cechy.nazwa) return { co: 'rzecz', nazwa: lstr(pr.cechy.nazwa, 60), rodzaj: 'siedlisko/1' }; // a work the house has already told about is not asked for by its number
   RZ.nazwy ??= rzJson(KEY_RZ_NAZWY, {});
   const z = RZ.nazwy[id];
   if (z && z.rodzaj === 'brak') return { co: 'rzecz', nazwa: t('rzecz, której tu nie ma'), rodzaj: 'brak' };
@@ -395,6 +396,7 @@ function rzStyl() {
 .rz.waski{grid-template-columns:minmax(0,1fr)}.rz.waski .pn-u{display:none}.rz.waski .pn.zw>:not(.pn-u){display:revert!important}.rz.waski.otwarty .rz-l{display:none}.rz.waski:not(.otwarty) .rz-w{display:none}
 .rz-l{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule);background:var(--ground-2)}.rz.waski .rz-l{border-right:0}
 .rz-l-gor{display:flex;gap:6px;align-items:center;padding:10px 10px 6px}
+.rz-napisz{display:none;align-items:center;gap:8px;margin:8px 12px 10px;padding:0 12px;height:38px;flex:none;border:1px solid var(--rule-2);border-radius:10px;background:var(--plate);color:var(--ink-3);font:inherit;text-align:left;cursor:text}.rz-napisz span{flex:1}.rz-napisz:hover{border-color:var(--hand)}.rz.waski:not(.jeden) .rz-napisz:not([hidden]){display:flex}
 .rz-sz{flex:1;min-width:0;margin:0;padding:7px 12px;border-radius:999px;border:1px solid var(--rule-2);background:var(--plate);color:var(--ink);font:inherit;font-size:13px}
 .rz-nowy-k{all:unset;flex:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:999px;border:1px solid var(--rule-2);background:var(--plate);color:var(--ink-2);font:700 12px var(--font-display);white-space:nowrap}
 .rz-nowy-k:hover,.rz-nowy-k:focus-visible{color:var(--ink);border-color:var(--hand);outline:none}
@@ -563,7 +565,9 @@ function renderRozmowa(box, c) {
   // `stol` holds what he reads and the field under it in both, so a place in the words is kept by the same means
   const stol = h('div', { class: 'rz-stol' }), tem = h('div', { class: 'rz-tm' }), ot = h('aside', { class: 'rz-ot', 'aria-label': t('Otwarty temat') });
   const watek = h('section', { class: 'rz-w', 'aria-label': t('Wątek') }, stol), dwa = () => watek.classList.contains('dwa');
-  root.append(h('div', { class: 'rz-l' }, h('div', { class: 'rz-l-gor' }, szukaj, nowyKanalBtn), lista), watek);
+  // a narrow window shows the list first: the way to the field stands under it, where the field stands in a talk (25 Dec, somebody else's hand: „do pola jest jeszcze klik”, and which one it did not know)
+  const napisz = h('button', { class: 'rz-napisz', type: 'button', hidden: !!st.watek, onclick: () => { ustaw({ watek: rzWszyscyId() }); stan.wymus = true; rysuj(); requestAnimationFrame(() => stol.querySelector('.rz-in')?.focus()); } }, h('span', { text: t('Napisz do nas wszystkich…') }), icon('t_wyslij', 16));
+  root.append(h('div', { class: 'rz-l' }, h('div', { class: 'rz-l-gor' }, szukaj, nowyKanalBtn), lista, napisz), watek);
   box.append(root);
   if (!c.przy) panelOkna(c, { root, panel: root.firstChild, strona: 'l', min: 200, max: 560, dom: 300, aktywny: () => !root.classList.contains('waski') }); // lista rozmów: szerokość ręką, T zwija (48-panele.js)
   const panelN = c.przy ? null : panelOkna(c, { root: watek, panel: ot, strona: 'r', klucz: 'temat', nazwa: t('Temat'), min: 420, max: 1100, dom: 740, aktywny: dwa }); // N zwija; no wider than the text needs, for a line stays under about 85 signs
@@ -876,6 +880,7 @@ function renderRozmowa(box, c) {
     return r;
   }
   function rysujListe(watki, k) {
+    napisz.hidden = !rzWszyscyId() || miejsceJa !== true;
     const q = String(c.win.st.szukaj || '').trim().toLowerCase();
     const pasuje = (w) => !q || nazwaW(w).toLowerCase().includes(q)
       || (w.kanal && (String(w.kanal.kategoria || '').toLowerCase().includes(q) || String(w.kanal.opis || '').toLowerCase().includes(q) || (Array.isArray(w.kanal.stare_nazwy) && w.kanal.stare_nazwy.some(n => String(n).toLowerCase().includes(q)))))
@@ -1325,6 +1330,6 @@ function renderRozmowa(box, c) {
 Object.assign(TYPES, {
   // key: the window menu (typeItems in 50-shell.js) chooses a kind by its key. live: the window keeps its own state (the
   // open thread, a draft, the scroll) and is not rebuilt when the library's data change; it reads the house itself
-  rozmowa: { group: 'all', key: 'rozmowa', live: true, liveKey: () => ['rozmowa'], fill: true, noZoom: true, name: 'Rozmowa', glyph: 't_rozmowa',
+  rozmowa: { group: 'all', key: 'rozmowa', live: true, liveKey: () => ['rozmowa'], fill: true, noZoom: true, name: 'Rozmowa', glyph: 't_rozmowa', szukaj: 'agent agenci agentów napisz napisać wiadomość słowo czat chat pisz do nas',
     desc: 'Wszystkie rozmowy o Twoich rzeczach w jednym oknie: kto napisał, przy czym i co czeka na Ciebie. Odpisujesz na dole, Enter wysyła.', render: renderRozmowa },
 });

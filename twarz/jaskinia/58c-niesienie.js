@@ -127,7 +127,7 @@ function rekaNadPulpitem(x, y, o, S) {
   if (T) return { mowi: T.pulpit ? t('puść: na pulpit „{0}”', T.nazwa) : t('puść: do teczki „{0}”', T.nazwa), zaznacz: () => { api.nadTeczka(T.id); return () => api.nadTeczka(null); }, poloz: () => rekaNaPulpit(api, o, { x, y }, T) };
   if (!wpis) return null;
   const at = { x, y }, pr = o.projekt && !o.wpisWazny && api.projektNaPulpicie ? api.projektNaPulpicie(o.projekt) : null;
-  if (o.okno && !phone && !p.teczka) {
+  if (o.okno && !phone && !p.teczka && !(o.projekt && o.typ === 'karta' && p.id)) { // on Start a project is a tile of its own, not a window over it
     const m = rekaMiejsce(x, y);
     if (!S.alt) return rekaJakoOkno(o, x, y, m, m ? null : t('puść: okno tutaj · z Altem ikona'));
     return { mowi: t('puść: ikona na pulpicie'), zaznacz: rekaKlasa(p.scena, 'reka-cel'), poloz: () => rekaNaPulpit(api, o, at) };
@@ -151,7 +151,7 @@ function rekaNadPustym(x, y, o) {
 function rekaNadOknem(x, y, o) {
   const id = o.projekt ? topWinAt(x, y) : null, w = id && L.wins[id];
   if (!w || id === o.zOkna) return null;
-  if (o.okno && !(w.type === 'gra' || w.type === 'wybor' || (typeOf(w).follows && w.pin))) return null; // a game over any other window opens as a window there
+  if (o.okno && o.typ !== 'karta' && !(w.type === 'gra' || w.type === 'wybor' || (typeOf(w).follows && w.pin))) return null; // a game over any other window opens as a window there
   const co = dropWhat(id, o.projekt); if (!co) return null;
   if (!co.kind) return { mowi: co.label, nie: true };
   return { mowi: co.label, zaznacz: rekaKlasa(RT.get(id).el, 'cel'), poloz: () => dropThing(o.projekt, x, y, o.zOkna) };
@@ -350,7 +350,7 @@ function rekaPuscObcy(name, x, y, from) {
 
 /* ---------- the sources ---------- */
 function rekaOpisProjektu(name, zOkna = null) {
-  const r = R[name]; return { projekt: name, nazwa: r.short || r.name, glif: 't_karta', zOkna };
+  const r = R[name]; return { projekt: name, nazwa: r.short || r.name, glif: 't_karta', zOkna, typ: 'karta', okno: () => ({ typ: 'karta', st: {}, pin: name }) }; // its card stands where he lets go (25 Dec, somebody else's hand: only an icon came, though a window was promised)
 }
 const rekaOpisGry = (name, zOkna = null) => {
   const o = rekaOpisProjektu(name, zOkna), wpis = { r: 'gra', repo: name }, okno = rekaOknoWpisu(wpis);
@@ -377,6 +377,11 @@ REKA_ZRODLA.push(
     const win = el.closest('section.win')?.dataset.id;
     if (win && el.matches('.parcel') && topWinAt(q.clientX, q.clientY) === win && Math.hypot(q.clientX - x0, q.clientY - y0) > 40 && TYPES.przestrzen)
       jtoast(t('Mapa działek układa się sama, według wielkości projektów. Na Starcie każdy kafel kładziesz, gdzie chcesz.'), { label: t('Pokaż Start w tym oknie'), act: () => setType(win, 'przestrzen') }, 9000);
+  } },
+  // a work, a tool and a kind of window in „Warsztat” (25 Dec: pulled by its picture a work came out as a note full of „data:image/webp;base64…”)
+  { sel: '.wr-k[data-praca], .wr-k[data-gosc], .wr-k[data-okno]', opis: el => {
+    const d = el.dataset, n = el.querySelector('b')?.textContent || el.title, obraz = el.querySelector('img')?.src;
+    return rekaOpisWpisu(d.praca ? { r: 'rzecz', id: d.praca, k: 'siedlisko', n } : d.gosc ? { r: 'rzecz', id: d.gosc, k: 'gosc', n } : { r: 'okno', okno: d.okno }, n, { obraz });
   } },
   // „Co nowego”: the new thing itself
   { sel: '.cn-kb[data-nowe], .cn-w[data-nowe]', opis: el => {
@@ -405,9 +410,12 @@ REKA_ZRODLA.push(
     const s = el.matches('.rz-cz-t') ? el.nextElementSibling : el.closest('.rz-gr')?.querySelector('.rz-s'), x = s && RZ.slowa.get(s.dataset.id);
     if (!x) return null;
     const n = rzAutor(x).imie + ': ' + rzCzyste(x.cechy.tresc || '').replace(/\s+/g, ' ').slice(0, 48);
-    return { wpis: { r: 'rzecz', id: x.id, k: 'slowo', n }, wpisWazny: true, nazwa: n, glif: 't_rozmowa' };
+    const wt = rzWatki().find(w => w.slowa.some(q => q.id === x.id));
+    return { wpis: { r: 'rzecz', id: x.id, k: 'slowo', n }, wpisWazny: true, nazwa: n, glif: 't_rozmowa', typ: 'rozmowa', okno: wt ? () => { RZ.cel = x.id; return { typ: 'rozmowa', st: { watek: wt.k } }; } : null }; // the conversation opens at this very word
   } },
 );
+/* a picture inside Jaskinia is part of the thing it shows: the browser must not carry it off by itself as an address or a string of its bytes */
+document.addEventListener('dragstart', e => { const el = e.target; if (el instanceof HTMLImageElement && el.closest('.jk, .jk-menu') && !el.closest('[draggable="true"], .rz-s')) e.preventDefault(); });
 /* a mouse carries from any part of a source; a button, a link or a field inside it keeps its own job */
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0 || reka58 || !e.target.closest) return;

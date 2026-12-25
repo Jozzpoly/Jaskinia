@@ -2237,7 +2237,7 @@ function typeItems(cur, act, narz = []) {
   for (const [g, label] of GROUPS) {
     if (g === 'tworz' && !hasMiejsce()) continue; // a copy without the house has no tools and no works
     items.push({ head: t(label) });
-    for (const T of Object.values(TYPES).filter(x => x.group === g)) items.push({ label: t(T.name), desc: t(T.desc), icon: T.glyph, checked: cur === T.key, act: () => act(T.key) });
+    for (const T of Object.values(TYPES).filter(x => x.group === g)) items.push({ label: t(T.name), desc: t(T.desc), szukaj: T.szukaj, icon: T.glyph, checked: cur === T.key, act: () => act(T.key) });
     if (g === 'tworz') items.splice(items.findIndex(x => x.label === t(TYPES.warsztat.name)) + 1, 0, ...narz); // the tools he makes things with stand right after the workshop (52-przyrzady.js)
   }
   return items;

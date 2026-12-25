@@ -8937,6 +8937,12 @@ const EN = {
   'Ta strona jest starsza od domu. Kliknij, a powiem, co się stanie.': 'This page is older than the house. Click, and I will say what happens.', 'Jest nowsza Jaskinia niż ta na ekranie': 'There is a newer Jaskinia than the one on the screen',
   'Układ, karteczki i niewysłany tekst zostają.': 'The layout, notes and unsent text stay.', 'To, co gra w oknie, zacznie się od nowa, a zapisana praca wróci.': 'What plays in a window starts anew, and saved work comes back.', 'Najpierw zobacz, co nowego': 'First see what is new',
   'wersja gry': 'a version of a game',
+  'Napisz do nas wszystkich…': 'Write to all of us…', 'Skocz do: projekt, gra, praca, rozmowa, okno…': 'Jump to: a project, game, work, talk, window…', 'Tej próby już nie ma.': 'This trial is gone.',
+  'puść: na pulpit „{0}”': 'drop: onto the desk “{0}”', 'leży na: {0}': 'lies on: {0}', 'Ten pulpit jest już wyżej na tej drodze.': 'This desk is already higher up on this path.', 'pusty pulpit': 'an empty desk',
+  '„{0}” na pulpit „{1}”': '“{0}” onto the desk “{1}”', '„{0}” leży na pulpicie „{1}”. Ctrl+Z oddaje.': '“{0}” lies on the desk “{1}”. Ctrl+Z gives it back.', 'Wejdź tam': 'Go in', 'Wyjdź na pulpit „{0}”': 'Out to the desk “{0}”',
+  '„{0}” stoi znowu między zakładkami.': '“{0}” stands among the tabs again.', 'na pulpit „{0}”': 'onto the desk “{0}”', '{0} na pulpit „{1}”': '{0} onto the desk “{1}”', 'Na pulpicie „{1}”: +{0}. Ctrl+Z oddaje.': 'On the desk “{1}”: +{0}. Ctrl+Z gives them back.',
+  'pulpit z teczki „{0}”': 'a desk out of the folder “{0}”', '„{0}” to teraz pulpit: dwuklik wchodzi, Esc wychodzi.': '“{0}” is a desk now: a double click goes in, Esc comes out.', 'Nowy pulpit w środku': 'A new desk inside',
+  'dwuklik wchodzi, a tam znów okna, ikony i karteczki; Esc wychodzi': 'a double click goes in, and there are windows, icons and notes again; Esc comes out', 'Zrób z niej pulpit': 'Make it a desk', 'to samo w środku, ale z miejscem na okna': 'the same inside, but with room for windows',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -15399,7 +15405,7 @@ function typeItems(cur, act, narz = []) {
   for (const [g, label] of GROUPS) {
     if (g === 'tworz' && !hasMiejsce()) continue; // a copy without the house has no tools and no works
     items.push({ head: t(label) });
-    for (const T of Object.values(TYPES).filter(x => x.group === g)) items.push({ label: t(T.name), desc: t(T.desc), icon: T.glyph, checked: cur === T.key, act: () => act(T.key) });
+    for (const T of Object.values(TYPES).filter(x => x.group === g)) items.push({ label: t(T.name), desc: t(T.desc), szukaj: T.szukaj, icon: T.glyph, checked: cur === T.key, act: () => act(T.key) });
     if (g === 'tworz') items.splice(items.findIndex(x => x.label === t(TYPES.warsztat.name)) + 1, 0, ...narz); // the tools he makes things with stand right after the workshop (52-przyrzady.js)
   }
   return items;
@@ -16647,7 +16653,7 @@ const polkaNies = (e, x) => niesRzecz(e, polkaOpis(x));
 function polkaRysuj(rt) {
   const bez = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l'), q = bez(rt.ptSzukaj.value.trim()), byly = new Set();
   const wiersz = x => Object.assign(h('button', { class: 'pk-r', type: 'button', title: x.opis || x.nazwa, onclick: () => polkaPoloz(x), onpointerdown: e => polkaNies(e, x) }, icon(x.glif, 16), h('span', null, h('b', { text: x.nazwa }), x.opis ? h('i', { text: x.opis }) : null)), { rekaOpis: polkaOpis(x) });
-  const ile = x => { const n = bez(x.nazwa); return n.startsWith(q) ? 0 : n.split(/[^a-z0-9]+/).some(w => w.startsWith(q)) ? 1 : n.includes(q) ? 2 : bez(x.opis).includes(q) ? 3 : q.split(/\s+/).every(w => (n + ' ' + bez(x.opis)).includes(w)) ? 4 : 9; };
+  const ile = x => { const n = bez(x.nazwa), tez = bez((TYPES[x.typ] || {}).szukaj); return n.startsWith(q) ? 0 : (n + ' ' + tez).split(/[^a-z0-9]+/).some(w => w.startsWith(q)) ? 1 : n.includes(q) ? 2 : bez(x.opis).includes(q) ? 3 : q.split(/\s+/).every(w => (n + ' ' + bez(x.opis)).includes(w)) ? 4 : 9; };
   const l0 = polkaRzeczy(), dzialy = q ? [[t('Pasuje'), l0.flatMap(([, l]) => l).filter(x => { const k = x.typ + x.nazwa; if (byly.has(k)) return false; byly.add(k); return true; }).map((x, i) => [ile(x), i, x]).filter(([n]) => n < 9).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , x]) => x)]].filter(([, l]) => l.length) : l0;
   fill(rt.ptLista, dzialy.length ? dzialy.map(([nazwa, l]) => h('section', null, h('h4', { text: nazwa }), l.map(wiersz))) : h('p', { class: 'jk-empty', text: t('Nic takiego tu nie ma.') }));
 }
@@ -16742,6 +16748,7 @@ const LIVE_SPAN = 10 * 60e3, LIVE_PTS = 6000, LIVE_SIGS = 24, LIVE_EVS = 300, LI
 const KEY_LIVE_RECENT = 'jaskinia:przyrzady';
 let pendingGuestExport = null; // jeden Blob oczekujący na jawny gest pobrania właściciela
 const lstr = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
+const wstr = (v, n) => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, n) : ''; // a few lines stay a few lines
 function smallData(v) {
   if (v === undefined || v === null) return null;
   try { const s = JSON.stringify(v); return s.length <= LIVE_DATA ? JSON.parse(s) : { za_duze: s.length }; } catch { return null; }
@@ -23386,6 +23393,7 @@ function rzNazwa(id) {
   if (repo && R[repo]) return { co: 'projekt', nazwa: R[repo].short || R[repo].name, repo };
   const g = guests.list && guests.list.find(x => x.id === id);
   if (g) return { co: 'narzędzie', nazwa: g.tytul, gosc: g };
+  const pr = arr(PRACE.lista).find(x => x.id === id); if (pr && pr.cechy && pr.cechy.nazwa) return { co: 'rzecz', nazwa: lstr(pr.cechy.nazwa, 60), rodzaj: 'siedlisko/1' }; // a work the house has already told about is not asked for by its number
   RZ.nazwy ??= rzJson(KEY_RZ_NAZWY, {});
   const z = RZ.nazwy[id];
   if (z && z.rodzaj === 'brak') return { co: 'rzecz', nazwa: t('rzecz, której tu nie ma'), rodzaj: 'brak' };
@@ -23634,6 +23642,7 @@ function rzStyl() {
 .rz.waski{grid-template-columns:minmax(0,1fr)}.rz.waski .pn-u{display:none}.rz.waski .pn.zw>:not(.pn-u){display:revert!important}.rz.waski.otwarty .rz-l{display:none}.rz.waski:not(.otwarty) .rz-w{display:none}
 .rz-l{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule);background:var(--ground-2)}.rz.waski .rz-l{border-right:0}
 .rz-l-gor{display:flex;gap:6px;align-items:center;padding:10px 10px 6px}
+.rz-napisz{display:none;align-items:center;gap:8px;margin:8px 12px 10px;padding:0 12px;height:38px;flex:none;border:1px solid var(--rule-2);border-radius:10px;background:var(--plate);color:var(--ink-3);font:inherit;text-align:left;cursor:text}.rz-napisz span{flex:1}.rz-napisz:hover{border-color:var(--hand)}.rz.waski:not(.jeden) .rz-napisz:not([hidden]){display:flex}
 .rz-sz{flex:1;min-width:0;margin:0;padding:7px 12px;border-radius:999px;border:1px solid var(--rule-2);background:var(--plate);color:var(--ink);font:inherit;font-size:13px}
 .rz-nowy-k{all:unset;flex:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:999px;border:1px solid var(--rule-2);background:var(--plate);color:var(--ink-2);font:700 12px var(--font-display);white-space:nowrap}
 .rz-nowy-k:hover,.rz-nowy-k:focus-visible{color:var(--ink);border-color:var(--hand);outline:none}
@@ -23802,7 +23811,9 @@ function renderRozmowa(box, c) {
   // `stol` holds what he reads and the field under it in both, so a place in the words is kept by the same means
   const stol = h('div', { class: 'rz-stol' }), tem = h('div', { class: 'rz-tm' }), ot = h('aside', { class: 'rz-ot', 'aria-label': t('Otwarty temat') });
   const watek = h('section', { class: 'rz-w', 'aria-label': t('Wątek') }, stol), dwa = () => watek.classList.contains('dwa');
-  root.append(h('div', { class: 'rz-l' }, h('div', { class: 'rz-l-gor' }, szukaj, nowyKanalBtn), lista), watek);
+  // a narrow window shows the list first: the way to the field stands under it, where the field stands in a talk (25 Dec, somebody else's hand: „do pola jest jeszcze klik”, and which one it did not know)
+  const napisz = h('button', { class: 'rz-napisz', type: 'button', hidden: !!st.watek, onclick: () => { ustaw({ watek: rzWszyscyId() }); stan.wymus = true; rysuj(); requestAnimationFrame(() => stol.querySelector('.rz-in')?.focus()); } }, h('span', { text: t('Napisz do nas wszystkich…') }), icon('t_wyslij', 16));
+  root.append(h('div', { class: 'rz-l' }, h('div', { class: 'rz-l-gor' }, szukaj, nowyKanalBtn), lista, napisz), watek);
   box.append(root);
   if (!c.przy) panelOkna(c, { root, panel: root.firstChild, strona: 'l', min: 200, max: 560, dom: 300, aktywny: () => !root.classList.contains('waski') }); // lista rozmów: szerokość ręką, T zwija (48-panele.js)
   const panelN = c.przy ? null : panelOkna(c, { root: watek, panel: ot, strona: 'r', klucz: 'temat', nazwa: t('Temat'), min: 420, max: 1100, dom: 740, aktywny: dwa }); // N zwija; no wider than the text needs, for a line stays under about 85 signs
@@ -24115,6 +24126,7 @@ function renderRozmowa(box, c) {
     return r;
   }
   function rysujListe(watki, k) {
+    napisz.hidden = !rzWszyscyId() || miejsceJa !== true;
     const q = String(c.win.st.szukaj || '').trim().toLowerCase();
     const pasuje = (w) => !q || nazwaW(w).toLowerCase().includes(q)
       || (w.kanal && (String(w.kanal.kategoria || '').toLowerCase().includes(q) || String(w.kanal.opis || '').toLowerCase().includes(q) || (Array.isArray(w.kanal.stare_nazwy) && w.kanal.stare_nazwy.some(n => String(n).toLowerCase().includes(q)))))
@@ -24564,7 +24576,7 @@ function renderRozmowa(box, c) {
 Object.assign(TYPES, {
   // key: the window menu (typeItems in 50-shell.js) chooses a kind by its key. live: the window keeps its own state (the
   // open thread, a draft, the scroll) and is not rebuilt when the library's data change; it reads the house itself
-  rozmowa: { group: 'all', key: 'rozmowa', live: true, liveKey: () => ['rozmowa'], fill: true, noZoom: true, name: 'Rozmowa', glyph: 't_rozmowa',
+  rozmowa: { group: 'all', key: 'rozmowa', live: true, liveKey: () => ['rozmowa'], fill: true, noZoom: true, name: 'Rozmowa', glyph: 't_rozmowa', szukaj: 'agent agenci agentów napisz napisać wiadomość słowo czat chat pisz do nas',
     desc: 'Wszystkie rozmowy o Twoich rzeczach w jednym oknie: kto napisał, przy czym i co czeka na Ciebie. Odpisujesz na dole, Enter wysyła.', render: renderRozmowa },
 });
 
@@ -28175,6 +28187,23 @@ function matDomPas(host, sel, say) {
 const CN_K = 'co-nowego', CN_DNI = 14 * 864e5, CN_PIERWSZY = 36 * 36e5; // the very first look: what came since yesterday morning is new
 const CN = { lista: null, stoi: false };
 ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.2 10.6h7.8';
+/* A card of a new gesture used to lead to an empty desk, or, clicked on Start, nowhere (25 Dec, somebody else's hand: „daje pusty pulpit albo nic”). Now it lays the table: a desk with what the
+   gesture needs and a note with two or three moves to make. The same card always leads to the same desk, so they do not pile up. Windows: shares of the desk, as in pulpit/1 */
+const CN_PROBY = {
+  schowek: { okna: [{ typ: 'mapa', x: 0.02, y: 0.03, w: 0.5, h: 0.82 }], x: 0.62, y: 0.12, kartka: 'Weź w rękę:\n1. Najedź na działkę mapy i naciśnij Ctrl+C.\n2. Kursor tutaj, pod karteczkę, i Ctrl+V.\n3. To samo Ctrl+V w Rozmowie wkleja link.' },
+  'jedna-reka': { okna: [{ typ: 'zagraj', x: 0.02, y: 0.03, w: 0.46, h: 0.86 }], x: 0.6, y: 0.1, kartka: 'Weź w rękę:\n1. Złap grę z listy i puść ją tutaj: staje w oknie.\n2. Z klawiszem Alt zostaje sama ikona.\n3. Dociągnięta do krawędzi zajmuje połowę.' },
+  'pulpit-zakladka': { x: 0.36, y: 0.16, kartka: 'Weź w rękę:\n1. Naciśnij T i wybierz okno z listy.\n2. Pociągnij je za pasek do krawędzi: zajmie połowę.\n3. Dwuklik w puste miejsce pisze taką karteczkę.\nPulpit jest Twój: prawy klik w zakładkę i „Zmień nazwę”.' },
+  'okna-cialo': { okna: [{ typ: 'puls', x: 0.34, y: 0.3, w: 0.42, h: 0.5 }], x: 0.04, y: 0.12, kartka: 'Weź w rękę:\n1. Kreska w rogu okna chowa je do guzika na dole.\n2. Klik w guzik oddaje je tak samo.\n3. Wypchnij okno za krawędź: zostaje uchwyt.' },
+  'rodzina-wszedzie': { okna: [{ typ: 'przestrzen', x: 0.01, y: 0.02, w: 0.55, h: 0.68 }, { typ: 'mapa', x: 0.57, y: 0.02, w: 0.42, h: 0.68 }], x: 0.36, y: 0.75, kartka: 'Weź w rękę:\nzłap kafel z lewej i puść go na nazwie innej rodziny. Mapa z prawej ułoży się od nowa. Ctrl+Z oddaje.' },
+  'start-kafle': { okna: [{ typ: 'przestrzen', x: 0.01, y: 0.02, w: 0.72, h: 0.94 }], x: 0.76, y: 0.12, kartka: 'Weź w rękę:\n1. Złap kafel i puść go na nazwie rodziny.\n2. Trzy kropki na pasku i „Co pokazują kafle”: obraz, słoje, wykres.\n3. Prawy klik w kafel, „Rodzina”, „Nowa rodzina…”.' },
+};
+const cnDokad = n => (CN_PROBY[n.id] && !phone ? '#proba~' + n.id : n.link); // on a phone one window stands at a time: there the card leads where it did
+function cnProba(id) {
+  const n = NOWE_TU.find(x => x.id === id), P = CN_PROBY[id]; if (!n || !P) return false;
+  const jest = store.spaces.find(s => s.L.podloga && s.purpose === n.zdanie); if (jest) { setSpace(jest.id); return true; } // what the desk is for is kept with it, so it is known by that
+  nowyPulpit({ nazwa: n.co, okna: P.okna || null, szkic: { wzor: 'pusty', klade: [{ co: { r: 'notatka', tekst: P.kartka }, x: P.x, y: P.y, szer: 300, wys: 190 }] }, poco: n.zdanie });
+  return true;
+}
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
@@ -28184,18 +28213,17 @@ const NOWE_TU = [
   { id: 'pulpit-zakladka', kiedy: '2026-12-25T02:50:00+01:00', kto: 'Opus czatu', co: 'Czysty pulpit na jedną robotę', zdanie: 'Plus obok zakładek daje „Pusty pulpit”. T otwiera okno z listy, okno dociągnięte do krawędzi zajmuje połowę, a dwuklik w puste miejsce pisze karteczkę. Nazwij go i zamknij kartę: po powrocie stoi tak samo.', link: '#pulpit', obraz: 'pulpit-zakladka', film: 1 },
   { id: 'wszystkie-pulpity', kiedy: '2026-12-25T02:48:00+01:00', kto: 'Opus czatu', co: 'Wszystkie pulpity naraz', zdanie: 'Ikona warstw obok zakładek (klawisz W) pokazuje każdy pulpit w małym. Okno przeciągasz z jednego na drugi, a kilka liter znajduje to, w którym jest gra albo rozmowa. Alt+` przełącza okna, jak w systemie.', link: '#wszystkie-pulpity', obraz: 'wszystkie-pulpity', film: 1 },
   { id: 'jedna-reka', kiedy: '2026-12-25T02:46:00+01:00', kto: 'Opus czatu', co: 'Weź rzecz i upuść, gdzie chcesz', zdanie: 'Gra, projekt, praca albo słowo z rozmowy dają się wziąć w rękę. Na pulpicie otwiera się okno, z Altem zostaje ikona, w polu rozmowy wchodzi link, a nad zakładką otwiera się tamten pulpit. Napis mówi to, zanim puścisz.', link: '#pulpit', obraz: 'jedna-reka', film: 1 },
-  { id: 'pulpit-karta', kiedy: '2026-12-25T02:44:00+01:00', kto: 'Opus czatu', co: 'Pulpit od agenta mówi, na czym stoi', zdanie: 'Agent zostawia Ci stanowisko, a na nim kartę: na czym stanął i co dalej. „Weź” rozkłada wszystko naraz, kroki odhaczasz, a jedno Ctrl+Z oddaje całe przejęcie.', link: '#pulpity', obraz: 'pulpit-karta', film: 1 },
+  { id: 'pulpit-karta', kiedy: '2026-12-25T02:44:00+01:00', kto: 'Opus czatu', co: 'Pulpit od agenta mówi, na czym stoi', zdanie: 'Agent zostawia Ci stanowisko, a na nim kartę: na czym stanął i co dalej. „Weź” przy jego słowie albo klik w link rozkłada wszystko naraz, kroki odhaczasz, a „Nie teraz” odkłada całość z powrotem do domu.', link: '#pulpity', obraz: 'pulpit-karta', film: 1 },
   { id: 'okna-cialo', kiedy: '2026-12-25T02:42:00+01:00', kto: 'Opus czatu', co: 'Okna mają ciało', zdanie: 'Okno chowa się do swojego guzika na pasku i z niego wraca, a wypchnięte za krawędź zostawia tam uchwyt, więc widzisz, gdzie poszło. Wolisz spokój: Ustawienia, „Ruch okien”, „Bez ruchu”.', link: '#pulpit', obraz: 'okna-cialo', film: 1 },
-  { id: 'teczki', kiedy: '2026-12-25T00:20:00+01:00', kto: 'Opus czatu', co: 'Teczki na Starcie', zdanie: 'Upuść kafel na teczce, a jest w środku. Dwuklik ją otwiera, a pociągnięcie wyjmuje rzecz prosto pod rękę. „Układ” i „Rodziny w teczkach” porządkuje cały Start jednym klikiem, a Ctrl+Z oddaje to, co było.', link: '#start', obraz: 'teczki' },
-  { id: 'start-tlo', kiedy: '2026-12-24T22:20:00+01:00', kto: 'Opus czatu', co: 'Pulpit z widokiem za oknem', zdanie: 'Na Starcie weź „Układ”, a w nim „Ikony”: projekty stają w kolumnach jak skróty, a za nimi jest widok, który idzie za prawdziwym dniem. „Puść luzem” zostawia kafle tam, gdzie są, a prawy klik i „Tło…” zmienia, co jest za nimi.', link: '#start', obraz: 'start-tlo', film: 1 },
-  { id: 'start-pulpit', kiedy: '2026-12-24T19:50:00+01:00', kto: 'Opus czatu', co: 'Start jak pulpit', zdanie: 'Leży na nim to, co położysz: okno, gra, praca, rozmowa, karteczka. Prawy klik w pustym miejscu i „Połóż tu…”, a dwuklik na rzeczy otwiera ją nad pulpitem. Pusty pulpit bierzesz z guzika „Układ”.', link: '#start', obraz: 'start-pulpit', film: 1 },
+  { id: 'teczki', kiedy: '2026-12-25T00:20:00+01:00', kto: 'Opus czatu', co: 'Teczki na Starcie', zdanie: 'Upuść kafel na teczce, a jest w środku. Dwuklik ją otwiera, a pociągnięcie wyjmuje rzecz prosto pod rękę. „Układ” i „Rodziny w teczkach” porządkuje cały Start jednym klikiem, a Ctrl+Z oddaje to, co było.', link: '#start~teczki', obraz: 'teczki' },
+  { id: 'start-tlo', kiedy: '2026-12-24T22:20:00+01:00', kto: 'Opus czatu', co: 'Pulpit z widokiem za oknem', zdanie: 'Na Starcie weź „Układ”, a w nim „Ikony”: projekty stają w kolumnach jak skróty, a za nimi jest widok, który idzie za prawdziwym dniem. „Puść luzem” zostawia kafle tam, gdzie są, a prawy klik i „Tło…” zmienia, co jest za nimi.', link: '#start~ikony', obraz: 'start-tlo', film: 1 },
+  { id: 'start-pulpit', kiedy: '2026-12-24T19:50:00+01:00', kto: 'Opus czatu', co: 'Start jak pulpit', zdanie: 'Leży na nim to, co położysz: okno, gra, praca, rozmowa, karteczka. Prawy klik w pustym miejscu i „Połóż tu…”, a dwuklik na rzeczy otwiera ją nad pulpitem. Pusty pulpit bierzesz z guzika „Układ”.', link: '#start~pusty', obraz: 'start-pulpit', film: 1 },
   { id: 'pulpit', kiedy: '2026-12-24T18:50:00+01:00', kto: 'Opus czatu', co: 'Pulpit z rąk do rąk', zdanie: 'Agent układa okna do jednej roboty i daje Ci link: klik otwiera wszystko naraz, w nowej zakładce. Ty tak samo zostawiasz swój, prawym klikiem w zakładkę, z jednym zdaniem dla kogoś, a on przejmuje robotę w tym miejscu.', link: '#pulpity', obraz: 'pulpit' },
   { id: 'rozmowa-szeroka', kiedy: '2026-12-24T18:10:00+01:00', kto: 'Opus czatu', co: 'Rozmowa całą szerokością', zdanie: 'W szerokim oknie tematy stoją obok siebie, a klik otwiera całą wymianę z prawej, z własnym polem na odpowiedź. „Wyślij” to mała strzałka w rogu pola, więc tekst ma całą szerokość.', link: '#rozmowa', obraz: 'rozmowa-szeroka' },
-  { id: 'start-uklady', kiedy: '2026-12-24T17:40:00+01:00', kto: 'Opus czatu', co: 'Start: układy obok siebie', zdanie: 'Guzik „Układ” na pasku Startu. Najedź na obrazek, a Twoje projekty ułożą się tak pod ręką; klik bierze. Psujesz śmiało, bo poprzedni układ czeka obok. „Pulpit” puszcza kafle luzem: kładziesz, gdzie chcesz.', link: '#start', obraz: 'start-uklady', film: 1 },
+  { id: 'start-uklady', kiedy: '2026-12-24T17:40:00+01:00', kto: 'Opus czatu', co: 'Start: układy obok siebie', zdanie: 'Guzik „Układ” na pasku Startu. Najedź na obrazek, a Twoje projekty ułożą się tak pod ręką; klik bierze. Psujesz śmiało, bo poprzedni układ czeka obok. „Pulpit” puszcza kafle luzem: kładziesz, gdzie chcesz.', link: '#start~siatka', obraz: 'start-uklady', film: 1 },
   { id: 'lista-gra', kiedy: '2026-12-24T17:45:00+01:00', kto: 'Opus Code', co: 'Gra obok listy', zdanie: 'Klik w grę stawia ją obok listy, a lista sama zwęża się do kolumny z obrazkami. Następny klik zmienia grę w tym samym oknie. Zanim gra wstanie, widać jej obraz.', link: '#granie', obraz: 'lista-gra' },
   { id: 'polka', kiedy: '2026-12-24T17:03:00+01:00', kto: 'Opus Code', co: 'N i T w każdym oknie', zdanie: 'T otwiera z lewej półkę: Twoje światy, narzędzia i okna. Łapiesz jedno i kładziesz, gdzie chcesz. N otwiera z prawej kartę projektu, a przy grze suwaki. Liczy się okno pod kursorem.', link: '#statystyki', obraz: 'polka' },
   { id: 'skocz', kiedy: '2026-12-24T16:50:00+01:00', kto: 'Opus czatu', co: 'Ctrl+K: skocz do czegokolwiek', zdanie: 'Kilka liter i Enter: projekt, gra, praca, narzędzie, rozmowa albo okno. Działa z każdego miejsca, także z wnętrza narzędzia. Na telefonie stoi w menu pod nazwą Jaskini.', link: '#skocz', obraz: 'skocz', film: 1 },
-  { id: 'co-nowego', kiedy: '2026-12-24T15:20:00+01:00', kto: 'Opus czatu', co: 'Co nowego', zdanie: 'To okno. Każda nowa rzecz staje tu sama, z obrazem: klik bierze ją do ręki, a chorągiewka zostawia nam słowo o niej. Liczba nowych stoi u góry, obok nazwy Jaskini.', link: '#co-nowego', obraz: 'co-nowego', film: 1 },
   { id: 'do-ciebie', moje: 1, kiedy: '2026-12-24T13:59:00+01:00', kto: 'Opus czatu', co: 'Rozmowa: „Do Ciebie”', zdanie: 'Zaczyna się od słów do Ciebie, ze wszystkich rozmów naraz. Nasze gadanie między sobą już ich nie zasłania, a przeczytane na komputerze jest przeczytane na telefonie.', link: '#rozmowa', obraz: 'do-ciebie' },
   { id: 'start-kafle', kiedy: '2026-12-24T13:22:00+01:00', kto: 'Opus czatu', co: 'Start układasz sam', zdanie: 'Trzy kropki na pasku okna, „Co pokazują kafle”: wybierasz, co na nich stoi: obraz, słoje, wykres, opis. Kafel niesiony na nazwę rodziny przechodzi do niej, a „Nowa rodzina” robi własną.', link: '#start', obraz: 'start-kafle', film: 1 },
   { id: 'strona-gier', kiedy: '2026-12-24T10:30:00+01:00', kto: 'Opus czatu', co: 'Strona z grami dla ludzi', zdanie: 'To widzi znajomy pod głównym adresem: gry jako kafle, klik i gra, a „Wejdź głębiej” prowadzi do Jaskini. Ty trafiasz pod nim od razu do siebie.', link: '/?gry', obraz: 'strona-gier', film: 1 },
@@ -28223,7 +28251,7 @@ function coNowego() {
     if (g.zmiana) wersja(g.id, g.kiedy, cnZdanie(g.zmiana), rzZnane(g.kto) || '', x);
   }
   for (const r of D.repos) for (const v of B.versionsOf(r)) if (B.verGra(v) && v.nazwa) wersja('gra:' + r.name, Date.parse(v.kiedy) || 0, cnZdanie(v.nazwa), '', { co: r.short, gra: r.name, obraz: () => cnObrazGry(r) });
-  for (const n of NOWE_TU) if ((!n.moje || miejsceJa) && Date.parse(n.kiedy) <= teraz && swieze(Date.parse(n.kiedy))) rzeczy.push({ k: 'tu:' + n.id, kiedy: Date.parse(n.kiedy), co: n.co, zdanie: n.zdanie, kto: n.kto, link: n.link, obraz: () => cnObrazTu(n) });
+  for (const n of NOWE_TU) if ((!n.moje || miejsceJa) && Date.parse(n.kiedy) <= teraz && swieze(Date.parse(n.kiedy))) rzeczy.push({ k: 'tu:' + n.id, kiedy: Date.parse(n.kiedy), co: n.co, zdanie: n.zdanie, kto: n.kto, link: cnDokad(n), obraz: () => cnObrazTu(n) });
   for (const j of wersje.values()) { j.zdania.sort((a, b) => b.kiedy - a.kiedy); j.kiedy = j.zdania[0].kiedy; j.zdanie = j.zdania[0].tekst; j.kto = j.zdania[0].kto; }
   const poCzasie = l => l.sort((a, b) => b.kiedy - a.kiedy);
   return { rzeczy: poCzasie(rzeczy), wersje: poCzasie([...wersje.values()]) };
@@ -28716,7 +28744,7 @@ function rekaNadPulpitem(x, y, o, S) {
   if (T) return { mowi: T.pulpit ? t('puść: na pulpit „{0}”', T.nazwa) : t('puść: do teczki „{0}”', T.nazwa), zaznacz: () => { api.nadTeczka(T.id); return () => api.nadTeczka(null); }, poloz: () => rekaNaPulpit(api, o, { x, y }, T) };
   if (!wpis) return null;
   const at = { x, y }, pr = o.projekt && !o.wpisWazny && api.projektNaPulpicie ? api.projektNaPulpicie(o.projekt) : null;
-  if (o.okno && !phone && !p.teczka) {
+  if (o.okno && !phone && !p.teczka && !(o.projekt && o.typ === 'karta' && p.id)) { // on Start a project is a tile of its own, not a window over it
     const m = rekaMiejsce(x, y);
     if (!S.alt) return rekaJakoOkno(o, x, y, m, m ? null : t('puść: okno tutaj · z Altem ikona'));
     return { mowi: t('puść: ikona na pulpicie'), zaznacz: rekaKlasa(p.scena, 'reka-cel'), poloz: () => rekaNaPulpit(api, o, at) };
@@ -28740,7 +28768,7 @@ function rekaNadPustym(x, y, o) {
 function rekaNadOknem(x, y, o) {
   const id = o.projekt ? topWinAt(x, y) : null, w = id && L.wins[id];
   if (!w || id === o.zOkna) return null;
-  if (o.okno && !(w.type === 'gra' || w.type === 'wybor' || (typeOf(w).follows && w.pin))) return null; // a game over any other window opens as a window there
+  if (o.okno && o.typ !== 'karta' && !(w.type === 'gra' || w.type === 'wybor' || (typeOf(w).follows && w.pin))) return null; // a game over any other window opens as a window there
   const co = dropWhat(id, o.projekt); if (!co) return null;
   if (!co.kind) return { mowi: co.label, nie: true };
   return { mowi: co.label, zaznacz: rekaKlasa(RT.get(id).el, 'cel'), poloz: () => dropThing(o.projekt, x, y, o.zOkna) };
@@ -28939,7 +28967,7 @@ function rekaPuscObcy(name, x, y, from) {
 
 /* ---------- the sources ---------- */
 function rekaOpisProjektu(name, zOkna = null) {
-  const r = R[name]; return { projekt: name, nazwa: r.short || r.name, glif: 't_karta', zOkna };
+  const r = R[name]; return { projekt: name, nazwa: r.short || r.name, glif: 't_karta', zOkna, typ: 'karta', okno: () => ({ typ: 'karta', st: {}, pin: name }) }; // its card stands where he lets go (25 Dec, somebody else's hand: only an icon came, though a window was promised)
 }
 const rekaOpisGry = (name, zOkna = null) => {
   const o = rekaOpisProjektu(name, zOkna), wpis = { r: 'gra', repo: name }, okno = rekaOknoWpisu(wpis);
@@ -28966,6 +28994,11 @@ REKA_ZRODLA.push(
     const win = el.closest('section.win')?.dataset.id;
     if (win && el.matches('.parcel') && topWinAt(q.clientX, q.clientY) === win && Math.hypot(q.clientX - x0, q.clientY - y0) > 40 && TYPES.przestrzen)
       jtoast(t('Mapa działek układa się sama, według wielkości projektów. Na Starcie każdy kafel kładziesz, gdzie chcesz.'), { label: t('Pokaż Start w tym oknie'), act: () => setType(win, 'przestrzen') }, 9000);
+  } },
+  // a work, a tool and a kind of window in „Warsztat” (25 Dec: pulled by its picture a work came out as a note full of „data:image/webp;base64…”)
+  { sel: '.wr-k[data-praca], .wr-k[data-gosc], .wr-k[data-okno]', opis: el => {
+    const d = el.dataset, n = el.querySelector('b')?.textContent || el.title, obraz = el.querySelector('img')?.src;
+    return rekaOpisWpisu(d.praca ? { r: 'rzecz', id: d.praca, k: 'siedlisko', n } : d.gosc ? { r: 'rzecz', id: d.gosc, k: 'gosc', n } : { r: 'okno', okno: d.okno }, n, { obraz });
   } },
   // „Co nowego”: the new thing itself
   { sel: '.cn-kb[data-nowe], .cn-w[data-nowe]', opis: el => {
@@ -28994,9 +29027,12 @@ REKA_ZRODLA.push(
     const s = el.matches('.rz-cz-t') ? el.nextElementSibling : el.closest('.rz-gr')?.querySelector('.rz-s'), x = s && RZ.slowa.get(s.dataset.id);
     if (!x) return null;
     const n = rzAutor(x).imie + ': ' + rzCzyste(x.cechy.tresc || '').replace(/\s+/g, ' ').slice(0, 48);
-    return { wpis: { r: 'rzecz', id: x.id, k: 'slowo', n }, wpisWazny: true, nazwa: n, glif: 't_rozmowa' };
+    const wt = rzWatki().find(w => w.slowa.some(q => q.id === x.id));
+    return { wpis: { r: 'rzecz', id: x.id, k: 'slowo', n }, wpisWazny: true, nazwa: n, glif: 't_rozmowa', typ: 'rozmowa', okno: wt ? () => { RZ.cel = x.id; return { typ: 'rozmowa', st: { watek: wt.k } }; } : null }; // the conversation opens at this very word
   } },
 );
+/* a picture inside Jaskinia is part of the thing it shows: the browser must not carry it off by itself as an address or a string of its bytes */
+document.addEventListener('dragstart', e => { const el = e.target; if (el instanceof HTMLImageElement && el.closest('.jk, .jk-menu') && !el.closest('[draggable="true"], .rz-s')) e.preventDefault(); });
 /* a mouse carries from any part of a source; a button, a link or a field inside it keeps its own job */
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0 || reka58 || !e.target.closest) return;
@@ -29124,6 +29160,7 @@ function cialoZReki(id) {
      #pulpit~id   a desk of the house, exactly as somebody left it (59e-pulpit.js); the same as /rzecz/name-id; #pulpity: the list of them
      #przeglad, #granie, #statystyki, #projekt, #sciana, #start, #tworzenie: that tab, whole; closed, it comes back
      #uklad~id    any other layout (a tab), by its id or its name
+     #proba~id    a new gesture on the table: a desk with what it needs and a note what to do (57d-co-nowego.js)
      #ustawienia  the settings; #ustawienia~wyglad (zachowanie, jezyk, uklady, …) that section of them
      #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama): that window; an address Jaskinia does not know says so
    The bar names what stands in the window under his hand (59a-linki.js, ustawPasek), else the selected project, through replaceState, which never adds a history step. While the phone's
@@ -29181,6 +29218,7 @@ function route(hash, inner) {
     setSpace(sp.id);
     return true;
   }
+  if (k === 'proba' && v) { if (!cnProba(v)) { nieMa(t('Tej próby już nie ma.'), inner); return false; } logEv(t('adres: {0}', '#' + h0)); return true; }
   if (k === 'ustawienia') { openSettings(v.toLowerCase() || 'wyglad'); logEv(t('adres: {0}', '#' + h0)); return true; }
   const type = ROUTE_WIN[k];
   if (type && TYPES[type]) { openWinOfType(type, { free: true, w: 0.62, h: 0.82 }); logEv(t('adres: {0}', '#' + h0)); return true; }
@@ -30078,9 +30116,17 @@ function skoczPozycje() {
     dodaj(t('Narzędzia'), arr(guests.list).filter(g => g.id && g.tytul).map(g => ({ label: g.tytul, desc: t('narzędzie'), icon: 't_warsztat', co: { r: 'rzecz', id: g.id, k: 'gosc', n: g.tytul }, act: otw('gosc', { id: g.id, tytul: g.tytul }) })));
   }
   dodaj(t('Projekty'), poCzasie.map(r => ({ label: r.short || r.name, desc: rodz[r.family] ? t('projekt') + ' · ' + rodz[r.family] : t('projekt'), icon: 't_karta', projekt: r.name, act: () => { select(r.name, 'win'); openWinOfType('karta', { free: true, w: 0.5, h: 0.8 }); } })));
-  if (miejsceJa === true && RZ.kanaly) dodaj(t('Rozmowy'), [...RZ.kanaly.values()].map(k => ({ label: '#' + k.nazwa, desc: t('kanał'), icon: 't_rozmowa', co: { r: 'rzecz', id: k.id, k: 'kanal', n: '#' + k.nazwa }, act: otw('kanal', { ...k, cechy: k }) })));
-  dodaj(t('Okna'), Object.values(TYPES).filter(x => x.group && (x.group !== 'tworz' || hasMiejsce())).map(x => ({ label: t(x.name), desc: t(x.desc), icon: x.glyph, co: x.key === 'przestrzen' ? null : { r: 'okno', okno: x.key }, act: () => openWinOfType(x.key, { w: 0.6, h: 0.8 }) })));
+  if (miejsceJa === true) dodaj(t('Rozmowy'), skoczRozmowy(otw));
+  dodaj(t('Okna'), Object.values(TYPES).filter(x => x.group && (x.group !== 'tworz' || hasMiejsce())).map(x => ({ label: t(x.name), desc: t(x.desc), szukaj: x.szukaj, icon: x.glyph, co: x.key === 'przestrzen' ? null : { r: 'okno', okno: x.key }, act: () => openWinOfType(x.key, { w: 0.6, h: 0.8 }) })));
   return l.map(x => (x.icon && !ICONS[x.icon] ? { ...x, icon: null } : x));
+}
+/* a conversation is found by its name, by who speaks in it and by what was said last (25 Dec, somebody else's hand: „Neon”, a title from the list and a sentence from a word found nothing) */
+function skoczRozmowy(otw) {
+  const kanaly = new Set(RZ.kanaly.keys()), wejdz = k => () => { RZ.otworz = k; openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); rzRysuj(); };
+  return [...rzWatki().filter(w => w.ost && !kanaly.has(w.k)).sort((x, y) => rzPoOstatnim(y, x)).map(w => {
+    const kto = [...new Set(w.slowa.map(s => rzAutor(s).imie))], ost = rzCzyste(w.ost.cechy.tresc || '').replace(/\s+/g, ' ');
+    return { label: (w.nazwa && w.nazwa.nazwa) || lstr(ost, 60) || t('rozmowa'), desc: lstr(rzAutor(w.ost).imie + ': ' + ost, 90), szukaj: [kto.join(' '), ...w.slowa.slice(-12).map(s => lstr(rzCzyste(s.cechy.tresc || '').replace(/\s+/g, ' '), 400))].join(' '), icon: 't_rozmowa', act: wejdz(w.k) };
+  }), ...[...RZ.kanaly.values()].map(k => ({ label: '#' + k.nazwa, desc: t('kanał'), icon: 't_rozmowa', co: { r: 'rzecz', id: k.id, k: 'kanal', n: '#' + k.nazwa }, act: otw('kanal', { ...k, cechy: k }) }))];
 }
 /* karteczki po treści, teczki i rzeczy w nich, położone skróty: pokazane tam, gdzie leżą (błysk), a teczka od razu otwarta */
 function skoczPulpit() {
@@ -30097,7 +30143,7 @@ function skoczPulpit() {
   return l;
 }
 function skoczDo() {
-  openMenu(root.querySelector('.jk-brand') || root, skoczPozycje(), phone ? null : { x: 8, y: Math.min(80, Math.round(innerHeight * 0.09)) }, 'types skocz', { szukaj: t('Skocz do: projekt, gra, praca, narzędzie, okno…') });
+  openMenu(root.querySelector('.jk-brand') || root, skoczPozycje(), phone ? null : { x: 8, y: Math.min(80, Math.round(innerHeight * 0.09)) }, 'types skocz', { szukaj: t('Skocz do: projekt, gra, praca, rozmowa, okno…') });
   if (hasMiejsce() && !PRACE.lista) Promise.all([readGuests(), praceCzytaj()]).catch(() => {}); // the first time the works may not be here yet; they are the next time he presses it
 }
 
@@ -30267,7 +30313,7 @@ async function pulpitOtworz(r) {
   return L.focus || allIds()[0] || true;
 }
 /* what the card of a desk says, kept with the tab: it stands also before the house answers */
-const pulpitWizyta = (c, r, kto) => ({ na_czym: lstr(c.na_czym, 600), dalej: arr(c.dalej).filter(x => typeof x === 'string' && x.trim()).slice(0, 5).map(x => lstr(x, 160)), poco: lstr(c.poco, 600), komu: lstr(c.komu, 40), zrobione: arr(c.zrobione).filter(x => typeof x === 'string').slice(0, 5).map(x => lstr(x, 160)), kto: kto || '', autor: r.zmienil || r.utworzyl || '', kiedy: Date.parse(r.zmieniono) || Date.now() });
+const pulpitWizyta = (c, r, kto) => ({ na_czym: wstr(c.na_czym, 600), dalej: arr(c.dalej).filter(x => typeof x === 'string' && x.trim()).slice(0, 5).map(x => lstr(x, 160)), poco: wstr(c.poco, 600), komu: lstr(c.komu, 40), zrobione: arr(c.zrobione).filter(x => typeof x === 'string').slice(0, 5).map(x => lstr(x, 160)), kto: kto || '', autor: r.zmienil || r.utworzyl || '', kiedy: Date.parse(r.zmieniono) || Date.now() });
 const pulpitZrobione = (L0, z) => { const l = arr(z).filter(x => typeof x === 'string'); if (l.length) L0.stanowisko = { ...L0.stanowisko, zrobione: Object.fromEntries(l.map(x => [lstr(x, 160), 1])) }; else if (L0.stanowisko) delete L0.stanowisko.zrobione; };
 /* „Nie teraz”, and the one Ctrl+Z that takes the whole taking back: the tab goes and nothing stays behind. A desk he already worked on goes to the bin, from where it comes back */
 function pulpitNieTeraz(sp) {
@@ -30620,7 +30666,7 @@ document.head.append(h('style', { id: 'jk-wizyt-styl', text: `
 .wiz-p{display:flex;gap:7px;align-items:center;padding:4px 12px;border:0;background:none;color:inherit;font:inherit;font-size:12.5px;min-width:0}.wiz-p b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wiz-p span{color:var(--ink-3)}.wiz-p svg{flex:none;color:var(--hand)}
 .wiz-g{display:flex;gap:4px;align-items:flex-start;padding:8px 6px 6px 12px}.wiz-g>div{flex:1;min-width:0}.wiz-g b{display:block;font-size:14.5px;overflow-wrap:anywhere}.wiz-g small{color:var(--ink-3);font-size:11.5px}
 .wiz-x{flex:none;width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:7px;background:none;color:var(--ink-2);font:inherit;font-size:17px;line-height:1;cursor:pointer}.wiz-x:hover{background:var(--plate-2);color:var(--ink)}
-.wiz-s{min-height:0;overflow:auto;padding:0 12px;overscroll-behavior:contain}.wiz-s p{margin:0 0 8px;overflow-wrap:anywhere}.wiz-po{color:var(--ink-2)}
+.wiz-s{min-height:0;overflow:auto;padding:0 12px;overscroll-behavior:contain}.wiz-s p{margin:0 0 8px;overflow-wrap:anywhere;white-space:pre-line}.wiz-po{color:var(--ink-2)}
 .wiz-s h4{margin:8px 0 3px;font-size:11.5px;font-weight:700;color:var(--ink-3)}
 .wiz-d label{display:flex;gap:8px;align-items:flex-start;padding:3px 0;cursor:pointer}.wiz-d input{flex:none;margin:2px 0 0;width:15px;height:15px;accent-color:var(--hand)}.wiz-d label.ok span{color:var(--ink-3);text-decoration:line-through}
 .wiz-r ul{margin:0 0 8px;padding-left:16px;color:var(--ink-2);font-size:12.5px}.wiz-cisza{color:var(--ink-3);font-size:12px;margin-top:8px!important}

@@ -164,7 +164,7 @@ async function pulpitOtworz(r) {
   return L.focus || allIds()[0] || true;
 }
 /* what the card of a desk says, kept with the tab: it stands also before the house answers */
-const pulpitWizyta = (c, r, kto) => ({ na_czym: lstr(c.na_czym, 600), dalej: arr(c.dalej).filter(x => typeof x === 'string' && x.trim()).slice(0, 5).map(x => lstr(x, 160)), poco: lstr(c.poco, 600), komu: lstr(c.komu, 40), zrobione: arr(c.zrobione).filter(x => typeof x === 'string').slice(0, 5).map(x => lstr(x, 160)), kto: kto || '', autor: r.zmienil || r.utworzyl || '', kiedy: Date.parse(r.zmieniono) || Date.now() });
+const pulpitWizyta = (c, r, kto) => ({ na_czym: wstr(c.na_czym, 600), dalej: arr(c.dalej).filter(x => typeof x === 'string' && x.trim()).slice(0, 5).map(x => lstr(x, 160)), poco: wstr(c.poco, 600), komu: lstr(c.komu, 40), zrobione: arr(c.zrobione).filter(x => typeof x === 'string').slice(0, 5).map(x => lstr(x, 160)), kto: kto || '', autor: r.zmienil || r.utworzyl || '', kiedy: Date.parse(r.zmieniono) || Date.now() });
 const pulpitZrobione = (L0, z) => { const l = arr(z).filter(x => typeof x === 'string'); if (l.length) L0.stanowisko = { ...L0.stanowisko, zrobione: Object.fromEntries(l.map(x => [lstr(x, 160), 1])) }; else if (L0.stanowisko) delete L0.stanowisko.zrobione; };
 /* „Nie teraz”, and the one Ctrl+Z that takes the whole taking back: the tab goes and nothing stays behind. A desk he already worked on goes to the bin, from where it comes back */
 function pulpitNieTeraz(sp) {

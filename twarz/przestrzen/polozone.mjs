@@ -42,7 +42,7 @@ export function czystyWpis(x) {
 }
 // to, co wkleił albo upuścił: sam adres to link, cała reszta to karteczka
 export function wpisZTekstu(s) {
-  const tekst = String(s || '').trim(); if (!tekst) return null;
+  const tekst = String(s || '').trim(); if (!tekst || /^(data|blob|javascript):/i.test(tekst)) return null; // bajty obrazka to nie karteczka
   const url = /^https?:\/\/\S+$/i.test(tekst) ? adresLinku(tekst) : null;
   return url ? { r: 'link', url } : czystyWpis({ r: 'notatka', tekst });
 }

@@ -236,9 +236,10 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   }
   function wezWzor(k) {
     const w = zWzoru(k), m = teraz(), b = biezacy(), u0 = uklady.lista.find((x) => x.id === b.id), nietkniety = u0 && u0.wzor && u0.punkt && odcisk(m) === odcisk(u0.punkt); // same przymiarki nie zostawiają po sobie stosu układów
-    const n = t_(WZORY.find((x) => x[0] === k)[1]), id = nietkniety ? b.id : nowyKlucz(), nazwa = nietkniety && u0.wzor === k ? b.nazwa : wolna(n); if (!nietkniety) zachowaj(b, m);
+    const stary = nietkniety ? null : uklady.lista.find((x) => x.wzor === k && x.punkt && x.migawka && odcisk(x.migawka) === odcisk(x.punkt)); // ten sam wzór wzięty kiedyś i nieruszony staje znowu, świeżo ułożony, a nie obok jako „… 2”
+    const n = t_(WZORY.find((x) => x[0] === k)[1]), id = nietkniety ? b.id : stary ? stary.id : nowyKlucz(), nazwa = nietkniety && u0.wzor === k ? b.nazwa : stary ? stary.nazwa : wolna(n); if (!nietkniety) zachowaj(b, m);
     wez(w, { id, nazwa }, t_('układ: {0}', nazwa)); const po = teraz(); zapisz({ id, nazwa, migawka: po, punkt: { ...po, kiedy: new Date().toISOString() }, wzor: k, ...(w.t === 0 && !nietkniety ? { zrodlo: b.id } : nietkniety && u0.zrodlo !== undefined ? { zrodlo: u0.zrodlo } : {}) });
-    poWyborze(nietkniety ? t_('Układ „{0}”. Układaj dalej po swojemu.', nazwa) : t_('Nowy układ „{0}”. Psuj śmiało: „{1}” czeka obok.', nazwa, b.nazwa));
+    poWyborze(nietkniety ? t_('Układ „{0}”. Układaj dalej po swojemu.', nazwa) : stary ? t_('Układ „{0}”. „{1}” czeka taki, jaki był; Ctrl+Z wraca.', nazwa, b.nazwa) : t_('Nowy układ „{0}”. Psuj śmiało: „{1}” czeka obok.', nazwa, b.nazwa));
   }
   // Szkic od agenta staje się jego układem; oryginał zostaje w domu, a drugi klik wraca do tego, który już wziął
   const wzietyZ = (rzecz) => uklady.lista.find((u) => u.szkicu === rzecz) || null, migawkaSzkicu = (s) => zeSzkicu(s.szkic, { zWzoru, okno: oknoPulpitu ? oknoPulpitu() : okno(), rzecz: s.rzecz });
