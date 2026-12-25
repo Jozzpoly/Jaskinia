@@ -23920,7 +23920,7 @@ function renderRozmowa(box, c) {
     const sz = watek.clientWidth, ma = sz >= RZ_SZEROKO; if (!sz || jeden) return;
     // the open matter takes its share of a wide window (at 1916 px it had 739, the field 677); once he has pulled the border, his width stays
     const tz = ma && c.win.st.panele && c.win.st.panele.temat;
-    if (tz && tz.w === (tz.auto ?? 740)) { tz.w = tz.auto = Math.round(clamp(sz * 0.6, 740, 980)); if (!tz.zw) watek.style.setProperty('--pn-' + (tz.str === 'l' ? 'l' : 'r'), tz.w + 'px'); }
+    if (tz && tz.w === (tz.auto ?? 740)) { tz.w = tz.auto = Math.round(clamp(sz * 0.6, 740, 930)); if (!tz.zw) watek.style.setProperty('--pn-' + (tz.str === 'l' ? 'l' : 'r'), tz.w + 'px'); }
     if (ma === dwa()) return;
     const t0 = stan.tok, q = t0 && t0.clientHeight > 0 && !(przew.przyDole && (!dwa() || stan.temat === stan.tematy.at(-1)?.id)) ? kotwicaZ(t0) : null;
     if (dwa()) { const s = szkice(), x = s['t:' + stan.temat], k = c.win.st.watek, m = stan.tematy.find(y => y.id === stan.temat); if (x && m && k && !s[k]) { zapiszSzkic(k, x); zapiszSzkic('t:' + stan.temat, ''); odp = rzCelOdpowiedzi(m.slowa, s => rzAutor(s).ja); } } // what he was writing under the matter stays in the field
