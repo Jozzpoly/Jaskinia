@@ -796,3 +796,10 @@ test('SM1. migawka rodzaju oddaje to samo co wszystkie(), a czyta tylko to, co s
   [w, p] = licz(() => s.wszystkieZMigawki('galaz/1')); assert.deepEqual(p, [['zmiany', 3]], 'trzy zmiany, trzy rzeczy'); assert.deepEqual(w, pelne()); assert.equal(w.find((x) => x.id === g[5].rzecz).odlozone, true); assert.equal(w.find((x) => x.id === g[3].rzecz).cechy.commit[0], 'b');
   t += 86400000; [w, p] = licz(() => s.wszystkieZMigawki('galaz/1')); assert.deepEqual(p.map((x) => x[0]), ['całość'], 'po dobie od nowa'); assert.equal(w.length, 41);
 });
+
+test('SM2. migawka rodzaju nie trzyma rzeczy, która zmieniła rodzaj, ani niczego sprzed odbudowy spisu', async () => {
+  let t = Date.UTC(2026, 11, 25, 2); const r = new Rdzen(sqlZNode(), { teraz: () => (t += 1000) }), s = new Srodowisko(r); await s.zasiej(ziarna({ wlasciciel: 'jozz' })); const ruch = async (c) => { const w = await s.ruch('jozz', { op: op(), ...c }); assert.equal(w.ok, true, JSON.stringify(w)); return w; }, rowno = (co) => assert.deepEqual(s.wszystkieZMigawki('notatka/1').map((x) => x.id), s.wszystkie({ rodzaj: 'notatka/1', odlozone: 'razem' }).map((x) => x.id), co);
+  const a = await ruch({ co: 'poloz', rodzaj: 'notatka/1', cechy: { tekst: 'pierwsza' } }), b = await ruch({ co: 'poloz', rodzaj: 'notatka/1', cechy: { tekst: 'druga' } }); rowno('na starcie'); assert.ok(s.wszystkieZMigawki('notatka/1').some((x) => x.id === a.rzecz));
+  await ruch({ co: 'poloz', rzecz: a.rzecz, wersja: a.wersja, rodzaj: 'slowo/1', cechy: { tresc: 'już słowo', dotyczy: [b.rzecz] } }); rowno('po zmianie rodzaju'); assert.ok(!s.wszystkieZMigawki('notatka/1').some((x) => x.id === a.rzecz));
+  s.przebuduj(); rowno('po odbudowie');
+});
