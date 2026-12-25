@@ -647,7 +647,7 @@ export class Srodowisko {
     return { war, par };
   }
 
-  _warunek({ rodzaj = null, rodzaje = null, obszar, gdzie = null, szukaj = null, odlozone = 'nie', po = null, dla = undefined } = {}) {
+  _warunek({ rodzaj = null, rodzaje = null, obszar, gdzie = null, szukaj = null, odlozone = 'nie', po = null, autor = null, dla = undefined } = {}) {
     const war = [], par = [];
     if (dla !== undefined) { const w = this._warunekWidac(dla); war.push(...w.war); par.push(...w.par); }
     let trzebaTresci = false;
@@ -685,6 +685,9 @@ export class Srodowisko {
         else if (typeof w === 'number' || typeof w === 'string') { war.push(`json_extract(z.tresc, ?) = ?`); par.push('$.cechy.' + n, w); }
       }
     }
+    // Autor to kolumna spisu (kto rzecz założył), więc filtruje go baza. Do 25 XII 2026 pytanie `autor=` czytało WSZYSTKIE rzeczy
+    // razem z treścią i odsiewało w pamięci (wybierzRzeczy w opis.mjs): pod żywym adresem 28 202 wiersze za `autor=…&ile=1&pola=id`.
+    if (typeof autor === 'string' && autor) { war.push('r.utworzyl = ?'); par.push(autor); }
     if (typeof szukaj === 'string' && szukaj.trim()) { war.push('instr(r.szukane, ?) > 0'); par.push(szukaj.trim().toLocaleLowerCase('pl')); } // instr, nie LIKE: wzorzec ponad 50 bajtów jest pod adresem błędem, a tu wkleja się całe zdania
     // INDEXED BY zamiast nadziei na planistę: gdyby indeksu aktu zabrakło, zapytanie padnie głośno (i sprawdziany
     // z nim), zamiast po cichu wrócić do czytania całego wycinka przy każdej zmianie w każdej otwartej stronie.
@@ -738,7 +741,7 @@ export class Srodowisko {
   ile(filtr = {}) {
     // Proste pytania (rodzaj z pokoleniem, obszar, odłożone albo nie) mają odpowiedź w pamiętanym przekroju spisu:
     // opis pyta o takie liczby kilkanaście razy, a każde osobne liczenie przeglądało cały spis.
-    const { rodzaj = null, rodzaje = null, obszar, gdzie: cechy = null, szukaj = null, odlozone = 'nie', po = null, dla = undefined } = filtr;
+    const { rodzaj = null, rodzaje = null, obszar, gdzie: cechy = null, szukaj = null, odlozone = 'nie', po = null, autor = null, dla = undefined } = filtr;
     // Pytanie "ile widzi TEN czytający" też ma odpowiedź w przekroju: `_przekrojDla` odejmuje z niego obszary,
     // których ten ktoś nie widzi, i same zamknięte obszary po stronie ich rodzica. Do 17 XI 2026 wieczorem szło
     // ono zwykłą drogą i KAŻDE otwarcie strony skanowało przez to CAŁĄ tabelę rzeczy (zmierzone: tools/koszt.mjs).
@@ -747,7 +750,7 @@ export class Srodowisko {
     // Wycinek też: Start pyta o `razem` swojego wycinka przy każdym otwarciu i do 20 XI 2026 liczył go przeglądem
     // wszystkich jego rzeczy, czyli drugi raz tym samym kosztem co sam spis (pod adresem pnia: 2688 wierszy na wejście).
     const wycinek = rodzaje === null ? null : this._wycinek(rodzaje);
-    if (!cechy && !szukaj && po === null && prostyRodzaj && ['nie', 'tak', 'razem'].includes(odlozone)) {
+    if (!cechy && !szukaj && !autor && po === null && prostyRodzaj && ['nie', 'tak', 'razem'].includes(odlozone)) {
       let n = 0;
       for (const w of (dla === undefined ? this.przekroj() : this._przekrojDla(dla))) {
         if (rodzaj !== null && w.rodzaj !== rodzaj) continue;
