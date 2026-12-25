@@ -4511,10 +4511,14 @@ const bezRodziny = f => !!f && f.name === 'Bez rodziny';
 const blokiMapy = rodziny => rodziny.flatMap(f => (bezRodziny(f) ? f.repos.map(n => ({ id: 'luz:' + n, repos: [n], luz: true })) : [f]));
 /* rodziny: [{ id, repos }] as they are today; o(name): { v: its size today, v0: its size on the day of the plan or null when it was not here yet, f0: its family in the data }.
    Gives [{ id, x, y, w, h, dzialki: [{ n, x, y, w, h }] }] */
-function planMapy(rodziny, o, width, H, gdzieRodzina = () => null, gdzieDzialka = () => null) {
+function planMapy(rodziny, o0, width, H, gdzieRodzina = () => null, gdzieDzialka = () => null) {
+  // an empty or a tiny project would be a crumb with no room for its name: everything gets a hundredth of the map at least
+  const wsz = rodziny.flatMap(f => f.repos.map(n => [n, o0(n), 0.01])), razem = wsz.reduce((a, [, x]) => a + x.v, 0), razem0 = wsz.reduce((a, [, x]) => a + (x.v0 || 0), 0);
+  const zProgiem = new Map(wsz.map(([n, x, p]) => [n, { ...x, v: Math.max(x.v, razem * p), v0: x.v0 === null ? null : Math.max(x.v0, razem0 * p) }])), o = n => zProgiem.get(n);
   // three plans, for a wide, a square and a tall window: the families stay by their neighbours when the window changes its size (a blind hand, 24 Dec: they changed places by themselves)
   const ksztalt = width / H, P = ksztalt >= 1.25 ? { w: 1000, h: 625 } : ksztalt > 0.8 ? { w: 800, h: 800 } : { w: 480, h: 780 }, zyja = rodziny.filter(f => f.repos.length), luzne = new Set(zyja.filter(f => f.luz).map(f => f.id)), malo = (a, b) => b.v - a.v || (a.id < b.id ? -1 : 1);
-  const w0 = new Map(); for (const n of zyja.flatMap(f => f.repos)) { const x = o(n); if (x.v0 !== null && x.f0) { if (!w0.has(x.f0)) w0.set(x.f0, []); w0.get(x.f0).push({ id: n, v: x.v0 }); } } for (const l of w0.values()) l.sort(malo);
+  const w0 = new Map(); for (const n of zyja.flatMap(f => f.repos)) { const x = o(n); if (x.v0 !== null && x.f0) { if (!w0.has(x.f0)) w0.set(x.f0, []); w0.get(x.f0).push({ id: n, v: x.v0 }); } }
+  for (const l of w0.values()) l.sort(malo);
   const rows = rzedyPlanu([...w0].map(([id, l]) => ({ id, v: l.reduce((a, x) => a + x.v, 0) })).sort(malo), P.w, P.h), poRep = new Map(zyja.map(f => [f.id, f.repos])), suma = id => poRep.get(id).reduce((a, n) => a + o(n).v, 0);
   const plan0 = ulozRzedy(rows, [...w0.keys()], id => w0.get(id).reduce((a, x) => a + x.v, 0), P.w, P.h), ids = zyja.map(f => f.id), dzis = ulozRzedy(rows, ids, suma, P.w, P.h), sx = width / P.w, sy = H / P.h, out = [];
   const kto = ktoGdzie(ids, gdzieRodzina);

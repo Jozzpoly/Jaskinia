@@ -1199,7 +1199,7 @@ body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px 
 
 /* ---------- the wall ---------- */
 .win[data-type="sciana"] .wz { height: 100%; }
-.wall2 { position: relative; width: 100%; height: 100%; overflow: hidden; touch-action: none; outline: none; background: var(--ground-2); }
+.wall2 { position: relative; width: 100%; height: 100%; overflow: hidden; overflow: clip; /* clip: nothing may scroll it from inside. A card reaching past the lower edge was brought into view by the browser after he let it go, and the whole wall jumped by a hundred pixels (25 Dec) */ touch-action: none; outline: none; background: var(--ground-2); }
 /* T: the wall's left panel (30-wall.js: drawT); closed, nothing shows */
 /* the left panel never takes more than a little over half of a narrow window (second line Muse, 16 Dec: in a 320 px window
    the panel left the wall 50 px) */
