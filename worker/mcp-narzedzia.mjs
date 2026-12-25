@@ -27,6 +27,8 @@ export { polaZWejscia };
 export const WERSJE_PROTOKOLU = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const DOMYSLNA_WERSJA = '2025-06-18';
 export const NAJWIECEJ_ZNAKOW_WYNIKU = 20000;
+// Ile rzeczy bierze spis, gdy agent nie powie. Odpowiedź i tak mieści ich kilkadziesiąt, a dom za każdą płaci wierszami (do 25 XII 2026 brał tysiąc).
+const ILE_W_SPISIE = 100;
 // Ile czeka jedno wywołanie Miejsca. Kolejka stdin jest szeregowa: bez granicy jedno zawieszone połączenie zamrażało cały
 // serwer (S132-4, druga linia Carbona, 5 XII 2026).
 const CZAS_WYWOLANIA_MS = 30000;
@@ -325,6 +327,7 @@ export function utworzSerwer({ adres = zmienna('JASKINIA_ADRES'), klucz = zmienn
         if (k === 'gdzie' && v && typeof v === 'object') { for (const [c, w] of Object.entries(v)) url.searchParams.set('gdzie.' + c, String(w)); }
         else if (Object.hasOwn(pola, k)) url.searchParams.set(k, String(v));
       }
+      if (n.drzwi.sciezka === '/api/srodowisko/spis' && !url.searchParams.has('ile')) url.searchParams.set('ile', String(ILE_W_SPISIE)); // resztę podaje pole dalej
       if (!n.drzwi.sciezkaParam) url.searchParams.set('znakow', String(NAJWIECEJ_ZNAKOW_WYNIKU)); // skraca dom, a nie Worker (zmiesc.mjs)
     } else if (n.drzwi.cialo === 'html') {
       if (typeof a.html !== 'string' || !a.html.trim()) return { isError: true, text: 'html: cały plik HTML narzędzia jako tekst (jeden plik)' };

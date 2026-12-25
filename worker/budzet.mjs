@@ -28,7 +28,9 @@ export function rozmiarBazy(rdzen) {
   try { const n = Number(rdzen && rdzen.sql && rdzen.sql.databaseSize); return Number.isFinite(n) && n > 0 ? n : null; } catch { return null; }
 }
 const PRZEDROSTEK = 'budzet:';
-const DROG_NAJWIECEJ = 60;
+const DROG_NAJWIECEJ = 60, DROGICH_NAJWIECEJ = 40;
+// Pytanie od tylu wierszy w górę jest drogie i dom zapisuje przy nim także, kto je zadał: 25 XII 2026 goły spis zjadł 41% doby, a z samej drogi nie było wiadomo, czyje narzędzie poprawić.
+const DROGIE_OD = 1000;
 // Odczyty, po których nikt niczego nie zapisał, też idą do trwałej sumy, gdy uzbiera się ich tyle. Bez tego przepadały, gdy obiekt zasypiał, i licznik pokazywał mniej, niż dom naprawdę wziął
 // (25 XII 2026: pytania za 7 400 wierszy podniosły sumę o 4 900). Zapis to jeden wiersz, czyli tyle z puli co 50 czytanych.
 const UTRWAL_CO_CZYTANYCH = 400;
@@ -81,6 +83,7 @@ export class Budzet {
     this.teraz = teraz;
     this.stan = null; // { dzien, czytane, zapisane } zapisane trwale
     this.drogi = new Map(); // którędy wiersze wychodzą dzisiaj: droga → [ile razy, czytane, zapisane]
+    this.drogie = new Map(); // drogie pytania z imieniem: „kto · droga” → [ile razy, czytane, zapisane]
     this.zapisanyLicznik = { czytane: licznik.czytane, zapisane: licznik.zapisane }; // do tego miejsca licznik jest już w sumie
   }
 
@@ -90,7 +93,8 @@ export class Budzet {
       let s = null;
       try { s = JSON.parse(this.r.meta(PRZEDROSTEK + dzien) || 'null'); } catch { /* zapis uszkodzony: liczymy od zera */ }
       this.stan = { dzien, czytane: Number(s && s.czytane) || 0, zapisane: Number(s && s.zapisane) || 0 };
-      this.drogi = new Map(Object.entries((s && s.drogi) || {}).filter(([, d]) => Array.isArray(d) && d.length === 3));
+      const zeSumy = (x) => new Map(Object.entries(x || {}).filter(([, d]) => Array.isArray(d) && d.length === 3));
+      this.drogi = zeSumy(s && s.drogi); this.drogie = zeSumy(s && s.drogie);
       // nowa doba zaczyna od tego, co licznik pokazuje teraz: wiersze wczorajsze nie przechodzą na dziś
       this.zapisanyLicznik = { czytane: this.licznik.czytane, zapisane: this.licznik.zapisane };
     }
@@ -114,18 +118,20 @@ export class Budzet {
 
   // Koniec żądania: jego koszt; jeśli coś zapisało albo uzbierało się czytanych, suma doby idzie do trwałego zapisu. Żądania mogą się przeplatać,
   // więc koszt jednego żądania jest przybliżony; suma doby nie.
-  zamknij(znacznik, droga = null) {
+  zamknij(znacznik, droga = null, kto = null) {
     const koszt = { czytane: this.licznik.czytane - znacznik.czytane, zapisane: this.licznik.zapisane - znacznik.zapisane };
     if (droga) this.dolicz(droga, koszt);
+    if (droga && kto && koszt.czytane >= DROGIE_OD) this._dopisz(this.drogie, DROGICH_NAJWIECEJ, `${kto} · ${droga}`, koszt);
     if (koszt.zapisane > 0 || this.licznik.czytane - this.zapisanyLicznik.czytane >= UTRWAL_CO_CZYTANYCH) this.utrwal();
     return koszt;
   }
 
   // Którędy schodzi pula (25 XII 2026: dom padł o 0:20, a suma doby nie mówi, co ją zjadło). Najwyżej DROG_NAJWIECEJ dróg; reszta idzie do „inne”. Trwały zapis jedzie razem z sumą,
   // w tym samym wierszu, więc miara nic nie kosztuje.
-  dolicz(droga, { czytane = 0, zapisane = 0 } = {}) {
-    this._dzis(); let k = String(droga).slice(0, 80); if (!this.drogi.has(k) && this.drogi.size >= DROG_NAJWIECEJ) k = 'inne';
-    const d = this.drogi.get(k) || [0, 0, 0]; this.drogi.set(k, [d[0] + 1, d[1] + (Number(czytane) || 0), d[2] + (Number(zapisane) || 0)]);
+  dolicz(droga, koszt = {}) { this._dzis(); this._dopisz(this.drogi, DROG_NAJWIECEJ, droga, koszt); }
+  _dopisz(mapa, granica, nazwa, { czytane = 0, zapisane = 0 } = {}) {
+    let k = String(nazwa).slice(0, 120); if (!mapa.has(k) && mapa.size >= granica) k = 'inne';
+    const d = mapa.get(k) || [0, 0, 0]; mapa.set(k, [d[0] + 1, d[1] + (Number(czytane) || 0), d[2] + (Number(zapisane) || 0)]);
   }
   // najdroższe najpierw; zapis waży tyle, ile jego udział w puli konta (pięćdziesiąt razy mniejszej niż pula czytania)
   _najdrozsze(drogi, ile = 14) { const waga = (d) => d[1] / LIMIT_KONTA.czytane + d[2] / LIMIT_KONTA.zapisane; return [...drogi].sort((a, b) => waga(b[1]) - waga(a[1])).slice(0, ile).map(([droga, d]) => ({ droga, razy: d[0], czytane: d[1], zapisane: d[2] })); }
@@ -134,7 +140,7 @@ export class Budzet {
     const d = this.dzis();
     this.stan = d;
     this.zapisanyLicznik = { czytane: this.licznik.czytane, zapisane: this.licznik.zapisane };
-    try { this.r.ustawMeta(PRZEDROSTEK + d.dzien, JSON.stringify({ czytane: d.czytane, zapisane: d.zapisane, drogi: Object.fromEntries(this.drogi) })); } catch { /* suma to miara, jej brak nie może zatrzymać ruchu */ }
+    try { this.r.ustawMeta(PRZEDROSTEK + d.dzien, JSON.stringify({ czytane: d.czytane, zapisane: d.zapisane, drogi: Object.fromEntries(this.drogi), ...(this.drogie.size ? { drogie: Object.fromEntries(this.drogie) } : {}) })); } catch { /* suma to miara, jej brak nie może zatrzymać ruchu */ }
   }
 
   // Po odtworzeniu domu (maszyna czasu, czas.mjs) suma doby wraca z bazą do stanu z tamtej chwili, a bezpiecznik ma liczyć
@@ -151,11 +157,11 @@ export class Budzet {
     return true;
   }
 
-  // Do /co-tu-jest i do danych: to, co to Miejsce wie o swoim budżecie.
-  opis() {
+  // Do /co-tu-jest i do danych: to, co to Miejsce wie o swoim budżecie. Kto pytał drogo, widzą tylko mieszkańcy: gościowi nic do tego, kiedy i co otwiera właściciel.
+  opis({ mieszkaniec = false } = {}) {
     const d = this.dzis();
     return { dzien: d.dzien, zapisane: d.zapisane, czytane: d.czytane, limit_miejsca: this.limit, limit_konta: LIMIT_KONTA, przekroczony: this.przekroczony(), limit_automatu: this.limitAutomatu(), automat_czeka: this.automatMaDosc(),
-      rozmiar_bazy: rozmiarBazy(this.r), sufit_bazy: SUFIT_BAZY, drogi: this._najdrozsze(this.drogi), wczoraj: this.wczoraj() };
+      rozmiar_bazy: rozmiarBazy(this.r), sufit_bazy: SUFIT_BAZY, drogi: this._najdrozsze(this.drogi), ...(mieszkaniec && this.drogie.size ? { drogie: this._najdrozsze(this.drogie, 20) } : {}), wczoraj: this.wczoraj() };
   }
 
   // Poprzednia doba, z jej trwałej sumy (25 XII 2026: dom padł o 0:20, a o 1:00 licznik wrócił do zera i nikt nie wiedział, ile z puli konta zjadło samo Miejsce).
