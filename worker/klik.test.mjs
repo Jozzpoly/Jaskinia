@@ -50,7 +50,7 @@ test('KL3. dom nie czeka bez końca: długie przeciąganie, zgubione puszczenie,
 
 test('KL4. przez tę samą bramkę idą wszystkie trzy: świeże dane, stan z domu i zapis z innej karty', () => {
   assert.match(zrodlo('53-dane-zywe.js'), /const przerysujDane = \(\) => gdyRekaWolna\(rysujDane\);/);
-  assert.match(zrodlo('55-feedback.js'), /czytaj: \(\) => get\([^\n]*gdyRekaWolna\(/);
+  assert.match(zrodlo('55-feedback.js'), /czytaj: \(\) => pulpity\.czytaj\(\)\.then\([^\n]*gdyRekaWolna\(/);
   assert.match(zrodlo('50-shell.js'), /gdyRekaWolna\(\(\) => takeForeign\(e\.newValue\)\)/);
 });
 
