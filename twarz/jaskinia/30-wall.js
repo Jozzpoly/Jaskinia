@@ -438,7 +438,7 @@ function renderWall(box, c) {
     clearTimeout(camT);
     camT = setTimeout(() => {
       // „calosc”: the view is still the one „show everything” gave, kept with the camera so a redrawn wall knows it too
-      c.setView({ ...(c.view() || {}), cam: { cx: Math.round(cam.cx), cy: Math.round(cam.cy), z: Math.round(cam.z * 1000) / 1000 }, calosc: jestCalosc() ? (fitBy.all ? 'all' : 'tak') : undefined });
+      c.setView({ ...(c.view() || {}), cam: { cx: Math.round(cam.cx * 100) / 100, cy: Math.round(cam.cy * 100) / 100, z: Math.round(cam.z * 1e5) / 1e5 }, calosc: jestCalosc() ? (fitBy.all ? 'all' : 'tak') : undefined, wh: [W, H] });
       if (!zLogged || Math.abs(Math.log(cam.z / zLogged)) > 0.15) { zLogged = cam.z; logEv(t('ściana: przybliżenie {0}%', Math.round(cam.z * 100))); }
     }, 250);
   };
@@ -1326,6 +1326,9 @@ function renderWall(box, c) {
   const api = { panelT: () => panelT?.przelacz(), sklad: skladUstaw, paint: () => paint(), fit: () => fit(true), addNote: () => addNote(), addFrame: () => addFrame(), zoomBy: f => zoomAt(cam.z * f), picked, cam: () => cam, setCam: c1 => { cam = { ...cam, ...c1 }; paint(); saveCam(); }, aspect: () => (W && H ? W / H : 1.6) };
   WALLS.set(c.id, api);
   c.onSel(name => { const k = 'c:' + name; if (!(picked.size === 1 && picked.has(k))) { if (![...picked].some(x => x === k)) { picked.clear(); picked.add(k); } } paint(); });
+  /* A wall drawn again in the same field (Ctrl+Z, a reload, the map let down) does not move under his eyes because of a card he had put further out: it moves only when something would not be seen
+     (25 Dec, found by going to the map and back: every card stood 22 px beside its place) */
+  let swieza = true; const bezZmian = () => { const v = c.view(), bb = wallBBox(st, vm()); return !!v && Array.isArray(v.wh) && v.wh[0] === W && v.wh[1] === H && sx(bb.x) >= 0 && sy(bb.y) >= 0 && sx(bb.x + bb.w) <= W && sy(bb.y + bb.h) <= H; };
   const ro = new ResizeObserver(() => {
     const nw = el.clientWidth, nh = el.clientHeight;
     if (!nw || !nh) return;
@@ -1335,8 +1338,8 @@ function renderWall(box, c) {
     W = nw; H = nh;
     if (pending) { pending = false; wallPrepare(st, W / H < 0.8 ? clamp(W / H * 0.7, 0.4, 0.7) : W / H); c.save(); cam = null; }
     if (!cam) { cam = fitCam(false, true); fitBy = { ...cam, all: false, sam: true }; saveCam(); }
-    else if (calosc) { cam = fitCam(fitBy.all, fitBy.sam); fitBy = { ...cam, all: fitBy.all, sam: fitBy.sam }; saveCam(); }
-    paintNow();
+    else if (calosc && !(swieza && bezZmian())) { cam = fitCam(fitBy.all, fitBy.sam); fitBy = { ...cam, all: fitBy.all, sam: fitBy.sam }; saveCam(); }
+    swieza = false; paintNow();
   });
   ro.observe(el);
   const onTheme = () => paint();
@@ -1394,7 +1397,7 @@ function wallCtx(c) {
   const sel = h('select', { class: 'jk-sel-in', 'aria-label': t('Rozmiar kart według'),
     onchange: e => { c.commit(t('rozmiar kart według: {0}', e.target.selectedOptions[0].text), () => { st.size = e.target.value; }); c.save(); } },
     WALL_DRV.map(([v, tx]) => h('option', { value: v, selected: (st.size || 'a28') === v, text: t(tx) })));
-  return [...(c.phone ? [] : [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar:') }), sel)]),
+  return [nadPrzycisk(c), ...(c.phone ? [] : [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar:') }), sel)]),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ułóż karty od nowa: według rodzin, życia albo świeżości'), onclick: e => arrangeMenu(e.currentTarget, c) }, icon('grid4', 13), h('span', { class: 'lab', text: t('Ułóż…') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Nowa notatka na środku widoku (albo dwuklik w pustym miejscu)'), onclick: () => WALLS.get(c.id)?.addNote() }, icon('note', 13), h('span', { class: 'lab', text: t('Notatka') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ramki, powiązania, mapka'), onclick: e => wallViewMenu(e.currentTarget, c) }, icon('eye', 13), h('span', { class: 'lab', text: t('Widok') }))];

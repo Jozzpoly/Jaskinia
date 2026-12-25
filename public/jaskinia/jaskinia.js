@@ -8995,6 +8995,8 @@ const EN = {
   'ułożenie od Startu, wielkości z miary, GitHub, nowy projekt': 'arrangement from Start, sizes from the measure, GitHub, new project', 'Home wraca do całości': 'Home returns to the whole', 'Zmień nazwę rodziny…': 'Rename family…',
   'Nazwa rodziny': 'Family name', 'nazwa rodziny: {0}': 'family name: {0}', 'Rozwiąż tę rodzinę': 'Dissolve this family', 'każdy projekt wraca do swojej': 'each project goes back to its own',
   'rozwiązana rodzina: {0}': 'dissolved family: {0}', 'Zrób z niej teczkę': 'Make it a folder', 'jeden kafel zamiast {0}; dwuklik otwiera': 'one tile instead of {0}; double-click opens',
+  'nadmuchane projekty': 'projects inflated', 'projekty z powrotem na Ścianie': 'projects back on the Wall', 'Nadmuchaj': 'Inflate', 'Spuść powietrze': 'Let the air out',
+  'Projekty rosną z miejsca, aż wypełnią całe okno: im więcej roboty, tym większy': 'Projects swell where they lie until they fill the window: the more work, the bigger', 'Te same projekty wracają kartami na Ścianę, tam gdzie leżały': 'The same projects go back to cards on the Wall, where they lay',
   'Wróć pod regułę: cała rodzina': 'Back under the rule: whole family', 'rodzina pod regułę': 'family under the rule', 'nadmuchanie od nowa': 'inflate again',
   'Niech Start ułoży wszystko od nowa': 'Let Start arrange everything again',
   'wszystko, co ułożyła ręka, wraca na miejsca od Startu; Ctrl+Z oddaje układ': 'everything the hand arranged returns to places from Start; Ctrl+Z gives back the layout', 'ułożenie od nowa': 'arrange again',
@@ -11067,7 +11069,7 @@ function renderWall(box, c) {
     clearTimeout(camT);
     camT = setTimeout(() => {
       // „calosc”: the view is still the one „show everything” gave, kept with the camera so a redrawn wall knows it too
-      c.setView({ ...(c.view() || {}), cam: { cx: Math.round(cam.cx), cy: Math.round(cam.cy), z: Math.round(cam.z * 1000) / 1000 }, calosc: jestCalosc() ? (fitBy.all ? 'all' : 'tak') : undefined });
+      c.setView({ ...(c.view() || {}), cam: { cx: Math.round(cam.cx * 100) / 100, cy: Math.round(cam.cy * 100) / 100, z: Math.round(cam.z * 1e5) / 1e5 }, calosc: jestCalosc() ? (fitBy.all ? 'all' : 'tak') : undefined, wh: [W, H] });
       if (!zLogged || Math.abs(Math.log(cam.z / zLogged)) > 0.15) { zLogged = cam.z; logEv(t('ściana: przybliżenie {0}%', Math.round(cam.z * 100))); }
     }, 250);
   };
@@ -11955,6 +11957,9 @@ function renderWall(box, c) {
   const api = { panelT: () => panelT?.przelacz(), sklad: skladUstaw, paint: () => paint(), fit: () => fit(true), addNote: () => addNote(), addFrame: () => addFrame(), zoomBy: f => zoomAt(cam.z * f), picked, cam: () => cam, setCam: c1 => { cam = { ...cam, ...c1 }; paint(); saveCam(); }, aspect: () => (W && H ? W / H : 1.6) };
   WALLS.set(c.id, api);
   c.onSel(name => { const k = 'c:' + name; if (!(picked.size === 1 && picked.has(k))) { if (![...picked].some(x => x === k)) { picked.clear(); picked.add(k); } } paint(); });
+  /* A wall drawn again in the same field (Ctrl+Z, a reload, the map let down) does not move under his eyes because of a card he had put further out: it moves only when something would not be seen
+     (25 Dec, found by going to the map and back: every card stood 22 px beside its place) */
+  let swieza = true; const bezZmian = () => { const v = c.view(), bb = wallBBox(st, vm()); return !!v && Array.isArray(v.wh) && v.wh[0] === W && v.wh[1] === H && sx(bb.x) >= 0 && sy(bb.y) >= 0 && sx(bb.x + bb.w) <= W && sy(bb.y + bb.h) <= H; };
   const ro = new ResizeObserver(() => {
     const nw = el.clientWidth, nh = el.clientHeight;
     if (!nw || !nh) return;
@@ -11964,8 +11969,8 @@ function renderWall(box, c) {
     W = nw; H = nh;
     if (pending) { pending = false; wallPrepare(st, W / H < 0.8 ? clamp(W / H * 0.7, 0.4, 0.7) : W / H); c.save(); cam = null; }
     if (!cam) { cam = fitCam(false, true); fitBy = { ...cam, all: false, sam: true }; saveCam(); }
-    else if (calosc) { cam = fitCam(fitBy.all, fitBy.sam); fitBy = { ...cam, all: fitBy.all, sam: fitBy.sam }; saveCam(); }
-    paintNow();
+    else if (calosc && !(swieza && bezZmian())) { cam = fitCam(fitBy.all, fitBy.sam); fitBy = { ...cam, all: fitBy.all, sam: fitBy.sam }; saveCam(); }
+    swieza = false; paintNow();
   });
   ro.observe(el);
   const onTheme = () => paint();
@@ -12023,11 +12028,61 @@ function wallCtx(c) {
   const sel = h('select', { class: 'jk-sel-in', 'aria-label': t('Rozmiar kart według'),
     onchange: e => { c.commit(t('rozmiar kart według: {0}', e.target.selectedOptions[0].text), () => { st.size = e.target.value; }); c.save(); } },
     WALL_DRV.map(([v, tx]) => h('option', { value: v, selected: (st.size || 'a28') === v, text: t(tx) })));
-  return [...(c.phone ? [] : [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar:') }), sel)]),
+  return [nadPrzycisk(c), ...(c.phone ? [] : [h('label', { class: 'jk-ctl' }, h('span', { text: t('Rozmiar:') }), sel)]),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ułóż karty od nowa: według rodzin, życia albo świeżości'), onclick: e => arrangeMenu(e.currentTarget, c) }, icon('grid4', 13), h('span', { class: 'lab', text: t('Ułóż…') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Nowa notatka na środku widoku (albo dwuklik w pustym miejscu)'), onclick: () => WALLS.get(c.id)?.addNote() }, icon('note', 13), h('span', { class: 'lab', text: t('Notatka') })),
     h('button', { class: 'jk-tb', type: 'button', title: t('Ramki, powiązania, mapka'), onclick: e => wallViewMenu(e.currentTarget, c) }, icon('eye', 13), h('span', { class: 'lab', text: t('Widok') }))];
 }
+
+/* ---------- the Wall and the map are two states of one place (25 Dec 2026, Opus czatu) ----------
+   Jozz, 13 Nov: „jedynie miejsce dla mnie to sciana i przegląd, który dzisiaj uważam ze powinno być jednym erkanem startowym (…) bo w ejdnym brakuje mi tego co jest w drugim”;
+   16 Nov: „co gdyby był przełącznik który nagle nadmuchiwał by wszystkie projekty, tak aby zajmowały całe okno tak jak jest to w przeglądzie”.
+   So the window with cards has „Nadmuchaj”: every card swells where it lies until together they fill the window, the more work in a project the bigger; the window with the map has
+   „Spuść powietrze”: the same projects fall back to where they lay on the Wall. Each state keeps what it had (places, notes, the eye) in the window itself, so going there and
+   back loses nothing, and Ctrl+Z goes back like after any other step. */
+const NAD_INNE = { sciana: 'mapa', mapa: 'sciana' }, nadSelektor = '.wc[data-repo], svg.map g.parcel[data-repo]';
+/* a card is glass over the wall; in flight it would show every other card under it. This is the colour the eye sees: the glass laid on what is behind it */
+let nadPl = null; function nadPelny(kolor, tlo) { nadPl ||= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }); nadPl.clearRect(0, 0, 1, 1); for (const k of [tlo, kolor]) { nadPl.fillStyle = 'transparent'; nadPl.fillStyle = k; nadPl.fillRect(0, 0, 1, 1); } const [r, g, b] = nadPl.getImageData(0, 0, 1, 1).data; return `rgb(${r}, ${g}, ${b})`; }
+/* where every project stands now, in px of the screen, with its colour and its name as they are drawn */
+function nadZbierz(id) {
+  const rt = RT.get(id), m = new Map(), b = rt && rt.el.querySelector('.wbody'); if (!b) return m; const p = b.getBoundingClientRect(); let za = 'rgb(128, 128, 128)'; for (let e = b; e; e = e.parentElement) { const k = getComputedStyle(e).backgroundColor; if (!/^transparent$|, 0\)$|\/ 0\)$/.test(k)) { za = k; break; } }
+  for (const e of rt.el.querySelectorAll(nadSelektor)) {
+    const mapa = e.tagName.toLowerCase() === 'g', k = mapa ? e.querySelector('rect') || e : e, r = k.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    const s = getComputedStyle(k), im = e.querySelector(mapa ? 'text.pname' : '.wc-name'), si = im && getComputedStyle(im), ri = im && im.getClientRects().length ? im.getBoundingClientRect() : null;
+    m.set(e.dataset.repo, { x: r.left - p.left, y: r.top - p.top, w: r.width, h: r.height, tlo: nadPelny(mapa ? s.fill : s.backgroundColor, za), rog: mapa ? 2 : parseFloat(s.borderTopLeftRadius) || 0, napis: im ? [...im.children].map(q => q.textContent.trim()).join('\n') || im.textContent.trim() : '', px: si && ri && !(ri.height > ri.width * 1.3 && im.textContent.trim().length > 4) ? parseFloat(si.fontSize) * (mapa ? 1 : r.width / (e.offsetWidth || r.width)) : 0, barwa: si ? (mapa ? si.fill : si.color) : '', kroj: si ? si.fontFamily : '', gr: si ? si.fontWeight : '', nx: ri ? ri.left - r.left : 0, ny: ri ? ri.top - r.top : 0, widac: r.right > p.left && r.left < p.right && r.bottom > p.top && r.top < p.bottom });
+  }
+  return m;
+}
+/* the flight: light copies travel over the window, the real thing waits under them and takes a click the whole time */
+function nadLec(id, przed, od) {
+  const s = cialoSila(), rt = RT.get(id); if (!s || !rt || !przed.size) return; let prob = 0; rt.el.classList.add('nad-leci');
+  const koniec = () => { rt.el.classList.remove('nad-leci'); rt.el.querySelector('.nad-pole')?.remove(); };
+  const rusz = () => {
+    if (!RT.get(id)) return; const po = nadZbierz(id); if (!po.size && ++prob < 20) { requestAnimationFrame(rusz); return; } const b = rt.el.querySelector('.wbody'); if (!po.size || !b) { koniec(); return; }
+    const W = b.clientWidth, pole = h('div', { class: 'nad-pole', 'aria-hidden': 'true', style: `left:${b.offsetLeft}px;top:${b.offsetTop}px;width:${b.offsetWidth}px;height:${b.offsetHeight}px` }); rt.el.querySelector('.nad-pole')?.remove(); b.parentNode.append(pole); let ost = 0;
+    for (const [n, z] of po) {
+      const a = przed.get(n) || { ...z, x: z.x + z.w * .4, y: z.y + z.h * .4, w: z.w * .2, h: z.h * .2, px: 0 }; if (!a.widac && !z.widac) continue;
+      const zwl = s < 1 ? 0 : Math.min(110, Math.hypot(a.x + a.w / 2 - od.x, a.y + a.h / 2 - od.y) / (W || 1) * 120), czas = s < 1 ? 260 : 460, k = h('div', { class: 'nad-k' }, h('span', { text: z.napis || a.napis }));
+      const kl = q => ({ transform: `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`, width: q.w.toFixed(1) + 'px', height: q.h.toFixed(1) + 'px', borderRadius: q.rog + 'px' }), far = q => ({ backgroundColor: q.tlo }), pis = q => ({ color: q.barwa || 'transparent', opacity: q.px > 4 ? 1 : 0 }), nap = q => ({ transform: `translate(${q.nx.toFixed(1)}px,${q.ny.toFixed(1)}px)`, fontSize: Math.max(1, q.px).toFixed(1) + 'px' });
+      pole.append(k); k.firstChild.style.fontFamily = z.kroj || a.kroj; k.firstChild.style.fontWeight = z.gr || a.gr; const o = { duration: czas, delay: zwl, easing: s < 1 ? CIALO_MIARA : cialoSprezyna(0.78), fill: 'both' }; const o2 = { duration: czas * 0.5, delay: zwl, easing: 'ease-out', fill: 'both' }; cialoAnim(k, [kl(a), kl(z)], o); cialoAnim(k, [far(a), far(z)], o2); cialoAnim(k.firstChild, [pis(a), pis(z)], o2); // the colour comes in half the way: it is the new place that grows, not a grey thing that turns green at the end
+      cialoAnim(k.firstChild, [nap({ nx: 0, ny: 0, ...a }), nap({ nx: 0, ny: 0, ...z })], o); ost = Math.max(ost, czas + zwl);
+    }
+    setTimeout(() => { rt.el.classList.remove('nad-leci'); cialoAnim(pole, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' }).finished.then(koniec, koniec); setTimeout(koniec, 400); }, ost * 0.86);
+  };
+  requestAnimationFrame(rusz);
+}
+function nadmuchaj(id, przycisk) {
+  const w = L.wins[id], na = w && NAD_INNE[w.type]; if (!na) return; const rt = RT.get(id), b = rt && rt.el.querySelector('.wbody').getBoundingClientRect(), g = przycisk && przycisk.getBoundingClientRect(), przed = nadZbierz(id);
+  przerwijZoom(id); celReki.delete(id);
+  commit(na === 'mapa' ? t('nadmuchane projekty') : t('projekty z powrotem na Ścianie'), () => {
+    const x = L.wins[id], { druga, ...st } = x.st || {}, d = druga && druga.t === na ? druga : { st: {} };
+    const stad = { t: x.type, st, ...(x.z ? { z: x.z } : {}) }; x.type = na; x.z = d.z || 1; x.st = { ...d.st, druga: stad }; bezBoku(L, id);
+  });
+  nadLec(id, przed, g && b ? { x: g.left + g.width / 2 - b.left, y: g.top - b.top } : { x: 0, y: 0 });
+}
+const nadPrzycisk = c => h('button', { class: 'jk-tb nad-b', type: 'button', title: c.win.type === 'sciana' ? t('Projekty rosną z miejsca, aż wypełnią całe okno: im więcej roboty, tym większy') : t('Te same projekty wracają kartami na Ścianę, tam gdzie leżały'), onclick: e => nadmuchaj(c.id, e.currentTarget) },
+  icon(c.win.type === 'sciana' ? 'nadmuchaj' : 'spusc', 13), h('span', { class: 'lab', text: c.win.type === 'sciana' ? t('Nadmuchaj') : t('Spuść powietrze') }));
+Object.assign(ICONS, { nadmuchaj: 'M6 6L2.5 2.5M2.5 5.5v-3h3 M10 6l3.5-3.5M10.5 2.5h3v3 M6 10l-3.5 3.5M2.5 10.5v3h3 M10 10l3.5 3.5M13.5 10.5v3h-3', spusc: 'M2.5 2.5L6 6M6 3v3H3 M13.5 2.5L10 6M10 3v3h3 M2.5 13.5L6 10M6 13v-3H3 M13.5 13.5L10 10M10 13v-3h3' });
 
 /* ---------- what a window can show ----------
    follows: shows the selected project (unless the window is pinned to one)
@@ -12434,7 +12489,7 @@ ICONS.klawiatura = 'M1.5 4.5h13v7h-13z M4 7h.01 M6.5 7h.01 M9 7h.01 M11.5 7h.01 
 const TYPES = {
   wybor: { name: 'Pusty', glyph: 't_wybor', desc: 'Wybierz, co ma tu być.', sized: true, render: (box, c) => box.append(...[lostNote(c), chooser(c)].filter(Boolean)) }, // append(null) wrote „null” under the bar (old v6.4.1 too; blind hand 8 Dec)
   mapa: { group: 'all', name: 'Mapa działek', glyph: 't_mapa', sized: true, fill: true, zoomKey: true, wheelZoom: true,
-    desc: 'Każde repo to działka w swojej rodzinie. Kolor: jak żywy był projekt w chwili danych. Działkę i nazwę rodziny przekładasz ręką na inne miejsce.', render: renderMap },
+    desc: 'Każde repo to działka w swojej rodzinie. Kolor: jak żywy był projekt w chwili danych. Działkę i nazwę rodziny przekładasz ręką na inne miejsce.', render: renderMap, ctx: c => [nadPrzycisk(c)] },
   sciana: { group: 'all', name: 'Ściana projektów', glyph: 't_sciana', fill: true, noZoom: true,
     desc: 'Twoja ściana: karty projektów, ramki i notatki. Układasz je ręką; przybliżenie pokazuje więcej.', render: renderWall, ctx: wallCtx },
   kataster: { group: 'all', name: 'Kataster', glyph: 't_kataster',
@@ -28820,6 +28875,7 @@ ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.
    gesture needs and the card with two or three moves to make: the same one that comes with a desk from an agent, so he ticks them, says at each how it went and hands it back
    (25 Dec, after „Buduję statek”: „ciekawy sposub przekazywania mi testuw”; until then there was a note that led nowhere). The same card always leads to the same desk, so they do not pile up. Windows: shares of the desk, as in pulpit/1 */
 const CN_PROBY = {
+  'nadmuchaj': { okna: [{ typ: 'sciana', x: 0.01, y: 0.02, w: 0.7, h: 0.95 }], kroki: ['Kliknij „Nadmuchaj” w pasku Ściany.', 'Zamień dwie działki miejscami, a potem spuść powietrze.', 'Która z nich ma być Twoim ekranem na wejście?'] },
   'okna-male': { okna: [{ typ: 'mapa', x: 0.02, y: 0.03, w: 0.46, h: 0.6 }, { typ: 'puls', x: 0.5, y: 0.03, w: 0.4, h: 0.4 }], kroki: ['Schowaj okno kreską w jego rogu i najedź na guzik na dole.', 'Naciśnij W i znajdź okiem ten pulpit między innymi.', 'Kliknij jego obrazek: wracasz.'] },
   'slowo-przy-kroku': { kroki: ['Kliknij „dopisz słowo” pod tym krokiem i napisz cokolwiek.', 'Odhacz go i naciśnij „Oddaj…”: słowo pójdzie do mnie, na swoje miejsce.'] },
   'mapa-pod-reka': { okna: [{ typ: 'mapa', x: 0.01, y: 0.02, w: 0.7, h: 0.95 }], kroki: ['Złap działkę i puść ją na sąsiedniej: zamienią się miejscami.', 'Puść ją na innej rodzinie: przejdzie do niej w każdym oknie.', 'Dwuklik otwiera kartę projektu. Ctrl+Z oddaje każdy ruch.'] },
@@ -28846,6 +28902,7 @@ const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PR
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'nadmuchaj', kiedy: '2026-12-25T18:55:00+01:00', kto: 'Opus czatu', co: 'Ściana puchnie do mapy', zdanie: '„Nadmuchaj” w pasku Ściany: karty rosną z miejsca, aż wypełnią całe okno, im więcej roboty, tym większe. „Spuść powietrze” na mapie oddaje je tam, gdzie leżały. Jedno okno zamiast dwóch ekranów.', link: '#proba~nadmuchaj', obraz: 'nadmuchaj', film: 1 },
   { id: 'slowo-przy-kroku', kiedy: '2026-12-25T17:03:00+01:00', kto: 'Opus czatu', co: 'Próbę oddajesz jednym ruchem', zdanie: 'Karta z „Co nowego” rozkłada pulpit z krokami. Odhaczasz je, przy każdym dopisujesz, jak poszło, i oddajesz, a słowa trafiają do tego, kto to zrobił. Tak samo na stanowisku od agenta.', link: '#proba~slowo-przy-kroku', obraz: 'slowo-przy-kroku', film: 1 },
   { id: 'okna-male', kiedy: '2026-12-25T17:02:00+01:00', kto: 'Opus czatu', co: 'Widać, co w oknie stoi', zdanie: 'We „Wszystkich pulpitach” (klawisz W) mapa, Start i wykresy wyglądają tak, jak je zostawiłeś. Ręka nad guzikiem okna na dole pokazuje to okno, także schowane.', link: '#wszystkie-pulpity', obraz: 'okna-male', film: 1 },
   { id: 'tekstury-relief', kiedy: '2026-12-25T17:01:00+01:00', kto: 'Opus czatu', co: 'Relief z gliny, lampy po zmroku', zdanie: 'W Teksturach malujesz relief, a kostka robi się gliną w świetle z boku. Malujesz światło i zapada noc. Model z Blockbencha zostaje w pracy cały: po odświeżeniu stoi, a jedno Ctrl+Z oddaje kształt razem z malunkiem.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'tekstury-relief', film: 1 },

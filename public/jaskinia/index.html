@@ -1290,6 +1290,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .whead.ciasno2 .jk-pin span, .whead.ciasno2 .ok-narz:not(.ok-suw) .ok-opis, .whead.ciasno2 .ok-narz:not(.ok-suw):has(> svg) > span { display: none; }
 .whead.ciasno3 .gra-wer { min-width: 0; flex: none; } .whead.ciasno3 .gra-wer span { display: none; }
 .whead.ciasno4 .jk-pin, .whead.ciasno4 .ok-narz:not(.ok-suw):not(.ok-pow):not(.on), .whead.ciasno4 .ok-pokoj { display: none; }
+.whead.ciasno3 .jk-ctl > span, .whead.ciasno5 .jk-tb:not(.nad-b) .lab { display: none; }
 .whead.ciasno5 .ok-suw .ok-opis, .whead.ciasno5 .ok-suw:has(> svg) > span { display: none; }
 .ok-biegu { flex: 0 1 auto; min-width: 0; max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6aa8ff; color: light-dark(#1f63c9, #6aa8ff); font-size: 12px; font-weight: 600; } /* a part of the game that has just gone in (52m-moduly.js) */
 .whead.ciasno6 .gra-wer, .whead.ciasno6 .ok-narz:not(.ok-suw), .whead.ciasno6 .jk-proj .cv { display: none; }
@@ -3263,6 +3264,12 @@ iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
 .alt-k b { font-size: 13px; } .alt-k small { font-size: 11.5px; color: var(--ink-3); }
 @media (prefers-reduced-motion: reduce) { .wsz-k, .wsz-mini { transition: none; } }
 :root[data-motion="less"] .wsz-k, :root[data-motion="less"] .wsz-mini { transition: none; }
+
+/* the Wall and the map, one place: light copies of the projects fly between the two, the real thing waits under them (30b-nadmuchaj.js) */
+.jk .nad-pole { position: absolute; z-index: 6; overflow: hidden; pointer-events: none; contain: strict; }
+.jk .nad-k { position: absolute; left: 0; top: 0; overflow: hidden; will-change: transform, width, height; }
+.jk .nad-k > span { position: absolute; left: 0; top: 0; transform-origin: 0 0; line-height: 1.02; white-space: pre; }
+.jk .win.nad-leci .wbody .wc, .jk .win.nad-leci .wbody svg.map g.parcel { opacity: 0; transition: none; }
 
 </style>
 <div id="layer"></div>

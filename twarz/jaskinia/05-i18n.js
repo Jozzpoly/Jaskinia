@@ -2157,6 +2157,8 @@ const EN = {
   'ułożenie od Startu, wielkości z miary, GitHub, nowy projekt': 'arrangement from Start, sizes from the measure, GitHub, new project', 'Home wraca do całości': 'Home returns to the whole', 'Zmień nazwę rodziny…': 'Rename family…',
   'Nazwa rodziny': 'Family name', 'nazwa rodziny: {0}': 'family name: {0}', 'Rozwiąż tę rodzinę': 'Dissolve this family', 'każdy projekt wraca do swojej': 'each project goes back to its own',
   'rozwiązana rodzina: {0}': 'dissolved family: {0}', 'Zrób z niej teczkę': 'Make it a folder', 'jeden kafel zamiast {0}; dwuklik otwiera': 'one tile instead of {0}; double-click opens',
+  'nadmuchane projekty': 'projects inflated', 'projekty z powrotem na Ścianie': 'projects back on the Wall', 'Nadmuchaj': 'Inflate', 'Spuść powietrze': 'Let the air out',
+  'Projekty rosną z miejsca, aż wypełnią całe okno: im więcej roboty, tym większy': 'Projects swell where they lie until they fill the window: the more work, the bigger', 'Te same projekty wracają kartami na Ścianę, tam gdzie leżały': 'The same projects go back to cards on the Wall, where they lay',
   'Wróć pod regułę: cała rodzina': 'Back under the rule: whole family', 'rodzina pod regułę': 'family under the rule', 'nadmuchanie od nowa': 'inflate again',
   'Niech Start ułoży wszystko od nowa': 'Let Start arrange everything again',
   'wszystko, co ułożyła ręka, wraca na miejsca od Startu; Ctrl+Z oddaje układ': 'everything the hand arranged returns to places from Start; Ctrl+Z gives back the layout', 'ułożenie od nowa': 'arrange again',
