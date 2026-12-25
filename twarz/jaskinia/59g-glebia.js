@@ -105,13 +105,17 @@ function glZabierz(rz, p) { // record of the step → { wpis, m, sp }: it leaves
 /* Ctrl+Z of such a step, before its layout `L1` goes on the screen: every thing leaves the desk it lies on now, a closed one too, and stands here with what it says now */
 function glCofa(z, L1) {
   const D = glDod(L1), swoje = new Map(z.rz.filter(r => r.na).map(r => [r.na, r.id]));
-  for (const [r, { wpis, m }] of glZabierz(z.rz, z.p)) { if (m) r.m = m; if (wpis && D[r.id]) D[r.id] = Array.isArray(wpis.w) ? { ...wpis, w: wpis.w.map(x => swoje.get(x) || x) } : wpis; }
+  for (const [r, { wpis, m }] of glZabierz(z.rz, z.p)) {
+    if (m) r.m = m; if (!wpis || !D[r.id]) continue; const byl = JSON.stringify(D[r.id]), teraz = D[r.id] = Array.isArray(wpis.w) ? { ...wpis, w: wpis.w.map(x => swoje.get(x) || x) } : wpis; if (JSON.stringify(teraz) === byl) continue;
+    // written inside, so no step of this desk: the older steps that hold the words it went in with take the new ones too, or the next Ctrl+Z, of another thing, would bring the old words back (the second line, 25 Dec)
+    for (const k of arr(obj(hist[space.id]).undo)) if (k.L && JSON.stringify(glDod(k.L)[r.id]) === byl) { const P1 = glLuzno(k.L.podloga); P1.d.regula.dodane[r.id] = clone(teraz); k.L = { ...k.L, podloga: P1 }; }
+  }
   for (const k of GL.kafle) k.rysuj();
 }
 const glPonow = (z, L0) => glWloz(glDaj(z), z.rz, Object.fromEntries(z.rz.map(r => [r.id, glDod(L0)[r.id] || null]))); // Ctrl+Y, from the desk as it stands before the things leave it again
 /* whether the desk of this picture can take them; when not, he hears why, and nothing has moved. A desk with Start under its windows keeps nothing of its own, one that has not come from the house yet would lose what it has there */
 function glPrzyjmie(w, rzeczy) {
-  const sp = glZnany(w.p), P0 = sp && sp.L.podloga, nie = s => { jtoast(s, null, 8000); return false; }; if (!P0) return true;
+  const sp = glZnany(w.p), P0 = sp && sp.L.podloga, nie = s => { jtoast(s, null, 8000); return false; }; if (w.p === space.id) return nie(t('To obraz pulpitu, na którym to już leży.')); if (!P0) return true; // a picture of the desk he is on (copied out, pasted inside): the engine holds this desk as it was, so what is written past it is gone with its next step
   if (P0.start) return nie(t('Na pulpicie „{0}” leży Start, wspólny dla wszystkich. Połóż to na innym pulpicie.', spaceName(sp))); if (!P0.d) return nie(t('Pulpit „{0}” dopiero idzie z domu. Spróbuj za chwilę.', spaceName(sp)));
   return JSON.stringify(P0.d).length + JSON.stringify(rzeczy).length <= PODLOGA_ZNAKOW || nie(t('Pulpit „{0}” jest pełny: zdejmij z niego coś albo połóż to gdzie indziej.', spaceName(sp)));
 }
