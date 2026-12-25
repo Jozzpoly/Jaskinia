@@ -72,7 +72,7 @@ async function rodzPrzenies(names, fam, nazwa = null) {
   const cisza = setTimeout(() => jtoast(t('Czekam, aż dom odpowie…'), null, 12000), 900), nieWyszlo = err => { console.error(err); jtoast(t('Nie udało się zmienić rodziny: {0}', bezSieci(err).slice(0, 120))); };
   try {
     const przed = await rodzDaj(zm, nazwy), kto = names.length === 1 ? R[names[0]].short : tn(names.length, 'projekt', 'projekty', 'projektów'), gdzie = nazwa || (fam === null ? t('swoja rodzina') : rodzNazwa(fam));
-    krokWspolny(t('do rodziny: {0}', gdzie), () => { rodzDaj(przed.zm, przed.nazwy).catch(nieWyszlo); }, [], { ponow: () => { rodzDaj(zm, nazwy).catch(nieWyszlo); } });
+    krokWspolny(t('zmiana rodziny na: {0}', gdzie), () => { rodzDaj(przed.zm, przed.nazwy).catch(nieWyszlo); }, [], { ponow: () => { rodzDaj(zm, nazwy).catch(nieWyszlo); } });
     jtoast(k === '' ? t('„{0}” nie ma teraz rodziny i stoi osobno, w każdym oknie.', kto) : t('„{0}” jest teraz w rodzinie „{1}”, w każdym oknie.', kto, gdzie), { label: t('Cofnij'), act: () => undo() });
   } catch (err) { nieWyszlo(err); } finally { clearTimeout(cisza); }
 }

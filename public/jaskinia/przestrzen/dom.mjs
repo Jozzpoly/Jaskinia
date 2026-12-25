@@ -982,7 +982,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     }
     if (g.rodzaj === 'mozaika') {
       if (!g.cel && typeof g.rodzina === 'string') {
-        const ids = [...zaznaczone], ile = ids.length; dajRodzine(ids, g.rodzina, t_('do rodziny: {0}', nazwaRodziny(g.rodzina)));
+        const ids = [...zaznaczone], ile = ids.length; dajRodzine(ids, g.rodzina, t_('zmiana rodziny na: {0}', nazwaRodziny(g.rodzina)));
         powiedzWOknie(ile > 1 ? t_('{0} zaznaczone są teraz w rodzinie „{1}”. Ctrl+Z cofa.', ile, nazwaRodziny(g.rodzina)) : t_('{0} jest teraz w rodzinie „{1}”. Ctrl+Z cofa.', (poId.get(g.id) || {}).nazwa || String(g.id), nazwaRodziny(g.rodzina)));
         popros(); return;
       }
@@ -1590,7 +1590,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     return { label: ids.length > 1 ? t_('Rodzina zaznaczonych ({0})', ids.length) : t_('Rodzina: {0}', nazwaRodziny(jedna)), icon: 'frame', sub: (b) => P.podmenu(b, [
       { head: ids.length > 1 ? t_('Zaznaczone idą do rodziny') : t_('Ten projekt idzie do rodziny') },
       { label: t_('Nowa rodzina…'), desc: ids.length > 1 ? t_('z tych {0}; nazwę dajesz Ty', ids.length) : t_('nazwę dajesz Ty'), icon: 'plus', act: () => nowaRodzina(ids) },
-      { sep: true }, ...klucze.map((k) => ({ label: nazwaRodziny(k), checked: k === jedna, act: () => { if (k !== jedna) dajRodzine(ids, k, t_('do rodziny: {0}', nazwaRodziny(k))); } })),
+      { sep: true }, ...klucze.map((k) => ({ label: nazwaRodziny(k), checked: k === jedna, act: () => { if (k !== jedna) dajRodzine(ids, k, t_('zmiana rodziny na: {0}', nazwaRodziny(k))); } })),
       ...(wyjete.length ? [{ sep: true }, { label: wyjete.length === 1 ? t_('Wróć do swojej: {0}', zDanych.rodziny.get(zDanych.rzeczy.get(wyjete[0])) || t_('Bez rodziny')) : t_('Wróć do swoich rodzin'), icon: 'reset', act: () => dajRodzine(wyjete, null, t_('do swojej rodziny')) }] : []),
     ]) };
   }

@@ -403,7 +403,7 @@ ICONS.klawiatura = 'M1.5 4.5h13v7h-13z M4 7h.01 M6.5 7h.01 M9 7h.01 M11.5 7h.01 
 const TYPES = {
   wybor: { name: 'Pusty', glyph: 't_wybor', desc: 'Wybierz, co ma tu być.', sized: true, render: (box, c) => box.append(...[lostNote(c), chooser(c)].filter(Boolean)) }, // append(null) wrote „null” under the bar (old v6.4.1 too; blind hand 8 Dec)
   mapa: { group: 'all', name: 'Mapa działek', glyph: 't_mapa', sized: true, fill: true, zoomKey: true, wheelZoom: true,
-    desc: 'Każde repo to działka w swojej rodzinie. Kolor: jak żywy był projekt w chwili danych. Działkę i nazwę rodziny przekładasz ręką na inne miejsce.', render: renderMap },
+    desc: 'Każde repo to działka w swojej rodzinie. Kolor: jak żywy był projekt w chwili danych. Działkę i nazwę rodziny przekładasz ręką na inne miejsce.', render: renderMap, ctx: c => [mapaPrzycisk(c)] },
   sciana: { group: 'all', name: 'Ściana projektów', glyph: 't_sciana', fill: true, noZoom: true,
     desc: 'Twoja ściana: karty projektów, ramki i notatki. Układasz je ręką; przybliżenie pokazuje więcej.', render: renderWall, ctx: wallCtx },
   kataster: { group: 'all', name: 'Kataster', glyph: 't_kataster',

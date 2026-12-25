@@ -271,7 +271,7 @@ function agoShort(ms) {
   if (sec < 90) return t('przed chwilą');
   if (sec < 3600) return t('{0} min temu', Math.round(sec / 60));
   if (sec < DAY) return t('{0} godz. temu', Math.round(sec / 3600));
-  return t('{0} temu', tn(Math.max(1, Math.round(sec / DAY)), 'dzień', 'dni', 'dni'));
+  return ago(Math.round(ms / 1000)); // days as everywhere else: by the calendar
 }
 /* what the house counts itself and what still comes from the old Jaskinia's file (estate.zrodla.pola, worker/jaskinia-dane.mjs) */
 function polaZDomu() {
@@ -515,7 +515,7 @@ const zGier = () => zGierZnak() || (miejsceJa === false && hasMiejsce() ? '/' : 
 // a link to one game: for him it takes the whole field, not a window in the middle of a cockpit he has never seen
 function goscNaCalePole() {
   if (zLinku) drzwiStart.then(() => {
-    const id = L.focus, w = L.wins[id]; if (!goscZLinku() || !w || w.type !== 'gra' && !narzedzieOkna(w) || w.st && w.st.oglad) return;
+    const id = L.focus, w = L.wins[id]; if (!goscZLinku() || !w || w.type !== 'gra' && !narzedzieOkna(w) || w.st && w.st.oglad || space && pulpitC(space)) return; // a desk somebody laid out is seen whole: one window over it would hide the rest and the card
     if (phone) { if (pelnyTel !== id) pelnyTelefon(id, true); } else if (L.max !== id) toggleMax(id);
   });
 }
@@ -2956,10 +2956,10 @@ function krokKolejnosci(bylo) {
   const jest = store.spaces.map(s => s.id), wez = l => { const m = x => { const n = l.indexOf(x.id); return n < 0 ? l.length : n; }; store.spaces.sort((a, b) => m(a) - m(b)); renderTabs(); persist(); }; if (jest.join() === bylo.join()) return;
   krokWspolny(t('kolejność pulpitów'), () => wez(bylo), [], { ponow: () => wez(jest) });
 }
-function zamknijPulpit(id) {
+function zamknijPulpit(id, mow = '') {
   const sp = store.spaces.find(x => x.id === id), bylem = store.cur; let tr = sp && deleteSpace(id, true); if (!tr) return null; const nazwa = spaceName(sp), ile = store.trash.filter(x => x.kind === 'space' && obj(x.data).z === id).length;
   const krok = krokWspolny(t('zamknięcie pulpitu „{0}”', nazwa), () => { const cur = store.cur; if (restoreTrash(tr.id, true) && bylem !== id && store.spaces.some(s => s.id === cur)) setSpace(cur); }, [], { ponow: () => { tr = deleteSpace(id, true) || tr; } });
-  jtoast(ile ? t('Pulpit „{0}” leży w koszu, a z nim {1} z jego wnętrza.', nazwa, tn(ile, 'pulpit', 'pulpity', 'pulpitów')) : t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } }); return tr;
+  jtoast(mow || (ile ? t('Pulpit „{0}” leży w koszu, a z nim {1} z jego wnętrza.', nazwa, tn(ile, 'pulpit', 'pulpity', 'pulpitów')) : t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa)), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } }); return tr;
 }
 function renameSpace(id) {
   const sp = store.spaces.find(x => x.id === id);

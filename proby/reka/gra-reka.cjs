@@ -56,7 +56,9 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   ok('G5 ręka na pasku okna gry: klawisze wracają do Jaskini od razu, Ctrl+Spacja daje grę na cały ekran', s2.ae !== 'IFRAME' && !s2.znaczek && mx === gra.id, JSON.stringify({ s2, mx }));
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   ok('G5b Esc wraca do układu', !(await p.evaluate(() => window.__JASK.L.max)));
-  const g2 = await p.evaluate((id) => { const f = document.querySelector(`section.win[data-id="${id}"] iframe`).getBoundingClientRect(); return [f.x, f.y, f.width, f.height]; }, gra.id);
+  // measured once the game stands: 400 ms after Escape it was still flying back from the whole screen on a busy machine, so „back over the game” landed on the window beside it (G6, about every third run on 25 Dec)
+  const mierz = () => p.evaluate((id) => { const f = document.querySelector(`section.win[data-id="${id}"] iframe`).getBoundingClientRect(); return [f.x, f.y, f.width, f.height]; }, gra.id);
+  let g2 = await mierz(); for (let i = 0, stoi = 0; i < 60 && stoi < 3; i++) { await p.waitForTimeout(100); const q = await mierz(); stoi = q.every((v, k) => v === g2[k]) ? stoi + 1 : 0; g2 = q; }
   const tx = g2[0] + g2[2] / 2, ty = g2[1] + g2[3] * 0.62;
   // back over the game, then a slip over its edge and back: the keys stay with the game
   await p.mouse.move(tx, ty, { steps: 6 }); await p.waitForTimeout(300);

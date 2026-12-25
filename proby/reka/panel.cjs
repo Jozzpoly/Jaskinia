@@ -15,7 +15,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   const widacPaneli = await p.evaluate(() => [...document.querySelectorAll('.wpn')].filter(e => getComputedStyle(e).display !== 'none').length);
   ok('A0 na starcie żaden panel N nie stoi na ekranie (zamknięty nic nie zostawia)', widacPaneli === 0, String(widacPaneli));
   // fokus na Mapie: klik w pasek okna
-  await p.mouse.click(m0.r[0] + 200, m0.r[1] + 12); await p.waitForTimeout(200);
+  await p.mouse.click(m0.r[0] + m0.r[2] * 0.5, m0.r[1] + 12); await p.waitForTimeout(200);
   await p.keyboard.press('n'); await p.waitForTimeout(700);
   const m1 = await okno('Mapa');
   ok('A1 N w Mapie: obok mapy staje panel z kartą zaznaczonego projektu', m1.pn && m1.pn.w >= 240 && /JV Web/.test(m1.pn.tekst), JSON.stringify(m1.pn));
@@ -34,7 +34,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   const m4 = await okno('Mapa');
   ok('C2 po przeładowaniu panel stoi tak samo (otwarty, ta sama szerokość)', m4.pn && Math.abs(m4.pn.w - m3.pn.w) <= 2, JSON.stringify(m4.pn));
   // N jeszcze raz chowa
-  await p.mouse.click(m4.r[0] + 200, m4.r[1] + 12); await p.waitForTimeout(200);
+  await p.mouse.click(m4.r[0] + m4.r[2] * 0.5, m4.r[1] + 12); await p.waitForTimeout(200);
   await p.keyboard.press('n'); await p.waitForTimeout(600);
   const m5 = await okno('Mapa');
   ok('D1 drugie N chowa panel i oddaje miejsce mapie', !m5.pn && m5.body >= m0.body - 2, JSON.stringify([m5.pn, m5.body, m0.body]));

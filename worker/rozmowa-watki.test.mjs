@@ -56,7 +56,7 @@ test('zmiana w domu w trakcie czytania nie ginie: po tym czytaniu idzie jeszcze 
   let wolan = 0; const czeka = [];
   const RZ = { slowa: new Map(), akt: 0, t: 0, wait: null, rysuj: new Set() };
   const rzGet = () => { wolan++; return new Promise((r) => czeka.push(r)); };
-  const rzCzytaj = new Function('RZ', 'rzGet', 'hasMiejsce', 'RZ_SPIS', 'RZ_CO_ILE', 't', 'rzRysuj', 'bezSieci', kod + '\nreturn rzCzytaj;')(RZ, rzGet, () => true, '/x', 1000, (s) => s, () => {}, (e) => String((e && e.message) || e));
+  const rzCzytaj = new Function('RZ', 'rzGet', 'hasMiejsce', 'RZ_SPIS', 'RZ_CO_ILE', 'RZ_CALE_CO', 't', 'rzRysuj', 'bezSieci', kod + '\nreturn rzCzytaj;')(RZ, rzGet, () => true, '/x', 1000, 1800e3, (s) => s, () => {}, (e) => String((e && e.message) || e));
   rzCzytaj(true);
   rzCzytaj(5500); rzCzytaj(5500); // dwa akty w trakcie
   assert.equal(wolan, 1);

@@ -98,6 +98,7 @@ function tn(n, one, few, many) {
   if (prefs.lang === 'en' && typeof EN !== 'undefined' && Array.isArray(EN[one])) return `${fmt(n)} ${n === 1 ? EN[one][0] : EN[one][1]}`;
   return pl(n, one, few, many);
 }
+B.mowJak({ t, tn }); // the shared module (map, ages, counts) speaks with the same dictionary
 const dshort = d => (prefs.lang === 'en' ? DSHORT_EN : DSHORT).format(d);
 
 /* ---------- icons: 16×16, stroked with currentColor ---------- */
