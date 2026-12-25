@@ -53,7 +53,7 @@ test('brak miejsca: odchodzą najstarsze', () => {
 });
 
 test('Ctrl+Z wciśnięte, zanim dom odpowie, czeka na swoją kolej; Start, który się dopiero wczytuje, nie jest zamknięty', async () => {
-  const S50 = czytaj('50-shell.js'), kawalki = wytnij(S50, 'function undo() {', 'function redo() {') + wytnij(S50, 'let startCofa = 0;', 'function afterChange() {');
+  const S50 = czytaj('50-shell.js'), kawalki = 'const zeZnakiemPowrotu = (f) => f();' + wytnij(S50, 'function undo() {', 'function redo() {') + wytnij(S50, 'function cofnijKrok() {', 'function ponowKrok() {') + wytnij(S50, 'let startCofa = 0;', 'function afterChange() {');
   const swiat = (undo, { gotowe = true, jest = ['a'], odp = [{ ok: true, ruchow: 1 }], ms = 20 } = {}) => { const hh = { undo, redo: [] }, log = [], PRZ = new Map(); let ile = 0;
     const inst = { cofnijZDomu: async () => { log.push('dom?'); await new Promise((ok) => setTimeout(ok, ms)); const w = odp[Math.min(ile++, odp.length - 1)]; log.push('dom: ' + (w && w.ok ? 'cofnięte' : 'nic')); return w; } }; if (gotowe) PRZ.set('a', { inst });
     const f = new Function('H', 'PRZ', 'allIds', 'jtoast', 'updateUndoUI', 't', 'replaceL', 'logEv', 'validLayout', 'TYPES', 'clone', 'krokZnaki', 'L', 'PDL_ID', kawalki + 'return { undo };')(() => hh, PRZ, () => jest, (x) => log.push(x), () => {}, (x, ...a) => a.reduce((q, v, i) => q.replace(`{${i}}`, v), x), () => log.push('okna'), () => {}, () => true, {}, (x) => x, () => ({}), {}, { d: 'pulpit', start: 'pulpit-start' });
