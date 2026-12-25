@@ -13962,7 +13962,7 @@ const zGier = () => zGierZnak() || (miejsceJa === false && hasMiejsce() ? '/' : 
 // a link to one game: for him it takes the whole field, not a window in the middle of a cockpit he has never seen
 function goscNaCalePole() {
   if (zLinku) drzwiStart.then(() => {
-    const id = L.focus, w = L.wins[id]; if (!goscZLinku() || !w || w.type !== 'gra' && !narzedzieOkna(w) || w.st && w.st.oglad) return;
+    const id = L.focus, w = L.wins[id]; if (!goscZLinku() || !w || w.type !== 'gra' && !narzedzieOkna(w) || w.st && w.st.oglad || space && pulpitC(space)) return; // a desk somebody laid out is seen whole: one window over it would hide the rest and the card
     if (phone) { if (pelnyTel !== id) pelnyTelefon(id, true); } else if (L.max !== id) toggleMax(id);
   });
 }
