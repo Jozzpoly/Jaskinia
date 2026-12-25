@@ -156,6 +156,7 @@ function startPokazPulpit() { // all of them at once, and back the same way, in 
 const pasNaGorze = () => { const f = L.floats.filter(x => !x.przy).at(-1); return L.max && !(pulpitTu() && isFloat(L.max)) ? L.max : f ? f.id : pulpitTu() && L.focus && hasLeaf(L.tree, L.focus) ? L.focus : null; };
 function startPasKlik(id) { if (pasNaGorze() === id) minimalizuj(id); else naWierzch(id); }
 function startPasRysuj() { // one strip for Start and for a tab that is a desk; there the button that shows the desk stands apart, at the right end
+  if (!PRACE.lista && !PRACE.wait && hasMiejsce() && allIds().some(id => L.wins[id].st && L.wins[id].st.zywaDom)) praceCzytaj().then(l => l && startPasRysuj()).catch(() => {}); // the works' own names
   const cele = [...[...PRZ.values()].filter(p => !p.podloga).map(p => ({ el: p.pasOkien, p })), ...(pulpitTu() && PDL.okna ? [{ el: PDL.okna, pulp: PDL.pulp }] : [])];
   for (const { el, p, pulp } of cele) {
     if (!el || !el.isConnected) continue; if (p && startPasRO && !p.pasWidac) { p.pasWidac = 1; startPasRO.observe(el.parentElement); }

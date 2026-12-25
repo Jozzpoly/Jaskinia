@@ -19,11 +19,21 @@ const winTitle0 = w => nazwaOkna(w);
 
 /* ---- the picture of one tab ---- */
 const wszProjekt = w => { const n = w.pin || (typeOf(w).follows || w.type === 'gra' ? store.sel : null); return n && R[n] ? R[n] : null; };
+/* the picture of a work or a tool, the same its tile on a desk has (startObraz, 54b-na-starcie.js); read once, put in when it comes */
+const WSZ_OBRAZY = new Map();
+function wszObrazRzeczy(wpis, gdzie) {
+  if (!wpis || wpis.r !== 'rzecz' || !['siedlisko', 'gosc'].includes(wpis.k)) return null;
+  const k = wpis.id; if (!WSZ_OBRAZY.has(k)) WSZ_OBRAZY.set(k, startObraz(wpis).catch(() => null).then(o => { WSZ_OBRAZY.set(k, o); return o; }));
+  const o = WSZ_OBRAZY.get(k); if (typeof o === 'string') return o;
+  if (o && o.then) o.then(src => { const el = src && WSZ.el && gdzie(); if (el) el.replaceChildren(h('img', { src, alt: '', decoding: 'async', draggable: 'false' })); }); return null;
+}
+const wszWpis = w => { const st = (w.type === 'przyrzad' && w.st) || {}, p = st.zywaDom || (st.praca && st.praca.id); return p ? { r: 'rzecz', k: 'siedlisko', id: p } : st.gosc && st.gosc.id ? { r: 'rzecz', k: 'gosc', id: st.gosc.id } : null; };
 function wszOknoMini(id, w, r, klasa) {
   const p = wszProjekt(w), o = p && (w.type === 'gra' || w.type === 'karta') && B.obrazGry(p), nazwa = nazwaOkna(w), pelna = nazwa + (p && !nazwa.includes(p.short) ? ': ' + p.short : '');
-  return h('div', { class: 'wsz-win' + klasa, 'data-win': id, 'data-typ': w.type, 'data-n': pelna.toLowerCase(), title: pelna, style: `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%` },
+  const tr = h('span', { class: 'wsz-tr' }, o ? h('img', { src: o.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }) : icon(typeOf(w).glyph, 18, 'wsz-zn'));
+  const el = h('div', { class: 'wsz-win' + klasa, 'data-win': id, 'data-typ': w.type, 'data-n': pelna.toLowerCase(), title: pelna, style: `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%` },
     h('span', { class: 'wsz-gl' }, icon(typeOf(w).glyph, 11), h('b', { text: w.type === 'gra' && p ? p.short : nazwa })),
-    h('span', { class: 'wsz-tr' }, o ? h('img', { src: o.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }) : icon(typeOf(w).glyph, 18, 'wsz-zn')));
+    tr); if (!o) { const src = wszObrazRzeczy(wszWpis(w), () => tr); if (src) tr.replaceChildren(h('img', { src, alt: '', decoding: 'async', draggable: 'false' })); } return el;
 }
 function wszOkna(sp) {
   const L1 = sp.L, { w: W, h: Hh } = wszScena(), proc = r => ({ x: +(r.x / W * 100).toFixed(2), y: +(r.y / Hh * 100).toFixed(2), w: +(r.w / W * 100).toFixed(2), h: +(r.h / Hh * 100).toFixed(2) });
@@ -44,8 +54,8 @@ function wszPulpit(sp) {
     if (!m || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return null;
     const wpis = (regula.dodane || {})[id], ww = m.w || m.szer || 106, hh = m.h || m.wys || 72, p = wpis ? (wpis.r === 'gra' ? R[wpis.repo] : null) : R[id] || R[Object.keys(repoRzeczy()).find(n => repoRzeczy()[n] === id)], o = p && B.obrazGry(p);
     const nazwa = (wpis && (wpis.moja || wpis.n || wpis.tekst)) || (p && p.short) || '';
-    return h('i', { class: 'wsz-ik' + (wpis ? ' r-' + wpis.r : ''), 'data-n': String(nazwa).toLowerCase().slice(0, 60), style: `left:${((m.x - ww / 2) / W * 100).toFixed(2)}%;top:${((m.y - hh / 2) / Hh * 100).toFixed(2)}%;width:${(ww / W * 100).toFixed(2)}%;height:${(hh / H1 * H1 / Hh * 100).toFixed(2)}%` },
-      o ? h('img', { src: o.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }) : h('span', { text: String(nazwa).trim().slice(0, 1).toUpperCase() }));
+    const ik = h('i', { class: 'wsz-ik' + (wpis ? ' r-' + wpis.r : ''), 'data-n': String(nazwa).toLowerCase().slice(0, 60), style: `left:${((m.x - ww / 2) / W * 100).toFixed(2)}%;top:${((m.y - hh / 2) / Hh * 100).toFixed(2)}%;width:${(ww / W * 100).toFixed(2)}%;height:${(hh / H1 * H1 / Hh * 100).toFixed(2)}%` },
+      o ? h('img', { src: o.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }) : h('span', { text: String(nazwa).trim().slice(0, 1).toUpperCase() })); const src = o ? null : wszObrazRzeczy(wpis, () => ik); if (src) ik.replaceChildren(h('img', { src, alt: '', decoding: 'async', draggable: 'false' })); return ik;
   }).filter(Boolean);
   if (P.start && !rzeczy.length) for (let i = 0; i < 12; i++) rzeczy.push(h('i', { class: 'wsz-ik duch', style: `left:${2 + Math.floor(i / 4) * 8}%;top:${5 + (i % 4) * 20}%;width:6.5%;height:14%` }));
   return [tlo, ...rzeczy, h('i', { class: 'wsz-pas' })];
