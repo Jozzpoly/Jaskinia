@@ -2988,7 +2988,8 @@ function ramkaZTarcza(frame, r = null) {
     wr.dataset.nad = '1';
     if (e.pointerType === 'touch' || niesie || drag || root.classList.contains('dragging')) return; // a finger has no keys
     const w = okno(), id = w?.dataset.id;
-    if (!id || !L.wins[id] || document.activeElement === frame) return;
+    if (!id || !L.wins[id]) return;
+    if (document.activeElement === frame) { dajGrzeKlawisze(frame); return; } // a press in the panel over this game took the keys there, while this page still names the game; asking the frame itself settles it
     if (piszeWPolu()) { w.classList.add('gra-czeka'); return; }
     focusWin(id, true);
     dajGrzeKlawisze(frame);

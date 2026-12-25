@@ -48,23 +48,41 @@ function bokOdczep(id) {
   return commit(t('panel jako osobne okno'), () => { const q = L.floats.find(x => x.id === id); delete q.przy; delete q.szer; Object.assign(q, { x: r.x / W, y: r.y / Hh, w: r.w / W, h: r.h / Hh }); if (klucz && L.wins[id].type.startsWith(OKNO_PREF)) L.wins[id].st.zywaPrzy = klucz; });
 }
 /* the picture a window shows: a game's frame without the strip and the chat under it */
+const bokUstapione = new Map(); // window → { w: px given to its panel, fr: how much of that its bare frame gave }
 const bokObraz = rt => rt.body.querySelector('.jk-ramka') || rt.body.querySelector('.jk-live > iframe, .jk-game > iframe') || rt.body;
 function bokPx(f) {
   const rt = RT.get(f.przy); if (!rt || !rt.rect || rt.el.hidden) return null;
-  const s = stageRect(); let o = bokObraz(rt).getBoundingClientRect(); if (o.width < 80 || o.height < 60) o = rt.body.getBoundingClientRect(); if (o.width < 40 || o.height < 40) return null;
+  const s = stageRect(); let o = bokObraz(rt).getBoundingClientRect(); const dal = (bokUstapione.get(f.przy) || {}).fr; if (dal) o = { right: o.right + dal, top: o.top, width: o.width + dal, height: o.height }; if (o.width < 80 || o.height < 60) o = rt.body.getBoundingClientRect(); if (o.width < 40 || o.height < 40) return null;
   const w = Math.round(Math.min(o.width, Math.min(clamp(+f.szer || BOK_SZER, BOK_MIN, BOK_MAX), Math.max(BOK_MIN, o.width * 0.72))));
   return { x: o.right - s.left - w, y: o.top - s.top, w, h: o.height };
 }
 /* the game is told how much of its picture lies under the panel, so it can move its middle, its buttons and its eye to the side that is seen
-   (umowa okna: zakryte); one that does not know the word is simply covered there */
-function bokZakryte(id, prawo) { const e = LIVE.get(id); if (!e || (e.zakryte === prawo && e.zakryteL === e.loads) || (!prawo && !e.zakryte)) return; e.zakryte = prawo; e.zakryteL = e.loads; if (typeof czatMiejsce === 'function') czatMiejsce(id); liveTalk(e, { type: 'zakryte', prawo, lewo: 0, gora: 0, dol: 0 }); }
+   (umowa okna: zakryte) */
+const bokZna = e => !!e && (e.zna === true || !!(e.hello && e.hello.umie.includes('zakryte')));
+function bokZakryte(id, prawo) { const e = LIVE.get(id); if (!e || (e.zakryte === prawo && e.zakryteL === e.loads) || (!prawo && !e.zakryte)) return; e.zakryte = prawo; e.zakryteL = e.loads; liveTalk(e, { type: 'zakryte', prawo, lewo: 0, gora: 0, dol: 0 }); }
+/* One that does not know the word gives way with its whole frame, so nothing of it is hidden (25 Dec 2026: over Coopege the panel lay on the minimap and on „Edytuj świat”, and no game of his knew the word).
+   Where too little would be left the panel covers, as before: at 370 px JV Web turned into its phone (his recording, 23 Dec). While the edge of the panel is in his hand the frame waits, so the game is drawn
+   for its new size once */
+const BOK_ZOSTAJE = 720;
+function bokUstap(id, w) {
+  const e = LIVE.get(id), cialo = RT.get(id)?.body, wr = cialo?.querySelector('.jk-ramka'), fr = !wr && cialo?.querySelector('.jk-live > iframe, .jk-game > iframe'), juz = bokUstapione.get(id); if (!wr && !fr) { bokUstapione.delete(id); return false; }
+  const tak = !!w && !bokZna(e) && (wr || fr.parentElement).clientWidth - w >= BOK_ZOSTAJE; if (tak && juz && root.classList.contains('dragging')) return true;
+  if (wr) wr.style.paddingRight = tak ? w + 'px' : ''; else fr.style.width = tak ? `calc(100% - ${w}px)` : '';
+  if (tak) bokUstapione.set(id, { w, fr: wr ? 0 : w }); else bokUstapione.delete(id);
+  return tak;
+}
+/* Who has the keys after a press inside a frame. A game that keeps its press to itself (preventDefault) never gets them from the browser, and no click in it brought them back. And over a panel he pulls a slider
+   with the mouse and drives with the other hand: the game beside it gets them straight back, if it had them. A field he writes in keeps them (25 Dec 2026: after a slider the character in Coopege stood still,
+   and a click in the game did not help) */
+function dotykKlawisze(e, d) { if (d.pisze === true) return; const h0 = czyjBok(e.id), fr = h0 ? LIVE.get(h0)?.frame : e.frame; if (fr && (!h0 || document.activeElement === fr)) dajGrzeKlawisze(fr); }
 let bokRaf = 0; const bokPatrzy = new Set();
 const bokRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { cancelAnimationFrame(bokRaf); bokRaf = requestAnimationFrame(bokStan); }) : null; // the chat opened, a strip came under the game: the panel goes along
 /* where every panel stands now; apply() asks after it has placed the windows themselves */
 function bokStan() {
   const boki = phone ? [] : L.floats.filter(f => f.przy), obrazy = new Set();
   for (const id of allIds()) if (!boki.some(f => f.id === id)) RT.get(id)?.el.classList.remove('przy');
-  for (const e of LIVE.values()) if (e.zakryte && !boki.some(f => f.przy === e.id)) bokZakryte(e.id, 0);
+  for (const e of LIVE.values()) if ((e.zakryte || e.bokSzer) && !boki.some(f => f.przy === e.id)) { bokZakryte(e.id, 0); e.bokSzer = 0; if (typeof czatMiejsce === 'function') czatMiejsce(e.id); }
+  for (const id of [...bokUstapione.keys()]) if (!boki.some(f => f.przy === id)) bokUstap(id, 0);
   const krok = L.floats.length > 9 ? 1 : 2;
   for (const f of boki) {
     const rt = RT.get(f.id), gosp = RT.get(f.przy); if (!rt) continue;
@@ -73,7 +91,8 @@ function bokStan() {
     if (!r) continue;
     const st = rt.el.style, i = L.floats.findIndex(x => x.id === f.przy);
     st.left = Math.round(r.x) + 'px'; st.top = Math.round(r.y) + 'px'; st.width = Math.round(r.w) + 'px'; st.height = Math.round(r.h) + 'px';
-    st.zIndex = L.max === f.przy ? 31 : i >= 0 ? String(11 + i * krok) : 8; rt.rect = r; bokZakryte(f.przy, Math.round(r.w));
+    st.zIndex = L.max === f.przy ? 31 : i >= 0 ? String(11 + i * krok) : 8; rt.rect = r;
+    const e = LIVE.get(f.przy), w = Math.round(r.w); bokZakryte(f.przy, bokUstap(f.przy, w) ? 0 : w); if (e && e.bokSzer !== w) { e.bokSzer = w; if (typeof czatMiejsce === 'function') czatMiejsce(f.przy); }
   }
   if (bokRO) { for (const o of [...bokPatrzy]) if (!obrazy.has(o)) { bokRO.unobserve(o); bokPatrzy.delete(o); } for (const o of obrazy) if (!bokPatrzy.has(o)) { bokRO.observe(o); bokPatrzy.add(o); } }
 }
@@ -98,7 +117,7 @@ function bokSzerokosc(e, id) {
   e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); root.classList.add('dragging');
   const rusz = q => { w = w0 + x0 - q.clientX; f.szer = Math.round(clamp(w, BOK_MIN, BOK_MAX)); RT.get(id)?.el.classList.toggle('zasypia', w < BOK_MIN / 2); bokStan(); };
   const koniec = (q, nie) => {
-    el.removeEventListener('pointermove', rusz); el.removeEventListener('pointerup', puscil); el.removeEventListener('pointercancel', puscil); root.classList.remove('dragging'); drag = null; RT.get(id)?.el.classList.remove('zasypia');
+    el.removeEventListener('pointermove', rusz); el.removeEventListener('pointerup', puscil); el.removeEventListener('pointercancel', puscil); root.classList.remove('dragging'); drag = null; RT.get(id)?.el.classList.remove('zasypia'); bokStan();
     if (nie) { replaceL(before); return; }
     if (w < BOK_MIN / 2) { f.szer = Math.round(w0); bokZamknij(f.przy); return; }
     if (f.szer !== Math.round(w0)) { pushUndo(t('szerokość panelu przy oknie {0}', tname(f.przy)), before); prefs.bokSzer = f.szer; savePrefs(); persist(); }

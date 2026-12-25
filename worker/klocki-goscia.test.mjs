@@ -54,7 +54,7 @@ test('KG5. style o zerowej szczegółowości, bez sieci; skrypt tylko dla look o
   // cztery słowa do twarzy i żadnego więcej: prośba o okno „Słowo do agentów” po Ctrl+. (KG6), klawisze okna (KG11), obraz,
   // ale tylko zapytany (KG12), i „ręka weszła do tego okna” (KG19)
   assert.equal(ile(js, 'postMessage'), 4);
-  for (const typ of [/parent\.postMessage\(\{jaskinia:1,type:"dotyk"\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"flag"\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"skrot",co:c\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"portret",blob:b\|\|null\},"\*"\)/]) assert.match(js, typ);
+  for (const typ of [/parent\.postMessage\(\{jaskinia:1,type:"dotyk",pisze:/, /parent\.postMessage\(\{jaskinia:1,type:"flag"\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"skrot",co:c\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"portret",blob:b\|\|null\},"\*"\)/]) assert.match(js, typ);
   assert.match(js, /e\.source!==parent/);
   assert.match(js, /d\.type!=="look"/);
   assert.ok(WSTAWKA_KLOCKOW.length < 5200, 'wstawka ma zostać mała: ' + WSTAWKA_KLOCKOW.length);
@@ -462,7 +462,7 @@ test('KG-W. te same klawisze w kilku oknach: okno oddaje stronie tylko prawdziwe
 
 test('KG19. ręka weszła do okna: mysz przy naciśnięciu, palec przy puszczeniu, a zdarzenie zrobione przez narzędzie nie liczy się', () => {
   const js = /<script id="jaskinia-wyglad">([\s\S]*?)<\/script>/.exec(WSTAWKA_KLOCKOW)[1], sluch = {}, wyslane = [];
-  const okno = {}, rodzic = { postMessage: (d) => wyslane.push(d.type) };
+  const okno = {}, rodzic = { postMessage: (d) => { wyslane.push(d.type); pisze = d.pisze; } }; let pisze = null;
   new Function('window', 'parent', 'document', 'addEventListener', 'setTimeout', js)(okno, rodzic, { documentElement: { style: { setProperty() {} } } }, (t, f) => { (sluch[t] ||= []).push(f); }, (f) => f());
   const daj = (type, pointerType, isTrusted = true) => { for (const f of sluch[type]) f({ type, pointerType, isTrusted }); return wyslane.splice(0); };
   assert.deepEqual(daj('pointerdown', 'mouse'), ['dotyk']);
@@ -470,6 +470,8 @@ test('KG19. ręka weszła do okna: mysz przy naciśnięciu, palec przy puszczeni
   assert.deepEqual(daj('pointerdown', 'touch'), []);
   assert.deepEqual(daj('pointerup', 'touch'), ['dotyk']);
   assert.deepEqual(daj('pointerdown', 'mouse', false), []);
+  // czy nacisnął pole, w którym się pisze: suwak przy grze oddaje jej klawisze od razu, pole do pisania je zatrzymuje (twarz/jaskinia/50b-przy-oknie.js)
+  const nacisnij = (pole) => { for (const f of sluch.pointerdown) f({ type: 'pointerdown', pointerType: 'mouse', isTrusted: true, target: { tagName: pole ? 'INPUT' : 'DIV' } }); return pisze; }; assert.equal(nacisnij(true), true); assert.equal(nacisnij(false), false);
 });
 
 test('KG-K. kroje Jaskini: dostaje je kod z klasą jk albo z --jk-kroj; bajty bierze tylko od twarzy, raz, a zły krój nie psuje reszty', () => {
