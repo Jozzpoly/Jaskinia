@@ -19416,7 +19416,7 @@ function oknoMenuZOkna(e, d, odp) {
   }).filter(Boolean);
   if (!items.length) { odp(false, t('menu bez pozycji')); return; }
   openMenu(null, items, oknoPunkt(e, d.x, d.y));
-  oknoPoZamknieciu(() => { odp(true, { wybrane }); if (L.focus === e.id) focusGame(e.id); });
+  oknoPoZamknieciu(() => { odp(true, { wybrane }); if (wybrane !== null && L.focus !== e.id && L.wins[e.id]) focusWin(e.id); if (L.focus === e.id) focusGame(e.id); }); // he has just chosen in this window's own menu, so the next key (Ctrl+Z above all) is for it: after a file dropped from the disk it went to the desk
 }
 /* the note under the pointer is drawn by the shell, so it may stand past the frame's edge */
 let oknoTipEl = null;
@@ -30062,7 +30062,9 @@ const adresPulpitu = () => (space.dom && /^[0-9a-z]{26}$/.test(space.dom.id || '
 function pasekAdresu() { if (!pasekRaf) pasekRaf = requestAnimationFrame(() => { pasekRaf = 0; ustawPasek(); }); }
 function ustawPasek() {
   if (!store || !L || (typeof backGuard !== 'undefined' && backGuard.on) || adresCzeka) return;
-  const a = L.focus ? celOkna(L.focus) || adresOkna(L.focus) : null, w = a && a.id ? sciezkaAdresu(a) : pulpitTu() ? adresPulpitu() : store.sel ? '/jaskinia/#repo~' + store.sel : '/jaskinia/';
+  let a = L.focus ? celOkna(L.focus) || adresOkna(L.focus) : null;
+  if (a && a.zostaw) { const o = L.wins[L.focus], g = typeOf(o).okno || (LIVE.get(L.focus) || {}).gosc?.id; a = g ? { id: g, nazwa: winTitle(L.focus) } : null; } // a work the house does not have yet: the bar names its tool, not the project behind it or the thing he came by (Grok Bot, 25 Dec)
+  const w = a && a.id ? sciezkaAdresu(a) : pulpitTu() ? adresPulpitu() : store.sel ? '/jaskinia/#repo~' + store.sel : '/jaskinia/';
   if (!location.pathname.startsWith('/jaskinia') && !location.pathname.startsWith('/rzecz/')) return; // a host with other addresses keeps its own
   if (location.pathname + location.hash === w || decodeURI(location.pathname + location.hash) === w) return;
   try { history.replaceState(history.state, '', w); } catch { /* a host that forbids it keeps its own address */ }

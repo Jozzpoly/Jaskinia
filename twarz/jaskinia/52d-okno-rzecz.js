@@ -295,7 +295,7 @@ function oknoMenuZOkna(e, d, odp) {
   }).filter(Boolean);
   if (!items.length) { odp(false, t('menu bez pozycji')); return; }
   openMenu(null, items, oknoPunkt(e, d.x, d.y));
-  oknoPoZamknieciu(() => { odp(true, { wybrane }); if (L.focus === e.id) focusGame(e.id); });
+  oknoPoZamknieciu(() => { odp(true, { wybrane }); if (wybrane !== null && L.focus !== e.id && L.wins[e.id]) focusWin(e.id); if (L.focus === e.id) focusGame(e.id); }); // he has just chosen in this window's own menu, so the next key (Ctrl+Z above all) is for it: after a file dropped from the disk it went to the desk
 }
 /* the note under the pointer is drawn by the shell, so it may stand past the frame's edge */
 let oknoTipEl = null;
