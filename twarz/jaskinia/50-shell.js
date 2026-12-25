@@ -2561,7 +2561,7 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
   let theirs;
   try { theirs = JSON.parse(text); } catch { return; }
   if (!theirs || typeof theirs !== 'object' || !Array.isArray(theirs.spaces)) return;
-  theirs = repair(theirs); if (zDomu) ustPierwszyRaz(theirs.ust); // 46b-ustawienia.js
+  theirs = repair(theirs); theirs.ust = ustBezObcych(theirs.ust); if (zDomu || (!ustPoDomu && ustZnaDom())) ustPierwszyRaz(theirs.ust); // 46b-ustawienia.js; the second: another tab of this browser has met the house
   const mine = store, karta = oknaKarty(store), nasze = bezOkienKarty(store), m = mergeStores(zDomu ? pierwszyPrzodek(nasze) : anc || ancestorFor(theirs), nasze, theirs, zDomu);
   synced(text, theirs);
   // at the first meeting with the house whatever of this browser is not in the merged state goes into a copy, also when nothing lost a conflict

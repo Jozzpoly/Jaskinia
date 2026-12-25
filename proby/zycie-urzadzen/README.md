@@ -13,6 +13,8 @@ node proby/zycie-urzadzen/zycie.mjs notatki 300 1 "" ../inne-drzewo   # ta sama 
 
 **Wynik (25 XII 2026):** strona z ranka tego dnia (`49b8f60`) gubiła notatkę w 20 z 300 żyć: dwie karty na komputerze, a na telefonie coś się zapisało w tych samych kilku sekundach. Dwie przyczyny, obie w scalaniu z domem: karta brała wspólnego przodka, którego zapisała już druga karta, a jej stanu jeszcze nie znała; i brała przodka nowszego niż odpowiedź domu, na którą czekała. Po poprawce 0 z 1500.
 
+Trzecie życie, `gosc`, to cudza przeglądarka: ktoś ustawia ją po swojemu, a potem wchodzi on w tej samej karcie, w nowej albo w dwóch naraz. Zanim wybór gościa sam mówił, czyj jest (`g`), szedł na jego urządzenia w 172 z 200 żyć, bo karty gościa zostawały otwarte; teraz w 0 z 1000.
+
 **Granice:** nie ma tu pulpitów z okien (`twarz/pulpity-w-domu.mjs`), prawdziwej przeglądarki ani prawdziwego domu; te sprawdzają próby w `proby/reka/` (`stara-karta`, `ustawienia`, `nowe-urzadzenie`). Usunięta notatka wraca, gdy ktoś zmieniał ją w tym samym czasie na innym urządzeniu: to wybór, tekst jest ważniejszy niż usunięcie. Własny motyw wybrany na jednym urządzeniu i usunięty na drugim, które jeszcze o tym nie wiedziało, zostawia każde przy innym wyglądzie, aż do następnego wyboru.
 
 **Kiedy to wyrzucić:** gdy stan przestanie chodzić całą rzeczą i każda notatka będzie w domu osobno.
