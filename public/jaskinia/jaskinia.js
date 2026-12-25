@@ -21481,7 +21481,7 @@ const nadPulpitem = () => { if (!pulpitTu() || phone || !PDL.el || pointer.x < 0
 function pdlPanele() { const tak = pulpitTu() && !phone; for (const k of ['polka', 'karta']) if (PDL[k]) PDL[k].hidden = !tak; }
 function pdlPanel(klucz, nazwa, znak, tresc) { const box = h('aside', { class: 'pdl-panel pdl-' + klucz, 'aria-label': nazwa }, h('div', { class: 'pdl-ph' }, h('b', { text: nazwa }), h('button', { type: 'button', title: t('Zamknij panel') + ' (' + znak + ')', 'aria-label': t('Zamknij panel'), onclick: () => pdlZamknij(klucz) }, icon('close', 12))), ...tresc); stage.append(box); return PDL[klucz] = box; }
 /* what the shelf and the card cover, in px of the field: a window comes to what is left between them, not under them (seen on the first walk, 25 Dec: the editor dropped from the shelf lay half under it) */
-const pdlZajete = () => ['polka', 'karta'].map(k => PDL[k]).filter(e => e && !e.hidden && e.offsetWidth).map(e => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }));
+const pdlZajete = () => ['polka', 'karta'].map(k => PDL[k]).filter(e => e && !e.hidden && !e.classList.contains('schodzi') && e.offsetWidth).map(e => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }));
 function pdlWolnyPas(w) { // [from, to] in shares of the field, for a window w wide; the whole field when it would not fit between them
   const W = stage.clientWidth || 1600; let od = 0, dok = W; for (const r of pdlZajete()) { if (r.x < W / 2) od = Math.max(od, r.x + r.w); else dok = Math.min(dok, r.x); }
   return dok - od >= w * W ? [od / W, dok / W] : [0, 1];
@@ -21492,7 +21492,8 @@ const podlogaOtworz = () => ({ label: t('Otwórz okno…'), hint: 'T', desc: t('
 function podlogaPolka() {
   if (PDL.polka) { pdlZamknij('polka'); return; } const rt = {};
   rt.ptSzukaj = h('input', { type: 'search', class: 'pk-s', placeholder: t('Napisz, czego szukasz…'), 'aria-label': t('Szukaj na półce'), oninput: () => polkaRysuj(rt), onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); rt.ptLista.querySelector('.pk-r')?.click(); } else if (e.key === 'Escape') { e.stopPropagation(); pdlZamknij('polka'); } } });
-  rt.ptLista = h('div', { class: 'pk-l', onclick: e => { if (e.target.closest('.pk-r')) pdlZamknij('polka'); } }); rt.el = pdlPanel('polka', t('Otwórz okno'), 'Esc', [rt.ptSzukaj, h('p', { class: 'pk-p', text: t('Enter albo klik otwiera na wolnym miejscu. Przeciągnij, żeby postawić samemu.') }), rt.ptLista]);
+  rt.ptLista = h('div', { class: 'pk-l', onclick: e => { if (e.target.closest('.pk-r')) pdlZamknij('polka'); } }); rt.ptLista.addEventListener('click', e => { if (e.target.closest('.pk-r')) PDL.polka?.classList.add('schodzi'); }, true); // it is on its way out before the window looks for a place: until 25 Dec each window kept clear of a shelf that was gone a moment later, and the fourth one had no room
+  rt.el = pdlPanel('polka', t('Otwórz okno'), 'Esc', [rt.ptSzukaj, h('p', { class: 'pk-p', text: t('Enter albo klik otwiera na wolnym miejscu. Przeciągnij, żeby postawić samemu.') }), rt.ptLista]);
   polkaRysuj(rt); rt.ptSzukaj.focus({ preventScroll: true }); readGuests(); praceCzytaj().then(() => { if (PDL.polka === rt.el) polkaRysuj(rt); }).catch(() => {});
 }
 function podlogaKarta() { if (PDL.karta) { pdlZamknij('karta'); return; } pdlPanel('karta', t('Karta'), 'N', [h('div', { class: 'pdl-kt' })]); pdlKartaRysuj(); }
