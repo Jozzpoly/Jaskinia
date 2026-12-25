@@ -28,9 +28,10 @@ export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisa
   const profil = join(tmpdir(), `jaskinia-reka-${process.pid}-${Date.now()}`);
   mkdirSync(profil, { recursive: true });
   if (zrzuty) mkdirSync(zrzuty, { recursive: true });
-  const proces = spawn(program, ['--headless=new', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--mute-audio', '--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process',
-    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', `--remote-debugging-port=${port}`, `--user-data-dir=${profil}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', `--window-size=${szer},${wys}`, 'about:blank'], { stdio: 'ignore' });
+  const proces = spawn(program, ['--headless=new', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), ...(process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : []), '--mute-audio', '--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process',
+    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', `--remote-debugging-port=${port}`, `--user-data-dir=${profil}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', `--window-size=${szer},${wys}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] }); let skarga = ''; proces.stderr.on('data', (d) => { skarga = (skarga + d).slice(-1500); }); proces.stderr.unref?.();
   for (let i = 0; i < 150; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/json/version`)).ok) break; } catch { /* wstaje */ } await pauza(100); }
+  if (!(await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.ok, () => false))) throw new Error('przeglądarka nie wstała (' + program + '): ' + skarga.replace(/\s+/g, ' ').slice(-700));
   // jedna karta; X.druga() otwiera następną w tym samym profilu, z tymi samymi zasadami (zapis tylko do 127.0.0.1)
   async function podlacz() {
   const karta = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();

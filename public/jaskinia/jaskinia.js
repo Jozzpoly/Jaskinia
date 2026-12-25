@@ -15609,7 +15609,8 @@ function klawiszeGry() {
    resting there (second line, 16 Dec: a hand working with Tab elsewhere lost its keyboard into a game). A field being
    written in keeps its keys, as in Blender: then the pane lies over the game, and its click gives the game the keys. */
 const piszeWPolu = () => { const a = document.activeElement; return !!a && (/^(input|textarea|select)$/i.test(a.tagName) || a.isContentEditable); };
-function dajGrzeKlawisze(fr) { try { fr.focus(); fr.contentWindow?.focus(); } catch { /* a click inside the game still gives it the keys */ } }
+/* Asked again while it has them, a frame would lose them for a blink (the browser moves the focus to this page and back), and a gesture under way in it, such as the middle button, would end */
+function dajGrzeKlawisze(fr) { try { if (document.activeElement !== fr) fr.focus(); fr.contentWindow?.focus(); } catch { /* a click inside the game still gives it the keys */ } }
 /* until the game draws its first picture its window shows the still of that game, not an empty dark box (his recording, 24 Dec: three and a half seconds of
    nothing after „Zagraj”). It goes when the page has loaded, or at once under the hand's press, so it never stands between him and the game. */
 function ramkaObraz(wr, frame, r) {
@@ -15625,7 +15626,7 @@ function ramkaZTarcza(frame, r = null) {
     if (e.pointerType === 'touch' || niesie || drag || root.classList.contains('dragging')) return; // a finger has no keys
     const w = okno(), id = w?.dataset.id;
     if (!id || !L.wins[id]) return;
-    if (document.activeElement === frame) { dajGrzeKlawisze(frame); return; } // a press in the panel over this game took the keys there, while this page still names the game; asking the frame itself settles it
+    if (document.activeElement === frame) { if (panelMaKlawisze && czyjBok(panelMaKlawisze) === id) { panelMaKlawisze = null; dajGrzeKlawisze(frame); } return; } // he wrote a number in the panel beside: the keys are there, while this page still names the game
     if (piszeWPolu()) { w.classList.add('gra-czeka'); return; }
     focusWin(id, true);
     dajGrzeKlawisze(frame);
@@ -15949,8 +15950,13 @@ function bokUstap(id, w) {
 }
 /* Who has the keys after a press inside a frame. A game that keeps its press to itself (preventDefault) never gets them from the browser, and no click in it brought them back. And over a panel he pulls a slider
    with the mouse and drives with the other hand: the game beside it gets them straight back, if it had them. A field he writes in keeps them (25 Dec 2026: after a slider the character in Coopege stood still,
-   and a click in the game did not help) */
-function dotykKlawisze(e, d) { if (d.pisze === true) return; const h0 = czyjBok(e.id), fr = h0 ? LIVE.get(h0)?.frame : e.frame; if (fr && (!h0 || document.activeElement === fr)) dajGrzeKlawisze(fr); }
+   and a click in the game did not help). The window says itself whether it has them (klocki-goscia.mjs, dotyk po): asked for again, they would leave it for a blink and end a gesture under way */
+let panelMaKlawisze = null; // the panel the keys are in now, while this page still names the game beside it
+function dotykKlawisze(e, po) {
+  const h0 = czyjBok(e.id), fr = h0 ? LIVE.get(h0)?.frame : e.frame; if (!fr) return;
+  if (!h0) { if (panelMaKlawisze && czyjBok(panelMaKlawisze) === e.id) panelMaKlawisze = null; if (!po.ma && po.pisze === false) dajGrzeKlawisze(fr); return; }
+  if (po.ma) panelMaKlawisze = e.id; if (po.pisze === false && document.activeElement === fr) { panelMaKlawisze = null; dajGrzeKlawisze(fr); }
+}
 let bokRaf = 0; const bokPatrzy = new Set();
 const bokRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { cancelAnimationFrame(bokRaf); bokRaf = requestAnimationFrame(bokStan); }) : null; // the chat opened, a strip came under the game: the panel goes along
 /* where every panel stands now; apply() asks after it has placed the windows themselves */
@@ -16268,7 +16274,7 @@ addEventListener('message', ev => {
   if (!e) return; // only pages Jaskinia itself opened in a window may talk to it
   if (!LIVE_SPEECH.includes(d.type)) { const skad = liveSkad(e); if (skad && ev.origin !== skad) return; } // and only the page it opened there, not one that came after it
   if (d.reka === true && zPosredniej(e)) { if (d.type === 'dotyk' || d.co === 'dotyk') e.rekaGdzieIndziej = false; if (!e.rekaGdzieIndziej) e.rekaT = Date.now(); }
-  if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) { rekaPrzyszla(e); dotykKlawisze(e, d); } return; }
+  if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) { if (d.po) dotykKlawisze(e, d.po); else rekaPrzyszla(e); } return; }
   if (d.type === 'umie') { if (arr(d.umie).includes('zakryte') && !e.zna) { e.zna = true; bokStan(); } return; } // a game that moves its own things from under the panel (50b-przy-oknie.js)
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
   if (d.type === 'klawisze') { klawiszeCzlowieka(e, d); return; } // his own keys in this game (twarz/sterowanie.mjs)

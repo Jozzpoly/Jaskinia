@@ -73,8 +73,13 @@ function bokUstap(id, w) {
 }
 /* Who has the keys after a press inside a frame. A game that keeps its press to itself (preventDefault) never gets them from the browser, and no click in it brought them back. And over a panel he pulls a slider
    with the mouse and drives with the other hand: the game beside it gets them straight back, if it had them. A field he writes in keeps them (25 Dec 2026: after a slider the character in Coopege stood still,
-   and a click in the game did not help) */
-function dotykKlawisze(e, d) { if (d.pisze === true) return; const h0 = czyjBok(e.id), fr = h0 ? LIVE.get(h0)?.frame : e.frame; if (fr && (!h0 || document.activeElement === fr)) dajGrzeKlawisze(fr); }
+   and a click in the game did not help). The window says itself whether it has them (klocki-goscia.mjs, dotyk po): asked for again, they would leave it for a blink and end a gesture under way */
+let panelMaKlawisze = null; // the panel the keys are in now, while this page still names the game beside it
+function dotykKlawisze(e, po) {
+  const h0 = czyjBok(e.id), fr = h0 ? LIVE.get(h0)?.frame : e.frame; if (!fr) return;
+  if (!h0) { if (panelMaKlawisze && czyjBok(panelMaKlawisze) === e.id) panelMaKlawisze = null; if (!po.ma && po.pisze === false) dajGrzeKlawisze(fr); return; }
+  if (po.ma) panelMaKlawisze = e.id; if (po.pisze === false && document.activeElement === fr) { panelMaKlawisze = null; dajGrzeKlawisze(fr); }
+}
 let bokRaf = 0; const bokPatrzy = new Set();
 const bokRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { cancelAnimationFrame(bokRaf); bokRaf = requestAnimationFrame(bokStan); }) : null; // the chat opened, a strip came under the game: the panel goes along
 /* where every panel stands now; apply() asks after it has placed the windows themselves */

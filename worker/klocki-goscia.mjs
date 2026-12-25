@@ -77,7 +77,10 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   // ręka weszła do tego okna (23 XII 2026): po kliknięciu prosto z innego okna twarz sama tego nie zobaczy, bo dla niej nic się
   // nie rusza, i dalej brała poprzednie okno za używane (Ctrl+Z, F2 i zapis haczyka szły nie tam). Mysz budzi przeglądarkę przy
   // naciśnięciu, palec przy puszczeniu, a czy ręka była naprawdę, stempluje strona pośrednia (okno-goscia.mjs).
-  + '["down","up"].forEach(function(n,i){addEventListener("pointer"+n,function(e){if(e.isTrusted&&!i==(e.pointerType=="mouse"))parent.postMessage({jaskinia:1,type:"dotyk",pisze:/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName)},"*")},true)});'
+  // Drugie słowo idzie zaraz po naciśnięciu, gdy przeglądarka już zdecydowała, kto ma klawisze: ma (czy to okno je ma) i pisze (czy nacisnął pole do pisania). Gra, która zabiera naciśnięcie
+  // dla siebie, nie dostaje ich od przeglądarki, więc daje je twarz (50b-przy-oknie.js, dotykKlawisze). To samo słowo mówi, że okno właśnie je dostało, np. pole otwarte klikiem w suwak.
+  + 'function dt(p){parent.postMessage({jaskinia:1,type:"dotyk",po:p},"*")}["down","up"].forEach(function(n,i){addEventListener("pointer"+n,function(e){if(!e.isTrusted||!i!=(e.pointerType=="mouse"))return;dt();var p=/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName);'
+  + 'setTimeout(function(){dt({ma:document.hasFocus(),pisze:p})},0)},true)});addEventListener("focus",function(){dt({ma:true})});'
   // Ctrl+Spacja i Esc (16 XII 2026): klawisze okna wciśnięte w narzędziu wracają do twarzy (na cały ekran; koniec oglądania
   // cudzej wersji). Esc idzie tylko wtedy, gdy narzędzie samo go nie wzięło, a twarz słucha go tylko przy oglądaniu.
   // Ctrl+K („Skocz do…”, 24 XII 2026) też wraca do strony, chyba że narzędzie ma własne.
