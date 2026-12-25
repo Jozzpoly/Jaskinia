@@ -31,7 +31,7 @@ function sesja(r, stan, imiona, { trwale = false, granice = null, naraz } = {}) 
       if (d) assert.ok(rowne(zastosuj(przed, d), c.u.stan), 'różnica mówi dokładnie to, co zmieniło się na ekranie');
     },
     odswiez: (c) => { // strona znika i wstaje pod nowym imieniem z tym, co miała w pamięci; to, co wyszło, mogło jeszcze dojść albo nie
-      const pam = klon(c.u.pamiec()); if (r.ile(2)) while (c.jest && c.doDomu.length) S.wDomu(c); c.k = 'n' + ++nrOkna; c.u = uczestnik({ ja: c.ja, k: c.k, zapis: pam.zapis, w: pam.w, czeka: pam.czeka, naraz }); wejdz(c); },
+      const pam = klon(c.u.pamiec()); if (r.ile(2)) while (c.jest && c.doDomu.length) S.wDomu(c); c.k = 'n' + ++nrOkna; c.u = uczestnik({ ja: c.ja, k: c.k, ...pam, naraz }); wejdz(c); },
     zerwij: (c) => { c.jest = false; c.doDomu = []; c.zDomu = []; }, wejdz,
     agent: (kto, nazwa, f) => { const stanA = f(dom.stan), o = dom.wpusc({ baza: dom.stan, nowy: klon(stanA), kto, nazwa, i: 'a.' + r.ile(1e9) }); if (o.ruch) rozeslij(o.ruch, 'agent', 0); },
     zapisz: () => { baza = klon({ zapis: dom.zapis(), w: dom.w, ost }); }, // dom zapisał się w bazie
@@ -207,7 +207,7 @@ test('PW12. ruch cięższy niż wiadomość idzie po kawałku, a w historii jest
       if (t < 3) { const ile = 1 + r.ile(6), nowe = Array.from({ length: ile }, (_, n) => ({ id: c.ja + '-' + i + '-' + n, x: i, opis: 'q'.repeat(r.ile(40)) })), l = c.u.stan.klocki.slice(); l.splice(r.ile(l.length + 1), 0, ...nowe); dolozone.push(...nowe.map((x) => x.id)); c.u.zmien({ nowy: { ...c.u.stan, klocki: l, ['pole' + r.ile(5)]: 'w'.repeat(r.ile(60)) }, ciag: r.ile(2) ? 'g' + i : null, kiedy: i, nazwa: 'dołożone ' + i }); }
       else if (t === 5) c.u.zmien({ nowy: tyk(c.u.stan), samo: true });
       else if (t === 6) S.zerwij(c); else if (t === 7) { if (!c.jest) S.wejdz(c); }
-      else if (t === 8) S.zapisz(); else if (z % 2 && t === 9 && !r.ile(4)) S.pada(); else if (z % 2 === 0 && t === 10 && !r.ile(3)) S.odswiez(c); // osobno: razem (dom pada przed zapisem, a strona jest odświeżona w tej samej chwili) gubi ruch także bez kawałków, 18 na 1500
+      else if (t === 8) S.zapisz(); else if (z % 2 && t === 9 && !r.ile(4)) S.pada(); else if (z % 2 === 0 && t === 10 && !r.ile(3)) S.odswiez(c); // osobno; razem: PW16
       else if (t < 13) { const bylo = c.doDomu.length; S.pcha(c); const m = c.doDomu[bylo]; if (m && m.ciag && c.u.czeka > 1) kawalkow++; } else if (t < 16) S.wDomu(c); else S.uNiego(c);
     }
     S.doKonca(); S.zgoda(z);
@@ -230,4 +230,47 @@ test('PW14. jedna rzecz cięższa niż wiadomość: dom odmawia bez numeru, ruch
   const dom = pokoj({ zapis: { stan: { a: 1, duze: '' } } }), u = uczestnik({ ja: 'jozz', k: 'k1', zapis: klon(dom.zapis()), w: dom.w, naraz: 1000 });
   u.zmien({ nowy: { ...u.stan, duze: 'x'.repeat(5000) }, nazwa: 'za duże' }); u.zmien({ nowy: { ...u.stan, a: 2 }, nazwa: 'zwykła' }); const m = u.doWyslania(); assert.ok(js(m).length > 5000); assert.equal(u.doWyslania(), null);
   const d = u.odmowa(undefined); assert.ok(d.length, 'na ekranie widać, że nie weszło'); assert.equal(u.stan.duze, ''); assert.equal(u.stan.a, 2, 'to, co było po nim, zostaje'); const n = klon(u.doWyslania()), o = dom.przyjmij(n, 'jozz'); u.zDomu(klon({ ...o.ruch, k: 'k1', n: n.n })); assert.deepEqual([dom.stan.a, dom.stan.duze, u.czeka], [2, '', 0]);
+});
+
+// Podejrzenie z czytania kodu, 25 XII 2026: dom potwierdził ruch, ale nie zapisał go jeszcze w bazie, i w tej samej chwili padł dom i odświeżyła się strona. Pamięć strony
+// niosła tylko to, na co dom jeszcze nie odpowiedział, więc klocek stał w odłożonym obrazie pracy, a po wejściu do domu znikał bez słowa. (PW12 omijała ten splot: 18 zgub na 1500 sesji.)
+test('PW15. klocek potwierdzony przez dom, ale jeszcze nie w bazie, wraca po upadku domu i odświeżeniu strony naraz, i to raz', () => {
+  const ma = (S) => S.dom.stan.klocki.map((k) => k.id).join(), klocek = (c, id) => c.u.zmien({ nowy: { ...c.u.stan, klocki: [...c.u.stan.klocki, { id, x: 7 }] }, ciag: id, nazwa: 'klocek ' + id, kiedy: 1 });
+  const potwierdz = (S, c) => { S.pcha(c); S.wDomu(c); for (const x of S.ludzie) S.uNiego(x); }, nowaStrona = (S, c, pam) => { c.k = 'n' + ++nrOkna; c.u = uczestnik({ ja: c.ja, k: c.k, ...klon(pam) }); S.zerwij(c); };
+  const start = (ludzie = ['jozz']) => { const S = sesja(los(15), START(), ludzie, { trwale: true }); S.doKonca(); S.zapisz(); return [S, ...S.ludzie]; };
+  { const [S, A] = start(); klocek(A, 'n'); potwierdz(S, A); assert.deepEqual([ma(S), A.u.czeka], ['a,b,c,n', 0], 'dom potwierdził'); // dokładnie ta kolejność: ruch, potwierdzenie, dom pada bez zapisu, strona wstaje z odłożonej pamięci
+    const pam = A.u.pamiec(); S.pada(); assert.equal(ma(S), 'a,b,c', 'dom wstał ze starego zapisu'); nowaStrona(S, A, pam); assert.equal(A.u.stan.klocki.length, 4, 'na ekranie klocek stoi od razu, zanim wróci dom');
+    S.doKonca(); assert.equal(ma(S), 'a,b,c,n', 'i wraca do domu'); assert.deepEqual(S.dom.kroki.map((k) => [k.nazwa, k.kto]), [['klocek n', 'jozz']]); S.zgoda(15); }
+  { const [S, A] = start(); klocek(A, 'n'); potwierdz(S, A); const pam = A.u.pamiec(); nowaStrona(S, A, pam); S.doKonca(); assert.equal(ma(S), 'a,b,c,n', 'dom nie padł: klocek nie wchodzi drugi raz'); assert.equal(S.dom.kroki.length, 1); assert.equal(S.dom.w, 2, 'dom nie dostał nic nowego'); }
+  { const [S, A, B] = start(['jozz', 'kasia']); klocek(A, 'n'); potwierdz(S, A); const pam = A.u.pamiec(); S.zapisz(); // dom zapisał, a Kasia klocek zabrała; dawna pamięć (karta zamknięta, zanim to usłyszała) go nie wskrzesza
+    S.zerwij(A); B.u.zmien({ nowy: { ...B.u.stan, klocki: B.u.stan.klocki.filter((k) => k.id !== 'n') }, nazwa: 'zabrany' }); S.pcha(B); S.wDomu(B); S.uNiego(B); S.zapisz(); S.pada(); nowaStrona(S, A, pam); S.doKonca(); assert.equal(ma(S), 'a,b,c'); S.zgoda(15); }
+  { const [S, A, B] = start(['jozz', 'kasia']); klocek(A, 'n1'); potwierdz(S, A); klocek(B, 'k'); potwierdz(S, B); A.u.cofnij({ kto: 'ja' }); klocek(A, 'n2'); potwierdz(S, A); potwierdz(S, A); klocek(A, 'n3'); // przeplecione z cudzym, z cofnięciem i z ruchem, na który dom nie odpowiedział; strona odświeżona dwa razy, zanim dom wrócił
+    const przed = A.u.stan, pam = A.u.pamiec(); S.pada(); nowaStrona(S, A, pam); assert.ok(rowne(A.u.stan, przed), 'po otwarciu stoi to samo'); nowaStrona(S, A, A.u.pamiec()); assert.ok(rowne(A.u.stan, przed)); S.doKonca(); S.zgoda(15);
+    assert.deepEqual(S.dom.stan.klocki.map((k) => k.id).sort(), ['a', 'b', 'c', 'k', 'n2', 'n3']); }
+  { const [S, A, B] = start(['jozz', 'kasia']); klocek(A, 'n1'); potwierdz(S, A); klocek(A, 'n2'); potwierdz(S, A); A.u.cofnij({ kto: 'ja' }); S.pcha(A); S.wDomu(A); nowaStrona(S, A, A.u.pamiec()); S.wejdz(A); S.uNiego(A); // cofnięcie doszło do domu, ale odpowiedź już nie wróciła
+    A.u.pamiec(); klocek(B, 'k'); potwierdz(S, B); const pam = A.u.pamiec(); assert.equal(pam.potw.length, 3); assert.ok(pam.potw.every((x) => [x.l, ...x.d].flat().every((o) => o.s.length)), 'sama droga, bez kopii całej pracy'); S.pada(); nowaStrona(S, A, pam); S.doKonca(); S.zgoda(15); assert.deepEqual(S.dom.stan.klocki.map((k) => k.id).sort(), ['a', 'b', 'c', 'k', 'n1']); }
+  { const [S, A] = start(); klocek(A, 'n'); const { potw: _p, ...dawna } = A.u.pamiec(); nowaStrona(S, A, dawna); S.doKonca(); assert.equal(ma(S), 'a,b,c,n', 'pamięć odłożona przez dawną stronę dalej się wczytuje');
+    klocek(A, 'm'); potwierdz(S, A); S.zapisz(); klocek(A, 'o'); potwierdz(S, A); const pam = klon(A.u.pamiec()), glosno = console.error; for (const x of pam.potw) x.l = [{ s: ['nie', 'ma'], b: 1, j: 2 }]; S.pada(); nowaStrona(S, A, pam); console.error = () => {}; try { S.doKonca(); } finally { console.error = glosno; } S.zgoda(15); assert.equal(ma(S), 'a,b,c,n,m', 'zepsuta nie zamyka pracy'); }
+  { const [S, A, B] = start(['jozz', 'kasia']); klocek(A, 'n'); potwierdz(S, A); for (let i = 0; i < 1200; i++) { B.u.zmien({ nowy: tyk(B.u.stan), samo: true }); potwierdz(S, B); if (i % 400 === 7) nowaStrona(S, A, A.u.pamiec()), S.wejdz(A); } // dom długo nie zapisuje, a zegar u Kasi tyka: pamięć nie rośnie z każdym tyknięciem
+    S.doKonca(); const pam = A.u.pamiec(); assert.ok(pam.potw.length === 1 && pam.potw[0].d.length <= 501, String(pam.potw[0].d.length)); S.pada(); nowaStrona(S, A, pam); S.doKonca(); S.zgoda(15); assert.equal(ma(S), 'a,b,c,n'); }
+});
+
+test('PW16. dom pada przed zapisem, strony się odświeżają, łącza się rwą, a ciężkie ruchy idą po kawałku, wszystko naraz: nic nie ginie i nic nie staje dwa razy', () => {
+  let razem = 0, cofniec = 0;
+  for (let z = 1; z <= ILE(600); z++) {
+    const r = los(z * 32452843), S = sesja(r, START(), ['jozz', 'kasia', 'jozz'], { trwale: true, ...(z % 2 ? { naraz: 60 + r.ile(120) } : {}) }), dolozone = [], cofniete = new Set(); let padl = -9;
+    for (let i = 0; i < 100; i++) {
+      const c = r.z(S.ludzie), t = r.ile(20);
+      if (t < 4) { const nowe = Array.from({ length: 1 + r.ile(3) }, (_, n) => ({ id: c.ja + '-' + i + '-' + n, x: i })), l = c.u.stan.klocki.slice(); l.splice(r.ile(l.length + 1), 0, ...nowe); dolozone.push(...nowe.map((x) => x.id)); c.u.zmien({ nowy: { ...c.u.stan, klocki: l }, ciag: r.ile(3) ? 'g' + i : null, kiedy: i, nazwa: 'dołożone ' + i }); }
+      else if (t === 5 && c === S.ludzie[0]) c.u.zmien({ nowy: tyk(c.u.stan), samo: true });
+      else if (t === 4 && !r.ile(2)) { const o = c.u.cofnij({ kto: 'ja' }); if (o && !o.spor) { cofniete.add(o.krok.nazwa.split(' ')[1]); cofniec++; } } // cofa się cały krok, także kawałki, których to okno jeszcze nie widziało
+      else if (t === 6) S.zerwij(c); else if (t === 7) { if (!c.jest) S.wejdz(c); }
+      else if (t === 8 && !r.ile(2)) S.zapisz(); else if (t === 9 && !r.ile(3)) { S.pada(); padl = i; if (r.ile(2)) S.odswiez(c); }
+      else if (t === 10 && !r.ile(2)) { S.odswiez(c); if (i - padl < 5) razem++; }
+      else if (t < 13) S.pcha(c); else if (t < 16) S.wDomu(c); else S.uNiego(c);
+    }
+    S.doKonca(); S.zgoda(z);
+    const jest = S.dom.stan.klocki.map((k) => k.id); assert.equal(new Set(jest).size, jest.length, 'ziarno ' + z + ': nic nie stoi dwa razy'); assert.deepEqual(dolozone.filter((id) => !jest.includes(id) && !cofniete.has(id.split('-')[1])), [], 'ziarno ' + z + ': nic nie zginęło');
+  }
+  assert.ok(razem > ILE(600) / 20 && cofniec > ILE(600) / 2, 'próba naprawdę odświeża stronę tuż po upadku domu i cofa: ' + [razem, cofniec]);
 });
