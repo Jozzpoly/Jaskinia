@@ -422,7 +422,7 @@ export class Miejsce {
     const znacznik = this.budzet.otworz(), pokoj = /^(\d+),(\d+)$/.exec(request.headers.get('x-pokoj-koszt') || ''); // tylko od pokoju: Worker buduje nagłówki do domu od zera
     if (pokoj) this.budzet.dolicz('pokoje prac, ich osobne bazy', { czytane: +pokoj[1], zapisane: +pokoj[2] });
     const odp = await this._obsluz(request);
-    const koszt = this.budzet.zamknij(znacznik, drogaZadania(request.method, new URL(request.url)));
+    const okno = request.headers.get('x-gosc'), koszt = this.budzet.zamknij(znacznik, drogaZadania(request.method, new URL(request.url)), (request.headers.get('x-kto') || 'gość') + (okno ? ' (okno narzędzia)' : ''));
     if (odp.status !== 101) {
       try { odp.headers.set('x-koszt', naglowekKosztu(koszt)); } catch { /* odpowiedź, której nagłówków nie da się zmienić, zostaje bez miary */ }
     }
@@ -615,7 +615,7 @@ export class Miejsce {
     }
     const odp = await obsluzSrodowisko(this.srod, request, {
       podglad: this._podglad, kluczProbny: this.env.KLUCZ_PROBNY_AGENTA || null, kluczProbnyWlasciciela: this.env.KLUCZ_PROBNY_WLASCICIELA || null,
-      obejdz: this._wolnoObserwatorowi() ? (dodatkowe) => this._obejdz(dodatkowe) : null, budzet: this.budzet.opis(),
+      obejdz: this._wolnoObserwatorowi() ? (dodatkowe) => this._obejdz(dodatkowe) : null, budzet: this.budzet.opis({ mieszkaniec: !!request.headers.get('x-kto') && request.headers.get('x-gosc') === null && this.srod.rola(request.headers.get('x-kto')) !== 'zwiedzajacy' }),
       dzwon: (komu, slowo) => zadzwon(this._gniazda(), komu, slowo, { widac: this._widac, maWstep: this._maWstep }),
     });
     if (zmienia) { this._rozglosZmiane(przed); this._powiedzPokojom(przed); }

@@ -237,3 +237,12 @@ test('B9. odczyty bez zapisu też zostają: po czterystu wierszach suma idzie do
   const czyta = (ile) => { const z = b.otworz(); sql.licznik.czytane += ile; b.zamknij(z, '/api/srodowisko/spis slowo/1'); }; czyta(150); czyta(150); assert.equal(r.meta('budzet:2026-12-25'), null, 'trzysta czeka w pamięci'); czyta(150);
   const b2 = new Budzet(r, sql.licznik, { teraz: () => teraz }); assert.ok(b2.dzis().czytane >= 450, 'obiekt zasnął i wstał'); assert.deepEqual(b2.opis().drogi.map((d) => [d.droga, d.razy, d.czytane]), [['/api/srodowisko/spis slowo/1', 3, 450]]);
 });
+
+test('B10. przy drogim pytaniu dom pamięta, kto je zadał: tanie nie zostawiają śladu, gość imion nie widzi, a po zaśnięciu i po północy nic się nie miesza', () => {
+  let teraz = Date.UTC(2026, 11, 25, 10); const sql = liczacySql(sqlZLiczbami()), r = new Rdzen(sql, { teraz: () => teraz }), nowy = () => new Budzet(r, sql.licznik, { teraz: () => teraz }), b = nowy();
+  const pyta = (x, kto, ile, droga = '/api/srodowisko/spis') => { const z = x.otworz(); sql.licznik.czytane += ile; x.zamknij(z, droga, kto); };
+  pyta(b, 'agent-a', 12000); pyta(b, 'agent-a', 13000); pyta(b, 'gość', 5000, '/warsztat'); pyta(b, 'jozz', 999);
+  const drogie = (x) => x.opis({ mieszkaniec: true }).drogie.map((d) => [d.droga, d.razy, d.czytane]), oczekiwane = [['agent-a · /api/srodowisko/spis', 2, 25000], ['gość · /warsztat', 1, 5000]];
+  assert.deepEqual(drogie(b), oczekiwane); assert.equal(Object.hasOwn(b.opis(), 'drogie'), false, 'bez wejścia imion nie widać'); assert.deepEqual(drogie(nowy()), oczekiwane, 'obiekt zasnął i wstał');
+  const c = nowy(); for (let i = 0; i < 90; i++) pyta(c, 'agent-' + i, 2000); assert.ok(c.drogie.size <= 41); teraz += 86400000; assert.equal(Object.hasOwn(nowy().opis({ mieszkaniec: true }), 'drogie'), false, 'nowa doba zaczyna od zera');
+});
