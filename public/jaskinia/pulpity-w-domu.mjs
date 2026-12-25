@@ -9,7 +9,10 @@
 // - najpierw pulpit, dopiero po jego przyjęciu wskazanie na niego; gdy nie dojdzie, idzie stare wskazanie ze znakiem `czeka`;
 // - niczyjej treści nie zastępujemy pustym wskazaniem: czego nie da się przeczytać przez chwilę, przerywa cały odczyt;
 // - rzeczy leżą w prywatnym obszarze „Twoja Jaskinia”; bez niego nie zapisujemy żadnej (karteczki to jego notatki);
-// - nic tu niczego nie odkłada ani nie kasuje.
+// - nic tu niczego nie odkłada ani nie kasuje;
+// - strona sprzed pulpitów (otwarta w telefonie od wczoraj) przepisuje wskazania, których nie rozumie, i przy zderzeniu zostawia stare, choć
+//   w domu leży już nowsza treść (zmierzone 25 XII: karteczka z komputera znikała). Poznajemy ją po braku znaku `pulpity` w stanie, bo pisze
+//   tylko pola, które zna. Jej wskazanie mówi wtedy tylko, która to rzecz: treść bierzemy najnowszą.
 
 export const OPIS = 'Pulpit zakładki, zapisany z ręki.';
 export const KLUCZ = 'jaskinia:pulpity';
@@ -101,11 +104,19 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     if (w.status >= 400 && w.status < 500 && w.status !== 429 && w.status !== 408 && w.status !== 401 && w.status !== 403) return null;
     throw new Error('pulpit: ' + w.status);
   }
+  // stan bez znaku. Strona sprzed pulpitów wyrzuca też z widoków miejsce, w którym stało oko nad pulpitem (`p:<zakładka>`): to nie jest jego zmiana
+  function bezZnaku(stan, b) {
+    if (!obiekt(stan)) return stan;
+    const { pulpity: _znak, ...out } = stan, s = Array.isArray(stan.spaces) ? stan.spaces : [];
+    const oczy = Object.entries((b && obiekt(b.views) && b.views) || {}).filter(([k]) => k.startsWith('p:') && !(obiekt(stan.views) && k in stan.views) && s.some((x) => x && 'p:' + x.id === k));
+    if (oczy.length) out.views = { ...stan.views, ...Object.fromEntries(oczy) };
+    return out;
+  }
   async function najnowszy(rzecz) {
     const o = await wez('/api/srodowisko/rzecz?historia=1&id=' + encodeURIComponent(rzecz)), r = o && o.rzecz;
     if (!r || !r.cechy || !obiekt(r.cechy.uklad)) return null;
     const d = dZRzeczy(r.cechy);
-    return { w: r.id, wersja: r.wersja, h: odciskD(d), d };
+    return { w: r.id, wersja: r.wersja, h: odciskD(d), d, klucz: r.cechy.uklad.klucz };
   }
   async function zWersji(rzecz, a) {
     const o = await wez('/api/srodowisko/wersja?id=' + encodeURIComponent(rzecz) + '&akt=' + a), c = o && o.wersja && o.wersja.cechy;
@@ -114,11 +125,12 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
 
   /* z domu: wskazania na treść */
   async function sklej(r) {
-    const stan = r && r.cechy && r.cechy.stan, kopie = r && r.cechy && r.cechy.kopie;
+    const surowy = r && r.cechy && r.cechy.stan, kopie = r && r.cechy && r.cechy.kopie, dawna = obiekt(surowy) && surowy.pulpity !== 1;
     const l = lokalny(), b = baza(), tresci = new Map(), moje = zakladkiZ(l.stan), wspolne = zakladkiZ(b);
+    const stan = bezZnaku(surowy, dawna ? b : null);
     for (const zrodlo of [b, l.kopie, l.stan]) zamien(zrodlo, (p) => { if (zTrescia(p)) tresci.set(odciskD(p.d), p.d); return p; });
-    const szukane = [];
-    zamien(stan, (p, droga) => { if (wskazaniem(p)) szukane.push({ p, id: zakladka(stan, droga) }); return p; });
+    const szukane = [], ile = new Map(); // ile zakładek wskazuje na tę samą rzecz
+    zamien(stan, (p, droga) => { if (wskazaniem(p)) { const id = zakladka(stan, droga); szukane.push({ p, id }); if (id) ile.set(p.w, (ile.get(p.w) || 0) + 1); } return p; });
     zamien(kopie, (p) => { if (wskazaniem(p)) szukane.push({ p, id: null }); return p; });
     const wynik = new Map();
     await Promise.all(szukane.map(async ({ p, id }) => {
@@ -129,13 +141,21 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
         if (d) { wynik.set(p, { v: 1, d }); if (!p.czeka) znane[odciskD(d)] = { w: p.w, a: p.a }; }
         return;
       }
-      const sporny = zderzone.delete(id);
-      if (!sporny && tresci.has(p.h)) {
+      const sporny = zderzone.delete(id), wspolna = ile.get(p.w) > 1;
+      if (!sporny && !dawna && !wspolna && tresci.has(p.h)) {
         wynik.set(p, { v: 1, d: tresci.get(p.h) });
         poznaj(id, { w: p.w, wersja: p.a, h: p.h });
         return;
       }
       const n = await najnowszy(p.w);
+      if (n && wspolna && n.klucz !== id) {
+        // strona sprzed pulpitów powieliła zakładkę razem ze wskazaniem: rzecz zostaje przy tej, która ją założyła, a kopia bierze samą treść
+        // i przy następnym zapisie dostaje własną
+        const d = tresci.get(p.h) || (await zWersji(p.w, p.a));
+        delete zak[id];
+        wynik.set(p, { v: 1, d: d || n.d });
+        return;
+      }
       if (n) {
         znane[n.h] = { w: n.w, a: n.wersja };
         // to, co sami wysłaliśmy i nie usłyszeliśmy odpowiedzi, nie jest cudzą zmianą
@@ -238,7 +258,7 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     }
     zapamietaj();
     const podstaw = (p) => wsk.get(p) || p;
-    const chude = zamien(stan, podstaw);
+    const chude = { ...zamien(stan, podstaw), pulpity: 1 };
     uwazaj(enc.encode(JSON.stringify(chude)).length);
     const odp = await zapisz({ ...cialo, cechy: { ...cialo.cechy, stan: chude, ...(kopie !== undefined ? { kopie: zamien(kopie, podstaw) } : {}) } }, o);
     if (!niepelne) return odp;

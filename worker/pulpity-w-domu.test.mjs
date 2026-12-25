@@ -155,6 +155,34 @@ test('409: dwie przeglądarki ruszają ten sam pulpit; różne rzeczy sumują si
   assert.deepEqual(c.pulpit('u1'), b.pulpit('u1'));
 });
 
+// Strona sprzed pulpitów, otwarta od wczoraj: przepisuje wskazania, których nie rozumie, pisze tylko pola, które zna, a widoki `p:` wyrzuca.
+const dawnaPisze = async (d, stan) => { const { pulpity: _z, ...st } = kopia(stan), r = d.stan(); st.views = {}; const w = await d.zapisz({ op: 'dawna-' + Math.random(), co: 'poloz', rodzaj: 'stan-jaskini/1', rzecz: r.id, wersja: r.wersja, cechy: { ...kopia(r.cechy), stan: st } }); assert.equal(w.status, 200); };
+test('strona sprzed pulpitów obok nowej: jej stare wskazanie nie cofa pulpitu, a miejsce oka nad nim zostaje', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(3)), zakladka('u2')]);
+  a.stan.views = { 'p:u1': { x: 5, y: 6, s: 1 }, w9: { x: 1 } }; await a.s.start(); await a.wyslij();
+  const uDawnej = kopia(d.stan().cechy.stan); assert.equal(uDawnej.pulpity, 1);
+  a.stan.spaces[0].L.podloga.d.regula.dodane['d:nowa'] = { r: 'notatka', tekst: 'z komputera' }; await a.wyslij();
+  uDawnej.spaces[0].L.floats = [{ id: 'w1', x: 0.1 }]; await dawnaPisze(d, uDawnej); // zderzyła się i wygrała kształtem okien
+  assert.equal(d.stan().cechy.stan.pulpity, undefined);
+  const wzor = kopia(a.pulpit('u1')), swieza = przegladarka(d);
+  for (const u of [a, swieza]) { await u.s.start(); assert.deepEqual(u.pulpit('u1'), wzor); assert.equal(u.przegrane.length, 0); assert.equal('pulpity' in u.stan, false); }
+  assert.deepEqual(a.baza.views, { 'p:u1': { x: 5, y: 6, s: 1 } });
+  assert.deepEqual(a.pulpit('u1').d.regula.dodane['d:nowa'], { r: 'notatka', tekst: 'z komputera' });
+  // następny zapis nowej strony przywraca znak i świeże wskazanie
+  a.stan.spaces[1].name = 'inna'; await a.wyslij(); assert.equal(d.stan().cechy.stan.pulpity, 1); assert.equal(d.stan().cechy.stan.spaces[0].L.podloga.h, odciskD(wzor.d));
+});
+test('strona sprzed pulpitów powieliła zakładkę ze wskazaniem: pulpit zostaje przy pierwszej, kopia dostaje swój', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(3))]); await a.s.start(); await a.wyslij();
+  const st = kopia(d.stan().cechy.stan); st.spaces.unshift({ ...kopia(st.spaces[0]), id: 'kopia', name: 'Kopia' }); await dawnaPisze(d, st);
+  const b = przegladarka(d); await b.s.start(); assert.deepEqual(b.pulpit('kopia'), b.pulpit('u1'));
+  b.stan.spaces.find((x) => x.id === 'kopia').L.podloga.d.regula.dodane['d:w-kopii'] = { r: 'notatka', tekst: 'tylko w kopii' }; await b.wyslij();
+  assert.equal(d.pulpity().length, 2); const c = przegladarka(d); await c.s.start();
+  assert.ok(c.pulpit('kopia').d.regula.dodane['d:w-kopii']); assert.equal(c.pulpit('u1').d.regula.dodane['d:w-kopii'], undefined);
+  // i odwrotnie: zmiana pierwszej nie przychodzi do kopii
+  c.stan.spaces.find((x) => x.id === 'u1').L.podloga.d.regula.dodane['d:w-pierwszej'] = { r: 'notatka', tekst: 'tylko tu' }; await c.wyslij(); await b.s.start();
+  assert.ok(b.pulpit('u1').d.regula.dodane['d:w-pierwszej']); assert.equal(b.pulpit('kopia').d.regula.dodane['d:w-pierwszej'], undefined);
+});
+
 test('własny zapis bez usłyszanej odpowiedzi (odświeżenie w locie) nie udaje cudzej zmiany', async () => {
   const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(3))]);
   await a.s.start(); await a.wyslij();
