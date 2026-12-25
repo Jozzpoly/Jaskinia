@@ -395,7 +395,7 @@ export class DaneJaskini {
   // Sam stan dla dzwonka (miejsce-do.mjs): { status, odcisk, sprawdzone } bez sklejania tekstu odpowiedzi.
   stan(rdzen, srod) {
     if (!this.tekst) {
-      const z = this._zapamietany(rdzen), k = z && this._klucz(rdzen, srod);
+      const z = this._zapamietany(rdzen), k = z && this._klucz(rdzen);
       if (k && z.klucz === k && !srod.ruszyloSie(z.akt, POZA_DOKUMENTEM)) return { status: 200, odcisk: z.odcisk, sprawdzone: this.sprawdzone(rdzen) };
     }
     const o = this._zloz(rdzen, srod);
@@ -442,10 +442,10 @@ export class DaneJaskini {
 
   // Od czego poza rzeczami zależy dokument: wersja kodu, plik, liczby commitów i PR oraz godzina (wiek, ciepło i życie liczą się od chwili złożenia, więc składa się co najmniej raz na godzinę).
   // Do klucza idzie też to, co zmienia dokument bez ruszania żadnej rzeczy: pokolenie spisu (srodowisko.mjs), uwagi o źródłach wersji i to, które repozytoria GitHub potwierdził niedawno (uwagi Neona, 25 XII 2026).
-  _klucz(rdzen, srod, teraz = typeof rdzen.teraz === 'function' ? rdzen.teraz() : Date.now()) {
+  _klucz(rdzen, teraz = typeof rdzen.teraz === 'function' ? rdzen.teraz() : Date.now()) {
     const czas = rdzen.meta(KLUCZ_PLIKU_CZAS); if (!czas) return null;
     let swieze = []; try { swieze = Object.entries(JSON.parse(rdzen.meta(KLUCZ_GRAF_CZASY) || 'null') || {}).filter((x) => teraz - x[1] < SWIEZY_GRAF_MS).map((x) => x[0]).sort(); } catch { /* jak w _zloz: brak czasów */ }
-    return [this.kod, czas, rdzen.meta(KLUCZ_ZNAKU) || '', rdzen.meta(KLUCZ_PR_ZNAK) || '', srod.pokolenie(), odciskTresci(JSON.stringify([[...uwagiWersji(rdzen)], swieze])), Math.floor(teraz / 3600000)].join('|');
+    return [this.kod, czas, rdzen.meta(KLUCZ_ZNAKU) || '', rdzen.meta(KLUCZ_PR_ZNAK) || '', rdzen.meta('pochodne:pokolenie') || '', odciskTresci(JSON.stringify([[...uwagiWersji(rdzen)], swieze])), Math.floor(teraz / 3600000)].join('|');
   }
   _zapamietany(rdzen) { try { const z = JSON.parse(rdzen.meta(KLUCZ_ODCISKU) || 'null'); return z && typeof z.klucz === 'string' && typeof z.odcisk === 'string' && Number.isSafeInteger(z.akt) ? z : null; } catch { return null; } }
 
@@ -454,7 +454,7 @@ export class DaneJaskini {
     const plik = this._plik(rdzen);
     if (!plik) return { status: 503, blad: 'dom nie ma jeszcze danych Jaskini: obserwator zapisuje je przy najbliższym obejściu (do 30 minut po wdrożeniu)' };
     const akt = srod.ostatniNr();
-    const teraz = typeof rdzen.teraz === 'function' ? rdzen.teraz() : Date.now(), klucz = this._klucz(rdzen, srod, teraz), znak = akt + '|' + klucz;
+    const teraz = typeof rdzen.teraz === 'function' ? rdzen.teraz() : Date.now(), klucz = this._klucz(rdzen, teraz), znak = akt + '|' + klucz;
     // porażka złożenia jest zapamiętana do następnej chwili domu: gość nie wymusi drogiego przeliczania przy każdym żądaniu
     if (this.porazka && this.porazka.znak === znak) return { status: 503, blad: this.porazka.blad };
     if (this.tekst && this.klucz === klucz && (this.akt === akt || !srod.ruszyloSie(this.akt, POZA_DOKUMENTEM))) { this.akt = akt; this.znak = znak; }
