@@ -231,3 +231,9 @@ test('B8. opis mówi, którędy schodzi pula: żądania z różnymi id to jedna 
   const b2 = new Budzet(r, sql.licznik, { teraz: () => teraz }); assert.deepEqual(b2.opis().drogi, pierwsze, 'obiekt zasnął i wstał'); for (let i = 0; i < 100; i++) b2.dolicz('/droga' + i, { czytane: 1 }); assert.ok(b2.drogi.size <= 61); assert.ok(b2.drogi.get('inne')[0] > 30);
   teraz += 86400000; const jutro = new Budzet(r, sql.licznik, { teraz: () => teraz }); assert.deepEqual(jutro.opis().drogi, []); assert.equal(jutro.opis().wczoraj.drogi[0].droga, 'rozruch obiektu');
 });
+
+test('B9. odczyty bez zapisu też zostają: po czterystu wierszach suma idzie do trwałego zapisu, więc zaśnięcie obiektu ich nie gubi', () => {
+  const teraz = Date.UTC(2026, 11, 25, 10), sql = liczacySql(sqlZLiczbami()), r = new Rdzen(sql, { teraz: () => teraz }), b = new Budzet(r, sql.licznik, { teraz: () => teraz });
+  const czyta = (ile) => { const z = b.otworz(); sql.licznik.czytane += ile; b.zamknij(z, '/api/srodowisko/spis slowo/1'); }; czyta(150); czyta(150); assert.equal(r.meta('budzet:2026-12-25'), null, 'trzysta czeka w pamięci'); czyta(150);
+  const b2 = new Budzet(r, sql.licznik, { teraz: () => teraz }); assert.ok(b2.dzis().czytane >= 450, 'obiekt zasnął i wstał'); assert.deepEqual(b2.opis().drogi.map((d) => [d.droga, d.razy, d.czytane]), [['/api/srodowisko/spis slowo/1', 3, 450]]);
+});
