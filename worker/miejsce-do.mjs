@@ -13,7 +13,7 @@ import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { obejdz, PROBA } from './obserwator.mjs';
 import { przebiegWersji, poraNaWersje, wersjePoPushu } from './wersje.mjs';
 import { WLASCICIEL as WLASCICIEL_GITHUBA } from './fakty.mjs';
-import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
+import { liczacySql, Budzet, naglowekKosztu, drogaZadania } from './budzet.mjs';
 import { stanGniazda, ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, rozglosWszystkim, zadzwon, zrobMiejsce } from './zywe.mjs';
 import { rzutOka, KLUCZ_PCHNIEC } from './rzut.mjs';
 import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi, ADRES_SESJI_WEWN, sesjaZZetonow } from './drzwi-http.mjs';
@@ -68,9 +68,11 @@ export class Miejsce {
     // Ta sama klasa pod nazwą „praca:<id>” to pokój jednej pracy (pokoj.mjs), nie dom: nie zasiewa, nie ma obserwatora ani drzwi.
     const praca = idPokoju(ctx.id && ctx.id.name);
     if (praca) {
-      this.pokoj = new PokojPracy({ id: praca, sql: ctx.storage.sql, ...(typeof ctx.storage.transactionSync === 'function' ? { naraz: (f) => ctx.storage.transactionSync(f) } : {}), gniazda: () => (typeof ctx.getWebSockets === 'function' ? ctx.getWebSockets() : []), przyjmijGniazdo: typeof ctx.acceptWebSocket === 'function' ? (ws) => ctx.acceptWebSocket(ws) : null, ping: typeof ctx.getWebSocketAutoResponseTimestamp === 'function' ? (ws) => ctx.getWebSocketAutoResponseTimestamp(ws) : null,
+      // Pokój ma własną bazę z tej samej puli konta, a licznik domu jej nie widzi: ile przeczytał i zapisał, mówi przy każdym pytaniu do domu (budzet.mjs, dolicz)
+      const sql = liczacySql(ctx.storage.sql); let bylo = { czytane: 0, zapisane: 0 }; const zuzyl = () => { const l = sql.licznik, o = [l.czytane - bylo.czytane, l.zapisane - bylo.zapisane]; bylo = { ...l }; return o.join(','); };
+      this.pokoj = new PokojPracy({ id: praca, sql, ...(typeof ctx.storage.transactionSync === 'function' ? { naraz: (f) => ctx.storage.transactionSync(f) } : {}), gniazda: () => (typeof ctx.getWebSockets === 'function' ? ctx.getWebSockets() : []), przyjmijGniazdo: typeof ctx.acceptWebSocket === 'function' ? (ws) => ctx.acceptWebSocket(ws) : null, ping: typeof ctx.getWebSocketAutoResponseTimestamp === 'function' ? (ws) => ctx.getWebSocketAutoResponseTimestamp(ws) : null,
         wlasciciel: env.WLASCICIEL || WLASCICIEL_DOMU, budzik: async (t) => ctx.storage.setAlarm(t), wTle: (p) => { if (typeof ctx.waitUntil === 'function') ctx.waitUntil(p); },
-        dom: (sciezka, { kto, cialo = null, bajty = null, typ = null, wewn = false }) => env.MIEJSCE.get(env.MIEJSCE.idFromName(nazwaDomu(env))).fetch(new Request('https://miejsce' + sciezka, { method: bajty !== null || cialo !== null ? 'POST' : 'GET', headers: { 'x-kto': kto, ...(wewn ? { 'x-wewnetrzne': 'tak' } : {}), ...(bajty !== null ? { 'content-type': typ || 'application/octet-stream' } : cialo !== null ? { 'content-type': 'application/json' } : {}) }, body: bajty !== null ? bajty : cialo !== null ? JSON.stringify(cialo) : undefined })) });
+        dom: (sciezka, { kto, cialo = null, bajty = null, typ = null, wewn = false }) => env.MIEJSCE.get(env.MIEJSCE.idFromName(nazwaDomu(env))).fetch(new Request('https://miejsce' + sciezka, { method: bajty !== null || cialo !== null ? 'POST' : 'GET', headers: { 'x-kto': kto, 'x-pokoj-koszt': zuzyl(), ...(wewn ? { 'x-wewnetrzne': 'tak' } : {}), ...(bajty !== null ? { 'content-type': typ || 'application/octet-stream' } : cialo !== null ? { 'content-type': 'application/json' } : {}) }, body: bajty !== null ? bajty : cialo !== null ? JSON.stringify(cialo) : undefined })) });
       try { if (typeof WebSocketRequestResponsePair === 'function' && typeof ctx.setWebSocketAutoResponse === 'function') ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch { /* bez tej wygody kanał działa dalej */ }
       return;
     }
@@ -96,6 +98,7 @@ export class Miejsce {
     this.daneJaskini = new DaneJaskini();
     // Dobowy limit zapisów tego Miejsca (BUDZET_ZAPISOW_NA_DOBE); bez ustawienia Miejsce tylko liczy.
     this.budzet = new Budzet(this.rdzen, this.sql.licznik, { limit: env.BUDZET_ZAPISOW_NA_DOBE });
+    this.budzet.dolicz('rozruch obiektu', this.sql.licznik); // co kosztuje samo obudzenie domu, zanim ktokolwiek o coś zapyta
     this.zasiane = null;
     this.alarmSprawdzony = false;
     this.host = null;
@@ -389,7 +392,7 @@ export class Miejsce {
           spi = teraz - ost > SEN_OBSERWATORA_MS && this._gniazda().length === 0;
         } catch { /* budzik zostaje na chodzie */ }
       }
-      this.budzet.zamknij(znacznik);
+      this.budzet.zamknij(znacznik, 'budzik obserwatora');
       if (spi) {
         this.alarmSprawdzony = false;
       } else {
@@ -416,9 +419,10 @@ export class Miejsce {
   async fetch(request) {
     if (this.pokoj) return this._wPokoju(request);
     if (this._gotowe) await this._gotowe;
-    const znacznik = this.budzet.otworz();
+    const znacznik = this.budzet.otworz(), pokoj = /^(\d+),(\d+)$/.exec(request.headers.get('x-pokoj-koszt') || ''); // tylko od pokoju: Worker buduje nagłówki do domu od zera
+    if (pokoj) this.budzet.dolicz('pokoje prac, ich osobne bazy', { czytane: +pokoj[1], zapisane: +pokoj[2] });
     const odp = await this._obsluz(request);
-    const koszt = this.budzet.zamknij(znacznik);
+    const koszt = this.budzet.zamknij(znacznik, drogaZadania(request.method, new URL(request.url)));
     if (odp.status !== 101) {
       try { odp.headers.set('x-koszt', naglowekKosztu(koszt)); } catch { /* odpowiedź, której nagłówków nie da się zmienić, zostaje bez miary */ }
     }
