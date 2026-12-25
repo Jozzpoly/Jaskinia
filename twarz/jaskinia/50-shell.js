@@ -1567,6 +1567,7 @@ function projektMenu(name, at) {
     gra && gamesInWindow() && !B.tylkoWKarcie(r) ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(B.adresGry(r)); } } : null,
     chceZagrac(name, at),
     slowoPrzyProjektach([name], 'rzecz', at),
+    rodzMenu(name, at), // 54f-mapa-pod-reka.js
     r.url ? { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) } : null,
   ], at);
 }
@@ -1611,6 +1612,7 @@ function mapaMenu(id, at) {
     gry.length ? { label: t('Zagraj coś losowego'), desc: t('jeden z {0} projektów z grą, w oknie gry', gry.length), icon: 'play', act: () => zagrajLos(gry) } : null,
     w.z && w.z !== 1 ? { label: t('Cała mapa w oknie'), desc: t('przybliżenie 100%'), act: () => setZoom(id, 1) } : null,
     typeof nowyProjekt === 'function' ? { label: t('Nowy projekt…'), desc: t('nazwa i jedno zdanie; stanie między pozostałymi'), act: () => nowyProjekt(at) } : null,
+    Object.keys(mapaZDanych()).length ? { label: t('Ułóż mapę z danych'), desc: t('każdy wraca na miejsce według wielkości projektu; Ctrl+Z oddaje Twoje'), icon: 'reset', act: mapaOdNowa } : null,
     typeof slowoTeraz === 'function' ? { label: t('Powiedz agentom o tym widoku'), icon: 'flag', act: () => slowoTeraz() } : null,
     { sep: true },
     { label: t('Menu okna…'), act: () => winMenu(id, null, at) },

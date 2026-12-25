@@ -1859,6 +1859,10 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .changes { margin-top: 0; }
 .jk-map { display: grid; gap: 8px; align-content: start; }
 .jk-map svg.map { width: 100%; height: auto; }
+/* the map under his hand (54f-mapa-pod-reka.js) */
+.jk-map .district-h { fill: transparent; cursor: grab; transition: fill .12s; } .jk-map .district-h:hover { fill: color-mix(in srgb, var(--ink) 9%, transparent); } .jk-map .district-label { cursor: grab; pointer-events: none; }
+.jk-map .parcel.reka-cel rect.ring { stroke: var(--sel); stroke-width: 3; opacity: 1; } .jk-map g.district.reka-cel > .district-rule { stroke: var(--sel); stroke-width: 2.5; }
+.kataster .fam-h.reka-cel, .spis-f.reka-cel { border-radius: 6px; box-shadow: 0 0 0 2px var(--sel); }
 .jk-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 11px; color: var(--ink-3); }
 .jk-legend .lg-i { display: inline-flex; align-items: center; gap: 5px; }
 .jk-legend i { width: 14px; height: 9px; border-radius: 2px; display: inline-block; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }

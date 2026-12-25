@@ -337,7 +337,9 @@ function squarify(items, x, y, w, hgt, wzor) {
 /* ---------------- the parcel map ---------------- */
 function parcelMap(width, height) {
   const H = height ? Math.max(120, Math.round(height)) : Math.round(Math.max(360, Math.min(600, width * 0.5)));
-  const fams = D.families.map(f => ({ f, v: f.repos.reduce((a, n) => a + parcelValue(R[n]), 0) })).sort((a, b) => b.v - a.v);
+  // his hand puts a parcel or a family in the place of another (jaskinia/54f-mapa-pod-reka.js): the place keeps its size and its turn, so nothing else moves
+  const naMiejscu = r => R[HOOK.miejsceDzialki?.(r.name)] || r, suma = f => f.repos.reduce((a, n) => a + parcelValue(naMiejscu(R[n])), 0), ktore = f => { const m = HOOK.miejsceRodziny?.(f.id), i = m ? D.families.findIndex(x => x.id === m) : -1; return i < 0 ? D.families.indexOf(f) : i; };
+  const fams = D.families.map(f => { const i = ktore(f); return { f, v: suma(D.families[i]), i }; }).sort((a, b) => b.v - a.v || a.i - b.i);
   // three plans, for a wide, a square and a tall window: the families stay by their neighbours when the window changes its size (a blind hand, 24 Dec: they changed places by themselves)
   const ksztalt = width / H, plan = ksztalt >= 1.25 ? { w: 1000, h: 625 } : ksztalt > 0.8 ? { w: 800, h: 800 } : { w: 480, h: 780 };
   const districts = squarify(fams, 0, 0, width, H, plan);
@@ -356,11 +358,12 @@ function parcelMap(width, height) {
     const g = s('g', { class: 'district', 'data-fam': d.f.id });
     const pad = 5, top = 22;
     g.append(s('rect', { class: 'district-rule', x: d.x + 1.5, y: d.y + 1.5, width: Math.max(0, d.w - 3), height: Math.max(0, d.h - 3), rx: 3 }));
+    if (JASK && d.w > 12) g.append(s('rect', { class: 'district-h', x: d.x + 3, y: d.y + 3, width: d.w - 6, height: top - 4, rx: 2 })); // the family is taken by this strip
     const lab = s('text', { class: 'district-label', x: d.x + 9, y: d.y + 16, 'data-maxw': Math.max(0, d.w - 16) });
     lab.append(s('tspan', { text: d.f.name }));
     lab.append(s('tspan', { class: 'q', dx: 8, text: pl(d.f.repos.length, 'świat', 'światy', 'światów') }));
     g.append(lab);
-    const items = d.f.repos.map(n => ({ r: R[n], v: parcelValue(R[n]) })).sort((a, b) => b.v - a.v);
+    const items = d.f.repos.map((n, i) => { const m = naMiejscu(R[n]), j = d.f.repos.indexOf(m.name); return { r: R[n], v: parcelValue(m), i: j < 0 ? i : j }; }).sort((a, b) => b.v - a.v || a.i - b.i);
     const cells = squarify(items, d.x + pad, d.y + top, d.w - pad * 2, d.h - top - pad, { w: Math.max(1, d.k.w - pad * 2), h: Math.max(1, d.k.h - top - pad) });
     for (const c of cells) {
       const r = c.r, ash = r.life === 'zakończone', lvl = ash ? 0 : heatOf(r.last_ts);

@@ -373,7 +373,7 @@ function renderMap(box, c) {
   box.addEventListener('jk-zoom', poZoom);
   c.onDispose?.(() => { box.removeEventListener('jk-zoom', poZoom); cancelAnimationFrame(poZoomie); });
   return () => {
-    fit(); document.fonts?.ready?.then(fit);
+    fit(); mapaPlyn(svg, c.id); document.fonts?.ready?.then(fit); // what changed its place goes there (54f-mapa-pod-reka.js)
     if (typeof ResizeObserver !== 'function') return;
     let seen = svg.getClientRects().length > 0;
     const ro = new ResizeObserver(() => {
@@ -389,7 +389,7 @@ function renderMap(box, c) {
 const TYPES = {
   wybor: { name: 'Pusty', glyph: 't_wybor', desc: 'Wybierz, co ma tu być.', sized: true, render: (box, c) => box.append(...[lostNote(c), chooser(c)].filter(Boolean)) }, // append(null) wrote „null” under the bar (old v6.4.1 too; blind hand 8 Dec)
   mapa: { group: 'all', name: 'Mapa działek', glyph: 't_mapa', sized: true, fill: true, zoomKey: true, wheelZoom: true,
-    desc: 'Każde repo to działka w swojej rodzinie. Kolor: jak żywy był projekt w chwili danych.', render: renderMap },
+    desc: 'Każde repo to działka w swojej rodzinie. Kolor: jak żywy był projekt w chwili danych. Działkę i nazwę rodziny przekładasz ręką na inne miejsce.', render: renderMap },
   sciana: { group: 'all', name: 'Ściana projektów', glyph: 't_sciana', fill: true, noZoom: true,
     desc: 'Twoja ściana: karty projektów, ramki i notatki. Układasz je ręką; przybliżenie pokazuje więcej.', render: renderWall, ctx: wallCtx },
   kataster: { group: 'all', name: 'Kataster', glyph: 't_kataster',

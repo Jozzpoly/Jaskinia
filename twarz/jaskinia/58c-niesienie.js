@@ -304,7 +304,7 @@ function niesRzecz(e, opis, { dotyk = e.pointerType === 'touch', nieudane = null
     if (document.activeElement?.tagName === 'IFRAME') window.focus();
   };
   const pokaz = () => {
-    if (!S.wyszlo) { if (topWinAt(S.x, S.y) === S.opis.zOkna && !rekaNadPolem(S.x, S.y, S.opis)) return; S.wyszlo = true; }
+    if (!S.wyszlo) { if (topWinAt(S.x, S.y) === S.opis.zOkna && !rekaNadPolem(S.x, S.y, S.opis) && !S.opis.uSiebie?.(S.x, S.y)) return; S.wyszlo = true; } // uSiebie: the thing has a place to go inside its own window (a parcel on the map)
     rekaRysuj(S, S.x, S.y);
   };
   const rusz = q => {
@@ -394,10 +394,6 @@ REKA_ZRODLA.push(
     const win = el.closest('section.win'), name = el.closest('[data-repo]')?.dataset.repo;
     if (!win || !name || !R[name]) return null;
     return el.matches('.play-tile') ? rekaOpisGry(name, win.dataset.id) : rekaOpisProjektu(name, win.dataset.id);
-  }, nieudane: (el, x0, y0) => q => { // he pulls a parcel inside the map to put it elsewhere, and the map lays itself out: say where he can (his 24 Dec 18:15: „zbyt pojebane, jak sztywne”)
-    const win = el.closest('section.win')?.dataset.id;
-    if (win && el.matches('.parcel') && topWinAt(q.clientX, q.clientY) === win && Math.hypot(q.clientX - x0, q.clientY - y0) > 40 && TYPES.przestrzen)
-      jtoast(t('Mapa działek układa się sama, według wielkości projektów. Na Starcie każdy kafel kładziesz, gdzie chcesz.'), { label: t('Pokaż Start w tym oknie'), act: () => setType(win, 'przestrzen') }, 9000);
   } },
   // a work, a tool and a kind of window in „Warsztat” (25 Dec: pulled by its picture a work came out as a note full of „data:image/webp;base64…”)
   { sel: '.wr-k[data-praca], .wr-k[data-gosc], .wr-k[data-okno]', opis: el => {

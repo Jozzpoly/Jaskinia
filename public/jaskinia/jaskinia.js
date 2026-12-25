@@ -4474,7 +4474,9 @@ function squarify(items, x, y, w, hgt, wzor) {
 /* ---------------- the parcel map ---------------- */
 function parcelMap(width, height) {
   const H = height ? Math.max(120, Math.round(height)) : Math.round(Math.max(360, Math.min(600, width * 0.5)));
-  const fams = D.families.map(f => ({ f, v: f.repos.reduce((a, n) => a + parcelValue(R[n]), 0) })).sort((a, b) => b.v - a.v);
+  // his hand puts a parcel or a family in the place of another (jaskinia/54f-mapa-pod-reka.js): the place keeps its size and its turn, so nothing else moves
+  const naMiejscu = r => R[HOOK.miejsceDzialki?.(r.name)] || r, suma = f => f.repos.reduce((a, n) => a + parcelValue(naMiejscu(R[n])), 0), ktore = f => { const m = HOOK.miejsceRodziny?.(f.id), i = m ? D.families.findIndex(x => x.id === m) : -1; return i < 0 ? D.families.indexOf(f) : i; };
+  const fams = D.families.map(f => { const i = ktore(f); return { f, v: suma(D.families[i]), i }; }).sort((a, b) => b.v - a.v || a.i - b.i);
   // three plans, for a wide, a square and a tall window: the families stay by their neighbours when the window changes its size (a blind hand, 24 Dec: they changed places by themselves)
   const ksztalt = width / H, plan = ksztalt >= 1.25 ? { w: 1000, h: 625 } : ksztalt > 0.8 ? { w: 800, h: 800 } : { w: 480, h: 780 };
   const districts = squarify(fams, 0, 0, width, H, plan);
@@ -4493,11 +4495,12 @@ function parcelMap(width, height) {
     const g = s('g', { class: 'district', 'data-fam': d.f.id });
     const pad = 5, top = 22;
     g.append(s('rect', { class: 'district-rule', x: d.x + 1.5, y: d.y + 1.5, width: Math.max(0, d.w - 3), height: Math.max(0, d.h - 3), rx: 3 }));
+    if (JASK && d.w > 12) g.append(s('rect', { class: 'district-h', x: d.x + 3, y: d.y + 3, width: d.w - 6, height: top - 4, rx: 2 })); // the family is taken by this strip
     const lab = s('text', { class: 'district-label', x: d.x + 9, y: d.y + 16, 'data-maxw': Math.max(0, d.w - 16) });
     lab.append(s('tspan', { text: d.f.name }));
     lab.append(s('tspan', { class: 'q', dx: 8, text: pl(d.f.repos.length, 'świat', 'światy', 'światów') }));
     g.append(lab);
-    const items = d.f.repos.map(n => ({ r: R[n], v: parcelValue(R[n]) })).sort((a, b) => b.v - a.v);
+    const items = d.f.repos.map((n, i) => { const m = naMiejscu(R[n]), j = d.f.repos.indexOf(m.name); return { r: R[n], v: parcelValue(m), i: j < 0 ? i : j }; }).sort((a, b) => b.v - a.v || a.i - b.i);
     const cells = squarify(items, d.x + pad, d.y + top, d.w - pad * 2, d.h - top - pad, { w: Math.max(1, d.k.w - pad * 2), h: Math.max(1, d.k.h - top - pad) });
     for (const c of cells) {
       const r = c.r, ash = r.life === 'zakończone', lvl = ash ? 0 : heatOf(r.last_ts);
@@ -7491,7 +7494,18 @@ const EN = {
   'Zieleń': 'Green',
   'Żar': 'Ember',
   'Wybierz, co ma tu być.': 'Choose what goes here.',
-  'Każde repo to działka w swojej rodzinie. Kolor: jak żywy był projekt w chwili danych.': 'Every repo is a parcel in its family. Colour: how alive the project was at the moment of the data.',
+  'Każde repo to działka w swojej rodzinie. Kolor: jak żywy był projekt w chwili danych. Działkę i nazwę rodziny przekładasz ręką na inne miejsce.': 'Every repo is a parcel in its family. Colour: how alive the project was at the moment of the data. You move a parcel and the name of a family by hand to another place.',
+  'Ułóż mapę z danych': 'Lay the map out from the data',
+  'każdy wraca na miejsce według wielkości projektu; Ctrl+Z oddaje Twoje': 'each goes back to its place by the size of the project; Ctrl+Z gives yours back',
+  'mapa ułożona z danych': 'map laid out from the data',
+  'Mapa ułożona według wielkości projektów. Ctrl+Z oddaje Twoje miejsca.': 'The map is laid out by the size of the projects. Ctrl+Z gives your places back.',
+  'swoja rodzina': 'its own family',
+  '„{0}” jest teraz w rodzinie „{1}”, w każdym oknie.': '“{0}” is now in the family “{1}”, in every window.',
+  'Nie udało się zmienić rodziny: {0}': 'The family could not be changed: {0}',
+  'puść: zamiana miejsc z rodziną „{0}”': 'let go: changes places with the family “{0}”',
+  'zamiana miejsc na mapie: {0} i {1}': 'change of places on the map: {0} and {1}',
+  'puść: do rodziny „{0}”': 'let go: to the family “{0}”',
+  'puść: zamiana miejsc z „{0}”': 'let go: changes places with “{0}”',
   'Twoja ściana: karty projektów, ramki i notatki. Układasz je ręką; przybliżenie pokazuje więcej.': 'Your wall: project cards, frames and notes. You arrange them by hand; zooming in shows more.',
   'Wszystkie repo w wierszach: szukaj, filtruj, sortuj, rozwijaj szczegóły i gałęzie.': 'All repos in rows: search, filter, sort, unfold details and branches.',
   'Krótka lista według rodzin, z wyszukiwarką. Klik zaznacza projekt.': 'A short list by family, with search. A click selects the project.',
@@ -8784,8 +8798,7 @@ const EN = {
   '„{0}” leży w teczce „{1}”.': '“{0}” lies in folder “{1}”.', 'Połóż na pulpicie': 'Put on the desk', 'skrót do tej rzeczy, nic się nie przenosi': 'shortcut to this thing, nothing moves', 'Do teczki…': 'To folder…',
   'najpierw otwórz Start': 'open Start first', 'Na zakładkę…': 'To tab…', 'Skopiowane: {0}. Ctrl+V kładzie skrót na pulpicie, a w tekście daje link.': 'Copied: {0}. Ctrl+V puts a shortcut on the desk, and in text gives a link.',
   'Wklejone: {0}. Ctrl+Z oddaje.': 'Pasted: {0}. Ctrl+Z gives it back.',
-  'Mapa działek układa się sama, według wielkości projektów. Na Starcie każdy kafel kładziesz, gdzie chcesz.': 'The land map arranges itself by project size. On Start you put each tile wherever you want.',
-  'Pokaż Start w tym oknie': 'Show Start in this window', 'dom odpowiedział {0}': 'the house answered {0}',
+  'dom odpowiedział {0}': 'the house answered {0}',
   'ta przeglądarka nie umie podpisać dotknięciem; zatwierdź na telefonie': 'this browser can\'t sign with a touch; approve on the phone', 'przeglądarka nie podała podpisu': 'the browser gave no signature',
   'Na Twoją zgodę czeka 1 prośba agenta: otwórz „Wejścia agentów”': '1 agent request waits for your consent: open “Agent access”',
   'Na Twoją zgodę czeka próśb agentów: {0}. Otwórz „Wejścia agentów”': 'Agent requests waiting for your consent: {0}. Open “Agent access”',
@@ -12253,7 +12266,7 @@ function renderMap(box, c) {
   box.addEventListener('jk-zoom', poZoom);
   c.onDispose?.(() => { box.removeEventListener('jk-zoom', poZoom); cancelAnimationFrame(poZoomie); });
   return () => {
-    fit(); document.fonts?.ready?.then(fit);
+    fit(); mapaPlyn(svg, c.id); document.fonts?.ready?.then(fit); // what changed its place goes there (54f-mapa-pod-reka.js)
     if (typeof ResizeObserver !== 'function') return;
     let seen = svg.getClientRects().length > 0;
     const ro = new ResizeObserver(() => {
@@ -12269,7 +12282,7 @@ function renderMap(box, c) {
 const TYPES = {
   wybor: { name: 'Pusty', glyph: 't_wybor', desc: 'Wybierz, co ma tu być.', sized: true, render: (box, c) => box.append(...[lostNote(c), chooser(c)].filter(Boolean)) }, // append(null) wrote „null” under the bar (old v6.4.1 too; blind hand 8 Dec)
   mapa: { group: 'all', name: 'Mapa działek', glyph: 't_mapa', sized: true, fill: true, zoomKey: true, wheelZoom: true,
-    desc: 'Każde repo to działka w swojej rodzinie. Kolor: jak żywy był projekt w chwili danych.', render: renderMap },
+    desc: 'Każde repo to działka w swojej rodzinie. Kolor: jak żywy był projekt w chwili danych. Działkę i nazwę rodziny przekładasz ręką na inne miejsce.', render: renderMap },
   sciana: { group: 'all', name: 'Ściana projektów', glyph: 't_sciana', fill: true, noZoom: true,
     desc: 'Twoja ściana: karty projektów, ramki i notatki. Układasz je ręką; przybliżenie pokazuje więcej.', render: renderWall, ctx: wallCtx },
   kataster: { group: 'all', name: 'Kataster', glyph: 't_kataster',
@@ -14847,6 +14860,7 @@ function projektMenu(name, at) {
     gra && gamesInWindow() && !B.tylkoWKarcie(r) ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(B.adresGry(r)); } } : null,
     chceZagrac(name, at),
     slowoPrzyProjektach([name], 'rzecz', at),
+    rodzMenu(name, at), // 54f-mapa-pod-reka.js
     r.url ? { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) } : null,
   ], at);
 }
@@ -14891,6 +14905,7 @@ function mapaMenu(id, at) {
     gry.length ? { label: t('Zagraj coś losowego'), desc: t('jeden z {0} projektów z grą, w oknie gry', gry.length), icon: 'play', act: () => zagrajLos(gry) } : null,
     w.z && w.z !== 1 ? { label: t('Cała mapa w oknie'), desc: t('przybliżenie 100%'), act: () => setZoom(id, 1) } : null,
     typeof nowyProjekt === 'function' ? { label: t('Nowy projekt…'), desc: t('nazwa i jedno zdanie; stanie między pozostałymi'), act: () => nowyProjekt(at) } : null,
+    Object.keys(mapaZDanych()).length ? { label: t('Ułóż mapę z danych'), desc: t('każdy wraca na miejsce według wielkości projektu; Ctrl+Z oddaje Twoje'), icon: 'reset', act: mapaOdNowa } : null,
     typeof slowoTeraz === 'function' ? { label: t('Powiedz agentom o tym widoku'), icon: 'flag', act: () => slowoTeraz() } : null,
     { sep: true },
     { label: t('Menu okna…'), act: () => winMenu(id, null, at) },
@@ -22393,10 +22408,11 @@ function zkStyl() {
    data every window reads say it. The family the data came with stays beside, in `family0`: Start works from it, and it is the way back. */
 let rodzDane = null; // D.families as the data brought them; null: new data, to be read again
 const rodzWybor = () => { const o = { r: {}, n: {} }; for (const [k, x] of Object.entries(obj(store && store.ust))) { const m = /^(rodzina|nazwaRodziny)\.(.+)$/.exec(k); if (m && typeof x.w === 'string' && m[2] !== '__proto__') o[m[1] === 'rodzina' ? 'r' : 'n'][m[2]] = x.w; } return o; };
+let rodzStoi = null; // what the windows were drawn from
 let rodzMowil = null; // what Start on this page said last: only what changes there is a decision, for a Start open since yesterday on another computer still shows yesterday's families
 function rodzNaloz() {
   if (!rodzDane) { rodzDane = D.families.map(f => ({ ...f, repos: f.repos.slice() })); for (const r of REPOS) r.family0 = r.family; }
-  const { r: kto, n: imie } = rodzWybor(), luzem = (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id, przed = REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join();
+  const { r: kto, n: imie } = rodzWybor(), luzem = (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id, przed = rodzStoi ?? REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join() + '[{},{}]';
   const nazwa = (k, d) => (typeof imie[k] === 'string' && imie[k].trim() ? imie[k].trim().slice(0, 60) : d), w = new Map(rodzDane.map(f => [f.id, { ...f, name: nazwa(f.id, f.name), repos: [] }]));
   for (const r of [...rodzDane.flatMap(f => f.repos.map(n => R[n])), ...REPOS].filter((r, i, a) => r && a.indexOf(r) === i)) {
     const k = typeof kto[r.name] === 'string' ? kto[r.name] || luzem || r.family0 : r.family0; r.family = k; if (!k) continue;
@@ -22405,7 +22421,8 @@ function rodzNaloz() {
   // a family everybody has left is not drawn as an empty district; the sums follow the people
   const nowe = [...w.values()].filter(f => f.repos.length || (rodzDane.find(x => x.id === f.id) || { repos: [1] }).repos.length === 0).map(f => { const rs = f.repos.map(n => R[n]).filter(Boolean); return { ...f, commits: rs.reduce((a, r) => a + (r.commits || 0), 0), last_ts: rs.reduce((a, r) => Math.max(a, r.last_ts || 0), 0) || f.last_ts, branches: rs.reduce((a, r) => a + (Array.isArray(r.branches) ? r.branches.length : 0), 0) }; });
   D.families.splice(0, D.families.length, ...nowe); for (const k of Object.keys(B.FAM)) delete B.FAM[k]; for (const f of D.families) B.FAM[f.id] = f;
-  return przed !== REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join();
+  rodzStoi = REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join() + mapaZUstawien(); // and whose places they stand in on the map (54f-mapa-pod-reka.js)
+  return przed !== rodzStoi;
 }
 /* new data from the house (53-dane-zywe.js): they carry the families as the agents set them, his go over them again */
 function rodzNoweDane() { rodzDane = null; rodzNaloz(); }
@@ -22417,6 +22434,108 @@ function rodzZeStartu(z) {
   const bylo = rodzMowil; rodzMowil = mowi; const nowe = bylo ? Object.fromEntries([...new Set([...Object.keys(mowi), ...Object.keys(bylo)])].filter(k => mowi[k] !== bylo[k]).map(k => [k, mowi[k] ?? null])) : mowi;
   if (ustWpisz(nowe, bylo ? Date.now() : 1) && rodzNaloz()) przerysujDane();
 }
+
+/* ---------- the map under his hand (25 Dec 2026, Opus czatu) ----------
+   His 24 Dec 18:15: „to jest serio zbyt pojebane, jak sztywne jest nasze aktualne "start" i przegląd”. Start got loose that evening; the map in the Przegląd kept laying itself out and answered a parcel
+   he pulled with a sentence that it cannot be done here. Now it can:
+   - a parcel put on another one of its family changes places with it. Each takes the other's place and size, so nothing else on the map moves;
+   - put on another family it goes there, in every window (54e-rodziny.js); the name of a family in the Kataster and in the Spis takes it the same way;
+   - a family taken by its name changes places with the one it is put on.
+   Kept like the rest of what he sets, the smallest thing by itself (46b-ustawienia.js): mapa.<project> = the project whose place it stands in, mapaRodziny.<family> the same for families. A place keeps
+   the size its own project gives it, so the map still grows with the work, and one Ctrl+Z gives everything back. */
+const MAPA = { miejsce: {}, rodziny: {}, przed: new Map() };
+B.HOOK.miejsceDzialki = n => MAPA.miejsce[n] || null; B.HOOK.miejsceRodziny = id => MAPA.rodziny[id] || null;
+function mapaZUstawien() { // called by rodzNaloz with every change of what he sets; gives back a mark of what stands
+  const m = {}, r = {}; for (const [k, x] of Object.entries(obj(store && store.ust))) { const q = /^(mapa|mapaRodziny)\.(.+)$/.exec(k); if (q && typeof x.w === 'string' && x.w && q[2] !== '__proto__') (q[1] === 'mapa' ? m : r)[q[2]] = x.w; }
+  MAPA.miejsce = m; MAPA.rodziny = r; return JSON.stringify([m, r]);
+}
+const mapaOkna = () => allIds().filter(id => L.wins[id].type === 'mapa');
+/* the maps are drawn again, and what changed its place goes there under his eyes (renderMap calls mapaPlyn) */
+function mapaRysuj() { for (const id of mapaOkna()) { mapaZapamietaj(id); const rt = RT.get(id); if (rt) { rt.key = null; refreshWin(id); } } }
+const mapaProstokaty = svg => new Map([...svg.querySelectorAll('.parcel')].map(p => { const b = p.querySelector('rect.body'); return [p.dataset.repo, ['x', 'y', 'width', 'height'].map(a => +b.getAttribute(a))]; }));
+function mapaZapamietaj(id) { const svg = RT.get(id)?.body.querySelector('.jk-map svg.map'); if (svg) MAPA.przed.set(id, { t: performance.now(), k: svg.getAttribute('viewBox'), m: mapaProstokaty(svg) }); }
+function mapaPlyn(svg, id) {
+  const p = MAPA.przed.get(id), sila = cialoSila(); MAPA.przed.delete(id);
+  if (!p || !sila || performance.now() - p.t > 1500 || p.k !== svg.getAttribute('viewBox')) return;
+  for (const [n, [x, y, w, hh]] of mapaProstokaty(svg)) {
+    const a = p.m.get(n), el = a && svg.querySelector(`.parcel[data-repo="${CSS.escape(n)}"]`); if (!a || !w || !hh || Math.hypot(a[0] - x, a[1] - y) + Math.abs(a[2] - w) + Math.abs(a[3] - hh) < 2) continue;
+    el.parentNode.append(el); // over the ones that stand
+    el.style.transformOrigin = x + 'px ' + y + 'px';
+    cialoAnim(el, [{ transform: `translate(${a[0] - x}px, ${a[1] - y}px) scale(${a[2] / w}, ${a[3] / hh})` }, { transform: 'none' }], { duration: 300 + 120 * sila, easing: cialoSprezyna(0.86) }).finished.then(() => { el.style.transformOrigin = ''; }, () => {});
+  }
+}
+
+/* one move on the map, one step of history */
+function mapaZamien(rodzaj, a, b, krok) {
+  const m = rodzaj === 'mapa' ? MAPA.miejsce : MAPA.rodziny, gdzie = n => m[n] || n, po = {}, przed = {};
+  for (const [n, p] of [[a, gdzie(b)], [b, gdzie(a)]]) { po[rodzaj + '.' + n] = p === n ? null : p; przed[rodzaj + '.' + n] = m[n] || null; }
+  const zrob = co => { if (ustWpisz(co) && rodzNaloz()) mapaRysuj(); };
+  zrob(po); krokWspolny(krok, () => zrob(przed), [], { ponow: () => zrob(po) });
+}
+const mapaZDanych = () => Object.fromEntries(Object.keys(obj(store.ust)).filter(k => /^mapa(Rodziny)?\./.test(k) && store.ust[k].w !== null).map(k => [k, null]));
+function mapaOdNowa() {
+  const po = mapaZDanych(), przed = Object.fromEntries(Object.keys(po).map(k => [k, store.ust[k].w])), zrob = co => { if (ustWpisz(co) && rodzNaloz()) mapaRysuj(); };
+  zrob(po); krokWspolny(t('mapa ułożona z danych'), () => zrob(przed), [], { ponow: () => zrob(po) }); jtoast(t('Mapa ułożona według wielkości projektów. Ctrl+Z oddaje Twoje miejsca.'));
+}
+
+/* ---------- a project goes to another family from any window ----------
+   Start keeps its families in its own rule, so the rule is what changes: its save wakes every window (rodzZeStartu), and an open Start takes it as it takes a change from another device.
+   zm: project -> family, '' for none, null for the one the data gave it; nazwy: names of families of his own. Gives back what stood there, for Ctrl+Z */
+async function rodzDaj(zm, nazwy = {}) {
+  const mod = await przLaduj(), { z } = await przZapisStart(mod), ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, R0 = z.obraz().regula || { v: 1, miara: 'a28', grupuj: 'rodzina', z: 'miejsca' };
+  const rod = { ...obj(R0.rodziny) }, imie = { ...obj(R0.nazwy), ...nazwy }, przed = {}, ruszone = [];
+  for (const [n, k] of Object.entries(zm)) { const id = ids[n] || n; przed[n] = id in rod ? rod[id] : null; ruszone.push(id); if (k === null || k === (R[n] && R[n].family0)) delete rod[id]; else rod[id] = k; }
+  for (const k of Object.keys(imie)) if (/^moja:/.test(k) && !Object.values(rod).includes(k)) delete imie[k]; // a family of his that everybody has left is gone
+  const { rodziny: _r, nazwy: _n, ...reszta } = R0;
+  mapaOkna().forEach(mapaZapamietaj);
+  z.regula(mod.M.wyjmijZDrzew({ ...reszta, ...(Object.keys(rod).length ? { rodziny: rod } : {}), ...(Object.keys(imie).length ? { nazwy: imie } : {}) }, ruszone, null));
+  return { zm: przed, nazwy: Object.fromEntries(Object.entries(obj(R0.nazwy)).filter(([k]) => !(k in imie))) };
+}
+const rodzLuzem = () => (rodzDane && (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id) || null, rodzNazwa = id => (FAM[id] ? FAM[id].name : t('Bez rodziny'));
+async function rodzPrzenies(names, fam, nazwa = null) {
+  const k = fam && fam === rodzLuzem() ? '' : fam, zm = Object.fromEntries(names.map(n => [n, k])), nazwy = nazwa && k ? { [k]: nazwa } : {};
+  try {
+    const przed = await rodzDaj(zm, nazwy), kto = names.length === 1 ? R[names[0]].short : tn(names.length, 'projekt', 'projekty', 'projektów'), gdzie = nazwa || (fam === null ? t('swoja rodzina') : rodzNazwa(fam));
+    krokWspolny(t('do rodziny: {0}', gdzie), () => { rodzDaj(przed.zm, przed.nazwy); }, [], { ponow: () => { rodzDaj(zm, nazwy); } });
+    jtoast(t('„{0}” jest teraz w rodzinie „{1}”, w każdym oknie.', kto, gdzie), { label: t('Cofnij'), act: () => undo() });
+  } catch (err) { console.error(err); jtoast(t('Nie udało się zmienić rodziny: {0}', String((err && err.message) || err).slice(0, 120))); }
+}
+/* the same choice in the menu of a project, wherever its name stands */
+function rodzMenu(name, at) {
+  const r = R[name], teraz = r.family;
+  return { label: t('Rodzina: {0}', rodzNazwa(teraz)), icon: 'frame', sub: b => openMenu(b, [
+    { head: t('Ten projekt idzie do rodziny') },
+    { label: t('Nowa rodzina…'), desc: t('nazwę dajesz Ty'), icon: 'plus', act: () => promptPop(null, t('Nazwa nowej rodziny'), '', v => { if (v) rodzPrzenies([name], 'moja:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), v.slice(0, 60)); }, false, at) },
+    { sep: true },
+    ...[...D.families].sort((a, c) => (a.id === rodzLuzem()) - (c.id === rodzLuzem()) || a.name.localeCompare(c.name, 'pl')).map(f => ({ label: f.name, checked: f.id === teraz, act: () => { if (f.id !== teraz) rodzPrzenies([name], f.id); } })),
+    r.family0 !== teraz && rodzDane && rodzDane.some(f => f.id === r.family0) ? { sep: true } : null,
+    r.family0 !== teraz && rodzDane && rodzDane.some(f => f.id === r.family0) ? { label: t('Wróć do swojej: {0}', (rodzDane.find(f => f.id === r.family0) || {}).name), icon: 'reset', act: () => rodzPrzenies([name], null) } : null,
+  ].filter(Boolean)) };
+}
+
+/* ---------- the hand ---------- */
+function rodzPod(x, y) { // the family that lies under the hand, in any window that shows families
+  const e = document.elementFromPoint(x, y); if (!e || !e.closest('section.win')) return null;
+  const m = e.closest('.jk-map g.district'); if (m) return FAM[m.dataset.fam] ? { fam: m.dataset.fam, el: m, dz: e.closest('.parcel') } : null;
+  const k = e.closest('.kataster section.fam[data-fam]'); if (k) return FAM[k.dataset.fam] ? { fam: k.dataset.fam, el: k.querySelector('.fam-h') || k } : null;
+  let s = e.closest('.spis-f[data-fam], .spis-r'); while (s && !s.matches('.spis-f')) s = s.previousElementSibling; return s && FAM[s.dataset.fam] ? { fam: s.dataset.fam, el: s } : null;
+}
+const mapaOkno = el => el.closest('section.win')?.dataset.id;
+(window.REKA_ZRODLA ||= []).push(
+  { sel: '.jk-map .district-h, .jk-map .district-label', opis: el => { const id = el.closest('g.district')?.dataset.fam; return FAM[id] ? { nazwa: FAM[id].name, glif: 'frame', rodzina: id, zOkna: mapaOkno(el), uSiebie: (x, y) => { const c = rodzPod(x, y); return !!c && c.fam !== id; } } : null; } },
+  { sel: '.jk-map .parcel', opis: el => { const n = el.dataset.repo; return R[n] ? { ...rekaOpisProjektu(n, mapaOkno(el)), uSiebie: (x, y) => { const c = rodzPod(x, y); return !!c && c.dz !== el; } } : null; } }, // a shaky click stays a click: the carry begins when it leaves the parcel
+  { sel: '.kataster .krow > .khead, .spis-r', opis: el => { const n = el.closest('[data-repo]')?.dataset.repo; return R[n] && mapaOkno(el) ? { ...rekaOpisProjektu(n, mapaOkno(el)), uSiebie: (x, y) => { const c = rodzPod(x, y); return !!c && c.fam !== R[n].family; } } : null; } },
+);
+(window.REKA_CELE ||= []).push({ nazwa: 'rodziny', nad: (x, y, o) => {
+  if (o.wpisWazny || !(o.rodzina || (o.projekt && R[o.projekt]))) return null;
+  const c = rodzPod(x, y), nic = { mowi: t('puść: nic się nie zmieni'), nie: true }; if (!c) return null;
+  if (o.rodzina) return !c.el.matches('g.district') ? null : c.fam === o.rodzina ? nic
+    : { mowi: t('puść: zamiana miejsc z rodziną „{0}”', FAM[c.fam].name), zaznacz: rekaKlasa(c.el, 'reka-cel'), poloz: () => mapaZamien('mapaRodziny', o.rodzina, c.fam, t('zamiana miejsc na mapie: {0} i {1}', FAM[o.rodzina].name, FAM[c.fam].name)) };
+  const r = R[o.projekt], dz = c.dz && c.dz.dataset.repo;
+  if (r.family !== c.fam) return { mowi: t('puść: do rodziny „{0}”', FAM[c.fam].name), zaznacz: rekaKlasa(c.el, 'reka-cel'), poloz: () => rodzPrzenies([o.projekt], c.fam) };
+  if (dz && dz !== o.projekt) return { mowi: t('puść: zamiana miejsc z „{0}”', R[dz].short), zaznacz: rekaKlasa(c.dz, 'reka-cel'), poloz: () => mapaZamien('mapa', o.projekt, dz, t('zamiana miejsc na mapie: {0} i {1}', r.short, R[dz].short)) };
+  return c.el.matches('g.district') ? nic : null;
+} });
 
 /* ---------- cheap feedback: a log of what happened, a note pinned to the moment, a package for Claude ----------
    jaskinia:dziennik  the last few hundred things that happened (time, what, in which layout), in this browser only
@@ -29072,7 +29191,7 @@ function niesRzecz(e, opis, { dotyk = e.pointerType === 'touch', nieudane = null
     if (document.activeElement?.tagName === 'IFRAME') window.focus();
   };
   const pokaz = () => {
-    if (!S.wyszlo) { if (topWinAt(S.x, S.y) === S.opis.zOkna && !rekaNadPolem(S.x, S.y, S.opis)) return; S.wyszlo = true; }
+    if (!S.wyszlo) { if (topWinAt(S.x, S.y) === S.opis.zOkna && !rekaNadPolem(S.x, S.y, S.opis) && !S.opis.uSiebie?.(S.x, S.y)) return; S.wyszlo = true; } // uSiebie: the thing has a place to go inside its own window (a parcel on the map)
     rekaRysuj(S, S.x, S.y);
   };
   const rusz = q => {
@@ -29162,10 +29281,6 @@ REKA_ZRODLA.push(
     const win = el.closest('section.win'), name = el.closest('[data-repo]')?.dataset.repo;
     if (!win || !name || !R[name]) return null;
     return el.matches('.play-tile') ? rekaOpisGry(name, win.dataset.id) : rekaOpisProjektu(name, win.dataset.id);
-  }, nieudane: (el, x0, y0) => q => { // he pulls a parcel inside the map to put it elsewhere, and the map lays itself out: say where he can (his 24 Dec 18:15: „zbyt pojebane, jak sztywne”)
-    const win = el.closest('section.win')?.dataset.id;
-    if (win && el.matches('.parcel') && topWinAt(q.clientX, q.clientY) === win && Math.hypot(q.clientX - x0, q.clientY - y0) > 40 && TYPES.przestrzen)
-      jtoast(t('Mapa działek układa się sama, według wielkości projektów. Na Starcie każdy kafel kładziesz, gdzie chcesz.'), { label: t('Pokaż Start w tym oknie'), act: () => setType(win, 'przestrzen') }, 9000);
   } },
   // a work, a tool and a kind of window in „Warsztat” (25 Dec: pulled by its picture a work came out as a note full of „data:image/webp;base64…”)
   { sel: '.wr-k[data-praca], .wr-k[data-gosc], .wr-k[data-okno]', opis: el => {
