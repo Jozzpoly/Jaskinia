@@ -12916,6 +12916,9 @@ const ustMoje = k => k in UST_DOMYSLNE || /^motywy\.m[a-z]{7}\.(n|baza|scheme|li
    back without them, here and in the house, and took his own theme with it for good. It does not know this key. And a tab closed in the second after a choice has it written already */
 const KEY_UST = 'jaskinia:ustawienia', ustZKopii = () => { try { return ustRazem(JSON.parse(lsGet(KEY_UST) || 'null')); } catch { return {}; } };
 function ustKopia() { const k = ustZKopii(); store.ust = ustRazem(k, store.ust); const j = JSON.stringify(store.ust); if (j !== JSON.stringify(k)) lsSet(KEY_UST, j); }
+/* What somebody chose here without his door, name -> moment: his brother's hand in this browser, or his own before he came in (ustPierwszyRaz) */
+const KEY_UST_GOSC = 'jaskinia:ustawienia:gosc', ustGosc = () => { try { return obj(JSON.parse(lsGet(KEY_UST_GOSC) || '{}')); } catch { return {}; } };
+function ustPodpis(zmiany) { if (miejsceJa === true || !zmiany.length) return; const g = ustGosc(); for (const [k, x] of zmiany) g[k] = x.t; lsSet(KEY_UST_GOSC, JSON.stringify(g)); }
 /* everything he can set here, as it stands on this page now: name -> value. `motyw` is the look that is on, one of ours or one of his; the brightness and the life colours are those of our themes, for a theme of his carries its own */
 function ustTeraz() {
   const o = {}, moj = obj(prefs.motywy)[prefs.motyw] ? prefs.motyw : null, nasze = moj ? obj(prefs.wspolne) : prefs;
@@ -12931,21 +12934,21 @@ const ustZapamietaj = (teraz, wziete) => { for (const k of new Set([...ustBylo.k
    `klucz`: the change lies under a key of its own (lsSet), shared by the tabs at once, so only the page that wrote it chose. kiedy 0: Jaskinia did it by itself */
 function ustZmiana(kiedy = Date.now(), klucz = null) {
   if (!ustStoi || ustCisza || !store) return;
-  const teraz = ustTeraz(), ust = { ...obj(store.ust) }; let nowe = false;
+  const teraz = ustTeraz(), ust = { ...obj(store.ust) }, nowe = [];
   for (const k of new Set([...Object.keys(teraz), ...ustBylo.keys()])) {
     const j = ustJ(teraz[k]), g = ustGrupa(k); if ((g ? g.klucz : null) !== klucz || j === (ustBylo.get(k) || 'null')) continue;
     ustBylo.set(k, j); const x = ust[k]; if ((x && (!kiedy || ustJ(x.w) === j)) || j.length > UST_ZNAKOW) continue;
-    ust[k] = { w: teraz[k] ?? null, t: Math.max(kiedy, x ? x.t + 1 : 0) }; nowe = true;
+    ust[k] = { w: teraz[k] ?? null, t: Math.max(kiedy, x ? x.t + 1 : 0) }; nowe.push([k, ust[k]]);
   }
-  if (nowe) { store.ust = ustRazem(ust); ustKopia(); persist(); }
+  if (nowe.length) { store.ust = ustRazem(ust); ustPodpis(nowe); ustKopia(); persist(); }
 }
 const ustCicho = f => { ustCisza++; try { f(); } finally { ustCisza--; } };
 const ustSamo = f => { ustCicho(f); ustZmiana(0); ustWez(); }; // Jaskinia switches something by itself: the weakest moment, under any choice of his
 /* the same thing decided outside this file (the families, 54e-rodziny.js): name -> value, null takes it away */
 function ustWpisz(zmiany, kiedy = Date.now()) {
-  const ust = { ...obj(store.ust) }; let nowe = false;
-  for (const [k, w] of Object.entries(zmiany)) { const x = ust[k]; if (x ? kiedy < 2 || ustJ(x.w) === ustJ(w) : w === null) continue; ust[k] = { w, t: Math.max(kiedy, x ? x.t + 1 : 0) }; nowe = true; }
-  if (nowe) { store.ust = ustRazem(ust); ustKopia(); persist(); } return nowe;
+  const ust = { ...obj(store.ust) }, nowe = [];
+  for (const [k, w] of Object.entries(zmiany)) { const x = ust[k]; if (x ? kiedy < 2 || ustJ(x.w) === ustJ(w) : w === null) continue; ust[k] = { w, t: Math.max(kiedy, x ? x.t + 1 : 0) }; nowe.push([k, ust[k]]); }
+  if (nowe.length) { store.ust = ustRazem(ust); if (kiedy > 1) ustPodpis(nowe); ustKopia(); persist(); } return nowe.length > 0;
 }
 /* what stands here otherwise than in his state */
 const ustInne = (ust, teraz) => Object.entries(obj(ust)).filter(([k, x]) => ustMoje(k) && ustNieDa.get(k) !== ustJ(x) && (ustJ(teraz[k]) !== ustJ(x.w) || (ustStoi && ustGrupa(k) && (ustBylo.get(k) || 'null') !== ustJ(x.w))));
@@ -12991,11 +12994,13 @@ function ustNaloz() {
   if (ustNieDa.has('motyw') && obj(prefs.motywy)[obj(store.ust.motyw).w]) { ustNieDa.delete('motyw'); ustNaloz(); } // the theme that was missing has come whole
 }
 /* This browser meets his house for the first time. Somebody may have used it before him (his brother's computer, a guest): what was chosen here then is not his, and he finds his Jaskinia as it
-   is in the house, the same as with the layouts (mergeStores, zDomu). Only when the house knows no setting yet does what stands here stay, as the weakest of all */
+   is in the house, the same as with the layouts (mergeStores, zDomu). What he has set himself since he came in, before the house answered, stays and has its moment (a simulated life of three
+   devices found it lost, 25 Dec). Only when the house knows no setting yet does what stood here before him stay too, as the weakest of all */
 function ustPierwszyRaz(dom) {
-  if (!ustStoi || !store) return; const d = ustRazem(dom), teraz = ustTeraz(); ustNieDa.clear();
-  if (!Object.keys(d).length) { store.ust = ustRazem(Object.fromEntries(Object.entries(obj(store.ust)).filter(([k]) => ustMoje(k)).map(([k, x]) => [k, { w: x.w, t: Math.min(x.t, 0.5) }]))); lsSet(KEY_UST, JSON.stringify(store.ust)); return; }
-  store.ust = {}; lsSet(KEY_UST, '{}'); const inne = Object.entries(teraz).filter(([k, v]) => !d[k] && ustJ(v) !== ustJ(UST_DOMYSLNE[k])).map(([k]) => [k, { w: UST_DOMYSLNE[k] ?? null }]);
+  if (!ustStoi || !store) return; const d = ustRazem(dom), teraz = ustTeraz(), g = ustGosc(), pusty = !Object.keys(d).length, o = {}; ustNieDa.clear();
+  for (const [k, x] of Object.entries(obj(store.ust))) if (x.t > 1 && g[k] !== x.t) o[k] = x; else if (pusty && ustMoje(k)) o[k] = { w: x.w, t: Math.min(x.t, 0.5) };
+  store.ust = ustRazem(o); lsSet(KEY_UST, JSON.stringify(store.ust)); lsSet(KEY_UST_GOSC, '{}');
+  const inne = Object.entries(teraz).filter(([k, v]) => !d[k] && !store.ust[k] && ustJ(v) !== ustJ(UST_DOMYSLNE[k])).map(([k]) => [k, { w: UST_DOMYSLNE[k] ?? null }]);
   if (inne.length) { ustWloz(teraz, inne); ustZapamietaj(ustTeraz()); }
 }
 /* before anything is drawn: what this browser last knew of his choices stands over the preferences a page from yesterday may have written back */
