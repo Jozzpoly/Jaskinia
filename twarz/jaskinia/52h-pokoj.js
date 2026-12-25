@@ -74,10 +74,12 @@ async function zywaDoPokoju(p, swieza = false) { // swieza: this very moment lai
   const id = zywaRzeczPokoju(p); if (!id || p.l || p.bezZapisu || p.wchodzi || typeof WebSocket !== 'function' || !hasMiejsce()) return;
   p.wchodzi = true; try { await zywaWspolna(); } catch (err) { console.error(err); return; } finally { p.wchodzi = false; }
   if (p.l || ZYWE.get(p.klucz) !== p || zywaRzeczPokoju(p) !== id) return;
-  const k = zywaNoweK(), wziete = p.pamiec && p.pamiec.id === id ? await zywaWezPamiec(p) : null, pam = wziete && wziete.id === id ? wziete : null; if (p.l || ZYWE.get(p.klucz) !== p || zywaRzeczPokoju(p) !== id) return; p.pamiec = null;
+  const k = zywaNoweK(), znana = p.pamiec && p.pamiec.dom, wziete = p.pamiec && p.pamiec.id === id ? await zywaWezPamiec(p) : null, pam = wziete && wziete.id === id ? wziete : null; if (p.l || ZYWE.get(p.klucz) !== p || zywaRzeczPokoju(p) !== id) return; p.pamiec = null;
   // what this browser has and the room may not: with a memory of the room, move by move; from the time before rooms, one step
   const zm = !pam && !swieza && p.dom && zywaCzeka(p.dom) ? ZS.roznica(p.dom.baza, p.dom.reka) : null, baza = p.dom ? p.dom.baza : null;
-  p.u = zywaWsp.uczestnik(pam ? { zapis: pam.zapis, w: pam.w, czeka: pam.czeka, k } : { k, zapis: p.d.zapis() });
+  p.u = zywaWsp.uczestnik(pam ? { zapis: pam.zapis, w: pam.w, czeka: pam.czeka, potw: Date.now() - pam.t < 864e5 ? arr(pam.potw) : [], k } : { k, zapis: p.d.zapis() });
+  // what hands did here since that memory was put aside, outside the room: it goes in with it
+  if (pam && znana && p.dom) { const od = p.dom.baza === znana.baza ? znana.reka : p.dom.baza, l = od === p.dom.reka ? [] : ZS.roznica(od, p.dom.reka); if (l.length) p.u.przyjmij({ baza: od, latka: l, kto: 'ja', nazwa: t('zmiany z tego urządzenia'), kiedy: Date.now() }); }
   const zapis = p.d.zapis(), wersja = p.dom ? p.dom.w : null, inny = pam && ZS.roznica(p.d.stan, p.u.stan).length > 0; p.d = p.u; p.pokojId = id; if (pam) p.brudna = true; /* taken out of the record: it goes back there with the next save, should the net not come */ if (inny) zywaZPokoju(p, [], { skad: 'wejscie' });
   p.l = zywaWsp.lacznik({ k, u: p.u, zaproszenie: miejsceJa === true ? null : zywaZaproszenie(id), gniazdo: () => new WebSocket(new URL('/api/praca/' + id, location.href).href.replace(/^http/, 'ws')),
     zasiew: () => (wersja && !zm ? { zapis, wersja } : null),
@@ -94,6 +96,7 @@ async function zywaDoPokoju(p, swieza = false) { // swieza: this very moment lai
       wyszedl: () => zywaGuziki(p, true), obecni: () => zywaGuziki(p, true),
       nie: d => { if (d.spor) zywaPowiedzCofniete(p, { spor: { ...d.spor, kto: d.spor.kto === p.jaTu ? 'ja' : d.spor.kto }, krok: d.krok }); else if (d.powod) jtoast(p.nazwa + ': ' + d.powod, null, 6000); },
       punkt: d => {
+        if (d.trwale && p.odlozone && !p.u.niepewne) { p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), 400); } // the house has it all written down: nothing to keep aside any more
         if (d.blad) {
           if (p.moge && d.blad !== p.punktBlad) jtoast(t('{0}: wersja w domu nie powstała — {1}', p.nazwa, d.blad), null, 12000);
           p.punktBlad = d.blad; zywaGuziki(p, true); return;
@@ -132,7 +135,11 @@ async function zywaWezPamiec(p) {
   const b = await zywaOtworzBaze().catch(() => null); if (!b) return p.pamiec;
   return new Promise(ok => { let x = null; try { const tx = b.transaction('prace', 'readwrite'), s = tx.objectStore('prace'), g = s.get(p.klucz); g.onsuccess = () => { const r = g.result; if (r && r.pamiec) { x = r.pamiec; s.put({ ...r, pamiec: null }); } }; tx.oncomplete = () => ok(x); tx.onerror = tx.onabort = () => ok(p.pamiec); } catch { ok(p.pamiec); } });
 }
-function zywaZPokojuWyjdz(p) { if (!p.l) return; p.pamiec = p.u.czeka ? { id: p.pokojId, stad: true, ...p.u.pamiec() } : null; p.l.zamknij(); p.l = null; p.d = ZS.dokument(p.u.zapis()); p.u = null; p.miejsca = null; p.znak = p.d.znak(); }
+/* what waits in this browser of a work that is in a room: the moves the house has not answered, and those it has taken but not yet written down (should its room fall just then,
+   nobody else remembers them). A day later the house is asked only about the first ones: it knows the numbers of the last two hundred windows, and a move from long ago must not
+   come back over what stands there now. dom: how far the hands were by then, so that what is done later, outside the room, can be told apart */
+function zywaPamiecPokoju(p) { return p.u.niepewne ? { id: p.pokojId, t: Date.now(), dom: p.dom ? { baza: p.dom.baza, reka: p.dom.reka } : null, ...p.u.pamiec() } : null; }
+function zywaZPokojuWyjdz(p) { if (!p.l) return; p.l.zamknij(); /* first: what goes out with the closing has a number in the memory, and does not come in twice */ const x = zywaPamiecPokoju(p); p.pamiec = x && { ...x, stad: true }; p.l = null; p.d = ZS.dokument(p.u.zapis()); p.u = null; p.miejsca = null; p.znak = p.d.znak(); }
 /* the work leaves its room when no window of this page holds it any more; what it has not sent yet waits in this browser */
 function zywaPokojePorzadek() { for (const p of ZYWE.values()) if (p.l && !zywaKto(p).length && !p.odchodzi) p.odchodzi = setTimeout(() => { p.odchodzi = 0; if (p.l && !zywaKto(p).length) { zywaZapisz(p); zywaZPokojuWyjdz(p); } }, 4000); else if (p.odchodzi && zywaKto(p).length) { clearTimeout(p.odchodzi); p.odchodzi = 0; } else if (!p.l && zywaKto(p).length) zywaDoPokoju(p); }
 setInterval(() => { zywaPokojePorzadek(); for (const p of ZYWE.values()) if (p.miejsca) { const zywi = new Set(p.l ? p.l.obecni.map(x => x.k) : []); for (const o of p.miejsca.keys()) if (!LIVE.has(o) && !zywi.has(o.split(':')[0])) { if (p.l && !o.includes(':') && !p.miejsca.get(o).cien) p.l.gdzie({ o, x: null }); zywaGdzie(p, o, null); } } }, 2500); // zamknięte okno mówi to także przez sieć: stojącego nikt już sam nie przeterminuje

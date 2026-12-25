@@ -12,7 +12,7 @@
 // losowych sesji z opóźnieniami i zerwaniami (worker/praca-wspolna.test.mjs).
 //
 // Ruch: { co: 'zmien', latka, nazwa, ciag, i, samo, po, kiedy, skad?, obok? } | { co: 'cofnij', i|nr, razem } | { co: 'ponow', i|nr }
-import { dokument, roznica, zastosuj, przenies, przemoz } from './praca-zywa.mjs';
+import { dokument, roznica, zastosuj, odwroc, przenies, przemoz } from './praca-zywa.mjs';
 
 // Dom trzyma mniej kroków niż przeglądarka: leżą w jego bazie i idą do każdego, kto wchodzi.
 export const GRANICE = { krokow: 300, waga: 1500000 };
@@ -37,6 +37,7 @@ function wykonaj(d, r, imie = (k) => k) {
     : d.zmien({ latka: r.latka, nazwa: r.nazwa || '', kto: imie(r.kto), kiedy: r.kiedy || 0, ciag: r.ciag ?? null, i: r.i || null, samo: !!r.samo, po: !!r.po, skad: r.skad || null, obok: r.obok || null });
   d.wyrownaj(); return o;
 }
+const wagi = new WeakMap(), waga = (l) => { let w = wagi.get(l); if (w === undefined) wagi.set(l, w = JSON.stringify(l).length); return w; };
 const przemianuj = (z, f) => { const k = (x) => (x.m ? x : { ...x, kto: f(x.kto), ...(x.cof ? { cof: f(x.cof) } : {}) }); return { ...z, kroki: (z.kroki || []).map(k), cofniete: (z.cofniete || []).map(k) }; };
 const ostatniMoj = (l, kto) => l.filter((x) => (x.cof || x.kto) === kto).pop();
 
@@ -69,9 +70,9 @@ export function pokoj({ zapis = null, w = 1, pamieta = 400 } = {}) {
 
 // ja: jak nazywa mnie dom (moje kroki stoją tu jako 'ja'); k: to jedno okno albo karta, inne na każdym urządzeniu. Ma te same słowa co dokument
 // (zmien, cofnij, ponow, przyjmij, stan, kroki, zapis…), więc strona, która trzymała dokument, trzyma teraz jego i nie wie o różnicy.
-export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = true, czeka = [], n = 0, naraz = NARAZ } = {}) {
+export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = true, czeka = [], potw: odlozone = [], n = 0, naraz = NARAZ } = {}) {
   const tu = (kto) => (kto === ja ? 'ja' : kto), tam = (kto) => (kto === 'ja' ? ja : kto); // ja przychodzi od domu, przy powitaniu
-  let pd = dokument(przemianuj({ granice: GRANICE, ...(zapis || {}) }, tu)), sd, nr = n, lot = null, obce = false, kolejka = czeka.map((x) => ({ ...x })), potw = [];
+  let pd = dokument(przemianuj({ granice: GRANICE, ...(zapis || {}) }, tu)), sd, nr = n, lot = null, obce = false, kolejka = czeka.map((x) => ({ ...x })), potw = odlozone.filter((x) => Array.isArray(x.l) && Array.isArray(x.d)).map((x) => ({ ...x, d: x.d.slice() }));
   const opis = ({ kto = 'ja', kiedy = 0, ciag = null, samo = false, po = false, skad = null, obok = null, rola = null }) => ({ kto, kiedy, ciag, samo, po, skad, obok, ...(samo && rola ? { rola } : {}) });
   // dalszy ciąg tego samego gestu (albo tej samej maszyny), którego początek jeszcze nie wyszedł: pójdzie razem z nim jako jeden ruch
   const ciagDalszy = (x) => { const o = kolejka[kolejka.length - 1]; return o && !o.n && o.co === 'zmien' && !!o.samo === !!x.samo && o.rola === x.rola && o.kto === x.kto && !o.obok && !x.obok && !x.skad && (x.samo || (x.ciag !== null && o.ciag === x.ciag && !!o.po === !!x.po)) ? o : null; };
@@ -108,6 +109,25 @@ export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = tru
     const bylo = sd ? sd.stan : nd.stan; sd = nd; return roznica(bylo, sd.stan);
   }
   przebuduj();
+  // Ruchy potwierdzone, których dom nie ma jeszcze w bazie (potw), też idą do pamięci przeglądarki: gdy dom padnie przed zapisem, a strona w tej samej chwili się odświeży,
+  // nikt inny ich nie pamięta (25 XII 2026). Potwierdzony obraz pracy już je niesie, więc leżą jako droga wstecz od niego: l to ruch tak, jak wszedł w domu, a d to łatki
+  // wszystkiego, co weszło od niego do następnego (null: droga urwana, liczy się ją ze stanów a i b). Różnic nie liczymy przy każdym zapisie: na mapie z 36 tys. kolumn to 10 ms
+  // sztuka. Najstarsze odpadają, gdy razem ważą za dużo, a zegar świata nie idzie wcale. Czy dom ruch ma, rozstrzyga po powrocie jego numer (zk, n), jak przy ruchu w drodze
+  function doOdlozenia() {
+    const w = []; let ile = 0, po = pd.stan, dalej = [];
+    for (let i = potw.length - 1; i >= 0; i--) {
+      const x = potw[i]; x.l ||= roznica(x.a, x.b); x.d ||= [roznica(x.b, po)]; po = x.a;
+      if (x.samo) { dalej = [x.l, ...x.d, ...dalej]; continue; }
+      const { a: _a, b: _b, ...reszta } = x, d = [...x.d, ...dalej].filter((l) => l.length); dalej = []; ile += waga(x.l) + d.reduce((n, l) => n + waga(l), 0);
+      if (ile > 2 * GRANICE.waga && w.length) break; w.unshift({ ...reszta, d });
+    }
+    return w;
+  }
+  function poOdlozonych(l) { const x = potw[potw.length - 1]; if (!x || !x.d) return; x.d.push(l); if (x.d.length > 500) { rozwin(); x.d = null; } } // dom długo nie zapisuje (pula doby): zamiast tysięcy tyknięć zostaje jedna różnica
+  // stany sprzed i po każdym odłożonym ruchu. Potrzebne dopiero wtedy, gdy dom któregoś nie ma. Zepsuta pamięć nie zamyka pracy
+  function rozwin() {
+    let po = pd.stan; try { for (let i = potw.length - 1; i >= 0; i--) { const x = potw[i]; if (!('a' in x)) { x.b = x.d.reduceRight((s, l) => zastosuj(s, odwroc(l)), po); x.a = zastosuj(x.b, odwroc(x.l)); } po = x.a; } } catch (e) { console.error(e); potw = potw.filter((x) => 'a' in x); }
+  }
   // następny ruch do wysłania albo null. W drodze jest najwyżej jeden, a reszta składa się w tym czasie w całość: tak samo na szybkim i na wolnym łączu
   function doWyslania() {
     if (!pisze || lot) return null; let puste = false;
@@ -127,8 +147,8 @@ export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = tru
     if (r.w <= w) return { delta: [] };
     if (r.w !== w + 1) return { luka: true }; const moj = !!lot && (r.moj !== undefined ? r.moj === lot.n : r.k === k && r.n === lot.n);
     // w wiadomości z domu `kiedy` to lista części, a godzina kroku jedzie w krokT. Do 24 XII lista wchodziła krokowi za godzinę, więc Ctrl+Z nie wiedział, co było ostatnie: krok w pracy czy ruch okna
-    const o = wykonaj(pd, Array.isArray(r.kiedy) ? { ...r, kiedy: r.krokT || (moj ? lot.kiedy : r.czas) || 0 } : r, tu); w = r.w;
-    if (moj) potw.push({ ...lot, w }); if (r.trwale) zapisane(r.trwale);
+    const bylo = pd.stan, o = wykonaj(pd, Array.isArray(r.kiedy) ? { ...r, kiedy: r.krokT || (moj ? lot.kiedy : r.czas) || 0 } : r, tu); w = r.w;
+    if (moj) potw.push({ ...lot, a: bylo, b: pd.stan, l: r.latka || null, d: [], w }); else poOdlozonych(r.latka || (potw.length ? roznica(bylo, pd.stan) : [])); if (r.trwale) zapisane(r.trwale);
     const czysto = moj && !obce && kolejka.length; if (moj) lot = null; else obce = true;
     return { delta: czysto ? [] : przebuduj(), krok: o && o.krok, kto: tu(r.kto), moj }; // czysto: wszedł tak, jak go wysłałem, a za nim idą już następne
   }
@@ -138,17 +158,19 @@ export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = tru
   // Które ma, ale jeszcze nie w bazie, trzymam dalej: obiekt domu może paść, zanim je zapisze
   // ost: { imię okna: numer }, bo ruch w drodze mógł wysłać poprzednik tego okna, zanim stronę odświeżono
   function odNowa(z, nw, ost = 0, trwale = 0) {
-    const ma = (x) => x.n <= (typeof ost === 'number' ? (x.zk === k ? ost : 0) : (ost && ost[x.zk]) || 0), moje = [...potw, ...(lot ? [{ ...lot, w: nw }] : []), ...kolejka.filter((x) => x.n).map((x) => ({ ...x, w: nw }))];
+    const ma = (x) => x.n <= (typeof ost === 'number' ? (x.zk === k ? ost : 0) : (ost && ost[x.zk]) || 0), wDrodze = [...(lot ? [lot] : []), ...kolejka.filter((x) => x.n)].map((x) => ({ ...x, w: nw })), wszystkie = !wDrodze.length && potw.every(ma), bylo = pd.stan;
+    if (!wszystkie) rozwin(); const moje = [...potw, ...wDrodze];
     pd = dokument(przemianuj({ granice: GRANICE, ...z }, tu)); w = nw; lot = null; obce = false; potw = moje.filter((x) => ma(x) && x.w > trwale);
-    kolejka = [...moje.filter((x) => !ma(x)).map(({ n: _n, w: _w, zk: _z, ...x }) => x), ...kolejka.filter((x) => !x.n)];
+    if (!wszystkie) for (const x of potw) { x.d = null; if (!('a' in x)) x.a = x.b = pd.stan; } else if (potw.length) poOdlozonych(roznica(bylo, pd.stan)); // droga wstecz prowadzi teraz od nowego obrazu
+    kolejka = [...moje.filter((x) => !ma(x)).map(({ n: _n, w: _w, zk: _z, l: _l, d: _d, ...x }) => x), ...kolejka.filter((x) => !x.n)];
     return przebuduj();
   }
   const zapisane = (trwale) => { potw = potw.filter((x) => x.w > trwale); };
   return { zmien, cofnij, ponow, przyjmij, doWyslania, zDomu, odmowa, odNowa, zapisane,
     znak: () => sd.znak(), odChwili: (z) => sd.odChwili(z), scal: (z, od, maJuz) => sd.scal(z, od, maJuz), zapis: () => sd.zapis(), wyrownaj() {},
     // co odłożyć w przeglądarce, żeby po zamknięciu bez sieci nic nie zginęło; wraca przez uczestnik({ …pamiec })
-    pamiec: () => ({ w, zapis: przemianuj(pd.zapis(), tam), czeka: [...(lot ? [lot] : []), ...kolejka].map(({ a, b, w: _w, ...x }) => (x.co === 'zmien' ? { ...x, latka: roznica(a, b) } : x)) }),
-    get stan() { return sd.stan; }, get kroki() { return sd.kroki; }, get cofniete() { return sd.cofniete; }, get w() { return w; }, get czeka() { return kolejka.length + (lot ? 1 : 0); }, get wDrodze() { return !!lot; }, get tylkoMaszyna() { return !kolejka.some((x) => !x.samo); }, get potwierdzony() { return pd.stan; }, get dawne() { return [...new Set([...potw, ...(lot ? [lot] : []), ...kolejka].map((x) => x.zk).filter((x) => x && x !== k))].slice(0, 8); }, set k(x) { k = x; }, set ja(x) { ja = x; }, get ja() { return ja; }, set pisze(x) { pisze = !!x; }, get pisze() { return pisze; } };
+    pamiec: () => ({ w, zapis: przemianuj(pd.zapis(), tam), czeka: [...(lot ? [lot] : []), ...kolejka].map(({ a, b, w: _w, ...x }) => (x.co === 'zmien' ? { ...x, latka: roznica(a, b) } : x)), potw: doOdlozenia() }),
+    get stan() { return sd.stan; }, get kroki() { return sd.kroki; }, get cofniete() { return sd.cofniete; }, get w() { return w; }, get czeka() { return kolejka.length + (lot ? 1 : 0); }, get wDrodze() { return !!lot; }, get niepewne() { return !!lot || kolejka.length > 0 || potw.some((x) => !x.samo); }, /* jest co odłożyć: dom tego nie ma albo ma, ale jeszcze nie w bazie */ get tylkoMaszyna() { return !kolejka.some((x) => !x.samo); }, get potwierdzony() { return pd.stan; }, get dawne() { return [...new Set([...potw, ...(lot ? [lot] : []), ...kolejka].map((x) => x.zk).filter((x) => x && x !== k))].slice(0, 8); }, set k(x) { k = x; }, set ja(x) { ja = x; }, get ja() { return ja; }, set pisze(x) { pisze = !!x; }, get pisze() { return pisze; } };
 }
 
 // Połączenie z pokojem, to samo dla strony i dla programu bez okna. Wita się, wysyła moje ruchy po jednym, po zerwaniu wraca samo i wnosi to, czego
