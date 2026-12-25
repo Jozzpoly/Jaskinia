@@ -35,6 +35,7 @@ const RZ = { slowa: new Map(), doczytane: new Map(), kanaly: new Map(), wszyscy:
 const rzJson = (k, d) => { try { const v = JSON.parse(lsGet(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch { return d; } };
 const rzGet = (p, naglowki) => fetch(new URL(p, location.href).href, { headers: { accept: 'application/json', ...naglowki }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
   .then(async r => ({ status: r.status, d: await r.json().catch(() => null) }));
+addEventListener('online', () => { if (RZ.rysuj.size) rzCzytaj(true); }); // the network is back: what was said meanwhile comes now, not with his next click
 function rzRysuj() { for (const f of [...RZ.rysuj]) { try { f(); } catch (e) { console.error(e); } } }
 /* the words, whole each time: asking only for what changed after an act (po=<akt>) cost MORE at his address (257 rows
    read against 69 for the whole list of 22 words, x-koszt 15 Dec), because it walks the acts, not the words.
@@ -56,7 +57,7 @@ function rzCzytaj(force) {
     RZ.t = Date.now();
     guestsPoSlowach([...RZ.slowa.values()]); // a word beside a running tool often brings its new version (52-przyrzady.js)
     return RZ.slowa;
-  }).catch(e => { RZ.blad = t('Dom nie odpowiedział ({0}).', String(e && e.message || e).slice(0, 60)); return RZ.slowa; })
+  }).catch(e => { RZ.blad = t('Dom nie odpowiedział ({0}).', bezSieci(e).slice(0, 60)); return RZ.slowa; })
     .finally(() => { RZ.wait = null; rzRysuj(); if (RZ.ponow) { RZ.ponow = false; rzCzytaj(true); } });
   return RZ.wait;
 }
@@ -712,7 +713,7 @@ function renderRozmowa(box, c) {
       method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify(cialo), signal: AbortSignal.timeout(12000),
     }).then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
-      .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }));
+      .catch(e => ({ status: 0, d: { blad: bezSieci(e) } }));
   }
   function kanalCofnij(kanalId, nowaWersja, poprzedniaWersja, napisOk) {
     if (!miejsceJa || !kanalId) return;
@@ -1094,6 +1095,13 @@ function renderRozmowa(box, c) {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); wyslij(); }
       else if (e.key === 'Escape' && odp && !lewe) { e.preventDefault(); odp = null; stan.przewin = false; stan.wymus = true; rysuj(); }
     });
+    // a word that met no house: the warning goes by itself when the house speaks again (Grok Bot's hand, 25 Dec: it hung there after the network had come back)
+    const poCiszy = why => {
+      const od = Date.now(), f = () => {
+        if (!(RZ.t > od) || RZ.blad) return; RZ.rysuj.delete(f); if (!stan.komunikat || stan.komunikat[1] !== why) return; const tx = t('Dom znowu odpowiada. Tekst czeka w polu, Enter go wyśle.'), el = [...root.querySelectorAll('.rz-st.zle')].find(x => x.textContent === why);
+        stan.komunikat = ['ok', tx, moj]; if (el) { el.className = 'rz-st ok'; el.textContent = tx; }
+      }; RZ.rysuj.add(f); c.onDispose(() => RZ.rysuj.delete(f)); for (const ms of [8000, 30000, 90000]) setTimeout(() => { if (RZ.rysuj.has(f)) rzCzytaj(true); }, ms);
+    };
     const wyslij = () => {
       const tekst = ta.value.trim();
       if (!tekst || stan.pisze) return;
@@ -1118,7 +1126,7 @@ function renderRozmowa(box, c) {
       // spod narzędzia słowo zabiera samą pracę (52b-prace.js); bez niej i tak idzie
       (c.praca ? c.praca() : Promise.resolve(null)).catch(() => null).then(p => { if (p && p.id) { cechy.praca = p.id; cechy.praca_wersja = p.wersja; } bezPracy = p && p.brak ? p.brak : null; }).then(() => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) }))
         .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
-        .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }))
+        .catch(e => ({ status: 0, d: { blad: bezSieci(e) } }))
         .then(({ status, d }) => {
           stan.pisze = false;
           if (status >= 200 && status < 300 && d && d.ok !== false) {
@@ -1140,7 +1148,7 @@ function renderRozmowa(box, c) {
               : t('Dom odmówił: {0}. Tekst został w polu.', String(d.blad || status).slice(0, 200));
           stan.komunikat = ['zle', why, moj];
           logEv(t('rozmowa: dom odmówił ({0})', status));
-          stan.wymus = true; rysuj();
+          stan.wymus = true; rysuj(); if (status === 0 || status >= 500) poCiszy(why);
           return null;
         });
     };

@@ -6640,6 +6640,11 @@ const FRESH = REPOS.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const clone = o => JSON.parse(JSON.stringify(o));
 const uid = (p = '') => p + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 7);
+/* what is wrong with the network, in his words: the browser's own sentence is English and says nothing to him (Grok Bot's hand, 25 Dec: „Failed to fetch” stood under his word) */
+const bezSieci = e => {
+  const m = String((e && e.message) || e || ''); if ((e && /^(Timeout|Abort)Error$/.test(e.name)) || /timed? ?out|aborted/i.test(m)) return t('dom milczy za długo');
+  return /failed to fetch|networkerror|load failed|network request failed|fetch failed/i.test(m) ? t('nie ma połączenia') : m;
+};
 const NARROW_STAGE = 700; // below this width the phone layout shows one window at a time
 const LOW_STAGE = 500; // a phone on its side is wide but this low: five little windows left the game 46 px of height (a blind hand, 24 Dec 2026)
 const DSHORT = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' });
@@ -7658,6 +7663,8 @@ const EN = {
   'dom teraz nie odpowiada, spróbuj za chwilę': 'the house does not answer now, try again in a moment', 'Czekam, aż dom odpowie…': 'Waiting for the house to answer…',
   'Na mapie zostaje to, co potem przestawiło inne urządzenie.': 'What another device moved on the map afterwards stays.', 'Weź Start z domu': 'Take Start from the house',
   'na komputer: chce klawiatury': 'for a computer: it wants a keyboard',
+  'dom milczy za długo': 'the house has been silent too long', 'nie ma połączenia': 'there is no connection', 'Dom znowu odpowiada. Tekst czeka w polu, Enter go wyśle.': 'The house answers again. Your text is still in the field, Enter sends it.',
+  'po co ten pulpit: „{0}”': 'what this desk is for: “{0}”', 'Pulpit „{0}” leży w koszu, a z nim {1} z jego wnętrza.': 'The desk “{0}” is in the trash, and with it {1} from inside it.',
   'Dom znowu odpowiada. To, co przestawiłeś na Starcie bez niego, jest tylko w tej karcie.': 'The house answers again. What you moved on Start without it is only in this tab.',
   'Nowy pulpit z tym oknem': 'New desk with this window',
   'Mapa stoi już według wielkości projektów.': 'The map already goes by the size of the projects.',
@@ -9888,7 +9895,10 @@ function ancestorFor(theirs) { return (theirs && theirs.par && known.get(theirs.
 let onForeign = null;   // set by the shell: takes in a state written by another tab (text) before this tab writes
 const asMap = (list, key = 'id') => Object.fromEntries(arr(list).filter(x => x && x[key] != null).map(x => [x[key], JSON.stringify(x)]));
 const jsonMap = o => Object.fromEntries(Object.entries(obj(o)).map(([k, v]) => [k, JSON.stringify(v)]));
-function partsOf(st) { return { spaces: asMap(arr(st.spaces).map(zDrutu)), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane), ust: jsonMap(st.ust) }; }
+/* What repair() writes into every layout by itself is no change of his: a desk closed on the computer came back because the laptop, only standing open, had written „lens: false” into it (the third reading, 25 Dec) */
+const bezDopisku = sp => { const L1 = sp && sp.L; if (!L1 || !(L1.lens === false || (Array.isArray(L1.closed) && !L1.closed.length))) return sp; const L2 = { ...L1 }; if (!L2.lens) delete L2.lens; if (!arr(L2.closed).length) delete L2.closed; return { ...sp, L: L2 }; };
+const zCzesci = v => { const sp = JSON.parse(v); if (sp.L) sp.L.closed ||= []; return sp; };
+function partsOf(st) { return { spaces: asMap(arr(st.spaces).map(sp => bezDopisku(zDrutu(sp)))), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane), ust: jsonMap(st.ust) }; }
 function synced(text, st) {
   lastText = text; base = partsOf(st);
   if (st && st.rev) { known.set(st.rev, base); while (known.size > 16) known.delete(known.keys().next().value); }
@@ -9913,16 +9923,31 @@ function merge3(b, o, t0, pick) {
   return { out, lost };
 }
 const newerNote = (a, b) => ((JSON.parse(b).upd || 0) > (JSON.parse(a).upd || 0) ? b : a);
-/* one layout changed in both tabs: merged window by window. Its shape (the tree of windows, the floating ones, which one
-   is maximised) is one thing: if both tabs rearranged it, this tab's shape stays and the other one is reported lost.
-   A window's own state, the name and the focus are taken from whichever side changed them (this tab's on a tie). */
+/* Where the windows of one desk stand, when both sides moved them at once: each window by itself. The shape used to be one thing and this tab's stayed whole, so a window opened on the phone while another one was opened
+   here stood nowhere afterwards, only in a copy, and one closed here came back (the third reading, 25 Dec: 35 of 399 random lives lost a window). Now one opened on either side stands, one closed on either side goes, unless the
+   other side has changed it since, and one carried by one side stands where it was put. The grid stays one thing: when both rebuilt it, this tab's stands and windows only the other one has come free, where they stood there */
+function scalOkna(b, o, t0) {
+  const j = JSON.stringify, B1 = b || { tree: null, floats: [], wins: {} }, lista = L1 => new Map([...leafIds(L1.tree).map(id => [id, 'siatka']), ...arr(L1.floats).map(f => [f.id, j(f)])]), mb = lista(B1), mo = lista(o), mt = lista(t0);
+  const siatka = L1 => j(L1.tree || null), oN = siatka(o) !== siatka(B1), tN = siatka(t0) !== siatka(B1), wez = k => ((j(o[k]) || 'null') === (j(B1[k]) || 'null') ? t0[k] : o[k]); let tree = clone((!oN && tN ? t0 : o).tree) || null; const floats = [];
+  const ruszone = (L1, m, id) => m.get(id) !== mb.get(id) || j(L1.wins[id]) !== j(B1.wins[id]), stoja = new Set([...mo.keys(), ...mt.keys()].filter(id => (mo.has(id) && mt.has(id)) || !mb.has(id) || (mo.has(id) ? ruszone(o, mo, id) : ruszone(t0, mt, id))));
+  const gdzie = id => (!mo.has(id) ? mt.get(id) : !mt.has(id) || mo.get(id) !== mb.get(id) ? mo.get(id) : mt.get(id));
+  for (const id of leafIds(tree)) if (!stoja.has(id) || gdzie(id) !== 'siatka') tree = without(tree, id);
+  for (const id of new Set([...arr(o.floats).map(f => f.id), ...arr(t0.floats).map(f => f.id), ...stoja])) {
+    if (!stoja.has(id) || hasLeaf(tree, id)) continue; const g = gdzie(id); if (g !== 'siatka') { floats.push(JSON.parse(g)); continue; }
+    const r = layoutRects((mt.get(id) === 'siatka' ? t0 : o).tree, 1600, 900).wins[id] || { x: 350, y: 90, w: 800, h: 600 }; floats.push({ id, x: r.x / 1600, y: r.y / 900, w: r.w / 1600, h: r.h / 900, anchor: null });
+  }
+  const spi = L1 => Object.fromEntries(arr(L1.closed).map(c => [c.id, j(c)])), so = spi(o), st = spi(t0), sen = merge3(spi(B1), so, st, a => a).out, max = wez('max') || null, wolne = floats.filter(f => !f.przy || (stoja.has(f.przy) && !floats.some(x => x.id === f.przy && x.przy)));
+  return { L: { tree, floats: wolne, max: max && stoja.has(max) ? max : null, lens: !!wez('lens') && !!max && stoja.has(max), closed: [...new Set([...Object.keys(so), ...Object.keys(st)])].filter(id => sen[id] && !stoja.has(id)).map(id => JSON.parse(sen[id])), slady: wez('slady') }, clash: oN && tN && siatka(o) !== siatka(t0) };
+}
+/* one layout changed in both tabs: merged window by window. A window's own state, the name and the focus are taken from whichever side changed them (this tab's on a tie). */
 function mergeSpace(bv, ov, tv) {
-  const sB = bv ? JSON.parse(bv) : null, sO = JSON.parse(ov), sT = JSON.parse(tv);
-  const shape = s => s && JSON.stringify([s.L.tree, s.L.floats, s.L.max]);
+  const sB = bv ? zCzesci(bv) : null, sO = zCzesci(ov), sT = zCzesci(tv);
+  const shape = s => s && JSON.stringify([s.L.tree, s.L.floats, s.L.max, arr(s.L.closed)]);
   const named = s => s && JSON.stringify([s.name, s.preset, s.purpose, s.dom ? [s.dom.id, s.dom.w] : 0]);
   const quiet = s => s && JSON.stringify([s.L.stats, s.L.focus]); // filters and focus change with every click: no copy for them
   const take = (f, q) => { const b = f(sB), o = f(sO), t0 = f(sT); if (o === t0 || t0 === b) return { s: sO }; if (o === b) return { s: sT }; return { s: sO, clash: !q }; };
-  const sh = take(shape), nm = take(named), qu = take(quiet, true);
+  let sh = take(shape); const nm = take(named), qu = take(quiet, true);
+  if (sh.clash) { const m = scalOkna(sB && sB.L, sO.L, sT.L); if (!m.L.slady) delete m.L.slady; sh = { s: { L: { ...sO.L, ...m.L } }, clash: m.clash }; }
   const wm = merge3(sB ? jsonMap(sB.L.wins) : {}, jsonMap(sO.L.wins), jsonMap(sT.L.wins), a => a), wins = wm.out;
   const out = clone(sO), pul = scalPulpit(sB, sO, sT); // the desk of the tab: by the things on it, whichever side won the windows
   out.name = nm.s.name; out.preset = nm.s.preset; out.purpose = nm.s.purpose; if (nm.s.dom) out.dom = clone(nm.s.dom); else delete out.dom;
@@ -10067,7 +10092,7 @@ function mergeStores(b0, ours, theirs, zDomu = false) {
   for (const id of Object.keys(sp.out)) if (!ids.includes(id)) ids.push(id);
   const parse = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, JSON.parse(v)]));
   const byAt = m => Object.values(m).map(v => JSON.parse(v)).sort((a, b) => (b.at || 0) - (a.at || 0));
-  const st = { ...polaNieznane(ours, theirs), v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), ust: ustRazem(ours.ust, theirs.ust), rev: theirs.rev || null, par: theirs.par || null };
+  const st = { ...polaNieznane(ours, theirs), v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => zCzesci(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), ust: ustRazem(ours.ust, theirs.ust), rev: theirs.rev || null, par: theirs.par || null };
   if (!zDomu) jednoOkno(st.spaces, B0.spaces, O.spaces, T.spaces);
   for (const s0 of przegranePulpity) pulpitDoZapisanych(st.saved, s0);
   const lost = [...sp.lost.map(x => ({ ...x, kind: 'space', name: JSON.parse(x.v).name })), ...nt.lost.map(x => ({ ...x, kind: 'note', name: noteTitle(JSON.parse(x.v).text) }))];
@@ -12639,7 +12664,7 @@ const SET_SECTIONS = {
             ibtn('save', t('Zapisz'), () => { saveSpaceState(sp); storeChanged(); jtoast(t('Zapisany układ „{0}”.', spaceName(sp))); }),
             ibtn('arrowL', t('Przesuń wyżej'), () => { moveSpace(sp.id, -1); draw(); }, i ? '' : 'invisible'),
             ibtn('arrowR', t('Przesuń niżej'), () => { moveSpace(sp.id, 1); draw(); }, i < spaces.length - 1 ? '' : 'invisible'),
-            ibtn('trash', t('Usuń do kosza'), () => { deleteSpace(sp.id); draw(); }, spaces.length < 2 ? 'invisible' : '')))))),
+            ibtn('trash', t('Usuń do kosza'), () => { zamknijPulpit(sp.id); draw(); }, spaces.length < 2 ? 'invisible' : '')))))),
       setCard(t('Zapisane'),
         saved.length ? h('ul', { class: 'set-list' }, saved.map(x => h('li', null,
           h('div', { class: 'sl-main' }, h('b', { text: x.name }), h('small', { text: (x.kind === 'all' ? t('cała Jaskinia') + ' · ' + tn(arr(x.data.spaces).length, 'układ', 'układy', 'układów') : t('układ „{0}”', x.data.name || x.from)) + ' · ' + when2(x.at) })),
@@ -16033,7 +16058,8 @@ function adoptStore(next) {
     store.ust = next.ust; ustWez(); return;
   }
   const prevNotes = store.notes, tekst = sp => JSON.stringify(bezPatrzenia(sp.L));
-  for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id); if (!old || tekst(old) !== tekst(sp)) delete hist[sp.id]; }
+  // steps kept as whole layouts go when the layout has changed elsewhere, or going back would take that change off too. Those made after them that know their own way back (krokWspolny: a window to another desk, a parcel, a family) stay
+  for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id), hh = hist[sp.id]; if (!hh || (old && tekst(old) === tekst(sp))) continue; let i = hh.undo.length; while (i && hh.undo[i - 1].razem) i--; if (i < hh.undo.length) hist[sp.id] = { undo: hh.undo.slice(i), redo: [] }; else delete hist[sp.id]; }
   store = next;
   const keep = allWinIds(store);
   for (const id of [...RT.keys()]) if (!keep.has(id)) dropWin(id);
@@ -16188,11 +16214,11 @@ function newSpaceMenu(anchor) {
     hasMiejsce() ? { label: t('Nowy projekt…'), desc: t('nazwa i jedno zdanie; stanie między Twoimi projektami'), icon: 'plus', act: () => nowyProjekt(null, anchor) } : null,
     hasMiejsce() ? { sep: true } : null,
     { head: t('Nowy układ') },
-    { label: t('Pusty: jedno okno do wypełnienia'), icon: 't_wybor', act: () => addSpace(t('Mój układ'), presetLayout('pusty')) },
+    { label: t('Pusty: jedno okno do wypełnienia'), icon: 't_wybor', act: () => krokNowego(store.cur, () => addSpace(t('Mój układ'), presetLayout('pusty'))) },
     { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => krokNowego(store.cur, () => powielPulpit(space, L)) },
     hasMiejsce() ? { label: t('Pulpity w domu…'), desc: t('okna, które ktoś ułożył do jednej roboty i zostawił'), icon: 'archive', act: () => pulpityMenu(anchor) } : null,
     { sep: true }, { head: t('Gotowe układy') },
-    ...Object.entries(PRESETS).map(([k, n]) => ({ label: t(n), icon: PRESET_ICON[k], act: () => addSpace(t(n), presetLayout(k), k) })),
+    ...Object.entries(PRESETS).map(([k, n]) => ({ label: t(n), icon: PRESET_ICON[k], act: () => krokNowego(store.cur, () => addSpace(t(n), presetLayout(k), k)) })),
     saved.length ? { sep: true } : null, saved.length ? { head: t('Z zapisanych') } : null, saved.length ? { label: t('Wybierz z obrazków…'), desc: t('wszystkie zapisane i te, które masz otwarte'), icon: 'layers', act: () => wszystkiePulpity(saved[0].id) } : null,
     ...saved.map(x => ({ label: x.name, desc: dshort(new Date(x.at)), icon: 'archive', act: () => openSaved(x.id) })),
   ]);
@@ -16236,15 +16262,15 @@ function spaceMenu(id, anchor, at) {
     i > 0 ? { label: t('Przesuń w lewo'), icon: 'arrowL', act: () => moveSpace(id, -1) } : null,
     i < store.spaces.length - 1 ? { label: t('Przesuń w prawo'), icon: 'arrowR', act: () => moveSpace(id, 1) } : null,
     { sep: true },
-    { label: t('Usuń układ (do kosza)'), icon: 'trash', danger: true, disabled: store.spaces.length < 2, act: () => deleteSpace(id) },
+    { label: t('Usuń układ (do kosza)'), icon: 'trash', danger: true, disabled: store.spaces.length < 2, act: () => zamknijPulpit(id) },
   ], at);
 }
 function moveSpace(id, d) {
   const i = store.spaces.findIndex(x => x.id === id), j = i + d;
   if (i < 0 || j < 0 || j >= store.spaces.length) return;
-  const [sp] = store.spaces.splice(i, 1);
+  const bylo = store.spaces.map(s => s.id), [sp] = store.spaces.splice(i, 1);
   store.spaces.splice(j, 0, sp);
-  renderTabs(); persist();
+  renderTabs(); persist(); krokKolejnosci(bylo);
 }
 function resetSpace(id) {
   if (id !== store.cur) setSpace(id);
@@ -16301,19 +16327,34 @@ function restoreSavedAll(x) {
   rebuildAll();
   jtoast(t('Wczytana cała Jaskinia z zapisu „{0}”.', x.name), before ? { label: t('Cofnij'), act: () => restoreBackup(before.id, true) } : null);
 }
+/* ---- a whole desk is his too: its name, its purpose, its place among the tabs and closing it are steps like any other, wherever he does it ----
+   Until 25 Dec only „Wszystkie pulpity” knew them; done from the tabs, Ctrl+Z said „Nie ma czego cofnąć” (Grok Bot's hand, 25 Dec) */
+function krokPulpitu(label, id, pole, na) {
+  const sp = store.spaces.find(x => x.id === id); if (!sp || sp[pole] === na) return false;
+  const bylo = sp[pole], wez = v => { const q = store.spaces.find(x => x.id === id); if (q) { q[pole] = v; renderTabs(); persist(); } }; wez(na); krokWspolny(label, () => wez(bylo), [id], { ponow: () => wez(na) }); return true;
+}
+function nazwijPulpit(id, nazwa) { const v = String(nazwa || '').trim().slice(0, 60), sp = store.spaces.find(x => x.id === id); return !!v && !!sp && v !== spaceName(sp) && krokPulpitu(t('nazwa pulpitu „{0}”', v), id, 'name', v); }
+function krokKolejnosci(bylo) {
+  const jest = store.spaces.map(s => s.id), wez = l => { const m = x => { const n = l.indexOf(x.id); return n < 0 ? l.length : n; }; store.spaces.sort((a, b) => m(a) - m(b)); renderTabs(); persist(); }; if (jest.join() === bylo.join()) return;
+  krokWspolny(t('kolejność pulpitów'), () => wez(bylo), [], { ponow: () => wez(jest) });
+}
+function zamknijPulpit(id) {
+  const sp = store.spaces.find(x => x.id === id), bylem = store.cur; let tr = sp && deleteSpace(id, true); if (!tr) return null; const nazwa = spaceName(sp), ile = store.trash.filter(x => x.kind === 'space' && obj(x.data).z === id).length;
+  const krok = krokWspolny(t('zamknięcie pulpitu „{0}”', nazwa), () => { const cur = store.cur; if (restoreTrash(tr.id, true) && bylem !== id && store.spaces.some(s => s.id === cur)) setSpace(cur); }, [], { ponow: () => { tr = deleteSpace(id, true) || tr; } });
+  jtoast(ile ? t('Pulpit „{0}” leży w koszu, a z nim {1} z jego wnętrza.', nazwa, tn(ile, 'pulpit', 'pulpity', 'pulpitów')) : t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } }); return tr;
+}
 function renameSpace(id) {
   const sp = store.spaces.find(x => x.id === id);
   const tab = tabsEl.querySelector(`[data-sp="${id}"]`);
   if (!sp) return;
-  if (!tab || tab.hidden || phone) { promptPop(phone ? spaceBtn : tabsW.querySelector('.jk-tall'), t('Nazwa układu'), sp.name, v => { if (v && v !== sp.name) { sp.name = v.slice(0, 60); renderTabs(); persist(); } }); return; }
+  if (!tab || tab.hidden || phone) { promptPop(phone ? spaceBtn : tabsW.querySelector('.jk-tall'), t('Nazwa układu'), sp.name, v => nazwijPulpit(id, v)); return; }
   closeMenus();
   const inp = h('input', { class: 'jk-tab-in', value: spaceName(sp), 'aria-label': t('Nazwa układu'), maxlength: 60 });
   let done = false;
   const end = ok => {
     if (done) return; done = true;
     const v = inp.value.trim();
-    if (ok && v && v !== spaceName(sp)) { sp.name = v; persist(); }
-    renderTabs();
+    if (!ok || !nazwijPulpit(id, v)) renderTabs();
   };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); end(false); } });
   inp.addEventListener('blur', () => end(true));
@@ -16335,7 +16376,7 @@ function promptPop(anchor, label, value, onOk, multi, at) {
 function purposeSpace(id, anchor) {
   const sp = store.spaces.find(x => x.id === id);
   if (!sp) return;
-  promptPop(anchor && anchor.isConnected ? anchor : (tabsEl.querySelector(`[data-sp="${id}"]:not([hidden])`) || (phone ? spaceBtn : tabsW.querySelector('.jk-tall'))), t('Po co ten układ? (jedno zdanie dla siebie)'), sp.purpose || '', v => { sp.purpose = v; renderTabs(); persist(); }, true);
+  promptPop(anchor && anchor.isConnected ? anchor : (tabsEl.querySelector(`[data-sp="${id}"]:not([hidden])`) || (phone ? spaceBtn : tabsW.querySelector('.jk-tall'))), t('Po co ten układ? (jedno zdanie dla siebie)'), sp.purpose || '', v => krokPulpitu(t('po co ten pulpit: „{0}”', spaceName(sp)), id, 'purpose', v), true);
 }
 /* desks out of the tabs, with their windows and their steps; what comes back is all it takes to put them there again */
 function zdejmijPulpity(l) {
@@ -16350,7 +16391,7 @@ function postawPulpity(z) {
   }
 }
 /* the desks that lie only in this one go to the trash with it, each as a thing of its own (z: whose it was), so an older page finds them there too */
-function deleteSpace(id, cicho = false) {
+function deleteSpace(id, cicho = false) { // cicho: whoever asks says it himself and keeps the step (zamknijPulpit, krokNowego)
   const i = store.spaces.findIndex(x => x.id === id), sp = store.spaces[i];
   if (i < 0 || store.spaces.length < 2) return null;
   const w = glTylkoTu(sp), wewn = store.spaces.length - w.length > 1 ? w : [], tu = store.cur, z = zdejmijPulpity([sp, ...wewn]);
@@ -16415,10 +16456,10 @@ function tabDown(e, id, tab) {
     tab.classList.remove('moving'); tab.style.transform = '';
     const tabs = [...tabsEl.querySelectorAll('.jk-tab:not([hidden])')].filter(x => x !== tab); // the ones under „Więcej” keep their places
     const przed = tabs.find(x => { const b = x.getBoundingClientRect(); return ev.clientX < b.left + b.width / 2; }), po = tabs[tabs.length - 1];
-    const from = store.spaces.findIndex(x => x.id === id);
+    const from = store.spaces.findIndex(x => x.id === id), bylo = store.spaces.map(s => s.id);
     const [sp] = store.spaces.splice(from, 1), gdzie = x => store.spaces.findIndex(s => s.id === x.dataset.sp);
     store.spaces.splice(przed ? gdzie(przed) : po ? gdzie(po) + 1 : from, 0, sp);
-    renderTabs(); persist();
+    renderTabs(); persist(); krokKolejnosci(bylo);
   };
   document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
 }
@@ -21649,7 +21690,7 @@ function przZapisStart(mod) {
       ja: wlasciciel ? 'właściciel' : null, dawcy: { ZnaneAkty: mod.dogan.ZnaneAkty },
       probyOdczytu: bezDomu ? [] : [700, 2200], pytajDalej: !bezDomu,
       powiedz: (kod, x) => { logEv(t('przestrzeń: {0}', kod)); void x; } });
-    return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', String(e && e.message || e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu,
+    return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', bezSieci(e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu,
         // his arrangements of Start (przestrzen/uklady.mjs): the owner's lie in the house next to it, a guest's in this browser; one list per page, as the save is
         uklady: mod.uklady.utworzUklady({ start: widok, czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel: wlasciciel && !bezDomu }) }));
   };
@@ -21862,7 +21903,7 @@ function renderPrzestrzen(box, c) {
       nowyProjekt: at => nowyProjekt(at),
       // napis „gość: tylko w tej przeglądarce” w pasku prowadzi do tych samych drzwi co okno słowa
       wejdz: hasMiejsce() && !zp.wlasciciel && !zp.bezDomu ? () => wejdzJakoWlasciciel().then(() => jtoast(t('Jesteś w środku jako właściciel: słowa idą już do agentów. Układ Przestrzeni zacznie zapisywać się w domu po przeładowaniu strony.'), { label: t('Przeładuj'), act: () => location.reload() }, 12000))
-        .catch(e => jtoast(t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)), null, 9000)) : null,
+        .catch(e => jtoast(t('Drzwi nie wpuściły: {0}', bezSieci(e).slice(0, 160)), null, 9000)) : null,
       startTutaj: v => { if (v === undefined) return lsGet(PRZ_START) === '1'; lsSet(PRZ_START, v ? '1' : '0'); jtoast(v ? t('Jaskinia będzie się otwierać na zakładce „Start”.') : t('Jaskinia otwiera się tam, gdzie ją zostawisz.')); return v; },
     };
     let rysujT = null; if (pdl) Object.assign(powloka, pdl.powloka({ mod, zp, pasek, inst: () => inst }));
@@ -21881,7 +21922,7 @@ function renderPrzestrzen(box, c) {
     // what was laid from another tab lies down when Start is on the screen again (behind a tab it has no size, so no place to put it)
     let naEkranie = false; const roS = new ResizeObserver(() => { const w = miejsce.clientWidth > 0; if (w && !naEkranie && !(pdl && pdl.zapis)) requestAnimationFrame(() => { if (zywa) startWez(inst.api, miejsce); }); naEkranie = w; }); roS.observe(miejsce); c.onDispose(() => roS.disconnect());
     updateHead(id); pdl?.gotowe?.(inst);
-  }).catch(err => { console.error(err); czeka.textContent = t('Przestrzeń nie dała się wczytać: {0}', String(err && err.message || err)); });
+  }).catch(err => { console.error(err); czeka.textContent = t('Przestrzeń nie dała się wczytać: {0}', bezSieci(err)); });
 }
 /* Strojenie (oko 1b, umowa § 7): mięsistość i wygląd Przestrzeni jako okno powłoki, które stawia się obok Przestrzeni.
    Presety Spokój / Rzemiosło / Soczyście z odczucie.mjs (PRESETY_ODCZUCIA; fala tylko w Soczyście), wyłączniki efektów,
@@ -21924,7 +21965,7 @@ function renderStrojenie(box, c) {
       h('div', { class: 'prz-str-st' }, h('button', { class: 'jk-tb prz-g', type: 'button', text: t('Kopiuj dla agentów'), title: t('Wartości jako JSON do schowka'),
         onclick: () => { const z = {}; for (const d of dekl) z[d.nazwa] = wart(d.nazwa); B.copyText(JSON.stringify(z, null, 1), t('Skopiowane: {0} pokręteł jako JSON.', Object.keys(z).length)); } })));
   }
-  przLaduj().then(m => { if (!zywe) return; mod = m; PRZ_STROJ_SLUCH.add(odswiez); rysuj(); }).catch(err => { wrap.textContent = t('Strojenie nie dało się wczytać: {0}', String(err && err.message || err)); });
+  przLaduj().then(m => { if (!zywe) return; mod = m; PRZ_STROJ_SLUCH.add(odswiez); rysuj(); }).catch(err => { wrap.textContent = t('Strojenie nie dało się wczytać: {0}', bezSieci(err)); });
 }
 Object.assign(TYPES, {
   strojenie: { group: 'misc', name: 'Strojenie', glyph: 't_przestrzen', desc: 'Mięsistość i wygląd Przestrzeni: suwak, presety Spokój / Rzemiosło / Soczyście, wyłączniki efektów, „Kopiuj dla agentów”.', render: renderStrojenie },
@@ -22680,7 +22721,7 @@ async function rodzDaj(zm, nazwy = {}) {
 const rodzLuzem = () => (rodzDane && (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id) || null, rodzNazwa = id => (FAM[id] ? FAM[id].name : t('Bez rodziny'));
 async function rodzPrzenies(names, fam, nazwa = null) {
   const k = fam && fam === rodzLuzem() ? '' : fam, zm = Object.fromEntries(names.map(n => [n, k])), nazwy = nazwa && k ? { [k]: nazwa } : {};
-  const cisza = setTimeout(() => jtoast(t('Czekam, aż dom odpowie…'), null, 12000), 900), nieWyszlo = err => { console.error(err); jtoast(t('Nie udało się zmienić rodziny: {0}', String((err && err.message) || err).slice(0, 120))); };
+  const cisza = setTimeout(() => jtoast(t('Czekam, aż dom odpowie…'), null, 12000), 900), nieWyszlo = err => { console.error(err); jtoast(t('Nie udało się zmienić rodziny: {0}', bezSieci(err).slice(0, 120))); };
   try {
     const przed = await rodzDaj(zm, nazwy), kto = names.length === 1 ? R[names[0]].short : tn(names.length, 'projekt', 'projekty', 'projektów'), gdzie = nazwa || (fam === null ? t('swoja rodzina') : rodzNazwa(fam));
     krokWspolny(t('do rodziny: {0}', gdzie), () => { rodzDaj(przed.zm, przed.nazwy).catch(nieWyszlo); }, [], { ponow: () => { rodzDaj(zm, nazwy).catch(nieWyszlo); } });
@@ -22962,10 +23003,12 @@ function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } cat
 let domPusty = false;
 const domSpotkany = (b = domBaza()) => !!(b.baza && Array.isArray(b.baza.spaces)); // has this browser ever taken his state from the house
 /* When the state did not fit, it went home without some of the long notes in the saved layouts (lzejszyStan, pulpity-w-domu.mjs). A saved one never changes after it is saved, so what is missing in the one that comes
-   is filled from the same one here, on both sides: otherwise it would look changed here, and one he took away on the phone would come back from the computer */
+   is filled from the same one here, on both sides: otherwise it would look changed here, and one he took away on the phone would come back from the computer. In the trash it is the same saved one: thrown away on the laptop,
+   which never had the text, it came here empty and took the only text there was with it (the third reading, 25 Dec) */
 function zTekstamiStad() {
-  const tu = new Map(arr(store && store.saved).filter(x => x && x.data && obj(x.data).notes).map(x => [x.id, x.data.notes]));
-  return st => (!tu.size || !st || !Array.isArray(st.saved) ? st : { ...st, saved: st.saved.map(x => (x && x.data && tu.has(x.id) ? { ...x, data: { ...x.data, notes: { ...tu.get(x.id), ...obj(x.data.notes) } } } : x)) });
+  const zKosza = x => !!x && x.kind === 'saved' && !!x.data, ma = x => !!x && !!x.data && !!obj(x.data).notes, tu = new Map([...arr(store && store.trash).filter(zKosza).map(x => x.data), ...arr(store && store.saved)].filter(ma).map(x => [x.id, x.data.notes]));
+  const daj = x => (x && x.data && tu.has(x.id) ? { ...x, data: { ...x.data, notes: { ...tu.get(x.id), ...obj(x.data.notes) } } } : x);
+  return st => (!tu.size || !st || !Array.isArray(st.saved) ? st : { ...st, saved: st.saved.map(daj), ...(Array.isArray(st.trash) ? { trash: st.trash.map(x => (zKosza(x) ? { ...x, data: daj(x.data) } : x)) } : {}) });
 }
 function domPrzyjmij(stan, kopie, o = {}) {
   if (!stan || typeof stan !== 'object' || !Array.isArray(stan.spaces)) return;
@@ -23032,7 +23075,7 @@ function domStanStart() {
     document.addEventListener('visibilitychange', () => { if (document.hidden) domStan.schowaj(); });
     addEventListener('pagehide', () => domStan.schowaj());
     domStan.start().then(() => logEv(t('dom: stan wczytany'))).finally(domStanJuz);
-  }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', String(e && e.message || e).slice(0, 80))); });
+  }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', bezSieci(e).slice(0, 80))); });
 }
 
 /* ---------- „Wejdź jako właściciel” prosto z okna słowa (R2, 15 XII 2026, linia Fable) ----------
@@ -23108,7 +23151,7 @@ function uwagaPop(anchor, liveId, opt) {
     if (miejsceJa) { doDomu(text); return; }
     if (!hasMiejsce()) { jtoast(t('Zostało tylko w tej przeglądarce: ta strona nie ma domu, więc do agentów nie poszło.'), pokaz, 9000); return; }
     jtoast(t('Zostało tylko w tej przeglądarce: jesteś tu gościem, więc do agentów nie poszło.'),
-      { label: t('Wejdź jako właściciel i wyślij'), act: () => wejdzJakoWlasciciel().then(() => doDomu(text)).catch(e => jtoast(t('Drzwi nie wpuściły: {0}. Słowo czeka w tej przeglądarce.', String(e && e.message || e).slice(0, 160)), pokaz, 12000)) }, 15000);
+      { label: t('Wejdź jako właściciel i wyślij'), act: () => wejdzJakoWlasciciel().then(() => doDomu(text)).catch(e => jtoast(t('Drzwi nie wpuściły: {0}. Słowo czeka w tej przeglądarce.', bezSieci(e).slice(0, 160)), pokaz, 12000)) }, 15000);
   };
   if (typeof wlPole === 'function') wlPole(inp); // „@” i „@wake” podpowiadają także tutaj; przed keydown pola (55f)
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape' || (e.key === '.' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); close(); } }); // Ctrl+. again closes it
@@ -23119,7 +23162,7 @@ function uwagaPop(anchor, liveId, opt) {
   const goscStan = h('small', { class: 'uw-gosc-s', role: 'status' });
   const drzwiB = h('button', { class: 'btn uw-drzwi', type: 'button', text: t('Wejdź jako właściciel'), onclick: () => {
     drzwiB.disabled = true; goscStan.textContent = t('Przeglądarka pyta o odcisk albo PIN…');
-    wejdzJakoWlasciciel().then(() => { rysujDokad(); inp.focus(); }).catch(e => { drzwiB.disabled = false; goscStan.textContent = t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)); });
+    wejdzJakoWlasciciel().then(() => { rysujDokad(); inp.focus(); }).catch(e => { drzwiB.disabled = false; goscStan.textContent = t('Drzwi nie wpuściły: {0}', bezSieci(e).slice(0, 160)); });
   } });
   const gosc = h('div', { class: 'uw-gosc', hidden: true }, goscZd, h('div', { class: 'jk-row' }, drzwiB, goscStan));
   function rysujDokad() {
@@ -23435,7 +23478,7 @@ function czekaRuch(p, co, extra = {}) {
   return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ op, co, propozycja: p.id, ...extra }), signal: AbortSignal.timeout(12000) })
     .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) }))
-    .catch(e => ({ status: 0, odp: { blad: String(e && e.message || e) } }));
+    .catch(e => ({ status: 0, odp: { blad: bezSieci(e) } }));
 }
 function czekaRozstrzygnij(m, p, co, anchor, extra = {}) {
   CZ.bledy.delete(p.id);
@@ -23546,7 +23589,7 @@ const czKto = (od) => (typeof wlZLoginu === 'function' && /^[a-z0-9-]+$/.test(St
 const czekaLatka = (p, wersja, zmiany) => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
   body: JSON.stringify({ op: 'jk-czp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rzecz: p.id, rodzaj: 'prosba/1', wersja: wersja != null ? wersja : 'dowolna', zmiany }), signal: AbortSignal.timeout(12000) })
   .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) }))
-  .catch(e => ({ status: 0, odp: { blad: String(e && e.message || e) } }));
+  .catch(e => ({ status: 0, odp: { blad: bezSieci(e) } }));
 /* taken back (24 Dec): the request waits again and his sentence is back in the box; the house keeps both moves in its history */
 const czekaOddaj = (p, wersja, odpowiedz) => { if (odpowiedz) CZ.szkice.set('odp:' + p.id, odpowiedz);
   return czekaLatka(p, wersja, { stan: 'czeka', ...(odpowiedz ? { odpowiedz: null } : {}) }).then(({ status, odp }) => { jtoast(status >= 200 && status < 300 && odp.ok !== false ? t('Prośba znów czeka.') + (odpowiedz ? ' ' + t('Twoja odpowiedź czeka w „Odpowiedz”, nic nie zginęło.') : '') : t('Nie dało się cofnąć: {0}', odp.blad || status)); return czytajCzeka(true); }); };
@@ -23695,7 +23738,7 @@ function renderCzeka(box, c) {
   c.onDispose(() => CZ.rysuj.delete(draw));
   draw();
   box.append(body);
-  czRach().then(mod => { m = mod; draw(); }).catch(e => { body.replaceChildren(h('p', { class: 'set-note', text: t('Okno nie dało się wczytać: {0}', String(e && e.message || e)) })); });
+  czRach().then(mod => { m = mod; draw(); }).catch(e => { body.replaceChildren(h('p', { class: 'set-note', text: t('Okno nie dało się wczytać: {0}', bezSieci(e)) })); });
   czytajCzeka();
   if (miejsceJa) askRozmowa().then(() => draw());
 }
@@ -23741,6 +23784,7 @@ const RZ = { slowa: new Map(), doczytane: new Map(), kanaly: new Map(), wszyscy:
 const rzJson = (k, d) => { try { const v = JSON.parse(lsGet(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch { return d; } };
 const rzGet = (p, naglowki) => fetch(new URL(p, location.href).href, { headers: { accept: 'application/json', ...naglowki }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
   .then(async r => ({ status: r.status, d: await r.json().catch(() => null) }));
+addEventListener('online', () => { if (RZ.rysuj.size) rzCzytaj(true); }); // the network is back: what was said meanwhile comes now, not with his next click
 function rzRysuj() { for (const f of [...RZ.rysuj]) { try { f(); } catch (e) { console.error(e); } } }
 /* the words, whole each time: asking only for what changed after an act (po=<akt>) cost MORE at his address (257 rows
    read against 69 for the whole list of 22 words, x-koszt 15 Dec), because it walks the acts, not the words.
@@ -23762,7 +23806,7 @@ function rzCzytaj(force) {
     RZ.t = Date.now();
     guestsPoSlowach([...RZ.slowa.values()]); // a word beside a running tool often brings its new version (52-przyrzady.js)
     return RZ.slowa;
-  }).catch(e => { RZ.blad = t('Dom nie odpowiedział ({0}).', String(e && e.message || e).slice(0, 60)); return RZ.slowa; })
+  }).catch(e => { RZ.blad = t('Dom nie odpowiedział ({0}).', bezSieci(e).slice(0, 60)); return RZ.slowa; })
     .finally(() => { RZ.wait = null; rzRysuj(); if (RZ.ponow) { RZ.ponow = false; rzCzytaj(true); } });
   return RZ.wait;
 }
@@ -24418,7 +24462,7 @@ function renderRozmowa(box, c) {
       method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify(cialo), signal: AbortSignal.timeout(12000),
     }).then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
-      .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }));
+      .catch(e => ({ status: 0, d: { blad: bezSieci(e) } }));
   }
   function kanalCofnij(kanalId, nowaWersja, poprzedniaWersja, napisOk) {
     if (!miejsceJa || !kanalId) return;
@@ -24800,6 +24844,13 @@ function renderRozmowa(box, c) {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); wyslij(); }
       else if (e.key === 'Escape' && odp && !lewe) { e.preventDefault(); odp = null; stan.przewin = false; stan.wymus = true; rysuj(); }
     });
+    // a word that met no house: the warning goes by itself when the house speaks again (Grok Bot's hand, 25 Dec: it hung there after the network had come back)
+    const poCiszy = why => {
+      const od = Date.now(), f = () => {
+        if (!(RZ.t > od) || RZ.blad) return; RZ.rysuj.delete(f); if (!stan.komunikat || stan.komunikat[1] !== why) return; const tx = t('Dom znowu odpowiada. Tekst czeka w polu, Enter go wyśle.'), el = [...root.querySelectorAll('.rz-st.zle')].find(x => x.textContent === why);
+        stan.komunikat = ['ok', tx, moj]; if (el) { el.className = 'rz-st ok'; el.textContent = tx; }
+      }; RZ.rysuj.add(f); c.onDispose(() => RZ.rysuj.delete(f)); for (const ms of [8000, 30000, 90000]) setTimeout(() => { if (RZ.rysuj.has(f)) rzCzytaj(true); }, ms);
+    };
     const wyslij = () => {
       const tekst = ta.value.trim();
       if (!tekst || stan.pisze) return;
@@ -24824,7 +24875,7 @@ function renderRozmowa(box, c) {
       // spod narzędzia słowo zabiera samą pracę (52b-prace.js); bez niej i tak idzie
       (c.praca ? c.praca() : Promise.resolve(null)).catch(() => null).then(p => { if (p && p.id) { cechy.praca = p.id; cechy.praca_wersja = p.wersja; } bezPracy = p && p.brak ? p.brak : null; }).then(() => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) }))
         .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
-        .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }))
+        .catch(e => ({ status: 0, d: { blad: bezSieci(e) } }))
         .then(({ status, d }) => {
           stan.pisze = false;
           if (status >= 200 && status < 300 && d && d.ok !== false) {
@@ -24846,7 +24897,7 @@ function renderRozmowa(box, c) {
               : t('Dom odmówił: {0}. Tekst został w polu.', String(d.blad || status).slice(0, 200));
           stan.komunikat = ['zle', why, moj];
           logEv(t('rozmowa: dom odmówił ({0})', status));
-          stan.wymus = true; rysuj();
+          stan.wymus = true; rysuj(); if (status === 0 || status >= 500) poCiszy(why);
           return null;
         });
     };
@@ -25056,7 +25107,7 @@ function npRuch(cialo) {
     .then(async r => { const d = await r.json().catch(() => null); if (!r.ok || !d || d.ok === false) throw Object.assign(new Error((d && d.blad) || t('dom odpowiedział: {0}', r.status)), { status: r.status }); return d; });
 }
 // the browser says a dead connection in English ("Failed to fetch"); he hears it in his own words
-const npPowod = e => { const x = String(e && e.message || e); return (e && e.name === 'TimeoutError') || /failed to fetch|networkerror|load failed/i.test(x) ? t('dom nie odpowiada, sprawdź połączenie') : x.slice(0, 200); };
+const npPowod = e => bezSieci(e).slice(0, 200);
 /* the thing itself, as the house holds it now: its features and the act number a change has to name */
 function npRzecz(id) {
   return fetch(new URL('/api/srodowisko/rzecz?id=' + encodeURIComponent(id), location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(12000) })
@@ -25129,7 +25180,7 @@ function nowyProjekt(at, anchor, zm) {
     wejdzB.hidden = !(gosc && typeof wejdzJakoWlasciciel === 'function');
     if (!trwa) stan.textContent = gosc && zm ? t('Projekt może zmienić tylko właściciel. Wejdź swoim linkiem-zaproszeniem.') : gosc ? t('Jesteś tu jako gość, a projekt może zacząć tylko właściciel. Wejdź swoim linkiem-zaproszeniem; to, co tu wpiszesz, poczeka w tej przeglądarce.') : '';
   };
-  wejdzB.addEventListener('click', () => wejdzJakoWlasciciel().then(ktoJestem).catch(e => { stan.textContent = t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)); }));
+  wejdzB.addEventListener('click', () => wejdzJakoWlasciciel().then(ktoJestem).catch(e => { stan.textContent = t('Drzwi nie wpuściły: {0}', bezSieci(e).slice(0, 160)); }));
   /* A change goes on top of what the house holds: every feature of the thing stays, also one this window does not know (zagraj
      from an agent), and the act number of the read guards it. When someone was faster (409), the window reads again: a field he
      has not touched takes the newer value, a field he has changed stays his, and the next press saves. */
@@ -25574,7 +25625,7 @@ function wlUstawPrawo(login, moze) {
         jtoast(moze ? t('{0} może teraz budzić innych.', wlZLoginu(login)) : t('{0} już nie budzi innych.', wlZLoginu(login)), null, 5000);
         return true;
       });
-  }).catch(e => zle(String(e && e.message || e).slice(0, 160)));
+  }).catch(e => zle(bezSieci(e).slice(0, 160)));
 }
 const wlMoze = (login) => !!(RZ.budza && RZ.budza.has(login));
 function wlPrawoEl(login) {
@@ -25933,7 +25984,7 @@ function rzZmienSlowo(s, zmiana) {
   const body = { op, co: 'poloz', rzecz: s.id, rodzaj: s.rodzaj || 'slowo/1', cechy, ...(Number.isInteger(s.wersja) ? { wersja: s.wersja } : {}) };
   return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) })
     .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
-    .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }))
+    .catch(e => ({ status: 0, d: { blad: bezSieci(e) } }))
     .then(({ status, d }) => {
       const ok = status >= 200 && status < 300 && d && d.ok !== false;
       if (ok) RZ.slowa.set(s.id, { ...s, cechy, ...(Number.isInteger(d.wersja) ? { wersja: d.wersja } : {}) });
@@ -28597,7 +28648,7 @@ async function matZostaw(lista, krok) {
       if (!dom.tresci.has(o)) { const id = await plikDoDomu(new Uint8Array(await (await fileBlob(m.main.sha)).arrayBuffer()), nazwa, { obszar: null }, 'mat-' + o.slice(0, 32) + '-' + Math.floor(Date.now() / 3600e3)); dom.tresci.add(o); dom.rozmiary.add(m.main.size); dom.najnowsze.set(matImie(nazwa), { id, nazwa, rozmiar: m.main.size, tresc: o }); }
       ile++;
     }
-  } catch (err) { throw Object.assign(new Error(ile ? t('Dom przerwał po {0} z {1}: {2}', ile, lista.length, String(err && err.message || err).slice(0, 160)) : t('Dom przerwał: {0}', String(err && err.message || err).slice(0, 160))), { ile }); }
+  } catch (err) { throw Object.assign(new Error(ile ? t('Dom przerwał po {0} z {1}: {2}', ile, lista.length, bezSieci(err).slice(0, 160)) : t('Dom przerwał: {0}', bezSieci(err).slice(0, 160))), { ile }); }
   return ile;
 }
 /* each model comes in by itself: one that did not come does not throw away those that did */
@@ -28618,13 +28669,13 @@ function matDomPas(host, sel, say) {
     const ten = ++nr; if (!hasMiejsce()) { host.replaceChildren(); return; }
     if (matDomRobi) { for (const b of host.querySelectorAll('button')) b.disabled = true; return; }
     let dom, r; try { if (miejsceJa === null) await askDoor(); dom = await matDom(swiezo); const wszystkie = [...(await matAll()).values()].filter(m => !m.gone && m.kind === 'model' && m.main); r = matRoznica(await matList(), wszystkie, dom, await matZnaki(wszystkie, dom)); }
-    catch (err) { if (ten === nr && host.isConnected) host.replaceChildren(h('p', { class: 'mt-note' }, String(err && err.message || err) + ' ', h('button', { class: 'jk-chip', type: 'button', onclick: () => rysuj(true) }, h('span', { text: t('Zapytaj jeszcze raz') })))); return; }
+    catch (err) { if (ten === nr && host.isConnected) host.replaceChildren(h('p', { class: 'mt-note' }, bezSieci(err) + ' ', h('button', { class: 'jk-chip', type: 'button', onclick: () => rysuj(true) }, h('span', { text: t('Zapytaj jeszcze raz') })))); return; }
     if (ten !== nr || !host.isConnected || matDomRobi) return; const { doDomu, zostaja, stad } = r, wl = miejsceJa === true, waga = l => oknoRozmiar(l.reduce((a, x) => a + (x.main ? x.main.size : x.rozmiar || 0), 0));
     const praca = async co => { // one window of one tab at a time
       if (matDomRobi) { jtoast(t('Chwila, poprzednie jeszcze idą.')); return; } matDomRobi = true; for (const b of host.querySelectorAll('button')) b.disabled = true;
       const zrob = () => co((i, n, nazwa) => say(t('{0} z {1}: {2}', i, n, nazwa)));
       try { if (navigator.locks) await navigator.locks.request('jaskinia-materialy-dom', { ifAvailable: true }, l => { if (!l) throw new Error(t('Druga karta Jaskini właśnie to robi.')); return zrob(); }); else await zrob(); }
-      catch (err) { jtoast(String(err && err.message || err).slice(0, 220), null, 9000); } finally { matDomRobi = false; say(''); matEmit({ dom: true }); }
+      catch (err) { jtoast(bezSieci(err).slice(0, 220), null, 9000); } finally { matDomRobi = false; say(''); matEmit({ dom: true }); }
     };
     const wez = l => praca(async krok => { const w = await matWez(l, krok); if (w.done.length) matSay(w, sel); if (w.nie.length) { MAT_DOM = null; jtoast(t('Nie przyszły z domu: {0}.', w.nie.slice(0, 5).join(', ')), null, 9000); } });
     const zostaw = ev => askPop(ev.currentTarget, { title: t('Zostaw w domu'), text: t('{0} ({1}): {2}. Potem masz je też na telefonie, a gry i edytory w Jaskini mogą z nich budować. Zobaczy je każdy, kto wejdzie do Jaskini, i agenci.', tn(doDomu.length, 'model', 'modele', 'modeli'), waga(doDomu), nazwyKrotko(doDomu)), ok: t('Zostaw w domu'), okClass: '', cancel: t('Nie') }, () => praca(async krok => { const n = await matZostaw(doDomu, krok); jtoast(t('W domu: {0}', tn(n, 'model', 'modele', 'modeli'))); }));
@@ -30290,7 +30341,7 @@ function wjCzytaj() {
   if (WJ.czytam) return WJ.czytam;
   WJ.czytam = wjZadanie('/api/agenci/wpuszczeni')
     .then(d => { WJ.lista = Array.isArray(d.wpuszczeni) ? d.wpuszczeni : []; WJ.czeka = Number(d.czeka) || 0; WJ.blad = null; return d; })
-    .catch(e => { WJ.blad = e.status === 403 ? null : String(e && e.message || e); if (e.status === 403) { WJ.lista = null; WJ.czeka = 0; } return null; })
+    .catch(e => { WJ.blad = e.status === 403 ? null : bezSieci(e); if (e.status === 403) { WJ.lista = null; WJ.czeka = 0; } return null; })
     .finally(() => { WJ.czytam = null; wjPokaz(); });
   return WJ.czytam;
 }
@@ -30393,7 +30444,7 @@ function renderWejscia(box, c) {
     wejdz.hidden = ja;
     if (!ja) {
       const wejdzB = h('button', { class: 'btn hot', type: 'button', text: t('Wejdź jako właściciel') });
-      wejdzB.onclick = () => { wejdzB.disabled = true; powiedz(''); wejdzJakoWlasciciel().then(() => wjCzytaj()).catch(e => { powiedz(String(e && e.message || e)); wejdzB.disabled = false; }); };
+      wejdzB.onclick = () => { wejdzB.disabled = true; powiedz(''); wejdzJakoWlasciciel().then(() => wjCzytaj()).catch(e => { powiedz(bezSieci(e)); wejdzB.disabled = false; }); };
       wejdz.replaceChildren(h('p', { class: 'set-note', text: t('Wpuszczać agentów i odbierać im klucze możesz tylko jako właściciel. Ta przeglądarka nie weszła jeszcze Twoimi drzwiami.') }), wejdzB);
     }
     czekaP.hidden = !(ja && WJ.czeka);
@@ -30495,7 +30546,7 @@ function rz1Podglad(id, nazwa) { // one element for as long as the window shows 
     const { object, missing } = await matLoad({ kind: 'model', name: nazwa, main: { name: nazwa, blob: await o.blob() }, deps: [] }); if (!zyje) { swDispose(object); return; }
     S = window.__jkStage = swStage(host); S.set(matGround(matWrap(object, { name: nazwa })));
     msg.textContent = missing.length ? t('Ten model potrzebuje jeszcze plików obok: {0}.', missing.slice(0, 4).join(', ')) : t('Przeciągnij: obrót · kółko: bliżej i dalej');
-  })().catch(err => { if (zyje) msg.textContent = t('Nie dało się pokazać {0}: {1}', nazwa, String(err && err.message || err).slice(0, 160)); });
+  })().catch(err => { if (zyje) msg.textContent = t('Nie dało się pokazać {0}: {1}', nazwa, bezSieci(err).slice(0, 160)); });
   return { host, koniec: () => { zyje = false; if (S) S.dispose(); S = null; } };
 }
 async function rz1DoMaterialow(id, nazwa) { const w = await matWez([{ id, nazwa }], () => {}), m = matSay(w, null); if (m) showMaterial(m); else if (w.nie.length) jtoast(t('Nie przyszły z domu: {0}.', nazwa), null, 9000); }
@@ -30513,7 +30564,7 @@ function renderRzecz(box, c) {
     if (r.tytul && lstr(r.tytul, 60) !== st.nazwa) { st.nazwa = lstr(r.tytul, 60); c.save(); }
     if (r.rodzaj === 'gosc/1' || r.rodzaj === 'siedlisko/1') readGuests();
     rysuj(cechy, dawna);
-  }).catch(err => { if (zywe) fill(root, h('p', { class: 'jk-empty', text: t('Dom nie odpowiedział ({0}).', String(err && err.message || err).slice(0, 80)) }), h('p', null, h('button', { class: 'btn', type: 'button', onclick: czytaj }, icon('reset', 13), t('Spróbuj jeszcze raz')))); });
+  }).catch(err => { if (zywe) fill(root, h('p', { class: 'jk-empty', text: t('Dom nie odpowiedział ({0}).', bezSieci(err).slice(0, 80)) }), h('p', null, h('button', { class: 'btn', type: 'button', onclick: czytaj }, icon('reset', 13), t('Spróbuj jeszcze raz')))); });
   function rysuj(cechy, dawna) {
     const kto = u => rzAutor({ cechy: {}, utworzyl: u }).imie, kiedy = iso => rzKiedy(iso), top = root.scrollTop, idy = new Set();
     const wart = v => {
@@ -30732,7 +30783,7 @@ const pulpitJego = login => wlCzyWlasciciel(login) || login === 'jozz' || login 
 const pulpitKto = login => (pulpitJego(login) ? (miejsceJa ? t('Ty') : wlWlasciciel()) : rzZnane(login) || (login ? lstr(login, 30) : ''));
 const pulpitId = v => /^[0-9a-hjkmnp-tv-z]{26}$/.test(v);
 const pulpitRuch = body => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op: uid('jk-pulpit-').replace(/[^A-Za-z0-9_-]/g, '').padEnd(14, '0'), ...body }), signal: AbortSignal.timeout(15000) })
-  .then(async r => ({ status: r.status, d: await r.json().catch(() => null) })).catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }));
+  .then(async r => ({ status: r.status, d: await r.json().catch(() => null) })).catch(e => ({ status: 0, d: { blad: bezSieci(e) } }));
 
 /* ---------- opening ---------- */
 /* one window from an agent's words. Names as he sees them; what Jaskinia does not know stands as an empty window that says so, and the rest of the desk opens */
@@ -30897,7 +30948,7 @@ function pulpitZostaw(id, anchor) {
       idzie = false;
       if (w.id) { close(); logEv(t('pulpit w domu: {0}', inp.value.trim())); jtoast((oddaje && osobno !== true ? t('Oddany. Poprzednia wersja też została w domu.') : t('Pulpit leży w domu. Kto go otworzy, zobaczy te same okna.')) + (w.wola.length ? ' ' + t('Słowo o nim czeka na: {0}.', w.wola.join(', ')) : ''), { label: t('Kopiuj link'), act: () => kopiujLink({ id: w.id, nazwa: inp.value.trim() }) }, 12000); return; }
       stan.replaceChildren(w.blad, ...(w.zmieniony ? [' ', h('button', { class: 'btn mini', type: 'button', text: t('Zostaw jako osobny'), onclick: () => wyslij(true) })] : []));
-    }).catch(e => { idzie = false; stan.textContent = String(e && e.message || e).slice(0, 200); });
+    }).catch(e => { idzie = false; stan.textContent = bezSieci(e).slice(0, 200); });
   };
   if (typeof wlPole === 'function') wlPole(ta);
   const klaw = e => { e.stopPropagation(); if (e.key === 'Enter' && (e.target === inp || e.ctrlKey || e.metaKey)) { e.preventDefault(); wyslij(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } };
@@ -31353,24 +31404,19 @@ function wszNowy() {
 }
 function wszUsun(id) {
   const i = store.spaces.findIndex(s => s.id === id); if (i < 0 || store.spaces.length < 2) return;
-  const sp = store.spaces[i], nazwa = spaceName(sp), bylem = store.cur;
-  const tr = deleteSpace(id, true); if (!tr) return;
-  const krok = krokWspolny(t('zamknięcie pulpitu „{0}”', nazwa), () => { const cur = store.cur; if (restoreTrash(tr.id)) { if (bylem !== id && store.spaces.some(s => s.id === cur)) setSpace(cur); } });
-  jtoast(t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } });
+  if (!zamknijPulpit(id)) return;
   WSZ.zazn = (store.spaces[Math.min(i, store.spaces.length - 1)] || {}).id; wszRysuj();
 }
 function wszPrzestaw(id, na) {
   const i = store.spaces.findIndex(s => s.id === id), j = Math.max(0, Math.min(store.spaces.length - 1, na));
   if (i < 0 || i === j) return;
   const bylo = store.spaces.map(s => s.id), [sp] = store.spaces.splice(i, 1);
-  store.spaces.splice(j, 0, sp); renderTabs(); persist();
-  krokWspolny(t('kolejność pulpitów'), () => { const m = x => { const n = bylo.indexOf(x.id); return n < 0 ? bylo.length : n; }; store.spaces.sort((a, b) => m(a) - m(b)); renderTabs(); persist(); });
+  store.spaces.splice(j, 0, sp); renderTabs(); persist(); krokKolejnosci(bylo);
   wszRysuj();
 }
 function wszNazwaKoniec(zapisz) {
   const n = WSZ.nazwa; if (!n) return; WSZ.nazwa = null;
-  const v = n.inp.value.trim().slice(0, 60), bylo = n.sp.name;
-  if (zapisz && v && v !== spaceName(n.sp)) { n.sp.name = v; renderTabs(); persist(); krokWspolny(t('nazwa pulpitu „{0}”', v), () => { n.sp.name = bylo; renderTabs(); persist(); }); }
+  if (zapisz) nazwijPulpit(n.sp.id, n.inp.value);
   wszRysuj();
 }
 function wszNazwij(id) {
@@ -31706,7 +31752,7 @@ function glWnetrza(L1, zn = {}) { for (const [, w] of glWpisy({ L: L1 })) { cons
 const glPulpitZ = (p, z, views, zNotatkami = true) => { if (!z || !validLayout(z.L, TYPES)) return null; const sp = { id: p, name: uniqueName(String(z.name || t('Pulpit')).slice(0, 60)), preset: null, purpose: String(z.purpose || ''), L: remapLayout(z.L, new Set(), { ...store.views, ...obj(views) }) }; if (zNotatkami) for (const w of Object.values(sp.L.wins)) if (w.type === 'notatki') ensureNoteWin(store, w); store.spaces.push(sp); return sp; };
 function glOsobno(L1, d = null, nowe = new Map(), kartki = new Map()) { // L1: a layout that stands nowhere yet; gives it back with pictures of new desks. d: the saved one or the file it came from; nowe: a desk → its copy, also the one L1 itself is made from, so a ring closes in the copy; kartki: a page of notes → its copy, null: the pages stay the ones they were (a file read in)
   const dod = glDod(L1), w1 = obj(d && d.wnetrza); if (kartki) notatkiOsobne(L1, obj(d && d.notes), kartki); for (const [id, w] of glWpisy({ L: L1 })) {
-    if (!nowe.has(w.p)) { const p = uid('u'); nowe.set(w.p, p); const sp = glPulpitZ(p, w1[w.p] || glZnany(w.p), d && d.views, !kartki); if (sp) glOsobno(sp.L, d, nowe, kartki); }
+    if (!nowe.has(w.p)) { const p = uid('u'); nowe.set(w.p, p); const sp = glPulpitZ(p, w1[w.p], d && d.views, !kartki) || glPulpitZ(p, glZnany(w.p), d && d.views, !kartki); if (sp) glOsobno(sp.L, d, nowe, kartki); }
     dod[id] = { ...w, p: nowe.get(w.p) };
   }
   return L1;

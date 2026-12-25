@@ -2663,7 +2663,8 @@ function adoptStore(next) {
     store.ust = next.ust; ustWez(); return;
   }
   const prevNotes = store.notes, tekst = sp => JSON.stringify(bezPatrzenia(sp.L));
-  for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id); if (!old || tekst(old) !== tekst(sp)) delete hist[sp.id]; }
+  // steps kept as whole layouts go when the layout has changed elsewhere, or going back would take that change off too. Those made after them that know their own way back (krokWspolny: a window to another desk, a parcel, a family) stay
+  for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id), hh = hist[sp.id]; if (!hh || (old && tekst(old) === tekst(sp))) continue; let i = hh.undo.length; while (i && hh.undo[i - 1].razem) i--; if (i < hh.undo.length) hist[sp.id] = { undo: hh.undo.slice(i), redo: [] }; else delete hist[sp.id]; }
   store = next;
   const keep = allWinIds(store);
   for (const id of [...RT.keys()]) if (!keep.has(id)) dropWin(id);
@@ -2818,11 +2819,11 @@ function newSpaceMenu(anchor) {
     hasMiejsce() ? { label: t('Nowy projekt…'), desc: t('nazwa i jedno zdanie; stanie między Twoimi projektami'), icon: 'plus', act: () => nowyProjekt(null, anchor) } : null,
     hasMiejsce() ? { sep: true } : null,
     { head: t('Nowy układ') },
-    { label: t('Pusty: jedno okno do wypełnienia'), icon: 't_wybor', act: () => addSpace(t('Mój układ'), presetLayout('pusty')) },
+    { label: t('Pusty: jedno okno do wypełnienia'), icon: 't_wybor', act: () => krokNowego(store.cur, () => addSpace(t('Mój układ'), presetLayout('pusty'))) },
     { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => krokNowego(store.cur, () => powielPulpit(space, L)) },
     hasMiejsce() ? { label: t('Pulpity w domu…'), desc: t('okna, które ktoś ułożył do jednej roboty i zostawił'), icon: 'archive', act: () => pulpityMenu(anchor) } : null,
     { sep: true }, { head: t('Gotowe układy') },
-    ...Object.entries(PRESETS).map(([k, n]) => ({ label: t(n), icon: PRESET_ICON[k], act: () => addSpace(t(n), presetLayout(k), k) })),
+    ...Object.entries(PRESETS).map(([k, n]) => ({ label: t(n), icon: PRESET_ICON[k], act: () => krokNowego(store.cur, () => addSpace(t(n), presetLayout(k), k)) })),
     saved.length ? { sep: true } : null, saved.length ? { head: t('Z zapisanych') } : null, saved.length ? { label: t('Wybierz z obrazków…'), desc: t('wszystkie zapisane i te, które masz otwarte'), icon: 'layers', act: () => wszystkiePulpity(saved[0].id) } : null,
     ...saved.map(x => ({ label: x.name, desc: dshort(new Date(x.at)), icon: 'archive', act: () => openSaved(x.id) })),
   ]);
@@ -2866,15 +2867,15 @@ function spaceMenu(id, anchor, at) {
     i > 0 ? { label: t('Przesuń w lewo'), icon: 'arrowL', act: () => moveSpace(id, -1) } : null,
     i < store.spaces.length - 1 ? { label: t('Przesuń w prawo'), icon: 'arrowR', act: () => moveSpace(id, 1) } : null,
     { sep: true },
-    { label: t('Usuń układ (do kosza)'), icon: 'trash', danger: true, disabled: store.spaces.length < 2, act: () => deleteSpace(id) },
+    { label: t('Usuń układ (do kosza)'), icon: 'trash', danger: true, disabled: store.spaces.length < 2, act: () => zamknijPulpit(id) },
   ], at);
 }
 function moveSpace(id, d) {
   const i = store.spaces.findIndex(x => x.id === id), j = i + d;
   if (i < 0 || j < 0 || j >= store.spaces.length) return;
-  const [sp] = store.spaces.splice(i, 1);
+  const bylo = store.spaces.map(s => s.id), [sp] = store.spaces.splice(i, 1);
   store.spaces.splice(j, 0, sp);
-  renderTabs(); persist();
+  renderTabs(); persist(); krokKolejnosci(bylo);
 }
 function resetSpace(id) {
   if (id !== store.cur) setSpace(id);
@@ -2931,19 +2932,34 @@ function restoreSavedAll(x) {
   rebuildAll();
   jtoast(t('Wczytana cała Jaskinia z zapisu „{0}”.', x.name), before ? { label: t('Cofnij'), act: () => restoreBackup(before.id, true) } : null);
 }
+/* ---- a whole desk is his too: its name, its purpose, its place among the tabs and closing it are steps like any other, wherever he does it ----
+   Until 25 Dec only „Wszystkie pulpity” knew them; done from the tabs, Ctrl+Z said „Nie ma czego cofnąć” (Grok Bot's hand, 25 Dec) */
+function krokPulpitu(label, id, pole, na) {
+  const sp = store.spaces.find(x => x.id === id); if (!sp || sp[pole] === na) return false;
+  const bylo = sp[pole], wez = v => { const q = store.spaces.find(x => x.id === id); if (q) { q[pole] = v; renderTabs(); persist(); } }; wez(na); krokWspolny(label, () => wez(bylo), [id], { ponow: () => wez(na) }); return true;
+}
+function nazwijPulpit(id, nazwa) { const v = String(nazwa || '').trim().slice(0, 60), sp = store.spaces.find(x => x.id === id); return !!v && !!sp && v !== spaceName(sp) && krokPulpitu(t('nazwa pulpitu „{0}”', v), id, 'name', v); }
+function krokKolejnosci(bylo) {
+  const jest = store.spaces.map(s => s.id), wez = l => { const m = x => { const n = l.indexOf(x.id); return n < 0 ? l.length : n; }; store.spaces.sort((a, b) => m(a) - m(b)); renderTabs(); persist(); }; if (jest.join() === bylo.join()) return;
+  krokWspolny(t('kolejność pulpitów'), () => wez(bylo), [], { ponow: () => wez(jest) });
+}
+function zamknijPulpit(id) {
+  const sp = store.spaces.find(x => x.id === id), bylem = store.cur; let tr = sp && deleteSpace(id, true); if (!tr) return null; const nazwa = spaceName(sp), ile = store.trash.filter(x => x.kind === 'space' && obj(x.data).z === id).length;
+  const krok = krokWspolny(t('zamknięcie pulpitu „{0}”', nazwa), () => { const cur = store.cur; if (restoreTrash(tr.id, true) && bylem !== id && store.spaces.some(s => s.id === cur)) setSpace(cur); }, [], { ponow: () => { tr = deleteSpace(id, true) || tr; } });
+  jtoast(ile ? t('Pulpit „{0}” leży w koszu, a z nim {1} z jego wnętrza.', nazwa, tn(ile, 'pulpit', 'pulpity', 'pulpitów')) : t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } }); return tr;
+}
 function renameSpace(id) {
   const sp = store.spaces.find(x => x.id === id);
   const tab = tabsEl.querySelector(`[data-sp="${id}"]`);
   if (!sp) return;
-  if (!tab || tab.hidden || phone) { promptPop(phone ? spaceBtn : tabsW.querySelector('.jk-tall'), t('Nazwa układu'), sp.name, v => { if (v && v !== sp.name) { sp.name = v.slice(0, 60); renderTabs(); persist(); } }); return; }
+  if (!tab || tab.hidden || phone) { promptPop(phone ? spaceBtn : tabsW.querySelector('.jk-tall'), t('Nazwa układu'), sp.name, v => nazwijPulpit(id, v)); return; }
   closeMenus();
   const inp = h('input', { class: 'jk-tab-in', value: spaceName(sp), 'aria-label': t('Nazwa układu'), maxlength: 60 });
   let done = false;
   const end = ok => {
     if (done) return; done = true;
     const v = inp.value.trim();
-    if (ok && v && v !== spaceName(sp)) { sp.name = v; persist(); }
-    renderTabs();
+    if (!ok || !nazwijPulpit(id, v)) renderTabs();
   };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); end(false); } });
   inp.addEventListener('blur', () => end(true));
@@ -2965,7 +2981,7 @@ function promptPop(anchor, label, value, onOk, multi, at) {
 function purposeSpace(id, anchor) {
   const sp = store.spaces.find(x => x.id === id);
   if (!sp) return;
-  promptPop(anchor && anchor.isConnected ? anchor : (tabsEl.querySelector(`[data-sp="${id}"]:not([hidden])`) || (phone ? spaceBtn : tabsW.querySelector('.jk-tall'))), t('Po co ten układ? (jedno zdanie dla siebie)'), sp.purpose || '', v => { sp.purpose = v; renderTabs(); persist(); }, true);
+  promptPop(anchor && anchor.isConnected ? anchor : (tabsEl.querySelector(`[data-sp="${id}"]:not([hidden])`) || (phone ? spaceBtn : tabsW.querySelector('.jk-tall'))), t('Po co ten układ? (jedno zdanie dla siebie)'), sp.purpose || '', v => krokPulpitu(t('po co ten pulpit: „{0}”', spaceName(sp)), id, 'purpose', v), true);
 }
 /* desks out of the tabs, with their windows and their steps; what comes back is all it takes to put them there again */
 function zdejmijPulpity(l) {
@@ -2980,7 +2996,7 @@ function postawPulpity(z) {
   }
 }
 /* the desks that lie only in this one go to the trash with it, each as a thing of its own (z: whose it was), so an older page finds them there too */
-function deleteSpace(id, cicho = false) {
+function deleteSpace(id, cicho = false) { // cicho: whoever asks says it himself and keeps the step (zamknijPulpit, krokNowego)
   const i = store.spaces.findIndex(x => x.id === id), sp = store.spaces[i];
   if (i < 0 || store.spaces.length < 2) return null;
   const w = glTylkoTu(sp), wewn = store.spaces.length - w.length > 1 ? w : [], tu = store.cur, z = zdejmijPulpity([sp, ...wewn]);
@@ -3045,10 +3061,10 @@ function tabDown(e, id, tab) {
     tab.classList.remove('moving'); tab.style.transform = '';
     const tabs = [...tabsEl.querySelectorAll('.jk-tab:not([hidden])')].filter(x => x !== tab); // the ones under „Więcej” keep their places
     const przed = tabs.find(x => { const b = x.getBoundingClientRect(); return ev.clientX < b.left + b.width / 2; }), po = tabs[tabs.length - 1];
-    const from = store.spaces.findIndex(x => x.id === id);
+    const from = store.spaces.findIndex(x => x.id === id), bylo = store.spaces.map(s => s.id);
     const [sp] = store.spaces.splice(from, 1), gdzie = x => store.spaces.findIndex(s => s.id === x.dataset.sp);
     store.spaces.splice(przed ? gdzie(przed) : po ? gdzie(po) + 1 : from, 0, sp);
-    renderTabs(); persist();
+    renderTabs(); persist(); krokKolejnosci(bylo);
   };
   document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
 }

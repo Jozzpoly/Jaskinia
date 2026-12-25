@@ -166,7 +166,7 @@ const SET_SECTIONS = {
             ibtn('save', t('Zapisz'), () => { saveSpaceState(sp); storeChanged(); jtoast(t('Zapisany układ „{0}”.', spaceName(sp))); }),
             ibtn('arrowL', t('Przesuń wyżej'), () => { moveSpace(sp.id, -1); draw(); }, i ? '' : 'invisible'),
             ibtn('arrowR', t('Przesuń niżej'), () => { moveSpace(sp.id, 1); draw(); }, i < spaces.length - 1 ? '' : 'invisible'),
-            ibtn('trash', t('Usuń do kosza'), () => { deleteSpace(sp.id); draw(); }, spaces.length < 2 ? 'invisible' : '')))))),
+            ibtn('trash', t('Usuń do kosza'), () => { zamknijPulpit(sp.id); draw(); }, spaces.length < 2 ? 'invisible' : '')))))),
       setCard(t('Zapisane'),
         saved.length ? h('ul', { class: 'set-list' }, saved.map(x => h('li', null,
           h('div', { class: 'sl-main' }, h('b', { text: x.name }), h('small', { text: (x.kind === 'all' ? t('cała Jaskinia') + ' · ' + tn(arr(x.data.spaces).length, 'układ', 'układy', 'układów') : t('układ „{0}”', x.data.name || x.from)) + ' · ' + when2(x.at) })),

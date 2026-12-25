@@ -1073,6 +1073,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-more { display: none; }
 .jk-tabs-w.over .jk-tall { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: auto; padding-inline: 8px; color: var(--ink-2); font: inherit; font-size: var(--tab-fs); font-weight: 650; white-space: nowrap; }
 .jk-tabs-w.over .jk-more { display: inline; }
+.jk-tab > span { display: inline-block; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; } /* one long name pushed the other tabs under „Więcej” (Grok Bot's hand, 25 Dec); the whole of it stands in the tip */
 .jk-tab { border: 0; background: transparent; color: var(--ink-2); padding: var(--tab-pad); border-radius: 999px; font: inherit; font-size: var(--tab-fs); font-weight: 650; white-space: nowrap; cursor: pointer; flex: none; }
 .jk-tab:hover { color: var(--ink); background: var(--plate-2); }
 .jk-tab.on { color: var(--ink); background: var(--plate-3); box-shadow: inset 0 -2px 0 var(--hand); }
@@ -1500,6 +1501,10 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
   }
   /* a list with a field to search by says it at the bottom only: at the top the fade made the field itself see-through (24 Dec) */
   .jk-menu:has(> .mi-pole) { animation-name: menu-dol; }
+  /* on a phone the sheet lies over the strip with the names of windows, and its own faded edge let them shine through (Grok Bot's hand, 25 Dec): there the edge fades into the colour of the sheet, not into what is under it */
+  .jk-menu.sheet { animation: none; }
+  .jk-menu.sheet::after { content: ""; display: block; position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); z-index: 2; grid-column: 1 / -1; height: 40px; margin: -40px -8px 0; background: linear-gradient(to bottom, transparent, var(--plate) 85%); pointer-events: none; opacity: 0; animation: arkusz-brzeg linear both; animation-timeline: scroll(nearest block); }
+  @keyframes arkusz-brzeg { 0%, 97% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes menu-dol { 0%, 98% { mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); } 100% { mask-image: none; } }
 }
 .jk-helpbox h3 { font-family: var(--font-display); font-weight: 800; font-stretch: 112%; font-size: 18px; margin-bottom: 10px; }
@@ -1541,6 +1546,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 /* toasts that can take a step back */
 .jk-toasts { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 130; display: grid; gap: 6px; justify-items: center; pointer-events: none; width: max-content; max-width: calc(100vw - 16px); }
 body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } /* above the hint's strip and the dock (50-shell.js, apply) */
+body:has(> .jk-menu.sheet) .jk-toasts { z-index: 60; } /* a message that waits stood over the middle of an open sheet and hid what one may choose; it is seen again when the sheet goes */
 /* over a game on the phone a bubble stands at the top: at the bottom it covered the thumbs' pedals (a hand of Fable's, 24 Dec) */
 body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(var(--nad-scena, 52px) + 52px); }
 @media (max-height: 500px) { body:has(.jk.phone .win.do-grania.focused) .jk-toasts { top: calc(var(--nad-scena, 52px) + 6px); } }

@@ -14,7 +14,7 @@ function npRuch(cialo) {
     .then(async r => { const d = await r.json().catch(() => null); if (!r.ok || !d || d.ok === false) throw Object.assign(new Error((d && d.blad) || t('dom odpowiedział: {0}', r.status)), { status: r.status }); return d; });
 }
 // the browser says a dead connection in English ("Failed to fetch"); he hears it in his own words
-const npPowod = e => { const x = String(e && e.message || e); return (e && e.name === 'TimeoutError') || /failed to fetch|networkerror|load failed/i.test(x) ? t('dom nie odpowiada, sprawdź połączenie') : x.slice(0, 200); };
+const npPowod = e => bezSieci(e).slice(0, 200);
 /* the thing itself, as the house holds it now: its features and the act number a change has to name */
 function npRzecz(id) {
   return fetch(new URL('/api/srodowisko/rzecz?id=' + encodeURIComponent(id), location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(12000) })
@@ -87,7 +87,7 @@ function nowyProjekt(at, anchor, zm) {
     wejdzB.hidden = !(gosc && typeof wejdzJakoWlasciciel === 'function');
     if (!trwa) stan.textContent = gosc && zm ? t('Projekt może zmienić tylko właściciel. Wejdź swoim linkiem-zaproszeniem.') : gosc ? t('Jesteś tu jako gość, a projekt może zacząć tylko właściciel. Wejdź swoim linkiem-zaproszeniem; to, co tu wpiszesz, poczeka w tej przeglądarce.') : '';
   };
-  wejdzB.addEventListener('click', () => wejdzJakoWlasciciel().then(ktoJestem).catch(e => { stan.textContent = t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)); }));
+  wejdzB.addEventListener('click', () => wejdzJakoWlasciciel().then(ktoJestem).catch(e => { stan.textContent = t('Drzwi nie wpuściły: {0}', bezSieci(e).slice(0, 160)); }));
   /* A change goes on top of what the house holds: every feature of the thing stays, also one this window does not know (zagraj
      from an agent), and the act number of the read guards it. When someone was faster (409), the window reads again: a field he
      has not touched takes the newer value, a field he has changed stays his, and the next press saves. */

@@ -161,7 +161,7 @@ function wlUstawPrawo(login, moze) {
         jtoast(moze ? t('{0} może teraz budzić innych.', wlZLoginu(login)) : t('{0} już nie budzi innych.', wlZLoginu(login)), null, 5000);
         return true;
       });
-  }).catch(e => zle(String(e && e.message || e).slice(0, 160)));
+  }).catch(e => zle(bezSieci(e).slice(0, 160)));
 }
 const wlMoze = (login) => !!(RZ.budza && RZ.budza.has(login));
 function wlPrawoEl(login) {

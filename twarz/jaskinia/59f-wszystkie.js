@@ -185,24 +185,19 @@ function wszNowy() {
 }
 function wszUsun(id) {
   const i = store.spaces.findIndex(s => s.id === id); if (i < 0 || store.spaces.length < 2) return;
-  const sp = store.spaces[i], nazwa = spaceName(sp), bylem = store.cur;
-  const tr = deleteSpace(id, true); if (!tr) return;
-  const krok = krokWspolny(t('zamknięcie pulpitu „{0}”', nazwa), () => { const cur = store.cur; if (restoreTrash(tr.id)) { if (bylem !== id && store.spaces.some(s => s.id === cur)) setSpace(cur); } });
-  jtoast(t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } });
+  if (!zamknijPulpit(id)) return;
   WSZ.zazn = (store.spaces[Math.min(i, store.spaces.length - 1)] || {}).id; wszRysuj();
 }
 function wszPrzestaw(id, na) {
   const i = store.spaces.findIndex(s => s.id === id), j = Math.max(0, Math.min(store.spaces.length - 1, na));
   if (i < 0 || i === j) return;
   const bylo = store.spaces.map(s => s.id), [sp] = store.spaces.splice(i, 1);
-  store.spaces.splice(j, 0, sp); renderTabs(); persist();
-  krokWspolny(t('kolejność pulpitów'), () => { const m = x => { const n = bylo.indexOf(x.id); return n < 0 ? bylo.length : n; }; store.spaces.sort((a, b) => m(a) - m(b)); renderTabs(); persist(); });
+  store.spaces.splice(j, 0, sp); renderTabs(); persist(); krokKolejnosci(bylo);
   wszRysuj();
 }
 function wszNazwaKoniec(zapisz) {
   const n = WSZ.nazwa; if (!n) return; WSZ.nazwa = null;
-  const v = n.inp.value.trim().slice(0, 60), bylo = n.sp.name;
-  if (zapisz && v && v !== spaceName(n.sp)) { n.sp.name = v; renderTabs(); persist(); krokWspolny(t('nazwa pulpitu „{0}”', v), () => { n.sp.name = bylo; renderTabs(); persist(); }); }
+  if (zapisz) nazwijPulpit(n.sp.id, n.inp.value);
   wszRysuj();
 }
 function wszNazwij(id) {

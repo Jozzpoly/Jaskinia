@@ -39,7 +39,7 @@ async function matZostaw(lista, krok) {
       if (!dom.tresci.has(o)) { const id = await plikDoDomu(new Uint8Array(await (await fileBlob(m.main.sha)).arrayBuffer()), nazwa, { obszar: null }, 'mat-' + o.slice(0, 32) + '-' + Math.floor(Date.now() / 3600e3)); dom.tresci.add(o); dom.rozmiary.add(m.main.size); dom.najnowsze.set(matImie(nazwa), { id, nazwa, rozmiar: m.main.size, tresc: o }); }
       ile++;
     }
-  } catch (err) { throw Object.assign(new Error(ile ? t('Dom przerwał po {0} z {1}: {2}', ile, lista.length, String(err && err.message || err).slice(0, 160)) : t('Dom przerwał: {0}', String(err && err.message || err).slice(0, 160))), { ile }); }
+  } catch (err) { throw Object.assign(new Error(ile ? t('Dom przerwał po {0} z {1}: {2}', ile, lista.length, bezSieci(err).slice(0, 160)) : t('Dom przerwał: {0}', bezSieci(err).slice(0, 160))), { ile }); }
   return ile;
 }
 /* each model comes in by itself: one that did not come does not throw away those that did */
@@ -60,13 +60,13 @@ function matDomPas(host, sel, say) {
     const ten = ++nr; if (!hasMiejsce()) { host.replaceChildren(); return; }
     if (matDomRobi) { for (const b of host.querySelectorAll('button')) b.disabled = true; return; }
     let dom, r; try { if (miejsceJa === null) await askDoor(); dom = await matDom(swiezo); const wszystkie = [...(await matAll()).values()].filter(m => !m.gone && m.kind === 'model' && m.main); r = matRoznica(await matList(), wszystkie, dom, await matZnaki(wszystkie, dom)); }
-    catch (err) { if (ten === nr && host.isConnected) host.replaceChildren(h('p', { class: 'mt-note' }, String(err && err.message || err) + ' ', h('button', { class: 'jk-chip', type: 'button', onclick: () => rysuj(true) }, h('span', { text: t('Zapytaj jeszcze raz') })))); return; }
+    catch (err) { if (ten === nr && host.isConnected) host.replaceChildren(h('p', { class: 'mt-note' }, bezSieci(err) + ' ', h('button', { class: 'jk-chip', type: 'button', onclick: () => rysuj(true) }, h('span', { text: t('Zapytaj jeszcze raz') })))); return; }
     if (ten !== nr || !host.isConnected || matDomRobi) return; const { doDomu, zostaja, stad } = r, wl = miejsceJa === true, waga = l => oknoRozmiar(l.reduce((a, x) => a + (x.main ? x.main.size : x.rozmiar || 0), 0));
     const praca = async co => { // one window of one tab at a time
       if (matDomRobi) { jtoast(t('Chwila, poprzednie jeszcze idą.')); return; } matDomRobi = true; for (const b of host.querySelectorAll('button')) b.disabled = true;
       const zrob = () => co((i, n, nazwa) => say(t('{0} z {1}: {2}', i, n, nazwa)));
       try { if (navigator.locks) await navigator.locks.request('jaskinia-materialy-dom', { ifAvailable: true }, l => { if (!l) throw new Error(t('Druga karta Jaskini właśnie to robi.')); return zrob(); }); else await zrob(); }
-      catch (err) { jtoast(String(err && err.message || err).slice(0, 220), null, 9000); } finally { matDomRobi = false; say(''); matEmit({ dom: true }); }
+      catch (err) { jtoast(bezSieci(err).slice(0, 220), null, 9000); } finally { matDomRobi = false; say(''); matEmit({ dom: true }); }
     };
     const wez = l => praca(async krok => { const w = await matWez(l, krok); if (w.done.length) matSay(w, sel); if (w.nie.length) { MAT_DOM = null; jtoast(t('Nie przyszły z domu: {0}.', w.nie.slice(0, 5).join(', ')), null, 9000); } });
     const zostaw = ev => askPop(ev.currentTarget, { title: t('Zostaw w domu'), text: t('{0} ({1}): {2}. Potem masz je też na telefonie, a gry i edytory w Jaskini mogą z nich budować. Zobaczy je każdy, kto wejdzie do Jaskini, i agenci.', tn(doDomu.length, 'model', 'modele', 'modeli'), waga(doDomu), nazwyKrotko(doDomu)), ok: t('Zostaw w domu'), okClass: '', cancel: t('Nie') }, () => praca(async krok => { const n = await matZostaw(doDomu, krok); jtoast(t('W domu: {0}', tn(n, 'model', 'modele', 'modeli'))); }));

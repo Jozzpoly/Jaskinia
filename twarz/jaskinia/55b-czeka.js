@@ -110,7 +110,7 @@ function czekaRuch(p, co, extra = {}) {
   return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ op, co, propozycja: p.id, ...extra }), signal: AbortSignal.timeout(12000) })
     .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) }))
-    .catch(e => ({ status: 0, odp: { blad: String(e && e.message || e) } }));
+    .catch(e => ({ status: 0, odp: { blad: bezSieci(e) } }));
 }
 function czekaRozstrzygnij(m, p, co, anchor, extra = {}) {
   CZ.bledy.delete(p.id);
@@ -221,7 +221,7 @@ const czKto = (od) => (typeof wlZLoginu === 'function' && /^[a-z0-9-]+$/.test(St
 const czekaLatka = (p, wersja, zmiany) => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
   body: JSON.stringify({ op: 'jk-czp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rzecz: p.id, rodzaj: 'prosba/1', wersja: wersja != null ? wersja : 'dowolna', zmiany }), signal: AbortSignal.timeout(12000) })
   .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) }))
-  .catch(e => ({ status: 0, odp: { blad: String(e && e.message || e) } }));
+  .catch(e => ({ status: 0, odp: { blad: bezSieci(e) } }));
 /* taken back (24 Dec): the request waits again and his sentence is back in the box; the house keeps both moves in its history */
 const czekaOddaj = (p, wersja, odpowiedz) => { if (odpowiedz) CZ.szkice.set('odp:' + p.id, odpowiedz);
   return czekaLatka(p, wersja, { stan: 'czeka', ...(odpowiedz ? { odpowiedz: null } : {}) }).then(({ status, odp }) => { jtoast(status >= 200 && status < 300 && odp.ok !== false ? t('Prośba znów czeka.') + (odpowiedz ? ' ' + t('Twoja odpowiedź czeka w „Odpowiedz”, nic nie zginęło.') : '') : t('Nie dało się cofnąć: {0}', odp.blad || status)); return czytajCzeka(true); }); };
@@ -370,7 +370,7 @@ function renderCzeka(box, c) {
   c.onDispose(() => CZ.rysuj.delete(draw));
   draw();
   box.append(body);
-  czRach().then(mod => { m = mod; draw(); }).catch(e => { body.replaceChildren(h('p', { class: 'set-note', text: t('Okno nie dało się wczytać: {0}', String(e && e.message || e)) })); });
+  czRach().then(mod => { m = mod; draw(); }).catch(e => { body.replaceChildren(h('p', { class: 'set-note', text: t('Okno nie dało się wczytać: {0}', bezSieci(e)) })); });
   czytajCzeka();
   if (miejsceJa) askRozmowa().then(() => draw());
 }
