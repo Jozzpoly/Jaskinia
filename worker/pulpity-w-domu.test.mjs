@@ -10,7 +10,9 @@ const napis = (x) => JSON.stringify(x);
 
 function dom() {
   const d = { rzeczy: new Map(), akt: 100, nr: 0, opy: new Map(), ruchy: [], odmowy: 0, psuj: null, odczyty: [] };
-  d.zapisz = async (c) => {
+  d.gluchy = false; // karta już zamknięta: dom przyjmuje, a odpowiedzi nikt nie słyszy
+  d.zapisz = async (c) => { const w = await d.przyjmij(c); return d.gluchy ? new Promise(() => {}) : w; };
+  d.przyjmij = async (c) => {
     c = kopia(c);
     if (d.psuj) { const w = d.psuj(c); if (w) return w; }
     if (d.opy.has(c.op)) return { status: 200, odp: { ...d.opy.get(c.op), powtorzone: true } };
@@ -99,7 +101,7 @@ test('kolejność: najpierw pulpit, potem stan, który na niego wskazuje; bez zm
   const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(3))]);
   await a.s.start(); await a.wyslij();
   assert.deepEqual(d.ruchy.map((c) => c.rodzaj), ['widok/1', 'stan-jaskini/1']);
-  a.stan.spaces[0].name = 'inaczej'; await a.wyslij();
+  a.stan.spaces[0].purpose = 'inaczej'; await a.wyslij(); // sama nazwa idzie też do rzeczy pulpitu (niżej)
   assert.deepEqual(d.ruchy.slice(2).map((c) => c.rodzaj), ['stan-jaskini/1']);
 });
 
@@ -181,6 +183,37 @@ test('strona sprzed pulpitów powieliła zakładkę ze wskazaniem: pulpit zostaj
   // i odwrotnie: zmiana pierwszej nie przychodzi do kopii
   c.stan.spaces.find((x) => x.id === 'u1').L.podloga.d.regula.dodane['d:w-pierwszej'] = { r: 'notatka', tekst: 'tylko tu' }; await c.wyslij(); await b.s.start();
   assert.ok(b.pulpit('u1').d.regula.dodane['d:w-pierwszej']); assert.equal(b.pulpit('kopia').d.regula.dodane['d:w-pierwszej'], undefined);
+});
+
+const chwila = () => new Promise((f) => setTimeout(f, 20));
+test('karta zamknięta zaraz po ruchu: wszystko w jednym żądaniu, drugie urządzenie ma je od razu, a pulpity wracają potem do swoich rzeczy', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(3)), zakladka('u2', pulpit(2))]); await a.s.start(); await a.wyslij(); assert.equal(d.pulpity().length, 2);
+  a.stan.spaces[0].L.podloga.d.regula.dodane['d:nowa'] = { r: 'notatka', tekst: 'sekundę przed zamknięciem' }; a.stan.spaces[0].L.floats = [{ id: 'okno', x: 0.2 }];
+  a.stan.spaces.push(zakladka('u3', pulpit(1))); const przed = d.ruchy.length; d.gluchy = true; a.zegar += 10 * 60000; a.s.schowaj(); await chwila();
+  assert.equal(d.ruchy.length - przed, 1); d.gluchy = false; const w = d.stan().cechy.stan.spaces;
+  assert.ok(w[0].L.podloga.d && w[0].L.podloga.w && w[2].L.podloga.d && !w[2].L.podloga.w && !w[1].L.podloga.d, 'zmieniony i nowy jadą całe, nietknięty wskazaniem');
+  const b = przegladarka(d); await b.s.start(); for (const id of ['u1', 'u2', 'u3']) assert.deepEqual(b.pulpit(id), a.pulpit(id)); assert.deepEqual(b.stan.spaces[0].L.floats, [{ id: 'okno', x: 0.2 }]); assert.equal(Object.keys(b.pulpit('u1')).join(), 'v,d');
+  // drugie urządzenie rusza dalej: treść wraca do rzeczy, w stanie znów same wskazania, żadna rzecz się nie mnoży
+  b.stan.spaces[0].L.podloga.d.regula.dodane['d:zb'] = { r: 'notatka', tekst: 'z drugiego' }; await b.wyslij();
+  assert.ok(d.stan().cechy.stan.spaces.every((s) => !s.L.podloga.d && s.L.podloga.w)); assert.equal(d.pulpity().length, 3);
+  // pierwsze otwarte na nowo, z pamięcią sprzed zamknięcia: ma jedno i drugie, bez sporu
+  const a2 = przegladarka(d, a.stan.spaces, a.pam); a2.baza = kopia(a.baza); await a2.s.start(); const n = Object.keys(a2.pulpit('u1').d.regula.dodane); assert.ok(n.includes('d:nowa') && n.includes('d:zb')); assert.equal(a2.przegrane.length, 0);
+  a2.stan.spaces[2].L.podloga.d.regula.dodane['d:z3'] = { r: 'notatka', tekst: 'trzeci' }; await a2.wyslij(); assert.equal(d.pulpity().length, 3); assert.equal(d.odmowy, 0);
+});
+test('pulpit, który przyjechał w stanie cały, a stara strona trzyma go od wczoraj: rządzi rzecz, która poszła dalej', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(3))]); await a.s.start(); await a.wyslij();
+  a.stan.spaces[0].L.podloga.d.regula.dodane['d:x'] = { r: 'notatka', tekst: 'x' }; a.zegar += 10 * 60000; await a.s.schowaj(); const uDawnej = kopia(d.stan().cechy.stan); assert.ok(uDawnej.spaces[0].L.podloga.d);
+  await dawnaPisze(d, uDawnej); const c = przegladarka(d); await c.s.start(); assert.ok(c.pulpit('u1').d.regula.dodane['d:x'], 'rzecz stoi jeszcze na dawnej wersji: rządzi to, co przyjechało');
+  a.stan.spaces[0].L.podloga.d.regula.dodane['d:y'] = { r: 'notatka', tekst: 'y' }; await a.wyslij(); await dawnaPisze(d, uDawnej);
+  const b = przegladarka(d); await b.s.start(); assert.ok(b.pulpit('u1').d.regula.dodane['d:x'] && b.pulpit('u1').d.regula.dodane['d:y']);
+});
+test('nazwa zakładki idzie do rzeczy pulpitu, a zgubiona odpowiedź przy nowym pulpicie i zmiana nazwy zaraz potem go nie gubią', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(2))]); await a.s.start(); let raz = true; d.psuj = (c) => { if (raz && c.rodzaj === 'widok/1') { raz = false; d.psuj = null; d.przyjmij(c); throw new Error('zerwane'); } };
+  await a.wyslij(); a.stan.spaces[0].name = 'Buduję statek'; await a.wyslij(); const p = d.stan().cechy.stan.spaces[0].L.podloga; assert.ok(p.w && !p.czeka); assert.equal(d.rzeczy.get(p.w).cechy.nazwa, 'Buduję statek');
+  a.stan.spaces[0].name = 'Statek'; await a.wyslij(); assert.equal(d.rzeczy.get(d.stan().cechy.stan.spaces[0].L.podloga.w).cechy.nazwa, 'Statek');
+});
+test('pamięć znanych zapisów ma granicę', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(1))]); await a.s.start(); for (let i = 0; i < 460; i++) { a.stan.spaces[0].L.podloga.d.uklad.t = i / 1000; await a.wyslij(); } assert.ok(Object.keys(a.pam.x.znane).length <= 400); assert.equal(d.pulpity().length, 1);
 });
 
 test('własny zapis bez usłyszanej odpowiedzi (odświeżenie w locie) nie udaje cudzej zmiany', async () => {

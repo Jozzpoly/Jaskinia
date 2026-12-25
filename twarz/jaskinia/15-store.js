@@ -176,7 +176,7 @@ function repair(st) {
   if (!R[st.sel]) st.sel = defaultSel();
   st.saved = st.saved.filter(x => x && typeof x.id === 'string' && x.data && typeof x.data === 'object' && (x.kind === 'space' || x.kind === 'all'));
   st.trash = st.trash.filter(x => x && typeof x.id === 'string' && typeof x.kind === 'string').slice(0, TRASH_MAX);
-  const pulpity = new Set(good.filter(sp => sp.L.podloga).map(sp => 'p:' + sp.id)); // where his eye stood over a desk under the windows (54c-podloga.js)
+  const pulpity = new Set(good.filter(sp => sp.L.podloga).flatMap(sp => ['p:' + sp.id, 'p:' + sp.id + ':t'])); // where his eye stood over a desk under the windows, on a computer and on a phone (54c-podloga.js)
   for (const k of Object.keys(st.views)) if (!(seenWin.has(k) || pulpity.has(k)) || !st.views[k] || typeof st.views[k] !== 'object') delete st.views[k];
   return st;
 }

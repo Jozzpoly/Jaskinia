@@ -12,7 +12,9 @@
 // - nic tu niczego nie odkłada ani nie kasuje;
 // - strona sprzed pulpitów (otwarta w telefonie od wczoraj) przepisuje wskazania, których nie rozumie, i przy zderzeniu zostawia stare, choć
 //   w domu leży już nowsza treść (zmierzone 25 XII: karteczka z komputera znikała). Poznajemy ją po braku znaku `pulpity` w stanie, bo pisze
-//   tylko pola, które zna. Jej wskazanie mówi wtedy tylko, która to rzecz: treść bierzemy najnowszą.
+//   tylko pola, które zna. Jej wskazanie mówi wtedy tylko, która to rzecz: treść bierzemy najnowszą;
+// - karta zamykana zaraz po ruchu nie usłyszy odpowiedzi, więc nie ma na co czekać ze wskazaniem: wszystko idzie jednym żądaniem, a zmieniony
+//   pulpit jedzie w stanie cały, {v:1, d, w: rzecz, a: wersja, z której wyrósł}. Następny zwykły zapis odkłada go do jego rzeczy.
 
 export const OPIS = 'Pulpit zakładki, zapisany z ręki.';
 export const KLUCZ = 'jaskinia:pulpity';
@@ -92,7 +94,7 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
   const byla = (pamiec && pamiec.czytaj()) || {};
   const zak = { ...byla.zak }, znane = { ...byla.znane }, zderzone = new Set();
   let mowione = !!byla.mowione, obszar = null;
-  const zapamietaj = () => { if (pamiec) pamiec.pisz({ zak, znane, mowione }); };
+  const zapamietaj = () => { const k = Object.keys(znane); if (k.length > 400) for (const x of k.slice(0, k.length - 300)) delete znane[x]; if (pamiec) pamiec.pisz({ zak, znane, mowione }); }; // znane to skrót drogi: zapomniany zapis znajdzie się po swoim op
   const poznaj = (id, rz) => { const r = zak[id]; if (!r || r.w !== rz.w || !(r.wersja > rz.wersja)) zak[id] = { w: rz.w, wersja: rz.wersja, h: rz.h, niepewne: (r && r.w === rz.w && r.niepewne) || [] }; };
 
   const dDoRzeczy = (d, nazwa, klucz) => ({ nazwa: String(nazwa || 'Pulpit').slice(0, 80), opis: OPIS, uklad: { ...d.uklad, z: 'zakladka', klucz }, ...(d.regula !== undefined && d.regula !== null ? { regula: d.regula } : {}) });
@@ -108,7 +110,7 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
   function bezZnaku(stan, b) {
     if (!obiekt(stan)) return stan;
     const { pulpity: _znak, ...out } = stan, s = Array.isArray(stan.spaces) ? stan.spaces : [];
-    const oczy = Object.entries((b && obiekt(b.views) && b.views) || {}).filter(([k]) => k.startsWith('p:') && !(obiekt(stan.views) && k in stan.views) && s.some((x) => x && 'p:' + x.id === k));
+    const oczy = Object.entries((b && obiekt(b.views) && b.views) || {}).filter(([k]) => k.startsWith('p:') && !(obiekt(stan.views) && k in stan.views) && s.some((x) => x && ('p:' + x.id === k || 'p:' + x.id + ':t' === k)));
     if (oczy.length) out.views = { ...stan.views, ...Object.fromEntries(oczy) };
     return out;
   }
@@ -130,9 +132,13 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     const stan = bezZnaku(surowy, dawna ? b : null);
     for (const zrodlo of [b, l.kopie, l.stan]) zamien(zrodlo, (p) => { if (zTrescia(p)) tresci.set(odciskD(p.d), p.d); return p; });
     const szukane = [], ile = new Map(); // ile zakładek wskazuje na tę samą rzecz
-    zamien(stan, (p, droga) => { if (wskazaniem(p)) { const id = zakladka(stan, droga); szukane.push({ p, id }); if (id) ile.set(p.w, (ile.get(p.w) || 0) + 1); } return p; });
+    const wynik = new Map(), wprost = []; // wprost: pulpity, które przyjechały w stanie całe
+    zamien(stan, (p, droga) => { const id = zakladka(stan, droga); if (wskazaniem(p)) { szukane.push({ p, id }); if (id) ile.set(p.w, (ile.get(p.w) || 0) + 1); } else if (p.w || p.a) wprost.push({ p, id }); return p; });
     zamien(kopie, (p) => { if (wskazaniem(p)) szukane.push({ p, id: null }); return p; });
-    const wynik = new Map();
+    await Promise.all(wprost.map(async ({ p, id }) => {
+      let d = p.d; const n = dawna && typeof p.w === 'string' ? await najnowszy(p.w) : null; if (n && n.wersja !== p.a) d = n.d; // stara strona trzyma go od dawna, a rzecz poszła dalej
+      wynik.set(p, { v: 1, d }); if (id && typeof p.w === 'string' && !(zak[id] && zak[id].w === p.w)) zak[id] = { w: p.w, wersja: n ? n.wersja : p.a, h: n ? n.h : '', niepewne: [] };
+    }));
     await Promise.all(szukane.map(async ({ p, id }) => {
       // bez rzeczy w domu (nigdy nie doszedł) wskazanie zostaje, jak jest: to, co ma tę treść, pozna to i dośle ją
       if (typeof p.w !== 'string') return;
@@ -197,12 +203,12 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     const h = odciskD(d);
     for (let proba = 0; proba < 3; proba++) {
       const r = zak[id];
-      if (r && r.h === h) return { v: 1, w: r.w, h, a: r.wersja };
+      if (r && r.h === h && (r.n === undefined || r.n === nazwa)) return { v: 1, w: r.w, h, a: r.wersja };
       if (r) { r.niepewne = [h, ...(r.niepewne || []).filter((x) => x !== h)].slice(0, 4); zapamietaj(); }
       let w;
-      try { w = await poloz('pul-' + skrot(id + ' ' + h + ' ' + (r ? r.w + ' ' + r.wersja : 'nowy')), r, dDoRzeczy(d, nazwa, id), o); } catch { return null; }
+      try { w = await poloz('pul-' + skrot(id + ' ' + h + ' ' + (r ? r.w + ' ' + r.wersja : 'nowy') + ' ' + nazwa), r, dDoRzeczy(d, nazwa, id), o); } catch { return null; }
       if (dobrze(w) && w.odp.wersja !== undefined) {
-        zak[id] = { w: w.odp.rzecz || r.w, wersja: w.odp.wersja, h, niepewne: [] };
+        zak[id] = { w: w.odp.rzecz || r.w, wersja: w.odp.wersja, h, n: nazwa, niepewne: [] };
         znane[h] = { w: zak[id].w, a: zak[id].wersja };
         zapamietaj();
         return { v: 1, w: zak[id].w, h, a: zak[id].wersja };
@@ -234,12 +240,23 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     else if (mowione && n < granica * 0.7) { mowione = false; zapamietaj(); }
   }
 
+  // jednym żądaniem: tyle, ile wolno wysłać karcie, która się zamyka (64 KB na wszystko); za dużo → null i zostaje zwykła droga
+  function naRaz(cialo, zywe) {
+    const id = new Map(zywe.map((x) => [x.p, x.id])), { stan, kopie } = cialo.cechy;
+    const f = (p) => { if (!zTrescia(p)) return p; const h = odciskD(p.d), r = id.has(p) ? zak[id.get(p)] : null, zn = id.has(p) ? null : znane[h]; if (r && r.h === h) return { v: 1, w: r.w, h, a: r.wersja }; if (zn) return { v: 1, w: zn.w, h, a: zn.a }; return { v: 1, d: p.d, ...(r ? { w: r.w, a: r.wersja } : {}) }; };
+    const out = { ...cialo, cechy: { ...cialo.cechy, stan: { ...zamien(stan, f), pulpity: 1 }, ...(kopie !== undefined ? { kopie: zamien(kopie, f) } : {}) } };
+    if (enc.encode(JSON.stringify(out)).length < 60000) return out;
+    if (kopie === undefined) return null;
+    const { kopie: _k, ...bez } = out.cechy, lzej = { ...out, cechy: bez }; return enc.encode(JSON.stringify(lzej)).length < 60000 ? lzej : null; // kopie poczekają do następnego zapisu
+  }
+
   async function zapiszCale(cialo, o) {
     const { stan, kopie } = cialo.cechy;
     const zywe = [], migawki = [];
     zamien(stan, (p, droga) => { if (zTrescia(p)) { const id = zakladka(stan, droga); if (id) zywe.push({ p, id, nazwa: stan.spaces[droga[1]].name }); else migawki.push(p); } return p; });
     zamien(kopie, (p) => { if (zTrescia(p)) migawki.push(p); return p; });
     if (!zywe.length && !migawki.length) { uwazaj(waga(stan)); return zapisz(cialo, o); }
+    if (o && o.keepalive) { const jedno = naRaz(cialo, zywe); if (jedno) { const w = await zapisz(jedno, o); return jedno.cechy.kopie === kopie || jedno.cechy.kopie !== undefined ? w : { ...w, niepelne: true, stanDomu: stan }; } }
     const wsk = new Map(), czekaja = new Map(), przed = zderzone.size;
     // najpierw zakładki: zapisany układ o tej samej treści bierze potem ich rzecz i nic nie kosztuje
     for (const { p, id, nazwa } of zywe) {
