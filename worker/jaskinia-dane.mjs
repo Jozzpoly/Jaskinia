@@ -485,7 +485,7 @@ export class DaneJaskini {
         this.tekst = tekst;
         this.znak = znak; this.klucz = klucz; this.akt = akt;
         this.porazka = null;
-        const z = this._zapamietany(rdzen); if (!z || z.klucz !== klucz || z.odcisk !== this.odcisk || akt - z.akt > 100) { try { rdzen.ustawMeta(KLUCZ_ODCISKU, JSON.stringify({ klucz, akt, odcisk: this.odcisk })); } catch { /* następny dzwonek złoży dokument sam */ } }
+        const z = this._zapamietany(rdzen); if (!z || z.klucz !== klucz || z.odcisk !== this.odcisk || z.akt !== akt) { try { rdzen.ustawMeta(KLUCZ_ODCISKU, JSON.stringify({ klucz, akt, odcisk: this.odcisk })); } catch { /* następny dzwonek złoży dokument sam */ } }
       } catch (e) {
         this.porazka = { znak, blad: 'dom nie złożył danych Jaskini z tego pliku: ' + String((e && e.message) || e).slice(0, 160) };
         return { status: 503, blad: this.porazka.blad };

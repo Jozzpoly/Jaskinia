@@ -145,6 +145,12 @@ test('JD11. projekt zamieniony w słowo znika gościowi od razu; dom po odbudowi
   const pok = s.pokolenie(); s.przebuduj(); assert.notEqual(s.pokolenie(), pok); let skladal = 0; const dla = s.dla.bind(s); s.dla = (k) => { skladal++; return dla(k); }; d.akt = 100000; d.odpowiedz(r, s); assert.ok(skladal > 0, 'po wwozie dokument trzymany w pamięci nie przeżywa');
 });
 
+test('JD12. zapis pracy, której dokument nie pokazuje, każe go złożyć raz, a nie przy każdym następnym obudzeniu', async () => {
+  const { r, s } = await swiat(); await s.zasiej(ziarna({ wlasciciel: 'jozz' })); zapamietajPlik(r, { napis: JSON.stringify(plikFaktow('2026-12-08T04:30+00:00')), zebrane: '2026-12-08T04:30:00.000Z' }); let nr = 0; const ruch = async (c) => { const w = await s.ruch('jozz', { op: 'jd12-ruch-' + ++nr, ...c }); assert.equal(w.ok, true, JSON.stringify(w)); return w; };
+  const kod = (await s.kod('jozz', '<p>x', { op: 'jd12-kod-1' })).zapis, g = (await ruch({ co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Edytor', opis: 'x', kod } })).rzecz, praca = (await ruch({ co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Szkic', gosc: g, stan: { a: 1 } } })).rzecz; new DaneJaskini('kod-a').odpowiedz(r, s);
+  let zlozen = 0; const w0 = s.wszystkie.bind(s); s.wszystkie = (f) => { if (f.rodzaj === 'repo/1') zlozen++; return w0(f); }; await ruch({ co: 'poloz', rzecz: praca, wersja: 'dowolna', zmiany: { stan: { a: 2 } } }); for (let i = 0; i < 10; i++) new DaneJaskini('kod-a').stan(r, s); assert.ok(zlozen <= 1, `złożeń: ${zlozen} na 10 obudzeń`);
+});
+
 test('JD3. trasa domu: gość bez klucza czyta dane Jaskini po obejściu obserwatora; przedtem 503 z powodem', async () => {
   const ctx = { storage: { sql: sqlZNode() } };
   const env = { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', OBSERWATOR_WLASCICIEL: WLAS, OBSERWATOR_BIBLIOTEKA: BIBLIOTEKA };
