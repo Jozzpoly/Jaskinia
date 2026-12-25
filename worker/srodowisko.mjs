@@ -703,6 +703,20 @@ export class Srodowisko {
   }
 
   // To samo co spis, ale do końca: czyta kawałkami, więc nie urywa się po cichu na limicie.
+  /* To samo co wszystkie({ rodzaj, odlozone: 'razem' }), za cenę tego, co się ruszyło (25 XII 2026). Obserwator przy każdym obejściu czytał wszystkie gałęzie, repozytoria i wpisy wiedzy, od 2,8 do 5,1 tys. wierszy,
+     choć po jednym wypchnięciu zmieniała się jedna gałąź; to była ponad połowa wszystkiego, co dom czytał w nocy. Migawka to jeden wiersz w meta (przedrostek „pochodne:”, więc nie idzie do wywozu): rzeczy tego rodzaju
+     i numer aktu, na którym stoją. Dobiera się tylko rzeczy zmienione po tym akcie (indeks rzeczy_akt). Raz na dobę liczy się od nowa. Dla ruchu środowiska, nie dla czytających: nie pyta o prawa. */
+  wszystkieZMigawki(rodzaj) {
+    const nr = this.ostatniNr(), teraz = this.r.teraz(), klucz = 'pochodne:migawka:' + rodzaj, ukl = (l) => l.sort((a, b) => (a.zmieniono < b.zmieniono ? 1 : a.zmieniono > b.zmieniono ? -1 : a.id < b.id ? -1 : 1));
+    const zapisz = (rzeczy, od) => { const t = JSON.stringify({ v: 1, akt: nr, od, rzeczy }); try { this.r.ustawMeta(klucz, t.length < 1500000 ? t : ''); } catch { /* następne obejście przeczyta całość */ } return rzeczy; };
+    let m = null; try { m = JSON.parse(this.r.meta(klucz) || 'null'); } catch { /* od nowa */ }
+    if (!m || m.v !== 1 || !Array.isArray(m.rzeczy) || !Number.isSafeInteger(m.akt) || m.akt > nr || !(teraz - m.od < 86400000)) return zapisz(this.wszystkie({ rodzaj, odlozone: 'razem' }), teraz);
+    if (m.akt === nr) return m.rzeczy;
+    const ruszone = this.q(`SELECT r.*, z.tresc FROM rzeczy r INDEXED BY rzeczy_akt JOIN zapisy z ON z.id = r.zapis WHERE r.akt > ? AND r.rodzaj = ?`, m.akt, rodzaj).map((x) => this._zWiersza(x));
+    if (!ruszone.length) return nr - m.akt > 300 ? zapisz(m.rzeczy, m.od) : m.rzeczy;
+    const mapa = new Map(m.rzeczy.map((x) => [x.id, x])); for (const x of ruszone) mapa.set(x.id, x); return zapisz(ukl([...mapa.values()]), m.od);
+  }
+
   wszystkie(filtr = {}) {
     const wynik = [];
     for (let pomin = 0; ; pomin += 1000) {
