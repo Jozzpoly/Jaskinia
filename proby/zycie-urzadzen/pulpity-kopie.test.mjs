@@ -58,3 +58,7 @@ test('PK9. ciężki wzór wyrzucony na urządzeniu, które nie miało jego tekst
   assert.ok(!k.store.saved.some((x) => x.id === l.id)); assert.equal(dlugie(k.store.trash.filter((x) => x.kind === 'saved')), 1, 'tekst jest w koszu'); for (const x of k.store.saved.splice(0, 5)) k.store.trash.unshift({ id: 'kosz-' + x.id, kind: 'saved', at: 2, data: x }); const X = k.reka.poloz({ r: 'notatka', tekst: 'b' }); k.persist(); await S.czekaj(60000); f.noteNew('puk'); f.persist(); await S.czekaj(20000);
   assert.ok(!k.mowi.some(([c]) => c === 'za-duzy')); assert.ok(f.store.spaces.find((s) => s.id === O).L.podloga.d.regula.dodane[X]); assert.equal(dlugie(k.store.trash.filter((x) => x.kind === 'saved')), 6);
 });
+test('PK10. świeża przeglądarka bierze jego układ z domu bez słowa: jej startowe układy, których nikt nie tknął, ustępują i nie robią kopii', async () => {
+  const { S, k, O } = await start(); k.setSpace('przeglad'); k.reka.okno('kataster'); k.setSpace(O); k.reka.poloz({ r: 'notatka', tekst: 'X' }); k.persist(); await S.czekaj(30000);
+  for (const telefon of [false, true]) { const f = await S.otworz(S.urzadzenie(telefon ? 'telefon' : 'laptop', { telefon }), { ms: 20000 }); assert.deepEqual(f.toasty.map((x) => x.m).filter((m) => /Stoi Twój układ|dwóch kartach/.test(m)), []); assert.equal(f.readBackups().length, 0); assert.equal(f.store.spaces.find((s) => s.id === 'przeglad').L.floats.length, 1); }
+});

@@ -9897,8 +9897,9 @@ const asMap = (list, key = 'id') => Object.fromEntries(arr(list).filter(x => x &
 const jsonMap = o => Object.fromEntries(Object.entries(obj(o)).map(([k, v]) => [k, JSON.stringify(v)]));
 /* What repair() writes into every layout by itself is no change of his: a desk closed on the computer came back because the laptop, only standing open, had written „lens: false” into it (the third reading, 25 Dec) */
 const bezDopisku = sp => { const L1 = sp && sp.L; if (!L1 || !(L1.lens === false || (Array.isArray(L1.closed) && !L1.closed.length))) return sp; const L2 = { ...L1 }; if (!L2.lens) delete L2.lens; if (!arr(L2.closed).length) delete L2.closed; return { ...sp, L: L2 }; };
+const doPorownania = sp => bezDopisku(zDrutu(sp)); // every text of a layout that is compared with another one goes this way, or the same layout looks changed
 const zCzesci = v => { const sp = JSON.parse(v); if (sp.L) sp.L.closed ||= []; return sp; };
-function partsOf(st) { return { spaces: asMap(arr(st.spaces).map(sp => bezDopisku(zDrutu(sp)))), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane), ust: jsonMap(st.ust) }; }
+function partsOf(st) { return { spaces: asMap(arr(st.spaces).map(doPorownania)), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane), ust: jsonMap(st.ust) }; }
 function synced(text, st) {
   lastText = text; base = partsOf(st);
   if (st && st.rev) { known.set(st.rev, base); while (known.size > 16) known.delete(known.keys().next().value); }
@@ -9947,7 +9948,8 @@ function mergeSpace(bv, ov, tv) {
   const quiet = s => s && JSON.stringify([s.L.stats, s.L.focus]); // filters and focus change with every click: no copy for them
   const take = (f, q) => { const b = f(sB), o = f(sO), t0 = f(sT); if (o === t0 || t0 === b) return { s: sO }; if (o === b) return { s: sT }; return { s: sO, clash: !q }; };
   let sh = take(shape); const nm = take(named), qu = take(quiet, true);
-  if (sh.clash) { const m = scalOkna(sB && sB.L, sO.L, sT.L); if (!m.L.slady) delete m.L.slady; sh = { s: { L: { ...sO.L, ...m.L } }, clash: m.clash }; }
+  // two browsers that never met, each with a window closed on the desk both were born with: nothing says which one is right, so this one stays whole and the other waits in a copy (proby/reka/nowe-urzadzenie.cjs, N)
+  if (sh.clash && (sB || !PRESETS[sO.id])) { const m = scalOkna(sB && sB.L, sO.L, sT.L); if (!m.L.slady) delete m.L.slady; sh = { s: { L: { ...sO.L, ...m.L } }, clash: m.clash }; }
   const wm = merge3(sB ? jsonMap(sB.L.wins) : {}, jsonMap(sO.L.wins), jsonMap(sT.L.wins), a => a), wins = wm.out;
   const out = clone(sO), pul = scalPulpit(sB, sO, sT); // the desk of the tab: by the things on it, whichever side won the windows
   out.name = nm.s.name; out.preset = nm.s.preset; out.purpose = nm.s.purpose; if (nm.s.dom) out.dom = clone(nm.s.dom); else delete out.dom;
@@ -10007,7 +10009,7 @@ function odnowStartowe(st) {
    still be his: a search in the Kataster or a filter takes no step in the history, so a guest who closed one window here won over it on every
    device (a second line, 24 Dec). */
 function pierwszyPrzodek(nasz) {
-  return { spaces: asMap(nasz.spaces.filter(startowy)), order: nasz.spaces.map(s => s.id), notes: {}, views: {}, saved: {}, trash: {} };
+  return { spaces: asMap(nasz.spaces.filter(startowy).map(doPorownania)), order: nasz.spaces.map(s => s.id), notes: {}, views: {}, saved: {}, trash: {} };
 }
 /* What a browser was born with, a signature of each layout, kept past a reload. At the first meeting whatever here is neither that nor in the
    merged state goes into a copy, also what takes no step in the history: a filter, a search, the order of the tabs. A browser nobody touched
@@ -10068,10 +10070,10 @@ function mergeStores(b0, ours, theirs, zDomu = false) {
   const sp = merge3(B0.spaces, O.spaces, T.spaces, zDomu ? (a, b) => b : a => a);
   // a starting layout he has closed for good is not in the house: touched here by a guest, it does not come back to every device (24 Dec)
   if (zDomu) for (const [k, v] of Object.entries(O.spaces)) if (PRESETS[k] && T.spaces[k] === undefined && sp.out[k] !== undefined) { delete sp.out[k]; sp.lost.push({ k, side: 'ours', v }); }
-  const przegranePulpity = [];
+  const przegranePulpity = [], zKosza = k => { const l = Object.values(B0.trash).map(v => JSON.parse(v)).filter(x => x.kind === 'space' && obj(obj(x.data).sp).id === k).sort((a, c) => (c.at || 0) - (a.at || 0)); return l.length ? JSON.stringify(doPorownania(l[0].data.sp)) : undefined; }; // both took the same desk out of the trash: it has grown from what lay there
   if (zDomu) for (const x of sp.lost) if (x.side === 'ours') { const s0 = JSON.parse(x.v), tam = sp.out[x.k] && JSON.parse(sp.out[x.k]); if (s0.L.podloga && s0.L.podloga.d && JSON.stringify(s0.L.podloga) !== JSON.stringify(tam && tam.L.podloga)) przegranePulpity.push(s0); }
   if (!zDomu) for (const x of sp.lost.splice(0)) { // both sides changed one layout: merge it by window instead of choosing one whole
-    const m = mergeSpace(B0.spaces[x.k], O.spaces[x.k], T.spaces[x.k]);
+    const m = mergeSpace(B0.spaces[x.k] ?? zKosza(x.k), O.spaces[x.k], T.spaces[x.k]);
     sp.out[x.k] = m.v;
     if (m.pulpit) przegranePulpity.push(m.pulpit);
     if (m.clash) sp.lost.push({ k: x.k, side: 'theirs', v: T.spaces[x.k] });
