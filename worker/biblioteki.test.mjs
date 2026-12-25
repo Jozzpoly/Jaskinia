@@ -7,7 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
-import { BIBLIOTEKI, PLIKI_BIBLIOTEK, DODATKI_THREE, mapaBibliotek } from './biblioteki.mjs';
+import { BIBLIOTEKI, PLIKI_BIBLIOTEK, DODATKI_THREE, mapaBibliotek, chceRdzeni } from './biblioteki.mjs';
+import { stronaOknaGoscia } from './okno-goscia.mjs';
 import { zKlockami } from './klocki-goscia.mjs';
 import { cspGoscia, obsluzSrodowisko } from './srodowisko-http.mjs';
 import { umowaOkna } from './opis.mjs';
@@ -38,8 +39,17 @@ test('BI2. mapę importu dostaje tylko narzędzie, które bierze bibliotekę, i 
 });
 test('BI3. piaskownica: skrypt tylko z wymienionych plików, żadnego folderu, gwiazdki ani adresu poza domem; reszta zamknięta jak była', () => {
   const c = Object.fromEntries(cspGoscia('https://dom.test').split('; ').map((x) => [x.split(' ')[0], x.split(' ').slice(1)]));
-  assert.deepEqual(c['script-src'], ["'unsafe-inline'", "'unsafe-eval'", 'blob:', ...PLIKI_BIBLIOTEK.map((p) => 'https://dom.test' + p)]); assert.ok(PLIKI_BIBLIOTEK.length < 8 && PLIKI_BIBLIOTEK.every((p) => ['/jaskinia/modele.mjs', '/jaskinia/mieszkancy.mjs', '/jaskinia/wyspa.mjs', '/jaskinia/sterowanie.mjs'].includes(p) || /^\/klocki\/[a-z0-9.-]+\.mjs$/.test(p)));
+  assert.deepEqual(c['script-src'], ["'unsafe-inline'", "'unsafe-eval'", 'blob:', ...PLIKI_BIBLIOTEK.map((p) => 'https://dom.test' + p)]); assert.ok(PLIKI_BIBLIOTEK.length < 9 && PLIKI_BIBLIOTEK.every((p) => ['/jaskinia/modele.mjs', '/jaskinia/mieszkancy.mjs', '/jaskinia/wyspa.mjs', '/jaskinia/sterowanie.mjs'].includes(p) || /^\/klocki\/[a-z0-9.-]+\.mjs$/.test(p)));
   assert.deepEqual([c['default-src'], c['connect-src'], c['worker-src'], c['img-src'], c['frame-src'], c['form-action'], c['base-uri'], c.sandbox], [["'none'"], ['data:', 'blob:'], ['blob:'], ['data:', 'blob:'], ["'none'"], ["'none'"], ["'none'"], ['allow-scripts', 'allow-pointer-lock']]);
+});
+// 25 XII 2026: turniej silników pod nowy projekt; ten sam gruz na czterech rdzeniach liczy się prawie trzy razy szybciej
+test('BI9. kilka rdzeni dostaje tylko okno, które o nie prosi; paczka na wątki wstaje z blob:, ma stałą liczbę robotników, a bez izolacji oddaje zwykły Box3D', async () => {
+  const s = new Srodowisko(new Rdzen(sqlZNode())); await s.zasiej(ziarna({ wlasciciel: 'jozz' })); let nr = 0;
+  const naglowek = async (t) => { const k = await s.kod('jozz', t, { op: 'bi9-kod-' + ++nr }); assert.equal(k.ok, true, JSON.stringify(k)); const r = await s.ruch('jozz', { op: 'bi9-ruch-' + nr, co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Gra ' + nr, opis: 'próba', kod: k.zapis, umowa: 'okno/3' } }); assert.equal(r.ok, true, JSON.stringify(r)); const o = await obsluzSrodowisko(s, new Request('https://dom.test/gosc/' + k.zapis + '?w=1')); assert.equal(o.status, 200); return o.headers.get('document-isolation-policy'); };
+  assert.equal(await naglowek(`<!doctype html><script type="module">import Box3D from 'box3d.js/mt-inline';</script>`), 'isolate-and-credentialless'); assert.equal(await naglowek(PRZYKLAD_GRY), null, 'zwykła gra wychodzi jak wczoraj');
+  assert.equal(chceRdzeni(`<script type="module">import Box3D from 'box3d.js/mt-inline';</script>`), true); assert.equal(chceRdzeni('const m = new SharedArrayBuffer(8);'), true); for (const t of [PRZYKLAD_GRY, `import Box3D from 'box3d'`, 'box3d.js/mt-inline bez cudzysłowu', '', null]) assert.equal(chceRdzeni(t), false, String(t).slice(0, 40));
+  const f = readFileSync(P(BIBLIOTEKI['box3d.js/mt-inline']), 'utf8'); assert.match(f, /new Blob\(\["const q=\[\]/); assert.match(f, /pthreadPoolSize=Math\.max\(1,Math\.min\(32,Module\["watkow"\]\|\|8\)\)/); assert.match(f, /export default async\(m\)=>[^;]*crossOriginIsolated\?\(await import\(new URL\("box3d-0\.0\.2\.mjs"/); assert.doesNotMatch(f, /new URL\("box3d\.mt\.inline\.mjs"/);
+  assert.match(stronaOknaGoscia('a'.repeat(64), 'https://dom.test').html, /allow="[^"]*cross-origin-isolated \*/, 'okno pośrednie przekazuje pozwolenie dalej');
 });
 test('BI4. mapa stoi przed pierwszym modułem i przed klockami, a strona wychodzi z nagłówkiem na własny adres', () => {
   const s = zKlockami(PRZYKLAD_GRY), i = s.indexOf('<script type="importmap"'); assert.ok(i > 0 && i < s.indexOf('id="jaskinia-klocki"') && i < s.indexOf('<script type="module">')); assert.equal(s.split('importmap').length, 2);

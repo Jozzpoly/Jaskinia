@@ -26,9 +26,9 @@ test('PZ3. wskazanie na pulpit w domu zostaje całe; dwie strony, które rozmin�
   const S = { tree: null, wins: {}, floats: [], podloga: { v: 1, start: 1, st: { t: 0.4, zle: 9, krok: 12 } } }; assert.ok(M.validLayout(S, ZNANE)); assert.deepEqual(J(S.podloga), { v: 1, start: 1, st: { t: 0.4, krok: 12 } });
 });
 
-test('PZ4. granice: czterysta rzeczy, wielkość i śmieszne liczby', () => {
+test('PZ4. granice: dwa tysiące rzeczy, wielkość i śmieszne liczby', () => {
   const miejsca = {}, dodane = {}; for (let i = 0; i < 900; i++) { miejsca['d:' + i] = { x: i, y: i * 1e7, w: 1e9 }; dodane['d:' + i] = { r: 'notatka', tekst: 'x'.repeat(400) }; }
-  const p = M.czystaPodloga({ v: 1, d: { uklad: { miejsca, grupy: 'x', t: 5 }, regula: { dodane } } }); assert.ok(Object.keys(p.d.uklad.miejsca).length <= 400); assert.ok(JSON.stringify(p.d).length <= M.PODLOGA_ZNAKOW * 1.5); assert.equal(p.d.uklad.t, 1); assert.deepEqual(p.d.uklad.grupy, []); for (const m of Object.values(p.d.uklad.miejsca)) assert.ok(Math.abs(m.y) <= 2e4 && m.w <= 6000);
+  const p = M.czystaPodloga({ v: 1, d: { uklad: { miejsca, grupy: 'x', t: 5 }, regula: { dodane } } }); assert.ok(Object.keys(p.d.uklad.miejsca).length <= 2000); assert.ok(JSON.stringify(p.d).length <= M.PODLOGA_ZNAKOW * 2); assert.equal(p.d.uklad.t, 1); assert.deepEqual(p.d.uklad.grupy, []); for (const m of Object.values(p.d.uklad.miejsca)) assert.ok(Math.abs(m.y) <= 2e4 && m.w <= 6000);
 });
 
 test('PZ5. siatka puszcza okna co do piksela, także nad paskiem pulpitu, i składa je z powrotem w tych samych sąsiadach', () => {
@@ -41,4 +41,30 @@ test('PZ6. okna otwierane po kolei stają obok siebie, omijają ikony i mieszcz�
   for (const [w, h] of [[1918, 778], [2560, 1300]]) { const pole = { w, h }, stoja = []; for (const c of [{ w: w * 0.54, h: h * 0.88, prop: 0.66 }, { w: w * 0.54, h: h * 0.88, prop: 0.66 }, { w: 400, h: h * 0.62 }, { w: 450, h: Math.min(h * 0.86, 720) }]) { const r = M.wolneMiejsceOkna(c, pole, stoja); assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h && r.w >= 300 && r.h >= 220, JSON.stringify(r)); assert.ok(!stoja.some((s) => nach(s, r)), JSON.stringify([w, r, stoja])); stoja.push(r); } }
   const ikony = [{ x: 20, y: 20, w: 120, h: 100 }, { x: 20, y: 140, w: 120, h: 100 }], r = M.wolneMiejsceOkna({ w: 700, h: 600 }, { w: 1600, h: 800 }, [], ikony); assert.ok(!ikony.some((i) => nach(i, r)), JSON.stringify(r));
   const l = []; for (let i = 0; i < 14; i++) { const q = M.wolneMiejsceOkna({ w: 800, h: 600 }, { w: 1366, h: 700 }, l); assert.ok(!l.some((s) => s.x === q.x && s.y === q.y), 'nie dokładnie na innym: ' + i); l.push(q); }
+});
+
+test('PZ7. dwa urządzenia dołożyły po stosie karteczek: scalony pulpit ma wszystkie; gdy razem to za dużo, ten zostaje cały, a tamten czeka cały wśród zapisanych', async () => {
+  const { scalPodloge } = await import('../twarz/pulpity-w-domu.mjs'), clone = (x) => structuredClone(x), PAM = new Map();
+  const S = new Function('localStorage', 'R', 'FRESH', 'clone', 'clamp', 't', czytaj('10-model.js') + '\n' + czytaj('15-store.js') + '\nreturn { freshStore, partsOf, mergeStores, czystaPodloga, nowaPodloga, ZN: PODLOGA_ZNAKOW, modul: (f) => { scalPodloge = f; } };')({ getItem: (k) => PAM.get(k) ?? null, setItem: (k, v) => void PAM.set(k, v), removeItem: (k) => void PAM.delete(k) }, { gra: { name: 'gra' } }, [{ name: 'gra', pages: true, life: 'żywe' }], clone, (x, a, b) => Math.min(b, Math.max(a, x)), (s, ...a) => s.replace(/\{(\d)\}/g, (_, i) => a[i]));
+  const swiezy = S.freshStore(), stan = (d) => { const s = clone(swiezy); s.spaces.push({ id: 'pul', name: 'Pulpit', preset: null, L: { tree: null, wins: {}, floats: [], closed: [], max: null, focus: null, stats: {}, podloga: { ...S.nowaPodloga(), d } } }); return s; };
+  const dok = (...stosy) => { const d = S.nowaPodloga().d; d.regula.dodane = {}; for (const [kto, ile, zn] of stosy) for (let i = 0; i < ile; i++) { const id = `d:${kto}${i}`; d.regula.dodane[id] = { r: 'notatka', tekst: kto + 'x'.repeat(zn) }; d.uklad.miejsca[id] = { x: i * 10, y: i * 5 }; } return d; };
+  const ile = (st) => Object.keys(st.spaces.find((x) => x.id === 'pul').L.podloga.d.regula.dodane || {}).length, przejdz = (st) => { const p = st.spaces.find((x) => x.id === 'pul').L; p.podloga = S.czystaPodloga(p.podloga); return st; };
+  S.modul(scalPodloge); const wsp = ['w', 30, 100];
+  // to samo, co zmierzył pomocnik Fable (25 XII): po 22 karteczki po 1000 znaków z obu stron, ma być 74, zostawało 65
+  let m = S.mergeStores(S.partsOf(stan(dok(wsp))), stan(dok(wsp, ['a', 22, 1000])), stan(dok(wsp, ['b', 22, 1000]))); assert.equal(ile(przejdz(m.st)), 74); assert.equal(m.lost.length, 0);
+  const A = stan(dok(wsp, ['a', 55, 1200])), B = stan(dok(wsp, ['b', 55, 1200])); assert.ok(JSON.stringify(A.spaces.at(-1).L.podloga.d).length > S.ZN);
+  m = S.mergeStores(S.partsOf(stan(dok(wsp))), clone(A), clone(B)); const zost = przejdz(clone(m.st)); assert.equal(ile(zost), 85, 'ten pulpit stoi cały'); assert.ok(Object.keys(zost.spaces.find((x) => x.id === 'pul').L.podloga.d.regula.dodane).some((k) => k.startsWith('d:a')));
+  const zap = m.st.saved.find((x) => /z drugiego urządzenia/.test(x.name)); assert.ok(zap, 'tamten leży wśród zapisanych'); assert.equal(Object.keys(zap.data.L.podloga.d.regula.dodane).filter((k) => k.startsWith('d:b')).length, 55); assert.ok(m.lost.length > 0, 'i jest o tym słowo');
+});
+
+test('PZ8. karta sprzed pulpitów przepisała do wspólnej pamięci same wskazania: treść, zapisany układ, kosz i miejsce oka zostają, także gdy ta karta nic od tamtej pory nie zmieniła', async () => {
+  const { scalPodloge } = await import('../twarz/pulpity-w-domu.mjs'), clone = (x) => structuredClone(x), PAM = new Map();
+  const S = new Function('localStorage', 'R', 'FRESH', 'clone', 'clamp', 't', czytaj('10-model.js') + '\n' + czytaj('15-store.js') + '\nreturn { freshStore, partsOf, mergeStores, nowaPodloga, golePulpity, modul: (f) => { scalPodloge = f; } };')({ getItem: (k) => PAM.get(k) ?? null, setItem: (k, v) => void PAM.set(k, v), removeItem: (k) => void PAM.delete(k) }, { gra: { name: 'gra' } }, [{ name: 'gra', pages: true, life: 'żywe' }], clone, (x, a, b) => Math.min(b, Math.max(a, x)), (s) => s);
+  const d = S.nowaPodloga().d; d.regula.dodane = { 'd:a': { r: 'notatka', tekst: 'przybić do wyspy' } }; d.uklad.miejsca['d:a'] = { x: 640, y: 306 };
+  const L = (podloga) => ({ tree: null, wins: {}, floats: [], closed: [], max: null, focus: null, stats: {}, podloga }), tresc = { v: 1, d }, wsk = { v: 1, w: 'x'.repeat(26), h: 'k-1', a: 4 };
+  const zbuduj = (st0, p) => { const s = clone(st0); s.spaces.push({ id: 'pul', name: 'Buduję statek', preset: null, L: L(clone(p)) }); s.saved = [{ id: 'z1', kind: 'space', name: 'Buduję statek', at: 5, space: 'pul', data: { name: 'Buduję statek', preset: null, purpose: '', L: L(clone(p)), notes: {}, views: {} } }]; s.trash = [{ id: 'k1', kind: 'space', name: 'dawny', at: 4, data: { id: 'pul0', name: 'dawny', preset: null, L: L(clone(p)) } }]; return s; };
+  const f = S.freshStore(), nasz = zbuduj(f, tresc), ich = zbuduj(f, wsk); nasz.views = { 'p:pul': { kam: { x: 1, y: 2, k: 1 } }, 'p:pul:t': { kam: { x: 3, y: 4, k: 1 } } }; ich.spaces.at(-1).L.wins.z = { type: 'zegar', z: 1, pin: null, st: {} }; ich.spaces.at(-1).L.floats.push({ id: 'z', x: 0.1, y: 0.1, w: 0.3, h: 0.3 }); assert.ok(S.golePulpity(ich.spaces) && !S.golePulpity(nasz.spaces));
+  for (const modul of [scalPodloge, null]) { S.modul(modul); for (const b of [nasz, ich, null]) { // wspólny przodek: jak zapisała ta karta, jak zapisała tamta, żaden
+    const m = S.mergeStores(b && S.partsOf(clone(b)), clone(nasz), clone(ich)), sp = m.st.spaces.find((x) => x.id === 'pul'); assert.deepEqual(J(sp.L.podloga), tresc); assert.ok(!S.golePulpity(m.st.spaces) && !S.golePulpity(m.st.saved) && !S.golePulpity(m.st.trash)); assert.deepEqual(Object.keys(m.st.views).sort(), ['p:pul', 'p:pul:t']); if (b === nasz) assert.ok(sp.L.wins.z, 'okno ze starej karty weszło');
+    const z = S.mergeStores(b && S.partsOf(clone(b)), clone(ich), clone(nasz)); assert.ok(!S.golePulpity(z.st.spaces) && !S.golePulpity(z.st.saved) && !S.golePulpity(z.st.trash), 'karta, która wstała na samych wskazaniach, bierze treść od drugiej'); } }
 });
