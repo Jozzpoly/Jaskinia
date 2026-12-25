@@ -343,7 +343,7 @@ export class Miejsce {
     // Dom za chwilę wraca do wcześniejszej chwili (maszyna czasu): to, co obserwator by teraz zapisał, i tak by zniknęło.
     if (this._odtwarzanie) return;
     await this._punktWersji();
-    let rzadko = false, liczy = false, zaMs = null; const dosc = this.budzet.automatMaDosc();
+    let rzadko = false, liczy = false, zaMs = null, coRobil = 'rzut oka'; const dosc = this.budzet.automatMaDosc();
     const znacznik = this.budzet.otworz();
     const przed = this.srod.ostatniNr();
     const zywy = this._zywyDom();
@@ -351,20 +351,20 @@ export class Miejsce {
       await this._zasiew();
       // Po sprawdzeniu wydań obserwator idzie dopiero następnym obudzeniem, za minutę: podżądania jednego wywołania są policzone
       // (NAJWIECEJ_PODZADAN w obserwator.mjs), a pliki narzędzi też nimi są.
-      if (await this._wydania()) zaMs = MINUTA_MS;
+      if (await this._wydania()) { zaMs = MINUTA_MS; coRobil = 'wydania narzędzi'; }
       // Obserwator ma w dobowym limicie zapisów swój udział (budzet.mjs, UDZIAL_AUTOMATU): po nim czeka do jutra,
       // a reszta limitu zostaje dla ręki właściciela i dla uczestników. Fakty poczekają; ręka nie ma dostawać odmowy
       // dlatego, że automat zapisał swoje.
       // Wersje do zagrania mają własne obudzenie, tak samo jak wydania narzędzi wyżej: obserwator wraca za minutę. Chwila stoi
       // przed przebiegiem, żeby jego błąd nie zostawił domu bez następnego obudzenia o czasie. Idą także po udziale automatu.
       else if (!this.budzet.przekroczony() && this._wersjeNaCzasie(dosc)) {
-        zaMs = (dosc ? WERSJE_BEZ_RZUTU_MIN : 1) * MINUTA_MS;
+        zaMs = (dosc ? WERSJE_BEZ_RZUTU_MIN : 1) * MINUTA_MS; coRobil = 'wersje gier';
         const w = await this._wersje();
         if (!w.ok) console.error('wersje: ' + JSON.stringify(w.luki).slice(0, 300));
       } else if (!dosc) {
-        if (zywy) zaMs = await this._rytmZywy();
+        if (zywy) { const bylo = this.rdzen.meta(OSTATNIE_PELNE); zaMs = await this._rytmZywy(); if (this.rdzen.meta(OSTATNIE_PELNE) !== bylo) coRobil = 'pełne obejście'; }
         else {
-          const w = await this._obejdz();
+          coRobil = 'pełne obejście'; const w = await this._obejdz();
           rzadko = !!(w && w.zrodlo === 'plik' && w.kolo_spokojne === true);
           // tylko gdy to koło coś policzyło: odmowa albo limit GitHuba nie może budzić domu co 2 minuty przez całą dobę (każde
           // obudzenie czyta tysiące wierszy wspólnego dobowego limitu konta, AGENTS.md pkt 13)
@@ -392,7 +392,7 @@ export class Miejsce {
           spi = teraz - ost > SEN_OBSERWATORA_MS && this._gniazda().length === 0;
         } catch { /* budzik zostaje na chodzie */ }
       }
-      this.budzet.zamknij(znacznik, 'budzik obserwatora');
+      this.budzet.zamknij(znacznik, 'budzik: ' + coRobil);
       if (spi) {
         this.alarmSprawdzony = false;
       } else {
