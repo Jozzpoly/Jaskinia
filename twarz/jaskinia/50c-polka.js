@@ -49,6 +49,7 @@ function polkaPrzelacz(id) { if (phone || !L.wins[id]) return; polkaStart(id)?.p
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); if ((k !== 'n' && k !== 't') || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing || phone || drag || openPop) return;
   const tg = e.target; if (/^(input|textarea|select)$/i.test(tg?.tagName || '') || tg?.isContentEditable || document.pointerLockElement) return;
+  if (nadPulpitem() || (pulpitTu() && !allIds().length)) { e.preventDefault(); if (k === 't') podlogaPolka(); else podlogaKarta(); return; } // the hand over the bare desk (54c-podloga.js)
   const id0 = oknoPodReka(), id = id0 && (czyjBok(id0) || id0); if (!id) return;
   e.preventDefault(); if (k === 't') polkaPrzelacz(id); else panelNPrzelacz(id);
 });
