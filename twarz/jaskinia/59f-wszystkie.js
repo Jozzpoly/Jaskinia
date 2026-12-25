@@ -75,7 +75,7 @@ function wszObceRysuj() {
 /* ---- the grid: as big as the screen lets them be ---- */
 function wszRozmiar() {
   if (!WSZ.el) return;
-  const s = WSZ.siatka, ile = s.children.length, W = s.clientWidth, Hh = s.clientHeight, g = 26, cap = 46;
+  const s = WSZ.siatka, st = getComputedStyle(s), ile = s.children.length, W = s.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - 1, Hh = s.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom), g = 26, cap = 46; // the room inside: counted with the padding, the fourth column fell to the next row
   if (!ile || !W) return;
   if (phone) { s.style.setProperty('--wsz-w', Math.floor((W - 12) / 2) + 'px'); return; }
   const a = wszAsp(); let best = 150;
