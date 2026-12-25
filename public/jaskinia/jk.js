@@ -166,6 +166,7 @@
       var l; try { l = S.roznica(P.stan, poZmianie(x.f)); l.forEach(function (q) { var h = {}; h[q.s.length ? q.s[q.s.length - 1] : 'stan'] = 'i' in q ? q.w : q.j; JSON.stringify(h, sprawdz); }); } catch (e) { blad('p.zmien: ' + (e && e.message || e)); return false; }
       if (!l.length) return false;
       if (x.samo === null) { x.samo = maszyna(l); x.po = !x.samo && !wReku() && !trzyma; }
+      if (x.samo && o.scena) { blad('p.zmien: cudzą scenę zmienia ręka, nie zegar gry'); return false; }
       if (x.samo && !moge()) return false;
       P.stan = zamroz(S.zastosuj(P.stan, l)); x.klucz = P.klucz; if (!x.n) x.n = ++ktora;
       if (odnawia || brudne) { powtorz.push(x); return true; } // wiadomo już, że stan stąd jest nieaktualny: ta zmiana wejdzie po tamtych, w swojej kolejności
@@ -184,6 +185,8 @@
     function tylkoCzytam(co) { if (!o.scena || (P.zmieniam && co === 'p.zmien')) return false; blad(co + ': tę scenę to okno tylko czyta; zmienia się ją tam, gdzie się ją buduje'); return true; }
     P.zmien = function (a, b, c) { // zmien('nazwa kroku', s => { s.moc = 2 }) | zmien(s => { … }) | zmien('nazwa', nowyStan)
       if (tylkoCzytam('p.zmien')) return false;
+      // „tak” na zmianę, której Jaskinia na pewno nie weźmie, zostawiało grę z klockiem na haku i tym samym klockiem na mapie. O czym okno wie samo, to mówi od razu
+      if (o.scena && !P.wolno()) { blad('p.zmien: cudzą scenę zmienia tylko to, co właśnie kliknięto albo naciśnięto w tym oknie'); return false; }
       var bez = typeof a === 'function' || (a !== null && typeof a === 'object'), nazwa = typeof a === 'string' ? a : null, f = bez ? a : b, op = (bez ? b : c) || {};
       if (typeof f !== 'function' && (f === null || typeof f !== 'object')) { blad('p.zmien: podaj funkcję, która zmienia stan, albo cały nowy stan'); return false; }
       if (!P.klucz) return false;

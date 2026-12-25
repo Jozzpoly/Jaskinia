@@ -348,7 +348,7 @@ export function utworzGospodarzaOkna({
         } else if (co === 'rzecz') {
           const ileH = Number.isInteger(m.historia) && m.historia > 0 ? '&historia=' + Math.min(1000, m.historia) : '';
           const d = await czytajSciezke(okno, '/api/srodowisko/rzecz?id=' + encodeURIComponent(String(m.rzecz || '')) + ileH);
-          dane = { rzecz: d.rzecz, historia: d.historia, ...(d.historia_wiecej ? { historia_wiecej: true } : {}), wskazuja: d.wskazuja, ...(d.uzywa ? { uzywa: d.uzywa } : {}) };
+          dane = { rzecz: d.rzecz, historia: d.historia, ...(d.historia_wiecej ? { historia_wiecej: true } : {}), wskazuja: d.wskazuja, ...(d.uzywa ? { uzywa: d.uzywa } : {}), ...(d.uzywa_wiecej ? { uzywa_wiecej: d.uzywa_wiecej } : {}) };
         } else if (co === 'ksztalty') {
           dane = { ksztalty: (await czytajSciezke(okno, '/api/srodowisko/ksztalty')).ksztalty };
         } else if (co === 'ja') {

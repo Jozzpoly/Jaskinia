@@ -184,8 +184,10 @@ export function brakujace(nazwa, tekst, sa) {
 // Podmiana ma próbę: przez półtorej sekundy okno patrzy, czy gra nie sypie błędem, którego przedtem nie było. Sypie, to wraca poprzedni moduł razem z
 // pamięcią. Bez tego jedna literówka zatrzymywałaby jazdę u każdego, a odkąd żywy moduł wchodzi także wtedy, gdy reszta gry czeka na wczytanie, mógłby
 // do niej nie pasować. Wyjątek w klatce kończy pętlę gry (requestAnimationFrame, także w three.js), zanim poprosi ona o następną, więc na czas próby prosi
-// o nią okno; gra, która prosiła na początku klatki, nie dostaje drugiej, bo szłaby dwa razy szybciej. Odmowa sieci i obietnica odrzucona poza nowymi
-// modułami winy na nie nie zrzucają. `proba` mówi grze, czy moduł zostaje: liczby, które dopisuje (p.dopisz), idą do sceny dopiero wtedy.
+// o nią okno; gra, która prosiła na początku klatki, nie dostaje drugiej, bo szłaby dwa razy szybciej. Prośby liczą się osobno dla każdej pętli
+// (`licz`): dwie pętle z jednej fabryki mają tę samą treść, a gdy klatka prosi o nową funkcję z tą samą treścią (this.klatka.bind(this)), to dalej ona.
+// Odmowa sieci i obietnica odrzucona poza nowymi modułami winy na nie nie zrzucają. `proba` mówi grze, czy moduł zostaje: liczby, które dopisuje
+// (p.dopisz), idą do sceny dopiero wtedy.
 // Świeżo otwarte okno nie ma do czego wrócić samo, a jedna literówka gasiłaby w nim całą grę każdemu, kto ją otworzy (Fable, 24 XII). Gdy więc gra nie wstaje
 // przez jeden moduł, START mówi o tym oknu, a ono bierze od domu tę samą grę z poprzednią treścią tego modułu (?bez=tempo.js:1).
 const START = String.raw`(function(M,I){var A={},P={},W=window;
@@ -205,10 +207,10 @@ var zyje=false,padlo=false,poczatek=Date.now();
 function padla(e){var g=W.__jkModuly.skad(e),n=g.split(":")[0];if(e.type!=="error"||zyje||padlo||!M[n]||Date.now()-poczatek>15000)return;padlo=true;
 setTimeout(function(){padlo=false;if(!zyje&&(W.__jkModuly.dobieglo<SKRYPTOW_Z||klatekZle))mow("moduly-padl",{nazwa:n,blad:(g+": "+(e.message||e.error)).slice(0,300)})},e.error instanceof SyntaxError?150:2500)}
 addEventListener("error",slysze);addEventListener("unhandledrejection",slysze);
-var raf=W.requestAnimationFrame.bind(W),prosby={},klatekZle=0;
-function ile(f){return proba?prosby[f]||0:0}
-W.requestAnimationFrame=function(f){if(typeof f!=="function")return raf(f);if(proba)prosby[f]=ile(f)+1;return raf(function(t){var bylo=ile(f),r;function dalej(){if(proba&&ile(f)===bylo)W.requestAnimationFrame(f)}
-try{r=f(t)}catch(b){klatekZle++;dalej();throw b}zyje=true;if(proba&&r&&typeof r.then==="function")r.then(null,dalej)})};
+var raf=W.requestAnimationFrame.bind(W),prosby=new WeakMap(),biegnie=null,klatekZle=0;
+function licz(f){var p=prosby.get(f);if(!p)prosby.set(f,p=biegnie&&f!==biegnie&&String(f)===String(biegnie)?licz(biegnie):{n:0});return p}
+W.requestAnimationFrame=function(f){if(typeof f!=="function")return raf(f);if(proba)licz(f).n++;return raf(function(t){var p=proba&&licz(f),bylo=p&&p.n,r;function dalej(){if(proba&&p&&prosby.get(f)===p&&p.n===bylo)W.requestAnimationFrame(f)}
+biegnie=f;try{r=f(t)}catch(b){biegnie=null;klatekZle++;dalej();throw b}biegnie=null;zyje=true;if(proba&&r&&typeof r.then==="function")r.then(null,dalej)})};
 function powiedzGrze(l){W.dispatchEvent(new CustomEvent("jk-moduly",{detail:l}))}
 async function podmien(d){var n,nowe={},przed={},u={};
 for(n in d.nowe){var x=d.nowe[n];if(!M[n]||!M[n].e||!P[n]||!x||!x.e)throw new Error(n+": ten moduł wchodzi tylko z całą nową wersją");if(!teSame(M[n].e,x.e))throw new Error(n+": zmieniła się lista wystawianych nazw")}
@@ -216,7 +218,7 @@ try{for(n in d.nowe){u[n]=adres(d.nowe[n].t,n);nowe[n]=await import(u[n])}}final
 function wroc(){for(var k in przed){if(P[k].ns!==przed[k])try{if(typeof przed[k].przejmij==="function")przed[k].przejmij(nowe[k])}catch(b){}P[k].ustaw(przed[k]);P[k].ns=przed[k]}}
 try{for(n in nowe){przed[n]=P[n].ns;if(typeof nowe[n].przejmij==="function")nowe[n].przejmij(przed[n]);P[n].ustaw(nowe[n]);P[n].ns=nowe[n]}}
 catch(b){wroc();throw b}
-var zle=null,l=nowi=Object.keys(nowe),koniec;prosby={};W.__jkModuly.proba=new Promise(function(ok){koniec=ok});
+var zle=null,l=nowi=Object.keys(nowe),koniec;prosby=new WeakMap();W.__jkModuly.proba=new Promise(function(ok){koniec=ok});
 await new Promise(function(ok){proba=function(e){if(!zle){zle=e;ok()}};powiedzGrze(l);setTimeout(ok,1500)});proba=W.__jkModuly.proba=null;koniec(!zle);
 if(zle){wroc();powiedzGrze(l);throw zle.error||zle.reason||zle}
 for(n in nowe)M[n]=d.nowe[n];powiedz()}

@@ -3,8 +3,11 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { postaw } from '../tools/dom-u-siebie.mjs';
 import { uczestnik, lacznik } from '../public/praca-wspolna.mjs';
-import { rowne } from '../public/praca-zywa.mjs';
+import * as ZS from '../public/praca-zywa.mjs';
+import * as WSP from '../public/praca-wspolna.mjs';
+import { readFileSync } from 'node:fs';
 import { zeZmian, gdzieJest, oNowych } from './pokoj.mjs';
+const { rowne } = ZS;
 
 const dom = await postaw({ port: 0, katalog: null, siec: false }); after(() => dom.zamknij());
 const ciastko = (await fetch(dom.adres + '/__dom/wejdz', { redirect: 'manual' })).headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
@@ -335,4 +338,37 @@ test('PK33. kto wraca pod tym samym imieniem (sieć mrugnęła), od razu widzi s
   const { rzecz: id } = await nowa(), A = okno('jozz', id), B = okno('jozz', id); await A.wszedl(); await B.wszedl(); await az(() => A.obecni.length === 2 && B.obecni.length === 2, 'widzą się');
   A.l.gdzie({ o: 'okno1', x: { p: [1, 2] } }); await az(() => B.gdzie.length === 1, 'B widzi A'); const r = pokoj(id).m.pokoj;
   [...r.gniazda()].find((ws) => ws.deserializeAttachment().k === B.k).close(1012, 'sieć mrugnęła'); await az(() => B.gdzie.length === 2 && B.gdzie[1].x.p[1] === 2, 'po powrocie widzi go znowu', 6000); A.wyjdz(); B.wyjdz();
+});
+
+// Strona Jaskini z twarzy (52f, 52g, 52h) na prawdziwym połączeniu z pokojem, z bazą przeglądarki w `dysk`: kto odświeża stronę, bierze ten sam dysk
+const zTwarzy = (plik) => readFileSync(new URL('../twarz/jaskinia/' + plik, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), miedzy = (t, a, b) => { const i = t.indexOf(a), j = t.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return t.slice(i, j); };
+const KOD_STRONY = (() => { const f = zTwarzy('52f-zywa-praca.js'), g = zTwarzy('52g-zywa-w-domu.js'), h = zTwarzy('52h-pokoj.js');
+  return miedzy(h, '/* <zywa-pokoj>', '/* </zywa-pokoj> */') + miedzy(f, '/* <zywa>', '/* </zywa> */') + miedzy(f, 'function zywaZapisz(p, zegnaj) {', '/* <zywa-scal>') + miedzy(g, 'const zywaCzeka =', '/* { ok, id, wersja'); })();
+function strona(dysk, id) {
+  const baza = { transaction: () => { const tx = { objectStore: (n) => ({ get: (k) => { const q = {}; tx.robi.push(() => { q.result = structuredClone(dysk.get(n + ':' + k)); q.onsuccess?.(); }); return q; }, put: (x) => { const kopia = structuredClone(x); tx.robi.push(() => dysk.set(n + ':' + x.klucz, kopia)); } }), robi: [] }; setTimeout(() => { while (tx.robi.length) tx.robi.shift()(); tx.oncomplete?.(); }, 0); return tx; } };
+  const g = { ZS, zywaWsp: WSP, zywaWspolna: async () => WSP, zywaSerce: async () => ZS, zywaBaza: baza, zywaBazaP: null, zywaOtworzBaze: async () => baza, ZYWA_BC: null, ZYWE: new Map(), LIVE: new Map(), L: { wins: {} }, R: {}, store: {}, location: { href: dom.adres + '/jaskinia/' }, WebSocket: class { constructor(u) { return new WebSocket(u, { headers: H.jozz }); } }, setInterval: () => 0, miejsceJa: true, hasMiejsce: () => true, arr: (x) => (Array.isArray(x) ? x : []), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), lstr: (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), jtoast() {}, zywaGuziki() {}, zywaGuzik() {}, zywaPoruszona() {}, zywaZaproszenia() {}, zywaTekst: String };
+  const S = new Function(...Object.keys(g), KOD_STRONY + '\nreturn { zywaDoPokoju, zywaZmiana, zywaZapisz, zywaZPokojuWyjdz };')(...Object.values(g));
+  const X = { klucz: 'p-' + id.slice(0, 10), dysk: () => dysk.get('prace:' + X.klucz), otworz: async (przedWejsciem = () => {}) => {
+    const z = structuredClone(X.dysk()), r = z ? null : await rzecz(id), stan = r && r.cechy.stan;
+    const p = X.p = { klucz: X.klucz, d: ZS.dokument(z ? z.zapis : { stan }), w: 1, ost: [], laczy: [], znane: [], samo: new Set(), dom: z ? z.dom : { id, w: r.wersja, baza: stan, reka: stan, nazwa: 'Wyspa', wzieto: {}, doszly: [] }, opis: {}, opisy: {}, nazwa: 'Wyspa', gosc, pamiec: z ? z.pamiec : null, tm: 0, kiedy: z ? z.kiedy : 0 }; p.znak = p.d.znak(); p.byl = p.d.stan; g.ZYWE.set(p.klucz, p);
+    przedWejsciem(); await S.zywaDoPokoju(p); await az(() => p.l && p.l.gotowe, 'strona w pokoju', 6000); return X; },
+    sadz: (x) => S.zywaZmiana(X.p, [{ s: ['drzewa'], i: X.p.d.stan.drzewa.length, u: [], w: [{ id: x, x: 5 }] }], { nazwa: 'posadzone ' + x }),
+    zegnaj: async () => { S.zywaZapisz(X.p, true); await pauza(5); }, zamknij: () => { clearTimeout(X.p.tm); X.p.l.zamknij(); } };
+  return X;
+}
+test('PK34. klocek, który dom już potwierdził, ale nie zapisał, przeżywa upadek pokoju i odświeżenie strony w tej samej chwili', async () => {
+  const { rzecz: id } = await nowa(), dysk = new Map(), A = await strona(dysk, id).otworz(), P = () => pokoj(id).m.pokoj, drzewa = () => P().p.stan.drzewa.map((x) => x.id).join();
+  A.sadz('n1'); await az(() => P().trwale === P().p.w && P().p.w > 1, 'pierwszy ruch leży w bazie pokoju'); const zapisane = P().trwale;
+  A.sadz('n2'); A.sadz('n3'); await az(() => !A.p.u.czeka && drzewa() === 'd1,d2,n1,n2,n3', 'dom potwierdził'); assert.equal(P().trwale, zapisane, 'ale jeszcze nie zapisał'); P().wiadomosc = async () => {}; A.sadz('n4'); await pauza(60); assert.equal(A.p.u.czeka, 1, 'a na następny już nie odpowie');
+  await A.zegnaj(); pokoj(id).padnij(); await az(() => !A.p.l.gotowe, 'zerwane'); A.zamknij(); await P().gotowy(); assert.equal(drzewa(), 'd1,d2,n1', 'pokój wstał ze starego zapisu');
+  const B = strona(dysk, id); await B.otworz(() => B.sadz('n5')); assert.deepEqual(B.p.d.stan.drzewa.map((x) => x.id).sort().join(), 'd1,d2,n1,n2,n3,n4,n5', 'na ekranie stoi wszystko, także to, co zrobił, zanim wszedł');
+  await az(() => drzewa().split(',').sort().join() === 'd1,d2,n1,n2,n3,n4,n5', 'i wszystko jest z powrotem w domu'); assert.deepEqual(P().p.kroki.map((x) => x.nazwa), ['posadzone n1', 'posadzone n2', 'posadzone n3', 'posadzone n4', 'zmiany z tego urządzenia'], 'krok po kroku, pod swoimi nazwami');
+  await az(() => B.dysk().pamiec === null, 'gdy pokój zapisze, przeglądarka nic już nie odkłada', 6000); B.zamknij();
+});
+test('PK35. zwykłe odświeżenie zaraz po ruchu: pokój nie padł, więc odłożony ruch nie wchodzi drugi raz ani nie wraca, gdy ktoś go już zabrał', async () => {
+  const { rzecz: id } = await nowa(), dysk = new Map(), A = await strona(dysk, id).otworz(), P = () => pokoj(id).m.pokoj, K = okno('jozz', id); await K.wszedl();
+  A.sadz('n1'); await az(() => !A.p.u.czeka && K.u.stan.drzewa.length === 3, 'dom potwierdził'); await A.zegnaj(); const stara = A.dysk().pamiec; assert.ok(stara, 'dom jeszcze nie zapisał, więc przeglądarka pamięta'); A.zamknij(); K.zmien((s) => { s.drzewa.pop(); }, { nazwa: 'zabrane' }); await az(() => !K.u.czeka && P().p.stan.drzewa.length === 2, 'z drugiego urządzenia zabrane');
+  const w = P().p.w, B = await strona(dysk, id).otworz(); await pauza(200); assert.deepEqual(B.p.d.stan.drzewa.map((x) => x.id), ['d1', 'd2']); assert.equal(P().p.w, w, 'strona nic nie dosłała'); assert.deepEqual(P().p.kroki.map((x) => x.nazwa), ['posadzone n1', 'zabrane']); B.zamknij();
+  // pokój pamięta numery dwustu okien. Kto wraca po dniach z pamięcią okna, którego pokój już nie zna, nie wskrzesza tego, co dawno weszło i dawno zniknęło
+  const C = strona(dysk, id), dawna = { ...A.dysk(), pamiec: { ...stara, t: Date.now() - 2 * 864e5 } }; dysk.set('prace:' + A.klucz, dawna); P().m.ost = {}; await C.otworz(); await pauza(200); assert.equal(P().p.w, w); assert.deepEqual(C.p.d.stan.drzewa.map((x) => x.id), ['d1', 'd2']); C.zamknij(); K.wyjdz();
 });

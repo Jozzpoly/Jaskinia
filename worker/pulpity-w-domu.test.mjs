@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stanWDomu, bajtow } from '../twarz/stan-w-domu.mjs';
-import { pulpityWDomu, scalPodloge, zamien, waga, odciskD } from '../twarz/pulpity-w-domu.mjs';
+import { pulpityWDomu, scalPodloge, zamien, waga, odciskD, lzejszyStan } from '../twarz/pulpity-w-domu.mjs';
 
 const kopia = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 const napis = (x) => JSON.stringify(x);
@@ -305,4 +305,10 @@ test('stara karta tej samej przeglądarki wpisuje do wspólnej pamięci gołe ws
 
 test('odcisk nie zależy od kolejności pól', () => {
   assert.equal(odciskD({ uklad: { a: 1, b: 2 } }), odciskD({ uklad: { b: 2, a: 1 } }));
+});
+
+test('stan za ciężki o przejazdy: ustępują one, nie teksty notatek w zapisanych układach; lżejszy nic nie traci', () => {
+  const przejazdy = Object.fromEntries([1, 2].map((i) => [`przejazd.kom123.${i}:9`, { w: { n: 'jv', p: null, pola: 'kroki gaz', odcinki: '30,1;'.repeat(1150) }, t: i }])), stan = (n) => ({ spaces: [], notes: {}, ust: { motyw: { w: 'neon', t: 1 }, ...przejazdy }, saved: [{ id: 's1', name: 'Zapis', data: { notes: { n1: { text: 'x'.repeat(n) } } } }] });
+  const l = lzejszyStan(stan(52000), 60 * 1024); assert.deepEqual(l.bez, [], 'żaden tekst nie wypadł'); assert.equal(l.stan.saved[0].data.notes.n1.text.length, 52000); assert.deepEqual(Object.keys(l.stan.ust), ['motyw']);
+  const za = lzejszyStan(stan(70000), 60 * 1024); assert.deepEqual(za.bez, ['Zapis'], 'gdy i to za mało, idzie jak dotąd');
 });
