@@ -230,6 +230,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .fr-ne { top: 0; right: 0; cursor: nesw-resize; } .fr-sw { bottom: 0; left: 0; cursor: nesw-resize; }
 .fr-nw { top: 0; left: 0; cursor: nwse-resize; } .fr-se { bottom: 0; right: 0; cursor: nwse-resize; }
 .jk.phone .fring, .jk.has-max .fring { display: none; }
+.jk-szew { position: absolute; z-index: 70; pointer-events: none; border-radius: 2px; background: var(--hand); box-shadow: 0 0 10px color-mix(in srgb, var(--hand) 55%, transparent); }
 /* Space held over the wall: the hand (30-wall.js) */
 .wall2.spacja, .wall2.spacja * { cursor: grab !important; }
 /* N: a window's side panel with the card of the selected project (50-shell.js: panelNStart). Closed, nothing shows. */

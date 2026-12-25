@@ -110,7 +110,28 @@ const PRZY = 0.002; // as near as this share is at the edge
 const przyKrawedzi = f => !!(f && f.przed) && (f.x < PRZY || f.x + f.w > 1 - PRZY) && (f.y < PRZY || f.y + f.h > 1 - PRZY);
 const miaraF = f => ({ x: f.x, y: f.y, w: f.w, h: f.h });
 const przedTym = f => (przyKrawedzi(f) ? f.przed : miaraF(f)); // from half to half it remembers the size from before the first one
-function naMiejsce(f, m, przed = przedTym(f)) { const [x, y, w, h] = MIEJSCA[m]; Object.assign(f, { x, y, w, h, przed }); }
+/* Beside a window whose half he has made wider or narrower the next one takes what is left, so the two stand edge to edge again: a game on two thirds, an editor on the third (25 Dec) */
+function miejsceWolne(m, okna, bez) {
+  let [x, y, w, h] = MIEJSCA[m]; const l = okna.filter(f => f.id !== bez && !f.anchor && !f.przy && przyKrawedzi(f)).reverse(), W = f => f.w < 1 - PRZY, H = f => f.h < 1 - PRZY, razem = (a, b, c, d) => a < d - PRZY && c < b - PRZY;
+  const n = l.find(f => W(f) && (x > 0 ? f.x < PRZY : f.x + f.w > 1 - PRZY) && razem(f.y, f.y + f.h, y, y + h)); if (n) { if (x > 0) { x = n.x + n.w; w = 1 - x; } else w = n.x; }
+  const p = h < 1 && l.find(f => H(f) && (y > 0 ? f.y < PRZY : f.y + f.h > 1 - PRZY) && razem(f.x, f.x + f.w, x, x + w)); if (p) { if (y > 0) { y = p.y + p.h; h = 1 - y; } else h = p.y; }
+  return w < 0.12 || h < 0.12 ? MIEJSCA[m] : [x, y, w, h];
+}
+function naMiejsce(f, m, przed = przedTym(f), okna = null) { const [x, y, w, h] = okna ? miejsceWolne(m, okna, f.id) : MIEJSCA[m]; Object.assign(f, { x, y, w, h, przed }); }
+/* ---- a border between windows on a desk ----
+   A game on one half and an editor on the other stand like two panes, and making one wider covered the other or left a gap. Where windows stand edge to edge along one line and both sides take the same length
+   of it, the line is a border as in the grid, and the hand that takes it moves both sides. `okna`: [{ id, x, y, w, h }] in px, k: the edge under the hand ('e', 'w', 'n', 's'). Gives { linia, przed, po, od, dok }:
+   the windows before and after the line, and how far it may go; null when the edge is of one window alone. */
+const SZEW = 8, SZEW_KONIEC = 16;
+function szewOkien(okna, id, k, minW = 260, minH = 150, naRogu = false) { // naRogu: taken by a corner, so windows that meet the line only at that corner go too (four windows round one point)
+  const os = k === 'e' || k === 'w', l = okna.map(q => (os ? { q, a: q.x, b: q.x + q.w, c: q.y, d: q.y + q.h } : { q, a: q.y, b: q.y + q.h, c: q.x, d: q.x + q.w })), ja = l.find(x => x.q.id === id); if (!ja) return null;
+  const linia = k === 'e' || k === 's' ? ja.b : ja.a, A = l.filter(x => Math.abs(x.b - linia) <= SZEW), B = l.filter(x => Math.abs(x.a - linia) <= SZEW), gr = new Set([ja]);
+  // only what hangs together along the line with the window he took: each window touches one of the other side
+  for (let n = 0; n !== gr.size;) { n = gr.size; for (const [s, t0] of [[A, B], [B, A]]) for (const x of s) if (!gr.has(x) && t0.some(y => gr.has(y) && x.c < y.d + (naRogu ? SZEW : -SZEW) && y.c < x.d + (naRogu ? SZEW : -SZEW))) gr.add(x); }
+  const a = A.filter(x => gr.has(x)), b = B.filter(x => gr.has(x)); if (!a.length || !b.length) return null;
+  const od = s => Math.min(...s.map(x => x.c)), dok = s => Math.max(...s.map(x => x.d)); if (Math.abs(od(a) - od(b)) > SZEW_KONIEC || Math.abs(dok(a) - dok(b)) > SZEW_KONIEC) return null;
+  const m = os ? minW : minH, w = { linia, przed: a.map(x => x.q.id), po: b.map(x => x.q.id), od: Math.max(...a.map(x => x.a + m)), dok: Math.min(...b.map(x => x.b - m)), c: Math.min(od(a), od(b)), d: Math.max(dok(a), dok(b)) }; return w.od > w.dok ? null : w;
+}
 const stoiNa = (f, m) => MIEJSCA[m].every((v, i) => Math.abs(v - [f.x, f.y, f.w, f.h][i]) < PRZY);
 // two works compared and four versions of one lie on exactly these places too, laid there by the code and with nothing to go back to (52b, 52k): beside one he put there himself they are as tall
 const przyLinii = f => !f.odSiatki && (przyKrawedzi(f) || Object.keys(MIEJSCA).some(m => stoiNa(f, m))); // odSiatki: let go of the grid and not touched since, it lies where the grid had it, to the pixel (puscSiatke)
