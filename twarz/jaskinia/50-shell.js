@@ -161,7 +161,8 @@ const typeOf = w => (w && w.type === 'przyrzad' && w.st && w.st.gosc && TYPES['g
 /* a window that runs something is named after it: a tool when its type can say („Edytor mapy”, not „Przyrząd”), a game by its project. Two games on the strip under Start were
    „Gra” and „Gra” (24 Dec). One name for a window that stands and for one put away */
 /* a tool holding a work is called by the work: on a strip with two editors „Edytor mapy, Edytor mapy” said nothing (25 Dec). Until the work itself comes, the list of works knows its name */
-const nazwaPracyW = w => { if (!w || w.type !== 'przyrzad' || !w.st) return null; const n = nazwaPracyOkna(w), p = !n && w.st.zywaDom && praceLista().find(x => x.id === w.st.zywaDom); return n || (p ? lstr(p.nazwa, 60) : null); };
+const trzymaPrace = w => !!w && !!w.st && (w.type === 'przyrzad' || String(w.type).startsWith(OKNO_PREF));
+const nazwaPracyW = w => { if (!trzymaPrace(w)) return null; const n = nazwaPracyOkna(w), p = !n && w.st.zywaDom && praceLista().find(x => x.id === w.st.zywaDom); return n || (p ? lstr(p.nazwa, 60) : null); };
 const nazwaOkna = w => { const T = typeOf(w); return (w && w.title) || nazwaPracyW(w) || (w && T.nazwa && T.nazwa(w)) || (w && w.type === 'gra' && R[w.pin || store.sel]?.short) || t(T.name); };
 const winTitle = id => nazwaOkna(L.wins[id]);
 const nazwaGlowy = id => { const w = L.wins[id], T = typeOf(w); return w && !w.title && (w.type === 'gra' || nazwaPracyW(w)) ? (w.type !== 'gra' && T.nazwa && T.nazwa(w)) || t(T.name) : winTitle(id); }; // on its own bar the project or the work stands right beside, in its chip

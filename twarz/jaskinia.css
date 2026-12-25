@@ -461,6 +461,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 /* where a carried window will land */
 .jk-drop { position: absolute; z-index: 50; border: 2px solid var(--hand); background: color-mix(in srgb, var(--hand) 15%, transparent); border-radius: 8px; pointer-events: none; display: grid; place-items: center; transition: left .08s, top .08s, width .08s, height .08s; }
 .jk-drop.swap { border-style: dashed; }
+.jk-drop span:empty { display: none; }
 .jk-drop.sen { border-radius: 0; border-width: 0; background: color-mix(in srgb, var(--hand) 55%, transparent); }
 .jk-drop.sen span, .jk-drop.pas span { display: none; } /* those two are said beside the hand (headDown) */
 .jk-drop.pas { border: 0; border-radius: 0; background: color-mix(in srgb, var(--hand) 24%, transparent); box-shadow: inset 0 2px 0 var(--hand); } /* down onto the strip under Start: the names on it stay readable */

@@ -12906,7 +12906,8 @@ const typeOf = w => (w && w.type === 'przyrzad' && w.st && w.st.gosc && TYPES['g
 /* a window that runs something is named after it: a tool when its type can say („Edytor mapy”, not „Przyrząd”), a game by its project. Two games on the strip under Start were
    „Gra” and „Gra” (24 Dec). One name for a window that stands and for one put away */
 /* a tool holding a work is called by the work: on a strip with two editors „Edytor mapy, Edytor mapy” said nothing (25 Dec). Until the work itself comes, the list of works knows its name */
-const nazwaPracyW = w => { if (!w || w.type !== 'przyrzad' || !w.st) return null; const n = nazwaPracyOkna(w), p = !n && w.st.zywaDom && praceLista().find(x => x.id === w.st.zywaDom); return n || (p ? lstr(p.nazwa, 60) : null); };
+const trzymaPrace = w => !!w && !!w.st && (w.type === 'przyrzad' || String(w.type).startsWith(OKNO_PREF));
+const nazwaPracyW = w => { if (!trzymaPrace(w)) return null; const n = nazwaPracyOkna(w), p = !n && w.st.zywaDom && praceLista().find(x => x.id === w.st.zywaDom); return n || (p ? lstr(p.nazwa, 60) : null); };
 const nazwaOkna = w => { const T = typeOf(w); return (w && w.title) || nazwaPracyW(w) || (w && T.nazwa && T.nazwa(w)) || (w && w.type === 'gra' && R[w.pin || store.sel]?.short) || t(T.name); };
 const winTitle = id => nazwaOkna(L.wins[id]);
 const nazwaGlowy = id => { const w = L.wins[id], T = typeOf(w); return w && !w.title && (w.type === 'gra' || nazwaPracyW(w)) ? (w.type !== 'gra' && T.nazwa && T.nazwa(w)) || t(T.name) : winTitle(id); }; // on its own bar the project or the work stands right beside, in its chip
@@ -21450,6 +21451,12 @@ function pdlSiatkaMenu(L0 = L, naTej = f => f()) {
 /* ---------- T and N over the bare desk ----------
    In a window they open its shelf and the card of its project (50c-polka.js); over the desk the same two, at the edges of the field. They belong to this card of the browser and leave nothing behind */
 const nadPulpitem = () => { if (!pulpitTu() || phone || !PDL.el || pointer.x < 0) return false; const e = document.elementFromPoint(pointer.x, pointer.y); return !!e && (PDL.el.contains(e) || PDL.pas.contains(e)); };
+/* A game or an editor holds the keyboard and the hand is over the bare desk: a key it has no use for comes back from its frame, and the desk hears it (first walk, 25 Dec: right after the
+   editor stood on the desk T was dead until a click). A window of the house gives its keys back by its own way (oknoKlawisz, 52d-okno-rzecz.js) */
+addEventListener('message', e => {
+  const d = e.data; if (!d || d.jaskinia !== 1 || d.type !== 'klawisz' || d.ctrl || d.meta || d.alt || d.shift || !/^[nt]$/i.test(d.key || '') || !nadPulpitem()) return;
+  if ([...LIVE.values()].some(x => x.frame && x.frame.contentWindow === e.source && !x.okno)) { if (d.key.toLowerCase() === 't') podlogaPolka(); else podlogaKarta(); }
+});
 function pdlPanele() { const tak = pulpitTu() && !phone; for (const k of ['polka', 'karta']) if (PDL[k]) PDL[k].hidden = !tak; }
 function pdlPanel(klucz, nazwa, znak, tresc) { const box = h('aside', { class: 'pdl-panel pdl-' + klucz, 'aria-label': nazwa }, h('div', { class: 'pdl-ph' }, h('b', { text: nazwa }), h('button', { type: 'button', title: t('Zamknij panel') + ' (' + znak + ')', 'aria-label': t('Zamknij panel'), onclick: () => pdlZamknij(klucz) }, icon('close', 12))), ...tresc); stage.append(box); return PDL[klucz] = box; }
 /* what the shelf and the card cover, in px of the field: a window comes to what is left between them, not under them (seen on the first walk, 25 Dec: the editor dropped from the shelf lay half under it) */
@@ -30009,7 +30016,7 @@ function wszObrazRzeczy(wpis, gdzie) {
   const o = WSZ_OBRAZY.get(k); if (typeof o === 'string') return o;
   if (o && o.then) o.then(src => { const el = src && WSZ.el && gdzie(); if (el) el.replaceChildren(h('img', { src, alt: '', decoding: 'async', draggable: 'false' })); }); return null;
 }
-const wszWpis = w => { const st = (w.type === 'przyrzad' && w.st) || {}, p = st.zywaDom || (st.praca && st.praca.id); return p ? { r: 'rzecz', k: 'siedlisko', id: p } : st.gosc && st.gosc.id ? { r: 'rzecz', k: 'gosc', id: st.gosc.id } : null; };
+const wszWpis = w => { const st = (trzymaPrace(w) && w.st) || {}, p = st.zywaDom || (st.praca && st.praca.id); return p ? { r: 'rzecz', k: 'siedlisko', id: p } : st.gosc && st.gosc.id ? { r: 'rzecz', k: 'gosc', id: st.gosc.id } : null; };
 function wszOknoMini(id, w, r, klasa) {
   const p = wszProjekt(w), o = p && (w.type === 'gra' || w.type === 'karta') && B.obrazGry(p), nazwa = nazwaOkna(w), pelna = nazwa + (p && !nazwa.includes(p.short) ? ': ' + p.short : '');
   const tr = h('span', { class: 'wsz-tr' }, o ? h('img', { src: o.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }) : icon(typeOf(w).glyph, 18, 'wsz-zn'));
