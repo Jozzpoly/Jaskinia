@@ -44,7 +44,7 @@ const rekaWpis = o => o.wpis || (o.projekt ? { r: 'link', url: '/jaskinia/#repo~
 function rekaProstokat(typ, x, y) { // the window that would open with its bar under the hand, in shares of the stage
   const W = stage.clientWidth || 1600, Hh = stage.clientHeight || 900, s = stageRect(), gra = typ === 'gra';
   const w = clamp((gra ? 760 : 620) / W, 0.28, 0.6), hh = clamp((gra ? 520 : 460) / Hh, 0.36, 0.7);
-  return { x: clamp((x - s.left) / W - w / 2, 0, 1 - w), y: clamp((y - s.top - 14) / Hh, 0, 1 - hh), w, h: hh };
+  const [od, dok] = pdlWolnyPas(w); return { x: clamp((x - s.left) / W - w / 2, od, dok - w), y: clamp((y - s.top - 14) / Hh, 0, 1 - hh), w, h: hh };
 }
 /* an edge gives the half, a corner the quarter, the top the whole field: the same places a carried window takes (50-shell.js, headDown) */
 function rekaMiejsce(x, y) {

@@ -1351,7 +1351,7 @@ function openWinOfType(type, opts = {}) {
 /* where a window opened on a desk stands (10-model.js, wolneMiejsceOkna). One that is read from top to bottom comes as the column it wants to be, so there is room beside it */
 function miejsceNaPulpicie(type, fw, fh, bez = null) {
   const W = stage.clientWidth, Hh = stage.clientHeight, pole = { w: W, h: poleH() }, kol = KOLUMNY[type], a = pdlApi(), k = a && a.kamera(), stoja = allIds().filter(x => x !== bez && !czyjBok(x) && x !== L.max).map(x => { const f = L.floats.find(q => q.id === x); return f ? floatPx(f, W, Hh) : rects.wins[x]; }).filter(Boolean);
-  const ikony = a && k && a.t < 0.5 ? Object.values(a.cele()).map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h })) : [], r = wolneMiejsceOkna(kol ? { w: kol + 60, h: Math.min(pole.h * 0.86, 720) } : { w: Math.min(fw * W, 0.56 * W), h: fh * pole.h }, pole, stoja, ikony);
+  const ikony = a && k && a.t < 0.5 ? Object.values(a.cele()).map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h })) : [], r = wolneMiejsceOkna(kol ? { w: kol + 60, h: Math.min(pole.h * 0.86, 720) } : { w: Math.min(fw * W, 0.56 * W), h: fh * pole.h }, pole, [...stoja, ...pdlZajete()], ikony);
   return { x: r.x / W, y: r.y / Hh, w: r.w / W, h: r.h / Hh };
 }
 /* the window shown big over the layout, 90% of the screen; Esc, its back button or a click beside it returns */

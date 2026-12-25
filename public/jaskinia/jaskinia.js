@@ -14087,7 +14087,7 @@ function openWinOfType(type, opts = {}) {
 /* where a window opened on a desk stands (10-model.js, wolneMiejsceOkna). One that is read from top to bottom comes as the column it wants to be, so there is room beside it */
 function miejsceNaPulpicie(type, fw, fh, bez = null) {
   const W = stage.clientWidth, Hh = stage.clientHeight, pole = { w: W, h: poleH() }, kol = KOLUMNY[type], a = pdlApi(), k = a && a.kamera(), stoja = allIds().filter(x => x !== bez && !czyjBok(x) && x !== L.max).map(x => { const f = L.floats.find(q => q.id === x); return f ? floatPx(f, W, Hh) : rects.wins[x]; }).filter(Boolean);
-  const ikony = a && k && a.t < 0.5 ? Object.values(a.cele()).map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h })) : [], r = wolneMiejsceOkna(kol ? { w: kol + 60, h: Math.min(pole.h * 0.86, 720) } : { w: Math.min(fw * W, 0.56 * W), h: fh * pole.h }, pole, stoja, ikony);
+  const ikony = a && k && a.t < 0.5 ? Object.values(a.cele()).map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h })) : [], r = wolneMiejsceOkna(kol ? { w: kol + 60, h: Math.min(pole.h * 0.86, 720) } : { w: Math.min(fw * W, 0.56 * W), h: fh * pole.h }, pole, [...stoja, ...pdlZajete()], ikony);
   return { x: r.x / W, y: r.y / Hh, w: r.w / W, h: r.h / Hh };
 }
 /* the window shown big over the layout, 90% of the screen; Esc, its back button or a click beside it returns */
@@ -21429,6 +21429,12 @@ function pdlSiatkaMenu(L0 = L, naTej = f => f()) {
 const nadPulpitem = () => { if (!pulpitTu() || phone || !PDL.el || pointer.x < 0) return false; const e = document.elementFromPoint(pointer.x, pointer.y); return !!e && (PDL.el.contains(e) || PDL.pas.contains(e)); };
 function pdlPanele() { const tak = pulpitTu() && !phone; for (const k of ['polka', 'karta']) if (PDL[k]) PDL[k].hidden = !tak; }
 function pdlPanel(klucz, nazwa, znak, tresc) { const box = h('aside', { class: 'pdl-panel pdl-' + klucz, 'aria-label': nazwa }, h('div', { class: 'pdl-ph' }, h('b', { text: nazwa }), h('button', { type: 'button', title: t('Zamknij panel') + ' (' + znak + ')', 'aria-label': t('Zamknij panel'), onclick: () => pdlZamknij(klucz) }, icon('close', 12))), ...tresc); stage.append(box); return PDL[klucz] = box; }
+/* what the shelf and the card cover, in px of the field: a window comes to what is left between them, not under them (seen on the first walk, 25 Dec: the editor dropped from the shelf lay half under it) */
+const pdlZajete = () => ['polka', 'karta'].map(k => PDL[k]).filter(e => e && !e.hidden && e.offsetWidth).map(e => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }));
+function pdlWolnyPas(w) { // [from, to] in shares of the field, for a window w wide; the whole field when it would not fit between them
+  const W = stage.clientWidth || 1600; let od = 0, dok = W; for (const r of pdlZajete()) { if (r.x < W / 2) od = Math.max(od, r.x + r.w); else dok = Math.min(dok, r.x); }
+  return dok - od >= w * W ? [od / W, dok / W] : [0, 1];
+}
 function pdlZamknij(klucz) { PDL[klucz]?.remove(); PDL[klucz] = null; }
 function podlogaPolka() {
   if (PDL.polka) { pdlZamknij('polka'); return; } const rt = {};
@@ -28017,7 +28023,7 @@ const rekaWpis = o => o.wpis || (o.projekt ? { r: 'link', url: '/jaskinia/#repo~
 function rekaProstokat(typ, x, y) { // the window that would open with its bar under the hand, in shares of the stage
   const W = stage.clientWidth || 1600, Hh = stage.clientHeight || 900, s = stageRect(), gra = typ === 'gra';
   const w = clamp((gra ? 760 : 620) / W, 0.28, 0.6), hh = clamp((gra ? 520 : 460) / Hh, 0.36, 0.7);
-  return { x: clamp((x - s.left) / W - w / 2, 0, 1 - w), y: clamp((y - s.top - 14) / Hh, 0, 1 - hh), w, h: hh };
+  const [od, dok] = pdlWolnyPas(w); return { x: clamp((x - s.left) / W - w / 2, od, dok - w), y: clamp((y - s.top - 14) / Hh, 0, 1 - hh), w, h: hh };
 }
 /* an edge gives the half, a corner the quarter, the top the whole field: the same places a carried window takes (50-shell.js, headDown) */
 function rekaMiejsce(x, y) {

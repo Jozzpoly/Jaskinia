@@ -155,6 +155,12 @@ function pdlSiatkaMenu(L0 = L, naTej = f => f()) {
 const nadPulpitem = () => { if (!pulpitTu() || phone || !PDL.el || pointer.x < 0) return false; const e = document.elementFromPoint(pointer.x, pointer.y); return !!e && (PDL.el.contains(e) || PDL.pas.contains(e)); };
 function pdlPanele() { const tak = pulpitTu() && !phone; for (const k of ['polka', 'karta']) if (PDL[k]) PDL[k].hidden = !tak; }
 function pdlPanel(klucz, nazwa, znak, tresc) { const box = h('aside', { class: 'pdl-panel pdl-' + klucz, 'aria-label': nazwa }, h('div', { class: 'pdl-ph' }, h('b', { text: nazwa }), h('button', { type: 'button', title: t('Zamknij panel') + ' (' + znak + ')', 'aria-label': t('Zamknij panel'), onclick: () => pdlZamknij(klucz) }, icon('close', 12))), ...tresc); stage.append(box); return PDL[klucz] = box; }
+/* what the shelf and the card cover, in px of the field: a window comes to what is left between them, not under them (seen on the first walk, 25 Dec: the editor dropped from the shelf lay half under it) */
+const pdlZajete = () => ['polka', 'karta'].map(k => PDL[k]).filter(e => e && !e.hidden && e.offsetWidth).map(e => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }));
+function pdlWolnyPas(w) { // [from, to] in shares of the field, for a window w wide; the whole field when it would not fit between them
+  const W = stage.clientWidth || 1600; let od = 0, dok = W; for (const r of pdlZajete()) { if (r.x < W / 2) od = Math.max(od, r.x + r.w); else dok = Math.min(dok, r.x); }
+  return dok - od >= w * W ? [od / W, dok / W] : [0, 1];
+}
 function pdlZamknij(klucz) { PDL[klucz]?.remove(); PDL[klucz] = null; }
 function podlogaPolka() {
   if (PDL.polka) { pdlZamknij('polka'); return; } const rt = {};
