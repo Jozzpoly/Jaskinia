@@ -7653,6 +7653,7 @@ const EN = {
   'Gra otworzy się w nowej karcie: w claude.ai strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo postawionej na własnym serwerze zagrasz w tym oknie.': 'The game opens in a new tab: inside claude.ai a page cannot show another site in a window. In Jaskinia downloaded as a file, or on your own server, it plays in this window.',
   'ustawienie: {0} = {1}': 'setting: {0} = {1}',
   'karta projektu': 'project card',
+  'Nowy pulpit z tym oknem': 'New desk with this window',
   'Mapa stoi już według wielkości projektów.': 'The map already goes by the size of the projects.',
   'Tego pulpitu tu nie ma. Stoi na urządzeniach tego, kto go ułożył; „Zostaw ten pulpit…” w menu jego zakładki daje link, który działa u każdego.': 'This desk is not here. It stands on the devices of whoever arranged it; “Leave this desk…” in its tab menu gives a link that works for anybody.',
   'Gry': 'Games',
@@ -14444,6 +14445,17 @@ function zapiszPrzejscie(r) {
   return krok;
 }
 const przeniesZMenu = (id, na) => { const r = przeniesNaZakladke(id, na); return !!r && !!zapiszPrzejscie(r); };
+/* a window dropped on „Pusty pulpit” in all desks, or sent there from its menu: a desk of its own, named after it. Ctrl+Z takes the window back, and the desk with it when nothing else has come to stand there */
+function oknoNaNowyPulpit(id) {
+  const z = store.spaces.find(s => s.L.wins[id]); if (!z || phone) return null;
+  const cur = store.cur, sp = nowyPulpit({ nazwa: lstr(nazwaOkna(z.L.wins[id]), 40) }), precz = () => {
+    const i = store.spaces.findIndex(s => s.id === sp.id), s = store.spaces[i]; if (i < 0 || leafIds(s.L.tree).length || s.L.floats.length || podlogaMaCos(s.L.podloga)) return;
+    if (store.cur === s.id) setSpace(z.id); store.spaces.splice(i, 1); delete hist[s.id]; renderTabs(); persist();
+  };
+  setSpace(cur); const r = przeniesNaZakladke(id, sp.id), krok = r && zapiszPrzejscie(r); if (!krok) { precz(); return null; }
+  const cofnij = krok.cofnij, ponow = krok.ponow; krok.cofnij = () => { const tak = cofnij(); if (tak) { precz(); wszRysuj(); } return tak; };
+  krok.ponow = () => { if (!store.spaces.some(s => s.id === sp.id)) { store.spaces.push(sp); renderTabs(); } const tak = ponow(); wszRysuj(); return tak; }; return sp;
+}
 const zakladkaPod = (x, y) => [...tabsEl.querySelectorAll('.jk-tab:not([hidden])')].find(b => { const r = b.getBoundingClientRect(); return r.width && x >= r.left && x <= r.right && y >= r.top - 8 && y <= r.bottom + 4; }) || null;
 function raiseFloat(id) {
   id = czyjBok(id) || id;
@@ -15656,7 +15668,7 @@ function winMenu(id, anchor, at) {
       : { label: pelnyTel === id ? t('Wróć do układu') : t('Na cały ekran'), icon: pelnyTel === id ? 'restore' : 'max', act: () => toggleMax(id) },
     ...(!phone && fl && !w.st?.oglad ? miejscaWMenu(id) : []),
     !phone && fl && !h0 ? { label: t('Zawsze na wierzchu'), desc: t('zostaje nad innymi, także gdy klikasz w inne'), icon: 'pin', checked: !!L.floats.find(f => f.id === id).gora, act: () => commit(t('okno {0}: zawsze na wierzchu', tname(id)), () => { const q = L.floats.find(f => f.id === id); if (q.gora) delete q.gora; else q.gora = 1; }) } : null,
-    !phone && !h0 && store.spaces.length > 1 ? { label: t('Przenieś na zakładkę'), icon: 'dock', sub: b => openMenu(b, [{ head: t('Przenieś okno na zakładkę') }, ...store.spaces.filter(s => s.id !== store.cur).map(s => ({ label: spaceName(s), icon: PRESET_ICON[s.preset] || 't_karta', act: () => przeniesZMenu(id, s.id) }))]) } : null,
+    !phone && !h0 ? { label: t('Przenieś na zakładkę'), icon: 'dock', sub: b => openMenu(b, [{ head: t('Przenieś okno na zakładkę') }, { label: t('Nowy pulpit z tym oknem'), icon: 'plus', act: () => oknoNaNowyPulpit(id) }, ...store.spaces.filter(s => s.id !== store.cur).map(s => ({ label: spaceName(s), icon: PRESET_ICON[s.preset] || 't_karta', act: () => przeniesZMenu(id, s.id) }))]) } : null,
     bokTu(id) ? { label: bokOkna(id) ? t('Schowaj panel przy oknie') : t('Panel przy oknie'), desc: bokTwarze(id).map(x => x.nazwa).join(' · '), icon: 'info', hint: 'N', act: () => { if (bokOkna(id)) bokZamknij(id); else bokPrzelacz(id); } } : null,
     phone || czyjBok(id) ? null : { label: polkaOtwarta(id) ? t('Schowaj półkę') : t('Półka: co tu postawić'), icon: 't_wybor', hint: 'T', act: () => polkaPrzelacz(id) },
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
@@ -31313,26 +31325,30 @@ function wszReka(e) {
   WSZ.bylRuch = false;
   let duch = null, cel = null, ox = 0, oy = 0;
   const zdejmij = () => { for (const x of WSZ.siatka.querySelectorAll('.cel, .przed, .po, .niesiony')) x.classList.remove('cel', 'przed', 'po', 'niesiony'); WSZ.wzory?.classList.remove('cel'); duch?.remove(); duch = null; };
+  const wezDucha = zr0 => { // the window he took; over his patterns the whole desk it stands on, because that is what stays there
+    const zr = zr0 || k.querySelector('.wsz-mini'), r = zr.getBoundingClientRect(), n = zr.cloneNode(true); ox = clamp(sx - r.left, 0, r.width); oy = clamp(sy - r.top, 0, r.height); duch?.remove(); duch = n; duch.dataset.co = zr0 ? 'okno' : 'pulpit';
+    n.classList.remove('niesiony'); n.classList.add('wsz-duch'); Object.assign(n.style, { left: '0', top: '0', width: r.width + 'px', height: r.height + 'px' }); for (const x of n.querySelectorAll('.niesiony')) x.classList.remove('niesiony'); WSZ.el.append(n);
+  };
   const ruch = ev => {
     if (!duch) {
       if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 7) return;
       WSZ.bylRuch = true; clearTimeout(WSZ.klik);
-      const zr = win || k.querySelector('.wsz-mini'), r = zr.getBoundingClientRect();
-      ox = sx - r.left; oy = sy - r.top;
-      duch = zr.cloneNode(true); duch.classList.add('wsz-duch'); Object.assign(duch.style, { left: '0', top: '0', width: r.width + 'px', height: r.height + 'px' }); WSZ.el.append(duch);
-      (win || k).classList.add('niesiony');
+      wezDucha(win); (win || k).classList.add('niesiony');
     }
-    duch.style.transform = `translate(${ev.clientX - ox}px, ${ev.clientY - oy}px)`;
     for (const x of WSZ.siatka.querySelectorAll('.cel, .przed, .po')) x.classList.remove('cel', 'przed', 'po');
-    const pod = document.elementFromPoint(ev.clientX, ev.clientY), nad = pod?.closest('.wsz-k'), wz = !win && !!pod?.closest('.wsz-wzory'); cel = null; WSZ.wzory.classList.toggle('cel', wz); if (wz) { cel = { wzor: true }; return; }
+    const pod = document.elementFromPoint(ev.clientX, ev.clientY), nad = pod?.closest('.wsz-k'), wz = !!pod?.closest('.wsz-wzory'); cel = null; WSZ.wzory.classList.toggle('cel', wz);
+    if (win && (duch.dataset.co === 'pulpit') !== wz) wezDucha(wz ? null : win); // the pictures of windows cover most of a desk, so a hand that wants the desk takes a window (25 Dec, seen on a film: nothing stayed)
+    duch.style.transform = `translate(${ev.clientX - ox}px, ${ev.clientY - oy}px)`;
+    if (wz) { cel = { wzor: true }; return; }
     if (!nad || nad.dataset.sp === id) return;
-    if (win) { if (nad.dataset.sp !== '+') { cel = { id: nad.dataset.sp }; nad.classList.add('cel'); } }
+    if (win) { cel = nad.dataset.sp === '+' ? { nowy: true } : { id: nad.dataset.sp }; nad.classList.add('cel'); }
     else if (nad.dataset.sp !== '+') { const i = store.spaces.findIndex(s => s.id === id), j = store.spaces.findIndex(s => s.id === nad.dataset.sp); cel = { j }; nad.classList.add(j < i ? 'przed' : 'po'); }
   };
   const koniec = ev => {
     removeEventListener('pointermove', ruch, true); removeEventListener('pointerup', koniec, true); removeEventListener('pointercancel', koniec, true);
     const byl = !!duch; zdejmij(); if (!byl || !cel || ev.type === 'pointercancel' || !WSZ.el) return;
     if (cel.wzor) return wszZapiszWzor(id);
+    if (cel.nowy) { const n = oknoNaNowyPulpit(win.dataset.win); if (n) { WSZ.zazn = n.id; wszRysuj(); } return; }
     if (win) { if (przeniesZMenu(win.dataset.win, cel.id)) { WSZ.zazn = cel.id; wszRysuj(); } } else wszPrzestaw(id, cel.j);
   };
   addEventListener('pointermove', ruch, true); addEventListener('pointerup', koniec, true); addEventListener('pointercancel', koniec, true);

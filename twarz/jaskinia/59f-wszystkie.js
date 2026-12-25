@@ -243,26 +243,30 @@ function wszReka(e) {
   WSZ.bylRuch = false;
   let duch = null, cel = null, ox = 0, oy = 0;
   const zdejmij = () => { for (const x of WSZ.siatka.querySelectorAll('.cel, .przed, .po, .niesiony')) x.classList.remove('cel', 'przed', 'po', 'niesiony'); WSZ.wzory?.classList.remove('cel'); duch?.remove(); duch = null; };
+  const wezDucha = zr0 => { // the window he took; over his patterns the whole desk it stands on, because that is what stays there
+    const zr = zr0 || k.querySelector('.wsz-mini'), r = zr.getBoundingClientRect(), n = zr.cloneNode(true); ox = clamp(sx - r.left, 0, r.width); oy = clamp(sy - r.top, 0, r.height); duch?.remove(); duch = n; duch.dataset.co = zr0 ? 'okno' : 'pulpit';
+    n.classList.remove('niesiony'); n.classList.add('wsz-duch'); Object.assign(n.style, { left: '0', top: '0', width: r.width + 'px', height: r.height + 'px' }); for (const x of n.querySelectorAll('.niesiony')) x.classList.remove('niesiony'); WSZ.el.append(n);
+  };
   const ruch = ev => {
     if (!duch) {
       if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 7) return;
       WSZ.bylRuch = true; clearTimeout(WSZ.klik);
-      const zr = win || k.querySelector('.wsz-mini'), r = zr.getBoundingClientRect();
-      ox = sx - r.left; oy = sy - r.top;
-      duch = zr.cloneNode(true); duch.classList.add('wsz-duch'); Object.assign(duch.style, { left: '0', top: '0', width: r.width + 'px', height: r.height + 'px' }); WSZ.el.append(duch);
-      (win || k).classList.add('niesiony');
+      wezDucha(win); (win || k).classList.add('niesiony');
     }
-    duch.style.transform = `translate(${ev.clientX - ox}px, ${ev.clientY - oy}px)`;
     for (const x of WSZ.siatka.querySelectorAll('.cel, .przed, .po')) x.classList.remove('cel', 'przed', 'po');
-    const pod = document.elementFromPoint(ev.clientX, ev.clientY), nad = pod?.closest('.wsz-k'), wz = !win && !!pod?.closest('.wsz-wzory'); cel = null; WSZ.wzory.classList.toggle('cel', wz); if (wz) { cel = { wzor: true }; return; }
+    const pod = document.elementFromPoint(ev.clientX, ev.clientY), nad = pod?.closest('.wsz-k'), wz = !!pod?.closest('.wsz-wzory'); cel = null; WSZ.wzory.classList.toggle('cel', wz);
+    if (win && (duch.dataset.co === 'pulpit') !== wz) wezDucha(wz ? null : win); // the pictures of windows cover most of a desk, so a hand that wants the desk takes a window (25 Dec, seen on a film: nothing stayed)
+    duch.style.transform = `translate(${ev.clientX - ox}px, ${ev.clientY - oy}px)`;
+    if (wz) { cel = { wzor: true }; return; }
     if (!nad || nad.dataset.sp === id) return;
-    if (win) { if (nad.dataset.sp !== '+') { cel = { id: nad.dataset.sp }; nad.classList.add('cel'); } }
+    if (win) { cel = nad.dataset.sp === '+' ? { nowy: true } : { id: nad.dataset.sp }; nad.classList.add('cel'); }
     else if (nad.dataset.sp !== '+') { const i = store.spaces.findIndex(s => s.id === id), j = store.spaces.findIndex(s => s.id === nad.dataset.sp); cel = { j }; nad.classList.add(j < i ? 'przed' : 'po'); }
   };
   const koniec = ev => {
     removeEventListener('pointermove', ruch, true); removeEventListener('pointerup', koniec, true); removeEventListener('pointercancel', koniec, true);
     const byl = !!duch; zdejmij(); if (!byl || !cel || ev.type === 'pointercancel' || !WSZ.el) return;
     if (cel.wzor) return wszZapiszWzor(id);
+    if (cel.nowy) { const n = oknoNaNowyPulpit(win.dataset.win); if (n) { WSZ.zazn = n.id; wszRysuj(); } return; }
     if (win) { if (przeniesZMenu(win.dataset.win, cel.id)) { WSZ.zazn = cel.id; wszRysuj(); } } else wszPrzestaw(id, cel.j);
   };
   addEventListener('pointermove', ruch, true); addEventListener('pointerup', koniec, true); addEventListener('pointercancel', koniec, true);
