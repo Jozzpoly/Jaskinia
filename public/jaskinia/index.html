@@ -3215,6 +3215,8 @@ iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
 .wsz-ob:hover { border-color: var(--hand); }
 .wsz-ob .wsz-mini { width: 104px; border-radius: 6px; flex: none; }
 .wsz-ob .wsz-gl { padding: 0 2px; line-height: 9px; } .wsz-ob .wsz-gl b, .wsz-ob .wsz-tr { display: none; } .wsz-ob .wsz-gl { border: 0; background: none; }
+/* a game, a work and a model keep their picture at any size: by it he knows the desk (25 Dec, on a film: a pattern of a car's test bench was two white squares) */
+.wsz-ob .wsz-tr:has(img) { display: grid; } .wsz-ob .wsz-win:has(.wsz-tr img) .wsz-gl { display: none; } .wsz-ob.wz .wsz-tr { display: grid; } .wsz-ob.wz .wsz-tr::before { width: calc(100% - 6px); height: calc(100% - 6px); }
 .wsz-ob-t { display: flex; flex-direction: column; max-width: 190px; }
 .wsz-ob-t b, .wsz-ob-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wsz-ob-t b { font-size: 13px; } .wsz-ob-t small { font-size: 11.5px; color: var(--ink-3); }
