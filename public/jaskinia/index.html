@@ -1073,6 +1073,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-more { display: none; }
 .jk-tabs-w.over .jk-tall { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: auto; padding-inline: 8px; color: var(--ink-2); font: inherit; font-size: var(--tab-fs); font-weight: 650; white-space: nowrap; }
 .jk-tabs-w.over .jk-more { display: inline; }
+.jk-tab > span { display: inline-block; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; } /* one long name pushed the other tabs under „Więcej” (Grok Bot's hand, 25 Dec); the whole of it stands in the tip */
 .jk-tab { border: 0; background: transparent; color: var(--ink-2); padding: var(--tab-pad); border-radius: 999px; font: inherit; font-size: var(--tab-fs); font-weight: 650; white-space: nowrap; cursor: pointer; flex: none; }
 .jk-tab:hover { color: var(--ink); background: var(--plate-2); }
 .jk-tab.on { color: var(--ink); background: var(--plate-3); box-shadow: inset 0 -2px 0 var(--hand); }
@@ -1500,6 +1501,10 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
   }
   /* a list with a field to search by says it at the bottom only: at the top the fade made the field itself see-through (24 Dec) */
   .jk-menu:has(> .mi-pole) { animation-name: menu-dol; }
+  /* on a phone the sheet lies over the strip with the names of windows, and its own faded edge let them shine through (Grok Bot's hand, 25 Dec): there the edge fades into the colour of the sheet, not into what is under it */
+  .jk-menu.sheet { animation: none; }
+  .jk-menu.sheet::after { content: ""; display: block; position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); z-index: 2; grid-column: 1 / -1; height: 40px; margin: -40px -8px 0; background: linear-gradient(to bottom, transparent, var(--plate) 85%); pointer-events: none; opacity: 0; animation: arkusz-brzeg linear both; animation-timeline: scroll(nearest block); }
+  @keyframes arkusz-brzeg { 0%, 97% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes menu-dol { 0%, 98% { mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); } 100% { mask-image: none; } }
 }
 .jk-helpbox h3 { font-family: var(--font-display); font-weight: 800; font-stretch: 112%; font-size: 18px; margin-bottom: 10px; }
@@ -1520,6 +1525,11 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .btn.warn:hover { background: color-mix(in srgb, var(--warn) 12%, transparent); }
 .jk-hint { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 9; max-width: min(620px, calc(100vw - 32px)); display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 16px; background: var(--plate-2); border: 1px solid var(--hand); border-radius: 12px; box-shadow: var(--shadow); font-size: 13.5px; color: var(--ink-2); line-height: 1.4; }
 .jk-hint b { color: var(--ink); }
+/* a desk has its strip of windows at the bottom: what says something stands above it, not under it or over its buttons (Grok Bot in the house, 25 Dec: the first hint was cut by the strip) */
+.jk.pulpit-tu:not(.phone) .jk-hint { bottom: calc(44px + env(safe-area-inset-bottom, 0px)); }
+.jk.pulpit-pusty .jk-hint { display: none; } /* an empty desk says in the same place what the hand can do on it */
+.jk.pulpit-tu:not(.phone) ~ .jk-toasts { bottom: calc(44px + env(safe-area-inset-bottom, 0px)); }
+.jk.pulpit-pusty:not(.phone) ~ .jk-toasts { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* above the sentence of an empty desk */
 /* on a phone the first hint takes its own strip above the dock: the window gives it room and nothing under it is hidden
    (a blind hand, 17 Dec: floating over the map it covered the whole legend) */
 .jk.phone > .jk-dock { order: 2; }
@@ -1536,9 +1546,12 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 /* toasts that can take a step back */
 .jk-toasts { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 130; display: grid; gap: 6px; justify-items: center; pointer-events: none; width: max-content; max-width: calc(100vw - 16px); }
 body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } /* above the hint's strip and the dock (50-shell.js, apply) */
+body:has(> .jk-menu.sheet) .jk-toasts { z-index: 60; } /* a message that waits stood over the middle of an open sheet and hid what one may choose; it is seen again when the sheet goes */
 /* over a game on the phone a bubble stands at the top: at the bottom it covered the thumbs' pedals (a hand of Fable's, 24 Dec) */
 body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(var(--nad-scena, 52px) + 52px); }
 @media (max-height: 500px) { body:has(.jk.phone .win.do-grania.focused) .jk-toasts { top: calc(var(--nad-scena, 52px) + 6px); } }
+/* over „Wszystkie pulpity” it stands at the top: at the bottom it lay on the pattern he had just made (25 Dec) */
+body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px + env(safe-area-inset-top, 0px)); } body:has(.jk.phone):has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { top: calc(58px + env(safe-area-inset-top, 0px)); }
 .jk-toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; min-height: 40px; box-sizing: border-box; border-radius: 12px; background: var(--plate-3); color: var(--ink); border: 1px solid var(--rule-2); box-shadow: var(--shadow); font-size: 13.5px; max-width: min(600px, calc(100vw - 16px)); animation: jk-up .18s ease-out; }
 .jk-toast:not(:has(button)) { padding-right: 16px; }
 @keyframes jk-up { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -1661,12 +1674,16 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .ch-tile { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 3px 10px; text-align: left; align-items: start; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--rule); background: var(--plate); color: var(--ink); cursor: pointer; font: inherit; }
 .ch-tile:hover, .ch-tile:focus-visible { border-color: var(--hand); background: var(--plate-2); outline: none; }
 .ch-tile .ic { grid-row: span 2; color: var(--hand); margin-top: 1px; }
+/* one shelf for every way to a new window (50c-polka.js): the field, what it finds, and his worlds with their pictures */
+.ch-s { padding: 9px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--ground); color: var(--ink); font: inherit; font-size: 14px; max-width: 560px; width: 100%; box-sizing: border-box; } .ch-s:focus { border-color: var(--hand); outline: none; } .ch-wyn { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 8px; align-content: start; } .ch-dzialy, .ch-swiaty { display: grid; gap: 18px; } .ch-swiaty:empty { display: none; }
+.ch-grid.ob { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .ch-tile.ob { grid-template-columns: minmax(0, 1fr); padding: 0 0 9px; gap: 2px; overflow: hidden; align-content: start; } .ch-tile.ob b, .ch-tile.ob span { padding: 0 10px; } .ch-tile.ob b { font-size: 13.5px; margin-top: 6px; } .ch-kadr { display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--plate-3) center / cover no-repeat; } .ch-kadr .ic { grid-row: auto; margin: 0; opacity: .55; }
 .ch-tile b { font-family: var(--font-display); font-weight: 740; font-size: 14.5px; line-height: 1.2; }
 .ch-tile span { font-size: 12px; color: var(--ink-3); line-height: 1.4; }
 /* a tool's long id in its description wraps inside the tile, never past it (a blind hand, 16 Dec: „(vtr3h5gm8bk8…)” ran out) */
 .ch-tile b, .ch-tile span { overflow-wrap: anywhere; min-width: 0; }
 .chooser.small { padding: 12px; gap: 10px; align-content: start; }
 .chooser.small .ch-lead { font-size: 16px; }
+.chooser.small .ch-swiaty { gap: 10px; } .chooser.small .ch-grid.ob { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px; } .chooser.small .ch-tile.ob b { font-size: 12.5px; } .chooser.small .ch-tile.ob span { font-size: 11px; }
 .ch-pick { justify-self: start; display: inline-flex; align-items: center; gap: 8px; }
 .ch-recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 5px; } @media (pointer: coarse) { .ch-recent .ch-mini { min-height: 40px; } .jk .set-n:not(.on) { padding: 11px 12px; } }
 .ch-mini { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 8px; border-radius: 999px; border: 1px solid var(--rule-2); background: var(--plate); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; max-width: 100%; }
@@ -1769,6 +1786,8 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
   .jk .play-tile { grid-template: auto auto / minmax(0, 1fr); align-content: start; padding: 0 0 12px; }
   .jk .play-tile .pt-sig { border-radius: 0; } .jk .play-tile .pt-meta { padding: 11px 14px 0; }
 }
+/* on a phone the sentence of a game keeps to five lines, and a game that needs a keyboard says so and stands at the end (25 Dec, all twelve opened under a finger: two cannot be played there) */
+.jk.phone .play-tile .pt-sense { -webkit-line-clamp: 5; } .jk .play-tile.chce-klaw { order: 9; } .pt-klaw { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; font-style: normal; color: var(--hand); }
 /* a window of its own counts the tiles (40-types.js, ulozKafle): they fill it whole, and each has its form: the words beside the picture, under it or on it */
 .win[data-type="zagraj"] .play-sec { padding: 8px; }
 .jk .plays.ulozone { gap: 8px; grid-auto-flow: dense; }
@@ -1859,6 +1878,10 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .jk .changes { margin-top: 0; }
 .jk-map { display: grid; gap: 8px; align-content: start; }
 .jk-map svg.map { width: 100%; height: auto; }
+/* the map under his hand (54f-mapa-pod-reka.js) */
+.jk-map .district-h { fill: transparent; cursor: grab; transition: fill .12s; } .jk-map .district-h:hover { fill: color-mix(in srgb, var(--ink) 9%, transparent); } .jk-map .district-label { cursor: grab; pointer-events: none; }
+.jk-map .parcel, .jk-map g.district { transition: opacity .12s; } .jk-map .parcel.reka-cel rect.ring { stroke: var(--sel); stroke-width: 3; opacity: 1; } .jk .jk-map :is(.parcel, g.district).reka-cel { outline: none !important; } .jk-map g.district.reka-cel > .district-rule { stroke: var(--sel); stroke-width: 2.5; }
+.kataster .fam-h.reka-cel, .spis-f.reka-cel { border-radius: 6px; box-shadow: 0 0 0 2px var(--sel); }
 .jk-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 11px; color: var(--ink-3); }
 .jk-legend .lg-i { display: inline-flex; align-items: center; gap: 5px; }
 .jk-legend i { width: 14px; height: 9px; border-radius: 2px; display: inline-block; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
@@ -3044,6 +3067,7 @@ iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
 
 /* ---------- Warsztat (52c-warsztat.js) ---------- */
 .wr { --gora: clamp(8px, 1.4cqw, 18px); height: 100%; overflow: auto; box-sizing: border-box; padding: var(--gora) clamp(9px, 1.8cqw, 30px) 26px; container-type: inline-size; }
+.wr > .btn.mini.ghost { margin: 12px 0 22px; }
 .wr-wstep { max-width: 62ch; margin: 2px 0 20px; font-size: 16px; line-height: 1.55; color: var(--ink-2); }
 .wr-d { margin: 0 0 26px; }
 .wr-d h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 10px; font: 800 17px var(--font-display); letter-spacing: .01em; }
@@ -3188,13 +3212,20 @@ iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
 .wsz-ik.duch { opacity: .45; }
 .wsz-pas { position: absolute; left: 0; right: 0; bottom: 0; height: 3.4%; background: var(--plate-2); border-top: 1px solid var(--rule); }
 .wsz-duch { position: fixed !important; z-index: 3; margin: 0; pointer-events: none; opacity: .92; box-shadow: 0 22px 40px -12px rgba(0, 0, 0, .7), 0 0 0 1.5px var(--hand); }
-.wsz-obce { flex: none; display: flex; align-items: center; justify-content: center; gap: 16px; min-width: 0; border-top: 1px solid var(--rule); padding-top: 12px; }
+.wsz-dol { flex: none; display: flex; justify-content: center; gap: 14px 34px; min-width: 0; border-top: 1px solid var(--rule); padding-top: 10px; }
+.wsz-obce { flex: 0 1 auto; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 4px 8px; border-radius: 14px; }
+.wsz-wzory.cel { background: color-mix(in srgb, var(--hand) 14%, transparent); box-shadow: inset 0 0 0 2px var(--hand); }
+.wsz-zacheta { font-size: 12.5px; color: var(--ink-3); padding: 14px 18px; border-radius: 11px; box-shadow: inset 0 0 0 1.5px var(--rule-2); }
+.wsz-ob.wz { flex-direction: column; align-items: stretch; width: 148px; gap: 5px; padding: 0 0 4px; border: 0; background: none; } .wsz-ob.wz .wsz-mini { width: 148px; transition: transform .14s; } .wsz-ob.wz:hover .wsz-mini { transform: translateY(-2px); } .wsz-ob.wz .wsz-ob-t { flex-direction: row; gap: 6px; align-items: baseline; max-width: 148px; padding: 0 2px; } .wsz-ob.wz .wsz-ob-t small { flex: none; }
+.wsz-ob.wz.nowy .wsz-mini { box-shadow: 0 0 0 2px var(--hand); } .wsz-ob.nie { opacity: .25; }
 .wsz-h { flex: none; font-size: 12px; font-weight: 650; color: var(--ink-3); }
 .wsz-obce-r { display: flex; gap: 12px; overflow-x: auto; min-width: 0; padding: 2px; }
 .wsz-ob { flex: none; display: flex; align-items: center; gap: 10px; padding: 7px 12px 7px 7px; border-radius: 10px; border: 1px solid var(--rule); background: var(--plate); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .wsz-ob:hover { border-color: var(--hand); }
 .wsz-ob .wsz-mini { width: 104px; border-radius: 6px; flex: none; }
 .wsz-ob .wsz-gl { padding: 0 2px; line-height: 9px; } .wsz-ob .wsz-gl b, .wsz-ob .wsz-tr { display: none; } .wsz-ob .wsz-gl { border: 0; background: none; }
+/* a game, a work and a model keep their picture at any size: by it he knows the desk (25 Dec, on a film: a pattern of a car's test bench was two white squares) */
+.wsz-ob .wsz-tr:has(img) { display: grid; } .wsz-ob .wsz-win:has(.wsz-tr img) .wsz-gl { display: none; } .wsz-ob.wz .wsz-tr { display: grid; } .wsz-ob.wz .wsz-tr::before { width: calc(100% - 6px); height: calc(100% - 6px); }
 .wsz-ob-t { display: flex; flex-direction: column; max-width: 190px; }
 .wsz-ob-t b, .wsz-ob-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wsz-ob-t b { font-size: 13px; } .wsz-ob-t small { font-size: 11.5px; color: var(--ink-3); }
@@ -3206,7 +3237,7 @@ iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
 .jk-wsz.tel .wsz-siatka { align-content: flex-start; justify-content: flex-start; gap: 16px 12px; padding: 10px 0 4px; touch-action: pan-y; -webkit-touch-callout: none; }
 .jk-wsz.tel .wsz-pod { flex-direction: column; align-items: center; gap: 0; padding-top: 6px; }
 .jk-wsz.tel .wsz-x { opacity: 1; width: 30px; height: 30px; top: -10px; right: -6px; }
-.jk-wsz.tel .wsz-obce { flex-direction: column; align-items: flex-start; gap: 6px; }
+.jk-wsz.tel .wsz-dol { flex-direction: column; } .jk-wsz.tel .wsz-obce { flex-direction: column; align-items: flex-start; gap: 6px; max-width: 100%; box-sizing: border-box; }
 .jk-wsz.tel .wsz-obce-r { max-width: 100%; }
 .jk-alt { position: fixed; inset: 0; z-index: 96; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--ground) 45%, transparent); }
 .alt-pas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: min(1500px, 100%); max-height: 80vh; overflow: auto; padding: 14px; border-radius: 18px; background: var(--plate); border: 1px solid var(--rule-2); box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .7); }

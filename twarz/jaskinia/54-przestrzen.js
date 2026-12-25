@@ -51,19 +51,26 @@ function przZapisStart(mod) {
   const zrob = (widok, wlasciciel, bezDomu) => {
     const z = mod.stan.stanPrzestrzeni({ widok, czytaj: bezDomu ? () => Promise.resolve({ status: 404, odp: {} }) : czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel,
       ja: wlasciciel ? 'właściciel' : null, dawcy: { ZnaneAkty: mod.dogan.ZnaneAkty },
+      probyOdczytu: bezDomu ? [] : [700, 2200], pytajDalej: !bezDomu,
       powiedz: (kod, x) => { logEv(t('przestrzeń: {0}', kod)); void x; } });
-    return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', String(e && e.message || e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu,
+    return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', bezSieci(e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu,
         // his arrangements of Start (przestrzen/uklady.mjs): the owner's lie in the house next to it, a guest's in this browser; one list per page, as the save is
         uklady: mod.uklady.utworzUklady({ start: widok, czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel: wlasciciel && !bezDomu }) }));
   };
-  przZapis = (async () => {
-    if (!hasMiejsce()) return zrob('bez-domu', false, true);
-    const [ja, spis] = await Promise.all([askDoor(), czytaj('spis?rodzaj=widok/1&gdzie.nazwa=Start&ile=20').catch(() => null)]);
+  /* The house may keep silent just when the page opens (a train, a restart, the daily limit): the first question is asked again a few times, and when nothing answers, whoever needs Start next asks anew
+     and the windows that stand without the house take it when it is back. One lost question used to make Start „bez domu” until the page was reloaded (the second line, 25 Dec) */
+  const doSkutku = async p => { const od = Date.now(); for (const ms of [0, 600, 1800, 5000]) { if (ms) await new Promise(ok => setTimeout(ok, ms)); const r = await czytaj(p).catch(() => null); if (r && r.status && r.status !== 429 && r.status < 500) return r; if (Date.now() - od > 14000) break; } return null; };
+  const ten = przZapis = (async () => {
+    // siec: only until the house answers. Its families are not said to the other windows then: what holds there came from the house and stays
+    const wKarcie = async (siec = false) => { const w = await zrob('bez-domu', false, true); if (!siec) rodzZeStartu(w.z); w.z.naZmiane(() => { w.ruszony = true; if (!siec) queueMicrotask(() => rodzZeStartu(w.z)); }); return siec ? Object.assign(w, { siec }) : w; };
+    if (!hasMiejsce()) return wKarcie();
+    const [ja, spis] = await Promise.all([askDoor(), doSkutku('spis?rodzaj=widok/1&gdzie.nazwa=Start&ile=20')]);
+    if (!spis) { if (przZapis === ten) przZapis = null; przPonow(mod); return wKarcie(true); }
     // his own arrangements lie beside it as the same kind of thing (uklad.z = Start's id); one of them may be called „Start” too
     const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start' && !(x.cechy.uklad && (x.cechy.uklad.z || x.cechy.uklad.szkic))) : null;
-    if (!w) return zrob('bez-domu', false, true);
+    if (!w) return wKarcie();
     const wynik = await zrob(w.id, !!ja, false);
-    const z = wynik.z; rodzZeStartu(z); z.naZmiane(() => queueMicrotask(() => rodzZeStartu(z))); // his families hold in every window (54e-rodziny.js)
+    const z = wynik.z, mow = () => { if (z.stan().wersja != null) rodzZeStartu(z); }; mow(); z.naZmiane(() => queueMicrotask(mow)); // his families hold in every window (54e-rodziny.js); a Start the house has not answered about yet knows none and says none
     // back to the tab: catch up with what other devices did (one pulse, then the difference only when the house moved)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { if (wynik.wlasciciel) z.schowaj(); return; }
@@ -71,9 +78,22 @@ function przZapisStart(mod) {
         .then(d => { if (d && (d.zmieniony || d.scalono)) for (const p of PRZ.values()) p.inst?.naDane(); }).catch(() => {});
     });
     if (wynik.wlasciciel) addEventListener('pagehide', () => z.schowaj());
-    return wynik;
+    setTimeout(przPoSieci, 0); return wynik;
   })();
-  return przZapis;
+  return ten;
+}
+/* Start stands without the house only because the house did not answer: it is asked again, less and less often, and when it does the windows are drawn anew */
+let przPonowT = 0, przPonowIle = 0;
+const przBezSieci = () => [...PRZ].filter(([, p]) => p.zp && p.zp.siec);
+function przPonow(mod) {
+  if (przPonowT) return;
+  przPonowT = setTimeout(async () => { przPonowT = 0; if (!przBezSieci().length) { przPonowIle = 0; return; } if (!document.hidden) { przPonowIle++; const zp = await przZapisStart(mod).catch(() => null); if (zp && !zp.siec) { przPonowIle = 0; return; } } przPonow(mod); }, Math.min(600000, 15000 * 2 ** przPonowIle));
+}
+function przPoSieci() {
+  for (const [id, p] of przBezSieci()) {
+    const odnow = () => { if (PRZ.get(id) !== p) return; if (RT.get(id)) { RT.get(id).key = null; refreshWin(id); } else podlogaOdNowa(); };
+    if (p.zp.ruszony) jtoast(t('Dom znowu odpowiada. To, co przestawiłeś na Starcie bez niego, jest tylko w tej karcie.'), { label: t('Weź Start z domu'), act: odnow }, 20000); else odnow();
+  }
 }
 const przKolor = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 /* `swoje`: the families as the data brought them, for Start, which keeps his over them in its own rule (54e-rodziny.js); a desk of a tab takes the ones that hold everywhere */
@@ -246,7 +266,7 @@ function renderPrzestrzen(box, c) {
       nowyProjekt: at => nowyProjekt(at),
       // napis „gość: tylko w tej przeglądarce” w pasku prowadzi do tych samych drzwi co okno słowa
       wejdz: hasMiejsce() && !zp.wlasciciel && !zp.bezDomu ? () => wejdzJakoWlasciciel().then(() => jtoast(t('Jesteś w środku jako właściciel: słowa idą już do agentów. Układ Przestrzeni zacznie zapisywać się w domu po przeładowaniu strony.'), { label: t('Przeładuj'), act: () => location.reload() }, 12000))
-        .catch(e => jtoast(t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)), null, 9000)) : null,
+        .catch(e => jtoast(t('Drzwi nie wpuściły: {0}', bezSieci(e).slice(0, 160)), null, 9000)) : null,
       startTutaj: v => { if (v === undefined) return lsGet(PRZ_START) === '1'; lsSet(PRZ_START, v ? '1' : '0'); jtoast(v ? t('Jaskinia będzie się otwierać na zakładce „Start”.') : t('Jaskinia otwiera się tam, gdzie ją zostawisz.')); return v; },
     };
     let rysujT = null; if (pdl) Object.assign(powloka, pdl.powloka({ mod, zp, pasek, inst: () => inst }));
@@ -265,7 +285,7 @@ function renderPrzestrzen(box, c) {
     // what was laid from another tab lies down when Start is on the screen again (behind a tab it has no size, so no place to put it)
     let naEkranie = false; const roS = new ResizeObserver(() => { const w = miejsce.clientWidth > 0; if (w && !naEkranie && !(pdl && pdl.zapis)) requestAnimationFrame(() => { if (zywa) startWez(inst.api, miejsce); }); naEkranie = w; }); roS.observe(miejsce); c.onDispose(() => roS.disconnect());
     updateHead(id); pdl?.gotowe?.(inst);
-  }).catch(err => { console.error(err); czeka.textContent = t('Przestrzeń nie dała się wczytać: {0}', String(err && err.message || err)); });
+  }).catch(err => { console.error(err); czeka.textContent = t('Przestrzeń nie dała się wczytać: {0}', bezSieci(err)); });
 }
 /* Strojenie (oko 1b, umowa § 7): mięsistość i wygląd Przestrzeni jako okno powłoki, które stawia się obok Przestrzeni.
    Presety Spokój / Rzemiosło / Soczyście z odczucie.mjs (PRESETY_ODCZUCIA; fala tylko w Soczyście), wyłączniki efektów,
@@ -308,7 +328,7 @@ function renderStrojenie(box, c) {
       h('div', { class: 'prz-str-st' }, h('button', { class: 'jk-tb prz-g', type: 'button', text: t('Kopiuj dla agentów'), title: t('Wartości jako JSON do schowka'),
         onclick: () => { const z = {}; for (const d of dekl) z[d.nazwa] = wart(d.nazwa); B.copyText(JSON.stringify(z, null, 1), t('Skopiowane: {0} pokręteł jako JSON.', Object.keys(z).length)); } })));
   }
-  przLaduj().then(m => { if (!zywe) return; mod = m; PRZ_STROJ_SLUCH.add(odswiez); rysuj(); }).catch(err => { wrap.textContent = t('Strojenie nie dało się wczytać: {0}', String(err && err.message || err)); });
+  przLaduj().then(m => { if (!zywe) return; mod = m; PRZ_STROJ_SLUCH.add(odswiez); rysuj(); }).catch(err => { wrap.textContent = t('Strojenie nie dało się wczytać: {0}', bezSieci(err)); });
 }
 Object.assign(TYPES, {
   strojenie: { group: 'misc', name: 'Strojenie', glyph: 't_przestrzen', desc: 'Mięsistość i wygląd Przestrzeni: suwak, presety Spokój / Rzemiosło / Soczyście, wyłączniki efektów, „Kopiuj dla agentów”.', render: renderStrojenie },

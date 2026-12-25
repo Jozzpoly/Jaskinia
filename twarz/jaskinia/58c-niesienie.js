@@ -143,8 +143,7 @@ function rekaNadPustym(x, y, o) {
   if (!w || w.type !== 'wybor' || id === o.zOkna || !o.okno) return null;
   return { mowi: t('puść: otworzy się w tym oknie'), zaznacz: rekaKlasa(RT.get(id).el, 'cel'), poloz: () => {
     const x0 = o.okno(); if (!x0) return;
-    commit(t('zmiana okna na {0}', t(TYPES[x0.typ].name)), () => { const q = L.wins[id]; q.type = x0.typ; q.st = { ...x0.st }; q.pin = x0.pin || null; delete q.lost; });
-    focusWin(id); if (TYPES[x0.typ].group) rememberType(x0.typ);
+    oknoZmien(id, x0); // 50c-polka.js
   } };
 }
 /* windows that take a project of their own (dropThing): a game carried there plays, an empty one becomes its Karta */
@@ -179,7 +178,7 @@ function rekaDuch(o) {
 }
 function rekaZgas(S) { if (S.gasi) { S.gasi(); S.gasi = null; } }
 function rekaRysuj(S, x, y) {
-  if (!S.duch) { S.duch = rekaDuch(S.opis); document.body.append(S.duch); }
+  if (!S.duch) { S.duch = rekaDuch(S.opis); document.body.append(S.duch); S.opis.el?.classList.add('w-rece'); } // the thing is in his hand, so where it lay it pales
   rekaZgas(S);
   const c = S.cel = rekaCel(x, y, S);
   if (c && c.zaznacz && (!S.dotyk || S.ruszyl)) S.gasi = c.zaznacz() || null;
@@ -192,7 +191,7 @@ function rekaRysuj(S, x, y) {
   if (!S.obcy) rekaNadZakladka(x, y, () => { if (reka58 !== S) return; S.opis.zOkna = null; rekaRysuj(S, S.x, S.y); });
   return c;
 }
-function rekaSprzatnij(S) { rekaNadZakladka(); clearTimeout(S.czekaT); rekaZgas(S); S.duch?.remove(); S.duch = null; }
+function rekaSprzatnij(S) { rekaNadZakladka(); clearTimeout(S.czekaT); rekaZgas(S); S.duch?.remove(); S.duch = null; S.opis.el?.classList.remove('w-rece'); }
 async function rekaPolozyc(S, c, e) {
   if (!c || !c.poloz || c.nie) return false;
   if (S.opis.czekaj) { const w = await S.opis.czekaj.catch(() => null); if (w) S.opis.wpis = w; }
@@ -229,15 +228,15 @@ let rekaMenuOpis = null;
 function rekaOpisPod(e) {
   const cel = e.target.closest?.bind(e.target);
   if (!cel || e.target.closest('input, textarea, select')) return null;
-  const shelf = cel('.pk-r'); if (shelf) return shelf.rekaOpis || null;
+  const shelf = cel('.pk-r, .ch-tile.ob'); if (shelf) return shelf.rekaOpis || null;
   for (const z of REKA_ZRODLA) { const el = cel(z.sel); if (el) { const o = z.opis(el, e); if (o) return o; } }
   return null;
 }
 /* The menu of a thing that has none of its own, the same wherever it lies: it opens, takes a word about it, goes where he wants it. A project keeps its own menu, also by its name on its card
    (the matrix of 25 Dec: a tool said „Połóż na pulpicie” and had no „Otwórz”, and the names in the findings, the changes, the history and the empty window were dead under the hand) */
 function rzeczMenu(o, at) {
-  if (o.projekt && !o.wpisWazny && R[o.projekt]) { projektMenu(o.projekt, at); return; } // openMenu adds the three lines at its end
-  rekaMenuOpis = null; const w = rekaWpis(o) || {};
+  const w = rekaWpis(o) || {}; if (o.projekt && R[o.projekt] && (!o.wpisWazny || w.r === 'gra' || w.r === 'projekt')) { projektMenu(o.projekt, at); return; } // a game is its project here too; openMenu adds the three lines at its end
+  rekaMenuOpis = null;
   openMenu(null, [{ head: o.nazwa },
     w.r && w.r !== 'notatka' ? { label: t('Otwórz'), icon: w.r === 'gra' ? 'play' : 'float', act: () => startOtworz(w) } : null,
     ...rzeczMenuPozycje(o),
@@ -252,6 +251,20 @@ addEventListener('contextmenu', e => {
   setTimeout(() => { if (rekaMenuOpis === o) rzeczMenu(o, at); }, 0); // nobody else opened a menu for this thing (openMenu takes the description when it does)
   if (!e.target.closest('section.win') || e.target.closest('.rz-av, .rz-kto, .rz-cz-t, a.jk-a, .pk-r, .mt-tile, [data-dom-plik], [data-reka-repo], .cn-kb, .cn-w, .vr-a')) e.preventDefault(); // the browser's own menu would lie over ours
 }, true);
+
+/* ---------- two clicks open it, in every window ----------
+   On the Wall and on Start two clicks on a project open its card over 90% of the screen, and Esc comes back. On the map, in the Kataster, the Spis, the statistics, the history and the changes the same two clicks
+   did nothing (measured 25 Dec, eight windows). One click still only picks the project. Two clicks on a word of a note pick the word, as anywhere: that is how he copies a sentence */
+const REKA_WLASNY_DWUKLIK = new Set(['sciana', 'przestrzen', 'zagraj']); // the Wall and Start have it themselves; in „Do zagrania” the first click has already opened the game
+document.addEventListener('dblclick', e => {
+  const win = !e.defaultPrevented && !e.button && !phone && e.target.closest?.('section.win'), w = win && L.wins[win.dataset.id];
+  if (!w || REKA_WLASNY_DWUKLIK.has(w.type) || w.type === 'wybor' || Date.now() - oknoZmienione < 700 || e.target.closest('input, textarea, select, button.jk-tb')) return;
+  let o = null; try { o = rekaOpisPod(e) || rekaOpisPod({ target: document.elementFromPoint(e.clientX, e.clientY) || e.target }); } catch (err) { console.error(err); } // the first click may have drawn the window anew: the row under the hand is another node by now
+  if (!o || !o.projekt || o.wpisWazny || !R[o.projekt]) return;
+  const zazn = getSelection(), slowo = zazn && zazn.anchorNode && e.target.contains(zazn.anchorNode) ? String(zazn).trim().toLowerCase() : ''; if (slowo && !String(o.nazwa).toLowerCase().includes(slowo)) return; // over a drawing the browser picks a word that lies somewhere near: that one is nobody's
+  e.preventDefault(); try { getSelection().removeAllRanges(); } catch { /* nothing selected */ }
+  select(o.projekt, 'menu'); openWinOfType('karta', { free: true, lens: true });
+});
 
 /* ---------- Ctrl+C and Ctrl+V, for anything the hand can take ----------
    On a desk they have worked like in a system since 24 December (przestrzen/dom.mjs, SCHOWEK): what he copies on one goes down on another. A project on the map, a card on the
@@ -290,7 +303,7 @@ function niesRzecz(e, opis, { dotyk = e.pointerType === 'touch', nieudane = null
     if (document.activeElement?.tagName === 'IFRAME') window.focus();
   };
   const pokaz = () => {
-    if (!S.wyszlo) { if (topWinAt(S.x, S.y) === S.opis.zOkna && !rekaNadPolem(S.x, S.y, S.opis)) return; S.wyszlo = true; }
+    if (!S.wyszlo) { if (topWinAt(S.x, S.y) === S.opis.zOkna && !rekaNadPolem(S.x, S.y, S.opis) && !S.opis.uSiebie?.(S.x, S.y)) return; S.wyszlo = true; } // uSiebie: the thing has a place to go inside its own window (a parcel on the map)
     rekaRysuj(S, S.x, S.y);
   };
   const rusz = q => {
@@ -380,10 +393,6 @@ REKA_ZRODLA.push(
     const win = el.closest('section.win'), name = el.closest('[data-repo]')?.dataset.repo;
     if (!win || !name || !R[name]) return null;
     return el.matches('.play-tile') ? rekaOpisGry(name, win.dataset.id) : rekaOpisProjektu(name, win.dataset.id);
-  }, nieudane: (el, x0, y0) => q => { // he pulls a parcel inside the map to put it elsewhere, and the map lays itself out: say where he can (his 24 Dec 18:15: „zbyt pojebane, jak sztywne”)
-    const win = el.closest('section.win')?.dataset.id;
-    if (win && el.matches('.parcel') && topWinAt(q.clientX, q.clientY) === win && Math.hypot(q.clientX - x0, q.clientY - y0) > 40 && TYPES.przestrzen)
-      jtoast(t('Mapa działek układa się sama, według wielkości projektów. Na Starcie każdy kafel kładziesz, gdzie chcesz.'), { label: t('Pokaż Start w tym oknie'), act: () => setType(win, 'przestrzen') }, 9000);
   } },
   // a work, a tool and a kind of window in „Warsztat” (25 Dec: pulled by its picture a work came out as a note full of „data:image/webp;base64…”)
   { sel: '.wr-k[data-praca], .wr-k[data-gosc], .wr-k[data-okno]', opis: el => {
@@ -391,6 +400,7 @@ REKA_ZRODLA.push(
     return rekaOpisWpisu(d.praca ? { r: 'rzecz', id: d.praca, k: 'siedlisko', n } : d.gosc ? { r: 'rzecz', id: d.gosc, k: 'gosc', n } : { r: 'okno', okno: d.okno }, n, { obraz });
   } },
   // the tiles of an empty window: a kind of window or a tool
+  { sel: '.ch-tile.ob', opis: el => (el.rekaOpis ? { ...el.rekaOpis } : null) },
   { sel: '.ch-tile[data-type], .ch-tile[data-gosc]', opis: el => { const d = el.dataset, n = el.querySelector('b')?.textContent || ''; return rekaOpisWpisu(d.gosc ? { r: 'rzecz', id: d.gosc, k: 'gosc', n } : { r: 'okno', okno: d.type }, n); } },
   // the name of a project anywhere else: a link to it (the findings, the changes), a row that is about it (the facts of the year, the ridges of the history). One mark for whatever window comes next: data-projekt
   { sel: 'a[href^="#repo~"], [data-projekt]', opis: el => { const n = el.dataset.projekt || decodeURIComponent(el.getAttribute('href').slice(6)); return R[n] ? rekaOpisProjektu(n, el.closest('section.win')?.dataset.id) : null; } },
@@ -437,7 +447,7 @@ document.addEventListener('pointerdown', e => {
     if (inner && inner !== el && el.contains(inner) && !inner.matches('.spis-b') && !el.matches('.play-tile, .cn-kb, .cn-w')) return;
     if (e.pointerType === 'touch' && el.closest('.jk-menu')) return;
     const opis = z.opis(el, e); if (!opis) continue;
-    return niesRzecz(e, opis, { nieudane: z.nieudane && z.nieudane(el, e.clientX, e.clientY) });
+    return niesRzecz(e, { el, ...opis }, { nieudane: z.nieudane && z.nieudane(el, e.clientX, e.clientY) });
   }
 }, true);
 document.head.append(h('style', { id: 'jk-reka-styl', text: `
@@ -445,7 +455,7 @@ document.head.append(h('style', { id: 'jk-reka-styl', text: `
 .jk-reka .znak{grid-row:1/3;width:34px;height:34px;border-radius:7px;overflow:hidden;background:var(--plate)}.jk-ghost.jk-reka .znak>img{width:100%;height:100%;object-fit:cover}.jk-reka .znak>canvas,.jk-reka .znak>svg{max-width:30px;max-height:30px}
 .jk-ghost.jk-reka b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .jk-ghost.jk-reka span.co{grid-column:2;margin:0;font-size:13px;font-weight:650;color:var(--hand);text-wrap:balance}.jk-ghost.jk-reka.nie{border-color:var(--rule-2)}.jk-ghost.jk-reka.nie span.co{color:var(--ink-3);font-weight:500}
-.jk .reka-cel{outline:2px solid var(--hand)!important;outline-offset:-2px}.jk .jk-tab.reka-cel{background:color-mix(in srgb,var(--hand) 22%,transparent)}
+.jk .w-rece{opacity:.4}.jk .reka-cel{outline:2px solid var(--hand)!important;outline-offset:-2px}.jk .jk-tab.reka-cel{background:color-mix(in srgb,var(--hand) 22%,transparent)}
 .jk.reka-niesie,.jk.reka-niesie *{cursor:grabbing!important;user-select:none}.jk.dragging.reka-niesie .wbody{pointer-events:auto}
 .rz-gr>.rz-av,.rz-kto small,.rz-cz-t,[data-reka-repo] h1,[data-reka-repo]>:first-child,.cn-w,.mt-tile,[data-dom-plik]{cursor:grab}
 .jk.phone :is(.rz-gr>.rz-av,.rz-kto small,.rz-cz-t,.play-tile,.cn-kb,.cn-w,.mt-tile,[data-reka-repo] h1,.spis-r,.krow>.khead,a.jk-a){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

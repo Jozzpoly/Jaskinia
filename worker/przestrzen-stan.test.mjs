@@ -733,3 +733,23 @@ test('skład kafli (regula.sklad) scala się po częściach: dwa urządzenia zmi
   assert.equal(x.dokument.regula.sklad.opis, 'nigdy');
   assert.deepEqual(x.ustapione.reszta.map((r) => [r.klucz, r.id, r.nasze, r.ich]), [['sklad', 'opis', 'zawsze', 'nigdy']]);
 });
+
+// Druga linia, 25 XII: strona weszła, dom akurat milczał, on przestawił kafel i zmienił rodzinę. Gdy dom się odezwał, jego ruch ginął, a do domu szła stara treść.
+const zUkladem = () => { const dom = new Atrapa(); dom.zapisz({ nazwa: 'Start', uklad: { miejsca: { a: { x: 1, y: 1, z: 'reka' }, b: { x: 2, y: 2, z: 'reka' }, c: { x: 3, y: 3, z: 'reka' } }, grupy: [] }, regula: { v: 1, miara: 'a28', rodziny: { stary: 'f1' } } }, 'jozz', '2026-12-10T09:00:00.000Z'); return dom; };
+test('PS23. ruch zrobiony, zanim dom pierwszy raz odpowiedział, zostaje: wchodzi do jego układu z domu, a sąsiadów rozsuniętych na cudzym obrazie nie niesie', async () => {
+  const dom = zUkladem(), { st, z } = zbuduj({ dom }); dom.wymus = [{ czytaj: 1, siec: 1 }]; await st.start(); assert.equal(st.stan().wersja, null);
+  st.aktReki([m('a', 50, 60), m('b', 90, 90, { zrodlo: 'regula' })]); st.regula({ v: 1, miara: 'a28', rodziny: { nowy: 'moja:x' } }); await z.minie(60000);
+  const w = dom.widok.cechy; assert.deepEqual([w.uklad.miejsca.a.x, w.uklad.miejsca.a.y], [50, 60]); assert.deepEqual([w.uklad.miejsca.b.x, w.uklad.miejsca.c.x], [2, 3], 'reszta jego układu stoi'); assert.deepEqual(w.regula.rodziny, { stary: 'f1', nowy: 'moja:x' }); assert.equal(st.stan().wKolejce, false);
+});
+test('PS23b. ten sam ruch, gdy pierwszy odzywa się dom pytany przy wysyłaniu: strona dowiaduje się o scalonym układzie przed zapisem, nie dopiero po przeładowaniu', async () => {
+  const dom = zUkladem(), { st, z } = zbuduj({ dom, pytajDalej: true }); dom.wymus = [1, 2].map(() => ({ czytaj: 1, siec: 1 })); await st.start(); const widziane = []; st.naZmiane(() => widziane.push([st.dokument.uklad.miejsca.a?.x, st.dokument.uklad.miejsca.b?.x, dom.zapisy.length]));
+  st.aktReki([m('a', 50, 60)]); await z.minie(60000); assert.ok(widziane.some(([a, b, n]) => a === 50 && b === 2 && n === 0), JSON.stringify(widziane)); assert.equal(dom.widok.cechy.uklad.miejsca.b.x, 2);
+});
+test('PS24. dom milczy przy wejściu: Start pyta dalej sam i staje taki, jaki leży w domu; bez jego ruchów nic nie idzie do domu', async () => {
+  const dom = zUkladem(); let narysowany = 0; const { st, z, powiedziane } = zbuduj({ dom, pytajDalej: true }); dom.wymus = [1, 2, 3].map(() => ({ czytaj: 1, siec: 1 })); await st.start(); assert.equal(st.stan().powod, 'odczyt'); assert.equal(st.dokument.uklad.miejsca.a, undefined); let odcisk = JSON.stringify(st.dokument); st.naZmiane(() => queueMicrotask(() => { const o = JSON.stringify(st.dokument); if (o !== odcisk) { odcisk = o; narysowany++; } })); // tak rysuje strona (dom.mjs, zDomu)
+  await z.minie(5000); assert.equal(narysowany, 0); await z.minie(60000); assert.equal(narysowany, 1); assert.equal(st.dokument.uklad.miejsca.a.x, 1); assert.ok(!st.stan().powod); assert.equal(dom.zapisy.length, 0); assert.equal(powiedziane.filter(([k]) => k === 'odczyt').length, 1); await z.minie(600000); assert.equal(narysowany, 1, 'raz');
+});
+test('PS25. jedno zgubione pytanie to jeszcze nie „dom nie odpowiada”, a cofnięcie wersji dalej stawia treść domu zamiast naszej', async () => {
+  const dom = zUkladem(), { st, z, powiedziane } = zbuduj({ dom, probyOdczytu: [700, 2200] }); dom.wymus = [{ czytaj: 1, siec: 1 }]; const start = st.start(); await new Promise((r) => setImmediate(r)); await z.minie(5000); await start; assert.equal(powiedziane.length, 0); assert.equal(st.dokument.uklad.miejsca.a.x, 1);
+  st.aktReki([m('a', 50, 60)]); await z.minie(30000); assert.equal(dom.widok.cechy.uklad.miejsca.a.x, 50); const w = await st.cofnijWersje(); assert.ok(w.ok); assert.equal(st.dokument.uklad.miejsca.a.x, 1); assert.equal(st.stan().wKolejce, false);
+});

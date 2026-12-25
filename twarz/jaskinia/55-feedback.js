@@ -235,6 +235,14 @@ function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } cat
    because it was quiet, and a minute later the phone's layout stood on the computer in the middle of the game */
 let domPusty = false;
 const domSpotkany = (b = domBaza()) => !!(b.baza && Array.isArray(b.baza.spaces)); // has this browser ever taken his state from the house
+/* When the state did not fit, it went home without some of the long notes in the saved layouts (lzejszyStan, pulpity-w-domu.mjs). A saved one never changes after it is saved, so what is missing in the one that comes
+   is filled from the same one here, on both sides: otherwise it would look changed here, and one he took away on the phone would come back from the computer. In the trash it is the same saved one: thrown away on the laptop,
+   which never had the text, it came here empty and took the only text there was with it (the third reading, 25 Dec) */
+function zTekstamiStad() {
+  const zKosza = x => !!x && x.kind === 'saved' && !!x.data, ma = x => !!x && !!x.data && !!obj(x.data).notes, tu = new Map([...arr(store && store.trash).filter(zKosza).map(x => x.data), ...arr(store && store.saved)].filter(ma).map(x => [x.id, x.data.notes]));
+  const daj = x => (x && x.data && tu.has(x.id) ? { ...x, data: { ...x.data, notes: { ...tu.get(x.id), ...obj(x.data.notes) } } } : x);
+  return st => (!tu.size || !st || !Array.isArray(st.saved) ? st : { ...st, saved: st.saved.map(daj), ...(Array.isArray(st.trash) ? { trash: st.trash.map(x => (zKosza(x) ? { ...x, data: daj(x.data) } : x)) } : {}) });
+}
 function domPrzyjmij(stan, kopie, o = {}) {
   if (!stan || typeof stan !== 'object' || !Array.isArray(stan.spaces)) return;
   const teraz = domBaza(), b = o.przed && domSpotkany(o.przed) ? { ...teraz, baza: o.przed.baza } : teraz, obca = lsGet(KEY); // what was shared when the page asked: the answer has grown from it (stan-w-domu.mjs)
@@ -245,8 +253,8 @@ function domPrzyjmij(stan, kopie, o = {}) {
   // untouched gives way, a note or a tab of its own stays, and a layout changed on both sides comes from the house (15-store.js)
   // What this very browser sent on its way out and never heard back about is no other tab's work: everything here has grown from it (24 Dec: each reload
   // right after a move said „To samo zmieniło się w dwóch kartach naraz” to a man with one tab)
-  const znane = domSpotkany(b), nasz = !!stan.rev && arr(b.wyslane).includes(stan.rev), local = lsGet(KEY), obok = !znane && !nasz && domPusty;
-  takeForeign(JSON.stringify(stan), nasz ? partsOf(o.wspolny || stan) : znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(bezOkienKarty(store)) : null, !znane && !nasz && !obok);
+  const znane = domSpotkany(b), nasz = !!stan.rev && arr(b.wyslane).includes(stan.rev), local = lsGet(KEY), obok = !znane && !nasz && domPusty, pelny = zTekstamiStad();
+  takeForeign(JSON.stringify(pelny(stan)), nasz ? partsOf(pelny(o.wspolny || stan)) : znane ? partsOf(pelny(b.baza)) : obok ? pierwszyPrzodek(bezOkienKarty(store)) : null, !znane && !nasz && !obok);
   lastText = local; dirty = true; persistNow(); // the merged state is this tab's own now: written here, then (rarely) home
   if (Array.isArray(kopie)) {
     const mine = readBackups(), ids = new Set(mine.map(x => x.id));
@@ -285,13 +293,14 @@ function domStanStart() {
     domStan = m.stanWDomu({
       czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
       czytaj: () => pulpity.czytaj().then(r => new Promise(tak => gdyRekaWolna(() => tak(r)))), // the state builds the bar anew: not under a pressing hand (53-dane-zywe.js)
-      zapisz: pulpity.zapisz, waga: pulpity.waga, lokalny,
+      zapisz: pulpity.zapisz, waga: pulpity.waga, lzejszy: pulpity.lzejszy, lokalny,
       przyjmij: domPrzyjmij, przodek: domBaza,
       wysylam: stan => { const b = domBaza(); if (stan && stan.rev) lsSet(KEY_DOM, JSON.stringify({ ...b, wyslane: [stan.rev, ...arr(b.wyslane).filter(x => x !== stan.rev)].slice(0, 6) })); },
       zapisano: domWspolny,
       powiedz: (kod, x) => {
         logEv(t('dom: {0}', kod));
-        if (kod === 'za-duzy') jtoast(t('Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zapisy „całej Jaskini” (Ustawienia → Zapisane układy).', Math.round(x.bajtow / 1024)), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);
+        if (kod === 'za-duzy') jtoast(t('Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zwykle długie notatki i zapisy „całej Jaskini” (Ustawienia → Zapisane układy).', Math.round(x.bajtow / 1024)), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);
+        if (kod === 'bez-tekstow') jtoast(t('Zapisane układy ważą za dużo, żeby przejść całe na inne urządzenie. Długie notatki z nich ({0}) zostają tylko w tej przeglądarce, a reszta idzie jak zawsze.', x.zapisy.slice(0, 3).join(', ') + (x.zapisy.length > 3 ? '…' : '')), { label: t('Pokaż'), act: () => openSettings('uklady') }, 12000);
         if (kod === 'kopie-za-duze') logEv(t('dom: kopie ważą {0} KB, idą bez nich', Math.round(x.bajtow / 1024)));
       },
     });
@@ -299,7 +308,7 @@ function domStanStart() {
     document.addEventListener('visibilitychange', () => { if (document.hidden) domStan.schowaj(); });
     addEventListener('pagehide', () => domStan.schowaj());
     domStan.start().then(() => logEv(t('dom: stan wczytany'))).finally(domStanJuz);
-  }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', String(e && e.message || e).slice(0, 80))); });
+  }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', bezSieci(e).slice(0, 80))); });
 }
 
 /* ---------- „Wejdź jako właściciel” prosto z okna słowa (R2, 15 XII 2026, linia Fable) ----------
@@ -375,7 +384,7 @@ function uwagaPop(anchor, liveId, opt) {
     if (miejsceJa) { doDomu(text); return; }
     if (!hasMiejsce()) { jtoast(t('Zostało tylko w tej przeglądarce: ta strona nie ma domu, więc do agentów nie poszło.'), pokaz, 9000); return; }
     jtoast(t('Zostało tylko w tej przeglądarce: jesteś tu gościem, więc do agentów nie poszło.'),
-      { label: t('Wejdź jako właściciel i wyślij'), act: () => wejdzJakoWlasciciel().then(() => doDomu(text)).catch(e => jtoast(t('Drzwi nie wpuściły: {0}. Słowo czeka w tej przeglądarce.', String(e && e.message || e).slice(0, 160)), pokaz, 12000)) }, 15000);
+      { label: t('Wejdź jako właściciel i wyślij'), act: () => wejdzJakoWlasciciel().then(() => doDomu(text)).catch(e => jtoast(t('Drzwi nie wpuściły: {0}. Słowo czeka w tej przeglądarce.', bezSieci(e).slice(0, 160)), pokaz, 12000)) }, 15000);
   };
   if (typeof wlPole === 'function') wlPole(inp); // „@” i „@wake” podpowiadają także tutaj; przed keydown pola (55f)
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape' || (e.key === '.' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); close(); } }); // Ctrl+. again closes it
@@ -386,7 +395,7 @@ function uwagaPop(anchor, liveId, opt) {
   const goscStan = h('small', { class: 'uw-gosc-s', role: 'status' });
   const drzwiB = h('button', { class: 'btn uw-drzwi', type: 'button', text: t('Wejdź jako właściciel'), onclick: () => {
     drzwiB.disabled = true; goscStan.textContent = t('Przeglądarka pyta o odcisk albo PIN…');
-    wejdzJakoWlasciciel().then(() => { rysujDokad(); inp.focus(); }).catch(e => { drzwiB.disabled = false; goscStan.textContent = t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)); });
+    wejdzJakoWlasciciel().then(() => { rysujDokad(); inp.focus(); }).catch(e => { drzwiB.disabled = false; goscStan.textContent = t('Drzwi nie wpuściły: {0}', bezSieci(e).slice(0, 160)); });
   } });
   const gosc = h('div', { class: 'uw-gosc', hidden: true }, goscZd, h('div', { class: 'jk-row' }, drzwiB, goscStan));
   function rysujDokad() {

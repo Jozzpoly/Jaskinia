@@ -116,10 +116,13 @@ function celOkna(id) {
   else if (c.okna !== okna) { cele.delete(id); return null; } // he went on to another conversation, another work
   return c.a;
 }
+/* a desk is what he looks at, also when none of its windows holds a thing: the bar said another project's name over it (Grok Bot in the house, 25 Dec). One that lies in the house has the
+   house's address, good for anybody; his own is known to his devices */
+const adresPulpitu = () => (space.dom && /^[0-9a-z]{26}$/.test(space.dom.id || '') ? sciezkaAdresu({ id: space.dom.id, nazwa: space.dom.nazwa || '' }) : '/jaskinia/#uklad~' + space.id);
 function pasekAdresu() { if (!pasekRaf) pasekRaf = requestAnimationFrame(() => { pasekRaf = 0; ustawPasek(); }); }
 function ustawPasek() {
   if (!store || !L || (typeof backGuard !== 'undefined' && backGuard.on) || adresCzeka) return;
-  const a = L.focus ? celOkna(L.focus) || adresOkna(L.focus) : null, w = a && a.id ? sciezkaAdresu(a) : store.sel ? '/jaskinia/#repo~' + store.sel : '/jaskinia/';
+  const a = L.focus ? celOkna(L.focus) || adresOkna(L.focus) : null, w = a && a.id ? sciezkaAdresu(a) : pulpitTu() ? adresPulpitu() : store.sel ? '/jaskinia/#repo~' + store.sel : '/jaskinia/';
   if (!location.pathname.startsWith('/jaskinia') && !location.pathname.startsWith('/rzecz/')) return; // a host with other addresses keeps its own
   if (location.pathname + location.hash === w || decodeURI(location.pathname + location.hash) === w) return;
   try { history.replaceState(history.state, '', w); } catch { /* a host that forbids it keeps its own address */ }

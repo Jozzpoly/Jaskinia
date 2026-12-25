@@ -10,7 +10,7 @@ function rzZmienSlowo(s, zmiana) {
   const body = { op, co: 'poloz', rzecz: s.id, rodzaj: s.rodzaj || 'slowo/1', cechy, ...(Number.isInteger(s.wersja) ? { wersja: s.wersja } : {}) };
   return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) })
     .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
-    .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }))
+    .catch(e => ({ status: 0, d: { blad: bezSieci(e) } }))
     .then(({ status, d }) => {
       const ok = status >= 200 && status < 300 && d && d.ok !== false;
       if (ok) RZ.slowa.set(s.id, { ...s, cechy, ...(Number.isInteger(d.wersja) ? { wersja: d.wersja } : {}) });

@@ -82,6 +82,8 @@ function podlogaStan() {
   if (!PDL.zapis || !s.inst) return; // still loading: it reads the layout itself when it stands
   if (s.u !== space.id) { s.u = space.id; PDL.zapis.wczytaj({ cicho: true, sila: true }); s.inst.innyDokument(); } else PDL.zapis.wczytaj();
 }
+/* Start under the windows is made anew, when the house it stood without answers again (54-przestrzen.js) */
+function podlogaOdNowa() { if (!PDL.s.start) return; pdlZgas('start'); podlogaStan(); }
 /* before the tab goes: a note he is still writing, a folder left open, the place of the eye */
 function podlogaOdloz() { const s = pulpitTu() ? PDL.s[pdlRodzaj()] : null; if (s && s.inst && s.u === space.id) { try { s.inst.odloz(); } catch (err) { console.error(err); } if (PDL.zapis && s.rodzaj === 'd') PDL.zapis.schowaj(); } }
 

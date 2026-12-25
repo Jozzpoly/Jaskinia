@@ -240,7 +240,7 @@ export function nanies(dok, zmiany, { kto = null, kiedy }) {
 
 export function stanPrzestrzeni(o) {
   const { widok, czytaj, pisz, lokalny = null, teraz = () => Date.now(), zaplanuj = (f, ms) => setTimeout(f, ms), odwolaj = (u) => clearTimeout(u),
-    powiedz = () => {}, nowyOp = losowyOp, wlasciciel = false, ja = null, dawcy = {} } = o;
+    powiedz = () => {}, nowyOp = losowyOp, wlasciciel = false, ja = null, dawcy = {}, probyOdczytu = [], pytajDalej = false } = o;
   // Liczby granic jako dane: jedno miejsce (`liczby`), z którego klej je poda (np. z pokręteł); pojedyncze parametry z rundy 2
   // dalej działają; stan() je oddaje, żeby pasek i okno ustawień mogły je pokazać.
   const liczby = Object.freeze({ ...LICZBY_DOMYSLNE, ...Object.fromEntries(Object.keys(LICZBY_DOMYSLNE).filter((k) => Number.isFinite(o[k])).map((k) => [k, o[k]])),
@@ -274,7 +274,7 @@ export function stanPrzestrzeni(o) {
   const PROG_ZEGARA_MS = 5000;
   let przesuniecie = 0, przesuniecieZnane = false;
   const iso = () => new Date(teraz() + przesuniecie).toISOString();
-  const niewyslane = () => !rowne(s.nasz, s.przodek);
+  const niewyslane = () => !rowne(s.nasz, s.przodek || pustyDokument()); // bez przodka: czego nie było w pustym dokumencie, z którego ta karta wyszła
   const tresc = (d) => JSON.stringify(kanon(d));
 
   // --- pamięć lokalna ------------------------------------------------------------------------------------------------
@@ -340,7 +340,10 @@ export function stanPrzestrzeni(o) {
     return { wersja: x.wersja, cechy: x.cechy || {}, zmieniono: x.zmieniono || null };
   }
   // Treść z domu wchodzi do tej karty: bez własnych zmian po prostu ją bierzemy, z własnymi scalamy trójstronnie.
-  function przyjmijZDomu(d) {
+  // Ruchy zrobione, zanim dom pierwszy raz odpowiedział, wyrosły z pustego dokumentu, więc on jest ich przodkiem. Do 25 XII ginęły w chwili, gdy dom się odezwał, a po nich szła do domu stara treść (druga linia).
+  // Sąsiadów taki ruch rozsunął na obrazie, który nie był jego układem, więc wchodzi tylko to, co niosła ręka. zastap: treść domu ma stanąć zamiast naszej (cofnięcie wersji)
+  const tylkoReka = (dok) => { const d = kopia(dok), m = d.uklad.miejsca; for (const id of Object.keys(m)) if ((m[id].z || m[id].zrodlo || 'reka') !== 'reka') delete m[id]; return d; };
+  function przyjmijZDomu(d, { zastap = false } = {}) {
     const v = wersjaUkladu(d.cechy);
     if (v > WERSJA_UKLADU) {
       // dokument nowszej wersji: niczego w nim nie przepisujemy; karta pokazuje, co umie, i nie zapisuje
@@ -357,15 +360,17 @@ export function stanPrzestrzeni(o) {
       s.wersje = [...s.wersje, { przed: s.dom.wersja, po: d.wersja, kiedy: s.lokalnieKiedy || iso(), ...(s.ruchy > 0 ? { ruchow: s.ruchy } : {}) }].slice(-STOS_WERSJI);
       s.wlasna = d.wersja; s.ruchy = 0;
     }
-    if (!s.przodek || !niewyslane()) s.nasz = kopia(ich);
+    const bezPrzodka = !s.przodek && !zastap && niewyslane();
+    if (!bezPrzodka && (!s.przodek || !niewyslane())) s.nasz = kopia(ich);
     else {
-      const w = scalZRaportem(s.przodek, s.nasz, ich, { nasz: s.lokalnieKiedy, ich: d.zmieniono });
+      const w = scalZRaportem(s.przodek || pustyDokument(), bezPrzodka ? tylkoReka(s.nasz) : s.nasz, ich, { nasz: s.lokalnieKiedy, ich: d.zmieniono });
       s.nasz = w.dokument;
       if (wlasciciel && ileUstapionych(w.ustapione)) { dolozUstapione(w.ustapione); powiedz('ustapione', kopia(s.ustapione)); }
     }
     s.przodek = ich;
     s.dom = d;
     if (s.odrzucona && rowne(JSON.parse(s.odrzucona), s.nasz)) { /* dalej odrzucona */ } else s.odrzucona = null;
+    if (czekaNaDom) { czekaNaDom = false; if (timerOdczytu) { odwolaj(timerOdczytu); timerOdczytu = null; } ponowienOdczytu = 0; if (s.powod === 'odczyt') s.powod = null; zmiana(); } // pierwszy raz od wejścia, któremu dom nie odpowiedział: obraz staje z tego, co przyszło, zanim cokolwiek wyjdzie
   }
 
   // Widok dla modelu: miejsca w nazwach miejsce/1 (szer, wys, zrodlo), bo tak czyta je model (rozmiarRzeczy, zAktuReki).
@@ -413,20 +418,39 @@ export function stanPrzestrzeni(o) {
       if (z.ustapione && typeof z.ustapione === 'object') s.ustapione = { ...pusteUstapione(), ...z.ustapione };
       if (z.przodek && z.nasz) { s.przodek = z.przodek; s.nasz = z.nasz; ostatniZapis = tresc(z.nasz); s.dom = { wersja: z.wersja, cechy: {}, zmieniono: null }; }
     }
-    try {
-      const akt = await aktDomu();
-      const d = await czytajWidok();
-      przyjmijZDomu(d);
-      if (Number.isInteger(akt)) s.znane.przeczytane(akt, { calosc: true });
-    } catch (e) {
+    let blad = null;
+    for (const ms of [0, ...probyOdczytu]) { // jedno zgubione pytanie to jeszcze nie „dom nie odpowiada”
+      if (ms) await new Promise((ok) => zaplanuj(ok, ms));
+      try {
+        const akt = await aktDomu();
+        const d = await czytajWidok();
+        przyjmijZDomu(d);
+        if (Number.isInteger(akt)) s.znane.przeczytane(akt, { calosc: true });
+        blad = null; break;
+      } catch (e) { blad = e; if (e && e.status && e.status < 500 && e.status !== 429) break; }
+    }
+    if (blad) {
       // dom nie odpowiedział: karta rysuje to, co ma (pamięć lokalna), a zapis spróbuje później
-      s.powod = 'odczyt'; powiedz('odczyt', e);
+      s.powod = 'odczyt'; powiedz('odczyt', blad);
       if (!s.przodek) s.dom = null;
+      czekaNaDom = true; zaplanujOdczyt();
     }
     zapiszLokalnie();
     if (wlasciciel && niewyslane()) zaplanujWysylke();
     zmiana();
     return obraz();
+  }
+  // Start, który nie doczekał się domu, pyta dalej, coraz rzadziej, i staje taki, jaki leży w domu, bez przeładowania strony (rysuje go ten, kto słucha naZmiane)
+  const zDomu = () => !!(s.dom && s.dom.cechy && Object.keys(s.dom.cechy).length);
+  let timerOdczytu = null, ponowienOdczytu = 0, czekaNaDom = false;
+  function zaplanujOdczyt() {
+    if (!pytajDalej || timerOdczytu) return;
+    timerOdczytu = zaplanuj(async () => { timerOdczytu = null; if (czekaNaDom && !await doczytaj()) zaplanujOdczyt(); }, Math.min(300000, 5000 * 2 ** ponowienOdczytu++));
+  }
+  async function doczytaj() {
+    if (zDomu()) return true;
+    try { przyjmijZDomu(await czytajWidok()); } catch { return false; }
+    zapiszLokalnie(); if (wlasciciel && niewyslane()) zaplanujWysylke(); zmiana(); return true;
   }
   async function aktDomu() { const r = await czytajJson('puls'); return r.status === 200 ? r.odp.akt : null; }
 
@@ -496,6 +520,7 @@ export function stanPrzestrzeni(o) {
     if (s.odrzucona && s.odrzucona === tresc(s.nasz)) return 'odrzucona';
     if (!s.dom || !Number.isInteger(s.dom.wersja) || !s.dom.cechy || !Object.keys(s.dom.cechy).length) {
       try { przyjmijZDomu(await czytajWidok()); } catch (e) { s.licznik.bledowSieci++; przerwij('siec', e); return 'blad-sieci'; }
+      if (!niewyslane()) { zapiszLokalnie(); zmiana(); return 'bez-zmian'; }
     }
     for (let kolizji = 0; ; ) {
       const { t, c } = cialo();
@@ -622,7 +647,7 @@ export function stanPrzestrzeni(o) {
     if (status >= 200 && status < 300 && odp.ok !== false && odp.skutek !== 'propozycja') {
       s.wersje.pop();
       if (Number.isInteger(odp.wersja)) { s.znane.wlasny(odp.wersja - 1, odp.wersja); s.wlasna = odp.wersja; }
-      try { const d = await czytajWidok(); s.przodek = null; przyjmijZDomu(d); } catch (e) { powiedz('odczyt', e); }
+      try { const d = await czytajWidok(); s.przodek = null; przyjmijZDomu(d, { zastap: true }); } catch (e) { powiedz('odczyt', e); }
       zapiszLokalnie(); zmiana();
       return { ok: true, ruchow: Number.isInteger(g.ruchow) ? g.ruchow : null, kiedy: g.kiedy || null, ...obraz() };
     }
@@ -646,6 +671,6 @@ export function stanPrzestrzeni(o) {
   }
   function naZmiane(fn) { s.sluchacze.add(fn); return () => s.sluchacze.delete(fn); }
 
-  return { start, aktReki, regula, wyslij, schowaj, wszedl, dogon, cofnijWersje, zdanieCofniecia, przywrocMoje, zapomnijUstapione, stan, naZmiane, obraz, miejsca, grupy,
+  return { start, doczytaj, aktReki, regula, wyslij, schowaj, wszedl, dogon, cofnijWersje, zdanieCofniecia, przywrocMoje, zapomnijUstapione, stan, naZmiane, obraz, miejsca, grupy,
     get dokument() { return kopia(s.nasz); }, get licznik() { return { ...s.licznik }; }, get wersje() { return kopia(s.wersje); } };
 }

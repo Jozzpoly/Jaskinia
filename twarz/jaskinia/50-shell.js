@@ -146,7 +146,7 @@ async function cofnijNaStarcie(s0) {
     while (ile-- > 0 && H() === hh) undo(); // the next of them may be Start's again: then the rest wait for it in the same way
   }
 }
-function afterChange() { bezPustejPodlogi(L); closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
+function afterChange() { bezPustejPodlogi(L); closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); pasekAdresu(); }
 function updateUndoUI() {
   // the arrows of the bar are Ctrl+Z: what goes is the later of a move of the windows and a step in the work under the hand (52f)
   const hh = H(), u = zywaKolej(false) || hh.undo[hh.undo.length - 1] || (typeof pulpitCofka === 'function' ? pulpitCofka() : null), r0 = zywaKolej(true) || hh.redo[hh.redo.length - 1];
@@ -373,7 +373,7 @@ function apply() {
   startPasRysuj(); // the windows over Start, on its lower edge (54b-na-starcie.js)
   drawClosed(W, Hh);
   if (pelnyTel && (!phone || !L.wins[pelnyTel])) pelnyTelefon(null);
-  root.classList.toggle('has-max', !phone && !!L.max); root.classList.toggle('pulpit-tu', pulpitTu());
+  root.classList.toggle('has-max', !phone && !!L.max); root.classList.toggle('pulpit-tu', pulpitTu()); root.classList.toggle('pulpit-pusty', pulpitTu() && !allIds().length);
   root.classList.toggle('has-lens', !phone && !!L.max && !!L.lens);
   if (lensEl) lensEl.hidden = phone || !L.max || !L.lens;
   if (was !== phone) { for (const id of ids) updateHead(id); hideSheet(); logEv(phone ? t('tryb telefonu: jedno okno naraz ({0})', `${W}×${Hh}`) : t('tryb biurka ({0})', `${W}×${Hh}`)); }
@@ -808,9 +808,11 @@ function split(id, side, type = 'wybor') {
   if (isFloat(id)) return splitFloat(id, side, type);
   const nid = newWinId();
   if (phone) side = 'bottom';
-  if (commit(t('podział okna {0}', tname(id)), () => { if (!splitWin(L, id, side, nid, type)) return false; if (type === 'notatki') L.wins[nid].st.note = noteNew(); })) { focusWin(nid); if (phone) apply(); return nid; }
+  if (commit(t('podział okna {0}', tname(id)), () => { if (!splitWin(L, id, side, nid, type)) return false; if (type === 'notatki') L.wins[nid].st.note = noteNew(); })) { focusWin(nid); if (phone) apply(); else pustePisz(nid); return nid; }
   return null;
 }
+/* a window he has just made and that is empty: the field is ready for a few letters. Only from his hand: a layout that comes by itself takes no caret */
+const pustePisz = id => requestAnimationFrame(() => { if (L.wins[id]?.type === 'wybor' && L.focus === id && !pisze(document.activeElement)) RT.get(id)?.body.querySelector('.ch-s')?.focus({ preventScroll: true }); });
 /* dividing a floating window: the new window floats beside it (04_PC 00:50: "Pływające okno najpierw wstaw do układu" twice).
    Halves of a big float; a small one gets a twin next to it. */
 function splitFloat(id, side, type) {
@@ -832,7 +834,7 @@ function splitFloat(id, side, type) {
     L.floats.push({ id: nid, ...n, anchor: null });
   });
   if (!ok) return null;
-  focusWin(nid);
+  focusWin(nid); pustePisz(nid);
   return nid;
 }
 /* after a session of splitting (04_PC: about 20 "Pusty" windows), the empty ones go in one step */
@@ -1094,6 +1096,17 @@ function zapiszPrzejscie(r) {
   return krok;
 }
 const przeniesZMenu = (id, na) => { const r = przeniesNaZakladke(id, na); return !!r && !!zapiszPrzejscie(r); };
+/* a window dropped on „Pusty pulpit” in all desks, or sent there from its menu: a desk of its own, named after it. Ctrl+Z takes the window back, and the desk with it when nothing else has come to stand there */
+function oknoNaNowyPulpit(id) {
+  const z = store.spaces.find(s => s.L.wins[id]); if (!z || phone) return null;
+  const cur = store.cur, sp = nowyPulpit({ nazwa: lstr(nazwaOkna(z.L.wins[id]), 40) }), urodzony = JSON.stringify(znakPulpitu(sp)), precz = () => { // a desk he has named, painted or put something on stays
+    const i = store.spaces.findIndex(s => s.id === sp.id), s = store.spaces[i]; if (i < 0 || JSON.stringify(znakPulpitu(s)) !== urodzony) return;
+    if (store.cur === s.id) setSpace(z.id); store.spaces.splice(i, 1); delete hist[s.id]; renderTabs(); persist();
+  };
+  setSpace(cur); const r = przeniesNaZakladke(id, sp.id), krok = r && zapiszPrzejscie(r); if (!krok) { precz(); return null; }
+  const cofnij = krok.cofnij, ponow = krok.ponow; krok.cofnij = () => { const tak = cofnij(); if (tak) { precz(); wszRysuj(); } return tak; };
+  krok.ponow = () => { if (!store.spaces.some(s => s.id === sp.id)) { store.spaces.push(sp); renderTabs(); } const tak = ponow(); wszRysuj(); return tak; }; return sp;
+}
 const zakladkaPod = (x, y) => [...tabsEl.querySelectorAll('.jk-tab:not([hidden])')].find(b => { const r = b.getBoundingClientRect(); return r.width && x >= r.left && x <= r.right && y >= r.top - 8 && y <= r.bottom + 4; }) || null;
 function raiseFloat(id) {
   id = czyjBok(id) || id;
@@ -1360,7 +1373,7 @@ function openWinOfType(type, opts = {}) {
     // on a phone one window fills the screen whichever way it stands; over the layout, not in it: opened there, it cut his Start on the computer in half and Ctrl+Z was grey (a blind hand, 24 Dec)
     if (phone || !W) L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
     else if (opts.x == null && opts.y == null && naSlad(L, id, W, Hh)) floatIntoView(id); // where the last one of its kind stood
-    else if (pulpitTu() && opts.x == null && opts.y == null) L.floats.push({ id, ...miejsceNaPulpicie(type, id), anchor: null });
+    else if (pulpitTu() && opts.x == null && opts.y == null) L.floats.push({ id, ...miejsceNaPulpicie(type, id, opts.czyta), anchor: null });
     else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
   });
   focusWin(id);
@@ -1369,11 +1382,11 @@ function openWinOfType(type, opts = {}) {
   return id;
 }
 /* where a window opened on a desk stands (10-model.js, wolneMiejsceOkna). The size is of its kind: a tool and a game take a good half of the field, what is read from top to bottom comes as the
-   column it wants to be, a small window of the house (steps, sliders) as a panel. So four things opened one after another stand beside each other and nobody has to carry them */
-function miejsceNaPulpicie(type, bez = null) {
+   column it wants to be, a small window of the house (steps, sliders) as a panel. czyta: a link brought him to this one window (59-adresy.js), so it stands over the others rather than lower than half its height: „Co nowego” 240 px high in the last free corner showed one card and a half (25 Dec). So four things opened one after another stand beside each other and nobody has to carry them */
+function miejsceNaPulpicie(type, bez = null, czyta = false) {
   const W = stage.clientWidth, Hh = stage.clientHeight, pole = { w: W, h: poleH() }, kol = KOLUMNY[type], a = pdlApi(), k = a && a.kamera(), stoja = allIds().filter(x => x !== bez && !czyjBok(x) && x !== L.max).map(x => { const f = L.floats.find(q => q.id === x); return f ? floatPx(f, W, Hh) : rects.wins[x]; }).filter(Boolean);
   const ikony = a && k && a.t < 0.5 ? Object.values(a.cele()).map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h })) : [], praca = type === 'przyrzad' || type === 'gra';
-  const r = wolneMiejsceOkna(kol ? { w: kol + 60, h: Math.min(pole.h * 0.86, 720) } : String(type).startsWith(OKNO_PREF) ? { w: 400, h: Math.min(pole.h * 0.62, 520) } : { w: clamp((praca ? 0.54 : 0.44) * W, Math.min(560, W), 1300), h: Math.min(pole.h * (praca ? 0.88 : 0.8), 900), ...(praca ? { prop: 0.66 } : {}) }, pole, [...stoja, ...pdlZajete()], ikony);
+  const r = wolneMiejsceOkna(kol ? { w: kol + 60, h: Math.min(pole.h * 0.86, 720), min: czyta ? 0.55 : 0 } : String(type).startsWith(OKNO_PREF) ? { w: 400, h: Math.min(pole.h * 0.62, 520) } : { w: clamp((praca ? 0.54 : 0.44) * W, Math.min(560, W), 1300), h: Math.min(pole.h * (praca ? 0.88 : 0.8), 900), ...(praca ? { prop: 0.66 } : {}) }, pole, [...stoja, ...pdlZajete()], ikony);
   return { x: r.x / W, y: r.y / Hh, w: r.w / W, h: r.h / Hh };
 }
 /* the window shown big over the layout, 90% of the screen; Esc, its back button or a click beside it returns */
@@ -1567,6 +1580,7 @@ function projektMenu(name, at) {
     gra && gamesInWindow() && !B.tylkoWKarcie(r) ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(B.adresGry(r)); } } : null,
     chceZagrac(name, at),
     slowoPrzyProjektach([name], 'rzecz', at),
+    rodzMenu(name, at), // 54f-mapa-pod-reka.js
     r.url ? { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) } : null,
   ], at);
 }
@@ -1611,6 +1625,7 @@ function mapaMenu(id, at) {
     gry.length ? { label: t('Zagraj coś losowego'), desc: t('jeden z {0} projektów z grą, w oknie gry', gry.length), icon: 'play', act: () => zagrajLos(gry) } : null,
     w.z && w.z !== 1 ? { label: t('Cała mapa w oknie'), desc: t('przybliżenie 100%'), act: () => setZoom(id, 1) } : null,
     typeof nowyProjekt === 'function' ? { label: t('Nowy projekt…'), desc: t('nazwa i jedno zdanie; stanie między pozostałymi'), act: () => nowyProjekt(at) } : null,
+    { label: t('Ułóż mapę z danych'), desc: t('każdy wraca na miejsce według wielkości projektu; Ctrl+Z oddaje Twoje'), icon: 'reset', act: mapaOdNowa },
     typeof slowoTeraz === 'function' ? { label: t('Powiedz agentom o tym widoku'), icon: 'flag', act: () => slowoTeraz() } : null,
     { sep: true },
     { label: t('Menu okna…'), act: () => winMenu(id, null, at) },
@@ -2304,7 +2319,7 @@ function winMenu(id, anchor, at) {
       : { label: pelnyTel === id ? t('Wróć do układu') : t('Na cały ekran'), icon: pelnyTel === id ? 'restore' : 'max', act: () => toggleMax(id) },
     ...(!phone && fl && !w.st?.oglad ? miejscaWMenu(id) : []),
     !phone && fl && !h0 ? { label: t('Zawsze na wierzchu'), desc: t('zostaje nad innymi, także gdy klikasz w inne'), icon: 'pin', checked: !!L.floats.find(f => f.id === id).gora, act: () => commit(t('okno {0}: zawsze na wierzchu', tname(id)), () => { const q = L.floats.find(f => f.id === id); if (q.gora) delete q.gora; else q.gora = 1; }) } : null,
-    !phone && !h0 && store.spaces.length > 1 ? { label: t('Przenieś na zakładkę'), icon: 'dock', sub: b => openMenu(b, [{ head: t('Przenieś okno na zakładkę') }, ...store.spaces.filter(s => s.id !== store.cur).map(s => ({ label: spaceName(s), icon: PRESET_ICON[s.preset] || 't_karta', act: () => przeniesZMenu(id, s.id) }))]) } : null,
+    !phone && !h0 ? { label: t('Przenieś na zakładkę'), icon: 'dock', sub: b => openMenu(b, [{ head: t('Przenieś okno na zakładkę') }, { label: t('Nowy pulpit z tym oknem'), icon: 'plus', act: () => oknoNaNowyPulpit(id) }, ...store.spaces.filter(s => s.id !== store.cur).map(s => ({ label: spaceName(s), icon: PRESET_ICON[s.preset] || 't_karta', act: () => przeniesZMenu(id, s.id) }))]) } : null,
     bokTu(id) ? { label: bokOkna(id) ? t('Schowaj panel przy oknie') : t('Panel przy oknie'), desc: bokTwarze(id).map(x => x.nazwa).join(' · '), icon: 'info', hint: 'N', act: () => { if (bokOkna(id)) bokZamknij(id); else bokPrzelacz(id); } } : null,
     phone || czyjBok(id) ? null : { label: polkaOtwarta(id) ? t('Schowaj półkę') : t('Półka: co tu postawić'), icon: 't_wybor', hint: 'T', act: () => polkaPrzelacz(id) },
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
@@ -2648,7 +2663,8 @@ function adoptStore(next) {
     store.ust = next.ust; ustWez(); return;
   }
   const prevNotes = store.notes, tekst = sp => JSON.stringify(bezPatrzenia(sp.L));
-  for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id); if (!old || tekst(old) !== tekst(sp)) delete hist[sp.id]; }
+  // steps kept as whole layouts go when the layout has changed elsewhere, or going back would take that change off too. Those made after them that know their own way back (krokWspolny: a window to another desk, a parcel, a family) stay
+  for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id), hh = hist[sp.id]; if (!hh || (old && tekst(old) === tekst(sp))) continue; let i = hh.undo.length; while (i && hh.undo[i - 1].razem) i--; if (i < hh.undo.length) hist[sp.id] = { undo: hh.undo.slice(i), redo: [] }; else delete hist[sp.id]; }
   store = next;
   const keep = allWinIds(store);
   for (const id of [...RT.keys()]) if (!keep.has(id)) dropWin(id);
@@ -2686,7 +2702,7 @@ function restoreBackup(id, quiet) {
 }
 function saveCurrent(name) {
   const it = saveSpaceState(space, name);
-  jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => openSettings('uklady') });
+  jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => wszystkiePulpity(it.id) });
 }
 /* Settings stand at the right edge, so the left of the layout stays in sight while he tunes (S10, „Stroję, bo lubię”; a blind
    hand, 16 Dec: „Okno ustawień zasłania to, co stroję”). Centred, they covered the middle of every layout. */
@@ -2772,7 +2788,7 @@ function setSpace(id) {
   renderTabs(); updateUndoUI();
   apply();
   for (const wid of allIds()) refreshWin(wid);
-  persist(); nowyUklad(sp);
+  persist(); nowyUklad(sp); pasekAdresu();
 }
 /* his own layout of before stays his; once in a browser he hears what the starting one is now, and one click takes it (Ctrl+Z gives his back) */
 const NOWE_UKLADY = { start: 'Start ma nowy układ: jedna duża przestrzeń, a obok karta zaznaczonego projektu.', granie: 'Granie ma nowy układ: gra stoi na całą wysokość okna.', projekt: 'Projekt ma nowy układ: notatki nie stoją już dwa razy.' };
@@ -2787,8 +2803,7 @@ function uniqueName(base) {
   while (store.spaces.some(sp => sp.name === n)) n = `${base} ${i++}`;
   return n;
 }
-function addSpace(name, layout, preset, after, purpose = '', cicho = false) {
-  const id = uid('u');
+function addSpace(name, layout, preset, after, purpose = '', cicho = false, id = uid('u')) {
   const sp = { id, name: uniqueName(name), preset: preset || null, purpose, L: layout };
   const i = after ? store.spaces.findIndex(x => x.id === after) : -1;
   if (i >= 0) store.spaces.splice(i + 1, 0, sp); else store.spaces.push(sp);
@@ -2799,17 +2814,17 @@ function addSpace(name, layout, preset, after, purpose = '', cicho = false) {
 function newSpaceMenu(anchor) {
   const saved = store.saved.filter(x => x.kind === 'space').slice(0, 8);
   openMenu(anchor, [
-    { label: t('Pusty pulpit'), desc: t('kładziesz na nim ikony, karteczki i teczki, a okna stoją nad nim, gdzie chcesz'), icon: 't_przestrzen', act: () => nowyPulpit() },
+    { label: t('Pusty pulpit'), desc: t('kładziesz na nim ikony, karteczki i teczki, a okna stoją nad nim, gdzie chcesz'), icon: 't_przestrzen', act: () => krokNowego(store.cur, () => nowyPulpit()) },
     { sep: true },
     hasMiejsce() ? { label: t('Nowy projekt…'), desc: t('nazwa i jedno zdanie; stanie między Twoimi projektami'), icon: 'plus', act: () => nowyProjekt(null, anchor) } : null,
     hasMiejsce() ? { sep: true } : null,
     { head: t('Nowy układ') },
-    { label: t('Pusty: jedno okno do wypełnienia'), icon: 't_wybor', act: () => addSpace(t('Mój układ'), presetLayout('pusty')) },
-    { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => addSpace(spaceName(space) + ' ' + t('(kopia)'), remapLayout(L, new Set(), store.views), space.preset, space.id, space.purpose) },
+    { label: t('Pusty: jedno okno do wypełnienia'), icon: 't_wybor', act: () => krokNowego(store.cur, () => addSpace(t('Mój układ'), presetLayout('pusty'))) },
+    { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => krokNowego(store.cur, () => powielPulpit(space, L)) },
     hasMiejsce() ? { label: t('Pulpity w domu…'), desc: t('okna, które ktoś ułożył do jednej roboty i zostawił'), icon: 'archive', act: () => pulpityMenu(anchor) } : null,
     { sep: true }, { head: t('Gotowe układy') },
-    ...Object.entries(PRESETS).map(([k, n]) => ({ label: t(n), icon: PRESET_ICON[k], act: () => addSpace(t(n), presetLayout(k), k) })),
-    saved.length ? { sep: true } : null, saved.length ? { head: t('Z zapisanych') } : null,
+    ...Object.entries(PRESETS).map(([k, n]) => ({ label: t(n), icon: PRESET_ICON[k], act: () => krokNowego(store.cur, () => addSpace(t(n), presetLayout(k), k)) })),
+    saved.length ? { sep: true } : null, saved.length ? { head: t('Z zapisanych') } : null, saved.length ? { label: t('Wybierz z obrazków…'), desc: t('wszystkie zapisane i te, które masz otwarte'), icon: 'layers', act: () => wszystkiePulpity(saved[0].id) } : null,
     ...saved.map(x => ({ label: x.name, desc: dshort(new Date(x.at)), icon: 'archive', act: () => openSaved(x.id) })),
   ]);
 }
@@ -2836,7 +2851,7 @@ function spaceMenu(id, anchor, at) {
     ...pdlSiatkaMenu(sp.L, f => { if (id !== store.cur) setSpace(id); f(); }), // the grid and the desk (54c-podloga.js)
     { sep: true },
     ...pulpitWMenu(sp, anchor), // a desk that goes from hand to hand (59e-pulpit.js)
-    { label: t('Zapisz ten układ'), icon: 'save', hint: id === store.cur ? 'Ctrl+S' : null, act: () => { const it = saveSpaceState(sp); jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => openSettings('uklady') }); } },
+    { label: t('Zapisz ten układ'), icon: 'save', hint: id === store.cur ? 'Ctrl+S' : null, desc: t('wracasz do niego, kiedy chcesz, albo robisz z niego nowy'), act: () => { const it = saveSpaceState(sp); jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => wszystkiePulpity(it.id) }); } },
     { label: t('Przywróć…'), icon: 'reset', sub: b => openMenu(b, [
       { head: t('Przywróć „{0}” do…', spaceName(sp)) },
       sp.preset && PRESETS[sp.preset] ? { label: t('Ustawienia startowego „{0}”', t(PRESETS[sp.preset])), icon: PRESET_ICON[sp.preset], act: () => resetSpace(id) } : null,
@@ -2845,22 +2860,22 @@ function spaceMenu(id, anchor, at) {
       { sep: true }, { label: t('Wszystkie zapisane…'), icon: 'archive', act: () => openSettings('uklady') },
     ]) },
     // a copy keeps the way back to the start it came from (8 Dec; the owner, 18 Nov 21:34)
-    { label: t('Powiel'), icon: 'copy', act: () => addSpace(spaceName(sp) + ' ' + t('(kopia)'), remapLayout(sp.L, new Set(), store.views), sp.preset, id, sp.purpose) },
+    { label: t('Powiel'), icon: 'copy', act: () => krokNowego(store.cur, () => powielPulpit(sp)) },
     id === store.cur ? { label: t('Zamknij puste okna'), desc: emptyWins().length ? tn(emptyWins().length, 'okno „Pusty”', 'okna „Pusty”', 'okien „Pusty”') : t('nie ma pustych'), icon: 'close', disabled: !emptyWins().length, act: () => closeEmpty() } : null,
     { label: t('Eksportuj ten układ…'), icon: 'download', act: () => openSettings('dane') },
     { sep: true },
     i > 0 ? { label: t('Przesuń w lewo'), icon: 'arrowL', act: () => moveSpace(id, -1) } : null,
     i < store.spaces.length - 1 ? { label: t('Przesuń w prawo'), icon: 'arrowR', act: () => moveSpace(id, 1) } : null,
     { sep: true },
-    { label: t('Usuń układ (do kosza)'), icon: 'trash', danger: true, disabled: store.spaces.length < 2, act: () => deleteSpace(id) },
+    { label: t('Usuń układ (do kosza)'), icon: 'trash', danger: true, disabled: store.spaces.length < 2, act: () => zamknijPulpit(id) },
   ], at);
 }
 function moveSpace(id, d) {
   const i = store.spaces.findIndex(x => x.id === id), j = i + d;
   if (i < 0 || j < 0 || j >= store.spaces.length) return;
-  const [sp] = store.spaces.splice(i, 1);
+  const bylo = store.spaces.map(s => s.id), [sp] = store.spaces.splice(i, 1);
   store.spaces.splice(j, 0, sp);
-  renderTabs(); persist();
+  renderTabs(); persist(); krokKolejnosci(bylo);
 }
 function resetSpace(id) {
   if (id !== store.cur) setSpace(id);
@@ -2877,7 +2892,7 @@ function loadSavedInto(savedId, spaceId) {
   if (spaceId !== store.cur) setSpace(spaceId);
   const nl = layoutFromSaved(x.data);
   if (!nl) { jtoast(t('Tego zapisu nie da się odczytać.')); return; }
-  const before = clone(L);
+  const before = clone(L); glOdtworz(x.data);
   space.L = L = nl;
   pushUndo(t('wczytanie zapisu „{0}”', x.name), before);
   afterChange();
@@ -2887,9 +2902,25 @@ function openSaved(savedId) {
   const x = store.saved.find(s0 => s0.id === savedId);
   if (!x) return;
   if (x.kind === 'all') { restoreSavedAll(x); return; }
-  const nl = layoutFromSaved(x.data);
+  const nl = layoutFromSaved(x.data, true);
   if (!nl) { jtoast(t('Tego zapisu nie da się odczytać.')); return; }
-  addSpace(x.data.name || x.name, nl, x.data.preset, null, x.data.purpose || '');
+  const id = uid('u'); return krokNowego(store.cur, () => addSpace(x.name, glOsobno(nl, x.data, new Map(x.space ? [[x.space, id]] : [])), x.data.preset, null, x.data.purpose || '', false, id));
+}
+/* a new desk is a step like any other: Ctrl+Z takes it away and goes back to where he was. Untouched, it just goes; with anything of his on it, it waits in the trash. Until 25 Dec Ctrl+Z said „Nie ma czego cofnąć” */
+const znakPulpitu = x => [x.name, x.purpose, pulpitOdcisk(x.L), obj(obj(obj(x.L.podloga).d).regula).tlo || 0, arr(x.L.closed).map(c => c.id)]; // whether his hand has been on a new desk
+function krokNowego(skad, zrob) {
+  const przed = new Set(Object.keys(store.notes)), sp = zrob(); if (!sp || !store.spaces.includes(sp)) return sp || null;
+  const kartki = Object.keys(store.notes).filter(k => !przed.has(k)), tekst = new Map(kartki.map(k => [k, store.notes[k].text])); let wroci = null;
+  const odcisk = l => JSON.stringify(l.map(znakPulpitu).concat([kartki.map(k => (store.notes[k] || {}).text === tekst.get(k))])), bylo = odcisk([sp, ...glTylkoTu(sp)]);
+  krokWspolny(t('nowy pulpit „{0}”', spaceName(sp)), () => {
+    const teraz = store.spaces.find(q => q.id === sp.id), l = teraz && [teraz, ...glTylkoTu(teraz)], tu = store.cur; wroci = null; if (!l || store.spaces.length < 2) return;
+    if (odcisk(l) === bylo && store.spaces.length > l.length) { // nothing of his on it: it goes, and the copies of the pages with it
+      const z = zdejmijPulpity(l); wroci = { z, kartki: Object.fromEntries(kartki.filter(k => store.notes[k]).map(k => [k, store.notes[k]])) }; for (const k of kartki) delete store.notes[k];
+      if (z.some(q => q.sp.id === tu)) setSpace((store.spaces.find(s => s.id === skad) || store.spaces[0]).id);
+    } else { wroci = deleteSpace(sp.id, true); if (tu === sp.id && store.spaces.some(s => s.id === skad)) setSpace(skad); }
+    renderTabs(); persist();
+  }, [skad, sp.id], { ponow: () => { if (!wroci) return; if (wroci.z) { Object.assign(store.notes, wroci.kartki); postawPulpity(wroci.z); setSpace(sp.id); } else restoreTrash(wroci.id, true); } });
+  return sp;
 }
 function restoreSavedAll(x) {
   const before = makeBackup('przed wczytaniem zapisu');
@@ -2901,19 +2932,34 @@ function restoreSavedAll(x) {
   rebuildAll();
   jtoast(t('Wczytana cała Jaskinia z zapisu „{0}”.', x.name), before ? { label: t('Cofnij'), act: () => restoreBackup(before.id, true) } : null);
 }
+/* ---- a whole desk is his too: its name, its purpose, its place among the tabs and closing it are steps like any other, wherever he does it ----
+   Until 25 Dec only „Wszystkie pulpity” knew them; done from the tabs, Ctrl+Z said „Nie ma czego cofnąć” (Grok Bot's hand, 25 Dec) */
+function krokPulpitu(label, id, pole, na) {
+  const sp = store.spaces.find(x => x.id === id); if (!sp || sp[pole] === na) return false;
+  const bylo = sp[pole], wez = v => { const q = store.spaces.find(x => x.id === id); if (q) { q[pole] = v; renderTabs(); persist(); } }; wez(na); krokWspolny(label, () => wez(bylo), [id], { ponow: () => wez(na) }); return true;
+}
+function nazwijPulpit(id, nazwa) { const v = String(nazwa || '').trim().slice(0, 60), sp = store.spaces.find(x => x.id === id); return !!v && !!sp && v !== spaceName(sp) && krokPulpitu(t('nazwa pulpitu „{0}”', v), id, 'name', v); }
+function krokKolejnosci(bylo) {
+  const jest = store.spaces.map(s => s.id), wez = l => { const m = x => { const n = l.indexOf(x.id); return n < 0 ? l.length : n; }; store.spaces.sort((a, b) => m(a) - m(b)); renderTabs(); persist(); }; if (jest.join() === bylo.join()) return;
+  krokWspolny(t('kolejność pulpitów'), () => wez(bylo), [], { ponow: () => wez(jest) });
+}
+function zamknijPulpit(id) {
+  const sp = store.spaces.find(x => x.id === id), bylem = store.cur; let tr = sp && deleteSpace(id, true); if (!tr) return null; const nazwa = spaceName(sp), ile = store.trash.filter(x => x.kind === 'space' && obj(x.data).z === id).length;
+  const krok = krokWspolny(t('zamknięcie pulpitu „{0}”', nazwa), () => { const cur = store.cur; if (restoreTrash(tr.id, true) && bylem !== id && store.spaces.some(s => s.id === cur)) setSpace(cur); }, [], { ponow: () => { tr = deleteSpace(id, true) || tr; } });
+  jtoast(ile ? t('Pulpit „{0}” leży w koszu, a z nim {1} z jego wnętrza.', nazwa, tn(ile, 'pulpit', 'pulpity', 'pulpitów')) : t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } }); return tr;
+}
 function renameSpace(id) {
   const sp = store.spaces.find(x => x.id === id);
   const tab = tabsEl.querySelector(`[data-sp="${id}"]`);
   if (!sp) return;
-  if (!tab || tab.hidden || phone) { promptPop(phone ? spaceBtn : tabsW.querySelector('.jk-tall'), t('Nazwa układu'), sp.name, v => { if (v && v !== sp.name) { sp.name = v.slice(0, 60); renderTabs(); persist(); } }); return; }
+  if (!tab || tab.hidden || phone) { promptPop(phone ? spaceBtn : tabsW.querySelector('.jk-tall'), t('Nazwa układu'), sp.name, v => nazwijPulpit(id, v)); return; }
   closeMenus();
   const inp = h('input', { class: 'jk-tab-in', value: spaceName(sp), 'aria-label': t('Nazwa układu'), maxlength: 60 });
   let done = false;
   const end = ok => {
     if (done) return; done = true;
     const v = inp.value.trim();
-    if (ok && v && v !== spaceName(sp)) { sp.name = v; persist(); }
-    renderTabs();
+    if (!ok || !nazwijPulpit(id, v)) renderTabs();
   };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); end(false); } });
   inp.addEventListener('blur', () => end(true));
@@ -2935,32 +2981,39 @@ function promptPop(anchor, label, value, onOk, multi, at) {
 function purposeSpace(id, anchor) {
   const sp = store.spaces.find(x => x.id === id);
   if (!sp) return;
-  promptPop(anchor && anchor.isConnected ? anchor : (tabsEl.querySelector(`[data-sp="${id}"]:not([hidden])`) || (phone ? spaceBtn : tabsW.querySelector('.jk-tall'))), t('Po co ten układ? (jedno zdanie dla siebie)'), sp.purpose || '', v => { sp.purpose = v; renderTabs(); persist(); }, true);
+  promptPop(anchor && anchor.isConnected ? anchor : (tabsEl.querySelector(`[data-sp="${id}"]:not([hidden])`) || (phone ? spaceBtn : tabsW.querySelector('.jk-tall'))), t('Po co ten układ? (jedno zdanie dla siebie)'), sp.purpose || '', v => krokPulpitu(t('po co ten pulpit: „{0}”', spaceName(sp)), id, 'purpose', v), true);
 }
-function deleteSpace(id) {
-  const i = store.spaces.findIndex(x => x.id === id);
-  if (i < 0 || store.spaces.length < 2) return;
-  const [sp] = store.spaces.splice(i, 1);
-  const tr = toTrash('space', sp.name, { sp, idx: i, views: viewsOf(sp.L) });
-  for (const [wid, rt] of [...RT]) if (rt.space === sp.id) dropWin(wid);
-  delete hist[sp.id];
-  if (store.cur === id) setSpace(store.spaces[Math.max(0, i - 1)].id); else { renderTabs(); persist(); }
-  jtoast(t('Układ „{0}” jest w koszu.', spaceName(sp)), { label: t('Przywróć'), act: () => restoreTrash(tr.id) });
+/* desks out of the tabs, with their windows and their steps; what comes back is all it takes to put them there again */
+function zdejmijPulpity(l) {
+  const z = l.map(sp => ({ sp, idx: store.spaces.indexOf(sp), views: viewsOf(sp.L) }));
+  for (const { sp } of z) { store.spaces.splice(store.spaces.indexOf(sp), 1); for (const [wid, rt] of [...RT]) if (rt.space === sp.id) dropWin(wid); delete hist[sp.id]; } return z;
 }
-function restoreTrash(trId) {
+function postawPulpity(z) {
+  for (const { sp, idx, views } of [...z].sort((a, b) => (a.idx ?? 1e9) - (b.idx ?? 1e9))) {
+    const used = allWinIds(); if (Object.keys(sp.L.wins).some(id => used.has(id))) sp.L = remapLayout(sp.L, new Set(), views); else Object.assign(store.views, obj(views));
+    if (store.spaces.some(x => x.id === sp.id)) sp.id = uid('u');
+    store.spaces.splice(clamp(idx ?? store.spaces.length, 0, store.spaces.length), 0, sp);
+  }
+}
+/* the desks that lie only in this one go to the trash with it, each as a thing of its own (z: whose it was), so an older page finds them there too */
+function deleteSpace(id, cicho = false) { // cicho: whoever asks says it himself and keeps the step (zamknijPulpit, krokNowego)
+  const i = store.spaces.findIndex(x => x.id === id), sp = store.spaces[i];
+  if (i < 0 || store.spaces.length < 2) return null;
+  const w = glTylkoTu(sp), wewn = store.spaces.length - w.length > 1 ? w : [], tu = store.cur, z = zdejmijPulpity([sp, ...wewn]);
+  const [tr] = [...z].reverse().map(q => toTrash('space', q.sp.name, { sp: q.sp, idx: q.idx, views: q.views, ...(q.sp !== sp ? { z: sp.id } : {}) })).slice(-1);
+  if (z.some(q => q.sp.id === tu)) setSpace(store.spaces[clamp(i - 1, 0, store.spaces.length - 1)].id); else { renderTabs(); persist(); }
+  if (!cicho) jtoast(wewn.length ? t('Układ „{0}” jest w koszu, a z nim {1} z jego wnętrza.', spaceName(sp), tn(wewn.length, 'pulpit', 'pulpity', 'pulpitów')) : t('Układ „{0}” jest w koszu.', spaceName(sp)), { label: t('Przywróć'), act: () => restoreTrash(tr.id) });
+  return tr;
+}
+function restoreTrash(trId, cicho = false) {
   const i = store.trash.findIndex(x => x.id === trId);
   if (i < 0) return false;
   const it = store.trash[i];
   if (it.kind === 'space') {
-    const sp = clone(it.data.sp);
-    const used = allWinIds();
-    if (Object.keys(sp.L.wins).some(id => used.has(id))) sp.L = remapLayout(sp.L, new Set(), it.data.views);
-    else Object.assign(store.views, obj(it.data.views));
-    if (store.spaces.some(x => x.id === sp.id)) sp.id = uid('u');
-    store.spaces.splice(clamp(it.data.idx ?? store.spaces.length, 0, store.spaces.length), 0, sp);
-    store.trash.splice(i, 1);
-    setSpace(sp.id);
-    jtoast(t('Przywrócony układ „{0}”.', spaceName(sp)));
+    const razem = [it, ...store.trash.filter(x => x.kind === 'space' && x !== it && obj(x.data).z === it.data.sp.id)], z = razem.map(x => clone(x.data)), zewn = z[0].sp;
+    store.trash = store.trash.filter(x => !razem.includes(x)); postawPulpity(z);
+    setSpace(zewn.id);
+    if (!cicho) jtoast(t('Przywrócony układ „{0}”.', spaceName(zewn)));
   } else if (it.kind === 'saved') {
     store.saved.unshift(it.data);
     store.trash.splice(i, 1);
@@ -3008,10 +3061,10 @@ function tabDown(e, id, tab) {
     tab.classList.remove('moving'); tab.style.transform = '';
     const tabs = [...tabsEl.querySelectorAll('.jk-tab:not([hidden])')].filter(x => x !== tab); // the ones under „Więcej” keep their places
     const przed = tabs.find(x => { const b = x.getBoundingClientRect(); return ev.clientX < b.left + b.width / 2; }), po = tabs[tabs.length - 1];
-    const from = store.spaces.findIndex(x => x.id === id);
+    const from = store.spaces.findIndex(x => x.id === id), bylo = store.spaces.map(s => s.id);
     const [sp] = store.spaces.splice(from, 1), gdzie = x => store.spaces.findIndex(s => s.id === x.dataset.sp);
     store.spaces.splice(przed ? gdzie(przed) : po ? gdzie(po) + 1 : from, 0, sp);
-    renderTabs(); persist();
+    renderTabs(); persist(); krokKolejnosci(bylo);
   };
   document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
 }
