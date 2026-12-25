@@ -87,7 +87,7 @@ Gra ma liczby w kodzie? Podaj funkcję, która oddaje ich obiekt: może go jeszc
   Kilka obiektów: () => ({ postac, swiat }), a w opisie "postac.jumpSpeed", "swiat.gravity"; albo osobne jk.podepnij dla każdego, wtedy następne stają w tej samej scenie jako grupy pod swoją nazwą.
   Liczba, którą gra ustawia funkcją: daj w obiekcie parę { get pitch() { return os.pitch; }, set pitch(v) { ustawOs('pitch', v); } }.
   Z opisem wchodzą tylko pola, które wymienia. Bez opisu wszystkie proste pola obiektu, a te, które gra zmienia sama, po chwili schodzą. Pole strony z data-jk-pomin zostaje w grze.
-  Niekonieczne: poZmianie: (pola) => …  gdy po zmianie trzeba coś zbudować od nowa; sygnaly: () => ({ "prędkość m/s": v })  liczby na żywo; odNowa: () => …  porównywane okna ruszają razem.
+  Niekonieczne: poZmianie: (pola, bylo) => …  gdy po zmianie trzeba coś zbudować od nowa albo przeliczyć (bylo['cechy.sila']: ile gra miała przed zmianą); sygnaly: () => ({ "prędkość m/s": v })  liczby na żywo; odNowa: () => …  porównywane okna ruszają razem.
 Obietnica oddaje pracę, tę samą co jk.praca (p.tu, p.naObecnych, p.drugieOkno…), a poza Jaskinią null. Gra otwarta poza Jaskinią niczego stąd nie wczytuje.
 Gra w jednym pliku, która leży w domu, mówi samo jk.podepnij(…), bez importu. Karta gry pod własnym adresem: {"nazwa", "opis", "adres": "https://…", "umowa": "okno/3", "format": "postac/1"}.
 

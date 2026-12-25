@@ -64,10 +64,10 @@ function czatPrzyOknie(id) {
   if (on && !CZAT.has(id)) czatPostaw(id, rt);
   if (on) { const x = CZAT.get(id).el; x.classList.toggle('nad', nad); x.hidden = !widac; czatUstawWys(id); czatMiejsce(id); } // hidden, not taken down: what he has written stays in the field
 }
-/* over the picture it leaves the window's strip and the panel of sliders uncovered (50b-przy-oknie.js, bokZakryte) */
+/* over the picture it leaves the window's strip and the panel of sliders uncovered (50b-przy-oknie.js, bokStan) */
 function czatMiejsce(id) {
   const x = CZAT.get(id); if (!x) return; const nad = x.el.classList.contains('nad'), e = typeof LIVE !== 'undefined' ? LIVE.get(id) : null, pasek = nad && x.rt.body.querySelector('.lv-bar');
-  x.el.style.bottom = nad ? ((pasek && pasek.offsetHeight) || 0) + 'px' : ''; x.el.style.right = nad ? ((e && e.zakryte) || 0) + 'px' : '';
+  x.el.style.bottom = nad ? ((pasek && pasek.offsetHeight) || 0) + 'px' : ''; x.el.style.right = nad ? ((e && e.bokSzer) || 0) + 'px' : '';
 }
 function czatZdejmij(id) {
   const x = CZAT.get(id);

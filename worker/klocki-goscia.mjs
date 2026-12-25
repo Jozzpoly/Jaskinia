@@ -77,7 +77,10 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   // ręka weszła do tego okna (23 XII 2026): po kliknięciu prosto z innego okna twarz sama tego nie zobaczy, bo dla niej nic się
   // nie rusza, i dalej brała poprzednie okno za używane (Ctrl+Z, F2 i zapis haczyka szły nie tam). Mysz budzi przeglądarkę przy
   // naciśnięciu, palec przy puszczeniu, a czy ręka była naprawdę, stempluje strona pośrednia (okno-goscia.mjs).
-  + '["down","up"].forEach(function(n,i){addEventListener("pointer"+n,function(e){if(e.isTrusted&&!i==(e.pointerType=="mouse"))parent.postMessage({jaskinia:1,type:"dotyk"},"*")},true)});'
+  // Drugie słowo idzie zaraz po naciśnięciu, gdy przeglądarka już zdecydowała, kto ma klawisze: ma (czy to okno je ma) i pisze (czy nacisnął pole do pisania). Gra, która zabiera naciśnięcie
+  // dla siebie, nie dostaje ich od przeglądarki, więc daje je twarz (50b-przy-oknie.js, dotykKlawisze). Tylko po myszy: palec nie ma klawiszy. To samo słowo mówi, że okno właśnie je dostało, np. pole otwarte klikiem w suwak.
+  + 'function dt(p){parent.postMessage({jaskinia:1,type:"dotyk",po:p},"*")}["down","up"].forEach(function(n,i){addEventListener("pointer"+n,function(e){if(!e.isTrusted||!i!=(e.pointerType=="mouse"))return;dt();if(i)return;var p=/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName);'
+  + 'setTimeout(function(){dt({ma:document.hasFocus(),pisze:p})},0)},true)});addEventListener("focus",function(){dt({ma:true})});'
   // Ctrl+Spacja i Esc (16 XII 2026): klawisze okna wciśnięte w narzędziu wracają do twarzy (na cały ekran; koniec oglądania
   // cudzej wersji). Esc idzie tylko wtedy, gdy narzędzie samo go nie wzięło, a twarz słucha go tylko przy oglądaniu.
   // Ctrl+K („Skocz do…”, 24 XII 2026) też wraca do strony, chyba że narzędzie ma własne.
@@ -172,7 +175,7 @@ export const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var
   + 'function mow(t,d){var m={jaskinia:1,type:t};if(d)for(var k in d)if(k!=="jaskinia"&&k!=="type")m[k]=d[k];parent.postMessage(m,"*");}'
   + 'function pytaj(t,d,ms){return new Promise(function(ok,zle){var id="jk"+znak+(++n);cz[id]=[ok,zle];var m={};if(d)for(var k in d)m[k]=d[k];m.id=id;mow(t,m);'
   + 'if(ms||!(t==="menu"||t==="ask"||t==="notatka"||t==="wgraj"))setTimeout(function(){if(cz[id]){delete cz[id];zle(new Error("skorupa nie odpowiedziała na "+t));}},ms||20000);});}'
-  + 'function na(t,f){(sl[t]=sl[t]||[]).push(f);if(ost[t])try{f(ost[t])}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}}'
+  + 'function na(t,f){(sl[t]=sl[t]||[]).push(f);if(t==="zakryte")mow("umie",{umie:[t]});if(ost[t])try{f(ost[t])}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}}'
   + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1)return;'
   + 'if(d.type==="result"&&cz[d.id]){var c=cz[d.id];delete cz[d.id];if(d.ok)c[0](d.data);else c[1](new Error(d.error||"odmowa"));return;}'
   + 'if(d.type==="kontekst"||d.type==="restore"||d.type==="look"||d.type==="hi")ost[d.type]=d;(sl[d.type]||[]).slice().forEach(function(f){try{f(d)}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}});});'

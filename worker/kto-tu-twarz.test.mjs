@@ -7,7 +7,7 @@ const id = (z) => z.repeat(26).slice(0, 26), MAPA = id('m'), AUTO = id('a'), DRO
 const P = (i, nazwa, wiecej = {}) => ({ id: i, nazwa, gosc: 'g-' + i[0], format: null, uzywa: [], z: null, od: 'Fable', jego: false, kiedy: 1, ...wiecej });
 const LISTA = [P(MAPA, 'Duża wyspa', { format: 'mapa-klockow/2', jego: true }), P(AUTO, 'JV na wyspie', { uzywa: [MAPA, id('p')], jego: true }), P(DRON, 'Dron', { uzywa: [MAPA] }), P(STEROWIEC, 'Sterowiec', { uzywa: [MAPA] }), P(INNA, 'Mała wyspa', { format: 'mapa-klockow/2' })];
 function twarz(lista, { zywe = [], ja = true } = {}) {
-  const otwarte = [], pytano = [], S = { arr: (x) => (Array.isArray(x) ? x : []), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), PRACE: { lista }, praceCzytaj: () => { pytano.push(1); return Promise.resolve(lista); }, praceLista: () => lista || [], ZYWE: new Map(zywe.map((p, i) => [i, p])), guestNow: (g) => ({ tytul: 'Narzędzie ' + g.slice(2) }), miejsceJa: ja, ktoTuOtworz: (x, z) => otwarte.push([x.id, z]) };
+  const otwarte = [], pytano = [], S = { arr: (x) => (Array.isArray(x) ? x : []), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), PRACE: { lista }, praceCzytaj: () => { pytano.push(1); return Promise.resolve(lista); }, praceLista: () => lista || [], ZYWE: new Map(zywe.map((p, i) => [i, p])), zywaKto: (q) => (q.zamkniete ? [] : [{}]), guestNow: (g) => ({ tytul: 'Narzędzie ' + g.slice(2) }), miejsceJa: ja, ktoTuOtworz: (x, z) => otwarte.push([x.id, z]) };
   return { ...new Function(...Object.keys(S), KOD + '\nreturn { ktoTuMenu, ktoTuZwiazki, uzyteWScenie };')(...Object.values(S)), otwarte, pytano };
 }
 const okno = (d, stan = {}, format = null) => ({ d: { stan }, dom: d ? { id: d } : null, format }), napisy = (m) => m.map((x) => (x.sep ? '—' : x.head ? '# ' + x.head : x.note ? '… ' + x.note : x.label));
@@ -24,6 +24,11 @@ test('KT3. auto w oknie obok, właśnie przestawione, jest na tej mapie od razu,
   const zywe = [okno(DRON, { swiat: { mapa: INNA } })], T = twarz(LISTA, { zywe }); assert.deepEqual(napisy(T.ktoTuMenu('w', okno(INNA, {}, 'mapa-klockow/2'))), ['—', '# Na tej mapie', 'Dron']); assert.deepEqual(napisy(T.ktoTuMenu('w', okno(MAPA, {}, 'mapa-klockow/2'))), ['—', '# Na tej mapie', 'JV na wyspie', 'Sterowiec']);
   // praca, w której budują razem, nie jest jego (dom: null), tylko ma źródło w domu; tak stoi u niego auto agenta. Dawna wersja, na którą tylko patrzy, niczego nie przestawia
   const wspolna = (dawna) => [{ ...okno(null, { swiat: { mapa: INNA } }), zrodlo: { id: DRON, ...(dawna ? { dawna: true } : {}) } }], m = (l) => napisy(twarz(LISTA, { zywe: l }).ktoTuMenu('w', okno(MAPA, {}, 'mapa-klockow/2'))); assert.deepEqual(m(wspolna(false)), ['—', '# Na tej mapie', 'JV na wyspie', 'Sterowiec']); assert.equal(m(wspolna(true)).length, 5);
+});
+// Fable, 25 XII: auto otwarte z menu mapy i zamknięte, a potem przestawione na inną wyspę w drugiej karcie, stało na tej mapie aż do odświeżenia strony
+test('KT6. praca, której okno jest już zamknięte, nie zasłania tego, co wie dom', () => {
+  const lista = LISTA.map((x) => (x.id === DRON ? { ...x, uzywa: [INNA] } : x)), stara = { ...okno(DRON, { swiat: { mapa: MAPA } }), zamkniete: true }, m = (zywe, mapa) => napisy(twarz(lista, { zywe }).ktoTuMenu('w', okno(mapa, {}, 'mapa-klockow/2')));
+  assert.deepEqual(m([stara], MAPA), ['—', '# Na tej mapie', 'JV na wyspie', 'Sterowiec']); assert.deepEqual(m([stara], INNA), ['—', '# Na tej mapie', 'Dron']); assert.deepEqual(m([{ ...stara, zamkniete: false }], MAPA), ['—', '# Na tej mapie', 'JV na wyspie', 'Dron', 'Sterowiec'], 'w otwartym oknie liczy się okno');
 });
 test('KT4. wersja agenta położona obok pracy nie jest drugą maszyną; gdy samej pracy już tu nie ma, wersja się pokazuje', () => {
   const v = P(id('v'), 'JV, wersja Muse', { uzywa: [MAPA], z: AUTO }), T = twarz([...LISTA, v]); assert.deepEqual(T.ktoTuZwiazki([...LISTA, v], MAPA).stoja.map((x) => x.nazwa), ['JV na wyspie', 'Dron', 'Sterowiec']);
