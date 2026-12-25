@@ -22569,9 +22569,12 @@ function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } cat
    because it was quiet, and a minute later the phone's layout stood on the computer in the middle of the game */
 let domPusty = false;
 const domSpotkany = (b = domBaza()) => !!(b.baza && Array.isArray(b.baza.spaces)); // has this browser ever taken his state from the house
-function domPrzyjmij(stan, kopie) {
+function domPrzyjmij(stan, kopie, o = {}) {
   if (!stan || typeof stan !== 'object' || !Array.isArray(stan.spaces)) return;
-  const b = domBaza();
+  const teraz = domBaza(), b = o.przed && domSpotkany(o.przed) ? { ...teraz, baza: o.przed.baza } : teraz, obca = lsGet(KEY); // what was shared when the page asked: the answer has grown from it (stan-w-domu.mjs)
+  // The ancestor below belongs to the whole browser, this state to one tab. When the other tab has just taken in the same house, the ancestor knows its new note and this tab does not yet: it looked
+  // removed here, and it was gone from the house and from every device (a simulated life with two tabs, 25 Dec). So first what the other tab wrote, then the house (the state is always written before the ancestor)
+  if (obca != null && obca !== lastText && onForeign) onForeign(obca);
   // ancestor: the state both sides last shared. A browser that meets the house for the first time has none: whatever stands there
   // untouched gives way, a note or a tab of its own stays, and a layout changed on both sides comes from the house (15-store.js)
   // What this very browser sent on its way out and never heard back about is no other tab's work: everything here has grown from it (24 Dec: each reload
@@ -22617,7 +22620,7 @@ function domStanStart() {
       czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
       czytaj: () => pulpity.czytaj().then(r => new Promise(tak => gdyRekaWolna(() => tak(r)))), // the state builds the bar anew: not under a pressing hand (53-dane-zywe.js)
       zapisz: pulpity.zapisz, waga: pulpity.waga, lokalny,
-      przyjmij: domPrzyjmij,
+      przyjmij: domPrzyjmij, przodek: domBaza,
       wysylam: stan => { const b = domBaza(); if (stan && stan.rev) lsSet(KEY_DOM, JSON.stringify({ ...b, wyslane: [stan.rev, ...arr(b.wyslane).filter(x => x !== stan.rev)].slice(0, 6) })); },
       zapisano: domWspolny,
       powiedz: (kod, x) => {

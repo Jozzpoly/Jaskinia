@@ -6,7 +6,8 @@
 //   czytaj()                    -> Promise<rzecz stan-jaskini/1 tej osoby albo null>   (spis z gdzie.czyje)
 //   zapisz(cialo, { keepalive }) -> Promise<{ status, odp }>; rzuca przy błędzie sieci     (POST /api/srodowisko/ruch)
 //   lokalny()                   -> { stan, kopie }: bieżące jaskinia:v3 i jaskinia:kopie jako obiekty
-//   przyjmij(stan, kopie, { pierwszy }) scala stan z domu z lokalnym (jak zapis innej karty) i zapisuje go lokalnie
+//   przyjmij(stan, kopie, { pierwszy, przed }) scala stan z domu z lokalnym (jak zapis innej karty) i zapisuje go lokalnie
+//   przodek()                   co ta przeglądarka i dom miały wspólne; wzięte przed prośbą o odczyt wraca w przyjmij jako `przed`
 //   wysylam(stan)               stan właśnie wychodzi do domu (odpowiedź może już nie zastać tej strony)
 //   teraz(), zaplanuj(fn, ms) -> uchwyt, odwolaj(uchwyt), powiedz(kod, szczegoly), nowyOp()
 //
@@ -50,7 +51,7 @@ export function losowyOp() {
 }
 
 export function stanWDomu(o) {
-  const { czytaj, zapisz, lokalny, przyjmij, teraz = () => Date.now(), zaplanuj = (f, ms) => setTimeout(f, ms), odwolaj = (u) => clearTimeout(u),
+  const { czytaj, zapisz, lokalny, przyjmij, przodek = () => null, teraz = () => Date.now(), zaplanuj = (f, ms) => setTimeout(f, ms), odwolaj = (u) => clearTimeout(u),
     powiedz = () => {}, nowyOp = losowyOp, waga = bajtow, czyje, nazwa = 'Jaskinia', urzadzenie = '', opoznienie = OPOZNIENIE_MS, granica = GRANICA_B } = o;
   if (typeof czyje !== 'string' || !czyje) throw new Error('stanWDomu: czyje (imię właściciela) jest wymagane');
   const s = {
@@ -59,19 +60,21 @@ export function stanWDomu(o) {
     przerwaDo: 0, porazek: 0, zaDuzo: null, licznik: { zapisow: 0, odczytow: 0, kolizji: 0, odmow: 0, bledowSieci: 0 },
   };
 
-  function odczytano(r, pierwszy) {
+  // Odpowiedź wyrosła z tego, co było wspólne, gdy szła prośba. Przodek z chwili jej powrotu bywa nowszy od niej: druga karta tej samej
+  // przeglądarki zdążyła w tym czasie zapisać w domu nową notatkę, więc odpowiedź, w której jej nie ma, wyglądała na „dom ją usunął” (25 XII).
+  async function odczytaj() { const przed = przodek(); s.licznik.odczytow++; return { r: await czytaj(), przed }; }
+  function odczytano(r, pierwszy, przed) {
     if (!r || typeof r !== 'object' || !r.cechy) return false;
     s.id = r.id; s.wersja = r.wersja;
-    przyjmij(r.cechy.stan, r.cechy.kopie, { pierwszy: !!pierwszy });
+    przyjmij(r.cechy.stan, r.cechy.kopie, { pierwszy: !!pierwszy, przed });
     s.ostatnia = tresc(r.cechy.stan, r.cechy.kopie);
     return true;
   }
 
   async function start() {
     try {
-      s.licznik.odczytow++;
-      const r = await czytaj();
-      odczytano(r, true);
+      const d = await odczytaj();
+      odczytano(d.r, true, d.przed);
     } catch (e) {
       // dom nie odpowiedział: strona działa na stanie lokalnym, a zapis spróbuje przy następnej zmianie
       przerwij('siec', e);
@@ -150,9 +153,9 @@ export function stanWDomu(o) {
       s.licznik.kolizji++;
       s.czeka = null; // po scaleniu treść będzie inna: nowy op
       if (kolizji >= PONOWIEN_409) { s.brudne = true; przerwij('kolizja', odp); return 'kolizja'; }
-      let r = null;
-      try { s.licznik.odczytow++; r = await czytaj(); } catch (e) { s.brudne = true; przerwij('siec', e); return 'blad-sieci'; }
-      if (!odczytano(r, false)) {
+      let d = null;
+      try { d = await odczytaj(); } catch (e) { s.brudne = true; przerwij('siec', e); return 'blad-sieci'; }
+      if (!odczytano(d.r, false, d.przed)) {
         // dom powiedział, że rzecz jest, ale spis jej nie oddał: bierzemy id i wersję z odpowiedzi 409
         if (typeof odp.rzecz === 'string') s.id = odp.rzecz;
         if (odp.wersja !== undefined) s.wersja = odp.wersja;
