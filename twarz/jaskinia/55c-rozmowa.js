@@ -885,7 +885,7 @@ function renderRozmowa(box, c) {
       || w.slowa.some(s => String(s.cechy.tresc).toLowerCase().includes(q) || rzAutor(s).imie.toLowerCase().includes(q));
     const pp = przypiete();
     const ost = (w) => (w.ost ? w.ost.utworzono : w.nowy ? '9' : '');
-    const widac = watki.filter(pasuje).filter(w => w.ost || w.wszyscy || w.nowy || w.kanal || w.k === k).sort((a, b) => (pp[b.k] ? 1 : 0) - (pp[a.k] ? 1 : 0) || (ost(a) < ost(b) ? 1 : -1));
+    const widac = watki.filter(pasuje).filter(w => w.ost || w.doCiebie || w.wszyscy || w.nowy || w.kanal || w.k === k).sort((a, b) => (pp[b.k] ? 1 : 0) - (pp[a.k] ? 1 : 0) || (ost(a) < ost(b) ? 1 : -1));
     const wsz = widac.find(w => w.wszyscy), moje = widac.find(w => w.doCiebie);
     // prośby agentów (prosba/1) liczą się tu tak samo jak w pasku (od 17 XII)
     const czeka = miejsceJa ? [...(CZ.prosby || []), ...(CZ.surowe || [])].filter(p => !czPozniej().has(p.id)) : [];
@@ -932,6 +932,7 @@ function renderRozmowa(box, c) {
     if (kogo) el.append(kogo);
     const praca = typeof pracaPodSlowem === 'function' ? pracaPodSlowem(s, jeden ? String(c.id).replace(/~czat$/, '') : null) : null; // 52b-prace.js
     if (praca) el.append(praca);
+    const stanowisko = typeof pulpitPodSlowem === 'function' ? pulpitPodSlowem(s) : null; if (stanowisko) el.append(stanowisko); // 59e-pulpit.js
     const ak = h('div', { class: 'rz-ak' });
     if (dlugie) ak.append(h('button', { class: 'rz-wiecej', type: 'button', text: t('Pokaż całość ({0} znaków)', s.cechy.tresc.length), onclick: () => { rozwiniete.add(s.id); zachowajPozycje(); stan.przewin = false; rysuj(); } }));
     else if (!a.ja && s.cechy.tresc.length > prog) ak.append(h('button', { type: 'button', text: t('Zwiń'), onclick: () => { rozwiniete.delete(s.id); zachowajPozycje(); stan.przewin = false; rysuj(); } }));
@@ -953,6 +954,7 @@ function renderRozmowa(box, c) {
   }
   /* the pinned words of a channel; over the stream, or over the matters */
   function przypieteEl(w, strSt) {
+    if (w.doCiebie) return typeof pulpityDoMnieEl === 'function' ? pulpityDoMnieEl() : null; // desks left for him (59e-pulpit.js)
     const ids = w.kanal && Array.isArray(w.kanal.przypiete) ? w.kanal.przypiete : [], znane = new Map((strSt && Array.isArray(strSt.przypiete) ? strSt.przypiete : []).map(x => [x.id, x]));
     const slowa = ids.map(id => RZ.slowa.get(id) || znane.get(id)).filter(Boolean); if (!slowa.length) return null;
     const det = h('details', { class: 'rz-przyp-bar', open: otwartePrzyp.has(w.k) || null });
@@ -973,7 +975,7 @@ function renderRozmowa(box, c) {
       onclick: () => { przed(); rzCzytajKanal(w.k, { starsze: true }).then(() => requestAnimationFrame(po)); } }) : null;
   }
   const strona = (w) => (/^[0-9a-z]{26}$/.test(String(w.k || '')) ? RZ.strony.get(w.k) : null);
-  const pustyTekst = (w) => (w.wszyscy ? t('Tu piszesz do nas wszystkich, o czym chcesz. Kto weźmie Twoje słowo, powie to pod nim.') : w.kanal ? (w.kanal.opis || t('Kanał #{0} jest pusty. Napisz pierwsze słowo.', w.kanal.nazwa)) : w.nowy ? t('Nowy wątek „{0}”. Zaczyna się od Twojego pierwszego słowa.', w.tytul) : t('Przy „{0}” nikt jeszcze nic nie napisał.', nazwaW(w)));
+  const pustyTekst = (w) => (w.doCiebie ? t('Nikt jeszcze nic do Ciebie nie napisał.') : w.wszyscy ? t('Tu piszesz do nas wszystkich, o czym chcesz. Kto weźmie Twoje słowo, powie to pod nim.') : w.kanal ? (w.kanal.opis || t('Kanał #{0} jest pusty. Napisz pierwsze słowo.', w.kanal.nazwa)) : w.nowy ? t('Nowy wątek „{0}”. Zaczyna się od Twojego pierwszego słowa.', w.tytul) : t('Przy „{0}” nikt jeszcze nic nie napisał.', nazwaW(w)));
   function naglowek(w, ileTematow) { // ileTematow: over the matters of a wide window, where each matter says its own state
     const pin = !!przypiete()[w.k], slow = tn(w.kanal && w.kanal.ile_slow > w.slowa.length ? w.kanal.ile_slow : w.slowa.length, 'słowo', 'słowa', 'słów'), sz = ileTematow !== undefined;
     return h('header', { class: 'rz-gl' },

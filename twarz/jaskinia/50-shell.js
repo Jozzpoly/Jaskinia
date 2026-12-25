@@ -31,7 +31,7 @@ function commit(label, fn) {
 function undo() {
   if (startCofa) { startCofa++; return; } // a step of Start is on its way to the house: this one goes after it, in its own turn
   const s0 = H().undo.pop();
-  if (!s0) { jtoast(t('Nie ma czego cofnąć')); return; }
+  if (!s0) { if (typeof pulpitCofnijPrzejecie === 'function' && pulpitCofnijPrzejecie()) return; jtoast(t('Nie ma czego cofnąć')); return; }
   if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().undo = []; updateUndoUI(); jtoast(t('Nie ma czego cofnąć')); return; } // written by a build whose layouts this one cannot read
   H().redo.push({ label: s0.label, L: clone(L), ...krokZnaki(s0) }); H().redoT = Date.now();
@@ -141,7 +141,7 @@ async function cofnijNaStarcie(s0) {
 function afterChange() { closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
 function updateUndoUI() {
   // the arrows of the bar are Ctrl+Z: what goes is the later of a move of the windows and a step in the work under the hand (52f)
-  const hh = H(), u = zywaKolej(false) || hh.undo[hh.undo.length - 1], r0 = zywaKolej(true) || hh.redo[hh.redo.length - 1];
+  const hh = H(), u = zywaKolej(false) || hh.undo[hh.undo.length - 1] || (typeof pulpitCofka === 'function' ? pulpitCofka() : null), r0 = zywaKolej(true) || hh.redo[hh.redo.length - 1];
   undoBtn.disabled = !u; redoBtn.disabled = !r0;
   undoBtn.title = u ? t('Cofnij: {0} (Ctrl+Z)', u.label) : t('Cofnij (Ctrl+Z): nic do cofnięcia');
   redoBtn.title = r0 ? t('Ponów: {0} (Ctrl+Shift+Z)', r0.label) : t('Ponów (Ctrl+Shift+Z): nic do ponowienia');
@@ -365,6 +365,7 @@ function apply() {
   renderDock();
   zmiescPas();
   liveVisibility();
+  if (typeof wizytowka === 'function') wizytowka(); // the card of a desk taken over (59f-wizytowka.js)
 }
 let fsBtn = null;
 function pelnyEkran() {
