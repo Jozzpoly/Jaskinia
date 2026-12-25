@@ -59,9 +59,9 @@ const SZEROKOSCI = [['1366', 1366, 768], ['1024', 1024, 768], ['960', 959, 950],
       if (await tab.isVisible()) await rusz(p, tab, jak);
       else {
         await rusz(p, p.locator(s.phone ? '.jk-spacebtn' : '.jk-tall'), jak);
-        const lista = await p.evaluate(() => ({ ile: document.querySelectorAll('.jk-menu.spaces [role="menuitemradio"]').length, zazn: document.querySelectorAll('.jk-menu.spaces [aria-checked="true"]').length }));
+        const lista = await p.evaluate(() => ({ ile: document.querySelectorAll('.jk-wsz .wsz-k:not(.nowy)').length, zazn: document.querySelectorAll('.jk-wsz .wsz-k.tu').length }));
         if (lista.ile !== nazwy.length || lista.zazn !== 1) zle.push(u.n + ': lista ' + JSON.stringify(lista));
-        const poz = p.locator('.jk-menu.spaces [role="menuitemradio"]').filter({ has: p.locator(`.mi-l > span:text-is("${u.n}")`) }).first();
+        await p.waitForTimeout(350); const poz = p.locator(`.jk-wsz .wsz-k[data-sp="${u.id}"] .wsz-mini`).first(); // od 25 XII lista zakładek to obrazki wszystkich pulpitów
         await poz.scrollIntoViewIfNeeded(); await rusz(p, poz, jak);
       }
       await p.waitForTimeout(250);

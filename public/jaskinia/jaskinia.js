@@ -8840,16 +8840,24 @@ function zlozWSiatke(L, W, H) {
   L.floats = L.floats.filter(f => f.przy); if (L.podloga && !podlogaMaCos(L.podloga) && JSON.stringify(L.podloga.d.regula.tlo || 0) === JSON.stringify(nowaPodloga().d.regula.tlo)) delete L.podloga; // nothing of his on it: a grid as before
   return true;
 }
-/* Where a window opened on a desk stands: the first free place from the left, not on the others and, when there is room, not on what lies there. Nothing that stands is moved for it; when
-   there is no room it comes a little smaller, and only then over the rest, never exactly on another one. All in px of the field; zajete: windows, ikony: what lies on the desk */
+/* Where a window opened on a desk stands: the first free place from the left, edge to edge with what already stands there, not on the others and, while there is room, not on what lies on the
+   desk. Nothing that stands is moved for it. When there is less room it comes smaller, each side on its own, down to a size that can still be read; only then over the rest, and never exactly
+   on another one. All in px of the field; zajete: windows, ikony: what lies on the desk */
 function wolneMiejsceOkna(chce, pole, zajete = [], ikony = []) {
-  const M = 14, K = 24, nach = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)), suma = (a, l) => l.reduce((n, b) => n + nach(a, b), 0);
-  const rozm = s => ({ w: Math.round(clamp(chce.w * s, Math.min(300, pole.w - 2 * M), pole.w - 2 * M)), h: Math.round(clamp(chce.h * s, Math.min(220, pole.h - 2 * M), pole.h - 2 * M)) });
-  const szukaj = (s, przeszkody) => { const { w, h } = rozm(s); for (let x = M; x + w <= pole.w - M + 0.5; x += K) for (let y = M; y + h <= pole.h - M + 0.5; y += K) if (!suma({ x: x - 6, y: y - 6, w: w + 12, h: h + 12 }, przeszkody)) return { x, y, w, h }; return null; };
-  for (const s of [1, 0.85, 0.7]) { const r = szukaj(s, [...zajete, ...ikony]); if (r) return r; }
-  for (const s of [1, 0.85, 0.7, 0.55]) { const r = szukaj(s, zajete); if (r) return r; }
-  const { w, h } = rozm(0.85); let naj = null;
-  for (let x = M; x + w <= pole.w - M + 0.5; x += K) for (let y = M; y + h <= pole.h - M + 0.5; y += K) { const na = zajete.some(b => Math.abs(b.x - x) < 28 && Math.abs(b.y - y) < 28) ? pole.w * pole.h : 0, c = suma({ x, y, w, h }, zajete) + na + (x + y) * 40; if (!naj || c < naj.c) naj = { c, x, y }; }
+  const M = 14, D = 12, S = [1, 0.85, 0.7, 0.55, 0.42, 0.33], nach = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)), suma = (a, l) => l.reduce((n, b) => n + nach(a, b), 0), byly = new Set();
+  const wys = (w, h) => Math.round(clamp(Math.min(h, chce.prop ? w * chce.prop : h), Math.min(220, pole.h - 2 * M), pole.h - 2 * M)), rozm = (a, b) => { const w = Math.round(clamp(chce.w * a, Math.min(300, pole.w - 2 * M), pole.w - 2 * M)); return { w, h: wys(w, chce.h * b) }; }; // prop: a picture is not taller than its width asks for
+  const pary = S.flatMap(a => S.map(b => ({ ...rozm(a, b), s: a * b, r: Math.abs(a - b) }))).sort((p, q) => q.s - p.s || p.r - q.r).filter(r => !byly.has(r.w + 'x' + r.h) && byly.add(r.w + 'x' + r.h));
+  const siatka = (os, dl, l) => [...new Set([...Array.from({ length: Math.max(1, Math.floor((pole[dl] - 2 * M) / 24)) }, (_, i) => M + i * 24), ...l.map(o => Math.round(o[os] + o[dl] + D))])].filter(v => v >= M).sort((a, b) => a - b), XS = siatka('x', 'w', zajete), YS = siatka('y', 'h', zajete);
+  const wolny = (k, l) => !l.some(b => nach({ x: k.x - D / 2, y: k.y - D / 2, w: k.w + D, h: k.h + D }, b) > 0);
+  const szukaj = (r, l) => { for (const x of XS) { if (x + r.w > pole.w - M + 0.5) break; for (const y of YS) { if (y + r.h > pole.h - M + 0.5) break; const k = { x, y, w: r.w, h: r.h }; if (wolny(k, l)) return rosnij(k, l); } } return null; };
+  const rosnij = (k, l) => { // what is left beside it stays for the next window; when that is too little for any, this one takes it
+    const wolne = (o0, d0, o1, d1) => Math.min(pole[d0] - M, ...l.filter(b => b[o1] < k[o1] + k[d1] + D && b[o1] + b[d1] > k[o1] - D && b[o0] >= k[o0] + k[d0]).map(b => b[o0] - D)) - k[o0];
+    for (const [o0, d0, o1, d1, min] of [['x', 'w', 'y', 'h', 300], ['y', 'h', 'x', 'w', 220]]) { const v = wolne(o0, d0, o1, d1); if (v > k[d0] && v - k[d0] < min + D) k[d0] = Math.round(Math.max(k[d0], Math.min(v, chce[d0] * 1.25))); } return k;
+  };
+  for (const r of pary) { if (r.s < 0.49) break; const m = szukaj(r, [...zajete, ...ikony]); if (m) return m; }
+  for (const r of pary) { const m = szukaj(r, zajete); if (m) return m; }
+  const { w, h } = rozm(0.85, 0.85); let naj = null;
+  for (const x of XS) for (const y of YS) { if (x + w > pole.w - M + 0.5 || y + h > pole.h - M + 0.5) continue; const na = zajete.some(b => Math.abs(b.x - x) < 28 && Math.abs(b.y - y) < 28) ? pole.w * pole.h : 0, c = suma({ x, y, w, h }, zajete) + na + (x + y) * 40; if (!naj || c < naj.c) naj = { c, x, y }; }
   return naj ? { x: naj.x, y: naj.y, w, h } : { x: M, y: M, w, h };
 }
 /* ---- structural changes; each returns true when the layout changed ---- */
@@ -14080,7 +14088,7 @@ function openWinOfType(type, opts = {}) {
     // on a phone one window fills the screen whichever way it stands; over the layout, not in it: opened there, it cut his Start on the computer in half and Ctrl+Z was grey (a blind hand, 24 Dec)
     if (phone || !W) L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
     else if (opts.x == null && opts.y == null && naSlad(L, id, W, Hh)) floatIntoView(id); // where the last one of its kind stood
-    else if (pulpitTu() && opts.x == null && opts.y == null) L.floats.push({ id, ...miejsceNaPulpicie(type, fw, fh, id), anchor: null });
+    else if (pulpitTu() && opts.x == null && opts.y == null) L.floats.push({ id, ...miejsceNaPulpicie(type, id), anchor: null });
     else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
   });
   focusWin(id);
@@ -14088,10 +14096,12 @@ function openWinOfType(type, opts = {}) {
   if (opts.lens) lensOn(id);
   return id;
 }
-/* where a window opened on a desk stands (10-model.js, wolneMiejsceOkna). One that is read from top to bottom comes as the column it wants to be, so there is room beside it */
-function miejsceNaPulpicie(type, fw, fh, bez = null) {
+/* where a window opened on a desk stands (10-model.js, wolneMiejsceOkna). The size is of its kind: a tool and a game take a good half of the field, what is read from top to bottom comes as the
+   column it wants to be, a small window of the house (steps, sliders) as a panel. So four things opened one after another stand beside each other and nobody has to carry them */
+function miejsceNaPulpicie(type, bez = null) {
   const W = stage.clientWidth, Hh = stage.clientHeight, pole = { w: W, h: poleH() }, kol = KOLUMNY[type], a = pdlApi(), k = a && a.kamera(), stoja = allIds().filter(x => x !== bez && !czyjBok(x) && x !== L.max).map(x => { const f = L.floats.find(q => q.id === x); return f ? floatPx(f, W, Hh) : rects.wins[x]; }).filter(Boolean);
-  const ikony = a && k && a.t < 0.5 ? Object.values(a.cele()).map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h })) : [], r = wolneMiejsceOkna(kol ? { w: kol + 60, h: Math.min(pole.h * 0.86, 720) } : { w: Math.min(fw * W, 0.56 * W), h: fh * pole.h }, pole, [...stoja, ...pdlZajete()], ikony);
+  const ikony = a && k && a.t < 0.5 ? Object.values(a.cele()).map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h })) : [], praca = type === 'przyrzad' || type === 'gra';
+  const r = wolneMiejsceOkna(kol ? { w: kol + 60, h: Math.min(pole.h * 0.86, 720) } : String(type).startsWith(OKNO_PREF) ? { w: 400, h: Math.min(pole.h * 0.62, 520) } : { w: clamp((praca ? 0.54 : 0.44) * W, Math.min(560, W), 1300), h: Math.min(pole.h * (praca ? 0.88 : 0.8), 900), ...(praca ? { prop: 0.66 } : {}) }, pole, [...stoja, ...pdlZajete()], ikony);
   return { x: r.x / W, y: r.y / Hh, w: r.w / W, h: r.h / Hh };
 }
 /* the window shown big over the layout, 90% of the screen; Esc, its back button or a click beside it returns */
@@ -14128,7 +14138,7 @@ function kolumnaObok(a, b) {
 const udzialKolumny = (id, target, zone) => { const w = rects.wins[target]?.w || 0, a = kolumnaOkna(id), b = kolumnaOkna(target); return /^(left|right)$/.test(zone || '') && !a !== !b && w >= (a || b) * 2.4 ? (a ? a / w : 1 - b / w) : 0.5; };
 /* put a new window beside another (inside a commit): tiled windows split, a floating one gets a neighbour, the phone stacks */
 function winBeside(anchor, nid, side, share) {
-  if (!L.tree && (phone || !L.wins[anchor])) { L.floats.push({ id: nid, ...(phone ? { x: 0.2, y: 0.1, w: 0.6, h: 0.78 } : miejsceNaPulpicie(L.wins[nid].type, 0.5, 0.7, nid)), anchor: null }); return; } // a desk without a grid: free, over it
+  if (!L.tree && (phone || !L.wins[anchor])) { L.floats.push({ id: nid, ...(phone ? { x: 0.2, y: 0.1, w: 0.6, h: 0.78 } : miejsceNaPulpicie(L.wins[nid].type, nid)), anchor: null }); return; } // a desk without a grid: free, over it
   if (phone || !L.wins[anchor]) { const host = hasLeaf(L.tree, anchor) ? anchor : (phoneCurrent() && hasLeaf(L.tree, phoneCurrent()) ? phoneCurrent() : leafIds(L.tree)[0]); L.tree = splitAt(L.tree, host, 'bottom', nid, 0.5); return; }
   if (isFloat(anchor)) {
     // room on the right: the neighbour goes there; no room: the two share the width, side by side, nothing covered
@@ -21285,7 +21295,7 @@ const startPowloka = () => ({ pasekOkien: h('div', { class: 'prz-okna', role: 't
    steps of one history. The view „Start” may lie under the windows as well: its things go on living in the house (54-przestrzen.js), and a second engine shows them.
    A window is never moved to another parent in the document: a game's frame would load again. */
 const PP_PAS = 30; // the strip: one line, px
-const PDL = { el: null, pas: null, guzik: null, okna: null, prawa: null, pulp: null, czeka: null, zapis: null, s: { d: null, start: null }, zazn: null, polka: null, karta: null };
+const PDL = { el: null, pas: null, guzik: null, plus: null, okna: null, prawa: null, pulp: null, czeka: null, zapis: null, s: { d: null, start: null }, zazn: null, polka: null, karta: null };
 const PDL_ID = { d: 'pulpit', start: 'pulpit-start' };
 const pulpitTu = () => !!(L && L.podloga);
 const pdlRodzaj = () => (L.podloga.start ? 'start' : 'd');
@@ -21317,12 +21327,12 @@ function pdlCtx(rodzaj, s) {
       zapis: dom ? null : mod => ({ z: PDL.zapis ||= mod.zakladka.zapisZakladki({ wez: pdlWez, daj: pdlDaj, powiedz: () => jtoast(t('Ten pulpit jest pełny: zdejmij coś albo połóż to na nowym (plus przy zakładkach).'), null, 8000) }), widok: null, bezDomu: true, wlasciciel: true, uklady: null, nazwa: () => spaceName(space) }),
       powloka: ({ pasek, zp }) => ({
         pasekOkien: null, pasPowloki: ({ zoom }) => { s.prawa.replaceChildren(pasek, zoom); }, pokazPulpit: () => pulpitTu() && startPokazPulpit(), t: (x, ...a) => t((dom ? PDL_SLOWA : PDL_SLOWA_D)[x] || x, ...a),
-        menu: (items, at, po = null) => { openMenu(at ? null : PDL.guzik, items, at || undefined); if (po) oknoPoZamknieciu(po); }, wybierzDoPolozenia: (at, poloz, o) => startWybierz(at, poloz, { ...o, naPulpit: !dom }),
+        menu: (items, at, po = null) => { openMenu(at ? null : PDL.guzik, items, at || undefined); if (po) oknoPoZamknieciu(po); }, wybierzDoPolozenia: (at, poloz, o) => startWybierz(at, poloz, { ...o, naPulpit: !dom }), nadPolozeniem: () => (phone ? null : podlogaOtworz()),
         ...(dom ? {} : {
           bezHistorii: true, stanWDokumencie: true, bezDomu: false, wejdz: null, mozeStart: false, mozeCofnac: () => true, mozeNowyProjekt: () => false, st: () => ({ t: zp.z.dokument.uklad.t }),
           krok: label => { s.tenSam = true; queueMicrotask(() => { s.tenSam = false; }); zp.z.krok(label); },
           zapiszOko: x => { if ('krok' in x) zp.z.dolacz(); if (Number.isFinite(x.t)) zp.z.ustawStan(x.t, s.tenSam ? null : x.t >= 0.5 ? t('mozaika na pulpicie') : t('z mozaiki na pulpit')); }, // a pattern taken and the state it stands in are one step
-          ktoWidzi: () => t('Leży na tym pulpicie. Gotowe? Kliknij obok.'), pusto: () => (phone ? t('Przytrzymaj palec w pustym miejscu, a położysz tu, co chcesz.') : t('Prawy klik kładzie tu, co chcesz, dwuklik pisze karteczkę, a T otwiera półkę z oknami.')),
+          ktoWidzi: () => t('Leży na tym pulpicie. Gotowe? Kliknij obok.'), pusto: () => (phone ? t('Przytrzymaj palec w pustym miejscu, a położysz tu, co chcesz.') : t('Plus na dole albo T otwiera okno, prawy klik kładzie tu, co chcesz, a dwuklik pisze karteczkę.')),
         }) }),
       gotowe: inst => { s.inst = inst; if (PDL.zazn && inst.api.zaznacz) inst.api.zaznacz(PDL.zazn); PDL.zazn = null; if (s.u !== space.id) podlogaStan(); },
     } };
@@ -21339,11 +21349,15 @@ function podlogaBuduj() {
   if (PDL.el) return;
   PDL.el = h('div', { id: 'podloga', class: 'pdl', hidden: true }, PDL.czeka = h('p', { class: 'pdl-czeka', hidden: true, role: 'status', text: t('Wczytuję pulpit…') }));
   PDL.guzik = h('button', { class: 'pdl-g', type: 'button', 'aria-haspopup': 'menu', title: t('Menu pulpitu: połóż, szukaj, układ, tło'), onclick: e => podlogaMenu(e.currentTarget) }, icon('t_przestrzen', 15), h('span', { text: t('Pulpit') }));
+  PDL.plus = h('button', { class: 'pdl-plus', type: 'button', title: t('Otwórz okno na tym pulpicie') + ' (T)', 'aria-label': t('Otwórz okno na tym pulpicie'), onclick: () => podlogaPolka() }, icon('plus', 13));
   PDL.okna = h('div', { class: 'prz-okna pdl-okna', role: 'toolbar', 'aria-label': t('Okna tej zakładki') }); PDL.prawa = h('div', { class: 'pdl-prawa' }); PDL.pulp = h('span', { class: 'pdl-pulp' });
-  PDL.pas = h('div', { class: 'pdl-pas', hidden: true }, PDL.guzik, PDL.okna, PDL.prawa, PDL.pulp);
+  PDL.pas = h('div', { class: 'pdl-pas', hidden: true }, PDL.guzik, PDL.plus, PDL.okna, PDL.prawa, PDL.pulp);
   PDL.pas.addEventListener('contextmenu', e => { if (e.target.closest('input, select')) return; e.preventDefault(); podlogaMenu(null, { x: e.clientX, y: e.clientY }); });
   PDL.el.addEventListener('pointerup', () => setTimeout(pdlKartaRysuj, 0)); // the card beside the desk (N) goes with what is selected
   stage.prepend(PDL.el); stage.append(PDL.pas);
+  // the shelf is a list to choose from, not a panel to live beside: a hand that goes elsewhere puts it away. A hand in a game's frame is heard only by the page losing the focus
+  document.addEventListener('pointerdown', e => { if (PDL.polka && !PDL.polka.contains(e.target) && !PDL.plus.contains(e.target)) pdlZamknij('polka'); }, true);
+  addEventListener('blur', () => setTimeout(() => { if (PDL.polka && document.activeElement && document.activeElement.tagName === 'IFRAME') pdlZamknij('polka'); }, 0));
 }
 /* asked by apply(): the desk of the tab on the screen, as its layout says. After Ctrl+Z, a change from another tab or device and a switch of tabs the same engine reads what is there now */
 function podlogaStan() {
@@ -21414,7 +21428,7 @@ function podlogaNaOkno() {
 function podlogaMenu(anchor, at) {
   const a = pdlApi(), m = a && a.menuOkna(), start = !!L.podloga.start, sa = allIds().length > 0;
   openMenu(anchor, [
-    { head: start ? t('Pulpit: Start') : spaceName(space) === t('Pulpit') ? t('Pulpit') : t('Pulpit „{0}”', spaceName(space)) }, ...(m ? m.polozenie : []),
+    { head: start ? t('Pulpit: Start') : spaceName(space) === t('Pulpit') ? t('Pulpit') : t('Pulpit „{0}”', spaceName(space)) }, ...(m ? m.polozenie : [podlogaOtworz()]),
     a ? { label: t('Szukaj na pulpicie…'), desc: t('co nie pasuje, gaśnie; Enter zaznacza resztę'), icon: 'search', act: () => a.szukaj() } : null, { sep: true },
     ...(m ? [...m.uklady, m.luzem, m.mozaika, m.tlo, { label: t('Kafle i ręka…'), desc: t('co na nich widać, wielkość, przyciąganie, podpowiedzi'), icon: 'more', sub: b => openMenu(b, [m.calosc, { sep: true }, { label: t('Co pokazują kafle…'), icon: 'eye', sub: q => openMenu(q, skladKafliMenu(a)) }, { label: t('Rozmiar'), desc: m.miara.teraz, sub: q => openMenu(q, [{ head: t('Rozmiar') }, ...m.miara.wybor]) }, ...m.przelaczniki].filter(Boolean)) }] : []), { sep: true },
     sa || (L.closed || []).some(c => c.razem) ? { label: sa ? t('Pokaż pulpit') : t('Oddaj okna'), hint: 'D', desc: sa ? t('chowa wszystkie okna na pasek') : t('te, które stały nad pulpitem'), icon: sa ? 'minim' : 'restore', act: () => startPokazPulpit() } : null,
@@ -21440,16 +21454,19 @@ function pdlWolnyPas(w) { // [from, to] in shares of the field, for a window w w
   return dok - od >= w * W ? [od / W, dok / W] : [0, 1];
 }
 function pdlZamknij(klucz) { PDL[klucz]?.remove(); PDL[klucz] = null; }
+const podlogaOtworz = () => ({ label: t('Otwórz okno…'), hint: 'T', desc: t('edytor, gra, praca, rozmowa: staje od razu na wolnym miejscu'), icon: 't_przyrzad', act: () => { pdlZamknij('polka'); podlogaPolka(); } });
+/* T, a word, Enter, and the window stands: what he chose puts the shelf away, so nothing covers the window and nothing has to be closed. A thing carried from the shelf leaves it open for the next one */
 function podlogaPolka() {
   if (PDL.polka) { pdlZamknij('polka'); return; } const rt = {};
-  rt.ptSzukaj = h('input', { type: 'search', class: 'pk-s', placeholder: t('Napisz, czego szukasz…'), 'aria-label': t('Szukaj na półce'), oninput: () => polkaRysuj(rt), onkeydown: e => { if (e.key === 'Enter') rt.ptLista.querySelector('.pk-r')?.click(); else if (e.key === 'Escape') { e.stopPropagation(); pdlZamknij('polka'); } } });
-  rt.ptLista = h('div', { class: 'pk-l' }); rt.el = pdlPanel('polka', t('Półka'), 'T', [rt.ptSzukaj, h('p', { class: 'pk-p', text: t('Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.') }), rt.ptLista]); polkaRysuj(rt); readGuests(); praceCzytaj().then(() => { if (PDL.polka === rt.el) polkaRysuj(rt); }).catch(() => {});
+  rt.ptSzukaj = h('input', { type: 'search', class: 'pk-s', placeholder: t('Napisz, czego szukasz…'), 'aria-label': t('Szukaj na półce'), oninput: () => polkaRysuj(rt), onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); rt.ptLista.querySelector('.pk-r')?.click(); } else if (e.key === 'Escape') { e.stopPropagation(); pdlZamknij('polka'); } } });
+  rt.ptLista = h('div', { class: 'pk-l', onclick: e => { if (e.target.closest('.pk-r')) pdlZamknij('polka'); } }); rt.el = pdlPanel('polka', t('Otwórz okno'), 'Esc', [rt.ptSzukaj, h('p', { class: 'pk-p', text: t('Enter albo klik otwiera na wolnym miejscu. Przeciągnij, żeby postawić samemu.') }), rt.ptLista]);
+  polkaRysuj(rt); rt.ptSzukaj.focus({ preventScroll: true }); readGuests(); praceCzytaj().then(() => { if (PDL.polka === rt.el) polkaRysuj(rt); }).catch(() => {});
 }
 function podlogaKarta() { if (PDL.karta) { pdlZamknij('karta'); return; } pdlPanel('karta', t('Karta'), 'N', [h('div', { class: 'pdl-kt' })]); pdlKartaRysuj(); }
 function pdlKartaRysuj() {
   if (!PDL.karta) return; const a = pdlApi(), z = a ? a.zaznaczone : [], r = z.length === 1 ? a.rzeczyStartu().find(x => x.id === z[0]) : null, w = r && r.dodane, p = w && w.r === 'gra' ? w.repo : null;
   const nazwa = r && !w ? Object.keys(R).find(n => (((D.estate || {}).zrodla || {}).repo_id || {})[n] === r.id || n === r.id) : p, klucz = w && !p ? 'd:' + r.id + r.nazwa : nazwa || store.sel, el = PDL.karta.querySelector('.pdl-kt'); if (el.dataset.klucz === klucz) return; el.dataset.klucz = klucz;
-  if (w && !p) { const o = startOpisz(w), txt = w.r === 'notatka' ? w.tekst : o.opis; fill(el, h('div', { class: 'jk-pad pdl-k1' }, w.r === 'notatka' ? null : icon(startZnak(o.glif), 34), h('h3', { text: r.nazwa }), txt ? h('p', { text: txt }) : null, r.zawartosc ? h('ul', null, r.zawartosc.map(x => h('li', { text: x.nazwa }))) : null, h('button', { class: 'btn', type: 'button', text: w.r === 'notatka' ? t('Pisz na karteczce') : t('Otwórz'), onclick: () => pdlApi()?.otworzPolozona(r.id) }))); return; }
+  if (w && !p) { const o = startOpisz(w), txt = w.r === 'notatka' ? w.tekst : o.opis; fill(el, h('div', { class: 'jk-pad pdl-k1' }, w.r === 'notatka' ? null : icon(startZnak(o.glif), 34), h('h3', { text: r.nazwa }), txt && txt.trim() !== r.nazwa.trim() ? h('p', { text: txt }) : null, r.zawartosc ? h('ul', null, r.zawartosc.map(x => h('li', { text: x.nazwa }))) : null, h('button', { class: 'btn', type: 'button', text: w.r === 'notatka' ? t('Pisz na karteczce') : t('Otwórz'), onclick: () => pdlApi()?.otworzPolozona(r.id) }))); return; }
   el.replaceChildren(R[klucz] && B.repoView ? B.repoView(R[klucz]) : h('p', { class: 'jk-empty jk-pad', text: t('Zaznacz coś na pulpicie, a tu stanie jego karta.') }));
 }
 
@@ -28239,7 +28256,7 @@ function niesRzecz(e, opis, { dotyk = e.pointerType === 'touch', nieudane = null
     S.zywy = true; drag = { cancel: () => koniec(null, true) };
     root.classList.add('dragging', 'reka-niesie'); S.tips = B.HOOK.noTips; B.HOOK.noTips = true; B.untip?.();
     if (skad.closest?.('.jk-menu')) closeMenus(); // the list he took it from would lie over every place to put it
-    try { document.documentElement.setPointerCapture(S.pid); } catch { /* the pointer is gone */ }
+    try { (skad.isConnected ? skad : document.documentElement).setPointerCapture(S.pid); } catch { /* the pointer is gone */ } // on the pressed thing itself, so a shaky click that never left its list still clicks it
     try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
     if (document.activeElement?.tagName === 'IFRAME') window.focus();
   };
@@ -28277,7 +28294,7 @@ function niesRzecz(e, opis, { dotyk = e.pointerType === 'touch', nieudane = null
     rekaSprzatnij(S);
     if (!zywy) return;
     root.classList.remove('dragging', 'reka-niesie'); drag = null; B.HOOK.noTips = S.tips;
-    try { document.documentElement.releasePointerCapture(S.pid); } catch { /* gone */ }
+    try { (skad.isConnected ? skad : document.documentElement).releasePointerCapture(S.pid); } catch { /* gone */ }
     // the click that ends a carry is not a click; a shaky hand that never left its own list keeps it (16 Dec)
     if (widac || (S.wyszlo && S.ruszyl) || (S.dotyk && S.ruszyl)) swallowClick();
     if (!q) return;
