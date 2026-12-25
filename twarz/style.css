@@ -188,7 +188,7 @@ code, .code {
 .map .district-label .q { fill: var(--ink-3); font-weight: 400; }
 .parcel { cursor: pointer; outline: none; }
 .parcel rect.body { stroke: var(--ground); stroke-width: 1.5; transition: filter .2s, opacity .2s; }
-.parcel rect.sheen { pointer-events: none; }
+.parcel rect.body { pointer-events: all; } .parcel rect.sheen { pointer-events: none; } /* an empty project has a plot without a fill, and it was dead under the hand */
 .parcel:hover rect.body, .parcel.on rect.body, .parcel:focus-visible rect.body { filter: brightness(1.16) saturate(1.06); }
 .parcel rect.ring { fill: none; stroke: var(--ink); stroke-width: 0; transition: stroke-width .15s; }
 .parcel:hover rect.ring, .parcel:focus-visible rect.ring, .parcel.on rect.ring { stroke-width: 2; }

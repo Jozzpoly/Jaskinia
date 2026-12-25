@@ -138,7 +138,7 @@ document.head.append(h('style', { id: 'jk-wizyt-styl', text: `
 .wiz-p{display:flex;gap:7px;align-items:center;padding:4px 12px;border:0;background:none;color:inherit;font:inherit;font-size:12.5px;min-width:0}.wiz-p b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wiz-p span{color:var(--ink-3)}.wiz-p svg{flex:none;color:var(--hand)}
 .wiz-g{display:flex;gap:4px;align-items:flex-start;padding:8px 6px 6px 12px}.wiz-g>div{flex:1;min-width:0}.wiz-g b{display:block;font-size:14.5px;overflow-wrap:anywhere}.wiz-g small{color:var(--ink-3);font-size:11.5px}
 .wiz-x{flex:none;width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:7px;background:none;color:var(--ink-2);font:inherit;font-size:17px;line-height:1;cursor:pointer}.wiz-x:hover{background:var(--plate-2);color:var(--ink)}
-.wiz-s{min-height:0;overflow:auto;padding:0 12px;overscroll-behavior:contain}.wiz-s p{margin:0 0 8px;overflow-wrap:anywhere}.wiz-po{color:var(--ink-2)}
+.wiz-s{min-height:0;overflow:auto;padding:0 12px;overscroll-behavior:contain}.wiz-s p{margin:0 0 8px;overflow-wrap:anywhere;white-space:pre-line}.wiz-po{color:var(--ink-2)}
 .wiz-s h4{margin:8px 0 3px;font-size:11.5px;font-weight:700;color:var(--ink-3)}
 .wiz-d label{display:flex;gap:8px;align-items:flex-start;padding:3px 0;cursor:pointer}.wiz-d input{flex:none;margin:2px 0 0;width:15px;height:15px;accent-color:var(--hand)}.wiz-d label.ok span{color:var(--ink-3);text-decoration:line-through}
 .wiz-r ul{margin:0 0 8px;padding-left:16px;color:var(--ink-2);font-size:12.5px}.wiz-cisza{color:var(--ink-3);font-size:12px;margin-top:8px!important}

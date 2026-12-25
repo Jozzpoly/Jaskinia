@@ -40,7 +40,7 @@ function pdlCtx(rodzaj, s) {
       powloka: ({ pasek, zp }) => ({
         pasekOkien: null, pasPowloki: ({ zoom }) => { s.prawa.replaceChildren(pasek, zoom); }, pokazPulpit: () => pulpitTu() && startPokazPulpit(), t: (x, ...a) => t((dom ? PDL_SLOWA : PDL_SLOWA_D)[x] || x, ...a),
         menu: (items, at, po = null) => { openMenu(at ? null : PDL.guzik, items, at || undefined); if (po) oknoPoZamknieciu(po); }, wybierzDoPolozenia: (at, poloz, o) => startWybierz(at, poloz, { ...o, naPulpit: !dom }), nadPolozeniem: () => (phone ? null : podlogaOtworz()),
-        ...(dom ? {} : {
+        ...(dom ? {} : { ...glPowloka(), // a desk lies on a desk of a tab, not on Start: Start is one for everybody and the tabs are his (59g-glebia.js)
           bezHistorii: true, stanWDokumencie: true, bezDomu: false, wejdz: null, mozeStart: false, mozeCofnac: () => true, mozeNowyProjekt: () => false, st: () => ({ t: zp.z.dokument.uklad.t }),
           krok: label => { s.tenSam = true; queueMicrotask(() => { s.tenSam = false; }); zp.z.krok(label); },
           zapiszOko: x => { if ('krok' in x) zp.z.dolacz(); if (Number.isFinite(x.t)) zp.z.ustawStan(x.t, s.tenSam ? null : x.t >= 0.5 ? t('mozaika na pulpicie') : t('z mozaiki na pulpit')); }, // a pattern taken and the state it stands in are one step

@@ -14,7 +14,12 @@
 //   w domu leży już nowsza treść (zmierzone 25 XII: karteczka z komputera znikała). Poznajemy ją po braku znaku `pulpity` w stanie, bo pisze
 //   tylko pola, które zna. Jej wskazanie mówi wtedy tylko, która to rzecz: treść bierzemy najnowszą;
 // - karta zamykana zaraz po ruchu nie usłyszy odpowiedzi, więc nie ma na co czekać ze wskazaniem: wszystko idzie jednym żądaniem, a zmieniony
-//   pulpit jedzie w stanie cały, {v:1, d, w: rzecz, a: wersja, z której wyrósł}. Następny zwykły zapis odkłada go do jego rzeczy.
+//   pulpit jedzie w stanie cały, {v:1, d, w: rzecz, a: wersja, z której wyrósł}. Następny zwykły zapis odkłada go do jego rzeczy;
+// - wspólne z domem jest dokładnie to, na co wskazuje stan, nigdy nowsza rzecz. Każdy odkłada najpierw pulpit, a dopiero potem stan, więc przez
+//   chwilę rzecz bywa nowsza niż stan, który o niej mówi. Dopóki braliśmy ją wtedy za wspólną, następny odczyt tego samego stanu pokazywał
+//   starszą treść i wyglądało to jak „dom to zdjął”: karteczka z drugiego urządzenia znikała wszędzie, bez kopii (druga linia, 25 XII: 128 na
+//   400 prób, gdy trzecie urządzenie zamknęło stronę zaraz po ruchu). Do nowszej rzeczy zaglądamy, gdy nasz zapis się z nią zderzył: jej
+//   zmiany wchodzą do tego, co leży tutaj, a wspólne zostaje to, co mówi stan (`wspolny`, biorą je stan-w-domu.mjs i domPrzyjmij).
 
 export const OPIS = 'Pulpit zakładki, zapisany z ręki.';
 export const KLUCZ = 'jaskinia:pulpity';
@@ -134,10 +139,18 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     for (const zrodlo of [b, l.kopie, l.stan]) zamien(zrodlo, (p) => { if (zTrescia(p)) tresci.set(odciskD(p.d), p.d); return p; });
     const szukane = [], ile = new Map(); // ile zakładek wskazuje na tę samą rzecz
     const wynik = new Map(), wprost = []; // wprost: pulpity, które przyjechały w stanie całe
+    const zeStanu = new Map(); // co o pulpicie mówi sam stan, gdy wynik ma więcej: jego rzecz poszła dalej
+    const zTejWersji = async (p) => tresci.get(p.h) || (await zWersji(p.w, p.a)), swoj = (id, n) => !!(zak[id] && zak[id].w === n.w && (zak[id].niepewne || []).includes(n.h)); // swój: to, co sami wysłaliśmy i nie usłyszeliśmy odpowiedzi, nie jest cudzą zmianą
     zamien(stan, (p, droga) => { const id = zakladka(stan, droga); if (wskazaniem(p)) { szukane.push({ p, id }); if (id) ile.set(p.w, (ile.get(p.w) || 0) + 1); } else if (p.w || p.a) wprost.push({ p, id }); return p; });
     zamien(kopie, (p) => { if (wskazaniem(p)) szukane.push({ p, id: null }); return p; });
     await Promise.all(wprost.map(async ({ p, id }) => {
-      let d = p.d; const n = dawna && typeof p.w === 'string' ? await najnowszy(p.w) : null; if (n && n.wersja !== p.a) d = n.d; // stara strona trzyma go od dawna, a rzecz poszła dalej
+      const sporny = !dawna && typeof p.w === 'string' && zderzone.has(id);
+      let d = p.d; const n = (dawna || sporny) && typeof p.w === 'string' ? await najnowszy(p.w) : null; if (dawna && n && n.wersja !== p.a) d = n.d; // stara strona trzyma go od dawna, a rzecz poszła dalej
+      if (sporny && n) { // z jednej wersji wyrosły dwie: ta, która przyjechała w stanie, i ta, którą ktoś właśnie odłożył. Sam jej numer, bez treści, kazałby następnemu zapisowi ją przykryć
+        zderzone.delete(id);
+        if (n.wersja !== p.a && !swoj(id, n)) { const z = await zWersji(p.w, p.a); d = scalPodloge(z ? { v: 1, d: z } : null, { v: 1, d: p.d }, { v: 1, d: n.d }).v.d; zeStanu.set(p, { v: 1, d: p.d }); }
+        poznaj(id, n);
+      }
       wynik.set(p, { v: 1, d }); if (id && typeof p.w === 'string' && !(zak[id] && zak[id].w === p.w)) zak[id] = { w: p.w, wersja: n ? n.wersja : p.a, h: n ? n.h : '', niepewne: [] };
     }));
     await Promise.all(szukane.map(async ({ p, id }) => {
@@ -148,9 +161,10 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
         if (d) { wynik.set(p, { v: 1, d }); if (!p.czeka) znane[odciskD(d)] = { w: p.w, a: p.a }; }
         return;
       }
-      const sporny = zderzone.delete(id), wspolna = ile.get(p.w) > 1;
-      if (!sporny && !dawna && !wspolna && tresci.has(p.h)) {
-        wynik.set(p, { v: 1, d: tresci.get(p.h) });
+      const sporny = zderzone.delete(id), wspolna = ile.get(p.w) > 1, zwykly = !dawna && !wspolna;
+      const d0 = zwykly && !sporny ? await zTejWersji(p) : null;
+      if (d0) {
+        wynik.set(p, { v: 1, d: d0 });
         poznaj(id, { w: p.w, wersja: p.a, h: p.h });
         return;
       }
@@ -165,10 +179,10 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
       }
       if (n) {
         znane[n.h] = { w: n.w, a: n.wersja };
-        // to, co sami wysłaliśmy i nie usłyszeliśmy odpowiedzi, nie jest cudzą zmianą
-        const swoje = zak[id] && zak[id].w === n.w && (zak[id].niepewne || []).includes(n.h) && (wspolne.get(id) || moje.get(id));
+        const swoje = swoj(id, n) && (wspolne.get(id) || moje.get(id)), z = zwykly && !swoje && n.wersja !== p.a ? await zTejWersji(p) : null;
         poznaj(id, n);
         wynik.set(p, swoje || { v: 1, d: n.d });
+        if (z) zeStanu.set(p, { v: 1, d: z });
       } else {
         // rzeczy nie ma: to, co tu jest, nie ustępuje pustemu
         const zastepczy = wspolne.get(id) || moje.get(id);
@@ -181,7 +195,7 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     zapamietaj();
     if (!r || !r.cechy) return r;
     const podstaw = (p) => wynik.get(p) || p;
-    return { ...r, cechy: { ...r.cechy, stan: zamien(stan, podstaw), ...(kopie !== undefined ? { kopie: zamien(kopie, podstaw) } : {}) } };
+    return { ...r, cechy: { ...r.cechy, stan: zamien(stan, podstaw), ...(kopie !== undefined ? { kopie: zamien(kopie, podstaw) } : {}) }, ...(zeStanu.size ? { wspolny: zamien(stan, (p) => zeStanu.get(p) || podstaw(p)) } : {}) };
   }
 
   async function czytajCale() {

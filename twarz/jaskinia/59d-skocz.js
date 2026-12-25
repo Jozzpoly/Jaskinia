@@ -16,9 +16,17 @@ function skoczPozycje() {
     dodaj(t('Narzędzia'), arr(guests.list).filter(g => g.id && g.tytul).map(g => ({ label: g.tytul, desc: t('narzędzie'), icon: 't_warsztat', co: { r: 'rzecz', id: g.id, k: 'gosc', n: g.tytul }, act: otw('gosc', { id: g.id, tytul: g.tytul }) })));
   }
   dodaj(t('Projekty'), poCzasie.map(r => ({ label: r.short || r.name, desc: rodz[r.family] ? t('projekt') + ' · ' + rodz[r.family] : t('projekt'), icon: 't_karta', projekt: r.name, act: () => { select(r.name, 'win'); openWinOfType('karta', { free: true, w: 0.5, h: 0.8 }); } })));
-  if (miejsceJa === true && RZ.kanaly) dodaj(t('Rozmowy'), [...RZ.kanaly.values()].map(k => ({ label: '#' + k.nazwa, desc: t('kanał'), icon: 't_rozmowa', co: { r: 'rzecz', id: k.id, k: 'kanal', n: '#' + k.nazwa }, act: otw('kanal', { ...k, cechy: k }) })));
-  dodaj(t('Okna'), Object.values(TYPES).filter(x => x.group && (x.group !== 'tworz' || hasMiejsce())).map(x => ({ label: t(x.name), desc: t(x.desc), icon: x.glyph, co: x.key === 'przestrzen' ? null : { r: 'okno', okno: x.key }, act: () => openWinOfType(x.key, { w: 0.6, h: 0.8 }) })));
+  if (miejsceJa === true) dodaj(t('Rozmowy'), skoczRozmowy(otw));
+  dodaj(t('Okna'), Object.values(TYPES).filter(x => x.group && (x.group !== 'tworz' || hasMiejsce())).map(x => ({ label: t(x.name), desc: t(x.desc), szukaj: x.szukaj, icon: x.glyph, co: x.key === 'przestrzen' ? null : { r: 'okno', okno: x.key }, act: () => openWinOfType(x.key, { w: 0.6, h: 0.8 }) })));
   return l.map(x => (x.icon && !ICONS[x.icon] ? { ...x, icon: null } : x));
+}
+/* a conversation is found by its name, by who speaks in it and by what was said last (25 Dec, somebody else's hand: „Neon”, a title from the list and a sentence from a word found nothing) */
+function skoczRozmowy(otw) {
+  const kanaly = new Set(RZ.kanaly.keys()), wejdz = k => () => { RZ.otworz = k; openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); rzRysuj(); };
+  return [...rzWatki().filter(w => w.ost && !kanaly.has(w.k)).sort((x, y) => rzPoOstatnim(y, x)).map(w => {
+    const kto = [...new Set(w.slowa.map(s => rzAutor(s).imie))], ost = rzCzyste(w.ost.cechy.tresc || '').replace(/\s+/g, ' ');
+    return { label: (w.nazwa && w.nazwa.nazwa) || lstr(ost, 60) || t('rozmowa'), desc: lstr(rzAutor(w.ost).imie + ': ' + ost, 90), szukaj: [kto.join(' '), ...w.slowa.slice(-12).map(s => lstr(rzCzyste(s.cechy.tresc || '').replace(/\s+/g, ' '), 400))].join(' '), icon: 't_rozmowa', act: wejdz(w.k) };
+  }), ...[...RZ.kanaly.values()].map(k => ({ label: '#' + k.nazwa, desc: t('kanał'), icon: 't_rozmowa', co: { r: 'rzecz', id: k.id, k: 'kanal', n: '#' + k.nazwa }, act: otw('kanal', { ...k, cechy: k }) }))];
 }
 /* karteczki po treści, teczki i rzeczy w nich, położone skróty: pokazane tam, gdzie leżą (błysk), a teczka od razu otwarta */
 function skoczPulpit() {
@@ -35,6 +43,6 @@ function skoczPulpit() {
   return l;
 }
 function skoczDo() {
-  openMenu(root.querySelector('.jk-brand') || root, skoczPozycje(), phone ? null : { x: 8, y: Math.min(80, Math.round(innerHeight * 0.09)) }, 'types skocz', { szukaj: t('Skocz do: projekt, gra, praca, narzędzie, okno…') });
+  openMenu(root.querySelector('.jk-brand') || root, skoczPozycje(), phone ? null : { x: 8, y: Math.min(80, Math.round(innerHeight * 0.09)) }, 'types skocz', { szukaj: t('Skocz do: projekt, gra, praca, rozmowa, okno…') });
   if (hasMiejsce() && !PRACE.lista) Promise.all([readGuests(), praceCzytaj()]).catch(() => {}); // the first time the works may not be here yet; they are the next time he presses it
 }

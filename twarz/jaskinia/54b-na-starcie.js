@@ -13,6 +13,7 @@ function startLink(w) {
   const o = B.obrazGry(r); return { nazwa: w.moja || w.n || r.short || r.name, opis: m[3] ? t('wersja gry') : t('gra'), glif: 'play', ton: 'gra', obraz: o ? o.src : '' };
 }
 function startOpisz(w) {
+  if (w.r === 'pulpit') return glOpisz(w);
   if (w.r === 'okno') { const T = TYPES[w.okno]; return { nazwa: w.moja || (T ? t(T.name) : w.n || w.okno), opis: T ? t(T.desc) : t('Tego okna już nie ma.'), glif: startZnak(T && T.glyph), ton: 'okno' }; }
   if (w.r === 'gra') { const r = R[w.repo], o = r && B.obrazGry(r); return { nazwa: w.moja || (r ? r.short || r.name : w.n || w.repo), opis: t('gra'), glif: 'play', ton: 'gra', obraz: o ? String(o.src || o) : '' }; }
   if (w.r === 'link') return startLink(w); if (w.r === 'teczka') return { nazwa: w.moja || w.n || t('Teczka'), ton: 'teczka', glif: 'teczka' };
@@ -30,6 +31,7 @@ async function startObraz(w) {
   return pracaObrazOk(c.obraz) ? c.obraz : c.stan ? await pracaNarysuj(p, c.stan) || null : null;
 }
 function startOtworz(w) {
+  if (w.r === 'pulpit') return glWejdz(w);
   if (w.r === 'okno') { if (!TYPES[w.okno]) return jtoast(t('Tego okna już nie ma.')); return naWierzch(openWinOfType(w.okno, { free: true, w: 0.56, h: 0.78 })); }
   if (w.r === 'gra') { const r = R[w.repo]; if (!r) return jtoast(t('Tego projektu nie ma w danych.')); if (B.HOOK.play?.(r) !== true) B.openUrl(B.adresGry(r)); return; }
   if (w.r === 'link') { if (/^[/#]/.test(w.url)) location.assign(w.url); else window.open(w.url, '_blank', 'noopener'); return; }

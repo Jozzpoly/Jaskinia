@@ -45,6 +45,7 @@ async function strona(S, u, drzewo, gosc) {
   const Zegar = class extends Date { constructor(...a) { super(...(a.length ? a : [S.t + u.skos])); } static now() { return S.t + u.skos; } };
   const setTimeout = (f, ms) => { const x = S.zaplanuj(() => { if (!karta.martwa) f(); }, ms); x.karta = karta; return x; }, clearTimeout = (x) => x && S.odwolaj(x);
   const kod = `
+    const Math = Object.assign(Object.create(globalThis.Math), { random: LOS }); // to samo ziarno, te same imiona rzeczy
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), uid = (p = '') => p + (++KARTA.uid).toString(36) + LOS().toString(36).slice(2, 7), clone = (x) => JSON.parse(JSON.stringify(x)), logEv = () => {};
     const t = (s, ...a) => String(s).replace(/\\{(\\d)\\}/g, (_, i) => a[+i] ?? ''), matchMedia = () => ({ matches: ${u.telefon} }), CustomEvent = class { constructor(n) { this.n = n; } };
     const document = { activeElement: null, body: {}, querySelectorAll: () => [], addEventListener() {}, dispatchEvent(e) { if (e.n === 'jk:stan') KARTA.stan(); }, documentElement: { dataset: {} } }, sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };

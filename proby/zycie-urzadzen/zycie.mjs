@@ -36,7 +36,7 @@ export async function ustawienia(ziarno, { drzewo = TUTAJ, skos = false, dwie = 
   const los = losowanie(ziarno), wyb = wybierz(los), S = swiat({ los }), zle = [], dziennik = [], pisz = (x) => dziennik.push(((S.t - Date.parse('2026-12-25T08:00:00Z')) / 1000).toFixed(1).padStart(9) + ' ' + x);
   const urz = [S.urzadzenie('komputer'), S.urzadzenie('laptop', { skos: skos ? Math.round((los() - 0.5) * 12 * 3600e3) : 0 }), S.urzadzenie('telefon', { telefon: true, skos: skos ? Math.round((los() - 0.5) * 20 * 60e3) : 0 })];
   for (const u of urz) if (los() < 0.8) { const k = await S.otworz(u, { drzewo, ms: 20000 }); await k.zamknij(); await S.czekaj(2000); } // to urządzenie zna już jego dom; czasem spotyka go pierwszy raz
-  const ma = new Map(), usuniete = new Set(), zrobione = new Map(), notki = new Set(); let nr = 0;
+  const ma = new Map(), usuniete = new Set(), zrobione = new Map(), wrocone = new Set(), notki = new Set(); let nr = 0; // wrocone: usunięty na jednym, a potem nazwany na drugim, które o tym nie wiedziało, wraca cały
   const reka = (u, k, opis, f) => {
     const przed = k.ustTeraz(), ustP = k.store.ust; f(); const po = k.ustTeraz(), zmiany = [];
     for (const x of new Set([...Object.keys(przed), ...Object.keys(po)])) if (J(przed[x]) !== J(po[x])) { ma.set(x, { w: po[x] === undefined ? null : po[x], kto: u.nazwa, t: S.t }); zmiany.push(x + '=' + J(po[x]).slice(0, 40)); }
@@ -61,7 +61,7 @@ export async function ustawienia(ziarno, { drzewo = TUTAJ, skos = false, dwie = 
     else if (co === 'wroc' && moje.length) reka(u, k, 'wraca do zapisanego', () => k.motywWroc(tenMoj()));
     else if (co === 'zapisz' && moje.length) reka(u, k, 'zapisuje swój', () => k.motywZapisz(tenMoj()));
     else if (co === 'usun' && moje.length && los() < 0.6) { const id = wyb(moje); reka(u, k, 'usuwa ' + id, () => k.motywUsun(id)); usuniete.add(id); k.cofka = { id, t: S.t, f: k.toasty.at(-1).act }; }
-    else if (co === 'nazwij' && moje.length) { const id = wyb(moje); k.odpowie('nazwa ' + i); reka(u, k, 'nazywa ' + id, () => k.motywNazwij(id)); if (!usuniete.has(id)) zrobione.set(id, 1); }
+    else if (co === 'nazwij' && moje.length) { const id = wyb(moje); k.odpowie('nazwa ' + i); reka(u, k, 'nazywa ' + id, () => k.motywNazwij(id)); if (skos || usuniete.has(id)) wrocone.add(id); if (!usuniete.has(id)) zrobione.set(id, 1); }
     else if (co === 'strojenie') { const n = 'odczucie.' + wyb(['miesistosc', 'fala', 'tlumienie']), v = Math.round(los() * 100) / 100; reka(u, k, 'stroi ' + n, () => { const m = JSON.parse(k.lsGet('jaskinia:przestrzen:strojenie') || '{}'); if (v < 0.2) delete m[n]; else m[n] = v; k.lsSet('jaskinia:przestrzen:strojenie', JSON.stringify(m)); }); }
     else if (co === 'cicho') { const w = wyb(['watek1', 'watek2']); reka(u, k, 'wycisza albo włącza ' + w, () => { const m = JSON.parse(k.lsGet('jaskinia:rozmowa:cicho') || '{}'); if (m[w]) delete m[w]; else m[w] = 1; k.lsSet('jaskinia:rozmowa:cicho', JSON.stringify(m)); }); }
     else if (co === 'start') { const v = wyb(['1', '0']); reka(u, k, 'Start przy wejściu', () => k.lsSet('jaskinia:start:otwieraj', v)); }
@@ -75,11 +75,12 @@ export async function ustawienia(ziarno, { drzewo = TUTAJ, skos = false, dwie = 
   const motywy = kon[0].prefs.motywy || {}, wybrany = kon[0].store.ust.motyw?.w, bezMotywu = /^m[a-z]{7}$/.test(wybrany) && !motywy[wybrany]; // wybrany na jednym urządzeniu, usunięty na drugim, które o tym nie wiedziało: każde zostaje przy swoim wyglądzie
   const widac = kon.map((k) => Object.fromEntries(Object.entries(k.ustTeraz()).filter(([x]) => !x.includes('@') && !(bezMotywu && x === 'motyw'))));
   for (let i = 1; i < 3; i++) for (const x of new Set([...Object.keys(widac[0]), ...Object.keys(widac[i])])) if (J(widac[0][x]) !== J(widac[i][x])) zle.push(`${x}: komputer ${J(widac[0][x]).slice(0, 50)}, ${urz[i].nazwa} ${J(widac[i][x]).slice(0, 50)}`);
-  for (const id of Object.keys(motywy)) if (usuniete.has(id)) zle.push('usunięty motyw wrócił: ' + id); for (const id of zrobione.keys()) if (!usuniete.has(id) && !motywy[id]) zle.push('zginął motyw ' + id);
+  for (const id of Object.keys(motywy)) if (usuniete.has(id) && !wrocone.has(id)) zle.push('usunięty motyw wrócił: ' + id); for (const id of zrobione.keys()) if (!usuniete.has(id) && !motywy[id]) zle.push('zginął motyw ' + id);
   if (!skos) for (const [x, o] of ma) {
-    const m = /^(?:motywy|stroj)\.(m[a-z]{7})\./.exec(x); if ((m && !motywy[m[1]]) || (x === 'motyw' && /^m[a-z]{7}$/.test(o.w) && !motywy[o.w])) continue; // tego motywu już nie ma
+    const m = /^(?:motywy|stroj)\.(m[a-z]{7})\./.exec(x); if ((m && (!motywy[m[1]] || wrocone.has(m[1]))) || (x === 'motyw' && /^m[a-z]{7}$/.test(o.w) && !motywy[o.w])) continue; // tego motywu już nie ma
     const k = kon[x.includes('@tel') ? 2 : 0], jest = /^(rodzina|nazwaRodziny)\./.test(x) ? k.store.ust[x]?.w : k.ustTeraz()[x]; if (J(jest) !== J(o.w)) zle.push(`${x}: ostatni ruch ${J(o.w).slice(0, 60)} (${o.kto}), stoi ${J(jest).slice(0, 60)}`);
   }
+  if (!skos) for (const id of usuniete) if (!motywy[id]) { const n = Object.keys(kon[0].store.ust).filter((x) => x.includes('.' + id + '.')).length; if (n > 8) zle.push(`po usuniętym motywie ${id} zostało ${n} wpisów`); }
   for (const [i, k] of kon.entries()) { const teksty = new Set(Object.values(k.store.notes).map((n) => n.text)); for (const n of notki) if (!teksty.has(n)) zle.push(`zginęła notatka ${n} (${urz[i].nazwa})`); }
   return { zle, dziennik, ruchow };
 }

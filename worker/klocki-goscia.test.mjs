@@ -435,6 +435,9 @@ test('KG18. wstawka okna odtwarza spóźnione restore/look/hi i wstrzymuje zazna
   assert.equal(odebrane.look.ciemny, true);
   assert.equal(odebrane.hi.v, 1);
 
+  // 1b. błąd skryptu idzie do okna Jaskini, a uwaga przeglądarki o rozmiarach dogonionych w następnej klatce nie
+  const bledow = () => sent.filter((m) => m.type === 'blad').length, bylo = bledow(); for (const f of winL.error || []) f({ message: 'ResizeObserver loop completed with undelivered notifications.' }); assert.equal(bledow(), bylo); for (const f of winL.error || []) f({ message: 'x is not defined' }); assert.equal(bledow(), bylo + 1);
+
   // 2. W trakcie ciągnięcia (pointerdown bez pointerup) selectionchange nie wysyła zaznaczenia
   for (const f of winL.pointerdown || []) f({});
   for (const f of docL.selectionchange || []) f({});

@@ -15,9 +15,9 @@ function reka() {
     for (;;) { const b = budziki.filter((x) => x.o <= koniec).sort((a, c) => a.o - c.o || a.nr - c.nr)[0]; if (!b) break; budziki.splice(budziki.indexOf(b), 1); teraz = Math.max(teraz, b.o); b.f(); }
     teraz = koniec;
   };
-  const gdyRekaWolna = new Function('addEventListener', 'setTimeout', 'Date', 'console', t.slice(od, po) + 'return gdyRekaWolna;')(
+  const { gdyRekaWolna, menu } = new Function('addEventListener', 'setTimeout', 'Date', 'console', 'let openPop = null;' + t.slice(od, po) + 'return { gdyRekaWolna, menu(otwarte) { openPop = otwarte ? { od: Date.now() } : null; if (!otwarte) setTimeout(zrobOdlozone, HAND_CLICK); } };')(
     (n, f) => { (ucho[n] ||= []).push(f); }, (f, ms) => budziki.push({ o: teraz + ms, f, nr: nr++ }), { now: () => teraz }, { error: (e) => zrobione.push('błąd: ' + e.message) });
-  return { zdarzenie: (n) => { for (const f of ucho[n] || []) f({}); }, przychodzi: (co) => gdyRekaWolna(typeof co === 'function' ? co : () => zrobione.push(co)), klik: () => zrobione.push('klik'), uplyw, zrobione };
+  return { menu, zdarzenie: (n) => { for (const f of ucho[n] || []) f({}); }, przychodzi: (co) => gdyRekaWolna(typeof co === 'function' ? co : () => zrobione.push(co)), klik: () => zrobione.push('klik'), uplyw, zrobione };
 }
 
 test('KL1. bez wciśniętego przycisku to, co przychodzi, staje od razu; pod ręką czeka, aż klik się wykona', () => {
@@ -46,6 +46,13 @@ test('KL3. dom nie czeka bez końca: długie przeciąganie, zgubione puszczenie,
   r.zdarzenie('pointerdown'); r.przychodzi(() => { throw new Error('x'); }); r.przychodzi('po błędzie');
   r.zdarzenie('blur'); r.uplyw(100); assert.deepEqual(r.zrobione, ['stan', 'błąd: x', 'po błędzie']);
   r.zdarzenie('pointerdown'); r.przychodzi('dotyk'); r.zdarzenie('pointercancel'); r.uplyw(100); assert.equal(r.zrobione.at(-1), 'dotyk');
+});
+
+test('KL6. otwarte menu to też ręka: stan z domu nie zamyka go pod kursorem, wchodzi po wyborze, a najpóźniej po pół minuty', () => {
+  const r = reka(); r.menu(true); r.przychodzi('stan'); r.uplyw(5000); r.zdarzenie('pointerdown'); r.zdarzenie('pointerup'); r.uplyw(4000); assert.deepEqual(r.zrobione, [], 'klik w środku menu niczego nie wpuszcza');
+  r.menu(false); r.klik(); r.uplyw(100); assert.deepEqual(r.zrobione, ['klik', 'stan']);
+  r.menu(true); r.przychodzi('stan 2'); r.uplyw(29000); assert.equal(r.zrobione.length, 2); r.uplyw(2000); assert.equal(r.zrobione.at(-1), 'stan 2');
+  const S = zrodlo('50-shell.js'); assert.match(S, /openPop = null; setTimeout\(zrobOdlozone, HAND_CLICK\);/); assert.match(S, /openPop = \{ el, close, anchor, od: Date\.now\(\)/);
 });
 
 test('KL4. przez tę samą bramkę idą wszystkie trzy: świeże dane, stan z domu i zapis z innej karty', () => {

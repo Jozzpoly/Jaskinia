@@ -99,11 +99,12 @@
     },
     {
       "nazwa": "Tekstury",
-      "opis": "Malujesz kafle do gier: warstwy, relief, połysk i światło, a obok bryła, na której widać to od razu. Osiemnaście przepisów do wzięcia i psucia, od cegły po lawę.",
+      "opis": "Malujesz kafle do gier i tekstury swoich modeli z Blockbencha, wprost na nich: warstwy, klatki, relief, połysk i światło. Osiemnaście przepisów do wzięcia i psucia, od cegły po lawę.",
+      "opis_w_domu": "Malujesz kafle do gier i tekstury swoich modeli z Blockbencha, wprost na nich: warstwy, klatki, relief, połysk i światło. Osiemnaście przepisów do wzięcia i psucia, od cegły po lawę.",
       "rzecz": "pn6mq95qmq4d5zkpbvrynk65e4",
       "plik": "tekstury/guest.html",
       "od": "5efdf813f20eef58d8f732b2350cfc55d5de4c1fea769a6a2d37214efa549d02",
-      "co": "warsztat stoi: warstwy, relief, połysk i światło, malowanie wprost na bryle i osiemnaście przepisów do psucia.",
+      "co": "ma klatki: N dokłada następną, poprzednia prześwituje, a bryła obok rusza się, gdy malujesz. GIF i pasek z klatkami upuszczasz jak zwykły obrazek.",
       "kto": "Opus (czat)",
       "format": "tekstury/1",
       "czyta": [

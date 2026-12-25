@@ -230,6 +230,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .fr-ne { top: 0; right: 0; cursor: nesw-resize; } .fr-sw { bottom: 0; left: 0; cursor: nesw-resize; }
 .fr-nw { top: 0; left: 0; cursor: nwse-resize; } .fr-se { bottom: 0; right: 0; cursor: nwse-resize; }
 .jk.phone .fring, .jk.has-max .fring { display: none; }
+.jk-szew { position: absolute; z-index: 70; pointer-events: none; border-radius: 2px; background: var(--hand); box-shadow: 0 0 10px color-mix(in srgb, var(--hand) 55%, transparent); }
 /* Space held over the wall: the hand (30-wall.js) */
 .wall2.spacja, .wall2.spacja * { cursor: grab !important; }
 /* N: a window's side panel with the card of the selected project (50-shell.js: panelNStart). Closed, nothing shows. */
@@ -2184,6 +2185,8 @@ iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
 .ok-rzecz iframe.ok-nowa { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
 .ok-pas { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 8px; align-items: center; padding: 5px 8px 5px 12px; font-size: 12px; color: var(--ink); background: var(--plate); border: 1px solid var(--rule-2); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
 .ok-pas > span { flex: 1; }
+/* a file the tool gave: its strip stands also where a window has no strip of its own (beside another one, the whole phone) */
+.ok-plik .lv-what { flex: 1; } .win.przy .jk-game-bar.ok-plik:not([hidden]), .jk.phone.tel-pelny section.win.pelny-tel .jk-game-bar.ok-plik:not([hidden]) { display: flex !important; }
 .ok-rzecz iframe { background: transparent; } /* the window's own plate shows through; colour schemes of all three documents agree (relay follows look) */
 /* a window from the house: its tools stand in its header as the shell's own buttons (52d-okno-rzecz.js, narzedzia); in a crowded
    head their words give way first (ciasno2), and stay in the tooltip and in the window's menu */

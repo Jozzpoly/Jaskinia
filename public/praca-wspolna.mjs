@@ -16,6 +16,22 @@ import { dokument, roznica, zastosuj, przenies, przemoz } from './praca-zywa.mjs
 
 // Dom trzyma mniej kroków niż przeglądarka: leżą w jego bazie i idą do każdego, kto wchodzi.
 export const GRANICE = { krokow: 300, waga: 1500000 };
+// Dom bierze wiadomość do 900 000 znaków. Ruch cięższy (wczytany GIF, model z teksturami) idzie po kawałku jako jeden gest, więc w historii jest jednym krokiem.
+// Do 25 XII szedł cały: dom mówił „za duża wiadomość”, ruch zostawał w drodze na zawsze i nic, co przyszło po nim, z tego okna już nie wychodziło (obca ręka, 25 XII).
+export const NARAZ = 600000;
+function kawalek(latka, ile) { // początek łatki, który mieści się w jednej wiadomości; ta sama łatka, gdy mieści się cała
+  const w = []; let s = 2;
+  for (const o of latka) {
+    const m = JSON.stringify(o).length + 1; if (s + m <= ile) { w.push(o); s += m; continue; }
+    if (Array.isArray(o.w) && o.w.length > 1) { // wiele rzeczy wstawionych w jednym miejscu: tyle, ile wejdzie
+      const cz = []; let q = s + m - JSON.stringify(o.w).length; for (const e of o.w) { const n = JSON.stringify(e).length + 1; if (q + n > ile && (cz.length || w.length)) break; cz.push(e); q += n; }
+      if (cz.length) w.push({ ...o, w: cz });
+    }
+    if (!w.length) w.push(o); // jedna rzecz cięższa niż wiadomość: niech dom powie, że jej nie weźmie
+    return w;
+  }
+  return latka;
+}
 function wykonaj(d, r, imie = (k) => k) {
   const o = r.co === 'cofnij' ? d.cofnij({ nr: r.nr, razem: !!r.razem, przez: imie(r.kto) }) : r.co === 'ponow' ? d.ponow({ nr: r.nr })
     : d.zmien({ latka: r.latka, nazwa: r.nazwa || '', kto: imie(r.kto), kiedy: r.kiedy || 0, ciag: r.ciag ?? null, i: r.i || null, samo: !!r.samo, po: !!r.po, skad: r.skad || null, obok: r.obok || null });
@@ -53,7 +69,7 @@ export function pokoj({ zapis = null, w = 1, pamieta = 400 } = {}) {
 
 // ja: jak nazywa mnie dom (moje kroki stoją tu jako 'ja'); k: to jedno okno albo karta, inne na każdym urządzeniu. Ma te same słowa co dokument
 // (zmien, cofnij, ponow, przyjmij, stan, kroki, zapis…), więc strona, która trzymała dokument, trzyma teraz jego i nie wie o różnicy.
-export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = true, czeka = [], n = 0 } = {}) {
+export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = true, czeka = [], n = 0, naraz = NARAZ } = {}) {
   const tu = (kto) => (kto === ja ? 'ja' : kto), tam = (kto) => (kto === 'ja' ? ja : kto); // ja przychodzi od domu, przy powitaniu
   let pd = dokument(przemianuj({ granice: GRANICE, ...(zapis || {}) }, tu)), sd, nr = n, lot = null, obce = false, kolejka = czeka.map((x) => ({ ...x })), potw = [];
   const opis = ({ kto = 'ja', kiedy = 0, ciag = null, samo = false, po = false, skad = null, obok = null, rola = null }) => ({ kto, kiedy, ciag, samo, po, skad, obok, ...(samo && rola ? { rola } : {}) });
@@ -96,7 +112,8 @@ export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = tru
   function doWyslania() {
     if (!pisze || lot) return null; let puste = false;
     while (kolejka.length) {
-      const x = kolejka.shift(), latka = x.co === 'zmien' ? roznica(x.a, x.b) : null; if (latka && !latka.length && !x.obok) { puste = true; continue; } // gest wrócił tam, skąd wyszedł
+      const x = kolejka.shift(); let latka = x.co === 'zmien' ? roznica(x.a, x.b) : null; if (latka && !latka.length && !x.obok) { puste = true; continue; } // gest wrócił tam, skąd wyszedł
+      const cz = latka && kawalek(latka, naraz); if (cz && cz !== latka) { if (x.ciag === null && !x.samo) x.ciag = k + ':' + x.i; const dotad = zastosuj(x.a, latka = cz); kolejka.unshift({ ...x, a: dotad, obok: null }); x.b = dotad; } // reszta idzie zaraz za nim, tym samym gestem
       lot = { ...x, n: ++nr, zk: k }; obce = false; // zk: które okno wysłało; numer znaczy coś tylko razem z nim
       if (!latka) return { co: x.co, n: nr, w, ...imieKroku(x), ...(x.razem ? { razem: true } : {}) };
       return { co: 'zmien', n: nr, w, latka, nazwa: x.nazwa, kiedy: x.kiedy, ciag: x.ciag, ...(x.i ? { i: x.i } : {}), ...(x.samo ? { samo: true, ...(x.rola ? { rola: x.rola } : {}) } : {}), ...(x.po ? { po: true } : {}), ...(x.kto !== 'ja' && !x.samo ? { kto: x.kto } : {}), ...(x.skad ? { skad: x.skad } : {}), ...(x.obok ? { obok: x.obok } : {}) };
@@ -116,7 +133,7 @@ export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = tru
     return { delta: czysto ? [] : przebuduj(), krok: o && o.krok, kto: tu(r.kto), moj }; // czysto: wszedł tak, jak go wysłałem, a za nim idą już następne
   }
   // dom nie wziął mojego ruchu: nie było już czego zmienić albo stoi na nim cudzy krok
-  function odmowa(nrRuchu) { if (!lot || lot.n !== nrRuchu) return []; lot = null; return przebuduj(); }
+  function odmowa(nrRuchu = lot && lot.n) { if (!lot || lot.n !== nrRuchu) return []; lot = null; return przebuduj(); } // bez numeru: wiadomość była za duża, żeby dom ją w ogóle czytał, więc mówi o tej w drodze
   // wejście od nowa: stan domu jest podłożem, a na nim stają jeszcze raz moje ruchy, których dom nie ma. ost: numer ostatniego mojego, który ma.
   // Które ma, ale jeszcze nie w bazie, trzymam dalej: obiekt domu może paść, zanim je zapisze
   // ost: { imię okna: numer }, bo ruch w drodze mógł wysłać poprzednik tego okna, zanim stronę odświeżono

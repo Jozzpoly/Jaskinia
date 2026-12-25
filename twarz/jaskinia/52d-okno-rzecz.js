@@ -87,6 +87,8 @@ function renderOknoRzecz(box, c) {
   e.okno = { c, wrap, pas, nowa: null, stanWyslany: undefined, notatka: null, dymek: null };
   box.append(wrap);
   if (c.win.st.oglad) { const og = pracaOgladEl(e); og.rysuj(); wrap.append(h('div', { class: 'jk-game-bar lv-bar on' }, og.el)); } // he looks at a version: the ways out stand under it (52b-prace.js)
+  const plikTu = liveEksport(e), pasPliku = h('div', { class: 'jk-game-bar lv-bar on ok-plik', hidden: true }, h('span', { class: 'lv-what', text: t('Plik czeka na Ciebie') }), ...plikTu.el), rysujPlik = x => { if (x === e) { plikTu.rysuj(); pasPliku.hidden = !e.exportFile; } }; // 52-przyrzady.js
+  wrap.append(pasPliku); liveSubs.add(rysujPlik); c.onDispose(() => liveSubs.delete(rysujPlik)); rysujPlik(e);
   c.onSel(() => oknoKontekst(e));
   c.onSt(st => { oknoKontekst(e); oknoRestore(e, st); zywaUklad(e, st); }); // undo, redo, a pin: the window hears it without a reload
   const ro = new ResizeObserver(() => { clearTimeout(e.okno.roT); e.okno.roT = setTimeout(() => oknoKontekst(e), 120); });
@@ -322,7 +324,7 @@ function oknoKlawisz(e, d) {
   // and a key pressed in a frame means that some frame has the keyboard: a game under a resting mouse could make one up while he wrote in a note of Jaskinia (Muse, 24 Dec)
   if (d.key === 'Escape' ? !oknoMaKlawisze(e) : !rekaTu(e) || document.activeElement?.tagName !== 'IFRAME') return;
   // Ctrl+Z and Ctrl+Y come from a hand one at a time: the made-up ones stop at five in five seconds (Neon, 23 Dec; one count with what a tool asks for, 52f)
-  if ((d.ctrl || d.meta) && /^[zy]$/i.test(d.key) && !zywaCofaReka(e)) return;
+  if ((d.ctrl || d.meta) && /^[zy]$/i.test(d.key) && !zywaWSwojej(e, /y/i.test(d.key) || !!d.shift) && !zywaCofaReka(e)) return;
   const ev = new KeyboardEvent('keydown', { key: d.key, code: typeof d.code === 'string' ? d.code.slice(0, 30) : '', ctrlKey: !!d.ctrl, shiftKey: !!d.shift, altKey: !!d.alt, metaKey: !!d.meta, bubbles: true, cancelable: true });
   document.body.dispatchEvent(ev);
 }

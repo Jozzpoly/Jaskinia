@@ -198,6 +198,7 @@ function zkSluchaj() {
 }
 /* The engine makes one for every thing laid on a desk (wyglad.mjs) and tells it the size the thing has on the screen. */
 function zywyKafel(wpis, kb, { id }) {
+  if (wpis.r === 'pulpit') return glKafel(wpis, kb); // a desk on a desk (59g-glebia.js)
   zkStyl(); zkSluchaj();
   const host = h('div', { class: 'zk-tresc', 'aria-hidden': 'true' }), glowa = h('div', { class: 'zk-glowa', 'aria-hidden': 'true' }), zdanie = h('div', { class: 'zk-zd', hidden: true }), znak = h('i', { class: 'zk-znak', hidden: true, 'aria-hidden': 'true' });
   kb.append(glowa, host, zdanie, znak);

@@ -59,7 +59,7 @@ function rekaOtworzOkno(opis, x, y, m) {
   const o = opis.okno(); if (!o || !TYPES[o.typ]) return null;
   const r = rekaProstokat(o.typ, x, y), id = openWinOfType(o.typ, { fresh: true, free: true, st: o.st, pin: o.pin, ...r });
   const f = id && m && L.floats.find(q => q.id === id); // part of the same step: Ctrl+Z takes the window back whole
-  if (f) { if (m === 'cale') { L.max = id; L.lens = false; } else naMiejsce(f, m); afterChange(); }
+  if (f) { if (m === 'cale') { L.max = id; L.lens = false; } else naMiejsce(f, m, undefined, L.floats); afterChange(); }
   if (id && TYPES[o.typ].group) rememberType(o.typ);
   return id;
 }
@@ -78,7 +78,8 @@ function rekaBiurko() {
 /* lays the thing on a desk at the point; a project already hidden there comes back, anything else becomes a shortcut */
 function rekaNaPulpit(api, opis, at, teczka = null) {
   const wpis = rekaWpis(opis), pr = opis.projekt && !opis.wpisWazny && api.projektNaPulpicie ? api.projektNaPulpicie(opis.projekt) : null;
-  if (teczka && pr && pr.jest) { api.wlozDoTeczki([pr.id], teczka.id); return; }
+  if (teczka && pr && pr.jest && !teczka.pulpit) { api.wlozDoTeczki([pr.id], teczka.id); return; }
+  if (teczka && teczka.pulpit && typeof glPoloz === 'function') { glPoloz(teczka.id, opis); return; } // straight inside, without touching this desk (59g-glebia.js)
   if (!teczka && pr && !pr.jest) { api.oddaj([pr.id], at); return; }
   const id = wpis && api.poloz(wpis, at);
   if (!id) { jtoast(t('Tego nie da się tu położyć.')); return; }
@@ -123,10 +124,10 @@ function rekaNadPulpitem(x, y, o, S) {
   if (!p) return null;
   const api = p.api, wpis = rekaWpis(o);
   const T = wpis && wpis.r !== 'teczka' && api.teczkaW ? (p.teczka ? api.teczkaOtwarta() : api.teczkaW({ x, y })) : null;
-  if (T) return { mowi: t('puść: do teczki „{0}”', T.nazwa), zaznacz: () => { api.nadTeczka(T.id); return () => api.nadTeczka(null); }, poloz: () => rekaNaPulpit(api, o, { x, y }, T) };
+  if (T) return { mowi: T.pulpit ? t('puść: na pulpit „{0}”', T.nazwa) : t('puść: do teczki „{0}”', T.nazwa), zaznacz: () => { api.nadTeczka(T.id); return () => api.nadTeczka(null); }, poloz: () => rekaNaPulpit(api, o, { x, y }, T) };
   if (!wpis) return null;
   const at = { x, y }, pr = o.projekt && !o.wpisWazny && api.projektNaPulpicie ? api.projektNaPulpicie(o.projekt) : null;
-  if (o.okno && !phone && !p.teczka) {
+  if (o.okno && !phone && !p.teczka && !(o.projekt && o.typ === 'karta' && p.id)) { // on Start a project is a tile of its own, not a window over it
     const m = rekaMiejsce(x, y);
     if (!S.alt) return rekaJakoOkno(o, x, y, m, m ? null : t('puść: okno tutaj · z Altem ikona'));
     return { mowi: t('puść: ikona na pulpicie'), zaznacz: rekaKlasa(p.scena, 'reka-cel'), poloz: () => rekaNaPulpit(api, o, at) };
@@ -150,7 +151,7 @@ function rekaNadPustym(x, y, o) {
 function rekaNadOknem(x, y, o) {
   const id = o.projekt ? topWinAt(x, y) : null, w = id && L.wins[id];
   if (!w || id === o.zOkna) return null;
-  if (o.okno && !(w.type === 'gra' || w.type === 'wybor' || (typeOf(w).follows && w.pin))) return null; // a game over any other window opens as a window there
+  if (o.okno && o.typ !== 'karta' && !(w.type === 'gra' || w.type === 'wybor' || (typeOf(w).follows && w.pin))) return null; // a game over any other window opens as a window there
   const co = dropWhat(id, o.projekt); if (!co) return null;
   if (!co.kind) return { mowi: co.label, nie: true };
   return { mowi: co.label, zaznacz: rekaKlasa(RT.get(id).el, 'cel'), poloz: () => dropThing(o.projekt, x, y, o.zOkna) };
@@ -232,16 +233,23 @@ function rekaOpisPod(e) {
   for (const z of REKA_ZRODLA) { const el = cel(z.sel); if (el) { const o = z.opis(el, e); if (o) return o; } }
   return null;
 }
+/* The menu of a thing that has none of its own, the same wherever it lies: it opens, takes a word about it, goes where he wants it. A project keeps its own menu, also by its name on its card
+   (the matrix of 25 Dec: a tool said „Połóż na pulpicie” and had no „Otwórz”, and the names in the findings, the changes, the history and the empty window were dead under the hand) */
+function rzeczMenu(o, at) {
+  if (o.projekt && !o.wpisWazny && R[o.projekt]) { projektMenu(o.projekt, at); return; } // openMenu adds the three lines at its end
+  rekaMenuOpis = null; const w = rekaWpis(o) || {};
+  openMenu(null, [{ head: o.nazwa },
+    w.r && w.r !== 'notatka' ? { label: t('Otwórz'), icon: w.r === 'gra' ? 'play' : 'float', act: () => startOtworz(w) } : null,
+    ...rzeczMenuPozycje(o),
+    w.r === 'rzecz' && w.k !== 'slowo' && miejsceJa ? { label: t('Powiedz agentom o tym'), icon: 'flag', act: () => uwagaPop(null, null, { dotyczy: [w.id], nazwy: [o.nazwa], przy: o.nazwa, at }) } : null,
+  ].filter(Boolean), at);
+}
 addEventListener('contextmenu', e => {
   if (reka58?.zywy) return;
   let o = null; try { o = rekaOpisPod(e); } catch (err) { console.error(err); }
   if (!o) return;
   rekaMenuOpis = o; const at = { x: e.clientX, y: e.clientY };
-  setTimeout(() => { // nobody else opened a menu for this thing (openMenu takes the description when it does)
-    if (rekaMenuOpis !== o) return;
-    rekaMenuOpis = null;
-    openMenu(null, [{ head: o.nazwa }, ...rzeczMenuPozycje(o)], at);
-  }, 0);
+  setTimeout(() => { if (rekaMenuOpis === o) rzeczMenu(o, at); }, 0); // nobody else opened a menu for this thing (openMenu takes the description when it does)
   if (!e.target.closest('section.win') || e.target.closest('.rz-av, .rz-kto, .rz-cz-t, a.jk-a, .pk-r, .mt-tile, [data-dom-plik], [data-reka-repo], .cn-kb, .cn-w, .vr-a')) e.preventDefault(); // the browser's own menu would lie over ours
 }, true);
 
@@ -349,7 +357,7 @@ function rekaPuscObcy(name, x, y, from) {
 
 /* ---------- the sources ---------- */
 function rekaOpisProjektu(name, zOkna = null) {
-  const r = R[name]; return { projekt: name, nazwa: r.short || r.name, glif: 't_karta', zOkna };
+  const r = R[name]; return { projekt: name, nazwa: r.short || r.name, glif: 't_karta', zOkna, typ: 'karta', okno: () => ({ typ: 'karta', st: {}, pin: name }) }; // its card stands where he lets go (25 Dec, somebody else's hand: only an icon came, though a window was promised)
 }
 const rekaOpisGry = (name, zOkna = null) => {
   const o = rekaOpisProjektu(name, zOkna), wpis = { r: 'gra', repo: name }, okno = rekaOknoWpisu(wpis);
@@ -377,6 +385,15 @@ REKA_ZRODLA.push(
     if (win && el.matches('.parcel') && topWinAt(q.clientX, q.clientY) === win && Math.hypot(q.clientX - x0, q.clientY - y0) > 40 && TYPES.przestrzen)
       jtoast(t('Mapa działek układa się sama, według wielkości projektów. Na Starcie każdy kafel kładziesz, gdzie chcesz.'), { label: t('Pokaż Start w tym oknie'), act: () => setType(win, 'przestrzen') }, 9000);
   } },
+  // a work, a tool and a kind of window in „Warsztat” (25 Dec: pulled by its picture a work came out as a note full of „data:image/webp;base64…”)
+  { sel: '.wr-k[data-praca], .wr-k[data-gosc], .wr-k[data-okno]', opis: el => {
+    const d = el.dataset, n = el.querySelector('b')?.textContent || el.title, obraz = el.querySelector('img')?.src;
+    return rekaOpisWpisu(d.praca ? { r: 'rzecz', id: d.praca, k: 'siedlisko', n } : d.gosc ? { r: 'rzecz', id: d.gosc, k: 'gosc', n } : { r: 'okno', okno: d.okno }, n, { obraz });
+  } },
+  // the tiles of an empty window: a kind of window or a tool
+  { sel: '.ch-tile[data-type], .ch-tile[data-gosc]', opis: el => { const d = el.dataset, n = el.querySelector('b')?.textContent || ''; return rekaOpisWpisu(d.gosc ? { r: 'rzecz', id: d.gosc, k: 'gosc', n } : { r: 'okno', okno: d.type }, n); } },
+  // the name of a project anywhere else: a link to it (the findings, the changes), a row that is about it (the facts of the year, the ridges of the history). One mark for whatever window comes next: data-projekt
+  { sel: 'a[href^="#repo~"], [data-projekt]', opis: el => { const n = el.dataset.projekt || decodeURIComponent(el.getAttribute('href').slice(6)); return R[n] ? rekaOpisProjektu(n, el.closest('section.win')?.dataset.id) : null; } },
   // „Co nowego”: the new thing itself
   { sel: '.cn-kb[data-nowe], .cn-w[data-nowe]', opis: el => {
     const { rzeczy, wersje } = coNowego(), k = el.dataset.nowe, n = rzeczy.find(x => x.k === k) || wersje.find(x => x.k === k);
@@ -404,9 +421,12 @@ REKA_ZRODLA.push(
     const s = el.matches('.rz-cz-t') ? el.nextElementSibling : el.closest('.rz-gr')?.querySelector('.rz-s'), x = s && RZ.slowa.get(s.dataset.id);
     if (!x) return null;
     const n = rzAutor(x).imie + ': ' + rzCzyste(x.cechy.tresc || '').replace(/\s+/g, ' ').slice(0, 48);
-    return { wpis: { r: 'rzecz', id: x.id, k: 'slowo', n }, wpisWazny: true, nazwa: n, glif: 't_rozmowa' };
+    const wt = rzWatki().find(w => w.slowa.some(q => q.id === x.id));
+    return { wpis: { r: 'rzecz', id: x.id, k: 'slowo', n }, wpisWazny: true, nazwa: n, glif: 't_rozmowa', typ: 'rozmowa', okno: wt ? () => { RZ.cel = x.id; return { typ: 'rozmowa', st: { watek: wt.k } }; } : null }; // the conversation opens at this very word
   } },
 );
+/* a picture inside Jaskinia is part of the thing it shows: the browser must not carry it off by itself as an address or a string of its bytes */
+document.addEventListener('dragstart', e => { const el = e.target; if (el instanceof HTMLImageElement && el.closest('.jk, .jk-menu') && !el.closest('[draggable="true"], .rz-s')) e.preventDefault(); });
 /* a mouse carries from any part of a source; a button, a link or a field inside it keeps its own job */
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0 || reka58 || !e.target.closest) return;

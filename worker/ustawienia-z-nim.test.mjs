@@ -126,8 +126,9 @@ test('UZ16. pierwszy raz w cudzej przeglądarce: zastaje swoją Jaskinię, a to,
   const jutro = strona({ pamiec, zegar }); jutro.start(g.ust()); assert.deepEqual(jutro.ust(), jego.ust(), 'ani przy następnym otwarciu'); jutro.ruszyl(p => { p.pixels = 'gladkie'; }); jego.wez(jutro.ust()); assert.equal(jego.prefs.pixels, 'gladkie', 'a to, co wybierze tu już jako właściciel, idzie za nim');
 });
 
-test('UZ17. dom, który nie zna jeszcze żadnego ustawienia: zostaje to, co widać, ale ustępuje wszystkiemu z jego własnych urządzeń', () => {
-  const pamiec = new Map([['jaskinia:prefs', JSON.stringify({ theme: 'kataster', pv: 3 })]]), jego = strona({ pamiec, zegar }), g = strona({ zegar }); g.ja(false); g.start(); g.ruszyl(p => { p.theme = 'piwnica'; }); g.wejdz({}); assert.equal(g.prefs.theme, 'piwnica'); jego.start(); jego.wez(g.ust()); g.wez(jego.ust()); assert.deepEqual([jego.prefs.theme, g.prefs.theme], ['kataster', 'kataster']);
+test('UZ17. dom, który nie zna jeszcze żadnego ustawienia (stary telefon pisał ostatni): wybór gościa i tak nie idzie dalej, a jego wygląd sprzed 25 XII idzie z komputera', () => {
+  const pamiec = new Map([['jaskinia:prefs', JSON.stringify({ theme: 'kataster', pv: 3 })]]), jego = strona({ pamiec, zegar }), g = strona({ zegar }); g.ja(false); g.start(); g.ruszyl(p => { p.theme = 'piwnica'; p.lang = 'en'; }); g.wejdz({}); assert.deepEqual([g.prefs.theme, g.prefs.lang], ['jaskinia', 'pl']); assert.deepEqual(g.ust(), {});
+  jego.start(); jego.wez(g.ust()); g.wez(jego.ust()); assert.deepEqual([jego.prefs.theme, g.prefs.theme, jego.prefs.lang], ['kataster', 'kataster', 'pl']);
 });
 
 test('UZ18. nowe urządzenie, on już wszedł, a dom jeszcze nie odpowiedział: to, co ustawił w tej chwili, zostaje, a to, co wybrał tu ktoś przed nim, dalej nie', () => {
@@ -149,4 +150,25 @@ test('UZ20. po gościu otwiera dwie karty naraz: ta, która spotyka dom druga, t
   const jego = strona({ zegar }), pamiec = new Map(), g = strona({ pamiec, zegar }); jego.start(); jego.ruszyl(p => { p.okna = 'spokojne'; }); g.ja(false); g.start(); g.ruszyl(p => { p.theme = 'neon'; p.tips = false; });
   const a = strona({ pamiec, zegar }), b = strona({ pamiec, zegar }), zostawione = g.ust(); a.start(clone(zostawione)); b.start(clone(zostawione)); a.wejdz(jego.ust()); b.wez(jego.ust()); a.wez(b.ust()); jego.wez(b.ust());
   for (const s of [jego, a, b]) assert.deepEqual([s.prefs.theme, s.prefs.tips, s.prefs.okna], ['jaskinia', true, 'spokojne']); assert.deepEqual(b.ust(), jego.ust());
+});
+
+test('UZ21. zdjęty motyw to jeden wpis, nie dwanaście; „Cofnij” oddaje go całego, a na drugim urządzeniu znika razem z kolorami', () => {
+  const a = strona({ zegar }), b = strona({ zegar }), ile = s => Object.keys(s.ust()).filter(k => k.includes(M)).length; a.start(); b.start(); a.ruszyl(motyw(M, 'Zimowa noc')); a.ruszyl(suwak(M, 'k', 1.2)); a.ruszyl(suwak(M, 'ah', 200)); b.wez(a.ust()); assert.equal(b.prefs.stroj[M].ah, 200); assert.ok(ile(a) >= 7);
+  const przed = clone({ ...a.prefs }), usun = p => { delete p.motywy[M]; delete p.stroj[M]; p.motyw = undefined; p.theme = 'neon'; }; a.ruszyl(usun); assert.equal(ile(a), 1); b.wez(a.ust()); assert.equal(ile(b), 1); assert.deepEqual([b.prefs.motywy, b.prefs.stroj, b.prefs.motyw], [undefined, undefined, undefined]);
+  a.ruszyl(p => { Object.assign(p, clone(przed)); }); b.wez(a.ust()); for (const s of [a, b]) { assert.equal(s.prefs.motywy[M].n, 'Zimowa noc'); assert.deepEqual(s.prefs.stroj[M], { ah: 200, k: 1.2 }); assert.equal(s.prefs.motyw, M); }
+  // suwak cofnięty przed usunięciem nie wraca z urządzenia, które stało w tym czasie bez zasięgu
+  const c = strona({ zegar }); c.start(); c.wez(a.ust()); a.ruszyl(p => { delete p.stroj[M].k; }); const bezK = clone({ ...a.prefs }); a.ruszyl(usun); a.ruszyl(p => { Object.assign(p, clone(bezK)); }); assert.equal(c.prefs.stroj[M].k, 1.2); a.wez(c.ust()); c.wez(a.ust()); for (const s of [a, c]) assert.deepEqual(s.prefs.stroj[M], { ah: 200 });
+  assert.match(T('00-base.js'), new RegExp('strojLiczby = [^\\n]*' + [...T('46b-ustawienia.js').match(/UST_SUWAKI = \[([^\]]+)\]/)[1].matchAll(/'(\w+)'/g)].map(m => `\\['${m[1]}', `).join('[^\\n]*')), 'te same suwaki, które przyjmują preferencje');
+  // sto zrobionych i wyrzuconych: dom bierze najwyżej 60 KB razem z notatkami i układami
+  for (let i = 0; i < 100; i++) { const id = 'mz' + [...String(i).padStart(3, '0')].map(c => 'abcdefghij'[c]).join('') + 'qqq'; a.ruszyl(motyw(id, 'Próba ' + i)); a.ruszyl(suwak(id, 'k', 1.1)); a.ruszyl(p => { delete p.motywy[id]; delete p.stroj[id]; p.motyw = undefined; }); } assert.ok(JSON.stringify(a.ust()).length < 6500, 'waży ' + JSON.stringify(a.ust()).length);
+});
+
+test('UZ22. dzień wydania: to, co kiedyś zmienił na telefonie, nie przestawia mu rano komputera; komputer idzie na telefon, a rozmiar każdy ma swój', () => {
+  const stary = o => new Map([['jaskinia:prefs', JSON.stringify({ pv: 3, ...o })]]), kom = strona({ pamiec: stary({ okna: 'spokojne' }), zegar }), tel = strona({ pamiec: stary({ theme: 'neon', okna: 'stoja', pixels: 'gladkie', cz: 1.2, stroj: { jaskinia: { ah: 40 } } }), zegar, tel: true });
+  tel.start(); assert.deepEqual(Object.keys(tel.ust()), ['cz@tel']); kom.start(); kom.wez(tel.ust()); tel.wez(kom.ust()); assert.deepEqual([kom.prefs.theme, kom.prefs.okna, kom.prefs.pixels, kom.prefs.cz, kom.prefs.stroj], ['jaskinia', 'spokojne', 'ostre', 1, undefined]);
+  assert.deepEqual([tel.prefs.okna, tel.prefs.theme, tel.prefs.cz], ['spokojne', 'neon', 1.2], 'to, czego na komputerze nigdy nie ruszał, na telefonie zostaje po dawnemu'); tel.ruszyl(p => { p.theme = 'piwnica'; }); kom.wez(tel.ust()); assert.equal(kom.prefs.theme, 'piwnica', 'a nowy wybór z telefonu idzie jak każdy');
+});
+
+test('UZ23. czterdziesty pierwszy motyw nie powstaje po cichu, żeby zaraz zniknąć: guzik mówi, że miejsca nie ma', () => {
+  const kod = T('46c-motywy.js'), base = T('00-base.js'); assert.match(base, /Object\.keys\(o\)\.length < 40\) o\[k\] = \{ n:/); assert.match(kod, /const MOTYWOW = 40;/); assert.match(kod, /function motywZrob\(punkt\) \{\n {2}if \(Object\.keys\(obj\(prefs\.motywy\)\)\.length >= MOTYWOW\) return/);
 });
