@@ -111,6 +111,21 @@ export function stanWDomu(o) {
     return s.wLocie;
   }
 
+  // Strona stoi otwarta, a on wraca do niej ręką po chwili ciszy: drugie urządzenie mogło w tym czasie coś zmienić. Dotąd dowiadywała się o tym dopiero przy własnym zapisie, więc okno zamknięte na
+  // telefonie stało na komputerze, aż coś tam ruszył (Grok Bot, 25 XII 2026: „zamknięte okno wraca”). Jeden odczyt, nie częściej niż co `odstep`; gdy sami mamy coś do wysłania, zapis i tak się z tamtym zejdzie
+  function dogladnij(odstep = 30000) {
+    if (!s.gotowy || !s.id || s.wLocie || s.brudne || teraz() < s.przerwaDo || teraz() - (s.dogladane || 0) < odstep) return Promise.resolve('nie-teraz');
+    s.dogladane = teraz();
+    s.wLocie = (async () => {
+      let d; try { d = await odczytaj(); } catch (e) { przerwij('siec', e); return 'blad-sieci'; }
+      if (d.r && d.r.id === s.id && d.r.wersja === s.wersja) return 'bez-zmian';
+      if (!odczytano(d.r, false, d.przed)) return 'brak';
+      if (tresc(lokalny().stan, lokalny().kopie) !== s.ostatnia) s.brudne = s.ponow = true;
+      return 'przyjete';
+    })().finally(() => { s.wLocie = null; if (s.ponow) { s.ponow = false; if (s.brudne) brudne(); } });
+    return s.wLocie;
+  }
+
   async function proba(opcje, kolizji) {
     if (teraz() < s.przerwaDo) return 'przerwa';
     const l = lokalny();
@@ -173,5 +188,5 @@ export function stanWDomu(o) {
     return 'odmowa';
   }
 
-  return { start, brudne, schowaj, wyslij, get stan() { return { ...s, czeka: s.czeka && { op: s.czeka.op } }; } };
+  return { start, brudne, schowaj, wyslij, dogladnij, get stan() { return { ...s, czeka: s.czeka && { op: s.czeka.op } }; } };
 }

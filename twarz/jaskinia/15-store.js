@@ -180,6 +180,7 @@ function repair(st) {
     // null (measured 17 Dec). Only a tab that came with a preset has its name for an id, and nothing here ever takes it away
     sp.preset = PRESETS[sp.preset] ? sp.preset : Object.hasOwn(PRESETS, sp.id) ? sp.id : null;
     sp.purpose = typeof sp.purpose === 'string' ? sp.purpose.slice(0, 400) : '';
+    if (sp.proba !== undefined && !(sp.proba && typeof sp.proba.id === 'string' && !sp.dom)) delete sp.proba; // a trial from „Co nowego”: which one, and where its card stands (57d)
     if (sp.dom !== undefined && !(sp.dom && /^[0-9a-z]{26}$/.test(sp.dom.id || '') && Number.isInteger(sp.dom.w))) delete sp.dom; // the desk of the house this tab came from or was left as (59e-pulpit.js)
     for (const w of Object.values(sp.L.wins)) { if (w.type === 'notatki') ensureNoteWin(st, w); if (typeof w.title !== 'string') delete w.title; else w.title = w.title.slice(0, 60); }
     good.push(sp);
@@ -373,9 +374,11 @@ const newerNote = (a, b) => ((JSON.parse(b).upd || 0) > (JSON.parse(a).upd || 0)
    other side has changed it since, and one carried by one side stands where it was put. The grid stays one thing: when both rebuilt it, this tab's stands and windows only the other one has come free, where they stood there */
 function scalOkna(b, o, t0) {
   const j = JSON.stringify, B1 = b || { tree: null, floats: [], wins: {} }, lista = L1 => new Map([...leafIds(L1.tree).map(id => [id, 'siatka']), ...arr(L1.floats).map(f => [f.id, j(f)])]), mb = lista(B1), mo = lista(o), mt = lista(t0);
-  const siatka = L1 => j(L1.tree || null), oN = siatka(o) !== siatka(B1), tN = siatka(t0) !== siatka(B1), wez = k => ((j(o[k]) || 'null') === (j(B1[k]) || 'null') ? t0[k] : o[k]); let tree = clone((!oN && tN ? t0 : o).tree) || null; const floats = [];
+  const siatka = L1 => j(L1.tree || null), oN = siatka(o) !== siatka(B1), tN = siatka(t0) !== siatka(B1), wez = k => ((j(o[k]) || 'null') === (j(B1[k]) || 'null') ? t0[k] : o[k]); const floats = [];
   const ruszone = (L1, m, id) => m.get(id) !== mb.get(id) || j(L1.wins[id]) !== j(B1.wins[id]), stoja = new Set([...mo.keys(), ...mt.keys()].filter(id => (mo.has(id) && mt.has(id)) || !mb.has(id) || (mo.has(id) ? ruszone(o, mo, id) : ruszone(t0, mt, id))));
   const gdzie = id => (!mo.has(id) ? mt.get(id) : !mt.has(id) || mo.get(id) !== mb.get(id) ? mo.get(id) : mt.get(id));
+  // the grid of the side that rebuilt it; when all it did was to close windows that stand after all (undone here), the grid that still has them: such a window comes back to its place and not loose over the others
+  const [zT, inT] = !oN && tN ? [t0, o] : [o, t0], brak = leafIds(inT.tree).filter(id => !hasLeaf(zT.tree, id)); let tree = clone(brak.length && brak.every(id => stoja.has(id)) && j(brak.reduce((d, id) => without(d, id), clone(inT.tree)) || null) === siatka(zT) ? inT.tree : zT.tree) || null;
   for (const id of leafIds(tree)) if (!stoja.has(id) || gdzie(id) !== 'siatka') tree = without(tree, id);
   for (const id of new Set([...arr(o.floats).map(f => f.id), ...arr(t0.floats).map(f => f.id), ...stoja])) {
     if (!stoja.has(id) || hasLeaf(tree, id)) continue; const g = gdzie(id); if (g !== 'siatka') { floats.push(JSON.parse(g)); continue; }
@@ -393,7 +396,8 @@ function mergeSpace(bv, ov, tv) {
   const take = (f, q) => { const b = f(sB), o = f(sO), t0 = f(sT); if (o === t0 || t0 === b) return { s: sO }; if (o === b) return { s: sT }; return { s: sO, clash: !q }; };
   let sh = take(shape); const nm = take(named), qu = take(quiet, true);
   // two browsers that never met, each with a window closed on the desk both were born with: nothing says which one is right, so this one stays whole and the other waits in a copy (proby/reka/nowe-urzadzenie.cjs, N)
-  if (sh.clash && (sB || !PRESETS[sO.id])) { const m = scalOkna(sB && sB.L, sO.L, sT.L); if (!m.L.slady) delete m.L.slady; sh = { s: { L: { ...sO.L, ...m.L } }, clash: m.clash }; }
+  const wrocily = (s, d) => sB && Object.entries(s.L.wins).some(([id, w]) => w.wr && w.wr !== (sB.L.wins[id] || {}).wr && !d.L.wins[id]); // brought back by a step here, closed there: the shape alone says nothing has changed here (wroconeZnak, 50-shell.js)
+  if ((sh.clash && (sB || !PRESETS[sO.id])) || wrocily(sO, sT) || wrocily(sT, sO)) { const m = scalOkna(sB && sB.L, sO.L, sT.L); if (!m.L.slady) delete m.L.slady; sh = { s: { L: { ...sO.L, ...m.L } }, clash: m.clash }; }
   const wm = merge3(sB ? jsonMap(sB.L.wins) : {}, jsonMap(sO.L.wins), jsonMap(sT.L.wins), a => a), wins = wm.out;
   const out = clone(sO), pul = scalPulpit(sB, sO, sT); // the desk of the tab: by the things on it, whichever side won the windows
   out.name = nm.s.name; out.preset = nm.s.preset; out.purpose = nm.s.purpose; if (nm.s.dom) out.dom = clone(nm.s.dom); else delete out.dom;
@@ -514,13 +518,29 @@ function mergeStores(b0, ours, theirs, zDomu = false) {
   const sp = merge3(B0.spaces, O.spaces, T.spaces, zDomu ? (a, b) => b : a => a);
   // a starting layout he has closed for good is not in the house: touched here by a guest, it does not come back to every device (24 Dec)
   if (zDomu) for (const [k, v] of Object.entries(O.spaces)) if (PRESETS[k] && T.spaces[k] === undefined && sp.out[k] !== undefined) { delete sp.out[k]; sp.lost.push({ k, side: 'ours', v }); }
-  const przegranePulpity = [], zKosza = k => { const l = Object.values(B0.trash).map(v => JSON.parse(v)).filter(x => x.kind === 'space' && obj(obj(x.data).sp).id === k).sort((a, c) => (c.at || 0) - (a.at || 0)); return l.length ? JSON.stringify(doPorownania(l[0].data.sp)) : undefined; }; // both took the same desk out of the trash: it has grown from what lay there
+  const przegranePulpity = [], wKoszu = (k, kosz) => Object.values(kosz).map(v => JSON.parse(v)).filter(x => x.kind === 'space' && obj(obj(x.data).sp).id === k).sort((a, c) => (c.at || 0) - (a.at || 0));
+  // The same desk on both sides and on neither before: it came out of the trash. One copy taken out by both is what both have grown from. When a copy still lies in the trash of one side, that side has its desk from
+  // elsewhere (closed on two devices it lies there twice), and then only what stands on both is surely older; or a window one of them never had would count as closed (Grok Bot's seed 580, 25 Dec, and 5242)
+  const przodekZKosza = k => {
+    const l = wKoszu(k, B0.trash), oba = l.find(x => !O.trash[x.id] && !T.trash[x.id]); if (oba) return JSON.stringify(doPorownania(oba.data.sp));
+    if (!l.length && !wKoszu(k, O.trash).length && !wKoszu(k, T.trash).length) return undefined;
+    const sp0 = JSON.parse(O.spaces[k]), d = JSON.parse(T.spaces[k]).L, rz = L1 => obj(obj(obj(obj(L1.podloga).d).regula).dodane);
+    for (const id of Object.keys(sp0.L.wins)) if (!d.wins[id]) closeWin(sp0.L, id); for (const id of Object.keys(rz(sp0.L))) if (!rz(d)[id]) delete rz(sp0.L)[id];
+    return JSON.stringify(doPorownania(sp0));
+  };
   if (zDomu) for (const x of sp.lost) if (x.side === 'ours') { const s0 = JSON.parse(x.v), tam = sp.out[x.k] && JSON.parse(sp.out[x.k]); if (s0.L.podloga && s0.L.podloga.d && JSON.stringify(s0.L.podloga) !== JSON.stringify(tam && tam.L.podloga)) przegranePulpity.push(s0); }
   if (!zDomu) for (const x of sp.lost.splice(0)) { // both sides changed one layout: merge it by window instead of choosing one whole
-    const m = mergeSpace(B0.spaces[x.k] ?? zKosza(x.k), O.spaces[x.k], T.spaces[x.k]);
+    const m = mergeSpace(B0.spaces[x.k] ?? przodekZKosza(x.k), O.spaces[x.k], T.spaces[x.k]);
     sp.out[x.k] = m.v;
     if (m.pulpit) przegranePulpity.push(m.pulpit);
     if (m.clash) sp.lost.push({ k: x.k, side: 'theirs', v: T.spaces[x.k] });
+  }
+  // Closed on one side and changed on the other: it stays, and with it what the closing side had done on it before. The one that kept it may never have seen that: a note written a moment before the closing stood
+  // nowhere afterwards, for the desk taken out of the trash was merged as if this side had taken the note off (Grok Bot, 25 Dec, seed 580)
+  if (!zDomu) for (const k of Object.keys(sp.out)) {
+    const b = B0.spaces[k], o = O.spaces[k], t0 = T.spaces[k]; if (b === undefined || (o === undefined) === (t0 === undefined)) continue;
+    const jest = o ?? t0, z0 = wKoszu(k, (o === undefined ? O : T).trash)[0], z = z0 && JSON.stringify(doPorownania(z0.data.sp)); if (!z || z === b || z === jest) continue;
+    const m = mergeSpace(b, jest, z); sp.out[k] = m.v; if (m.pulpit) przegranePulpity.push(m.pulpit);
   }
   const nt = merge3(B0.notes, O.notes, T.notes, newerNote);
   // a note taken back from a tool in one tab or on one device stays taken, whichever side has the newer text (second line, 23 Dec)

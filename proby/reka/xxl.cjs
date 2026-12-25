@@ -20,7 +20,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   ok('A1 przybliżona karta staje się kartą projektu (poziom XXL)', k1.lod === 'lod-XXL', JSON.stringify({ lod: k1.lod, w: k1.w, h: k1.h }));
   ok('A2 w niej treść karty projektu: „Po co to jest” albo README i guziki', /Po co to jest|README mówi/.test(k1.tekst) && /Otwórz na GitHubie|Zagraj/.test(k1.tekst), k1.tekst.slice(0, 140));
   // drag it by its body (a spot without buttons or links)
-  const pkt = await p.evaluate((k) => { const e = document.querySelector(`.wall2 [data-k="${k}"]`), r = e.getBoundingClientRect(); for (let yy = r.y + 20; yy < Math.min(r.y + r.height, innerHeight) - 10; yy += 13) for (let xx = r.x + 20; xx < Math.min(r.x + r.width, innerWidth * 0.7) - 10; xx += 17) { const t = document.elementFromPoint(xx, yy); if (t && e.contains(t) && !t.closest('a, button, input, select, textarea')) return [xx, yy]; } return null; }, c.k);
+  const pkt = await p.evaluate((k) => { const e = document.querySelector(`.wall2 [data-k="${k}"]`), r = e.getBoundingClientRect(), s = e.closest('.wall2').getBoundingClientRect(); /* z dala od brzegu Ściany: tam widok idzie za ręką */ for (let yy = Math.max(r.y, s.y + 30) + 20; yy < Math.min(r.y + r.height, s.bottom - 70) - 10; yy += 13) for (let xx = Math.max(r.x, s.x + 30) + 20; xx < Math.min(r.x + r.width, s.right - 70) - 10; xx += 17) { const t = document.elementFromPoint(xx, yy); if (t && e.contains(t) && !t.closest('a, button, input, select, textarea')) return [xx, yy]; } return null; }, c.k);
   if (pkt) {
     await p.mouse.move(pkt[0], pkt[1]); await p.mouse.down(); await p.mouse.move(pkt[0] + 40, pkt[1] + 30, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(600);
     const k2 = await karta();

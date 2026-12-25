@@ -1,8 +1,9 @@
 // R14 i O4 na mapie działek: z bliska działka za mała na imię przy 100% dostaje imię (ślepa ręka I, 16 XII: przy 250%
 // mała działka była białym pustym prostokątem), imiona widoczne przy 100% się nie zmieniają, Ctrl+kółko też płynie,
-// legenda mieści się w oknie przy 100%, a „100%” wraca do tego samego obrazu. Tylko GET.
+// legenda mieści się w oknie przy 100%, a „100%” wraca do tego samego obrazu. Od 25 XII działka ma co najmniej setną część mapy,
+// więc w zwykłym oknie imię ma każda od razu (A2), a przybliżanie sprawdza się na małym oknie, gdzie jednej się nie mieści. Tylko GET.
 const { chromium } = require('playwright');
-const [BAZA, W, H] = [process.argv[2], +(process.argv[3] || 1366), +(process.argv[4] || 768)];
+const [BAZA, W, H] = [process.argv[2], +(process.argv[3] || 1366), +(process.argv[4] || 768)], MALE = { width: 1024, height: 600 };
 const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + d : '')); };
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: W, height: H } });
@@ -20,10 +21,14 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   }, mapa.id);
   const legenda = () => p.evaluate((id) => { const w = document.querySelector(`section.win[data-id="${id}"]`), bd = w.querySelector('.wbody').getBoundingClientRect(), lg = w.querySelector('.jk-legend').getBoundingClientRect(), sv = w.querySelector('svg.map').getBoundingClientRect(); return { dol: Math.round(lg.bottom), okno: Math.round(bd.bottom), svgTop: Math.round(sv.top), svgLeft: Math.round(sv.left) }; }, mapa.id);
   const zm = () => p.evaluate((id) => window.__JASK.L.wins[id].z || 1, mapa.id);
+  const iZ = await imiona(), bezZ = Object.keys(iZ).filter(n => !iZ[n].widac);
+  ok(`A2 w oknie ${W} na ${H} każda działka ma imię od razu`, Object.keys(iZ).length > 0 && bezZ.length === 0, bezZ.join(', '));
+  await p.setViewportSize(MALE); await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(2200); // a small screen: one plot is too small for its name
   const i0 = await imiona(), l0 = await legenda();
   const ukryte0 = Object.keys(i0).filter(n => !i0[n].widac);
   ok('L1 przy 100% legenda mieści się w oknie (nic jej nie ucina)', l0.dol <= l0.okno, JSON.stringify(l0));
   ok('A1 przy 100% są działki bez imienia (za małe)', ukryte0.length > 0, ukryte0.join(', '));
+  if (!ukryte0.length) { console.log(`${wyn.filter(Boolean).length}/${wyn.length}`); await b.close(); return; }
   // the hand over a plot without a name, the wheel in
   const cel = await p.evaluate(([id, n]) => { const g = document.querySelector(`section.win[data-id="${id}"] svg.map g.parcel[data-repo="${CSS.escape(n)}"]`); const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [mapa.id, ukryte0[0]]);
   await p.mouse.move(cel[0], cel[1]);

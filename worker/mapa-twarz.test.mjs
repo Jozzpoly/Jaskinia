@@ -22,7 +22,7 @@ test('z planem sąsiedzi zostają sąsiadami przy każdej szerokości; bez planu
 test('przy rozmiarze planu wynik jest ten sam co bez niego', () => { assert.deepEqual(squarify(W, 0, 0, 1000, 625, PLAN).map((p) => [p.id, +p.x.toFixed(4), +p.y.toFixed(4), +p.w.toFixed(4)]), squarify(W, 0, 0, 1000, 625).map((p) => [p.id, +p.x.toFixed(4), +p.y.toFixed(4), +p.w.toFixed(4)])); });
 
 // Plan mapy (25 XII 2026, Opus czatu): mapa jest ułożona raz, według jednego zamkniętego dnia, a dzisiejsza robota zmienia tylko wielkości. Jozz, 19 XII: „nigdy nie może moja głowa zrobić standardu że wie gdzie patrzeć”.
-const kod = t.slice(a, b), { planMapy, rzedyPlanu, ulozRzedy, wagaDnia } = new Function('parcelValue', 'const s = null;' + kod + 'return { planMapy, rzedyPlanu, ulozRzedy, wagaDnia };')((r) => Math.sqrt(r.commits || 0) + 4);
+const kod = t.slice(a, b), { planMapy, rzedyPlanu, ulozRzedy, wagaDnia, blokiMapy } = new Function('parcelValue', 'const s = null;' + kod + 'return { planMapy, rzedyPlanu, ulozRzedy, wagaDnia, blokiMapy };')((r) => Math.sqrt(r.commits || 0) + 4);
 const los = (n) => { let x = n * 2654435761 >>> 0; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); }, waga = (c) => Math.sqrt(c) + 4;
 const swiat = (L) => { const r = {}; for (let i = 0; i < 30; i++) { const c = Math.floor(L() ** 3 * 2600); r['p' + i] = { v: waga(c), v0: waga(c), f0: 'f' + Math.floor(L() * 8), c }; } return r; };
 const rodziny = (r, gdzie = {}) => { const m = new Map(); for (const [n, x] of Object.entries(r)) { const f = gdzie[n] || x.f0; if (!m.has(f)) m.set(f, []); m.get(f).push(n); } return [...m].map(([id, repos]) => ({ id, repos })); };
@@ -40,7 +40,7 @@ test('robota nie przestawia mapy: po dowolnych commitach kto stał z lewej, stoi
   let bezPlanu = 0; for (let z = 1; z <= 60; z++) { const L = los(z), r = swiat(L), l0 = planMapy(rodziny(r), O(r), 1300, 700); caly(l0, r, 1300, 700); const dawny = porzadek(squarify(rodziny(r).map((f) => ({ id: f.id, v: f.repos.reduce((s, n) => s + r[n].v, 0) })).sort((p, q) => q.v - p.v), 0, 0, 1300, 700, PLAN));
     for (let k = 0; k < 6; k++) { const x = r['p' + Math.floor(L() * 30)]; x.c += Math.floor(L() * 900); x.v = waga(x.c); }
     const l1 = planMapy(rodziny(r), O(r), 1300, 700); caly(l1, r, 1300, 700); assert.deepEqual(odwroceni(l0, l1, 'id'), []); for (const f of l0) assert.deepEqual(odwroceni(f.dzialki, wn(l1, f.id), 'n'), []);
-    const pole = l1.reduce((s, f) => s + f.w * f.h, 0), wagi = Object.values(r).reduce((s, x) => s + x.v, 0); for (const f of rodziny(r)) { const q = l1.find((y) => y.id === f.id), w = f.repos.reduce((s, n) => s + r[n].v, 0); assert.ok(Math.abs(q.w * q.h / pole - w / wagi) < 1e-6); }
+    const pole = l1.reduce((s, f) => s + f.w * f.h, 0), razem = Object.values(r).reduce((s, x) => s + x.v, 0), wP = (n) => Math.max(r[n].v, razem / 100) /* pusty projekt ma setną część mapy, żeby zmieściła się nazwa */, wagi = Object.keys(r).reduce((s, n) => s + wP(n), 0); for (const f of rodziny(r)) { const q = l1.find((y) => y.id === f.id), w = f.repos.reduce((s, n) => s + wP(n), 0); assert.ok(Math.abs(q.w * q.h / pole - w / wagi) < 1e-6); }
     if (porzadek(squarify(rodziny(r).map((f) => ({ id: f.id, v: f.repos.reduce((s, n) => s + r[n].v, 0) })).sort((p, q) => q.v - p.v), 0, 0, 1300, 700, PLAN)) !== dawny) bezPlanu++; }
   console.log(`bez planu rodziny przestawiły się w ${bezPlanu} z 60 światów`); assert.ok(bezPlanu > 20, `bez planu przestawiła się w ${bezPlanu} z 60 światów`);
 });
@@ -65,4 +65,10 @@ test('zamiana dwóch działek i dwóch rodzin zamienia tylko je', () => {
 });
 test('waga z tamtego dnia liczy tylko dni do niego, a kogo jeszcze nie było, tego nie ma w planie', () => {
   const r = { days: { '2026-12-20': 9, '2026-12-24': 7, '2026-12-25': 100 }, created: '2026-12-20T10:00:00Z' }; assert.equal(wagaDnia(r, '2026-12-24'), 8); assert.equal(wagaDnia({ days: { '2026-12-25': 3 }, created: '2026-12-25T01:00:00Z' }, '2026-12-24'), null); assert.equal(wagaDnia({ created: '2026-11-01T01:00:00Z' }, '2026-12-24'), 4); assert.equal(wagaDnia({}, '2026-12-24'), null);
+});
+test('kto nie ma rodziny, stoi na mapie sam: własne pole tak wielkie jak on, bez wspólnej ramki, a rodziny dalej stoją razem', () => {
+  const r = { a: { v: 30, v0: 30, f0: 'f1' }, b: { v: 20, v0: 20, f0: 'f1' }, x: { v: 40, v0: 40, f0: 'luz:x' }, y: { v: 10, v0: 10, f0: 'luz:y' } }, bloki = blokiMapy([{ id: 'f1', name: 'Pojazdy', repos: ['a', 'b'] }, { id: 'inne', name: 'Bez rodziny', repos: ['x', 'y'] }]);
+  assert.deepEqual(bloki.map((q) => [q.id, q.repos.length, !!q.luz]), [['f1', 2, false], ['luz:x', 1, true], ['luz:y', 1, true]]); const l = planMapy(bloki, (n) => r[n], 1000, 600), z = (id) => l.find((q) => q.id === id); caly(l, r, 1000, 600);
+  for (const n of ['x', 'y']) { const q = z('luz:' + n), d = q.dzialki[0]; assert.ok(q.luz); assert.deepEqual([d.x, d.y, d.w, d.h], [q.x, q.y, q.w, q.h], 'cały swój kawałek mapy, bez paska z nazwą'); assert.ok(Math.abs(d.w * d.h / (1000 * 600) - r[n].v / 100) < 1e-6); }
+  const po = planMapy(bloki, (n) => r[n], 1000, 600, (id) => ({ f1: 'luz:x', 'luz:x': 'f1' })[id]), q = (l1, id) => { const e = l1.find((w) => w.id === id); return [e.x, e.y, e.w, e.h].map(Math.round).join(); }; assert.equal(q(po, 'f1'), q(l, 'luz:x')); assert.equal(q(po, 'luz:x'), q(l, 'f1')); assert.equal(q(po, 'luz:y'), q(l, 'luz:y'), 'rodzina zamienia się miejscem z samotnym, a reszta stoi');
 });

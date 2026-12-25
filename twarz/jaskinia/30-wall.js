@@ -79,8 +79,8 @@ function arrangeGroups(groups, sizeOf, { aspect = 1.7, frames = true, sort = tru
       const its = g.repos.map(n => ({ n, ...sizeOf(n) }));
       if (sort) its.sort((a, b) => b.h - a.h || b.w - a.w);
       const area = its.reduce((a, i) => a + (i.w + WGAP) * (i.h + WGAP), 0);
-      const box = shelfPack(its, Math.max(Math.max(...its.map(i => i.w)), Math.sqrt(area * inner)), WGAP);
-      return { g, its, w: box.w + PAD * 2, h: box.h + PAD * 2 + LAB, pos: its.map(i => [i.px, i.py]) };
+      const box = shelfPack(its, Math.max(Math.max(...its.map(i => i.w)), Math.sqrt(area * inner)), WGAP), pad = g.luz ? 0 : PAD, lab = g.luz ? 0 : LAB;
+      return { g, its, pad, lab, w: box.w + pad * 2, h: box.h + pad * 2 + lab, pos: its.map(i => [i.px, i.py]) };
     });
     if (sort) blocks.sort((a, b) => b.h - a.h);
     const res = frames || blocks.length > 1 ? bestShelf(blocks, FG, aspect) : { score: 1 };
@@ -90,8 +90,8 @@ function arrangeGroups(groups, sizeOf, { aspect = 1.7, frames = true, sort = tru
   blocks.forEach((b, i) => { [b.px, b.py] = best.pos[i]; b.its.forEach((it, j) => { [it.px, it.py] = b.pos[j]; }); });
   const cards = {}, out = [];
   for (const b of blocks) {
-    if (frames) out.push({ id: 'f' + uid(), x: b.px, y: b.py, w: b.w, h: b.h, label: b.g.label, tone: b.g.tone || '', auto: b.g.kind });
-    for (const it of b.its) cards[it.n] = { x: b.px + PAD + it.px + it.w / 2, y: b.py + PAD + LAB + it.py + it.h / 2 };
+    if (frames && !b.g.luz) out.push({ id: 'f' + uid(), x: b.px, y: b.py, w: b.w, h: b.h, label: b.g.label, tone: b.g.tone || '', auto: b.g.kind });
+    for (const it of b.its) cards[it.n] = { x: b.px + b.pad + it.px + it.w / 2, y: b.py + b.pad + b.lab + it.py + it.h / 2 };
   }
   return { cards, frames: out };
 }
@@ -104,7 +104,7 @@ function wallArrange(st, kind, aspect = 1.6) {
   if (kind === 'swiezosc') {
     return arrangeGroups([{ key: 'all', label: '', repos: FRESH.map(r => r.name) }], sizeOf, { frames: false, sort: false, aspect });
   }
-  const groups = D.families.map(f => ({ key: f.id, kind: 'rodziny', label: f.name, repos: f.repos.filter(n => R[n]).sort((a, b) => (R[b].last_ts || 0) - (R[a].last_ts || 0)) }));
+  const groups = B.blokiMapy(D.families).map(f => ({ key: f.id, kind: 'rodziny', label: f.name, luz: f.luz, repos: f.repos.filter(n => R[n]).sort((a, b) => (R[b].last_ts || 0) - (R[a].last_ts || 0)) })); // who has no family stands alone, without a frame round strangers
   return arrangeGroups(groups, sizeOf, { aspect });
 }
 /* put an arrangement into the wall: cards move, hand sizes stay, frames made by an earlier arrangement are replaced, Jozz's own stay */

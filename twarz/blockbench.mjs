@@ -4,8 +4,8 @@
 //   const m = await czytajBb(tekst)      { json, nazwa, tekstury: [{ i, nazwa, w, h, kafel, klatki: [dalsze klatki animacji] } albo { i, nazwa, brak: 'dlaczego' }] }   kafel w formacie tekstury/1, z warstwami, jeżeli miał je w Blockbenchu
 //   const tekst2 = await zapiszBb(m.json, st, { 0: 'id kafla', … })   ten sam plik z obrazami z zestawu `st`; tekstura, w której nie zmienił się żaden piksel, wraca nietknięta
 //   await zPng(bajty) → { w, h, d }   await doPng(d, w, h) → bajty      co do piksela, także półprzezroczyste (płótno przeglądarki je zaokrągla)
-// W grze: jego model w teksturach, które ktoś właśnie maluje w „Teksturach”. Praca trzyma modele: [{ id, nazwa, plik, tekstury: [{ i, kafel }] }], a plik to id pliku w domu.
-//   const p = await jk.praca({ czyta: ['tekstury/1'], … }), m = p.stan.modele[0], o = await model(await jk.plik(m.plik)), u = ubierz(THREE, o, gdzieModelu(m)); i w pętli rysowania u.odswiez(p.stan, gdzieModelu(m, p.stan, p.teraz())): każdy piksel, który ktoś maluje, i każda animacja w swoim tempie; gdy nic się nie zmieniło, nie kosztuje to nic
+// W grze: jego model w teksturach, które ktoś właśnie maluje w „Teksturach”. Praca trzyma modele: [{ id, nazwa, ksztalt, plik?, tekstury: [{ i, kafel }] }]; `ksztalt` to cały plik, spakowany, a `plik` to id w domu, gdy ktoś go tam zostawił.
+//   const p = await jk.praca({ czyta: ['tekstury/1'], … }), m = p.stan.modele[0], o = await model(await plikBb(m, jk)), u = ubierz(THREE, o, gdzieModelu(m)); i w pętli rysowania u.odswiez(p.stan, gdzieModelu(m, p.stan, p.teraz())): każdy piksel, który ktoś maluje, i każda animacja w swoim tempie; gdy nic się nie zmieniło, nie kosztuje to nic
 import { PUSTY, kafel, kafelZ, piksele, rozmiar, barwyKafla, warstwyKafla, cechy, klatkiZ, klatkaW, tempoZ, trwaZ, taktyZ } from './tekstury.mjs';
 import { naZnaki, tnijNaKlatki } from './warsztat-tekstur.mjs';
 const NAJWIEKSZY = 256, przez = async (u8, s) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(s)).arrayBuffer());
@@ -100,6 +100,14 @@ export async function zapiszBb(json, st, gdzie) {
   }
   return { tekst: JSON.stringify(j), zmienione };
 }
+
+/* ---------- kształt w samej pracy ----------
+   Plik modelu to głównie powtarzające się słowa: wóz z prób (dziewięć brył, cztery tekstury) waży 5 KB, a po spakowaniu 2; trzysta desek ze 100 KB schodzi do 13. Leży więc w pracy obok malunku: jest po odświeżeniu, ma go każdy, kto pracę otworzy, bez pytania o zgodę na zapis,
+   a jedno Ctrl+Z oddaje kształt i tekstury razem (Grok Bot, 25 XII 2026: cofnięcie oddawało sam malunek, a po odświeżeniu kształtu nie było) */
+export const spakuj = async (tekst) => naUrl(await przez(new TextEncoder().encode(tekst), new CompressionStream('deflate'))).split(',')[1];
+export const rozpakuj = async (s) => new TextDecoder().decode(await przez(zUrl('data:image/png;base64,' + s), new DecompressionStream('deflate')));
+// plik modelu z pracy, gotowy dla `model(plik)` z 'jaskinia/modele': z jej środka, a gdy był za duży, z domu
+export async function plikBb(m, jk) { if (m && m.ksztalt) return new Blob([await rozpakuj(m.ksztalt)], { type: 'application/json' }); if (!m || !m.plik) throw new Error('ta praca nie ma kształtu tego modelu'); return jk.plik(m.plik); }
 
 /* ---------- gdzie na obrazie leżą ściany ---------- */
 const ktora = (json, t) => (t === null || t === undefined || t === false ? -1 : typeof t === 'number' ? t : (json.textures || []).findIndex((x) => x.uuid === t));

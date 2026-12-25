@@ -1199,7 +1199,7 @@ body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px 
 
 /* ---------- the wall ---------- */
 .win[data-type="sciana"] .wz { height: 100%; }
-.wall2 { position: relative; width: 100%; height: 100%; overflow: hidden; touch-action: none; outline: none; background: var(--ground-2); }
+.wall2 { position: relative; width: 100%; height: 100%; overflow: hidden; overflow: clip; /* clip: nothing may scroll it from inside. A card reaching past the lower edge was brought into view by the browser after he let it go, and the whole wall jumped by a hundred pixels (25 Dec) */ touch-action: none; outline: none; background: var(--ground-2); }
 /* T: the wall's left panel (30-wall.js: drawT); closed, nothing shows */
 /* the left panel never takes more than a little over half of a narrow window (second line Muse, 16 Dec: in a 320 px window
    the panel left the wall 50 px) */
@@ -2304,6 +2304,16 @@ iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
 /* a window is known by the rough shape of what is in it, without a photograph: tiles, lines, bars, notes, bubbles */
 .wsz-tr::before { content: ""; grid-area: 1 / 1; width: calc(100% - 12px); height: calc(100% - 12px); --k: color-mix(in srgb, var(--ink-3) 26%, transparent); --k2: color-mix(in srgb, var(--hand) 30%, transparent); }
 .wsz-tr:has(img)::before { display: none; }
+/* a window as it looks, small (59h-miniatury.js): the copy keeps the window's own width, and one number made of two lengths brings it down to the picture */
+@property --mt { syntax: '<length>'; inherits: true; initial-value: 100px; }
+.wsz-tr.zywa { position: relative; display: block; background: var(--ground-2); animation: mini-w .16s ease-out; } .wsz-tr.zywa::before { display: none; }
+@keyframes mini-w { from { opacity: 0; } }
+.mini-dymek { position: fixed; z-index: 95; pointer-events: none; padding: 5px; border-radius: 10px; background: var(--plate); border: 1px solid var(--rule-2); box-shadow: var(--shadow); animation: mini-dym .16s cubic-bezier(.2, .8, .3, 1); } .mini-dymek.od-razu { animation: none; }
+@keyframes mini-dym { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+.mini-pole { position: relative; overflow: hidden; border-radius: 6px; background: var(--ground-2); container-type: size; } .mini-pole > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mini-tx { display: flex; align-items: center; gap: 6px; width: 0; min-width: 100%; box-sizing: border-box; padding: 5px 3px 1px; font-size: 11.5px; line-height: 15px; color: var(--ink-2); } .mini-tx > .ic { flex: none; } .mini-tx > span { min-width: 0; }
+.mini-okno { --mt: 100cqw; position: absolute; left: 0; top: 0; contain: strict; transform-origin: 0 0; transform: scale(tan(atan2(var(--mt), var(--mw)))); pointer-events: none; overflow: hidden; --head-h: 0px; text-align: start; font-size: 14px; line-height: 1.45; }
+.mini-okno > .mini-jk { display: contents; } .mini-okno > .mini-jk > .win { left: 0; top: 0; width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; } .mini-okno .wbody { scrollbar-width: none; } .mini-okno, .mini-okno * { animation: none !important; transition: none !important; caret-color: transparent; }
 .wsz-win:is([data-typ="spis"], [data-typ="kataster"], [data-typ="galezie"], [data-typ="karta"], [data-typ="stan"], [data-typ="rzecz"], [data-typ="notatki"], [data-typ="czeka"], [data-typ="ustawienia"], [data-typ="wiedza"], [data-typ="ranking"]) .wsz-tr::before { background: repeating-linear-gradient(var(--k) 0 4px, transparent 4px 11px); -webkit-mask: linear-gradient(100deg, #000 62%, transparent 63%); mask: linear-gradient(100deg, #000 62%, transparent 63%); }
 .wsz-win:is([data-typ="puls"], [data-typ="wykres"], [data-typ="rytm"], [data-typ="ranking"]) .wsz-tr::before { background: repeating-linear-gradient(90deg, var(--k) 0 5px, transparent 5px 9px); -webkit-mask: linear-gradient(to top left, #000 48%, transparent 50%), linear-gradient(to top, #000 34%, transparent 35%); mask: linear-gradient(to top left, #000 48%, transparent 50%), linear-gradient(to top, #000 34%, transparent 35%); -webkit-mask-composite: source-over; }
 .wsz-win:is([data-typ="rok"], [data-typ="zegar"]) .wsz-tr::before { background: conic-gradient(from 90deg at 2px 2px, transparent 90deg, var(--k) 0) 0 0 / 9px 9px; }

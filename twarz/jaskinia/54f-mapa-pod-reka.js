@@ -39,7 +39,7 @@ function mapaKrok(krok, po, przed) {
 /* A swap goes from what he sees. Two devices swapping at once can leave two parcels wanting one place; the drawing settles it (app.js, ktoGdzie), so the swap writes down what the drawing settled, or the parcel
    he pulls would not go where the hint said (the second line, 25 Dec) */
 function mapaZamien(rodzaj, a, b, krok) {
-  const ids = rodzaj === 'mapa' ? (D.families.find(f => f.repos.includes(a)) || { repos: [a, b] }).repos : D.families.filter(f => f.repos.length).map(f => f.id), m = rodzaj === 'mapa' ? MAPA.miejsce : MAPA.rodziny, po = {}, przed = {};
+  const ids = rodzaj === 'mapa' ? (D.families.find(f => f.repos.includes(a)) || { repos: [a, b] }).repos : B.blokiMapy(D.families).filter(f => f.repos.length).map(f => f.id), m = rodzaj === 'mapa' ? MAPA.miejsce : MAPA.rodziny, po = {}, przed = {};
   const stoi = new Map([...B.ktoGdzie(ids, n => m[n])].map(([miejsce, kto]) => [kto, miejsce])), A = stoi.get(a); stoi.set(a, stoi.get(b)); stoi.set(b, A);
   for (const [n, p] of stoi) if (p === n ? ids.includes(m[n]) && m[n] !== n : m[n] !== p) { po[rodzaj + '.' + n] = p === n ? null : p; przed[rodzaj + '.' + n] = m[n] || null; }
   mapaKrok(krok, po, przed);
@@ -66,14 +66,14 @@ async function rodzDaj(zm, nazwy = {}) {
   z.regula(mod.M.wyjmijZDrzew({ ...reszta, ...(Object.keys(rod).length ? { rodziny: rod } : {}), ...(Object.keys(imie).length ? { nazwy: imie } : {}) }, ruszone, null));
   return { zm: przed, nazwy: Object.fromEntries(Object.entries(obj(R0.nazwy)).filter(([k]) => !(k in imie))) };
 }
-const rodzLuzem = () => (rodzDane && (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id) || null, rodzNazwa = id => (FAM[id] ? FAM[id].name : t('Bez rodziny'));
+const rodzLuzem = () => (rodzDane && (rodzDane.find(B.bezRodziny) || {}).id) || null, rodzNazwa = id => (FAM[id] ? FAM[id].name : t('Bez rodziny'));
 async function rodzPrzenies(names, fam, nazwa = null) {
   const k = fam && fam === rodzLuzem() ? '' : fam, zm = Object.fromEntries(names.map(n => [n, k])), nazwy = nazwa && k ? { [k]: nazwa } : {};
   const cisza = setTimeout(() => jtoast(t('Czekam, aż dom odpowie…'), null, 12000), 900), nieWyszlo = err => { console.error(err); jtoast(t('Nie udało się zmienić rodziny: {0}', bezSieci(err).slice(0, 120))); };
   try {
     const przed = await rodzDaj(zm, nazwy), kto = names.length === 1 ? R[names[0]].short : tn(names.length, 'projekt', 'projekty', 'projektów'), gdzie = nazwa || (fam === null ? t('swoja rodzina') : rodzNazwa(fam));
     krokWspolny(t('do rodziny: {0}', gdzie), () => { rodzDaj(przed.zm, przed.nazwy).catch(nieWyszlo); }, [], { ponow: () => { rodzDaj(zm, nazwy).catch(nieWyszlo); } });
-    jtoast(t('„{0}” jest teraz w rodzinie „{1}”, w każdym oknie.', kto, gdzie), { label: t('Cofnij'), act: () => undo() });
+    jtoast(k === '' ? t('„{0}” nie ma teraz rodziny i stoi osobno, w każdym oknie.', kto) : t('„{0}” jest teraz w rodzinie „{1}”, w każdym oknie.', kto, gdzie), { label: t('Cofnij'), act: () => undo() });
   } catch (err) { nieWyszlo(err); } finally { clearTimeout(cisza); }
 }
 /* the same choice in the menu of a project, wherever its name stands */
@@ -92,7 +92,7 @@ function rodzMenu(name, at) {
 /* ---------- the hand ---------- */
 function rodzPod(x, y) { // the family that lies under the hand, in any window that shows families
   const e = document.elementFromPoint(x, y); if (!e || !e.closest('section.win')) return null;
-  const m = e.closest('.jk-map g.district'); if (m) return FAM[m.dataset.fam] ? { fam: m.dataset.fam, el: m, dz: e.closest('.parcel') } : null;
+  const m = e.closest('.jk-map g.district'); if (m) return FAM[m.dataset.fam] || m.classList.contains('luz') ? { fam: m.dataset.fam, luz: m.classList.contains('luz'), el: m, dz: e.closest('.parcel') } : null;
   const k = e.closest('.kataster section.fam[data-fam]'); if (k) return FAM[k.dataset.fam] ? { fam: k.dataset.fam, el: k.querySelector('.fam-h') || k } : null;
   let s = e.closest('.spis-f[data-fam], .spis-r'); while (s && !s.matches('.spis-f')) s = s.previousElementSibling; return s && FAM[s.dataset.fam] ? { fam: s.dataset.fam, el: s } : null;
 }
@@ -105,10 +105,14 @@ const mapaOkno = el => el.closest('section.win')?.dataset.id;
 (window.REKA_CELE ||= []).push({ nazwa: 'rodziny', nad: (x, y, o) => {
   if (o.wpisWazny || !(o.rodzina || (o.projekt && R[o.projekt]))) return null;
   const c = rodzPod(x, y), nic = { mowi: t('puść: nic się nie zmieni'), nie: true }; if (!c) return null;
+  const samo = n => B.blokiMapy(D.families).some(b => b.luz && b.repos[0] === n), imie = id => (FAM[id] ? FAM[id].name : R[id.slice(4)].short), miejscami = (a, co) => ({ mowi: co, zaznacz: rekaKlasa(c.luz ? c.dz || c.el : c.el, 'reka-cel'), poloz: () => mapaZamien('mapaRodziny', a, c.fam, t('zamiana miejsc na mapie: {0} i {1}', imie(a), imie(c.fam))) });
+  if (o.rodzina && c.luz) return miejscami(o.rodzina, t('puść: zamiana miejsc z „{0}”', imie(c.fam)));
   if (o.rodzina) return !c.el.matches('g.district') ? null : c.fam === o.rodzina ? nic
     : { mowi: t('puść: zamiana miejsc z rodziną „{0}”', FAM[c.fam].name), zaznacz: rekaKlasa(c.el, 'reka-cel'), poloz: () => mapaZamien('mapaRodziny', o.rodzina, c.fam, t('zamiana miejsc na mapie: {0} i {1}', FAM[o.rodzina].name, FAM[c.fam].name)) };
   const r = R[o.projekt], dz = c.dz && c.dz.dataset.repo;
-  if (r.family !== c.fam) return { mowi: t('puść: do rodziny „{0}”', FAM[c.fam].name), zaznacz: rekaKlasa(c.el, 'reka-cel'), poloz: () => rodzPrzenies([o.projekt], c.fam) };
+  if (c.luz) return dz === o.projekt ? nic : samo(o.projekt) ? miejscami('luz:' + o.projekt, t('puść: zamiana miejsc z „{0}”', R[dz || c.fam.slice(4)].short))
+    : { mowi: t('puść: „{0}” stanie osobno, bez rodziny', r.short), zaznacz: rekaKlasa(c.dz || c.el, 'reka-cel'), poloz: () => rodzPrzenies([o.projekt], rodzLuzem()) };
+  if (r.family !== c.fam) return { mowi: B.bezRodziny(FAM[c.fam]) ? t('puść: „{0}” stanie osobno, bez rodziny', r.short) : t('puść: do rodziny „{0}”', FAM[c.fam].name), zaznacz: rekaKlasa(c.el, 'reka-cel'), poloz: () => rodzPrzenies([o.projekt], c.fam) };
   if (dz && dz !== o.projekt) return { mowi: t('puść: zamiana miejsc z „{0}”', R[dz].short), zaznacz: rekaKlasa(c.dz, 'reka-cel'), poloz: () => mapaZamien('mapa', o.projekt, dz, t('zamiana miejsc na mapie: {0} i {1}', r.short, R[dz].short)) };
   return c.el.matches('g.district') ? nic : null;
 } });

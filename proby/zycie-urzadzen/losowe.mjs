@@ -3,13 +3,13 @@
 // czy wszystkie urządzenia widzą to samo, czy każda rzecz położona i nieusunięta gdzieś stoi, i czy żadne okno nie stoi na dwóch pulpitach naraz.
 //   node proby/zycie-urzadzen/losowe.mjs <od> <do> [urządzeń=2] [ruchów=30]      liczy życia i mówi, w których coś zginęło
 //   node proby/zycie-urzadzen/losowe.mjs skroc <ziarno> [urządzeń] [ruchów]     najkrótszy ciąg ruchów, który to pokazuje
-// DRZEWO=<folder> bierze stronę z innego drzewa.
+// DRZEWO=<folder> bierze stronę z innego drzewa. ZDEJMUJ=1 dokłada ruch „zdejmuje rzecz z pulpitu” (inne dni pod tymi samymi numerami, więc osobno).
 import { fileURLToPath } from 'node:url';
 import { swiat, losowanie } from './pulpity.mjs';
 
 const CO = { okno: 8, oknoNa: 8, karteczka: 8, srodek: 4, wejdz: 5, wyjdz: 3, idz: 8, zakladka: 2, kopia: 3, zapisz: 2, zeWzoru: 3, zamknij: 3, przywroc: 3, zamknijOkno: 3, cofnij: 8, ponow: 3, odswiez: 2, siec: 3, czekaj: 14 };
-export function ruchy(ziarno, n, urzadzen) {
-  const r = losowanie(ziarno * 7919 + 1), l = Object.entries(CO), suma = l.reduce((a, [, v]) => a + v, 0);
+export function ruchy(ziarno, n, urzadzen, zdejmuj = !!process.env.ZDEJMUJ) {
+  const r = losowanie(ziarno * 7919 + 1), l = Object.entries(zdejmuj ? { ...CO, zdejmij: 6 } : CO), suma = l.reduce((a, [, v]) => a + v, 0);
   return Array.from({ length: n }, () => { let x = r() * suma, co; for (const [k, v] of l) if ((x -= v) < 0) { co = k; break; } return { kto: Math.floor(r() * urzadzen), co, a: r(), b: r() }; });
 }
 const polozone = (sp) => (((sp.L.podloga || {}).d || {}).regula || {}).dodane || {};
@@ -41,6 +41,7 @@ export async function zycie(ziarno, lista, urzadzen) {
       case 'zamknij': co = `zamyka pulpit ${tu}`; k.deleteSpace(k.space.id); break;
       case 'przywroc': if (zKosza) { co = `oddaje z kosza ${zKosza.data.sp.name}`; k.restoreTrash(zKosza.id); } break;
       case 'zamknijOkno': if (okno) { co = `zamyka okno ${okno} na ${tu}`; k.reka.zamknijOkno(okno); } break;
+      case 'zdejmij': { const id = wez(Object.keys(polozone(k.space)), m.a); if (id) { co = `zdejmuje ${polozone(k.space)[id].tekst || polozone(k.space)[id].r} z ${tu}`; k.reka.zdejmij([id]); } break; }
       case 'cofnij': co = `Ctrl+Z na ${tu}`; k.undo(); break;
       case 'ponow': co = `Ctrl+Y na ${tu}`; k.redo(); break;
     }

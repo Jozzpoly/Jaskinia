@@ -12,6 +12,7 @@ function wizytowkaWejscie(sp) {
   WZ.tab = sp.id; WZ.ruch.delete(sp.id);
 }
 function wizytowkaPokaz(sp) {
+  if (!sp.dom && pulpitC(sp)) { sp.proba.karta = 'pelna'; persist(); WZ.klucz = ''; wizytowka(); return; }
   const d = sp.dom; if (!d) return;
   const pokaz = () => { d.karta = 'pelna'; wizytowkaWejscie(sp); persist(); WZ.klucz = ''; wizytowka(); };
   if (d.c) return pokaz();
@@ -35,19 +36,32 @@ async function wizytowkaRuszylo(sp) {
   for (const n of gry) { const v = B.versionsOf(R[n]).find(x => Date.parse(x.kiedy || '') > Date.parse(od)); if (v) linie.push(t('{0}: nowa wersja gry „{1}”', R[n].short, B.verLabel(v).slice(0, 60))); }
   return linie.slice(0, 5);
 }
+/* a word at a step: a line under it opens a small field, Enter keeps, Esc leaves it as it was. It is a step of the layout like the tick, and it goes when he hands the desk back */
+function wzSlowo(c, k, i) {
+  const moje = (L.stanowisko?.slowa || {})[k] || '', cudze = !moje && (c.uwagi || {})[k];
+  if (WZ.pisze !== i) return h('div', { class: 'wiz-u' }, cudze ? h('p', { text: cudze }) : null, h('button', { class: 'wiz-dopisz' + (moje ? ' ma' : ''), type: 'button', title: moje ? t('Popraw słowo przy tym kroku') : t('Powiedz, jak poszło: stanie przy tym kroku i pójdzie, gdy oddasz'), onclick: () => { WZ.pisze = i; WZ.klucz = ''; wizytowka(); WZ.el?.querySelector('.wiz-u textarea')?.focus(); } }, moje || t('dopisz słowo')));
+  const ta = h('textarea', { class: 'jk-in', rows: 2, maxlength: 600, 'aria-label': t('Słowo przy kroku: {0}', k), placeholder: t('Jak poszło?') }); ta.value = WZ.szkic ?? moje;
+  let koniec = false; const zamknij = zapisz => { if (koniec) return; koniec = true; const v = ta.value.trim(); WZ.pisze = null; WZ.szkic = undefined; WZ.klucz = '';
+    if (zapisz && v !== moje) commit(v ? t('słowo przy kroku') : t('usunięte słowo przy kroku'), () => { const s0 = L.stanowisko = { ...L.stanowisko }, sl = { ...s0.slowa }; if (v) sl[k] = v; else delete sl[k]; if (Object.keys(sl).length) s0.slowa = sl; else delete s0.slowa; }); wizytowka(); };
+  const rosnij = () => { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight + 2) + 'px'; };
+  ta.addEventListener('input', () => { WZ.szkic = ta.value; rosnij(); }); setTimeout(rosnij, 0);
+  ta.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); zamknij(true); } else if (e.key === 'Escape') { e.preventDefault(); zamknij(false); } });
+  ta.addEventListener('blur', () => setTimeout(() => { if (ta.isConnected && document.activeElement !== ta) zamknij(true); }, 120));
+  return h('div', { class: 'wiz-u pisze' }, ta);
+}
 const wzZamknij = () => { if (WZ.el) WZ.el.remove(); WZ.el = null; WZ.klucz = ''; };
 function wizytowka() {
   if (!stage || !space) return;
-  const sp = space, d = sp.dom;
-  if (!d || !d.c || !d.karta) { wzZamknij(); if (WZ.tab !== sp.id) WZ.tab = sp.id; return; }
+  const sp = space, c = pulpitC(sp), d = c && (sp.dom || sp.proba);
+  if (!d || !d.karta) { wzZamknij(); if (WZ.tab !== sp.id) WZ.tab = sp.id; return; }
   if (WZ.tab !== sp.id) wizytowkaWejscie(sp);
-  const c = d.c, z = (L.stanowisko && L.stanowisko.zrobione) || {}, m = WZ.ruch.get(sp.id), klucz = d.patrzyl ? d.w + d.patrzyl : String(d.w);
+  const z = (L.stanowisko && L.stanowisko.zrobione) || {}, m = WZ.ruch.get(sp.id), klucz = d.patrzyl ? d.w + d.patrzyl : String(d.w);
   if (!m || m.klucz !== klucz) {
     const nowy = { klucz, linie: null }; WZ.ruch.set(sp.id, nowy);
-    wizytowkaRuszylo(sp).then(l => { nowy.linie = l; if (space === sp) wizytowka(); }).catch(() => { nowy.linie = []; });
+    if (!sp.dom) nowy.linie = []; else wizytowkaRuszylo(sp).then(l => { nowy.linie = l; if (space === sp) wizytowka(); }).catch(() => { nowy.linie = []; });
   }
   const ruch = WZ.ruch.get(sp.id).linie, ileZ = c.dalej.filter(k => z[k]).length;
-  const teraz = JSON.stringify([sp.id, d.w, d.karta, !!d.swiezy, !!d.nowa, c.dalej.map(k => !!z[k]), ruch, phone, prefs.lang, spaceName(sp), miejsceJa]);
+  const teraz = JSON.stringify([sp.id, d.w, d.karta, !!d.swiezy, !!d.nowa, c.dalej.map(k => [!!z[k], (L.stanowisko?.slowa || {})[k] || '', (c.uwagi || {})[k] || '']), WZ.pisze, ruch, phone, prefs.lang, spaceName(sp), miejsceJa]);
   if (!WZ.el || !WZ.el.isConnected) { WZ.el = h('aside', { class: 'wizyt', 'aria-label': t('Wizytówka stanowiska') }); WZ.klucz = ''; stage.append(WZ.el); WZ.el.addEventListener('keydown', e => { if (!e.ctrlKey && !e.metaKey) e.stopPropagation(); }); }
   if (teraz === WZ.klucz) { wzMiejsce(); return; }
   WZ.klucz = teraz;
@@ -66,7 +80,7 @@ function wizytowka() {
         c.na_czym && c.poco && c.poco !== c.na_czym ? h('p', { class: 'wiz-po' }, zLinkami(c.poco)) : null,
         c.dalej.length ? h('div', { class: 'wiz-d' }, h('h4', { text: t('Dalej') }), ...c.dalej.map((k, i) => {
           const box = h('input', { type: 'checkbox', 'data-i': i, onchange: e => { const on = e.target.checked; e.target.blur(); commit(on ? t('odhaczony krok') : t('krok znów do zrobienia'), () => { const s0 = L.stanowisko = { ...L.stanowisko }; const zr = { ...s0.zrobione }; if (on) zr[k] = 1; else delete zr[k]; s0.zrobione = zr; }); } });
-          box.checked = !!z[k]; return h('label', { class: z[k] ? 'ok' : null }, box, h('span', { text: k }));
+          box.checked = !!z[k]; return h('div', { class: 'wiz-k' + (z[k] ? ' ok' : ''), 'data-i': i }, h('label', null, box, h('span', { text: k })), wzSlowo(c, k, i));
         })) : null,
         d.patrzyl && ruch && ruch.length ? h('div', { class: 'wiz-r' }, h('h4', { text: t('Od Twojego ostatniego spojrzenia') }), h('ul', null, ruch.map(x => h('li', { text: x })))) : d.patrzyl && ruch ? h('p', { class: 'wiz-cisza', text: t('Od Twojego ostatniego spojrzenia nic się nie ruszyło.') }) : null,
         d.nowa ? h('p', { class: 'wiz-nowsza' }, t('Jest nowsza wersja. '), h('button', { class: 'btn mini', type: 'button', text: t('Pokaż ją'), onclick: async () => { const { d: o } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + d.id).catch(() => ({})); if (o && o.rzecz) pulpitWez(sp, o.rzecz); } })) : null),
@@ -74,7 +88,7 @@ function wizytowka() {
         d.swiezy ? h('button', { class: 'btn wiz-biore', type: 'button', text: t('Biorę'), title: t('Zostaje u Ciebie; po prostu pracuj'), onclick: () => { delete d.swiezy; stan('pigulka'); updateUndoUI(); } }) : null,
         d.swiezy ? h('button', { class: 'btn ghost wiz-nie', type: 'button', text: t('Nie teraz'), title: t('Zakładka znika, stanowisko zostaje w domu') + ' (Ctrl+Z)', onclick: () => pulpitNieTeraz(sp) }) : null,
         miejsceJa ? h('button', { class: 'btn ghost wiz-oddaj', type: 'button', text: t('Oddaj…'), title: t('Zostaw z powrotem z jednym zdaniem'), onclick: e => pulpitZostaw(sp.id, e.currentTarget) }) : null,
-        miejsceJa ? h('button', { class: 'btn ghost', type: 'button', text: t('Napisz'), title: t('Powiedz coś przy tym stanowisku'), onclick: e => uwagaPop(e.currentTarget, null, { dotyczy: [d.id], nazwy: [spaceName(sp)], przy: t('pulpit „{0}”', spaceName(sp)) }) }) : null));
+        miejsceJa && sp.dom ? h('button', { class: 'btn ghost', type: 'button', text: t('Napisz'), title: t('Powiedz coś przy tym stanowisku'), onclick: e => uwagaPop(e.currentTarget, null, { dotyczy: [d.id], nazwy: [spaceName(sp)], przy: t('pulpit „{0}”', spaceName(sp)) }) }) : null));
     el.querySelector('.wiz-s').addEventListener('wheel', e => e.stopPropagation(), { passive: true });
   }
   wzNies(el.querySelector('.wiz-uchwyt'));
@@ -96,7 +110,7 @@ function wzWolne(W, H0, w, hh) {
 /* where he put it, in parts of the stage (the middle of its upper edge), never further out than a strip he can catch */
 function wzMiejsce() {
   const el = WZ.el; if (!el || !stage) return;
-  const W = stage.clientWidth, H0 = stage.clientHeight, w = el.offsetWidth, hh = el.offsetHeight, d = space && space.dom; if (!W || !w) return;
+  const W = stage.clientWidth, H0 = stage.clientHeight, w = el.offsetWidth, hh = el.offsetHeight, d = space && (space.dom || space.proba); if (!W || !w) return;
   if (d && !d.gdzie && !phone && !Number.isFinite((L.stanowisko || {}).x) && d.karta === 'pelna') {
     const czeka = L.podloga && !WZ.odkad; if (!WZ.odkad) WZ.odkad = Date.now(); // what lies on the desk is drawn a moment after its windows: the card comes once, to a place it will keep
     if (L.podloga && !stage.querySelector('#podloga .prz-k') && Date.now() - WZ.odkad < 700) { el.style.visibility = 'hidden'; if (czeka) for (const za of [150, 400, 720]) setTimeout(() => { if (WZ.el === el) wzMiejsce(); }, za); return; }
@@ -140,7 +154,7 @@ document.head.append(h('style', { id: 'jk-wizyt-styl', text: `
 .wiz-x{flex:none;width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:7px;background:none;color:var(--ink-2);font:inherit;font-size:17px;line-height:1;cursor:pointer}.wiz-x:hover{background:var(--plate-2);color:var(--ink)}
 .wiz-s{min-height:0;overflow:auto;padding:0 12px;overscroll-behavior:contain}.wiz-s p{margin:0 0 8px;overflow-wrap:anywhere;white-space:pre-line}.wiz-po{color:var(--ink-2)}
 .wiz-s h4{margin:8px 0 3px;font-size:11.5px;font-weight:700;color:var(--ink-3)}
-.wiz-d label{display:flex;gap:8px;align-items:flex-start;padding:3px 0;cursor:pointer}.wiz-d input{flex:none;margin:2px 0 0;width:15px;height:15px;accent-color:var(--hand)}.wiz-d label.ok span{color:var(--ink-3);text-decoration:line-through}
+.wiz-d label{display:flex;gap:8px;align-items:flex-start;padding:3px 0;cursor:pointer}.wiz-d input{flex:none;margin:2px 0 0;width:15px;height:15px;accent-color:var(--hand)}.wiz-k.ok label span{color:var(--ink-3);text-decoration:line-through}.wiz-u{margin:-1px 0 4px 23px}.wiz-u p{margin:0 0 2px;font-size:12px;color:var(--ink-2);white-space:pre-wrap}.wiz-u textarea{width:100%;box-sizing:border-box;resize:none;font:inherit;font-size:12.5px;line-height:1.4}.wiz-dopisz{display:block;max-width:100%;padding:1px 0;border:0;background:none;font:inherit;font-size:12px;line-height:1.4;text-align:left;color:var(--ink-3);cursor:text;opacity:.75;white-space:pre-wrap;overflow-wrap:anywhere}.wiz-dopisz:hover,.wiz-dopisz:focus-visible{opacity:1;color:var(--ink)}.wiz-dopisz.ma{opacity:1;color:var(--ink);padding-left:8px;border-left:2px solid var(--hand)}.pl-uw{display:grid;gap:4px;max-height:150px;overflow:auto;font-size:12.5px}.pl-uw p{margin:0;white-space:pre-wrap;color:var(--ink)}.pl-uw b{display:block;font-weight:500;color:var(--ink-3)}
 .wiz-r ul{margin:0 0 8px;padding-left:16px;color:var(--ink-2);font-size:12.5px}.wiz-cisza{color:var(--ink-3);font-size:12px;margin-top:8px!important}
 .wiz-n{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 10px}.wiz-n .btn{margin:0}.wizyt .btn.wiz-biore{background:var(--hand);border-color:var(--hand);color:var(--ground);font-weight:700}
-@media (pointer:coarse){.wiz-x{width:34px;height:34px}.wiz-d label{padding:7px 0}.wiz-p{padding:9px 14px}}` }));
+@media (pointer:coarse){.wiz-x{width:34px;height:34px}.wiz-d label{padding:7px 0}.wiz-dopisz{padding:6px 0}.wiz-p{padding:9px 14px}}` }));

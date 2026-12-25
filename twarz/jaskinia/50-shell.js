@@ -28,11 +28,24 @@ function commit(label, fn) {
   afterChange();
   return true;
 }
-function undo() {
+/* What a step brings back carries the hour it came back. His other device may have closed the same window, or taken off the same note, in the meantime: without the hour it stands here exactly as
+   both devices last had it, „nothing has changed here”, and the closing wins though he has just undone it (Grok Bot, 25 Dec, seeds 1028 and 1048; merged in 15-store.js) */
+function zeZnakiemPowrotu(krok) {
+  const rz = L1 => obj(obj(obj(obj(L1.podloga).d).regula).dodane), spis = () => new Map(store.spaces.map(sp => [sp.id, new Map([...Object.entries(sp.L.wins), ...Object.entries(rz(sp.L))].map(([id, x]) => [id, (x && x.wr) || 0]))]));
+  const byly = spis(), w = krok(), wr = Date.now(); let ile = 0;
+  for (const sp of store.spaces) for (const m of [sp.L.wins, rz(sp.L)]) for (const [id, x] of Object.entries(m)) {
+    if (!x || typeof x !== 'object') continue; const byl = byly.get(sp.id)?.get(id), ma = byl === undefined ? wr : byl; // the next step back brings a layout from before that hour was written: it goes along
+    if (ma && x.wr !== ma) { m[id] = { ...x, wr: ma }; ile++; }
+  }
+  if (ile) persist(); return w;
+}
+function undo() { return zeZnakiemPowrotu(cofnijKrok); }
+function redo() { return zeZnakiemPowrotu(ponowKrok); }
+function cofnijKrok() {
   if (startCofa) { startCofa++; return; } // a step of Start is on its way to the house: this one goes after it, in its own turn
   const s0 = H().undo.pop();
   if (!s0) { if (typeof pulpitCofnijPrzejecie === 'function' && pulpitCofnijPrzejecie()) return; jtoast(t('Nie ma czego cofnąć')); return; }
-  if (s0.razem) { if (!s0.razem.cofnij()) return undo(); if (s0.razem.ponow) { H().redo.push(s0); H().redoT = Date.now(); } updateUndoUI(); return; } // a move that touched more than one tab (59f-wszystkie.js)
+  if (s0.razem) { if (!s0.razem.cofnij()) return cofnijKrok(); if (s0.razem.ponow) { H().redo.push(s0); H().redoT = Date.now(); } updateUndoUI(); return; } // a move that touched more than one tab (59f-wszystkie.js)
   if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().undo = []; updateUndoUI(); jtoast(t('Nie ma czego cofnąć')); return; } // written by a build whose layouts this one cannot read
   H().redo.push({ label: s0.label, L: clone(L), ...krokZnaki(s0) }); H().redoT = Date.now();
@@ -41,11 +54,11 @@ function undo() {
   logEv(t('cofnięte: {0}', s0.label));
   jtoast(t('Cofnięte: {0}', s0.label));
 }
-function redo() {
+function ponowKrok() {
   if (startCofa) return;
   const s0 = H().redo.pop();
   if (!s0) { jtoast(t('Nie ma czego ponowić')); return; }
-  if (s0.razem) { if (!s0.razem.ponow || !s0.razem.ponow()) return redo(); H().undo.push({ ...s0, t: Date.now() }); updateUndoUI(); return; }
+  if (s0.razem) { if (!s0.razem.ponow || !s0.razem.ponow()) return ponowKrok(); H().undo.push({ ...s0, t: Date.now() }); updateUndoUI(); return; }
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().redo = []; updateUndoUI(); jtoast(t('Nie ma czego ponowić')); return; }
   if (s0.przy && !glPrzyjmie(s0.przy, s0.przy.rz.map(r => glDod(L)[r.id]))) { H().redo.push(s0); return; }
   H().undo.push({ label: s0.label, L: clone(L), t: Date.now(), ...krokZnaki(s0) });
@@ -345,8 +358,8 @@ function apply() {
   const ids = allIds(); podlogaStan(); glPilnuj(); // the desk under the windows, when this tab has one (54c-podloga.js), and the desks lying on it (59g-glebia.js)
   for (const id of ids) if (!RT.has(id)) makeWin(id);
   for (const [id, rt] of [...RT]) {
-    if (rt.space !== space.id) { rt.el.hidden = true; continue; }
-    if (!L.wins[id]) { if (asleepHere(id)) { rt.el.hidden = true; continue; } dropWin(id); continue; }
+    if (rt.space !== space.id) { if (!rt.el.hidden) miniOdchodzi(id); rt.el.hidden = true; continue; } // its look stays for „Wszystkie pulpity” and the strip (59h-miniatury.js)
+    if (!L.wins[id]) { if ((L.closed || []).some(c => c.id === id)) { if (!rt.el.hidden) miniOdchodzi(id); } else MINI.ost.delete(id); if (asleepHere(id)) { rt.el.hidden = true; continue; } dropWin(id); continue; }
     rt.el.hidden = false;
   }
   if (phone) {

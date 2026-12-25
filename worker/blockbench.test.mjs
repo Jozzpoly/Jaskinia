@@ -1,7 +1,7 @@
 // Plik Blockbencha tam i z powrotem (twarz/blockbench.mjs; 25 XII 2026, Opus czatu). Ręka: proby/reka/tekstury-blockbench.cjs. Obrazki do PNG1 zapisał Pillow, nie nasz koder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { zPng, doPng, zUrl, naUrl, czytajBb, zapiszBb, klatkiBb, siatkaBb, scianaZ, gdzieModelu, ruchBb } from '../twarz/blockbench.mjs';
+import { zPng, doPng, zUrl, naUrl, spakuj, rozpakuj, plikBb, czytajBb, zapiszBb, klatkiBb, siatkaBb, scianaZ, gdzieModelu, ruchBb } from '../twarz/blockbench.mjs';
 import { piksele, maluj, barwyKafla, znakBarwy, klatkiZ, tempoZ, klatkaW, kafel } from '../twarz/tekstury.mjs';
 import { nowaWarstwa, nowaKlatka } from '../twarz/warsztat-tekstur.mjs';
 const Z_PILLOW = {
@@ -93,3 +93,8 @@ test('BB10. warstwa dołożona na jednej klatce wraca do Blockbencha razem z war
   const wroc = await czytajBb(JSON.stringify({ ...m.json, textures: [j] })), s2 = st0(wroc); for (const q of ['t0', 't0-k2']) assert.deepEqual([...piksele(s2, kafel(s2, q))], [...piksele(st, kafel(st, q))], q); nowaKlatka(st, 't0-k2'); assert.equal((await zapiszBb(m.json, st, gdzie(m))).zmienione, 1);
 });
 test('BB11. ucięty plik mówi to po ludzku', async () => { await assert.rejects(czytajBb('{"elements": [1, 2'), /ucięty albo uszkodzony/); await assert.rejects(czytajBb('{"a": 1}'), /nie jest zapis modelu/); });
+test('BB12. cały plik leży w pracy, spakowany: wraca co do znaku, a powtarzające się bryły ważą prawie nic', async () => {
+  const bryla = (i) => ({ name: 'deska ' + i, type: 'cube', uuid: 'u' + i, from: [i, 0, 0], to: [i + 1, 16, 2], faces: Object.fromEntries(['north', 'east', 'south', 'west', 'up', 'down'].map((n) => [n, { uv: [i, 0, i + 1, 16], texture: 0 }])) });
+  const tekst = JSON.stringify({ name: 'Płot – żółw', elements: Array.from({ length: 300 }, (_, i) => bryla(i)), textures: [] }), s = await spakuj(tekst); assert.equal(await rozpakuj(s), tekst); assert.ok(s.length < tekst.length / 6, s.length + ' z ' + tekst.length); assert.match(s, /^[A-Za-z0-9+/=]+$/);
+  assert.equal(await (await plikBb({ ksztalt: s, plik: 'x' }, { plik: () => { throw new Error('nie pyta domu'); } })).text(), tekst); assert.equal(await plikBb({ plik: 'x' }, { plik: async (id) => 'z domu ' + id }), 'z domu x'); await assert.rejects(plikBb({}, {}), /nie ma kształtu/); await assert.rejects(rozpakuj(s.slice(0, 40)));
+});

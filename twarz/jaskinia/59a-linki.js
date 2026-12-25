@@ -122,7 +122,9 @@ const adresPulpitu = () => (space.dom && /^[0-9a-z]{26}$/.test(space.dom.id || '
 function pasekAdresu() { if (!pasekRaf) pasekRaf = requestAnimationFrame(() => { pasekRaf = 0; ustawPasek(); }); }
 function ustawPasek() {
   if (!store || !L || (typeof backGuard !== 'undefined' && backGuard.on) || adresCzeka) return;
-  const a = L.focus ? celOkna(L.focus) || adresOkna(L.focus) : null, w = a && a.id ? sciezkaAdresu(a) : pulpitTu() ? adresPulpitu() : store.sel ? '/jaskinia/#repo~' + store.sel : '/jaskinia/';
+  let a = L.focus ? celOkna(L.focus) || adresOkna(L.focus) : null;
+  if (a && a.zostaw) { const o = L.wins[L.focus], g = typeOf(o).okno || (LIVE.get(L.focus) || {}).gosc?.id; a = g ? { id: g, nazwa: winTitle(L.focus) } : null; } // a work the house does not have yet: the bar names its tool, not the project behind it or the thing he came by (Grok Bot, 25 Dec)
+  const w = a && a.id ? sciezkaAdresu(a) : pulpitTu() ? adresPulpitu() : store.sel ? '/jaskinia/#repo~' + store.sel : '/jaskinia/';
   if (!location.pathname.startsWith('/jaskinia') && !location.pathname.startsWith('/rzecz/')) return; // a host with other addresses keeps its own
   if (location.pathname + location.hash === w || decodeURI(location.pathname + location.hash) === w) return;
   try { history.replaceState(history.state, '', w); } catch { /* a host that forbids it keeps its own address */ }

@@ -368,17 +368,26 @@ function ktoGdzie(ids, gdzie) {
   const bez = luz.filter(id => { if (u.has(id)) return true; u.set(id, id); return false; }), wolne = ids.filter(id => !u.has(id)); bez.forEach((id, i) => u.set(wolne[i], id)); return u;
 }
 const MAPA_PAD = 5, MAPA_TOP = 22;
+/* Who has no family stands alone. The data keep them under „Bez rodziny”, and drawn with a common frame and that name over it they were a family all the same (his 24 Dec, 18:15, about Start: „w "start" bez rodziny, też jest jebana
+   rodziną, grupą sklejona ze sobą”; Start let them go that evening, the map and the wall only on 25 Dec). blokiMapy: what stands on the plan by itself, a family or one project without one (id 'luz:' + name, luz: true) */
+const bezRodziny = f => !!f && f.name === 'Bez rodziny';
+const blokiMapy = rodziny => rodziny.flatMap(f => (bezRodziny(f) ? f.repos.map(n => ({ id: 'luz:' + n, repos: [n], luz: true })) : [f]));
 /* rodziny: [{ id, repos }] as they are today; o(name): { v: its size today, v0: its size on the day of the plan or null when it was not here yet, f0: its family in the data }.
    Gives [{ id, x, y, w, h, dzialki: [{ n, x, y, w, h }] }] */
-function planMapy(rodziny, o, width, H, gdzieRodzina = () => null, gdzieDzialka = () => null) {
+function planMapy(rodziny, o0, width, H, gdzieRodzina = () => null, gdzieDzialka = () => null) {
+  // an empty or a tiny project would be a crumb with no room for its name: everything gets a hundredth of the map at least
+  const wsz = rodziny.flatMap(f => f.repos.map(n => [n, o0(n), 0.01])), razem = wsz.reduce((a, [, x]) => a + x.v, 0), razem0 = wsz.reduce((a, [, x]) => a + (x.v0 || 0), 0);
+  const zProgiem = new Map(wsz.map(([n, x, p]) => [n, { ...x, v: Math.max(x.v, razem * p), v0: x.v0 === null ? null : Math.max(x.v0, razem0 * p) }])), o = n => zProgiem.get(n);
   // three plans, for a wide, a square and a tall window: the families stay by their neighbours when the window changes its size (a blind hand, 24 Dec: they changed places by themselves)
-  const ksztalt = width / H, P = ksztalt >= 1.25 ? { w: 1000, h: 625 } : ksztalt > 0.8 ? { w: 800, h: 800 } : { w: 480, h: 780 }, zyja = rodziny.filter(f => f.repos.length), malo = (a, b) => b.v - a.v || (a.id < b.id ? -1 : 1);
-  const w0 = new Map(); for (const n of zyja.flatMap(f => f.repos)) { const x = o(n); if (x.v0 !== null && x.f0) { if (!w0.has(x.f0)) w0.set(x.f0, []); w0.get(x.f0).push({ id: n, v: x.v0 }); } } for (const l of w0.values()) l.sort(malo);
+  const ksztalt = width / H, P = ksztalt >= 1.25 ? { w: 1000, h: 625 } : ksztalt > 0.8 ? { w: 800, h: 800 } : { w: 480, h: 780 }, zyja = rodziny.filter(f => f.repos.length), luzne = new Set(zyja.filter(f => f.luz).map(f => f.id)), malo = (a, b) => b.v - a.v || (a.id < b.id ? -1 : 1);
+  const w0 = new Map(); for (const n of zyja.flatMap(f => f.repos)) { const x = o(n); if (x.v0 !== null && x.f0) { if (!w0.has(x.f0)) w0.set(x.f0, []); w0.get(x.f0).push({ id: n, v: x.v0 }); } }
+  for (const l of w0.values()) l.sort(malo);
   const rows = rzedyPlanu([...w0].map(([id, l]) => ({ id, v: l.reduce((a, x) => a + x.v, 0) })).sort(malo), P.w, P.h), poRep = new Map(zyja.map(f => [f.id, f.repos])), suma = id => poRep.get(id).reduce((a, n) => a + o(n).v, 0);
   const plan0 = ulozRzedy(rows, [...w0.keys()], id => w0.get(id).reduce((a, x) => a + x.v, 0), P.w, P.h), ids = zyja.map(f => f.id), dzis = ulozRzedy(rows, ids, suma, P.w, P.h), sx = width / P.w, sy = H / P.h, out = [];
   const kto = ktoGdzie(ids, gdzieRodzina);
   for (const [miejsce, d] of dzis) {
     const id = kto.get(miejsce), k = plan0.get(miejsce) || d, wn = { w: Math.max(1, k.w - MAPA_PAD * 2), h: Math.max(1, k.h - MAPA_TOP - MAPA_PAD) }, x = d.x * sx, y = d.y * sy, w = d.w * sx, h1 = d.h * sy, repos = poRep.get(id);
+    if (luzne.has(id)) { out.push({ id, luz: true, x, y, w, h: h1, dzialki: [{ n: repos[0], x, y, w, h: h1 }] }); continue; }
     const cells = ulozRzedy(rzedyPlanu(w0.get(id) || [], wn.w, wn.h), repos, n => o(n).v, wn.w, wn.h), pd = Math.min(MAPA_PAD, w * 0.15), gora = Math.min(MAPA_TOP, h1 * 0.45), kx = (w - pd * 2) / wn.w, ky = (h1 - gora - pd * Math.min(1, h1 / 60)) / wn.h, stoi = ktoGdzie(repos, gdzieDzialka);
     out.push({ id, x, y, w, h: h1, dzialki: [...cells].map(([m, c]) => ({ n: stoi.get(m), x: x + pd + c.x * kx, y: y + gora + c.y * ky, w: c.w * kx, h: c.h * ky })) }); // in the order of the plan, the largest first: that is how Tab goes
   }
@@ -394,8 +403,8 @@ function wagaDnia(r, dzien) {
 function parcelMap(width, height) {
   const H = height ? Math.max(120, Math.round(height)) : Math.round(Math.max(360, Math.min(600, width * 0.5)));
   // his hand puts a parcel or a family in the place of another (jaskinia/54f-mapa-pod-reka.js): the place keeps its size and its turn, so nothing else moves
-  const dzien = HOOK.dzienMapy?.() || MAPA_DZIEN, wagi = new Map(D.families.flatMap(f => f.repos).map(n => [n, { v: parcelValue(R[n]), v0: wagaDnia(R[n], dzien), f0: R[n].family0 || R[n].family }]));
-  const districts = planMapy(D.families, n => wagi.get(n), width, H, id => HOOK.miejsceRodziny?.(id), n => HOOK.miejsceDzialki?.(n));
+  const dzien = HOOK.dzienMapy?.() || MAPA_DZIEN, skad = n => { const f = R[n].family0 || R[n].family; return !FAM[f] || bezRodziny(FAM[f]) ? 'luz:' + n : f; }, wagi = new Map(D.families.flatMap(f => f.repos).map(n => [n, { v: parcelValue(R[n]), v0: wagaDnia(R[n], dzien), f0: skad(n) }]));
+  const districts = planMapy(blokiMapy(D.families), n => wagi.get(n), width, H, id => HOOK.miejsceRodziny?.(id), n => HOOK.miejsceDzialki?.(n));
   const svg = s('svg', { class: 'map', 'data-own-tip': '', viewBox: `0 0 ${width} ${H}`, width, height: H, role: 'group', 'aria-label': 'Mapa: każde repo to działka; wielkość rośnie z liczbą commitów, kolor to czas od ostatniego commita.' });
   const defs = s('defs');
   defs.append(s('pattern', { id: 'hatch', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
@@ -408,13 +417,15 @@ function parcelMap(width, height) {
   svg.append(defs);
   const parcels = [];
   for (const d of districts) {
-    const f = FAM[d.id], g = s('g', { class: 'district', 'data-fam': d.id }), top = MAPA_TOP;
-    g.append(s('rect', { class: 'district-rule', x: d.x + 1.5, y: d.y + 1.5, width: Math.max(0, d.w - 3), height: Math.max(0, d.h - 3), rx: 3 }));
-    if (JASK && d.w > 12) g.append(s('rect', { class: 'district-h', x: d.x + 3, y: d.y + 3, width: d.w - 6, height: top - 4, rx: 2 })); // the family is taken by this strip
-    const lab = s('text', { class: 'district-label', x: d.x + 9, y: d.y + 16, 'data-maxw': Math.max(0, d.w - 16) });
-    lab.append(s('tspan', { text: f.name }));
-    lab.append(s('tspan', { class: 'q', dx: 8, text: pl(f.repos.length, 'świat', 'światy', 'światów') }));
-    g.append(lab);
+    const f = FAM[d.id], g = s('g', { class: 'district' + (d.luz ? ' luz' : ''), 'data-fam': d.id }), top = MAPA_TOP;
+    if (!d.luz) g.append(s('rect', { class: 'district-rule', x: d.x + 1.5, y: d.y + 1.5, width: Math.max(0, d.w - 3), height: Math.max(0, d.h - 3), rx: 3 }));
+    if (JASK && d.w > 12 && !d.luz) g.append(s('rect', { class: 'district-h', x: d.x + 3, y: d.y + 3, width: d.w - 6, height: top - 4, rx: 2 })); // the family is taken by this strip
+    if (!d.luz) {
+      const lab = s('text', { class: 'district-label', x: d.x + 9, y: d.y + 16, 'data-maxw': Math.max(0, d.w - 16) });
+      lab.append(s('tspan', { text: f.name }));
+      lab.append(s('tspan', { class: 'q', dx: 8, text: pl(f.repos.length, 'świat', 'światy', 'światów') }));
+      g.append(lab);
+    }
     for (const c of d.dzialki) {
       const r = R[c.n], ash = r.life === 'zakończone', lvl = ash ? 0 : heatOf(r.last_ts);
       const gx = 1.5, x = c.x + gx, y = c.y + gx, w = Math.max(0, c.w - gx * 2), hh = Math.max(0, c.h - gx * 2);
@@ -2402,7 +2413,7 @@ if (JASK) window.__BIB = {
   przyjmijDane: bibPrzyjmijDane, ustawChwile: bibUstawChwile,
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
-  sigil, drawSigil, redrawSigils, spark, squarify, ktoGdzie, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
+  sigil, drawSigil, redrawSigils, spark, squarify, ktoGdzie, blokiMapy, bezRodziny, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
   seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, kadrGry, doGrania, kopieGry, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, obcy, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, obrazGry, ruchKadru, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
