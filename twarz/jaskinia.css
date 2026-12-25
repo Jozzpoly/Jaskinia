@@ -2298,6 +2298,13 @@ iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
 /* a window is known by the rough shape of what is in it, without a photograph: tiles, lines, bars, notes, bubbles */
 .wsz-tr::before { content: ""; grid-area: 1 / 1; width: calc(100% - 12px); height: calc(100% - 12px); --k: color-mix(in srgb, var(--ink-3) 26%, transparent); --k2: color-mix(in srgb, var(--hand) 30%, transparent); }
 .wsz-tr:has(img)::before { display: none; }
+/* a window as it looks, small (59h-miniatury.js): the copy keeps the window's own width, and one number made of two lengths brings it down to the picture */
+@property --mt { syntax: '<length>'; inherits: true; initial-value: 100px; }
+.wsz-tr, .mini-pole { --mt: 100cqw; }
+.wsz-tr.zywa { position: relative; display: block; background: var(--ground-2); animation: mini-w .16s ease-out; } .wsz-tr.zywa::before { display: none; }
+@keyframes mini-w { from { opacity: 0; } }
+.mini-okno { position: absolute; left: 0; top: 0; contain: strict; transform-origin: 0 0; transform: scale(tan(atan2(var(--mt), var(--mw)))); pointer-events: none; overflow: hidden; --head-h: 0px; text-align: start; font-size: 14px; line-height: 1.45; }
+.mini-okno > .win { left: 0; top: 0; width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; } .mini-okno .wbody { scrollbar-width: none; } .mini-okno, .mini-okno * { animation: none !important; transition: none !important; caret-color: transparent; }
 .wsz-win:is([data-typ="spis"], [data-typ="kataster"], [data-typ="galezie"], [data-typ="karta"], [data-typ="stan"], [data-typ="rzecz"], [data-typ="notatki"], [data-typ="czeka"], [data-typ="ustawienia"], [data-typ="wiedza"], [data-typ="ranking"]) .wsz-tr::before { background: repeating-linear-gradient(var(--k) 0 4px, transparent 4px 11px); -webkit-mask: linear-gradient(100deg, #000 62%, transparent 63%); mask: linear-gradient(100deg, #000 62%, transparent 63%); }
 .wsz-win:is([data-typ="puls"], [data-typ="wykres"], [data-typ="rytm"], [data-typ="ranking"]) .wsz-tr::before { background: repeating-linear-gradient(90deg, var(--k) 0 5px, transparent 5px 9px); -webkit-mask: linear-gradient(to top left, #000 48%, transparent 50%), linear-gradient(to top, #000 34%, transparent 35%); mask: linear-gradient(to top left, #000 48%, transparent 50%), linear-gradient(to top, #000 34%, transparent 35%); -webkit-mask-composite: source-over; }
 .wsz-win:is([data-typ="rok"], [data-typ="zegar"]) .wsz-tr::before { background: conic-gradient(from 90deg at 2px 2px, transparent 90deg, var(--k) 0) 0 0 / 9px 9px; }

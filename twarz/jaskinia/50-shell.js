@@ -345,8 +345,8 @@ function apply() {
   const ids = allIds(); podlogaStan(); glPilnuj(); // the desk under the windows, when this tab has one (54c-podloga.js), and the desks lying on it (59g-glebia.js)
   for (const id of ids) if (!RT.has(id)) makeWin(id);
   for (const [id, rt] of [...RT]) {
-    if (rt.space !== space.id) { rt.el.hidden = true; continue; }
-    if (!L.wins[id]) { if (asleepHere(id)) { rt.el.hidden = true; continue; } dropWin(id); continue; }
+    if (rt.space !== space.id) { if (!rt.el.hidden) miniOdchodzi(id); rt.el.hidden = true; continue; } // its look stays for „Wszystkie pulpity” and the strip (59h-miniatury.js)
+    if (!L.wins[id]) { if (asleepHere(id)) { if (!rt.el.hidden) miniOdchodzi(id); rt.el.hidden = true; continue; } MINI.ost.delete(id); dropWin(id); continue; }
     rt.el.hidden = false;
   }
   if (phone) {

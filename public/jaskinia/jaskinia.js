@@ -13715,8 +13715,8 @@ function apply() {
   const ids = allIds(); podlogaStan(); glPilnuj(); // the desk under the windows, when this tab has one (54c-podloga.js), and the desks lying on it (59g-glebia.js)
   for (const id of ids) if (!RT.has(id)) makeWin(id);
   for (const [id, rt] of [...RT]) {
-    if (rt.space !== space.id) { rt.el.hidden = true; continue; }
-    if (!L.wins[id]) { if (asleepHere(id)) { rt.el.hidden = true; continue; } dropWin(id); continue; }
+    if (rt.space !== space.id) { if (!rt.el.hidden) miniOdchodzi(id); rt.el.hidden = true; continue; } // its look stays for „Wszystkie pulpity” and the strip (59h-miniatury.js)
+    if (!L.wins[id]) { if (asleepHere(id)) { if (!rt.el.hidden) miniOdchodzi(id); rt.el.hidden = true; continue; } MINI.ost.delete(id); dropWin(id); continue; }
     rt.el.hidden = false;
   }
   if (phone) {
@@ -31196,19 +31196,19 @@ function wszObrazRzeczy(wpis, gdzie) {
   if (o && o.then) o.then(src => { const el = src && WSZ.el && gdzie(); if (el) el.replaceChildren(h('img', { src, alt: '', decoding: 'async', draggable: 'false' })); }); return null;
 }
 const wszWpis = w => { const st = (trzymaPrace(w) && w.st) || {}, p = st.zywaDom || (st.praca && st.praca.id); return p ? { r: 'rzecz', k: 'siedlisko', id: p } : st.gosc && st.gosc.id ? { r: 'rzecz', k: 'gosc', id: st.gosc.id } : null; };
-function wszOknoMini(id, w, r, klasa) {
+function wszOknoMini(id, w, r, klasa, zywe) { // zywe: a desk of his, whose windows may be on the screen now; a saved pattern has windows of the same names that show something else
   const p = wszProjekt(w), o = p && (w.type === 'gra' || w.type === 'karta') && B.obrazGry(p), nazwa = nazwaOkna(w), pelna = nazwa + (p && !nazwa.includes(p.short) ? ': ' + p.short : '');
   const tr = h('span', { class: 'wsz-tr' }, o ? h('img', { src: o.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }) : icon(typeOf(w).glyph, 18, 'wsz-zn'));
   const el = h('div', { class: 'wsz-win' + klasa, 'data-win': id, 'data-typ': w.type, 'data-n': pelna.toLowerCase(), title: pelna, style: `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%` },
     h('span', { class: 'wsz-gl' }, icon(typeOf(w).glyph, 11), h('b', { text: w.type === 'gra' && p ? p.short : nazwa })),
-    tr); if (!o) { const src = wszObrazRzeczy(wszWpis(w), () => tr); if (src) tr.replaceChildren(h('img', { src, alt: '', decoding: 'async', draggable: 'false' })); } return el;
+    tr); if (zywe && w.type !== 'gra') miniWstaw(id, () => WSZ.el && tr); if (!o) { const src = wszObrazRzeczy(wszWpis(w), () => tr); if (src) tr.replaceChildren(h('img', { src, alt: '', decoding: 'async', draggable: 'false' })); } return el;
 }
-function wszOkna(sp) {
+function wszOkna(sp, zywe = false) {
   const L1 = sp.L, { w: W, h: Hh } = wszScena(), proc = r => ({ x: +(r.x / W * 100).toFixed(2), y: +(r.y / Hh * 100).toFixed(2), w: +(r.w / W * 100).toFixed(2), h: +(r.h / Hh * 100).toFixed(2) });
   const siatka = L1.tree ? layoutRects(L1.tree, W, Hh).wins : {}, out = [];
-  if (L1.max && L1.wins[L1.max]) return [wszOknoMini(L1.max, L1.wins[L1.max], { x: 0, y: 0, w: 100, h: 100 }, ' cale')];
-  for (const [id, r] of Object.entries(siatka)) if (L1.wins[id]) out.push(wszOknoMini(id, L1.wins[id], proc(r), ''));
-  for (const f of L1.floats) if (L1.wins[f.id] && !f.przy) out.push(wszOknoMini(f.id, L1.wins[f.id], proc(floatPx(f, W, Hh)), ' luzem'));
+  if (L1.max && L1.wins[L1.max]) return [wszOknoMini(L1.max, L1.wins[L1.max], { x: 0, y: 0, w: 100, h: 100 }, ' cale', zywe)];
+  for (const [id, r] of Object.entries(siatka)) if (L1.wins[id]) out.push(wszOknoMini(id, L1.wins[id], proc(r), '', zywe));
+  for (const f of L1.floats) if (L1.wins[f.id] && !f.przy) out.push(wszOknoMini(f.id, L1.wins[f.id], proc(floatPx(f, W, Hh)), ' luzem', zywe));
   return out;
 }
 /* the view behind the window as it is this very hour, painted once for all desks that have it, by the same hand as the big one (przestrzen/tlo.mjs) */
@@ -31236,7 +31236,7 @@ function wszPulpit(sp) {
 function wszKafel(sp) {
   const n = leafIds(sp.L.tree).length + sp.L.floats.filter(f => !f.przy).length, sch = (sp.L.closed || []).length;
   const k = h('div', { class: 'wsz-k' + (sp.id === store.cur ? ' tu' : '') + (WSZ.zazn === sp.id ? ' zazn' : ''), 'data-sp': sp.id, role: 'option', 'aria-selected': String(WSZ.zazn === sp.id), 'aria-label': spaceName(sp) },
-    h('div', { class: 'wsz-mini' + (sp.L.podloga ? ' pulpit' : '') }, ...wszPulpit(sp), ...wszOkna(sp)),
+    h('div', { class: 'wsz-mini' + (sp.L.podloga ? ' pulpit' : '') }, ...wszPulpit(sp), ...wszOkna(sp, true)),
     store.spaces.length > 1 ? h('button', { class: 'wsz-x', type: 'button', title: t('Zamknij pulpit „{0}” (do kosza; Ctrl+Z oddaje)', spaceName(sp)), 'aria-label': t('Zamknij pulpit „{0}”', spaceName(sp)) }, icon('close', 13)) : null,
     h('div', { class: 'wsz-pod' }, h('span', { class: 'wsz-nazwa', title: t('Dwuklik: zmień nazwę'), text: spaceName(sp) }), h('small', { text: tn(n, 'okno', 'okna', 'okien') + (sch ? ' · ' + t('schowane: {0}', sch) : '') + (glRodzic(sp.id) ? ' · ' + t('leży na: {0}', spaceName(glRodzic(sp.id))) : '') })));
   return k;
@@ -31335,7 +31335,7 @@ function wszZamknij(mini = null) {
   const el = WSZ.el; if (!el) return;
   clearTimeout(WSZ.klik); wszNazwaKoniec(true); closeMenus();
   const ms = wszPrzejscie(mini || wszMini(store.cur), false);
-  WSZ.el = null; WSZ.obs?.disconnect(); PULPITY.rysuj.delete(wszObceRysuj); el.classList.add('wychodzi');
+  WSZ.el = null; MINI.kolejka.length = 0; WSZ.obs?.disconnect(); PULPITY.rysuj.delete(wszObceRysuj); el.classList.add('wychodzi');
   if (ms) setTimeout(() => el.remove(), ms); else el.remove();
 }
 function wszPrzejdz(id, win) {
@@ -31767,6 +31767,53 @@ document.head.append(h('style', { id: 'jk-gl-styl', text: `
 .gl-wyjdz.tel{position:absolute;left:0;right:0;top:0;z-index:6;height:46px;max-width:none;padding:0 14px 0 12px;border-radius:0;font-size:14.5px;background:var(--plate);box-shadow:0 1px 0 var(--rule-2)}.pdl.gl-w>.pdl-s{top:46px}
 .jk-tab .gl-dalej{opacity:.6;margin:0 5px;font-weight:400}
 ` }));
+
+/* ---------- a window as it looks, small (25 Dec 2026, Opus czatu) ----------
+   His 24 Dec, 18:15: „potrzebujemy własnego systemu operacyjnego niemal. pulpitu jak windowsie i w linuxach”. In „Wszystkie pulpity” a window stood as a sign of its kind: a grid for the map, stripes for a list. One knows a desk by what is on
+   it, not by its kinds, so a window that has been on the screen since the page was opened stands there as it looks: its own content copied without listeners, inert, and made small by CSS. The same copy answers a hand resting on
+   the window's button in the strip.
+   A game or a tool stands in a frame, and a copy of a frame would start a second game: those keep the picture of their work. What has not been on the screen yet keeps its sign.
+   Off the screen a window has no size, and Start and the wall lay themselves out anew for it, so the copy is taken in the moment the window goes away (apply, 50-shell.js); one that is on the screen is copied when it is needed. Putting
+   copies in is the costly part, so that is done one after another, when the desks already stand. */
+const MINI = { ost: new Map(), kolejka: [], raf: 0, nr: 0 }, MINI_WEZLOW = 9000, MINI_ILE = 40;
+const miniGlowa = () => parseFloat(getComputedStyle(root).getPropertyValue('--head-h')) || 28;
+const miniCo = id => { const w = store.spaces.map(s => s.L.wins[id]).find(Boolean) || (arr(L.closed).find(c => c.id === id) || {}).win; return w ? w.type + ' ' + (w.pin || '') : ''; };
+/* the window as it stands on the screen, copied. Its width and height are its own, so what answers to the size of a window looks as it does there; null: nothing to copy */
+function miniKopia(id) {
+  const rt = RT.get(id), r = rt && rt.rect; if (!r || !(r.w > 60) || !(r.h > 60) || rt.el.hidden || rt.busy || !rt.zoomer.firstElementChild || rt.el.querySelector('iframe, video, object, embed') || rt.el.getElementsByTagName('*').length > MINI_WEZLOW) return null;
+  const skad = [...rt.el.children].filter(x => x !== rt.head && !x.hidden), hh = Math.max(20, r.h - (rt.head.offsetHeight || miniGlowa()));
+  const okno = h('div', { class: rt.el.className.replace(/\b(focused|cel|niesion\w*|dragging|zasypia)\b/g, '') }, skad.map(x => x.cloneNode(true))); for (const [k, v] of Object.entries(rt.el.dataset)) if (k !== 'id') okno.dataset[k] = v;
+  // what a copy of the tree does not carry: painted canvases (small ones are enough), typed text, how far a list was scrolled
+  const pary = q => { const a = skad.flatMap(x => [...(x.matches(q) ? [x] : []), ...x.querySelectorAll(q)]), b = [...okno.querySelectorAll(q)]; return a.length === b.length ? a.map((x, i) => [x, b[i]]) : []; };
+  for (const [a, b] of pary('canvas')) {
+    if (!a.width || !a.height) continue; const w = a.offsetWidth, h1 = a.offsetHeight, k = Math.min(1, 360 / Math.max(a.width, a.height)); if (w && h1) { b.style.width = w + 'px'; b.style.height = h1 + 'px'; b.width = Math.max(1, Math.round(a.width * k)); b.height = Math.max(1, Math.round(a.height * k)); }
+    try { b.getContext('2d').drawImage(a, 0, 0, b.width, b.height); } catch { /* a canvas painted from another address */ }
+  }
+  for (const [a, b] of pary('textarea, select, input')) { try { b.value = a.value; } catch { /* a file field */ } }
+  const zwoje = pary('*').filter(([a]) => a.scrollTop || a.scrollLeft).map(([a, b]) => [b, a.scrollTop, a.scrollLeft]);
+  // a name in the page belongs to one thing: gradients and patterns of a drawing go under names of the copy, or the hidden original would answer and paint nothing
+  const n = ++MINI.nr, imiona = new Map([...okno.querySelectorAll('[id]')].map(x => { const byl = x.id; x.id = 'mi' + n + '-' + byl; return [byl, x.id]; }));
+  if (imiona.size) for (const x of okno.querySelectorAll('[fill^="url("],[stroke^="url("],[filter^="url("],[clip-path^="url("],[mask^="url("],use[href^="#"]')) for (const at of ['fill', 'stroke', 'filter', 'clip-path', 'mask', 'href']) {
+    const v = x.getAttribute(at), m = v && /^(url\(["']?)?#([^"')]+)/.exec(v); if (m && imiona.has(m[2])) x.setAttribute(at, m[1] ? `url(#${imiona.get(m[2])})` : '#' + imiona.get(m[2]));
+  }
+  const el = h('div', { class: 'mini-okno', 'aria-hidden': 'true', style: `--mw:${Math.round(r.w)}px;width:${Math.round(r.w)}px;height:${Math.round(hh)}px` }, okno); el.inert = true;
+  return { el, co: miniCo(id), przewin: () => { for (const [b, y, x] of zwoje) { b.scrollTop = y; b.scrollLeft = x; } } };
+}
+/* called for a window that is just going off the screen: to another desk, or down to the strip */
+function miniOdchodzi(id) { if (phone) return; try { const k = miniKopia(id); if (!k) return; MINI.ost.delete(id); MINI.ost.set(id, k); if (MINI.ost.size > MINI_ILE) MINI.ost.delete(MINI.ost.keys().next().value); } catch (err) { console.error(err); } }
+/* the newest look of a window: from the screen, or from the moment it went away */
+function miniaturaOkna(id) {
+  const swieza = miniKopia(id); if (swieza) return swieza; const k = MINI.ost.get(id); return k && k.co === miniCo(id) ? k : null;
+}
+/* puts the look into its place when its turn comes */
+function miniWstaw(id, gdzie) {
+  MINI.kolejka.push(() => { const cel = gdzie(), k = cel && cel.isConnected && miniaturaOkna(id); if (!k) return; cel.replaceChildren(k.el); cel.classList.add('zywa'); k.przewin(); });
+  if (!MINI.raf) MINI.raf = requestAnimationFrame(miniDalej);
+}
+function miniDalej() {
+  MINI.raf = 0; const od = performance.now(); do { const f = MINI.kolejka.shift(); if (!f) return; try { f(); } catch (err) { console.error(err); } } while (performance.now() - od < 6);
+  MINI.raf = requestAnimationFrame(miniDalej);
+}
 
 boot();
 
