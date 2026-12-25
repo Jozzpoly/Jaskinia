@@ -831,6 +831,7 @@ const EN = {
   'Gra otworzy się w nowej karcie: w claude.ai strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo postawionej na własnym serwerze zagrasz w tym oknie.': 'The game opens in a new tab: inside claude.ai a page cannot show another site in a window. In Jaskinia downloaded as a file, or on your own server, it plays in this window.',
   'ustawienie: {0} = {1}': 'setting: {0} = {1}',
   'karta projektu': 'project card',
+  'na komputer: chce klawiatury': 'for a computer: it wants a keyboard',
   'dom teraz nie odpowiada, spróbuj za chwilę': 'the house does not answer now, try again in a moment', 'Weź Start z domu': 'Take Start from the house',
   'Dom znowu odpowiada. To, co przestawiłeś na Starcie bez niego, jest tylko w tej karcie.': 'The house answers again. What you moved on Start without it is only in this tab.',
   'Nowy pulpit z tym oknem': 'New desk with this window',

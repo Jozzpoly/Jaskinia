@@ -386,6 +386,9 @@ function renderMap(box, c) {
   };
 }
 
+/* games no finger can play: opened one by one on a phone's screen, 25 Dec. Voxel says it itself, Combat Lab only listens to W A S D */
+const CHCE_KLAWIATURY = new Set(['voxel-aeronautics-workshop', 'Combat-Lab']);
+ICONS.klawiatura = 'M1.5 4.5h13v7h-13z M4 7h.01 M6.5 7h.01 M9 7h.01 M11.5 7h.01 M5 9.3h6';
 const TYPES = {
   wybor: { name: 'Pusty', glyph: 't_wybor', desc: 'Wybierz, co ma tu być.', sized: true, render: (box, c) => box.append(...[lostNote(c), chooser(c)].filter(Boolean)) }, // append(null) wrote „null” under the bar (old v6.4.1 too; blind hand 8 Dec)
   mapa: { group: 'all', name: 'Mapa działek', glyph: 't_mapa', sized: true, fill: true, zoomKey: true, wheelZoom: true,
@@ -441,7 +444,7 @@ const TYPES = {
     } },
   spis: { group: 'all', name: 'Spis projektów', glyph: 't_spis', desc: 'Krótka lista według rodzin, z wyszukiwarką. Klik zaznacza projekt.', render: renderSpis },
   zagraj: { group: 'all', name: 'Do zagrania', glyph: 't_zagraj', desc: 'Projekty ze stroną do grania, najświeższe pierwsze.',
-    render(box, c) { const sec = B.playStrip(); box.append(sec || pad(h('p', { class: 'jk-empty', text: t('Żaden projekt nie ma strony do grania.') }))); if (sec && !c.phone) naKsztalt(box, c, (W, Hh) => ulozKafle(sec.querySelector('.plays'), W - 16, Hh - 16)); } },
+    render(box, c) { const sec = B.playStrip(); if (sec && UST_TEL) for (const k of sec.querySelectorAll('.play-tile')) if (CHCE_KLAWIATURY.has(k.dataset.repo)) { k.classList.add('chce-klaw'); k.querySelector('.pt-name').after(h('span', { class: 'pt-klaw' }, icon('klawiatura', 14), t('na komputer: chce klawiatury'))); } box.append(sec || pad(h('p', { class: 'jk-empty', text: t('Żaden projekt nie ma strony do grania.') }))); if (sec && !c.phone) naKsztalt(box, c, (W, Hh) => ulozKafle(sec.querySelector('.plays'), W - 16, Hh - 16)); } },
   ustalenia: { group: 'all', name: 'Ustalenia', glyph: 't_ustalenia', desc: 'Co reguły znalazły w repo, od poważnych do drobnych.',
     render(box, c) { const st = c.win.st; st.feed = Object.assign({ feedOpen: false, feedAll: false }, st.feed || {}); box.append(B.findingsFeed({ st: st.feed, save: () => c.save() })); } },
   zmiany: { group: 'all', name: 'Od poprzedniego zrzutu', glyph: 't_zmiany', desc: 'Co się ruszyło między dwoma ostatnimi zrzutami.',

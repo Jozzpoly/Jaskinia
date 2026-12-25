@@ -894,6 +894,8 @@ body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px 
   .jk .play-tile { grid-template: auto auto / minmax(0, 1fr); align-content: start; padding: 0 0 12px; }
   .jk .play-tile .pt-sig { border-radius: 0; } .jk .play-tile .pt-meta { padding: 11px 14px 0; }
 }
+/* on a phone the sentence of a game keeps to five lines, and a game that needs a keyboard says so and stands at the end (25 Dec, all twelve opened under a finger: two cannot be played there) */
+.jk.phone .play-tile .pt-sense { -webkit-line-clamp: 5; } .jk .play-tile.chce-klaw { order: 9; } .pt-klaw { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; font-style: normal; color: var(--hand); }
 /* a window of its own counts the tiles (40-types.js, ulozKafle): they fill it whole, and each has its form: the words beside the picture, under it or on it */
 .win[data-type="zagraj"] .play-sec { padding: 8px; }
 .jk .plays.ulozone { gap: 8px; grid-auto-flow: dense; }
@@ -2173,6 +2175,7 @@ iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
 
 /* ---------- Warsztat (52c-warsztat.js) ---------- */
 .wr { --gora: clamp(8px, 1.4cqw, 18px); height: 100%; overflow: auto; box-sizing: border-box; padding: var(--gora) clamp(9px, 1.8cqw, 30px) 26px; container-type: inline-size; }
+.wr > .btn.mini.ghost { margin: 12px 0 22px; }
 .wr-wstep { max-width: 62ch; margin: 2px 0 20px; font-size: 16px; line-height: 1.55; color: var(--ink-2); }
 .wr-d { margin: 0 0 26px; }
 .wr-d h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 10px; font: 800 17px var(--font-display); letter-spacing: .01em; }
