@@ -2450,11 +2450,12 @@ function jtoast(msg, action, ms) {
   const inne = [...toastBox.children].filter(x => x !== el), czekaja = inne.filter(x => x.classList.contains('zostaje'));
   for (const x of inne) if (!czekaja.includes(x) || czekaja.indexOf(x) < czekaja.length - 1) x.remove();
   // it waits while his hand is on it, and goes as soon as he goes on: a word about the last move must not lie over the next one. A click in a game does not
-  // come here as a click, only as the focus leaving the page
+  // come here as a click, only as the focus leaving the page. A game takes the focus from a hand that only passes over it, on its way to the button of this very word
+  // (film of 25 Dec: „Weź” went out from under the pointer half a second after it came over the game), so a word with a button waits then until the hand can be there
   // but never before it could be read, and a word about his work (a layout put aside, a save that failed) stays its whole time or until its cross: from 24 Dec 2:31
   // to 7:30 any click half a second after sent away „Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach” (proby/reka/nowe-urzadzenie.cjs, J and C)
   const od = Date.now(), czytanie = Math.min(9000, 900 + msg.length * 42); let z = 0; const zejdz = za => { clearTimeout(z); z = setTimeout(koniec, za); };
-  const dalej = e => { if (!el.isConnected) koniec(); else if (!zostaje && Date.now() - od > 1200 && !(e.target instanceof Node && el.contains(e.target))) zejdz(Math.max(500, czytanie - (Date.now() - od))); }; // blur comes from the window, which is no Node: contains() threw there and the word stayed over the game until its own end (Fable, 24 Dec 2026)
+  const dalej = e => { if (!el.isConnected) koniec(); else if (!zostaje && Date.now() - od > 1200 && !(e.target instanceof Node && el.contains(e.target))) zejdz(Math.max(e.type === 'blur' && action ? 3500 : 500, czytanie - (Date.now() - od))); }; // blur comes from the window, which is no Node: contains() threw there and the word stayed over the game until its own end (Fable, 24 Dec 2026)
   const koniec = () => { clearTimeout(z); el.remove(); removeEventListener('pointerdown', dalej, true); removeEventListener('blur', dalej); };
   el.addEventListener('pointerenter', () => clearTimeout(z)); el.addEventListener('pointerleave', () => zejdz(zostaje ? Math.max(1500, ms - (Date.now() - od)) : 1500));
   addEventListener('pointerdown', dalej, true); addEventListener('blur', dalej); zejdz(ms || (action ? 7000 : 2800)); jtoastMiejsce(el); return el;

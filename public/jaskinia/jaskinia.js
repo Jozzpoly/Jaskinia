@@ -15195,11 +15195,12 @@ function jtoast(msg, action, ms) {
   const inne = [...toastBox.children].filter(x => x !== el), czekaja = inne.filter(x => x.classList.contains('zostaje'));
   for (const x of inne) if (!czekaja.includes(x) || czekaja.indexOf(x) < czekaja.length - 1) x.remove();
   // it waits while his hand is on it, and goes as soon as he goes on: a word about the last move must not lie over the next one. A click in a game does not
-  // come here as a click, only as the focus leaving the page
+  // come here as a click, only as the focus leaving the page. A game takes the focus from a hand that only passes over it, on its way to the button of this very word
+  // (film of 25 Dec: „Weź” went out from under the pointer half a second after it came over the game), so a word with a button waits then until the hand can be there
   // but never before it could be read, and a word about his work (a layout put aside, a save that failed) stays its whole time or until its cross: from 24 Dec 2:31
   // to 7:30 any click half a second after sent away „Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach” (proby/reka/nowe-urzadzenie.cjs, J and C)
   const od = Date.now(), czytanie = Math.min(9000, 900 + msg.length * 42); let z = 0; const zejdz = za => { clearTimeout(z); z = setTimeout(koniec, za); };
-  const dalej = e => { if (!el.isConnected) koniec(); else if (!zostaje && Date.now() - od > 1200 && !(e.target instanceof Node && el.contains(e.target))) zejdz(Math.max(500, czytanie - (Date.now() - od))); }; // blur comes from the window, which is no Node: contains() threw there and the word stayed over the game until its own end (Fable, 24 Dec 2026)
+  const dalej = e => { if (!el.isConnected) koniec(); else if (!zostaje && Date.now() - od > 1200 && !(e.target instanceof Node && el.contains(e.target))) zejdz(Math.max(e.type === 'blur' && action ? 3500 : 500, czytanie - (Date.now() - od))); }; // blur comes from the window, which is no Node: contains() threw there and the word stayed over the game until its own end (Fable, 24 Dec 2026)
   const koniec = () => { clearTimeout(z); el.remove(); removeEventListener('pointerdown', dalej, true); removeEventListener('blur', dalej); };
   el.addEventListener('pointerenter', () => clearTimeout(z)); el.addEventListener('pointerleave', () => zejdz(zostaje ? Math.max(1500, ms - (Date.now() - od)) : 1500));
   addEventListener('pointerdown', dalej, true); addEventListener('blur', dalej); zejdz(ms || (action ? 7000 : 2800)); jtoastMiejsce(el); return el;
@@ -27668,6 +27669,11 @@ ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'pulpit-zakladka', kiedy: '2026-12-25T02:50:00+01:00', kto: 'Opus czatu', co: 'Czysty pulpit na jedną robotę', zdanie: 'Plus obok zakładek daje „Pusty pulpit”. T otwiera okno z listy, okno dociągnięte do krawędzi zajmuje połowę, a dwuklik w puste miejsce pisze karteczkę. Nazwij go i zamknij kartę: po powrocie stoi tak samo.', link: '#pulpit', obraz: 'pulpit-zakladka', film: 1 },
+  { id: 'wszystkie-pulpity', kiedy: '2026-12-25T02:48:00+01:00', kto: 'Opus czatu', co: 'Wszystkie pulpity naraz', zdanie: 'Ikona warstw obok zakładek (klawisz W) pokazuje każdy pulpit w małym. Okno przeciągasz z jednego na drugi, a kilka liter znajduje to, w którym jest gra albo rozmowa. Alt+` przełącza okna, jak w systemie.', link: '#wszystkie-pulpity', obraz: 'wszystkie-pulpity', film: 1 },
+  { id: 'jedna-reka', kiedy: '2026-12-25T02:46:00+01:00', kto: 'Opus czatu', co: 'Weź rzecz i upuść, gdzie chcesz', zdanie: 'Gra, projekt, praca albo słowo z rozmowy dają się wziąć w rękę. Na pulpicie otwiera się okno, z Altem zostaje ikona, w polu rozmowy wchodzi link, a nad zakładką otwiera się tamten pulpit. Napis mówi to, zanim puścisz.', link: '#pulpit', obraz: 'jedna-reka', film: 1 },
+  { id: 'pulpit-karta', kiedy: '2026-12-25T02:44:00+01:00', kto: 'Opus czatu', co: 'Pulpit od agenta mówi, na czym stoi', zdanie: 'Agent zostawia Ci stanowisko, a na nim kartę: na czym stanął i co dalej. „Weź” rozkłada wszystko naraz, kroki odhaczasz, a jedno Ctrl+Z oddaje całe przejęcie.', link: '#pulpity', obraz: 'pulpit-karta', film: 1 },
+  { id: 'okna-cialo', kiedy: '2026-12-25T02:42:00+01:00', kto: 'Opus czatu', co: 'Okna mają ciało', zdanie: 'Okno chowa się do swojego guzika na pasku i z niego wraca, a wypchnięte za krawędź zostawia tam uchwyt, więc widzisz, gdzie poszło. Wolisz spokój: Ustawienia, „Ruch okien”, „Bez ruchu”.', link: '#pulpit', obraz: 'okna-cialo', film: 1 },
   { id: 'teczki', kiedy: '2026-12-25T00:20:00+01:00', kto: 'Opus czatu', co: 'Teczki na Starcie', zdanie: 'Upuść kafel na teczce, a jest w środku. Dwuklik ją otwiera, a pociągnięcie wyjmuje rzecz prosto pod rękę. „Układ” i „Rodziny w teczkach” porządkuje cały Start jednym klikiem, a Ctrl+Z oddaje to, co było.', link: '#start', obraz: 'teczki' },
   { id: 'start-tlo', kiedy: '2026-12-24T22:20:00+01:00', kto: 'Opus czatu', co: 'Pulpit z widokiem za oknem', zdanie: 'Na Starcie weź „Układ”, a w nim „Ikony”: projekty stają w kolumnach jak skróty, a za nimi jest widok, który idzie za prawdziwym dniem. „Puść luzem” zostawia kafle tam, gdzie są, a prawy klik i „Tło…” zmienia, co jest za nimi.', link: '#start', obraz: 'start-tlo', film: 1 },
   { id: 'start-pulpit', kiedy: '2026-12-24T19:50:00+01:00', kto: 'Opus czatu', co: 'Start jak pulpit', zdanie: 'Leży na nim to, co położysz: okno, gra, praca, rozmowa, karteczka. Prawy klik w pustym miejscu i „Połóż tu…”, a dwuklik na rzeczy otwiera ją nad pulpitem. Pusty pulpit bierzesz z guzika „Układ”.', link: '#start', obraz: 'start-pulpit', film: 1 },
@@ -29845,7 +29851,7 @@ function pulpityNowe() {
   const l = pulpityNieWidziane(), znane = PULPITY.znane;
   PULPITY.znane = new Set((PULPITY.lista || []).map(p => p.id + ':' + p.w));
   if (typeof dcPokaz === 'function') dcPokaz(); if (typeof rzRysuj === 'function') rzRysuj();
-  const p = znane && l.find(x => !znane.has(x.id + ':' + x.w)); if (p && !document.hidden) jtoast(t('{0} zostawia Ci stanowisko „{1}”.', p.ktoOstatni, p.nazwa), { label: t('Weź'), act: () => rzeczZAdresu(p.id) }, 12000);
+  const p = znane && l.find(x => !znane.has(x.id + ':' + x.w)); if (p && !document.hidden) jtoast(t('{0} zostawia Ci stanowisko „{1}”.', p.ktoOstatni, p.nazwa), { label: t('Weź'), act: () => rzeczZAdresu(p.id) }, JT_ZOSTAJE); // a word about his work: it waits its whole time or until its cross
 }
 function pulpitKarta(p, schowaj) {
   const zdanie = p.naCzym || p.poco, krok = p.dalej[0];

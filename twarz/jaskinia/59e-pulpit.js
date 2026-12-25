@@ -328,7 +328,7 @@ function pulpityNowe() {
   const l = pulpityNieWidziane(), znane = PULPITY.znane;
   PULPITY.znane = new Set((PULPITY.lista || []).map(p => p.id + ':' + p.w));
   if (typeof dcPokaz === 'function') dcPokaz(); if (typeof rzRysuj === 'function') rzRysuj();
-  const p = znane && l.find(x => !znane.has(x.id + ':' + x.w)); if (p && !document.hidden) jtoast(t('{0} zostawia Ci stanowisko „{1}”.', p.ktoOstatni, p.nazwa), { label: t('Weź'), act: () => rzeczZAdresu(p.id) }, 12000);
+  const p = znane && l.find(x => !znane.has(x.id + ':' + x.w)); if (p && !document.hidden) jtoast(t('{0} zostawia Ci stanowisko „{1}”.', p.ktoOstatni, p.nazwa), { label: t('Weź'), act: () => rzeczZAdresu(p.id) }, JT_ZOSTAJE); // a word about his work: it waits its whole time or until its cross
 }
 function pulpitKarta(p, schowaj) {
   const zdanie = p.naCzym || p.poco, krok = p.dalej[0];
