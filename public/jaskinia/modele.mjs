@@ -41,7 +41,7 @@ function bbModel(j, mgr, missing) {
     if (tx.source && /^data:image\//.test(tx.source)) map = tl.load(tx.source);
     else if (tx.name) missing.add(tx.name);
     const mat = bbLook(map, CLAY);
-    mat.name = tx.name || 'texture ' + i;
+    mat.name = tx.name || 'texture ' + i; mat.userData.tekstura = i; // which picture of the file it wears: 'jaskinia/blockbench' puts a painted one there (ubierz)
     return { uuid: tx.uuid, uvw, uvh, mat };
   });
   const noTex = bbLook(null, CLAY);

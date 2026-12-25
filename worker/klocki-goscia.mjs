@@ -180,7 +180,7 @@ export const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var
   + 'if(d.type==="result"&&cz[d.id]){var c=cz[d.id];delete cz[d.id];if(d.ok)c[0](d.data);else c[1](new Error(d.error||"odmowa"));return;}'
   + 'if(d.type==="kontekst"||d.type==="restore"||d.type==="look"||d.type==="hi")ost[d.type]=d;(sl[d.type]||[]).slice().forEach(function(f){try{f(d)}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}});});'
   + 'function gdzie(x){var g=window.__jkModuly&&window.__jkModuly.skad(x);return g?g+": ":""}' // gra z modułów: błąd mówi, w czyim module i w którym wierszu
-  + 'addEventListener("error",function(e){mow("blad",{tekst:(gdzie(e)+String(e.message||"błąd skryptu")).slice(0,300)});});'
+  + 'addEventListener("error",function(e){if(/^ResizeObserver loop/.test(e.message||""))return;mow("blad",{tekst:(gdzie(e)+String(e.message||"błąd skryptu")).slice(0,300)});});' // uwaga przeglądarki o rozmiarach dogonionych w następnej klatce to nie błąd: okno mówiło wtedy „coś się wysypało” (25 XII)
   + 'addEventListener("unhandledrejection",function(e){var r=e.reason;mow("blad",{tekst:(gdzie(r)+String(r&&r.message||r)).slice(0,300)});});'
   + 'addEventListener("keydown",function(e){if(e.repeat)return;setTimeout(function(){if(e.defaultPrevented)return;var t=e.target,m=e.ctrlKey||e.metaKey,'
   + 'pisze=t&&(t.tagName==="INPUT"?!/^(range|checkbox|radio|color|button|submit|reset|file|image)$/.test(t.type):t.tagName==="SELECT"?!m:t.tagName==="TEXTAREA"||t.isContentEditable);if(e.key==="."&&m||e.key==="Escape"||e.code==="Space"&&m)return;'
