@@ -31,7 +31,7 @@ test('dom u siebie: gość czyta, właściciel wchodzi jednym adresem, zapisany 
 
     // każde narzędzie ze spisu stoi w tym domu z kodem swojego pliku
     const spis = JSON.parse(readFileSync(new URL('../public/narzedzia/wydania.json', import.meta.url), 'utf8')).narzedzia;
-    assert.deepEqual(dom.narzedzia.narzedzia.map((n) => n.stan), spis.map(() => 'stoi'));
+    assert.deepEqual(dom.narzedzia.narzedzia.map((n) => n.stan), spis.map((w) => (w.nowe ? 'weszla' : 'stoi')));
     const bryla = async () => (await (await pytaj('/api/srodowisko/spis?rodzaj=gosc/1')).json()).rzeczy.find((r) => r.cechy.nazwa === 'Bryła');
     const kod = async () => (await pytaj(`/gosc/${(await bryla()).cechy.kod}?surowy=1`)).text();
     const plik = readFileSync(new URL('../public/narzedzia/bryla/guest.html', import.meta.url), 'utf8');
@@ -44,6 +44,17 @@ test('dom u siebie: gość czyta, właściciel wchodzi jednym adresem, zapisany 
     const cofniecie = await (await pytaj('/api/srodowisko/ruch', { method: 'POST', headers: { cookie, origin: dom.adres, 'content-type': 'application/json' }, body: JSON.stringify({ op: 'cofam-bryle-1', co: 'cofnij', rzecz: rz.id, wersja: rz.wersja }) })).json();
     assert.equal(cofniecie.ok, true, JSON.stringify(cofniecie).slice(0, 300));
     assert.equal(await kod(), plik);
+
+    // wpis z polem nowe: narzędzie, którego nikt tu nie położył, zakłada sam dom, a jego wpis zamieniony na rzecz i od nie robi drugiego
+    const zSpisem = async (w) => { nakladka.set('/narzedzia/wydania.json', JSON.stringify({ narzedzia: [...spis, w] })); return (await dom.odswiezNarzedzia()).narzedzia.at(-1); };
+    const outlinery = async () => (await (await pytaj('/api/srodowisko/spis?rodzaj=gosc/1&odlozone=razem')).json()).rzeczy.filter((r) => r.cechy.nazwa === 'Outliner próbny');
+    const nowy = { nazwa: 'Outliner próbny', opis: 'lista', plik: 'outliner-probny/guest.html', kto: 'Astra', co: 'jest' };
+    nakladka.set('/narzedzia/outliner-probny/guest.html', '<!doctype html><title>1</title>\n');
+    const zalozone = await zSpisem({ ...nowy, nowe: 'outliner-probny' }), [o] = await outlinery();
+    assert.deepEqual([zalozone.stan, zalozone.rzecz, o.utworzyl], ['weszla', o.id, 'obserwator']);
+    nakladka.set('/narzedzia/outliner-probny/guest.html', '<!doctype html><title>2</title>\n');
+    assert.equal((await zSpisem({ ...nowy, rzecz: o.id, od: o.cechy.kod })).stan, 'weszla');
+    assert.deepEqual((await outlinery()).map((r) => [r.id, r.numer]), [[o.id, 2]]);
 
     // kanał na żywo stoi i odpowiada
     const ws = new WebSocket(dom.adres.replace('http', 'ws') + '/api/srodowisko/zywe');

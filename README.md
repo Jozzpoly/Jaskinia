@@ -48,6 +48,7 @@ Psuj tu, nie pod żywym adresem: baza jest wspólna dla całego konta i ma dobow
    `/api/srodowisko/opis?czesci=wydania`. W jego wpisie w `wydania.json` dopisz `co` (jedno zdanie dla ludzi) i `kto`: wersja
    wejdzie i bez nich, ale słowo w domu powie wtedy mniej, a `kto` zostanie z poprzedniego wpisu i podpisze poprzedniego autora.
    Gdy właściciel nową wersję cofnie, linia czeka, aż wpis powie `cofniete`.
+   Narzędzie, którego w domu jeszcze nie ma, dostaje wpis z `nowe` zamiast `rzecz` i `od`, a dom zakłada je raz sam.
 4. Słowo albo praca w domu: z kluczem przez drzwi opisane w `/co-tu-jest`; bez klucza odpowiedzią pod jego słowem przez
    prywatną pamięć właściciela (dostęp daje on).
 

@@ -30,6 +30,7 @@ async function dom({ env = {} } = {}) {
   // maszyna czasu tak, jak robi to Cloudflare: cała baza wraca do migawki naraz, a ślad odtworzenia dopisuje się już do niej (czas.mjs)
   d.migawka = () => { const k = mkdtempSync(join(tmpdir(), 'wydania-')), p = join(k, 'm.db'); db.exec(`VACUUM INTO '${p.replaceAll('\\', '/')}'`); return { k, p }; };
   d.wroc = (mg, slad) => { db = new DatabaseSync(':memory:'); db.exec(`ATTACH '${mg.p.replaceAll('\\', '/')}' AS z`); for (const { name, sql: s } of db.prepare(`SELECT name, sql FROM z.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`).all()) { db.exec(s); db.exec(`INSERT INTO main."${name}" SELECT * FROM z."${name}"`); } db.exec('DETACH z'); sql = sqlZNode(db); try { rmSync(mg.k, { recursive: true, force: true }); } catch { /* Windows */ } d.obudz(); dopiszPunkt(d.m.rdzen, { rodzaj: 'odtworzenie', nazwa: 'cofnięcie domu', zakladka_cofniecia: 'zakladka-12345678', kto: 'jozz', ...slad }, d.teraz); };
+  d.nowaBaza = () => { db = new DatabaseSync(':memory:'); sql = sqlZNode(db); d.obudz(); };
   const ctx = { storage: { sql: liczacy, getAlarm: async () => alarmy.at(-1) ?? null, setAlarm: async (t) => { alarmy.push(t - Date.now()); } } };
   // obserwator faktów kończy od razu, bo nazwa właściciela na GitHubie jest zła: żaden sprawdzian nie wychodzi do sieci
   d.obudz = () => { d.m = new Miejsce(ctx, { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', OBSERWATOR_WLASCICIEL: '-', ASSETS, WERSJA_KODU: { id: 'wersja-' + d.nr }, ...env }); d.m.rdzen.teraz = d.m.budzet.teraz = () => d.teraz; };
@@ -527,4 +528,212 @@ test('WY25. wpis, który na jedno wdrożenie wypadł ze spisu, nie kasuje pamię
   d.pliki.set(SPIS, spis); await d.wdroz();
   assert.equal((await slowa(d)).length, 1, 'jedno zdanie, nie dwa');
   assert.equal((await d.wydania()).narzedzia[0].stan, 'weszla');
+});
+
+// Nowe narzędzie ze spisu (25 XII 2026): wpis z polem nowe zamiast rzecz i od. „Outliner” jest wymyślony, w prawdziwym spisie go nie ma.
+const OUT = '/narzedzia/outliner/guest.html', lista = (nr) => `<!doctype html><title>Outliner ${nr}</title><p>gałąź ${nr}</p>\n`;
+const NOWY = { nazwa: 'Outliner', opis: 'Lista tego, co jest w pracy', nowe: 'outliner', plik: 'outliner/guest.html', kto: 'Astra', co: 'pokazuje, co z czego się składa' };
+async function domZNowym({ env, plik = lista(1), wpis = {} } = {}) {
+  const d = await dom({ env });
+  d.zNowym = (zmiany = {}, stare = [{ nazwa: 'Edytor', rzecz: d.id, plik: 'edytor/guest.html', od: d.od }]) => d.pliki.set(SPIS, JSON.stringify({ narzedzia: [...stare, { ...NOWY, ...zmiany }] }));
+  d.wszystkie = () => d.m.srod.wszystkie({ rodzaj: 'gosc/1', odlozone: 'razem' });
+  d.outlinery = () => d.wszystkie().filter((r) => typeof r.cechy.kod === 'string' && /<title>Outliner/.test(d.m.srod.q('SELECT tresc FROM zapisy WHERE id = ?', r.cechy.kod)[0].tresc));
+  d.stan = async (kto = '') => (await d.zad(kto, '/api/srodowisko/opis?czesci=wydania')).wydania.narzedzia.find((n) => /outliner/.test(n.plik)) ?? null;
+  d.nr1 = (r) => /<title>Outliner ([^<]+)</.exec(d.m.srod.q('SELECT tresc FROM zapisy WHERE id = ?', r.cechy.kod)[0].tresc)[1];
+  d.czekaja = async () => (await d.zad('jozz', '/api/srodowisko/spis?rodzaj=propozycja/1&gdzie.stan=czeka')).rzeczy;
+  // przeprowadzka: wywóz całości do pustego domu; meta „pochodne:” nie jedzie, dziennik i identyfikatory tak
+  d.przeprowadz = async () => {
+    const wywoz = await d.zad('jozz', '/api/miejsce/eksport');
+    assert.ok(!wywoz.meta.some((m) => m.klucz.startsWith('pochodne:')));
+    d.nowaBaza();
+    assert.equal((await d.zad('jozz', '/api/miejsce/import', JSON.stringify(wywoz))).ok, true);
+  };
+  d.zNowym(wpis); d.pliki.set(OUT, plik);
+  return d;
+}
+
+test('WY26. narzędzie, którego w domu nie ma, zakłada się samo po wdrożeniu: tam, gdzie leżą narzędzia, ręką obserwatora, ze słowem autora; następne wydania to wersje tej samej rzeczy', async () => {
+  const okno = { nazwa: 'Outliner', opis: 'Co z czego', grupa: 'tworz', znak: 'M2 2h4', obce: 1 };
+  const d = await domZNowym({ wpis: { format: 'lista/1', czyta: ['lista/1'], okno } });
+  await d.wdroz();
+  let [o, ...wiecej] = d.outlinery();
+  assert.ok(o, 'narzędzie stoi'); assert.equal(wiecej.length, 0);
+  assert.deepEqual(o.cechy, { nazwa: 'Outliner', opis: 'Lista tego, co jest w pracy', umowa: 'okno/3', format: 'lista/1', czyta: ['lista/1'], okno: { nazwa: 'Outliner', opis: 'Co z czego', grupa: 'tworz', znak: 'M2 2h4' }, kod: o.cechy.kod });
+  assert.deepEqual([o.utworzyl, o.obszar, o.odlozone ?? false], ['obserwator', (await d.rz()).obszar, false]);
+  assert.equal((await d.zad('', '/gosc/' + o.cechy.kod + '?surowy=1')).tekst, lista(1), 'pod adresem narzędzia działa plik z repozytorium');
+  assert.equal((await d.zad('', '/api/srodowisko/rzecz?id=' + o.id)).historia[0].cialo, 'wydanie z repo: outliner/guest.html');
+  assert.deepEqual((await slowa(d)).map((x) => [x.cechy.tresc, x.cechy.od, x.cechy.dotyczy]), [['Nowe narzędzie: pokazuje, co z czego się składa', 'Astra', [o.id]]]);
+  assert.deepEqual([(await d.stan()).stan, (await d.stan()).rzecz], ['weszla', o.id]);
+  assert.match((await d.zad('', '/co-tu-jest')).tekst, /Outliner: public\/narzedzia\/outliner\/guest\.html; wersja z repozytorium weszła/);
+  assert.equal(await d.tytul(), '1', 'stary wpis obok stoi, jak stał');
+  // ta sama rzecz, zwykłe zasady: nowa wersja, cofnięcie ręką Jozza zatrzymuje, cofniete rusza dalej
+  const id = o.id;
+  d.zNowym({ co: 'zwija gałęzie' }); d.pliki.set(OUT, lista(2)); await d.wdroz();
+  [o, ...wiecej] = d.outlinery();
+  assert.deepEqual([o.id, d.nr1(o), wiecej.length], [id, '2', 0]);
+  assert.ok((await slowa(d)).some((x) => x.cechy.tresc === 'Nowa wersja: zwija gałęzie'));
+  const dwojka = o.cechy.kod;
+  await d.R('jozz', { co: 'cofnij', rzecz: id, wersja: o.wersja });
+  d.pliki.set(OUT, lista(3)); await d.wdroz();
+  assert.deepEqual([d.nr1(d.outlinery()[0]), (await d.stan()).stan], ['1', 'zatrzymana']);
+  d.zNowym({ cofniete: [dwojka.slice(0, 12)] }); d.pliki.set(OUT, lista(4)); await d.wdroz();
+  assert.deepEqual(d.outlinery().map((r) => [r.id, d.nr1(r)]), [[id, '4']]);
+});
+
+test('WY27. drugie narzędzie nie powstaje nigdy: dwa alarmy naraz, awaria przed zapisem stanu i po nim, przeprowadzka domu, wpis zgubiony na jedno wdrożenie', async () => {
+  const d = await domZNowym();
+  d.nr++; d.teraz += 10 * MINUTA; d.obudz();
+  // awaria w połowie: kod już leży, a ruch się nie udał
+  await d.m._zasiew();
+  const ruch = d.m.srod.ruch.bind(d.m.srod);
+  d.m.srod.ruch = async () => { throw new Error('prąd'); };
+  await d.m.alarm();
+  assert.deepEqual([d.outlinery().length, (await d.stan()).stan, (await d.stan()).rzecz], [0, 'blad', null]);
+  d.m.srod.ruch = ruch;
+  // narzędzie powstało, a dom padł, zanim zapisał, co zrobił
+  const ustaw = d.m.rdzen.ustawMeta.bind(d.m.rdzen); d.nr++;
+  d.obudz(); await d.m._zasiew();
+  d.m.rdzen.ustawMeta = (k, x) => { if (k === 'pochodne:wydania') throw new Error('zapis padł'); return ustaw(k, x); };
+  await d.m.alarm();
+  assert.equal(d.outlinery().length, 1);
+  const id = d.outlinery()[0].id;
+  d.obudz(); await Promise.all([d.m.alarm(), d.m.alarm()]);
+  await d.wdroz();
+  assert.deepEqual([d.outlinery().map((r) => r.id), (await d.stan()).stan], [[id], 'stoi']);
+  // przeprowadzka, a w niej od razu nowa wersja pliku
+  await d.przeprowadz(); d.pliki.set(OUT, lista(2)); await d.wdroz();
+  assert.deepEqual(d.outlinery().map((r) => [r.id, d.nr1(r)]), [[id, '2']]);
+  // ktoś je przemianował i przeniósł: to dalej ono, także po następnej przeprowadzce
+  let o = d.outlinery()[0];
+  await d.R('jozz', { co: 'poloz', rodzaj: 'gosc/1', rzecz: id, wersja: o.wersja, obszar: null, cechy: { ...o.cechy, nazwa: 'Spis części' } });
+  await d.przeprowadz(); await d.wdroz();
+  assert.equal(d.outlinery().length, 1);
+  d.pliki.set(SPIS, JSON.stringify({ narzedzia: [] })); await d.wdroz(); d.zNowym(); await d.wdroz();
+  assert.deepEqual(d.outlinery().map((r) => [r.id, r.cechy.nazwa]), [[id, 'Spis części']]);
+  // dwa alarmy naraz na pustym miejscu, każdy z innym plikiem (dom u siebie, zapis w pół drogi)
+  const e = await domZNowym(); e.nr++; e.obudz(); await e.m._zasiew();
+  let n = 0; e.pliki.set(OUT, () => new Response(lista(++n)));
+  await Promise.all([e.m.alarm(), e.m.alarm()]);
+  assert.equal(n, 2, 'scena: oba alarmy czytały plik'); assert.equal(e.outlinery().length, 1);
+});
+
+test('WY28. narzędzie, które Jozz odłożył, nie wraca ani samo, ani po przeprowadzce; nowa wersja wchodzi do niego po cichu, a ono zostaje odłożone', async () => {
+  const d = await domZNowym(); await d.wdroz();
+  const o = d.outlinery()[0]; assert.ok(o);
+  await d.R('jozz', { co: 'odloz', rzecz: o.id, wersja: o.wersja, powod: 'nie teraz' });
+  await d.wdroz(); await d.przeprowadz(); await d.wdroz();
+  const slow = (await slowa(d)).length;
+  d.zNowym({ co: 'dwójka' }); d.pliki.set(OUT, lista(2)); await d.wdroz();
+  const po = d.outlinery();
+  assert.deepEqual(po.map((r) => [r.id, r.odlozone, r.powod, d.nr1(r)]), [[o.id, true, 'nie teraz', '2']]);
+  assert.equal((await slowa(d)).length, slow, 'o odłożonym dom nie przypomina');
+});
+
+test('WY29. gdy w domu leży już narzędzie o tej nazwie położone ręką (także odłożone), dom nie robi bliźniaka i mówi, jakiego wpisu trzeba', async () => {
+  for (const odlozone of [false, true]) {
+    const d = await domZNowym(), kod = await d.kod('agent-neon', lista('reka'));
+    const reczny = await d.R('agent-neon', { co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: ' outliner', opis: 'położony ręką', kod } });
+    if (odlozone) await d.R('jozz', { co: 'odloz', rzecz: reczny.rzecz, wersja: reczny.wersja });
+    await d.wdroz(); await d.wdroz();
+    assert.deepEqual(d.outlinery().map((r) => r.id), [reczny.rzecz]);
+    const w = await d.stan();
+    assert.deepEqual([w.stan, w.rzecz, w.nazwa], ['blizniak', null, 'Outliner']);
+    assert.ok(w.czemu.includes('rzecz: ' + reczny.rzecz) && w.czemu.includes('od: ' + kod), w.czemu);
+    assert.match((await d.zad('', '/co-tu-jest')).tekst, /Outliner: public\/narzedzia\/outliner\/guest\.html; NIE WESZŁA: w domu leży już/);
+    if (odlozone) continue;
+    // zwykły wpis, o który dom prosił, działa
+    d.zNowym({ nowe: undefined, rzecz: reczny.rzecz, od: kod }); await d.wdroz();
+    assert.deepEqual(d.outlinery().map((r) => [r.id, d.nr1(r)]), [[reczny.rzecz, '1']]);
+  }
+  // przeszkoda znika bez wdrożenia: ktoś przemianował tamto, godzinę później nowe stoi obok
+  const d = await domZNowym(), r = await d.R('agent-neon', { co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Outliner', opis: 'x', kod: d.od } });
+  await d.wdroz(); assert.equal(d.outlinery().length, 0);
+  await d.R('agent-neon', { co: 'poloz', rodzaj: 'gosc/1', rzecz: r.rzecz, wersja: r.wersja, cechy: { nazwa: 'Coś innego', opis: 'x', kod: d.od } });
+  d.teraz += 61 * MINUTA; await d.m.alarm();
+  assert.equal(d.outlinery().length, 1);
+  // bliźniak, którego czytający nie widzi, jest dla niego narzędziem, którego nie ma
+  const e = await domZNowym(), skryty = (await e.R('jozz', { co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Skryte', ile_wolno: 'prowadzic', widzi: 'wlasciciel' } })).rzecz;
+  const tajny = (await e.R('jozz', { co: 'poloz', rodzaj: 'gosc/1', obszar: skryty, cechy: { nazwa: 'Outliner', opis: 'x', kod: e.od } })).rzecz;
+  await e.wdroz();
+  assert.equal((await e.stan('jozz')).stan, 'blizniak');
+  const obcy = await e.zad('agent-neon', '/api/srodowisko/opis?czesci=wydania');
+  assert.ok(!obcy.tekst.includes(tajny) && !/outliner/i.test(obcy.tekst) && obcy.wydania.nie_ma_tu === 1, obcy.tekst);
+});
+
+test('WY30. gdy tam, gdzie leżą narzędzia, automat tylko proponuje, narzędzie czeka na przyjęcie: jedna propozycja, odrzucona nie wraca, przyjęta zakłada tę jedną rzecz', async () => {
+  const d = await domZNowym();
+  const przenies = async (obszar) => d.R('jozz', { co: 'poloz', rodzaj: 'gosc/1', rzecz: d.id, wersja: (await d.rz()).wersja, obszar, cechy: (await d.rz()).cechy });
+  await przenies(null); // obszar główny: agenci i automaty tylko proponują
+  await d.wdroz(); await d.wdroz(); await d.przeprowadz(); await d.wdroz();
+  assert.equal(d.outlinery().length, 0, 'bez zgody nic nie stoi');
+  let p = await d.czekaja();
+  assert.equal(p.length, 1, 'jedna propozycja, także po następnym wdrożeniu i po przeprowadzce');
+  assert.deepEqual([p[0].cechy.od, p[0].obszar, (await d.stan()).stan, (await d.stan()).rzecz], ['obserwator', null, 'propozycja', null]);
+  // nowsza wersja pliku zastępuje czekającą, a odrzucona nie wraca, także gdy zginęła pamięć tej drogi
+  d.pliki.set(OUT, lista(2)); await d.wdroz();
+  p = await d.czekaja(); assert.equal(p.length, 1);
+  await d.R('jozz', { co: 'odrzuc', propozycja: p[0].id });
+  await d.wdroz(); await d.przeprowadz(); await d.wdroz();
+  assert.deepEqual([(await d.czekaja()).length, d.outlinery().length, (await d.stan()).stan], [0, 0, 'zdjeta']);
+  d.pliki.set(OUT, lista(3)); await d.wdroz();
+  p = await d.czekaja(); assert.equal(p.length, 1, 'następna wersja pliku pyta jeszcze raz, jak przy starych wpisach');
+  const id = (await d.R('jozz', { co: 'przyjmij', propozycja: p[0].id })).rzecz;
+  assert.deepEqual([(await d.stan()).stan, (await d.stan()).rzecz], ['stoi', id], 'opis wie od razu, bez czekania na wdrożenie');
+  await d.wdroz(); await d.przeprowadz(); await d.wdroz();
+  assert.deepEqual([d.outlinery().map((r) => [r.id, d.nr1(r)]), (await d.czekaja()).length], [[[id, '3']], 0]);
+  // następna wersja to propozycja zmiany tej samej rzeczy, nie nowe narzędzie
+  d.pliki.set(OUT, lista(4)); await d.wdroz();
+  assert.deepEqual((await d.czekaja()).map((x) => x.cechy.rzecz), [id]);
+  // obszar, w którym automatowi nie wolno nic: nic nie powstaje, a powód stoi w opisie
+  const e = await domZNowym(), zamkniety = (await e.R('jozz', { co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Tylko moje', ile_wolno: 'nic' } })).rzecz;
+  await e.R('jozz', { co: 'poloz', rodzaj: 'gosc/1', rzecz: e.id, wersja: (await e.rz()).wersja, obszar: zamkniety, cechy: (await e.rz()).cechy });
+  await e.wdroz();
+  assert.deepEqual([e.outlinery().length, (await e.czekaja()).length, (await e.stan()).stan], [0, 0, 'odmowa']);
+  assert.match((await e.stan()).czemu, /nie wolno nic/);
+});
+
+test('WY31. właściciel cofa cały dom do chwili sprzed narzędzia: ono samo nie wraca, dopóki wpis nie powie, że wie', async () => {
+  const d = await domZNowym(); const spis = d.pliki.get(SPIS);
+  d.pliki.set(SPIS, JSON.stringify({ narzedzia: [] })); await d.wdroz();
+  const mg = d.migawka(); d.teraz += MINUTA;
+  d.pliki.set(SPIS, spis); await d.wdroz();
+  const kod = d.outlinery()[0].cechy.kod;
+  d.teraz += MINUTA; d.wroc(mg, { kiedy: new Date(d.teraz).toISOString() });
+  d.teraz += 2 * MINUTA; await d.m.alarm(); await d.wdroz(); d.pliki.set(OUT, lista(2)); await d.wdroz();
+  assert.equal(d.outlinery().length, 0);
+  assert.equal((await d.stan()).stan, 'zatrzymana');
+  assert.ok((await d.stan()).czemu.includes('cofnął cały dom maszyną czasu') && (await d.stan()).czemu.includes(kod.slice(0, 12)), (await d.stan()).czemu);
+  d.zNowym({ cofniete: [kod.slice(0, 12)] }); await d.wdroz();
+  assert.deepEqual(d.outlinery().map(d.nr1), ['2']);
+});
+
+test('WY32. zły wpis nowego narzędzia odpada z powodem i nie zabiera reszty; ta sama rzecz dwiema drogami naraz też', async () => {
+  const d = await domZNowym(), zle = [
+    [{ nowe: 'Mój outliner' }, /^nowe: krótki stały klucz/], [{ nowe: null }, /^nowe: krótki/], [{ rzecz: d.id }, /^nowe albo rzecz i od/], [{ od: d.od }, /^nowe albo rzecz i od/],
+    [{ co: ' ' }, /^co: /], [{ kto: undefined }, /^kto: /], [{ opis: undefined }, /^opis: /], [{ nazwa: undefined }, /^nazwa: /], [{ plik: '../tajne.html' }, /^plik: /], [{ okno: { grupa: 'tworz' } }, /^okno: /],
+  ];
+  d.pliki.set(PLIK, strona(2));
+  d.pliki.set(SPIS, JSON.stringify({ narzedzia: [...zle.map(([z]) => ({ ...NOWY, ...z })), { nazwa: 'Edytor', rzecz: d.id, plik: 'edytor/guest.html', od: d.od }, NOWY, NOWY] }));
+  await d.wdroz();
+  const odrzucone = (await d.wydania()).odrzucone;
+  assert.equal(odrzucone.length, zle.length + 1);
+  zle.forEach(([z, powod], i) => assert.match(odrzucone[i].czemu, powod, JSON.stringify(z)));
+  assert.match(odrzucone.at(-1).czemu, /stoi już w spisie wyżej/);
+  assert.deepEqual([await d.tytul(), d.outlinery().length], ['2', 1]);
+  const o = d.outlinery()[0];
+  d.zNowym({}, [{ nazwa: 'Outliner', rzecz: o.id, plik: 'outliner/guest.html', od: o.cechy.kod }]); d.pliki.set(OUT, lista(2)); await d.wdroz();
+  assert.deepEqual([(await d.wydania()).odrzucone.length, (await d.wydania()).narzedzia.length, d.nr1(d.outlinery()[0])], [1, 1, '2']);
+});
+
+test('WY33. cudza wersja nowego narzędzia: dom jej nie nadpisuje i mówi, że trzeba zwykłego wpisu; wdrożenie bez zmian kosztuje dalej jeden odczyt i jeden zapis', async () => {
+  const d = await domZNowym(); await d.wdroz();
+  const o = d.outlinery()[0];
+  d.nr++; d.obudz(); await d.m._zasiew(); d.m.srod.ostatniNr(); d.pytania.length = 0; await d.m._wydania();
+  assert.deepEqual(d.pytania.map((q) => q.split(' ').slice(0, 3).join(' ')), ['SELECT wartosc FROM', 'INSERT INTO meta']);
+  const obca = await d.kod('agent-neon', lista('neon'));
+  await d.R('agent-neon', { co: 'poloz', rodzaj: 'gosc/1', rzecz: o.id, wersja: o.wersja, cechy: { ...o.cechy, kod: obca } });
+  for (const w of [await d.stan(), (d.pliki.set(OUT, lista(2)), await d.wdroz(), await d.stan())]) assert.ok(w.czemu.includes(`zamień w jego wpisie nowe na rzecz: ${o.id} i od: ${obca}`), w.czemu);
+  assert.equal(d.nr1(d.outlinery()[0]), 'neon');
+  d.zNowym({ nowe: undefined, rzecz: o.id, od: obca }); await d.wdroz();
+  assert.deepEqual(d.outlinery().map((r) => [r.id, d.nr1(r)]), [[o.id, '2']]);
 });
