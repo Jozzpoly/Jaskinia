@@ -346,7 +346,7 @@ function apply() {
   for (const id of ids) if (!RT.has(id)) makeWin(id);
   for (const [id, rt] of [...RT]) {
     if (rt.space !== space.id) { if (!rt.el.hidden) miniOdchodzi(id); rt.el.hidden = true; continue; } // its look stays for „Wszystkie pulpity” and the strip (59h-miniatury.js)
-    if (!L.wins[id]) { if (asleepHere(id)) { if (!rt.el.hidden) miniOdchodzi(id); rt.el.hidden = true; continue; } MINI.ost.delete(id); dropWin(id); continue; }
+    if (!L.wins[id]) { if ((L.closed || []).some(c => c.id === id)) { if (!rt.el.hidden) miniOdchodzi(id); } else MINI.ost.delete(id); if (asleepHere(id)) { rt.el.hidden = true; continue; } dropWin(id); continue; }
     rt.el.hidden = false;
   }
   if (phone) {

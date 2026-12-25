@@ -4505,17 +4505,22 @@ function ktoGdzie(ids, gdzie) {
   const bez = luz.filter(id => { if (u.has(id)) return true; u.set(id, id); return false; }), wolne = ids.filter(id => !u.has(id)); bez.forEach((id, i) => u.set(wolne[i], id)); return u;
 }
 const MAPA_PAD = 5, MAPA_TOP = 22;
+/* Who has no family stands alone. The data keep them under „Bez rodziny”, and drawn with a common frame and that name over it they were a family all the same (his 24 Dec, 18:15, about Start: „w "start" bez rodziny, też jest jebana
+   rodziną, grupą sklejona ze sobą”; Start let them go that evening, the map and the wall only on 25 Dec). blokiMapy: what stands on the plan by itself, a family or one project without one (id 'luz:' + name, luz: true) */
+const bezRodziny = f => !!f && f.name === 'Bez rodziny';
+const blokiMapy = rodziny => rodziny.flatMap(f => (bezRodziny(f) ? f.repos.map(n => ({ id: 'luz:' + n, repos: [n], luz: true })) : [f]));
 /* rodziny: [{ id, repos }] as they are today; o(name): { v: its size today, v0: its size on the day of the plan or null when it was not here yet, f0: its family in the data }.
    Gives [{ id, x, y, w, h, dzialki: [{ n, x, y, w, h }] }] */
 function planMapy(rodziny, o, width, H, gdzieRodzina = () => null, gdzieDzialka = () => null) {
   // three plans, for a wide, a square and a tall window: the families stay by their neighbours when the window changes its size (a blind hand, 24 Dec: they changed places by themselves)
-  const ksztalt = width / H, P = ksztalt >= 1.25 ? { w: 1000, h: 625 } : ksztalt > 0.8 ? { w: 800, h: 800 } : { w: 480, h: 780 }, zyja = rodziny.filter(f => f.repos.length), malo = (a, b) => b.v - a.v || (a.id < b.id ? -1 : 1);
+  const ksztalt = width / H, P = ksztalt >= 1.25 ? { w: 1000, h: 625 } : ksztalt > 0.8 ? { w: 800, h: 800 } : { w: 480, h: 780 }, zyja = rodziny.filter(f => f.repos.length), luzne = new Set(zyja.filter(f => f.luz).map(f => f.id)), malo = (a, b) => b.v - a.v || (a.id < b.id ? -1 : 1);
   const w0 = new Map(); for (const n of zyja.flatMap(f => f.repos)) { const x = o(n); if (x.v0 !== null && x.f0) { if (!w0.has(x.f0)) w0.set(x.f0, []); w0.get(x.f0).push({ id: n, v: x.v0 }); } } for (const l of w0.values()) l.sort(malo);
   const rows = rzedyPlanu([...w0].map(([id, l]) => ({ id, v: l.reduce((a, x) => a + x.v, 0) })).sort(malo), P.w, P.h), poRep = new Map(zyja.map(f => [f.id, f.repos])), suma = id => poRep.get(id).reduce((a, n) => a + o(n).v, 0);
   const plan0 = ulozRzedy(rows, [...w0.keys()], id => w0.get(id).reduce((a, x) => a + x.v, 0), P.w, P.h), ids = zyja.map(f => f.id), dzis = ulozRzedy(rows, ids, suma, P.w, P.h), sx = width / P.w, sy = H / P.h, out = [];
   const kto = ktoGdzie(ids, gdzieRodzina);
   for (const [miejsce, d] of dzis) {
     const id = kto.get(miejsce), k = plan0.get(miejsce) || d, wn = { w: Math.max(1, k.w - MAPA_PAD * 2), h: Math.max(1, k.h - MAPA_TOP - MAPA_PAD) }, x = d.x * sx, y = d.y * sy, w = d.w * sx, h1 = d.h * sy, repos = poRep.get(id);
+    if (luzne.has(id)) { out.push({ id, luz: true, x, y, w, h: h1, dzialki: [{ n: repos[0], x, y, w, h: h1 }] }); continue; }
     const cells = ulozRzedy(rzedyPlanu(w0.get(id) || [], wn.w, wn.h), repos, n => o(n).v, wn.w, wn.h), pd = Math.min(MAPA_PAD, w * 0.15), gora = Math.min(MAPA_TOP, h1 * 0.45), kx = (w - pd * 2) / wn.w, ky = (h1 - gora - pd * Math.min(1, h1 / 60)) / wn.h, stoi = ktoGdzie(repos, gdzieDzialka);
     out.push({ id, x, y, w, h: h1, dzialki: [...cells].map(([m, c]) => ({ n: stoi.get(m), x: x + pd + c.x * kx, y: y + gora + c.y * ky, w: c.w * kx, h: c.h * ky })) }); // in the order of the plan, the largest first: that is how Tab goes
   }
@@ -4531,8 +4536,8 @@ function wagaDnia(r, dzien) {
 function parcelMap(width, height) {
   const H = height ? Math.max(120, Math.round(height)) : Math.round(Math.max(360, Math.min(600, width * 0.5)));
   // his hand puts a parcel or a family in the place of another (jaskinia/54f-mapa-pod-reka.js): the place keeps its size and its turn, so nothing else moves
-  const dzien = HOOK.dzienMapy?.() || MAPA_DZIEN, wagi = new Map(D.families.flatMap(f => f.repos).map(n => [n, { v: parcelValue(R[n]), v0: wagaDnia(R[n], dzien), f0: R[n].family0 || R[n].family }]));
-  const districts = planMapy(D.families, n => wagi.get(n), width, H, id => HOOK.miejsceRodziny?.(id), n => HOOK.miejsceDzialki?.(n));
+  const dzien = HOOK.dzienMapy?.() || MAPA_DZIEN, skad = n => { const f = R[n].family0 || R[n].family; return !FAM[f] || bezRodziny(FAM[f]) ? 'luz:' + n : f; }, wagi = new Map(D.families.flatMap(f => f.repos).map(n => [n, { v: parcelValue(R[n]), v0: wagaDnia(R[n], dzien), f0: skad(n) }]));
+  const districts = planMapy(blokiMapy(D.families), n => wagi.get(n), width, H, id => HOOK.miejsceRodziny?.(id), n => HOOK.miejsceDzialki?.(n));
   const svg = s('svg', { class: 'map', 'data-own-tip': '', viewBox: `0 0 ${width} ${H}`, width, height: H, role: 'group', 'aria-label': 'Mapa: każde repo to działka; wielkość rośnie z liczbą commitów, kolor to czas od ostatniego commita.' });
   const defs = s('defs');
   defs.append(s('pattern', { id: 'hatch', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
@@ -4545,13 +4550,15 @@ function parcelMap(width, height) {
   svg.append(defs);
   const parcels = [];
   for (const d of districts) {
-    const f = FAM[d.id], g = s('g', { class: 'district', 'data-fam': d.id }), top = MAPA_TOP;
-    g.append(s('rect', { class: 'district-rule', x: d.x + 1.5, y: d.y + 1.5, width: Math.max(0, d.w - 3), height: Math.max(0, d.h - 3), rx: 3 }));
-    if (JASK && d.w > 12) g.append(s('rect', { class: 'district-h', x: d.x + 3, y: d.y + 3, width: d.w - 6, height: top - 4, rx: 2 })); // the family is taken by this strip
-    const lab = s('text', { class: 'district-label', x: d.x + 9, y: d.y + 16, 'data-maxw': Math.max(0, d.w - 16) });
-    lab.append(s('tspan', { text: f.name }));
-    lab.append(s('tspan', { class: 'q', dx: 8, text: pl(f.repos.length, 'świat', 'światy', 'światów') }));
-    g.append(lab);
+    const f = FAM[d.id], g = s('g', { class: 'district' + (d.luz ? ' luz' : ''), 'data-fam': d.id }), top = MAPA_TOP;
+    if (!d.luz) g.append(s('rect', { class: 'district-rule', x: d.x + 1.5, y: d.y + 1.5, width: Math.max(0, d.w - 3), height: Math.max(0, d.h - 3), rx: 3 }));
+    if (JASK && d.w > 12 && !d.luz) g.append(s('rect', { class: 'district-h', x: d.x + 3, y: d.y + 3, width: d.w - 6, height: top - 4, rx: 2 })); // the family is taken by this strip
+    if (!d.luz) {
+      const lab = s('text', { class: 'district-label', x: d.x + 9, y: d.y + 16, 'data-maxw': Math.max(0, d.w - 16) });
+      lab.append(s('tspan', { text: f.name }));
+      lab.append(s('tspan', { class: 'q', dx: 8, text: pl(f.repos.length, 'świat', 'światy', 'światów') }));
+      g.append(lab);
+    }
     for (const c of d.dzialki) {
       const r = R[c.n], ash = r.life === 'zakończone', lvl = ash ? 0 : heatOf(r.last_ts);
       const gx = 1.5, x = c.x + gx, y = c.y + gx, w = Math.max(0, c.w - gx * 2), hh = Math.max(0, c.h - gx * 2);
@@ -6539,7 +6546,7 @@ if (JASK) window.__BIB = {
   przyjmijDane: bibPrzyjmijDane, ustawChwile: bibUstawChwile,
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
-  sigil, drawSigil, redrawSigils, spark, squarify, ktoGdzie, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
+  sigil, drawSigil, redrawSigils, spark, squarify, ktoGdzie, blokiMapy, bezRodziny, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
   seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, kadrGry, doGrania, kopieGry, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, obcy, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, obrazGry, ruchKadru, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
@@ -7663,6 +7670,7 @@ const EN = {
   'dom teraz nie odpowiada, spróbuj za chwilę': 'the house does not answer now, try again in a moment', 'Czekam, aż dom odpowie…': 'Waiting for the house to answer…',
   'Na mapie zostaje to, co potem przestawiło inne urządzenie.': 'What another device moved on the map afterwards stays.', 'Weź Start z domu': 'Take Start from the house',
   'na komputer: chce klawiatury': 'for a computer: it wants a keyboard',
+  'puść: „{0}” stanie osobno, bez rodziny': 'let go: “{0}” will stand on its own, without a family', '„{0}” nie ma teraz rodziny i stoi osobno, w każdym oknie.': '“{0}” has no family now and stands on its own, in every window.',
   'dom milczy za długo': 'the house has been silent too long', 'nie ma połączenia': 'there is no connection', 'Dom znowu odpowiada. Tekst czeka w polu, Enter go wyśle.': 'The house answers again. Your text is still in the field, Enter sends it.',
   'po co ten pulpit: „{0}”': 'what this desk is for: “{0}”', 'Pulpit „{0}” leży w koszu, a z nim {1} z jego wnętrza.': 'The desk “{0}” is in the trash, and with it {1} from inside it.',
   'Dom znowu odpowiada. To, co przestawiłeś na Starcie bez niego, jest tylko w tej karcie.': 'The house answers again. What you moved on Start without it is only in this tab.',
@@ -10670,8 +10678,8 @@ function arrangeGroups(groups, sizeOf, { aspect = 1.7, frames = true, sort = tru
       const its = g.repos.map(n => ({ n, ...sizeOf(n) }));
       if (sort) its.sort((a, b) => b.h - a.h || b.w - a.w);
       const area = its.reduce((a, i) => a + (i.w + WGAP) * (i.h + WGAP), 0);
-      const box = shelfPack(its, Math.max(Math.max(...its.map(i => i.w)), Math.sqrt(area * inner)), WGAP);
-      return { g, its, w: box.w + PAD * 2, h: box.h + PAD * 2 + LAB, pos: its.map(i => [i.px, i.py]) };
+      const box = shelfPack(its, Math.max(Math.max(...its.map(i => i.w)), Math.sqrt(area * inner)), WGAP), pad = g.luz ? 0 : PAD, lab = g.luz ? 0 : LAB;
+      return { g, its, pad, lab, w: box.w + pad * 2, h: box.h + pad * 2 + lab, pos: its.map(i => [i.px, i.py]) };
     });
     if (sort) blocks.sort((a, b) => b.h - a.h);
     const res = frames || blocks.length > 1 ? bestShelf(blocks, FG, aspect) : { score: 1 };
@@ -10681,8 +10689,8 @@ function arrangeGroups(groups, sizeOf, { aspect = 1.7, frames = true, sort = tru
   blocks.forEach((b, i) => { [b.px, b.py] = best.pos[i]; b.its.forEach((it, j) => { [it.px, it.py] = b.pos[j]; }); });
   const cards = {}, out = [];
   for (const b of blocks) {
-    if (frames) out.push({ id: 'f' + uid(), x: b.px, y: b.py, w: b.w, h: b.h, label: b.g.label, tone: b.g.tone || '', auto: b.g.kind });
-    for (const it of b.its) cards[it.n] = { x: b.px + PAD + it.px + it.w / 2, y: b.py + PAD + LAB + it.py + it.h / 2 };
+    if (frames && !b.g.luz) out.push({ id: 'f' + uid(), x: b.px, y: b.py, w: b.w, h: b.h, label: b.g.label, tone: b.g.tone || '', auto: b.g.kind });
+    for (const it of b.its) cards[it.n] = { x: b.px + b.pad + it.px + it.w / 2, y: b.py + b.pad + b.lab + it.py + it.h / 2 };
   }
   return { cards, frames: out };
 }
@@ -10695,7 +10703,7 @@ function wallArrange(st, kind, aspect = 1.6) {
   if (kind === 'swiezosc') {
     return arrangeGroups([{ key: 'all', label: '', repos: FRESH.map(r => r.name) }], sizeOf, { frames: false, sort: false, aspect });
   }
-  const groups = D.families.map(f => ({ key: f.id, kind: 'rodziny', label: f.name, repos: f.repos.filter(n => R[n]).sort((a, b) => (R[b].last_ts || 0) - (R[a].last_ts || 0)) }));
+  const groups = B.blokiMapy(D.families).map(f => ({ key: f.id, kind: 'rodziny', label: f.name, luz: f.luz, repos: f.repos.filter(n => R[n]).sort((a, b) => (R[b].last_ts || 0) - (R[a].last_ts || 0)) })); // who has no family stands alone, without a frame round strangers
   return arrangeGroups(groups, sizeOf, { aspect });
 }
 /* put an arrangement into the wall: cards move, hand sizes stay, frames made by an earlier arrangement are replaced, Jozz's own stay */
@@ -13743,7 +13751,7 @@ function apply() {
   for (const id of ids) if (!RT.has(id)) makeWin(id);
   for (const [id, rt] of [...RT]) {
     if (rt.space !== space.id) { if (!rt.el.hidden) miniOdchodzi(id); rt.el.hidden = true; continue; } // its look stays for „Wszystkie pulpity” and the strip (59h-miniatury.js)
-    if (!L.wins[id]) { if (asleepHere(id)) { if (!rt.el.hidden) miniOdchodzi(id); rt.el.hidden = true; continue; } MINI.ost.delete(id); dropWin(id); continue; }
+    if (!L.wins[id]) { if ((L.closed || []).some(c => c.id === id)) { if (!rt.el.hidden) miniOdchodzi(id); } else MINI.ost.delete(id); if (asleepHere(id)) { rt.el.hidden = true; continue; } dropWin(id); continue; }
     rt.el.hidden = false;
   }
   if (phone) {
@@ -22629,7 +22637,7 @@ let rodzStoi = null; // what the windows were drawn from
 let rodzMowil = null; // what Start on this page said last: only what changes there is a decision, for a Start open since yesterday on another computer still shows yesterday's families
 function rodzNaloz() {
   if (!rodzDane) { rodzDane = D.families.map(f => ({ ...f, repos: f.repos.slice() })); for (const r of REPOS) r.family0 = r.family; }
-  const { r: kto, n: imie } = rodzWybor(), luzem = (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id, przed = rodzStoi ?? REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join() + '[{},{},null]';
+  const { r: kto, n: imie } = rodzWybor(), luzem = (rodzDane.find(B.bezRodziny) || {}).id, przed = rodzStoi ?? REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join() + '[{},{},null]';
   const nazwa = (k, d) => (typeof imie[k] === 'string' && imie[k].trim() ? imie[k].trim().slice(0, 60) : d), w = new Map(rodzDane.map(f => [f.id, { ...f, name: nazwa(f.id, f.name), repos: [] }]));
   for (const r of [...rodzDane.flatMap(f => f.repos.map(n => R[n])), ...REPOS].filter((r, i, a) => r && a.indexOf(r) === i)) {
     const k = typeof kto[r.name] === 'string' ? kto[r.name] || luzem || r.family0 : r.family0; r.family = k; if (!k) continue;
@@ -22693,7 +22701,7 @@ function mapaKrok(krok, po, przed) {
 /* A swap goes from what he sees. Two devices swapping at once can leave two parcels wanting one place; the drawing settles it (app.js, ktoGdzie), so the swap writes down what the drawing settled, or the parcel
    he pulls would not go where the hint said (the second line, 25 Dec) */
 function mapaZamien(rodzaj, a, b, krok) {
-  const ids = rodzaj === 'mapa' ? (D.families.find(f => f.repos.includes(a)) || { repos: [a, b] }).repos : D.families.filter(f => f.repos.length).map(f => f.id), m = rodzaj === 'mapa' ? MAPA.miejsce : MAPA.rodziny, po = {}, przed = {};
+  const ids = rodzaj === 'mapa' ? (D.families.find(f => f.repos.includes(a)) || { repos: [a, b] }).repos : B.blokiMapy(D.families).filter(f => f.repos.length).map(f => f.id), m = rodzaj === 'mapa' ? MAPA.miejsce : MAPA.rodziny, po = {}, przed = {};
   const stoi = new Map([...B.ktoGdzie(ids, n => m[n])].map(([miejsce, kto]) => [kto, miejsce])), A = stoi.get(a); stoi.set(a, stoi.get(b)); stoi.set(b, A);
   for (const [n, p] of stoi) if (p === n ? ids.includes(m[n]) && m[n] !== n : m[n] !== p) { po[rodzaj + '.' + n] = p === n ? null : p; przed[rodzaj + '.' + n] = m[n] || null; }
   mapaKrok(krok, po, przed);
@@ -22720,14 +22728,14 @@ async function rodzDaj(zm, nazwy = {}) {
   z.regula(mod.M.wyjmijZDrzew({ ...reszta, ...(Object.keys(rod).length ? { rodziny: rod } : {}), ...(Object.keys(imie).length ? { nazwy: imie } : {}) }, ruszone, null));
   return { zm: przed, nazwy: Object.fromEntries(Object.entries(obj(R0.nazwy)).filter(([k]) => !(k in imie))) };
 }
-const rodzLuzem = () => (rodzDane && (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id) || null, rodzNazwa = id => (FAM[id] ? FAM[id].name : t('Bez rodziny'));
+const rodzLuzem = () => (rodzDane && (rodzDane.find(B.bezRodziny) || {}).id) || null, rodzNazwa = id => (FAM[id] ? FAM[id].name : t('Bez rodziny'));
 async function rodzPrzenies(names, fam, nazwa = null) {
   const k = fam && fam === rodzLuzem() ? '' : fam, zm = Object.fromEntries(names.map(n => [n, k])), nazwy = nazwa && k ? { [k]: nazwa } : {};
   const cisza = setTimeout(() => jtoast(t('Czekam, aż dom odpowie…'), null, 12000), 900), nieWyszlo = err => { console.error(err); jtoast(t('Nie udało się zmienić rodziny: {0}', bezSieci(err).slice(0, 120))); };
   try {
     const przed = await rodzDaj(zm, nazwy), kto = names.length === 1 ? R[names[0]].short : tn(names.length, 'projekt', 'projekty', 'projektów'), gdzie = nazwa || (fam === null ? t('swoja rodzina') : rodzNazwa(fam));
     krokWspolny(t('do rodziny: {0}', gdzie), () => { rodzDaj(przed.zm, przed.nazwy).catch(nieWyszlo); }, [], { ponow: () => { rodzDaj(zm, nazwy).catch(nieWyszlo); } });
-    jtoast(t('„{0}” jest teraz w rodzinie „{1}”, w każdym oknie.', kto, gdzie), { label: t('Cofnij'), act: () => undo() });
+    jtoast(k === '' ? t('„{0}” nie ma teraz rodziny i stoi osobno, w każdym oknie.', kto) : t('„{0}” jest teraz w rodzinie „{1}”, w każdym oknie.', kto, gdzie), { label: t('Cofnij'), act: () => undo() });
   } catch (err) { nieWyszlo(err); } finally { clearTimeout(cisza); }
 }
 /* the same choice in the menu of a project, wherever its name stands */
@@ -22746,7 +22754,7 @@ function rodzMenu(name, at) {
 /* ---------- the hand ---------- */
 function rodzPod(x, y) { // the family that lies under the hand, in any window that shows families
   const e = document.elementFromPoint(x, y); if (!e || !e.closest('section.win')) return null;
-  const m = e.closest('.jk-map g.district'); if (m) return FAM[m.dataset.fam] ? { fam: m.dataset.fam, el: m, dz: e.closest('.parcel') } : null;
+  const m = e.closest('.jk-map g.district'); if (m) return FAM[m.dataset.fam] || m.classList.contains('luz') ? { fam: m.dataset.fam, luz: m.classList.contains('luz'), el: m, dz: e.closest('.parcel') } : null;
   const k = e.closest('.kataster section.fam[data-fam]'); if (k) return FAM[k.dataset.fam] ? { fam: k.dataset.fam, el: k.querySelector('.fam-h') || k } : null;
   let s = e.closest('.spis-f[data-fam], .spis-r'); while (s && !s.matches('.spis-f')) s = s.previousElementSibling; return s && FAM[s.dataset.fam] ? { fam: s.dataset.fam, el: s } : null;
 }
@@ -22759,10 +22767,14 @@ const mapaOkno = el => el.closest('section.win')?.dataset.id;
 (window.REKA_CELE ||= []).push({ nazwa: 'rodziny', nad: (x, y, o) => {
   if (o.wpisWazny || !(o.rodzina || (o.projekt && R[o.projekt]))) return null;
   const c = rodzPod(x, y), nic = { mowi: t('puść: nic się nie zmieni'), nie: true }; if (!c) return null;
+  const samo = n => B.blokiMapy(D.families).some(b => b.luz && b.repos[0] === n), imie = id => (FAM[id] ? FAM[id].name : R[id.slice(4)].short), miejscami = (a, co) => ({ mowi: co, zaznacz: rekaKlasa(c.luz ? c.dz || c.el : c.el, 'reka-cel'), poloz: () => mapaZamien('mapaRodziny', a, c.fam, t('zamiana miejsc na mapie: {0} i {1}', imie(a), imie(c.fam))) });
+  if (o.rodzina && c.luz) return miejscami(o.rodzina, t('puść: zamiana miejsc z „{0}”', imie(c.fam)));
   if (o.rodzina) return !c.el.matches('g.district') ? null : c.fam === o.rodzina ? nic
     : { mowi: t('puść: zamiana miejsc z rodziną „{0}”', FAM[c.fam].name), zaznacz: rekaKlasa(c.el, 'reka-cel'), poloz: () => mapaZamien('mapaRodziny', o.rodzina, c.fam, t('zamiana miejsc na mapie: {0} i {1}', FAM[o.rodzina].name, FAM[c.fam].name)) };
   const r = R[o.projekt], dz = c.dz && c.dz.dataset.repo;
-  if (r.family !== c.fam) return { mowi: t('puść: do rodziny „{0}”', FAM[c.fam].name), zaznacz: rekaKlasa(c.el, 'reka-cel'), poloz: () => rodzPrzenies([o.projekt], c.fam) };
+  if (c.luz) return dz === o.projekt ? nic : samo(o.projekt) ? miejscami('luz:' + o.projekt, t('puść: zamiana miejsc z „{0}”', R[dz || c.fam.slice(4)].short))
+    : { mowi: t('puść: „{0}” stanie osobno, bez rodziny', r.short), zaznacz: rekaKlasa(c.dz || c.el, 'reka-cel'), poloz: () => rodzPrzenies([o.projekt], rodzLuzem()) };
+  if (r.family !== c.fam) return { mowi: B.bezRodziny(FAM[c.fam]) ? t('puść: „{0}” stanie osobno, bez rodziny', r.short) : t('puść: do rodziny „{0}”', FAM[c.fam].name), zaznacz: rekaKlasa(c.el, 'reka-cel'), poloz: () => rodzPrzenies([o.projekt], c.fam) };
   if (dz && dz !== o.projekt) return { mowi: t('puść: zamiana miejsc z „{0}”', R[dz].short), zaznacz: rekaKlasa(c.dz, 'reka-cel'), poloz: () => mapaZamien('mapa', o.projekt, dz, t('zamiana miejsc na mapie: {0} i {1}', r.short, R[dz].short)) };
   return c.el.matches('g.district') ? nic : null;
 } });
@@ -31823,20 +31835,23 @@ document.head.append(h('style', { id: 'jk-gl-styl', text: `
    A game or a tool stands in a frame, and a copy of a frame would start a second game: those keep the picture of their work. What has not been on the screen yet keeps its sign.
    Off the screen a window has no size, and Start and the wall lay themselves out anew for it, so the copy is taken in the moment the window goes away (apply, 50-shell.js); one that is on the screen is copied when it is needed. Putting
    copies in is the costly part, so that is done one after another, when the desks already stand. */
-const MINI = { ost: new Map(), kolejka: [], raf: 0, nr: 0 }, MINI_WEZLOW = 9000, MINI_ILE = 40;
+const MINI = { ost: new Map(), kolejka: [], raf: 0, nr: 0 }, MINI_WEZLOW = 9000, MINI_ILE = 28;
 const miniGlowa = () => parseFloat(getComputedStyle(root).getPropertyValue('--head-h')) || 28;
 const miniCo = id => { const w = store.spaces.map(s => s.L.wins[id]).find(Boolean) || (arr(L.closed).find(c => c.id === id) || {}).win; return w ? w.type + ' ' + (w.pin || '') : ''; };
 /* the window as it stands on the screen, copied. Its width and height are its own, so what answers to the size of a window looks as it does there; null: nothing to copy */
 function miniKopia(id) {
-  const rt = RT.get(id), r = rt && rt.rect; if (!r || !(r.w > 60) || !(r.h > 60) || rt.el.hidden || rt.busy || !rt.zoomer.firstElementChild || rt.el.querySelector('iframe, video, object, embed') || rt.el.getElementsByTagName('*').length > MINI_WEZLOW) return null;
+  const rt = RT.get(id), r = rt && rt.rect; if (!r || !(r.w > 60) || !(r.h > 60) || rt.el.hidden || rt.busy || !rt.zoomer.firstElementChild || rt.el.getElementsByTagName('*').length > MINI_WEZLOW) return null;
+  const ramy = [...rt.el.querySelectorAll('iframe, object, embed')]; if (ramy.some(x => x.offsetWidth * x.offsetHeight > r.w * r.h * 0.3)) return null; // a game or a tool: the picture of its work says more than an empty frame
   const skad = [...rt.el.children].filter(x => x !== rt.head && !x.hidden), hh = Math.max(20, r.h - (rt.head.offsetHeight || miniGlowa()));
   const okno = h('div', { class: rt.el.className.replace(/\b(focused|cel|niesion\w*|dragging|zasypia)\b/g, '') }, skad.map(x => x.cloneNode(true))); for (const [k, v] of Object.entries(rt.el.dataset)) if (k !== 'id') okno.dataset[k] = v;
+  for (const x of okno.querySelectorAll('iframe, object, embed, script')) x.replaceWith(h('div', { class: x.className })); // before the copy stands anywhere: a copied frame would open its page again
   // what a copy of the tree does not carry: painted canvases (small ones are enough), typed text, how far a list was scrolled
   const pary = q => { const a = skad.flatMap(x => [...(x.matches(q) ? [x] : []), ...x.querySelectorAll(q)]), b = [...okno.querySelectorAll(q)]; return a.length === b.length ? a.map((x, i) => [x, b[i]]) : []; };
   for (const [a, b] of pary('canvas')) {
     if (!a.width || !a.height) continue; const w = a.offsetWidth, h1 = a.offsetHeight, k = Math.min(1, 360 / Math.max(a.width, a.height)); if (w && h1) { b.style.width = w + 'px'; b.style.height = h1 + 'px'; b.width = Math.max(1, Math.round(a.width * k)); b.height = Math.max(1, Math.round(a.height * k)); }
     try { b.getContext('2d').drawImage(a, 0, 0, b.width, b.height); } catch { /* a canvas painted from another address */ }
   }
+  for (const [a, b] of pary('video')) { const k = h('canvas', { class: a.className, width: 320, height: Math.max(1, Math.round(320 * (a.videoHeight || 9) / (a.videoWidth || 16))) }); try { if (a.readyState > 1) k.getContext('2d').drawImage(a, 0, 0, k.width, k.height); } catch { /* a film from another address */ } b.replaceWith(k); }
   for (const [a, b] of pary('textarea, select, input')) { try { b.value = a.value; } catch { /* a file field */ } }
   const zwoje = pary('*').filter(([a]) => a.scrollTop || a.scrollLeft).map(([a, b]) => [b, a.scrollTop, a.scrollLeft]);
   // a name in the page belongs to one thing: gradients and patterns of a drawing go under names of the copy, or the hidden original would answer and paint nothing
@@ -31844,7 +31859,7 @@ function miniKopia(id) {
   if (imiona.size) for (const x of okno.querySelectorAll('[fill^="url("],[stroke^="url("],[filter^="url("],[clip-path^="url("],[mask^="url("],use[href^="#"]')) for (const at of ['fill', 'stroke', 'filter', 'clip-path', 'mask', 'href']) {
     const v = x.getAttribute(at), m = v && /^(url\(["']?)?#([^"')]+)/.exec(v); if (m && imiona.has(m[2])) x.setAttribute(at, m[1] ? `url(#${imiona.get(m[2])})` : '#' + imiona.get(m[2]));
   }
-  const el = h('div', { class: 'mini-okno', 'aria-hidden': 'true', style: `--mw:${Math.round(r.w)}px;width:${Math.round(r.w)}px;height:${Math.round(hh)}px` }, okno); el.inert = true;
+  const el = h('div', { class: 'mini-okno', 'aria-hidden': 'true', style: `--mw:${Math.round(r.w)}px;width:${Math.round(r.w)}px;height:${Math.round(hh)}px` }, h('div', { class: 'jk mini-jk' }, okno)); el.inert = true; // .jk: half of the rules of a window's inside begin with it
   return { el, co: miniCo(id), przewin: () => { for (const [b, y, x] of zwoje) { b.scrollTop = y; b.scrollLeft = x; } } };
 }
 /* called for a window that is just going off the screen: to another desk, or down to the strip */
@@ -31862,6 +31877,25 @@ function miniDalej() {
   MINI.raf = 0; const od = performance.now(); do { const f = MINI.kolejka.shift(); if (!f) return; try { f(); } catch (err) { console.error(err); } } while (performance.now() - od < 6);
   MINI.raf = requestAnimationFrame(miniDalej);
 }
+
+/* ---- a hand resting on the window's button in the strip sees the window ----
+   A window put away is a name on a button; which of three „Gra” it is, one saw only after bringing it back. The card stands over the button, takes no clicks and goes with the hand */
+const DYMEK = { el: null, za: null, t: 0, tytul: '', cicho: false }; // cicho: he has clicked, so nothing comes over what he has just done until the hand leaves the strip
+function dymekPrecz() { clearTimeout(DYMEK.t); if (DYMEK.za && DYMEK.tytul) DYMEK.za.title = DYMEK.tytul; DYMEK.el?.remove(); DYMEK.el = DYMEK.za = null; DYMEK.tytul = ''; }
+function dymekOkna(b) {
+  const id = b.dataset.okno || b.dataset.spi, w = L.wins[id] || (arr(L.closed).find(c => c.id === id) || {}).win; if (!w || !b.isConnected || document.querySelector('.jk-menu')) return;
+  const k = miniaturaOkna(id), p = k ? null : wszProjekt(w), o = p && (w.type === 'gra' || w.type === 'karta') && B.obrazGry(p), r = RT.get(id)?.rect, asp = clamp(r && r.h > 60 ? r.w / (r.h - miniGlowa()) : 1.6, 0.7, 2.6), szer = Math.round(Math.min(280, 190 * asp)), pole = h('div', { class: 'mini-pole', style: `width:${szer}px;height:${Math.round(szer / asp)}px` });
+  const zloz = src => { if (src) pole.replaceChildren(h('img', { src, alt: '', draggable: 'false' })); }, z = k || o ? null : wszObrazRzeczy(wszWpis(w), () => (DYMEK.za === b ? pole : null)), tytul = b.title || DYMEK.tytul, bylo = DYMEK.el;
+  if (k) pole.append(k.el); else if (o) zloz(o.src); else if (z) zloz(z); else if (!wszWpis(w)) return; // nothing to show: the button's own tip is enough
+  dymekPrecz(); DYMEK.za = b; DYMEK.tytul = tytul; b.removeAttribute('title');
+  const el = DYMEK.el = h('div', { class: 'mini-dymek' + (bylo ? ' od-razu' : ''), 'aria-hidden': 'true' }, pole, h('div', { class: 'mini-tx' }, icon(typeOf(w).glyph, 12), h('span', { text: tytul }))); document.body.append(el); if (k) k.przewin();
+  const q = b.getBoundingClientRect(), W = el.offsetWidth; el.style.left = Math.round(clamp(q.left + q.width / 2 - W / 2, 8, innerWidth - W - 8)) + 'px'; el.style.bottom = Math.round(innerHeight - q.top + 8) + 'px';
+}
+document.addEventListener('pointerover', e => {
+  const b = e.pointerType === 'mouse' && e.target.closest?.('.prz-okna .prz-ok:is([data-okno], [data-spi])'); if (b === DYMEK.za && b) return; if (!b) { if (!e.target.closest?.('.prz-okna')) DYMEK.cicho = false; if (DYMEK.za || DYMEK.t) dymekPrecz(); return; } if (DYMEK.cicho) return;
+  clearTimeout(DYMEK.t); DYMEK.t = setTimeout(() => dymekOkna(b), DYMEK.el ? 40 : 300);
+});
+for (const co of ['pointerdown', 'keydown', 'wheel']) addEventListener(co, e => { dymekPrecz(); if (co === 'pointerdown' && e.target.closest?.('.prz-okna')) DYMEK.cicho = true; }, { capture: true, passive: true }); addEventListener('blur', dymekPrecz);
 
 boot();
 

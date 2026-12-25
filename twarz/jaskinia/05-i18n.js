@@ -836,6 +836,7 @@ const EN = {
   'dom teraz nie odpowiada, spróbuj za chwilę': 'the house does not answer now, try again in a moment', 'Czekam, aż dom odpowie…': 'Waiting for the house to answer…',
   'Na mapie zostaje to, co potem przestawiło inne urządzenie.': 'What another device moved on the map afterwards stays.', 'Weź Start z domu': 'Take Start from the house',
   'na komputer: chce klawiatury': 'for a computer: it wants a keyboard',
+  'puść: „{0}” stanie osobno, bez rodziny': 'let go: “{0}” will stand on its own, without a family', '„{0}” nie ma teraz rodziny i stoi osobno, w każdym oknie.': '“{0}” has no family now and stands on its own, in every window.',
   'dom milczy za długo': 'the house has been silent too long', 'nie ma połączenia': 'there is no connection', 'Dom znowu odpowiada. Tekst czeka w polu, Enter go wyśle.': 'The house answers again. Your text is still in the field, Enter sends it.',
   'po co ten pulpit: „{0}”': 'what this desk is for: “{0}”', 'Pulpit „{0}” leży w koszu, a z nim {1} z jego wnętrza.': 'The desk “{0}” is in the trash, and with it {1} from inside it.',
   'Dom znowu odpowiada. To, co przestawiłeś na Starcie bez niego, jest tylko w tej karcie.': 'The house answers again. What you moved on Start without it is only in this tab.',
