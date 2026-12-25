@@ -43,13 +43,18 @@ function wszOkna(sp) {
   for (const f of L1.floats) if (L1.wins[f.id] && !f.przy) out.push(wszOknoMini(f.id, L1.wins[f.id], proc(floatPx(f, W, Hh)), ' luzem'));
   return out;
 }
+/* the view behind the window as it is this very hour, painted once for all desks that have it, by the same hand as the big one (przestrzen/tlo.mjs) */
+function wszNiebo() {
+  if (!WSZ.tlo) return null; const { w: W, h: Hh } = wszScena(), k = Math.round(Date.now() / 6e5) + ' ' + (W / Hh).toFixed(2); if (WSZ.niebo && WSZ.niebo.k === k) return WSZ.niebo.src;
+  try { const c = h('canvas', { width: 480, height: Math.round(480 * Hh / W) }); WSZ.tlo.malujZaOknem(c.getContext('2d'), c.width, c.height, new Date()); WSZ.niebo = { k, src: c.toDataURL('image/webp', 0.85) }; return WSZ.niebo.src; } catch { return null; }
+}
 /* the desk under the windows, when the tab has one: its background and its things as small plates, where the hand put them */
 function wszPulpit(sp) {
   const P = sp.L.podloga; if (!P) return [];
   const d = P.d || {}, regula = d.regula || {}, u = d.uklad || {}, { w: W, h: Hh } = wszScena(), H1 = Math.max(1, Hh - 30), tlo = h('div', { class: 'wsz-tlo' }), T = regula.tlo;
   if (T && T.r === 'barwa' && WSZ.barwy && WSZ.barwy[T.b]) { const [, kat, j, c] = WSZ.barwy[T.b]; tlo.style.backgroundImage = `linear-gradient(${kat}deg, light-dark(${j[0]}, ${c[0]}), light-dark(${j[1]}, ${c[1]}))`; }
   else if (T && T.r === 'gra' && R[T.repo] && B.obrazGry(R[T.repo])) tlo.style.backgroundImage = `url("${B.obrazGry(R[T.repo]).src}")`;
-  else if (T && T.r === 'okno') tlo.classList.add('niebo');
+  else if (T && T.r === 'okno') { const n = wszNiebo(); if (n) { tlo.style.backgroundImage = `url("${n}")`; tlo.style.backgroundSize = 'cover'; } else tlo.classList.add('niebo'); }
   const rzeczy = Object.entries(u.miejsca || {}).map(([id, m]) => {
     if (!m || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return null;
     const wpis = (regula.dodane || {})[id], ww = m.w || m.szer || 106, hh = m.h || m.wys || 72, p = wpis ? (wpis.r === 'gra' ? R[wpis.repo] : null) : R[id] || R[Object.keys(repoRzeczy()).find(n => repoRzeczy()[n] === id)], o = p && B.obrazGry(p);
@@ -265,7 +270,7 @@ function wszystkiePulpity() {
   wszPrzejscie(wszMini(store.cur), true);
   WSZ.obs = new ResizeObserver(() => wszRozmiar()); WSZ.obs.observe(WSZ.siatka);
   if (hasMiejsce()) { PULPITY.rysuj.add(wszObceRysuj); pulpityCzytaj(false).then(() => { wszObceRysuj(); wszRozmiar(); }); }
-  if (!WSZ.barwy) import(new URL('przestrzen/tlo.mjs', document.baseURI).href).then(m => { WSZ.barwy = m.BARWY_TLA; if (store.spaces.some(s => s.L.podloga)) wszRysuj(); }).catch(() => {});
+  if (!WSZ.barwy) import(new URL('przestrzen/tlo.mjs', document.baseURI).href).then(m => { WSZ.barwy = m.BARWY_TLA; WSZ.tlo = m; if (store.spaces.some(s => s.L.podloga)) wszRysuj(); }).catch(() => {});
 }
 function wszKlawisz(e) {
   if (openPop || WSZ.nazwa) return;

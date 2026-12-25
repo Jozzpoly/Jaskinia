@@ -25,10 +25,13 @@ function polkaPoloz(x, gdzie = null) {
 /* a thing on the shelf is carried by the one hand (58c-niesienie.js): a window under the hand, a half at an edge, with Alt an icon on a desk */
 const polkaOpis = x => ({ nazwa: x.nazwa, glif: x.glif, wpis: x.wpis, wpisWazny: true, okno: () => ({ typ: x.typ, st: x.st() }) });
 const polkaNies = (e, x) => niesRzecz(e, polkaOpis(x));
+/* what a few letters give: a name that begins with them, a word of a name, a name with them inside, and only then a description (first film, 25 Dec: „edytor” and Enter opened „Zejście na
+   wyspę”, because its description speaks of the Edytor mapy). Nothing typed: the shelf in its sections */
 function polkaRysuj(rt) {
-  const q = rt.ptSzukaj.value.trim().toLowerCase(), bez = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l'), pasuje = x => !q || bez(x.nazwa + ' ' + x.opis).includes(bez(q)), byly = new Set();
+  const bez = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l'), q = bez(rt.ptSzukaj.value.trim()), byly = new Set();
   const wiersz = x => Object.assign(h('button', { class: 'pk-r', type: 'button', title: x.opis || x.nazwa, onclick: () => polkaPoloz(x), onpointerdown: e => polkaNies(e, x) }, icon(x.glif, 16), h('span', null, h('b', { text: x.nazwa }), x.opis ? h('i', { text: x.opis }) : null)), { rekaOpis: polkaOpis(x) });
-  const dzialy = polkaRzeczy().map(([nazwa, l]) => [nazwa, l.filter(x => pasuje(x) && !(q && (byly.has(x.typ + x.nazwa) || !byly.add(x.typ + x.nazwa))))]).filter(([, l]) => l.length);
+  const ile = x => { const n = bez(x.nazwa); return n.startsWith(q) ? 0 : n.split(/[^a-z0-9]+/).some(w => w.startsWith(q)) ? 1 : n.includes(q) ? 2 : bez(x.opis).includes(q) ? 3 : q.split(/\s+/).every(w => (n + ' ' + bez(x.opis)).includes(w)) ? 4 : 9; };
+  const l0 = polkaRzeczy(), dzialy = q ? [[t('Pasuje'), l0.flatMap(([, l]) => l).filter(x => { const k = x.typ + x.nazwa; if (byly.has(k)) return false; byly.add(k); return true; }).map((x, i) => [ile(x), i, x]).filter(([n]) => n < 9).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , x]) => x)]].filter(([, l]) => l.length) : l0;
   fill(rt.ptLista, dzialy.length ? dzialy.map(([nazwa, l]) => h('section', null, h('h4', { text: nazwa }), l.map(wiersz))) : h('p', { class: 'jk-empty', text: t('Nic takiego tu nie ma.') }));
 }
 function polkaStart(id) {

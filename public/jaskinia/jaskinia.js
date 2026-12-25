@@ -16188,10 +16188,13 @@ function polkaPoloz(x, gdzie = null) {
 /* a thing on the shelf is carried by the one hand (58c-niesienie.js): a window under the hand, a half at an edge, with Alt an icon on a desk */
 const polkaOpis = x => ({ nazwa: x.nazwa, glif: x.glif, wpis: x.wpis, wpisWazny: true, okno: () => ({ typ: x.typ, st: x.st() }) });
 const polkaNies = (e, x) => niesRzecz(e, polkaOpis(x));
+/* what a few letters give: a name that begins with them, a word of a name, a name with them inside, and only then a description (first film, 25 Dec: „edytor” and Enter opened „Zejście na
+   wyspę”, because its description speaks of the Edytor mapy). Nothing typed: the shelf in its sections */
 function polkaRysuj(rt) {
-  const q = rt.ptSzukaj.value.trim().toLowerCase(), bez = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l'), pasuje = x => !q || bez(x.nazwa + ' ' + x.opis).includes(bez(q)), byly = new Set();
+  const bez = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l'), q = bez(rt.ptSzukaj.value.trim()), byly = new Set();
   const wiersz = x => Object.assign(h('button', { class: 'pk-r', type: 'button', title: x.opis || x.nazwa, onclick: () => polkaPoloz(x), onpointerdown: e => polkaNies(e, x) }, icon(x.glif, 16), h('span', null, h('b', { text: x.nazwa }), x.opis ? h('i', { text: x.opis }) : null)), { rekaOpis: polkaOpis(x) });
-  const dzialy = polkaRzeczy().map(([nazwa, l]) => [nazwa, l.filter(x => pasuje(x) && !(q && (byly.has(x.typ + x.nazwa) || !byly.add(x.typ + x.nazwa))))]).filter(([, l]) => l.length);
+  const ile = x => { const n = bez(x.nazwa); return n.startsWith(q) ? 0 : n.split(/[^a-z0-9]+/).some(w => w.startsWith(q)) ? 1 : n.includes(q) ? 2 : bez(x.opis).includes(q) ? 3 : q.split(/\s+/).every(w => (n + ' ' + bez(x.opis)).includes(w)) ? 4 : 9; };
+  const l0 = polkaRzeczy(), dzialy = q ? [[t('Pasuje'), l0.flatMap(([, l]) => l).filter(x => { const k = x.typ + x.nazwa; if (byly.has(k)) return false; byly.add(k); return true; }).map((x, i) => [ile(x), i, x]).filter(([n]) => n < 9).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , x]) => x)]].filter(([, l]) => l.length) : l0;
   fill(rt.ptLista, dzialy.length ? dzialy.map(([nazwa, l]) => h('section', null, h('h4', { text: nazwa }), l.map(wiersz))) : h('p', { class: 'jk-empty', text: t('Nic takiego tu nie ma.') }));
 }
 function polkaStart(id) {
@@ -30057,13 +30060,18 @@ function wszOkna(sp) {
   for (const f of L1.floats) if (L1.wins[f.id] && !f.przy) out.push(wszOknoMini(f.id, L1.wins[f.id], proc(floatPx(f, W, Hh)), ' luzem'));
   return out;
 }
+/* the view behind the window as it is this very hour, painted once for all desks that have it, by the same hand as the big one (przestrzen/tlo.mjs) */
+function wszNiebo() {
+  if (!WSZ.tlo) return null; const { w: W, h: Hh } = wszScena(), k = Math.round(Date.now() / 6e5) + ' ' + (W / Hh).toFixed(2); if (WSZ.niebo && WSZ.niebo.k === k) return WSZ.niebo.src;
+  try { const c = h('canvas', { width: 480, height: Math.round(480 * Hh / W) }); WSZ.tlo.malujZaOknem(c.getContext('2d'), c.width, c.height, new Date()); WSZ.niebo = { k, src: c.toDataURL('image/webp', 0.85) }; return WSZ.niebo.src; } catch { return null; }
+}
 /* the desk under the windows, when the tab has one: its background and its things as small plates, where the hand put them */
 function wszPulpit(sp) {
   const P = sp.L.podloga; if (!P) return [];
   const d = P.d || {}, regula = d.regula || {}, u = d.uklad || {}, { w: W, h: Hh } = wszScena(), H1 = Math.max(1, Hh - 30), tlo = h('div', { class: 'wsz-tlo' }), T = regula.tlo;
   if (T && T.r === 'barwa' && WSZ.barwy && WSZ.barwy[T.b]) { const [, kat, j, c] = WSZ.barwy[T.b]; tlo.style.backgroundImage = `linear-gradient(${kat}deg, light-dark(${j[0]}, ${c[0]}), light-dark(${j[1]}, ${c[1]}))`; }
   else if (T && T.r === 'gra' && R[T.repo] && B.obrazGry(R[T.repo])) tlo.style.backgroundImage = `url("${B.obrazGry(R[T.repo]).src}")`;
-  else if (T && T.r === 'okno') tlo.classList.add('niebo');
+  else if (T && T.r === 'okno') { const n = wszNiebo(); if (n) { tlo.style.backgroundImage = `url("${n}")`; tlo.style.backgroundSize = 'cover'; } else tlo.classList.add('niebo'); }
   const rzeczy = Object.entries(u.miejsca || {}).map(([id, m]) => {
     if (!m || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return null;
     const wpis = (regula.dodane || {})[id], ww = m.w || m.szer || 106, hh = m.h || m.wys || 72, p = wpis ? (wpis.r === 'gra' ? R[wpis.repo] : null) : R[id] || R[Object.keys(repoRzeczy()).find(n => repoRzeczy()[n] === id)], o = p && B.obrazGry(p);
@@ -30279,7 +30287,7 @@ function wszystkiePulpity() {
   wszPrzejscie(wszMini(store.cur), true);
   WSZ.obs = new ResizeObserver(() => wszRozmiar()); WSZ.obs.observe(WSZ.siatka);
   if (hasMiejsce()) { PULPITY.rysuj.add(wszObceRysuj); pulpityCzytaj(false).then(() => { wszObceRysuj(); wszRozmiar(); }); }
-  if (!WSZ.barwy) import(new URL('przestrzen/tlo.mjs', document.baseURI).href).then(m => { WSZ.barwy = m.BARWY_TLA; if (store.spaces.some(s => s.L.podloga)) wszRysuj(); }).catch(() => {});
+  if (!WSZ.barwy) import(new URL('przestrzen/tlo.mjs', document.baseURI).href).then(m => { WSZ.barwy = m.BARWY_TLA; WSZ.tlo = m; if (store.spaces.some(s => s.L.podloga)) wszRysuj(); }).catch(() => {});
 }
 function wszKlawisz(e) {
   if (openPop || WSZ.nazwa) return;
