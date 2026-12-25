@@ -32,10 +32,10 @@ function startOtworz(w) {
     .then(r => (r ? otworzRzecz(r, a) : oknoRzeczy(a))).catch(err => { console.error(err); oknoRzeczy(a); });
 }
 /* „Połóż tu…”: the list of Ctrl+K, only that a line puts the thing down instead of opening it */
-function startWybierz(at, poloz, { zdjete = [], oddaj, karteczka, teczka } = {}) {
-  const l = karteczka ? [{ label: t('Karteczka'), desc: t('notatka przyklejona do Startu; piszesz od razu'), icon: 'pencil', act: karteczka }] : []; if (teczka) l.push({ label: t('Nowa teczka'), desc: t('folder: wkładasz do niej, co chcesz'), icon: 'teczka', act: teczka }); // looked for here on a phone, by „kart” and „notat” (a stranger's hand, 24 Dec)
+function startWybierz(at, poloz, { zdjete = [], oddaj, karteczka, teczka, naPulpit = false } = {}) { // naPulpit: a desk of a tab, where a project lies only when he has put it there
+  const l = karteczka ? [{ label: t('Karteczka'), desc: naPulpit ? t('notatka przyklejona do pulpitu; piszesz od razu') : t('notatka przyklejona do Startu; piszesz od razu'), icon: 'pencil', act: karteczka }] : []; if (teczka) l.push({ label: t('Nowa teczka'), desc: t('folder: wkładasz do niej, co chcesz'), icon: 'teczka', act: teczka }); // looked for here on a phone, by „kart” and „notat” (a stranger's hand, 24 Dec)
   let glowa = null; for (const x of skoczPozycje()) { if (x.head) { glowa = x; continue; } if (!x.co) continue; if (glowa) { l.push(glowa); glowa = null; } l.push({ ...x, ...(x.co.r === 'gra' ? { desc: t('gra') } : {}), act: () => poloz(x.co) }); }
-  const zd = zdjete.length ? [{ head: t('Zdjęte z tego układu') }, ...zdjete.map(z => ({ label: z.nazwa, desc: t('projekt wraca na Start'), icon: 't_karta', act: () => oddaj(z.id) }))] : [];
+  const zd = zdjete.length ? [{ head: naPulpit ? t('Projekty') : t('Zdjęte z tego układu') }, ...zdjete.map(z => ({ label: z.nazwa, desc: naPulpit ? t('kafel projektu na tym pulpicie') : t('projekt wraca na Start'), icon: 't_karta', act: () => oddaj(z.id) }))] : [];
   openMenu(root.querySelector('.jk-brand') || root, zdjete.length > 6 ? [...l, ...zd] : [...zd, ...l], // a few taken off lie on top; an empty desk has all of them, at the end
     phone ? null : at || { x: innerWidth / 2 - 180, y: 90 }, 'types skocz', { szukaj: t('Połóż: okno, gra, praca, narzędzie, rozmowa…') });
   if (hasMiejsce() && !PRACE.lista) Promise.all([readGuests(), praceCzytaj()]).catch(() => {});
@@ -47,9 +47,10 @@ async function startMniejszy(plik) {
   for (const q of [0.9, 0.75, 0.55]) { const o = await new Promise(ok => c.toBlob(ok, 'image/jpeg', q)); if (o && o.size <= OKNO_WGRYWA) return { u8: new Uint8Array(await o.arrayBuffer()), w: c.width, h: c.height }; } return null;
 }
 async function startPlik(plik, at, tlem = false) {
+  const naP = pulpitTu() && !L.podloga.start; // the desk of a tab, not Start
   if (miejsceJa !== true) { jtoast(hasMiejsce() ? t('Obrazek na Starcie zostawia właściciel, bo leży w domu.') : t('Tu nie ma domu, w którym obrazek mógłby leżeć.')); return null; }
   const m = await startMniejszy(plik); if (!m) { jtoast(t('Tego obrazka nie umiem przeczytać: {0}.', plik.name)); return null; }
-  const nazwa = lstr(plik.name, 80) || t('obrazek'), tak = await new Promise(wynik => { askPop(oknoKotwica(at), { title: tlem ? t('Obrazek na tło') : t('Obrazek na Start'), text: tlem ? t('Zrobić z „{0}” ({1}) tło Startu? Zostanie w domu i zobaczy go każdy, kto wejdzie do Jaskini.', nazwa, oknoRozmiar(m.u8.length)) : t('Położyć „{0}” ({1}) na Starcie? Zostanie w domu i zobaczy go każdy, kto wejdzie do Jaskini.', nazwa, oknoRozmiar(m.u8.length)), ok: tlem ? t('Ustaw tło') : t('Połóż'), okClass: '', cancel: t('Nie') }, () => wynik(true)); oknoPoZamknieciu(() => setTimeout(() => wynik(false), 0)); });
+  const nazwa = lstr(plik.name, 80) || t('obrazek'), tak = await new Promise(wynik => { askPop(oknoKotwica(at), { title: tlem ? t('Obrazek na tło') : naP ? t('Obrazek na pulpit') : t('Obrazek na Start'), text: t(tlem ? (naP ? 'Zrobić z „{0}” ({1}) tło tego pulpitu? Obrazek zostanie w domu i zobaczy go każdy, kto wejdzie do Jaskini.' : 'Zrobić z „{0}” ({1}) tło Startu? Zostanie w domu i zobaczy go każdy, kto wejdzie do Jaskini.') : naP ? 'Położyć „{0}” ({1}) na tym pulpicie? Obrazek zostanie w domu i zobaczy go każdy, kto wejdzie do Jaskini.' : 'Położyć „{0}” ({1}) na Starcie? Zostanie w domu i zobaczy go każdy, kto wejdzie do Jaskini.', nazwa, oknoRozmiar(m.u8.length)), ok: tlem ? t('Ustaw tło') : t('Połóż'), okClass: '', cancel: t('Nie') }, () => wynik(true)); oknoPoZamknieciu(() => setTimeout(() => wynik(false), 0)); });
   if (!tak) return null;
   try { const id = await plikDoDomu(m.u8, nazwa), k = Math.min(1, 320 / m.w, 260 / m.h); return { r: 'rzecz', k: 'plik', id, n: nazwa.replace(/\.[a-z0-9]{2,5}$/i, ''), szer: Math.max(90, Math.round(m.w * k)), wys: Math.max(70, Math.round(m.h * k)) }; } catch (err) { jtoast(t('dom nie przyjął pliku: {0}', String(err && err.message || err).slice(0, 160)), null, 9000); return null; }
 }
@@ -72,11 +73,12 @@ function startSkrot(id) {
   if (T.okno && GOSC_ID.test(T.okno)) return { r: 'rzecz', id: T.okno, k: 'gosc', n: T.name }; if (w.type === 'przyrzad' && w.st.gosc && GOSC_ID.test(w.st.gosc.id || '')) return { r: 'rzecz', id: w.st.gosc.id, k: 'gosc', n: winTitle(id) };
   return TYPES[w.type] && TYPES[w.type].group ? { r: 'okno', okno: w.type } : null;
 }
-// the Start on the screen, or the one that stands behind another tab: it lives on there and takes things as well
-const startZywy = () => { const l = [...PRZ.values()].filter(p => p.inst && p.inst.api.okno.w > 0); return (l.find(p => p.box.isConnected && p.box.clientWidth) || l[0] || {}).inst?.api || null; };
+// the Start on the screen, or the one that stands behind another tab: it lives on there and takes things as well. A desk of a tab is not Start (54c-podloga.js)
+const maStart = L0 => !!(L0.podloga && L0.podloga.start) || Object.values(L0.wins).some(q => q.type === 'przestrzen'), startWidac = () => [...PRZ.values()].some(p => p.start && p.box.isConnected && p.box.clientWidth > 0);
+const startZywy = () => { const l = [...PRZ.values()].filter(p => p.start && p.inst && p.inst.api.okno.w > 0); return (l.find(p => p.box.isConnected && p.box.clientWidth) || l[0] || {}).inst?.api || null; };
 function startPoloz(wpis) {
-  const api = startZywy(), nazwa = startOpisz(wpis).nazwa || wpis.n || '', pokaz = { label: t('Pokaż'), act: () => { const s = store.spaces.find(x => Object.values(x.L.wins).some(q => q.type === 'przestrzen')); if (s) setSpace(s.id); else openWinOfType('przestrzen', { w: 0.8, h: 0.86 }); } };
-  if (api && api.poloz(wpis)) { jtoast(t('„{0}” leży na Starcie.', nazwa), document.querySelector('.prz-scena')?.offsetWidth ? null : pokaz, 8000); return; }
+  const api = startZywy(), nazwa = startOpisz(wpis).nazwa || wpis.n || '', pokaz = { label: t('Pokaż'), act: () => { const s = store.spaces.find(x => maStart(x.L)); if (s) setSpace(s.id); else openWinOfType('przestrzen', { w: 0.8, h: 0.86 }); } };
+  if (api && api.poloz(wpis)) { jtoast(t('„{0}” leży na Starcie.', nazwa), startWidac() ? null : pokaz, 8000); return; }
   let l = []; try { l = arr(JSON.parse(lsGet(START_CZEKA) || '[]')); } catch { /* a broken note: start a new one */ } lsSet(START_CZEKA, JSON.stringify([...l, wpis].slice(-20)));
   jtoast(t('„{0}” leży na Starcie.', nazwa), pokaz, 8000);
 }
@@ -84,40 +86,47 @@ function startPoloz(wpis) {
    projects at once; nothing is changed until he takes it. On 15 Dec he told Astra: „do tego taki pulpit możesz zostawic i dać mi przejąć pracę” */
 let startUkladCzeka = null;
 function startUklad(co) {
-  const ma = s => Object.values(s.L.wins).some(q => q.type === 'przestrzen'), teraz = store.spaces.find(s => s.id === store.cur), sp = teraz && ma(teraz) ? teraz : store.spaces.find(s => s.preset === 'start' && ma(s)) || store.spaces.find(ma);
-  startUkladCzeka = { co, od: Date.now() }; if (sp && sp.id !== store.cur) setSpace(sp.id); if (L.max && L.wins[L.max] && L.wins[L.max].type !== 'przestrzen') toggleMax(L.max); if (!allIds().some(id => L.wins[id].type === 'przestrzen')) openWinOfType('przestrzen', { w: 0.8, h: 0.86 });
-  const id = allIds().find(x => L.wins[x].type === 'przestrzen') || null; if (phone && id && phoneCurrent() !== id) phoneSwitch(id); setTimeout(startUkladPokaz, 0); return id;
+  const ma = s => maStart(s.L), teraz = store.spaces.find(s => s.id === store.cur), sp = teraz && ma(teraz) ? teraz : store.spaces.find(s => s.preset === 'start' && ma(s)) || store.spaces.find(ma);
+  startUkladCzeka = { co, od: Date.now() }; if (sp && sp.id !== store.cur) setSpace(sp.id); if (L.max && L.wins[L.max] && L.wins[L.max].type !== 'przestrzen') toggleMax(L.max); if (!maStart(L)) openWinOfType('przestrzen', { w: 0.8, h: 0.86 });
+  const id = allIds().find(x => L.wins[x].type === 'przestrzen') || null; if (phone && id && phoneCurrent() !== id) phoneSwitch(id); else if (phone && !id) telPulpit(); setTimeout(startUkladPokaz, 0); return id;
 }
 function startUkladPokaz() {
-  const c = startUkladCzeka, p = c && [...PRZ.values()].find(q => q.inst && q.box.isConnected && q.box.clientWidth > 0 && q.inst.api.okno.w > 0); if (!p) return;
+  const c = startUkladCzeka, p = c && [...PRZ.values()].find(q => q.start && q.inst && q.box.isConnected && q.box.clientWidth > 0 && q.inst.api.okno.w > 0); if (!p) return;
   startUkladCzeka = null; if (Date.now() - c.od > 30000) return;
   // windows over Start would cover what he came to see: they go down to its bar, as with D, and „Nie teraz” gives them back
   const zeszly = !phone && startNadStartem().length > 0 && startPokazPulpit() !== false;
   p.inst.api.pokazUklad(c.co, { poNie: zeszly ? () => { if (!startNadStartem().length) startPokazPulpit(); } : null }).catch(err => console.error(err));
 }
-function startWez(api) { // Start stands: what waited for it lies down in a row from the middle
+function startWez(api, box) { // Start stands: what waited for it lies down in a row from the middle
   startUkladPokaz();
   let l = []; try { l = arr(JSON.parse(lsGet(START_CZEKA) || '[]')); } catch { /* nothing readable waits */ } if (!l.length) return; lsSet(START_CZEKA, '[]');
-  const b = document.querySelector('.prz-scena')?.getBoundingClientRect(); l.forEach((w, i) => api.poloz(w, b && { x: b.left + b.width / 2 + 26 * i, y: b.top + b.height / 2 + 26 * i }));
+  const b = (box || document).querySelector('.prz-scena')?.getBoundingClientRect(); l.forEach((w, i) => api.poloz(w, b && { x: b.left + b.width / 2 + 26 * i, y: b.top + b.height / 2 + 26 * i }));
 }
 /* ---------- the windows over Start, on its lower edge ----------
    A desk with windows over it needs the place where they are counted (his 18:15: „pulpitu jak windowsie i w linuxach”; 23 Dec: he looked for a window he had put away).
    A button is a window: a click brings it to the front, a click on the one in front puts it away, the next one gives it back as it was. The last button shows the desk and
    gives the windows back (D). They sleep the way a window carried past the edge sleeps (50-shell.js), so a game goes on where it stood; `pas` says that this bar holds the button. */
-const startNadStartem = () => { const kol = Object.keys(L.wins); return L.floats.filter(f => !f.przy && L.wins[f.id] && L.wins[f.id].type !== 'przestrzen').map(f => f.id).sort((a, b) => kol.indexOf(a) - kol.indexOf(b)); };
+const startNadStartem = () => { const kol = Object.keys(L.wins), l = pulpitTu() ? allIds().filter(id => !czyjBok(id)) : L.floats.filter(f => !f.przy && L.wins[f.id] && L.wins[f.id].type !== 'przestrzen').map(f => f.id); return l.sort((a, b) => kol.indexOf(a) - kol.indexOf(b)); }; // under a tab that is a desk it counts every window, also those of the grid
 /* What sleeps at the lower edge has its button here too, a tile of the layout like a window over the desk: as a button of that edge it lay on the legend, on the names or on the zoom
    (his recording, 24 Dec, 0:36: „Puls” over the zoom) */
 const naPasku = c => !!c.pas || c.side === 'bottom';
 const startSpiace = () => (L.closed || []).filter((c, i, l) => naPasku(c) && (!c.grp || l.findIndex(x => x.grp === c.grp) === i));
-const startPasStoi = (bez = null) => !phone && !L.max && [...PRZ].some(([id, p]) => id !== bez && startDol(p)); // bez: Start itself in the hand takes its strip along
+/* A window keeps its place on the strip, asleep and awake: the head has to know where to look (his 19 Dec: „nigdy nie może moja głowa zrobić standardu że wie gdzie patrzeć”; a stranger's
+   hand, 24 Dec: two buttons changed places after hiding and giving back). It gets the next number when it first comes there */
+function pasKolej() {
+  const l = [...startNadStartem().map(id => ({ id, w: L.wins[id] })), ...startSpiace().map(c => ({ c, w: c.win }))]; let n = Math.max(0, ...l.map(x => x.w.pas || 0));
+  for (const x of l) if (!x.w.pas) x.w.pas = ++n; return l.sort((a, b) => a.w.pas - b.w.pas);
+}
+const startPasStoi = (bez = null) => !phone && (pulpitTu() || !L.max && [...PRZ].some(([id, p]) => id !== bez && startDol(p))); // bez: Start itself in the hand takes its strip along
 /* The strip itself (with the zoom, the legend and those buttons). Where it stands at the bottom of the stage, a window on a half ends above it, as above the taskbar of a system */
 const startDol = p => { const d = p.pasOkien && p.pasOkien.parentElement; return d && d.offsetHeight ? d : null; };
 let startPasByl = '';
-const startPasJest = () => [...PRZ.values()].map(p => (startDol(p) ? 1 : 0)).join('');
+const startPasJest = () => [...PRZ.values()].filter(p => !p.podloga).map(p => (startDol(p) ? 1 : 0)).join('');
 function startPodloga(Hh) { // asked by apply() alone, so it also remembers what the screen was drawn for
-  startPasByl = startPasJest(); for (const [id, p] of PRZ) { const r = rects.wins[id], d = r && r.y + r.h > Hh - 2 && startDol(p); if (d) return d.offsetHeight + 1; } return 0;
+  startPasByl = startPasJest(); if (pulpitTu()) return PP_PAS; for (const [id, p] of PRZ) { const r = rects.wins[id], d = r && r.y + r.h > Hh - 2 && startDol(p); if (d) return d.offsetHeight + 1; } return 0;
 }
 function startPasPx() { // the strip in px of the stage, for the picture of a window going down onto it
+  if (pulpitTu()) return { x: 0, y: stage.clientHeight - PP_PAS, w: stage.clientWidth, h: PP_PAS };
   const d = [...PRZ.values()].map(startDol).find(Boolean), s = stageRect(), r = d && d.getBoundingClientRect(); return r ? { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height } : { x: 0, y: s.height - 24, w: s.width, h: 24 };
 }
 /* Start comes up a second or more after the windows, and its strip with it. Until 24 Dec the buttons of the windows put away on it were drawn on the lower edge meanwhile, and nobody took them off
@@ -129,24 +138,35 @@ function startWstaje() {
   if (!startOd) { startOd = Date.now(); setTimeout(() => { if (startOd) apply(); }, 8100); } return Date.now() - startOd < 8000;
 }
 const startPasRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => requestAnimationFrame(() => { if (startPasJest() !== startPasByl) apply(); })) : null;
-function startUspij(ids, razem = null) {
-  const s = stage.getBoundingClientRect(), wpisy = ids.map(id => { const g = document.querySelector(`.prz-okna button[data-okno="${CSS.escape(id)}"]`), r = g && g.getBoundingClientRect(), e = closedEntry(id, 'bottom', r && s.width ? clamp((r.left + r.width / 2 - s.left) / s.width, 0, 1) : 0.5); return e && Object.assign(e, { pas: 1 }, razem ? { razem } : {}); }).filter(Boolean); if (!wpisy.length) return false;
+function startUspij(ids, razem = null, cale = null) { // cale: the one that had the whole field comes back to it
+  const s = stage.getBoundingClientRect(), wpisy = ids.map(id => { const g = document.querySelector(`.prz-okna button[data-okno="${CSS.escape(id)}"]`), r = g && g.getBoundingClientRect(), e = closedEntry(id, 'bottom', r && s.width ? clamp((r.left + r.width / 2 - s.left) / s.width, 0, 1) : 0.5); return e && Object.assign(e, { pas: 1 }, razem ? { razem } : {}, id === cale ? { max: true } : {}); }).filter(Boolean); if (!wpisy.length) return false;
   return commit(razem ? t('pulpit na wierzchu') : t('uśpienie okna {0}', tname(ids[0])), () => { let n = 0; for (const e of wpisy) if (closeWin(L, e.id)) { L.closed = (L.closed || []).filter(c => c.id !== e.id); L.closed.push(e); n++; } trimClosed(L); return n ? undefined : false; });
 }
-function startPokazPulpit() { // all of them at once, and back the same way, in the order they stood
-  const na = L.floats.filter(f => !f.przy && L.wins[f.id] && L.wins[f.id].type !== 'przestrzen').map(f => f.id); if (na.length) return startUspij(na, Date.now());
+function startPokazPulpit() { // all of them at once, and back the same way, in the order they stood; from a desk the grid goes too and comes back as it was
+  const na = pulpitTu() ? [...leafIds(L.tree), ...L.floats.filter(f => !f.przy).map(f => f.id)] : L.floats.filter(f => !f.przy && L.wins[f.id] && L.wins[f.id].type !== 'przestrzen').map(f => f.id); if (na.length) return startUspij(na, Date.now(), pulpitTu() ? L.max : null);
   const sp = startSpiace().filter(c => c.razem), ost = sp.length ? Math.max(...sp.map(c => c.razem)) : 0, l = sp.filter(c => c.razem === ost); if (!l.length) return false;
-  return commit(t('okna z powrotem nad pulpitem'), () => { L.closed = L.closed.filter(c => !l.includes(c)); for (const c of l) { const id = !(L.wins[c.id] || (RT.has(c.id) && RT.get(c.id).space !== space.id)) ? c.id : newWinId(); L.wins[id] = clone(c.win); L.floats.push({ id, ...c.float }); bokOddaj(id, c.bok); } });
+  return commit(t('okna z powrotem nad pulpitem'), () => {
+    const kaf = l.filter(c => !c.float), nowe = new Map(), drz = kaf.length && !L.tree && kaf[0].before ? prunePart(kaf[0].before, new Set(kaf.map(c => c.id))) : null; let cale = null; L.closed = L.closed.filter(c => !l.includes(c));
+    for (const c of l) { const id = !(L.wins[c.id] || (RT.has(c.id) && RT.get(c.id).space !== space.id)) ? c.id : newWinId(); nowe.set(c.id, id); L.wins[id] = clone(c.win); if (c.float) L.floats.push({ id, ...c.float }); if (c.max) cale = id; }
+    if (drz && sameSet(leafIds(drz), kaf.map(c => c.id))) L.tree = mapLeaves(drz, x => leaf(nowe.get(x.id)));
+    else for (const c of kaf) { const id = nowe.get(c.id); if (wrocNaMiejsce(L, leaf(id), c.before && replaceLeaf(c.before, c.id, id), c.byly, stage.clientWidth, stage.clientHeight)) continue; L.floats.push({ id, x: 0, y: 0, w: 0.4, h: 0.4, anchor: anchorFor(L.tree, c.before, [c.id], c.anchor) }); dockBack(L, id); }
+    for (const c of l) bokOddaj(nowe.get(c.id), c.bok); if (cale) L.max = cale;
+  });
 }
-function startPasKlik(id) { const wierzch = L.floats.filter(f => !f.przy).at(-1); if (wierzch && wierzch.id === id) startUspij([id]); else naWierzch(id); }
-function startPasRysuj() {
-  for (const p of PRZ.values()) {
-    const el = p.pasOkien; if (!el || !el.isConnected) continue; if (startPasRO && !p.pasWidac) { p.pasWidac = 1; startPasRO.observe(el.parentElement); }
-    const na = phone ? [] : startNadStartem(), sp = phone ? [] : startSpiace(), wierzch = (L.floats.filter(f => !f.przy).at(-1) || {}).id, znak = JSON.stringify([na.map(id => [id, winTitle(id), L.wins[id].type]), sp.map(c => [c.key, closedName(c)]), wierzch]); if (el.dataset.znak === znak) continue; el.dataset.znak = znak;
-    const guzik = (nazwa, glif, kl, tytul, act, menu, id) => { const b = h('button', { class: 'prz-ok ' + kl, type: 'button', title: tytul, ...(id ? { 'data-okno': id } : {}), onclick: e => { e.stopPropagation(); act(); } }, icon(glif, 13), h('span', { text: nazwa })); b.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); menu(e, b); }); b.addEventListener('auxclick', e => { if (e.button === 1 && id) { e.preventDefault(); closeW(id); } }); return b; };
-    fill(el, ...na.map(id => guzik(winTitle(id), typeOf(L.wins[id]).glyph, id === wierzch ? 'gora' : '', id === wierzch ? t('{0}: klik chowa, następny oddaje', winTitle(id)) : t('{0}: klik daje na wierzch', winTitle(id)), () => startPasKlik(id), (e, b) => winMenu(id, b, { x: e.clientX, y: e.clientY }), id)),
-      ...sp.map(c => guzik(closedName(c), typeOf(c.win).glyph, 'spi', t('{0}: schowane, klik oddaje takie, jakie było', closedName(c)), () => restoreClosed(c.key), (e, b) => openMenu(b, [{ head: closedName(c) }, { label: t('Przywróć'), icon: 'restore', act: () => restoreClosed(c.key) }, { label: t('Zapomnij'), icon: 'close', act: () => forgetClosed(c.key) }], { x: e.clientX, y: e.clientY }))),
-      na.length || sp.some(c => c.razem) ? h('button', { class: 'prz-ok pulp', type: 'button', title: na.length ? t('Pokaż pulpit: chowa wszystkie okna nad nim (D)') : t('Oddaj okna, które stały nad pulpitem (D)'), 'aria-label': na.length ? t('Pokaż pulpit') : t('Oddaj okna'), onclick: e => { e.stopPropagation(); startPokazPulpit(); } }, icon(na.length ? 'minim' : 'restore', 13)) : null);
+/* the window in front: a click on its button puts it away, a click on any other one brings that one to the front */
+const pasNaGorze = () => { const f = L.floats.filter(x => !x.przy).at(-1); return L.max && !(pulpitTu() && isFloat(L.max)) ? L.max : f ? f.id : pulpitTu() && L.focus && hasLeaf(L.tree, L.focus) ? L.focus : null; };
+function startPasKlik(id) { if (pasNaGorze() === id) minimalizuj(id); else naWierzch(id); }
+function startPasRysuj() { // one strip for Start and for a tab that is a desk; there the button that shows the desk stands apart, at the right end
+  if (!PRACE.lista && !PRACE.wait && hasMiejsce() && allIds().some(id => L.wins[id].st && L.wins[id].st.zywaDom)) praceCzytaj().then(l => l && startPasRysuj()).catch(() => {}); // the works' own names
+  const cele = [...[...PRZ.values()].filter(p => !p.podloga).map(p => ({ el: p.pasOkien, p })), ...(pulpitTu() && PDL.okna ? [{ el: PDL.okna, pulp: PDL.pulp }] : [])];
+  for (const { el, p, pulp } of cele) {
+    if (!el || !el.isConnected) continue; if (p && startPasRO && !p.pasWidac) { p.pasWidac = 1; startPasRO.observe(el.parentElement); }
+    const kol = phone ? [] : pasKolej(), wierzch = pasNaGorze(), na = kol.some(x => x.id), oddaje = kol.some(x => x.c && x.c.razem), znak = JSON.stringify([kol.map(x => (x.id ? [x.id, winTitle(x.id), L.wins[x.id].type] : [x.c.key, closedName(x.c)])), wierzch, na, oddaje]); if (el.dataset.znak === znak) continue; el.dataset.znak = znak;
+    const guzik = (nazwa, glif, kl, tytul, act, menu, id, spi) => { const b = h('button', { class: 'prz-ok ' + kl, type: 'button', title: tytul, ...(id ? { 'data-okno': id } : spi ? { 'data-spi': spi } : {}), onclick: e => { e.stopPropagation(); act(); } }, icon(glif, 13), h('span', { text: nazwa })); b.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); menu(e, b); }); b.addEventListener('auxclick', e => { if (e.button === 1 && id) { e.preventDefault(); closeW(id); } }); return b; };
+    const pokaz = na || oddaje ? h('button', { class: 'prz-ok pulp', type: 'button', title: na ? t('Pokaż pulpit: chowa wszystkie okna nad nim (D)') : t('Oddaj okna, które stały nad pulpitem (D)'), 'aria-label': na ? t('Pokaż pulpit') : t('Oddaj okna'), onclick: e => { e.stopPropagation(); startPokazPulpit(); } }, icon(na ? 'minim' : 'restore', 13)) : null;
+    fill(el, ...kol.map(({ id, c }) => (id ? guzik(winTitle(id), typeOf(L.wins[id]).glyph, id === wierzch ? 'gora' : '', id === wierzch ? t('{0}: klik chowa, następny oddaje', winTitle(id)) : t('{0}: klik daje na wierzch', winTitle(id)), () => startPasKlik(id), (e, b) => winMenu(id, b, { x: e.clientX, y: e.clientY }), id)
+      : guzik(closedName(c), typeOf(c.win).glyph, 'spi', t('{0}: schowane, klik oddaje takie, jakie było', closedName(c)), () => restoreClosed(c.key), (e, b) => openMenu(b, [{ head: t('Okno: {0}', closedName(c)) }, { label: t('Przywróć'), desc: t('takie, jakie było, na swoje miejsce'), icon: 'restore', act: () => restoreClosed(c.key) }, { sep: true }, { label: t('Zamknij okno'), icon: 'close', danger: true, act: () => forgetClosed(c.key) }], { x: e.clientX, y: e.clientY }), null, c.id))), pulp ? null : pokaz);
+    if (pulp) fill(pulp, pokaz);
   }
 }
 const startPowloka = () => ({ pasekOkien: h('div', { class: 'prz-okna', role: 'toolbar', 'aria-label': t('Okna nad Startem') }), pokazPulpit: startPokazPulpit, ikona: (g, px) => icon(startZnak(g), px), opiszPolozona: startOpisz, obrazPolozonej: startObraz, otworzPolozona: startOtworz, wybierzDoPolozenia: startWybierz, plikNaStart: startPlik, obrazTla: startObrazTla, tla: startTla, tloZPliku: startTloZPliku, zAdresu: startZAdresu,

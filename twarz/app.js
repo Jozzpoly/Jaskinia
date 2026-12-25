@@ -1496,7 +1496,7 @@ function repoView(r) {
   const fam = FAM[r.family];
   const key = 'repo:' + r.name;
   const decl = r.branches.filter(b => b.roles.includes('wskazana'));
-  const header = h('section', { class: 'card-h', 'aria-labelledby': 'h-repo' },
+  const header = h('section', { class: 'card-h', 'aria-labelledby': 'h-repo', 'data-reka-repo': r.name },
     sigil(r, 148),
     h('div', { style: { minWidth: 0 } },
       kadrKarty(r),

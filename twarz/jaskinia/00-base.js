@@ -37,11 +37,11 @@ const PREF_CHOICES = {
   density: ['auto', 'zwarta', 'srednia', 'duza'],
   lang: ['pl', 'en'],
   wheel: ['zoom', 'pan'],
-  motion: ['auto', 'full', 'less'],
+  motion: ['auto', 'full', 'less'], okna: ['miesiste', 'spokojne', 'stoja'],
   games: ['auto', 'okno', 'karta'],
   pixels: ['ostre', 'gladkie'],
 };
-const PREFS_DEF = { theme: 'jaskinia', scheme: 'auto', life: 'zielen', density: 'auto', cz: 1, lang: 'pl', wheel: 'zoom', tips: true, motion: 'auto', games: 'auto', pixels: 'ostre', pv: 3 };
+const PREFS_DEF = { theme: 'jaskinia', scheme: 'auto', life: 'zielen', density: 'auto', cz: 1, lang: 'pl', wheel: 'zoom', tips: true, motion: 'auto', okna: 'miesiste', games: 'auto', pixels: 'ostre', pv: 3 };
 function sanitizePrefs(p) {
   const out = { ...PREFS_DEF };
   if (!p || typeof p !== 'object') return out;

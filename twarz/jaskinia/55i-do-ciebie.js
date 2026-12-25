@@ -44,10 +44,10 @@ const doCiebie = () => slowaDoCiebie().filter(x => x.nowe);
 const DC_K = 'do-ciebie', DC_ILE = 80;
 function dcWatek(watki) {
   const l = slowaDoCiebie(watki).slice(-DC_ILE), nowe = l.filter(x => x.nowe), skad = new Map(l.map(x => [x.s.id, x.w])), dom = rzWszyscyId();
-  if (!l.length) return null;
+  if (!l.length && !(typeof pulpityDoMnie === 'function' && pulpityDoMnie().length)) return null; // a desk left for him stands there also without a word
   for (const s of RZ.slowa.values()) if (rzAutor(s).ja && skad.has(s.cechy.odpowiada_na) && !skad.has(s.id)) { l.push({ s }); skad.set(s.id, skad.get(s.cechy.odpowiada_na)); }
   const slowa = l.map(x => x.s).sort((x, y) => (x.utworzono < y.utworzono ? -1 : 1));
-  return { k: DC_K, doCiebie: true, slowa, dotyczy: dom ? [dom] : [], skad, ost: l.filter(x => x.a).pop().s, noweId: nowe.map(x => x.s.id), doKiedy: nowe.map(x => [x.k, x.s.utworzono]), nowe: nowe.length, nazwa: { co: 'do Ciebie', nazwa: t('Do Ciebie') }, kanal: null, wszyscy: false, cicho: false, stan: null };
+  return { k: DC_K, doCiebie: true, slowa, dotyczy: dom ? [dom] : [], skad, ost: (l.filter(x => x.a).pop() || {}).s || null, noweId: nowe.map(x => x.s.id), doKiedy: nowe.map(x => [x.k, x.s.utworzono]), nowe: nowe.length, nazwa: { co: 'do Ciebie', nazwa: t('Do Ciebie') }, kanal: null, wszyscy: false, cicho: false, stan: null };
 }
 /* In a wide window: the matters in which somebody speaks to him, each whole and in its own talk, so that he sees what an answer answers. They go by the newest word to him or
    his answer to it, not by what we went on saying to each other */
@@ -93,10 +93,10 @@ function dcPokaz() {
   DC.btn.hidden = miejsceJa !== true;
   if (miejsceJa !== true) return;
   DC.widz = lsGet(KEY_RZ_WIDZ) || '';
-  const l = DC.lista = doCiebie(), n = l.length, ost = l[n - 1];
+  const l = DC.lista = doCiebie(), stoly = typeof pulpityNieWidziane === 'function' ? pulpityNieWidziane().length : 0, n = l.length + stoly, ost = l[l.length - 1];
   DC.btn.classList.toggle('jest', n > 0);
   DC.btn.querySelector('.cz-ile').textContent = n ? (n > 99 ? '99+' : String(n)) : '';
-  DC.btn.title = !n ? t('Rozmowa: nic nowego do Ciebie') : n === 1 ? t('Rozmowa: 1 nowe słowo do Ciebie, od {0}', ost.a.imie) : t('Rozmowa: nowe słowa do Ciebie: {0}, ostatnie od {1}', n, ost.a.imie);
+  DC.btn.title = !n ? t('Rozmowa: nic nowego do Ciebie') : stoly ? t('Rozmowa: czeka na Ciebie nowe stanowisko ({0}), nowych słów: {1}', stoly, l.length) : n === 1 ? t('Rozmowa: 1 nowe słowo do Ciebie, od {0}', ost.a.imie) : t('Rozmowa: nowe słowa do Ciebie: {0}, ostatnie od {1}', n, ost.a.imie);
   DC.btn.setAttribute('aria-label', DC.btn.title);
   if (!RZ.ucz || !RZ.t) return;
   if (!DC.znane) { DC.znane = new Set(l.map(x => x.s.id)); return; } // what was there when the page opened stands in the number; a bubble is for what comes
@@ -112,7 +112,7 @@ function dcPokaz() {
 }
 /* the button in the bar (50-shell.js puts it before „Czeka na Ciebie”) */
 function rozmowaGuzik() {
-  DC.btn = h('button', { class: 'jk-rz-b', type: 'button', hidden: true, onclick: () => { DC.dymek?.remove(); if (DC.lista.length) dcOtworz(); else openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); } }, icon('t_rozmowa', 15), h('span', { class: 'cz-ile' }));
+  DC.btn = h('button', { class: 'jk-rz-b', type: 'button', hidden: true, onclick: () => { DC.dymek?.remove(); if (DC.lista.length || (typeof pulpityDoMnie === 'function' && pulpityDoMnie().length)) dcOtworz(); else openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); } }, icon('t_rozmowa', 15), h('span', { class: 'cz-ile' }));
   return DC.btn;
 }
 /* boot (50-shell.js) calls this once the door said whose browser it is */

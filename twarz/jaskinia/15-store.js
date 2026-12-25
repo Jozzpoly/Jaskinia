@@ -143,7 +143,8 @@ function repair(st) {
   for (const [k, n] of Object.entries(st.notes)) if (!n || typeof n !== 'object' || typeof n.text !== 'string') delete st.notes[k];
   const seenSp = new Set(), seenWin = new Set(), good = [];
   const prev = store; store = st;
-  for (const sp of arr(st.spaces)) {
+  for (const sp0 of arr(st.spaces)) {
+    const sp = zDrutu(sp0);
     if (!sp || typeof sp !== 'object') continue;
     const name = typeof sp.name === 'string' && sp.name.trim() ? sp.name.slice(0, 60) : 'Układ';
     if (!validLayout(sp.L, TYPES)) {
@@ -175,7 +176,8 @@ function repair(st) {
   if (!R[st.sel]) st.sel = defaultSel();
   st.saved = st.saved.filter(x => x && typeof x.id === 'string' && x.data && typeof x.data === 'object' && (x.kind === 'space' || x.kind === 'all'));
   st.trash = st.trash.filter(x => x && typeof x.id === 'string' && typeof x.kind === 'string').slice(0, TRASH_MAX);
-  for (const k of Object.keys(st.views)) if (!seenWin.has(k) || !st.views[k] || typeof st.views[k] !== 'object') delete st.views[k];
+  const pulpity = new Set(good.filter(sp => sp.L.podloga).flatMap(sp => ['p:' + sp.id, 'p:' + sp.id + ':t'])); // where his eye stood over a desk under the windows, on a computer and on a phone (54c-podloga.js)
+  for (const k of Object.keys(st.views)) if (!(seenWin.has(k) || pulpity.has(k)) || !st.views[k] || typeof st.views[k] !== 'object') delete st.views[k];
   return st;
 }
 /* ---------- windows of this card alone ----------
@@ -224,7 +226,7 @@ function zOknamiKarty(st, lista) {
     const sp = st.spaces.find(s => s.id === x.u) || st.spaces.find(s => s.id === st.cur) || st.spaces[0];
     if (!sp || sp.L.wins[x.id]) continue;
     sp.L.wins[x.id] = x.w;
-    if (x.f) sp.L.floats.push(x.f); else sp.L.tree = splitAt(sp.L.tree, leafIds(sp.L.tree)[0], 'bottom', x.id, 0.5);
+    if (x.f) sp.L.floats.push(x.f); else if (!sp.L.tree) sp.L.floats.push({ id: x.id, x: 0.2, y: 0.1, w: 0.6, h: 0.78, anchor: null }); else sp.L.tree = splitAt(sp.L.tree, leafIds(sp.L.tree)[0], 'bottom', x.id, 0.5);
     for (const b of arr(x.boki)) if (!sp.L.wins[b.f.id]) { sp.L.wins[b.f.id] = b.w; sp.L.floats.push(b.f); }
     if (x.max) { sp.L.max = x.id; sp.L.lens = x.lens; }
     if (x.fokus) sp.L.focus = x.id;
@@ -292,7 +294,7 @@ function loadStore() {
   if (lsGet('jaskinia:start:otwieraj') === '1') { const sp = out.spaces.find(x => x.preset === 'start'); if (sp) out.cur = sp.id; }
   synced(raw, out);
   if (!st) zapamietajUrodzenie(out);
-  if (raw == null || JSON.stringify(out) !== raw) dirty = true; // a repaired or migrated state is written at the next chance
+  if (raw == null || JSON.stringify(naDrut(out)) !== raw) dirty = true; // a repaired or migrated state is written at the next chance
   const karta = oknaKartyWczytaj();
   return karta.length ? repair(zOknamiKarty(out, karta)) : out;
 }
@@ -318,7 +320,7 @@ function ancestorFor(theirs) { return (theirs && theirs.par && known.get(theirs.
 let onForeign = null;   // set by the shell: takes in a state written by another tab (text) before this tab writes
 const asMap = (list, key = 'id') => Object.fromEntries(arr(list).filter(x => x && x[key] != null).map(x => [x[key], JSON.stringify(x)]));
 const jsonMap = o => Object.fromEntries(Object.entries(obj(o)).map(([k, v]) => [k, JSON.stringify(v)]));
-function partsOf(st) { return { spaces: asMap(st.spaces), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane) }; }
+function partsOf(st) { return { spaces: asMap(arr(st.spaces).map(zDrutu)), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane) }; }
 function synced(text, st) {
   lastText = text; base = partsOf(st);
   if (st && st.rev) { known.set(st.rev, base); while (known.size > 16) known.delete(known.keys().next().value); }
@@ -354,21 +356,41 @@ function mergeSpace(bv, ov, tv) {
   const take = (f, q) => { const b = f(sB), o = f(sO), t0 = f(sT); if (o === t0 || t0 === b) return { s: sO }; if (o === b) return { s: sT }; return { s: sO, clash: !q }; };
   const sh = take(shape), nm = take(named), qu = take(quiet, true);
   const wm = merge3(sB ? jsonMap(sB.L.wins) : {}, jsonMap(sO.L.wins), jsonMap(sT.L.wins), a => a), wins = wm.out;
-  const out = clone(sO);
+  const out = clone(sO), pul = scalPulpit(sB, sO, sT); // the desk of the tab: by the things on it, whichever side won the windows
   out.name = nm.s.name; out.preset = nm.s.preset; out.purpose = nm.s.purpose; if (nm.s.dom) out.dom = clone(nm.s.dom); else delete out.dom;
   out.L = { ...clone(sh.s.L), stats: clone(qu.s.L.stats), focus: qu.s.L.focus, wins: {} };
   const ids = new Set([...leafIds(out.L.tree), ...arr(out.L.floats).map(f => f.id)]);
+  if (pul.v) out.L.podloga = clone(pul.v); else delete out.L.podloga;
+  if (!out.L.tree && !out.L.podloga) out.L.podloga = clone(sh.s.L.podloga || nowaPodloga()); bezPustejPodlogi(out.L);
   for (const id of ids) out.L.wins[id] = wins[id] ? JSON.parse(wins[id]) : (sh.s.L.wins[id] ? clone(sh.s.L.wins[id]) : { type: 'wybor', z: 1, pin: null, st: {} });
   if (out.L.focus && !ids.has(out.L.focus)) out.L.focus = null;
   if (out.L.max && !ids.has(out.L.max)) out.L.max = null;
-  return { v: JSON.stringify(out), clash: !!(sh.clash || nm.clash || wm.lost.length) };
+  return { v: JSON.stringify(out), clash: !!(sh.clash || nm.clash || wm.lost.length || pul.przegrany), pulpit: pul.przegrany ? sT : null };
+}
+// by the things on the desk (pulpity-w-domu.mjs, a module: it comes in with the house, 55-feedback.js); without it the desk is taken whole
+let scalPodloge = null;
+function scalPulpit(sB, sO, sT) {
+  const b = sB && sB.L.podloga, o = sO.L.podloga, t0 = sT.L.podloga, j = JSON.stringify;
+  if (scalPodloge) { const w = scalPodloge(b, o, t0); return w.v && w.v.d && o && o.d && j(w.v.d).length > PODLOGA_ZNAKOW * 2 ? { v: o, przegrany: t0 } : w; } // two full desks do not fit in one: this one stays whole and the other waits whole among the saved layouts, instead of either losing a note
+  if (o && o.d && t0 && !t0.d && !t0.start) return { v: o, przegrany: null }; // only a sign of what the house holds: it never covers what lies here
+  if (j(o) === j(t0) || j(t0) === j(b)) return { v: o, przegrany: null };
+  if (j(o) === j(b)) return { v: t0, przegrany: null };
+  return { v: o || t0, przegrany: o ? t0 : null };
+}
+/* what lost a real conflict on a desk also waits among the saved layouts, with its name and the hour */
+function pulpitDoZapisanych(zapisy, strona) {
+  const id = 'zp' + sig(strona.L.podloga);
+  if (zapisy.some(x => x.id === id)) return;
+  const kiedy = new Date();
+  zapisy.unshift({ id, kind: 'space', name: t('Pulpit „{0}” z drugiego urządzenia, {1}', strona.name, kiedy.toTimeString().slice(0, 5)), at: kiedy.getTime(), from: strona.name, space: strona.id,
+    data: { name: strona.name, preset: strona.preset, purpose: strona.purpose || '', L: clone(strona.L), notes: {}, views: {} } });
 }
 /* a layout nobody has touched: it came with Jaskinia (`start`), and his first step in it takes the mark away (pushUndo, 50-shell.js). The windows
    write into it by themselves (the wall lays its cards out), so the mark, not the text, says it. A layout from before the mark (23 Dec), or one an older
    page under /dom/ has changed, is his: the first version judged by the shape alone, and a note he had pinned on the wall went away without
    a copy (second line, 23 Dec) */
 function startowy(sp) {
-  if (sp.start !== 1 || !PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || sp.purpose || arr(sp.L.floats).length || sp.L.max) return false;
+  if (sp.start !== 1 || !PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || sp.purpose || arr(sp.L.floats).length || sp.L.max || sp.L.podloga) return false;
   if (Object.values(sp.L.wins).some(w => w.pin || w.title || arr(obj(w.st).notes).length || obj(w.st).note)) return false;
   return [UKLADY, DAWNE_UKLADY].some(U => U[sp.preset] && ksztaltUkladu(sp.L) === wzorUkladu(U[sp.preset]));
 }
@@ -419,18 +441,31 @@ function cosGinie(nasz, po) {
   const a = partsOf(nasz), b = partsOf(po);
   return Object.entries(a.spaces).some(([k, v]) => b.spaces[k] !== v && u[k] !== bezSamych(v)) || (u[''] !== sig(a.order) && a.order.join('\n') !== b.order.join('\n'));
 }
+/* A page from before the desks (left open since yesterday) knows only the sign of what the house holds, and copies it into the memory the tabs share: into every tab, saved
+   layout and thing in the trash. A sign is never a change, so before two stores are compared the side that has the things on a desk gives them to the one that has the sign;
+   and the place of the eye over a desk, which such a page drops, stays. Before this every desk of the new tab stood empty with „Wczytuję pulpit…” (Fable's helper, 25 Dec) */
+const golyPulpit = p => PODLOGA_OB(p) && !p.d && !p.start;
+function golePulpity(x) { return !!x && typeof x === 'object' && Object.keys(x).some(k => (k === 'podloga' ? golyPulpit(x[k]) : golePulpity(x[k]))); }
+function oddajPulpity(A, B) {
+  let byl = false; const daj = (x, y) => { for (const k of Object.keys(x)) { const a = x[k], b = y[k]; if (!a || !b || typeof a !== 'object' || typeof b !== 'object') continue; if (k !== 'podloga') daj(a, b); else if (golyPulpit(a) && PODLOGA_OB(b.d)) { x[k] = b; byl = true; } } };
+  for (const m of ['spaces', 'saved', 'trash']) for (const [k, a] of Object.entries(A[m])) { const b = B[m][k]; if (b === undefined || a === b || !a.includes('"podloga":')) continue; const x = JSON.parse(a); byl = false; daj(x, JSON.parse(b)); if (byl) A[m][k] = JSON.stringify(x); }
+  for (const [k, v] of Object.entries(B.views)) if (k.startsWith('p:') && A.views[k] === undefined && A.spaces[k.slice(2).replace(/:t$/, '')] !== undefined) A.views[k] = v;
+}
 /* returns { st, lost }: st is the merged store (this tab's cur and sel); lost lists what lost a real conflict, with the side
    it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy. `zDomu`: the first meeting with the
    house, where his layouts from there win, because what wins here goes to every device he has */
 function mergeStores(b0, ours, theirs, zDomu = false) {
   const B0 = b0 || { spaces: {}, order: [], notes: {}, views: {}, saved: {}, trash: {} };
-  const O = partsOf(ours), T = partsOf(theirs);
+  const O = partsOf(ours), T = partsOf(theirs); oddajPulpity(T, O); oddajPulpity(O, T);
   const sp = merge3(B0.spaces, O.spaces, T.spaces, zDomu ? (a, b) => b : a => a);
   // a starting layout he has closed for good is not in the house: touched here by a guest, it does not come back to every device (24 Dec)
   if (zDomu) for (const [k, v] of Object.entries(O.spaces)) if (PRESETS[k] && T.spaces[k] === undefined && sp.out[k] !== undefined) { delete sp.out[k]; sp.lost.push({ k, side: 'ours', v }); }
+  const przegranePulpity = [];
+  if (zDomu) for (const x of sp.lost) if (x.side === 'ours') { const s0 = JSON.parse(x.v), tam = sp.out[x.k] && JSON.parse(sp.out[x.k]); if (s0.L.podloga && s0.L.podloga.d && JSON.stringify(s0.L.podloga) !== JSON.stringify(tam && tam.L.podloga)) przegranePulpity.push(s0); }
   if (!zDomu) for (const x of sp.lost.splice(0)) { // both sides changed one layout: merge it by window instead of choosing one whole
     const m = mergeSpace(B0.spaces[x.k], O.spaces[x.k], T.spaces[x.k]);
     sp.out[x.k] = m.v;
+    if (m.pulpit) przegranePulpity.push(m.pulpit);
     if (m.clash) sp.lost.push({ k: x.k, side: 'theirs', v: T.spaces[x.k] });
   }
   const nt = merge3(B0.notes, O.notes, T.notes, newerNote);
@@ -450,6 +485,7 @@ function mergeStores(b0, ours, theirs, zDomu = false) {
   const parse = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, JSON.parse(v)]));
   const byAt = m => Object.values(m).map(v => JSON.parse(v)).sort((a, b) => (b.at || 0) - (a.at || 0));
   const st = { v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), rev: theirs.rev || null, par: theirs.par || null };
+  for (const s0 of przegranePulpity) pulpitDoZapisanych(st.saved, s0);
   const lost = [...sp.lost.map(x => ({ ...x, kind: 'space', name: JSON.parse(x.v).name })), ...nt.lost.map(x => ({ ...x, kind: 'note', name: noteTitle(JSON.parse(x.v).text) }))];
   return { st, lost };
 }
@@ -509,7 +545,7 @@ function persistNow() {
   const now = lsGet(KEY);
   if (now != null && now !== lastText && onForeign) onForeign(now); // another tab wrote first: merge, then write
   store.par = store.rev || null; store.rev = uid('r'); // this state, grown from the one this tab last shared
-  const zapis = bezOkienKarty(store), txt = JSON.stringify(zapis);
+  const zapis = bezOkienKarty(store), txt = JSON.stringify(naDrut(zapis));
   let ok = lsSet(KEY, txt) === true;
   if (!ok) { trimBackups(Math.max(1, Math.floor(readBackups().length / 2))); ok = lsSet(KEY, txt) === true; }
   if (ok) { synced(txt, zapis); dirty = false; document.dispatchEvent(new CustomEvent('jk:stan')); }
