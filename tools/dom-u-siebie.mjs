@@ -26,7 +26,7 @@ import { DLA_KAZDEGO } from '../worker/biblioteki.mjs';
 
 const KORZEN = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = join(KORZEN, 'public'), SPIS = '/narzedzia/wydania.json';
-const FAKTY = 'https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json', SKAD_FAKTY = process.env.JASKINIA_FAKTY || FAKTY; // JASKINIA_FAKTY: ten sam plik z innej chwili, żeby próby nie zależały od tego, kto dziś co wypchnął
+const FAKTY = 'https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json', SKAD_FAKTY = process.env.JASKINIA_FAKTY || FAKTY; // JASKINIA_FAKTY: ten sam plik z innej chwili, żeby próby nie zależały od tego, kto dziś co wypchnął; adres albo ścieżka na dysku
 const DOBA_MS = 24 * 3600e3;
 const WLASCICIEL = 'probny-wlasciciel', AGENT = 'agent-probny';
 const TYPY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
@@ -73,7 +73,7 @@ function zamknijSiec(katalog, siec, mow) {
     if (adres === FAKTY) {
       if (siec && !(pamiec && Date.now() - pamiec.kiedy < DOBA_MS)) {
         try {
-          const o = await prawdziwy(SKAD_FAKTY);
+          const o = /^https?:/.test(SKAD_FAKTY) ? await prawdziwy(SKAD_FAKTY) : new Response(readFileSync(SKAD_FAKTY));
           if (!o.ok) throw new Error('odpowiedź ' + o.status);
           pamiec = { kiedy: Date.now(), dane: await o.json() };
           if (plik) writeFileSync(plik, JSON.stringify(pamiec));

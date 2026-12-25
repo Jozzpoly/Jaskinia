@@ -36,11 +36,20 @@ const nieznane = arg.filter((n) => !proby.some((p) => p.nazwa === n)); if (niezn
 const lista = arg.length ? proby.filter((p) => arg.includes(p.nazwa)) : proby.filter((_, i) => i % zIlu === ktora - 1);
 const spij = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Spis projektów pobiera się raz na przebieg i każdy dom bierze go z dysku. Do 25 XII pobierał go każdy dom z osobna, sześć maszyn naraz, a gdy GitHub odmówił, dom stał bez projektów
+// i próby mówiły NIE dwa razy z rzędu, choć strona była dobra (pulpit-z-rak i sciana przy #463; u siebie obie zielone).
+const SPIS_ZYWY = 'https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json'; let spis = process.env.JASKINIA_FAKTY || (zywe ? SPIS_ZYWY : STALE);
+if (/^https?:/.test(spis)) {
+  const plik = join(ZRZUTY, 'spis-projektow.json'); let blad = null; mkdirSync(ZRZUTY, { recursive: true });
+  for (let i = 0; i < 6; i++) { if (i) await spij(4000 * i); try { const o = await fetch(spis); if (!o.ok) throw new Error('odpowiedź ' + o.status); const t = await o.text(); JSON.parse(t); writeFileSync(plik, t); blad = null; break; } catch (e) { blad = e; } }
+  if (blad) { console.error('Nie mam spisu projektów (' + blad.message + '), a bez niego próby skłamią. Puść przebieg jeszcze raz.'); process.exit(3); } spis = plik;
+}
+
 let dom = null, uzyty = false, nrDomu = 0;
 async function zgas() { if (!dom) return; const d = dom; dom = null; if (d.p.exitCode !== null) return; await new Promise((r) => { d.p.once('exit', r); d.p.kill(); setTimeout(() => { d.p.kill('SIGKILL'); r(); }, 5000).unref(); }); }
 async function postaw() {
   await zgas(); const log = join(ZRZUTY, `dom-${++nrDomu}.log`), fd = openSync(log, 'w');
-  const p = spawn(process.execPath, ['tools/dom-u-siebie.mjs', '--port', String(PORT), '--od-nowa'], { cwd: KORZEN, stdio: ['ignore', fd, fd], env: { ...process.env, ...(zywe ? {} : { JASKINIA_FAKTY: process.env.JASKINIA_FAKTY || STALE }) } }); closeSync(fd); dom = { p, log };
+  const p = spawn(process.execPath, ['tools/dom-u-siebie.mjs', '--port', String(PORT), '--od-nowa'], { cwd: KORZEN, stdio: ['ignore', fd, fd], env: { ...process.env, JASKINIA_FAKTY: spis } }); closeSync(fd); dom = { p, log };
   for (let i = 0; i < 120; i++) { await spij(500); if (p.exitCode !== null) break; if (/Klucz agenta/.test(readFileSync(log, 'utf8'))) { uzyty = false; return; } }
   throw new Error('dom u siebie nie wstał: ' + readFileSync(log, 'utf8').slice(-600));
 }
