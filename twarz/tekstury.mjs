@@ -86,11 +86,21 @@ export const czyjaBarwa = (st, k, z) => droga(st, k).find((q) => q.barwy && z in
 export const malujaBarwami = (st, id) => ((st && st.kafle) || []).filter((k) => k && droga(st, k).some((q) => q.id === id));
 
 /* ---------- klatki ----------
-   Ruch to kilka kafli po kolei: pierwsza klatka to sam kafel, następne mają `klatkaZ` z jego id, stoją za nim w tej kolejności, biorą jego barwy i maluje się je tak samo. `tempo` na pierwszym: ile milisekund stoi jedna */
+   Ruch to kilka kafli po kolei: pierwsza klatka to sam kafel, następne mają `klatkaZ` z jego id, stoją za nim w tej kolejności, biorą jego barwy i maluje się je tak samo.
+   `tempo` na pierwszym: ile milisekund trwa takt. Klatka stoi jeden takt albo tyle, ile mówi jej `trwa`. `ruch` na pierwszym: 'wahadlo' (tam i z powrotem) albo 'wstecz', bez niego w koło */
 export const TEMPO = 120, pierwszaZ = (st, id) => { const k = kafel(st, id); return k && k.klatkaZ && kafel(st, k.klatkaZ) ? k.klatkaZ : id; };
 export const klatkiZ = (st, id) => { const w = pierwszaZ(st, id); return kafel(st, w) ? [w, ...st.kafle.filter((k) => k && k.klatkaZ === w).map((k) => k.id)] : []; };
 export const tempoZ = (st, id) => clamp(Math.round(+(kafel(st, pierwszaZ(st, id)) || {}).tempo || TEMPO), 20, 5000);
-export const klatkaW = (st, id, ms) => { const l = klatkiZ(st, id); return l.length > 1 ? l[Math.floor(Math.max(0, ms) / tempoZ(st, id)) % l.length] : id; };
+export const trwaZ = (k) => clamp(Math.round(+(k && k.trwa) || 1), 1, 100);
+export function taktyZ(st, id) { // która klatka stoi w kolejnych taktach całego ruchu
+  const l = klatkiZ(st, id), r = l.length > 1 ? kafel(st, l[0]).ruch : ''; return (r === 'wstecz' ? l.slice().reverse() : r === 'wahadlo' ? [...l, ...l.slice(1, -1).reverse()] : l).flatMap((i) => Array(trwaZ(kafel(st, i))).fill(i));
+}
+const TAKTY = new WeakMap(), takty = (st, id) => { if (!st || !Object.isFrozen(st)) return taktyZ(st, id); let m = TAKTY.get(st), t; if (!m) TAKTY.set(st, m = new Map()); t = m.get(id); if (!t) m.set(id, t = taktyZ(st, id)); return t; }; // gra pyta o to przy każdym obrazie, a stan z pracy jest zamrożony
+export const klatkaW = (st, id, ms) => { const t = takty(st, id); return t.length > 1 ? t[Math.floor(Math.max(0, ms) / tempoZ(st, id)) % t.length] : id; };
+// czasy klatek z pliku (ms) → wspólny takt i ile taktów stoi każda
+export function taktZ(czasy) {
+  const c = czasy.map((x) => clamp(Math.round((+x || 100) / 10) * 10, 20, 60000)), nwd = (a, b) => (b ? nwd(b, a % b) : a); let t = c.reduce(nwd); if (t < 20) t = 20; const naj = Math.max(...c); if (naj / t > 100) t = naj / 100; t = Math.min(5000, Math.round(t)); return { tempo: t, trwa: c.map((x) => clamp(Math.round(x / t), 1, 100)) };
+}
 
 /* ---------- odmiany ---------- */
 export const odmianyZ = (st, id) => { const p = pierwszaZ(st, id), w = (kafel(st, p) || {}).odmiana || p; return ((st && st.kafle) || []).filter((k) => k && (k.id === w || k.odmiana === w)).map((k) => k.id); }; // bez klatek: te mają swoje klatkiZ

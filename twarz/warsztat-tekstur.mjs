@@ -30,11 +30,11 @@ export function scalWDol(s, id, wid) {
   dol.px = naZnaki(s, id, piksele(s, k, [{ ...dol, moc: 100, tryb: '', ukryta: 0 }, { ...gora, ukryta: 0 }]), w, h); l.splice(i, 1); const z = dol.id; prosty(k); return maWarstwy(k) ? z : '';
 }
 /* ---------- klatki ----------
-   Kolejność to kolejność kafli w zestawie, a klatka niesie swoje id ze sobą, więc agent, który ją właśnie maluje, trafia w nią i po przestawieniu. Tylko pierwsza jest zawsze samym kaflem, bo pod jego id pytają gry:
-   gdy zmienia się pierwsza, przechodzą obrazy. */
-const OBRAZ = ['px', 'warstwy', 'wys', 'polysk', 'swiatlo'], wez = (k) => Object.fromEntries(OBRAZ.filter((n) => k[n] !== undefined).map((n) => [n, JSON.parse(JSON.stringify(k[n]))])), daj = (k, o) => { for (const n of OBRAZ) if (o[n] === undefined) delete k[n]; else k[n] = o[n]; };
+   Kolejność to kolejność kafli w zestawie, a klatka niesie swoje id ze sobą, więc agent, który ją właśnie maluje, trafia w nią i po przestawieniu. Wyjątkiem jest pierwsza: to zawsze sam kafel, bo pod jego id pytają gry.
+   Gdy zmienia się pierwsza, przechodzą obrazy (z czasem `trwa`), a id zostają: kto pisze do pierwszej klatki albo do tej, która nią była, czyta zestaw jeszcze raz tuż przed zapisem. */
+const OBRAZ = ['px', 'warstwy', 'wys', 'polysk', 'swiatlo', 'trwa'], wez = (k) => Object.fromEntries(OBRAZ.filter((n) => k[n] !== undefined).map((n) => [n, JSON.parse(JSON.stringify(k[n]))])), daj = (k, o) => { for (const n of OBRAZ) if (o[n] === undefined) delete k[n]; else k[n] = o[n]; };
 export function nowaKlatka(s, id, { pusta = false, obraz = null } = {}) { // za klatką `id`: jej kopia, czysta albo z podanym obrazem
-  const k = kafel(s, id); if (!k) return null; const w = pierwszaZ(s, id), wz = kafel(s, w), [sz, wy] = rozmiar(s, wz); let n = 2; while (kafel(s, w + '-k' + n)) n++; const nowa = { id: w + '-k' + n, nazwa: (wz.nazwa || w) + ', klatka ' + (klatkiZ(s, w).length + 1), w: sz, h: wy, klatkaZ: w, ...(obraz || (pusta ? { px: {} } : wez(k))) };
+  const k = kafel(s, id); if (!k) return null; const w = pierwszaZ(s, id), wz = kafel(s, w), [sz, wy] = rozmiar(s, wz); let n = 2; while (kafel(s, w + '-k' + n)) n++; const nowa = { id: w + '-k' + n, nazwa: (wz.nazwa || w) + ', klatka ' + (klatkiZ(s, w).length + 1), w: sz, h: wy, klatkaZ: w, ...(obraz || (pusta ? { px: {} } : { ...wez(k), trwa: undefined })) }; if (nowa.trwa === undefined) delete nowa.trwa; // kopia stoi jeden takt: długie stanie to cecha tamtej klatki
   const l = klatkiZ(s, w), po = l.indexOf(id), za = kafel(s, l[po]); s.kafle.splice(s.kafle.indexOf(za) + 1, 0, nowa); return nowa.id;
 }
 const zaKafel = (s, id, za) => { const [k] = s.kafle.splice(s.kafle.indexOf(kafel(s, id)), 1); s.kafle.splice(s.kafle.indexOf(kafel(s, za)) + 1, 0, k); }, zamien = (s, a, b) => { const x = wez(kafel(s, a)), y = wez(kafel(s, b)); daj(kafel(s, a), y); daj(kafel(s, b), x); };

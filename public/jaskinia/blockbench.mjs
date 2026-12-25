@@ -6,7 +6,7 @@
 //   await zPng(bajty) → { w, h, d }   await doPng(d, w, h) → bajty      co do piksela, także półprzezroczyste (płótno przeglądarki je zaokrągla)
 // W grze: jego model w teksturach, które ktoś właśnie maluje w „Teksturach”. Praca trzyma modele: [{ id, nazwa, plik, tekstury: [{ i, kafel }] }], a plik to id pliku w domu.
 //   const p = await jk.praca({ czyta: ['tekstury/1'], … }), m = p.stan.modele[0], o = await model(await jk.plik(m.plik)), u = ubierz(THREE, o, gdzieModelu(m)); i w pętli rysowania u.odswiez(p.stan, gdzieModelu(m, p.stan, p.teraz())): każdy piksel, który ktoś maluje, i każda animacja w swoim tempie; gdy nic się nie zmieniło, nie kosztuje to nic
-import { PUSTY, kafel, kafelZ, piksele, rozmiar, barwyKafla, warstwyKafla, cechy, klatkiZ, klatkaW, tempoZ } from './tekstury.mjs';
+import { PUSTY, kafel, kafelZ, piksele, rozmiar, barwyKafla, warstwyKafla, cechy, klatkiZ, klatkaW, tempoZ, trwaZ, taktyZ } from './tekstury.mjs';
 import { naZnaki, tnijNaKlatki } from './warsztat-tekstur.mjs';
 const NAJWIEKSZY = 256, przez = async (u8, s) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(s)).arrayBuffer());
 
@@ -48,20 +48,31 @@ async function warstwyBb(tx, w, h) {
 /* ile klatek stoi w obrazie jedna pod drugą: tak samo liczy je Blockbench (Texture.frameCount) */
 export function klatkiBb(tx, w, h, res = {}) { const uw = tx.uv_width || res.width || w, uh = tx.uv_height || res.height || h, n = (h / w) / (uh / uw); return n > 1 && Math.abs(n - Math.round(n)) < 1e-6 ? Math.round(n) : 1; }
 
+/* tempo i kolejność ruchu. Model do Minecrafta liczy w tikach gry (`frame_time`, 50 ms), wszystkie pozostałe w klatkach na sekundę (`fps`, bez wpisu 7): js/texturing/texture_flipbook.js, sprawdzone 25 XII 2026 */
+const wTikach = (json) => (json.meta || {}).model_format === 'java_block', tempoBb = (json, tx) => Math.min(5000, Math.max(20, Math.round(wTikach(json) ? (+tx.frame_time > 0 ? +tx.frame_time : 1) * 50 : 1000 / Math.max(1, +(tx.fps ?? 7) || 7))));
+// { ruch, trwa: [ile taktów stoi każda] } albo null, gdy plik ma własną kolejność, której kafel nie pokaże (klatka wraca kilka razy w różnych miejscach): takiej nie ruszamy
+export function ruchBb(tx, n) {
+  const jeden = Array(n).fill(1), r = tx.frame_order_type; if (n < 2 || r === 'loop' || !r || (r === 'custom' && !String(tx.frame_order || '').trim())) return { ruch: '', trwa: jeden }; if (r === 'backwards') return { ruch: 'wstecz', trwa: jeden }; if (r === 'back_and_forth') return { ruch: 'wahadlo', trwa: jeden };
+  const takt = Math.max(1, +tx.frame_time || 1), serie = [], trwa = Array(n).fill(0); for (const x of String(tx.frame_order).trim().split(/\s+/)) { const [i, t] = x.split(':').map((v) => parseInt(v, 10)), ile = t > 0 ? t / takt : 1; if (!(i >= 0 && i < n) || !Number.isInteger(ile)) return null; const o = serie.at(-1); if (o && o[0] === i) o[1] += ile; else serie.push([i, ile]); }
+  for (const [i, ile] of serie) { if (trwa[i] && trwa[i] !== ile) return null; trwa[i] = ile; } if (trwa.some((x) => !x || x > 100)) return null; const kol = serie.map((x) => x[0]), poKolei = (l) => l.every((x, i) => x === i);
+  if (kol.length === n) return poKolei(kol) ? { ruch: '', trwa } : poKolei(kol.slice().reverse()) ? { ruch: 'wstecz', trwa } : null; return kol.length === 2 * n - 2 && poKolei(kol.slice(0, n)) && poKolei(kol.slice(n).reverse().map((x) => x - 1)) ? { ruch: 'wahadlo', trwa } : null;
+}
+const ruchTu = (st, l) => ({ ruch: { wstecz: 'wstecz', wahadlo: 'wahadlo' }[l[0].ruch] || '', trwa: l.map(trwaZ) }), kolejnoscBb = (st, l) => { const r = ruchTu(st, l), id = l.map((k) => k.id); return r.trwa.every((x) => x === 1) ? { frame_order_type: { wstecz: 'backwards', wahadlo: 'back_and_forth' }[r.ruch] || 'loop', frame_order: '' } : { frame_order_type: 'custom', frame_order: taktyZ(st, id[0]).map((i) => id.indexOf(i)).join(' ') }; };
+
 // ten sam podział co `tnijNaKlatki`, tylko bez granicy 256 wierszy, bo pasek z klatkami bywa wyższy niż kafel
 function naKlatki(k, w, hk, n) { if (n < 2) return [k]; const kaw = (px, i) => Object.fromEntries(Array.from({ length: hk }, (_, y) => [String(y).padStart(2, '0'), px[String(i * hk + y).padStart(2, '0')]]).filter(([, t]) => t !== undefined)); return Array.from({ length: n }, (_, i) => ({ ...(i ? {} : { id: '', nazwa: k.nazwa, barwy: k.barwy }), w, h: hk, ...(k.warstwy ? { warstwy: k.warstwy.map((l) => ({ ...l, px: kaw(l.px, i) })) } : { px: kaw(k.px, i) }) })); }
 
 /* ---------- tam ---------- */
 export async function czytajBb(tekst, nazwaPliku = '') {
-  const json = JSON.parse(tekst); if (!json || !Array.isArray(json.elements)) throw new Error('to nie jest zapis modelu z Blockbencha'); const tekstury = [];
+  let json; try { json = JSON.parse(tekst); } catch { throw new Error('plik jest ucięty albo uszkodzony'); } if (!json || !Array.isArray(json.elements)) throw new Error('to nie jest zapis modelu z Blockbencha'); const tekstury = [];
   for (const [i, tx] of (json.textures || []).entries()) {
     const nazwa = String(tx.name || 'tekstura ' + (i + 1)).replace(/\.(png|tga|jpe?g|webp)$/i, '').slice(0, 60); let o = null, brak = '';
     if (!tx.source) brak = 'w pliku nie ma jej obrazu'; else try { o = await obrazek(tx.source); if (!o) brak = 'nie jest zapisana jako PNG'; } catch (e) { brak = String((e && e.message) || e); }
     const n = o ? klatkiBb(tx, o.w, o.h, json.resolution) : 1; if (o && (o.w > NAJWIEKSZY || o.h / n > NAJWIEKSZY || n > 64)) { brak = n > 64 ? `ma ${n} klatek, a biorę najwyżej 64` : `ma ${o.w}×${o.h / n} pikseli, a kafel najwyżej ${NAJWIEKSZY}×${NAJWIEKSZY}`; o = null; } if (!o) { tekstury.push({ i, nazwa, brak }); continue; }
     const k = kafelZ(o.d, o.w, o.h, { id: '', nazwa }), l = await warstwyBb(tx, o.w, o.h);
     if (l) { const s = { bok: o.w, kafle: [k] }; k.warstwy = l.map((x, j) => ({ id: 'w' + (j + 1), n: x.n, px: naZnaki(s, '', x.d, o.w, o.h), ...(x.moc !== 100 ? { moc: x.moc } : {}), ...(x.tryb !== 'zwykla' ? { tryb: x.tryb } : {}), ...(x.ukryta ? { ukryta: 1 } : {}) })); delete k.px; }
-    // animacja stoi w pliku jako jeden wysoki obraz, a tu każda klatka jest osobnym kaflem, więc maluje się ją jak każdy inny; tik gry to 50 ms
-    const kl = naKlatki(k, o.w, o.h / n, n); if (n > 1 && +tx.frame_time > 0) kl[0].tempo = Math.min(5000, Math.max(20, Math.round(tx.frame_time * 50)));
+    // animacja stoi w pliku jako jeden wysoki obraz, a tu każda klatka jest osobnym kaflem, więc maluje się ją jak każdy inny
+    const kl = naKlatki(k, o.w, o.h / n, n); if (n > 1) { kl[0].tempo = tempoBb(json, tx); const r = ruchBb(tx, n); if (r) { if (r.ruch) kl[0].ruch = r.ruch; r.trwa.forEach((x, j) => { if (x > 1) kl[j].trwa = x; }); } }
     tekstury.push({ i, nazwa, w: o.w, h: o.h / n, kafel: kl[0], klatki: kl.slice(1), ...(tx.layers_enabled && !l ? { zlane: true } : {}) });
   }
   return { json, nazwa: String(json.name || nazwaPliku || 'model').replace(/\.bbmodel$/i, '').slice(0, 60), tekstury };
@@ -69,16 +80,23 @@ export async function czytajBb(tekst, nazwaPliku = '') {
 
 /* ---------- i z powrotem ----------
    Blockbench na komputerze woli plik obok modelu od obrazu w środku (js/formats/bbmodel.js: relative_path, path), więc namalowana tekstura traci ścieżkę i staje się wewnętrzna: inaczej otworzyłby starą */
+// Jeden stos warstw na całą animację: w Blockbenchu warstwa ciągnie się przez wszystkie klatki. Klatka, która jakiejś nie ma, ma w niej pusto, więc wygląda tak samo, a warstwy z pliku zostają
+function stosBb(kl) {
+  const stos = [], cecha = (l) => JSON.stringify([l.n, l.moc ?? 100, l.tryb || 'zwykla', !!l.ukryta]);
+  kl.forEach((q, f) => { let po = -1; for (const l of warstwyKafla(q)) { const c = cecha(l); let j = stos.findIndex((x, i) => i > po && x.c === c); if (j < 0) stos.splice(j = po + 1, 0, { c, l, w: new Map() }); stos[j].w.set(f, l); po = j; } }); return stos;
+}
 export async function zapiszBb(json, st, gdzie) {
-  const j = JSON.parse(JSON.stringify(json)); let zmienione = 0; const cechyW = (k) => JSON.stringify(warstwyKafla(k).map((l) => [l.n, l.moc ?? 100, l.tryb || 'zwykla', !!l.ukryta]));
+  const j = JSON.parse(JSON.stringify(json)); let zmienione = 0;
   for (const [i, id] of Object.entries(gdzie || {})) {
     const tx = (j.textures || [])[i], k = kafel(st, id); if (!tx || !k) continue; const kl = klatkiZ(st, id).map((q) => kafel(st, q)), [w, hk] = rozmiar(st, k), h = hk * kl.length, byl = await obrazek(tx.source).catch(() => null);
-    const sklej = (f) => { const o = new Uint8ClampedArray(w * h * 4); kl.forEach((q, n) => o.set(f(q), n * w * hk * 4)); return o; }, d = sklej((q) => piksele(st, q)), teTempo = !tx.frame_time || !kafel(st, kl[0].id).tempo || Math.round(tx.frame_time * 50) === tempoZ(st, id); // klatki wracają jedna pod drugą
-    const lk = warstwyKafla(k), maW = Array.isArray(k.warstwy) && k.warstwy.length > 0 && kl.every((q) => cechyW(q) === cechyW(k)), lb = byl ? await warstwyBb(tx, byl.w, byl.h) : null, jedna = (n) => sklej((q) => piksele(st, { ...q, warstwy: undefined }, [{ ...warstwyKafla(q)[n], moc: 100, tryb: '', ukryta: 0 }]));
-    const warstwyTe = maW ? !!lb && lb.length === lk.length && lb.every((x, n) => x.n === lk[n].n && x.moc === (lk[n].moc ?? 100) && x.tryb === (lk[n].tryb || 'zwykla') && x.ukryta === !!lk[n].ukryta && teSame(x.d, jedna(n))) : !lb;
-    if (byl && byl.w === w && byl.h === h && warstwyTe && teTempo && (lb || teSame(byl.d, d))) continue;
-    zmienione++; tx.source = naUrl(await doPng(d, w, h)); Object.assign(tx, { width: w, height: h, internal: true, saved: true, path: '' }); delete tx.relative_path; if (!teTempo) tx.frame_time = Math.max(1, Math.round(tempoZ(st, id) / 50));
-    if (maW) { tx.layers_enabled = true; tx.layers = []; for (const [n, l] of lk.entries()) tx.layers.push({ name: l.n || 'Warstwa', offset: [0, 0], scale: [1, 1], opacity: l.moc ?? 100, visible: !l.ukryta, blend_mode: BB_TRYB[l.tryb || 'zwykla'] || 'default', width: w, height: h, data_url: naUrl(await doPng(jedna(n), w, h)) }); } else { tx.layers_enabled = false; delete tx.layers; delete tx.selected_layer; }
+    const sklej = (f) => { const o = new Uint8ClampedArray(w * h * 4); kl.forEach((q, n) => o.set(f(q, n), n * w * hk * 4)); return o; }, d = sklej((q) => piksele(st, q)); // klatki wracają jedna pod drugą
+    const ileBylo = byl ? klatkiBb(tx, byl.w, byl.h, j.resolution) : 1, teTempo = kl.length < 2 || (kl[0].tempo === undefined ? ileBylo > 1 : tempoZ(st, id) === tempoBb(j, tx)), ruchBylo = ruchBb(tx, kl.length), ruchJest = ruchTu(st, kl), tenRuch = kl.length < 2 || (ruchBylo ? JSON.stringify(ruchBylo) === JSON.stringify(ruchJest) : ileBylo === kl.length && !ruchJest.ruch && ruchJest.trwa.every((x) => x === 1)); // cudza kolejność, której tu nie widać, zostaje, dopóki nikt jej nie rusza
+    const maW = kl.some((q) => Array.isArray(q.warstwy) && q.warstwy.length > 0), stos = maW ? stosBb(kl) : [], lb = byl ? await warstwyBb(tx, byl.w, byl.h) : null, jedna = (x) => sklej((q, n) => piksele(st, { ...q, warstwy: undefined }, [{ px: {}, ...(x.w.get(n) || {}), moc: 100, tryb: '', ukryta: 0 }]));
+    const warstwyTe = maW ? !!lb && lb.length === stos.length && lb.every((x, n) => x.n === stos[n].l.n && x.moc === (stos[n].l.moc ?? 100) && x.tryb === (stos[n].l.tryb || 'zwykla') && x.ukryta === !!stos[n].l.ukryta && teSame(x.d, jedna(stos[n]))) : !lb, tenObraz = !!byl && byl.w === w && byl.h === h && warstwyTe && (!!lb || teSame(byl.d, d));
+    if (tenObraz && teTempo && tenRuch) continue; zmienione++;
+    if (!teTempo) { if (wTikach(j)) tx.frame_time = Math.max(1, Math.round(tempoZ(st, id) / 50)); else tx.fps = Math.round(100000 / tempoZ(st, id)) / 100; } if (!tenRuch) Object.assign(tx, kolejnoscBb(st, kl)); if (tenObraz) continue; // samo tempo nie rusza obrazu ani ścieżki do niego
+    tx.source = naUrl(await doPng(d, w, h)); Object.assign(tx, { width: w, height: h, internal: true, saved: true, path: '' }); delete tx.relative_path;
+    if (maW) { tx.layers_enabled = true; tx.layers = []; for (const x of stos) tx.layers.push({ name: x.l.n || 'Warstwa', offset: [0, 0], scale: [1, 1], opacity: x.l.moc ?? 100, visible: !x.l.ukryta, blend_mode: BB_TRYB[x.l.tryb || 'zwykla'] || 'default', width: w, height: h, data_url: naUrl(await doPng(jedna(x), w, h)) }); } else { tx.layers_enabled = false; delete tx.layers; delete tx.selected_layer; }
   }
   return { tekst: JSON.stringify(j), zmienione };
 }
