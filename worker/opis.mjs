@@ -506,7 +506,9 @@ export function coTuJest(s, opcje = {}) {
 // raz i przebieramy tutaj (te same wiersze, które przejrzałaby baza); każdy inny idzie jak dotąd: kawałek po indeksie, liczba
 // z przekroju. `wListach`: pary [cecha, wartość]; `takzeObszar`: drugi zapis tego samego obszaru (główny bywa null i identyfikatorem).
 export function wybierzRzeczy(s, { wListach = [], autor = null, takzeObszar = null, ...filtr } = {}, { ile = 1000, pomin = 0 } = {}) {
-  if (!wListach.length && !autor && !takzeObszar) return { rzeczy: s.spis({ ...filtr, limit: ile, pomin }), razem: s.ile(filtr) };
+  // Autora odsiewa baza (kolumna utworzyl), także na wolnej drodze niżej: bez tego `autor=` czytało cały spis z treścią.
+  if (autor) filtr = { ...filtr, autor };
+  if (!wListach.length && !takzeObszar) return { rzeczy: s.spis({ ...filtr, limit: ile, pomin }), razem: s.ile(filtr) };
   const pasuje = (x) => (!autor || x.utworzyl === autor) && wListach.every(([n, v]) => Array.isArray(x.cechy[n]) && x.cechy[n].some((e) => String(e) === v));
   const czytane = takzeObszar ? [...s.wszystkie(filtr), ...s.wszystkie({ ...filtr, obszar: takzeObszar })].sort((a, b) => (a.zmieniono < b.zmieniono ? 1 : a.zmieniono > b.zmieniono ? -1 : a.id < b.id ? -1 : 1)) : s.wszystkie(filtr);
   const wybrane = czytane.filter(pasuje);
