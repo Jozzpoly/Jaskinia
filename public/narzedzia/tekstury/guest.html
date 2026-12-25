@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tekstury</title>
+<!-- Tekstury (25 XII 2026, Opus czatu). Jozz, 03:14: „czegoś co pozwoli mi w oknie obok tej gry edytować textury”. Zestaw jest żywą pracą tekstury/1 (twarz/tekstury.mjs):
+     gra obok bierze piksel w następnej klatce, a agent może malować na tym samym kaflu. Cofania, kroków, suwaków i zapisu tu nie ma, bo ma je Jaskinia.
+     Ręka jest z nagrania, na którym rysował 10 XI: najpierw przegląda to, co jest; dużo i szybko przybliża; barwę bierze prawym klikiem (Alt w jego przeglądarce kradł mu
+     pędzel, więc Alt nie robi tu nic); czym maluje, widzi pod kursorem. Kafel stoi pośród swoich powtórzeń i pędzel przechodzi przez szew. -->
+<style>
+  html, body { height: 100%; } body { overflow: hidden; font-size: 12.5px; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; color: inherit; cursor: pointer; } [hidden] { display: none !important; }
+  #polka { position: absolute; inset: 0; overflow: auto; padding: 14px; box-sizing: border-box; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px 12px; align-content: start; scrollbar-width: none; }
+  .kf { position: relative; border: 0; background: none; padding: 0; text-align: left; display: grid; gap: 6px; min-width: 0; }
+  .kf i { display: block; aspect-ratio: 1; border-radius: 7px; background-size: 50% 50%; image-rendering: pixelated; box-shadow: inset 0 0 0 1px #ffffff14, 0 1px 0 #0006, 0 6px 16px #0003; transition: transform calc(.14s * var(--jk-ruch)) cubic-bezier(.2,.9,.3,1.3), box-shadow .14s; }
+  .kf:hover i, .kf:focus-visible i { transform: translateY(-2px) scale(1.03); box-shadow: inset 0 0 0 1px #ffffff2e, 0 12px 26px #0006; } .kf:active i { transform: scale(.985); } .kf:focus-visible { outline: 0; } .kf:focus-visible i { outline: 2px solid var(--jk-reka); outline-offset: 2px; }
+  .kf span { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .kf small { color: var(--jk-ciche); font-weight: 500; margin-left: 5px; }
+  .kf.gra i { outline: 2px solid var(--jk-akcent); outline-offset: 2px; }
+  .kf.plus i { display: grid; place-items: center; background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--jk-ciche) 45%, transparent); color: var(--jk-ciche); font: 300 34px/1 var(--jk-kroj); font-style: normal; }
+  #stol { position: absolute; inset: 0; } #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: none; } #c.ciagnie { cursor: grabbing; }
+  .pas { position: absolute; display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 11px; background: color-mix(in srgb, var(--jk-tlo) 88%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--jk-linia) 80%, transparent), 0 8px 26px #0007; backdrop-filter: blur(8px); }
+  #gora { left: 10px; top: 10px; max-width: calc(100% - 20px); box-sizing: border-box; } #gora button { border: 0; background: none; border-radius: 7px; height: 28px; padding: 0 9px; white-space: nowrap; } #gora button:hover { background: color-mix(in srgb, var(--jk-tekst) 10%, transparent); } #gora #nazwa { font-weight: 750; overflow: hidden; text-overflow: ellipsis; } #gora small { color: var(--jk-ciche); padding-right: 6px; white-space: nowrap; }
+  #gora [aria-pressed="true"] { color: var(--jk-akcent); }
+  #gra { right: 10px; top: 10px; } #gra button { border: 0; background: none; height: 28px; padding: 0 9px; border-radius: 7px; } #gra button:hover { background: color-mix(in srgb, var(--jk-tekst) 10%, transparent); } #gra b { color: var(--jk-akcent); }
+  #dol { left: 0; right: 0; bottom: 10px; margin: 0 auto; width: fit-content; max-width: calc(100% - 20px); box-sizing: border-box; flex-wrap: wrap; justify-content: center; row-gap: 5px; }
+  #narz, #barwy, #odm { display: flex; align-items: center; gap: 3px; } #barwy { flex-wrap: wrap; justify-content: center; } #dol hr { width: 1px; height: 26px; border: 0; margin: 0 3px; background: var(--jk-linia); }
+  .nz { width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; display: grid; place-items: center; color: var(--jk-ciche); } .nz svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } .nz:hover { color: var(--jk-tekst); background: color-mix(in srgb, var(--jk-tekst) 9%, transparent); } .nz[aria-pressed="true"] { color: var(--jk-tlo); background: var(--jk-akcent); }
+  .bw { width: 28px; height: 28px; border-radius: 7px; border: 0; padding: 0; background: var(--b); box-shadow: inset 0 0 0 1px #ffffff24; transition: transform calc(.1s * var(--jk-ruch)); } .bw:hover { transform: translateY(-2px); } .bw.on { box-shadow: inset 0 0 0 1px #0005, 0 0 0 2px var(--jk-tlo), 0 0 0 4px var(--jk-reka); z-index: 1; } .bw.nowa { background: none; color: var(--jk-ciche); font-size: 17px; line-height: 1; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--jk-ciche) 45%, transparent); }
+  .od { width: 34px; height: 34px; border: 0; border-radius: 7px; padding: 0; image-rendering: pixelated; background-size: 100% 100%; box-shadow: inset 0 0 0 1px #ffffff20; } .od:hover { transform: translateY(-2px); } .od.on { box-shadow: 0 0 0 2px var(--jk-tlo), 0 0 0 4px var(--jk-reka); } .od.nowa { background: none; color: var(--jk-ciche); font-size: 19px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--jk-ciche) 45%, transparent); }
+  #miesz { width: 218px; padding: 10px; display: grid; gap: 8px; z-index: 3; } #sv { position: relative; height: 130px; border-radius: 7px; touch-action: none; cursor: crosshair; background: linear-gradient(0deg, #000, transparent), linear-gradient(90deg, #fff, var(--h)); } #hu { position: relative; height: 16px; border-radius: 8px; touch-action: none; cursor: ew-resize; background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+  #sv::after, #hu::after { content: ''; position: absolute; left: var(--x); top: var(--y, 50%); width: 12px; height: 12px; margin: -8px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px #000a, inset 0 0 0 1px #0006; } #miesz div:last-child { display: flex; gap: 6px; align-items: center; }
+  #hex { flex: 1; min-width: 0; height: 26px; box-sizing: border-box; font: 12px var(--jk-kroj-kod); color: inherit; background: var(--jk-tlo); border: 1px solid var(--jk-linia); border-radius: 6px; padding: 0 7px; outline: 0; user-select: text; -webkit-user-select: text; } #hex:focus { border-color: var(--jk-reka); } #miesz button { height: 26px; border: 1px solid var(--jk-linia); background: var(--jk-plyta); border-radius: 6px; padding: 0 8px; font-size: 11.5px; } #miesz button:hover { border-color: var(--jk-akcent); }
+  body.upusc::after { content: 'Upuść: obrazek stanie się kaflem'; position: fixed; inset: 8px; border-radius: 12px; border: 2px dashed var(--jk-akcent); background: color-mix(in srgb, var(--jk-tlo) 72%, transparent); display: grid; place-items: center; font-size: 15px; font-weight: 700; z-index: 9; pointer-events: none; }
+  @media (max-width: 520px) { .bw, .nz, .od { width: 30px; height: 30px; } #dol hr { display: none; } #polka { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); padding: 10px; gap: 10px; } }
+</style></head>
+<body class="jk">
+<main id="polka" aria-label="Kafle"></main>
+<section id="stol" hidden>
+  <canvas id="c" aria-label="Kafel"></canvas>
+  <div class="pas" id="gora"><button id="wroc" title="Wszystkie kafle (Esc)">‹ Kafle</button><button id="nazwa" title="Zmień nazwę"></button><small id="ile"></small><button id="sciana" title="Wokół stoją na zmianę wszystkie odmiany, tak jak w świecie"></button></div>
+  <div class="pas" id="gra" hidden><button id="zagra" title="Otwórz ten kafel (Enter)"></button></div>
+  <div class="pas" id="miesz" hidden><div id="sv"></div><div id="hu"></div><div><input id="hex" spellcheck="false" aria-label="Barwa"><button id="odc" title="Dołóż ciemniejszą i jaśniejszą: cień idzie w chłodne, światło w ciepłe">+ odcienie</button></div></div>
+  <div class="pas" id="dol"><div id="narz"></div><hr><div id="barwy"></div><hr><div id="odm"></div></div>
+</section>
+<script type="module">
+import { FORMAT, PUSTY, kafel, rozmiar, piksele, barwyKafla, odcienie, kafelZ, maluj, wiersz, znakBarwy, rgba, barwaZ, jasnosc, odmianyZ, los3 } from 'jaskinia/tekstury';
+const $ = (s) => document.getElementById(s), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), el = (t, a = {}, ...d) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) if (v === null || v === undefined) continue; else if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (k.startsWith('--')) e.style.setProperty(k, v); else e.setAttribute(k, v); e.append(...d.filter((x) => x !== null && x !== undefined)); return e; };
+const mow = (tekst) => jk.pytaj('toast', { tekst }).catch(() => {});
+
+/* ---------- pierwsze kafle: żeby było na czym położyć pędzel ---------- */
+// Kafle na początek, malowane kodem raz, potem są już tylko pikselami. Mało barw, cień w chłodne, światło w ciepłe, brzegi zawinięte.
+const START = (() => {
+const B = 32, LOS = (z) => () => (z = (z * 16807) % 2147483647) / 2147483647, q = (v) => ((v % B) + B) % B;
+const plotno = (f) => { const d = new Uint8ClampedArray(B * B * 4), hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), o = { d, p: (x, y, h) => d.set([...hex(h), 255], (q(y) * B + q(x)) * 4) }; f(o.p); return d; };
+return () => [
+  ['deski', 'Deski', (p) => { const T = ['#4a2f1f', '#6b4429', '#855733', '#9c6a3e', '#b17e4c', '#c6955f'], l = LOS(11); for (let j = 0; j < 4; j++) { const y0 = j * 8, ton = [3, 2, 3, 2][j], sz = [5, 21, 13, 29][j]; for (let y = 0; y < 8; y++) for (let x = 0; x < B; x++) p(x, y0 + y, T[y === 7 ? 0 : y === 0 ? ton + 1 : y === 6 ? ton - 1 : ton]); for (let s = 0; s < 6; s++) { const y = 1 + Math.floor(l() * 5), x = Math.floor(l() * B), n = 4 + Math.floor(l() * 11), t = T[ton + (l() > .45 ? -1 : 1)]; for (let i = 0; i < n; i++) p(x + i, y0 + y, t); } for (let y = 0; y < 7; y++) { p(sz, y0 + y, T[0]); p(sz + 1, y0 + y, T[ton + 1]); } for (const x of [sz - 3, sz + 4]) { p(x, y0 + 2, '#2d2a30'); p(x, y0 + 5, '#2d2a30'); p(x, y0 + 1, T[5]); } } }],
+  ['kamien', 'Kamień', (p) => { const T = ['#34353f', '#4a4c56', '#60636b', '#777a7f', '#8f9191', '#a9a99f'], l = LOS(29), s = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) s.push([(i + (j % 2) * .5 + .5) * B / 3 + (l() - .5) * 3, (j + .5) * 8 + (l() - .5) * 2.4, l()]); const od = (a, b) => { let v = a - b; if (v > B / 2) v -= B; if (v < -B / 2) v += B; return v; }; for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) { const r = s.map(([a, b, t]) => [Math.hypot(od(x, a) * .78, od(y, b) * 1.1), od(x, a), od(y, b), t]).sort((a, b) => a[0] - b[0]), g = r[1][0] - r[0][0], [, dx, dy, t] = r[0]; let n = t > .6 ? 3 : 2; if (g < 1) n = 0; else if (g < 2.2) n = dx + dy > 0 ? 1 : n + 1; else if (dy < -1.6 && dx < 1.5) n += 1; if (g > 2.6 && l() < .07) n = Math.min(5, n + (l() > .5 ? 1 : -1)); p(x, y, T[Math.max(0, n)]); } }],
+  ['darn', 'Darń', (p) => { const T = ['#2f4a2c', '#3f6331', '#527b38', '#69923f', '#84a94a', '#a3bf5b'], l = LOS(47); for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) p(x, y, T[2]); for (let i = 0; i < 90; i++) { const x = Math.floor(l() * B), y = Math.floor(l() * B), n = 2 + Math.floor(l() * 3), w = l() > .5 ? 1 : -1, j = l() > .82 ? 1 : 0; for (let a = 0; a < n; a++) p(x + (a === n - 1 ? w : 0), y - a, T[Math.min(5, 1 + a + j + (n > 3 ? 1 : 0))]); p(x + 1, y, T[1]); } for (const [x, y, b] of [[6, 9, '#e9dfb4'], [23, 25, '#e9dfb4'], [27, 5, '#d58a7a']]) { p(x, y, b); p(x + 1, y, b); p(x, y - 1, b); } }],
+  ['ziemia', 'Ziemia', (p) => { const T = ['#33261f', '#48342a', '#5d4433', '#73563f', '#8b6b4d'], l = LOS(83); for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) p(x, y, T[2]); for (let i = 0; i < 46; i++) { const x = Math.floor(l() * B), y = Math.floor(l() * B), t = l() > .5 ? 3 : 1, w = 1 + Math.floor(l() * 3); for (let a = 0; a < w; a++) { p(x + a, y, T[t]); if (l() > .4) p(x + a, y + 1, T[t]); } } for (let i = 0; i < 7; i++) { const x = Math.floor(l() * B), y = Math.floor(l() * B); p(x, y, '#9a8f82'); p(x + 1, y, '#9a8f82'); p(x, y + 1, '#6f675f'); p(x + 1, y + 1, '#6f675f'); p(x, y + 2, T[0]); p(x + 1, y + 2, T[0]); } }],
+].map(([id, nazwa, f]) => kafelZ(plotno(f), B, B, { id, nazwa }));
+})();
+
+/* ---------- praca ---------- */
+const P = await jk.praca({ nazwa: 'Tekstury', format: FORMAT, czyta: [FORMAT], widok: { kafel: null, barwa: '#c08a50', druga: '#3a2a1c', narz: 'b', duzy: 1, sciana: true },
+  poczatek: { format: FORMAT, bok: 32, kafle: START() },
+  opis: { bok: { nazwa: 'Bok kafla', ukryj: true }, kafle: { nazwa: 'Kafle' }, 'kafle.nazwa': { nazwa: 'Nazwa' }, 'kafle.barwy': { nazwa: 'Barwy' }, 'kafle.px': { nazwa: 'Piksele', ukryj: true }, 'kafle.wys': { nazwa: 'Wypukłość', ukryj: true }, 'kafle.w': { nazwa: 'Szerokość', ukryj: true }, 'kafle.h': { nazwa: 'Wysokość', ukryj: true }, 'kafle.odmiana': { nazwa: 'Odmiana czego', ukryj: true } } });
+const W = { x: null, y: null, s: null, ...P.widok }, zapW = (x) => { Object.assign(W, x); P.patrz(x); }, K = () => kafel(P.stan, W.kafel);
+
+/* ---------- obrazki kafli: jeden na kafel, od nowa tylko po zmianie ---------- */
+const obr = new Map(); // id → { slad, c, url }
+function obraz(k) {
+  const slad = JSON.stringify([barwyKafla(P.stan, k), k.px, k.w, k.h]), o = obr.get(k.id); if (o && o.slad === slad) return o; const [w, h] = rozmiar(P.stan, k), c = o && o.c.width === w && o.c.height === h ? o.c : el('canvas', { width: w, height: h });
+  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(piksele(P.stan, k)), w, h), 0, 0); const n = { slad, c, w, h, url: null }; obr.set(k.id, n); return n;
+}
+const url = (k) => { const o = obraz(k); return o.url || (o.url = o.c.toDataURL()); };
+
+/* ---------- półka ---------- */
+let wGrze = null; const kafle = () => P.stan.kafle || [];
+function polka() {
+  const ile = new Map(); for (const k of kafle()) if (k.odmiana) ile.set(k.odmiana, (ile.get(k.odmiana) || 0) + 1);
+  const l = kafle().filter((k) => !k.odmiana || !kafel(P.stan, k.odmiana)).map((k) => { const [w, h] = rozmiar(P.stan, k), kw = w === h, i = el('i'); i.style.backgroundImage = `url(${url(k)})`; if (!kw) i.style.backgroundSize = w > h ? `100% ${100 * h / w}%` : `${100 * w / h}% 100%`;
+    return el('button', { class: 'kf' + (wGrze === k.id ? ' gra' : ''), 'data-id': k.id, title: k.nazwa, onclick: () => otworz(k.id), oncontextmenu: (e) => { e.preventDefault(); menuKafla(k.id, e.clientX, e.clientY); } }, i, el('span', {}, k.nazwa || k.id, ile.get(k.id) ? el('small', {}, '+' + ile.get(k.id)) : null)); });
+  const plus = el('i'); plus.textContent = '+'; $('polka').replaceChildren(...l, el('button', { class: 'kf plus', title: 'Nowy kafel albo obrazek z dysku', onclick: (e) => menuNowy(e.clientX, e.clientY) }, plus, el('span', {}, 'Nowy')));
+}
+const wolne = (b) => { let n = b, i = 2; while (kafel(P.stan, n)) n = b + '-' + i++; return n; }, doId = (t) => (t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'kafel');
+async function menuNowy(x, y) {
+  const r = await jk.pytaj('menu', { x, y, pozycje: [{ id: 'pusty', label: 'Czysty kafel', desc: P.stan.bok + ' × ' + P.stan.bok, icon: 'plus' }, { id: 'plik', label: 'Obrazek z dysku…', desc: 'PNG z Aseprite, Photoshopa, tekstura z Blockbencha', icon: 'image' }] }).then((o) => o && o.wybrane, () => null);
+  if (r === 'plik') { const i = el('input', { type: 'file', accept: 'image/png,image/webp,image/gif,.bbmodel', multiple: '' }); i.onchange = () => wczytaj([...i.files]); i.click(); }
+  else if (r === 'pusty') { const id = wolne('kafel'), b = P.stan.bok, px = {}; for (let y0 = 0; y0 < b; y0++) px[String(y0).padStart(2, '0')] = 'b'.repeat(b); P.zmien('Nowy kafel', (s) => { s.kafle.push({ id, nazwa: 'Nowy kafel', w: b, h: b, barwy: { a: '#6b6257', b: '#857a6c', c: '#a3978a' }, px }); }); otworz(id); }
+}
+async function menuKafla(id, x, y) {
+  const k = kafel(P.stan, id); if (!k) return; const r = await jk.pytaj('menu', { x, y, pozycje: [{ head: k.nazwa }, { id: 'odmiana', label: 'Zrób odmianę', desc: 'te same barwy, własne piksele', icon: 'copy' }, { id: 'osobny', label: 'Powiel jako osobny', icon: 'copy' }, { id: 'png', label: 'Zapisz jako PNG', icon: 'down' }, { id: 'usun', label: 'Usuń', icon: 'trash' }] }).then((o) => o && o.wybrane, () => null);
+  if (r === 'odmiana') odmien(id); else if (r === 'osobny') { const n = wolne(id); P.zmien('Powielony: ' + k.nazwa, (s) => { const z = kafel(s, id); s.kafle.splice(s.kafle.indexOf(z) + 1, 0, { ...JSON.parse(JSON.stringify(z)), id: n, nazwa: z.nazwa + ' 2', barwy: barwyKafla(s, z), odmiana: undefined }); }); }
+  else if (r === 'png') zapiszPng(k); else if (r === 'usun') usun(id);
+}
+function usun(id) { const k = kafel(P.stan, id); P.zmien('Usunięty: ' + k.nazwa, (s) => { const z = kafel(s, id), dz = s.kafle.filter((q) => q.odmiana === id); if (dz.length) { const n = dz[0]; n.barwy = { ...z.barwy, ...n.barwy }; delete n.odmiana; for (const q of dz.slice(1)) q.odmiana = n.id; } s.kafle.splice(s.kafle.indexOf(z), 1); }); if (W.kafel === id) wroc(); mow('Usunięty kafel „' + k.nazwa + '”. Ctrl+Z go oddaje.'); }
+function odmien(id) { const w = kafel(P.stan, id).odmiana || id, n = wolne(w); P.zmien('Odmiana: ' + kafel(P.stan, w).nazwa, (s) => { const z = kafel(s, id), wz = kafel(s, w), ost = s.kafle.findLastIndex((q) => q.id === w || q.odmiana === w); s.kafle.splice(ost + 1, 0, { id: n, nazwa: wz.nazwa + ' ' + (odmianyZ(s, w).length + 1), odmiana: w, w: z.w, h: z.h, barwy: z.odmiana ? { ...z.barwy } : {}, px: { ...z.px } }); }); otworz(n); }
+const zapiszPng = (k) => new Promise((ok) => obraz(k).c.toBlob(ok, 'image/png')).then((blob) => jk.pytaj('export_file', { nazwa: (k.nazwa || k.id) + '.png', blob })).then(() => mow('Kafel czeka na pasku pod oknem: „Pobierz”.'), (e) => mow(e.message)); // okno nie pobiera samo: plik oddaje Jaskinia, jego kliknięciem
+
+/* ---------- obrazki z dysku ---------- */
+const zObrazka = async (blob) => { const b = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); return { w: b.width, h: b.height, d: g.getImageData(0, 0, b.width, b.height).data }; };
+async function wczytaj(pliki) {
+  const nowe = [], bok = P.stan.bok; let pominiete = 0;
+  const dodaj = (o, nazwa) => { // arkusz tnie się na kafle, a obraz do 64 pikseli zostaje cały, w swoim rozmiarze
+    if (o.w <= 64 && o.h <= 64) return nowe.push(kafelZ(o.d, o.w, o.h, { id: '', nazwa }));
+    for (let y = 0; y + bok <= o.h; y += bok) for (let x = 0; x + bok <= o.w; x += bok) { if (nowe.length >= 96) { pominiete++; continue; } const d = new Uint8ClampedArray(bok * bok * 4); for (let r = 0; r < bok; r++) d.set(o.d.subarray(((y + r) * o.w + x) * 4, ((y + r) * o.w + x + bok) * 4), r * bok * 4); if (d.some((v, i) => i % 4 === 3 && v)) nowe.push(kafelZ(d, bok, bok, { id: '', nazwa: nazwa + ' ' + (y / bok + 1) + '.' + (x / bok + 1) })); }
+  };
+  for (const f of pliki) { const nazwa = f.name.replace(/\.[^.]+$/, ''); try { if (/\.bbmodel$/i.test(f.name)) { const m = JSON.parse(await f.text()); for (const t of m.textures || []) if (/^data:image\//.test(t.source || '')) dodaj(await zObrazka(await (await fetch(t.source)).blob()), String(t.name || nazwa).replace(/\.[^.]+$/, '')); } else dodaj(await zObrazka(f), nazwa); } catch { mow('Nie umiem otworzyć „' + f.name + '”.'); } }
+  if (!nowe.length) return; const zajete = new Set(kafle().map((k) => k.id)); for (const k of nowe) { let b = doId(k.nazwa), n = b, i = 2; while (zajete.has(n)) n = b + '-' + i++; zajete.add(n); k.id = n; }
+  P.zmien(nowe.length > 1 ? 'Wczytane: ' + nowe.length + ' kafli' : 'Wczytany: ' + nowe[0].nazwa, (s) => { s.kafle.push(...JSON.parse(JSON.stringify(nowe))); }); if (nowe.length === 1) otworz(nowe[0].id); else mow('Doszło ' + nowe.length + ' kafli.' + (pominiete ? ' Reszta (' + pominiete + ') się nie zmieściła.' : ''));
+}
+addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.body.classList.add('upusc'); } }); addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('upusc'); }); addEventListener('drop', (e) => { document.body.classList.remove('upusc'); if (e.dataTransfer.files.length) { e.preventDefault(); wczytaj([...e.dataTransfer.files]); } });
+
+/* ---------- stół: kafel pośród swoich powtórzeń ---------- */
+const c = $('c'), g = c.getContext('2d'); let sx = 1, ox = 0, oy = 0, kur = null, brudny = false, rys = null, ciag = null, mieszana = null; const D = () => devicePixelRatio || 1;
+function dopasuj(id) { const [w, h] = rozmiar(P.stan, kafel(P.stan, id)), r = c.getBoundingClientRect(); sx = clamp(Math.floor(Math.min(r.width / (w * 1.5), (r.height - 60) / (h * 1.35)) * D()) / D(), 2, 40); ox = (r.width - w * sx) / 2; oy = (r.height - 44 - h * sx) / 2; }
+function otworz(id) {
+  if (!kafel(P.stan, id)) return; const skad = document.querySelector(`.kf[data-id="${CSS.escape(id)}"] i`), r0 = skad && !$('polka').hidden ? skad.getBoundingClientRect() : null, ten = W.kafel === id && W.s; const przed = rozmiar(P.stan, K() || kafel(P.stan, id)).join(), bylo = !$('stol').hidden;
+  zapW({ kafel: id }); $('polka').hidden = true; $('stol').hidden = false; miesznik(null); miara();
+  if (!(bylo && przed === rozmiar(P.stan, K()).join())) { if (ten) { sx = W.s; ox = W.x; oy = W.y; } else dopasuj(id); } // przerzucając kafle, zostaje przy tym samym powiększeniu i miejscu
+  if (r0 && matchMedia('(prefers-reduced-motion: no-preference)').matches) { const [w, h] = rozmiar(P.stan, K()); c.animate([{ transformOrigin: '0 0', transform: `translate(${r0.left - ox * (r0.width / (w * sx))}px, ${r0.top - oy * (r0.height / (h * sx))}px) scale(${r0.width / (w * sx)}, ${r0.height / (h * sx)})`, opacity: .4 }, { transformOrigin: '0 0', transform: 'none', opacity: 1 }], { duration: 190, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+  pasy(); maz(); P.tu({ kafel: id });
+}
+function wroc() { miesznik(null); $('stol').hidden = true; $('polka').hidden = false; zapW({ kafel: null }); polka(); const k = document.querySelector(`.kf[data-id="${CSS.escape(ostatni || '')}"]`); if (k) k.focus({ preventScroll: false }); P.tu({ kafel: null }); } let ostatni = null;
+function miara() { const r = c.getBoundingClientRect(), w = Math.round(r.width * D()), h = Math.round(r.height * D()); if (r.width && (c.width !== w || c.height !== h)) { c.width = w; c.height = h; } }
+let stara = null; new ResizeObserver(() => { if ($('stol').hidden) return; const r = c.getBoundingClientRect(); if (stara && r.width) { ox += (r.width - stara.width) / 2; oy += (r.height - stara.height) / 2; } stara = r.width ? r : stara; miara(); maz(); }).observe(document.body);
+const maz = () => { if (!brudny) { brudny = true; requestAnimationFrame(rysuj); } };
+const nap = (x, y) => { const k = K(); if (!k) return null; return [Math.floor((x - ox) / sx), Math.floor((y - oy) / sx)]; };
+function rysuj() {
+  brudny = false; const k = K(); if (!k || $('stol').hidden) return; const d = D(), q = getComputedStyle(document.body), o = obraz(k), [w, h] = [o.w, o.h], W0 = c.width, H0 = c.height; g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = q.backgroundColor; g.fillRect(0, 0, W0, H0);
+  const odm = W.sciana ? odmianyZ(P.stan, k.id).filter((i) => { const z = kafel(P.stan, i); return z && rozmiar(P.stan, z).join() === w + ',' + h; }) : [k.id], X = (i) => Math.round((ox + i * w * sx) * d), Y = (j) => Math.round((oy + j * h * sx) * d);
+  const i0 = Math.floor(-ox / (w * sx)), i1 = Math.floor((W0 / d - ox) / (w * sx)), j0 = Math.floor(-oy / (h * sx)), j1 = Math.floor((H0 / d - oy) / (h * sx));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const id = i || j ? odm[Math.floor(los3(i, j) * odm.length)] || k.id : k.id; g.drawImage(id === k.id ? o.c : obraz(kafel(P.stan, id)).c, X(i), Y(j), X(i + 1) - X(i), Y(j + 1) - Y(j)); }
+  const cien = clamp((sx - 5) / 7, 0, 1) * 0.5; if (cien) { g.fillStyle = q.backgroundColor; g.globalAlpha = cien; g.fillRect(0, 0, W0, Y(0)); g.fillRect(0, Y(1), W0, H0 - Y(1)); g.fillRect(0, Y(0), X(0), Y(1) - Y(0)); g.fillRect(X(1), Y(0), W0 - X(1), Y(1) - Y(0)); g.globalAlpha = 1; }
+  if (sx >= 9) { const linie = (co, a) => { g.strokeStyle = `rgba(127,127,127,${a})`; g.lineWidth = 1; g.beginPath(); for (let x = co; x < w; x += co) { if (co === 1 && x % 8 === 0) continue; const p = Math.round((ox + x * sx) * d) + .5; g.moveTo(p, Y(0)); g.lineTo(p, Y(1)); } for (let y = co; y < h; y += co) { if (co === 1 && y % 8 === 0) continue; const p = Math.round((oy + y * sx) * d) + .5; g.moveTo(X(0), p); g.lineTo(X(1), p); } g.stroke(); }; if (sx >= 14) linie(1, .16); linie(8, .38); } // 8 pikseli to jedna kostka 25 cm przy 32 na metr
+  for (const n of inni) { if (n.kafel !== k.id || !Array.isArray(n.gdzie)) continue; g.strokeStyle = n.barwa || '#fff'; g.lineWidth = 2 * d; g.strokeRect((ox + n.gdzie[0] * sx) * d, (oy + n.gdzie[1] * sx) * d, sx * d, sx * d); }
+  if (kur && !ciag) { const [px, py] = nap(kur.x, kur.y), n = W.narz === 'g' || kur.pip ? 1 : W.duzy, a = px - ((n - 1) >> 1), b = py - ((n - 1) >> 1), x = Math.round((ox + a * sx) * d), y = Math.round((oy + b * sx) * d), r = Math.round((ox + (a + n) * sx) * d) - x;
+    if (!rys && !kur.pip && W.narz === 'b' && W.barwa) { g.fillStyle = W.barwa; g.fillRect(x, y, r, r); } g.lineWidth = Math.max(1, d); g.strokeStyle = '#000c'; g.strokeRect(x - d, y - d, r + 2 * d, r + 2 * d); g.strokeStyle = '#fff'; g.strokeRect(x, y, r, r);
+    // czym teraz maluje, pod ręką: kropla barwy przy pędzlu, a przy pobieraniu pierścień z tym, co bierze
+    const kx = kur.x * d + 17 * d, ky = kur.y * d + 17 * d, b0 = kur.pip ? barwaPod(kur.x, kur.y) : W.barwa; g.beginPath(); g.arc(kx, ky, (kur.pip ? 13 : 7) * d, 0, 7); if (b0 && W.narz !== 'e') { g.fillStyle = b0; g.fill(); } g.lineWidth = 2 * d; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = d; g.strokeStyle = '#000a'; g.beginPath(); g.arc(kx, ky, ((kur.pip ? 13 : 7) + 1.5) * d, 0, 7); g.stroke();
+    if (!kur.pip && W.narz !== 'b') { g.save(); g.translate(kx + 10 * d, ky - 8 * d); g.scale(d * .8, d * .8); g.lineWidth = 4; g.strokeStyle = '#000c'; const z = new Path2D(ZNAKI[W.narz]); g.lineCap = g.lineJoin = 'round'; g.stroke(z); g.lineWidth = 1.8; g.strokeStyle = '#fff'; g.stroke(z); g.restore(); } }
+}
+const zawin = (v, m) => ((v % m) + m) % m, znakPod = (x, y) => { const k = K(), [w, h] = rozmiar(P.stan, k), [a, b] = nap(x, y); return wiersz(P.stan, k, zawin(b, h))[zawin(a, w)]; }, barwaPod = (x, y) => barwyKafla(P.stan, K())[znakPod(x, y)] || null;
+
+/* ---------- pędzel ---------- */
+const kreska = (a, b) => { const l = []; let [x, y] = a; const dx = Math.abs(b[0] - x), dy = -Math.abs(b[1] - y), ix = x < b[0] ? 1 : -1, iy = y < b[1] ? 1 : -1; let e = dx + dy; for (;;) { l.push([x, y]); if (x === b[0] && y === b[1]) return l; const f = 2 * e; if (f >= dy) { e += dy; x += ix; } if (f <= dx) { e += dx; y += iy; } } };
+const grube = (l) => { const n = W.duzy; if (n < 2) return l; const o = (n - 1) >> 1, m = new Map(); for (const [x, y] of l) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) m.set((x + i - o) + ',' + (y + j - o), [x + i - o, y + j - o]); return [...m.values()]; };
+const NAZWY = { b: 'Ołówek', e: 'Gumka', g: 'Wypełnienie', d: 'Ton', s: 'Ziarno' };
+// następny odcień tej samej barwy: bliski w tonie, ciemniejszy albo jaśniejszy
+function odcien(k, z, wGore) { const pal = barwyKafla(P.stan, k); if (!pal[z]) return z; const [r, gg, b] = rgba(pal[z]), l = jasnosc(pal[z]); let naj = null; for (const [q, v] of Object.entries(pal)) { const j = jasnosc(v) - l; if (wGore ? j <= 0.5 : j >= -0.5) continue; const [r2, g2, b2] = rgba(v), sk = (x) => x / Math.max(1, r + gg + b), sk2 = (x) => x / Math.max(1, r2 + g2 + b2), odl = Math.abs(j) + 160 * (Math.abs(sk(r) - sk2(r2)) + Math.abs(sk(gg) - sk2(g2)) + Math.abs(sk(b) - sk2(b2))); if (!naj || odl < naj[0]) naj = [odl, q]; } return naj ? naj[1] : z; }
+function pociagnij(pkt) {
+  const id = W.kafel, k = K(); if (!k) return; const [w, h] = rozmiar(P.stan, k), nazwa = NAZWY[W.narz] + ': ' + k.nazwa; let l = grube(pkt);
+  if (W.narz === 'd' || W.narz === 's') { // każdy piksel raz na pociągnięcie
+    const dane = []; for (const [x, y] of l) { const a = zawin(x, w), b = zawin(y, h), q = a + ',' + b; if (rys.byly.has(q)) continue; rys.byly.add(q); if (W.narz === 's' && Math.random() > .4) continue; const z = wiersz(P.stan, k, b)[a], n = odcien(k, z, W.narz === 's' ? Math.random() > .5 : rys.jasniej); if (n !== z) dane.push([a, b, n]); } if (dane.length) P.zmien(nazwa, (s) => { maluj(s, id, dane); }); return;
+  }
+  const barwa = W.narz === 'e' ? null : W.barwa; P.zmien(nazwa, (s) => { const z = barwa ? znakBarwy(s, id, barwa) : PUSTY; maluj(s, id, l.map(([x, y]) => [x, y, z])); });
+}
+function wylej(x, y) { const id = W.kafel, k = K(), [w, h] = rozmiar(P.stan, k), t = Array.from({ length: h }, (_, j) => wiersz(P.stan, k, j)), s0 = [zawin(x, w), zawin(y, h)], co = t[s0[1]][s0[0]], byl = new Uint8Array(w * h), st = [s0], l = []; byl[s0[1] * w + s0[0]] = 1; while (st.length) { const [a, b] = st.pop(); l.push([a, b]); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = zawin(a + i, w), q = zawin(b + j, h); if (!byl[q * w + p] && t[q][p] === co) { byl[q * w + p] = 1; st.push([p, q]); } } } const barwa = W.barwa; P.zmien('Wypełnienie: ' + k.nazwa, (s) => { const z = barwa ? znakBarwy(s, id, barwa) : PUSTY; maluj(s, id, l.map(([a, b]) => [a, b, z])); }); }
+let ostPkt = null, spacja = false; const palce = new Map(); let szczyp = null;
+const bierz = (x, y) => { const b = barwaPod(x, y); if (b && b !== W.barwa) { zapW({ druga: W.barwa, barwa: b }); pasy(); } };
+c.oncontextmenu = (e) => e.preventDefault();
+c.onpointerdown = (e) => {
+  e.preventDefault(); c.focus({ preventScroll: true }); miesznik(null); c.setPointerCapture(e.pointerId); kur = { x: e.offsetX, y: e.offsetY };
+  if (e.pointerType === 'touch') { palce.set(e.pointerId, [e.offsetX, e.offsetY]); if (palce.size === 2) { rys = null; const [a, b] = [...palce.values()]; szczyp = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, s: sx, ox, oy }; return; } if (palce.size > 2) return; }
+  if (e.button === 1 || (e.button === 0 && spacja)) { ciag = [e.offsetX - ox, e.offsetY - oy]; c.classList.add('ciagnie'); return maz(); }
+  if (e.button === 2) { kur.pip = true; bierz(e.offsetX, e.offsetY); return maz(); } if (e.button) return;
+  const p = nap(e.offsetX, e.offsetY); if (W.narz === 'g') { wylej(...p); return; }
+  rys = { ost: p, byly: new Set(), jasniej: e.shiftKey, id: e.pointerId }; pociagnij(e.shiftKey && ostPkt && W.narz !== 'd' ? kreska(ostPkt, p) : [p]); ostPkt = p; maz(); // Shift: kreska od ostatniego punktu; przy tonie: jaśniej
+};
+c.onpointermove = (e) => {
+  if (palce.has(e.pointerId)) palce.set(e.pointerId, [e.offsetX, e.offsetY]);
+  if (szczyp && palce.size === 2) { const [a, b] = [...palce.values()], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, s = clamp(szczyp.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(20, szczyp.d), 1, 96); ox = x - (szczyp.x - szczyp.ox) * s / szczyp.s; oy = y - (szczyp.y - szczyp.oy) * s / szczyp.s; sx = s; kur = null; return maz(); }
+  const pip = kur && kur.pip && (e.buttons & 2); kur = { x: e.offsetX, y: e.offsetY, pip }; if (ciag) { ox = e.offsetX - ciag[0]; oy = e.offsetY - ciag[1]; return maz(); } if (pip) bierz(e.offsetX, e.offsetY);
+  if (rys && rys.id === e.pointerId) { const l = []; for (const q of e.getCoalescedEvents ? e.getCoalescedEvents() : [e]) { const p = nap(q.offsetX, q.offsetY); if (p[0] === rys.ost[0] && p[1] === rys.ost[1]) continue; l.push(...kreska(rys.ost, p).slice(1)); rys.ost = p; } if (l.length) { pociagnij(l); ostPkt = rys.ost; } }
+  const p = nap(e.offsetX, e.offsetY); P.tu({ kafel: W.kafel, gdzie: p, barwa: W.barwa }); maz();
+};
+const pusc = (e) => { palce.delete(e.pointerId); if (palce.size < 2 && szczyp) { szczyp = null; rys = null; } if (ciag) { ciag = null; c.classList.remove('ciagnie'); } if (kur) kur.pip = false; rys = null; if (e.pointerType === 'touch') kur = null; zapW({ s: sx, x: ox, y: oy }); maz(); }; c.onpointerup = c.onpointercancel = pusc; c.onpointerleave = () => { if (!rys && !ciag) { kur = null; maz(); } };
+c.onwheel = (e) => { e.preventDefault(); if (e.ctrlKey && !e.deltaY) return; const f = Math.exp(-clamp(e.deltaY * (e.deltaMode ? 33 : 1), -120, 120) * .0021), s = clamp(sx * f, 1, 96), k = s / sx; ox = e.offsetX - (e.offsetX - ox) * k; oy = e.offsetY - (e.offsetY - oy) * k; sx = s; zapW({ s: sx, x: ox, y: oy }); maz(); };
+
+/* ---------- pasy ---------- */
+const ZNAKI = { b: 'M14 3l3 3L7 16l-4 1 1-4z', g: 'M9 3l7 7-6 6a2 2 0 0 1-3 0l-4-4a2 2 0 0 1 0-3zM3.5 10h12M17.5 13.5s1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.500-3 1.500-3z', d: 'M10 3a7 7 0 1 0 0 14zM10 3a7 7 0 0 1 0 14', s: 'M4 5h.01M9 4h.01M15 6h.01M6 10h.01M12 9h.01M16 12h.01M4 15h.01M10 14h.01M14 16.500h.01', e: 'M8 16.500h9M11.500 4.500l4 4a1.500 1.500 0 0 1 0 2l-5.500 6H7L3.500 13a1.500 1.500 0 0 1 0-2L10 4.500a1 1 0 0 1 1.500 0zM7 7.500l5.500 5.500' };
+const OPISY = { b: 'Ołówek (B). Shift: kreska od ostatniego punktu. Prawy klik bierze barwę', g: 'Wypełnij (G), także przez szew', d: 'Ton (D): o jeden odcień ciemniej, z Shiftem jaśniej', s: 'Ziarno (S): rozrzuca sąsiednie odcienie', e: 'Gumka (E): przezroczyste' };
+const svg = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 20 20'); p.setAttribute('d', d); s.append(p); return s; };
+let pasSlad = '';
+function pasy() {
+  const k = K(); if (!k) return; const [w, h] = rozmiar(P.stan, k), pal = odcienie(P.stan, k), odm = odmianyZ(P.stan, k.id), slad = JSON.stringify([k.id, k.nazwa, w, h, pal, W.barwa, W.narz, W.duzy, W.sciana, wGrze, odm.map((i) => (i === k.id && rys ? 0 : (obraz(kafel(P.stan, i)), obr.get(i).slad.length + ':' + obr.get(i).slad.slice(-200))))]); if (slad === pasSlad) return; pasSlad = slad; ostatni = k.id;
+  $('nazwa').textContent = k.nazwa || k.id; $('ile').textContent = w + ' × ' + h; $('sciana').hidden = odm.length < 2; $('sciana').textContent = 'Ściana z odmian'; $('sciana').setAttribute('aria-pressed', !!W.sciana);
+  $('narz').replaceChildren(...Object.keys(ZNAKI).map((n) => { const b = el('button', { class: 'nz', title: OPISY[n], 'aria-label': NAZWY[n], 'aria-pressed': W.narz === n, onclick: () => narz(n) }, svg(ZNAKI[n])); return b; }), el('button', { class: 'nz', title: 'Grubość ([ i ])', 'aria-label': 'Grubość pędzla ' + W.duzy, onclick: () => gruby(W.duzy % 4 + 1) }, String(W.duzy)));
+  const zna = pal.some(([, b]) => b === W.barwa); let widac = pal; if (pal.length > 40) { const ile = {}; for (const t of Object.values(k.px)) for (const z of t) ile[z] = (ile[z] || 0) + 1; const naj = new Set(pal.map(([z]) => z).sort((a, b) => (ile[b] || 0) - (ile[a] || 0)).slice(0, 40)); widac = pal.filter(([z, b]) => naj.has(z) || b === W.barwa); } // obrazek z setką barw: te, których jest najwięcej
+  $('barwy').replaceChildren(...(zna || !W.barwa ? [] : [el('button', { class: 'bw on', '--b': W.barwa, title: 'Barwa spoza tego kafla: dojdzie do niego z pierwszym pikselem' })]), ...widac.map(([z, b]) => el('button', { class: 'bw' + (b === W.barwa ? ' on' : ''), '--b': b, 'data-z': z, title: b + '. Dwuklik zmienia tę barwę w całym kaflu', 'aria-label': 'Barwa ' + b, onclick: () => { if (W.barwa !== b) zapW({ druga: W.barwa, barwa: b }); if (W.narz === 'e') narz('b'); pasy(); maz(); }, ondblclick: (e) => miesznik(z, e.currentTarget), oncontextmenu: (e) => { e.preventDefault(); menuBarwy(z, e.clientX, e.clientY); } })), ...(widac.length < pal.length ? [el('button', { class: 'bw nowa', style: 'width:auto;padding:0 8px;font-size:11.5px', title: 'Zlewa barwy, które oko ledwo rozróżnia, aż zostanie szesnaście. Ctrl+Z oddaje', onclick: uprosc }, '+' + (pal.length - widac.length) + ' · uprość')] : []), el('button', { class: 'bw nowa', title: 'Nowa barwa', onclick: (e) => miesznik('+', e.currentTarget) }, '+'));
+  $('odm').replaceChildren(...(odm.length > 1 ? odm.map((i) => { const b = el('button', { class: 'od' + (i === k.id ? ' on' : ''), title: kafel(P.stan, i).nazwa, onclick: () => otworz(i), oncontextmenu: (e) => { e.preventDefault(); menuKafla(i, e.clientX, e.clientY); } }); b.style.backgroundImage = `url(${url(kafel(P.stan, i))})`; return b; }) : []), el('button', { class: 'od nowa', title: 'Zrób odmianę: te same barwy, własne piksele', 'aria-label': 'Nowa odmiana', onclick: () => odmien(W.kafel) }, '+'));
+  const z = wGrze && kafel(P.stan, wGrze); $('gra').hidden = !z || z.id === k.id; if (z) $('zagra').replaceChildren('W grze patrzysz na: ', el('b', {}, z.nazwa));
+}
+function narz(n) { zapW({ narz: n }); pasy(); maz(); } function gruby(n) { zapW({ duzy: clamp(n, 1, 4) }); pasy(); maz(); }
+async function menuBarwy(z, x, y) { const k = K(), pal = barwyKafla(P.stan, k), r = await jk.pytaj('menu', { x, y, pozycje: [{ head: pal[z] }, { id: 'zmien', label: 'Zmień tę barwę', icon: 'pencil' }, { id: 'usun', label: 'Usuń, a jej piksele daj najbliższej', icon: 'trash' }] }).then((o) => o && o.wybrane, () => null); if (r === 'zmien') miesznik(z, document.querySelector(`.bw[data-z="${CSS.escape(z)}"]`)); else if (r === 'usun') zlej(z); }
+// za dużo barw (obrazek po zmniejszeniu, zdjęcie): najbliższe zlewają się w tę częstszą, aż zostanie szesnaście
+function uprosc() {
+  const id = W.kafel, k = K(), ile = new Map(), pal = barwyKafla(P.stan, k), na = {}; for (const t of Object.values(k.px)) for (const z of t) if (pal[z]) ile.set(z, (ile.get(z) || 0) + 1);
+  const l = [...ile].map(([z, n]) => ({ z, n, c: rgba(pal[z]) })), odl = (a, b) => { const r = (a[0] + b[0]) / 2; return (2 + r / 256) * (a[0] - b[0]) ** 2 + 4 * (a[1] - b[1]) ** 2 + (2 + (255 - r) / 256) * (a[2] - b[2]) ** 2; };
+  while (l.length > 16) { let naj = null; for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const o = odl(l[i].c, l[j].c) * Math.min(l[i].n, l[j].n); if (!naj || o < naj[0]) naj = [o, i, j]; } let [, i, j] = naj; if (l[i].n < l[j].n) [i, j] = [j, i]; na[l[j].z] = l[i].z; l[i].n += l[j].n; l.splice(j, 1); }
+  const kon = (z) => { while (na[z]) z = na[z]; return z; }; P.zmien('Mniej barw: ' + k.nazwa, (s) => { const q = kafel(s, id); for (const y of Object.keys(q.px)) { const t = [...q.px[y]].map(kon).join(''); if (t !== q.px[y]) q.px[y] = t; } const uz = new Set(Object.values(q.px).join('')); if (!s.kafle.some((x) => x.odmiana === id)) for (const z of Object.keys(q.barwy)) if (!uz.has(z)) delete q.barwy[z]; });
+}
+const czyja = (s, k, z) => (k.barwy && z in k.barwy ? k : kafel(s, k.odmiana) || k); // barwa odmiany leży we wzorze, więc zmienia się wszystkim naraz
+function zlej(z) { const id = W.kafel, pal = barwyKafla(P.stan, K()), [r, a, b] = rgba(pal[z]); let naj = null; for (const [q, v] of Object.entries(pal)) if (q !== z) { const [r2, a2, b2] = rgba(v), o = (r - r2) ** 2 + (a - a2) ** 2 + (b - b2) ** 2; if (!naj || o < naj[0]) naj = [o, q]; } if (!naj) return; if (W.barwa === pal[z]) zapW({ barwa: pal[naj[1]] }); P.zmien('Usunięta barwa', (s) => { const wl = czyja(s, kafel(s, id), z), kto = wl.odmiana ? [wl] : s.kafle.filter((q) => q.id === wl.id || q.odmiana === wl.id); for (const q of kto) for (const y of Object.keys(q.px)) if (q.px[y].includes(z)) q.px[y] = q.px[y].split(z).join(naj[1]); delete wl.barwy[z]; }); }
+
+/* ---------- mieszalnik ---------- */
+const doHsv = (h) => { const [r, a, b] = rgba(h).map((v) => v / 255), m = Math.max(r, a, b), d = m - Math.min(r, a, b); return [d ? (m === r ? ((a - b) / d + 6) % 6 : m === a ? (b - r) / d + 2 : (r - a) / d + 4) / 6 : 0, m ? d / m : 0, m]; }, zHsv = (h, s, v) => { const f = (n) => { const k = (n + h * 6) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return barwaZ(f(5) * 255, f(3) * 255, f(1) * 255); };
+function miesznik(z, przy) {
+  if (z === null) { mieszana = null; $('miesz').hidden = true; return; } const k = K(); if (z === '+') { const b0 = W.barwa || '#888888'; let [h, s, v] = doHsv(b0); v = clamp(v + (v > .6 ? -.08 : .08), 0, 1); let b = zHsv(h, s, v), id = W.kafel; P.zmien('Nowa barwa: ' + k.nazwa, (q) => { znakBarwy(q, id, b); }); z = Object.entries(barwyKafla(P.stan, K())).find(([, x]) => x === b)?.[0]; zapW({ druga: W.barwa, barwa: b }); pasy(); przy = document.querySelector('.bw.on') || przy; if (!z) return; }
+  const b = barwyKafla(P.stan, K())[z]; mieszana = { z, hsv: doHsv(b) }; zapW({ barwa: b }); const m = $('miesz'), r = (przy || $('barwy')).getBoundingClientRect(); m.hidden = false; m.style.left = clamp(r.left + r.width / 2 - 109, 8, innerWidth - 226) + 'px'; m.style.top = Math.max(8, r.top - m.offsetHeight - 10) + 'px'; suwaki(); pasy();
+}
+function suwaki() { const [h, s, v] = mieszana.hsv; $('sv').style.setProperty('--h', zHsv(h, 1, 1)); $('sv').style.setProperty('--x', s * 100 + '%'); $('sv').style.setProperty('--y', (1 - v) * 100 + '%'); $('hu').style.setProperty('--x', h * 100 + '%'); if (document.activeElement !== $('hex')) $('hex').value = zHsv(h, s, v); }
+function ustawBarwe(b) { const id = W.kafel, { z } = mieszana; zapW({ barwa: b }); P.zmien('Barwa: ' + K().nazwa, (s) => { const wl = czyja(s, kafel(s, id), z); wl.barwy[z] = b; }); }
+for (const [id, f] of [['sv', (x, y) => { mieszana.hsv = [mieszana.hsv[0], x, 1 - y]; }], ['hu', (x) => { mieszana.hsv = [Math.min(x, .9999), mieszana.hsv[1], mieszana.hsv[2]]; }]]) { const e = $(id), rusz = (q) => { const r = e.getBoundingClientRect(); f(clamp((q.clientX - r.left) / r.width, 0, 1), clamp((q.clientY - r.top) / r.height, 0, 1)); suwaki(); ustawBarwe(zHsv(...mieszana.hsv)); }; e.onpointerdown = (q) => { q.preventDefault(); e.setPointerCapture(q.pointerId); rusz(q); }; e.onpointermove = (q) => { if (q.buttons) rusz(q); }; }
+$('hex').oninput = () => { const t = $('hex').value.trim().replace(/^#?/, '#').toLowerCase(); if (/^#[0-9a-f]{6}$/.test(t)) { mieszana.hsv = doHsv(t); suwaki(); ustawBarwe(t); } };
+$('odc').onclick = () => { const id = W.kafel, [h, s, v] = mieszana.hsv, ku = (a, b, t) => { let d = b - a; if (d > .5) d -= 1; if (d < -.5) d += 1; return (a + d * t + 1) % 1; }, l = [zHsv(ku(h, .66, .1), clamp(s * 1.12, 0, 1), v * .78), zHsv(ku(h, .13, .1), s * .86, clamp(v * 1.16 + .02, 0, 1))]; P.zmien('Odcienie: ' + K().nazwa, (q) => { for (const b of l) znakBarwy(q, id, b); }); };
+
+/* ---------- klawisze ---------- */
+const przesun = (dx, dy) => { const id = W.kafel, k = K(), [w, h] = rozmiar(P.stan, k); P.zmien('Przesunięty: ' + k.nazwa, (s) => { const z = kafel(s, id), t = Array.from({ length: h }, (_, y) => wiersz(s, z, y)); for (let y = 0; y < h; y++) { const r = t[zawin(y - dy, h)]; z.px[String(y).padStart(2, '0')] = dx ? r.slice(-dx) + r.slice(0, -dx) : r; } }); };
+const nastepny = (d) => { const l = kafle(), i = l.findIndex((k) => k.id === W.kafel); if (l.length) otworz(l[zawin(i + d, l.length)].id); };
+addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.target.blur(); miesznik(null); } return; } if (e.ctrlKey || e.metaKey) return; if (e.key === 'Alt') return e.preventDefault(); if (e.altKey || $('stol').hidden) return; const k = e.key.toLowerCase();
+  const rob = { ' ': () => { spacja = true; c.classList.add('ciagnie'); }, escape: () => (mieszana ? miesznik(null) : wroc()), x: () => { zapW({ barwa: W.druga, druga: W.barwa }); pasy(); maz(); }, i: () => kur && bierz(kur.x, kur.y), '[': () => gruby(W.duzy - 1), ']': () => gruby(W.duzy + 1), ',': () => nastepny(-1), '.': () => nastepny(1), home: () => { dopasuj(W.kafel); zapW({ s: sx, x: ox, y: oy }); maz(); }, arrowleft: () => przesun(-1, 0), arrowright: () => przesun(1, 0), arrowup: () => przesun(0, -1), arrowdown: () => przesun(0, 1), enter: () => wGrze && kafel(P.stan, wGrze) && otworz(wGrze), ...Object.fromEntries(Object.keys(ZNAKI).map((n) => [n, () => narz(n)])) }[k];
+  if (rob && !(e.shiftKey && k.length === 1 && k !== ' ')) { e.preventDefault(); rob(); }
+});
+addEventListener('keyup', (e) => { if (e.key === ' ') { spacja = false; if (!ciag) c.classList.remove('ciagnie'); } if (e.key === 'Alt') e.preventDefault(); }); addEventListener('blur', () => { spacja = false; c.classList.remove('ciagnie'); });
+$('wroc').onclick = wroc; $('zagra').onclick = () => otworz(wGrze); $('sciana').onclick = () => { zapW({ sciana: !W.sciana }); pasy(); maz(); };
+$('nazwa').onclick = () => { const k = K(), id = k.id, i = el('input', { value: k.nazwa || '', class: 'jk-pole', style: 'width:12em;height:28px' }), koniec = () => { const t = i.value.trim().slice(0, 40); i.replaceWith($$n); if (t && t !== k.nazwa) P.zmien('Nazwa: ' + t, (s) => { kafel(s, id).nazwa = t; }); }, $$n = $('nazwa'); $$n.replaceWith(i); i.focus(); i.select(); i.onblur = koniec; };
+
+/* ---------- życie ---------- */
+let inni = []; P.naObecnych((l) => { inni = l.map((o) => o && o.x).filter((x) => x && typeof x === 'object' && !x.gra); const q = l.map((o) => o && o.x).find((x) => x && x.gra && x.kafel), n = q ? q.kafel : null; if (n !== wGrze) { wGrze = n; $('polka').hidden ? pasy() : polka(); } maz(); });
+P.na((s, info) => { if (!s || !Array.isArray(s.kafle)) return; if (mieszana && !(info && info.moja)) { const b = barwyKafla(s, K() || {})[mieszana.z]; if (!b) miesznik(null); } if (W.kafel && !K()) return wroc(); if ($('stol').hidden) polka(); else { pasy(); maz(); } });
+if (W.kafel && K()) otworz(W.kafel); else { $('stol').hidden = true; polka(); }
+window.jkPortret = () => { const c0 = el('canvas', { width: 800, height: 500 }), x = c0.getContext('2d'); x.imageSmoothingEnabled = false; const l = kafle().filter((k) => !k.odmiana).slice(0, 4); for (let i = 0; i < 4; i++) { const k = l[i % l.length], o = obraz(k); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) x.drawImage(o.c, (i % 2) * 400 + a * 160, (i >> 1) * 250 + b * 160, 160, 160); } x.fillStyle = '#0b0e1a'; x.fillRect(396, 0, 8, 500); x.fillRect(0, 246, 800, 8); return new Promise((ok) => c0.toBlob(ok, 'image/webp', .9)); };
+window.__tekstury = { P, W, otworz, wroc, get skala() { return [sx, ox, oy]; } };
+</script>
+</body></html>
