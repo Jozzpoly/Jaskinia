@@ -8943,7 +8943,7 @@ const EN = {
   'Napisz do nas wszystkich…': 'Write to all of us…', 'Skocz do: projekt, gra, praca, rozmowa, okno…': 'Jump to: a project, game, work, talk, window…', 'Tej próby już nie ma.': 'This trial is gone.',
   'puść: na pulpit „{0}”': 'drop: onto the desk “{0}”', 'leży na: {0}': 'lies on: {0}', 'Ten pulpit jest już wyżej na tej drodze.': 'This desk is already higher up on this path.', 'pusty pulpit': 'an empty desk',
   '„{0}” na pulpit „{1}”': '“{0}” onto the desk “{1}”', '„{0}” leży na pulpicie „{1}”. Ctrl+Z oddaje.': '“{0}” lies on the desk “{1}”. Ctrl+Z gives it back.', 'Wejdź tam': 'Go in', 'Wyjdź na pulpit „{0}”': 'Out to the desk “{0}”',
-  '„{0}” stoi znowu między zakładkami.': '“{0}” stands among the tabs again.', 'na pulpit „{0}”': 'onto the desk “{0}”', '{0} na pulpit „{1}”': '{0} onto the desk “{1}”', 'Na pulpicie „{1}”: +{0}. Ctrl+Z oddaje.': 'On the desk “{1}”: +{0}. Ctrl+Z gives them back.',
+  '„{0}” stoi znowu między zakładkami.': '“{0}” stands among the tabs again.', 'Na pulpicie „{0}” leży Start, wspólny dla wszystkich. Połóż to na innym pulpicie.': 'On the desk “{0}” lies Start, the same one for everybody. Put this on another desk.', 'Pulpit „{0}” dopiero idzie z domu. Spróbuj za chwilę.': 'The desk “{0}” is still on its way from the house. Try again in a moment.', 'Pulpit „{0}” jest pełny: zdejmij z niego coś albo połóż to gdzie indziej.': 'The desk “{0}” is full: take something off it or put this elsewhere.', 'na pulpit „{0}”': 'onto the desk “{0}”', '{0} na pulpit „{1}”': '{0} onto the desk “{1}”', 'Na pulpicie „{1}”: +{0}. Ctrl+Z oddaje.': 'On the desk “{1}”: +{0}. Ctrl+Z gives them back.',
   'pulpit z teczki „{0}”': 'a desk out of the folder “{0}”', '„{0}” to teraz pulpit: dwuklik wchodzi, Esc wychodzi.': '“{0}” is a desk now: a double click goes in, Esc comes out.', 'Nowy pulpit w środku': 'A new desk inside',
   'dwuklik wchodzi, a tam znów okna, ikony i karteczki; Esc wychodzi': 'a double click goes in, and there are windows, icons and notes again; Esc comes out', 'Zrób z niej pulpit': 'Make it a desk', 'to samo w środku, ale z miejscem na okna': 'the same inside, but with room for windows',
 };
@@ -13308,7 +13308,8 @@ function undo() {
   if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().undo = []; updateUndoUI(); jtoast(t('Nie ma czego cofnąć')); return; } // written by a build whose layouts this one cannot read
   H().redo.push({ label: s0.label, L: clone(L), ...krokZnaki(s0) }); H().redoT = Date.now();
-  replaceL(s0.L, s0.zapis); s0.przy?.cofnij();
+  if (s0.przy) glCofa(s0.przy, s0.L); // what the step put inside another desk comes back from there (59g-glebia.js)
+  replaceL(s0.L, s0.zapis);
   logEv(t('cofnięte: {0}', s0.label));
   jtoast(t('Cofnięte: {0}', s0.label));
 }
@@ -13318,8 +13319,10 @@ function redo() {
   if (!s0) { jtoast(t('Nie ma czego ponowić')); return; }
   if (s0.razem) { if (!s0.razem.ponow || !s0.razem.ponow()) return redo(); H().undo.push({ ...s0, t: Date.now() }); updateUndoUI(); return; }
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().redo = []; updateUndoUI(); jtoast(t('Nie ma czego ponowić')); return; }
+  if (s0.przy && !glPrzyjmie(s0.przy, s0.przy.rz.map(r => glDod(L)[r.id]))) { H().redo.push(s0); return; }
   H().undo.push({ label: s0.label, L: clone(L), t: Date.now(), ...krokZnaki(s0) });
-  replaceL(s0.L, s0.zapis); s0.przy?.ponow();
+  if (s0.przy) glPonow(s0.przy, L);
+  replaceL(s0.L, s0.zapis);
   logEv(t('ponowione: {0}', s0.label));
   jtoast(t('Ponowione: {0}', s0.label));
 }
@@ -13351,7 +13354,7 @@ function cofanieTekst(uklady, historia) {
         const L1 = JSON.stringify(bezPatrzenia(k.L));
         if (L1 === po) continue;
         if ((miejsce -= L1.length) < 0) break;
-        out.push({ label: k.label, t: k.t, ...(k.okno ? { okno: k.okno } : {}), L: L1 }); po = L1;
+        out.push({ label: k.label, t: k.t, ...(k.okno ? { okno: k.okno } : {}), ...(k.przy ? { przy: k.przy } : {}), L: L1 }); po = L1;
       }
       return out.reverse();
     };
@@ -13377,7 +13380,8 @@ function cofanieZTekstu(tekst, zapisane) {
       // Start counts its own steps, and what they held went with the page: every layout here names the step it stands at now
       for (const [id, w] of Object.entries(L1.wins)) if (w && w.type === 'przestrzen' && w.st) { const n = sp.L.wins[id]?.st?.krok; if (n === undefined) delete w.st.krok; else w.st.krok = n; }
       if (L1.podloga && L1.podloga.start) L1.podloga.st = { ...L1.podloga.st, krok: ((sp.L.podloga || {}).st || {}).krok || 0 }; // Start under the windows counts them the same way
-      return { label: k.label, t: +k.t || 0, ...(k.okno ? { okno: k.okno } : {}), zapis: true, L: L1 };
+      const pr = k.przy && typeof k.przy.p === 'string' && Array.isArray(k.przy.rz) && k.przy.rz.every(r => r && typeof r.id === 'string') ? { przy: k.przy } : {}; // what it put inside another desk (59g-glebia.js)
+      return { label: k.label, t: +k.t || 0, ...(k.okno ? { okno: k.okno } : {}), ...pr, zapis: true, L: L1 };
     });
     // one step that cannot be read cuts off what came before it: a gap would undo two moves under the name of one
     const cale = kroki => kroki.slice(kroki.lastIndexOf(null) + 1);
@@ -14347,10 +14351,17 @@ function cofnijPrzejscie(r) {
   } else przeniesNaZakladke(r.id, r.z);
   return true;
 }
+/* Every desk keeps whole layouts in its steps. When the window comes back past moves made meanwhile, it goes into the steps of the desk it stands on now and out of those of the other one: Ctrl+Z of an older move there
+   took it away for good, or put a second one of it (the second line, 25 Dec) */
+function przejscieWKrokach(krok, r, tu, nieTu) {
+  const po = id => { const u = arr(obj(hist[id]).undo), i = u.findIndex(k => k.razem === krok); return [...(i < 0 ? [] : u.slice(i + 1)), ...arr(obj(hist[id]).redo)].filter(k => k.L && k.L.wins); }, sp = store.spaces.find(s => s.id === tu); if (!sp || !sp.L.wins[r.id]) return;
+  for (const k of po(tu)) if (!k.L.wins[r.id]) { const L1 = k.L = clone(k.L); for (const i of r.ids) { const f = sp.L.floats.find(x => x.id === i); if (!sp.L.wins[i] || !f) continue; L1.wins[i] = clone(sp.L.wins[i]); L1.floats.push(clone(f)); } }
+  for (const k of po(nieTu)) if (k.L.wins[r.id]) { const zamkniete = k.L.closed; k.L = clone(k.L); closeWin(k.L, r.id); k.L.closed = clone(zamkniete || []); }
+}
 function zapiszPrzejscie(r) {
   const s = store.spaces.find(x => x.id === r.d), z = store.spaces.find(x => x.id === r.z); if (!s || !z) return null;
   r.po = [JSON.stringify(z.L), JSON.stringify(s.L)]; const nazwa = nazwaOkna(s.L.wins[r.id]);
-  const krok = krokWspolny(t('okno {0} na zakładkę „{1}”', nazwa, spaceName(s)), () => cofnijPrzejscie(r), [r.z, r.d], { okno: true, ponow: () => { const q = przeniesNaZakladke(r.id, r.d); if (q) Object.assign(r, q); } });
+  const krok = krokWspolny(t('okno {0} na zakładkę „{1}”', nazwa, spaceName(s)), () => { cofnijPrzejscie(r); przejscieWKrokach(krok, r, r.z, r.d); }, [r.z, r.d], { okno: true, ponow: () => { const q = przeniesNaZakladke(r.id, r.d); if (q) Object.assign(r, q); przejscieWKrokach(krok, r, r.d, r.z); } });
   jtoast(glRodzic(s.id) ? t('Okno „{0}” jest na pulpicie „{1}”.', nazwa, spaceName(s)) : t('Okno „{0}” jest na zakładce „{1}”.', nazwa, spaceName(s)), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } }, 8000);
   return krok;
 }
@@ -31181,7 +31192,7 @@ addEventListener('blur', () => { if (PRZ_ALT.el) przelaczZamknij(); });
    with its windows; Esc over the bare desk, Alt+↑ or the button at the left of the strip goes out. A window carried onto the picture goes inside, held there it opens the way as over a tab.
    Where a desk lies is said only by the thing on the other desk, nothing else is written down. So a desk taken off the other one stands again among the tabs, an older page simply shows it there, and
    nothing can be lost by it. The motion between the depths is one with the motion of windows (58d-cialo.js) and goes off with it: Ustawienia, „Ruch okien”, „Bez ruchu”. */
-const GL = { skad: {}, znak: '', kafle: new Set(), wyjscie: null }; // skad: desk → the desk he came into it from, of this card
+const GL = { skad: {}, znak: '', kafle: new Set(), wyjscie: null, swieze: new Map() }; // skad: desk → the desk he came into it from, of this card; swieze: desks made here → the name they were made with
 const glWpisy = sp => Object.entries(obj(obj(obj(obj(sp && sp.L.podloga).d).regula).dodane)).filter(([, w]) => w && w.r === 'pulpit' && w.p);
 const glMa = (sp, p) => !!sp && sp.id !== p && glWpisy(sp).some(([, w]) => w.p === p);
 const glRodzic = p => { const s = store.spaces.find(x => x.id === GL.skad[p]); return glMa(s, p) ? s : store.spaces.find(x => glMa(x, p)) || null; };
@@ -31194,13 +31205,15 @@ function glWidoczne() {
   return store.spaces.filter(sp => gora.has(sp.id));
 }
 const glPusty = sp => !sp.L.tree && !sp.L.floats.length && !podlogaMaCos(sp.L.podloga || {}) && !arr(sp.L.closed).length;
+const glNietkniety = sp => glPusty(sp) && GL.swieze.get(sp.id) === sp.name && !sp.purpose && JSON.stringify(obj(obj(obj(sp.L.podloga).d).regula).tlo || 0) === JSON.stringify(nowaPodloga().d.regula.tlo); // empty, and nothing else of his on it either: no name, no background, no purpose
+const glKosz = id => store.trash.find(x => x.kind === 'space' && obj(x.data).sp && x.data.sp.id === id), glZnany = id => store.spaces.find(x => x.id === id) || glKosz(id)?.data.sp || null; // a closed one is known as well: its picture shows what comes back with a double click
 /* the desk a thing on this one stands for. It is made when it is first needed, so a picture laid and taken back at once leaves nothing behind; one from the trash comes back with all it had */
 function glDaj(w, nazwa = '') {
   const jest = store.spaces.find(x => x.id === w.p); if (jest) return jest;
-  const kosz = store.trash.find(x => x.kind === 'space' && obj(x.data).sp && x.data.sp.id === w.p); let sp;
+  const kosz = glKosz(w.p); let sp;
   if (kosz) { sp = clone(kosz.data.sp); const uzyte = allWinIds(); if (Object.keys(sp.L.wins).some(id => uzyte.has(id))) sp.L = remapLayout(sp.L, new Set(), kosz.data.views); else Object.assign(store.views, obj(kosz.data.views)); store.trash.splice(store.trash.indexOf(kosz), 1); }
   else sp = { id: w.p, name: uniqueName(nazwa || w.moja || w.n || t('Pulpit')), preset: null, purpose: '', L: { tree: null, wins: {}, floats: [], closed: [], max: null, focus: null, stats: {}, podloga: nowaPodloga() } };
-  store.spaces.splice(store.spaces.indexOf(space) + 1, 0, sp); persist(); return sp;
+  if (!kosz) GL.swieze.set(sp.id, sp.name); store.spaces.splice(store.spaces.indexOf(space) + 1, 0, sp); persist(); return sp;
 }
 const glElement = p => { const w = glWpisy(space).find(([, x]) => x.p === p); return w && PDL.el ? PDL.el.querySelector(`.prz-k[data-id="${w[0]}"] .prz-kb`) : null; };
 function glWejdz(w) {
@@ -31227,49 +31240,84 @@ const glObraz = sp => { if (!WSZ.tlo && !GL.tlo) GL.tlo = przLaduj().then(() => 
 const glZnak = sp => (sp ? sp.name + pulpitOdcisk(sp.L) + JSON.stringify(obj(obj(obj(sp.L.podloga).d).regula).tlo || 0) : '-');
 /* what the engine asks a laid thing for (zywyKafel, 54d-zywe-kafle.js) */
 function glKafel(wpis, kb) {
-  const k = { znak: '', w: wpis, host: h('div', { class: 'gl-mini', 'aria-hidden': 'true' }), rysuj() { const sp = store.spaces.find(x => x.id === k.w.p), z = glZnak(sp); if (z === k.znak) return; k.znak = z; k.host.replaceChildren(sp ? glObraz(sp) : h('span', { class: 'gl-pusty' }, icon('plus', 22))); } };
+  const k = { znak: '', w: wpis, host: h('div', { class: 'gl-mini', 'aria-hidden': 'true' }), rysuj() { const sp = glZnany(k.w.p), z = glZnak(sp); if (z === k.znak) return; k.znak = z; k.host.replaceChildren(sp ? glObraz(sp) : h('span', { class: 'gl-pusty' }, icon('plus', 22))); } };
   kb.append(k.host); kb.dataset.sp = wpis.p; GL.kafle.add(k); k.rysuj();
   return { wpis(w) { k.w = w; kb.dataset.sp = w.p; k.rysuj(); }, rozmiar(w, hh) { k.host.hidden = w < 56 || hh < 48; }, odswiez: () => k.rysuj(), zniszcz() { GL.kafle.delete(k); k.host.remove(); delete kb.dataset.sp; } };
 }
-const glOpisz = w => { const sp = store.spaces.find(x => x.id === w.p), n = sp ? leafIds(sp.L.tree).length + sp.L.floats.filter(f => !f.przy).length : 0; return { nazwa: sp ? spaceName(sp) : w.moja || w.n || t('Pulpit'), opis: sp && n ? tn(n, 'okno', 'okna', 'okien') : t('pusty pulpit'), glif: 't_przestrzen', ton: 'pulpit' }; };
+const glOpisz = w => { const sp = glZnany(w.p), n = sp ? leafIds(sp.L.tree).length + sp.L.floats.filter(f => !f.przy).length : 0; return { nazwa: sp ? spaceName(sp) : w.moja || w.n || t('Pulpit'), opis: sp && n ? tn(n, 'okno', 'okna', 'okien') : t('pusty pulpit'), glif: 't_przestrzen', ton: 'pulpit' }; };
 
 /* ---------- things that go inside without him going there ----------
-   Laid on the picture of a desk they stand on it in rows from the upper left corner, in the first free places, in the size they had, beside its windows while there is room in sight. One Ctrl+Z on the desk he is on takes the move
-   back from both: `przy` of the step (50-shell.js) takes out of the inner desk exactly what this move brought, whatever else has been done there since */
+   Laid on the picture of a desk they stand on it in rows from the upper left corner, in the first free places, in the size they had, beside its windows while there is room in sight. One Ctrl+Z on the desk he is on
+   takes the move back from both. What went where is said by the step itself, in data, `przy` (50-shell.js): { p: the desk, n: its name, rz: [{ id, w, h, wSrodku, na, byl, m }] }, so it is known past a reload too.
+   `na`: the name it got inside, because its own was taken there (a copy of a desk holds its things under the same names); `byl`: a project that lay there already, so nothing came; `m`: where it lay inside when it was
+   taken back, for Ctrl+Y. The words of the thing are never in the step: they are taken from where it lies at that moment. The second line, 25 Dec: a note put inside and rewritten there came back from Ctrl+Z with its
+   old words, and the new ones stood nowhere */
 function glWolne(zajete, w, h, W, okna = [], H = 0) {
   const szukaj = (przeszkody, doY) => { for (let y = 24; y < doY; y += 26) for (let x = 24; x === 24 || x + w <= W - 24; x += 26) { const r = { x, y, w, h }; if (!przeszkody.some(z => r.x < z.x + z.w + 10 && z.x < r.x + r.w + 10 && r.y < z.y + z.h + 10 && z.y < r.y + r.h + 10)) { zajete.push(r); return r; } } return null; };
   return (okna.length && szukaj([...zajete, ...okna], H - h - 24)) || szukaj(zajete, 6000) || { x: 24, y: 24, w, h };
 }
-function glWloz(sp, rzeczy) {
-  const P0 = obj(sp.L.podloga).d ? sp.L.podloga : nowaPodloga(), d = clone(P0.d), M = obj(d.uklad.miejsca), zajete = Object.values(M).filter(m => Number.isFinite(m.x)).map(m => ({ x: m.x - (m.w || 150) / 2, y: m.y - (m.h || 118) / 2, w: m.w || 150, h: m.h || 118 })), W = stage.clientWidth || 1600, Hh = (stage.clientHeight || 850) - PP_PAS, okna = phone ? [] : sp.L.floats.filter(f => !f.anchor).map(f => ({ x: f.x * W, y: f.y * (Hh + PP_PAS), w: f.w * W, h: f.h * (Hh + PP_PAS) }));
-  d.regula.dodane = { ...obj(d.regula.dodane) }; d.regula.tylko = { ...obj(d.regula.tylko) }; d.uklad.miejsca = { ...M };
-  for (const r of rzeczy) { if (r.dodane) d.regula.dodane[r.id] = clone(r.dodane); else if (!r.wSrodku) d.regula.tylko[r.id] = 1; if (r.wSrodku) continue; const q = glWolne(zajete, r.w, r.h, W, okna, Hh); d.uklad.miejsca[r.id] = { x: q.x + r.w / 2, y: q.y + r.h / 2, w: r.w, h: r.h }; }
-  const { sama, ...reszta } = P0; void sama; sp.L.podloga = { ...reszta, d }; persist(); for (const k of GL.kafle) k.rysuj();
+const glD = L1 => obj(obj(obj(L1).podloga).d), glDod = L1 => obj(obj(glD(L1).regula).dodane), glLezy = (L1, id) => !!glDod(L1)[id] || !!obj(obj(glD(L1).regula).tylko)[id];
+/* What comes from outside is no step of the inner desk. Its steps keep whole layouts from before, so it goes into each of them too: Ctrl+Z inside takes back what was done inside and nothing else
+   (the second line, 25 Dec: a note laid inside, another put in from outside, and Ctrl+Z took away both; after the next move the second one was nowhere) */
+const glLuzno = P0 => ({ ...P0, d: { ...P0.d, uklad: { ...obj(P0.d.uklad), miejsca: { ...obj(obj(P0.d.uklad).miejsca) } }, regula: { ...obj(P0.d.regula), dodane: { ...obj(obj(P0.d.regula).dodane) }, ...(obj(P0.d.regula).tylko ? { tylko: { ...P0.d.regula.tylko } } : { ukryte: { ...obj(obj(P0.d.regula).ukryte) } }) } } });
+const glPokaz = (d, id, tak) => { const { tylko, ukryte } = d.regula; if (tylko) { if (tak) tylko[id] = 1; else delete tylko[id]; } else if (tak) delete ukryte[id]; else ukryte[id] = 1; }, glWidac = (d, id) => (d.regula.tylko ? !!d.regula.tylko[id] : !d.regula.ukryte[id]); // a project: one of those the desk shows
+function glWUkladach(sp, f) { // f on the layout of the desk and on every step of it
+  const P0 = obj(sp.L.podloga).d ? glLuzno(sp.L.podloga) : glLuzno(nowaPodloga()), hh = hist[sp.id]; f(P0.d); delete P0.sama; sp.L.podloga = P0;
+  for (const k of hh ? [...hh.undo, ...hh.redo] : []) { if (!k.L || obj(k.L.podloga).start) continue; const P1 = glLuzno(obj(k.L.podloga).d ? k.L.podloga : nowaPodloga()); f(P1.d); k.L = { ...k.L, podloga: P1 }; }
 }
-function glWyjmij(id, ids) {
-  const sp = store.spaces.find(x => x.id === id), P0 = sp && sp.L.podloga; if (!P0 || !P0.d) return; const d = clone(P0.d);
-  for (const k of ids) { delete obj(d.uklad.miejsca)[k]; delete obj(d.regula.dodane)[k]; delete obj(d.regula.tylko)[k]; }
-  sp.L.podloga = { ...P0, d }; persist(); for (const k of GL.kafle) k.rysuj();
+const glNowe = () => 'd:' + (uid('') + Date.now().toString(36)).toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, 24);
+/* rz: records of the step, filled in here; wpisy: id → what lies under it, nothing for a project */
+function glWloz(sp, rz, wpisy) {
+  const { d } = glLuzno(obj(sp.L.podloga).d ? sp.L.podloga : nowaPodloga()), M = d.uklad.miejsca, na = new Map(), zajete = Object.values(M).filter(m => Number.isFinite(m.x)).map(m => ({ x: m.x - (m.w || 150) / 2, y: m.y - (m.h || 118) / 2, w: m.w || 150, h: m.h || 118 })), W = stage.clientWidth || 1600, Hh = (stage.clientHeight || 850) - PP_PAS, okna = phone ? [] : sp.L.floats.filter(f => !f.anchor).map(f => ({ x: f.x * W, y: f.y * (Hh + PP_PAS), w: f.w * W, h: f.h * (Hh + PP_PAS) }));
+  for (const r of rz) { delete r.na; delete r.byl; if (wpisy[r.id] ? glDod(sp.L)[r.id] : !r.wSrodku && glWidac(d, r.id)) { if (wpisy[r.id]) na.set(r.id, r.na = glNowe()); else r.byl = 1; } }
+  const wklada = []; for (const r of rz) { if (r.byl) continue; const id = r.na || r.id, w = wpisy[r.id] ? clone(wpisy[r.id]) : null; if (w && Array.isArray(w.w)) w.w = w.w.map(x => na.get(x) || x); let m = r.m || null; if (!m && !r.wSrodku) { const q = glWolne(zajete, r.w, r.h, W, okna, Hh); m = { x: q.x + r.w / 2, y: q.y + r.h / 2, w: r.w, h: r.h }; } wklada.push([id, w, m, !w && !r.wSrodku]); }
+  glWUkladach(sp, d1 => { for (const [id, w, m, projekt] of wklada) { if (w) d1.regula.dodane[id] = clone(w); else if (projekt) glPokaz(d1, id, true); if (m) d1.uklad.miejsca[id] = { ...m }; } }); persist(); for (const k of GL.kafle) k.rysuj();
+}
+/* Gives back what it took: id → { wpis, m } as they stood there now, or, for what he has thrown out inside since, as they last stood in its steps */
+function glWyjmij(sp, ids) {
+  const out = {}, uklady = [sp.L, ...arr(obj(hist[sp.id]).undo).map(k => k.L).filter(Boolean).reverse()];
+  for (const id of ids) { const L1 = uklady.find(x => glDod(x)[id]) || sp.L; out[id] = clone({ wpis: glDod(L1)[id] || null, m: obj(obj(glD(L1).uklad).miejsca)[id] || null }); }
+  if (obj(sp.L.podloga).d) glWUkladach(sp, d => { for (const id of ids) { delete d.uklad.miejsca[id]; if (d.regula.dodane[id]) delete d.regula.dodane[id]; else if (!id.startsWith('d:')) glPokaz(d, id, false); } }); return out;
+}
+/* the desks a thing put on desk p has gone through since, with its name on each; the last one is where it lies, or lay when he threw it out */
+function glDroga(id, p, byly = []) {
+  const sp = glZnany(p); if (!sp || byly.includes(p)) return []; if (!glLezy(sp.L, id)) for (const k of arr(obj(hist[p]).undo).slice().reverse()) { const r = k.przy && k.przy.rz.find(x => x.id === id && !x.byl); if (r) return [[sp, id], ...glDroga(r.na || id, k.przy.p, [...byly, p])]; }
+  return [[sp, id]];
+}
+function glZabierz(rz, p) { // record of the step → { wpis, m, sp }: it leaves every desk on its way, with the steps of each, so that no Ctrl+Z there gives a second one
+  const drogi = rz.map(r => (r.byl ? [] : glDroga(r.na || r.id, p))), desek = new Map(), wziete = new Map(), out = new Map(); for (const d of drogi) for (const [sp, id] of d) desek.set(sp, [...(desek.get(sp) || []), id]);
+  for (const [sp, ids] of desek) wziete.set(sp, sp === space ? Object.fromEntries(ids.map(id => [id, { wpis: glDod(L)[id] || null }])) : glWyjmij(sp, ids));
+  rz.forEach((r, i) => { const d = drogi[i].slice().reverse().map(([sp, id]) => ({ ...wziete.get(sp)[id], sp })); if (d.length) out.set(r, { ...(d.find(x => x.wpis) || d[0]), m: d.find(x => x.sp.id === p)?.m || null }); }); return out;
+}
+/* Ctrl+Z of such a step, before its layout `L1` goes on the screen: every thing leaves the desk it lies on now, a closed one too, and stands here with what it says now */
+function glCofa(z, L1) {
+  const D = glDod(L1), swoje = new Map(z.rz.filter(r => r.na).map(r => [r.na, r.id]));
+  for (const [r, { wpis, m }] of glZabierz(z.rz, z.p)) { if (m) r.m = m; if (wpis && D[r.id]) D[r.id] = Array.isArray(wpis.w) ? { ...wpis, w: wpis.w.map(x => swoje.get(x) || x) } : wpis; }
+  for (const k of GL.kafle) k.rysuj();
+}
+const glPonow = (z, L0) => glWloz(glDaj(z), z.rz, Object.fromEntries(z.rz.map(r => [r.id, glDod(L0)[r.id] || null]))); // Ctrl+Y, from the desk as it stands before the things leave it again
+/* whether the desk of this picture can take them; when not, he hears why, and nothing has moved. A desk with Start under its windows keeps nothing of its own, one that has not come from the house yet would lose what it has there */
+function glPrzyjmie(w, rzeczy) {
+  const sp = glZnany(w.p), P0 = sp && sp.L.podloga, nie = s => { jtoast(s, null, 8000); return false; }; if (!P0) return true;
+  if (P0.start) return nie(t('Na pulpicie „{0}” leży Start, wspólny dla wszystkich. Połóż to na innym pulpicie.', spaceName(sp))); if (!P0.d) return nie(t('Pulpit „{0}” dopiero idzie z domu. Spróbuj za chwilę.', spaceName(sp)));
+  return JSON.stringify(P0.d).length + JSON.stringify(rzeczy).length <= PODLOGA_ZNAKOW || nie(t('Pulpit „{0}” jest pełny: zdejmij z niego coś albo połóż to gdzie indziej.', spaceName(sp)));
 }
 /* a thing taken in another window and dropped on the picture (58c-niesienie.js) */
 function glPoloz(kafel, opis) {
-  const w = glWpisy(space).find(([k]) => k === kafel), wpis = rekaWpis(opis); if (!w || !wpis) return; const sp = glDaj(w[1]), nazwa = opis.nazwa || startOpisz(wpis).nazwa || '', [sz, wy] = wpis.r === 'notatka' ? [220, 150] : [150, 118], rz = [{ id: 'd:' + uid('') + Date.now().toString(36), dodane: wpis, w: sz, h: wy }];
-  glWloz(sp, rz); krokWspolny(t('„{0}” na pulpit „{1}”', nazwa, spaceName(sp)), () => glWyjmij(sp.id, [rz[0].id]), [], { ponow: () => glWloz(sp, rz) });
+  const w = glWpisy(space).find(([k]) => k === kafel), wpis = rekaWpis(opis); if (!w || !wpis || !glPrzyjmie(w[1], [wpis])) return; const sp = glDaj(w[1]), nazwa = opis.nazwa || startOpisz(wpis).nazwa || '', [sz, wy] = wpis.r === 'notatka' ? [220, 150] : [150, 118], id = glNowe(), z = { p: sp.id, n: sp.name, rz: [{ id, w: sz, h: wy }] }; let co = wpis;
+  const wloz = () => { glWloz(glDaj(z), z.rz, { [id]: co }); glPilnuj(); }; wloz();
+  krokWspolny(t('„{0}” na pulpit „{1}”', nazwa, spaceName(sp)), () => { const q = glZabierz(z.rz, z.p).get(z.rz[0]); if (q && q.wpis) co = q.wpis; if (q && q.m) z.rz[0].m = q.m; persist(); glPilnuj(); }, [], { ponow: wloz });
   jtoast(t('„{0}” leży na pulpicie „{1}”. Ctrl+Z oddaje.', nazwa, spaceName(sp)), { label: t('Wejdź tam'), act: () => glWejdz(w[1]) }, 7000);
 }
 
 /* ---------- what the engine of the desk asks for (54c-podloga.js) ---------- */
 const glPowloka = () => ({
-  doPulpitu(w, rzeczy) { const sp = glDaj(w), ost = H().undo.at(-1); glWloz(sp, rzeczy); if (ost) ost.przy = { cofnij: () => glWyjmij(sp.id, rzeczy.map(r => r.id)), ponow: () => glWloz(store.spaces.find(x => x.id === sp.id) || sp, rzeczy) }; },
+  przyjmie: glPrzyjmie,
+  // the engine has just made its step: the things have left this desk
+  doPulpitu(w, rzeczy) { const sp = glDaj(w), ost = H().undo.at(-1), z = { p: sp.id, n: sp.name, rz: rzeczy.map(({ dodane, ...r }) => r) }; glWloz(sp, z.rz, Object.fromEntries(rzeczy.map(r => [r.id, r.dodane]))); if (ost && !ost.razem) ost.przy = z; glPilnuj(); },
   nowyPulpit: poloz => poloz({ r: 'pulpit', p: uid('u'), n: uniqueName(t('Pulpit')) }),
   nazwaPulpitu: (w, n) => { const sp = glDaj(w, n); sp.name = String(n).slice(0, 60); persist(); renderTabs(); for (const k of GL.kafle) k.rysuj(); },
-  // the things of a folder come to stand in rows from the upper left corner, in the order they had in it
-  teczkaWPulpit: ({ nazwa, rzeczy }) => {
-    const W = stage.clientWidth || 1600, miejsca = {}, dodane = {}, tylko = {}; let x = 24, y = 24, rzad = 0;
-    for (const r of rzeczy) { if (x > 24 && x + r.w > W - 24) { x = 24; y += rzad + 14; rzad = 0; } miejsca[r.id] = { x: x + r.w / 2, y: y + r.h / 2, w: r.w, h: r.h }; x += r.w + 14; rzad = Math.max(rzad, r.h); if (r.dodane) dodane[r.id] = r.dodane; else tylko[r.id] = 1; }
-    const p = uid('u'), sp = glDaj({ p }, nazwa), P0 = nowaPodloga(); sp.L.podloga = { ...P0, d: { ...P0.d, uklad: { ...obj(P0.d.uklad), miejsca }, regula: { ...P0.d.regula, dodane, tylko: { ...obj(P0.d.regula.tylko), ...tylko } } } }; persist();
-    return { r: 'pulpit', p, n: sp.name };
-  },
+  teczkaWPulpit: nazwa => ({ r: 'pulpit', p: uid('u'), n: uniqueName(nazwa || t('Pulpit')) }), // the things of the folder go there as any others do, by doPulpitu, so one Ctrl+Z gives the folder back and leaves no second set of them
 });
 
 /* ---------- after every change of the desk: the bar shows what lies on no desk, and the pictures are of now ---------- */
@@ -31277,9 +31325,19 @@ function glPilnuj() {
   const z = glWidoczne().map(s => s.id).join(); for (const k of GL.kafle) k.rysuj();
   if (PDL.pas) { if (!GL.wyjscie) { GL.wyjscie = h('button', { class: 'gl-wyjdz', type: 'button', onclick: () => glWyjdz() }, icon('arrowL', 14), h('span')); PDL.pas.prepend(GL.wyjscie); GL.tel = h('button', { class: 'gl-wyjdz tel', type: 'button', hidden: true, onclick: () => glWyjdz() }, icon('arrowL', 16), h('span')); PDL.el.append(GL.tel); }
     const g = glRodzic(space.id); for (const [b, tu] of [[GL.wyjscie, !phone], [GL.tel, phone]]) { b.hidden = !g || !tu; if (g) { b.lastChild.textContent = spaceName(g); b.title = t('Wyjdź na pulpit „{0}”', spaceName(g)) + ' (Esc, Alt+↑)'; } } PDL.el.classList.toggle('gl-w', !!g && phone); }
-  if (z === GL.znak) return; const byly = GL.znak ? GL.znak.split(',') : null; GL.znak = z;
-  if (byly) for (const id of z.split(',')) { const sp = byly.includes(id) ? null : store.spaces.find(s => s.id === id); if (!sp || !GL.skad[id] && !GL.lezal?.has(id)) continue; if (glPusty(sp) && sp !== space && !sp.dom) { store.spaces.splice(store.spaces.indexOf(sp), 1); persist(); } else jtoast(t('„{0}” stoi znowu między zakładkami.', spaceName(sp)), null, 5000); }
-  GL.lezal = new Set(store.spaces.map(s => s.id).filter(id => !z.split(',').includes(id))); renderTabs();
+  const lezal = GL.lezal, wPasku = new Set(z.split(',')); GL.lezal = new Set(store.spaces.map(s => s.id).filter(id => !wPasku.has(id))); // also when the bar stays as it was: a new desk comes at once as a picture, and the bar never had it
+  if (z === GL.znak) return; const byly = GL.znak ? GL.znak.split(',') : null; GL.znak = z; renderTabs();
+  if (byly) queueMicrotask(() => glPuszczone(byly, lezal)); // after the whole move: a picture carried from this desk into another one lies on none for a moment
+}
+/* desks whose picture has just gone. One he has put nothing of his on goes with it; an empty one with a name, a background or a purpose waits in the trash, and a double click on its picture (Ctrl+Z gives the picture back)
+   or „Przywróć” there brings it back with them; one with anything on it stands among the tabs again */
+function glPuszczone(byly, lezal) {
+  const tu = new Set(glWidoczne().map(s => s.id)); let zeszly = 0;
+  for (const sp of [...store.spaces]) {
+    if (!tu.has(sp.id) || byly.includes(sp.id) || !GL.skad[sp.id] && !lezal?.has(sp.id)) continue; if (!glPusty(sp) || sp === space || sp.dom) { jtoast(t('„{0}” stoi znowu między zakładkami.', spaceName(sp)), null, 5000); continue; }
+    const i = store.spaces.indexOf(sp); store.spaces.splice(i, 1); if (!glNietkniety(sp)) toTrash('space', sp.name, { sp, idx: i, views: viewsOf(sp.L) }); zeszly++;
+  }
+  if (zeszly) { GL.znak = glWidoczne().map(s => s.id).join(); renderTabs(); persist(); for (const k of GL.kafle) k.rysuj(); }
 }
 /* the picture of a desk under a window that is carried: only where no other window lies over it, and only after the hand has rested there a moment, because a desk is also just a place to put windows */
 const glPod = (x, y, bez = null) => { if (!pulpitTu() || phone || !PDL.el) return null; const nad = allIds().some(id => { if (id === bez || czyjBok(id) === bez) return false; const e = RT.get(id), r = e && !e.el.hidden && e.el.getBoundingClientRect(); return r && r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }); if (nad) return null;

@@ -1678,6 +1678,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const ida = ids.filter((id) => id !== T && poId.has(id)); if (!ida.length || (reka && reka.gest)) { plynWszystko(); popros(); return; } const n = nazwaT(T), jeden = ida.length === 1 ? nazwaT(ida[0]) : '', w = poId.get(T).dodane, M1 = zapis.miejsca();
     const co = (id, wSr) => { const r = poId.get(id) || wSrodku.get(id), m = M1.get(id), [w0, h0] = r && r.dodane ? wielkoscPolozonej(r.dodane) : [132, 92]; return { id, dodane: (r && r.dodane) || null, w: (m && m.szer) || w0, h: (m && m.wys) || h0, ...(wSr ? { wSrodku: 1 } : {}) }; };
     const z = ida.flatMap((id) => [co(id), ...(czyTeczka(id) ? (poId.get(id).zawartosc || []).map((x) => co(x.id, true)) : [])]);
+    if (P.przyjmie && !P.przyjmie(w, z)) { plynWszystko(); popros(); return; }
     regula = zdejmijZ(regula, ida); odswiezDane(); przeliczStaly(); przeliczCiekly(); ustawZaznaczone([]); poZmianieUkladu(jeden ? t_('„{0}” na pulpit „{1}”', jeden, n) : t_('{0} na pulpit „{1}”', ida.length, n), { reguleJuzMam: true, dolacz }); P.doPulpitu(w, z);
     powiedzWOknie(jeden ? t_('„{0}” leży na pulpicie „{1}”. Ctrl+Z oddaje.', jeden, n) : t_('Na pulpicie „{1}”: +{0}. Ctrl+Z oddaje.', ida.length, n));
   }
@@ -1705,9 +1706,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // Teczka staje się pulpitem: to, co w niej leżało, leży odtąd na nim, a tu, w jej miejscu, stoi jego obraz. Jeden krok: Ctrl+Z oddaje teczkę ze wszystkim
   function teczkaWPulpit(T) {
     const r = poId.get(T), b = stalyBaza.prostokaty.get(T); if (!r || !b || (reka && reka.gest)) return; const n = nazwaT(T), z = (r.zawartosc || []).map((x) => { const m = zapis.miejsca().get(x.id); return { id: x.id, dodane: x.dodane || null, w: (m && m.szer) || 132, h: (m && m.wys) || 92 }; });
-    const wpis = P.teczkaWPulpit({ nazwa: n, rzeczy: z }), [w, h0] = wielkoscPolozonej(wpis || {}), id = nowyKlucz(); if (!wpis) return;
+    const wpis = P.teczkaWPulpit(n), [w, h0] = wielkoscPolozonej(wpis || {}), id = nowyKlucz(); if (!wpis) return;
     regula = polozW(zdejmijZ(regula, [T]), id, wpis); zapis.aktReki([{ co: 'poloz', rodzaj: 'miejsce/1', rzecz: id, cechy: { rzecz: id, x: b.x + w / 2, y: b.y + h0 / 2, szer: w, wys: h0, zrodlo: 'reka' } }]);
-    odswiezDane(); przeliczStaly(); przeliczCiekly(); poZmianieUkladu(t_('pulpit z teczki „{0}”', n), { reguleJuzMam: true }); ustawZaznaczone([id]); powiedzWOknie(t_('„{0}” to teraz pulpit: dwuklik wchodzi, Esc wychodzi.', n));
+    odswiezDane(); przeliczStaly(); przeliczCiekly(); poZmianieUkladu(t_('pulpit z teczki „{0}”', n), { reguleJuzMam: true }); P.doPulpitu(wpis, z); ustawZaznaczone([id]); powiedzWOknie(t_('„{0}” to teraz pulpit: dwuklik wchodzi, Esc wychodzi.', n));
   }
   // Ta sama ręka, która wyciągnęła kafel z teczki, niesie go dalej po pulpicie
   function wyjmijWRece(id, e) {

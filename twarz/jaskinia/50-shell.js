@@ -36,7 +36,8 @@ function undo() {
   if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().undo = []; updateUndoUI(); jtoast(t('Nie ma czego cofnąć')); return; } // written by a build whose layouts this one cannot read
   H().redo.push({ label: s0.label, L: clone(L), ...krokZnaki(s0) }); H().redoT = Date.now();
-  replaceL(s0.L, s0.zapis); s0.przy?.cofnij();
+  if (s0.przy) glCofa(s0.przy, s0.L); // what the step put inside another desk comes back from there (59g-glebia.js)
+  replaceL(s0.L, s0.zapis);
   logEv(t('cofnięte: {0}', s0.label));
   jtoast(t('Cofnięte: {0}', s0.label));
 }
@@ -46,8 +47,10 @@ function redo() {
   if (!s0) { jtoast(t('Nie ma czego ponowić')); return; }
   if (s0.razem) { if (!s0.razem.ponow || !s0.razem.ponow()) return redo(); H().undo.push({ ...s0, t: Date.now() }); updateUndoUI(); return; }
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().redo = []; updateUndoUI(); jtoast(t('Nie ma czego ponowić')); return; }
+  if (s0.przy && !glPrzyjmie(s0.przy, s0.przy.rz.map(r => glDod(L)[r.id]))) { H().redo.push(s0); return; }
   H().undo.push({ label: s0.label, L: clone(L), t: Date.now(), ...krokZnaki(s0) });
-  replaceL(s0.L, s0.zapis); s0.przy?.ponow();
+  if (s0.przy) glPonow(s0.przy, L);
+  replaceL(s0.L, s0.zapis);
   logEv(t('ponowione: {0}', s0.label));
   jtoast(t('Ponowione: {0}', s0.label));
 }
@@ -79,7 +82,7 @@ function cofanieTekst(uklady, historia) {
         const L1 = JSON.stringify(bezPatrzenia(k.L));
         if (L1 === po) continue;
         if ((miejsce -= L1.length) < 0) break;
-        out.push({ label: k.label, t: k.t, ...(k.okno ? { okno: k.okno } : {}), L: L1 }); po = L1;
+        out.push({ label: k.label, t: k.t, ...(k.okno ? { okno: k.okno } : {}), ...(k.przy ? { przy: k.przy } : {}), L: L1 }); po = L1;
       }
       return out.reverse();
     };
@@ -105,7 +108,8 @@ function cofanieZTekstu(tekst, zapisane) {
       // Start counts its own steps, and what they held went with the page: every layout here names the step it stands at now
       for (const [id, w] of Object.entries(L1.wins)) if (w && w.type === 'przestrzen' && w.st) { const n = sp.L.wins[id]?.st?.krok; if (n === undefined) delete w.st.krok; else w.st.krok = n; }
       if (L1.podloga && L1.podloga.start) L1.podloga.st = { ...L1.podloga.st, krok: ((sp.L.podloga || {}).st || {}).krok || 0 }; // Start under the windows counts them the same way
-      return { label: k.label, t: +k.t || 0, ...(k.okno ? { okno: k.okno } : {}), zapis: true, L: L1 };
+      const pr = k.przy && typeof k.przy.p === 'string' && Array.isArray(k.przy.rz) && k.przy.rz.every(r => r && typeof r.id === 'string') ? { przy: k.przy } : {}; // what it put inside another desk (59g-glebia.js)
+      return { label: k.label, t: +k.t || 0, ...(k.okno ? { okno: k.okno } : {}), ...pr, zapis: true, L: L1 };
     });
     // one step that cannot be read cuts off what came before it: a gap would undo two moves under the name of one
     const cale = kroki => kroki.slice(kroki.lastIndexOf(null) + 1);
@@ -1075,10 +1079,17 @@ function cofnijPrzejscie(r) {
   } else przeniesNaZakladke(r.id, r.z);
   return true;
 }
+/* Every desk keeps whole layouts in its steps. When the window comes back past moves made meanwhile, it goes into the steps of the desk it stands on now and out of those of the other one: Ctrl+Z of an older move there
+   took it away for good, or put a second one of it (the second line, 25 Dec) */
+function przejscieWKrokach(krok, r, tu, nieTu) {
+  const po = id => { const u = arr(obj(hist[id]).undo), i = u.findIndex(k => k.razem === krok); return [...(i < 0 ? [] : u.slice(i + 1)), ...arr(obj(hist[id]).redo)].filter(k => k.L && k.L.wins); }, sp = store.spaces.find(s => s.id === tu); if (!sp || !sp.L.wins[r.id]) return;
+  for (const k of po(tu)) if (!k.L.wins[r.id]) { const L1 = k.L = clone(k.L); for (const i of r.ids) { const f = sp.L.floats.find(x => x.id === i); if (!sp.L.wins[i] || !f) continue; L1.wins[i] = clone(sp.L.wins[i]); L1.floats.push(clone(f)); } }
+  for (const k of po(nieTu)) if (k.L.wins[r.id]) { const zamkniete = k.L.closed; k.L = clone(k.L); closeWin(k.L, r.id); k.L.closed = clone(zamkniete || []); }
+}
 function zapiszPrzejscie(r) {
   const s = store.spaces.find(x => x.id === r.d), z = store.spaces.find(x => x.id === r.z); if (!s || !z) return null;
   r.po = [JSON.stringify(z.L), JSON.stringify(s.L)]; const nazwa = nazwaOkna(s.L.wins[r.id]);
-  const krok = krokWspolny(t('okno {0} na zakładkę „{1}”', nazwa, spaceName(s)), () => cofnijPrzejscie(r), [r.z, r.d], { okno: true, ponow: () => { const q = przeniesNaZakladke(r.id, r.d); if (q) Object.assign(r, q); } });
+  const krok = krokWspolny(t('okno {0} na zakładkę „{1}”', nazwa, spaceName(s)), () => { cofnijPrzejscie(r); przejscieWKrokach(krok, r, r.z, r.d); }, [r.z, r.d], { okno: true, ponow: () => { const q = przeniesNaZakladke(r.id, r.d); if (q) Object.assign(r, q); przejscieWKrokach(krok, r, r.d, r.z); } });
   jtoast(glRodzic(s.id) ? t('Okno „{0}” jest na pulpicie „{1}”.', nazwa, spaceName(s)) : t('Okno „{0}” jest na zakładce „{1}”.', nazwa, spaceName(s)), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } }, 8000);
   return krok;
 }
