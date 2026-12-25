@@ -2956,10 +2956,10 @@ function krokKolejnosci(bylo) {
   const jest = store.spaces.map(s => s.id), wez = l => { const m = x => { const n = l.indexOf(x.id); return n < 0 ? l.length : n; }; store.spaces.sort((a, b) => m(a) - m(b)); renderTabs(); persist(); }; if (jest.join() === bylo.join()) return;
   krokWspolny(t('kolejność pulpitów'), () => wez(bylo), [], { ponow: () => wez(jest) });
 }
-function zamknijPulpit(id) {
+function zamknijPulpit(id, mow = '') {
   const sp = store.spaces.find(x => x.id === id), bylem = store.cur; let tr = sp && deleteSpace(id, true); if (!tr) return null; const nazwa = spaceName(sp), ile = store.trash.filter(x => x.kind === 'space' && obj(x.data).z === id).length;
   const krok = krokWspolny(t('zamknięcie pulpitu „{0}”', nazwa), () => { const cur = store.cur; if (restoreTrash(tr.id, true) && bylem !== id && store.spaces.some(s => s.id === cur)) setSpace(cur); }, [], { ponow: () => { tr = deleteSpace(id, true) || tr; } });
-  jtoast(ile ? t('Pulpit „{0}” leży w koszu, a z nim {1} z jego wnętrza.', nazwa, tn(ile, 'pulpit', 'pulpity', 'pulpitów')) : t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } }); return tr;
+  jtoast(mow || (ile ? t('Pulpit „{0}” leży w koszu, a z nim {1} z jego wnętrza.', nazwa, tn(ile, 'pulpit', 'pulpity', 'pulpitów')) : t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa)), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } }); return tr;
 }
 function renameSpace(id) {
   const sp = store.spaces.find(x => x.id === id);

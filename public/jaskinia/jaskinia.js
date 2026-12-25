@@ -9003,6 +9003,7 @@ const EN = {
   'ułożenie od Startu, wielkości z miary, GitHub, nowy projekt': 'arrangement from Start, sizes from the measure, GitHub, new project', 'Home wraca do całości': 'Home returns to the whole', 'Zmień nazwę rodziny…': 'Rename family…',
   'Nazwa rodziny': 'Family name', 'nazwa rodziny: {0}': 'family name: {0}', 'Rozwiąż tę rodzinę': 'Dissolve this family', 'każdy projekt wraca do swojej': 'each project goes back to its own',
   'rozwiązana rodzina: {0}': 'dissolved family: {0}', 'Zrób z niej teczkę': 'Make it a folder', 'jeden kafel zamiast {0}; dwuklik otwiera': 'one tile instead of {0}; double-click opens',
+  'oddane: {0}': 'handed back: {0}', 'próba oddana': 'the trial handed back', 'Oddane, dostanie to {0}.': 'Handed back, it goes to {0}.', 'Oddane.': 'Handed back.', 'Pulpit próby zniknął z zakładek.': 'The desk of the trial has left the tabs.', 'Skończone stanowisko zniknęło z zakładek; w domu leży dalej.': 'The finished desk has left the tabs; it still lies in the house.',
   'Nadmuchaj': 'Inflate', 'Spuść powietrze': 'Let the air out', 'Nadmuchaj od nowa': 'Inflate again', 'Śpiące': 'Sleeping', 'Śpiące w jednej grupie': 'The sleeping ones in one group', 'projekty bez ruchu od miesięcy schodzą razem na bok, a żywe rosną; układ liczy się od nowa': 'projects without a move for months go aside together and the living ones grow; the layout is counted anew', 'śpiące w jednej grupie': 'the sleeping ones in one group', 'śpiące z powrotem w rodzinach': 'the sleeping ones back in their families', 'Śpiące z powrotem w rodzinach': 'The sleeping ones back in their families', 'Nadmuchana Ściana': 'The inflated Wall', 'nadmuchana Ściana': 'the inflated Wall', 'Ściana z powrotem': 'the Wall back', 'Mapa': 'Map', 'Karty': 'Cards',
   'granica na nadmuchanej Ścianie': 'a border on the inflated Wall', 'przesunięcie na nadmuchanej Ścianie': 'a move on the inflated Wall', 'projekty jako mapa': 'projects as a map', 'projekty jako karty': 'projects as cards',
   'miejsca, wielkości i rodziny prosto ze Ściany; to, co zrobiłeś tu ręką, odchodzi (Ctrl+Z oddaje)': 'places, sizes and families straight from the Wall; what you did here by hand goes away (Ctrl+Z gives it back)', 'obraz gry': 'the picture of the game',
@@ -16705,10 +16706,10 @@ function krokKolejnosci(bylo) {
   const jest = store.spaces.map(s => s.id), wez = l => { const m = x => { const n = l.indexOf(x.id); return n < 0 ? l.length : n; }; store.spaces.sort((a, b) => m(a) - m(b)); renderTabs(); persist(); }; if (jest.join() === bylo.join()) return;
   krokWspolny(t('kolejność pulpitów'), () => wez(bylo), [], { ponow: () => wez(jest) });
 }
-function zamknijPulpit(id) {
+function zamknijPulpit(id, mow = '') {
   const sp = store.spaces.find(x => x.id === id), bylem = store.cur; let tr = sp && deleteSpace(id, true); if (!tr) return null; const nazwa = spaceName(sp), ile = store.trash.filter(x => x.kind === 'space' && obj(x.data).z === id).length;
   const krok = krokWspolny(t('zamknięcie pulpitu „{0}”', nazwa), () => { const cur = store.cur; if (restoreTrash(tr.id, true) && bylem !== id && store.spaces.some(s => s.id === cur)) setSpace(cur); }, [], { ponow: () => { tr = deleteSpace(id, true) || tr; } });
-  jtoast(ile ? t('Pulpit „{0}” leży w koszu, a z nim {1} z jego wnętrza.', nazwa, tn(ile, 'pulpit', 'pulpity', 'pulpitów')) : t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } }); return tr;
+  jtoast(mow || (ile ? t('Pulpit „{0}” leży w koszu, a z nim {1} z jego wnętrza.', nazwa, tn(ile, 'pulpit', 'pulpity', 'pulpitów')) : t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa)), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } }); return tr;
 }
 function renameSpace(id) {
   const sp = store.spaces.find(x => x.id === id);
@@ -24186,7 +24187,7 @@ Object.assign(TYPES, {
    words, the participants about 15; names of things come from what the face already holds (projects, agents' tools) and,
    for the rest, one read per thing at most once per browser (kept in localStorage). Later reads: when the house's channel
    says a new act (at most once per 6 s), when the tab comes back and at most
-   every two minutes while the window is open; each time the whole list (asking only for what changed costs more, see
+   every two minutes while the window is open; only what changed (see
    rzCzytaj).
    Writing: only through the owner's door (as everywhere in this face). His answer is a slowo/1 at the same things, with
    odpowiada_na when he answers one word. A refusal never loses the text: it stays in the field (and as a draft in this
@@ -24196,18 +24197,19 @@ ICONS.t_wyslij = 'M2.6 3.2 13.6 8 2.6 12.8 4.4 8z M4.4 8h4.6';
 const RZ_SPIS = '/api/srodowisko/spis?rodzaj=slowo/1&ile=1000';
 const RZ_KANALY = '/api/srodowisko/kanaly';
 const RZ_UCZ = '/api/srodowisko/spis?rodzaj=uczestnik/1&pola=id,cechy.imie,cechy.rola,cechy.moze_budzic&ile=100';
-const RZ_CO_ILE = 120e3, RZ_KANALY_CO = 600e3, // the list of channels costs the house 4,9 thousand rows and changes a few times a week; asked with every act in the house it ate a sixth of the day (Fable, 25 Dec: 97 questions, 477 thousand). His own channel comes at once
+const RZ_CALE_CO = 1800e3, RZ_CO_ILE = 120e3, RZ_KANALY_CO = 600e3, // the list of channels costs the house 4,9 thousand rows and changes a few times a week; asked with every act in the house it ate a sixth of the day (Fable, 25 Dec: 97 questions, 477 thousand). His own channel comes at once
   RZ_DLUGIE = 700, RZ_NAZWY_NA_RAZ = 40;
 const RZ_SZEROKO = 880, RZ_B_DLUGIE = 3000; // from this width of the talk the matters and the open one stand side by side (the window opened from the bar has 889 px on his screen); there a word is whole, only one longer than this starts folded
 const KEY_RZ_WIDZ = 'jaskinia:rozmowa:przeczytane', KEY_RZ_SZKIC = 'jaskinia:rozmowa:szkice', KEY_RZ_NAZWY = 'jaskinia:rozmowa:nazwy', KEY_RZ_CICHO = 'jaskinia:rozmowa:cicho', KEY_RZ_WIZYTY = 'jaskinia:rozmowa:wizyty';
-const RZ = { slowa: new Map(), doczytane: new Map(), kanaly: new Map(), wszyscy: null, kanalyT: 0, kanalyWait: null, strony: new Map(), akt: 0, t: 0, wait: null, ucz: null, uczWait: null, blad: null, rysuj: new Set(), nazwy: null, pytane: new Set(), wlasne: new Map(), puste: new Map() };
+const RZ = { slowa: new Map(), doczytane: new Map(), kanaly: new Map(), wszyscy: null, kanalyT: 0, kanalyWait: null, strony: new Map(), akt: 0, t: 0, caleT: 0, wait: null, ucz: null, uczWait: null, blad: null, rysuj: new Set(), nazwy: null, pytane: new Set(), wlasne: new Map(), puste: new Map() };
 const rzJson = (k, d) => { try { const v = JSON.parse(lsGet(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch { return d; } };
 const rzGet = (p, naglowki) => fetch(new URL(p, location.href).href, { headers: { accept: 'application/json', ...naglowki }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
   .then(async r => ({ status: r.status, d: await r.json().catch(() => null) }));
 addEventListener('online', () => { if (RZ.rysuj.size) rzCzytaj(true); }); // the network is back: what was said meanwhile comes now, not with his next click
 function rzRysuj() { for (const f of [...RZ.rysuj]) { try { f(); } catch (e) { console.error(e); } } }
-/* the words, whole each time: asking only for what changed after an act (po=<akt>) cost MORE at his address (257 rows
-   read against 69 for the whole list of 22 words, x-koszt 15 Dec), because it walks the acts, not the words.
+/* the words: whole once, then only what changed after the act we stand on (po=<akt>). On 15 Dec that cost more than the whole list of 22 words; on 25 Dec the list has 1270 rows and what changed 32 (Fable,
+   x-koszt at his address): one open talk read 127 thousand rows in 37 minutes, half of what the whole house took. A word put away comes in the answer too and leaves the talk. Once in half an hour the whole
+   list again, for what moved out of his sight without a trace.
    force: true reads now; a number is the least age (ms) of what we hold before reading again */
 function rzCzytaj(force) {
   if (!hasMiejsce()) return Promise.resolve(null);
@@ -24215,15 +24217,21 @@ function rzCzytaj(force) {
   if (RZ.wait) { if (force != null) RZ.ponow = true; return RZ.wait; }
   const wiek = force === true ? 0 : typeof force === 'number' ? force : RZ_CO_ILE;
   if (RZ.t && Date.now() - RZ.t < wiek) return Promise.resolve(RZ.slowa);
-  RZ.wait = rzGet(RZ_SPIS).then(({ status, d }) => {
+  const zmiany = RZ.akt && RZ.t && Date.now() - RZ.caleT < RZ_CALE_CO;
+  RZ.wait = rzGet(zmiany ? RZ_SPIS + '&odlozone=razem&po=' + RZ.akt : RZ_SPIS).then(({ status, d }) => {
     if (!d || !Array.isArray(d.rzeczy)) { RZ.blad = t('Dom nie oddał słów ({0}).', status); return RZ.slowa; }
-    RZ.blad = null;
-    const swieze = d.rzeczy.filter(s => s && typeof s.id === 'string' && s.cechy && typeof s.cechy.tresc === 'string' && !s.odlozone);
+    RZ.blad = null; const zyje = s => s && typeof s.id === 'string' && s.cechy && typeof s.cechy.tresc === 'string' && !s.odlozone;
+    if (zmiany) {
+      if (d.wszystko === false) { RZ.caleT = 0; RZ.ponow = true; return RZ.slowa; } // more changed than one answer holds: the whole list, at once
+      for (const s of d.rzeczy) if (zyje(s)) RZ.slowa.set(s.id, s); else if (s && s.id) RZ.slowa.delete(s.id);
+      if (Number.isInteger(d.akt)) RZ.akt = d.akt; RZ.t = Date.now(); if (d.rzeczy.length) guestsPoSlowach([...RZ.slowa.values()]); return RZ.slowa;
+    }
+    const swieze = d.rzeczy.filter(zyje);
     RZ.slowa = new Map(swieze.map(s => [s.id, s]));
     RZ.od = d.wszystko === false && swieze.length ? swieze.reduce((x, s) => (s.utworzono < x ? s.utworzono : x), swieze[0].utworzono) : ''; // since when we hold every word of the house; '': all of them
     if (RZ.od) for (const [id, s] of RZ.doczytane) if (!RZ.slowa.has(id) && s.utworzono <= RZ.od) RZ.slowa.set(id, s);
     if (Number.isInteger(d.akt)) RZ.akt = d.akt;
-    RZ.t = Date.now();
+    RZ.t = RZ.caleT = Date.now();
     guestsPoSlowach([...RZ.slowa.values()]); // a word beside a running tool often brings its new version (52-przyrzady.js)
     return RZ.slowa;
   }).catch(e => { RZ.blad = t('Dom nie odpowiedział ({0}).', bezSieci(e).slice(0, 60)); return RZ.slowa; })
@@ -29122,7 +29130,6 @@ ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.
    gesture needs and the card with two or three moves to make: the same one that comes with a desk from an agent, so he ticks them, says at each how it went and hands it back
    (25 Dec, after „Buduję statek”: „ciekawy sposub przekazywania mi testuw”; until then there was a note that led nowhere). The same card always leads to the same desk, so they do not pile up. Windows: shares of the desk, as in pulpit/1 */
 const CN_PROBY = {
-  'nadmuchaj': { okna: [{ typ: 'sciana', x: 0.01, y: 0.02, w: 0.7, h: 0.95 }], kroki: ['Kliknij „Nadmuchaj” w pasku Ściany.', 'Pociągnij granicę między dwiema kartami, a potem przenieś jedną kartę obok innej.', 'Spuść powietrze. Która z nich ma być Twoim ekranem na wejście?'] },
   'okna-male': { okna: [{ typ: 'mapa', x: 0.02, y: 0.03, w: 0.46, h: 0.6 }, { typ: 'puls', x: 0.5, y: 0.03, w: 0.4, h: 0.4 }], kroki: ['Schowaj okno kreską w jego rogu i najedź na guzik na dole.', 'Naciśnij W i znajdź okiem ten pulpit między innymi.', 'Kliknij jego obrazek: wracasz.'] },
   'slowo-przy-kroku': { kroki: ['Kliknij „dopisz słowo” pod tym krokiem i napisz cokolwiek.', 'Odhacz go i naciśnij „Oddaj…”: słowo pójdzie do mnie, na swoje miejsce.'] },
   'mapa-pod-reka': { okna: [{ typ: 'mapa', x: 0.01, y: 0.02, w: 0.7, h: 0.95 }], kroki: ['Złap działkę i puść ją na sąsiedniej: zamienią się miejscami.', 'Puść ją na innej rodzinie: przejdzie do niej w każdym oknie.', 'Dwuklik otwiera kartę projektu. Ctrl+Z oddaje każdy ruch.'] },
@@ -29149,7 +29156,6 @@ const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PR
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
-  { id: 'nadmuchaj', kiedy: '2026-12-25T21:45:00+01:00', kto: 'Opus czatu', co: 'Ściana się nadmuchuje', zdanie: '„Nadmuchaj” w pasku Ściany: Twoje karty rosną z miejsca na całe okno, ważniejsze bardziej. Ciągniesz granice, przestawiasz, a śpiące zbierasz w jedną grupę. „Spuść powietrze” oddaje Ścianę taką, jaka była.', link: '#proba~nadmuchaj', obraz: 'nadmuchaj', film: 1 },
   { id: 'slowo-przy-kroku', kiedy: '2026-12-25T17:03:00+01:00', kto: 'Opus czatu', co: 'Próbę oddajesz jednym ruchem', zdanie: 'Karta z „Co nowego” rozkłada pulpit z krokami. Odhaczasz je, przy każdym dopisujesz, jak poszło, i oddajesz, a słowa trafiają do tego, kto to zrobił. Tak samo na stanowisku od agenta.', link: '#proba~slowo-przy-kroku', obraz: 'slowo-przy-kroku', film: 1 },
   { id: 'okna-male', kiedy: '2026-12-25T17:02:00+01:00', kto: 'Opus czatu', co: 'Widać, co w oknie stoi', zdanie: 'We „Wszystkich pulpitach” (klawisz W) mapa, Start i wykresy wyglądają tak, jak je zostawiłeś. Ręka nad guzikiem okna na dole pokazuje to okno, także schowane.', link: '#wszystkie-pulpity', obraz: 'okna-male', film: 1 },
   { id: 'tekstury-relief', kiedy: '2026-12-25T17:01:00+01:00', kto: 'Opus czatu', co: 'Relief z gliny, lampy po zmroku', zdanie: 'W Teksturach malujesz relief, a kostka robi się gliną w świetle z boku. Malujesz światło i zapada noc. Model z Blockbencha zostaje w pracy cały: po odświeżeniu stoi, a jedno Ctrl+Z oddaje kształt razem z malunkiem.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'tekstury-relief', film: 1 },
@@ -31383,9 +31389,14 @@ function pulpitZostaw(id, anchor) {
   obudzW.hidden = !budze.has(komu); // whom the house cannot wake reads it when he comes
   const karteczki = Object.values((L.podloga && L.podloga.d && L.podloga.d.regula && L.podloga.d.regula.dodane) || {}).filter(w => w && w.r === 'notatka').length;
   const wyslij = osobno => {
-    if (idzie) return; idzie = true; stan.textContent = t('Zostawiam…');
+    if (idzie) return; idzie = true; stan.textContent = t('Zostawiam…'); const proba = !!sp.proba, c0 = pulpitC(sp) || {}, zr = pulpitOdhaczone(sp), koniec = proba || osobno !== true && !!sp.dom && arr(c0.dalej).length > 0 && arr(c0.dalej).every(k => zr.includes(k));
     pulpitWyslij(sp, inp.value.trim() || spaceName(sp), ta.value.trim(), nt.checked, osobno === true, komu, !obudzW.hidden && obudz.checked).then(w => {
       idzie = false;
+      /* Jozz, 25 Dec 21:34, after four trials in a row: „za dużop się tych pulpituw narobiło”. What was handed back whole goes from the tabs by itself, and the desk of a trial also from the desks lying in the house: his words went to whoever made it */
+      if (w.id && koniec && store.spaces.length > 1) {
+        close(); logEv(t('oddane: {0}', inp.value.trim())); if (proba && sp.dom) pulpitRuch({ co: 'odloz', rzecz: sp.dom.id, wersja: 'dowolna', powod: t('próba oddana') }).then(() => { PULPITY.kiedy = 0; }).catch(() => {});
+        zamknijPulpit(sp.id, (w.wola.length ? t('Oddane, dostanie to {0}.', w.wola.join(', ')) : t('Oddane.')) + ' ' + (proba ? t('Pulpit próby zniknął z zakładek.') : t('Skończone stanowisko zniknęło z zakładek; w domu leży dalej.'))); return;
+      }
       if (w.id) { close(); logEv(t('pulpit w domu: {0}', inp.value.trim())); jtoast((oddaje && osobno !== true ? t('Oddany. Poprzednia wersja też została w domu.') : t('Pulpit leży w domu. Kto go otworzy, zobaczy te same okna.')) + (w.wola.length ? ' ' + t('Słowo o nim czeka na: {0}.', w.wola.join(', ')) : ''), { label: t('Kopiuj link'), act: () => kopiujLink({ id: w.id, nazwa: inp.value.trim() }) }, 12000); return; }
       stan.replaceChildren(w.blad, ...(w.zmieniony ? [' ', h('button', { class: 'btn mini', type: 'button', text: t('Zostaw jako osobny'), onclick: () => wyslij(true) })] : []));
     }).catch(e => { idzie = false; stan.textContent = bezSieci(e).slice(0, 200); });

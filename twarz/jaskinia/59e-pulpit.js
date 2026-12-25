@@ -258,9 +258,14 @@ function pulpitZostaw(id, anchor) {
   obudzW.hidden = !budze.has(komu); // whom the house cannot wake reads it when he comes
   const karteczki = Object.values((L.podloga && L.podloga.d && L.podloga.d.regula && L.podloga.d.regula.dodane) || {}).filter(w => w && w.r === 'notatka').length;
   const wyslij = osobno => {
-    if (idzie) return; idzie = true; stan.textContent = t('Zostawiam…');
+    if (idzie) return; idzie = true; stan.textContent = t('Zostawiam…'); const proba = !!sp.proba, c0 = pulpitC(sp) || {}, zr = pulpitOdhaczone(sp), koniec = proba || osobno !== true && !!sp.dom && arr(c0.dalej).length > 0 && arr(c0.dalej).every(k => zr.includes(k));
     pulpitWyslij(sp, inp.value.trim() || spaceName(sp), ta.value.trim(), nt.checked, osobno === true, komu, !obudzW.hidden && obudz.checked).then(w => {
       idzie = false;
+      /* Jozz, 25 Dec 21:34, after four trials in a row: „za dużop się tych pulpituw narobiło”. What was handed back whole goes from the tabs by itself, and the desk of a trial also from the desks lying in the house: his words went to whoever made it */
+      if (w.id && koniec && store.spaces.length > 1) {
+        close(); logEv(t('oddane: {0}', inp.value.trim())); if (proba && sp.dom) pulpitRuch({ co: 'odloz', rzecz: sp.dom.id, wersja: 'dowolna', powod: t('próba oddana') }).then(() => { PULPITY.kiedy = 0; }).catch(() => {});
+        zamknijPulpit(sp.id, (w.wola.length ? t('Oddane, dostanie to {0}.', w.wola.join(', ')) : t('Oddane.')) + ' ' + (proba ? t('Pulpit próby zniknął z zakładek.') : t('Skończone stanowisko zniknęło z zakładek; w domu leży dalej.'))); return;
+      }
       if (w.id) { close(); logEv(t('pulpit w domu: {0}', inp.value.trim())); jtoast((oddaje && osobno !== true ? t('Oddany. Poprzednia wersja też została w domu.') : t('Pulpit leży w domu. Kto go otworzy, zobaczy te same okna.')) + (w.wola.length ? ' ' + t('Słowo o nim czeka na: {0}.', w.wola.join(', ')) : ''), { label: t('Kopiuj link'), act: () => kopiujLink({ id: w.id, nazwa: inp.value.trim() }) }, 12000); return; }
       stan.replaceChildren(w.blad, ...(w.zmieniony ? [' ', h('button', { class: 'btn mini', type: 'button', text: t('Zostaw jako osobny'), onclick: () => wyslij(true) })] : []));
     }).catch(e => { idzie = false; stan.textContent = bezSieci(e).slice(0, 200); });
