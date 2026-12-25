@@ -468,7 +468,7 @@ test('KG19. ręka weszła do okna: mysz przy naciśnięciu, palec przy puszczeni
   assert.deepEqual(daj('pointerdown', 'mouse'), ['dotyk', 'dotyk'], 'od razu, a zaraz potem, kto ma klawisze');
   assert.deepEqual(daj('pointerup', 'mouse'), []);
   assert.deepEqual(daj('pointerdown', 'touch'), []);
-  assert.deepEqual(daj('pointerup', 'touch'), ['dotyk', 'dotyk']);
+  assert.deepEqual(daj('pointerup', 'touch'), ['dotyk'], 'palec nie ma klawiszy');
   assert.deepEqual(daj('pointerdown', 'mouse', false), []);
   // czy nacisnął pole, w którym się pisze, i czy okno ma klawisze: suwak przy grze oddaje jej klawisze od razu, pole do pisania je zatrzymuje (twarz/jaskinia/50b-przy-oknie.js)
   const nacisnij = (pole) => { for (const f of sluch.pointerdown) f({ type: 'pointerdown', pointerType: 'mouse', isTrusted: true, target: { tagName: pole ? 'INPUT' : 'DIV' } }); return po; }; assert.deepEqual(nacisnij(true), { ma: false, pisze: true }); ma = true; assert.deepEqual(nacisnij(false), { ma: true, pisze: false }); for (const f of sluch.focus) f({}); assert.deepEqual(po, { ma: true }, 'okno właśnie dostało klawisze');
