@@ -58,13 +58,14 @@ test('KL5. dom oddał to samo, co już stoi: nic się nie buduje od nowa, menu z
   const M = zrodlo('15-store.js'), S = zrodlo('50-shell.js'), wytnij = (t, od, po) => { const a = t.indexOf(od), b = t.indexOf(po, a); assert.ok(a >= 0 && b > a, od); return t.slice(a, b); };
   const uklad = (typ) => ({ tree: { t: 'w', id: 'w1' }, wins: { w1: { type: typ, z: 1, pin: null, st: {} } }, floats: [], closed: [], max: null, focus: null, stats: {} });
   const stan = (reszta = {}) => ({ v: 2, cur: 'a', sel: 'JV', spaces: [{ id: 'a', name: 'A', preset: null, purpose: '', L: uklad('mapa') }], notes: {}, views: {}, saved: [], trash: [], rev: 'r1', par: 'r0', ...reszta });
-  const zrobione = [], zapisz = (n) => () => { zrobione.push(n); };
-  const g = { obj: (x) => x || {}, arr: (x) => x || [], zDrutu: (x) => x, hist: {}, RT: new Map(), allWinIds: () => new Set(['w1']), dropWin: zapisz('zdjęte'), allIds: () => ['w1'], document: { activeElement: null, dispatchEvent: zapisz('jk:stan') }, CustomEvent: class {},
+  const zrobione = [], wziete = [], zapisz = (n) => () => { zrobione.push(n); };
+  const g = { obj: (x) => x || {}, arr: (x) => x || [], zDrutu: (x) => x, hist: {}, RT: new Map(), allWinIds: () => new Set(['w1']), dropWin: zapisz('zdjęte'), allIds: () => ['w1'], document: { activeElement: null, dispatchEvent: zapisz('jk:stan') }, CustomEvent: class {}, ustWez: () => { wziete.push(x.store.ust); },
     ...Object.fromEntries(['closeMenusWTle', 'renderTabs', 'updateUndoUI', 'updateSelStyle', 'renderSelBox', 'renderDock', 'apply', 'refreshWin'].map((n) => [n, zapisz(n)])) };
   const x = new Function(...Object.keys(g), 'pocz', 'let store = pocz, space = pocz.spaces[0], L = space.L;' + 'const bezOkienKarty = (x) => x, bezPatrzenia = (x) => x;' + wytnij(M, 'const asMap =', 'function synced(') + wytnij(M, 'const sameMap =', '/* each map:') + wytnij(S, 'function adoptStore(', 'function restoreBackup(') + 'return { adoptStore, get store() { return store; } };')(...Object.values(g), stan());
-  x.adoptStore(stan({ rev: 'r5', par: 'r4' }));
+  const ust = { theme: { w: 'neon', t: 5 } }; x.adoptStore(stan({ rev: 'r5', par: 'r4', ust }));
   assert.deepEqual(zrobione, [], 'ten sam stan: ani jednego przerysowania');
   assert.deepEqual([x.store.rev, x.store.par], ['r5', 'r4'], 'ale karta wie, od którego zapisu idzie dalej');
+  assert.deepEqual(wziete, [ust], 'a ustawienia z innego urządzenia wchodzą także wtedy');
   x.adoptStore(stan({ spaces: [{ id: 'a', name: 'A', preset: null, purpose: '', L: uklad('puls') }] }));
   assert.ok(zrobione.includes('renderTabs') && zrobione.includes('refreshWin') && zrobione.includes('jk:stan'));
   assert.equal(x.store.spaces[0].L.wins.w1.type, 'puls');

@@ -30,12 +30,12 @@ test('RU2 świeża przeglądarka i dawne „Pełne”, którego nikt nie wybiera
 });
 test('RU3 wejście właściciela włącza mu pełny ruch raz, a późniejszy wybór zostaje', () => {
   const U = czytaj('jaskinia/45-settings.js'), od = U.indexOf("const KEY_RUCH_WL"), doKad = U.indexOf('/* a preference changed');
-  const proba = (motion, flaga) => {
+  let samo = 0; const proba = (motion, flaga) => {
     const ls = new Map(flaga ? [['jaskinia:ruch:wlasciciel', '1']] : []), prefs = { motion };
-    new Function('lsGet', 'lsSet', 'prefs', 'setPref', U.slice(od, doKad) + '\nruchWlasciciela();')((k) => ls.get(k) ?? null, (k, v) => ls.set(k, v), prefs, (k, v) => { prefs[k] = v; });
+    new Function('lsGet', 'lsSet', 'prefs', 'setPref', 'ustSamo', U.slice(od, doKad) + '\nruchWlasciciela();')((k) => ls.get(k) ?? null, (k, v) => ls.set(k, v), prefs, (k, v) => { prefs[k] = v; }, (f) => { samo++; f(); });
     return prefs.motion;
   };
-  assert.equal(proba('auto', false), 'full');
+  assert.equal(proba('auto', false), 'full'); assert.equal(samo, 1, 'ustawiła Jaskinia, nie on: nie stanie nad tym, co wybrał na innym urządzeniu (46b-ustawienia.js)');
   assert.equal(proba('less', false), 'less');
   assert.equal(proba('auto', true), 'auto', 'sam wybrał „Jak w systemie” po pierwszym wejściu');
   assert.match(czytaj('jaskinia/55-feedback.js'), /if \(miejsceJa\) ruchWlasciciela\(\)/);

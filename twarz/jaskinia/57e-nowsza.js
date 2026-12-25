@@ -19,7 +19,7 @@ function nowszaPokaz() {
   if (NOWSZA.el && NOWSZA.el !== true && NOWSZA.el.isConnected) return; const snap = bar.querySelector('.jk-snap'); if (!snap) return;
   NOWSZA.el = h('button', { class: 'jk-nowsza', type: 'button', title: t('Ta strona jest starsza od domu. Kliknij, a powiem, co się stanie.'), onclick: e => nowszaMenu(e.currentTarget) }, icon('reset', 13), h('span', { text: t('nowsza Jaskinia') })); snap.after(NOWSZA.el);
 }
-const nowszaGra = () => allIds().some(id => typeOf(L.wins[id]).live || L.wins[id].type === 'gra');
+const nowszaGra = () => allIds().some(id => ['gra', 'przyrzad'].includes(L.wins[id].type) || typeOf(L.wins[id]).okno);
 function nowszaMenu(a) {
   openMenu(a, [{ head: t('Jest nowsza Jaskinia niż ta na ekranie') },
     { note: t('Układ, karteczki i niewysłany tekst zostają.') + (nowszaGra() ? ' ' + t('To, co gra w oknie, zacznie się od nowa, a zapisana praca wróci.') : '') },
