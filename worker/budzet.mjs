@@ -29,6 +29,9 @@ export function rozmiarBazy(rdzen) {
 }
 const PRZEDROSTEK = 'budzet:';
 const DROG_NAJWIECEJ = 60;
+// Odczyty, po których nikt niczego nie zapisał, też idą do trwałej sumy, gdy uzbiera się ich tyle. Bez tego przepadały, gdy obiekt zasypiał, i licznik pokazywał mniej, niż dom naprawdę wziął
+// (25 XII 2026: pytania za 7 400 wierszy podniosły sumę o 4 900). Zapis to jeden wiersz, czyli tyle z puli co 50 czytanych.
+const UTRWAL_CO_CZYTANYCH = 400;
 // Droga żądania bez identyfikatorów, żeby tysiąc pytań o różne rzeczy było jedną pozycją: metoda, ścieżka, a przy spisie i opisie to, o co pytano
 export function drogaZadania(method, url) {
   const p = url.pathname.replace(/\/[0-9a-f]{64}(?=\/|$)/g, '/<zapis>').replace(/[0-9abcdefghjkmnpqrstvwxyz]{26}(?=\/|$)/g, '<id>').replace(/^\/rzecz\/.*/, '/rzecz/<id>'), q = url.searchParams, co = q.get('rodzaj') || q.get('czesci') || q.get('widok') || '';
@@ -109,12 +112,12 @@ export class Budzet {
   // Początek żądania: znacznik, od którego liczymy jego koszt.
   otworz() { this._dzis(); return { czytane: this.licznik.czytane, zapisane: this.licznik.zapisane }; }
 
-  // Koniec żądania: jego koszt; jeśli coś zapisało, suma doby idzie do trwałego zapisu. Żądania mogą się przeplatać,
+  // Koniec żądania: jego koszt; jeśli coś zapisało albo uzbierało się czytanych, suma doby idzie do trwałego zapisu. Żądania mogą się przeplatać,
   // więc koszt jednego żądania jest przybliżony; suma doby nie.
   zamknij(znacznik, droga = null) {
     const koszt = { czytane: this.licznik.czytane - znacznik.czytane, zapisane: this.licznik.zapisane - znacznik.zapisane };
     if (droga) this.dolicz(droga, koszt);
-    if (koszt.zapisane > 0) this.utrwal();
+    if (koszt.zapisane > 0 || this.licznik.czytane - this.zapisanyLicznik.czytane >= UTRWAL_CO_CZYTANYCH) this.utrwal();
     return koszt;
   }
 
@@ -156,7 +159,7 @@ export class Budzet {
   }
 
   // Poprzednia doba, z jej trwałej sumy (25 XII 2026: dom padł o 0:20, a o 1:00 licznik wrócił do zera i nikt nie wiedział, ile z puli konta zjadło samo Miejsce).
-  // Czytanie jest dolną granicą: wiersze czytane między zapisami przepadają, gdy obiekt zaśnie.
+  // Czytanie jest dolną granicą: do czterystu wierszy między zapisami przepada, gdy obiekt zaśnie.
   wczoraj() {
     const dzien = dzienZ(this.teraz() - 86400000); let s = null; try { s = JSON.parse(this.r.meta(PRZEDROSTEK + dzien) || 'null'); } catch { /* zapis uszkodzony */ }
     return s ? { dzien, czytane: Number(s.czytane) || 0, zapisane: Number(s.zapisane) || 0, ...(s.drogi && Object.keys(s.drogi).length ? { drogi: this._najdrozsze(Object.entries(s.drogi).filter(([, d]) => Array.isArray(d))) } : {}) } : null;
