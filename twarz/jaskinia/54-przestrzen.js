@@ -56,12 +56,18 @@ function przZapisStart(mod) {
         // his arrangements of Start (przestrzen/uklady.mjs): the owner's lie in the house next to it, a guest's in this browser; one list per page, as the save is
         uklady: mod.uklady.utworzUklady({ start: widok, czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel: wlasciciel && !bezDomu }) }));
   };
-  przZapis = (async () => {
-    if (!hasMiejsce()) return zrob('bez-domu', false, true);
-    const [ja, spis] = await Promise.all([askDoor(), czytaj('spis?rodzaj=widok/1&gdzie.nazwa=Start&ile=20').catch(() => null)]);
+  /* The house may keep silent just when the page opens (a train, a restart, the daily limit): the first question is asked again a few times, and when nothing answers, whoever needs Start next asks anew
+     and the windows that stand without the house take it when it is back. One lost question used to make Start „bez domu” until the page was reloaded (the second line, 25 Dec) */
+  const doSkutku = async p => { const od = Date.now(); for (const ms of [0, 600, 1800, 5000]) { if (ms) await new Promise(ok => setTimeout(ok, ms)); const r = await czytaj(p).catch(() => null); if (r && r.status && r.status !== 429 && r.status < 500) return r; if (Date.now() - od > 14000) break; } return null; };
+  const ten = przZapis = (async () => {
+    // siec: only until the house answers. Its families are not said to the other windows then: what holds there came from the house and stays
+    const wKarcie = async (siec = false) => { const w = await zrob('bez-domu', false, true); if (!siec) rodzZeStartu(w.z); w.z.naZmiane(() => { w.ruszony = true; if (!siec) queueMicrotask(() => rodzZeStartu(w.z)); }); return siec ? Object.assign(w, { siec }) : w; };
+    if (!hasMiejsce()) return wKarcie();
+    const [ja, spis] = await Promise.all([askDoor(), doSkutku('spis?rodzaj=widok/1&gdzie.nazwa=Start&ile=20')]);
+    if (!spis) { if (przZapis === ten) przZapis = null; przPonow(mod); return wKarcie(true); }
     // his own arrangements lie beside it as the same kind of thing (uklad.z = Start's id); one of them may be called „Start” too
     const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start' && !(x.cechy.uklad && (x.cechy.uklad.z || x.cechy.uklad.szkic))) : null;
-    if (!w) return zrob('bez-domu', false, true);
+    if (!w) return wKarcie();
     const wynik = await zrob(w.id, !!ja, false);
     const z = wynik.z; rodzZeStartu(z); z.naZmiane(() => queueMicrotask(() => rodzZeStartu(z))); // his families hold in every window (54e-rodziny.js)
     // back to the tab: catch up with what other devices did (one pulse, then the difference only when the house moved)
@@ -71,9 +77,22 @@ function przZapisStart(mod) {
         .then(d => { if (d && (d.zmieniony || d.scalono)) for (const p of PRZ.values()) p.inst?.naDane(); }).catch(() => {});
     });
     if (wynik.wlasciciel) addEventListener('pagehide', () => z.schowaj());
-    return wynik;
+    setTimeout(przPoSieci, 0); return wynik;
   })();
-  return przZapis;
+  return ten;
+}
+/* Start stands without the house only because the house did not answer: it is asked again, less and less often, and when it does the windows are drawn anew */
+let przPonowT = 0, przPonowIle = 0;
+const przBezSieci = () => [...PRZ].filter(([, p]) => p.zp && p.zp.siec);
+function przPonow(mod) {
+  if (przPonowT) return;
+  przPonowT = setTimeout(async () => { przPonowT = 0; if (!przBezSieci().length) { przPonowIle = 0; return; } if (!document.hidden) { przPonowIle++; const zp = await przZapisStart(mod).catch(() => null); if (zp && !zp.siec) { przPonowIle = 0; return; } } przPonow(mod); }, Math.min(600000, 15000 * 2 ** przPonowIle));
+}
+function przPoSieci() {
+  for (const [id, p] of przBezSieci()) {
+    const odnow = () => { if (PRZ.get(id) !== p) return; if (RT.get(id)) { RT.get(id).key = null; refreshWin(id); } else podlogaOdNowa(); };
+    if (p.zp.ruszony) jtoast(t('Dom znowu odpowiada. To, co przestawiłeś na Starcie bez niego, jest tylko w tej karcie.'), { label: t('Weź Start z domu'), act: odnow }, 20000); else odnow();
+  }
 }
 const przKolor = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 /* `swoje`: the families as the data brought them, for Start, which keeps his over them in its own rule (54e-rodziny.js); a desk of a tab takes the ones that hold everywhere */

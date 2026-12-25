@@ -78,8 +78,9 @@ const wszPustyKafel = () => h('div', { class: 'wsz-k nowy' + (WSZ.zazn === '+' ?
 
 /* ---- what he has saved, as pictures ----
    Jozz, 18 Nov: „Presety bedę robił ja sam”, and 21:34: he takes a default, copies it, names it his own, saves what he likes and comes back. Saving was there (Ctrl+S), but the saved ones stood as a list of names in Settings.
-   Here a picture of a desk dropped on the row stays there, and a click on one makes a new desk from it. Two sides of one desk that did not go together (pulpitDoZapisanych) are no patterns: they wait in Settings */
-const wszWzoryLista = () => store.saved.filter(x => x.kind === 'space' && !x.id.startsWith('zp') && obj(x.data).L && validLayout(x.data.L, TYPES)).slice(0, 30);
+   Here a picture of a desk dropped on the row stays there, and a click on one makes a new desk from it. Two sides of one desk that did not go together (pulpitDoZapisanych: „zp” and a short sum) are no patterns: they wait in Settings.
+   His own id is „z” and the clock, so for 47 seconds in every 28 minutes it begins with „zp” too, and is longer (the second line, 25 Dec: such a pattern was nowhere to be seen) */
+const wszWzoryLista = () => store.saved.filter(x => x.kind === 'space' && !/^zp[0-9a-z]{1,7}$/.test(x.id) && obj(x.data).L && validLayout(x.data.L, TYPES)).slice(0, 30);
 function wszWzoryRysuj() {
   if (!WSZ.el) return; const l = wszWzoryLista(), byl = WSZ.wzory.querySelector('.wsz-obce-r')?.scrollLeft || 0;
   fill(WSZ.wzory, h('span', { class: 'wsz-h', text: t('Twoje wzory') }), l.length ? h('div', { class: 'wsz-obce-r' }, l.map(x => { const sp = { id: x.id, name: x.name, L: x.data.L };

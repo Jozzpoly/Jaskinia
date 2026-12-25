@@ -9,7 +9,7 @@ let rodzStoi = null; // what the windows were drawn from
 let rodzMowil = null; // what Start on this page said last: only what changes there is a decision, for a Start open since yesterday on another computer still shows yesterday's families
 function rodzNaloz() {
   if (!rodzDane) { rodzDane = D.families.map(f => ({ ...f, repos: f.repos.slice() })); for (const r of REPOS) r.family0 = r.family; }
-  const { r: kto, n: imie } = rodzWybor(), luzem = (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id, przed = rodzStoi ?? REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join() + '[{},{}]';
+  const { r: kto, n: imie } = rodzWybor(), luzem = (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id, przed = rodzStoi ?? REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join() + '[{},{},null]';
   const nazwa = (k, d) => (typeof imie[k] === 'string' && imie[k].trim() ? imie[k].trim().slice(0, 60) : d), w = new Map(rodzDane.map(f => [f.id, { ...f, name: nazwa(f.id, f.name), repos: [] }]));
   for (const r of [...rodzDane.flatMap(f => f.repos.map(n => R[n])), ...REPOS].filter((r, i, a) => r && a.indexOf(r) === i)) {
     const k = typeof kto[r.name] === 'string' ? kto[r.name] || luzem || r.family0 : r.family0; r.family = k; if (!k) continue;

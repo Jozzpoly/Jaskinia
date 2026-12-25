@@ -7653,6 +7653,8 @@ const EN = {
   'Gra otworzy się w nowej karcie: w claude.ai strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo postawionej na własnym serwerze zagrasz w tym oknie.': 'The game opens in a new tab: inside claude.ai a page cannot show another site in a window. In Jaskinia downloaded as a file, or on your own server, it plays in this window.',
   'ustawienie: {0} = {1}': 'setting: {0} = {1}',
   'karta projektu': 'project card',
+  'dom teraz nie odpowiada, spróbuj za chwilę': 'the house does not answer now, try again in a moment', 'Weź Start z domu': 'Take Start from the house',
+  'Dom znowu odpowiada. To, co przestawiłeś na Starcie bez niego, jest tylko w tej karcie.': 'The house answers again. What you moved on Start without it is only in this tab.',
   'Nowy pulpit z tym oknem': 'New desk with this window',
   'Mapa stoi już według wielkości projektów.': 'The map already goes by the size of the projects.',
   'Tego pulpitu tu nie ma. Stoi na urządzeniach tego, kto go ułożył; „Zostaw ten pulpit…” w menu jego zakładki daje link, który działa u każdego.': 'This desk is not here. It stands on the devices of whoever arranged it; “Leave this desk…” in its tab menu gives a link that works for anybody.',
@@ -21609,12 +21611,18 @@ function przZapisStart(mod) {
         // his arrangements of Start (przestrzen/uklady.mjs): the owner's lie in the house next to it, a guest's in this browser; one list per page, as the save is
         uklady: mod.uklady.utworzUklady({ start: widok, czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel: wlasciciel && !bezDomu }) }));
   };
-  przZapis = (async () => {
-    if (!hasMiejsce()) return zrob('bez-domu', false, true);
-    const [ja, spis] = await Promise.all([askDoor(), czytaj('spis?rodzaj=widok/1&gdzie.nazwa=Start&ile=20').catch(() => null)]);
+  /* The house may keep silent just when the page opens (a train, a restart, the daily limit): the first question is asked again a few times, and when nothing answers, whoever needs Start next asks anew
+     and the windows that stand without the house take it when it is back. One lost question used to make Start „bez domu” until the page was reloaded (the second line, 25 Dec) */
+  const doSkutku = async p => { const od = Date.now(); for (const ms of [0, 600, 1800, 5000]) { if (ms) await new Promise(ok => setTimeout(ok, ms)); const r = await czytaj(p).catch(() => null); if (r && r.status && r.status !== 429 && r.status < 500) return r; if (Date.now() - od > 14000) break; } return null; };
+  const ten = przZapis = (async () => {
+    // siec: only until the house answers. Its families are not said to the other windows then: what holds there came from the house and stays
+    const wKarcie = async (siec = false) => { const w = await zrob('bez-domu', false, true); if (!siec) rodzZeStartu(w.z); w.z.naZmiane(() => { w.ruszony = true; if (!siec) queueMicrotask(() => rodzZeStartu(w.z)); }); return siec ? Object.assign(w, { siec }) : w; };
+    if (!hasMiejsce()) return wKarcie();
+    const [ja, spis] = await Promise.all([askDoor(), doSkutku('spis?rodzaj=widok/1&gdzie.nazwa=Start&ile=20')]);
+    if (!spis) { if (przZapis === ten) przZapis = null; przPonow(mod); return wKarcie(true); }
     // his own arrangements lie beside it as the same kind of thing (uklad.z = Start's id); one of them may be called „Start” too
     const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start' && !(x.cechy.uklad && (x.cechy.uklad.z || x.cechy.uklad.szkic))) : null;
-    if (!w) return zrob('bez-domu', false, true);
+    if (!w) return wKarcie();
     const wynik = await zrob(w.id, !!ja, false);
     const z = wynik.z; rodzZeStartu(z); z.naZmiane(() => queueMicrotask(() => rodzZeStartu(z))); // his families hold in every window (54e-rodziny.js)
     // back to the tab: catch up with what other devices did (one pulse, then the difference only when the house moved)
@@ -21624,9 +21632,22 @@ function przZapisStart(mod) {
         .then(d => { if (d && (d.zmieniony || d.scalono)) for (const p of PRZ.values()) p.inst?.naDane(); }).catch(() => {});
     });
     if (wynik.wlasciciel) addEventListener('pagehide', () => z.schowaj());
-    return wynik;
+    setTimeout(przPoSieci, 0); return wynik;
   })();
-  return przZapis;
+  return ten;
+}
+/* Start stands without the house only because the house did not answer: it is asked again, less and less often, and when it does the windows are drawn anew */
+let przPonowT = 0, przPonowIle = 0;
+const przBezSieci = () => [...PRZ].filter(([, p]) => p.zp && p.zp.siec);
+function przPonow(mod) {
+  if (przPonowT) return;
+  przPonowT = setTimeout(async () => { przPonowT = 0; if (!przBezSieci().length) { przPonowIle = 0; return; } if (!document.hidden) { przPonowIle++; const zp = await przZapisStart(mod).catch(() => null); if (zp && !zp.siec) { przPonowIle = 0; return; } } przPonow(mod); }, Math.min(600000, 15000 * 2 ** przPonowIle));
+}
+function przPoSieci() {
+  for (const [id, p] of przBezSieci()) {
+    const odnow = () => { if (PRZ.get(id) !== p) return; if (RT.get(id)) { RT.get(id).key = null; refreshWin(id); } else podlogaOdNowa(); };
+    if (p.zp.ruszony) jtoast(t('Dom znowu odpowiada. To, co przestawiłeś na Starcie bez niego, jest tylko w tej karcie.'), { label: t('Weź Start z domu'), act: odnow }, 20000); else odnow();
+  }
 }
 const przKolor = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 /* `swoje`: the families as the data brought them, for Start, which keeps his over them in its own rule (54e-rodziny.js); a desk of a tab takes the ones that hold everywhere */
@@ -22150,6 +22171,8 @@ function podlogaStan() {
   if (!PDL.zapis || !s.inst) return; // still loading: it reads the layout itself when it stands
   if (s.u !== space.id) { s.u = space.id; PDL.zapis.wczytaj({ cicho: true, sila: true }); s.inst.innyDokument(); } else PDL.zapis.wczytaj();
 }
+/* Start under the windows is made anew, when the house it stood without answers again (54-przestrzen.js) */
+function podlogaOdNowa() { if (!PDL.s.start) return; pdlZgas('start'); podlogaStan(); }
 /* before the tab goes: a note he is still writing, a folder left open, the place of the eye */
 function podlogaOdloz() { const s = pulpitTu() ? PDL.s[pdlRodzaj()] : null; if (s && s.inst && s.u === space.id) { try { s.inst.odloz(); } catch (err) { console.error(err); } if (PDL.zapis && s.rodzaj === 'd') PDL.zapis.schowaj(); } }
 
@@ -22521,7 +22544,7 @@ let rodzStoi = null; // what the windows were drawn from
 let rodzMowil = null; // what Start on this page said last: only what changes there is a decision, for a Start open since yesterday on another computer still shows yesterday's families
 function rodzNaloz() {
   if (!rodzDane) { rodzDane = D.families.map(f => ({ ...f, repos: f.repos.slice() })); for (const r of REPOS) r.family0 = r.family; }
-  const { r: kto, n: imie } = rodzWybor(), luzem = (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id, przed = rodzStoi ?? REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join() + '[{},{}]';
+  const { r: kto, n: imie } = rodzWybor(), luzem = (rodzDane.find(f => f.name === 'Bez rodziny') || {}).id, przed = rodzStoi ?? REPOS.map(r => r.family).join() + D.families.map(f => f.id + f.name).join() + '[{},{},null]';
   const nazwa = (k, d) => (typeof imie[k] === 'string' && imie[k].trim() ? imie[k].trim().slice(0, 60) : d), w = new Map(rodzDane.map(f => [f.id, { ...f, name: nazwa(f.id, f.name), repos: [] }]));
   for (const r of [...rodzDane.flatMap(f => f.repos.map(n => R[n])), ...REPOS].filter((r, i, a) => r && a.indexOf(r) === i)) {
     const k = typeof kto[r.name] === 'string' ? kto[r.name] || luzem || r.family0 : r.family0; r.family = k; if (!k) continue;
@@ -22594,7 +22617,8 @@ function mapaOdNowa() {
    Start keeps its families in its own rule, so the rule is what changes: its save wakes every window (rodzZeStartu), and an open Start takes it as it takes a change from another device.
    zm: project -> family, '' for none, null for the one the data gave it; nazwy: names of families of his own. Gives back what stood there, for Ctrl+Z */
 async function rodzDaj(zm, nazwy = {}) {
-  const mod = await przLaduj(), { z } = await przZapisStart(mod), ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, R0 = z.obraz().regula || { v: 1, miara: 'a28', grupuj: 'rodzina', z: 'miejsca' };
+  const mod = await przLaduj(), zp = await przZapisStart(mod), { z } = zp; if (zp.siec) throw new Error(t('dom teraz nie odpowiada, spróbuj za chwilę')); // said, not pretended: without the house the change would be nowhere
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, R0 = z.obraz().regula || { v: 1, miara: 'a28', grupuj: 'rodzina', z: 'miejsca' };
   const rod = { ...obj(R0.rodziny) }, imie = { ...obj(R0.nazwy), ...nazwy }, przed = {}, ruszone = [];
   for (const [n, k] of Object.entries(zm)) { const id = ids[n] || n; przed[n] = id in rod ? rod[id] : null; ruszone.push(id); if (k === null || k === (R[n] && R[n].family0)) delete rod[id]; else rod[id] = k; }
   for (const k of Object.keys(imie)) if (/^moja:/.test(k) && !Object.values(rod).includes(k)) delete imie[k]; // a family of his that everybody has left is gone
@@ -31160,8 +31184,9 @@ const wszPustyKafel = () => h('div', { class: 'wsz-k nowy' + (WSZ.zazn === '+' ?
 
 /* ---- what he has saved, as pictures ----
    Jozz, 18 Nov: „Presety bedę robił ja sam”, and 21:34: he takes a default, copies it, names it his own, saves what he likes and comes back. Saving was there (Ctrl+S), but the saved ones stood as a list of names in Settings.
-   Here a picture of a desk dropped on the row stays there, and a click on one makes a new desk from it. Two sides of one desk that did not go together (pulpitDoZapisanych) are no patterns: they wait in Settings */
-const wszWzoryLista = () => store.saved.filter(x => x.kind === 'space' && !x.id.startsWith('zp') && obj(x.data).L && validLayout(x.data.L, TYPES)).slice(0, 30);
+   Here a picture of a desk dropped on the row stays there, and a click on one makes a new desk from it. Two sides of one desk that did not go together (pulpitDoZapisanych: „zp” and a short sum) are no patterns: they wait in Settings.
+   His own id is „z” and the clock, so for 47 seconds in every 28 minutes it begins with „zp” too, and is longer (the second line, 25 Dec: such a pattern was nowhere to be seen) */
+const wszWzoryLista = () => store.saved.filter(x => x.kind === 'space' && !/^zp[0-9a-z]{1,7}$/.test(x.id) && obj(x.data).L && validLayout(x.data.L, TYPES)).slice(0, 30);
 function wszWzoryRysuj() {
   if (!WSZ.el) return; const l = wszWzoryLista(), byl = WSZ.wzory.querySelector('.wsz-obce-r')?.scrollLeft || 0;
   fill(WSZ.wzory, h('span', { class: 'wsz-h', text: t('Twoje wzory') }), l.length ? h('div', { class: 'wsz-obce-r' }, l.map(x => { const sp = { id: x.id, name: x.name, L: x.data.L };

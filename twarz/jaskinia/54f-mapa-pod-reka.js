@@ -48,7 +48,8 @@ function mapaOdNowa() {
    Start keeps its families in its own rule, so the rule is what changes: its save wakes every window (rodzZeStartu), and an open Start takes it as it takes a change from another device.
    zm: project -> family, '' for none, null for the one the data gave it; nazwy: names of families of his own. Gives back what stood there, for Ctrl+Z */
 async function rodzDaj(zm, nazwy = {}) {
-  const mod = await przLaduj(), { z } = await przZapisStart(mod), ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, R0 = z.obraz().regula || { v: 1, miara: 'a28', grupuj: 'rodzina', z: 'miejsca' };
+  const mod = await przLaduj(), zp = await przZapisStart(mod), { z } = zp; if (zp.siec) throw new Error(t('dom teraz nie odpowiada, spróbuj za chwilę')); // said, not pretended: without the house the change would be nowhere
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, R0 = z.obraz().regula || { v: 1, miara: 'a28', grupuj: 'rodzina', z: 'miejsca' };
   const rod = { ...obj(R0.rodziny) }, imie = { ...obj(R0.nazwy), ...nazwy }, przed = {}, ruszone = [];
   for (const [n, k] of Object.entries(zm)) { const id = ids[n] || n; przed[n] = id in rod ? rod[id] : null; ruszone.push(id); if (k === null || k === (R[n] && R[n].family0)) delete rod[id]; else rod[id] = k; }
   for (const k of Object.keys(imie)) if (/^moja:/.test(k) && !Object.values(rod).includes(k)) delete imie[k]; // a family of his that everybody has left is gone
