@@ -150,9 +150,9 @@ export function klientPodepnij() {
 
     // scena → gra. Suwak gry potrafi wartość przyciąć: wtedy scena dowiaduje się, z czym gra naprawdę chodzi
     function doGry(s) {
-      var ruszone = [], przyciete = [];
-      pola.forEach(function (f) { var k = id(f), v = wez(s, sc(f)), t = f.daj(); if (wylaczone[k] || !prosta(v)) return; if (!rowne(v, t)) { var przed = t; try { f.wez(v); } catch (e) { /* zamrożone: widać to po wartości */ } t = f.daj(); if (t === undefined) return; if (rowne(t, przed)) { if (!twarde[k]) { twarde[k] = true; blad('gra nie przyjmuje zmian pola „' + k + '” (zamrożone albo tylko do odczytu)'); } } else ruszone.push(k); if (!rowne(v, t)) przyciete.push([f, t]); } znane[k] = t; });
-      if (ruszone.length && o.poZmianie) { try { o.poZmianie(ruszone); } catch (e) { blad(e); } }
+      var ruszone = [], przyciete = [], bylo = {}; // bylo: ile gra miała przed zmianą, bo cecha bywa warta życia (Wytrzymałość w Coopege: 20 punktów za każdy krok)
+      pola.forEach(function (f) { var k = id(f), v = wez(s, sc(f)), t = f.daj(); if (wylaczone[k] || !prosta(v)) return; if (!rowne(v, t)) { var przed = t; try { f.wez(v); } catch (e) { /* zamrożone: widać to po wartości */ } t = f.daj(); if (t === undefined) return; if (rowne(t, przed)) { if (!twarde[k]) { twarde[k] = true; blad('gra nie przyjmuje zmian pola „' + k + '” (zamrożone albo tylko do odczytu)'); } } else { ruszone.push(k); bylo[k] = przed; } if (!rowne(v, t)) przyciete.push([f, t]); } znane[k] = t; });
+      if (ruszone.length && o.poZmianie) { try { o.poZmianie(ruszone, bylo); } catch (e) { blad(e); } }
       if (przyciete.length) setTimeout(function () { P.samo(function (x) { przyciete.forEach(function (q) { wpisz(x, sc(q[0]), q[1]); }); }); }, 0);
     }
     // gra → scena: ktoś ruszył jej własny guzik albo suwak. Co gra zmienia bez przerwy, nie jest nastawą i ze sceny schodzi

@@ -2973,7 +2973,8 @@ function klawiszeGry() {
    resting there (second line, 16 Dec: a hand working with Tab elsewhere lost its keyboard into a game). A field being
    written in keeps its keys, as in Blender: then the pane lies over the game, and its click gives the game the keys. */
 const piszeWPolu = () => { const a = document.activeElement; return !!a && (/^(input|textarea|select)$/i.test(a.tagName) || a.isContentEditable); };
-function dajGrzeKlawisze(fr) { try { fr.focus(); fr.contentWindow?.focus(); } catch { /* a click inside the game still gives it the keys */ } }
+/* Asked again while it has them, a frame would lose them for a blink (the browser moves the focus to this page and back), and a gesture under way in it, such as the middle button, would end */
+function dajGrzeKlawisze(fr) { try { if (document.activeElement !== fr) fr.focus(); fr.contentWindow?.focus(); } catch { /* a click inside the game still gives it the keys */ } }
 /* until the game draws its first picture its window shows the still of that game, not an empty dark box (his recording, 24 Dec: three and a half seconds of
    nothing after „Zagraj”). It goes when the page has loaded, or at once under the hand's press, so it never stands between him and the game. */
 function ramkaObraz(wr, frame, r) {
@@ -2988,7 +2989,8 @@ function ramkaZTarcza(frame, r = null) {
     wr.dataset.nad = '1';
     if (e.pointerType === 'touch' || niesie || drag || root.classList.contains('dragging')) return; // a finger has no keys
     const w = okno(), id = w?.dataset.id;
-    if (!id || !L.wins[id] || document.activeElement === frame) return;
+    if (!id || !L.wins[id]) return;
+    if (document.activeElement === frame) { if (panelMaKlawisze && czyjBok(panelMaKlawisze) === id) { panelMaKlawisze = null; dajGrzeKlawisze(frame); } return; } // he wrote a number in the panel beside: the keys are there, while this page still names the game
     if (piszeWPolu()) { w.classList.add('gra-czeka'); return; }
     focusWin(id, true);
     dajGrzeKlawisze(frame);
