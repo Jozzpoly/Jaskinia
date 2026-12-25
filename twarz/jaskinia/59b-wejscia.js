@@ -54,7 +54,7 @@ function wjCzytaj() {
   if (WJ.czytam) return WJ.czytam;
   WJ.czytam = wjZadanie('/api/agenci/wpuszczeni')
     .then(d => { WJ.lista = Array.isArray(d.wpuszczeni) ? d.wpuszczeni : []; WJ.czeka = Number(d.czeka) || 0; WJ.blad = null; return d; })
-    .catch(e => { WJ.blad = e.status === 403 ? null : String(e && e.message || e); if (e.status === 403) { WJ.lista = null; WJ.czeka = 0; } return null; })
+    .catch(e => { WJ.blad = e.status === 403 ? null : bezSieci(e); if (e.status === 403) { WJ.lista = null; WJ.czeka = 0; } return null; })
     .finally(() => { WJ.czytam = null; wjPokaz(); });
   return WJ.czytam;
 }
@@ -157,7 +157,7 @@ function renderWejscia(box, c) {
     wejdz.hidden = ja;
     if (!ja) {
       const wejdzB = h('button', { class: 'btn hot', type: 'button', text: t('Wejdź jako właściciel') });
-      wejdzB.onclick = () => { wejdzB.disabled = true; powiedz(''); wejdzJakoWlasciciel().then(() => wjCzytaj()).catch(e => { powiedz(String(e && e.message || e)); wejdzB.disabled = false; }); };
+      wejdzB.onclick = () => { wejdzB.disabled = true; powiedz(''); wejdzJakoWlasciciel().then(() => wjCzytaj()).catch(e => { powiedz(bezSieci(e)); wejdzB.disabled = false; }); };
       wejdz.replaceChildren(h('p', { class: 'set-note', text: t('Wpuszczać agentów i odbierać im klucze możesz tylko jako właściciel. Ta przeglądarka nie weszła jeszcze Twoimi drzwiami.') }), wejdzB);
     }
     czekaP.hidden = !(ja && WJ.czeka);

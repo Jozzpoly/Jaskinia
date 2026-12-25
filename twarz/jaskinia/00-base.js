@@ -12,6 +12,11 @@ const FRESH = REPOS.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const clone = o => JSON.parse(JSON.stringify(o));
 const uid = (p = '') => p + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 7);
+/* what is wrong with the network, in his words: the browser's own sentence is English and says nothing to him (Grok Bot's hand, 25 Dec: „Failed to fetch” stood under his word) */
+const bezSieci = e => {
+  const m = String((e && e.message) || e || ''); if ((e && /^(Timeout|Abort)Error$/.test(e.name)) || /timed? ?out|aborted/i.test(m)) return t('dom milczy za długo');
+  return /failed to fetch|networkerror|load failed|network request failed|fetch failed/i.test(m) ? t('nie ma połączenia') : m;
+};
 const NARROW_STAGE = 700; // below this width the phone layout shows one window at a time
 const LOW_STAGE = 500; // a phone on its side is wide but this low: five little windows left the game 46 px of height (a blind hand, 24 Dec 2026)
 const DSHORT = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' });

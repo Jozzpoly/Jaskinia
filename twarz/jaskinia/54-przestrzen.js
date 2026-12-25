@@ -53,7 +53,7 @@ function przZapisStart(mod) {
       ja: wlasciciel ? 'właściciel' : null, dawcy: { ZnaneAkty: mod.dogan.ZnaneAkty },
       probyOdczytu: bezDomu ? [] : [700, 2200], pytajDalej: !bezDomu,
       powiedz: (kod, x) => { logEv(t('przestrzeń: {0}', kod)); void x; } });
-    return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', String(e && e.message || e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu,
+    return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', bezSieci(e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu,
         // his arrangements of Start (przestrzen/uklady.mjs): the owner's lie in the house next to it, a guest's in this browser; one list per page, as the save is
         uklady: mod.uklady.utworzUklady({ start: widok, czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel: wlasciciel && !bezDomu }) }));
   };
@@ -266,7 +266,7 @@ function renderPrzestrzen(box, c) {
       nowyProjekt: at => nowyProjekt(at),
       // napis „gość: tylko w tej przeglądarce” w pasku prowadzi do tych samych drzwi co okno słowa
       wejdz: hasMiejsce() && !zp.wlasciciel && !zp.bezDomu ? () => wejdzJakoWlasciciel().then(() => jtoast(t('Jesteś w środku jako właściciel: słowa idą już do agentów. Układ Przestrzeni zacznie zapisywać się w domu po przeładowaniu strony.'), { label: t('Przeładuj'), act: () => location.reload() }, 12000))
-        .catch(e => jtoast(t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)), null, 9000)) : null,
+        .catch(e => jtoast(t('Drzwi nie wpuściły: {0}', bezSieci(e).slice(0, 160)), null, 9000)) : null,
       startTutaj: v => { if (v === undefined) return lsGet(PRZ_START) === '1'; lsSet(PRZ_START, v ? '1' : '0'); jtoast(v ? t('Jaskinia będzie się otwierać na zakładce „Start”.') : t('Jaskinia otwiera się tam, gdzie ją zostawisz.')); return v; },
     };
     let rysujT = null; if (pdl) Object.assign(powloka, pdl.powloka({ mod, zp, pasek, inst: () => inst }));
@@ -285,7 +285,7 @@ function renderPrzestrzen(box, c) {
     // what was laid from another tab lies down when Start is on the screen again (behind a tab it has no size, so no place to put it)
     let naEkranie = false; const roS = new ResizeObserver(() => { const w = miejsce.clientWidth > 0; if (w && !naEkranie && !(pdl && pdl.zapis)) requestAnimationFrame(() => { if (zywa) startWez(inst.api, miejsce); }); naEkranie = w; }); roS.observe(miejsce); c.onDispose(() => roS.disconnect());
     updateHead(id); pdl?.gotowe?.(inst);
-  }).catch(err => { console.error(err); czeka.textContent = t('Przestrzeń nie dała się wczytać: {0}', String(err && err.message || err)); });
+  }).catch(err => { console.error(err); czeka.textContent = t('Przestrzeń nie dała się wczytać: {0}', bezSieci(err)); });
 }
 /* Strojenie (oko 1b, umowa § 7): mięsistość i wygląd Przestrzeni jako okno powłoki, które stawia się obok Przestrzeni.
    Presety Spokój / Rzemiosło / Soczyście z odczucie.mjs (PRESETY_ODCZUCIA; fala tylko w Soczyście), wyłączniki efektów,
@@ -328,7 +328,7 @@ function renderStrojenie(box, c) {
       h('div', { class: 'prz-str-st' }, h('button', { class: 'jk-tb prz-g', type: 'button', text: t('Kopiuj dla agentów'), title: t('Wartości jako JSON do schowka'),
         onclick: () => { const z = {}; for (const d of dekl) z[d.nazwa] = wart(d.nazwa); B.copyText(JSON.stringify(z, null, 1), t('Skopiowane: {0} pokręteł jako JSON.', Object.keys(z).length)); } })));
   }
-  przLaduj().then(m => { if (!zywe) return; mod = m; PRZ_STROJ_SLUCH.add(odswiez); rysuj(); }).catch(err => { wrap.textContent = t('Strojenie nie dało się wczytać: {0}', String(err && err.message || err)); });
+  przLaduj().then(m => { if (!zywe) return; mod = m; PRZ_STROJ_SLUCH.add(odswiez); rysuj(); }).catch(err => { wrap.textContent = t('Strojenie nie dało się wczytać: {0}', bezSieci(err)); });
 }
 Object.assign(TYPES, {
   strojenie: { group: 'misc', name: 'Strojenie', glyph: 't_przestrzen', desc: 'Mięsistość i wygląd Przestrzeni: suwak, presety Spokój / Rzemiosło / Soczyście, wyłączniki efektów, „Kopiuj dla agentów”.', render: renderStrojenie },

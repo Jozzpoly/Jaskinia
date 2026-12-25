@@ -57,10 +57,11 @@ function trzy(b, o, t, wglab, licz) {
   if (rowne(o, t)) return o;
   if (rowne(o, b)) return t;
   if (rowne(t, b)) return o;
-  if (wglab && obiekt(o) && obiekt(t)) {
-    const out = {};
-    for (const k of new Set([...Object.keys(o), ...Object.keys(t)])) { const v = trzy(obiekt(b) ? b[k] : undefined, o[k], t[k], wglab[k], licz); if (v !== undefined) out[k] = v; }
-    return out;
+  // brak spisu znaczy pusty spis: pulpit bez ani jednej położonej rzeczy nie ma w regule pola `dodane`. Dotąd zdjęta ostatnia karteczka wracała, gdy drugie urządzenie dołożyło tam cokolwiek (25 XII, trzeci odczyt)
+  if (wglab && (obiekt(o) || o === undefined) && (obiekt(t) || t === undefined)) {
+    const out = {}, O = o || {}, T = t || {};
+    for (const k of new Set([...Object.keys(O), ...Object.keys(T)])) { const v = trzy(obiekt(b) ? b[k] : undefined, O[k], T[k], wglab[k], licz); if (v !== undefined) out[k] = v; }
+    return (o && t) || Object.keys(out).length ? out : undefined;
   }
   if (o === undefined) return t; // zdjęte tu, zmienione tam: zmiana zostaje, jak przy zakładkach
   if (t === undefined) return o;
@@ -94,9 +95,9 @@ const enc = new TextEncoder();
 export const waga = (x) => enc.encode(JSON.stringify(zamien(x, (p) => (zTrescia(p) ? NA_WAGE : p)))).length;
 /* Zapisany układ niesie teksty notatek, żeby wrócić cały także wtedy, gdy notatki już nie ma. Osiem zapisów z długą notatką ważyło przez to 116 KB i do domu nie szło NIC: ani przesunięte okno, ani ustawienie (druga linia, 25 XII).
    Teraz do domu idzie wtedy stan bez części tych tekstów: najpierw bez tych, które i tak stoją w nim obok jako żywe notatki, potem od najdłuższych. W tej przeglądarce zostają całe, a trójstronne scalanie bierze je stąd,
-   bo przodkiem jest to, co naprawdę poszło. Oddaje { stan, bez: nazwy zapisów, które straciły tekst } albo null, gdy i to za mało */
+   bo przodkiem jest to, co naprawdę poszło. Zapis wyrzucony do kosza waży tyle samo co na półce, więc liczy się tak samo. Oddaje { stan, bez: nazwy zapisów, które straciły tekst } albo null, gdy i to za mało */
 export function lzejszyStan(stan, granica) {
-  const s = JSON.parse(JSON.stringify(stan)), z = (Array.isArray(s.saved) ? s.saved : []).filter((x) => x && x.data && x.data.notes && typeof x.data.notes === 'object'), zywe = s.notes || {}, tekst = (n) => (typeof n === 'string' ? n : (n && n.text) || ''), bez = new Set();
+  const s = JSON.parse(JSON.stringify(stan)), lista = (x) => (Array.isArray(x) ? x : []), z = [...lista(s.saved), ...lista(s.trash).filter((x) => x && x.kind === 'saved').map((x) => x.data)].filter((x) => x && x.data && x.data.notes && typeof x.data.notes === 'object'), zywe = s.notes || {}, tekst = (n) => (typeof n === 'string' ? n : (n && n.text) || ''), bez = new Set();
   for (const x of z) for (const [id, n] of Object.entries(x.data.notes)) if (zywe[id] && zywe[id].text === tekst(n)) delete x.data.notes[id];
   let ile = waga(s); const l = z.flatMap((x) => Object.entries(x.data.notes).map(([id, n]) => ({ x, id, b: enc.encode(JSON.stringify(n)).length }))).sort((p, q) => q.b - p.b);
   for (const q of l) { if (ile <= granica) break; delete q.x.data.notes[q.id]; ile -= q.b; bez.add(String(q.x.name || '')); } // szacunek z góry: każdy tekst waży co najmniej tyle

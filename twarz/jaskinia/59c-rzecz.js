@@ -32,7 +32,7 @@ function rz1Podglad(id, nazwa) { // one element for as long as the window shows 
     const { object, missing } = await matLoad({ kind: 'model', name: nazwa, main: { name: nazwa, blob: await o.blob() }, deps: [] }); if (!zyje) { swDispose(object); return; }
     S = window.__jkStage = swStage(host); S.set(matGround(matWrap(object, { name: nazwa })));
     msg.textContent = missing.length ? t('Ten model potrzebuje jeszcze plików obok: {0}.', missing.slice(0, 4).join(', ')) : t('Przeciągnij: obrót · kółko: bliżej i dalej');
-  })().catch(err => { if (zyje) msg.textContent = t('Nie dało się pokazać {0}: {1}', nazwa, String(err && err.message || err).slice(0, 160)); });
+  })().catch(err => { if (zyje) msg.textContent = t('Nie dało się pokazać {0}: {1}', nazwa, bezSieci(err).slice(0, 160)); });
   return { host, koniec: () => { zyje = false; if (S) S.dispose(); S = null; } };
 }
 async function rz1DoMaterialow(id, nazwa) { const w = await matWez([{ id, nazwa }], () => {}), m = matSay(w, null); if (m) showMaterial(m); else if (w.nie.length) jtoast(t('Nie przyszły z domu: {0}.', nazwa), null, 9000); }
@@ -50,7 +50,7 @@ function renderRzecz(box, c) {
     if (r.tytul && lstr(r.tytul, 60) !== st.nazwa) { st.nazwa = lstr(r.tytul, 60); c.save(); }
     if (r.rodzaj === 'gosc/1' || r.rodzaj === 'siedlisko/1') readGuests();
     rysuj(cechy, dawna);
-  }).catch(err => { if (zywe) fill(root, h('p', { class: 'jk-empty', text: t('Dom nie odpowiedział ({0}).', String(err && err.message || err).slice(0, 80)) }), h('p', null, h('button', { class: 'btn', type: 'button', onclick: czytaj }, icon('reset', 13), t('Spróbuj jeszcze raz')))); });
+  }).catch(err => { if (zywe) fill(root, h('p', { class: 'jk-empty', text: t('Dom nie odpowiedział ({0}).', bezSieci(err).slice(0, 80)) }), h('p', null, h('button', { class: 'btn', type: 'button', onclick: czytaj }, icon('reset', 13), t('Spróbuj jeszcze raz')))); });
   function rysuj(cechy, dawna) {
     const kto = u => rzAutor({ cechy: {}, utworzyl: u }).imie, kiedy = iso => rzKiedy(iso), top = root.scrollTop, idy = new Set();
     const wart = v => {
