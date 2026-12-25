@@ -78,7 +78,8 @@ function rekaBiurko() {
 /* lays the thing on a desk at the point; a project already hidden there comes back, anything else becomes a shortcut */
 function rekaNaPulpit(api, opis, at, teczka = null) {
   const wpis = rekaWpis(opis), pr = opis.projekt && !opis.wpisWazny && api.projektNaPulpicie ? api.projektNaPulpicie(opis.projekt) : null;
-  if (teczka && pr && pr.jest) { api.wlozDoTeczki([pr.id], teczka.id); return; }
+  if (teczka && pr && pr.jest && !teczka.pulpit) { api.wlozDoTeczki([pr.id], teczka.id); return; }
+  if (teczka && teczka.pulpit && typeof glPoloz === 'function') { glPoloz(teczka.id, opis); return; } // straight inside, without touching this desk (59g-glebia.js)
   if (!teczka && pr && !pr.jest) { api.oddaj([pr.id], at); return; }
   const id = wpis && api.poloz(wpis, at);
   if (!id) { jtoast(t('Tego nie da się tu położyć.')); return; }
@@ -123,7 +124,7 @@ function rekaNadPulpitem(x, y, o, S) {
   if (!p) return null;
   const api = p.api, wpis = rekaWpis(o);
   const T = wpis && wpis.r !== 'teczka' && api.teczkaW ? (p.teczka ? api.teczkaOtwarta() : api.teczkaW({ x, y })) : null;
-  if (T) return { mowi: t('puść: do teczki „{0}”', T.nazwa), zaznacz: () => { api.nadTeczka(T.id); return () => api.nadTeczka(null); }, poloz: () => rekaNaPulpit(api, o, { x, y }, T) };
+  if (T) return { mowi: T.pulpit ? t('puść: na pulpit „{0}”', T.nazwa) : t('puść: do teczki „{0}”', T.nazwa), zaznacz: () => { api.nadTeczka(T.id); return () => api.nadTeczka(null); }, poloz: () => rekaNaPulpit(api, o, { x, y }, T) };
   if (!wpis) return null;
   const at = { x, y }, pr = o.projekt && !o.wpisWazny && api.projektNaPulpicie ? api.projektNaPulpicie(o.projekt) : null;
   if (o.okno && !phone && !p.teczka) {

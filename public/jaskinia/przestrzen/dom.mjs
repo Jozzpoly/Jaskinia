@@ -901,7 +901,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // Skrót, karteczka i obrazek nie są projektem: same nie wchodzą do rodziny ani nie wyrzucają z niej kafla. Przy kaflu rodziny stają obok całej tacy, z najbliższej strony;
   // do środka daje je menu „Rodzina” albo upuszczenie na nazwę (obca ręka, 24 XII 20:40: „karteczka wpadła do »Gry ze znajomymi«”).
   function celDla(U, id, cel, q) {
-    if (!cel || cel.strefa.includes(':')) return cel; if (cel.strefa === 'srodek' && czyTeczka(cel.cel) && !czyTeczka(id)) return { ...cel, strefa: 'T' }; const A = jestPolozona(id), B = jestPolozona(cel.cel), D = tacaZ(U, cel.cel), rA = rodz(poId.get(id)), rB = rodz(poId.get(cel.cel)); if ((!A && !B) || !znaTace(D) || rA === rB) return cel;
+    if (!cel || cel.strefa.includes(':')) return cel; if (cel.strefa === 'srodek' && ((czyTeczka(cel.cel) && !czyTeczka(id)) || czyPulpitW(cel.cel))) return { ...cel, strefa: 'T' }; const A = jestPolozona(id), B = jestPolozona(cel.cel), D = tacaZ(U, cel.cel), rA = rodz(poId.get(id)), rB = rodz(poId.get(cel.cel)); if ((!A && !B) || !znaTace(D) || rA === rB) return cel;
     const bok = (k) => { const dx = (q.x - k.x) / k.w - 0.5, dy = (q.y - k.y) / k.h - 0.5; return Math.abs(dx) * k.w >= Math.abs(dy) * k.h ? (dx < 0 ? 'w' : 'e') : dy < 0 ? 'n' : 's'; };
     if (A && rB) return { ...cel, strefa: 'D:' + bok(D.prostokat) };
     return cel.strefa === 'srodek' ? { ...cel, strefa: bok(U.komorki.get(cel.cel)) } : cel;
@@ -919,7 +919,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const dokad = h('div', { class: 'prz-dokad', hidden: true, 'aria-hidden': 'true' }); root.append(dokad);
   function opisCelu(g) {
     const n = (i) => (poId.get(i) || {}).nazwa || String(i); if (!g.cel) return typeof g.rodzina === 'string' ? t_('do rodziny „{0}”', nazwaRodziny(g.rodzina)) : '';
-    if (g.cel.strefa === 'T') return t_('do teczki „{0}”', n(g.cel.cel));
+    if (g.cel.strefa === 'T') return dokadW(g.cel.cel);
     const c = g.cel, idzie = rodzinyPo(g), D = tacaZ(g.zamrozony, c.cel);
     if (c.strefa === 'srodek') return idzie.size ? t_('zamiana z „{0}”, razem z rodzinami', n(c.cel)) : t_('zamiana z „{0}”', n(c.cel));
     if (c.strefa[0] === 'K') return t_('przy krawędzi, obok wszystkiego'); if (c.strefa[0] === 'D') return t_('obok rodziny „{0}”', nazwaRodziny(D.klucz.slice(2)));
@@ -1666,13 +1666,23 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     otworz: (id) => { const r = wSrodku.get(id); if (!r) return; if (r.repo) P.karta(r.repo.name); else if (r.dodane.r === 'notatka') piszKarteczke(id); else if (P.otworzPolozona) P.otworzPolozona(r.dodane); },
     zagraj: (r) => (r.repo && r.repo.pages && r.repo.life !== 'zakończone' ? () => P.zagraj(r.repo) : null), menu: (id, at) => P.menu(menuWTeczce(id), at), wyjmij: (id, e) => wyjmijWRece(id, e), nazwij: (id, at) => nazwijRzecz(id, at) } });
   // Nad którą teczką stoi niesiony kafel: na pulpicie liczy się palec albo kursor, na telefonie środkowa część teczki, bo jej brzeg znaczy „obok”
+  // To samo dotyczy obrazu innego pulpitu (P.doPulpitu, twarz/jaskinia/59g-glebia.js): tam wchodzi wszystko, także teczka z tym, co w niej leży
+  const czyPulpitW = (id) => { const r = poId.get(id); return !!(P.doPulpitu && r && r.dodane && r.dodane.r === 'pulpit'); }, dokadW = (T) => (czyPulpitW(T) ? t_('na pulpit „{0}”', nazwaT(T)) : t_('do teczki „{0}”', nazwaT(T)));
   function teczkaPodReka(ids) {
-    const wchodza = ids.filter((id) => !czyTeczka(id)), p = reka && reka.ostatni; if (!wchodza.length || !p) return null; const m = ekranTel ? 0.2 : 0;
-    for (const r of teczki()) { const q = ids.includes(r.id) ? null : ostatnieCele.get(r.id); if (q && p.sx > q.x + q.w * m && p.sx < q.x + q.w * (1 - m) && p.sy > q.y + q.h * m && p.sy < q.y + q.h * (1 - m)) return { teczka: r.id, ids: wchodza }; } return null;
+    const wT = ids.filter((id) => !czyTeczka(id)), p = reka && reka.ostatni; if (!p) return null; const m = ekranTel ? 0.2 : 0;
+    for (const r of rzeczy) { if (!czyTeczka(r.id) && !czyPulpitW(r.id)) continue; const wchodza = czyPulpitW(r.id) ? ids : wT; if (!wchodza.length) continue; const q = ids.includes(r.id) ? null : ostatnieCele.get(r.id); if (q && p.sx > q.x + q.w * m && p.sx < q.x + q.w * (1 - m) && p.sy > q.y + q.h * m && p.sy < q.y + q.h * (1 - m)) return { teczka: r.id, ids: wchodza }; } return null;
   }
   let podTeczka = null; function nadTeczka(id) { if (podTeczka === id) return; for (const [x, tak] of [[podTeczka, false], [id, true]]) { const k = x && karty.get(x); if (k) k.el.classList.toggle('bierze', tak); } podTeczka = id; }
-  function podniesionaNadTeczka() { const g = reka && reka.gest, T = g && g.rodzaj === 'ruch' && g.niesione ? teczkaPodReka([...g.niesione]) : null; if (T) pokazDokad(t_('do teczki „{0}”', nazwaT(T.teczka)), { x: reka.ostatni.sx, y: reka.ostatni.sy }); else if (podTeczka) pokazDokad(''); nadTeczka(T ? T.teczka : null); }
+  function podniesionaNadTeczka() { const g = reka && reka.gest, T = g && g.rodzaj === 'ruch' && g.niesione ? teczkaPodReka([...g.niesione]) : null; if (T) pokazDokad(dokadW(T.teczka), { x: reka.ostatni.sx, y: reka.ostatni.sy }); else if (podTeczka) pokazDokad(''); nadTeczka(T ? T.teczka : null); }
+  function wlozDoPulpitu(ids, T, dolacz) {
+    const ida = ids.filter((id) => id !== T && poId.has(id)); if (!ida.length || (reka && reka.gest)) { plynWszystko(); popros(); return; } const n = nazwaT(T), jeden = ida.length === 1 ? nazwaT(ida[0]) : '', w = poId.get(T).dodane, M1 = zapis.miejsca();
+    const co = (id, wSr) => { const r = poId.get(id) || wSrodku.get(id), m = M1.get(id), [w0, h0] = r && r.dodane ? wielkoscPolozonej(r.dodane) : [132, 92]; return { id, dodane: (r && r.dodane) || null, w: (m && m.szer) || w0, h: (m && m.wys) || h0, ...(wSr ? { wSrodku: 1 } : {}) }; };
+    const z = ida.flatMap((id) => [co(id), ...(czyTeczka(id) ? (poId.get(id).zawartosc || []).map((x) => co(x.id, true)) : [])]);
+    regula = zdejmijZ(regula, ida); odswiezDane(); przeliczStaly(); przeliczCiekly(); ustawZaznaczone([]); poZmianieUkladu(jeden ? t_('„{0}” na pulpit „{1}”', jeden, n) : t_('{0} na pulpit „{1}”', ida.length, n), { reguleJuzMam: true, dolacz }); P.doPulpitu(w, z);
+    powiedzWOknie(jeden ? t_('„{0}” leży na pulpicie „{1}”. Ctrl+Z oddaje.', jeden, n) : t_('Na pulpicie „{1}”: +{0}. Ctrl+Z oddaje.', ida.length, n));
+  }
   function wlozDoTeczki(ids, T, dolacz = false) {
+    if (czyPulpitW(T)) return wlozDoPulpitu(ids, T, dolacz);
     const wchodza = ids.filter((id) => !czyTeczka(id)); if (!wchodza.length || !czyTeczka(T)) { plynWszystko(); popros(); return; } const n = nazwaT(T), jeden = wchodza.length === 1 ? nazwaT(wchodza[0]) : '';
     regula = doTeczki(regula, wchodza, T); odswiezDane(); przeliczStaly(); przeliczCiekly(); ustawZaznaczone([]); poZmianieUkladu(jeden ? t_('„{0}” do teczki „{1}”', jeden, n) : t_('{0} do teczki „{1}”', wchodza.length, n), { reguleJuzMam: true, dolacz });
     powiedzWOknie(jeden ? t_('„{0}” jest w teczce „{1}”. Ctrl+Z oddaje.', jeden, n) : t_('W teczce „{1}”: +{0}. Ctrl+Z oddaje.', wchodza.length, n));
@@ -2246,7 +2256,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     menuOkna: () => ({ miara: { teraz: t_(MIARY.find((x) => x[0] === miara())?.[1] || ''), wybor: MIARY.map(([v, tx]) => ({ label: t_(tx), checked: miara() === v, act: () => { wybMiary.value = v; wybMiary.dispatchEvent(new Event('change')); } })) },
       polozenie: pozycjePolozenia(null), uklady: pozycjeUkladu(), tlo: t < 0.5 ? pozycjaTla() : null, luzem: pozycjaLuzem(), mozaika: t < 0.5 && rzeczy.length > 1 ? { label: t_('Mozaika'), hint: 'K', desc: t_('kafle wypełniają cały pulpit; drugie K wraca'), icon: 'grid4', act: () => przelacz() } : null, calosc: { label: t_('Pokaż wszystko'), hint: 'Home', icon: 'fit', act: () => pokazWszystko() }, przelaczniki: [...pozycjePrzelacznikow(), { label: t_('Mozaika razem z miejscami stałymi'), checked: regula.wiazanie === 'razem', act: () => guzikWiaz.click() }, { label: t_('Co jest czym?'), icon: 'info', act: () => guzikPomoc.click() }] }),
     // dla jednej ręki (jaskinia/58c-niesienie.js): teczka pod punktem na ekranie, wkładanie do niej i gdzie na tym pulpicie jest projekt
-    teczkaW: (at) => { const p = naEkranie(at); for (const r of teczki()) { const q = ostatnieCele.get(r.id); if (q && p.x > q.x && p.x < q.x + q.w && p.y > q.y && p.y < q.y + q.h) return { id: r.id, nazwa: r.nazwa }; } return null; },
+    teczkaW: (at) => { const p = naEkranie(at); for (const r of rzeczy) { if (!czyTeczka(r.id) && !czyPulpitW(r.id)) continue; const q = ostatnieCele.get(r.id); if (q && p.x > q.x && p.x < q.x + q.w && p.y > q.y && p.y < q.y + q.h) return { id: r.id, nazwa: r.nazwa, ...(czyPulpitW(r.id) ? { pulpit: 1 } : {}) }; } return null; },
     teczkaOtwarta: () => (czyTeczka(teczka.otwarta) ? { id: teczka.otwarta, nazwa: nazwaT(teczka.otwarta) } : null), nadTeczka, wlozDoTeczki,
     projektNaPulpicie: (nazwa) => { const r = rzeczy.find((x) => x.repo && x.repo.name === nazwa) || [...wSrodku.values()].find((x) => x.repo && x.repo.name === nazwa); if (r) return { id: r.id, jest: true }; const z = daneZReguly(regula).d0.rzeczy.find((x) => x.repo && x.repo.name === nazwa); return z && regula && regula.ukryte && regula.ukryte[z.id] ? { id: z.id, jest: false } : null; },
     zaznacz: ustawZaznaczone, szukaj: () => pole.focus(), poloz, zdejmij, oddaj, otworzPolozona, piszKarteczke, rzeczyStartu: () => rzeczy.map((r) => ({ id: r.id, nazwa: r.nazwa, dodane: r.dodane || null, ...(r.zawartosc ? { zawartosc: r.zawartosc.map((x) => ({ id: x.id, nazwa: x.nazwa, dodane: x.dodane || null })) } : {}) })),

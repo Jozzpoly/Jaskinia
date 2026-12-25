@@ -36,7 +36,7 @@ function undo() {
   if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().undo = []; updateUndoUI(); jtoast(t('Nie ma czego cofnąć')); return; } // written by a build whose layouts this one cannot read
   H().redo.push({ label: s0.label, L: clone(L), ...krokZnaki(s0) }); H().redoT = Date.now();
-  replaceL(s0.L, s0.zapis);
+  replaceL(s0.L, s0.zapis); s0.przy?.cofnij();
   logEv(t('cofnięte: {0}', s0.label));
   jtoast(t('Cofnięte: {0}', s0.label));
 }
@@ -47,7 +47,7 @@ function redo() {
   if (s0.razem) { if (!s0.razem.ponow || !s0.razem.ponow()) return redo(); H().undo.push({ ...s0, t: Date.now() }); updateUndoUI(); return; }
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().redo = []; updateUndoUI(); jtoast(t('Nie ma czego ponowić')); return; }
   H().undo.push({ label: s0.label, L: clone(L), t: Date.now(), ...krokZnaki(s0) });
-  replaceL(s0.L, s0.zapis);
+  replaceL(s0.L, s0.zapis); s0.przy?.ponow();
   logEv(t('ponowione: {0}', s0.label));
   jtoast(t('Ponowione: {0}', s0.label));
 }
@@ -56,7 +56,7 @@ function replaceL(nl, zapis) {
   if (zapis) zOknamiKarty({ spaces: [{ id: space.id, L: nl }], cur: space.id, views: store.views }, oknaKarty({ spaces: [space], views: store.views }));
   space.L = L = nl; afterChange();
 }
-const krokZnaki = s => ({ ...(s.okno ? { okno: s.okno } : {}), ...(s.start ? { start: s.start } : {}) }); // whose step it was goes with it both ways
+const krokZnaki = s => ({ ...(s.okno ? { okno: s.okno } : {}), ...(s.start ? { start: s.start } : {}), ...(s.przy ? { przy: s.przy } : {}) }); // whose step it was goes with it both ways
 
 /* ---------- Ctrl+Z past a reload ----------
    The owner's own example of a standard whose lack hurts (16 Nov, of a sketch where Ctrl+Z still took a move back after a reload). The steps go into this

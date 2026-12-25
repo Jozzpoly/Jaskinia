@@ -57,8 +57,35 @@ function glKafel(wpis, kb) {
 }
 const glOpisz = w => { const sp = store.spaces.find(x => x.id === w.p), n = sp ? leafIds(sp.L.tree).length + sp.L.floats.filter(f => !f.przy).length : 0; return { nazwa: sp ? spaceName(sp) : w.moja || w.n || t('Pulpit'), opis: sp && n ? tn(n, 'okno', 'okna', 'okien') : t('pusty pulpit'), glif: 't_przestrzen', ton: 'pulpit' }; };
 
+/* ---------- things that go inside without him going there ----------
+   Laid on the picture of a desk they stand on it in rows from the upper left corner, in the first free places, in the size they had. One Ctrl+Z on the desk he is on takes the move
+   back from both: `przy` of the step (50-shell.js) takes out of the inner desk exactly what this move brought, whatever else has been done there since */
+function glWolne(zajete, w, h, W) {
+  const kol = r => zajete.some(z => r.x < z.x + z.w + 10 && z.x < r.x + r.w + 10 && r.y < z.y + z.h + 10 && z.y < r.y + r.h + 10);
+  for (let y = 24; y < 6000; y += 26) for (let x = 24; x === 24 || x + w <= W - 24; x += 26) { const r = { x, y, w, h }; if (!kol(r)) { zajete.push(r); return r; } }
+  return { x: 24, y: 24, w, h };
+}
+function glWloz(sp, rzeczy) {
+  const P0 = obj(sp.L.podloga).d ? sp.L.podloga : nowaPodloga(), d = clone(P0.d), M = obj(d.uklad.miejsca), zajete = Object.values(M).filter(m => Number.isFinite(m.x)).map(m => ({ x: m.x - (m.w || 150) / 2, y: m.y - (m.h || 118) / 2, w: m.w || 150, h: m.h || 118 })), W = stage.clientWidth || 1600;
+  d.regula.dodane = { ...obj(d.regula.dodane) }; d.regula.tylko = { ...obj(d.regula.tylko) }; d.uklad.miejsca = { ...M };
+  for (const r of rzeczy) { if (r.dodane) d.regula.dodane[r.id] = clone(r.dodane); else if (!r.wSrodku) d.regula.tylko[r.id] = 1; if (r.wSrodku) continue; const q = glWolne(zajete, r.w, r.h, W); d.uklad.miejsca[r.id] = { x: q.x + r.w / 2, y: q.y + r.h / 2, w: r.w, h: r.h }; }
+  const { sama, ...reszta } = P0; void sama; sp.L.podloga = { ...reszta, d }; persist(); for (const k of GL.kafle) k.rysuj();
+}
+function glWyjmij(id, ids) {
+  const sp = store.spaces.find(x => x.id === id), P0 = sp && sp.L.podloga; if (!P0 || !P0.d) return; const d = clone(P0.d);
+  for (const k of ids) { delete obj(d.uklad.miejsca)[k]; delete obj(d.regula.dodane)[k]; delete obj(d.regula.tylko)[k]; }
+  sp.L.podloga = { ...P0, d }; persist(); for (const k of GL.kafle) k.rysuj();
+}
+/* a thing taken in another window and dropped on the picture (58c-niesienie.js) */
+function glPoloz(kafel, opis) {
+  const w = glWpisy(space).find(([k]) => k === kafel), wpis = rekaWpis(opis); if (!w || !wpis) return; const sp = glDaj(w[1]), nazwa = opis.nazwa || startOpisz(wpis).nazwa || '', [sz, wy] = wpis.r === 'notatka' ? [220, 150] : [150, 118], rz = [{ id: 'd:' + uid('') + Date.now().toString(36), dodane: wpis, w: sz, h: wy }];
+  glWloz(sp, rz); krokWspolny(t('„{0}” na pulpit „{1}”', nazwa, spaceName(sp)), () => glWyjmij(sp.id, [rz[0].id]), [], { ponow: () => glWloz(sp, rz) });
+  jtoast(t('„{0}” leży na pulpicie „{1}”. Ctrl+Z oddaje.', nazwa, spaceName(sp)), { label: t('Wejdź tam'), act: () => glWejdz(w[1]) }, 7000);
+}
+
 /* ---------- what the engine of the desk asks for (54c-podloga.js) ---------- */
 const glPowloka = () => ({
+  doPulpitu(w, rzeczy) { const sp = glDaj(w), ost = H().undo.at(-1); glWloz(sp, rzeczy); if (ost) ost.przy = { cofnij: () => glWyjmij(sp.id, rzeczy.map(r => r.id)), ponow: () => glWloz(store.spaces.find(x => x.id === sp.id) || sp, rzeczy) }; },
   nowyPulpit: poloz => poloz({ r: 'pulpit', p: uid('u'), n: uniqueName(t('Pulpit')) }),
   nazwaPulpitu: (w, n) => { const sp = glDaj(w, n); sp.name = String(n).slice(0, 60); persist(); renderTabs(); for (const k of GL.kafle) k.rysuj(); },
   // the things of a folder come to stand in rows from the upper left corner, in the order they had in it
