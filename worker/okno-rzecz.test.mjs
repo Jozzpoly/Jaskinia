@@ -284,7 +284,7 @@ test('OR9. gra dostaje od powłoki to samo co narzędzie: menu, pytanie i komuni
 
 test('OR6. zgoda na notatkę w zapisie: zabrana w jednej karcie zostaje zabrana po scaleniu z drugą, dana nie ginie, a notatka narzędzia nie idzie do kosza', () => {
   const kod = readFileSync(new URL('../twarz/jaskinia/15-store.js', import.meta.url), 'utf8');
-  const S = new Function('localStorage', 'persistNow', kod + '\npersist = () => {};\nreturn { mergeStores, partsOf, orphanNotes, noteSet, notatkaOkna, ustaw: (x) => { store = x; }, store: () => store };')({ getItem: () => null, setItem() {}, removeItem() {} }, () => {});
+  const S = new Function('localStorage', 'persistNow', 'zDrutu', kod + '\npersist = () => {};\nreturn { mergeStores, partsOf, orphanNotes, noteSet, notatkaOkna, ustaw: (x) => { store = x; }, store: () => store };')({ getItem: () => null, setItem() {}, removeItem() {} }, () => {}, (x) => x);
   const stan = (notes, wins = {}) => ({ v: 2, cur: 'u1', sel: 'x', spaces: [{ id: 'u1', name: 'U', L: { wins, tree: null, floats: [], closed: [] } }], notes, saved: [], trash: [], views: {} });
   const n = (text, upd, okna) => ({ text, upd, ...(okna ? { okna } : {}) }), po = (b, o, t) => S.mergeStores(b && S.partsOf(stan({ n1: b })), stan({ n1: o }), stan({ n1: t })).st.notes.n1;
   assert.deepEqual(po(n('a', 1, ['x']), n('a', 1), n('b', 5, ['x'])), n('b', 5), 'zabrana tu, dopisana tam');

@@ -33,13 +33,13 @@ const cialoOd = (a, r) => `translate(${(a.x - r.x).toFixed(1)}px, ${(a.y - r.y).
 function cialoJedz(rt, a, r) {
   const miara = Math.abs(a.w - r.w) > 2 || Math.abs(a.h - r.h) > 2, droga = Math.hypot(a.x - r.x, a.y - r.y) + Math.abs(a.w - r.w) / 2 + Math.abs(a.h - r.h) / 2, s = cialoSila();
   if (droga < 3) return; rt.cialo?.cancel();
-  rt.cialo = cialoAnim(rt.el, [{ transform: cialoOd(a, r), transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: clamp(170 + droga * 0.16, 180, 340) * (s < 1 ? 0.7 : 1), easing: miara || s < 1 ? CIALO_MIARA : CIALO_RUCH });
+  rt.cialo = cialoAnim(rt.el, [{ transform: cialoOd(a, r), transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: clamp(140 + droga * 0.11, 150, 250) * (s < 1 ? 0.7 : 1), easing: miara || s < 1 ? CIALO_MIARA : CIALO_RUCH });
 }
 function cialoWstan(rt, r) {
   const s0 = stageRect(), o = CIALO.od && performance.now() - CIALO.odT < 900 ? CIALO.od : null, s = cialoSila(), m = s < 1 ? 0.97 : 0.93;
   const a = o && s === 1 ? { x: o.x - s0.left, y: o.y - s0.top, w: Math.max(o.w, r.w * 0.12), h: Math.max(o.h, r.h * 0.12) } : { x: r.x + r.w * (1 - m) / 2, y: r.y + r.h * (1 - m) / 2 + 8, w: r.w * m, h: r.h * m };
   rt.cialo?.cancel();
-  rt.cialo = cialoAnim(rt.el, [{ transform: cialoOd(a, r), transformOrigin: '0 0', opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'none', transformOrigin: '0 0', opacity: 1 }], { duration: o && s === 1 ? 260 : 170, easing: CIALO_MIARA });
+  rt.cialo = cialoAnim(rt.el, [{ transform: cialoOd(a, r), transformOrigin: '0 0', opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'none', transformOrigin: '0 0', opacity: 1 }], { duration: o && s === 1 ? 230 : 160, easing: CIALO_MIARA });
 }
 /* the frame and the bar without what was inside: the window itself is gone or asleep already */
 function cialoZnika(id, a) {
