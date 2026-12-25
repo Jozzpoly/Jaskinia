@@ -657,6 +657,8 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 /* over a game on the phone a bubble stands at the top: at the bottom it covered the thumbs' pedals (a hand of Fable's, 24 Dec) */
 body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(var(--nad-scena, 52px) + 52px); }
 @media (max-height: 500px) { body:has(.jk.phone .win.do-grania.focused) .jk-toasts { top: calc(var(--nad-scena, 52px) + 6px); } }
+/* over „Wszystkie pulpity” it stands at the top: at the bottom it lay on the pattern he had just made (25 Dec) */
+body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px + env(safe-area-inset-top, 0px)); } body:has(.jk.phone):has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { top: calc(58px + env(safe-area-inset-top, 0px)); }
 .jk-toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; min-height: 40px; box-sizing: border-box; border-radius: 12px; background: var(--plate-3); color: var(--ink); border: 1px solid var(--rule-2); box-shadow: var(--shadow); font-size: 13.5px; max-width: min(600px, calc(100vw - 16px)); animation: jk-up .18s ease-out; }
 .jk-toast:not(:has(button)) { padding-right: 16px; }
 @keyframes jk-up { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }

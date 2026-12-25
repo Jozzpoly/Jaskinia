@@ -25,7 +25,7 @@ function polkaPoloz(x, gdzie = null) {
   return id;
 }
 /* a thing on the shelf is carried by the one hand (58c-niesienie.js): a window under the hand, a half at an edge, with Alt an icon on a desk */
-const polkaOpis = x => ({ nazwa: x.nazwa, glif: x.glif, wpis: x.wpis, wpisWazny: true, okno: () => ({ typ: x.typ, st: x.st(), pin: x.pin }) });
+const polkaOpis = x => ({ nazwa: x.nazwa, glif: x.glif, wpis: x.wpis, wpisWazny: true, okno: () => ({ typ: x.typ, st: x.st(), pin: x.pin }), ...(x.pin && R[x.pin] ? { projekt: x.pin } : {}) });
 const polkaNies = (e, x) => niesRzecz(e, polkaOpis(x));
 /* what a few letters give: a name that begins with them, a word of a name, a name with them inside, and only then a description (first film, 25 Dec: „edytor” and Enter opened „Zejście na
    wyspę”, because its description speaks of the Edytor mapy). Nothing typed: the shelf in its sections */
@@ -42,7 +42,9 @@ function polkaRysuj(rt) {
 /* ---------- an empty window chooses from the same shelf ----------
    Two ways to a new window showed two different things: „Podziel: nowe okno obok” gave a window in which the airship he was looking for could not be found, „+” on the bar found it by three
    letters (Grok Bot in the house, 25 Dec, building a ship). One list now, and what he picks stands in this very window */
+let oknoZmienione = 0; // when a click has just picked what stands here: the second of two quick clicks is not a double click on the new thing (58c)
 function oknoZmien(id, x) { // x: { typ, st, pin }
+  oknoZmienione = Date.now();
   commit(t('zmiana okna na {0}', t(TYPES[x.typ].name)), () => { const q = L.wins[id]; q.type = x.typ; q.st = { ...x.st }; q.pin = x.pin || null; delete q.lost; }); focusWin(id); if (TYPES[x.typ].group) rememberType(x.typ);
 }
 /* the split that made it is the last step: taking the step back gives its neighbour the whole place again */

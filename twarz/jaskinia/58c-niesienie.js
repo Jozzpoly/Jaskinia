@@ -235,8 +235,8 @@ function rekaOpisPod(e) {
 /* The menu of a thing that has none of its own, the same wherever it lies: it opens, takes a word about it, goes where he wants it. A project keeps its own menu, also by its name on its card
    (the matrix of 25 Dec: a tool said „Połóż na pulpicie” and had no „Otwórz”, and the names in the findings, the changes, the history and the empty window were dead under the hand) */
 function rzeczMenu(o, at) {
-  if (o.projekt && !o.wpisWazny && R[o.projekt]) { projektMenu(o.projekt, at); return; } // openMenu adds the three lines at its end
-  rekaMenuOpis = null; const w = rekaWpis(o) || {};
+  const w = rekaWpis(o) || {}; if (o.projekt && R[o.projekt] && (!o.wpisWazny || w.r === 'gra' || w.r === 'projekt')) { projektMenu(o.projekt, at); return; } // a game is its project here too; openMenu adds the three lines at its end
+  rekaMenuOpis = null;
   openMenu(null, [{ head: o.nazwa },
     w.r && w.r !== 'notatka' ? { label: t('Otwórz'), icon: w.r === 'gra' ? 'play' : 'float', act: () => startOtworz(w) } : null,
     ...rzeczMenuPozycje(o),
@@ -258,7 +258,7 @@ addEventListener('contextmenu', e => {
 const REKA_WLASNY_DWUKLIK = new Set(['sciana', 'przestrzen', 'zagraj']); // the Wall and Start have it themselves; in „Do zagrania” the first click has already opened the game
 document.addEventListener('dblclick', e => {
   const win = !e.defaultPrevented && !e.button && !phone && e.target.closest?.('section.win'), w = win && L.wins[win.dataset.id];
-  if (!w || REKA_WLASNY_DWUKLIK.has(w.type) || e.target.closest('input, textarea, select, button.jk-tb')) return;
+  if (!w || REKA_WLASNY_DWUKLIK.has(w.type) || w.type === 'wybor' || Date.now() - oknoZmienione < 700 || e.target.closest('input, textarea, select, button.jk-tb')) return;
   let o = null; try { o = rekaOpisPod(e) || rekaOpisPod({ target: document.elementFromPoint(e.clientX, e.clientY) || e.target }); } catch (err) { console.error(err); } // the first click may have drawn the window anew: the row under the hand is another node by now
   if (!o || !o.projekt || o.wpisWazny || !R[o.projekt]) return;
   const zazn = getSelection(), slowo = zazn && zazn.anchorNode && e.target.contains(zazn.anchorNode) ? String(zazn).trim().toLowerCase() : ''; if (slowo && !String(o.nazwa).toLowerCase().includes(slowo)) return; // over a drawing the browser picks a word that lies somewhere near: that one is nobody's

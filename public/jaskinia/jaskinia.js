@@ -16810,7 +16810,7 @@ function polkaPoloz(x, gdzie = null) {
   return id;
 }
 /* a thing on the shelf is carried by the one hand (58c-niesienie.js): a window under the hand, a half at an edge, with Alt an icon on a desk */
-const polkaOpis = x => ({ nazwa: x.nazwa, glif: x.glif, wpis: x.wpis, wpisWazny: true, okno: () => ({ typ: x.typ, st: x.st(), pin: x.pin }) });
+const polkaOpis = x => ({ nazwa: x.nazwa, glif: x.glif, wpis: x.wpis, wpisWazny: true, okno: () => ({ typ: x.typ, st: x.st(), pin: x.pin }), ...(x.pin && R[x.pin] ? { projekt: x.pin } : {}) });
 const polkaNies = (e, x) => niesRzecz(e, polkaOpis(x));
 /* what a few letters give: a name that begins with them, a word of a name, a name with them inside, and only then a description (first film, 25 Dec: „edytor” and Enter opened „Zejście na
    wyspę”, because its description speaks of the Edytor mapy). Nothing typed: the shelf in its sections */
@@ -16827,7 +16827,9 @@ function polkaRysuj(rt) {
 /* ---------- an empty window chooses from the same shelf ----------
    Two ways to a new window showed two different things: „Podziel: nowe okno obok” gave a window in which the airship he was looking for could not be found, „+” on the bar found it by three
    letters (Grok Bot in the house, 25 Dec, building a ship). One list now, and what he picks stands in this very window */
+let oknoZmienione = 0; // when a click has just picked what stands here: the second of two quick clicks is not a double click on the new thing (58c)
 function oknoZmien(id, x) { // x: { typ, st, pin }
+  oknoZmienione = Date.now();
   commit(t('zmiana okna na {0}', t(TYPES[x.typ].name)), () => { const q = L.wins[id]; q.type = x.typ; q.st = { ...x.st }; q.pin = x.pin || null; delete q.lost; }); focusWin(id); if (TYPES[x.typ].group) rememberType(x.typ);
 }
 /* the split that made it is the last step: taking the step back gives its neighbour the whole place again */
@@ -29166,8 +29168,8 @@ function rekaOpisPod(e) {
 /* The menu of a thing that has none of its own, the same wherever it lies: it opens, takes a word about it, goes where he wants it. A project keeps its own menu, also by its name on its card
    (the matrix of 25 Dec: a tool said „Połóż na pulpicie” and had no „Otwórz”, and the names in the findings, the changes, the history and the empty window were dead under the hand) */
 function rzeczMenu(o, at) {
-  if (o.projekt && !o.wpisWazny && R[o.projekt]) { projektMenu(o.projekt, at); return; } // openMenu adds the three lines at its end
-  rekaMenuOpis = null; const w = rekaWpis(o) || {};
+  const w = rekaWpis(o) || {}; if (o.projekt && R[o.projekt] && (!o.wpisWazny || w.r === 'gra' || w.r === 'projekt')) { projektMenu(o.projekt, at); return; } // a game is its project here too; openMenu adds the three lines at its end
+  rekaMenuOpis = null;
   openMenu(null, [{ head: o.nazwa },
     w.r && w.r !== 'notatka' ? { label: t('Otwórz'), icon: w.r === 'gra' ? 'play' : 'float', act: () => startOtworz(w) } : null,
     ...rzeczMenuPozycje(o),
@@ -29189,7 +29191,7 @@ addEventListener('contextmenu', e => {
 const REKA_WLASNY_DWUKLIK = new Set(['sciana', 'przestrzen', 'zagraj']); // the Wall and Start have it themselves; in „Do zagrania” the first click has already opened the game
 document.addEventListener('dblclick', e => {
   const win = !e.defaultPrevented && !e.button && !phone && e.target.closest?.('section.win'), w = win && L.wins[win.dataset.id];
-  if (!w || REKA_WLASNY_DWUKLIK.has(w.type) || e.target.closest('input, textarea, select, button.jk-tb')) return;
+  if (!w || REKA_WLASNY_DWUKLIK.has(w.type) || w.type === 'wybor' || Date.now() - oknoZmienione < 700 || e.target.closest('input, textarea, select, button.jk-tb')) return;
   let o = null; try { o = rekaOpisPod(e) || rekaOpisPod({ target: document.elementFromPoint(e.clientX, e.clientY) || e.target }); } catch (err) { console.error(err); } // the first click may have drawn the window anew: the row under the hand is another node by now
   if (!o || !o.projekt || o.wpisWazny || !R[o.projekt]) return;
   const zazn = getSelection(), slowo = zazn && zazn.anchorNode && e.target.contains(zazn.anchorNode) ? String(zazn).trim().toLowerCase() : ''; if (slowo && !String(o.nazwa).toLowerCase().includes(slowo)) return; // over a drawing the browser picks a word that lies somewhere near: that one is nobody's
