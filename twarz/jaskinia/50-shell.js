@@ -2167,11 +2167,11 @@ function showPopover(el, anchor, at, opts = {}) {
     el.remove(); scrim?.remove();
     document.removeEventListener('pointerdown', outside, true);
     document.removeEventListener('keydown', onKey, true);
-    if (openPop && openPop.el === el) openPop = null;
+    if (openPop && openPop.el === el) { openPop = null; setTimeout(zrobOdlozone, HAND_CLICK); } // what waited for this menu (53-dane-zywe.js)
   };
   setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
   document.addEventListener('keydown', onKey, true);
-  openPop = { el, close, anchor, key: ev && ev.type === 'keydown' ? ev.key : null };
+  openPop = { el, close, anchor, od: Date.now(), key: ev && ev.type === 'keydown' ? ev.key : null };
   return close;
 }
 function closeMenus() { if (openPop) openPop.close(); }

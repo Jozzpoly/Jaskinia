@@ -31,15 +31,16 @@ document.addEventListener('focusout', () => setTimeout(() => gdyRekaWolna(() => 
    What comes by itself (the house's state, fresh data, another tab) builds the bar, the tabs and the windows anew. When that fell
    between a press and its release, the browser saw another button under the hand, so there was no click and no word: „Zagraj”
    pressed right after opening did nothing (22 Dec, proby/reka/klik.mjs). So it waits until the hand lets go and its click is done.
-   HAND_MAX: a long drag or a release the page never hears of does not keep the house out. */
-const HAND_MAX = 8000, HAND_CLICK = 60; // the click of a finger comes a moment after it is lifted
+   HAND_MAX: a long drag or a release the page never hears of does not keep the house out.
+   An open menu is a hand too: the state of the house used to close it right under the cursor, a second or two after the page stood (25 Dec, a slow machine). It waits until he has chosen, at most MENU_MAX. */
+const HAND_MAX = 8000, MENU_MAX = 30000, HAND_CLICK = 60; // the click of a finger comes a moment after it is lifted
 let handDown = 0;
 const naPozniej = [];
-const rekaTrzyma = () => handDown > 0 && Date.now() - handDown < HAND_MAX;
+const rekaTrzyma = () => (handDown > 0 && Date.now() - handDown < HAND_MAX) || (!!openPop && Date.now() - openPop.od < MENU_MAX); // openPop: 50-shell.js
 function gdyRekaWolna(f) {
   if (!rekaTrzyma() && !naPozniej.length) return void f();
   naPozniej.push(f);
-  setTimeout(zrobOdlozone, HAND_MAX);
+  setTimeout(zrobOdlozone, HAND_MAX); if (openPop) setTimeout(zrobOdlozone, MENU_MAX);
 }
 function zrobOdlozone() {
   while (naPozniej.length && !rekaTrzyma()) { try { naPozniej.shift()(); } catch (err) { console.error(err); } }
