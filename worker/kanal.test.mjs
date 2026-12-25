@@ -390,3 +390,28 @@ test('KN10. cofnięcie zmiany nazwy/przypięcia oraz odłożenie i przywrócenie
   assert.equal(zPowrotem.kanaly[0].id, k1.rzecz);
   assert.equal(zPowrotem.kanaly[0].ile_slow, 1, 'po przywróceniu słowa kanału są nienaruszone');
 });
+
+test('KN12. lista kanałów po nowym słowie nie liczy rozmowy od zera, a wynik jest ten sam co z pełnego liczenia (losowe ruchy, cztery pary oczu)', async () => {
+  let t = Date.UTC(2026, 11, 25, 12, 0, 0), ziarno = 7; const los = () => (ziarno = (ziarno * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const baza = sqlZNode(), slad = [], sql = { ...baza, exec: (q, ...p) => { slad.push(q); return baza.exec(q, ...p); } }, r = new Rdzen(sql, { wlasciciel: 'jozz', teraz: () => (t += los() < 0.5 ? 0 : 7) }), s = new Srodowisko(r);
+  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a', 'agent-b'] }));
+  let nr = 0; const ruch = (c) => ruchOk(s, 'jozz', { op: 'kn12-' + String(++nr).padStart(5, '0'), ...c });
+  const obszary = [null]; for (const widzi of ['uczestnicy', 'wlasciciel']) obszary.push((await ruch({ co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'O ' + widzi, ile_wolno: 'proponowac', widzi } })).rzecz);
+  const cele = []; for (const n of ['jeden', 'dwa', 'trzy']) cele.push((await ruch({ co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: n } })).rzecz);
+  const slowa = [], oczy = [undefined, 'jozz', 'agent-a', null], pelne = (q) => /ROW_NUMBER\(\) OVER/.test(q);
+  const zgodne = (kiedy) => { for (const dla of oczy) assert.deepEqual(s.statystykiKanalow(cele, { dla }), s._policzKanaly(cele, dla), `${kiedy} (${dla})`); };
+  zgodne('na pusto');
+  for (let i = 0; i < 140; i++) {
+    const k = los(), id = slowa[Math.floor(los() * slowa.length)], rz = id && s.rzecz(id), dotyczy = cele.filter(() => los() < 0.6); if (!dotyczy.length) dotyczy.push(cele[0]);
+    if (!rz || k < 0.55) slowa.push((await ruch({ co: 'poloz', rodzaj: 'slowo/1', obszar: obszary[Math.floor(los() * 3)], cechy: { tresc: 'słowo ' + i, dotyczy, ...(los() < 0.15 && slowa.length ? { reakcja: true, odpowiada_na: slowa[0] } : {}) } })).rzecz);
+    else if (k < 0.7) await ruch({ co: 'poloz', rzecz: id, wersja: rz.wersja, rodzaj: 'slowo/1', cechy: { ...rz.cechy, tresc: 'zmienione ' + i, dotyczy } });
+    else if (k < 0.85) await ruch({ co: rz.odlozone ? 'przywroc' : 'odloz', rzecz: id, wersja: rz.wersja });
+    else await ruch({ co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'obok ' + i } });
+    if (los() < 0.7) zgodne('po ruchu ' + i);
+  }
+  // koszt: nowe słowo i cudzy ruch nie czytają całej rozmowy drugi raz, także po zaśnięciu obiektu (nowe Srodowisko na tej samej bazie)
+  s.statystykiKanalow(cele, { dla: 'jozz' }); const nowe = (await ruch({ co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'tanie', dotyczy: [cele[1]] } })).rzecz; slad.length = 0;
+  const s2 = new Srodowisko(r), w = s2.statystykiKanalow(cele, { dla: 'jozz' }); assert.equal(w[cele[1]].ostatnie.id, nowe); assert.equal(slad.filter(pelne).length, 0, 'bez pełnego liczenia');
+  await ruch({ co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'cisza' } }); slad.length = 0; s2.statystykiKanalow(cele, { dla: 'jozz' }); assert.equal(slad.filter(pelne).length, 0); assert.equal(slad.filter((q) => /INSERT|UPDATE/.test(q)).length, 0, 'ruch obok niczego nie zapisuje');
+  s.przebuduj(); zgodne('po odbudowie spisu');
+});

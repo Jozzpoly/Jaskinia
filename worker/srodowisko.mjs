@@ -965,40 +965,40 @@ export class Srodowisko {
   }
 
   // Liczba słów (bez reakcji i bez odłożonych) oraz najnowsze słowo dla listy kanałów/rzeczy, oczami czytającego.
-  // Porcjowane po 200 id (sufit 1000), więc >199 kanałów nie gubi ani ogona listy, ani rozmowy „Wszyscy”.
+  // Każda otwarta Rozmowa pyta o to po każdym ruchu w domu, a pełne liczenie czyta wszystkie słowa „Wszyscy” (25 XII 2026: 4 900 wierszy na pytanie, 16% dobowej puli). Dlatego wynik leży w jednym wierszu
+  // meta („pochodne:”, nie idzie do wywozu) i dolicza się tylko nowe słowa po akcie, na którym stoi. Zmiana, odłożenie albo przywrócenie starego słowa, inne pokolenie spisu i nowa doba liczą od zera.
+  // Czytający, którzy nie widzą tych samych obszarów, mają wspólny wynik.
   statystykiKanalow(ids, { dla = undefined } = {}) {
     const lista = [...new Set((Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string' && ID.test(x)))].slice(0, 1000);
-    const wynik = Object.fromEntries(lista.map((id) => [id, { ile_slow: 0, ostatnie: null }]));
-    if (!lista.length) return wynik;
-    const { war, par } = dla === undefined ? { war: [], par: [] } : this._warunekWidac(dla);
-    const filtr = war.map((x) => ' AND ' + x).join('');
-    for (let i = 0; i < lista.length; i += 200) {
-      const porcja = lista.slice(i, i + 200);
-      for (const w of this.q(
-        `SELECT o.cel AS cel, COUNT(DISTINCT r.id) AS ile FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cecha = 'dotyczy' AND o.cel IN (SELECT value FROM json_each(?)) AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) != 1${filtr} GROUP BY o.cel`,
-        JSON.stringify(porcja), ...par,
-      )) {
-        if (wynik[w.cel]) wynik[w.cel].ile_slow = Number(w.ile) || 0;
+    if (!lista.length) return {};
+    const nr = this.ostatniNr(), pok = this.pokolenie(), teraz = this.r.teraz(), zle = dla === undefined ? null : this._niewidoczneDla(dla), oczy = zle ? zle.map((x) => x ?? '-').sort().join() : '';
+    let skrot = 2166136261; for (let k = 0; k < oczy.length; k++) skrot = Math.imul(skrot ^ oczy.charCodeAt(k), 16777619);
+    const klucz = 'pochodne:kanaly:' + (skrot >>> 0).toString(16);
+    let m = null, zmiana = false; try { m = JSON.parse(this.r.meta(klucz) || 'null'); } catch { /* od nowa */ }
+    if (!m || m.v !== 1 || m.oczy !== oczy || m.pok !== pok || !Number.isSafeInteger(m.akt) || m.akt > nr || !(teraz - m.od < 86400000)) m = null;
+    if (m && m.akt < nr) {
+      const ruszone = this.q(`SELECT r.*, z.tresc FROM rzeczy r INDEXED BY rzeczy_akt JOIN zapisy z ON z.id = r.zapis WHERE r.akt > ? AND r.rodzaj = 'slowo/1' ORDER BY r.akt`, m.akt).map((x) => this._zWiersza(x));
+      if (ruszone.some((x) => x.numer !== 1 || x.odlozone)) m = null;
+      else {
+        for (const x of ruszone) {
+          if (x.cechy.reakcja === true || (zle && zle.includes(x.obszar ?? null))) continue;
+          for (const cel of new Set(Array.isArray(x.cechy.dotyczy) ? x.cechy.dotyczy : [])) if (Object.hasOwn(m.stat, cel)) { const o = m.stat[cel].ostatnie; m.stat[cel] = { ile_slow: m.stat[cel].ile_slow + 1, ostatnie: !o || x.utworzono > o.utworzono || (x.utworzono === o.utworzono && x.id > o.id) ? this._skrotSlowa(x) : o }; zmiana = true; }
+        }
+        if (nr - m.akt > 300) zmiana = true;
       }
     }
-    for (const id of lista) {
-      if (!wynik[id].ile_slow) continue;
-      const ost = this.q(
-        `SELECT r.*, z.tresc FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cel = ? AND o.cecha = 'dotyczy' AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) != 1${filtr} ORDER BY r.utworzono DESC, r.id DESC LIMIT 1`,
-        id, ...par,
-      )[0];
-      if (!ost) continue;
-      const rz = this._zWiersza(ost);
-      const t = String(rz.cechy.tresc || '').replace(/\s+/g, ' ').trim();
-      wynik[id].ostatnie = {
-        id: rz.id,
-        akt: rz.wersja,
-        utworzyl: rz.utworzyl,
-        ...(typeof rz.cechy.od === 'string' && rz.cechy.od ? { od: rz.cechy.od } : {}),
-        utworzono: rz.utworzono,
-        tresc: t.length > 160 ? t.slice(0, 159) + '…' : t,
-      };
-    }
+    if (!m) { m = { v: 1, oczy, pok, od: teraz, stat: {} }; zmiana = true; }
+    const brak = lista.filter((id) => !Object.hasOwn(m.stat, id)); if (brak.length) { Object.assign(m.stat, this._policzKanaly(brak, dla)); zmiana = true; }
+    if (zmiana) { m.akt = nr; try { const t = JSON.stringify(m); this.r.ustawMeta(klucz, t.length < 1000000 ? t : ''); } catch { /* następne pytanie policzy od nowa */ } }
+    return Object.fromEntries(lista.map((id) => [id, m.stat[id]]));
+  }
+  _skrotSlowa(rz) { const t = String(rz.cechy.tresc || '').replace(/\s+/g, ' ').trim(); return { id: rz.id, akt: rz.wersja, utworzyl: rz.utworzyl, ...(typeof rz.cechy.od === 'string' && rz.cechy.od ? { od: rz.cechy.od } : {}), utworzono: rz.utworzono, tresc: t.length > 160 ? t.slice(0, 159) + '…' : t }; }
+  // Pełne liczenie: jedno zapytanie na porcję 200 id zamiast osobnego na każdy kanał (Neon, 24 XII 2026, zgłoszenie 422); sufit 1000 id, więc >199 kanałów nie gubi ani ogona listy, ani „Wszyscy”.
+  _policzKanaly(lista, dla) {
+    const wynik = Object.fromEntries(lista.map((id) => [id, { ile_slow: 0, ostatnie: null }])), { war, par } = dla === undefined ? { war: [], par: [] } : this._warunekWidac(dla), filtr = war.map((x) => ' AND ' + x).join('');
+    for (let i = 0; i < lista.length; i += 200) for (const w of this.q(
+      `WITH dopas AS (SELECT DISTINCT o.cel AS _cel, r.*, z.tresc FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cecha = 'dotyczy' AND o.cel IN (SELECT value FROM json_each(?)) AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) != 1${filtr}), kolejno AS (SELECT *, COUNT(*) OVER (PARTITION BY _cel) AS _ile, ROW_NUMBER() OVER (PARTITION BY _cel ORDER BY utworzono DESC, id DESC) AS _rn FROM dopas) SELECT * FROM kolejno WHERE _rn = 1`,
+      JSON.stringify(lista.slice(i, i + 200)), ...par)) if (wynik[w._cel]) wynik[w._cel] = { ile_slow: Number(w._ile) || 0, ostatnie: this._skrotSlowa(this._zWiersza(w)) };
     return wynik;
   }
 

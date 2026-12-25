@@ -162,6 +162,7 @@ test('MN5. wynik jest zawsze całym JSON-em do 20 000 znaków, a stopka z koszte
   for (; krokow < 30; krokow++) {
     const r = await wolaj('jaskinia_spis', { rodzaj: 'slowo/1', ...dalej });
     assert.ok(r.d, 'każdy kawałek jest JSON-em');
+    assert.match(pytania.at(-1), /[?&]ile=100(&|$)/, 'spis bez ile bierze tyle, ile się mieści, a nie tysiąc');
     assert.equal(r.d.pokazane, r.d.rzeczy.length, 'licznik mówi o tym, co agent dostał');
     slowa.push(...r.d.rzeczy.map((x) => x.id));
     if (r.d.wszystko) break;
