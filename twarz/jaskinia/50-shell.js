@@ -2615,7 +2615,7 @@ function adoptStore(next) {
   // the house mostly brings back exactly what this page already shows (every opening on the same computer): then nothing is built
   // anew, so an open menu stays open and nothing changes under his hand (22 Dec)
   if (next.cur === store.cur && next.sel === store.sel && sameParts(bezOkienKarty(store), bezOkienKarty(next), false)) {
-    store.rev = next.rev; store.par = next.par;
+    store.rev = next.rev; store.par = next.par; Object.assign(store, polaNieznane(next));
     if (!sameMap(obj(store.czytane), obj(next.czytane))) { store.czytane = next.czytane; document.dispatchEvent(new CustomEvent('jk:stan')); } // he read something elsewhere
     store.ust = next.ust; ustWez(); return;
   }
@@ -3189,7 +3189,7 @@ function firstHint() {
   hintZegar = setInterval(() => { if (document.visibilityState === 'visible' && el.checkVisibility() && ++widziana >= 20) hintDone(); }, 1000);
 }
 function boot() {
-  applyLook();
+  ustPrzed(); applyLook(); // 46b-ustawienia.js
   buildChrome();
   const zapisane = lsGet(KEY);
   store = loadStore();
@@ -3213,7 +3213,7 @@ function boot() {
   updateSelStyle(); renderSelBox(); renderTabs(); updateUndoUI();
   if (document.fonts) document.fonts.ready.then(() => selZwin()); // the display face changes the names' widths once it loads
   if (typeof ResizeObserver === 'function') { const obok = new ResizeObserver(() => selZwin()); for (const x of selBox.parentElement.children) if (x !== selBox) obok.observe(x); } // a neighbour in the bar came or grew (a word to him, a request): the chip gives way again (24 Dec: „ReflexBr” beside the number)
-  bindKeys(); ustStart(); nowszaStart();
+  bindKeys(); nowszaStart();
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
@@ -3237,6 +3237,7 @@ function boot() {
   B.HOOK.nadOknem = (name, x, y, from) => rekaNadObcym(name, x, y, from);
   B.HOOK.upusc = (name, x, y, from) => rekaPuscObcy(name, x, y, from);
   B.HOOK.refresh = () => { for (const id of allIds()) { const rt = RT.get(id); if (rt && !typeOf(L.wins[id]).live) rt.key = null; refreshWin(id); } }; // a theme change never restarts a running lab
+  ustStart(); // what he has set may differ from what this browser remembers, so it is taken in only when every window can be drawn anew
   /* "Zagraj" (the owner's note, 18 Oct): the plain click changes the game in the game window he is using, so he can try
      many games quickly; Shift+Zagraj opens the game in a new window beside the last one (v6's way, M1, for playing two
      at once). Ctrl+click stays the browser's new tab. Other game windows that follow the selection are pinned to what

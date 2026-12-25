@@ -11,7 +11,7 @@ const BAK_MAX = 10, BAK_EVERY = 8 * 3600e3, TRASH_MAX = 200;
 let store = null;
 const notices = []; // what went wrong (or was done) while loading; told once, plainly
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); if (UST_LS_KLUCZE.has(k)) ustZmiana(); return true; } catch (e) { return e || false; } }; // some of what he sets lies under its own key: it goes with him too (46b-ustawienia.js)
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); if (UST_LS_KLUCZE.has(k)) ustZmiana(undefined, k); return true; } catch (e) { return e || false; } }; // some of what he sets lies under its own key: it goes with him too (46b-ustawienia.js)
 const UST_LS_KLUCZE = new Set(['jaskinia:przestrzen:strojenie', 'jaskinia:start:otwieraj', 'jaskinia:rozmowa:cicho']);
 const storageOK = (() => { try { const k = 'jaskinia:próba'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch { return false; } })();
 const arr = x => Array.isArray(x) ? x : [];
@@ -138,13 +138,19 @@ function czytaneRazem(a, b, teraz = Date.now()) {
   for (const x of [a, b]) for (const [k, v] of Object.entries(obj(x))) if (typeof v === 'string' && k.length < 60 && v.length === 24 && v > od && v > (m[k] || '')) m[k] = v;
   return Object.fromEntries(Object.entries(m).sort((x, y) => (x[1] === y[1] ? (x[0] < y[0] ? -1 : 1) : x[1] > y[1] ? -1 : 1)).slice(0, CZYTANE_ILE));
 }
-/* what he has set (46b-ustawienia.js): name -> { w: the value, t: when he chose it }. The later choice of each wins, so two devices never argue; at the same moment the other side's, so both end with one.
-   A page from before 25 Dec knows nothing of it and drops it: a side without it takes nothing away */
-const UST_ILE = 200, UST_ZNAKOW = 6000;
+/* what he has set (46b-ustawienia.js): name -> { w: the value, null when he took it away; t: when he chose it }. The later choice of each wins, so two devices never argue; of two from the same
+   moment always the same one, whichever side merges. The order of the fields inside a value says nothing, so it is always the same here.
+   A page from before 25 Dec knows nothing of it and drops it: a side without it takes nothing away. Over the limit the oldest of what was taken away goes first */
+const UST_ILE = 1500, UST_ZNAKOW = 6000;
+const ustPorz = v => (Array.isArray(v) ? v.map(ustPorz) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ustPorz(v[k])])) : v);
 function ustRazem(a, b) {
-  const m = {};
-  for (const x of [a, b]) for (const [k, v] of Object.entries(obj(x))) if (/^[a-z][a-zA-Z0-9.@]{1,39}$/.test(k) && v && typeof v === 'object' && Number.isFinite(v.t) && v.w !== undefined && JSON.stringify(v.w).length <= UST_ZNAKOW && (!m[k] || v.t >= m[k].t)) m[k] = { w: v.w, t: v.t };
-  return Object.fromEntries(Object.keys(m).sort().slice(0, UST_ILE).map(k => [k, m[k]]));
+  const m = new Map(), tx = v => JSON.stringify(v);
+  for (const x of [a, b]) for (const [k, v] of Object.entries(obj(x))) {
+    if (!/^[a-z][a-zA-Z0-9]{1,30}([.@][^\u0000-\u001f]{1,90})?$/.test(k) || !v || typeof v !== 'object' || !Number.isFinite(v.t) || v.w === undefined) continue;
+    const w = ustPorz(v.w), y = m.get(k); if (tx(w).length > UST_ZNAKOW || (y && (y.t > v.t || (y.t === v.t && tx(y.w) >= tx(w))))) continue; m.set(k, { w, t: v.t });
+  }
+  let l = [...m]; if (l.length > UST_ILE) l = l.sort(([, x], [, y]) => (x.w === null) - (y.w === null) || y.t - x.t).slice(0, UST_ILE);
+  return Object.fromEntries(l.sort(([x], [y]) => (x < y ? -1 : 1)));
 }
 function repair(st) {
   st.v = 2;
@@ -460,6 +466,10 @@ function oddajPulpity(A, B) {
   for (const m of ['spaces', 'saved', 'trash']) for (const [k, a] of Object.entries(A[m])) { const b = B[m][k]; if (b === undefined || a === b || !a.includes('"podloga":')) continue; const x = JSON.parse(a); byl = false; daj(x, JSON.parse(b)); if (byl) A[m][k] = JSON.stringify(x); }
   for (const [k, v] of Object.entries(B.views)) if (k.startsWith('p:') && A.views[k] === undefined && A.spaces[k.slice(2).replace(/:t$/, '')] !== undefined) A.views[k] = v;
 }
+/* What this page does not know it passes on untouched. A field added by a newer Jaskinia must not die because an older page, open since yesterday, wrote the state back without it: his
+   settings and his own theme did (the second line, 25 Dec). What comes from outside wins, for here it was only ever carried */
+const POLA_STANU = new Set(['v', 'cur', 'sel', 'spaces', 'notes', 'views', 'saved', 'trash', 'czytane', 'ust', 'rev', 'par']);
+const polaNieznane = (...strony) => Object.fromEntries(strony.flatMap(s => Object.entries(obj(s))).filter(([k, v]) => !POLA_STANU.has(k) && v !== undefined));
 /* returns { st, lost }: st is the merged store (this tab's cur and sel); lost lists what lost a real conflict, with the side
    it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy. `zDomu`: the first meeting with the
    house, where his layouts from there win, because what wins here goes to every device he has */
@@ -493,7 +503,7 @@ function mergeStores(b0, ours, theirs, zDomu = false) {
   for (const id of Object.keys(sp.out)) if (!ids.includes(id)) ids.push(id);
   const parse = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, JSON.parse(v)]));
   const byAt = m => Object.values(m).map(v => JSON.parse(v)).sort((a, b) => (b.at || 0) - (a.at || 0));
-  const st = { v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), ust: ustRazem(ours.ust, theirs.ust), rev: theirs.rev || null, par: theirs.par || null };
+  const st = { ...polaNieznane(ours, theirs), v: 2, cur: ours.cur, sel: ours.sel, spaces: ids.map(id => JSON.parse(sp.out[id])), notes: parse(nt.out), views: parse(vw.out), saved: byAt(sv.out), trash: byAt(tr.out), czytane: czytaneRazem(ours.czytane, theirs.czytane), ust: ustRazem(ours.ust, theirs.ust), rev: theirs.rev || null, par: theirs.par || null };
   for (const s0 of przegranePulpity) pulpitDoZapisanych(st.saved, s0);
   const lost = [...sp.lost.map(x => ({ ...x, kind: 'space', name: JSON.parse(x.v).name })), ...nt.lost.map(x => ({ ...x, kind: 'note', name: noteTitle(JSON.parse(x.v).text) }))];
   return { st, lost };

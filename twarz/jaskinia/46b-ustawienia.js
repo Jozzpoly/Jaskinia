@@ -3,58 +3,103 @@
    had never touched it, while the card of the colours told him „zapisuje się sam” (the review of the week, 25 Dec; his „wracam po miesiącu i młotek leży tam, gdzie leżał,
    na każdym urządzeniu”). Now every setting travels in his state (store.ust, 15-store.js, ustRazem) by itself, with the moment he chose it, and the later choice wins.
    What belongs to the device (how large the interface and the text are, what the wheel does) has one value for his computers and another for his phones.
-   Nobody else sets these: what Jaskinia switches by itself (ustSamo) never stands over a choice of his. A guest's stay in his browser, as before. */
-const UST_WSZEDZIE = ['theme', 'motyw', 'wspolne', 'scheme', 'life', 'lang', 'motion', 'okna', 'games', 'pixels', 'tips', 'jazdaKolko', 'czatNarz'], UST_URZADZENIA = ['density', 'cz', 'wheel'], UST_ZBIORY = ['stroj', 'motywy']; // each theme's tuning and each theme of his is a setting of its own: two devices tuning two themes do not take anything from each other
-const UST_LS = { strojenie: { klucz: 'jaskinia:przestrzen:strojenie', puste: '{}' }, cicho: { klucz: 'jaskinia:rozmowa:cicho', puste: '{}' }, start: { klucz: 'jaskinia:start:otwieraj', puste: '""' } };
+   Nobody else sets these: what Jaskinia switches by itself (ustSamo) never stands over a choice of his. A guest's stay in his browser, as before.
+   Three rules came from the second line (25 Dec), who lost his things in the first version with two open pages:
+   1. A setting is the smallest thing his hand moves: one slider, the name of his theme, the place it returns to. Whole objects overwrote each other.
+   2. A choice is a change under his hand on this page (ustBylo), not a difference from what came. A page that only stood open chose nothing.
+   3. What comes from elsewhere never takes a caret, a game or a press from under his hand. A language chosen elsewhere builds the page anew, so it waits until nothing plays and nobody writes. */
+const UST_PROSTE = ['lang', 'motion', 'okna', 'games', 'pixels', 'tips', 'jazdaKolko', 'czatNarz'], UST_URZADZENIA = ['density', 'cz', 'wheel'], UST_MOTYWU = ['n', 'baza', 'scheme', 'life', 'zap'];
+const UST_LS = { strojenie: { klucz: 'jaskinia:przestrzen:strojenie', mapa: 1 }, cicho: { klucz: 'jaskinia:rozmowa:cicho', mapa: 1 }, start: { klucz: 'jaskinia:start:otwieraj' } };
 const UST_TEL = matchMedia('(pointer: coarse)').matches, ustImie = k => (UST_URZADZENIA.includes(k) ? k + (UST_TEL ? '@tel' : '@kom') : k); // the device, not the width: a narrow window on the computer is no phone
-let ustStoi = false, ustCisza = 0; const ustPokazane = new Map(); // what lies under its own key is shared by the tabs at once, so each page remembers which of it it shows
-const ustJ = v => JSON.stringify(v === undefined ? null : v);
-/* everything he can set here, as it stands on this page now: name -> [value, the value of a page nobody has touched] */
+const UST_DOMYSLNE = { motyw: PREFS_DEF.theme, scheme: PREFS_DEF.scheme, life: PREFS_DEF.life, ...Object.fromEntries([...UST_PROSTE, ...UST_URZADZENIA].map(k => [ustImie(k), PREFS_DEF[k] ?? null])) };
+let ustStoi = false, ustCisza = 0; const ustBylo = new Map(), ustNieDa = new Map(); // what this page showed last; what came and could not be shown here (a theme that has not come whole), so it is not tried over and over
+const ustJ = v => JSON.stringify(v === undefined ? null : ustPorz(v)), ustGrupa = k => UST_LS[k.split('.')[0]] || null;
+const ustMoje = k => k in UST_DOMYSLNE || /^motywy\.m[a-z]{7}\.(n|baza|scheme|life|zap)$/.test(k) || /^stroj\.[a-z]{2,16}\.[a-z]{1,3}$/.test(k) || !!ustGrupa(k);
+/* A copy under a key of its own, written at once. A page from before 25 December standing open in another tab does not know these settings: it writes the whole state and the preferences
+   back without them, here and in the house, and took his own theme with it for good. It does not know this key. And a tab closed in the second after a choice has it written already */
+const KEY_UST = 'jaskinia:ustawienia', ustZKopii = () => { try { return ustRazem(JSON.parse(lsGet(KEY_UST) || 'null')); } catch { return {}; } };
+function ustKopia() { const k = ustZKopii(); store.ust = ustRazem(k, store.ust); const j = JSON.stringify(store.ust); if (j !== JSON.stringify(k)) lsSet(KEY_UST, j); }
+/* everything he can set here, as it stands on this page now: name -> value. `motyw` is the look that is on, one of ours or one of his; the brightness and the life colours are those of our themes, for a theme of his carries its own */
 function ustTeraz() {
-  const o = {};
-  for (const k of [...UST_WSZEDZIE, ...UST_URZADZENIA]) o[ustImie(k)] = [prefs[k] === undefined ? null : prefs[k], PREFS_DEF[k] === undefined ? null : PREFS_DEF[k]];
-  for (const z of UST_ZBIORY) for (const k of new Set([...Object.keys(obj(prefs[z])), ...Object.keys(obj(store && store.ust)).filter(n => n.startsWith(z + '.')).map(n => n.slice(z.length + 1))])) o[z + '.' + k] = [obj(prefs[z])[k] === undefined ? null : prefs[z][k], null];
-  for (const [k, x] of Object.entries(UST_LS)) { let v = null; const s = lsGet(x.klucz); if (k === 'start') v = s || ''; else { try { v = JSON.parse(s || x.puste); } catch { v = JSON.parse(x.puste); } } o[k] = [v, JSON.parse(x.puste)]; }
+  const o = {}, moj = obj(prefs.motywy)[prefs.motyw] ? prefs.motyw : null, nasze = moj ? obj(prefs.wspolne) : prefs;
+  o.motyw = moj || prefs.theme; for (const k of ['scheme', 'life']) o[k] = nasze[k] || PREFS_DEF[k];
+  for (const k of [...UST_PROSTE, ...UST_URZADZENIA]) o[ustImie(k)] = prefs[k] ?? null;
+  for (const [id, m] of Object.entries(obj(prefs.motywy))) for (const p of UST_MOTYWU) if (m[p] != null) o[`motywy.${id}.${p}`] = m[p];
+  for (const [id, s] of Object.entries(obj(prefs.stroj))) for (const [p, v] of Object.entries(obj(s))) o[`stroj.${id}.${p}`] = v;
+  for (const [n, x] of Object.entries(UST_LS)) { const s = lsGet(x.klucz); if (!x.mapa) { if (s) o[n] = s; continue; } let m = {}; try { m = obj(JSON.parse(s || '{}')); } catch { /* unreadable: nothing set */ } for (const [p, v] of Object.entries(m)) if (v != null) o[`${n}.${p}`] = v; }
   return o;
 }
-/* he has changed something: what differs from what his state holds is his newest choice. A page still taking in what came (ustWez) or switching something by itself chooses nothing */
-function ustZmiana(kiedy = Date.now()) {
+const ustZapamietaj = (teraz, wziete) => { for (const k of new Set([...ustBylo.keys(), ...Object.keys(teraz)])) if (!wziete || !ustGrupa(k) || wziete.has(k)) ustBylo.set(k, ustJ(teraz[k])); }; // what another tab wrote under a key of its own is not shown here until it is taken in
+/* His hand has changed something on this page: what is not as it was a moment ago is his newest choice, newer than any he has seen here, whatever the clock of this device says.
+   `klucz`: the change lies under a key of its own (lsSet), shared by the tabs at once, so only the page that wrote it chose. kiedy 0: Jaskinia did it by itself */
+function ustZmiana(kiedy = Date.now(), klucz = null) {
   if (!ustStoi || ustCisza || !store) return;
-  const ust = { ...obj(store.ust) }; let nowe = false;
-  for (const [k, [v, puste]] of Object.entries(ustTeraz())) { const j = ustJ(v); if (ust[k] ? ustJ(ust[k].w) === j : j === ustJ(puste)) continue; if (j.length > UST_ZNAKOW) continue; ust[k] = { w: v, t: kiedy }; nowe = true; }
-  for (const k of Object.keys(UST_LS)) ustPokazane.set(k, lsGet(UST_LS[k].klucz));
-  if (nowe) { store.ust = ustRazem(ust); persist(); }
+  const teraz = ustTeraz(), ust = { ...obj(store.ust) }; let nowe = false;
+  for (const k of new Set([...Object.keys(teraz), ...ustBylo.keys()])) {
+    const j = ustJ(teraz[k]), g = ustGrupa(k); if ((g ? g.klucz : null) !== klucz || j === (ustBylo.get(k) || 'null')) continue;
+    ustBylo.set(k, j); const x = ust[k]; if ((x && (!kiedy || ustJ(x.w) === j)) || j.length > UST_ZNAKOW) continue;
+    ust[k] = { w: teraz[k] ?? null, t: Math.max(kiedy, x ? x.t + 1 : 0) }; nowe = true;
+  }
+  if (nowe) { store.ust = ustRazem(ust); ustKopia(); persist(); }
 }
 const ustCicho = f => { ustCisza++; try { f(); } finally { ustCisza--; } };
-/* Jaskinia switches something by itself: written down with the weakest moment, under any choice of his */
-const ustSamo = f => { ustCicho(f); ustZmiana(0); };
-/* from the house or another tab: what stands here gives way to a later choice of his. All at once, one drawing; a change of the language builds the page anew, so it waits for a free hand */
-function ustWez() {
-  if (!ustStoi || !store) return;
-  if (rodzNaloz()) przerysujDane(); // 54e-rodziny.js
-  const teraz = ustTeraz(), inne = Object.entries(obj(store.ust)).filter(([k, x]) => teraz[k] && (ustJ(teraz[k][0]) !== ustJ(x.w) || (UST_LS[k] && ustPokazane.get(k) !== lsGet(UST_LS[k].klucz)))); if (!inne.length) return;
-  const lang0 = prefs.lang, gest0 = prefs.density, cz0 = prefs.cz, p = { ...prefs };
+const ustSamo = f => { ustCicho(f); ustZmiana(0); ustWez(); }; // Jaskinia switches something by itself: the weakest moment, under any choice of his
+/* the same thing decided outside this file (the families, 54e-rodziny.js): name -> value, null takes it away */
+function ustWpisz(zmiany, kiedy = Date.now()) {
+  const ust = { ...obj(store.ust) }; let nowe = false;
+  for (const [k, w] of Object.entries(zmiany)) { const x = ust[k]; if (x ? kiedy < 2 || ustJ(x.w) === ustJ(w) : w === null) continue; ust[k] = { w, t: Math.max(kiedy, x ? x.t + 1 : 0) }; nowe = true; }
+  if (nowe) { store.ust = ustRazem(ust); ustKopia(); persist(); } return nowe;
+}
+/* what stands here otherwise than in his state */
+const ustInne = (ust, teraz) => Object.entries(obj(ust)).filter(([k, x]) => ustMoje(k) && ustNieDa.get(k) !== ustJ(x) && (ustJ(teraz[k]) !== ustJ(x.w) || (ustStoi && ustGrupa(k) && (ustBylo.get(k) || 'null') !== ustJ(x.w))));
+/* the preferences with these put in; a theme of his needs a name and the theme it grew from, without them it was deleted elsewhere or has not come whole */
+function ustZloz(teraz, inne) {
+  const w = { ...teraz }, m = {}, s = {}, p = { ...prefs }; for (const [k, x] of inne) w[k] = x.w;
+  for (const k of [...UST_PROSTE, ...UST_URZADZENIA]) p[k] = w[ustImie(k)] ?? PREFS_DEF[k];
+  for (const [k, v] of Object.entries(w)) { const [a, b, c] = k.split('.'); if (v === null || !c || !ustMoje(k)) continue; if (a === 'motywy') (m[b] ||= {})[c] = v; else if (a === 'stroj') (s[b] ||= {})[c] = v; }
+  for (const id of Object.keys(m)) if (!m[id].n || !m[id].baza) delete m[id];
+  const moj = m[w.motyw], nasze = { scheme: w.scheme ?? PREFS_DEF.scheme, life: w.life ?? PREFS_DEF.life };
+  Object.assign(p, { motywy: m, stroj: s, motyw: undefined, wspolne: undefined }, moj ? { motyw: w.motyw, theme: moj.baza, scheme: moj.scheme, life: moj.life, wspolne: nasze } : { ...nasze, theme: PREF_CHOICES.theme.includes(w.motyw) ? w.motyw : prefs.theme });
+  return sanitizePrefs(p);
+}
+function ustWloz(teraz, inne) {
   ustCicho(() => {
-    for (const z of UST_ZBIORY) p[z] = { ...obj(p[z]) };
-    for (const [k, x] of inne) { const n = k.split('@')[0], z = UST_LS[k], zb = UST_ZBIORY.find(q => k.startsWith(q + '.')); if (zb) { if (x.w === null) delete p[zb][k.slice(zb.length + 1)]; else p[zb][k.slice(zb.length + 1)] = x.w; } else if (z) lsSet(z.klucz, k === 'start' ? String(x.w || '') : JSON.stringify(x.w)); else if (x.w === null) delete p[n]; else p[n] = x.w; }
-    const czyste = sanitizePrefs(p); for (const k of [...UST_WSZEDZIE, ...UST_URZADZENIA, ...UST_ZBIORY]) { if (czyste[k] === undefined) delete prefs[k]; else prefs[k] = czyste[k]; }
+    const p = ustZloz(teraz, inne); for (const k of [...UST_PROSTE, ...UST_URZADZENIA, 'theme', 'scheme', 'life', 'motyw', 'wspolne', 'motywy', 'stroj']) if (p[k] === undefined) delete prefs[k]; else prefs[k] = p[k];
     savePrefs();
+    for (const [n, z] of Object.entries(UST_LS)) { const l = inne.filter(([k]) => ustGrupa(k) === z); if (!l.length) continue; if (!z.mapa) { lsSet(z.klucz, String(l[0][1].w ?? '')); continue; }
+      let m = {}; try { m = obj(JSON.parse(lsGet(z.klucz) || '{}')); } catch { /* unreadable: from the beginning */ } for (const [k, x] of l) { const p1 = k.slice(n.length + 1); if (x.w === null) delete m[p1]; else if (p1 !== '__proto__') m[p1] = x.w; } lsSet(z.klucz, JSON.stringify(m)); }
   });
-  for (const k of Object.keys(UST_LS)) ustPokazane.set(k, lsGet(UST_LS[k].klucz));
-  logEv(t('ustawienia z innego urządzenia: {0}', inne.map(([k]) => k.split('@')[0]).join(', ')));
-  if (prefs.lang !== lang0) { gdyRekaWolna(() => { applyLook(); relaunch(); }); return; }
-  applyLook(); B.HOOK.refresh();
+}
+/* from the house or another tab: what stands here gives way to a later choice of his */
+function ustWez() {
+  if (!ustStoi || !store) return; ustKopia();
+  if (rodzNaloz()) przerysujDane(); // 54e-rodziny.js
+  if (ustInne(store.ust, ustTeraz()).length) gdyRekaWolna(ustNaloz);
+}
+const ustSpokoj = () => !pisze() && !allIds().some(id => typeOf(L.wins[id]).live);
+function ustNaloz() {
+  const teraz = ustTeraz(), inne = ustInne(store.ust, teraz).filter(([k]) => k !== 'lang' || ustSpokoj()); if (!inne.length) return;
+  const lang0 = prefs.lang, gest0 = prefs.density, cz0 = prefs.cz, ma = re => inne.some(([k]) => re.test(k));
+  ustWloz(teraz, inne); const po = ustTeraz(); ustZapamietaj(po, new Set(inne.map(([k]) => k))); for (const [k, x] of inne) if (ustJ(po[k]) !== ustJ(x.w)) ustNieDa.set(k, ustJ(x));
+  logEv(t('ustawienia z innego urządzenia: {0}', [...new Set(inne.map(([k]) => k.split(/[.@]/)[0]))].join(', ')));
+  if (prefs.lang !== lang0) { applyLook(); relaunch(); return; }
+  applyLook(); // the colours stand at once; a window he writes in is drawn anew when he leaves it (przerysujOkno, 53-dane-zywe.js)
   if (prefs.cz !== cz0) for (const [id, rt] of RT) { const w = L.wins[id]; if (w) rt.zoomer.style.zoom = zEff(w); }
   if (prefs.density !== gest0) apply();
-  if (inne.some(([k]) => k === 'strojenie')) przStrojenieWez();
-  if (inne.some(([k]) => k === 'cicho') && typeof rzRysuj === 'function') rzRysuj();
+  if (ma(/^(motyw|scheme|life|games|cz@|density@|motywy\.|stroj\.)/)) for (const id of allIds()) przerysujOkno(id);
+  if (ma(/^strojenie\./)) gdyNiePisze(przStrojenieWez);
+  if (ma(/^cicho\./) && typeof rzRysuj === 'function') rzRysuj();
+  if (ma(/^pixels$/)) document.dispatchEvent(new CustomEvent('jk:pixels'));
   for (const id of allIds()) if (L.wins[id].type === 'ustawienia') refreshWin(id);
+  if (ustNieDa.has('motyw') && obj(prefs.motywy)[obj(store.ust.motyw).w]) { ustNieDa.delete('motyw'); ustNaloz(); } // the theme that was missing has come whole
 }
-/* once at the start of the page. Choices from before 25 Dec have no moment: they count as the oldest, over a page nobody has touched and under every later one */
+/* before anything is drawn: what this browser last knew of his choices stands over the preferences a page from yesterday may have written back */
+function ustPrzed() { const ust = ustZKopii(), teraz = ustTeraz(), inne = ustInne(ust, teraz); if (inne.length) ustWloz(teraz, inne); }
+/* once, at the end of the start. What lies here without a moment (chosen before 25 Dec) counts as the oldest: over a page nobody has touched and under every later choice */
 function ustStart() {
-  ustStoi = true; for (const k of Object.keys(UST_LS)) ustPokazane.set(k, lsGet(UST_LS[k].klucz));
-  if (!obj(store.ust).motion && prefs.motion === 'full' && lsGet(KEY_RUCH_WL) === '1') store.ust = ustRazem(store.ust, { motion: { w: 'full', t: 0 } }); // switched on at his first entry, not chosen (45-settings.js)
-  ustZmiana(1); ustWez();
+  ustKopia(); const teraz = ustTeraz(), stare = {}; ustZapamietaj(teraz); ustStoi = true;
+  for (const [k, v] of Object.entries(teraz)) if (!store.ust[k] && ustJ(v) !== ustJ(UST_DOMYSLNE[k]) && !(k === 'motion' && v === 'full' && lsGet(KEY_RUCH_WL) === '1')) stare[k] = v; // the last: switched on at his first entry, not chosen (45-settings.js)
+  ustWpisz(stare, 1); ustNaloz(); if (rodzNaloz()) przerysujDane();
 }
 /* the sentence in the settings: where these go */
 const ustZdanie = (calosc = true) => (miejsceJa ? t('To, co tu wybierzesz, idzie za Tobą na każde urządzenie.') + (calosc ? ' ' + t('Rozmiar interfejsu i treści oraz kółko myszy ma osobno komputer, osobno telefon.') : '') : t('To, co tu wybierzesz, zostaje w tej przeglądarce.'));
