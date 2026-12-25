@@ -170,3 +170,4 @@ nie naprawia się w twarzy; rozstrzyga prawdziwa mysz albo jego zdanie „W dzia
 Gdy twarz dostanie własne próby ręki uruchamiane w CI na prawdziwej przeglądarce (wtedy te pliki tam
 przechodzą albo znikają), albo gdy któraś z nich przez tydzień nie będzie pasować do twarzy i nikt jej
 nie poprawi: wtedy usunąć ją z wierszem w tej tabeli i powodem w commicie.
+- `pulpit-z-rak.cjs`: stanowisko z rąk do rąk: agent kładzie, „Do Ciebie”, „Weź”, wizytówka, odhaczanie, oddanie, „Nie teraz”, Ctrl+Z, telefon.

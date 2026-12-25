@@ -6,9 +6,9 @@ const WZ = { el: null, tab: null, ruch: new Map(), klucz: '' };
 /* he came onto a desk: what he had seen before is kept for the card, and this look is noted */
 function wizytowkaWejscie(sp) {
   if (!sp.dom) return;
-  const bylo = pulpitKiedySpojrzal(sp.dom.id);
+  const bylo = pulpitKiedySpojrzal(sp.dom.id, 'pw:');
   if (!bylo || Date.now() - Date.parse(bylo) > 60000) { if (bylo) sp.dom.patrzyl = bylo; else delete sp.dom.patrzyl; }
-  if (miejsceJa === true) pulpitSpojrzal(sp.dom.id);
+  if (miejsceJa === true) { pulpitSpojrzal(sp.dom.id); pulpitSpojrzal(sp.dom.id, 'pw:'); }
   WZ.tab = sp.id; WZ.ruch.delete(sp.id);
 }
 function wizytowkaPokaz(sp) {
@@ -109,7 +109,7 @@ function wzNies(uchwyt) {
     addEventListener('pointermove', ruch, true); addEventListener('pointerup', koniec, true); addEventListener('pointercancel', koniec, true);
   });
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (space && space.dom && miejsceJa === true) pulpitSpojrzal(space.dom.id); WZ.tab = null; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (space && space.dom && miejsceJa === true) pulpitSpojrzal(space.dom.id, 'pw:'); WZ.tab = null; });
 document.head.append(h('style', { id: 'jk-wizyt-styl', text: `
 .wizyt{position:absolute;z-index:45;width:min(360px,calc(100% - 8px));max-height:min(72%,560px);display:flex;flex-direction:column;background:var(--plate);color:var(--ink);border:1px solid var(--rule-2);border-top:3px solid var(--hand);border-radius:12px;box-shadow:var(--shadow);font-size:13px;line-height:1.45}
 .wizyt.pigulka{width:auto;max-width:min(360px,calc(100% - 8px));border-top-width:1px;border-color:var(--hand);border-radius:999px}

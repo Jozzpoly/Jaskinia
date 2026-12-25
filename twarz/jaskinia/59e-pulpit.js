@@ -11,11 +11,13 @@ const PULPIT_MAX = 58e3, PULPITY = { lista: null, kiedy: 0, pyta: null, rysuj: n
 const pulpitBezZapytan = u => (typeof u !== 'string' || u[0] === '#' ? u : u[0] === '/' ? u.replace(/\?[^#]*/, '') : u.replace(/[?#].*$/, ''));
 /* what lies under the windows (L.podloga). His cards with words are like notes: they travel only when he says so */
 function pulpitPodlogaCzysta(P0, zNotatkami) {
+  if (P0 && P0.start) return JSON.parse(JSON.stringify(P0)); // his Start under the windows lives in the house: whoever takes the desk over has their own
   if (!P0 || typeof P0 !== 'object' || !P0.d || typeof P0.d !== 'object') return null;
   const P = JSON.parse(JSON.stringify(P0)), regula = P.d.regula && typeof P.d.regula === 'object' ? P.d.regula : null, dodane = regula && regula.dodane && typeof regula.dodane === 'object' ? regula.dodane : {}, precz = new Set();
   for (const [id, w] of Object.entries(dodane)) { if (!w || typeof w !== 'object' || (w.r === 'notatka' && !zNotatkami)) { precz.add(id); delete dodane[id]; } else if (w.url) w.url = pulpitBezZapytan(w.url); }
   for (const w of Object.values(dodane)) if (w.r === 'teczka' && Array.isArray(w.w)) w.w = w.w.filter(id => !precz.has(id));
   const M = P.d.uklad && P.d.uklad.miejsca; if (M) for (const id of precz) delete M[id];
+  delete P.w; delete P.h; // which thing of the sender's house held it
   return P;
 }
 function pulpitCzyste(L0, zNotatkami) {
@@ -78,7 +80,7 @@ function pulpitOdcisk(L0) {
   const W = L0.wins || {}, okno = id => { const w = W[id] || {}, st = w.st || {}, g = st.gosc && st.gosc.id; return [w.type, w.pin || 0, w.title || 0, st.wersja || 0, st.rzecz || 0, st.note || 0, g || String(st.url || '').replace(/[?#].*$/, '') || 0]; };
   const idz = n => (n.t === 'w' ? okno(n.id) : [n.d, Math.round(n.r * 100), idz(n.a), idz(n.b)]), okna = [L0.tree ? idz(L0.tree) : 0, (L0.floats || []).map(f => [okno(f.id), ...[f.x, f.y, f.w, f.h].map(v => Math.round(v * 100))])];
   const d = L0.podloga && L0.podloga.d, R0 = (d && d.regula) || {}, D = R0.dodane || {}, M = (d && d.uklad && d.uklad.miejsca) || {}; // what lies on the desk: a thing added, taken away or carried is a change too
-  if (d) okna.push([Object.keys(D).sort().map(id => [id, D[id].r, D[id].id || D[id].okno || D[id].repo || D[id].url || D[id].tekst || (D[id].w || []).join() || 0, D[id].moja || 0]), Object.keys(R0.ukryte || {}).sort(), Object.keys(M).sort().filter(id => (M[id].zrodlo || M[id].z) === 'reka').map(id => [id, Math.round(M[id].x / 8), Math.round(M[id].y / 8)])]);
+  if (d) okna.push([Object.keys(D).sort().map(id => [id, D[id].r, D[id].id || D[id].okno || D[id].repo || D[id].url || D[id].tekst || (D[id].w || []).join() || 0, D[id].moja || 0]), Object.keys(R0.ukryte || {}).sort(), Object.keys(M).sort().filter(id => (M[id].zrodlo || M[id].z || 'reka') === 'reka').map(id => [id, Math.round(M[id].x / 8), Math.round(M[id].y / 8)])]);
   const s = JSON.stringify(okna);
   let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
   return ((a ^ (b >>> 13)) >>> 0).toString(36) + ((b ^ (a >>> 13)) >>> 0).toString(36);
@@ -115,48 +117,44 @@ async function pulpitOkno(o, nie) {
   if (T0 === 'gra' && o.wersja) st.wersja = B.versionsOf(R[n] || {}).find(v => v.commit.startsWith(String(o.wersja)))?.commit || (o.wersja === 'glowna' ? 'glowna' : undefined);
   return okno(T0, { pin: n || null, ...(o.nazwa ? { title: lstr(o.nazwa, 60) } : {}) });
 }
+function pulpitNaPulpicie(okna) {
+  const L1 = { tree: null, wins: {}, floats: [], closed: [], max: null, focus: null, stats: {}, podloga: nowaPodloga() }; pdlOkna(L1, okna); L1.dlaNowego = okna;
+  return L1;
+}
 async function pulpitUklad(c, nie = []) {
   const u = c.uklad && typeof c.uklad === 'object' ? c.uklad : null;
   if (u && u.L && u.L.wins) {
     if (Object.values(u.L.wins).some(w => w && String(w.type).startsWith(OKNO_PREF))) { await readGuests(); oknaZDomu(); }
     const L1 = layoutFromSaved({ L: u.L, views: u.views, notes: c.notatki }); if (L1) return L1;
   }
-  const P = pulpitProstokaty(c.okna), bezPodlogi = typeof nowyPulpit !== 'function';
-  if (P.length || (c.pulpit && !(c.kolumny || []).length)) {
+  const P = pulpitProstokaty(c.okna), pod = c.pulpit && typeof c.pulpit === 'object';
+  if (P.length || (pod && !(c.kolumny || []).length)) {
     const wins = {}, taken = new Set(), ids = new Map(); for (const e of P) { const id = newWinId(taken); wins[id] = await pulpitOkno(e.o, nie); ids.set(e, id); }
-    const luzem = l => l.map(e => ({ id: ids.get(e), ...e.r }));
-    let L1;
-    const drzewo = P.length && !c.pulpit ? pulpitCiecie(P, e => leaf(ids.get(e))) : null;
-    if (drzewo) L1 = { tree: drzewo, wins, floats: [] };
-    else if (c.pulpit && !bezPodlogi) L1 = { tree: null, wins, floats: luzem(P) }; // the desk is the floor, the windows lie on it (54c-podloga.js)
-    else { const id = newWinId(taken); wins[id] = { type: 'wybor', z: 1, pin: null, st: {} }; L1 = { tree: leaf(id), wins, floats: luzem(P) }; }
-    Object.assign(L1, { max: null, focus: P.length ? ids.get(P[0]) : leafIds(L1.tree)[0] || null, stats: {} });
-    return L1.tree === null || validLayout(L1, TYPES) ? L1 : null;
+    const drzewo = P.length && !pod ? pulpitCiecie(P, e => leaf(ids.get(e))) : null;
+    if (drzewo) { const L1 = { tree: drzewo, wins, floats: [], max: null, focus: ids.get(P[0]), stats: {} }; return validLayout(L1, TYPES) ? L1 : null; }
+    // any other arrangement is a desk with its windows lying on it (54c-podloga.js)
+    return pulpitNaPulpicie(P.map(e => { const w = wins[ids.get(e)]; return { typ: w.type, st: w.st, pin: w.pin, nazwa: w.title, ...e.r }; }));
   }
-  const kol = pulpitKolumny(c.kolumny); if (!kol.length) return null;
+  const kol = pulpitKolumny(c.kolumny); if (!kol.length) return null; // columns are a grid; „pulpit” beside them lies under it
   const wins = {}, taken = new Set(), ids = new Map(); let ile = 0;
   for (const k of kol) for (const o of k.okna) { if (++ile > 12) { k.okna.length = k.okna.indexOf(o); break; } const id = newWinId(taken); wins[id] = await pulpitOkno(o, nie); ids.set(o, id); }
   const L1 = { tree: pulpitDrzewo(kol.filter(k => k.okna.length), o => leaf(ids.get(o))), wins, floats: [], max: null, focus: null, stats: {} }; L1.focus = leafIds(L1.tree)[0];
+  if (pod) L1.podloga = nowaPodloga();
   return validLayout(L1, TYPES) ? L1 : null;
 }
 async function pulpitOtworz(r) {
   const c = r.cechy || {}, jest = store.spaces.find(s => s.dom && s.dom.id === r.id);
   if (jest) { if (jest.id !== store.cur) setSpace(jest.id); if (r.wersja > jest.dom.w && c.slad && c.slad === pulpitSlad(jest)) { jest.dom.w = r.wersja; jest.dom.slad = c.slad; delete jest.dom.nowa; persist(); renderTabs(); } else if (r.wersja > jest.dom.w) pulpitNowszy(jest, r); if (!jest.dom.karta && miejsceJa) wizytowkaPokaz(jest); return L.focus || leafIds(L.tree)[0]; }
-  const nie = [], skad = space.id, L1 = await pulpitUklad(c, nie), kladzie = c.pulpit && typeof c.pulpit === 'object' && !(c.uklad && c.uklad.L); if (!L1) return null;
-  const kto = await pulpitOd(r), nazwa = lstr(c.nazwa, 60) || t('Pulpit');
-  let sp;
-  if (kladzie && typeof nowyPulpit === 'function') { // the desk under the windows is laid by the one who owns it (54c-podloga.js); the windows are ours
-    await nowyPulpit({ nazwa, szkic: c.pulpit, okna: [], poco: lstr(c.poco, 400) }); sp = space;
-    if (sp.id !== skad) { Object.assign(L.wins, L1.wins); if (L1.tree) L.tree = L1.tree; L.floats = [...L.floats, ...L1.floats]; L.focus = L1.focus; apply(); for (const id of allIds()) refreshWin(id); }
-  }
-  if (!sp || sp.id === skad) sp = addSpace(nazwa, L1, null, space.id, lstr(c.poco, 400));
+  const nie = [], skad = space.id, L1 = await pulpitUklad(c, nie), reka = !!(c.uklad && c.uklad.L); if (!L1) return null;
+  const kto = await pulpitOd(r), nazwa = lstr(c.nazwa, 60) || t('Pulpit'), okna = L1.dlaNowego; delete L1.dlaNowego;
+  const sp = okna ? nowyPulpit({ nazwa, okna, poco: lstr(c.poco, 400) }) : addSpace(nazwa, L1, null, space.id, lstr(c.poco, 400));
+  if (!reka && c.pulpit && typeof c.pulpit === 'object') await pdlSzkic(sp, { ...c.pulpit, rzecz: r.id }); // what lies under the windows, from the sketch of an agent
   sp.dom = { id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 60), slad: pulpitSlad(sp), c: pulpitWizyta(c, r, kto), karta: 'pelna', swiezy: 1, skad };
   pulpitZrobione(sp.L, c.zrobione);
   wizytowkaWejscie(sp); persist(); renderTabs(); apply(); updateUndoUI();
   logEv(t('pulpit z domu: {0}', sp.name));
-  const brak = [...nie, ...(kladzie && typeof nowyPulpit !== 'function' && Array.isArray(c.pulpit.klade) && c.pulpit.klade.length ? [t('rzeczy położone na pulpicie ({0})', c.pulpit.klade.length)] : [])];
-  jtoast([t('„{0}” stoi w nowej zakładce. Ctrl+Z ją zabiera.', sp.name), brak.length ? t('Tego nie znam: {0}.', brak.join(', ')) : ''].filter(Boolean).join(' '), { label: t('Cofnij'), act: () => { if (store.spaces.includes(sp)) pulpitNieTeraz(sp); } }, brak.length ? 20000 : 7000);
-  return L.focus || leafIds(L1.tree)[0];
+  jtoast([t('„{0}” stoi w nowej zakładce. Ctrl+Z ją zabiera.', sp.name), nie.length ? t('Tego nie znam: {0}.', nie.join(', ')) : ''].filter(Boolean).join(' '), { label: t('Cofnij'), act: () => { if (store.spaces.includes(sp)) pulpitNieTeraz(sp); } }, nie.length ? 20000 : 7000);
+  return L.focus || allIds()[0] || true;
 }
 /* what the card of a desk says, kept with the tab: it stands also before the house answers */
 const pulpitWizyta = (c, r, kto) => ({ na_czym: lstr(c.na_czym, 600), dalej: arr(c.dalej).filter(x => typeof x === 'string' && x.trim()).slice(0, 5).map(x => lstr(x, 160)), poco: lstr(c.poco, 600), komu: lstr(c.komu, 40), zrobione: arr(c.zrobione).filter(x => typeof x === 'string').slice(0, 5).map(x => lstr(x, 160)), kto: kto || '', autor: r.zmienil || r.utworzyl || '', kiedy: Date.parse(r.zmieniono) || Date.now() });
@@ -176,7 +174,7 @@ function pulpitNieTeraz(sp) {
 const pulpitCofka = () => (space && space.dom && space.dom.swiezy && store.spaces.length > 1 ? { label: t('przejęcie pulpitu „{0}”', spaceName(space)) } : null);
 function pulpitCofnijPrzejecie() { if (!pulpitCofka()) return false; pulpitNieTeraz(space); return true; }
 /* when he looked at a desk last: with the other marks of what he has read, so it travels to his other computer (55i-do-ciebie.js) */
-const pulpitKiedySpojrzal = id => rzJson(KEY_RZ_WIDZ, {})['pl:' + id] || null;
+const pulpitKiedySpojrzal = (id, znak = 'pl:') => rzJson(KEY_RZ_WIDZ, {})[znak + id] || null; // pl: seen on a list; pw: he stood at the desk itself; pn: put away from the list
 function pulpitSpojrzal(id, znak = 'pl:') { const p = rzJson(KEY_RZ_WIDZ, {}); p[znak + id] = new Date().toISOString(); lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); if (typeof czytaneWymien === 'function' && miejsceJa) czytaneWymien(); }
 const pulpitSlowo = (id, nazwa) => uwagaPop(tabsEl.querySelector('.jk-tab.on') || bar, null, { dotyczy: [id], nazwy: [nazwa], przy: t('pulpit „{0}”', nazwa) });
 /* who laid the newest version; the thing itself names only who made it */
@@ -187,22 +185,28 @@ const pulpitRuszony = sp => !!(sp.dom && (pulpitSlad(sp) !== sp.dom.slad || (sp.
 /* the other one gave it back changed. His own windows stay until he says so, and Ctrl+Z brings them back */
 async function pulpitNowszy(sp, r) {
   const kto = await pulpitOd(r), c = r.cechy || {};
-  jtoast([t('„{0}” ma nowszą wersję: {1}.', sp.name, kto || t('ktoś z domu')), lstr(c.poco, 300)].filter(Boolean).join(' '), { label: t('Pokaż ją'), act: () => pulpitWez(sp, r) }, 20000);
+  PULPITY.otejNowszej = jtoast([t('„{0}” ma nowszą wersję: {1}.', sp.name, kto || t('ktoś z domu')), lstr(c.poco, 300)].filter(Boolean).join(' '), { label: t('Pokaż ją'), act: () => pulpitWez(sp, r) }, 20000);
 }
 async function pulpitWez(sp, r) {
   const c = r.cechy || {}, L1 = await pulpitUklad(c); if (!L1) { jtoast(t('Tego pulpitu nie umiem otworzyć.')); return; }
+  delete L1.dlaNowego; PULPITY.otejNowszej?.remove();
   const kto = await pulpitOd(r);
   if (sp.id !== store.cur) setSpace(sp.id);
   commit(t('nowsza wersja pulpitu „{0}”', sp.name), () => { for (const k of ['tree', 'wins', 'floats', 'max', 'focus']) L[k] = L1[k]; if (L1.podloga !== undefined) L.podloga = L1.podloga; pulpitZrobione(L, c.zrobione); });
+  if (!(c.uklad && c.uklad.L) && c.pulpit && typeof c.pulpit === 'object') await pdlSzkic(sp, { ...c.pulpit, rzecz: r.id });
   sp.purpose = lstr(c.poco, 400); sp.dom = { ...sp.dom, id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 60), slad: pulpitSlad(sp), c: pulpitWizyta(c, r, kto), karta: 'pelna' }; delete sp.dom.nowa; wizytowkaWejscie(sp); persist(); renderTabs(); wizytowka();
 }
 
 /* ---------- leaving ---------- */
+function pulpitNaNimSlowa() {
+  const D = Object.values((L.podloga && L.podloga.d && L.podloga.d.regula && L.podloga.d.regula.dodane) || {}).filter(w => w && w.r !== 'notatka');
+  return D.length ? [t('Na pulpicie pod oknami: {0}', D.slice(0, 20).map(w => w.moja || w.n || w.okno || w.repo || w.url || w.r).join(', '))] : [];
+}
 function pulpitOpis() {
   const rects1 = L.tree ? layoutRects(L.tree, 1000, 1000).wins : {}, W = { ...rects1 }; for (const f of L.floats) W[f.id] = { x: f.x * 1000, y: f.y * 1000, w: f.w * 1000, h: f.h * 1000, luzem: true };
   const l = Object.entries(W).filter(([id]) => L.wins[id]).map(([id, r]) => ({ id, luzem: r.luzem, r: { x: r.x / 1000, y: r.y / 1000, w: r.w / 1000, h: r.h / 1000 } })).sort((a, b) => a.r.x - b.r.x || a.r.y - b.r.y);
   return {
-    slowami: l.map(({ id, r, luzem }) => { const w = L.wins[id], a = adresOkna(id), p = typeOf(w).follows ? R[w.pin || store.sel] : null; return `${t(typeOf(w).name)}${p ? ': ' + p.short : winTitle(id) !== t(typeOf(w).name) ? ': ' + winTitle(id) : ''} (${pulpitGdzie(r)}${luzem ? ', luzem nad innymi' : ''}, ${pulpitProcent(r.w)} na ${pulpitProcent(r.h)}%${a && a.id ? ', rzecz ' + a.id : ''})`; }),
+    slowami: [...pulpitNaNimSlowa(), ...l.map(({ id, r, luzem }) => { const w = L.wins[id], a = adresOkna(id), p = typeOf(w).follows ? R[w.pin || store.sel] : null; return `${t(typeOf(w).name)}${p ? ': ' + p.short : winTitle(id) !== t(typeOf(w).name) ? ': ' + winTitle(id) : ''} (${pulpitGdzie(r)}${luzem ? ', luzem nad innymi' : ''}, ${pulpitProcent(r.w)} na ${pulpitProcent(r.h)}%${a && a.id ? ', rzecz ' + a.id : ''})`; })],
     szkic: l.map(({ id, r }) => [pulpitProcent(r.x) - (r.x < 0.01 ? 1 : 0), pulpitProcent(r.y) - (r.y < 0.01 ? 1 : 0), pulpitProcent(r.w), pulpitProcent(r.h), L.wins[id].type, ...(typeOf(L.wins[id]).follows ? [L.wins[id].pin || store.sel] : [])]),
   };
 }
@@ -358,8 +362,8 @@ document.head.append(h('style', { id: 'jk-pl-styl', text: `
 .pl-mini i img{width:100%;height:100%;object-fit:cover}.pl-mini.duza{width:100%}.pl-mini.duza i{border-width:3px;border-radius:9px}.pl-mini.duza svg{width:22px;height:22px}
 .pl-mini.z-nazwami i b{font-style:normal;font-weight:600;font-size:9.5px;line-height:1.15;text-align:center;overflow:hidden;max-width:100%;padding:0 2px;color:var(--ink);overflow-wrap:anywhere;hyphens:auto}
 .pl-komu{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:8px 0 0}.pl-komu small{color:var(--ink-2)}.pl-komu .btn[aria-pressed=true]{border-color:var(--hand);background:color-mix(in srgb,var(--hand) 18%,var(--plate))}
-.pl-dla{display:grid;gap:8px;padding:8px 14px}
-.pl-karta{display:flex;gap:12px;align-items:flex-start;padding:10px;border:1px solid var(--rule-2);border-radius:10px;background:var(--plate);max-width:560px;margin-top:6px;white-space:normal}.pl-karta .pl-mini{width:168px}.pl-kt{min-width:0;flex:1;display:grid;gap:2px}.pl-kt>b{font-size:14px}.pl-kt small{color:var(--ink-3)}.pl-kt p{margin:2px 0 0;font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}.pl-kt .pl-krok{color:var(--ink-2)}.pl-ruch{display:flex;gap:6px;margin-top:6px}
+.pl-dla{display:grid;gap:8px;padding:8px 14px;min-height:0;overflow:auto;align-content:start;flex:0 1 auto}
+.pl-karta{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:10px;border:1px solid var(--rule-2);border-radius:10px;background:var(--plate);max-width:560px;margin-top:6px;white-space:normal}.pl-karta .pl-mini{width:168px}.pl-kt{min-width:min(100%,190px);flex:1 1 190px;display:grid;gap:2px}.pl-kt>b{font-size:14px}.pl-kt small{color:var(--ink-3)}.pl-kt p{margin:2px 0 0;font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}.pl-kt .pl-krok{color:var(--ink-2)}.pl-ruch{display:flex;gap:6px;margin-top:6px}
 .pl-gora{display:flex;gap:12px;align-items:center;margin:0 0 10px}.pl-gora p{margin:0;font-size:12.5px;line-height:1.4;color:var(--ink-2)}
 .pl-z .jk-in[type=text]{width:100%;margin:0 0 8px;box-sizing:border-box}.pl-nt{display:block;margin:6px 2px 0;font-size:12.5px;color:var(--ink-2)}.pl-stan{color:var(--ink-2)}
 .jk-tab .pl-kropka{display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:var(--hand);vertical-align:.12em}
