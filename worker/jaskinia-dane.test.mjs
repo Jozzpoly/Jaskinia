@@ -135,6 +135,16 @@ test('JD10. słowo i okno nie składają dokumentu od nowa, projekt tak; obudzon
   await ruch({ co: 'poloz', rzecz: p.rzecz, wersja: p.wersja, rodzaj: 'projekt/1', cechy: { nazwa: 'Wyspa druga', opis: 'próba', rodzina: 'nowe' } }); const f = new DaneJaskini('kod-a').stan(r, s); assert.equal(skladal, 4); assert.notEqual(f.odcisk, b.odcisk, 'a po zmianie projektu składa i mówi nowy');
 });
 
+// Drugie spojrzenie Neona, 25 XII 2026: pytanie „co ruszyło się po akcie N” nie widzi rzeczy, która przestała być projektem, ani domu odbudowanego z kopii
+test('JD11. projekt zamieniony w słowo znika gościowi od razu; dom po odbudowie z kopii składa dokument od nowa, także gdy numery aktów są niższe', async () => {
+  const { r, s } = await swiat(); await s.zasiej(ziarna({ wlasciciel: 'jozz' })); zapamietajPlik(r, { napis: JSON.stringify(plikFaktow('2026-12-08T04:30+00:00')), zebrane: '2026-12-08T04:30:00.000Z' });
+  let nr = 0; const ruch = async (c) => { const w = await s.ruch('jozz', { op: 'jd11-ruch-' + ++nr, ...c }); assert.equal(w.ok, true, JSON.stringify(w)); return w; }, d = new DaneJaskini('kod-a'), jest = (o) => o.tekst.includes('Wyspa Sekretna');
+  const p = await ruch({ co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'Wyspa Sekretna', opis: 'próba', rodzina: 'nowe' } }), inna = await ruch({ co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'Druga', opis: 'próba', rodzina: 'nowe' } }); assert.equal(jest(d.odpowiedz(r, s)), true); const przed = d.stan(r, s).odcisk;
+  await ruch({ co: 'poloz', rzecz: p.rzecz, wersja: p.wersja, rodzaj: 'slowo/1', cechy: { tresc: 'to już nie projekt', dotyczy: [inna.rzecz] } });
+  assert.notEqual(new DaneJaskini('kod-a').stan(r, s).odcisk, przed, 'obudzony obiekt nie ufa staremu odciskowi'); assert.equal(jest(d.odpowiedz(r, s)), false, 'gość nie widzi projektu, którego nie ma');
+  const pok = s.pokolenie(); s.przebuduj(); assert.notEqual(s.pokolenie(), pok); let skladal = 0; const dla = s.dla.bind(s); s.dla = (k) => { skladal++; return dla(k); }; d.akt = 100000; d.odpowiedz(r, s); assert.ok(skladal > 0, 'po wwozie dokument trzymany w pamięci nie przeżywa');
+});
+
 test('JD3. trasa domu: gość bez klucza czyta dane Jaskini po obejściu obserwatora; przedtem 503 z powodem', async () => {
   const ctx = { storage: { sql: sqlZNode() } };
   const env = { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', OBSERWATOR_WLASCICIEL: WLAS, OBSERWATOR_BIBLIOTEKA: BIBLIOTEKA };

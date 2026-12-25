@@ -783,3 +783,23 @@ test('AR3. drzwi mówią to, co robią po Torze 3: trasa rzecz i umowa okna znaj
   assert.match(strona, /lezy_z: dom/);
   assert.doesNotMatch(strona, /lezy_z \[cecha spoza kształtu\]/, 'kształt kształtów zna cechę lezy_z');
 });
+
+// 25 XII 2026: dobowa pula wierszy skończyła się o 0:20, a ponad połowę odczytów domu w nocy robiło czytanie wszystkich gałęzi po jednym wypchnięciu
+test('SM1. migawka rodzaju oddaje to samo co wszystkie(), a czyta tylko to, co się ruszyło; odłożona, nowa i zmieniona rzecz wchodzą, a po dobie liczy się od nowa', async () => {
+  let t = Date.UTC(2026, 11, 25, 2); const sql = sqlZNode(), r = new Rdzen(sql, { teraz: () => (t += 1000) }), s = new Srodowisko(r); await s.zasiej(ziarna({ wlasciciel: 'jozz' })); const F = r.meta('obszar_fakty'), pelne = () => s.wszystkie({ rodzaj: 'galaz/1', odlozone: 'razem' }), g = [];
+  const ruch = async (c) => { const w = await s.ruch('obserwator', { op: op(), ...c }, { slad: 'obserwator' }); assert.equal(w.ok, true, JSON.stringify(w)); return w; }, cechy = (i, sha = 'a') => ({ nazwa: 'g' + i, repo: repo.rzecz, commit: sha.repeat(40), stan_na: '2026-12-25T00:00:00.000Z', zrodlo: 'próba' });
+  const repo = await ruch({ co: 'poloz', rodzaj: 'repo/1', obszar: F, cechy: { nazwa: 'r', pelna_nazwa: 'x/r', adres: 'https://github.com/x/r', stan_na: '2026-12-25T00:00:00.000Z', zrodlo: 'próba' } });
+  for (let i = 0; i < 40; i++) g.push(await ruch({ co: 'poloz', rodzaj: 'galaz/1', obszar: F, cechy: cechy(i) }));
+  assert.deepEqual(s.wszystkieZMigawki('galaz/1'), pelne(), 'pierwszy raz: całość'); let pytan = []; const q = s.q.bind(s); s.q = (z, ...p) => { const w = q(z, ...p); pytan.push([/INDEXED BY rzeczy_akt/.test(z) ? 'zmiany' : /ORDER BY r\.zmieniono/.test(z) ? 'całość' : 'inne', w.length]); return w; }; const licz = (f) => { pytan = []; const w = f(); return [w, pytan.filter((x) => x[0] !== 'inne')]; };
+  let [w, p] = licz(() => s.wszystkieZMigawki('galaz/1')); assert.equal(w.length, 40); assert.deepEqual(p, [], 'nic się nie ruszyło: żadnego czytania rzeczy');
+  await ruch({ co: 'poloz', rodzaj: 'galaz/1', rzecz: g[3].rzecz, wersja: g[3].wersja, cechy: cechy(3, 'b') }); await ruch({ co: 'odloz', rzecz: g[5].rzecz, wersja: g[5].wersja }); await ruch({ co: 'poloz', rodzaj: 'galaz/1', obszar: F, cechy: cechy(99) });
+  [w, p] = licz(() => s.wszystkieZMigawki('galaz/1')); assert.deepEqual(p, [['zmiany', 3]], 'trzy zmiany, trzy rzeczy'); assert.deepEqual(w, pelne()); assert.equal(w.find((x) => x.id === g[5].rzecz).odlozone, true); assert.equal(w.find((x) => x.id === g[3].rzecz).cechy.commit[0], 'b');
+  t += 86400000; [w, p] = licz(() => s.wszystkieZMigawki('galaz/1')); assert.deepEqual(p.map((x) => x[0]), ['całość'], 'po dobie od nowa'); assert.equal(w.length, 41);
+});
+
+test('SM2. migawka rodzaju nie trzyma rzeczy, która zmieniła rodzaj, ani niczego sprzed odbudowy spisu', async () => {
+  let t = Date.UTC(2026, 11, 25, 2); const r = new Rdzen(sqlZNode(), { teraz: () => (t += 1000) }), s = new Srodowisko(r); await s.zasiej(ziarna({ wlasciciel: 'jozz' })); const ruch = async (c) => { const w = await s.ruch('jozz', { op: op(), ...c }); assert.equal(w.ok, true, JSON.stringify(w)); return w; }, rowno = (co) => assert.deepEqual(s.wszystkieZMigawki('notatka/1').map((x) => x.id), s.wszystkie({ rodzaj: 'notatka/1', odlozone: 'razem' }).map((x) => x.id), co);
+  const a = await ruch({ co: 'poloz', rodzaj: 'notatka/1', cechy: { tekst: 'pierwsza' } }), b = await ruch({ co: 'poloz', rodzaj: 'notatka/1', cechy: { tekst: 'druga' } }); rowno('na starcie'); assert.ok(s.wszystkieZMigawki('notatka/1').some((x) => x.id === a.rzecz));
+  await ruch({ co: 'poloz', rzecz: a.rzecz, wersja: a.wersja, rodzaj: 'slowo/1', cechy: { tresc: 'już słowo', dotyczy: [b.rzecz] } }); rowno('po zmianie rodzaju'); assert.ok(!s.wszystkieZMigawki('notatka/1').some((x) => x.id === a.rzecz));
+  s.przebuduj(); rowno('po odbudowie');
+});
