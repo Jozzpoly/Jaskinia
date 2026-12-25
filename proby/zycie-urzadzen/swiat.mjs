@@ -28,11 +28,12 @@ export function swiat({ los, siec = 120, od = Date.parse('2026-12-25T08:00:00Z')
   };
   S.urzadzenie = (nazwa, o = {}) => { const u = { nazwa, pamiec: new Map(), skos: o.skos || 0, zasieg: true, telefon: !!o.telefon, karty: [] }; S.urzadzenia.push(u); return u; };
   // otwarcie trwa tyle, ile droga do domu: czeka na nie ten, kto przesuwa zegar
-  S.otworz = async (u, { drzewo = TUTAJ, ms = 2000 } = {}) => { const k = await strona(S, u, drzewo); u.karty.push(k); k.start(); await S.czekaj(ms); return k; };
+  // gosc: karta otwarta bez drzwi; dom poznaje dopiero po k.wejdz()
+  S.otworz = async (u, { drzewo = TUTAJ, ms = 2000, gosc = false } = {}) => { const k = await strona(S, u, drzewo, gosc); u.karty.push(k); k.start(); await S.czekaj(ms); return k; };
   return S;
 }
 
-async function strona(S, u, drzewo) {
+async function strona(S, u, drzewo, gosc) {
   const plikT = (n) => plik(drzewo, n), base = plikT('00-base.js'), shell = plikT('50-shell.js'), fb = plikT('55-feedback.js'), stroj = plikT('46-stroj.js'), { stanWDomu } = await domZ(drzewo);
   const nowe = existsSync(`${drzewo}/twarz/jaskinia/46b-ustawienia.js`); // strona sprzed 25 XII nie zna ustawień w domu
   const karta = { u, drzewo, martwa: false, toasty: [], uid: u.pamiec.size * 1000 + S.nr, stan: () => karta.dom && karta.dom.brudne() };
@@ -47,8 +48,8 @@ async function strona(S, u, drzewo) {
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), uid = (p = '') => p + (++KARTA.uid).toString(36) + LOS().toString(36).slice(2, 7), clone = (x) => JSON.parse(JSON.stringify(x)), logEv = () => {};
     const t = (s, ...a) => String(s).replace(/\\{(\\d)\\}/g, (_, i) => a[+i] ?? ''), matchMedia = () => ({ matches: ${u.telefon} }), CustomEvent = class { constructor(n) { this.n = n; } };
     const document = { activeElement: null, body: {}, querySelectorAll: () => [], addEventListener() {}, dispatchEvent(e) { if (e.n === 'jk:stan') KARTA.stan(); }, documentElement: { dataset: {} } }, sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-    const TYPES = new Proxy({}, { get: (_, k) => ({ name: String(k) }), has: () => true }), typeOf = () => ({}), hist = {}, RT = new Map(), B = { HOOK: { refresh() {} } }, R = { gra: { name: 'gra' } }, FRESH = [{ name: 'gra', pages: true, life: 'żywe' }], miejsceJa = true;
-    let L = { wins: {}, floats: [], tree: null }, space = null, odpowiedz = '';
+    const TYPES = new Proxy({}, { get: (_, k) => ({ name: String(k) }), has: () => true }), typeOf = () => ({}), hist = {}, RT = new Map(), B = { HOOK: { refresh() {} } }, R = { gra: { name: 'gra' } }, FRESH = [{ name: 'gra', pages: true, life: 'żywe' }];
+    let miejsceJa = ${!gosc}, L = { wins: {}, floats: [], tree: null }, space = null, odpowiedz = '';
     const nic = () => {}, applyLook = nic, relaunch = nic, apply = nic, refreshWin = nic, dropWin = nic, renderTabs = nic, updateUndoUI = nic, updateSelStyle = nic, renderSelBox = nic, renderDock = nic, closeMenusWTle = nic, openSettings = nic, zamienUklady = nic, strojZastosuj = nic, icon = nic,
       przerysujDane = nic, przStrojenieWez = nic, przerysujOkno = nic, rodzNaloz = () => false, zEff = () => 1, h = () => ({ replaceWith() {} }), allIds = () => Object.keys(L.wins);
     const gdyRekaWolna = (f) => f(), gdyNiePisze = (f) => f(), pisze = () => false, jtoast = (m, a) => { KARTA.toasty.push(a); }, promptPop = (a, l, v, ok) => ok(odpowiedz);
@@ -71,14 +72,16 @@ async function strona(S, u, drzewo) {
     store = loadStore(); onForeign = takeForeign; if (dirty) persistNow(); space = store.spaces.find((x) => x.id === store.cur) || store.spaces[0]; L = space.L;
     ${nowe ? 'ustStart();' : ''}
     return { prefs, get store() { return store; }, get lastText() { return lastText; }, setPref, strojUstaw, persist, persistNow, noteNew, lsSet, lsGet, takeForeign, domPrzyjmij, domWspolny, domBaza, KEY_DOM, readBackups,
-      okno(typ) { prefs.recent = [typ]; savePrefs(); }, odpowie(x) { odpowiedz = x; }, pusty() { domPusty = true; }, ${nowe ? 'ustTeraz, motywZrob, motywWez, motywWroc, motywZapisz, motywUsun, motywNazwij, ustWpisz' : ''} };`;
+      okno(typ) { prefs.recent = [typ]; savePrefs(); }, odpowie(x) { odpowiedz = x; }, wszedl() { miejsceJa = true; }, pusty() { domPusty = true; }, ${nowe ? 'ustTeraz, motywZrob, motywWez, motywWroc, motywZapisz, motywUsun, motywNazwij, ustWpisz' : ''} };`;
   let F = null; const nigdy = () => new Promise(() => {}), droga = () => new Promise((r) => { S.zaplanuj(r, S.siec * (0.5 + S.los())); }), kopia = (x) => JSON.parse(JSON.stringify(x)), siec = () => { if (!u.zasieg) throw new Error('brak zasięgu'); };
   const dom = S.dom;
   karta.obcyZapis = (v) => { if (F && v !== F.lastText) F.takeForeign(v); };
   karta.start = async () => {
     F = new Function('localStorage', 'Date', 'setTimeout', 'clearTimeout', 'KARTA', 'LOS', 'console', kod)(localStorage, Zegar, setTimeout, clearTimeout, karta, S.los, { error(e) { throw e; }, log() {}, warn() {} });
-    Object.defineProperties(karta, Object.getOwnPropertyDescriptors(F));
-    karta.dom = stanWDomu({
+    Object.defineProperties(karta, Object.getOwnPropertyDescriptors(F)); if (!gosc) await karta.wejdz();
+  };
+  karta.wejdz = async () => {
+    F.wszedl(); karta.dom = stanWDomu({
       czyje: 'on', urzadzenie: u.nazwa, teraz: () => S.t + u.skos, zaplanuj: setTimeout, odwolaj: clearTimeout,
       lokalny: () => { let stan = null; try { stan = JSON.parse(u.pamiec.get('jaskinia:v3') || 'null'); } catch { /* zepsuta pamięć */ } return { stan, kopie: F.readBackups() }; },
       // dom odpowiada tym, co miał, gdy prośba do niego doszła; odpowiedź idzie jeszcze chwilę
@@ -94,7 +97,7 @@ async function strona(S, u, drzewo) {
     await karta.dom.start();
   };
   const zejdz = () => { karta.martwa = true; const i = u.karty.indexOf(karta); if (i >= 0) u.karty.splice(i, 1); };
-  karta.zamknij = async () => { F.persistNow(); karta.dom.schowaj(); if (S.los() < 0.5) await S.spokoj(); zejdz(); await S.spokoj(); }; // czasem odpowiedź domu jeszcze zdąży, czasem nie
+  karta.zamknij = async () => { F.persistNow(); if (karta.dom) karta.dom.schowaj(); if (S.los() < 0.5) await S.spokoj(); zejdz(); await S.spokoj(); }; // czasem odpowiedź domu jeszcze zdąży, czasem nie
   karta.zabij = zejdz;
   return karta;
 }

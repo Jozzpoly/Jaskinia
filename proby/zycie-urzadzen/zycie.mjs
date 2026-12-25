@@ -1,5 +1,5 @@
 // Losowe życia na kilku urządzeniach. Wyrocznia wie, co ręka zrobiła ostatnio, i na końcu, gdy wszyscy wrócą do sieci, sprawdza, czy to stoi wszędzie.
-// node proby/zycie-urzadzen/zycie.mjs <notatki|ustawienia> [ile] [od ziarna] [skos,dwie] [drzewo innej wersji]
+// node proby/zycie-urzadzen/zycie.mjs <notatki|ustawienia|gosc> [ile] [od ziarna] [skos,dwie] [drzewo innej wersji]
 import { swiat, losowanie, TUTAJ } from './swiat.mjs';
 import { fileURLToPath } from 'node:url';
 
@@ -84,8 +84,28 @@ export async function ustawienia(ziarno, { drzewo = TUTAJ, skos = false, dwie = 
   return { zle, dziennik, ruchow };
 }
 
+/* Cudza przeglądarka: ktoś ustawia tam po swojemu w jednej albo dwóch kartach, a potem wchodzi on: w tej samej karcie, w nowej obok nich albo w dwóch naraz. Na jego urządzeniach stoi
+   tylko to, co wybrał sam, a po odświeżeniu ta przeglądarka też pokazuje jego Jaskinię. */
+export async function gosc(ziarno, { drzewo = TUTAJ } = {}) {
+  const los = losowanie(ziarno), wyb = wybierz(los), S = swiat({ los }), dom = S.urzadzenie('komputer'), cudze = S.urzadzenie('cudzy'), zle = [], dziennik = [], pisz = (x) => dziennik.push(((S.t - Date.parse('2026-12-25T08:00:00Z')) / 1000).toFixed(1).padStart(8) + ' ' + x);
+  const ma = new Map(), ruch = (k, i, kto) => { const przed = k.ustTeraz(), rodz = k.store.ust; const co = los(); if (co < 0.55) { const [a, l] = wyb(PROSTE), v = wyb(l); k.setPref(a, v); pisz(`${kto} ${a}=${v}`); } else if (co < 0.8) { const a = wyb(['ah', 'th', 'zh']), v = Math.floor(los() * 90); k.strojUstaw(a, v); pisz(`${kto} suwak ${a}=${v}`); } else if (co < 0.9) { k.odpowie('motyw ' + i); k.motywZrob(); pisz(`${kto} robi swój motyw`); } else { k.ustWpisz({ ['rodzina.' + wyb(['JV', 'Dron'])]: 'moja:' + i }, S.t); pisz(`${kto} przekłada projekt`); }
+    if (kto === 'gość') return; const po = k.ustTeraz(); for (const x of new Set([...Object.keys(przed), ...Object.keys(po)])) if (J(przed[x]) !== J(po[x])) ma.set(x, po[x]); for (const x of Object.keys(k.store.ust)) if (x.startsWith('rodzina.') && J(rodz[x]) !== J(k.store.ust[x])) ma.set(x, k.store.ust[x].w); };
+  const jego = await S.otworz(dom, { drzewo, ms: 20000 }); for (let i = 0; i < 5; i++) { await S.czekaj(2000); ruch(jego, i, 'on u siebie'); } await S.czekaj(20000);
+  const obce = []; for (let i = 0; i < 1 + (los() < 0.6); i++) obce.push(await S.otworz(cudze, { drzewo, gosc: true, ms: 1000 })); for (let i = 0; i < 6; i++) { await S.czekaj(wyb([300, 2000, 9000])); ruch(wyb(obce), 'g' + i, 'gość'); }
+  const jak = wyb(['w tej samej karcie', 'w nowej', 'w dwóch naraz']); pisz('on wchodzi ' + jak); await S.czekaj(wyb([10, 300, 5000])); const moje = [];
+  if (jak === 'w tej samej karcie') { obce[0].wejdz(); moje.push(obce.shift()); } else { moje.push(await S.otworz(cudze, { drzewo, ms: 0 })); if (jak === 'w dwóch naraz') moje.push(await S.otworz(cudze, { drzewo, ms: wyb([0, 40, 200]) })); }
+  await S.czekaj(wyb([50, 400, 3000, 20000])); for (let i = 0; i < 5; i++) { if (los() < 0.3 && obce.length) { const k = obce.pop(); await k.zamknij(); pisz('karta gościa się zamyka'); } ruch(wyb([jego, ...moje]), 'w' + i, 'on'); await S.czekaj(wyb([2000, 9000, 20000])); }
+  for (const u of [cudze, dom]) for (const k of [...u.karty]) await k.zamknij(); await S.czekaj(20000); for (let n = 0; n < 2; n++) for (const u of [dom, cudze]) { const k = await S.otworz(u, { drzewo, ms: 40000 }); await k.zamknij(); await S.czekaj(1000); }
+  const a = await S.otworz(dom, { drzewo, ms: 40000 }), b = await S.otworz(cudze, { drzewo, ms: 40000 }), A = a.ustTeraz(), B = b.ustTeraz();
+  for (const x of new Set([...Object.keys(A), ...Object.keys(B)])) if (J(A[x]) !== J(B[x])) zle.push(`${x}: u niego ${J(A[x]).slice(0, 50)}, w cudzej ${J(B[x]).slice(0, 50)}`);
+  if (JSON.stringify(a.store.ust).includes('"g":1')) zle.push('w jego stanie leży wybór z podpisem gościa'); for (const [x, v] of Object.entries(a.store.ust)) if (/moja:g\d|motyw g\d/.test(JSON.stringify(v.w))) zle.push(`u niego stoi rzecz gościa: ${x} ${JSON.stringify(v.w)}`);
+  for (const [x, v] of ma) { const m = /^(?:motywy|stroj)\.(m[a-z]{7})\./.exec(x); if (m && !(a.prefs.motywy || {})[m[1]]) continue; const jest = x.startsWith('rodzina.') ? a.store.ust[x]?.w : A[x]; if (J(jest) !== J(v)) zle.push(`${x}: wybrał ${J(v).slice(0, 50)}, stoi ${J(jest).slice(0, 50)}`); }
+  for (const [x, v] of Object.entries(a.store.ust)) if (v.t > 1 && !ma.has(x)) zle.push(`${x}: nigdy tego nie wybrał, a stoi ${J(v.w).slice(0, 50)}`);
+  return { zle, dziennik, ruchow: 16 };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [ktore = 'ustawienia', ile = '200', od = '1', opcje = '', drzewo = TUTAJ] = process.argv.slice(2), o = { drzewo, skos: opcje.includes('skos'), dwie: opcje.includes('dwie') }; let zlych = 0, ruchow = 0;
-  for (let z = +od; z < +od + +ile; z++) { const w = await { notatki, ustawienia }[ktore](z, o); ruchow += w.ruchow; if (!w.zle.length) continue; if (++zlych <= 3) console.log(`ziarno ${z}\n  ${w.zle.slice(0, 4).join('\n  ')}${process.env.GLOSNO ? '\n' + w.dziennik.join('\n') : ''}`); }
+  for (let z = +od; z < +od + +ile; z++) { const w = await { notatki, ustawienia, gosc }[ktore](z, o); ruchow += w.ruchow; if (!w.zle.length) continue; if (++zlych <= 3) console.log(`ziarno ${z}\n  ${w.zle.slice(0, 4).join('\n  ')}${process.env.GLOSNO ? '\n' + w.dziennik.join('\n') : ''}`); }
   console.log(`${ktore} ${opcje}: ${ile} żyć, ${ruchow} ruchów, złych ${zlych}`);
 }

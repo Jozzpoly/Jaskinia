@@ -52,11 +52,11 @@ test('UZ5. to, co leży pod własnym kluczem, też mówi, że się zmieniło; re
 function strona({ pamiec = new Map(), zegar = () => Date.now(), tel = false } = {}) {
   const wytnij = (plik, od, doo) => { const x = T(plik), i = x.indexOf(od), j = x.indexOf(doo, i + 1); assert.ok(i >= 0 && j > i, plik + ': ' + od); return x.slice(i, j); };
   const kod = [`const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), clamp = (v, a, b) => Math.min(b, Math.max(a, v)); let store = null, miejsceJa = true, zapisy = 0, czeka = [], trzyma = false, naZywo = false, rysunki = 0, jezyk = 0; const KEY_RUCH_WL = 'ruch', L = { wins: { w1: { type: 'mapa' } } }, RT = new Map();
-    const persist = () => { zapisy++; }, t = x => x, logEv = () => {}, rodzNaloz = () => false, przerysujDane = () => {}, gdyRekaWolna = f => { if (trzyma) czeka.push(f); else f(); }, gdyNiePisze = f => f(), pisze = () => false, applyLook = () => {}, relaunch = () => { jezyk++; }, apply = () => {}, zEff = () => 1, allIds = () => ['w1'], typeOf = () => ({ live: naZywo }), przerysujOkno = () => { rysunki++; }, refreshWin = () => {}, przStrojenieWez = () => {}, document = { dispatchEvent() {} };`,
+    const domSpotkany = () => localStorage.getItem('zna-dom') === '1', persist = () => { zapisy++; }, t = x => x, logEv = () => {}, rodzNaloz = () => false, przerysujDane = () => {}, gdyRekaWolna = f => { if (trzyma) czeka.push(f); else f(); }, gdyNiePisze = f => f(), pisze = () => false, applyLook = () => {}, relaunch = () => { jezyk++; }, apply = () => {}, zEff = () => 1, allIds = () => ['w1'], typeOf = () => ({ live: naZywo }), przerysujOkno = () => { rysunki++; }, refreshWin = () => {}, przStrojenieWez = () => {}, document = { dispatchEvent() {} };`,
   wytnij('00-base.js', 'const PREFS_KEY', '/* pv 2 (v6.1)'), 'const prefs = sanitizePrefs((() => { try { return JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"); } catch { return {}; } })());', wytnij('00-base.js', 'function savePrefs()', '\n'),
   wytnij('15-store.js', 'const lsGet', 'const storageOK'), wytnij('15-store.js', 'const UST_ILE', 'function repair('), T('46b-ustawienia.js'),
   `return { prefs, ust: () => store.ust, ruszyl: f => { f(prefs); const p = sanitizePrefs(prefs); for (const k of ['motywy', 'stroj', 'motyw', 'wspolne']) if (p[k] === undefined) delete prefs[k]; Object.assign(prefs, p); savePrefs(); }, zapisz: () => savePrefs(), samo: f => ustSamo(() => { f(prefs); savePrefs(); }), klucz: (k, v) => lsSet(k, v), wpisz: ustWpisz,
-    start: ust => { ustPrzed(); store = { ust: ust || {} }; ustStart(); }, wez: ust => { store.ust = ustRazem(store.ust, ust); ustWez(); }, ja: x => { miejsceJa = x; }, wejdz: dom => { miejsceJa = true; ustPierwszyRaz(dom); store.ust = ustRazem(store.ust, dom); ustWez(); }, trzyma: x => { trzyma = x; if (!x) while (czeka.length) czeka.shift()(); }, naZywo: x => { naZywo = x; }, get zapisy() { return zapisy; }, get rysunki() { return rysunki; }, get jezyk() { return jezyk; } };`].join('\n');
+    start: ust => { ustPrzed(); store = { ust: ust || {} }; ustStart(); }, wez: ust => { ust = ustBezObcych(ust); if (!ustPoDomu && ustZnaDom()) ustPierwszyRaz(ust); store.ust = ustRazem(store.ust, ust); ustWez(); }, ja: x => { miejsceJa = x; }, wejdz: dom => { miejsceJa = true; ustPierwszyRaz(dom); store.ust = ustRazem(store.ust, dom); localStorage.setItem('zna-dom', '1'); ustWez(); }, trzyma: x => { trzyma = x; if (!x) while (czeka.length) czeka.shift()(); }, naZywo: x => { naZywo = x; }, get zapisy() { return zapisy; }, get rysunki() { return rysunki; }, get jezyk() { return jezyk; } };`].join('\n');
   return new Function('localStorage', 'matchMedia', 'Date', kod)({ getItem: k => pamiec.get(k) ?? null, setItem: (k, v) => void pamiec.set(k, String(v)) }, () => ({ matches: tel }), class extends Date { static now() { return zegar(); } });
 }
 const motyw = (id, n, o = {}) => p => { p.motywy = { ...(p.motywy || {}), [id]: { n, baza: 'neon', scheme: 'auto', life: 'zielen', zap: { scheme: 'auto', life: 'zielen', stroj: {} }, ...o } }; p.wspolne = p.wspolne || { scheme: p.scheme, life: p.life }; p.motyw = id; p.theme = 'neon'; };
@@ -133,4 +133,20 @@ test('UZ17. dom, który nie zna jeszcze żadnego ustawienia: zostaje to, co wida
 test('UZ18. nowe urządzenie, on już wszedł, a dom jeszcze nie odpowiedział: to, co ustawił w tej chwili, zostaje, a to, co wybrał tu ktoś przed nim, dalej nie', () => {
   const jego = strona({ zegar }), pamiec = new Map(), g = strona({ pamiec, zegar }); jego.start(); jego.ruszyl(p => { p.theme = 'neon'; p.okna = 'spokojne'; }); g.ja(false); g.start(); g.ruszyl(p => { p.pixels = 'gladkie'; p.theme = 'piwnica'; });
   const po = strona({ pamiec, zegar }); po.start({}); po.ruszyl(p => { p.theme = 'kataster'; p.tips = false; }); po.wejdz(jego.ust()); assert.deepEqual([po.prefs.theme, po.prefs.tips, po.prefs.okna, po.prefs.pixels], ['kataster', false, 'spokojne', 'ostre']); jego.wez(po.ust()); assert.deepEqual([jego.prefs.theme, jego.prefs.tips, jego.prefs.pixels], ['kataster', false, 'ostre']);
+});
+
+test('UZ19. dwie karty gościa zostały otwarte, a on wchodzi w trzeciej: nic z wyborów gościa nie idzie na jego urządzenia, obojętnie, która karta napisze ostatnia', () => {
+  for (const ostatni of ['gość', 'właściciel']) {
+    const jego = strona({ zegar }), pamiec = new Map(), g1 = strona({ pamiec, zegar }), g2 = strona({ pamiec, zegar }), w = strona({ pamiec, zegar }); jego.start(); jego.ruszyl(p => { p.theme = 'kataster'; });
+    for (const g of [g1, g2]) { g.ja(false); g.start(); } g1.ruszyl(p => { p.theme = 'piwnica'; p.lang = 'en'; p.tips = false; }); g2.wez(g1.ust()); g2.ruszyl(p => { p.pixels = 'gladkie'; }); g1.wez(g2.ust());
+    w.start(clone(g2.ust())); const stare = clone(g1.ust()); w.wejdz(jego.ust()); if (ostatni === 'gość') w.wez(stare); // zapis gościa sprzed wejścia dochodzi po nim
+    for (const g of [g1, g2]) g.wez(w.ust()); w.wez(g1.ust()); jego.wez(w.ust());
+    for (const s of [jego, w, g1, g2]) assert.deepEqual([s.prefs.theme, s.prefs.lang, s.prefs.tips, s.prefs.pixels], ['kataster', 'pl', true, 'ostre'], ostatni); assert.deepEqual(w.ust(), jego.ust()); assert.deepEqual(g2.ust(), jego.ust());
+  }
+});
+
+test('UZ20. po gościu otwiera dwie karty naraz: ta, która spotyka dom druga, też nie wnosi wyborów gościa', () => {
+  const jego = strona({ zegar }), pamiec = new Map(), g = strona({ pamiec, zegar }); jego.start(); jego.ruszyl(p => { p.okna = 'spokojne'; }); g.ja(false); g.start(); g.ruszyl(p => { p.theme = 'neon'; p.tips = false; });
+  const a = strona({ pamiec, zegar }), b = strona({ pamiec, zegar }), zostawione = g.ust(); a.start(clone(zostawione)); b.start(clone(zostawione)); a.wejdz(jego.ust()); b.wez(jego.ust()); a.wez(b.ust()); jego.wez(b.ust());
+  for (const s of [jego, a, b]) assert.deepEqual([s.prefs.theme, s.prefs.tips, s.prefs.okna], ['jaskinia', true, 'spokojne']); assert.deepEqual(b.ust(), jego.ust());
 });
