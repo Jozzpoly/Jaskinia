@@ -147,6 +147,17 @@ function czystaPodloga(p) {
 }
 const podlogaMaCos = p => !!p && (!!p.start || !p.d || ['dodane', 'tylko'].some(k => Object.keys((p.d.regula && p.d.regula[k]) || {}).length > 0));
 const bezPustejPodlogi = L => { if (L.tree && L.podloga && L.podloga.sama) delete L.podloga; };
+/* A desk with no window in a grid has `tree: null`, and to a Jaskinia from before the desks such a layout is broken: it throws the tab into the trash and tells
+   the house so. An open page never renews itself (his phone, a second tab, the older page under /dom/), so a face from yesterday may live here for days.
+   Outside this page's memory, in the browser's and the house's state, such a layout therefore carries one empty window; coming in, it goes away again.
+   An older face keeps `podloga` as it found it, because it does not look into what it does not know (worker/dawna-twarz.test.mjs). */
+const oknoDlaDawnych = sp => 'pdl-' + sp.id;
+const naDrut = st => (st.spaces.some(sp => !sp.L.tree) ? { ...st, spaces: st.spaces.map(sp => { if (sp.L.tree) return sp; const id = oknoDlaDawnych(sp); return { ...sp, L: { ...sp.L, tree: leaf(id), wins: { ...sp.L.wins, [id]: { type: 'wybor', z: 1, pin: null, st: { podPulpitem: 1 } } } } }; }) } : st);
+function zDrutu(sp) {
+  const L1 = sp && sp.L, id = L1 && L1.podloga && L1.tree && L1.tree.t === 'w' ? L1.tree.id : null, w = id && (L1.wins || {})[id];
+  if (!w || w.type !== 'wybor' || !(w.st && w.st.podPulpitem)) return sp; // he put something in it there: it is a window like any other
+  const { [id]: _, ...wins } = L1.wins; return { ...sp, L: { ...L1, tree: null, wins, ...(L1.focus === id ? { focus: null } : {}), ...(L1.max === id ? { max: null } : {}) } };
+}
 /* every window of the grid lets go of it and lies exactly where it stood, to the pixel, and under them is a desk */
 function puscSiatke(L, W, H, pole = H) { // H: how high the grid stood, pole: the field a float is a share of (over a desk the grid ends above the strip)
   if (!L.tree || !W || !H) return false; const R = layoutRects(L.tree, W, H).wins;

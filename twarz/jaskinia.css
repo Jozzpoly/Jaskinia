@@ -307,6 +307,8 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .win.niesione { z-index: 40 !important; opacity: .82; box-shadow: 0 34px 70px -24px rgba(0, 0, 0, .7), 0 0 0 1px var(--rule-2); }
 .win.zasypia { opacity: .4; }
 .win.niesione.zasypia { opacity: .5; }
+/* the frame of a window that has just gone away, on its way to the strip or fading where it stood (58d-cialo.js) */
+.win.cialo-cien { pointer-events: none; overflow: hidden; }
 .win.jedzie { transition: transform .18s ease-in, opacity .18s ease-in; }
 /* the window a carried thing would land in: a tint, no outline (R16; the owner, 8 Dec 05:32, on outlines) */
 .win.cel::after { content: ""; position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: inherit; background: color-mix(in srgb, var(--hand) 13%, transparent); }

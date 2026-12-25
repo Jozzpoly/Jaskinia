@@ -320,17 +320,6 @@ function ancestorFor(theirs) { return (theirs && theirs.par && known.get(theirs.
 let onForeign = null;   // set by the shell: takes in a state written by another tab (text) before this tab writes
 const asMap = (list, key = 'id') => Object.fromEntries(arr(list).filter(x => x && x[key] != null).map(x => [x[key], JSON.stringify(x)]));
 const jsonMap = o => Object.fromEntries(Object.entries(obj(o)).map(([k, v]) => [k, JSON.stringify(v)]));
-/* A desk with no window in a grid has `tree: null`, and to a Jaskinia from before the desks such a layout is broken: it throws the tab into the trash and tells
-   the house so. An open page never renews itself (his phone, a second tab, the older page under /dom/), so a face from yesterday may live here for days.
-   Outside this page's memory, in the browser's and the house's state, such a layout therefore carries one empty window; coming in, it goes away again.
-   An older face keeps `podloga` as it found it, because it does not look into what it does not know (worker/dawna-twarz.test.mjs). */
-const oknoDlaDawnych = sp => 'pdl-' + sp.id;
-const naDrut = st => (st.spaces.some(sp => !sp.L.tree) ? { ...st, spaces: st.spaces.map(sp => { if (sp.L.tree) return sp; const id = oknoDlaDawnych(sp); return { ...sp, L: { ...sp.L, tree: leaf(id), wins: { ...sp.L.wins, [id]: { type: 'wybor', z: 1, pin: null, st: { podPulpitem: 1 } } } } }; }) } : st);
-function zDrutu(sp) {
-  const L1 = sp && sp.L, id = L1 && L1.podloga && L1.tree && L1.tree.t === 'w' ? L1.tree.id : null, w = id && obj(L1.wins)[id];
-  if (!w || w.type !== 'wybor' || !(w.st && w.st.podPulpitem)) return sp; // he put something in it there: it is a window like any other
-  const { [id]: _, ...wins } = L1.wins; return { ...sp, L: { ...L1, tree: null, wins, ...(L1.focus === id ? { focus: null } : {}), ...(L1.max === id ? { max: null } : {}) } };
-}
 function partsOf(st) { return { spaces: asMap(arr(st.spaces).map(zDrutu)), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane) }; }
 function synced(text, st) {
   lastText = text; base = partsOf(st);

@@ -4,8 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const M = readFileSync(new URL('../twarz/jaskinia/15-store.js', import.meta.url), 'utf8'), od = M.indexOf('const asMap ='), po = M.indexOf('function synced(', od);
-const { naDrut, zDrutu, partsOf } = new Function('obj', 'arr', 'leaf', M.slice(od, po) + 'return { naDrut, zDrutu, partsOf };')((x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), (x) => (Array.isArray(x) ? x : []), (id) => ({ t: 'w', id }));
+const czytaj = (p) => readFileSync(new URL('../twarz/jaskinia/' + p, import.meta.url), 'utf8'), wytnij = (t, od, po) => { const a = t.indexOf(od), b = t.indexOf(po, a); assert.ok(a >= 0 && b > a, od); return t.slice(a, b); };
+const kod = wytnij(czytaj('10-model.js'), 'const oknoDlaDawnych', '/* every window of the grid lets go') + wytnij(czytaj('15-store.js'), 'const asMap =', 'function synced(');
+const { naDrut, zDrutu, partsOf } = new Function('obj', 'arr', 'leaf', kod + 'return { naDrut, zDrutu, partsOf };')((x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), (x) => (Array.isArray(x) ? x : []), (id) => ({ t: 'w', id }));
 // początek validLayout z f3071f8 (24 XII), ostatniej twarzy sprzed pulpitów: po tym sądzi, czy układ jest cały
 const liscie = (n) => (n.t === 'w' ? [n.id] : [...liscie(n.a), ...liscie(n.b)]);
 const dawnaPrzyjmie = (L, TYPES) => { if (!L || typeof L !== 'object' || !L.tree || !L.wins || typeof L.wins !== 'object') return false; const ids = liscie(L.tree); return [...ids, ...L.floats.filter((f) => L.wins[f.id] && !ids.includes(f.id)).map((f) => f.id)].every((id) => L.wins[id] && TYPES[L.wins[id].type]); };

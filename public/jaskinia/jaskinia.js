@@ -6612,11 +6612,11 @@ const PREF_CHOICES = {
   density: ['auto', 'zwarta', 'srednia', 'duza'],
   lang: ['pl', 'en'],
   wheel: ['zoom', 'pan'],
-  motion: ['auto', 'full', 'less'],
+  motion: ['auto', 'full', 'less'], okna: ['miesiste', 'spokojne', 'stoja'],
   games: ['auto', 'okno', 'karta'],
   pixels: ['ostre', 'gladkie'],
 };
-const PREFS_DEF = { theme: 'jaskinia', scheme: 'auto', life: 'zielen', density: 'auto', cz: 1, lang: 'pl', wheel: 'zoom', tips: true, motion: 'auto', games: 'auto', pixels: 'ostre', pv: 3 };
+const PREFS_DEF = { theme: 'jaskinia', scheme: 'auto', life: 'zielen', density: 'auto', cz: 1, lang: 'pl', wheel: 'zoom', tips: true, motion: 'auto', okna: 'miesiste', games: 'auto', pixels: 'ostre', pv: 3 };
 function sanitizePrefs(p) {
   const out = { ...PREFS_DEF };
   if (!p || typeof p !== 'object') return out;
@@ -8805,6 +8805,17 @@ function czystaPodloga(p) {
 }
 const podlogaMaCos = p => !!p && (!!p.start || !p.d || ['dodane', 'tylko'].some(k => Object.keys((p.d.regula && p.d.regula[k]) || {}).length > 0));
 const bezPustejPodlogi = L => { if (L.tree && L.podloga && L.podloga.sama) delete L.podloga; };
+/* A desk with no window in a grid has `tree: null`, and to a Jaskinia from before the desks such a layout is broken: it throws the tab into the trash and tells
+   the house so. An open page never renews itself (his phone, a second tab, the older page under /dom/), so a face from yesterday may live here for days.
+   Outside this page's memory, in the browser's and the house's state, such a layout therefore carries one empty window; coming in, it goes away again.
+   An older face keeps `podloga` as it found it, because it does not look into what it does not know (worker/dawna-twarz.test.mjs). */
+const oknoDlaDawnych = sp => 'pdl-' + sp.id;
+const naDrut = st => (st.spaces.some(sp => !sp.L.tree) ? { ...st, spaces: st.spaces.map(sp => { if (sp.L.tree) return sp; const id = oknoDlaDawnych(sp); return { ...sp, L: { ...sp.L, tree: leaf(id), wins: { ...sp.L.wins, [id]: { type: 'wybor', z: 1, pin: null, st: { podPulpitem: 1 } } } } }; }) } : st);
+function zDrutu(sp) {
+  const L1 = sp && sp.L, id = L1 && L1.podloga && L1.tree && L1.tree.t === 'w' ? L1.tree.id : null, w = id && (L1.wins || {})[id];
+  if (!w || w.type !== 'wybor' || !(w.st && w.st.podPulpitem)) return sp; // he put something in it there: it is a window like any other
+  const { [id]: _, ...wins } = L1.wins; return { ...sp, L: { ...L1, tree: null, wins, ...(L1.focus === id ? { focus: null } : {}), ...(L1.max === id ? { max: null } : {}) } };
+}
 /* every window of the grid lets go of it and lies exactly where it stood, to the pixel, and under them is a desk */
 function puscSiatke(L, W, H, pole = H) { // H: how high the grid stood, pole: the field a float is a share of (over a desk the grid ends above the strip)
   if (!L.tree || !W || !H) return false; const R = layoutRects(L.tree, W, H).wins;
@@ -9463,17 +9474,6 @@ function ancestorFor(theirs) { return (theirs && theirs.par && known.get(theirs.
 let onForeign = null;   // set by the shell: takes in a state written by another tab (text) before this tab writes
 const asMap = (list, key = 'id') => Object.fromEntries(arr(list).filter(x => x && x[key] != null).map(x => [x[key], JSON.stringify(x)]));
 const jsonMap = o => Object.fromEntries(Object.entries(obj(o)).map(([k, v]) => [k, JSON.stringify(v)]));
-/* A desk with no window in a grid has `tree: null`, and to a Jaskinia from before the desks such a layout is broken: it throws the tab into the trash and tells
-   the house so. An open page never renews itself (his phone, a second tab, the older page under /dom/), so a face from yesterday may live here for days.
-   Outside this page's memory, in the browser's and the house's state, such a layout therefore carries one empty window; coming in, it goes away again.
-   An older face keeps `podloga` as it found it, because it does not look into what it does not know (worker/dawna-twarz.test.mjs). */
-const oknoDlaDawnych = sp => 'pdl-' + sp.id;
-const naDrut = st => (st.spaces.some(sp => !sp.L.tree) ? { ...st, spaces: st.spaces.map(sp => { if (sp.L.tree) return sp; const id = oknoDlaDawnych(sp); return { ...sp, L: { ...sp.L, tree: leaf(id), wins: { ...sp.L.wins, [id]: { type: 'wybor', z: 1, pin: null, st: { podPulpitem: 1 } } } } }; }) } : st);
-function zDrutu(sp) {
-  const L1 = sp && sp.L, id = L1 && L1.podloga && L1.tree && L1.tree.t === 'w' ? L1.tree.id : null, w = id && obj(L1.wins)[id];
-  if (!w || w.type !== 'wybor' || !(w.st && w.st.podPulpitem)) return sp; // he put something in it there: it is a window like any other
-  const { [id]: _, ...wins } = L1.wins; return { ...sp, L: { ...L1, tree: null, wins, ...(L1.focus === id ? { focus: null } : {}), ...(L1.max === id ? { max: null } : {}) } };
-}
 function partsOf(st) { return { spaces: asMap(arr(st.spaces).map(zDrutu)), order: arr(st.spaces).map(s => s.id), notes: jsonMap(st.notes), views: jsonMap(st.views), saved: asMap(st.saved), trash: asMap(st.trash), czytane: obj(st.czytane) }; }
 function synced(text, st) {
   lastText = text; base = partsOf(st);
@@ -12165,7 +12165,8 @@ const SET_SECTIONS = {
         : h('p', { class: 'set-note', text: t('W claude.ai gry zawsze otwierają się w nowej karcie: ta strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo na własnym serwerze możesz grać w oknie.') })),
       setCard(t('Podpowiedzi i ruch'),
         setRow(t('Dymki z podpowiedziami'), t('Dymki nad mapą, wykresem i lasem gałęzi. Na dotyku nie pokazują się nigdy.'), setSeg(t('Dymki'), prefs.tips ? 'on' : 'off', [['on', 'Pokazuj'], ['off', 'Ukryj']], v => { setPref('tips', v === 'on'); draw(); })),
-        setRow(t('Animacje'), ruchSystemu.matches ? t('Ruch okien, kart i świateł, także w narzędziach. Twój system ma animacje wyłączone; „Pełne” pokazuje je tutaj mimo to.') : t('Ruch okien, kart i świateł, także w narzędziach.'), setSeg(t('Animacje'), prefs.motion, [['full', 'Pełne'], ['less', 'Oszczędne'], ['auto', 'Jak w systemie']], v => { setPref('motion', v); draw(); }))));
+        setRow(t('Animacje'), ruchSystemu.matches ? t('Ruch okien, kart i świateł, także w narzędziach. Twój system ma animacje wyłączone; „Pełne” pokazuje je tutaj mimo to.') : t('Ruch okien, kart i świateł, także w narzędziach.'), setSeg(t('Animacje'), prefs.motion, [['full', 'Pełne'], ['less', 'Oszczędne'], ['auto', 'Jak w systemie']], v => { setPref('motion', v); draw(); })),
+        setRow(t('Ruch okien'), t('Jak okno się otwiera, układa i siada po puszczeniu. „Mięsisty” wyrasta z tego, co kliknąłeś, i przechyla się w ręce.'), setSeg(t('Ruch okien'), prefs.okna, [['miesiste', 'Mięsisty'], ['spokojne', 'Spokojny'], ['stoja', 'Bez ruchu']], v => { setPref('okna', v); draw(); }))));
   },
   jezyk(c, draw) {
     return h('div', { class: 'set-body' },
@@ -13064,6 +13065,7 @@ function apply() {
   if (!stage) return;
   const W = stage.clientWidth, Hh = stage.clientHeight;
   if (!W || !Hh) return;
+  const przedRuchem = cialoPrzed(); // where the eye has each window now (58d-cialo.js)
   for (const rt of RT.values()) if (rt.ring) rt.ring.hidden = true; // place() shows the rings of the floats it places
   const was = phone;
   phone = W < NARROW_STAGE || (innerHeight < LOW_STAGE && W < 1000 && matchMedia('(pointer: coarse)').matches);
@@ -13108,6 +13110,7 @@ function apply() {
   zmiescPas();
   liveVisibility();
   if (typeof wizytowka === 'function') wizytowka(); // the card of a desk taken over (59f-wizytowka.js)
+  cialoPo(przedRuchem);
 }
 let fsBtn = null;
 function pelnyEkran() {
@@ -13737,7 +13740,7 @@ function drawClosed(W, Hh) {
     // two on the same spot of one edge stand next to each other
     for (let n = 0; n < 40 && used[c.side].some(b => Math.abs(b - a) < LEN + GAP); n++) a = Math.min(a + LEN + GAP, span - LEN - 4) === a ? a - LEN - GAP : a + LEN + GAP;
     used[c.side].push(a);
-    const b = h('button', { class: 'jk-closed ' + c.side + (c.key === freshKey ? ' swiezy' : ''), type: 'button', title: t(c.grp ? 'Przywróć okna „{0}” (prawy klik: zapomnij)' : 'Przywróć okno „{0}” (prawy klik: zapomnij)', closedName(c)),
+    const b = h('button', { class: 'jk-closed ' + c.side + (c.key === freshKey ? ' swiezy' : ''), type: 'button', ...(c.id ? { 'data-spi': c.id } : {}), title: t(c.grp ? 'Przywróć okna „{0}” (prawy klik: zapomnij)' : 'Przywróć okno „{0}” (prawy klik: zapomnij)', closedName(c)),
       'aria-label': t(c.grp ? 'Przywróć okna „{0}”' : 'Przywróć okno „{0}”', closedName(c)), style: vert ? `top:${Math.round(a)}px` : `left:${Math.round(a)}px`, onclick: () => restoreClosed(c.key) }, icon(typeOf(c.win).glyph, 14), h('span', { class: 'jk-closed-n', 'aria-hidden': 'true', text: closedName(c) }));
     b.addEventListener('contextmenu', e => { e.preventDefault(); openMenu(b, [{ head: closedName(c) }, { label: t('Przywróć'), icon: 'restore', act: () => restoreClosed(c.key) }, { label: t('Zapomnij'), icon: 'close', act: () => forgetClosed(c.key) }], { x: e.clientX, y: e.clientY }); });
     return b;
@@ -14512,7 +14515,7 @@ function headDown(e, id) {
     closeMenus(); if (fl) { doKrawedzi(sx, sy); odczep(); apply(); zi = L.floats.indexOf(f) * (L.floats.length > 9 ? 1 : 2); }
     try { rt.head.setPointerCapture(pid); } catch { /* fine */ }
     root.classList.add('dragging');
-    rt.el.classList.add('niesione');
+    rt.el.classList.add('niesione'); cialoWReke(id);
     try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
     const a = document.activeElement; if (a?.tagName === 'IFRAME') { klawisze = a; a.blur(); window.focus(); }
     hint = h('div', { class: 'jk-ghost co', hidden: true }, icon(typeOf(L.wins[id]).glyph, 15), h('b', { text: winTitle(id) }), h('span'), h('span', { class: 'jk-ghost-alt' }));
@@ -14680,7 +14683,7 @@ function headDown(e, id) {
     el.addEventListener('transitionend', end);
     setTimeout(() => end(), 260);
   };
-  const settle = () => { clearTimeout(slideT); rt.el.style.transform = ''; rt.el.classList.remove('niesione', 'zasypia', 'jedzie', 'wysuwa'); };
+  const settle = () => { clearTimeout(slideT); cialoZReki(id); rt.el.style.transform = ''; rt.el.classList.remove('niesione', 'zasypia', 'jedzie', 'wysuwa'); };
   const finish = (ev, cancel) => {
     zdejmij();
     if (!started) { settle(); return; }
@@ -21263,10 +21266,10 @@ function startPasRysuj() { // one strip for Start and for a tab that is a desk; 
   for (const { el, p, pulp } of cele) {
     if (!el || !el.isConnected) continue; if (p && startPasRO && !p.pasWidac) { p.pasWidac = 1; startPasRO.observe(el.parentElement); }
     const kol = phone ? [] : pasKolej(), wierzch = pasNaGorze(), na = kol.some(x => x.id), oddaje = kol.some(x => x.c && x.c.razem), znak = JSON.stringify([kol.map(x => (x.id ? [x.id, winTitle(x.id), L.wins[x.id].type] : [x.c.key, closedName(x.c)])), wierzch, na, oddaje]); if (el.dataset.znak === znak) continue; el.dataset.znak = znak;
-    const guzik = (nazwa, glif, kl, tytul, act, menu, id) => { const b = h('button', { class: 'prz-ok ' + kl, type: 'button', title: tytul, ...(id ? { 'data-okno': id } : {}), onclick: e => { e.stopPropagation(); act(); } }, icon(glif, 13), h('span', { text: nazwa })); b.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); menu(e, b); }); b.addEventListener('auxclick', e => { if (e.button === 1 && id) { e.preventDefault(); closeW(id); } }); return b; };
+    const guzik = (nazwa, glif, kl, tytul, act, menu, id, spi) => { const b = h('button', { class: 'prz-ok ' + kl, type: 'button', title: tytul, ...(id ? { 'data-okno': id } : spi ? { 'data-spi': spi } : {}), onclick: e => { e.stopPropagation(); act(); } }, icon(glif, 13), h('span', { text: nazwa })); b.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); menu(e, b); }); b.addEventListener('auxclick', e => { if (e.button === 1 && id) { e.preventDefault(); closeW(id); } }); return b; };
     const pokaz = na || oddaje ? h('button', { class: 'prz-ok pulp', type: 'button', title: na ? t('Pokaż pulpit: chowa wszystkie okna nad nim (D)') : t('Oddaj okna, które stały nad pulpitem (D)'), 'aria-label': na ? t('Pokaż pulpit') : t('Oddaj okna'), onclick: e => { e.stopPropagation(); startPokazPulpit(); } }, icon(na ? 'minim' : 'restore', 13)) : null;
     fill(el, ...kol.map(({ id, c }) => (id ? guzik(winTitle(id), typeOf(L.wins[id]).glyph, id === wierzch ? 'gora' : '', id === wierzch ? t('{0}: klik chowa, następny oddaje', winTitle(id)) : t('{0}: klik daje na wierzch', winTitle(id)), () => startPasKlik(id), (e, b) => winMenu(id, b, { x: e.clientX, y: e.clientY }), id)
-      : guzik(closedName(c), typeOf(c.win).glyph, 'spi', t('{0}: schowane, klik oddaje takie, jakie było', closedName(c)), () => restoreClosed(c.key), (e, b) => openMenu(b, [{ head: t('Okno: {0}', closedName(c)) }, { label: t('Przywróć'), desc: t('takie, jakie było, na swoje miejsce'), icon: 'restore', act: () => restoreClosed(c.key) }, { sep: true }, { label: t('Zamknij okno'), icon: 'close', danger: true, act: () => forgetClosed(c.key) }], { x: e.clientX, y: e.clientY })))), pulp ? null : pokaz);
+      : guzik(closedName(c), typeOf(c.win).glyph, 'spi', t('{0}: schowane, klik oddaje takie, jakie było', closedName(c)), () => restoreClosed(c.key), (e, b) => openMenu(b, [{ head: t('Okno: {0}', closedName(c)) }, { label: t('Przywróć'), desc: t('takie, jakie było, na swoje miejsce'), icon: 'restore', act: () => restoreClosed(c.key) }, { sep: true }, { label: t('Zamknij okno'), icon: 'close', danger: true, act: () => forgetClosed(c.key) }], { x: e.clientX, y: e.clientY }), null, c.id))), pulp ? null : pokaz);
     if (pulp) fill(pulp, pokaz);
   }
 }
@@ -28386,6 +28389,93 @@ document.head.append(h('style', { id: 'jk-reka-styl', text: `
 .jk.phone :is(.rz-gr>.rz-av,.rz-kto small,.rz-cz-t,.play-tile,.cn-kb,.cn-w,.mt-tile,[data-reka-repo] h1,.spis-r,.krow>.khead,a.jk-a){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 ` }));
 window.__REKA = { nowyPulpit: o => nowyPulpit(o), pulpitPoloz: (w, p) => pulpitPoloz(w, p), pulpitTu: () => pulpitTu(), pdlApi: () => pdlApi() }; // for the probe: these live inside the shell's own scope
+
+/* ---------- windows have a body (25 Dec 2026, Opus czatu) ----------
+   Jozz, 24 Dec 23:30, on what he wants of Jaskinia: „miesistosci, customizacji, plastycznosci”. A tile in the Przestrzeń has had weight since November; a window
+   jumped from place to place. One place gives it to all of them: apply() puts windows where the layout says, and this looks where each stood a moment before and lets it
+   travel from there. So every way of moving a window has it at once, also one nobody has written yet: Ctrl+Z, a half at an edge, the strip, a desk an agent left.
+   A window that appears comes out of what he pressed, one that goes away goes to its button on the strip or fades where it stood.
+   Rules: the hand always leads (nothing of this runs while a button is held down over a drag); only transform, rotate and opacity move, so a game inside is laid out
+   once; nobody waits for a motion, a click works in the middle of it; „Ruch okien: Bez ruchu” and less motion switch it off whole. */
+const CIALO = { sp: null, W: 0, H: 0, od: null, odT: 0, wcisniety: false, ruch: 0, reka: null, zReki: null };
+const cialoSila = () => (phone || ruchMniej() || prefs.okna === 'stoja' ? 0 : prefs.okna === 'spokojne' ? 0.4 : 1);
+/* a spring as an easing: the share of the way at each of 24 moments; z: 1 comes without a swing, less swings past the end once */
+const cialoSprezyna = (z, w = 9) => { const a = []; for (let i = 0; i <= 24; i++) { const u = i / 24, wd = w * Math.sqrt(Math.max(1e-6, 1 - z * z)); a.push(i === 24 ? 1 : z >= 1 ? 1 - Math.exp(-w * u) * (1 + w * u) : 1 - Math.exp(-z * w * u) * (Math.cos(wd * u) + (z * w / wd) * Math.sin(wd * u))); } return 'linear(' + a.map(v => v.toFixed(4)).join(', ') + ')'; };
+const CIALO_RUCH = cialoSprezyna(0.72), CIALO_MIARA = cialoSprezyna(1);
+const cialoAnim = (el, klatki, o) => { try { return el.animate(klatki, o); } catch { return el.animate(klatki, { ...o, easing: 'cubic-bezier(.22,1,.36,1)' }); } }; // a browser without linear()
+
+/* ---- what he pressed a moment ago ---- */
+const CIALO_RZECZ = 'button, [role="button"], [role="option"], .prz-k, .prz-tk, .pk-r, .mi, .jk-tab, a[href]';
+function cialoWcisnal(x, y, cel) {
+  const e = cel && cel.closest && cel.closest(CIALO_RZECZ), r = e && e.getBoundingClientRect();
+  CIALO.od = r && r.width > 8 && r.width < 420 && r.height < 320 ? { x: r.left, y: r.top, w: r.width, h: r.height } : { x: x - 36, y: y - 24, w: 72, h: 48 }; CIALO.odT = performance.now();
+}
+addEventListener('pointerdown', e => { CIALO.wcisniety = true; cialoWcisnal(e.clientX, e.clientY, e.target); }, true);
+addEventListener('pointermove', e => { if (e.buttons) CIALO.ruch = performance.now(); else CIALO.wcisniety = false; }, true);
+for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { CIALO.wcisniety = false; }, true);
+addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const el = document.querySelector('.jk-menu .on, .jk-pop [aria-selected="true"], .jk-pop .on') || document.activeElement, r = el && el !== document.body && el.getBoundingClientRect(); if (r && r.width) cialoWcisnal(r.left + r.width / 2, r.top + r.height / 2, el); }, true);
+
+/* ---- one travel ---- */
+const cialoWidac = rt => !!rt && !rt.el.hidden && !rt.el.classList.contains('off') && !rt.el.classList.contains('behind');
+function cialoTeraz(rt) { // where the eye sees it now, in px of the stage: in the middle of a travel or in the hand that is not where the layout says
+  if (!(rt.cialo && rt.cialo.playState === 'running') && !rt.el.style.transform) return rt.rect;
+  const r = rt.el.getBoundingClientRect(), s = stageRect(); return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
+}
+const cialoOd = (a, r) => `translate(${(a.x - r.x).toFixed(1)}px, ${(a.y - r.y).toFixed(1)}px) scale(${(a.w / r.w).toFixed(4)}, ${(a.h / r.h).toFixed(4)})`;
+function cialoJedz(rt, a, r) {
+  const miara = Math.abs(a.w - r.w) > 2 || Math.abs(a.h - r.h) > 2, droga = Math.hypot(a.x - r.x, a.y - r.y) + Math.abs(a.w - r.w) / 2 + Math.abs(a.h - r.h) / 2, s = cialoSila();
+  if (droga < 3) return; rt.cialo?.cancel();
+  rt.cialo = cialoAnim(rt.el, [{ transform: cialoOd(a, r), transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: clamp(170 + droga * 0.16, 180, 340) * (s < 1 ? 0.7 : 1), easing: miara || s < 1 ? CIALO_MIARA : CIALO_RUCH });
+}
+function cialoWstan(rt, r) {
+  const s0 = stageRect(), o = CIALO.od && performance.now() - CIALO.odT < 900 ? CIALO.od : null, s = cialoSila(), m = s < 1 ? 0.97 : 0.93;
+  const a = o && s === 1 ? { x: o.x - s0.left, y: o.y - s0.top, w: Math.max(o.w, r.w * 0.12), h: Math.max(o.h, r.h * 0.12) } : { x: r.x + r.w * (1 - m) / 2, y: r.y + r.h * (1 - m) / 2 + 8, w: r.w * m, h: r.h * m };
+  rt.cialo?.cancel();
+  rt.cialo = cialoAnim(rt.el, [{ transform: cialoOd(a, r), transformOrigin: '0 0', opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'none', transformOrigin: '0 0', opacity: 1 }], { duration: o && s === 1 ? 260 : 170, easing: CIALO_MIARA });
+}
+/* the frame and the bar without what was inside: the window itself is gone or asleep already */
+function cialoZnika(id, a) {
+  const W = stage.clientWidth, Hh = stage.clientHeight, w = Math.min(W, a.r.x + a.r.w) - Math.max(0, a.r.x), hh = Math.min(Hh, a.r.y + a.r.h) - Math.max(0, a.r.y);
+  if (!a.glowa || w < a.r.w * 0.25 || hh < a.r.h * 0.25) return; // it went out past the edge in his hand: he has seen it go
+  const g = [...document.querySelectorAll(`button[data-spi="${CSS.escape(id)}"]`)].find(e => e.offsetWidth), q = g && g.getBoundingClientRect(), s0 = stageRect(), s = cialoSila();
+  const cien = h('div', { class: 'win float cialo-cien', 'aria-hidden': 'true', style: `left:${Math.round(a.r.x)}px;top:${Math.round(a.r.y)}px;width:${Math.round(a.r.w)}px;height:${Math.round(a.r.h)}px;z-index:${a.z || 30}` }, a.glowa); cien.inert = true; stage.append(cien);
+  const cel = q && q.width && s === 1 ? cialoOd({ x: q.left - s0.left, y: q.top - s0.top, w: q.width, h: q.height }, a.r) : cialoOd({ x: a.r.x + a.r.w * 0.03, y: a.r.y + a.r.h * 0.03 + 6, w: a.r.w * 0.94, h: a.r.h * 0.94 }, a.r);
+  const an = cialoAnim(cien, [{ transform: 'none', transformOrigin: '0 0', opacity: 1 }, { transform: cel, transformOrigin: '0 0', opacity: q && q.width ? 0.1 : 0 }], { duration: q && q.width && s === 1 ? 210 : 120, easing: 'cubic-bezier(.4, 0, .7, .4)', fill: 'forwards' });
+  const koniec = () => cien.remove(); an.onfinish = koniec; an.oncancel = koniec; setTimeout(koniec, 600);
+}
+
+/* ---- the two hooks of apply() ---- */
+function cialoPrzed() {
+  if (CIALO.sp !== space.id || !cialoSila() || (CIALO.wcisniety && performance.now() - CIALO.ruch < 60)) return null;
+  const m = new Map(), z = CIALO.zReki && performance.now() - CIALO.zReki.t < 120 ? CIALO.zReki : null, sa = new Set(allIds()); CIALO.zReki = null;
+  for (const [id, rt] of RT) { if (rt.space !== space.id || !rt.rect || !cialoWidac(rt)) continue; m.set(id, { r: z && z.id === id ? z.r : cialoTeraz(rt), ...(sa.has(id) ? {} : { glowa: rt.head.cloneNode(true), z: rt.el.style.zIndex }) }); }
+  return m;
+}
+function cialoPo(przed) {
+  const W = stage.clientWidth, Hh = stage.clientHeight, inne = CIALO.sp !== space.id || CIALO.W !== W || CIALO.H !== Hh; CIALO.sp = space.id; CIALO.W = W; CIALO.H = Hh;
+  if (!przed || inne || drag || document.hidden) return; // another tab, another size of the screen, a hand that carries: nothing travels by itself
+  for (const id of allIds()) { const rt = RT.get(id); if (!cialoWidac(rt) || czyjBok(id)) continue; const a = przed.get(id); if (a) cialoJedz(rt, a.r, rt.rect); else cialoWstan(rt, rt.rect); }
+  for (const [id, a] of przed) if (a.glowa) cialoZnika(id, a);
+}
+
+/* ---- in the hand: it leans the way it is carried and sits down when he lets go ---- */
+function cialoWReke(id) {
+  const rt = RT.get(id); if (!rt || cialoSila() < 1) return; rt.cialo?.finish();
+  const c = CIALO.reka = { rt, x: pointer.x, t: performance.now(), v: 0, kat: 0, w: 0, puszczone: false }; rt.el.style.scale = '1.012';
+  const krok = t0 => {
+    if (CIALO.reka !== c || !rt.el.isConnected) { rt.el.style.rotate = rt.el.style.scale = ''; return; }
+    const dt = clamp((t0 - c.t) / 1000, 0.001, 0.05); c.t = t0; const v = c.puszczone ? 0 : (pointer.x - c.x) / dt; c.x = pointer.x; c.v += (v - c.v) * Math.min(1, dt * 14);
+    const cel = clamp(c.v * 0.0011, -1.8, 1.8); for (let i = 0; i < 4; i++) { c.w += ((cel - c.kat) * 260 - c.w * 19) * dt / 4; c.kat += c.w * dt / 4; }
+    if (c.puszczone && Math.abs(c.kat) < 0.02 && Math.abs(c.w) < 0.2) { rt.el.style.rotate = ''; CIALO.reka = null; return; }
+    rt.el.style.rotate = Math.abs(c.kat) < 0.01 ? '' : c.kat.toFixed(3) + 'deg'; requestAnimationFrame(krok);
+  };
+  requestAnimationFrame(krok);
+}
+/* let go: where the hand left it is where the next travel starts */
+function cialoZReki(id) {
+  const rt = RT.get(id), c = CIALO.reka; if (rt && rt.el.style.transform) CIALO.zReki = { id, r: cialoTeraz(rt), t: performance.now() };
+  if (c && c.rt === rt) { c.puszczone = true; if (rt.el.style.scale) { rt.el.style.scale = ''; cialoAnim(rt.el, [{ scale: '1.012' }, { scale: '1' }], { duration: 260, easing: cialoSprezyna(0.5, 11) }); } }
+}
 
 /* ---------- addresses (v6.1): everything Jozz or an agent points at has a link ----------
    v6 handled only #repo~ clicks inside windows, silently swallowed every other #link ("Pełna historia" did nothing) and
