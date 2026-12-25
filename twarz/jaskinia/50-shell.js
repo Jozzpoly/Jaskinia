@@ -1818,7 +1818,7 @@ function headDown(e, id) {
     if (!(over[side] > 0)) return null;
     // a side takes a window of the grid as it takes a floating one: along its length while most of the window is still here, and to sleep once it is carried out (25 Dec: the same carry gave a half on
     // a desk and put a talk to sleep in a grid; Fable's round 3)
-    const poza = side === 'left' ? -r.x / r.w : side === 'right' ? (r.x + r.w - w) / r.w : 1; if (poza <= WYNIESIONE - (sleep && sleep.side === side ? 0.05 : 0)) return null;
+    const poza = side === 'left' ? -r.x / r.w : side === 'right' ? (r.x + r.w - w) / r.w : 1; if (L.wins[id].type !== 'wybor' && poza <= WYNIESIONE - (sleep && sleep.side === side ? 0.05 : 0)) return null; // an empty window brought to an edge is thrown away, as before
     const vert = side === 'left' || side === 'right', c = vert ? r.y + r.h / 2 : r.x + r.w / 2;
     return { side, pos: clamp(c / (vert ? hh : w), 0, 1), pas: side === 'bottom' && L.wins[id].type !== 'wybor' && startPasStoi(id) };
   };
