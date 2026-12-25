@@ -8340,6 +8340,9 @@ const EN = {
   'Gotowe przejazdy…': 'Ready rides…',
   'Przejazd': 'Ride',
   'Mój ostatni': 'My last one',
+  'zostaje w tej przeglądarce: jest za długi, żeby iść za Tobą': 'stays in this browser: it is too long to go with you',
+  'Przejazd z telefonu': 'A ride from the phone',
+  'Przejazd z komputera': 'A ride from the computer',
   'najwyżej {0}': 'up to {0}',
   '{0} przejazdy temu': '{0} rides ago',
   'poprzednio': 'before',
@@ -9699,7 +9702,7 @@ function czytaneRazem(a, b, teraz = Date.now()) {
    moment always the same one, whichever side merges. The order of the fields inside a value says nothing, so it is always the same here.
    A page from before 25 Dec knows nothing of it and drops it: a side without it takes nothing away. Over the limit the oldest of what was taken away goes first.
    A theme of his that he took away is one entry, not twelve: whatever he had set in it before goes with it. A hundred made and thrown away filled the 60 KB the house takes, and then not even a note went home */
-const UST_ILE = 1500, UST_ZNAKOW = 6000;
+const UST_ILE = 1500, UST_ZNAKOW = 6000, UST_JAZD = 8, UST_JAZD_ZNAKOW = 12000; // the rides he drove travel here too (przejazd.*, 52l-przejazd.js): the newest few, never more than a fifth of what the house takes
 const ustPorz = v => (Array.isArray(v) ? v.map(ustPorz) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ustPorz(v[k])])) : v);
 function ustRazem(a, b) {
   const m = new Map(), tx = v => JSON.stringify(v);
@@ -9709,6 +9712,7 @@ function ustRazem(a, b) {
   }
   const zdjete = new Map(); for (const [k, x] of m) { const z = x.w === null && /^motywy\.(m[a-z]{7})\.n$/.exec(k); if (z) zdjete.set(z[1], x.t); }
   if (zdjete.size) for (const [k, x] of m) { const z = /^(?:motywy|stroj)\.(m[a-z]{7})\./.exec(k); if (z && zdjete.has(z[1]) && (x.w === null || x.t <= zdjete.get(z[1])) && k !== `motywy.${z[1]}.n`) m.delete(k); }
+  let ile = 0; [...m].filter(([k]) => k.startsWith('przejazd.')).sort(([j, x], [k, y]) => y.t - x.t || (j < k ? -1 : 1)).forEach(([k, x], i) => { ile += tx(x.w).length; if (x.w === null || i >= UST_JAZD || ile > UST_JAZD_ZNAKOW) m.delete(k); });
   let l = [...m]; if (l.length > UST_ILE) l = l.sort(([, x], [, y]) => (x.w === null) - (y.w === null) || y.t - x.t).slice(0, UST_ILE);
   return Object.fromEntries(l.sort(([x], [y]) => (x < y ? -1 : 1)));
 }
@@ -12138,6 +12142,7 @@ function renderGame(box, c) {
     if (!x) {
       const frame = liveFrame(url, `${title}: gra`, gosc), e = attachLive(c, frame, url, title, gosc);
       if (ver) frame.dataset.wersja = ver.commit;
+      e.graRepo = (ver || null) === (B.verDomyslna(r) || null) ? r.name : null; // what it says of itself goes on its tile (graUczy)
       // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
       x = { e, el: h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame, r) : frame, liveBar(c, e)) };
       box.append(x.el);
@@ -12379,8 +12384,18 @@ function renderMap(box, c) {
   };
 }
 
-/* games no finger can play: opened one by one on a phone's screen, 25 Dec. Voxel says it itself, Combat Lab only listens to W A S D */
+/* games no finger can play: opened one by one on a phone's screen, 25 Dec. Voxel says it itself, Combat Lab only listens to W A S D. The list is for games that say nothing to Jaskinia */
 const CHCE_KLAWIATURY = new Set(['voxel-aeronautics-workshop', 'Combat-Lab']);
+/* <czym-sie-gra> (worker/sterowanie.test.mjs runs this part) */
+/* What it is played with, a game says itself when it greets: umie: ['klawisze'] without 'dotyk' wants a keyboard. One built on 'jaskinia/sterowanie' asks for his keys, and that module draws a stick and
+   buttons under his thumbs. „wejscie” tells nothing here: JV takes keys from the window beside it and is driven with a thumb. The tile stands on the shelf before the game is opened, so the answer lies
+   with his settings (store.ust, ustWpisz): one short entry a game, written only when it changes; learned on the computer, it is there on the phone. Only the version the tile opens speaks for it (graRepo) */
+const czymGra = e => { const u = arr(e.hello && e.hello.umie); return e.sterowanie || u.includes('dotyk') ? 'dotyk' : u.includes('klawisze') ? 'klawiatura' : null; };
+function graUczy(e) { clearTimeout(e.czymT); if (e.graRepo) e.czymT = setTimeout(() => { if (LIVE.get(e.id) === e && ustWpisz({ ['czymGra.' + e.graRepo]: czymGra(e) })) czymGraRysuj(); }, 3000); } // the greeting and the question about the keys come in any order
+const graChceKlaw = n => { const w = obj(obj(store && store.ust)['czymGra.' + n]).w; return w ? w === 'klawiatura' : CHCE_KLAWIATURY.has(n); };
+let czymGraStoi = '[]';
+function czymGraRysuj() { const j = JSON.stringify(Object.entries(obj(store && store.ust)).filter(([k]) => k.startsWith('czymGra.')).map(([k, x]) => [k, x.w])); if (j === czymGraStoi) return; czymGraStoi = j; for (const id of allIds()) if (L.wins[id].type === 'zagraj') przerysujOkno(id); }
+/* </czym-sie-gra> */
 ICONS.klawiatura = 'M1.5 4.5h13v7h-13z M4 7h.01 M6.5 7h.01 M9 7h.01 M11.5 7h.01 M5 9.3h6';
 const TYPES = {
   wybor: { name: 'Pusty', glyph: 't_wybor', desc: 'Wybierz, co ma tu być.', sized: true, render: (box, c) => box.append(...[lostNote(c), chooser(c)].filter(Boolean)) }, // append(null) wrote „null” under the bar (old v6.4.1 too; blind hand 8 Dec)
@@ -12437,7 +12452,7 @@ const TYPES = {
     } },
   spis: { group: 'all', name: 'Spis projektów', glyph: 't_spis', desc: 'Krótka lista według rodzin, z wyszukiwarką. Klik zaznacza projekt.', render: renderSpis },
   zagraj: { group: 'all', name: 'Do zagrania', glyph: 't_zagraj', desc: 'Projekty ze stroną do grania, najświeższe pierwsze.',
-    render(box, c) { const sec = B.playStrip(); if (sec && UST_TEL) for (const k of sec.querySelectorAll('.play-tile')) if (CHCE_KLAWIATURY.has(k.dataset.repo)) { k.classList.add('chce-klaw'); k.querySelector('.pt-name').after(h('span', { class: 'pt-klaw' }, icon('klawiatura', 14), t('na komputer: chce klawiatury'))); } box.append(sec || pad(h('p', { class: 'jk-empty', text: t('Żaden projekt nie ma strony do grania.') }))); if (sec && !c.phone) naKsztalt(box, c, (W, Hh) => ulozKafle(sec.querySelector('.plays'), W - 16, Hh - 16)); } },
+    render(box, c) { const sec = B.playStrip(); if (sec && UST_TEL) for (const k of sec.querySelectorAll('.play-tile')) if (graChceKlaw(k.dataset.repo)) { k.classList.add('chce-klaw'); k.querySelector('.pt-name').after(h('span', { class: 'pt-klaw' }, icon('klawiatura', 14), t('na komputer: chce klawiatury'))); } box.append(sec || pad(h('p', { class: 'jk-empty', text: t('Żaden projekt nie ma strony do grania.') }))); if (sec && !c.phone) naKsztalt(box, c, (W, Hh) => ulozKafle(sec.querySelector('.plays'), W - 16, Hh - 16)); } },
   ustalenia: { group: 'all', name: 'Ustalenia', glyph: 't_ustalenia', desc: 'Co reguły znalazły w repo, od poważnych do drobnych.',
     render(box, c) { const st = c.win.st; st.feed = Object.assign({ feedOpen: false, feedAll: false }, st.feed || {}); box.append(B.findingsFeed({ st: st.feed, save: () => c.save() })); } },
   zmiany: { group: 'all', name: 'Od poprzedniego zrzutu', glyph: 't_zmiany', desc: 'Co się ruszyło między dwoma ostatnimi zrzutami.',
@@ -13138,6 +13153,7 @@ function ustWloz(teraz, inne) {
 function ustWez() {
   if (!ustStoi || !store) return; ustKopia();
   if (rodzNaloz()) przerysujDane(); // 54e-rodziny.js
+  if (typeof czymGraRysuj === 'function') czymGraRysuj(); // 40-types.js: what a game is played with, learned on another device
   if (ustInne(store.ust, ustTeraz()).length) gdyRekaWolna(ustNaloz);
 }
 const ustSpokoj = () => !pisze() && !allIds().some(id => typeOf(L.wins[id]).live);
@@ -17238,7 +17254,7 @@ addEventListener('message', ev => {
     e.helloT = now;
     e.hello = liveHello(d);
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
-    updateHead(e.id); postojNowa(e);
+    updateHead(e.id); postojNowa(e); graUczy(e);
   } else if (d.type === 'state') {
     e.state = { t: now, text: lstr(d.text, 240), data: smallData(d.data) };
     for (const f of e.waiting.splice(0)) f(e.state);
@@ -17680,6 +17696,7 @@ function klawiszeCzyste(m) {
 }
 function klawiszeWszystkie() { try { const l = JSON.parse(lsGet(KEY_KLAWISZE) || '[]'); return arr(l).filter(x => Array.isArray(x) && typeof x[0] === 'string' && klawiszeCzyste(x[1])); } catch { return []; } }
 function klawiszeCzlowieka(e, d) {
+  if (!e.sterowanie) { e.sterowanie = true; graUczy(e); } // only that module asks: the game has a stick and buttons for a finger (40-types.js)
   const n = klawiszeNarz(e), odp = (ok, x) => { if (d.id !== undefined) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x } : { type: 'result', id: d.id, ok: false, error: x }); };
   if (d.moje !== undefined) {
     if (!rekaTu(e)) { odp(false, t('klawisze zmienia tylko ręka w tym oknie')); return; } const m = klawiszeCzyste(d.moje);
@@ -21166,13 +21183,46 @@ const jazdaKlucz1 = e => { const q = ZYWE.get(e.zywa) || {}, id = (q.dom || q.zr
 function jazdaZapisane() { try { const l = JSON.parse(lsGet(KEY_JAZDY) || '[]'); return arr(l).filter(x => Array.isArray(x) && typeof x[0] === 'string' && x[1]); } catch { return []; } }
 function jazdaZapamietaj(e, p) {
   const k = jazdaKlucz1(e); JAZDA_OST.set(k, p); JAZDA_OST.set(jazdaNarz(e), p);
-  const s = JSON.stringify(p), byly = jazdaZapisane(); if (s.length > JAZDA_ZNAKOW || (byly[0] && byly[0][0] === k && JSON.stringify(byly[0][1]) === s)) return;
-  let ile = 0; const l = [[k, p], ...byly.filter(x => x[0] !== k)].slice(0, JAZD_ILE).filter(x => (ile += JSON.stringify(x).length) <= JAZD_ZNAKOW); lsSet(KEY_JAZDY, JSON.stringify(l));
+  const s = JSON.stringify(p), byly = jazdaZapisane(), byl = byly.find(x => x[0] === k && JSON.stringify(x[1]) === s); if (s.length > JAZDA_ZNAKOW || (byl && byly[0] === byl)) return;
+  if (!byl) jazdaWDroge(e, p); let ile = 0; const l = [[k, p, byl ? byl[2] || 0 : Date.now()], ...byly.filter(x => x[0] !== k)].slice(0, JAZD_ILE).filter(x => (ile += JSON.stringify(x).length) <= JAZD_ZNAKOW); lsSet(KEY_JAZDY, JSON.stringify(l));
 }
 function jazdaOstatnia(e) {
-  const k = jazdaKlucz1(e), n = jazdaNarz(e), l = jazdaZapisane(), dobra = x => { const p = x ? jazdaProgram(x[1]) : null; return p && jazdaPrawdziwa(p) ? p : null; };
-  return JAZDA_OST.get(k) || dobra(l.find(x => x[0] === k)) || JAZDA_OST.get(n) || dobra(l.find(x => x[0] === n || x[0].startsWith(n + '|')));
+  const k = jazdaKlucz1(e), n = jazdaNarz(e), l = jazdaZapisane(), dom = jazdaZDomu(e);
+  const pozniejsza = (x, y) => { const p = x ? jazdaDobra(x[1]) : null; return p && !(y && y.t > (x[2] || 0)) ? p : y ? y.p : null; }; // the one kept here, or the one that came from the house
+  return JAZDA_OST.get(k) || pozniejsza(l.find(x => x[0] === k), dom.find(x => x.ta)) || JAZDA_OST.get(n) || pozniejsza(l.find(x => x[0] === n || x[0].startsWith(n + '|')), dom.reduce((a, x) => (a && a.t >= x.t ? a : x), null));
 }
+const jazdaDobra = x => { const p = jazdaProgram(x); return p && jazdaPrawdziwa(p) ? p : null; };
+/* ---------- the ride goes with him (25 Dec 2026) ----------
+   What he drove lay in one browser: on his phone, and here after the browser was cleaned, „Powtórz” drove the ready-made ride. Now a ride goes to the house in his state, by the way his
+   settings already go (store.ust, 15-store.js), one for each work and each device he drove it on, so two devices never write over each other. The whole state has 60 KB there, so a ride goes as
+   numbers alone (a minute on the keys is about one kilobyte, a quarter of what it was) and the newest few stay (ustRazem). A longer one, from a stick that moves at every step, stays in this
+   browser, and the menu says so. The house hears of a ride when it is over: the tape has stood still for JAZDA_CISZA, or he leaves the page. A guest's stay in his browser */
+const KEY_JAZDY_TU = 'jaskinia:przejazdy:tu', JAZDA_CISZA = 20000, JAZDA_DROGA = new Map(); let jazdaDomT = 0, jazdaTuNr = '';
+const jazdaUrz = () => { if (!jazdaTuNr) { jazdaTuNr = lsGet(KEY_JAZDY_TU) || ''; if (!/^[a-z0-9]{6}$/.test(jazdaTuNr)) { jazdaTuNr = Math.random().toString(36).slice(2, 8).padEnd(6, '0'); lsSet(KEY_JAZDY_TU, jazdaTuNr); } } return jazdaTuNr; }; // a name of this browser, only to tell its rides from those of his other devices
+/* the same place on every device: a tool of the house by its id, a game by its site whatever the version and the door he came through; of the works only those that stand in the house */
+const jazdaGdzie = e => ({ n: (e.gosc && guestPath(e.url) && e.gosc.id) || stronaGry(e.url) || jazdaNarz(e), p: (q => (q.dom || q.zrodlo || {}).id || null)(ZYWE.get(e.zywa) || {}) });
+/* the numbers of the pieces in the order of `pola`; a field a piece did not have stays empty, for a game refuses a piece with two ways of steering at once */
+function jazdaZwin(p) {
+  if (p.schemat !== 'wejscie/1') return { cala: p };
+  const f = JAZDA_POLA.filter(k => p.odcinki.some(o => k in o)), l = v => (v === undefined ? '' : String(v).replace(/^(-?)0\./, '$1.'));
+  return { nazwa: p.nazwa, ...(p.od ? { od: p.od } : {}), pola: f.join(' '), odcinki: p.odcinki.map(o => f.map(k => l(o[k])).join(',').replace(/,+$/, '')).join(';') };
+}
+function jazdaRozwin(w) {
+  if (!w || typeof w !== 'object') return null; if (w.cala) return w.cala; if (typeof w.pola !== 'string' || typeof w.odcinki !== 'string') return null; const f = w.pola.split(' ');
+  return { schemat: 'wejscie/1', nazwa: w.nazwa, ...(w.od ? { od: w.od } : {}), odcinki: w.odcinki.split(';').map(x => Object.fromEntries(x.split(',').map((v, i) => [f[i], v === '' ? NaN : Number(v)]))) }; // what is no number falls out in jazdaProgram
+}
+function jazdaPaczka(e, p) { const w = { ...jazdaGdzie(e), u: UST_TEL ? 'tel' : 'kom', ...jazdaZwin(p) }; return JSON.stringify(w).length > UST_ZNAKOW ? null : w; } // null: too long to go
+function jazdaWDroge(e, p) { const g = jazdaGdzie(e); JAZDA_DROGA.set('przejazd.' + jazdaUrz() + '.' + sig([g.n, g.p]), jazdaPaczka(e, p)); clearTimeout(jazdaDomT); jazdaDomT = setTimeout(jazdaDoDomu, JAZDA_CISZA); }
+function jazdaDoDomu(odchodzi) {
+  clearTimeout(jazdaDomT); const l = Object.fromEntries([...JAZDA_DROGA].filter(([, w]) => w)); JAZDA_DROGA.clear();
+  if (Object.keys(l).length && !ustObca() && ustWpisz(l) && odchodzi === true) persistNow();
+}
+/* the rides of this tool that lie in his state, those of this very work first, the latest first */
+function jazdaZDomu(e) {
+  const g = jazdaGdzie(e), l = []; for (const [k, x] of Object.entries(obj(store && store.ust))) { if (!k.startsWith('przejazd.') || !x.w || x.w.n !== g.n) continue; const p = jazdaDobra(jazdaRozwin(x.w)); if (p) l.push({ p, t: x.t, u: x.w.u === 'tel' ? 'tel' : 'kom', ta: !!g.p && x.w.p === g.p }); }
+  return l.sort((a, b) => b.ta - a.ta || b.t - a.t);
+}
+const jazdaInne = e => { const moja = jazdaOstatnia(e), s = moja ? JSON.stringify(moja.odcinki) : ''; return jazdaZDomu(e).filter(x => JSON.stringify(x.p.odcinki) !== s).slice(0, 4); }; // besides „Mój ostatni”: what he drove on another device or in another work
 /* the tool under his hand is asked quietly, every few seconds, what he has driven since the start: a page that goes away does not wait for an answer */
 const JAZDA_PYTAM_MS = 5000;
 function jazdaCicho() {
@@ -21251,6 +21301,7 @@ function jazdaRoznice(a, b, ile = 3, praca = null) {
 }
 /* </przejazd> */
 setInterval(jazdaCicho, JAZDA_PYTAM_MS);
+document.addEventListener('visibilitychange', () => { if (document.hidden) jazdaDoDomu(true); }); addEventListener('pagehide', () => jazdaDoDomu(true)); // before the state goes home for the last time (55-feedback.js)
 
 const jazdaMin = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 /* a car that drives by itself says so on its own picture, and a click there gives him the wheel (his recording, 24 Dec: 38 seconds of the same crash every eight, and only the strip under the game knew it was a repeat) */
@@ -21266,7 +21317,8 @@ function jazdaPasek(id) {
   const l = jazdaGuziki(id, true); if (!l.length) return null; const e = LIVE.get(id), q = e && e.przebiegi && e.przebiegi[0];
   return [...l, h('span', { class: 'bok-jz-w' + (q && q.w !== jazdaWersja(e) ? ' stare' : ''), text: q ? jazdaKrotko(q.p) : '', title: q ? jazdaSlowa(q.p) : '' })];
 }
-const jazdaWMenu = id => (phone || !jazdaOkna(id).includes(id) ? [] : [{ sep: true }, { label: jazdaTu(id) ? t('Zatrzymaj') : t('Powtórz przejazd'), hint: jazdaTu(id) ? '' : 'Shift+R', icon: jazdaTu(id) ? 'stop' : 'powtorz', act: () => { if (jazdaTu(id)) jazdaStop(id); else jazdaPowtorz(id, { kolko: !!prefs.jazdaKolko }); } },
+/* on a phone the menu is the only door to it: the buttons would take the game its room, and there is no Shift+R */
+const jazdaWMenu = id => (!jazdaOkna(id).includes(id) ? [] : [{ sep: true }, { label: jazdaTu(id) ? t('Zatrzymaj') : t('Powtórz przejazd'), hint: phone || jazdaTu(id) ? '' : 'Shift+R', icon: jazdaTu(id) ? 'stop' : 'powtorz', act: () => { if (jazdaTu(id)) jazdaStop(id); else jazdaPowtorz(id, { kolko: !!prefs.jazdaKolko }); } },
   { label: t('Gotowe przejazdy…'), icon: 'play', act: () => jazdaMenu(id, RT.get(id).head) }]);
 function jazdaGuziki(id, slowa = false) {
   if (phone || !jazdaOkna(id).includes(id)) return []; const J = jazdaTu(id), ile = jazdaOkna(id).length;
@@ -21279,8 +21331,9 @@ function jazdaGuziki(id, slowa = false) {
     slowa ? h('button', { class: 'jk-tb ok-narz ok-jz', type: 'button', title: t('Gotowe przejazdy…'), 'aria-label': t('Gotowe przejazdy…'), onclick: ev => { ev.stopPropagation(); jazdaMenu(id, ev.currentTarget); } }, icon('chev', 12)) : null].filter(Boolean);
 }
 function jazdaMenu(id, kotwica) {
-  const moja = jazdaOstatnia(LIVE.get(jazdaOkna(id)[0]) || {}), o = { kolko: !!prefs.jazdaKolko };
-  openMenu(kotwica, [{ head: t('Przejazd') }, { label: t('Mój ostatni'), hint: moja ? jazdaMin(jazdaDlugosc(moja)) : '', icon: 'powtorz', act: () => jazdaPowtorz(id, o) }, { sep: true },
+  const e = LIVE.get(jazdaOkna(id)[0]) || {}, moja = jazdaOstatnia(e), o = { kolko: !!prefs.jazdaKolko }, zostaje = moja && miejsceJa === true && !jazdaPaczka(e, moja);
+  openMenu(kotwica, [{ head: t('Przejazd') }, { label: t('Mój ostatni'), desc: zostaje ? t('zostaje w tej przeglądarce: jest za długi, żeby iść za Tobą') : null, hint: moja ? jazdaMin(jazdaDlugosc(moja)) : '', icon: 'powtorz', act: () => jazdaPowtorz(id, o) },
+    ...jazdaInne(e).map(x => ({ label: x.u === 'tel' ? t('Przejazd z telefonu') : t('Przejazd z komputera'), desc: ago(Math.round(x.t / 1000)), hint: jazdaMin(jazdaDlugosc(x.p)), icon: x.u === 'tel' ? 'phone' : 'powtorz', act: () => { jazdaGraj(id, x.p, o); focusGame(id); } })), { sep: true },
     ...jazdaGotowe(id).map(p => ({ label: t(p.nazwa), hint: jazdaMin(jazdaDlugosc(p)), icon: 'play', act: () => { jazdaGraj(id, p, o); focusGame(id); } }))]);
 }
 setInterval(() => { if (document.hidden) return; for (const J of JAZDY.values()) for (const el of document.querySelectorAll('[data-jazda="' + J.nr + '"]')) el.textContent = jazdaMin(Math.min(J.dlugo, (Date.now() - J.od) / 1000)); }, 250);
