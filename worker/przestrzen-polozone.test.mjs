@@ -46,3 +46,12 @@ test('teczka: zabiera z pulpitu to, co w niej leży, i oddaje; jedna rzecz w jed
   const R3 = zdejmijZ(R, ['d:teczka1']); assert.deepEqual(Object.keys(R3.dodane), ['d:teczka2']); assert.deepEqual(R3.ukryte, { [P('a')]: 1, [P('b')]: 1 }); assert.deepEqual(R3.dodane['d:teczka2'].w, [P('c')]); assert.equal(id(zPolozonymi(dane, R3)), 'd d:teczka2');
   assert.equal(id(zPolozonymi(dane, zdejmijZ(R, [P('d')]))), 'd:teczka1 d:teczka2'); assert.equal(czystyWpis({ r: 'teczka', w: Array.from({ length: 500 }, (_, i) => 'd:' + String(i).padStart(8, '0')) }).w.length, NAJWIECEJ_W_TECZCE); for (const w of [null, 'x', {}, [{}]]) assert.deepEqual(czystyWpis({ r: 'teczka', w }).w, []);
 });
+
+test('pulpit na pulpicie (25 XII): wpis niesie tylko, w którą zakładkę się wchodzi, i nazwę na wypadek, gdy jej jeszcze nie ma', () => {
+  assert.deepEqual(PO.czystyWpis({ r: 'pulpit', p: 'u6kejz9lc0', n: 'Części', L: { wins: {} }, moja: '' }), { r: 'pulpit', p: 'u6kejz9lc0', n: 'Części' });
+  for (const p of ['', '__proto__', 'a'.repeat(60), '<b>', null, 7]) assert.equal(PO.czystyWpis({ r: 'pulpit', p }), null, String(p));
+  const regula = PO.polozW({ v: 1, tylko: {} }, 'd:abcdef12', { r: 'pulpit', p: 'u6kejz9lc0', n: 'Części' }), d = PO.zPolozonymi({ rzeczy: [], rodziny: [] }, regula, () => ({ nazwa: 'Części' }));
+  assert.equal(d.rzeczy.length, 1); assert.equal(d.rzeczy[0].dodane.p, 'u6kejz9lc0');
+  // do teczki wchodzi i z niej wychodzi jak każda rzecz, bo teczka pyta tylko o to, czy ktoś jest teczką
+  const zT = PO.polozW(regula, 'd:teczka01', { r: 'teczka', w: [] }), w = PO.doTeczki(zT, ['d:abcdef12'], 'd:teczka01'); assert.deepEqual(w.dodane['d:teczka01'].w, ['d:abcdef12']); assert.equal(PO.zTeczki(w, ['d:abcdef12']).dodane['d:teczka01'].w.length, 0);
+});

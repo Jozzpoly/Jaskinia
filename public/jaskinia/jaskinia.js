@@ -30520,7 +30520,7 @@ const glPowloka = () => ({
 function glPilnuj() {
   const z = glWidoczne().map(s => s.id).join(); for (const k of GL.kafle) k.rysuj();
   if (PDL.pas) { if (!GL.wyjscie) { GL.wyjscie = h('button', { class: 'gl-wyjdz', type: 'button', onclick: () => glWyjdz() }, icon('arrowL', 14), h('span')); PDL.pas.prepend(GL.wyjscie); GL.tel = h('button', { class: 'gl-wyjdz tel', type: 'button', hidden: true, onclick: () => glWyjdz() }, icon('arrowL', 16), h('span')); PDL.el.append(GL.tel); }
-    const g = glRodzic(space.id); for (const [b, tu] of [[GL.wyjscie, !phone], [GL.tel, phone]]) { b.hidden = !g || !tu; if (g) { b.lastChild.textContent = spaceName(g); b.title = t('Wyjdź na pulpit „{0}”', spaceName(g)) + ' (Esc, Alt+↑)'; } } }
+    const g = glRodzic(space.id); for (const [b, tu] of [[GL.wyjscie, !phone], [GL.tel, phone]]) { b.hidden = !g || !tu; if (g) { b.lastChild.textContent = spaceName(g); b.title = t('Wyjdź na pulpit „{0}”', spaceName(g)) + ' (Esc, Alt+↑)'; } } PDL.el.classList.toggle('gl-w', !!g && phone); }
   if (z === GL.znak) return; const byly = GL.znak ? GL.znak.split(',') : null; GL.znak = z;
   if (byly) for (const id of z.split(',')) { const sp = byly.includes(id) ? null : store.spaces.find(s => s.id === id); if (!sp || !GL.skad[id] && !GL.lezal?.has(id)) continue; if (glPusty(sp) && sp !== space && !sp.dom) { store.spaces.splice(store.spaces.indexOf(sp), 1); persist(); } else jtoast(t('„{0}” stoi znowu między zakładkami.', spaceName(sp)), null, 5000); }
   GL.lezal = new Set(store.spaces.map(s => s.id).filter(id => !z.split(',').includes(id))); renderTabs();
@@ -30548,7 +30548,7 @@ document.head.append(h('style', { id: 'jk-gl-styl', text: `
 .gl-duch{position:fixed;z-index:60;transform-origin:0 0;pointer-events:none;overflow:hidden;border-radius:6px;will-change:transform,opacity}
 .gl-wyjdz{display:flex;align-items:center;gap:5px;flex:none;max-width:220px;height:24px;padding:0 9px 0 6px;border:0;border-radius:7px;background:color-mix(in srgb,var(--hand) 16%,transparent);color:var(--ink);font:inherit;font-size:12.5px;font-weight:650;cursor:pointer}.gl-wyjdz[hidden]{display:none}
 .gl-wyjdz span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gl-wyjdz:hover{background:color-mix(in srgb,var(--hand) 28%,transparent)}
-.gl-wyjdz.tel{position:absolute;left:10px;top:10px;z-index:6;height:40px;padding:0 14px 0 10px;border-radius:12px;background:var(--plate);box-shadow:0 0 0 1px var(--rule-2),0 6px 16px -8px rgba(0,0,0,.6)}
+.gl-wyjdz.tel{position:absolute;left:0;right:0;top:0;z-index:6;height:46px;max-width:none;padding:0 14px 0 12px;border-radius:0;font-size:14.5px;background:var(--plate);box-shadow:0 1px 0 var(--rule-2)}.pdl.gl-w>.pdl-s{top:46px}
 .jk-tab .gl-dalej{opacity:.6;margin:0 5px;font-weight:400}
 ` }));
 
