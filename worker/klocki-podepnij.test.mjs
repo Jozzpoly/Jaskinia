@@ -125,6 +125,16 @@ function strona({ nad = null, sama = false, dokument = {} } = {}) {
   const wyslane = [], parent = { postMessage: (m, dokad) => wyslane.push([dokad, m]) }, slucha = {}, w = { document: { currentScript: null, readyState: 'interactive', addEventListener() {}, title: 'Gra', ...dokument }, location: { ancestorOrigins: nad ? [nad] : undefined }, URL, setTimeout, clearTimeout, structuredClone, addEventListener: (n, f) => (slucha[n] ||= []).push(f), getSelection: () => null };
   w.window = w; w.parent = sama ? w : parent; vm.createContext(w); vm.runInContext(plikJk(SKRYPT_OKNA), w); return { w, wyslane, daj: (origin, data) => (slucha.message || []).forEach((f) => f({ source: parent, origin, data })) };
 }
+// Jozz, 25 XII 2026, Coopege: „są suwaki, ale gra nie reaguje na zmiany”. Ustawił prędkość na ekranie klas, a wybór klasy wpisał swoją
+test('PP21. wybór klasy nie kasuje tego, co ustawił suwakiem; resztę bierze od klasy, R wraca do jej liczb z jego nastawami, a zestaw liczb w grze dalej wygrywa z suwakiem', async () => {
+  const KLASA = "Object.assign(gra, { szybkosc: 130, sila: 15, krytyk: 0.1, hp: 180, mhp: 180, mp: 30, mmp: 30, zasieg: 48, x: 0, y: 0, czas: 0, klasa: 'Wojownik' })", G = await gra("var gra = { szybkosc: 140, sila: 8, krytyk: 0.05, hp: 80, mhp: 80, mp: 50, mmp: 50, zasieg: 32, x: 0, y: 0, czas: 0, klasa: '' }; (function k() { if (gra.klasa) { gra.x += 4; gra.y += 3; gra.czas += 1; } requestAnimationFrame(k); })();", "jk.podepnij(() => gra, { opis: { szybkosc: { nazwa: 'Prędkość' }, sila: { nazwa: 'Siła' }, krytyk: { nazwa: 'Krytyk' } } })"); await G.wstan();
+  const suwak = async (k, v) => { G.w.zdarzenie('pointerdown'); G.w.p.zmien(k, (s) => { s[k] = v; }); G.w.zdarzenie('pointerup'); await G.klatka(14); }, plotno = { target: { tagName: 'CANVAS', closest: () => null } }, klik = async (kod) => { G.w.zdarzenie('pointerdown', plotno); G.w.zdarzenie('pointerup', plotno, () => vm.runInContext(kod, G.w)); await G.klatka(14); }, sc = () => ({ ...G.w.p.stan });
+  await suwak('szybkosc', 382); assert.equal(G.obiekt().szybkosc, 382); await klik(KLASA);
+  assert.deepEqual([G.obiekt().szybkosc, G.obiekt().sila, G.obiekt().krytyk, G.obiekt().hp], [382, 15, 0.1, 180], 'jego prędkość, siła i życie wojownika'); assert.deepEqual(sc(), { szybkosc: 382, sila: 15, krytyk: 0.1 });
+  await suwak('sila', 40); await G.klatka(48); await klik(KLASA); assert.deepEqual([G.obiekt().szybkosc, G.obiekt().sila, G.obiekt().krytyk], [382, 40, 0.1], 'jeszcze raz ta sama klasa: obie nastawy stoją'); assert.deepEqual(sc(), { szybkosc: 382, sila: 40, krytyk: 0.1 });
+  await G.klatka(48); await klik('Object.assign(gra, { szybkosc: 200, sila: 20 })'); assert.deepEqual([G.obiekt().szybkosc, G.obiekt().sila, sc().szybkosc], [200, 20, 200], 'zestaw liczb wybrany w grze: reszta obiektu ani drgnęła, więc to jego wybór'); assert.deepEqual(G.w.bledy, []);
+});
+
 test('PP10. poza Jaskinią plik milczy: gra sama i gra w cudzej ramce mają tylko podepnij, które nic nie robi', async () => {
   for (const o of [{ sama: true }, { nad: 'https://obca.example' }]) { const s = strona(o); assert.deepEqual(Object.keys(s.w.jk).sort(), ['podepnij', 'poza']); assert.equal(await s.w.jk.podepnij({}), null); assert.equal(s.wyslane.length, 0); }
 });

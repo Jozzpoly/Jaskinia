@@ -325,6 +325,7 @@ function liveVisibility() {
     const vis = !!(rt && !rt.el.hidden && !rt.el.classList.contains('off') && !rt.el.classList.contains('behind') && !document.hidden);
     if (vis !== e.vis) { e.vis = vis; liveTalk(e, { type: 'visible', visible: vis }); if (vis && e.changedLater) changedToGuest(e); }
   }
+  if (typeof postojPowiedz === 'function') postojPowiedz(); // a game nobody sees stands (52n-postoj.js)
   if (typeof modulyWidoczne === 'function') modulyWidoczne(); // the living parts of a game that nobody looked at (52m-moduly.js)
 }
 document.addEventListener('visibilitychange', liveVisibility);
