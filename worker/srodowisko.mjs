@@ -707,10 +707,10 @@ export class Srodowisko {
      choć po jednym wypchnięciu zmieniała się jedna gałąź; to była ponad połowa wszystkiego, co dom czytał w nocy. Migawka to jeden wiersz w meta (przedrostek „pochodne:”, więc nie idzie do wywozu): rzeczy tego rodzaju
      i numer aktu, na którym stoją. Dobiera się tylko rzeczy zmienione po tym akcie (indeks rzeczy_akt). Raz na dobę liczy się od nowa. Dla ruchu środowiska, nie dla czytających: nie pyta o prawa. */
   wszystkieZMigawki(rodzaj) {
-    const nr = this.ostatniNr(), teraz = this.r.teraz(), klucz = 'pochodne:migawka:' + rodzaj, ukl = (l) => l.sort((a, b) => (a.zmieniono < b.zmieniono ? 1 : a.zmieniono > b.zmieniono ? -1 : a.id < b.id ? -1 : 1));
-    const zapisz = (rzeczy, od) => { const t = JSON.stringify({ v: 1, akt: nr, od, rzeczy }); try { this.r.ustawMeta(klucz, t.length < 1500000 ? t : ''); } catch { /* następne obejście przeczyta całość */ } return rzeczy; };
+    const nr = this.ostatniNr(), pok = this.pokolenie(), teraz = this.r.teraz(), klucz = 'pochodne:migawka:' + rodzaj, ukl = (l) => l.sort((a, b) => (a.zmieniono < b.zmieniono ? 1 : a.zmieniono > b.zmieniono ? -1 : a.id < b.id ? -1 : 1));
+    const zapisz = (rzeczy, od) => { const t = JSON.stringify({ v: 1, akt: nr, pok, od, rzeczy }); try { this.r.ustawMeta(klucz, t.length < 1500000 ? t : ''); } catch { /* następne obejście przeczyta całość */ } return rzeczy; };
     let m = null; try { m = JSON.parse(this.r.meta(klucz) || 'null'); } catch { /* od nowa */ }
-    if (!m || m.v !== 1 || !Array.isArray(m.rzeczy) || !Number.isSafeInteger(m.akt) || m.akt > nr || !(teraz - m.od < 86400000)) return zapisz(this.wszystkie({ rodzaj, odlozone: 'razem' }), teraz);
+    if (!m || m.v !== 1 || m.pok !== pok || !Array.isArray(m.rzeczy) || !Number.isSafeInteger(m.akt) || m.akt > nr || !(teraz - m.od < 86400000)) return zapisz(this.wszystkie({ rodzaj, odlozone: 'razem' }), teraz);
     if (m.akt === nr) return m.rzeczy;
     const ruszone = this.q(`SELECT r.*, z.tresc FROM rzeczy r INDEXED BY rzeczy_akt JOIN zapisy z ON z.id = r.zapis WHERE r.akt > ? AND r.rodzaj = ?`, m.akt, rodzaj).map((x) => this._zWiersza(x));
     if (!ruszone.length) return nr - m.akt > 300 ? zapisz(m.rzeczy, m.od) : m.rzeczy;
@@ -848,6 +848,9 @@ export class Srodowisko {
     });
     l.zasieg = JSON.stringify(zle || []); return l;
   }
+
+  // Czy po akcie `nr` ruszyło się coś, co nie jest jednym z rodzajów `poza` (jaskinia-dane.mjs, 25 XII 2026). Czyta tylko rzeczy zmienione po tym akcie i oddaje samo tak albo nie.
+  ruszyloSie(nr, poza = []) { return this.q(`SELECT 1 AS jest FROM rzeczy WHERE akt > ? AND rodzaj NOT IN (${poza.map(() => '?').join(', ') || "''"}) LIMIT 1`, nr | 0, ...poza).length > 0; }
 
   // Treść wcześniejszej wersji rzeczy (po znaczniku `akt` z historii).
   wersja(id, akt) {
@@ -2630,6 +2633,11 @@ export class Srodowisko {
 
   // Wiersz spisu dla jednej rzeczy. Czas bierze z aktu, nie z chwili liczenia, żeby spis odbudowany z dziennika
   // był co do znaku taki sam jak spis liczony na bieżąco.
+  /* Pokolenie spisu: zmienia się, gdy rzecz zniknęła z rodzaju albo przeszła do innego obszaru tak, że pytanie „co ruszyło się po akcie N, w tym rodzaju” jej nie pokaże: zmiana rodzaju, przeniesienie razem z rodzicem,
+     odbudowa spisu po wwozie. Kto trzyma coś policzone (dokument projektów, migawka rodzaju), liczy wtedy od nowa. Dziury znalazł Neon, 25 XII 2026: projekt zamieniony w słowo zostawał u gościa do pełnej godziny. */
+  pokolenie() { return this.r.meta('pochodne:pokolenie') || ''; }
+  _nowePokolenie(co) { this.r.ustawMeta('pochodne:pokolenie', `${co}:${this.ostatniNr()}:${this.r.teraz()}`); }
+
   _projekcja(id, rodzaj, obszar, zapis, akt, kto, cechy, ksztalt, odlozone = false, kiedy = null) {
     const t = kiedy ?? this.r.teraz();
     // Przekrój spisu idzie za zapisem: gdy rzecz zmienia przegródkę (nowa rzecz, inny obszar, odłożenie, przywrócenie),
@@ -2637,6 +2645,7 @@ export class Srodowisko {
     const bylo = this.q(`SELECT rodzaj, obszar, odlozone FROM rzeczy WHERE id = ?`, id)[0] || null;
     const nowa = [rodzaj, obszar ?? '', odlozone ? 1 : 0];
     const stara = bylo ? [bylo.rodzaj, bylo.obszar ?? '', bylo.odlozone ? 1 : 0] : null;
+    if (bylo && bylo.rodzaj !== rodzaj) this._nowePokolenie('rodzaj');
     if (!stara || stara[0] !== nowa[0] || stara[1] !== nowa[1] || stara[2] !== nowa[2]) {
       if (stara) this.r.sql.exec(`UPDATE przekroj SET ile = ile - 1 WHERE rodzaj = ? AND obszar = ? AND odlozone = ?`, ...stara);
       this.r.sql.exec(`INSERT INTO przekroj (rodzaj, obszar, odlozone, ile) VALUES (?, ?, ?, 1) ON CONFLICT(rodzaj, obszar, odlozone) DO UPDATE SET ile = ile + 1`, ...nowa);
@@ -2653,7 +2662,7 @@ export class Srodowisko {
     if (rodzaj === 'wiadomosc/1' && !bylo) this._adresuj(id, cechy, kto, akt);
     // Rzeczy, które z natury leżą z tą rzeczą, idą za nią w tej samej chwili (ich zapisy się nie zmieniają, bo obszaru
     // nie niosą). Inaczej po przeniesieniu widoku jego położenia zostawałyby w starym obszarze i pod starym prawem.
-    if (bylo && (bylo.obszar ?? null) !== (obszar ?? null)) this._pociagnij(id, obszar ?? null);
+    if (bylo && (bylo.obszar ?? null) !== (obszar ?? null)) { const p = this.pociagniete || 0; this._pociagnij(id, obszar ?? null); if ((this.pociagniete || 0) !== p) this._nowePokolenie('obszar'); }
     // Nowy albo zmieniony kształt zmienia to, które cechy są odniesieniami: rzeczy tego rodzaju liczymy od nowa,
     // inaczej spis zależałby od kolejności, w jakiej powstały rzecz i jej kształt.
     if (rodzaj === 'ksztalt/1' && typeof cechy.dla === 'string') {
@@ -3119,6 +3128,7 @@ export class Srodowisko {
     this.r.sql.exec(`DELETE FROM rzeczy`);
     this.r.sql.exec(`DELETE FROM odniesienia`);
     this.r.sql.exec(`DELETE FROM skrzynka`);
+    this._nowePokolenie('odbudowa');
     const glowy = this.q(`SELECT g.nazwa, g.zapis, g.akt, z.rodzaj, z.tresc FROM glowy g JOIN zapisy z ON z.id = g.zapis WHERE g.nazwa LIKE 'rzecz:%' ORDER BY g.akt`);
     for (const g of glowy) {
       const id = g.nazwa.slice(6);
