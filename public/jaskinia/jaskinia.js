@@ -23330,7 +23330,7 @@ function renderRozmowa(box, c) {
   root.append(h('div', { class: 'rz-l' }, h('div', { class: 'rz-l-gor' }, szukaj, nowyKanalBtn), lista), watek);
   box.append(root);
   if (!c.przy) panelOkna(c, { root, panel: root.firstChild, strona: 'l', min: 200, max: 560, dom: 300, aktywny: () => !root.classList.contains('waski') }); // lista rozmów: szerokość ręką, T zwija (48-panele.js)
-  const panelN = c.przy ? null : panelOkna(c, { root: watek, panel: ot, strona: 'r', klucz: 'temat', nazwa: t('Temat'), min: 420, max: 1100, dom: 740, aktywny: dwa }); // N zwija; no wider than the text needs, for a line stays under about 85 signs
+  const panelN = c.przy ? null : panelOkna(c, { root: watek, panel: ot, strona: 'r', klucz: 'temat', nazwa: t('Temat'), min: 420, max: 940, dom: 740, aktywny: dwa }); // N zwija; no wider than the text needs, for a line stays under about 85 signs
   const pasekN = ot.querySelector(':scope > .pn-h'), nazwaN = pasekN && pasekN.querySelector('b'), opisN = h('span', { class: 'rz-ot-o' }); // the bar of the pane says what lies in it
   if (nazwaN) nazwaN.after(opisN);
   const temGl = h('div', { class: 'rz-tm-g' }), lewy = h('div', { class: 'rz-tl', role: 'list', 'aria-label': t('Tematy') }), temPole = h('div', { class: 'rz-tm-p' }), guzikTem = h('button', { class: 'rz-dol', type: 'button', hidden: true, onclick: () => { lw.dol = true; lwUstaw(); } });
