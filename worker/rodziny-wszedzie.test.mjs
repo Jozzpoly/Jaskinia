@@ -9,7 +9,7 @@ function swiat() {
   const repo = (name, family, commits, last_ts) => ({ name, family, commits, last_ts, branches: [1, 2] });
   const REPOS = [repo('JV', 'pojazdy', 10, 100), repo('Dron', 'pojazdy', 5, 300), repo('Anvil', 'narzedzia', 7, 200), repo('Medium', 'inne', 3, 50), repo('Nowy', 'inne', 1, 60)], R = Object.fromEntries(REPOS.map((r) => [r.name, r]));
   const D = { estate: { zrodla: { repo_id: { JV: 'id-jv', Dron: 'id-dron' } } }, families: [{ id: 'pojazdy', name: 'Pojazdy', question: 'q', repos: ['JV', 'Dron'] }, { id: 'narzedzia', name: 'Narzędzia', repos: ['Anvil'] }, { id: 'inne', name: 'Bez rodziny', repos: ['Medium', 'Nowy'] }] }, B = { FAM: {} }, store = { ust: {} }, slad = { zapisy: 0, rysowania: 0 };
-  const F = new Function('D', 'R', 'REPOS', 'B', 'store', 'obj', 't', 'ustKopia', 'persist', 'przerysujDane', USTAWIENIA + kod + '\nreturn { rodzNaloz, rodzNoweDane, rodzZeStartu, ustRazem };')(D, R, REPOS, B, store, obj, (s) => s, () => {}, () => { slad.zapisy++; }, () => { slad.rysowania++; });
+  const F = new Function('D', 'R', 'REPOS', 'B', 'store', 'obj', 't', 'ustPodpis', 'ustKopia', 'persist', 'przerysujDane', USTAWIENIA + kod + '\nreturn { rodzNaloz, rodzNoweDane, rodzZeStartu, ustRazem };')(D, R, REPOS, B, store, obj, (s) => s, () => {}, () => {}, () => { slad.zapisy++; }, () => { slad.rysowania++; });
   return { REPOS, R, D, B, store, slad, ...F, zycie: () => Object.fromEntries(D.families.map((f) => [f.name, f.repos.slice()])) };
 }
 const zStartu = (regula) => ({ obraz: () => ({ regula }) });
