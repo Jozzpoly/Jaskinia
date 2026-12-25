@@ -44,7 +44,8 @@ function ustZmiana(kiedy = Date.now(), klucz = null) {
   for (const k of new Set([...Object.keys(teraz), ...ustBylo.keys()])) {
     const j = ustJ(teraz[k]), g = ustGrupa(k); if ((g ? g.klucz : null) !== klucz || j === (ustBylo.get(k) || 'null')) continue;
     ustBylo.set(k, j); const x = ust[k]; if ((x && (!kiedy || ustJ(x.w) === j)) || j.length > UST_ZNAKOW) continue;
-    ust[k] = { w: teraz[k] ?? null, t: Math.max(kiedy, x ? x.t + 1 : 0), ...obca }; nowe = true;
+    const m = !x && /^(?:motywy|stroj)\.(m[a-z]{7})\./.exec(k), n0 = m && ust[`motywy.${m[1]}.n`]; // the one entry left of a theme taken away speaks for the moments of all the rest, also those given by a device whose clock runs ahead
+    ust[k] = { w: teraz[k] ?? null, t: Math.max(kiedy, x ? x.t + 1 : n0 ? n0.t : 0), ...obca }; nowe = true;
     // a theme taken away and given back („Cofnij”): of what went with it one entry was left (ustRazem), so the sliders it stands without say so again, or an old one would come back from another device
     const id = x && x.w === null && /^motywy\.(m[a-z]{7})\.n$/.exec(k); if (id) for (const p of UST_SUWAKI) { const q = `stroj.${id[1]}.${p}`; if (teraz[q] == null && !ust[q]) ust[q] = { w: null, t: ust[k].t, ...obca }; }
   }

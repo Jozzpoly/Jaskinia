@@ -38,6 +38,7 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
     addEventListener(t, f) { (listeners.get(t) || listeners.set(t, []).get(t)).push(f); },
     rekaWOknie: (e) => reka.isActive && document.activeElement === e.frame, // 52-przyrzady.js: the page in between says it
     zywaCofaReka: (e) => cofaReka(e), // 52f-zywa-praca.js, the real one
+    zywaWSwojej: (e) => !!e.wSwojej, // the step lies in the work this window has open (52f): counted by nobody
     rekaTu: (e) => (e.obcy ? !!e.nad : reka.isActive && document.activeElement === e.frame), // a game at its own address: only where the mouse stands
     innerWidth: 1366, innerHeight: 768,
     zywaMenu: () => [], wejscieMenu: () => [], focusGame() {},
@@ -256,6 +257,7 @@ test('OR7. Ctrl+Z z okna i z gry: przechodzi, gdy ręka w nim jest, a zmyślony 
   gra.nad = true; s.document.activeElement = { tagName: 'TEXTAREA' }; assert.equal(k(gra, 'z'), 0, 'mysz leży nad grą, a on pisze w notatce Jaskini: gra klawisza nie wymyśli'); s.document.activeElement = fr;
   assert.deepEqual(Array.from({ length: 9 }, () => k(gra, 'z')), [1, 1, 1, 1, 1, 0, 0, 0, 0], 'gra: pięć przechodzi'); assert.equal(s.calls.jtoast.length, 1, 'i jeden komunikat, gdzie cofać dalej');
   assert.equal(k(okno, 'y'), 1, 'okno obok ma własny licznik');
+  okno.wSwojej = true; assert.deepEqual([Array.from({ length: 12 }, () => k(okno, 'z')).reduce((x, y) => x + y), s.calls.jtoast.length], [12, 1], 'kroki w pracy, którą to okno trzyma, cofa się po dwanaście naraz (malowanie), bez licznika'); okno.wSwojej = false; assert.equal(Array.from({ length: 9 }, () => k(okno, 'z')).reduce((x, y) => x + y), 3, 'a układ okien liczy dalej: dwa razy cofnięte wcześniej');
 });
 
 test('OR8. narzędzie otwiera obok siebie pracę z domu: tylko zaraz po kliknięciu w nim albo w menu, które on otworzył, jedną na dwie i pół sekundy i nic poza pracą', async () => {

@@ -8593,7 +8593,7 @@ const EN = {
   'narzędzie': 'tool', 'wersja gry': 'version of a game', 'zdolność domu': 'an ability of the house', 'drogowskaz': 'signpost', 'obszar domu': 'area of the house', 'mieszkaniec': 'resident', 'propozycja': 'proposal',
   'prośba': 'request', 'widok': 'view', 'rodzina projektów': 'family of projects', 'rodzaj rzeczy': 'kind of thing', 'punkt zapisu': 'save point', 'pokrętło': 'dial', 'ustawienie': 'setting', 'relacja': 'relation',
   'zestaw ustawień': 'set of settings', 'chwila': 'moment', 'wiadomość': 'message', 'miara': 'measure', 'kanał': 'channel',
-  'model 3D': '3D model', 'Weź do Materiałów': 'Take into Materials', 'Pobierz plik': 'Download the file', 'Przeciągnij: obrót · kółko: bliżej i dalej': 'Drag: turn · wheel: closer and further', 'Ten model potrzebuje jeszcze plików obok: {0}.': 'This model also needs files beside it: {0}.', 'Model nie przyszedł z domu ({0}).': 'The model did not come from the house ({0}).',
+  'model 3D': '3D model', 'Weź do Materiałów': 'Take into Materials', 'Pobierz plik': 'Download the file', 'Plik czeka na Ciebie': 'A file is waiting for you', 'Przeciągnij: obrót · kółko: bliżej i dalej': 'Drag: turn · wheel: closer and further', 'Ten model potrzebuje jeszcze plików obok: {0}.': 'This model also needs files beside it: {0}.', 'Model nie przyszedł z domu ({0}).': 'The model did not come from the house ({0}).',
   'Publiczna kopia: {0}': 'Public copy: {0}', 'osobna strona dla ludzi, zwykle starsza': 'a page of its own for people, usually older',
   'Strona tej gry teraz nie odpowiada': 'The page of this game does not answer now', 'gra obok listy: {0}': 'game beside the list: {0}', 'Powtórka w kółko': 'Repeating', 'Powtórka': 'Repeat', 'kliknij, a prowadzisz Ty': 'click and you drive', 'Półka': 'Shelf', 'Panel T: półka': 'Panel T: shelf', 'Szukaj na półce': 'Search the shelf', 'Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.': 'Take it and put it where you like. A click opens it over the rest.', 'Nic takiego tu nie ma.': 'Nothing like that here.', 'Światy i prace': 'Worlds and works', 'Schowaj półkę': 'Hide the shelf', 'Półka: co tu postawić': 'Shelf: what to put here', 'Karta zaznaczonego projektu': 'Card of the selected project',
   'Na tej mapie': 'On this map', 'Używają tego': 'Used by', 'Stoi na: {0}': 'Stands on: {0}', 'Używa: {0}': 'Uses: {0}', 'otwórz obok': 'open it beside', 'i jeszcze {0}: są w Warsztacie': 'and {0} more: they are in the Workshop',
@@ -8957,6 +8957,7 @@ const EN = {
   'puść: na pulpit „{0}”': 'drop: onto the desk “{0}”', 'leży na: {0}': 'lies on: {0}', 'Ten pulpit jest już wyżej na tej drodze.': 'This desk is already higher up on this path.', 'pusty pulpit': 'an empty desk',
   '„{0}” na pulpit „{1}”': '“{0}” onto the desk “{1}”', '„{0}” leży na pulpicie „{1}”. Ctrl+Z oddaje.': '“{0}” lies on the desk “{1}”. Ctrl+Z gives it back.', 'Wejdź tam': 'Go in', 'Wyjdź na pulpit „{0}”': 'Out to the desk “{0}”',
   '„{0}” stoi znowu między zakładkami.': '“{0}” stands among the tabs again.', 'Na pulpicie „{0}” leży Start, wspólny dla wszystkich. Połóż to na innym pulpicie.': 'On the desk “{0}” lies Start, the same one for everybody. Put this on another desk.', 'Pulpit „{0}” dopiero idzie z domu. Spróbuj za chwilę.': 'The desk “{0}” is still on its way from the house. Try again in a moment.', 'Pulpit „{0}” jest pełny: zdejmij z niego coś albo połóż to gdzie indziej.': 'The desk “{0}” is full: take something off it or put this elsewhere.', 'na pulpit „{0}”': 'onto the desk “{0}”', '{0} na pulpit „{1}”': '{0} onto the desk “{1}”', 'Na pulpicie „{1}”: +{0}. Ctrl+Z oddaje.': 'On the desk “{1}”: +{0}. Ctrl+Z gives them back.',
+  'To obraz pulpitu, na którym to już leży.': 'This is a picture of the desk it already lies on.',
   'pulpit z teczki „{0}”': 'a desk out of the folder “{0}”', '„{0}” to teraz pulpit: dwuklik wchodzi, Esc wychodzi.': '“{0}” is a desk now: a double click goes in, Esc comes out.', 'Nowy pulpit w środku': 'A new desk inside',
   'dwuklik wchodzi, a tam znów okna, ikony i karteczki; Esc wychodzi': 'a double click goes in, and there are windows, icons and notes again; Esc comes out', 'Zrób z niej pulpit': 'Make it a desk', 'to samo w środku, ale z miejscem na okna': 'the same inside, but with room for windows',
   'Wybierz z obrazków…': 'Choose from pictures…', 'wszystkie zapisane i te, które masz otwarte': 'all the saved ones and those you have open', 'wracasz do niego, kiedy chcesz, albo robisz z niego nowy': 'you come back to it when you want, or make a new one from it', 'Twoje wzory': 'Your patterns', 'Nowy pulpit z „{0}”. Prawy klik: nazwa, usuń': 'A new desk from “{0}”. Right click: name, delete', 'Przytrzymaj pulpit i wybierz „Zapisz jako wzór”.': 'Hold a desk and choose “Save as a pattern”.', 'Upuść tu obrazek pulpitu, a jednym klikiem zrobisz z niego następny.': 'Drop the picture of a desk here, and one click will make the next one from it.', 'wzór „{0}”': 'pattern “{0}”', '„{0}” jest wzorem: klik zrobi z niego nowy pulpit.': '“{0}” is a pattern: a click makes a new desk from it.', 'Nowy pulpit z tego wzoru': 'A new desk from this pattern', 'Nazwa wzoru': 'Name of the pattern', 'Usuń wzór (do kosza)': 'Delete the pattern (to the trash)', 'usunięcie wzoru „{0}”': 'deleting the pattern “{0}”', 'Wzór „{0}” jest w koszu. Ctrl+Z oddaje.': 'The pattern “{0}” is in the trash. Ctrl+Z gives it back.', 'Zapisz jako wzór': 'Save as a pattern', 'stanie niżej, a klik zrobi z niego nowy pulpit': 'it will stand below, and a click will make a new desk from it',
@@ -12996,7 +12997,8 @@ function ustZmiana(kiedy = Date.now(), klucz = null) {
   for (const k of new Set([...Object.keys(teraz), ...ustBylo.keys()])) {
     const j = ustJ(teraz[k]), g = ustGrupa(k); if ((g ? g.klucz : null) !== klucz || j === (ustBylo.get(k) || 'null')) continue;
     ustBylo.set(k, j); const x = ust[k]; if ((x && (!kiedy || ustJ(x.w) === j)) || j.length > UST_ZNAKOW) continue;
-    ust[k] = { w: teraz[k] ?? null, t: Math.max(kiedy, x ? x.t + 1 : 0), ...obca }; nowe = true;
+    const m = !x && /^(?:motywy|stroj)\.(m[a-z]{7})\./.exec(k), n0 = m && ust[`motywy.${m[1]}.n`]; // the one entry left of a theme taken away speaks for the moments of all the rest, also those given by a device whose clock runs ahead
+    ust[k] = { w: teraz[k] ?? null, t: Math.max(kiedy, x ? x.t + 1 : n0 ? n0.t : 0), ...obca }; nowe = true;
     // a theme taken away and given back („Cofnij”): of what went with it one entry was left (ustRazem), so the sliders it stands without say so again, or an old one would come back from another device
     const id = x && x.w === null && /^motywy\.(m[a-z]{7})\.n$/.exec(k); if (id) for (const p of UST_SUWAKI) { const q = `stroj.${id[1]}.${p}`; if (teraz[q] == null && !ust[q]) ust[q] = { w: null, t: ust[k].t, ...obca }; }
   }
@@ -17294,16 +17296,29 @@ function pobierzEksportGoscia(e) {
   jtoast(t('Przekazano do pobrania: {0}', plik.nazwa));
 }
 
+/* a file the tool handed over: it waits for his click, with its name and its size, and the cross throws it away. The same pair stands in the strip under a page and under a window from the house, which
+   has no strip: there „Zapisz jako PNG” said the file was waiting and it was nowhere (25 Dec, 52d-okno-rzecz.js) */
+function liveEksport(e) {
+  const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
+  const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
+    onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
+  return { el: [eksport, odrzuc], rysuj() {
+    const plik = e.exportFile;
+    eksport.hidden = !plik;
+    odrzuc.hidden = !plik;
+    // the button says what it gives: the file's name and its size (15 Dec)
+    eksport.lastChild.textContent = plik ? t('Pobierz {0}', plik.nazwa) + (plik.rozmiar ? ' · ' + (plik.rozmiar < 1e6 ? Math.max(1, Math.round(plik.rozmiar / 1024)) + ' KB' : (plik.rozmiar / 1048576).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB') : '') : t('Pobierz');
+    eksport.title = plik ? t('Pobierz plik: {0}', plik.nazwa) : t('Narzędzie nie przekazało pliku');
+    eksport.setAttribute('aria-label', plik ? t('Pobierz plik {0}', plik.nazwa) : t('Pobierz plik'));
+  } };
+}
 /* the strip under a running page: who it is, what it says is happening, and the way out to a tab */
 function liveBar(c, e, extUrl) {
   const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' }), jazda = h('b', { class: 'lv-jazda', hidden: true }), rozni = h('span', { class: 'lv-rozni', hidden: true });
   const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
   let narysowane = ''; const biegu = h('span', { class: 'lv-newer', hidden: true }); // a part of the game that has just gone in, or why a new one did not (52m-moduly.js)
-  const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
-  const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
-    onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
-  const praca = pracaGuzik(e), nowina = pracaNowinaEl(e), oglad = pracaOgladEl(e); // „Zostaw w Jaskini” and an agent's version of this work (52b-prace.js)
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, jazda, what, rozni, biegu, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
+  const plikTu = liveEksport(e), praca = pracaGuzik(e), nowina = pracaNowinaEl(e), oglad = pracaOgladEl(e); // „Zostaw w Jaskini” and an agent's version of this work (52b-prace.js)
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, jazda, what, rozni, biegu, newer, ...plikTu.el, nowina.el, oglad.el, praca.el,
     // a game comes back as he left it, so it needs a way to begin again
     L.wins[c.id]?.type === 'gra' && !e.gosc ? h('button', { class: 'jk-tb lv-odnowa', type: 'button', title: t('Zacznij tę grę od nowa'), 'aria-label': t('Zacznij tę grę od nowa'), onclick: () => restartLive(e) }, icon('reset', 13)) : null,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
@@ -17321,13 +17336,7 @@ function liveBar(c, e, extUrl) {
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
     const jz = e.przebiegi && e.przebiegi[0]; jazda.hidden = !jz; if (jz) { jazda.textContent = jazdaSlowa(jz.p); jazda.classList.toggle('stare', jz.w !== jazdaWersja(e)); jazda.title = t('Ostatni powtórzony przejazd') + ': ' + jazda.textContent + '. ' + t('Wykres jest w „Sygnałach”.'); } // how the last repeated ride ended (52l-przejazd.js)
     bar.classList.toggle('por', !!e.rozni); rozni.hidden = !e.rozni; rozni.textContent = e.rozni || ''; rozni.title = e.rozni ? t('Czym różni się od „{0}”; w nawiasie wartość stamtąd: {1}', e.rozniOd, e.rozni) : ''; // two or four under one hand (52k-obok.js)
-    const plik = e.exportFile;
-    eksport.hidden = !plik;
-    odrzuc.hidden = !plik;
-    // the button says what it gives: the file's name and its size (15 Dec)
-    eksport.lastChild.textContent = plik ? t('Pobierz {0}', plik.nazwa) + (plik.rozmiar ? ' · ' + (plik.rozmiar < 1e6 ? Math.max(1, Math.round(plik.rozmiar / 1024)) + ' KB' : (plik.rozmiar / 1048576).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB') : '') : t('Pobierz');
-    eksport.title = plik ? t('Pobierz plik: {0}', plik.nazwa) : t('Narzędzie nie przekazało pliku');
-    eksport.setAttribute('aria-label', plik ? t('Pobierz plik {0}', plik.nazwa) : t('Pobierz plik'));
+    plikTu.rysuj();
     const g = e.newer, znak = modulyZnak(e);
     biegu.hidden = !znak; if (znak && biegu.textContent !== znak.tekst) fill(biegu, h('span', { class: znak.klasa, role: 'status', title: znak.tytul, text: znak.tekst })); // drawn once, not with every number the game sends
     newer.hidden = !g;
@@ -19010,6 +19019,8 @@ function renderOknoRzecz(box, c) {
   e.okno = { c, wrap, pas, nowa: null, stanWyslany: undefined, notatka: null, dymek: null };
   box.append(wrap);
   if (c.win.st.oglad) { const og = pracaOgladEl(e); og.rysuj(); wrap.append(h('div', { class: 'jk-game-bar lv-bar on' }, og.el)); } // he looks at a version: the ways out stand under it (52b-prace.js)
+  const plikTu = liveEksport(e), pasPliku = h('div', { class: 'jk-game-bar lv-bar on ok-plik', hidden: true }, h('span', { class: 'lv-what', text: t('Plik czeka na Ciebie') }), ...plikTu.el), rysujPlik = x => { if (x === e) { plikTu.rysuj(); pasPliku.hidden = !e.exportFile; } }; // 52-przyrzady.js
+  wrap.append(pasPliku); liveSubs.add(rysujPlik); c.onDispose(() => liveSubs.delete(rysujPlik)); rysujPlik(e);
   c.onSel(() => oknoKontekst(e));
   c.onSt(st => { oknoKontekst(e); oknoRestore(e, st); zywaUklad(e, st); }); // undo, redo, a pin: the window hears it without a reload
   const ro = new ResizeObserver(() => { clearTimeout(e.okno.roT); e.okno.roT = setTimeout(() => oknoKontekst(e), 120); });
@@ -19245,7 +19256,7 @@ function oknoKlawisz(e, d) {
   // and a key pressed in a frame means that some frame has the keyboard: a game under a resting mouse could make one up while he wrote in a note of Jaskinia (Muse, 24 Dec)
   if (d.key === 'Escape' ? !oknoMaKlawisze(e) : !rekaTu(e) || document.activeElement?.tagName !== 'IFRAME') return;
   // Ctrl+Z and Ctrl+Y come from a hand one at a time: the made-up ones stop at five in five seconds (Neon, 23 Dec; one count with what a tool asks for, 52f)
-  if ((d.ctrl || d.meta) && /^[zy]$/i.test(d.key) && !zywaCofaReka(e)) return;
+  if ((d.ctrl || d.meta) && /^[zy]$/i.test(d.key) && !zywaWSwojej(e, /y/i.test(d.key) || !!d.shift) && !zywaCofaReka(e)) return;
   const ev = new KeyboardEvent('keydown', { key: d.key, code: typeof d.code === 'string' ? d.code.slice(0, 30) : '', ctrlKey: !!d.ctrl, shiftKey: !!d.shift, altKey: !!d.alt, metaKey: !!d.meta, bubbles: true, cancelable: true });
   document.body.dispatchEvent(ev);
 }
@@ -19791,6 +19802,9 @@ function zywaCofaReka(e) {
   const teraz = Date.now(), c = (e.cofa = (e.cofa || []).filter(x => teraz - x < 5000)); if (c.length < 5) { c.push(teraz); return true; }
   if (!e.cofaT || teraz - e.cofaT > 5000) { e.cofaT = teraz; jtoast(t('Dalej cofaj w samej Jaskini: kliknij jej pasek u góry i Ctrl+Z.')); } return false;
 }
+/* A step that lies in the work this very window has open is not counted: a tool may write there anything as it is, and a man who paints goes back twenty strokes at once
+   (somebody else's hand, 25 Dec: every second quick Ctrl+Z in the textures was lost) */
+const zywaNacisniete = () => { const a = typeof navigator === 'object' && navigator.userActivation; return !a || a.isActive; }, zywaWSwojej = (e, ponow) => { const k = zywaKolej(ponow); return !!k && !!e.zywa && k.p.klucz === e.zywa && zywaNacisniete(); };
 /* What a tool opens right after his click moves his layout, and the stamp of a hand lasts as long as the browser remembers the click (about five seconds, every word of
    the tool renews it), so it cannot tell one click from two. One window in two and a half seconds then, three in fifteen (the second eyes, 24 Dec) */
 function zywaWolnoOtworzyc(e) {
@@ -19876,7 +19890,7 @@ async function zywaWiadomosc(e, d) {
     else if (d.co === 'zmien') {
       zywaPrzyjmij(p, e, d, odp);
     } else if (d.klawisz === true && (d.co === 'cofnij' || d.co === 'ponow')) { // Ctrl+Z pressed in a game that has an address of its own: the same key as anywhere else, so a panel moved a moment ago goes back before an older step of the work
-      const ponow = d.co === 'ponow'; if (oknoMaKlawisze(e0) && zywaCofaReka(e0) && !zywaKlawisz(ponow)) (ponow ? redo : undo)(); odp(true, null);
+      const ponow = d.co === 'ponow'; if (oknoMaKlawisze(e0) && (zywaWSwojej(e0, ponow) || zywaCofaReka(e0)) && !zywaKlawisz(ponow)) (ponow ? redo : undo)(); odp(true, null);
     } else if (d.co === 'cofnij' || d.co === 'ponow') {
       const r = zywaCofnij(p, { nr: Number.isInteger(d.nr) ? d.nr : undefined, razem: d.razem === true, ponow: d.co === 'ponow' });
       if (r && r.spor && typeof zywaPowiedzCofniete === 'function') zywaPowiedzCofniete(p, r, d.co === 'ponow'); // Ctrl+Z pressed in a tool and held back: he hears why, with „Cofnij oba”, as from the arrow above it (Fable, 24 Dec: the editor was silent)
@@ -26535,7 +26549,7 @@ function bbModel(j, mgr, missing) {
     if (tx.source && /^data:image\//.test(tx.source)) map = tl.load(tx.source);
     else if (tx.name) missing.add(tx.name);
     const mat = bbLook(map, CLAY);
-    mat.name = tx.name || 'texture ' + i;
+    mat.name = tx.name || 'texture ' + i; mat.userData.tekstura = i; // which picture of the file it wears: 'jaskinia/blockbench' puts a painted one there (ubierz)
     return { uuid: tx.uuid, uvw, uvh, mat };
   });
   const noTex = bbLook(null, CLAY);
@@ -31457,13 +31471,17 @@ function glZabierz(rz, p) { // record of the step → { wpis, m, sp }: it leaves
 /* Ctrl+Z of such a step, before its layout `L1` goes on the screen: every thing leaves the desk it lies on now, a closed one too, and stands here with what it says now */
 function glCofa(z, L1) {
   const D = glDod(L1), swoje = new Map(z.rz.filter(r => r.na).map(r => [r.na, r.id]));
-  for (const [r, { wpis, m }] of glZabierz(z.rz, z.p)) { if (m) r.m = m; if (wpis && D[r.id]) D[r.id] = Array.isArray(wpis.w) ? { ...wpis, w: wpis.w.map(x => swoje.get(x) || x) } : wpis; }
+  for (const [r, { wpis, m }] of glZabierz(z.rz, z.p)) {
+    if (m) r.m = m; if (!wpis || !D[r.id]) continue; const byl = JSON.stringify(D[r.id]), teraz = D[r.id] = Array.isArray(wpis.w) ? { ...wpis, w: wpis.w.map(x => swoje.get(x) || x) } : wpis; if (JSON.stringify(teraz) === byl) continue;
+    // written inside, so no step of this desk: the older steps that hold the words it went in with take the new ones too, or the next Ctrl+Z, of another thing, would bring the old words back (the second line, 25 Dec)
+    for (const k of arr(obj(hist[space.id]).undo)) if (k.L && JSON.stringify(glDod(k.L)[r.id]) === byl) { const P1 = glLuzno(k.L.podloga); P1.d.regula.dodane[r.id] = clone(teraz); k.L = { ...k.L, podloga: P1 }; }
+  }
   for (const k of GL.kafle) k.rysuj();
 }
 const glPonow = (z, L0) => glWloz(glDaj(z), z.rz, Object.fromEntries(z.rz.map(r => [r.id, glDod(L0)[r.id] || null]))); // Ctrl+Y, from the desk as it stands before the things leave it again
 /* whether the desk of this picture can take them; when not, he hears why, and nothing has moved. A desk with Start under its windows keeps nothing of its own, one that has not come from the house yet would lose what it has there */
 function glPrzyjmie(w, rzeczy) {
-  const sp = glZnany(w.p), P0 = sp && sp.L.podloga, nie = s => { jtoast(s, null, 8000); return false; }; if (!P0) return true;
+  const sp = glZnany(w.p), P0 = sp && sp.L.podloga, nie = s => { jtoast(s, null, 8000); return false; }; if (w.p === space.id) return nie(t('To obraz pulpitu, na którym to już leży.')); if (!P0) return true; // a picture of the desk he is on (copied out, pasted inside): the engine holds this desk as it was, so what is written past it is gone with its next step
   if (P0.start) return nie(t('Na pulpicie „{0}” leży Start, wspólny dla wszystkich. Połóż to na innym pulpicie.', spaceName(sp))); if (!P0.d) return nie(t('Pulpit „{0}” dopiero idzie z domu. Spróbuj za chwilę.', spaceName(sp)));
   return JSON.stringify(P0.d).length + JSON.stringify(rzeczy).length <= PODLOGA_ZNAKOW || nie(t('Pulpit „{0}” jest pełny: zdejmij z niego coś albo połóż to gdzie indziej.', spaceName(sp)));
 }

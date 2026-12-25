@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as W from '../twarz/warsztat-tekstur.mjs';
-import { kafel, piksele, barwyKafla, rgba, wiersz } from '../twarz/tekstury.mjs';
+import { kafel, piksele, barwyKafla, rgba, wiersz, klatkiZ } from '../twarz/tekstury.mjs';
 
 const nowy = (px, barwy, wiecej = {}) => ({ format: 'tekstury/1', bok: px.length, kafle: [{ id: 'k', nazwa: 'K', w: px[0].length, h: px.length, barwy, px: Object.fromEntries(px.map((t, y) => [String(y).padStart(2, '0'), t])), ...wiecej }] });
 const rzedy = (s, id = 'k') => { const k = kafel(s, id); return Array.from({ length: k.h }, (_, y) => wiersz(s, k, y)); };
@@ -84,4 +84,21 @@ test('kreska na warstwie rusza tylko swoje wiersze i przechodzi przez szew', () 
 test('paleta z pliku: Lospec .hex, GIMP .gpl, JASC .pal, sam tekst', () => {
   assert.deepEqual(W.paletaZTekstu('0d2b45\n203c56\n0d2b45\n'), ['#0d2b45', '#203c56']); assert.deepEqual(W.paletaZTekstu('GIMP Palette\nName: Zima\n#\n 13  43  69\tnoc\n255 236 214 śnieg\n'), ['#0d2b45', '#ffecd6']); assert.deepEqual(W.paletaZTekstu('JASC-PAL\r\n0100\r\n2\r\n13 43 69\r\n32 60 86\r\n'), ['#0d2b45', '#203c56']); assert.deepEqual(W.paletaZTekstu('barwy: #FF00aa, #00ff00'), ['#ff00aa', '#00ff00']); assert.deepEqual(W.paletaZTekstu('nic tu nie ma'), []);
   const s = nowy(['ab'], { ...B }); assert.deepEqual(W.paletaZTekstu(W.paletaDoHex(s, kafel(s, 'k'))), ['#000000', '#808080', '#ffffff']);
+});
+test('klatki: nowa staje za tą, na której stoi ręka, a przestawiane są obrazy, więc pod id kafla stoi zawsze pierwsza', () => {
+  const s = nowy(['ab', 'ab'], { ...B }), px = (id) => rzedy(s, id).join('/'); s.kafle.push({ id: 'inny', nazwa: 'Inny', w: 2, h: 2, barwy: {}, px: {} }); const k2 = W.nowaKlatka(s, 'k'), k3 = W.nowaKlatka(s, k2, { pusta: true }); assert.deepEqual(klatkiZ(s, 'k'), ['k', k2, k3]); assert.deepEqual(s.kafle.map((k) => k.id), ['k', k2, k3, 'inny']);
+  assert.equal(px(k2), 'ab/ab'); assert.equal(px(k3), '../..'); assert.equal(kafel(s, k2).barwy, undefined); W.maluj(s, k2, [[0, 0, 'c']]); W.maluj(s, k3, [[1, 1, 'c']]); const srodek = W.nowaKlatka(s, 'k'); assert.deepEqual(klatkiZ(s, 'k'), ['k', srodek, k2, k3], 'za pierwszą, nie na końcu'); W.usunKlatke(s, srodek);
+  assert.equal(W.przestawKlatke(s, k3, 0), 'k'); assert.deepEqual(klatkiZ(s, 'k').map(px), ['../.c', 'ab/ab', 'cb/ab'], 'trzecia na początek: jej obraz staje pod id kafla'); assert.deepEqual(klatkiZ(s, 'k'), ['k', k3, k2]);
+  assert.equal(W.przestawKlatke(s, 'k', 2), k3); assert.deepEqual(klatkiZ(s, 'k').map(px), ['ab/ab', 'cb/ab', '../.c'], 'pierwsza na koniec'); assert.deepEqual(klatkiZ(s, 'k'), ['k', k2, k3]); assert.equal(W.przestawKlatke(s, k2, 9), k2); assert.deepEqual(klatkiZ(s, 'k'), ['k', k3, k2], 'dalsze niosą swoje id ze sobą'); assert.equal(W.przestawKlatke(s, k2, 1), k2); assert.deepEqual(klatkiZ(s, 'k').map(px), ['ab/ab', 'cb/ab', '../.c']); assert.equal(s.kafle.at(-1).id, 'inny');
+  assert.equal(W.usunKlatke(s, 'k'), 'k', 'usunięta pierwsza: druga wchodzi na jej miejsce'); assert.deepEqual(klatkiZ(s, 'k').map(px), ['cb/ab', '../.c']); assert.equal(W.usunKlatke(s, k3), 'k'); assert.equal(W.usunKlatke(s, 'k'), null, 'ostatnia zostaje'); assert.deepEqual(s.kafle.map((k) => k.id), ['k', 'inny']);
+});
+test('klatki niosą warstwy i mapy, a pasek z obrazka tnie się w pionie i w poziomie', () => {
+  const s = nowy(['ab', 'cc', '.a', 'bb'], { ...B }, { wys: { '00': '0f', '02': '3' } }); W.nowaWarstwa(s, 'k', { n: 'Cień', px: { '03': 'aa' }, moc: 50, tryb: 'mnoz' }); assert.equal(W.tnijNaKlatki(s, 'k', 3), 0, 'na trzy się nie dzieli'); assert.equal(W.tnijNaKlatki(s, 'k', 2), 2); const [a, b] = klatkiZ(s, 'k').map((id) => kafel(s, id));
+  assert.deepEqual([a.w, a.h, b.w, b.h], [2, 2, 2, 2]); assert.deepEqual([a.warstwy.map((l) => l.px), b.warstwy.map((l) => l.px)], [[{ '00': 'ab', '01': 'cc' }, {}], [{ '00': '.a', '01': 'bb' }, { '01': 'aa' }]]); assert.deepEqual([a.wys, b.wys], [{ '00': '0f' }, { '00': '3' }]); assert.deepEqual([b.warstwy[1].moc, b.warstwy[1].tryb], [50, 'mnoz']); assert.equal(W.tnijNaKlatki(s, 'k', 2), 0, 'pocięty już jest');
+  const p = nowy(['abcc', 'ba..'], { ...B }); assert.equal(W.tnijNaKlatki(p, 'k', 2, { wBok: true }), 2); assert.deepEqual(klatkiZ(p, 'k').map((id) => rzedy(p, id)), [['ab', 'ba'], ['cc', '..']]);
+});
+test('kafel z klatkami powiela się i usuwa cały, a barwa używana tylko w klatce nie jest zbędna', () => {
+  const s = nowy(['ab', 'ab'], { ...B, d: '#ff0000', e: '#00ff00' }), k2 = W.nowaKlatka(s, 'k'); W.maluj(s, k2, [[0, 0, 'd']]); assert.deepEqual(W.zbedneBarwy(s, 'k').sort(), ['c', 'e']); const o = W.powielKafel(s, k2, { odmiana: true }), n = W.powielKafel(s, 'k'); assert.deepEqual(s.kafle.map((k) => k.id), ['k', k2, n, n + '-k2', o, o + '-k2']);
+  assert.equal(kafel(s, o).odmiana, 'k'); assert.deepEqual(kafel(s, o).barwy, {}); assert.deepEqual(barwyKafla(s, kafel(s, o + '-k2')), barwyKafla(s, kafel(s, 'k')), 'klatka odmiany maluje barwami wzoru'); assert.deepEqual(rgb(s, 0, 0, o + '-k2'), [255, 0, 0, 255]); assert.equal(kafel(s, n).odmiana, undefined); assert.equal(kafel(s, n + '-k2').klatkaZ, n);
+  W.usunKafel(s, k2); assert.deepEqual(s.kafle.map((k) => k.id), [n, n + '-k2', o, o + '-k2']); assert.equal(kafel(s, o).odmiana, undefined); assert.deepEqual(rgb(s, 0, 0, o + '-k2'), [255, 0, 0, 255], 'odmiana przejmuje barwy po usuniętym wzorze'); W.usunKafel(s, o); assert.deepEqual(s.kafle.map((k) => k.id), [n, n + '-k2']);
 });

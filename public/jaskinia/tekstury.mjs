@@ -12,6 +12,7 @@
 //   T.warstwy                Uint8Array, RGBA, bok×bok, warstwa za warstwą; kafel większy niż bok zajmuje kilka kolejnych: T.nr('mur', 1, 0)
 //   T.naZmiane((nry, inne) => …)   które warstwy się zmieniły; inne: true, gdy zmieniła się ich liczba albo kolejność (wtedy zbuduj tablicę od nowa)
 //   T.patrze('deski')        na co celuje gracz: edytor obok podsuwa ten kafel
+//   T.klatka('lawa')         numer warstwy klatki, która stoi w tej chwili, u każdego ta sama; tab.zegar() raz na klatkę obrazu rusza wszystko, co oblepione kaflem z klatkami
 //   tablica(THREE, T)        gotowa DataArrayTexture dla three.js, sama idzie za zmianami; normalne(T.wys('deski'), 32, 32) z wypukłości
 //   oblep(THREE, material, tab, { kafel: T.nr('deski') })   zwykły materiał three.js dostaje kafel bez UV: układa się po kształcie bryły, 32 piksele na metr; zwraca { kafel(nr), skala(x) }
 export const FORMAT = 'tekstury/1', PUSTY = '.';
@@ -27,7 +28,7 @@ export const jasnosc = (s) => { const [r, g, b] = rgba(s); return 0.2126 * r + 0
 export const kafel = (st, id) => (st && Array.isArray(st.kafle) ? st.kafle.find((k) => k && k.id === id) : null) || null;
 export const bokZ = (st) => clamp(Math.round(+(st && st.bok) || 32), 4, 256);
 export const rozmiar = (st, k) => [clamp(Math.round(+k.w || bokZ(st)), 1, 256), clamp(Math.round(+k.h || bokZ(st)), 1, 256)];
-export function barwyKafla(st, k) { const wzor = k.odmiana ? kafel(st, k.odmiana) : null; return { ...((wzor && wzor.barwy) || {}), ...(k.barwy || {}) }; }
+export function barwyKafla(st, k, gl = 0) { const wz = k.odmiana || k.klatkaZ, wzor = wz && gl < 3 ? kafel(st, wz) : null; return { ...(wzor ? barwyKafla(st, wzor, gl + 1) : {}), ...(k.barwy || {}) }; } // odmiana i klatka malują barwami wzoru
 export const TRYBY = { zwykla: (a, b) => b, mnoz: (a, b) => (a * b) / 255, ekran: (a, b) => 255 - ((255 - a) * (255 - b)) / 255, nakladka: (a, b) => (a < 128 ? (2 * a * b) / 255 : 255 - (2 * (255 - a) * (255 - b)) / 255), dodaj: (a, b) => Math.min(255, a + b) };
 export const warstwyKafla = (k) => (Array.isArray(k.warstwy) && k.warstwy.length ? k.warstwy : [{ id: '', px: k.px || {} }]);
 export function piksele(st, k, warstwy = warstwyKafla(k)) { // RGBA kafla; z warstw od spodu
@@ -58,7 +59,7 @@ export function maluj(s, id, pkt, naWarstwie = null) { // bez warstwy: na wierzc
   return ile;
 }
 // barwa → jej znak w tym kaflu; gdy jej nie ma, dostaje nowy
-export function znakBarwy(s, id, barwa) { const k = kafel(s, id), pal = barwyKafla(s, k), jest = Object.entries(pal).find(([, b]) => b.toLowerCase() === barwa.toLowerCase()); if (jest) return jest[0]; let n = 0; while (znak(n) in pal) n++; k.barwy = { ...(k.barwy || {}), [znak(n)]: barwa.toLowerCase() }; return znak(n); }
+export function znakBarwy(s, id, barwa) { const k0 = kafel(s, id), k = (k0.klatkaZ && kafel(s, k0.klatkaZ)) || k0, pal = barwyKafla(s, k0), jest = Object.entries(pal).find(([, b]) => b.toLowerCase() === barwa.toLowerCase()); if (jest) return jest[0]; let n = 0; while (znak(n) in pal) n++; k.barwy = { ...(k.barwy || {}), [znak(n)]: barwa.toLowerCase() }; return znak(n); }
 export const odcienie = (st, k) => Object.entries(barwyKafla(st, k)).sort((a, b) => jasnosc(a[1]) - jasnosc(b[1])); // [[znak, barwa], …] od najciemniejszej
 
 /* ---------- wypukłość ---------- */
@@ -79,8 +80,30 @@ export function cechy(st, k) {
   for (let i = 0; i < w * h; i++) { o[i * 4] = n ? n[i * 4] : 128; o[i * 4 + 1] = n ? n[i * 4 + 1] : 128; o[i * 4 + 2] = p ? p[i] * 17 : 0; o[i * 4 + 3] = s ? s[i] * 17 : 0; } return o;
 }
 
+// kto trzyma barwę `z` tego kafla (on sam, pierwsza klatka albo wzór odmiany) i kto maluje barwami kafla `id`: odmiany, klatki i on sam
+const wyzej = (st, k) => (k.klatkaZ || k.odmiana ? kafel(st, k.klatkaZ || k.odmiana) : null), droga = (st, k) => { const l = []; for (let q = k; q && l.length < 4; q = wyzej(st, q)) l.push(q); return l; };
+export const czyjaBarwa = (st, k, z) => droga(st, k).find((q) => q.barwy && z in q.barwy) || k;
+export const malujaBarwami = (st, id) => ((st && st.kafle) || []).filter((k) => k && droga(st, k).some((q) => q.id === id));
+
+/* ---------- klatki ----------
+   Ruch to kilka kafli po kolei: pierwsza klatka to sam kafel, następne mają `klatkaZ` z jego id, stoją za nim w tej kolejności, biorą jego barwy i maluje się je tak samo.
+   `tempo` na pierwszym: ile milisekund trwa takt. Klatka stoi jeden takt albo tyle, ile mówi jej `trwa`. `ruch` na pierwszym: 'wahadlo' (tam i z powrotem) albo 'wstecz', bez niego w koło */
+export const TEMPO = 120, pierwszaZ = (st, id) => { const k = kafel(st, id); return k && k.klatkaZ && kafel(st, k.klatkaZ) ? k.klatkaZ : id; };
+export const klatkiZ = (st, id) => { const w = pierwszaZ(st, id); return kafel(st, w) ? [w, ...st.kafle.filter((k) => k && k.klatkaZ === w).map((k) => k.id)] : []; };
+export const tempoZ = (st, id) => clamp(Math.round(+(kafel(st, pierwszaZ(st, id)) || {}).tempo || TEMPO), 20, 5000);
+export const trwaZ = (k) => clamp(Math.round(+(k && k.trwa) || 1), 1, 100);
+export function taktyZ(st, id) { // która klatka stoi w kolejnych taktach całego ruchu
+  const l = klatkiZ(st, id), r = l.length > 1 ? kafel(st, l[0]).ruch : ''; return (r === 'wstecz' ? l.slice().reverse() : r === 'wahadlo' ? [...l, ...l.slice(1, -1).reverse()] : l).flatMap((i) => Array(trwaZ(kafel(st, i))).fill(i));
+}
+const TAKTY = new WeakMap(), takty = (st, id) => { if (!st || !Object.isFrozen(st)) return taktyZ(st, id); let m = TAKTY.get(st), t; if (!m) TAKTY.set(st, m = new Map()); t = m.get(id); if (!t) m.set(id, t = taktyZ(st, id)); return t; }; // gra pyta o to przy każdym obrazie, a stan z pracy jest zamrożony
+export const klatkaW = (st, id, ms) => { const t = takty(st, id); return t.length > 1 ? t[Math.floor(Math.max(0, ms) / tempoZ(st, id)) % t.length] : id; };
+// czasy klatek z pliku (ms) → wspólny takt i ile taktów stoi każda
+export function taktZ(czasy) {
+  const c = czasy.map((x) => clamp(Math.round((+x || 100) / 10) * 10, 20, 60000)), nwd = (a, b) => (b ? nwd(b, a % b) : a); let t = c.reduce(nwd); if (t < 20) t = 20; const naj = Math.max(...c); if (naj / t > 100) t = naj / 100; t = Math.min(5000, Math.round(t)); return { tempo: t, trwa: c.map((x) => clamp(Math.round(x / t), 1, 100)) };
+}
+
 /* ---------- odmiany ---------- */
-export const odmianyZ = (st, id) => { const w = (kafel(st, id) || {}).odmiana || id; return ((st && st.kafle) || []).filter((k) => k && (k.id === w || k.odmiana === w)).map((k) => k.id); };
+export const odmianyZ = (st, id) => { const p = pierwszaZ(st, id), w = (kafel(st, p) || {}).odmiana || p; return ((st && st.kafle) || []).filter((k) => k && (k.id === w || k.odmiana === w)).map((k) => k.id); }; // bez klatek: te mają swoje klatkiZ
 // ta sama odmiana w tym samym miejscu świata, na każdym komputerze; współrzędne całkowite, także ujemne
 export const los3 = (x, y, z = 0) => { let n = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 2147483647 ^ 0x5bd1e995)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 
@@ -108,9 +131,11 @@ export async function tekstury({ scena, jk = globalThis.jk } = {}) {
   };
   wez(); praca.na((_s, info) => { if (info && info.start) return; const { nry, inne } = wez(); if (nry.length || inne) for (const f of sluchaja) f(nry, inne); });
   const nr = (id, i = 0, j = 0) => { const o = uklad.od.get(id); return o ? o.n + (((j % o.b) + o.b) % o.b) * o.a + (((i % o.a) + o.a) % o.a) : -1; };
-  let patrzy = null;
+  let patrzy = null; const teraz = () => (praca.teraz ? praca.teraz() : Date.now()), klatka = (id, ms = teraz()) => nr(klatkaW(praca.stan, id, ms)); let odNr = null, zUkladu = null;
+  // numer warstwy, którą ktoś oblepił → warstwa klatki, która stoi teraz; kafel bez klatek oddaje siebie
+  const ruch = (n, ms = teraz()) => { if (zUkladu !== uklad) { zUkladu = uklad; odNr = new Map(uklad.spis.map((id) => [uklad.od.get(id).n, id])); } const id = odNr.get(n); return id === undefined ? n : klatka(id, ms); };
   return {
-    praca, nr, get bok() { return uklad.bok; }, get ile() { return uklad.ile; }, get spis() { return uklad.spis; }, get warstwy() { return warstwy; }, get cechy() { return cech || cechyWez(); }, // cechy liczą się dopiero, gdy ktoś o nie zapyta
+    praca, nr, klatka, ruch, get bok() { return uklad.bok; }, get ile() { return uklad.ile; }, get spis() { return uklad.spis; }, get warstwy() { return warstwy; }, get cechy() { return cech || cechyWez(); }, // cechy liczą się dopiero, gdy ktoś o nie zapyta
     odmiany: (id) => odmianyZ(praca.stan, id).map((x) => nr(x)), odmiana: (id, x, y, z) => { const l = odmianyZ(praca.stan, id); return nr(l[Math.floor(los3(x, y, z) * l.length)] || id); },
     wys: (id) => wypuklosc(praca.stan, kafel(praca.stan, id)), naZmiane: (f) => { sluchaja.add(f); return () => sluchaja.delete(f); },
     patrze: (id) => { if (id === patrzy) return; patrzy = id; praca.tu({ kafel: id || null, gra: true }); }, zamknij: () => { sluchaja.clear(); if (praca.zamknij) praca.zamknij(); },
@@ -120,6 +145,7 @@ export async function tekstury({ scena, jk = globalThis.jk } = {}) {
 export function tablica(THREE, T, { naNowa } = {}) {
   const jedna = (dane, sRGB) => { const t = new THREE.DataArrayTexture(new Uint8Array(dane), T.bok, T.bok, Math.max(1, T.ile)); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; if (sRGB) t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.needsUpdate = true; return t; };
   const o = { tekstura: jedna(T.warstwy, true), cechy: jedna(T.cechy, false) }; // cechy: normalna, połysk i świecenie, tak jak oddaje je cechy() wyżej
+  o.zegar = (ms) => { if (T.ruch) for (const u of o.materialy || []) { const n = T.ruch(u.nr, ms); if (u.tkW.value !== n) u.tkW.value = n; } };
   o.zamknij = T.naZmiane((nry, inne) => {
     if (inne) { o.tekstura.dispose(); o.cechy.dispose(); o.tekstura = jedna(T.warstwy, true); o.cechy = jedna(T.cechy, false); for (const u of o.materialy || []) { u.tkT.value = o.tekstura; u.tkC.value = o.cechy; } if (naNowa) naNowa(o.tekstura, o.cechy); return; }
     const n = T.bok * T.bok * 4; for (const [t, dane] of [[o.tekstura, T.warstwy], [o.cechy, T.cechy]]) { const d = t.image.data; for (const nr of nry) { d.set(dane.subarray(nr * n, nr * n + n), nr * n); if (t.addLayerUpdate) t.addLayerUpdate(nr); } t.needsUpdate = true; }
@@ -132,7 +158,7 @@ export function tablica(THREE, T, { naNowa } = {}) {
 export const naBryle = 'vec2 tkUV(vec3 p, vec3 n) { vec3 a = abs(n); return a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? vec2(-sign(n.x) * p.z, -p.y) : vec2(sign(n.z) * p.x, -p.y); }';
 export const naBryleJs = (p, n) => { const x = Math.abs(n.x), y = Math.abs(n.y), z = Math.abs(n.z); return y > x && y > z ? [p.x, p.z] : x > z ? [-Math.sign(n.x) * p.z, -p.y] : [Math.sign(n.z) * p.x, -p.y]; }; // to samo dla ręki, która maluje po bryle
 export function oblep(THREE, material, tab, { kafel: nr = 0, skala = 1, naMetr = 32 } = {}) {
-  const bok = () => tab.tekstura.image.width || 32, u = { tkT: { value: tab.tekstura }, tkC: { value: tab.cechy }, tkW: { value: nr }, tkG: { value: (naMetr * skala) / bok() } }; let sk = skala;
+  const bok = () => tab.tekstura.image.width || 32, u = { tkT: { value: tab.tekstura }, tkC: { value: tab.cechy }, tkW: { value: nr }, tkG: { value: (naMetr * skala) / bok() } }; let sk = skala; Object.defineProperty(u, 'nr', { value: nr, writable: true }); // którą warstwę wziął: zegar chodzi od niej po klatkach
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u); const po = (gdzie, co) => { s.fragmentShader = s.fragmentShader.replace(gdzie, gdzie + '\n' + co); };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\ncentroid varying vec3 tkP;\nvarying vec3 tkN;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntkP = position;\ntkN = normal;');
@@ -143,5 +169,5 @@ export function oblep(THREE, material, tab, { kafel: nr = 0, skala = 1, naMetr =
     if (s.fragmentShader.includes('vViewPosition')) po('#include <normal_fragment_maps>', '{ vec2 m = tkM.rg * 2.0 - 1.0; if (dot(m, m) > 0.0002) { vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), a = cross(q1, normal), b = cross(normal, q0); vec2 s0 = dFdx(tkQ), s1 = dFdy(tkQ); vec3 T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float d = max(dot(T, T), dot(B, B)); d = d == 0.0 ? 0.0 : inversesqrt(d); normal = normalize(T * d * m.x - B * d * m.y + normal * sqrt(max(0.0, 1.0 - dot(m, m)))); } }');
   };
   material.customProgramCacheKey = () => 'jaskinia-kafel-2'; material.needsUpdate = true; tab.materialy = (tab.materialy || new Set()).add(u);
-  return { kafel: (n) => { u.tkW.value = n; }, skala: (x) => { sk = x; u.tkG.value = (naMetr * sk) / bok(); }, zdejmij: () => tab.materialy.delete(u) };
+  return { kafel: (n) => { u.nr = u.tkW.value = n; }, skala: (x) => { sk = x; u.tkG.value = (naMetr * sk) / bok(); }, zdejmij: () => tab.materialy.delete(u) };
 }
