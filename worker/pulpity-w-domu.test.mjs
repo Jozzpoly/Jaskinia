@@ -297,6 +297,12 @@ test('treść nie ustępuje wskazaniu bez rzeczy, a niedoszłe „wspólne” ni
   assert.ok(scalPodloge(cz, o, t2).v.d.regula.dodane[rzeczNa(0)[0]], 'to, co było tylko tutaj, zostaje');
 });
 
+test('stara karta tej samej przeglądarki wpisuje do wspólnej pamięci gołe wskazanie z domu: treść, którą ta karta ma, zostaje; odwrotnie treść wypiera wskazanie', () => {
+  const t = pulpit(3), inna = pulpit(2), w = { v: 1, w: 'rz1', h: odciskD(inna.d), a: 5 };
+  for (const b of [undefined, t, inna, w, { ...w, h: odciskD(t.d) }]) assert.deepEqual(scalPodloge(b, t, w), { v: t, przegrany: null });
+  assert.deepEqual(scalPodloge(w, w, t).v, t); assert.deepEqual(scalPodloge(undefined, w, t).v, t);
+});
+
 test('odcisk nie zależy od kolejności pól', () => {
   assert.equal(odciskD({ uklad: { a: 1, b: 2 } }), odciskD({ uklad: { b: 2, a: 1 } }));
 });

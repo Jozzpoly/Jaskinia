@@ -66,8 +66,9 @@ function trzy(b, o, t, wglab, licz) {
 export function scalPodloge(b, o, t) {
   const hb = odciskPodlogi(b), ho = odciskPodlogi(o), ht = odciskPodlogi(t);
   if (ho === ht) return { v: zTrescia(o) || !zTrescia(t) ? o : t, przegrany: null };
-  // treścią nigdy nie przykrywamy wskazania na coś, czego w domu nie ma
-  if (zTrescia(o) && wskazaniem(t) && !t.w) return { v: o, przegrany: null };
+  // samo wskazanie nigdy nie przykrywa treści, którą tu mamy: z domu przychodzi już sklejone, więc gołe niesie albo coś, czego w domu nie ma, albo stara
+  // karta tej samej przeglądarki, która przepisała je z domu do wspólnej pamięci (25 XII: karteczka z ostatnich sekund znikała)
+  if (zTrescia(o) && wskazaniem(t)) return { v: o, przegrany: null };
   // „wspólne”, które nigdy do domu nie doszło (czeka, bez rzeczy), nie dowodzi, że ta strona nic nie zmieniła: wtedy sumujemy
   const niedoszle = wskazaniem(b) && !!b.czeka && !b.w;
   if (ho === hb && !(niedoszle && zTrescia(o) && zTrescia(t))) return { v: t, przegrany: null };
