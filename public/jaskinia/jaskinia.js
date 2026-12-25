@@ -9061,6 +9061,9 @@ const EN = {
   'Pójdą też Twoje słowa przy krokach:': 'Your words at the steps will go too:', 'Popraw słowo przy tym kroku': 'Change the word at this step', 'Powiedz, jak poszło: stanie przy tym kroku i pójdzie, gdy oddasz': 'Say how it went: it stays at this step and goes when you hand it back',
   'dopisz słowo': 'add a word', 'Słowo przy kroku: {0}': 'A word at the step: {0}', 'Jak poszło?': 'How did it go?', 'słowo przy kroku': 'a word at a step', 'usunięte słowo przy kroku': 'a word at a step removed',
   'wczoraj': 'yesterday', '{0} mies. temu': '{0} months ago', 'ponad rok temu': 'over a year ago', '{0} roku temu': x => String(x).replace(',', '.') + ' years ago', 'nr {0}': 'no. {0}', 'ostatnia zmiana': 'last change', 'do zagrania': 'to play',
+  // 26 Dec 2026: one place for his projects
+  ' i ': ' and ', '{0} pokazują te same projekty co Start. Zdjąć obie zakładki?': '{0} show the same projects as Start. Take both tabs off?', '{0} pokazuje te same projekty co Start. Zdjąć tę zakładkę?': '{0} shows the same projects as Start. Take the tab off?',
+  'Zdejmij': 'Take off', 'zdjęte zakładki: {0}': 'tabs taken off: {0}', '{0}: w koszu. Zostaje Start.': '{0}: in the trash. Start stays.',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -16551,7 +16554,7 @@ function setSpace(id) {
   renderTabs(); updateUndoUI();
   apply();
   for (const wid of allIds()) refreshWin(wid);
-  persist(); nowyUklad(sp); pasekAdresu();
+  persist(); nowyUklad(sp); stareZakladki(sp); pasekAdresu();
 }
 /* his own layout of before stays his; once in a browser he hears what the starting one is now, and one click takes it (Ctrl+Z gives his back) */
 const NOWE_UKLADY = { start: 'Start ma nowy układ: jedna duża przestrzeń, a obok karta zaznaczonego projektu.', granie: 'Granie ma nowy układ: gra stoi na całą wysokość okna.', projekt: 'Projekt ma nowy układ: notatki nie stoją już dwa razy.' };
@@ -16560,6 +16563,22 @@ function nowyUklad(sp) {
   const k = 'jaskinia:nowy-uklad:' + sp.preset;
   if (lsGet(k) || !storageOK) return;
   setTimeout(() => { if (space !== sp || lsGet(k)) return; lsSet(k, '1'); jtoast(t(NOWE_UKLADY[sp.preset]), { label: t('Weź ten układ'), act: () => resetSpace(sp.id) }, 15000); }, 2500);
+}
+/* „stary przegląd i sciana projektuw będzie raczej usuwane (…) nie potrzebuję 3 rzeczy w jaskini walczących o tą samą moją atencję” (25 Dec, 21:29): what these two show, Start shows too.
+   On Start he is asked whether they may go, and it is his click that takes them off; both wait in the trash, one Ctrl+Z gives both back. Asked twice at most, on two different days */
+const STARE_ZAKLADKI = ['przeglad', 'sciana'];
+function stareZakladki(sp) {
+  const k = 'jaskinia:stare-zakladki', dzis = new Date().toDateString(), byly = () => arr((lsGet(k) || '').split('|')).filter(Boolean), stoja = () => store.spaces.filter(x => STARE_ZAKLADKI.includes(x.preset));
+  if (phone || !storageOK || !maStart(sp.L) || !stoja().length || byly().length > 1 || byly().includes(dzis)) return;
+  setTimeout(() => {
+    const l = stoja(); if (space !== sp || miejsceJa !== true || !l.length || l.length >= store.spaces.length || byly().length > 1 || byly().includes(dzis)) return; lsSet(k, [...byly(), dzis].join('|'));
+    const nazwy = l.map(spaceName).join(t(' i '));
+    jtoast(l.length > 1 ? t('{0} pokazują te same projekty co Start. Zdjąć obie zakładki?', nazwy) : t('{0} pokazuje te same projekty co Start. Zdjąć tę zakładkę?', nazwy), { label: t('Zdejmij'), act: () => {
+      let kosz = []; const zdejmij = () => { kosz = stoja().map(x => deleteSpace(x.id, true)).filter(Boolean).map(x => x.id); }; zdejmij(); lsSet(k, 'raz|dwa');
+      const krok = krokWspolny(t('zdjęte zakładki: {0}', nazwy), () => { const tu = store.cur; for (const id of [...kosz].reverse()) restoreTrash(id, true); if (store.spaces.some(x => x.id === tu)) setSpace(tu); }, [], { ponow: zdejmij });
+      jtoast(t('{0}: w koszu. Zostaje Start.', nazwy), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } });
+    } }, 40000);
+  }, 3500);
 }
 function uniqueName(base) {
   let n = base, i = 2;
@@ -30187,6 +30206,7 @@ function route(hash, inner) {
   if (zak && !v) {
     const sp = store.spaces.find(s => s.preset === zak);
     if (sp && !(inner && ROUTE_WIN[zak])) { setSpace(sp.id); return true; }
+    if (zak === 'przeglad') { const st = store.spaces.find(x => x.preset === 'start') || store.spaces.find(x => maStart(x.L)); if (st) { setSpace(st.id); return true; } } // he took that tab off: its projects are on Start (26 Dec)
     if (!ROUTE_WIN[zak]) { addSpace(t(PRESETS[zak]), presetLayout(zak), zak); return true; }
   }
   if (k === 'uklad' && v) {

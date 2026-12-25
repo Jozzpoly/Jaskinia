@@ -61,6 +61,7 @@ function route(hash, inner) {
   if (zak && !v) {
     const sp = store.spaces.find(s => s.preset === zak);
     if (sp && !(inner && ROUTE_WIN[zak])) { setSpace(sp.id); return true; }
+    if (zak === 'przeglad') { const st = store.spaces.find(x => x.preset === 'start') || store.spaces.find(x => maStart(x.L)); if (st) { setSpace(st.id); return true; } } // he took that tab off: its projects are on Start (26 Dec)
     if (!ROUTE_WIN[zak]) { addSpace(t(PRESETS[zak]), presetLayout(zak), zak); return true; }
   }
   if (k === 'uklad' && v) {
