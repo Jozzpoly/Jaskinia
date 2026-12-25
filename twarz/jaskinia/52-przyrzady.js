@@ -151,7 +151,8 @@ addEventListener('message', ev => {
   if (d.type === 'postoj') { postojSlyszy(e, d); return; } // a game says whether it stands while he writes (52n-postoj.js)
   if (d.type === 'played' || d.type === 'recorded') { if (jazdaUmie(e)) jazdaSlyszy(e, d); return; } // the same ride again (52l-przejazd.js)
   if (e.okno ? oknoWiadomosc(e, d) : graPyta(e, d)) return; // a window from the house, and a game that asks for a menu, a message or a question (52d-okno-rzecz.js)
-  if (d.type === 'klawisz' && !e.okno && e.zywa && (d.ctrl || d.meta) && !d.alt && /^[zy]$/i.test(d.key)) { oknoKlawisz(e, d); return; } // a game on a living work: his Ctrl+Z in it is the same Ctrl+Z as everywhere (until 23 Dec it went nowhere); its other keys are its own
+  // a game gives back what it did not use: Ctrl+Z and Ctrl+Y on a living work, the same as everywhere (until 23 Dec they went nowhere), and a bare N and T, the panel and the shelf of the window under the hand (Fable's hand, 24 Dec: over a game both were silent). Its other keys are its own
+  if (d.type === 'klawisz' && !e.okno && !d.alt && (d.ctrl || d.meta ? e.zywa && /^[zy]$/i.test(d.key) : !d.shift && /^[nt]$/i.test(d.key))) { oknoKlawisz(e, d); return; }
   if (d.type === 'skrot' && document.activeElement !== e.frame && !rekaWOknie(e)) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
   if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
     if (e.gosc && d.co === 'calosc') toggleMax(e.id);

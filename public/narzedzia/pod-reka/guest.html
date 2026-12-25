@@ -22,6 +22,7 @@
   .zn:hover { color: var(--jk-tekst); border-color: var(--jk-ciche); } .zn.on { color: var(--jk-tlo); background: var(--jk-akcent); border-color: var(--jk-akcent); } .zn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .zn i { width: 7px; height: 7px; border-radius: 50%; background: var(--jk-akcent); } .zn.on i { background: currentColor; } #rz i { background: var(--ob); border-radius: 1px; width: 3px; height: 11px; }
   :root { --ob: #6aa8ff; } @supports (color: light-dark(red, red)) { :root { --ob: light-dark(#1f63c9, #6aa8ff); } }
+  #bezpas { padding: 6px 10px; font-size: 12px; line-height: 1.35; border-left: 3px solid var(--jk-reka); border-bottom: 1px solid var(--jk-linia); background: color-mix(in srgb, var(--jk-reka) 9%, transparent); } #bezpas[hidden] { display: none; }
   #obokpas { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 11.5px; color: var(--jk-ciche); border-bottom: 1px solid var(--jk-linia); } #obokpas[hidden] { display: none; } #obokpas b { color: var(--ob); } #obokpas button { margin-left: auto; }
   #zest { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--jk-linia); background: color-mix(in srgb, var(--jk-plyta) 70%, transparent); } #zest[hidden] { display: none; } #zest small { color: var(--jk-ciche); font-size: 11px; margin-right: 2px; }
   .nzw { font: inherit; width: 9em; height: 24px; box-sizing: border-box; border-radius: 5px; border: 1px solid var(--jk-reka); background: var(--jk-tlo); color: inherit; padding: 0 7px; outline: 0; }
@@ -73,6 +74,7 @@
 <body class="jk">
 <header><b id="n"></b><span id="k"></span></header>
 <div id="pasek" hidden><input id="szukaj" type="text" placeholder="Szukaj…" aria-label="Szukaj części" autocomplete="off" spellcheck="false"><button class="zn" id="zm" title="Tylko to, co zmieniłeś"><i></i><span></span></button><button class="zn" id="rz" title="Tylko to, czym się różnią"><i></i><span></span></button><button class="zn" id="ko" title="Losuj wartości" aria-label="Losuj wartości"><svg viewBox="0 0 16 16"><path d="M3.2 3.2h9.6v9.6H3.2z M5.9 5.9v.01 M10.1 5.9v.01 M8 8v.01 M5.9 10.1v.01 M10.1 10.1v.01"/></svg></button></div>
+<div id="bezpas" hidden role="status"></div>
 <div id="obokpas" hidden><span>Niebieskie: <b></b></span><button class="zn" id="owez">Weź wszystkie</button></div>
 <div id="lacze"><span id="lt"></span><button class="jk-guzik" id="lx">Zostaw</button></div>
 <main id="m"></main>
@@ -212,6 +214,8 @@ let czyja = null;
 function rysuj(stan) {
   if (p.klucz !== czyja) { czyja = p.klucz; zwiniete = new Map(Object.entries((p.widok && p.widok.zw) || {})); slowo = tylko = ''; $('#szukaj').value = ''; } // inna praca: jej zwinięcia, a szukanie od nowa
   $('#n').textContent = p.nazwa || 'Pod ręką'; $('#k').textContent = p.klucz ? (p.krokow ? p.krokow + (p.krokow === 1 ? ' krok' : p.krokow < 5 ? ' kroki' : ' kroków') : '') : '';
+  // gra pod ręką nie ma suwaków, a niżej stoją cudze: powiedz to wprost (Jozz, 25 XII, przy dwóch Coopege)
+  const bez = p.reka; $('#bezpas').hidden = !bez; if (bez) $('#bezpas').textContent = '„' + bez.nazwa + '” nie ma suwaków.' + (p.klucz ? ' Te niżej są z: ' + p.nazwa + (bez.otwarta ? ', z innego okna.' : ', a tej pracy nie masz teraz otwartej.') : '');
   pasek(stan); if (!p.klucz) { szkielet = ''; pola.clear(); $('#m').replaceChildren(el('div', { class: 'pusto' }, 'Dotknij okna, w którym coś budujesz. Jego części staną tutaj, z każdego narzędzia tak samo.')); return; }
   const k = p.klucz + (filtrem() ? '?' + klucz([...przeszly]) : ksztalt(stan)) + klucz(p.laczy.map((x) => [x.do, x.nazwa]));
   const trzyma = szkielet.startsWith(p.klucz) && wRece(); // świat rośnie sam: lista obok się wydłuża, a pod palcem nic nie może się przerysować
