@@ -6,7 +6,6 @@
 const WSZ = { el: null, siatka: null, obce: null, filtrEl: null, filtr: '', zazn: null, nazwa: null, klik: 0, barwy: null, obs: null };
 const wszAsp = () => (phone ? 4 / 3 : (stage.clientWidth || 1600) / (stage.clientHeight || 900));
 const wszScena = () => (phone ? { w: 1600, h: 1200 } : { w: stage.clientWidth || 1600, h: stage.clientHeight || 900 });
-const wszMniejRuchu = () => document.documentElement.dataset.motion === 'less' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---- one step of history for a move that touches more than one tab: Ctrl+Z takes it back, from the overlay and after it ---- */
 function krokWspolny(label, cofnij, karty = []) {
@@ -132,7 +131,7 @@ function wszZaznacz(id) {
 
 /* ---- the scene shrinks into its picture, and the chosen picture grows into the scene ---- */
 function wszPrzejscie(mini, wejscie) {
-  if (wszMniejRuchu() || !mini || !WSZ.el.animate) return 0;
+  if (ruchMniej() || !mini || !WSZ.el.animate) return 0;
   const s = stageRect(), m = mini.getBoundingClientRect(), g = WSZ.siatka.getBoundingClientRect(); if (!m.width || !s.width) return 0;
   const k = s.width / m.width, tx = s.left - g.left - (m.left - g.left) * k, ty = s.top - g.top - (m.top - g.top) * k;
   const duzy = { transform: `translate(${tx}px, ${ty}px) scale(${k})` }, maly = { transform: 'none' }, ms = 210, o = { duration: ms, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'both' };
