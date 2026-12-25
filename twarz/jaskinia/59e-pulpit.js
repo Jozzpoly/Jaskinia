@@ -77,7 +77,7 @@ function pulpitKolumny(k0) {
 /* what makes a desk this desk: how the windows stand and what each one is. The numbers of windows and what a tool writes into its state by itself do not count
    (a blind hand, 24 Dec: „zmieniłeś go” over a desk nobody had touched, and a dot for a version that was already on the screen) */
 function pulpitOdcisk(L0) {
-  const W = L0.wins || {}, okno = id => { const w = W[id] || {}, st = w.st || {}, g = st.gosc && st.gosc.id; return [w.type, w.pin || 0, w.title || 0, st.wersja || 0, st.rzecz || 0, st.note || 0, g || String(st.url || '').replace(/[?#].*$/, '') || 0]; };
+  const W = L0.wins || {}, okno = id => { const w = W[id] || {}, st = w.st || {}, g = st.gosc && st.gosc.id; return [w.type, w.odbior ? 0 : w.pin || 0, w.title || 0, st.wersja || 0, st.rzecz || 0, st.note || 0, g || String(st.url || '').replace(/[?#].*$/, '') || 0]; };
   const idz = n => (n.t === 'w' ? okno(n.id) : [n.d, Math.round(n.r * 100), idz(n.a), idz(n.b)]), okna = [L0.tree ? idz(L0.tree) : 0, (L0.floats || []).map(f => [okno(f.id), ...[f.x, f.y, f.w, f.h].map(v => Math.round(v * 100))])];
   const d = L0.podloga && L0.podloga.d, R0 = (d && d.regula) || {}, D = R0.dodane || {}, M = (d && d.uklad && d.uklad.miejsca) || {}; // what lies on the desk: a thing added, taken away or carried is a change too
   if (d) okna.push([Object.keys(D).sort().map(id => [id, D[id].r, D[id].id || D[id].okno || D[id].repo || D[id].url || D[id].tekst || (D[id].w || []).join() || 0, D[id].moja || 0]), Object.keys(R0.ukryte || {}).sort(), Object.keys(M).sort().filter(id => (M[id].zrodlo || M[id].z || 'reka') === 'reka').map(id => [id, Math.round(M[id].x / 8), Math.round(M[id].y / 8)])]);
@@ -95,7 +95,8 @@ const pulpitRuch = body => fetch(new URL('/api/srodowisko/ruch', location.href).
 
 /* ---------- opening ---------- */
 /* one window from an agent's words. Names as he sees them; what Jaskinia does not know stands as an empty window that says so, and the rest of the desk opens */
-async function pulpitOkno(o, nie) {
+async function pulpitOkno(o, nie) { const w = await pulpitOkno1(o, nie); if (o.idzie && w.pin && typeOf(w).follows) w.odbior = 1; return w; } // `idzie`: shows this project first and then goes with the one he selects
+async function pulpitOkno1(o, nie) {
   const st = o.stan && typeof o.stan === 'object' && !Array.isArray(o.stan) ? clone(o.stan) : {}, repo = pulpitProjekt;
   const typ = x => { const m = String(x || '').trim().toLowerCase(); return m ? Object.keys(TYPES).find(k => k !== 'wybor' && (k === x || String(TYPES[k].name).toLowerCase() === m || String(t(TYPES[k].name)).toLowerCase() === m)) : null; };
   const pusty = co => { nie.push(co); return { type: 'wybor', z: 1, pin: null, st: {} }; }, okno = (type, w = {}) => ({ type, z: 1, pin: null, st, ...w });
@@ -133,7 +134,7 @@ async function pulpitUklad(c, nie = []) {
     const drzewo = P.length && !pod ? pulpitCiecie(P, e => leaf(ids.get(e))) : null;
     if (drzewo) { const L1 = { tree: drzewo, wins, floats: [], max: null, focus: ids.get(P[0]), stats: {} }; return validLayout(L1, TYPES) ? L1 : null; }
     // any other arrangement is a desk with its windows lying on it (54c-podloga.js)
-    return pulpitNaPulpicie(P.map(e => { const w = wins[ids.get(e)]; return { typ: w.type, st: w.st, pin: w.pin, nazwa: w.title, ...e.r }; }));
+    return pulpitNaPulpicie(P.map(e => { const w = wins[ids.get(e)]; return { typ: w.type, st: w.st, pin: w.pin, odbior: w.odbior, nazwa: w.title, ...e.r }; }));
   }
   const kol = pulpitKolumny(c.kolumny); if (!kol.length) return null; // columns are a grid; „pulpit” beside them lies under it
   const wins = {}, taken = new Set(), ids = new Map(); let ile = 0;
@@ -214,8 +215,9 @@ async function pulpitWyslij(sp, nazwa, tekst, zNotatkami, osobno, komu = '', obu
   if (sp.id !== store.cur) setSpace(sp.id);
   for (const id of allIds()) { const a = adresOkna(id); if (a && a.zostaw) { const r = await zywaZostaw(a.zostaw); if (!r || !r.ok) return { blad: t('Praca „{0}” nie weszła do domu, więc pulpit też nie.', a.nazwa) }; } }
   for (const w of Object.values(L.wins)) if (w.st && w.st.zywa) { const p = ZYWE.get(w.st.zywa); if (p && p.dom) w.st.zywaDom = p.dom.id; }
-  // a window that follows the selected project keeps the project it shows here: on another desk another one is selected
-  const L1 = pulpitCzyste(L, zNotatkami); for (const w of Object.values(L1.wins)) if (typeOf(w).follows && !w.pin && R[store.sel]) w.pin = store.sel;
+  // A window that follows the selected project keeps the project it shows here, because on another desk another one is selected; and it keeps following: the first project chosen by hand
+  // there moves it (select, 50-shell.js). Until 25 Dec it stayed nailed for good, and a window that followed and one that was pinned came out of the same desk alike (Astra)
+  const L1 = pulpitCzyste(L, zNotatkami); for (const w of Object.values(L1.wins)) if (typeOf(w).follows && !w.pin && R[store.sel]) { w.pin = store.sel; w.odbior = 1; }
   const { slowami, szkic } = pulpitOpis(), nt = zNotatkami ? referencedNotes([sp]) : {};
   const d0 = (sp.dom && sp.dom.c) || {}, dalej = arr(d0.dalej), zrobione = pulpitOdhaczone(sp), naCzym = tekst || d0.na_czym || '';
   const cechy = { nazwa, ...(tekst ? { poco: tekst.slice(0, 1200) } : d0.poco ? { poco: d0.poco } : {}), ...(naCzym ? { na_czym: naCzym.slice(0, 600) } : {}), ...(dalej.length ? { dalej } : {}), ...(zrobione.length ? { zrobione } : {}), ...(komu ? { komu } : {}), okna: slowami, szkic, slad: pulpitOdcisk(L1), uklad: { v: 1, L: L1, views: viewsOf(L) }, ...(Object.keys(nt).length ? { notatki: nt } : {}) };

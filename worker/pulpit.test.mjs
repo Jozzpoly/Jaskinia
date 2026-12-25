@@ -37,6 +37,10 @@ test('PL7. ten sam pulpit na drugim komputerze ma ten sam odcisk, choć okna maj
   const L = (a, b, r = 0.5, st = {}) => ({ tree: { t: 's', d: 'row', r, a: { t: 'w', id: a }, b: { t: 'w', id: b } }, wins: { [a]: { type: 'gra', pin: 'JV', st }, [b]: { type: 'rozmowa', st: { watek: 'x' } } }, floats: [] }), o = P.pulpitOdcisk(L('a', 'b'));
   assert.equal(P.pulpitOdcisk(L('q7', 'q9', 0.501, { zywaDom: 'd', panele: { n: { w: 3 } } })), o); assert.notEqual(P.pulpitOdcisk(L('a', 'b', 0.62)), o); assert.notEqual(P.pulpitOdcisk(L('a', 'b', 0.5, { wersja: 'abc' })), o); assert.ok(o.length > 6); assert.ok(P.pulpitOdcisk({ wins: {} }));
 });
+test('PL10. okno, które idzie za wyborem, oddane z projektem na pierwszy rzut oka, ma ten sam odcisk co u nadawcy, a przypięte inny', () => {
+  const L = (w) => ({ tree: { t: 'w', id: 'a' }, wins: { a: { type: 'karta', st: {}, ...w } }, floats: [] }), idzie = P.pulpitOdcisk(L({ pin: null }));
+  assert.equal(P.pulpitOdcisk(L({ pin: 'JV', odbior: 1 })), idzie); assert.notEqual(P.pulpitOdcisk(L({ pin: 'JV' })), idzie);
+});
 test('PL8. migawka niesie pulpit spod okien: bez karteczek, dopóki nie powie inaczej (także z teczek i z miejsc), adresy bez zapytań, a wejście zostaje nietknięte', () => {
   const L = { tree: null, wins: {}, floats: [], stanowisko: { x: 0.2 }, podloga: { v: 1, d: { uklad: { miejsca: { 'd:kartka1': { x: 1, y: 1 }, 'd:link001': { x: 2, y: 2 } } }, regula: { dodane: { 'd:kartka1': { r: 'notatka', tekst: 'TAJNE' }, 'd:link001': { r: 'link', url: 'https://x.pl/a?k=SEKRET#f' }, 'd:teczka1': { r: 'teczka', w: ['d:kartka1', 'd:link001'] } } } } } };
   const bez = P.pulpitCzyste(L), t = JSON.stringify(bez); assert.ok(!/TAJNE|SEKRET|kartka1|stanowisko/.test(t)); assert.equal(bez.podloga.d.regula.dodane['d:link001'].url, 'https://x.pl/a'); assert.deepEqual(bez.podloga.d.regula.dodane['d:teczka1'].w, ['d:link001']); assert.equal(L.podloga.d.regula.dodane['d:kartka1'].tekst, 'TAJNE');

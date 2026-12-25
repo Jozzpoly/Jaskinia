@@ -1284,13 +1284,13 @@ function zoomPlynnieOkno(id, z, x, y, min = 1) {
 function togglePin(id) {
   const w = L.wins[id];
   if (!w) return;
-  if (w.pin) commit(t('odpięcie okna {0}', tname(id)), () => { w.pin = null; });
+  if (w.pin) commit(t('odpięcie okna {0}', tname(id)), () => { w.pin = null; delete w.odbior; });
   else commit(t('przypięcie okna {0} do {1}', tname(id), R[store.sel]?.short), () => { w.pin = store.sel; });
 }
 function pickProject(id, name) {
   const w = L.wins[id];
   if (!w || !R[name]) return;
-  if (w.pin) commit(t('przypięcie okna {0} do {1}', tname(id), R[name].short), () => { w.pin = name; });
+  if (w.pin && !w.odbior) commit(t('przypięcie okna {0} do {1}', tname(id), R[name].short), () => { w.pin = name; });
   else select(name, 'picker');
 }
 function setStats(patch) {
@@ -1302,6 +1302,7 @@ function setStats(patch) {
 function select(name, via) {
   if (!R[name]) return;
   const changed = store.sel !== name;
+  for (const w of Object.values(L.wins)) if (w.odbior) { delete w.odbior; w.pin = null; } // a desk somebody left: its following windows showed what he was looking at; from the first choice here they go with it
   if (changed) { store.sel = name; updateSelStyle(); renderSelBox(); persist(); logEv(t('zaznaczony: {0}', R[name].short)); }
   pasekAdresu();
   for (const id of allIds()) { refreshWin(id); RT.get(id)?.onSel?.(name); panelNRysuj(id); }

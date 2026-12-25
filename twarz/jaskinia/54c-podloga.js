@@ -96,7 +96,7 @@ function pdlOkna(L1, okna) {
   const wziete = new Set(), W = stage.clientWidth || 1600, Hh = (stage.clientHeight || 900) - PP_PAS, stoja = [];
   for (const o of arr(okna).slice(0, 12)) {
     if (!o || !TYPES[o.typ]) continue; const id = newWinId(wziete), ma = ['x', 'y', 'w', 'h'].every(k => Number.isFinite(o[k])), r = ma ? { x: o.x * W, y: o.y * Hh, w: o.w * W, h: o.h * Hh } : wolneMiejsceOkna({ w: (o.w || 0.42) * W, h: (o.h || 0.7) * Hh }, { w: W, h: Hh }, stoja); stoja.push(r);
-    L1.wins[id] = { type: o.typ, z: 1, pin: o.pin && R[o.pin] ? o.pin : null, ...(o.nazwa ? { title: String(o.nazwa).slice(0, 60) } : {}), st: { ...obj(o.st) } }; L1.floats.push({ id, x: r.x / W, y: r.y / (Hh + PP_PAS), w: r.w / W, h: r.h / (Hh + PP_PAS), anchor: null }); L1.focus = id;
+    L1.wins[id] = { type: o.typ, z: 1, pin: o.pin && R[o.pin] ? o.pin : null, ...(o.odbior && o.pin && R[o.pin] ? { odbior: 1 } : {}), ...(o.nazwa ? { title: String(o.nazwa).slice(0, 60) } : {}), st: { ...obj(o.st) } }; L1.floats.push({ id, x: r.x / W, y: r.y / (Hh + PP_PAS), w: r.w / W, h: r.h / (Hh + PP_PAS), anchor: null }); L1.focus = id;
   }
 }
 /* a new tab that is a desk. szkic: the same sketch an agent leaves for Start (przestrzen/uklady.mjs, czystySzkic); without a pattern the desk is empty and holds only what the sketch lays */
