@@ -63,7 +63,7 @@ export const odcienie = (st, k) => Object.entries(barwyKafla(st, k)).sort((a, b)
 
 /* ---------- wypukłość ---------- */
 // mapy: ta sama siatka pikseli, zamiast barwy cyfra 0–f; SPOKOJ to wartość tam, gdzie nikt nic nie namalował
-export const MAPY = { wys: 'Wypukłość', polysk: 'Połysk', swiatlo: 'Świecenie' }, SPOKOJ = { wys: 7, polysk: 0, swiatlo: 0 };
+export const MAPY = { wys: 'Relief', polysk: 'Połysk', swiatlo: 'Światło' }, SPOKOJ = { wys: 7, polysk: 0, swiatlo: 0 };
 export function mapa(st, k, m) { if (!k || !k[m]) return null; const [w, h] = rozmiar(st, k), o = new Uint8Array(w * h); for (let y = 0; y < h; y++) { const t = String(k[m][klucz(y)] || ''); for (let x = 0; x < w; x++) { const v = parseInt(t[x], 16); o[y * w + x] = Number.isNaN(v) ? SPOKOJ[m] : v; } } return o; }
 export const wypuklosc = (st, k) => mapa(st, k, 'wys');
 // wysokości 0–15 → normalne RGBA; brzegi zawinięte, bo kafel się powtarza
@@ -127,6 +127,7 @@ export function tablica(THREE, T, { naNowa } = {}) {
   return o;
 }
 // Kafel na zwykłym materiale three.js, bez UV: ściana bierze go z tej strony, w którą patrzy, w układzie samej bryły, więc deska jedzie z pokładem, a nie pływa po świecie.
+// `centroid`: bez tego na krawędzi klocka wygładzanie czytało piksel z drugiej strony kafla i rysowało jasną nitkę.
 // Barwa materiału zostaje jako odcień (biała: kafel taki, jaki jest); światło, cień i mgła działają jak dotąd, a wypukłość, połysk i świecenie kafla wchodzą w nie same.
 export const naBryle = 'vec2 tkUV(vec3 p, vec3 n) { vec3 a = abs(n); return a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? vec2(-sign(n.x) * p.z, -p.y) : vec2(sign(n.z) * p.x, -p.y); }';
 export const naBryleJs = (p, n) => { const x = Math.abs(n.x), y = Math.abs(n.y), z = Math.abs(n.z); return y > x && y > z ? [p.x, p.z] : x > z ? [-Math.sign(n.x) * p.z, -p.y] : [Math.sign(n.z) * p.x, -p.y]; }; // to samo dla ręki, która maluje po bryle
@@ -134,8 +135,8 @@ export function oblep(THREE, material, tab, { kafel: nr = 0, skala = 1, naMetr =
   const bok = () => tab.tekstura.image.width || 32, u = { tkT: { value: tab.tekstura }, tkC: { value: tab.cechy }, tkW: { value: nr }, tkG: { value: (naMetr * skala) / bok() } }; let sk = skala;
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u); const po = (gdzie, co) => { s.fragmentShader = s.fragmentShader.replace(gdzie, gdzie + '\n' + co); };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 tkP;\nvarying vec3 tkN;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntkP = position;\ntkN = normal;');
-    po('#include <common>', 'precision highp sampler2DArray;\nuniform sampler2DArray tkT;\nuniform sampler2DArray tkC;\nuniform float tkW;\nuniform float tkG;\nvarying vec3 tkP;\nvarying vec3 tkN;\nvec4 tkM;\nvec2 tkQ;\n' + naBryle);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\ncentroid varying vec3 tkP;\nvarying vec3 tkN;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntkP = position;\ntkN = normal;');
+    po('#include <common>', 'precision highp sampler2DArray;\nuniform sampler2DArray tkT;\nuniform sampler2DArray tkC;\nuniform float tkW;\nuniform float tkG;\ncentroid varying vec3 tkP;\nvarying vec3 tkN;\nvec4 tkM;\nvec2 tkQ;\n' + naBryle);
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ntkQ = tkUV(tkP, tkN) * tkG;\ntkM = texture(tkC, vec3(tkQ, tkW));\ndiffuseColor *= texture(tkT, vec3(tkQ, tkW));');
     po('#include <roughnessmap_fragment>', 'roughnessFactor *= 1.0 - 0.94 * tkM.b;');
     po('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * tkM.a * 3.0;');
