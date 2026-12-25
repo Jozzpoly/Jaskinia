@@ -253,9 +253,9 @@ function pulpitZostaw(id, anchor) {
   const nt = h('input', { type: 'checkbox' }), stan = h('small', { class: 'pl-stan', role: 'status' });
   // who gets it: an agent the house can wake, or whoever comes. The one who left it stands chosen
   const agenci = [...(RZ.ucz || [])].filter(([l, rola]) => rola === 'agent' && RZ.budza && RZ.budza.has(l)).map(([l]) => wlZLoginu(l)), skoro = pulpitC(sp), zost = skoro && skoro.autor && !pulpitJego(skoro.autor) ? wlZLoginu(skoro.autor) : '';
-  if (sp.proba && zost && !agenci.includes(zost)) agenci.unshift(zost); let komu = agenci.includes(zost) ? zost : 'ktokolwiek'; const obudz = h('input', { type: 'checkbox' }), obudzW = h('label', { class: 'pl-obudz' }, obudz, ' ' + t('obudź od razu (zużyje limit)'));
-  const chipy = h('div', { class: 'pl-komu', role: 'group', 'aria-label': t('Kto ma to dostać') }, h('small', { text: t('Dla kogo:') }), ...[...agenci, 'ktokolwiek'].map(a => h('button', { class: 'btn mini', type: 'button', 'aria-pressed': String(a === komu), 'data-k': a, text: a, onclick: e => { komu = a; for (const b of chipy.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === e.currentTarget)); obudzW.hidden = a === 'ktokolwiek'; } })));
-  obudzW.hidden = komu === 'ktokolwiek';
+  const budze = new Set(agenci); if (zost && !agenci.includes(zost)) agenci.unshift(zost); let komu = agenci.includes(zost) ? zost : 'ktokolwiek'; const obudz = h('input', { type: 'checkbox' }), obudzW = h('label', { class: 'pl-obudz' }, obudz, ' ' + t('obudź od razu (zużyje limit)'));
+  const chipy = h('div', { class: 'pl-komu', role: 'group', 'aria-label': t('Kto ma to dostać') }, h('small', { text: t('Dla kogo:') }), ...[...agenci, 'ktokolwiek'].map(a => h('button', { class: 'btn mini', type: 'button', 'aria-pressed': String(a === komu), 'data-k': a, text: a, onclick: e => { komu = a; for (const b of chipy.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === e.currentTarget)); obudzW.hidden = !budze.has(a); } })));
+  obudzW.hidden = !budze.has(komu); // whom the house cannot wake reads it when he comes
   const karteczki = Object.values((L.podloga && L.podloga.d && L.podloga.d.regula && L.podloga.d.regula.dodane) || {}).filter(w => w && w.r === 'notatka').length;
   const wyslij = osobno => {
     if (idzie) return; idzie = true; stan.textContent = t('Zostawiam…');

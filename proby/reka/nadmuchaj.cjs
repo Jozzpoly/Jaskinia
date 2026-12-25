@@ -1,7 +1,7 @@
 // Nadmuchaj (25 XII 2026, Opus czatu): Ściana i mapa to dwa stany jednego okna. Jego pomysł z 16 XI: „co gdyby był przełącznik który nagle nadmuchiwał by wszystkie projekty,
 // tak aby zajmowały całe okno tak jak jest to w przeglądzie”. A: z kart robi się mapa w tym samym okienku; B: i z powrotem, co do piksela, z kartą przestawioną ręką; C: Ctrl+Z; D: odświeżenie;
 // E: klik w środku lotu trafia w projekt; F: bez ruchu nic nie leci; G: w Przeglądzie to samo z drugiej strony; H: telefon. node nadmuchaj.cjs <adres domu> [folder]; NODE_PATH do Playwrighta
-const { chromium } = require('playwright'), fs = require('fs'); const [BAZA, OUT = '/tmp/nadmuchaj'] = process.argv.slice(2); fs.mkdirSync(OUT, { recursive: true });
+const { chromium } = require('playwright'), fs = require('fs'); const [BAZA, OUT] = process.argv.slice(2); fs.mkdirSync(OUT, { recursive: true });
 let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + JSON.stringify(d).slice(0, 420) : '')); };
 (async () => {
   const b = await chromium.launch(), bledy = [], strona = async (o = {}, adres = '/jaskinia/#sciana') => { const c = await b.newContext({ viewport: { width: 1500, height: 860 }, colorScheme: 'dark', ...o }); await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch { /* bez pamięci */ } }); await c.route((u) => !u.href.startsWith(BAZA) && !/^(data|blob):/.test(u.href), (r) => r.abort()); const p = await c.newPage(); p.on('pageerror', (e) => bledy.push(e.message.slice(0, 200))); await p.goto(BAZA + adres, { waitUntil: 'load' }); await p.waitForTimeout(2200); return { c, p }; };
