@@ -45,7 +45,7 @@ export function rzedy(ids, W, H) {
 }
 const POSTURY = { poziom: (o) => (o.w >= o.h ? o : { w: o.h, h: o.w }), pion: (o) => (o.w < o.h ? o : { w: o.h, h: o.w }) };
 // Reguła wzoru zachowuje to, co jest jego wyborem o rzeczach, a nie o ich ułożeniu: skład kafli, rodziny z ręki, ich nazwy, drabinę.
-const ZOSTAJE = ['sklad', 'rodziny', 'nazwy', 'drabina', 'dodane', 'ukryte', 'tlo'];
+const ZOSTAJE = ['sklad', 'rodziny', 'nazwy', 'drabina', 'dodane', 'ukryte', 'tylko', 'tlo'];
 const zReguly = (regula, x) => ({ v: 1, ...Object.fromEntries(ZOSTAJE.filter((k) => regula && regula[k] !== undefined).map((k) => [k, kopia(regula[k])])), ...x });
 export const WZORY = Object.freeze([
   ['waga', 'Żywsze większe', 'rodziny w ramkach, a kto żyje, ten jest większy'],
@@ -65,7 +65,7 @@ export function wzor(ktory, { rzeczy, rodziny = [], okno, regula = null, naSceni
   const o = okno && okno.w > 0 && okno.h > 0 ? okno : { w: 1600, h: 1000 }, miara = regula && regula.miara && regula.miara !== 'eq' ? regula.miara : 'a90';
   const bezRamek = (f) => zReguly(regula, { miara: 'eq', grupuj: 'nic', z: 'reka', drzewa: Object.fromEntries(Object.entries(POSTURY).map(([p, ob]) => [p, { v: 1, korzen: { g: '*', nag: false, w: f(ob(o), p) }, podpis: '' }])) });
   // jak świeżo włączony komputer: projekty zostają w Jaskini, a na nim leży to, co sam położy (polozone.mjs)
-  if (ktory === 'pusty') { const { dodane: _d, ...R } = zReguly(regula, { miara, ramki: false, twarz: 'kafel', styk: false }); return { regula: { ...R, ukryte: Object.fromEntries(rzeczy.filter((r) => !r.dodane).map((r) => [r.id, 1])) }, miejsca: {}, grupy: [], t: 0 }; }
+  if (ktory === 'pusty') { const { dodane: _d, ...R } = zReguly(regula, { miara, ramki: false, twarz: 'kafel', styk: false }); if (R.tylko) return { regula: { ...R, tylko: {} }, miejsca: {}, grupy: [], t: 0 }; return { regula: { ...R, ukryte: Object.fromEntries(rzeczy.filter((r) => !r.dodane).map((r) => [r.id, 1])) }, miejsca: {}, grupy: [], t: 0 }; }
   // jak pulpit w Windowsie: małe kafle w kolumnach od lewej, rodzina przy rodzinie, a w niej najświeższe pierwsze; to, co sam położył, zostaje, gdzie leży
   if (ktory === 'teczki') {
     const wg = new Map(); for (const r of swieze) if (!r.dodane && r.rodzina && !r.luzem) { if (!wg.has(r.rodzina)) wg.set(r.rodzina, []); wg.get(r.rodzina).push(r); } const nazwa = new Map(rodziny.map((f) => [String(f.id), f.nazwa])), klucz = (k) => 'd:t' + String(k).toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, 20).padEnd(6, '0');

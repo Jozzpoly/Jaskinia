@@ -70,6 +70,7 @@ function remapLayout(src, taken = new Set(), views = null) {
   nl.tree = mapLeaves(nl.tree, l => leaf(map[l.id] || l.id));
   nl.floats = nl.floats.map(f => ({ ...f, id: map[f.id], ...(f.przy ? { przy: map[f.przy] } : {}), anchor: f.anchor ? { ...f.anchor, leaves: (f.anchor.leaves || []).map(x => map[x] || x) } : null }));
   nl.max = nl.max ? map[nl.max] || null : null; nl.focus = nl.focus ? map[nl.focus] || null : null;
+  if (nl.podloga && nl.podloga.d) { delete nl.podloga.w; delete nl.podloga.h; } // the copy's desk is its own thing, also in the house
   nl.closed = []; delete nl.slady; // a copy starts without the source's closed windows and without the places they left
   if (views && store) for (const [o, n] of Object.entries(map)) if (views[o]) store.views[n] = clone(views[o]);
   return nl;
@@ -175,7 +176,8 @@ function repair(st) {
   if (!R[st.sel]) st.sel = defaultSel();
   st.saved = st.saved.filter(x => x && typeof x.id === 'string' && x.data && typeof x.data === 'object' && (x.kind === 'space' || x.kind === 'all'));
   st.trash = st.trash.filter(x => x && typeof x.id === 'string' && typeof x.kind === 'string').slice(0, TRASH_MAX);
-  for (const k of Object.keys(st.views)) if (!seenWin.has(k) || !st.views[k] || typeof st.views[k] !== 'object') delete st.views[k];
+  const pulpity = new Set(good.filter(sp => sp.L.podloga).map(sp => 'p:' + sp.id)); // where his eye stood over a desk under the windows (54c-podloga.js)
+  for (const k of Object.keys(st.views)) if (!(seenWin.has(k) || pulpity.has(k)) || !st.views[k] || typeof st.views[k] !== 'object') delete st.views[k];
   return st;
 }
 /* ---------- windows of this card alone ----------
@@ -224,7 +226,7 @@ function zOknamiKarty(st, lista) {
     const sp = st.spaces.find(s => s.id === x.u) || st.spaces.find(s => s.id === st.cur) || st.spaces[0];
     if (!sp || sp.L.wins[x.id]) continue;
     sp.L.wins[x.id] = x.w;
-    if (x.f) sp.L.floats.push(x.f); else sp.L.tree = splitAt(sp.L.tree, leafIds(sp.L.tree)[0], 'bottom', x.id, 0.5);
+    if (x.f) sp.L.floats.push(x.f); else if (!sp.L.tree) sp.L.floats.push({ id: x.id, x: 0.2, y: 0.1, w: 0.6, h: 0.78, anchor: null }); else sp.L.tree = splitAt(sp.L.tree, leafIds(sp.L.tree)[0], 'bottom', x.id, 0.5);
     for (const b of arr(x.boki)) if (!sp.L.wins[b.f.id]) { sp.L.wins[b.f.id] = b.w; sp.L.floats.push(b.f); }
     if (x.max) { sp.L.max = x.id; sp.L.lens = x.lens; }
     if (x.fokus) sp.L.focus = x.id;
@@ -358,20 +360,19 @@ function mergeSpace(bv, ov, tv) {
   out.name = nm.s.name; out.preset = nm.s.preset; out.purpose = nm.s.purpose; if (nm.s.dom) out.dom = clone(nm.s.dom); else delete out.dom;
   out.L = { ...clone(sh.s.L), stats: clone(qu.s.L.stats), focus: qu.s.L.focus, wins: {} };
   const ids = new Set([...leafIds(out.L.tree), ...arr(out.L.floats).map(f => f.id)]);
+  if (pul.v) out.L.podloga = clone(pul.v); else delete out.L.podloga;
+  if (!out.L.tree && !out.L.podloga) out.L.podloga = clone(sh.s.L.podloga || nowaPodloga()); bezPustejPodlogi(out.L);
   for (const id of ids) out.L.wins[id] = wins[id] ? JSON.parse(wins[id]) : (sh.s.L.wins[id] ? clone(sh.s.L.wins[id]) : { type: 'wybor', z: 1, pin: null, st: {} });
   if (out.L.focus && !ids.has(out.L.focus)) out.L.focus = null;
   if (out.L.max && !ids.has(out.L.max)) out.L.max = null;
-  if (pul.v) out.L.podloga = pul.v; else delete out.L.podloga;
   return { v: JSON.stringify(out), clash: !!(sh.clash || nm.clash || wm.lost.length || pul.przegrany), pulpit: pul.przegrany ? sT : null };
 }
 // by the things on the desk (pulpity-w-domu.mjs, a module: it comes in with the house, 55-feedback.js); without it the desk is taken whole
-let scalPodloge = null;
+let scalPulpituModul = null;
 function scalPulpit(sB, sO, sT) {
-  const b = sB && sB.L.podloga, o = sO.L.podloga, t0 = sT.L.podloga, j = JSON.stringify;
-  if (scalPodloge) return scalPodloge(b, o, t0);
-  if (j(o) === j(t0) || j(t0) === j(b)) return { v: o, przegrany: null };
-  if (j(o) === j(b)) return { v: t0, przegrany: null };
-  return { v: o || t0, przegrany: o ? t0 : null };
+  const b = sB && sB.L.podloga, o = sO.L.podloga, t0 = sT.L.podloga;
+  if (scalPulpituModul) return scalPulpituModul(b, o, t0);
+  const w = scalPodloge(b, o, t0); return { v: w.p, przegrany: w.clash ? t0 : null }; // 10-model.js
 }
 /* what lost a real conflict on a desk also waits among the saved layouts, with its name and the hour */
 function pulpitDoZapisanych(zapisy, strona) {
@@ -386,7 +387,7 @@ function pulpitDoZapisanych(zapisy, strona) {
    page under /dom/ has changed, is his: the first version judged by the shape alone, and a note he had pinned on the wall went away without
    a copy (second line, 23 Dec) */
 function startowy(sp) {
-  if (sp.start !== 1 || !PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || sp.purpose || arr(sp.L.floats).length || sp.L.max) return false;
+  if (sp.start !== 1 || !PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || sp.purpose || arr(sp.L.floats).length || sp.L.max || sp.L.podloga) return false;
   if (Object.values(sp.L.wins).some(w => w.pin || w.title || arr(obj(w.st).notes).length || obj(w.st).note)) return false;
   return [UKLADY, DAWNE_UKLADY].some(U => U[sp.preset] && ksztaltUkladu(sp.L) === wzorUkladu(U[sp.preset]));
 }
