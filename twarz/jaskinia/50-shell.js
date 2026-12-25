@@ -2900,7 +2900,7 @@ function ramkaZTarcza(frame, r = null) {
   const okno = () => wr.closest('.win');
   frame.addEventListener('pointerenter', e => {
     wr.dataset.nad = '1';
-    if (e.pointerType === 'touch' || niesie || drag || root.classList.contains('dragging')) return; // a finger has no keys
+    if (e.pointerType === 'touch' || reka58 || drag || root.classList.contains('dragging')) return; // a finger has no keys
     const w = okno(), id = w?.dataset.id;
     if (!id || !L.wins[id] || document.activeElement === frame) return;
     if (piszeWPolu()) { w.classList.add('gra-czeka'); return; }
