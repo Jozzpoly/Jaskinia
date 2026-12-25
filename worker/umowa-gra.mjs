@@ -189,4 +189,5 @@ Co warto wiedzieć:
   - Koło auta: kapsuła w poprzek, szeroka jak bieżnik, tylko dla gruntu (filter.categoryBits), i walec bez gęstości dla całej reszty. Sama kula przewraca auto na krawędzi rampy i odpycha się od słupka, którego opona nie dotyka; sam walec (32 boki) drży i 99% czasu nie dotyka ziemi.
   - Podaj w opisie od i do, nawet bardzo szeroko: z nich biorą się suwaki, los i cztery wersje obok siebie.
   - Osobny wątek: new Worker(URL.createObjectURL(new Blob([kod]))), zwykły, bez type: 'module' (tego piaskownica nie puszcza). W środku await import(adres); adres daj mu z okna: import.meta.resolve('box3d').
+  - Kilka rdzeni naraz: import Box3D from 'box3d.js/mt-inline', dalej wszystko tak samo, a świat dostaje wd.workerCount = 4 (najwyżej 8). Dom odgradza wtedy samo to okno i nic poza nim się nie zmienia. 3000 spadających kostek na jego komputerze: 10,9 ms na jednym rdzeniu, 3,8 na czterech. W Firefoksie i Safari ta sama nazwa liczy na jednym. Własny silnik na wątkach też wstanie: wystarczy, że w kodzie stoi SharedArrayBuffer.
 `.split('\n');

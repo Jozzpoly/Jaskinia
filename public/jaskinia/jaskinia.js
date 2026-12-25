@@ -17067,7 +17067,7 @@ function guestPath(u) { try { const x = new URL(u, location.href); return x.orig
    there by itself, but only when the browser says Sec-Fetch-Dest and holds no older answer of /gosc/ in its cache; asked
    for straight, every browser gets it (second line, 15 Dec). The window's own state keeps the tool's address. */
 const ramkaGoscia = u => guestPath(u) ? String(u).replace('/gosc/', '/gosc-okno/') : u;
-const LIVE_ALLOW = 'fullscreen; xr-spatial-tracking; gamepad; autoplay; clipboard-write; accelerometer; gyroscope; magnetometer; screen-wake-lock';
+const LIVE_ALLOW = 'fullscreen; xr-spatial-tracking; gamepad; autoplay; clipboard-write; accelerometer; gyroscope; magnetometer; screen-wake-lock; cross-origin-isolated *';
 // a game he does not see does not play either (another tab, a game put aside): its picture stands still there anyway. Tried in
 // Edge 159: the sound is interrupted while the frame is hidden and goes on when it is back; other browsers ignore this line
 const LIVE_CICHO = "; media-playback-while-not-visible 'none'";
