@@ -32,14 +32,14 @@ test('BI1. każda nazwa prowadzi do pliku, który jest, a w pliku jest to, co m�
 });
 test('BI2. mapę importu dostaje tylko narzędzie, które bierze bibliotekę, i tylko z tym, co bierze; reszta ani bajtu', () => {
   const mapa = (h) => { const m = mapaBibliotek(h); return m ? Object.keys(JSON.parse(m.replace(/<[^>]*>/g, '')).imports) : null; };
-  for (const n of readdirSync(P('/narzedzia'))) { const g = P(`/narzedzia/${n}/guest.html`); if (existsSync(g)) assert.deepEqual(mapa(readFileSync(g, 'utf8')), { zejscie: ['jaskinia/mieszkancy'], tekstury: ['jaskinia/tekstury'] }[n] || null, n); }
+  for (const n of readdirSync(P('/narzedzia'))) { const g = P(`/narzedzia/${n}/guest.html`); if (existsSync(g)) assert.deepEqual(mapa(readFileSync(g, 'utf8')), { zejscie: ['jaskinia/mieszkancy'], tekstury: ['three', 'jaskinia/tekstury', 'jaskinia/warsztat-tekstur', 'three/addons/environments/RoomEnvironment.js'] }[n] || null, n); }
   assert.deepEqual(mapa(`<script type="module">import * as THREE from 'three';</script>`), ['three']); assert.deepEqual(mapa('<p>three wise men, box3d</p>'), null);
   assert.deepEqual(mapa(`import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js"`), ['three/addons/loaders/GLTFLoader.js', 'three']); assert.deepEqual(mapa('const B = await import(`box3d`)'), ['box3d']);
   assert.equal(mapa(`<script type="importmap">{"imports":{"three":"data:text/javascript,1"}}</script><script type="module">import 'three'</script>`), null, 'własna mapa zostaje jego');
 });
 test('BI3. piaskownica: skrypt tylko z wymienionych plików, żadnego folderu, gwiazdki ani adresu poza domem; reszta zamknięta jak była', () => {
   const c = Object.fromEntries(cspGoscia('https://dom.test').split('; ').map((x) => [x.split(' ')[0], x.split(' ').slice(1)]));
-  assert.deepEqual(c['script-src'], ["'unsafe-inline'", "'unsafe-eval'", 'blob:', ...PLIKI_BIBLIOTEK.map((p) => 'https://dom.test' + p)]); assert.ok(PLIKI_BIBLIOTEK.length < 10 && PLIKI_BIBLIOTEK.every((p) => ['/jaskinia/modele.mjs', '/jaskinia/mieszkancy.mjs', '/jaskinia/wyspa.mjs', '/jaskinia/sterowanie.mjs', '/jaskinia/tekstury.mjs'].includes(p) || /^\/klocki\/[a-z0-9.-]+\.mjs$/.test(p)));
+  assert.deepEqual(c['script-src'], ["'unsafe-inline'", "'unsafe-eval'", 'blob:', ...PLIKI_BIBLIOTEK.map((p) => 'https://dom.test' + p)]); assert.ok(PLIKI_BIBLIOTEK.length < 11 && PLIKI_BIBLIOTEK.every((p) => ['/jaskinia/modele.mjs', '/jaskinia/mieszkancy.mjs', '/jaskinia/wyspa.mjs', '/jaskinia/sterowanie.mjs', '/jaskinia/tekstury.mjs', '/jaskinia/warsztat-tekstur.mjs'].includes(p) || /^\/klocki\/[a-z0-9.-]+\.mjs$/.test(p)));
   assert.deepEqual([c['default-src'], c['connect-src'], c['worker-src'], c['img-src'], c['frame-src'], c['form-action'], c['base-uri'], c.sandbox], [["'none'"], ['data:', 'blob:'], ['blob:'], ['data:', 'blob:'], ["'none'"], ["'none'"], ["'none'"], ['allow-scripts', 'allow-pointer-lock']]);
 });
 // 25 XII 2026: turniej silników pod nowy projekt; ten sam gruz na czterech rdzeniach liczy się prawie trzy razy szybciej

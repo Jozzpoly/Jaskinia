@@ -99,6 +99,8 @@ export function zbuduj() {
     'sterowanie.mjs': czytaj(T('sterowanie.mjs')),
     // te same tekstury w edytorze i w każdej grze ('jaskinia/tekstury'): kafel jako tekst, warstwy dla karty graficznej
     'tekstury.mjs': czytaj(T('tekstury.mjs')),
+    // to, co przy kaflu umie ręka: warstwy, kształty, zaznaczenie, rampy ('jaskinia/warsztat-tekstur')
+    'warsztat-tekstur.mjs': czytaj(T('warsztat-tekstur.mjs')),
     // Przestrzeń: moduły ES ładowane przez import() z 54-przestrzen.js (bez zmian, jak trzy wyżej)
     ...Object.fromEntries(readdirSync(T('przestrzen')).filter((f) => f.endsWith('.mjs')).sort().map((f) => ['przestrzen/' + f, czytaj(T('przestrzen', f))])),
   };
