@@ -323,6 +323,16 @@ test('ZO35. po kliknięciu zegar gry nie zapisuje mapy bez końca, gra bez włas
   const e = K.okno('e', NARZEDZIE({ nazwa: 'Wyspa', kolumny: { '0,0': 'p' } }, 'Edytor')); await e.gotowe; const p = K.ZYWE.get(K.LIVE.get('e').zywa); Object.assign(p, { dom: { id: MAPA }, format: 'mapa-klockow/2' }); K.S.zywaPrzejmijSceny(p); await K.spokoj(); assert.ok(K.ZYWE.has(sc.klucz), 'scena czeka, aż ruch dojdzie');
   K.S.zywaPrzejmijSceny(p, 20); await K.spokoj(); assert.deepEqual([K.ZYWE.has(sc.klucz), stan(e).kolumny['0,0'], b.m.stan.kolumny['0,0']], [false, '', ''], 'nie doszedł, więc przechodzi z ręki');
 });
+// Do 25 XII m.zmien mówiło „tak” także o zmianie, której mapa nigdy nie weźmie: hak trzymał wtedy klocek, który dalej stał na wyspie
+test('ZO37. zmiana mapy, która nie wejdzie, oddaje false: bez ręki, z zegara gry i w odpowiedzi na cudzą zmianę; gdy dom odmówi dopiero po chwili, mapa sama wraca, a gra to słyszy', async () => {
+  const J = jaskinia({ dom: DOM() }), a = J.okno('a', HAK() + " window.odp = []; p.na((s, i) => { if (i.kto) odp.push(bierz()); });"); await a.gotowe; const mapa = wPokoju([...J.ZYWE.values()].find((p) => p.tylkoScena)), teraz = async () => { await J.spokoj(); return [mapa.d.stan.kolumny['0,0'], a.m.stan.kolumny['0,0']]; };
+  assert.deepEqual([a.bierz(), await teraz()], [false, ['p', 'p']], 'nikt w tym oknie niczego jeszcze nie dotknął'); assert.match(a.bledy.join(' | '), /kliknięto albo naciśnięto/); a.bledy.length = 0;
+  reka(a, () => {}); await J.minelo(12000); assert.deepEqual([a.bierz(), await teraz()], [false, ['p', 'p']], 'ręka była tu dwanaście sekund temu, a dom czeka dziesięć');
+  J.dotknij('a'); const r = J.okno('r', "window.p = await jk.praca('pod-reka');"); await r.gotowe; reka(a, () => {}); reka(r, () => r.p.zmien((s) => { s.moc = 2; })); await J.spokoj(); assert.equal(a.p.stan.moc, 2);
+  assert.deepEqual([[...a.odp], await teraz()], [[false], ['p', 'p']], 'to nie ręka, tylko odpowiedź na cudzy suwak'); assert.match(a.bledy.join(' | '), /ręka, nie zegar gry/); a.bledy.length = 0;
+  let t; reka(a, () => { t = a.bierz(); }); assert.deepEqual([t, await teraz()], [true, ['', '']], 'a z ręki wchodzi i mówi tak'); await J.minelo(1500);
+  mapa.l.gotowe = false; const przed = a.mapy.length; reka(a, () => { t = a.staw(); }); assert.deepEqual([t, a.m.stan.kolumny['0,0']], [true, 't'], 'o zerwanym połączeniu okno jeszcze nie wie'); assert.deepEqual(await teraz(), ['', '']); assert.deepEqual([...a.mapy].slice(przed), ['t', ''], 'gra dostaje klocek i zaraz jego brak');
+});
 test('ZO29. gra, która mapy jeszcze nie wybrała, dostaje „nie”, a nie własną pracę pod nazwą mapy; okno, które tylko czyta scenę, też się wita', async () => {
   const J = jaskinia({ dom: DOM() }), a = J.okno('a', NARZEDZIE({ moc: 1 }, 'Auto') + " window.zle = []; for (const scena of [undefined, null, '', 7]) zle.push(await jk.praca({ scena }).then((m) => m.klucz, (e) => 'nie: ' + e.message));"); await a.gotowe;
   assert.ok([...a.zle].every((x) => /^nie: .*26 znaków/.test(x)), String(a.zle)); assert.deepEqual([stan(a), J.ZYWE.size], [{ moc: 1 }, 1]);

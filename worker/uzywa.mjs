@@ -10,7 +10,7 @@
 // Do spisu idą tylko id rzeczy, które w domu są: gra, która swoim częściom daje losowe napisy tej samej długości, nie zostawia tam nic.
 // Kto co widzi, rozstrzyga odczyt (srodowisko.mjs, uzywane i wskazujaNa): piszący nie dowiaduje się tą drogą niczego.
 export const UZYWA = 'uzywa';
-export const UZYWA_NAJWIECEJ = 64; // tyle rzeczy jednej pracy trzyma spis; każda to cztery wiersze zapisu, ale tylko wtedy, gdy dochodzi albo ubywa
+export const UZYWA_NAJWIECEJ = 64; // tyle rzeczy jednej pracy trzyma spis; każda to cztery wiersze zapisu, ale tylko wtedy, gdy dochodzi albo ubywa. Ile stoi w scenie ponad to, mówi praca (uzywa_wiecej); tamte rzeczy o niej nie wiedzą
 const KANDYDATOW = 2000, ID_W_SCENIE = /"([0-9a-z]{26})"/g;
 // Scena jako tekst JSON: napis w cudzysłowie bez niczego obok. W dłuższym tekście cudzysłów jest poprzedzony ukośnikiem, więc tam nie pasuje.
 export function uzyteWStanie(json) {

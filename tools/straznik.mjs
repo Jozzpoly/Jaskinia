@@ -101,15 +101,30 @@ export function scanTree(pats, rev = 'HEAD') {
   const files = git('ls-tree', '-r', '-z', '--name-only', rev).split('\0').filter(Boolean);
   return files.flatMap(f => { const t = git('show', `${rev}:${f}`); return looksBinary(t) ? [] : scanText(t, pats).map(x => ({ file: f, ...x })); });
 }
+// Co ten commit dołożył: wiersze, których w tym pliku nie miał żaden jego rodzic (z numerami z pliku po zmianie). Czytamy same pliki, nie `git diff`,
+// bo atrybut `-diff` w .gitattributes schowałby przed nim treść. Przy scaleniu `-c` podaje tylko pliki inne niż u obu rodziców: resztę widać w ich commitach.
+function* dolozone(sha) {
+  const pola = git('diff-tree', '-r', '-c', '-z', '--root', '--raw', '--no-renames', '--no-commit-id', '--no-abbrev', sha).split('\0').filter(Boolean);
+  for (let i = 0; i + 1 < pola.length; i += 2) {
+    const n = /^:+/.exec(pola[i])[0].length, opis = pola[i].slice(n).split(' '), tryb = opis[n], blob = opis[2 * n + 1], dawne = opis.slice(n + 1, 2 * n + 1);
+    if (tryb === '000000' || tryb === '160000') continue; // usunięty plik; wskaźnik na inne repozytorium
+    const tresc = git('cat-file', 'blob', blob); if (looksBinary(tresc)) continue;
+    const bylo = new Set(dawne.filter(x => !/^0+$/.test(x)).flatMap(x => git('cat-file', 'blob', x).split(/\r?\n/)));
+    yield { file: pola[i + 1], tresc: tresc.split(/\r?\n/).map(l => (bylo.has(l) ? '' : l)).join('\n') };
+  }
+}
+export function commityZakresu(range) { return git('rev-list', range).split('\n').filter(Boolean); }
 export function scanCommits(pats, range) {
-  const shas = git('rev-list', range).split('\n').filter(Boolean);
-  return shas.flatMap(sha => {
-    const [author, email, committer, cemail, ...msg] = git('show', '-s', '--format=%an%n%ae%n%cn%n%ce%n%B', sha).split('\n');
-    return scanCommitMeta({ author, email, committer, cemail, message: msg.join('\n') }, pats).map(x => ({ commit: sha.slice(0, 10), ...x }));
+  return commityZakresu(range).flatMap(sha => {
+    const commit = sha.slice(0, 10), [author, email, committer, cemail, ...msg] = git('show', '-s', '--format=%an%n%ae%n%cn%n%ce%n%B', sha).split('\n');
+    const pliki = [...dolozone(sha)].flatMap(({ file, tresc }) => scanText(tresc, pats).map(x => ({ commit, file, ...x })));
+    return [...scanCommitMeta({ author, email, committer, cemail, message: msg.join('\n') }, pats).map(x => ({ commit, ...x })), ...pliki];
   });
 }
 
 // Uruchomienie: node straznik.mjs --staged | --tree [rev] | --commits <zakres>
+// --commits (w CI przy każdym zgłoszeniu) czyta opis każdego commita z zakresu i to, co każdy dołożył do plików: sekret usunięty w następnym
+// commicie zostaje w historii, a drzewo HEAD go już nie ma. Blokada z tego skanu znaczy: unieważnij klucz, potem przepisz gałąź.
 // Wzorce: zmienna JASKINIA_WZORCE (ścieżka poza repo) albo --wzorce <ścieżka>.
 // Na Windows `file://${process.argv[1]}` nigdy nie zgadza się z import.meta.url
 // (backslashe i trzy ukośniki), więc cały ten blok się nie wykonywał, a strażnik
@@ -128,11 +143,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const pats = loadPatterns(patsPath);
   const nBlok = pats.plain.length + pats.hashes.size, nOstrz = pats.warnPlain.length + pats.warnHashes.size;
   console.log(nBlok || nOstrz ? `Strażnik: tryb z prywatnymi wzorcami (${nBlok} blokujących, ${nOstrz} ostrzegających).` : 'Strażnik: tryb bez prywatnych wzorców, sprawdzam tylko sekrety i cudzysłowy.');
+  if (a.includes('--commits')) {
+    // Płytkie pobranie nie ma całego zakresu, więc skan przeszedłby po kawałku historii i powiedział „czysto”.
+    if (git('rev-parse', '--is-shallow-repository').trim() === 'true') { console.error('Strażnik: to płytkie pobranie, więc nie widać całego zakresu. Zatrzymuję. Pobierz całą historię (w CI: fetch-depth: 0).'); process.exit(2); }
+    console.log(`Strażnik: skan zakresu, commitów: ${commityZakresu(a[a.indexOf('--commits') + 1]).length}.`);
+  }
   let found = [];
   if (a.includes('--staged')) found = scanStaged(pats);
   else if (a.includes('--tree')) found = scanTree(pats, a[a.indexOf('--tree') + 1] && !a[a.indexOf('--tree') + 1].startsWith('--') ? a[a.indexOf('--tree') + 1] : 'HEAD');
   else if (a.includes('--commits')) found = scanCommits(pats, a[a.indexOf('--commits') + 1]);
-  for (const f of found) console.log([f.waga === 'blok' ? 'BLOK' : 'uwaga', f.file ?? f.commit, f.field, 'linia ' + f.line, f.rule].filter(Boolean).join(' · '));
+  for (const f of found) console.log([f.waga === 'blok' ? 'BLOK' : 'uwaga', f.commit, f.file, f.field, 'linia ' + f.line, f.rule].filter(Boolean).join(' · '));
   const blocks = found.filter(f => f.waga === 'blok').length;
   console.log(blocks ? `Strażnik: ${blocks} blokad, zatrzymuję.` : found.length ? `Strażnik: ${found.length} uwag, przepuszczam.` : 'Strażnik: czysto.');
   process.exit(blocks ? 1 : 0);
