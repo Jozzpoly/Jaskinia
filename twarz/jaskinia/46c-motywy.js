@@ -19,7 +19,9 @@ function motywZmien(f) {
     if (x.wspolne) prefs.wspolne = x.wspolne; else delete prefs.wspolne; for (const k of ['motywy', 'stroj']) if (Object.keys(x[k]).length) prefs[k] = x[k]; else delete prefs[k]; if (x.motyw) prefs.motyw = x.motyw; else delete prefs.motyw; prefs.theme = x.theme; prefs.scheme = x.scheme; prefs.life = x.life; savePrefs(); applyLook(); setTimeout(() => B.HOOK.refresh(), 30); for (const id of allIds()) if (L.wins[id].type === 'ustawienia') refreshWin(id); };
   const x = clone(przed); f(x); wloz(x); return () => wloz(przed);
 }
+const MOTYWOW = 40; // as many as the preferences take (00-base.js); the next one used to vanish at the following change, without a word
 function motywZrob(punkt) {
+  if (Object.keys(obj(prefs.motywy)).length >= MOTYWOW) return void jtoast(t('Masz już {0} swoich motywów, więcej się nie mieści. Usuń któryś, a zrobisz następny.', MOTYWOW), { label: t('Pokaż'), act: () => openSettings('wyglad') }, 9000);
   const baza = prefs.theme;
   promptPop(null, t('Nazwa Twojego motywu'), t('Mój {0}', motywTu() ? motywTu().n.replace(/^Mój /, '') : motywNazwa()), v => {
     const n = String(v || '').trim().slice(0, 40); if (!n) return; let id; do id = 'm' + Array.from({ length: 7 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join(''); while (obj(prefs.motywy)[id]);

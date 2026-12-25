@@ -140,7 +140,8 @@ function czytaneRazem(a, b, teraz = Date.now()) {
 }
 /* what he has set (46b-ustawienia.js): name -> { w: the value, null when he took it away; t: when he chose it }. The later choice of each wins, so two devices never argue; of two from the same
    moment always the same one, whichever side merges. The order of the fields inside a value says nothing, so it is always the same here.
-   A page from before 25 Dec knows nothing of it and drops it: a side without it takes nothing away. Over the limit the oldest of what was taken away goes first */
+   A page from before 25 Dec knows nothing of it and drops it: a side without it takes nothing away. Over the limit the oldest of what was taken away goes first.
+   A theme of his that he took away is one entry, not twelve: whatever he had set in it before goes with it. A hundred made and thrown away filled the 60 KB the house takes, and then not even a note went home */
 const UST_ILE = 1500, UST_ZNAKOW = 6000;
 const ustPorz = v => (Array.isArray(v) ? v.map(ustPorz) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ustPorz(v[k])])) : v);
 function ustRazem(a, b) {
@@ -149,6 +150,8 @@ function ustRazem(a, b) {
     if (!/^[a-z][a-zA-Z0-9]{1,30}([.@][^\u0000-\u001f]{1,90})?$/.test(k) || !v || typeof v !== 'object' || !Number.isFinite(v.t) || v.w === undefined) continue;
     const w = ustPorz(v.w), y = m.get(k); if (tx(w).length > UST_ZNAKOW || (y && (y.t > v.t || (y.t === v.t && tx(y.w) >= tx(w))))) continue; m.set(k, v.g ? { w, t: v.t, g: 1 } : { w, t: v.t });
   }
+  const zdjete = new Map(); for (const [k, x] of m) { const z = x.w === null && /^motywy\.(m[a-z]{7})\.n$/.exec(k); if (z) zdjete.set(z[1], x.t); }
+  if (zdjete.size) for (const [k, x] of m) { const z = /^(?:motywy|stroj)\.(m[a-z]{7})\./.exec(k); if (z && zdjete.has(z[1]) && (x.w === null || x.t <= zdjete.get(z[1])) && k !== `motywy.${z[1]}.n`) m.delete(k); }
   let l = [...m]; if (l.length > UST_ILE) l = l.sort(([, x], [, y]) => (x.w === null) - (y.w === null) || y.t - x.t).slice(0, UST_ILE);
   return Object.fromEntries(l.sort(([x], [y]) => (x < y ? -1 : 1)));
 }

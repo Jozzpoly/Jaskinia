@@ -280,6 +280,7 @@ const SET_SECTIONS = {
         k(['Ctrl', '.'], t('zostaw słowo agentom przy tym, na co patrzysz'))))),
       setCard(t('Okna'), h('table', { class: 'set-keys' }, h('tbody', null,
         k([t('pasek okna')], t('przenieś okno; upuść przy krawędzi innego albo na środku')), k([t('dwuklik na pasku')], t('na cały ekran')),
+        k([t('okno do krawędzi pulpitu')], t('zajmuje połowę, a w rogu ćwiartkę; następne bierze to, co zostało')), k([t('miejsce, gdzie stykają się dwa okna pulpitu')], t('rusza oba naraz; z klawiszem Shift tylko jedno')),
         k([t('szczelina')], t('zmień proporcje; dwuklik wyrównuje')), k([t('prawy klik')], t('menu okna albo zakładki')),
         k([t('środkowy przycisk')], t('przesuń treść okna')), k([t('guzik przy krawędzi')], t('przywróć okno wyniesione za krawędź; prawy klik: zapomnij'))))));
   },

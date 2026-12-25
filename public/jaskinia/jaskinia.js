@@ -7184,6 +7184,8 @@ const EN = {
   'na cały ekran': 'full screen',
   'szczelina': 'gap',
   'zmień proporcje; dwuklik wyrównuje': 'change proportions; double-click evens them',
+  'okno do krawędzi pulpitu': 'a window to the edge of the desk', 'zajmuje połowę, a w rogu ćwiartkę; następne bierze to, co zostało': 'takes half, in a corner a quarter; the next one takes what is left',
+  'miejsce, gdzie stykają się dwa okna pulpitu': 'where two windows of a desk meet', 'rusza oba naraz; z klawiszem Shift tylko jedno': 'moves both at once; with Shift only one',
   'prawy klik': 'right click',
   'menu okna albo zakładki': 'the window\'s or tab\'s menu',
   'Dane': 'Data',
@@ -8670,6 +8672,7 @@ const EN = {
   'Rozmiar interfejsu i treści oraz kółko myszy ma osobno komputer, osobno telefon.': 'Computer and phone each keep their own interface and content size and mouse wheel.',
   'To, co tu wybierzesz, zostaje w tej przeglądarce.': 'What you choose here stays in this browser.', 'Nazwa Twojego motywu': 'Your theme\'s name', 'Mój {0}': 'My {0}',
   '„{0}” jest Twój. Psuj śmiało: „Wróć do zapisanego” oddaje to, co widzisz teraz.': '“{0}” is yours. Break it freely: “Back to saved” returns what you see now.', '„{0}” wrócił do zapisanego.': '“{0}” went back to saved.',
+  'Masz już {0} swoich motywów, więcej się nie mieści. Usuń któryś, a zrobisz następny.': 'You already have {0} themes of your own and no more will fit. Delete one and you can make another.',
   '„{0}” zapisany: tu będziesz wracał.': '“{0}” saved: this is where you\'ll come back.', 'Motyw „{0}” usunięty.': 'Theme “{0}” deleted.', 'Nazwa motywu': 'Theme name', 'Twój, z motywu {0}': 'Yours, from the theme {0}',
   'ruszony od zapisu': 'changed since the save', 'Zrób z tego swój motyw': 'Make this your theme',
   'Kopia z Twoją nazwą: stroisz ją, psujesz i wracasz do zapisanej.': 'A copy with your name: tune it, break it, go back to the saved one.', 'Zapisz „{0}”': 'Save “{0}”', 'Wróć do zapisanego': 'Back to saved', 'Skopiuj': 'Copy',
@@ -9612,7 +9615,8 @@ function czytaneRazem(a, b, teraz = Date.now()) {
 }
 /* what he has set (46b-ustawienia.js): name -> { w: the value, null when he took it away; t: when he chose it }. The later choice of each wins, so two devices never argue; of two from the same
    moment always the same one, whichever side merges. The order of the fields inside a value says nothing, so it is always the same here.
-   A page from before 25 Dec knows nothing of it and drops it: a side without it takes nothing away. Over the limit the oldest of what was taken away goes first */
+   A page from before 25 Dec knows nothing of it and drops it: a side without it takes nothing away. Over the limit the oldest of what was taken away goes first.
+   A theme of his that he took away is one entry, not twelve: whatever he had set in it before goes with it. A hundred made and thrown away filled the 60 KB the house takes, and then not even a note went home */
 const UST_ILE = 1500, UST_ZNAKOW = 6000;
 const ustPorz = v => (Array.isArray(v) ? v.map(ustPorz) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ustPorz(v[k])])) : v);
 function ustRazem(a, b) {
@@ -9621,6 +9625,8 @@ function ustRazem(a, b) {
     if (!/^[a-z][a-zA-Z0-9]{1,30}([.@][^\u0000-\u001f]{1,90})?$/.test(k) || !v || typeof v !== 'object' || !Number.isFinite(v.t) || v.w === undefined) continue;
     const w = ustPorz(v.w), y = m.get(k); if (tx(w).length > UST_ZNAKOW || (y && (y.t > v.t || (y.t === v.t && tx(y.w) >= tx(w))))) continue; m.set(k, v.g ? { w, t: v.t, g: 1 } : { w, t: v.t });
   }
+  const zdjete = new Map(); for (const [k, x] of m) { const z = x.w === null && /^motywy\.(m[a-z]{7})\.n$/.exec(k); if (z) zdjete.set(z[1], x.t); }
+  if (zdjete.size) for (const [k, x] of m) { const z = /^(?:motywy|stroj)\.(m[a-z]{7})\./.exec(k); if (z && zdjete.has(z[1]) && (x.w === null || x.t <= zdjete.get(z[1])) && k !== `motywy.${z[1]}.n`) m.delete(k); }
   let l = [...m]; if (l.length > UST_ILE) l = l.sort(([, x], [, y]) => (x.w === null) - (y.w === null) || y.t - x.t).slice(0, UST_ILE);
   return Object.fromEntries(l.sort(([x], [y]) => (x < y ? -1 : 1)));
 }
@@ -12652,6 +12658,7 @@ const SET_SECTIONS = {
         k(['Ctrl', '.'], t('zostaw słowo agentom przy tym, na co patrzysz'))))),
       setCard(t('Okna'), h('table', { class: 'set-keys' }, h('tbody', null,
         k([t('pasek okna')], t('przenieś okno; upuść przy krawędzi innego albo na środku')), k([t('dwuklik na pasku')], t('na cały ekran')),
+        k([t('okno do krawędzi pulpitu')], t('zajmuje połowę, a w rogu ćwiartkę; następne bierze to, co zostało')), k([t('miejsce, gdzie stykają się dwa okna pulpitu')], t('rusza oba naraz; z klawiszem Shift tylko jedno')),
         k([t('szczelina')], t('zmień proporcje; dwuklik wyrównuje')), k([t('prawy klik')], t('menu okna albo zakładki')),
         k([t('środkowy przycisk')], t('przesuń treść okna')), k([t('guzik przy krawędzi')], t('przywróć okno wyniesione za krawędź; prawy klik: zapomnij'))))));
   },
@@ -12938,6 +12945,7 @@ const UST_TEL = matchMedia('(pointer: coarse)').matches, ustImie = k => (UST_URZ
 const UST_DOMYSLNE = { motyw: PREFS_DEF.theme, scheme: PREFS_DEF.scheme, life: PREFS_DEF.life, ...Object.fromEntries([...UST_PROSTE, ...UST_URZADZENIA].map(k => [ustImie(k), PREFS_DEF[k] ?? null])) };
 let ustStoi = false, ustCisza = 0; const ustBylo = new Map(), ustNieDa = new Map(); // what this page showed last; what came and could not be shown here (a theme that has not come whole), so it is not tried over and over
 const ustJ = v => JSON.stringify(v === undefined ? null : ustPorz(v)), ustGrupa = k => UST_LS[k.split('.')[0]] || null;
+const UST_ID = /^m[a-z]{7}$/, UST_SUWAKI = ['ah', 'th', 'tc', 'tl', 'k', 'zh', 'zc']; // a theme of his (46c-motywy.js) and what can be tuned in it (00-base.js, strojLiczby)
 const ustMoje = k => k in UST_DOMYSLNE || /^motywy\.m[a-z]{7}\.(n|baza|scheme|life|zap)$/.test(k) || /^stroj\.[a-z]{2,16}\.[a-z]{1,3}$/.test(k) || !!ustGrupa(k);
 /* A copy under a key of its own, written at once. A page from before 25 December standing open in another tab does not know these settings: it writes the whole state and the preferences
    back without them, here and in the house, and took his own theme with it for good. It does not know this key. And a tab closed in the second after a choice has it written already */
@@ -12954,7 +12962,7 @@ function ustTeraz() {
   o.motyw = moj || prefs.theme; for (const k of ['scheme', 'life']) o[k] = nasze[k] || PREFS_DEF[k];
   for (const k of [...UST_PROSTE, ...UST_URZADZENIA]) o[ustImie(k)] = prefs[k] ?? null;
   for (const [id, m] of Object.entries(obj(prefs.motywy))) for (const p of UST_MOTYWU) if (m[p] != null) o[`motywy.${id}.${p}`] = m[p];
-  for (const [id, s] of Object.entries(obj(prefs.stroj))) for (const [p, v] of Object.entries(obj(s))) o[`stroj.${id}.${p}`] = v;
+  for (const [id, s] of Object.entries(obj(prefs.stroj))) if (!UST_ID.test(id) || obj(prefs.motywy)[id]) for (const [p, v] of Object.entries(obj(s))) o[`stroj.${id}.${p}`] = v; // the colours of a theme of his that is gone are nobody's
   for (const [n, x] of Object.entries(UST_LS)) { const s = lsGet(x.klucz); if (!x.mapa) { if (s) o[n] = s; continue; } let m = {}; try { m = obj(JSON.parse(s || '{}')); } catch { /* unreadable: nothing set */ } for (const [p, v] of Object.entries(m)) if (v != null) o[`${n}.${p}`] = v; }
   return o;
 }
@@ -12968,6 +12976,8 @@ function ustZmiana(kiedy = Date.now(), klucz = null) {
     const j = ustJ(teraz[k]), g = ustGrupa(k); if ((g ? g.klucz : null) !== klucz || j === (ustBylo.get(k) || 'null')) continue;
     ustBylo.set(k, j); const x = ust[k]; if ((x && (!kiedy || ustJ(x.w) === j)) || j.length > UST_ZNAKOW) continue;
     ust[k] = { w: teraz[k] ?? null, t: Math.max(kiedy, x ? x.t + 1 : 0), ...obca }; nowe = true;
+    // a theme taken away and given back („Cofnij”): of what went with it one entry was left (ustRazem), so the sliders it stands without say so again, or an old one would come back from another device
+    const id = x && x.w === null && /^motywy\.(m[a-z]{7})\.n$/.exec(k); if (id) for (const p of UST_SUWAKI) { const q = `stroj.${id[1]}.${p}`; if (teraz[q] == null && !ust[q]) ust[q] = { w: null, t: ust[k].t, ...obca }; }
   }
   if (nowe) { store.ust = ustRazem(ust); ustKopia(); persist(); }
 }
@@ -12986,7 +12996,7 @@ function ustZloz(teraz, inne) {
   const w = { ...teraz }, m = {}, s = {}, p = { ...prefs }; for (const [k, x] of inne) w[k] = x.w;
   for (const k of [...UST_PROSTE, ...UST_URZADZENIA]) p[k] = w[ustImie(k)] ?? PREFS_DEF[k];
   for (const [k, v] of Object.entries(w)) { const [a, b, c] = k.split('.'); if (v === null || !c || !ustMoje(k)) continue; if (a === 'motywy') (m[b] ||= {})[c] = v; else if (a === 'stroj') (s[b] ||= {})[c] = v; }
-  for (const id of Object.keys(m)) if (!m[id].n || !m[id].baza) delete m[id];
+  for (const id of Object.keys(m)) if (!m[id].n || !m[id].baza) delete m[id]; for (const id of Object.keys(s)) if (UST_ID.test(id) && !m[id]) delete s[id];
   const moj = m[w.motyw], nasze = { scheme: w.scheme ?? PREFS_DEF.scheme, life: w.life ?? PREFS_DEF.life };
   Object.assign(p, { motywy: m, stroj: s, motyw: undefined, wspolne: undefined }, moj ? { motyw: w.motyw, theme: moj.baza, scheme: moj.scheme, life: moj.life, wspolne: nasze } : { ...nasze, theme: PREF_CHOICES.theme.includes(w.motyw) ? w.motyw : prefs.theme });
   return sanitizePrefs(p);
@@ -13027,17 +13037,18 @@ function ustNaloz() {
    devices found it lost, 25 Dec). Only when the house knows no setting yet does what stood here before him stay too, as the weakest of all */
 function ustPierwszyRaz(dom) {
   if (!ustStoi || !store) return; const d = ustRazem(dom), teraz = ustTeraz(), pusty = !Object.keys(d).length, o = {}; ustNieDa.clear(); ustPoDomu = true;
-  for (const [k, x] of Object.entries(obj(store.ust))) if (x.t > 1 && !x.g) o[k] = x; else if (pusty && ustMoje(k)) o[k] = { w: x.w, t: Math.min(x.t, 0.5) };
+  for (const [k, x] of Object.entries(obj(store.ust))) if (x.g) continue; else if (x.t > 1) o[k] = x; else if (pusty && ustMoje(k)) o[k] = { w: x.w, t: Math.min(x.t, 0.5) };
   store.ust = ustRazem(o); lsSet(KEY_UST, JSON.stringify(store.ust));
   const inne = Object.entries(teraz).filter(([k, v]) => !d[k] && !store.ust[k] && ustJ(v) !== ustJ(UST_DOMYSLNE[k])).map(([k]) => [k, { w: UST_DOMYSLNE[k] ?? null }]);
   if (inne.length) { ustWloz(teraz, inne); ustZapamietaj(ustTeraz()); }
 }
 /* before anything is drawn: what this browser last knew of his choices stands over the preferences a page from yesterday may have written back */
 function ustPrzed() { const ust = ustBezObcych(ustZKopii()), teraz = ustTeraz(), inne = ustInne(ust, teraz); if (inne.length) ustWloz(teraz, inne); }
-/* once, at the end of the start. What lies here without a moment (chosen before 25 Dec) counts as the oldest: over a page nobody has touched and under every later choice */
+/* once, at the end of the start. What lies here without a moment (chosen before 25 Dec) counts as the oldest: over a page nobody has touched and under every later choice. It goes with him from
+   the computer, where he set Jaskinia up; from a phone only what belongs to phones, or his computer would one morning stand in the colours of a phone he had tried something on in the autumn */
 function ustStart() {
   ustPoDomu = ustZnaDom(); ustKopia(); const teraz = ustTeraz(), stare = {}; ustZapamietaj(teraz); ustStoi = true;
-  for (const [k, v] of Object.entries(teraz)) if (!store.ust[k] && ustJ(v) !== ustJ(UST_DOMYSLNE[k]) && !(k === 'motion' && v === 'full' && lsGet(KEY_RUCH_WL) === '1')) stare[k] = v; // the last: switched on at his first entry, not chosen (45-settings.js)
+  for (const [k, v] of Object.entries(teraz)) if (!store.ust[k] && (!UST_TEL || k.endsWith('@tel')) && ustJ(v) !== ustJ(UST_DOMYSLNE[k]) && !(k === 'motion' && v === 'full' && lsGet(KEY_RUCH_WL) === '1')) stare[k] = v; // the last: switched on at his first entry, not chosen (45-settings.js)
   ustWpisz(stare, 1); ustNaloz(); if (rodzNaloz()) przerysujDane();
 }
 /* the sentence in the settings: where these go */
@@ -13064,7 +13075,9 @@ function motywZmien(f) {
     if (x.wspolne) prefs.wspolne = x.wspolne; else delete prefs.wspolne; for (const k of ['motywy', 'stroj']) if (Object.keys(x[k]).length) prefs[k] = x[k]; else delete prefs[k]; if (x.motyw) prefs.motyw = x.motyw; else delete prefs.motyw; prefs.theme = x.theme; prefs.scheme = x.scheme; prefs.life = x.life; savePrefs(); applyLook(); setTimeout(() => B.HOOK.refresh(), 30); for (const id of allIds()) if (L.wins[id].type === 'ustawienia') refreshWin(id); };
   const x = clone(przed); f(x); wloz(x); return () => wloz(przed);
 }
+const MOTYWOW = 40; // as many as the preferences take (00-base.js); the next one used to vanish at the following change, without a word
 function motywZrob(punkt) {
+  if (Object.keys(obj(prefs.motywy)).length >= MOTYWOW) return void jtoast(t('Masz już {0} swoich motywów, więcej się nie mieści. Usuń któryś, a zrobisz następny.', MOTYWOW), { label: t('Pokaż'), act: () => openSettings('wyglad') }, 9000);
   const baza = prefs.theme;
   promptPop(null, t('Nazwa Twojego motywu'), t('Mój {0}', motywTu() ? motywTu().n.replace(/^Mój /, '') : motywNazwa()), v => {
     const n = String(v || '').trim().slice(0, 40); if (!n) return; let id; do id = 'm' + Array.from({ length: 7 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join(''); while (obj(prefs.motywy)[id]);
@@ -28305,6 +28318,7 @@ ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.
 /* A card of a new gesture used to lead to an empty desk, or, clicked on Start, nowhere (25 Dec, somebody else's hand: „daje pusty pulpit albo nic”). Now it lays the table: a desk with what the
    gesture needs and a note with two or three moves to make. The same card always leads to the same desk, so they do not pile up. Windows: shares of the desk, as in pulpit/1 */
 const CN_PROBY = {
+  'wspolny-brzeg': { okna: [{ typ: 'mapa', x: 0, y: 0, w: 0.5, h: 0.68 }, { typ: 'materialy', x: 0.5, y: 0, w: 0.5, h: 0.68 }], x: 0.38, y: 0.74, kartka: 'Weź w rękę:\n1. Kursor tam, gdzie stykają się okna: złap i pociągnij.\n2. Z klawiszem Shift rusza się tylko jedno.\n3. Ctrl+Z oddaje oba naraz.' },
   'pulpit-w-pulpicie': { okna: [{ typ: 'puls', x: 0.03, y: 0.05, w: 0.38, h: 0.44 }], x: 0.05, y: 0.56, kartka: 'Weź w rękę:\n1. Prawy klik po prawej i „Nowy pulpit w środku”, nazwij go.\n2. Upuść na jego obraz tę karteczkę albo okno.\n3. Dwuklik wchodzi, Esc wychodzi, Ctrl+Z cofa.' },
   schowek: { okna: [{ typ: 'mapa', x: 0.02, y: 0.03, w: 0.5, h: 0.82 }], x: 0.62, y: 0.12, kartka: 'Weź w rękę:\n1. Najedź na działkę mapy i naciśnij Ctrl+C.\n2. Kursor tutaj, pod karteczkę, i Ctrl+V.\n3. To samo Ctrl+V w Rozmowie wkleja link.' },
   'jedna-reka': { okna: [{ typ: 'zagraj', x: 0.02, y: 0.03, w: 0.46, h: 0.86 }], x: 0.6, y: 0.1, kartka: 'Weź w rękę:\n1. Złap grę z listy i puść ją tutaj: staje w oknie.\n2. Z klawiszem Alt zostaje sama ikona.\n3. Dociągnięta do krawędzi zajmuje połowę.' },
@@ -28323,6 +28337,7 @@ function cnProba(id) {
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'wspolny-brzeg', kiedy: '2026-12-25T09:05:00+01:00', kto: 'Opus czatu', co: 'Dwa okna, jedna granica', zdanie: 'Dociągnij okna do krawędzi pulpitu i złap miejsce, w którym się stykają: jedno rośnie, a drugie ustępuje. Z klawiszem Shift ruszasz tylko jedno. Następne okno dociągnięte do krawędzi bierze to, co zostało.', link: '#pulpit', obraz: 'wspolny-brzeg', film: 1 },
   { id: 'pulpit-w-pulpicie', kiedy: '2026-12-25T07:50:00+01:00', kto: 'Opus czatu', co: 'Pulpit w pulpicie', zdanie: 'Prawy klik w pustym miejscu pulpitu i „Nowy pulpit w środku”. Karteczkę, ikonę albo całe okno upuszczasz na jego obraz, dwuklik wchodzi, Esc wychodzi. Każda część roboty ma swoje miejsce, a w pasku stoi jedna zakładka.', link: '#pulpit', obraz: 'pulpit-w-pulpicie', film: 1 },
   { id: 'wlasny-motyw', kiedy: '2026-12-25T06:40:00+01:00', kto: 'Opus czatu', co: 'Twój motyw, na każdym urządzeniu', zdanie: 'Ustawienia, „Wygląd”: „Zrób z tego swój motyw” robi kopię z Twoją nazwą. Psujesz ją suwakami, zapisujesz, gdy trafisz, a „Wróć do zapisanego” oddaje to miejsce. Motyw, kolory, ruch okien i język idą teraz za Tobą także na telefon.', link: '#ustawienia', obraz: 'wlasny-motyw', film: 1 },
   { id: 'schowek', kiedy: '2026-12-25T06:38:00+01:00', kto: 'Opus czatu', co: 'Ctrl+C na rzeczy, Ctrl+V na pulpicie', zdanie: 'Najedź na projekt, grę albo pracę i naciśnij Ctrl+C. Ctrl+V na pulpicie kładzie skrót tam, gdzie masz kursor, a w rozmowie i w każdym polu tekstowym wkleja link.', link: '#pulpit', obraz: 'schowek', film: 1 },
