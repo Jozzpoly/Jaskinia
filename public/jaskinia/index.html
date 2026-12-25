@@ -1076,6 +1076,8 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-tab { border: 0; background: transparent; color: var(--ink-2); padding: var(--tab-pad); border-radius: 999px; font: inherit; font-size: var(--tab-fs); font-weight: 650; white-space: nowrap; cursor: pointer; flex: none; }
 .jk-tab:hover { color: var(--ink); background: var(--plate-2); }
 .jk-tab.on { color: var(--ink); background: var(--plate-3); box-shadow: inset 0 -2px 0 var(--hand); }
+.jk-tab.cel { color: var(--ink); background: color-mix(in srgb, var(--hand) 30%, var(--plate-3)); box-shadow: inset 0 0 0 2px var(--hand); }
+.jk .win.nawierzchu > .whead { box-shadow: inset 0 2px 0 var(--hand); } .jk .win.nawierzchu > .whead::before { content: '▲'; flex: none; align-self: center; margin: 0 -2px 0 4px; font-size: 9px; color: var(--hand); }
 .jk-tab.waska { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .jk-tab.moving { background: var(--plate-3); position: relative; z-index: 2; cursor: grabbing; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
 .jk-tab-in { font: inherit; font-size: var(--tab-fs); font-weight: 650; color: var(--ink); background: var(--plate); border: 1px solid var(--hand); border-radius: 999px; padding: 5px 12px; width: 16ch; outline: none; flex: none; }
@@ -1133,7 +1135,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 :is(.wpt, .pdl-polka) > .pk-p { margin: 6px 12px 2px; font-size: 11.5px; line-height: 1.35; color: var(--ink-3); }
 :is(.wpt, .pdl-polka) > .pk-l { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 6px 12px; }
 .wpt h4 { margin: 12px 6px 4px; font-size: 11px; font-weight: 650; color: var(--ink-3); }
-.pk-r { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; padding: 6px; border: 0; border-radius: 8px; background: none; color: var(--ink); text-align: left; font: inherit; cursor: grab; touch-action: none; }
+.pk-r { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; padding: 6px; border: 0; border-radius: 8px; background: none; color: var(--ink); text-align: left; font: inherit; cursor: grab; touch-action:pan-y; }
 .pk-r:hover, .pk-r:focus-visible { background: var(--plate-3); } .pk-r:active { cursor: grabbing; }
 .pk-r > span { min-width: 0; display: grid; } .pk-r b { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pk-r i { font-style: normal; font-size: 11.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

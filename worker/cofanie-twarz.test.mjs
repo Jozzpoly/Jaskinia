@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const czytaj = (p) => readFileSync(new URL('../twarz/jaskinia/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const wytnij = (t, od, po) => { const a = t.indexOf(od), b = t.indexOf(po, a); assert.ok(a >= 0 && b > a, 'kawałek kodu: ' + od); return t.slice(a, b); };
-const kod = czytaj('10-model.js') + wytnij(czytaj('15-store.js'), 'const znakLinku', 'function loadStore(') + wytnij(czytaj('50-shell.js'), 'const KEY_COF =', 'function cofanieZapisz(');
-const { cofanieTekst, cofanieZTekstu, COF_ZNAKOW } = new Function('arr', 'clamp', 'clone', 'obj', kod + 'return { cofanieTekst, cofanieZTekstu, COF_ZNAKOW };')((x) => (Array.isArray(x) ? x : []), (x, a, b) => Math.min(b, Math.max(a, x)), (x) => structuredClone(x), (x) => x || {});
+const kod = czytaj('10-model.js') + wytnij(czytaj('15-store.js'), 'const znakLinku', 'function loadStore(') + wytnij(czytaj('15-store.js'), 'const oknoDlaDawnych', 'function partsOf(') + wytnij(czytaj('50-shell.js'), 'const KEY_COF =', 'function cofanieZapisz(');
+const { cofanieTekst, cofanieZTekstu, COF_ZNAKOW, naDrut } = new Function('arr', 'clamp', 'clone', 'obj', kod + 'return { cofanieTekst, cofanieZTekstu, COF_ZNAKOW, naDrut };')((x) => (Array.isArray(x) ? x : []), (x, a, b) => Math.min(b, Math.max(a, x)), (x) => structuredClone(x), (x) => x || {});
 const okno = (type = 'mapa', st = {}) => ({ type, z: 1, pin: null, st });
 const U = (r, wins = { a: okno(), b: okno('karta') }, floats = []) => ({ tree: { t: 's', d: 'row', r, a: { t: 'w', id: 'a' }, b: { t: 'w', id: 'b' } }, floats, wins, max: null, focus: 'a' });
 const sklep = (...sp) => JSON.stringify({ spaces: sp });
@@ -16,6 +16,14 @@ test('kroki wracają w swojej kolejności, ale tylko do układu, do którego pro
   const tx = cofanieTekst(uklady, hist), z = cofanieZTekstu(tx, sklep(uklady[0], { id: 'y', L: U(0.3) }));
   assert.deepEqual(z.x.undo.map((k) => [k.label, k.t, k.L.tree.r]), [['pierwszy', 1, 0.5], ['drugi', 2, 0.6]]); assert.deepEqual([z.x.redo[0].L.tree.r, z.x.redoT], [0.8, 5]);
   assert.equal(z.y, undefined, 'układ y zmienił w tym czasie ktoś inny: jego ruchu nie cofamy');
+});
+
+test('pulpit bez okien w siatce: krok wraca po odświeżeniu, choć na dysku stoi w kształcie dla dawnej twarzy; okno przeniesione z innej zakładki kończy historię', () => {
+  const P = (x) => ({ tree: null, floats: [{ id: 'a', x, y: 0.1, w: 0.3, h: 0.4, anchor: null }], wins: { a: okno() }, max: null, focus: 'a', podloga: { v: 1, d: { uklad: { v: 1, miejsca: {}, grupy: [], t: 0 }, regula: { v: 1 } } } });
+  const sp = { id: 'x', L: P(0.7) }, tx = cofanieTekst([sp], { x: { undo: [{ label: 'przesunięcie', t: 1, L: P(0.5) }], redo: [] } }), z = cofanieZTekstu(tx, JSON.stringify(naDrut({ spaces: [sp] })));
+  assert.deepEqual(z.x.undo.map((k) => [k.label, k.L.floats[0].x, k.L.tree]), [['przesunięcie', 0.5, null]]);
+  const razem = (o) => ({ label: 'wspólny', t: 2, razem: { okno: o } }), h = (o) => JSON.parse(cofanieTekst([sp], { x: { undo: [{ label: 'dawny', t: 1, L: P(0.4) }, razem(o), { label: 'nowy', t: 3, L: P(0.6) }], redo: [] } })).x.undo.map((k) => k.label);
+  assert.deepEqual(h(true), ['nowy'], 'dawny krok miał jeszcze okno, które stoi teraz na innej zakładce'); assert.deepEqual(h(false), ['dawny', 'nowy']);
 });
 
 test('nic do zapamiętania, popsuty zapis i układ, którego nie ma: pusto, bez błędu', () => {

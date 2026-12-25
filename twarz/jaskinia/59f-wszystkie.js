@@ -7,33 +7,13 @@ const WSZ = { el: null, siatka: null, obce: null, filtrEl: null, filtr: '', zazn
 const wszAsp = () => (phone ? 4 / 3 : (stage.clientWidth || 1600) / (stage.clientHeight || 900));
 const wszScena = () => (phone ? { w: 1600, h: 1200 } : { w: stage.clientWidth || 1600, h: stage.clientHeight || 900 });
 
-/* ---- one step of history for a move that touches more than one tab: Ctrl+Z takes it back, from the overlay and after it ---- */
-function krokWspolny(label, cofnij, karty = []) {
-  const k = { done: false, cofnij() { if (this.done) return undo(); this.done = true; cofnij(); logEv(t('cofnięte: {0}', label)); jtoast(t('Cofnięte: {0}', label)); wszRysuj(); } };
+/* ---- one step of history for a move that touches more than one tab: Ctrl+Z takes it back from any of them, also from the overlay ----
+   Every tab it touched has the step; the first Ctrl+Z does it, and in the others it is stepped over. `okno`: a window went from tab to tab (50-shell.js) */
+function krokWspolny(label, cofnij, karty = [], { ponow = null, okno = false } = {}) {
+  const k = { done: false, okno, cofnij() { if (k.done) return false; k.done = true; cofnij(); logEv(t('cofnięte: {0}', label)); jtoast(t('Cofnięte: {0}', label)); wszRysuj(); return true; },
+    ponow: ponow && (() => { if (!k.done) return false; k.done = false; ponow(); logEv(t('ponowione: {0}', label)); jtoast(t('Ponowione: {0}', label)); wszRysuj(); return true; }) };
   for (const id of new Set([store.cur, ...karty])) { if (!store.spaces.some(s => s.id === id)) continue; const hh = hist[id] || (hist[id] = { undo: [], redo: [] }); hh.undo.push({ label, razem: k, t: Date.now() }); if (hh.undo.length > 120) hh.undo.shift(); hh.redo = []; }
   logEv(label); updateUndoUI(); return k;
-}
-/* a window goes to another tab with whatever runs in it: a game is not loaded again. Name agreed with the other ways of doing it (tab bar, window menu) */
-function oknoNaZakladke(idOkna, idZakladki) {
-  const src = store.spaces.find(s => s.L.wins[idOkna]), dst = store.spaces.find(s => s.id === idZakladki);
-  if (!src || !dst || src === dst) return false;
-  const nazwa = winTitle0(src.L.wins[idOkna]), przed = [JSON.stringify(src.L), JSON.stringify(dst.L)], w = clone(src.L.wins[idOkna]);
-  if (!closeWin(src.L, idOkna)) return false;
-  if (src.L.wins[idOkna]) { const n = newWinId(); src.L.wins[n] = src.L.wins[idOkna]; delete src.L.wins[idOkna]; src.L.tree = replaceLeaf(src.L.tree, idOkna, n); } // the last window of a grid stays, emptied, under a number of its own
-  const D = dst.L, pusty = leafIds(D.tree).find(x => (D.wins[x] || {}).type === 'wybor');
-  D.wins[idOkna] = w;
-  if (pusty) { delete D.wins[pusty]; D.tree = replaceLeaf(D.tree, pusty, idOkna); }
-  else { const k = (D.floats.length % 5) * 0.03; D.floats.push({ id: idOkna, x: 0.2 + k, y: 0.12 + k, w: 0.55, h: 0.68, anchor: null }); }
-  D.focus = idOkna; D.max = null;
-  const po = [JSON.stringify(src.L), JSON.stringify(D)];
-  const przenies = (a, b) => { const rt = RT.get(idOkna); if (rt) rt.space = b.id; if (space === a || space === b) afterChange(); else { persist(); renderTabs(); } };
-  przenies(src, D === dst.L ? dst : src);
-  const krok = krokWspolny(t('okno „{0}” na pulpit „{1}”', nazwa, spaceName(dst)), () => {
-    if (JSON.stringify(src.L) === po[0] && JSON.stringify(dst.L) === po[1]) { for (const [s, tx] of [[src, przed[0]], [dst, przed[1]]]) { for (const k of Object.keys(s.L)) delete s.L[k]; Object.assign(s.L, JSON.parse(tx)); } przenies(dst, src); }
-    else if (dst.L.wins[idOkna] && store.spaces.includes(src)) { const o = dst.L.wins[idOkna]; closeWin(dst.L, idOkna); if (!src.L.wins[idOkna]) { src.L.wins[idOkna] = o; src.L.floats.push({ id: idOkna, x: 0.2, y: 0.15, w: 0.55, h: 0.65, anchor: null }); } przenies(dst, src); }
-  }, [src.id, dst.id]);
-  jtoast(t('„{0}” jest na pulpicie „{1}”.', nazwa, spaceName(dst)), { label: t('Cofnij'), act: () => { if (!krok.done) krok.cofnij(); } });
-  return true;
 }
 const winTitle0 = w => nazwaOkna(w);
 
@@ -167,7 +147,7 @@ function wszUsun(id) {
   deleteSpace(id);
   const tr = store.trash.find(x => x.kind === 'space' && x.data.sp.id === id); if (!tr) return;
   const krok = krokWspolny(t('zamknięcie pulpitu „{0}”', nazwa), () => { const cur = store.cur; if (restoreTrash(tr.id)) { if (bylem !== id && store.spaces.some(s => s.id === cur)) setSpace(cur); } });
-  jtoast(t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa), { label: t('Cofnij'), act: () => { if (!krok.done) krok.cofnij(); } });
+  jtoast(t('Pulpit „{0}” zamknięty: leży w koszu.', nazwa), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } });
   WSZ.zazn = (store.spaces[Math.min(i, store.spaces.length - 1)] || {}).id; wszRysuj();
 }
 function wszPrzestaw(id, na) {
@@ -240,7 +220,7 @@ function wszReka(e) {
   const koniec = ev => {
     removeEventListener('pointermove', ruch, true); removeEventListener('pointerup', koniec, true); removeEventListener('pointercancel', koniec, true);
     const byl = !!duch; zdejmij(); if (!byl || !cel || ev.type === 'pointercancel' || !WSZ.el) return;
-    if (win) { if (oknoNaZakladke(win.dataset.win, cel.id)) { WSZ.zazn = cel.id; wszRysuj(); } } else wszPrzestaw(id, cel.j);
+    if (win) { if (przeniesZMenu(win.dataset.win, cel.id)) { WSZ.zazn = cel.id; wszRysuj(); } } else wszPrzestaw(id, cel.j);
   };
   addEventListener('pointermove', ruch, true); addEventListener('pointerup', koniec, true); addEventListener('pointercancel', koniec, true);
 }
