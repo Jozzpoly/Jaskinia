@@ -70,7 +70,7 @@ function przegladarka(d, spaces = [], pam = {}) {
   u.s = stanWDomu({
     czyje: 'jozz', czytaj: pu.czytaj, zapisz: pu.zapisz, waga: pu.waga, zaplanuj: () => 1, odwolaj: () => {}, nowyOp: () => 'op-' + nr + '-' + ++n, teraz: () => u.zegar, powiedz: (k) => u.powiedziane.push(k),
     lokalny: () => kopia({ stan: u.stan, kopie: u.kopie }),
-    przyjmij: (s, k, o) => { const w = scal(u.baza, u.stan, kopia(s)); u.przegrane.push(...w.przegrane); u.stan = w.st; u.baza = kopia(s); for (const x of k || []) if (!u.kopie.some((y) => y.id === x.id)) u.kopie.push(kopia(x)); },
+    przyjmij: (s, k, o) => { const w = scal(u.baza, u.stan, kopia(s)); u.przegrane.push(...w.przegrane); u.stan = w.st; u.baza = kopia((o && o.wspolny) || s); for (const x of k || []) if (!u.kopie.some((y) => y.id === x.id)) u.kopie.push(kopia(x)); },
     zapisano: (s) => { u.baza = kopia(s); },
   });
   u.zegar = 1e6;

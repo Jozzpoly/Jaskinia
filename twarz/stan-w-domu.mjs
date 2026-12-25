@@ -66,8 +66,9 @@ export function stanWDomu(o) {
   function odczytano(r, pierwszy, przed) {
     if (!r || typeof r !== 'object' || !r.cechy) return false;
     s.id = r.id; s.wersja = r.wersja;
-    przyjmij(r.cechy.stan, r.cechy.kopie, { pierwszy: !!pierwszy, przed });
-    s.ostatnia = tresc(r.cechy.stan, r.cechy.kopie);
+    // `wspolny`: co mówi sam stan w domu, gdy do scalenia przyszło więcej, bo któryś pulpit poszedł dalej niż stan (pulpity-w-domu.mjs). Wspólne jest to, i to dom ma
+    przyjmij(r.cechy.stan, r.cechy.kopie, { pierwszy: !!pierwszy, przed, ...(r.wspolny ? { wspolny: r.wspolny } : {}) });
+    s.ostatnia = tresc(r.wspolny || r.cechy.stan, r.cechy.kopie);
     return true;
   }
 
