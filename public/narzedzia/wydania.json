@@ -96,6 +96,25 @@
       "od": "bff0ea5a91faf8cde0cad0e6a6996a55108de55851efce9c3a2337f9097f8421",
       "co": "na karcie w „Tworzeniu” ma własny obraz zamiast znaczka.",
       "kto": "Opus (czat)"
+    },
+    {
+      "nazwa": "Tekstury",
+      "opis": "Malujesz kafle do gier: warstwy, relief, połysk i światło, a obok bryła, na której widać to od razu. Osiemnaście przepisów do wzięcia i psucia, od cegły po lawę.",
+      "rzecz": "pn6mq95qmq4d5zkpbvrynk65e4",
+      "plik": "tekstury/guest.html",
+      "od": "5efdf813f20eef58d8f732b2350cfc55d5de4c1fea769a6a2d37214efa549d02",
+      "co": "warsztat stoi: warstwy, relief, połysk i światło, malowanie wprost na bryle i osiemnaście przepisów do psucia.",
+      "kto": "Opus (czat)",
+      "format": "tekstury/1",
+      "czyta": [
+        "tekstury/1"
+      ],
+      "okno": {
+        "nazwa": "Tekstury",
+        "opis": "Malujesz kafle do gier: warstwy, relief, połysk i światło, a obok bryła, na której widać to od razu",
+        "grupa": "tworz",
+        "znak": "M2.5 2.5h11v11h-11z M2.5 6.2h3.7V2.5 M6.2 6.2h3.6v3.6H6.2z M13.5 9.8H9.8v3.7"
+      }
     }
   ]
 }
