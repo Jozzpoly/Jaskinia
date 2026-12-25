@@ -59,7 +59,7 @@ function rekaOtworzOkno(opis, x, y, m) {
   const o = opis.okno(); if (!o || !TYPES[o.typ]) return null;
   const r = rekaProstokat(o.typ, x, y), id = openWinOfType(o.typ, { fresh: true, free: true, st: o.st, pin: o.pin, ...r });
   const f = id && m && L.floats.find(q => q.id === id); // part of the same step: Ctrl+Z takes the window back whole
-  if (f) { if (m === 'cale') { L.max = id; L.lens = false; } else naMiejsce(f, m); afterChange(); }
+  if (f) { if (m === 'cale') { L.max = id; L.lens = false; } else naMiejsce(f, m, undefined, L.floats); afterChange(); }
   if (id && TYPES[o.typ].group) rememberType(o.typ);
   return id;
 }

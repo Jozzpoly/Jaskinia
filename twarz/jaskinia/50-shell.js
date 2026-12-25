@@ -426,8 +426,7 @@ function ringFor(id, rt) {
     const s = h('i', { class: 'fr fr-' + d });
     // the hand on the ring takes the window as on its edges inside: it comes to the top and gets the keyboard (second line
     // Muse, 16 Dec: a covered window could be stretched from under another, the keyboard stayed elsewhere)
-    s.addEventListener('pointerdown', e => { if (e.button === 0 && L.wins[id]) { focusWin(id); if (isFloat(id)) raiseFloat(id); } resizeDown(e, id, d); });
-    rt.ring.append(s);
+    rt.ring.append(uchwytOkna(s, id, d, e => { if (e.button === 0 && L.wins[id]) { focusWin(id); if (isFloat(id)) raiseFloat(id); } }));
   }
   stage.append(rt.ring);
   return rt.ring;
@@ -544,7 +543,7 @@ function makeWin(id) {
   el.append(head, body); glowaRO?.observe(ctx); glowaRO?.observe(head);
   for (const d of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
     const fh = h('div', { class: 'fh fh-' + d, 'aria-hidden': 'true' });
-    fh.addEventListener('pointerdown', e => resizeDown(e, id, d));
+    uchwytOkna(fh, id, d);
     el.append(fh);
   }
   head.addEventListener('pointerdown', e => headDown(e, id));
@@ -1913,7 +1912,7 @@ function headDown(e, id) {
       hint.style.left = clamp(x + dw > innerWidth - 8 ? ev.clientX - 14 - dw : x, 8, innerWidth - dw - 8) + 'px'; hint.style.top = clamp(y + dh > innerHeight - 8 ? ev.clientY - 14 - dh : y, 8, innerHeight - dh - 8) + 'px';
       return;
     }
-    if (miejsce) { compassEl.hidden = true; showDrop(miejscePx(miejsce), miejsce); return; }
+    if (miejsce) { compassEl.hidden = true; showDrop(miejscePx(miejsce, id), miejsce); return; }
     if (!fl) {
       for (const [wid, r] of Object.entries(rects.wins)) {
         if (wid === id) continue;
@@ -1974,10 +1973,10 @@ function headDown(e, id) {
       else { apply(); if (dalej) zapiszPrzejscie(dalej); }
       return;
     }
-    if (dalej) { settle(); if (miejsce) naMiejsce(f, miejsce === 'cale' ? 'lewa' : miejsce, wraca); apply(); persist(); zapiszPrzejscie(dalej); return; } // przyszło z innej zakładki: jeden krok cofania
+    if (dalej) { settle(); if (miejsce) naMiejsce(f, miejsce === 'cale' ? 'lewa' : miejsce, wraca, L.floats); apply(); persist(); zapiszPrzejscie(dalej); return; } // przyszło z innej zakładki: jeden krok cofania
     if (miejsce) { // where the picture stood
       settle(); const m = miejsce, cale = m === 'cale';
-      if (cale) { Object.assign(f, wraca); L.max = id; L.lens = false; } else naMiejsce(f, m, wraca);
+      if (cale) { Object.assign(f, wraca); L.max = id; L.lens = false; } else naMiejsce(f, m, wraca, L.floats);
       if (JSON.stringify(L) !== JSON.stringify(before)) pushUndo(t('okno {0}: {1}', tname(id), t(MIEJSCE_NAZWA[m]).toLowerCase()), before);
       afterChange(); if (cale) RT.get(id)?.back.focus({ preventScroll: true });
       return;
@@ -2040,9 +2039,9 @@ function swipeDown(e, id) {
   document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
 }
 /* a place at an edge, in px of the stage: the picture under the hand and the window that comes there are one rectangle */
-function miejscePx(m) {
+function miejscePx(m, bez) {
   const W = stage.clientWidth, Hh = stage.clientHeight; if (m === 'cale') return { x: 0, y: 0, w: W, h: poleH() };
-  const f = {}; naMiejsce(f, m, {}); return floatPx(f, W, Hh);
+  const f = { id: bez }; naMiejsce(f, m, {}, L.floats); return floatPx(f, W, Hh);
 }
 function showDrop(r, zone) {
   if (!r) { dropEl.hidden = true; return; }
@@ -2066,37 +2065,55 @@ document.addEventListener('mousedown', e => {
 document.addEventListener('selectstart', e => { if (naUchwycie) e.preventDefault(); }, true);
 document.addEventListener('mouseup', () => setTimeout(() => { naUchwycie = false; }, 0), true);
 
-/* ---------- gestures: stretching a floating window from any edge ---------- */
+/* ---------- gestures: stretching a floating window from any edge ----------
+   An edge that two windows share is a border: both sides go with the hand (10-model.js, szewOkien), a corner where four meet moves all four, and a line shows it before the press. With Shift only
+   the window he took goes. The same line in the grid has done this from the beginning. */
+const oknaNaScenie = () => { const W = stage.clientWidth, Hh = stage.clientHeight; return L.floats.filter(f => !f.anchor && !f.przy && RT.get(f.id) && !RT.get(f.id).el.hidden).map(f => ({ id: f.id, ...floatPx(f, W, Hh) })); };
+const NAJ_W = () => Math.min(260, stage.clientWidth), NAJ_H = () => Math.min(150, stage.clientHeight), wPoziomie = k => k === 'e' || k === 'w';
+const szwyOkna = (okna, id, dir) => [...dir].map(k => ({ k, s: szewOkien(okna, id, k, NAJ_W(), NAJ_H(), dir.length > 1) })).filter(x => x.s);
+let szewZnaki = [], szewT = 0;
+function szewRysuj(szwy) { // [{ k, s }] with the line where it is now
+  while (szewZnaki.length < szwy.length) { const e = h('div', { class: 'jk-szew', 'aria-hidden': 'true' }); szewZnaki.push(e); }
+  szewZnaki.forEach((e, i) => { const x = szwy[i]; if (!x) { e.remove(); return; } if (e.parentElement !== stage) stage.append(e); const { linia, c, d } = x.s; Object.assign(e.style, wPoziomie(x.k) ? { left: linia - 1.5 + 'px', top: c + 'px', width: '3px', height: d - c + 'px' } : { left: c + 'px', top: linia - 1.5 + 'px', width: d - c + 'px', height: '3px' }); });
+}
+function szewNad(id, dir) { if (drag || phone) return; clearTimeout(szewT); szewT = setTimeout(() => { if (!drag && isFloat(id) && L.max !== id) szewRysuj(szwyOkna(oknaNaScenie(), id, dir)); }, 70); }
+function szewZejdz() { clearTimeout(szewT); if (!drag) szewRysuj([]); }
+function uchwytOkna(el, id, dir, przed) { // an edge of a window, inside it (.fh) or on the ring round it (.fr)
+  el.addEventListener('pointerdown', e => { przed?.(e); resizeDown(e, id, dir); }); el.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch' && !e.shiftKey) szewNad(id, dir); }); el.addEventListener('pointerleave', szewZejdz); return el;
+}
 function resizeDown(e, id, dir) {
   if (e.button !== 0 || !isFloat(id) || L.max === id || phone) return;
   if (czyjBok(id)) { if (dir === 'w') bokSzerokosc(e, id); return; }
-  e.preventDefault(); e.stopPropagation();
-  const f = L.floats.find(x => x.id === id), W = stage.clientWidth, Hh = stage.clientHeight;
-  const before = clone(L), p0 = floatPx(f, W, Hh), sx = e.clientX, sy = e.clientY, el = e.currentTarget;
+  e.preventDefault(); e.stopPropagation(); clearTimeout(szewT);
+  const W = stage.clientWidth, Hh = stage.clientHeight, before = clone(L), sx = e.clientX, sy = e.clientY, el = e.currentTarget, okna = oknaNaScenie(), szwy = e.shiftKey ? [] : szwyOkna(okna, id, dir), MINW = NAJ_W(), MINH = NAJ_H();
   // the inner side of a window on a half makes the half wider or narrower and it goes on belonging to its edge; stretched by a side that lies at the edge it is a float like any other
-  const w0 = f.x < PRZY, e0 = f.x + f.w > 1 - PRZY, n0 = f.y < PRZY, s0 = f.y + f.h > 1 - PRZY, srodkiem = przyKrawedzi(f) && [...dir].every(k => ({ e: w0 && !e0, w: e0 && !w0, s: n0 && !s0, n: s0 && !n0 })[k]);
+  const srodkiem = (f, boki) => { const w0 = f.x < PRZY, e0 = f.x + f.w > 1 - PRZY, n0 = f.y < PRZY, s0 = f.y + f.h > 1 - PRZY; return przyKrawedzi(f) && [...boki].every(k => ({ e: w0 && !e0, w: e0 && !w0, s: n0 && !s0, n: s0 && !n0 })[k]); };
+  const ida = new Map(), wez = (i, bok) => { let x = ida.get(i); if (!x) { const f = L.floats.find(q => q.id === i); ida.set(i, x = { f, p0: floatPx(f, W, Hh), boki: '' }); } if (!x.boki.includes(bok)) x.boki += bok; };
+  for (const k of dir) wez(id, k); for (const { k, s } of szwy) { for (const i of s.przed) wez(i, wPoziomie(k) ? 'e' : 's'); for (const i of s.po) wez(i, wPoziomie(k) ? 'w' : 'n'); } for (const x of ida.values()) x.sr = srodkiem(x.f, x.boki);
   el.setPointerCapture(e.pointerId);
-  root.classList.add('dragging');
-  const MINW = Math.min(260, W), MINH = Math.min(150, Hh);
+  root.classList.add('dragging'); szewRysuj(szwy);
   const move = ev => {
-    const dx = ev.clientX - sx, dy = ev.clientY - sy;
-    let { x, y, w, h: hh } = p0;
-    // only the smallest size and the size of the stage hold it; an edge of the screen does not (8 Dec, as for moving)
-    if (dir.includes('e')) w = clamp(p0.w + dx, MINW, W);
-    if (dir.includes('s')) hh = clamp(p0.h + dy, MINH, Hh);
-    if (dir.includes('w')) { const nx = clamp(p0.x + dx, p0.x + p0.w - W, p0.x + p0.w - MINW); w = p0.w + (p0.x - nx); x = nx; }
-    if (dir.includes('n')) { const ny = clamp(p0.y + dy, p0.y + p0.h - Hh, p0.y + p0.h - MINH); hh = p0.h + (p0.y - ny); y = ny; }
-    if (!srodkiem) delete f.przed; delete f.odSiatki;
-    const H1 = srodkiem ? poleF(f, Hh) : Hh; Object.assign(f, { x: x / W, y: y / H1, w: w / W, h: hh / H1 });
-    place(id, floatPx(f, W, Hh), true, L.floats.indexOf(f) * (L.floats.length > 9 ? 1 : 2)); RT.get(id)?.el.classList.toggle('przyp', przyLinii(f)); if (bokOkna(id)) bokStan();
+    const dx = ev.clientX - sx, dy = ev.clientY - sy, teraz = szwy.map(({ k, s }) => ({ k, s: { ...s, linia: clamp(s.linia + (wPoziomie(k) ? dx : dy), s.od, s.dok) } })), os = p => teraz.find(x => wPoziomie(x.k) === p);
+    for (const [i, { f, p0, sr }] of ida) {
+      let { x, y, w, h: hh } = p0; const X = os(true), Y = os(false), moje = i === id;
+      // only the smallest size and the size of the stage hold it; an edge of the screen does not (8 Dec, as for moving)
+      if (X) { if (X.s.przed.includes(i)) w = X.s.linia - x; else if (X.s.po.includes(i)) { w += x - X.s.linia; x = X.s.linia; } }
+      else if (moje) { if (dir.includes('e')) w = clamp(p0.w + dx, MINW, W); if (dir.includes('w')) { const nx = clamp(p0.x + dx, p0.x + p0.w - W, p0.x + p0.w - MINW); w = p0.w + (p0.x - nx); x = nx; } }
+      if (Y) { if (Y.s.przed.includes(i)) hh = Y.s.linia - y; else if (Y.s.po.includes(i)) { hh += y - Y.s.linia; y = Y.s.linia; } }
+      else if (moje) { if (dir.includes('s')) hh = clamp(p0.h + dy, MINH, Hh); if (dir.includes('n')) { const ny = clamp(p0.y + dy, p0.y + p0.h - Hh, p0.y + p0.h - MINH); hh = p0.h + (p0.y - ny); y = ny; } }
+      if (!sr) delete f.przed; delete f.odSiatki;
+      const H1 = sr ? poleF(f, Hh) : Hh; Object.assign(f, { x: x / W, y: y / H1, w: w / W, h: hh / H1 });
+      place(i, floatPx(f, W, Hh), true, L.floats.indexOf(f) * (L.floats.length > 9 ? 1 : 2)); RT.get(i)?.el.classList.toggle('przyp', przyLinii(f)); if (bokOkna(i)) bokStan();
+    }
+    if (teraz.length) szewRysuj(teraz);
   };
   const done = (ev, cancel) => {
     el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
     try { el.releasePointerCapture(ev.pointerId); } catch { /* gone */ }
-    root.classList.remove('dragging');
+    root.classList.remove('dragging'); szewRysuj([]);
     drag = null;
     if (cancel) { replaceL(before); return; }
-    if (JSON.stringify(before.floats) !== JSON.stringify(L.floats)) { pushUndo(t('zmiana rozmiaru pływającego okna {0}', tname(id)), before); persist(); }
+    if (JSON.stringify(before.floats) !== JSON.stringify(L.floats)) { pushUndo(ida.size > 1 ? t('zmiana proporcji okien') : t('zmiana rozmiaru pływającego okna {0}', tname(id)), before); persist(); }
   };
   const up = ev => done(ev, false);
   el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
@@ -2305,7 +2322,7 @@ function winMenu(id, anchor, at) {
 /* the places at the edges for a hand that does not carry windows: the same as carrying one there (headDown) */
 function miejscaWMenu(id) {
   const f = L.floats.find(x => x.id === id), naCalym = L.max === id, zejdz = () => { if (L.max === id) { L.max = null; L.lens = false; wszedlGlebiej(); } };
-  const na = m => ({ label: t(MIEJSCE_NAZWA[m]), icon: m === 'lewa' ? 'polL' : 'polP', checked: !naCalym && stoiNa(f, m), act: () => commit(t('okno {0}: {1}', tname(id), t(MIEJSCE_NAZWA[m]).toLowerCase()), () => { zejdz(); naMiejsce(L.floats.find(x => x.id === id), m); }) });
+  const na = m => ({ label: t(MIEJSCE_NAZWA[m]), icon: m === 'lewa' ? 'polL' : 'polP', checked: !naCalym && (stoiNa(f, m) || (przyKrawedzi(f) && f.h > 1 - PRZY && f.w < 1 - PRZY && (m === 'lewa') === (f.x < PRZY))), act: () => commit(t('okno {0}: {1}', tname(id), t(MIEJSCE_NAZWA[m]).toLowerCase()), () => { zejdz(); naMiejsce(L.floats.find(x => x.id === id), m, undefined, L.floats); }) });
   return [na('lewa'), na('prawa'), przyKrawedzi(f) ? { label: t('Poprzednia wielkość'), desc: t('ta sprzed krawędzi, na tym samym miejscu'), icon: 'reset', act: () => commit(t('okno {0}: {1}', tname(id), t('Poprzednia wielkość').toLowerCase()), () => { const q = L.floats.find(x => x.id === id), p = q.przed; zejdz(); delete q.przed; Object.assign(q, p); }) } : null];
 }
 function renameWin(id) {
