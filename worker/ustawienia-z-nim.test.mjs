@@ -56,7 +56,7 @@ function strona({ pamiec = new Map(), zegar = () => Date.now(), tel = false } = 
   wytnij('00-base.js', 'const PREFS_KEY', '/* pv 2 (v6.1)'), 'const prefs = sanitizePrefs((() => { try { return JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"); } catch { return {}; } })());', wytnij('00-base.js', 'function savePrefs()', '\n'),
   wytnij('15-store.js', 'const lsGet', 'const storageOK'), wytnij('15-store.js', 'const UST_ILE', 'function repair('), T('46b-ustawienia.js'),
   `return { prefs, ust: () => store.ust, ruszyl: f => { f(prefs); const p = sanitizePrefs(prefs); for (const k of ['motywy', 'stroj', 'motyw', 'wspolne']) if (p[k] === undefined) delete prefs[k]; Object.assign(prefs, p); savePrefs(); }, zapisz: () => savePrefs(), samo: f => ustSamo(() => { f(prefs); savePrefs(); }), klucz: (k, v) => lsSet(k, v), wpisz: ustWpisz,
-    start: ust => { ustPrzed(); store = { ust: ust || {} }; ustStart(); }, wez: ust => { store.ust = ustRazem(store.ust, ust); ustWez(); }, trzyma: x => { trzyma = x; if (!x) while (czeka.length) czeka.shift()(); }, naZywo: x => { naZywo = x; }, get zapisy() { return zapisy; }, get rysunki() { return rysunki; }, get jezyk() { return jezyk; } };`].join('\n');
+    start: ust => { ustPrzed(); store = { ust: ust || {} }; ustStart(); }, wez: ust => { store.ust = ustRazem(store.ust, ust); ustWez(); }, wejdz: dom => { ustPierwszyRaz(dom); store.ust = ustRazem(store.ust, dom); ustWez(); }, trzyma: x => { trzyma = x; if (!x) while (czeka.length) czeka.shift()(); }, naZywo: x => { naZywo = x; }, get zapisy() { return zapisy; }, get rysunki() { return rysunki; }, get jezyk() { return jezyk; } };`].join('\n');
   return new Function('localStorage', 'matchMedia', 'Date', kod)({ getItem: k => pamiec.get(k) ?? null, setItem: (k, v) => void pamiec.set(k, String(v)) }, () => ({ matches: tel }), class extends Date { static now() { return zegar(); } });
 }
 const motyw = (id, n, o = {}) => p => { p.motywy = { ...(p.motywy || {}), [id]: { n, baza: 'neon', scheme: 'auto', life: 'zielen', zap: { scheme: 'auto', life: 'zielen', stroj: {} }, ...o } }; p.wspolne = p.wspolne || { scheme: p.scheme, life: p.life }; p.motyw = id; p.theme = 'neon'; };
@@ -117,4 +117,15 @@ test('UZ14. to, co leży pod własnym kluczem: pokrętło i wyciszony wątek oso
 test('UZ15. telefon i komputer mają osobny rozmiar i kółko, a motyw, który nie przyszedł cały, nie rysuje strony w kółko', () => {
   const k = strona({ zegar }), f = strona({ zegar, tel: true }); k.start(); f.start(); k.ruszyl(p => { p.cz = 1.3; p.wheel = 'pan'; }); f.wez(k.ust()); assert.deepEqual([f.prefs.cz, f.prefs.wheel], [1, 'zoom']); f.ruszyl(p => { p.cz = 0.9; }); k.wez(f.ust()); assert.equal(k.prefs.cz, 1.3);
   f.wez({ motyw: u(M, 9e12) }); const r = f.rysunki; f.wez({}); f.wez({ tips: u(false, 9e12) }); f.wez({}); assert.equal(f.rysunki, r, 'nieznanego nie próbuje w kółko'); assert.equal(f.prefs.theme, 'jaskinia'); f.wez({ ['motywy.' + M + '.n']: u('Noc', 9e12), ['motywy.' + M + '.baza']: u('neon', 9e12) }); assert.deepEqual([f.prefs.motywy[M].n, f.prefs.motyw, f.prefs.theme], ['Noc', M, 'neon'], 'a gdy dojdzie cały, staje');
+});
+
+test('UZ16. pierwszy raz w cudzej przeglądarce: zastaje swoją Jaskinię, a to, co wybrał tu ktoś przed nim, nie idzie na jego urządzenia', () => {
+  const jego = strona({ zegar }), pamiec = new Map(), g = strona({ pamiec, zegar }); jego.start(); jego.ruszyl(motyw(M, 'Zimowa noc')); jego.ruszyl(p => { p.okna = 'spokojne'; });
+  g.start(); g.ruszyl(p => { p.theme = 'piwnica'; p.lang = 'en'; p.pixels = 'gladkie'; p.tips = false; }); g.ruszyl(suwak('piwnica', 'ah', 5)); g.ruszyl(motyw('mzzzzzzz', 'Motyw brata')); g.wpisz({ 'rodzina.JV': 'moja:gosc' }); g.wejdz(jego.ust());
+  assert.deepEqual([g.prefs.motyw, g.prefs.theme, g.prefs.okna, g.prefs.lang, g.prefs.pixels, g.prefs.tips, g.prefs.stroj], [M, 'neon', 'spokojne', 'pl', 'ostre', true, undefined]); assert.deepEqual(Object.keys(g.prefs.motywy), [M]); assert.deepEqual(g.ust(), jego.ust(), 'do domu nie idzie nic z tego, co było tu przed nim');
+  const jutro = strona({ pamiec, zegar }); jutro.start(g.ust()); assert.deepEqual(jutro.ust(), jego.ust(), 'ani przy następnym otwarciu'); jutro.ruszyl(p => { p.pixels = 'gladkie'; }); jego.wez(jutro.ust()); assert.equal(jego.prefs.pixels, 'gladkie', 'a to, co wybierze tu już jako właściciel, idzie za nim');
+});
+
+test('UZ17. dom, który nie zna jeszcze żadnego ustawienia: zostaje to, co widać, ale ustępuje wszystkiemu z jego własnych urządzeń', () => {
+  const pamiec = new Map([['jaskinia:prefs', JSON.stringify({ theme: 'kataster', pv: 3 })]]), jego = strona({ pamiec, zegar }), g = strona({ zegar }); g.start(); g.ruszyl(p => { p.theme = 'piwnica'; }); g.wejdz({}); assert.equal(g.prefs.theme, 'piwnica'); jego.start(); jego.wez(g.ust()); g.wez(jego.ust()); assert.deepEqual([jego.prefs.theme, g.prefs.theme], ['kataster', 'kataster']);
 });

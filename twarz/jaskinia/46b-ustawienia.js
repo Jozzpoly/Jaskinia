@@ -93,6 +93,14 @@ function ustNaloz() {
   for (const id of allIds()) if (L.wins[id].type === 'ustawienia') refreshWin(id);
   if (ustNieDa.has('motyw') && obj(prefs.motywy)[obj(store.ust.motyw).w]) { ustNieDa.delete('motyw'); ustNaloz(); } // the theme that was missing has come whole
 }
+/* This browser meets his house for the first time. Somebody may have used it before him (his brother's computer, a guest): what was chosen here then is not his, and he finds his Jaskinia as it
+   is in the house, the same as with the layouts (mergeStores, zDomu). Only when the house knows no setting yet does what stands here stay, as the weakest of all */
+function ustPierwszyRaz(dom) {
+  if (!ustStoi || !store) return; const d = ustRazem(dom), teraz = ustTeraz(); ustNieDa.clear();
+  if (!Object.keys(d).length) { store.ust = ustRazem(Object.fromEntries(Object.entries(obj(store.ust)).filter(([k]) => ustMoje(k)).map(([k, x]) => [k, { w: x.w, t: Math.min(x.t, 0.5) }]))); lsSet(KEY_UST, JSON.stringify(store.ust)); return; }
+  store.ust = {}; lsSet(KEY_UST, '{}'); const inne = Object.entries(teraz).filter(([k, v]) => !d[k] && ustJ(v) !== ustJ(UST_DOMYSLNE[k])).map(([k]) => [k, { w: UST_DOMYSLNE[k] ?? null }]);
+  if (inne.length) { ustWloz(teraz, inne); ustZapamietaj(ustTeraz()); }
+}
 /* before anything is drawn: what this browser last knew of his choices stands over the preferences a page from yesterday may have written back */
 function ustPrzed() { const ust = ustZKopii(), teraz = ustTeraz(), inne = ustInne(ust, teraz); if (inne.length) ustWloz(teraz, inne); }
 /* once, at the end of the start. What lies here without a moment (chosen before 25 Dec) counts as the oldest: over a page nobody has touched and under every later choice */
