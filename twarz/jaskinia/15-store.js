@@ -179,6 +179,7 @@ function repair(st) {
     // null (measured 17 Dec). Only a tab that came with a preset has its name for an id, and nothing here ever takes it away
     sp.preset = PRESETS[sp.preset] ? sp.preset : Object.hasOwn(PRESETS, sp.id) ? sp.id : null;
     sp.purpose = typeof sp.purpose === 'string' ? sp.purpose.slice(0, 400) : '';
+    if (sp.proba !== undefined && !(sp.proba && typeof sp.proba.id === 'string' && !sp.dom)) delete sp.proba; // a trial from „Co nowego”: which one, and where its card stands (57d)
     if (sp.dom !== undefined && !(sp.dom && /^[0-9a-z]{26}$/.test(sp.dom.id || '') && Number.isInteger(sp.dom.w))) delete sp.dom; // the desk of the house this tab came from or was left as (59e-pulpit.js)
     for (const w of Object.values(sp.L.wins)) { if (w.type === 'notatki') ensureNoteWin(st, w); if (typeof w.title !== 'string') delete w.title; else w.title = w.title.slice(0, 60); }
     good.push(sp);

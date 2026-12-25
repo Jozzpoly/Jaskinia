@@ -9036,6 +9036,8 @@ const EN = {
   'pulpit z teczki „{0}”': 'a desk out of the folder “{0}”', '„{0}” to teraz pulpit: dwuklik wchodzi, Esc wychodzi.': '“{0}” is a desk now: a double click goes in, Esc comes out.', 'Nowy pulpit w środku': 'A new desk inside',
   'dwuklik wchodzi, a tam znów okna, ikony i karteczki; Esc wychodzi': 'a double click goes in, and there are windows, icons and notes again; Esc comes out', 'Zrób z niej pulpit': 'Make it a desk', 'to samo w środku, ale z miejscem na okna': 'the same inside, but with room for windows',
   'Wybierz z obrazków…': 'Choose from pictures…', 'wszystkie zapisane i te, które masz otwarte': 'all the saved ones and those you have open', 'wracasz do niego, kiedy chcesz, albo robisz z niego nowy': 'you come back to it when you want, or make a new one from it', 'Twoje wzory': 'Your patterns', 'Nowy pulpit z „{0}”. Prawy klik: nazwa, usuń': 'A new desk from “{0}”. Right click: name, delete', 'Przytrzymaj pulpit i wybierz „Zapisz jako wzór”.': 'Hold a desk and choose “Save as a pattern”.', 'Upuść tu obrazek pulpitu, a jednym klikiem zrobisz z niego następny.': 'Drop the picture of a desk here, and one click will make the next one from it.', 'wzór „{0}”': 'pattern “{0}”', '„{0}” jest wzorem: klik zrobi z niego nowy pulpit.': '“{0}” is a pattern: a click makes a new desk from it.', 'Nowy pulpit z tego wzoru': 'A new desk from this pattern', 'Nazwa wzoru': 'Name of the pattern', 'Usuń wzór (do kosza)': 'Delete the pattern (to the trash)', 'usunięcie wzoru „{0}”': 'deleting the pattern “{0}”', 'Wzór „{0}” jest w koszu. Ctrl+Z oddaje.': 'The pattern “{0}” is in the trash. Ctrl+Z gives it back.', 'Zapisz jako wzór': 'Save as a pattern', 'stanie niżej, a klik zrobi z niego nowy pulpit': 'it will stand below, and a click will make a new desk from it',
+  'Pójdą też Twoje słowa przy krokach:': 'Your words at the steps will go too:', 'Popraw słowo przy tym kroku': 'Change the word at this step', 'Powiedz, jak poszło: stanie przy tym kroku i pójdzie, gdy oddasz': 'Say how it went: it stays at this step and goes when you hand it back',
+  'dopisz słowo': 'add a word', 'Słowo przy kroku: {0}': 'A word at the step: {0}', 'Jak poszło?': 'How did it go?', 'słowo przy kroku': 'a word at a step', 'usunięte słowo przy kroku': 'a word at a step removed',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -9744,6 +9746,7 @@ function repair(st) {
     // null (measured 17 Dec). Only a tab that came with a preset has its name for an id, and nothing here ever takes it away
     sp.preset = PRESETS[sp.preset] ? sp.preset : Object.hasOwn(PRESETS, sp.id) ? sp.id : null;
     sp.purpose = typeof sp.purpose === 'string' ? sp.purpose.slice(0, 400) : '';
+    if (sp.proba !== undefined && !(sp.proba && typeof sp.proba.id === 'string' && !sp.dom)) delete sp.proba; // a trial from „Co nowego”: which one, and where its card stands (57d)
     if (sp.dom !== undefined && !(sp.dom && /^[0-9a-z]{26}$/.test(sp.dom.id || '') && Number.isInteger(sp.dom.w))) delete sp.dom; // the desk of the house this tab came from or was left as (59e-pulpit.js)
     for (const w of Object.values(sp.L.wins)) { if (w.type === 'notatki') ensureNoteWin(st, w); if (typeof w.title !== 'string') delete w.title; else w.title = w.title.slice(0, 60); }
     good.push(sp);
@@ -28713,29 +28716,38 @@ const CN_K = 'co-nowego', CN_DNI = 14 * 864e5, CN_PIERWSZY = 36 * 36e5; // the v
 const CN = { lista: null, stoi: false };
 ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.2 10.6h7.8';
 /* A card of a new gesture used to lead to an empty desk, or, clicked on Start, nowhere (25 Dec, somebody else's hand: „daje pusty pulpit albo nic”). Now it lays the table: a desk with what the
-   gesture needs and a note with two or three moves to make. The same card always leads to the same desk, so they do not pile up. Windows: shares of the desk, as in pulpit/1 */
+   gesture needs and the card with two or three moves to make: the same one that comes with a desk from an agent, so he ticks them, says at each how it went and hands it back
+   (25 Dec, after „Buduję statek”: „ciekawy sposub przekazywania mi testuw”; until then there was a note that led nowhere). The same card always leads to the same desk, so they do not pile up. Windows: shares of the desk, as in pulpit/1 */
 const CN_PROBY = {
-  'mapa-pod-reka': { okna: [{ typ: 'mapa', x: 0.01, y: 0.02, w: 0.7, h: 0.95 }], x: 0.73, y: 0.1, kartka: 'Weź w rękę:\n1. Złap działkę i puść ją na sąsiedniej: zamienią się miejscami.\n2. Puść ją na innej rodzinie: przejdzie do niej w każdym oknie.\n3. Dwuklik otwiera kartę projektu. Ctrl+Z oddaje każdy ruch.' },
-  wzory: { okna: [{ typ: 'zagraj', x: 0.02, y: 0.03, w: 0.42, h: 0.66 }], x: 0.5, y: 0.12, kartka: 'Weź w rękę:\n1. Poukładaj tu coś po swojemu i naciśnij W.\n2. Złap obrazek tego pulpitu i puść go na dole, przy „Twoje wzory”.\n3. Klik we wzór robi z niego nowy pulpit, a ten zostaje.' },
-  'wspolny-brzeg': { okna: [{ typ: 'mapa', x: 0, y: 0, w: 0.5, h: 0.68 }, { typ: 'materialy', x: 0.5, y: 0, w: 0.5, h: 0.68 }], x: 0.38, y: 0.74, kartka: 'Weź w rękę:\n1. Kursor tam, gdzie stykają się okna: złap i pociągnij.\n2. Z klawiszem Shift rusza się tylko jedno.\n3. Ctrl+Z oddaje oba naraz.' },
-  'pulpit-w-pulpicie': { okna: [{ typ: 'puls', x: 0.03, y: 0.05, w: 0.38, h: 0.44 }], x: 0.05, y: 0.56, kartka: 'Weź w rękę:\n1. Prawy klik po prawej i „Nowy pulpit w środku”, nazwij go.\n2. Upuść na jego obraz tę karteczkę albo okno.\n3. Dwuklik wchodzi, Esc wychodzi, Ctrl+Z cofa.' },
-  schowek: { okna: [{ typ: 'mapa', x: 0.02, y: 0.03, w: 0.5, h: 0.82 }], x: 0.62, y: 0.12, kartka: 'Weź w rękę:\n1. Najedź na działkę mapy i naciśnij Ctrl+C.\n2. Kursor tutaj, pod karteczkę, i Ctrl+V.\n3. To samo Ctrl+V w Rozmowie wkleja link.' },
-  'jedna-reka': { okna: [{ typ: 'zagraj', x: 0.02, y: 0.03, w: 0.46, h: 0.86 }], x: 0.6, y: 0.1, kartka: 'Weź w rękę:\n1. Złap grę z listy i puść ją tutaj: staje w oknie.\n2. Z klawiszem Alt zostaje sama ikona.\n3. Dociągnięta do krawędzi zajmuje połowę.' },
-  'pulpit-zakladka': { x: 0.36, y: 0.16, kartka: 'Weź w rękę:\n1. Naciśnij T i wybierz okno z listy.\n2. Pociągnij je za pasek do krawędzi: zajmie połowę.\n3. Dwuklik w puste miejsce pisze taką karteczkę.\nPulpit jest Twój: prawy klik w zakładkę i „Zmień nazwę”.' },
-  'okna-cialo': { okna: [{ typ: 'puls', x: 0.34, y: 0.3, w: 0.42, h: 0.5 }], x: 0.04, y: 0.12, kartka: 'Weź w rękę:\n1. Kreska w rogu okna chowa je do guzika na dole.\n2. Klik w guzik oddaje je tak samo.\n3. Wypchnij okno za krawędź: zostaje uchwyt.' },
-  'rodzina-wszedzie': { okna: [{ typ: 'przestrzen', x: 0.01, y: 0.02, w: 0.55, h: 0.68 }, { typ: 'mapa', x: 0.57, y: 0.02, w: 0.42, h: 0.68 }], x: 0.36, y: 0.75, kartka: 'Weź w rękę:\nzłap kafel z lewej i puść go na nazwie innej rodziny. Mapa z prawej ułoży się od nowa. Ctrl+Z oddaje.' },
-  'start-kafle': { okna: [{ typ: 'przestrzen', x: 0.01, y: 0.02, w: 0.72, h: 0.94 }], x: 0.76, y: 0.12, kartka: 'Weź w rękę:\n1. Złap kafel i puść go na nazwie rodziny.\n2. Trzy kropki na pasku i „Co pokazują kafle”: obraz, znak projektu, wykres.\n3. Prawy klik w kafel, „Rodzina”, „Nowa rodzina…”.' },
+  'okna-male': { okna: [{ typ: 'mapa', x: 0.02, y: 0.03, w: 0.46, h: 0.6 }, { typ: 'puls', x: 0.5, y: 0.03, w: 0.4, h: 0.4 }], kroki: ['Schowaj okno kreską w jego rogu i najedź na guzik na dole.', 'Naciśnij W i znajdź okiem ten pulpit między innymi.', 'Kliknij jego obrazek: wracasz.'] },
+  'slowo-przy-kroku': { kroki: ['Kliknij „dopisz słowo” pod tym krokiem i napisz cokolwiek.', 'Odhacz go i naciśnij „Oddaj…”: słowo pójdzie do mnie, na swoje miejsce.'] },
+  'mapa-pod-reka': { okna: [{ typ: 'mapa', x: 0.01, y: 0.02, w: 0.7, h: 0.95 }], kroki: ['Złap działkę i puść ją na sąsiedniej: zamienią się miejscami.', 'Puść ją na innej rodzinie: przejdzie do niej w każdym oknie.', 'Dwuklik otwiera kartę projektu. Ctrl+Z oddaje każdy ruch.'] },
+  wzory: { okna: [{ typ: 'zagraj', x: 0.02, y: 0.03, w: 0.42, h: 0.66 }], kroki: ['Poukładaj tu coś po swojemu i naciśnij W.', 'Złap obrazek tego pulpitu i puść go na dole, przy „Twoje wzory”.', 'Klik we wzór robi z niego nowy pulpit, a ten zostaje.'] },
+  'wspolny-brzeg': { okna: [{ typ: 'mapa', x: 0, y: 0, w: 0.5, h: 0.5 }, { typ: 'materialy', x: 0.5, y: 0, w: 0.5, h: 0.5 }], kroki: ['Kursor tam, gdzie stykają się okna: złap i pociągnij.', 'Z klawiszem Shift rusza się tylko jedno.', 'Ctrl+Z oddaje oba naraz.'] },
+  'pulpit-w-pulpicie': { okna: [{ typ: 'puls', x: 0.03, y: 0.05, w: 0.38, h: 0.44 }], kroki: ['Prawy klik po prawej i „Nowy pulpit w środku”, nazwij go.', 'Upuść na jego obraz okno, ikonę albo karteczkę.', 'Dwuklik wchodzi, Esc wychodzi, Ctrl+Z cofa.'] },
+  schowek: { okna: [{ typ: 'mapa', x: 0.02, y: 0.03, w: 0.5, h: 0.82 }], kroki: ['Najedź na działkę mapy i naciśnij Ctrl+C.', 'Kursor w pustym miejscu pulpitu i Ctrl+V.', 'To samo Ctrl+V w Rozmowie wkleja link.'] },
+  'jedna-reka': { okna: [{ typ: 'zagraj', x: 0.02, y: 0.03, w: 0.46, h: 0.86 }], kroki: ['Złap grę z listy i puść ją tutaj: staje w oknie.', 'Z klawiszem Alt zostaje sama ikona.', 'Dociągnięta do krawędzi zajmuje połowę.'] },
+  'pulpit-zakladka': { kroki: ['Naciśnij T i wybierz okno z listy.', 'Pociągnij je za pasek do krawędzi: zajmie połowę.', 'Dwuklik w puste miejsce pisze karteczkę.', 'Pulpit jest Twój: prawy klik w zakładkę i „Zmień nazwę”.'] },
+  'okna-cialo': { okna: [{ typ: 'puls', x: 0.34, y: 0.3, w: 0.42, h: 0.5 }], kroki: ['Kreska w rogu okna chowa je do guzika na dole.', 'Klik w guzik oddaje je tak samo.', 'Wypchnij okno za krawędź: zostaje uchwyt.'] },
+  'rodzina-wszedzie': { okna: [{ typ: 'przestrzen', x: 0.01, y: 0.02, w: 0.55, h: 0.56 }, { typ: 'mapa', x: 0.57, y: 0.02, w: 0.42, h: 0.56 }], kroki: ['Złap kafel z lewej i puść go na nazwie innej rodziny.', 'Mapa z prawej ułoży się od nowa, a Ctrl+Z to oddaje.'] },
+  'start-kafle': { okna: [{ typ: 'przestrzen', x: 0.01, y: 0.02, w: 0.7, h: 0.94 }], kroki: ['Złap kafel i puść go na nazwie rodziny.', 'Trzy kropki na pasku i „Co pokazują kafle”: obraz, znak projektu, wykres.', 'Prawy klik w kafel, „Rodzina”, „Nowa rodzina…”.'] },
 };
 const cnDokad = n => (CN_PROBY[n.id] && !phone ? '#proba~' + n.id : n.link); // on a phone one window stands at a time: there the card leads where it did
 function cnProba(id) {
   const n = NOWE_TU.find(x => x.id === id), P = CN_PROBY[id]; if (!n || !P) return false;
   const jest = store.spaces.find(s => s.L.podloga && s.purpose === n.zdanie); if (jest) { setSpace(jest.id); return true; } // what the desk is for is kept with it, so it is known by that
-  nowyPulpit({ nazwa: n.co, okna: P.okna || null, szkic: { wzor: 'pusty', klade: [{ co: { r: 'notatka', tekst: P.kartka }, x: P.x, y: P.y, szer: 300, wys: 190 }] }, poco: n.zdanie });
+  const sp = nowyPulpit({ nazwa: n.co, okna: P.okna || null, szkic: { wzor: 'pusty', klade: [] }, poco: n.zdanie }); if (sp) { sp.proba = { id, karta: 'pelna' }; WZ.klucz = ''; persist(); wizytowka(); }
   return true;
 }
+/* the card of a trial is read from here, so only its name lies in the layout */
+const CN_KTO = { 'Opus czatu': 'agent-claude', 'Opus Code': 'agent-opus-code' };
+const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PROBY[id]; return n && P ? { na_czym: '', poco: n.zdanie, dalej: P.kroki, zrobione: [], uwagi: {}, kto: n.kto, autor: CN_KTO[n.kto] || '', kiedy: Date.parse(n.kiedy) } : null; };
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'slowo-przy-kroku', kiedy: '2026-12-25T17:03:00+01:00', kto: 'Opus czatu', co: 'Próbę oddajesz jednym ruchem', zdanie: 'Karta z „Co nowego” rozkłada pulpit z krokami. Odhaczasz je, przy każdym dopisujesz, jak poszło, i oddajesz, a słowa trafiają do tego, kto to zrobił. Tak samo na stanowisku od agenta.', link: '#proba~slowo-przy-kroku', obraz: 'slowo-przy-kroku', film: 1 },
+  { id: 'okna-male', kiedy: '2026-12-25T17:02:00+01:00', kto: 'Opus czatu', co: 'Widać, co w oknie stoi', zdanie: 'We „Wszystkich pulpitach” (klawisz W) mapa, Start i wykresy wyglądają tak, jak je zostawiłeś. Ręka nad guzikiem okna na dole pokazuje to okno, także schowane.', link: '#wszystkie-pulpity', obraz: 'okna-male', film: 1 },
+  { id: 'tekstury-relief', kiedy: '2026-12-25T17:01:00+01:00', kto: 'Opus czatu', co: 'Relief z gliny, lampy po zmroku', zdanie: 'W Teksturach malujesz relief, a kostka robi się gliną w świetle z boku. Malujesz światło i zapada noc. Model z Blockbencha zostaje w pracy cały: po odświeżeniu stoi, a jedno Ctrl+Z oddaje kształt razem z malunkiem.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'tekstury-relief', film: 1 },
   { id: 'mapa-pod-reka', kiedy: '2026-12-25T13:40:00+01:00', kto: 'Opus czatu', co: 'Mapa działek pod Twoją ręką', zdanie: 'Puść działkę na innej, a zamienią się miejscami; na innej rodzinie, a przejdzie do niej wszędzie. Mapa ma teraz swój plan: rośnie z robotą, ale sama już się nie przestawia, więc oko wie, gdzie patrzeć.', link: '#przeglad', obraz: 'mapa-pod-reka', film: 1 },
   { id: 'wzory', kiedy: '2026-12-25T13:38:00+01:00', kto: 'Opus czatu', co: 'Twoje wzory pulpitów', zdanie: 'Ułóż pulpit raz i zachowaj: we „Wszystkich pulpitach” (klawisz W) upuść jego obrazek na dole. Klik we wzór robi z niego nowy pulpit, z oknami, karteczkami i pulpitami w środku. Okno puszczone na „Pusty pulpit” dostaje własny.', link: '#wszystkie-pulpity', obraz: 'wzory', film: 1 },
   { id: 'wspolny-brzeg', kiedy: '2026-12-25T09:05:00+01:00', kto: 'Opus czatu', co: 'Dwa okna, jedna granica', zdanie: 'Dociągnij okna do krawędzi pulpitu i złap miejsce, w którym się stykają: jedno rośnie, a drugie ustępuje. Z klawiszem Shift ruszasz tylko jedno. Następne okno dociągnięte do krawędzi bierze to, co zostało.', link: '#pulpit', obraz: 'wspolny-brzeg', film: 1 },
@@ -30873,7 +30885,13 @@ async function pulpitOtworz(r) {
 }
 const wstr = (v, n) => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, n) : ''; // a few lines stay a few lines
 /* what the card of a desk says, kept with the tab: it stands also before the house answers */
-const pulpitWizyta = (c, r, kto) => ({ na_czym: wstr(c.na_czym, 600), dalej: arr(c.dalej).filter(x => typeof x === 'string' && x.trim()).slice(0, 5).map(x => lstr(x, 160)), poco: wstr(c.poco, 600), komu: lstr(c.komu, 40), zrobione: arr(c.zrobione).filter(x => typeof x === 'string').slice(0, 5).map(x => lstr(x, 160)), kto: kto || '', autor: r.zmienil || r.utworzyl || '', kiedy: Date.parse(r.zmieniono) || Date.now() });
+const pulpitWizyta = (c, r, kto) => ({ na_czym: wstr(c.na_czym, 600), dalej: arr(c.dalej).filter(x => typeof x === 'string' && x.trim()).slice(0, 5).map(x => lstr(x, 160)), poco: wstr(c.poco, 600), komu: lstr(c.komu, 40), zrobione: arr(c.zrobione).filter(x => typeof x === 'string').slice(0, 5).map(x => lstr(x, 160)), uwagi: pulpitSlowaKrokow(c.uwagi), kto: kto || '', autor: r.zmienil || r.utworzyl || '', kiedy: Date.parse(r.zmieniono) || Date.now() });
+/* a word at a step: what he saw while he did it, kept at that very step. He took a desk step by step and there was one field for everything, so his answer to the third step went to
+   another conversation (25 Dec, „Buduję statek”) */
+const pulpitSlowaKrokow = x => { const o = {}; if (x && typeof x === 'object' && !Array.isArray(x)) for (const [k, v] of Object.entries(x).slice(0, 5)) if (typeof v === 'string' && v.trim()) o[lstr(k, 160)] = wstr(v, 600); return o; };
+/* what the card of a desk says: a desk from the house carries it, a trial from „Co nowego” reads it from there (57d) */
+const pulpitC = sp => (sp.dom ? sp.dom.c : sp.proba ? cnProbaKarta(sp.proba.id) : null) || null;
+const pulpitUwagi = sp => { const s = (sp.L.stanowisko && sp.L.stanowisko.slowa) || {}, o = {}; for (const k of arr((pulpitC(sp) || {}).dalej)) if (typeof s[k] === 'string' && s[k].trim()) o[k] = s[k].trim().slice(0, 600); return o; };
 const pulpitZrobione = (L0, z) => { const l = arr(z).filter(x => typeof x === 'string'); if (l.length) L0.stanowisko = { ...L0.stanowisko, zrobione: Object.fromEntries(l.map(x => [lstr(x, 160), 1])) }; else if (L0.stanowisko) delete L0.stanowisko.zrobione; };
 /* „Nie teraz”, and the one Ctrl+Z that takes the whole taking back: the tab goes and nothing stays behind. A desk he already worked on goes to the bin, from where it comes back */
 function pulpitNieTeraz(sp) {
@@ -30896,8 +30914,8 @@ const pulpitSlowo = (id, nazwa) => uwagaPop(tabsEl.querySelector('.jk-tab.on') |
 /* who laid the newest version; the thing itself names only who made it */
 async function pulpitOd(r) { const { d } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + r.id).catch(() => ({})), h0 = d && arr(d.historia)[0]; return pulpitKto((h0 && h0.kto) || r.zmienil || r.utworzyl || r.autor); }
 const pulpitSlad = sp => pulpitOdcisk(sp.L);
-const pulpitOdhaczone = sp => arr(sp.dom && sp.dom.c && sp.dom.c.dalej).filter(k => sp.L.stanowisko && sp.L.stanowisko.zrobione && sp.L.stanowisko.zrobione[k]);
-const pulpitRuszony = sp => !!(sp.dom && (pulpitSlad(sp) !== sp.dom.slad || (sp.dom.c && pulpitOdhaczone(sp).join('\n') !== arr(sp.dom.c.dalej).filter(k => sp.dom.c.zrobione.includes(k)).join('\n'))));
+const pulpitOdhaczone = sp => arr((pulpitC(sp) || {}).dalej).filter(k => sp.L.stanowisko && sp.L.stanowisko.zrobione && sp.L.stanowisko.zrobione[k]);
+const pulpitRuszony = sp => !!(sp.dom && (pulpitSlad(sp) !== sp.dom.slad || (sp.dom.c && pulpitOdhaczone(sp).join('\n') !== arr(sp.dom.c.dalej).filter(k => sp.dom.c.zrobione.includes(k)).join('\n')) || (sp.dom.c && Object.entries(pulpitUwagi(sp)).some(([k, v]) => ((sp.dom.c.moje || {})[k] || '') !== v)))); // moje: the words that have gone already
 /* the other one gave it back changed. His own windows stay until he says so, and Ctrl+Z brings them back */
 async function pulpitNowszy(sp, r) {
   const kto = await pulpitOd(r), c = r.cechy || {};
@@ -30908,7 +30926,7 @@ async function pulpitWez(sp, r) {
   delete L1.dlaNowego; PULPITY.otejNowszej?.remove();
   const kto = await pulpitOd(r);
   if (sp.id !== store.cur) setSpace(sp.id);
-  commit(t('nowsza wersja pulpitu „{0}”', sp.name), () => { for (const k of ['tree', 'wins', 'floats', 'max', 'focus']) L[k] = L1[k]; if (L1.podloga !== undefined) L.podloga = L1.podloga; pulpitZrobione(L, c.zrobione); });
+  commit(t('nowsza wersja pulpitu „{0}”', sp.name), () => { for (const k of ['tree', 'wins', 'floats', 'max', 'focus']) L[k] = L1[k]; if (L1.podloga !== undefined) L.podloga = L1.podloga; pulpitZrobione(L, c.zrobione); if (L.stanowisko) { L.stanowisko = { ...L.stanowisko }; delete L.stanowisko.slowa; } }); // his words at the steps of the version before have gone with it
   if (!(c.uklad && c.uklad.L) && c.pulpit && typeof c.pulpit === 'object') await pdlSzkic(sp, { ...c.pulpit, rzecz: r.id });
   sp.purpose = lstr(c.poco, 400); sp.dom = { ...sp.dom, id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 60), slad: pulpitSlad(sp), c: pulpitWizyta(c, r, kto), karta: 'pelna' }; delete sp.dom.nowa; wizytowkaWejscie(sp); persist(); renderTabs(); wizytowka();
 }
@@ -30934,13 +30952,14 @@ async function pulpitWyslij(sp, nazwa, tekst, zNotatkami, osobno, komu = '', obu
   // there moves it (select, 50-shell.js). Until 25 Dec it stayed nailed for good, and a window that followed and one that was pinned came out of the same desk alike (Astra)
   const L1 = pulpitCzyste(L, zNotatkami); for (const w of Object.values(L1.wins)) if (typeOf(w).follows && !w.pin && R[store.sel]) { w.pin = store.sel; w.odbior = 1; }
   const { slowami, szkic } = pulpitOpis(), nt = zNotatkami ? referencedNotes([sp]) : {};
-  const d0 = (sp.dom && sp.dom.c) || {}, dalej = arr(d0.dalej), zrobione = pulpitOdhaczone(sp), naCzym = tekst || d0.na_czym || '';
-  const cechy = { nazwa, ...(tekst ? { poco: tekst.slice(0, 1200) } : d0.poco ? { poco: d0.poco } : {}), ...(naCzym ? { na_czym: naCzym.slice(0, 600) } : {}), ...(dalej.length ? { dalej } : {}), ...(zrobione.length ? { zrobione } : {}), ...(komu ? { komu } : {}), okna: slowami, szkic, slad: pulpitOdcisk(L1), uklad: { v: 1, L: L1, views: viewsOf(L) }, ...(Object.keys(nt).length ? { notatki: nt } : {}) };
+  const swojeTu = !!(sp.dom || sp.proba); // a desk that came back: his sentence says where it stands now, and what the desk is for stays as it was (until 25 Dec his remark wiped it out)
+  const d0 = pulpitC(sp) || {}, dalej = arr(d0.dalej), zrobione = pulpitOdhaczone(sp), uwagi = pulpitUwagi(sp), naCzym = swojeTu ? tekst || d0.na_czym || '' : '';
+  const cechy = { nazwa, ...(d0.poco ? { poco: d0.poco } : tekst && !swojeTu ? { poco: tekst.slice(0, 1200) } : {}), ...(naCzym ? { na_czym: naCzym.slice(0, 600) } : {}), ...(dalej.length ? { dalej } : {}), ...(zrobione.length ? { zrobione } : {}), ...(Object.keys(uwagi).length ? { uwagi } : {}), ...(komu ? { komu } : {}), okna: slowami, szkic, slad: pulpitOdcisk(L1), uklad: { v: 1, L: L1, views: viewsOf(L) }, ...(Object.keys(nt).length ? { notatki: nt } : {}) };
   const za = pulpitZaDuzy(cechy, PULPIT_MAX); if (za) return { blad: t('Ten pulpit jest za duży o {0} KB, więc nic nie poszło. Najwięcej miejsca zajmują: {1}.', za.za, za.co) };
   const swoj = sp.dom && !osobno, { status, d } = await pulpitRuch({ co: 'poloz', rodzaj: 'pulpit/1', cechy, ...(swoj ? { rzecz: sp.dom.id, wersja: sp.dom.w } : { obszar: null }) });
   if (!(status >= 200 && status < 300 && d && d.ok !== false && typeof d.rzecz === 'string')) return { zmieniony: status === 409 && swoj, blad: status === 409 && swoj ? t('Ktoś zmienił ten pulpit, zanim go oddałeś.') : t('Dom nie przyjął pulpitu: {0}', String((d && d.blad) || status || t('nie odpowiedział')).slice(0, 160)) };
-  sp.dom = { id: d.rzecz, w: d.wersja, nazwa, slad: pulpitSlad(sp), c: pulpitWizyta(cechy, { zmienil: '', zmieniono: new Date().toISOString() }, t('Ty')), ...(sp.dom && sp.dom.karta ? { karta: 'pigulka' } : {}) }; if (tekst) sp.purpose = tekst.slice(0, 400); if (!sp.preset && sp.name !== nazwa) sp.name = uniqueName(nazwa); PULPITY.kiedy = 0; persist(); renderTabs();
-  const agent = komu && komu !== 'ktokolwiek', slowo = tekst || (swoj || agent ? t('Oddaję stanowisko „{0}”.', nazwa) : ''), wola = agent ? (obudz ? '@wake ' : '@') + komu + ' ' : '';
+  sp.dom = { id: d.rzecz, w: d.wersja, nazwa, slad: pulpitSlad(sp), c: pulpitWizyta(cechy, { zmienil: '', zmieniono: new Date().toISOString() }, t('Ty')), ...((sp.dom || sp.proba || {}).karta ? { karta: 'pigulka' } : {}) }; sp.dom.c.moje = uwagi; delete sp.proba; if (tekst && !d0.poco) sp.purpose = tekst.slice(0, 400); if (!sp.preset && sp.name !== nazwa) sp.name = uniqueName(nazwa); PULPITY.kiedy = 0; persist(); renderTabs();
+  const agent = komu && komu !== 'ktokolwiek', kroki = dalej.filter(k => uwagi[k] && uwagi[k] !== (d0.moje || {})[k]).map(k => `${dalej.indexOf(k) + 1}. ${k}\n${uwagi[k]}`).join('\n\n'), slowo = [tekst, kroki].filter(Boolean).join('\n\n') || (swoj || agent ? t('Oddaję stanowisko „{0}”.', nazwa) : ''), wola = agent ? (obudz ? '@wake ' : '@') + komu + ' ' : '';
   if (slowo) { await slowoDoMiejsca(nowContext(), wola && !slowo.includes('@' + komu) ? wola + slowo : slowo, { dotyczy: [d.rzecz], nazwy: [nazwa], przy: nazwa }, null); rzCzytaj(true); }
   wizytowka();
   return { id: d.rzecz, wola: slowo ? wlWolane(wola + slowo, wlImiona()) : [] };
@@ -30949,12 +30968,12 @@ function pulpitZostaw(id, anchor) {
   const sp = store.spaces.find(x => x.id === id); if (!sp) return;
   if (!miejsceJa) { jtoast(t('Pulpit w domu zostawia właściciel. Tu jesteś gościem.')); return; }
   if (id !== store.cur) setSpace(id);
-  let close = null, idzie = false; const oddaje = !!sp.dom, ile = Object.keys(referencedNotes([sp])).length;
+  let close = null, idzie = false; const oddaje = !!(sp.dom || sp.proba), ile = Object.keys(referencedNotes([sp])).length;
   const inp = h('input', { class: 'jk-in', type: 'text', maxlength: 60, value: (sp.dom && sp.dom.nazwa) || spaceName(sp), 'aria-label': t('Nazwa pulpitu') }), ta = h('textarea', { class: 'jk-in', rows: 3, maxlength: 1200, 'aria-label': oddaje ? t('Co zrobiłem i co dalej') : t('Co tu jest do zrobienia'), placeholder: oddaje ? t('Co zrobiłem, co dalej?') : t('Co tu jest do zrobienia? Puste zostawia sam pulpit.') });
   const nt = h('input', { type: 'checkbox' }), stan = h('small', { class: 'pl-stan', role: 'status' });
   // who gets it: an agent the house can wake, or whoever comes. The one who left it stands chosen
-  const agenci = [...(RZ.ucz || [])].filter(([l, rola]) => rola === 'agent' && RZ.budza && RZ.budza.has(l)).map(([l]) => wlZLoginu(l)), zost = sp.dom && sp.dom.c && sp.dom.c.autor && !pulpitJego(sp.dom.c.autor) ? wlZLoginu(sp.dom.c.autor) : '';
-  let komu = agenci.includes(zost) ? zost : 'ktokolwiek'; const obudz = h('input', { type: 'checkbox' }), obudzW = h('label', { class: 'pl-obudz' }, obudz, ' ' + t('obudź od razu (zużyje limit)'));
+  const agenci = [...(RZ.ucz || [])].filter(([l, rola]) => rola === 'agent' && RZ.budza && RZ.budza.has(l)).map(([l]) => wlZLoginu(l)), skoro = pulpitC(sp), zost = skoro && skoro.autor && !pulpitJego(skoro.autor) ? wlZLoginu(skoro.autor) : '';
+  if (sp.proba && zost && !agenci.includes(zost)) agenci.unshift(zost); let komu = agenci.includes(zost) ? zost : 'ktokolwiek'; const obudz = h('input', { type: 'checkbox' }), obudzW = h('label', { class: 'pl-obudz' }, obudz, ' ' + t('obudź od razu (zużyje limit)'));
   const chipy = h('div', { class: 'pl-komu', role: 'group', 'aria-label': t('Kto ma to dostać') }, h('small', { text: t('Dla kogo:') }), ...[...agenci, 'ktokolwiek'].map(a => h('button', { class: 'btn mini', type: 'button', 'aria-pressed': String(a === komu), 'data-k': a, text: a, onclick: e => { komu = a; for (const b of chipy.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === e.currentTarget)); obudzW.hidden = a === 'ktokolwiek'; } })));
   obudzW.hidden = komu === 'ktokolwiek';
   const karteczki = Object.values((L.podloga && L.podloga.d && L.podloga.d.regula && L.podloga.d.regula.dodane) || {}).filter(w => w && w.r === 'notatka').length;
@@ -30969,13 +30988,14 @@ function pulpitZostaw(id, anchor) {
   if (typeof wlPole === 'function') wlPole(ta);
   const klaw = e => { e.stopPropagation(); if (e.key === 'Enter' && (e.target === inp || e.ctrlKey || e.metaKey)) { e.preventDefault(); wyslij(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } };
   inp.addEventListener('keydown', klaw); ta.addEventListener('keydown', klaw);
+  const uw = Object.entries(pulpitUwagi(sp)); // what he wrote at the steps goes along, and he sees it here before it goes
   const pole = rzPole(ta, { wyslij: () => wyslij(), tytul: (oddaje ? t('Oddaj') : t('Zostaw')) + (phone ? '' : ' (Ctrl+Enter)'), najwyzej: () => innerHeight * 0.3 }), { szkic } = pulpitOpis();
   close = showPopover(h('div', { class: 'jk-menu jk-confirm jk-uwaga pl-z', role: 'dialog', 'aria-label': t('Zostaw ten pulpit') },
     h('h3', { text: oddaje ? t('Oddaj ten pulpit') : t('Zostaw ten pulpit') }), h('div', { class: 'pl-gora' }, pulpitMini(szkic), h('p', { text: t('Kto go otworzy, dostanie te same okna, tak samo ułożone i z tym samym w środku, jako nową zakładkę.') })),
-    inp, pole, chipy, obudzW, ile || karteczki ? h('label', { class: 'pl-nt' }, nt, ' ' + t('z treścią notatek i karteczek')) : null,
+    inp, uw.length ? h('div', { class: 'pl-uw' }, h('small', { text: t('Pójdą też Twoje słowa przy krokach:') }), ...uw.map(([k, v]) => h('p', null, h('b', { text: k }), v))) : null, pole, chipy, obudzW, ile || karteczki ? h('label', { class: 'pl-nt' }, nt, ' ' + t('z treścią notatek i karteczek')) : null,
     h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: oddaje ? t('Oddaj') : t('Zostaw'), onclick: () => wyslij() }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }), stan),
     h('small', { class: 'uw-hint', text: t('Zobaczą go agenci i każdy, kto wchodzi do domu.') })), anchor || tabsEl.querySelector('.jk-tab.on') || bar);
-  inp.focus(); inp.select();
+  if (oddaje) ta.focus(); else { inp.focus(); inp.select(); } // handed back, it has its name already: he comes with a sentence
 }
 
 /* ---------- desks of the house: a picture, a list, a dot on the tab ---------- */
@@ -31020,9 +31040,9 @@ async function pulpityMenu(anchor) {
 function pulpitWMenu(sp, anchor) {
   if (!hasMiejsce() || phone && !miejsceJa) return [];
   const d = sp.dom; return [
-    d && d.c && !d.karta ? { label: t('Pokaż wizytówkę pulpitu'), desc: t('kto zostawił, na czym stoi i co dalej'), icon: 'info', act: () => wizytowkaPokaz(sp) } : null,
+    (d && d.c && !d.karta) || (sp.proba && !sp.proba.karta) ? { label: t('Pokaż wizytówkę pulpitu'), desc: t('kto zostawił, na czym stoi i co dalej'), icon: 'info', act: () => wizytowkaPokaz(sp) } : null,
     d && d.nowa ? { label: t('Pokaż nowszą wersję'), desc: t('ktoś go przejął i oddał; Twoje okna wrócą z Ctrl+Z'), icon: 'reset', act: async () => { const { d: o } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + d.id).catch(() => ({})); if (o && o.rzecz) pulpitWez(sp, o.rzecz); } } : null,
-    miejsceJa ? { label: d ? t('Oddaj ten pulpit…') : t('Zostaw ten pulpit…'), desc: d ? (pulpitRuszony(sp) ? t('zmieniłeś go; zapisze się jako następna wersja') : t('nic w nim nie zmieniłeś')) : t('te okna dla agenta albo dla Ciebie na innym komputerze'), icon: 'archive', act: () => pulpitZostaw(sp.id, anchor) } : null,
+    miejsceJa ? { label: d || sp.proba ? t('Oddaj ten pulpit…') : t('Zostaw ten pulpit…'), desc: d ? (pulpitRuszony(sp) ? t('zmieniłeś go; zapisze się jako następna wersja') : t('nic w nim nie zmieniłeś')) : t('te okna dla agenta albo dla Ciebie na innym komputerze'), icon: 'archive', act: () => pulpitZostaw(sp.id, anchor) } : null,
     d ? { label: t('Kopiuj link do pulpitu'), icon: 'copy', act: () => kopiujLink({ id: d.id, nazwa: d.nazwa || sp.name }) } : null,
     d && miejsceJa ? { label: t('Zabierz go z domu'), desc: t('zakładka zostaje u Ciebie'), icon: 'trash', act: () => pulpitZabierz(d.id, d.nazwa || sp.name) } : null,
     d ? { label: t('Powiedz coś przy tym pulpicie…'), icon: 'flag', act: () => pulpitSlowo(d.id, sp.name) } : null,
@@ -31100,6 +31120,7 @@ function wizytowkaWejscie(sp) {
   WZ.tab = sp.id; WZ.ruch.delete(sp.id);
 }
 function wizytowkaPokaz(sp) {
+  if (!sp.dom && pulpitC(sp)) { sp.proba.karta = 'pelna'; persist(); WZ.klucz = ''; wizytowka(); return; }
   const d = sp.dom; if (!d) return;
   const pokaz = () => { d.karta = 'pelna'; wizytowkaWejscie(sp); persist(); WZ.klucz = ''; wizytowka(); };
   if (d.c) return pokaz();
@@ -31123,19 +31144,32 @@ async function wizytowkaRuszylo(sp) {
   for (const n of gry) { const v = B.versionsOf(R[n]).find(x => Date.parse(x.kiedy || '') > Date.parse(od)); if (v) linie.push(t('{0}: nowa wersja gry „{1}”', R[n].short, B.verLabel(v).slice(0, 60))); }
   return linie.slice(0, 5);
 }
+/* a word at a step: a line under it opens a small field, Enter keeps, Esc leaves it as it was. It is a step of the layout like the tick, and it goes when he hands the desk back */
+function wzSlowo(c, k, i) {
+  const moje = (L.stanowisko?.slowa || {})[k] || '', cudze = !moje && (c.uwagi || {})[k];
+  if (WZ.pisze !== i) return h('div', { class: 'wiz-u' }, cudze ? h('p', { text: cudze }) : null, h('button', { class: 'wiz-dopisz' + (moje ? ' ma' : ''), type: 'button', title: moje ? t('Popraw słowo przy tym kroku') : t('Powiedz, jak poszło: stanie przy tym kroku i pójdzie, gdy oddasz'), onclick: () => { WZ.pisze = i; WZ.klucz = ''; wizytowka(); WZ.el?.querySelector('.wiz-u textarea')?.focus(); } }, moje || t('dopisz słowo')));
+  const ta = h('textarea', { class: 'jk-in', rows: 2, maxlength: 600, 'aria-label': t('Słowo przy kroku: {0}', k), placeholder: t('Jak poszło?') }); ta.value = WZ.szkic ?? moje;
+  let koniec = false; const zamknij = zapisz => { if (koniec) return; koniec = true; const v = ta.value.trim(); WZ.pisze = null; WZ.szkic = undefined; WZ.klucz = '';
+    if (zapisz && v !== moje) commit(v ? t('słowo przy kroku') : t('usunięte słowo przy kroku'), () => { const s0 = L.stanowisko = { ...L.stanowisko }, sl = { ...s0.slowa }; if (v) sl[k] = v; else delete sl[k]; if (Object.keys(sl).length) s0.slowa = sl; else delete s0.slowa; }); wizytowka(); };
+  const rosnij = () => { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight + 2) + 'px'; };
+  ta.addEventListener('input', () => { WZ.szkic = ta.value; rosnij(); }); setTimeout(rosnij, 0);
+  ta.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); zamknij(true); } else if (e.key === 'Escape') { e.preventDefault(); zamknij(false); } });
+  ta.addEventListener('blur', () => setTimeout(() => { if (ta.isConnected && document.activeElement !== ta) zamknij(true); }, 120));
+  return h('div', { class: 'wiz-u pisze' }, ta);
+}
 const wzZamknij = () => { if (WZ.el) WZ.el.remove(); WZ.el = null; WZ.klucz = ''; };
 function wizytowka() {
   if (!stage || !space) return;
-  const sp = space, d = sp.dom;
-  if (!d || !d.c || !d.karta) { wzZamknij(); if (WZ.tab !== sp.id) WZ.tab = sp.id; return; }
+  const sp = space, c = pulpitC(sp), d = c && (sp.dom || sp.proba);
+  if (!d || !d.karta) { wzZamknij(); if (WZ.tab !== sp.id) WZ.tab = sp.id; return; }
   if (WZ.tab !== sp.id) wizytowkaWejscie(sp);
-  const c = d.c, z = (L.stanowisko && L.stanowisko.zrobione) || {}, m = WZ.ruch.get(sp.id), klucz = d.patrzyl ? d.w + d.patrzyl : String(d.w);
+  const z = (L.stanowisko && L.stanowisko.zrobione) || {}, m = WZ.ruch.get(sp.id), klucz = d.patrzyl ? d.w + d.patrzyl : String(d.w);
   if (!m || m.klucz !== klucz) {
     const nowy = { klucz, linie: null }; WZ.ruch.set(sp.id, nowy);
-    wizytowkaRuszylo(sp).then(l => { nowy.linie = l; if (space === sp) wizytowka(); }).catch(() => { nowy.linie = []; });
+    if (!sp.dom) nowy.linie = []; else wizytowkaRuszylo(sp).then(l => { nowy.linie = l; if (space === sp) wizytowka(); }).catch(() => { nowy.linie = []; });
   }
   const ruch = WZ.ruch.get(sp.id).linie, ileZ = c.dalej.filter(k => z[k]).length;
-  const teraz = JSON.stringify([sp.id, d.w, d.karta, !!d.swiezy, !!d.nowa, c.dalej.map(k => !!z[k]), ruch, phone, prefs.lang, spaceName(sp), miejsceJa]);
+  const teraz = JSON.stringify([sp.id, d.w, d.karta, !!d.swiezy, !!d.nowa, c.dalej.map(k => [!!z[k], (L.stanowisko?.slowa || {})[k] || '', (c.uwagi || {})[k] || '']), WZ.pisze, ruch, phone, prefs.lang, spaceName(sp), miejsceJa]);
   if (!WZ.el || !WZ.el.isConnected) { WZ.el = h('aside', { class: 'wizyt', 'aria-label': t('Wizytówka stanowiska') }); WZ.klucz = ''; stage.append(WZ.el); WZ.el.addEventListener('keydown', e => { if (!e.ctrlKey && !e.metaKey) e.stopPropagation(); }); }
   if (teraz === WZ.klucz) { wzMiejsce(); return; }
   WZ.klucz = teraz;
@@ -31154,7 +31188,7 @@ function wizytowka() {
         c.na_czym && c.poco && c.poco !== c.na_czym ? h('p', { class: 'wiz-po' }, zLinkami(c.poco)) : null,
         c.dalej.length ? h('div', { class: 'wiz-d' }, h('h4', { text: t('Dalej') }), ...c.dalej.map((k, i) => {
           const box = h('input', { type: 'checkbox', 'data-i': i, onchange: e => { const on = e.target.checked; e.target.blur(); commit(on ? t('odhaczony krok') : t('krok znów do zrobienia'), () => { const s0 = L.stanowisko = { ...L.stanowisko }; const zr = { ...s0.zrobione }; if (on) zr[k] = 1; else delete zr[k]; s0.zrobione = zr; }); } });
-          box.checked = !!z[k]; return h('label', { class: z[k] ? 'ok' : null }, box, h('span', { text: k }));
+          box.checked = !!z[k]; return h('div', { class: 'wiz-k' + (z[k] ? ' ok' : ''), 'data-i': i }, h('label', null, box, h('span', { text: k })), wzSlowo(c, k, i));
         })) : null,
         d.patrzyl && ruch && ruch.length ? h('div', { class: 'wiz-r' }, h('h4', { text: t('Od Twojego ostatniego spojrzenia') }), h('ul', null, ruch.map(x => h('li', { text: x })))) : d.patrzyl && ruch ? h('p', { class: 'wiz-cisza', text: t('Od Twojego ostatniego spojrzenia nic się nie ruszyło.') }) : null,
         d.nowa ? h('p', { class: 'wiz-nowsza' }, t('Jest nowsza wersja. '), h('button', { class: 'btn mini', type: 'button', text: t('Pokaż ją'), onclick: async () => { const { d: o } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + d.id).catch(() => ({})); if (o && o.rzecz) pulpitWez(sp, o.rzecz); } })) : null),
@@ -31162,7 +31196,7 @@ function wizytowka() {
         d.swiezy ? h('button', { class: 'btn wiz-biore', type: 'button', text: t('Biorę'), title: t('Zostaje u Ciebie; po prostu pracuj'), onclick: () => { delete d.swiezy; stan('pigulka'); updateUndoUI(); } }) : null,
         d.swiezy ? h('button', { class: 'btn ghost wiz-nie', type: 'button', text: t('Nie teraz'), title: t('Zakładka znika, stanowisko zostaje w domu') + ' (Ctrl+Z)', onclick: () => pulpitNieTeraz(sp) }) : null,
         miejsceJa ? h('button', { class: 'btn ghost wiz-oddaj', type: 'button', text: t('Oddaj…'), title: t('Zostaw z powrotem z jednym zdaniem'), onclick: e => pulpitZostaw(sp.id, e.currentTarget) }) : null,
-        miejsceJa ? h('button', { class: 'btn ghost', type: 'button', text: t('Napisz'), title: t('Powiedz coś przy tym stanowisku'), onclick: e => uwagaPop(e.currentTarget, null, { dotyczy: [d.id], nazwy: [spaceName(sp)], przy: t('pulpit „{0}”', spaceName(sp)) }) }) : null));
+        miejsceJa && sp.dom ? h('button', { class: 'btn ghost', type: 'button', text: t('Napisz'), title: t('Powiedz coś przy tym stanowisku'), onclick: e => uwagaPop(e.currentTarget, null, { dotyczy: [d.id], nazwy: [spaceName(sp)], przy: t('pulpit „{0}”', spaceName(sp)) }) }) : null));
     el.querySelector('.wiz-s').addEventListener('wheel', e => e.stopPropagation(), { passive: true });
   }
   wzNies(el.querySelector('.wiz-uchwyt'));
@@ -31184,7 +31218,7 @@ function wzWolne(W, H0, w, hh) {
 /* where he put it, in parts of the stage (the middle of its upper edge), never further out than a strip he can catch */
 function wzMiejsce() {
   const el = WZ.el; if (!el || !stage) return;
-  const W = stage.clientWidth, H0 = stage.clientHeight, w = el.offsetWidth, hh = el.offsetHeight, d = space && space.dom; if (!W || !w) return;
+  const W = stage.clientWidth, H0 = stage.clientHeight, w = el.offsetWidth, hh = el.offsetHeight, d = space && (space.dom || space.proba); if (!W || !w) return;
   if (d && !d.gdzie && !phone && !Number.isFinite((L.stanowisko || {}).x) && d.karta === 'pelna') {
     const czeka = L.podloga && !WZ.odkad; if (!WZ.odkad) WZ.odkad = Date.now(); // what lies on the desk is drawn a moment after its windows: the card comes once, to a place it will keep
     if (L.podloga && !stage.querySelector('#podloga .prz-k') && Date.now() - WZ.odkad < 700) { el.style.visibility = 'hidden'; if (czeka) for (const za of [150, 400, 720]) setTimeout(() => { if (WZ.el === el) wzMiejsce(); }, za); return; }
@@ -31228,10 +31262,10 @@ document.head.append(h('style', { id: 'jk-wizyt-styl', text: `
 .wiz-x{flex:none;width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:7px;background:none;color:var(--ink-2);font:inherit;font-size:17px;line-height:1;cursor:pointer}.wiz-x:hover{background:var(--plate-2);color:var(--ink)}
 .wiz-s{min-height:0;overflow:auto;padding:0 12px;overscroll-behavior:contain}.wiz-s p{margin:0 0 8px;overflow-wrap:anywhere;white-space:pre-line}.wiz-po{color:var(--ink-2)}
 .wiz-s h4{margin:8px 0 3px;font-size:11.5px;font-weight:700;color:var(--ink-3)}
-.wiz-d label{display:flex;gap:8px;align-items:flex-start;padding:3px 0;cursor:pointer}.wiz-d input{flex:none;margin:2px 0 0;width:15px;height:15px;accent-color:var(--hand)}.wiz-d label.ok span{color:var(--ink-3);text-decoration:line-through}
+.wiz-d label{display:flex;gap:8px;align-items:flex-start;padding:3px 0;cursor:pointer}.wiz-d input{flex:none;margin:2px 0 0;width:15px;height:15px;accent-color:var(--hand)}.wiz-k.ok label span{color:var(--ink-3);text-decoration:line-through}.wiz-u{margin:-1px 0 4px 23px}.wiz-u p{margin:0 0 2px;font-size:12px;color:var(--ink-2);white-space:pre-wrap}.wiz-u textarea{width:100%;box-sizing:border-box;resize:none;font:inherit;font-size:12.5px;line-height:1.4}.wiz-dopisz{display:block;max-width:100%;padding:1px 0;border:0;background:none;font:inherit;font-size:12px;line-height:1.4;text-align:left;color:var(--ink-3);cursor:text;opacity:.75;white-space:pre-wrap;overflow-wrap:anywhere}.wiz-dopisz:hover,.wiz-dopisz:focus-visible{opacity:1;color:var(--ink)}.wiz-dopisz.ma{opacity:1;color:var(--ink);padding-left:8px;border-left:2px solid var(--hand)}.pl-uw{display:grid;gap:4px;max-height:150px;overflow:auto;font-size:12.5px}.pl-uw p{margin:0;white-space:pre-wrap;color:var(--ink)}.pl-uw b{display:block;font-weight:500;color:var(--ink-3)}
 .wiz-r ul{margin:0 0 8px;padding-left:16px;color:var(--ink-2);font-size:12.5px}.wiz-cisza{color:var(--ink-3);font-size:12px;margin-top:8px!important}
 .wiz-n{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 10px}.wiz-n .btn{margin:0}.wizyt .btn.wiz-biore{background:var(--hand);border-color:var(--hand);color:var(--ground);font-weight:700}
-@media (pointer:coarse){.wiz-x{width:34px;height:34px}.wiz-d label{padding:7px 0}.wiz-p{padding:9px 14px}}` }));
+@media (pointer:coarse){.wiz-x{width:34px;height:34px}.wiz-d label{padding:7px 0}.wiz-dopisz{padding:6px 0}.wiz-p{padding:9px 14px}}` }));
 
 /* ---------- all desks at a glance, and Alt+Tab (24/25 Dec 2026) ----------
    Jozz, 17 Dec: „każda indywidualna akcja czy kampanie może wymagać od nas własnie tego aby odpowiednio dobrać okna, narzedzia i cały workspace” and „to aby w tym
