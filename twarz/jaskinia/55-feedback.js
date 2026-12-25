@@ -306,6 +306,10 @@ function domStanStart() {
     });
     document.addEventListener('jk:stan', () => domStan.brudne());
     document.addEventListener('visibilitychange', () => { if (document.hidden) domStan.schowaj(); });
+    // he comes back: to the card of the browser, or with his hand after a minute away (the computer stood open while he was on the phone)
+    let reka = Date.now(); const wraca = e => { const cisza = Date.now() - reka; reka = Date.now(); if (cisza > 60000 && e.isTrusted !== false) domStan.dogladnij(); };
+    for (const n of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(n, wraca, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { reka = Date.now(); domStan.dogladnij(10000); } });
     addEventListener('pagehide', () => domStan.schowaj());
     domStan.start().then(() => logEv(t('dom: stan wczytany'))).finally(domStanJuz);
   }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', bezSieci(e).slice(0, 80))); });

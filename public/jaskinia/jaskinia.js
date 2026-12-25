@@ -9940,9 +9940,11 @@ const newerNote = (a, b) => ((JSON.parse(b).upd || 0) > (JSON.parse(a).upd || 0)
    other side has changed it since, and one carried by one side stands where it was put. The grid stays one thing: when both rebuilt it, this tab's stands and windows only the other one has come free, where they stood there */
 function scalOkna(b, o, t0) {
   const j = JSON.stringify, B1 = b || { tree: null, floats: [], wins: {} }, lista = L1 => new Map([...leafIds(L1.tree).map(id => [id, 'siatka']), ...arr(L1.floats).map(f => [f.id, j(f)])]), mb = lista(B1), mo = lista(o), mt = lista(t0);
-  const siatka = L1 => j(L1.tree || null), oN = siatka(o) !== siatka(B1), tN = siatka(t0) !== siatka(B1), wez = k => ((j(o[k]) || 'null') === (j(B1[k]) || 'null') ? t0[k] : o[k]); let tree = clone((!oN && tN ? t0 : o).tree) || null; const floats = [];
+  const siatka = L1 => j(L1.tree || null), oN = siatka(o) !== siatka(B1), tN = siatka(t0) !== siatka(B1), wez = k => ((j(o[k]) || 'null') === (j(B1[k]) || 'null') ? t0[k] : o[k]); const floats = [];
   const ruszone = (L1, m, id) => m.get(id) !== mb.get(id) || j(L1.wins[id]) !== j(B1.wins[id]), stoja = new Set([...mo.keys(), ...mt.keys()].filter(id => (mo.has(id) && mt.has(id)) || !mb.has(id) || (mo.has(id) ? ruszone(o, mo, id) : ruszone(t0, mt, id))));
   const gdzie = id => (!mo.has(id) ? mt.get(id) : !mt.has(id) || mo.get(id) !== mb.get(id) ? mo.get(id) : mt.get(id));
+  // the grid of the side that rebuilt it; when all it did was to close windows that stand after all (undone here), the grid that still has them: such a window comes back to its place and not loose over the others
+  const [zT, inT] = !oN && tN ? [t0, o] : [o, t0], brak = leafIds(inT.tree).filter(id => !hasLeaf(zT.tree, id)); let tree = clone(brak.length && brak.every(id => stoja.has(id)) && j(brak.reduce((d, id) => without(d, id), clone(inT.tree)) || null) === siatka(zT) ? inT.tree : zT.tree) || null;
   for (const id of leafIds(tree)) if (!stoja.has(id) || gdzie(id) !== 'siatka') tree = without(tree, id);
   for (const id of new Set([...arr(o.floats).map(f => f.id), ...arr(t0.floats).map(f => f.id), ...stoja])) {
     if (!stoja.has(id) || hasLeaf(tree, id)) continue; const g = gdzie(id); if (g !== 'siatka') { floats.push(JSON.parse(g)); continue; }
@@ -9960,7 +9962,8 @@ function mergeSpace(bv, ov, tv) {
   const take = (f, q) => { const b = f(sB), o = f(sO), t0 = f(sT); if (o === t0 || t0 === b) return { s: sO }; if (o === b) return { s: sT }; return { s: sO, clash: !q }; };
   let sh = take(shape); const nm = take(named), qu = take(quiet, true);
   // two browsers that never met, each with a window closed on the desk both were born with: nothing says which one is right, so this one stays whole and the other waits in a copy (proby/reka/nowe-urzadzenie.cjs, N)
-  if (sh.clash && (sB || !PRESETS[sO.id])) { const m = scalOkna(sB && sB.L, sO.L, sT.L); if (!m.L.slady) delete m.L.slady; sh = { s: { L: { ...sO.L, ...m.L } }, clash: m.clash }; }
+  const wrocily = (s, d) => sB && Object.entries(s.L.wins).some(([id, w]) => w.wr && w.wr !== (sB.L.wins[id] || {}).wr && !d.L.wins[id]); // brought back by a step here, closed there: the shape alone says nothing has changed here (wroconeZnak, 50-shell.js)
+  if ((sh.clash && (sB || !PRESETS[sO.id])) || wrocily(sO, sT) || wrocily(sT, sO)) { const m = scalOkna(sB && sB.L, sO.L, sT.L); if (!m.L.slady) delete m.L.slady; sh = { s: { L: { ...sO.L, ...m.L } }, clash: m.clash }; }
   const wm = merge3(sB ? jsonMap(sB.L.wins) : {}, jsonMap(sO.L.wins), jsonMap(sT.L.wins), a => a), wins = wm.out;
   const out = clone(sO), pul = scalPulpit(sB, sO, sT); // the desk of the tab: by the things on it, whichever side won the windows
   out.name = nm.s.name; out.preset = nm.s.preset; out.purpose = nm.s.purpose; if (nm.s.dom) out.dom = clone(nm.s.dom); else delete out.dom;
@@ -10081,13 +10084,29 @@ function mergeStores(b0, ours, theirs, zDomu = false) {
   const sp = merge3(B0.spaces, O.spaces, T.spaces, zDomu ? (a, b) => b : a => a);
   // a starting layout he has closed for good is not in the house: touched here by a guest, it does not come back to every device (24 Dec)
   if (zDomu) for (const [k, v] of Object.entries(O.spaces)) if (PRESETS[k] && T.spaces[k] === undefined && sp.out[k] !== undefined) { delete sp.out[k]; sp.lost.push({ k, side: 'ours', v }); }
-  const przegranePulpity = [], zKosza = k => { const l = Object.values(B0.trash).map(v => JSON.parse(v)).filter(x => x.kind === 'space' && obj(obj(x.data).sp).id === k).sort((a, c) => (c.at || 0) - (a.at || 0)); return l.length ? JSON.stringify(doPorownania(l[0].data.sp)) : undefined; }; // both took the same desk out of the trash: it has grown from what lay there
+  const przegranePulpity = [], wKoszu = (k, kosz) => Object.values(kosz).map(v => JSON.parse(v)).filter(x => x.kind === 'space' && obj(obj(x.data).sp).id === k).sort((a, c) => (c.at || 0) - (a.at || 0));
+  // The same desk on both sides and on neither before: it came out of the trash. One copy taken out by both is what both have grown from. When a copy still lies in the trash of one side, that side has its desk from
+  // elsewhere (closed on two devices it lies there twice), and then only what stands on both is surely older; or a window one of them never had would count as closed (Grok Bot's seed 580, 25 Dec, and 5242)
+  const przodekZKosza = k => {
+    const l = wKoszu(k, B0.trash), oba = l.find(x => !O.trash[x.id] && !T.trash[x.id]); if (oba) return JSON.stringify(doPorownania(oba.data.sp));
+    if (!l.length && !wKoszu(k, O.trash).length && !wKoszu(k, T.trash).length) return undefined;
+    const sp0 = JSON.parse(O.spaces[k]), d = JSON.parse(T.spaces[k]).L, rz = L1 => obj(obj(obj(obj(L1.podloga).d).regula).dodane);
+    for (const id of Object.keys(sp0.L.wins)) if (!d.wins[id]) closeWin(sp0.L, id); for (const id of Object.keys(rz(sp0.L))) if (!rz(d)[id]) delete rz(sp0.L)[id];
+    return JSON.stringify(doPorownania(sp0));
+  };
   if (zDomu) for (const x of sp.lost) if (x.side === 'ours') { const s0 = JSON.parse(x.v), tam = sp.out[x.k] && JSON.parse(sp.out[x.k]); if (s0.L.podloga && s0.L.podloga.d && JSON.stringify(s0.L.podloga) !== JSON.stringify(tam && tam.L.podloga)) przegranePulpity.push(s0); }
   if (!zDomu) for (const x of sp.lost.splice(0)) { // both sides changed one layout: merge it by window instead of choosing one whole
-    const m = mergeSpace(B0.spaces[x.k] ?? zKosza(x.k), O.spaces[x.k], T.spaces[x.k]);
+    const m = mergeSpace(B0.spaces[x.k] ?? przodekZKosza(x.k), O.spaces[x.k], T.spaces[x.k]);
     sp.out[x.k] = m.v;
     if (m.pulpit) przegranePulpity.push(m.pulpit);
     if (m.clash) sp.lost.push({ k: x.k, side: 'theirs', v: T.spaces[x.k] });
+  }
+  // Closed on one side and changed on the other: it stays, and with it what the closing side had done on it before. The one that kept it may never have seen that: a note written a moment before the closing stood
+  // nowhere afterwards, for the desk taken out of the trash was merged as if this side had taken the note off (Grok Bot, 25 Dec, seed 580)
+  if (!zDomu) for (const k of Object.keys(sp.out)) {
+    const b = B0.spaces[k], o = O.spaces[k], t0 = T.spaces[k]; if (b === undefined || (o === undefined) === (t0 === undefined)) continue;
+    const jest = o ?? t0, z0 = wKoszu(k, (o === undefined ? O : T).trash)[0], z = z0 && JSON.stringify(doPorownania(z0.data.sp)); if (!z || z === b || z === jest) continue;
+    const m = mergeSpace(b, jest, z); sp.out[k] = m.v; if (m.pulpit) przegranePulpity.push(m.pulpit);
   }
   const nt = merge3(B0.notes, O.notes, T.notes, newerNote);
   // a note taken back from a tool in one tab or on one device stays taken, whichever side has the newer text (second line, 23 Dec)
@@ -13436,11 +13455,24 @@ function commit(label, fn) {
   afterChange();
   return true;
 }
-function undo() {
+/* What a step brings back carries the hour it came back. His other device may have closed the same window, or taken off the same note, in the meantime: without the hour it stands here exactly as
+   both devices last had it, „nothing has changed here”, and the closing wins though he has just undone it (Grok Bot, 25 Dec, seeds 1028 and 1048; merged in 15-store.js) */
+function zeZnakiemPowrotu(krok) {
+  const rz = L1 => obj(obj(obj(obj(L1.podloga).d).regula).dodane), spis = () => new Map(store.spaces.map(sp => [sp.id, new Map([...Object.entries(sp.L.wins), ...Object.entries(rz(sp.L))].map(([id, x]) => [id, (x && x.wr) || 0]))]));
+  const byly = spis(), w = krok(), wr = Date.now(); let ile = 0;
+  for (const sp of store.spaces) for (const m of [sp.L.wins, rz(sp.L)]) for (const [id, x] of Object.entries(m)) {
+    if (!x || typeof x !== 'object') continue; const byl = byly.get(sp.id)?.get(id), ma = byl === undefined ? wr : byl; // the next step back brings a layout from before that hour was written: it goes along
+    if (ma && x.wr !== ma) { m[id] = { ...x, wr: ma }; ile++; }
+  }
+  if (ile) persist(); return w;
+}
+function undo() { return zeZnakiemPowrotu(cofnijKrok); }
+function redo() { return zeZnakiemPowrotu(ponowKrok); }
+function cofnijKrok() {
   if (startCofa) { startCofa++; return; } // a step of Start is on its way to the house: this one goes after it, in its own turn
   const s0 = H().undo.pop();
   if (!s0) { if (typeof pulpitCofnijPrzejecie === 'function' && pulpitCofnijPrzejecie()) return; jtoast(t('Nie ma czego cofnąć')); return; }
-  if (s0.razem) { if (!s0.razem.cofnij()) return undo(); if (s0.razem.ponow) { H().redo.push(s0); H().redoT = Date.now(); } updateUndoUI(); return; } // a move that touched more than one tab (59f-wszystkie.js)
+  if (s0.razem) { if (!s0.razem.cofnij()) return cofnijKrok(); if (s0.razem.ponow) { H().redo.push(s0); H().redoT = Date.now(); } updateUndoUI(); return; } // a move that touched more than one tab (59f-wszystkie.js)
   if (!s0.L) { cofnijNaStarcie(s0); return; } // a tile he carried on Start before a reload: the house holds where it was
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().undo = []; updateUndoUI(); jtoast(t('Nie ma czego cofnąć')); return; } // written by a build whose layouts this one cannot read
   H().redo.push({ label: s0.label, L: clone(L), ...krokZnaki(s0) }); H().redoT = Date.now();
@@ -13449,11 +13481,11 @@ function undo() {
   logEv(t('cofnięte: {0}', s0.label));
   jtoast(t('Cofnięte: {0}', s0.label));
 }
-function redo() {
+function ponowKrok() {
   if (startCofa) return;
   const s0 = H().redo.pop();
   if (!s0) { jtoast(t('Nie ma czego ponowić')); return; }
-  if (s0.razem) { if (!s0.razem.ponow || !s0.razem.ponow()) return redo(); H().undo.push({ ...s0, t: Date.now() }); updateUndoUI(); return; }
+  if (s0.razem) { if (!s0.razem.ponow || !s0.razem.ponow()) return ponowKrok(); H().undo.push({ ...s0, t: Date.now() }); updateUndoUI(); return; }
   if (s0.zapis && !validLayout(s0.L, TYPES)) { H().redo = []; updateUndoUI(); jtoast(t('Nie ma czego ponowić')); return; }
   if (s0.przy && !glPrzyjmie(s0.przy, s0.przy.rz.map(r => glDod(L)[r.id]))) { H().redo.push(s0); return; }
   H().undo.push({ label: s0.label, L: clone(L), t: Date.now(), ...krokZnaki(s0) });
@@ -23090,6 +23122,10 @@ function domStanStart() {
     });
     document.addEventListener('jk:stan', () => domStan.brudne());
     document.addEventListener('visibilitychange', () => { if (document.hidden) domStan.schowaj(); });
+    // he comes back: to the card of the browser, or with his hand after a minute away (the computer stood open while he was on the phone)
+    let reka = Date.now(); const wraca = e => { const cisza = Date.now() - reka; reka = Date.now(); if (cisza > 60000 && e.isTrusted !== false) domStan.dogladnij(); };
+    for (const n of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(n, wraca, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { reka = Date.now(); domStan.dogladnij(10000); } });
     addEventListener('pagehide', () => domStan.schowaj());
     domStan.start().then(() => logEv(t('dom: stan wczytany'))).finally(domStanJuz);
   }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', bezSieci(e).slice(0, 80))); });
@@ -23794,7 +23830,8 @@ ICONS.t_wyslij = 'M2.6 3.2 13.6 8 2.6 12.8 4.4 8z M4.4 8h4.6';
 const RZ_SPIS = '/api/srodowisko/spis?rodzaj=slowo/1&ile=1000';
 const RZ_KANALY = '/api/srodowisko/kanaly';
 const RZ_UCZ = '/api/srodowisko/spis?rodzaj=uczestnik/1&pola=id,cechy.imie,cechy.rola,cechy.moze_budzic&ile=100';
-const RZ_CO_ILE = 120e3, RZ_DLUGIE = 700, RZ_NAZWY_NA_RAZ = 40;
+const RZ_CO_ILE = 120e3, RZ_KANALY_CO = 600e3, // the list of channels costs the house 4,9 thousand rows and changes a few times a week; asked with every act in the house it ate a sixth of the day (Fable, 25 Dec: 97 questions, 477 thousand). His own channel comes at once
+  RZ_DLUGIE = 700, RZ_NAZWY_NA_RAZ = 40;
 const RZ_SZEROKO = 880, RZ_B_DLUGIE = 3000; // from this width of the talk the matters and the open one stand side by side (the window opened from the bar has 889 px on his screen); there a word is whole, only one longer than this starts folded
 const KEY_RZ_WIDZ = 'jaskinia:rozmowa:przeczytane', KEY_RZ_SZKIC = 'jaskinia:rozmowa:szkice', KEY_RZ_NAZWY = 'jaskinia:rozmowa:nazwy', KEY_RZ_CICHO = 'jaskinia:rozmowa:cicho', KEY_RZ_WIZYTY = 'jaskinia:rozmowa:wizyty';
 const RZ = { slowa: new Map(), doczytane: new Map(), kanaly: new Map(), wszyscy: null, kanalyT: 0, kanalyWait: null, strony: new Map(), akt: 0, t: 0, wait: null, ucz: null, uczWait: null, blad: null, rysuj: new Set(), nazwy: null, pytane: new Set(), wlasne: new Map(), puste: new Map() };
@@ -23828,10 +23865,10 @@ function rzCzytaj(force) {
   return RZ.wait;
 }
 /* who is who: the owner and the agents by their role in the house (about 15 rows, once per page) */
-function rzCzytajKanaly(force) {
+function rzCzytajKanaly(force) { // force: true reads now, anything else waits its turn
   if (!hasMiejsce()) return Promise.resolve(null);
   if (RZ.kanalyWait) return RZ.kanalyWait;
-  const wiek = force === true ? 0 : typeof force === 'number' ? force : RZ_CO_ILE;
+  const wiek = force === true ? 0 : RZ_KANALY_CO;
   if (RZ.kanalyT && Date.now() - RZ.kanalyT < wiek) return Promise.resolve(RZ.kanaly);
   RZ.kanalyWait = rzGet(RZ_KANALY).then(({ d }) => {
     if (d && Array.isArray(d.kanaly)) {
@@ -25079,7 +25116,7 @@ function renderRozmowa(box, c) {
   RZ.rysuj.add(rysujZDomu);
   // the channel says every act of the house: at most one read per 6 s, and an act that comes sooner waits its turn instead of
   // being lost until the next round (15 Dec: an answer did not come up for two minutes)
-  const naAkt = () => { if (stan.aktT || document.hidden) return; stan.aktT = setTimeout(() => { stan.aktT = 0; if (!document.hidden) { rzCzytaj(5500); rzCzytajKanaly(5500); } }, Math.max(700, 6000 - (Date.now() - RZ.t))); };
+  const naAkt = () => { if (stan.aktT || document.hidden) return; stan.aktT = setTimeout(() => { stan.aktT = 0; if (!document.hidden) { rzCzytaj(5500); rzCzytajKanaly(); } }, Math.max(700, 6000 - (Date.now() - RZ.t))); };
   const naWidok = () => { if (!document.hidden) { rzCzytaj(); rzCzytajKanaly(); if (dwa()) rysuj(); } };
   const naRozmowe = () => rysuj();
   document.addEventListener('jk:akt', naAkt); document.addEventListener('jk:na-zywo', naAkt);
@@ -25096,7 +25133,7 @@ function renderRozmowa(box, c) {
   stan.wymus = true; rysuj();
   rzUczestnicy();
   rzCzytaj(3000); // świeżo otwarte okno nie pokazuje listy sprzed minuty
-  rzCzytajKanaly(3000);
+  rzCzytajKanaly();
   czytajCzeka();
   readGuests().then(() => { stan.wymus = !document.activeElement || !root.contains(document.activeElement); rysuj(); });
   (miejsceJa === null ? askDoor() : Promise.resolve(miejsceJa)).then(() => { if (miejsceJa) askRozmowa(); stan.wymus = !root.contains(document.activeElement); rysuj(); });

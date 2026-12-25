@@ -29,7 +29,8 @@ export function adresLinku(s) {
   try { const x = new URL(u); return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : null; } catch { return null; }
 }
 // Wpis przychodzi z domu, więc mógł go położyć każdy, kto układa Start: zostaje z niego tylko to, co twarz umie otworzyć.
-export function czystyWpis(x) {
+export function czystyWpis(x) { const w = czystyWpisBez(x), wr = x && x.wr; return w && Number.isInteger(wr) && wr > 0 ? { ...w, wr } : w; } // wr: kiedy cofnięcie oddało tę rzecz (50-shell.js); bez tego jej zdjęcie na drugim urządzeniu wygrywa z cofnięciem
+function czystyWpisBez(x) {
   const w = obiekt(x), n = czysto(w.n, 80), moja = czysto(w.moja, 80), imie = { ...(n ? { n } : {}), ...(moja ? { moja } : {}) };
   if (w.r === 'okno') return /^[A-Za-z][\w:.-]{0,80}$/.test(w.okno || '') ? { r: 'okno', okno: w.okno, ...imie } : null;
   if (w.r === 'rzecz') return DOM.test(w.id || '') && /^[a-z]{2,24}$/.test(w.k || '') ? { r: 'rzecz', id: w.id, k: w.k, ...imie } : null;
