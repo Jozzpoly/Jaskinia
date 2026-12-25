@@ -371,7 +371,8 @@ function mergeSpace(bv, ov, tv) {
 let scalPodloge = null;
 function scalPulpit(sB, sO, sT) {
   const b = sB && sB.L.podloga, o = sO.L.podloga, t0 = sT.L.podloga, j = JSON.stringify;
-  if (scalPodloge) return scalPodloge(b, o, t0);
+  if (scalPodloge) { const w = scalPodloge(b, o, t0); return w.v && w.v.d && o && o.d && j(w.v.d).length > PODLOGA_ZNAKOW * 2 ? { v: o, przegrany: t0 } : w; } // two full desks do not fit in one: this one stays whole and the other waits whole among the saved layouts, instead of either losing a note
+  if (o && o.d && t0 && !t0.d && !t0.start) return { v: o, przegrany: null }; // only a sign of what the house holds: it never covers what lies here
   if (j(o) === j(t0) || j(t0) === j(b)) return { v: o, przegrany: null };
   if (j(o) === j(b)) return { v: t0, przegrany: null };
   return { v: o || t0, przegrany: o ? t0 : null };
@@ -440,12 +441,22 @@ function cosGinie(nasz, po) {
   const a = partsOf(nasz), b = partsOf(po);
   return Object.entries(a.spaces).some(([k, v]) => b.spaces[k] !== v && u[k] !== bezSamych(v)) || (u[''] !== sig(a.order) && a.order.join('\n') !== b.order.join('\n'));
 }
+/* A page from before the desks (left open since yesterday) knows only the sign of what the house holds, and copies it into the memory the tabs share: into every tab, saved
+   layout and thing in the trash. A sign is never a change, so before two stores are compared the side that has the things on a desk gives them to the one that has the sign;
+   and the place of the eye over a desk, which such a page drops, stays. Before this every desk of the new tab stood empty with „Wczytuję pulpit…” (Fable's helper, 25 Dec) */
+const golyPulpit = p => PODLOGA_OB(p) && !p.d && !p.start;
+function golePulpity(x) { return !!x && typeof x === 'object' && Object.keys(x).some(k => (k === 'podloga' ? golyPulpit(x[k]) : golePulpity(x[k]))); }
+function oddajPulpity(A, B) {
+  let byl = false; const daj = (x, y) => { for (const k of Object.keys(x)) { const a = x[k], b = y[k]; if (!a || !b || typeof a !== 'object' || typeof b !== 'object') continue; if (k !== 'podloga') daj(a, b); else if (golyPulpit(a) && PODLOGA_OB(b.d)) { x[k] = b; byl = true; } } };
+  for (const m of ['spaces', 'saved', 'trash']) for (const [k, a] of Object.entries(A[m])) { const b = B[m][k]; if (b === undefined || a === b || !a.includes('"podloga":')) continue; const x = JSON.parse(a); byl = false; daj(x, JSON.parse(b)); if (byl) A[m][k] = JSON.stringify(x); }
+  for (const [k, v] of Object.entries(B.views)) if (k.startsWith('p:') && A.views[k] === undefined && A.spaces[k.slice(2).replace(/:t$/, '')] !== undefined) A.views[k] = v;
+}
 /* returns { st, lost }: st is the merged store (this tab's cur and sel); lost lists what lost a real conflict, with the side
    it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy. `zDomu`: the first meeting with the
    house, where his layouts from there win, because what wins here goes to every device he has */
 function mergeStores(b0, ours, theirs, zDomu = false) {
   const B0 = b0 || { spaces: {}, order: [], notes: {}, views: {}, saved: {}, trash: {} };
-  const O = partsOf(ours), T = partsOf(theirs);
+  const O = partsOf(ours), T = partsOf(theirs); oddajPulpity(T, O); oddajPulpity(O, T);
   const sp = merge3(B0.spaces, O.spaces, T.spaces, zDomu ? (a, b) => b : a => a);
   // a starting layout he has closed for good is not in the house: touched here by a guest, it does not come back to every device (24 Dec)
   if (zDomu) for (const [k, v] of Object.entries(O.spaces)) if (PRESETS[k] && T.spaces[k] === undefined && sp.out[k] !== undefined) { delete sp.out[k]; sp.lost.push({ k, side: 'ours', v }); }

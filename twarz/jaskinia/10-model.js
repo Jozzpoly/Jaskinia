@@ -127,7 +127,7 @@ function przedCale(f) { // from the store: a place it can go back to, or none
      { v: 1, w, h, a }  the same, when what is on it lies in the house as a thing of its own and has not come from there yet (pulpity-w-domu.mjs)
      { v: 1, start: 1, st }  the view „Start” itself lies under the windows and goes on living in the house; `st` is what a window with it would keep here
    sama: 1 says that it came by itself, when the last window went, and nothing has been put on it: it goes the same way when a window takes the whole field again. */
-const PODLOGA_RZECZY = 400, PODLOGA_ZNAKOW = 30000; // his whole state goes to the house in 60 KB (stan-w-domu.mjs)
+const PODLOGA_RZECZY = 2000, PODLOGA_ZNAKOW = 60000; // a desk is a thing of its own in the house (pulpity-w-domu.mjs), so it no longer has to fit with the whole state; up to twice as much may come out of two devices put together
 const nowaPodloga = x => ({ v: 1, d: { uklad: { v: 1, miejsca: {}, grupy: [], t: 0 }, regula: { v: 1, ramki: false, twarz: 'kafel', styk: false, tylko: {}, tlo: { r: 'okno' } } }, ...x });
 const PODLOGA_ZLE = ['__proto__', 'constructor', 'prototype'], PODLOGA_OB = x => !!x && typeof x === 'object' && !Array.isArray(x);
 function czystaPodloga(p) {
@@ -139,10 +139,10 @@ function czystaPodloga(p) {
   const u = ob(p.d.uklad) || {}, R = ob(p.d.regula) ? { ...p.d.regula } : { ...nowaPodloga().d.regula }, z = v => (v === 'regula' || v === 'agent' ? { z: v } : {});
   const miejsca = wpisy(u.miejsca, PODLOGA_RZECZY, m => (ob(m) && Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: l(m.x, -2e4, 2e4), y: l(m.y, -2e4, 2e4), ...(Number.isFinite(m.w) ? { w: l(m.w, 24, 6000) } : {}), ...(Number.isFinite(m.h) ? { h: l(m.h, 20, 6000) } : {}), ...z(m.z) } : undefined));
   for (const k of Object.keys(R)) if (PODLOGA_ZLE.includes(k)) delete R[k];
-  if (R.dodane !== undefined) R.dodane = wpisy(R.dodane, 300, ob);
+  if (R.dodane !== undefined) R.dodane = wpisy(R.dodane, PODLOGA_RZECZY, ob);
   if (R.tylko !== undefined) R.tylko = wpisy(R.tylko, PODLOGA_RZECZY, v => (v ? 1 : undefined));
   const grupy = (Array.isArray(u.grupy) ? u.grupy : []).filter(g => ob(g) && g.id != null && Array.isArray(g.czlonkowie)).slice(0, 100), d = { uklad: { v: 1, miejsca, grupy, t: Number.isFinite(u.t) ? clamp(u.t, 0, 1) : 0 }, regula: R };
-  for (let k = Object.keys(R.dodane || {}); k.length && JSON.stringify(d).length > PODLOGA_ZNAKOW * 1.5;) { const x = k.pop(); delete R.dodane[x]; delete miejsca[x]; } // more than the page itself ever lets in (54c-podloga.js): somebody else has written it
+  for (let k = Object.keys(R.dodane || {}); k.length && JSON.stringify(d).length > PODLOGA_ZNAKOW * 2;) { const x = k.pop(); delete R.dodane[x]; delete miejsca[x]; } // more than the page itself ever lets in (54c-podloga.js) or puts together (scalPulpit): somebody else has written it
   return { v: 1, d, ...(p.sama && !podlogaMaCos({ d }) ? { sama: 1 } : {}) };
 }
 const podlogaMaCos = p => !!p && (!!p.start || !p.d || ['dodane', 'tylko'].some(k => Object.keys((p.d.regula && p.d.regula[k]) || {}).length > 0));

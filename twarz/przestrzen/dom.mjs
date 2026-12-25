@@ -2134,13 +2134,14 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const odciskTeraz = () => JSON.stringify(zapis.dokument || null);
   const zapamietajOdcisk = () => { odcisk = odciskTeraz(); };
   // Zmiana z innego urządzenia albo cofnięcie po przeładowaniu: reguła, stan i kamera wchodzą razem, i nigdy pod ręką, która coś niesie
+  let odmowiono = false; // pulpit nie przyjął zmiany (jest pełny): to, co na ekranie, wraca do zapisanego, choć zapisany dokument ani drgnął
   function zDomu() {
-    if (odciskTeraz() === odcisk) return; if (!podglad && (mGest || (reka && (reka.gest || reka.szczyp)))) { setTimeout(zDomu, 160); return; }
+    if (odciskTeraz() === odcisk && !odmowiono) return; if (!podglad && (mGest || (reka && (reka.gest || reka.szczyp)))) { setTimeout(zDomu, 160); return; } odmowiono = false;
     const R0 = zapis.obraz().regula, inny = !!R0 && znakUkladu(R0) !== znakUkladu(podglad ? podglad.regula : regula); if (R0) { if (podglad) podglad.regula = R0; else regula = R0; } naDane();
     if (inny && !podglad && R0.uklad && ok(R0.uklad.t)) { naStan(R0.uklad.t); if (R0.uklad.t === 0) kameraUkladu(); }
     if (P.stanWDokumencie && !podglad) { const tU = (zapis.obraz().uklad || {}).t; if (ok(tU) && tU !== (tAnim ? tAnim.do : t)) naStan(tU); }
   }
-  const odZapisu = zapis.naZmiane ? zapis.naZmiane(() => { rysujPasek(); queueMicrotask(zDomu); }) : null;
+  const odZapisu = zapis.naZmiane ? zapis.naZmiane((s) => { if (s && s.odmowa) odmowiono = true; rysujPasek(); queueMicrotask(zDomu); }) : null;
   zapamietajOdcisk();
 
   // --- rozmiar okna -----------------------------------------------------------------------------------------------

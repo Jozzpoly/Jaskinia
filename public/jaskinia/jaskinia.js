@@ -8785,7 +8785,7 @@ function przedCale(f) { // from the store: a place it can go back to, or none
      { v: 1, w, h, a }  the same, when what is on it lies in the house as a thing of its own and has not come from there yet (pulpity-w-domu.mjs)
      { v: 1, start: 1, st }  the view „Start” itself lies under the windows and goes on living in the house; `st` is what a window with it would keep here
    sama: 1 says that it came by itself, when the last window went, and nothing has been put on it: it goes the same way when a window takes the whole field again. */
-const PODLOGA_RZECZY = 400, PODLOGA_ZNAKOW = 30000; // his whole state goes to the house in 60 KB (stan-w-domu.mjs)
+const PODLOGA_RZECZY = 2000, PODLOGA_ZNAKOW = 60000; // a desk is a thing of its own in the house (pulpity-w-domu.mjs), so it no longer has to fit with the whole state; up to twice as much may come out of two devices put together
 const nowaPodloga = x => ({ v: 1, d: { uklad: { v: 1, miejsca: {}, grupy: [], t: 0 }, regula: { v: 1, ramki: false, twarz: 'kafel', styk: false, tylko: {}, tlo: { r: 'okno' } } }, ...x });
 const PODLOGA_ZLE = ['__proto__', 'constructor', 'prototype'], PODLOGA_OB = x => !!x && typeof x === 'object' && !Array.isArray(x);
 function czystaPodloga(p) {
@@ -8797,10 +8797,10 @@ function czystaPodloga(p) {
   const u = ob(p.d.uklad) || {}, R = ob(p.d.regula) ? { ...p.d.regula } : { ...nowaPodloga().d.regula }, z = v => (v === 'regula' || v === 'agent' ? { z: v } : {});
   const miejsca = wpisy(u.miejsca, PODLOGA_RZECZY, m => (ob(m) && Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: l(m.x, -2e4, 2e4), y: l(m.y, -2e4, 2e4), ...(Number.isFinite(m.w) ? { w: l(m.w, 24, 6000) } : {}), ...(Number.isFinite(m.h) ? { h: l(m.h, 20, 6000) } : {}), ...z(m.z) } : undefined));
   for (const k of Object.keys(R)) if (PODLOGA_ZLE.includes(k)) delete R[k];
-  if (R.dodane !== undefined) R.dodane = wpisy(R.dodane, 300, ob);
+  if (R.dodane !== undefined) R.dodane = wpisy(R.dodane, PODLOGA_RZECZY, ob);
   if (R.tylko !== undefined) R.tylko = wpisy(R.tylko, PODLOGA_RZECZY, v => (v ? 1 : undefined));
   const grupy = (Array.isArray(u.grupy) ? u.grupy : []).filter(g => ob(g) && g.id != null && Array.isArray(g.czlonkowie)).slice(0, 100), d = { uklad: { v: 1, miejsca, grupy, t: Number.isFinite(u.t) ? clamp(u.t, 0, 1) : 0 }, regula: R };
-  for (let k = Object.keys(R.dodane || {}); k.length && JSON.stringify(d).length > PODLOGA_ZNAKOW * 1.5;) { const x = k.pop(); delete R.dodane[x]; delete miejsca[x]; } // more than the page itself ever lets in (54c-podloga.js): somebody else has written it
+  for (let k = Object.keys(R.dodane || {}); k.length && JSON.stringify(d).length > PODLOGA_ZNAKOW * 2;) { const x = k.pop(); delete R.dodane[x]; delete miejsca[x]; } // more than the page itself ever lets in (54c-podloga.js) or puts together (scalPulpit): somebody else has written it
   return { v: 1, d, ...(p.sama && !podlogaMaCos({ d }) ? { sama: 1 } : {}) };
 }
 const podlogaMaCos = p => !!p && (!!p.start || !p.d || ['dodane', 'tylko'].some(k => Object.keys((p.d.regula && p.d.regula[k]) || {}).length > 0));
@@ -9533,7 +9533,8 @@ function mergeSpace(bv, ov, tv) {
 let scalPodloge = null;
 function scalPulpit(sB, sO, sT) {
   const b = sB && sB.L.podloga, o = sO.L.podloga, t0 = sT.L.podloga, j = JSON.stringify;
-  if (scalPodloge) return scalPodloge(b, o, t0);
+  if (scalPodloge) { const w = scalPodloge(b, o, t0); return w.v && w.v.d && o && o.d && j(w.v.d).length > PODLOGA_ZNAKOW * 2 ? { v: o, przegrany: t0 } : w; } // two full desks do not fit in one: this one stays whole and the other waits whole among the saved layouts, instead of either losing a note
+  if (o && o.d && t0 && !t0.d && !t0.start) return { v: o, przegrany: null }; // only a sign of what the house holds: it never covers what lies here
   if (j(o) === j(t0) || j(t0) === j(b)) return { v: o, przegrany: null };
   if (j(o) === j(b)) return { v: t0, przegrany: null };
   return { v: o || t0, przegrany: o ? t0 : null };
@@ -9602,12 +9603,22 @@ function cosGinie(nasz, po) {
   const a = partsOf(nasz), b = partsOf(po);
   return Object.entries(a.spaces).some(([k, v]) => b.spaces[k] !== v && u[k] !== bezSamych(v)) || (u[''] !== sig(a.order) && a.order.join('\n') !== b.order.join('\n'));
 }
+/* A page from before the desks (left open since yesterday) knows only the sign of what the house holds, and copies it into the memory the tabs share: into every tab, saved
+   layout and thing in the trash. A sign is never a change, so before two stores are compared the side that has the things on a desk gives them to the one that has the sign;
+   and the place of the eye over a desk, which such a page drops, stays. Before this every desk of the new tab stood empty with „Wczytuję pulpit…” (Fable's helper, 25 Dec) */
+const golyPulpit = p => PODLOGA_OB(p) && !p.d && !p.start;
+function golePulpity(x) { return !!x && typeof x === 'object' && Object.keys(x).some(k => (k === 'podloga' ? golyPulpit(x[k]) : golePulpity(x[k]))); }
+function oddajPulpity(A, B) {
+  let byl = false; const daj = (x, y) => { for (const k of Object.keys(x)) { const a = x[k], b = y[k]; if (!a || !b || typeof a !== 'object' || typeof b !== 'object') continue; if (k !== 'podloga') daj(a, b); else if (golyPulpit(a) && PODLOGA_OB(b.d)) { x[k] = b; byl = true; } } };
+  for (const m of ['spaces', 'saved', 'trash']) for (const [k, a] of Object.entries(A[m])) { const b = B[m][k]; if (b === undefined || a === b || !a.includes('"podloga":')) continue; const x = JSON.parse(a); byl = false; daj(x, JSON.parse(b)); if (byl) A[m][k] = JSON.stringify(x); }
+  for (const [k, v] of Object.entries(B.views)) if (k.startsWith('p:') && A.views[k] === undefined && A.spaces[k.slice(2).replace(/:t$/, '')] !== undefined) A.views[k] = v;
+}
 /* returns { st, lost }: st is the merged store (this tab's cur and sel); lost lists what lost a real conflict, with the side
    it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy. `zDomu`: the first meeting with the
    house, where his layouts from there win, because what wins here goes to every device he has */
 function mergeStores(b0, ours, theirs, zDomu = false) {
   const B0 = b0 || { spaces: {}, order: [], notes: {}, views: {}, saved: {}, trash: {} };
-  const O = partsOf(ours), T = partsOf(theirs);
+  const O = partsOf(ours), T = partsOf(theirs); oddajPulpity(T, O); oddajPulpity(O, T);
   const sp = merge3(B0.spaces, O.spaces, T.spaces, zDomu ? (a, b) => b : a => a);
   // a starting layout he has closed for good is not in the house: touched here by a guest, it does not come back to every device (24 Dec)
   if (zDomu) for (const [k, v] of Object.entries(O.spaces)) if (PRESETS[k] && T.spaces[k] === undefined && sp.out[k] !== undefined) { delete sp.out[k]; sp.lost.push({ k, side: 'ours', v }); }
@@ -15325,7 +15336,7 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
   odnowStartowe(m.st);
   adoptStore(zOknamiKarty(repair(m.st), karta));
   if (!sameParts(bezOkienKarty(store), theirs)) dirty = true; // this tab still holds something the other one has not seen
-  if (dirty && theirs.spaces.some(s => s.L.podloga && !s.L.podloga.d && !s.L.podloga.start)) persist(); // a page from before the desks, open in the next tab, copied a bare pointer from the house over what stands here: the memory they share gets it back at once
+  if (dirty && [theirs.spaces, theirs.saved, theirs.trash].some(golePulpity)) persist(); // a page from before the desks, open in the next tab, copied bare signs from the house over what stands here (15-store.js, oddajPulpity): the memory they share gets it back at once
 }
 /* the layouts this browser had before it met the house, back over the ones from there, and the other way round: what they replace is kept by
    this very page (and in a copy, when there is room for one), so the way back is one click too */
@@ -21375,7 +21386,7 @@ const PDL_SLOWA = { 'stały': 'pulpit', 'ciekły': 'mozaika' }, PDL_SLOWA_D = { 
 /* the document of the tab on the screen, taken and given back. With a label it is a step of the tab's own history (Ctrl+Z), without one it joins the step that is already there */
 const pdlWez = () => (pulpitTu() && !L.podloga.start && L.podloga.d) || null;
 function pdlDaj(etykieta, d, { sklej = null } = {}) {
-  if (!pulpitTu() || L.podloga.start) return false; const ile = JSON.stringify(d).length; if (ile > PODLOGA_ZNAKOW && ile > JSON.stringify(L.podloga.d || 0).length) return false;
+  if (!pulpitTu() || L.podloga.start) return false; const tresc = x => JSON.stringify((x && x.regula) || 0).length; if (JSON.stringify(d).length > PODLOGA_ZNAKOW && tresc(d) > tresc(L.podloga.d)) return false; // a full desk takes nothing new; moving what lies on it always works
   const wloz = () => { const { sama, ...p } = L.podloga; L.podloga = { ...p, d, ...(sama && !etykieta && !podlogaMaCos({ d }) ? { sama } : {}) }; }, ost = H().undo.at(-1);
   if (!etykieta || (sklej && ost && ost.sklej === sklej && Date.now() - ost.t < 1500)) { wloz(); if (!etykieta || sklej) persist(); podlogaStan(); return true; }
   if (commit(etykieta, () => { wloz(); }) && sklej) H().undo.at(-1).sklej = sklej; return true;
