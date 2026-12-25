@@ -124,7 +124,7 @@ function przedCale(f) { // from the store: a place it can go back to, or none
    Jozz, 24 Dec 18:15: „potrzebujemy własnego systemu operacyjnego niemal. pulpitu jak windowsie i w linuxach”. Any tab can have a desk under its windows. What lies on it stands in the
    layout, beside the windows: one Ctrl+Z takes back whichever moved last, and both go together to his other devices, into a copy and into a saved layout. The shapes:
      { v: 1, d: { uklad: { v: 1, miejsca, grupy, t }, regula } }  a desk of this tab; `d` is the document the view „Start” keeps in the house (przestrzen/stan.mjs)
-     { v: 1, w, h, d? }  the same, when `d` lies in the house as a thing of its own (w: which one, h: what it held); without `d` it is still on its way
+     { v: 1, w, h, a }  the same, when what is on it lies in the house as a thing of its own and has not come from there yet (pulpity-w-domu.mjs)
      { v: 1, start: 1, st }  the view „Start” itself lies under the windows and goes on living in the house; `st` is what a window with it would keep here
    sama: 1 says that it came by itself, when the last window went, and nothing has been put on it: it goes the same way when a window takes the whole field again. */
 const PODLOGA_RZECZY = 400, PODLOGA_ZNAKOW = 30000; // his whole state goes to the house in 60 KB (stan-w-domu.mjs)
@@ -135,7 +135,7 @@ function czystaPodloga(p) {
   const wpisy = (x, ile, f) => { const o = {}; let n = 0; for (const [k, v] of Object.entries(ob(x) || {})) { if (n >= ile || k.length > 60 || PODLOGA_ZLE.includes(k)) continue; const w = f(v); if (w !== undefined) { o[k] = w; n++; } } return o; };
   if (!ob(p)) return null;
   if (p.start) { const s = ob(p.st) || {}, st = {}; for (const k of ['t', 'krok']) if (Number.isFinite(s[k])) st[k] = k === 't' ? clamp(s[k], 0, 1) : s[k]; if (typeof s.miara === 'string' && s.miara.length < 12) st.miara = s.miara; if (s.styk === false) st.styk = false; return { v: 1, start: 1, st }; }
-  const wDomu = /^[0-9a-z]{26}$/.test(typeof p.w === 'string' ? p.w : '') ? { w: p.w, ...(typeof p.h === 'string' && p.h.length <= 60 ? { h: p.h } : {}) } : null; if (!ob(p.d)) return wDomu ? { v: 1, ...wDomu } : null;
+  if (!ob(p.d)) { const w = /^[0-9a-z]{26}$/.test(typeof p.w === 'string' ? p.w : ''), h0 = typeof p.h === 'string' && p.h.length <= 60; return w || h0 ? { v: 1, ...(w ? { w: p.w } : {}), ...(h0 ? { h: p.h } : {}), ...(Number.isInteger(p.a) ? { a: p.a } : {}), ...(p.czeka ? { czeka: 1 } : {}) } : null; } // only a sign of what the house holds or is still to get (pulpity-w-domu.mjs): the one who has the rest knows it by this
   const u = ob(p.d.uklad) || {}, R = ob(p.d.regula) ? { ...p.d.regula } : { ...nowaPodloga().d.regula }, z = v => (v === 'regula' || v === 'agent' ? { z: v } : {});
   const miejsca = wpisy(u.miejsca, PODLOGA_RZECZY, m => (ob(m) && Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: l(m.x, -2e4, 2e4), y: l(m.y, -2e4, 2e4), ...(Number.isFinite(m.w) ? { w: l(m.w, 24, 6000) } : {}), ...(Number.isFinite(m.h) ? { h: l(m.h, 20, 6000) } : {}), ...z(m.z) } : undefined));
   for (const k of Object.keys(R)) if (PODLOGA_ZLE.includes(k)) delete R[k];
@@ -143,24 +143,10 @@ function czystaPodloga(p) {
   if (R.tylko !== undefined) R.tylko = wpisy(R.tylko, PODLOGA_RZECZY, v => (v ? 1 : undefined));
   const grupy = (Array.isArray(u.grupy) ? u.grupy : []).filter(g => ob(g) && g.id != null && Array.isArray(g.czlonkowie)).slice(0, 100), d = { uklad: { v: 1, miejsca, grupy, t: Number.isFinite(u.t) ? clamp(u.t, 0, 1) : 0 }, regula: R };
   for (let k = Object.keys(R.dodane || {}); k.length && JSON.stringify(d).length > PODLOGA_ZNAKOW * 1.5;) { const x = k.pop(); delete R.dodane[x]; delete miejsca[x]; } // more than the page itself ever lets in (54c-podloga.js): somebody else has written it
-  return { v: 1, ...wDomu, d, ...(p.sama && !podlogaMaCos({ d }) ? { sama: 1 } : {}) };
+  return { v: 1, d, ...(p.sama && !podlogaMaCos({ d }) ? { sama: 1 } : {}) };
 }
 const podlogaMaCos = p => !!p && (!!p.start || !p.d || ['dodane', 'tylko'].some(k => Object.keys((p.d.regula && p.d.regula[k]) || {}).length > 0));
 const bezPustejPodlogi = L => { if (L.tree && L.podloga && L.podloga.sama) delete L.podloga; };
-/* One desk changed in two tabs or on two devices: merged thing by thing, so an icon laid here and one laid there both lie on it. The same thing moved on both sides stays as this side has it;
-   only a note written on both is worth a copy (clash) */
-function scalPodloge(b, o, t) {
-  const J = x => JSON.stringify(x ?? null), row = (x, y) => J(x) === J(y);
-  if (row(o, t) || row(t, b)) return { p: o, clash: false };
-  if (row(o, b)) return { p: t, clash: false };
-  if (!o || !t || !o.d || !t.d) return { p: o && (o.d || o.start || !t) ? o : t, clash: !!(o && t && !o.start && !t.start && (o.d || t.d) && o.w !== t.w) };
-  const B = (b && b.d) || {}, ob = PODLOGA_OB, z = x => (ob(x) ? x : {}); let clash = false;
-  const jedno = (bv, ov, tv) => { if (row(ov, tv) || row(tv, bv)) return ov; if (row(ov, bv) || ov === undefined) return tv; if (tv !== undefined && ov && tv && typeof ov.tekst === 'string' && ov.tekst !== tv.tekst) clash = true; return ov; };
-  const mapa = (bm, om, tm) => { const w = {}; for (const k of new Set([...Object.keys(z(om)), ...Object.keys(z(tm))])) { const v = jedno(z(bm)[k], z(om)[k], z(tm)[k]); if (v !== undefined) w[k] = v; } return w; };
-  const wszystko = (bx, ox, tx, mapy) => { const w = {}; for (const k of new Set([...Object.keys(z(ox)), ...Object.keys(z(tx))])) { const [bv, ov, tv] = [z(bx)[k], z(ox)[k], z(tx)[k]], v = mapy.includes(k) && (ob(ov) || ob(tv)) && (ov === undefined || ob(ov)) && (tv === undefined || ob(tv)) ? (ov === undefined && !row(bv, undefined) && row(bv, tv) ? undefined : mapa(bv, ov, tv)) : jedno(bv, ov, tv); if (v !== undefined) w[k] = v; } return w; };
-  const d = { uklad: wszystko(B.uklad, o.d.uklad, t.d.uklad, ['miejsca']), regula: wszystko(B.regula, o.d.regula, t.d.regula, ['dodane', 'tylko', 'ukryte', 'rodziny', 'nazwy', 'wagi', 'sklad', 'drzewa']) };
-  return { p: { v: 1, ...(o.w || t.w ? { w: o.w || t.w } : {}), d }, clash };
-}
 /* every window of the grid lets go of it and lies exactly where it stood, to the pixel, and under them is a desk */
 function puscSiatke(L, W, H, pole = H) { // H: how high the grid stood, pole: the field a float is a share of (over a desk the grid ends above the strip)
   if (!L.tree || !W || !H) return false; const R = layoutRects(L.tree, W, H).wins;
@@ -435,7 +421,7 @@ function drzewoCale(n) {
 function validLayout(L, known) {
   if (!L || typeof L !== 'object' || !L.wins || typeof L.wins !== 'object') return false;
   if (L.podloga !== undefined) { const p = czystaPodloga(L.podloga) || (!L.tree && PODLOGA_OB(L.podloga) ? nowaPodloga() : null); if (p) L.podloga = p; else delete L.podloga; } // a broken desk under windows that need one: an empty one, and the windows stay
-  if (!L.tree) { if (!L.podloga) return false; L.tree = null; }
+  if (!L.tree) { if (!L.podloga && !(L.tree === null && Array.isArray(L.floats))) return false; L.podloga ||= nowaPodloga({ sama: 1 }); L.tree = null; } // no grid and no desk: the last window went on one device and the desk on the other. The free windows stay
   if (L.tree && !drzewoCale(L.tree)) return false; const ids = leafIds(L.tree); bezPustejPodlogi(L);
   L.floats = Array.isArray(L.floats) ? L.floats.filter(f => f && typeof f.id === 'string' && L.wins[f.id] && !ids.includes(f.id)) : [];
   // a panel stands at a window of this layout, one at each, never at another panel; one without its window goes
