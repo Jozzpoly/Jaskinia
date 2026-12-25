@@ -2218,4 +2218,15 @@ const EN = {
   // 26 Dec 2026: one place for his projects
   ' i ': ' and ', '{0} pokazują te same projekty co Start. Zdjąć obie zakładki?': '{0} show the same projects as Start. Take both tabs off?', '{0} pokazuje te same projekty co Start. Zdjąć tę zakładkę?': '{0} shows the same projects as Start. Take the tab off?',
   'Zdejmij': 'Take off', 'zdjęte zakładki: {0}': 'tabs taken off: {0}', '{0}: w koszu. Zostaje Start.': '{0}: in the trash. Start stays.',
+  // 26 Dec 2026: „lies here, because” and the word about two devices, until now only in Polish
+  'W stanie ciekłym (mozaika)': 'In liquid state (mosaic)', 'W stanie stałym': 'In solid state', 'ktoś': 'somebody', 'aktywności z 28 dni': 'activity of 28 days', 'aktywności z 90 dni': 'activity of 90 days', 'liczby commitów': 'the number of commits', 'liczby gałęzi': 'the number of branches',
+  'wszystkie po równo': 'all equal', 'większe według {0}': 'bigger by {0}', 'ręka przeniosła ją do innej rodziny': 'a hand moved it to another family', 'układ okna ułożyła ręka': 'a hand laid out the window', 'ręka zmieniła jej wielkość': 'a hand changed its size', ', a ': ', and ',
+  'Wypełnia okno według reguły ({0}); {1}.': 'It fills the window by the rule ({0}); {1}.', 'Wypełnia okno według reguły: {0}, sąsiedzi jak w układzie z ręki.': 'It fills the window by the rule: {0}, neighbours as laid by hand.',
+  'Nikt jej jeszcze nie położył ręką: reguła trzyma rodziny razem, a tę odsunęła spod rzeczy położonej ręką.': 'Nobody has laid it by hand yet: the rule keeps families together, and moved this one from under a thing laid by hand.',
+  'Nikt jej jeszcze nie położył ręką: reguła trzyma rodziny razem, większe wyżej.': 'Nobody has laid it by hand yet: the rule keeps families together, bigger ones higher.', ', a miejsce wymyślił {0}': ', and the place was the idea of {0}',
+  'Położył ją tu agent {0}.': 'Laid here by the agent {0}.', 'To miejsce proponuje {0}; czeka na decyzję.': 'This place is proposed by {0}; it waits for a decision.', 'Położyła ją tu reguła włączona przez {0}.': 'Laid here by the rule turned on by {0}.', 'Położyła ją tu reguła{0}.': 'Laid here by the rule{0}.',
+  'Położyłeś ją tu{0}.': 'You laid it here{0}.', 'Położył ją tu {0}.': 'Laid here by {0}.',
+  '1 rzecz przesunięta później na drugim urządzeniu': '1 thing moved later on the other device', 'rzeczy przesunięte później na drugim urządzeniu: {0}': 'things moved later on the other device: {0}', '1 grupa zmieniona gdzie indziej': '1 group changed elsewhere',
+  'grupy zmienione gdzie indziej: {0}': 'groups changed elsewhere: {0}', 'podział {0} zmieniony gdzie indziej': 'the {0} division changed elsewhere', 'poziom': 'wide', 'pion': 'tall', '1 poprawka reguły z drugiej strony': '1 correction of the rule from the other side',
+  'poprawki reguły z drugiej strony: {0}': 'corrections of the rule from the other side: {0}', ': przyjąłem tamte; Twoje wersje można przywrócić': ': I took those; your versions can be brought back',
 };

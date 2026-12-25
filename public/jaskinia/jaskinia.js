@@ -9064,6 +9064,17 @@ const EN = {
   // 26 Dec 2026: one place for his projects
   ' i ': ' and ', '{0} pokazują te same projekty co Start. Zdjąć obie zakładki?': '{0} show the same projects as Start. Take both tabs off?', '{0} pokazuje te same projekty co Start. Zdjąć tę zakładkę?': '{0} shows the same projects as Start. Take the tab off?',
   'Zdejmij': 'Take off', 'zdjęte zakładki: {0}': 'tabs taken off: {0}', '{0}: w koszu. Zostaje Start.': '{0}: in the trash. Start stays.',
+  // 26 Dec 2026: „lies here, because” and the word about two devices, until now only in Polish
+  'W stanie ciekłym (mozaika)': 'In liquid state (mosaic)', 'W stanie stałym': 'In solid state', 'ktoś': 'somebody', 'aktywności z 28 dni': 'activity of 28 days', 'aktywności z 90 dni': 'activity of 90 days', 'liczby commitów': 'the number of commits', 'liczby gałęzi': 'the number of branches',
+  'wszystkie po równo': 'all equal', 'większe według {0}': 'bigger by {0}', 'ręka przeniosła ją do innej rodziny': 'a hand moved it to another family', 'układ okna ułożyła ręka': 'a hand laid out the window', 'ręka zmieniła jej wielkość': 'a hand changed its size', ', a ': ', and ',
+  'Wypełnia okno według reguły ({0}); {1}.': 'It fills the window by the rule ({0}); {1}.', 'Wypełnia okno według reguły: {0}, sąsiedzi jak w układzie z ręki.': 'It fills the window by the rule: {0}, neighbours as laid by hand.',
+  'Nikt jej jeszcze nie położył ręką: reguła trzyma rodziny razem, a tę odsunęła spod rzeczy położonej ręką.': 'Nobody has laid it by hand yet: the rule keeps families together, and moved this one from under a thing laid by hand.',
+  'Nikt jej jeszcze nie położył ręką: reguła trzyma rodziny razem, większe wyżej.': 'Nobody has laid it by hand yet: the rule keeps families together, bigger ones higher.', ', a miejsce wymyślił {0}': ', and the place was the idea of {0}',
+  'Położył ją tu agent {0}.': 'Laid here by the agent {0}.', 'To miejsce proponuje {0}; czeka na decyzję.': 'This place is proposed by {0}; it waits for a decision.', 'Położyła ją tu reguła włączona przez {0}.': 'Laid here by the rule turned on by {0}.', 'Położyła ją tu reguła{0}.': 'Laid here by the rule{0}.',
+  'Położyłeś ją tu{0}.': 'You laid it here{0}.', 'Położył ją tu {0}.': 'Laid here by {0}.',
+  '1 rzecz przesunięta później na drugim urządzeniu': '1 thing moved later on the other device', 'rzeczy przesunięte później na drugim urządzeniu: {0}': 'things moved later on the other device: {0}', '1 grupa zmieniona gdzie indziej': '1 group changed elsewhere',
+  'grupy zmienione gdzie indziej: {0}': 'groups changed elsewhere: {0}', 'podział {0} zmieniony gdzie indziej': 'the {0} division changed elsewhere', 'poziom': 'wide', 'pion': 'tall', '1 poprawka reguły z drugiej strony': '1 correction of the rule from the other side',
+  'poprawki reguły z drugiej strony: {0}': 'corrections of the rule from the other side: {0}', ': przyjąłem tamte; Twoje wersje można przywrócić': ': I took those; your versions can be brought back',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -26643,7 +26654,6 @@ function fmtM(v) {
   const a = Math.abs(v), s = a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : a >= 1 ? v.toFixed(2) : a >= 0.01 ? v.toFixed(2) : v.toPrecision(2);
   return (prefs.lang === 'en' ? s : s.replace('.', ',')) + ' m';
 }
-function fmtInt(n) { return Number.isFinite(n) ? Math.round(n).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL') : '—'; }
 /* the theme's colours, read from the page so a 3D window looks like the rest of Jaskinia */
 function swColors() {
   const cs = getComputedStyle(document.documentElement);
@@ -30248,7 +30258,7 @@ function graZAdresu(v) {
    he sees, also those that came from the house; a tab that already holds this very desk comes back the way he left it. */
 async function pulpitZAdresu(v) {
   const kol = v.split('*').map(k => k.split('+').map(x => x.trim()).filter(Boolean)).filter(k => k.length).slice(0, 4), nie = [];
-  const typ = x => { const m = x.toLowerCase(); return Object.keys(TYPES).find(k => k !== 'wybor' && (k === x || String(TYPES[k].name).toLowerCase() === m || String(t(TYPES[k].name)).toLowerCase() === m)); };
+  const typ = rodzajPoNazwie;
   if (kol.flat().some(x => !typ(x))) { await readGuests(true); oknaZDomu(); } // the windows of the house come with its list
   const typy = kol.map(k => k.map(x => { const y = typ(x); if (!y) nie.push(x); return y; }).filter(Boolean)).filter(k => k.length), plasko = typy.flat();
   if (nie.length) nieMa(t('Nie znam okna „{0}”.', nie.join(', ')));
@@ -31247,9 +31257,12 @@ const pulpitRuch = body => fetch(new URL('/api/srodowisko/ruch', location.href).
 /* ---------- opening ---------- */
 /* one window from an agent's words. Names as he sees them; what Jaskinia does not know stands as an empty window that says so, and the rest of the desk opens */
 async function pulpitOkno(o, nie) { const w = await pulpitOkno1(o, nie); if (o.idzie && w.pin && typeOf(w).follows) w.odbior = 1; return w; } // `idzie`: shows this project first and then goes with the one he selects
+/* the kind of a window by its name in the code, or as he reads it, in either language */
+const rodzajPoNazwie = x => { const m = String(x || '').trim().toLowerCase(); return m ? Object.keys(TYPES).find(k => k !== 'wybor' && (k === x || String(TYPES[k].name).toLowerCase() === m || String(t(TYPES[k].name)).toLowerCase() === m)) : null; };
+const pulpitNowsza = async sp => { const { d: o } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + sp.dom.id).catch(() => ({})); if (o && o.rzecz) pulpitWez(sp, o.rzecz); };
 async function pulpitOkno1(o, nie) {
   const st = o.stan && typeof o.stan === 'object' && !Array.isArray(o.stan) ? clone(o.stan) : {}, repo = pulpitProjekt;
-  const typ = x => { const m = String(x || '').trim().toLowerCase(); return m ? Object.keys(TYPES).find(k => k !== 'wybor' && (k === x || String(TYPES[k].name).toLowerCase() === m || String(t(TYPES[k].name)).toLowerCase() === m)) : null; };
+  const typ = rodzajPoNazwie;
   const pusty = co => { nie.push(co); return { type: 'wybor', z: 1, pin: null, st: {} }; }, okno = (type, w = {}) => ({ type, z: 1, pin: null, st, ...w });
   if (o.rzecz) {
     const { d } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + encodeURIComponent(o.rzecz)).catch(() => ({})), r = d && d.rzecz; if (!r) return pusty(t('rzecz {0}', String(o.rzecz).slice(0, 26)));
@@ -31477,7 +31490,7 @@ function pulpitWMenu(sp, anchor) {
   if (!hasMiejsce() || phone && !miejsceJa) return [];
   const d = sp.dom; return [
     (d && d.c && !d.karta) || (sp.proba && !sp.proba.karta) ? { label: t('Pokaż wizytówkę pulpitu'), desc: t('kto zostawił, na czym stoi i co dalej'), icon: 'info', act: () => wizytowkaPokaz(sp) } : null,
-    d && d.nowa ? { label: t('Pokaż nowszą wersję'), desc: t('ktoś go przejął i oddał; Twoje okna wrócą z Ctrl+Z'), icon: 'reset', act: async () => { const { d: o } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + d.id).catch(() => ({})); if (o && o.rzecz) pulpitWez(sp, o.rzecz); } } : null,
+    d && d.nowa ? { label: t('Pokaż nowszą wersję'), desc: t('ktoś go przejął i oddał; Twoje okna wrócą z Ctrl+Z'), icon: 'reset', act: () => pulpitNowsza(sp) } : null,
     miejsceJa ? { label: d || sp.proba ? t('Oddaj ten pulpit…') : t('Zostaw ten pulpit…'), desc: d ? (pulpitRuszony(sp) ? t('zmieniłeś go; zapisze się jako następna wersja') : t('nic w nim nie zmieniłeś')) : t('te okna dla agenta albo dla Ciebie na innym komputerze'), icon: 'archive', act: () => pulpitZostaw(sp.id, anchor) } : null,
     d ? { label: t('Kopiuj link do pulpitu'), icon: 'copy', act: () => kopiujLink({ id: d.id, nazwa: d.nazwa || sp.name }) } : null,
     d && miejsceJa ? { label: t('Zabierz go z domu'), desc: t('zakładka zostaje u Ciebie'), icon: 'trash', act: () => pulpitZabierz(d.id, d.nazwa || sp.name) } : null,
@@ -31627,7 +31640,7 @@ function wizytowka() {
           box.checked = !!z[k]; return h('div', { class: 'wiz-k' + (z[k] ? ' ok' : ''), 'data-i': i }, h('label', null, box, h('span', { text: k })), wzSlowo(c, k, i));
         })) : null,
         d.patrzyl && ruch && ruch.length ? h('div', { class: 'wiz-r' }, h('h4', { text: t('Od Twojego ostatniego spojrzenia') }), h('ul', null, ruch.map(x => h('li', { text: x })))) : d.patrzyl && ruch ? h('p', { class: 'wiz-cisza', text: t('Od Twojego ostatniego spojrzenia nic się nie ruszyło.') }) : null,
-        d.nowa ? h('p', { class: 'wiz-nowsza' }, t('Jest nowsza wersja. '), h('button', { class: 'btn mini', type: 'button', text: t('Pokaż ją'), onclick: async () => { const { d: o } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + d.id).catch(() => ({})); if (o && o.rzecz) pulpitWez(sp, o.rzecz); } })) : null),
+        d.nowa ? h('p', { class: 'wiz-nowsza' }, t('Jest nowsza wersja. '), h('button', { class: 'btn mini', type: 'button', text: t('Pokaż ją'), onclick: () => pulpitNowsza(sp) })) : null),
       h('footer', { class: 'wiz-n' },
         d.swiezy ? h('button', { class: 'btn wiz-biore', type: 'button', text: t('Biorę'), title: t('Zostaje u Ciebie; po prostu pracuj'), onclick: () => { delete d.swiezy; stan('pigulka'); updateUndoUI(); } }) : null,
         d.swiezy ? h('button', { class: 'btn ghost wiz-nie', type: 'button', text: t('Nie teraz'), title: t('Zakładka znika, stanowisko zostaje w domu') + ' (Ctrl+Z)', onclick: () => pulpitNieTeraz(sp) }) : null,
@@ -31720,7 +31733,6 @@ function krokWspolny(label, cofnij, karty = [], { ponow = null, okno = false } =
   for (const id of new Set([store.cur, ...karty])) { if (!store.spaces.some(s => s.id === id)) continue; const hh = hist[id] || (hist[id] = { undo: [], redo: [] }); hh.undo.push({ label, razem: k, t: Date.now() }); if (hh.undo.length > 120) hh.undo.shift(); hh.redo = []; }
   logEv(label); updateUndoUI(); return k;
 }
-const winTitle0 = w => nazwaOkna(w);
 
 /* ---- the picture of one tab ---- */
 const wszProjekt = w => { const n = w.pin || (typeOf(w).follows || w.type === 'gra' ? store.sel : null); return n && R[n] ? R[n] : null; };

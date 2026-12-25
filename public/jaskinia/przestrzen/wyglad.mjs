@@ -9,7 +9,7 @@
 // pomocnicze: kopie z `dom.mjs`, żeby wygląd nie importował ręki
 const ok = (n) => typeof n === 'number' && Number.isFinite(n);
 const tnij = (v, a, b) => Math.max(a, Math.min(b, v));
-function h(tag, a = null, ...dzieci) {
+export function h(tag, a = null, ...dzieci) {
   const e = document.createElement(tag);
   if (a) for (const [k, v] of Object.entries(a)) {
     if (v == null || v === false) continue;

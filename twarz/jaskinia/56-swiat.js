@@ -19,7 +19,6 @@ function fmtM(v) {
   const a = Math.abs(v), s = a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : a >= 1 ? v.toFixed(2) : a >= 0.01 ? v.toFixed(2) : v.toPrecision(2);
   return (prefs.lang === 'en' ? s : s.replace('.', ',')) + ' m';
 }
-function fmtInt(n) { return Number.isFinite(n) ? Math.round(n).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL') : '—'; }
 /* the theme's colours, read from the page so a 3D window looks like the rest of Jaskinia */
 function swColors() {
   const cs = getComputedStyle(document.documentElement);

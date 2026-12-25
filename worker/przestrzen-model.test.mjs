@@ -1112,3 +1112,11 @@ test('RW2. wyjęty z rodziny zostawia po sobie puste miejsce na półce: nikt in
   for (const klucz of ['', PROJEKTY.find((r) => r.rodzina && r.rodzina !== kto.rodzina).rodzina]) { const d = M.rodzinyZReki({ rzeczy: PROJEKTY, rodziny: RODZINY }, { rodziny: { [kto.id]: klucz } }), b = M.ukladStaly({ rzeczy: d.rzeczy, rodziny: d.rodziny, miejsca });
     for (const [id, r] of a.prostokaty) if (id !== kto.id) assert.deepEqual(b.prostokaty.get(id), r, id); assert.ok(!b.ramki.find((f) => f.klucz === kto.rodzina).czlonkowie.includes(kto.id)); assert.ok(b.ramki.find((f) => f.klucz === klucz).czlonkowie.includes(kto.id)); }
 });
+
+test('„Leży tu, bo” i słowo o dwóch urządzeniach mówią językiem twarzy (26 XII: do tego dnia tylko po polsku)', async () => {
+  const slownik = { 'W stanie stałym': 'In solid state', 'Położyłeś ją tu{0}.': 'You laid it here{0}.' }, t = (s, ...a) => (slownik[s] || s).replace(/\{(\d)\}/g, (_, i) => a[i]);
+  assert.equal(M.lezyTuBo(PROJEKTY[0], { x: 1, y: 2, kto: 'ja', kiedy: '2026-12-24T14:00:00Z' }, null, { ja: 'ja', t, en: true }), 'In solid state: you laid it here on 24 Dec 2026.');
+  const { zdanieUstapionych } = await import('../twarz/przestrzen/stan.mjs'), u = { miejsca: [1, 2], grupy: [], drzewa: [{ postura: 'poziom' }], wagi: [], reszta: [] };
+  assert.equal(zdanieUstapionych(u), 'rzeczy przesunięte później na drugim urządzeniu: 2, podział poziom zmieniony gdzie indziej: przyjąłem tamte; Twoje wersje można przywrócić');
+  assert.match(zdanieUstapionych(u, (s, ...a) => (s === 'poziom' ? 'wide' : s).replace(/\{(\d)\}/g, (_, i) => a[i])), /wide/);
+});

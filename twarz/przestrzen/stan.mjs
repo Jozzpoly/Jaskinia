@@ -63,9 +63,9 @@ const MAPY_REGULY = ['drzewa', 'wagi', 'kotwice', 'sklad', 'rodziny', 'nazwy', '
 
 const enc = typeof TextEncoder === 'function' ? new TextEncoder() : null;
 export const bajtow = (x) => { const s = typeof x === 'string' ? x : JSON.stringify(x); return enc ? enc.encode(s).length : s.length; };
-const kopia = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
-const rowne = (a, b) => JSON.stringify(kanon(a ?? null)) === JSON.stringify(kanon(b ?? null));
-function kanon(v) { if (Array.isArray(v)) return v.map(kanon); if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).sort().map((k) => [k, kanon(v[k])])); return v; }
+export const kopia = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+export const rowne = (a, b) => JSON.stringify(kanon(a ?? null)) === JSON.stringify(kanon(b ?? null));
+export function kanon(v) { if (Array.isArray(v)) return v.map(kanon); if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).sort().map((k) => [k, kanon(v[k])])); return v; }
 export function losowyOp() {
   const r = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 8);
   return ('prz-' + Date.now().toString(36) + '-' + r).slice(0, 60);
@@ -184,16 +184,16 @@ export function nalozUstapione(dok, u, { kiedy }) {
   }
   return ile;
 }
-// Jedno zdanie do paska.
-export function zdanieUstapionych(u) {
+// Jedno zdanie do paska; `t` to słownik twarzy (bez niego po polsku).
+export function zdanieUstapionych(u, t = (s, ...a) => s.replace(/\{(\d)\}/g, (_, i) => a[i])) {
   const n = ileUstapionych(u);
   if (!n) return null;
-  const cz = [];
-  if (u.miejsca.length) cz.push(`${u.miejsca.length} ${u.miejsca.length === 1 ? 'rzecz przesunięta' : 'rzeczy przesunięte'} później na drugim urządzeniu`);
-  if (u.grupy.length) cz.push(`${u.grupy.length} ${u.grupy.length === 1 ? 'grupa zmieniona' : 'grupy zmienione'} gdzie indziej`);
-  if (u.drzewa.length) cz.push('podział ' + u.drzewa.map((d) => d.postura).join(' i ') + ' zmieniony gdzie indziej');
-  if (u.wagi.length + u.reszta.length) cz.push(`${u.wagi.length + u.reszta.length} ${u.wagi.length + u.reszta.length === 1 ? 'poprawka reguły' : 'poprawki reguły'} z drugiej strony`);
-  return cz.join(', ') + ': przyjąłem tamte; Twoje wersje można przywrócić';
+  const cz = [], reszta = u.wagi.length + u.reszta.length;
+  if (u.miejsca.length) cz.push(u.miejsca.length === 1 ? t('1 rzecz przesunięta później na drugim urządzeniu') : t('rzeczy przesunięte później na drugim urządzeniu: {0}', u.miejsca.length));
+  if (u.grupy.length) cz.push(u.grupy.length === 1 ? t('1 grupa zmieniona gdzie indziej') : t('grupy zmienione gdzie indziej: {0}', u.grupy.length));
+  if (u.drzewa.length) cz.push(t('podział {0} zmieniony gdzie indziej', u.drzewa.map((d) => t(d.postura)).join(t(' i '))));
+  if (reszta) cz.push(reszta === 1 ? t('1 poprawka reguły z drugiej strony') : t('poprawki reguły z drugiej strony: {0}', reszta));
+  return cz.join(', ') + t(': przyjąłem tamte; Twoje wersje można przywrócić');
 }
 
 // Zmiany ręki w języku modelu (model.zAktuReki, raport B-M): {co:'poloz', rodzaj:'miejsce/1', rzecz, cechy:{x, y, szer?, wys?,

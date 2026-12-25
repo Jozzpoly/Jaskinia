@@ -6,11 +6,8 @@
 // oddaje cały dokument powłoce. Czysta logika bez DOM; powłoka (twarz/jaskinia/54c-podloga.js) podaje:
 //   wez()                             -> dokument zakładki, którą widać, { uklad, regula }, albo null, gdy jeszcze nie przyszedł
 //   daj(etykieta | null, dok, { sklej }) -> wkłada go do układu: z etykietą jako krok cofania, bez niej po cichu (do kroku, który już jest). Fałsz: nie zmieścił się
-import { nanies, normalnyDokument, pustyDokument } from './stan.mjs';
+import { kopia, nanies, normalnyDokument, pustyDokument, rowne } from './stan.mjs';
 
-const kopia = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
-const kanon = (v) => (Array.isArray(v) ? v.map(kanon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, kanon(v[k])])) : v);
-const rowne = (a, b) => JSON.stringify(kanon(a ?? null)) === JSON.stringify(kanon(b ?? null));
 const l = (v) => Math.round(v * 10) / 10;
 
 // Cały stan zakładek jedzie do domu w jednym kawałku 60 KB, więc pulpit niesie tylko to, czego nie da się policzyć: bez śladów, kto i kiedy położył, bez wartości domyślnych,
