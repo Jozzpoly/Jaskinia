@@ -134,7 +134,14 @@ export class Budzet {
   opis() {
     const d = this.dzis();
     return { dzien: d.dzien, zapisane: d.zapisane, czytane: d.czytane, limit_miejsca: this.limit, limit_konta: LIMIT_KONTA, przekroczony: this.przekroczony(), limit_automatu: this.limitAutomatu(), automat_czeka: this.automatMaDosc(),
-      rozmiar_bazy: rozmiarBazy(this.r), sufit_bazy: SUFIT_BAZY };
+      rozmiar_bazy: rozmiarBazy(this.r), sufit_bazy: SUFIT_BAZY, wczoraj: this.wczoraj() };
+  }
+
+  // Poprzednia doba, z jej trwałej sumy (25 XII 2026: dom padł o 0:20, a o 1:00 licznik wrócił do zera i nikt nie wiedział, ile z puli konta zjadło samo Miejsce).
+  // Czytanie jest dolną granicą: wiersze czytane między zapisami przepadają, gdy obiekt zaśnie.
+  wczoraj() {
+    const dzien = dzienZ(this.teraz() - 86400000); let s = null; try { s = JSON.parse(this.r.meta(PRZEDROSTEK + dzien) || 'null'); } catch { /* zapis uszkodzony */ }
+    return s ? { dzien, czytane: Number(s.czytane) || 0, zapisane: Number(s.zapisane) || 0 } : null;
   }
 
   odmowa() {
