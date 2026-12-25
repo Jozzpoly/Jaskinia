@@ -12,6 +12,7 @@ import { stanWydan } from './wydania.mjs';
 import { CZASOWNIKI_REKI } from '../public/reka.mjs';
 import { UMOWA_PRACY } from './umowa-praca.mjs';
 import { UMOWA_GRY, UMOWA_GRY_KTORA_JEST } from './umowa-gra.mjs';
+import { UZYWA_NAJWIECEJ } from './uzywa.mjs';
 
 const dzien = (iso) => String(iso).replace('T', ' ').slice(0, 16) + ' UTC';
 const wiersze = (...w) => w.flat(9).filter((x) => x !== null && x !== undefined && x !== false).join('\n');
@@ -449,6 +450,7 @@ export function coTuJest(s, opcje = {}) {
     `  Poprawka narzędzia, którego kod leży w repozytorium Jaskini (spis: ${o}/narzedzia/wydania.json), nie wymaga klucza: zmień plik ze spisu, w jego wpisie dopisz co (jedno zdanie dla ludzi, co się`,
     '     zmieniło) i kto, i scal do main. Kilka minut po wdrożeniu dom sam kładzie plik jako nową wersję, z historią i cofaniem, a zdanie zostawia przy narzędziu jako Twoje słowo. Nowszej wersji, którą',
     '     ktoś położył tu inną drogą, nie nadpisze. Gdy właściciel cofnie wersję albo cały dom, linia staje, dopóki jej wpis nie powie cofniete; wersję cofniętą przez agenta dom pomija. Czy weszła i dlaczego nie: punkt 2 albo /api/srodowisko/opis?czesci=wydania.',
+    '     Nowe narzędzie, którego tu jeszcze nie ma, dodajesz tak samo: plik i wpis z nowe (krótki stały klucz), nazwa, opis, plik, kto i co, bez rzecz i od; dom raz założy je sam.',
     '  Gość otwiera się w oknie Jaskini (/jaskinia/: zakładka Tworzenie, pusty okno „Co ma tu być?”, wybór Przyrządu; tam tylko czyta) i na stronie gospodarza (/srodowisko/); "/" to strona z grami dla ludzi (właściciela jego przeglądarka przenosi z niej sama do /jaskinia/). Działa w piaskownicy: nie ma sieci ani dostępu do adresu Miejsca; rzeczy czyta, rozmawiając z gospodarzem, a pracę pamięta przez gospodarza (remember i restore, w /jaskinia/).',
     '  Gość, który ma też pisać (zakładać i zmieniać rzeczy z okna), zgłasza się z "umowa":"okno/3"; zasady i przykład: /umowa-okna, część RUCH Z OKNA.',
     '  Jak gość rozmawia z gospodarzem (z gotowym przykładem do skopiowania): /umowa-okna',
@@ -610,7 +612,7 @@ export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], c
   const dawna = wersja && wersja !== rz.wersja ? s.wersja(id, wersja) : null;
   const h = s.historia(id);
   const wsk = s.wskazujaNa(id);
-  const uzywa = rz.rodzaj === 'siedlisko/1' ? [...s.rzeczyWiele(s.uzywane([id]).get(id) || []).values()] : []; // z jej sceny, worker/uzywa.mjs
+  const uzyte = (rz.rodzaj === 'siedlisko/1' && s.uzywane([id], { reszta: true }).get(id)) || [], uzywa = [...s.rzeczyWiele(uzyte).values()]; // z jej sceny, worker/uzywa.mjs
   const k = s.ksztaltDla(rz.rodzaj);
   const ob = rz.obszar ? s.rzecz(rz.obszar) : null;
   const prawo = s.prawo(kto, { rodzaj: rz.rodzaj, obszar: rz.obszar, rzecz: rz });
@@ -639,7 +641,7 @@ export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], c
     '',
     wsk.length ? `CO NA NIĄ WSKAZUJE (${wsk.length})` : 'Nic na nią nie wskazuje.',
     wsk.map((w) => { const x = s.rzecz(w.od); return `  ${x ? obetnij(s.tytul(x), 70) + ' [' + x.rodzaj + ']' : '?'} ${w.cecha === 'uzywa' ? 'używa jej w swojej scenie' : 'przez cechę ' + w.cecha} -> /rzecz/${w.od}`; }),
-    ...(uzywa.length ? ['', `CZEGO UŻYWA (${uzywa.length}; dom czyta to sam ze sceny, z id wpisanych jako osobny tekst)`, uzywa.map((x) => `  ${obetnij(s.tytul(x), 70)} [${x.rodzaj}] -> /rzecz/${x.id}`)] : []),
+    ...(uzywa.length ? ['', `CZEGO UŻYWA (${uzywa.length}${uzyte.wiecej ? ` i jeszcze ${uzyte.wiecej}, których spis już nie mieści: ich id stoją w scenie, ale te rzeczy nie wiedzą, że ta praca ich używa` : ''}; dom czyta to sam ze sceny, z id wpisanych jako osobny tekst)`, uzywa.map((x) => `  ${obetnij(s.tytul(x), 70)} [${x.rodzaj}] -> /rzecz/${x.id}`)] : []),
     '',
     'CO MOŻESZ Z NIĄ ZROBIĆ',
     prawo.tryb === 'skutek' ? '  Twój ruch na tej rzeczy ma skutek od razu.' : prawo.tryb === 'propozycja' ? `  Twój ruch na tej rzeczy stanie się propozycją: ${prawo.powod}.` : `  ${prawo.powod}.`,
@@ -684,6 +686,7 @@ export function umowaOkna() {
     '  hello    {name (do 60 znaków), version (do 40), wants: ["rzeczy"]}   przedstaw się; wants: ["rzeczy"] znaczy, że chcesz czytać rzeczy i dostawać "changed"',
     '                                                    umie: ["play", "record"] mówi, co zrobisz na prośbę gospodarza (PROGRAM WEJŚCIA niżej); bez tego pola gospodarz o nic nie prosi',
     '                                                    programy: ["wejscie/1"] mówi, jakie schematy programu grasz; gospodarz wysyła play tylko z takim',
+    '                                                    umie: ["klawisze"] mówi, że w grę gra się klawiaturą, a "dotyk", że także palcem: gra, która mówi tylko "klawisze", ma to na kaflu w telefonie. Kto używa jaskinia/sterowanie, nie musi mówić nic',
     '  read     {id, what: "spis", rodzaj?, obszar?, pomin?, po?, odlozone?}   lista rzeczy; rodzaj np. "projekt/1" (z pokoleniem) albo samo "projekt" (wszystkie pokolenia);',
     '                                                    po: numer aktu, wraca tylko to, co zmieniło się po nim (z odlozone: "razem" także rzeczy odłożone po nim);',
     '                                                    wynik niesie akt, do którego doczytano; po "changed" wystarczy zapytać o zmiany po swoim akcie',
@@ -778,8 +781,9 @@ export function umowaOkna() {
     '  read ustawienia -> {wartosci: {<nazwa pokrętła>: {wartosc, skad, z?}}, akt, format}   wejście: {nazwy: [nazwy pokręteł], dla?: <id rzeczy>};',
     '                   narzędzie czyta tak także pokrętła, które samo zadeklarowało (rzecz rodzaju pokretlo/1); wszystkie pokrętła: /ustawienia',
     '  read spis     -> {rzeczy: [{id, rodzaj, obszar, cechy, tytul, wersja, numer, utworzyl, utworzono, zmienil, zmieniono}], razem, pokazane, pominiete, wszystko}',
-    '  read rzecz    -> {rzecz: {…jak wyżej…}, historia: [{numer, akt, kto, kiedy}], historia_wiecej?, wskazuja: [{od, cecha}], uzywa?: [<id>]}   wejście: {rzecz: <id>, historia?: <ile wersji>};',
-    '                   uzywa: rzeczy, których id praca (siedlisko/1) trzyma w scenie, np. mapa pod autem; przy tamtej rzeczy praca stoi w wskazuja z cechą uzywa',
+    '  read rzecz    -> {rzecz: {…jak wyżej…}, historia: [{numer, akt, kto, kiedy}], historia_wiecej?, wskazuja: [{od, cecha}], uzywa?: [<id>], uzywa_wiecej?: <ile>}   wejście: {rzecz: <id>, historia?: <ile wersji>};',
+    '                   uzywa: rzeczy, których id praca (siedlisko/1) trzyma w scenie, np. mapa pod autem; przy tamtej rzeczy praca stoi w wskazuja z cechą uzywa;',
+    `                   spis trzyma pierwsze ${UZYWA_NAJWIECEJ} takie rzeczy, a uzywa_wiecej mówi, ile ich jeszcze stoi w scenie`,
     '                   historia to najnowsze wersje, domyślnie 50, najwyżej 1000; historia_wiecej: true mówi, że starszych jest więcej',
     'Daty (utworzono, zmieniono, kiedy) są w zapisie ISO 8601 w czasie UTC, więc porządkują się jak zwykłe napisy. numer to która to wersja rzeczy; wersja to znacznik do zmiany.',
     '  read ksztalty -> {ksztalty: [{dla, opis, tytul, cechy: {nazwa: {typ, opis, wymagana}}, rzecz}]}',
@@ -855,7 +859,7 @@ export function umowaOkna() {
     '',
     'JAK GO ZGŁOSIĆ: /co-tu-jest, punkt 5d (dwa żądania: kod, potem rzecz rodzaju gosc/1). Potem otwórz Jaskinię (/jaskinia/): gość jest na liście i otwiera się w oknie.',
     'Sprawdzenie bez przeglądarki: od chwili zgłoszenia gościa /gosc/<zapis> oddaje dokładnie ten plik, a /rzecz/<id gościa> pokazuje jego cechy.',
-    'Kod narzędzia może też leżeć w repozytorium Jaskini (public/narzedzia/): wtedy poprawka scalona do main sama staje się jego nową wersją tutaj. Spis takich narzędzi i zasady: /narzedzia/wydania.json.',
+    'Kod narzędzia może też leżeć w repozytorium Jaskini (public/narzedzia/): wtedy poprawka scalona do main sama staje się jego nową wersją tutaj. Nowe narzędzie dom zakłada z niego sam (wpis z polem nowe). Spis takich narzędzi i zasady: /narzedzia/wydania.json.',
     'Gospodarz wysyła hi po załadowaniu ramki; jeśli gość wyśle hello wcześniej, też dobrze (hello można wysłać więcej niż raz).',
     '',
     'CZEGO JESZCZE NIE MA: własnej tożsamości gościa przy czytaniu (gość czyta dziś tyle, co strona, która go otworzyła), zgody dla wskazanego narzędzia',

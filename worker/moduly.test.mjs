@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { spisModulow, zeSpisem, bezSpisu, odciskStrony, eksporty, importy, zywyModul, oczysc, doOkna, brakujace, STRONA, NAJWIECEJ_MODULOW } from './moduly.mjs';
+import { spisModulow, zeSpisem, bezSpisu, odciskStrony, eksporty, importy, zywyModul, oczysc, doOkna, brakujace, zModulami, STRONA, NAJWIECEJ_MODULOW } from './moduly.mjs';
 import { zKlockami } from './klocki-goscia.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { utworzSerwer } from './mcp-narzedzia.mjs';
@@ -174,4 +174,29 @@ test('GM15. poprzednia treść modułu przychodzi tylko z obszaru, w którym gra
   assert.equal((await d.zmien({ nazwa: 'kola.js', zamien: [{ stare: 'x * 2', nowe: 'x * 3' }] })).stan, 200); assert.match(await strona('kola.js:1'), /bez:\["kola\.js"\]/);
   const rz = d.s.rzecz(d.id), inny = d.s.spis({ rodzaj: 'obszar/1' }).map((o) => o.id).find((o) => o !== rz.obszar) ?? null; const p = await d.s.ruch('jozz', { op: op(), co: 'poloz', rodzaj: 'gosc/1', rzecz: d.id, wersja: rz.wersja, obszar: inny, cechy: rz.cechy }); assert.equal(p.ok, true, JSON.stringify(p).slice(0, 200));
   assert.match(await strona('kola.js:1'), /bez:\[\]/, 'dawna treść leżała w innym obszarze');
+});
+
+// Skrypt, który dom wkłada do okna gry, na prawdziwych modułach (data:), z klatkami i zegarem w ręku sprawdzianu. `proba` otwiera próbę po podmianie i czeka, aż stanie.
+async function oknoGry() {
+  const { wstawka } = zModulami('<!doctype html><script type="module">1</script>', { 'kola.js': { zapis: 'z'.repeat(26), tekst: KOLA } }, {}, 'strona'), js = /<script[^>]*>([\s\S]*)<\/script>/.exec(wstawka)[1];
+  const slucha = {}, doDomu = [], kolejka = [], zegary = [], parent = { postMessage: (d) => doDomu.push(d) }, W = { requestAnimationFrame: (f) => { kolejka.push(f); return kolejka.length; }, dispatchEvent: () => {} };
+  const document = { createElement: () => ({}), currentScript: { after() {} } }, URL = { createObjectURL: (b) => 'data:text/javascript;base64,' + Buffer.from(b.tekst).toString('base64'), revokeObjectURL() {} }, Blob = class { constructor(t) { this.tekst = t.join(''); } };
+  new Function('window', 'document', 'parent', 'URL', 'Blob', 'addEventListener', 'setTimeout', 'CustomEvent', js)(W, document, parent, URL, Blob, (n, f) => (slucha[n] ||= []).push(f), (f, ms) => zegary.push([f, ms]), class {});
+  W.__jkModuly.P['kola.js'] = { ns: {}, ustaw() {} }; // pośrednik robi to sam, gdy gra weźmie moduł
+  const obieg = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
+  return { W, kolejka, zegary, obieg, klatka: async () => { for (const f of kolejka.splice(0)) try { f(0); } catch { /* przeglądarka pokazałaby ten błąd w konsoli */ } await obieg(); },
+    proba: async () => { for (const f of slucha.message) f({ source: parent, data: { jaskinia: 1, type: 'moduly-nowe', id: 1, nowe: { 'kola.js': doOkna('n'.repeat(26), KOLA, { 'kola.js': 1 }) } } }); for (let i = 0; i < 50 && !W.__jkModuly.proba; i++) await obieg(); assert.ok(W.__jkModuly.proba, 'trwa próba: ' + JSON.stringify(doDomu.at(-1))); } };
+}
+test('GM16. po błędzie w klatce okno wznawia dokładnie tę pętlę, która stanęła: druga o tej samej treści jej nie zasłania, a pętla wiązana na nowo co klatkę nie idzie podwójnie', async () => {
+  // dwie pętle z jednej fabryki mają co do znaku tę samą treść; każda czeka na coś swojego i dopiero wtedy prosi o następną klatkę
+  const G = await oknoGry(), ile = { a: 0, b: 0 }, czeka = {}, petla = (k) => async function klatka() { ile[k]++; await new Promise((ok, nie) => { czeka[k] = { ok, nie }; }); G.W.requestAnimationFrame(klatka); };
+  await G.proba(); G.W.requestAnimationFrame(petla('a')); G.W.requestAnimationFrame(petla('b')); await G.klatka(); assert.deepEqual(ile, { a: 1, b: 1 });
+  czeka.b.ok(); await G.obieg(); czeka.a.nie(new Error('moduł nie pasuje')); await G.obieg(); await G.klatka(); assert.deepEqual(ile, { a: 2, b: 2 }, 'obie idą dalej');
+  // gra w klasie: this.klatka.bind(this) co klatkę to za każdym razem nowa funkcja, a wszystkie wiązane mają jedną treść
+  for (const nowa of [(g) => g.klatka.bind(g), (g) => (t) => g.klatka(t)]) {
+    const H = await oknoGry(), gra = { n: 0, zla: false, klatka() { this.n++; H.W.requestAnimationFrame(nowa(this)); if (this.zla) throw new Error('po prośbie'); } };
+    H.W.requestAnimationFrame(nowa(gra)); await H.klatka(); await H.proba(); await H.klatka(); gra.zla = true; await H.klatka(); gra.zla = false; assert.equal(H.kolejka.length, 1, 'poprosiła, zanim padła, więc druga prośba szłaby dwa razy szybciej');
+    gra.n = 0; await H.klatka(); await H.klatka(); assert.equal(gra.n, 2);
+  }
+  const J = await oknoGry(); let n = 0; const staje = () => { n++; if (n === 2) throw new Error('przed prośbą'); J.W.requestAnimationFrame(staje); }; await J.proba(); J.W.requestAnimationFrame(staje); await J.klatka(); await J.klatka(); assert.equal(J.kolejka.length, 1, 'nie zdążyła poprosić, więc prosi za nią okno');
 });

@@ -253,7 +253,7 @@ function zywaPrzejmijSceny(p, proba = 0) {
   }
 }
 /* what is kept of a work in this browser */
-const zywaRekord = (p, kiedy) => ({ klucz: p.klucz, gosc: p.gosc, nazwa: p.nazwa, laczy: p.laczy, znane: p.znane, samo: [...p.samo], zapis: p.d.zapis(), dom: p.dom || null, zrodlo: p.zrodlo || null, wDrodze: p.wDrodze || null, format: p.format || null, opisy: p.opisy || {}, pamiec: p.l ? (p.u.czeka ? { id: p.pokojId, ...p.u.pamiec() } : null) : p.pamiec ? { ...p.pamiec, stad: undefined } : null, kiedy });
+const zywaRekord = (p, kiedy) => ({ klucz: p.klucz, gosc: p.gosc, nazwa: p.nazwa, laczy: p.laczy, znane: p.znane, samo: [...p.samo], zapis: p.d.zapis(), dom: p.dom || null, zrodlo: p.zrodlo || null, wDrodze: p.wDrodze || null, format: p.format || null, opisy: p.opisy || {}, pamiec: p.l ? zywaPamiecPokoju(p) : p.pamiec ? { ...p.pamiec, stad: undefined } : null, kiedy });
 /* a work that just came takes the values it goes after, and gives its own to those that go after it */
 function zywaPolaczeniaNowej(p) { for (const x of p.laczy) { const q = ZYWE.get(x.od.klucz); if (q && q !== p) zywaPolaczenia(q); } zywaPolaczenia(p); }
 /* Ctrl+Z and Ctrl+Y come from a hand one at a time, and the browser itself says that a hand has just pressed something (userActivation, a few seconds, a press in
@@ -440,7 +440,7 @@ function zywaZapisz(p, zegnaj) {
     const tx = zywaBaza.transaction(['prace', 'kiedy'], 'readwrite'), prace = tx.objectStore('prace'), zegar = tx.objectStore('kiedy');
     const poloz = () => {
       const t0 = performance.now(), kiedy = Math.max(Date.now(), p.kiedy + 1);
-      prace.put(zywaRekord(p, kiedy)); zegar.put({ klucz: p.klucz, kiedy });
+      const r = zywaRekord(p, kiedy); prace.put(r); p.odlozone = !!r.pamiec; zegar.put({ klucz: p.klucz, kiedy });
       p.kiedy = kiedy; p.znak = p.d.znak(); p.zapisaneLaczy = p.laczy; p.brudna = false; p.koszt = performance.now() - t0;
     };
     if (zegnaj && !p.obca) poloz(); // the page is going: there may be no time for a question

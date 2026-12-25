@@ -1,10 +1,6 @@
-// Narzędzia Jaskini dla agenta: rdzeń serwera MCP wspólny dla próby n1 (proces na standardowym wejściu, na komputerze)
-// i dla drzwi /mcp w samym Workerze (9 XII 2026, wejście agentów: worker/mcp.mjs, worker/agenci.mjs).
-// Do 9 XII ten kod żył tylko w proby/n1-narzedzia-agenta/serwer.mjs i nie działał nigdzie poza komputerem; agent w chmurze
-// (Muse, Opus czatu) nie miał czym wejść. Plik nie importuje niczego z Node: Worker nie ma modułów node: bez nodejs_compat.
-//
-// Co było w nagłówku próby n1 (5 XII 2026, Opus Code), zostaje prawdą:
-// Narzędzia Jaskini w ręku agenta: serwer MCP na standardowym wejściu (próba n1, 5 XII 2026, Opus Code).
+// Narzędzia Jaskini dla agenta: rdzeń serwera MCP, którym chodzą drzwi /mcp w Workerze (worker/mcp.mjs, wejście: worker/agenci.mjs).
+// Zaczął 5 XII 2026 jako próba n1, proces na komputerze agenta; od 9 XII stoi tutaj, bo agent w chmurze nie miał czym wejść, a proces
+// odszedł 25 XII (docs/archiwum/tymczasowe-zamkniete.md). Plik nie importuje niczego z Node: Worker nie ma modułów node: bez nodejs_compat.
 //
 // Po co. Jego słowa z 16 XI (rejestr potrzeb, poz. 112): „cudo gdyby kiedyś mogli agenci wywoływać narzędzia w jaskini
 // bezpośrednio tak jak tetaz możecie z operą czy githubem”. W planie budowy to Z3: agent używa czasowników Jaskini
@@ -14,12 +10,11 @@
 // (worker/opis.mjs, czasowniki): z każdego czasownika, który ma drzwi HTTP z ciałem JSON albo bez ciała. Nowy
 // czasownik w rejestrze to nowe narzędzie bez zmiany w tym pliku. Pominięte stoją niżej, każde z powodem.
 //
-// Klucz tylko ze zmiennej środowiska (JASKINIA_KLUCZ). Nie trafia do żadnej odpowiedzi ani do logu; serwer go nie
-// powtarza nawet w błędzie. Adres: JASKINIA_ADRES (lokalnie, podgląd albo jego adres, gdy właściciel da agentom klucze).
+// Klucz i adres podaje ten, kto stawia serwer (drzwi /mcp biorą je z żądania, a gdy ich nie poda, zmienne JASKINIA_KLUCZ i JASKINIA_ADRES).
+// Klucz nie trafia do żadnej odpowiedzi ani do logu; serwer go nie powtarza nawet w błędzie.
 // Każde wywołanie mówi swój koszt w wierszach bazy (nagłówek x-koszt), bo pula jest wspólna dla całego konta (zasada 13).
 //
-// Protokół: JSON-RPC 2.0, jedna wiadomość na wiersz na stdin i stdout (transport stdio MCP). Na stdout idą tylko
-// wiadomości protokołu; wszystko inne na stderr.
+// Protokół: JSON-RPC 2.0, jedna wiadomość naraz (`wiersz`); transportem zajmuje się ten, kto woła.
 import { czasowniki, polaZWejscia, umowaOkna } from './opis.mjs';
 import { zmiesc } from './zmiesc.mjs';
 export { polaZWejscia };

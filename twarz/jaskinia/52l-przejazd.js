@@ -69,13 +69,46 @@ const jazdaKlucz1 = e => { const q = ZYWE.get(e.zywa) || {}, id = (q.dom || q.zr
 function jazdaZapisane() { try { const l = JSON.parse(lsGet(KEY_JAZDY) || '[]'); return arr(l).filter(x => Array.isArray(x) && typeof x[0] === 'string' && x[1]); } catch { return []; } }
 function jazdaZapamietaj(e, p) {
   const k = jazdaKlucz1(e); JAZDA_OST.set(k, p); JAZDA_OST.set(jazdaNarz(e), p);
-  const s = JSON.stringify(p), byly = jazdaZapisane(); if (s.length > JAZDA_ZNAKOW || (byly[0] && byly[0][0] === k && JSON.stringify(byly[0][1]) === s)) return;
-  let ile = 0; const l = [[k, p], ...byly.filter(x => x[0] !== k)].slice(0, JAZD_ILE).filter(x => (ile += JSON.stringify(x).length) <= JAZD_ZNAKOW); lsSet(KEY_JAZDY, JSON.stringify(l));
+  const s = JSON.stringify(p), byly = jazdaZapisane(), byl = byly.find(x => x[0] === k && JSON.stringify(x[1]) === s); if (s.length > JAZDA_ZNAKOW || (byl && byly[0] === byl)) return;
+  if (!byl) jazdaWDroge(e, p); let ile = 0; const l = [[k, p, byl ? byl[2] || 0 : Date.now()], ...byly.filter(x => x[0] !== k)].slice(0, JAZD_ILE).filter(x => (ile += JSON.stringify(x).length) <= JAZD_ZNAKOW); lsSet(KEY_JAZDY, JSON.stringify(l));
 }
 function jazdaOstatnia(e) {
-  const k = jazdaKlucz1(e), n = jazdaNarz(e), l = jazdaZapisane(), dobra = x => { const p = x ? jazdaProgram(x[1]) : null; return p && jazdaPrawdziwa(p) ? p : null; };
-  return JAZDA_OST.get(k) || dobra(l.find(x => x[0] === k)) || JAZDA_OST.get(n) || dobra(l.find(x => x[0] === n || x[0].startsWith(n + '|')));
+  const k = jazdaKlucz1(e), n = jazdaNarz(e), l = jazdaZapisane(), dom = jazdaZDomu(e);
+  const pozniejsza = (x, y) => { const p = x ? jazdaDobra(x[1]) : null; return p && !(y && y.t > (x[2] || 0)) ? p : y ? y.p : null; }; // the one kept here, or the one that came from the house
+  return JAZDA_OST.get(k) || pozniejsza(l.find(x => x[0] === k), dom.find(x => x.ta)) || JAZDA_OST.get(n) || pozniejsza(l.find(x => x[0] === n || x[0].startsWith(n + '|')), dom.reduce((a, x) => (a && a.t >= x.t ? a : x), null));
 }
+const jazdaDobra = x => { const p = jazdaProgram(x); return p && jazdaPrawdziwa(p) ? p : null; };
+/* ---------- the ride goes with him (25 Dec 2026) ----------
+   What he drove lay in one browser: on his phone, and here after the browser was cleaned, „Powtórz” drove the ready-made ride. Now a ride goes to the house in his state, by the way his
+   settings already go (store.ust, 15-store.js), one for each work and each device he drove it on, so two devices never write over each other. The whole state has 60 KB there, so a ride goes as
+   numbers alone (a minute on the keys is about one kilobyte, a quarter of what it was) and the newest few stay (ustRazem). A longer one, from a stick that moves at every step, stays in this
+   browser, and the menu says so. The house hears of a ride when it is over: the tape has stood still for JAZDA_CISZA, or he leaves the page. A guest's stay in his browser */
+const KEY_JAZDY_TU = 'jaskinia:przejazdy:tu', JAZDA_CISZA = 20000, JAZDA_DROGA = new Map(); let jazdaDomT = 0, jazdaTuNr = '';
+const jazdaUrz = () => { if (!jazdaTuNr) { jazdaTuNr = lsGet(KEY_JAZDY_TU) || ''; if (!/^[a-z0-9]{6}$/.test(jazdaTuNr)) { jazdaTuNr = Math.random().toString(36).slice(2, 8).padEnd(6, '0'); lsSet(KEY_JAZDY_TU, jazdaTuNr); } } return jazdaTuNr; }; // a name of this browser, only to tell its rides from those of his other devices
+/* the same place on every device: a tool of the house by its id, a game by its site whatever the version and the door he came through; of the works only those that stand in the house */
+const jazdaGdzie = e => ({ n: (e.gosc && guestPath(e.url) && e.gosc.id) || stronaGry(e.url) || jazdaNarz(e), p: (q => (q.dom || q.zrodlo || {}).id || null)(ZYWE.get(e.zywa) || {}) });
+/* the numbers of the pieces in the order of `pola`; a field a piece did not have stays empty, for a game refuses a piece with two ways of steering at once */
+function jazdaZwin(p) {
+  if (p.schemat !== 'wejscie/1') return { cala: p };
+  const f = JAZDA_POLA.filter(k => p.odcinki.some(o => k in o)), l = v => (v === undefined ? '' : String(v).replace(/^(-?)0\./, '$1.'));
+  return { nazwa: p.nazwa, ...(p.od ? { od: p.od } : {}), pola: f.join(' '), odcinki: p.odcinki.map(o => f.map(k => l(o[k])).join(',').replace(/,+$/, '')).join(';') };
+}
+function jazdaRozwin(w) {
+  if (!w || typeof w !== 'object') return null; if (w.cala) return w.cala; if (typeof w.pola !== 'string' || typeof w.odcinki !== 'string') return null; const f = w.pola.split(' ');
+  return { schemat: 'wejscie/1', nazwa: w.nazwa, ...(w.od ? { od: w.od } : {}), odcinki: w.odcinki.split(';').map(x => Object.fromEntries(x.split(',').map((v, i) => [f[i], v === '' ? NaN : Number(v)]))) }; // what is no number falls out in jazdaProgram
+}
+function jazdaPaczka(e, p) { const w = { ...jazdaGdzie(e), u: UST_TEL ? 'tel' : 'kom', ...jazdaZwin(p) }; return JSON.stringify(w).length > UST_ZNAKOW ? null : w; } // null: too long to go
+function jazdaWDroge(e, p) { const g = jazdaGdzie(e); JAZDA_DROGA.set('przejazd.' + jazdaUrz() + '.' + sig([g.n, g.p]), jazdaPaczka(e, p)); clearTimeout(jazdaDomT); jazdaDomT = setTimeout(jazdaDoDomu, JAZDA_CISZA); }
+function jazdaDoDomu(odchodzi) {
+  clearTimeout(jazdaDomT); const l = Object.fromEntries([...JAZDA_DROGA].filter(([, w]) => w)); JAZDA_DROGA.clear();
+  if (Object.keys(l).length && !ustObca() && ustWpisz(l) && odchodzi === true) persistNow();
+}
+/* the rides of this tool that lie in his state, those of this very work first, the latest first */
+function jazdaZDomu(e) {
+  const g = jazdaGdzie(e), l = []; for (const [k, x] of Object.entries(obj(store && store.ust))) { if (!k.startsWith('przejazd.') || !x.w || x.w.n !== g.n) continue; const p = jazdaDobra(jazdaRozwin(x.w)); if (p) l.push({ p, t: x.t, u: x.w.u === 'tel' ? 'tel' : 'kom', ta: !!g.p && x.w.p === g.p }); }
+  return l.sort((a, b) => b.ta - a.ta || b.t - a.t);
+}
+const jazdaInne = e => { const moja = jazdaOstatnia(e), s = moja ? JSON.stringify(moja.odcinki) : ''; return jazdaZDomu(e).filter(x => JSON.stringify(x.p.odcinki) !== s).slice(0, 4); }; // besides „Mój ostatni”: what he drove on another device or in another work
 /* the tool under his hand is asked quietly, every few seconds, what he has driven since the start: a page that goes away does not wait for an answer */
 const JAZDA_PYTAM_MS = 5000;
 function jazdaCicho() {
@@ -154,6 +187,7 @@ function jazdaRoznice(a, b, ile = 3, praca = null) {
 }
 /* </przejazd> */
 setInterval(jazdaCicho, JAZDA_PYTAM_MS);
+document.addEventListener('visibilitychange', () => { if (document.hidden) jazdaDoDomu(true); }); addEventListener('pagehide', () => jazdaDoDomu(true)); // before the state goes home for the last time (55-feedback.js)
 
 const jazdaMin = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 /* a car that drives by itself says so on its own picture, and a click there gives him the wheel (his recording, 24 Dec: 38 seconds of the same crash every eight, and only the strip under the game knew it was a repeat) */
@@ -169,7 +203,8 @@ function jazdaPasek(id) {
   const l = jazdaGuziki(id, true); if (!l.length) return null; const e = LIVE.get(id), q = e && e.przebiegi && e.przebiegi[0];
   return [...l, h('span', { class: 'bok-jz-w' + (q && q.w !== jazdaWersja(e) ? ' stare' : ''), text: q ? jazdaKrotko(q.p) : '', title: q ? jazdaSlowa(q.p) : '' })];
 }
-const jazdaWMenu = id => (phone || !jazdaOkna(id).includes(id) ? [] : [{ sep: true }, { label: jazdaTu(id) ? t('Zatrzymaj') : t('Powtórz przejazd'), hint: jazdaTu(id) ? '' : 'Shift+R', icon: jazdaTu(id) ? 'stop' : 'powtorz', act: () => { if (jazdaTu(id)) jazdaStop(id); else jazdaPowtorz(id, { kolko: !!prefs.jazdaKolko }); } },
+/* on a phone the menu is the only door to it: the buttons would take the game its room, and there is no Shift+R */
+const jazdaWMenu = id => (!jazdaOkna(id).includes(id) ? [] : [{ sep: true }, { label: jazdaTu(id) ? t('Zatrzymaj') : t('Powtórz przejazd'), hint: phone || jazdaTu(id) ? '' : 'Shift+R', icon: jazdaTu(id) ? 'stop' : 'powtorz', act: () => { if (jazdaTu(id)) jazdaStop(id); else jazdaPowtorz(id, { kolko: !!prefs.jazdaKolko }); } },
   { label: t('Gotowe przejazdy…'), icon: 'play', act: () => jazdaMenu(id, RT.get(id).head) }]);
 function jazdaGuziki(id, slowa = false) {
   if (phone || !jazdaOkna(id).includes(id)) return []; const J = jazdaTu(id), ile = jazdaOkna(id).length;
@@ -182,8 +217,9 @@ function jazdaGuziki(id, slowa = false) {
     slowa ? h('button', { class: 'jk-tb ok-narz ok-jz', type: 'button', title: t('Gotowe przejazdy…'), 'aria-label': t('Gotowe przejazdy…'), onclick: ev => { ev.stopPropagation(); jazdaMenu(id, ev.currentTarget); } }, icon('chev', 12)) : null].filter(Boolean);
 }
 function jazdaMenu(id, kotwica) {
-  const moja = jazdaOstatnia(LIVE.get(jazdaOkna(id)[0]) || {}), o = { kolko: !!prefs.jazdaKolko };
-  openMenu(kotwica, [{ head: t('Przejazd') }, { label: t('Mój ostatni'), hint: moja ? jazdaMin(jazdaDlugosc(moja)) : '', icon: 'powtorz', act: () => jazdaPowtorz(id, o) }, { sep: true },
+  const e = LIVE.get(jazdaOkna(id)[0]) || {}, moja = jazdaOstatnia(e), o = { kolko: !!prefs.jazdaKolko }, zostaje = moja && miejsceJa === true && !jazdaPaczka(e, moja);
+  openMenu(kotwica, [{ head: t('Przejazd') }, { label: t('Mój ostatni'), desc: zostaje ? t('zostaje w tej przeglądarce: jest za długi, żeby iść za Tobą') : null, hint: moja ? jazdaMin(jazdaDlugosc(moja)) : '', icon: 'powtorz', act: () => jazdaPowtorz(id, o) },
+    ...jazdaInne(e).map(x => ({ label: x.u === 'tel' ? t('Przejazd z telefonu') : t('Przejazd z komputera'), desc: ago(Math.round(x.t / 1000)), hint: jazdaMin(jazdaDlugosc(x.p)), icon: x.u === 'tel' ? 'phone' : 'powtorz', act: () => { jazdaGraj(id, x.p, o); focusGame(id); } })), { sep: true },
     ...jazdaGotowe(id).map(p => ({ label: t(p.nazwa), hint: jazdaMin(jazdaDlugosc(p)), icon: 'play', act: () => { jazdaGraj(id, p, o); focusGame(id); } }))]);
 }
 setInterval(() => { if (document.hidden) return; for (const J of JAZDY.values()) for (const el of document.querySelectorAll('[data-jazda="' + J.nr + '"]')) el.textContent = jazdaMin(Math.min(J.dlugo, (Date.now() - J.od) / 1000)); }, 250);
