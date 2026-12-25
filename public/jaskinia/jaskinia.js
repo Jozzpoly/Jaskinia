@@ -28453,16 +28453,18 @@ function cialoTeraz(rt) { // where the eye sees it now, in px of the stage: in t
   const r = rt.el.getBoundingClientRect(), s = stageRect(); return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
 }
 const cialoOd = (a, r) => `translate(${(a.x - r.x).toFixed(1)}px, ${(a.y - r.y).toFixed(1)}px) scale(${(a.w / r.w).toFixed(4)}, ${(a.h / r.h).toFixed(4)})`;
+/* what measured a window by the eye on its way measures again when it has come: its bar, and the panel that stands at it */
+function cialoDojedzie(rt) { const a = rt.cialo; a.onfinish = () => { if (rt.cialo !== a) return; rt.cialo = null; if (!rt.el.isConnected) return; const c = rt.head.querySelector(':scope > .wctx'); if (c) zmiescGlowe(c); if (L.floats.some(f => f.przy)) bokStan(); }; }
 function cialoJedz(rt, a, r) {
   const miara = Math.abs(a.w - r.w) > 2 || Math.abs(a.h - r.h) > 2, droga = Math.hypot(a.x - r.x, a.y - r.y) + Math.abs(a.w - r.w) / 2 + Math.abs(a.h - r.h) / 2, s = cialoSila();
   if (droga < 3) return; rt.cialo?.cancel();
-  rt.cialo = cialoAnim(rt.el, [{ transform: cialoOd(a, r), transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: clamp(140 + droga * 0.11, 150, 250) * (s < 1 ? 0.7 : 1), easing: miara || s < 1 ? CIALO_MIARA : CIALO_RUCH });
+  rt.cialo = cialoAnim(rt.el, [{ transform: cialoOd(a, r), transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: clamp(140 + droga * 0.11, 150, 250) * (s < 1 ? 0.7 : 1), easing: miara || s < 1 ? CIALO_MIARA : CIALO_RUCH }); cialoDojedzie(rt);
 }
 function cialoWstan(rt, r) {
   const s0 = stageRect(), o = CIALO.od && performance.now() - CIALO.odT < 900 ? CIALO.od : null, s = cialoSila(), m = s < 1 ? 0.97 : 0.93;
   const a = o && s === 1 ? { x: o.x - s0.left, y: o.y - s0.top, w: Math.max(o.w, r.w * 0.12), h: Math.max(o.h, r.h * 0.12) } : { x: r.x + r.w * (1 - m) / 2, y: r.y + r.h * (1 - m) / 2 + 8, w: r.w * m, h: r.h * m };
   rt.cialo?.cancel();
-  rt.cialo = cialoAnim(rt.el, [{ transform: cialoOd(a, r), transformOrigin: '0 0', opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'none', transformOrigin: '0 0', opacity: 1 }], { duration: o && s === 1 ? 230 : 160, easing: CIALO_MIARA });
+  rt.cialo = cialoAnim(rt.el, [{ transform: cialoOd(a, r), transformOrigin: '0 0', opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'none', transformOrigin: '0 0', opacity: 1 }], { duration: o && s === 1 ? 230 : 160, easing: CIALO_MIARA }); cialoDojedzie(rt);
 }
 /* the frame and the bar without what was inside: the window itself is gone or asleep already */
 function cialoZnika(id, a) {
