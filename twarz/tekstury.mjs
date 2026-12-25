@@ -2,8 +2,11 @@
 // Jozz, 25 XII, 03:14: „czegoś co pozwoli mi w oknie obok tej gry edytować textury”. Zestaw tekstur to żywa praca `tekstury/1`, tak jak mapa: edytor maluje, a każda gra,
 // która go wzięła, ma piksel w następnej klatce. Kafel jest tekstem: wiersz to napis, piksel to jeden znak, znak to barwa z palety kafla. Człowiek maluje, agent czyta i pisze
 // kafel bez obrazków (POST /api/praca/<id>/kafle/:deski/px/07), a dwie ręce na jednym kaflu sumują się wierszami.
-//   { format: 'tekstury/1', bok: 32, kafle: [ { id: 'deski', nazwa: 'Deski', w: 32, h: 32, barwy: { a: '#7a4a22', … }, px: { '00': 'aab…', … '31' }, wys?: { '00': '0488…' }, odmiana?: 'id wzoru' } ] }
+//   { format: 'tekstury/1', bok: 32, kafle: [ { id: 'deski', nazwa: 'Deski', w: 32, h: 32, barwy: { a: '#7a4a22', … }, px: { '00': 'aab…', … '31' }, odmiana?: 'id wzoru',
+//       warstwy?: [ { id: 'w1', n: 'Baza', px: { '00': 'aab…' }, moc?: 0–100, tryb?: 'mnoz' | 'ekran' | 'nakladka' | 'dodaj', ukryta?: 1 } ]   od spodu; kafel z warstwami nie ma `px`, a obraz składa się z nich
+//       wys?, polysk?, swiatlo?: { '00': '0488…' }   mapy: na piksel cyfra 0–f: wypukłość (7: równo), połysk (0: mat) i świecenie (0: nie świeci) } ] }
 //   `.` to piksel pusty (przezroczysty). Odmiana bierze barwy wzoru, a swoje dokłada; zmiana barwy we wzorze przemalowuje je wszystkie.
+//   Warstwy, kształty, zaznaczenia, rampy barw: 'jaskinia/warsztat-tekstur' (twarz/warsztat-tekstur.mjs), to samo, czego używa okno „Tekstury”.
 //   const T = await tekstury({ scena: p.stan.tekstury });     // na żywo i do czytania; odrzuca, gdy domu nie ma albo id jest złe
 //   T.nr('deski')            numer warstwy (-1: nie ma); T.odmiany('deski') numery wzoru i jego odmian; T.odmiana('deski', x, y, z) zawsze ta sama w tym miejscu świata
 //   T.warstwy                Uint8Array, RGBA, bok×bok, warstwa za warstwą; kafel większy niż bok zajmuje kilka kolejnych: T.nr('mur', 1, 0)
@@ -25,9 +28,17 @@ export const kafel = (st, id) => (st && Array.isArray(st.kafle) ? st.kafle.find(
 export const bokZ = (st) => clamp(Math.round(+(st && st.bok) || 32), 4, 256);
 export const rozmiar = (st, k) => [clamp(Math.round(+k.w || bokZ(st)), 1, 256), clamp(Math.round(+k.h || bokZ(st)), 1, 256)];
 export function barwyKafla(st, k) { const wzor = k.odmiana ? kafel(st, k.odmiana) : null; return { ...((wzor && wzor.barwy) || {}), ...(k.barwy || {}) }; }
-export function piksele(st, k) {
+export const TRYBY = { zwykla: (a, b) => b, mnoz: (a, b) => (a * b) / 255, ekran: (a, b) => 255 - ((255 - a) * (255 - b)) / 255, nakladka: (a, b) => (a < 128 ? (2 * a * b) / 255 : 255 - (2 * (255 - a) * (255 - b)) / 255), dodaj: (a, b) => Math.min(255, a + b) };
+export const warstwyKafla = (k) => (Array.isArray(k.warstwy) && k.warstwy.length ? k.warstwy : [{ id: '', px: k.px || {} }]);
+export function piksele(st, k, warstwy = warstwyKafla(k)) { // RGBA kafla; z warstw od spodu
   const [w, h] = rozmiar(st, k), out = new Uint8Array(w * h * 4), pal = new Map(Object.entries(barwyKafla(st, k)).map(([z, b]) => [z, rgba(b)]));
-  for (let y = 0; y < h; y++) { const t = String((k.px || {})[klucz(y)] || ''); for (let x = 0; x < w; x++) { const c = pal.get(t[x]); if (c) out.set(c, (y * w + x) * 4); } }
+  for (const l of warstwy) {
+    if (!l || l.ukryta) continue; const moc = clamp(l.moc == null ? 100 : +l.moc || 0, 0, 100) / 100, f = Object.hasOwn(TRYBY, l.tryb || '') ? TRYBY[l.tryb] : null; if (!moc) continue;
+    for (let y = 0; y < h; y++) { const t = String((l.px || {})[klucz(y)] || ''); for (let x = 0; x < w; x++) {
+      const c = pal.get(t[x]); if (!c) continue; const i = (y * w + x) * 4, a = moc * c[3] / 255, d = out[i + 3] / 255; if (a >= 1 && (!f || !d)) { out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2]; out[i + 3] = 255; continue; }
+      const o = a + d * (1 - a); if (o <= 0) continue; for (let j = 0; j < 3; j++) { const zr = f && d ? c[j] * (1 - d) + f(out[i + j], c[j]) * d : c[j]; out[i + j] = Math.round((zr * a + out[i + j] * d * (1 - a)) / o); } out[i + 3] = Math.round(o * 255); // jak w każdym edytorze z warstwami: na przezroczystym barwa zostaje sobą
+    } }
+  }
   return out;
 }
 // z obrazka: barwy od najciemniejszej, więc „a” to zawsze najciemniejsza, a sąsiednie litery to sąsiednie odcienie
@@ -38,12 +49,12 @@ export function kafelZ(dane, w, h, { id, nazwa, barwy: znane = {} }) {
   const px = {}; for (let y = 0; y < h; y++) { let t = ''; for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; t += dane[i + 3] ? na.get(barwaZ(dane[i], dane[i + 1], dane[i + 2], dane[i + 3])) : PUSTY; } px[klucz(y)] = t; }
   return { id, nazwa, w, h, barwy, px };
 }
-export const wiersz = (st, k, y) => { const [w] = rozmiar(st, k); return String((k.px || {})[klucz(y)] || '').padEnd(w, PUSTY).slice(0, w); };
+export const wiersz = (st, k, y, l = warstwyKafla(k)[0]) => { const [w] = rozmiar(st, k); return String((l.px || {})[klucz(y)] || '').padEnd(w, PUSTY).slice(0, w); }; // warstwy `l`, a bez niej spodu
 // zmiana w s z p.zmien: piksele [[x, y, znak], …]; współrzędne poza kaflem zawijają się, więc pędzel przechodzi przez szew
-export function maluj(s, id, pkt) {
-  const k = kafel(s, id); if (!k) return 0; const [w, h] = rozmiar(s, k), rz = new Map(); let ile = 0;
-  for (const [x0, y0, z] of pkt) { const x = ((x0 % w) + w) % w, y = ((y0 % h) + h) % h; if (!rz.has(y)) rz.set(y, [...wiersz(s, k, y)]); const r = rz.get(y); if (r[x] !== z) { r[x] = z; ile++; } }
-  if (ile) { k.px = k.px || {}; for (const [y, r] of rz) { const t = r.join(''); if (k.px[klucz(y)] !== t) k.px[klucz(y)] = t; } }
+export function maluj(s, id, pkt, naWarstwie = null) { // bez warstwy: na wierzchniej
+  const k = kafel(s, id); if (!k) return 0; const l = Array.isArray(k.warstwy) && k.warstwy.length ? k.warstwy.find((q) => q.id === naWarstwie) || k.warstwy.at(-1) : k, [w, h] = rozmiar(s, k), rz = new Map(); let ile = 0;
+  for (const [x0, y0, z] of pkt) { const x = ((x0 % w) + w) % w, y = ((y0 % h) + h) % h; if (!rz.has(y)) rz.set(y, [...wiersz(s, k, y, l)]); const r = rz.get(y); if (r[x] !== z) { r[x] = z; ile++; } }
+  if (ile) { l.px = l.px || {}; for (const [y, r] of rz) { const t = r.join(''); if (l.px[klucz(y)] !== t) l.px[klucz(y)] = t; } }
   return ile;
 }
 // barwa → jej znak w tym kaflu; gdy jej nie ma, dostaje nowy
@@ -51,12 +62,21 @@ export function znakBarwy(s, id, barwa) { const k = kafel(s, id), pal = barwyKaf
 export const odcienie = (st, k) => Object.entries(barwyKafla(st, k)).sort((a, b) => jasnosc(a[1]) - jasnosc(b[1])); // [[znak, barwa], …] od najciemniejszej
 
 /* ---------- wypukłość ---------- */
-export function wypuklosc(st, k) { if (!k || !k.wys) return null; const [w, h] = rozmiar(st, k), out = new Uint8Array(w * h); for (let y = 0; y < h; y++) { const t = String(k.wys[klucz(y)] || ''); for (let x = 0; x < w; x++) out[y * w + x] = parseInt(t[x], 16) || 0; } return out; }
+// mapy: ta sama siatka pikseli, zamiast barwy cyfra 0–f; SPOKOJ to wartość tam, gdzie nikt nic nie namalował
+export const MAPY = { wys: 'Relief', polysk: 'Połysk', swiatlo: 'Światło' }, SPOKOJ = { wys: 7, polysk: 0, swiatlo: 0 };
+export function mapa(st, k, m) { if (!k || !k[m]) return null; const [w, h] = rozmiar(st, k), o = new Uint8Array(w * h); for (let y = 0; y < h; y++) { const t = String(k[m][klucz(y)] || ''); for (let x = 0; x < w; x++) { const v = parseInt(t[x], 16); o[y * w + x] = Number.isNaN(v) ? SPOKOJ[m] : v; } } return o; }
+export const wypuklosc = (st, k) => mapa(st, k, 'wys');
 // wysokości 0–15 → normalne RGBA; brzegi zawinięte, bo kafel się powtarza
 export function normalne(wys, w, h, sila = 0.35) {
   const out = new Uint8Array(w * h * 4), q = (x, y) => wys[((y + h) % h) * w + ((x + w) % w)];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const nx = (q(x - 1, y) - q(x + 1, y)) * sila, ny = (q(x, y + 1) - q(x, y - 1)) * sila, d = 1 / Math.hypot(nx, ny, 1), i = (y * w + x) * 4; out[i] = (nx * d * 0.5 + 0.5) * 255; out[i + 1] = (ny * d * 0.5 + 0.5) * 255; out[i + 2] = (d * 0.5 + 0.5) * 255; out[i + 3] = 255; }
   return out;
+}
+
+// cechy kafla dla karty graficznej, cztery w jednym: normalna (r, g), połysk (b), świecenie (a); kafel bez map jest równy, matowy i ciemny
+export function cechy(st, k) {
+  const [w, h] = rozmiar(st, k), o = new Uint8Array(w * h * 4), wy = mapa(st, k, 'wys'), p = mapa(st, k, 'polysk'), s = mapa(st, k, 'swiatlo'), n = wy && normalne(wy, w, h);
+  for (let i = 0; i < w * h; i++) { o[i * 4] = n ? n[i * 4] : 128; o[i * 4 + 1] = n ? n[i * 4 + 1] : 128; o[i * 4 + 2] = p ? p[i] * 17 : 0; o[i * 4 + 3] = s ? s[i] * 17 : 0; } return o;
 }
 
 /* ---------- odmiany ---------- */
@@ -71,25 +91,26 @@ export function warstwyZ(st) {
   for (const k of (st && st.kafle) || []) { if (!k || typeof k.id !== 'string' || od.has(k.id)) continue; const [w, h] = rozmiar(st, k), a = Math.max(1, Math.ceil(w / bok)), b = Math.max(1, Math.ceil(h / bok)); od.set(k.id, { n, a, b, w, h }); spis.push(k.id); n += a * b; }
   return { bok, spis, od, ile: n };
 }
-export function wpisz(st, uklad, id, warstwy) { // kafel do swoich warstw; oddaje ich numery
-  const o = uklad.od.get(id), k = kafel(st, id), { bok } = uklad; if (!o || !k) return []; const px = piksele(st, k), nry = [];
+export function wpisz(st, uklad, id, warstwy, czym = piksele) { // kafel do swoich warstw; oddaje ich numery
+  const o = uklad.od.get(id), k = kafel(st, id), { bok } = uklad; if (!o || !k) return []; const px = czym(st, k), nry = [];
   for (let j = 0; j < o.b; j++) for (let i = 0; i < o.a; i++) { const nr = o.n + j * o.a + i, cel = nr * bok * bok * 4; nry.push(nr); warstwy.fill(0, cel, cel + bok * bok * 4); for (let y = 0; y < bok && j * bok + y < o.h; y++) { const z = ((j * bok + y) * o.w + i * bok) * 4, ilu = Math.min(bok, o.w - i * bok) * 4; warstwy.set(px.subarray(z, z + ilu), cel + y * bok * 4); } }
   return nry;
 }
 export async function tekstury({ scena, jk = globalThis.jk } = {}) {
   if (!jk || !jk.praca) throw new Error('tekstury: poza Jaskinią ich nie ma');
   const praca = await jk.praca({ scena, czyta: [FORMAT] }), sluchaja = new Set(); let uklad = warstwyZ(praca.stan), warstwy = new Uint8Array(uklad.ile * uklad.bok ** 2 * 4), slady = new Map();
-  const slad = (st, k) => JSON.stringify([barwyKafla(st, k), k.px, k.w, k.h]), ksztalt = (u) => JSON.stringify([u.bok, [...u.od]]);
+  let cech = null; const cechyWez = () => { cech = new Uint8Array(uklad.ile * uklad.bok ** 2 * 4); for (const id of uklad.spis) wpisz(praca.stan, uklad, id, cech, cechy); return cech; };
+  const slad = (st, k) => JSON.stringify([barwyKafla(st, k), k.px, k.warstwy, k.w, k.h, k.wys, k.polysk, k.swiatlo]), ksztalt = (u) => JSON.stringify([u.bok, [...u.od]]);
   const wez = () => {
-    const st = praca.stan, nowy = warstwyZ(st), inne = ksztalt(nowy) !== ksztalt(uklad); if (inne) { uklad = nowy; warstwy = new Uint8Array(uklad.ile * uklad.bok ** 2 * 4); slady = new Map(); }
-    const nry = []; for (const id of uklad.spis) { const s = slad(st, kafel(st, id)); if (slady.get(id) === s) continue; slady.set(id, s); nry.push(...wpisz(st, uklad, id, warstwy)); }
+    const st = praca.stan, nowy = warstwyZ(st), inne = ksztalt(nowy) !== ksztalt(uklad); if (inne) { uklad = nowy; warstwy = new Uint8Array(uklad.ile * uklad.bok ** 2 * 4); slady = new Map(); if (cech) cech = new Uint8Array(warstwy.length); }
+    const nry = []; for (const id of uklad.spis) { const s = slad(st, kafel(st, id)); if (slady.get(id) === s) continue; slady.set(id, s); nry.push(...wpisz(st, uklad, id, warstwy)); if (cech) wpisz(st, uklad, id, cech, cechy); }
     return { nry, inne };
   };
   wez(); praca.na((_s, info) => { if (info && info.start) return; const { nry, inne } = wez(); if (nry.length || inne) for (const f of sluchaja) f(nry, inne); });
   const nr = (id, i = 0, j = 0) => { const o = uklad.od.get(id); return o ? o.n + (((j % o.b) + o.b) % o.b) * o.a + (((i % o.a) + o.a) % o.a) : -1; };
   let patrzy = null;
   return {
-    praca, nr, get bok() { return uklad.bok; }, get ile() { return uklad.ile; }, get spis() { return uklad.spis; }, get warstwy() { return warstwy; },
+    praca, nr, get bok() { return uklad.bok; }, get ile() { return uklad.ile; }, get spis() { return uklad.spis; }, get warstwy() { return warstwy; }, get cechy() { return cech || cechyWez(); }, // cechy liczą się dopiero, gdy ktoś o nie zapyta
     odmiany: (id) => odmianyZ(praca.stan, id).map((x) => nr(x)), odmiana: (id, x, y, z) => { const l = odmianyZ(praca.stan, id); return nr(l[Math.floor(los3(x, y, z) * l.length)] || id); },
     wys: (id) => wypuklosc(praca.stan, kafel(praca.stan, id)), naZmiane: (f) => { sluchaja.add(f); return () => sluchaja.delete(f); },
     patrze: (id) => { if (id === patrzy) return; patrzy = id; praca.tu({ kafel: id || null, gra: true }); }, zamknij: () => { sluchaja.clear(); if (praca.zamknij) praca.zamknij(); },
@@ -97,21 +118,30 @@ export async function tekstury({ scena, jk = globalThis.jk } = {}) {
 }
 // three.js: ostre piksele z bliska, spokojne z daleka; zmieniona warstwa idzie na kartę sama, nie cała tablica
 export function tablica(THREE, T, { naNowa } = {}) {
-  const zrob = () => { const t = new THREE.DataArrayTexture(new Uint8Array(T.warstwy), T.bok, T.bok, Math.max(1, T.ile)); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.needsUpdate = true; return t; };
-  const o = { tekstura: zrob() };
-  o.zamknij = T.naZmiane((nry, inne) => { if (inne) { o.tekstura.dispose(); o.tekstura = zrob(); for (const u of o.materialy || []) u.tkT.value = o.tekstura; if (naNowa) naNowa(o.tekstura); return; } const n = T.bok * T.bok * 4, d = o.tekstura.image.data; for (const nr of nry) d.set(T.warstwy.subarray(nr * n, nr * n + n), nr * n); o.tekstura.needsUpdate = true; });
+  const jedna = (dane, sRGB) => { const t = new THREE.DataArrayTexture(new Uint8Array(dane), T.bok, T.bok, Math.max(1, T.ile)); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; if (sRGB) t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.needsUpdate = true; return t; };
+  const o = { tekstura: jedna(T.warstwy, true), cechy: jedna(T.cechy, false) }; // cechy: normalna, połysk i świecenie, tak jak oddaje je cechy() wyżej
+  o.zamknij = T.naZmiane((nry, inne) => {
+    if (inne) { o.tekstura.dispose(); o.cechy.dispose(); o.tekstura = jedna(T.warstwy, true); o.cechy = jedna(T.cechy, false); for (const u of o.materialy || []) { u.tkT.value = o.tekstura; u.tkC.value = o.cechy; } if (naNowa) naNowa(o.tekstura, o.cechy); return; }
+    const n = T.bok * T.bok * 4; for (const [t, dane] of [[o.tekstura, T.warstwy], [o.cechy, T.cechy]]) { const d = t.image.data; for (const nr of nry) { d.set(dane.subarray(nr * n, nr * n + n), nr * n); if (t.addLayerUpdate) t.addLayerUpdate(nr); } t.needsUpdate = true; }
+  });
   return o;
 }
 // Kafel na zwykłym materiale three.js, bez UV: ściana bierze go z tej strony, w którą patrzy, w układzie samej bryły, więc deska jedzie z pokładem, a nie pływa po świecie.
-// Barwa materiału zostaje jako odcień (biała: kafel taki, jaki jest); światło, cień i mgła działają jak dotąd.
+// `centroid`: bez tego na krawędzi klocka wygładzanie czytało piksel z drugiej strony kafla i rysowało jasną nitkę.
+// Barwa materiału zostaje jako odcień (biała: kafel taki, jaki jest); światło, cień i mgła działają jak dotąd, a wypukłość, połysk i świecenie kafla wchodzą w nie same.
+export const naBryle = 'vec2 tkUV(vec3 p, vec3 n) { vec3 a = abs(n); return a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? vec2(-sign(n.x) * p.z, -p.y) : vec2(sign(n.z) * p.x, -p.y); }';
+export const naBryleJs = (p, n) => { const x = Math.abs(n.x), y = Math.abs(n.y), z = Math.abs(n.z); return y > x && y > z ? [p.x, p.z] : x > z ? [-Math.sign(n.x) * p.z, -p.y] : [Math.sign(n.z) * p.x, -p.y]; }; // to samo dla ręki, która maluje po bryle
 export function oblep(THREE, material, tab, { kafel: nr = 0, skala = 1, naMetr = 32 } = {}) {
-  const bok = () => tab.tekstura.image.width || 32, u = { tkT: { value: tab.tekstura }, tkW: { value: nr }, tkG: { value: (naMetr * skala) / bok() } }; let sk = skala;
+  const bok = () => tab.tekstura.image.width || 32, u = { tkT: { value: tab.tekstura }, tkC: { value: tab.cechy }, tkW: { value: nr }, tkG: { value: (naMetr * skala) / bok() } }; let sk = skala;
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 tkP;\nvarying vec3 tkN;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntkP = position;\ntkN = normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray tkT;\nuniform float tkW;\nuniform float tkG;\nvarying vec3 tkP;\nvarying vec3 tkN;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\n{ vec3 a = abs(tkN); vec2 q = a.y > a.x && a.y > a.z ? tkP.xz : a.x > a.z ? vec2(-sign(tkN.x) * tkP.z, -tkP.y) : vec2(sign(tkN.z) * tkP.x, -tkP.y); diffuseColor *= texture(tkT, vec3(q * tkG, tkW)); }');
+    Object.assign(s.uniforms, u); const po = (gdzie, co) => { s.fragmentShader = s.fragmentShader.replace(gdzie, gdzie + '\n' + co); };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\ncentroid varying vec3 tkP;\nvarying vec3 tkN;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntkP = position;\ntkN = normal;');
+    po('#include <common>', 'precision highp sampler2DArray;\nuniform sampler2DArray tkT;\nuniform sampler2DArray tkC;\nuniform float tkW;\nuniform float tkG;\ncentroid varying vec3 tkP;\nvarying vec3 tkN;\nvec4 tkM;\nvec2 tkQ;\n' + naBryle);
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ntkQ = tkUV(tkP, tkN) * tkG;\ntkM = texture(tkC, vec3(tkQ, tkW));\ndiffuseColor *= texture(tkT, vec3(tkQ, tkW));');
+    po('#include <roughnessmap_fragment>', 'roughnessFactor *= 1.0 - 0.94 * tkM.b;');
+    po('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * tkM.a * 3.0;');
+    if (s.fragmentShader.includes('vViewPosition')) po('#include <normal_fragment_maps>', '{ vec2 m = tkM.rg * 2.0 - 1.0; if (dot(m, m) > 0.0002) { vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), a = cross(q1, normal), b = cross(normal, q0); vec2 s0 = dFdx(tkQ), s1 = dFdy(tkQ); vec3 T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float d = max(dot(T, T), dot(B, B)); d = d == 0.0 ? 0.0 : inversesqrt(d); normal = normalize(T * d * m.x - B * d * m.y + normal * sqrt(max(0.0, 1.0 - dot(m, m)))); } }');
   };
-  material.customProgramCacheKey = () => 'jaskinia-kafel'; material.needsUpdate = true; tab.materialy = (tab.materialy || new Set()).add(u);
+  material.customProgramCacheKey = () => 'jaskinia-kafel-2'; material.needsUpdate = true; tab.materialy = (tab.materialy || new Set()).add(u);
   return { kafel: (n) => { u.tkW.value = n; }, skala: (x) => { sk = x; u.tkG.value = (naMetr * sk) / bok(); }, zdejmij: () => tab.materialy.delete(u) };
 }
