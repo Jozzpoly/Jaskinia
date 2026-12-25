@@ -77,6 +77,7 @@
 // trzymają LEWY GÓRNY RÓG ({id, x, y, w, h}), jak silnik ręki i Warsztat; stanDlaReki i zAktuReki przenoszą je bez zmiany.
 
 const zamroz = (o) => Object.freeze(o);
+const ZROSLE = /^\S*\p{Ll}\p{Lu}\S*$/u, rozetnij = (t) => String(t).replace(/(\p{Ll})(?=\p{Lu})/gu, '$1\u2009'), zlacz = (u) => ({ ...u, linie: u.linie.map((l) => l.replace(/\s+/g, '')) });
 
 export const STALE = zamroz({
   // 30-wall.js:33–41: rozmiar karty z miary; ręczny wygrywa
@@ -110,6 +111,7 @@ export const LICZBY_DOMYSLNE = zamroz({
   wagaStala: 4, wagaMin: 0.2, wagaMax: 6,
   polkiMargines: 6, polkiEtykieta: 22, polkiMiedzyRodzinami: 20, polkiOdstep: 8, polkiProporcje: 1.7, polkiKsztalty: zamroz([0.7, 1, 1.35, 1.8, 2.4]),
   odstep: 6, naglowekWys: 22, naglowekMinSzer: 60, naglowekMinWys: 66, minPas: 12,
+  kafelMinSzer: 86, kafelMinWys: 46, // tyle potrzebuje kafel, żeby imię stało w poziomie; patrz ukladCiekly
   // drobne: kafel mniejszy niż ok. 64×40 px (z zapasem na proporcje, 3200 px²) idzie do dzielnicy drobnych (oko 1b; do rundy 4: 48×32)
   drobneMinPole: 3200, drobneUdzial: 0.25, progPrzebudowy: 0.25,
   posturaDoPionu: 0.9, posturaDoPoziomu: 1.1,
@@ -492,6 +494,9 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   // mają wagę, każda dostaje co najmniej min(L/4, minPas) px, gdzie L to długość pola w poprzek cięcia; bez tego rzecz
   // o poprawce 0,2 obok rzeczy o poprawce 6 dostawałaby pas węższy niż odstęp. Strona o wadze 0 (rzeczy już nie ma) nie
   // dostaje nic. Nagłówek dzielnicy rośnie ciągle (rampa wyżej).
+  // Od 26 XII najmniejsze pole liczy się z tego, co po danej stronie stoi: tyle, żeby każde imię leżało w poziomie (kafelMinSzer × kafelMinWys na kafel, plus nazwa rodziny).
+  // Na jego Starcie FrameMatter i Splat Game Lab miały po 24 px, a jeden kafel 14 px wysokości i żadnego imienia. Gdy na wszystkich nie starcza (potrzeby od 0,75 do 1,25
+  // długości), reguła gaśnie płynnie i wracają same wagi. Linia pociągnięta ręką (`reka`) tego nie słucha: wąski z jego ręki zostaje wąski.
   function ukladCiekly({ drzewo = null, regula = null, rzeczy = [], okno, miara = null, wagi = null, odstep: odstepJawny = null, naglowek = null, minPas: minPasJawny = null, postura: jawna = null, poprzedniaPostura = null, liczby = null, nazwyRodzin = null } = {}) {
     const W = okno && ok(okno.w) ? okno.w : 0, H = okno && ok(okno.h) ? okno.h : 0;
     const R = regula || {};
@@ -506,7 +511,13 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     if (!korzen || W <= 0 || H <= 0) return wynik;
     const poId = new Map(rzeczy.map((r) => [r.id, r]));
     const wg = wagiWezlow(poId, miara || R.miara || 'a28', wagi || R.wagi, L);
-    const NG = NAGLOWEK(naglowek, L);
+    const NG = NAGLOWEK(naglowek, L), pamPotrzeb = new Map(), starcza = tnij((W * H - 300e3) / 150e3, 0, 1); // na telefonie nie ma z czego dawać: tam rządzą same wagi (te same progi co STALA_MALEGO_OKNA)
+    const potrzeba = (n) => { // [szer, wys] najmniejszego pola, w którym każdy po tej stronie ma swoje imię
+      if (pamPotrzeb.has(n)) return pamPotrzeb.get(n);
+      let v; if (!(wg(n) > 0)) v = [0, 0]; else if ('r' in n) v = [L.kafelMinSzer, L.kafelMinWys]; else if ('g' in n) { const q = potrzeba(n.w); v = [q[0], q[1] + (n.nag === false ? 0 : NG.wys)]; }
+      else { const a = potrzeba(n.a), b = potrzeba(n.b); v = n.d === 'x' ? [a[0] + b[0], Math.max(a[1], b[1])] : [Math.max(a[0], b[0]), a[1] + b[1]]; }
+      pamPotrzeb.set(n, v); return v;
+    };
     const idz = (n, x, y, w, h, sc, dz) => {
       if ('r' in n) {
         if (!poId.has(n.r)) return;
@@ -528,8 +539,12 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
       if (!(wa > 0)) r = 0; else if (!(wb > 0)) r = 1;
       else {
         r = wa / tot;
-        const L = n.d === 'x' ? w : h;
-        if (L > 0) { const p = Math.min(L / 4, minPas) / L; r = tnij(r, p, 1 - p); }
+        const dl = n.d === 'x' ? w : h, os = n.d === 'x' ? 0 : 1;
+        if (dl > 0) {
+          const p = Math.min(dl / 4, minPas) / dl; r = tnij(r, p, 1 - p);
+          const pa = n.reka ? 0 : potrzeba(n.a)[os], pb = n.reka ? 0 : potrzeba(n.b)[os], k = pa + pb > 0 ? starcza * tnij((1.25 - (pa + pb) / dl) / 0.5, 0, 1) : 0;
+          r = tnij(r, (pa * k) / dl, 1 - (pb * k) / dl);
+        }
       }
       if (n.d === 'x') {
         idz(n.a, x, y, w * r, h, sc + 'a', dz); idz(n.b, x + w * r, y, w * (1 - r), h, sc + 'b', dz);
@@ -1231,6 +1246,11 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
       const u4 = ulozImieRzeczy(String(tytul).replace(/(\S)-(?=\S)/g, '$1-\u2009'), s, karta, pole, mierz, { szerokosci, maxLinie, pionSzer: 0, pionProporcja: Infinity, trzy: false });
       if (u4) return bezLacz(u4);
     }
+    // jeden wyraz zrośnięty z dwóch („MinecraftLike”) też łamie się, zanim stanie bokiem (26 XII; do tego dnia dopiero w ostatnim ratunku)
+    if (!w0 && trzy && !pion && ZROSLE.test(String(tytul))) {
+      const u5 = ulozImieRzeczy(rozetnij(tytul), s, karta, pole, mierz, { szerokosci, maxLinie, pionSzer: 0, pionProporcja: Infinity, trzy: false, ratuj: false });
+      if (u5) return zlacz(u5);
+    }
     if (!w0 && !pion && trzy && karta.h >= 1.6 * karta.w) { pion = true; w0 = sprobuj(true); }
     if (!w0 && trzy && maxLinie === 2 && !pion) {
       const t3 = /\S-\S/.test(String(tytul)) ? String(tytul).replace(/(\S)-(?=\S)/g, '$1-\u2009') : tytul;
@@ -1242,8 +1262,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     // kroju (oś szerokości sięga 50%), a gdy jest choć trochę wyższy niż szeroki, kładzie je wzdłuż boku. Pozostałe zostają przy dwóch szerokościach.
     if (!w0 && ratuj) {
       const dalej = (o, n = tytul) => ulozImieRzeczy(n, s, karta, pole, mierz, { maxLinie, ratuj: false, ...o }), poz = { pionSzer: 0, pionProporcja: Infinity };
-      const zrosle = /^\S*\p{Ll}\p{Lu}\S*$/u.test(String(tytul)) ? String(tytul).replace(/(\p{Ll})(?=\p{Lu})/gu, '$1\u2009') : null;
-      for (const sz of zrosle ? [szerokosci, [62.5]] : []) { const z = dalej({ szerokosci: sz, trzy: false, ...poz }, zrosle); if (z) return { ...z, linie: z.linie.map((l) => l.replace(/\s+/g, '')) }; }
+      for (const sz of ZROSLE.test(String(tytul)) ? [szerokosci, [62.5]] : []) { const z = dalej({ szerokosci: sz, trzy: false, ...poz }, rozetnij(tytul)); if (z) return zlacz(z); }
       return dalej({ szerokosci: [62.5], ...poz }) || (karta.h > karta.w ? dalej({ szerokosci: [75, 62.5], pionSzer: Infinity, pionProporcja: 1 }) : null)
         // na życzenie twarzy, gdy całe nie mieści się w żaden sposób: tyle pierwszych słów, ile wchodzi („Box3D…”)
         || (utnij ? String(tytul).split(/\s+/).slice(0, -1).reduceRight((u, _, i, L) => u || dalej({ szerokosci: [75, 62.5], ...poz }, L.slice(0, i + 1).join(' ') + '…'), null) : null)

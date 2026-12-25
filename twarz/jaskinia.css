@@ -1820,9 +1820,9 @@ body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px 
 .jk .prz-k { position: absolute; left: 0; top: 0; pointer-events: auto; contain: layout style; will-change: transform; transform-origin: 0 0; }
 .jk .prz-kb { position: absolute; inset: 1px; border-radius: 4px; overflow: hidden; contain: layout paint style; padding: 6px 8px; box-sizing: border-box;
   display: flex; flex-direction: column; gap: 0; transition: color .16s; transform-origin: 50% 50%; font-family: var(--font-text); }
-/* zakończone i puste jak na starej mapie: kreskowanie na płycie (krzyżowe i pojedyncze) */
-.jk .prz-kb.ash { background-image: repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, var(--ink-3) 34%, transparent) 6px 7px), repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in srgb, var(--ink-3) 34%, transparent) 6px 7px); }
-.jk .prz-kb.pusty { background-image: repeating-linear-gradient(45deg, transparent 0 5px, color-mix(in srgb, var(--ink-3) 22%, transparent) 5px 7px); }
+/* zakończone i puste jak na starej mapie: kreskowanie na płycie (krzyżowe i pojedyncze), jaśniejsze pod imieniem */
+.jk .prz-kb.ash { background-image: linear-gradient(var(--plate) 22px, transparent 62px), repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, var(--ink-3) 34%, transparent) 6px 7px), repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in srgb, var(--ink-3) 34%, transparent) 6px 7px); }
+.jk .prz-kb.pusty { background-image: linear-gradient(var(--plate) 22px, transparent 62px), repeating-linear-gradient(45deg, transparent 0 5px, color-mix(in srgb, var(--ink-3) 22%, transparent) 5px 7px); }
 .jk .prz-pas { position: absolute; left: 0; top: 0; bottom: 0; width: 0; }
 .jk .prz-k.kropka .prz-kb { padding: 0; border-radius: 2px; }
 .jk .prz-k.kropka .prz-kb > :not(.prz-pas) { display: none; }
