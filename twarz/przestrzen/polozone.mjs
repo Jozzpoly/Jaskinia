@@ -5,7 +5,7 @@
 // a projekt, którego nie chce widzieć, zdejmuje się z układu (sam projekt zostaje tam, gdzie był).
 //
 // Obie rzeczy należą do układu, więc zapisują się, cofają i kopiują razem z nim: `regula.dodane` = {id: wpis}, `regula.ukryte` = {id projektu: 1}.
-// Wpis to skrót, nie kopia: {r: 'okno', okno} | {r: 'rzecz', id, k} | {r: 'gra', repo} | {r: 'link', url} | {r: 'notatka', tekst, ton?}; `n` nazwa z chwili położenia, `moja` nazwa od niego.
+// Wpis to skrót, nie kopia: {r: 'pulpit', p} | {r: 'okno', okno} | {r: 'rzecz', id, k} | {r: 'gra', repo} | {r: 'link', url} | {r: 'notatka', tekst, ton?}; `n` nazwa z chwili położenia, `moja` nazwa od niego.
 // Pulpit zakładki (54c-podloga.js) pokazuje tylko te projekty, które na nim położono: `regula.tylko` = {id projektu: 1}, także pusta. Zdjęcie i oddanie projektu rusza wtedy tę listę, nie `ukryte`.
 // Położenie i wielkość niosą te same miejsca co u projektów (uklad.miejsca), więc ręka, rodziny i mozaika nie wiedzą o niczym nowym.
 
@@ -20,7 +20,7 @@ export const NAJWIECEJ_W_TECZCE = 120, NAJWIECEJ_POLOZONYCH = 300, NAJDLUZSZA_KA
 export const nowyKlucz = () => 'd:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7).padEnd(5, '0');
 export const jestPolozona = (id) => KLUCZ.test(String(id));
 // ile zajmuje świeżo położona rzecz, w pikselach przy przybliżeniu 1
-export const wielkoscPolozonej = (w) => (w.r === 'notatka' ? [220, 150] : w.r === 'rzecz' && w.k === 'plik' ? [280, 190] : [150, 118]);
+export const wielkoscPolozonej = (w) => (w.r === 'notatka' ? [220, 150] : w.r === 'pulpit' ? [232, 150] : w.r === 'rzecz' && w.k === 'plik' ? [280, 190] : [150, 118]);
 
 // adres, który wolno otworzyć: strona w sieci albo miejsce w tej Jaskini; nic, co przeglądarka by wykonała
 export function adresLinku(s) {
@@ -33,6 +33,7 @@ export function czystyWpis(x) {
   const w = obiekt(x), n = czysto(w.n, 80), moja = czysto(w.moja, 80), imie = { ...(n ? { n } : {}), ...(moja ? { moja } : {}) };
   if (w.r === 'okno') return /^[A-Za-z][\w:.-]{0,80}$/.test(w.okno || '') ? { r: 'okno', okno: w.okno, ...imie } : null;
   if (w.r === 'rzecz') return DOM.test(w.id || '') && /^[a-z]{2,24}$/.test(w.k || '') ? { r: 'rzecz', id: w.id, k: w.k, ...imie } : null;
+  if (w.r === 'pulpit') return /^[A-Za-z][\w-]{1,39}$/.test(w.p || '') ? { r: 'pulpit', p: w.p, ...imie } : null; // pulpit na pulpicie: `p` to zakładka, w którą się wchodzi (twarz/jaskinia/59g-glebia.js)
   if (w.r === 'gra') return /^[\w.-]{1,100}$/.test(w.repo || '') ? { r: 'gra', repo: w.repo, ...imie } : null;
   if (w.r === 'link') { const url = adresLinku(w.url); return url ? { r: 'link', url, ...imie } : null; }
   if (w.r === 'teczka') return { r: 'teczka', w: [...new Set((Array.isArray(w.w) ? w.w : []).filter((id) => typeof id === 'string' && (DOM.test(id) || KLUCZ.test(id))))].slice(0, NAJWIECEJ_W_TECZCE), ...(w.auto && !moja ? { auto: 1 } : {}), ...imie };

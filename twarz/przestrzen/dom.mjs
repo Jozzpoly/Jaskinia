@@ -1692,6 +1692,13 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     powiedzWOknie(n ? t_('„{0}” leży znowu na Starcie. Ctrl+Z oddaje.', n) : t_('Wyjęte z teczki: {0}. Ctrl+Z oddaje.', L0.length));
   }
   function rozpakuj(T) { const z = (poId.get(T) || {}).zawartosc || [], n = nazwaT(T); if (z.length) wyjmij(z.map((x) => x.id), t_('rozpakowana teczka: {0}', n)); regula = zdejmijZ(regula, [T]); odswiezDane(); przeliczStaly(); przeliczCiekly(); poZmianieUkladu(t_('rozpakowana teczka: {0}', n), { reguleJuzMam: true, dolacz: z.length > 0 }); powiedzWOknie(t_('Teczka „{0}” rozpakowana. Ctrl+Z oddaje.', n)); }
+  // Teczka staje się pulpitem: to, co w niej leżało, leży odtąd na nim, a tu, w jej miejscu, stoi jego obraz. Jeden krok: Ctrl+Z oddaje teczkę ze wszystkim
+  function teczkaWPulpit(T) {
+    const r = poId.get(T), b = stalyBaza.prostokaty.get(T); if (!r || !b || (reka && reka.gest)) return; const n = nazwaT(T), z = (r.zawartosc || []).map((x) => { const m = zapis.miejsca().get(x.id); return { id: x.id, dodane: x.dodane || null, w: (m && m.szer) || 132, h: (m && m.wys) || 92 }; });
+    const wpis = P.teczkaWPulpit({ nazwa: n, rzeczy: z }), [w, h0] = wielkoscPolozonej(wpis || {}), id = nowyKlucz(); if (!wpis) return;
+    regula = polozW(zdejmijZ(regula, [T]), id, wpis); zapis.aktReki([{ co: 'poloz', rodzaj: 'miejsce/1', rzecz: id, cechy: { rzecz: id, x: b.x + w / 2, y: b.y + h0 / 2, szer: w, wys: h0, zrodlo: 'reka' } }]);
+    odswiezDane(); przeliczStaly(); przeliczCiekly(); poZmianieUkladu(t_('pulpit z teczki „{0}”', n), { reguleJuzMam: true }); ustawZaznaczone([id]); powiedzWOknie(t_('„{0}” to teraz pulpit: dwuklik wchodzi, Esc wychodzi.', n));
+  }
   // Ta sama ręka, która wyciągnęła kafel z teczki, niesie go dalej po pulpicie
   function wyjmijWRece(id, e) {
     if (t !== 0 || tAnim || !wSrodku.has(id) || !reka || reka.gest) { wyjmij([id]); return; } const p = lokalnie(e), q = swiatPod(p), m = zapis.miejsca().get(id), w = (m && m.szer) || 132, hh = (m && m.wys) || 92, n = nazwaT(id); regula = zTeczki(regula, [id]);
@@ -1725,12 +1732,14 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     return [P.nadPolozeniem ? P.nadPolozeniem(at) : null, P.wybierzDoPolozenia ? { label: at ? t_('Połóż tu…') : t_('Połóż…'), desc: t_('okno, grę, pracę, narzędzie, rozmowę; dwuklik na tym otwiera'), icon: 'plus', act: () => P.wybierzDoPolozenia(at, (w) => poloz(w, at), { zdjete: Z, oddaj: (id) => oddaj([id], at), karteczka: () => nowaKarteczka(at), teczka: () => nowaTeczka([], at) }) } : null,
       { label: t_('Karteczka'), hint: t_('dwuklik'), desc: t_('piszesz od razu tutaj'), icon: 'pencil', act: () => nowaKarteczka(at) },
       { label: t_('Nowa teczka'), desc: t_('wkładasz do niej, co chcesz: upuść kafel na teczce'), icon: 'teczka', act: () => nowaTeczka([], at) },
+      P.nowyPulpit ? { label: t_('Nowy pulpit w środku'), desc: t_('dwuklik wchodzi, a tam znów okna, ikony i karteczki; Esc wychodzi'), icon: 't_przestrzen', act: () => { const id = P.nowyPulpit((w) => poloz(w, at)); if (id) setTimeout(() => nazwijRzecz(id), 60); } } : null,
       Z.length && !maTylko(regula) ? { label: t_('Oddaj zdjęte projekty ({0})', Z.length), desc: t_('każdy wraca tam, skąd zszedł'), icon: 'reset', act: () => oddaj(Z.map((z) => z.id)) } : null].filter(Boolean);
   }
   const TONY = ['bursztyn', 'zieleń', 'morska', 'róż', 'papier'].slice(0, TONY_KARTECZKI);
   function nazwijRzecz(id, at = null) {
     const r = poId.get(id) || wSrodku.get(id), k = karty.get(id), b = k && k.el.isConnected ? k.el.getBoundingClientRect() : null; if (!r) return;
     if (!r.dodane) { powiedzWOknie(t_('„{0}” to projekt, a jego nazwa jest wspólna dla całej Jaskini. Własną nazwę mają skróty, okna i rodziny.', r.nazwa)); return; } if (r.dodane.r === 'notatka') { piszKarteczke(id); return; }
+    const gdzie = at || (b ? { x: b.left, y: b.bottom + 4 } : null); if (r.dodane.r === 'pulpit' && P.nazwaPulpitu) { P.nazwij(t_('Nazwa pulpitu'), r.nazwa, (n) => { if (n && n !== r.nazwa) { P.nazwaPulpitu(r.dodane, n); odswiezDane(); popros(); } }, gdzie); return; } // nazwa należy do pulpitu, nie do ikony
     if (P.nazwij) P.nazwij(t_('Nazwa na Starcie'), r.nazwa, (n) => { if (n != null && n !== r.nazwa) zmienWpis(id, { moja: n }, t_('nazwa: {0}', n)); }, at || (b ? { x: b.left, y: b.bottom + 4 } : null));
   }
   function menuPolozonej(id, r) {
@@ -1745,6 +1754,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const zywe = !tu ? [] : [jest ? { label: t_('Tylko ikona'), icon: 'reset', act: () => { const [a, b] = wielkoscPolozonej(w); naWielkosc(a, b, t_('tylko ikona')); } } : { label: t_('Większy: pokaże, co jest w środku'), icon: 'plus', act: () => naWielkosc(380 / k0, 300 / k0, t_('żywy kafel')) }];
     return zywe.concat(mozaika, w.r === 'notatka' ? [{ label: t_('Pisz na karteczce'), hint: t_('dwuklik'), icon: 'pencil', act: () => piszKarteczke(id) }, P.podmenu ? { label: t_('Kolor karteczki'), icon: 'eye', sub: (b) => P.podmenu(b, TONY.map((n, i) => ({ label: t_(n), probka: wyg.barwaKarteczki(i), checked: (w.ton || 0) === i, act: () => zmienWpis(id, { ton: i }, t_('kolor karteczki')) }))) } : null].filter(Boolean)
       : [{ label: t_('Otwórz'), hint: t_('dwuklik'), icon: 'play', act: () => otworzPolozona(id) }, P.nazwij ? { label: t_('Zmień nazwę…'), hint: 'F2', desc: t_('tylko tutaj, na Starcie'), icon: 'pencil', act: () => nazwijRzecz(id, punktMenu) } : null,
+        w.r === 'teczka' && P.teczkaWPulpit && t < progReki() ? { label: t_('Zrób z niej pulpit'), desc: t_('to samo w środku, ale z miejscem na okna'), icon: 't_przestrzen', act: () => teczkaWPulpit(id) } : null,
         w.r === 'teczka' ? { label: t_('Rozpakuj teczkę'), desc: t_('wszystko z niej wraca na Start, teczka znika'), icon: 'ext', act: () => rozpakuj(id) } : null,
         w.r === 'rzecz' && w.k === 'plik' && t < 0.5 ? { label: t_('Zrób z tego tło'), icon: 'eye', act: () => ustawTlo({ r: 'rzecz', id: w.id, p: 0.1 }) } : null].filter(Boolean));
   }

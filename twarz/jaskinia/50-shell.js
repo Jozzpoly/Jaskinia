@@ -337,7 +337,7 @@ function apply() {
   phone = W < NARROW_STAGE || (innerHeight < LOW_STAGE && W < 1000 && matchMedia('(pointer: coarse)').matches);
   hintMiejsce();
   root.classList.toggle('phone', phone); telObrot(phone && innerWidth > innerHeight);
-  const ids = allIds(); podlogaStan(); // the desk under the windows, when this tab has one (54c-podloga.js)
+  const ids = allIds(); podlogaStan(); glPilnuj(); // the desk under the windows, when this tab has one (54c-podloga.js), and the desks lying on it (59g-glebia.js)
   for (const id of ids) if (!RT.has(id)) makeWin(id);
   for (const [id, rt] of [...RT]) {
     if (rt.space !== space.id) { rt.el.hidden = true; continue; }
@@ -1768,6 +1768,7 @@ function headDown(e, id) {
   const f = fl ? L.floats.find(x => x.id === id) : null, orig = f ? clone(f) : null, wraca = f ? { ...przedTym(f) } : null;
   let f0 = orig, miejsce = null; // miejsce: the place at an edge the hand points at (MIEJSCE_NAZWA)
   const r0 = fl ? null : { ...(rects.wins[id] || rt.rect) };
+  let glNad = null, glJuz = false, glT = 0; // the picture of another desk under the hand (59g-glebia.js)
   let celZ = null, naBelce = false, czekaZ = 0, dalej = e.dalej || null; // celZ: zakładka, na którą przejdzie puszczone okno
   let hint = null, klawisze = null; // klawisze: the frame of a game or a tool that had the keyboard. While its window is carried Esc and Shift are for the hand; into the frame they went unheard
   const W = () => stage.clientWidth, Hh = () => stage.clientHeight;
@@ -1860,11 +1861,13 @@ function headDown(e, id) {
   };
   /* nagłówek zakładki ma pierwszeństwo przed górną krawędzią (dotąd puszczone tam okno rozlewało się na cały ekran) */
   const nadZakladka = ev => {
-    const b = czyjBok(id) ? null : zakladkaPod(ev.clientX, ev.clientY), na = b && b.dataset.sp !== store.cur ? b.dataset.sp : null;
+    let b = czyjBok(id) ? null : zakladkaPod(ev.clientX, ev.clientY);
+    if (!b) { const g = fl && !czyjBok(id) ? glPod(ev.clientX, ev.clientY, id) : null; if (g !== glNad) { glNad = g; glJuz = false; clearTimeout(glT); if (g) glT = setTimeout(() => { if (!started || glNad !== g) return; glJuz = true; const w = glWpisy(space).find(([, x]) => x.p === g.dataset.sp); if (w) glDaj(w[1]); showZone(lastEv); place2(); }, 260); } if (g && glJuz) b = g; } else { glNad = null; clearTimeout(glT); }
+    const na = b && b.dataset.sp !== store.cur ? b.dataset.sp : null;
     naBelce = !!b;
     if (na !== celZ) {
-      tabsEl.querySelector('.jk-tab.cel')?.classList.remove('cel'); clearTimeout(czekaZ); celZ = na;
-      if (na) { b.classList.add('cel'); czekaZ = setTimeout(przejdz, 500); }
+      glBezCelu(); clearTimeout(czekaZ); celZ = na;
+      if (na) { b.classList.add('cel'); czekaZ = setTimeout(przejdz, b.dataset.id || b.classList.contains('jk-tab') ? 500 : 900); }
     }
     if (!b) return false;
     target = null; zone = null; miejsce = null; sleep = null; compassEl.hidden = true; showDrop(null); rt.el.classList.remove('zasypia');
@@ -1888,7 +1891,7 @@ function headDown(e, id) {
     document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
     removeEventListener('keydown', onShift, true); removeEventListener('keyup', onShift, true);
     try { rt.head.releasePointerCapture(pid); } catch { /* gone */ }
-    clearTimeout(czekaZ); tabsEl.querySelector('.jk-tab.cel')?.classList.remove('cel');
+    clearTimeout(czekaZ); clearTimeout(glT); glBezCelu();
     root.classList.remove('dragging'); hint?.remove(); showDrop(null); compassEl.hidden = true; drag = null;
   };
   const showZone = ev => {
@@ -2716,9 +2719,10 @@ function openHelp(anchor) {
 
 /* ---------- workspaces ---------- */
 function renderTabs() {
-  fill(tabsEl, store.spaces.map(sp => {
-    const b = h('button', { class: 'jk-tab' + (sp.id === store.cur ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(sp.id === store.cur), 'data-sp': sp.id,
-      title: (sp.purpose ? sp.purpose + '\n' : '') + t('Układ „{0}”. Dwuklik: zmień nazwę. Prawy klik: więcej.', spaceName(sp)) }, h('span', { text: spaceName(sp) }), sp.dom && sp.dom.nowa ? h('i', { class: 'pl-kropka', role: 'img', title: t('Ktoś przejął ten pulpit i oddał go zmieniony: prawy klik'), 'aria-label': t('nowsza wersja w domu') }) : null);
+  const widoczne = glWidoczne(), droga = glSciezka(space), gora = widoczne.find(sp => droga.includes(sp)) || space; // a desk lying on another desk has no tab of its own: the tab of the outermost one says how deep he is (59g-glebia.js)
+  fill(tabsEl, widoczne.map(sp => {
+    const tu = sp === gora, w = tu && sp !== space, b = h('button', { class: 'jk-tab' + (tu ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(tu), 'data-sp': sp.id,
+      title: (sp.purpose ? sp.purpose + '\n' : '') + t('Układ „{0}”. Dwuklik: zmień nazwę. Prawy klik: więcej.', spaceName(sp)) }, h('span', null, spaceName(sp), w ? [h('i', { class: 'gl-dalej', text: '›' }), spaceName(space)] : null), sp.dom && sp.dom.nowa ? h('i', { class: 'pl-kropka', role: 'img', title: t('Ktoś przejął ten pulpit i oddał go zmieniony: prawy klik'), 'aria-label': t('nowsza wersja w domu') }) : null);
     b.addEventListener('click', () => { if (tabJustMoved) return; if (sp.id !== store.cur) setSpace(sp.id); });
     b.addEventListener('dblclick', () => renameSpace(sp.id));
     b.addEventListener('contextmenu', e => { e.preventDefault(); spaceMenu(sp.id, b, { x: e.clientX, y: e.clientY }); });
