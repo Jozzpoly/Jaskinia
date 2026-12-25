@@ -51,7 +51,7 @@ export function losowyOp() {
 
 export function stanWDomu(o) {
   const { czytaj, zapisz, lokalny, przyjmij, teraz = () => Date.now(), zaplanuj = (f, ms) => setTimeout(f, ms), odwolaj = (u) => clearTimeout(u),
-    powiedz = () => {}, nowyOp = losowyOp, czyje, nazwa = 'Jaskinia', urzadzenie = '', opoznienie = OPOZNIENIE_MS, granica = GRANICA_B } = o;
+    powiedz = () => {}, nowyOp = losowyOp, waga = bajtow, czyje, nazwa = 'Jaskinia', urzadzenie = '', opoznienie = OPOZNIENIE_MS, granica = GRANICA_B } = o;
   if (typeof czyje !== 'string' || !czyje) throw new Error('stanWDomu: czyje (imię właściciela) jest wymagane');
   const s = {
     gotowy: false, id: null, wersja: null, ostatnia: null, brudne: false, timer: null, wLocie: null, ponow: false,
@@ -112,13 +112,13 @@ export function stanWDomu(o) {
     const l = lokalny();
     const t = tresc(l.stan, l.kopie);
     if (t === s.ostatnia) { s.brudne = false; return 'bez-zmian'; }
-    if (bajtow(l.stan) > granica) {
-      if (s.zaDuzo !== t) { s.zaDuzo = t; powiedz('za-duzy', { bajtow: bajtow(l.stan), granica }); }
+    if (waga(l.stan) > granica) { // z pulpitami liczy się to, co naprawdę idzie (pulpity-w-domu.mjs)
+      if (s.zaDuzo !== t) { s.zaDuzo = t; powiedz('za-duzy', { bajtow: waga(l.stan), granica }); }
       return 'za-duzy';
     }
     const cechy = { nazwa, czyje, format: FORMAT, stan: l.stan, urzadzenie, zapisano: new Date(teraz()).toISOString() };
     if (l.kopie !== undefined && l.kopie !== null) {
-      if (bajtow(l.kopie) > granica) { if (s.zaDuzo !== 'k' + t) { s.zaDuzo = 'k' + t; powiedz('kopie-za-duze', { bajtow: bajtow(l.kopie), granica }); } }
+      if (waga(l.kopie) > granica) { if (s.zaDuzo !== 'k' + t) { s.zaDuzo = 'k' + t; powiedz('kopie-za-duze', { bajtow: waga(l.kopie), granica }); } }
       else cechy.kopie = l.kopie;
     }
     const op = s.czeka && s.czeka.tresc === t ? s.czeka.op : nowyOp();
@@ -142,7 +142,8 @@ export function stanWDomu(o) {
       if (typeof odp.rzecz === 'string') s.id = odp.rzecz;
       if (odp.wersja !== undefined) s.wersja = odp.wersja;
       s.ostatnia = t; s.czeka = null; s.porazek = 0; s.przerwaDo = 0;
-      if (o.zapisano) o.zapisano(l.stan, l.kopie); // to, co dom ma teraz: przodek następnego scalenia
+      if (o.zapisano) o.zapisano(w.stanDomu || l.stan, l.kopie); // to, co dom ma teraz: przodek następnego scalenia
+      if (w.niepelne) { s.ostatnia = null; s.brudne = true; przerwij('pulpit-czeka', null); } // jakiś pulpit nie doszedł: wraca przy następnej okazji
       return odp.powtorzone ? 'powtorzone' : 'zapisane';
     }
     if (status === 409) {

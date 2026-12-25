@@ -6,10 +6,15 @@
 //
 // Obie rzeczy należą do układu, więc zapisują się, cofają i kopiują razem z nim: `regula.dodane` = {id: wpis}, `regula.ukryte` = {id projektu: 1}.
 // Wpis to skrót, nie kopia: {r: 'okno', okno} | {r: 'rzecz', id, k} | {r: 'gra', repo} | {r: 'link', url} | {r: 'notatka', tekst, ton?}; `n` nazwa z chwili położenia, `moja` nazwa od niego.
+// Pulpit zakładki (54c-podloga.js) pokazuje tylko te projekty, które na nim położono: `regula.tylko` = {id projektu: 1}, także pusta. Zdjęcie i oddanie projektu rusza wtedy tę listę, nie `ukryte`.
 // Położenie i wielkość niosą te same miejsca co u projektów (uklad.miejsca), więc ręka, rodziny i mozaika nie wiedzą o niczym nowym.
 
 const DOM = /^[0-9a-z]{26}$/, KLUCZ = /^d:[0-9a-z]{6,24}$/;
 const obiekt = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+export const maTylko = (regula) => !!(regula && regula.tylko && typeof regula.tylko === 'object' && !Array.isArray(regula.tylko));
+// który projekt leży na tym układzie
+export const widacProjekt = (regula, id) => (maTylko(regula) ? Object.hasOwn(regula.tylko, id) : !Object.hasOwn(obiekt(regula && regula.ukryte), id));
+const doTylko = (R, ids) => ({ ...R, tylko: { ...R.tylko, ...Object.fromEntries(ids.filter((id) => !KLUCZ.test(id)).map((id) => [id, 1])) } });
 const czysto = (s, n) => (typeof s === 'string' ? s.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '');
 export const NAJWIECEJ_W_TECZCE = 120, NAJWIECEJ_POLOZONYCH = 300, NAJDLUZSZA_KARTECZKA = 4000, TONY_KARTECZKI = 5;
 export const nowyKlucz = () => 'd:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7).padEnd(5, '0');
@@ -50,14 +55,14 @@ const srodkowa = (L) => { const s = L.filter(Number.isFinite).sort((a, b) => a -
 // Dane, z których liczą się oba stany: projekty bez zdjętych i to, co położył. Położone ważą tyle, co środkowy projekt (karteczka połowę): nie znikają obok dużych i nie zabierają im okna.
 export function zPolozonymi(dane, regula, opisz = null) {
   const U = obiekt(regula && regula.ukryte), D = obiekt(regula && regula.dodane), klucze = Object.keys(D).filter((id) => KLUCZ.test(id)).slice(0, NAJWIECEJ_POLOZONYCH);
-  if (!klucze.length && !Object.keys(U).length) return dane;
+  if (!klucze.length && !Object.keys(U).length && !maTylko(regula)) return dane;
   const projekty = dane.rzeczy || [], miara = (m, x) => Math.max(1, srodkowa(projekty.map((r) => Number(obiekt(r.miary)[m]) || 0)) * x), znane = Object.keys(obiekt(projekty[0] && projekty[0].miary));
   // Teczka zabiera z pulpitu to, co w niej leży (projekt albo położoną rzecz, ale nie drugą teczkę); każda rzecz jest w jednej, pierwszej, która ją ma
   const wpisy = new Map(klucze.map((id) => [id, czystyWpis(D[id])]).filter(([, w]) => w)), wT = wTeczkach(wpisy), poId = new Map(projekty.map((r) => [r.id, r]));
   const polozone = klucze.map((id) => { const w = wpisy.get(id); if (!w) return null; const o = obiekt(opisz && opisz(w)); return { nazwa: w.moja || w.n || (w.r === 'notatka' ? pierwszyWiersz(w.tekst) : id), opis: '', ...o, id, rodzina: '', dodane: w, zycie: null, miary: Object.fromEntries(znane.map((m) => [m, miara(m, w.r === 'notatka' ? 0.5 : 1)])) }; }).filter(Boolean);
   for (const r of polozone) poId.set(r.id, r);
-  for (const r of polozone) if (r.dodane.r === 'teczka') { r.zawartosc = [...wT].filter(([, t]) => t === r.id).map(([id]) => poId.get(id)).filter((x) => x && !Object.hasOwn(U, x.id)); if (!r.dodane.moja && !r.dodane.n) r.nazwa = 'Teczka'; }
-  return { ...dane, rzeczy: [...projekty.filter((r) => !Object.hasOwn(U, r.id)), ...polozone].filter((r) => !wT.has(r.id)) };
+  for (const r of polozone) if (r.dodane.r === 'teczka') { r.zawartosc = [...wT].filter(([, t]) => t === r.id).map(([id]) => poId.get(id)).filter((x) => x && (maTylko(regula) || !Object.hasOwn(U, x.id))); if (!r.dodane.moja && !r.dodane.n) r.nazwa = 'Teczka'; }
+  return { ...dane, rzeczy: [...projekty.filter((r) => widacProjekt(regula, r.id)), ...polozone].filter((r) => !wT.has(r.id)) };
 }
 // id rzeczy -> teczka, w której leży
 export function wTeczkach(wpisy) {
@@ -72,9 +77,9 @@ export function doTeczki(regula, ids, teczka) {
   const D = obiekt(regula && regula.dodane); if (!D[teczka] || D[teczka].r !== 'teczka') return regula; const wchodzi = [...new Set(ids)].filter((id) => id !== teczka && !(D[id] && D[id].r === 'teczka')); if (!wchodzi.length) return regula;
   return zeSpisami(regula, (k, w) => { const bez = w.filter((id) => !wchodzi.includes(id)); return k === teczka ? [...bez, ...wchodzi] : bez.length === w.length ? w : bez; });
 }
-export const zTeczki = (regula, ids) => zeSpisami(regula, (_k, w) => { const bez = w.filter((id) => !ids.includes(id)); return bez.length === w.length ? w : bez; });
+export const zTeczki = (regula, ids) => { const R = zeSpisami(regula, (_k, w) => { const bez = w.filter((id) => !ids.includes(id)); return bez.length === w.length ? w : bez; }); return maTylko(R) ? doTylko(R, ids) : R; }; // wyjęty z teczki projekt leży odtąd na pulpicie
 // Wzór układa projekty, więc teczki rozpakowuje: `ktore` mówi, które znikają. Ich zawartość wraca na pulpit, a teczka zostaje w poprzednim układzie.
-export const bezTeczek = (regula, ktore = () => true) => { const D = obiekt(regula && regula.dodane), ida = Object.keys(D).filter((k) => obiekt(D[k]).r === 'teczka' && ktore(D[k])); if (!ida.length) return regula; return bezPustych({ ...regula, dodane: Object.fromEntries(Object.entries(D).filter(([k]) => !ida.includes(k))) }, ['dodane']); };
+export const bezTeczek = (regula, ktore = () => true) => { const D = obiekt(regula && regula.dodane), ida = Object.keys(D).filter((k) => obiekt(D[k]).r === 'teczka' && ktore(D[k])); if (!ida.length) return regula; if (maTylko(regula)) regula = doTylko(regula, ida.flatMap((k) => wTeczce(regula, k))); return bezPustych({ ...regula, dodane: Object.fromEntries(Object.entries(D).filter(([k]) => !ida.includes(k))) }, ['dodane']); };
 export const wTeczce = (regula, teczka) => { const w = czystyWpis(obiekt(regula && regula.dodane)[teczka]); return w && w.r === 'teczka' ? w.w : []; };
 
 export const polozW = (regula, id, wpis) => { const w = czystyWpis(wpis); return w ? { ...(regula || {}), dodane: { ...obiekt(regula && regula.dodane), [id]: w } } : regula; };
@@ -82,7 +87,7 @@ export const polozW = (regula, id, wpis) => { const w = czystyWpis(wpis); return
 export function zdejmijZ(regula, ids) {
   const R = { ...(regula || {}) }, D = { ...obiekt(R.dodane) }, U = { ...obiekt(R.ukryte) }, znikaja = new Set();
   const ze = [...new Set(ids.flatMap((id) => (obiekt(D[id]).r === 'teczka' ? [id, ...wTeczce(regula, id)] : [id])))];
-  for (const id of ze) if (Object.hasOwn(D, id)) { delete D[id]; znikaja.add(id); } else if (!KLUCZ.test(id)) { U[id] = 1; znikaja.add('t:' + id); }
+  const T = maTylko(R) ? { ...R.tylko } : null; for (const id of ze) if (Object.hasOwn(D, id)) { delete D[id]; znikaja.add(id); } else if (!KLUCZ.test(id)) { if (T) delete T[id]; else U[id] = 1; znikaja.add('t:' + id); } if (T) R.tylko = T;
   for (const [k, w] of Object.entries(D)) if (w && w.r === 'teczka' && Array.isArray(w.w) && w.w.some((id) => znikaja.has(id) || znikaja.has('t:' + id))) D[k] = { ...w, w: w.w.filter((id) => !znikaja.has(id) && !znikaja.has('t:' + id)) };
   R.dodane = D; R.ukryte = U;
   for (const k of ['rodziny', 'wagi']) if (R[k]) R[k] = Object.fromEntries(Object.entries(R[k]).filter(([id]) => !znikaja.has(id)));
@@ -90,6 +95,7 @@ export function zdejmijZ(regula, ids) {
   return bezPustych(R, ['dodane', 'ukryte', 'rodziny', 'wagi', 'wierzch', 'spod']);
 }
 export function oddajW(regula, ids) {
+  if (maTylko(regula)) return doTylko(regula, ids);
   const R = { ...(regula || {}) }, U = { ...obiekt(R.ukryte) }; for (const id of ids) delete U[id];
   return bezPustych({ ...R, ukryte: U }, ['ukryte']);
 }

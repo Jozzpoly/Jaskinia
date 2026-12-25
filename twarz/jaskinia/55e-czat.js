@@ -29,6 +29,20 @@ function czatPrzelacz(id) {
   if (!byl) requestAnimationFrame(() => CZAT.get(id)?.el.querySelector('.rz-in')?.focus({ preventScroll: true }));
 }
 const czatWys = (rt, h0) => Math.round(clamp(+h0 || 260, 130, Math.max(150, rt.el.clientHeight * 0.75)));
+/* Until he pulls its edge the chat takes what its words need and no more than about a third of the window (24 Dec: under a list of 537 px it took 260) */
+const czatReka = w => !!(w.czat.reka || (w.czat.h && w.czat.h !== 260));
+function czatSamo(rt, el) {
+  const naj = Math.max(130, Math.round(rt.el.clientHeight / 3)), tok = el.querySelector('.rz-tok'), ost = tok && tok.lastElementChild;
+  if (!tok || !tok.clientWidth) return Math.min(260, naj);
+  const tresc = ost ? ost.getBoundingClientRect().bottom - tok.getBoundingClientRect().top + tok.scrollTop + parseFloat(getComputedStyle(tok).paddingBottom) : 0;
+  const rama = [...el.querySelectorAll('.rz-gl, .rz-pisz')].reduce((a, x) => a + x.offsetHeight, 0);
+  return Math.round(clamp(rama + tresc + 1, 130, naj));
+}
+function czatUstawWys(id) {
+  const c = CZAT.get(id), w = L.wins[id]; if (!c || !w || !w.czat) return; const x = c.el, rt = c.rt, nad = x.classList.contains('nad');
+  let wys = czatReka(w) ? czatWys(rt, w.czat.h) : czatSamo(rt, x); if (nad) wys = Math.max(130, Math.min(wys, Math.round(rt.body.clientHeight * 0.55)));
+  if (Math.abs(x.offsetHeight - wys) > 2 || !x.style.height) x.style.height = wys + 'px';
+}
 /* woła updateHead (50-shell.js) przy każdej zmianie okna: dymek w pasku i czat pod treścią zgodnie ze stanem okna */
 function czatPrzyOknie(id) {
   const rt = RT.get(id), w = L.wins[id];
@@ -48,7 +62,7 @@ function czatPrzyOknie(id) {
   const jest = CZAT.get(id);
   if (jest && (!on || jest.rt !== rt)) czatZdejmij(id);
   if (on && !CZAT.has(id)) czatPostaw(id, rt);
-  if (on) { const x = CZAT.get(id).el; x.style.height = (nad ? Math.max(130, Math.min(czatWys(rt, w.czat.h), Math.round(rt.body.clientHeight * 0.55))) : czatWys(rt, w.czat.h)) + 'px'; x.classList.toggle('nad', nad); x.hidden = !widac; czatMiejsce(id); } // hidden, not taken down: what he has written stays in the field
+  if (on) { const x = CZAT.get(id).el; x.classList.toggle('nad', nad); x.hidden = !widac; czatUstawWys(id); czatMiejsce(id); } // hidden, not taken down: what he has written stays in the field
 }
 /* over the picture it leaves the window's strip and the panel of sliders uncovered (50b-przy-oknie.js, bokStan) */
 function czatMiejsce(id) {
@@ -74,7 +88,7 @@ function czatPostaw(id, rt) {
     e.preventDefault(); e.stopPropagation();
     const y0 = e.clientY, h0 = el.offsetHeight;
     uchwyt.setPointerCapture(e.pointerId);
-    const ruch = ev => { const w = L.wins[id]; if (!w || !w.czat) return; w.czat.h = czatWys(rt, h0 + y0 - ev.clientY); el.style.height = w.czat.h + 'px'; };
+    const ruch = ev => { const w = L.wins[id]; if (!w || !w.czat) return; w.czat.h = czatWys(rt, h0 + y0 - ev.clientY); w.czat.reka = 1; el.style.height = w.czat.h + 'px'; };
     const koniec = () => { uchwyt.removeEventListener('pointermove', ruch); uchwyt.removeEventListener('pointerup', koniec); uchwyt.removeEventListener('pointercancel', koniec); persist(); };
     uchwyt.addEventListener('pointermove', ruch); uchwyt.addEventListener('pointerup', koniec); uchwyt.addEventListener('pointercancel', koniec);
   });
@@ -88,6 +102,7 @@ function czatPostaw(id, rt) {
   const co = setInterval(() => {
     if (RT.get(id) !== rt || !rt.el.isConnected) { czatZdejmij(id); return; }
     if (document.hidden || rt.el.hidden) return; // uśpione okno nie tyka (Neon, 16 XII)
+    czatUstawWys(id);
     const k = rzKlucz(czatRzecz(id).dotyczy), ta = box.querySelector('.rz-in');
     if (k === kl || (ta && ta === document.activeElement && ta.value.trim())) return;
     kl = k; st.watek = null; c.rysuj();

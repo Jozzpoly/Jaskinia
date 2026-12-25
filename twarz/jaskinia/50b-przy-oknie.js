@@ -96,7 +96,7 @@ function bokStan() {
     if (!r) continue;
     const st = rt.el.style, i = L.floats.findIndex(x => x.id === f.przy);
     st.left = Math.round(r.x) + 'px'; st.top = Math.round(r.y) + 'px'; st.width = Math.round(r.w) + 'px'; st.height = Math.round(r.h) + 'px';
-    st.zIndex = L.max === f.przy ? 31 : i >= 0 ? String(11 + i * krok) : 8; rt.rect = r;
+    st.zIndex = L.max === f.przy ? 31 : i >= 0 ? String(11 + i * krok + (L.floats[i].gora ? L.floats.length * krok : 0)) : 8; rt.rect = r;
     const e = LIVE.get(f.przy), w = Math.round(r.w); bokZakryte(f.przy, bokUstap(f.przy, w) ? 0 : w); if (e && e.bokSzer !== w) { e.bokSzer = w; if (typeof czatMiejsce === 'function') czatMiejsce(f.przy); }
   }
   if (bokRO) { for (const o of [...bokPatrzy]) if (!obrazy.has(o)) { bokRO.unobserve(o); bokPatrzy.delete(o); } for (const o of obrazy) if (!bokPatrzy.has(o)) { bokRO.observe(o); bokPatrzy.add(o); } }

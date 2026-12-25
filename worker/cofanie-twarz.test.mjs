@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const czytaj = (p) => readFileSync(new URL('../twarz/jaskinia/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const wytnij = (t, od, po) => { const a = t.indexOf(od), b = t.indexOf(po, a); assert.ok(a >= 0 && b > a, 'kawałek kodu: ' + od); return t.slice(a, b); };
 const kod = czytaj('10-model.js') + wytnij(czytaj('15-store.js'), 'const znakLinku', 'function loadStore(') + wytnij(czytaj('50-shell.js'), 'const KEY_COF =', 'function cofanieZapisz(');
-const { cofanieTekst, cofanieZTekstu, COF_ZNAKOW } = new Function('arr', 'clamp', 'clone', 'obj', kod + 'return { cofanieTekst, cofanieZTekstu, COF_ZNAKOW };')((x) => (Array.isArray(x) ? x : []), (x, a, b) => Math.min(b, Math.max(a, x)), (x) => structuredClone(x), (x) => x || {});
+const { cofanieTekst, cofanieZTekstu, COF_ZNAKOW, naDrut } = new Function('arr', 'clamp', 'clone', 'obj', kod + 'return { cofanieTekst, cofanieZTekstu, COF_ZNAKOW, naDrut };')((x) => (Array.isArray(x) ? x : []), (x, a, b) => Math.min(b, Math.max(a, x)), (x) => structuredClone(x), (x) => x || {});
 const okno = (type = 'mapa', st = {}) => ({ type, z: 1, pin: null, st });
 const U = (r, wins = { a: okno(), b: okno('karta') }, floats = []) => ({ tree: { t: 's', d: 'row', r, a: { t: 'w', id: 'a' }, b: { t: 'w', id: 'b' } }, floats, wins, max: null, focus: 'a' });
 const sklep = (...sp) => JSON.stringify({ spaces: sp });
@@ -16,6 +16,14 @@ test('kroki wracają w swojej kolejności, ale tylko do układu, do którego pro
   const tx = cofanieTekst(uklady, hist), z = cofanieZTekstu(tx, sklep(uklady[0], { id: 'y', L: U(0.3) }));
   assert.deepEqual(z.x.undo.map((k) => [k.label, k.t, k.L.tree.r]), [['pierwszy', 1, 0.5], ['drugi', 2, 0.6]]); assert.deepEqual([z.x.redo[0].L.tree.r, z.x.redoT], [0.8, 5]);
   assert.equal(z.y, undefined, 'układ y zmienił w tym czasie ktoś inny: jego ruchu nie cofamy');
+});
+
+test('pulpit bez okien w siatce: krok wraca po odświeżeniu, choć na dysku stoi w kształcie dla dawnej twarzy; okno przeniesione z innej zakładki kończy historię', () => {
+  const P = (x) => ({ tree: null, floats: [{ id: 'a', x, y: 0.1, w: 0.3, h: 0.4, anchor: null }], wins: { a: okno() }, max: null, focus: 'a', podloga: { v: 1, d: { uklad: { v: 1, miejsca: {}, grupy: [], t: 0 }, regula: { v: 1 } } } });
+  const sp = { id: 'x', L: P(0.7) }, tx = cofanieTekst([sp], { x: { undo: [{ label: 'przesunięcie', t: 1, L: P(0.5) }], redo: [] } }), z = cofanieZTekstu(tx, JSON.stringify(naDrut({ spaces: [sp] })));
+  assert.deepEqual(z.x.undo.map((k) => [k.label, k.L.floats[0].x, k.L.tree]), [['przesunięcie', 0.5, null]]);
+  const razem = (o) => ({ label: 'wspólny', t: 2, razem: { okno: o } }), h = (o) => JSON.parse(cofanieTekst([sp], { x: { undo: [{ label: 'dawny', t: 1, L: P(0.4) }, razem(o), { label: 'nowy', t: 3, L: P(0.6) }], redo: [] } })).x.undo.map((k) => k.label);
+  assert.deepEqual(h(true), ['nowy'], 'dawny krok miał jeszcze okno, które stoi teraz na innej zakładce'); assert.deepEqual(h(false), ['dawny', 'nowy']);
 });
 
 test('nic do zapamiętania, popsuty zapis i układ, którego nie ma: pusto, bez błędu', () => {
@@ -48,7 +56,7 @@ test('Ctrl+Z wciśnięte, zanim dom odpowie, czeka na swoją kolej; Start, któr
   const S50 = czytaj('50-shell.js'), kawalki = wytnij(S50, 'function undo() {', 'function redo() {') + wytnij(S50, 'let startCofa = 0;', 'function afterChange() {');
   const swiat = (undo, { gotowe = true, jest = ['a'], odp = [{ ok: true, ruchow: 1 }], ms = 20 } = {}) => { const hh = { undo, redo: [] }, log = [], PRZ = new Map(); let ile = 0;
     const inst = { cofnijZDomu: async () => { log.push('dom?'); await new Promise((ok) => setTimeout(ok, ms)); const w = odp[Math.min(ile++, odp.length - 1)]; log.push('dom: ' + (w && w.ok ? 'cofnięte' : 'nic')); return w; } }; if (gotowe) PRZ.set('a', { inst });
-    const f = new Function('H', 'PRZ', 'allIds', 'jtoast', 'updateUndoUI', 't', 'replaceL', 'logEv', 'validLayout', 'TYPES', 'clone', 'krokZnaki', 'L', kawalki + 'return { undo };')(() => hh, PRZ, () => jest, (x) => log.push(x), () => {}, (x, ...a) => a.reduce((q, v, i) => q.replace(`{${i}}`, v), x), () => log.push('okna'), () => {}, () => true, {}, (x) => x, () => ({}), {});
+    const f = new Function('H', 'PRZ', 'allIds', 'jtoast', 'updateUndoUI', 't', 'replaceL', 'logEv', 'validLayout', 'TYPES', 'clone', 'krokZnaki', 'L', 'PDL_ID', kawalki + 'return { undo };')(() => hh, PRZ, () => jest, (x) => log.push(x), () => {}, (x, ...a) => a.reduce((q, v, i) => q.replace(`{${i}}`, v), x), () => log.push('okna'), () => {}, () => true, {}, (x) => x, () => ({}), {}, { d: 'pulpit', start: 'pulpit-start' });
     return { ...f, hh, log, PRZ, inst }; };
   const czekaj = (ms) => new Promise((ok) => setTimeout(ok, ms)), okna = { label: 'granica', L: {} }, k = (n, start = 'a') => ({ label: n, start });
   const A = swiat([okna, k('kafel 1'), k('kafel 2')]); A.undo(); A.undo(); A.undo(); assert.deepEqual(A.log, ['dom?']); await czekaj(120); assert.deepEqual(A.log, ['dom?', 'dom: cofnięte', 'dom?', 'dom: cofnięte', 'okna', 'Cofnięte: granica']); assert.equal(A.hh.undo.length, 0);

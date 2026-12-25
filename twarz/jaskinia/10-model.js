@@ -1,6 +1,6 @@
 /* ---------- the layout model (pure; no DOM) ----------
-   L = { tree, wins: {id: {type, z, pin, st}}, floats: [{id, x, y, w, h, anchor}], max, focus, stats }
-   tree = {t:'w', id} | {t:'s', d:'row'|'col', r, a, b}
+   L = { tree, wins: {id: {type, z, pin, st}}, floats: [{id, x, y, w, h, anchor}], max, focus, stats, podloga? }
+   tree = {t:'w', id} | {t:'s', d:'row'|'col', r, a, b} | null, and null only over a desk (podloga, below)
    'row' puts a left of b, 'col' puts a above b; r is a's share. Floats are fractions of the stage. */
 const GAP = 4, MINW = 170, MINH = 92, EDGE = 18;
 
@@ -20,6 +20,7 @@ function without(n, id) {
 }
 /* put a new part (one window or several) on one side of the node that `match` finds; share = the new part's share */
 function wrapNode(old, side, NEW, share) {
+  if (!old) return NEW; // an empty desk: the first window of the grid takes the whole field
   if (side === 'left') return row(share, NEW, old);
   if (side === 'right') return row(1 - share, old, NEW);
   if (side === 'top') return col(share, NEW, old);
@@ -27,6 +28,7 @@ function wrapNode(old, side, NEW, share) {
 }
 function wrap(old, side, id, share) { return wrapNode(old, side, leaf(id), share); }
 function wrapNodeWhere(n, match, side, NEW, share) {
+  if (!n) return NEW;
   if (match(n)) return wrapNode(n, side, NEW, share);
   if (n.t === 'w') return n;
   const a = wrapNodeWhere(n.a, match, side, NEW, share), b = wrapNodeWhere(n.b, match, side, NEW, share);
@@ -34,7 +36,7 @@ function wrapNodeWhere(n, match, side, NEW, share) {
 }
 function wrapWhere(n, match, side, id, share) { return wrapNodeWhere(n, match, side, leaf(id), share); }
 const splitAt = (tree, target, side, id, share = 0.5) => wrapWhere(tree, n => n.t === 'w' && n.id === target, side, id, share);
-function mapLeaves(n, f) { return n.t === 'w' ? f(n) : { ...n, a: mapLeaves(n.a, f), b: mapLeaves(n.b, f) }; }
+function mapLeaves(n, f) { return !n ? n : n.t === 'w' ? f(n) : { ...n, a: mapLeaves(n.a, f), b: mapLeaves(n.b, f) }; }
 const swapLeaves = (n, x, y) => mapLeaves(n, l => l.id === x ? leaf(y) : l.id === y ? leaf(x) : l);
 const replaceLeaf = (n, oldId, newId) => mapLeaves(n, l => l.id === oldId ? leaf(newId) : l);
 
@@ -45,7 +47,7 @@ function minSize(n, axis) {
 }
 /* rectangles for every tiled window and every border between two parts */
 function layoutRects(tree, W, H) {
-  const out = { wins: {}, divs: [] };
+  const out = { wins: {}, divs: [] }; if (!tree) return out;
   (function go(n, x, y, w, hh) {
     if (n.t === 'w') { out.wins[n.id] = { x, y, w, h: hh }; return; }
     if (n.d === 'row') {
@@ -111,12 +113,94 @@ const przedTym = f => (przyKrawedzi(f) ? f.przed : miaraF(f)); // from half to h
 function naMiejsce(f, m, przed = przedTym(f)) { const [x, y, w, h] = MIEJSCA[m]; Object.assign(f, { x, y, w, h, przed }); }
 const stoiNa = (f, m) => MIEJSCA[m].every((v, i) => Math.abs(v - [f.x, f.y, f.w, f.h][i]) < PRZY);
 // two works compared and four versions of one lie on exactly these places too, laid there by the code and with nothing to go back to (52b, 52k): beside one he put there himself they are as tall
-const przyLinii = f => przyKrawedzi(f) || Object.keys(MIEJSCA).some(m => stoiNa(f, m));
+const przyLinii = f => !f.odSiatki && (przyKrawedzi(f) || Object.keys(MIEJSCA).some(m => stoiNa(f, m))); // odSiatki: let go of the grid and not touched since, it lies where the grid had it, to the pixel (puscSiatke)
 function przedCale(f) { // from the store: a place it can go back to, or none
   if (!f || f.przed === undefined) return;
   const p = f.przed, ok = p && typeof p === 'object' && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(p[k]));
   if (ok) f.przed = { x: clamp(p.x, -1, 2), y: clamp(p.y, -1, 2), w: clamp(p.w, 0.08, 1), h: clamp(p.h, 0.08, 1) };
   if (!ok || !przyKrawedzi(f)) delete f.przed;
+}
+/* ---- the desk under the windows ----
+   Jozz, 24 Dec 18:15: „potrzebujemy własnego systemu operacyjnego niemal. pulpitu jak windowsie i w linuxach”. Any tab can have a desk under its windows. What lies on it stands in the
+   layout, beside the windows: one Ctrl+Z takes back whichever moved last, and both go together to his other devices, into a copy and into a saved layout. The shapes:
+     { v: 1, d: { uklad: { v: 1, miejsca, grupy, t }, regula } }  a desk of this tab; `d` is the document the view „Start” keeps in the house (przestrzen/stan.mjs)
+     { v: 1, w, h, a }  the same, when what is on it lies in the house as a thing of its own and has not come from there yet (pulpity-w-domu.mjs)
+     { v: 1, start: 1, st }  the view „Start” itself lies under the windows and goes on living in the house; `st` is what a window with it would keep here
+   sama: 1 says that it came by itself, when the last window went, and nothing has been put on it: it goes the same way when a window takes the whole field again. */
+const PODLOGA_RZECZY = 400, PODLOGA_ZNAKOW = 30000; // his whole state goes to the house in 60 KB (stan-w-domu.mjs)
+const nowaPodloga = x => ({ v: 1, d: { uklad: { v: 1, miejsca: {}, grupy: [], t: 0 }, regula: { v: 1, ramki: false, twarz: 'kafel', styk: false, tylko: {}, tlo: { r: 'okno' } } }, ...x });
+const PODLOGA_ZLE = ['__proto__', 'constructor', 'prototype'], PODLOGA_OB = x => !!x && typeof x === 'object' && !Array.isArray(x);
+function czystaPodloga(p) {
+  const ob = v => (PODLOGA_OB(v) ? v : undefined), l = (v, a, b) => clamp(Math.round(v * 10) / 10, a, b);
+  const wpisy = (x, ile, f) => { const o = {}; let n = 0; for (const [k, v] of Object.entries(ob(x) || {})) { if (n >= ile || k.length > 60 || PODLOGA_ZLE.includes(k)) continue; const w = f(v); if (w !== undefined) { o[k] = w; n++; } } return o; };
+  if (!ob(p)) return null;
+  if (p.start) { const s = ob(p.st) || {}, st = {}; for (const k of ['t', 'krok']) if (Number.isFinite(s[k])) st[k] = k === 't' ? clamp(s[k], 0, 1) : s[k]; if (typeof s.miara === 'string' && s.miara.length < 12) st.miara = s.miara; if (s.styk === false) st.styk = false; if (s.uk === null || (typeof s.uk === 'string' && s.uk.length <= 60)) st.uk = s.uk; return { v: 1, start: 1, st }; }
+  if (!ob(p.d)) { const w = /^[0-9a-z]{26}$/.test(typeof p.w === 'string' ? p.w : ''), h0 = typeof p.h === 'string' && p.h.length <= 60; return w || h0 ? { v: 1, ...(w ? { w: p.w } : {}), ...(h0 ? { h: p.h } : {}), ...(Number.isInteger(p.a) ? { a: p.a } : {}), ...(p.czeka ? { czeka: 1 } : {}) } : null; } // only a sign of what the house holds or is still to get (pulpity-w-domu.mjs): the one who has the rest knows it by this
+  const u = ob(p.d.uklad) || {}, R = ob(p.d.regula) ? { ...p.d.regula } : { ...nowaPodloga().d.regula }, z = v => (v === 'regula' || v === 'agent' ? { z: v } : {});
+  const miejsca = wpisy(u.miejsca, PODLOGA_RZECZY, m => (ob(m) && Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: l(m.x, -2e4, 2e4), y: l(m.y, -2e4, 2e4), ...(Number.isFinite(m.w) ? { w: l(m.w, 24, 6000) } : {}), ...(Number.isFinite(m.h) ? { h: l(m.h, 20, 6000) } : {}), ...z(m.z) } : undefined));
+  for (const k of Object.keys(R)) if (PODLOGA_ZLE.includes(k)) delete R[k];
+  if (R.dodane !== undefined) R.dodane = wpisy(R.dodane, 300, ob);
+  if (R.tylko !== undefined) R.tylko = wpisy(R.tylko, PODLOGA_RZECZY, v => (v ? 1 : undefined));
+  const grupy = (Array.isArray(u.grupy) ? u.grupy : []).filter(g => ob(g) && g.id != null && Array.isArray(g.czlonkowie)).slice(0, 100), d = { uklad: { v: 1, miejsca, grupy, t: Number.isFinite(u.t) ? clamp(u.t, 0, 1) : 0 }, regula: R };
+  for (let k = Object.keys(R.dodane || {}); k.length && JSON.stringify(d).length > PODLOGA_ZNAKOW * 1.5;) { const x = k.pop(); delete R.dodane[x]; delete miejsca[x]; } // more than the page itself ever lets in (54c-podloga.js): somebody else has written it
+  return { v: 1, d, ...(p.sama && !podlogaMaCos({ d }) ? { sama: 1 } : {}) };
+}
+const podlogaMaCos = p => !!p && (!!p.start || !p.d || ['dodane', 'tylko'].some(k => Object.keys((p.d.regula && p.d.regula[k]) || {}).length > 0));
+const bezPustejPodlogi = L => { if (L.tree && L.podloga && L.podloga.sama) delete L.podloga; };
+/* A desk with no window in a grid has `tree: null`, and to a Jaskinia from before the desks such a layout is broken: it throws the tab into the trash and tells
+   the house so. An open page never renews itself (his phone, a second tab, the older page under /dom/), so a face from yesterday may live here for days.
+   Outside this page's memory, in the browser's and the house's state, such a layout therefore carries one empty window; coming in, it goes away again.
+   An older face keeps `podloga` as it found it, because it does not look into what it does not know (worker/dawna-twarz.test.mjs). */
+const oknoDlaDawnych = sp => 'pdl-' + sp.id;
+const naDrut = st => (st.spaces.some(sp => !sp.L.tree) ? { ...st, spaces: st.spaces.map(sp => { if (sp.L.tree) return sp; const id = oknoDlaDawnych(sp); return { ...sp, L: { ...sp.L, tree: leaf(id), wins: { ...sp.L.wins, [id]: { type: 'wybor', z: 1, pin: null, st: { podPulpitem: 1 } } } } }; }) } : st);
+function zDrutu(sp) {
+  const L1 = sp && sp.L, id = L1 && L1.podloga && L1.tree && L1.tree.t === 'w' ? L1.tree.id : null, w = id && (L1.wins || {})[id];
+  if (!w || w.type !== 'wybor' || !(w.st && w.st.podPulpitem)) return sp; // he put something in it there: it is a window like any other
+  const { [id]: _, ...wins } = L1.wins; return { ...sp, L: { ...L1, tree: null, wins, ...(L1.focus === id ? { focus: null } : {}), ...(L1.max === id ? { max: null } : {}) } };
+}
+/* every window of the grid lets go of it and lies exactly where it stood, to the pixel, and under them is a desk */
+function puscSiatke(L, W, H, pole = H) { // H: how high the grid stood, pole: the field a float is a share of (over a desk the grid ends above the strip)
+  if (!L.tree || !W || !H) return false; const R = layoutRects(L.tree, W, H).wins;
+  L.floats = [...leafIds(L.tree).map(id => ({ id, x: R[id].x / W, y: R[id].y / pole, w: R[id].w / W, h: R[id].h / pole, anchor: null, odSiatki: 1 })), ...L.floats];
+  L.tree = null; if (L.podloga) delete L.podloga.sama; else L.podloga = nowaPodloga(); return true;
+}
+/* and back: the windows as they lie → a grid with the same neighbours. A cut goes where it crosses the fewest of them, the share is the place where they part */
+function drzewoZMiejsc(l) {
+  if (!l.length) return null; if (l.length === 1) return leaf(l[0].id); let naj = null;
+  for (const [d, a, s] of [['row', 'x', 'w'], ['col', 'y', 'h']]) {
+    const po = l.slice().sort((p, q) => p[a] + p[s] / 2 - q[a] - q[s] / 2), od = Math.min(...l.map(o => o[a])), dl = Math.max(1e-6, Math.max(...l.map(o => o[a] + o[s])) - od);
+    for (let i = 1; i < po.length; i++) {
+      const A = po.slice(0, i), B = po.slice(i), kA = Math.max(...A.map(o => o[a] + o[s])), pB = Math.min(...B.map(o => o[a])), nach = Math.max(0, kA - pB) / dl, r = clamp((clamp((kA + pB) / 2, od, od + dl) - od) / dl, 0.12, 0.88), zle = nach * 4 + Math.abs(0.5 - i / po.length) * 0.02;
+      if (!naj || zle < naj.zle - 1e-9) naj = { zle, d, r, A, B };
+    }
+  }
+  return { t: 's', d: naj.d, r: naj.r, a: drzewoZMiejsc(naj.A), b: drzewoZMiejsc(naj.B) };
+}
+function zlozWSiatke(L, W, H) {
+  const wolne = L.floats.filter(f => !f.przy), R = L.tree ? layoutRects(L.tree, W, H).wins : {}; if (!wolne.length) return false;
+  L.tree = drzewoZMiejsc([...Object.entries(R).map(([id, r]) => ({ id, ...r })), ...wolne.map(f => ({ id: f.id, x: clamp(f.x, 0, 0.98) * W, y: clamp(f.y, 0, 0.98) * H, w: f.w * W, h: f.h * H }))]);
+  L.floats = L.floats.filter(f => f.przy); if (L.podloga && !podlogaMaCos(L.podloga) && JSON.stringify(L.podloga.d.regula.tlo || 0) === JSON.stringify(nowaPodloga().d.regula.tlo)) delete L.podloga; // nothing of his on it: a grid as before
+  return true;
+}
+/* Where a window opened on a desk stands: the first free place from the left, edge to edge with what already stands there, not on the others and, while there is room, not on what lies on the
+   desk. Nothing that stands is moved for it. When there is less room it comes smaller, each side on its own, down to a size that can still be read; only then over the rest, and never exactly
+   on another one. All in px of the field; zajete: windows, ikony: what lies on the desk */
+function wolneMiejsceOkna(chce, pole, zajete = [], ikony = []) {
+  const M = 14, D = 12, S = [1, 0.85, 0.7, 0.55, 0.42, 0.33], nach = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)), suma = (a, l) => l.reduce((n, b) => n + nach(a, b), 0), byly = new Set();
+  const wys = (w, h) => Math.round(clamp(Math.min(h, chce.prop ? w * chce.prop : h), Math.min(220, pole.h - 2 * M), pole.h - 2 * M)), rozm = (a, b) => { const w = Math.round(clamp(chce.w * a, Math.min(300, pole.w - 2 * M), pole.w - 2 * M)); return { w, h: wys(w, chce.h * b) }; }; // prop: a picture is not taller than its width asks for
+  const pary = S.flatMap(a => S.map(b => ({ ...rozm(a, b), s: a * b, r: Math.abs(a - b) }))).sort((p, q) => q.s - p.s || p.r - q.r).filter(r => !byly.has(r.w + 'x' + r.h) && byly.add(r.w + 'x' + r.h));
+  const siatka = (os, dl, l) => [...new Set([...Array.from({ length: Math.max(1, Math.floor((pole[dl] - 2 * M) / 24)) }, (_, i) => M + i * 24), ...l.map(o => Math.round(o[os] + o[dl] + D))])].filter(v => v >= M).sort((a, b) => a - b), XS = siatka('x', 'w', zajete), YS = siatka('y', 'h', zajete);
+  const wolny = (k, l) => !l.some(b => nach({ x: k.x - D / 2, y: k.y - D / 2, w: k.w + D, h: k.h + D }, b) > 0);
+  const szukaj = (r, l) => { for (const x of XS) { if (x + r.w > pole.w - M + 0.5) break; for (const y of YS) { if (y + r.h > pole.h - M + 0.5) break; const k = { x, y, w: r.w, h: r.h }; if (wolny(k, l)) return rosnij(k, l); } } return null; };
+  const rosnij = (k, l) => { // what is left beside it stays for the next window; when that is too little for any, this one takes it
+    const wolne = (o0, d0, o1, d1) => Math.min(pole[d0] - M, ...l.filter(b => b[o1] < k[o1] + k[d1] + D && b[o1] + b[d1] > k[o1] - D && b[o0] >= k[o0] + k[d0]).map(b => b[o0] - D)) - k[o0];
+    for (const [o0, d0, o1, d1, min] of [['x', 'w', 'y', 'h', 300], ['y', 'h', 'x', 'w', 220]]) { const v = wolne(o0, d0, o1, d1); if (v > k[d0] && v - k[d0] < min + D) k[d0] = Math.round(Math.max(k[d0], Math.min(v, chce[d0] * 1.25))); } return k;
+  };
+  for (const r of pary) { if (r.s < 0.49) break; const m = szukaj(r, [...zajete, ...ikony]); if (m) return m; }
+  for (const r of pary) { const m = szukaj(r, zajete); if (m) return m; }
+  const { w, h } = rozm(0.85, 0.85); let naj = null;
+  for (const x of XS) for (const y of YS) { if (x + w > pole.w - M + 0.5 || y + h > pole.h - M + 0.5) continue; const na = zajete.some(b => Math.abs(b.x - x) < 28 && Math.abs(b.y - y) < 28) ? pole.w * pole.h : 0, c = suma({ x, y, w, h }, zajete) + na + (x + y) * 40; if (!naj || c < naj.c) naj = { c, x, y }; }
+  return naj ? { x: naj.x, y: naj.y, w, h } : { x: M, y: M, w, h };
 }
 /* ---- structural changes; each returns true when the layout changed ---- */
 function moveTiled(L, id, target, zone) {
@@ -254,9 +338,9 @@ function wrocNaMiejsce(L, node, przed, byly, W, H) {
   return true;
 }
 function floatOut(L, id, rect) {
-  if (!hasLeaf(L.tree, id) || leafIds(L.tree).length < 2) return false;
+  if (!hasLeaf(L.tree, id)) return false;
   const anchor = anchorOf(L.tree, id);
-  L.tree = without(L.tree, id);
+  L.tree = without(L.tree, id); if (!L.tree) L.podloga ||= nowaPodloga({ sama: 1 }); // the last of the grid: under it is a desk
   L.floats.push({ id, x: rect.x, y: rect.y, w: rect.w, h: rect.h, anchor });
   return true;
 }
@@ -309,11 +393,7 @@ function closeWin(L, id) {
   const fi = L.floats.findIndex(f => f.id === id);
   if (fi >= 0) L.floats.splice(fi, 1);
   else if (!hasLeaf(L.tree, id)) return false;
-  else if (leafIds(L.tree).length < 2) { // the last tiled window stays, emptied
-    L.wins[id] = { type: 'wybor', z: 1, pin: null, st: {} };
-    if (L.max === id) L.max = null;
-    return true;
-  } else L.tree = without(L.tree, id);
+  else { L.tree = without(L.tree, id); if (!L.tree) L.podloga ||= nowaPodloga({ sama: 1 }); } // the last one uncovers a desk; until 24 Dec an empty window with a list of kinds stood there
   const czworka = L.wins[id].st && L.wins[id].st.wariant, pierwszy = L.wins[id].st && L.wins[id].st.wraca;
   delete L.wins[id];
   if (L.max === id) L.max = null;
@@ -358,14 +438,16 @@ function drzewoCale(n) {
 }
 /* repair whatever came back from storage; false = unusable */
 function validLayout(L, known) {
-  if (!L || typeof L !== 'object' || !L.tree || !L.wins || typeof L.wins !== 'object') return false;
-  if (!drzewoCale(L.tree)) return false; const ids = leafIds(L.tree);
+  if (!L || typeof L !== 'object' || !L.wins || typeof L.wins !== 'object') return false;
+  if (L.podloga !== undefined) { const p = czystaPodloga(L.podloga) || (!L.tree && PODLOGA_OB(L.podloga) ? nowaPodloga() : null); if (p) L.podloga = p; else delete L.podloga; } // a broken desk under windows that need one: an empty one, and the windows stay
+  if (!L.tree) { if (!L.podloga && !(L.tree === null && Array.isArray(L.floats))) return false; L.podloga ||= nowaPodloga({ sama: 1 }); L.tree = null; } // no grid and no desk: the last window went on one device and the desk on the other. The free windows stay
+  if (L.tree && !drzewoCale(L.tree)) return false; const ids = leafIds(L.tree); bezPustejPodlogi(L);
   L.floats = Array.isArray(L.floats) ? L.floats.filter(f => f && typeof f.id === 'string' && L.wins[f.id] && !ids.includes(f.id)) : [];
   // a panel stands at a window of this layout, one at each, never at another panel; one without its window goes
   const przy = new Set(), wolne = new Set([...ids, ...L.floats.filter(f => !f.przy).map(f => f.id)]);
   L.floats = L.floats.filter(f => { if (!f.przy) return true; if (!wolne.has(f.przy) || przy.has(f.przy)) return false; przy.add(f.przy); f.szer = clamp(+f.szer || 300, 160, 900); return true; });
   // a float may stand past an edge (8 Dec: it goes wherever the hand takes it); the range only keeps garbage out
-  for (const f of L.floats) { f.w = clamp(+f.w || 0.4, 0.08, 1); f.h = clamp(+f.h || 0.4, 0.08, 1); f.x = clamp(+f.x || 0, -1, 2); f.y = clamp(+f.y || 0, -1, 2); przedCale(f); }
+  for (const f of L.floats) { f.w = clamp(+f.w || 0.4, 0.08, 1); f.h = clamp(+f.h || 0.4, 0.08, 1); f.x = clamp(+f.x || 0, -1, 2); f.y = clamp(+f.y || 0, -1, 2); przedCale(f); if (f.odSiatki !== undefined && f.odSiatki !== 1) delete f.odSiatki; }
   for (const id of [...ids, ...L.floats.map(f => f.id)]) {
     const w = L.wins[id];
     if (!w || typeof w !== 'object') return false;
@@ -382,6 +464,7 @@ function validLayout(L, known) {
     if (!known[w.type]) { w.lost = { ...(w.lost && typeof w.lost === 'object' ? w.lost : {}), type: String(w.type) }; w.type = 'wybor'; }
     w.z = clamp(+w.z || 1, 0.5, 2.5);
     w.st = w.st && typeof w.st === 'object' ? w.st : {};
+    if (w.pas !== undefined && !Number.isFinite(w.pas)) delete w.pas; // its place on the strip (54b-na-starcie.js)
     if (w.pin && !R[w.pin]) { w.lost = { ...(w.lost && typeof w.lost === 'object' ? w.lost : {}), pin: String(w.pin) }; w.pin = null; }
   }
   for (const k of Object.keys(L.wins)) if (!ids.includes(k) && !L.floats.some(f => f.id === k)) delete L.wins[k];
