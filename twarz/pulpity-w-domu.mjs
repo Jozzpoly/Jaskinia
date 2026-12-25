@@ -99,6 +99,7 @@ export const waga = (x) => enc.encode(JSON.stringify(zamien(x, (p) => (zTrescia(
 export function lzejszyStan(stan, granica) {
   const s = JSON.parse(JSON.stringify(stan)), lista = (x) => (Array.isArray(x) ? x : []), z = [...lista(s.saved), ...lista(s.trash).filter((x) => x && x.kind === 'saved').map((x) => x.data)].filter((x) => x && x.data && x.data.notes && typeof x.data.notes === 'object'), zywe = s.notes || {}, tekst = (n) => (typeof n === 'string' ? n : (n && n.text) || ''), bez = new Set();
   for (const x of z) for (const [id, n] of Object.entries(x.data.notes)) if (zywe[id] && zywe[id].text === tekst(n)) delete x.data.notes[id];
+  if (waga(s) > granica && s.ust) for (const k of Object.keys(s.ust)) if (k.startsWith('przejazd.')) delete s.ust[k]; // przejazd (52l-przejazd.js) da się przejechać jeszcze raz, notatki nikt drugi raz nie napisze; w przeglądarce, w której jechał, zostaje
   let ile = waga(s); const l = z.flatMap((x) => Object.entries(x.data.notes).map(([id, n]) => ({ x, id, b: enc.encode(JSON.stringify(n)).length }))).sort((p, q) => q.b - p.b);
   for (const q of l) { if (ile <= granica) break; delete q.x.data.notes[q.id]; ile -= q.b; bez.add(String(q.x.name || '')); } // szacunek z góry: każdy tekst waży co najmniej tyle
   return waga(s) <= granica ? { stan: s, bez: [...bez] } : null;
