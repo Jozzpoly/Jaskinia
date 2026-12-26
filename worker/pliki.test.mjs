@@ -8,13 +8,19 @@ import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { policzUstawienia } from './ustawienia.mjs';
-import { NAJWIEKSZY_PLIK, NAJWIECEJ_BAJTOW_NA_DOBE, NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, naBase64, zBase64, rozmiarZBase64 } from './pliki.mjs';
+import { NAJWIEKSZY_PLIK, dobaBajtow, CZESC_WOLNEGO, DOBA_PODGLADU, naBase64, zBase64, rozmiarZBase64 } from './pliki.mjs';
+import { SUFIT_BAZY } from './budzet.mjs';
 import { pasuje } from '../public/pokretla.mjs';
 
-async function swiat(uczestnicy = ['agent-a']) {
+const DOBA = dobaBajtow(); // świat próby nie zna rozmiaru bazy, więc liczy ją jak pustą
+// licznik całego Miejsca, przy którym doba jest pełna: granica rośnie o tyle, ile już dziś wgrano (o tyle samo ubyło wolnego), więc pełna doba to wolne * m / (1 - m)
+const ZAPAS = 1e6; // granica rośnie też o to, co próba wgrała wcześniej
+const PELNE = Math.ceil(SUFIT_BAZY.miejsce * 0.75 * CZESC_WOLNEGO.miejsce / (1 - CZESC_WOLNEGO.miejsce));
+
+async function swiat(uczestnicy = ['agent-a'], opcje = {}) {
   let t = Date.UTC(2026, 10, 18, 1, 0, 0);
   const r = new Rdzen(sqlZNode(), { wlasciciel: 'jozz', teraz: () => (t += 1000) });
-  const s = new Srodowisko(r);
+  const s = new Srodowisko(r, opcje);
   await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy }));
   const ok = (w) => { assert.equal(w.ok, true, JSON.stringify(w)); return w; };
   const bajty = (ile, ziarno = 7) => { const u = new Uint8Array(ile); for (let i = 0; i < ile; i++) u[i] = (i * 31 + ziarno) & 255; return u; };
@@ -42,7 +48,7 @@ test('PL1. bajty wchodzą jako niezmienny zapis: ten sam plik to ten sam odcisk;
   assert.equal(zaDuzy.status, 413);
   assert.match(zaDuzy.blad, /najwyżej 1500000/);
   // dobowa granica bajtów chroni magazyn i mówi, kiedy wraca
-  r.ustawMeta('bajty:' + new Date(r.teraz()).toISOString().slice(0, 10), String(NAJWIECEJ_BAJTOW_NA_DOBE - 10));
+  r.ustawMeta('bajty:' + new Date(r.teraz()).toISOString().slice(0, 10), String(PELNE + ZAPAS));
   const ponad = await s.bajty('agent-a', bajty(100, 9), { op: 'pl1-ponad-dobowa' });
   assert.equal(ponad.status, 429, JSON.stringify(ponad));
   assert.match(ponad.blad, /dobowa granica/);
@@ -216,7 +222,7 @@ test('PL9. dobowe granice liczą tylko nowe bajty i są trzy: Miejsce, wszyscy p
   ok(await s.bajty('jozz', bajty(700, 62), { op: 'pl9-wlasciciel-1' }));
   assert.deepEqual([r.meta(dzien), r.meta(dzien + ':inni'), r.meta(dzien + ':jozz')], ['50700', '50000', null], 'właściciel nie zużywa części pozostałych i nie ma własnej granicy poza granicą Miejsca');
   // jeden agent przy swojej granicy: on staje, drugi agent i właściciel nie
-  r.ustawMeta(dzien + ':agent-a', String(NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE - 10));
+  r.ustawMeta(dzien + ':agent-a', String(DOBA.uczestnik + ZAPAS));
   const swoja = await s.bajty('agent-a', bajty(100, 63), { op: 'pl9-ponad-swoja' });
   assert.equal(swoja.status, 429, JSON.stringify(swoja));
   assert.match(swoja.blad, /wgrałeś dziś/);
@@ -224,13 +230,13 @@ test('PL9. dobowe granice liczą tylko nowe bajty i są trzy: Miejsce, wszyscy p
   ok(await s.bajty('agent-b', bajty(100, 64), { op: 'pl9-drugi-agent' }));
   ok(await s.bajty('jozz', bajty(100, 65), { op: 'pl9-wlasciciel-2' }));
   // wszyscy poza właścicielem przy wspólnej granicy: agenci stają, właściciel nie
-  r.ustawMeta(dzien + ':inni', String(NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE - 10));
+  r.ustawMeta(dzien + ':inni', String(DOBA.inni + ZAPAS));
   const wspolna = await s.bajty('agent-b', bajty(100, 66), { op: 'pl9-ponad-wspolna' });
   assert.equal(wspolna.status, 429, JSON.stringify(wspolna));
   assert.match(wspolna.blad, /poza właścicielem/);
   ok(await s.bajty('jozz', bajty(100, 67), { op: 'pl9-wlasciciel-3' }));
   // granica całego Miejsca zatrzymuje także właściciela
-  r.ustawMeta(dzien, String(NAJWIECEJ_BAJTOW_NA_DOBE - 10));
+  r.ustawMeta(dzien, String(PELNE + ZAPAS));
   const cale = await s.bajty('jozz', bajty(100, 68), { op: 'pl9-ponad-miejsce' });
   assert.equal(cale.status, 429, JSON.stringify(cale));
   assert.match(cale.blad, /to Miejsce przyjęło dziś/);
@@ -312,7 +318,7 @@ test('PL11. kod gościa liczy się do tych samych dobowych granic co pliki: tylk
   ok(await s.bajty('agent-a', bajty(1000, 71), { op: 'pl11-plik' }));
   assert.equal(r.meta(dzien + ':agent-a'), String(rozmiar + 1000), 'kod i pliki liczą się do tych samych liczników');
   // jeden agent przy swojej granicy: jego nowy kod staje, znany kod przechodzi, drugi agent i właściciel nie stają
-  r.ustawMeta(dzien + ':agent-a', String(NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE - 10));
+  r.ustawMeta(dzien + ':agent-a', String(DOBA.uczestnik + ZAPAS));
   const swoja = await s.kod('agent-a', strona(100, 'b'), { op: 'pl11-ponad-swoja' });
   assert.equal(swoja.status, 429, JSON.stringify(swoja));
   assert.match(swoja.blad, /wgrałeś dziś/);
@@ -321,13 +327,13 @@ test('PL11. kod gościa liczy się do tych samych dobowych granic co pliki: tylk
   ok(await s.kod('agent-b', strona(100, 'c'), { op: 'pl11-drugi-agent' }));
   ok(await s.kod('jozz', strona(100, 'd'), { op: 'pl11-wlasciciel-1' }));
   // wszyscy poza właścicielem przy wspólnej granicy: agenci stają, właściciel nie
-  r.ustawMeta(dzien + ':inni', String(NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE - 10));
+  r.ustawMeta(dzien + ':inni', String(DOBA.inni + ZAPAS));
   const wspolna = await s.kod('agent-b', strona(100, 'e'), { op: 'pl11-ponad-wspolna' });
   assert.equal(wspolna.status, 429, JSON.stringify(wspolna));
   assert.match(wspolna.blad, /poza właścicielem/);
   ok(await s.kod('jozz', strona(100, 'f'), { op: 'pl11-wlasciciel-2' }));
   // granica całego Miejsca zatrzymuje także właściciela, i kod, i plik
-  r.ustawMeta(dzien, String(NAJWIECEJ_BAJTOW_NA_DOBE - 10));
+  r.ustawMeta(dzien, String(PELNE + ZAPAS));
   const cale = await s.kod('jozz', strona(100, 'g'), { op: 'pl11-ponad-miejsce' });
   assert.equal(cale.status, 429, JSON.stringify(cale));
   assert.match(cale.blad, /to Miejsce przyjęło dziś/);
@@ -335,15 +341,42 @@ test('PL11. kod gościa liczy się do tych samych dobowych granic co pliki: tylk
 });
 
 test('PL12. pęknięcie z raportu Neona (24 XI): uczestnik nie zapełni bazy kodem gości; szósty nowy kod po 1,9 MB tego samego dnia dostaje 429, a czytelne zdanie mówi dlaczego', async () => {
-  const { r, s, ok } = await swiat(['agent-a']);
+  const { r, s, ok } = await swiat(['agent-a'], { podglad: true }); // podgląd ma jawne klucze i zostaje przy dziesięciu megabajtach
   const dzien = 'bajty:' + new Date(r.teraz()).toISOString().slice(0, 10);
   const duzy = (i) => '<!doctype html><title>' + i + '</title><p>' + String(i).repeat(1900000) + '</p>';
   for (let i = 1; i <= 5; i++) ok(await s.kod('agent-a', duzy(i), { op: 'pl12-duzy-kod-' + i }));
   const szosty = await s.kod('agent-a', duzy(6), { op: 'pl12-duzy-kod-6' });
   assert.equal(szosty.status, 429, JSON.stringify({ status: szosty.status, blad: szosty.blad }));
   assert.match(szosty.blad, /wgrałeś dziś .* bajtów nowych plików i kodu gości; dobowa granica to 10485760/);
-  assert.ok(Number(r.meta(dzien + ':agent-a')) <= NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, 'licznik nie przekracza granicy');
+  assert.ok(Number(r.meta(dzien + ':agent-a')) <= DOBA_PODGLADU.uczestnik, 'licznik nie przekracza granicy');
   // przez drzwi HTTP to ta sama odmowa z tym samym kodem odpowiedzi
   const h = await obsluzSrodowisko(s, new Request('https://proba.example/api/srodowisko/kod?op=pl12-przez-drzwi', { method: 'POST', headers: { 'x-kto': 'agent-a', 'content-type': 'text/html' }, body: duzy(7) }));
   assert.equal(h.status, 429);
+});
+
+test('PL13. doba jest częścią miejsca, które w bazie naprawdę zostało: nie maleje od samego wgrywania, a najdłuższa pętla nigdy nie zapełni bazy', () => {
+  const dzis = dobaBajtow({ rozmiar: 83e6 });
+  assert.ok(dzis.uczestnik > 65e6 && dzis.uczestnik < 72e6, 'przy 83 MB z 1 GB jeden uczestnik ma ok. 69 MB na dobę: ' + dzis.uczestnik);
+  assert.ok(dzis.uczestnik < dzis.inni && dzis.inni < dzis.miejsce, 'jeden nie zamknie wgrywania pozostałym, a wszyscy razem właścicielowi');
+  const wgrane = 40e6, po = dobaBajtow({ rozmiar: 83e6 + wgrane * 4 / 3, dzis: wgrane });
+  for (const k of ['miejsce', 'inni', 'uczestnik']) assert.ok(Math.abs(po[k] - dzis[k]) <= 1, `${k}: po wgraniu 40 MB granica tej samej doby stoi (${dzis[k]} i ${po[k]})`);
+  // sto dni, każdego obie pule do pełna: baza nie dochodzi do sufitu, a doba maleje z nią
+  let rozmiar = 83e6; const doby = [];
+  for (let d = 0; d < 100; d++) { const g = dobaBajtow({ rozmiar }).miejsce; doby.push(g); rozmiar += 2 * g * 4 / 3; assert.ok(rozmiar < SUFIT_BAZY.miejsce, `dzień ${d}: ${rozmiar}`); }
+  assert.ok(doby.every((g, i) => !i || g <= doby[i - 1]));
+  assert.deepEqual(dobaBajtow({ rozmiar: 2e9 }), { miejsce: 0, inni: 0, uczestnik: 0 }, 'pełna baza niczego nie obiecuje');
+  assert.deepEqual(dobaBajtow({ rozmiar: 5e6, podglad: true }), DOBA_PODGLADU, 'podgląd zostaje przy małej dobie: 5 GB konta jest wspólne z domem');
+});
+
+test('PL14. kto wydaje, widzi przed wysłaniem, ile jeszcze dziś wejdzie; gość tej liczby nie ma', async () => {
+  const { s, ok, bajty, pytanie } = await swiat(['agent-a']);
+  ok(await s.bajty('agent-a', bajty(500000, 81), { op: 'pl14-plik' }));
+  const w = s.wysylkaDzis('agent-a');
+  assert.equal(w.pliki_i_kod.wgrane, 500000); assert.equal(w.duze_stany.wgrane, 0);
+  assert.equal(w.pliki_i_kod.zostalo, w.pliki_i_kod.granica - 500000);
+  assert.equal(s.wysylkaDzis('ktos-obcy'), null);
+  assert.equal(s.wysylkaDzis('jozz').pliki_i_kod.wgrane, 500000, 'właściciel ma tylko granicę całego Miejsca, a w niej jest też praca agentów');
+  const opis = async (kto) => (await (await obsluzSrodowisko(s, new Request('https://proba.example/api/srodowisko/opis?czesci=budzet', { headers: kto ? { 'x-kto': kto } : {} }), { budzet: { dzien: 'x' } })).json()).budzet;
+  assert.equal((await opis('agent-a')).wysylka.pliki_i_kod.wgrane, 500000);
+  assert.equal((await opis(null)).wysylka, undefined);
 });
