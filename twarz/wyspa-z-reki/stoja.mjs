@@ -1,7 +1,7 @@
 // Co stoi na wyspie (26 XII 2026, Opus czatu): z listy ruchów robi rzeczy z miejscem i kątem. Rzecz nie pamięta wysokości, tylko miejsce: gdy ziemia pod nią urośnie, stoi wyżej.
 import { PX, BOK, MORZE, pedzel, czytajDroge } from './ruchy.mjs'; import { regula } from './sciany.mjs'; import { RZECZY } from './rzeczy.mjs';
 // Pędzel „Posadź”: z czego jest taki zagajnik i jak często
-export const LASY = { sosny: { n: 'Sosny', z: [['sosna', 1], ['krzak', 0.3]] }, deby: { n: 'Dęby', z: [['dab', 1], ['krzak', 0.4]] }, krzaki: { n: 'Krzaki', z: [['krzak', 1.3]] }, glazy: { n: 'Głazy', z: [['glaz', 1]] } };
+export const LASY = { sosny: { n: 'Bór', z: [['sosna', 1], ['krzak', 0.3]] }, deby: { n: 'Las liściasty', z: [['dab', 1], ['krzak', 0.4]] }, krzaki: { n: 'Krzaki', z: [['krzak', 1.3]] }, glazy: { n: 'Głazy', z: [['glaz', 1]] } };
 // Od wersji 2 las jest z prawdziwych drzew i mieszany, bo jednego gatunku nikt nie sadzi: świerk trzyma się sosny, leszczyna i brzoza dębu
 const LASY2 = { sosny: [['sosnaZ', 0.75], ['swierkZ', 0.4], ['krzak', 0.16]], deby: [['dabZ', 0.7], ['brzozaZ', 0.4], ['leszczynaZ', 0.3], ['krzak', 0.14]] };
 const hasz = (a, b, c) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); h = Math.imul(h ^ (h >>> 15), 1540483477); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
