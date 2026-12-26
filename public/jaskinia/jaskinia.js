@@ -29234,7 +29234,7 @@ function coNowego() {
   const teraz = Date.now(), od = teraz - CN_DNI, rzeczy = [], wersje = new Map(), swieze = kiedy => kiedy > od && kiedy < teraz + 36e5; // the hour: a clock on his desk that is late hides nothing
   for (const r of PRACE.lista || []) {
     const p = pracaZ(r), g = p && R_narzedzie(p.gosc), kiedy = Date.parse(r.utworzono) || 0;
-    if (p && !p.jego && g && swieze(kiedy)) rzeczy.push({ k: p.id, kiedy, co: p.nazwa, zdanie: p.opis || t('Praca w narzędziu „{0}”.', g.tytul), kto: p.od, rzecz: p.id, obraz: () => pracaObraz(p, 'duza') });
+    if (p && !p.jego && g && swieze(kiedy)) rzeczy.push({ k: p.id, kiedy, co: p.nazwa, zdanie: p.opis || t('Praca w narzędziu „{0}”.', g.tytul), kto: p.od, rzecz: p.id, praca: 1, obraz: () => pracaObraz(p, 'duza') });
   }
   for (const p of PULPITY.lista || []) if (!p.jego && !p.gotowe && swieze(p.od)) // a desk with every step done is behind us, not something to take in hand
     rzeczy.push({ k: p.id, kiedy: p.od, co: p.nazwa, zdanie: p.poco || t('Okna ułożone do jednej roboty.'), kto: p.kto, rzecz: p.id, obraz: () => cnRama(pulpitMini(p.szkic, 'duza')) });
@@ -29299,7 +29299,7 @@ function cnWiersz(n, nowe) {
     dawne.length ? h('details', { class: 'cn-d' }, h('summary', { text: t('wcześniej: {0}', dawne.length) }), h('ul', null, dawne.slice(0, 12).map(x => h('li', null, x.tekst, h('small', { text: ' ' + ago(Math.round(x.kiedy / 1000)) }))))) : null);
 }
 function renderCoNowego(box, c) {
-  const root = h('div', { class: 'wr cn' }), od = cnDotad(); let zywe = true, bylo = '', zegar = 0, obrazy = 0;
+  const root = h('div', { class: 'wr cn' }), od = cnDotad(); let zywe = true, bylo = '', zegar = 0, obrazy = 0; const zOb = new Set(rzJson(KEY_CN_OB, []));
   box.append(root);
   const kreska = () => h('p', { class: 'cn-kreska' }, h('span', { text: t('to już widziałeś') }));
   // the newest first, so what he has not seen always stands above the line
@@ -29310,8 +29310,8 @@ function renderCoNowego(box, c) {
     if (klucz === bylo) return; // what the house repeats builds nothing anew: a film under the mouse goes on
     bylo = klucz; const top = root.scrollTop, ile = miejsceJa ? rzeczy.filter(n => n.kiedy > od).length : 0;
     // the big one is a thing to take in hand, and it has a picture: until 26 Dec the largest place of the window he likes best held a grey plan of a desk he had already finished.
-    // Which things have one is known from the last time they stood here, so nothing changes places under his eyes; what changed in Jaskinia itself always has it
-    const nowe0 = rzeczy.slice(0, ile || undefined), zOb = new Set(rzJson(KEY_CN_OB, [])), i0 = [n => n.rzecz && zOb.has(n.k), n => n.link || zOb.has(n.k), n => n.rzecz].map(f => nowe0.findIndex(f)).find(i => i >= 0); if (i0 > 0) rzeczy.unshift(...rzeczy.splice(i0, 1));
+    // A work is drawn by its tool; whether a tool has one is known from the last time it stood here, so nothing changes places under his eyes; what changed in Jaskinia itself always has it
+    const nowe0 = rzeczy.slice(0, ile || undefined), i0 = [n => n.praca || n.rzecz && zOb.has(n.k), n => n.link || zOb.has(n.k), n => n.rzecz].map(f => nowe0.findIndex(f)).find(i => i >= 0); if (i0 > 0) rzeczy.unshift(...rzeczy.splice(i0, 1));
     const karty = zKreska(rzeczy, (n, nowe, i) => cnKarta(n, nowe, !i)), wiersze = zKreska(wersje, cnWiersz);
     root.replaceChildren(...[
       !rzeczy.length && !wersje.length ? h('p', { class: 'wr-wstep', text: guests.list ? t('Przez ostatnie dwa tygodnie nic nowego tu nie przybyło.') : t('Zaglądam do domu…') }) : null,
@@ -30559,6 +30559,9 @@ function oknaPoLinku(przed, skad = null, tylko = null) {
 /* What he opens in „Co nowego” is a window like one opened from Start or with Ctrl+K: it stays when the next one comes, and it is there when the browser is opened again. Until 24 Dec it
    was taken for the window of a link, which lives as long as this card of the browser: the game and the notes came back in the morning, the drone from „Co nowego” did not */
 function oknoSwoje(id) { const w = L.wins[id]; if (w && w.link) { delete w.link; persist(); } }
+/* Whose browser this is decides how a work opens: his own to go on with, anybody else's to look at. The door sometimes answers after the thing does, and then his own work stood before him
+   only to be looked at (one time in three in proby/reka/linki-po-kolei.cjs, found 26 Dec) */
+const kimJest = async () => { if (miejsceJa === null) await drzwiStart; if (miejsceJa === null) await askDoor(); };
 /* something of his that only this browser holds: steps in a work the house does not have, changes to one he only looked at, or the rides he has recorded (52l) */
 function maSwoje(id) { const e = LIVE.get(id), p = e && e.zywa ? ZYWE.get(e.zywa) : null; return !!(e && (e.pracaZmieniona || arr(e.przebiegi).length)) || !!(p && !p.dom && p.d.kroki.length); }
 oknaSwoje = () => { let byly = false; if (L) for (const id of allIds()) if (oknoZLinku(L, id) && maSwoje(id)) { delete L.wins[id].link; byly = true; } return byly; };
@@ -30630,7 +30633,7 @@ const RZECZ_OTWIERA = {
     return openWinOfType(typ, { fresh: true, w: 0.72, h: 0.82, st: typ === 'przyrzad' ? narzedzieSt(g) : {} });
   },
   async siedlisko(r, a) {
-    await Promise.all([readGuests(), praceCzytaj(true)]);
+    await Promise.all([readGuests(), praceCzytaj(true), kimJest()]);
     const p = praceLista().find(x => x.id === r.id); if (!p) return null;
     const dawna = a.wersja && a.wersja !== p.wersja, narz = id => zywaNarz(LIVE.get(id));
     if (!dawna) {
