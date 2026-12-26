@@ -58,7 +58,7 @@ export class Ziemia {
   // Wynik jest do oglądania; pierwsze wołanie bez `szybko` liczy to miejsce naprawdę.
   ustaw(ruchy, szybko = false) {
     const nowa = [], znane = new Map(this.lista.map((x) => [x.znak, x])); this.obce = 0;
-    for (const r of Array.isArray(ruchy) ? ruchy : []) { if (r && r.ukryty) continue; const znak = r ? JSON.stringify([r.id, r.co, r.v, r.r, r.m, r.cel, r.f, r.plask, r.ziarno, r.dx, r.dz, r.t]) : '', st = znane.get(znak); if (st) { nowa.push(st); continue; } const w = rozwin(r); if (!w) { this.obce++; continue; } w.znak = znak; w.id = r.id; nowa.push(w); }
+    for (const r of Array.isArray(ruchy) ? ruchy : []) { if (r && (r.ukryty || r.co === 'rzecz' || r.co === 'las')) continue; const znak = r ? JSON.stringify([r.id, r.co, r.v, r.r, r.m, r.cel, r.f, r.plask, r.ziarno, r.dx, r.dz, r.t]) : '', st = znane.get(znak); if (st) { nowa.push(st); continue; } const w = rozwin(r); if (!w) { this.obce++; continue; } w.znak = znak; w.id = r.id; nowa.push(w); }
     const stara = this.lista; this.lista = nowa; let p = 0; while (p < stara.length && p < nowa.length && stara[p] === nowa[p]) p++; if (p === stara.length && p === nowa.length) return this.brudne && !szybko ? this.odNowa(this.brudne) : null;
     // to, co jest tylko w jednej z list, ruszyło ziemię; gdy wspólne zamieniły się miejscami, ruszyły ją i one
     const a = new Set(stara.slice(p)), b = new Set(nowa.slice(p)); let D = null; for (const w of a) if (!b.has(w)) D = suma(D, w.slad); for (const w of b) if (!a.has(w)) D = suma(D, w.slad);
