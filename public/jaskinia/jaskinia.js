@@ -7188,7 +7188,8 @@ const EN = {
   'Usunąć na zawsze?': 'Delete for good?',
   '„{0}” zniknie z kosza i nie da się tego cofnąć z poziomu Jaskini (zostanie tylko w kopii automatycznej robionej teraz).': '“{0}” disappears from the trash and Jaskinia cannot undo it (it stays only in the automatic copy made now).',
   'Usuń na zawsze': 'Delete for good',
-  'Tu trafia wszystko, co usuniesz: układy, zapisy, notatki ze ściany i notatki, których nie pokazuje już żadne okno. Leży tu, dopóki sam nie usuniesz na zawsze.': 'Everything you delete comes here: layouts, saves, wall notes and notes no window shows any more. It stays until you delete it for good yourself.',
+  'Tu trafia wszystko, co usuniesz: układy, zapisy, wiadomości z Rozmowy, notatki ze ściany i notatki, których nie pokazuje już żadne okno. Leży tu, dopóki sam nie usuniesz na zawsze.': 'Everything you delete comes here: layouts, saves, messages from the talk, wall notes and notes no window shows any more. It stays until you delete it for good yourself.',
+  'Wiadomości usunięte w Rozmowie': 'Messages deleted in the talk', 'bez słów': 'no words',
   'Notatki bez okna': 'Notes without a window',
   'Otwórz w oknie': 'Open in a window',
   'Kopiuj tekst': 'Copy the text',
@@ -7760,7 +7761,7 @@ const EN = {
   'Wątek z tego': 'Thread from this',
   'Reaguj': 'React', 'Reakcja': 'Reaction', 'Emotka pod tym słowem': 'An emoji under this word', 'klik zdejmuje Twoją': 'click removes yours', '{0} od: {1}': '{0} from: {1}', 'Reaguje tu właściciel. Wejdź swoim linkiem albo odciskiem.': 'The owner reacts here. Come in with your link or fingerprint.', 'rozmowa: gość próbował reagować': 'conversation: a guest tried to react',
   'poprawione': 'edited',
-  'Popraw': 'Edit', 'Wiadomość usunięta': 'Message deleted', 'usunięcie wiadomości': 'deleting a message', 'Znika z rozmowy; zaraz po tym możesz to cofnąć': 'It leaves the talk; you can undo it right after', 'Nie udało się odczytać rozmowy, więc nic nie usunąłem. Spróbuj jeszcze raz.': 'The talk could not be read, so nothing was deleted. Try again.',
+  'Popraw': 'Edit', 'Wiadomość usunięta': 'Message deleted', 'usunięcie wiadomości': 'deleting a message', 'Znika z rozmowy; wraca przez „Cofnij” albo z Kosza w Ustawieniach': 'It leaves the talk; Undo brings it back, and so does the trash in Settings', 'Nie udało się odczytać rozmowy, więc nic nie usunąłem. Spróbuj jeszcze raz.': 'The talk could not be read, so nothing was deleted. Try again.',
   'Przenieś do…': 'Move to…',
   'Popraw swoje słowo': 'Edit your word',
   'Ctrl+Enter zapisuje, Esc oddaje': 'Ctrl+Enter saves, Esc gives back',
@@ -13069,9 +13070,13 @@ const SET_SECTIONS = {
     const items = store.trash, orphans = orphanNotes();
     const kindLabel = it => ({ space: t('układ'), saved: t('zapis'), wallnote: t('notatka ze ściany'), broken: t('uszkodzone dane') }[it.kind] || it.kind);
     const forever = (anchor, label, fn) => askPop(anchor, { title: t('Usunąć na zawsze?'), text: t('„{0}” zniknie z kosza i nie da się tego cofnąć z poziomu Jaskini (zostanie tylko w kopii automatycznej robionej teraz).', label), ok: t('Usuń na zawsze'), okClass: 'danger big' }, fn);
-    const empty = !items.length && !orphans.length;
+    const empty = !items.length && !orphans.length, pusty = empty ? setCard(null, h('p', { class: 'jk-empty', text: t('Kosz jest pusty.') })) : null;
+    // words he took out of the talk lie in the house, not in this browser (55h-popraw.js): they are asked for only when this page is opened
+    const slowa = h('div', { hidden: true }); if (miejsceJa) rzZKosza().then(l => { if (!l.length) return; slowa.hidden = false; pusty?.remove(); slowa.replaceChildren(setCard(t('Wiadomości usunięte w Rozmowie'), h('ul', { class: 'set-list' }, l.map(s => h('li', null,
+      h('div', { class: 'sl-main' }, h('b', { text: rzCzyste(s.cechy.tresc).slice(0, 140) || t('bez słów') }), h('small', { text: rzAutor(s).imie + ' · ' + t('usunięte {0}', when2(Date.parse(s.zmieniono))) })),
+      h('div', { class: 'sl-acts' }, h('button', { class: 'jk-tb', type: 'button', onclick: e => { e.currentTarget.disabled = true; rzOddaj(s.id, s.wersja, false).then(draw); } }, t('Przywróć')))))))); });
     return h('div', { class: 'set-body' },
-      setCard(null, h('p', { class: 'set-note', text: t('Tu trafia wszystko, co usuniesz: układy, zapisy, notatki ze ściany i notatki, których nie pokazuje już żadne okno. Leży tu, dopóki sam nie usuniesz na zawsze.') })),
+      setCard(null, h('p', { class: 'set-note', text: t('Tu trafia wszystko, co usuniesz: układy, zapisy, wiadomości z Rozmowy, notatki ze ściany i notatki, których nie pokazuje już żadne okno. Leży tu, dopóki sam nie usuniesz na zawsze.') })),
       orphans.length ? setCard(t('Notatki bez okna'), h('ul', { class: 'set-list' }, orphans.map(n => h('li', null,
         h('div', { class: 'sl-main' }, h('b', { text: noteTitle(n.text) || t('bez tytułu') }), h('small', { text: when2(n.upd) + ' · ' + tn(n.text.length, 'znak', 'znaki', 'znaków') })),
         h('div', { class: 'sl-acts' },
@@ -13083,7 +13088,7 @@ const SET_SECTIONS = {
         h('div', { class: 'sl-acts' },
           it.kind !== 'broken' ? h('button', { class: 'jk-tb', type: 'button', onclick: () => { restoreTrash(it.id); draw(); } }, t('Przywróć')) : h('button', { class: 'jk-tb', type: 'button', onclick: () => B.copyText(JSON.stringify(it.data), t('Skopiowane')) }, t('Kopiuj dane')),
           h('button', { class: 'jk-tb danger', type: 'button', onclick: e => forever(e.currentTarget, it.name || kindLabel(it), () => { forgetTrash(it.id); draw(); }) }, t('Usuń na zawsze'))))))) : null,
-      empty ? setCard(null, h('p', { class: 'jk-empty', text: t('Kosz jest pusty.') })) : null,
+      slowa, pusty,
       !empty ? h('div', { class: 'set-danger' }, h('button', { class: 'btn danger big', type: 'button', onclick: e => askPop(e.currentTarget, { title: t('Opróżnić cały kosz?'), text: t('Wszystko w koszu ({0}) zniknie na zawsze. Zanim to zrobię, zapiszę kopię automatyczną.', items.length + orphans.length), ok: t('Opróżnij kosz na zawsze'), okClass: 'danger big' }, () => {
         if (storageOK && !makeBackup('przed usunięciem na zawsze', store.trash)) { jtoast(t('Nie udało się zrobić kopii przed usunięciem, więc nic nie usunąłem. Pamięć przeglądarki jest pełna: wyeksportuj Jaskinię albo usuń stare kopie.')); return; }
         store.trash = []; for (const n of orphanNotes()) delete store.notes[n.id]; persist(); draw(); jtoast(t('Kosz jest pusty.'));
@@ -26553,12 +26558,14 @@ function rzZmienSlowo(s, zmiana) {
 const rzUsuniete = s => typeof s.cechy.usuniete === 'string';
 const rzMaOdpowiedzi = id => [...RZ.slowa.values()].some(x => x.cechy.odpowiada_na === id && x.cechy.reakcja !== true);
 const rzOddaj = (id, wersja, slad) => rzRuch({ co: slad ? 'cofnij' : 'przywroc', rzecz: id, wersja }).then(({ ok, status }) => { rzCzytaj(true); if (!ok) jtoast(rzOdmowa(status), null, 6000); });
+/* a word that left no trace waits in the trash (45-settings.js), also after a refresh and on his other devices; until 26 Dec only „Cofnij” gave it back, for twelve seconds (Muse, the second line of #478) */
+const RZ_POWOD_USUN = 'usunięte w Rozmowie', rzZKosza = () => rzGet('/api/srodowisko/spis?rodzaj=slowo/1&odlozone=tak&ile=60').then(({ d }) => arr(d && d.rzeczy).filter(s => s && s.powod === RZ_POWOD_USUN && s.cechy && typeof s.cechy.tresc === 'string')).catch(() => []);
 /* first the newest words: an answer written a second ago in another window is not on this card yet, and without it the word would go out with no trace and leave that answer alone (Krzemień, 26 Dec) */
 const rzUsun = s => Promise.resolve(RZ.wait).then(() => rzCzytaj(true)).then(() => { if (RZ.blad) { jtoast(t('Nie udało się odczytać rozmowy, więc nic nie usunąłem. Spróbuj jeszcze raz.')); return false; } return rzUsunTeraz(RZ.slowa.get(s.id) || s); }); // a read that failed proves nothing: no move on old words (Krzemień, 26 Dec)
 function rzUsunTeraz(s) {
   const slad = rzMaOdpowiedzi(s.id), { dotyczy, odpowiada_na, watek } = s.cechy, wersja = Number.isInteger(s.wersja) ? s.wersja : 'dowolna';
   const cechy = { tresc: 'Wiadomość usunięta', usuniete: new Date().toISOString(), ...(dotyczy ? { dotyczy } : {}), ...(odpowiada_na ? { odpowiada_na } : {}), ...(watek ? { watek } : {}) };
-  return rzRuch(slad ? { co: 'poloz', rzecz: s.id, rodzaj: s.rodzaj || 'slowo/1', cechy, ...(wersja === 'dowolna' ? {} : { wersja }) } : { co: 'odloz', rzecz: s.id, wersja, powod: 'usunięte w Rozmowie' }).then(({ ok, status, d }) => {
+  return rzRuch(slad ? { co: 'poloz', rzecz: s.id, rodzaj: s.rodzaj || 'slowo/1', cechy, ...(wersja === 'dowolna' ? {} : { wersja }) } : { co: 'odloz', rzecz: s.id, wersja, powod: RZ_POWOD_USUN }).then(({ ok, status, d }) => {
     if (!ok) { rzCzytaj(true); jtoast(rzOdmowa(status), null, 6000); return; }
     if (slad) RZ.slowa.set(s.id, { ...s, cechy, ...(Number.isInteger(d.wersja) ? { wersja: d.wersja } : {}) }); else RZ.slowa.delete(s.id);
     rzRysuj(); rzCzytaj(true);
@@ -26573,7 +26580,7 @@ const rzPoUsunietym = s => [h('div', { class: 'rz-tx', style: 'color:var(--ink-3
 function rzPoprawGuziki(s, a, o) {
   if (s.cechy.poprawione) o.ak.append(h('span', { class: 'rz-pop', style: 'color:var(--ink-3);font-style:italic', title: rzGodzina(s.cechy.poprawione), text: t('poprawione') }));
   if (!miejsceJa) return;
-  const usun = () => o.ak.append(h('button', { type: 'button', class: 'rz-usun', text: t('Usuń'), title: t('Znika z rozmowy; zaraz po tym możesz to cofnąć'), onclick: e => { const b = e.currentTarget; b.disabled = true; rzUsun(s).then(o => { if (o === false) b.disabled = false; }); } }));
+  const usun = () => o.ak.append(h('button', { type: 'button', class: 'rz-usun', text: t('Usuń'), title: t('Znika z rozmowy; wraca przez „Cofnij” albo z Kosza w Ustawieniach'), onclick: e => { const b = e.currentTarget; b.disabled = true; rzUsun(s).then(o => { if (o === false) b.disabled = false; }); } }));
   if (!a.ja) { usun(); return; }
   const blad = (tx) => { o.el.querySelector('.rz-pop-bl')?.remove(); if (tx) o.ak.append(h('span', { class: 'rz-pop-bl', role: 'status', style: 'color:var(--bad, #e66)', text: tx })); };
   o.ak.append(h('button', { type: 'button', text: t('Popraw'), onclick: () => {

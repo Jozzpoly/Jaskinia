@@ -933,7 +933,7 @@
     }
     // „Od nowa”, „Retry” i R zaczynają bieg; „Domyślne”, zestaw i Q ustawiają liczby
     function coNacisnal(e) {
-      if (!e) return ''; if (e.type === 'keydown') return /^(r|n|enter| |backspace|home)$/i.test(e.key || '') ? 'start' : 'klawisz'; var g = e.target && e.target.closest && e.target.closest('button,a,summary,label,[role=button]'), s = g ? (g.textContent || '') + ' ' + (g.title || '') + ' ' + (g.getAttribute('aria-label') || '') : ''; if (!g) return 'plotno';
+      if (!e) return ''; if (e.type === 'keydown') return /^(r|enter| |backspace|home)$/i.test(e.key || '') ? 'start' : 'klawisz'; var g = e.target && e.target.closest && e.target.closest('button,a,summary,label,[role=button]'), s = g ? (g.textContent || '') + ' ' + (g.title || '') + ' ' + (g.getAttribute('aria-label') || '') : ''; if (!g) return 'plotno';
       return /domy[śs]l|default|nastaw|ustawie|suwak|setting|slider|preset/i.test(s) ? 'guzik' : /od nowa|od pocz|nowa gra|nowy (bieg|start)|jeszcze raz|spr[óo]buj|pon[óo]w|restart|retry|reset|respawn|again|new game/i.test(s) ? 'start' : 'guzik';
     }
     // Krokiem jest to, co gra zmieniła od razu po naciśnięciu: w tej samej chwili albo w trzech następnych klatkach. Co zmieniła przedtem, zmieniła sama; trzymany klawisz niczego nie naciska
