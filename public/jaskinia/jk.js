@@ -72,7 +72,7 @@
   addEventListener('resize', przepusc);
   addEventListener('pointerdown', function (e) { if (stoi && e.isTrusted) { stan(false); powiedz(); } }, true); // klik w grę rusza ją zawsze, nie czekając na nikogo
 })();})();
-(function(){if(window.jk||parent===window)return;var n=0,znak=Math.random().toString(36).slice(2,7)+"-",cz={},sl={},ost={};function mow(t,d){var m={jaskinia:1,type:t};if(d)for(var k in d)if(k!=="jaskinia"&&k!=="type")m[k]=d[k];parent.postMessage(m,DOKAD);}function pytaj(t,d,ms){return new Promise(function(ok,zle){var id="jk"+znak+(++n);cz[id]=[ok,zle];var m={};if(d)for(var k in d)m[k]=d[k];m.id=id;mow(t,m);if(ms||!(t==="menu"||t==="ask"||t==="notatka"||t==="wgraj"))setTimeout(function(){if(cz[id]){delete cz[id];zle(new Error("skorupa nie odpowiedziała na "+t));}},ms||20000);});}function na(t,f){(sl[t]=sl[t]||[]).push(f);if(t==="zakryte")mow("umie",{umie:[t]});if(ost[t])try{f(ost[t])}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}}addEventListener("message",function(e){var d=e.data;if(e.source!==parent||e.origin!==DOKAD||!d||d.jaskinia!==1)return;if(d.type==="result"&&cz[d.id]){var c=cz[d.id];delete cz[d.id];if(d.ok)c[0](d.data);else c[1](new Error(d.error||"odmowa"));return;}if(d.type==="kontekst"||d.type==="restore"||d.type==="look"||d.type==="hi")ost[d.type]=d;(sl[d.type]||[]).slice().forEach(function(f){try{f(d)}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}});});function gdzie(x){var g=window.__jkModuly&&window.__jkModuly.skad(x);return g?g+": ":""}addEventListener("error",function(e){if(/^ResizeObserver loop/.test(e.message||""))return;mow("blad",{tekst:(gdzie(e)+String(e.message||"błąd skryptu")).slice(0,300)});});addEventListener("unhandledrejection",function(e){var r=e.reason;mow("blad",{tekst:(gdzie(r)+String(r&&r.message||r)).slice(0,300)});});addEventListener("keydown",function(e){if(e.repeat)return;setTimeout(function(){if(e.defaultPrevented)return;var t=e.target,m=e.ctrlKey||e.metaKey,pisze=t&&(t.tagName==="INPUT"?!/^(range|checkbox|radio|color|button|submit|reset|file|image)$/.test(t.type):t.tagName==="SELECT"?!m:t.tagName==="TEXTAREA"||t.isContentEditable);if(e.key==="."&&m||e.key==="Escape"||e.code==="Space"&&m)return;if(pisze&&!(m&&/^[s,]$/i.test(e.key)))return;if(e.key.length>1&&!m&&!/^F\d/.test(e.key))return;mow("klawisz",{key:e.key,code:e.code,ctrl:e.ctrlKey,shift:e.shiftKey,alt:e.altKey,meta:e.metaKey});},0);});var zt=0,zo="",zw=0;function zel(x){return x?(x.nodeType===1?x:x.parentElement):null}function zpole(x){var el=zel(x);return !!(el&&el.closest&&el.closest("input,textarea,select,[contenteditable]"))}function zteraz(){clearTimeout(zt);var s=getSelection(),a=document.activeElement,t=s&&!s.isCollapsed&&s.rangeCount?String(s).slice(0,8000).replace(/\s+/g," ").trim().slice(0,4000):"";if(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))t="";if(t&&s&&(zpole(s.anchorNode)||zpole(s.focusNode)))t="";if(!t&&!zo)return;if(!t){zo="";mow("zaznaczenie",{tekst:""});return;}var r=s.getRangeAt(0).getBoundingClientRect();if(!r.width&&!r.height){if(zo){zo="";mow("zaznaczenie",{tekst:""});}return;}zo=t;mow("zaznaczenie",{tekst:t,x:r.left,y:r.top,w:r.width,h:r.height});}function zazn(){if(zw)return;clearTimeout(zt);zt=setTimeout(zteraz,120);}addEventListener("pointerdown",function(){zw=1;},true);function zpu(){if(!zw)return;zw=0;zazn();}addEventListener("pointerup",zpu,true);addEventListener("mouseup",zpu,true);addEventListener("pointercancel",zpu,true);addEventListener("blur",zpu);document.addEventListener("selectionchange",zazn);addEventListener("scroll",function(){if(zo)zazn();},true);addEventListener("keydown",function(e){if(e.key==="."&&(e.ctrlKey||e.metaKey)&&!e.repeat)zteraz();},true);window.jk={pytaj:pytaj,mow:mow,na:na,plik:function(id){return pytaj("read",{what:"plik",rzecz:String(id)},60000).then(function(d){return new Blob([d.bajty],{type:d.typ})})},wgraj:function(l,g){return Promise.all((l&&l.length!==undefined?Array.from(l):[l]).map(function(f){return f.arrayBuffer().then(function(b){return{nazwa:f.name||"",bajty:b}})})).then(function(p){return pytaj("wgraj",{pliki:p,x:g&&g.x,y:g&&g.y})})},get kontekst(){return ost.kontekst||null}};})();
+(function(){if(window.jk||parent===window)return;var n=0,znak=Math.random().toString(36).slice(2,7)+"-",cz={},sl={},ost={};function mow(t,d){var m={jaskinia:1,type:t};if(d)for(var k in d)if(k!=="jaskinia"&&k!=="type")m[k]=d[k];parent.postMessage(m,DOKAD);}function pytaj(t,d,ms){return new Promise(function(ok,zle){var id="jk"+znak+(++n);cz[id]=[ok,zle];var m={};if(d)for(var k in d)m[k]=d[k];m.id=id;mow(t,m);if(ms||!(t==="menu"||t==="ask"||t==="notatka"||t==="wgraj"))setTimeout(function(){if(cz[id]){delete cz[id];zle(new Error("skorupa nie odpowiedziała na "+t));}},ms||20000);});}function na(t,f){(sl[t]=sl[t]||[]).push(f);if(t==="zakryte")mow("umie",{umie:[t]});if(ost[t])try{f(ost[t])}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}}addEventListener("message",function(e){var d=e.data;if(e.source!==parent||e.origin!==DOKAD||!d||d.jaskinia!==1)return;if(d.type==="result"&&cz[d.id]){var c=cz[d.id];delete cz[d.id];if(d.ok)c[0](d.data);else c[1](new Error(d.error||"odmowa"));return;}if(d.type==="kontekst"||d.type==="restore"||d.type==="look"||d.type==="hi")ost[d.type]=d;(sl[d.type]||[]).slice().forEach(function(f){try{f(d)}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}});});function gdzie(x){var g=window.__jkModuly&&window.__jkModuly.skad(x);return g?g+": ":""}addEventListener("error",function(e){if(/^ResizeObserver loop/.test(e.message||""))return;mow("blad",{tekst:(gdzie(e)+String(e.message||"błąd skryptu")).slice(0,300)});});addEventListener("unhandledrejection",function(e){var r=e.reason;mow("blad",{tekst:(gdzie(r)+String(r&&r.message||r)).slice(0,300)});});addEventListener("keydown",function(e){if(e.repeat)return;setTimeout(function(){if(e.defaultPrevented)return;var t=e.target,m=e.ctrlKey||e.metaKey,pisze=t&&(t.tagName==="INPUT"?!/^(range|checkbox|radio|color|button|submit|reset|file|image)$/.test(t.type):t.tagName==="SELECT"?!m:t.tagName==="TEXTAREA"||t.isContentEditable);if(e.key==="."&&m||e.key==="Escape"||e.code==="Space"&&m)return;if(pisze&&!(m&&/^[s,]$/i.test(e.key)))return;if(e.key.length>1&&!m&&!/^F\d/.test(e.key))return;mow("klawisz",{key:e.key,code:e.code,ctrl:e.ctrlKey,shift:e.shiftKey,alt:e.altKey,meta:e.metaKey});},0);});var zt=0,zo="",zw=0;function zel(x){return x?(x.nodeType===1?x:x.parentElement):null}function zpole(x){var el=zel(x);return !!(el&&el.closest&&el.closest("input,textarea,select,[contenteditable]"))}function zteraz(){clearTimeout(zt);var s=getSelection(),a=document.activeElement,t=s&&!s.isCollapsed&&s.rangeCount?String(s).slice(0,8000).replace(/\s+/g," ").trim().slice(0,4000):"";if(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))t="";if(t&&s&&(zpole(s.anchorNode)||zpole(s.focusNode)))t="";if(!t&&!zo)return;if(!t){zo="";mow("zaznaczenie",{tekst:""});return;}var r=s.getRangeAt(0).getBoundingClientRect();if(!r.width&&!r.height){if(zo){zo="";mow("zaznaczenie",{tekst:""});}return;}zo=t;mow("zaznaczenie",{tekst:t,x:r.left,y:r.top,w:r.width,h:r.height});}function zazn(){if(zw)return;clearTimeout(zt);zt=setTimeout(zteraz,120);}addEventListener("pointerdown",function(){zw=1;},true);function zpu(){if(!zw)return;zw=0;zazn();}addEventListener("pointerup",zpu,true);addEventListener("mouseup",zpu,true);addEventListener("pointercancel",zpu,true);addEventListener("blur",zpu);document.addEventListener("selectionchange",zazn);addEventListener("scroll",function(){if(zo)zazn();},true);addEventListener("keydown",function(e){if(e.key==="."&&(e.ctrlKey||e.metaKey)&&!e.repeat)zteraz();},true);window.jk={pytaj:pytaj,mow:mow,na:na,plik:function(id){return pytaj("read",{what:"plik",rzecz:String(id)},60000).then(function(d){return new Blob([d.bajty],{type:d.typ})})},wgraj:function(l,g){return Promise.all((l&&l.length!==undefined?Array.from(l):[l]).map(function(f){return f.arrayBuffer().then(function(b){return{nazwa:f.name||"",bajty:b}})})).then(function(p){return pytaj("wgraj",{pliki:p,x:g&&g.x,y:g&&g.y})})},skrytka:{daj:function(k){return pytaj("skrytka",{co:"daj",klucz:String(k)},15000).then(function(d){return d&&d.wartosc!==undefined?d.wartosc:null}).catch(function(){return null})},poloz:function(k,w){return pytaj("skrytka",{co:"poloz",klucz:String(k),wartosc:w},30000).then(function(d){return !!(d&&d.jest)}).catch(function(){return false})}},get kontekst(){return ost.kontekst||null}};})();
 (function(){var __name=function(f){return f};(function klientPracy(S) {
   var jk = window.jk; if (!jk || jk.praca) return;
   var gest = Date.now(), trzyma = false, ost = 0, ostN = null, reka = 0, klawisze = false, bezRekiOd = 0, maszynowe = {}, odpowiada = false, rozkaz = false, skad = null, ciagnie = false, pisze = false, prace = [];
@@ -143,7 +143,7 @@
       if (!wolno && !pytam && Date.now() > spytam) { pytam = true; pyt('silnik').then(function (r) { wolno = r === true; }, function () {}).then(function () { pytam = false; spytam = Date.now() + 1000; }); }
       return wolno;
     }
-    function wez(d) { if (o.ktora === 'pod-reka' && 'reka' in d) P.reka = d.reka || null; /* gra pod ręką, która nie ma suwaków: { nazwa, otwarta } */ if (d.klucz !== P.klucz) wolno = true; P.klucz = d.klucz; P.stan = zamroz(d.stan === undefined ? null : d.stan); P.nazwa = d.nazwa || null; P.opis = d.opis || {}; P.laczy = d.laczy || []; P.krokow = d.krokow || 0; P.cofnietych = d.cofnietych || 0; P.patrze = !!d.patrze || !!o.scena; if (o.scena) P.zmieniam = zgoda && !d.patrze; P.gosc = !!d.gosc; P.imie = d.imie || null; roznica = d.czas || 0; if (d.kiedy) od = d.kiedy; P.format = d.format || null; if (o.ktora === 'pod-reka' && 'widok' in d) P.widok = d.widok || {}; w = d.w || 0; }
+    function wez(d) { if (o.ktora === 'pod-reka' && 'reka' in d) P.reka = d.reka || null; /* gra pod ręką, która nie ma suwaków: { nazwa, otwarta } */ if (d.klucz !== P.klucz) wolno = true; P.klucz = d.klucz; P.stan = zamroz(d.stan === undefined ? null : d.stan); P.nazwa = d.nazwa || null; P.opis = d.opis || {}; P.laczy = d.laczy || []; P.krokow = d.krokow || 0; P.cofnietych = d.cofnietych || 0; P.patrze = !!d.patrze || !!o.scena; if (o.scena) P.zmieniam = zgoda && !d.patrze; P.gosc = !!d.gosc; P.imie = d.imie || null; P.czekaNa = d.czekaNa || null; roznica = d.czas || 0; if (d.kiedy) od = d.kiedy; P.format = d.format || null; if (o.ktora === 'pod-reka' && 'widok' in d) P.widok = d.widok || {}; w = d.w || 0; }
     function pyt(co, d) { var m = { co: co, klucz: P.klucz }; for (var k in d || {}) m[k] = d[k]; return jk.pytaj('praca', m); }
     // Stan od nowa. Póki idzie, nic stąd nie wychodzi: zmiana wysłana w tej chwili weszłaby w Jaskini, a tutaj znikłaby pod stanem, który
     // jej jeszcze nie zna (złapał to test zderzeń). Czeka więc w `powtorz` i idzie zaraz po nim.
@@ -240,6 +240,8 @@
         return pyt('dopisz', { poczatek: zwykla(x.poczatek || {}), opis: zwykla(o.opis) }).then(function (r) { P.opis = r.opis || P.opis; return P; });
       });
     };
+    // na co gra jeszcze czeka (wybór postaci, koniec wczytywania): panel mówi to nad suwakami, dopóki gra nie odda null. Tu i teraz, nie w scenie: zamknięta gra na nic nie czeka
+    P.zaWczesnie = function (t) { return pyt('czeka', { na: t ? String(t).slice(0, 140) : null }); };
     P.adres = function (s) { return S.adres(P.stan, s); };
     P.znajdz = function (a) { return S.znajdz(P.stan, a); };
     P.polacz = function (od, adres) { return pyt('polacz', { od: od, adres: adres }); };
@@ -251,7 +253,7 @@
       P.stan = zamroz(S.zastosuj(P.stan, d.latka)); w = d.w; P.krokow = d.krokow; P.cofnietych = d.cofnietych;
       mow({ moja: false, kto: d.kto, krok: d.krok, cofa: !!d.cofa });
     };
-    P._inna = function (d) { if (o.ktora === 'pod-reka') { powtorz = []; brudne = false; wez(d); mow({ moja: false, inna: true }); } };
+    P._inna = function (d) { if (o.ktora === 'pod-reka' && (lot || odnawia) && d.klucz === P.klucz) { if ('reka' in d) P.reka = d.reka || null; brudne = true; return; } if (o.ktora === 'pod-reka') { powtorz = []; brudne = false; wez(d); mow({ moja: false, inna: true }); } };
     P._calosc = function (d) { if (d.klucz === P.klucz && !lot && !odnawia) { wez(d); mow({ moja: false, calosc: true }); } };
     prace.push(P);
     try { JSON.stringify(o.poczatek === undefined ? null : o.poczatek, sprawdz); } catch (e) { blad('jk.praca, poczatek: ' + e.message); return Promise.reject(e); }
@@ -917,23 +919,25 @@
   }
 
   // Strona to jedna scena. Drugie podepnij (postać osobno, potwory osobno: tak podłączyła Coopege ślepa ręka) dokłada swoje liczby do tej samej, w grupie ze swoją nazwą
-  var glowne = null, ile = 0, grupy = {}, scena = null;
+  var glowne = null, ile = 0, grupy = {}, scena = null, zdania = [], mowione; // zdania: na co jeszcze czeka każde podepnij z osobna; panel dostaje pierwsze niepuste
   function grupaDla(o, nr) { if (!nr) return []; var k = String(o.nazwa || 'grupa ' + (nr + 1)).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0142/g, 'l').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'grupa' + (nr + 1); while (grupy[k]) k += '_'; grupy[k] = true; return [k]; }
 
   jk.podepnij = function (skad, o) {
-    o = o || {}; var nr = ile++, wGrupie = grupaDla(o, nr); if (!nr) glowne = o; var znam = ['nazwa', 'format', 'czyta', 'opis', 'poZmianie', 'sygnaly', 'odNowa', 'widok'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; }), zeStr = skad === undefined || skad === null || typeof skad === 'string' || !!skad.nodeType;
+    o = o || {}; var nr = ile++, wGrupie = grupaDla(o, nr); if (!nr) glowne = o; var znam = ['nazwa', 'format', 'czyta', 'opis', 'poZmianie', 'sygnaly', 'odNowa', 'widok', 'zaWczesnie'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; }), zeStr = skad === undefined || skad === null || typeof skad === 'string' || !!skad.nodeType;
     if (obce.length) blad('nie znam pól: ' + obce.join(', ') + '; znam: ' + znam.join(', '));
-    var Z = zeStr ? zeStrony(skad) : zObiektu(skad, o.opis), pola = [], znane = {}, pierwsze = {}, zywe = {}, wylaczone = {}, twarde = {}, P = null, ostatni = null, reszta = {}, kiedyReszta = 0, wlasne = {}, rekaPola = {}, wcisniety = 0, nacisniete = '';
+    var Z = zeStr ? zeStrony(skad) : zObiektu(skad, o.opis), pola = [], znane = {}, pierwsze = {}, domy = {}, zywe = {}, wylaczone = {}, twarde = {}, P = null, ostatni = null, reszta = {}, kiedyReszta = 0, wlasne = {}, rekaPola = {}, wcisniety = 0, nacisniete = '';
     function sc(f) { return wGrupie.concat(f.s); } // gdzie ta liczba stoi w scenie
     function id(f) { return sc(f).join('.'); }
     function poczatek(l) { var x = {}; l.forEach(function (f) { wpisz(x, sc(f), f.daj()); }); return x; }
     function opis() { // opis autora poprawia nazwy, które gra ma na stronie
       var x = {}, a = Z.opis(), b = o.opis || {}, przed = wGrupie.length ? wGrupie[0] + '.' : ''; if (przed) x[wGrupie[0]] = { nazwa: o.nazwa || 'Grupa ' + (nr + 1) };
-      Object.keys(a).forEach(function (k) { x[przed + k] = a[k]; }); if (zeStr) Object.keys(b).forEach(function (k) { x[przed + k] = Object.assign({}, x[przed + k], b[k]); }); return x;
+      Object.keys(a).forEach(function (k) { x[przed + k] = a[k]; }); if (zeStr) Object.keys(b).forEach(function (k) { x[przed + k] = Object.assign({}, x[przed + k], b[k]); });
+      if (!zeStr) pola.forEach(function (f) { var k = id(f), v = domy[k]; if (prosta(v) && (x[k] || {}).domyslna === undefined) x[k] = Object.assign({}, x[k], { domyslna: v }); }); // od czego gra zaczyna: panel wie wtedy, co zmienił, umie oddać początek, a skala szerokiego suwaka ma oparcie
+      return x;
     }
     // „Od nowa”, „Retry” i R zaczynają bieg; „Domyślne”, zestaw i Q ustawiają liczby
     function coNacisnal(e) {
-      if (!e) return ''; if (e.type === 'keydown') return /^(r|n|enter| |backspace|home)$/i.test(e.key || '') ? 'start' : 'klawisz'; var g = e.target && e.target.closest && e.target.closest('button,a,summary,label,[role=button]'), s = g ? (g.textContent || '') + ' ' + (g.title || '') + ' ' + (g.getAttribute('aria-label') || '') : ''; if (!g) return 'plotno';
+      if (!e) return ''; if (e.type === 'keydown') return /^(r|enter| |backspace|home)$/i.test(e.key || '') ? 'start' : 'klawisz'; var g = e.target && e.target.closest && e.target.closest('button,a,summary,label,[role=button]'), s = g ? (g.textContent || '') + ' ' + (g.title || '') + ' ' + (g.getAttribute('aria-label') || '') : ''; if (!g) return 'plotno';
       return /domy[śs]l|default|nastaw|ustawie|suwak|setting|slider|preset/i.test(s) ? 'guzik' : /od nowa|od pocz|nowa gra|nowy (bieg|start)|jeszcze raz|spr[óo]buj|pon[óo]w|restart|retry|reset|respawn|again|new game/i.test(s) ? 'start' : 'guzik';
     }
     // Krokiem jest to, co gra zmieniła od razu po naciśnięciu: w tej samej chwili albo w trzech następnych klatkach. Co zmieniła przedtem, zmieniła sama; trzymany klawisz niczego nie naciska
@@ -954,7 +958,7 @@
       Object.keys(reszta).forEach(function (k) { var r = reszta[k]; if (nasze[k] || !r.t || r.ile < 3 || !(k in n)) return; zywych++; /* ile: co zmieniło się raz (życie po wyborze klasy), jeszcze nie biegnie */ if (Math.abs(+n[k] - r.v) > r.t * dt * 4 + 1e-6) skoki++; }); return zywych ? skoki >= zywych / 2 : null;
     }
     function nowyBieg(l, zReki, t) {
-      if (!l.every(function (f) { return rowne(f.daj(), pierwsze[id(f)]); })) return false; if (!zReki || l.some(function (f) { return f.nowa; })) return true; var p = przeskoczyla(); if (p !== null) return p;
+      if (!l.every(function (f) { return rowne(f.daj(), pierwsze[id(f)]) || rowne(f.daj(), domy[id(f)]); })) return false; if (!zReki || l.some(function (f) { return f.nowa; })) return true; var p = przeskoczyla(); if (p !== null) return p;
       // Obiekt samych nastaw albo suwaki na stronie: zostaje to, co nacisnął. Guzik i klawisz mówią, po co są; bez słowa skok liczby do początku to nowy bieg tylko w obiekcie, bo na stronie suwaki wracają z jego woli
       if (l.every(function (f) { return t - (rekaPola[id(f)] || -1e9) < 3000; })) return false; return nacisniete === 'start' || (nacisniete === 'plotno' && !zeStr && l.some(function (f) { return typeof f.daj() === 'number'; }));
     }
@@ -983,8 +987,8 @@
       var l = pola.filter(function (f) { var k = id(f), v = f.daj(); return !wylaczone[k] && prosta(v) && !rowne(v, znane[k]); }); if (!l.length) return;
       if (nowyBieg(l, zReki, t)) { doGry(P.stan); return; }
       if (innyStart(l, zReki)) {
-        var gry = l.filter(function (f) { return rowne(wez(P.stan, sc(f)), pierwsze[id(f)]); }).map(function (f) { return [f, f.daj()]; }); l.forEach(function (f) { pierwsze[id(f)] = znane[id(f)] = f.daj(); });
-        if (gry.length) P.zmien('Nowy start', function (s) { gry.forEach(function (q) { wpisz(s, sc(q[0]), q[1]); }); }); doGry(P.stan); return;
+        var gry = l.filter(function (f) { return rowne(wez(P.stan, sc(f)), domy[id(f)]); }).map(function (f) { return [f, f.daj()]; }); l.forEach(function (f) { pierwsze[id(f)] = domy[id(f)] = znane[id(f)] = f.daj(); });
+        if (gry.length) P.zmien('Nowy start', function (s) { gry.forEach(function (q) { wpisz(s, sc(q[0]), q[1]); }); }); doGry(P.stan); P.dopisz({ opis: opis() }).catch(blad); return; // odtąd początkiem są liczby tej klasy
       }
       if (zReki) l.forEach(function (f) { rekaPola[id(f)] = t; }); // co zmienia gracz, choćby dwadzieścia razy, jest nastawą
       var padly = zReki ? [] : l.filter(function (f) { var k = id(f), z = zywe[k] = (zywe[k] || []).filter(function (x) { return t - x < 30000; }); z.push(t); wlasne[k] = (wlasne[k] || 0) + 1; return z.length > 7 || z.filter(function (x) { return t - x < 4000; }).length > 5 || (!zeStr && !o.opis && wlasne[k] > 2); }); // bez opisu wystarczą trzy zmiany z samej gry
@@ -995,13 +999,17 @@
       }
       if (!l.length) return;
       var nowe = l.map(function (f) { var v = f.daj(); znane[id(f)] = v; return [f, v]; }), zmiana = function (s) { nowe.forEach(function (q) { wpisz(s, sc(q[0]), q[1]); }); };
+      // Liczba, której on nie ruszył, a gra zmieniła sama (klasa wczytuje się pół sekundy po kliknięciu), ma nowy początek: „Wróć do” oddaje to, co gra miałaby bez jego ręki
+      var bez = zReki || zeStr ? [] : nowe.filter(function (q) { return rowne(wez(P.stan, sc(q[0])), domy[id(q[0])]); });
       if (zReki) P.zmien(l.length === 1 ? (l[0].nazwa || (opis()[id(l[0])] || {}).nazwa || l[0].s[l[0].s.length - 1]) : null, zmiana); else P.samo(zmiana);
+      if (bez.length) { bez.forEach(function (q) { domy[id(q[0])] = q[1]; }); P.dopisz({ opis: opis() }).catch(blad); }
     }
     function wPetli() {
-      var tyk = 0, skan = 0;
+      var tyk = 0, skan = 0; function czeka() { var n; try { n = o.zaWczesnie(); } catch (e) { n = null; } zdania[nr] = n ? String(n).slice(0, 140) : null; n = zdania.filter(Boolean)[0] || null; if (n !== mowione) { mowione = n; P.zaWczesnie(n).catch(function () {}); } }
+      if (o.zaWczesnie) czeka(); // od razu, także gdy na nic nie czeka: strona Jaskini wie wtedy, że to okno już gra
       (function klatka() {
-        requestAnimationFrame(klatka); if (!Z.teraz() || nowyObiekt()) return;
-        if (++tyk % 12 === 0) zGry(false);
+        requestAnimationFrame(klatka); ++tyk; if (o.zaWczesnie && tyk % 12 === 0) czeka(); if (!Z.teraz() || nowyObiekt()) return;
+        if (tyk % 12 === 0) zGry(false);
         if (Z.rosnie && ++skan % 60 === 0) { var l = Z.pola().filter(function (f) { return pola.indexOf(f) < 0; }); if (l.length) { pola = pola.concat(l); P.dopisz({ poczatek: poczatek(l), opis: opis() }).then(function () { doGry(P.stan); }, blad); } }
       })();
       if (o.sygnaly) setInterval(function () { if (document.hidden) return; var v; try { v = o.sygnaly(); } catch (e) { return; } if (v) jk.mow('signals', { values: v }); }, 250);
@@ -1009,7 +1017,7 @@
     }
     // cisza, dopóki Jaskinia się nie odezwie: ta sama gra stoi też sama, pod swoim adresem
     return new Promise(function (ok) { jk.na('hi', ok); }).then(function () { return czekaj(function () { if (!Z.teraz()) return false; pola = Z.pola(); return pola.length > 0; }); }).then(function () {
-      ostatni = Z.teraz(); pola.forEach(function (f) { znane[id(f)] = pierwsze[id(f)] = f.daj(); }); zmierzReszte();
+      ostatni = Z.teraz(); pola.forEach(function (f) { znane[id(f)] = pierwsze[id(f)] = domy[id(f)] = f.daj(); }); zmierzReszte();
       if (scena) return scena.then(function (p) { return p.dopisz({ poczatek: poczatek(pola), opis: opis() }); });
       return scena = jk.praca({ nazwa: glowne.nazwa || String(document.title || '').split(/\s+[|\u2014\u2013\u00b7]\s+/)[0] || 'Gra', format: glowne.format, czyta: glowne.czyta, widok: glowne.widok, poczatek: poczatek(pola), opis: opis() });
     }).then(function (p) {

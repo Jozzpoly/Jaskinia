@@ -77,7 +77,7 @@ function liveOdejdzie(c, e) {
   c.onDispose(() => {
     if (e.exportFile && pendingGuestExport === e.exportFile) pendingGuestExport = null;
     if (e.gosc) guestMemory?.splucz(e.id).catch(() => {}); // the last state a tool gave goes to the disk before its window is gone
-    if (LIVE.get(e.id) === e) { LIVE.delete(e.id); liveChanged(e); }
+    if (LIVE.get(e.id) === e) { LIVE.delete(e.id); liveChanged(e); if (e.czekaNa !== undefined) zywaCzekaInaczej(ZYWE.get(e.zywa)); } // what this game waited for goes with it
   });
 }
 /* ---------- a game put aside (17 Dec 2026) ----------
@@ -112,7 +112,7 @@ function wrocDoGry(c, box, url) {
   if (!x) return null;
   ODLOZONE.delete(k);
   try { box.moveBefore(x.el, null); } catch { x.el.remove(); return null; }
-  LIVE.set(c.id, x.e); liveOdejdzie(c, x.e);
+  LIVE.set(c.id, x.e); liveOdejdzie(c, x.e); if (x.e.czekaNa !== undefined) zywaCzekaInaczej(ZYWE.get(x.e.zywa));
   x.el.lastElementChild.replaceWith(liveBar(c, x.e));
   requestAnimationFrame(liveVisibility);
   return x;
@@ -146,6 +146,7 @@ addEventListener('message', ev => {
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) { if (d.po) dotykKlawisze(e, d.po); else rekaPrzyszla(e); } return; }
   if (d.type === 'umie') { if (arr(d.umie).includes('zakryte') && !e.zna) { e.zna = true; bokStan(); } return; } // a game that moves its own things from under the panel (50b-przy-oknie.js)
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
+  if (d.type === 'skrytka') { skrytkaOkna(e, d); return; } // what it would rather not work out again (52o-skrytka.js)
   if (d.type === 'klawisze') { klawiszeCzlowieka(e, d); return; } // his own keys in this game (twarz/sterowanie.mjs)
   if (d.type === 'moduly' || d.type === 'moduly-wynik' || d.type === 'moduly-padl') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)

@@ -22,7 +22,7 @@
   .zn:hover { color: var(--jk-tekst); border-color: var(--jk-ciche); } .zn.on { color: var(--jk-tlo); background: var(--jk-akcent); border-color: var(--jk-akcent); } .zn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .zn i { width: 7px; height: 7px; border-radius: 50%; background: var(--jk-akcent); } .zn.on i { background: currentColor; } #rz i { background: var(--ob); border-radius: 1px; width: 3px; height: 11px; }
   :root { --ob: #6aa8ff; } @supports (color: light-dark(red, red)) { :root { --ob: light-dark(#1f63c9, #6aa8ff); } }
-  #bezpas { padding: 6px 10px; font-size: 12px; line-height: 1.35; border-left: 3px solid var(--jk-reka); border-bottom: 1px solid var(--jk-linia); background: color-mix(in srgb, var(--jk-reka) 9%, transparent); } #bezpas[hidden] { display: none; }
+  #bezpas, #czekapas { padding: 6px 10px; font-size: 12px; line-height: 1.35; border-left: 3px solid var(--jk-reka); border-bottom: 1px solid var(--jk-linia); background: color-mix(in srgb, var(--jk-reka) 9%, transparent); } #bezpas[hidden], #czekapas[hidden] { display: none; }
   #obokpas { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 11.5px; color: var(--jk-ciche); border-bottom: 1px solid var(--jk-linia); } #obokpas[hidden] { display: none; } #obokpas b { color: var(--ob); } #obokpas button { margin-left: auto; }
   #zest { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--jk-linia); background: color-mix(in srgb, var(--jk-plyta) 70%, transparent); } #zest[hidden] { display: none; } #zest small { color: var(--jk-ciche); font-size: 11px; margin-right: 2px; }
   .nzw { font: inherit; width: 9em; height: 24px; box-sizing: border-box; border-radius: 5px; border: 1px solid var(--jk-reka); background: var(--jk-tlo); color: inherit; padding: 0 7px; outline: 0; }
@@ -74,7 +74,7 @@
 <body class="jk">
 <header><b id="n"></b><span id="k"></span></header>
 <div id="pasek" hidden><input id="szukaj" type="text" placeholder="Szukaj…" aria-label="Szukaj części" autocomplete="off" spellcheck="false"><button class="zn" id="zm" title="Tylko to, co zmieniłeś"><i></i><span></span></button><button class="zn" id="rz" title="Tylko to, czym się różnią"><i></i><span></span></button><button class="zn" id="ko" title="Losuj wartości" aria-label="Losuj wartości"><svg viewBox="0 0 16 16"><path d="M3.2 3.2h9.6v9.6H3.2z M5.9 5.9v.01 M10.1 5.9v.01 M8 8v.01 M5.9 10.1v.01 M10.1 10.1v.01"/></svg></button></div>
-<div id="bezpas" hidden role="status"></div>
+<div id="bezpas" hidden role="status"></div><div id="czekapas" hidden role="status"></div>
 <div id="obokpas" hidden><span>Niebieskie: <b></b></span><button class="zn" id="owez">Weź wszystkie</button></div>
 <div id="lacze"><span id="lt"></span><button class="jk-guzik" id="lx">Zostaw</button></div>
 <main id="m"></main>
@@ -106,25 +106,38 @@ const pelnaNazwa = (s) => { let czyje = ''; for (let i = 1; i < s.length; i++) i
 const ustaw = (s, v, nazwa) => p.zmien(nazwa || null, (x) => { wSrodku(x, s.slice(0, -1))[s[s.length - 1]] = v; });
 const zaKim = (s) => { const a = klucz(p.adres(s)); return p.laczy.find((x) => klucz(x.do) === a); };
 
+// <skala> Ile liczby na ile pikseli. Zakres autora bywa szeroki, bo świat ma mieć szerokie granice: szczur ma 25 życia, a suwak idzie do 5000. W równym rozkładzie trzy piksele robiły z niego
+// potwora (Coopege, 25 XII), a krok „jedna dwusetna zakresu” dawał mu 2524,495 życia. Gdy początek leży w pierwszej dwudziestej części zakresu, pole jest krzywe: początek stoi w trzeciej części,
+// a dalej to samo pociągnięcie zmienia liczbę tyle samo razy. Krok bez opisu autora jest okrągły, a w szerokim zakresie z całych liczb liczba zostaje cała.
+const POCZATEK_W = 0.35, okragly = (r) => { const p = Math.pow(10, Math.floor(Math.log10(r) + 1e-9)), k = r / p; return (k >= 5 - 1e-9 ? 5 : k >= 2 - 1e-9 ? 2 : 1) * p; };
+const krzywizna = (u) => { let a = 0.01, b = 80; for (let i = 0; i < 60; i++) { const c = (a + b) / 2; if (Math.expm1(POCZATEK_W * c) / Math.expm1(c) > u) a = c; else b = c; } return (a + b) / 2; }; // tak wygięta, żeby liczba początkowa stanęła w tym miejscu pola
+function skala(o, v) {
+  if (!Number.isFinite(o.od) || !Number.isFinite(o.do)) return null; const R = o.do - o.od, m = Number.isFinite(o.domyslna) ? o.domyslna : v, u = (m - o.od) / R, cala = !(o.krok > 0) && R >= 200 && [o.od, o.do, m].every(Number.isInteger);
+  return { od: o.od, do: o.do, krok: o.krok > 0 ? o.krok : cala ? Math.max(1, okragly(R / 1000)) : R > 0 ? okragly(R / 200) : 1, swoj: true, poza: !!o.poza, cala, staly: o.krok > 0, drobny: cala ? 1 : okragly(Math.max(R * 1e-6, Math.abs(m - o.od) / 100) || 1), krzywa: R > 0 && o.od >= 0 && u > 0 && u < 0.05 ? krzywizna(u) : 0 };
+}
+const naPole = (z, x) => { const u = (x - z.od) / (z.do - z.od); return z.krzywa ? (u <= 0 ? u : Math.log1p(u * Math.expm1(z.krzywa)) / z.krzywa) : u; };
+const zPola = (z, q) => z.od + (z.do - z.od) * (z.krzywa && q > 0 ? Math.expm1(q * z.krzywa) / Math.expm1(z.krzywa) : q);
+const krokPrzy = (z, x) => (z.krzywa && !z.staly ? Math.max(z.drobny, Math.pow(10, Math.floor(Math.log10(Math.max(Math.abs(x), 1e-6)) + 1e-9) - 1)) : z.krok); // na krzywym polu dwie cyfry znaczące: 25, 38, 640, 1200
+// </skala>
 function zakres(s, v) {
-  const o = opisOf(s); if (Number.isFinite(o.od) && Number.isFinite(o.do)) return { od: o.od, do: o.do, krok: o.krok || (o.do - o.od) / 200, swoj: true, poza: !!o.poza };
+  const swoja = skala(opisOf(s), v); if (swoja) return swoja;
   const m = Math.abs(v), g = m <= 1 ? 1 : m <= 10 ? 10 : Math.pow(10, Math.ceil(Math.log10(m))); // bez opisu: najbliższa dziesiątka, i można z niej wyjść
   return { od: v < 0 ? -g : 0, do: g, krok: Number.isInteger(v) && m >= 2 ? 1 : g / 200, swoj: false };
 }
-const pisz = (v, krok) => { const m = Math.max(0, Math.min(4, Math.ceil(-Math.log10(krok || 0.01) - 1e-9))); const t = v.toFixed(m); return (m ? t.replace(/\.?0+$/, '') : t).replace(/^-0$/, '0').replace('.', ','); }; // „1,000” czyta się po polsku jak tysiąc
+const pisz = (v, krok) => { const m = Math.max(0, Math.min(4, Math.ceil(-Math.log10(krok || 0.01) - 1e-9))); const n = Math.abs(v - +v.toFixed(m)) > 1e-9 ? Math.min(4, m + 2) : m, t = v.toFixed(n); /* wpisane 7,42 nie udaje 7,4 */ return (n ? t.replace(/\.?0+$/, '') : t).replace(/^-0$/, '0').replace('.', ','); }; // „1,000” czyta się po polsku jak tysiąc
 
 function liczba(s, v0) { // jak w Blenderze: ciągniesz całe pole, klik daje pisanie, Shift jest dokładny
   const pas = el('div', { class: 'pas' }), wr = el('span', { class: 'wr' }), fab = el('i', { class: 'fab' }), obk = el('i', { class: 'obk' }), pole = el('div', { class: 'pole liczba', tabindex: '0', role: 'slider', 'aria-label': nazwaOf(s) }, pas, fab, obk, el('span', { class: 'nz' }, nazwaOf(s)), wr), dm = opisOf(s).domyslna;
   let v = v0, z = zakres(s, v0);
-  const gdzie = (e, x) => { const q = (x - z.od) / (z.do - z.od) * 100; e.style.display = typeof x === 'number' && Number.isFinite(q) ? '' : 'none'; e.style.left = Math.max(0.6, Math.min(99.4, q)) + '%'; };
-  const pokaz = (x) => { v = x; if (!z.swoj && (x > z.do || x < z.od)) z = zakres(s, x); pas.style.width = Math.max(0, Math.min(100, (x - z.od) / (z.do - z.od) * 100)) + '%'; pole.classList.toggle('poza', z.swoj && (x > z.do + 1e-9 || x < z.od - 1e-9)); gdzie(fab, dm); const o = p.wObok(s); gdzie(obk, o === x ? undefined : o); const j = opisOf(s).jedn; wr.replaceChildren(pisz(x, z.krok), ...(j ? [el('small', {}, ' ' + j)] : [])); };
-  const daj = (x, wolno) => { if (z.swoj && !wolno) x = Math.max(Math.min(z.od, v), Math.min(Math.max(z.do, v), x)); x = Math.round(x / z.krok) * z.krok; x = +x.toFixed(6); if (x !== v) { pokaz(x); ustaw(s, x); } };
+  const gdzie = (e, x) => { const q = naPole(z, x) * 100; e.style.display = typeof x === 'number' && Number.isFinite(q) ? '' : 'none'; e.style.left = Math.max(0.6, Math.min(99.4, q)) + '%'; };
+  const pokaz = (x) => { v = x; if (!z.swoj && (x > z.do || x < z.od)) z = zakres(s, x); pas.style.width = Math.max(0, Math.min(100, naPole(z, x) * 100)) + '%'; pole.classList.toggle('poza', z.swoj && (x > z.do + 1e-9 || x < z.od - 1e-9)); gdzie(fab, dm); const o = p.wObok(s); gdzie(obk, o === x ? undefined : o); const j = opisOf(s).jedn; wr.replaceChildren(pisz(x, krokPrzy(z, x)), ...(j ? [el('small', {}, ' ' + j)] : [])); };
+  const daj = (x, wolno, drobno) => { const wZakresie = (y) => (z.swoj && !wolno ? Math.max(Math.min(z.od, v), Math.min(Math.max(z.do, v), y)) : y); let k = krokPrzy(z, x); if (drobno && z.swoj && !z.staly) k = Math.max(z.cala ? 1 : 0, k / 10); x = wZakresie(x); if (z.staly || (x !== z.od && x !== z.do)) x = wZakresie(Math.round(x / k) * k); x = +x.toFixed(6); /* zaokrąglenie nie wychodzi za koniec: szczur z zakresem od 1 nie dostaje zera życia */ if (x !== v) { pokaz(x); ustaw(s, x); } };
   pole.onpointerdown = (e) => {
     if (e.button || e.target.tagName === 'INPUT' || e.target.closest('.wroc')) return; pole.setPointerCapture(e.pointerId); let x0 = e.clientX, b = v, ruch = 0, nad = 0; const R = z.do - z.od;
     // Koniec suwaka trzyma przez pierwsze 26 px, a potem puszcza: im dalej ręka, tym szybciej rośnie. Z powrotem od razu, bez martwego miejsca
     pole.onpointermove = (q) => {
       const d = q.clientX - x0; x0 = q.clientX; ruch += Math.abs(d); if (ruch < 3) return; const k = q.shiftKey ? 0.1 : 1; if (!z.swoj) { b += d / pole.clientWidth * R * k; daj(b); return; }
-      const strona = b >= z.do && d > 0 ? 1 : b <= z.od && d < 0 ? -1 : 0; if (!strona || !z.poza) { nad = 0; const poza = b > z.do || b < z.od; b += d / pole.clientWidth * (poza ? Math.max(R, Math.abs(b)) : R) * k; if (!z.poza) b = Math.max(z.od, Math.min(z.do, b)); daj(b, z.poza && poza); return; }
+      const strona = b >= z.do && d > 0 ? 1 : b <= z.od && d < 0 ? -1 : 0; if (!strona || !z.poza) { nad = 0; const poza = b > z.do || b < z.od; b = z.krzywa && !poza ? zPola(z, naPole(z, b) + d / pole.clientWidth * k) : b + d / pole.clientWidth * (poza ? Math.max(R, Math.abs(b)) : R) * k; if (!z.poza) b = Math.max(z.od, Math.min(z.do, b)); daj(b, z.poza && poza, q.shiftKey); return; }
       nad += Math.abs(d); if (nad < 26) { b = strona > 0 ? Math.max(b, z.do) : Math.min(b, z.od); daj(b, true); return; } b += strona * Math.abs(d) / pole.clientWidth * Math.max(R, Math.abs(b)) * (1 + (nad - 26) / 120) * k; daj(b, true);
     };
     pole.onpointerup = pole.onpointercancel = () => { pole.onpointermove = pole.onpointerup = pole.onpointercancel = null; if (ruch < 3) wpisz(); };
@@ -134,7 +147,7 @@ function liczba(s, v0) { // jak w Blenderze: ciągniesz całe pole, klik daje pi
     const ok = (tak) => { if (po) return; po = true; const x = parseFloat(i.value.replace(',', '.')); i.remove(); if (tak && Number.isFinite(x)) { const y = z.swoj && !z.poza ? Math.max(z.od, Math.min(z.do, x)) : x; if (y !== v) { ustaw(s, y); pokaz(y); } } };
     i.onkeydown = (e) => { if (e.key === 'Enter') ok(true); else if (e.key === 'Escape') { e.preventDefault(); ok(false); } }; i.onblur = () => ok(true);
   }
-  pole.onkeydown = (e) => { if (e.target !== pole) return; if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); daj(v + (e.key === 'ArrowRight' ? 1 : -1) * z.krok * (e.shiftKey ? 10 : 1)); } else if (e.key === 'Enter') { e.preventDefault(); wpisz(); } else if ((e.key === 'Backspace' || e.key === 'Delete') && dm !== undefined && dm !== v) { e.preventDefault(); ustaw(s, dm); } };
+  pole.onkeydown = (e) => { if (e.target !== pole) return; if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const g = e.key === 'ArrowRight' ? 1 : -1; daj(v + g * krokPrzy(z, v * (1 + g * Math.sign(v) * 1e-6)) * (e.shiftKey ? 10 : 1)); } else if (e.key === 'Enter') { e.preventDefault(); wpisz(); } else if ((e.key === 'Backspace' || e.key === 'Delete') && dm !== undefined && dm !== v) { e.preventDefault(); ustaw(s, dm); } };
   pokaz(v0); return { pole, pokaz };
 }
 function kontrolka(s, v) {
@@ -169,8 +182,8 @@ function czesc(s, v) { if (opisOf(s).ukryj || s[0] === 'zestawy') return null; i
   const c = kontrolka(s, v), typ = r, za = zaKim(s), gn = el('button', { class: 'gn', title: za ? 'Idzie za: ' + za.nazwa : 'Połącz: niech coś idzie za tym albo to za czymś', 'aria-label': 'Gniazdko: ' + nazwaOf(s) });
   const ow = el('div', { class: 'ow' }), w = el('div', { class: 'cz' + (za ? ' idzie' : '') + (zamki().includes(klucz(p.adres(s))) ? ' zamek' : ''), style: '--b:' + GNIAZDA[typ] }, gn, c.pole, ow, za ? el('div', { class: 'za' }, '⟵ ' + za.nazwa, el('button', { title: 'Rozłącz', onclick: () => p.rozlacz(p.adres(s)) }, '×')) : null);
   gn.onclick = () => klikGniazda(s, typ); w.oncontextmenu = (e) => menuCzesci(e, s, za); const dm = opisOf(s).domyslna;
-  if (dm !== undefined && typeof dm !== 'object' && c.pole.classList.contains('pole')) { const zp = 'Wróć do: ' + (typeof dm === 'number' ? pisz(dm, zakres(s, dm).krok) : dm === true ? 'tak' : dm === false ? 'nie' : wyborNazwa(s, dm)); c.pole.prepend(el('button', { class: 'wroc', title: zp, 'aria-label': nazwaOf(s) + '. ' + zp, onclick: (e) => { e.stopPropagation(); ustaw(s, dm); } })); }
-  const znaki = (x) => { w.classList.toggle('inna', zmieniona(s, x)); const o = rozna(s, x) ? p.wObok(s) : undefined; w.classList.toggle('rozni', o !== undefined); if (o !== undefined && ow.dataset.o !== String(o)) { ow.dataset.o = String(o); const j = opisOf(s).jedn; ow.replaceChildren(typeof o === 'number' ? pisz(o, zakres(s, o).krok) + (j ? ' ' + j : '') : o === true ? 'tak' : o === false ? 'nie' : wyborNazwa(s, o), el('button', { title: 'Weź tę wartość', onclick: () => ustaw(s, p.wObok(s)) }, 'weź')); } };
+  if (dm !== undefined && typeof dm !== 'object' && c.pole.classList.contains('pole')) { const zp = 'Wróć do: ' + (typeof dm === 'number' ? pisz(dm, krokPrzy(zakres(s, dm), dm)) : dm === true ? 'tak' : dm === false ? 'nie' : wyborNazwa(s, dm)); c.pole.prepend(el('button', { class: 'wroc', title: zp, 'aria-label': nazwaOf(s) + '. ' + zp, onclick: (e) => { e.stopPropagation(); ustaw(s, dm); } })); }
+  const znaki = (x) => { w.classList.toggle('inna', zmieniona(s, x)); const o = rozna(s, x) ? p.wObok(s) : undefined; w.classList.toggle('rozni', o !== undefined); if (o !== undefined && ow.dataset.o !== String(o)) { ow.dataset.o = String(o); const j = opisOf(s).jedn; ow.replaceChildren(typeof o === 'number' ? pisz(o, krokPrzy(zakres(s, o), o)) + (j ? ' ' + j : '') : o === true ? 'tak' : o === false ? 'nie' : wyborNazwa(s, o), el('button', { title: 'Weź tę wartość', onclick: () => ustaw(s, p.wObok(s)) }, 'weź')); } };
   znaki(v); pola.set(klucz(s), { s, typ, w, pokaz: (x) => { c.pokaz(x); znaki(x); } }); return w;
 }
 const losowa = (s) => liscie(wSrodku(p.stan, s), s).some(([q, v]) => { const o = opisOf(q); return rodzaj(v) === 'barwa' || (typeof v === 'number' && Number.isFinite(o.od) && Number.isFinite(o.do)); });
@@ -178,7 +191,7 @@ const losowa = (s) => liscie(wSrodku(p.stan, s), s).some(([q, v]) => { const o =
 async function menuCzesci(e, s, za) { const dm = opisOf(s).domyslna, inna = dm !== undefined && !Array.isArray(dm) && typeof dm !== 'object' && dm !== wSrodku(p.stan, s);
   if (e.defaultPrevented || e.target.closest('input[type=text], textarea')) return; // pole tekstowe ma własne menu: wklej, zaznacz
   e.preventDefault(); const adres = p.adres(s), x = e.clientX, y = e.clientY;
-  const id = await jk.pytaj('menu', { x, y, pozycje: [{ head: pelnaNazwa(s) }, { id: 'link', label: 'Kopiuj link do tej części', desc: 'otworzy tę pracę i pokaże właśnie ją', icon: 'link' }, ...(inna ? [{ id: 'domyslna', label: 'Przywróć: ' + (typeof dm === 'number' ? pisz(dm, zakres(s, dm).krok) : dm === true ? 'tak' : dm === false ? 'nie' : dm), desc: 'tak zaczyna to narzędzie', icon: 'reset' }] : []), ...(za ? [{ id: 'rozlacz', label: 'Rozłącz', desc: 'idzie za: ' + za.nazwa }] : []), ...(p.patrze || !losowa(s) ? [] : [{ id: 'los', label: 'Losuj tylko to', desc: 'reszta zostaje, jak jest', icon: 'kostka' }, { id: 'zamek', label: zamki().includes(klucz(adres)) ? 'Losuj też to' : 'Nie losuj tego', desc: zamki().includes(klucz(adres)) ? 'kostka znowu je ruszy' : 'kostka zostawi je w spokoju' }])] }).then((r) => r && r.wybrane).catch(() => null);
+  const id = await jk.pytaj('menu', { x, y, pozycje: [{ head: pelnaNazwa(s) }, { id: 'link', label: 'Kopiuj link do tej części', desc: 'otworzy tę pracę i pokaże właśnie ją', icon: 'link' }, ...(inna ? [{ id: 'domyslna', label: 'Przywróć: ' + (typeof dm === 'number' ? pisz(dm, krokPrzy(zakres(s, dm), dm)) : dm === true ? 'tak' : dm === false ? 'nie' : dm), desc: 'tak zaczyna to narzędzie', icon: 'reset' }] : []), ...(za ? [{ id: 'rozlacz', label: 'Rozłącz', desc: 'idzie za: ' + za.nazwa }] : []), ...(p.patrze || !losowa(s) ? [] : [{ id: 'los', label: 'Losuj tylko to', desc: 'reszta zostaje, jak jest', icon: 'kostka' }, { id: 'zamek', label: zamki().includes(klucz(adres)) ? 'Losuj też to' : 'Nie losuj tego', desc: zamki().includes(klucz(adres)) ? 'kostka znowu je ruszy' : 'kostka zostawi je w spokoju' }])] }).then((r) => r && r.wybrane).catch(() => null);
   if (id === 'link') jk.pytaj('link', { adres }).catch((q) => jk.pytaj('toast', { tekst: q.message })); else if (id === 'rozlacz') p.rozlacz(adres); else if (id === 'domyslna') ustaw(s, dm); else if (id === 'los') p.losuj({ sila: 0.3, tylko: adres }).catch(powiedz); else if (id === 'zamek') { const k = klucz(adres), l = zamki(); p.patrz({ zamki: l.includes(k) ? l.filter((x) => x !== k) : [...l, k] }); szkielet = ''; rysuj(p.stan); }
 }
 // link do części: grupy po drodze się otwierają, a część miga. Praca może przyjść później niż prośba, więc prośba czeka na nią
@@ -216,8 +229,9 @@ function rysuj(stan) {
   $('#n').textContent = p.nazwa || 'Pod ręką'; $('#k').textContent = p.klucz ? (p.krokow ? p.krokow + (p.krokow === 1 ? ' krok' : p.krokow < 5 ? ' kroki' : ' kroków') : '') : '';
   // gra pod ręką nie ma suwaków, a niżej stoją cudze: powiedz to wprost (Jozz, 25 XII, przy dwóch Coopege)
   const bez = p.reka; $('#bezpas').hidden = !bez; if (bez) $('#bezpas').textContent = '„' + bez.nazwa + '” nie ma suwaków.' + (p.klucz ? ' Te niżej są z: ' + p.nazwa + (bez.otwarta ? ', z innego okna.' : ', a tej pracy nie masz teraz otwartej.') : '');
+  const cz = p.klucz && !bez && p.czekaNa; $('#czekapas').hidden = !cz; $('#czekapas').textContent = cz || ''; // suwak ruszony przed wyborem postaci działa, tylko gra jeszcze nie ma na kim go pokazać
   pasek(stan); if (!p.klucz) { szkielet = ''; pola.clear(); $('#m').replaceChildren(el('div', { class: 'pusto' }, 'Dotknij okna, w którym coś budujesz. Jego części staną tutaj, z każdego narzędzia tak samo.')); return; }
-  const k = p.klucz + (filtrem() ? '?' + klucz([...przeszly]) : ksztalt(stan)) + klucz(p.laczy.map((x) => [x.do, x.nazwa]));
+  const k = p.klucz + (filtrem() ? '?' + klucz([...przeszly]) : ksztalt(stan)) + klucz(p.laczy.map((x) => [x.do, x.nazwa])) + klucz(Object.values(p.opis).map((o) => (o && typeof o.domyslna !== 'object' ? o.domyslna : 0)));
   const trzyma = szkielet.startsWith(p.klucz) && wRece(); // świat rośnie sam: lista obok się wydłuża, a pod palcem nic nie może się przerysować
   if (k === szkielet || trzyma) { for (const x of pola.values()) { const v = wSrodku(stan, x.s); if (v !== undefined) x.pokaz(v); } if (k !== szkielet) spokojnie(); return; }
   const gora = $('#m').scrollTop; szkielet = k; pola.clear();

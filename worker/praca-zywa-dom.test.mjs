@@ -169,3 +169,10 @@ test('PDM9. agent nie powiedział, od czego zaczął, albo podał wersję ze sł
   const ile = A.slowa.length; await A.S.zywaZDomu(p); A.cisza(p); assert.deepEqual([kopia(p.d.stan), kroki(p).slice(-2)], [{ n: [1, 2, 3, 9], moc: 0.6, barwa: '#0af' }, ['Muse: Paleta, chłodna', 'Neon: Paleta, chłodna']]);
   assert.equal(A.slowa.length, ile + 2, 'dosłowna kopia nic nie mówi'); await A.S.zywaZDomu(p); assert.equal(p.d.kroki.length, 4, 'i nikt nie wraca');
 });
+
+test('PDM10. klocek przestawiony, gdy obraz albo bajty dużej pracy jeszcze idą do domu, też tam dochodzi, i nie cofa go wersja z telefonu', async () => {
+  const D = dom(), A = strona(D), p = await A.otworz({ mapa: 'x'.repeat(200000), klocek: 1 }), oryg = D.zapiszBajty, wTrakcie = (v) => { D.zapiszBajty = (u8) => { D.zapiszBajty = oryg; const w = oryg(u8); A.zmien(p, (s) => { s.klocek = v; }, 'Klocek ' + v); return w; }; };
+  wTrakcie(2); const { id } = await A.S.zywaDoDomu(p); assert.equal(D.stan(id).stan.klocek, 1); assert.equal((await A.S.zywaDoDomu(p, { sama: true })).bezZmian, undefined, 'ruch z pierwszej wysyłki czeka na następną'); assert.equal(D.stan(id).stan.klocek, 2);
+  A.zmien(p, (s) => { s.lampa = 1; }, 'Lampa'); wTrakcie(3); await A.S.zywaDoDomu(p, { sama: true }); assert.equal(D.stan(id).stan.klocek, 2); const T = strona(D, { dysk: new Map(), st: { zywaDom: id } }), q = await T.otworz({}); T.zmien(q, (s) => { s.okno = 1; }, 'Okno z telefonu'); await T.S.zywaDoDomu(q, { sama: true }); await A.S.zywaZDomu(p); assert.deepEqual([p.d.stan.klocek, p.d.stan.okno], [3, 1]);
+  await A.S.zywaDoDomu(p, { sama: true }); assert.deepEqual([D.stan(id).stan.klocek, D.stan(id).stan.okno, D.stan(id).stan.lampa], [3, 1, 1]); const ile = D.zapisow; await A.S.zywaDoDomu(p, { sama: true }); assert.equal(D.zapisow, ile, 'a gdy nic się nie ruszyło, nic nie idzie'); A.cisza(p); T.cisza(q);
+});

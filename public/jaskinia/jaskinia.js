@@ -7188,7 +7188,11 @@ const EN = {
   'Usunąć na zawsze?': 'Delete for good?',
   '„{0}” zniknie z kosza i nie da się tego cofnąć z poziomu Jaskini (zostanie tylko w kopii automatycznej robionej teraz).': '“{0}” disappears from the trash and Jaskinia cannot undo it (it stays only in the automatic copy made now).',
   'Usuń na zawsze': 'Delete for good',
-  'Tu trafia wszystko, co usuniesz: układy, zapisy, notatki ze ściany i notatki, których nie pokazuje już żadne okno. Leży tu, dopóki sam nie usuniesz na zawsze.': 'Everything you delete comes here: layouts, saves, wall notes and notes no window shows any more. It stays until you delete it for good yourself.',
+  'Tu trafia, co usuniesz: układy, zapisy, notatki ze ściany i notatki bez okna. Leży tu, dopóki sam nie usuniesz na zawsze.': 'What you delete comes here: layouts, saves, wall notes and notes without a window. It stays until you delete it for good yourself.',
+  'Wiadomości z Rozmowy też tu czekają; ta, na którą ktoś odpowiedział, wraca przyciskiem w miejscu, gdzie stała.': 'Messages from the talk wait here too; one that somebody answered comes back with a button where it stood.',
+  'Dom teraz nie odpowiada, więc ich nie pokażę. Nic z nich nie ginie.': 'The house is not answering now, so they cannot be shown. None of them is lost.', 'Pytam dom o usunięte wiadomości…': 'Asking the house for deleted messages…',
+  'Wiadomości z Rozmowy zostają, bo leżą w domu.': 'Messages from the talk stay, for they lie in the house.', 'Opróżnione. Wiadomości z Rozmowy zostają w domu.': 'Emptied. Messages from the talk stay in the house.',
+  'Wiadomości usunięte w Rozmowie': 'Messages deleted in the talk', 'bez słów': 'no words',
   'Notatki bez okna': 'Notes without a window',
   'Otwórz w oknie': 'Open in a window',
   'Kopiuj tekst': 'Copy the text',
@@ -7760,7 +7764,7 @@ const EN = {
   'Wątek z tego': 'Thread from this',
   'Reaguj': 'React', 'Reakcja': 'Reaction', 'Emotka pod tym słowem': 'An emoji under this word', 'klik zdejmuje Twoją': 'click removes yours', '{0} od: {1}': '{0} from: {1}', 'Reaguje tu właściciel. Wejdź swoim linkiem albo odciskiem.': 'The owner reacts here. Come in with your link or fingerprint.', 'rozmowa: gość próbował reagować': 'conversation: a guest tried to react',
   'poprawione': 'edited',
-  'Popraw': 'Edit', 'Wiadomość usunięta': 'Message deleted', 'usunięcie wiadomości': 'deleting a message', 'Znika z rozmowy; zaraz po tym możesz to cofnąć': 'It leaves the talk; you can undo it right after', 'Nie udało się odczytać rozmowy, więc nic nie usunąłem. Spróbuj jeszcze raz.': 'The talk could not be read, so nothing was deleted. Try again.',
+  'Popraw': 'Edit', 'Wiadomość usunięta': 'Message deleted', 'usunięcie wiadomości': 'deleting a message', 'Znika z rozmowy; wraca przez „Cofnij” albo z Kosza w Ustawieniach': 'It leaves the talk; Undo brings it back, and so does the trash in Settings', 'Znika treść, a odpowiedzi zostają; wraca przyciskiem w tym miejscu': 'The text goes and the answers stay; a button in this place brings it back', 'Nie udało się odczytać rozmowy, więc nic nie usunąłem. Spróbuj jeszcze raz.': 'The talk could not be read, so nothing was deleted. Try again.',
   'Przenieś do…': 'Move to…',
   'Popraw swoje słowo': 'Edit your word',
   'Ctrl+Enter zapisuje, Esc oddaje': 'Ctrl+Enter saves, Esc gives back',
@@ -8590,6 +8594,7 @@ const EN = {
   'Zostają tylko tutaj, bo mają pliki obok albo ważą ponad 1,5 MB: {0}. Zapisane jako .bbmodel albo .glb wejdą całe.': 'These stay only here, because they need files beside them or weigh over 1.5 MB: {0}. Saved as .bbmodel or .glb they fit whole.',
   'Wszystkie te modele leżą też w domu.': 'All of these models lie in the house too.',
   'Upuść model w dowolne miejsce Jaskini, a trafi tutaj, do tej przeglądarki. Ten sam plik z nową treścią to nowa wersja, nie podmiana.': 'Drop a model anywhere in Jaskinia and it lands here, in this browser. The same file with new content is a new version, not a replacement.',
+  'skrytka: podaj nazwę, do 160 znaków': 'skrytka: give a name, up to 160 characters',
   'nie ma czego zostawić: jeden plik ma najwyżej 1,5 MB': 'nothing to leave here: one file may have at most 1.5 MB',
   'pliki w domu zostawia właściciel': 'only the owner leaves files in the house',
   'czekam na odpowiedź o poprzednim pliku': 'still waiting for the answer about the previous file',
@@ -13107,9 +13112,20 @@ const SET_SECTIONS = {
     const items = store.trash, orphans = orphanNotes();
     const kindLabel = it => ({ space: t('układ'), saved: t('zapis'), wallnote: t('notatka ze ściany'), broken: t('uszkodzone dane') }[it.kind] || it.kind);
     const forever = (anchor, label, fn) => askPop(anchor, { title: t('Usunąć na zawsze?'), text: t('„{0}” zniknie z kosza i nie da się tego cofnąć z poziomu Jaskini (zostanie tylko w kopii automatycznej robionej teraz).', label), ok: t('Usuń na zawsze'), okClass: 'danger big' }, fn);
-    const empty = !items.length && !orphans.length;
+    const tu = items.length + orphans.length, opis = h('p', { class: 'set-note' }), slowa = h('div'), stan = h('p', { class: 'jk-empty' }), pusty = setCard(null, stan);
+    // words he took out of the talk lie in the house, not in this browser (55h-popraw.js), so they are asked for when this page is opened; until the house has answered, nothing here says that the trash is empty
+    const pokaz = (l, co) => {
+      opis.textContent = t('Tu trafia, co usuniesz: układy, zapisy, notatki ze ściany i notatki bez okna. Leży tu, dopóki sam nie usuniesz na zawsze.') + (miejsceJa ? ' ' + t('Wiadomości z Rozmowy też tu czekają; ta, na którą ktoś odpowiedział, wraca przyciskiem w miejscu, gdzie stała.') : '');
+      slowa.replaceChildren(...(l.length ? [setCard(t('Wiadomości usunięte w Rozmowie'), h('ul', { class: 'set-list' }, l.map(s => h('li', null,
+        h('div', { class: 'sl-main' }, h('b', { text: rzCzyste(s.cechy.tresc).slice(0, 140) || t('bez słów') }), h('small', { text: rzAutor(s).imie + ' · ' + t('usunięte {0}', when2(Date.parse(s.zmieniono))) })),
+        h('div', { class: 'sl-acts' }, h('button', { class: 'jk-tb', type: 'button', onclick: e => { const b = e.currentTarget; b.disabled = true; rzOddaj(s.id, s.wersja, false).then(ok => { b.disabled = !!ok; }); } }, t('Przywróć')))))))]
+        : co === 'cisza' ? [setCard(t('Wiadomości usunięte w Rozmowie'), h('p', { class: 'set-note', text: t('Dom teraz nie odpowiada, więc ich nie pokażę. Nic z nich nie ginie.') }), h('div', { class: 'set-acts' }, h('button', { class: 'btn', type: 'button', onclick: () => pytaj() }, t('Spróbuj jeszcze raz'))))] : []));
+      pusty.hidden = tu > 0 || l.length > 0 || co === 'cisza'; stan.textContent = pusty.hidden ? '' : co === 'pytam' ? t('Pytam dom o usunięte wiadomości…') : t('Kosz jest pusty.');
+    };
+    const pytaj = () => { pokaz(rzKosz, miejsceJa === false && !drzwiMilcza ? '' : 'pytam'); return rzZKosza().then(l => pokaz(l || [], l ? '' : 'cisza')); };
+    pytaj();
     return h('div', { class: 'set-body' },
-      setCard(null, h('p', { class: 'set-note', text: t('Tu trafia wszystko, co usuniesz: układy, zapisy, notatki ze ściany i notatki, których nie pokazuje już żadne okno. Leży tu, dopóki sam nie usuniesz na zawsze.') })),
+      setCard(null, opis),
       orphans.length ? setCard(t('Notatki bez okna'), h('ul', { class: 'set-list' }, orphans.map(n => h('li', null,
         h('div', { class: 'sl-main' }, h('b', { text: noteTitle(n.text) || t('bez tytułu') }), h('small', { text: when2(n.upd) + ' · ' + tn(n.text.length, 'znak', 'znaki', 'znaków') })),
         h('div', { class: 'sl-acts' },
@@ -13121,10 +13137,10 @@ const SET_SECTIONS = {
         h('div', { class: 'sl-acts' },
           it.kind !== 'broken' ? h('button', { class: 'jk-tb', type: 'button', onclick: () => { restoreTrash(it.id); draw(); } }, t('Przywróć')) : h('button', { class: 'jk-tb', type: 'button', onclick: () => B.copyText(JSON.stringify(it.data), t('Skopiowane')) }, t('Kopiuj dane')),
           h('button', { class: 'jk-tb danger', type: 'button', onclick: e => forever(e.currentTarget, it.name || kindLabel(it), () => { forgetTrash(it.id); draw(); }) }, t('Usuń na zawsze'))))))) : null,
-      empty ? setCard(null, h('p', { class: 'jk-empty', text: t('Kosz jest pusty.') })) : null,
-      !empty ? h('div', { class: 'set-danger' }, h('button', { class: 'btn danger big', type: 'button', onclick: e => askPop(e.currentTarget, { title: t('Opróżnić cały kosz?'), text: t('Wszystko w koszu ({0}) zniknie na zawsze. Zanim to zrobię, zapiszę kopię automatyczną.', items.length + orphans.length), ok: t('Opróżnij kosz na zawsze'), okClass: 'danger big' }, () => {
+      slowa, pusty,
+      tu ? h('div', { class: 'set-danger' }, h('button', { class: 'btn danger big', type: 'button', onclick: e => askPop(e.currentTarget, { title: t('Opróżnić cały kosz?'), text: t('Wszystko w koszu ({0}) zniknie na zawsze. Zanim to zrobię, zapiszę kopię automatyczną.', items.length + orphans.length) + (miejsceJa ? ' ' + t('Wiadomości z Rozmowy zostają, bo leżą w domu.') : ''), ok: t('Opróżnij kosz na zawsze'), okClass: 'danger big' }, () => {
         if (storageOK && !makeBackup('przed usunięciem na zawsze', store.trash)) { jtoast(t('Nie udało się zrobić kopii przed usunięciem, więc nic nie usunąłem. Pamięć przeglądarki jest pełna: wyeksportuj Jaskinię albo usuń stare kopie.')); return; }
-        store.trash = []; for (const n of orphanNotes()) delete store.notes[n.id]; persist(); draw(); jtoast(t('Kosz jest pusty.'));
+        store.trash = []; for (const n of orphanNotes()) delete store.notes[n.id]; persist(); draw(); jtoast(miejsceJa ? t('Opróżnione. Wiadomości z Rozmowy zostają w domu.') : t('Kosz jest pusty.'));
       }) }, icon('trash', 15), t('Opróżnij kosz…'))) : null);
   },
   dane(c, draw) {
@@ -17600,7 +17616,7 @@ function liveOdejdzie(c, e) {
   c.onDispose(() => {
     if (e.exportFile && pendingGuestExport === e.exportFile) pendingGuestExport = null;
     if (e.gosc) guestMemory?.splucz(e.id).catch(() => {}); // the last state a tool gave goes to the disk before its window is gone
-    if (LIVE.get(e.id) === e) { LIVE.delete(e.id); liveChanged(e); }
+    if (LIVE.get(e.id) === e) { LIVE.delete(e.id); liveChanged(e); if (e.czekaNa !== undefined) zywaCzekaInaczej(ZYWE.get(e.zywa)); } // what this game waited for goes with it
   });
 }
 /* ---------- a game put aside (17 Dec 2026) ----------
@@ -17635,7 +17651,7 @@ function wrocDoGry(c, box, url) {
   if (!x) return null;
   ODLOZONE.delete(k);
   try { box.moveBefore(x.el, null); } catch { x.el.remove(); return null; }
-  LIVE.set(c.id, x.e); liveOdejdzie(c, x.e);
+  LIVE.set(c.id, x.e); liveOdejdzie(c, x.e); if (x.e.czekaNa !== undefined) zywaCzekaInaczej(ZYWE.get(x.e.zywa));
   x.el.lastElementChild.replaceWith(liveBar(c, x.e));
   requestAnimationFrame(liveVisibility);
   return x;
@@ -17669,6 +17685,7 @@ addEventListener('message', ev => {
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) { if (d.po) dotykKlawisze(e, d.po); else rekaPrzyszla(e); } return; }
   if (d.type === 'umie') { if (arr(d.umie).includes('zakryte') && !e.zna) { e.zna = true; bokStan(); } return; } // a game that moves its own things from under the panel (50b-przy-oknie.js)
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
+  if (d.type === 'skrytka') { skrytkaOkna(e, d); return; } // what it would rather not work out again (52o-skrytka.js)
   if (d.type === 'klawisze') { klawiszeCzlowieka(e, d); return; } // his own keys in this game (twarz/sterowanie.mjs)
   if (d.type === 'moduly' || d.type === 'moduly-wynik' || d.type === 'moduly-padl') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
@@ -20200,7 +20217,11 @@ try { zywaOstatnia = localStorage.getItem(ZYWA_KEY_REKA); } catch { /* the same 
 const zywaSerce = () => (zywaMod ||= import(new URL('/praca-zywa.mjs', location.href).href).then(m => (ZS = m), err => { zywaMod = null; throw err; }));
 /* <zywa> (worker/praca-zywa-okna.test.mjs runs this part with the tool's real side at the other end) */
 const zywaInfo = p => ({ krokow: p.d.kroki.length, cofnietych: p.d.cofniete.length, ...(p.l && !p.moge ? { patrze: true } : {}), ...(p.l && p.l.roznica ? { czas: p.l.roznica } : {}), ...(p.l && miejsceJa !== true ? { gosc: true, imie: p.l.imie || null } : {}) });
-const zywaOpis = p => (p ? { klucz: p.klucz, nazwa: p.nazwa, stan: p.d.stan, opis: p.opis, w: p.w, format: p.format || null, ...(p.l ? { kiedy: p.l.kiedy } : {}), laczy: p.laczy.map(x => ({ id: x.id, do: x.do, od: x.od, nazwa: zywaSkad(x.od) })), ...zywaInfo(p) }
+/* a game says what it waits for (no hero chosen yet: jk.podepnij, zaWczesnie), each window for itself. The panel says it only while every open window of that game waits, and not a moment after the window
+   is gone: over a running game, or over none, it was not true (the second line, 26 Dec) */
+const zywaCzekaNa = p => { const l = [...LIVE.values()].filter(x => x.zywa === p.klucz && x.czekaNa !== undefined); return l.length && l.every(x => x.czekaNa) ? l[0].czekaNa : null; };
+function zywaCzekaInaczej(p) { if (p) for (const x of LIVE.values()) if (x.zywaPatrzy && zywaNaCo(x) === p) zywaPokaz(x); }
+const zywaOpis = p => (p ? { klucz: p.klucz, nazwa: p.nazwa, stan: p.d.stan, opis: p.opis, w: p.w, format: p.format || null, ...(p.l ? { kiedy: p.l.kiedy } : {}), laczy: p.laczy.map(x => ({ id: x.id, do: x.do, od: x.od, nazwa: zywaSkad(x.od) })), ...zywaInfo(p), ...(zywaCzekaNa(p) ? { czekaNa: zywaCzekaNa(p) } : {}) }
   : { klucz: null, nazwa: null, stan: null, opis: {}, w: 0, laczy: [], krokow: 0, cofnietych: 0 });
 const zywaTeraz = () => ZYWE.get(zywaReka) || null;
 /* a panel („Pod ręką”, „Kroki”) goes after the hand from window to window, or stays with the work he told it to stay with; Jozz, 19 Dec: „moja
@@ -20460,6 +20481,7 @@ async function zywaStanOkna(e, d) {
     p = { klucz, d: ZS.dokument(z ? z.zapis : { stan: zDomu ? zDomu.stan : pocz }), w: 1, ost: [], laczy: z ? arr(z.laczy) : [], znane: z ? arr(z.znane) : zDomu ? arr(zDomu.bez) : zywaSciezki(pocz), samo: new Set(arr((z || zDomu || {}).samo)), dom: z ? z.dom || null : zDomu ? zDomu.dom || null : null, zrodlo: z ? z.zrodlo || null : zDomu ? zDomu.zrodlo || null : null, wDrodze: z ? z.wDrodze || null : null, opis: {}, opisy: z ? z.opisy || {} : {}, nazwa: '', gosc: z ? z.gosc ?? tu : zDomu ? zDomu.gosc : tu, format: zywaFormat(z ? z.format : zDomu ? zDomu.format : null) || (!z && !zDomu ? zywaFormat(d.format) : null), pamiec: z ? z.pamiec || null : null, tm: 0, brudna: false, bezZapisu: !odczyt, cofT: 0, kiedy: z ? z.kiedy : 0 };
     p.znak = p.d.znak(); p.byl = p.d.stan; ZYWE.set(klucz, p);
   }
+  delete e.czekaNa; // a game begun anew says itself whether it still waits for something
   if (!p.format && p.gosc === tu) p.format = zywaFormat(d.format); // a tool that has learned to say the shape of its works says it for the old ones too
   p.oglada = !!w.st.oglad; zywaPola(p, tu, d, e.id); p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz; e.zywaNr = w.st.nr || 0;
   zywaPolaczeniaNowej(p); zywaGuziki(p);
@@ -20590,6 +20612,7 @@ async function zywaWiadomosc(e, d) {
       if (e0.zywa !== p.klucz) { odp(false, t('to okno nie trzyma takiej pracy')); return; } // a panel looks at the work of another tool and says nothing of its parts
       zywaPola(p, zywaNarz(e0), d); odp(true, { opis: p.opis }); for (const x of LIVE.values()) if (x.zywaPatrzy && zywaNaCo(x) === p) zywaPokaz(x); // the sliders of the new numbers stand beside the ride at once
     }
+    else if (d.co === 'czeka') { if (e0.zywa === p.klucz) { const przed = zywaCzekaNa(p); e0.czekaNa = lstr(d.na, 140) || null; if (zywaCzekaNa(p) !== przed) zywaCzekaInaczej(p); } odp(true); } // the game has no hero yet, and says so above its sliders
     else if (d.co === 'widok') { const x = d.widok; if (oknoStan(e.id) && zywaGrupa(x) && JSON.stringify(x).length < 4000) zywaWidokZapisz(e0, p, x); odp(true); }
     else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); zywaGdzieDalej(e0, p, { o: e.id, x: d.gdzie }); if (typeof zywaGdzieObok === 'function') zywaGdzieObok(e0, p, d.gdzie); } odp(true); }
     else if (d.co === 'drugie') {
@@ -20952,7 +20975,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
   if (p.wDrodze && !await zywaWyslij(p, zegnaj)) return siec;
   for (let raz = 0; raz < 3; raz++) {
     if (p.dom && p.dom.odlozona && !(przywroc && await zywaPrzywroc(p))) return { ok: false, odlozona: true, powod: t('ta praca jest w domu odłożona; tu, w tej przeglądarce, zostaje') };
-    const stan = p.d.stan, d = p.dom;
+    const stan = p.d.stan, d = p.dom, slad = zywaSlad(p), od = d ? d.reka : null, doszlo = d ? d.doszly.length : 0; // all of one moment: what his hand does while the picture or the bytes are on their way has still to go (the second line, 26 Dec: a block moved then never left this page, and the next version from a phone took it back)
     if (d && (d.baza === stan || (sama && !zywaCzeka(d)))) return { ok: true, id: d.id, wersja: d.w, nazwa: d.nazwa, bezZmian: !nowa, nowa };
     const bajtow = zywaBajtow(stan);
     if (bajtow > ZYWA_BAJTOW) return { ok: false, duza: true, powod: t('Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 1,5 MB. Zostaje w tej przeglądarce.', Math.ceil(bajtow / 1024)) };
@@ -20977,7 +21000,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
     }
     // kept with the work before it leaves: when the answer is lost with the page, the next one sends the very same save and learns its number
     const bez = { ...zywaBez(p), ...(p.samo.size ? { samo: [...p.samo].slice(0, 60) } : {}) };
-    p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op, co: 'poloz', rodzaj: 'siedlisko/1',
+    p.wDrodze = { stan, slad, od, reka: p.d.stan, nazwa, doszlo, bez: !!bez.bez, cialo: JSON.stringify({ op, co: 'poloz', rodzaj: 'siedlisko/1',
       ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { ...stanPola, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, ...(p.format ? { format: p.format } : {}), ...(razem ? { razem: true } : {}), ...stanPola, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
     p.brudna = true; zywaZapisz(p);
     const r = await zywaWyslij(p, zegnaj);
@@ -21548,6 +21571,18 @@ function zywaGdzieObok(e, p, x) {
 }
 function zywaCienie() { for (const p of ZYWE.values()) for (const o of (p.miejsca || new Map()).keys()) { const w = LIVE.get(o); if (w && w.zywa !== p.klucz && !(w.sceny && w.sceny.has(p.klucz)) && !wejscieRazem(o).some(x => x.zywa === p.klucz)) zywaGdzie(p, o, null); } }
 
+/* <skala> How much of a number a step on its slider is: word for word the scale of the panel „Pod ręką” (public/narzedzia/pod-reka/guest.html, where the reasons stand; worker/skala-suwaka.test.mjs
+   keeps the two the same). A rat with 25 points of life in a range up to 5000 got 2524.495 of them by one throw of the dice */
+const ZYWA_POCZATEK_W = 0.35, zywaOkragly = (r) => { const p = Math.pow(10, Math.floor(Math.log10(r) + 1e-9)), k = r / p; return (k >= 5 - 1e-9 ? 5 : k >= 2 - 1e-9 ? 2 : 1) * p; };
+const zywaKrzywizna = (u) => { let a = 0.01, b = 80; for (let i = 0; i < 60; i++) { const c = (a + b) / 2; if (Math.expm1(ZYWA_POCZATEK_W * c) / Math.expm1(c) > u) a = c; else b = c; } return (a + b) / 2; }; // tak wygięta, żeby liczba początkowa stanęła w tym miejscu pola
+function zywaSkala(o, v) {
+  if (!Number.isFinite(o.od) || !Number.isFinite(o.do)) return null; const R = o.do - o.od, m = Number.isFinite(o.domyslna) ? o.domyslna : v, u = (m - o.od) / R, cala = !(o.krok > 0) && R >= 200 && [o.od, o.do, m].every(Number.isInteger);
+  return { od: o.od, do: o.do, krok: o.krok > 0 ? o.krok : cala ? Math.max(1, zywaOkragly(R / 1000)) : R > 0 ? zywaOkragly(R / 200) : 1, swoj: true, poza: !!o.poza, cala, staly: o.krok > 0, drobny: cala ? 1 : zywaOkragly(Math.max(R * 1e-6, Math.abs(m - o.od) / 100) || 1), krzywa: R > 0 && o.od >= 0 && u > 0 && u < 0.05 ? zywaKrzywizna(u) : 0 };
+}
+const zywaNaPole = (z, x) => { const u = (x - z.od) / (z.do - z.od); return z.krzywa ? (u <= 0 ? u : Math.log1p(u * Math.expm1(z.krzywa)) / z.krzywa) : u; };
+const zywaZPola = (z, q) => z.od + (z.do - z.od) * (z.krzywa && q > 0 ? Math.expm1(q * z.krzywa) / Math.expm1(z.krzywa) : q);
+const zywaKrokPrzy = (z, x) => (z.krzywa && !z.staly ? Math.max(z.drobny, Math.pow(10, Math.floor(Math.log10(Math.max(Math.abs(x), 1e-6)) + 1e-9) - 1)) : z.krok);
+/* </skala> */
 /* Settings by chance. Only parts that say their range (opis: od, do) and are not locked; sila: how far a value goes, as a part of its range; from 1 on it is
    anywhere, and where the tool lets a value out of its range, also past its end. A colour goes the same way, towards a chance one */
 function zywaLosowe(stan, opisy, sila, zamki = [], los = Math.random, tylko = null) { // tylko: the address of one part or one group, the rest stays
@@ -21556,9 +21591,14 @@ function zywaLosowe(stan, opisy, sila, zamki = [], los = Math.random, tylko = nu
   const go = (x, s) => {
     const o = opisy[zywaSlowa(s)] || {}; if (s.length && (o.ukryj || o.polecenie || s[0] === 'zestawy' || zam.has(JSON.stringify(ZS.adres(stan, s))) || (tylko && !wsrod(s)))) return x;
     if (typeof x === 'number' && Number.isFinite(o.od) && Number.isFinite(o.do) && o.do > o.od) {
-      const R = o.do - o.od, k = o.krok > 0 ? o.krok : R / 200; const mn = Math.min(o.od, x), mx = Math.max(o.do, x); let v = sila >= 1 ? o.od + los() * R * (o.poza ? 1.5 : 1) : x + n() * sila * R;
+      const R = o.do - o.od, z = zywaSkala(o, x), k = z.krok; const mn = Math.min(o.od, x), mx = Math.max(o.do, x);
+      if (z.krzywa) { // chance goes along the slider, not along the number
+        let u = sila >= 1 ? los() * (o.poza ? 1.1 : 1) : zywaNaPole(z, x) + n() * sila; if (!(o.poza && sila >= 1)) u = Math.min(1, Math.max(0, u < 0 ? -u : u > 1 ? 2 - u : u));
+        const y = zywaZPola(z, u), kr = zywaKrokPrzy(z, y), w = +Math.max(mn, Math.round(y / kr) * kr).toFixed(6), v = o.poza && sila >= 1 ? w : Math.min(mx, w); if (v !== x) ile++; return v;
+      }
+      let v = sila >= 1 ? o.od + los() * R * (o.poza ? 1.5 : 1) : x + n() * sila * R;
       if (!(o.poza && sila >= 1)) { v = v < mn ? 2 * mn - v : v > mx ? 2 * mx - v : v; v = Math.min(mx, Math.max(mn, v)); } // bounced off the end, not stuck to it: a car with a drive of zero is no version to choose from
-      v = +(o.od + Math.round((v - o.od) / k) * k).toFixed(6); if (v !== x) ile++; return v;
+      v = +(o.od + Math.round((v - o.od) / k) * k).toFixed(6); if (!(o.poza && sila >= 1)) v = Math.min(mx, Math.max(mn, v)); /* rounding does not go past the end: 0 to 5999 gave 6000 */ if (v !== x) ile++; return v;
     }
     if (typeof x === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(x)) { const v = barwa(x); if (v !== x) ile++; return v; }
     if (Array.isArray(x)) return x.length > 400 ? x : x.map((q, i) => go(q, [...s, i]));
@@ -22111,6 +22151,53 @@ function postojZnak(e) {
   document.addEventListener('focusin', e => { if (pole(e.target) && navigator.userActivation?.isActive !== false) postojWejscie(e.target, wprost(e.target)); }, true); // a field that took the keys by itself, when a page opens, stops nothing
   document.addEventListener('input', e => { if (e.isTrusted && pole(e.target)) postojTrwa(e.target, postojTekst(e.target)); }, true);
   document.addEventListener('focusout', () => setTimeout(postojSprawdz, 0), true);
+}
+
+/* ---------- what a tool can work out again but would rather not (26 Dec 2026, Opus Code) ----------
+   A grown world, a mesh, an atlas. The window of a tool has no storage of its own, so „Równina” grew its forest from the bare clay each time it was opened: seventeen seconds to the year he had left it in.
+   jk.skrytka.poloz(name, thing) leaves a thing here and jk.skrytka.daj(name) gives it back, to the same tool only. It is a convenience and nothing more: it lives in this browser, never goes to the house or to
+   another device, the browser may throw it away at any time, and a tool has to do without it. The oldest goes out first. */
+const SKR_JEDEN = 48e6, SKR_NARZ = 96e6, SKR_RAZEM = 320e6, SKR_ILE = 200;
+/* about how many bytes a thing takes: buffers as they are, the rest roughly */
+function skrWaga(rzecz) {
+  let waga = 0, n = 0; const stos = [rzecz], byly = new Set();
+  while (stos.length) {
+    const x = stos.pop(); if (++n > 2e6) return Infinity;
+    if (typeof x === 'string') waga += x.length * 2; else if (x instanceof ArrayBuffer || ArrayBuffer.isView(x)) { const b = x.buffer || x; if (!byly.has(b)) { byly.add(b); waga += b.byteLength; } } else if (typeof ImageBitmap === 'function' && x instanceof ImageBitmap) waga += x.width * x.height * 4; else if (typeof Blob === 'function' && x instanceof Blob) waga += x.size;
+    else if (x && typeof x === 'object') { if (byly.has(x)) continue; byly.add(x); waga += 16; for (const y of x instanceof Map || x instanceof Set ? x : Object.values(x)) stos.push(y); }
+    else waga += 8;
+  }
+  return waga;
+}
+/* which of the things there must go so that a new one fits: first the tool's own, the oldest one first, then anybody's */
+function skrUstapia(spis, narz, klucz, waga) {
+  const l = spis.filter(x => x.klucz !== klucz).sort((a, b) => a.kiedy - b.kiedy), precz = [], ile = kto => l.filter(x => !precz.includes(x) && (!kto || x.narz === kto)), suma = kto => ile(kto).reduce((a, x) => a + x.waga, waga);
+  while (suma(narz) > SKR_NARZ || ile(narz).length >= SKR_ILE) precz.push(ile(narz)[0]);
+  while (suma(null) > SKR_RAZEM) precz.push(ile(null)[0]);
+  return precz.map(x => x.klucz);
+}
+let skrBaza = null, skrKolej = Promise.resolve();
+const skrOtworz = () => (skrBaza ||= new Promise((ok, zle) => {
+  const r = indexedDB.open('jaskinia-skrytka', 1); r.onupgradeneeded = () => { r.result.createObjectStore('spis', { keyPath: 'klucz' }); r.result.createObjectStore('tresc', { keyPath: 'klucz' }); };
+  r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); skrBaza = null; }; r.result.onclose = () => { skrBaza = null; }; ok(r.result); }; r.onerror = () => zle(r.error); r.onblocked = () => zle(new Error('zajęta'));
+}).catch(err => { skrBaza = null; throw err; }));
+const skrRuch = (tryb, f) => skrOtworz().then(b => new Promise((ok, zle) => { const tx = b.transaction(['spis', 'tresc'], tryb); let w; f(tx.objectStore('spis'), tx.objectStore('tresc'), x => { w = x; }); tx.oncomplete = () => ok(w); tx.onerror = tx.onabort = () => zle(tx.error || new Error('skrytka')); }));
+async function skrDaj(narz, nazwa) {
+  const klucz = narz + '|' + nazwa, x = await skrRuch('readonly', (_, tresc, daj) => { const r = tresc.get(klucz); r.onsuccess = () => daj(r.result); });
+  if (x) skrRuch('readwrite', spis => { const r = spis.get(klucz); r.onsuccess = () => { if (r.result) spis.put({ ...r.result, kiedy: Date.now() }); }; }).catch(() => {}); // used today, so it is not the oldest one any more
+  return x ? x.wartosc : null;
+}
+function skrPoloz(narz, nazwa, wartosc) { // nothing in place of a thing takes it away; false: it did not fit, or this browser keeps nothing
+  const klucz = narz + '|' + nazwa, nic = wartosc === undefined || wartosc === null, waga = nic ? 0 : skrWaga(wartosc); if (waga > SKR_JEDEN) return Promise.resolve(false);
+  return (skrKolej = skrKolej.then(() => skrRuch('readwrite', (spis, tresc, daj) => {
+    if (nic) { spis.delete(klucz); tresc.delete(klucz); daj(true); return; }
+    const r = spis.getAll(); r.onsuccess = () => { try { for (const k of skrUstapia(r.result, narz, klucz, waga)) { spis.delete(k); tresc.delete(k); } spis.put({ klucz, narz, waga, kiedy: Date.now() }); tresc.put({ klucz, wartosc }); daj(true); } catch { r.transaction.abort(); } }; // a thing that cannot lie in the browser (a compiled WebAssembly module): nothing changes there
+  })).catch(() => false));
+}
+function skrytkaOkna(e, d) {
+  const ramka = e.frame, odp = x => { if (e.frame === ramka && d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ...x }); }, narz = e.gosc && e.gosc.id; // a newer version that came in meanwhile asked for nothing
+  if (!narz || typeof d.klucz !== 'string' || !d.klucz || d.klucz.length > 160) { odp({ ok: false, error: t('skrytka: podaj nazwę, do 160 znaków') }); return; }
+  (d.co === 'poloz' ? skrPoloz(narz, d.klucz, d.wartosc).then(jest => ({ jest })) : skrDaj(narz, d.klucz).then(wartosc => ({ wartosc }))).then(data => odp({ ok: true, data }), err => odp({ ok: false, error: String(err && err.message || err).slice(0, 120) }));
 }
 
 /* ---------- live data from the house (A1, 10 Dec 2026, Opus Code, asked by Fable: "the open face learns about new facts
@@ -23498,11 +23585,12 @@ function nowContext() {
    the door (7 rows read, no write), so its answer says whether this browser is his. Without it the note stays here, as in
    the old. The słowo is pinned to the repo/1 of the project selected now (ladowanie.mjs keeps their ids). */
 let miejsceJa = null; // null: not asked yet; false: not his session here; true: his session, through the door
+let drzwiMilcza = false; // the house did not answer that question: then false means „nobody knows”, not „a guest”, and a „yes” it gave before still holds (a page asks a few times while it opens; one lost answer made a guest of him)
 function askDoor() {
   if (!hasMiejsce()) { miejsceJa = false; return Promise.resolve(false); }
   return fetch(new URL('/api/drzwi/stan', location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) })
-    .then(r => (r.ok ? r.json() : null)).then(d => { miejsceJa = !!(d && typeof d.poswiadczen === 'number'); if (miejsceJa) ruchWlasciciela(); else rodzDlaGoscia(); return miejsceJa; })
-    .catch(() => (miejsceJa = false));
+    .then(r => { drzwiMilcza = r.status >= 500 || r.status === 429; return r.ok ? r.json() : null; }).then(d => { if (drzwiMilcza && miejsceJa) return true; miejsceJa = !!(d && typeof d.poswiadczen === 'number'); if (miejsceJa) ruchWlasciciela(); else rodzDlaGoscia(); return miejsceJa; })
+    .catch(() => { drzwiMilcza = true; return (miejsceJa = miejsceJa === true); });
 }
 /* Adres przyrządu w słowie (R2, 15 XII): słowa w domu czyta każdy gość, więc zapytanie i skrót (`?token=…`, `#…`) nie
    jadą z nim nigdy. liveAdres(e) z 52-przyrzady.js (Opus Code), gdy jest; ten skrawek i tak tnie to, co po `?` i `#`.
@@ -24436,7 +24524,9 @@ function rzCzytaj(force) {
     RZ.blad = null; const zyje = s => s && typeof s.id === 'string' && s.cechy && typeof s.cechy.tresc === 'string' && !s.odlozone;
     if (zmiany) {
       if (d.wszystko === false) { RZ.caleT = 0; RZ.ponow = true; return RZ.slowa; } // more changed than one answer holds: the whole list, at once
-      for (const s of d.rzeczy) if (zyje(s)) RZ.slowa.set(s.id, s); else if (s && s.id) RZ.slowa.delete(s.id);
+      let kosz = false; // deleted or given back on another device of his: a trash that stands open here hears of it
+      for (const s of d.rzeczy) if (zyje(s)) { if (rzKosz.some(x => x.id === s.id)) kosz = true; RZ.slowa.set(s.id, s); } else if (s && s.id && RZ.slowa.delete(s.id) && s.powod === RZ_POWOD_USUN) kosz = true;
+      if (kosz) storeChanged();
       if (Number.isInteger(d.akt)) RZ.akt = d.akt; RZ.t = Date.now(); if (d.rzeczy.length) guestsPoSlowach([...RZ.slowa.values()]); return RZ.slowa;
     }
     const swieze = d.rzeczy.filter(zyje);
@@ -26646,16 +26736,31 @@ function rzZmienSlowo(s, zmiana) {
    that has answers a short trace stays, as in every messenger: without it the answers would fall apart into separate matters. What was written stays in the house's acts, as with „Popraw” */
 const rzUsuniete = s => typeof s.cechy.usuniete === 'string';
 const rzMaOdpowiedzi = id => [...RZ.slowa.values()].some(x => x.cechy.odpowiada_na === id && x.cechy.reakcja !== true);
-const rzOddaj = (id, wersja, slad) => rzRuch({ co: slad ? 'cofnij' : 'przywroc', rzecz: id, wersja }).then(({ ok, status }) => { rzCzytaj(true); if (!ok) jtoast(rzOdmowa(status), null, 6000); });
+const rzOddaj = (id, wersja, slad) => rzRuch({ co: slad ? 'cofnij' : 'przywroc', rzecz: id, wersja }).then(({ ok, status }) => { rzCzytaj(true); if (ok) { rzKosz = rzKosz.filter(x => x.id !== id); storeChanged(); } else jtoast(rzOdmowa(status), null, 6000); return ok; });
+/* a word that left no trace waits in the trash (45-settings.js), also after a refresh and on his other devices; until 26 Dec only „Cofnij” gave it back, for twelve seconds (Muse, the second line of #478) */
+const RZ_POWOD_USUN = 'usunięte w Rozmowie';
+let rzKosz = []; // what the house gave the last time: painted at once, then asked again
+/* his own deletions only: an agent who puts a word of its own away is not him. null: the house did not answer, and then nobody may say that the trash is empty (the second line, 26 Dec: it said so over a word
+   that lay there, because the house was silent for a moment, or because sixty taken-off reactions stood in front of it) */
+async function rzZKosza() {
+  if (miejsceJa === null) await askDoor(); else if (!miejsceJa && drzwiMilcza && await askDoor()) document.dispatchEvent(new CustomEvent('jk:wlasciciel')); // the house was silent when this page opened: he comes in now, whole, with his layout, not only here
+  if (!miejsceJa) return drzwiMilcza ? null : [];
+  rzUczestnicy(); await RZ.uczWait; const znamy = !!RZ.ucz && [...RZ.ucz.values()].includes('wlasciciel'), l = [];
+  for (let pomin = 0; pomin < 10000; pomin += 1000) {
+    const { d } = await rzGet('/api/srodowisko/spis?rodzaj=slowo/1&odlozone=tak&ile=1000&pomin=' + pomin).catch(() => ({})); if (!d || !Array.isArray(d.rzeczy)) return null;
+    l.push(...d.rzeczy.filter(s => s && s.powod === RZ_POWOD_USUN && (!znamy || rzWlasciciel(s.zmienil)) && s.cechy && typeof s.cechy.tresc === 'string')); if (d.wszystko !== false) break;
+  }
+  return (rzKosz = l);
+}
 /* first the newest words: an answer written a second ago in another window is not on this card yet, and without it the word would go out with no trace and leave that answer alone (Krzemień, 26 Dec) */
 const rzUsun = s => Promise.resolve(RZ.wait).then(() => rzCzytaj(true)).then(() => { if (RZ.blad) { jtoast(t('Nie udało się odczytać rozmowy, więc nic nie usunąłem. Spróbuj jeszcze raz.')); return false; } return rzUsunTeraz(RZ.slowa.get(s.id) || s); }); // a read that failed proves nothing: no move on old words (Krzemień, 26 Dec)
 function rzUsunTeraz(s) {
   const slad = rzMaOdpowiedzi(s.id), { dotyczy, odpowiada_na, watek } = s.cechy, wersja = Number.isInteger(s.wersja) ? s.wersja : 'dowolna';
   const cechy = { tresc: 'Wiadomość usunięta', usuniete: new Date().toISOString(), ...(dotyczy ? { dotyczy } : {}), ...(odpowiada_na ? { odpowiada_na } : {}), ...(watek ? { watek } : {}) };
-  return rzRuch(slad ? { co: 'poloz', rzecz: s.id, rodzaj: s.rodzaj || 'slowo/1', cechy, ...(wersja === 'dowolna' ? {} : { wersja }) } : { co: 'odloz', rzecz: s.id, wersja, powod: 'usunięte w Rozmowie' }).then(({ ok, status, d }) => {
+  return rzRuch(slad ? { co: 'poloz', rzecz: s.id, rodzaj: s.rodzaj || 'slowo/1', cechy, ...(wersja === 'dowolna' ? {} : { wersja }) } : { co: 'odloz', rzecz: s.id, wersja, powod: RZ_POWOD_USUN }).then(({ ok, status, d }) => {
     if (!ok) { rzCzytaj(true); jtoast(rzOdmowa(status), null, 6000); return; }
     if (slad) RZ.slowa.set(s.id, { ...s, cechy, ...(Number.isInteger(d.wersja) ? { wersja: d.wersja } : {}) }); else RZ.slowa.delete(s.id);
-    rzRysuj(); rzCzytaj(true);
+    rzRysuj(); rzCzytaj(true); storeChanged(); // a trash that stands open shows it at once
     const krok = krokWspolny(t('usunięcie wiadomości'), () => rzOddaj(s.id, Number.isInteger(d.wersja) ? d.wersja : 'dowolna', slad)); // Ctrl+Z gives it back as well (59f-wszystkie.js)
     jtoast(t('Wiadomość usunięta'), { label: t('Cofnij'), act: () => krok.cofnij() }, 12000);
   });
@@ -26667,7 +26772,8 @@ const rzPoUsunietym = s => [h('div', { class: 'rz-tx', style: 'color:var(--ink-3
 function rzPoprawGuziki(s, a, o) {
   if (s.cechy.poprawione) o.ak.append(h('span', { class: 'rz-pop', style: 'color:var(--ink-3);font-style:italic', title: rzGodzina(s.cechy.poprawione), text: t('poprawione') }));
   if (!miejsceJa) return;
-  const usun = () => o.ak.append(h('button', { type: 'button', class: 'rz-usun', text: t('Usuń'), title: t('Znika z rozmowy; zaraz po tym możesz to cofnąć'), onclick: e => { const b = e.currentTarget; b.disabled = true; rzUsun(s).then(o => { if (o === false) b.disabled = false; }); } }));
+  const usun = () => o.ak.append(h('button', { type: 'button', class: 'rz-usun', text: t('Usuń'), title: t('Znika z rozmowy; wraca przez „Cofnij” albo z Kosza w Ustawieniach'),
+    onpointerenter: e => { if (rzMaOdpowiedzi(s.id)) e.currentTarget.title = t('Znika treść, a odpowiedzi zostają; wraca przyciskiem w tym miejscu'); }, onclick: e => { const b = e.currentTarget; b.disabled = true; rzUsun(s).then(o => { if (o === false) b.disabled = false; }); } }));
   if (!a.ja) { usun(); return; }
   const blad = (tx) => { o.el.querySelector('.rz-pop-bl')?.remove(); if (tx) o.ak.append(h('span', { class: 'rz-pop-bl', role: 'status', style: 'color:var(--bad, #e66)', text: tx })); };
   o.ak.append(h('button', { type: 'button', text: t('Popraw'), onclick: () => {

@@ -87,7 +87,8 @@ Gra ma liczby w kodzie? Podaj funkcję, która oddaje ich obiekt: może go jeszc
   Kilka obiektów: () => ({ postac, swiat }), a w opisie "postac.jumpSpeed", "swiat.gravity"; albo osobne jk.podepnij dla każdego, wtedy następne stają w tej samej scenie jako grupy pod swoją nazwą.
   Liczba, którą gra ustawia funkcją: daj w obiekcie parę { get pitch() { return os.pitch; }, set pitch(v) { ustawOs('pitch', v); } }.
   Z opisem wchodzą tylko pola, które wymienia. Bez opisu wszystkie proste pola obiektu, a te, które gra zmienia sama, po chwili schodzą. Pole strony z data-jk-pomin zostaje w grze.
-  Niekonieczne: poZmianie: (pola, bylo) => …  gdy po zmianie trzeba coś zbudować od nowa albo przeliczyć (bylo['cechy.sila']: ile gra miała przed zmianą); sygnaly: () => ({ "prędkość m/s": v })  liczby na żywo; odNowa: () => …  porównywane okna ruszają razem.
+  Niekonieczne: poZmianie: (pola, bylo) => …  gdy po zmianie trzeba coś zbudować od nowa albo przeliczyć (bylo['cechy.sila']: ile gra miała przed zmianą); sygnaly: () => ({ "prędkość m/s": v })  liczby na żywo; odNowa: () => …  porównywane okna ruszają razem;
+    zaWczesnie: () => stan !== "gra" && "Najpierw wybierz postać. Zmiany wejdą razem z nią."  jedno zdanie nad suwakami, dopóki gra nie ma na kim ich pokazać (null albo false: już widać).
 Obietnica oddaje pracę, tę samą co jk.praca (p.tu, p.naObecnych, p.drugieOkno…), a poza Jaskinią null. Gra otwarta poza Jaskinią niczego stąd nie wczytuje.
 Gra w jednym pliku, która leży w domu, mówi samo jk.podepnij(…), bez importu. Karta gry pod własnym adresem: {"nazwa", "opis", "adres": "https://…", "umowa": "okno/3", "format": "postac/1"}.
 
@@ -138,6 +139,8 @@ Biblioteki podaje dom, więc w pliku jest tylko Twój kod:
   const [id] = await jk.wgraj(e.dataTransfer.files);                          plik upuszczony na okno zostaje w domu (Jaskinia pyta o to człowieka); id trzymaj w scenie
     Najwyżej 12 naraz. null stoi przy pliku, którego dom nie wziął (ponad 1,5 MB, koniec dobowej puli). Gdy człowiek powie „nie”, gdy to gość albo poprzednie pytanie jeszcze stoi,
     wgraj odrzuca obietnicę, więc łap to (try, catch) i pokaż plik tylko u niego. Plik zobaczy każdy, kto widzi pracę, a gdy praca nie leży w domu: każdy, kto wejdzie do Jaskini.
+  const mam = await jk.skrytka.daj('swiat');                                  co to narzędzie policzyło tu ostatnio (gotowy świat, siatka, atlas) albo null; await jk.skrytka.poloz('swiat', { rok, pola: Float32Array… }) zostawia, a poloz('swiat', null) zabiera
+    Dla rzeczy, na które człowiek czeka przy każdym otwarciu. Jedna do 48 MB, całe narzędzie do 96 MB, najstarsza ustępuje. Leży tylko w tej przeglądarce i może zniknąć w każdej chwili, więc gra umie policzyć to sama; obok trzymaj odcisk praw, z których powstało. Praca człowieka zostaje w jk.praca.
 Spod żadnego innego adresu nic nie wejdzie: okno nie ma sieci. Brakuje Ci biblioteki, dołóż ją w worker/biblioteki.mjs.
 
 Cały plik, gotowy do użycia. Suwak każdego koła, kroki, cofanie, link i drugie okno na to samo auto przychodzą same:
