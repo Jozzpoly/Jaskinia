@@ -24,7 +24,7 @@ void scian(out vec3 P){ int i=dane.w&65535, r=i&15, w=(i>>4)&63, z=(i>>10)&31; v
   if(uRz.w>0.){ vec3 q=P-vec3(uRk.z,uRy,uRk.w); mat3 o=mat3(uRk.x,0.,-uRk.y,0.,1.,0.,uRk.y,0.,uRk.x); P=o*q+uRz.xyz; vN=o*vN; vU=o*vU; vV=o*vV; } }
 `;
 const SWIAT_W = WSP + SCW + `void main(){ vec3 P; scian(P); vP=P; vec3 Q=P; if(uLustro>.5) Q.y=2.*uMorze-Q.y; gl_Position=uM*vec4(Q,1.); }`;
-const SWIAT_P = WSP + CIEN + `flat in ivec4 vI; flat in int vNr; in vec2 vK; in vec2 vF; in vec3 vP; flat in vec3 vN,vU,vV; uniform sampler2DArray uT1; uniform sampler2D uSlad; uniform float uLustro, uSk; uniform vec4 uPedz, uPedzB, uSladB; flat in vec4 vS,vA,vL; uniform vec4 uRzB; layout(location=0) out vec4 kolor;
+const SWIAT_P = WSP + CIEN + `flat in ivec4 vI; flat in int vNr; in vec2 vK; in vec2 vF; in vec3 vP; flat in vec3 vN,vU,vV; uniform sampler2DArray uT1; uniform sampler2D uSlad; uniform float uLustro, uSk; uniform vec4 uPedz, uPedzB, uSladB; flat in vec4 vS,vA,vL; uniform vec4 uRz, uRzB; layout(location=0) out vec4 kolor;
 float rogi(vec4 a,vec2 f){ return mix(mix(a.x,a.y,f.x),mix(a.z,a.w,f.x),f.y); }
 void main(){ if(uLustro>.5&&vP.y<uMorze-.04) discard; int r=vI.x, w=vI.y; const float gest=8., N0=64.; bool dziury=w==15||w==16||w==18, roslina=r>5||w==15;
   vec2 px=vK*gest, dx=dFdx(px), dy=dFdy(px), fw=abs(dx)+abs(dy); float ile=max(fw.x,fw.y), blisko=clamp(1.7-ile*1.25,0.,1.); const int M=63; if(w==18) px.y-=floor(uCzas*7.)*floor(gest*.25); ivec2 ip=ivec2(floor(px)); vec4 t=textureGrad(uT1,vec3(px/N0,float(w)),dx/N0,dy/N0); if(dziury){ vec4 e=texelFetch(uT1,ivec3(ip&M,w),0); if(ile<1.6){ if(e.a<.02) discard; t=e; } else if(t.a<.17) discard; else if(w!=18) t.rgb/=max(.55,min(1.,t.a*1.9)); }
@@ -36,8 +36,8 @@ void main(){ if(uLustro>.5&&vP.y<uMorze-.04) discard; int r=vI.x, w=vI.y; const 
   if(vP.y<uMorze){ float gl=uMorze-vP.y; vec2 zz=floor(vP.xz*16.)/16.; float ka=szum(zz*1.7+uCzas*.5), kb=szum(zz*1.7-uCzas*.43+7.); k+=al*BSL*pow(1.-abs(ka-kb),14.)*.7*max(N.y,0.)*cn*exp(-gl*.5); }
   if(uRzB.w>0.) k=mix(k,uRzB.rgb*(.35+.9*dot(k,vec3(.33))),uRzB.w);
   // ręka: obręcz pędzla i ślad złapanego ruchu, w pikselach tekstury, żeby należały do świata, a nie do ekranu
-  if(uSladB.w>0.){ float m=texture(uSlad,P.xz/128.).r, e=smoothstep(.015,.05,m)-smoothstep(.05,.10,m); k=mix(k,uSladB.rgb*(.5+.5*ao),clamp((.55*e+.16*smoothstep(.02,.6,m))*uSladB.w,0.,.8)); }
-  if(uPedz.z>0.){ float d=distance(P.xz,uPedz.xy), g=max(.034,ile*.03*1.3), o=1.-step(g,abs(d-uPedz.z)), sr2=1.-step(max(.07,g*1.6),d); k=mix(k,uPedzB.rgb,max(o*.9,sr2*.8)); if(d<uPedz.z){ float q=1.-d*d/(uPedz.z*uPedz.z); k+=uPedzB.rgb*q*q*uPedz.w; } }
+  if(uSladB.w>0.&&uRz.w<.5){ float m=texture(uSlad,P.xz/128.).r, e=smoothstep(.015,.05,m)-smoothstep(.05,.10,m); k=mix(k,uSladB.rgb*(.5+.5*ao),clamp((.55*e+.16*smoothstep(.02,.6,m))*uSladB.w,0.,.8)); }
+  if(uPedz.z>0.&&uRz.w<.5){ float d=distance(P.xz,uPedz.xy), g=max(.034,ile*.03*1.3), o=1.-step(g,abs(d-uPedz.z)), sr2=1.-step(max(.07,g*1.6),d); k=mix(k,uPedzB.rgb,max(o*.9,sr2*.8)); if(d<uPedz.z){ float q=1.-d*d/(uPedz.z*uPedz.z); k+=uPedzB.rgb*q*q*uPedz.w; } }
   kolor=vec4(k,1.); }`;
 const CIEN_P = `#version 300 es
 precision highp float; precision highp sampler2DArray; flat in ivec4 vI; in vec2 vK; uniform sampler2DArray uT1; void main(){ if(vI.y==18) discard; if(vI.y==15||vI.y==16){ if(texelFetch(uT1,ivec3(ivec2(floor(vK*8.))&63,vI.y),0).a<.02) discard; } }`;
