@@ -8529,6 +8529,8 @@ const EN = {
   'Drugie okno na tę samą pracę': 'A second window on this work',
   'zmiana w jednym jest od razu w drugim': 'a change in one is at once in the other',
   'Nowa praca w tym oknie': 'A new work in this window',
+  'Tu stoi teraz „{0}” z Jaskini. Co było w tym oknie na tym urządzeniu, leży na liście prac.': '“{0}” from Jaskinia stands here now. What this window held on this device is on the list of works.',
+  'Wróć do tamtej': 'Back to that one',
   'ta zostaje na liście prac': 'this one stays on the list of works',
   'Jak daleko od startu skończył cały przejazd': 'How far from the start the whole ride ended', 'Otwórz tu inną pracę…': 'Open another work here…', 'z Jaskini albo z tej przeglądarki': 'from the house or from this browser', 'Tylko w tej przeglądarce': 'Only in this browser',
   'inna praca: {0}': 'another work: {0}',
@@ -9996,31 +9998,35 @@ function scalOkna(b, o, t0) {
 /* <wybor-pracy> which work stands in a window, apart from where the window stands and what else it holds (26 Dec). When two sides had changed one window, this tab's stayed whole: a phone came out of the pocket with the
    window it had moved an hour ago, and with it came back the work that stood there an hour ago, over what he had chosen on the computer since. Every choice carries its hour (st.nr, zywaWstaw in 52f-zywa-praca.js), so
    the later one stays, whoever moved the window. What gives way is no loss: that work is on the list. When the sides hold two different things in the window (another tool, another page), it is one whole as before */
-const WYBOR_PRACY = ['zywa', 'zywaDom', 'nowaPraca', 'nr', 'praca'], WYBORY_GIER = ['zyweGier', 'rzeczyGier', 'swiaty'];
+const WYBOR_PRACY = ['zywa', 'zywaDom', 'nowaPraca', 'nr', 'praca', 'stan'], WYBORY_GIER = ['zyweGier', 'rzeczyGier', 'swiaty'];
 /* The window „Gra” has one place for a work in the layout and shows one game after another: the works of the others step aside and come back with their game. His other device or a second tab may have another game in this
    very window, so whoever writes a work into the layout first sees to it that the place belongs to the game that runs here */
 function zywaMiejsceGry(st, g) {
   const byla = st.zywaGra; if (byla === g) return false;
-  if (byla) { st.zyweGier = { ...(st.zyweGier || {}), [byla]: st.zywa }; st.rzeczyGier = { ...(st.rzeczyGier || {}), [byla]: st.zywaDom }; st.zywa = st.zyweGier[g]; if (st.rzeczyGier[g]) st.zywaDom = st.rzeczyGier[g]; else delete st.zywaDom; }
+  if (byla) { delete st.nowaPraca; st.zyweGier = { ...(st.zyweGier || {}), [byla]: st.zywa }; st.rzeczyGier = { ...(st.rzeczyGier || {}), [byla]: st.zywaDom }; st.zywa = st.zyweGier[g]; if (st.rzeczyGier[g]) st.zywaDom = st.rzeczyGier[g]; else delete st.zywaDom; }
   st.zywaGra = g; return true;
 }
 function wyborPracy(b, o, d) { // the states of one window: what both sides shared, ours, theirs
   const [B1, O1, D1] = [b, o, d].map(x => clone(obj(x))), j = x => JSON.stringify([x.zywaGra, ...WYBOR_PRACY.map(k => x[k])]), nr = x => Number(x.nr) || 0;
-  const w = j(D1) === j(B1) ? O1 : j(O1) === j(B1) ? D1 : nr(O1) !== nr(D1) ? (nr(D1) > nr(O1) ? D1 : O1) : D1.zywaDom && !O1.zywaDom ? D1 : O1, l = w === O1 ? D1 : O1, out = {};
+  const w = j(D1) === j(B1) ? O1 : j(O1) === j(B1) ? D1 : nr(O1) !== nr(D1) ? (nr(D1) > nr(O1) ? D1 : O1) : (D1.zywaDom && !O1.zywaDom) || (D1.zywa && !O1.zywa && !O1.zywaDom) ? D1 : O1, l = w === O1 ? D1 : O1, out = {}; // of one choice the side that knows its name says more
   if (w.zywaGra) for (const x of [B1, l]) if (x.zywaGra) zywaMiejsceGry(x, w.zywaGra);
   for (const k of [...WYBOR_PRACY, 'zywaGra']) if (w[k] !== undefined) out[k] = w[k];
-  for (const m of WYBORY_GIER) { const [mb, mw, ml] = [B1, w, l].map(x => obj(x[m])), x = {}; for (const g of new Set([...Object.keys(mw), ...Object.keys(ml)])) { const v = JSON.stringify(mw[g]) === JSON.stringify(mb[g]) ? ml[g] : mw[g]; if (v !== undefined) x[g] = v; } if (Object.keys(x).length) out[m] = x; }
+  const poGrach = pola => { const v = x => pola.map(m => obj(x[m])), [vb, vw, vl] = [B1, w, l].map(v); for (const g of new Set([...vw, ...vl].flatMap(o1 => Object.keys(o1)))) { const z = x => JSON.stringify(x.map(m => m[g])), y = z(vw) === z(vb) ? vl : vw; pola.forEach((m, i) => { if (y[i][g] !== undefined) (out[m] ||= {})[g] = y[i][g]; }); } };
+  poGrach(['zyweGier', 'rzeczyGier']); poGrach(['swiaty']); // the name of a work and the thing in the house it is go together, or a work chosen later would come back as the thing chosen before it
   return out;
 }
 function mergeWins(bm, om, tm) { // window id → its JSON
-  const [B2, O2, T2] = [bm, om, tm].map(x => ({ ...x })), wybory = {}, coTu = w => JSON.stringify([w.type, w.pin || null, obj(obj(w.st).gosc).id || String(obj(w.st).url || '').replace(/[?#].*$/, '')]);
+  const [B2, O2, T2] = [bm, om, tm].map(x => ({ ...x })), wybory = {}, coTu = w => JSON.stringify([w.type, w.type === 'gra' ? null : w.pin || null, obj(obj(w.st).gosc).id || String(obj(w.st).url || '').replace(/[?#].*$/, '')]);
   const bez = w => { const st = { ...obj(w.st) }; for (const k of [...WYBOR_PRACY, ...WYBORY_GIER, 'zywaGra']) delete st[k]; return JSON.stringify({ ...w, st }); };
   for (const id of Object.keys(om)) {
     if (tm[id] === undefined || om[id] === tm[id] || om[id] === bm[id] || tm[id] === bm[id]) continue; // only one side has touched it
     const [b, o, d] = [bm[id], om[id], tm[id]].map(x => (x === undefined ? null : JSON.parse(x))); if (coTu(o) !== coTu(d) || (b && coTu(b) !== coTu(o))) continue;
     wybory[id] = wyborPracy(b && b.st, o.st, d.st); if (b) B2[id] = bez(b); O2[id] = bez(o); T2[id] = bez(d);
   }
-  const m = merge3(B2, O2, T2, a => a); for (const [id, x] of Object.entries(wybory)) if (m.out[id] !== undefined) { const w = JSON.parse(m.out[id]); w.st = { ...obj(w.st), ...x }; m.out[id] = JSON.stringify(w); }
+  const poKolei = v => JSON.stringify(v, (_, q) => (q && typeof q === 'object' && !Array.isArray(q) ? Object.fromEntries(Object.entries(q).sort(([a], [c]) => (a < c ? -1 : 1))) : q));
+  const m = merge3(B2, O2, T2, a => a); for (const [id, x] of Object.entries(wybory)) if (m.out[id] !== undefined) {
+    const w = JSON.parse(m.out[id]); w.st = { ...obj(w.st), ...x }; m.out[id] = [tm[id], om[id]].find(s => poKolei(JSON.parse(s)) === poKolei(w)) || JSON.stringify(w); // the same window in another order of words is no change: a tab that hears of a change made elsewhere forgets its steps back (adoptStore)
+  }
   return m;
 }
 /* </wybor-pracy> */
@@ -20422,7 +20428,7 @@ async function zywaStanOkna(e, d) {
   const pocz = d.poczatek && typeof d.poczatek === 'object' ? d.poczatek : {}; let nowa = false, klucz, p, z, zDomu, odczyt; // odczyt: a work this browser would not give back must never be written over by a new one
   const czytaj = async k => { p = ZYWE.get(k) || null; z = null; odczyt = true; if (p) return; try { z = await zywaZapis(k); } catch (err) { odczyt = err; } p = ZYWE.get(k) || null; }; // another window on the same work may have come first
   for (let raz = 0; ; raz++) {
-    let zProjektu = null, sama = null; const czyjaNowa = w.st.nowaPraca; if (czyjaNowa === zywaZnak() || czyjaNowa === 1) { nowa = true; delete w.st.nowaPraca; } /* one that another device has just begun is its own business */ // sama: the thing this window opens by itself, for nobody has chosen any; it goes into the layout only at the end, or it would stand there against what his hand chooses meanwhile elsewhere. The window „Gra” shows one game after another: each comes back to its own work
+    let zProjektu = null, sama = null; const czyjaNowa = w.st.nowaPraca; if (czyjaNowa === zywaZnak() || czyjaNowa === 1) nowa = true; /* one that another device has just begun is its own business. The mark stays until the name is written: without either, another tab, or this window begun anew, took the newest thing of the house for it */ // sama: the thing this window opens by itself, for nobody has chosen any; it goes into the layout only at the end, or it would stand there against what his hand chooses meanwhile elsewhere. The window „Gra” shows one game after another: each comes back to its own work
     if (w.type === 'gra') {
       const r = R[w.pin || store.sel], swiat = e.gosc && e.gosc.zyje && r && r.gra && r.gra.id === e.gosc.id && r.swiat;
       const g = graOkna(e) + (swiat && r.projekt ? '@' + r.projekt : ''); e.zywaGra = g; if (zywaMiejsceGry(w.st, g)) persist(); // unsaid, this change made the window „moved here”, and a minute later it won over what his hand chose on another device
@@ -20445,7 +20451,7 @@ async function zywaStanOkna(e, d) {
     // a work this browser has never seen: another device of his left it in the house, or he opened a version from there
     if (!p && !z && odczyt === true) { zDomu = await zywaStanZDomu(sama || nasza ? { st: { ...w.st, zywaDom: sama || nasza } } : w, e, d); if (zDomu) z = await zywaZapis(klucz).catch(() => null); /* while the house was answering, another tab may have opened it and put a block down */ p = ZYWE.get(klucz) || null; }
     if (zywaMowa(w.st) !== mowa && raz < 4 && oknoStan(e.id)) continue; // the layout says something else by now (his other device has just chosen another work): so the answer is another one, too
-    if (!dany && !obca) { w.st.zywa = klucz; if (sama) w.st.zywaDom = sama; if (zProjektu) w.st.swiaty = { ...(w.st.swiaty || {}), [zProjektu.g]: { id: zProjektu.id, klucz } }; persist(); }
+    if (!dany && !obca) { w.st.zywa = klucz; delete w.st.nowaPraca; if (sama) w.st.zywaDom = sama; if (zProjektu) w.st.swiaty = { ...(w.st.swiaty || {}), [zProjektu.g]: { id: zProjektu.id, klucz } }; persist(); }
     break;
   }
   if (odczyt !== true) { zywaNieOdczytana(e, odczyt); odczyt = false; } else if (!p && zDomu === null) { odczyt = false; zywaNiePrzyszla(e); }
@@ -20655,7 +20661,7 @@ function zywaUklad(e, st) {
   if (e.zywaPatrzy && st && (st.zywaPrzy || null) !== (e.zywaPrzy || null)) { e.zywaPrzy = st.zywaPrzy || null; zywaPokaz(e); }
   if (!e.zywa || !st || LIVE.get(e.id) !== e || e.zywaOtwiera || Date.now() - (e.zywaIdzie || 0) < 10000) return; // a tool on its way asks for its work itself, and hears what the layout says then
   const p = ZYWE.get(e.zywa), tu = ((p || {}).dom || {}).id || null, ma = st.zywa || null, da = st.zywaDom || null, nr = st.nr || 0;
-  const idz = () => { e.zywaIdzie = Date.now(); restartLive(e); }, zostan = () => { const w = oknoStan(e.id); if (!w) return; w.st.zywa = e.zywa; if (p.dom) w.st.zywaDom = p.dom.id; e.zywaMowa = zywaMowa(w.st); persist(); };
+  const idz = () => { e.zywaIdzie = Date.now(); restartLive(e); }, zostan = () => { const w = oknoStan(e.id); if (!w) return; w.st.zywa = e.zywa; delete w.st.nowaPraca; if (p.dom) w.st.zywaDom = p.dom.id; e.zywaMowa = zywaMowa(w.st); persist(); };
   if (p && p.dom && !da && ma === e.zywa) { e.zywaNr = nr; zostan(); return; } // a step back to a moment before the work went to the house: without the name of the thing his other devices would not know of it
   const mowa = zywaMowa(st); if (mowa === e.zywaMowa) return; e.zywaMowa = mowa;
   if (p && (da ? da === tu : ma === e.zywa)) { e.zywaNr = nr; return; } // the same work, chosen once more or under the name another browser has for it
@@ -20861,8 +20867,8 @@ function zywaWstaw(id, klucz, dom = null) { // dom: the thing in the house the w
   const w = L.wins[id], e = LIVE.get(id), p = e && ZYWE.get(e.zywa);
   if (!w || !e) return;
   if (w.type === 'gra' && e.zywaGra) zywaMiejsceGry(w.st, e.zywaGra); // he chooses for the game that runs here
-  if (p && !w.st.oglad && w.st.zywa !== e.zywa) { w.st.zywa = e.zywa; if (p.dom) w.st.zywaDom = p.dom.id; else delete w.st.zywaDom; } // Ctrl+Z gives back what stands here now, and the layout may carry only the name his other device has
-  commit(klucz || dom ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ st.nr = Math.max((st.nr || 0) + 1, Date.now()); /* the hour of his choice, not a count of steps: after Ctrl+Z a count came to the same number again, and „Nowa praca” gave back the one just undone (zywaKluczOkna) */ if (dom) st.zywaDom = dom; if (klucz) st.zywa = klucz; else delete st.zywa; if (!klucz && !dom) st.nowaPraca = zywaZnak(); /* his own, begun in this browser, also where the project leads to a world of all, or where the tool reads what others built */ });
+  if (p && !w.st.oglad && w.st.zywa !== e.zywa) { w.st.zywa = e.zywa; delete w.st.nowaPraca; if (p.dom) w.st.zywaDom = p.dom.id; else delete w.st.zywaDom; } // Ctrl+Z gives back what stands here now, and the layout may carry only the name his other device has
+  commit(klucz || dom ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ st.nr = Math.max((st.nr || 0) + 1 + Math.floor(Math.random() * 1000), Date.now()); /* the hour of his choice (after one made on a device whose clock is fast, a step past it and by chance, or after Ctrl+Z the same number would come again), not a count of steps: after Ctrl+Z a count came to the same number again, and „Nowa praca” gave back the one just undone (zywaKluczOkna) */ if (dom) st.zywaDom = dom; if (klucz) st.zywa = klucz; else delete st.zywa; if (!klucz && !dom) st.nowaPraca = zywaZnak(); else delete st.nowaPraca; /* his own, begun in this browser, also where the project leads to a world of all, or where the tool reads what others built */ });
   restartLive(LIVE.get(id));
 }
 /* his own copy of a scene others are in: it starts from what stands now, with its steps, and nothing of the shared one changes */
