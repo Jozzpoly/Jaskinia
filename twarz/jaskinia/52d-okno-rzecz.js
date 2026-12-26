@@ -204,7 +204,7 @@ function oknoUslugi(e, d, nazwa) {
     // a work in its own tool, or in another one that reads its format, and nothing else: a talk, a project or an older version of a game is not for a tool to put before him
     rzGet('/api/srodowisko/rzecz?id=' + d.rzecz).then(x => (x.d && x.d.rzecz && linkRodzaj(x.d.rzecz) === 'siedlisko' ? rzeczZAdresu(d.rzecz + (typeof d.narzedzie === 'string' && GOSC_ID.test(d.narzedzie) ? '~' + d.narzedzie : '')) : null)).then(id => { if (!id) { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); odp(true, { okno: id }); }, err => odp(false, err && err.message || err)); return true;
   }
-  if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } openWinOfType(d.typ); odp(true, null); return true; }
+  if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } const id = openWinOfType(d.typ); if (d.obok === true && !phone && typeof id === 'string' && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); odp(true, null); return true; } // obok: both in full view, like a thing opened beside
   if (d.type === 'menu') { oknoMenuZOkna(e, d, odp); return true; }
   if (d.type === 'toast') {
     const ms = Math.min(15000, Math.max(2000, Number(d.ms) || 7000)); let klik = false;

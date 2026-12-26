@@ -1,8 +1,9 @@
 // Pędzle bez ekranu (twarz/pedzle.mjs): odcienie, odciski, ręka, rozsypanie i „więcej takich”. 26 XII 2026, Opus czatu. Ręka: proby/reka/pedzle.cjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PEDZLE, odcien, rampaOd, lab, losuj, ruszPedzel, rozsyp, wiecejTakich, pedzelZ, jedenOdcisk, kraty } from '../twarz/pedzle.mjs';
-import { przepiszZ } from '../twarz/warsztat-tekstur.mjs';
+import { PEDZLE, odcien, rampaOd, lab, losuj, ruszPedzel, rozsyp, wiecejTakich, krata, spokojnyBrzeg, uklad, pedzelZ, jedenOdcisk, kraty } from '../twarz/pedzle.mjs';
+import { przepiszZ, zPrzepisu } from '../twarz/warsztat-tekstur.mjs';
+import { piksele, mapa } from '../twarz/tekstury.mjs';
 
 const TRAWA = ['#6b6257', '#857a6c', '#a3978a', '#998d7d', '#e9dcc9', '#4c744b', '#4e954d', '#43c63f', '#425842']; // paleta z jego kafla „Grass_Test”: beże i zielenie obok siebie
 const L = (b) => lab(b)[0], hue = (b) => { const [, a, u] = lab(b); return Math.atan2(u, a); };
@@ -45,4 +46,23 @@ test('więcej takich: te same kreski w innych miejscach, brzeg bez zmian, a barw
   let obcy = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (x < 2 || y < 2 || x > w - 3 || y > h - 3) assert.equal(S[i], i); else if (S[i] !== i) obcy++; } assert.equal(obcy, 28 * 28, 'w środku nic nie stoi tam, gdzie stało');
   const k = przepiszZ({ id: 'n', px: {} }, { px: rz(px), wys: rz(wys) }, S, w, h); for (let y = 0; y < h; y++) { const q = String(y).padStart(2, '0'); assert.equal(k.wys[q], [...k.px[q]].map((z) => ({ a: '7', b: '3', c: 'c' })[z]).join(''), 'relief idzie za barwą'); }
   const z = przepiszZ({ id: 'n', px: {}, wys: rz(wys) }, { warstwy: [{ id: 'w1', n: 'Baza', px: rz(px) }, { id: 'w2', n: 'Cień', moc: 40, px: {} }] }, S, w, h); assert.equal(z.px, undefined); assert.equal(z.wys, undefined); assert.deepEqual(z.warstwy.map((q) => [q.id, q.moc]), [['w1', undefined], ['w2', 40]]); assert.deepEqual(z.warstwy[0].px, k.px);
+});
+
+test('spokojny brzeg: plama z rogu schodzi z krawędzi, środek zostaje, a odmiany z takiego wzoru nie stają w kracie', () => {
+  const w = 32, h = 32, l = losuj(5), at = (v, m) => ((v % m) + m) % m, wz = Array.from({ length: w * h }, (_, i) => { const x = i % w, y = Math.floor(i / w), d = Math.hypot(Math.min(x, w - x), Math.min(y, h - y)); return d < 5 ? 0.35 : 0.6 + (l() - 0.5) * 0.12; }), c = (t) => (i) => [t[i] * 3, 0, 0, 0.5];
+  const k0 = krata(w, h, c(wz)); assert.ok(k0.tu > k0.naj * 1.5, JSON.stringify(k0)); assert.ok(k0.dx > 5 && k0.dx < 27 && k0.dy > 5 && k0.dy < 27, 'krawędź omija plamę ' + JSON.stringify(k0));
+  const S = spokojnyBrzeg(w, h, c(wz), { los: 3 }), po = [...S].map((i) => wz[i]); assert.deepEqual([...S], [...spokojnyBrzeg(w, h, c(wz), { los: 3 })]); for (let y = 8; y < 24; y++) for (let x = 8; x < 24; x++) assert.equal(S[y * w + x], y * w + x);
+  assert.ok(krata(w, h, c(po)).tu < k0.tu * 0.6, krata(w, h, c(po)).tu + ' wobec ' + k0.tu);
+  // mur z ośmiu odmian: co widać w tym samym miejscu każdego kafla. Średnia z ośmiu w punkcie, a potem to, jak bardzo te średnie odstają od siebie
+  const mur = (t) => { const od = Array.from({ length: 8 }, (_, n) => [...wiecejTakich(w, h, c(t), { los: n + 1 })].map((i) => t[i])), s = t.map((_, i) => od.reduce((a, o) => a + o[i], 0) / 8), g = s.map((_, i) => { const x = i % w, y = Math.floor(i / w); let v = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) v += s[at(y + b, h) * w + at(x + a, w)]; return v / 25; }), m = g.reduce((a, v) => a + v, 0) / g.length; return Math.max(...g.map((v) => Math.abs(v - m))); };
+  const a = mur(wz), b = mur(po); assert.ok(b < a * 0.6, `krata ${a.toFixed(3)} → ${b.toFixed(3)}`);
+});
+test('każdy piksel wie, z którego jest odcisku', () => { const r = ruszPedzel(PEDZLE.kamyki, { los: 2, gestosc: 80 }), l = []; for (let i = 0; i < 30; i++) l.push(...r.dalej([i, 5])); const nr = new Set(l.map((q) => q[5])); assert.ok(nr.size > 4 && [...nr].every(Number.isInteger)); const z = rozsyp(PEDZLE.kamyki, { w: 32, h: 32, los: 2 }); assert.ok(new Set(z.map((q) => q[5])).size > 4); });
+
+const zKafla = (n, los = 2) => { const k = zPrzepisu(n, { los }), st = { bok: 32, kafle: [k] }, d = piksele(st, k), v = mapa(st, k, 'wys'), t = Array.from({ length: 1024 }, (_, i) => [...lab('#' + [0, 1, 2].map((j) => d[i * 4 + j].toString(16).padStart(2, '0')).join('')).map((x) => x * 3), (v ? v[i] : 7) / 15]); return (i) => t[i]; };
+test('cegły, deski, płytki, bruk, dachówki i krata zachowują układ, trawa i ziemia biorą zewsząd, a szyba i lampa są jedną rzeczą', () => {
+  for (const n of ['cegla', 'deski', 'plytki', 'bruk', 'krata', 'dachowka']) { const u = uklad(32, 32, zKafla(n)); assert.ok(u.kroki.length > 0 && !u.rama, n + ' ' + JSON.stringify(u.kroki.slice(0, 4)) + u.rama); } for (const n of ['darn', 'ziemia', 'kamien', 'strzecha']) { const u = uklad(32, 32, zKafla(n)); assert.deepEqual([u.kroki.length, u.rama], [0, false], n); } for (const n of ['szklo', 'lampa', 'blacha']) assert.equal(uklad(32, 32, zKafla(n)).rama, true, n);
+  // fuga zostaje fugą: średnia każdego wiersza odmiany jest taka jak we wzorze. Bez układu cegły rozsypywały się w gruz (wersja z 26 XII, 19:04)
+  const c = zKafla('cegla'), wiersze = (S) => Math.max(...Array.from({ length: 32 }, (_, y) => { let a = 0, b = 0; for (let x = 0; x < 32; x++) { a += c(S[y * 32 + x])[3] / 32; b += c(y * 32 + x)[3] / 32; } return Math.abs(a - b); })), S = wiecejTakich(32, 32, c, { los: 4 }), gruz = wiecejTakich(32, 32, c, { los: 4, kroki: [] });
+  assert.ok(wiersze(S) < 0.06, 'z układem ' + wiersze(S)); assert.ok(wiersze(gruz) > 0.15, 'bez układu ' + wiersze(gruz)); assert.ok([...S].filter((q, i) => q !== i).length > 300, 'a cegły i tak zamieniają się miejscami');
 });
