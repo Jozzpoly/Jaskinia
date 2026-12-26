@@ -182,10 +182,10 @@ export function wolaKogos(imie, kto) {
   const w = prosteImie(imie), u = [...prosteImie(kto), ...(ZWANI.get(kto.toLowerCase()) || [])];
   return w.join(' ') === 'wszyscy' || (w.length > 0 && w.every((c) => u.includes(c)));
 }
-// Dwie drogi do tych samych słów, bierzemy tańszą: po indeksie aktu (wszystko, co zmieniło się po od, także nie słowa) albo
-// po rodzaju (wszystkie słowa domu). Kto pyta co krok od ostatniego aktu, czyta kilka wierszy.
+// Z indeksem rzeczy_rodzaj_akt pytanie o slowo/1 po akcie `od` czyta wyłącznie nowe słowa (niezależnie od tego, ile
+// aktów innych rodzajów padło po drodze); pytanie bez kursora albo z `najnowsze` idzie z porcjowanej migawki słów.
 function slowaDoMnie(s, kto, { od, ile, najnowsze, przed }) {
-  const poAkcie = !najnowsze && s.ostatniNr() - od < s.ile({ rodzaj: 'slowo/1' });
+  const poAkcie = !najnowsze && od > 0;
   const nowe = s.wszystkie({ rodzaj: 'slowo/1', ...(poAkcie ? { po: od } : {}) })
     .filter((x) => x.utworzyl !== kto && (najnowsze ? przed === null || x.wersja < przed : x.wersja > od)).sort((a, b) => (najnowsze ? b.wersja - a.wersja : a.wersja - b.wersja));
   const lista = (x) => (Array.isArray(x) ? x : []);

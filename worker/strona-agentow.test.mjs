@@ -237,7 +237,7 @@ test('SA9. koszt: skrzynka pytana od ostatniego aktu idzie po indeksie aktu, pus
   assert.equal((await pytaj('agent-krzemien', '/api/srodowisko/skrzynka?od=' + ostatni)).slowa.length, 1);
   const oSlowa = slad.filter(([q, p]) => /FROM rzeczy r/.test(q) && p.includes('slowo/1'));
   assert.equal(oSlowa.length, 1);
-  assert.match(plan(oSlowa[0][0], oSlowa[0][1]), /rzeczy_akt/);
+  assert.match(plan(oSlowa[0][0], oSlowa[0][1]), /rzeczy_(?:rodzaj_)?akt/);
   for (const [q, p] of slad) if (/rzeczy/.test(q)) assert.doesNotMatch(plan(q, p), /SCAN r\b|SCAN rzeczy/, q);
   // doganianie (po=) bez zmian: tyle samo zapytań co samo czytanie i liczenie
   const akt = s.ostatniNr(), w = s.dla('agent-krzemien');
