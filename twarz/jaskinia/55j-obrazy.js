@@ -111,10 +111,12 @@ async function obPrzygotuj(f) {
   if ((typ === 'image/png' || typ === 'image/gif') && surowe.length <= OKNO_WGRYWA) return gotowe(surowe, typ.slice(6));
   let mapa; try { mapa = await createImageBitmap(f); } catch { throw new Error(t('przeglądarka nie umie otworzyć „{0}”', f.name || t('obraz'))); }
   try {
-    for (let bok = Math.min(OB_BOK, Math.max(mapa.width, mapa.height)), jakosc = 0.92; bok >= 320; bok = Math.round(bok * 0.75), jakosc = 0.86) {
-      const k = Math.min(1, bok / Math.max(mapa.width, mapa.height)), p = document.createElement('canvas'); p.width = Math.max(1, Math.round(mapa.width * k)); p.height = Math.max(1, Math.round(mapa.height * k));
+    // a texture 32 pixels wide goes too (found by Astra, 26 Dec), and a small picture keeps every pixel: drawn anew only to drop what the camera wrote into the file
+    const dluzszy = Math.max(mapa.width, mapa.height), maly = dluzszy <= 640;
+    for (let bok = Math.max(320, Math.min(OB_BOK, dluzszy)), jakosc = 0.92; bok >= 320; bok = Math.round(bok * 0.75), jakosc = 0.86) {
+      const k = Math.min(1, bok / dluzszy), p = document.createElement('canvas'); p.width = Math.max(1, Math.round(mapa.width * k)); p.height = Math.max(1, Math.round(mapa.height * k));
       const g = p.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(mapa, 0, 0, p.width, p.height);
-      const b = await new Promise(ok => p.toBlob(ok, 'image/webp', jakosc)); if (b && b.size <= OKNO_WGRYWA) return gotowe(new Uint8Array(await b.arrayBuffer()), b.type === 'image/webp' ? 'webp' : 'png');
+      const b = await new Promise(ok => p.toBlob(ok, maly ? 'image/png' : 'image/webp', jakosc)); if (b && b.size <= OKNO_WGRYWA) return gotowe(new Uint8Array(await b.arrayBuffer()), b.type === 'image/webp' ? 'webp' : 'png');
     }
   } finally { mapa.close(); }
   throw new Error(t('ten obraz nie mieści się w domu (najwyżej 1,5 MB)'));
