@@ -1157,7 +1157,9 @@ function toggleMax(id) {
   closeMenus(); apply();
   for (const x of allIds()) updateHead(x);
   persist();
-  if (L.max) RT.get(id)?.back.focus({ preventScroll: true });
+  // a world keeps the keyboard on the whole screen and back: with the hand resting over it no pointer comes in to give it the keys, and they stayed with „Wróć do układu” until a click, so his W and D went to Jaskinia (26 Dec)
+  const w = L.wins[id]; if (w.type === 'gra' || w.type === 'przyrzad' || typeOf(w).okno) setTimeout(() => { focusWin(id, true); focusGame(id); }, 0);
+  else if (L.max) RT.get(id)?.back.focus({ preventScroll: true });
 }
 /* ---------- the whole screen for one window on a phone ----------
    On a desk „Na cały ekran” gives a window the whole working field. A phone shows one window anyway, but under Jaskinia's
