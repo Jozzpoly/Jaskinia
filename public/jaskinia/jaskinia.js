@@ -29160,7 +29160,7 @@ function matDomPas(host, sel, say) {
    So one window shows it as pictures, the newest first, and nobody has to remember to fill it: the house knows every work, every tool with the sentence of its new version
    (public/narzedzia/wydania.json, cecha `zmiana`) and every version of a game. By hand, below, stands only what changed in Jaskinia itself.
    A picture takes the thing in hand, the flag on it leaves a word about it. What he has seen here travels with his state, like the words he has read (15-store.js: czytane). */
-const CN_K = 'co-nowego', CN_DNI = 14 * 864e5, CN_PIERWSZY = 36 * 36e5; // the very first look: what came since yesterday morning is new
+const KEY_CN_OB = 'jaskinia:co-nowego:obrazy', CN_K = 'co-nowego', CN_DNI = 14 * 864e5, CN_PIERWSZY = 36 * 36e5; // the very first look: what came since yesterday morning is new
 const CN = { lista: null, stoi: false };
 ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.2 10.6h7.8';
 /* A card of a new gesture used to lead to an empty desk, or, clicked on Start, nowhere (25 Dec, somebody else's hand: „daje pusty pulpit albo nic”). Now it lays the table: a desk with what the
@@ -29236,7 +29236,8 @@ function coNowego() {
     const p = pracaZ(r), g = p && R_narzedzie(p.gosc), kiedy = Date.parse(r.utworzono) || 0;
     if (p && !p.jego && g && swieze(kiedy)) rzeczy.push({ k: p.id, kiedy, co: p.nazwa, zdanie: p.opis || t('Praca w narzędziu „{0}”.', g.tytul), kto: p.od, rzecz: p.id, obraz: () => pracaObraz(p, 'duza') });
   }
-  for (const p of PULPITY.lista || []) if (!p.jego && swieze(p.od)) rzeczy.push({ k: p.id, kiedy: p.od, co: p.nazwa, zdanie: p.poco || t('Okna ułożone do jednej roboty.'), kto: p.kto, rzecz: p.id, obraz: () => cnRama(pulpitMini(p.szkic, 'duza')) });
+  for (const p of PULPITY.lista || []) if (!p.jego && !p.gotowe && swieze(p.od)) // a desk with every step done is behind us, not something to take in hand
+    rzeczy.push({ k: p.id, kiedy: p.od, co: p.nazwa, zdanie: p.poco || t('Okna ułożone do jednej roboty.'), kto: p.kto, rzecz: p.id, obraz: () => cnRama(pulpitMini(p.szkic, 'duza')) });
   const wersja = (k, kiedy, zdanie, kto, x) => {
     if (!zdanie || !swieze(kiedy)) return;
     const j = wersje.get(k) || { k: k + ':w', zdania: [], ...x }, taka = j.zdania.find(z => z.tekst === zdanie); wersje.set(k, j);
@@ -29298,7 +29299,7 @@ function cnWiersz(n, nowe) {
     dawne.length ? h('details', { class: 'cn-d' }, h('summary', { text: t('wcześniej: {0}', dawne.length) }), h('ul', null, dawne.slice(0, 12).map(x => h('li', null, x.tekst, h('small', { text: ' ' + ago(Math.round(x.kiedy / 1000)) }))))) : null);
 }
 function renderCoNowego(box, c) {
-  const root = h('div', { class: 'wr cn' }), od = cnDotad(); let zywe = true, bylo = '', zegar = 0;
+  const root = h('div', { class: 'wr cn' }), od = cnDotad(); let zywe = true, bylo = '', zegar = 0, obrazy = 0;
   box.append(root);
   const kreska = () => h('p', { class: 'cn-kreska' }, h('span', { text: t('to już widziałeś') }));
   // the newest first, so what he has not seen always stands above the line
@@ -29308,8 +29309,9 @@ function renderCoNowego(box, c) {
     const { rzeczy, wersje } = coNowego(), klucz = JSON.stringify([miejsceJa, rzeczy.map(n => [n.k, n.co, n.zdanie]), wersje.map(n => [n.k, n.zdania.length, n.kiedy])]);
     if (klucz === bylo) return; // what the house repeats builds nothing anew: a film under the mouse goes on
     bylo = klucz; const top = root.scrollTop, ile = miejsceJa ? rzeczy.filter(n => n.kiedy > od).length : 0;
-    // the big one is a thing to take in hand; what changed in Jaskinia itself stands beside it
-    const i0 = rzeczy.slice(0, ile || undefined).findIndex(n => n.rzecz); if (i0 > 0) rzeczy.unshift(...rzeczy.splice(i0, 1));
+    // the big one is a thing to take in hand, and it has a picture: until 26 Dec the largest place of the window he likes best held a grey plan of a desk he had already finished.
+    // Which things have one is known from the last time they stood here, so nothing changes places under his eyes; what changed in Jaskinia itself always has it
+    const nowe0 = rzeczy.slice(0, ile || undefined), zOb = new Set(rzJson(KEY_CN_OB, [])), i0 = [n => n.rzecz && zOb.has(n.k), n => n.link || zOb.has(n.k), n => n.rzecz].map(f => nowe0.findIndex(f)).find(i => i >= 0); if (i0 > 0) rzeczy.unshift(...rzeczy.splice(i0, 1));
     const karty = zKreska(rzeczy, (n, nowe, i) => cnKarta(n, nowe, !i)), wiersze = zKreska(wersje, cnWiersz);
     root.replaceChildren(...[
       !rzeczy.length && !wersje.length ? h('p', { class: 'wr-wstep', text: guests.list ? t('Przez ostatnie dwa tygodnie nic nowego tu nie przybyło.') : t('Zaglądam do domu…') }) : null,
@@ -29319,14 +29321,14 @@ function renderCoNowego(box, c) {
         wersje.length ? h('section', { class: 'cn-we' }, h('h3', null, t('Nowe wersje')), h('ul', { class: 'cn-l' }, wiersze[0]), wiersze[1] ? [kreska(), h('ul', { class: 'cn-l' }, wiersze[1])] : null) : null),
       h('p', { class: 'cn-dane' }, h('button', { class: 'btn mini ghost', type: 'button', onclick: e => snapInfo(e.currentTarget) }, icon('info', 13), t('Skąd są dane'))),
     ].filter(Boolean));
-    root.scrollTop = top;
+    root.scrollTop = top; clearTimeout(obrazy); obrazy = setTimeout(() => { const l = [...root.querySelectorAll('.cn-kb')].filter(e => { const i = e.querySelector('.pr-ob img'); return i && i.naturalWidth > 40; }).map(e => e.dataset.nowe).filter(k => !k.startsWith('tu:')); if (l.length) lsSet(KEY_CN_OB, JSON.stringify([...new Set([...l, ...zOb])].slice(0, 60))); }, 12000);
     const ost = Math.max(0, ...rzeczy.map(n => n.kiedy), ...wersje.map(n => n.kiedy));
     if (!c.podglad && miejsceJa && ost) { clearTimeout(zegar); zegar = setTimeout(() => { if (zywe && !document.hidden && root.offsetWidth) cnWidzial(ost); }, 1500); } // seen, not only opened behind another tab
   }
   RZ.rysuj.add(rysuj); PRACE.rysuj.add(rysuj); PULPITY.rysuj.add(rysuj);
   const wraca = () => { if (!document.hidden) { bylo = ''; rysuj(); } };
   document.addEventListener('visibilitychange', wraca);
-  c.onDispose(() => { zywe = false; clearTimeout(zegar); RZ.rysuj.delete(rysuj); PRACE.rysuj.delete(rysuj); PULPITY.rysuj.delete(rysuj); document.removeEventListener('visibilitychange', wraca); });
+  c.onDispose(() => { zywe = false; clearTimeout(zegar); clearTimeout(obrazy); RZ.rysuj.delete(rysuj); PRACE.rysuj.delete(rysuj); PULPITY.rysuj.delete(rysuj); document.removeEventListener('visibilitychange', wraca); });
   rysuj(); rzUczestnicy(); rzCzytaj(60e3); praceCzytaj(); readGuests().then(rysuj);
   (miejsceJa === null ? askDoor() : Promise.resolve()).then(rysuj);
 }
@@ -31480,9 +31482,9 @@ function pulpitSzkic(c) {
 }
 function pulpityCzytaj(sila) {
   if (!hasMiejsce()) return Promise.resolve([]); if (PULPITY.pyta) return PULPITY.pyta; if (!sila && PULPITY.lista && Date.now() - PULPITY.kiedy < 45e3) return Promise.resolve(PULPITY.lista);
-  return (PULPITY.pyta = rzGet('/api/srodowisko/spis?rodzaj=pulpit/1&ile=40&pola=id,wersja,autor,zmienil,utworzono,zmieniono,cechy.nazwa,cechy.poco,cechy.szkic,cechy.slad,cechy.kolumny,cechy.okna,cechy.na_czym,cechy.dalej,cechy.komu').then(({ status, d }) => {
+  return (PULPITY.pyta = rzGet('/api/srodowisko/spis?rodzaj=pulpit/1&ile=40&pola=id,wersja,autor,zmienil,utworzono,zmieniono,cechy.nazwa,cechy.poco,cechy.szkic,cechy.slad,cechy.kolumny,cechy.okna,cechy.na_czym,cechy.dalej,cechy.zrobione,cechy.komu').then(({ status, d }) => {
     if (status !== 200 || !d || !Array.isArray(d.rzeczy)) return PULPITY.lista || [];
-    PULPITY.lista = d.rzeczy.map(r => ({ id: r.id, w: r.wersja, kto: pulpitKto(r.autor), jego: pulpitJego(r.autor), od: Date.parse(r.utworzono) || 0, kiedy: Date.parse(r.zmieniono) || 0, nazwa: lstr((r.cechy || {}).nazwa, 60), poco: lstr((r.cechy || {}).poco, 300), slad: (r.cechy || {}).slad || null, szkic: pulpitSzkic(r.cechy || {}), zmienil: r.zmienil || r.autor, ktoOstatni: pulpitKto(r.zmienil || r.autor), naCzym: lstr((r.cechy || {}).na_czym, 300), dalej: arr((r.cechy || {}).dalej).filter(x => typeof x === 'string').slice(0, 5), komu: lstr((r.cechy || {}).komu, 40) })); PULPITY.kiedy = Date.now();
+    PULPITY.lista = d.rzeczy.map(r => ({ id: r.id, w: r.wersja, kto: pulpitKto(r.autor), jego: pulpitJego(r.autor), od: Date.parse(r.utworzono) || 0, kiedy: Date.parse(r.zmieniono) || 0, nazwa: lstr((r.cechy || {}).nazwa, 60), poco: lstr((r.cechy || {}).poco, 300), slad: (r.cechy || {}).slad || null, szkic: pulpitSzkic(r.cechy || {}), zmienil: r.zmienil || r.autor, ktoOstatni: pulpitKto(r.zmienil || r.autor), naCzym: lstr((r.cechy || {}).na_czym, 300), dalej: arr((r.cechy || {}).dalej).filter(x => typeof x === 'string').slice(0, 5), gotowe: arr((r.cechy || {}).dalej).length > 0 && arr(r.cechy.dalej).every(k => arr(r.cechy.zrobione).includes(k)), komu: lstr((r.cechy || {}).komu, 40) })); PULPITY.kiedy = Date.now();
     let kropka = false; for (const sp of store.spaces) if (sp.dom) { const p = PULPITY.lista.find(x => x.id === sp.dom.id), tenSam = p && p.slad && p.slad === pulpitSlad(sp); if (tenSam && (p.w > sp.dom.w || sp.dom.slad !== p.slad)) { sp.dom.w = Math.max(p.w, sp.dom.w); sp.dom.slad = p.slad; persist(); } // his other computer gave it back, and this one already shows it
       const n = p && !tenSam && p.w > sp.dom.w ? p.w : 0; if ((sp.dom.nowa || 0) !== n) { if (n) sp.dom.nowa = n; else delete sp.dom.nowa; kropka = true; } }
     if (kropka) { persist(); renderTabs(); }
