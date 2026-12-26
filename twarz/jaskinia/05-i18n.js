@@ -1743,6 +1743,7 @@ const EN = {
   'Zostają tylko tutaj, bo mają pliki obok albo ważą ponad 1,5 MB: {0}. Zapisane jako .bbmodel albo .glb wejdą całe.': 'These stay only here, because they need files beside them or weigh over 1.5 MB: {0}. Saved as .bbmodel or .glb they fit whole.',
   'Wszystkie te modele leżą też w domu.': 'All of these models lie in the house too.',
   'Upuść model w dowolne miejsce Jaskini, a trafi tutaj, do tej przeglądarki. Ten sam plik z nową treścią to nowa wersja, nie podmiana.': 'Drop a model anywhere in Jaskinia and it lands here, in this browser. The same file with new content is a new version, not a replacement.',
+  'skrytka: podaj nazwę, do 160 znaków': 'skrytka: give a name, up to 160 characters',
   'nie ma czego zostawić: jeden plik ma najwyżej 1,5 MB': 'nothing to leave here: one file may have at most 1.5 MB',
   'pliki w domu zostawia właściciel': 'only the owner leaves files in the house',
   'czekam na odpowiedź o poprzednim pliku': 'still waiting for the answer about the previous file',

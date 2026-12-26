@@ -8589,6 +8589,7 @@ const EN = {
   'Zostają tylko tutaj, bo mają pliki obok albo ważą ponad 1,5 MB: {0}. Zapisane jako .bbmodel albo .glb wejdą całe.': 'These stay only here, because they need files beside them or weigh over 1.5 MB: {0}. Saved as .bbmodel or .glb they fit whole.',
   'Wszystkie te modele leżą też w domu.': 'All of these models lie in the house too.',
   'Upuść model w dowolne miejsce Jaskini, a trafi tutaj, do tej przeglądarki. Ten sam plik z nową treścią to nowa wersja, nie podmiana.': 'Drop a model anywhere in Jaskinia and it lands here, in this browser. The same file with new content is a new version, not a replacement.',
+  'skrytka: podaj nazwę, do 160 znaków': 'skrytka: give a name, up to 160 characters',
   'nie ma czego zostawić: jeden plik ma najwyżej 1,5 MB': 'nothing to leave here: one file may have at most 1.5 MB',
   'pliki w domu zostawia właściciel': 'only the owner leaves files in the house',
   'czekam na odpowiedź o poprzednim pliku': 'still waiting for the answer about the previous file',
@@ -17636,6 +17637,7 @@ addEventListener('message', ev => {
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) { if (d.po) dotykKlawisze(e, d.po); else rekaPrzyszla(e); } return; }
   if (d.type === 'umie') { if (arr(d.umie).includes('zakryte') && !e.zna) { e.zna = true; bokStan(); } return; } // a game that moves its own things from under the panel (50b-przy-oknie.js)
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
+  if (d.type === 'skrytka') { skrytkaOkna(e, d); return; } // what it would rather not work out again (52o-skrytka.js)
   if (d.type === 'klawisze') { klawiszeCzlowieka(e, d); return; } // his own keys in this game (twarz/sterowanie.mjs)
   if (d.type === 'moduly' || d.type === 'moduly-wynik' || d.type === 'moduly-padl') { modulyWiadomosc(e, d); return; } // what a game is made of, and how a changed part went in (52m-moduly.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
@@ -22033,6 +22035,53 @@ function postojZnak(e) {
   document.addEventListener('focusin', e => { if (pole(e.target) && navigator.userActivation?.isActive !== false) postojWejscie(e.target, wprost(e.target)); }, true); // a field that took the keys by itself, when a page opens, stops nothing
   document.addEventListener('input', e => { if (e.isTrusted && pole(e.target)) postojTrwa(e.target, postojTekst(e.target)); }, true);
   document.addEventListener('focusout', () => setTimeout(postojSprawdz, 0), true);
+}
+
+/* ---------- what a tool can work out again but would rather not (26 Dec 2026, Opus Code) ----------
+   A grown world, a mesh, an atlas. The window of a tool has no storage of its own, so „Równina” grew its forest from the bare clay each time it was opened: seventeen seconds to the year he had left it in.
+   jk.skrytka.poloz(name, thing) leaves a thing here and jk.skrytka.daj(name) gives it back, to the same tool only. It is a convenience and nothing more: it lives in this browser, never goes to the house or to
+   another device, the browser may throw it away at any time, and a tool has to do without it. The oldest goes out first. */
+const SKR_JEDEN = 48e6, SKR_NARZ = 96e6, SKR_RAZEM = 320e6, SKR_ILE = 200;
+/* about how many bytes a thing takes: buffers as they are, the rest roughly */
+function skrWaga(rzecz) {
+  let waga = 0, n = 0; const stos = [rzecz], byly = new Set();
+  while (stos.length) {
+    const x = stos.pop(); if (++n > 2e6) return Infinity;
+    if (typeof x === 'string') waga += x.length * 2; else if (x instanceof ArrayBuffer || ArrayBuffer.isView(x)) waga += x.byteLength; else if (typeof Blob === 'function' && x instanceof Blob) waga += x.size;
+    else if (x && typeof x === 'object') { if (byly.has(x)) continue; byly.add(x); waga += 16; for (const y of x instanceof Map || x instanceof Set ? x : Object.values(x)) stos.push(y); }
+    else waga += 8;
+  }
+  return waga;
+}
+/* which of the things there must go so that a new one fits: first the tool's own, the oldest one first, then anybody's */
+function skrUstapia(spis, narz, klucz, waga) {
+  const l = spis.filter(x => x.klucz !== klucz).sort((a, b) => a.kiedy - b.kiedy), precz = [], ile = kto => l.filter(x => !precz.includes(x) && (!kto || x.narz === kto)), suma = kto => ile(kto).reduce((a, x) => a + x.waga, waga);
+  while (suma(narz) > SKR_NARZ || ile(narz).length >= SKR_ILE) precz.push(ile(narz)[0]);
+  while (suma(null) > SKR_RAZEM) precz.push(ile(null)[0]);
+  return precz.map(x => x.klucz);
+}
+let skrBaza = null, skrKolej = Promise.resolve();
+const skrOtworz = () => (skrBaza ||= new Promise((ok, zle) => {
+  const r = indexedDB.open('jaskinia-skrytka', 1); r.onupgradeneeded = () => { r.result.createObjectStore('spis', { keyPath: 'klucz' }); r.result.createObjectStore('tresc', { keyPath: 'klucz' }); };
+  r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); skrBaza = null; }; r.result.onclose = () => { skrBaza = null; }; ok(r.result); }; r.onerror = () => zle(r.error); r.onblocked = () => zle(new Error('zajęta'));
+}).catch(err => { skrBaza = null; throw err; }));
+const skrRuch = (tryb, f) => skrOtworz().then(b => new Promise((ok, zle) => { const tx = b.transaction(['spis', 'tresc'], tryb); let w; f(tx.objectStore('spis'), tx.objectStore('tresc'), x => { w = x; }); tx.oncomplete = () => ok(w); tx.onerror = tx.onabort = () => zle(tx.error || new Error('skrytka')); }));
+async function skrDaj(narz, nazwa) {
+  const klucz = narz + '|' + nazwa, x = await skrRuch('readonly', (_, tresc, daj) => { const r = tresc.get(klucz); r.onsuccess = () => daj(r.result); });
+  if (x) skrRuch('readwrite', spis => { const r = spis.get(klucz); r.onsuccess = () => { if (r.result) spis.put({ ...r.result, kiedy: Date.now() }); }; }).catch(() => {}); // used today, so it is not the oldest one any more
+  return x ? x.wartosc : null;
+}
+function skrPoloz(narz, nazwa, wartosc) { // nothing in place of a thing takes it away; false: it did not fit, or this browser keeps nothing
+  const klucz = narz + '|' + nazwa, nic = wartosc === undefined || wartosc === null, waga = nic ? 0 : skrWaga(wartosc); if (waga > SKR_JEDEN) return Promise.resolve(false);
+  return (skrKolej = skrKolej.then(() => skrRuch('readwrite', (spis, tresc, daj) => {
+    if (nic) { spis.delete(klucz); tresc.delete(klucz); daj(true); return; }
+    const r = spis.getAll(); r.onsuccess = () => { for (const k of skrUstapia(r.result, narz, klucz, waga)) { spis.delete(k); tresc.delete(k); } spis.put({ klucz, narz, waga, kiedy: Date.now() }); tresc.put({ klucz, wartosc }); daj(true); };
+  })).catch(() => false));
+}
+function skrytkaOkna(e, d) {
+  const ramka = e.frame, odp = x => { if (e.frame === ramka && d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ...x }); }, narz = e.gosc && e.gosc.id; // a newer version that came in meanwhile asked for nothing
+  if (!narz || typeof d.klucz !== 'string' || !d.klucz || d.klucz.length > 160) { odp({ ok: false, error: t('skrytka: podaj nazwę, do 160 znaków') }); return; }
+  (d.co === 'poloz' ? skrPoloz(narz, d.klucz, d.wartosc).then(jest => ({ jest })) : skrDaj(narz, d.klucz).then(wartosc => ({ wartosc }))).then(data => odp({ ok: true, data }), err => odp({ ok: false, error: String(err && err.message || err).slice(0, 120) }));
 }
 
 /* ---------- live data from the house (A1, 10 Dec 2026, Opus Code, asked by Fable: "the open face learns about new facts

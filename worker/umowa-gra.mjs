@@ -138,6 +138,8 @@ Biblioteki podaje dom, więc w pliku jest tylko Twój kod:
   const [id] = await jk.wgraj(e.dataTransfer.files);                          plik upuszczony na okno zostaje w domu (Jaskinia pyta o to człowieka); id trzymaj w scenie
     Najwyżej 12 naraz. null stoi przy pliku, którego dom nie wziął (ponad 1,5 MB, koniec dobowej puli). Gdy człowiek powie „nie”, gdy to gość albo poprzednie pytanie jeszcze stoi,
     wgraj odrzuca obietnicę, więc łap to (try, catch) i pokaż plik tylko u niego. Plik zobaczy każdy, kto widzi pracę, a gdy praca nie leży w domu: każdy, kto wejdzie do Jaskini.
+  const mam = await jk.skrytka.daj('swiat');                                  co to narzędzie policzyło tu ostatnio (gotowy świat, siatka, atlas) albo null; await jk.skrytka.poloz('swiat', { rok, pola: Float32Array… }) zostawia, a poloz('swiat', null) zabiera
+    Dla rzeczy, na które człowiek czeka przy każdym otwarciu. Jedna do 48 MB, całe narzędzie do 96 MB, najstarsza ustępuje. Leży tylko w tej przeglądarce i może zniknąć w każdej chwili, więc gra umie policzyć to sama; obok trzymaj odcisk praw, z których powstało. Praca człowieka zostaje w jk.praca.
 Spod żadnego innego adresu nic nie wejdzie: okno nie ma sieci. Brakuje Ci biblioteki, dołóż ją w worker/biblioteki.mjs.
 
 Cały plik, gotowy do użycia. Suwak każdego koła, kroki, cofanie, link i drugie okno na to samo auto przychodzą same:
