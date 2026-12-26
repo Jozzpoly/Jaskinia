@@ -80,7 +80,7 @@
         "znak": "M2.5 4h6.2 M11.3 4h2.2 M10 2.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M2.5 8h1.7 M6.8 8h6.7 M5.5 6.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M2.5 12h5.2 M10.3 12h3.2 M9 10.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6"
       },
       "od": "5e3ff06a7c0ed68b929427b6bb3b681c7aa9098f0fa1bdd43697ec947d44e019",
-      "co": "mówi wprost, gdy gra, w której jesteś, nie ma suwaków, a te pokazane są z innego okna.",
+      "co": "suwak o szerokim zakresie rośnie łagodnie: krótkie pociągnięcie robi z 25 życia 30, a nie 2524. Każda liczba podłączonej gry ma teraz powrót do początku, a gra, która jeszcze czeka na wybór postaci, mówi to nad suwakami.",
       "kto": "Opus Code"
     },
     {
@@ -126,7 +126,7 @@
       "od": "55bc3e243c2cda6e82a9adaa849f13790cb7bb39a6b7300ea4fa4e87667c9593",
       "nazwa_w_domu": "Wyspa z ręki",
       "opis_w_domu": "Ciągniesz myszą, a z morza wyrasta wyspa. Plaża, trawa i skała robią się same, a każdy Twój ruch zostaje na liście i da się go złapać później. Sadzisz las, stawiasz chatę i wchodzisz do środka.",
-      "co": "las może rosnąć sam („Posadź”, „Rośnie sam”): Ty ustawiasz deszcz, stronę, z której pada, i wiek, a co gdzie wyrośnie, decyduje ziemia. Świerki mają gałązki zamiast wielkich piór.",
+      "co": "las, który rośnie sam, mieści się na liście ruchów razem ze swoim wiekiem. Przedtem jego nazwa urywała się w połowie.",
       "kto": "Opus Code",
       "format": "wyspa-z-reki/1",
       "czyta": [

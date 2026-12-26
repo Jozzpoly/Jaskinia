@@ -20169,7 +20169,7 @@ try { zywaOstatnia = localStorage.getItem(ZYWA_KEY_REKA); } catch { /* the same 
 const zywaSerce = () => (zywaMod ||= import(new URL('/praca-zywa.mjs', location.href).href).then(m => (ZS = m), err => { zywaMod = null; throw err; }));
 /* <zywa> (worker/praca-zywa-okna.test.mjs runs this part with the tool's real side at the other end) */
 const zywaInfo = p => ({ krokow: p.d.kroki.length, cofnietych: p.d.cofniete.length, ...(p.l && !p.moge ? { patrze: true } : {}), ...(p.l && p.l.roznica ? { czas: p.l.roznica } : {}), ...(p.l && miejsceJa !== true ? { gosc: true, imie: p.l.imie || null } : {}) });
-const zywaOpis = p => (p ? { klucz: p.klucz, nazwa: p.nazwa, stan: p.d.stan, opis: p.opis, w: p.w, format: p.format || null, ...(p.l ? { kiedy: p.l.kiedy } : {}), laczy: p.laczy.map(x => ({ id: x.id, do: x.do, od: x.od, nazwa: zywaSkad(x.od) })), ...zywaInfo(p) }
+const zywaOpis = p => (p ? { klucz: p.klucz, nazwa: p.nazwa, stan: p.d.stan, opis: p.opis, w: p.w, format: p.format || null, ...(p.l ? { kiedy: p.l.kiedy } : {}), laczy: p.laczy.map(x => ({ id: x.id, do: x.do, od: x.od, nazwa: zywaSkad(x.od) })), ...zywaInfo(p), ...(p.czekaNa ? { czekaNa: p.czekaNa } : {}) }
   : { klucz: null, nazwa: null, stan: null, opis: {}, w: 0, laczy: [], krokow: 0, cofnietych: 0 });
 const zywaTeraz = () => ZYWE.get(zywaReka) || null;
 /* a panel („Pod ręką”, „Kroki”) goes after the hand from window to window, or stays with the work he told it to stay with; Jozz, 19 Dec: „moja
@@ -20404,6 +20404,7 @@ async function zywaStanOkna(e, d) {
     p = { klucz, d: ZS.dokument(z ? z.zapis : { stan: zDomu ? zDomu.stan : pocz }), w: 1, ost: [], laczy: z ? arr(z.laczy) : [], znane: z ? arr(z.znane) : zDomu ? arr(zDomu.bez) : zywaSciezki(pocz), samo: new Set(arr((z || zDomu || {}).samo)), dom: z ? z.dom || null : zDomu ? zDomu.dom || null : null, zrodlo: z ? z.zrodlo || null : zDomu ? zDomu.zrodlo || null : null, wDrodze: z ? z.wDrodze || null : null, opis: {}, opisy: z ? z.opisy || {} : {}, nazwa: '', gosc: z ? z.gosc ?? tu : zDomu ? zDomu.gosc : tu, format: zywaFormat(z ? z.format : zDomu ? zDomu.format : null) || (!z && !zDomu ? zywaFormat(d.format) : null), pamiec: z ? z.pamiec || null : null, tm: 0, brudna: false, bezZapisu: !odczyt, cofT: 0, kiedy: z ? z.kiedy : 0 };
     p.znak = p.d.znak(); p.byl = p.d.stan; ZYWE.set(klucz, p);
   }
+  p.czekaNa = null; // a game begun anew says itself whether it still waits for something
   if (!p.format && p.gosc === tu) p.format = zywaFormat(d.format); // a tool that has learned to say the shape of its works says it for the old ones too
   p.oglada = !!w.st.oglad; zywaPola(p, tu, d, e.id); p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz; e.zywaNr = w.st.nr || 0;
   zywaPolaczeniaNowej(p); zywaGuziki(p);
@@ -20529,6 +20530,7 @@ async function zywaWiadomosc(e, d) {
       if (e0.zywa !== p.klucz) { odp(false, t('to okno nie trzyma takiej pracy')); return; } // a panel looks at the work of another tool and says nothing of its parts
       zywaPola(p, zywaNarz(e0), d); odp(true, { opis: p.opis }); for (const x of LIVE.values()) if (x.zywaPatrzy && zywaNaCo(x) === p) zywaPokaz(x); // the sliders of the new numbers stand beside the ride at once
     }
+    else if (d.co === 'czeka') { const na = lstr(d.na, 140) || null; if (e0.zywa === p.klucz && na !== (p.czekaNa || null)) { p.czekaNa = na; for (const x of LIVE.values()) if (x.zywaPatrzy && zywaNaCo(x) === p) zywaPokaz(x); } odp(true); } // the game has no hero yet, and says so above its sliders
     else if (d.co === 'widok') { const x = d.widok; if (oknoStan(e.id) && zywaGrupa(x) && JSON.stringify(x).length < 4000) zywaWidokZapisz(e0, p, x); odp(true); }
     else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); zywaGdzieDalej(e0, p, { o: e.id, x: d.gdzie }); if (typeof zywaGdzieObok === 'function') zywaGdzieObok(e0, p, d.gdzie); } odp(true); }
     else if (d.co === 'drugie') {
@@ -21472,6 +21474,18 @@ function zywaGdzieObok(e, p, x) {
 }
 function zywaCienie() { for (const p of ZYWE.values()) for (const o of (p.miejsca || new Map()).keys()) { const w = LIVE.get(o); if (w && w.zywa !== p.klucz && !(w.sceny && w.sceny.has(p.klucz)) && !wejscieRazem(o).some(x => x.zywa === p.klucz)) zywaGdzie(p, o, null); } }
 
+/* <skala> How much of a number a step on its slider is: word for word the scale of the panel „Pod ręką” (public/narzedzia/pod-reka/guest.html, where the reasons stand; worker/skala-suwaka.test.mjs
+   keeps the two the same). A rat with 25 points of life in a range up to 5000 got 2524.495 of them by one throw of the dice */
+const ZYWA_POCZATEK_W = 0.35, zywaOkragly = (r) => { const p = Math.pow(10, Math.floor(Math.log10(r) + 1e-9)), k = r / p; return (k >= 5 - 1e-9 ? 5 : k >= 2 - 1e-9 ? 2 : 1) * p; };
+const zywaKrzywizna = (u) => { let a = 0.01, b = 80; for (let i = 0; i < 60; i++) { const c = (a + b) / 2; if (Math.expm1(ZYWA_POCZATEK_W * c) / Math.expm1(c) > u) a = c; else b = c; } return (a + b) / 2; }; // tak wygięta, żeby liczba początkowa stanęła w tym miejscu pola
+function zywaSkala(o, v) {
+  if (!Number.isFinite(o.od) || !Number.isFinite(o.do)) return null; const R = o.do - o.od, m = Number.isFinite(o.domyslna) ? o.domyslna : v, u = (m - o.od) / R, cala = !(o.krok > 0) && R >= 200 && [o.od, o.do, m].every(Number.isInteger);
+  return { od: o.od, do: o.do, krok: o.krok > 0 ? o.krok : cala ? Math.max(1, zywaOkragly(R / 1000)) : R > 0 ? zywaOkragly(R / 200) : 1, swoj: true, poza: !!o.poza, cala, staly: o.krok > 0, drobny: cala ? 1 : zywaOkragly(Math.max(R * 1e-6, Math.abs(m - o.od) / 100) || 1), krzywa: R > 0 && o.od >= 0 && u > 0 && u < 0.05 ? zywaKrzywizna(u) : 0 };
+}
+const zywaNaPole = (z, x) => { const u = (x - z.od) / (z.do - z.od); return z.krzywa ? (u <= 0 ? u : Math.log1p(u * Math.expm1(z.krzywa)) / z.krzywa) : u; };
+const zywaZPola = (z, q) => z.od + (z.do - z.od) * (z.krzywa && q > 0 ? Math.expm1(q * z.krzywa) / Math.expm1(z.krzywa) : q);
+const zywaKrokPrzy = (z, x) => (z.krzywa && !z.staly ? Math.max(z.drobny, Math.pow(10, Math.floor(Math.log10(Math.max(Math.abs(x), 1e-6)) + 1e-9) - 1)) : z.krok);
+/* </skala> */
 /* Settings by chance. Only parts that say their range (opis: od, do) and are not locked; sila: how far a value goes, as a part of its range; from 1 on it is
    anywhere, and where the tool lets a value out of its range, also past its end. A colour goes the same way, towards a chance one */
 function zywaLosowe(stan, opisy, sila, zamki = [], los = Math.random, tylko = null) { // tylko: the address of one part or one group, the rest stays
@@ -21480,7 +21494,12 @@ function zywaLosowe(stan, opisy, sila, zamki = [], los = Math.random, tylko = nu
   const go = (x, s) => {
     const o = opisy[zywaSlowa(s)] || {}; if (s.length && (o.ukryj || o.polecenie || s[0] === 'zestawy' || zam.has(JSON.stringify(ZS.adres(stan, s))) || (tylko && !wsrod(s)))) return x;
     if (typeof x === 'number' && Number.isFinite(o.od) && Number.isFinite(o.do) && o.do > o.od) {
-      const R = o.do - o.od, k = o.krok > 0 ? o.krok : R / 200; const mn = Math.min(o.od, x), mx = Math.max(o.do, x); let v = sila >= 1 ? o.od + los() * R * (o.poza ? 1.5 : 1) : x + n() * sila * R;
+      const R = o.do - o.od, z = zywaSkala(o, x), k = z.krok; const mn = Math.min(o.od, x), mx = Math.max(o.do, x);
+      if (z.krzywa) { // chance goes along the slider, not along the number
+        let u = sila >= 1 ? los() * (o.poza ? 1.1 : 1) : zywaNaPole(z, x) + n() * sila; if (!(o.poza && sila >= 1)) u = Math.min(1, Math.max(0, u < 0 ? -u : u > 1 ? 2 - u : u));
+        const y = zywaZPola(z, u), kr = zywaKrokPrzy(z, y), w = +Math.max(mn, Math.round(y / kr) * kr).toFixed(6), v = o.poza && sila >= 1 ? w : Math.min(mx, w); if (v !== x) ile++; return v;
+      }
+      let v = sila >= 1 ? o.od + los() * R * (o.poza ? 1.5 : 1) : x + n() * sila * R;
       if (!(o.poza && sila >= 1)) { v = v < mn ? 2 * mn - v : v > mx ? 2 * mx - v : v; v = Math.min(mx, Math.max(mn, v)); } // bounced off the end, not stuck to it: a car with a drive of zero is no version to choose from
       v = +(o.od + Math.round((v - o.od) / k) * k).toFixed(6); if (v !== x) ile++; return v;
     }

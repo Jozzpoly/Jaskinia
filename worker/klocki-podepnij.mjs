@@ -101,7 +101,7 @@ export function klientPodepnij() {
   function grupaDla(o, nr) { if (!nr) return []; var k = String(o.nazwa || 'grupa ' + (nr + 1)).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0142/g, 'l').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'grupa' + (nr + 1); while (grupy[k]) k += '_'; grupy[k] = true; return [k]; }
 
   jk.podepnij = function (skad, o) {
-    o = o || {}; var nr = ile++, wGrupie = grupaDla(o, nr); if (!nr) glowne = o; var znam = ['nazwa', 'format', 'czyta', 'opis', 'poZmianie', 'sygnaly', 'odNowa', 'widok'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; }), zeStr = skad === undefined || skad === null || typeof skad === 'string' || !!skad.nodeType;
+    o = o || {}; var nr = ile++, wGrupie = grupaDla(o, nr); if (!nr) glowne = o; var znam = ['nazwa', 'format', 'czyta', 'opis', 'poZmianie', 'sygnaly', 'odNowa', 'widok', 'zaWczesnie'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; }), zeStr = skad === undefined || skad === null || typeof skad === 'string' || !!skad.nodeType;
     if (obce.length) blad('nie znam pól: ' + obce.join(', ') + '; znam: ' + znam.join(', '));
     var Z = zeStr ? zeStrony(skad) : zObiektu(skad, o.opis), pola = [], znane = {}, pierwsze = {}, zywe = {}, wylaczone = {}, twarde = {}, P = null, ostatni = null, reszta = {}, kiedyReszta = 0, wlasne = {}, rekaPola = {}, wcisniety = 0, nacisniete = '';
     function sc(f) { return wGrupie.concat(f.s); } // gdzie ta liczba stoi w scenie
@@ -109,7 +109,9 @@ export function klientPodepnij() {
     function poczatek(l) { var x = {}; l.forEach(function (f) { wpisz(x, sc(f), f.daj()); }); return x; }
     function opis() { // opis autora poprawia nazwy, które gra ma na stronie
       var x = {}, a = Z.opis(), b = o.opis || {}, przed = wGrupie.length ? wGrupie[0] + '.' : ''; if (przed) x[wGrupie[0]] = { nazwa: o.nazwa || 'Grupa ' + (nr + 1) };
-      Object.keys(a).forEach(function (k) { x[przed + k] = a[k]; }); if (zeStr) Object.keys(b).forEach(function (k) { x[przed + k] = Object.assign({}, x[przed + k], b[k]); }); return x;
+      Object.keys(a).forEach(function (k) { x[przed + k] = a[k]; }); if (zeStr) Object.keys(b).forEach(function (k) { x[przed + k] = Object.assign({}, x[przed + k], b[k]); });
+      if (!zeStr) pola.forEach(function (f) { var k = id(f), v = pierwsze[k]; if (prosta(v) && (x[k] || {}).domyslna === undefined) x[k] = Object.assign({}, x[k], { domyslna: v }); }); // od czego gra zaczyna: panel wie wtedy, co zmienił, umie oddać początek, a skala szerokiego suwaka ma oparcie
+      return x;
     }
     // „Od nowa”, „Retry” i R zaczynają bieg; „Domyślne”, zestaw i Q ustawiają liczby
     function coNacisnal(e) {
@@ -164,7 +166,7 @@ export function klientPodepnij() {
       if (nowyBieg(l, zReki, t)) { doGry(P.stan); return; }
       if (innyStart(l, zReki)) {
         var gry = l.filter(function (f) { return rowne(wez(P.stan, sc(f)), pierwsze[id(f)]); }).map(function (f) { return [f, f.daj()]; }); l.forEach(function (f) { pierwsze[id(f)] = znane[id(f)] = f.daj(); });
-        if (gry.length) P.zmien('Nowy start', function (s) { gry.forEach(function (q) { wpisz(s, sc(q[0]), q[1]); }); }); doGry(P.stan); return;
+        if (gry.length) P.zmien('Nowy start', function (s) { gry.forEach(function (q) { wpisz(s, sc(q[0]), q[1]); }); }); doGry(P.stan); P.dopisz({ opis: opis() }).catch(blad); return; // odtąd początkiem są liczby tej klasy
       }
       if (zReki) l.forEach(function (f) { rekaPola[id(f)] = t; }); // co zmienia gracz, choćby dwadzieścia razy, jest nastawą
       var padly = zReki ? [] : l.filter(function (f) { var k = id(f), z = zywe[k] = (zywe[k] || []).filter(function (x) { return t - x < 30000; }); z.push(t); wlasne[k] = (wlasne[k] || 0) + 1; return z.length > 7 || z.filter(function (x) { return t - x < 4000; }).length > 5 || (!zeStr && !o.opis && wlasne[k] > 2); }); // bez opisu wystarczą trzy zmiany z samej gry
@@ -178,10 +180,11 @@ export function klientPodepnij() {
       if (zReki) P.zmien(l.length === 1 ? (l[0].nazwa || (opis()[id(l[0])] || {}).nazwa || l[0].s[l[0].s.length - 1]) : null, zmiana); else P.samo(zmiana);
     }
     function wPetli() {
-      var tyk = 0, skan = 0;
+      var tyk = 0, skan = 0, naCo = null; function czeka() { var n; try { n = o.zaWczesnie(); } catch (e) { n = null; } n = n ? String(n).slice(0, 140) : null; if (n !== naCo) { naCo = n; P.zaWczesnie(n).catch(function () {}); } }
+      if (o.zaWczesnie) { P.zaWczesnie(null).catch(function () {}); czeka(); }
       (function klatka() {
-        requestAnimationFrame(klatka); if (!Z.teraz() || nowyObiekt()) return;
-        if (++tyk % 12 === 0) zGry(false);
+        requestAnimationFrame(klatka); ++tyk; if (o.zaWczesnie && tyk % 12 === 0) czeka(); if (!Z.teraz() || nowyObiekt()) return;
+        if (tyk % 12 === 0) zGry(false);
         if (Z.rosnie && ++skan % 60 === 0) { var l = Z.pola().filter(function (f) { return pola.indexOf(f) < 0; }); if (l.length) { pola = pola.concat(l); P.dopisz({ poczatek: poczatek(l), opis: opis() }).then(function () { doGry(P.stan); }, blad); } }
       })();
       if (o.sygnaly) setInterval(function () { if (document.hidden) return; var v; try { v = o.sygnaly(); } catch (e) { return; } if (v) jk.mow('signals', { values: v }); }, 250);

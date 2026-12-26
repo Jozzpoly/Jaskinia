@@ -1,0 +1,29 @@
+// Skala suwaka w panelu „Pod ręką” (public/narzedzia/pod-reka/guest.html, część <skala>): ile liczby na ile pikseli. Jozz, 25 XII: krótkie pociągnięcie robiło ze szczura o 25 życia potwora o 2524,495
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const kod = readFileSync(new URL('../public/narzedzia/pod-reka/guest.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n').split('// <skala>')[1].split('// </skala>')[0], { skala, naPole, zPola, krokPrzy } = new Function(kod.slice(kod.indexOf('const POCZATEK_W')) + 'return { skala, naPole, zPola, krokPrzy };')();
+const ciagnij = (o, x0, px, szer = 300) => { const z = skala(o, x0), k = (y) => krokPrzy(z, y), x = zPola(z, naPole(z, x0) + px / szer), y = Math.round(x / k(x)) * k(x); return +Math.max(z.od, Math.min(z.do, y)).toFixed(6); };
+
+test('SK1. szczur: 25 życia w zakresie 1–5000. Trzy piksele to okruch, trzecia część pola to kilkanaście razy więcej, koniec jest na końcu, a życie zawsze jest całe', () => {
+  const o = { od: 1, do: 5000, domyslna: 25 }, z = skala(o, 25); assert.ok(z.krzywa > 0); assert.ok(Math.abs(naPole(z, 25) - 0.35) < 1e-6, 'początek stoi w trzeciej części pola'); assert.ok(ciagnij(o, 25, 3) <= 28 && ciagnij(o, 25, 3) > 25, String(ciagnij(o, 25, 3))); assert.ok(ciagnij(o, 25, -3) < 25); assert.ok(ciagnij(o, 25, 120) < 900, String(ciagnij(o, 25, 120))); assert.equal(ciagnij(o, 25, 300), 5000); assert.equal(ciagnij(o, 25, -300), 1, 'nie zero: koniec zakresu trzyma');
+  for (let px = -300; px <= 300; px++) assert.ok(Number.isInteger(ciagnij(o, 25, px)), px + ' px');
+});
+test('SK2. to samo pociągnięcie zmienia liczbę tyle samo razy, gdziekolwiek stoi, i nigdy nie wraca', () => {
+  for (const [od, do_, dm] of [[1, 5000, 25], [0, 10000, 40], [0, 1, 0.01], [1, 20000, 900], [0, 200, 3]]) { const z = skala({ od, do: do_, domyslna: dm }, dm); assert.ok(z.krzywa > 0, String([od, do_, dm])); let byl = -Infinity; for (let i = 0; i <= 400; i++) { const x = zPola(z, i / 400); assert.ok(x > byl); assert.ok(Math.abs(naPole(z, x) - i / 400) < 1e-9); byl = x; } const r = (q) => zPola(z, q + 0.05) / zPola(z, q); assert.ok(Math.abs(r(0.7) / r(0.9) - 1) < 0.1, 'w górnej części pola pięć procent to zawsze tyle samo razy'); }
+});
+test('SK3. zwykły zakres zostaje równy, a krok bez opisu jest okrągły i nie grubszy niż dotąd', () => {
+  for (const [od, do_, dm] of [[0, 40, 7], [0, 400, 130], [0, 500, 60], [0.3, 4, 1.2], [0, 1, 0.15], [-20, 20, 0], [0, 60, 0], [1, 5000, 900]]) { const z = skala({ od, do: do_, domyslna: dm }, dm); assert.equal(z.krzywa, 0, String([od, do_, dm])); assert.ok(z.krok <= (do_ - od) / 200 + 1e-9, 'nie grubszy'); assert.ok([1, 2, 5].some((k) => { const q = Math.log10(z.krok / k); return Math.abs(q - Math.round(q)) < 1e-6; }), 'okrągły: ' + z.krok); }
+  assert.equal(skala({ od: 0, do: 40, domyslna: 7 }, 7).krok, 0.2, 'skok 7,4 dalej da się ustawić'); assert.equal(skala({ od: 0, do: 500, domyslna: 60 }, 60).cala, true);
+});
+test('SK4. krok, który podał autor, jest święty, a suwak bez zakresu nie ma tu nic do powiedzenia', () => { const z = skala({ od: 0, do: 5000, krok: 1, domyslna: 25 }, 25); assert.ok(z.krzywa > 0); assert.equal(krokPrzy(z, 1160), 1); assert.equal(skala({ nazwa: 'x' }, 3), null); });
+test('SK5. losowe zakresy: początek zawsze da się oddać, a koniec nie ucieka', () => {
+  let a = 7; const los = () => (a = (a * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 3000; i++) { const od = los() < 0.5 ? 0 : Math.round(los() * 10), R = Math.pow(10, los() * 5), do_ = od + R, dm = od + R * Math.pow(los(), 4), z = skala({ od, do: do_, domyslna: dm }, dm), k = krokPrzy(z, dm); assert.ok(k > 0 && Number.isFinite(k)); assert.ok(Math.abs(zPola(z, naPole(z, dm)) - dm) <= 1e-6 * Math.max(1, dm)); assert.ok(Math.abs(zPola(z, 1) - do_) < 1e-6 * do_ && Math.abs(zPola(z, 0) - od) < 1e-9); }
+});
+test('SK6. losowanie wartości w Jaskini ma tę samą skalę co panel: te same pola, te same kroki, a szczur po rzucie kostką ma całe życie i nie jest potworem', () => {
+  const plik = readFileSync(new URL('../twarz/jaskinia/52k-obok.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), powloka = plik.split('/* <skala>')[1].split('/* </skala> */')[0], P = new Function(powloka.slice(powloka.indexOf('const ZYWA_POCZATEK_W')) + 'return { skala: zywaSkala, naPole: zywaNaPole, zPola: zywaZPola, krokPrzy: zywaKrokPrzy };')();
+  for (const o of [{ od: 1, do: 5000, domyslna: 25 }, { od: 0, do: 40, domyslna: 7 }, { od: 0, do: 1, domyslna: 0.01 }, { od: 0, do: 5000, krok: 1, domyslna: 25 }, { od: -5, do: 5, poza: true }]) { const a = skala(o, 3), b = P.skala(o, 3); assert.deepEqual(b, a); for (const q of [0.01, 0.2, 0.35, 0.8, 1, 1.2]) { assert.equal(P.zPola(b, q), zPola(a, q)); assert.equal(P.krokPrzy(b, zPola(a, q)), krokPrzy(a, zPola(a, q))); assert.equal(P.naPole(b, zPola(a, q)), naPole(a, zPola(a, q))); } }
+  const los = plik.slice(plik.indexOf('/* <skala>'), plik.indexOf('function zywaLosuj(')), L = new Function('arr', 'ZS', 'zywaSlowa', 'zywaGrupa', los + 'return zywaLosowe;')((x) => x || [], { adres: (_, s) => s }, (s) => s.join('.'), (x) => x && typeof x === 'object'); let a = 11; const kosc = () => (a = (a * 16807) % 2147483647) / 2147483647, opis = { 'rat.hp': { od: 1, do: 5000, domyslna: 25 } }, w = Array.from({ length: 4000 }, () => L({ rat: { hp: 25 } }, opis, 0.2, [], kosc).stan.rat.hp).sort((x, y) => x - y);
+  assert.ok(w.every((x) => Number.isInteger(x) && x >= 1 && x <= 5000)); assert.ok(w[2000] > 12 && w[2000] < 50, 'połowa rzutów stoi po obu stronach: ' + w[2000]); assert.ok(w[3600] < 400, 'dziewięć na dziesięć szczurów to dalej szczur: ' + w[3600]); const c = Array.from({ length: 2000 }, () => L({ rat: { hp: 25 } }, opis, 1, [], kosc).stan.rat.hp); assert.ok(Math.max(...c) > 4000 && Math.min(...c) <= 2, 'pełna siła sięga końców');
+});

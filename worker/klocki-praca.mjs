@@ -79,7 +79,7 @@ export function klientPracy(S) {
       if (!wolno && !pytam && Date.now() > spytam) { pytam = true; pyt('silnik').then(function (r) { wolno = r === true; }, function () {}).then(function () { pytam = false; spytam = Date.now() + 1000; }); }
       return wolno;
     }
-    function wez(d) { if (o.ktora === 'pod-reka' && 'reka' in d) P.reka = d.reka || null; /* gra pod ręką, która nie ma suwaków: { nazwa, otwarta } */ if (d.klucz !== P.klucz) wolno = true; P.klucz = d.klucz; P.stan = zamroz(d.stan === undefined ? null : d.stan); P.nazwa = d.nazwa || null; P.opis = d.opis || {}; P.laczy = d.laczy || []; P.krokow = d.krokow || 0; P.cofnietych = d.cofnietych || 0; P.patrze = !!d.patrze || !!o.scena; if (o.scena) P.zmieniam = zgoda && !d.patrze; P.gosc = !!d.gosc; P.imie = d.imie || null; roznica = d.czas || 0; if (d.kiedy) od = d.kiedy; P.format = d.format || null; if (o.ktora === 'pod-reka' && 'widok' in d) P.widok = d.widok || {}; w = d.w || 0; }
+    function wez(d) { if (o.ktora === 'pod-reka' && 'reka' in d) P.reka = d.reka || null; /* gra pod ręką, która nie ma suwaków: { nazwa, otwarta } */ if (d.klucz !== P.klucz) wolno = true; P.klucz = d.klucz; P.stan = zamroz(d.stan === undefined ? null : d.stan); P.nazwa = d.nazwa || null; P.opis = d.opis || {}; P.laczy = d.laczy || []; P.krokow = d.krokow || 0; P.cofnietych = d.cofnietych || 0; P.patrze = !!d.patrze || !!o.scena; if (o.scena) P.zmieniam = zgoda && !d.patrze; P.gosc = !!d.gosc; P.imie = d.imie || null; P.czekaNa = d.czekaNa || null; roznica = d.czas || 0; if (d.kiedy) od = d.kiedy; P.format = d.format || null; if (o.ktora === 'pod-reka' && 'widok' in d) P.widok = d.widok || {}; w = d.w || 0; }
     function pyt(co, d) { var m = { co: co, klucz: P.klucz }; for (var k in d || {}) m[k] = d[k]; return jk.pytaj('praca', m); }
     // Stan od nowa. Póki idzie, nic stąd nie wychodzi: zmiana wysłana w tej chwili weszłaby w Jaskini, a tutaj znikłaby pod stanem, który
     // jej jeszcze nie zna (złapał to test zderzeń). Czeka więc w `powtorz` i idzie zaraz po nim.
@@ -176,6 +176,8 @@ export function klientPracy(S) {
         return pyt('dopisz', { poczatek: zwykla(x.poczatek || {}), opis: zwykla(o.opis) }).then(function (r) { P.opis = r.opis || P.opis; return P; });
       });
     };
+    // na co gra jeszcze czeka (wybór postaci, koniec wczytywania): panel mówi to nad suwakami, dopóki gra nie odda null. Tu i teraz, nie w scenie: zamknięta gra na nic nie czeka
+    P.zaWczesnie = function (t) { return pyt('czeka', { na: t ? String(t).slice(0, 140) : null }); };
     P.adres = function (s) { return S.adres(P.stan, s); };
     P.znajdz = function (a) { return S.znajdz(P.stan, a); };
     P.polacz = function (od, adres) { return pyt('polacz', { od: od, adres: adres }); };

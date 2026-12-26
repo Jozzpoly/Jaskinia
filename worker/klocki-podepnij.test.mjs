@@ -135,6 +135,17 @@ test('PP21. wybór klasy nie kasuje tego, co ustawił suwakiem; resztę bierze o
   await G.klatka(48); await klik('Object.assign(gra, { szybkosc: 200, sila: 20 })'); assert.deepEqual([G.obiekt().szybkosc, G.obiekt().sila, sc().szybkosc], [200, 20, 200], 'zestaw liczb wybrany w grze: reszta obiektu ani drgnęła, więc to jego wybór'); assert.deepEqual(G.w.bledy, []);
 });
 
+test('PP22. panel wie, od czego gra zaczyna: każda liczba niesie swój początek, a po wyborze klasy początkiem są liczby tej klasy; opis autora ma pierwszeństwo', async () => {
+  const G = await gra("var gra = { skok: 7, masa: 80, x: 0, y: 0, t: 0, hp: 0 };", "jk.podepnij(() => gra, { opis: { skok: { nazwa: 'Skok', od: 0, do: 40 }, masa: { nazwa: 'Masa', domyslna: 75 } } })"); await G.wstan(); assert.deepEqual([G.p().opis.skok.domyslna, G.p().opis.masa.domyslna], [7, 75]);
+  G.w.p.zmien('Skok', (s) => { s.skok = 20; }); await G.J.spokoj(); assert.equal(G.p().opis.skok.domyslna, 7, 'zmiana ręki nie przesuwa początku');
+  await G.klatka(14); G.w.zdarzenie('keydown', { key: '1' }); vm.runInContext('Object.assign(gra, { skok: 9, masa: 120, x: 50, y: 60, t: 1, hp: 200 })', G.w); await new Promise((ok) => setTimeout(ok, 5)); await G.klatka(16); assert.equal(G.p().d.stan.skok, 20, 'jego skok zostaje'); assert.equal(G.p().opis.skok.domyslna, 9, 'a „wróć do początku” oddaje skok tej klasy');
+});
+
+test('PP23. gra mówi panelowi, na co jeszcze czeka, i przestaje, gdy ma na kim pokazać zmianę', async () => {
+  const G = await gra("var stan = 'wybor', gra = { skok: 7 };", "jk.podepnij(() => gra, { opis: { skok: { nazwa: 'Skok' } }, zaWczesnie: () => stan !== 'gra' && 'Najpierw wybierz postać.' })"); await G.wstan(); assert.equal(G.p().czekaNa, 'Najpierw wybierz postać.');
+  vm.runInContext("stan = 'gra'", G.w); await G.klatka(14); assert.equal(G.p().czekaNa, null); vm.runInContext("stan = 'wybor'", G.w); await G.klatka(14); assert.equal(G.p().czekaNa, 'Najpierw wybierz postać.');
+});
+
 test('PP10. poza Jaskinią plik milczy: gra sama i gra w cudzej ramce mają tylko podepnij, które nic nie robi', async () => {
   for (const o of [{ sama: true }, { nad: 'https://obca.example' }]) { const s = strona(o); assert.deepEqual(Object.keys(s.w.jk).sort(), ['podepnij', 'poza']); assert.equal(await s.w.jk.podepnij({}), null); assert.equal(s.wyslane.length, 0); }
 });
