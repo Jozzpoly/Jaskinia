@@ -1,7 +1,7 @@
 // Pędzle bez ekranu (twarz/pedzle.mjs): odcienie, odciski, ręka, rozsypanie i „więcej takich”. 26 XII 2026, Opus czatu. Ręka: proby/reka/pedzle.cjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PEDZLE, odcien, rampaOd, lab, losuj, ruszPedzel, rozsyp, wiecejTakich, krata, spokojnyBrzeg, uklad, pedzelZ, jedenOdcisk, kraty, GENY, pokolenie, dziecko, losoweGeny, kafelZGenow, pedzelZGenow, wygladKafla, krataKafla } from '../twarz/pedzle.mjs';
+import { PEDZLE, odcien, rampaOd, lab, losuj, ruszPedzel, rozsyp, wiecejTakich, krata, spokojnyBrzeg, uklad, pedzelZ, jedenOdcisk, kraty, GENY, pokolenie, dziecko, losoweGeny, kafelZGenow, pedzelZGenow, wygladKafla, krataKafla, wygladObrazu, genyZWygladu } from '../twarz/pedzle.mjs';
 import { przepiszZ, zPrzepisu } from '../twarz/warsztat-tekstur.mjs';
 import { piksele, mapa } from '../twarz/tekstury.mjs';
 
@@ -81,4 +81,8 @@ test('pokolenie jest zawsze to samo z tego samego losu, różne w środku, a rod
   for (const los of [1, 2, 3]) for (const q of pokolenie({ los })) assert.ok(krataKafla(q.kafel) < 0.02, `krata ${krataKafla(q.kafel)}`); const plama = { w: 32, h: 32, barwy: { a: '#305020', b: '#90c060' }, px: Object.fromEntries(Array.from({ length: 32 }, (_, y) => [String(y).padStart(2, '0'), 'a'.repeat(16) + 'b'.repeat(16)])) }; assert.ok(krataKafla(plama) > 0.1, 'przyrząd widzi kratę, gdy ona jest');
   const duze = pokolenie({ los: 4, w: 64, h: 64 }); assert.deepEqual(duze.map((q) => q.geny), a.map((q) => q.geny), 'duży kafel dostaje te same rośliny'); assert.equal(duze[0].kafel.w, 64);
   const d = dziecko('trawa', [{ dlugosc: 5 }], losuj(1)); assert.ok(Object.values(d).every(Number.isFinite), 'rodzic bez jakiegoś genu, zapisany dawniej, dalej ma dzieci');
+});
+test('geny odnalezione z kafla dają coś bliskiego temu kaflowi, a wygląd z pikseli i z pracy to to samo', () => {
+  for (const n of ['darn', 'ziemia', 'kamien']) { const k = { ...zPrzepisu(n, { los: 2, bok: 32 }), w: 32, h: 32 }, cel = wygladKafla(k), d = piksele({ bok: 32, kafle: [k] }, k); wygladObrazu(d, 32, 32).forEach((v, i) => assert.ok(Math.abs(v - cel[i]) < 1e-3, n + ' ' + i));
+    const l = losuj(3), odl = (g) => Math.hypot(...wygladKafla(kafelZGenow('trawa', g, { barwa: '#5f8a3a', los: 3 })).map((v, i) => v - cel[i])), w = genyZWygladu(cel, { barwa: '#5f8a3a' }), los = Array.from({ length: 40 }, () => odl(losoweGeny('trawa', l))).sort((a, b) => a - b); assert.equal(w.length, 6); assert.ok(w[5].odl <= los[2] * 1.02, `${n}: szósty ${w[5].odl} wobec trzeciego z czterdziestu losowych ${los[2]}`); assert.deepEqual(genyZWygladu(cel, { barwa: '#5f8a3a' }), w); }
 });
