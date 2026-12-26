@@ -15,7 +15,7 @@ const CZESC = twarz.slice(twarz.indexOf('/* <zywa>'), twarz.indexOf('/* </zywa> 
 const SCAL = twarz.slice(twarz.indexOf('/* <zywa-scal>'), twarz.indexOf('/* </zywa-scal> */'));
 const KLAWISZ = ['zywaKolej(ponow)', 'zywaKlawisz(ponow)', 'zywaPowiedzCofniete(p, r, ponow)'].map((n) => { const i = twarz.indexOf('function ' + n + ' {'); if (i < 0) throw new Error('nie ma funkcji ' + n); return twarz.slice(i, twarz.indexOf('\n}\n', i) + 3); }).join('');
 export const WSTAWKI = [...zKlockami('<!doctype html><head></head><body><script>jk.praca({})</script>').matchAll(/<script id="(jaskinia-okno|jaskinia-praca)">([\s\S]*?)<\/script>/g)].map((m) => m[2]);
-// Pamięć jednej przeglądarki: karty, które mają wspólny dysk, mają i ją wspólną, a każdy dysk to inne urządzenie z własnym znakiem (ZYWA_TU). Na tym stole znak jest stały, więc próba umie nazwać pracę tak,
+// Pamięć jednej przeglądarki: karty, które mają wspólny dysk, mają i ją wspólną, a każdy dysk to inne urządzenie z własnym znakiem (zywaZnak). Na tym stole znak jest stały, więc próba umie nazwać pracę tak,
 // jak nazwałaby ją ta przeglądarka: swoja('klocki')
 const PAMIECI = new WeakMap(); let ktora = 0;
 export const pamiecKart = (dysk, znak = 'dom' + (ktora++ % 36).toString(36)) => { if (!PAMIECI.has(dysk)) { const m = new Map([['jaskinia:przegladarka', znak]]); PAMIECI.set(dysk, { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } }); } return PAMIECI.get(dysk); };

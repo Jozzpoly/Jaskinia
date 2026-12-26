@@ -396,6 +396,6 @@ test('ZO42. układ podmieniony w chwili, gdy narzędzie czeka na swoją pracę: 
 
 test('ZO43. „Nowa praca” po cofniętej „Nowej pracy” jest naprawdę nowa: numer liczy czas, nie krok', async () => {
   const zrodlo = readFileSync(new URL('../twarz/jaskinia/52f-zywa-praca.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), i = zrodlo.indexOf('function zywaWstaw(id, klucz'), L = { wins: { w1: { st: { zywa: 'p-pierwsza' } } } }; let teraz = 1e12;
-  const wstaw = new Function('L', 'LIVE', 'commit', 't', 'typeOf', 'restartLive', 'ZYWE', 'ZYWA_TU', 'Date', zrodlo.slice(i, zrodlo.indexOf('\n}\n', i) + 3) + 'return zywaWstaw;')(L, new Map([['w1', {}]]), (_, f) => f(), (x) => x, () => ({ name: 'x' }), () => {}, new Map(), 'stol', { now: () => teraz });
+  const wstaw = new Function('L', 'LIVE', 'commit', 't', 'typeOf', 'restartLive', 'ZYWE', 'zywaZnak', 'Date', zrodlo.slice(i, zrodlo.indexOf('\n}\n', i) + 3) + 'return zywaWstaw;')(L, new Map([['w1', {}]]), (_, f) => f(), (x) => x, () => ({ name: 'x' }), () => {}, new Map(), () => 'stol', { now: () => teraz });
   const przed = structuredClone(L.wins.w1); wstaw('w1', null); const a = L.wins.w1.st.nr; L.wins.w1 = structuredClone(przed); teraz += 5000; wstaw('w1', null); const b = L.wins.w1.st.nr; assert.notEqual(a, b, 'po cofnięciu ten sam numer oddałby cofniętą pracę'); wstaw('w1', null); assert.ok(L.wins.w1.st.nr > b, 'dwa razy w tej samej chwili też są różne');
 });

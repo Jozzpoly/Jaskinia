@@ -73,6 +73,7 @@ function remapLayout(src, taken = new Set(), views = null) {
   nl.max = nl.max ? map[nl.max] || null : null; nl.focus = nl.focus ? map[nl.focus] || null : null;
   nl.closed = []; delete nl.slady; // a copy starts without the source's closed windows and without the places they left
   if (views && store) for (const [o, n] of Object.entries(map)) if (views[o]) store.views[n] = clone(views[o]);
+  if (typeof zywaKopieOkien === 'function') zywaKopieOkien(map); // 52f-zywa-praca.js
   return nl;
 }
 
@@ -387,6 +388,41 @@ function scalOkna(b, o, t0) {
   const spi = L1 => Object.fromEntries(arr(L1.closed).map(c => [c.id, j(c)])), so = spi(o), st = spi(t0), sen = merge3(spi(B1), so, st, a => a).out, max = wez('max') || null, wolne = floats.filter(f => !f.przy || (stoja.has(f.przy) && !floats.some(x => x.id === f.przy && x.przy)));
   return { L: { tree, floats: wolne, max: max && stoja.has(max) ? max : null, lens: !!wez('lens') && !!max && stoja.has(max), closed: [...new Set([...Object.keys(so), ...Object.keys(st)])].filter(id => sen[id] && !stoja.has(id)).map(id => JSON.parse(sen[id])), slady: wez('slady') }, clash: oN && tN && siatka(o) !== siatka(t0) };
 }
+/* <wybor-pracy> which work stands in a window, apart from where the window stands and what else it holds (26 Dec). When two sides had changed one window, this tab's stayed whole: a phone came out of the pocket with the
+   window it had moved an hour ago, and with it came back the work that stood there an hour ago, over what he had chosen on the computer since. Every choice carries its hour (st.nr, zywaWstaw in 52f-zywa-praca.js), so
+   the later one stays, whoever moved the window. What gives way is no loss: that work is on the list. When the sides hold two different things in the window (another tool, another page), it is one whole as before */
+const WYBOR_PRACY = ['zywa', 'zywaDom', 'nowaPraca', 'nr', 'praca', 'stan'], WYBORY_GIER = ['zyweGier', 'rzeczyGier', 'swiaty'];
+/* The window „Gra” has one place for a work in the layout and shows one game after another: the works of the others step aside and come back with their game. His other device or a second tab may have another game in this
+   very window, so whoever writes a work into the layout first sees to it that the place belongs to the game that runs here */
+function zywaMiejsceGry(st, g) {
+  const byla = st.zywaGra; if (byla === g) return false;
+  if (byla) { delete st.nowaPraca; st.zyweGier = { ...(st.zyweGier || {}), [byla]: st.zywa }; st.rzeczyGier = { ...(st.rzeczyGier || {}), [byla]: st.zywaDom }; st.zywa = st.zyweGier[g]; if (st.rzeczyGier[g]) st.zywaDom = st.rzeczyGier[g]; else delete st.zywaDom; }
+  st.zywaGra = g; return true;
+}
+function wyborPracy(b, o, d) { // the states of one window: what both sides shared, ours, theirs
+  const [B1, O1, D1] = [b, o, d].map(x => clone(obj(x))), j = x => JSON.stringify([x.zywaGra, ...WYBOR_PRACY.map(k => x[k])]), nr = x => Number(x.nr) || 0;
+  const w = j(D1) === j(B1) ? O1 : j(O1) === j(B1) ? D1 : nr(O1) !== nr(D1) ? (nr(D1) > nr(O1) ? D1 : O1) : (D1.zywaDom && !O1.zywaDom) || (D1.zywa && !O1.zywa && !O1.zywaDom) ? D1 : O1, l = w === O1 ? D1 : O1, out = {}; // of one choice the side that knows its name says more
+  if (w.zywaGra) for (const x of [B1, l]) if (x.zywaGra) zywaMiejsceGry(x, w.zywaGra);
+  for (const k of [...WYBOR_PRACY, 'zywaGra']) if (w[k] !== undefined) out[k] = w[k];
+  const poGrach = pola => { const v = x => pola.map(m => obj(x[m])), [vb, vw, vl] = [B1, w, l].map(v); for (const g of new Set([...vw, ...vl].flatMap(o1 => Object.keys(o1)))) { const z = x => JSON.stringify(x.map(m => m[g])), y = z(vw) === z(vb) ? vl : vw; pola.forEach((m, i) => { if (y[i][g] !== undefined) (out[m] ||= {})[g] = y[i][g]; }); } };
+  poGrach(['zyweGier', 'rzeczyGier']); poGrach(['swiaty']); // the name of a work and the thing in the house it is go together, or a work chosen later would come back as the thing chosen before it
+  return out;
+}
+function mergeWins(bm, om, tm) { // window id → its JSON
+  const [B2, O2, T2] = [bm, om, tm].map(x => ({ ...x })), wybory = {}, coTu = w => JSON.stringify([w.type, w.type === 'gra' ? null : w.pin || null, obj(obj(w.st).gosc).id || String(obj(w.st).url || '').replace(/[?#].*$/, '')]);
+  const bez = w => { const st = { ...obj(w.st) }; for (const k of [...WYBOR_PRACY, ...WYBORY_GIER, 'zywaGra']) delete st[k]; return JSON.stringify({ ...w, st }); };
+  for (const id of Object.keys(om)) {
+    if (tm[id] === undefined || om[id] === tm[id] || om[id] === bm[id] || tm[id] === bm[id]) continue; // only one side has touched it
+    const [b, o, d] = [bm[id], om[id], tm[id]].map(x => (x === undefined ? null : JSON.parse(x))); if (coTu(o) !== coTu(d) || (b && coTu(b) !== coTu(o))) continue;
+    wybory[id] = wyborPracy(b && b.st, o.st, d.st); if (b) B2[id] = bez(b); O2[id] = bez(o); T2[id] = bez(d);
+  }
+  const poKolei = v => JSON.stringify(v, (_, q) => (q && typeof q === 'object' && !Array.isArray(q) ? Object.fromEntries(Object.entries(q).sort(([a], [c]) => (a < c ? -1 : 1))) : q));
+  const m = merge3(B2, O2, T2, a => a); for (const [id, x] of Object.entries(wybory)) if (m.out[id] !== undefined) {
+    const w = JSON.parse(m.out[id]); w.st = { ...obj(w.st), ...x }; m.out[id] = [tm[id], om[id]].find(s => poKolei(JSON.parse(s)) === poKolei(w)) || JSON.stringify(w); // the same window in another order of words is no change: a tab that hears of a change made elsewhere forgets its steps back (adoptStore)
+  }
+  return m;
+}
+/* </wybor-pracy> */
 /* one layout changed in both tabs: merged window by window. A window's own state, the name and the focus are taken from whichever side changed them (this tab's on a tie). */
 function mergeSpace(bv, ov, tv) {
   const sB = bv ? zCzesci(bv) : null, sO = zCzesci(ov), sT = zCzesci(tv);
@@ -398,7 +434,7 @@ function mergeSpace(bv, ov, tv) {
   // two browsers that never met, each with a window closed on the desk both were born with: nothing says which one is right, so this one stays whole and the other waits in a copy (proby/reka/nowe-urzadzenie.cjs, N)
   const wrocily = (s, d) => sB && Object.entries(s.L.wins).some(([id, w]) => w.wr && w.wr !== (sB.L.wins[id] || {}).wr && !d.L.wins[id]); // brought back by a step here, closed there: the shape alone says nothing has changed here (wroconeZnak, 50-shell.js)
   if ((sh.clash && (sB || !PRESETS[sO.id])) || wrocily(sO, sT) || wrocily(sT, sO)) { const m = scalOkna(sB && sB.L, sO.L, sT.L); if (!m.L.slady) delete m.L.slady; sh = { s: { L: { ...sO.L, ...m.L } }, clash: m.clash }; }
-  const wm = merge3(sB ? jsonMap(sB.L.wins) : {}, jsonMap(sO.L.wins), jsonMap(sT.L.wins), a => a), wins = wm.out;
+  const wm = mergeWins(sB ? jsonMap(sB.L.wins) : {}, jsonMap(sO.L.wins), jsonMap(sT.L.wins)), wins = wm.out;
   const out = clone(sO), pul = scalPulpit(sB, sO, sT); // the desk of the tab: by the things on it, whichever side won the windows
   out.name = nm.s.name; out.preset = nm.s.preset; out.purpose = nm.s.purpose; if (nm.s.dom) out.dom = clone(nm.s.dom); else delete out.dom;
   out.L = { ...clone(sh.s.L), stats: clone(qu.s.L.stats), focus: qu.s.L.focus, wins: {} };

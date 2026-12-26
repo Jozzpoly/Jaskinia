@@ -95,7 +95,7 @@ function zywaBez(p) { const l = p.znane.map(s => JSON.parse(s)).filter(s => !ZS.
 function zywaDomZapamietaj(p, pierwszy = false) { // pierwszy: his hand has just left it there. The later savings of the same work say nothing of the windows: one of them may have chosen another since then
   p.brudna = true; zywaZapisz(p); p.guziki = null; zywaGuziki(p);
   let ruszone = false; // the layout travels between his devices: with the name of the thing a phone opens the same work
-  for (const sp of store.spaces) for (const [id, w] of Object.entries(sp.L.wins)) if (w.st && !w.st.oglad && w.st.zywaDom !== p.dom.id && (w.st.zywa === p.klucz || (pierwszy && (LIVE.get(id) || {}).zywa === p.klucz))) { w.st.zywa = p.klucz; w.st.zywaDom = p.dom.id; ruszone = true; }
+  for (const sp of store.spaces) for (const [id, w] of Object.entries(sp.L.wins)) if (w.st && !w.st.oglad && w.st.zywaDom !== p.dom.id && (w.st.zywa === p.klucz || (pierwszy && (LIVE.get(id) || {}).zywa === p.klucz))) { const gra = (LIVE.get(id) || {}).zywaGra; if (w.type === 'gra' && gra) zywaMiejsceGry(w.st, gra); w.st.zywa = p.klucz; w.st.zywaDom = p.dom.id; ruszone = true; }
   if (ruszone) persist();
 }
 /* what a hand did, his or an agent's, goes home after a quiet moment. A house that does not answer is asked again, more and more rarely */
