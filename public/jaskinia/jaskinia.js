@@ -26389,7 +26389,8 @@ function wlPole(ta) {
    Reakcja to zwykłe słowo/1: tresc = emotka, odpowiada_na = słowo, dotyczy jak tamto, reakcja: true. Zdjęcie to
    odłożenie własnej reakcji. Wątek (rzZloz) i trasa rozmowy (worker/rozmowa.mjs) reakcji nie liczą jako słów.
    Agent reaguje tak samo: kładzie słowo/1 z tymi cechami. */
-const RZ_EMOTKI = ['👍', '❤️', '😂', '🔥', '😮', '🤔', '👀', '✅'];
+// 😠 🤬 💀: Jozz, 26 XII, 12:32: „czemu nie ma reakcji, złość, rage …”. Dobrymi emotkami nie da się powiedzieć, że coś go wkurzyło
+const RZ_EMOTKI = ['👍', '❤️', '😂', '🔥', '😮', '🤔', '👀', '✅', '😠', '🤬', '💀'];
 const rzJestReakcja = (s) => !!(s && s.cechy && s.cechy.reakcja === true);
 /* reakcje na jedno słowo: [[emotka, [słowa]]] w kolejności pierwszego pojawienia się */
 function rzReakcjeNa(id) {
