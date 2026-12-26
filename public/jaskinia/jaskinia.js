@@ -7760,7 +7760,7 @@ const EN = {
   'Wątek z tego': 'Thread from this',
   'Reaguj': 'React', 'Reakcja': 'Reaction', 'Emotka pod tym słowem': 'An emoji under this word', 'klik zdejmuje Twoją': 'click removes yours', '{0} od: {1}': '{0} from: {1}', 'Reaguje tu właściciel. Wejdź swoim linkiem albo odciskiem.': 'The owner reacts here. Come in with your link or fingerprint.', 'rozmowa: gość próbował reagować': 'conversation: a guest tried to react',
   'poprawione': 'edited',
-  'Popraw': 'Edit',
+  'Popraw': 'Edit', 'Wiadomość usunięta': 'Message deleted', 'usunięcie wiadomości': 'deleting a message', 'Znika z rozmowy; zaraz po tym możesz to cofnąć': 'It leaves the talk; you can undo it right after',
   'Przenieś do…': 'Move to…',
   'Popraw swoje słowo': 'Edit your word',
   'Ctrl+Enter zapisuje, Esc oddaje': 'Ctrl+Enter saves, Esc gives back',
@@ -14921,7 +14921,9 @@ function toggleMax(id) {
   closeMenus(); apply();
   for (const x of allIds()) updateHead(x);
   persist();
-  if (L.max) RT.get(id)?.back.focus({ preventScroll: true });
+  // a world keeps the keyboard on the whole screen and back: with the hand resting over it no pointer comes in to give it the keys, and they stayed with „Wróć do układu” until a click, so his W and D went to Jaskinia (26 Dec)
+  const w = L.wins[id]; if (w.type === 'gra' || w.type === 'przyrzad' || typeOf(w).okno) setTimeout(() => { focusWin(id, true); focusGame(id); }, 0);
+  else if (L.max) RT.get(id)?.back.focus({ preventScroll: true });
 }
 /* ---------- the whole screen for one window on a phone ----------
    On a desk „Na cały ekran” gives a window the whole working field. A phone shows one window anyway, but under Jaskinia's
@@ -25166,6 +25168,7 @@ function renderRozmowa(box, c) {
     const na = s.cechy.odpowiada_na && !(m && s.cechy.odpowiada_na === m.id) ? RZ.slowa.get(s.cechy.odpowiada_na) : null;
     const el = h('div', { class: 'rz-s' + (dlugie ? ' zw' : ''), id: 'rz-' + s.id, 'data-id': s.id, 'data-w': s.wersja }); // its version: what the buttons under it hold
     if (na && poprzednie !== na.id) el.append(cytat(na));
+    if (rzUsuniete(s)) { el.append(...rzPoUsunietym(s)); return el; } // 55h-popraw.js
     el.append(h('div', { class: 'rz-tx' }, rzTresc(s.cechy.tresc)));
     const kogo = w.doCiebie && arr(s.cechy.wola).every(wlCzyWlasciciel) ? null : wlPozaTrescia(s); // 55f-wolanie.js
     if (kogo) el.append(kogo);
@@ -26460,30 +26463,56 @@ function rzReakcjeEl(s, el, ak) {
   ak.append(h('button', { type: 'button', class: 'rz-re-ak', text: t('Reaguj'), title: t('Emotka pod tym słowem'), onclick: otworz }));
 }
 
-/* „Popraw” i „Przenieś do…” przy własnym słowie w oknie „Rozmowa” (16 Dec; Jozz 15 Dec, 23:28: „znacznie większa swoboda
-   sprawczość i edytowalność”). Only at the owner's words and only in his browser (miejsceJa): the house takes the change
+/* „Popraw”, „Przenieś do…” i „Usuń” przy słowie w oknie „Rozmowa” (16 Dec; Jozz 15 Dec, 23:28: „znacznie większa swoboda
+   sprawczość i edytowalność”). The first two at the owner's own words, the third at every one, and only in his browser (miejsceJa): the house takes the change
    as an ordinary laying of the same thing with the version we read (co: 'poloz', rzecz, wersja), so a change made meanwhile
    elsewhere answers 409 instead of being overwritten. The old text stays in the house's acts. */
 const rzPoprawPodReka = (root) => { const a = document.activeElement; return !!(a && root.contains(a) && a.classList.contains('rz-pop-in')); };
+/* one move at the house: { ok, status, d } */
+function rzRuch(co) {
+  const op = 'jk-rzp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, ...co }), signal: AbortSignal.timeout(12000) })
+    .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
+    .catch(e => ({ status: 0, d: { blad: bezSieci(e) } }))
+    .then(({ status, d }) => ({ ok: status >= 200 && status < 300 && !!d && d.ok !== false, status, d }));
+}
+const rzOdmowa = status => (status === 409 ? t('Ktoś zmienił to słowo w międzyczasie; odczytuję je od nowa.') : t('Dom nie przyjął zmiany ({0}).', status));
 function rzZmienSlowo(s, zmiana) {
   const cechy = { ...s.cechy, ...zmiana, poprawione: new Date().toISOString() };
   for (const k of Object.keys(cechy)) if (cechy[k] === undefined) delete cechy[k];
-  const op = 'jk-rzp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-  const body = { op, co: 'poloz', rzecz: s.id, rodzaj: s.rodzaj || 'slowo/1', cechy, ...(Number.isInteger(s.wersja) ? { wersja: s.wersja } : {}) };
-  return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) })
-    .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
-    .catch(e => ({ status: 0, d: { blad: bezSieci(e) } }))
-    .then(({ status, d }) => {
-      const ok = status >= 200 && status < 300 && d && d.ok !== false;
-      if (ok) RZ.slowa.set(s.id, { ...s, cechy, ...(Number.isInteger(d.wersja) ? { wersja: d.wersja } : {}) });
-      rzCzytaj(true);
-      return ok ? null : status === 409 ? t('Ktoś zmienił to słowo w międzyczasie; odczytuję je od nowa.') : t('Dom nie przyjął zmiany ({0}).', status);
-    });
+  return rzRuch({ co: 'poloz', rzecz: s.id, rodzaj: s.rodzaj || 'slowo/1', cechy, ...(Number.isInteger(s.wersja) ? { wersja: s.wersja } : {}) }).then(({ ok, status, d }) => {
+    if (ok) RZ.slowa.set(s.id, { ...s, cechy, ...(Number.isInteger(d.wersja) ? { wersja: d.wersja } : {}) });
+    rzCzytaj(true);
+    return ok ? null : rzOdmowa(status);
+  });
 }
+/* „Usuń” (Jozz, 26 Dec: „czemu nie ma opcji usun wiadomość ?”). One click and no question asked, because „Cofnij” gives the word back. A word that nobody answered goes out of the talk; under one
+   that has answers a short trace stays, as in every messenger: without it the answers would fall apart into separate matters. What was written stays in the house's acts, as with „Popraw” */
+const rzUsuniete = s => typeof s.cechy.usuniete === 'string';
+const rzMaOdpowiedzi = id => [...RZ.slowa.values()].some(x => x.cechy.odpowiada_na === id && x.cechy.reakcja !== true);
+const rzOddaj = (id, wersja, slad) => rzRuch({ co: slad ? 'cofnij' : 'przywroc', rzecz: id, wersja }).then(({ ok, status }) => { rzCzytaj(true); if (!ok) jtoast(rzOdmowa(status), null, 6000); });
+/* first the newest words: an answer written a second ago in another window is not on this card yet, and without it the word would go out with no trace and leave that answer alone (Krzemień, 26 Dec) */
+const rzUsun = s => Promise.resolve(RZ.wait).then(() => rzCzytaj(true)).then(() => rzUsunTeraz(RZ.slowa.get(s.id) || s));
+function rzUsunTeraz(s) {
+  const slad = rzMaOdpowiedzi(s.id), { dotyczy, odpowiada_na, watek } = s.cechy, wersja = Number.isInteger(s.wersja) ? s.wersja : 'dowolna';
+  const cechy = { tresc: 'Wiadomość usunięta', usuniete: new Date().toISOString(), ...(dotyczy ? { dotyczy } : {}), ...(odpowiada_na ? { odpowiada_na } : {}), ...(watek ? { watek } : {}) };
+  return rzRuch(slad ? { co: 'poloz', rzecz: s.id, rodzaj: s.rodzaj || 'slowo/1', cechy, ...(wersja === 'dowolna' ? {} : { wersja }) } : { co: 'odloz', rzecz: s.id, wersja, powod: 'usunięte w Rozmowie' }).then(({ ok, status, d }) => {
+    if (!ok) { rzCzytaj(true); jtoast(rzOdmowa(status), null, 6000); return; }
+    if (slad) RZ.slowa.set(s.id, { ...s, cechy, ...(Number.isInteger(d.wersja) ? { wersja: d.wersja } : {}) }); else RZ.slowa.delete(s.id);
+    rzRysuj(); rzCzytaj(true);
+    const krok = krokWspolny(t('usunięcie wiadomości'), () => rzOddaj(s.id, Number.isInteger(d.wersja) ? d.wersja : 'dowolna', slad)); // Ctrl+Z gives it back as well (59f-wszystkie.js)
+    jtoast(t('Wiadomość usunięta'), { label: t('Cofnij'), act: () => krok.cofnij() }, 12000);
+  });
+}
+/* what stands in the place of a word he took away: no text, and one way back */
+const rzPoUsunietym = s => [h('div', { class: 'rz-tx', style: 'color:var(--ink-3);font-style:italic', text: t('Wiadomość usunięta') }),
+  miejsceJa ? h('div', { class: 'rz-ak' }, h('button', { type: 'button', text: t('Przywróć'), onclick: () => rzOddaj(s.id, Number.isInteger(s.wersja) ? s.wersja : 'dowolna', true) })) : ''];
 /* the buttons under a word; `o`: { el, ak, rysuj, watki, nazwaW, dom } from the window */
 function rzPoprawGuziki(s, a, o) {
   if (s.cechy.poprawione) o.ak.append(h('span', { class: 'rz-pop', style: 'color:var(--ink-3);font-style:italic', title: rzGodzina(s.cechy.poprawione), text: t('poprawione') }));
-  if (!a.ja || !miejsceJa) return;
+  if (!miejsceJa) return;
+  const usun = () => o.ak.append(h('button', { type: 'button', class: 'rz-usun', text: t('Usuń'), title: t('Znika z rozmowy; zaraz po tym możesz to cofnąć'), onclick: e => { e.currentTarget.disabled = true; rzUsun(s); } }));
+  if (!a.ja) { usun(); return; }
   const blad = (tx) => { o.el.querySelector('.rz-pop-bl')?.remove(); if (tx) o.ak.append(h('span', { class: 'rz-pop-bl', role: 'status', style: 'color:var(--bad, #e66)', text: tx })); };
   o.ak.append(h('button', { type: 'button', text: t('Popraw'), onclick: () => {
     const tx = o.el.querySelector('.rz-tx'); if (!tx) return;
@@ -26528,6 +26557,7 @@ function rzPoprawGuziki(s, a, o) {
       sel && !inne.some(x => x.k === sel) && (!tu || tu.k !== sel) ? { label: R[store.sel].short || store.sel, desc: t('zaznaczony projekt'), act: () => idz({ dotyczy: [sel] }) } : null,
     ], null);
   } }));
+  usun();
 }
 
 /* ---------- what agents say to him (24 Dec 2026; Fable's list before the recordings, points 2 and 3) ----------
