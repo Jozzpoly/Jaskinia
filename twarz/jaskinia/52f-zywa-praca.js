@@ -384,6 +384,11 @@ async function zywaWiadomosc(e, d) {
     }
     else if (d.co === 'obecni') { e0.zywaObecni = true; odp(true, zywaObecniTeraz(p, e.id)); }
     else if (d.co === 'silnik') odp(true, zywaSilnik(p, e));
+    else if (d.co === 'zostaw') { // a button of the tool that needs its work in the house („Na wyspę”: another tool reads it from there), and says so; the same leaving as the button in the head of the window, only where his hand already is (Opus of the chat, 26 Dec)
+      if (e0.zywa !== p.klucz || !rekaWOknie(e0)) odp(false, t('zostawia tylko kliknięcie w tym oknie'));
+      else if (p.dom && !p.dom.odlozona) odp(true, { id: p.dom.id, nazwa: p.dom.nazwa });
+      else { const r = await zywaZostaw(e.id); if (r && r.ok) { e0.rekaT = Date.now(); odp(true, { id: r.id, nazwa: r.nazwa }); } else odp(false, (r && r.powod) || t('tej pracy nie da się teraz zostawić')); } // what he clicked for comes after it, so the click still counts
+    }
     else if (d.co === 'losuj' && e0.zywaPatrzy) odp(true, zywaLosuj(p, d));
     else if (d.co === 'zestaw' && e0.zywaPatrzy) odp(true, zywaZestaw(p, d.nr, d.odloz === true));
     else if (d.co === 'warianty' && e0.zywaPatrzy && !rekaWOknie(e)) odp(false, t('cztery okna otwiera tylko kliknięcie w tym panelu')); // it opens windows and moves his layout, so a tool cannot do it by itself (Fable, 24 Dec)
@@ -398,7 +403,7 @@ async function zywaWiadomosc(e, d) {
       odp(true, r ? { krok: r.krok, spor: r.spor || null } : null);
     } else if (d.co === 'kroki') { const imie = l => l.map(k => (k.kto && k.kto !== 'ja' ? { ...k, kto: zywaImie(k.kto) } : k)); odp(true, { kroki: imie(p.d.kroki), cofniete: imie(p.d.cofniete) }); }
     else if (d.co === 'polacz' || d.co === 'rozlacz') odp(true, zywaPolacz(p, d));
-    else odp(false, t('praca: co = {0}', 'otworz | stan | zmien | cofnij | ponow | kroki | polacz | rozlacz'));
+    else odp(false, t('praca: co = {0}', 'otworz | stan | zmien | cofnij | ponow | kroki | zostaw | polacz | rozlacz'));
   } catch (err) { odp(false, (err && err.message) || err); }
 }
 /* a panel looks at many works: how it looks at each (what is folded, what the dice leave alone) belongs to that work and outlives the panel itself */
