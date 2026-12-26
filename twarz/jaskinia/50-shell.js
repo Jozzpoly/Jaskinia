@@ -41,6 +41,15 @@ function zeZnakiemPowrotu(krok) {
 }
 function undo() { return zeZnakiemPowrotu(cofnijKrok); }
 function redo() { return zeZnakiemPowrotu(ponowKrok); }
+/* Ctrl+Z of a hand that is in a work goes back through that work and stops at its beginning: the next press took the whole window away, and with it what he was making (an outside hand, 26 Dec, after
+   forty-five presses). The arrow at the top still takes the windows back, one by one. A window in which nothing was made yet goes as before */
+let poczatekPracyT = 0;
+function poczatekPracy() { // true: the next step back would take away the window this work stands in, and that has been said
+  const id = L.focus, w = id && L.wins[id], hh = H(), s = hh.undo[hh.undo.length - 1], p = w && typeof zywaOkna === 'function' ? zywaOkna(id) : null, przed = s && s.L && s.L.wins && s.L.wins[id];
+  if (!p || !s || !s.L || (przed && przed.type === w.type) || !(p.d.cofniete.length || p.d.kroki.some(k => k.kto === 'ja')) || zywaKolej(false)) return false;
+  if (Date.now() - poczatekPracyT > 5000) { poczatekPracyT = Date.now(); jtoast(t('To początek tej pracy. Okna cofa strzałka u góry ekranu.'), null, 5500); } return true;
+}
+const cofnijKlawiszem = () => { if (!poczatekPracy()) undo(); };
 function cofnijKrok() {
   if (startCofa) { startCofa++; return; } // a step of Start is on its way to the house: this one goes after it, in its own turn
   const s0 = H().undo.pop();
@@ -3284,7 +3293,7 @@ function bindKeys() {
     if (mod && e.key === '.') { e.preventDefault(); if (!zaznKlawisz()) slowoTeraz(); return; } // a passage selected in a window rides along (58b-zaznacz.js)
     if (typing) return;
     const k = e.key.toLowerCase();
-    if (mod && !e.altKey && k === 'z') { e.preventDefault(); if (zywaKlawisz(e.shiftKey)) return; if (e.shiftKey) redo(); else undo(); return; } // a step in the work under the hand first, when it is the newer one (52f-zywa-praca.js)
+    if (mod && !e.altKey && k === 'z') { e.preventDefault(); if (zywaKlawisz(e.shiftKey)) return; if (e.shiftKey) redo(); else cofnijKlawiszem(); return; } // a step in the work under the hand first, when it is the newer one (52f-zywa-praca.js)
     if (mod && !e.altKey && k === 'y') { e.preventDefault(); if (!zywaKlawisz(true)) redo(); return; }
     if (e.key === 'F2' && L.focus && L.wins[L.focus]) { e.preventDefault(); renameWin(L.focus); }
   });

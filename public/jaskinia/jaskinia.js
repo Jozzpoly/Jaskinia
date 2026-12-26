@@ -8480,7 +8480,9 @@ const EN = {
   'Dom nie oddał teraz listy wersji. Spróbuj za chwilę.': 'The house did not give the list of versions now. Try in a moment.', 'Wersje: {0}': 'Versions: {0}', 'najnowsza': 'the newest',
   'Doszło samo słowo ({0}). Praca nie poszła: {1}': 'The word alone arrived ({0}). The work did not go: {1}',
   'Zdejmij z półki: {0}': 'Take off the shelf: {0}',
+  'To początek tej pracy. Okna cofa strzałka u góry ekranu.': 'This is where the work begins. The arrow at the top takes the windows back.',
   'Niezapisane': 'Not saved',
+  '„{0}” zdjęta z półki.': '“{0}” taken off the shelf.', '„{0}” stoi teraz w oknie.': '“{0}” stands in a window now.',
   'tylko w tej przeglądarce': 'in this browser only',
   'Nie wczytała się: spróbuj jeszcze raz': 'Did not load: try again',
   'Na innym urządzeniu w tym oknie powstała „{0}”. Tu zostaje to, czego jeszcze nie zapisałeś.': 'On another device this window got “{0}”. What you have not saved yet stays here.',
@@ -13862,6 +13864,15 @@ function zeZnakiemPowrotu(krok) {
 }
 function undo() { return zeZnakiemPowrotu(cofnijKrok); }
 function redo() { return zeZnakiemPowrotu(ponowKrok); }
+/* Ctrl+Z of a hand that is in a work goes back through that work and stops at its beginning: the next press took the whole window away, and with it what he was making (an outside hand, 26 Dec, after
+   forty-five presses). The arrow at the top still takes the windows back, one by one. A window in which nothing was made yet goes as before */
+let poczatekPracyT = 0;
+function poczatekPracy() { // true: the next step back would take away the window this work stands in, and that has been said
+  const id = L.focus, w = id && L.wins[id], hh = H(), s = hh.undo[hh.undo.length - 1], p = w && typeof zywaOkna === 'function' ? zywaOkna(id) : null, przed = s && s.L && s.L.wins && s.L.wins[id];
+  if (!p || !s || !s.L || (przed && przed.type === w.type) || !(p.d.cofniete.length || p.d.kroki.some(k => k.kto === 'ja')) || zywaKolej(false)) return false;
+  if (Date.now() - poczatekPracyT > 5000) { poczatekPracyT = Date.now(); jtoast(t('To początek tej pracy. Okna cofa strzałka u góry ekranu.'), null, 5500); } return true;
+}
+const cofnijKlawiszem = () => { if (!poczatekPracy()) undo(); };
 function cofnijKrok() {
   if (startCofa) { startCofa++; return; } // a step of Start is on its way to the house: this one goes after it, in its own turn
   const s0 = H().undo.pop();
@@ -17105,7 +17116,7 @@ function bindKeys() {
     if (mod && e.key === '.') { e.preventDefault(); if (!zaznKlawisz()) slowoTeraz(); return; } // a passage selected in a window rides along (58b-zaznacz.js)
     if (typing) return;
     const k = e.key.toLowerCase();
-    if (mod && !e.altKey && k === 'z') { e.preventDefault(); if (zywaKlawisz(e.shiftKey)) return; if (e.shiftKey) redo(); else undo(); return; } // a step in the work under the hand first, when it is the newer one (52f-zywa-praca.js)
+    if (mod && !e.altKey && k === 'z') { e.preventDefault(); if (zywaKlawisz(e.shiftKey)) return; if (e.shiftKey) redo(); else cofnijKlawiszem(); return; } // a step in the work under the hand first, when it is the newer one (52f-zywa-praca.js)
     if (mod && !e.altKey && k === 'y') { e.preventDefault(); if (!zywaKlawisz(true)) redo(); return; }
     if (e.key === 'F2' && L.focus && L.wins[L.focus]) { e.preventDefault(); renameWin(L.focus); }
   });
@@ -19505,6 +19516,33 @@ function narzedzieSt(g, p) {
   return { url: g.url, title: g.tytul, gosc: goscSt(g), ...(p ? { praca: { id: p.id, wersja: p.wersja, nazwa: p.nazwa, gosc: p.gosc, moja: !!p.jego && miejsceJa === true, od: p.jego ? (miejsceJa === true ? null : 'Jozz') : p.od } } : {}) };
 }
 
+/* Living works (jk.praca, 52f) that lie in this browser only. An outside hand built an island for half an hour, went to the shelves and back through the tile of the tool, and stood on the show island:
+   its own one was nowhere to be seen (26 Dec, Opus czatu). The newest ones with a step of his hand, and not those that stand in a window */
+/* every work that stands somewhere, on any of his desks or in a layout he saved, also under the name only this browser remembers for the window: such a one is neither shown on the shelf nor taken off it.
+   Its window would come back empty (Opus Code, 26 Dec) */
+function zywaStojace() {
+  const uklady = JSON.stringify([store.spaces, store.saved || []]), stoi = new Set([...LIVE.values()].map(e => e.zywa).filter(Boolean)); for (const k of uklady.match(/"p-[a-z0-9]{6,24}"/g) || []) stoi.add(k.slice(1, -1));
+  for (const [okno, x] of Object.entries(zywaPamiecOkien())) if (Array.isArray(x) && uklady.includes(JSON.stringify(okno.split('|')[0]))) for (const k of [x[0], x[3]]) if (k) stoi.add(k);
+  return stoi;
+}
+async function zywaNiezapisane() {
+  try {
+    zywaSplucz(false); const b = await zywaOtworzBaze(); if (!b) return [];
+    const z = r => new Promise((ok, zle) => { r.onsuccess = () => ok(r.result); r.onerror = () => zle(r.error); }), stoja = zywaStojace(), l = [];
+    for (const { klucz } of (await z(b.transaction('kiedy').objectStore('kiedy').getAll())).sort((x, y) => y.kiedy - x.kiedy).slice(0, 40)) {
+      if (stoja.has(klucz)) continue; const x = await z(b.transaction('prace').objectStore('prace').get(klucz)), g = x && R_narzedzie(x.gosc), ile = x && x.zapis && !x.dom ? arr(x.zapis.kroki).filter(k => k.kto === 'ja').length : 0;
+      if (g && ile && !['podglad', 'czesc'].includes(polkaNarzedzia(g)) && l.push({ zywa: klucz, g, kiedy: x.kiedy, ile, nazwa: x.nazwa || g.tytul, stan: x.zapis.stan ?? null, rekord: x }) === 8) break;
+    }
+    return l;
+  } catch (err) { console.error(err); return []; }
+}
+async function zywaZdejmij(x) { // off the shelf, and back with one click
+  const polki = () => document.dispatchEvent(new CustomEvent('jk:niezapisane')); if (zywaStojace().has(x.zywa)) { polki(); jtoast(t('„{0}” stoi teraz w oknie.', x.nazwa)); return; }
+  const b = await zywaOtworzBaze(), ruch = f => new Promise((ok, zle) => { const tx = b.transaction(['prace', 'kiedy'], 'readwrite'); f(tx.objectStore('prace'), tx.objectStore('kiedy')); tx.oncomplete = ok; tx.onabort = () => zle(tx.error); }); if (!b) return;
+  await ruch((prace, kiedy) => { prace.delete(x.zywa); kiedy.delete(x.zywa); }); ZYWE.delete(x.zywa); polki();
+  jtoast(t('„{0}” zdjęta z półki.', x.nazwa), { label: t('Cofnij'), act: () => ruch((prace, kiedy) => { prace.put(x.rekord); kiedy.put({ klucz: x.zywa, kiedy: x.kiedy }); }).then(() => { polki(); }) }, 12000);
+}
+
 /* ---------- the window ---------- */
 function renderWarsztat(box, c) {
   const root = h('div', { class: 'wr' });
@@ -19534,7 +19572,10 @@ function renderWarsztat(box, c) {
   // built here, left nowhere: it opens in the window it came from, with everything it remembers
   function kartaNiezapisana(x) {
     const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, obrazZnak('t_praca', x.g.url, true));
-    if (x.stan) pracaNarysuj({ id: 'l-' + x.okno, wersja: x.slad, gosc: x.g.id }, x.stan).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); });
+    if (x.stan) pracaNarysuj(x.zywa ? { id: 'z-' + x.zywa, wersja: String(x.kiedy), gosc: x.g.id, nazwa: x.nazwa } : { id: 'l-' + x.okno, wersja: x.slad, gosc: x.g.id }, x.stan).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); });
+    if (x.zywa) { const typ = OKNO_PREF + x.g.id, swoj = !!TYPES[typ]; return h('div', { class: 'wr-kb' }, h('button', { class: 'wr-k bezzapisu', type: 'button', 'data-zywa': x.zywa, onclick: () => { if (!swoj) rememberLive(x.g.url, x.g.tytul, null, x.g); oknoZamiast(c.id, swoj ? typ : 'przyrzad', { ...(swoj ? {} : narzedzieSt(x.g)), zywa: x.zywa }); } },
+      ob, h('span', { class: 'wr-t' }, h('b', { text: x.nazwa }), h('small', { text: [x.nazwa === x.g.tytul ? null : x.g.tytul, tn(x.ile, 'krok', 'kroki', 'kroków'), ago(Math.round(x.kiedy / 1000))].filter(Boolean).join(' · ') }))),
+      h('button', { class: 'wr-x', type: 'button', title: t('Zdejmij z półki'), 'aria-label': t('Zdejmij z półki: {0}', x.nazwa), onclick: () => zywaZdejmij(x) }, icon('close', 12))); }
     return h('div', { class: 'wr-kb' }, h('button', { class: 'wr-k bezzapisu', type: 'button', onclick: () => { rememberLive(x.g.url, x.g.tytul, null, x.g); oknoZamiast(c.id, 'przyrzad', narzedzieSt(x.g), nid => guestMemory.przenies(x.klucz, nid)); } },
       ob, h('span', { class: 'wr-t' }, h('b', { text: x.nazwa }), h('small', { text: [x.g.tytul, ago(Math.round(x.kiedy / 1000))].join(' · ') }))),
       h('button', { class: 'wr-x', type: 'button', title: t('Zdejmij z półki'), 'aria-label': t('Zdejmij z półki: {0}', x.nazwa), onclick: () => guestMemory.zapomnij(x.klucz).then(odswiez) }, icon('close', 12)));
@@ -19570,9 +19611,9 @@ function renderWarsztat(box, c) {
     ].filter(Boolean));
     root.scrollTop = top;
   }
-  const odswiez = () => praceNiezapisane().then(x => { bezZapisu = x; rysuj(); });
-  PRACE.rysuj.add(rysuj);
-  c.onDispose(() => { zywe = false; PRACE.rysuj.delete(rysuj); });
+  const odswiez = () => Promise.all([zywaNiezapisane(), praceNiezapisane()]).then(([z, x]) => { bezZapisu = [...z, ...x].sort((a, b) => b.kiedy - a.kiedy).slice(0, 12); rysuj(); });
+  PRACE.rysuj.add(rysuj); document.addEventListener('jk:niezapisane', odswiez);
+  c.onDispose(() => { zywe = false; PRACE.rysuj.delete(rysuj); document.removeEventListener('jk:niezapisane', odswiez); });
   rysuj();
   readGuests().then(odswiez);
   praceCzytaj(Date.now() - PRACE.t > 8000);
@@ -20644,7 +20685,7 @@ async function zywaWiadomosc(e, d) {
     else if (d.co === 'zmien') {
       zywaPrzyjmij(p, e, d, odp);
     } else if (d.klawisz === true && (d.co === 'cofnij' || d.co === 'ponow')) { // Ctrl+Z pressed in a game that has an address of its own: the same key as anywhere else, so a panel moved a moment ago goes back before an older step of the work
-      const ponow = d.co === 'ponow'; if (oknoMaKlawisze(e0) && (zywaWSwojej(e0, ponow) || zywaCofaReka(e0)) && !zywaKlawisz(ponow)) (ponow ? redo : undo)(); odp(true, null);
+      const ponow = d.co === 'ponow'; if (oknoMaKlawisze(e0) && !(!ponow && L.focus === e0.id && poczatekPracy()) && (zywaWSwojej(e0, ponow) || zywaCofaReka(e0)) && !zywaKlawisz(ponow)) (ponow ? redo : cofnijKlawiszem)(); odp(true, null);
     } else if (d.co === 'cofnij' || d.co === 'ponow') {
       const r = zywaCofnij(p, { nr: Number.isInteger(d.nr) ? d.nr : undefined, razem: d.razem === true, ponow: d.co === 'ponow' });
       if (r && r.spor && typeof zywaPowiedzCofniete === 'function') zywaPowiedzCofniete(p, r, d.co === 'ponow'); // Ctrl+Z pressed in a tool and held back: he hears why, with „Cofnij oba”, as from the arrow above it (Fable, 24 Dec: the editor was silent)
