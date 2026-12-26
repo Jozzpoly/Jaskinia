@@ -127,7 +127,7 @@ test('ZA12b. dwie karty i dom: wersja agenta, którą wzięła jedna z nich, nie
 
 test('ZA13. układ mówi, że w oknie stoi inna praca (Ctrl+Z nad „Nowa praca w tym oknie”): okno wstaje z nią od razu i tylko raz', async () => {
   const J = jaskinia(), a = J.okno('a', NARZEDZIE({ x: 0 })), b = J.okno('b', NARZEDZIE({ x: 0 })); await a.gotowe; await b.gotowe; reka(b, () => b.p.zmien((s) => { s.x = 4; })); await J.spokoj(); const e = J.LIVE.get('a'), dawna = J.LIVE.get('b').zywa, pb = J.ZYWE.get(dawna); pb.brudna = true; J.S.zapisz(pb);
-  J.S.zywaUklad(e, { zywa: e.zywa }); assert.deepEqual(J.slowa, []); for (let i = 0; i < 3; i++) J.S.zywaUklad(e, { zywa: dawna }); assert.deepEqual(J.slowa, ['od nowa: a'], 'trzy słowa układu to jedno wczytanie');
+  J.S.zywaUklad(e, { zywa: e.zywa }); assert.deepEqual(J.slowa, []); for (let i = 0; i < 3; i++) { J.L.wins.a = { st: { zywa: dawna } }; J.S.zywaUklad(e, J.L.wins.a.st); } await J.spokoj(); assert.deepEqual(J.slowa, ['od nowa: a'], 'trzy słowa układu to jedno wczytanie');
   // praca leży w przeglądarce, ale ta strona jej jeszcze nie otwierała: idzie do niej tak samo, po zajrzeniu na dysk
   const K = jaskinia({ dysk: J.dysk }), c = K.okno('a', NARZEDZIE({ x: 0 })); await c.gotowe; const st = K.L.wins.a.st; st.zywa = dawna; K.S.zywaUklad(K.LIVE.get('a'), st); await K.spokoj(); assert.deepEqual(K.slowa, ['od nowa: a']);
 });
