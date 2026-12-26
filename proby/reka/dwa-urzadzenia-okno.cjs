@@ -1,7 +1,7 @@
 // To samo okno na komputerze i na telefonie (dwie osobne przeglądarki, jeden właściciel, układ idzie przez dom). Druga linia znalazła 26 XII, godzinę po wydaniu, że praca wybrana ręką na telefonie sama się
 // cofała do pracy z komputera, bo obie nosiły w układzie jedną nazwę. Zasada, której to pilnuje: czego nie ma w Jaskini, to każde urządzenie ma w tym oknie swoje; co leży w Jaskini, stoi wszędzie; puste okno
 // nie przychodzi nigdy na miejsce pracy. Logika na tysiącach dni: worker/praca-w-oknie.test.mjs. Użycie: node proby/reka/dwa-urzadzenia-okno.cjs [adres domu] [folder zrzutów]
-const { chromium } = require('playwright'); const BAZA = process.argv[2] || 'http://127.0.0.1:8787', OUT = process.argv[3] || '.', fs = require('node:fs'); try { fs.mkdirSync(OUT, { recursive: true }); } catch { /* jest */ }
+const { chromium } = require('playwright'), fs = require('fs'), [BAZA, OUT] = [process.argv[2], process.argv[3] || '/tmp/zrzuty-dwa-urzadzenia']; fs.mkdirSync(OUT, { recursive: true });
 let tak = 0, razem = 0; const s = (n) => new Promise((r) => setTimeout(r, n * 1000)), ok = (n, w, d) => { razem++; if (w) tak++; console.log((w ? 'TAK ' : 'NIE ') + n + (w || d === undefined ? '' : ' — ' + JSON.stringify(d).slice(0, 400))); };
 const strona = (format) => `<!doctype html><meta charset="utf-8"><title>Licznik</title><body style="margin:0;height:100vh;background:#123;color:#fff;font:40px system-ui"><p id="ile">…</p><script>
 window.__raz = Math.random().toString(36).slice(2, 8);
