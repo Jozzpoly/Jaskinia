@@ -198,7 +198,7 @@ function buildChrome() {
   const snap = h('button', { class: 'jk-snap', type: 'button', onclick: e => (hasMiejsce() ? cnOtworz() : snapInfo(e.currentTarget)) }); // its age and „N nowych” open „Co nowego” (57d-co-nowego.js); where the data come from is told there and in the menu under the name
   tabsEl = h('div', { class: 'jk-tabs', role: 'tablist', 'aria-label': t('Twoje układy okien') });
   const addBtn = h('button', { class: 'jk-tab-add', type: 'button', title: hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), 'aria-label': hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), onclick: e => newSpaceMenu(e.currentTarget) }, icon('plus', 14));
-  const allBtn = ibtn('layers', t('Wszystkie pulpity (W)'), () => wszystkiePulpity(), 'jk-tall'); // 59f-wszystkie.js
+  const allBtn = ibtn('layers', t('Wszystkie pulpity (Alt+W)'), () => wszystkiePulpity(), 'jk-tall'); // 59f-wszystkie.js
   allBtn.append(h('span', { class: 'jk-more', text: t('Więcej') })); // the word shows only when some tabs are not in the bar (zmiescPas)
   tabsW = h('nav', { class: 'jk-tabs-w', 'aria-label': t('Układy') }, tabsEl, allBtn, addBtn);
   spaceBtn = h('button', { class: 'jk-spacebtn', type: 'button', 'aria-haspopup': 'menu', onclick: e => allSpacesMenu(e.currentTarget) });
@@ -1054,6 +1054,24 @@ const przykryte = id => {
   const wyzej = L.floats.filter((f, j) => !f.przy && f.id !== id && (f.gora ? 1 : 0) * 1000 + j > (L.floats[i].gora ? 1 : 0) * 1000 + i);
   return wyzej.some(f => { const b = RT.get(f.id)?.rect; return !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; });
 };
+// Ramka, w której dom maluje obraz na kartę (`.pr-malarz`, 52b-prace.js), jest niewidoczna, a narzędzie w niej potrafi wziąć klawiaturę, gdy wstaje. Oddajemy ją i nikt o tym nie słyszy:
+// przez takie `blur` niesiona karta wypadała z ręki, a pisane słowo urywało się w połowie (26 XII). Ramka z osobnym procesem mówi `blur` i na tym koniec: `activeElement` dalej wskazuje pole, a litery
+// lecą do niej. Dlatego pilnujemy też samego okna: strona ma klawiaturę (`hasFocus`), a okno jej nie odzyskało, więc trzyma ją ktoś, kogo nie widać. `blur`, który nie był od malarza, idzie dalej po 60 ms.
+let klawOkno = document.hasFocus(), klawPole = null, klawKiedy = 0, klawPilnuje = 0;
+document.addEventListener('focusout', e => { klawPole = e.target; klawKiedy = performance.now(); }, true); addEventListener('focus', e => { if (e.target === window) klawOkno = true; }, true);
+const malarzStoi = () => !!document.querySelector('.pr-malarz');
+function wzialMalarz() { const a = document.activeElement; return a?.tagName === 'IFRAME' ? !!a.closest('.pr-malarz') : !klawOkno && document.hasFocus(); }
+function oddajKlawiature() {
+  const a = document.activeElement, bylo = a && a.tagName !== 'IFRAME' && a !== document.body ? a : performance.now() - klawKiedy < 150 && klawPole?.isConnected ? klawPole : null; // tylko to, co przed chwilą miało klawiaturę; pole sprzed minuty połykałoby Ctrl+Z
+  if (a?.tagName === 'IFRAME') a.blur(); window.focus(); bylo?.focus?.({ preventScroll: true });
+  if (!klawPilnuje) klawPilnuje = setInterval(() => { if (wzialMalarz()) oddajKlawiature(); if (!malarzStoi()) { clearInterval(klawPilnuje); klawPilnuje = 0; } }, 40); // to samo narzędzie bierze ją czasem kilka razy, już bez `blur`
+}
+addEventListener('blur', e => {
+  if (e.target !== window || e.odNas) return; klawOkno = false; if (!malarzStoi()) return;
+  e.stopImmediatePropagation(); if (document.activeElement?.closest?.('.pr-malarz')) return oddajKlawiature();
+  let n = 0; const patrz = () => { if (klawOkno) return; if (++n < 4 && !document.activeElement?.closest?.('.pr-malarz')) return setTimeout(patrz, 20); if (wzialMalarz()) return oddajKlawiature(); const b = new Event('blur'); b.odNas = true; window.dispatchEvent(b); };
+  setTimeout(patrz, 0);
+}, true);
 addEventListener('blur', () => setTimeout(() => {
   const a = document.activeElement; if (a?.tagName !== 'IFRAME' || Date.now() - ramkaNajechana < 200) return;
   const id = a.closest('.win')?.dataset.id; if (id) wyciagnijNaWierzch(id);
@@ -1139,7 +1157,9 @@ function toggleMax(id) {
   closeMenus(); apply();
   for (const x of allIds()) updateHead(x);
   persist();
-  if (L.max) RT.get(id)?.back.focus({ preventScroll: true });
+  // a world keeps the keyboard on the whole screen and back: with the hand resting over it no pointer comes in to give it the keys, and they stayed with „Wróć do układu” until a click, so his W and D went to Jaskinia (26 Dec)
+  const w = L.wins[id]; if (w.type === 'gra' || w.type === 'przyrzad' || typeOf(w).okno) setTimeout(() => { focusWin(id, true); focusGame(id); }, 0);
+  else if (L.max) RT.get(id)?.back.focus({ preventScroll: true });
 }
 /* ---------- the whole screen for one window on a phone ----------
    On a desk „Na cały ekran” gives a window the whole working field. A phone shows one window anyway, but under Jaskinia's
@@ -2549,7 +2569,7 @@ function mainMenu(anchor) {
     // the main address belongs to people since 24 Dec 2026 and takes him straight here, so the way to see it as they do stands in his menu
     hasMiejsce() ? { label: t('Strona z grami dla ludzi'), desc: t('to widzi znajomy pod głównym adresem'), icon: 'ext', act: () => { window.open('/?gry', '_blank', 'noopener'); } } : null,
     { sep: true },
-    { label: t('Wszystkie pulpity'), desc: t('każdy jako obrazek; przenoś okna, zamykaj, nazywaj'), icon: 'layers', hint: 'W', act: () => wszystkiePulpity() },
+    { label: t('Wszystkie pulpity'), desc: t('każdy jako obrazek; przenoś okna, zamykaj, nazywaj'), icon: 'layers', hint: 'Alt+W', act: () => wszystkiePulpity() },
     { label: t('Zapisz ten układ'), desc: t('zapamiętaj „{0}” w obecnym kształcie', spaceName(space)), icon: 'save', hint: 'Ctrl+S', act: () => saveCurrent() },
     { label: t('Zapisane układy i kopie…'), icon: 'archive', act: () => openSettings('uklady') },
     { label: nTrash ? t('Kosz ({0})', nTrash) : t('Kosz'), desc: t('usunięte układy i notatki bez okna'), icon: 'trash', act: () => openSettings('kosz') },

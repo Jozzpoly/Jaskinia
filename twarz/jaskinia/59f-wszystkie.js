@@ -372,11 +372,9 @@ addEventListener('keydown', e => {
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); przelaczKrok(e.key === 'ArrowLeft'); }
     return;
   }
-  if (WSZ.el) { wszKlawisz(e); return; }
-  // W: only when nobody writes, no game holds the keys, and the hand is not over the 3D world, where W walks
-  if (e.code !== 'KeyW' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || openPop || drag || !space) return;
-  if (piszeWPolu() || document.activeElement?.tagName === 'IFRAME' || e.target.closest?.('.win[data-type="swiat"]') || document.elementFromPoint(pointer.x, pointer.y)?.closest('.win[data-type="swiat"]')) return;
-  e.preventDefault(); e.stopPropagation(); wszystkiePulpity();
+  // Alt+W, never a bare W: W walks in every world, and a hand that slips off the window while it holds W must not open anything (26 Dec, together with D)
+  if (e.code === 'KeyW' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) { if (e.repeat || openPop || drag || !space) return; e.preventDefault(); e.stopPropagation(); if (WSZ.el) wszZamknij(); else wszystkiePulpity(); return; }
+  if (WSZ.el) wszKlawisz(e);
 }, true);
 addEventListener('keyup', e => { if (e.key === 'Alt' && PRZ_ALT.el) { e.preventDefault(); przelaczWybierz(); } }, true);
 addEventListener('blur', () => { if (PRZ_ALT.el) przelaczZamknij(); });

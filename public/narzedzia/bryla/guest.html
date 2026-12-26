@@ -7,8 +7,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--jk-tlo,#0b0e1a);
 #wynik{position:fixed;left:18px;top:14px;color:var(--jk-ciche,#a3abd6);pointer-events:none;transition:opacity .4s;opacity:.55}
 #wynik b{font-size:22px;font-weight:600;color:var(--jk-tekst,#e9ecff);margin-right:5px;font-variant-numeric:tabular-nums}
 #wynik.gra{opacity:1}
-#podp{position:fixed;left:0;right:0;top:calc(50% + 118px);text-align:center;color:var(--jk-ciche,#a3abd6);font-size:15px;pointer-events:none;transition:opacity .5s}
-#podp.cicho{opacity:0}
 #pasek{position:fixed;right:14px;top:14px;display:flex;gap:4px;opacity:.78;transition:opacity .2s;white-space:nowrap}
 #pasek:hover,#pasek:focus-within{opacity:1}
 #pasek button{font:inherit;font-size:12.5px;color:var(--jk-ciche,#a3abd6);background:color-mix(in srgb,var(--jk-plyta,#11152a) 90%,transparent);border:1px solid var(--jk-linia,#2c3570);border-radius:var(--jk-r,6px);padding:6px 10px;cursor:pointer}
@@ -17,20 +15,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--jk-tlo,#0b0e1a);
 #pasek button[aria-pressed=true]{color:var(--jk-tekst,#e9ecff);border-color:var(--jk-akcent,#2ef2ff)}
 #pasek kbd{font:inherit;font-size:11px;opacity:.65;margin-left:6px}
 /* mało miejsca: nazwy zostają, znikają skróty klawiszy (mówią o nich dymki guzików) */
-@media (max-width:700px){#pasek button{padding:5px 8px}#podp{font-size:13px;top:calc(50% + 76px)}#wynik{left:12px;top:10px}#pasek{right:10px;top:10px}}
+@media (max-width:700px){#pasek button{padding:5px 8px}#wynik{left:12px;top:10px}#pasek{right:10px;top:10px}}
 @media (max-width:560px){#pasek kbd{display:none}}
 @media (max-width:400px){#wynik{top:46px}#pasek{left:10px}#pasek button{flex:1 1 auto;padding:5px 4px}}
-@media (max-width:480px) and (hover:hover){#podp{top:auto;bottom:12%}} /* obok siebie nie zmieści się z napisem o drugiej osobie */
-@media (max-height:300px){#podp{top:auto;bottom:8px;font-size:12.5px}}
 /* palec: guziki na palec w jednym rzędzie u góry (na dole leżą bryły, gdy działa grawitacja), licznik pod nimi */
 @media (pointer:coarse){#pasek{left:10px;right:10px;top:10px;opacity:.95}#pasek button{flex:1 1 auto;min-height:44px;padding:6px;font-size:13px;touch-action:manipulation}#pasek kbd{display:none}#wynik{left:14px;top:62px}}
 </style></head>
 <body>
 <canvas id="c" tabindex="-1" aria-label="Bryły w pokoju bez grawitacji"></canvas>
 <div id="wynik"><b>0</b> <span>podań</span></div>
-<div id="podp">Złap i rzuć</div>
 <div id="pasek">
-<button id="nowa" type="button" title="Nowa bryła (spacja)"><span>Nowa bryła</span><kbd>spacja</kbd></button>
+<button id="nowa" type="button" title="Nowa bryła (spacja). Druga osoba łapie strzałkami i Enterem"><span>Nowa bryła</span><kbd>spacja</kbd></button>
 <button id="graw" type="button" aria-pressed="false" title="Grawitacja (G)"><span>Grawitacja</span><kbd>G</kbd></button>
 <button id="sprz" type="button" title="Posprzątaj (R)"><span>Posprzątaj</span><kbd>R</kbd></button>
 <button id="dzw" type="button" aria-pressed="true" title="Dźwięk (M)"><span>Dźwięk</span><kbd>M</kbd></button>
@@ -156,7 +151,7 @@ function zlap(r, zapas) {
   r.b = b; r.lx = c * dx + s * dy; r.ly = -s * dx + c * dy;
   const l = b.lot; b.lot = null;
   if (l && l.od !== r.id && czas - l.t > .08 && Math.hypot(r.x - l.x, r.y - l.y) > 100 * skala) podanie(hx, hy); // z ręki do ręki z daleka, a nie przekazanie
-  $('podp').classList.add('cicho'); return true;
+  return true;
 }
 function zamach(h, t1) { // najszybsza chwila dłoni tuż przed puszczeniem: zatrzymanie na mgnienie nie gubi rzutu, odłożenie nie rzuca
   let naj = null, nv = 0;
@@ -343,7 +338,7 @@ function rysuj(al, dt) {
   const B = rece.B, rr = (B.b ? 11 : B.uzbrojona > 0 ? 25 : 19) * Math.max(.8, skala);
   if (!naPalec || palecB !== null) { g.strokeStyle = cs(P.zywe, B.uzyta ? .95 : .42); g.lineWidth = B.b ? 3 : 2; for (let i = 0; i < 4; i++) { const f = i * TAU / 4 + (B.b ? .785 : 0), q = B.b ? .62 : .46; g.beginPath(); g.arc(B.x, B.y, rr, f - q, f + q); g.stroke(); } }
   if (A.uzbrojona) { g.strokeStyle = cs(P.tekst, .6); g.lineWidth = 1.5; g.beginPath(); g.arc(A.x, A.y, 15 * Math.max(.8, skala), 0, TAU); g.stroke(); }
-  g.textAlign = 'center'; if (!B.uzyta && !naPalec) { g.fillStyle = cs(P.ciche, .75); g.font = '12px ' + kroj; g.fillText('druga osoba: strzałki i Enter', tnij(B.x, 90, W - 90), B.y + rr + 18); }
+  g.textAlign = 'center';
   for (let i = znaki.length - 1; i >= 0; i--) { const k = znaki[i]; k.t += dt; const f = 1 - k.t / .9; if (f <= 0) { znaki.splice(i, 1); continue; } g.globalAlpha = f; g.strokeStyle = cs(P.zywe); g.lineWidth = 2; g.beginPath(); g.arc(k.x, k.y, 20 + 70 * (1 - f * f), 0, TAU); g.stroke(); g.fillStyle = cs(P.tekst); g.font = '600 26px ' + kroj; g.fillText(k.n, k.x, k.y - 34 - 26 * (1 - f)); }
   g.globalAlpha = 1;
 }
@@ -412,7 +407,6 @@ function klatka(t) { // rozmiar sprawdzany co klatkę: w ramce bywa znany dopier
   for (let i = ciala.length - 1; i >= 0; i--) if (ciala[i].znika && (ciala[i].znika += dt) > .25) { for (const r of [rece.A, rece.B]) if (r.b === ciala[i]) r.b = null; ciala.splice(i, 1); }
   rysuj(zapas / KROK, dt); const c = performance.now() - p0; pomiar.klatki++; pomiar.suma += c; pomiar.max = Math.max(pomiar.max, c);
 }
-if (naPalec) $('podp').textContent = 'Złap, rzuć i złap drugim palcem';
 addEventListener('resize', rozmiar); rozmiar(); paleta(); kroj = getComputedStyle(document.body).fontFamily; ciala.push(bryla(W / 2, Y / 2)); pokazWynik(); hello(); requestAnimationFrame(klatka);
 window.__BRYLA = { ciala, rece, krok, energia, nowa, pomiar, get wynik() { return { seria, rekord }; }, get pokoj() { return [W, Y]; }, get graw() { return grawitacja; }, dzwiek: () => au && au.state, spij: (v) => { spi = v; } };
 })();
