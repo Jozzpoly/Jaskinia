@@ -190,18 +190,18 @@ function ukladPaneliZapisz(e, nazwa) {
   ustWpisz({ [tu]: { n, p, ...(bylo ? { z: [bylo.k, ...bylo.z].slice(0, 8) } : {}) }, ...(bylo ? { [ukladPaneliKlucz(gid, bylo.k)]: null } : {}), [wyb]: k }); (w.st ||= {}).pn = { id: gid, p, u: k }; persist();
   jtoast(t('Układ „{0}” zapisany.', n), bylo && paneleSlad(bylo.p) !== paneleSlad(p) ? { label: t('Cofnij'), act: () => {
     if (!obj(store.ust)[tu]?.w) { ukladPaneliOddaj(gid, bylo); return; } // saved anew since: that stays, this one comes back beside it
-    ustWpisz({ [tu]: null, [ukladPaneliKlucz(gid, bylo.k)]: { n, p: bylo.p, z: bylo.z }, ...(obj(store.ust)[wyb]?.w === k ? { [wyb]: bylo.k } : {}) }); for (const x of Object.values(L.wins)) if (x.st?.pn?.u === k) x.st.pn.u = bylo.k; persist();
+    ustWpisz({ [tu]: null, [ukladPaneliKlucz(gid, bylo.k)]: { n, p: bylo.p, z: [k, ...bylo.z].slice(0, 8) }, ...(obj(store.ust)[wyb]?.w === k ? { [wyb]: bylo.k } : {}) }); for (const x of Object.values(L.wins)) if (x.st?.pn?.u === k) x.st.pn.u = bylo.k; persist();
   } } : null); return true;
 }
 // what comes back when its name has been taken since (another window, another device) stands under a name beside it; nothing written later is written over (Astra, 26 Dec)
-function ukladPaneliOddaj(gid, u) {
-  const zajete = new Set(ukladyPaneli(gid).map(x => x.n)); let n = u.n; for (let i = 2; zajete.has(n); i++) n = u.n.slice(0, 36) + ' ' + i;
-  ustWpisz({ [ukladPaneliKlucz(gid, u.k)]: { n, p: u.p } }); if (n !== u.n) jtoast(t('Wrócił jako „{0}”, bo nazwa jest już zajęta.', n)); return u.k;
+function ukladPaneliOddaj(gid, u, byly = new Set()) { // byly: the ones that stood beside it already; they do not take its name
+  const zajete = new Set(ukladyPaneli(gid).filter(x => !byly.has(x.k)).map(x => x.n)); let n = u.n; for (let i = 2; zajete.has(n); i++) n = u.n.slice(0, 36) + ' ' + i;
+  ustWpisz({ [ukladPaneliKlucz(gid, u.k)]: { n, p: u.p, z: u.z } }); if (n !== u.n) jtoast(t('Wrócił jako „{0}”, bo nazwa jest już zajęta.', n)); return u.k;
 }
 // taking one away touches the last choice only when it was this one, and giving it back never stands over a choice made since
 function ukladPaneliUsun(gid, u) {
-  const wyb = 'ukladWybrany.' + gid, byl = ukladPaneliWybrany(gid)?.k === u.k; ustWpisz({ [ukladPaneliKlucz(gid, u.k)]: null, ...(byl ? { [wyb]: null } : {}) }); const zap = obj(store.ust)[wyb]?.t;
-  jtoast(t('Układ „{0}” usunięty.', u.n), { label: t('Cofnij'), act: () => { const k = ukladPaneliOddaj(gid, u); if (byl && obj(store.ust)[wyb]?.t === zap) ustWpisz({ [wyb]: k }); } });
+  const wyb = 'ukladWybrany.' + gid, byl = ukladPaneliWybrany(gid)?.k === u.k, byly = new Set(ukladyPaneli(gid).map(x => x.k)); ustWpisz({ [ukladPaneliKlucz(gid, u.k)]: null, ...(byl ? { [wyb]: null } : {}) }); const zap = obj(store.ust)[wyb]?.t;
+  jtoast(t('Układ „{0}” usunięty.', u.n), { label: t('Cofnij'), act: () => { const k = ukladPaneliOddaj(gid, u, byly); if (byl && obj(store.ust)[wyb]?.t === zap) ustWpisz({ [wyb]: k }); } });
 }
 function ukladyPaneliPozycje(e) {
   const gid = e.gosc.id, pn = L.wins[e.id]?.st?.pn, moj = pn && pn.id === gid && Object.keys(paneleCzyste(pn.p)).length ? pn : null, l = ukladyPaneli(gid), ten = moj && ukladPaneliTen(l, moj.u), inny = ten && paneleSlad(ten.p) !== paneleSlad(moj.p);
