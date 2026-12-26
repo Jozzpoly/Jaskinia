@@ -11,6 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { Miejsce } from './miejsce-do.mjs';
 import { sqlZNode } from './sql-node.mjs';
 import { dopiszPunkt } from './czas.mjs';
+import { dobaBajtow } from './pliki.mjs';
 
 const ADRES = 'https://jaskinia.przyklad.test', SPIS = '/narzedzia/wydania.json', PLIK = '/narzedzia/edytor/guest.html', MINUTA = 60000;
 const strona = (nr) => `<!doctype html><title>Edytor ${nr}</title><p>zażółć gęślą jaźń ${nr}</p>\n`;
@@ -391,7 +392,7 @@ test('WY16. pełna doba zapisów: wersja czeka do jutra, a nie ginie', async () 
   assert.equal(await d.tytul(), '2');
   // dobowa granica bajtów kodu: odmowa drzwi, jedna próba na dobę, a nie co alarm
   const dzien = new Date(d.teraz).toISOString().slice(0, 10);
-  d.m.rdzen.ustawMeta('bajty:' + dzien + ':obserwator', String(10 * 1024 * 1024));
+  d.m.rdzen.ustawMeta('bajty:' + dzien + ':obserwator', String(dobaBajtow().uczestnik + 1e6));
   d.pliki.set(PLIK, strona(3)); await d.wdroz();
   assert.equal((await d.wydania()).narzedzia[0].stan, 'czeka');
   const ile = d.czytane.length;

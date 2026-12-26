@@ -298,6 +298,7 @@ test('W16. widok czytelnika nie przepuszcza niczego po cichu: surowy SQL rzuca, 
     ruch: 'ruch, nie czytanie; co ruch oddaje piszacemu, sprawdzaja ataki na zapis (atak_stos_http, a-gest)',
     kod: 'zapis kodu goscia: oddaje tylko identyfikator wlasnego zapisu',
     bajty: 'zapis bajtow pliku: oddaje tylko identyfikator i odcisk wlasnego zapisu',
+    wysylkaDzis: 'trzy liczniki bajtow tej doby (pytajacego, agentow razem, calego domu); zadnej rzeczy ani tresci, a gosc dostaje null (PL14)',
     zasiej: 'ruch srodowiska (zasiew), nie czytanie dla kogos',
     // gra z modulow (24 XII, moduly.mjs): droga do tresci zaczyna sie zawsze od rzeczy wzietej przez okulary (opisModulow, zmienModuly), a dalej ida odciski, ktore ta rzecz niesie
     tekstKodu: 'jak kodGoscia: kod jest jawny po odcisku, a odcisk bierze sie z rzeczy, ktora czytajacy widzi',
