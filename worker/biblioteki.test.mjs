@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
+import { registerHooks } from 'node:module';
 import { BIBLIOTEKI, PLIKI_BIBLIOTEK, DODATKI_THREE, mapaBibliotek, chceRdzeni } from './biblioteki.mjs';
 import { stronaOknaGoscia } from './okno-goscia.mjs';
 import { zKlockami } from './klocki-goscia.mjs';
@@ -23,12 +24,20 @@ const P = (x) => new URL('../public' + x, import.meta.url), skrypt = /<script ty
 test('BI1. każda nazwa prowadzi do pliku, który jest, a w pliku jest to, co mówi nazwa', async () => {
   for (const p of PLIKI_BIBLIOTEK) assert.ok(existsSync(P(p)), p);
   const T = await import(P(BIBLIOTEKI.three)); assert.equal(T.REVISION, '180'); assert.equal(BIBLIOTEKI['three@0.180.0'], BIBLIOTEKI.three);
-  const dodatki = readFileSync(P(BIBLIOTEKI['three/addons']), 'utf8'), nazwy = new Set([...dodatki.matchAll(/export\{([^}]*)\}/g)].flatMap((m) => m[1].split(',').map((x) => x.split(' as ').pop().trim())));
-  for (const n of DODATKI_THREE) { const klasa = n.split('/').pop().replace(/\.js$/, ''); if (/Utils$|^stats/.test(klasa)) continue; assert.ok(nazwy.has(klasa), klasa); assert.equal(BIBLIOTEKI['three/addons/' + n], BIBLIOTEKI['three/addons']); }
+  const dodatki = readFileSync(P('/klocki/three-dodatki-0.180.0.mjs'), 'utf8'), nazwy = new Set([...dodatki.matchAll(/export\{([^}]*)\}/g)].flatMap((m) => m[1].split(',').map((x) => x.split(' as ').pop().trim())));
+  for (const n of DODATKI_THREE) { const klasa = n.split('/').pop().replace(/\.js$/, ''); if (/Utils$|^stats/.test(klasa)) continue; assert.ok(nazwy.has(klasa), klasa); assert.equal(BIBLIOTEKI['three/addons/' + n], /\/(Orbit|Map)Controls\.js$/.test(n) ? '/jaskinia/orbita.mjs' : '/klocki/three-dodatki-0.180.0.mjs', n); }
   for (const n of ['mergeGeometries', 'clone', 'Stats', 'default']) assert.ok(nazwy.has(n), n);
   assert.deepEqual([...new Set([...dodatki.matchAll(/(?:^|[;}])(?:import|export)[^;"'`]*?from\s*"([^"]+)"/g)].map((m) => m[1]))], ['three'], 'dodatki biorą z zewnątrz tylko three, więc na stronie jest jedno three, nie dwa');
   const b = await (await import(P(BIBLIOTEKI.box3d))).default(), w = b.b3CreateWorld(b.b3DefaultWorldDef()); b.b3World_Step(w, 1 / 60, 4); b.b3DestroyWorld(w);
   assert.match(readFileSync(P('/klocki/LICENCJE.txt'), 'utf8'), /three\.js[\s\S]*MIT[\s\S]*box3d\.js[\s\S]*MIT/i); assert.match(readFileSync(P('/_headers'), 'utf8'), /\n\/klocki\/\*\r?\n(  .*\r?\n)*  Access-Control-Allow-Origin: \*/, 'bez tego piaskownica nie wpuści modułu');
+});
+test('BI10. kamera z biblioteki słucha jego ręki: wciśnięte kółko przesuwa obraz (18 X i 26 XII 2026), kręcenie przybliża do kursora, a kto ustawi inaczej, ma inaczej', async () => {
+  registerHooks({ resolve: (n, k, dalej) => (n === 'three' ? { url: P(BIBLIOTEKI.three).href, shortCircuit: true } : dalej(n, k)) }); const T = await import(P(BIBLIOTEKI.three)), D = await import(P(BIBLIOTEKI['three/addons'])), surowe = await import(P('/klocki/three-dodatki-0.180.0.mjs'));
+  const sluchacze = {}, el = { style: {}, ownerDocument: { addEventListener() {}, removeEventListener() {} }, getRootNode: () => el.ownerDocument, addEventListener: (n, f) => { (sluchacze[n] ||= []).push(f); }, removeEventListener() {} }, M = T.MOUSE, k = () => new T.PerspectiveCamera(50, 1, 0.1, 100);
+  const o = new D.OrbitControls(k(), el); assert.deepEqual([o.mouseButtons, o.zoomToCursor], [{ LEFT: M.ROTATE, MIDDLE: M.PAN, RIGHT: M.PAN }, true]); assert.ok(o instanceof surowe.OrbitControls); let zatrzymane = 0; for (const f of sluchacze.mousedown) for (const button of [0, 1, 2]) f({ button, preventDefault: () => { zatrzymane += button === 1 ? 1 : 100; } }); assert.equal(zatrzymane, 1, 'przeglądarka nie zaczyna własnego przewijania, a lewy i prawy zostają');
+  assert.deepEqual(new D.MapControls(k(), el).mouseButtons, { LEFT: M.PAN, MIDDLE: M.PAN, RIGHT: M.ROTATE }); o.mouseButtons.MIDDLE = M.DOLLY; assert.equal(o.mouseButtons.MIDDLE, M.DOLLY); assert.equal(new D.OrbitControls(k()).mouseButtons.MIDDLE, M.PAN, 'także bez płótna');
+  for (const n of Object.keys(surowe)) assert.ok(n in D, n + ' zostaje pod tą samą nazwą'); const m = JSON.parse(mapaBibliotek(`import { OrbitControls } from 'three/addons/controls/OrbitControls.js'`).replace(/<[^>]*>/g, '')).imports; assert.deepEqual(m, { 'three/addons/controls/OrbitControls.js': '/jaskinia/orbita.mjs', three: BIBLIOTEKI.three });
+  assert.match(umowaOkna(), /wciśnięte kółko i prawy przesuwają obraz/); assert.match(readFileSync(P('/_headers'), 'utf8'), /\n\/jaskinia\/orbita\.mjs\r?\n  Access-Control-Allow-Origin: \*/);
 });
 test('BI2. mapę importu dostaje tylko narzędzie, które bierze bibliotekę, i tylko z tym, co bierze; reszta ani bajtu', () => {
   const mapa = (h) => { const m = mapaBibliotek(h); return m ? Object.keys(JSON.parse(m.replace(/<[^>]*>/g, '')).imports) : null; };
@@ -39,7 +48,7 @@ test('BI2. mapę importu dostaje tylko narzędzie, które bierze bibliotekę, i 
 });
 test('BI3. piaskownica: skrypt tylko z wymienionych plików, żadnego folderu, gwiazdki ani adresu poza domem; reszta zamknięta jak była', () => {
   const c = Object.fromEntries(cspGoscia('https://dom.test').split('; ').map((x) => [x.split(' ')[0], x.split(' ').slice(1)]));
-  assert.deepEqual(c['script-src'], ["'unsafe-inline'", "'unsafe-eval'", 'blob:', ...PLIKI_BIBLIOTEK.map((p) => 'https://dom.test' + p)]); assert.ok(PLIKI_BIBLIOTEK.length < 12 && PLIKI_BIBLIOTEK.every((p) => ['/jaskinia/modele.mjs', '/jaskinia/mieszkancy.mjs', '/jaskinia/wyspa.mjs', '/jaskinia/sterowanie.mjs', '/jaskinia/tekstury.mjs', '/jaskinia/warsztat-tekstur.mjs', '/jaskinia/blockbench.mjs'].includes(p) || /^\/klocki\/[a-z0-9.-]+\.mjs$/.test(p)));
+  assert.deepEqual(c['script-src'], ["'unsafe-inline'", "'unsafe-eval'", 'blob:', ...PLIKI_BIBLIOTEK.map((p) => 'https://dom.test' + p)]); assert.ok(PLIKI_BIBLIOTEK.length < 13 && PLIKI_BIBLIOTEK.every((p) => ['/jaskinia/modele.mjs', '/jaskinia/mieszkancy.mjs', '/jaskinia/wyspa.mjs', '/jaskinia/sterowanie.mjs', '/jaskinia/orbita.mjs', '/jaskinia/tekstury.mjs', '/jaskinia/warsztat-tekstur.mjs', '/jaskinia/blockbench.mjs'].includes(p) || /^\/klocki\/[a-z0-9.-]+\.mjs$/.test(p)));
   assert.deepEqual([c['default-src'], c['connect-src'], c['worker-src'], c['img-src'], c['frame-src'], c['form-action'], c['base-uri'], c.sandbox], [["'none'"], ['data:', 'blob:'], ['blob:'], ['data:', 'blob:'], ["'none'"], ["'none'"], ["'none'"], ['allow-scripts', 'allow-pointer-lock']]);
 });
 // 25 XII 2026: turniej silników pod nowy projekt; ten sam gruz na czterech rdzeniach liczy się prawie trzy razy szybciej

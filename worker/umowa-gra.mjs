@@ -104,6 +104,8 @@ Gra mieszka w domu tak samo jak każde okno: kładziesz ją dwoma żądaniami (n
 Biblioteki podaje dom, więc w pliku jest tylko Twój kod:
   import * as THREE from 'three';                                            three.js 0.180
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';    dodatki pod ścieżkami z dokumentacji three.js; które są: worker/biblioteki.mjs
+    Ta kamera trzyma od razu rękę Jozza: lewy obraca, wciśnięte kółko i prawy przesuwają obraz, kręcenie przybliża do kursora. Własna kamera ma robić to samo; spacja z lewym też przesuwa, Home pokazuje całość.
+    W środku świata chodzi się jak w domowym „Wejdź”: mysz patrzy sama, W S A D idzie, spacja skacze, Shift biegnie, F lata, kółko zmienia prędkość, Esc puszcza mysz. Cyfry 1–9, N, T i Ctrl+Z należą do Jaskini.
   import Box3D from 'box3d';                                                 Box3D 0.0.2: const b = await Box3D(), dalej nazwy jak w C (b.b3CreateWorld, b.b3World_Step…); teren niżej
   const plik = await jk.plik('<id>');                                        plik z domu (plik/1: model, obraz, dźwięk, do 1,5 MB) jako Blob
   import { model, czesci, wDomu } from 'jaskinia/modele';                           jego modele: .bbmodel prosto z zapisu Blockbencha, .glb, .gltf, .obj; await model(plik) to THREE.Group w metrach, a await model(plik, { czesc }) jedna grupa z pliku (które są: await czesci(plik)); { kosci: true } oddaje kości po nazwach z Blockbencha; .obj wchodzi samym kształtem; wDomu() mówi, które jego modele leżą w domu
