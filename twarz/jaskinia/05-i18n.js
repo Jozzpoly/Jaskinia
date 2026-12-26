@@ -1635,6 +1635,7 @@ const EN = {
   'Doszło samo słowo ({0}). Praca nie poszła: {1}': 'The word alone arrived ({0}). The work did not go: {1}',
   'Zdejmij z półki: {0}': 'Take off the shelf: {0}',
   'Niezapisane': 'Not saved',
+  '„{0}” zdjęta z półki.': '“{0}” taken off the shelf.', '„{0}” stoi teraz w oknie.': '“{0}” stands in a window now.',
   'tylko w tej przeglądarce': 'in this browser only',
   'Nie wczytała się: spróbuj jeszcze raz': 'Did not load: try again',
   'Na innym urządzeniu w tym oknie powstała „{0}”. Tu zostaje to, czego jeszcze nie zapisałeś.': 'On another device this window got “{0}”. What you have not saved yet stays here.',
