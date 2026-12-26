@@ -374,3 +374,22 @@ test('WP1. kto odświeży albo zaraz wróci tym samym linkiem, zastaje pracę ta
   for (const zly of ['{', '7', '{"praca:sterowiec:gra":7}', '{"praca:sterowiec:gra":{"t":1,"w":"x"}}']) { pam.set('jaskinia:widoki', zly); assert.equal(strona().zywaWidokWez(e('w9'), p('p-5')), null, zly); }
   const w = strona(); for (let i = 0; i < 300; i++) w.zywaWidokZapisz(e('o' + i), p('k' + i, 'r' + i), lot); assert.ok(Object.keys(JSON.parse(pam.get('jaskinia:widoki'))).length <= 120);
 });
+
+// Nagranie Jozza z 26 XII: „Na cały ekran”, a świat zaczął się od nowa. Jaskinia stała w dwóch kartach i każda założyła w tym samym oknie własną, pustą pracę.
+test('ZO40. to samo okno otwarte w dwóch kartach zaczyna jedną pracę, nie dwie, a „Nowa praca w tym oknie” dalej daje nową', async () => {
+  const dysk = new Map(), A = jaskinia({ dysk }), B = jaskinia({ dysk }), a = A.okno('w1', NARZEDZIE({ moc: 1 })), b = B.okno('w1', NARZEDZIE({ moc: 1 })); await a.gotowe; await b.gotowe; const k = A.L.wins.w1.st.zywa;
+  assert.equal(B.L.wins.w1.st.zywa, k); assert.match(k, /^p-[a-z0-9]{6,24}$/); reka(a, () => a.p.zmien((s) => { s.moc = 7; })); await A.spokoj(); const p = A.ZYWE.get(k); p.brudna = true; A.S.zapisz(p);
+  const C = jaskinia({ dysk }), c = C.okno('w1', NARZEDZIE({ moc: 1 })); await c.gotowe; assert.deepEqual(stan(c), { moc: 7 }, 'karta, która doszła później, ma to, co zrobiła ręka w pierwszej');
+  const inne = [['w2', {}], ['w1', { nr: 1, nowaPraca: 1 }], ['w1', { zywaDom: 'q'.repeat(26) }]]; for (const [id, st] of inne) { const D = jaskinia({ dysk: new Map() }); const d = D.okno(id, NARZEDZIE({ moc: 1 }), st); await d.gotowe.catch(() => {}); assert.notEqual(D.L.wins[id].st.zywa, k, id + JSON.stringify(st)); }
+});
+
+test('ZO41. układ z drugiej karty, który zgubił albo podmienił numer pracy, nie zabiera okna temu, co w nim gra', async () => {
+  const J = jaskinia(), a = J.okno('w1', NARZEDZIE({ moc: 1 })); await a.gotowe; const e = J.LIVE.get('w1'), k = e.zywa, uklad = async (st) => { J.L.wins.w1 = { st }; J.S.zywaUklad(e, st); await J.spokoj(); return [J.L.wins.w1.st.zywa, J.slowa.length]; };
+  assert.deepEqual(await uklad({}), [k, 0], 'numer zgubiony po drodze wraca'); assert.deepEqual(await uklad({ zywa: 'p-obcapusta1' }), [k, 0], 'numeru, którego nikt nie zna, okno nie słucha');
+  assert.deepEqual(await uklad({ zywa: 'p-obcapusta1' }), ['p-obcapusta1', 0], 'odpowiada raz, żeby dwie strony nie poprawiały się bez końca'); reka(a, () => a.p.zmien((s) => { s.moc = 3; })); await J.spokoj(); assert.deepEqual(stan(a), { moc: 3 });
+  assert.deepEqual(await uklad({ nr: 1, nowaPraca: 1 }), [undefined, 1], 'o nową pracę poprosiła ręka'); const K = jaskinia(), b = K.okno('w1', NARZEDZIE({ moc: 1 })); await b.gotowe; const st = { zywaDom: 'q'.repeat(26) }; K.L.wins.w1 = { st }; K.S.zywaUklad(K.LIVE.get('w1'), st); assert.equal(K.slowa.length, 1, 'inna rzecz z domu to wybór ręki');
+});
+
+test('ZO42. układ podmieniony w chwili, gdy narzędzie czeka na swoją pracę: numer trafia do nowego układu, nie do starego', async () => {
+  let pusc = null; const J = jaskinia({ dysk: { has: () => true, get: () => null, set() {} } }), stary = { st: {} }; void pusc; J.L.wins.w1 = stary; const a = J.okno('w1', NARZEDZIE({ moc: 1 })), podmien = J.L.wins.w1; J.L.wins.w1 = { st: {} }; await a.gotowe; assert.equal(podmien.st.zywa, undefined); assert.equal(J.L.wins.w1.st.zywa, J.LIVE.get('w1').zywa);
+});

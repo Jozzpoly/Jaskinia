@@ -18018,7 +18018,10 @@ function livePicker(c) {
     h('p', { class: 'jk-sub', text: t('Lab, który zna kontrakt przyrządu, powie Jaskini, kim jest, co się w nim dzieje i jakie ma liczby. Każda inna strona też zadziała, tylko po cichu. Jaskinia sama jej nie zrestartuje.') }));
 }
 async function restartLive(e) {
-  if (!e || LIVE.get(e.id) !== e) return;
+  if (!e || LIVE.get(e.id) !== e || e.odNowa) return; // one at a time: two asks in a row loaded the page twice, with a white flash between (26 Dec)
+  e.odNowa = true; try { await odNowaLive(e); } finally { e.odNowa = false; }
+}
+async function odNowaLive(e) {
   logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(e)));
   // the house serves only the code a tool points to now: when that one is newer, starting again means drawing the window anew
   if (e.gosc && (!e.gosc.gra || e.gosc.zyje)) {
@@ -20329,9 +20332,19 @@ async function zywaCudza(e, d) {
   const tu = zywaNarz(e), czyta = zywaCzytaOkno(e, d); if (miejsceJa !== true || !tu || !czyta.size) return null; await praceCzytaj();
   const l = praceLista(); return l.some(p => p.gosc === tu) ? null : l.find(p => p.format && czyta.has(p.format)) || null;
 }
+/* The key of a work begun in a window comes from the window itself, never from chance. The layout goes to his other tabs and devices, and each of them opened the same window with an empty work under a
+   key of its own; the last one won the layout, and at the next change of size the running work was taken away for the empty one (his recording of 26 Dec: „Na cały ekran”, and the world began anew).
+   Now whoever opens this window begins the same work, and two tabs on one work know how to share it (zywaZapisz). nr counts „Nowa praca w tym oknie”; the rest: whose tool it is and which thing of the house stands in it */
+function zywaKluczOkna(id, nr, ...czyja) {
+  let a = 0xdeadbeef, b = 0x41c6ce57; for (const z of [id, nr || 0, ...czyja].join('|')) { const k = z.codePointAt(0); a = Math.imul(a ^ k, 2654435761); b = Math.imul(b ^ k, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return 'p-o' + (a >>> 0).toString(36).padStart(7, '0') + (b >>> 0).toString(36).padStart(7, '0');
+}
 /* the work of this window: from the page, from this browser, or new */
 async function zywaOtworz(e, d) {
-  const w = oknoStan(e.id); if (!w) throw new Error(t('tego okna już nie ma'));
+  let byl = oknoStan(e.id); if (!byl) throw new Error(t('tego okna już nie ma'));
+  // read anew every time: while the tool waits for the house, a layout from another tab puts new objects in place of these, and what was written into the old ones was lost
+  const teraz = () => (byl = oknoStan(e.id) || byl), w = { get st() { return teraz().st; }, get type() { return teraz().type; }, get pin() { return teraz().pin; } };
   let zProjektu = null; // the window „Gra” shows one game after another: each comes back to its own work
   if (w.type === 'gra') {
     const r = R[w.pin || store.sel], swiat = e.gosc && e.gosc.zyje && r && r.gra && r.gra.id === e.gosc.id && r.swiat, nowa = w.st.nowaPraca; delete w.st.nowaPraca;
@@ -20340,11 +20353,11 @@ async function zywaOtworz(e, d) {
     const byl = (w.st.swiaty || {})[g]; if (swiat && byl && byl.id !== swiat.id && w.st.zywa === byl.klucz) { delete w.st.zywa; delete w.st.zywaDom; } // since then the project leads to another world
     if (swiat && !nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { w.st.zywaDom = swiat.id; zProjektu = { g, id: swiat.id }; }
   }
-  else { const nowa = w.st.nowaPraca; delete w.st.nowaPraca; if (!nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { const c = await zywaCudza(e, d); if (c) { w.st.zywaDom = c.id; w.st.zywa = await zywaKluczDomu(c.gosc, c.id) || undefined; } } }
+  else { const nowa = w.st.nowaPraca; delete w.st.nowaPraca; if (!nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { const c = await zywaCudza(e, d), k = c && await zywaKluczDomu(c.gosc, c.id); if (c && !w.st.zywa) { w.st.zywaDom = c.id; if (k) w.st.zywa = k; } } }
   let klucz = ZYWA_KLUCZ.test(w.st.zywa || '') ? w.st.zywa : null, z = null;
   let odczyt = true; // a work this browser would not give back must never be written over by a new one
-  if (klucz && !ZYWE.has(klucz)) { try { z = await zywaCzytaj(klucz); } catch (err) { odczyt = false; zywaNieOdczytana(e, err); } }
-  if (!klucz) { klucz = 'p-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20); w.st.zywa = klucz; if (zProjektu) w.st.swiaty = { ...(w.st.swiaty || {}), [zProjektu.g]: { id: zProjektu.id, klucz } }; persist(); }
+  if (!klucz) { klucz = zywaKluczOkna(e.id, w.st.nr, w.type === 'gra' ? graOkna(e) : zywaNarz(e), w.st.zywaDom || (w.st.praca || {}).id || ''); w.st.zywa = klucz; if (zProjektu) w.st.swiaty = { ...(w.st.swiaty || {}), [zProjektu.g]: { id: zProjektu.id, klucz } }; persist(); }
+  if (!ZYWE.has(klucz)) { try { z = await zywaCzytaj(klucz); } catch (err) { odczyt = false; zywaNieOdczytana(e, err); } }
   const pocz = d.poczatek && typeof d.poczatek === 'object' ? d.poczatek : {};
   let p = ZYWE.get(klucz), zDomu; // another window on the same work may have come first
   // a work this browser has never seen: another device of his left it in the house, or he opened a version from there
@@ -20355,7 +20368,7 @@ async function zywaOtworz(e, d) {
     p.znak = p.d.znak(); p.byl = p.d.stan; ZYWE.set(klucz, p);
   }
   if (!p.format && p.gosc === tu) p.format = zywaFormat(d.format); // a tool that has learned to say the shape of its works says it for the old ones too
-  p.oglada = !!w.st.oglad; zywaPola(p, tu, d, e.id); p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
+  p.oglada = !!w.st.oglad; zywaPola(p, tu, d, e.id); p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz; e.zywaNr = w.st.nr || 0; e.zywaIdzie = undefined;
   zywaPolaczeniaNowej(p); zywaGuziki(p);
   for (const x of LIVE.values()) if (x.zywaPatrzy && zywaPrzypieta(x) === p) zywaPokaz(x); // a panel that stays with this work waited for it
   if (p.dom && w.st.zywaDom !== p.dom.id) { w.st.zywaDom = p.dom.id; persist(); } // his other devices open the same work
@@ -20536,8 +20549,19 @@ function zywaPoPodmianie(e, czeka) {
   for (const k of (e.sceny || new Map()).keys()) { const q = ZYWE.get(k); if (q) liveTalk(e, { type: 'praca-calosc', ...zywaOpis(q) }); }
   for (const d of (czeka || [])) zywaWiadomosc(e, d); // what it wrote at its start, while it still waited hidden
 }
-/* the layout says this window holds another work now (Ctrl+Z over „Nowa praca”, a choice from the list, another tab of his) */
-function zywaUklad(e, st) { if (e.zywaPatrzy && st && (st.zywaPrzy || null) !== (e.zywaPrzy || null)) { e.zywaPrzy = st.zywaPrzy || null; zywaPokaz(e); } if (e.zywa && st && (st.zywa || null) !== e.zywa && LIVE.get(e.id) === e) restartLive(e); }
+/* The layout says this window holds another work now (Ctrl+Z over „Nowa praca”, a choice from the list, another tab of his): the window goes there, once. But a key the layout has only lost on the way
+   (a step back to a moment before the work had one, a page that did not know it yet) is written back and what runs stays. The same when it names a work nobody here has ever seen, and he asked for
+   nothing new in this window: a page still running older code has begun an empty one there by itself. That is answered once for each such key, or two pages would go on correcting each other */
+function zywaUklad(e, st) {
+  if (e.zywaPatrzy && st && (st.zywaPrzy || null) !== (e.zywaPrzy || null)) { e.zywaPrzy = st.zywaPrzy || null; zywaPokaz(e); }
+  const ma = (st && st.zywa) || null; if (!e.zywa || !st || ma === e.zywa || LIVE.get(e.id) !== e) return;
+  const p = ZYWE.get(e.zywa), tu = p && (p.dom || p.zrodlo || {}).id, innaRzecz = [st.zywaDom, (st.praca || {}).id].some(id => id && id !== tu), chcial = !!st.nowaPraca || (st.nr || 0) !== (e.zywaNr || 0) || innaRzecz;
+  const idz = () => { if (e.zywaIdzie === ma) return; e.zywaIdzie = ma; restartLive(e); }, zostan = () => { const w = oknoStan(e.id); if (w) { w.st.zywa = e.zywa; persist(); } };
+  if (chcial || ZYWE.has(ma)) { idz(); return; }
+  if (!ma) { zostan(); return; }
+  if ((e.zywaObce ||= new Set()).has(ma)) return; e.zywaObce.add(ma);
+  zywaCzytaj(ma).catch(() => null).then(z => { const w = oknoStan(e.id); if (LIVE.get(e.id) !== e || e.zywa === ma || !w || w.st.zywa !== ma) return; if (z) idz(); else zostan(); });
+}
 /* </zywa> */
 
 /* ---------- kept in this browser ----------
