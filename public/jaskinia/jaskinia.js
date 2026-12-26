@@ -14818,11 +14818,20 @@ const przykryte = id => {
   const wyzej = L.floats.filter((f, j) => !f.przy && f.id !== id && (f.gora ? 1 : 0) * 1000 + j > (L.floats[i].gora ? 1 : 0) * 1000 + i);
   return wyzej.some(f => { const b = RT.get(f.id)?.rect; return !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; });
 };
-// Ramka, w której dom maluje obraz na kartę (`.pr-malarz`, 52b-prace.js), jest niewidoczna, a narzędzie w niej potrafi wziąć klawiaturę, gdy wstaje. Oddajemy ją od razu i nikt o tym nie słyszy: przez takie `blur` niesiona karta wypadała z ręki (26 XII)
-let ostatniePole = null; document.addEventListener('focusout', e => { ostatniePole = e.target; }, true);
+// Ramka, w której dom maluje obraz na kartę (`.pr-malarz`, 52b-prace.js), jest niewidoczna, a narzędzie w niej potrafi wziąć klawiaturę, gdy wstaje. Oddajemy ją i nikt o tym nie słyszy:
+// przez takie `blur` niesiona karta wypadała z ręki, a pisane słowo urywało się w połowie (26 XII). Ramka w osobnym procesie mówi `blur`, zanim strona wie, komu oddała klawiaturę, więc gdy
+// coś się maluje, na odpowiedź czekamy do 60 ms, a `blur`, który nie był od niej, idzie dalej.
+let ostatniePole = null, pilnuje = 0; document.addEventListener('focusout', e => { ostatniePole = e.target; }, true);
+const maMalarz = () => { const a = document.activeElement; return a?.tagName === 'IFRAME' && a.closest('.pr-malarz') ? a : null; };
+function oddajKlawiature(a) {
+  const wroc = ostatniePole; a.blur(); window.focus(); if (wroc?.isConnected && wroc !== document.body) wroc.focus?.({ preventScroll: true });
+  if (!pilnuje) pilnuje = setInterval(() => { const x = maMalarz(); if (x) oddajKlawiature(x); else if (!document.querySelector('.pr-malarz')) { clearInterval(pilnuje); pilnuje = 0; } }, 40); // to samo narzędzie bierze ją czasem kilka razy, już bez `blur`
+}
 addEventListener('blur', e => {
-  const a = document.activeElement; if (e.target !== window || a?.tagName !== 'IFRAME' || !a.closest('.pr-malarz')) return;
-  e.stopImmediatePropagation(); const wroc = ostatniePole; a.blur(); window.focus(); if (wroc?.isConnected) wroc.focus?.({ preventScroll: true });
+  if (e.target !== window || e.odNas) return; const a = maMalarz(); if (!a && !document.querySelector('.pr-malarz')) return;
+  e.stopImmediatePropagation(); if (a) return oddajKlawiature(a);
+  let n = 0; const patrz = () => { const x = maMalarz(); if (x) return oddajKlawiature(x); if (++n < 4) return setTimeout(patrz, 20); if (document.hasFocus() && document.activeElement?.tagName !== 'IFRAME') return; const b = new Event('blur'); b.odNas = true; window.dispatchEvent(b); };
+  setTimeout(patrz, 0);
 }, true);
 addEventListener('blur', () => setTimeout(() => {
   const a = document.activeElement; if (a?.tagName !== 'IFRAME' || Date.now() - ramkaNajechana < 200) return;
