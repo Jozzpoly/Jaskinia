@@ -295,10 +295,32 @@ export const jegoSlowo = (s, wlasciciel, cudze = new Set()) => s.utworzyl === wl
 // Jego uwagi z odpowiedziami, oczami tego, kto pyta (gość widzi to, co jawne). Najnowsze uwagi najpierw, odpowiedzi
 // pod każdą od najstarszej. `kto` przy odpowiedzi to ten, kto naprawdę położył słowo; `od` to podpis do pokazania:
 // agent z pliku (gdy słowo przyniósł obserwator), „Ty” (właściciel) albo imię uczestnika.
+// Wynik uwag leży w jednym wierszu meta („pochodne:rozmowa-widok:…”, nie idzie do wywozu): przy każdym ruchu w domu
+// poza slowo/1 i propozycja/1 sprawdza indeks rzeczy_rodzaj_akt i oddaje gotową listę (26 XII 2026: ta trasa zjadała
+// ~18% dobowej puli odczytów domu przy 38 uwagach). Pola pobrano i z_akcji liczą się zawsze świeżo pod konkretne `kto`.
 export function rozmowa(m, kto = null) {
-  const oczy = m.srod.dla(kto);
   const wlasciciel = m.rdzen.wlasciciel;
   const jego = !!kto && kto === wlasciciel;
+  const nr = m.srod.ostatniNr(), pok = m.srod.pokolenie(), teraz = m.rdzen.teraz();
+  const { oczy: kluczOczu, skrot: skrotOczu } = m.srod._kluczOczu(kto);
+  const klucz = 'pochodne:rozmowa-widok:' + skrotOczu;
+  // dla gościa tylko to, czy i kiedy dom ostatnio przyjął odpowiedzi; nazwy plików i przebiegi widzi właściciel
+  const krotko = (x) => (x && !jego ? { kiedy: x.kiedy, ok: x.ok } : x);
+  const odpowiedz = (listaUwag) => ({
+    ok: true,
+    uwagi: listaUwag,
+    pobrano: krotko(czytajMeta(m.rdzen, KLUCZ_POBRANIA)),
+    z_akcji: krotko(czytajMeta(m.rdzen, KLUCZ_Z_AKCJI)),
+    akt: nr,
+  });
+
+  const z = czytajMeta(m.rdzen, klucz);
+  if (z && z.v === 1 && z.oczy === kluczOczu && z.pok === pok && z.wl === wlasciciel
+    && Number.isSafeInteger(z.akt) && z.akt <= nr && Array.isArray(z.uwagi) && (teraz - z.od < 86400000)) {
+    if (z.akt === nr || !m.srod._ruszyloSieRodzaje(z.akt, ['slowo/1', 'propozycja/1'])) return odpowiedz(z.uwagi);
+  }
+
+  const oczy = m.srod.dla(kto);
   const slowa = oczy.spis({ rodzaj: 'slowo/1', limit: 1000 });
   const cudze = slowaZCudzychPropozycji(oczy);
   const uwagi = slowa.filter((s) => jegoUwaga(s, wlasciciel, cudze))
@@ -316,19 +338,16 @@ export function rozmowa(m, kto = null) {
     const z = pod.get(u.id).filter((s) => STANY.includes(s.cechy.stan) && s.utworzyl !== wlasciciel).sort((a, b) => (a.utworzono < b.utworzono ? -1 : 1)).pop();
     return z ? { co: z.cechy.stan, od: podpis(z), kiedy: z.utworzono, odpowiedz: z.id } : null;
   };
-  // dla gościa tylko to, czy i kiedy dom ostatnio przyjął odpowiedzi; nazwy plików i przebiegi widzi właściciel
-  const krotko = (x) => (x && !jego ? { kiedy: x.kiedy, ok: x.ok } : x);
-  return {
-    ok: true,
-    uwagi: uwagi.map((u) => ({
-      id: u.id, tresc: u.cechy.tresc, kiedy: u.utworzono, dotyczy: u.cechy.dotyczy || [],
-      projekt: stan(u).projekt || null, uklad: stan(u).uklad || null, okno: stan(u).okno || null,
-      stan: stanSlowa(u), ...prace(u),
-      odpowiedzi: pod.get(u.id).sort((a, b) => (a.utworzono < b.utworzono ? -1 : 1))
-        .map((s) => ({ id: s.id, od: podpis(s), kto: s.utworzyl, tresc: s.cechy.tresc, kiedy: s.utworzono, ...(STANY.includes(s.cechy.stan) ? { stan: s.cechy.stan } : {}), ...prace(s) })),
-    })),
-    pobrano: krotko(czytajMeta(m.rdzen, KLUCZ_POBRANIA)),
-    z_akcji: krotko(czytajMeta(m.rdzen, KLUCZ_Z_AKCJI)),
-    akt: m.srod.ostatniNr(),
-  };
+  const listaUwag = uwagi.map((u) => ({
+    id: u.id, tresc: u.cechy.tresc, kiedy: u.utworzono, dotyczy: u.cechy.dotyczy || [],
+    projekt: stan(u).projekt || null, uklad: stan(u).uklad || null, okno: stan(u).okno || null,
+    stan: stanSlowa(u), ...prace(u),
+    odpowiedzi: pod.get(u.id).sort((a, b) => (a.utworzono < b.utworzono ? -1 : 1))
+      .map((s) => ({ id: s.id, od: podpis(s), kto: s.utworzyl, tresc: s.cechy.tresc, kiedy: s.utworzono, ...(STANY.includes(s.cechy.stan) ? { stan: s.cechy.stan } : {}), ...prace(s) })),
+  }));
+  try {
+    const t = JSON.stringify({ v: 1, oczy: kluczOczu, pok, wl: wlasciciel, akt: nr, od: teraz, uwagi: listaUwag });
+    if (t.length < 1500000) m.rdzen.ustawMeta(klucz, t);
+  } catch { /* następne pytanie policzy od nowa */ }
+  return odpowiedz(listaUwag);
 }
