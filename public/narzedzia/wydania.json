@@ -20,7 +20,7 @@
       "rzecz": "cm1c681s4wtwefc94pkrqdp8c9",
       "plik": "edytor-mapy/guest.html",
       "od": "414fc35af7f4b6bbd1532f8e7ef5527a6653b83fdb2a8a3a3b1dad39ecc56a18",
-      "co": "dół okna zaczyna od tego, co się przed chwilą stało, więc „cofnięte: …” widać też w wąskim oknie.",
+      "co": "z panelu i z mapy zniknęły instrukcje; co robi narzędzie, mówi dymek po najechaniu.",
       "kto": "Opus Code",
       "format": "mapa-klockow/2",
       "czyta": [
@@ -33,7 +33,7 @@
       "rzecz": "861wvn5bsv6tbqmaddvk848sh6",
       "plik": "zejscie/guest.html",
       "od": "d23622577f775369afe22f3db14bfd69c4cf200cc111bc8f78fe980e99d85027",
-      "co": "kto jedzie po wyspie w grze obok, ten jest tu autem z kierowcą, a nie drugim ludzikiem.",
+      "co": "z ekranu zniknął napis z klawiszami; mówi je dymek po najechaniu na postać u góry.",
       "kto": "Opus Code",
       "format": "mapa-klockow/2",
       "czyta": [
@@ -46,7 +46,7 @@
       "rzecz": "m11p3tn960p7se2zamtkngd9y9",
       "plik": "bryla/guest.html",
       "od": "772f317f8004b92e2e039a6e524d8d5ec911fbc9da2489c17023a2718a7ba8ca",
-      "co": "na telefonie guziki mają nazwy, a drugą ręką jest drugi palec: jednym rzucasz, drugim łapiesz.",
+      "co": "z pokoju zniknęły napisy z instrukcją.",
       "kto": "Opus Code"
     },
     {
@@ -105,8 +105,8 @@
       "rzecz": "pn6mq95qmq4d5zkpbvrynk65e4",
       "plik": "tekstury/guest.html",
       "od": "5efdf813f20eef58d8f732b2350cfc55d5de4c1fea769a6a2d37214efa549d02",
-      "co": "ma klatki: N dokłada następną, poprzednia prześwituje, a bryła obok rusza się, gdy malujesz. GIF i pasek z klatkami upuszczasz jak zwykły obrazek.",
-      "kto": "Opus (czat)",
+      "co": "spod kafli zniknęła instrukcja; mówi ją dymek przy „Nowy”.",
+      "kto": "Opus Code",
       "format": "tekstury/1",
       "czyta": [
         "tekstury/1"

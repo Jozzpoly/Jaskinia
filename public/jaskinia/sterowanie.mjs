@@ -50,7 +50,7 @@ export function sterowanie(opis, opcje = {}) {
     for (const a of A) a.kody = a.strony.map(() => []); kazda((a, i) => { if (swoj(a, i) !== null) daj(a, i, swoj(a, i)); }); kazda((a, i, s) => { if (swoj(a, i) === null) s.forEach((k) => daj(a, i, k)); }); kazda((a, i, s) => s.forEach((k) => daj(a, i, DRUGI[k])));
   }
   const suma = (a) => { let v = (palce[a.n] || 0) + (pad[a.n] || 0); a.kody.forEach((l, i) => { if (l.some((k) => wcisniete.has(k))) v += i ? -1 : 1; }); return przytnij(v, a.os ? -1 : 0, 1); };
-  const nacisk = (a) => { stuk.add(a.n); if (UI) UI.uzyte(a); }, wykonaj = (a) => { if (UI) UI.uzyte(a); if (a.rob === opcje.odNowa) METODY.odNowa(); else a.rob(); }, ustawTryb = (t) => { if (tryb !== t) { tryb = t; if (UI) UI.rysuj(); } };
+  const nacisk = (a) => { stuk.add(a.n); }, wykonaj = (a) => { if (a.rob === opcje.odNowa) METODY.odNowa(); else a.rob(); }, ustawTryb = (t) => { if (tryb !== t) { tryb = t; if (UI) UI.rysuj(); } };
   const przejmij = () => { if (program) koniecProgramu(false, 'prowadzi człowiek'); }; // ręka na sterach kończy powtórkę: auto jest znowu jego
 
   /* ---------- klawiatura ---------- */
@@ -141,7 +141,7 @@ export function sterowanie(opis, opcje = {}) {
 const STYL = `:host{position:fixed;inset:0;z-index:50;pointer-events:none;font:600 13px/1.25 var(--jk-kroj,system-ui),system-ui,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}*{box-sizing:border-box}[hidden]{display:none!important}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent}button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .pod,.ik,.pan{position:absolute;left:calc(var(--jk-ster-bok,12px) + env(safe-area-inset-left,0px));bottom:calc(var(--jk-ster-dol,12px) + env(safe-area-inset-bottom,0px))}
-.pod{display:flex;flex-wrap:wrap;gap:5px 13px;align-items:center;max-width:calc(100% - 24px);padding:7px 12px;border-radius:13px;background:#14161bcc;text-align:left}.pod span{display:inline-flex;gap:3px;align-items:center;white-space:nowrap}.pod span i{font-style:normal;margin-left:3px;font-weight:550}.pod .znam{opacity:.38}
+.pod{display:flex;flex-wrap:wrap;gap:5px 13px;align-items:center;max-width:calc(100% - 24px);padding:7px 12px;border-radius:13px;background:#14161bcc;text-align:left}.pod span{display:inline-flex;gap:3px;align-items:center;white-space:nowrap}.pod span i{font-style:normal;margin-left:3px;font-weight:550}
 kbd,.kap{font:800 11.5px/1 var(--jk-kroj,system-ui),system-ui,sans-serif;min-width:21px;height:21px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;background:#f7f4ec;color:#1b1407;box-shadow:inset 0 -2px 0 #b9b29f}
 .ik{width:34px;height:34px;border-radius:11px;background:#14161bb8;opacity:.42;display:grid;place-items:center}.ik:hover,.ik:focus-visible{opacity:1}.ik svg{width:20px;height:20px}
 .pan{width:min(340px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;scrollbar-width:none;padding:13px 14px;border-radius:17px;background:#14161bf5;border:1px solid #ffffff22;box-shadow:0 14px 40px #0007;pointer-events:auto;display:grid;gap:3px}.pan h2{font:750 15px/1.2 var(--jk-kroj-tytul,var(--jk-kroj,system-ui)),system-ui,sans-serif;margin:0}.pan p{margin:0;font-weight:500;color:#ffffffbd;padding-bottom:5px}.pan .uw{color:#f3c14b;min-height:21px;padding:4px 0 0}
@@ -156,18 +156,14 @@ const mala = (s) => (/^.[A-ZĄĆĘŁŃÓŚŹŻ]/.test(s) ? s : s.charAt(0).toLow
 function ekran(R) {
   const korzen = h('div', { id: 'jk-ster' }), D = korzen.attachShadow({ mode: 'open' }), pod = h('button', { class: 'pod', type: 'button', onclick: () => panel(true) }), ik = h('button', { class: 'ik', type: 'button', hidden: true, onclick: () => panel(true) }), pan = h('div', { class: 'pan', hidden: true, role: 'dialog' }), dot = h('div', { hidden: true });
   ik.innerHTML = KLAWIATURA; D.append(h('style', {}, STYL), pod, ik, pan, dot); document.body.append(korzen); for (const z of ['pointerdown', 'mousedown', 'wheel', 'click', 'touchstart']) korzen.addEventListener(z, (e) => e.stopPropagation(), { passive: true }); // gra nie bierze dotknięcia guzika za swoje
-  let czeka = null, uwaga = '', znane = new Set(), schowana = false, zegar = 0, znakDotyku = ''; const cicho = R.opcje.podpowiedz === false;
-  // podpowiedź stoi, póki nie widać, że gracz już umie: użyta czynność blednie, a po wszystkich (albo dwanaście sekund po ostatniej nowej) zostaje sam znaczek
-  function uzyte(a) {
-    if (znane.has(a.n)) return; znane.add(a.n); if (schowana) return; const el = pod.querySelector(`[data-n="${CSS.escape(a.n)}"]`); if (el) el.classList.add('znam');
-    if (!a.rob) { clearTimeout(zegar); zegar = setTimeout(() => { schowana = true; rysuj(); }, R.A.every((x) => x.rob || znane.has(x.n)) ? 1600 : 12000); }
-  }
+  let czeka = null, uwaga = '', nad = false, znakDotyku = ''; const cicho = R.opcje.podpowiedz === false;
+  // Czym się gra, mówi znaczek klawiatury, dopiero gdy ręka na nim stanie. Do 26 XII pasek z klawiszami leżał na świecie, póki gracz nie użył wszystkiego (Jozz: „rozumiem minimalistyczny button gdzie po najezdzie masz wskazuwki”)
   function rysuj() {
-    const T = R.T, dotyk = R.tryb === 'dotyk', otwarty = !pan.hidden; pod.title = ik.title = T.zmien; ik.setAttribute('aria-label', T.tytul); pod.hidden = cicho || dotyk || otwarty || schowana; ik.hidden = cicho || dotyk || otwarty || !schowana; dot.hidden = !dotyk || otwarty;
-    pod.replaceChildren(...R.A.filter((a) => R.slowem(a)).map((a) => h('span', { 'data-n': a.n, class: znane.has(a.n) ? 'znam' : null }, R.slowem(a).split(' ').map((x) => h('kbd', {}, x)), h('i', {}, mala(R.nazwa(a)))))); if (otwarty) rysujPanel(); else if (dotyk) rysujDotyk();
+    const T = R.T, dotyk = R.tryb === 'dotyk', otwarty = !pan.hidden; pod.title = ik.title = T.zmien; ik.setAttribute('aria-label', T.tytul); pod.hidden = cicho || dotyk || otwarty || !nad; ik.hidden = cicho || dotyk || otwarty || nad; dot.hidden = !dotyk || otwarty;
+    pod.replaceChildren(...R.A.filter((a) => R.slowem(a)).map((a) => h('span', { 'data-n': a.n }, R.slowem(a).split(' ').map((x) => h('kbd', {}, x)), h('i', {}, mala(R.nazwa(a)))))); if (otwarty) rysujPanel(); else if (dotyk) rysujDotyk();
   }
-  ik.addEventListener('pointerenter', () => { ik.hidden = true; pod.hidden = false; }); pod.addEventListener('pointerleave', () => { if (schowana) rysuj(); }); // najedź na znaczek, a powie jeszcze raz
-  function panel(tak) { czeka = null; uwaga = ''; pan.hidden = !tak; rysuj(); if (!tak && D.activeElement) D.activeElement.blur(); }
+  ik.addEventListener('pointerenter', () => { nad = true; rysuj(); }); pod.addEventListener('pointerleave', () => { nad = false; rysuj(); });
+  function panel(tak) { czeka = null; uwaga = ''; nad = false; pan.hidden = !tak; rysuj(); if (!tak && D.activeElement) D.activeElement.blur(); }
   function rysujPanel() {
     const T = R.T, kapa = (a, i) => { const k = a.kody[i][0], ta = !!czeka && czeka.n === a.n && czeka.i === i, napis = napisKlawisza(k, R.en) || T.bez; return h('button', { class: 'kap' + (ta ? ' cz' : k ? '' : ' pu'), type: 'button', 'data-n': a.n, 'data-i': i, 'aria-label': R.nazwa(a) + ': ' + napis, onclick: () => { czeka = ta ? null : { n: a.n, i, raz: '' }; uwaga = ''; rysujPanel(); } }, ta ? T.czekam : napis); };
     pan.setAttribute('aria-label', T.tytul); pan.replaceChildren(h('div', { class: 'g' }, h('h2', {}, T.tytul), h('button', { class: 'st', type: 'button', 'aria-label': T.zamknij, title: T.zamknij + ' (Esc)', onclick: () => panel(false) }, '✕')), h('p', {}, T.jak),
@@ -199,5 +195,5 @@ function ekran(R) {
     });
   }
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') R.ustawTryb('dotyk'); }, true); addEventListener('resize', () => { if (R.tryb === 'dotyk') rysuj(); }); if (matchMedia('(pointer: coarse)').matches) R.ustawTryb('dotyk'); rysuj();
-  return { rysuj, uzyte, panel, klawisz };
+  return { rysuj, panel, klawisz };
 }

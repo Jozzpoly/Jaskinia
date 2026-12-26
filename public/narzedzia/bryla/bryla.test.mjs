@@ -32,12 +32,9 @@ test('BR1. mało miejsca albo palec: nazwy guzików zostają, znikają skróty k
   for (const nazwa of ['Nowa bryła', 'Grawitacja', 'Posprzątaj', 'Dźwięk']) assert.ok(HTML.includes('<span>' + nazwa + '</span>'));
 });
 
-test('BR2. na telefonie nie ma mowy o strzałkach, a na komputerze druga osoba dalej gra klawiszami', () => {
-  const telefon = otworz({ telefon: true }); telefon.klatka();
-  assert.equal(telefon.napisy.join().includes('strzałki'), false);
-  assert.equal(telefon.el('podp').textContent, 'Złap, rzuć i złap drugim palcem');
-  const komputer = otworz({ szer: 1440, wys: 900 }); komputer.klatka();
-  assert.ok(komputer.napisy.join().includes('druga osoba: strzałki i Enter'));
+test('BR2. w pokoju nie leży żadna instrukcja, a jak gra druga osoba, mówi dymek przy „Nowa bryła”', () => { // Jozz, 26 XII: mały guzik, a wyjaśnienie dopiero po najechaniu
+  for (const jak of [{ telefon: true }, { szer: 1440, wys: 900 }]) { const o = otworz(jak); o.klatka(); assert.equal(/strzałk|Enter|Złap/.test(o.napisy.join()), false); }
+  assert.ok(/<button id="nowa"[^>]*title="[^"]*Druga osoba łapie strzałkami i Enterem/.test(HTML)); assert.equal(HTML.includes('Złap i rzuć'), false);
 });
 
 test('BR3. drugi palec to druga ręka: bryła rzucona z palca do palca liczy się jako podanie, w obie strony', () => {
