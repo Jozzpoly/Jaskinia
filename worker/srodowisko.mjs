@@ -761,6 +761,20 @@ export class Srodowisko {
     return false;
   }
 
+  // Migawka stoi pod skrótem tego, czego czytający nie widzi, więc każda zmiana widoczności obszaru zostawia starą, do 5 MB,
+  // której nikt już nie zapyta. Przy pełnym liczeniu (raz na dobę) wychodzą te, których nie ruszono od dwóch dni.
+  _sprzatnijMigawki(teraz) {
+    try {
+      for (const p of ['pochodne:spis:', 'pochodne:rozmowa-widok:']) {
+        for (const w of this.q(`SELECT klucz, json_extract(wartosc, '$.od') AS od, json_extract(wartosc, '$.porcje') AS porcje FROM meta WHERE klucz >= ? AND klucz < ? AND klucz NOT GLOB '*:p[0-9]*'`, p, p + '\uffff')) {
+          if (teraz - w.od < 172800000) continue;
+          for (let i = 0; i < (w.porcje || 0); i++) this.r.usunMeta(w.klucz + ':p' + i);
+          this.r.usunMeta(w.klucz);
+        }
+      }
+    } catch { /* sprzątanie pochodnych nie może zepsuć czytania */ }
+  }
+
   // Porcjowana, przyrostowa migawka żywych rzeczy jednego rodzaju, oczami czytającego.
   // Zwraca { oczy, lista, pelna } albo null, gdyby lista nie zmieściła się w bezpieczniku rozmiaru.
   _spisSlowaMigawka(rodzaj, dla) {
@@ -914,6 +928,7 @@ export class Srodowisko {
     const pelna = pobrane.length <= MIGAWKA_SPISU_MAX;
     const lista = pelna ? pobrane : pobrane.slice(0, MIGAWKA_SPISU_OKNO);
     const starePorcje = (m && Number.isInteger(m.porcje) && m.porcje > 0) ? m.porcje : 0;
+    this._sprzatnijMigawki(teraz);
     return zapiszPorcje(lista, pelna, teraz, starePorcje);
   }
 
@@ -2893,7 +2908,7 @@ export class Srodowisko {
   // ją z tego, co naprawdę zostało (21 XI 2026).
   _atomowo(fn) {
     try { return this.r.wTransakcji(fn); }
-    catch (e) { this._k = null; this._pam = null; this._prz = null; this._role = { nr: -1, mapa: new Map() }; throw e; }
+    catch (e) { this._k = null; this._pam = null; this._migSpis = null; this._prz = null; this._role = { nr: -1, mapa: new Map() }; throw e; }
   }
 
   // Dziennik i spis razem albo wcale: wyjątek w liczeniu spisu cofa także akty tej czynności (21 XI 2026).

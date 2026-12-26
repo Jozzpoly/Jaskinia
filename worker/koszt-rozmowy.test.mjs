@@ -423,3 +423,48 @@ test('KR4. _warunekWidac omija json_each do 12 zamkniętych obszarów i wraca na
   assert.match(qDuzy[0].q, /json_each\(\?\)/, 'powyżej 12 zamkniętych obszarów wraca json_each');
   assert.ok(qDuzy[0].p.length <= 100, `liczba parametrów <= 100 (jest ${qDuzy[0].p.length})`);
 });
+
+test('KR5. ruch wycofany w połowie nie zostawia w Rozmowie słowa, którego nigdy nie było, choć coś czytało słowa w jego trakcie', async () => {
+  const db = new DatabaseSync(':memory:');
+  let t = Date.UTC(2026, 11, 26, 12, 0, 0);
+  const r = new Rdzen(sqlZNode(db), { wlasciciel: 'jozz', teraz: () => (t += 1000) });
+  const s = new Srodowisko(r);
+  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-probny'] }));
+  const jawny = (await s.ruch('jozz', { op: 'kr5-obszar-1', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Jawny', widzi: 'wszyscy', ile_wolno: 'proponowac' } })).rzecz;
+  const kanal = (await s.ruch('jozz', { op: 'kr5-kanal-01', co: 'poloz', rodzaj: 'kanal/1', obszar: jawny, cechy: { nazwa: 'Kanał' } })).rzecz;
+  const slowo = (op, tresc) => s.ruch('jozz', { op, co: 'poloz', rodzaj: 'slowo/1', obszar: jawny, cechy: { tresc, dotyczy: [kanal] } });
+  assert.equal((await slowo('kr5-slowo-01', 'Pierwsze')).ok, true);
+  const tresci = () => s.spis({ rodzaj: 'slowo/1', dla: 'jozz' }).map((x) => x.cechy.tresc);
+  tresci();
+  const prawdziwa = s._projekcja;
+  s._projekcja = function (...a) { prawdziwa.apply(this, a); assert.deepEqual(tresci(), ['Nigdy mnie nie było', 'Pierwsze']); throw new Error('w połowie'); };
+  await assert.rejects(slowo('kr5-slowo-02', 'Nigdy mnie nie było'), /w połowie/);
+  delete s._projekcja;
+  // następny ruch dostaje ten sam numer aktu, który niósł wycofany: pamięć po numerze nie wystarcza
+  assert.equal((await slowo('kr5-slowo-03', 'Drugie')).ok, true);
+  assert.deepEqual(tresci(), ['Drugie', 'Pierwsze']);
+  assert.deepEqual(rozmowa({ srod: s, rdzen: r }, 'jozz').uwagi.map((u) => u.tresc), ['Drugie', 'Pierwsze']);
+  assert.deepEqual(s.slowaPrzy(kanal, { dla: null }).map((x) => x.cechy.tresc), ['Pierwsze', 'Drugie']);
+});
+
+test('KR6. migawka po dawnej widoczności wychodzi z bazy po dwóch dniach, a żywa zostaje', async () => {
+  const db = new DatabaseSync(':memory:');
+  let t = Date.UTC(2026, 11, 26, 12, 0, 0);
+  const r = new Rdzen(sqlZNode(db), { wlasciciel: 'jozz', teraz: () => (t += 1000) });
+  const s = new Srodowisko(r);
+  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-probny'] }));
+  const o = (await s.ruch('jozz', { op: 'kr6-obszar-1', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Zmienny', widzi: 'wszyscy', ile_wolno: 'proponowac' } })).rzecz;
+  const kanal = (await s.ruch('jozz', { op: 'kr6-kanal-01', co: 'poloz', rodzaj: 'kanal/1', obszar: o, cechy: { nazwa: 'Kanał' } })).rzecz;
+  await s.ruch('jozz', { op: 'kr6-slowo-01', co: 'poloz', rodzaj: 'slowo/1', obszar: o, cechy: { tresc: 'Słowo', dotyczy: [kanal] } });
+  const klucze = () => r.metaZ('pochodne:').map(([k]) => k).filter((k) => /spis:slowo|rozmowa-widok/.test(k)).sort();
+  s.spis({ rodzaj: 'slowo/1', dla: null }); rozmowa({ srod: s, rdzen: r }, null);
+  const dawne = klucze();
+  assert.equal(dawne.length, 3, 'nagłówek, jedna porcja i widok rozmowy');
+  await s.ruch('jozz', { op: 'kr6-obszar-2', co: 'poloz', rodzaj: 'obszar/1', rzecz: o, wersja: s.rzecz(o).wersja, cechy: { nazwa: 'Zmienny', widzi: 'wlasciciel', ile_wolno: 'proponowac' } });
+  s.spis({ rodzaj: 'slowo/1', dla: null });
+  assert.ok(dawne.every((k) => klucze().includes(k)), 'świeża zostaje: widoczność mogła wrócić');
+  t += 3 * 86400000;
+  new Srodowisko(r).spis({ rodzaj: 'slowo/1', dla: null });
+  assert.ok(!dawne.some((k) => klucze().includes(k)), 'dawna wyszła');
+  assert.equal(klucze().length, 1, 'została jedna żywa, bez porcji: gość nie widzi już żadnego słowa');
+});
