@@ -1,7 +1,7 @@
 // Pędzle bez ekranu (twarz/pedzle.mjs): odcienie, odciski, ręka, rozsypanie i „więcej takich”. 26 XII 2026, Opus czatu. Ręka: proby/reka/pedzle.cjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PEDZLE, odcien, rampaOd, lab, losuj, ruszPedzel, rozsyp, wiecejTakich, krata, spokojnyBrzeg, uklad, pedzelZ, jedenOdcisk, kraty, GENY, pokolenie, dziecko, losoweGeny, kafelZGenow, pedzelZGenow, wygladKafla } from '../twarz/pedzle.mjs';
+import { PEDZLE, odcien, rampaOd, lab, losuj, ruszPedzel, rozsyp, wiecejTakich, krata, spokojnyBrzeg, uklad, pedzelZ, jedenOdcisk, kraty, GENY, pokolenie, dziecko, losoweGeny, kafelZGenow, pedzelZGenow, wygladKafla, krataKafla } from '../twarz/pedzle.mjs';
 import { przepiszZ, zPrzepisu } from '../twarz/warsztat-tekstur.mjs';
 import { piksele, mapa } from '../twarz/tekstury.mjs';
 
@@ -78,6 +78,7 @@ test('pokolenie jest zawsze to samo z tego samego losu, różne w środku, a rod
   const a = pokolenie({ los: 4 }), b = pokolenie({ los: 4 }); assert.deepEqual(a, b); assert.equal(a.length, 24); assert.equal(new Set(a.map((q) => JSON.stringify(q.kafel.px))).size, 24);
   const rodzice = [a[3].geny, a[8].geny].map((g) => Object.fromEntries(Object.entries(g).map(([k, v]) => [k, Math.round(v * 1000) / 1000]))), c = pokolenie({ los: 5, rodzice }); assert.deepEqual(c.slice(0, 2).map((q) => q.geny), rodzice); for (const { geny: g } of c) for (const [k, [od, dd]] of Object.entries(GENY.trawa)) assert.ok(g[k] >= od - 1e-9 && g[k] <= dd + 1e-9, k);
   const bliscy = (l) => { const w = l.map((q) => wygladKafla(q.kafel)); return w.reduce((s, x, i) => s + Math.min(...w.filter((_, j) => j !== i).map((y) => Math.hypot(...x.map((v, n) => v - y[n])))), 0) / w.length; }, l = losuj(77), los = Array.from({ length: 24 }, () => ({ kafel: kafelZGenow('trawa', losoweGeny('trawa', l), { los: 4 }) })); assert.ok(bliscy(a) > bliscy(los) * 1.2, `${bliscy(a)} wobec ${bliscy(los)}`);
+  for (const los of [1, 2, 3]) for (const q of pokolenie({ los })) assert.ok(krataKafla(q.kafel) < 0.02, `krata ${krataKafla(q.kafel)}`); const plama = { w: 32, h: 32, barwy: { a: '#305020', b: '#90c060' }, px: Object.fromEntries(Array.from({ length: 32 }, (_, y) => [String(y).padStart(2, '0'), 'a'.repeat(16) + 'b'.repeat(16)])) }; assert.ok(krataKafla(plama) > 0.1, 'przyrząd widzi kratę, gdy ona jest');
   const duze = pokolenie({ los: 4, w: 64, h: 64 }); assert.deepEqual(duze.map((q) => q.geny), a.map((q) => q.geny), 'duży kafel dostaje te same rośliny'); assert.equal(duze[0].kafel.w, 64);
   const d = dziecko('trawa', [{ dlugosc: 5 }], losuj(1)); assert.ok(Object.values(d).every(Number.isFinite), 'rodzic bez jakiegoś genu, zapisany dawniej, dalej ma dzieci');
 });
