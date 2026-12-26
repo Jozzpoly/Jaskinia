@@ -17,7 +17,7 @@ const OKNO = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>
   const bledy = []; let c, p;
   const otworz = async () => { // przeglądarka z własnym profilem: zamknięta i otwarta na nowo pamięta to, co prawdziwa
     c = await chromium.launchPersistentContext(PROFIL, { viewport: { width: W, height: H }, colorScheme: 'dark' }); await c.route('**/*', q => (/^(http:\/\/127\.0\.0\.1|http:\/\/localhost|data:|blob:)/.test(q.request().url()) ? q.continue() : q.fulfill({ status: 404, body: '' })));
-    await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} }); p = c.pages()[0] || await c.newPage(); p.on('pageerror', e => bledy.push(e.message.slice(0, 200)));
+    await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} }); p = c.pages()[0] || await c.newPage(); p.on('pageerror', e => bledy.push(e.message.slice(0, 200)));
   };
   const pasStoi = () => p.waitForFunction(() => [...document.querySelectorAll('.prz-dol')].some(e => e.offsetHeight), null, { timeout: 30000 }), zrzut = n => p.screenshot({ path: `${OUT}/${n}.png` });
   const okna = () => p.evaluate(() => { const L = window.__JASK.L, l = L.floats.filter(f => !f.przy); return l.map(f => { const e = document.querySelector(`section.win[data-id="${f.id}"]`), r = e.getBoundingClientRect(), g = e.querySelector('.whead').getBoundingClientRect(); return { id: f.id, typ: L.wins[f.id].type, praca: (L.wins[f.id].st || {}).zywaDom || ((L.wins[f.id].st || {}).praca || {}).id || null, r: [r.x, r.y, r.width, r.height].map(Math.round), g: [g.x, g.y, g.width, g.height] }; }); });

@@ -3,7 +3,7 @@
 const { chromium } = require('playwright'); const [BAZA, W, H] = [process.argv[2], +(process.argv[3] || 1500), +(process.argv[4] || 900)];
 const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + d : '')); };
 (async () => {
-  const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: W, height: H } }); await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
+  const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: W, height: H } }); await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} });
   let gubi = false, zgubione = 0;
   await ctx.route('**/api/srodowisko/ruch', async r => { if (!gubi || !/stan-jaskini\/1/.test(r.request().postData() || '')) return r.continue(); await r.fetch(); zgubione++; }); // dom zapisał, strona się nie dowie
   const p = await ctx.newPage(), bledy = []; p.on('pageerror', e => bledy.push(e.message));

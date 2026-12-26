@@ -7,7 +7,7 @@ const ok = (nazwa, warunek, szczegol = '') => { wyniki.push((warunek ? 'TAK ' : 
 (async () => {
   const b = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
   const ctx = await b.newContext({ viewport: { width: W, height: H }, colorScheme: MOTYW === 'dark' ? 'dark' : 'light' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} });
   await ctx.route('**/*', r => ['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' })); // tylko GET, także pod jego adresem
   const p = await ctx.newPage();
   const bledy = []; p.on('pageerror', e => bledy.push(e.message));

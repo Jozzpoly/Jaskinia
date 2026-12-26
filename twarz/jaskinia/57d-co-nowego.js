@@ -28,9 +28,15 @@ const cnDokad = n => (CN_PROBY[n.id] && !phone ? '#proba~' + n.id : n.link); // 
 function cnProba(id) {
   const n = NOWE_TU.find(x => x.id === id), P = CN_PROBY[id]; if (!n || !P) return false;
   const jest = store.spaces.find(s => s.L.podloga && s.purpose === n.zdanie); if (jest) { setSpace(jest.id); return true; } // what the desk is for is kept with it, so it is known by that
-  const sp = nowyPulpit({ nazwa: n.co, okna: P.okna || null, szkic: { wzor: 'pusty', klade: [] }, poco: n.zdanie }); if (sp) { sp.proba = { id, karta: 'pelna' }; WZ.klucz = ''; persist(); wizytowka(); }
+  const obejrzane = cnObejrzane(), sp = nowyPulpit({ nazwa: n.co, okna: P.okna || null, poco: n.zdanie }); if (!sp) return true;
+  sp.proba = { id, karta: 'pelna', n: sp.name }; WZ.klucz = ''; if (obejrzane.length) { zdejmijPulpity(obejrzane); renderTabs(); } persist(); wizytowka();
+  pdlSzkic(sp, { wzor: 'pusty', klade: [] }).then(() => { if (sp.proba && !(hist[sp.id] && hist[sp.id].undo.length)) { sp.proba.slad = cnSlad(sp); persist(); } });
   return true;
 }
+/* Trials he only looked at give their place to the next one: every card used to leave one more tab, seventeen of them after one evening (a guest's hand, 26 Dec; his „za dużop się tych pulpituw narobiło”, 25 Dec).
+   Only looked at: the windows and things lie as they were laid („Co nowego” opened over them does not count), no step is ticked, no word written, the name is ours. The card lays such a desk again whenever he wants */
+const cnSlad = sp => pulpitOdcisk({ ...sp.L, floats: arr(sp.L.floats).filter(f => (sp.L.wins[f.id] || {}).type !== 'nowe') });
+const cnObejrzane = () => store.spaces.filter(sp => sp.proba && sp.proba.slad && sp.name === sp.proba.n && sp.proba.slad === cnSlad(sp) && !pulpitOdhaczone(sp).length && !Object.keys(pulpitUwagi(sp)).length && !glTylkoTu(sp).length);
 /* the card of a trial is read from here, so only its name lies in the layout */
 const CN_KTO = { 'Opus czatu': 'agent-claude', 'Opus Code': 'agent-opus-code' };
 const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PROBY[id]; return n && P ? { na_czym: '', poco: n.zdanie, dalej: P.kroki, zrobione: [], uwagi: {}, kto: n.kto, autor: CN_KTO[n.kto] || '', kiedy: Date.parse(n.kiedy) } : null; };

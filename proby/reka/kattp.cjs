@@ -6,7 +6,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: W, height: H } });
   await ctx.route('**/*', r => ['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' }));
-  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} });
   const p = await ctx.newPage(); const bledy = []; p.on('pageerror', e => bledy.push(e.message));
   await p.goto(BAZA + '/jaskinia/', { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
   const okno = async () => p.evaluate(() => { const w = [...document.querySelectorAll('section.win')].find(e => /Kataster/.test(e.querySelector('.wtype')?.textContent || '')); const r = w.getBoundingClientRect(); const pn = w.querySelector('.kat-wrap > .wpn-l'); const pr = pn.getBoundingClientRect(); return { id: w.dataset.id, r: [r.x, r.y, r.width, r.height], otw: w.querySelector('.kat-wrap').classList.contains('t-otwarty'), pn: [pr.x, pr.y, pr.width, pr.height].map(Math.round), filtryWPanelu: !!pn.querySelector('.ktools select') && !!pn.querySelector('.kcounts'), wiersze: w.querySelectorAll('.krow').length }; });

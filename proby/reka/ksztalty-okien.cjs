@@ -9,7 +9,7 @@ const KSZTALTY = [[310, 820], [420, 340], [900, 250], [700, 820], [1500, 820]], 
 let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined && d !== '' ? ' — ' + d : '')); };
 (async () => {
   const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: W, height: H }, colorScheme: 'dark' }), bledy = [];
-  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} });
   const p = await ctx.newPage(); p.on('pageerror', e => bledy.push(e.message.slice(0, 160)));
   await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' }).catch(() => {}); // na żywym adresie nie ma tego wejścia: wtedy próba idzie jako gość
   await p.route('**/*', r => (['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' }))); // próba tylko czyta

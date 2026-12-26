@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const [BAZA, ZRZUTY, W, H] = [process.argv[2], process.argv[3], +(process.argv[4] || 1920), +(process.argv[5] || 1080)];
 let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + d : '')); };
 (async () => {
-  const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: W, height: H } }); await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
+  const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: W, height: H } }); await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} });
   const p = await ctx.newPage(), bledy = []; p.on('pageerror', e => bledy.push(e.message.slice(0, 160)));
   await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' }); await p.goto(BAZA + '/jaskinia/#start', { waitUntil: 'load' }); await p.waitForTimeout(3500);
   const komorki = () => p.evaluate(() => { const A = [...window.__PRZESTRZEN.values()].pop(), k = A.ciekly().komorki, n = A.nazwy(), w = [...document.querySelectorAll('.prz-scena')].find(e => e.offsetWidth).getBoundingClientRect(); return { t: A.t, od: [w.x, w.y], dz: Object.fromEntries(A.ciekly().dzielnice.flatMap(d => d.czlonkowie.map(i => [n[i], d.klucz]))), k: Object.fromEntries(Object.entries(k).map(([i, r]) => [n[i], [r.x, r.y, r.w, r.h]])) }; });

@@ -372,7 +372,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (st.styk !== undefined && (st.styk !== false) !== stykOkna) { stykOkna = st.styk !== false; if (reka) Object.assign(reka.u, nastawyReki()); rysujPasek(); }
     const k = ok(st.krok) ? st.krok : 0;
     if (k === krok || !hist.has(k)) return;
-    if (wiesc) wiesc.hidden = true; // wieść o ruchu, który właśnie cofnięto, byłaby nieprawdą
+    if (wiesc) wiesc.hidden = wiescCala.hidden = true; // wieść o ruchu, który właśnie cofnięto, byłaby nieprawdą
     podejrzyj(null, 0);
     const m = hist.get(k), innyUklad = znakUkladu(m.regula) !== znakUkladu(regula);
     przywroc(m);

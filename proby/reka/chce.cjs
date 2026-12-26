@@ -7,7 +7,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: W, height: H } });
   const posty = [];
   await ctx.route('**/*', r => { if (['GET', 'HEAD'].includes(r.request().method())) return r.continue(); posty.push(r.request().url()); return r.fulfill({ status: 405, body: '' }); });
-  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} });
   const p = await ctx.newPage(); const bledy = []; p.on('pageerror', e => bledy.push(e.message));
   await p.goto(BAZA + '/jaskinia/', { waitUntil: 'networkidle' }); await p.waitForTimeout(2200);
   const menu = () => p.evaluate(() => [...document.querySelectorAll('.jk-menu .mi')].filter(e => e.offsetWidth).map(e => e.textContent.replace(/\s+/g, ' ').trim()));

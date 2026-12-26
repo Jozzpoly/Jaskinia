@@ -38,7 +38,7 @@ async function kontekst(b, wlasciciel, opcje) {
     return ['GET', 'HEAD'].includes(req.method()) ? r.continue() : r.fulfill({ status: 405, body: '' });
   });
   await ctx.addInitScript(() => {
-    try { localStorage.setItem('jaskinia:hint', '1'); } catch {}
+    try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {}
     const buf = (n) => new Uint8Array(n).map((_, i) => i + 1).buffer;
     window.PublicKeyCredential = window.PublicKeyCredential || function () {};
     Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get: async (o) => { window.__podpis = { rpId: o.publicKey.rpId, uv: o.publicKey.userVerification }; return { rawId: buf(4), response: { clientDataJSON: buf(5), authenticatorData: buf(6), signature: buf(7) } }; } } });

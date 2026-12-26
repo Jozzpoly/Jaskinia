@@ -11,7 +11,7 @@ const DZIEWIEC = () => {
 };
 (async () => {
   const b = await chromium.launch(), bledy = [];
-  const wejdz = async (o) => { const c = await b.newContext(o); await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch { /* bez pamięci */ } }); await c.route(u => !u.href.startsWith(BAZA), r => r.abort()); const p = await c.newPage(); p.on('pageerror', e => bledy.push(e.message.slice(0, 200)));
+  const wejdz = async (o) => { const c = await b.newContext(o); await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch { /* bez pamięci */ } }); await c.route(u => !u.href.startsWith(BAZA), r => r.abort()); const p = await c.newPage(); p.on('pageerror', e => bledy.push(e.message.slice(0, 200)));
     await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' }); await p.goto(BAZA + '/jaskinia/', { waitUntil: 'load' }); await p.waitForSelector('section.win'); await p.waitForTimeout(1500); await p.evaluate(DZIEWIEC); await p.reload({ waitUntil: 'load' }); await p.waitForSelector('section.win'); await p.waitForTimeout(2500); return p; };
   const stan = p => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('jaskinia:v3')), leaf = (n, o = []) => { if (!n) return o; if (n.t === 'w') o.push(n.id); else { leaf(n.a, o); leaf(n.b, o); } return o; };
     return { cur: s.cur, n: s.spaces.map(x => x.name), id: s.spaces.map(x => x.id), w: s.spaces.map(x => [...leaf(x.L.tree), ...x.L.floats.map(f => f.id)]), typ: s.spaces.map(x => Object.fromEntries(Object.entries(x.L.wins).map(([k, v]) => [k, v.type]))) }; });

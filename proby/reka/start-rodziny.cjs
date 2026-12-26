@@ -5,7 +5,7 @@ const [BAZA, W, H, OUT] = [process.argv[2], +(process.argv[3] || 1500), +(proces
 const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + d : '')); };
 (async () => {
   const b = await chromium.launch(), bledy = [], ctx = await b.newContext({ viewport: { width: W, height: H } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} });
   await ctx.route('**/*', r => ['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' }));
   const p = await ctx.newPage(); p.on('pageerror', e => bledy.push(e.message));
   const wejdz = async () => { await p.waitForSelector('.prz-k', { timeout: 30000 }); for (let i = 0, a = '', n = 0; i < 40 && n < 4; i++) { const t = await p.evaluate(() => { const A = [...window.__PRZESTRZEN.values()][0]; return JSON.stringify(Object.values(A.cele()).map(r => [r.x, r.y, r.w].map(Math.round))); }); n = t === a ? n + 1 : 0; a = t; await p.waitForTimeout(400); } };

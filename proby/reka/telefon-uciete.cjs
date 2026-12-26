@@ -12,7 +12,7 @@ async function kontekst(b, opcje, zPodpowiedzia) {
   const ctx = await b.newContext(opcje);
   await ctx.route('**/*', r => ['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' }));
   await ctx.route(u => !u.href.startsWith(BAZA), r => r.request().resourceType() === 'document' ? r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>gra</title><body style="background:#123">gra</body>' }) : r.fallback());
-  if (!zPodpowiedzia) await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
+  if (!zPodpowiedzia) await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} });
   const p = await ctx.newPage(); const bledy = []; p.on('pageerror', e => bledy.push(e.message));
   ctx.on('page', np => { if (np !== p) np.close().catch(() => {}); });
   await p.goto(BAZA + '/jaskinia/', { waitUntil: 'networkidle' }); await p.waitForTimeout(1600);

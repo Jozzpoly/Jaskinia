@@ -11,7 +11,7 @@ const SZEROKOSCI = [['1366', 1366, 768], ['1024', 1024, 768], ['960', 959, 950],
   const wejdz = async (w, h, jak, { hint = false, hash = '#start' } = {}) => {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: !!jak, isMobile: jak === 'telefon' });
     await ctx.route('**/*', q => (q.request().url().startsWith(BAZA) || q.request().url().startsWith('data:') ? q.continue() : q.fulfill({ status: 404, body: '' })));
-    if (!hint) await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch { /* a sandboxed frame of a game has no storage */ } });
+    if (!hint) await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch { /* a sandboxed frame of a game has no storage */ } });
     const p = await ctx.newPage(); p.on('pageerror', e => bledy.push(e.message));
     await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'domcontentloaded' });
     await p.goto(BAZA + '/jaskinia/' + hash, { waitUntil: 'networkidle' }); await p.waitForTimeout(2500);
