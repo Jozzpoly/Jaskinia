@@ -23,6 +23,11 @@ function rodzNaloz() {
 }
 /* new data from the house (53-dane-zywe.js): they carry the families as the agents set them, his go over them again */
 function rodzNoweDane() { rodzDane = null; rodzNaloz(); }
+/* A guest has no settings of his in the house, so the map learned the families only when Start was opened, and shuffled itself then under his eyes (26 Dec). Start's rule is read once, a moment after the page */
+function rodzDlaGoscia() {
+  if (miejsceJa !== false || !hasMiejsce() || rodzMowil) return;
+  setTimeout(() => { if (!rodzMowil && !document.hidden && allIds().some(id => ['mapa', 'kataster', 'sciana', 'spis'].includes(L.wins[id].type))) przLaduj().then(przZapisStart).catch(err => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', bezSieci(err).slice(0, 80)))); }, 1200);
+}
 /* Start says what he has there now: the rule of the layout on it, with projects by the house's ids */
 function rodzZeStartu(z) {
   const R0 = obj(z.obraz().regula), ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, poId = new Map(REPOS.map(r => [ids[r.name] || r.name, r.name])), mowi = {};

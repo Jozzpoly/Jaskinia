@@ -34,7 +34,7 @@ async function kontekst(b, wlasciciel, opcje) {
     if (u.pathname === '/api/srodowisko/ruch' && req.method() === 'POST') { posty.push(JSON.parse(req.postData() || '{}')); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, skutek: 'polozone' }) }); }
     return ['GET', 'HEAD'].includes(req.method()) ? r.continue() : r.fulfill({ status: 405, body: '' });
   });
-  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} });
   return { ctx, posty };
 }
 

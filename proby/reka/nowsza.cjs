@@ -4,7 +4,7 @@ const { chromium } = require('playwright'), fs = require('fs'), [BAZA, OUT] = [p
 let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 300) : '')); }, s = (n) => new Promise((f) => setTimeout(f, n * 1000));
 (async () => {
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce' }), bledy = []; let znak = '"ten-plik"', pytania = 0, wejscia = 0; // dom na komputerze nie podaje znaku pliku, a ten na Cloudflare podaje: tu mówi go próba
-  await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch { /* */ } }); await c.route((u) => !u.href.startsWith(BAZA), (r) => r.abort());
+  await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch { /* */ } }); await c.route((u) => !u.href.startsWith(BAZA), (r) => r.abort());
   await c.route('**/jaskinia/jaskinia.js', (r) => { if (r.request().method() !== 'HEAD') return r.continue(); pytania++; return r.fulfill({ status: 200, headers: { etag: znak } }); });
   { const p = await c.newPage(); await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' }); await p.close(); }
   const p = await c.newPage(); p.on('pageerror', (e) => bledy.push(e.message.slice(0, 160))); p.on('load', () => wejscia++); await p.goto(BAZA + '/jaskinia/#przeglad', { waitUntil: 'load' }); await p.waitForFunction(() => window.__JASK && window.__JASK.store, null, { timeout: 30000 }); await s(7);

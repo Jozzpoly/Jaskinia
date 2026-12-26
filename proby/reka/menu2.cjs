@@ -4,7 +4,7 @@ const [BAZA, W, H] = [process.argv[2], +(process.argv[3] || 1366), +(process.arg
 const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + d : '')); };
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: W, height: H } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} });
   await ctx.route('**/*', r => ['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' }));
   const p = await ctx.newPage(); const bledy = []; p.on('pageerror', e => bledy.push(e.message));
   await p.goto(BAZA + '/jaskinia/', { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);

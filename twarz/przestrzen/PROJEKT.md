@@ -44,7 +44,7 @@ Stare okna `mapa` i `sciana` zostają, dopóki jego ręka nie uzna, że Przestrz
 | doganianie po numerze aktu | `public/warsztat/doganianie.mjs` | bez zmian |
 | pokrętła jako deklaracje, ustawienia jako dane | `public/pokretla.mjs`; w domu `zestaw/1`, `profil/1` | bez zmian |
 | mięsistość strojona z presetami, informacje przy przesuwaniu, skład karty, „?” z językiem gestów | Ściana druga (wspólna pamięć: `rundy/2026-11-16-sciana-druga/szablon.html`, opis w `README.md`) | przenieść liczby i zachowania, które pochwalił; naiwne części (stały pył, fala, losowy obrót) zastąpić przyczyną z gestu |
-| karteczki | `public/pracownia/karteczki.mjs` | warstwa 2 |
+| karteczki | dawna Pracownia (`public/pracownia/karteczki.mjs`, usunięta 26 XII) | warstwa 2 |
 | para A/B, rentgen gałęzi, okna światów | `public/warsztat/`, `public/okna-swiatow.mjs`, `public/gospodarz-okna.mjs` | warstwa 6 |
 | liczby podłogi (rozmiar karty z miary, progi, gesty) | `twarz/jaskinia/30-wall.js`, `twarz/app.js` | wartości domyślne danych reguły, nie stałe w kodzie |
 

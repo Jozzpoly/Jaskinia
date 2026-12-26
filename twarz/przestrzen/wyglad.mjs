@@ -9,7 +9,7 @@
 // pomocnicze: kopie z `dom.mjs`, żeby wygląd nie importował ręki
 const ok = (n) => typeof n === 'number' && Number.isFinite(n);
 const tnij = (v, a, b) => Math.max(a, Math.min(b, v));
-function h(tag, a = null, ...dzieci) {
+export function h(tag, a = null, ...dzieci) {
   const e = document.createElement(tag);
   if (a) for (const [k, v] of Object.entries(a)) {
     if (v == null || v === false) continue;
@@ -468,7 +468,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         k.el.classList.toggle('gasnie', !!gasnie);
         const b = k.pol ? barwyPolozonej(k, stan) : barwy(k.stopien, wk, stan, k.ash);
         const kb = k.kb;
-        kb.style.background = b.plyta;
+        kb.style.backgroundColor = b.plyta; // sam kolor: skrót „background” kasował kreskowanie pustych i zakończonych, które legenda obiecuje (26 XII)
         // tanie przejście: tusz i cichy tusz dziedziczy cała treść rzeczy (przeliczenie stylu wszystkich potomków), więc
         // zmieniają się raz, po przejściu; płyta płynie w każdej klatce
         if (!tanio || !k.tuszOst) { kb.style.color = b.tusz; kb.style.setProperty('--cichy', b.cichy); k.tuszOst = true; }

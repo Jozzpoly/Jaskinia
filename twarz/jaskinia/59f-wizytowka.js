@@ -83,7 +83,7 @@ function wizytowka() {
           box.checked = !!z[k]; return h('div', { class: 'wiz-k' + (z[k] ? ' ok' : ''), 'data-i': i }, h('label', null, box, h('span', { text: k })), wzSlowo(c, k, i));
         })) : null,
         d.patrzyl && ruch && ruch.length ? h('div', { class: 'wiz-r' }, h('h4', { text: t('Od Twojego ostatniego spojrzenia') }), h('ul', null, ruch.map(x => h('li', { text: x })))) : d.patrzyl && ruch ? h('p', { class: 'wiz-cisza', text: t('Od Twojego ostatniego spojrzenia nic się nie ruszyło.') }) : null,
-        d.nowa ? h('p', { class: 'wiz-nowsza' }, t('Jest nowsza wersja. '), h('button', { class: 'btn mini', type: 'button', text: t('Pokaż ją'), onclick: async () => { const { d: o } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + d.id).catch(() => ({})); if (o && o.rzecz) pulpitWez(sp, o.rzecz); } })) : null),
+        d.nowa ? h('p', { class: 'wiz-nowsza' }, t('Jest nowsza wersja. '), h('button', { class: 'btn mini', type: 'button', text: t('Pokaż ją'), onclick: () => pulpitNowsza(sp) })) : null),
       h('footer', { class: 'wiz-n' },
         d.swiezy ? h('button', { class: 'btn wiz-biore', type: 'button', text: t('Biorę'), title: t('Zostaje u Ciebie; po prostu pracuj'), onclick: () => { delete d.swiezy; stan('pigulka'); updateUndoUI(); } }) : null,
         d.swiezy ? h('button', { class: 'btn ghost wiz-nie', type: 'button', text: t('Nie teraz'), title: t('Zakładka znika, stanowisko zostaje w domu') + ' (Ctrl+Z)', onclick: () => pulpitNieTeraz(sp) }) : null,
@@ -98,7 +98,7 @@ function wizytowka() {
    windows, with half of the desk empty below) */
 function wzWolne(W, H0, w, hh) {
   const sr = stage.getBoundingClientRect(), l = [];
-  for (const id of allIds()) { const r = RT.get(id) && RT.get(id).rect; if (r) l.push([r.x, r.y, r.w, r.h, 1], [r.x, r.y, r.w, 36, 6]); }
+  for (const id of L.max ? [L.max] : allIds()) { const r = RT.get(id) && RT.get(id).rect; if (r) l.push([r.x, r.y, r.w, r.h, id === L.focus ? 5 : 1], [r.x, r.y, r.w, 36, 6], [r.x + r.w - 170, r.y, 170, 36, 60]); } // most of all the buttons that close and hide it
   for (const k of stage.querySelectorAll('#podloga .prz-k')) { const r = k.getBoundingClientRect(); if (r.width) l.push([r.left - sr.left, r.top - sr.top, r.width, r.height, 2]); }
   let naj = null; const srodek = (W - w) / 2;
   for (let y = 8; y <= Math.max(8, H0 - hh - 44); y += 16) for (let x = 12; x <= Math.max(12, W - w - 12); x += 16) {
@@ -106,6 +106,15 @@ function wzWolne(W, H0, w, hh) {
     if (!naj || koszt < naj.koszt) naj = { koszt, x, y };
   }
   return { x: +((naj.x + w / 2) / W).toFixed(4), y: +(naj.y / H0).toFixed(4) };
+}
+/* a window that came later stands with its buttons under the card: nobody has put the card there by hand, so it is the card that gives way (26 Dec: the cross of a window lay under it, three times in one evening).
+   A window he has just opened is what he wants to see, so the card leaves the whole of it; a click in one that stood here before moves nothing */
+function wzZawadza(el) {
+  const id = L.max || L.focus, r = id && L.wins[id] && RT.get(id) && RT.get(id).rect; if (!r || !r.w) return false;
+  const x = parseFloat(el.style.left), y = parseFloat(el.style.top); if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+  const nachodzi = (a, b, c, e) => Math.max(0, Math.min(x + el.offsetWidth, a + c) - Math.max(x, a)) * Math.max(0, Math.min(y + el.offsetHeight, b + e) - Math.max(y, b));
+  const znane = WZ.okna && WZ.okna.sp === space.id ? WZ.okna.id : null, nowe = !!znane && !znane.has(id); WZ.okna = { sp: space.id, id: new Set(allIds()) };
+  return nachodzi(r.x + r.w - 170, r.y, 170, 34) > 16 || nowe && nachodzi(r.x, r.y, r.w, r.h) > 0.2 * r.w * r.h;
 }
 /* where he put it, in parts of the stage (the middle of its upper edge), never further out than a strip he can catch */
 function wzMiejsce() {
@@ -117,6 +126,7 @@ function wzMiejsce() {
     d.gdzie = wzWolne(W, H0, w, hh); persist();
   }
   WZ.odkad = 0; el.style.visibility = '';
+  if (d && d.gdzie && !phone && !drag && !Number.isFinite((L.stanowisko || {}).x) && d.karta === 'pelna' && wzZawadza(el)) { d.gdzie = wzWolne(W, H0, w, hh); persist(); }
   const s = { ...(d && d.gdzie), ...(L && L.stanowisko) };
   const x = Number.isFinite(s.x) ? s.x * W - w / 2 : (W - w) / 2, y = Number.isFinite(s.y) ? s.y * H0 : 8;
   el.style.left = Math.round(Math.max(4, Math.min(W - w - 4, x))) + 'px'; el.style.top = Math.round(Math.max(4, Math.min(H0 - Math.min(hh, 40) - 4, y))) + 'px';

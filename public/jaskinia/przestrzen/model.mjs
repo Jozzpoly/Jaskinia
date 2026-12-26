@@ -9,7 +9,7 @@
 //
 // API: const m = utworzModel({ uklad, reka, drabina, kolor });  (runda 2: stan ciekły jako trwałe drzewo cięć)
 //   m.STALE, m.MIARY                          liczby podłogi (stara Ściana 30-wall.js, Mapa app.js), jedno miejsce
-//   m.rozmiarZMiary(rzecz, miara, max)        {w, h} karty z miary, jak stara Ściana (30-wall.js:33–41)
+//   m.rozmiarZMiary(rzecz, miara, max)        {w, h} karty z miary, jak stara Ściana (30-wall.js, sizeOf)
 //   m.maxMiary(rzeczy, miara)                 największa miara (co najmniej 1): mianownik rozmiarZMiary
 //   m.wagaRzeczy(rzecz, miara, poprawka)      (√miara + 4) × poprawka z ręki (0,2–6), jak Mapa (app.js:422)
 //   m.rozmiarRzeczy(rzecz, miejsce, miara, max)  rozmiar w stanie stałym: szer/wys z ręki wygrywa, inaczej miara × skala
@@ -77,11 +77,12 @@
 // trzymają LEWY GÓRNY RÓG ({id, x, y, w, h}), jak silnik ręki i Warsztat; stanDlaReki i zAktuReki przenoszą je bez zmiany.
 
 const zamroz = (o) => Object.freeze(o);
+const ZROSLE = /^\S*\p{Ll}\p{Lu}\S*$/u, rozetnij = (t) => String(t).replace(/(\p{Ll})(?=\p{Lu})/gu, '$1\u2009'), zlacz = (u) => ({ ...u, linie: u.linie.map((l) => l.replace(/\s+/g, '')) });
 
 export const STALE = zamroz({
-  // 30-wall.js:33–41: rozmiar karty z miary; ręczny wygrywa
+  // 30-wall.js, sizeOf: rozmiar karty z miary; ręczny wygrywa
   karta: zamroz({ baza: 150, zakres: 210, proporcja: 0.62, zero: zamroz({ w: 118, h: 98 }), rowno: zamroz({ w: 176, h: 116 }) }),
-  // 30-wall.js:18 i :67–104 (arrangeGroups z ramkami): półki rodzin
+  // 30-wall.js, arrangeGroups z ramkami: półki rodzin
   polki: zamroz({ pad: 22, etykieta: 36, miedzyRodzinami: 54, odstep: 18, ksztalty: zamroz([0.7, 1, 1.35, 1.8, 2.4]), proporcje: 1.6 }),
   // swiat.mjs:12 (zgodność z dawnym Startem przy odczycie `skala`)
   skala: zamroz({ min: 0.4, max: 4 }),
@@ -110,6 +111,7 @@ export const LICZBY_DOMYSLNE = zamroz({
   wagaStala: 4, wagaMin: 0.2, wagaMax: 6,
   polkiMargines: 6, polkiEtykieta: 22, polkiMiedzyRodzinami: 20, polkiOdstep: 8, polkiProporcje: 1.7, polkiKsztalty: zamroz([0.7, 1, 1.35, 1.8, 2.4]),
   odstep: 6, naglowekWys: 22, naglowekMinSzer: 60, naglowekMinWys: 66, minPas: 12,
+  kafelMinSzer: 86, kafelMinWys: 46, // tyle potrzebuje kafel, żeby imię stało w poziomie; patrz ukladCiekly
   // drobne: kafel mniejszy niż ok. 64×40 px (z zapasem na proporcje, 3200 px²) idzie do dzielnicy drobnych (oko 1b; do rundy 4: 48×32)
   drobneMinPole: 3200, drobneUdzial: 0.25, progPrzebudowy: 0.25,
   posturaDoPionu: 0.9, posturaDoPoziomu: 1.1,
@@ -219,7 +221,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
 
   // --- stan stały -------------------------------------------------------------------------------------------------
   const kluczRodziny = (r) => (typeof r.rodzina === 'string' && r.rodzina ? r.rodzina : '');
-  // Półki stara Ściana (30-wall.js:48–66) bez zmian w rachunku.
+  // Półki stara Ściana (30-wall.js, shelfPack i bestShelf) bez zmian w rachunku.
   function shelfPack(items, maxW, gap) {
     let x = 0, y = 0, rowH = 0, W = 0;
     for (const it of items) {
@@ -238,7 +240,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     }
     return { ...shelfPack(items, best.w, gap), score: best.score };
   }
-  // arrangeGroups (30-wall.js:67–92) z ramkami; kolejność niezależna od wejścia: rzeczy w rodzinie po wysokości,
+  // arrangeGroups (30-wall.js) z ramkami; kolejność niezależna od wejścia: rzeczy w rodzinie po wysokości,
   // szerokości i id, rodziny po wysokości bloku, nazwie i kluczu.
   function polki(grupy, rozmiar, proporcje, L = DOMYSLNE) {
     const PAD = L.polkiMargines, LAB = L.polkiEtykieta, FG = L.polkiMiedzyRodzinami, WGAP = L.polkiOdstep;
@@ -492,7 +494,10 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   // mają wagę, każda dostaje co najmniej min(L/4, minPas) px, gdzie L to długość pola w poprzek cięcia; bez tego rzecz
   // o poprawce 0,2 obok rzeczy o poprawce 6 dostawałaby pas węższy niż odstęp. Strona o wadze 0 (rzeczy już nie ma) nie
   // dostaje nic. Nagłówek dzielnicy rośnie ciągle (rampa wyżej).
-  function ukladCiekly({ drzewo = null, regula = null, rzeczy = [], okno, miara = null, wagi = null, odstep: odstepJawny = null, naglowek = null, minPas: minPasJawny = null, postura: jawna = null, poprzedniaPostura = null, liczby = null, nazwyRodzin = null } = {}) {
+  // Od 26 XII najmniejsze pole liczy się z tego, co po danej stronie stoi: tyle, żeby każde imię leżało w poziomie (kafelMinSzer × kafelMinWys na kafel, plus nazwa rodziny).
+  // Na jego Starcie FrameMatter i Splat Game Lab miały po 24 px, a jeden kafel 14 px wysokości i żadnego imienia. Gdy na wszystkich nie starcza (potrzeby od 0,75 do 1,25
+  // długości), reguła gaśnie płynnie i wracają same wagi. Linia pociągnięta ręką (`reka`) tego nie słucha: wąski z jego ręki zostaje wąski.
+  function ukladCiekly({ drzewo = null, regula = null, rzeczy = [], okno, miara = null, wagi = null, odstep: odstepJawny = null, naglowek = null, minPas: minPasJawny = null, postura: jawna = null, poprzedniaPostura = null, liczby = null, nazwyRodzin = null, bezPotrzeb = false } = {}) {
     const W = okno && ok(okno.w) ? okno.w : 0, H = okno && ok(okno.h) ? okno.h : 0;
     const R = regula || {};
     // nazwa rodziny idzie z danych (albo z jego ręki), nie z drzewa: drzewo pamięta tę, z którą powstało, więc zmieniona nazwa stała tu po staremu (24 XII)
@@ -506,7 +511,13 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     if (!korzen || W <= 0 || H <= 0) return wynik;
     const poId = new Map(rzeczy.map((r) => [r.id, r]));
     const wg = wagiWezlow(poId, miara || R.miara || 'a28', wagi || R.wagi, L);
-    const NG = NAGLOWEK(naglowek, L);
+    const NG = NAGLOWEK(naglowek, L), pamPotrzeb = new Map(), starcza = bezPotrzeb || !(L.kafelMinSzer + L.kafelMinWys > 0) ? 0 : tnij((W * H - 300e3) / 150e3, 0, 1); // na telefonie nie ma z czego dawać: tam rządzą same wagi (te same progi co STALA_MALEGO_OKNA)
+    const potrzeba = (n) => { // [szer, wys] najmniejszego pola, w którym każdy po tej stronie ma swoje imię
+      if (pamPotrzeb.has(n)) return pamPotrzeb.get(n);
+      let v; if (!(wg(n) > 0)) v = [0, 0]; else if ('r' in n) v = [L.kafelMinSzer, L.kafelMinWys]; else if ('g' in n) { const q = potrzeba(n.w); v = [q[0], q[1] + (n.nag === false ? 0 : NG.wys)]; }
+      else { const a = potrzeba(n.a), b = potrzeba(n.b); v = n.d === 'x' ? [a[0] + b[0], Math.max(a[1], b[1])] : [Math.max(a[0], b[0]), a[1] + b[1]]; }
+      pamPotrzeb.set(n, v); return v;
+    };
     const idz = (n, x, y, w, h, sc, dz) => {
       if ('r' in n) {
         if (!poId.has(n.r)) return;
@@ -528,8 +539,12 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
       if (!(wa > 0)) r = 0; else if (!(wb > 0)) r = 1;
       else {
         r = wa / tot;
-        const L = n.d === 'x' ? w : h;
-        if (L > 0) { const p = Math.min(L / 4, minPas) / L; r = tnij(r, p, 1 - p); }
+        const dl = n.d === 'x' ? w : h, os = n.d === 'x' ? 0 : 1;
+        if (dl > 0) {
+          const p = Math.min(dl / 4, minPas) / dl; r = tnij(r, p, 1 - p);
+          const pa = n.reka ? 0 : potrzeba(n.a)[os], pb = n.reka ? 0 : potrzeba(n.b)[os], k = pa + pb > 0 ? starcza * tnij((1.25 - (pa + pb) / dl) / 0.5, 0, 1) : 0;
+          r = tnij(r, (pa * k) / dl, 1 - (pb * k) / dl);
+        }
       }
       if (n.d === 'x') {
         idz(n.a, x, y, w * r, h, sc + 'a', dz); idz(n.b, x + w * r, y, w * (1 - r), h, sc + 'b', dz);
@@ -552,7 +567,6 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   }
 
   // --- drzewo w regule: kiedy powstaje, kiedy się odbudowuje, jak przyjmuje nowe rzeczy ----------------------------------
-  const kopiaDrzewa = (d) => (d ? JSON.parse(JSON.stringify(d)) : d);
   const wezel = (korzen, sciezka) => { let n = korzen; for (const c of sciezka || '') { if (!n) return null; n = c === 'a' ? n.a : c === 'b' ? n.b : n.w; } return n || null; };
   function bez(n, id) {
     if (!n) return null;
@@ -676,7 +690,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   }
   const zUdzialami = (n, W, wg) => { if ('r' in n || 'g' in n) return oWadze(n, W, wg); const { f, ...k } = n; return { ...k, a: zUdzialami(n.a, W * f, wg), b: zUdzialami(n.b, W * (1 - f), wg) }; };
   function bezPaskow(korzen, kontekst, wg) {
-    const u = ukladCiekly({ ...kontekst, drzewo: { korzen } }), luzny = (n) => ('r' in n ? false : 'g' in n ? /^luzem:/.test(n.g) : luzny(n.a) && luzny(n.b)), zbierz = (n, out = []) => { if ('g' in n) out.push(n); else { zbierz(n.a, out); zbierz(n.b, out); } return out; };
+    const u = ukladCiekly({ ...kontekst, drzewo: { korzen }, bezPotrzeb: true }), luzny = (n) => ('r' in n ? false : 'g' in n ? /^luzem:/.test(n.g) : luzny(n.a) && luzny(n.b)), zbierz = (n, out = []) => { if ('g' in n) out.push(n); else { zbierz(n.a, out); zbierz(n.b, out); } return out; };
     const zReki = (n) => !('g' in n) && !('r' in n) && (!!n.reka || zReki(n.a) || zReki(n.b)), pole = (n) => { const R = liscie(n).map((id) => u.komorki.get(id)).filter(Boolean); return R.length ? obrys(R) : null; };
     const idz = (n) => {
       if (!n || 'r' in n || 'g' in n) return n;
@@ -1231,6 +1245,11 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
       const u4 = ulozImieRzeczy(String(tytul).replace(/(\S)-(?=\S)/g, '$1-\u2009'), s, karta, pole, mierz, { szerokosci, maxLinie, pionSzer: 0, pionProporcja: Infinity, trzy: false });
       if (u4) return bezLacz(u4);
     }
+    // jeden wyraz zrośnięty z dwóch („MinecraftLike”) też łamie się, zanim stanie bokiem (26 XII; do tego dnia dopiero w ostatnim ratunku)
+    if (!w0 && trzy && !pion && ZROSLE.test(String(tytul))) {
+      const u5 = ulozImieRzeczy(rozetnij(tytul), s, karta, pole, mierz, { szerokosci, maxLinie, pionSzer: 0, pionProporcja: Infinity, trzy: false, ratuj: false });
+      if (u5) return zlacz(u5);
+    }
     if (!w0 && !pion && trzy && karta.h >= 1.6 * karta.w) { pion = true; w0 = sprobuj(true); }
     if (!w0 && trzy && maxLinie === 2 && !pion) {
       const t3 = /\S-\S/.test(String(tytul)) ? String(tytul).replace(/(\S)-(?=\S)/g, '$1-\u2009') : tytul;
@@ -1242,8 +1261,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     // kroju (oś szerokości sięga 50%), a gdy jest choć trochę wyższy niż szeroki, kładzie je wzdłuż boku. Pozostałe zostają przy dwóch szerokościach.
     if (!w0 && ratuj) {
       const dalej = (o, n = tytul) => ulozImieRzeczy(n, s, karta, pole, mierz, { maxLinie, ratuj: false, ...o }), poz = { pionSzer: 0, pionProporcja: Infinity };
-      const zrosle = /^\S*\p{Ll}\p{Lu}\S*$/u.test(String(tytul)) ? String(tytul).replace(/(\p{Ll})(?=\p{Lu})/gu, '$1\u2009') : null;
-      for (const sz of zrosle ? [szerokosci, [62.5]] : []) { const z = dalej({ szerokosci: sz, trzy: false, ...poz }, zrosle); if (z) return { ...z, linie: z.linie.map((l) => l.replace(/\s+/g, '')) }; }
+      for (const sz of ZROSLE.test(String(tytul)) ? [szerokosci, [62.5]] : []) { const z = dalej({ szerokosci: sz, trzy: false, ...poz }, rozetnij(tytul)); if (z) return zlacz(z); }
       return dalej({ szerokosci: [62.5], ...poz }) || (karta.h > karta.w ? dalej({ szerokosci: [75, 62.5], pionSzer: Infinity, pionProporcja: 1 }) : null)
         // na życzenie twarzy, gdy całe nie mieści się w żaden sposób: tyle pierwszych słów, ile wchodzi („Box3D…”)
         || (utnij ? String(tytul).split(/\s+/).slice(0, -1).reduceRight((u, _, i, L) => u || dalej({ szerokosci: [75, 62.5], ...poz }, L.slice(0, i + 1).join(' ') + '…'), null) : null)
@@ -1263,48 +1281,49 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
 
   // --- „Leży tu, bo” -------------------------------------------------------------------------------------------------
   const MIES = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-  const kiedyTekst = (iso) => {
+  const kiedyTekst = (iso, en = false) => {
     const d = new Date(iso);
     if (!iso || Number.isNaN(d.getTime())) return '';
-    return ` ${d.getUTCDate()} ${MIES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+    return en ? ` on ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}` : ` ${d.getUTCDate()} ${MIES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
   };
+  const bezSlownika = (s, ...a) => s.replace(/\{(\d)\}/g, (_, i) => a[i]);
   const NAZWY_MIAR = { a28: 'aktywności z 28 dni', a90: 'aktywności z 90 dni', c: 'liczby commitów', br: 'liczby gałęzi', eq: 'po równo' };
   // Zdanie zaczyna się od stanu, o którym mówi (R2, 15 XII: Muse czytał „Wypełnia okno…” i „Nikt jej jeszcze nie położył…”
   // jako sprzeczność, bo oba brzmiały jak prawda o całej rzeczy).
   function lezyTuBo(rzecz, miejsce, regula, opcje = {}) {
-    const s = lezyTuBoGole(rzecz, miejsce, regula, opcje);
-    return (opcje.stan === 'ciekly' ? 'W stanie ciekłym (mozaika): ' : 'W stanie stałym: ') + s.charAt(0).toLocaleLowerCase('pl') + s.slice(1);
+    const t = opcje.t || bezSlownika, s = lezyTuBoGole(rzecz, miejsce, regula, { ...opcje, t });
+    return (opcje.stan === 'ciekly' ? t('W stanie ciekłym (mozaika)') : t('W stanie stałym')) + ': ' + s.charAt(0).toLocaleLowerCase('pl') + s.slice(1);
   }
   // waga miejsca, które rzecz zajmuje: iloczyn m od korzenia do niej, bez dzielnicy drobnych (tę waży budowa, nie ręka)
   const wagaMiejsca = (n, id, m = 1) => (!n ? null : 'r' in n ? (n.r === id ? m * mnoznik(n) : null) : 'g' in n ? wagaMiejsca(n.w, id, m * (n.g === 'drobne' ? 1 : mnoznik(n))) : wagaMiejsca(n.a, id, m * mnoznik(n)) ?? wagaMiejsca(n.b, id, m * mnoznik(n)));
-  function lezyTuBoGole(rzecz, miejsce, regula, { stan = 'staly', nazwa = (k) => k, ja = null, odsunieta = false, przeniesiona = false } = {}) {
+  function lezyTuBoGole(rzecz, miejsce, regula, { stan = 'staly', nazwa = (k) => k, ja = null, odsunieta = false, przeniesiona = false, t, en = false } = {}) {
     const R = regula || {};
     const id = rzecz && rzecz.id;
-    const kto = (k) => (k ? nazwa(k) || k : 'ktoś');
+    const kto = (k) => (k ? nazwa(k) || k : t('ktoś'));
     if (stan === 'ciekly') {
-      const miara = NAZWY_MIAR[R.miara] || NAZWY_MIAR.a28;
+      const miara = t(NAZWY_MIAR[R.miara] || NAZWY_MIAR.a28);
       // ręka zmienia wielkość linią (waga rzeczy) albo przestawieniem (rzecz bierze pole miejsca, na które ją puszczono)
       const wg = (R.wagi && ok(R.wagi[id]) && Math.abs(R.wagi[id] - 1) > 1e-9) || Object.values(R.drzewa || {}).some((d) => Math.abs((wagaMiejsca(d && d.korzen, id) ?? 1) - 1) > 1e-6);
-      const wielkosc = R.miara === 'eq' ? 'wszystkie po równo' : `większe według ${miara}`;
+      const wielkosc = R.miara === 'eq' ? t('wszystkie po równo') : t('większe według {0}', miara);
       const czesci = [];
-      if (przeniesiona) czesci.push('ręka przeniosła ją do innej rodziny');
-      else if (R.z === 'reka') czesci.push('układ okna ułożyła ręka');
-      if (wg) czesci.push('ręka zmieniła jej wielkość');
-      if (czesci.length) return `Wypełnia okno według reguły (${wielkosc}); ${czesci.join(', a ')}.`;
-      return `Wypełnia okno według reguły: ${wielkosc}, sąsiedzi jak w układzie z ręki.`;
+      if (przeniesiona) czesci.push(t('ręka przeniosła ją do innej rodziny'));
+      else if (R.z === 'reka') czesci.push(t('układ okna ułożyła ręka'));
+      if (wg) czesci.push(t('ręka zmieniła jej wielkość'));
+      if (czesci.length) return t('Wypełnia okno według reguły ({0}); {1}.', wielkosc, czesci.join(t(', a ')));
+      return t('Wypełnia okno według reguły: {0}, sąsiedzi jak w układzie z ręki.', wielkosc);
     }
     const m = miejsce || null;
     if (!m || !ok(m.x) || !ok(m.y)) {
       return odsunieta
-        ? 'Nikt jej jeszcze nie położył ręką: reguła trzyma rodziny razem, a tę odsunęła spod rzeczy położonej ręką.'
-        : 'Nikt jej jeszcze nie położył ręką: reguła trzyma rodziny razem, większe wyżej.';
+        ? t('Nikt jej jeszcze nie położył ręką: reguła trzyma rodziny razem, a tę odsunęła spod rzeczy położonej ręką.')
+        : t('Nikt jej jeszcze nie położył ręką: reguła trzyma rodziny razem, większe wyżej.');
     }
-    const kiedy = kiedyTekst(m.kiedy);
-    const od = m.od && m.od !== m.kto ? `, a miejsce wymyślił ${kto(m.od)}` : '';
-    if (m.zrodlo === 'agent') return `Położył ją tu agent ${kto(m.kto)}${kiedy}${od}.`;
-    if (m.zrodlo === 'propozycja') return `To miejsce proponuje ${kto(m.kto)}${kiedy}; czeka na decyzję.`;
-    if (m.zrodlo === 'regula') return `Położyła ją tu reguła${m.kto ? ` włączona przez ${kto(m.kto)}` : ''}${kiedy}.`;
-    return ja && m.kto === ja ? `Położyłeś ją tu${kiedy}${od}.` : `Położył ją tu ${kto(m.kto)}${kiedy}${od}.`;
+    const kiedy = kiedyTekst(m.kiedy, en);
+    const od = m.od && m.od !== m.kto ? t(', a miejsce wymyślił {0}', kto(m.od)) : '';
+    if (m.zrodlo === 'agent') return t('Położył ją tu agent {0}.', kto(m.kto) + kiedy + od);
+    if (m.zrodlo === 'propozycja') return t('To miejsce proponuje {0}; czeka na decyzję.', kto(m.kto) + kiedy);
+    if (m.zrodlo === 'regula') return m.kto ? t('Położyła ją tu reguła włączona przez {0}.', kto(m.kto) + kiedy) : t('Położyła ją tu reguła{0}.', kiedy);
+    return ja && m.kto === ja ? t('Położyłeś ją tu{0}.', kiedy + od) : t('Położył ją tu {0}.', kto(m.kto) + kiedy + od);
   }
 
   // --- most do silnika ręki ------------------------------------------------------------------------------------------

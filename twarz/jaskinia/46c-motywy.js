@@ -23,7 +23,7 @@ const MOTYWOW = 40; // as many as the preferences take (00-base.js); the next on
 function motywZrob(punkt) {
   if (Object.keys(obj(prefs.motywy)).length >= MOTYWOW) return void jtoast(t('Masz już {0} swoich motywów, więcej się nie mieści. Usuń któryś, a zrobisz następny.', MOTYWOW), { label: t('Pokaż'), act: () => openSettings('wyglad') }, 9000);
   const baza = prefs.theme;
-  promptPop(null, t('Nazwa Twojego motywu'), t('Mój {0}', motywTu() ? motywTu().n.replace(/^Mój /, '') : motywNazwa()), v => {
+  promptPop(null, t('Nazwa Twojego motywu'), t('{0} po mojemu', motywTu() ? motywTu().n.replace(/^Mój | po mojemu$/g, '') : motywNazwa()), v => {
     const n = String(v || '').trim().slice(0, 40); if (!n) return; let id; do id = 'm' + Array.from({ length: 7 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join(''); while (obj(prefs.motywy)[id]);
     const st = { ...obj(prefs.stroj)[strojKlucz()] }, cofnij = motywZmien(x => { x.motywy[id] = { n, baza, scheme: prefs.scheme, life: prefs.life, zap: { scheme: prefs.scheme, life: prefs.life, stroj: { ...st } } }; if (Object.keys(st).length) x.stroj[id] = st; x.motyw = id; });
     jtoast(t('„{0}” jest Twój. Psuj śmiało: „Wróć do zapisanego” oddaje to, co widzisz teraz.', n), { label: t('Cofnij'), act: cofnij }, 9000);

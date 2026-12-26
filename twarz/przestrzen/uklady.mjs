@@ -9,6 +9,7 @@
 // reguła niesie `uklad: {id, nazwa}`, czyli który z nich teraz widać; pozostałe leżą obok jako własne rzeczy widok/1 z `uklad.z` = id Startu. Przejście z A do B
 // zapisuje A tak, jak je zostawił, więc próba niczego nie niszczy. `uklad.punkt` to stan, do którego wraca „Wróć do zapamiętanego”.
 
+import { kanon } from './stan.mjs';
 import { malujMini, czysteTlo } from './tlo.mjs';
 import { czystyWpis, jestPolozona, wielkoscPolozonej } from './polozone.mjs';
 
@@ -136,7 +137,6 @@ const zDokumentu = (c) => { const u = (c && c.uklad) || {}; return { miejsca: Ob
 export const cechyUkladu = (u, start) => { const d = dokument(u.migawka); return { nazwa: String(u.nazwa).slice(0, 80), opis: 'Układ zakładki Start, zapisany z ręki.', uklad: { ...d.uklad, z: start, klucz: u.id, ...(u.wzor ? { wzor: u.wzor } : {}), ...(typeof u.zrodlo === 'string' ? { zrodlo: u.zrodlo } : {}), ...(typeof u.szkicu === 'string' ? { szkicu: u.szkicu } : {}), ...(u.punkt ? { punkt: { ...dokument(u.punkt), kiedy: u.punkt.kiedy || null } } : {}) }, regula: d.regula }; };
 export const zCech = (c, rzecz = null) => { const u = (c && c.uklad) || {}; return { id: String(u.klucz || rzecz || ''), rzecz, nazwa: String(c.nazwa || ''), wzor: u.wzor || null, ...(typeof u.zrodlo === 'string' ? { zrodlo: u.zrodlo } : {}), ...(typeof u.szkicu === 'string' ? { szkicu: u.szkicu } : {}), migawka: zDokumentu(c), punkt: u.punkt ? { ...zDokumentu(u.punkt), kiedy: u.punkt.kiedy || null } : null }; };
 // Ten sam wygląd i ta sama wielkość: bez `uklad` (która to karta z listy) i bez śladów, kto i kiedy położył.
-const kanon = (v) => (Array.isArray(v) ? v.map(kanon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, kanon(v[k])])) : v);
 export const odcisk = (m) => { const d = dokument(m), { uklad, ...R } = d.regula || {}; return JSON.stringify(kanon({ m: d.uklad.miejsca, g: d.uklad.grupy, t: d.uklad.t, r: { ...R, drzewa: Object.fromEntries(Object.entries(R.drzewa || {}).map(([p, x]) => [p, x && x.korzen])) } })); };
 
 export function utworzUklady({ start, czytaj, pisz, lokalny = null, wlasciciel = false, nowyOp = () => 'ukl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) }) {

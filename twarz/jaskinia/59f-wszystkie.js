@@ -15,7 +15,6 @@ function krokWspolny(label, cofnij, karty = [], { ponow = null, okno = false } =
   for (const id of new Set([store.cur, ...karty])) { if (!store.spaces.some(s => s.id === id)) continue; const hh = hist[id] || (hist[id] = { undo: [], redo: [] }); hh.undo.push({ label, razem: k, t: Date.now() }); if (hh.undo.length > 120) hh.undo.shift(); hh.redo = []; }
   logEv(label); updateUndoUI(); return k;
 }
-const winTitle0 = w => nazwaOkna(w);
 
 /* ---- the picture of one tab ---- */
 const wszProjekt = w => { const n = w.pin || (typeOf(w).follows || w.type === 'gra' ? store.sel : null); return n && R[n] ? R[n] : null; };

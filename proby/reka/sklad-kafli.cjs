@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const [BAZA, W, H, OUT] = [process.argv[2], +(process.argv[3] || 1500), +(process.argv[4] || 900), process.argv[5]];
 const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + d : '')); };
 const tylkoGet = (ctx) => ctx.route('**/*', r => ['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' }));
-const start = async (ctx, bledy) => { await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} }); await tylkoGet(ctx);
+const start = async (ctx, bledy) => { await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} }); await tylkoGet(ctx);
   const p = await ctx.newPage(); p.on('pageerror', e => bledy.push(e.message)); await p.goto(BAZA + '/jaskinia/#start', { waitUntil: 'load' }); await p.waitForSelector('.prz-k', { timeout: 30000 }); await p.waitForTimeout(1500); return p; };
 // ile kafli naprawdę pokazuje daną część (widać ją i ma wysokość)
 const ile = (p) => p.evaluate(() => { const n = (s) => [...document.querySelectorAll('.prz-k ' + s)].filter(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return !e.hidden && c.display !== 'none' && +c.opacity > 0.5 && r.height > 6 && r.width > 6; }).length;

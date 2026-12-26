@@ -8,7 +8,7 @@ let tak = 0, razem = 0; const J = JSON.stringify, ok = (n, w, x) => { razem++; i
 const PROFIL = fs.mkdtempSync(path.join(os.tmpdir(), 'pulpit-')), bledy = [];
 (async () => {
   const PAS = 30, b2 = await chromium.launch(); let c, p;
-  const przygotuj = async k => { await k.route(u => !u.href.startsWith(BAZA) && !/^(data|blob):/.test(u.href), r => r.abort()); await k.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} }); };
+  const przygotuj = async k => { await k.route(u => !u.href.startsWith(BAZA) && !/^(data|blob):/.test(u.href), r => r.abort()); await k.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} }); };
   const strona = async (k, adres) => { const q = k.pages()[0] && k.pages()[0].url() === 'about:blank' ? k.pages()[0] : await k.newPage(); q.on('pageerror', e => bledy.push(e.message.slice(0, 220))); await q.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' }); await q.goto(BAZA + '/jaskinia/' + adres, { waitUntil: 'load' }); await q.waitForTimeout(2600); return q; };
   const otworz = async (adres = '#przeglad') => { c = await chromium.launchPersistentContext(PROFIL, { viewport: { width: W, height: H }, colorScheme: 'dark' }); await przygotuj(c); p = await strona(c, adres); }; // ten sam profil: zamknięta i otwarta przeglądarka
   const zrzut = (n, q = p) => q.screenshot({ path: `${OUT}/${n}.png` }), czekaj = ms => p.waitForTimeout(ms), L = (q = p) => q.evaluate(() => JSON.parse(JSON.stringify(window.__JASK.L)));

@@ -9,7 +9,7 @@ const { chromium } = require('playwright'); const [BAZA, OUT] = process.argv.sli
 const ok = (n, c, d) => { razem++; if (!c) zle++; console.log((c ? 'TAK ' : 'NIE ') + n + (c || d === undefined ? '' : ' — ' + d)); };
 (async () => {
   const b = await chromium.launch(), bledy = [];
-  const karta = async () => { const c = await b.newContext({ viewport: { width: 1600, height: 900 } }); await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch { /* bez pamięci */ } }); return c; };
+  const karta = async () => { const c = await b.newContext({ viewport: { width: 1600, height: 900 } }); await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch { /* bez pamięci */ } }); return c; };
   const strona = async c => { const p = await c.newPage(); p.on('pageerror', e => bledy.push(e.message.slice(0, 200))); return p; };
   const wejdz = async (p, gdzie = '') => { await p.goto(BAZA + '/jaskinia/' + gdzie, { waitUntil: 'load' }); await p.waitForTimeout(3200); };
   const swiezo = async p => { await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(3600); };

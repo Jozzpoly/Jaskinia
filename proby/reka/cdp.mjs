@@ -102,7 +102,7 @@ export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisa
   });
   await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: BEZ_KURSORA });
-  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `try { if (window.top === window) localStorage.setItem('jaskinia:hint', '1'); } catch {}` });
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `try { if (window.top === window) localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {}` });
   await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
   await cdp('Emulation.setDeviceMetricsOverride', { width: szer, height: wys, deviceScaleFactor: 1, mobile: false });
   X.druga = podlacz;

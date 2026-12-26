@@ -5,7 +5,7 @@ const { chromium } = require('playwright'), fs = require('fs'); const [BAZA, OUT
 let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + String(d).slice(0, 320) : '')); };
 (async () => {
   const b = await chromium.launch(), bledy = [], c = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' });
-  await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} }); await c.route(u => !u.href.startsWith(BAZA), r => r.abort());
+  await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} }); await c.route(u => !u.href.startsWith(BAZA), r => r.abort());
   const p = await c.newPage(); p.on('pageerror', e => bledy.push(e.message.slice(0, 200)));
   await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' }); await p.goto(BAZA + '/jaskinia/#start', { waitUntil: 'load' }); await p.waitForTimeout(5000);
   const J = () => p.evaluate(() => { const J = window.__JASK; return { cur: J.store.cur, spaces: J.store.spaces.map(s => ({ id: s.id, floats: s.L.floats.map(f => f.id + (f.gora ? '^' : '')), wins: Object.keys(s.L.wins) })), floats: J.L.floats.map(f => f.id) }; });
