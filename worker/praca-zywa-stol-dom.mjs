@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import * as ZS from '../public/praca-zywa.mjs';
 import { Miejsce } from './miejsce-do.mjs';
 import { sqlZNode } from './sql-node.mjs';
-import { POKOJ } from './praca-zywa-stol.mjs';
+import { POKOJ, pamiecKart } from './praca-zywa-stol.mjs';
 const plik = (n) => readFileSync(new URL('../twarz/jaskinia/' + n, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const miedzy = (t, a, b) => { const i = t.indexOf(a), j = t.indexOf(b, i); if (i < 0 || j < 0) throw new Error('nie ma: ' + a); return t.slice(i, j); };
 const F = plik('52f-zywa-praca.js'), G = plik('52g-zywa-w-domu.js'), B = plik('52b-prace.js');
@@ -35,7 +35,7 @@ export function strona(D, Z, okna, { dysk = new Map(), kto = 'jozz' } = {}) {
   const slowa = [], L = { wins: {}, focus: null }, LIVE = new Map(), sluch = {}, Zeg = class extends Date { static now() { return Z.t; } };
   for (const [id, st] of Object.entries(okna)) { L.wins[id] = { type: 'g-g', st }; LIVE.set(id, { id, gosc: { id: D.gosc } }); }
   const document = { hidden: false, addEventListener: (n, f) => (sluch[n] ||= []).push(f) }, S0 = { slowa, L, LIVE, dysk, document, wysylka: [] };
-  const g = { ZS, Date: Zeg, ZYWE: new Map(), ZYWA_KLUCZ: /^p-[a-z0-9]{6,24}$/, zywaReka: null, zywaOstatnia: null, zywaPamietajReke() {}, ramkaReki: null, rekaWOknie: () => true, rekaTu: () => true, rekaPrzyszla: () => false, zywaSerce: async () => ZS, LIVE, L, store: { spaces: [{ L }] }, oknoStan: (i) => L.wins[i] || null, persist() {},
+  const g = { ZS, localStorage: pamiecKart(dysk), Date: Zeg, ZYWE: new Map(), ZYWA_KLUCZ: /^p-[a-z0-9]{6,24}$/, zywaReka: null, zywaOstatnia: null, zywaPamietajReke() {}, ramkaReki: null, rekaWOknie: () => true, rekaTu: () => true, rekaPrzyszla: () => false, zywaSerce: async () => ZS, LIVE, L, store: { spaces: [{ L }] }, oknoStan: (i) => L.wins[i] || null, persist() {},
     arr: (x) => (Array.isArray(x) ? x : []), lstr: (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), uid: (p) => p + Math.random().toString(36).slice(2), winTitle: () => 'okno', focusWin() {}, zywaGuziki() {}, zywaGuzik() {}, restartLive() {},
     liveTalk() {}, jtoast: (tekst, act) => slowa.push([tekst, act || null]), zywaNieOdczytana() {}, zywaNiePrzyszla: () => slowa.push(['dom nie oddał']), zywaTekst: (x) => String((x && x.message) || x), zywaPowiedzCofniete() {}, obejrzyjPrace() {}, pracaWidziana() {}, updateHead() {}, liveChanged() {},
     zywaKluczDomu: async (_, id) => ([...g.ZYWE.values()].find((p) => p.dom && p.dom.id === id) || [...dysk.values()].find((z) => z && z.dom && z.dom.id === id) || {}).klucz || null, 

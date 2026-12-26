@@ -49,6 +49,11 @@ export function powielKafel(s, id, { odmiana = false } = {}) { // z całym ruche
   klatkiZ(s, w).slice(1).forEach((q, j) => { const k = JSON.parse(JSON.stringify(kafel(s, q))); nowe.push({ ...k, id: n + '-k' + (j + 2), nazwa: nazwa + ', klatka ' + (j + 2), klatkaZ: n }); });
   const rodz = (s.kafle || []).findLastIndex((k) => (odmiana ? k.id === wzor || k.odmiana === wzor || malujaBarwami(s, wzor).includes(k) : klatkiZ(s, w).includes(k.id))); s.kafle.splice(rodz + 1, 0, ...nowe); return n;
 }
+// kafel `t` ułożony z kawałków kafla `z`: S mówi, z którego miejsca wziąć każdy piksel ('jaskinia/pedzle', wiecejTakich), więc warstwy i mapy przechodzą razem
+export function przepiszZ(t, z, S, w, h) {
+  const uloz = (px, puste) => { const r = Array.from({ length: h }, (_, y) => [...String((px || {})[klucz(y)] || '').padEnd(w, puste)]); return Object.fromEntries(r.map((_, y) => [klucz(y), Array.from({ length: w }, (_q, x) => { const q = S[y * w + x]; return r[Math.floor(q / w)][q % w]; }).join('')])); };
+  if (maWarstwy(z)) { delete t.px; t.warstwy = z.warstwy.map((l) => ({ ...JSON.parse(JSON.stringify(l)), px: uloz(l.px, PUSTY) })); } else { delete t.warstwy; t.px = uloz(z.px, PUSTY); } for (const m of Object.keys(MAPY)) if (z[m]) t[m] = uloz(z[m], SPOKOJ[m].toString(16)); else delete t[m]; return t;
+}
 // kafel ze wszystkim, co jest jego: klatkami, a gdy to wzór, jego odmiany zostają i pierwsza z nich przejmuje barwy
 export function usunKafel(s, id) {
   const w = pierwszaZ(s, id), z = kafel(s, w); if (!z) return; const kl = new Set(klatkiZ(s, w)), dz = s.kafle.filter((q) => q.odmiana === w);

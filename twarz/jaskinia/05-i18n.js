@@ -1684,6 +1684,8 @@ const EN = {
   'Drugie okno na tę samą pracę': 'A second window on this work',
   'zmiana w jednym jest od razu w drugim': 'a change in one is at once in the other',
   'Nowa praca w tym oknie': 'A new work in this window',
+  'Tu stoi teraz „{0}” z Jaskini. Co było w tym oknie na tym urządzeniu, leży na liście prac.': '“{0}” from Jaskinia stands here now. What this window held on this device is on the list of works.',
+  'Wróć do tamtej': 'Back to that one',
   'ta zostaje na liście prac': 'this one stays on the list of works',
   'Jak daleko od startu skończył cały przejazd': 'How far from the start the whole ride ended', 'Otwórz tu inną pracę…': 'Open another work here…', 'z Jaskini albo z tej przeglądarki': 'from the house or from this browser', 'Tylko w tej przeglądarce': 'Only in this browser',
   'inna praca: {0}': 'another work: {0}',

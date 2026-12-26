@@ -580,7 +580,18 @@ SETTINGS_SECS.splice(SETTINGS_SECS.findIndex(x => x[0] === 'dane') + 1, 0, ['uwa
   const jtoast0 = jtoast;
   const SERIA = /^(Cofnięt|Ponowion|Undone|Redone|Last move undone|Layout saved at|Nie ma czego|Nothing to)/;
   let seria = null;
+  /* Krok cofnięty w narzędziu mówi to w nagłówku tego narzędzia, przy strzałkach, a nie na dole ekranu: tam każdy edytor trzyma to, po co sięga ręka. Na nagraniu z 26 XII jego paleta
+     barw leżała pod takim komunikatem 27 razy, razem 59 sekund z dziesięciu minut. W nagłówku bez wolnego miejsca staje tuż pod nim. */
+  function wGlowie(el) {
+    const okno = !document.querySelector('.jk.phone') && toastBox.children.length === 1 && document.querySelector('.jk .win.focused'), glowa = okno && okno.querySelector(':scope > .whead'); if (!glowa) return;
+    el.classList.add('w-glowie'); const r = glowa.getBoundingClientRect(), w = el.offsetWidth, zajete = [...glowa.querySelectorAll('button, a, input, select, span, b, small, time')].filter(x => x.matches('button, a, input, select') || x.textContent.trim()).map(x => x.getBoundingClientRect()).filter(q => q.width).sort((a, b) => a.left - b.left); let od = r.left, naj = [0, 0];
+    for (const q of [...zajete, { left: r.right, right: r.right }]) { if (q.left - od > naj[1] - naj[0]) naj = [od, q.left]; od = Math.max(od, q.right); }
+    const miesci = naj[1] - naj[0] > w + 24, sr = miesci ? clampN((r.left + r.right) / 2, naj[0] + w / 2 + 12, naj[1] - w / 2 - 12) : (r.left + r.right) / 2;
+    Object.assign(toastBox.style, { left: Math.round(sr) + 'px', bottom: 'auto', top: Math.round(miesci ? r.top + (r.height - el.offsetHeight) / 2 : r.bottom + 6) + 'px' });
+  }
+  const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
   jtoast = function (msg, action, ms) {
+    if (toastBox) Object.assign(toastBox.style, { left: '', top: '', bottom: '' });
     if (!SERIA.test(String(msg || ''))) return jtoast0(msg, action, ms);
     const n = seria && seria.el.isConnected ? seria.n + 1 : 1;
     if (n > 1) seria.el.remove();
@@ -589,7 +600,7 @@ SETTINGS_SECS.splice(SETTINGS_SECS.findIndex(x => x[0] === 'dane') + 1, 0, ['uwa
     if (!el) { seria = null; return; }
     el.classList.add('jk-toast-seria');
     if (n > 1) { const s = el.querySelector('span'); if (s) s.textContent = msg + '  ·  ' + t('{0}. z rzędu', n); }
-    seria = { el, n };
+    seria = { el, n }; if (!action && / · /.test(String(msg))) wGlowie(el);
   };
 }
 

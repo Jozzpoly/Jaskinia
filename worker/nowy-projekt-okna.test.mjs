@@ -13,7 +13,7 @@ function okno() {
     zywaStanZDomu: async (w) => (w.st.zywaDom ? { stan: { a: 1 }, bez: [], samo: [], gosc: 'G', dom: { id: w.st.zywaDom } } : undefined), zywaUmie: () => true, ZS: { dokument: (x) => ({ stan: x.stan, znak: () => 1 }) }, arr: (x) => x || [], zywaSciezki: () => [], zywaFormat: () => null,
     zywaPola() {}, lstr: (x) => x || '', winTitle: () => 'gra', zywaPolaczeniaNowej() {}, zywaGuziki() {}, LIVE: new Map([['w1', e]]), zywaPrzypieta: () => null, zywaSluchajDomu() {}, zywaDoPokoju: () => new Promise(() => {}), pasekAdresu: undefined,
     L: { wins: { w1: win } }, typeOf: () => ({ name: 'Gra' }), commit: (n, f) => f(), restartLive() {} };
-  const f = zloz(env, tnij(z, 'async function zywaOtworz(e, d)', '/* A second scene in one window') + tnij(z, 'function zywaWstaw(id, klucz', '/* his own copy of a scene') + tnij(z, 'async function zywaCudza(e, d)', '/* the work of this window'), '{ zywaOtworz, zywaWstaw }');
+  const f = zloz(env, tnij(z, 'async function zywaOtworz(e, d)', '/* A second scene in one window') + tnij(z, 'function zywaWstaw(id, klucz', '/* his own copy of a scene') + tnij(z, 'async function zywaCudza(e, d)', '/* the work of this window') + tnij(plik('15-store.js'), 'function zywaMiejsceGry(st, g)', 'function wyborPracy('), '{ zywaOtworz, zywaWstaw }');
   return { ...f, win, e, R, PRACE, swiat: async () => { const p = await f.zywaOtworz(e, {}); return (p.dom && p.dom.id) || null; } };
 }
 
