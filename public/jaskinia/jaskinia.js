@@ -20335,7 +20335,7 @@ async function zywaCudza(e, d) {
 }
 /* The key of a work begun in a window comes from the window itself, never from chance. The layout goes to his other tabs and devices, and each of them opened the same window with an empty work under a
    key of its own; the last one won the layout, and at the next change of size the running work was taken away for the empty one (his recording of 26 Dec: „Na cały ekran”, and the world began anew).
-   Now whoever opens this window begins the same work, and two tabs on one work know how to share it (zywaZapisz). nr counts „Nowa praca w tym oknie”; the rest: whose tool it is and which thing of the house stands in it */
+   Now whoever opens this window begins the same work, and two tabs on one work know how to share it (zywaZapisz). nr: the hour of the last „Nowa praca w tym oknie”; the rest: whose tool it is and which thing of the house stands in it */
 function zywaKluczOkna(id, nr, ...czyja) {
   let a = 0xdeadbeef, b = 0x41c6ce57; for (const z of [id, nr || 0, ...czyja].join('|')) { const k = z.codePointAt(0); a = Math.imul(a ^ k, 2654435761); b = Math.imul(b ^ k, 1597334677); }
   a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
@@ -20754,7 +20754,7 @@ function zywaMenu(id) {
 function zywaWstaw(id, klucz, dom = null) { // dom: the thing in the house the work is, also when this browser has never seen it
   const w = L.wins[id];
   if (!w || !LIVE.get(id)) return;
-  commit(klucz || dom ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ if (dom) st.zywaDom = dom; if (klucz) st.zywa = klucz; else if (dom) delete st.zywa; else { delete st.zywa; st.nr = (st.nr || 0) + 1; st.nowaPraca = 1; /* his own, also where the project leads to a world of all, or where the tool reads what others built */ } });
+  commit(klucz || dom ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ if (dom) st.zywaDom = dom; if (klucz) st.zywa = klucz; else if (dom) delete st.zywa; else { delete st.zywa; st.nr = Math.max((st.nr || 0) + 1, Math.round(Date.now() / 1000)); /* the hour, not a count of steps: after Ctrl+Z a count came to the same number again, and „Nowa praca” gave back the one just undone (zywaKluczOkna) */ st.nowaPraca = 1; /* his own, also where the project leads to a world of all, or where the tool reads what others built */ } });
   restartLive(LIVE.get(id));
 }
 /* his own copy of a scene others are in: it starts from what stands now, with its steps, and nothing of the shared one changes */

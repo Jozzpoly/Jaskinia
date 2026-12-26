@@ -393,3 +393,9 @@ test('ZO41. układ z drugiej karty, który zgubił albo podmienił numer pracy, 
 test('ZO42. układ podmieniony w chwili, gdy narzędzie czeka na swoją pracę: numer trafia do nowego układu, nie do starego', async () => {
   let pusc = null; const J = jaskinia({ dysk: { has: () => true, get: () => null, set() {} } }), stary = { st: {} }; void pusc; J.L.wins.w1 = stary; const a = J.okno('w1', NARZEDZIE({ moc: 1 })), podmien = J.L.wins.w1; J.L.wins.w1 = { st: {} }; await a.gotowe; assert.equal(podmien.st.zywa, undefined); assert.equal(J.L.wins.w1.st.zywa, J.LIVE.get('w1').zywa);
 });
+
+test('ZO43. „Nowa praca” po cofniętej „Nowej pracy” jest naprawdę nowa: numer liczy czas, nie krok', async () => {
+  const zrodlo = readFileSync(new URL('../twarz/jaskinia/52f-zywa-praca.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), i = zrodlo.indexOf('function zywaWstaw(id, klucz'), L = { wins: { w1: { st: { zywa: 'p-pierwsza' } } } }; let teraz = 1e12;
+  const wstaw = new Function('L', 'LIVE', 'commit', 't', 'typeOf', 'restartLive', 'Date', zrodlo.slice(i, zrodlo.indexOf('\n}\n', i) + 3) + 'return zywaWstaw;')(L, new Map([['w1', {}]]), (_, f) => f(), (x) => x, () => ({ name: 'x' }), () => {}, { now: () => teraz });
+  const przed = structuredClone(L.wins.w1); wstaw('w1', null); const a = L.wins.w1.st.nr; L.wins.w1 = structuredClone(przed); teraz += 5000; wstaw('w1', null); const b = L.wins.w1.st.nr; assert.notEqual(a, b, 'po cofnięciu ten sam numer oddałby cofniętą pracę'); wstaw('w1', null); assert.ok(L.wins.w1.st.nr > b, 'dwa razy w tej samej chwili też są różne');
+});
