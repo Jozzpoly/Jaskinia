@@ -205,7 +205,10 @@ function zywaDrugie(id, kamera = false, o = {}) {
 /* two windows that are looked at together stand in full view: one lying over the other shows neither */
 function zywaDwaObok(id, nid, szer) {
   if (L.max) { L.max = null; L.lens = false; } // from a window over the whole screen the second one would stand hidden behind it
-  const f = L.floats.find(x => x.id === id), g = L.floats.find(x => x.id === nid); if (f && g) { Object.assign(f, { x: 0.01, y: 0.05, w: szer, h: 0.88 }); 
+  const f = L.floats.find(x => x.id === id), g = L.floats.find(x => x.id === nid);
+  // one of them stands in the grid: the free one would lie on top of it, so it gets half of that place (a tile and the island it goes to, 26 Dec); a narrow place is not halved
+  if (!f !== !g) { const wolne = g ? nid : id, stoi = g ? id : nid; if (!L.tree || !hasLeaf(L.tree, stoi) || (rects.wins[stoi]?.w || 0) < 1000) return false; L.floats.splice(L.floats.findIndex(x => x.id === wolne), 1); winBeside(stoi, wolne, 'right', 0.5); afterChange(); return true; }
+  if (f && g) { Object.assign(f, { x: 0.01, y: 0.05, w: szer, h: 0.88 }); 
     // a third window goes under the second, not over it: the one he works in keeps its half, the others share the other half
     const x = 0.015 + szer, tam = [...L.floats.filter(o => o !== f && o !== g && Math.abs(o.x - x) < 0.02 && Math.abs(o.w - szer) < 0.02 && o.y < 0.93).sort((a, b) => a.y - b.y).slice(-2), g], h = (0.88 - 0.01 * (tam.length - 1)) / tam.length; tam.forEach((o, i) => Object.assign(o, { x, y: 0.05 + i * (h + 0.01), w: szer, h })); } afterChange(); return !!(f && g);
 }

@@ -126,7 +126,7 @@
       "od": "55bc3e243c2cda6e82a9adaa849f13790cb7bb39a6b7300ea4fa4e87667c9593",
       "nazwa_w_domu": "Wyspa z ręki",
       "opis_w_domu": "Ciągniesz myszą, a z morza wyrasta wyspa. Plaża, trawa i skała robią się same, a każdy Twój ruch zostaje na liście i da się go złapać później. Sadzisz las, stawiasz chatę i wchodzisz do środka.",
-      "co": "Twoje kafle z „Tekstur” same stoją przy farbie, ich odmiany mieszają się na ziemi, a „Popraw” otwiera kafel obok: każdy piksel widać na wyspie od razu.",
+      "co": "„Odbij”: zakreślasz kawałek wyspy i stawiasz go gdzie indziej jak pieczątką. „Posadź” i „Postaw” mają obrazki, farba i las umieją „tylko stromo” albo „tylko przy wodzie”, „Popraw ostatni” zmienia to, co właśnie położyłeś, a na Twojej trawie las już nie znika.",
       "kto": "Opus (czat)",
       "format": "wyspa-z-reki/1",
       "czyta": [

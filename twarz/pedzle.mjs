@@ -79,14 +79,17 @@ export function ruszPedzel(p, { los = 1, kat = -0.9, barwy = true, w = 32, h = 3
     if (!ost) { ost = [x, y]; return stan(x, y, true); } const o = [], dx = x - ost[0], dy = y - ost[1], d = Math.hypot(dx, dy); if (!d) return o;
     const k = Math.atan2(dy, dx), ile0 = clamp(d / 3, 0.25, 1); a += (zaw(k - a + Math.PI, TAU) - Math.PI) * ile0; let s = krok - droga; for (; s <= d; s += krok) o.push(...stan(ost[0] + dx * s / d, ost[1] + dy * s / d)); droga = d - (s - krok); ost = [x, y]; return o; } };
 }
+// ile pikseli zakrywa średnio jeden odcisk
+const DUZE = new Map(); function jakDuzy(p, duzy, wahanie) { const k = (p.odciski ? JSON.stringify(p.odciski) : p.nazwa) + '|' + duzy; let v = DUZE.get(k); if (!v) { const l = losuj(5); let s = 0; for (let i = 0; i < 12; i++) s += new Set(jedenOdcisk(p, l, l() * TAU, duzy, wahanie).map((q) => q[0] + ',' + q[1])).size; v = Math.max(1, s / 12); if (DUZE.size > 300) DUZE.clear(); DUZE.set(k, v); } return v; }
 // cały kafel naraz: odciski stają w równych odstępach (każdy tam, gdzie najluźniej), od góry w dół, więc bliższe źdźbła leżą na dalszych
 export function rozsyp(p, { w, h, los = 1, kat = -0.9, wachlarz = 0.55, barwy = true, maska = null, ...u } = {}) {
-  const { duzy, gestosc, wahanie } = kraty(p, u), l = losuj(los), wz = wielkosc(p, duzy), pole = maska ? maska.reduce((a, v) => a + (v ? 1 : 0), 0) : w * h, F = wahanie ? fala(los, w, h) : null, n = clamp(Math.round(pole / Math.max(1.6, wz * wz * 0.34) * (0.03 + gestosc / 100 * 1.95)), 1, 4000), st = [];
+  const { duzy, gestosc, wahanie } = kraty(p, u), l = losuj(los), wz = wielkosc(p, duzy), pole = maska ? maska.reduce((a, v) => a + (v ? 1 : 0), 0) : w * h, F = wahanie ? fala(los, w, h) : null, n = clamp(Math.round(pole / jakDuzy(p, duzy, wahanie) * -Math.log(1 - Math.min(0.94, gestosc / 100 * 0.94))), 1, 4000), st = []; // gęstość to pokrycie: 25% kładzie ćwierć kafla, a nie kaszę (obca ręka, 26 XII)
   const odl = (a, b) => { const dx = Math.abs(a[0] - b[0]), dy = Math.abs(a[1] - b[1]); return Math.hypot(Math.min(dx, w - dx), Math.min(dy, h - dy)); }; let proby = 0;
   while (st.length < n && proby++ < n * 3) { let naj = null; for (let i = 0; i < 7; i++) { const q = [Math.floor(l() * w), Math.floor(l() * h)]; if (maska && !maska[q[1] * w + q[0]]) continue; let d = 1e9; for (let j = Math.max(0, st.length - 400); j < st.length; j++) d = Math.min(d, odl(q, st[j])); if (!naj || d > naj[0]) naj = [d, q]; } if (naj) st.push(naj[1]); }
   const o = []; st.sort((a, b) => a[1] - b[1] || a[0] - b[0]).forEach(([x, y], nr) => { for (const q of jedenOdcisk(p, l, kat + (l() - 0.5) * 2 * wachlarz, duzy, wahanie, { barwy, fala: F ? F(x, y) : undefined })) o.push([q[0] + x, q[1] + y, q[2], q[3], q[4], nr]); }); return o;
 }
 
+const OBOK = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
 const cechyZ = (n, cecha) => { const F = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const c = cecha(i); for (let j = 0; j < 4; j++) F[i * 4 + j] = c[j] || 0; } return F; };
 // Cegły, dachówki i płytki mają układ, który ma zostać: o ile trzeba przesunąć taki kafel, żeby znowu do siebie pasował (autokorelacja z zawinięciem). Trawa i ziemia takiego przesunięcia nie mają: wtedy `kroki`
 // są puste i wolno brać zewsząd. `rama`: kafel jest jedną rzeczą (szyba, lampa, blacha z nitami) z liniami przez cały bok i bez powtórzeń w środku, więc z jego kawałków drugiego się nie ułoży
@@ -108,6 +111,8 @@ export function wiecejTakich(w, h, cecha, { los = 1, brzeg = 2, okno = 2, rundy 
   const koszt = (x, y, s) => { const sx = s % w, sy = Math.floor(s / w); let k = 0, wa = 0; for (let j = -okno; j <= okno; j++) for (let i = -okno; i <= okno; i++) { if (!i && !j) continue; const q = 1 / (i * i + j * j); k += q * roz(S[at(x + i, y + j)], at(sx + i, sy + j)); wa += q; } return k / wa; };
   for (let r = 0; r < rundy; r++) for (let m = 0; m < n; m++) { const i = r % 2 ? n - 1 - m : m; if (stoi[i]) continue; const x = i % w, y = Math.floor(i / w); let naj = S[i], kn = koszt(x, y, naj); const proba = (s) => { if (s === naj || blisko(i, s)) return; const k = koszt(x, y, s); if (k < kn) { kn = k; naj = s; } };
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) { const s = S[at(x + a, y + b)]; proba(at((s % w) - a, Math.floor(s / w) - b)); } for (let q = 0; q < (Q.length ? Math.min(6, Q.length) : 10); q++) proba(Q.length ? zU(i) : Math.floor(l() * n)); S[i] = naj; }
+  // okruch: piksel, który u siebie był częścią kamienia albo źdźbła, a tu stoi sam. Bierze to, co ma sąsiad, który pasuje najlepiej
+  const sasiadow = (x, y, s, w0) => { let k = 0; for (const [a, b] of OBOK) if (roz(w0(x + a, y + b), s) < 0.012) k++; return k; }; for (let r = 0; r < 3; r++) for (let i = 0; i < n; i++) { if (stoi[i]) continue; const x = i % w, y = Math.floor(i / w), s = S[i]; if (sasiadow(x, y, s, (a, b) => S[at(a, b)]) > 0 || sasiadow(s % w, Math.floor(s / w), s, at) < 2) continue; let kn = 1e9, naj = s; for (const [a, b] of OBOK) { const q = S[at(x + a, y + b)], k = koszt(x, y, q); if (k < kn) { kn = k; naj = q; } } S[i] = naj; }
   return S;
 }
 
@@ -126,4 +131,9 @@ export function spokojnyBrzeg(w, h, cecha, { los = 1, brzeg = 2, dokad = krata(w
   const n = w * h, pas = brzeg + Math.max(3, Math.round(Math.min(w, h) / 6)), S = new Int32Array(n), stoi = new Uint8Array(n);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, d = Math.min(x, y, w - 1 - x, h - 1 - y), kr = zaw(y + dokad.dy, h) * w + zaw(x + dokad.dx, w); S[i] = d < Math.ceil((brzeg + pas) / 2) ? kr : i; stoi[i] = d < brzeg || d >= pas ? 1 : 0; }
   return wiecejTakich(w, h, cecha, { los, z: { S, stoi } });
+}
+// ile z daleka widać w murze ułożonym z odmian: średnia z nich w każdym miejscu kafla, a potem to, jak bardzo te miejsca różnią się od siebie. Zero to mur bez kraty
+export function widacWMurze(w, h, cecha, { ile = 3, los = 11 } = {}) {
+  const n = w * h, F = cechyZ(n, cecha), s = new Float32Array(n * 3); for (let q = 0; q < ile; q++) { const S = wiecejTakich(w, h, cecha, { los: los + q }); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) s[i * 3 + j] += F[S[i] * 4 + j] / ile; }
+  const g = new Float32Array(n * 3), m = [0, 0, 0]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let j = 0; j < 3; j++) { let v = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) v += s[(zaw(y + b, h) * w + zaw(x + a, w)) * 3 + j]; g[(y * w + x) * 3 + j] = v / 25; m[j] += v / 25 / n; } let o = 0; for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) o += (g[i * 3 + j] - m[j]) ** 2; return Math.sqrt(o / n);
 }
