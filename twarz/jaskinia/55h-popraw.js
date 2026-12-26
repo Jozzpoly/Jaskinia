@@ -32,7 +32,7 @@ let rzKosz = []; // what the house gave the last time: painted at once, then ask
 /* his own deletions only: an agent who puts a word of its own away is not him. null: the house did not answer, and then nobody may say that the trash is empty (the second line, 26 Dec: it said so over a word
    that lay there, because the house was silent for a moment, or because sixty taken-off reactions stood in front of it) */
 async function rzZKosza() {
-  if (miejsceJa === null) await askDoor(); else if (!miejsceJa && drzwiMilcza && await askDoor()) document.dispatchEvent(new CustomEvent('jk:wlasciciel')); // the house was silent when this page opened: he comes in now, whole, with his layout, not only here
+  if (miejsceJa === null || (!miejsceJa && drzwiMilcza)) await askDoor();
   if (!miejsceJa) return drzwiMilcza ? null : [];
   rzUczestnicy(); await RZ.uczWait; const znamy = !!RZ.ucz && [...RZ.ucz.values()].includes('wlasciciel'), l = [];
   for (let pomin = 0; pomin < 10000; pomin += 1000) {

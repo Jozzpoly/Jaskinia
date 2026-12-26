@@ -13118,7 +13118,7 @@ const SET_SECTIONS = {
       opis.textContent = t('Tu trafia, co usuniesz: układy, zapisy, notatki ze ściany i notatki bez okna. Leży tu, dopóki sam nie usuniesz na zawsze.') + (miejsceJa ? ' ' + t('Wiadomości z Rozmowy też tu czekają; ta, na którą ktoś odpowiedział, wraca przyciskiem w miejscu, gdzie stała.') : '');
       slowa.replaceChildren(...(l.length ? [setCard(t('Wiadomości usunięte w Rozmowie'), h('ul', { class: 'set-list' }, l.map(s => h('li', null,
         h('div', { class: 'sl-main' }, h('b', { text: rzCzyste(s.cechy.tresc).slice(0, 140) || t('bez słów') }), h('small', { text: rzAutor(s).imie + ' · ' + t('usunięte {0}', when2(Date.parse(s.zmieniono))) })),
-        h('div', { class: 'sl-acts' }, h('button', { class: 'jk-tb', type: 'button', onclick: e => { const b = e.currentTarget; b.disabled = true; rzOddaj(s.id, s.wersja, false).then(ok => { b.disabled = !!ok; }); } }, t('Przywróć')))))))]
+        h('div', { class: 'sl-acts' }, h('button', { class: 'jk-tb', type: 'button', onclick: e => { e.currentTarget.disabled = true; rzOddaj(s.id, s.wersja, false).then(ok => { if (!ok) draw(); }); } }, t('Przywróć')))))))]
         : co === 'cisza' ? [setCard(t('Wiadomości usunięte w Rozmowie'), h('p', { class: 'set-note', text: t('Dom teraz nie odpowiada, więc ich nie pokażę. Nic z nich nie ginie.') }), h('div', { class: 'set-acts' }, h('button', { class: 'btn', type: 'button', onclick: () => pytaj() }, t('Spróbuj jeszcze raz'))))] : []));
       pusty.hidden = tu > 0 || l.length > 0 || co === 'cisza'; stan.textContent = pusty.hidden ? '' : co === 'pytam' ? t('Pytam dom o usunięte wiadomości…') : t('Kosz jest pusty.');
     };
@@ -23591,12 +23591,21 @@ function nowContext() {
    the old. The słowo is pinned to the repo/1 of the project selected now (ladowanie.mjs keeps their ids). */
 let miejsceJa = null; // null: not asked yet; false: not his session here; true: his session, through the door
 let drzwiMilcza = false; // the house did not answer that question: then false means „nobody knows”, not „a guest”, and a „yes” it gave before still holds (a page asks a few times while it opens; one lost answer made a guest of him)
+let drzwiZegar = 0, drzwiCisz = 0;
 function askDoor() {
   if (!hasMiejsce()) { miejsceJa = false; return Promise.resolve(false); }
   return fetch(new URL('/api/drzwi/stan', location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) })
-    .then(r => { drzwiMilcza = r.status >= 500 || r.status === 429; return r.ok ? r.json() : null; }).then(d => { if (drzwiMilcza && miejsceJa) return true; miejsceJa = !!(d && typeof d.poswiadczen === 'number'); if (miejsceJa) ruchWlasciciela(); else rodzDlaGoscia(); return miejsceJa; })
-    .catch(() => { drzwiMilcza = true; return (miejsceJa = miejsceJa === true); });
+    .then(r => (r.status >= 500 || r.status === 429 ? drzwiCisza() : (r.ok ? r.json() : Promise.resolve(null)).then(d => drzwiMowia(!!(d && typeof d.poswiadczen === 'number')))))
+    .catch(drzwiCisza);
 }
+/* An answer. When this page has taken him for a guest until now (he has just signed in, or the first question went unanswered), all of it learns at once that he is in: his layout, desks and
+   words come in, not only the part that happened to ask (the second line, 26 Dec: a page half his said „it goes home with you” and sent nothing) */
+function drzwiMowia(ja) {
+  const wchodzi = ja && miejsceJa === false; clearTimeout(drzwiZegar); drzwiZegar = drzwiCisz = 0; drzwiMilcza = false; miejsceJa = ja;
+  if (ja) ruchWlasciciela(); else rodzDlaGoscia(); if (wchodzi) document.dispatchEvent(new CustomEvent('jk:wlasciciel')); return ja;
+}
+/* No answer: the page asks again by itself, after 15 s and then ever more rarely, up to five minutes */
+function drzwiCisza() { drzwiMilcza = true; if (!drzwiZegar) drzwiZegar = setTimeout(() => { drzwiZegar = 0; askDoor(); }, Math.min(300000, 15000 * 2 ** drzwiCisz++)); return (miejsceJa = miejsceJa === true); }
 /* Adres przyrządu w słowie (R2, 15 XII): słowa w domu czyta każdy gość, więc zapytanie i skrót (`?token=…`, `#…`) nie
    jadą z nim nigdy. liveAdres(e) z 52-przyrzady.js (Opus Code), gdy jest; ten skrawek i tak tnie to, co po `?` i `#`.
    Sprawdzian: worker/feedback-slowo.test.mjs wycina tę funkcję z pliku i sprawdza ją w Node. */
@@ -23744,7 +23753,7 @@ function domPrzyjmij(stan, kopie, o = {}) {
 /* the state both sides have now. Whatever this browser sent before it is an old one from now on: when somebody brings such a state back in the house, it is a change like any other */
 function domWspolny(stan) { const b = domBaza(), w = arr(b.wyslane), i = stan && stan.rev ? w.indexOf(stan.rev) : -1; lsSet(KEY_DOM, JSON.stringify({ ...b, baza: stan, wyslane: i < 0 ? w : w.slice(0, i) })); }
 /* he signed in on a page already open: his Jaskinia comes now, not after a reload, and from now on what he arranges here is kept in the house */
-document.addEventListener('jk:wlasciciel', () => domStanStart());
+document.addEventListener('jk:wlasciciel', () => { domStanStart(); askRozmowa(true); });
 function domStanStart() {
   if (domStan || !hasMiejsce() || !storageOK) { domStanJuz(); return; }
   const src = (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href;
@@ -23812,8 +23821,8 @@ function wczytajDrzwi() {
 function wejdzJakoWlasciciel() {
   return wczytajDrzwi()
     .then(D0 => { if (!D0.umieDotkniecie()) throw new Error(t('ta przeglądarka nie umie wejść dotknięciem; wejdź linkiem-zaproszeniem')); return D0.wejdzDotknieciem(); })
-    .then(() => askDoor())
-    .then(ja => { if (!ja) throw new Error(t('drzwi wpuściły, ale dom nie widzi Twojej sesji')); logEv(t('wejście jako właściciel')); document.dispatchEvent(new CustomEvent('jk:wlasciciel')); return true; });
+    .then(() => { miejsceJa ??= false; return askDoor(); }) // the answer tells the whole page (drzwiMowia)
+    .then(ja => { if (!ja) throw new Error(t('drzwi wpuściły, ale dom nie widzi Twojej sesji')); logEv(t('wejście jako właściciel')); return true; });
 }
 // skąd słowo idzie, jednym zdaniem: dla okna pisania i dla komunikatu po zapisie
 const slowoGosc = () => hasMiejsce() && !miejsceJa;
@@ -26748,7 +26757,7 @@ let rzKosz = []; // what the house gave the last time: painted at once, then ask
 /* his own deletions only: an agent who puts a word of its own away is not him. null: the house did not answer, and then nobody may say that the trash is empty (the second line, 26 Dec: it said so over a word
    that lay there, because the house was silent for a moment, or because sixty taken-off reactions stood in front of it) */
 async function rzZKosza() {
-  if (miejsceJa === null) await askDoor(); else if (!miejsceJa && drzwiMilcza && await askDoor()) document.dispatchEvent(new CustomEvent('jk:wlasciciel')); // the house was silent when this page opened: he comes in now, whole, with his layout, not only here
+  if (miejsceJa === null || (!miejsceJa && drzwiMilcza)) await askDoor();
   if (!miejsceJa) return drzwiMilcza ? null : [];
   rzUczestnicy(); await RZ.uczWait; const znamy = !!RZ.ucz && [...RZ.ucz.values()].includes('wlasciciel'), l = [];
   for (let pomin = 0; pomin < 10000; pomin += 1000) {
