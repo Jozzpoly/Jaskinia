@@ -9087,6 +9087,8 @@ const EN = {
   '1 rzecz przesunięta później na drugim urządzeniu': '1 thing moved later on the other device', 'rzeczy przesunięte później na drugim urządzeniu: {0}': 'things moved later on the other device: {0}', '1 grupa zmieniona gdzie indziej': '1 group changed elsewhere',
   'grupy zmienione gdzie indziej: {0}': 'groups changed elsewhere: {0}', 'podział {0} zmieniony gdzie indziej': 'the {0} division changed elsewhere', 'poziom': 'wide', 'pion': 'tall', '1 poprawka reguły z drugiej strony': '1 correction of the rule from the other side',
   'poprawki reguły z drugiej strony: {0}': 'corrections of the rule from the other side: {0}', ': przyjąłem tamte; Twoje wersje można przywrócić': ': I took those; your versions can be brought back',
+  'Układ paneli': 'Panel layout', 'Układ paneli…': 'Panel layout…', 'także prawym przyciskiem na pasku panelu': 'also with the right button on a panel’s bar', 'Fabryczny': 'Factory', 'tak, jak narzędzie zostało zrobione': 'the way the tool was made',
+  'zmieniony od zapisania': 'changed since it was saved', 'Zapisz w „{0}”': 'Save in “{0}”', 'Zapisz jako nowy…': 'Save as new…', 'Układ „{0}” zapisany.': 'Layout “{0}” saved.', 'Wrócił jako „{0}”, bo nazwa jest już zajęta.': 'It came back as “{0}”, for the name is taken.',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -13802,24 +13804,68 @@ function pnPasek(o) {
    as in Jaskinia's own windows: it stands in the layout (st.pn: whose tool, and by the panel's name its side, sizes and whether it is folded), so it comes
    back after a reload and on his other devices, also in a tool that remembers nothing by itself. What a tool says is data: names, sides and numbers. */
 function paneleCzyste(x) {
+  const napis = y => typeof y === 'string' && y.length > 0 && y.length <= 60 && !/[\u0000-\u001f]/.test(y);
   const out = {}; if (!x || typeof x !== 'object' || Array.isArray(x)) return out;
-  for (const [n, p] of Object.entries(x).slice(0, 12)) {
-    if (!p || typeof p !== 'object' || !n || n.length > 60 || ['__proto__', 'constructor', 'prototype'].includes(n)) continue; // a name that would change the list itself is no name (Neon, 24 Dec)
+  for (const [n, p] of Object.entries(x).slice(0, 24)) {
+    if (!p || typeof p !== 'object' || !napis(n) || ['__proto__', 'constructor', 'prototype'].includes(n)) continue; // a name that would change the list itself is no name (Neon, 24 Dec)
     const q = { z: p.z === true }; if (['lewy', 'prawy', 'dolny'].includes(p.s)) q.s = p.s;
-    for (const k of ['r', 'w', 'b']) if (+p[k] >= 40 && +p[k] <= 4000) q[k] = Math.round(+p[k]);
+    for (const k of ['r', 'w', 'b', 'h']) if (+p[k] >= 40 && +p[k] <= 4000) q[k] = Math.round(+p[k]);
+    // the column it stands in, its place there, and whether the key brings it back open (worker/klocki-panele.mjs, 26 Dec)
+    if (napis(p.k)) q.k = p.k; if (+p.n >= 1 && +p.n <= 9999) q.n = Math.round(+p.n); if (p.o) q.o = 1; if (+p.j === 1 || +p.j === 2) q.j = +p.j;
     out[n] = q;
   }
   return out;
 }
 function paneleOdNarzedzia(e, d) {
   const w = L.wins[e.id]; if (!w || !e.gosc) return;
-  const pn = { id: e.gosc.id, p: paneleCzyste(d.panele) };
-  if (JSON.stringify(w.st?.pn) === JSON.stringify(pn)) return; // said again, nothing new: no writing
+  const stary = w.st?.pn, pn = { id: e.gosc.id, p: paneleCzyste(d.panele), ...(stary && stary.id === e.gosc.id && stary.u ? { u: stary.u } : {}) };
+  if (JSON.stringify(stary) === JSON.stringify(pn)) return; // said again, nothing new: no writing
   (w.st ||= {}).pn = pn; persist();
 }
 function paneleDlaNarzedzia(e, mow = m => liveTalk(e, m)) {
-  const pn = L.wins[e.id]?.st?.pn; if (e.gosc && pn && pn.id === e.gosc.id) mow({ type: 'panele', panele: paneleCzyste(pn.p) });
+  if (!e.gosc) return; const pn = L.wins[e.id]?.st?.pn; if (pn && pn.id === e.gosc.id) { mow({ type: 'panele', panele: paneleCzyste(pn.p) }); return; }
+  const u = ukladPaneliWybrany(e.gosc.id), w = L.wins[e.id]; if (!u || !w) return; // a window he has not set yet starts as he likes this tool to stand, and from then on that is its own: what the menu says of it and what it saves (Astra, 26 Dec)
+  (w.st ||= {}).pn = { id: e.gosc.id, p: paneleCzyste(u.p), u: u.n }; persist(); mow({ type: 'panele', panele: paneleCzyste(u.p), caly: true });
 }
+/* ---------- his layouts of the panels, by name (26 Dec 2026, Opus Code) ----------
+   „tak jak mogę przesuwać i zmieniac rozmiary okien, tak powinienem wewnątrz okien też” (15 Dec) and „Presety bedę robił ja sam” (18 Nov). A layout belongs to the tool, not to the window:
+   one entry in what he sets (store.ust: ukladPaneli.<tool>:<name>), so it goes to all his devices and two of them never write over each other's. The one he took last is how a new window of
+   this tool opens. Three things that are not one (Astra, 26 Dec): what this window shows (st.pn), what he took last, for new windows (ukladWybrany), and what lies under a name. The right button on any panel's bar opens the list; so does the menu of a window whose panels he has set. */
+const paneleSlad = p => { const c = paneleCzyste(p); return JSON.stringify(Object.keys(c).sort().map(k => [k, c[k]])); }; // the house keeps the names in its own order
+const ukladyPaneli = gid => { const od = 'ukladPaneli.' + gid + ':'; return Object.entries(obj(store.ust)).filter(([k, x]) => k.startsWith(od) && x && x.w && typeof x.w === 'object').map(([k, x]) => ({ n: k.slice(od.length), p: paneleCzyste(x.w.p) })).sort((a, b) => a.n.localeCompare(b.n, 'pl')); };
+const ukladPaneliWybrany = gid => { const n = typeof store === 'object' && store ? obj(store.ust)['ukladWybrany.' + gid]?.w : null; return typeof n === 'string' ? ukladyPaneli(gid).find(u => u.n === n) || null : null; };
+function ukladPaneliDaj(e, u) { // null: as the tool was made
+  const w = L.wins[e.id]; if (!w || !e.gosc) return; const p = u ? paneleCzyste(u.p) : {};
+  (w.st ||= {}).pn = { id: e.gosc.id, p, ...(u ? { u: u.n } : {}) }; // the factory one is a choice too: another window's later choice must not come in here after a reload
+  ustWpisz({ ['ukladWybrany.' + e.gosc.id]: u ? u.n : null }); persist(); liveTalk(e, { type: 'panele', panele: p, caly: true, reka: true }); // reka: his choice just now, so a tool that remembers its panels by itself hears it as a gesture; what comes with the greeting is not one
+}
+function ukladPaneliZapisz(e, nazwa) {
+  const n = String(nazwa || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 40), w = L.wins[e.id]; if (!n || !w || !e.gosc) return false;
+  const gid = e.gosc.id, pn = w.st?.pn, p = pn && pn.id === gid ? paneleCzyste(pn.p) : {}, bylo = ukladyPaneli(gid).find(u => u.n === n);
+  const k = 'ukladPaneli.' + gid + ':' + n; ustWpisz({ [k]: { p }, ['ukladWybrany.' + gid]: n }); (w.st ||= {}).pn = { id: gid, p, u: n }; persist(); const zap = obj(store.ust)[k]?.t;
+  jtoast(t('Układ „{0}” zapisany.', n), bylo && paneleSlad(bylo.p) !== paneleSlad(p) ? { label: t('Cofnij'), act: () => { if (obj(store.ust)[k]?.t === zap) ustWpisz({ [k]: { p: bylo.p } }); else ukladPaneliOddaj(gid, bylo); } } : null); return true;
+}
+// what comes back when its name has been taken since (another window, another device) stands under a name beside it; nothing written later is written over (Astra, 26 Dec)
+function ukladPaneliOddaj(gid, u) {
+  const zajete = new Set(ukladyPaneli(gid).map(x => x.n)); let n = u.n; for (let i = 2; zajete.has(n); i++) n = u.n.slice(0, 36) + ' ' + i;
+  ustWpisz({ ['ukladPaneli.' + gid + ':' + n]: { p: u.p } }); if (n !== u.n) jtoast(t('Wrócił jako „{0}”, bo nazwa jest już zajęta.', n)); return n;
+}
+// taking one away touches the last choice only when it was this one, and giving it back never stands over a choice made since
+function ukladPaneliUsun(gid, u) {
+  const wyb = 'ukladWybrany.' + gid, byl = obj(store.ust)[wyb]?.w === u.n; ustWpisz({ ['ukladPaneli.' + gid + ':' + u.n]: null, ...(byl ? { [wyb]: null } : {}) }); const zap = obj(store.ust)[wyb]?.t;
+  jtoast(t('Układ „{0}” usunięty.', u.n), { label: t('Cofnij'), act: () => { const n = ukladPaneliOddaj(gid, u); if (byl && obj(store.ust)[wyb]?.t === zap) ustWpisz({ [wyb]: n }); } });
+}
+function ukladyPaneliPozycje(e) {
+  const gid = e.gosc.id, pn = L.wins[e.id]?.st?.pn, moj = pn && pn.id === gid && Object.keys(paneleCzyste(pn.p)).length ? pn : null, l = ukladyPaneli(gid), ten = moj && l.find(u => u.n === moj.u), inny = ten && paneleSlad(ten.p) !== paneleSlad(moj.p);
+  const nowy = () => promptPop(null, t('Nazwa układu'), '', v => ukladPaneliZapisz(e, v), false, oknoPunkt(e, 40, 40));
+  return [{ head: t('Układ paneli') },
+    ...l.map(u => ({ label: u.n, desc: u === ten && inny ? t('zmieniony od zapisania') : null, icon: 'splitRow', checked: u === ten && !inny, act: () => ukladPaneliDaj(e, u) })),
+    { label: t('Fabryczny'), desc: t('tak, jak narzędzie zostało zrobione'), icon: 'reset', checked: !moj, act: () => ukladPaneliDaj(e, null) }, { sep: true },
+    ten && inny ? { label: t('Zapisz w „{0}”', ten.n), icon: 'check', act: () => ukladPaneliZapisz(e, ten.n) } : null,
+    { label: t('Zapisz jako nowy…'), icon: 'plus', disabled: !moj || l.length >= 20, act: nowy },
+    ten ? { label: t('Usuń „{0}”', ten.n), icon: 'trash', danger: true, act: () => ukladPaneliUsun(gid, ten) } : null];
+}
+function ukladyPaneliMenu(e, d) { if (e.gosc && L.wins[e.id]) openMenu(null, ukladyPaneliPozycje(e), oknoPunkt(e, d.x, d.y)); }
 
 /* ---------- workspaces, windows and the hand that arranges them ---------- */
 let space = null, L = null;  // the workspace on screen and its layout
@@ -16179,6 +16225,7 @@ function winMenu(id, anchor, at) {
     { label: t('Zmień nazwę okna…'), icon: 'pencil', hint: 'F2', act: () => renameWin(id) },
     w.title ? { label: t('Przywróć nazwę „{0}”', nazwaOkna({ ...w, title: '' })), icon: 'reset', act: () => commit(t('nazwa okna'), () => { delete w.title; }) } : null,
     { label: t('Kopiuj link'), desc: t('prowadzi wprost do tego, co tu widzisz'), icon: 'link', disabled: !adresOkna(id), act: () => kopiujLinkOkna(id) },
+    LIVE.get(id)?.gosc && (w.st?.pn?.id === LIVE.get(id).gosc.id || ukladyPaneli(LIVE.get(id).gosc.id).length) ? { label: t('Układ paneli…'), desc: t('także prawym przyciskiem na pasku panelu'), icon: 'splitRow', sub: b => openMenu(b, ukladyPaneliPozycje(LIVE.get(id))) } : null,
     { sep: true },
     !phone ? { label: t('Podziel: nowe okno obok'), icon: 'splitRow', act: () => split(id, 'right') } : null,
     { label: phone ? t('Dodaj okno pod tym') : t('Podziel: nowe okno pod spodem'), icon: 'splitCol', act: () => split(id, 'bottom') },
@@ -17731,6 +17778,7 @@ addEventListener('message', ev => {
     return;
   }
   if (d.type === 'panele') { if (rekaTu(e) || document.activeElement === e.frame) paneleOdNarzedzia(e, d); return; } // how he set the panels inside this tool: the window keeps it (48-panele.js); only from under his hand, a tool in the background sets nothing
+  if (d.type === 'panele?') { if (rekaTu(e) || document.activeElement === e.frame) ukladyPaneliMenu(e, d); return; } // the right button on the bar of a panel: his layouts of this tool
   if (d.type === 'portret') { if (e.gosc) portretZOkna(e, d); return; } // the picture of a work, asked for a moment ago (52b-prace.js)
   if (e.gosc && d.type === 'wgraj') { oknoWgraj(e, d); return; } // a file he dropped on the window, to stay in the house
   if (e.gosc && d.type === 'read' && d.what === 'plik') { oknoPlik(e, d); return; } // a model, a picture, a sound that lies in the house (52d-okno-rzecz.js)
@@ -26305,11 +26353,11 @@ function czatStyl() {
    Dwa zawołania (17 XII 2026, Fable). Jozz: „zwykłe oznaczanie kogoś” ma czekać, aż agent sam wstanie, a „budzenie kogoś to
    powinna być osobna komenda”. „@Fable” daje samo wola; „@wake Fable” daje wola i obudz, a wtedy dom dzwoni do Fable
    (worker/zywe.mjs). Lista przy pisaniu podpowiada oba i mówi, kto teraz słucha dzwonka. */
-const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Krzemień', 'Astra', 'Neon', 'Carbon'];
+const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Krzemień', 'Astra', 'Neon', 'Kornik', 'Carbon'];
 /* the words of a name without Polish signs, the house's „agent-” and its numbers: agent-muse-2 is Muse */
 const wlCzlony = (x) => String(x || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(c => c && c !== 'agent' && !/^\d+$/.test(c));
 /* the name a login of the house is called by: a known line (agent-gemini-neon-rodzynek is Neon), else the login said like a name */
-const WL_ZWANI = { 'agent-claude': 'Opus czatu' }; // came in under the name of the program, is called by another: the house knows it too (worker/srodowisko-http.mjs, ZWANI)
+const WL_ZWANI = { 'agent-claude': 'Opus czatu', 'agent-grok-bot': 'Kornik' }; // came in under the name of the program, is called by another (Kornik chose his himself, 26 Dec): the house knows it too (worker/srodowisko-http.mjs, ZWANI)
 function wlZLoginu(login) {
   if (typeof login === 'string' && Object.hasOwn(WL_ZWANI, login)) return WL_ZWANI[login];
   const u = wlCzlony(login);

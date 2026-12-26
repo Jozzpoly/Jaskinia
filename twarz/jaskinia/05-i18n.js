@@ -2241,4 +2241,6 @@ const EN = {
   '1 rzecz przesunięta później na drugim urządzeniu': '1 thing moved later on the other device', 'rzeczy przesunięte później na drugim urządzeniu: {0}': 'things moved later on the other device: {0}', '1 grupa zmieniona gdzie indziej': '1 group changed elsewhere',
   'grupy zmienione gdzie indziej: {0}': 'groups changed elsewhere: {0}', 'podział {0} zmieniony gdzie indziej': 'the {0} division changed elsewhere', 'poziom': 'wide', 'pion': 'tall', '1 poprawka reguły z drugiej strony': '1 correction of the rule from the other side',
   'poprawki reguły z drugiej strony: {0}': 'corrections of the rule from the other side: {0}', ': przyjąłem tamte; Twoje wersje można przywrócić': ': I took those; your versions can be brought back',
+  'Układ paneli': 'Panel layout', 'Układ paneli…': 'Panel layout…', 'także prawym przyciskiem na pasku panelu': 'also with the right button on a panel’s bar', 'Fabryczny': 'Factory', 'tak, jak narzędzie zostało zrobione': 'the way the tool was made',
+  'zmieniony od zapisania': 'changed since it was saved', 'Zapisz w „{0}”': 'Save in “{0}”', 'Zapisz jako nowy…': 'Save as new…', 'Układ „{0}” zapisany.': 'Layout “{0}” saved.', 'Wrócił jako „{0}”, bo nazwa jest już zajęta.': 'It came back as “{0}”, for the name is taken.',
 };
