@@ -1,6 +1,6 @@
 // Rzeczy, które stoją na wyspie (26 XII 2026, Opus czatu). Każda ma wzór z wersją i własną drobną siatkę, więc może stać pod dowolnym kątem i nie jest częścią ziemi.
 // Chata, łódka, dąb, strach, latarnia, płot i pomost są z „Kostki i światła” słowo w słowo; sosna, krzak i głaz są nowe. Wzór opisany jest w metrach, a układa się z kostki, jaką wybierze człowiek.
-import { W, los } from './malarz.mjs'; import { szum } from './ruchy.mjs';
+import { W, WARSTWY, los } from './malarz.mjs'; import { szum, NAJ_KAFLI } from './ruchy.mjs'; import { drzewo, ileDrzew } from './drzewa/drzewo.mjs';
 const MACIERZ = 1, GRANIT = 2, PIASKOWIEC = 3, LUPEK = 4, ZIEMIA = 5, DARN = 6, PIASEK = 7, MUR = 8, BELKA = 9, DESKI = 10, STRZECHA = 11, PIEN = 12, LISCIE = 13, LAMPA = 14, TKANINA = 16, SLOMA = 18, OGIEN = 15;
 const MAT = []; const mt = (n, w, g, d) => { MAT[n] = [W[w], W[g || w], W[d || g || w]]; }; mt(1, 'macierz'); mt(2, 'granit'); mt(3, 'piaskowiec'); mt(4, 'lupek'); mt(5, 'ziemia'); mt(6, 'darnBok', 'darnGora', 'ziemia'); mt(7, 'piasek'); mt(8, 'mur', 'murGora'); mt(9, 'belka', 'sloje'); mt(10, 'deski'); mt(11, 'strzecha'); mt(12, 'kora', 'sloje'); mt(13, 'igly'); mt(14, 'lampa'); mt(16, 'tkanina'); mt(18, 'strzecha');
 const gl = (t) => t * t * (3 - 2 * t), scis = (a, b, x) => gl(Math.max(0, Math.min(1, (x - a) / (b - a)))), n1 = szum(3), n2 = szum(17), n3 = szum(29), n4 = szum(41), szum3 = (x, y, z) => { const b = Math.floor(y), v = gl(y - b); return n3(x + (b % 7) * 17.3, z + b * 5.1) * (1 - v) + n3(x + ((b + 1) % 7) * 17.3, z + (b + 1) * 5.1) * v; };
@@ -50,12 +50,17 @@ export const RZECZY = {
   } }),
 };
 
+// Drzewa, które naprawdę wyrosły („Nasiono” Opusa Code): `gat` i kolejne odmiany z drzewa/drzewa.bin. Dawne „sosna” i „dab” z reguł zostają dla ruchów z wersją 1; `nowe` mówi, czym jest ich wersja 2.
+const zywe = (gat, n, odm, r, las, h, cien) => ({ v: 1, n, odm, gat, pudlo: [-5, -1, -5, 5, h, 5], srodek: [0, 0, 0], r, las, cien, dno: 3 });
+Object.assign(RZECZY, { sosnaZ: zywe('sosna', 'Sosna', 5, 1.5, 4.2, 13.5, 0.4), swierkZ: zywe('swierk', 'Świerk', 5, 1.5, 4, 13, 0.55), dabZ: zywe('dab', 'Dąb', 5, 2.4, 6, 11, 0.55), brzozaZ: zywe('brzoza', 'Brzoza', 5, 1.3, 4.2, 11.5, 0.35), leszczynaZ: zywe('leszczyna', 'Leszczyna', 4, 1, 3.4, 3, 0.45) });
+for (const [a, b] of [['sosna', 'sosnaZ'], ['dab', 'dabZ']]) { RZECZY[a].v = 2; RZECZY[a].nowe = b; }
+
 // Światło rzeczy liczy się raz, z garści promieni w jej własnej siatce: ile nieba widać z każdej ściany i ile dochodzi z lampy. Miejsce na ziemi go nie zmienia, cień od słońca dochodzi osobno.
 const KIER = 192, D = new Float32Array(KIER * 3); { const zl = Math.PI * (3 - Math.sqrt(5)); for (let i = 0; i < KIER; i++) { const y = 1 - (i + 0.5) / KIER * 2, r = Math.sqrt(1 - y * y); D[i * 3] = Math.cos(i * zl) * r; D[i * 3 + 1] = y; D[i * 3 + 2] = Math.sin(i * zl) * r; } }
 const PROM = 20, garsc = []; { const R = los(77); for (let s = 0; s < 6; s++) for (let w = 0; w < 16; w++) { const N = S[s].n, l = []; while (l.length < PROM) { const i = Math.floor(R() * KIER), c = D[i * 3] * N[0] + D[i * 3 + 1] * N[1] + D[i * 3 + 2] * N[2]; if (c > 0.03 && R() < c) l.push(i); } garsc.push(l); } }
 export const LISC = LISCIE, SC = 20; // bajtów na ścianę rzeczy: to samo co ziemia i cztery rogi lampy
 const pamiec = new Map();
-export function bryla(nazwa, k, odm = 0) { const klucz = nazwa + '/' + k + '/' + odm; let b = pamiec.get(klucz); if (!b) { b = zbuduj(RZECZY[nazwa], k, odm); pamiec.set(klucz, b); } return b; }
+export function bryla(nazwa, k, odm = 0) { const klucz = nazwa + '/' + k + '/' + odm, w = RZECZY[nazwa]; let b = pamiec.get(klucz); if (!b) { b = w.gat ? drzewo(w.gat, odm % ileDrzew(w.gat), k, WARSTWY.length + NAJ_KAFLI) : zbuduj(w, k, odm); pamiec.set(klucz, b); } return b; }
 function zbuduj(w, k, odm) {
   const [ox, oy, oz, ex, ey, ez] = w.pudlo, X = Math.round((ex - ox) * k), Y = Math.round((ey - oy) * k), Z = Math.round((ez - oz) * k), XZ = X * Z, d = new Uint8Array(X * Y * Z), get = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= X || y >= Y || z >= Z ? 0 : d[x + X * (z + Z * y)]), set = (x, y, z, t) => { if (x >= 0 && y >= 0 && z >= 0 && x < X && y < Y && z < Z) d[x + X * (z + Z * y)] = t; };
   const kom = (a, b, o) => { const p = Math.round((a - o) * k), q = Math.round((b - o) * k); return q > p ? [p, q] : [Math.floor(((a + b) / 2 - o) * k), Math.floor(((a + b) / 2 - o) * k) + 1]; }; // cieńsze niż kostka ma jedną kostkę
