@@ -432,7 +432,7 @@ async function zywaWiadomosc(e, d) {
     else if (d.co === 'zmien') {
       zywaPrzyjmij(p, e, d, odp);
     } else if (d.klawisz === true && (d.co === 'cofnij' || d.co === 'ponow')) { // Ctrl+Z pressed in a game that has an address of its own: the same key as anywhere else, so a panel moved a moment ago goes back before an older step of the work
-      const ponow = d.co === 'ponow'; if (oknoMaKlawisze(e0) && (zywaWSwojej(e0, ponow) || zywaCofaReka(e0)) && !zywaKlawisz(ponow)) (ponow ? redo : undo)(); odp(true, null);
+      const ponow = d.co === 'ponow'; if (oknoMaKlawisze(e0) && !(!ponow && L.focus === e0.id && poczatekPracy()) && (zywaWSwojej(e0, ponow) || zywaCofaReka(e0)) && !zywaKlawisz(ponow)) (ponow ? redo : cofnijKlawiszem)(); odp(true, null);
     } else if (d.co === 'cofnij' || d.co === 'ponow') {
       const r = zywaCofnij(p, { nr: Number.isInteger(d.nr) ? d.nr : undefined, razem: d.razem === true, ponow: d.co === 'ponow' });
       if (r && r.spor && typeof zywaPowiedzCofniete === 'function') zywaPowiedzCofniete(p, r, d.co === 'ponow'); // Ctrl+Z pressed in a tool and held back: he hears why, with „Cofnij oba”, as from the arrow above it (Fable, 24 Dec: the editor was silent)

@@ -56,11 +56,18 @@ function narzedzieSt(g, p) {
 }
 
 /* Living works (jk.praca, 52f) that lie in this browser only. An outside hand built an island for half an hour, went to the shelves and back through the tile of the tool, and stood on the show island:
-   its own one was nowhere to be seen (26 Dec, Opus czatu). The newest ones with a step of his hand, and not those that stand in a window of this very layout */
+   its own one was nowhere to be seen (26 Dec, Opus czatu). The newest ones with a step of his hand, and not those that stand in a window */
+/* every work that stands somewhere, on any of his desks or in a layout he saved, also under the name only this browser remembers for the window: such a one is neither shown on the shelf nor taken off it.
+   Its window would come back empty (Opus Code, 26 Dec) */
+function zywaStojace() {
+  const uklady = JSON.stringify([store.spaces, store.saved || []]), stoi = new Set([...LIVE.values()].map(e => e.zywa).filter(Boolean)); for (const k of uklady.match(/"p-[a-z0-9]{6,24}"/g) || []) stoi.add(k.slice(1, -1));
+  for (const [okno, x] of Object.entries(zywaPamiecOkien())) if (Array.isArray(x) && uklady.includes(JSON.stringify(okno.split('|')[0]))) for (const k of [x[0], x[3]]) if (k) stoi.add(k);
+  return stoi;
+}
 async function zywaNiezapisane() {
   try {
     zywaSplucz(false); const b = await zywaOtworzBaze(); if (!b) return [];
-    const z = r => new Promise((ok, zle) => { r.onsuccess = () => ok(r.result); r.onerror = () => zle(r.error); }), stoja = new Set(allIds().map(id => (L.wins[id].st || {}).zywa).filter(Boolean)), l = [];
+    const z = r => new Promise((ok, zle) => { r.onsuccess = () => ok(r.result); r.onerror = () => zle(r.error); }), stoja = zywaStojace(), l = [];
     for (const { klucz } of (await z(b.transaction('kiedy').objectStore('kiedy').getAll())).sort((x, y) => y.kiedy - x.kiedy).slice(0, 40)) {
       if (stoja.has(klucz)) continue; const x = await z(b.transaction('prace').objectStore('prace').get(klucz)), g = x && R_narzedzie(x.gosc), ile = x && x.zapis && !x.dom ? arr(x.zapis.kroki).filter(k => k.kto === 'ja').length : 0;
       if (g && ile && !['podglad', 'czesc'].includes(polkaNarzedzia(g)) && l.push({ zywa: klucz, g, kiedy: x.kiedy, ile, nazwa: x.nazwa || g.tytul, stan: x.zapis.stan ?? null, rekord: x }) === 8) break;
@@ -69,7 +76,7 @@ async function zywaNiezapisane() {
   } catch (err) { console.error(err); return []; }
 }
 async function zywaZdejmij(x) { // off the shelf, and back with one click
-  const polki = () => document.dispatchEvent(new CustomEvent('jk:niezapisane')); if ([...LIVE.values()].some(e => e.zywa === x.zywa)) { jtoast(t('„{0}” stoi teraz w oknie.', x.nazwa)); return; }
+  const polki = () => document.dispatchEvent(new CustomEvent('jk:niezapisane')); if (zywaStojace().has(x.zywa)) { polki(); jtoast(t('„{0}” stoi teraz w oknie.', x.nazwa)); return; }
   const b = await zywaOtworzBaze(), ruch = f => new Promise((ok, zle) => { const tx = b.transaction(['prace', 'kiedy'], 'readwrite'); f(tx.objectStore('prace'), tx.objectStore('kiedy')); tx.oncomplete = ok; tx.onabort = () => zle(tx.error); }); if (!b) return;
   await ruch((prace, kiedy) => { prace.delete(x.zywa); kiedy.delete(x.zywa); }); ZYWE.delete(x.zywa); polki();
   jtoast(t('„{0}” zdjęta z półki.', x.nazwa), { label: t('Cofnij'), act: () => ruch((prace, kiedy) => { prace.put(x.rekord); kiedy.put({ klucz: x.zywa, kiedy: x.kiedy }); }).then(() => { polki(); }) }, 12000);
