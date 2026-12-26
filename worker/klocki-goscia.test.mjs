@@ -316,7 +316,7 @@ test('KG17. panel wyjęty z kolumny stoi sam, puszczony nad sąsiadem wraca w to
 
 test('KG18. na telefonie kolumna to zakładki: otwarta jest jedna, dotknięcie przełącza, a zapis z komputera zostaje', () => {
   const k = kolumna(390, 844, { palec: true }); assert.deepEqual([k.wys(), k.html.style.wez['--jk-dol']], [[100, 0, 0], '136px']); k.klik('Warstwy'); assert.deepEqual([k.wys(), k.html.style.wez['--jk-dol']], [[0, 200, 0], '236px']); k.klik('Warstwy'); assert.deepEqual([k.wys(), k.html.style.wez['--jk-dol']], [[0, 0, 0], '30px'], 'dotknięcie otwartej zwija');
-  k.klik('Klatki'); assert.deepEqual(k.wys(), [0, 0, 100]); assert.ok(k.p.every((e) => !('data-jk-zwiniety' in e.at))); k.rozmiar(1200, 800); assert.deepEqual(k.wys(), [100, 200, 416], 'na szerokim oknie znowu kolumna');
+  k.klik('Klatki'); assert.deepEqual(k.wys(), [0, 0, 100]); assert.ok(k.p.every((e) => !('data-jk-zwiniety' in e.at))); k.rozmiar(1200, 800); assert.deepEqual(k.wys(), [100, 200, 392], 'na szerokim oknie znowu kolumna, z paskami na palec');
 });
 
 // Skrypt domu w sztucznej ramce: nasłuchy, rodzic, zegar i klatka pod ręką.
