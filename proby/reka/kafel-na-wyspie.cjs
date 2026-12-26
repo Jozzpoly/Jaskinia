@@ -24,11 +24,77 @@ let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console
   // zamknął wyspę, której nigdzie nie zostawił, i klika „Na wyspę” jeszcze raz: ma stanąć ta sama, a nie nowa (obca ręka, 26 XII)
   { const ile = await w.evaluate(() => WYSPA.P.stan.ruchy.length); await spij(1200); await p.evaluate(() => { const J = window.__JASK; for (const [i, x] of Object.entries(J.L.wins)) if (x.type.startsWith('g-') && document.querySelector(`.win[data-id="${i}"] iframe`)?.title.startsWith('Wyspa')) J.closeW(i); }); await spij(1500); const bez = p.frames().filter((x) => /\/gosc\//.test(x.url())).length; await t.evaluate(() => window.__tekstury.otworz('darn')); await spij(400); await t.locator('#naWyspe').click(); const wz = await ramka('WYSPA'), ile2 = await (async () => { for (let i = 0; i < 40; i++) { const n = await wz.evaluate(() => WYSPA.P.stan.ruchy.length).catch(() => 0); if (n === ile) return n; await spij(250); } return wz.evaluate(() => WYSPA.P.stan.ruchy.length); })(); ok('N14. „Na wyspę” po zamknięciu otwiera ostatnią wyspę, z jego ruchami', ile2 === ile, [ile, ile2, bez]); }
   // „Tekstury” stoją w siatce pulpitu, a wyspa wisiała na nich (obca ręka, 26 XII): oba mają być widoczne, w obie strony
-  { const p2 = await c.newPage(); p2.on('pageerror', (e) => bledy.push(e.message.slice(0, 200))); await p2.goto(BAZA + '/jaskinia/#tworzenie', { waitUntil: 'load' }); const sp = (ms) => p2.waitForTimeout(ms), r2 = async (g) => { for (let i = 0; i < 120; i++) { for (const x of p2.frames()) if (/\/gosc\//.test(x.url()) && await x.evaluate((g) => !!window[g] && (g !== 'WYSPA' || !!window.WYSPA.obraz) && innerWidth > 300, g).catch(() => false)) return x; await sp(300); } throw new Error('w siatce nie ma okna z ' + g); };
+  // Ukryte okno pulpitu pamięta innerWidth, nawet gdy nie widać ani jednego guzika.
+  { const p2 = await c.newPage(); p2.on('pageerror', (e) => bledy.push(e.message.slice(0, 200))); await p2.goto(BAZA + '/jaskinia/#tworzenie', { waitUntil: 'load' }); const sp = (ms) => p2.waitForTimeout(ms), r2 = async (g) => { for (let i = 0; i < 120; i++) { for (const x of p2.frames()) if (/\/gosc\//.test(x.url()) && await x.evaluate((g) => !!window[g] && (g !== 'WYSPA' || !!window.WYSPA.obraz) && document.documentElement.getBoundingClientRect().width > 300, g).catch(() => false)) return x; await sp(300); } throw new Error('w siatce nie ma okna z ' + g); };
     const obok = async () => { const [a, b] = await Promise.all((await Promise.all(['__tekstury', 'WYSPA'].map(r2))).map(async (x) => (await x.frameElement()).boundingBox())); return { ok: a && b && a.width > 600 && b.width > 600 && (a.x + a.width <= b.x + 3 || b.x + b.width <= a.x + 3), a: a && [a.x, a.width].map(Math.round), b: b && [b.x, b.width].map(Math.round) }; };
-    await p2.getByText('Malujesz kafle do gier').first().click(); const t2 = await r2('__tekstury'); await sp(1500); if (await t2.locator('#polka').isVisible()) await t2.locator('.kf[data-id="kamien"]').click(); await sp(800); await t2.locator('#naWyspe').click(); await r2('WYSPA'); await sp(2500); const o1 = await obok(); await p2.screenshot({ path: OUT + '/3-siatka.png' }); ok('N10. okno, które stoi w siatce, dzieli się miejscem: widać i kafel, i wyspę', o1.ok, o1); await p2.close(); }
+    await p2.bringToFront(); await p2.getByText('Malujesz kafle do gier').first().click(); const t2 = await r2('__tekstury'); await sp(1500); if (await t2.locator('#polka').isVisible()) await t2.locator('.kf[data-id="kamien"]').click(); await sp(800); await t2.locator('#naWyspe').click(); await r2('WYSPA'); await sp(2500); const o1 = await obok(); await p2.screenshot({ path: OUT + '/3-siatka.png' }); ok('N10. okno, które stoi w siatce, dzieli się miejscem: widać i kafel, i wyspę', o1.ok, o1); await p2.close(); }
   // dwa zestawy w domu: „Na wyspę” ze starszego niesie kafel ze starszego (Opus Code, 26 XII: wyspa brała najnowszy, a ręka zostawała pusta)
   { const n = (await spis('siedlisko/1')).filter((x) => x.cechy.format === 'tekstury/1').length, c3 = await b.newContext({ viewport: { width: 1918, height: 906 }, colorScheme: 'dark' }); await c3.addInitScript(() => { window.WYSPA_BEZ_ZAMKA = true; window.WYSPA_SKALA = 0.25; try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch { /* bez pamięci */ } }); await c3.route((u) => !u.href.startsWith(BAZA) && !/^(data|blob):/.test(u.href), (r) => r.abort()); /* druga przeglądarka: układ okien z pierwszej by tu przeszkadzał */ const p3 = await c3.newPage(); p3.on('pageerror', (e) => bledy.push(e.message.slice(0, 200))); await p3.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' }); await p3.goto(BAZA + '/rzecz/' + zest.id, { waitUntil: 'load' }); const r3 = async (g) => { for (let i = 0; i < 150; i++) { for (const x of p3.frames()) if (/\/gosc\//.test(x.url()) && await x.evaluate((g) => !!window[g] && (g !== 'WYSPA' || !!window.WYSPA.obraz), g).catch(() => false)) return x; await p3.waitForTimeout(300); } throw new Error('trzecia strona: nie ma okna z ' + g); };
-    const t3 = await r3('__tekstury'); await p3.waitForTimeout(1200); if (await t3.locator('#wroc').isVisible()) await t3.locator('#wroc').click(); await t3.locator('.kf[data-id="deski"]').click(); await p3.waitForTimeout(600); await t3.locator('#naWyspe').click(); const w3 = await r3('WYSPA'), dobry = await czek(w3, (z) => WYSPA.v.narz === 'farba' && (WYSPA.v.kaf === z + '/deski' || (WYSPA.v.kaf === 'deski' && WYSPA.P.stan.tekstury === z)), zest.id, 40000); ok('N11. przy dwóch zestawach w domu do ręki idzie kafel z tego, z którego kliknął', n === 2 && dobry, [n, await w3.evaluate(() => [WYSPA.v.kaf, [...WYSPA.ZES.keys()], WYSPA.P.stan.tekstury])]); await w3.evaluate(() => { WYSPA.v.kostka = 4; }); await p3.waitForTimeout(2500); const b0 = await w3.evaluate(() => WYSPA.brudne.size); await p3.waitForTimeout(1500); ok('N12. kafle, których nikt nie położył, nie każą budować wyspy od nowa', b0 < 40, b0); await c3.close(); }
+    const t3 = await r3('__tekstury'); await p3.waitForTimeout(1200); if (await t3.locator('#wroc').isVisible()) await t3.locator('#wroc').click(); await t3.locator('.kf[data-id="deski"]').click(); await p3.waitForTimeout(600); await t3.locator('#naWyspe').click(); const w3 = await r3('WYSPA'), dobry = await czek(w3, (z) => WYSPA.v.narz === 'farba' && (WYSPA.v.kaf === z + '/deski' || (WYSPA.v.kaf === 'deski' && WYSPA.P.stan.tekstury === z)), zest.id, 40000); ok('N11. przy dwóch zestawach w domu do ręki idzie kafel z tego, z którego kliknął', n === 2 && dobry, [n, await w3.evaluate(() => [WYSPA.v.kaf, [...WYSPA.ZES.keys()], WYSPA.P.stan.tekstury])]); await w3.evaluate(() => { WYSPA.v.kostka = 4; }); await p3.waitForTimeout(2500); const b0 = await w3.evaluate(() => WYSPA.brudne.size); await p3.waitForTimeout(1500); ok('N12. kafle, których nikt nie położył, nie każą budować wyspy od nowa', b0 < 40, b0); await c3.close(); await p.bringToFront(); }
+  // Odlew jako jedyny nośnik kafla z drugiego zestawu. Kształt ze źródłowego kodu,
+  // zapis i powrót przez okna. Bez pędzla i bez pytania o ostatnio używane Tekstury.
+  {
+    const { Ziemia, zapiszDroge, zrobOdlew } = await import('../../twarz/wyspa-z-reki/ruchy.mjs');
+    const w = await ramka('WYSPA'), kaf = zest.id + '/darn', z = new Ziemia();
+    const gora = { id: 'g', co: 'gora', v: 1, r: 800, m: 101, t: zapiszDroge([2048, 2048, 24]) };
+    const farba = { id: 'f', co: 'farba', v: 1, r: 350, kaf, t: zapiszDroge([2048, 2048, 7]) };
+    z.ustaw([gora, farba]);
+    const o = zrobOdlew(z, 64, 64, 6);
+    await w.locator('#narz .nz').first().click();
+    await w.evaluate(({ gora, o }) => WYSPA.P.zmien('Sam odlew', (s) => {
+      s.ruchy = [gora, { id: 'r', co: 'odlew', v: 1, od: 'o', x: 2048, z: 2048, r: 192 }];
+      s.odlewy = { o }; delete s.tekstury;
+    }), { gora, o });
+    const zyje = (k) => {
+      const { ziemia, P, v, probkaK, nrKafla, odmianaTu } = WYSPA, n = ziemia.farba(64, 64);
+      if (v.narz === 'farba' || P.stan.ruchy.some((r) => r.kaf) || P.stan.odlewy?.o?.kaf?.[0] !== k ||
+          !n || !probkaK(k) || n !== nrKafla(k)) return false;
+      const l = new Set();
+      for (let x = 0; x < 20; x++) for (let z = 0; z < 20; z++) l.add(odmianaTu(n, x, 8, z));
+      return l.size === 4;
+    };
+    ok('N15. cztery odmiany na odlewie bez pierwotnego pociągnięcia', await czek(w, zyje, kaf));
+    const przed = new Set((await spis('siedlisko/1')).map((x) => x.id));
+    await p.getByText('Zostaw w Jaskini', { exact: true }).last().click();
+    let zapis;
+    for (let i = 0; i < 40 && !zapis; i++) {
+      await spij(400); zapis = (await spis('siedlisko/1')).find((x) => !przed.has(x.id) && x.cechy.format === 'wyspa-z-reki/1');
+    }
+    if (!zapis) throw Error('brak zapisu odlewu');
+    const p4 = await c.newPage(); p4.on('pageerror', (e) => bledy.push(e.message.slice(0, 200)));
+    await p4.goto(BAZA + '/rzecz/' + zapis.id);
+    let w4;
+    for (let i = 0; i < 100 && !w4; i++) {
+      for (const f of p4.frames()) if (await f.evaluate(() => !!window.WYSPA && document.documentElement.getBoundingClientRect().width > 0).catch(() => false)) w4 = f;
+      if (!w4) await spij(250);
+    }
+    ok('N16. wejście z linku bez Farby w ręce wczytuje właściwy zestaw i odmiany', w4 && await czek(w4, zyje, kaf));
+    await w4.locator('#narz [aria-label="Farba"]').click();
+    await w4.locator('.fb[data-kaf="' + kaf + '"]').click();
+    await w4.locator('#popraw').click();
+    let t4;
+    for (let i = 0; i < 80 && !t4; i++) {
+      for (const f of p4.frames()) if (await f.evaluate(() => window.__tekstury?.W?.kafel === 'darn' && document.documentElement.getBoundingClientRect().width > 0).catch(() => false)) t4 = f;
+      if (!t4) await spij(250);
+    }
+    const zrodlo = await w4.evaluate((id) => WYSPA.ZES.get(id)?.praca.klucz, zest.id);
+    ok('N17. Popraw otwiera tę darń z tego samego zestawu', t4 && zrodlo && await t4.evaluate((k) => window.__tekstury.P.klucz === k, zrodlo));
+    if (t4) {
+      const piksel = await w4.evaluate((k) => WYSPA.probkaK(k), kaf);
+      await t4.locator('.pd[data-p="piksel"]').click();
+      // Po podziale pulpitu okno jeszcze zmienia szerokość. Zmierz płótno po ustaniu ruchu.
+      let poprzedni, zgodne = 0;
+      for (let i = 0; i < 32 && zgodne < 3; i++) {
+        await spij(200);
+        const poz = JSON.stringify([await t4.evaluate(() => window.__tekstury.skala), await (await t4.frameElement()).boundingBox()]);
+        zgodne = poprzedni === poz ? zgodne + 1 : 0; poprzedni = poz;
+      }
+      const [bok, x, y] = await t4.evaluate(() => window.__tekstury.skala), ram = await (await t4.frameElement()).boundingBox();
+      await p4.mouse.move(ram.x + x + 7.5 * bok, ram.y + y + 9.5 * bok);
+      await p4.mouse.down(); await p4.mouse.move(ram.x + x + 11.5 * bok, ram.y + y + 9.5 * bok, { steps: 5 }); await p4.mouse.up();
+      ok('N18. kolejna poprawka piksela zmienia próbkę używaną przez odlew', await czek(w4, ([k, byl]) => !!WYSPA.probkaK(k) && WYSPA.probkaK(k) !== byl, [kaf, piksel]));
+    }
+    await p4.close();
+  }
   ok('bez błędów na stronie', !bledy.length, bledy.join(' | ')); await b.close(); console.log(tak + '/' + razem); process.exit(tak === razem ? 0 : 1);
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 900)); console.log(`NIE przerwana ${tak}/${razem}`); process.exit(1); });
