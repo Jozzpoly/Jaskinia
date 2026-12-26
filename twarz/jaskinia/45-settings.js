@@ -208,7 +208,7 @@ const SET_SECTIONS = {
       opis.textContent = t('Tu trafia, co usuniesz: układy, zapisy, notatki ze ściany i notatki bez okna. Leży tu, dopóki sam nie usuniesz na zawsze.') + (miejsceJa ? ' ' + t('Wiadomości z Rozmowy też tu czekają; ta, na którą ktoś odpowiedział, wraca przyciskiem w miejscu, gdzie stała.') : '');
       slowa.replaceChildren(...(l.length ? [setCard(t('Wiadomości usunięte w Rozmowie'), h('ul', { class: 'set-list' }, l.map(s => h('li', null,
         h('div', { class: 'sl-main' }, h('b', { text: rzCzyste(s.cechy.tresc).slice(0, 140) || t('bez słów') }), h('small', { text: rzAutor(s).imie + ' · ' + t('usunięte {0}', when2(Date.parse(s.zmieniono))) })),
-        h('div', { class: 'sl-acts' }, h('button', { class: 'jk-tb', type: 'button', onclick: e => { const b = e.currentTarget; b.disabled = true; rzOddaj(s.id, s.wersja, false).then(ok => { b.disabled = !!ok; }); } }, t('Przywróć')))))))]
+        h('div', { class: 'sl-acts' }, h('button', { class: 'jk-tb', type: 'button', onclick: e => { e.currentTarget.disabled = true; rzOddaj(s.id, s.wersja, false).then(ok => { if (!ok) draw(); }); } }, t('Przywróć')))))))]
         : co === 'cisza' ? [setCard(t('Wiadomości usunięte w Rozmowie'), h('p', { class: 'set-note', text: t('Dom teraz nie odpowiada, więc ich nie pokażę. Nic z nich nie ginie.') }), h('div', { class: 'set-acts' }, h('button', { class: 'btn', type: 'button', onclick: () => pytaj() }, t('Spróbuj jeszcze raz'))))] : []));
       pusty.hidden = tu > 0 || l.length > 0 || co === 'cisza'; stan.textContent = pusty.hidden ? '' : co === 'pytam' ? t('Pytam dom o usunięte wiadomości…') : t('Kosz jest pusty.');
     };
