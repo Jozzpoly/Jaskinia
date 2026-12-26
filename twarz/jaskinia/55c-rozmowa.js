@@ -54,7 +54,9 @@ function rzCzytaj(force) {
     RZ.blad = null; const zyje = s => s && typeof s.id === 'string' && s.cechy && typeof s.cechy.tresc === 'string' && !s.odlozone;
     if (zmiany) {
       if (d.wszystko === false) { RZ.caleT = 0; RZ.ponow = true; return RZ.slowa; } // more changed than one answer holds: the whole list, at once
-      for (const s of d.rzeczy) if (zyje(s)) RZ.slowa.set(s.id, s); else if (s && s.id) RZ.slowa.delete(s.id);
+      let kosz = false; // deleted or given back on another device of his: a trash that stands open here hears of it
+      for (const s of d.rzeczy) if (zyje(s)) { if (rzKosz.some(x => x.id === s.id)) kosz = true; RZ.slowa.set(s.id, s); } else if (s && s.id && RZ.slowa.delete(s.id) && s.powod === RZ_POWOD_USUN) kosz = true;
+      if (kosz) storeChanged();
       if (Number.isInteger(d.akt)) RZ.akt = d.akt; RZ.t = Date.now(); if (d.rzeczy.length) guestsPoSlowach([...RZ.slowa.values()]); return RZ.slowa;
     }
     const swieze = d.rzeczy.filter(zyje);

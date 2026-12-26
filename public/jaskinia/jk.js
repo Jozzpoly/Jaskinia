@@ -253,7 +253,7 @@
       P.stan = zamroz(S.zastosuj(P.stan, d.latka)); w = d.w; P.krokow = d.krokow; P.cofnietych = d.cofnietych;
       mow({ moja: false, kto: d.kto, krok: d.krok, cofa: !!d.cofa });
     };
-    P._inna = function (d) { if (o.ktora === 'pod-reka') { powtorz = []; brudne = false; wez(d); mow({ moja: false, inna: true }); } };
+    P._inna = function (d) { if (o.ktora === 'pod-reka' && lot && d.klucz === P.klucz) { if ('reka' in d) P.reka = d.reka || null; brudne = true; return; } if (o.ktora === 'pod-reka') { powtorz = []; brudne = false; wez(d); mow({ moja: false, inna: true }); } };
     P._calosc = function (d) { if (d.klucz === P.klucz && !lot && !odnawia) { wez(d); mow({ moja: false, calosc: true }); } };
     prace.push(P);
     try { JSON.stringify(o.poczatek === undefined ? null : o.poczatek, sprawdz); } catch (e) { blad('jk.praca, poczatek: ' + e.message); return Promise.reject(e); }
@@ -919,20 +919,20 @@
   }
 
   // Strona to jedna scena. Drugie podepnij (postać osobno, potwory osobno: tak podłączyła Coopege ślepa ręka) dokłada swoje liczby do tej samej, w grupie ze swoją nazwą
-  var glowne = null, ile = 0, grupy = {}, scena = null;
+  var glowne = null, ile = 0, grupy = {}, scena = null, zdania = [], mowione; // zdania: na co jeszcze czeka każde podepnij z osobna; panel dostaje pierwsze niepuste
   function grupaDla(o, nr) { if (!nr) return []; var k = String(o.nazwa || 'grupa ' + (nr + 1)).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0142/g, 'l').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'grupa' + (nr + 1); while (grupy[k]) k += '_'; grupy[k] = true; return [k]; }
 
   jk.podepnij = function (skad, o) {
     o = o || {}; var nr = ile++, wGrupie = grupaDla(o, nr); if (!nr) glowne = o; var znam = ['nazwa', 'format', 'czyta', 'opis', 'poZmianie', 'sygnaly', 'odNowa', 'widok', 'zaWczesnie'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; }), zeStr = skad === undefined || skad === null || typeof skad === 'string' || !!skad.nodeType;
     if (obce.length) blad('nie znam pól: ' + obce.join(', ') + '; znam: ' + znam.join(', '));
-    var Z = zeStr ? zeStrony(skad) : zObiektu(skad, o.opis), pola = [], znane = {}, pierwsze = {}, zywe = {}, wylaczone = {}, twarde = {}, P = null, ostatni = null, reszta = {}, kiedyReszta = 0, wlasne = {}, rekaPola = {}, wcisniety = 0, nacisniete = '';
+    var Z = zeStr ? zeStrony(skad) : zObiektu(skad, o.opis), pola = [], znane = {}, pierwsze = {}, domy = {}, zywe = {}, wylaczone = {}, twarde = {}, P = null, ostatni = null, reszta = {}, kiedyReszta = 0, wlasne = {}, rekaPola = {}, wcisniety = 0, nacisniete = '';
     function sc(f) { return wGrupie.concat(f.s); } // gdzie ta liczba stoi w scenie
     function id(f) { return sc(f).join('.'); }
     function poczatek(l) { var x = {}; l.forEach(function (f) { wpisz(x, sc(f), f.daj()); }); return x; }
     function opis() { // opis autora poprawia nazwy, które gra ma na stronie
       var x = {}, a = Z.opis(), b = o.opis || {}, przed = wGrupie.length ? wGrupie[0] + '.' : ''; if (przed) x[wGrupie[0]] = { nazwa: o.nazwa || 'Grupa ' + (nr + 1) };
       Object.keys(a).forEach(function (k) { x[przed + k] = a[k]; }); if (zeStr) Object.keys(b).forEach(function (k) { x[przed + k] = Object.assign({}, x[przed + k], b[k]); });
-      if (!zeStr) pola.forEach(function (f) { var k = id(f), v = pierwsze[k]; if (prosta(v) && (x[k] || {}).domyslna === undefined) x[k] = Object.assign({}, x[k], { domyslna: v }); }); // od czego gra zaczyna: panel wie wtedy, co zmienił, umie oddać początek, a skala szerokiego suwaka ma oparcie
+      if (!zeStr) pola.forEach(function (f) { var k = id(f), v = domy[k]; if (prosta(v) && (x[k] || {}).domyslna === undefined) x[k] = Object.assign({}, x[k], { domyslna: v }); }); // od czego gra zaczyna: panel wie wtedy, co zmienił, umie oddać początek, a skala szerokiego suwaka ma oparcie
       return x;
     }
     // „Od nowa”, „Retry” i R zaczynają bieg; „Domyślne”, zestaw i Q ustawiają liczby
@@ -987,7 +987,7 @@
       var l = pola.filter(function (f) { var k = id(f), v = f.daj(); return !wylaczone[k] && prosta(v) && !rowne(v, znane[k]); }); if (!l.length) return;
       if (nowyBieg(l, zReki, t)) { doGry(P.stan); return; }
       if (innyStart(l, zReki)) {
-        var gry = l.filter(function (f) { return rowne(wez(P.stan, sc(f)), pierwsze[id(f)]); }).map(function (f) { return [f, f.daj()]; }); l.forEach(function (f) { pierwsze[id(f)] = znane[id(f)] = f.daj(); });
+        var gry = l.filter(function (f) { return rowne(wez(P.stan, sc(f)), pierwsze[id(f)]); }).map(function (f) { return [f, f.daj()]; }); l.forEach(function (f) { pierwsze[id(f)] = domy[id(f)] = znane[id(f)] = f.daj(); });
         if (gry.length) P.zmien('Nowy start', function (s) { gry.forEach(function (q) { wpisz(s, sc(q[0]), q[1]); }); }); doGry(P.stan); P.dopisz({ opis: opis() }).catch(blad); return; // odtąd początkiem są liczby tej klasy
       }
       if (zReki) l.forEach(function (f) { rekaPola[id(f)] = t; }); // co zmienia gracz, choćby dwadzieścia razy, jest nastawą
@@ -999,11 +999,14 @@
       }
       if (!l.length) return;
       var nowe = l.map(function (f) { var v = f.daj(); znane[id(f)] = v; return [f, v]; }), zmiana = function (s) { nowe.forEach(function (q) { wpisz(s, sc(q[0]), q[1]); }); };
+      // Liczba, której on nie ruszył, a gra zmieniła sama (klasa wczytuje się pół sekundy po kliknięciu), ma nowy początek: „Wróć do” oddaje to, co gra miałaby bez jego ręki
+      var bez = zReki || zeStr ? [] : nowe.filter(function (q) { return rowne(wez(P.stan, sc(q[0])), domy[id(q[0])]); });
       if (zReki) P.zmien(l.length === 1 ? (l[0].nazwa || (opis()[id(l[0])] || {}).nazwa || l[0].s[l[0].s.length - 1]) : null, zmiana); else P.samo(zmiana);
+      if (bez.length) { bez.forEach(function (q) { domy[id(q[0])] = q[1]; }); P.dopisz({ opis: opis() }).catch(blad); }
     }
     function wPetli() {
-      var tyk = 0, skan = 0, naCo = null; function czeka() { var n; try { n = o.zaWczesnie(); } catch (e) { n = null; } n = n ? String(n).slice(0, 140) : null; if (n !== naCo) { naCo = n; P.zaWczesnie(n).catch(function () {}); } }
-      if (o.zaWczesnie) { P.zaWczesnie(null).catch(function () {}); czeka(); }
+      var tyk = 0, skan = 0; function czeka() { var n; try { n = o.zaWczesnie(); } catch (e) { n = null; } zdania[nr] = n ? String(n).slice(0, 140) : null; n = zdania.filter(Boolean)[0] || null; if (n !== mowione) { mowione = n; P.zaWczesnie(n).catch(function () {}); } }
+      if (o.zaWczesnie) czeka(); // od razu, także gdy na nic nie czeka: strona Jaskini wie wtedy, że to okno już gra
       (function klatka() {
         requestAnimationFrame(klatka); ++tyk; if (o.zaWczesnie && tyk % 12 === 0) czeka(); if (!Z.teraz() || nowyObiekt()) return;
         if (tyk % 12 === 0) zGry(false);
@@ -1014,7 +1017,7 @@
     }
     // cisza, dopóki Jaskinia się nie odezwie: ta sama gra stoi też sama, pod swoim adresem
     return new Promise(function (ok) { jk.na('hi', ok); }).then(function () { return czekaj(function () { if (!Z.teraz()) return false; pola = Z.pola(); return pola.length > 0; }); }).then(function () {
-      ostatni = Z.teraz(); pola.forEach(function (f) { znane[id(f)] = pierwsze[id(f)] = f.daj(); }); zmierzReszte();
+      ostatni = Z.teraz(); pola.forEach(function (f) { znane[id(f)] = pierwsze[id(f)] = domy[id(f)] = f.daj(); }); zmierzReszte();
       if (scena) return scena.then(function (p) { return p.dopisz({ poczatek: poczatek(pola), opis: opis() }); });
       return scena = jk.praca({ nazwa: glowne.nazwa || String(document.title || '').split(/\s+[|\u2014\u2013\u00b7]\s+/)[0] || 'Gra', format: glowne.format, czyta: glowne.czyta, widok: glowne.widok, poczatek: poczatek(pola), opis: opis() });
     }).then(function (p) {

@@ -8,7 +8,7 @@ function skrWaga(rzecz) {
   let waga = 0, n = 0; const stos = [rzecz], byly = new Set();
   while (stos.length) {
     const x = stos.pop(); if (++n > 2e6) return Infinity;
-    if (typeof x === 'string') waga += x.length * 2; else if (x instanceof ArrayBuffer || ArrayBuffer.isView(x)) waga += x.byteLength; else if (typeof Blob === 'function' && x instanceof Blob) waga += x.size;
+    if (typeof x === 'string') waga += x.length * 2; else if (x instanceof ArrayBuffer || ArrayBuffer.isView(x)) { const b = x.buffer || x; if (!byly.has(b)) { byly.add(b); waga += b.byteLength; } } else if (typeof ImageBitmap === 'function' && x instanceof ImageBitmap) waga += x.width * x.height * 4; else if (typeof Blob === 'function' && x instanceof Blob) waga += x.size;
     else if (x && typeof x === 'object') { if (byly.has(x)) continue; byly.add(x); waga += 16; for (const y of x instanceof Map || x instanceof Set ? x : Object.values(x)) stos.push(y); }
     else waga += 8;
   }
@@ -36,7 +36,7 @@ function skrPoloz(narz, nazwa, wartosc) { // nothing in place of a thing takes i
   const klucz = narz + '|' + nazwa, nic = wartosc === undefined || wartosc === null, waga = nic ? 0 : skrWaga(wartosc); if (waga > SKR_JEDEN) return Promise.resolve(false);
   return (skrKolej = skrKolej.then(() => skrRuch('readwrite', (spis, tresc, daj) => {
     if (nic) { spis.delete(klucz); tresc.delete(klucz); daj(true); return; }
-    const r = spis.getAll(); r.onsuccess = () => { for (const k of skrUstapia(r.result, narz, klucz, waga)) { spis.delete(k); tresc.delete(k); } spis.put({ klucz, narz, waga, kiedy: Date.now() }); tresc.put({ klucz, wartosc }); daj(true); };
+    const r = spis.getAll(); r.onsuccess = () => { try { for (const k of skrUstapia(r.result, narz, klucz, waga)) { spis.delete(k); tresc.delete(k); } spis.put({ klucz, narz, waga, kiedy: Date.now() }); tresc.put({ klucz, wartosc }); daj(true); } catch { r.transaction.abort(); } }; // a thing that cannot lie in the browser (a compiled WebAssembly module): nothing changes there
   })).catch(() => false));
 }
 function skrytkaOkna(e, d) {
