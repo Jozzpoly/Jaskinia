@@ -19,7 +19,7 @@ test('dom u siebie: gość czyta, właściciel wchodzi jednym adresem, zapisany 
     { const o = await pytaj('/'), t = await o.text(); assert.equal(o.status, 200); assert.match(t, /<h1>Jaskinia Jozza<\/h1>/); 
       const w = (k) => k.sort().join(' '); assert.equal(w(t.match(/data-tu="([^"]+)"/)[1].split(' ')), w([...t.matchAll(/id="([a-z]+)" data-sposob="tu"/g)].map((m) => m[1])), 'nazwy gier w skrypcie wejścia to te same, co działki'); }
     for (const a of ['/szkice/dla-gosci/', '/gry/']) { const o = await pytaj(a); assert.deepEqual([a, o.status, o.headers.get('location')], [a, 302, '/?gry']); }
-    for (const a of ['/start', '/start/']) { const o = await pytaj(a); assert.deepEqual([a, o.status, o.headers.get('location')], [a, 302, '/jaskinia/']); }
+    for (const a of ['/start', '/start/', '/warsztat/', '/pracownia/']) { const o = await pytaj(a); assert.deepEqual([a, o.status, o.headers.get('location')], [a, 302, '/jaskinia/']); }
     assert.equal((await pytaj('/_redirects')).status, 404);
     const rola = async (cookie) => (await (await pytaj('/api/srodowisko/opis?czesci=czytasz_jako', { headers: cookie ? { cookie } : {} })).json()).czytasz_jako.rola;
     assert.equal(await rola(), 'zwiedzajacy');

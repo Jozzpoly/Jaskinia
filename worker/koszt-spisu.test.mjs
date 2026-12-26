@@ -13,9 +13,8 @@ import { sqlZNode } from './sql-node.mjs';
 import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
-import { WYCINEK } from '../public/start/drzwi.mjs';
 
-const W = WYCINEK.split(',');
+const W = ['repo', 'projekt', 'rodzina', 'galaz', 'miejsce', 'widok', 'chwila', 'slowo', 'propozycja', 'prosba', 'pokretlo', 'wartosc', 'zestaw', 'gosc', 'relacja'], WYCINEK = W.join(','); // to samo pytanie co w tools/koszt.mjs
 
 async function swiat() {
   const db = new DatabaseSync(':memory:');
