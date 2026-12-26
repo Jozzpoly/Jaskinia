@@ -15,6 +15,6 @@ export class Swiat {
     const ile = GAT.map((g) => g.ile); GAT.forEach((g) => { g.ile *= RZADKO; }); siew(D, S, P, sw); GAT.forEach((g, i) => { g.ile = ile[i]; });
     for (let k = 0, n = Math.max(6, Math.round(70 * this.X * this.Z / 409600)); k < n; k++) this._nasiono(Math.floor(los(k, R, sw.ziarno + 5) * NG), 2 + los(k, R, sw.ziarno + 6) * (this.X - 4), 2 + los(k, R, sw.ziarno + 7) * (this.Z - 4), Math.floor(los(k, R, sw.ziarno + 8) * 1e9), los(k, R, sw.ziarno + 9)); // z daleka zawsze coś przyleci
     this.prochnica.rok(D, pro, woda); return this; }
-  // odcisk widzi każdą liczbę każdego drzewa, wodę i ziemię
-  odcisk() { let h = 2166136261; const m = (a) => { const w = new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2); for (let i = 0; i < w.length; i++) h = Math.imul(h ^ w[i], 16777619) ^ (h >>> 13); }, k = this.D.kopia(); for (const n of Object.keys(k).sort()) if (ArrayBuffer.isView(k[n]) && k[n].BYTES_PER_ELEMENT === 4) m(k[n]); m(this.pro); m(this.woda.h); return (h >>> 0).toString(16) + ':' + this.D.n; }
+  // odcisk widzi każdy bajt każdego drzewa, także gatunek (pierwsza wersja go pomijała, znalazła Astra), wodę, żyzność i kornika
+  odcisk() { let h = 2166136261; const m = (a) => { const w = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); for (let i = 0; i < w.length; i++) h = Math.imul(h ^ w[i], 16777619) ^ (h >>> 13); h = Math.imul(h ^ w.length, 16777619); }, k = this.D.kopia(); for (const n of Object.keys(k).sort()) if (ArrayBuffer.isView(k[n])) m(k[n]); m(this.pro); m(this.woda.h); m(this.kornik.jest); return (h >>> 0).toString(16) + ':' + this.D.n; }
 }

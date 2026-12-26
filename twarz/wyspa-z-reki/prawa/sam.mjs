@@ -7,8 +7,9 @@ export class LasSam {
   /* r: ruch `prawa` z listy albo null; ziemiaNr: numer, który rośnie, gdy ziemia drgnie */
   chce(r, ziemia, ziemiaNr, wym) {
     if (!r) { const bylo = this.stoi.length; this.id = null; this.klucz = ''; this.lat = -1; this.stoi = []; this.liczy = false; return !!bylo; }
-    const n = nastawy(r), k = [ziemiaNr, n.ziarno, n.deszcz, n.skad].join(), pierwszy = this.id !== r.id; this.id = r.id;
+    const n = nastawy(r), k = [ziemiaNr, n.ziarno, n.deszcz, n.skad].join(), pierwszy = !this.id; let inny = false; if (this.id !== r.id) { inny = this.stoi.length > 0; this.id = r.id; this.stoi = this.stoi.map((s) => ({ ...s, id: r.id })); } // ten sam las pod nowym numerem ruchu (powielona wyspa, cofnięcie i nowy klik) od razu słucha nowego
+   
     if (k !== this.klucz) { this.klucz = k; this.lat = n.lat; this.liczy = true; const H = ziemia.H.slice(), F = ziemia.F.slice(); this._robotnik().postMessage({ co: 'swiat', nr: ++this.nr, H, F, r: n, lat: n.lat, wym, rosnie: pierwszy }, [H.buffer, F.buffer]); }
     else if (n.lat !== this.lat) { this.lat = n.lat; this.liczy = true; this._robotnik().postMessage({ co: 'lat', nr: ++this.nr, lat: n.lat }); }
-    return false; }
+    return inny; } // true: okno ma postawić od nowa to, co stoi
 }
