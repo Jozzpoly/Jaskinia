@@ -197,14 +197,21 @@ function graPyta(e, d) {
   else if (!rekaNiedawno(e)) return nie(t('to otwiera tylko kliknięcie w tym oknie'));
   try { return oknoUslugi(e, d, nazwaSceny(e) || (e.gosc && e.gosc.nazwa) || liveName(e)); } catch (err) { return nie(String(err && err.message || err)); }
 }
+/* The window opened by a click in another one hears from which work it was opened and what he had in his hand there ({ type: 'otwarte-z', rzecz, format, mowi }): „Na wyspę” in the textures puts
+   that very tile into the hand on the island, and „Popraw” leads back to it. A work he has not left in the house has no name to give (`rzecz: null`), only what he had in his hand (the idea of Opus Code, 26 Dec) */
+function oknoOtwarteZ(e, id, mowi) {
+  const z = e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, dom = z && (z.dom || z.zrodlo); if (id === e.id) return;
+  const m = { type: 'otwarte-z', rzecz: (dom && dom.id) || null, format: (z && z.format) || null, mowi: mowi && typeof mowi === 'object' && JSON.stringify(mowi).length < 900 ? mowi : null }; if (!m.rzecz && !m.mowi) return; let n = 0;
+  const daj = () => { const x = LIVE.get(id); if (!L.wins[id]) return; if (x && x.zywa) liveTalk(x, m); else if (n++ < 100) setTimeout(daj, 200); }; daj(); // a tool that has opened its work is there to hear it
+}
 function oknoUslugi(e, d, nazwa) {
   const odp = (ok, x) => { if (d.id !== undefined) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x ?? null } : { type: 'result', id: d.id, ok: false, error: String(x) }); };
   if (d.type === 'open' && d.rzecz !== undefined) { // a thing of the house beside the window that asks: the map this car stands on, in the editor it is built in
     if (typeof d.rzecz !== 'string' || !GOSC_ID.test(d.rzecz) || !zywaWolnoOtworzyc(e)) { odp(false, t('rzecz z domu otwiera tylko kliknięcie w tym oknie')); return true; }
     // a work in its own tool, or in another one that reads its format, and nothing else: a talk, a project or an older version of a game is not for a tool to put before him
-    rzGet('/api/srodowisko/rzecz?id=' + d.rzecz).then(x => (x.d && x.d.rzecz && linkRodzaj(x.d.rzecz) === 'siedlisko' ? rzeczZAdresu(d.rzecz + (typeof d.narzedzie === 'string' && GOSC_ID.test(d.narzedzie) ? '~' + d.narzedzie : '')) : null)).then(id => { if (!id) { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); odp(true, { okno: id }); }, err => odp(false, err && err.message || err)); return true;
+    rzGet('/api/srodowisko/rzecz?id=' + d.rzecz).then(x => (x.d && x.d.rzecz && linkRodzaj(x.d.rzecz) === 'siedlisko' ? rzeczZAdresu(d.rzecz + (typeof d.narzedzie === 'string' && GOSC_ID.test(d.narzedzie) ? '~' + d.narzedzie : '')) : null)).then(id => { if (!id) { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); oknoOtwarteZ(e, id, d.mowi); odp(true, { okno: id }); }, err => odp(false, err && err.message || err)); return true;
   }
-  if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } openWinOfType(d.typ); odp(true, null); return true; }
+  if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } const id = openWinOfType(d.typ); if (d.obok === true && !phone && typeof id === 'string' && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); if (typeof id === 'string') oknoOtwarteZ(e, id, d.mowi); odp(true, null); return true; } // obok: both in full view, like a thing opened beside
   if (d.type === 'menu') { oknoMenuZOkna(e, d, odp); return true; }
   if (d.type === 'toast') {
     const ms = Math.min(15000, Math.max(2000, Number(d.ms) || 7000)); let klik = false;

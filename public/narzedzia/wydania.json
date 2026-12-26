@@ -105,7 +105,7 @@
       "rzecz": "pn6mq95qmq4d5zkpbvrynk65e4",
       "plik": "tekstury/guest.html",
       "od": "5efdf813f20eef58d8f732b2350cfc55d5de4c1fea769a6a2d37214efa549d02",
-      "co": "pędzle, które jednym ruchem kładą barwę i relief i idą za ręką (źdźbła, liście, kamyki, mech, rysy), „Rozsyp po całym”, „Więcej takich” z Twoich kresek, kawałek kafla jako pędzel, a połysk i światło już nie gasną do czerni.",
+      "co": "„Na wyspę”: jeden klik i malujesz tym kaflem ziemię, a „Popraw” na wyspie otwiera go z powrotem. „Więcej takich” zamienia cegły miejscami zamiast je rozsypywać, „Uspokój brzeg” zdejmuje kratę, czysty kafel zaczyna od barw trawy, kamienia albo drewna, a różdżka bierze cały kamień naraz.",
       "kto": "Opus (czat)",
       "format": "tekstury/1",
       "czyta": [
@@ -126,8 +126,8 @@
       "od": "55bc3e243c2cda6e82a9adaa849f13790cb7bb39a6b7300ea4fa4e87667c9593",
       "nazwa_w_domu": "Wyspa z ręki",
       "opis_w_domu": "Ciągniesz myszą, a z morza wyrasta wyspa. Plaża, trawa i skała robią się same, a każdy Twój ruch zostaje na liście i da się go złapać później. Sadzisz las, stawiasz chatę i wchodzisz do środka.",
-      "co": "las, który rośnie sam, mieści się na liście ruchów razem ze swoim wiekiem. Przedtem jego nazwa urywała się w połowie.",
-      "kto": "Opus Code",
+      "co": "„Odbij”: zakreślasz kawałek wyspy i stawiasz go gdzie indziej jak pieczątką. „Posadź” i „Postaw” mają obrazki, farba i las umieją „tylko stromo” albo „tylko przy wodzie”, „Popraw ostatni” zmienia to, co właśnie położyłeś, a na Twojej trawie las już nie znika.",
+      "kto": "Opus (czat)",
       "format": "wyspa-z-reki/1",
       "czyta": [
         "wyspa-z-reki/1"

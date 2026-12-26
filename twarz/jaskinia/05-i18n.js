@@ -1683,6 +1683,8 @@ const EN = {
   'Ponów: {0}': 'Redo: {0}',
   'Cofnij: {0}': 'Undo: {0}',
   'Praca: {0}': 'Work: {0}',
+  'zostawia tylko kliknięcie w tym oknie': 'only a click in this window leaves it',
+  'tej pracy nie da się teraz zostawić': 'this work cannot be left now',
   'drugie okno otwiera tylko kliknięcie w tym oknie': 'a second window opens only after a click in this one',
   'Drugie okno na tę samą pracę': 'A second window on this work',
   'zmiana w jednym jest od razu w drugim': 'a change in one is at once in the other',
