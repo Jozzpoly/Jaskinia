@@ -20,7 +20,8 @@ import { poprawneImie, skrot } from './miejsce.mjs';
 import { PRZEDROSTEK_GOSCIA } from './klucze.mjs';
 import { opKlienta } from './ksztalty.mjs';
 import { sprawdzUstawienie, POKRETLO_ZESTAWOW } from './ustawienia.mjs';
-import { sprawdzPlik, wolnoWskazacBajty, naBase64, zBase64, rozmiarZBase64, stanZBajtow, NAJWIEKSZY_PLIK, NAJWIECEJ_BAJTOW_NA_DOBE, NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE } from './pliki.mjs';
+import { sprawdzPlik, sprawdzObrazySlowa, wolnoWskazacBajty, naBase64, zBase64, rozmiarZBase64, stanZBajtow, NAJWIEKSZY_PLIK, dobaBajtow } from './pliki.mjs';
+import { rozmiarBazy } from './budzet.mjs';
 import { sprawdzOko } from './oko.mjs';
 import { spisModulow, bezSpisu, brakujace, STRONA } from './moduly.mjs';
 import { UZYWA, UZYWA_NAJWIECEJ, uzyteWStanie } from './uzywa.mjs';
@@ -366,8 +367,9 @@ const SPIS_SCHEMAT = [
 ];
 
 export class Srodowisko {
-  constructor(rdzen) {
+  constructor(rdzen, { podglad = false } = {}) {
     this.r = rdzen;
+    this.podglad = podglad; // podgląd gałęzi ma jawne klucze, więc zostaje przy małej dobie bajtów (pliki.mjs)
     const sql = rdzen.sql;
     // Spis jest pochodną głów i dziennika. Gdy jego układ jest sprzed dzisiejszych kolumn, wyrzucamy go i liczymy od nowa.
     const kolumny = sql.exec(`PRAGMA table_info(rzeczy)`).toArray().map((k) => k.name);
@@ -1640,6 +1642,8 @@ export class Srodowisko {
     // Słowo może nieść stan oka: co widział ten, kto je zostawił (worker/oko.mjs).
     const wadaOka = sprawdzOko(this, rodzaj, cechy);
     if (wadaOka) return blad(422, wadaOka.blad);
+    const wadaObrazow = sprawdzObrazySlowa(rodzaj, cechy);
+    if (wadaObrazow) return blad(422, wadaObrazow.blad);
     return { ok: true, ksztalt, nieznane };
   }
 
@@ -2894,28 +2898,29 @@ export class Srodowisko {
     });
   }
 
-  // Dobowe granice bajtów: osobne dla plików/kodu gości (pula 'pliki') oraz dla dużych stanów prac (pula 'stan'),
-  // żeby częste wersje dużej mapy nie zamykały wgrywania obrazów, fontów i narzędzi. Liczą się tylko NOWE zapisy:
-  // te same bajty wysłane drugi raz niczego w magazynie nie dokładają. Trzy granice w każdej puli: całe Miejsce,
-  // wszyscy poza właścicielem razem (połowa) i każdy z nich z osobna.
+  // Dobowe granice bajtów (pliki.mjs, dobaBajtow): osobne dla plików/kodu gości (pula 'pliki') oraz dla dużych stanów prac (pula 'stan'), żeby częste wersje dużej mapy nie zamykały
+  // wgrywania obrazów, fontów i narzędzi. Liczą się tylko NOWE zapisy: te same bajty wysłane drugi raz niczego w magazynie nie dokładają. Trzy granice w każdej puli: całe Miejsce,
+  // wszyscy poza właścicielem razem i każdy z nich z osobna.
+  _dobaBajtow(kto, rola, pula) {
+    const data = new Date(this.r.teraz()).toISOString().slice(0, 10), dzien = (pula === 'stan' ? 'bajty-stan:' : 'bajty:') + data, ile = (klucz) => Number(this.r.meta(klucz)) || 0;
+    const doba = dobaBajtow({ rozmiar: rozmiarBazy(this.r), dzis: ile('bajty:' + data) + ile('bajty-stan:' + data), podglad: this.podglad });
+    const liczniki = [[dzien, doba.miejsce, 'to Miejsce przyjęło dziś']];
+    if (rola !== 'wlasciciel') liczniki.push([dzien + ':inni', doba.inni, 'uczestnicy poza właścicielem wgrali dziś razem'], [dzien + ':' + kto, doba.uczestnik, 'wgrałeś dziś']);
+    return liczniki.map(([klucz, granica, zdanie]) => ({ klucz, granica, zdanie, jest: ile(klucz) }));
+  }
+
   _granicaBajtow(kto, rola, idZapisu, rozmiar, pula = 'pliki') {
-    const czyStan = pula === 'stan';
-    const data = new Date(this.r.teraz()).toISOString().slice(0, 10);
-    const dzien = (czyStan ? 'bajty-stan:' : 'bajty:') + data;
-    const limM = czyStan ? NAJWIECEJ_BAJTOW_STANU_NA_DOBE : NAJWIECEJ_BAJTOW_NA_DOBE;
-    const limI = czyStan ? NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE : NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE;
-    const limU = czyStan ? NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE : NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE;
-    const czego = czyStan ? 'dużych stanów prac' : 'nowych plików i kodu gości';
-    const dopisek = czyStan ? ' (osobna od plików i kodu)' : '';
-    const liczniki = [[dzien, limM, 'to Miejsce przyjęło dziś']];
-    if (rola !== 'wlasciciel') liczniki.push([dzien + ':inni', limI, 'uczestnicy poza właścicielem wgrali dziś razem'], [dzien + ':' + kto, limU, 'wgrałeś dziś']);
-    if (!this._maZapis(idZapisu)) {
-      for (const [klucz, granica, zdanie] of liczniki) {
-        const jest = Number(this.r.meta(klucz)) || 0;
-        if (jest + rozmiar > granica) return blad(429, `${zdanie} ${jest} bajtów ${czego}; dobowa granica to ${granica} i chroni magazyn${dopisek}, wraca o północy czasu UTC`);
-      }
-    }
-    return { ok: true, liczniki };
+    const doba = this._dobaBajtow(kto, rola, pula), stan = pula === 'stan';
+    const pelna = this._maZapis(idZapisu) ? null : doba.find((d) => d.jest + rozmiar > d.granica);
+    if (pelna) return blad(429, `${pelna.zdanie} ${pelna.jest} bajtów ${stan ? 'dużych stanów prac' : 'nowych plików i kodu gości'}; dobowa granica to ${pelna.granica}${this.podglad ? '' : ', czyli część miejsca, które w bazie domu zostało,'} i chroni magazyn${stan ? ' (osobna od plików i kodu)' : ''}, wraca o północy czasu UTC`);
+    return { ok: true, liczniki: doba.map((d) => [d.klucz]) };
+  }
+
+  // Ile jeszcze wejdzie dziś od tego uczestnika: zanim zacznie wydawać, a nie po odmowie (26 XII 2026: dwie gry czekały na północ, bo nikt nie spojrzał na licznik przed ostatnią poprawką).
+  wysylkaDzis(kto) {
+    const rola = this.rola(kto); if (rola === 'zwiedzajacy') return null;
+    const jedna = (pula) => { const d = this._dobaBajtow(kto, rola, pula), moja = d[d.length - 1]; return { wgrane: moja.jest, granica: moja.granica, zostalo: Math.max(0, Math.min(...d.map((x) => x.granica - x.jest))) }; };
+    return { pliki_i_kod: jedna('pliki'), duze_stany: jedna('stan') };
   }
 
   _doliczBajty(liczniki, rozmiar) {

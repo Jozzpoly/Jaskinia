@@ -16,12 +16,14 @@ export const DODATKI_THREE = [
   'lines/Line2.js', 'lines/LineGeometry.js', 'lines/LineMaterial.js', 'lines/LineSegments2.js', 'lines/LineSegmentsGeometry.js',
   'math/SimplexNoise.js', 'math/ImprovedNoise.js', 'math/Capsule.js', 'math/Octree.js', 'math/MeshSurfaceSampler.js', 'libs/stats.module.js',
 ];
+// orbita: ta sama biblioteka, tylko kamera od razu słucha jego ręki (wciśnięte kółko przesuwa obraz; twarz/orbita.mjs), więc stoi pod zwykłą nazwą z dokumentacji.
+const RECZNE = ['controls/OrbitControls.js', 'controls/MapControls.js'];
 // Czytnik jego modeli, życie mieszkańców, sama wyspa, sterowanie i tekstury są nasze i rosną razem z domem, więc nie mają numeru: zawsze bieżące, spod /jaskinia/ (twarz/modele.mjs, twarz/mieszkancy.mjs, twarz/wyspa.mjs, twarz/sterowanie.mjs, twarz/tekstury.mjs, twarz/warsztat-tekstur.mjs, twarz/blockbench.mjs).
-const PLIK = { modele: '/jaskinia/modele.mjs', mieszkancy: '/jaskinia/mieszkancy.mjs', wyspa: '/jaskinia/wyspa.mjs', sterowanie: '/jaskinia/sterowanie.mjs', tekstury: '/jaskinia/tekstury.mjs', warsztatTekstur: '/jaskinia/warsztat-tekstur.mjs', blockbench: '/jaskinia/blockbench.mjs', three: `/klocki/three-${THREE}.mjs`, dodatki: `/klocki/three-dodatki-${THREE}.mjs`, box3d: `/klocki/box3d-${BOX3D}.mjs`, box3dMt: `/klocki/box3d-mt-${BOX3D}.mjs` };
+const PLIK = { modele: '/jaskinia/modele.mjs', mieszkancy: '/jaskinia/mieszkancy.mjs', wyspa: '/jaskinia/wyspa.mjs', sterowanie: '/jaskinia/sterowanie.mjs', orbita: '/jaskinia/orbita.mjs', tekstury: '/jaskinia/tekstury.mjs', warsztatTekstur: '/jaskinia/warsztat-tekstur.mjs', blockbench: '/jaskinia/blockbench.mjs', three: `/klocki/three-${THREE}.mjs`, dodatki: `/klocki/three-dodatki-${THREE}.mjs`, box3d: `/klocki/box3d-${BOX3D}.mjs`, box3dMt: `/klocki/box3d-mt-${BOX3D}.mjs` };
 export const BIBLIOTEKI = {
-  three: PLIK.three, [`three@${THREE}`]: PLIK.three, 'three/addons': PLIK.dodatki, box3d: PLIK.box3d, [`box3d@${BOX3D}`]: PLIK.box3d, 'box3d.js': PLIK.box3d, 'box3d.js/inline': PLIK.box3d, 'box3d.js/mt': PLIK.box3dMt, 'box3d.js/mt-inline': PLIK.box3dMt,
+  three: PLIK.three, [`three@${THREE}`]: PLIK.three, 'three/addons': PLIK.orbita, box3d: PLIK.box3d, [`box3d@${BOX3D}`]: PLIK.box3d, 'box3d.js': PLIK.box3d, 'box3d.js/inline': PLIK.box3d, 'box3d.js/mt': PLIK.box3dMt, 'box3d.js/mt-inline': PLIK.box3dMt,
   'jaskinia/modele': PLIK.modele, 'jaskinia/mieszkancy': PLIK.mieszkancy, 'jaskinia/wyspa': PLIK.wyspa, 'jaskinia/sterowanie': PLIK.sterowanie, 'jaskinia/tekstury': PLIK.tekstury, 'jaskinia/warsztat-tekstur': PLIK.warsztatTekstur, 'jaskinia/blockbench': PLIK.blockbench,
-  ...Object.fromEntries(DODATKI_THREE.flatMap((s) => [['three/addons/' + s, PLIK.dodatki], ['three/examples/jsm/' + s, PLIK.dodatki]])),
+  ...Object.fromEntries(DODATKI_THREE.flatMap((s) => { const p = RECZNE.includes(s) ? PLIK.orbita : PLIK.dodatki; return [['three/addons/' + s, p], ['three/examples/jsm/' + s, p]]; })),
 };
 export const PLIKI_BIBLIOTEK = [...new Set(Object.values(BIBLIOTEKI))];
 export const DLA_KAZDEGO = [...PLIKI_BIBLIOTEK, '/jaskinia/jk.js']; // co strona z innego adresu może od nas wczytać (public/_headers); jk.js bierze gra, która stoi u siebie
@@ -32,7 +34,7 @@ export function bibliotekiDla(tekst) {
   const dolacz = (...l) => { for (const n of l) if (!uzyte.includes(n)) uzyte.push(n); }; // biblioteka sama bierze inne, a mapa jest jedna na całą stronę
   if (uzyte.includes('jaskinia/modele')) dolacz('three/addons/loaders/GLTFLoader.js', 'three/addons/loaders/OBJLoader.js', 'three/addons/utils/BufferGeometryUtils.js', 'three/addons/utils/SkeletonUtils.js');
   if (uzyte.includes('jaskinia/wyspa')) dolacz('jaskinia/mieszkancy', 'three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/utils/BufferGeometryUtils.js');
-  if (uzyte.some((n) => BIBLIOTEKI[n] === PLIK.dodatki)) dolacz('three');
+  if (uzyte.some((n) => BIBLIOTEKI[n] === PLIK.dodatki || BIBLIOTEKI[n] === PLIK.orbita)) dolacz('three');
   return Object.fromEntries(uzyte.map((n) => [n, BIBLIOTEKI[n]]));
 }
 // Kilka rdzeni procesora dla jednego okna (25 XII 2026): strona, która bierze Box3D na wątkach albo sama mówi o wspólnej pamięci, dostaje nagłówek, który odgradza tylko ją. Dom wokół i gry spod innych

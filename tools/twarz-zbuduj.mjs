@@ -97,6 +97,8 @@ export function zbuduj() {
     'wyspa.mjs': czytaj(T('wyspa.mjs')),
     // sterowanie dla każdej gry ('jaskinia/sterowanie'): klawisze i ich zmiana, telefon, pad, podpowiedź i ten sam przejazd jeszcze raz
     'sterowanie.mjs': czytaj(T('sterowanie.mjs')),
+    // kamera z three.js w jego ręku, pod zwykłą nazwą z dokumentacji ('three/addons/controls/OrbitControls.js')
+    'orbita.mjs': czytaj(T('orbita.mjs')),
     // te same tekstury w edytorze i w każdej grze ('jaskinia/tekstury'): kafel jako tekst, warstwy dla karty graficznej
     'tekstury.mjs': czytaj(T('tekstury.mjs')),
     // to, co przy kaflu umie ręka: warstwy, kształty, zaznaczenie, rampy ('jaskinia/warsztat-tekstur')

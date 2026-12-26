@@ -534,7 +534,10 @@ function livePicker(c) {
     h('p', { class: 'jk-sub', text: t('Lab, który zna kontrakt przyrządu, powie Jaskini, kim jest, co się w nim dzieje i jakie ma liczby. Każda inna strona też zadziała, tylko po cichu. Jaskinia sama jej nie zrestartuje.') }));
 }
 async function restartLive(e) {
-  if (!e || LIVE.get(e.id) !== e) return;
+  if (!e || LIVE.get(e.id) !== e || e.odNowa) return; // one at a time: two asks in a row loaded the page twice, with a white flash between (26 Dec)
+  e.odNowa = true; try { await odNowaLive(e); } finally { e.odNowa = false; }
+}
+async function odNowaLive(e) {
   logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(e)));
   // the house serves only the code a tool points to now: when that one is newer, starting again means drawing the window anew
   if (e.gosc && (!e.gosc.gra || e.gosc.zyje)) {

@@ -16,17 +16,24 @@
 // tylko nowe bajty i są trzy: całe Miejsce, wszyscy poza właścicielem razem i każdy z nich z osobna.
 // Czego tu nie ma: magazynu na rzeczy większe niż półtora megabajta (build, model): wymaga osobnej usługi i jej dostępu.
 
+import { SUFIT_BAZY } from './budzet.mjs';
+
 export const NAJWIEKSZY_PLIK = 1500000;                   // bajty jednego pliku (zapis ma limit 2 MB tekstu)
-export const NAJWIECEJ_BAJTOW_NA_DOBE = 50 * 1024 * 1024; // nowe bajty plików i kodu gości przyjęte przez Miejsce w jednej dobie UTC
-// Uczestnicy poza właścicielem dostają razem połowę doby Miejsca, a każdy z nich najwyżej piątą część: jeden agent nie
-// zamknie wgrywania pozostałym, a wszyscy razem nie zamkną go właścicielowi.
-export const NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE = 25 * 1024 * 1024;
-export const NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE = 10 * 1024 * 1024;
-// Osobna dobowa pula dla dużych stanów prac (>64 KB, siedlisko/1.stan_zapis): częste wersje dużej mapy nie mogą
-// zamknąć właścicielowi ani agentom wgrywania obrazów, fontów i kodu narzędzi (druga linia Fable'a i Opusa Code, B1).
-export const NAJWIECEJ_BAJTOW_STANU_NA_DOBE = 50 * 1024 * 1024;
-export const NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE = 25 * 1024 * 1024;
-export const NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE = 10 * 1024 * 1024;
+// Ile nowych bajtów dom przyjmie w jednej dobie UTC. Do 26 XII 2026 były to liczby z głowy (50 MB dom, 25 MB wszyscy poza właścicielem, 10 MB jeden z nich) i poprawka gry czekała
+// na północ, choć baza była zajęta w 8%. Teraz doba jest częścią miejsca, które w bazie naprawdę zostało: przy 83 MB z 1 GB jeden uczestnik ma ok. 69 MB. Część wolnego nigdy nie
+// zapełni bazy, bo im ciaśniej, tym mniejsza doba, więc na słowa i ruchy właściciela zawsze coś zostaje. Granice są trzy, bo pilnują trzech różnych rzeczy: miejsca w bazie, tego, żeby
+// agenci nie zamknęli wgrywania właścicielowi, i tego, żeby jeden zapętlony nie zamknął go pozostałym. Duże stany prac mają osobną pulę tej samej wielkości: częste wersje dużej mapy nie
+// zamykają wgrywania obrazów i kodu narzędzi.
+export const CZESC_WOLNEGO = Object.freeze({ miejsce: 1 / 4, inni: 1 / 5, uczestnik: 1 / 10 });
+// Podgląd gałęzi zostaje przy małej dobie: jego klucze są jawne, więc wgrywać może każdy, a 5 GB konta jest wspólne z domem właściciela.
+export const DOBA_PODGLADU = Object.freeze({ miejsce: 50 * 1024 * 1024, inni: 25 * 1024 * 1024, uczestnik: 10 * 1024 * 1024 });
+// `rozmiar`: bajty zajęte przez bazę (null poza Cloudflare: baza jak pusta); `dzis`: co dom przyjął w tej dobie, żeby granica nie malała od samego wgrywania. Bajty leżą w bazie jako
+// base64, więc na trzy przypadają cztery.
+export function dobaBajtow({ rozmiar = null, dzis = 0, podglad = false, sufit = SUFIT_BAZY.miejsce } = {}) {
+  if (podglad) return DOBA_PODGLADU;
+  const wolne = Math.max(0, sufit - (rozmiar || 0)) * 0.75 + dzis;
+  return { miejsce: Math.floor(wolne * CZESC_WOLNEGO.miejsce), inni: Math.floor(wolne * CZESC_WOLNEGO.inni), uczestnik: Math.floor(wolne * CZESC_WOLNEGO.uczestnik) };
+}
 // Typy z zamkniętej listy. Strony i obrazy, które mogą nieść skrypt (text/html, image/svg+xml), nie są plikami:
 // kod wchodzi jako gość, w piaskownicy.
 export const TYPY_PLIKOW = {
@@ -107,6 +114,19 @@ export function sprawdzPlik(s, rodzaj, cechy, stara = null, widzi = null) {
   if (!z) return { blad: 'tresc: ma być identyfikatorem istniejącego zapisu (64 znaki szesnastkowe); zapis z bajtami powstaje przez POST /api/srodowisko/bajty, a wskazać go może ten, kto go wgrał, albo ten, kto widzi plik, który go niesie' };
   const rozmiar = rozmiarZBase64(z.tresc);
   if (cechy.rozmiar !== rozmiar) return { blad: `rozmiar: zapis ma ${rozmiar} bajtów, a rzecz mówi ${JSON.stringify(cechy.rozmiar)}` };
+  return null;
+}
+
+// Słowo, które pokazuje (26 XII 2026): ile plików niesie i jak długi jest rysunek pisany tekstem. Lista słów idzie do każdej otwartej Rozmowy w całości,
+// więc rysunek bez granicy ważyłby u każdego, kto ją czyta.
+export const NAJWIECEJ_PLIKOW_SLOWA = 12, NAJDLUZSZY_RYSUNEK = 40000;
+export function sprawdzObrazySlowa(rodzaj, cechy) {
+  if (rodzaj !== 'slowo/1') return null;
+  if (Array.isArray(cechy.pliki) && cechy.pliki.length > NAJWIECEJ_PLIKOW_SLOWA) return { blad: `pliki: jedno słowo niesie najwyżej ${NAJWIECEJ_PLIKOW_SLOWA} plików, a ma ${cechy.pliki.length}` };
+  const r = cechy.rysunek;
+  if (typeof r !== 'string') return null;
+  if (r.length > NAJDLUZSZY_RYSUNEK) return { blad: `rysunek: ma ${r.length} znaków, a może mieć najwyżej ${NAJDLUZSZY_RYSUNEK}; większy obraz połóż jako plik/1 i wskaż w cesze pliki` };
+  if (!/^\s*<svg[\s>]/i.test(r) || !/<\/svg>\s*$/i.test(r)) return { blad: 'rysunek: ma być całym rysunkiem SVG, od <svg …> do </svg>, bez niczego przed nim i po nim' };
   return null;
 }
 

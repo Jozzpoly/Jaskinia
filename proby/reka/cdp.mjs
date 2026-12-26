@@ -9,7 +9,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { writeFileSync, readFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { join, extname } from 'node:path';
-import { tmpdir } from 'node:os';
+import { naChwile } from '../../tools/na-chwile.mjs';
 
 export const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
 const GDZIE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -25,8 +25,7 @@ const BEZ_KURSORA = `(() => { let el = null; const z = () => document.dispatchEv
 export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisac = false, podmien = null, port = 9400 + (process.pid % 500) } = {}) { // podmien: { od: 'https://…/', folder }: gra spod prawdziwego adresu, a pliki z tego komputera, zanim się ją wyda; port: druga przeglądarka obok pierwszej to drugie urządzenie
   const program = process.env.PRZEGLADARKA || GDZIE.find(existsSync);
   if (!program) throw new Error('nie znalazłem Edge ani Chrome: podaj ścieżkę w zmiennej PRZEGLADARKA');
-  const profil = join(tmpdir(), `jaskinia-reka-${process.pid}-${Date.now()}`);
-  mkdirSync(profil, { recursive: true });
+  const profil = naChwile('reka');
   if (zrzuty) mkdirSync(zrzuty, { recursive: true });
   const proces = spawn(program, ['--headless=new', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), ...(process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : []), '--mute-audio', '--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', `--remote-debugging-port=${port}`, `--user-data-dir=${profil}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', `--window-size=${szer},${wys}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] }); let skarga = ''; proces.stderr.on('data', (d) => { skarga = (skarga + d).slice(-1500); }); proces.stderr.unref?.();

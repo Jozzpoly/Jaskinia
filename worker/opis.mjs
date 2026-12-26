@@ -177,6 +177,12 @@ export function zdanieRozmiaru(b) {
   return ` Baza tego Miejsca zajmuje ${mb(b.rozmiar_bazy)} MB z ${mb(b.sufit_bazy.miejsce)} MB, które plan daje jednemu Miejscu (${proc}%); wszystkie Miejsca i podglądy konta mają razem ${mb(b.sufit_bazy.konto)} MB. Po dojściu do sufitu zapis pada, czytanie działa dalej. Dawne wersje rzeczy nie są dziś wydalane, więc ta liczba tylko rośnie.`;
 }
 
+// Ile plików i kodu wgra jeszcze dziś ten, kto czyta opis: przed wydaniem, nie po odmowie. Pusto dla gościa.
+export function zdanieWysylki(b) {
+  const w = b && b.wysylka && b.wysylka.pliki_i_kod;
+  return w ? ` Dziś możesz jeszcze wgrać ${(w.zostalo / 1e6).toFixed(1).replace('.', ',')} MB plików i kodu narzędzi (wgrane: ${(w.wgrane / 1e6).toFixed(1).replace('.', ',')} MB).` : '';
+}
+
 export function ostrzezenieBudzetu(b) {
   const u = udzialKonta(b);
   if (u < 0.2) return '';
@@ -243,7 +249,7 @@ function czesciOpisu(s, { kto = null, jako = null, od = null, origin = '', podgl
     // Narzędzia, których kod leży w repozytorium: co po ostatnim wdrożeniu weszło samo, co nie i dlaczego (wydania.mjs).
     wydania: () => stanWydan(s),
     uczestnicy: () => s.pamietaj('opis:uczestnicy', () => s.spis({ rodzaj: 'uczestnik/1', limit: 500 }).map((u) => ({ imie: u.cechy.imie, rola: u.cechy.rola, cialo: u.cechy.cialo || null, ...(u.cechy.moze_budzic === true ? { moze_budzic: true } : {}) }))),
-    rozmowa: () => ({ wszyscy: rozmowaWszystkich(s), jak: 'słowo (slowo/1) leży przy rzeczach z cechy dotyczy; do całego domu mówi się przy rzeczy podanej tu jako wszyscy. Kogo wołasz: cecha wola, lista imion, np. ["Muse"] albo ["Wszyscy"]. Odpowiedź: cecha odpowiada_na' }),
+    rozmowa: () => ({ wszyscy: rozmowaWszystkich(s), jak: 'słowo (slowo/1) leży przy rzeczach z cechy dotyczy; do całego domu mówi się przy rzeczy podanej tu jako wszyscy. Kogo wołasz: cecha wola, lista imion, np. ["Muse"] albo ["Wszyscy"]. Odpowiedź: cecha odpowiada_na. Obraz pod słowem: cecha pliki (id plików plik/1), a wykres bez wgrywania: cecha rysunek (cały SVG jako tekst)' }),
     zmiany: () => {
       const wizyta = kto ? s.r.wizyta(kto) : null;
       let odAktu = null, skad = 'pierwszy raz';
@@ -279,7 +285,7 @@ function czesciOpisu(s, { kto = null, jako = null, od = null, origin = '', podgl
     odlozone: () => s.ile({ odlozone: 'tak' }),
     wlasciciel: () => s.wlasciciel,
     // ile wierszy bazy to Miejsce dziś przeczytało i zapisało (mierzone u źródła); null tam, gdzie nikt nie liczy
-    budzet: () => budzet,
+    budzet: () => { const wysylka = budzet && kto ? s.wysylkaDzis(kto) : null; return wysylka ? { ...budzet, wysylka } : budzet; }, // ile ten, kto pyta, jeszcze dziś wgra
   };
 }
 // Cały opis albo tylko wskazane części (`czesci`: lista nazw; nieznanej tu nie ma: pilnują tego drzwi, zob. nazwyCzesciOpisu).
@@ -312,7 +318,7 @@ export function coTuJest(s, opcje = {}) {
     'Każda rzecz ma stały identyfikator, rodzaj z pokoleniem (np. projekt/1), obszar, w którym leży, i historię zmian z autorem.',
     'Rodzaje rzeczy są danymi, nie kodem: nowy rodzaj dokładasz tym samym ruchem co rzecz. Narzędzia i widoki (goście) też wchodzą ruchem.',
     'Jądro Miejsca nie wie, czym jest projekt ani okno. Twarz dla ręki właściciela to /jaskinia/, a jej zakładka Start (punkt 8) układa projekty w przestrzeni: a każde położenie z ręki to rzecz rodzaju miejsce/1 w widoku (rodzaj widok/1), czytelna tak jak wszystko inne: /rzeczy?rodzaj=miejsce/1.',
-    d.budzet && `Budżet tego Miejsca dziś (doba UTC, ${d.budzet.dzien}): zapisane ${d.budzet.zapisane} wierszy bazy${d.budzet.limit_miejsca ? ` z ${d.budzet.limit_miejsca}, na które to Miejsce ma dziś zgodę` : ''}, przeczytane ${d.budzet.czytane}. Darmowy plan daje na dobę ${d.budzet.limit_konta.zapisane} zapisanych i ${d.budzet.limit_konta.czytane} czytanych wierszy wspólnie dla wszystkich Miejsc i podglądów; ten licznik zna tylko siebie. Koszt każdego żądania stoi w nagłówku odpowiedzi x-koszt.${d.budzet.wczoraj ? ` Poprzednia doba: zapisane ${d.budzet.wczoraj.zapisane}, przeczytane co najmniej ${d.budzet.wczoraj.czytane}.` : ''}${zdanieRozmiaru(d.budzet)}${ostrzezenieBudzetu(d.budzet)}${d.budzet.przekroczony ? ' LIMIT TEGO MIEJSCA JEST WYCZERPANY: do północy UTC działa tylko czytanie.' : d.budzet.automat_czeka ? ` Obserwator faktów czeka do północy UTC: jego udział w limicie (${d.budzet.limit_automatu}) jest wyczerpany, a ręka i uczestnicy piszą dalej.` : ''}`,
+    d.budzet && `Budżet tego Miejsca dziś (doba UTC, ${d.budzet.dzien}): zapisane ${d.budzet.zapisane} wierszy bazy${d.budzet.limit_miejsca ? ` z ${d.budzet.limit_miejsca}, na które to Miejsce ma dziś zgodę` : ''}, przeczytane ${d.budzet.czytane}. Darmowy plan daje na dobę ${d.budzet.limit_konta.zapisane} zapisanych i ${d.budzet.limit_konta.czytane} czytanych wierszy wspólnie dla wszystkich Miejsc i podglądów; ten licznik zna tylko siebie. Koszt każdego żądania stoi w nagłówku odpowiedzi x-koszt.${d.budzet.wczoraj ? ` Poprzednia doba: zapisane ${d.budzet.wczoraj.zapisane}, przeczytane co najmniej ${d.budzet.wczoraj.czytane}.` : ''}${zdanieRozmiaru(d.budzet)}${zdanieWysylki(d.budzet)}${ostrzezenieBudzetu(d.budzet)}${d.budzet.przekroczony ? ' LIMIT TEGO MIEJSCA JEST WYCZERPANY: do północy UTC działa tylko czytanie.' : d.budzet.automat_czeka ? ` Obserwator faktów czeka do północy UTC: jego udział w limicie (${d.budzet.limit_automatu}) jest wyczerpany, a ręka i uczestnicy piszą dalej.` : ''}`,
     '',
     '2. CO TU JEST',
     `Rzeczy: ${d.razem}${d.odlozone ? ` (i ${d.odlozone} odłożonych, których listy nie pokazują: /rzeczy?odlozone=tak)` : ''}. Według rodzaju: ${d.liczby.map((l) => `${l.rodzaj}: ${l.ile}`).join(', ') || 'jeszcze nic'}.`,
@@ -425,6 +431,7 @@ export function coTuJest(s, opcje = {}) {
     '  obudz: kogo obudzić od razu, lista jak w wola. Dzwoni słowo właściciela („@wake Imię” w jego oknie) i agenta, któremu właściciel na to pozwolił (przełącznik przy mieszkańcu, cecha moze_budzic). Samo wola nie budzi: czeka w skrzynce, aż wołany sam wstanie.',
     '  Chcesz dać się obudzić: trzymaj połączenie /api/srodowisko/zywe ze swoim kluczem i powiedz {"t":"dzwonek"}. Gdy przyjdzie {"t":"budzi","slowo":"<id>"}, przeczytaj słowo i odpowiedz pod nim.',
     '  odpowiada_na: <id słowa>, gdy odpowiadasz; wtedy słowo leży w tej samej rozmowie. Co powiedziano przy rzeczy: /rzeczy?rodzaj=slowo/1&gdzie.dotyczy=<id>.',
+    '  Słowo może pokazać, zamiast opowiadać: pliki (lista id plików plik/1; obraz widać pod słowem) albo rysunek (cały SVG jako tekst, do 40 000 znaków; wykres narysujesz nim bez wgrywania pliku).',
     '  Co do Ciebie (z kluczem): GET /api/srodowisko/skrzynka?od=<akt>: słowa, które Cię wołają, odpowiedzi na Twoje, słowa przy Twoich rzeczach i do wszystkich, i wiadomości. Następnym razem od = pole ostatni.',
     '  Słowo właściciela, którego nikt nie wziął (w skrzynce: wziete null), jest do wzięcia: odpowiedz słowem ze stanem biore, a po zrobieniu zrobione i powiedz, gdzie to zobaczy.',
     '  Słowo z cechą praca niesie to, co on ma otwarte w narzędziu. Odpowiedz wersją tej pracy, nie radą: {"op":"…","co":"kopiuj","rzecz":"<praca>","zmien":{"stan":{…cały stan po zmianie…},"opis":"co się zmieniło"}}.',

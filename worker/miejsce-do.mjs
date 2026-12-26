@@ -94,7 +94,7 @@ export class Miejsce {
     // Kto jest właścicielem, mówi ustawienie Workera (WLASCICIEL), nie kod.
     // Czynność pisząca wiele wierszy idzie w transakcji obiektu: wyjątek w połowie cofa całą (jądro, wTransakcji).
     this.rdzen = new Rdzen(this.sql, { wlasciciel: env.WLASCICIEL, transakcja: typeof ctx.storage.transactionSync === 'function' ? (fn) => ctx.storage.transactionSync(fn) : null });
-    this.srod = new Srodowisko(this.rdzen);
+    this.srod = new Srodowisko(this.rdzen, { podglad: this._podglad });
     this.daneJaskini = new DaneJaskini(env.WERSJA_KODU && env.WERSJA_KODU.id);
     // Dobowy limit zapisów tego Miejsca (BUDZET_ZAPISOW_NA_DOBE); bez ustawienia Miejsce tylko liczy.
     this.budzet = new Budzet(this.rdzen, this.sql.licznik, { limit: env.BUDZET_ZAPISOW_NA_DOBE });
