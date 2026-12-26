@@ -189,5 +189,6 @@ nie poprawi: wtedy usunąć ją z wierszem w tej tabeli i powodem w commicie.
 | [`pedzle.cjs`](pedzle.cjs) | Pędzle w „Teksturach”: smuga, rozrzut, „Więcej takich”, wspólny brzeg, cegły zostają cegłami, różdżka, lupa | `<adres> <folder> <log domu>` | 37/37 (26 XII) |
 | [`kafel-na-wyspie.cjs`](kafel-na-wyspie.cjs) | „Na wyspę” i „Popraw”: kafel z „Tekstur” na ziemi i z powrotem, dwa zestawy w domu, oba okna obok siebie | `<adres> <folder> <log domu>` | 13/13 (26 XII) |
 | [`niezapisane.cjs`](niezapisane.cjs) | Praca, której nikt nie zostawił w domu, czeka w Warsztacie na górze i wraca z krokami; ta, która stoi na innej zakładce, nie leży na półce | `<adres> <folder>` | 10/10 (26 XII) |
+| [`dymek.cjs`](dymek.cjs) | Dymek („Zamknięte… Cofnij”) nie leży na guzikach Startu ani na półce edytora, przy 1918 × 950 i 1280 × 720 | `<adres> <folder>` | 7/7 (26 XII) |
 | [`cofanie-w-pracy.cjs`](cofanie-w-pracy.cjs) | Ctrl+Z w pracy dochodzi do jej początku i tam staje; okna cofa strzałka u góry | `<adres> <folder>` | 7/7 (26 XII) |
 | [`klawiatura-zostaje.cjs`](klawiatura-zostaje.cjs) | Narzędzie, które bierze klawiaturę, gdy wstaje, maluje się w ukrytej ramce: niesiona karta zostaje w ręce (czerwona na stronie sprzed 26 XII), pisane słowo się nie urywa (czerwone w chmurze, gdzie ramka ma osobny proces) | `<adres> <folder> <log domu>` | 3/3 (26 XII) |

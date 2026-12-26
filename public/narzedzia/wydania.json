@@ -105,7 +105,7 @@
       "rzecz": "pn6mq95qmq4d5zkpbvrynk65e4",
       "plik": "tekstury/guest.html",
       "od": "5efdf813f20eef58d8f732b2350cfc55d5de4c1fea769a6a2d37214efa549d02",
-      "co": "gdy okno stoi w połowie ekranu, wszystkie liczby pędzla są widoczne, a lupa nie wchodzi na półkę. „Popraw” na wyspie mówi, który kafel właśnie wrócił Ci pod rękę.",
+      "co": "N chowa i oddaje panel po prawej, a T narzędzia, tak jak w Blenderze. Nową klatkę robi teraz Shift+N.",
       "kto": "Opus (czat)",
       "format": "tekstury/1",
       "czyta": [
@@ -126,7 +126,7 @@
       "od": "55bc3e243c2cda6e82a9adaa849f13790cb7bb39a6b7300ea4fa4e87667c9593",
       "nazwa_w_domu": "Wyspa z ręki",
       "opis_w_domu": "Ciągniesz myszą, a z morza wyrasta wyspa. Plaża, trawa i skała robią się same, a każdy Twój ruch zostaje na liście i da się go złapać później. Sadzisz las, stawiasz chatę i wchodzisz do środka.",
-      "co": "„Odbij” bierze kawałek razem z ziemią, więc chata odbita na morzu stoi na swoim brzegu. Alt i klik daje do ręki to, na co patrzysz: dom, las, farbę albo Twój kafel. Położoną farbę, drzewo i dom zamieniasz na inne w miejscu, bez cofania.",
+      "co": "„Wejdź” stawia Cię na suchym, przodem do tego, na co patrzyłeś: przed drzwiami chaty, a nie z nosem w ścianie.",
       "kto": "Opus (czat)",
       "format": "wyspa-z-reki/1",
       "czyta": [
