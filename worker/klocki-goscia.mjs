@@ -202,9 +202,12 @@ export const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var
   // plik z domu (plik/1: model, obraz, dźwięk): okno nie ma sieci, więc bajty podaje mu Jaskinia, a czyta je jego oczami
   + 'window.jk={pytaj:pytaj,mow:mow,na:na,plik:function(id){return pytaj("read",{what:"plik",rzecz:String(id)},60000).then(function(d){return new Blob([d.bajty],{type:d.typ})})},'
   // plik upuszczony na okno zostaje w domu, gdy człowiek się zgodzi (pyta go sama Jaskinia); wraca jego identyfikator, a za duży plik jako null
-  + 'wgraj:function(l,g){return Promise.all((l&&l.length!==undefined?Array.from(l):[l]).map(function(f){return f.arrayBuffer().then(function(b){return{nazwa:f.name||"",bajty:b}})})).then(function(p){return pytaj("wgraj",{pliki:p,x:g&&g.x,y:g&&g.y})})},get kontekst(){return ost.kontekst||null}};})();';
+  + 'wgraj:function(l,g){return Promise.all((l&&l.length!==undefined?Array.from(l):[l]).map(function(f){return f.arrayBuffer().then(function(b){return{nazwa:f.name||"",bajty:b}})})).then(function(p){return pytaj("wgraj",{pliki:p,x:g&&g.x,y:g&&g.y})})},'
+  // skrytka w tej przeglądarce na to, co da się policzyć drugi raz (gotowy świat, siatka): może zniknąć w każdej chwili, więc nigdy nie jest błędem, tylko nullem
+  + 'skrytka:{daj:function(k){return pytaj("skrytka",{co:"daj",klucz:String(k)},15000).then(function(d){return d&&d.wartosc!==undefined?d.wartosc:null}).catch(function(){return null})},poloz:function(k,w){return pytaj("skrytka",{co:"poloz",klucz:String(k),wartosc:w},30000).then(function(d){return !!(d&&d.jest)}).catch(function(){return false})}},'
+  + 'get kontekst(){return ost.kontekst||null}};})();';
 export const WSTAWKA_OKNA = `<script id="jaskinia-okno">${SKRYPT_OKNA}</script>`;
-export const maOkno = (html) => /\bjk\.(pytaj|mow|na|praca|plik|wgraj)\(|\bjaskinia\/sterowanie\b/.test(html); // sterowanie samo pyta Jaskinię o klawisze tego człowieka
+export const maOkno = (html) => /\bjk\.(pytaj|mow|na|praca|plik|wgraj)\(|\bjk\??\.skrytka\b|\bjaskinia\/sterowanie\b/.test(html); // sterowanie samo pyta Jaskinię o klawisze tego człowieka
 
 // Wstawka idzie zaraz po <head> (z atrybutami albo bez), a gdy go nie ma: zaraz po <!doctype …> (nic przed doctype, żeby
 // strona nie przeszła w tryb dziwactw), a w samym fragmencie HTML na sam początek. Kod, który już ją niesie, zostaje bez zmian.

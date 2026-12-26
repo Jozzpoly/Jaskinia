@@ -39,7 +39,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
   if (p.wDrodze && !await zywaWyslij(p, zegnaj)) return siec;
   for (let raz = 0; raz < 3; raz++) {
     if (p.dom && p.dom.odlozona && !(przywroc && await zywaPrzywroc(p))) return { ok: false, odlozona: true, powod: t('ta praca jest w domu odłożona; tu, w tej przeglądarce, zostaje') };
-    const stan = p.d.stan, d = p.dom;
+    const stan = p.d.stan, d = p.dom, slad = zywaSlad(p), od = d ? d.reka : null, doszlo = d ? d.doszly.length : 0; // all of one moment: what his hand does while the picture or the bytes are on their way has still to go (the second line, 26 Dec: a block moved then never left this page, and the next version from a phone took it back)
     if (d && (d.baza === stan || (sama && !zywaCzeka(d)))) return { ok: true, id: d.id, wersja: d.w, nazwa: d.nazwa, bezZmian: !nowa, nowa };
     const bajtow = zywaBajtow(stan);
     if (bajtow > ZYWA_BAJTOW) return { ok: false, duza: true, powod: t('Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 1,5 MB. Zostaje w tej przeglądarce.', Math.ceil(bajtow / 1024)) };
@@ -64,7 +64,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
     }
     // kept with the work before it leaves: when the answer is lost with the page, the next one sends the very same save and learns its number
     const bez = { ...zywaBez(p), ...(p.samo.size ? { samo: [...p.samo].slice(0, 60) } : {}) };
-    p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op, co: 'poloz', rodzaj: 'siedlisko/1',
+    p.wDrodze = { stan, slad, od, reka: p.d.stan, nazwa, doszlo, bez: !!bez.bez, cialo: JSON.stringify({ op, co: 'poloz', rodzaj: 'siedlisko/1',
       ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { ...stanPola, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, ...(p.format ? { format: p.format } : {}), ...(razem ? { razem: true } : {}), ...stanPola, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
     p.brudna = true; zywaZapisz(p);
     const r = await zywaWyslij(p, zegnaj);

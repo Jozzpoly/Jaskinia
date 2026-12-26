@@ -202,9 +202,20 @@ const SET_SECTIONS = {
     const items = store.trash, orphans = orphanNotes();
     const kindLabel = it => ({ space: t('układ'), saved: t('zapis'), wallnote: t('notatka ze ściany'), broken: t('uszkodzone dane') }[it.kind] || it.kind);
     const forever = (anchor, label, fn) => askPop(anchor, { title: t('Usunąć na zawsze?'), text: t('„{0}” zniknie z kosza i nie da się tego cofnąć z poziomu Jaskini (zostanie tylko w kopii automatycznej robionej teraz).', label), ok: t('Usuń na zawsze'), okClass: 'danger big' }, fn);
-    const empty = !items.length && !orphans.length;
+    const tu = items.length + orphans.length, opis = h('p', { class: 'set-note' }), slowa = h('div'), stan = h('p', { class: 'jk-empty' }), pusty = setCard(null, stan);
+    // words he took out of the talk lie in the house, not in this browser (55h-popraw.js), so they are asked for when this page is opened; until the house has answered, nothing here says that the trash is empty
+    const pokaz = (l, co) => {
+      opis.textContent = t('Tu trafia, co usuniesz: układy, zapisy, notatki ze ściany i notatki bez okna. Leży tu, dopóki sam nie usuniesz na zawsze.') + (miejsceJa ? ' ' + t('Wiadomości z Rozmowy też tu czekają; ta, na którą ktoś odpowiedział, wraca przyciskiem w miejscu, gdzie stała.') : '');
+      slowa.replaceChildren(...(l.length ? [setCard(t('Wiadomości usunięte w Rozmowie'), h('ul', { class: 'set-list' }, l.map(s => h('li', null,
+        h('div', { class: 'sl-main' }, h('b', { text: rzCzyste(s.cechy.tresc).slice(0, 140) || t('bez słów') }), h('small', { text: rzAutor(s).imie + ' · ' + t('usunięte {0}', when2(Date.parse(s.zmieniono))) })),
+        h('div', { class: 'sl-acts' }, h('button', { class: 'jk-tb', type: 'button', onclick: e => { const b = e.currentTarget; b.disabled = true; rzOddaj(s.id, s.wersja, false).then(ok => { b.disabled = !!ok; }); } }, t('Przywróć')))))))]
+        : co === 'cisza' ? [setCard(t('Wiadomości usunięte w Rozmowie'), h('p', { class: 'set-note', text: t('Dom teraz nie odpowiada, więc ich nie pokażę. Nic z nich nie ginie.') }), h('div', { class: 'set-acts' }, h('button', { class: 'btn', type: 'button', onclick: () => pytaj() }, t('Spróbuj jeszcze raz'))))] : []));
+      pusty.hidden = tu > 0 || l.length > 0 || co === 'cisza'; stan.textContent = pusty.hidden ? '' : co === 'pytam' ? t('Pytam dom o usunięte wiadomości…') : t('Kosz jest pusty.');
+    };
+    const pytaj = () => { pokaz(rzKosz, miejsceJa === false && !drzwiMilcza ? '' : 'pytam'); return rzZKosza().then(l => pokaz(l || [], l ? '' : 'cisza')); };
+    pytaj();
     return h('div', { class: 'set-body' },
-      setCard(null, h('p', { class: 'set-note', text: t('Tu trafia wszystko, co usuniesz: układy, zapisy, notatki ze ściany i notatki, których nie pokazuje już żadne okno. Leży tu, dopóki sam nie usuniesz na zawsze.') })),
+      setCard(null, opis),
       orphans.length ? setCard(t('Notatki bez okna'), h('ul', { class: 'set-list' }, orphans.map(n => h('li', null,
         h('div', { class: 'sl-main' }, h('b', { text: noteTitle(n.text) || t('bez tytułu') }), h('small', { text: when2(n.upd) + ' · ' + tn(n.text.length, 'znak', 'znaki', 'znaków') })),
         h('div', { class: 'sl-acts' },
@@ -216,10 +227,10 @@ const SET_SECTIONS = {
         h('div', { class: 'sl-acts' },
           it.kind !== 'broken' ? h('button', { class: 'jk-tb', type: 'button', onclick: () => { restoreTrash(it.id); draw(); } }, t('Przywróć')) : h('button', { class: 'jk-tb', type: 'button', onclick: () => B.copyText(JSON.stringify(it.data), t('Skopiowane')) }, t('Kopiuj dane')),
           h('button', { class: 'jk-tb danger', type: 'button', onclick: e => forever(e.currentTarget, it.name || kindLabel(it), () => { forgetTrash(it.id); draw(); }) }, t('Usuń na zawsze'))))))) : null,
-      empty ? setCard(null, h('p', { class: 'jk-empty', text: t('Kosz jest pusty.') })) : null,
-      !empty ? h('div', { class: 'set-danger' }, h('button', { class: 'btn danger big', type: 'button', onclick: e => askPop(e.currentTarget, { title: t('Opróżnić cały kosz?'), text: t('Wszystko w koszu ({0}) zniknie na zawsze. Zanim to zrobię, zapiszę kopię automatyczną.', items.length + orphans.length), ok: t('Opróżnij kosz na zawsze'), okClass: 'danger big' }, () => {
+      slowa, pusty,
+      tu ? h('div', { class: 'set-danger' }, h('button', { class: 'btn danger big', type: 'button', onclick: e => askPop(e.currentTarget, { title: t('Opróżnić cały kosz?'), text: t('Wszystko w koszu ({0}) zniknie na zawsze. Zanim to zrobię, zapiszę kopię automatyczną.', items.length + orphans.length) + (miejsceJa ? ' ' + t('Wiadomości z Rozmowy zostają, bo leżą w domu.') : ''), ok: t('Opróżnij kosz na zawsze'), okClass: 'danger big' }, () => {
         if (storageOK && !makeBackup('przed usunięciem na zawsze', store.trash)) { jtoast(t('Nie udało się zrobić kopii przed usunięciem, więc nic nie usunąłem. Pamięć przeglądarki jest pełna: wyeksportuj Jaskinię albo usuń stare kopie.')); return; }
-        store.trash = []; for (const n of orphanNotes()) delete store.notes[n.id]; persist(); draw(); jtoast(t('Kosz jest pusty.'));
+        store.trash = []; for (const n of orphanNotes()) delete store.notes[n.id]; persist(); draw(); jtoast(miejsceJa ? t('Opróżnione. Wiadomości z Rozmowy zostają w domu.') : t('Kosz jest pusty.'));
       }) }, icon('trash', 15), t('Opróżnij kosz…'))) : null);
   },
   dane(c, draw) {
