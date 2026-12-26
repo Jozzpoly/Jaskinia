@@ -169,3 +169,7 @@ test('PDM9. agent nie powiedział, od czego zaczął, albo podał wersję ze sł
   const ile = A.slowa.length; await A.S.zywaZDomu(p); A.cisza(p); assert.deepEqual([kopia(p.d.stan), kroki(p).slice(-2)], [{ n: [1, 2, 3, 9], moc: 0.6, barwa: '#0af' }, ['Muse: Paleta, chłodna', 'Neon: Paleta, chłodna']]);
   assert.equal(A.slowa.length, ile + 2, 'dosłowna kopia nic nie mówi'); await A.S.zywaZDomu(p); assert.equal(p.d.kroki.length, 4, 'i nikt nie wraca');
 });
+
+test('PDM11. im cięższa praca, tym rzadziej idzie do domu, bo żadna jej wersja stamtąd nie znika: zwykła co dwadzieścia sekund, megabajt co minutę, pięć co pięć minut', () => {
+  const odstep = new Function(/const ZYWA_CISZA = [^\n]+/.exec(KOD)[0] + '\n' + /const zywaOdstep = [^\n]+/.exec(KOD)[0] + '\nreturn zywaOdstep;')(); assert.deepEqual([{}, { domBajtow: 60000 }, { domBajtow: 1e6 }, { domBajtow: 5e6 }].map(odstep), [20000, 20000, 60000, 300000]);
+});
