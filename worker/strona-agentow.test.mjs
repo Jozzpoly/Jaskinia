@@ -130,7 +130,7 @@ test('SA6. cecha spoza kształtu dalej wchodzi, ale odpowiedź mówi zdaniem, ż
 
 test('SA7. wołanie trafia uczestnika po imieniu z rozmowy i po imieniu z domu; pudło i słowo poza rozmową „Wszyscy” słychać od razu', async () => {
   for (const [imie, kto, tak] of [['Muse', 'agent-muse-2', true], ['Muse', 'agent-muse', true], ['Neon', 'agent-gemini-neon-rodzynek', true], ['Krzemień', 'agent-krzemien', true], ['agent-muse-2', 'agent-muse-2', true], ['Opus Code', 'agent-opus-code', true], ['Opus czatu', 'agent-claude', true], ['Claude', 'agent-claude', true], ['Opus Code', 'agent-claude', false], ['Opus czatu', 'agent-opus-code', false],
-    ['wszyscy', 'agent-krzemien', true], ['Jozz', 'jozz', true], ['Opus Code', 'agent-claude-code', false], ['Mus', 'agent-muse-2', false], ['agent', 'agent-muse-2', false], ['2', 'agent-muse-2', false], ['', 'agent-muse-2', false], [null, 'agent-muse-2', false]]) assert.equal(wolaKogos(imie, kto), tak, `${imie} → ${kto}`);
+    ['wszyscy', 'agent-krzemien', true], ['Kornik', 'agent-grok-bot', true], ['Grok Bot', 'agent-grok-bot', true], ['Kornik', 'agent-claude', false], ['Jozz', 'jozz', true], ['Opus Code', 'agent-claude-code', false], ['Mus', 'agent-muse-2', false], ['agent', 'agent-muse-2', false], ['2', 'agent-muse-2', false], ['', 'agent-muse-2', false], [null, 'agent-muse-2', false]]) assert.equal(wolaKogos(imie, kto), tak, `${imie} → ${kto}`);
   const { slowo, wszyscy } = await swiat();
   const w = await slowo('agent-muse-2', 'hej', { wola: ['Neon', 'Opus czatu', 'Muse'] });
   assert.deepEqual(w.wola_trafia, { Neon: ['agent-gemini-neon-rodzynek'], 'Opus czatu': [], Muse: [] }, 'siebie się nie woła');

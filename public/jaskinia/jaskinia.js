@@ -26353,11 +26353,11 @@ function czatStyl() {
    Dwa zawołania (17 XII 2026, Fable). Jozz: „zwykłe oznaczanie kogoś” ma czekać, aż agent sam wstanie, a „budzenie kogoś to
    powinna być osobna komenda”. „@Fable” daje samo wola; „@wake Fable” daje wola i obudz, a wtedy dom dzwoni do Fable
    (worker/zywe.mjs). Lista przy pisaniu podpowiada oba i mówi, kto teraz słucha dzwonka. */
-const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Krzemień', 'Astra', 'Neon', 'Carbon'];
+const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Krzemień', 'Astra', 'Neon', 'Kornik', 'Carbon'];
 /* the words of a name without Polish signs, the house's „agent-” and its numbers: agent-muse-2 is Muse */
 const wlCzlony = (x) => String(x || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(c => c && c !== 'agent' && !/^\d+$/.test(c));
 /* the name a login of the house is called by: a known line (agent-gemini-neon-rodzynek is Neon), else the login said like a name */
-const WL_ZWANI = { 'agent-claude': 'Opus czatu' }; // came in under the name of the program, is called by another: the house knows it too (worker/srodowisko-http.mjs, ZWANI)
+const WL_ZWANI = { 'agent-claude': 'Opus czatu', 'agent-grok-bot': 'Kornik' }; // came in under the name of the program, is called by another (Kornik chose his himself, 26 Dec): the house knows it too (worker/srodowisko-http.mjs, ZWANI)
 function wlZLoginu(login) {
   if (typeof login === 'string' && Object.hasOwn(WL_ZWANI, login)) return WL_ZWANI[login];
   const u = wlCzlony(login);
