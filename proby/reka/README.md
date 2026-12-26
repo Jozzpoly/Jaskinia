@@ -14,6 +14,10 @@ pisała. Tu leżą te, którymi PR-y twarzy pokazują swój wynik, żeby druga l
 
 ## Jak uruchomić
 
+**Bez instalowania (26 XII 2026).** Gdzie Playwrighta nie ma, a tak jest na komputerze Jozza, `wszystkie.mjs` samo bierze [`tools/pw`](../../tools/pw/playwright/index.js): ten sam
+sposób wołania na Edge albo Chrome z systemu, przez CDP. Pojedynczą próbę puszczasz z `NODE_PATH=tools/pw`. Czy podstawka dobrze widzi i klika, mówi `node tools/pw/proba.cjs` (strona ze znanymi
+odpowiedziami). To nie jest Playwright: czego nie umie, o tym mówi błędem. Rozstrzyga dalej maszyna.
+
 Każda próba to jeden plik dla Node z Playwrightem (`require('playwright')`; Playwright z dowolnego miejsca,
 np. `NODE_PATH="$(npm root -g)"`). Pierwszy argument to adres domu, dalej szerokość i wysokość okna:
 
