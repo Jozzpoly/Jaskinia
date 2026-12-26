@@ -914,7 +914,7 @@ const EN = {
   'Wątek z tego': 'Thread from this',
   'Reaguj': 'React', 'Reakcja': 'Reaction', 'Emotka pod tym słowem': 'An emoji under this word', 'klik zdejmuje Twoją': 'click removes yours', '{0} od: {1}': '{0} from: {1}', 'Reaguje tu właściciel. Wejdź swoim linkiem albo odciskiem.': 'The owner reacts here. Come in with your link or fingerprint.', 'rozmowa: gość próbował reagować': 'conversation: a guest tried to react',
   'poprawione': 'edited',
-  'Popraw': 'Edit',
+  'Popraw': 'Edit', 'Wiadomość usunięta': 'Message deleted', 'usunięcie wiadomości': 'deleting a message', 'Znika z rozmowy; zaraz po tym możesz to cofnąć': 'It leaves the talk; you can undo it right after',
   'Przenieś do…': 'Move to…',
   'Popraw swoje słowo': 'Edit your word',
   'Ctrl+Enter zapisuje, Esc oddaje': 'Ctrl+Enter saves, Esc gives back',
