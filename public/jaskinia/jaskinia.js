@@ -13118,7 +13118,7 @@ const SET_SECTIONS = {
       opis.textContent = t('Tu trafia, co usuniesz: układy, zapisy, notatki ze ściany i notatki bez okna. Leży tu, dopóki sam nie usuniesz na zawsze.') + (miejsceJa ? ' ' + t('Wiadomości z Rozmowy też tu czekają; ta, na którą ktoś odpowiedział, wraca przyciskiem w miejscu, gdzie stała.') : '');
       slowa.replaceChildren(...(l.length ? [setCard(t('Wiadomości usunięte w Rozmowie'), h('ul', { class: 'set-list' }, l.map(s => h('li', null,
         h('div', { class: 'sl-main' }, h('b', { text: rzCzyste(s.cechy.tresc).slice(0, 140) || t('bez słów') }), h('small', { text: rzAutor(s).imie + ' · ' + t('usunięte {0}', when2(Date.parse(s.zmieniono))) })),
-        h('div', { class: 'sl-acts' }, h('button', { class: 'jk-tb', type: 'button', onclick: e => { e.currentTarget.disabled = true; rzOddaj(s.id, s.wersja, false).then(ok => { if (!ok) draw(); }); } }, t('Przywróć')))))))]
+        h('div', { class: 'sl-acts' }, h('button', { class: 'jk-tb', type: 'button', onclick: e => { e.currentTarget.disabled = true; rzOddaj(s.id, s.wersja, false).then(ok => { if (!ok) storeChanged(); }); } }, t('Przywróć')))))))]
         : co === 'cisza' ? [setCard(t('Wiadomości usunięte w Rozmowie'), h('p', { class: 'set-note', text: t('Dom teraz nie odpowiada, więc ich nie pokażę. Nic z nich nie ginie.') }), h('div', { class: 'set-acts' }, h('button', { class: 'btn', type: 'button', onclick: () => pytaj() }, t('Spróbuj jeszcze raz'))))] : []));
       pusty.hidden = tu > 0 || l.length > 0 || co === 'cisza'; stan.textContent = pusty.hidden ? '' : co === 'pytam' ? t('Pytam dom o usunięte wiadomości…') : t('Kosz jest pusty.');
     };
@@ -22403,7 +22403,7 @@ function przZapisStart(mod) {
     const wKarcie = async (siec = false) => { const w = await zrob('bez-domu', false, true); if (!siec) rodzZeStartu(w.z); w.z.naZmiane(() => { w.ruszony = true; if (!siec) queueMicrotask(() => rodzZeStartu(w.z)); }); return siec ? Object.assign(w, { siec }) : w; };
     if (!hasMiejsce()) return wKarcie();
     const [ja, spis] = await Promise.all([askDoor(), doSkutku('spis?rodzaj=widok/1&gdzie.nazwa=Start&ile=20')]);
-    if (!spis) { if (przZapis === ten) przZapis = null; przPonow(mod); return wKarcie(true); }
+    if (!spis || (!ja && drzwiMilcza)) { if (przZapis === ten) przZapis = null; przPonow(mod); return wKarcie(true); }
     // his own arrangements lie beside it as the same kind of thing (uklad.z = Start's id); one of them may be called „Start” too
     const w = spis && spis.status === 200 && Array.isArray(spis.odp.rzeczy) ? spis.odp.rzeczy.find(x => x && x.cechy && x.cechy.nazwa === 'Start' && !(x.cechy.uklad && (x.cechy.uklad.z || x.cechy.uklad.szkic))) : null;
     if (!w) return wKarcie();
@@ -23604,8 +23604,9 @@ function drzwiMowia(ja) {
   const wchodzi = ja && miejsceJa === false; clearTimeout(drzwiZegar); drzwiZegar = drzwiCisz = 0; drzwiMilcza = false; miejsceJa = ja;
   if (ja) ruchWlasciciela(); else rodzDlaGoscia(); if (wchodzi) document.dispatchEvent(new CustomEvent('jk:wlasciciel')); return ja;
 }
-/* No answer: the page asks again by itself, after 15 s and then ever more rarely, up to five minutes */
-function drzwiCisza() { drzwiMilcza = true; if (!drzwiZegar) drzwiZegar = setTimeout(() => { drzwiZegar = 0; askDoor(); }, Math.min(300000, 15000 * 2 ** drzwiCisz++)); return (miejsceJa = miejsceJa === true); }
+/* No answer: a page that does not know him yet asks again by itself, after 15 s and then ever more rarely, up to five minutes. One that knows him has nothing to ask: a house in trouble
+   could only take it back (the second line, 26 Dec) */
+function drzwiCisza() { drzwiMilcza = true; if (miejsceJa !== true && !drzwiZegar) drzwiZegar = setTimeout(() => { drzwiZegar = 0; askDoor(); }, Math.min(300000, 15000 * 2 ** drzwiCisz++)); return (miejsceJa = miejsceJa === true); }
 /* Adres przyrządu w słowie (R2, 15 XII): słowa w domu czyta każdy gość, więc zapytanie i skrót (`?token=…`, `#…`) nie
    jadą z nim nigdy. liveAdres(e) z 52-przyrzady.js (Opus Code), gdy jest; ten skrawek i tak tnie to, co po `?` i `#`.
    Sprawdzian: worker/feedback-slowo.test.mjs wycina tę funkcję z pliku i sprawdza ją w Node. */
@@ -23754,8 +23755,11 @@ function domPrzyjmij(stan, kopie, o = {}) {
 function domWspolny(stan) { const b = domBaza(), w = arr(b.wyslane), i = stan && stan.rev ? w.indexOf(stan.rev) : -1; lsSet(KEY_DOM, JSON.stringify({ ...b, baza: stan, wyslane: i < 0 ? w : w.slice(0, i) })); }
 /* he signed in on a page already open: his Jaskinia comes now, not after a reload, and from now on what he arranges here is kept in the house */
 document.addEventListener('jk:wlasciciel', () => { domStanStart(); askRozmowa(true); });
+let domStanRusza = false; // the page and the door may both say at once that he is in: one start, and nobody is told „the state is here” before it is
 function domStanStart() {
+  if (domStanRusza) return;
   if (domStan || !hasMiejsce() || !storageOK) { domStanJuz(); return; }
+  domStanRusza = true;
   const src = (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href;
   const get = p => fetch(domApi(p), { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
     .then(async r => { const d = await r.json().catch(() => null); if (!r.ok || !d) throw new Error(p + ': ' + r.status); return d; });
@@ -23799,7 +23803,7 @@ function domStanStart() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { reka = Date.now(); domStan.dogladnij(10000); } });
     addEventListener('pagehide', () => domStan.schowaj());
     domStan.start().then(() => logEv(t('dom: stan wczytany'))).finally(domStanJuz);
-  }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', bezSieci(e).slice(0, 80))); });
+  }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', bezSieci(e).slice(0, 80))); }).finally(() => { domStanRusza = false; });
 }
 
 /* ---------- „Wejdź jako właściciel” prosto z okna słowa (R2, 15 XII 2026, linia Fable) ----------
@@ -29774,6 +29778,7 @@ function coNowegoStart() {
   RZ.rysuj.add(licz); PRACE.rysuj.add(licz); PULPITY.rysuj.add(licz); readGuests().then(licz);
   setTimeout(() => { if (!document.hidden) praceCzytaj(); }, 4000); // after the first picture of the page
 }
+document.addEventListener('jk:wlasciciel', coNowegoStart);
 const cnAdres = n => (n.rzecz ? '/rzecz/' + n.rzecz : n.gra ? '/jaskinia/#gra~' + n.gra : n.link[0] === '#' ? '/jaskinia/' + n.link : n.link);
 const cnPodpis = n => [n.kto && n.kto !== t('agent') ? n.kto : '', ago(Math.round(n.kiedy / 1000))].filter(Boolean).join(' · ');
 const cnLink = (n, cls, ...co) => h('a', { class: 'cn-k ' + cls, href: cnAdres(n), draggable: 'false', ...(n.link && n.link[0] === '/' ? { target: '_blank', rel: 'noopener' } : {}) }, ...co);

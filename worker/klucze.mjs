@@ -61,6 +61,7 @@ export async function ktoTo(request, env = {}, opcje = {}) {
   const zetony = ciastkaZNaglowka(request.headers.get('cookie'));
   const sekret = sekretSesji(env);
   const pytajMiejsce = !sekret && typeof opcje.sesjaZMiejsca === 'function';
+  let cisza = false; // Miejsce nie odpowiedziało, czyja to sesja: to nie to samo, co „niczyja”
   if (zetony.length && (sekret || pytajMiejsce)) {
     let sesja = null;
     if (sekret) {
@@ -69,7 +70,7 @@ export async function ktoTo(request, env = {}, opcje = {}) {
         if (sesja) break;
       }
     } else {
-      sesja = await Promise.resolve().then(() => opcje.sesjaZMiejsca(zetony)).catch(() => null);
+      sesja = await Promise.resolve().then(() => opcje.sesjaZMiejsca(zetony)).catch(() => { cisza = true; return null; });
     }
     // SĄSIEDNI ADRES NIE JEST OBCY DLA PRZEGLĄDARKI. `workers.dev` stoi na publicznej liście sufiksów, więc
     // wszystkie podglądy tego konta (`<galaz>-jaskinia.jozzpoly.workers.dev`) dzielą jedną domenę rejestrowalną
@@ -94,5 +95,5 @@ export async function ktoTo(request, env = {}, opcje = {}) {
       return { ok: true, kto: sesja.imie, skad: 'sesja', poswiadczenie: sesja.poswiadczenie };
     }
   }
-  return { ok: false, status: 401, blad: 'potrzebny klucz: nagłówek Authorization: Bearer <klucz>, co najmniej 16 znaków (albo wejście drzwiami właściciela)' };
+  return { ok: false, status: 401, ...(cisza ? { cisza } : {}), blad: 'potrzebny klucz: nagłówek Authorization: Bearer <klucz>, co najmniej 16 znaków (albo wejście drzwiami właściciela)' };
 }

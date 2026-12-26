@@ -42,7 +42,7 @@ test('KR3. gość ma w Koszu tylko swoje: o usunięte wiadomości nie pyta nawet
 test('KR4. drzwi, które wróciły po ciszy, wpuszczają go całego i raz, ktokolwiek o nie zapytał; cisza po „tak” niczego mu nie odbiera', async () => {
   const d = await dom(); await d.odloz('jozz', await d.slowo('jozz', 'Usunięte'), 'usunięte w Rozmowie'); d.cisza = '503'; const S = strona(d); await S.zapytaj(); assert.equal(S.ja(), false); d.cisza = null;
   assert.deepEqual(await Promise.all([S.slowa(), S.slowa(), S.zapytaj(), S.slowa()]), [['Usunięte'], ['Usunięte'], true, ['Usunięte']]); assert.deepEqual([S.ja(), S.wejscia], [true, ['jk:wlasciciel']], 'reszta strony dowiaduje się tak samo jak po wejściu dotknięciem, jeden raz');
-  const T = strona(d); assert.deepEqual(await T.slowa(), ['Usunięte']); assert.deepEqual([T.wejscia, T.budziki], [[], []], 'zwykłe otwarcie strony niczego nie ogłasza drugi raz'); for (const cisza of ['503', 'siec']) { d.cisza = cisza; assert.equal(await T.zapytaj(), true); assert.equal(T.ja(), true); }
+  const T = strona(d); assert.deepEqual(await T.slowa(), ['Usunięte']); assert.deepEqual([T.wejscia, T.budziki], [[], []], 'zwykłe otwarcie strony niczego nie ogłasza drugi raz'); for (const cisza of ['503', 'siec']) { d.cisza = cisza; assert.equal(await T.zapytaj(), true); assert.equal(T.ja(), true); } assert.deepEqual(T.budziki, [], 'kogo strona już zna, o tego sama nie pyta: chwiejący się dom mógłby go tylko odebrać');
   d.cisza = null; d.gosc = true; assert.equal(await T.zapytaj(), false, 'odebrane wejście to co innego niż cisza'); assert.equal(T.milczy(), false);
 });
 

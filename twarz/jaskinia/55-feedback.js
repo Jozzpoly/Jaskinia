@@ -127,8 +127,9 @@ function drzwiMowia(ja) {
   const wchodzi = ja && miejsceJa === false; clearTimeout(drzwiZegar); drzwiZegar = drzwiCisz = 0; drzwiMilcza = false; miejsceJa = ja;
   if (ja) ruchWlasciciela(); else rodzDlaGoscia(); if (wchodzi) document.dispatchEvent(new CustomEvent('jk:wlasciciel')); return ja;
 }
-/* No answer: the page asks again by itself, after 15 s and then ever more rarely, up to five minutes */
-function drzwiCisza() { drzwiMilcza = true; if (!drzwiZegar) drzwiZegar = setTimeout(() => { drzwiZegar = 0; askDoor(); }, Math.min(300000, 15000 * 2 ** drzwiCisz++)); return (miejsceJa = miejsceJa === true); }
+/* No answer: a page that does not know him yet asks again by itself, after 15 s and then ever more rarely, up to five minutes. One that knows him has nothing to ask: a house in trouble
+   could only take it back (the second line, 26 Dec) */
+function drzwiCisza() { drzwiMilcza = true; if (miejsceJa !== true && !drzwiZegar) drzwiZegar = setTimeout(() => { drzwiZegar = 0; askDoor(); }, Math.min(300000, 15000 * 2 ** drzwiCisz++)); return (miejsceJa = miejsceJa === true); }
 /* Adres przyrządu w słowie (R2, 15 XII): słowa w domu czyta każdy gość, więc zapytanie i skrót (`?token=…`, `#…`) nie
    jadą z nim nigdy. liveAdres(e) z 52-przyrzady.js (Opus Code), gdy jest; ten skrawek i tak tnie to, co po `?` i `#`.
    Sprawdzian: worker/feedback-slowo.test.mjs wycina tę funkcję z pliku i sprawdza ją w Node. */
@@ -277,8 +278,11 @@ function domPrzyjmij(stan, kopie, o = {}) {
 function domWspolny(stan) { const b = domBaza(), w = arr(b.wyslane), i = stan && stan.rev ? w.indexOf(stan.rev) : -1; lsSet(KEY_DOM, JSON.stringify({ ...b, baza: stan, wyslane: i < 0 ? w : w.slice(0, i) })); }
 /* he signed in on a page already open: his Jaskinia comes now, not after a reload, and from now on what he arranges here is kept in the house */
 document.addEventListener('jk:wlasciciel', () => { domStanStart(); askRozmowa(true); });
+let domStanRusza = false; // the page and the door may both say at once that he is in: one start, and nobody is told „the state is here” before it is
 function domStanStart() {
+  if (domStanRusza) return;
   if (domStan || !hasMiejsce() || !storageOK) { domStanJuz(); return; }
+  domStanRusza = true;
   const src = (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href;
   const get = p => fetch(domApi(p), { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
     .then(async r => { const d = await r.json().catch(() => null); if (!r.ok || !d) throw new Error(p + ': ' + r.status); return d; });
@@ -322,7 +326,7 @@ function domStanStart() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { reka = Date.now(); domStan.dogladnij(10000); } });
     addEventListener('pagehide', () => domStan.schowaj());
     domStan.start().then(() => logEv(t('dom: stan wczytany'))).finally(domStanJuz);
-  }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', bezSieci(e).slice(0, 80))); });
+  }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', bezSieci(e).slice(0, 80))); }).finally(() => { domStanRusza = false; });
 }
 
 /* ---------- „Wejdź jako właściciel” prosto z okna słowa (R2, 15 XII 2026, linia Fable) ----------
