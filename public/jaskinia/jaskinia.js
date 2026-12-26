@@ -20868,6 +20868,7 @@ function zywaWstaw(id, klucz, dom = null) { // dom: the thing in the house the w
   if (!w || !e) return;
   if (w.type === 'gra' && e.zywaGra) zywaMiejsceGry(w.st, e.zywaGra); // he chooses for the game that runs here
   if (p && !w.st.oglad && w.st.zywa !== e.zywa) { w.st.zywa = e.zywa; delete w.st.nowaPraca; if (p.dom) w.st.zywaDom = p.dom.id; else delete w.st.zywaDom; } // Ctrl+Z gives back what stands here now, and the layout may carry only the name his other device has
+  e.zywaIdzie = Date.now(); // the window is on its way to what he has chosen: the house may answer only now about the work he left there a moment ago (zywaDomZapamietaj)
   commit(klucz || dom ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ st.nr = Math.max((st.nr || 0) + 1 + Math.floor(Math.random() * 1000), Date.now()); /* the hour of his choice (after one made on a device whose clock is fast, a step past it and by chance, or after Ctrl+Z the same number would come again), not a count of steps: after Ctrl+Z a count came to the same number again, and „Nowa praca” gave back the one just undone (zywaKluczOkna) */ if (dom) st.zywaDom = dom; if (klucz) st.zywa = klucz; else delete st.zywa; if (!klucz && !dom) st.nowaPraca = zywaZnak(); else delete st.nowaPraca; /* his own, begun in this browser, also where the project leads to a world of all, or where the tool reads what others built */ });
   restartLive(LIVE.get(id));
 }
@@ -21006,8 +21007,9 @@ async function zywaWyslij(p, zegnaj) {
 function zywaBez(p) { const l = p.znane.map(s => JSON.parse(s)).filter(s => !ZS.znajdz(p.d.stan, s)), b = l.filter(s => !l.some(q => q.length < s.length && q.every((k, i) => k === s[i]))).slice(0, 40).map(s => JSON.stringify(s)); return b.length || (p.dom && p.dom.bez) ? { bez: b } : {}; }
 function zywaDomZapamietaj(p, pierwszy = false) { // pierwszy: his hand has just left it there. The later savings of the same work say nothing of the windows: one of them may have chosen another since then
   p.brudna = true; zywaZapisz(p); p.guziki = null; zywaGuziki(p);
+  const stoi = e => !!e && e.zywa === p.klucz && !e.zywaOtwiera && Date.now() - (e.zywaIdzie || 0) >= 10000; // a window on its way to another work still names this one
   let ruszone = false; // the layout travels between his devices: with the name of the thing a phone opens the same work
-  for (const sp of store.spaces) for (const [id, w] of Object.entries(sp.L.wins)) if (w.st && !w.st.oglad && w.st.zywaDom !== p.dom.id && (w.st.zywa === p.klucz || (pierwszy && (LIVE.get(id) || {}).zywa === p.klucz))) { const gra = (LIVE.get(id) || {}).zywaGra; if (w.type === 'gra' && gra) zywaMiejsceGry(w.st, gra); w.st.zywa = p.klucz; w.st.zywaDom = p.dom.id; ruszone = true; }
+  for (const sp of store.spaces) for (const [id, w] of Object.entries(sp.L.wins)) if (w.st && !w.st.oglad && w.st.zywaDom !== p.dom.id && (w.st.zywa === p.klucz || (pierwszy && stoi(LIVE.get(id))))) { const gra = (LIVE.get(id) || {}).zywaGra; if (w.type === 'gra' && gra) zywaMiejsceGry(w.st, gra); w.st.zywa = p.klucz; w.st.zywaDom = p.dom.id; delete w.st.nowaPraca; ruszone = true; }
   if (ruszone) persist();
 }
 /* what a hand did, his or an agent's, goes home after a quiet moment. A house that does not answer is asked again, more and more rarely */

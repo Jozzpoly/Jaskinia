@@ -202,6 +202,14 @@ export async function nowaPrzedNazwa(po, kod = KOD) {
   A.okno('w1'); await S.Z.idz(900); A.wstaw(null); await S.Z.idz(900); A.pisz({ co: 'KOMPUTER' }); T.wstaw(null); await S.Z.idz(900); T.pisz({ co: 'TELEFON' }); await S.Z.idz(1500); A.wstaw(null); await S.Z.idz(po); A.przesun(); await S.Z.idz(1); A = S.f5(A); A.sama = true; await S.Z.idz(3000); return [A.co(), B.co(), T.co(), A.st().nowaPraca];
 }
 
+test('PO30. „Zostaw w Jaskini”, a zaraz potem inny wybór: odpowiedź domu, która przyszła w trakcie, nie zabiera okna z powrotem', async () => {
+  for (const typ of [{}, { type: 'przyrzad' }, { type: 'gra' }]) for (const inna of [false, true]) for (const ms of [50, 200, 350, 600]) { // narzędzie wczytuje się 400 ms, jak w przeglądarce
+    const S = swiat(), A = S.strona(S.urzadzenie(), { ramkaMs: 400 }), T = S.strona(S.urzadzenie(), { ramkaMs: 400 }); T.sama = true; S.poloz(D('c'), { 1: { co: 'RZECZ C', rzeczy: [], czas: 0 } }); A.okno('w1', {}, typ); await S.Z.idz(2500); if (typ.type) { T.okno('w1', {}, typ); await S.Z.idz(2500); }
+    A.pisz({ co: 'KOMPUTER' }); T.pisz({ co: 'TELEFON' }); await S.Z.idz(1500); const p = A.p(); A.wstaw(null, inna ? D('c') : null); await S.Z.idz(ms); S.poloz(D('a'), { 1: JSON.parse(JSON.stringify(p.d.stan)) }); p.dom = { id: D('a'), w: 1, baza: p.d.stan, reka: p.d.stan, nazwa: 'W', wzieto: {}, doszly: [] }; A.W.zywaDomZapamietaj(p, true); await S.Z.idz(4000); if (typ.type) { T.okno('w1', {}, typ); await S.Z.idz(2500); }
+    assert.deepEqual([A.co(), T.co(), JSON.parse(S.uklad).w1.st.nowaPraca], inna ? ['RZECZ C', 'RZECZ C', undefined] : ['PUSTE', 'TELEFON', undefined], JSON.stringify([typ, inna, ms]));
+  }
+});
+
 /* Losowe życie jednego okna: komputer w dwóch kartach i telefon. Jedna ręka buduje, prosi o nową pracę, wybiera z listy, zostawia w domu, przesuwa okno, cofa i odświeża stronę, a między tym mija
    od zera do dwóch sekund, więc karty bywają w połowie wczytywania. Zegar narzędzia tyka sam. Po uspokojeniu musi się zgadzać:
    ta sama treść układu wszędzie; gdy układ nazywa rzecz z domu, wszyscy na nią patrzą; dwie karty jednej przeglądarki pokazują tę samą pracę; na każdym urządzeniu stoi to, co ręka wybrała albo
