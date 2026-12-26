@@ -18,8 +18,9 @@
 import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, appendFileSync, openSync, closeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const TU = dirname(fileURLToPath(import.meta.url)), KORZEN = resolve(TU, '../..'), arg = process.argv.slice(2);
 const STALE = 'https://raw.githubusercontent.com/Jozzpoly/Jozz-Cave-Workbench/e58dfc0b214e6f6294e4fcf8010536098eb75412/dane/library.json', zywe = arg.indexOf('--zywe-dane') >= 0 && arg.splice(arg.indexOf('--zywe-dane'), 1).length > 0;
@@ -35,6 +36,8 @@ const zle = proby.filter((p) => !p.bierze); if (zle.length) { console.error('Nie
 const nieznane = arg.filter((n) => !proby.some((p) => p.nazwa === n)); if (nieznane.length) { console.error('Nie ma prób: ' + nieznane.join(', ')); process.exit(2); }
 const lista = arg.length ? proby.filter((p) => arg.includes(p.nazwa)) : proby.filter((_, i) => i % zIlu === ktora - 1);
 const spij = (ms) => new Promise((r) => setTimeout(r, ms));
+// Bez Playwrighta (tak jest na komputerze Jozza) próby idą na Edge albo Chrome z systemu, przez tools/pw: niczego się nie instaluje ani nie pobiera
+const env = { ...process.env }; try { createRequire(join(TU, 'x.cjs')).resolve('playwright'); } catch { env.NODE_PATH = [resolve(KORZEN, 'tools/pw'), process.env.NODE_PATH].filter(Boolean).join(delimiter); console.log('Playwrighta tu nie ma: próby idą na przeglądarce z systemu (tools/pw).'); }
 
 // Spis projektów pobiera się raz na przebieg i każdy dom bierze go z dysku. Do 25 XII pobierał go każdy dom z osobna, sześć maszyn naraz, a gdy GitHub odmówił, dom stał bez projektów
 // i próby mówiły NIE dwa razy z rzędu, choć strona była dobra (pulpit-z-rak i sciana przy #463; u siebie obie zielone).
@@ -57,7 +60,7 @@ function pusc(p, raz) {
   const folder = join(ZRZUTY, p.nazwa + (raz > 1 ? '-' + raz : '')); mkdirSync(folder, { recursive: true });
   const a = p.bierze[0] === 'OUT' || p.bierze[0] === 'ZRZUTY' ? [folder, ...(p.bierze.includes('LOG') ? [dom.log] : [])] : p.bierze.includes('OUT') ? ['1366', '768', join(folder, p.nazwa + '.png')] : [];
   return new Promise((r) => {
-    const od = Date.now(), c = spawn(process.execPath, [join(TU, p.nazwa + '.cjs'), `http://127.0.0.1:${PORT}`, ...a], { cwd: folder, env: process.env }); let tx = '';
+    const od = Date.now(), c = spawn(process.execPath, [join(TU, p.nazwa + '.cjs'), `http://127.0.0.1:${PORT}`, ...a], { cwd: folder, env }); let tx = '';
     const stop = setTimeout(() => { tx += '\nNIE próba nie skończyła się w 5 minut\n'; c.kill('SIGKILL'); }, CZAS);
     for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { tx += d; });
     c.on('close', (kod) => { clearTimeout(stop); writeFileSync(join(folder, 'wynik.txt'), tx); const nie = tx.split('\n').filter((l) => /^\s*NIE\b/.test(l)), tak = tx.split('\n').filter((l) => /^\s*TAK\b/.test(l)).length;
