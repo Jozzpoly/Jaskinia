@@ -45,6 +45,9 @@
 /jaskinia/blockbench.mjs
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
+/jaskinia/pedzle.mjs
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
 # Jedna linijka dla gry spod własnego adresu (24 XII 2026, worker/klocki-podepnij.mjs)
 /jaskinia/jk.js
   Access-Control-Allow-Origin: *
