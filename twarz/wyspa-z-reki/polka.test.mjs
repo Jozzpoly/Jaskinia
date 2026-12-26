@@ -1,6 +1,6 @@
 // Kawałek wyspy jako pędzel (polka.mjs), bez ekranu. 26 XII 2026, Opus czatu. Ręka: proby/reka/polka-na-wyspie.cjs.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { zapiszDroge, czytajDroge, PX, MORZE, Ziemia, zrobOdlew, ustawOdlewy, zOdlewem, nrKafla } from './ruchy.mjs'; import { drzewa, LASY } from './stoja.mjs'; import { RZECZY } from './rzeczy.mjs'; import { wczytajDrzewa } from './drzewa/drzewo.mjs';
+import { kafleNaZiemi, zapiszDroge, czytajDroge, PX, MORZE, Ziemia, zrobOdlew, ustawOdlewy, zOdlewem, nrKafla } from './ruchy.mjs'; import { drzewa, LASY } from './stoja.mjs'; import { RZECZY } from './rzeczy.mjs'; import { wczytajDrzewa } from './drzewa/drzewo.mjs';
 import { wKole, wezKawalek, odbij, odbijDo, przestaw, rozlacz, wyrzucGrupe, grupaZ, zasieg, stoiWKole, wezZZiemia, posprzatajOdlewy, STAWIANE, SADZONE } from './polka.mjs';
 await wczytajDrzewa(readFileSync(new URL('./drzewa/drzewa.bin', import.meta.url)));
 const m = (v) => Math.round(v * PX), lad = { id: 'lad', co: 'gora', v: 1, r: m(40), m: 60, t: zapiszDroge([m(64), m(64), 14]) }, rowno = { id: 'pl', co: 'rowno', v: 1, r: m(5), cel: m(11), m: 80, t: zapiszDroge([m(50), m(60), 20]) }, chata = { id: 'ch', co: 'rzecz', v: 1, wz: 'chata', x: m(50), z: m(60), kat: 10 }, las = { id: 'la', co: 'las', v: 2, g: 'sosny', r: m(5), m: 80, ziarno: 3, t: zapiszDroge([m(54), m(60), 1]) }, L = [lad, rowno, chata, las];
@@ -32,6 +32,30 @@ test('obrócony o ćwierć ma na wschodzie to, co było na południu, i jest co 
   const q = { ...k, ruchy: odbij(k, { x: m(50), z: m(60), y: k.y, kat: 90 }, 'g') }, w = odbij(q, { x: m(90), z: m(90), y: k.y, kat: 270 }, 'h'), e = new Ziemia(), f = new Ziemia(); e.ustaw(w); f.ustaw(odbij(k, { x: m(90), z: m(90), y: k.y, kat: 0 }, 'g')); assert.ok(Math.abs(e.wys(92, 91) - f.wys(92, 91)) < 0.05, 'odbicie z odbicia');
 });
 test('na lądzie kawałek schodzi do zastanej ziemi, a duch stoi już na swojej', () => { const { od, st: k } = zdejmij(), z = zrodlo(); ustawOdlewy({ o1: od }); const cel = [74, 74], y = Math.round(z.wys(...cel) * PX), o = odbij(k, { x: m(74), z: m(74), y, kat: 0 }, 'g'), d = zOdlewem(z, o[0]), przed = z.wys(84, 74); z.ustaw([...W, ...o]); for (const [a, b] of [[74, 74], [76, 73], [80, 74]]) assert.ok(Math.abs(d.wys(a, b) - z.wys(a, b)) < 0.05); assert.equal(z.wys(84, 74), przed); });
+test('ostatni ślad kafla zostaje w odlewie, nawet bez pociągnięcia i wzoru na półce', () => {
+  const { od, st } = zdejmij(), ruchy = odbij(st, { x: m(100), z: m(30), y: st.y, kat: 0 }, 'g');
+  const odlewy = { o1: od, nieuzyty: { ...od, kaf: ['cudzy'] } };
+  assert.deepEqual([...kafleNaZiemi(ruchy, odlewy)], ['zestaw/cegla']);
+  assert.deepEqual([...kafleNaZiemi([{ co: 'farba', kaf: 'darn' }, ...ruchy, ...ruchy], odlewy)], ['darn', 'zestaw/cegla']);
+  assert.equal(kafleNaZiemi(ruchy, {}).size, 0);
+  assert.equal(kafleNaZiemi(ruchy.map((r) => ({ ...r, ukryty: true })), odlewy).size, 0);
+});
+
+test('ten sam ruch po zmianie, wyjęciu i powrocie odlewu daje to samo co świeża ziemia', () => {
+  const { od, st } = zdejmij(), ruchy = odbij(st, { x: m(100), z: m(30), y: st.y, kat: 0 }, 'g'), z = new Ziemia();
+  ustawOdlewy({ o1: od }); z.ustaw(ruchy);
+  assert.equal(z.farba(98, 28), nrKafla('zestaw/cegla'));
+  const kopia = structuredClone(od);
+  ustawOdlewy({ o1: kopia }); assert.equal(z.ustaw(ruchy), null, 'bez zmiany treści nie licz ziemi od nowa');
+  kopia.kaf[0] = 'darn'; z.ustaw(ruchy); assert.equal(z.farba(98, 28), nrKafla('darn'));
+  const swieza = new Ziemia();
+  ustawOdlewy({ o1: zrobOdlew(swieza, 50, 60, 8) }); z.ustaw(ruchy); swieza.ustaw(ruchy);
+  assert.ok(z.H.every((h, i) => h === swieza.H[i])); assert.equal(z.farba(98, 28), 0);
+  ustawOdlewy({}); z.ustaw(ruchy); assert.equal(z.obce, 1); assert.equal(z.farba(98, 28), 0);
+  ustawOdlewy({ o1: od }); z.ustaw(ruchy); swieza.ustaw(ruchy);
+  assert.equal(z.obce, 0); assert.ok(z.H.every((h, i) => h === swieza.H[i])); assert.equal(z.farba(98, 28), nrKafla('zestaw/cegla'));
+});
+
 test('odlew zdjętego kawałka znika, gdy nic na nim nie stoi, a ruch bez odlewu niczego nie psuje', () => { const { od, st: k } = zdejmij(), s = { ruchy: [...W], stemple: [k], odlewy: { o1: od, obcy: od } }; odbijDo(s, k, { x: m(90), z: m(90), y: k.y, kat: 0 }, 'g1'); s.stemple = []; posprzatajOdlewy(s, ['o1', undefined]); assert.deepEqual(Object.keys(s.odlewy), ['o1', 'obcy'], 'odbity dalej na nim stoi'); wyrzucGrupe(s, 'g1'); posprzatajOdlewy(s, ['o1']); assert.deepEqual(Object.keys(s.odlewy), ['obcy'], 'cudzego nie rusza'); posprzatajOdlewy(s, ['obcy']); assert.equal(s.odlewy, undefined);
   ustawOdlewy({}); const z = new Ziemia(); z.ustaw(odbij(k, { x: m(90), z: m(90), y: k.y, kat: 0 }, 'g')); assert.equal(z.obce, 1); ustawOdlewy({ o1: { ...od, h: 'x' } }); z.ustaw(odbij(k, { x: m(91), z: m(90), y: k.y, kat: 0 }, 'g')); assert.equal(z.obce, 1); });
 test('każda rzecz na półce istnieje i ma swój obrazek', () => { const mini = JSON.parse(readFileSync(new URL('./miniatury.json', import.meta.url), 'utf8')); assert.deepEqual(mini, [...SADZONE.map((g) => 'g-' + g), ...STAWIANE], 'node tools/wyspa-miniatury.mjs'); for (const n of STAWIANE) assert.ok(RZECZY[n], n); for (const g of SADZONE) assert.ok(LASY[g], g); });
