@@ -28,7 +28,7 @@ function oknoOf(o) {
   return { nazwa, opis: lstr(o.opis, 160), grupa: OKNO_GRUPY.includes(o.grupa) ? o.grupa : 'misc', zaznaczony: o.zaznaczony === true, znak };
 }
 /* three windows of one tool on three works said the same in their bars (Fable's hands, 24 Dec): a window that shows a work from the house is called as that work is */
-function nazwaPracyOkna(w) { const st = (w && w.st) || {}, p = st.zywa && !st.oglad ? ZYWE.get(st.zywa) : null; return lstr((p && p.dom && p.dom.nazwa) || (st.praca && st.praca.nazwa), 60) || null; }
+function nazwaPracyOkna(w) { const st = (w && w.st) || {}, p = st.oglad ? null : zywaWOknie(w); return lstr((p && p.dom && p.dom.nazwa) || (st.praca && st.praca.nazwa), 60) || null; }
 function oknoTyp(id, o) {
   const key = OKNO_PREF + id;
   let glyph = 't_przyrzad';
