@@ -126,8 +126,8 @@
       "od": "55bc3e243c2cda6e82a9adaa849f13790cb7bb39a6b7300ea4fa4e87667c9593",
       "nazwa_w_domu": "Wyspa z ręki",
       "opis_w_domu": "Ciągniesz myszą, a z morza wyrasta wyspa. Plaża, trawa i skała robią się same, a każdy Twój ruch zostaje na liście i da się go złapać później. Sadzisz las, stawiasz chatę i wchodzisz do środka.",
-      "co": "„Kostka i światło” przestała być obrazem: teraz lepisz w niej wyspę ręką, a wielkość kostki i pora dnia to suwaki.",
-      "kto": "Opus czatu",
+      "co": "las może rosnąć sam („Posadź”, „Rośnie sam”): Ty ustawiasz deszcz, stronę, z której pada, i wiek, a co gdzie wyrośnie, decyduje ziemia. Świerki mają gałązki zamiast wielkich piór.",
+      "kto": "Opus Code",
       "format": "wyspa-z-reki/1",
       "czyta": [
         "wyspa-z-reki/1"
