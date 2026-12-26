@@ -598,7 +598,7 @@ SETTINGS_SECS.splice(SETTINGS_SECS.findIndex(x => x[0] === 'dane') + 1, 0, ['uwa
      barw leżała pod takim komunikatem 27 razy, razem 59 sekund z dziesięciu minut. W nagłówku bez wolnego miejsca staje tuż pod nim. */
   function wGlowie(el) {
     const okno = !document.querySelector('.jk.phone') && toastBox.children.length === 1 && document.querySelector('.jk .win.focused'), glowa = okno && okno.querySelector(':scope > .whead'); if (!glowa) return;
-    el.classList.add('w-glowie'); const r = glowa.getBoundingClientRect(), w = el.offsetWidth, zajete = [...glowa.querySelectorAll('button, a, input, select, span, b, small, time')].filter(x => x.matches('button, a, input, select') || x.textContent.trim()).map(x => x.getBoundingClientRect()).filter(q => q.width).sort((a, b) => a.left - b.left); let od = r.left, naj = [0, 0];
+    el.classList.remove('w-pasku'); el.style.height = ''; el.classList.add('w-glowie'); const r = glowa.getBoundingClientRect(), w = el.offsetWidth, zajete = [...glowa.querySelectorAll('button, a, input, select, span, b, small, time')].filter(x => x.matches('button, a, input, select') || x.textContent.trim()).map(x => x.getBoundingClientRect()).filter(q => q.width).sort((a, b) => a.left - b.left); let od = r.left, naj = [0, 0];
     for (const q of [...zajete, { left: r.right, right: r.right }]) { if (q.left - od > naj[1] - naj[0]) naj = [od, q.left]; od = Math.max(od, q.right); }
     const miesci = naj[1] - naj[0] > w + 24, sr = miesci ? clampN((r.left + r.right) / 2, naj[0] + w / 2 + 12, naj[1] - w / 2 - 12) : (r.left + r.right) / 2;
     Object.assign(toastBox.style, { left: Math.round(sr) + 'px', bottom: 'auto', top: Math.round(miesci ? r.top + (r.height - el.offsetHeight) / 2 : r.bottom + 6) + 'px' });

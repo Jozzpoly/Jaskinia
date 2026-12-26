@@ -2556,13 +2556,29 @@ function jtoast(msg, action, ms) {
   el.addEventListener('pointerenter', () => clearTimeout(z)); el.addEventListener('pointerleave', () => zejdz(zostaje ? Math.max(1500, ms - (Date.now() - od)) : 1500));
   addEventListener('pointerdown', dalej, true); addEventListener('blur', dalej); zejdz(ms || (action ? 7000 : 2800)); jtoastMiejsce(el); return el;
 }
-/* never over a field he writes in, nor over the first hint: the message stands above the chat (the recording of 23 Dec: „Uśpione przy krawędzi” lay on „Napisz przy: JV Web”) */
+/* never over a field he writes in, nor over the first hint: the message stands above the chat (the recording of 23 Dec: „Uśpione przy krawędzi” lay on „Napisz przy: JV Web”). And never over what the hand
+   reaches for (his recording of 26 Dec: „Zamknięte… Cofnij” lay on ▶ of the lower tiles of Start, and every editor keeps its shelf just there): then it stands in the free part of the bar at the top,
+   where nothing lies under it, and when there is no room, above the buttons */
 function jtoastMiejsce(el) {
-  toastBox.style.bottom = ''; const r = el.getBoundingClientRect(); if (!r.width) return; let gora = Infinity;
-  for (const x of [r.left + 8, r.left + r.width / 2, r.right - 8]) for (const y of [r.top + 4, r.bottom - 4]) for (const q of document.elementsFromPoint(x, y)) {
-    if (toastBox.contains(q)) continue; const p = q.closest('.wczat, .rz-pisz, .jk-hint, form, textarea, input, .wizyt'); if (p) gora = Math.min(gora, p.getBoundingClientRect().top); break;
+  el.classList.remove('w-pasku'); el.style.height = ''; Object.assign(toastBox.style, { left: '', top: '', bottom: '' });
+  for (let raz = 0; raz < 3; raz++) {
+    const r = el.getBoundingClientRect(); if (!r.width) return; let gora = Infinity, reka = false, okno = null;
+    for (let i = 0; i <= 8; i++) for (const y of [r.top + 4, (r.top + r.bottom) / 2, r.bottom - 4]) {
+      const q = document.elementsFromPoint(clamp(r.left + 6 + (r.width - 12) * i / 8, 0, innerWidth - 1), clamp(y, 0, innerHeight - 1)).find(x => !toastBox.contains(x)); if (!q) continue;
+      const pole = q.closest('.wczat, .rz-pisz, .jk-hint, form, textarea, input, .wizyt'), g = q.closest('button, a, select, [role="button"], [role="switch"], [role="slider"]'), k = g && g.getBoundingClientRect();
+      if (pole) gora = Math.min(gora, pole.getBoundingClientRect().top); else if (q.tagName === 'IFRAME') { reka = true; okno = q.closest('.win'); } else if (k && k.width * k.height < 16000) { reka = true; gora = Math.min(gora, k.top); } // a whole tile is a button too, and there is no place without one
+    }
+    if (!raz && reka && !phone && toastBox.children.length === 1 && (jtoastWPasku(el, document.querySelector('.jk-bar')) || jtoastWPasku(el, okno && okno.querySelector(':scope > .whead')))) return;
+    if (!(gora < Infinity && gora - r.height > 60)) return;
+    toastBox.style.bottom = Math.round(innerHeight - gora + 10) + 'px';
   }
-  if (gora < Infinity && gora - r.height > 60) toastBox.style.bottom = Math.round(innerHeight - gora + 10) + 'px';
+}
+function jtoastWPasku(el, pasek) { // the bar of Jaskinia, and on a narrow screen the bar of the window it would lie on
+  const b = pasek && pasek.getBoundingClientRect(); if (!b || b.height < 24 || b.top < -2 || !pasek.contains(document.elementFromPoint(b.left + 4, b.top + b.height / 2))) return false; // a window on the whole screen covers the bar
+  const zajete = [...pasek.querySelectorAll('button, a, input, select, .jk-snap, b, small')].filter(x => x.matches('button, a, input, select') || x.textContent.trim()).map(x => x.getBoundingClientRect()).filter(q => q.width && q.height).sort((x, y) => x.left - y.left); let od = b.left, naj = [0, 0];
+  for (const q of [...zajete, { left: b.right, right: b.right }]) { if (q.left - od > naj[1] - naj[0]) naj = [od, q.left]; od = Math.max(od, q.right); }
+  el.classList.add('w-pasku'); el.style.height = Math.min(28, Math.floor(b.height) - 2) + 'px'; const w = el.offsetWidth; if (naj[1] - naj[0] < w + 20) { el.classList.remove('w-pasku'); el.style.height = ''; return false; }
+  Object.assign(toastBox.style, { left: Math.round(clamp(innerWidth / 2, naj[0] + w / 2 + 10, naj[1] - w / 2 - 10)) + 'px', bottom: 'auto', top: Math.round(b.top + (b.height - el.offsetHeight) / 2) + 'px' }); return true;
 }
 
 /* ---------- the main menu (the brand) ---------- */
