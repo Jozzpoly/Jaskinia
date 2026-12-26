@@ -4,7 +4,7 @@
    So one window shows it as pictures, the newest first, and nobody has to remember to fill it: the house knows every work, every tool with the sentence of its new version
    (public/narzedzia/wydania.json, cecha `zmiana`) and every version of a game. By hand, below, stands only what changed in Jaskinia itself.
    A picture takes the thing in hand, the flag on it leaves a word about it. What he has seen here travels with his state, like the words he has read (15-store.js: czytane). */
-const CN_K = 'co-nowego', CN_DNI = 14 * 864e5, CN_PIERWSZY = 36 * 36e5; // the very first look: what came since yesterday morning is new
+const KEY_CN_OB = 'jaskinia:co-nowego:obrazy', CN_K = 'co-nowego', CN_DNI = 14 * 864e5, CN_PIERWSZY = 36 * 36e5; // the very first look: what came since yesterday morning is new
 const CN = { lista: null, stoi: false };
 ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.2 10.6h7.8';
 /* A card of a new gesture used to lead to an empty desk, or, clicked on Start, nowhere (25 Dec, somebody else's hand: „daje pusty pulpit albo nic”). Now it lays the table: a desk with what the
@@ -28,19 +28,26 @@ const cnDokad = n => (CN_PROBY[n.id] && !phone ? '#proba~' + n.id : n.link); // 
 function cnProba(id) {
   const n = NOWE_TU.find(x => x.id === id), P = CN_PROBY[id]; if (!n || !P) return false;
   const jest = store.spaces.find(s => s.L.podloga && s.purpose === n.zdanie); if (jest) { setSpace(jest.id); return true; } // what the desk is for is kept with it, so it is known by that
-  const sp = nowyPulpit({ nazwa: n.co, okna: P.okna || null, szkic: { wzor: 'pusty', klade: [] }, poco: n.zdanie }); if (sp) { sp.proba = { id, karta: 'pelna' }; WZ.klucz = ''; persist(); wizytowka(); }
+  const obejrzane = cnObejrzane(), sp = nowyPulpit({ nazwa: n.co, okna: P.okna || null, poco: n.zdanie }); if (!sp) return true;
+  sp.proba = { id, karta: 'pelna', n: sp.name }; WZ.klucz = ''; if (obejrzane.length) { zdejmijPulpity(obejrzane); renderTabs(); } persist(); wizytowka();
+  pdlSzkic(sp, { wzor: 'pusty', klade: [] }).then(() => { if (sp.proba && !(hist[sp.id] && hist[sp.id].undo.length)) { sp.proba.slad = cnSlad(sp); persist(); } });
   return true;
 }
+/* Trials he only looked at give their place to the next one: every card used to leave one more tab, seventeen of them after one evening (a guest's hand, 26 Dec; his „za dużop się tych pulpituw narobiło”, 25 Dec).
+   Only looked at: the windows and things lie as they were laid („Co nowego” opened over them does not count), no step is ticked, no word written, the name is ours. The card lays such a desk again whenever he wants */
+const cnSlad = sp => pulpitOdcisk({ ...sp.L, floats: arr(sp.L.floats).filter(f => (sp.L.wins[f.id] || {}).type !== 'nowe') });
+const cnObejrzane = () => store.spaces.filter(sp => sp.proba && sp.proba.slad && sp.name === sp.proba.n && sp.proba.slad === cnSlad(sp) && !pulpitOdhaczone(sp).length && !Object.keys(pulpitUwagi(sp)).length && !glTylkoTu(sp).length);
 /* the card of a trial is read from here, so only its name lies in the layout */
 const CN_KTO = { 'Opus czatu': 'agent-claude', 'Opus Code': 'agent-opus-code' };
 const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PROBY[id]; return n && P ? { na_czym: '', poco: n.zdanie, dalej: P.kroki, zrobione: [], uwagi: {}, kto: n.kto, autor: CN_KTO[n.kto] || '', kiedy: Date.parse(n.kiedy) } : null; };
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'start-imiona', kiedy: '2026-12-26T01:40:00+01:00', kto: 'Opus czatu', co: 'Start czytelny, mniej zakładek', zdanie: 'FrameMatter, Splat Game Lab i inne wąskie kafle mają szersze miejsce i imię poziomo, a linia, którą sam pociągnąłeś, stoi tam, gdzie ją puściłeś. Próba, którą tu tylko obejrzysz, oddaje swoją zakładkę następnej.', link: '#start', obraz: 'start-imiona' },
   { id: 'slowo-przy-kroku', kiedy: '2026-12-25T17:03:00+01:00', kto: 'Opus czatu', co: 'Próbę oddajesz jednym ruchem', zdanie: 'Karta z „Co nowego” rozkłada pulpit z krokami. Odhaczasz je, przy każdym dopisujesz, jak poszło, i oddajesz, a słowa trafiają do tego, kto to zrobił. Tak samo na stanowisku od agenta.', link: '#proba~slowo-przy-kroku', obraz: 'slowo-przy-kroku', film: 1 },
   { id: 'okna-male', kiedy: '2026-12-25T17:02:00+01:00', kto: 'Opus czatu', co: 'Widać, co w oknie stoi', zdanie: 'We „Wszystkich pulpitach” (klawisz W) mapa, Start i wykresy wyglądają tak, jak je zostawiłeś. Ręka nad guzikiem okna na dole pokazuje to okno, także schowane.', link: '#wszystkie-pulpity', obraz: 'okna-male', film: 1 },
   { id: 'tekstury-relief', kiedy: '2026-12-25T17:01:00+01:00', kto: 'Opus czatu', co: 'Relief z gliny, lampy po zmroku', zdanie: 'W Teksturach malujesz relief, a kostka robi się gliną w świetle z boku. Malujesz światło i zapada noc. Model z Blockbencha zostaje w pracy cały: po odświeżeniu stoi, a jedno Ctrl+Z oddaje kształt razem z malunkiem.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'tekstury-relief', film: 1 },
-  { id: 'mapa-pod-reka', kiedy: '2026-12-25T13:40:00+01:00', kto: 'Opus czatu', co: 'Mapa działek pod Twoją ręką', zdanie: 'Puść działkę na innej, a zamienią się miejscami; na innej rodzinie, a przejdzie do niej wszędzie. Mapa ma teraz swój plan: rośnie z robotą, ale sama już się nie przestawia, więc oko wie, gdzie patrzeć.', link: '#przeglad', obraz: 'mapa-pod-reka', film: 1 },
+  { id: 'mapa-pod-reka', kiedy: '2026-12-25T13:40:00+01:00', kto: 'Opus czatu', co: 'Mapa działek pod Twoją ręką', zdanie: 'Puść działkę na innej, a zamienią się miejscami; na innej rodzinie, a przejdzie do niej wszędzie. Mapa ma teraz swój plan: rośnie z robotą, ale sama już się nie przestawia, więc oko wie, gdzie patrzeć.', link: '#mapa', obraz: 'mapa-pod-reka', film: 1 },
   { id: 'wzory', kiedy: '2026-12-25T13:38:00+01:00', kto: 'Opus czatu', co: 'Twoje wzory pulpitów', zdanie: 'Ułóż pulpit raz i zachowaj: we „Wszystkich pulpitach” (klawisz W) upuść jego obrazek na dole. Klik we wzór robi z niego nowy pulpit, z oknami, karteczkami i pulpitami w środku. Okno puszczone na „Pusty pulpit” dostaje własny.', link: '#wszystkie-pulpity', obraz: 'wzory', film: 1 },
   { id: 'wspolny-brzeg', kiedy: '2026-12-25T09:05:00+01:00', kto: 'Opus czatu', co: 'Dwa okna, jedna granica', zdanie: 'Dociągnij okna do krawędzi pulpitu i złap miejsce, w którym się stykają: jedno rośnie, a drugie ustępuje. Z klawiszem Shift ruszasz tylko jedno. Następne okno dociągnięte do krawędzi bierze to, co zostało.', link: '#pulpit', obraz: 'wspolny-brzeg', film: 1 },
   { id: 'pulpit-w-pulpicie', kiedy: '2026-12-25T07:50:00+01:00', kto: 'Opus czatu', co: 'Pulpit w pulpicie', zdanie: 'Prawy klik w pustym miejscu pulpitu i „Nowy pulpit w środku”. Karteczkę, ikonę albo całe okno upuszczasz na jego obraz, dwuklik wchodzi, Esc wychodzi. Każda część roboty ma swoje miejsce, a w pasku stoi jedna zakładka.', link: '#pulpit', obraz: 'pulpit-w-pulpicie', film: 1 },
@@ -71,9 +78,10 @@ function coNowego() {
   const teraz = Date.now(), od = teraz - CN_DNI, rzeczy = [], wersje = new Map(), swieze = kiedy => kiedy > od && kiedy < teraz + 36e5; // the hour: a clock on his desk that is late hides nothing
   for (const r of PRACE.lista || []) {
     const p = pracaZ(r), g = p && R_narzedzie(p.gosc), kiedy = Date.parse(r.utworzono) || 0;
-    if (p && !p.jego && g && swieze(kiedy)) rzeczy.push({ k: p.id, kiedy, co: p.nazwa, zdanie: p.opis || t('Praca w narzędziu „{0}”.', g.tytul), kto: p.od, rzecz: p.id, obraz: () => pracaObraz(p, 'duza') });
+    if (p && !p.jego && g && swieze(kiedy)) rzeczy.push({ k: p.id, kiedy, co: p.nazwa, zdanie: p.opis || t('Praca w narzędziu „{0}”.', g.tytul), kto: p.od, rzecz: p.id, praca: 1, obraz: () => pracaObraz(p, 'duza') });
   }
-  for (const p of PULPITY.lista || []) if (!p.jego && swieze(p.od)) rzeczy.push({ k: p.id, kiedy: p.od, co: p.nazwa, zdanie: p.poco || t('Okna ułożone do jednej roboty.'), kto: p.kto, rzecz: p.id, obraz: () => cnRama(pulpitMini(p.szkic, 'duza')) });
+  for (const p of PULPITY.lista || []) if (!p.jego && !p.gotowe && swieze(p.od)) // a desk with every step done is behind us, not something to take in hand
+    rzeczy.push({ k: p.id, kiedy: p.od, co: p.nazwa, zdanie: p.poco || t('Okna ułożone do jednej roboty.'), kto: p.kto, rzecz: p.id, obraz: () => cnRama(pulpitMini(p.szkic, 'duza')) });
   const wersja = (k, kiedy, zdanie, kto, x) => {
     if (!zdanie || !swieze(kiedy)) return;
     const j = wersje.get(k) || { k: k + ':w', zdania: [], ...x }, taka = j.zdania.find(z => z.tekst === zdanie); wersje.set(k, j);
@@ -135,7 +143,7 @@ function cnWiersz(n, nowe) {
     dawne.length ? h('details', { class: 'cn-d' }, h('summary', { text: t('wcześniej: {0}', dawne.length) }), h('ul', null, dawne.slice(0, 12).map(x => h('li', null, x.tekst, h('small', { text: ' ' + ago(Math.round(x.kiedy / 1000)) }))))) : null);
 }
 function renderCoNowego(box, c) {
-  const root = h('div', { class: 'wr cn' }), od = cnDotad(); let zywe = true, bylo = '', zegar = 0;
+  const root = h('div', { class: 'wr cn' }), od = cnDotad(); let zywe = true, bylo = '', zegar = 0, obrazy = 0; const zOb = new Set(rzJson(KEY_CN_OB, []));
   box.append(root);
   const kreska = () => h('p', { class: 'cn-kreska' }, h('span', { text: t('to już widziałeś') }));
   // the newest first, so what he has not seen always stands above the line
@@ -145,8 +153,9 @@ function renderCoNowego(box, c) {
     const { rzeczy, wersje } = coNowego(), klucz = JSON.stringify([miejsceJa, rzeczy.map(n => [n.k, n.co, n.zdanie]), wersje.map(n => [n.k, n.zdania.length, n.kiedy])]);
     if (klucz === bylo) return; // what the house repeats builds nothing anew: a film under the mouse goes on
     bylo = klucz; const top = root.scrollTop, ile = miejsceJa ? rzeczy.filter(n => n.kiedy > od).length : 0;
-    // the big one is a thing to take in hand; what changed in Jaskinia itself stands beside it
-    const i0 = rzeczy.slice(0, ile || undefined).findIndex(n => n.rzecz); if (i0 > 0) rzeczy.unshift(...rzeczy.splice(i0, 1));
+    // the big one is a thing to take in hand, and it has a picture: until 26 Dec the largest place of the window he likes best held a grey plan of a desk he had already finished.
+    // A work is drawn by its tool; whether a tool has one is known from the last time it stood here, so nothing changes places under his eyes; what changed in Jaskinia itself always has it
+    const nowe0 = rzeczy.slice(0, ile || undefined), i0 = [n => n.praca || n.rzecz && zOb.has(n.k), n => n.link || zOb.has(n.k), n => n.rzecz].map(f => nowe0.findIndex(f)).find(i => i >= 0); if (i0 > 0) rzeczy.unshift(...rzeczy.splice(i0, 1));
     const karty = zKreska(rzeczy, (n, nowe, i) => cnKarta(n, nowe, !i)), wiersze = zKreska(wersje, cnWiersz);
     root.replaceChildren(...[
       !rzeczy.length && !wersje.length ? h('p', { class: 'wr-wstep', text: guests.list ? t('Przez ostatnie dwa tygodnie nic nowego tu nie przybyło.') : t('Zaglądam do domu…') }) : null,
@@ -156,14 +165,14 @@ function renderCoNowego(box, c) {
         wersje.length ? h('section', { class: 'cn-we' }, h('h3', null, t('Nowe wersje')), h('ul', { class: 'cn-l' }, wiersze[0]), wiersze[1] ? [kreska(), h('ul', { class: 'cn-l' }, wiersze[1])] : null) : null),
       h('p', { class: 'cn-dane' }, h('button', { class: 'btn mini ghost', type: 'button', onclick: e => snapInfo(e.currentTarget) }, icon('info', 13), t('Skąd są dane'))),
     ].filter(Boolean));
-    root.scrollTop = top;
+    root.scrollTop = top; clearTimeout(obrazy); obrazy = setTimeout(() => { const l = [...root.querySelectorAll('.cn-kb')].filter(e => { const i = e.querySelector('.pr-ob img'); return i && i.naturalWidth > 40; }).map(e => e.dataset.nowe).filter(k => !k.startsWith('tu:')); if (l.length) lsSet(KEY_CN_OB, JSON.stringify([...new Set([...l, ...zOb])].slice(0, 60))); }, 12000);
     const ost = Math.max(0, ...rzeczy.map(n => n.kiedy), ...wersje.map(n => n.kiedy));
     if (!c.podglad && miejsceJa && ost) { clearTimeout(zegar); zegar = setTimeout(() => { if (zywe && !document.hidden && root.offsetWidth) cnWidzial(ost); }, 1500); } // seen, not only opened behind another tab
   }
   RZ.rysuj.add(rysuj); PRACE.rysuj.add(rysuj); PULPITY.rysuj.add(rysuj);
   const wraca = () => { if (!document.hidden) { bylo = ''; rysuj(); } };
   document.addEventListener('visibilitychange', wraca);
-  c.onDispose(() => { zywe = false; clearTimeout(zegar); RZ.rysuj.delete(rysuj); PRACE.rysuj.delete(rysuj); PULPITY.rysuj.delete(rysuj); document.removeEventListener('visibilitychange', wraca); });
+  c.onDispose(() => { zywe = false; clearTimeout(zegar); clearTimeout(obrazy); RZ.rysuj.delete(rysuj); PRACE.rysuj.delete(rysuj); PULPITY.rysuj.delete(rysuj); document.removeEventListener('visibilitychange', wraca); });
   rysuj(); rzUczestnicy(); rzCzytaj(60e3); praceCzytaj(); readGuests().then(rysuj);
   (miejsceJa === null ? askDoor() : Promise.resolve()).then(rysuj);
 }

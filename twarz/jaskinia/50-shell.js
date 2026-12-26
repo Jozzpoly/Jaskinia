@@ -1357,12 +1357,14 @@ function updateSelStyle() {
 /* open (or reuse) a window of a kind: the phone switches to it, a desk gets a floating one */
 function openWinOfType(type, opts = {}) {
   const ex = allIds().find(id => L.wins[id].type === type && (!opts.free || !L.wins[id].pin));
+  // what he asks for never comes under what fills the screen: the big view, or a window on the whole of a grid, goes back to its place first („Co nowego” from its link lit only its button on the strip, 26 Dec)
+  const zdejmijCale = () => { if (!phone && L.max && L.max !== ex && (L.lens || !pulpitTu())) { L.max = null; L.lens = false; } };
   if (ex && !opts.fresh) {
     if (opts.st) commit(t('okno {0}', tname(ex)), () => { Object.assign(L.wins[ex].st, opts.st); });
     focusWin(ex);
     if (phone) phoneSwitch(ex);
     // a float that went past an edge comes in just as far as it has to; Ctrl+Z sends it back out
-    else if (isFloat(ex)) { raiseFloat(ex); if (!commit(t('przywołanie okna {0} na ekran', tname(ex)), () => floatIntoView(ex))) apply(); }
+    else if (isFloat(ex)) { raiseFloat(ex); if (!commit(t('przywołanie okna {0} na ekran', tname(ex)), () => { zdejmijCale(); floatIntoView(ex); })) apply(); }
     else if (L.max && L.max !== ex) toggleMax(ex);
     RT.get(ex)?.el.classList.add('flash');
     setTimeout(() => RT.get(ex)?.el.classList.remove('flash'), 700);
@@ -1372,6 +1374,7 @@ function openWinOfType(type, opts = {}) {
   // a closed window of this type waits at the edge: that one comes back as it was and its button goes, instead of a new
   // window beside it (8 Dec: Ctrl+, and closing, three times, left three „Ustawienia” buttons; a blind hand saw the first)
   const back = opts.fresh || phone ? null : [...(L.closed || [])].reverse().find(c => c.win && c.win.type === type && (!opts.free || !c.win.pin));
+  if (back && !back.max) zdejmijCale();
   const rid = back ? restoreClosed(back.key) : null;
   if (rid) {
     if (opts.st) commit(t('okno {0}', tname(rid)), () => { Object.assign(L.wins[rid].st, opts.st); });
@@ -1381,7 +1384,7 @@ function openWinOfType(type, opts = {}) {
   const id = newWinId(), W = stage.clientWidth, Hh = stage.clientHeight;
   const fw = opts.w || 0.6, fh = opts.h || 0.78;
   commit(t('otwarcie okna {0}', t(TYPES[type].name)), () => {
-    L.wins[id] = { type, z: 1, pin: opts.pin || null, st: { ...(opts.st || {}) } };
+    zdejmijCale(); L.wins[id] = { type, z: 1, pin: opts.pin || null, st: { ...(opts.st || {}) } };
     if (type === 'notatki' && !L.wins[id].st.note) L.wins[id].st.note = noteNew();
     // on a phone one window fills the screen whichever way it stands; over the layout, not in it: opened there, it cut his Start on the computer in half and Ctrl+Z was grey (a blind hand, 24 Dec)
     if (phone || !W) L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
@@ -2801,7 +2804,7 @@ function setSpace(id) {
   renderTabs(); updateUndoUI();
   apply();
   for (const wid of allIds()) refreshWin(wid);
-  persist(); nowyUklad(sp); pasekAdresu();
+  persist(); nowyUklad(sp); stareZakladki(sp); pasekAdresu();
 }
 /* his own layout of before stays his; once in a browser he hears what the starting one is now, and one click takes it (Ctrl+Z gives his back) */
 const NOWE_UKLADY = { start: 'Start ma nowy układ: jedna duża przestrzeń, a obok karta zaznaczonego projektu.', granie: 'Granie ma nowy układ: gra stoi na całą wysokość okna.', projekt: 'Projekt ma nowy układ: notatki nie stoją już dwa razy.' };
@@ -2810,6 +2813,22 @@ function nowyUklad(sp) {
   const k = 'jaskinia:nowy-uklad:' + sp.preset;
   if (lsGet(k) || !storageOK) return;
   setTimeout(() => { if (space !== sp || lsGet(k)) return; lsSet(k, '1'); jtoast(t(NOWE_UKLADY[sp.preset]), { label: t('Weź ten układ'), act: () => resetSpace(sp.id) }, 15000); }, 2500);
+}
+/* „stary przegląd i sciana projektuw będzie raczej usuwane (…) nie potrzebuję 3 rzeczy w jaskini walczących o tą samą moją atencję” (25 Dec, 21:29): what these two show, Start shows too.
+   On Start he is asked whether they may go, and it is his click that takes them off; both wait in the trash, one Ctrl+Z gives both back. Asked twice at most, on two different days */
+const STARE_ZAKLADKI = ['przeglad', 'sciana'];
+function stareZakladki(sp) {
+  const k = 'jaskinia:stare-zakladki', dzis = new Date().toDateString(), byly = () => arr((lsGet(k) || '').split('|')).filter(Boolean), stoja = () => store.spaces.filter(x => STARE_ZAKLADKI.includes(x.preset));
+  if (phone || !storageOK || !maStart(sp.L) || !stoja().length || byly().length > 1 || byly().includes(dzis)) return;
+  setTimeout(() => {
+    const l = stoja(); if (space !== sp || miejsceJa !== true || !l.length || l.length >= store.spaces.length || byly().length > 1 || byly().includes(dzis)) return; lsSet(k, [...byly(), dzis].join('|'));
+    const nazwy = l.map(spaceName).join(t(' i '));
+    jtoast(l.length > 1 ? t('{0} pokazują te same projekty co Start. Zdjąć obie zakładki?', nazwy) : t('{0} pokazuje te same projekty co Start. Zdjąć tę zakładkę?', nazwy), { label: t('Zdejmij'), act: () => {
+      let kosz = []; const zdejmij = () => { kosz = stoja().map(x => deleteSpace(x.id, true)).filter(Boolean).map(x => x.id); }; zdejmij(); lsSet(k, 'raz|dwa');
+      const krok = krokWspolny(t('zdjęte zakładki: {0}', nazwy), () => { const tu = store.cur; for (const id of [...kosz].reverse()) restoreTrash(id, true); if (store.spaces.some(x => x.id === tu)) setSpace(tu); }, [], { ponow: zdejmij });
+      jtoast(t('{0}: w koszu. Zostaje Start.', nazwy), { label: t('Cofnij'), act: () => { krok.cofnij(); updateUndoUI(); } });
+    } }, 20000);
+  }, 3500);
 }
 function uniqueName(base) {
   let n = base, i = 2;
@@ -2836,7 +2855,7 @@ function newSpaceMenu(anchor) {
     { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => krokNowego(store.cur, () => powielPulpit(space, L)) },
     hasMiejsce() ? { label: t('Pulpity w domu…'), desc: t('okna, które ktoś ułożył do jednej roboty i zostawił'), icon: 'archive', act: () => pulpityMenu(anchor) } : null,
     { sep: true }, { head: t('Gotowe układy') },
-    ...Object.entries(PRESETS).map(([k, n]) => ({ label: t(n), icon: PRESET_ICON[k], act: () => krokNowego(store.cur, () => addSpace(t(n), presetLayout(k), k)) })),
+    ...Object.entries(PRESETS).filter(([k]) => !STARE_ZAKLADKI.includes(k)).map(([k, n]) => ({ label: t(n), icon: PRESET_ICON[k], act: () => krokNowego(store.cur, () => addSpace(t(n), presetLayout(k), k)) })),
     saved.length ? { sep: true } : null, saved.length ? { head: t('Z zapisanych') } : null, saved.length ? { label: t('Wybierz z obrazków…'), desc: t('wszystkie zapisane i te, które masz otwarte'), icon: 'layers', act: () => wszystkiePulpity(saved[0].id) } : null,
     ...saved.map(x => ({ label: x.name, desc: dshort(new Date(x.at)), icon: 'archive', act: () => openSaved(x.id) })),
   ]);

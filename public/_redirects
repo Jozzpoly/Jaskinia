@@ -4,6 +4,11 @@
 # /start/ prowadzi do /jaskinia/, jednej Jaskini, od 8 XII 2026 (jego „tak” o 18:12 w rozmowie z Opusem Code).
 /start   /jaskinia/  302
 /start/  /jaskinia/  302
+# Dawne twarze, usunięte 26 XII 2026 (docs/archiwum/tymczasowe-zamkniete.md): kto ma stary link, trafia do Jaskini.
+/warsztat   /jaskinia/  302
+/warsztat/  /jaskinia/  302
+/pracownia   /jaskinia/  302
+/pracownia/  /jaskinia/  302
 # Znak domu dla każdej strony, która sama go nie podaje: przeglądarka pyta wtedy o /favicon.ico.
 /favicon.ico  /znak.svg  302
 # Ta sama strona dla ludzi, gdy patrzy na nią on: link ze szkicu, który dostał 24 XII, i krótki adres do powiedzenia na głos.

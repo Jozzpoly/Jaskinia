@@ -288,14 +288,14 @@ test('KG15. jak ręka ustawiła panele, idzie do okna Jaskini i wraca przy wczyt
 });
 
 // Skrypt domu w sztucznej ramce: nasłuchy, rodzic, zegar i klatka pod ręką.
-function ramka({ okno = {}, plotna = [] } = {}) {
+function ramka({ okno = {}, plotna = [], klatki = null } = {}) { let zegar = 0;
   const js = /<script id="jaskinia-wyglad">([\s\S]*?)<\/script>/.exec(WSTAWKA_KLOCKOW)[1];
   const sluchacze = {}, wyslane = [], czeka = [], rodzic = { postMessage: (d) => wyslane.push(d) };
   const dok = { documentElement: { style: { setProperty() {} } }, pointerLockElement: null, exitPointerLock() {}, querySelectorAll: () => plotna,
-    createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8Array(w * h * 4).fill(plotna[0]?.puste ? 0 : 255) }) }), toBlob: (f) => f('obraz') }) };
-  new Function('window', 'parent', 'document', 'addEventListener', 'setTimeout', 'requestAnimationFrame', js)(okno, rodzic, dok, (typ, f) => { (sluchacze[typ] ||= []).push(f); }, (f) => czeka.push(f), (f) => f());
+    createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8Array(w * h * 4).fill(plotna[0]?.puste ? 0 : 255).map((v, i) => (v && !plotna[0]?.czarne ? (i >> 2) % 7 * 30 : i % 4 === 3 ? v : 0)) }) }), toBlob: (f) => f('obraz') }) };
+  new Function('window', 'parent', 'document', 'addEventListener', 'setTimeout', 'requestAnimationFrame', 'Date', js)(okno, rodzic, dok, (typ, f) => { (sluchacze[typ] ||= []).push(f); }, (f) => czeka.push(f), (f) => (klatki ? klatki.push(f) : f()), { now: () => zegar });
   const puls = () => { for (const f of czeka.splice(0)) f(); };
-  return { wyslane, puls, rodzic, klawisz: (e) => { const x = { altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, repeat: false, defaultPrevented: false, zatrzymany: false, preventDefault() { x.zatrzymany = true; }, ...e }; for (const f of sluchacze.keydown) f(x); puls(); return x; },
+  return { wyslane, puls, rodzic, klatka(ms) { zegar += ms; for (const f of klatki.splice(0)) f(); }, klawisz: (e) => { const x = { altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, repeat: false, defaultPrevented: false, zatrzymany: false, preventDefault() { x.zatrzymany = true; }, ...e }; for (const f of sluchacze.keydown) f(x); puls(); return x; },
     powiedz: (data, source = rodzic) => { for (const f of sluchacze.message) f({ data, source }); } };
 }
 
@@ -316,15 +316,17 @@ test('KG11b. Ctrl+K z narzędzia otwiera „Skocz do…” strony; samo „k” 
   assert.deepEqual(r.wyslane.map((d) => [d.type, d.co]), [['skrot', 'skocz']]);
 });
 
-test('KG12. obraz idzie tylko na prośbę rodzica: własny z jkPortret, inaczej największe płótno, a puste płótno mówi „nie ma”', async () => {
+test('KG12. obraz idzie tylko na prośbę rodzica: własny z jkPortret, inaczej największe płótno, a płótno jednej barwy czeka na scenę i dopiero potem mówi „nie ma”', async () => {
   const duze = { width: 800, height: 500 }, male = { width: 100, height: 60 };
   let r = ramka({ plotna: [male, duze] });
   r.powiedz({ jaskinia: 1, type: 'portret?' }, { obcy: true });
   assert.equal(r.wyslane.length, 0, 'obce okno niczego nie dostaje');
   r.powiedz({ jaskinia: 1, type: 'portret?' });
   assert.deepEqual(r.wyslane, [{ jaskinia: 1, type: 'portret', blob: 'obraz' }]);
-  r = ramka({ plotna: [{ ...duze, puste: true }] }); r.powiedz({ jaskinia: 1, type: 'portret?' });
-  assert.deepEqual(r.wyslane, [{ jaskinia: 1, type: 'portret', blob: null }]);
+  for (const brak of [{ puste: true }, { czarne: true }]) { // puste i całe czarne: scena 3D, która jeszcze nie stoi
+    r = ramka({ plotna: [{ ...duze, ...brak }], klatki: [] }); r.powiedz({ jaskinia: 1, type: 'portret?' }); for (let i = 0; i < 30; i++) r.klatka(100); assert.deepEqual(r.wyslane, [], 'jeszcze patrzy'); for (let i = 0; i < 10; i++) r.klatka(100); assert.deepEqual(r.wyslane, [{ jaskinia: 1, type: 'portret', blob: null }], 'po 3,5 s mówi raz, że nie ma');
+  }
+  const wstaje = { ...duze, czarne: true }; r = ramka({ plotna: [wstaje], klatki: [] }); r.powiedz({ jaskinia: 1, type: 'portret?' }); r.klatka(16); r.klatka(900); wstaje.czarne = false; r.klatka(16); r.klatka(16); assert.deepEqual(r.wyslane, [{ jaskinia: 1, type: 'portret', blob: 'obraz' }], 'scena stanęła po sekundzie: idzie prawdziwy obraz, raz');
   r = ramka({ okno: { jkPortret: async () => 'wlasny' }, plotna: [duze] }); r.powiedz({ jaskinia: 1, type: 'portret?' });
   await new Promise((res) => setTimeout(res, 5));
   assert.deepEqual(r.wyslane, [{ jaskinia: 1, type: 'portret', blob: 'wlasny' }]);

@@ -7,7 +7,7 @@ let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console
   const klucz = /Klucz agenta, tylko do tego domu: (\S+)/.exec(fs.readFileSync(LOG, 'utf8'))[1], H = { authorization: 'Bearer ' + klucz, 'content-type': 'application/json' }, op = () => 'zk-' + Math.random().toString(36).slice(2, 12) + 'xx';
   const agent = async (rodzaj, cechy, wiecej = {}) => (await (await fetch(BAZA + '/api/srodowisko/ruch', { method: 'POST', headers: H, body: JSON.stringify({ op: op(), co: 'poloz', rodzaj, cechy, ...wiecej }) })).json());
   const wejdz = async (o, hash = '#start') => {
-    const c = await b.newContext({ colorScheme: 'dark', ...o }); await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch { /* bez pamięci */ } });
+    const c = await b.newContext({ colorScheme: 'dark', ...o }); await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch { /* bez pamięci */ } });
     const p = await c.newPage(); p.on('pageerror', e => bledy.push(e.message)); await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' }); await p.goto(BAZA + '/jaskinia/' + hash, { waitUntil: 'load' }); await p.waitForTimeout(4000); return p;
   };
   const api = (p, fn, arg) => p.evaluate(`(([f, x]) => (0, eval)('(' + f + ')')([...window.__PRZESTRZEN.values()].at(-1), x))(${JSON.stringify([fn.toString(), arg === undefined ? null : arg])})`);

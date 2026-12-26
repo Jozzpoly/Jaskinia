@@ -149,6 +149,9 @@ function oknaPoLinku(przed, skad = null, tylko = null) {
 /* What he opens in „Co nowego” is a window like one opened from Start or with Ctrl+K: it stays when the next one comes, and it is there when the browser is opened again. Until 24 Dec it
    was taken for the window of a link, which lives as long as this card of the browser: the game and the notes came back in the morning, the drone from „Co nowego” did not */
 function oknoSwoje(id) { const w = L.wins[id]; if (w && w.link) { delete w.link; persist(); } }
+/* Whose browser this is decides how a work opens: his own to go on with, anybody else's to look at. The door sometimes answers after the thing does, and then his own work stood before him
+   only to be looked at (one time in three in proby/reka/linki-po-kolei.cjs, found 26 Dec) */
+const kimJest = async () => { if (miejsceJa === null) await drzwiStart; if (miejsceJa === null) await askDoor(); };
 /* something of his that only this browser holds: steps in a work the house does not have, changes to one he only looked at, or the rides he has recorded (52l) */
 function maSwoje(id) { const e = LIVE.get(id), p = e && e.zywa ? ZYWE.get(e.zywa) : null; return !!(e && (e.pracaZmieniona || arr(e.przebiegi).length)) || !!(p && !p.dom && p.d.kroki.length); }
 oknaSwoje = () => { let byly = false; if (L) for (const id of allIds()) if (oknoZLinku(L, id) && maSwoje(id)) { delete L.wins[id].link; byly = true; } return byly; };
@@ -220,7 +223,7 @@ const RZECZ_OTWIERA = {
     return openWinOfType(typ, { fresh: true, w: 0.72, h: 0.82, st: typ === 'przyrzad' ? narzedzieSt(g) : {} });
   },
   async siedlisko(r, a) {
-    await Promise.all([readGuests(), praceCzytaj(true)]);
+    await Promise.all([readGuests(), praceCzytaj(true), kimJest()]);
     const p = praceLista().find(x => x.id === r.id); if (!p) return null;
     const dawna = a.wersja && a.wersja !== p.wersja, narz = id => zywaNarz(LIVE.get(id));
     if (!dawna) {

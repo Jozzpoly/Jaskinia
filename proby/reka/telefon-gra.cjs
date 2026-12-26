@@ -9,7 +9,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
 async function kontekst(b, opcje, prefs) {
   const ctx = await b.newContext(opcje);
   await ctx.route('**/*', r => ['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 405, body: '' }));
-  await ctx.addInitScript(p => { try { localStorage.setItem('jaskinia:hint', '1'); if (p) localStorage.setItem('jaskinia:prefs', JSON.stringify(p)); } catch {} }, prefs || null);
+  await ctx.addInitScript(p => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); if (p) localStorage.setItem('jaskinia:prefs', JSON.stringify(p)); } catch {} }, prefs || null);
   const p = await ctx.newPage(); const bledy = []; p.on('pageerror', e => bledy.push(e.message));
   // każda nowa karta jest liczona i zamykana od razu (adresy gier są obce: nie ładujemy ich)
   const nowe = []; ctx.on('page', np => { if (np === p) return; nowe.push(1); np.close().catch(() => {}); });

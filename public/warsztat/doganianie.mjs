@@ -6,7 +6,7 @@
 // ruchu wróci do strony, a `widzianyAkt` z odpowiedzi przychodził za późno. Zmierzone lokalnie w Edge bez okna:
 // jedno przeciągnięcie = 10 zapisów = 20 aktów = jedno pełne czytanie opisu i spisu.
 //
-// Reguła jak w Starcie (public/start/drzwi.mjs, dogon): po cudzym akcie tylko różnica `spis?odlozone=razem&po=<akt>`,
+// Reguła jak w dawnym Starcie: po cudzym akcie tylko różnica `spis?odlozone=razem&po=<akt>`,
 // włożona do trzymanej mapy rzeczy; całość wtedy, gdy różnica nie jest całą listą, nie ma numeru aktu albo ma numer
 // mniejszy od znanego. Własne akty strona zna z odpowiedzi ruchu i nie czyta po nich niczego.
 

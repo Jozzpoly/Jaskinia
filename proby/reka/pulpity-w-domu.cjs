@@ -7,7 +7,7 @@ const cicho = (o) => JSON.stringify(o).slice(0, 400);
 (async () => {
   const b = await chromium.launch(), bledy = [], odmowy = [], kolizje = [];
   const wejdz = async (kto, wlasciciel = true) => {
-    const c = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' }); await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch { /* bez pamięci */ } });
+    const c = await b.newContext({ viewport: { width: 1600, height: 900 }, colorScheme: 'dark' }); await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch { /* bez pamięci */ } });
     await c.route((u) => !u.href.startsWith(BAZA), (r) => r.abort()); const p = await c.newPage(); p.on('pageerror', (e) => bledy.push(kto + ': ' + e.message.slice(0, 200)));
     p.on('response', (r) => { if (r.url().includes('/api/srodowisko/ruch')) { if (r.status() === 409) kolizje.push(kto); else if (r.status() >= 400) odmowy.push(kto + ' ' + r.status()); } });
     if (wlasciciel) await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' });

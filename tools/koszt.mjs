@@ -20,9 +20,9 @@ import { Rdzen } from '../worker/miejsce.mjs';
 import { Srodowisko } from '../worker/srodowisko.mjs';
 import { ziarna } from '../worker/ziarna.mjs';
 import { opisDane, coTuJest } from '../worker/opis.mjs';
-import { WYCINEK } from '../public/start/drzwi.mjs';
 import { przebiegWersji, wersjeDlaTwarzy, wersjePoPushu, RODZAJ_WERSJI } from '../worker/wersje.mjs';
 
+const WYCINEK = ['repo', 'projekt', 'rodzina', 'galaz', 'miejsce', 'widok', 'chwila', 'slowo', 'propozycja', 'prosba', 'pokretlo', 'wartosc', 'zestaw', 'gosc', 'relacja'].join(','); // o tyle rodzajów naraz pytał dawny Start (odszedł 26 XII); miara pytania po wycinku zostaje ta sama
 const ROZMIARY = process.argv.slice(2).map(Number).filter((n) => Number.isFinite(n) && n > 0);
 const ILE = ROZMIARY.length ? ROZMIARY : [636, 2000, 5000];
 const POMIAR_POD_ADRESEM = { rzeczy: 636, wiersze: 5510, co: '/co-tu-jest' }; // worker/opis.mjs, 17 XI 2026

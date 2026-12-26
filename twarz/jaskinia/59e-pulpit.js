@@ -96,9 +96,12 @@ const pulpitRuch = body => fetch(new URL('/api/srodowisko/ruch', location.href).
 /* ---------- opening ---------- */
 /* one window from an agent's words. Names as he sees them; what Jaskinia does not know stands as an empty window that says so, and the rest of the desk opens */
 async function pulpitOkno(o, nie) { const w = await pulpitOkno1(o, nie); if (o.idzie && w.pin && typeOf(w).follows) w.odbior = 1; return w; } // `idzie`: shows this project first and then goes with the one he selects
+/* the kind of a window by its name in the code, or as he reads it, in either language */
+const rodzajPoNazwie = x => { const m = String(x || '').trim().toLowerCase(); return m ? Object.keys(TYPES).find(k => k !== 'wybor' && (k === x || String(TYPES[k].name).toLowerCase() === m || String(t(TYPES[k].name)).toLowerCase() === m)) : null; };
+const pulpitNowsza = async sp => { const { d: o } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + sp.dom.id).catch(() => ({})); if (o && o.rzecz) pulpitWez(sp, o.rzecz); };
 async function pulpitOkno1(o, nie) {
   const st = o.stan && typeof o.stan === 'object' && !Array.isArray(o.stan) ? clone(o.stan) : {}, repo = pulpitProjekt;
-  const typ = x => { const m = String(x || '').trim().toLowerCase(); return m ? Object.keys(TYPES).find(k => k !== 'wybor' && (k === x || String(TYPES[k].name).toLowerCase() === m || String(t(TYPES[k].name)).toLowerCase() === m)) : null; };
+  const typ = rodzajPoNazwie;
   const pusty = co => { nie.push(co); return { type: 'wybor', z: 1, pin: null, st: {} }; }, okno = (type, w = {}) => ({ type, z: 1, pin: null, st, ...w });
   if (o.rzecz) {
     const { d } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + encodeURIComponent(o.rzecz)).catch(() => ({})), r = d && d.rzecz; if (!r) return pusty(t('rzecz {0}', String(o.rzecz).slice(0, 26)));
@@ -301,9 +304,9 @@ function pulpitSzkic(c) {
 }
 function pulpityCzytaj(sila) {
   if (!hasMiejsce()) return Promise.resolve([]); if (PULPITY.pyta) return PULPITY.pyta; if (!sila && PULPITY.lista && Date.now() - PULPITY.kiedy < 45e3) return Promise.resolve(PULPITY.lista);
-  return (PULPITY.pyta = rzGet('/api/srodowisko/spis?rodzaj=pulpit/1&ile=40&pola=id,wersja,autor,zmienil,utworzono,zmieniono,cechy.nazwa,cechy.poco,cechy.szkic,cechy.slad,cechy.kolumny,cechy.okna,cechy.na_czym,cechy.dalej,cechy.komu').then(({ status, d }) => {
+  return (PULPITY.pyta = rzGet('/api/srodowisko/spis?rodzaj=pulpit/1&ile=40&pola=id,wersja,autor,zmienil,utworzono,zmieniono,cechy.nazwa,cechy.poco,cechy.szkic,cechy.slad,cechy.kolumny,cechy.okna,cechy.na_czym,cechy.dalej,cechy.zrobione,cechy.komu').then(({ status, d }) => {
     if (status !== 200 || !d || !Array.isArray(d.rzeczy)) return PULPITY.lista || [];
-    PULPITY.lista = d.rzeczy.map(r => ({ id: r.id, w: r.wersja, kto: pulpitKto(r.autor), jego: pulpitJego(r.autor), od: Date.parse(r.utworzono) || 0, kiedy: Date.parse(r.zmieniono) || 0, nazwa: lstr((r.cechy || {}).nazwa, 60), poco: lstr((r.cechy || {}).poco, 300), slad: (r.cechy || {}).slad || null, szkic: pulpitSzkic(r.cechy || {}), zmienil: r.zmienil || r.autor, ktoOstatni: pulpitKto(r.zmienil || r.autor), naCzym: lstr((r.cechy || {}).na_czym, 300), dalej: arr((r.cechy || {}).dalej).filter(x => typeof x === 'string').slice(0, 5), komu: lstr((r.cechy || {}).komu, 40) })); PULPITY.kiedy = Date.now();
+    PULPITY.lista = d.rzeczy.map(r => ({ id: r.id, w: r.wersja, kto: pulpitKto(r.autor), jego: pulpitJego(r.autor), od: Date.parse(r.utworzono) || 0, kiedy: Date.parse(r.zmieniono) || 0, nazwa: lstr((r.cechy || {}).nazwa, 60), poco: lstr((r.cechy || {}).poco, 300), slad: (r.cechy || {}).slad || null, szkic: pulpitSzkic(r.cechy || {}), zmienil: r.zmienil || r.autor, ktoOstatni: pulpitKto(r.zmienil || r.autor), naCzym: lstr((r.cechy || {}).na_czym, 300), dalej: arr((r.cechy || {}).dalej).filter(x => typeof x === 'string').slice(0, 5), gotowe: arr((r.cechy || {}).dalej).length > 0 && arr(r.cechy.dalej).every(k => arr(r.cechy.zrobione).includes(k)), komu: lstr((r.cechy || {}).komu, 40) })); PULPITY.kiedy = Date.now();
     let kropka = false; for (const sp of store.spaces) if (sp.dom) { const p = PULPITY.lista.find(x => x.id === sp.dom.id), tenSam = p && p.slad && p.slad === pulpitSlad(sp); if (tenSam && (p.w > sp.dom.w || sp.dom.slad !== p.slad)) { sp.dom.w = Math.max(p.w, sp.dom.w); sp.dom.slad = p.slad; persist(); } // his other computer gave it back, and this one already shows it
       const n = p && !tenSam && p.w > sp.dom.w ? p.w : 0; if ((sp.dom.nowa || 0) !== n) { if (n) sp.dom.nowa = n; else delete sp.dom.nowa; kropka = true; } }
     if (kropka) { persist(); renderTabs(); }
@@ -326,7 +329,7 @@ function pulpitWMenu(sp, anchor) {
   if (!hasMiejsce() || phone && !miejsceJa) return [];
   const d = sp.dom; return [
     (d && d.c && !d.karta) || (sp.proba && !sp.proba.karta) ? { label: t('Pokaż wizytówkę pulpitu'), desc: t('kto zostawił, na czym stoi i co dalej'), icon: 'info', act: () => wizytowkaPokaz(sp) } : null,
-    d && d.nowa ? { label: t('Pokaż nowszą wersję'), desc: t('ktoś go przejął i oddał; Twoje okna wrócą z Ctrl+Z'), icon: 'reset', act: async () => { const { d: o } = await rzGet('/api/srodowisko/rzecz?historia=1&id=' + d.id).catch(() => ({})); if (o && o.rzecz) pulpitWez(sp, o.rzecz); } } : null,
+    d && d.nowa ? { label: t('Pokaż nowszą wersję'), desc: t('ktoś go przejął i oddał; Twoje okna wrócą z Ctrl+Z'), icon: 'reset', act: () => pulpitNowsza(sp) } : null,
     miejsceJa ? { label: d || sp.proba ? t('Oddaj ten pulpit…') : t('Zostaw ten pulpit…'), desc: d ? (pulpitRuszony(sp) ? t('zmieniłeś go; zapisze się jako następna wersja') : t('nic w nim nie zmieniłeś')) : t('te okna dla agenta albo dla Ciebie na innym komputerze'), icon: 'archive', act: () => pulpitZostaw(sp.id, anchor) } : null,
     d ? { label: t('Kopiuj link do pulpitu'), icon: 'copy', act: () => kopiujLink({ id: d.id, nazwa: d.nazwa || sp.name }) } : null,
     d && miejsceJa ? { label: t('Zabierz go z domu'), desc: t('zakładka zostaje u Ciebie'), icon: 'trash', act: () => pulpitZabierz(d.id, d.nazwa || sp.name) } : null,

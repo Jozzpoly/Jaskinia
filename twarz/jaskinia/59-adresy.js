@@ -61,6 +61,7 @@ function route(hash, inner) {
   if (zak && !v) {
     const sp = store.spaces.find(s => s.preset === zak);
     if (sp && !(inner && ROUTE_WIN[zak])) { setSpace(sp.id); return true; }
+    if (zak === 'przeglad') { const st = store.spaces.find(x => x.preset === 'start') || store.spaces.find(x => maStart(x.L)); if (st) { setSpace(st.id); return true; } } // he took that tab off: its projects are on Start (26 Dec)
     if (!ROUTE_WIN[zak]) { addSpace(t(PRESETS[zak]), presetLayout(zak), zak); return true; }
   }
   if (k === 'uklad' && v) {
@@ -102,7 +103,7 @@ function graZAdresu(v) {
    he sees, also those that came from the house; a tab that already holds this very desk comes back the way he left it. */
 async function pulpitZAdresu(v) {
   const kol = v.split('*').map(k => k.split('+').map(x => x.trim()).filter(Boolean)).filter(k => k.length).slice(0, 4), nie = [];
-  const typ = x => { const m = x.toLowerCase(); return Object.keys(TYPES).find(k => k !== 'wybor' && (k === x || String(TYPES[k].name).toLowerCase() === m || String(t(TYPES[k].name)).toLowerCase() === m)); };
+  const typ = rodzajPoNazwie;
   if (kol.flat().some(x => !typ(x))) { await readGuests(true); oknaZDomu(); } // the windows of the house come with its list
   const typy = kol.map(k => k.map(x => { const y = typ(x); if (!y) nie.push(x); return y; }).filter(Boolean)).filter(k => k.length), plasko = typy.flat();
   if (nie.length) nieMa(t('Nie znam okna „{0}”.', nie.join(', ')));

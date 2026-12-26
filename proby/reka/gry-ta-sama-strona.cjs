@@ -29,7 +29,7 @@ const TYP = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/java
       if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fallback();
       return r.fulfill({ status: 200, contentType: TYP[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
     });
-    await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} });
     const p = await ctx.newPage(); p.on('pageerror', e => bledy.push(e.message));
     ctx.on('page', np => nowe.push(np));
     await p.goto(BAZA + '/jaskinia/', { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);

@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const [BAZA, ZRZUTY, W, H] = [process.argv[2], process.argv[3], +(process.argv[4] || 1918), +(process.argv[5] || 904)];
 let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + d : '')); };
 (async () => {
-  const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: W, height: H }, colorScheme: 'dark' }), bledy = []; await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch {} });
+  const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: W, height: H }, colorScheme: 'dark' }), bledy = []; await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch {} });
   const p = await ctx.newPage(); p.on('pageerror', e => bledy.push(e.message.slice(0, 160))); await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' }); await p.goto(BAZA + '/jaskinia/#start', { waitUntil: 'load' }); await p.waitForTimeout(4500);
   const st = () => p.evaluate(() => { const a = [...window.__PRZESTRZEN.values()].at(-1), n = a.nazwy(), q = [...document.querySelectorAll('.prz-scena')].find(e => e.offsetWidth).getBoundingClientRect(), o = a.okno, k = Object.values(a.pokazane());
     return { t: a.t, kam: a.kamera(), okno: [o.w, o.h], rodz: Object.keys(a.regula.rodziny || {}).length, wiesc: a.wiesc(), od: [q.x, q.y, q.width, q.height], poza: k.filter(r => r.x < -2 || r.y < -2 || r.x + r.w > o.w + 2 || r.y + r.h > o.h + 2).length, k: Object.fromEntries(Object.entries(a.pokazane()).map(([i, r]) => [n[i], [r.x, r.y, r.w, r.h]])),

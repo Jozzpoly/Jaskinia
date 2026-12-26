@@ -7,7 +7,7 @@ const CIECIA = [['  ustPrzed(); applyLook();', '  applyLook();'], ['  ustStart()
   ['localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))', 'localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs, motywy: undefined, motyw: undefined }))']];
 (async () => {
   const b = await chromium.launch(), bledy = [], trafione = new Set(); let ciec = 0;
-  const przegladarka = async (przed) => { const c = await b.newContext({ viewport: { width: 1500, height: 900 }, colorScheme: 'dark' }); await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch { /* */ } }); if (przed) await c.addInitScript(przed[0], przed[1]);
+  const przegladarka = async (przed) => { const c = await b.newContext({ viewport: { width: 1500, height: 900 }, colorScheme: 'dark' }); await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch { /* */ } }); if (przed) await c.addInitScript(przed[0], przed[1]);
     await c.route((u) => !u.href.startsWith(BAZA), (r) => r.abort()); const p = await c.newPage(); await p.goto(BAZA + '/__dom/wejdz', { waitUntil: 'load' }); await p.close(); return c; };
   const otworz = async (c, kto, stara) => { const p = await c.newPage(); p.on('pageerror', (e) => bledy.push(kto + ': ' + e.message.slice(0, 160)));
     if (stara) await p.route((u) => u.pathname === '/jaskinia/jaskinia.js', async (r) => { const o = await r.fetch(); let t = await o.text(); ciec++; for (const [a, z] of CIECIA) if (t.split(a).length === 2) { t = t.replace(a, z); trafione.add(a); } await r.fulfill({ response: o, body: t, headers: { ...o.headers(), 'cache-control': 'no-store' } }); });

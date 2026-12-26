@@ -433,7 +433,6 @@ a.mv:hover { border-color: var(--ink-3); background: var(--plate); }
 .pt-sig .sig { width: 48px; height: 48px; }
 .pt-meta { display: grid; gap: 2px; min-width: 0; }
 .pt-name { font-family: var(--font-display); font-weight: 760; font-stretch: 100%; font-size: 15.5px; color: var(--ink); line-height: 1.15; overflow-wrap: anywhere; }
-.pt-when { font-size: 11.5px; color: var(--ink-3); }
 .pt-sense { font-size: 12px; line-height: 1.38; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pt-sense.hyp { font-style: italic; }
 .pt-ver { justify-self: start; display: inline-flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 8px 5px; height: 21px; line-height: 19px; overflow: hidden; box-sizing: border-box; max-width: 100%; margin-top: 3px; padding: 1px 8px 1px 5px; border: 1px solid var(--rule); border-radius: 999px; font-size: 11.5px; color: var(--ink-2); text-decoration: none; white-space: nowrap; overflow: hidden; }
@@ -1211,7 +1210,6 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .wgk { display: none; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--hand) 55%, var(--rule)); background: color-mix(in srgb, var(--hand) 14%, var(--plate)); color: var(--ink); font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer; white-space: nowrap; flex: none; }
 .win.gra-ma-klawisze .wgk { display: inline-flex; }
 .wgk:hover { background: color-mix(in srgb, var(--hand) 24%, var(--plate)); }
-.wgk-ak { color: var(--ink-2); font-weight: 600; }
 .wgk-pod { display: none; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; border: 1px dashed var(--rule-2); color: var(--ink-2); font-size: 11.5px; font-weight: 600; white-space: nowrap; flex: none; }
 .win.gra-czeka:not(.gra-ma-klawisze) .wgk-pod { display: inline-flex; }
 /* a phone has no keyboard to hand over: the chip only took the window's name away (16 Dec 2026, phone game in a window) */
@@ -1806,7 +1804,7 @@ body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px 
 .jk .plays.ulozone [data-forma="pod"] { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); } .jk .plays.ulozone [data-forma="pod"] .pt-sig { aspect-ratio: 16 / 9; }
 .jk .plays.ulozone [data-forma="pod"] .pt-meta { position: static; padding: 9px 11px 6px; gap: 4px; background: none; align-content: start; } .jk .plays.ulozone [data-forma="pod"] .pt-name { color: var(--ink); font-size: 14.5px; }
 .jk .pt-name { overflow-wrap: break-word; word-break: normal; hyphens: manual; }
-.jk .pt-when, .jk .pt-sense { overflow-wrap: break-word; }
+.jk .pt-sense { overflow-wrap: break-word; }
 .jk .seismo-wrap { padding-top: 12px; }
 .win[data-type="puls"] .seismo-wrap { box-sizing: border-box; height: 100%; padding-bottom: 6px; display: flex; flex-direction: column; } .win[data-type="puls"] .seismo-plot { flex: 1 1 0; min-height: 50px; } .win[data-type="puls"] .seismo { height: 100%; }
 .jk .seismo-h a { color: var(--ink-2); white-space: nowrap; flex: none; } /* v6.1: #historia opens the Historia window (59-adresy.js) */
@@ -1954,7 +1952,6 @@ body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px 
 .jk-launch { display: grid; gap: 14px; align-content: start; max-width: 880px; }
 .jl-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; }
 .jl-top h2 { font-family: var(--font-display); font-weight: 820; font-stretch: 110%; font-size: clamp(26px, 5cqw, 46px); line-height: 1; overflow-wrap: break-word; }
-.jl-sub { margin-top: 6px; color: var(--ink-2); font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .jl-sense { margin: 6px 0 0; color: var(--ink); font-size: 14.5px; line-height: 1.5; max-width: 60ch; text-wrap: pretty; }
 .jl-sense.hyp { color: var(--ink-2); font-style: italic; } /* Claude's hypothesis, not his sentence: the quiet mark the tooltip explains */
 .jl-proc { border-top: 1px solid var(--rule); padding-top: 8px; display: grid; gap: 10px; }
@@ -2607,7 +2604,6 @@ body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px 
 .rc-name .rc-val { margin-left: auto; color: var(--hand); font-weight: 700; font-variant-numeric: tabular-nums; }
 .rc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .rc-k { width: 46px; flex: none; color: var(--ink-3); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
-.rc-src { color: var(--ink-2); font-size: 11.5px; }
 .rc-ax span { font-weight: 800; }
 .rc-ax0 span { color: #e5584f; } .rc-ax1 span { color: #4fae5a; } .rc-ax2 span { color: #4b8fe0; } /* Blockbench's own colours for X, Y, Z */
 .rc-list { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 7px; border-top: 1px solid var(--rule); }
@@ -2706,9 +2702,9 @@ body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px 
 .jk .prz-k { position: absolute; left: 0; top: 0; pointer-events: auto; contain: layout style; will-change: transform; transform-origin: 0 0; }
 .jk .prz-kb { position: absolute; inset: 1px; border-radius: 4px; overflow: hidden; contain: layout paint style; padding: 6px 8px; box-sizing: border-box;
   display: flex; flex-direction: column; gap: 0; transition: color .16s; transform-origin: 50% 50%; font-family: var(--font-text); }
-/* zakończone i puste jak na starej mapie: kreskowanie na płycie (krzyżowe i pojedyncze) */
-.jk .prz-kb.ash { background-image: repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, var(--ink-3) 34%, transparent) 6px 7px), repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in srgb, var(--ink-3) 34%, transparent) 6px 7px); }
-.jk .prz-kb.pusty { background-image: repeating-linear-gradient(45deg, transparent 0 5px, color-mix(in srgb, var(--ink-3) 22%, transparent) 5px 7px); }
+/* zakończone i puste jak na starej mapie: kreskowanie na płycie (krzyżowe i pojedyncze), jaśniejsze pod imieniem */
+.jk .prz-kb.ash { background-image: linear-gradient(var(--plate) 22px, transparent 62px), repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, var(--ink-3) 34%, transparent) 6px 7px), repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in srgb, var(--ink-3) 34%, transparent) 6px 7px); }
+.jk .prz-kb.pusty { background-image: linear-gradient(var(--plate) 22px, transparent 62px), repeating-linear-gradient(45deg, transparent 0 5px, color-mix(in srgb, var(--ink-3) 22%, transparent) 5px 7px); }
 .jk .prz-pas { position: absolute; left: 0; top: 0; bottom: 0; width: 0; }
 .jk .prz-k.kropka .prz-kb { padding: 0; border-radius: 2px; }
 .jk .prz-k.kropka .prz-kb > :not(.prz-pas) { display: none; }

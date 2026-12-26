@@ -1,9 +1,8 @@
 // Przestrzeń: ręka i pętla rysowania w oknie twarzy /jaskinia/ (umowa: twarz/przestrzen/PROJEKT.md § 1, § 4–7, warstwa 1a).
 // Status: próba (TYMCZASOWE.md). Napisał budowniczy linii Fable, 10 XII 2026.
 //
-// Moduł ES z jednym importem: sąsiad `./wyglad.mjs` (wygląd rzeczy: barwa, pismo, kafel i karta, rodziny, mapka; od
-// 11 XII). Reszta przychodzi przez wstrzyknięcie (klej `twarz/jaskinia/54-przestrzen.js` zna powłokę, adresy dawców
-// i dom). Tu: DOM okna, pętla klatek, ręka w trzech postaciach, kamera i pasek okna.
+// Importuje tylko sąsiadów z tego folderu (wygląd rzeczy, układy, tło, rzeczy położone, teczka, telefon, układanie).
+// Reszta przychodzi przez wstrzyknięcie (klej `twarz/jaskinia/54-przestrzen.js` zna powłokę, adresy dawców i dom). Tu: DOM okna, pętla klatek, ręka w trzech postaciach, kamera i pasek okna.
 //   t = 0                 ręka stała = silnik `Reka` + łącznik `podepnijReke` (dawcy bez zmian), kamera silnika;
 //   0 < t < progReki      ręka stała na mieszance: rzecz idzie za kursorem, `model.osiadzie` rysuje cień lądowania,
 //                         puszczenie = `model.miejsceZUpuszczenia` (rzecz kładzie się w stanie stałym);
@@ -13,7 +12,8 @@
 // Cofanie: każdy akt ręki zapisuje migawkę układu i numer kroku w `win.st.krok` przez `commit` powłoki, więc Ctrl+Z
 // i guziki powłoki cofają też Przestrzeń (hak `onSt` w 50-shell.js mówi oknu o zmianie `st` bez przebudowy).
 
-import { utworzWyglad } from './wyglad.mjs';
+import { utworzWyglad, h } from './wyglad.mjs';
+import { zdanieUstapionych } from './stan.mjs';
 import { utworzPasUkladow, wzor, WZORY } from './uklady.mjs';
 import { utworzTlo, czysteTlo } from './tlo.mjs';
 import { zPolozonymi, polozW, zdejmijZ, oddajW, nowyKlucz, jestPolozona, wielkoscPolozonej, wpisZTekstu, nazwaLinku, NAJDLUZSZA_KARTECZKA, TONY_KARTECZKI, doTeczki, zTeczki, bezTeczek, maTylko, widacProjekt } from './polozone.mjs';
@@ -22,8 +22,6 @@ import { utworzTeczke } from './teczka.mjs';
 import { ekranTelefonu, przestawNaTelefonie } from './telefon.mjs';
 import * as U from './ukladanie.mjs';
 
-// Pozycje menu od innych nurtów (np. „Zapytaj agentów o to”): funkcje (kontekst) => pozycja | null.
-export const POZYCJE_MENU = { rzecz: [], grupa: [], puste: [] };
 // Migawki układu na krokach cofania: okno -> Map krok -> {miejsca, grupy, regula}. Żyją przez sesję strony.
 const HISTORIA = new Map();
 
@@ -40,18 +38,6 @@ export function atrapaOdczucia() {
   return { wcisniecie: nic, niesienie: nic, styk: nic, przyleganie: nic, puszczenie: nic, przejscie: nic, dla: () => IDENT, czynne: () => false, pyl: () => [], atrapa: true };
 }
 
-function h(tag, a = null, ...dzieci) {
-  const e = document.createElement(tag);
-  if (a) for (const [k, v] of Object.entries(a)) {
-    if (v == null || v === false) continue;
-    if (k === 'text') e.textContent = v;
-    else if (k === 'class') e.className = v;
-    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else e.setAttribute(k, v === true ? '' : v);
-  }
-  for (const d of dzieci.flat()) if (d != null && d !== false) e.append(d);
-  return e;
-}
 
 
 export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, barwyZycia, mieszajHex, kolor = null, odczucie = null, zapis, powloka: P, pasek, winId, uklady = null }) {
@@ -386,7 +372,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (st.styk !== undefined && (st.styk !== false) !== stykOkna) { stykOkna = st.styk !== false; if (reka) Object.assign(reka.u, nastawyReki()); rysujPasek(); }
     const k = ok(st.krok) ? st.krok : 0;
     if (k === krok || !hist.has(k)) return;
-    if (wiesc) wiesc.hidden = true; // wieść o ruchu, który właśnie cofnięto, byłaby nieprawdą
+    if (wiesc) wiesc.hidden = wiescCala.hidden = true; // wieść o ruchu, który właśnie cofnięto, byłaby nieprawdą
     podejrzyj(null, 0);
     const m = hist.get(k), innyUklad = znakUkladu(m.regula) !== znakUkladu(regula);
     przywroc(m);
@@ -1901,7 +1887,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const r = poId.get(id), rp = r && r.repo;
     const m = zapis.miejsca().get(id);
     const skad = staly && staly.skad.get(id);
-    const zdanie = M.lezyTuBo(r, m || null, regula, { stan: t >= 0.5 ? 'ciekly' : 'staly', nazwa: (k) => k, ja: P.wlasciciel ? 'właściciel' : null, odsunieta: !!(skad && skad.odsunieta) });
+    const zdanie = M.lezyTuBo(r, m || null, regula, { stan: t >= 0.5 ? 'ciekly' : 'staly', nazwa: (k) => k, t: t_, en: t_('stały') !== 'stały', ja: P.wlasciciel ? 'właściciel' : null, odsunieta: !!(skad && skad.odsunieta) });
     const graSie = rp && rp.pages && rp.life !== 'zakończone';
     const zazn = zaznaczenie();
     const kontekst = { id, rzecz: r, repo: rp, t, zaznaczone: zazn };
@@ -1917,7 +1903,6 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       rp && rp.url ? { label: t_('Otwórz na GitHubie'), icon: 'ext', act: () => window.open(rp.url, '_blank', 'noopener') } : null,
       // ten sam „nowy projekt” co w menu pustego miejsca: pustego tła bywa tu mało (Neon, 16 XII 01:44: ok. 17% okna)
       P.mozeNowyProjekt && P.mozeNowyProjekt() ? { label: t_('Nowy projekt…'), desc: t_('nazwa i jedno zdanie; stanie między pozostałymi'), act: () => P.nowyProjekt(punktMenu) } : null,
-      ...POZYCJE_MENU.rzecz.map((f) => { try { return f(kontekst); } catch { return null; } }),
       r.dodane || wielu ? null : { note: zdanie },
     ].filter(Boolean);
     return [
@@ -1957,7 +1942,6 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       t >= 0.5 ? pozycjaMiary() : null,
       zReki.length ? { label: t_('Wróć pod regułę: cała rodzina'), act: () => zastosujZmiany(zReki.map((i) => M.podRegule(i)), t_('rodzina pod regułę')) } : null,
       { label: t_('Pokaż wszystko'), hint: 'Home', act: () => pokazWszystko() },
-      ...POZYCJE_MENU.grupa.map((f) => { try { return f(kontekst); } catch { return null; } }),
     ].filter(Boolean);
   }
   function przyblizRodzine(ids, klucz) {
@@ -2018,7 +2002,6 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       { sep: true },
       P.otworz ? { label: t_('Strojenie: mięsistość i wygląd (okno obok)'), act: () => P.otworz('strojenie') } : null,
       P.mozeStart ? { label: P.startTutaj() ? t_('Jaskinia otwiera się na „Start” (kliknij: tam, gdzie ją zostawię)') : t_('Otwieraj Jaskinię na zakładce „Start”'), desc: P.startTutaj() ? null : t_('po wejściu na stronę od razu ta zakładka, nie ostatnio oglądana'), icon: P.startTutaj() ? 'check' : null, act: () => { P.startTutaj(!P.startTutaj()); rysujPasek(); } } : null,
-      ...POZYCJE_MENU.puste.map((f) => { try { return f({ t }); } catch { return null; } }),
     ].filter(Boolean);
     const pol = pozycjePolozenia(punktMenu), oddajZ = pol.find((x) => x.icon === 'reset'), polozenie = pol.filter((x) => x !== oddajZ), nowyP = P.mozeNowyProjekt && P.mozeNowyProjekt() ? { label: t_('Zacznij tu nowy projekt…'), desc: t_('nazwa i jedno zdanie; stanie między pozostałymi'), act: () => P.nowyProjekt(punktMenu) } : null;
     // Z6: projekt zaczyna się tu, gdzie kliknął; okno daje powłoka (55d-nowy-projekt.js), bez niej pozycji nie ma
@@ -2137,17 +2120,17 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     let z = s.zdanie || '';
     if (P.bezDomu) z = t_('bez domu: układ żyje tylko w tej karcie');
     else if (!z) z = s.wKolejce ? t_('zapisze się w domu po chwili ciszy') : s.zapisano ? t_('zapisane w domu') : s.tryb === 'dom' ? t_('w domu') : String(s.tryb || '');
-    if (s.ustapioneZdanie) z = s.ustapioneZdanie;
+    const ustapilo = s.ustapioneZdanie ? zdanieUstapionych(s.ustapione, t_) : ''; if (ustapilo) z = ustapilo;
     // w pasku krótko (pełne zdanie w podpowiedzi): pasek ma być mały, a przy 1366 nic nie może być ucięte
     const KROTKO = { gosc: t_('gość: tylko w tej przeglądarce'), 'tylko-odczyt': t_('tylko do odczytu'), 'czeka-na-wejscie': t_('wejdź, żeby zapisać') };
-    const krotko = s.ustapioneZdanie ? t_('ustąpiło: zobacz pas na dole') : P.bezDomu ? t_('bez domu: tylko w tej karcie') : KROTKO[s.tryb] || (/^oszczędnie/.test(z) ? t_('oszczędnie: co 5 minut') : z);
+    const krotko = ustapilo ? t_('ustąpiło: zobacz pas na dole') : P.bezDomu ? t_('bez domu: tylko w tej karcie') : KROTKO[s.tryb] || (/^oszczędnie/.test(z) ? t_('oszczędnie: co 5 minut') : z);
     zdanieZapisu.textContent = krotko;
     const doDrzwi = s.tryb === 'gosc' && !P.bezDomu && !!P.wejdz;
     zdanieZapisu.classList.toggle('drzwi', doDrzwi);
     zdanieZapisu.title = z + (s.powod ? ' · ' + t_('powód: {0}', s.powod) : '') + (doDrzwi ? ' · ' + t_('Kliknij: wejdź jako właściciel') : '');
     // spór dwóch urządzeń: pełne zdanie w wąskim pasie na dole okna z guzikiem „przywróć moje”
-    spor.hidden = !s.ustapioneZdanie;
-    sporZdanie.textContent = s.ustapioneZdanie || '';
+    spor.hidden = !ustapilo;
+    sporZdanie.textContent = ustapilo;
   }
   // Kilka okien Przestrzeni naraz (emergencja, 10 XII): zapis jest wspólny dla strony, więc zmiana z drugiego okna
   // (albo z domu po doganianiu) przychodzi tu jako „cudza”: odcisk dokumentu po własnej zmianie odróżnia jedno od drugiego.

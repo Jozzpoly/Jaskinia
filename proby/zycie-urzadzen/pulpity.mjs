@@ -59,7 +59,7 @@ function strona(S, u, drzewo, sesja) {
     ${wyt(sh, 'function zdejmijPulpity(l) {', 'function forgetTrash(')}
     ${wyt(T(drzewo, '59e-pulpit.js'), 'function pulpitOdcisk(L0) {', '/* </pulpit-czyste> */')}
     ${wyt(sh, 'function przeniesNaZakladke(id, na) {', 'const zakladkaPod = ')}
-    ${wyt(ws, 'function krokWspolny(label, cofnij', 'const winTitle0')}
+    ${wyt(ws, 'function krokWspolny(label, cofnij', '/* ---- the picture of one tab')}
     ${wzory ? wyt(sh, 'function loadSavedInto(', 'function restoreSavedAll(') + wyt(T(drzewo, '45-settings.js'), 'const notatkaZPliku', 'function importReplace(') : ''}
     ${wyt(fb, "const KEY_DOM = 'jaskinia:dom';", 'let domStan = null;')}
     ${wyt(fb, 'function domBaza()', '/* he signed in on a page already open')}

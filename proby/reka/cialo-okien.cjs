@@ -4,7 +4,7 @@ const { chromium } = require('playwright'), fs = require('fs'); const [BAZA, OUT
 let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 400) : '')); };
 (async () => {
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 1600, height: 850 }, colorScheme: 'dark' }), bledy = [];
-  await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch { /* bez pamięci */ }
+  await c.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'), localStorage.setItem('jaskinia:stare-zakladki', 'raz|dwa'); } catch { /* bez pamięci */ }
     const oa = Element.prototype.animate; window.__ruchy = []; Element.prototype.animate = function (k, o) { const a = oa.call(this, k, o); if (this.matches('.win')) window.__ruchy.push({ id: this.dataset.id || null, cien: this.matches('.cialo-cien'), od: (k[0] || {}).transform || null, do: (k.at(-1) || {}).transform || null, ms: o && o.duration, r: [this.offsetLeft, this.offsetTop, this.offsetWidth, this.offsetHeight] }); return a; }; });
   await c.route((u) => !u.href.startsWith(BAZA) && !/^(data|blob):/.test(u.href), (r) => r.abort()); const p = await c.newPage(); p.on('pageerror', (e) => bledy.push(e.message.slice(0, 200)));
   const w = (ms) => p.waitForTimeout(ms), ruchy = (f) => p.evaluate(() => window.__ruchy.splice(0)).then((l) => l.filter(f || (() => true)));
