@@ -1054,6 +1054,12 @@ const przykryte = id => {
   const wyzej = L.floats.filter((f, j) => !f.przy && f.id !== id && (f.gora ? 1 : 0) * 1000 + j > (L.floats[i].gora ? 1 : 0) * 1000 + i);
   return wyzej.some(f => { const b = RT.get(f.id)?.rect; return !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; });
 };
+// Ramka, w której dom maluje obraz na kartę (`.pr-malarz`, 52b-prace.js), jest niewidoczna, a narzędzie w niej potrafi wziąć klawiaturę, gdy wstaje. Oddajemy ją od razu i nikt o tym nie słyszy: przez takie `blur` niesiona karta wypadała z ręki (26 XII)
+let ostatniePole = null; document.addEventListener('focusout', e => { ostatniePole = e.target; }, true);
+addEventListener('blur', e => {
+  const a = document.activeElement; if (e.target !== window || a?.tagName !== 'IFRAME' || !a.closest('.pr-malarz')) return;
+  e.stopImmediatePropagation(); const wroc = ostatniePole; a.blur(); window.focus(); if (wroc?.isConnected) wroc.focus?.({ preventScroll: true });
+}, true);
 addEventListener('blur', () => setTimeout(() => {
   const a = document.activeElement; if (a?.tagName !== 'IFRAME' || Date.now() - ramkaNajechana < 200) return;
   const id = a.closest('.win')?.dataset.id; if (id) wyciagnijNaWierzch(id);
