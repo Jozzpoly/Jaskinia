@@ -19537,8 +19537,9 @@ function narzedzieSt(g, p) {
 /* every work that stands somewhere, on any of his desks or in a layout he saved, also under the name only this browser remembers for the window: such a one is neither shown on the shelf nor taken off it.
    Its window would come back empty (Opus Code, 26 Dec) */
 function zywaStojace() {
-  const uklady = JSON.stringify([store.spaces, store.saved || []]), stoi = new Set([...LIVE.values()].map(e => e.zywa).filter(Boolean)); for (const k of uklady.match(/"p-[a-z0-9]{6,24}"/g) || []) stoi.add(k.slice(1, -1));
-  for (const [okno, x] of Object.entries(zywaPamiecOkien())) if (Array.isArray(x) && uklady.includes(JSON.stringify(okno.split('|')[0]))) for (const k of [x[0], x[3]]) if (k) stoi.add(k);
+  const uklady = JSON.stringify([store.spaces, store.saved || []]), okna = new Set(), idz = (o, k) => { if (!o || typeof o !== 'object') return; if ((k === 'wins' || k === 'dodane') && !Array.isArray(o)) for (const id of Object.keys(o)) okna.add(id); if (k === 'closed' && Array.isArray(o)) for (const c of o) if (c) okna.add(c.id); for (const [q, x] of Object.entries(o)) if (q !== 'slady') idz(x, q); }; idz([store.spaces, store.saved || []]); // a trace of where a closed window stood (slady) also carries its name, and that window is gone
+  const stoi = new Set([...LIVE.values()].map(e => e.zywa).filter(Boolean)); for (const k of uklady.match(/"p-[a-z0-9]{6,24}"/g) || []) stoi.add(k.slice(1, -1));
+  for (const [okno, x] of Object.entries(zywaPamiecOkien())) if (Array.isArray(x) && okna.has(okno.split('|')[0])) for (const k of [x[0], x[3]]) if (k) stoi.add(k);
   return stoi;
 }
 async function zywaNiezapisane() {
@@ -19857,6 +19858,14 @@ function oknoOtwarteZ(e, id, mowi) {
   const m = { type: 'otwarte-z', rzecz: (dom && dom.id) || null, format: (z && z.format) || null, mowi: mowi && typeof mowi === 'object' && JSON.stringify(mowi).length < 900 ? mowi : null }; if (!m.rzecz && !m.mowi) return; let n = 0;
   const daj = () => { const x = LIVE.get(id); if (!L.wins[id]) return; if (x && x.zywa) liveTalk(x, m); else if (n++ < 100) setTimeout(daj, 200); }; daj(); // a tool that has opened its work is there to hear it
 }
+/* „Na wyspę” when no island stands on the desk: the one he made last, in the house or in this browser only, and a new one only when there is none. An outside hand painted its own island, closed the window, sent a
+   tile „na wyspę” and stood on a fresh one: „looks as if the work was lost” (26 Dec) */
+async function oknoOstatniej(typ) {
+  const g = typ.startsWith(OKNO_PREF) && R_narzedzie(typ.slice(OKNO_PREF.length)); if (!g || allIds().some(i => L.wins[i].type === typ)) return openWinOfType(typ);
+  await praceCzytaj(); const dom = praceLista().filter(p => p.jego && p.gosc === g.id).sort((a, b) => b.kiedy - a.kiedy)[0], tu = (await zywaNiezapisane()).find(x => x.g.id === g.id);
+  if (dom && miejsceJa === true && !(tu && tu.kiedy > dom.kiedy)) return rzeczZAdresu(dom.id);
+  return openWinOfType(typ, tu ? { st: { zywa: tu.zywa } } : {});
+}
 function oknoUslugi(e, d, nazwa) {
   const odp = (ok, x) => { if (d.id !== undefined) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x ?? null } : { type: 'result', id: d.id, ok: false, error: String(x) }); };
   if (d.type === 'open' && d.rzecz !== undefined) { // a thing of the house beside the window that asks: the map this car stands on, in the editor it is built in
@@ -19864,7 +19873,7 @@ function oknoUslugi(e, d, nazwa) {
     // a work in its own tool, or in another one that reads its format, and nothing else: a talk, a project or an older version of a game is not for a tool to put before him
     rzGet('/api/srodowisko/rzecz?id=' + d.rzecz).then(x => (x.d && x.d.rzecz && linkRodzaj(x.d.rzecz) === 'siedlisko' ? rzeczZAdresu(d.rzecz + (typeof d.narzedzie === 'string' && GOSC_ID.test(d.narzedzie) ? '~' + d.narzedzie : '')) : null)).then(id => { if (!id) { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); oknoOtwarteZ(e, id, d.mowi); odp(true, { okno: id }); }, err => odp(false, err && err.message || err)); return true;
   }
-  if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } const id = openWinOfType(d.typ); if (d.obok === true && !phone && typeof id === 'string' && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); if (typeof id === 'string') oknoOtwarteZ(e, id, d.mowi); odp(true, null); return true; } // obok: both in full view, like a thing opened beside
+  if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } if (d.ostatnia === true && d.obok === true) { if (!zywaWolnoOtworzyc(e)) { odp(false, t('rzecz z domu otwiera tylko kliknięcie w tym oknie')); return true; } oknoOstatniej(d.typ).then(id => { if (typeof id !== 'string') { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); oknoOtwarteZ(e, id, d.mowi); odp(true, null); }, err => odp(false, err && err.message || err)); return true; } const id = openWinOfType(d.typ); if (d.obok === true && !phone && typeof id === 'string' && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); if (typeof id === 'string') oknoOtwarteZ(e, id, d.mowi); odp(true, null); return true; } // obok: both in full view, like a thing opened beside
   if (d.type === 'menu') { oknoMenuZOkna(e, d, odp); return true; }
   if (d.type === 'toast') {
     const ms = Math.min(15000, Math.max(2000, Number(d.ms) || 7000)); let klik = false;

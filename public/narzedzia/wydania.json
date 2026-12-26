@@ -105,7 +105,7 @@
       "rzecz": "pn6mq95qmq4d5zkpbvrynk65e4",
       "plik": "tekstury/guest.html",
       "od": "5efdf813f20eef58d8f732b2350cfc55d5de4c1fea769a6a2d37214efa549d02",
-      "co": "N chowa i oddaje panel po prawej, a T narzędzia, tak jak w Blenderze. Nową klatkę robi teraz Shift+N.",
+      "co": "„Wypełnij” i różdżka pokazują przed kliknięciem, co obejmą. Narzędzia nie zjeżdżają spod ręki, gdy wybierasz pędzel, a „Na wyspę” trafia na wyspę, którą ostatnio robiłeś.",
       "kto": "Opus (czat)",
       "format": "tekstury/1",
       "czyta": [
@@ -126,7 +126,7 @@
       "od": "55bc3e243c2cda6e82a9adaa849f13790cb7bb39a6b7300ea4fa4e87667c9593",
       "nazwa_w_domu": "Wyspa z ręki",
       "opis_w_domu": "Ciągniesz myszą, a z morza wyrasta wyspa. Plaża, trawa i skała robią się same, a każdy Twój ruch zostaje na liście i da się go złapać później. Sadzisz las, stawiasz chatę i wchodzisz do środka.",
-      "co": "„Wejdź” stawia Cię na suchym, przodem do tego, na co patrzyłeś: przed drzwiami chaty, a nie z nosem w ścianie.",
+      "co": "„Złap” podświetla, co weźmie, zanim klikniesz, a na pomalowanej ziemi bierze farbę, nie ląd pod nią. Złapany dom ma swoje deski, a nie żółtą plamę.",
       "kto": "Opus (czat)",
       "format": "wyspa-z-reki/1",
       "czyta": [

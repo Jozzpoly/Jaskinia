@@ -160,7 +160,9 @@ const SKRYPT_KROJOW = '(function(){if(window.__jkKroje)return;window.__jkKroje=1
   + 'var t=d.type==="look"&&d.kroj&&d.kroj.tytul&&d.kroj.tytul.rodzina;if(typeof t==="string"&&t.length<300)document.documentElement.style.setProperty("--jk-kroj-tytul",t);'
   + 'if(d.type!=="kroje"||!Array.isArray(d.kroje)||window.__jkKroje===2)return;window.__jkKroje=2;'
   + 'd.kroje.slice(0,8).forEach(function(k){try{document.fonts.add(new FontFace(String(k.rodzina),k.dane,{weight:String(k.waga||"400"),stretch:String(k.rozciag||"normal"),unicodeRange:String(k.zakres||"U+0-10FFFF")}));}catch(x){}});});})();';
-export const WSTAWKA_KROJOW = `<style id="jaskinia-kroje-styl">:where(.jk-naglowek){font-family:var(--jk-kroj-tytul,var(--jk-kroj));font-weight:800}</style><script id="jaskinia-kroje">${SKRYPT_KROJOW}</script>`;
+// Wciśnięty guzik cofa się pod palcem, w każdym narzędziu tak samo i bez pisania tego w narzędziu (pomiar z 26 XII: „przy wciśnięciu nic się nie zmienia” w obu edytorach). Zerowa waga: kto ma swoje, zostaje przy swoim.
+const STYL_WCISNIECIA = ':where(button:not(:disabled),summary,[role=button]):active{scale:.96;filter:brightness(1.12) contrast(1.04)}@media (prefers-reduced-motion:reduce){:where(button,summary,[role=button]):active{scale:1}}';
+export const WSTAWKA_KROJOW = `<style id="jaskinia-kroje-styl">${STYL_WCISNIECIA}:where(.jk-naglowek){font-family:var(--jk-kroj-tytul,var(--jk-kroj));font-weight:800}</style><script id="jaskinia-kroje">${SKRYPT_KROJOW}</script>`;
 export const maKroj = (html) => maJk(html) || /--jk-kroj\b/.test(html);
 
 // Wstawka okna (próba Fable okno-rzecz, 17 XII 2026; do main wnosi Opus czatu ze skorupą, twarz/jaskinia/52d-okno-rzecz.js).
