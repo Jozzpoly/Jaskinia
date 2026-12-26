@@ -209,6 +209,7 @@
     var zegarW = 0; P.widok = o.widok && typeof o.widok === 'object' ? kopia(o.widok) : {};
     P.patrz = function (x) { P.widok = Object.assign({}, P.widok, x); if (!zegarW) zegarW = setTimeout(function () { zegarW = 0; pyt('widok', { widok: P.widok }).catch(function () {}); }, 300); return P.widok; };
     // Drugie okno na tę samą scenę, z innym spojrzeniem: oczami klikniętego mieszkańca, z podnośnika na drogę. Tylko zaraz po kliknięciu w tym oknie.
+    P.zostaw = function () { return pyt('zostaw'); }; // po kliknięciu: praca idzie do domu jak spod guzika w nagłówku, więc inne narzędzie może ją wziąć
     P.drugieOkno = function (widok, nazwa) { return pyt('drugie', { widok: widok || null, nazwa: nazwa || null }); };
     // Gdzie teraz jestem w tej pracy (kursor, postać): ulotne. Widzą to inne okna, urządzenia i ludzie, nic się nie zapisuje i nie robi kroków.
     var nasl = [], zegarT = 0, moje = null; P.obecni = [];
