@@ -177,6 +177,12 @@ export function zdanieRozmiaru(b) {
   return ` Baza tego Miejsca zajmuje ${mb(b.rozmiar_bazy)} MB z ${mb(b.sufit_bazy.miejsce)} MB, które plan daje jednemu Miejscu (${proc}%); wszystkie Miejsca i podglądy konta mają razem ${mb(b.sufit_bazy.konto)} MB. Po dojściu do sufitu zapis pada, czytanie działa dalej. Dawne wersje rzeczy nie są dziś wydalane, więc ta liczba tylko rośnie.`;
 }
 
+// Ile plików i kodu wgra jeszcze dziś ten, kto czyta opis: przed wydaniem, nie po odmowie. Pusto dla gościa.
+export function zdanieWysylki(b) {
+  const w = b && b.wysylka && b.wysylka.pliki_i_kod;
+  return w ? ` Dziś możesz jeszcze wgrać ${(w.zostalo / 1e6).toFixed(1).replace('.', ',')} MB plików i kodu narzędzi (wgrane: ${(w.wgrane / 1e6).toFixed(1).replace('.', ',')} MB).` : '';
+}
+
 export function ostrzezenieBudzetu(b) {
   const u = udzialKonta(b);
   if (u < 0.2) return '';
@@ -279,7 +285,7 @@ function czesciOpisu(s, { kto = null, jako = null, od = null, origin = '', podgl
     odlozone: () => s.ile({ odlozone: 'tak' }),
     wlasciciel: () => s.wlasciciel,
     // ile wierszy bazy to Miejsce dziś przeczytało i zapisało (mierzone u źródła); null tam, gdzie nikt nie liczy
-    budzet: () => budzet,
+    budzet: () => { const wysylka = budzet && kto ? s.wysylkaDzis(kto) : null; return wysylka ? { ...budzet, wysylka } : budzet; }, // ile ten, kto pyta, jeszcze dziś wgra
   };
 }
 // Cały opis albo tylko wskazane części (`czesci`: lista nazw; nieznanej tu nie ma: pilnują tego drzwi, zob. nazwyCzesciOpisu).
@@ -312,7 +318,7 @@ export function coTuJest(s, opcje = {}) {
     'Każda rzecz ma stały identyfikator, rodzaj z pokoleniem (np. projekt/1), obszar, w którym leży, i historię zmian z autorem.',
     'Rodzaje rzeczy są danymi, nie kodem: nowy rodzaj dokładasz tym samym ruchem co rzecz. Narzędzia i widoki (goście) też wchodzą ruchem.',
     'Jądro Miejsca nie wie, czym jest projekt ani okno. Twarz dla ręki właściciela to /jaskinia/, a jej zakładka Start (punkt 8) układa projekty w przestrzeni: a każde położenie z ręki to rzecz rodzaju miejsce/1 w widoku (rodzaj widok/1), czytelna tak jak wszystko inne: /rzeczy?rodzaj=miejsce/1.',
-    d.budzet && `Budżet tego Miejsca dziś (doba UTC, ${d.budzet.dzien}): zapisane ${d.budzet.zapisane} wierszy bazy${d.budzet.limit_miejsca ? ` z ${d.budzet.limit_miejsca}, na które to Miejsce ma dziś zgodę` : ''}, przeczytane ${d.budzet.czytane}. Darmowy plan daje na dobę ${d.budzet.limit_konta.zapisane} zapisanych i ${d.budzet.limit_konta.czytane} czytanych wierszy wspólnie dla wszystkich Miejsc i podglądów; ten licznik zna tylko siebie. Koszt każdego żądania stoi w nagłówku odpowiedzi x-koszt.${d.budzet.wczoraj ? ` Poprzednia doba: zapisane ${d.budzet.wczoraj.zapisane}, przeczytane co najmniej ${d.budzet.wczoraj.czytane}.` : ''}${zdanieRozmiaru(d.budzet)}${ostrzezenieBudzetu(d.budzet)}${d.budzet.przekroczony ? ' LIMIT TEGO MIEJSCA JEST WYCZERPANY: do północy UTC działa tylko czytanie.' : d.budzet.automat_czeka ? ` Obserwator faktów czeka do północy UTC: jego udział w limicie (${d.budzet.limit_automatu}) jest wyczerpany, a ręka i uczestnicy piszą dalej.` : ''}`,
+    d.budzet && `Budżet tego Miejsca dziś (doba UTC, ${d.budzet.dzien}): zapisane ${d.budzet.zapisane} wierszy bazy${d.budzet.limit_miejsca ? ` z ${d.budzet.limit_miejsca}, na które to Miejsce ma dziś zgodę` : ''}, przeczytane ${d.budzet.czytane}. Darmowy plan daje na dobę ${d.budzet.limit_konta.zapisane} zapisanych i ${d.budzet.limit_konta.czytane} czytanych wierszy wspólnie dla wszystkich Miejsc i podglądów; ten licznik zna tylko siebie. Koszt każdego żądania stoi w nagłówku odpowiedzi x-koszt.${d.budzet.wczoraj ? ` Poprzednia doba: zapisane ${d.budzet.wczoraj.zapisane}, przeczytane co najmniej ${d.budzet.wczoraj.czytane}.` : ''}${zdanieRozmiaru(d.budzet)}${zdanieWysylki(d.budzet)}${ostrzezenieBudzetu(d.budzet)}${d.budzet.przekroczony ? ' LIMIT TEGO MIEJSCA JEST WYCZERPANY: do północy UTC działa tylko czytanie.' : d.budzet.automat_czeka ? ` Obserwator faktów czeka do północy UTC: jego udział w limicie (${d.budzet.limit_automatu}) jest wyczerpany, a ręka i uczestnicy piszą dalej.` : ''}`,
     '',
     '2. CO TU JEST',
     `Rzeczy: ${d.razem}${d.odlozone ? ` (i ${d.odlozone} odłożonych, których listy nie pokazują: /rzeczy?odlozone=tak)` : ''}. Według rodzaju: ${d.liczby.map((l) => `${l.rodzaj}: ${l.ile}`).join(', ') || 'jeszcze nic'}.`,
