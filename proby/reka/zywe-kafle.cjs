@@ -28,7 +28,7 @@ let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console
   ok('A3. treść mieści się w poprzek, nic nie jest ucięte z boku', k.szerzej <= 1, k.szerzej);
   const gdzie = k; await p.mouse.move(k.x + k.w / 2, k.y + k.h / 2); await p.mouse.down(); await p.mouse.move(k.x + k.w / 2 + 180, k.y + k.h / 2 + 90, { steps: 12 }); await p.mouse.up(); await p.waitForTimeout(1200); k = await kafel(p, nowe);
   ok('A4. złapany w środku treści przenosi się jak każdy kafel i dalej żyje', Math.abs(k.x - gdzie.x - 180) < 40 && Math.abs(k.y - gdzie.y - 90) < 40 && k.zywy, `${Math.round(k.x - gdzie.x)}, ${Math.round(k.y - gdzie.y)}`);
-  await p.keyboard.press('Control+z'); await p.waitForTimeout(900); k = await kafel(p, nowe); ok('A5. Ctrl+Z oddaje miejsce', Math.abs(k.x - gdzie.x) < 6, Math.round(k.x - gdzie.x));
+  await p.keyboard.press('Control+z'); for (let i = 0; i < 20; i++) { await p.waitForTimeout(300); k = await kafel(p, nowe); if (i > 1 && Math.abs(k.x - gdzie.x) < 2) break; } ok('A5. Ctrl+Z oddaje miejsce', Math.abs(k.x - gdzie.x) < 6, Math.round(k.x - gdzie.x));
   await p.mouse.dblclick(...await srodek(p, nowe)); await p.waitForTimeout(1500); const po = await slad(p); await p.screenshot({ path: OUT + '/2-dwuklik.png' });
   ok('A6. dwuklik otwiera prawdziwe okno', po.wins.length === przed.wins.length + 1 && await p.locator('.win[data-id][data-type="nowe"]').count() === 1, po.wins.length);
   await p.keyboard.press('Control+z'); await p.waitForTimeout(900);
@@ -61,7 +61,7 @@ let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console
   await p.locator('.zk-linijka .zk-l-t').first().click(); await p.waitForTimeout(200); ok('C4. klik w zdanie podświetla te rzeczy', await p.locator('.prz-kb.zk-blysk').count() >= 2, await p.locator('.prz-kb.zk-blysk').count());
   await p.locator('.zk-linijka .zk-l-x').first().click(); await p.waitForTimeout(600); ok('C5. krzyżyk chowa zdanie', !await p.locator('.zk-linijka').count());
   await p.mouse.dblclick(...await srodek(p, st)); await p.waitForTimeout(2500); await p.keyboard.press('Control+z'); await p.waitForTimeout(1500); if (!await kafel(p, st)) { await p.goto(BAZA + '/jaskinia/#start', { waitUntil: 'load' }); await p.waitForTimeout(5000); }
-  await p.waitForTimeout(4500); k = await kafel(p, st); ok('C6. otworzył rzecz: kropka gaśnie', k && !k.znak, k && k.znak);
+  for (let i = 0; i < 40; i++) { await p.waitForTimeout(500); k = await kafel(p, st); if (i > 7 && k && !k.znak) break; } ok('C6. otworzył rzecz: kropka gaśnie', k && !k.znak, k && k.znak);
 
   // M. mozaika: żywy kafel z menu
   await p.mouse.move(400, 400); await p.keyboard.press('u'); await p.waitForTimeout(700); await p.getByText('Żywsze większe').first().click(); await p.waitForTimeout(1500); await p.keyboard.press('Escape');

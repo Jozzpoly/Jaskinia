@@ -14818,6 +14818,24 @@ const przykryte = id => {
   const wyzej = L.floats.filter((f, j) => !f.przy && f.id !== id && (f.gora ? 1 : 0) * 1000 + j > (L.floats[i].gora ? 1 : 0) * 1000 + i);
   return wyzej.some(f => { const b = RT.get(f.id)?.rect; return !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; });
 };
+// Ramka, w której dom maluje obraz na kartę (`.pr-malarz`, 52b-prace.js), jest niewidoczna, a narzędzie w niej potrafi wziąć klawiaturę, gdy wstaje. Oddajemy ją i nikt o tym nie słyszy:
+// przez takie `blur` niesiona karta wypadała z ręki, a pisane słowo urywało się w połowie (26 XII). Ramka z osobnym procesem mówi `blur` i na tym koniec: `activeElement` dalej wskazuje pole, a litery
+// lecą do niej. Dlatego pilnujemy też samego okna: strona ma klawiaturę (`hasFocus`), a okno jej nie odzyskało, więc trzyma ją ktoś, kogo nie widać. `blur`, który nie był od malarza, idzie dalej po 60 ms.
+let klawOkno = document.hasFocus(), klawPole = null, klawKiedy = 0, klawPilnuje = 0;
+document.addEventListener('focusout', e => { klawPole = e.target; klawKiedy = performance.now(); }, true); addEventListener('focus', e => { if (e.target === window) klawOkno = true; }, true);
+const malarzStoi = () => !!document.querySelector('.pr-malarz');
+function wzialMalarz() { const a = document.activeElement; return a?.tagName === 'IFRAME' ? !!a.closest('.pr-malarz') : !klawOkno && document.hasFocus(); }
+function oddajKlawiature() {
+  const a = document.activeElement, bylo = a && a.tagName !== 'IFRAME' && a !== document.body ? a : performance.now() - klawKiedy < 150 && klawPole?.isConnected ? klawPole : null; // tylko to, co przed chwilą miało klawiaturę; pole sprzed minuty połykałoby Ctrl+Z
+  if (a?.tagName === 'IFRAME') a.blur(); window.focus(); bylo?.focus?.({ preventScroll: true });
+  if (!klawPilnuje) klawPilnuje = setInterval(() => { if (wzialMalarz()) oddajKlawiature(); if (!malarzStoi()) { clearInterval(klawPilnuje); klawPilnuje = 0; } }, 40); // to samo narzędzie bierze ją czasem kilka razy, już bez `blur`
+}
+addEventListener('blur', e => {
+  if (e.target !== window || e.odNas) return; klawOkno = false; if (!malarzStoi()) return;
+  e.stopImmediatePropagation(); if (document.activeElement?.closest?.('.pr-malarz')) return oddajKlawiature();
+  let n = 0; const patrz = () => { if (klawOkno) return; if (++n < 4 && !document.activeElement?.closest?.('.pr-malarz')) return setTimeout(patrz, 20); if (wzialMalarz()) return oddajKlawiature(); const b = new Event('blur'); b.odNas = true; window.dispatchEvent(b); };
+  setTimeout(patrz, 0);
+}, true);
 addEventListener('blur', () => setTimeout(() => {
   const a = document.activeElement; if (a?.tagName !== 'IFRAME' || Date.now() - ramkaNajechana < 200) return;
   const id = a.closest('.win')?.dataset.id; if (id) wyciagnijNaWierzch(id);
@@ -25298,7 +25316,7 @@ function renderRozmowa(box, c) {
     if (stan.komunikat && stan.komunikat[0] === 'ok') { const ten = stan.komunikat; setTimeout(() => { if (stan.komunikat === ten) { stan.komunikat = null; if (kom.textContent === ten[1]) kom.textContent = ''; } }, 8000); } // it arrived: said, and the line goes
     // what his word under a matter answers
     let zaczal = null; const teraz = () => (m ? odp || zaczal || rzCelOdpowiedzi((stan.tematy.find(x => x.slowa.some(s => s.id === m.id)) || m).slowa, s => rzAutor(s).ja) : odp);
-    const podpowiedz = () => { const na = m && teraz(); hint.textContent = na ? (rzAutor(na).ja ? t('usłyszą ci, do których było pierwsze słowo') : t('usłyszy {0}, innych zawołasz przez @', rzAutor(na).imie)) : t('Enter wysyła, Shift+Enter nowy wiersz'); };
+    const podpowiedz = () => { if (gosc) return; /* a guest's field says at length where the text stays: the hint lay on top of it (Neon, 26 Dec) */ const na = m && teraz(); hint.textContent = na ? (rzAutor(na).ja ? t('usłyszą ci, do których było pierwsze słowo') : t('usłyszy {0}, innych zawołasz przez @', rzAutor(na).imie)) : t('Enter wysyła, Shift+Enter nowy wiersz'); };
     if (!lewe) stan.podpowiedz = podpowiedz;
     const chip = c.przyPolu ? c.przyPolu() : jeden || m ? null : h('button', { class: 'rz-gdzie', type: 'button', 'aria-haspopup': 'menu', title: t('Zmień, gdzie leży Twoje słowo'), onclick: e => zmienGdzie(e.currentTarget, w, () => ta.value) },
       h('span', { text: !gdzieIdzie || gdzieIdzie.wszyscy ? t('do:') : gdzieIdzie.kanal ? t('kanał:') : gdzieIdzie.tytul ? t('wątek:') : t('przy:') }), h('b', { text: gdzieIdzie ? nazwaW(gdzieIdzie) : t('Wszyscy') }), icon('chev', 11));
@@ -29199,6 +29217,7 @@ const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PR
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'wyspa', kiedy: '2026-12-26T07:30:00+01:00', kto: 'Opus czatu', co: 'Ulep sobie wyspę', zdanie: 'Ciągniesz po morzu, a wyrasta ląd. Potem góry, las, chata, pomost. Górę sprzed godziny łapiesz dłonią i przesuwasz, a reszta układa się sama. T pokazuje wyspę z góry, F stawia Cię na niej.', link: '/rzecz/wyspa-z-reki-ccth65vt8bttw8c21g99m94x0s', obraz: 'wyspa', film: 1 },
   { id: 'start-imiona', kiedy: '2026-12-26T01:40:00+01:00', kto: 'Opus czatu', co: 'Start czytelny, mniej zakładek', zdanie: 'FrameMatter, Splat Game Lab i inne wąskie kafle mają szersze miejsce i imię poziomo, a linia, którą sam pociągnąłeś, stoi tam, gdzie ją puściłeś. Próba, którą tu tylko obejrzysz, oddaje swoją zakładkę następnej.', link: '#start', obraz: 'start-imiona' },
   { id: 'slowo-przy-kroku', kiedy: '2026-12-25T17:03:00+01:00', kto: 'Opus czatu', co: 'Próbę oddajesz jednym ruchem', zdanie: 'Karta z „Co nowego” rozkłada pulpit z krokami. Odhaczasz je, przy każdym dopisujesz, jak poszło, i oddajesz, a słowa trafiają do tego, kto to zrobił. Tak samo na stanowisku od agenta.', link: '#proba~slowo-przy-kroku', obraz: 'slowo-przy-kroku', film: 1 },
   { id: 'okna-male', kiedy: '2026-12-25T17:02:00+01:00', kto: 'Opus czatu', co: 'Widać, co w oknie stoi', zdanie: 'We „Wszystkich pulpitach” (klawisz W) mapa, Start i wykresy wyglądają tak, jak je zostawiłeś. Ręka nad guzikiem okna na dole pokazuje to okno, także schowane.', link: '#wszystkie-pulpity', obraz: 'okna-male', film: 1 },

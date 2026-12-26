@@ -1054,6 +1054,24 @@ const przykryte = id => {
   const wyzej = L.floats.filter((f, j) => !f.przy && f.id !== id && (f.gora ? 1 : 0) * 1000 + j > (L.floats[i].gora ? 1 : 0) * 1000 + i);
   return wyzej.some(f => { const b = RT.get(f.id)?.rect; return !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; });
 };
+// Ramka, w której dom maluje obraz na kartę (`.pr-malarz`, 52b-prace.js), jest niewidoczna, a narzędzie w niej potrafi wziąć klawiaturę, gdy wstaje. Oddajemy ją i nikt o tym nie słyszy:
+// przez takie `blur` niesiona karta wypadała z ręki, a pisane słowo urywało się w połowie (26 XII). Ramka z osobnym procesem mówi `blur` i na tym koniec: `activeElement` dalej wskazuje pole, a litery
+// lecą do niej. Dlatego pilnujemy też samego okna: strona ma klawiaturę (`hasFocus`), a okno jej nie odzyskało, więc trzyma ją ktoś, kogo nie widać. `blur`, który nie był od malarza, idzie dalej po 60 ms.
+let klawOkno = document.hasFocus(), klawPole = null, klawKiedy = 0, klawPilnuje = 0;
+document.addEventListener('focusout', e => { klawPole = e.target; klawKiedy = performance.now(); }, true); addEventListener('focus', e => { if (e.target === window) klawOkno = true; }, true);
+const malarzStoi = () => !!document.querySelector('.pr-malarz');
+function wzialMalarz() { const a = document.activeElement; return a?.tagName === 'IFRAME' ? !!a.closest('.pr-malarz') : !klawOkno && document.hasFocus(); }
+function oddajKlawiature() {
+  const a = document.activeElement, bylo = a && a.tagName !== 'IFRAME' && a !== document.body ? a : performance.now() - klawKiedy < 150 && klawPole?.isConnected ? klawPole : null; // tylko to, co przed chwilą miało klawiaturę; pole sprzed minuty połykałoby Ctrl+Z
+  if (a?.tagName === 'IFRAME') a.blur(); window.focus(); bylo?.focus?.({ preventScroll: true });
+  if (!klawPilnuje) klawPilnuje = setInterval(() => { if (wzialMalarz()) oddajKlawiature(); if (!malarzStoi()) { clearInterval(klawPilnuje); klawPilnuje = 0; } }, 40); // to samo narzędzie bierze ją czasem kilka razy, już bez `blur`
+}
+addEventListener('blur', e => {
+  if (e.target !== window || e.odNas) return; klawOkno = false; if (!malarzStoi()) return;
+  e.stopImmediatePropagation(); if (document.activeElement?.closest?.('.pr-malarz')) return oddajKlawiature();
+  let n = 0; const patrz = () => { if (klawOkno) return; if (++n < 4 && !document.activeElement?.closest?.('.pr-malarz')) return setTimeout(patrz, 20); if (wzialMalarz()) return oddajKlawiature(); const b = new Event('blur'); b.odNas = true; window.dispatchEvent(b); };
+  setTimeout(patrz, 0);
+}, true);
 addEventListener('blur', () => setTimeout(() => {
   const a = document.activeElement; if (a?.tagName !== 'IFRAME' || Date.now() - ramkaNajechana < 200) return;
   const id = a.closest('.win')?.dataset.id; if (id) wyciagnijNaWierzch(id);
