@@ -13118,7 +13118,7 @@ const SET_SECTIONS = {
       opis.textContent = t('Tu trafia, co usuniesz: układy, zapisy, notatki ze ściany i notatki bez okna. Leży tu, dopóki sam nie usuniesz na zawsze.') + (miejsceJa ? ' ' + t('Wiadomości z Rozmowy też tu czekają; ta, na którą ktoś odpowiedział, wraca przyciskiem w miejscu, gdzie stała.') : '');
       slowa.replaceChildren(...(l.length ? [setCard(t('Wiadomości usunięte w Rozmowie'), h('ul', { class: 'set-list' }, l.map(s => h('li', null,
         h('div', { class: 'sl-main' }, h('b', { text: rzCzyste(s.cechy.tresc).slice(0, 140) || t('bez słów') }), h('small', { text: rzAutor(s).imie + ' · ' + t('usunięte {0}', when2(Date.parse(s.zmieniono))) })),
-        h('div', { class: 'sl-acts' }, h('button', { class: 'jk-tb', type: 'button', onclick: e => { e.currentTarget.disabled = true; rzOddaj(s.id, s.wersja, false).then(draw); } }, t('Przywróć')))))))]
+        h('div', { class: 'sl-acts' }, h('button', { class: 'jk-tb', type: 'button', onclick: e => { const b = e.currentTarget; b.disabled = true; rzOddaj(s.id, s.wersja, false).then(ok => { b.disabled = !!ok; }); } }, t('Przywróć')))))))]
         : co === 'cisza' ? [setCard(t('Wiadomości usunięte w Rozmowie'), h('p', { class: 'set-note', text: t('Dom teraz nie odpowiada, więc ich nie pokażę. Nic z nich nie ginie.') }), h('div', { class: 'set-acts' }, h('button', { class: 'btn', type: 'button', onclick: () => pytaj() }, t('Spróbuj jeszcze raz'))))] : []));
       pusty.hidden = tu > 0 || l.length > 0 || co === 'cisza'; stan.textContent = pusty.hidden ? '' : co === 'pytam' ? t('Pytam dom o usunięte wiadomości…') : t('Kosz jest pusty.');
     };
@@ -17651,7 +17651,7 @@ function wrocDoGry(c, box, url) {
   if (!x) return null;
   ODLOZONE.delete(k);
   try { box.moveBefore(x.el, null); } catch { x.el.remove(); return null; }
-  LIVE.set(c.id, x.e); liveOdejdzie(c, x.e);
+  LIVE.set(c.id, x.e); liveOdejdzie(c, x.e); if (x.e.czekaNa !== undefined) zywaCzekaInaczej(ZYWE.get(x.e.zywa));
   x.el.lastElementChild.replaceWith(liveBar(c, x.e));
   requestAnimationFrame(liveVisibility);
   return x;
@@ -20977,7 +20977,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
   if (p.wDrodze && !await zywaWyslij(p, zegnaj)) return siec;
   for (let raz = 0; raz < 3; raz++) {
     if (p.dom && p.dom.odlozona && !(przywroc && await zywaPrzywroc(p))) return { ok: false, odlozona: true, powod: t('ta praca jest w domu odłożona; tu, w tej przeglądarce, zostaje') };
-    const stan = p.d.stan, d = p.dom;
+    const stan = p.d.stan, d = p.dom, slad = zywaSlad(p), od = d ? d.reka : null, doszlo = d ? d.doszly.length : 0; // all of one moment: what his hand does while the picture or the bytes are on their way has still to go (the second line, 26 Dec: a block moved then never left this page, and the next version from a phone took it back)
     if (d && (d.baza === stan || (sama && !zywaCzeka(d)))) return { ok: true, id: d.id, wersja: d.w, nazwa: d.nazwa, bezZmian: !nowa, nowa };
     const bajtow = p.domBajtow = zywaBajtow(stan);
     if (bajtow > ZYWA_BAJTOW) return { ok: false, duza: true, powod: t('Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 5 MB. Zostaje w tej przeglądarce.', Math.ceil(bajtow / 1024)) };
@@ -21002,7 +21002,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
     }
     // kept with the work before it leaves: when the answer is lost with the page, the next one sends the very same save and learns its number
     const bez = { ...zywaBez(p), ...(p.samo.size ? { samo: [...p.samo].slice(0, 60) } : {}) };
-    p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op, co: 'poloz', rodzaj: 'siedlisko/1',
+    p.wDrodze = { stan, slad, od, reka: p.d.stan, nazwa, doszlo, bez: !!bez.bez, cialo: JSON.stringify({ op, co: 'poloz', rodzaj: 'siedlisko/1',
       ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { ...stanPola, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, ...(p.format ? { format: p.format } : {}), ...(razem ? { razem: true } : {}), ...stanPola, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
     p.brudna = true; zywaZapisz(p);
     const r = await zywaWyslij(p, zegnaj);
@@ -23590,12 +23590,12 @@ function nowContext() {
    the door (7 rows read, no write), so its answer says whether this browser is his. Without it the note stays here, as in
    the old. The słowo is pinned to the repo/1 of the project selected now (ladowanie.mjs keeps their ids). */
 let miejsceJa = null; // null: not asked yet; false: not his session here; true: his session, through the door
-let drzwiMilcza = false; // the house did not answer that question: then false means „nobody knows”, not „a guest”
+let drzwiMilcza = false; // the house did not answer that question: then false means „nobody knows”, not „a guest”, and a „yes” it gave before still holds (a page asks a few times while it opens; one lost answer made a guest of him)
 function askDoor() {
   if (!hasMiejsce()) { miejsceJa = false; return Promise.resolve(false); }
   return fetch(new URL('/api/drzwi/stan', location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) })
-    .then(r => { drzwiMilcza = r.status >= 500 || r.status === 429; return r.ok ? r.json() : null; }).then(d => { miejsceJa = !!(d && typeof d.poswiadczen === 'number'); if (miejsceJa) ruchWlasciciela(); else rodzDlaGoscia(); return miejsceJa; })
-    .catch(() => { drzwiMilcza = true; return (miejsceJa = false); });
+    .then(r => { drzwiMilcza = r.status >= 500 || r.status === 429; return r.ok ? r.json() : null; }).then(d => { if (drzwiMilcza && miejsceJa) return true; miejsceJa = !!(d && typeof d.poswiadczen === 'number'); if (miejsceJa) ruchWlasciciela(); else rodzDlaGoscia(); return miejsceJa; })
+    .catch(() => { drzwiMilcza = true; return (miejsceJa = miejsceJa === true); });
 }
 /* Adres przyrządu w słowie (R2, 15 XII): słowa w domu czyta każdy gość, więc zapytanie i skrót (`?token=…`, `#…`) nie
    jadą z nim nigdy. liveAdres(e) z 52-przyrzady.js (Opus Code), gdy jest; ten skrawek i tak tnie to, co po `?` i `#`.
@@ -26741,14 +26741,14 @@ function rzZmienSlowo(s, zmiana) {
    that has answers a short trace stays, as in every messenger: without it the answers would fall apart into separate matters. What was written stays in the house's acts, as with „Popraw” */
 const rzUsuniete = s => typeof s.cechy.usuniete === 'string';
 const rzMaOdpowiedzi = id => [...RZ.slowa.values()].some(x => x.cechy.odpowiada_na === id && x.cechy.reakcja !== true);
-const rzOddaj = (id, wersja, slad) => rzRuch({ co: slad ? 'cofnij' : 'przywroc', rzecz: id, wersja }).then(({ ok, status }) => { rzCzytaj(true); if (ok) { rzKosz = rzKosz.filter(x => x.id !== id); storeChanged(); } else jtoast(rzOdmowa(status), null, 6000); });
+const rzOddaj = (id, wersja, slad) => rzRuch({ co: slad ? 'cofnij' : 'przywroc', rzecz: id, wersja }).then(({ ok, status }) => { rzCzytaj(true); if (ok) { rzKosz = rzKosz.filter(x => x.id !== id); storeChanged(); } else jtoast(rzOdmowa(status), null, 6000); return ok; });
 /* a word that left no trace waits in the trash (45-settings.js), also after a refresh and on his other devices; until 26 Dec only „Cofnij” gave it back, for twelve seconds (Muse, the second line of #478) */
 const RZ_POWOD_USUN = 'usunięte w Rozmowie';
 let rzKosz = []; // what the house gave the last time: painted at once, then asked again
 /* his own deletions only: an agent who puts a word of its own away is not him. null: the house did not answer, and then nobody may say that the trash is empty (the second line, 26 Dec: it said so over a word
    that lay there, because the house was silent for a moment, or because sixty taken-off reactions stood in front of it) */
 async function rzZKosza() {
-  if (miejsceJa === null || (!miejsceJa && drzwiMilcza)) await askDoor();
+  if (miejsceJa === null) await askDoor(); else if (!miejsceJa && drzwiMilcza && await askDoor()) document.dispatchEvent(new CustomEvent('jk:wlasciciel')); // the house was silent when this page opened: he comes in now, whole, with his layout, not only here
   if (!miejsceJa) return drzwiMilcza ? null : [];
   rzUczestnicy(); await RZ.uczWait; const znamy = !!RZ.ucz && [...RZ.ucz.values()].includes('wlasciciel'), l = [];
   for (let pomin = 0; pomin < 10000; pomin += 1000) {

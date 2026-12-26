@@ -253,7 +253,7 @@
       P.stan = zamroz(S.zastosuj(P.stan, d.latka)); w = d.w; P.krokow = d.krokow; P.cofnietych = d.cofnietych;
       mow({ moja: false, kto: d.kto, krok: d.krok, cofa: !!d.cofa });
     };
-    P._inna = function (d) { if (o.ktora === 'pod-reka' && lot && d.klucz === P.klucz) { if ('reka' in d) P.reka = d.reka || null; brudne = true; return; } if (o.ktora === 'pod-reka') { powtorz = []; brudne = false; wez(d); mow({ moja: false, inna: true }); } };
+    P._inna = function (d) { if (o.ktora === 'pod-reka' && (lot || odnawia) && d.klucz === P.klucz) { if ('reka' in d) P.reka = d.reka || null; brudne = true; return; } if (o.ktora === 'pod-reka') { powtorz = []; brudne = false; wez(d); mow({ moja: false, inna: true }); } };
     P._calosc = function (d) { if (d.klucz === P.klucz && !lot && !odnawia) { wez(d); mow({ moja: false, calosc: true }); } };
     prace.push(P);
     try { JSON.stringify(o.poczatek === undefined ? null : o.poczatek, sprawdz); } catch (e) { blad('jk.praca, poczatek: ' + e.message); return Promise.reject(e); }
@@ -958,7 +958,7 @@
       Object.keys(reszta).forEach(function (k) { var r = reszta[k]; if (nasze[k] || !r.t || r.ile < 3 || !(k in n)) return; zywych++; /* ile: co zmieniło się raz (życie po wyborze klasy), jeszcze nie biegnie */ if (Math.abs(+n[k] - r.v) > r.t * dt * 4 + 1e-6) skoki++; }); return zywych ? skoki >= zywych / 2 : null;
     }
     function nowyBieg(l, zReki, t) {
-      if (!l.every(function (f) { return rowne(f.daj(), pierwsze[id(f)]); })) return false; if (!zReki || l.some(function (f) { return f.nowa; })) return true; var p = przeskoczyla(); if (p !== null) return p;
+      if (!l.every(function (f) { return rowne(f.daj(), pierwsze[id(f)]) || rowne(f.daj(), domy[id(f)]); })) return false; if (!zReki || l.some(function (f) { return f.nowa; })) return true; var p = przeskoczyla(); if (p !== null) return p;
       // Obiekt samych nastaw albo suwaki na stronie: zostaje to, co nacisnął. Guzik i klawisz mówią, po co są; bez słowa skok liczby do początku to nowy bieg tylko w obiekcie, bo na stronie suwaki wracają z jego woli
       if (l.every(function (f) { return t - (rekaPola[id(f)] || -1e9) < 3000; })) return false; return nacisniete === 'start' || (nacisniete === 'plotno' && !zeStr && l.some(function (f) { return typeof f.daj() === 'number'; }));
     }
@@ -987,7 +987,7 @@
       var l = pola.filter(function (f) { var k = id(f), v = f.daj(); return !wylaczone[k] && prosta(v) && !rowne(v, znane[k]); }); if (!l.length) return;
       if (nowyBieg(l, zReki, t)) { doGry(P.stan); return; }
       if (innyStart(l, zReki)) {
-        var gry = l.filter(function (f) { return rowne(wez(P.stan, sc(f)), pierwsze[id(f)]); }).map(function (f) { return [f, f.daj()]; }); l.forEach(function (f) { pierwsze[id(f)] = domy[id(f)] = znane[id(f)] = f.daj(); });
+        var gry = l.filter(function (f) { return rowne(wez(P.stan, sc(f)), domy[id(f)]); }).map(function (f) { return [f, f.daj()]; }); l.forEach(function (f) { pierwsze[id(f)] = domy[id(f)] = znane[id(f)] = f.daj(); });
         if (gry.length) P.zmien('Nowy start', function (s) { gry.forEach(function (q) { wpisz(s, sc(q[0]), q[1]); }); }); doGry(P.stan); P.dopisz({ opis: opis() }).catch(blad); return; // odtąd początkiem są liczby tej klasy
       }
       if (zReki) l.forEach(function (f) { rekaPola[id(f)] = t; }); // co zmienia gracz, choćby dwadzieścia razy, jest nastawą

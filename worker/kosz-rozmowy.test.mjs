@@ -20,8 +20,8 @@ async function dom() {
 function strona(d) {
   const RZ = { ucz: null, uczWait: null }, fetch = async (u) => { if (d.cisza) { if (d.cisza === 'siec') throw new TypeError('Failed to fetch'); return new Response('{}', { status: 503 }); } return new Response(JSON.stringify(d.gosc ? { ok: true } : { ok: true, poswiadczen: 2 })); };
   const rzGet = async (sc) => { if (d.cisza === 'siec') throw new TypeError('Failed to fetch'); if (d.cisza) return { status: 503, d: {} }; const o = await d.spis(sc); return { status: 200, d: o instanceof Response ? await o.json() : o.dane || o }; };
-  const f = new Function('RZ', 'fetch', 'rzGet', 'arr', 'hasMiejsce', 'location', 'ruchWlasciciela', 'rodzDlaGoscia', 'rzUczestnicy', 'rzWlasciciel', DRZWI + KOD + '\nreturn { kosz: rzZKosza, ja: () => miejsceJa, milczy: () => drzwiMilcza };')(RZ, fetch, rzGet, (x) => (Array.isArray(x) ? x : []), () => true, { href: 'https://dom.example/jaskinia/' }, () => {}, () => {}, () => { RZ.ucz = d.bezRol ? new Map() : new Map([['jozz', 'wlasciciel'], ['agent-a', 'agent']]); }, (k) => RZ.ucz.get(k) === 'wlasciciel');
-  return { ...f, slowa: async () => { const l = await f.kosz(); return l && l.map((x) => x.cechy.tresc); } };
+  const wejscia = [], f = new Function('document', 'CustomEvent', 'RZ', 'fetch', 'rzGet', 'arr', 'hasMiejsce', 'location', 'ruchWlasciciela', 'rodzDlaGoscia', 'rzUczestnicy', 'rzWlasciciel', DRZWI + KOD + '\nreturn { kosz: rzZKosza, ja: () => miejsceJa, milczy: () => drzwiMilcza, zapytaj: askDoor };')({ dispatchEvent: (e) => wejscia.push(e.type) }, class { constructor(type) { this.type = type; } }, RZ, fetch, rzGet, (x) => (Array.isArray(x) ? x : []), () => true, { href: 'https://dom.example/jaskinia/' }, () => {}, () => {}, () => { RZ.ucz = d.bezRol ? new Map() : new Map([['jozz', 'wlasciciel'], ['agent-a', 'agent']]); }, (k) => RZ.ucz.get(k) === 'wlasciciel');
+  return { ...f, wejscia, slowa: async () => { const l = await f.kosz(); return l && l.map((x) => x.cechy.tresc); } };
 }
 
 test('KR1. usunięta wiadomość leży w Koszu, choćby po niej zdjęto setki emotek, a słowo, które agent odłożył sam, do Kosza właściciela nie trafia', async () => {
@@ -38,3 +38,9 @@ test('KR2. gdy dom milczy, odpowiedzią jest „nie wiem”, a nie pusta lista: 
 });
 
 test('KR3. gość ma w Koszu tylko swoje: o usunięte wiadomości nie pyta nawet domu', async () => { const d = await dom(); await d.odloz('jozz', await d.slowo('jozz', 'Usunięte'), 'usunięte w Rozmowie'); d.gosc = true; let pytan = 0; const spis = d.spis; d.spis = (...a) => { pytan++; return spis(...a); }; const S = strona(d); assert.deepEqual(await S.slowa(), []); assert.equal(pytan, 0); });
+
+test('KR4. drzwi, które wróciły, wpuszczają go całego, a nie tylko do Kosza; cisza po „tak” niczego mu nie odbiera', async () => {
+  const d = await dom(); await d.odloz('jozz', await d.slowo('jozz', 'Usunięte'), 'usunięte w Rozmowie'); d.cisza = '503'; const S = strona(d); await S.zapytaj(); assert.equal(S.ja(), false); d.cisza = null; assert.deepEqual(await S.slowa(), ['Usunięte']); assert.deepEqual([S.ja(), S.wejscia], [true, ['jk:wlasciciel']], 'reszta strony dowiaduje się tak samo jak po wejściu dotknięciem');
+  await S.slowa(); assert.equal(S.wejscia.length, 1); const T = strona(d); assert.deepEqual(await T.slowa(), ['Usunięte']); assert.deepEqual(T.wejscia, [], 'zwykłe otwarcie strony niczego nie ogłasza drugi raz'); for (const cisza of ['503', 'siec']) { d.cisza = cisza; assert.equal(await T.zapytaj(), true); assert.equal(T.ja(), true); }
+  d.cisza = null; d.gosc = true; assert.equal(await T.zapytaj(), false, 'odebrane wejście to co innego niż cisza');
+});

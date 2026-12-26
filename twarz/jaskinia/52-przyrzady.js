@@ -112,7 +112,7 @@ function wrocDoGry(c, box, url) {
   if (!x) return null;
   ODLOZONE.delete(k);
   try { box.moveBefore(x.el, null); } catch { x.el.remove(); return null; }
-  LIVE.set(c.id, x.e); liveOdejdzie(c, x.e);
+  LIVE.set(c.id, x.e); liveOdejdzie(c, x.e); if (x.e.czekaNa !== undefined) zywaCzekaInaczej(ZYWE.get(x.e.zywa));
   x.el.lastElementChild.replaceWith(liveBar(c, x.e));
   requestAnimationFrame(liveVisibility);
   return x;

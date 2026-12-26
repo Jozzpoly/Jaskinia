@@ -25,14 +25,14 @@ function rzZmienSlowo(s, zmiana) {
    that has answers a short trace stays, as in every messenger: without it the answers would fall apart into separate matters. What was written stays in the house's acts, as with „Popraw” */
 const rzUsuniete = s => typeof s.cechy.usuniete === 'string';
 const rzMaOdpowiedzi = id => [...RZ.slowa.values()].some(x => x.cechy.odpowiada_na === id && x.cechy.reakcja !== true);
-const rzOddaj = (id, wersja, slad) => rzRuch({ co: slad ? 'cofnij' : 'przywroc', rzecz: id, wersja }).then(({ ok, status }) => { rzCzytaj(true); if (ok) { rzKosz = rzKosz.filter(x => x.id !== id); storeChanged(); } else jtoast(rzOdmowa(status), null, 6000); });
+const rzOddaj = (id, wersja, slad) => rzRuch({ co: slad ? 'cofnij' : 'przywroc', rzecz: id, wersja }).then(({ ok, status }) => { rzCzytaj(true); if (ok) { rzKosz = rzKosz.filter(x => x.id !== id); storeChanged(); } else jtoast(rzOdmowa(status), null, 6000); return ok; });
 /* a word that left no trace waits in the trash (45-settings.js), also after a refresh and on his other devices; until 26 Dec only „Cofnij” gave it back, for twelve seconds (Muse, the second line of #478) */
 const RZ_POWOD_USUN = 'usunięte w Rozmowie';
 let rzKosz = []; // what the house gave the last time: painted at once, then asked again
 /* his own deletions only: an agent who puts a word of its own away is not him. null: the house did not answer, and then nobody may say that the trash is empty (the second line, 26 Dec: it said so over a word
    that lay there, because the house was silent for a moment, or because sixty taken-off reactions stood in front of it) */
 async function rzZKosza() {
-  if (miejsceJa === null || (!miejsceJa && drzwiMilcza)) await askDoor();
+  if (miejsceJa === null) await askDoor(); else if (!miejsceJa && drzwiMilcza && await askDoor()) document.dispatchEvent(new CustomEvent('jk:wlasciciel')); // the house was silent when this page opened: he comes in now, whole, with his layout, not only here
   if (!miejsceJa) return drzwiMilcza ? null : [];
   rzUczestnicy(); await RZ.uczWait; const znamy = !!RZ.ucz && [...RZ.ucz.values()].includes('wlasciciel'), l = [];
   for (let pomin = 0; pomin < 10000; pomin += 1000) {

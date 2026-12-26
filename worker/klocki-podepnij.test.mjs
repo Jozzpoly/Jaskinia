@@ -161,6 +161,23 @@ test('PP25. klasa, która wczytuje się chwilę po kliknięciu, też przesuwa po
   G.w.zdarzenie('pointerdown'); G.w.p.zmien('Skok', (s) => { s.skok = 20; }); G.w.zdarzenie('pointerup'); await G.klatka(14); vm.runInContext('gra.skok = 15', G.w); await G.klatka(16); assert.equal(G.p().opis.skok.domyslna, 9);
 });
 
+test('PP26. ręka ciągnie suwak w panelu, a gra w tej samej chwili zaczyna: ostatni ruch, tuż po starcie albo tuż przed nim, stoi wszędzie: w panelu, w domu i w grze', async () => {
+  for (const zwl of [1, 3]) for (let przesun = 0; przesun < 28; przesun += 1) {
+    const J = jaskinia({ zwloka: () => zwl }), kl = [], w = J.okno('a', ''); w.requestAnimationFrame = (f) => kl.push(f); w.document.title = 'Gra'; w.document.body = {}; w.document.hidden = false; w.setInterval = () => 0; vm.runInContext(SKRYPT_PODEPNIJ, w); vm.runInContext('var gotowe = false, gra = { skok: 7, masa: 80 };', w);
+    const o = vm.runInContext("jk.podepnij(() => gra, { opis: { skok: { nazwa: 'Skok' }, masa: { nazwa: 'Masa' } }, zaWczesnie: () => !gotowe && 'Świat się wczytuje.' })", w); J.LIVE.get('a').daj({ jaskinia: 1, type: 'hi', v: 2 }); await o; await J.spokoj(); J.dotknij('a'); const r = J.okno('r', "window.p = await jk.praca('pod-reka');"); await r.gotowe; await J.spokoj();
+    r.zdarzenie('pointerdown'); for (let i = 0; i <= 100; i++) { const v = { 0: 11, 54: 15, 60: 19 }[i]; if (v) r.p.zmien('Skok', (s) => { s.skok = v; }); if (i === 60 - przesun) { vm.runInContext('gotowe = true; gra.masa = 120', w); for (let k = 0; k < 12; k++) kl.splice(0).forEach((f) => f()); } await chwila(0); }
+    r.zdarzenie('pointerup'); await J.spokoj(); await new Promise((ok) => setTimeout(ok, 5)); await J.spokoj(); const p = [...J.ZYWE.values()][0]; assert.deepEqual([r.p.stan.skok, p.d.stan.skok, vm.runInContext('gra.skok', w)], [19, 19, 19], `opóźnienie ${zwl}, start ${przesun} obiegów przed ostatnim ruchem`);
+  }
+});
+
+test('PP27. po klasie, która wczytała się chwilę po kliknięciu, „od nowa” oddaje jego liczbę, a druga klasa wnosi swoje', async () => {
+  const start = async (kod = 'var gra = { skok: 7, masa: 80, x: 0, y: 0, t: 0, hp: 5 };') => { const G = await gra(kod, "jk.podepnij(() => gra, { opis: { skok: { nazwa: 'Skok' }, masa: { nazwa: 'Masa' } } })"); await G.wstan(); const biegnij = async (n) => { for (let i = 0; i < n; i++) { vm.runInContext('if ("t" in gra) { gra.t += 16; gra.x += 3; gra.y += 2; }', G.w); await G.klatka(1); } }, klawisz = async (key, k) => { G.w.zdarzenie('keydown', { key }); vm.runInContext(k, G.w); await new Promise((ok) => setTimeout(ok, 5)); await biegnij(16); }; await biegnij(30); return { ...G, biegnij, klawisz, suwak: async (v) => { G.w.zdarzenie('pointerdown'); G.w.p.zmien('Skok', (s) => { s.skok = v; }); G.w.zdarzenie('pointerup'); await biegnij(14); await G.J.minelo(5000); await biegnij(14); } }; };
+  const KLASA = 'Object.assign(gra, { skok: 9, masa: 120, x: 50, y: 60, t: 1, hp: 200 })';
+  { const G = await start(); vm.runInContext(KLASA, G.w); await G.biegnij(30); await G.suwak(20); await G.klawisz('r', KLASA); assert.equal(G.obiekt().skok, 20, 'jego skok zostaje po „od nowa”'); assert.equal(G.p().opis.skok.domyslna, 9); }
+  { const G = await start(); vm.runInContext(KLASA, G.w); await G.biegnij(30); await G.klawisz('2', 'Object.assign(gra, { skok: 12, masa: 60, x: 5, y: 6, t: 1, hp: 90 })'); assert.deepEqual([G.obiekt().skok, G.obiekt().masa, G.p().opis.skok.domyslna, G.p().opis.masa.domyslna], [12, 60, 12, 60], 'druga klasa chodzi ze swoimi liczbami'); }
+  { const G = await start('var gra = { skok: 7, masa: 80 };'); vm.runInContext('Object.assign(gra, { skok: 9, masa: 120 })', G.w); await G.biegnij(30); await G.suwak(20); await G.klawisz('r', 'Object.assign(gra, { skok: 9, masa: 120 })'); assert.equal(G.obiekt().skok, 20, 'to samo, gdy obiekt to same nastawy'); }
+});
+
 test('PP10. poza Jaskinią plik milczy: gra sama i gra w cudzej ramce mają tylko podepnij, które nic nie robi', async () => {
   for (const o of [{ sama: true }, { nad: 'https://obca.example' }]) { const s = strona(o); assert.deepEqual(Object.keys(s.w.jk).sort(), ['podepnij', 'poza']); assert.equal(await s.w.jk.podepnij({}), null); assert.equal(s.wyslane.length, 0); }
 });
