@@ -122,7 +122,7 @@ test('PDM5. co popsułoby narzędzie, nie wchodzi, a zgubiona odpowiedź domu ni
   assert.equal(duza.rzeczy.get(okDuza.id).wersje.get(okDuza.wersja).stan, undefined);
   const W2 = strona(duza, { st: { ...W1.L.wins.a.st } }), w2 = await W2.otworz({});
   assert.equal(w2.d.stan.t.length, 90000, 'drugie urządzenie wczytuje 90 KB ze stan_zapis');
-  const wielka = strona(dom()), w = await wielka.otworz({ t: 'x'.repeat(1550000) }); const o = await wielka.S.zywaDoDomu(w); assert.deepEqual([o.ok, o.duza], [false, true], 'ponad 1,5 MB nadal zostaje w przeglądarce');
+  const wielka = strona(dom()), w = await wielka.otworz({ t: 'x'.repeat(5050000) }); const o = await wielka.S.zywaDoDomu(w); assert.deepEqual([o.ok, o.duza], [false, true], 'ponad 5 MB nadal zostaje w przeglądarce');
 });
 
 test('PDM6. losowo: dwa urządzenia i dwóch agentów naraz; na końcu wszędzie stoi to samo, a zmiany na osobnych miejscach żadna nie ginie', async () => {

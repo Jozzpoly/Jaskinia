@@ -14,11 +14,13 @@
 // Po trzecim niezależnym ataku (18 XI 2026): zapis z bajtami wskazuje tylko ten, kto go sam wgrał, albo ten, kto widzi
 // plik, który już go niesie (wolnoWskazacBajty); rzecz, która jest plikiem, zostaje plikiem; dobowe granice liczą
 // tylko nowe bajty i są trzy: całe Miejsce, wszyscy poza właścicielem razem i każdy z nich z osobna.
-// Czego tu nie ma: magazynu na rzeczy większe niż półtora megabajta (build, model): wymaga osobnej usługi i jej dostępu.
+// Czego tu nie ma: magazynu na rzeczy większe niż pięć megabajtów (build, film): wymaga osobnej usługi i jej dostępu.
 
 import { SUFIT_BAZY } from './budzet.mjs';
 
-export const NAJWIEKSZY_PLIK = 1500000;                   // bajty jednego pliku (zapis ma limit 2 MB tekstu)
+// Bajty jednego pliku i jednej wersji dużej pracy. W bazie leżą jako base64, czyli o trzecią część cięższe: 5 MB to 6,7 MB tekstu, a wiersz mieści 8 MB. Do 26 XII 2026 było 1,5 MB, bo wiersz mieścił 2 MB.
+// Tę samą liczbę zna strona (DOM_PLIK, twarz/jaskinia/52b-prace.js); worker/pliki.test.mjs pilnuje, żeby się nie rozeszły.
+export const NAJWIEKSZY_PLIK = 5000000;
 // Ile nowych bajtów dom przyjmie w jednej dobie UTC. Do 26 XII 2026 były to liczby z głowy (50 MB dom, 25 MB wszyscy poza właścicielem, 10 MB jeden z nich) i poprawka gry czekała
 // na północ, choć baza była zajęta w 8%. Teraz doba jest częścią miejsca, które w bazie naprawdę zostało: przy 83 MB z 1 GB jeden uczestnik ma ok. 69 MB. Część wolnego nigdy nie
 // zapełni bazy, bo im ciaśniej, tym mniejsza doba, więc na słowa i ruchy właściciela zawsze coś zostaje. Granice są trzy, bo pilnują trzech różnych rzeczy: miejsca w bazie, tego, żeby

@@ -8588,11 +8588,11 @@ const EN = {
   'Zostaw w domu ({0})': 'Leave in the house ({0})',
   'W domu, a nie w tej przeglądarce': 'In the house, not in this browser',
   'Weź wszystkie': 'Take all of them',
-  'Zostają tylko tutaj, bo mają pliki obok albo ważą ponad 1,5 MB: {0}. Zapisane jako .bbmodel albo .glb wejdą całe.': 'These stay only here, because they need files beside them or weigh over 1.5 MB: {0}. Saved as .bbmodel or .glb they fit whole.',
+  'Zostają tylko tutaj, bo mają pliki obok albo ważą ponad 5 MB: {0}. Zapisane jako .bbmodel albo .glb wejdą całe.': 'These stay only here, because they need files beside them or weigh over 5 MB: {0}. Saved as .bbmodel or .glb they fit whole.',
   'Wszystkie te modele leżą też w domu.': 'All of these models lie in the house too.',
   'Upuść model w dowolne miejsce Jaskini, a trafi tutaj, do tej przeglądarki. Ten sam plik z nową treścią to nowa wersja, nie podmiana.': 'Drop a model anywhere in Jaskinia and it lands here, in this browser. The same file with new content is a new version, not a replacement.',
   'skrytka: podaj nazwę, do 160 znaków': 'skrytka: give a name, up to 160 characters',
-  'nie ma czego zostawić: jeden plik ma najwyżej 1,5 MB': 'nothing to leave here: one file may have at most 1.5 MB',
+  'nie ma czego zostawić: jeden plik ma najwyżej 5 MB': 'nothing to leave here: one file may have at most 5 MB',
   'pliki w domu zostawia właściciel': 'only the owner leaves files in the house',
   'czekam na odpowiedź o poprzednim pliku': 'still waiting for the answer about the previous file',
   'Zostawić {0} w domu? Zobaczy to każdy, kto widzi tę pracę, także na telefonie, i agenci.': 'Leave {0} in the house? Everyone who sees this work will see it, on a phone too, and the agents.',
@@ -8636,8 +8636,8 @@ const EN = {
   'Nie znam okna „{0}”.': 'I know no window “{0}”.',
   '#pulpit~Okno+Okno*Okno: cały pulpit; nazwy okien, + jedno pod drugim, * następna kolumna': '#pulpit~Window+Window*Window: a whole desk; names of windows, + one under another, * the next column',
   'to narzędzie nie leży w Jaskini, więc nie ma przy czym położyć pracy': 'this tool does not lie in Jaskinia, so there is nothing to put the work beside',
-  'Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 1,5 MB. Zostaje w tej przeglądarce.': 'This work has {0} KB and the house takes at most 1.5 MB for now. It stays in this browser.',
-  'Ta praca jest za duża dla domu (najwyżej 1,5 MB). Zostaje w tej przeglądarce.': 'This work is too big for the house (at most 1.5 MB). It stays in this browser.',
+  'Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 5 MB. Zostaje w tej przeglądarce.': 'This work has {0} KB and the house takes at most 5 MB for now. It stays in this browser.',
+  'Ta praca jest za duża dla domu (najwyżej 5 MB). Zostaje w tej przeglądarce.': 'This work is too big for the house (at most 5 MB). It stays in this browser.',
   'dom ma nowszą wersję tej pracy, a nie chciał jej teraz pokazać': 'the house has a newer version of this work and would not show it now',
   'dom ma ciągle nowszą wersję tej pracy': 'the house still has a newer version of this work',
   'ta praca jest w domu odłożona; tu, w tej przeglądarce, zostaje': 'this work is put away in the house; here, in this browser, it stays',
@@ -9065,7 +9065,7 @@ const EN = {
   'Pójdą też Twoje słowa przy krokach:': 'Your words at the steps will go too:', 'Popraw słowo przy tym kroku': 'Change the word at this step', 'Powiedz, jak poszło: stanie przy tym kroku i pójdzie, gdy oddasz': 'Say how it went: it stays at this step and goes when you hand it back',
   'dopisz słowo': 'add a word', 'Słowo przy kroku: {0}': 'A word at the step: {0}', 'Jak poszło?': 'How did it go?', 'słowo przy kroku': 'a word at a step', 'usunięte słowo przy kroku': 'a word at a step removed',
   'wczoraj': 'yesterday', '{0} mies. temu': '{0} months ago', 'ponad rok temu': 'over a year ago', '{0} roku temu': x => String(x).replace(',', '.') + ' years ago', 'nr {0}': 'no. {0}', 'ostatnia zmiana': 'last change', 'do zagrania': 'to play',
-  'Tego tu nie wyślę: {0}. W Rozmowie idą obrazy; model albo dźwięk zostaw w oknie, które go czyta.': 'I will not send this here: {0}. A talk takes pictures; leave a model or a sound in the window that reads it.', 'Plik, którego nie umiem tu pokazać': 'A file I cannot show here', 'Rysunek, którego przeglądarka nie umie narysować': 'A drawing the browser cannot draw', 'Obraz od: {0}': 'Picture from: {0}', 'Zobacz w całości': 'See it whole', 'Otwórz osobno': 'Open on its own', 'Poprzedni obraz': 'Previous picture', 'Następny obraz': 'Next picture', 'Obraz z Rozmowy': 'Picture from the talk', 'przeglądarka nie umie otworzyć „{0}”': 'the browser cannot open “{0}”', 'obraz': 'picture', 'ten obraz nie mieści się w domu (najwyżej 1,5 MB)': 'this picture does not fit in the house (1.5 MB at most)', 'Nie wysyłaj: {0}': 'Do not send: {0}', 'Nie wysyłaj': 'Do not send', 'Zobaczy to każdy, kto wejdzie do Jaskini.': 'Everyone who enters Jaskinia will see it.', 'Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.': 'The owner leaves pictures in the house. You can go on writing text.', 'Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 1,5 MB. Wyślij klatkę albo dwie.': 'Recordings do not fit here yet: the house takes files up to 1.5 MB. Send a frame or two.', 'Do jednego słowa idzie najwyżej {0} obrazów.': 'One word takes {0} pictures at most.', 'Dodaj obraz (albo wklej go przez Ctrl+V, albo upuść na rozmowę)': 'Add a picture (or paste it with Ctrl+V, or drop it on the talk)', 'Dodaj obraz': 'Add a picture', 'Przygotowuję obraz…': 'Making the picture ready…', 'Słowo nie poszło: {0}. Tekst został w polu.': 'The word did not go: {0}. The text stays in the field.',
+  'Tego tu nie wyślę: {0}. W Rozmowie idą obrazy; model albo dźwięk zostaw w oknie, które go czyta.': 'I will not send this here: {0}. A talk takes pictures; leave a model or a sound in the window that reads it.', 'Plik, którego nie umiem tu pokazać': 'A file I cannot show here', 'Rysunek, którego przeglądarka nie umie narysować': 'A drawing the browser cannot draw', 'Obraz od: {0}': 'Picture from: {0}', 'Zobacz w całości': 'See it whole', 'Otwórz osobno': 'Open on its own', 'Poprzedni obraz': 'Previous picture', 'Następny obraz': 'Next picture', 'Obraz z Rozmowy': 'Picture from the talk', 'przeglądarka nie umie otworzyć „{0}”': 'the browser cannot open “{0}”', 'obraz': 'picture', 'ten obraz nie mieści się w domu (najwyżej 5 MB)': 'this picture does not fit in the house (5 MB at most)', 'Nie wysyłaj: {0}': 'Do not send: {0}', 'Nie wysyłaj': 'Do not send', 'Zobaczy to każdy, kto wejdzie do Jaskini.': 'Everyone who enters Jaskinia will see it.', 'Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.': 'The owner leaves pictures in the house. You can go on writing text.', 'Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 5 MB. Wyślij klatkę albo dwie.': 'Recordings do not fit here yet: the house takes files up to 5 MB. Send a frame or two.', 'Do jednego słowa idzie najwyżej {0} obrazów.': 'One word takes {0} pictures at most.', 'Dodaj obraz (albo wklej go przez Ctrl+V, albo upuść na rozmowę)': 'Add a picture (or paste it with Ctrl+V, or drop it on the talk)', 'Dodaj obraz': 'Add a picture', 'Przygotowuję obraz…': 'Making the picture ready…', 'Słowo nie poszło: {0}. Tekst został w polu.': 'The word did not go: {0}. The text stays in the field.',
   // 26 Dec 2026: one place for his projects
   ' i ': ' and ', '{0} pokazują te same projekty co Start. Zdjąć obie zakładki?': '{0} show the same projects as Start. Take both tabs off?', '{0} pokazuje te same projekty co Start. Zdjąć tę zakładkę?': '{0} shows the same projects as Start. Take the tab off?',
   'Zdejmij': 'Take off', 'zdjęte zakładki: {0}': 'tabs taken off: {0}', '{0}: w koszu. Zostaje Start.': '{0}: in the trash. Start stays.',
@@ -18567,7 +18567,7 @@ async function readForGuestNow(o, path) {
     if (!guestRowsSaid) { guestRowsSaid = true; logEv(t('narzędzia w oknach przeczytały z Miejsca {0} wierszy bazy od otwarcia strony; dalej czytają dopiero po przeładowaniu', guestRows)); }
     throw new Error(t('narzędzia w oknach przeczytały już z Miejsca {0} wierszy bazy od otwarcia tej strony; dalej nie czytają, żeby nie wyczerpać wspólnej dobowej puli bazy (przeładuj stronę, jeśli to celowe)', guestRows));
   }
-  const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
+  const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(path.startsWith('/api/srodowisko/bajty?') ? 60000 : 15000) : undefined;
   // a tool with an address of its own (a game) has a network of its own too, so it reads the house as any stranger does, never through his door
   const r = await fetch(new URL(path, location.href).href, { headers: { accept: 'application/json', 'x-gosc': o.gosc.id }, credentials: guestPath(o.url) ? 'same-origin' : 'omit', cache: 'no-store', signal });
   const cost = /wiersze-czytane=(\d+)/.exec(r.headers.get('x-koszt') || '');
@@ -18726,7 +18726,9 @@ Object.assign(TYPES, {
    builds on them in his browser, and leaves nothing. Cost: one save about a dozen rows written; the list is one row per work. */
 ICONS.t_praca = 'M3 4.5 8 2l5 2.5v6L8 13l-5-2.5z M3 4.5 8 7l5-2.5 M8 7v6';
 const PRACE_SPIS = '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=200&pola=id,wersja,utworzyl,utworzono,zmienil,zmieniono,cechy.nazwa,cechy.gosc,cechy.format,cechy.opis,cechy.od,cechy.z,cechy.z_wersji,uzywa';
-const PRACE_SWIEZE = 60e3, PRACA_WPROST = 65536, PRACA_NAJWIECEJ = 1500000, PRACA_OBRAZ = 46000;
+const PRACE_SWIEZE = 60e3, PRACA_WPROST = 65536, PRACA_OBRAZ = 46000;
+/* the most one file or one version of a work may weigh in the house (worker/pliki.mjs, NAJWIEKSZY_PLIK; worker/pliki.test.mjs keeps the two the same) */
+const DOM_PLIK = 5000000;
 const PRACE = { lista: null, t: 0, padlo: 0, wait: null, pelne: new Map(), rysuj: new Set(), robi: new Map(), portrety: new Map() };
 
 /* <prace> (worker/prace-twarz.test.mjs runs this part by itself) */
@@ -18763,7 +18765,7 @@ function pracaJson(stan) {
   }
   let s; try { s = JSON.stringify(stan); } catch { return { ok: false, powod: 'ksztalt' }; }
   const bajtow = new TextEncoder().encode(s).length;
-  return bajtow > PRACA_NAJWIECEJ ? { ok: false, powod: 'duza', bajtow } : { ok: true, stan: JSON.parse(s), bajtow };
+  return bajtow > DOM_PLIK ? { ok: false, powod: 'duza', bajtow } : { ok: true, stan: JSON.parse(s), bajtow };
 }
 /* the work's own name, when the tool gives one anywhere at the top of its state ({nazwa} or {mapa: {nazwa}}) */
 function pracaNazwa(stan, narzedzie, zajete = []) {
@@ -19192,7 +19194,7 @@ async function malyObraz(b) {
 }
 function portretZOkna(e, d) { PRACE.portrety.get(e.id)?.(d.blob || null); }
 const KEY_PRACE_W_DRODZE = 'jaskinia:prace:w-drodze';
-const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 1,5 MB). Zostaje w tej przeglądarce.', binarne: 'To narzędzie trzyma pracę w postaci, której dom jeszcze nie przyjmuje (dane binarne zamiast zwykłego JSON-a). Zostaje w tej przeglądarce.', ksztalt: 'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.' };
+const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 5 MB). Zostaje w tej przeglądarce.', binarne: 'To narzędzie trzyma pracę w postaci, której dom jeszcze nie przyjmuje (dane binarne zamiast zwykłego JSON-a). Zostaje w tej przeglądarce.', ksztalt: 'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.' };
 /* one save of one window at a time; { ok, id, wersja } or { ok: false, powod } in words for him */
 function zostawPrace(e, opcje = {}) {
   if (PRACE.robi.has(e.id)) return PRACE.robi.get(e.id);
@@ -19726,7 +19728,7 @@ async function oknoPlikWez(e, id) {
 /* What he drops on a tool's window may stay in the house: the phone, a friend and an agent see it too, and the scene keeps only its name (jk.wgraj). Jaskinia
    asks him itself, each time, and says who will see it: the file lies where the work lies, and with no work in the house it lies in the open. A house that does
    not say where the work lies keeps the file here: it must not end up in front of more people than the work. A guest of this page leaves nothing */
-const OKNO_WGRYWA = 1500000, oknoRozmiar = n => (n < 1e6 ? Math.max(1, Math.round(n / 1000)) + ' KB' : (n / 1e6).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { maximumFractionDigits: 1 }) + ' MB');
+const OKNO_WGRYWA = 5000000, oknoRozmiar = n => (n < 1e6 ? Math.max(1, Math.round(n / 1000)) + ' KB' : (n / 1e6).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { maximumFractionDigits: 1 }) + ' MB');
 const oknoTypPliku = u8 => { const h16 = [...u8.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join(''), z = [['image/png', '89504e47'], ['image/jpeg', 'ffd8ff'], ['image/gif', '47494638'], ['audio/ogg', '4f676753'], ['audio/mpeg', '494433'], ['audio/mpeg', 'fffb']].find(x => h16.startsWith(x[1])); return z ? z[0] : h16.startsWith('52494646') ? ({ '57454250': 'image/webp', '57415645': 'audio/wav' }[h16.slice(16)] || 'application/octet-stream') : 'application/octet-stream'; };
 async function plikDoDomu(u8, nazwa, gdzie = { obszar: null }, op = uid('plik-dom-').replace(/[^A-Za-z0-9_-]/g, '')) { // one file of his into the house; gives its id. Only after his yes: whoever may see the house may take it
   const wyslij = async (sciezka, co) => { const r = await fetch(new URL(sciezka, location.href).href, { method: 'POST', cache: 'no-store', ...co, signal: AbortSignal.timeout(60000) }), x = await r.json().catch(() => null); if (!r.ok || !x || x.ok === false) throw new Error((x && (x.blad || x.error)) || r.status); return x; };
@@ -19736,7 +19738,7 @@ async function plikDoDomu(u8, nazwa, gdzie = { obszar: null }, op = uid('plik-do
 async function oknoWgraj(e, d) {
   const ramka = e.frame, odp = (ok, x) => { if (e.frame === ramka) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x } : { type: 'result', id: d.id, ok: false, error: String(x) }); }; // a newer version that came in meanwhile asked for nothing
   const l = arr(d.pliki).slice(0, 12).map(p => (p && p.bajty instanceof ArrayBuffer && p.bajty.byteLength > 0 && p.bajty.byteLength <= OKNO_WGRYWA ? { nazwa: lstr(p.nazwa, 80) || t('plik'), u8: new Uint8Array(p.bajty) } : null)), ok = l.filter(Boolean);
-  if (!ok.length) { odp(false, t('nie ma czego zostawić: jeden plik ma najwyżej 1,5 MB')); return; }
+  if (!ok.length) { odp(false, t('nie ma czego zostawić: jeden plik ma najwyżej 5 MB')); return; }
   if (miejsceJa !== true) { odp(false, t('pliki w domu zostawia właściciel')); return; }
   if (e.wgrywa) { odp(false, t('czekam na odpowiedź o poprzednim pliku')); return; }
   const nie = (e.wgrywaNie || []).filter(x => Date.now() - x < 60e3); if (nie.length >= 3) { odp(false, t('to okno pytało już trzy razy w minucie i trzy razy usłyszało „nie”')); return; } e.wgrywa = true; // a tool that keeps asking does not wear him out
@@ -20933,7 +20935,7 @@ async function zywaLista(id) {
    goes along with the next hand, and when another device of his brings a newer version, it gives way to the one that comes. Before that two
    screens with one living world wrote to each other all night and every tree stood twice (the second attack, 22 Dec). */
 /* <zywa-dom> (worker/praca-zywa-dom.test.mjs runs this part with a small house at the other end) */
-const ZYWA_CISZA = 6000, ZYWA_ODSTEP = 20000, ZYWA_CIAGLE = 60000, ZYWA_WPROST = 65536, ZYWA_BAJTOW = 1500000;
+const ZYWA_CISZA = 6000, ZYWA_ODSTEP = 20000, ZYWA_CIAGLE = 60000, ZYWA_WPROST = 65536, ZYWA_BAJTOW = 5000000;
 const zywaMoja = () => miejsceJa === true && hasMiejsce();
 const zywaBajtow = stan => new TextEncoder().encode(JSON.stringify(stan)).length;
 /* what goes home and what comes from there waits for its turn: a page that read its own save as somebody else's would build it in twice */
@@ -20963,8 +20965,8 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
     if (p.dom && p.dom.odlozona && !(przywroc && await zywaPrzywroc(p))) return { ok: false, odlozona: true, powod: t('ta praca jest w domu odłożona; tu, w tej przeglądarce, zostaje') };
     const stan = p.d.stan, d = p.dom;
     if (d && (d.baza === stan || (sama && !zywaCzeka(d)))) return { ok: true, id: d.id, wersja: d.w, nazwa: d.nazwa, bezZmian: !nowa, nowa };
-    const bajtow = zywaBajtow(stan);
-    if (bajtow > ZYWA_BAJTOW) return { ok: false, duza: true, powod: t('Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 1,5 MB. Zostaje w tej przeglądarce.', Math.ceil(bajtow / 1024)) };
+    const bajtow = p.domBajtow = zywaBajtow(stan);
+    if (bajtow > ZYWA_BAJTOW) return { ok: false, duza: true, powod: t('Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 5 MB. Zostaje w tej przeglądarce.', Math.ceil(bajtow / 1024)) };
     let nazwa = d ? d.nazwa : '', obraz = null;
     if (!d) {
       if (okno) obraz = await portretOkna(okno);
@@ -20977,7 +20979,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
       const u8 = new TextEncoder().encode(JSON.stringify(stan));
       let rb = null;
       for (let i = 0; i < (zegnaj ? 1 : 2) && !rb; i++) {
-        try { rb = await fetch(new URL('/api/srodowisko/bajty?pula=stan&op=' + encodeURIComponent(op + '-b'), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: u8, signal: AbortSignal.timeout(20000) }); } catch { rb = null; }
+        try { rb = await fetch(new URL('/api/srodowisko/bajty?pula=stan&op=' + encodeURIComponent(op + '-b'), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: u8, signal: AbortSignal.timeout(20000 + Math.round(u8.length / 100)) }); /* a line of 100 KB a second still carries the biggest one */ } catch { rb = null; }
       }
       if (!rb || rb.status >= 500) return siec;
       const db = (await rb.json().catch(() => null)) || {};
@@ -21027,7 +21029,7 @@ function zywaPoruszona(p, pozniej = 0) {
   const teraz = Date.now();
   if (!p.tDom) p.domOd = teraz; else if (teraz - p.domOd > ZYWA_CIAGLE) return; // working without a pause: it still goes once a minute
   clearTimeout(p.tDom);
-  p.tDom = setTimeout(() => zywaDoDomu(p, { sama: true }).then(r => { if (r.ok) p.bezDomu = 0; else if (r.siec) { if (!p.tDom) zywaPoruszona(p, Math.min(600000, 15000 * 2 ** (p.bezDomu = (p.bezDomu || 0) + 1))); } else if (!r.odlozona) zywaDomSlowo(p, r.powod, r.duza ? 'duza' : r.powod); }), Math.max(ZYWA_CISZA, (p.domT || 0) + ZYWA_ODSTEP - teraz, pozniej));
+  p.tDom = setTimeout(() => zywaDoDomu(p, { sama: true }).then(r => { if (r.ok) p.bezDomu = 0; else if (r.siec) { if (!p.tDom) zywaPoruszona(p, Math.min(600000, 15000 * 2 ** (p.bezDomu = (p.bezDomu || 0) + 1))); } else if (!r.odlozona) zywaDomSlowo(p, r.powod, r.duza ? 'duza' : r.powod); }), Math.max(ZYWA_CISZA, (p.domT || 0) + Math.max(ZYWA_ODSTEP, (p.domBajtow || 0) * 0.06) - teraz, pozniej)); // every version of a big work lies in the house for good: a megabyte goes once a minute, five of them once in five
 }
 /* he put the thing away in the house: the work stays here, nothing knocks on that door until he says so */
 function zywaOdlozona(p) {
@@ -26931,7 +26933,7 @@ document.addEventListener('jk:wlasciciel', doCiebieStart); // he came in through
    - cechy.rysunek: a drawing written as text (SVG). An agent who has only the connector cannot carry bytes, but it can write a chart.
    A drawing is shown only as an <img>: there the browser runs no script in it and lets it load nothing from outside.
    What he sends lies where the word lies, so everybody who may read the word sees it; the strip over the field says so before he sends. A photograph is drawn anew before it goes, so
-   the place and the hour a telephone writes into it stay with him. A picture bigger than one file of the house (1,5 MB) becomes WebP, and smaller only when that is not enough.
+   the place and the hour a telephone writes into it stay with him. A picture bigger than one file of the house (5 MB) becomes WebP, and smaller only when that is not enough.
    Films do not fit yet: they need a store of their own. */
 ICONS.t_obraz = 'M2.5 3.5h11v9h-11z M2.5 11l3.2-3.4 2.4 2.4 2-1.8 3.4 3 M10.4 6.2h.1';
 const OB_NAJWIECEJ = 6, OB_RYSUNEK_ZNAKOW = 40000, OB_BOK = 2560, OB_BEZ_SLOW = '(obraz)';
@@ -27045,7 +27047,7 @@ async function obPrzygotuj(f) {
       const b = await new Promise(ok => p.toBlob(ok, maly ? 'image/png' : 'image/webp', jakosc)); if (b && b.size <= OKNO_WGRYWA) return gotowe(new Uint8Array(await b.arrayBuffer()), b.type === 'image/webp' ? 'webp' : 'png');
     }
   } finally { mapa.close(); }
-  throw new Error(t('ten obraz nie mieści się w domu (najwyżej 1,5 MB)'));
+  throw new Error(t('ten obraz nie mieści się w domu (najwyżej 5 MB)'));
 }
 /* Pictures at the field (55c-rozmowa.js, pole). `el` stands over the field; ma(): there is something to send, or will be in a moment; wgraj(): waits for those still being made, lays them all in
    the house and gives their ids, or says why not, and then the word does not go either; pusto(): the ones that went are gone.
@@ -27061,7 +27063,7 @@ function obPrzyPolu({ ta, wiersz, klucz, mowi }) {
   const dodaj = async (pliki) => {
     if (miejsceJa !== true) { mowi('zle', t('Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.')); return; }
     const obrazy = pliki.filter(f => /^image\//.test(f.type) && f.type !== 'image/svg+xml'), film = pliki.find(f => /^video\//.test(f.type));
-    if (!obrazy.length) { mowi('zle', film ? t('Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 1,5 MB. Wyślij klatkę albo dwie.') : obZly(pliki.map(f => f.name).slice(0, 3).join(', '))); return; }
+    if (!obrazy.length) { mowi('zle', film ? t('Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 5 MB. Wyślij klatkę albo dwie.') : obZly(pliki.map(f => f.name).slice(0, 3).join(', '))); return; }
     const miejsca = OB_NAJWIECEJ - lista().length; let zle = obrazy.length > miejsca ? t('Do jednego słowa idzie najwyżej {0} obrazów.', OB_NAJWIECEJ) : ''; mowi('', '');
     const praca = (async () => { let blad = ''; for (const f of obrazy.slice(0, Math.max(0, miejsca))) { try { const x = await obPrzygotuj(f); OB_CZEKA.set(klucz, [...lista(), x]); rysuj(); } catch (err) { blad = String(err && err.message || err); } } return blad; })();
     const razem = Promise.all([OB_ROBI.get(klucz), praca]).then(w => w.find(Boolean) || ''); OB_ROBI.set(klucz, razem); rysuj();
@@ -29595,7 +29597,7 @@ function matDomPas(host, sel, say) {
       wl && doDomu.length ? h('button', { class: 'btn mt-dodomu', type: 'button', onclick: zostaw }, icon('t_materialy', 14), h('span', { text: t('Zostaw w domu ({0})', doDomu.length) })) : null,
       stad.length ? h('h4', { text: t('W domu, a nie w tej przeglądarce') }) : null,
       stad.length ? h('div', { class: 'jk-chips' }, stad.length > 1 ? h('button', { class: 'jk-chip', type: 'button', onclick: () => wez(stad) }, icon('plus', 13), h('span', { text: t('Weź wszystkie') }), h('small', { text: tn(stad.length, 'model', 'modele', 'modeli') + ' · ' + waga(stad) })) : null, stad.slice(0, 60).map(x => h('button', { class: 'jk-chip', type: 'button', title: x.nazwa, 'data-dom-plik': x.id, onclick: () => wez([x]) }, icon('t_materialy', 13), h('span', { text: stem(x.nazwa) }), h('small', { text: (x.nowsza ? t('nowsza wersja') + ' · ' : '') + oknoRozmiar(x.rozmiar || 0) }))), stad.length > 60 ? h('span', { class: 'mt-note', text: t('i jeszcze {0}', stad.length - 60) }) : null) : null,
-      wl && zostaja.length ? h('p', { class: 'mt-note', text: t('Zostają tylko tutaj, bo mają pliki obok albo ważą ponad 1,5 MB: {0}. Zapisane jako .bbmodel albo .glb wejdą całe.', nazwyKrotko(zostaja)) }) : null,
+      wl && zostaja.length ? h('p', { class: 'mt-note', text: t('Zostają tylko tutaj, bo mają pliki obok albo ważą ponad 5 MB: {0}. Zapisane jako .bbmodel albo .glb wejdą całe.', nazwyKrotko(zostaja)) }) : null,
       wl && !doDomu.length && !zostaja.length && !stad.length && dom.tresci.size ? h('p', { class: 'mt-note', text: t('Wszystkie te modele leżą też w domu.') }) : null].filter(Boolean));
   };
   rysuj(true); return rysuj;

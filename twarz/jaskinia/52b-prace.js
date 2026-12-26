@@ -16,7 +16,9 @@
    builds on them in his browser, and leaves nothing. Cost: one save about a dozen rows written; the list is one row per work. */
 ICONS.t_praca = 'M3 4.5 8 2l5 2.5v6L8 13l-5-2.5z M3 4.5 8 7l5-2.5 M8 7v6';
 const PRACE_SPIS = '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=200&pola=id,wersja,utworzyl,utworzono,zmienil,zmieniono,cechy.nazwa,cechy.gosc,cechy.format,cechy.opis,cechy.od,cechy.z,cechy.z_wersji,uzywa';
-const PRACE_SWIEZE = 60e3, PRACA_WPROST = 65536, PRACA_NAJWIECEJ = 1500000, PRACA_OBRAZ = 46000;
+const PRACE_SWIEZE = 60e3, PRACA_WPROST = 65536, PRACA_OBRAZ = 46000;
+/* the most one file or one version of a work may weigh in the house (worker/pliki.mjs, NAJWIEKSZY_PLIK; worker/pliki.test.mjs keeps the two the same) */
+const DOM_PLIK = 5000000;
 const PRACE = { lista: null, t: 0, padlo: 0, wait: null, pelne: new Map(), rysuj: new Set(), robi: new Map(), portrety: new Map() };
 
 /* <prace> (worker/prace-twarz.test.mjs runs this part by itself) */
@@ -53,7 +55,7 @@ function pracaJson(stan) {
   }
   let s; try { s = JSON.stringify(stan); } catch { return { ok: false, powod: 'ksztalt' }; }
   const bajtow = new TextEncoder().encode(s).length;
-  return bajtow > PRACA_NAJWIECEJ ? { ok: false, powod: 'duza', bajtow } : { ok: true, stan: JSON.parse(s), bajtow };
+  return bajtow > DOM_PLIK ? { ok: false, powod: 'duza', bajtow } : { ok: true, stan: JSON.parse(s), bajtow };
 }
 /* the work's own name, when the tool gives one anywhere at the top of its state ({nazwa} or {mapa: {nazwa}}) */
 function pracaNazwa(stan, narzedzie, zajete = []) {
@@ -482,7 +484,7 @@ async function malyObraz(b) {
 }
 function portretZOkna(e, d) { PRACE.portrety.get(e.id)?.(d.blob || null); }
 const KEY_PRACE_W_DRODZE = 'jaskinia:prace:w-drodze';
-const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 1,5 MB). Zostaje w tej przeglądarce.', binarne: 'To narzędzie trzyma pracę w postaci, której dom jeszcze nie przyjmuje (dane binarne zamiast zwykłego JSON-a). Zostaje w tej przeglądarce.', ksztalt: 'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.' };
+const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 5 MB). Zostaje w tej przeglądarce.', binarne: 'To narzędzie trzyma pracę w postaci, której dom jeszcze nie przyjmuje (dane binarne zamiast zwykłego JSON-a). Zostaje w tej przeglądarce.', ksztalt: 'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.' };
 /* one save of one window at a time; { ok, id, wersja } or { ok: false, powod } in words for him */
 function zostawPrace(e, opcje = {}) {
   if (PRACE.robi.has(e.id)) return PRACE.robi.get(e.id);
