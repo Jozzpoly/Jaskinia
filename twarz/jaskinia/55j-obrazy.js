@@ -10,6 +10,7 @@
 ICONS.t_obraz = 'M2.5 3.5h11v9h-11z M2.5 11l3.2-3.4 2.4 2.4 2-1.8 3.4 3 M10.4 6.2h.1';
 const OB_NAJWIECEJ = 6, OB_RYSUNEK_ZNAKOW = 40000, OB_BOK = 2560, OB_BEZ_SLOW = '(obraz)';
 const OB_CZEKA = new Map();                                // the key of a draft → the pictures waiting over its field, for this page only
+const OB_ROBI = new Map();                                 // the same key → the pictures still being made ready: a big one takes a second, and Enter may come first (Krzemień, 26 Dec)
 const OB_NIE = new Set(), OB_MIARY = new Map();            // what did not load, and how big the others are: known after the first drawing, kept so that the next one is the same and nothing blinks
 const obZly = (co) => t('Tego tu nie wyślę: {0}. W Rozmowie idą obrazy; model albo dźwięk zostaw w oknie, które go czyta.', co);
 
@@ -118,21 +119,25 @@ async function obPrzygotuj(f) {
   } finally { mapa.close(); }
   throw new Error(t('ten obraz nie mieści się w domu (najwyżej 1,5 MB)'));
 }
-/* Pictures at the field (55c-rozmowa.js, pole). `el` stands over the field; ma(): there is something to send; wgraj(): lays them in the house and gives their ids; pusto(): they went.
+/* Pictures at the field (55c-rozmowa.js, pole). `el` stands over the field; ma(): there is something to send, or will be in a moment; wgraj(): waits for those still being made, lays them all in
+   the house and gives their ids, or says why not, and then the word does not go either; pusto(): the ones that went are gone.
    mowi(kind, text) is the line of the field. The pictures wait under the key of the draft, so they stay when the talk is drawn anew */
 function obPrzyPolu({ ta, wiersz, klucz, mowi }) {
   obStyl(); const lista = () => OB_CZEKA.get(klucz) || [], el = h('div', { class: 'ob-czeka', hidden: true });
+  const robi = () => OB_ROBI.has(klucz); let wyslane = [];
   const rysuj = () => {
-    const l = lista(); el.hidden = !l.length; wiersz.strzalka.classList.toggle('ob-ma', l.length > 0); wiersz.classList.toggle('pelny', !!ta.value.trim() || l.length > 0);
+    const l = lista(); el.hidden = !l.length && !robi(); wiersz.strzalka.classList.toggle('ob-ma', l.length > 0); wiersz.classList.toggle('pelny', !!ta.value.trim() || l.length > 0 || robi());
     el.replaceChildren(...l.map(x => h('span', { class: 'ob-cz' }, h('img', { src: x.adres, alt: x.nazwa, title: x.nazwa + ' · ' + oknoRozmiar(x.u8.length) }), h('button', { type: 'button', 'aria-label': t('Nie wysyłaj: {0}', x.nazwa), title: t('Nie wysyłaj'), text: '×', onclick: () => { OB_CZEKA.set(klucz, lista().filter(y => y !== x)); URL.revokeObjectURL(x.adres); rysuj(); ta.focus({ preventScroll: true }); } }))),
-      ...(l.length ? [h('span', { text: t('Zobaczy to każdy, kto wejdzie do Jaskini.') })] : []));
+      ...(robi() ? [h('span', { class: 'ob-robi', text: t('Przygotowuję obraz…') })] : l.length ? [h('span', { text: t('Zobaczy to każdy, kto wejdzie do Jaskini.') })] : []));
   };
   const dodaj = async (pliki) => {
     if (miejsceJa !== true) { mowi('zle', t('Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.')); return; }
     const obrazy = pliki.filter(f => /^image\//.test(f.type) && f.type !== 'image/svg+xml'), film = pliki.find(f => /^video\//.test(f.type));
     if (!obrazy.length) { mowi('zle', film ? t('Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 1,5 MB. Wyślij klatkę albo dwie.') : obZly(pliki.map(f => f.name).slice(0, 3).join(', '))); return; }
     const miejsca = OB_NAJWIECEJ - lista().length; let zle = obrazy.length > miejsca ? t('Do jednego słowa idzie najwyżej {0} obrazów.', OB_NAJWIECEJ) : ''; mowi('', '');
-    for (const f of obrazy.slice(0, Math.max(0, miejsca))) { try { const x = await obPrzygotuj(f); OB_CZEKA.set(klucz, [...lista(), x]); rysuj(); } catch (err) { zle = String(err && err.message || err); } }
+    const praca = (async () => { let blad = ''; for (const f of obrazy.slice(0, Math.max(0, miejsca))) { try { const x = await obPrzygotuj(f); OB_CZEKA.set(klucz, [...lista(), x]); rysuj(); } catch (err) { blad = String(err && err.message || err); } } return blad; })();
+    const razem = Promise.all([OB_ROBI.get(klucz), praca]).then(w => w.find(Boolean) || ''); OB_ROBI.set(klucz, razem); rysuj();
+    zle = (await razem) || zle; if (OB_ROBI.get(klucz) === razem) OB_ROBI.delete(klucz); rysuj();
     if (zle) mowi('zle', zle); (ta.isConnected ? ta : null)?.focus({ preventScroll: true });
   };
   const plik = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, 'aria-hidden': 'true', tabindex: '-1' }); plik.addEventListener('change', () => { const f = [...plik.files]; plik.value = ''; if (f.length) dodaj(f); });
@@ -140,8 +145,11 @@ function obPrzyPolu({ ta, wiersz, klucz, mowi }) {
   ta.addEventListener('paste', e => { const f = obZSchowka(e.clipboardData); if (f.length) { e.preventDefault(); e.stopPropagation(); dodaj(f); } });
   ta.addEventListener('input', () => { if (lista().length) wiersz.classList.add('pelny'); });
   ta.obDodaj = dodaj; rysuj();
-  return { el, ma: () => lista().length > 0, pusto: () => { for (const x of lista()) URL.revokeObjectURL(x.adres); OB_CZEKA.delete(klucz); rysuj(); },
-    wgraj: async () => { const id = []; for (const x of lista()) id.push(x.id ||= await plikDoDomu(x.u8, x.nazwa, {})); return id; } }; // an id is kept: a word that did not go the first time does not lay its pictures twice
+  return { el, ma: () => robi() || lista().length > 0, pusto: () => { for (const x of wyslane) URL.revokeObjectURL(x.adres); const zostaly = lista().filter(x => !wyslane.includes(x)); wyslane = []; if (zostaly.length) OB_CZEKA.set(klucz, zostaly); else OB_CZEKA.delete(klucz); rysuj(); },
+    wgraj: async () => {
+      const blad = await OB_ROBI.get(klucz); if (blad) throw Object.assign(new Error(blad), { obraz: true });
+      wyslane = [...lista()]; const id = []; for (const x of wyslane) id.push(x.id ||= await plikDoDomu(x.u8, x.nazwa, {})); return id;
+    } }; // an id is kept: a word that did not go the first time does not lay its pictures twice
 }
 /* a picture dropped anywhere on the talk goes to its field, not to the materials (57-materialy.js, matDropAnywhere) */
 function obUpusc(root) {

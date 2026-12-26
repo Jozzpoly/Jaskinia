@@ -1138,7 +1138,7 @@ function renderRozmowa(box, c) {
       // spod narzędzia słowo zabiera samą pracę (52b-prace.js); bez niej i tak idzie
       (c.praca ? c.praca() : Promise.resolve(null)).catch(() => null).then(p => { if (p && p.id) { cechy.praca = p.id; cechy.praca_wersja = p.wersja; } bezPracy = p && p.brak ? p.brak : null; }).then(() => obrazy.wgraj()).then(id => { if (id.length) cechy.pliki = id; }).then(() => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) }))
         .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
-        .catch(e => ({ status: 0, d: { blad: bezSieci(e) } }))
+        .catch(e => ({ status: 0, d: { blad: e && e.obraz ? e.message : bezSieci(e), obraz: !!(e && e.obraz) } }))
         .then(({ status, d }) => {
           stan.pisze = false;
           if (status >= 200 && status < 300 && d && d.ok !== false) {
@@ -1155,12 +1155,12 @@ function renderRozmowa(box, c) {
             rzCzytajKanaly(true);
             return rzCzytaj(true);
           }
-          const why = status === 401 || status === 403 ? t('Dom nie przyjął: pisze właściciel, a ta przeglądarka nie weszła drzwiami ({0}). Tekst został w polu.', status)
+          const why = d.obraz ? t('Słowo nie poszło: {0}. Tekst został w polu.', d.blad) : status === 401 || status === 403 ? t('Dom nie przyjął: pisze właściciel, a ta przeglądarka nie weszła drzwiami ({0}). Tekst został w polu.', status)
             : status === 0 || status >= 500 ? t('Dom nie odpowiedział ({0}). Tekst został w polu; spróbuj za chwilę.', d.blad || status)
               : t('Dom odmówił: {0}. Tekst został w polu.', String(d.blad || status).slice(0, 200));
           stan.komunikat = ['zle', why, moj];
           logEv(t('rozmowa: dom odmówił ({0})', status));
-          stan.wymus = true; rysuj(); if (status === 0 || status >= 500) poCiszy(why);
+          stan.wymus = true; rysuj(); if (!d.obraz && (status === 0 || status >= 500)) poCiszy(why);
           return null;
         });
     };
