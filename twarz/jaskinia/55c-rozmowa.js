@@ -1091,7 +1091,7 @@ function renderRozmowa(box, c) {
     if (stan.komunikat && stan.komunikat[0] === 'ok') { const ten = stan.komunikat; setTimeout(() => { if (stan.komunikat === ten) { stan.komunikat = null; if (kom.textContent === ten[1]) kom.textContent = ''; } }, 8000); } // it arrived: said, and the line goes
     // what his word under a matter answers
     let zaczal = null; const teraz = () => (m ? odp || zaczal || rzCelOdpowiedzi((stan.tematy.find(x => x.slowa.some(s => s.id === m.id)) || m).slowa, s => rzAutor(s).ja) : odp);
-    const podpowiedz = () => { const na = m && teraz(); hint.textContent = na ? (rzAutor(na).ja ? t('usłyszą ci, do których było pierwsze słowo') : t('usłyszy {0}, innych zawołasz przez @', rzAutor(na).imie)) : t('Enter wysyła, Shift+Enter nowy wiersz'); };
+    const podpowiedz = () => { if (gosc) return; /* a guest's field says at length where the text stays: the hint lay on top of it (Neon, 26 Dec) */ const na = m && teraz(); hint.textContent = na ? (rzAutor(na).ja ? t('usłyszą ci, do których było pierwsze słowo') : t('usłyszy {0}, innych zawołasz przez @', rzAutor(na).imie)) : t('Enter wysyła, Shift+Enter nowy wiersz'); };
     if (!lewe) stan.podpowiedz = podpowiedz;
     const chip = c.przyPolu ? c.przyPolu() : jeden || m ? null : h('button', { class: 'rz-gdzie', type: 'button', 'aria-haspopup': 'menu', title: t('Zmień, gdzie leży Twoje słowo'), onclick: e => zmienGdzie(e.currentTarget, w, () => ta.value) },
       h('span', { text: !gdzieIdzie || gdzieIdzie.wszyscy ? t('do:') : gdzieIdzie.kanal ? t('kanał:') : gdzieIdzie.tytul ? t('wątek:') : t('przy:') }), h('b', { text: gdzieIdzie ? nazwaW(gdzieIdzie) : t('Wszyscy') }), icon('chev', 11));
