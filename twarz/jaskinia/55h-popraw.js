@@ -26,7 +26,9 @@ function rzZmienSlowo(s, zmiana) {
 const rzUsuniete = s => typeof s.cechy.usuniete === 'string';
 const rzMaOdpowiedzi = id => [...RZ.slowa.values()].some(x => x.cechy.odpowiada_na === id && x.cechy.reakcja !== true);
 const rzOddaj = (id, wersja, slad) => rzRuch({ co: slad ? 'cofnij' : 'przywroc', rzecz: id, wersja }).then(({ ok, status }) => { rzCzytaj(true); if (!ok) jtoast(rzOdmowa(status), null, 6000); });
-function rzUsun(s) {
+/* first the newest words: an answer written a second ago in another window is not on this card yet, and without it the word would go out with no trace and leave that answer alone (Krzemień, 26 Dec) */
+const rzUsun = s => Promise.resolve(RZ.wait).then(() => rzCzytaj(true)).then(() => rzUsunTeraz(RZ.slowa.get(s.id) || s));
+function rzUsunTeraz(s) {
   const slad = rzMaOdpowiedzi(s.id), { dotyczy, odpowiada_na, watek } = s.cechy, wersja = Number.isInteger(s.wersja) ? s.wersja : 'dowolna';
   const cechy = { tresc: 'Wiadomość usunięta', usuniete: new Date().toISOString(), ...(dotyczy ? { dotyczy } : {}), ...(odpowiada_na ? { odpowiada_na } : {}), ...(watek ? { watek } : {}) };
   return rzRuch(slad ? { co: 'poloz', rzecz: s.id, rodzaj: s.rodzaj || 'slowo/1', cechy, ...(wersja === 'dowolna' ? {} : { wersja }) } : { co: 'odloz', rzecz: s.id, wersja, powod: 'usunięte w Rozmowie' }).then(({ ok, status, d }) => {
