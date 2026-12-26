@@ -20,7 +20,7 @@ import { poprawneImie, skrot } from './miejsce.mjs';
 import { PRZEDROSTEK_GOSCIA } from './klucze.mjs';
 import { opKlienta } from './ksztalty.mjs';
 import { sprawdzUstawienie, POKRETLO_ZESTAWOW } from './ustawienia.mjs';
-import { sprawdzPlik, wolnoWskazacBajty, naBase64, zBase64, rozmiarZBase64, stanZBajtow, NAJWIEKSZY_PLIK, NAJWIECEJ_BAJTOW_NA_DOBE, NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE } from './pliki.mjs';
+import { sprawdzPlik, sprawdzObrazySlowa, wolnoWskazacBajty, naBase64, zBase64, rozmiarZBase64, stanZBajtow, NAJWIEKSZY_PLIK, NAJWIECEJ_BAJTOW_NA_DOBE, NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE } from './pliki.mjs';
 import { sprawdzOko } from './oko.mjs';
 import { spisModulow, bezSpisu, brakujace, STRONA } from './moduly.mjs';
 import { UZYWA, UZYWA_NAJWIECEJ, uzyteWStanie } from './uzywa.mjs';
@@ -1640,6 +1640,8 @@ export class Srodowisko {
     // Słowo może nieść stan oka: co widział ten, kto je zostawił (worker/oko.mjs).
     const wadaOka = sprawdzOko(this, rodzaj, cechy);
     if (wadaOka) return blad(422, wadaOka.blad);
+    const wadaObrazow = sprawdzObrazySlowa(rodzaj, cechy);
+    if (wadaObrazow) return blad(422, wadaObrazow.blad);
     return { ok: true, ksztalt, nieznane };
   }
 
