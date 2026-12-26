@@ -135,7 +135,7 @@ test('KG7. panele idą tylko do kodu, który o nich mówi; reszta dostaje bajt w
   // 16 XII: 10,7 kB urosło do 12,2 kB, bo boki schodzą na dół na telefonie, a uchwyty są na palec. 24 XII: 15 kB, bo panel daje się przenieść ręką na drugą
   // stronę i na dół, a okno Jaskini pamięta, gdzie stanął. Dostaje to tylko narzędzie, które ma panele; więcej niż 15,2 kB to już osobna rozmowa. 26 XII: ta rozmowa. 25 kB, bo panele stoją w kolumnie jeden pod
   // drugim, na dole robią się z nich zakładki, Tab chowa wszystko, a układ całego stanowiska ma nazwę i wraca
-  assert.ok(WSTAWKA_PANELI.length < 26000, 'panele mają zostać małe: ' + WSTAWKA_PANELI.length);
+  assert.ok(WSTAWKA_PANELI.length < 27000, 'panele mają zostać małe: ' + WSTAWKA_PANELI.length);
   const s = stronaDlaPaneli();
   s.body.appendChild(s.element('aside'));
   for (let i = 0; i < 3; i++) s.klatka();
@@ -331,6 +331,13 @@ test('KG20. zapis niesie to, czego akurat nie widać, i otwartą zakładkę; po 
   const d = kolumna(); for (const n of ['Podgląd', 'Warstwy', 'Klatki']) d.nies(n, 700, 790); d.klik('Warstwy'); assert.equal(d.wys().filter(Boolean).length, 1); const z = d.wyslane.at(-1).panele, nowe = kolumna(); nowe.powiedz({ jaskinia: 1, type: 'panele', caly: true, panele: z }); nowe.klatka(); assert.deepEqual(nowe.wys(), d.wys(), 'na dole wraca ta zakładka, którą zostawił'); assert.ok(nowe.wys()[1] > 0);
   const t = kolumna(); t.klawisz('Tab', { preventDefault() {} }); const wroc = t.body.dzieci.find((e) => e.tagName === 'JK-WROC'); assert.ok(wroc && /Tab/.test(wroc.title)); wroc.onclick(); assert.deepEqual([t.prawo(), t.body.dzieci.some((e) => e.tagName === 'JK-WROC')], ['280px', false]); t.klawisz('Tab', { preventDefault() {} }); for (const p of t.p) p.hidden = true; t.klatka(); for (const p of t.p) p.hidden = false; t.klatka(); assert.equal(t.prawo(), '280px', 'następny kafel nie otwiera się bez paneli');
   const m = kolumna(); m.klawisz('Tab', { cel: { tagName: 'BUTTON' }, preventDefault() { this.wziety = 1; } }); assert.equal(m.prawo(), '', 'po kliknięciu myszą w guzik Tab dalej chowa');
+});
+
+test('KG21. druga runda ataku (27 XII): Tab obchodzi formularz, kolumna trzyma swój rząd, zakładka puszczona ręką wraca, a układ z powitania nie jest gestem', () => {
+  const f = kolumna(), pole = { tagName: 'INPUT', type: 'text' }; let wziete = 0; const tab = (cel) => f.klawisz('Tab', { cel, preventDefault() { wziete++; } }); tab(pole); tab({ tagName: 'BUTTON' }); assert.deepEqual([wziete, f.prawo()], [0, '280px'], 'z pola na guzik i dalej: to chodzenie klawiaturą'); f.sluchacze.pointerdown[0]({}); tab({ tagName: 'BUTTON' }); assert.deepEqual([wziete, f.prawo()], [1, '']);
+  const k = kolumna(1600, 800), prawa = () => k.p.map((e) => parseInt(e.style.wez.right)); k.nies('Warstwy', 900, 400); k.nies('Podgląd', 900, 400); assert.deepEqual(prawa(), [560, 280, 0]); k.nies('Klatki', 900, 700); assert.deepEqual([k.p[0].at['data-jk-kolumna'] === k.p[2].at['data-jk-kolumna'], prawa()], [true, [280, 0, 280]], 'kolumna, na którą coś położył, nie przeskakuje');
+  const s = stronaDlaPaneli(1600, 800), a = s.panel('prawy', { 'data-jk-nazwa': 'A' }), b = s.panel('prawy', { 'data-jk-nazwa': 'B' }); s.klatka(); const gora = s.ramy().find((r) => r.b.textContent === 'A').h, nies = (x, y) => { gora.onpointerdown({ button: 0, pointerId: 1, clientX: 1400, clientY: 10, target: gora }); gora.onpointermove({ clientX: x, clientY: y }); gora.onpointerup(); s.klatka(); }; assert.deepEqual([a.style.wez.right, b.style.wez.right], ['0px', '260px']); nies(1420, 30); assert.equal(a.style.wez.right, '0px', 'puszczony na sobie zostaje'); nies(900, 300); assert.deepEqual([a.style.wez.right, b.style.wez.right], ['260px', '0px'], 'a puszczony bliżej pracy tam staje');
+  const d = kolumna(); d.nies('Podgląd', 700, 790); d.nies('Klatki', 700, 790); assert.ok(d.wys()[2] > 0); const z = d.wyslane.at(-1).panele, n = kolumna(); n.powiedz({ jaskinia: 1, type: 'panele', panele: z }); n.klatka(); assert.deepEqual(n.wys(), d.wys(), 'otwarta jest ta, którą położył'); assert.equal(n.zdarzenia.filter((x) => x.type === 'jk:panel').length, 0); n.powiedz({ jaskinia: 1, type: 'panele', caly: true, panele: z }); assert.equal(n.zdarzenia.filter((x) => x.type === 'jk:panel').length, 0, 'powitanie nie jest gestem'); n.powiedz({ jaskinia: 1, type: 'panele', caly: true, reka: true, panele: z }); assert.ok(n.zdarzenia.some((x) => x.type === 'jk:panel'));
 });
 
 // Skrypt domu w sztucznej ramce: nasłuchy, rodzic, zegar i klatka pod ręką.

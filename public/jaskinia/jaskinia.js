@@ -13811,7 +13811,7 @@ function paneleCzyste(x) {
     const q = { z: p.z === true }; if (['lewy', 'prawy', 'dolny'].includes(p.s)) q.s = p.s;
     for (const k of ['r', 'w', 'b', 'h']) if (+p[k] >= 40 && +p[k] <= 4000) q[k] = Math.round(+p[k]);
     // the column it stands in, its place there, and whether the key brings it back open (worker/klocki-panele.mjs, 26 Dec)
-    if (napis(p.k)) q.k = p.k; if (+p.n >= 1 && +p.n <= 99) q.n = Math.round(+p.n); if (p.o) q.o = 1; if (+p.j === 1 || +p.j === 2) q.j = +p.j;
+    if (napis(p.k)) q.k = p.k; if (+p.n >= 1 && +p.n <= 9999) q.n = Math.round(+p.n); if (p.o) q.o = 1; if (+p.j === 1 || +p.j === 2) q.j = +p.j;
     out[n] = q;
   }
   return out;
@@ -13837,7 +13837,7 @@ const ukladPaneliWybrany = gid => { const n = typeof store === 'object' && store
 function ukladPaneliDaj(e, u) { // null: as the tool was made
   const w = L.wins[e.id]; if (!w || !e.gosc) return; const p = u ? paneleCzyste(u.p) : {};
   (w.st ||= {}).pn = { id: e.gosc.id, p, ...(u ? { u: u.n } : {}) }; // the factory one is a choice too: another window's later choice must not come in here after a reload
-  ustWpisz({ ['ukladWybrany.' + e.gosc.id]: u ? u.n : null }); persist(); liveTalk(e, { type: 'panele', panele: p, caly: true });
+  ustWpisz({ ['ukladWybrany.' + e.gosc.id]: u ? u.n : null }); persist(); liveTalk(e, { type: 'panele', panele: p, caly: true, reka: true }); // reka: his choice just now, so a tool that remembers its panels by itself hears it as a gesture; what comes with the greeting is not one
 }
 function ukladPaneliZapisz(e, nazwa) {
   const n = String(nazwa || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 40), w = L.wins[e.id]; if (!n || !w || !e.gosc) return false;
