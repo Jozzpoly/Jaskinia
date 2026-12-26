@@ -1,0 +1,9 @@
+#!/usr/bin/env node
+// Składa okno „Wyspa z ręki” ze źródeł (twarz/wyspa-z-reki/) w jeden plik, który dom wydaje jako narzędzie (public/narzedzia/wyspa-z-reki/guest.html).
+//   node tools/wyspa-zbuduj.mjs            # pisze plik
+//   node tools/wyspa-zbuduj.mjs --sprawdz  # nic nie pisze; kod 1, gdy plik nie odpowiada źródłom
+// Kod zostaje czytelny (bez skracania): w domu czyta go każdy agent. Skracają się tylko odstępy, których i tak nie ma.
+import { build } from 'esbuild'; import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'; import { join, dirname } from 'node:path'; import { fileURLToPath } from 'node:url';
+const KORZEN = join(dirname(fileURLToPath(import.meta.url)), '..'), Z = join(KORZEN, 'twarz', 'wyspa-z-reki'), CEL = join(KORZEN, 'public', 'narzedzia', 'wyspa-z-reki', 'guest.html'), lf = (t) => t.replace(/\r\n/g, '\n');
+export async function zloz() { const r = await build({ entryPoints: [join(Z, 'okno.mjs')], bundle: true, write: false, format: 'esm', target: 'es2022', charset: 'utf8', external: ['jaskinia/*'], legalComments: 'none', minifyWhitespace: true, minifySyntax: false, minifyIdentifiers: false }); return lf(readFileSync(join(Z, 'okno.html'), 'utf8')).replace('/*KOD*/', () => r.outputFiles[0].text.trim().replace(/<\/script/gi, '<\\/script')); }
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) { const html = await zloz(); if (process.argv.includes('--sprawdz')) { const jest = existsSync(CEL) ? lf(readFileSync(CEL, 'utf8')) : ''; if (jest !== html) { console.error('public/narzedzia/wyspa-z-reki/guest.html nie odpowiada źródłom: node tools/wyspa-zbuduj.mjs'); process.exit(1); } console.log('Wyspa z ręki odpowiada źródłom'); } else { mkdirSync(dirname(CEL), { recursive: true }); writeFileSync(CEL, html); console.log(Buffer.byteLength(html) + ' bajtów'); } }
