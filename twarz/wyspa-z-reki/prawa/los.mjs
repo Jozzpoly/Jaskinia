@@ -1,0 +1,4 @@
+// Los z ziarna: ten sam wszędzie. Te same funkcje co w „Nasionie” (opus-code/warsztat-2026-12-26/nasiono/src/wzrost.mjs).
+export const los = (a, b = 0, c = 0) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+export const nor = (a, b, c) => (los(a, b, c) + los(a, b, c + 1) + los(a, b, c + 2) - 1.5) * 2; // odchylenie 1
+export const sc = (t) => { t -= Math.floor(t); const q = Math.floor(t * 4), a = (t * 4 - q) * 1.5707963267948966, a2 = a * a, s = a * (1 - a2 / 6 * (1 - a2 / 20 * (1 - a2 / 42 * (1 - a2 / 72)))), c = 1 - a2 / 2 * (1 - a2 / 12 * (1 - a2 / 30 * (1 - a2 / 56 * (1 - a2 / 90)))); return q === 0 ? [c, s] : q === 1 ? [-s, c] : q === 2 ? [-c, -s] : [s, -c]; };
