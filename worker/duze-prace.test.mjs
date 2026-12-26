@@ -6,7 +6,8 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { postaw } from '../tools/dom-u-siebie.mjs';
 import { uczestnik, lacznik } from '../public/praca-wspolna.mjs';
-import { NAJWIECEJ_BAJTOW_STANU_NA_DOBE } from './pliki.mjs';
+import { CZESC_WOLNEGO } from './pliki.mjs';
+import { SUFIT_BAZY } from './budzet.mjs';
 
 const dom = await postaw({ port: 0, katalog: null, siec: false });
 after(() => dom.zamknij());
@@ -403,7 +404,7 @@ test('DP9. osobna pula stanów (pula=stan), ochrona przed plikami binarnymi, cis
     assert.equal(P._ciszaPunktu(), 120000, 'praca >256 KB ma 2-minutową ciszę automatycznych wersji');
 
     // 3. Wyczerpanie puli dużych stanów zatrzymuje pula=stan (429), ale NIE zamyka zwykłych plików ani kodu gości!
-    rdzen.ustawMeta(kluczStanu, String(NAJWIECEJ_BAJTOW_STANU_NA_DOBE - 10));
+    rdzen.ustawMeta(kluczStanu, String(Math.ceil(SUFIT_BAZY.miejsce * 0.75 * CZESC_WOLNEGO.miejsce / (1 - CZESC_WOLNEGO.miejsce)) + 1e6));
     const ponadStan = await wgrajBajty('jozz', { nowy: 'stan-ponad-limit-'.repeat(4) }, 'application/json', 'stan');
     assert.equal(ponadStan.status, 429, JSON.stringify(ponadStan));
     assert.match(ponadStan.blad, /dużych stanów prac/);
