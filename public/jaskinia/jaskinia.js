@@ -7760,7 +7760,7 @@ const EN = {
   'Wątek z tego': 'Thread from this',
   'Reaguj': 'React', 'Reakcja': 'Reaction', 'Emotka pod tym słowem': 'An emoji under this word', 'klik zdejmuje Twoją': 'click removes yours', '{0} od: {1}': '{0} from: {1}', 'Reaguje tu właściciel. Wejdź swoim linkiem albo odciskiem.': 'The owner reacts here. Come in with your link or fingerprint.', 'rozmowa: gość próbował reagować': 'conversation: a guest tried to react',
   'poprawione': 'edited',
-  'Popraw': 'Edit', 'Wiadomość usunięta': 'Message deleted', 'usunięcie wiadomości': 'deleting a message', 'Znika z rozmowy; zaraz po tym możesz to cofnąć': 'It leaves the talk; you can undo it right after',
+  'Popraw': 'Edit', 'Wiadomość usunięta': 'Message deleted', 'usunięcie wiadomości': 'deleting a message', 'Znika z rozmowy; zaraz po tym możesz to cofnąć': 'It leaves the talk; you can undo it right after', 'Nie udało się odczytać rozmowy, więc nic nie usunąłem. Spróbuj jeszcze raz.': 'The talk could not be read, so nothing was deleted. Try again.',
   'Przenieś do…': 'Move to…',
   'Popraw swoje słowo': 'Edit your word',
   'Ctrl+Enter zapisuje, Esc oddaje': 'Ctrl+Enter saves, Esc gives back',
@@ -9061,6 +9061,7 @@ const EN = {
   'Pójdą też Twoje słowa przy krokach:': 'Your words at the steps will go too:', 'Popraw słowo przy tym kroku': 'Change the word at this step', 'Powiedz, jak poszło: stanie przy tym kroku i pójdzie, gdy oddasz': 'Say how it went: it stays at this step and goes when you hand it back',
   'dopisz słowo': 'add a word', 'Słowo przy kroku: {0}': 'A word at the step: {0}', 'Jak poszło?': 'How did it go?', 'słowo przy kroku': 'a word at a step', 'usunięte słowo przy kroku': 'a word at a step removed',
   'wczoraj': 'yesterday', '{0} mies. temu': '{0} months ago', 'ponad rok temu': 'over a year ago', '{0} roku temu': x => String(x).replace(',', '.') + ' years ago', 'nr {0}': 'no. {0}', 'ostatnia zmiana': 'last change', 'do zagrania': 'to play',
+  'Tego tu nie wyślę: {0}. W Rozmowie idą obrazy; model albo dźwięk zostaw w oknie, które go czyta.': 'I will not send this here: {0}. A talk takes pictures; leave a model or a sound in the window that reads it.', 'Plik, którego nie umiem tu pokazać': 'A file I cannot show here', 'Rysunek, którego przeglądarka nie umie narysować': 'A drawing the browser cannot draw', 'Obraz od: {0}': 'Picture from: {0}', 'Zobacz w całości': 'See it whole', 'Otwórz osobno': 'Open on its own', 'Poprzedni obraz': 'Previous picture', 'Następny obraz': 'Next picture', 'Obraz z Rozmowy': 'Picture from the talk', 'przeglądarka nie umie otworzyć „{0}”': 'the browser cannot open “{0}”', 'obraz': 'picture', 'ten obraz nie mieści się w domu (najwyżej 1,5 MB)': 'this picture does not fit in the house (1.5 MB at most)', 'Nie wysyłaj: {0}': 'Do not send: {0}', 'Nie wysyłaj': 'Do not send', 'Zobaczy to każdy, kto wejdzie do Jaskini.': 'Everyone who enters Jaskinia will see it.', 'Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.': 'The owner leaves pictures in the house. You can go on writing text.', 'Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 1,5 MB. Wyślij klatkę albo dwie.': 'Recordings do not fit here yet: the house takes files up to 1.5 MB. Send a frame or two.', 'Do jednego słowa idzie najwyżej {0} obrazów.': 'One word takes {0} pictures at most.', 'Dodaj obraz (albo wklej go przez Ctrl+V, albo upuść na rozmowę)': 'Add a picture (or paste it with Ctrl+V, or drop it on the talk)', 'Dodaj obraz': 'Add a picture', 'Przygotowuję obraz…': 'Making the picture ready…', 'Słowo nie poszło: {0}. Tekst został w polu.': 'The word did not go: {0}. The text stays in the field.',
   // 26 Dec 2026: one place for his projects
   ' i ': ' and ', '{0} pokazują te same projekty co Start. Zdjąć obie zakładki?': '{0} show the same projects as Start. Take both tabs off?', '{0} pokazuje te same projekty co Start. Zdjąć tę zakładkę?': '{0} shows the same projects as Start. Take the tab off?',
   'Zdejmij': 'Take off', 'zdjęte zakładki: {0}': 'tabs taken off: {0}', '{0}: w koszu. Zostaje Start.': '{0}: in the trash. Start stays.',
@@ -24830,6 +24831,7 @@ function renderRozmowa(box, c) {
   const watek = h('section', { class: 'rz-w', 'aria-label': t('Wątek') }, stol), dwa = () => watek.classList.contains('dwa');
   // a narrow window shows the list first: the way to the field stands under it, where the field stands in a talk (25 Dec, somebody else's hand: „do pola jest jeszcze klik”, and which one it did not know)
   const napisz = h('button', { class: 'rz-napisz', type: 'button', hidden: !!st.watek, onclick: () => { ustaw({ watek: rzWszyscyId() }); stan.wymus = true; rysuj(); requestAnimationFrame(() => stol.querySelector('.rz-in')?.focus()); } }, h('span', { text: t('Napisz do nas wszystkich…') }), icon('t_wyslij', 16));
+  obUpusc(root); // a picture dropped on the talk goes to its field
   root.append(h('div', { class: 'rz-l' }, h('div', { class: 'rz-l-gor' }, szukaj, nowyKanalBtn), lista, napisz), watek);
   box.append(root);
   if (!c.przy) panelOkna(c, { root, panel: root.firstChild, strona: 'l', min: 200, max: 560, dom: 300, aktywny: () => !root.classList.contains('waski') }); // lista rozmów: szerokość ręką, T zwija (48-panele.js)
@@ -25193,7 +25195,9 @@ function renderRozmowa(box, c) {
     const el = h('div', { class: 'rz-s' + (dlugie ? ' zw' : ''), id: 'rz-' + s.id, 'data-id': s.id, 'data-w': s.wersja }); // its version: what the buttons under it hold
     if (na && poprzednie !== na.id) el.append(cytat(na));
     if (rzUsuniete(s)) { el.append(...rzPoUsunietym(s)); return el; } // 55h-popraw.js
-    el.append(h('div', { class: 'rz-tx' }, rzTresc(s.cechy.tresc)));
+    const obrazy = obPodSlowem(s); // 55j-obrazy.js
+    if (!obrazy || s.cechy.tresc !== OB_BEZ_SLOW) el.append(h('div', { class: 'rz-tx' }, rzTresc(s.cechy.tresc)));
+    if (obrazy) el.append(obrazy);
     const kogo = w.doCiebie && arr(s.cechy.wola).every(wlCzyWlasciciel) ? null : wlPozaTrescia(s); // 55f-wolanie.js
     if (kogo) el.append(kogo);
     const praca = typeof pracaPodSlowem === 'function' ? pracaPodSlowem(s, jeden ? String(c.id).replace(/~czat$/, '') : null) : null; // 52b-prace.js
@@ -25351,6 +25355,7 @@ function renderRozmowa(box, c) {
     const chip = c.przyPolu ? c.przyPolu() : jeden || m ? null : h('button', { class: 'rz-gdzie', type: 'button', 'aria-haspopup': 'menu', title: t('Zmień, gdzie leży Twoje słowo'), onclick: e => zmienGdzie(e.currentTarget, w, () => ta.value) },
       h('span', { text: !gdzieIdzie || gdzieIdzie.wszyscy ? t('do:') : gdzieIdzie.kanal ? t('kanał:') : gdzieIdzie.tytul ? t('wątek:') : t('przy:') }), h('b', { text: gdzieIdzie ? nazwaW(gdzieIdzie) : t('Wszyscy') }), icon('chev', 11));
     const wiersz = rzPole(ta, { chip, hint, wyslij: () => wyslij(), najwyzej: () => Math.max(72, (root.clientHeight || innerHeight) * 0.45) });
+    const obrazy = obPrzyPolu({ ta, wiersz, klucz, mowi: pokaz });
     ta.addEventListener('input', () => { zapiszSzkic(klucz, ta.value); if (!ta.value.trim()) zaczal = null; else if (m) zaczal ??= teraz(); });
     ta.addEventListener('focus', podpowiedz); wiersz.addEventListener('pointerenter', podpowiedz);
     ta.addEventListener('keydown', e => {
@@ -25367,7 +25372,7 @@ function renderRozmowa(box, c) {
     };
     const wyslij = () => {
       const tekst = ta.value.trim();
-      if (!tekst || stan.pisze) return;
+      if ((!tekst && !obrazy.ma()) || stan.pisze) return;
       if (!miejsceJa) {
         zapiszSzkic(klucz, ta.value);
         pokaz('zle', t('Zostało tylko w tej przeglądarce: do domu pisze właściciel. Wejdź swoim linkiem albo odciskiem, a tekst będzie tu czekał.'));
@@ -25377,7 +25382,7 @@ function renderRozmowa(box, c) {
       stan.pisze = true; wiersz.strzalka.disabled = true; pokaz('', t('Wysyłam do domu…'));
       let bezPracy = null;
       const op = 'jk-rz-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), na = lewe ? null : teraz();
-      const cechy = { tresc: tekst, dotyczy: (na && Array.isArray(na.cechy.dotyczy) && na.cechy.dotyczy.length ? na.cechy.dotyczy : w.dotyczy).slice(0, 20) };
+      const cechy = { tresc: tekst || OB_BEZ_SLOW, dotyczy: (na && Array.isArray(na.cechy.dotyczy) && na.cechy.dotyczy.length ? na.cechy.dotyczy : w.dotyczy).slice(0, 20) };
       if (na) cechy.odpowiada_na = na.id;
       else if (w.nowy) { cechy.watek = w.tytul; if (w.zeSlowa) cechy.odpowiada_na = w.zeSlowa; }
       else if (w.korzen) cechy.odpowiada_na = w.korzen;
@@ -25387,9 +25392,9 @@ function renderRozmowa(box, c) {
       // he goes on under his own word that nobody has answered: said to nobody it would lie in no agent's box (skrzynka: „do-wszystkich” takes no answers), so it goes to those the first one went to
       if (m && na && rzAutor(na).ja && !cechy.wola) cechy.wola = arr(na.cechy.wola).length ? na.cechy.wola : ['Wszyscy'];
       // spod narzędzia słowo zabiera samą pracę (52b-prace.js); bez niej i tak idzie
-      (c.praca ? c.praca() : Promise.resolve(null)).catch(() => null).then(p => { if (p && p.id) { cechy.praca = p.id; cechy.praca_wersja = p.wersja; } bezPracy = p && p.brak ? p.brak : null; }).then(() => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) }))
+      (c.praca ? c.praca() : Promise.resolve(null)).catch(() => null).then(p => { if (p && p.id) { cechy.praca = p.id; cechy.praca_wersja = p.wersja; } bezPracy = p && p.brak ? p.brak : null; }).then(() => obrazy.wgraj()).then(id => { if (id.length) cechy.pliki = id; }).then(() => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) }))
         .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
-        .catch(e => ({ status: 0, d: { blad: bezSieci(e) } }))
+        .catch(e => ({ status: 0, d: { blad: e && e.obraz ? e.message : bezSieci(e), obraz: !!(e && e.obraz) } }))
         .then(({ status, d }) => {
           stan.pisze = false;
           if (status >= 200 && status < 300 && d && d.ok !== false) {
@@ -25398,7 +25403,7 @@ function renderRozmowa(box, c) {
             if (w.nowy) { RZ.puste.delete(w.k); if (id) ustaw({ watek: 'w:' + id }); } else RZ.puste.delete(w.k);
             if (w.doCiebie && !cechy.odpowiada_na) ustaw({ watek: dom }); // it went to everybody: he sees it where it lies
             if (lewe && id) { stan.otwarte.set(w.doCiebie ? dom : w.k, id); lw.dol = true; puscCel(); rozwinPanel(); } // a new matter: open, and the newest on the list
-            zapiszSzkic(klucz, ''); if (!lewe) odp = null; stan.przewin = true;
+            zapiszSzkic(klucz, ''); obrazy.pusto(); if (!lewe) odp = null; stan.przewin = true;
             const dzw = wlCoZDzwonkiem(d); // „@wake”: kogo dzwonek naprawdę obudził (55f)
             stan.komunikat = [...(bezPracy ? ['zle', t('Doszło samo słowo ({0}). Praca nie poszła: {1}', rzGodzina(new Date().toISOString()), bezPracy)] : ['ok', dzw ? t('Doszło ({0}).', rzGodzina(new Date().toISOString())) + ' ' + dzw : t('Doszło: słowo leży w domu ({0}), agenci je widzą.', rzGodzina(new Date().toISOString()))]), moj, !bezPracy && !dzw];
             logEv(t('rozmowa: słowo przy {0}', nazwaW(w)));
@@ -25406,17 +25411,17 @@ function renderRozmowa(box, c) {
             rzCzytajKanaly(true);
             return rzCzytaj(true);
           }
-          const why = status === 401 || status === 403 ? t('Dom nie przyjął: pisze właściciel, a ta przeglądarka nie weszła drzwiami ({0}). Tekst został w polu.', status)
+          const why = d.obraz ? t('Słowo nie poszło: {0}. Tekst został w polu.', d.blad) : status === 401 || status === 403 ? t('Dom nie przyjął: pisze właściciel, a ta przeglądarka nie weszła drzwiami ({0}). Tekst został w polu.', status)
             : status === 0 || status >= 500 ? t('Dom nie odpowiedział ({0}). Tekst został w polu; spróbuj za chwilę.', d.blad || status)
               : t('Dom odmówił: {0}. Tekst został w polu.', String(d.blad || status).slice(0, 200));
           stan.komunikat = ['zle', why, moj];
           logEv(t('rozmowa: dom odmówił ({0})', status));
-          stan.wymus = true; rysuj(); if (status === 0 || status >= 500) poCiszy(why);
+          stan.wymus = true; rysuj(); if (!d.obraz && (status === 0 || status >= 500)) poCiszy(why);
           return null;
         });
     };
     podpowiedz();
-    return h('div', { class: 'rz-pisz' }, lewe ? null : pasekOdp(), wiersz, kom);
+    return h('div', { class: 'rz-pisz' }, lewe ? null : pasekOdp(), obrazy.el, wiersz, kom);
   }
   /* ---------- a wide window ---------- */
   const rozwinPanel = () => { if (panelN && panelN.stan().zw) panelN.ustaw({ zw: false }); };
@@ -25465,13 +25470,13 @@ function renderRozmowa(box, c) {
   function wierszTematu(nowe, m, on) {
     const s = m.doNiego ? m.doNiego.at(-1) : m.slowa[0], a = rzAutor(s), n = noweOd(m, widzialDo(m)).length, na = m.doNiego && s.cechy.odpowiada_na ? RZ.slowa.get(s.cechy.odpowiada_na) : null, st1 = rzStan(m), id = m.id, odp1 = m.slowa.length - 1;
     const kto = [...new Map(m.slowa.slice(1).map(x => { const y = rzAutor(x); return [y.imie, y]; })).values()].slice(-3);
-    const mowi = { on, n, kto: [a, ...kto].map(x => x.imie), ost: m.ost.id, kiedy: rzPadlo(s.utworzono), tekst: krotko(s), tytul: m.tytul, stan: st1, jezyk: prefs.lang,
+    const mowi = { on, n, kto: [a, ...kto].map(x => x.imie), ost: m.ost.id, kiedy: rzPadlo(s.utworzono), tekst: krotko(s), obraz: obPierwszy(s)?.klucz, tytul: m.tytul, stan: st1, jezyk: prefs.lang,
       ...(m.doNiego ? { gdzie: t('w: {0}', nazwaW(m.w)), na: na && '↪ ' + rzAutor(na).imie + ': ' + krotko(na).slice(0, 160) } : { odp1, ostatnia: odp1 && t('ostatnia: {0} {1}', rzAutor(m.ost).imie, rzGodzina(m.ost.utworzono)) }) };
     return taSama(nowe, id, mowi, () => h('button', { class: 'rz-te' + (on ? ' on' : '') + (n ? ' nowy' : ''), type: 'button', role: 'listitem', 'data-id': id, 'data-ost': mowi.ost, 'aria-current': on ? 'true' : null,
       onclick: e => { if (!e.detail && stan.temat === id && stol.offsetWidth) stol.querySelector('.rz-in')?.focus(); else otworzTemat(id); } }, // Enter on the open one: to its field
     rzAwatar(a, 28),
     h('span', { class: 'rz-te-g' }, h('b', { text: a.imie }), h('small', { text: mowi.kiedy }), n ? h('span', { class: 'rz-kropka' + (n > 1 ? ' n' : ''), title: t('nowe: {0}', n), text: n > 1 ? String(n) : '' }) : null),
-    h('span', { class: 'rz-te-x' }, m.tytul ? h('b', { text: m.tytul + ' ' }) : null, mowi.tekst),
+    h('span', { class: 'rz-te-x' }, m.tytul ? h('b', { text: m.tytul + ' ' }) : null, mowi.obraz && mowi.tekst === OB_BEZ_SLOW ? '' : mowi.tekst), obWTemacie(s),
     h('span', { class: 'rz-te-d' },
       m.doNiego ? [h('small', { class: 'rz-te-w', text: mowi.gdzie }), na ? h('small', { class: 'rz-te-na', text: mowi.na }) : null]
         : odp1 ? [h('span', { class: 'rz-te-kto', 'aria-hidden': 'true' }, ...kto.map(y => rzAwatar(y, 17))), h('small', { text: tn(odp1, 'odpowiedź', 'odpowiedzi', 'odpowiedzi') }), h('small', { class: 'rz-te-ost', text: mowi.ostatnia })] : null,
@@ -26516,7 +26521,7 @@ const rzUsuniete = s => typeof s.cechy.usuniete === 'string';
 const rzMaOdpowiedzi = id => [...RZ.slowa.values()].some(x => x.cechy.odpowiada_na === id && x.cechy.reakcja !== true);
 const rzOddaj = (id, wersja, slad) => rzRuch({ co: slad ? 'cofnij' : 'przywroc', rzecz: id, wersja }).then(({ ok, status }) => { rzCzytaj(true); if (!ok) jtoast(rzOdmowa(status), null, 6000); });
 /* first the newest words: an answer written a second ago in another window is not on this card yet, and without it the word would go out with no trace and leave that answer alone (Krzemień, 26 Dec) */
-const rzUsun = s => Promise.resolve(RZ.wait).then(() => rzCzytaj(true)).then(() => rzUsunTeraz(RZ.slowa.get(s.id) || s));
+const rzUsun = s => Promise.resolve(RZ.wait).then(() => rzCzytaj(true)).then(() => { if (RZ.blad) { jtoast(t('Nie udało się odczytać rozmowy, więc nic nie usunąłem. Spróbuj jeszcze raz.')); return false; } return rzUsunTeraz(RZ.slowa.get(s.id) || s); }); // a read that failed proves nothing: no move on old words (Krzemień, 26 Dec)
 function rzUsunTeraz(s) {
   const slad = rzMaOdpowiedzi(s.id), { dotyczy, odpowiada_na, watek } = s.cechy, wersja = Number.isInteger(s.wersja) ? s.wersja : 'dowolna';
   const cechy = { tresc: 'Wiadomość usunięta', usuniete: new Date().toISOString(), ...(dotyczy ? { dotyczy } : {}), ...(odpowiada_na ? { odpowiada_na } : {}), ...(watek ? { watek } : {}) };
@@ -26535,7 +26540,7 @@ const rzPoUsunietym = s => [h('div', { class: 'rz-tx', style: 'color:var(--ink-3
 function rzPoprawGuziki(s, a, o) {
   if (s.cechy.poprawione) o.ak.append(h('span', { class: 'rz-pop', style: 'color:var(--ink-3);font-style:italic', title: rzGodzina(s.cechy.poprawione), text: t('poprawione') }));
   if (!miejsceJa) return;
-  const usun = () => o.ak.append(h('button', { type: 'button', class: 'rz-usun', text: t('Usuń'), title: t('Znika z rozmowy; zaraz po tym możesz to cofnąć'), onclick: e => { e.currentTarget.disabled = true; rzUsun(s); } }));
+  const usun = () => o.ak.append(h('button', { type: 'button', class: 'rz-usun', text: t('Usuń'), title: t('Znika z rozmowy; zaraz po tym możesz to cofnąć'), onclick: e => { const b = e.currentTarget; b.disabled = true; rzUsun(s).then(o => { if (o === false) b.disabled = false; }); } }));
   if (!a.ja) { usun(); return; }
   const blad = (tx) => { o.el.querySelector('.rz-pop-bl')?.remove(); if (tx) o.ak.append(h('span', { class: 'rz-pop-bl', role: 'status', style: 'color:var(--bad, #e66)', text: tx })); };
   o.ak.append(h('button', { type: 'button', text: t('Popraw'), onclick: () => {
@@ -26716,6 +26721,170 @@ function doCiebieStart() {
   setInterval(() => { if (!document.hidden && (lsGet(KEY_RZ_WIDZ) || '') !== DC.widz) dcPokaz(); }, 1500); // he read something in „Rozmowa”: the number goes down
 }
 document.addEventListener('jk:wlasciciel', doCiebieStart); // he came in through the door on a page that was already open
+
+/* ---------- pictures in „Rozmowa” (26 Dec 2026, Opus Code) ----------
+   Jozz to Muse, 26 Dec: he wants to send pictures through Jaskinia, and pictures and charts from us instead of a wall of text. Until then a word carried text only, and the house held
+   no picture that anybody had said. Two ways for a word to show something, for not every body has hands for files:
+   - cechy.pliki: files of the house (plik/1). He pastes a picture (Ctrl+V), drops it on the talk or picks it; an agent with a disk does it with one command (dom.mjs <who> slowo).
+   - cechy.rysunek: a drawing written as text (SVG). An agent who has only the connector cannot carry bytes, but it can write a chart.
+   A drawing is shown only as an <img>: there the browser runs no script in it and lets it load nothing from outside.
+   What he sends lies where the word lies, so everybody who may read the word sees it; the strip over the field says so before he sends. A photograph is drawn anew before it goes, so
+   the place and the hour a telephone writes into it stay with him. A picture bigger than one file of the house (1,5 MB) becomes WebP, and smaller only when that is not enough.
+   Films do not fit yet: they need a store of their own. */
+ICONS.t_obraz = 'M2.5 3.5h11v9h-11z M2.5 11l3.2-3.4 2.4 2.4 2-1.8 3.4 3 M10.4 6.2h.1';
+const OB_NAJWIECEJ = 6, OB_RYSUNEK_ZNAKOW = 40000, OB_BOK = 2560, OB_BEZ_SLOW = '(obraz)';
+const OB_CZEKA = new Map();                                // the key of a draft → the pictures waiting over its field, for this page only
+const OB_ROBI = new Map();                                 // the same key → the pictures still being made ready: a big one takes a second, and Enter may come first (Krzemień, 26 Dec)
+const OB_NIE = new Set(), OB_MIARY = new Map();            // what did not load, and how big the others are: known after the first drawing, kept so that the next one is the same and nothing blinks
+const obZly = (co) => t('Tego tu nie wyślę: {0}. W Rozmowie idą obrazy; model albo dźwięk zostaw w oknie, które go czyta.', co);
+
+/* <obrazy> (worker/obrazy-w-slowie.test.mjs) */
+/* the text of a drawing as an address for <img>; null: this is not a drawing */
+function obAdresRysunku(tx) {
+  const s = typeof tx === 'string' ? tx.trim() : ''; if (!/^<svg[\s>]/i.test(s) || !/<\/svg>$/i.test(s) || s.length > OB_RYSUNEK_ZNAKOW) return null;
+  const glowa = s.slice(0, s.indexOf('>') + 1), pole = /\sviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(glowa), dodaj = [/\sxmlns\s*=/.test(glowa) ? '' : ' xmlns="http://www.w3.org/2000/svg"', pole && !/\s(width|height)\s*=/i.test(glowa) ? ` width="${+pole[1]}" height="${+pole[2]}"` : '']; // with no width of its own every drawing would be 300 pixels wide
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.replace(/^<svg/i, '<svg' + dodaj.join('')));
+}
+/* the pictures of a word: [{ klucz, src, plik }] */
+function obZeSlowa(cechy, id = '') {
+  const pliki = (Array.isArray(cechy && cechy.pliki) ? cechy.pliki : []).filter(x => typeof x === 'string' && /^[0-9a-z]{26}$/.test(x)).slice(0, 12), rys = obAdresRysunku(cechy && cechy.rysunek);
+  return [...pliki.map(x => ({ klucz: x, src: '/api/srodowisko/bajty?rzecz=' + x, plik: x })), ...(rys ? [{ klucz: 'r:' + id + ':' + rys.length, src: rys, plik: null }] : [])];
+}
+/* what of the clipboard or a drop is a picture for the talk. Text copied from a page or from Word brings a picture of itself along: then the text goes, as he expects */
+const obZSchowka = (dt) => (dt && !String(dt.getData('text/plain') || '').trim() ? [...(dt.files || [])].filter(f => /^image\//.test(f.type)) : []);
+/* </obrazy> */
+
+function obStyl() {
+  if (document.getElementById('ob-styl')) return;
+  document.head.append(h('style', { id: 'ob-styl', text: `
+.ob{--ob-h:150px;display:flex;flex-wrap:wrap;gap:6px;margin:5px 0 3px}.ob.ob-1{--ob-h:min(320px,44vh)}.rz.jeden .ob.ob-1{--ob-h:min(200px,30vh)}
+.ob-k{all:unset;box-sizing:border-box;display:block;max-width:100%;height:var(--ob-h);border:1px solid var(--rule);border-radius:8px;overflow:hidden;cursor:zoom-in;background:var(--plate)}
+.ob-k:hover{border-color:var(--ink-3)}.ob-k:focus-visible{outline:2px solid var(--hand)}
+.ob-k img{display:block;height:100%;min-width:60px;max-width:100%;object-fit:contain}
+.ob-k.ob-m{height:auto;width:calc(var(--ob-h)*var(--ob-r));aspect-ratio:var(--ob-r);min-width:44px;min-height:30px}.ob-k.ob-m img{width:100%;height:100%;min-width:0}.ob-k.ob-male{--ob-h:min(160px,30vh)}.ob-k.ob-male img{image-rendering:pixelated}
+.ob-nie{font-size:12.5px;color:var(--ink-3)}
+.rz-te>.ob-wt{display:block;height:48px;margin:3px 0 2px}.ob-wt img{display:block;height:100%;max-width:100%;border-radius:5px;object-fit:cover;object-position:left}
+.ob-czeka{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px!important;font-size:12px;color:var(--ink-3)}.ob-czeka[hidden]{display:none}
+.ob-cz{position:relative;flex:none;height:60px;border:1px solid var(--rule-2);border-radius:7px;overflow:hidden;background:var(--plate)}.ob-cz img{display:block;height:100%;min-width:40px;max-width:150px;object-fit:contain}
+.ob-cz button{all:unset;position:absolute;top:2px;right:2px;box-sizing:border-box;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;background:var(--ground);color:var(--ink);cursor:pointer;opacity:.85}.ob-cz button:hover{opacity:1}.ob-cz button:focus-visible{outline:2px solid var(--hand)}
+.jk.phone .ob-cz button{width:30px;height:30px}
+.ob-dodaj{all:unset;position:absolute;z-index:3;right:32px;bottom:1px;box-sizing:border-box;display:grid;place-items:center;width:28px;height:26px;margin:2px;border-radius:7px;cursor:pointer;color:var(--ink-3)}.ob-dodaj:hover{color:var(--ink);background:var(--plate-2)}.ob-dodaj:focus-visible{outline:2px solid var(--ink)}
+.rz-wiersz:has(>.ob-dodaj) textarea{padding-right:64px}.rz-wiersz:has(>.ob-dodaj) .rz-hint{right:66px}
+.jk.phone .ob-dodaj{right:44px;width:40px;height:36px}.jk.phone .rz-wiersz:has(>.ob-dodaj) textarea{padding-right:90px}
+@container pole (max-width:230px){.ob-dodaj{display:none}.rz-wiersz:has(>.ob-dodaj) textarea{padding-right:34px}}
+.rz-pisz.ob-nad .rz-wiersz{border-color:var(--hand);background:color-mix(in srgb,var(--hand) 12%,var(--plate))}
+.ob-duzy{position:fixed;inset:0;z-index:900;display:grid;grid-template-rows:minmax(0,1fr) auto;background:color-mix(in srgb,var(--ground) 94%,transparent);outline:0}
+.ob-pole{overflow:auto;display:grid;place-items:center;padding:14px;box-sizing:border-box;cursor:zoom-in}.ob-pole img{display:block;max-width:100%;max-height:100%;object-fit:contain}.ob-pole.ob-raz{place-items:safe center;cursor:zoom-out}.ob-pole.ob-raz img{max-width:none;max-height:none;image-rendering:auto}.ob-pole.ob-male img{image-rendering:pixelated!important}
+.ob-pas{display:flex;gap:10px;align-items:center;justify-content:center;padding:8px 14px 12px;font-size:13px;color:var(--ink-2)}
+` }));
+}
+
+const obMaly = m => !!m && m[0] <= 160 && m[1] <= 160; // a texture, a sprite: shown by whole pixels
+/* the frame takes the shape of the picture as soon as the shape is known */
+function obRama(el, m) { if (!m || !m[0] || !m[1]) return el; el.classList.add('ob-m'); el.classList.toggle('ob-male', obMaly(m)); el.style.setProperty('--ob-r', String(+(m[0] / m[1]).toFixed(4))); return el; }
+/* the pictures under a word (55c-rozmowa.js, slowoEl); null when it has none */
+function obPodSlowem(s) {
+  const l = obZeSlowa(s.cechy, s.id); if (!l.length) return null;
+  obStyl(); const kto = rzAutor(s).imie, dobre = l.filter(x => !OB_NIE.has(x.klucz));
+  return h('div', { class: 'ob' + (l.length === 1 ? ' ob-1' : '') }, ...l.map(x => {
+    if (OB_NIE.has(x.klucz)) return x.plik ? h('a', { class: 'ob-nie', href: '/rzecz/' + x.plik, text: t('Plik, którego nie umiem tu pokazać') }) : h('span', { class: 'ob-nie', text: t('Rysunek, którego przeglądarka nie umie narysować') });
+    const img = h('img', { alt: t('Obraz od: {0}', kto), loading: 'lazy', decoding: 'async', draggable: 'false' });
+    const el = h('button', { class: 'ob-k', type: 'button', title: t('Zobacz w całości'), onclick: () => obPokaz(dobre, dobre.indexOf(x), el, kto) }, img);
+    img.addEventListener('load', () => { if (img.naturalWidth) { OB_MIARY.set(x.klucz, [img.naturalWidth, img.naturalHeight]); obRama(el, OB_MIARY.get(x.klucz)); } });
+    img.addEventListener('error', () => { OB_NIE.add(x.klucz); rzRysuj(); });
+    img.src = x.src; return obRama(el, OB_MIARY.get(x.klucz));
+  }));
+}
+/* the first picture of a word, small, in the row of a matter: he finds the matter by it (55c-rozmowa.js, wierszTematu) */
+const obPierwszy = (s) => obZeSlowa(s.cechy, s.id).find(x => !OB_NIE.has(x.klucz)) || null;
+function obWTemacie(s) {
+  const x = obPierwszy(s); if (!x) return null; obStyl();
+  const el = h('span', { class: 'ob-wt' }, h('img', { src: x.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })); el.firstChild.addEventListener('error', () => { OB_NIE.add(x.klucz); el.remove(); }); return el;
+}
+/* one picture over the whole of Jaskinia: a click shows it pixel for pixel and back, arrows go to the next one, Escape or a click beside it closes */
+function obPokaz(lista, i, skad, kto) {
+  obStyl(); let nr = Math.max(0, i), raz = false;
+  const img = h('img', { alt: t('Obraz od: {0}', kto), draggable: 'false' }), pole = h('div', { class: 'ob-pole' }, img), opis = h('span'), osobno = h('a', { class: 'btn mini', target: '_blank', rel: 'noopener', text: t('Otwórz osobno') });
+  const wstecz = h('button', { class: 'btn mini', type: 'button', 'aria-label': t('Poprzedni obraz'), text: '←', onclick: () => idz(-1) }), dalej = h('button', { class: 'btn mini', type: 'button', 'aria-label': t('Następny obraz'), text: '→', onclick: () => idz(1) });
+  const el = h('div', { class: 'ob-duzy', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Obraz od: {0}', kto), tabindex: '-1' }, pole, h('div', { class: 'ob-pas' }, wstecz, opis, dalej, osobno, h('button', { class: 'btn mini', type: 'button', text: t('Zamknij'), onclick: () => zamknij() })));
+  const maly = () => img.naturalWidth > 0 && obMaly([img.naturalWidth, img.naturalHeight]);
+  const rysuj = () => {
+    pole.classList.toggle('ob-raz', raz); pole.classList.toggle('ob-male', maly()); const s = img.naturalWidth, w = img.naturalHeight;
+    const miesci = s ? Math.min((pole.clientWidth - 28) / s, (pole.clientHeight - 28) / w) : 1;
+    img.style.width = raz && s ? (maly() ? s * 4 : s) + 'px' : maly() ? Math.min(s * Math.max(1, Math.floor(miesci)), 1024) + 'px' : s && !lista[nr].plik ? Math.floor(s * miesci) + 'px' : ''; // a texture of 16 pixels is shown in whole multiples, a drawing fills the screen, for lines have no pixels
+    opis.textContent = kto + (s ? ` · ${s} × ${w}` : '') + (lista.length > 1 ? ` · ${nr + 1}/${lista.length}` : '');
+  };
+  const pokaz = () => { const x = lista[nr]; raz = false; img.src = x.src; osobno.hidden = !x.plik; if (x.plik) osobno.href = x.src; wstecz.hidden = dalej.hidden = lista.length < 2; rysuj(); };
+  const idz = (d) => { nr = (nr + d + lista.length) % lista.length; pokaz(); };
+  const zamknij = () => { el.remove(); if (skad && skad.isConnected) skad.focus({ preventScroll: true }); };
+  img.addEventListener('load', rysuj);
+  pole.addEventListener('click', e => { if (e.target !== img) { zamknij(); return; } const r = img.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; raz = !raz; rysuj(); if (raz) { pole.scrollLeft = x * img.offsetWidth - pole.clientWidth / 2; pole.scrollTop = y * img.offsetHeight - pole.clientHeight / 2; } });
+  el.addEventListener('keydown', e => {
+    e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); zamknij(); } else if (lista.length > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); idz(e.key === 'ArrowLeft' ? -1 : 1); }
+    else if (e.key === 'Tab') { const f = [...el.querySelectorAll('button,a')].filter(x => !x.hidden), k = f.indexOf(document.activeElement); e.preventDefault(); f[(k + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
+  });
+  (document.querySelector('.jk') || document.body).append(el); pokaz(); el.focus({ preventScroll: true });
+}
+
+/* one picture made ready for the house: { nazwa, u8, adres }. A PNG or a GIF that fits goes as it is, to the last pixel; everything else is drawn anew */
+async function obPrzygotuj(f) {
+  const surowe = new Uint8Array(await f.arrayBuffer()), typ = oknoTypPliku(surowe), kiedy = new Date(), dwie = n => String(n).padStart(2, '0');
+  const czas = `${kiedy.getFullYear()}-${dwie(kiedy.getMonth() + 1)}-${dwie(kiedy.getDate())} ${dwie(kiedy.getHours())}.${dwie(kiedy.getMinutes())}`;
+  const rdzen = !f.name || /^(image|obraz|blob)\.\w+$/i.test(f.name) ? t('Obraz z Rozmowy') + ' ' + czas : f.name.replace(/\.\w{1,5}$/, '').slice(0, 70); // the clipboard calls every picture image.png
+  const gotowe = (u8, kon) => ({ nazwa: rdzen + '.' + kon, u8, adres: URL.createObjectURL(new Blob([u8], { type: oknoTypPliku(u8) })) });
+  if ((typ === 'image/png' || typ === 'image/gif') && surowe.length <= OKNO_WGRYWA) return gotowe(surowe, typ.slice(6));
+  let mapa; try { mapa = await createImageBitmap(f); } catch { throw new Error(t('przeglądarka nie umie otworzyć „{0}”', f.name || t('obraz'))); }
+  try {
+    // a texture 32 pixels wide goes too (found by Astra, 26 Dec), and a small picture keeps every pixel: drawn anew only to drop what the camera wrote into the file
+    const dluzszy = Math.max(mapa.width, mapa.height), maly = dluzszy <= 640;
+    for (let bok = Math.max(320, Math.min(OB_BOK, dluzszy)), jakosc = 0.92; bok >= 320; bok = Math.round(bok * 0.75), jakosc = 0.86) {
+      const k = Math.min(1, bok / dluzszy), p = document.createElement('canvas'); p.width = Math.max(1, Math.round(mapa.width * k)); p.height = Math.max(1, Math.round(mapa.height * k));
+      const g = p.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(mapa, 0, 0, p.width, p.height);
+      const b = await new Promise(ok => p.toBlob(ok, maly ? 'image/png' : 'image/webp', jakosc)); if (b && b.size <= OKNO_WGRYWA) return gotowe(new Uint8Array(await b.arrayBuffer()), b.type === 'image/webp' ? 'webp' : 'png');
+    }
+  } finally { mapa.close(); }
+  throw new Error(t('ten obraz nie mieści się w domu (najwyżej 1,5 MB)'));
+}
+/* Pictures at the field (55c-rozmowa.js, pole). `el` stands over the field; ma(): there is something to send, or will be in a moment; wgraj(): waits for those still being made, lays them all in
+   the house and gives their ids, or says why not, and then the word does not go either; pusto(): the ones that went are gone.
+   mowi(kind, text) is the line of the field. The pictures wait under the key of the draft, so they stay when the talk is drawn anew */
+function obPrzyPolu({ ta, wiersz, klucz, mowi }) {
+  obStyl(); const lista = () => OB_CZEKA.get(klucz) || [], el = h('div', { class: 'ob-czeka', hidden: true });
+  const robi = () => OB_ROBI.has(klucz); let wyslane = [];
+  const rysuj = () => {
+    const l = lista(); el.hidden = !l.length && !robi(); wiersz.strzalka.classList.toggle('ob-ma', l.length > 0); wiersz.classList.toggle('pelny', !!ta.value.trim() || l.length > 0 || robi());
+    el.replaceChildren(...l.map(x => h('span', { class: 'ob-cz' }, h('img', { src: x.adres, alt: x.nazwa, title: x.nazwa + ' · ' + oknoRozmiar(x.u8.length) }), h('button', { type: 'button', 'aria-label': t('Nie wysyłaj: {0}', x.nazwa), title: t('Nie wysyłaj'), text: '×', onclick: () => { OB_CZEKA.set(klucz, lista().filter(y => y !== x)); URL.revokeObjectURL(x.adres); rysuj(); ta.focus({ preventScroll: true }); } }))),
+      ...(robi() ? [h('span', { class: 'ob-robi', text: t('Przygotowuję obraz…') })] : l.length ? [h('span', { text: t('Zobaczy to każdy, kto wejdzie do Jaskini.') })] : []));
+  };
+  const dodaj = async (pliki) => {
+    if (miejsceJa !== true) { mowi('zle', t('Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.')); return; }
+    const obrazy = pliki.filter(f => /^image\//.test(f.type) && f.type !== 'image/svg+xml'), film = pliki.find(f => /^video\//.test(f.type));
+    if (!obrazy.length) { mowi('zle', film ? t('Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 1,5 MB. Wyślij klatkę albo dwie.') : obZly(pliki.map(f => f.name).slice(0, 3).join(', '))); return; }
+    const miejsca = OB_NAJWIECEJ - lista().length; let zle = obrazy.length > miejsca ? t('Do jednego słowa idzie najwyżej {0} obrazów.', OB_NAJWIECEJ) : ''; mowi('', '');
+    const praca = (async () => { let blad = ''; for (const f of obrazy.slice(0, Math.max(0, miejsca))) { try { const x = await obPrzygotuj(f); OB_CZEKA.set(klucz, [...lista(), x]); rysuj(); } catch (err) { blad = String(err && err.message || err); } } return blad; })();
+    const razem = Promise.all([OB_ROBI.get(klucz), praca]).then(w => w.find(Boolean) || ''); OB_ROBI.set(klucz, razem); rysuj();
+    zle = (await razem) || zle; if (OB_ROBI.get(klucz) === razem) OB_ROBI.delete(klucz); rysuj();
+    if (zle) mowi('zle', zle); (ta.isConnected ? ta : null)?.focus({ preventScroll: true });
+  };
+  const plik = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, 'aria-hidden': 'true', tabindex: '-1' }); plik.addEventListener('change', () => { const f = [...plik.files]; plik.value = ''; if (f.length) dodaj(f); });
+  if (miejsceJa === true) wiersz.append(h('button', { class: 'ob-dodaj', type: 'button', title: t('Dodaj obraz (albo wklej go przez Ctrl+V, albo upuść na rozmowę)'), 'aria-label': t('Dodaj obraz'), onclick: () => plik.click() }, icon('t_obraz', 16)), plik);
+  ta.addEventListener('paste', e => { const f = obZSchowka(e.clipboardData); if (f.length) { e.preventDefault(); e.stopPropagation(); dodaj(f); } });
+  ta.addEventListener('input', () => { if (lista().length) wiersz.classList.add('pelny'); });
+  ta.obDodaj = dodaj; rysuj();
+  return { el, ma: () => robi() || lista().length > 0, pusto: () => { for (const x of wyslane) URL.revokeObjectURL(x.adres); const zostaly = lista().filter(x => !wyslane.includes(x)); wyslane = []; if (zostaly.length) OB_CZEKA.set(klucz, zostaly); else OB_CZEKA.delete(klucz); rysuj(); },
+    wgraj: async () => {
+      const blad = await OB_ROBI.get(klucz); if (blad) throw Object.assign(new Error(blad), { obraz: true });
+      wyslane = [...lista()]; const id = []; for (const x of wyslane) id.push(x.id ||= await plikDoDomu(x.u8, x.nazwa, {})); return id;
+    } }; // an id is kept: a word that did not go the first time does not lay its pictures twice
+}
+/* a picture dropped anywhere on the talk goes to its field, not to the materials (57-materialy.js, matDropAnywhere) */
+function obUpusc(root) {
+  const ma = e => [...(e.dataTransfer?.types || [])].includes('Files'), pole = e => (e.target.closest?.('.rz-stol, .rz-tm') || root).querySelector('.rz-in:not(.rz-pop-in)') || [...root.querySelectorAll('.rz-in:not(.rz-pop-in)')].at(-1);
+  const znak = ta => { for (const x of root.querySelectorAll('.rz-pisz.ob-nad')) if (!ta || !x.contains(ta)) x.classList.remove('ob-nad'); ta?.closest('.rz-pisz')?.classList.add('ob-nad'); };
+  root.addEventListener('dragover', e => { if (!ma(e)) return; const ta = pole(e); if (!ta) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; znak(ta); });
+  root.addEventListener('dragleave', e => { if (!root.contains(e.relatedTarget)) znak(null); });
+  root.addEventListener('drop', e => { if (!ma(e)) return; const ta = pole(e); znak(null); if (!ta || !ta.obDodaj) return; e.preventDefault(); e.stopPropagation(); ta.obDodaj([...e.dataTransfer.files]); });
+}
 
 /* ---------- Świat: the 3D runtime every 3D window shares (v6) ----------
    One three.js for the whole page (src/vendor/swiat3d.js: carried inside the build, started only when a 3D window first

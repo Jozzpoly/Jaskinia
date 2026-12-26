@@ -110,6 +110,19 @@ export function sprawdzPlik(s, rodzaj, cechy, stara = null, widzi = null) {
   return null;
 }
 
+// Słowo, które pokazuje (26 XII 2026): ile plików niesie i jak długi jest rysunek pisany tekstem. Lista słów idzie do każdej otwartej Rozmowy w całości,
+// więc rysunek bez granicy ważyłby u każdego, kto ją czyta.
+export const NAJWIECEJ_PLIKOW_SLOWA = 12, NAJDLUZSZY_RYSUNEK = 40000;
+export function sprawdzObrazySlowa(rodzaj, cechy) {
+  if (rodzaj !== 'slowo/1') return null;
+  if (Array.isArray(cechy.pliki) && cechy.pliki.length > NAJWIECEJ_PLIKOW_SLOWA) return { blad: `pliki: jedno słowo niesie najwyżej ${NAJWIECEJ_PLIKOW_SLOWA} plików, a ma ${cechy.pliki.length}` };
+  const r = cechy.rysunek;
+  if (typeof r !== 'string') return null;
+  if (r.length > NAJDLUZSZY_RYSUNEK) return { blad: `rysunek: ma ${r.length} znaków, a może mieć najwyżej ${NAJDLUZSZY_RYSUNEK}; większy obraz połóż jako plik/1 i wskaż w cesze pliki` };
+  if (!/^\s*<svg[\s>]/i.test(r) || !/<\/svg>\s*$/i.test(r)) return { blad: 'rysunek: ma być całym rysunkiem SVG, od <svg …> do </svg>, bez niczego przed nim i po nim' };
+  return null;
+}
+
 // Bajty pliku albo dużego stanu siedliska oczami czytającego (`w` to widok z srodowisko.dla). Odcisk, jeśli podany,
 // musi być odciskiem tej rzeczy (albo widocznej dla czytającego dawnej wersji tego siedliska); rzecz odłożona oddaje
 // bajty tylko temu, kto zna jej odcisk (czyli temu, kto wskazał ją, zanim została odłożona).

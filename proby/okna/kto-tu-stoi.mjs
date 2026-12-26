@@ -1,9 +1,9 @@
 // Próba ręki (24 XII 2026, Opus Code): mapa mówi, co na niej stoi, a z maszyny wraca się na mapę. Maszyna jest tu grą, o której Jaskinia nic nie wie: trzyma id mapy pod
 // własną nazwą (gdzieStoje) i niczego więcej nie dopisuje. Najpierw gość z linkiem, potem właściciel, który stawia maszynę obok mapy i przestawia ją na drugą.
 // node proby/okna/kto-tu-stoi.mjs <folder na zrzuty> [gosc|wlasciciel]      (dom próbny bez sieci stawia sobie sama; bez drugiego słowa idą obie części)
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import { readFileSync, rmSync } from 'node:fs'; import { naChwile } from '../../tools/na-chwile.mjs';
 import { otworz, pauza } from '../reka/cdp.mjs'; import { postaw } from '../../tools/dom-u-siebie.mjs';
-const [, , ZRZUTY = null, CZESC = 'obie'] = process.argv, katalog = mkdtempSync(join(tmpdir(), 'kto-tu-dom-')), dom = await postaw({ port: 0, katalog, siec: false }), H = { authorization: 'Bearer ' + dom.kluczAgenta };
+const [, , ZRZUTY = null, CZESC = 'obie'] = process.argv, katalog = naChwile('kto-tu-dom'), dom = await postaw({ port: 0, katalog, siec: false }), H = { authorization: 'Bearer ' + dom.kluczAgenta };
 const MASZYNA = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Maszyna próbna</title></head><body class="jk"><h2 id="n">Maszyna próbna</h2><p id="m"></p><button id="b" type="button">Przestaw na Małą wyspę</button><script>
 (async () => { const p = await jk.praca({ nazwa: 'Maszyna próbna', format: 'maszyna-probna/1', poczatek: { gdzieStoje: null, moc: 1 } }), $ = (x) => document.getElementById(x); let nr = 0;
   p.na(async (s) => { const ten = ++nr, m = s.gdzieStoje ? await jk.praca({ scena: s.gdzieStoje }).catch(() => null) : null; if (ten === nr) $('m').textContent = m ? 'Pod kołami: ' + m.nazwa + ', ' + Object.keys(m.stan.kolumny || {}).length + ' kolumn' : 'Bez mapy'; });

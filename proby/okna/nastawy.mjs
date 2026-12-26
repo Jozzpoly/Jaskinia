@@ -1,9 +1,9 @@
 // Próba ręki (24 XII 2026, Opus Code): cała droga jednej liczby. Agent dopisuje ją do pliku na swoim dysku, a w otwartej grze staje jej suwak i działa,
 // bez wczytywania i bez utraty miejsca. Gra z folderu (npm run dom -- --gra), wspólne nastawy z umowy okna (p.dopisz), trzymany klawisz i ciągnięty suwak.
 // node proby/okna/nastawy.mjs <folder na zrzuty>      (dom próbny stawia sobie sama)
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import { writeFileSync, rmSync } from 'node:fs'; import { naChwile } from '../../tools/na-chwile.mjs'; import { join } from 'node:path';
 import { otworz, pauza } from '../reka/cdp.mjs'; import { postaw, graZFolderu } from '../../tools/dom-u-siebie.mjs';
-const [, , ZRZUTY = null] = process.argv, katalog = mkdtempSync(join(tmpdir(), 'nastawy-dom-')), gra = mkdtempSync(join(tmpdir(), 'nastawy-gra-')), plik = (n, t) => writeFileSync(join(gra, n), t);
+const [, , ZRZUTY = null] = process.argv, katalog = naChwile('nastawy-dom'), gra = naChwile('nastawy-gra'), plik = (n, t) => writeFileSync(join(gra, n), t);
 plik('index.html', `<!doctype html><title>Kropka</title><style>html,body{margin:0;height:100%;background:#101522}canvas{display:block}</style><canvas id="p" width="900" height="500"></canvas><script type="module">
 import { POCZATEK, OPIS } from './nastawy.js'; import { krok } from './ruch.js';
 const p = await jk.praca({ nazwa: 'Kropka', format: 'kropka/1', poczatek: POCZATEK, opis: OPIS }), c = document.querySelector('#p').getContext('2d'), k = { x: 100, y: 250 }, wcisniete = new Set();

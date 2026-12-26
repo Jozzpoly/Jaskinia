@@ -1,9 +1,9 @@
 // Próba ręki (24 XII 2026, Opus Code): gra pod własnym adresem, która nic nie wie o Jaskini, dostaje jedną linijkę (jk.js). Dwa rodzaje: z suwakami na
 // swojej stronie i z liczbami w obiekcie. Suwak Jaskini rusza grę, Ctrl+Z cofa, odświeżenie niczego nie gubi, a poza Jaskinią gra jest taka jak była.
 // node proby/okna/podpieta-gra.mjs <folder na zrzuty>      (dom próbny i serwer z grą stawia sobie sama)
-import { createServer } from 'node:http'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import { createServer } from 'node:http'; import { rmSync } from 'node:fs'; import { naChwile } from '../../tools/na-chwile.mjs';
 import { otworz, pauza } from '../reka/cdp.mjs'; import { postaw } from '../../tools/dom-u-siebie.mjs';
-const [, , ZRZUTY = null] = process.argv, katalog = mkdtempSync(join(tmpdir(), 'podpieta-dom-')), dom = await postaw({ port: 0, katalog, siec: false }), LINIJKA = (co, kiedy = '') => `${kiedy}if (parent !== window) import('${dom.adres}/jaskinia/jk.js').then(() => jk.podepnij(${co}), () => {});`, STYL = '<style>html,body{margin:0;height:100%;background:#1c2733;color:#dde}canvas{display:block}</style>';
+const [, , ZRZUTY = null] = process.argv, katalog = naChwile('podpieta-dom'), dom = await postaw({ port: 0, katalog, siec: false }), LINIJKA = (co, kiedy = '') => `${kiedy}if (parent !== window) import('${dom.adres}/jaskinia/jk.js').then(() => jk.podepnij(${co}), () => {});`, STYL = '<style>html,body{margin:0;height:100%;background:#1c2733;color:#dde}canvas{display:block}</style>';
 const STRONY = {
   '/suwaki/': `<!doctype html><html lang="pl"><head><title>Fale — próba</title>${STYL}</head><body><canvas id="c" width="800" height="300"></canvas><fieldset><legend>Woda</legend><label>Wysokość <output id="o">40</output> cm <input id="wys" type="range" min="0" max="200" step="5" value="40"></label><label><input id="wiatr" type="checkbox"> Wiatr</label></fieldset>
     <label>Barwa <input id="barwa" type="color" value="#3366cc"></label><label>Pora <select id="pora"><option value="d">dzień</option><option value="n">noc</option></select></label><label data-jk-pomin>Tylko w grze <input id="swoje" type="range" value="3"></label>
