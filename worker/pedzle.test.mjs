@@ -1,7 +1,7 @@
 // Pędzle bez ekranu (twarz/pedzle.mjs): odcienie, odciski, ręka, rozsypanie i „więcej takich”. 26 XII 2026, Opus czatu. Ręka: proby/reka/pedzle.cjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PEDZLE, odcien, rampaOd, lab, losuj, ruszPedzel, rozsyp, wiecejTakich, krata, spokojnyBrzeg, uklad, pedzelZ, jedenOdcisk, kraty } from '../twarz/pedzle.mjs';
+import { PEDZLE, odcien, rampaOd, lab, losuj, ruszPedzel, rozsyp, wiecejTakich, krata, spokojnyBrzeg, uklad, pedzelZ, jedenOdcisk, kraty, GENY, pokolenie, dziecko, losoweGeny, kafelZGenow, pedzelZGenow, wygladKafla } from '../twarz/pedzle.mjs';
 import { przepiszZ, zPrzepisu } from '../twarz/warsztat-tekstur.mjs';
 import { piksele, mapa } from '../twarz/tekstury.mjs';
 
@@ -65,4 +65,19 @@ test('cegły, deski, płytki, bruk, dachówki i krata zachowują układ, trawa i
   // fuga zostaje fugą: średnia każdego wiersza odmiany jest taka jak we wzorze. Bez układu cegły rozsypywały się w gruz (wersja z 26 XII, 19:04)
   const c = zKafla('cegla'), wiersze = (S) => Math.max(...Array.from({ length: 32 }, (_, y) => { let a = 0, b = 0; for (let x = 0; x < 32; x++) { a += c(S[y * 32 + x])[3] / 32; b += c(y * 32 + x)[3] / 32; } return Math.abs(a - b); })), S = wiecejTakich(32, 32, c, { los: 4 }), gruz = wiecejTakich(32, 32, c, { los: 4, kroki: [] });
   assert.ok(wiersze(S) < 0.06, 'z układem ' + wiersze(S)); assert.ok(wiersze(gruz) > 0.15, 'bez układu ' + wiersze(gruz)); assert.ok([...S].filter((q, i) => q !== i).length > 300, 'a cegły i tak zamieniają się miejscami');
+});
+
+// Hodowla (27 XII 2026, Opus Code). Ręka: proby/reka/hodowla.cjs.
+const geny = (f) => Object.fromEntries(Object.entries(GENY.trawa).map(([k, [a, b]]) => [k, f(a, b)])), dobry = (k, w, h) => { assert.deepEqual(Object.keys(k.px).sort(), Array.from({ length: h }, (_, y) => String(y).padStart(2, '0'))); for (const t of Object.values(k.px)) { assert.equal(t.length, w); for (const z of t) assert.match(k.barwy[z], /^#[0-9a-f]{6}$/); } for (const t of Object.values(k.wys)) assert.match(t, new RegExp(`^[0-9a-f]{${w}}$`)); assert.equal(piksele({ bok: w, kafle: [{ id: 'x', ...k }] }, { id: 'x', ...k }).length, w * h * 4); };
+test('każdy gen z zakresu, także z samego brzegu, daje cały kafel i cały pędzel', () => {
+  const l = losuj(3), wszystkie = [geny((a) => a), geny((a, b) => b), geny((a, b) => (a + b) / 2), ...Array.from({ length: 60 }, () => losoweGeny('trawa', l))];
+  for (const g of wszystkie) { dobry(kafelZGenow('trawa', g, { los: 2, barwa: '#3d6b2a' }), 32, 32); const p = { id: 'p', nazwa: 'Trawa', ...pedzelZGenow('trawa', g, { barwa: '#3d6b2a' }) }; assert.equal(p.odciski.length, 10); for (const o of p.odciski) { assert.ok(o.w <= 32 && o.h <= 32 && o.px.length === o.h && o.wys.length === o.h); for (const t of o.px) for (const z of t) assert.ok(z === '.' || o.barwy[z]); } assert.ok(rozsyp(p, { w: 32, h: 32 }).length > 0); }
+  dobry(kafelZGenow('trawa', wszystkie[2], { w: 16, h: 16, barwa: '#000000' }), 16, 16); dobry(kafelZGenow('trawa', wszystkie[2], { w: 64, h: 64, barwa: '#ffffff' }), 64, 64);
+});
+test('pokolenie jest zawsze to samo z tego samego losu, różne w środku, a rodzice stoją pierwsi', () => {
+  const a = pokolenie({ los: 4 }), b = pokolenie({ los: 4 }); assert.deepEqual(a, b); assert.equal(a.length, 24); assert.equal(new Set(a.map((q) => JSON.stringify(q.kafel.px))).size, 24);
+  const rodzice = [a[3].geny, a[8].geny].map((g) => Object.fromEntries(Object.entries(g).map(([k, v]) => [k, Math.round(v * 1000) / 1000]))), c = pokolenie({ los: 5, rodzice }); assert.deepEqual(c.slice(0, 2).map((q) => q.geny), rodzice); for (const { geny: g } of c) for (const [k, [od, dd]] of Object.entries(GENY.trawa)) assert.ok(g[k] >= od - 1e-9 && g[k] <= dd + 1e-9, k);
+  const bliscy = (l) => { const w = l.map((q) => wygladKafla(q.kafel)); return w.reduce((s, x, i) => s + Math.min(...w.filter((_, j) => j !== i).map((y) => Math.hypot(...x.map((v, n) => v - y[n])))), 0) / w.length; }, l = losuj(77), los = Array.from({ length: 24 }, () => ({ kafel: kafelZGenow('trawa', losoweGeny('trawa', l), { los: 4 }) })); assert.ok(bliscy(a) > bliscy(los) * 1.2, `${bliscy(a)} wobec ${bliscy(los)}`);
+  const duze = pokolenie({ los: 4, w: 64, h: 64 }); assert.deepEqual(duze.map((q) => q.geny), a.map((q) => q.geny), 'duży kafel dostaje te same rośliny'); assert.equal(duze[0].kafel.w, 64);
+  const d = dziecko('trawa', [{ dlugosc: 5 }], losuj(1)); assert.ok(Object.values(d).every(Number.isFinite), 'rodzic bez jakiegoś genu, zapisany dawniej, dalej ma dzieci');
 });
