@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 const TU = dirname(fileURLToPath(import.meta.url)), KORZEN = resolve(TU, '../..'), arg = process.argv.slice(2);
 const STALE = 'https://raw.githubusercontent.com/Jozzpoly/Jozz-Cave-Workbench/e58dfc0b214e6f6294e4fcf8010536098eb75412/dane/library.json', zywe = arg.indexOf('--zywe-dane') >= 0 && arg.splice(arg.indexOf('--zywe-dane'), 1).length > 0;
 const opcja = (n, brak) => { const i = arg.indexOf('--' + n); return i < 0 ? brak : arg.splice(i, 2)[1]; };
-const [ktora, zIlu] = opcja('czesc', '1/1').split('/').map(Number), ZRZUTY = resolve(opcja('zrzuty', mkdtempSync(join(tmpdir(), 'reka-')))), PORT = +opcja('port', 8971), CZAS = 300e3;
+const [ktora, zIlu] = opcja('czesc', '1/1').split('/').map(Number), ZRZUTY = resolve(opcja('zrzuty', null) ?? mkdtempSync(join(tmpdir(), 'reka-'))), PORT = +opcja('port', 8971), CZAS = 300e3;
 // argumenty prób, które piszą je po swojemu; klik.mjs i wersje.mjs prowadzą Edge albo Chrome z systemu, a prawdziwa-mysz/ prawdziwą mysz
 const INACZEJ = { oc: [], liczniki: [], 'czeka-prosby': ['OUT'], 'gry-ta-sama-strona': ['OUT'], 'jedna-odpowiedz': ['OUT'], nr: ['OUT'], 'telefon-gra': ['OUT'], 'telefon-uciete': ['OUT'], wejscia: ['OUT'] };
 const proby = readdirSync(TU).filter((f) => f.endsWith('.cjs')).map((f) => f.slice(0, -4)).sort().map((nazwa) => {

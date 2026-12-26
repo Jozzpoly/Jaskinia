@@ -2,9 +2,9 @@
 // Prawdziwa mysz i klawisze: klik w pole pasa pod grą, litery, Enter, klik w grę, suwak obok. Gra liczy życie z czasu, więc postój i skok widać w liczbach.
 // Skok to długość postoju w jednej klatce (tu parę sekund); pół sekundy zostaje na zajęty komputer.
 // node proby/okna/gra-czeka.mjs [folder na zrzuty]      (dom próbny i serwer z grą stawia sobie sama; ok. minuty)
-import { createServer } from 'node:http'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import { createServer } from 'node:http'; import { rmSync } from 'node:fs'; import { naChwile } from '../../tools/na-chwile.mjs';
 import { otworz, pauza } from '../reka/cdp.mjs'; import { postaw } from '../../tools/dom-u-siebie.mjs';
-const [, , ZRZUTY = null] = process.argv, katalog = mkdtempSync(join(tmpdir(), 'czeka-dom-')), dom = await postaw({ port: 0, katalog, siec: false });
+const [, , ZRZUTY = null] = process.argv, katalog = naChwile('czeka-dom'), dom = await postaw({ port: 0, katalog, siec: false });
 const GRA = (linijka) => `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Potwory</title><style>body{margin:0;background:#141a24}canvas{display:block;width:100vw;height:100vh}</style></head><body><canvas id="c"></canvas><script>
 const G = window.G = { id: Math.random(), czas: 0, naj: 0, klatek: 0, ciosy: 0, bomba: 0, tempo: 1, trzyma: {}, ost: performance.now() }, c = document.getElementById('c'), g = c.getContext('2d');
 addEventListener('keydown', (e) => { G.trzyma[e.code] = 1; }); addEventListener('keyup', (e) => { delete G.trzyma[e.code]; }); setInterval(() => { G.ciosy++; }, 100); (function b() { G.bomba++; setTimeout(b, 300); })();
