@@ -52,7 +52,7 @@ export const RZECZY = {
 
 // Drzewa, które naprawdę wyrosły („Nasiono” Opusa Code): `gat` i kolejne odmiany z drzewa/drzewa.bin. Dawne „sosna” i „dab” z reguł zostają dla ruchów z wersją 1; `nowe` mówi, czym jest ich wersja 2.
 const zywe = (gat, n, odm, r, las, h, cien) => ({ v: 1, n, odm, gat, pudlo: [-5, -1, -5, 5, h, 5], srodek: [0, 0, 0], r, las, cien, dno: 3 });
-Object.assign(RZECZY, { sosnaZ: zywe('sosna', 'Sosna', 5, 1.5, 4.2, 13.5, 0.4), swierkZ: zywe('swierk', 'Świerk', 5, 1.5, 4, 13, 0.55), dabZ: zywe('dab', 'Dąb', 5, 2.4, 6, 11, 0.55), brzozaZ: zywe('brzoza', 'Brzoza', 5, 1.3, 4.2, 11.5, 0.35), leszczynaZ: zywe('leszczyna', 'Leszczyna', 4, 1, 3.4, 3, 0.45) });
+Object.assign(RZECZY, { sosnaZ: zywe('sosna', 'Sosna', 5, 1.5, 4.2, 13.5, 0.4), swierkZ: zywe('swierk', 'Świerk', 5, 1.5, 4, 13, 0.55), dabZ: zywe('dab', 'Dąb', 5, 2.4, 6, 11, 0.55), brzozaZ: zywe('brzoza', 'Brzoza', 5, 1.3, 4.2, 12.6, 0.35), leszczynaZ: zywe('leszczyna', 'Leszczyna', 4, 1, 3.4, 3, 0.45) });
 for (const [a, b] of [['sosna', 'sosnaZ'], ['dab', 'dabZ']]) { RZECZY[a].v = 2; RZECZY[a].nowe = b; }
 
 // Światło rzeczy liczy się raz, z garści promieni w jej własnej siatce: ile nieba widać z każdej ściany i ile dochodzi z lampy. Miejsce na ziemi go nie zmienia, cień od słońca dochodzi osobno.
