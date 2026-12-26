@@ -9088,7 +9088,7 @@ const EN = {
   'grupy zmienione gdzie indziej: {0}': 'groups changed elsewhere: {0}', 'podział {0} zmieniony gdzie indziej': 'the {0} division changed elsewhere', 'poziom': 'wide', 'pion': 'tall', '1 poprawka reguły z drugiej strony': '1 correction of the rule from the other side',
   'poprawki reguły z drugiej strony: {0}': 'corrections of the rule from the other side: {0}', ': przyjąłem tamte; Twoje wersje można przywrócić': ': I took those; your versions can be brought back',
   'Układ paneli': 'Panel layout', 'Układ paneli…': 'Panel layout…', 'także prawym przyciskiem na pasku panelu': 'also with the right button on a panel’s bar', 'Fabryczny': 'Factory', 'tak, jak narzędzie zostało zrobione': 'the way the tool was made',
-  'zmieniony od zapisania': 'changed since it was saved', 'Zapisz w „{0}”': 'Save in “{0}”', 'Zapisz jako nowy…': 'Save as new…', 'Układ „{0}” zapisany.': 'Layout “{0}” saved.', 'Wrócił jako „{0}”, bo nazwa jest już zajęta.': 'It came back as “{0}”, for the name is taken.',
+  'zmieniony od zapisania': 'changed since it was saved', 'Zapisz w „{0}”': 'Save in “{0}”', 'Zapisz jako nowy…': 'Save as new…', 'Układ „{0}” zapisany.': 'Layout “{0}” saved.', 'zapisany pod tą samą nazwą w innym miejscu': 'saved under the same name elsewhere', 'Wrócił jako „{0}”, bo nazwa jest już zajęta.': 'It came back as “{0}”, for the name is taken.',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -13825,41 +13825,51 @@ function paneleOdNarzedzia(e, d) {
 function paneleDlaNarzedzia(e, mow = m => liveTalk(e, m)) {
   if (!e.gosc) return; const pn = L.wins[e.id]?.st?.pn; if (pn && pn.id === e.gosc.id) { mow({ type: 'panele', panele: paneleCzyste(pn.p) }); return; }
   const u = ukladPaneliWybrany(e.gosc.id), w = L.wins[e.id]; if (!u || !w) return; // a window he has not set yet starts as he likes this tool to stand, and from then on that is its own: what the menu says of it and what it saves (Astra, 26 Dec)
-  (w.st ||= {}).pn = { id: e.gosc.id, p: paneleCzyste(u.p), u: u.n }; persist(); mow({ type: 'panele', panele: paneleCzyste(u.p), caly: true });
+  (w.st ||= {}).pn = { id: e.gosc.id, p: paneleCzyste(u.p), u: u.k }; persist(); mow({ type: 'panele', panele: paneleCzyste(u.p), caly: true });
 }
 /* ---------- his layouts of the panels, by name (26 Dec 2026, Opus Code) ----------
    „tak jak mogę przesuwać i zmieniac rozmiary okien, tak powinienem wewnątrz okien też” (15 Dec) and „Presety bedę robił ja sam” (18 Nov). A layout belongs to the tool, not to the window:
-   one entry in what he sets (store.ust: ukladPaneli.<tool>:<name>), so it goes to all his devices and two of them never write over each other's. The one he took last is how a new window of
-   this tool opens. Three things that are not one (Astra, 26 Dec): what this window shows (st.pn), what he took last, for new windows (ukladWybrany), and what lies under a name. The right button on any panel's bar opens the list; so does the menu of a window whose panels he has set. */
+   it lies in what he sets (store.ust), so it goes to all his devices. Every saving is an entry of its own (ukladPaneli.<tool>:<id> = { n: name, p, z: the ones it took the place of }) and
+   nothing ever writes over it: saved under one name on two devices without the network, both stay, the later under the name and the other beside it. Under the name itself the later one won and
+   the other was gone without a word (Krzemień, 27 Dec). The one he took last is how a new window of this tool opens. Three things that are not one (Astra, 26 Dec): what this window shows
+   (st.pn), what he took last, for new windows (ukladWybrany), and what lies under a name. The right button on any panel's bar opens the list; so does the menu of a window whose panels he has set. */
 const paneleSlad = p => { const c = paneleCzyste(p); return JSON.stringify(Object.keys(c).sort().map(k => [k, c[k]])); }; // the house keeps the names in its own order
-const ukladyPaneli = gid => { const od = 'ukladPaneli.' + gid + ':'; return Object.entries(obj(store.ust)).filter(([k, x]) => k.startsWith(od) && x && x.w && typeof x.w === 'object').map(([k, x]) => ({ n: k.slice(od.length), p: paneleCzyste(x.w.p) })).sort((a, b) => a.n.localeCompare(b.n, 'pl')); };
-const ukladPaneliWybrany = gid => { const n = typeof store === 'object' && store ? obj(store.ust)['ukladWybrany.' + gid]?.w : null; return typeof n === 'string' ? ukladyPaneli(gid).find(u => u.n === n) || null : null; };
+function ukladyPaneli(gid) {
+  const od = 'ukladPaneli.' + gid + ':', l = Object.entries(obj(store.ust)).filter(([k, x]) => k.startsWith(od) && x && x.w && typeof x.w === 'object' && typeof x.w.n === 'string' && x.w.n).map(([k, x]) => ({ k: k.slice(od.length), n: x.w.n.slice(0, 40), p: paneleCzyste(x.w.p), z: arr(x.w.z).filter(y => typeof y === 'string'), t: x.t })).sort((a, b) => b.t - a.t || (a.k < b.k ? 1 : -1)); // the later one keeps the name, on every device the same one
+  const zajete = new Set(l.map(u => u.n)), byly = new Set(); for (const u of l) { if (byly.has(u.n)) { let i = 2; while (zajete.has(u.n.slice(0, 36) + ' ' + i)) i++; u.n = u.n.slice(0, 36) + ' ' + i; u.obok = true; zajete.add(u.n); } byly.add(u.n); }
+  return l.sort((a, b) => a.n.localeCompare(b.n, 'pl', { numeric: true }));
+}
+const ukladPaneliTen = (l, k) => (typeof k === 'string' && (l.find(u => u.k === k) || l.find(u => u.z.includes(k)))) || null; // the one meant, also when it has been saved anew since, here or elsewhere
+const ukladPaneliWybrany = gid => (typeof store === 'object' && store ? ukladPaneliTen(ukladyPaneli(gid), obj(store.ust)['ukladWybrany.' + gid]?.w) : null), ukladPaneliKlucz = (gid, k) => 'ukladPaneli.' + gid + ':' + k;
 function ukladPaneliDaj(e, u) { // null: as the tool was made
   const w = L.wins[e.id]; if (!w || !e.gosc) return; const p = u ? paneleCzyste(u.p) : {};
-  (w.st ||= {}).pn = { id: e.gosc.id, p, ...(u ? { u: u.n } : {}) }; // the factory one is a choice too: another window's later choice must not come in here after a reload
-  ustWpisz({ ['ukladWybrany.' + e.gosc.id]: u ? u.n : null }); persist(); liveTalk(e, { type: 'panele', panele: p, caly: true, reka: true }); // reka: his choice just now, so a tool that remembers its panels by itself hears it as a gesture; what comes with the greeting is not one
+  (w.st ||= {}).pn = { id: e.gosc.id, p, ...(u ? { u: u.k } : {}) }; // the factory one is a choice too: another window's later choice must not come in here after a reload
+  ustWpisz({ ['ukladWybrany.' + e.gosc.id]: u ? u.k : null }); persist(); liveTalk(e, { type: 'panele', panele: p, caly: true, reka: true }); // reka: his choice just now, so a tool that remembers its panels by itself hears it as a gesture; what comes with the greeting is not one
 }
 function ukladPaneliZapisz(e, nazwa) {
   const n = String(nazwa || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 40), w = L.wins[e.id]; if (!n || !w || !e.gosc) return false;
-  const gid = e.gosc.id, pn = w.st?.pn, p = pn && pn.id === gid ? paneleCzyste(pn.p) : {}, bylo = ukladyPaneli(gid).find(u => u.n === n);
-  const k = 'ukladPaneli.' + gid + ':' + n; ustWpisz({ [k]: { p }, ['ukladWybrany.' + gid]: n }); (w.st ||= {}).pn = { id: gid, p, u: n }; persist(); const zap = obj(store.ust)[k]?.t;
-  jtoast(t('Układ „{0}” zapisany.', n), bylo && paneleSlad(bylo.p) !== paneleSlad(p) ? { label: t('Cofnij'), act: () => { if (obj(store.ust)[k]?.t === zap) ustWpisz({ [k]: { p: bylo.p } }); else ukladPaneliOddaj(gid, bylo); } } : null); return true;
+  const gid = e.gosc.id, wyb = 'ukladWybrany.' + gid, pn = w.st?.pn, p = pn && pn.id === gid ? paneleCzyste(pn.p) : {}, bylo = ukladyPaneli(gid).find(u => u.n === n), k = Date.now().toString(36) + Math.random().toString(36).slice(2, 7), tu = ukladPaneliKlucz(gid, k);
+  ustWpisz({ [tu]: { n, p, ...(bylo ? { z: [bylo.k, ...bylo.z].slice(0, 8) } : {}) }, ...(bylo ? { [ukladPaneliKlucz(gid, bylo.k)]: null } : {}), [wyb]: k }); (w.st ||= {}).pn = { id: gid, p, u: k }; persist();
+  jtoast(t('Układ „{0}” zapisany.', n), bylo && paneleSlad(bylo.p) !== paneleSlad(p) ? { label: t('Cofnij'), act: () => {
+    if (!obj(store.ust)[tu]?.w) { ukladPaneliOddaj(gid, bylo); return; } // saved anew since: that stays, this one comes back beside it
+    ustWpisz({ [tu]: null, [ukladPaneliKlucz(gid, bylo.k)]: { n, p: bylo.p, z: bylo.z }, ...(obj(store.ust)[wyb]?.w === k ? { [wyb]: bylo.k } : {}) }); for (const x of Object.values(L.wins)) if (x.st?.pn?.u === k) x.st.pn.u = bylo.k; persist();
+  } } : null); return true;
 }
 // what comes back when its name has been taken since (another window, another device) stands under a name beside it; nothing written later is written over (Astra, 26 Dec)
 function ukladPaneliOddaj(gid, u) {
   const zajete = new Set(ukladyPaneli(gid).map(x => x.n)); let n = u.n; for (let i = 2; zajete.has(n); i++) n = u.n.slice(0, 36) + ' ' + i;
-  ustWpisz({ ['ukladPaneli.' + gid + ':' + n]: { p: u.p } }); if (n !== u.n) jtoast(t('Wrócił jako „{0}”, bo nazwa jest już zajęta.', n)); return n;
+  ustWpisz({ [ukladPaneliKlucz(gid, u.k)]: { n, p: u.p } }); if (n !== u.n) jtoast(t('Wrócił jako „{0}”, bo nazwa jest już zajęta.', n)); return u.k;
 }
 // taking one away touches the last choice only when it was this one, and giving it back never stands over a choice made since
 function ukladPaneliUsun(gid, u) {
-  const wyb = 'ukladWybrany.' + gid, byl = obj(store.ust)[wyb]?.w === u.n; ustWpisz({ ['ukladPaneli.' + gid + ':' + u.n]: null, ...(byl ? { [wyb]: null } : {}) }); const zap = obj(store.ust)[wyb]?.t;
-  jtoast(t('Układ „{0}” usunięty.', u.n), { label: t('Cofnij'), act: () => { const n = ukladPaneliOddaj(gid, u); if (byl && obj(store.ust)[wyb]?.t === zap) ustWpisz({ [wyb]: n }); } });
+  const wyb = 'ukladWybrany.' + gid, byl = ukladPaneliWybrany(gid)?.k === u.k; ustWpisz({ [ukladPaneliKlucz(gid, u.k)]: null, ...(byl ? { [wyb]: null } : {}) }); const zap = obj(store.ust)[wyb]?.t;
+  jtoast(t('Układ „{0}” usunięty.', u.n), { label: t('Cofnij'), act: () => { const k = ukladPaneliOddaj(gid, u); if (byl && obj(store.ust)[wyb]?.t === zap) ustWpisz({ [wyb]: k }); } });
 }
 function ukladyPaneliPozycje(e) {
-  const gid = e.gosc.id, pn = L.wins[e.id]?.st?.pn, moj = pn && pn.id === gid && Object.keys(paneleCzyste(pn.p)).length ? pn : null, l = ukladyPaneli(gid), ten = moj && l.find(u => u.n === moj.u), inny = ten && paneleSlad(ten.p) !== paneleSlad(moj.p);
+  const gid = e.gosc.id, pn = L.wins[e.id]?.st?.pn, moj = pn && pn.id === gid && Object.keys(paneleCzyste(pn.p)).length ? pn : null, l = ukladyPaneli(gid), ten = moj && ukladPaneliTen(l, moj.u), inny = ten && paneleSlad(ten.p) !== paneleSlad(moj.p);
   const nowy = () => promptPop(null, t('Nazwa układu'), '', v => ukladPaneliZapisz(e, v), false, oknoPunkt(e, 40, 40));
   return [{ head: t('Układ paneli') },
-    ...l.map(u => ({ label: u.n, desc: u === ten && inny ? t('zmieniony od zapisania') : null, icon: 'splitRow', checked: u === ten && !inny, act: () => ukladPaneliDaj(e, u) })),
+    ...l.map(u => ({ label: u.n, desc: u === ten && inny ? t('zmieniony od zapisania') : u.obok ? t('zapisany pod tą samą nazwą w innym miejscu') : null, icon: 'splitRow', checked: u === ten && !inny, act: () => ukladPaneliDaj(e, u) })),
     { label: t('Fabryczny'), desc: t('tak, jak narzędzie zostało zrobione'), icon: 'reset', checked: !moj, act: () => ukladPaneliDaj(e, null) }, { sep: true },
     ten && inny ? { label: t('Zapisz w „{0}”', ten.n), icon: 'check', act: () => ukladPaneliZapisz(e, ten.n) } : null,
     { label: t('Zapisz jako nowy…'), icon: 'plus', disabled: !moj || l.length >= 20, act: nowy },
