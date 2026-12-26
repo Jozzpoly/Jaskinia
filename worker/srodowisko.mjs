@@ -346,8 +346,11 @@ const SPIS_SCHEMAT = [
      utworzyl TEXT NOT NULL, utworzono INTEGER NOT NULL, zmienil TEXT NOT NULL, zmieniono INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS rzeczy_rodzaj ON rzeczy (rodzaj, odlozone, zmieniono DESC, id)`,
   `CREATE INDEX IF NOT EXISTS rzeczy_obszar ON rzeczy (obszar)`,
-  // Pytanie "co zmieniło się po akcie N" zadaje każda otwarta strona po każdej zmianie: bez indeksu czytałoby cały spis.
+  // Pytanie „co zmieniło się po akcie N” zadaje każda otwarta strona po każdej zmianie: bez indeksu czytałoby cały spis.
   `CREATE INDEX IF NOT EXISTS rzeczy_akt ON rzeczy (akt)`,
+  // Pytanie „co zmieniło się po akcie N w jednym rodzaju” zadają skrzynka, migawki i rozmowa: sam indeks rzeczy_akt
+  // przeglądał wszystkie akty innych rodzajów między dwoma słowami, a tutaj baza skacze wprost do (rodzaj, akt > N).
+  `CREATE INDEX IF NOT EXISTS rzeczy_rodzaj_akt ON rzeczy (rodzaj, akt)`,
   `CREATE TABLE IF NOT EXISTS odniesienia (od TEXT NOT NULL, cecha TEXT NOT NULL, cel TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS odniesienia_cel ON odniesienia (cel)`,
   `CREATE INDEX IF NOT EXISTS odniesienia_od ON odniesienia (od)`,
@@ -365,6 +368,23 @@ const SPIS_SCHEMAT = [
   // spisu go nie rusza; w wywozie Miejsca jeszcze go nie ma (po przeprowadzce wszystko byłoby nieprzeczytane).
   `CREATE TABLE IF NOT EXISTS przeczytane (adresat TEXT NOT NULL, rzecz TEXT NOT NULL, kiedy INTEGER NOT NULL, PRIMARY KEY (adresat, rzecz)) WITHOUT ROWID`,
 ];
+
+// Porcjowana migawka prostego spisu (26 XII 2026): rozmowa, spis słów, skrzynka (najnowsze) i kanał „Wszyscy” zjadały ponad
+// połowę dobowej puli odczytów domu (3,15 mln / 5 mln przed północą), bo 827 słów zajmuje ~1,47 MB i nie mieści się na dłuższą
+// metę w jednym wierszu meta. Dzielimy je na porcje <= 240 KB w meta („pochodne:”, nie idą do wywozu) i dopisujemy świeże zmiany
+// w małym ogonie nagłówka; po MIGAWKA_SPISU_OGON zmianach porcje składają się na nowo.
+const MIGAWKA_SPISU_RODZAJE = new Set(['slowo/1']);
+const MIGAWKA_SPISU_MAX = 2000;
+const MIGAWKA_SPISU_OKNO = 1000;
+const MIGAWKA_SPISU_PORCJA = 240000;
+const MIGAWKA_SPISU_OGON = 40;
+const MIGAWKA_SPISU_LIMIT = 4800000;
+const porownajZmienione = (a, b) => (a.zmieniono < b.zmieniono ? 1 : a.zmieniono > b.zmieniono ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const kopiaRzeczy = (x) => {
+  const c = x.cechy ? { ...x.cechy } : {};
+  if (Array.isArray(c.dotyczy)) c.dotyczy = [...c.dotyczy];
+  return { ...x, cechy: c };
+};
 
 export class Srodowisko {
   constructor(rdzen, { podglad = false } = {}) {
@@ -633,17 +653,29 @@ export class Srodowisko {
       const glowny = zle.includes(null);
       if (glowny) war.push('r.obszar IS NOT NULL');
       if (ids.length) {
-        // jednym parametrem (json_each), nie po jednym na obszar: przy kilkudziesięciu zamkniętych obszarach spis gościa i /co-tu-jest
-        // padały na prawdziwej bazie, która przyjmuje najwyżej 100 parametrów (niezależny atak, 17 XII 2026)
-        const pyt = 'SELECT value FROM json_each(?)', lista = JSON.stringify(ids);
-        war.push(glowny ? `r.obszar NOT IN (${pyt})` : `(r.obszar IS NULL OR r.obszar NOT IN (${pyt}))`);
-        par.push(lista);
-        // Sam obszar jest rzeczą i leży w obszarze NADRZĘDNYM, więc powyższy warunek go nie zasłania: zamknięty
-        // skarbiec dalej stałby na liście z nazwą i ustawieniami. Obszar, do którego ktoś nie ma wstępu, nie jest
-        // dla niego wymieniony - inaczej "nie widzisz" znaczy tylko "nie widzisz zawartości", a nazwa bywa treścią.
-        // (Znalezione atakiem na własną granicę pod żywym adresem, 17 XI.)
-        war.push(`r.id NOT IN (${pyt})`);
-        par.push(lista);
+        if (ids.length <= 12) {
+          // Do 12 zamkniętych obszarów zwykłe NOT IN (?, …) zamiast json_each(?): w SQLite Durable Object wirtualna tabela
+          // json_each dolicza wiersze do rowsRead za każdy sprawdzany wiersz wyniku (26 XII 2026: agent płacił ponad dwa razy
+          // więcej niż właściciel za te same 827 słów). Powyżej 12 zostaje json_each, żeby przy dziesiątkach zamkniętych obszarów
+          // nie uderzyć w limit 100 parametrów na zapytanie (niezależny atak, 17 XII 2026).
+          const pyt = ids.map(() => '?').join(', ');
+          war.push(glowny ? `r.obszar NOT IN (${pyt})` : `(r.obszar IS NULL OR r.obszar NOT IN (${pyt}))`);
+          par.push(...ids);
+          war.push(`r.id NOT IN (${pyt})`);
+          par.push(...ids);
+        } else {
+          // jednym parametrem (json_each), nie po jednym na obszar: przy kilkudziesięciu zamkniętych obszarach spis gościa i /co-tu-jest
+          // padały na prawdziwej bazie, która przyjmuje najwyżej 100 parametrów (niezależny atak, 17 XII 2026)
+          const pyt = 'SELECT value FROM json_each(?)', lista = JSON.stringify(ids);
+          war.push(glowny ? `r.obszar NOT IN (${pyt})` : `(r.obszar IS NULL OR r.obszar NOT IN (${pyt}))`);
+          par.push(lista);
+          // Sam obszar jest rzeczą i leży w obszarze NADRZĘDNYM, więc powyższy warunek go nie zasłania: zamknięty
+          // skarbiec dalej stałby na liście z nazwą i ustawieniami. Obszar, do którego ktoś nie ma wstępu, nie jest
+          // dla niego wymieniony - inaczej „nie widzisz” znaczy tylko „nie widzisz zawartości”, a nazwa bywa treścią.
+          // (Znalezione atakiem na własną granicę pod żywym adresem, 17 XI.)
+          war.push(`r.id NOT IN (${pyt})`);
+          par.push(lista);
+        }
       }
     }
     return { war, par };
@@ -693,7 +725,11 @@ export class Srodowisko {
     if (typeof szukaj === 'string' && szukaj.trim()) { war.push('instr(r.szukane, ?) > 0'); par.push(szukaj.trim().toLocaleLowerCase('pl')); } // instr, nie LIKE: wzorzec ponad 50 bajtów jest pod adresem błędem, a tu wkleja się całe zdania
     // INDEXED BY zamiast nadziei na planistę: gdyby indeksu aktu zabrakło, zapytanie padnie głośno (i sprawdziany
     // z nim), zamiast po cichu wrócić do czytania całego wycinka przy każdej zmianie w każdej otwartej stronie.
-    const zrodlo = poAkcie ? 'rzeczy r INDEXED BY rzeczy_akt' : 'rzeczy r';
+    // Dla pojedynczego pełnego rodzaju (np. slowo/1 po akcie N) indeks rzeczy_rodzaj_akt omija akty wszystkich innych rodzajów.
+    const jedenRodzaj = typeof rodzaj === 'string' && rodzaj.includes('/') && RODZAJ_LUB_NAZWA.test(rodzaj);
+    const zrodlo = poAkcie
+      ? (jedenRodzaj && (rodzaje === null || rodzaje === undefined) ? 'rzeczy r INDEXED BY rzeczy_rodzaj_akt' : 'rzeczy r INDEXED BY rzeczy_akt')
+      : 'rzeczy r';
     // Goły spis: pytanie bez rodzaju, wycinka, obszaru, cech i szukania, czyli „pokaż, co tu jest, od najświeższego”.
     // Żaden indeks nie stoi po czasie zmiany, więc takie pytanie przeglądało i sortowało CAŁĄ tabelę, żeby oddać choćby
     // jedną rzecz (pod żywym adresem 25 XII 2026: 12 344 wiersze przy ile=1 i tyle samo przy ile=1000, a bez pola= ok. 25,8 tys.;
@@ -703,12 +739,203 @@ export class Srodowisko {
     return { gdzie: war.length ? 'WHERE ' + war.join(' AND ') : '', par, trzebaTresci, zrodlo, goly };
   }
 
+  // Zbiór ukrytych obszarów jako stabilny klucz pamięci pochodnej (wspólny dla wszystkich czytających, którzy widzą to samo).
+  _kluczOczu(dla) {
+    const zle = dla === undefined ? null : this._niewidoczneDla(dla);
+    const oczy = zle ? zle.map((x) => x ?? '-').sort().join() : '';
+    let h1 = 2166136261, h2 = 33554467;
+    for (let k = 0; k < oczy.length; k++) {
+      const c = oczy.charCodeAt(k);
+      h1 = Math.imul(h1 ^ c, 16777619);
+      h2 = Math.imul(h2 ^ c, 2654435761);
+    }
+    return { zle, oczy, skrot: (h1 >>> 0).toString(16) + '-' + (h2 >>> 0).toString(16) };
+  }
+
+  // Czy po akcie `po` ruszyła się choć jedna rzecz któregoś ze wskazanych pełnych rodzajów (pokryte przez indeks rzeczy_rodzaj_akt).
+  _ruszyloSieRodzaje(po, rodzaje) {
+    const od = po | 0;
+    for (const r of rodzaje) {
+      if (this.q(`SELECT 1 AS jest FROM rzeczy INDEXED BY rzeczy_rodzaj_akt WHERE rodzaj = ? AND akt > ? LIMIT 1`, r, od).length) return true;
+    }
+    return false;
+  }
+
+  // Porcjowana, przyrostowa migawka żywych rzeczy jednego rodzaju, oczami czytającego.
+  // Zwraca { oczy, lista, pelna } albo null, gdyby lista nie zmieściła się w bezpieczniku rozmiaru.
+  _spisSlowaMigawka(rodzaj, dla) {
+    const nr = this.ostatniNr(), pok = this.pokolenie(), teraz = this.r.teraz();
+    const { zle, oczy, skrot } = this._kluczOczu(dla);
+    const klucz = 'pochodne:spis:' + rodzaj + ':' + skrot;
+    if (this._migSpis && this._migSpis.nr === nr && this._migSpis.pok === pok) {
+      const traf = this._migSpis.mapa.get(klucz);
+      if (traf && traf.oczy === oczy) return traf;
+    }
+    const widzi = (x) => !x.odlozone && (!zle || !(zle.includes(x.obszar ?? null) || zle.includes(x.id)));
+    const zapamietaj = (wynik) => {
+      if (!this._migSpis || this._migSpis.nr !== nr || this._migSpis.pok !== pok) this._migSpis = { nr, pok, mapa: new Map() };
+      this._migSpis.mapa.set(klucz, wynik);
+      return wynik;
+    };
+    const podziel = (lista) => {
+      const porcje = [];
+      let biez = [], dl = 2, razem = 0;
+      for (const x of lista) {
+        const s = JSON.stringify(x);
+        if (s.length > MIGAWKA_SPISU_LIMIT) return null;
+        if (biez.length && dl + s.length + 1 > MIGAWKA_SPISU_PORCJA) {
+          const p = '[' + biez.join(',') + ']';
+          porcje.push(p);
+          razem += p.length;
+          biez = [s];
+          dl = 2 + s.length;
+        } else {
+          biez.push(s);
+          dl += s.length + (biez.length > 1 ? 1 : 0);
+        }
+      }
+      if (biez.length) {
+        const p = '[' + biez.join(',') + ']';
+        porcje.push(p);
+        razem += p.length;
+      }
+      return razem <= MIGAWKA_SPISU_LIMIT ? porcje : null;
+    };
+    const zapiszPorcje = (lista, pelna, od, starePorcje = 0) => {
+      let cel = lista, czyPelna = pelna;
+      let porcje = podziel(cel);
+      if (!porcje && czyPelna && cel.length > MIGAWKA_SPISU_OKNO) {
+        cel = cel.slice(0, MIGAWKA_SPISU_OKNO);
+        czyPelna = false;
+        porcje = podziel(cel);
+      }
+      try {
+        if (!porcje) {
+          this.r.usunMeta(klucz);
+          for (let i = 0; i < starePorcje; i++) this.r.usunMeta(klucz + ':p' + i);
+        } else {
+          for (let i = 0; i < porcje.length; i++) this.r.ustawMeta(klucz + ':p' + i, porcje[i]);
+          for (let i = porcje.length; i < starePorcje; i++) this.r.usunMeta(klucz + ':p' + i);
+          this.r.ustawMeta(klucz, JSON.stringify({ v: 1, oczy, pok, akt: nr, od, pelna: czyPelna, porcje: porcje.length, ogon: [], usuniete: [] }));
+        }
+      } catch { /* zapis pochodnej nie może zepsuć czytania */ }
+      return zapamietaj({ oczy, lista: cel, pelna: czyPelna });
+    };
+    const czytajPorcje = (ile) => {
+      const baza = [];
+      for (let i = 0; i < ile; i++) {
+        const raw = this.r.meta(klucz + ':p' + i);
+        if (typeof raw !== 'string') return null;
+        let cz;
+        try { cz = JSON.parse(raw); } catch { return null; }
+        if (!Array.isArray(cz)) return null;
+        for (const x of cz) baza.push(x);
+      }
+      return baza;
+    };
+    const zloz = (baza, ogon, usuniete) => {
+      const mapa = new Map(baza.map((x) => [x.id, x]));
+      for (const id of usuniete) mapa.delete(id);
+      for (const x of ogon) mapa.set(x.id, x);
+      return [...mapa.values()].sort(porownajZmienione);
+    };
+
+    let m = null;
+    try { m = JSON.parse(this.r.meta(klucz) || 'null'); } catch { m = null; }
+    const wazny = m && m.v === 1 && m.oczy === oczy && m.pok === pok
+      && Number.isSafeInteger(m.akt) && m.akt <= nr
+      && Number.isInteger(m.porcje) && m.porcje >= 0
+      && Array.isArray(m.ogon) && Array.isArray(m.usuniete)
+      && (teraz - m.od < 86400000);
+
+    if (wazny) {
+      if (m.akt === nr) {
+        const baza = czytajPorcje(m.porcje);
+        if (baza !== null) {
+          const lista = m.ogon.length || m.usuniete.length ? zloz(baza, m.ogon, m.usuniete) : baza;
+          return zapamietaj({ oczy, lista, pelna: !!m.pelna });
+        }
+      } else {
+        const ruszone = this.q(
+          `SELECT r.*, z.tresc FROM rzeczy r INDEXED BY rzeczy_rodzaj_akt JOIN zapisy z ON z.id = r.zapis WHERE r.rodzaj = ? AND r.akt > ?`,
+          rodzaj, m.akt,
+        ).map((x) => this._zWiersza(x));
+        if (!ruszone.length) {
+          const baza = czytajPorcje(m.porcje);
+          if (baza !== null) {
+            const lista = m.ogon.length || m.usuniete.length ? zloz(baza, m.ogon, m.usuniete) : baza;
+            return zapamietaj({ oczy, lista, pelna: !!m.pelna });
+          }
+        } else {
+          const baza = czytajPorcje(m.porcje);
+          if (baza !== null) {
+            const ogMapa = new Map(m.ogon.map((x) => [x.id, x]));
+            const usZbior = new Set(m.usuniete);
+            let przebuduj = false;
+            let obecne = null;
+            if (!m.pelna) {
+              obecne = new Set(baza.map((x) => x.id));
+              for (const id of usZbior) obecne.delete(id);
+              for (const id of ogMapa.keys()) obecne.add(id);
+            }
+            for (const x of ruszone) {
+              if (widzi(x)) {
+                usZbior.delete(x.id);
+                ogMapa.set(x.id, x);
+              } else {
+                if (!m.pelna && obecne.has(x.id)) { przebuduj = true; break; }
+                ogMapa.delete(x.id);
+                usZbior.add(x.id);
+              }
+            }
+            if (!przebuduj) {
+              const ogon = [...ogMapa.values()], usuniete = [...usZbior];
+              const lista = zloz(baza, ogon, usuniete);
+              if (!m.pelna || lista.length > MIGAWKA_SPISU_MAX) {
+                return zapiszPorcje(lista.slice(0, MIGAWKA_SPISU_OKNO), false, m.od, m.porcje);
+              }
+              const nagTekst = JSON.stringify({ v: 1, oczy, pok, akt: nr, od: m.od, pelna: true, porcje: m.porcje, ogon, usuniete });
+              if (ogon.length + usuniete.length < MIGAWKA_SPISU_OGON && nagTekst.length <= MIGAWKA_SPISU_PORCJA) {
+                try { this.r.ustawMeta(klucz, nagTekst); } catch { /* jak wyżej */ }
+                return zapamietaj({ oczy, lista, pelna: true });
+              }
+              return zapiszPorcje(lista, true, m.od, m.porcje);
+            }
+          }
+        }
+      }
+    }
+
+    const { gdzie, par } = this._warunek({ rodzaj, odlozone: 'nie', dla });
+    const pobrane = this.q(
+      `SELECT r.*, z.tresc FROM rzeczy r JOIN zapisy z ON z.id = r.zapis ${gdzie} ORDER BY r.zmieniono DESC, r.id LIMIT ?`,
+      ...par, MIGAWKA_SPISU_MAX + 1,
+    ).map((x) => this._zWiersza(x));
+    const pelna = pobrane.length <= MIGAWKA_SPISU_MAX;
+    const lista = pelna ? pobrane : pobrane.slice(0, MIGAWKA_SPISU_OKNO);
+    const starePorcje = (m && Number.isInteger(m.porcje) && m.porcje > 0) ? m.porcje : 0;
+    return zapiszPorcje(lista, pelna, teraz, starePorcje);
+  }
+
   // Lista rzeczy od ostatnio zmienionej. `pomin` i `limit` dają kawałek; ile jest wszystkich, mówi `ile()`.
   spis({ limit = 1000, pomin = 0, ...filtr } = {}) {
-    const { gdzie, par, zrodlo, goly } = this._warunek(filtr);
     const calkowita = (x, domyslna) => { const l = Math.trunc(Number(x)); return Number.isFinite(l) ? l : domyslna; };
     const n = Math.max(1, Math.min(2000, calkowita(limit, 1000) || 1000));
     const od = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, calkowita(pomin, 0)));
+    const { rodzaj = null, rodzaje = null, obszar, gdzie: cechy = null, szukaj = null, odlozone = 'nie', po = null, autor = null, dla = undefined } = filtr;
+    const prostaMigawka = MIGAWKA_SPISU_RODZAJE.has(rodzaj)
+      && (rodzaje === null || rodzaje === undefined)
+      && obszar === undefined
+      && !cechy
+      && !(typeof szukaj === 'string' && szukaj.trim())
+      && odlozone === 'nie'
+      && !(Number.isSafeInteger(po) && po >= 0)
+      && !(typeof autor === 'string' && autor);
+    if (prostaMigawka) {
+      const mig = this._spisSlowaMigawka(rodzaj, dla);
+      if (mig && (mig.pelna || od + n <= mig.lista.length)) return mig.lista.slice(od, od + n).map(kopiaRzeczy);
+    }
+    const { gdzie, par, zrodlo, goly } = this._warunek(filtr);
     // INDEXED BY, nie nadzieja na planistę: jak przy doganianiu, brak indeksu ma paść głośno, a nie po cichu wrócić do przeglądu.
     const w = goly
       ? this.q(`SELECT r.*, z.tresc FROM rzeczy r INDEXED BY rzeczy_akt JOIN zapisy z ON z.id = r.zapis ${gdzie} ORDER BY r.akt DESC, r.id LIMIT ? OFFSET ?`, ...par, n, od)
@@ -719,15 +946,15 @@ export class Srodowisko {
   // To samo co spis, ale do końca: czyta kawałkami, więc nie urywa się po cichu na limicie.
   /* To samo co wszystkie({ rodzaj, odlozone: 'razem' }), za cenę tego, co się ruszyło (25 XII 2026). Obserwator przy każdym obejściu czytał wszystkie gałęzie, repozytoria i wpisy wiedzy, od 2,8 do 5,1 tys. wierszy,
      choć po jednym wypchnięciu zmieniała się jedna gałąź; to była ponad połowa wszystkiego, co dom czytał w nocy. Migawka to jeden wiersz w meta (przedrostek „pochodne:”, więc nie idzie do wywozu): rzeczy tego rodzaju
-     i numer aktu, na którym stoją. Dobiera się tylko rzeczy zmienione po tym akcie (indeks rzeczy_akt). Raz na dobę liczy się od nowa. Dla ruchu środowiska, nie dla czytających: nie pyta o prawa. */
+     i numer aktu, na którym stoją. Dobiera się tylko rzeczy zmienione po tym akcie (indeks rzeczy_rodzaj_akt). Raz na dobę liczy się od nowa. Dla ruchu środowiska, nie dla czytających: nie pyta o prawa. */
   wszystkieZMigawki(rodzaj) {
-    const nr = this.ostatniNr(), pok = this.pokolenie(), teraz = this.r.teraz(), klucz = 'pochodne:migawka:' + rodzaj, ukl = (l) => l.sort((a, b) => (a.zmieniono < b.zmieniono ? 1 : a.zmieniono > b.zmieniono ? -1 : a.id < b.id ? -1 : 1));
+    const nr = this.ostatniNr(), pok = this.pokolenie(), teraz = this.r.teraz(), klucz = 'pochodne:migawka:' + rodzaj, ukl = (l) => l.sort(porownajZmienione);
     const zapisz = (rzeczy, od) => { const t = JSON.stringify({ v: 1, akt: nr, pok, od, rzeczy }); try { this.r.ustawMeta(klucz, t.length < 1500000 ? t : ''); } catch { /* następne obejście przeczyta całość */ } return rzeczy; };
     let m = null; try { m = JSON.parse(this.r.meta(klucz) || 'null'); } catch { /* od nowa */ }
     if (!m || m.v !== 1 || m.pok !== pok || !Array.isArray(m.rzeczy) || !Number.isSafeInteger(m.akt) || m.akt > nr || !(teraz - m.od < 86400000)) return zapisz(this.wszystkie({ rodzaj, odlozone: 'razem' }), teraz);
     if (m.akt === nr) return m.rzeczy;
-    const ruszone = this.q(`SELECT r.*, z.tresc FROM rzeczy r INDEXED BY rzeczy_akt JOIN zapisy z ON z.id = r.zapis WHERE r.akt > ? AND r.rodzaj = ?`, m.akt, rodzaj).map((x) => this._zWiersza(x));
-    if (!ruszone.length) return nr - m.akt > 300 ? zapisz(m.rzeczy, m.od) : m.rzeczy;
+    const ruszone = this.q(`SELECT r.*, z.tresc FROM rzeczy r INDEXED BY rzeczy_rodzaj_akt JOIN zapisy z ON z.id = r.zapis WHERE r.rodzaj = ? AND r.akt > ?`, rodzaj, m.akt).map((x) => this._zWiersza(x));
+    if (!ruszone.length) return m.rzeczy;
     const mapa = new Map(m.rzeczy.map((x) => [x.id, x])); for (const x of ruszone) mapa.set(x.id, x); return zapisz(ukl([...mapa.values()]), m.od);
   }
 
@@ -931,17 +1158,43 @@ export class Srodowisko {
     return mapa;
   }
 
-  // Najnowsze słowa przy rzeczy albo kanale, w kolejności, w jakiej padły. Idzie po indeksie odniesienia_cel_cecha (cel, cecha)
-  // zamiast skanować wszystkie słowa w domu. Bez zMetadanymi oddaje samą listę (jak dotąd dla strony rzeczy); z zMetadanymi
-  // wspiera kursor starszeOd (id słowa, oczami czytającego), po (akt) i odfiltrowanie reakcji bez zjadania limitu strony.
+  // Najnowsze słowa przy rzeczy albo kanale, w kolejności, w jakiej padły. Dopóki pełna migawka słów mieści się w meta,
+  // idzie z niej (kanał „Wszyscy” nie łączy wtedy 700+ wierszy odniesień z tabelą rzeczy i zapisów na każde otwarcie i doganianie);
+  // poza pełną migawką wraca na indeks odniesienia_cel_cecha (cel, cecha). Bez zMetadanymi oddaje samą listę (jak dotąd dla strony rzeczy);
+  // z zMetadanymi wspiera kursor starszeOd (id słowa, oczami czytającego), po (akt) i odfiltrowanie reakcji bez zjadania limitu strony.
   slowaPrzy(id, { dla = undefined, ile = 40, starszeOd = null, po = null, bezReakcji = false, zMetadanymi = false } = {}) {
     const limit = Math.max(1, Math.min(200, Number.isInteger(ile) && ile > 0 ? ile : 40));
-    const { war, par } = dla === undefined ? { war: [], par: [] } : this._warunekWidac(dla);
-    const dod = [];
-    const dodPar = [];
+    let kursor = null;
     if (starszeOd !== null && starszeOd !== undefined) {
       const k = typeof starszeOd === 'string' && ID.test(starszeOd) ? this.rzecz(starszeOd, { dla }) : null;
       if (!k || k.rodzaj !== 'slowo/1') return zMetadanymi ? { blad: 'starsze_od: nie ma takiego słowa', status: 400 } : [];
+      kursor = k;
+    }
+    const maKsztaltSlowa = this._k ? this._k.mapa.has('slowo/1') : Boolean(this.r.meta('ziarno:ksztalt-slowo') || this.ksztaltDla('slowo/1'));
+    if (maKsztaltSlowa) {
+      const mig = this._spisSlowaMigawka('slowo/1', dla);
+      if (mig && mig.pelna) {
+        if (typeof id !== 'string' || !ID.test(id)) return zMetadanymi ? { slowa: [], wiecej: false } : [];
+        const pasuje = [];
+        const maPo = Number.isInteger(po);
+        for (const x of mig.lista) {
+          if (!Array.isArray(x.cechy.dotyczy) || !x.cechy.dotyczy.includes(id)) continue;
+          if (maPo && !(x.wersja > po)) continue;
+          if (bezReakcji && (x.cechy.reakcja === true || x.cechy.reakcja === 1)) continue;
+          if (kursor && !(x.utworzono < kursor.utworzono || (x.utworzono === kursor.utworzono && x.id < starszeOd))) continue;
+          pasuje.push(x);
+        }
+        pasuje.sort((a, b) => (a.utworzono < b.utworzono ? 1 : a.utworzono > b.utworzono ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+        const wiecej = zMetadanymi && pasuje.length > limit;
+        const slowa = pasuje.slice(0, limit).map(kopiaRzeczy).reverse();
+        if (!zMetadanymi) return slowa;
+        return { slowa, wiecej, ...(wiecej && slowa.length ? { dalej: { starsze_od: slowa[0].id } } : {}) };
+      }
+    }
+    const { war, par } = dla === undefined ? { war: [], par: [] } : this._warunekWidac(dla);
+    const dod = [];
+    const dodPar = [];
+    if (kursor) {
       const wK = this.q(`SELECT utworzono FROM rzeczy WHERE id = ?`, starszeOd)[0];
       if (!wK) return zMetadanymi ? { blad: 'starsze_od: nie ma takiego słowa', status: 400 } : [];
       dod.push(`(r.utworzono < ? OR (r.utworzono = ? AND r.id < ?))`);
@@ -990,14 +1243,13 @@ export class Srodowisko {
     let m = null, zmiana = false; try { m = JSON.parse(this.r.meta(klucz) || 'null'); } catch { /* od nowa */ }
     if (!m || m.v !== 1 || m.oczy !== oczy || m.pok !== pok || !Number.isSafeInteger(m.akt) || m.akt > nr || !(teraz - m.od < 86400000)) m = null;
     if (m && m.akt < nr) {
-      const ruszone = this.q(`SELECT r.*, z.tresc FROM rzeczy r INDEXED BY rzeczy_akt JOIN zapisy z ON z.id = r.zapis WHERE r.akt > ? AND r.rodzaj = 'slowo/1' ORDER BY r.akt`, m.akt).map((x) => this._zWiersza(x));
+      const ruszone = this.q(`SELECT r.*, z.tresc FROM rzeczy r INDEXED BY rzeczy_rodzaj_akt JOIN zapisy z ON z.id = r.zapis WHERE r.rodzaj = 'slowo/1' AND r.akt > ? ORDER BY r.akt`, m.akt).map((x) => this._zWiersza(x));
       if (ruszone.some((x) => x.numer !== 1 || x.odlozone)) m = null;
       else {
         for (const x of ruszone) {
           if (x.cechy.reakcja === true || (zle && zle.includes(x.obszar ?? null))) continue;
           for (const cel of new Set(Array.isArray(x.cechy.dotyczy) ? x.cechy.dotyczy : [])) if (Object.hasOwn(m.stat, cel)) { const o = m.stat[cel].ostatnie; m.stat[cel] = { ile_slow: m.stat[cel].ile_slow + 1, ostatnie: !o || x.utworzono > o.utworzono || (x.utworzono === o.utworzono && x.id > o.id) ? this._skrotSlowa(x) : o }; zmiana = true; }
         }
-        if (nr - m.akt > 300) zmiana = true;
       }
     }
     if (!m) { m = { v: 1, oczy, pok, od: teraz, stat: {} }; zmiana = true; }
@@ -3169,6 +3421,7 @@ export class Srodowisko {
     }
     this._k = null;
     this._pam = null;
+    this._migSpis = null;
     this._zbudujPrzekroj();
     this._role = { nr: -1, mapa: new Map() };
     for (const rz of this.wszystkie({ odlozone: 'razem' })) this._odniesienia(rz.id, rz.rodzaj, rz.cechy, this.ksztaltDla(rz.rodzaj));
