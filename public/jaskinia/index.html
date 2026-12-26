@@ -1553,6 +1553,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px + env(safe-area-inset-top, 0px)); } body:has(.jk.phone):has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { top: calc(58px + env(safe-area-inset-top, 0px)); }
 .jk-toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; min-height: 40px; box-sizing: border-box; border-radius: 12px; background: var(--plate-3); color: var(--ink); border: 1px solid var(--rule-2); box-shadow: var(--shadow); font-size: 13.5px; max-width: min(600px, calc(100vw - 16px)); animation: jk-up .18s ease-out; }
 .jk-toast:not(:has(button)) { padding-right: 16px; }
+.jk-toast.w-glowie { min-height: 0; padding: 2px 12px; border-radius: 999px; font-size: 12px; line-height: 18px; box-shadow: none; white-space: nowrap; pointer-events: none; }
 @keyframes jk-up { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 .jk-toast-b { border: 1px solid var(--hand); background: transparent; color: var(--hand); font: inherit; font-weight: 750; font-size: 12.5px; padding: 5px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .jk-toast-b:hover { background: color-mix(in srgb, var(--hand) 14%, transparent); }
