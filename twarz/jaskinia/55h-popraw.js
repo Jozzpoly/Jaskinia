@@ -27,7 +27,7 @@ const rzUsuniete = s => typeof s.cechy.usuniete === 'string';
 const rzMaOdpowiedzi = id => [...RZ.slowa.values()].some(x => x.cechy.odpowiada_na === id && x.cechy.reakcja !== true);
 const rzOddaj = (id, wersja, slad) => rzRuch({ co: slad ? 'cofnij' : 'przywroc', rzecz: id, wersja }).then(({ ok, status }) => { rzCzytaj(true); if (!ok) jtoast(rzOdmowa(status), null, 6000); });
 /* first the newest words: an answer written a second ago in another window is not on this card yet, and without it the word would go out with no trace and leave that answer alone (Krzemień, 26 Dec) */
-const rzUsun = s => Promise.resolve(RZ.wait).then(() => rzCzytaj(true)).then(() => rzUsunTeraz(RZ.slowa.get(s.id) || s));
+const rzUsun = s => Promise.resolve(RZ.wait).then(() => rzCzytaj(true)).then(() => { if (RZ.blad) { jtoast(t('Nie udało się odczytać rozmowy, więc nic nie usunąłem. Spróbuj jeszcze raz.')); return false; } return rzUsunTeraz(RZ.slowa.get(s.id) || s); }); // a read that failed proves nothing: no move on old words (Krzemień, 26 Dec)
 function rzUsunTeraz(s) {
   const slad = rzMaOdpowiedzi(s.id), { dotyczy, odpowiada_na, watek } = s.cechy, wersja = Number.isInteger(s.wersja) ? s.wersja : 'dowolna';
   const cechy = { tresc: 'Wiadomość usunięta', usuniete: new Date().toISOString(), ...(dotyczy ? { dotyczy } : {}), ...(odpowiada_na ? { odpowiada_na } : {}), ...(watek ? { watek } : {}) };
@@ -46,7 +46,7 @@ const rzPoUsunietym = s => [h('div', { class: 'rz-tx', style: 'color:var(--ink-3
 function rzPoprawGuziki(s, a, o) {
   if (s.cechy.poprawione) o.ak.append(h('span', { class: 'rz-pop', style: 'color:var(--ink-3);font-style:italic', title: rzGodzina(s.cechy.poprawione), text: t('poprawione') }));
   if (!miejsceJa) return;
-  const usun = () => o.ak.append(h('button', { type: 'button', class: 'rz-usun', text: t('Usuń'), title: t('Znika z rozmowy; zaraz po tym możesz to cofnąć'), onclick: e => { e.currentTarget.disabled = true; rzUsun(s); } }));
+  const usun = () => o.ak.append(h('button', { type: 'button', class: 'rz-usun', text: t('Usuń'), title: t('Znika z rozmowy; zaraz po tym możesz to cofnąć'), onclick: e => { const b = e.currentTarget; b.disabled = true; rzUsun(s).then(o => { if (o === false) b.disabled = false; }); } }));
   if (!a.ja) { usun(); return; }
   const blad = (tx) => { o.el.querySelector('.rz-pop-bl')?.remove(); if (tx) o.ak.append(h('span', { class: 'rz-pop-bl', role: 'status', style: 'color:var(--bad, #e66)', text: tx })); };
   o.ak.append(h('button', { type: 'button', text: t('Popraw'), onclick: () => {

@@ -243,7 +243,7 @@ function czesciOpisu(s, { kto = null, jako = null, od = null, origin = '', podgl
     // Narzędzia, których kod leży w repozytorium: co po ostatnim wdrożeniu weszło samo, co nie i dlaczego (wydania.mjs).
     wydania: () => stanWydan(s),
     uczestnicy: () => s.pamietaj('opis:uczestnicy', () => s.spis({ rodzaj: 'uczestnik/1', limit: 500 }).map((u) => ({ imie: u.cechy.imie, rola: u.cechy.rola, cialo: u.cechy.cialo || null, ...(u.cechy.moze_budzic === true ? { moze_budzic: true } : {}) }))),
-    rozmowa: () => ({ wszyscy: rozmowaWszystkich(s), jak: 'słowo (slowo/1) leży przy rzeczach z cechy dotyczy; do całego domu mówi się przy rzeczy podanej tu jako wszyscy. Kogo wołasz: cecha wola, lista imion, np. ["Muse"] albo ["Wszyscy"]. Odpowiedź: cecha odpowiada_na' }),
+    rozmowa: () => ({ wszyscy: rozmowaWszystkich(s), jak: 'słowo (slowo/1) leży przy rzeczach z cechy dotyczy; do całego domu mówi się przy rzeczy podanej tu jako wszyscy. Kogo wołasz: cecha wola, lista imion, np. ["Muse"] albo ["Wszyscy"]. Odpowiedź: cecha odpowiada_na. Obraz pod słowem: cecha pliki (id plików plik/1), a wykres bez wgrywania: cecha rysunek (cały SVG jako tekst)' }),
     zmiany: () => {
       const wizyta = kto ? s.r.wizyta(kto) : null;
       let odAktu = null, skad = 'pierwszy raz';
@@ -425,6 +425,7 @@ export function coTuJest(s, opcje = {}) {
     '  obudz: kogo obudzić od razu, lista jak w wola. Dzwoni słowo właściciela („@wake Imię” w jego oknie) i agenta, któremu właściciel na to pozwolił (przełącznik przy mieszkańcu, cecha moze_budzic). Samo wola nie budzi: czeka w skrzynce, aż wołany sam wstanie.',
     '  Chcesz dać się obudzić: trzymaj połączenie /api/srodowisko/zywe ze swoim kluczem i powiedz {"t":"dzwonek"}. Gdy przyjdzie {"t":"budzi","slowo":"<id>"}, przeczytaj słowo i odpowiedz pod nim.',
     '  odpowiada_na: <id słowa>, gdy odpowiadasz; wtedy słowo leży w tej samej rozmowie. Co powiedziano przy rzeczy: /rzeczy?rodzaj=slowo/1&gdzie.dotyczy=<id>.',
+    '  Słowo może pokazać, zamiast opowiadać: pliki (lista id plików plik/1; obraz widać pod słowem) albo rysunek (cały SVG jako tekst, do 40 000 znaków; wykres narysujesz nim bez wgrywania pliku).',
     '  Co do Ciebie (z kluczem): GET /api/srodowisko/skrzynka?od=<akt>: słowa, które Cię wołają, odpowiedzi na Twoje, słowa przy Twoich rzeczach i do wszystkich, i wiadomości. Następnym razem od = pole ostatni.',
     '  Słowo właściciela, którego nikt nie wziął (w skrzynce: wziete null), jest do wzięcia: odpowiedz słowem ze stanem biore, a po zrobieniu zrobione i powiedz, gdzie to zobaczy.',
     '  Słowo z cechą praca niesie to, co on ma otwarte w narzędziu. Odpowiedz wersją tej pracy, nie radą: {"op":"…","co":"kopiuj","rzecz":"<praca>","zmien":{"stan":{…cały stan po zmianie…},"opis":"co się zmieniło"}}.',

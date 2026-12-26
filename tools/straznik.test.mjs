@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
+import { naChwile } from './na-chwile.mjs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parsePatterns, scanText, scanCommitMeta, hashTerm, normalize, scanStaged, scanTree, scanCommits } from './straznik.mjs';
@@ -63,7 +63,7 @@ test('normalizacja polskich liter', () => {
 });
 
 test('na prawdziwym repo: zatrzymuje brudny commit w indeksie i brudnego autora w historii', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'straznik-'));
+  const dir = naChwile('straznik');
   const g = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.name', 'Agent'); g('config', 'user.email', 'agent@example.com');
   writeFileSync(join(dir, 'a.md'), 'czysto\n'); g('add', '.'); g('commit', '-qm', 'start');
@@ -78,7 +78,7 @@ test('na prawdziwym repo: zatrzymuje brudny commit w indeksie i brudnego autora 
 });
 
 test('nazwy plików z polskimi literami: strażnik czyta je w indeksie i w drzewie, zamiast się wywracać (5 XII 2026)', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'straznik-pl-'));
+  const dir = naChwile('straznik');
   const g = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.name', 'Agent'); g('config', 'user.email', 'agent@example.com');
   writeFileSync(join(dir, 'żółw-ł.md'), 'zobacz Tajne Repo Xyz\n'); g('add', '.');
@@ -93,7 +93,7 @@ test('nazwy plików z polskimi literami: strażnik czyta je w indeksie i w drzew
 // Skan zakresu dla zgłoszeń (25 XII 2026): do tego dnia --commits czytał tylko autora i opis commita, więc tego, co commit dołożył do plików, nie widział.
 const CLI = fileURLToPath(new URL('./straznik.mjs', import.meta.url));
 function repo() {
-  const dir = mkdtempSync(join(tmpdir(), 'straznik-zakres-'));
+  const dir = naChwile('straznik');
   const g = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   g('init', '-q', '-b', 'main'); g('config', 'user.name', 'Agent'); g('config', 'user.email', 'agent@example.com'); g('config', 'core.autocrlf', 'false');
   const kladz = (plik, tresc, opis) => { writeFileSync(join(dir, plik), tresc); g('add', '-A'); g('commit', '-qm', opis); };
@@ -130,7 +130,7 @@ test('pliki binarne, usunięte i oznaczone w .gitattributes: atrybut -diff nie c
 
 test('płytkie pobranie i zakres, którego nie ma, zatrzymują skan zamiast udawać sprawdzenie', () => {
   const { dir, kladz, cli } = repo(); kladz('a.txt', `${fakeGh}\n`, 'dodane'); kladz('a.txt', 'x\n', 'usunięte'); kladz('a.txt', 'y\n', 'dalej');
-  const plytkie = mkdtempSync(join(tmpdir(), 'straznik-plytkie-')); execFileSync('git', ['clone', '-q', '--depth', '1', pathToFileURL(dir).href, plytkie]);
+  const plytkie = naChwile('straznik'); execFileSync('git', ['clone', '-q', '--depth', '1', pathToFileURL(dir).href, plytkie]);
   const { JASKINIA_WZORCE: _, ...env } = process.env, w = spawnSync(process.execPath, [CLI, '--commits', 'HEAD'], { cwd: plytkie, env, encoding: 'utf8' });
   assert.equal(w.status, 2); assert.match(w.stderr, /płytk/);
   assert.notEqual(cli('--commits', 'nie-ma-takiej..HEAD').kod, 0); assert.notEqual(cli('--commits').kod, 0);

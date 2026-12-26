@@ -7760,7 +7760,7 @@ const EN = {
   'Wątek z tego': 'Thread from this',
   'Reaguj': 'React', 'Reakcja': 'Reaction', 'Emotka pod tym słowem': 'An emoji under this word', 'klik zdejmuje Twoją': 'click removes yours', '{0} od: {1}': '{0} from: {1}', 'Reaguje tu właściciel. Wejdź swoim linkiem albo odciskiem.': 'The owner reacts here. Come in with your link or fingerprint.', 'rozmowa: gość próbował reagować': 'conversation: a guest tried to react',
   'poprawione': 'edited',
-  'Popraw': 'Edit', 'Wiadomość usunięta': 'Message deleted', 'usunięcie wiadomości': 'deleting a message', 'Znika z rozmowy; zaraz po tym możesz to cofnąć': 'It leaves the talk; you can undo it right after',
+  'Popraw': 'Edit', 'Wiadomość usunięta': 'Message deleted', 'usunięcie wiadomości': 'deleting a message', 'Znika z rozmowy; zaraz po tym możesz to cofnąć': 'It leaves the talk; you can undo it right after', 'Nie udało się odczytać rozmowy, więc nic nie usunąłem. Spróbuj jeszcze raz.': 'The talk could not be read, so nothing was deleted. Try again.',
   'Przenieś do…': 'Move to…',
   'Popraw swoje słowo': 'Edit your word',
   'Ctrl+Enter zapisuje, Esc oddaje': 'Ctrl+Enter saves, Esc gives back',
@@ -9061,6 +9061,7 @@ const EN = {
   'Pójdą też Twoje słowa przy krokach:': 'Your words at the steps will go too:', 'Popraw słowo przy tym kroku': 'Change the word at this step', 'Powiedz, jak poszło: stanie przy tym kroku i pójdzie, gdy oddasz': 'Say how it went: it stays at this step and goes when you hand it back',
   'dopisz słowo': 'add a word', 'Słowo przy kroku: {0}': 'A word at the step: {0}', 'Jak poszło?': 'How did it go?', 'słowo przy kroku': 'a word at a step', 'usunięte słowo przy kroku': 'a word at a step removed',
   'wczoraj': 'yesterday', '{0} mies. temu': '{0} months ago', 'ponad rok temu': 'over a year ago', '{0} roku temu': x => String(x).replace(',', '.') + ' years ago', 'nr {0}': 'no. {0}', 'ostatnia zmiana': 'last change', 'do zagrania': 'to play',
+  'Tego tu nie wyślę: {0}. W Rozmowie idą obrazy; model albo dźwięk zostaw w oknie, które go czyta.': 'I will not send this here: {0}. A talk takes pictures; leave a model or a sound in the window that reads it.', 'Plik, którego nie umiem tu pokazać': 'A file I cannot show here', 'Rysunek, którego przeglądarka nie umie narysować': 'A drawing the browser cannot draw', 'Obraz od: {0}': 'Picture from: {0}', 'Zobacz w całości': 'See it whole', 'Otwórz osobno': 'Open on its own', 'Poprzedni obraz': 'Previous picture', 'Następny obraz': 'Next picture', 'Obraz z Rozmowy': 'Picture from the talk', 'przeglądarka nie umie otworzyć „{0}”': 'the browser cannot open “{0}”', 'obraz': 'picture', 'ten obraz nie mieści się w domu (najwyżej 1,5 MB)': 'this picture does not fit in the house (1.5 MB at most)', 'Nie wysyłaj: {0}': 'Do not send: {0}', 'Nie wysyłaj': 'Do not send', 'Zobaczy to każdy, kto wejdzie do Jaskini.': 'Everyone who enters Jaskinia will see it.', 'Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.': 'The owner leaves pictures in the house. You can go on writing text.', 'Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 1,5 MB. Wyślij klatkę albo dwie.': 'Recordings do not fit here yet: the house takes files up to 1.5 MB. Send a frame or two.', 'Do jednego słowa idzie najwyżej {0} obrazów.': 'One word takes {0} pictures at most.', 'Dodaj obraz (albo wklej go przez Ctrl+V, albo upuść na rozmowę)': 'Add a picture (or paste it with Ctrl+V, or drop it on the talk)', 'Dodaj obraz': 'Add a picture', 'Przygotowuję obraz…': 'Making the picture ready…', 'Słowo nie poszło: {0}. Tekst został w polu.': 'The word did not go: {0}. The text stays in the field.',
   // 26 Dec 2026: one place for his projects
   ' i ': ' and ', '{0} pokazują te same projekty co Start. Zdjąć obie zakładki?': '{0} show the same projects as Start. Take both tabs off?', '{0} pokazuje te same projekty co Start. Zdjąć tę zakładkę?': '{0} shows the same projects as Start. Take the tab off?',
   'Zdejmij': 'Take off', 'zdjęte zakładki: {0}': 'tabs taken off: {0}', '{0}: w koszu. Zostaje Start.': '{0}: in the trash. Start stays.',
@@ -18018,7 +18019,10 @@ function livePicker(c) {
     h('p', { class: 'jk-sub', text: t('Lab, który zna kontrakt przyrządu, powie Jaskini, kim jest, co się w nim dzieje i jakie ma liczby. Każda inna strona też zadziała, tylko po cichu. Jaskinia sama jej nie zrestartuje.') }));
 }
 async function restartLive(e) {
-  if (!e || LIVE.get(e.id) !== e) return;
+  if (!e || LIVE.get(e.id) !== e || e.odNowa) return; // one at a time: two asks in a row loaded the page twice, with a white flash between (26 Dec)
+  e.odNowa = true; try { await odNowaLive(e); } finally { e.odNowa = false; }
+}
+async function odNowaLive(e) {
   logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(e)));
   // the house serves only the code a tool points to now: when that one is newer, starting again means drawing the window anew
   if (e.gosc && (!e.gosc.gra || e.gosc.zyje)) {
@@ -20329,33 +20333,72 @@ async function zywaCudza(e, d) {
   const tu = zywaNarz(e), czyta = zywaCzytaOkno(e, d); if (miejsceJa !== true || !tu || !czyta.size) return null; await praceCzytaj();
   const l = praceLista(); return l.some(p => p.gosc === tu) ? null : l.find(p => p.format && czyta.has(p.format)) || null;
 }
+/* ---------- which work stands in a window ----------
+   The layout goes to his other tabs and devices. Until 26 Dec each of them wrote into it the name of a record of its own: the last one won, and at the next change of size the running work was taken away
+   for an empty one (his recording: „Na cały ekran”, and the world began anew). Since then three things hold:
+   - The layout says WHAT stands in a window: a thing of the house (zywaDom), or the window's own work, whose key comes from the window and never from chance, so whoever opens it begins the same one.
+   - Every browser finds its own record for that, and does not write its name over what the layout says.
+   - What runs changes under his eyes only when his hand has chosen another work (nr: the hour of the last choice), or when another thing of the house stands there now.
+   worker/praca-w-oknie.test.mjs lives the life of such a window: two tabs and a phone, thousands of days */
+const zywaMowa = st => [st.zywa, st.zywaDom, (st.praca || {}).id, st.nr].map(x => x || '').join('|');
+const zywaCzym = x => (x && ((x.dom || {}).id || (x.zrodlo && !x.zrodlo.dawna ? x.zrodlo.id : null))) || null; // the thing in the house a work is; an old version taken as a ground is not it
+const zywaTaRzecz = (x, id) => zywaCzym(x) === id || !!(x && x.wDrodze && !x.dom); // or its own save is on the way to the house, and it learns its name in a moment
+const zywaCos = x => !!x && (!!(x.dom || x.zrodlo) || arr((x.d || x.zapis || {}).kroki).length + arr((x.d || x.zapis || {}).cofniete).length > 0); // something of a hand, or of the house, is in it; a clock alone is nobody's work
+const zywaZapis = async k => { try { return await zywaCzytaj(k); } catch { await new Promise(ok => setTimeout(ok, 250)); return zywaCzytaj(k); } }; // a browser that has once not given a record back is asked again: „there is none” would begin an empty work, or give the thing a second name
+const zywaLosowy = () => 'p-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20);
+function zywaKluczOkna(id, nr, ...czyja) {
+  let a = 0xdeadbeef, b = 0x41c6ce57; for (const z of [id, nr || 0, ...czyja].join('|')) { const k = z.codePointAt(0); a = Math.imul(a ^ k, 2654435761); b = Math.imul(b ^ k, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return 'p-o' + (a >>> 0).toString(36).padStart(7, '0') + (b >>> 0).toString(36).padStart(7, '0');
+}
+/* the record of this browser for a thing of the house: the one that holds it already, or a new one. Its name comes from the thing alone: a second window or tab gives it the same one, whoever chose it and when */
+async function zywaKluczRzeczy(e, rzecz) {
+  const jest = await zywaKluczDomu((praceLista().find(x => x.id === rzecz) || {}).gosc || zywaNarz(e), rzecz).catch(() => null); if (jest) return jest;
+  const k = zywaKluczOkna('dom', 0, rzecz), x = ZYWE.get(k) || await zywaZapis(k).catch(() => ({})); return !x || zywaTaRzecz(x, rzecz) ? k : zywaLosowy();
+}
 /* the work of this window: from the page, from this browser, or new */
 async function zywaOtworz(e, d) {
-  const w = oknoStan(e.id); if (!w) throw new Error(t('tego okna już nie ma'));
-  let zProjektu = null; // the window „Gra” shows one game after another: each comes back to its own work
-  if (w.type === 'gra') {
-    const r = R[w.pin || store.sel], swiat = e.gosc && e.gosc.zyje && r && r.gra && r.gra.id === e.gosc.id && r.swiat, nowa = w.st.nowaPraca; delete w.st.nowaPraca;
-    const g = graOkna(e) + (swiat && r.projekt ? '@' + r.projekt : ''), byla = w.st.zywaGra; if (byla && byla !== g) { w.st.zyweGier = { ...(w.st.zyweGier || {}), [byla]: w.st.zywa }; w.st.zywa = w.st.zyweGier[g]; delete w.st.zywaDom; } w.st.zywaGra = g;
-    // a project whose „Zagraj” leads to a world in the house: the window opens that world, the same for everybody, unless he has chosen another work here
-    const byl = (w.st.swiaty || {})[g]; if (swiat && byl && byl.id !== swiat.id && w.st.zywa === byl.klucz) { delete w.st.zywa; delete w.st.zywaDom; } // since then the project leads to another world
-    if (swiat && !nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { w.st.zywaDom = swiat.id; zProjektu = { g, id: swiat.id }; }
+  e.zywaOtwiera = (e.zywaOtwiera || 0) + 1; e.zywaIdzie = 0;
+  try { return await zywaStanOkna(e, d); } finally { e.zywaOtwiera--; const w = oknoStan(e.id); if (w) e.zywaMowa = zywaMowa(w.st); } // what the layout says now has had its answer (zywaUklad)
+}
+async function zywaStanOkna(e, d) {
+  let byl = oknoStan(e.id); if (!byl) throw new Error(t('tego okna już nie ma'));
+  // read anew every time: while the tool waits for the house, a layout from another tab puts new objects in place of these, and what was written into the old ones was lost
+  const teraz = () => (byl = oknoStan(e.id) || byl), w = { get st() { return teraz().st; }, get type() { return teraz().type; }, get pin() { return teraz().pin; } };
+  const pocz = d.poczatek && typeof d.poczatek === 'object' ? d.poczatek : {}; let nowa = false, klucz, p, z, zDomu, odczyt; // odczyt: a work this browser would not give back must never be written over by a new one
+  const czytaj = async k => { p = ZYWE.get(k) || null; z = null; odczyt = true; if (p) return; try { z = await zywaZapis(k); } catch (err) { odczyt = err; } p = ZYWE.get(k) || null; }; // another window on the same work may have come first
+  for (let raz = 0; ; raz++) {
+    let zProjektu = null, sama = null; nowa = nowa || !!w.st.nowaPraca; delete w.st.nowaPraca; // sama: the thing this window opens by itself, for nobody has chosen any; it goes into the layout only at the end, or it would stand there against what his hand chooses meanwhile elsewhere. The window „Gra” shows one game after another: each comes back to its own work
+    if (w.type === 'gra') {
+      const r = R[w.pin || store.sel], swiat = e.gosc && e.gosc.zyje && r && r.gra && r.gra.id === e.gosc.id && r.swiat;
+      const g = graOkna(e) + (swiat && r.projekt ? '@' + r.projekt : ''), byla = w.st.zywaGra; if (byla && byla !== g) { w.st.zyweGier = { ...(w.st.zyweGier || {}), [byla]: w.st.zywa }; w.st.zywa = w.st.zyweGier[g]; delete w.st.zywaDom; } w.st.zywaGra = g;
+      // a project whose „Zagraj” leads to a world in the house: the window opens that world, the same for everybody, unless he has chosen another work here
+      const jego = (w.st.swiaty || {})[g]; if (swiat && jego && w.st.zywa === jego.klucz) { if (jego.id !== swiat.id) { delete w.st.zywa; delete w.st.zywaDom; } else if (!w.st.zywaDom) sama = jego.id; } // since then the project leads to another world; or it comes back from another game, and a device that has no record of it finds it in the house
+      if (swiat && !nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { sama = swiat.id; zProjektu = { g, id: swiat.id }; }
+    }
+    else if (!nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { const przed = w.st.nr, c = await zywaCudza(e, d); if (w.st.nowaPraca || w.st.nr !== przed) continue; if (c && !w.st.zywa && !w.st.zywaDom && !w.st.praca) sama = c.id; } // while it asked for the list, his hand may have chosen
+    const mowa = zywaMowa(w.st), dany = ZYWA_KLUCZ.test(w.st.zywa || '') ? w.st.zywa : null, rzecz = !w.st.oglad && GOSC_ID.test(w.st.zywaDom || sama || '') ? w.st.zywaDom || sama : null;
+    const swoj = () => zywaKluczOkna(e.id, w.st.nr, w.type === 'gra' ? w.st.zywaGra : (e.gosc || {}).id || String(e.url || '').replace(/[?#].*$/, ''), w.st.praca ? w.st.praca.id + '@' + w.st.praca.wersja : '');
+    klucz = dany || (w.st.oglad ? zywaLosowy() : swoj()); zDomu = undefined; await czytaj(klucz); // what he only looks at belongs to this card alone, and every look is a new one
+    // the thing of the house has another name in this browser, or none yet: the key in the layout is the name in the browser that wrote it. Here something else may lie under it (his phone had begun an empty work
+    // in this window before the computer left its own in the house), and that one stays as it is
+    if (rzecz && odczyt === true && !zywaTaRzecz(p || z, rzecz) && !(p && zywaTaRzecz(await zywaZapis(klucz).catch(() => null), rzecz))) { const k = await zywaKluczRzeczy(e, rzecz); if (k !== klucz) { klucz = k; await czytaj(k); } }
+    // a name this window gives itself, and the browser will not look under it, or what lies there this tool no longer reads: a new work has nothing to lose under a name nobody knows
+    if (klucz !== dany && (odczyt !== true || (!rzecz && (p || z) && !zywaUmie(e, d, p || { gosc: z.gosc ?? zywaNarz(e), format: z.format })))) { klucz = zywaLosowy(); p = z = null; odczyt = true; }
+    // a work this browser has never seen: another device of his left it in the house, or he opened a version from there
+    if (!p && !z && odczyt === true) { zDomu = await zywaStanZDomu(sama ? { st: { ...w.st, zywaDom: sama } } : w, e, d); if (zDomu) z = await zywaZapis(klucz).catch(() => null); /* while the house was answering, another tab may have opened it and put a block down */ p = ZYWE.get(klucz) || null; }
+    if (zywaMowa(w.st) !== mowa && raz < 4 && oknoStan(e.id)) continue; // the layout says something else by now (his other device has just chosen another work): so the answer is another one, too
+    if (!dany) { w.st.zywa = klucz; if (sama) w.st.zywaDom = sama; if (zProjektu) w.st.swiaty = { ...(w.st.swiaty || {}), [zProjektu.g]: { id: zProjektu.id, klucz } }; persist(); }
+    break;
   }
-  else { const nowa = w.st.nowaPraca; delete w.st.nowaPraca; if (!nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { const c = await zywaCudza(e, d); if (c) { w.st.zywaDom = c.id; w.st.zywa = await zywaKluczDomu(c.gosc, c.id) || undefined; } } }
-  let klucz = ZYWA_KLUCZ.test(w.st.zywa || '') ? w.st.zywa : null, z = null;
-  let odczyt = true; // a work this browser would not give back must never be written over by a new one
-  if (klucz && !ZYWE.has(klucz)) { try { z = await zywaCzytaj(klucz); } catch (err) { odczyt = false; zywaNieOdczytana(e, err); } }
-  if (!klucz) { klucz = 'p-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20); w.st.zywa = klucz; if (zProjektu) w.st.swiaty = { ...(w.st.swiaty || {}), [zProjektu.g]: { id: zProjektu.id, klucz } }; persist(); }
-  const pocz = d.poczatek && typeof d.poczatek === 'object' ? d.poczatek : {};
-  let p = ZYWE.get(klucz), zDomu; // another window on the same work may have come first
-  // a work this browser has never seen: another device of his left it in the house, or he opened a version from there
-  if (!p && !z && odczyt) { zDomu = await zywaStanZDomu(w, e, d); if (zDomu === null) { odczyt = false; zywaNiePrzyszla(e); } p = ZYWE.get(klucz); }
+  if (odczyt !== true) { zywaNieOdczytana(e, odczyt); odczyt = false; } else if (!p && zDomu === null) { odczyt = false; zywaNiePrzyszla(e); }
   const tu = zywaNarz(e); if ((p || z) && !zywaUmie(e, d, p || { gosc: z.gosc ?? tu, format: z.format })) throw new Error(t('to narzędzie nie umie otworzyć tej pracy'));
   if (!p) {
     p = { klucz, d: ZS.dokument(z ? z.zapis : { stan: zDomu ? zDomu.stan : pocz }), w: 1, ost: [], laczy: z ? arr(z.laczy) : [], znane: z ? arr(z.znane) : zDomu ? arr(zDomu.bez) : zywaSciezki(pocz), samo: new Set(arr((z || zDomu || {}).samo)), dom: z ? z.dom || null : zDomu ? zDomu.dom || null : null, zrodlo: z ? z.zrodlo || null : zDomu ? zDomu.zrodlo || null : null, wDrodze: z ? z.wDrodze || null : null, opis: {}, opisy: z ? z.opisy || {} : {}, nazwa: '', gosc: z ? z.gosc ?? tu : zDomu ? zDomu.gosc : tu, format: zywaFormat(z ? z.format : zDomu ? zDomu.format : null) || (!z && !zDomu ? zywaFormat(d.format) : null), pamiec: z ? z.pamiec || null : null, tm: 0, brudna: false, bezZapisu: !odczyt, cofT: 0, kiedy: z ? z.kiedy : 0 };
     p.znak = p.d.znak(); p.byl = p.d.stan; ZYWE.set(klucz, p);
   }
   if (!p.format && p.gosc === tu) p.format = zywaFormat(d.format); // a tool that has learned to say the shape of its works says it for the old ones too
-  p.oglada = !!w.st.oglad; zywaPola(p, tu, d, e.id); p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
+  p.oglada = !!w.st.oglad; zywaPola(p, tu, d, e.id); p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz; e.zywaNr = w.st.nr || 0;
   zywaPolaczeniaNowej(p); zywaGuziki(p);
   for (const x of LIVE.values()) if (x.zywaPatrzy && zywaPrzypieta(x) === p) zywaPokaz(x); // a panel that stays with this work waited for it
   if (p.dom && w.st.zywaDom !== p.dom.id) { w.st.zywaDom = p.dom.id; persist(); } // his other devices open the same work
@@ -20536,8 +20579,23 @@ function zywaPoPodmianie(e, czeka) {
   for (const k of (e.sceny || new Map()).keys()) { const q = ZYWE.get(k); if (q) liveTalk(e, { type: 'praca-calosc', ...zywaOpis(q) }); }
   for (const d of (czeka || [])) zywaWiadomosc(e, d); // what it wrote at its start, while it still waited hidden
 }
-/* the layout says this window holds another work now (Ctrl+Z over „Nowa praca”, a choice from the list, another tab of his) */
-function zywaUklad(e, st) { if (e.zywaPatrzy && st && (st.zywaPrzy || null) !== (e.zywaPrzy || null)) { e.zywaPrzy = st.zywaPrzy || null; zywaPokaz(e); } if (e.zywa && st && (st.zywa || null) !== e.zywa && LIVE.get(e.id) === e) restartLive(e); }
+/* The layout says something else of the work in this window than it did when it was opened (zywaMowa). His hand has chosen another one, here, by Ctrl+Z or on another device: the window goes there. So it does
+   when another thing of the house stands there now. The rest is noise on the way between two pages: a key that is lost, or one that only an empty work of another page has. Then what runs stays, and its name
+   goes back into the layout, once for each such key, or two pages would go on correcting each other. While the tool is just opening its work, the opening itself looks at the layout again */
+function zywaUklad(e, st) {
+  if (e.zywaPatrzy && st && (st.zywaPrzy || null) !== (e.zywaPrzy || null)) { e.zywaPrzy = st.zywaPrzy || null; zywaPokaz(e); }
+  if (!e.zywa || !st || LIVE.get(e.id) !== e || e.zywaOtwiera || Date.now() - (e.zywaIdzie || 0) < 10000) return; // a tool on its way asks for its work itself, and hears what the layout says then
+  const p = ZYWE.get(e.zywa), tu = zywaCzym(p), ma = st.zywa || null, da = st.zywaDom || null, nr = st.nr || 0;
+  const idz = () => { e.zywaIdzie = Date.now(); restartLive(e); }, zostan = () => { const w = oknoStan(e.id); if (!w) return; w.st.zywa = e.zywa; if (p.dom) w.st.zywaDom = p.dom.id; e.zywaMowa = zywaMowa(w.st); persist(); };
+  if (p && p.dom && !da && ma === e.zywa) { e.zywaNr = nr; zostan(); return; } // a step back to a moment before the work went to the house: without the name of the thing his other devices would open an empty one
+  const mowa = zywaMowa(st); if (mowa === e.zywaMowa) return; e.zywaMowa = mowa;
+  if (p && (da ? da === tu : ma === e.zywa)) { e.zywaNr = nr; return; } // the same work, chosen once more or under the name another browser has for it
+  if (!p || nr !== e.zywaNr || (st.praca && st.praca.id !== tu && st.praca.id !== (p.zrodlo || {}).id)) { idz(); return; }
+  const potem = f => (ZYWE.has(ma) && ma !== e.zywa ? Promise.resolve(ZYWE.get(ma)) : zywaZapis(ma).catch(() => null)).then(z => { const w = oknoStan(e.id); if (LIVE.get(e.id) === e && w && !e.zywaOtwiera && zywaMowa(w.st) === mowa) f(z); });
+  if (da) { if (ma === e.zywa) potem(z => { if (!zywaTaRzecz(z, da) && !zywaTaRzecz(p, da)) idz(); }); /* another tab has just left this very work in the house, and its record is on the way here */ else idz(); return; }
+  if (!ma) { zostan(); return; }
+  potem(z => { if (zywaCos(z)) idz(); else if (!(e.zywaObce ||= new Set()).has(ma)) { e.zywaObce.add(ma); zostan(); } });
+}
 /* </zywa> */
 
 /* ---------- kept in this browser ----------
@@ -20637,7 +20695,7 @@ async function zywaZInnejKarty(klucz) {
   const p = ZYWE.get(klucz);
   if (!p || p.bezZapisu || p.l) return; // in a room both tabs hear everything from the house
   if (p.brudna) { p.obca = true; return; } // the next save here puts both together
-  let z; try { z = await zywaCzytaj(klucz); } catch { return; }
+  let z; try { z = await zywaZapis(klucz); } catch { return; }
   if (!z || z.kiedy <= p.kiedy) return;
   if (p.brudna) { p.obca = true; return; }
   p.wDrodze = z.wDrodze || null; zywaScal(p, z);
@@ -20729,7 +20787,7 @@ function zywaMenu(id) {
 function zywaWstaw(id, klucz, dom = null) { // dom: the thing in the house the work is, also when this browser has never seen it
   const w = L.wins[id];
   if (!w || !LIVE.get(id)) return;
-  commit(klucz || dom ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ if (dom) st.zywaDom = dom; if (klucz) st.zywa = klucz; else if (dom) delete st.zywa; else { delete st.zywa; st.nr = (st.nr || 0) + 1; st.nowaPraca = 1; /* his own, also where the project leads to a world of all, or where the tool reads what others built */ } });
+  commit(klucz || dom ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ st.nr = Math.max((st.nr || 0) + 1, Date.now()); /* the hour of his choice, not a count of steps: after Ctrl+Z a count came to the same number again, and „Nowa praca” gave back the one just undone (zywaKluczOkna) */ if (dom) st.zywaDom = dom; if (klucz) st.zywa = klucz; else delete st.zywa; if (!klucz && !dom) st.nowaPraca = 1; /* his own, also where the project leads to a world of all, or where the tool reads what others built */ });
   restartLive(LIVE.get(id));
 }
 /* his own copy of a scene others are in: it starts from what stands now, with its steps, and nothing of the shared one changes */
@@ -24806,6 +24864,7 @@ function renderRozmowa(box, c) {
   const watek = h('section', { class: 'rz-w', 'aria-label': t('Wątek') }, stol), dwa = () => watek.classList.contains('dwa');
   // a narrow window shows the list first: the way to the field stands under it, where the field stands in a talk (25 Dec, somebody else's hand: „do pola jest jeszcze klik”, and which one it did not know)
   const napisz = h('button', { class: 'rz-napisz', type: 'button', hidden: !!st.watek, onclick: () => { ustaw({ watek: rzWszyscyId() }); stan.wymus = true; rysuj(); requestAnimationFrame(() => stol.querySelector('.rz-in')?.focus()); } }, h('span', { text: t('Napisz do nas wszystkich…') }), icon('t_wyslij', 16));
+  obUpusc(root); // a picture dropped on the talk goes to its field
   root.append(h('div', { class: 'rz-l' }, h('div', { class: 'rz-l-gor' }, szukaj, nowyKanalBtn), lista, napisz), watek);
   box.append(root);
   if (!c.przy) panelOkna(c, { root, panel: root.firstChild, strona: 'l', min: 200, max: 560, dom: 300, aktywny: () => !root.classList.contains('waski') }); // lista rozmów: szerokość ręką, T zwija (48-panele.js)
@@ -25169,7 +25228,9 @@ function renderRozmowa(box, c) {
     const el = h('div', { class: 'rz-s' + (dlugie ? ' zw' : ''), id: 'rz-' + s.id, 'data-id': s.id, 'data-w': s.wersja }); // its version: what the buttons under it hold
     if (na && poprzednie !== na.id) el.append(cytat(na));
     if (rzUsuniete(s)) { el.append(...rzPoUsunietym(s)); return el; } // 55h-popraw.js
-    el.append(h('div', { class: 'rz-tx' }, rzTresc(s.cechy.tresc)));
+    const obrazy = obPodSlowem(s); // 55j-obrazy.js
+    if (!obrazy || s.cechy.tresc !== OB_BEZ_SLOW) el.append(h('div', { class: 'rz-tx' }, rzTresc(s.cechy.tresc)));
+    if (obrazy) el.append(obrazy);
     const kogo = w.doCiebie && arr(s.cechy.wola).every(wlCzyWlasciciel) ? null : wlPozaTrescia(s); // 55f-wolanie.js
     if (kogo) el.append(kogo);
     const praca = typeof pracaPodSlowem === 'function' ? pracaPodSlowem(s, jeden ? String(c.id).replace(/~czat$/, '') : null) : null; // 52b-prace.js
@@ -25327,6 +25388,7 @@ function renderRozmowa(box, c) {
     const chip = c.przyPolu ? c.przyPolu() : jeden || m ? null : h('button', { class: 'rz-gdzie', type: 'button', 'aria-haspopup': 'menu', title: t('Zmień, gdzie leży Twoje słowo'), onclick: e => zmienGdzie(e.currentTarget, w, () => ta.value) },
       h('span', { text: !gdzieIdzie || gdzieIdzie.wszyscy ? t('do:') : gdzieIdzie.kanal ? t('kanał:') : gdzieIdzie.tytul ? t('wątek:') : t('przy:') }), h('b', { text: gdzieIdzie ? nazwaW(gdzieIdzie) : t('Wszyscy') }), icon('chev', 11));
     const wiersz = rzPole(ta, { chip, hint, wyslij: () => wyslij(), najwyzej: () => Math.max(72, (root.clientHeight || innerHeight) * 0.45) });
+    const obrazy = obPrzyPolu({ ta, wiersz, klucz, mowi: pokaz });
     ta.addEventListener('input', () => { zapiszSzkic(klucz, ta.value); if (!ta.value.trim()) zaczal = null; else if (m) zaczal ??= teraz(); });
     ta.addEventListener('focus', podpowiedz); wiersz.addEventListener('pointerenter', podpowiedz);
     ta.addEventListener('keydown', e => {
@@ -25343,7 +25405,7 @@ function renderRozmowa(box, c) {
     };
     const wyslij = () => {
       const tekst = ta.value.trim();
-      if (!tekst || stan.pisze) return;
+      if ((!tekst && !obrazy.ma()) || stan.pisze) return;
       if (!miejsceJa) {
         zapiszSzkic(klucz, ta.value);
         pokaz('zle', t('Zostało tylko w tej przeglądarce: do domu pisze właściciel. Wejdź swoim linkiem albo odciskiem, a tekst będzie tu czekał.'));
@@ -25353,7 +25415,7 @@ function renderRozmowa(box, c) {
       stan.pisze = true; wiersz.strzalka.disabled = true; pokaz('', t('Wysyłam do domu…'));
       let bezPracy = null;
       const op = 'jk-rz-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), na = lewe ? null : teraz();
-      const cechy = { tresc: tekst, dotyczy: (na && Array.isArray(na.cechy.dotyczy) && na.cechy.dotyczy.length ? na.cechy.dotyczy : w.dotyczy).slice(0, 20) };
+      const cechy = { tresc: tekst || OB_BEZ_SLOW, dotyczy: (na && Array.isArray(na.cechy.dotyczy) && na.cechy.dotyczy.length ? na.cechy.dotyczy : w.dotyczy).slice(0, 20) };
       if (na) cechy.odpowiada_na = na.id;
       else if (w.nowy) { cechy.watek = w.tytul; if (w.zeSlowa) cechy.odpowiada_na = w.zeSlowa; }
       else if (w.korzen) cechy.odpowiada_na = w.korzen;
@@ -25363,9 +25425,9 @@ function renderRozmowa(box, c) {
       // he goes on under his own word that nobody has answered: said to nobody it would lie in no agent's box (skrzynka: „do-wszystkich” takes no answers), so it goes to those the first one went to
       if (m && na && rzAutor(na).ja && !cechy.wola) cechy.wola = arr(na.cechy.wola).length ? na.cechy.wola : ['Wszyscy'];
       // spod narzędzia słowo zabiera samą pracę (52b-prace.js); bez niej i tak idzie
-      (c.praca ? c.praca() : Promise.resolve(null)).catch(() => null).then(p => { if (p && p.id) { cechy.praca = p.id; cechy.praca_wersja = p.wersja; } bezPracy = p && p.brak ? p.brak : null; }).then(() => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) }))
+      (c.praca ? c.praca() : Promise.resolve(null)).catch(() => null).then(p => { if (p && p.id) { cechy.praca = p.id; cechy.praca_wersja = p.wersja; } bezPracy = p && p.brak ? p.brak : null; }).then(() => obrazy.wgraj()).then(id => { if (id.length) cechy.pliki = id; }).then(() => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) }))
         .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
-        .catch(e => ({ status: 0, d: { blad: bezSieci(e) } }))
+        .catch(e => ({ status: 0, d: { blad: e && e.obraz ? e.message : bezSieci(e), obraz: !!(e && e.obraz) } }))
         .then(({ status, d }) => {
           stan.pisze = false;
           if (status >= 200 && status < 300 && d && d.ok !== false) {
@@ -25374,7 +25436,7 @@ function renderRozmowa(box, c) {
             if (w.nowy) { RZ.puste.delete(w.k); if (id) ustaw({ watek: 'w:' + id }); } else RZ.puste.delete(w.k);
             if (w.doCiebie && !cechy.odpowiada_na) ustaw({ watek: dom }); // it went to everybody: he sees it where it lies
             if (lewe && id) { stan.otwarte.set(w.doCiebie ? dom : w.k, id); lw.dol = true; puscCel(); rozwinPanel(); } // a new matter: open, and the newest on the list
-            zapiszSzkic(klucz, ''); if (!lewe) odp = null; stan.przewin = true;
+            zapiszSzkic(klucz, ''); obrazy.pusto(); if (!lewe) odp = null; stan.przewin = true;
             const dzw = wlCoZDzwonkiem(d); // „@wake”: kogo dzwonek naprawdę obudził (55f)
             stan.komunikat = [...(bezPracy ? ['zle', t('Doszło samo słowo ({0}). Praca nie poszła: {1}', rzGodzina(new Date().toISOString()), bezPracy)] : ['ok', dzw ? t('Doszło ({0}).', rzGodzina(new Date().toISOString())) + ' ' + dzw : t('Doszło: słowo leży w domu ({0}), agenci je widzą.', rzGodzina(new Date().toISOString()))]), moj, !bezPracy && !dzw];
             logEv(t('rozmowa: słowo przy {0}', nazwaW(w)));
@@ -25382,17 +25444,17 @@ function renderRozmowa(box, c) {
             rzCzytajKanaly(true);
             return rzCzytaj(true);
           }
-          const why = status === 401 || status === 403 ? t('Dom nie przyjął: pisze właściciel, a ta przeglądarka nie weszła drzwiami ({0}). Tekst został w polu.', status)
+          const why = d.obraz ? t('Słowo nie poszło: {0}. Tekst został w polu.', d.blad) : status === 401 || status === 403 ? t('Dom nie przyjął: pisze właściciel, a ta przeglądarka nie weszła drzwiami ({0}). Tekst został w polu.', status)
             : status === 0 || status >= 500 ? t('Dom nie odpowiedział ({0}). Tekst został w polu; spróbuj za chwilę.', d.blad || status)
               : t('Dom odmówił: {0}. Tekst został w polu.', String(d.blad || status).slice(0, 200));
           stan.komunikat = ['zle', why, moj];
           logEv(t('rozmowa: dom odmówił ({0})', status));
-          stan.wymus = true; rysuj(); if (status === 0 || status >= 500) poCiszy(why);
+          stan.wymus = true; rysuj(); if (!d.obraz && (status === 0 || status >= 500)) poCiszy(why);
           return null;
         });
     };
     podpowiedz();
-    return h('div', { class: 'rz-pisz' }, lewe ? null : pasekOdp(), wiersz, kom);
+    return h('div', { class: 'rz-pisz' }, lewe ? null : pasekOdp(), obrazy.el, wiersz, kom);
   }
   /* ---------- a wide window ---------- */
   const rozwinPanel = () => { if (panelN && panelN.stan().zw) panelN.ustaw({ zw: false }); };
@@ -25441,13 +25503,13 @@ function renderRozmowa(box, c) {
   function wierszTematu(nowe, m, on) {
     const s = m.doNiego ? m.doNiego.at(-1) : m.slowa[0], a = rzAutor(s), n = noweOd(m, widzialDo(m)).length, na = m.doNiego && s.cechy.odpowiada_na ? RZ.slowa.get(s.cechy.odpowiada_na) : null, st1 = rzStan(m), id = m.id, odp1 = m.slowa.length - 1;
     const kto = [...new Map(m.slowa.slice(1).map(x => { const y = rzAutor(x); return [y.imie, y]; })).values()].slice(-3);
-    const mowi = { on, n, kto: [a, ...kto].map(x => x.imie), ost: m.ost.id, kiedy: rzPadlo(s.utworzono), tekst: krotko(s), tytul: m.tytul, stan: st1, jezyk: prefs.lang,
+    const mowi = { on, n, kto: [a, ...kto].map(x => x.imie), ost: m.ost.id, kiedy: rzPadlo(s.utworzono), tekst: krotko(s), obraz: obPierwszy(s)?.klucz, tytul: m.tytul, stan: st1, jezyk: prefs.lang,
       ...(m.doNiego ? { gdzie: t('w: {0}', nazwaW(m.w)), na: na && '↪ ' + rzAutor(na).imie + ': ' + krotko(na).slice(0, 160) } : { odp1, ostatnia: odp1 && t('ostatnia: {0} {1}', rzAutor(m.ost).imie, rzGodzina(m.ost.utworzono)) }) };
     return taSama(nowe, id, mowi, () => h('button', { class: 'rz-te' + (on ? ' on' : '') + (n ? ' nowy' : ''), type: 'button', role: 'listitem', 'data-id': id, 'data-ost': mowi.ost, 'aria-current': on ? 'true' : null,
       onclick: e => { if (!e.detail && stan.temat === id && stol.offsetWidth) stol.querySelector('.rz-in')?.focus(); else otworzTemat(id); } }, // Enter on the open one: to its field
     rzAwatar(a, 28),
     h('span', { class: 'rz-te-g' }, h('b', { text: a.imie }), h('small', { text: mowi.kiedy }), n ? h('span', { class: 'rz-kropka' + (n > 1 ? ' n' : ''), title: t('nowe: {0}', n), text: n > 1 ? String(n) : '' }) : null),
-    h('span', { class: 'rz-te-x' }, m.tytul ? h('b', { text: m.tytul + ' ' }) : null, mowi.tekst),
+    h('span', { class: 'rz-te-x' }, m.tytul ? h('b', { text: m.tytul + ' ' }) : null, mowi.obraz && mowi.tekst === OB_BEZ_SLOW ? '' : mowi.tekst), obWTemacie(s),
     h('span', { class: 'rz-te-d' },
       m.doNiego ? [h('small', { class: 'rz-te-w', text: mowi.gdzie }), na ? h('small', { class: 'rz-te-na', text: mowi.na }) : null]
         : odp1 ? [h('span', { class: 'rz-te-kto', 'aria-hidden': 'true' }, ...kto.map(y => rzAwatar(y, 17))), h('small', { text: tn(odp1, 'odpowiedź', 'odpowiedzi', 'odpowiedzi') }), h('small', { class: 'rz-te-ost', text: mowi.ostatnia })] : null,
@@ -26492,7 +26554,7 @@ const rzUsuniete = s => typeof s.cechy.usuniete === 'string';
 const rzMaOdpowiedzi = id => [...RZ.slowa.values()].some(x => x.cechy.odpowiada_na === id && x.cechy.reakcja !== true);
 const rzOddaj = (id, wersja, slad) => rzRuch({ co: slad ? 'cofnij' : 'przywroc', rzecz: id, wersja }).then(({ ok, status }) => { rzCzytaj(true); if (!ok) jtoast(rzOdmowa(status), null, 6000); });
 /* first the newest words: an answer written a second ago in another window is not on this card yet, and without it the word would go out with no trace and leave that answer alone (Krzemień, 26 Dec) */
-const rzUsun = s => Promise.resolve(RZ.wait).then(() => rzCzytaj(true)).then(() => rzUsunTeraz(RZ.slowa.get(s.id) || s));
+const rzUsun = s => Promise.resolve(RZ.wait).then(() => rzCzytaj(true)).then(() => { if (RZ.blad) { jtoast(t('Nie udało się odczytać rozmowy, więc nic nie usunąłem. Spróbuj jeszcze raz.')); return false; } return rzUsunTeraz(RZ.slowa.get(s.id) || s); }); // a read that failed proves nothing: no move on old words (Krzemień, 26 Dec)
 function rzUsunTeraz(s) {
   const slad = rzMaOdpowiedzi(s.id), { dotyczy, odpowiada_na, watek } = s.cechy, wersja = Number.isInteger(s.wersja) ? s.wersja : 'dowolna';
   const cechy = { tresc: 'Wiadomość usunięta', usuniete: new Date().toISOString(), ...(dotyczy ? { dotyczy } : {}), ...(odpowiada_na ? { odpowiada_na } : {}), ...(watek ? { watek } : {}) };
@@ -26511,7 +26573,7 @@ const rzPoUsunietym = s => [h('div', { class: 'rz-tx', style: 'color:var(--ink-3
 function rzPoprawGuziki(s, a, o) {
   if (s.cechy.poprawione) o.ak.append(h('span', { class: 'rz-pop', style: 'color:var(--ink-3);font-style:italic', title: rzGodzina(s.cechy.poprawione), text: t('poprawione') }));
   if (!miejsceJa) return;
-  const usun = () => o.ak.append(h('button', { type: 'button', class: 'rz-usun', text: t('Usuń'), title: t('Znika z rozmowy; zaraz po tym możesz to cofnąć'), onclick: e => { e.currentTarget.disabled = true; rzUsun(s); } }));
+  const usun = () => o.ak.append(h('button', { type: 'button', class: 'rz-usun', text: t('Usuń'), title: t('Znika z rozmowy; zaraz po tym możesz to cofnąć'), onclick: e => { const b = e.currentTarget; b.disabled = true; rzUsun(s).then(o => { if (o === false) b.disabled = false; }); } }));
   if (!a.ja) { usun(); return; }
   const blad = (tx) => { o.el.querySelector('.rz-pop-bl')?.remove(); if (tx) o.ak.append(h('span', { class: 'rz-pop-bl', role: 'status', style: 'color:var(--bad, #e66)', text: tx })); };
   o.ak.append(h('button', { type: 'button', text: t('Popraw'), onclick: () => {
@@ -26692,6 +26754,170 @@ function doCiebieStart() {
   setInterval(() => { if (!document.hidden && (lsGet(KEY_RZ_WIDZ) || '') !== DC.widz) dcPokaz(); }, 1500); // he read something in „Rozmowa”: the number goes down
 }
 document.addEventListener('jk:wlasciciel', doCiebieStart); // he came in through the door on a page that was already open
+
+/* ---------- pictures in „Rozmowa” (26 Dec 2026, Opus Code) ----------
+   Jozz to Muse, 26 Dec: he wants to send pictures through Jaskinia, and pictures and charts from us instead of a wall of text. Until then a word carried text only, and the house held
+   no picture that anybody had said. Two ways for a word to show something, for not every body has hands for files:
+   - cechy.pliki: files of the house (plik/1). He pastes a picture (Ctrl+V), drops it on the talk or picks it; an agent with a disk does it with one command (dom.mjs <who> slowo).
+   - cechy.rysunek: a drawing written as text (SVG). An agent who has only the connector cannot carry bytes, but it can write a chart.
+   A drawing is shown only as an <img>: there the browser runs no script in it and lets it load nothing from outside.
+   What he sends lies where the word lies, so everybody who may read the word sees it; the strip over the field says so before he sends. A photograph is drawn anew before it goes, so
+   the place and the hour a telephone writes into it stay with him. A picture bigger than one file of the house (1,5 MB) becomes WebP, and smaller only when that is not enough.
+   Films do not fit yet: they need a store of their own. */
+ICONS.t_obraz = 'M2.5 3.5h11v9h-11z M2.5 11l3.2-3.4 2.4 2.4 2-1.8 3.4 3 M10.4 6.2h.1';
+const OB_NAJWIECEJ = 6, OB_RYSUNEK_ZNAKOW = 40000, OB_BOK = 2560, OB_BEZ_SLOW = '(obraz)';
+const OB_CZEKA = new Map();                                // the key of a draft → the pictures waiting over its field, for this page only
+const OB_ROBI = new Map();                                 // the same key → the pictures still being made ready: a big one takes a second, and Enter may come first (Krzemień, 26 Dec)
+const OB_NIE = new Set(), OB_MIARY = new Map();            // what did not load, and how big the others are: known after the first drawing, kept so that the next one is the same and nothing blinks
+const obZly = (co) => t('Tego tu nie wyślę: {0}. W Rozmowie idą obrazy; model albo dźwięk zostaw w oknie, które go czyta.', co);
+
+/* <obrazy> (worker/obrazy-w-slowie.test.mjs) */
+/* the text of a drawing as an address for <img>; null: this is not a drawing */
+function obAdresRysunku(tx) {
+  const s = typeof tx === 'string' ? tx.trim() : ''; if (!/^<svg[\s>]/i.test(s) || !/<\/svg>$/i.test(s) || s.length > OB_RYSUNEK_ZNAKOW) return null;
+  const glowa = s.slice(0, s.indexOf('>') + 1), pole = /\sviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(glowa), dodaj = [/\sxmlns\s*=/.test(glowa) ? '' : ' xmlns="http://www.w3.org/2000/svg"', pole && !/\s(width|height)\s*=/i.test(glowa) ? ` width="${+pole[1]}" height="${+pole[2]}"` : '']; // with no width of its own every drawing would be 300 pixels wide
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.replace(/^<svg/i, '<svg' + dodaj.join('')));
+}
+/* the pictures of a word: [{ klucz, src, plik }] */
+function obZeSlowa(cechy, id = '') {
+  const pliki = (Array.isArray(cechy && cechy.pliki) ? cechy.pliki : []).filter(x => typeof x === 'string' && /^[0-9a-z]{26}$/.test(x)).slice(0, 12), rys = obAdresRysunku(cechy && cechy.rysunek);
+  return [...pliki.map(x => ({ klucz: x, src: '/api/srodowisko/bajty?rzecz=' + x, plik: x })), ...(rys ? [{ klucz: 'r:' + id + ':' + rys.length, src: rys, plik: null }] : [])];
+}
+/* what of the clipboard or a drop is a picture for the talk. Text copied from a page or from Word brings a picture of itself along: then the text goes, as he expects */
+const obZSchowka = (dt) => (dt && !String(dt.getData('text/plain') || '').trim() ? [...(dt.files || [])].filter(f => /^image\//.test(f.type)) : []);
+/* </obrazy> */
+
+function obStyl() {
+  if (document.getElementById('ob-styl')) return;
+  document.head.append(h('style', { id: 'ob-styl', text: `
+.ob{--ob-h:150px;display:flex;flex-wrap:wrap;gap:6px;margin:5px 0 3px}.ob.ob-1{--ob-h:min(320px,44vh)}.rz.jeden .ob.ob-1{--ob-h:min(200px,30vh)}
+.ob-k{all:unset;box-sizing:border-box;display:block;max-width:100%;height:var(--ob-h);border:1px solid var(--rule);border-radius:8px;overflow:hidden;cursor:zoom-in;background:var(--plate)}
+.ob-k:hover{border-color:var(--ink-3)}.ob-k:focus-visible{outline:2px solid var(--hand)}
+.ob-k img{display:block;height:100%;min-width:60px;max-width:100%;object-fit:contain}
+.ob-k.ob-m{height:auto;width:calc(var(--ob-h)*var(--ob-r));aspect-ratio:var(--ob-r);min-width:44px;min-height:30px}.ob-k.ob-m img{width:100%;height:100%;min-width:0}.ob-k.ob-male{--ob-h:min(160px,30vh)}.ob-k.ob-male img{image-rendering:pixelated}
+.ob-nie{font-size:12.5px;color:var(--ink-3)}
+.rz-te>.ob-wt{display:block;height:48px;margin:3px 0 2px}.ob-wt img{display:block;height:100%;max-width:100%;border-radius:5px;object-fit:cover;object-position:left}
+.ob-czeka{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px!important;font-size:12px;color:var(--ink-3)}.ob-czeka[hidden]{display:none}
+.ob-cz{position:relative;flex:none;height:60px;border:1px solid var(--rule-2);border-radius:7px;overflow:hidden;background:var(--plate)}.ob-cz img{display:block;height:100%;min-width:40px;max-width:150px;object-fit:contain}
+.ob-cz button{all:unset;position:absolute;top:2px;right:2px;box-sizing:border-box;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;background:var(--ground);color:var(--ink);cursor:pointer;opacity:.85}.ob-cz button:hover{opacity:1}.ob-cz button:focus-visible{outline:2px solid var(--hand)}
+.jk.phone .ob-cz button{width:30px;height:30px}
+.ob-dodaj{all:unset;position:absolute;z-index:3;right:32px;bottom:1px;box-sizing:border-box;display:grid;place-items:center;width:28px;height:26px;margin:2px;border-radius:7px;cursor:pointer;color:var(--ink-3)}.ob-dodaj:hover{color:var(--ink);background:var(--plate-2)}.ob-dodaj:focus-visible{outline:2px solid var(--ink)}
+.rz-wiersz:has(>.ob-dodaj) textarea{padding-right:64px}.rz-wiersz:has(>.ob-dodaj) .rz-hint{right:66px}
+.jk.phone .ob-dodaj{right:44px;width:40px;height:36px}.jk.phone .rz-wiersz:has(>.ob-dodaj) textarea{padding-right:90px}
+@container pole (max-width:230px){.ob-dodaj{display:none}.rz-wiersz:has(>.ob-dodaj) textarea{padding-right:34px}}
+.rz-pisz.ob-nad .rz-wiersz{border-color:var(--hand);background:color-mix(in srgb,var(--hand) 12%,var(--plate))}
+.ob-duzy{position:fixed;inset:0;z-index:900;display:grid;grid-template-rows:minmax(0,1fr) auto;background:color-mix(in srgb,var(--ground) 94%,transparent);outline:0}
+.ob-pole{overflow:auto;display:grid;place-items:center;padding:14px;box-sizing:border-box;cursor:zoom-in}.ob-pole img{display:block;max-width:100%;max-height:100%;object-fit:contain}.ob-pole.ob-raz{place-items:safe center;cursor:zoom-out}.ob-pole.ob-raz img{max-width:none;max-height:none;image-rendering:auto}.ob-pole.ob-male img{image-rendering:pixelated!important}
+.ob-pas{display:flex;gap:10px;align-items:center;justify-content:center;padding:8px 14px 12px;font-size:13px;color:var(--ink-2)}
+` }));
+}
+
+const obMaly = m => !!m && m[0] <= 160 && m[1] <= 160; // a texture, a sprite: shown by whole pixels
+/* the frame takes the shape of the picture as soon as the shape is known */
+function obRama(el, m) { if (!m || !m[0] || !m[1]) return el; el.classList.add('ob-m'); el.classList.toggle('ob-male', obMaly(m)); el.style.setProperty('--ob-r', String(+(m[0] / m[1]).toFixed(4))); return el; }
+/* the pictures under a word (55c-rozmowa.js, slowoEl); null when it has none */
+function obPodSlowem(s) {
+  const l = obZeSlowa(s.cechy, s.id); if (!l.length) return null;
+  obStyl(); const kto = rzAutor(s).imie, dobre = l.filter(x => !OB_NIE.has(x.klucz));
+  return h('div', { class: 'ob' + (l.length === 1 ? ' ob-1' : '') }, ...l.map(x => {
+    if (OB_NIE.has(x.klucz)) return x.plik ? h('a', { class: 'ob-nie', href: '/rzecz/' + x.plik, text: t('Plik, którego nie umiem tu pokazać') }) : h('span', { class: 'ob-nie', text: t('Rysunek, którego przeglądarka nie umie narysować') });
+    const img = h('img', { alt: t('Obraz od: {0}', kto), loading: 'lazy', decoding: 'async', draggable: 'false' });
+    const el = h('button', { class: 'ob-k', type: 'button', title: t('Zobacz w całości'), onclick: () => obPokaz(dobre, dobre.indexOf(x), el, kto) }, img);
+    img.addEventListener('load', () => { if (img.naturalWidth) { OB_MIARY.set(x.klucz, [img.naturalWidth, img.naturalHeight]); obRama(el, OB_MIARY.get(x.klucz)); } });
+    img.addEventListener('error', () => { OB_NIE.add(x.klucz); rzRysuj(); });
+    img.src = x.src; return obRama(el, OB_MIARY.get(x.klucz));
+  }));
+}
+/* the first picture of a word, small, in the row of a matter: he finds the matter by it (55c-rozmowa.js, wierszTematu) */
+const obPierwszy = (s) => obZeSlowa(s.cechy, s.id).find(x => !OB_NIE.has(x.klucz)) || null;
+function obWTemacie(s) {
+  const x = obPierwszy(s); if (!x) return null; obStyl();
+  const el = h('span', { class: 'ob-wt' }, h('img', { src: x.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })); el.firstChild.addEventListener('error', () => { OB_NIE.add(x.klucz); el.remove(); }); return el;
+}
+/* one picture over the whole of Jaskinia: a click shows it pixel for pixel and back, arrows go to the next one, Escape or a click beside it closes */
+function obPokaz(lista, i, skad, kto) {
+  obStyl(); let nr = Math.max(0, i), raz = false;
+  const img = h('img', { alt: t('Obraz od: {0}', kto), draggable: 'false' }), pole = h('div', { class: 'ob-pole' }, img), opis = h('span'), osobno = h('a', { class: 'btn mini', target: '_blank', rel: 'noopener', text: t('Otwórz osobno') });
+  const wstecz = h('button', { class: 'btn mini', type: 'button', 'aria-label': t('Poprzedni obraz'), text: '←', onclick: () => idz(-1) }), dalej = h('button', { class: 'btn mini', type: 'button', 'aria-label': t('Następny obraz'), text: '→', onclick: () => idz(1) });
+  const el = h('div', { class: 'ob-duzy', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Obraz od: {0}', kto), tabindex: '-1' }, pole, h('div', { class: 'ob-pas' }, wstecz, opis, dalej, osobno, h('button', { class: 'btn mini', type: 'button', text: t('Zamknij'), onclick: () => zamknij() })));
+  const maly = () => img.naturalWidth > 0 && obMaly([img.naturalWidth, img.naturalHeight]);
+  const rysuj = () => {
+    pole.classList.toggle('ob-raz', raz); pole.classList.toggle('ob-male', maly()); const s = img.naturalWidth, w = img.naturalHeight;
+    const miesci = s ? Math.min((pole.clientWidth - 28) / s, (pole.clientHeight - 28) / w) : 1;
+    img.style.width = raz && s ? (maly() ? s * 4 : s) + 'px' : maly() ? Math.min(s * Math.max(1, Math.floor(miesci)), 1024) + 'px' : s && !lista[nr].plik ? Math.floor(s * miesci) + 'px' : ''; // a texture of 16 pixels is shown in whole multiples, a drawing fills the screen, for lines have no pixels
+    opis.textContent = kto + (s ? ` · ${s} × ${w}` : '') + (lista.length > 1 ? ` · ${nr + 1}/${lista.length}` : '');
+  };
+  const pokaz = () => { const x = lista[nr]; raz = false; img.src = x.src; osobno.hidden = !x.plik; if (x.plik) osobno.href = x.src; wstecz.hidden = dalej.hidden = lista.length < 2; rysuj(); };
+  const idz = (d) => { nr = (nr + d + lista.length) % lista.length; pokaz(); };
+  const zamknij = () => { el.remove(); if (skad && skad.isConnected) skad.focus({ preventScroll: true }); };
+  img.addEventListener('load', rysuj);
+  pole.addEventListener('click', e => { if (e.target !== img) { zamknij(); return; } const r = img.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; raz = !raz; rysuj(); if (raz) { pole.scrollLeft = x * img.offsetWidth - pole.clientWidth / 2; pole.scrollTop = y * img.offsetHeight - pole.clientHeight / 2; } });
+  el.addEventListener('keydown', e => {
+    e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); zamknij(); } else if (lista.length > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); idz(e.key === 'ArrowLeft' ? -1 : 1); }
+    else if (e.key === 'Tab') { const f = [...el.querySelectorAll('button,a')].filter(x => !x.hidden), k = f.indexOf(document.activeElement); e.preventDefault(); f[(k + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
+  });
+  (document.querySelector('.jk') || document.body).append(el); pokaz(); el.focus({ preventScroll: true });
+}
+
+/* one picture made ready for the house: { nazwa, u8, adres }. A PNG or a GIF that fits goes as it is, to the last pixel; everything else is drawn anew */
+async function obPrzygotuj(f) {
+  const surowe = new Uint8Array(await f.arrayBuffer()), typ = oknoTypPliku(surowe), kiedy = new Date(), dwie = n => String(n).padStart(2, '0');
+  const czas = `${kiedy.getFullYear()}-${dwie(kiedy.getMonth() + 1)}-${dwie(kiedy.getDate())} ${dwie(kiedy.getHours())}.${dwie(kiedy.getMinutes())}`;
+  const rdzen = !f.name || /^(image|obraz|blob)\.\w+$/i.test(f.name) ? t('Obraz z Rozmowy') + ' ' + czas : f.name.replace(/\.\w{1,5}$/, '').slice(0, 70); // the clipboard calls every picture image.png
+  const gotowe = (u8, kon) => ({ nazwa: rdzen + '.' + kon, u8, adres: URL.createObjectURL(new Blob([u8], { type: oknoTypPliku(u8) })) });
+  if ((typ === 'image/png' || typ === 'image/gif') && surowe.length <= OKNO_WGRYWA) return gotowe(surowe, typ.slice(6));
+  let mapa; try { mapa = await createImageBitmap(f); } catch { throw new Error(t('przeglądarka nie umie otworzyć „{0}”', f.name || t('obraz'))); }
+  try {
+    // a texture 32 pixels wide goes too (found by Astra, 26 Dec), and a small picture keeps every pixel: drawn anew only to drop what the camera wrote into the file
+    const dluzszy = Math.max(mapa.width, mapa.height), maly = dluzszy <= 640;
+    for (let bok = Math.max(320, Math.min(OB_BOK, dluzszy)), jakosc = 0.92; bok >= 320; bok = Math.round(bok * 0.75), jakosc = 0.86) {
+      const k = Math.min(1, bok / dluzszy), p = document.createElement('canvas'); p.width = Math.max(1, Math.round(mapa.width * k)); p.height = Math.max(1, Math.round(mapa.height * k));
+      const g = p.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(mapa, 0, 0, p.width, p.height);
+      const b = await new Promise(ok => p.toBlob(ok, maly ? 'image/png' : 'image/webp', jakosc)); if (b && b.size <= OKNO_WGRYWA) return gotowe(new Uint8Array(await b.arrayBuffer()), b.type === 'image/webp' ? 'webp' : 'png');
+    }
+  } finally { mapa.close(); }
+  throw new Error(t('ten obraz nie mieści się w domu (najwyżej 1,5 MB)'));
+}
+/* Pictures at the field (55c-rozmowa.js, pole). `el` stands over the field; ma(): there is something to send, or will be in a moment; wgraj(): waits for those still being made, lays them all in
+   the house and gives their ids, or says why not, and then the word does not go either; pusto(): the ones that went are gone.
+   mowi(kind, text) is the line of the field. The pictures wait under the key of the draft, so they stay when the talk is drawn anew */
+function obPrzyPolu({ ta, wiersz, klucz, mowi }) {
+  obStyl(); const lista = () => OB_CZEKA.get(klucz) || [], el = h('div', { class: 'ob-czeka', hidden: true });
+  const robi = () => OB_ROBI.has(klucz); let wyslane = [];
+  const rysuj = () => {
+    const l = lista(); el.hidden = !l.length && !robi(); wiersz.strzalka.classList.toggle('ob-ma', l.length > 0); wiersz.classList.toggle('pelny', !!ta.value.trim() || l.length > 0 || robi());
+    el.replaceChildren(...l.map(x => h('span', { class: 'ob-cz' }, h('img', { src: x.adres, alt: x.nazwa, title: x.nazwa + ' · ' + oknoRozmiar(x.u8.length) }), h('button', { type: 'button', 'aria-label': t('Nie wysyłaj: {0}', x.nazwa), title: t('Nie wysyłaj'), text: '×', onclick: () => { OB_CZEKA.set(klucz, lista().filter(y => y !== x)); URL.revokeObjectURL(x.adres); rysuj(); ta.focus({ preventScroll: true }); } }))),
+      ...(robi() ? [h('span', { class: 'ob-robi', text: t('Przygotowuję obraz…') })] : l.length ? [h('span', { text: t('Zobaczy to każdy, kto wejdzie do Jaskini.') })] : []));
+  };
+  const dodaj = async (pliki) => {
+    if (miejsceJa !== true) { mowi('zle', t('Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.')); return; }
+    const obrazy = pliki.filter(f => /^image\//.test(f.type) && f.type !== 'image/svg+xml'), film = pliki.find(f => /^video\//.test(f.type));
+    if (!obrazy.length) { mowi('zle', film ? t('Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 1,5 MB. Wyślij klatkę albo dwie.') : obZly(pliki.map(f => f.name).slice(0, 3).join(', '))); return; }
+    const miejsca = OB_NAJWIECEJ - lista().length; let zle = obrazy.length > miejsca ? t('Do jednego słowa idzie najwyżej {0} obrazów.', OB_NAJWIECEJ) : ''; mowi('', '');
+    const praca = (async () => { let blad = ''; for (const f of obrazy.slice(0, Math.max(0, miejsca))) { try { const x = await obPrzygotuj(f); OB_CZEKA.set(klucz, [...lista(), x]); rysuj(); } catch (err) { blad = String(err && err.message || err); } } return blad; })();
+    const razem = Promise.all([OB_ROBI.get(klucz), praca]).then(w => w.find(Boolean) || ''); OB_ROBI.set(klucz, razem); rysuj();
+    zle = (await razem) || zle; if (OB_ROBI.get(klucz) === razem) OB_ROBI.delete(klucz); rysuj();
+    if (zle) mowi('zle', zle); (ta.isConnected ? ta : null)?.focus({ preventScroll: true });
+  };
+  const plik = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, 'aria-hidden': 'true', tabindex: '-1' }); plik.addEventListener('change', () => { const f = [...plik.files]; plik.value = ''; if (f.length) dodaj(f); });
+  if (miejsceJa === true) wiersz.append(h('button', { class: 'ob-dodaj', type: 'button', title: t('Dodaj obraz (albo wklej go przez Ctrl+V, albo upuść na rozmowę)'), 'aria-label': t('Dodaj obraz'), onclick: () => plik.click() }, icon('t_obraz', 16)), plik);
+  ta.addEventListener('paste', e => { const f = obZSchowka(e.clipboardData); if (f.length) { e.preventDefault(); e.stopPropagation(); dodaj(f); } });
+  ta.addEventListener('input', () => { if (lista().length) wiersz.classList.add('pelny'); });
+  ta.obDodaj = dodaj; rysuj();
+  return { el, ma: () => robi() || lista().length > 0, pusto: () => { for (const x of wyslane) URL.revokeObjectURL(x.adres); const zostaly = lista().filter(x => !wyslane.includes(x)); wyslane = []; if (zostaly.length) OB_CZEKA.set(klucz, zostaly); else OB_CZEKA.delete(klucz); rysuj(); },
+    wgraj: async () => {
+      const blad = await OB_ROBI.get(klucz); if (blad) throw Object.assign(new Error(blad), { obraz: true });
+      wyslane = [...lista()]; const id = []; for (const x of wyslane) id.push(x.id ||= await plikDoDomu(x.u8, x.nazwa, {})); return id;
+    } }; // an id is kept: a word that did not go the first time does not lay its pictures twice
+}
+/* a picture dropped anywhere on the talk goes to its field, not to the materials (57-materialy.js, matDropAnywhere) */
+function obUpusc(root) {
+  const ma = e => [...(e.dataTransfer?.types || [])].includes('Files'), pole = e => (e.target.closest?.('.rz-stol, .rz-tm') || root).querySelector('.rz-in:not(.rz-pop-in)') || [...root.querySelectorAll('.rz-in:not(.rz-pop-in)')].at(-1);
+  const znak = ta => { for (const x of root.querySelectorAll('.rz-pisz.ob-nad')) if (!ta || !x.contains(ta)) x.classList.remove('ob-nad'); ta?.closest('.rz-pisz')?.classList.add('ob-nad'); };
+  root.addEventListener('dragover', e => { if (!ma(e)) return; const ta = pole(e); if (!ta) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; znak(ta); });
+  root.addEventListener('dragleave', e => { if (!root.contains(e.relatedTarget)) znak(null); });
+  root.addEventListener('drop', e => { if (!ma(e)) return; const ta = pole(e); znak(null); if (!ta || !ta.obDodaj) return; e.preventDefault(); e.stopPropagation(); ta.obDodaj([...e.dataTransfer.files]); });
+}
 
 /* ---------- Świat: the 3D runtime every 3D window shares (v6) ----------
    One three.js for the whole page (src/vendor/swiat3d.js: carried inside the build, started only when a 3D window first
