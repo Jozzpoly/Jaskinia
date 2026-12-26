@@ -53,9 +53,33 @@ export function zrobOdlew(ziemia, x, z, r) { // x, z w metrach
   for (let j = -p; j <= p; j++) for (let i = -p; i <= p; i++) { const a = x + i * k / OCZEK, b = z + j * k / OCZEK; h += dwa(kratka(ziemia.wys(a, b) * PX)); let q = ziemia.farba(a, b); if (q >= OD_KAFLA) { const id = kafelNr(q); let nr = kaf.indexOf(id); if (nr < 0 && kaf.length < 48) nr = kaf.push(id) - 1; q = nr < 0 ? 0 : 8 + nr; } if (q !== byl) { dopisz(); byl = q; ile = 0; } ile++; } dopisz();
   return { r: Math.round(r * PX), n, k, y: kratka(ziemia.wys(x, z) * PX), h, f, ...(kaf.length ? { kaf } : {}) };
 }
-function otworzOdlew(id) { const o = Object.hasOwn(ODLEWY, id) ? ODLEWY[id] : null; if (!o) return null; const jest = otwarte.get(id); if (jest && jest.o === o) return jest; const n = o.n | 0; if (!(n >= 3 && n <= NAJ_ODLEW && n % 2) || typeof o.h !== 'string' || o.h.length !== n * n * 2 || typeof o.f !== 'string' || !(o.k >= 1 && o.k <= 16) || !(o.r >= 8 && o.r <= 2048)) return null;
+// Widoczny odlew może być ostatnim miejscem użycia kafla. Sam wzór na półce nie zajmuje miejsca na ziemi.
+export function kafleNaZiemi(ruchy, odlewy) {
+  const kafle = new Set(), widziane = new Set();
+  const dodaj = (k) => { if (typeof k === 'string' && k) kafle.add(k); };
+  for (const r of ruchy) {
+    if (!r || r.ukryty || (r.v ?? 1) > WZORY[r.co]) continue;
+    if (r.co === 'farba') dodaj(r.kaf);
+    if (r.co !== 'odlew' || widziane.has(r.od) || !odlewy || !Object.hasOwn(odlewy, r.od)) continue;
+    widziane.add(r.od);
+    const l = odlewy[r.od]?.kaf;
+    if (Array.isArray(l)) l.forEach(dodaj);
+  }
+  return kafle;
+}
+
+// Nazwa odlewu i ruch mogą zostać te same przy cofnięciu lub zmianie w drugim oknie.
+// Porównujemy zapisane pola, bez składania długich ciągów h i f w kluczu każdego odbicia.
+const odlew = (id) => Object.hasOwn(ODLEWY, id) ? ODLEWY[id] : null;
+function tenSamOdlew(w, o) {
+  if (!o || !w) return false;
+  const a = w.o, l = Array.isArray(o.kaf) ? o.kaf : [];
+  return a.n === o.n && a.k === o.k && a.r === o.r && a.h === o.h && a.f === o.f &&
+    w.kaf.length === l.length && w.kaf.every((k, i) => k === l[i]);
+}
+function otworzOdlew(id) { const o = odlew(id); if (!o) return null; const jest = otwarte.get(id); if (tenSamOdlew(jest, o)) return jest; const n = o.n | 0; if (!(n >= 3 && n <= NAJ_ODLEW && n % 2) || typeof o.h !== 'string' || o.h.length !== n * n * 2 || typeof o.f !== 'string' || !(o.k >= 1 && o.k <= 16) || !(o.r >= 8 && o.r <= 2048)) return null;
   const H = new Float32Array(n * n), F = new Uint8Array(n * n), kod = (t, i) => OD[t.charCodeAt(i) & 127]; for (let i = 0; i < H.length; i++) H[i] = ((kod(o.h, i * 2) << 6) + kod(o.h, i * 2 + 1)) / PX; for (let i = 0, q = 0; i + 1 < o.f.length && q < F.length; i += 2) { const v = kod(o.f, i), do_ = Math.min(F.length, q + kod(o.f, i + 1)); F.fill(v, q, do_); q = do_; }
-  const w = { o, n, k: o.k / OCZEK, r: o.r / PX, H, F, kaf: Array.isArray(o.kaf) ? o.kaf : [] }; if (otwarte.size > 60) otwarte.clear(); otwarte.set(id, w); return w; }
+  const w = { o: { n: o.n, k: o.k, r: o.r, h: o.h, f: o.f }, n, k: o.k / OCZEK, r: o.r / PX, H, F, kaf: Array.isArray(o.kaf) ? o.kaf.slice() : [] }; if (otwarte.size > 60) otwarte.clear(); otwarte.set(id, w); return w; }
 function rozwinOdlew(r) { const o = otworzOdlew(r.od); if (!o || (r.v ?? 1) > WZORY.odlew) return null; const dx = liczba(r.dx, -4096, 4096, 0) / PX, dz = liczba(r.dz, -4096, 4096, 0) / PX, x = liczba(r.x, -4096, 8192, 2048) / PX + dx, z = liczba(r.z, -4096, 8192, 2048) / PX + dz, q = (v) => Math.max(0, Math.min(N - 1, v));
   const w = { co: 'odlew', prom: o.r, zas: o.r, dr: new Float64Array([x, z, 1]), x, z, c: liczba(r.c, -16384, 16384, 16384) / 16384, s: liczba(r.s, -16384, 16384, 0) / 16384, dy: liczba(r.dy, -4096, 4096, 0) / PX, m: 0, cel: 0, f: 0, plask: 0, ziarno: 0, nat: 0, krok: 1, gdz: null, dx, dz, o, fk: o.kaf.map(nrKafla) }; w.slad = [q(Math.floor((x - o.r) * OCZEK)), q(Math.floor((z - o.r) * OCZEK)), q(Math.ceil((x + o.r) * OCZEK)), q(Math.ceil((z + o.r) * OCZEK))]; w.czyta = w.slad; return w; }
 // jedno miejsce odlewu: [ile go tu jest, wysokość, farba (-1: tylko zejście do zastanej ziemi)]
@@ -88,7 +112,7 @@ export class Ziemia {
   // Wynik jest do oglądania; pierwsze wołanie bez `szybko` liczy to miejsce naprawdę.
   ustaw(ruchy, szybko = false) {
     const nowa = [], znane = new Map(this.lista.map((x) => [x.znak, x])); this.obce = 0;
-    for (const r of Array.isArray(ruchy) ? ruchy : []) { if (r && (r.ukryty || r.co === 'rzecz' || r.co === 'las' || r.co === 'prawa')) continue; const znak = r ? JSON.stringify([r.id, r.co, r.v, r.r, r.m, r.cel, r.f, r.kaf, r.gdz, r.plask, r.nat, r.ziarno, r.dx, r.dz, r.t, ...(r.co === 'odlew' ? [r.od, r.x, r.z, r.c, r.s, r.dy] : [])]) : '', st = znane.get(znak); if (st) { nowa.push(st); continue; } const w = rozwin(r); if (!w) { this.obce++; continue; } w.znak = znak; w.id = r.id; if (szybko && w.co !== 'gladko' && w.co !== 'odlew') { const b = this.lista.find((q) => q.id === w.id && q.co === w.co && q.prom === w.prom && q.m === w.m && q.plask === w.plask && q.cel === w.cel && q.ziarno === w.ziarno && q.nat === w.nat && q.dr.length === w.dr.length); w.wzor = b ? b.wzor || b.st : null; } nowa.push(w); }
+    for (const r of Array.isArray(ruchy) ? ruchy : []) { if (r && (r.ukryty || r.co === 'rzecz' || r.co === 'las' || r.co === 'prawa')) continue; const znak = r ? JSON.stringify([r.id, r.co, r.v, r.r, r.m, r.cel, r.f, r.kaf, r.gdz, r.plask, r.nat, r.ziarno, r.dx, r.dz, r.t, ...(r.co === 'odlew' ? [r.od, r.x, r.z, r.c, r.s, r.dy] : [])]) : '', st = znane.get(znak); if (st && (st.co !== 'odlew' || tenSamOdlew(st.o, odlew(r.od)))) { nowa.push(st); continue; } const w = rozwin(r); if (!w) { this.obce++; continue; } w.znak = znak; w.id = r.id; if (szybko && w.co !== 'gladko' && w.co !== 'odlew') { const b = this.lista.find((q) => q.id === w.id && q.co === w.co && q.prom === w.prom && q.m === w.m && q.plask === w.plask && q.cel === w.cel && q.ziarno === w.ziarno && q.nat === w.nat && q.dr.length === w.dr.length); w.wzor = b ? b.wzor || b.st : null; } nowa.push(w); }
     const stara = this.lista; this.lista = nowa; let p = 0; while (p < stara.length && p < nowa.length && stara[p] === nowa[p]) p++; if (p === stara.length && p === nowa.length) return this.brudne && !szybko ? this.odNowa(this.brudne) : null;
     // to, co jest tylko w jednej z list, ruszyło ziemię; gdy wspólne zamieniły się miejscami, ruszyły ją i one
     const a = new Set(stara.slice(p)), b = new Set(nowa.slice(p)); let D = null; for (const w of a) if (!b.has(w)) D = suma(D, w.slad); for (const w of b) if (!a.has(w)) D = suma(D, w.slad);
