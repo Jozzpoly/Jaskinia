@@ -63,10 +63,9 @@ Zasady:
 Więcej:
   p.na((stan, info) => …)      info: {start} | {moja: true, samo?} | {moja: false, kto, krok, cofa} | {calosc}
   p.zmien("nazwa", nowyStan)   zamiast funkcji cały nowy stan
-  await p.cofnij(), await p.ponow(), await p.kroki()
+  await p.cofnij(), await p.ponow(), await p.kroki(), await p.zostaw(): do domu
   p.patrz({ kat: 30 }), p.widok   kamera i zaznaczenie: należą do okna, nie do sceny, i wracają (początek: widok: { kat: 0 })
   p.drugieOkno({ kat: 90 }, "Z boku")   po kliknięciu: obok staje drugie okno na tę samą scenę, z tym widokiem
-  await p.zostaw()               po kliknięciu: kładzie tę pracę w Jaskini jak guzik w nagłówku i daje { id, nazwa }; leży już: daje to samo i nic nie rusza. Guzik, który to robi, mówi o tym w podpowiedzi
   p.tu({ x, y })                  gdzie teraz jestem (kursor, postać): bez kroku i zapisu; p.naObecnych(l => …) daje innych: {o, kto, imie, x: <to, co dali>}
   p.patrze                        true, gdy ten człowiek tylko patrzy: jego zmiany zostają u niego
   p.teraz(), p.odKiedy("lampy/:l3")   wspólna chwila (ms) i od kiedy część jest taka: świat liczony z nich jest u każdego ten sam i żyje bez widzów
