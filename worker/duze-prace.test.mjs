@@ -1,4 +1,4 @@
-// Duże prace (>64 KB do 1,5 MB) i lekki spis siedlisk (24 XII 2026).
+// Duże prace (>64 KB do 5 MB) i lekki spis siedlisk (24 XII 2026).
 // Sprawdza: stan_zapis w bajty/1, wersje dużych prac w PokojPracy i ich przejście w dół pod 64 KB,
 // pracę razem: true w głównym obszarze dla dużej pracy, cofanie i kopie dużych prac, granice widoczności
 // (zamknięty obszar, kradzież hasha, tajna historia po przeniesieniu) oraz lekki /api/srodowisko/spis.
@@ -363,10 +363,10 @@ test('DP8. po odmowie domu pusty pokój rośnie z odstępem budzika do godziny (
     await P.obudzony();
     assert.equal(budziki.at(-1), 3600000, 'sufit odstępu to 1 godzina');
 
-    // Praca powyżej 1,5 MB (duza: true) NIE nastawia już budzika bez kolejnego ruchu ręki
+    // Praca powyżej 5 MB (duza: true) NIE nastawia już budzika bez kolejnego ruchu ręki
     const przed = budziki.length;
-    const o1 = P.p.przyjmij({ co: 'zmien', w: P.p.w, latka: [{ s: ['wielkie1'], j: 'x'.repeat(800000) }], kiedy: zegar, nazwa: 'cz1' }, 'probny-wlasciciel');
-    const o2 = P.p.przyjmij({ co: 'zmien', w: P.p.w, latka: [{ s: ['wielkie2'], j: 'y'.repeat(800000) }], kiedy: zegar, nazwa: 'cz2' }, 'probny-wlasciciel');
+    const o1 = P.p.przyjmij({ co: 'zmien', w: P.p.w, latka: [{ s: ['wielkie1'], j: 'x'.repeat(2600000) }], kiedy: zegar, nazwa: 'cz1' }, 'probny-wlasciciel');
+    const o2 = P.p.przyjmij({ co: 'zmien', w: P.p.w, latka: [{ s: ['wielkie2'], j: 'y'.repeat(2600000) }], kiedy: zegar, nazwa: 'cz2' }, 'probny-wlasciciel');
     assert.ok(o1.ruch && o2.ruch);
     P.m.reka = o2.ruch.w; P.m.rekaT = zegar - 25000;
     await P.obudzony();

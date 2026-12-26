@@ -24,7 +24,7 @@ export const tenSamFormat = (a, b) => (a.format || b.format ? a.format === b.for
 export const nazwaDomu = (env) => (env && typeof env.MIEJSCE_NAZWA === 'string' && /^[a-z0-9-]{1,40}$/.test(env.MIEJSCE_NAZWA) ? env.MIEJSCE_NAZWA : 'dom');
 export const idPokoju = (nazwa) => { const m = /^praca:([0-9a-z]{26})$/.exec(typeof nazwa === 'string' ? nazwa : ''); return m ? m[1] : null; };
 
-const GNIAZD = 96, GOSCI = 40, NIEMY = 10000, MILCZY = 90000, PRAWA_CO = 20000, RAMKA = 900000, KAWALEK = 700000, NAJWIEKSZA = 4000000, STAN_W_DOMU = 65536;
+const GNIAZD = 96, GOSCI = 40, NIEMY = 10000, MILCZY = 90000, PRAWA_CO = 20000, RAMKA = 900000, KAWALEK = 700000, NAJWIEKSZA = NAJWIEKSZY_PLIK, STAN_W_DOMU = 65536; // co mieści się w pokoju, mieści się też jako wersja w domu
 const CISZA = 1500, NAJDLUZEJ = 5000, CISZA_MASZYNY = 15000, PUNKT_CISZA = 20000, PUNKT_CISZA_DUZEJ = 120000, DUZA_SCENA = 262144, PUNKT_CO = 300000;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const obiekt = (x) => Object.prototype.toString.call(x) === '[object Object]', bajtow = (x) => new TextEncoder().encode(JSON.stringify(x)).length;
@@ -264,7 +264,7 @@ export class PokojPracy {
     }
     if (!dobraLatka(r.latka)) return { powod: 'zła łatka' };
     if (r.i !== undefined && [...this.p.kroki, ...this.p.cofniete].some((x) => x.i === r.i && x.kto !== kto)) return { powod: 'ten numer kroku ma już ktoś inny' }; // inaczej „Cofnij” przy jednym kroku zabrałoby drugi
-    if (this.duza && r.latka.some((x) => ('i' in x ? x.w.length > 0 : 'j' in x))) return { powod: 'ta praca ma już ponad 4 MB: więcej się tu nie zmieści, ale możesz z niej ujmować' };
+    if (this.duza && r.latka.some((x) => ('i' in x ? x.w.length > 0 : 'j' in x))) return { powod: `ta praca ma już ponad ${NAJWIEKSZA / 1e6} MB: więcej się tu nie zmieści, ale możesz z niej ujmować` };
     if (r.skad) { // wersja agenta, którą wprowadziły już inne drzwi (drugie urządzenie, sam dom), nie wchodzi drugi raz
       if ((this.m.wzieto[r.skad.id] || 0) >= r.skad.w) return { nic: true }; this.m.wzieto = { ...this.m.wzieto, [r.skad.id]: r.skad.w }; }
     // Polecenie dla postaci to krok z podpisem jak każdy inny, tylko kolejne składają się w jeden, a wersji w domu same nie robią: idą z następną ręką
@@ -406,7 +406,7 @@ export class PokojPracy {
       const w = this.p.w, stan = this.p.stan; if (this.m.reka <= this.m.punkt.w) return { ok: true, ...this.m.punkt };
       const surowe = new TextEncoder().encode(JSON.stringify(stan));
       this.m.stanRozmiar = surowe.length;
-      if (surowe.length > NAJWIEKSZY_PLIK) return { ok: false, duza: true, powod: 'praca ma ponad 1,5 MB: żyje w pokoju, a wersje w historii domu mieszczą na razie najwyżej 1,5 MB' };
+      if (surowe.length > NAJWIEKSZY_PLIK) return { ok: false, duza: true, powod: `praca ma ponad ${NAJWIEKSZY_PLIK / 1e6} MB: żyje w pokoju, a wersje w historii domu mieszczą na razie najwyżej ${NAJWIEKSZY_PLIK / 1e6} MB` };
       const autor = this.m.kto.length === 1 && this.m.kto[0] && !/^gość/.test(this.m.kto[0]) ? this.m.kto[0] : this.wlasciciel; // z gośćmi podpisuje się ten, kto ich zaprosił, a ich imiona idą obok
       const goscie = this.m.kto.map((x) => (/^gość:(.+)$/.exec(x || '') || [])[1]).filter(Boolean);
       let stanZmiana;

@@ -122,7 +122,7 @@ test('PDM5. co popsułoby narzędzie, nie wchodzi, a zgubiona odpowiedź domu ni
   assert.equal(duza.rzeczy.get(okDuza.id).wersje.get(okDuza.wersja).stan, undefined);
   const W2 = strona(duza, { st: { ...W1.L.wins.a.st } }), w2 = await W2.otworz({});
   assert.equal(w2.d.stan.t.length, 90000, 'drugie urządzenie wczytuje 90 KB ze stan_zapis');
-  const wielka = strona(dom()), w = await wielka.otworz({ t: 'x'.repeat(1550000) }); const o = await wielka.S.zywaDoDomu(w); assert.deepEqual([o.ok, o.duza], [false, true], 'ponad 1,5 MB nadal zostaje w przeglądarce');
+  const wielka = strona(dom()), w = await wielka.otworz({ t: 'x'.repeat(5050000) }); const o = await wielka.S.zywaDoDomu(w); assert.deepEqual([o.ok, o.duza], [false, true], 'ponad 5 MB nadal zostaje w przeglądarce');
 });
 
 test('PDM6. losowo: dwa urządzenia i dwóch agentów naraz; na końcu wszędzie stoi to samo, a zmiany na osobnych miejscach żadna nie ginie', async () => {
@@ -175,4 +175,8 @@ test('PDM10. klocek przestawiony, gdy obraz albo bajty dużej pracy jeszcze idą
   wTrakcie(2); const { id } = await A.S.zywaDoDomu(p); assert.equal(D.stan(id).stan.klocek, 1); assert.equal((await A.S.zywaDoDomu(p, { sama: true })).bezZmian, undefined, 'ruch z pierwszej wysyłki czeka na następną'); assert.equal(D.stan(id).stan.klocek, 2);
   A.zmien(p, (s) => { s.lampa = 1; }, 'Lampa'); wTrakcie(3); await A.S.zywaDoDomu(p, { sama: true }); assert.equal(D.stan(id).stan.klocek, 2); const T = strona(D, { dysk: new Map(), st: { zywaDom: id } }), q = await T.otworz({}); T.zmien(q, (s) => { s.okno = 1; }, 'Okno z telefonu'); await T.S.zywaDoDomu(q, { sama: true }); await A.S.zywaZDomu(p); assert.deepEqual([p.d.stan.klocek, p.d.stan.okno], [3, 1]);
   await A.S.zywaDoDomu(p, { sama: true }); assert.deepEqual([D.stan(id).stan.klocek, D.stan(id).stan.okno, D.stan(id).stan.lampa], [3, 1, 1]); const ile = D.zapisow; await A.S.zywaDoDomu(p, { sama: true }); assert.equal(D.zapisow, ile, 'a gdy nic się nie ruszyło, nic nie idzie'); A.cisza(p); T.cisza(q);
+});
+
+test('PDM11. im cięższa praca, tym rzadziej idzie do domu, bo żadna jej wersja stamtąd nie znika: zwykła co dwadzieścia sekund, megabajt co minutę, pięć co pięć minut', () => {
+  const odstep = new Function(/const ZYWA_CISZA = [^\n]+/.exec(KOD)[0] + '\n' + /const zywaOdstep = [^\n]+/.exec(KOD)[0] + '\nreturn zywaOdstep;')(); assert.deepEqual([{}, { domBajtow: 60000 }, { domBajtow: 1e6 }, { domBajtow: 5e6 }].map(odstep), [20000, 20000, 60000, 300000]);
 });

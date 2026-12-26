@@ -20,8 +20,8 @@ async function dom() {
 function strona(d) {
   const RZ = { ucz: null, uczWait: null }, fetch = async (u) => { if (d.cisza) { if (d.cisza === 'siec') throw new TypeError('Failed to fetch'); return new Response('{}', { status: 503 }); } return new Response(JSON.stringify(d.gosc ? { ok: true } : { ok: true, poswiadczen: 2 })); };
   const rzGet = async (sc) => { if (d.cisza === 'siec') throw new TypeError('Failed to fetch'); if (d.cisza) return { status: 503, d: {} }; const o = await d.spis(sc); return { status: 200, d: o instanceof Response ? await o.json() : o.dane || o }; };
-  const wejscia = [], f = new Function('document', 'CustomEvent', 'RZ', 'fetch', 'rzGet', 'arr', 'hasMiejsce', 'location', 'ruchWlasciciela', 'rodzDlaGoscia', 'rzUczestnicy', 'rzWlasciciel', DRZWI + KOD + '\nreturn { kosz: rzZKosza, ja: () => miejsceJa, milczy: () => drzwiMilcza, zapytaj: askDoor };')({ dispatchEvent: (e) => wejscia.push(e.type) }, class { constructor(type) { this.type = type; } }, RZ, fetch, rzGet, (x) => (Array.isArray(x) ? x : []), () => true, { href: 'https://dom.example/jaskinia/' }, () => {}, () => {}, () => { RZ.ucz = d.bezRol ? new Map() : new Map([['jozz', 'wlasciciel'], ['agent-a', 'agent']]); }, (k) => RZ.ucz.get(k) === 'wlasciciel');
-  return { ...f, wejscia, slowa: async () => { const l = await f.kosz(); return l && l.map((x) => x.cechy.tresc); } };
+  const wejscia = [], budziki = [], f = new Function('setTimeout', 'clearTimeout', 'document', 'CustomEvent', 'RZ', 'fetch', 'rzGet', 'arr', 'hasMiejsce', 'location', 'ruchWlasciciela', 'rodzDlaGoscia', 'rzUczestnicy', 'rzWlasciciel', DRZWI + KOD + '\nreturn { kosz: rzZKosza, ja: () => miejsceJa, milczy: () => drzwiMilcza, zapytaj: askDoor };')((g, ms) => { budziki.push({ g, ms }); return budziki.length; }, (nr) => { if (nr) budziki[nr - 1].g = null; }, { dispatchEvent: (e) => wejscia.push(e.type) }, class { constructor(type) { this.type = type; } }, RZ, fetch, rzGet, (x) => (Array.isArray(x) ? x : []), () => true, { href: 'https://dom.example/jaskinia/' }, () => {}, () => {}, () => { RZ.ucz = d.bezRol ? new Map() : new Map([['jozz', 'wlasciciel'], ['agent-a', 'agent']]); }, (k) => RZ.ucz.get(k) === 'wlasciciel');
+  return { ...f, wejscia, budziki, slowa: async () => { const l = await f.kosz(); return l && l.map((x) => x.cechy.tresc); } };
 }
 
 test('KR1. usunięta wiadomość leży w Koszu, choćby po niej zdjęto setki emotek, a słowo, które agent odłożył sam, do Kosza właściciela nie trafia', async () => {
@@ -39,8 +39,16 @@ test('KR2. gdy dom milczy, odpowiedzią jest „nie wiem”, a nie pusta lista: 
 
 test('KR3. gość ma w Koszu tylko swoje: o usunięte wiadomości nie pyta nawet domu', async () => { const d = await dom(); await d.odloz('jozz', await d.slowo('jozz', 'Usunięte'), 'usunięte w Rozmowie'); d.gosc = true; let pytan = 0; const spis = d.spis; d.spis = (...a) => { pytan++; return spis(...a); }; const S = strona(d); assert.deepEqual(await S.slowa(), []); assert.equal(pytan, 0); });
 
-test('KR4. drzwi, które wróciły, wpuszczają go całego, a nie tylko do Kosza; cisza po „tak” niczego mu nie odbiera', async () => {
-  const d = await dom(); await d.odloz('jozz', await d.slowo('jozz', 'Usunięte'), 'usunięte w Rozmowie'); d.cisza = '503'; const S = strona(d); await S.zapytaj(); assert.equal(S.ja(), false); d.cisza = null; assert.deepEqual(await S.slowa(), ['Usunięte']); assert.deepEqual([S.ja(), S.wejscia], [true, ['jk:wlasciciel']], 'reszta strony dowiaduje się tak samo jak po wejściu dotknięciem');
-  await S.slowa(); assert.equal(S.wejscia.length, 1); const T = strona(d); assert.deepEqual(await T.slowa(), ['Usunięte']); assert.deepEqual(T.wejscia, [], 'zwykłe otwarcie strony niczego nie ogłasza drugi raz'); for (const cisza of ['503', 'siec']) { d.cisza = cisza; assert.equal(await T.zapytaj(), true); assert.equal(T.ja(), true); }
-  d.cisza = null; d.gosc = true; assert.equal(await T.zapytaj(), false, 'odebrane wejście to co innego niż cisza');
+test('KR4. drzwi, które wróciły po ciszy, wpuszczają go całego i raz, ktokolwiek o nie zapytał; cisza po „tak” niczego mu nie odbiera', async () => {
+  const d = await dom(); await d.odloz('jozz', await d.slowo('jozz', 'Usunięte'), 'usunięte w Rozmowie'); d.cisza = '503'; const S = strona(d); await S.zapytaj(); assert.equal(S.ja(), false); d.cisza = null;
+  assert.deepEqual(await Promise.all([S.slowa(), S.slowa(), S.zapytaj(), S.slowa()]), [['Usunięte'], ['Usunięte'], true, ['Usunięte']]); assert.deepEqual([S.ja(), S.wejscia], [true, ['jk:wlasciciel']], 'reszta strony dowiaduje się tak samo jak po wejściu dotknięciem, jeden raz');
+  const T = strona(d); assert.deepEqual(await T.slowa(), ['Usunięte']); assert.deepEqual([T.wejscia, T.budziki], [[], []], 'zwykłe otwarcie strony niczego nie ogłasza drugi raz'); for (const cisza of ['503', 'siec']) { d.cisza = cisza; assert.equal(await T.zapytaj(), true); assert.equal(T.ja(), true); } assert.deepEqual(T.budziki, [], 'kogo strona już zna, o tego sama nie pyta: chwiejący się dom mógłby go tylko odebrać');
+  d.cisza = null; d.gosc = true; assert.equal(await T.zapytaj(), false, 'odebrane wejście to co innego niż cisza'); assert.equal(T.milczy(), false);
+});
+
+test('KR5. strona otwarta, gdy dom milczał, pyta o drzwi sama, coraz rzadziej, i wpuszcza go bez odświeżania; gość, który usłyszał odpowiedź, nie pyta więcej', async () => {
+  const d = await dom(); d.cisza = 'siec'; const S = strona(d), ost = () => S.budziki[S.budziki.length - 1]; await Promise.all([S.zapytaj(), S.zapytaj(), S.zapytaj()]); assert.equal(S.budziki.length, 1, 'trzy pytania naraz, jeden budzik');
+  for (let i = 0; i < 6; i++) { ost().g(); await new Promise((r) => setTimeout(r, 5)); } assert.deepEqual(S.budziki.map((b) => b.ms / 1000), [15, 30, 60, 120, 240, 300, 300]); assert.deepEqual([S.ja(), S.wejscia], [false, []]);
+  d.cisza = null; ost().g(); await new Promise((r) => setTimeout(r, 5)); assert.deepEqual([S.ja(), S.wejscia, S.budziki.length], [true, ['jk:wlasciciel'], 7]);
+  d.gosc = true; d.cisza = '503'; const G = strona(d); await G.zapytaj(); d.cisza = null; await G.zapytaj(); assert.deepEqual([G.ja(), G.wejscia, G.budziki[0].g], [false, [], null]);
 });

@@ -730,6 +730,11 @@ test('DT24. Worker bez ustawienia SEKRET_SESJI pyta Miejsce o sesję: ciastko z 
   assert.equal((await we('/api/drzwi/stan', { cookie: ciastko, origin: 'https://obca-galaz-jaskinia.jozzpoly.workers.dev' })).status, 403, 'ciastko z cudzej strony nie otwiera');
   const podrobione = `${CIASTKO}=${await zrobSesje('zupelnie-inny-sekret-do-podrobienia-32', 'jozz', { poswiadczenie: 'x' })}`;
   assert.equal((await dane(await we('/api/drzwi/stan', { cookie: podrobione, origin: ADRES }))).poswiadczen, undefined, 'podrobione ciastko nie daje tożsamości');
+  // Miejsce wstaje od nowa przy każdym wdrożeniu: „nie wiem” to nie „gość”
+  const zdrowe = env.MIEJSCE.get; for (const pada of [() => { throw new Error('Durable Object reset because its code was updated.'); }, () => new Response('{}', { status: 503 })]) {
+    env.MIEJSCE.get = () => ({ fetch: async (z) => (new URL(z.url).pathname === '/wewn/sesja' ? pada() : obiekt.fetch(z)) });
+    assert.equal((await we('/api/drzwi/stan', { cookie: ciastko, origin: ADRES })).status, 503, 'gdy sprawdzenie sesji pada, strona słyszy ciszę, a nie „gość”'); assert.equal((await we('/api/drzwi/stan')).status, 200, 'kto przyszedł bez ciastka, dalej jest gościem'); assert.equal((await we('/co-tu-jest', { cookie: ciastko })).status, 200, 'czytać wolno dalej');
+  } env.MIEJSCE.get = zdrowe;
 
   // ścieżka wewnętrzna: przez Worker jej nie ma, a sam obiekt bez x-wewnetrzne udaje, że jej nie ma
   const zZewnatrz = await we('/wewn/sesja', { 'x-wewnetrzne': 'tak' }, { zetony: [zetonZCiastka(ciastko)] });

@@ -114,12 +114,22 @@ function nowContext() {
    the old. The słowo is pinned to the repo/1 of the project selected now (ladowanie.mjs keeps their ids). */
 let miejsceJa = null; // null: not asked yet; false: not his session here; true: his session, through the door
 let drzwiMilcza = false; // the house did not answer that question: then false means „nobody knows”, not „a guest”, and a „yes” it gave before still holds (a page asks a few times while it opens; one lost answer made a guest of him)
+let drzwiZegar = 0, drzwiCisz = 0;
 function askDoor() {
   if (!hasMiejsce()) { miejsceJa = false; return Promise.resolve(false); }
   return fetch(new URL('/api/drzwi/stan', location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) })
-    .then(r => { drzwiMilcza = r.status >= 500 || r.status === 429; return r.ok ? r.json() : null; }).then(d => { if (drzwiMilcza && miejsceJa) return true; miejsceJa = !!(d && typeof d.poswiadczen === 'number'); if (miejsceJa) ruchWlasciciela(); else rodzDlaGoscia(); return miejsceJa; })
-    .catch(() => { drzwiMilcza = true; return (miejsceJa = miejsceJa === true); });
+    .then(r => (r.status >= 500 || r.status === 429 ? drzwiCisza() : (r.ok ? r.json() : Promise.resolve(null)).then(d => drzwiMowia(!!(d && typeof d.poswiadczen === 'number')))))
+    .catch(drzwiCisza);
 }
+/* An answer. When this page has taken him for a guest until now (he has just signed in, or the first question went unanswered), all of it learns at once that he is in: his layout, desks and
+   words come in, not only the part that happened to ask (the second line, 26 Dec: a page half his said „it goes home with you” and sent nothing) */
+function drzwiMowia(ja) {
+  const wchodzi = ja && miejsceJa === false; clearTimeout(drzwiZegar); drzwiZegar = drzwiCisz = 0; drzwiMilcza = false; miejsceJa = ja;
+  if (ja) ruchWlasciciela(); else rodzDlaGoscia(); if (wchodzi) document.dispatchEvent(new CustomEvent('jk:wlasciciel')); return ja;
+}
+/* No answer: a page that does not know him yet asks again by itself, after 15 s and then ever more rarely, up to five minutes. One that knows him has nothing to ask: a house in trouble
+   could only take it back (the second line, 26 Dec) */
+function drzwiCisza() { drzwiMilcza = true; if (miejsceJa !== true && !drzwiZegar) drzwiZegar = setTimeout(() => { drzwiZegar = 0; askDoor(); }, Math.min(300000, 15000 * 2 ** drzwiCisz++)); return (miejsceJa = miejsceJa === true); }
 /* Adres przyrządu w słowie (R2, 15 XII): słowa w domu czyta każdy gość, więc zapytanie i skrót (`?token=…`, `#…`) nie
    jadą z nim nigdy. liveAdres(e) z 52-przyrzady.js (Opus Code), gdy jest; ten skrawek i tak tnie to, co po `?` i `#`.
    Sprawdzian: worker/feedback-slowo.test.mjs wycina tę funkcję z pliku i sprawdza ją w Node. */
@@ -267,9 +277,12 @@ function domPrzyjmij(stan, kopie, o = {}) {
 /* the state both sides have now. Whatever this browser sent before it is an old one from now on: when somebody brings such a state back in the house, it is a change like any other */
 function domWspolny(stan) { const b = domBaza(), w = arr(b.wyslane), i = stan && stan.rev ? w.indexOf(stan.rev) : -1; lsSet(KEY_DOM, JSON.stringify({ ...b, baza: stan, wyslane: i < 0 ? w : w.slice(0, i) })); }
 /* he signed in on a page already open: his Jaskinia comes now, not after a reload, and from now on what he arranges here is kept in the house */
-document.addEventListener('jk:wlasciciel', () => domStanStart());
+document.addEventListener('jk:wlasciciel', () => { domStanStart(); askRozmowa(true); });
+let domStanRusza = false; // the page and the door may both say at once that he is in: one start, and nobody is told „the state is here” before it is
 function domStanStart() {
+  if (domStanRusza) return;
   if (domStan || !hasMiejsce() || !storageOK) { domStanJuz(); return; }
+  domStanRusza = true;
   const src = (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href;
   const get = p => fetch(domApi(p), { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
     .then(async r => { const d = await r.json().catch(() => null); if (!r.ok || !d) throw new Error(p + ': ' + r.status); return d; });
@@ -313,7 +326,7 @@ function domStanStart() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { reka = Date.now(); domStan.dogladnij(10000); } });
     addEventListener('pagehide', () => domStan.schowaj());
     domStan.start().then(() => logEv(t('dom: stan wczytany'))).finally(domStanJuz);
-  }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', bezSieci(e).slice(0, 80))); });
+  }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', bezSieci(e).slice(0, 80))); }).finally(() => { domStanRusza = false; });
 }
 
 /* ---------- „Wejdź jako właściciel” prosto z okna słowa (R2, 15 XII 2026, linia Fable) ----------
@@ -335,8 +348,8 @@ function wczytajDrzwi() {
 function wejdzJakoWlasciciel() {
   return wczytajDrzwi()
     .then(D0 => { if (!D0.umieDotkniecie()) throw new Error(t('ta przeglądarka nie umie wejść dotknięciem; wejdź linkiem-zaproszeniem')); return D0.wejdzDotknieciem(); })
-    .then(() => askDoor())
-    .then(ja => { if (!ja) throw new Error(t('drzwi wpuściły, ale dom nie widzi Twojej sesji')); logEv(t('wejście jako właściciel')); document.dispatchEvent(new CustomEvent('jk:wlasciciel')); return true; });
+    .then(() => { miejsceJa ??= false; return askDoor(); }) // the answer tells the whole page (drzwiMowia)
+    .then(ja => { if (!ja) throw new Error(t('drzwi wpuściły, ale dom nie widzi Twojej sesji')); logEv(t('wejście jako właściciel')); return true; });
 }
 // skąd słowo idzie, jednym zdaniem: dla okna pisania i dla komunikatu po zapisie
 const slowoGosc = () => hasMiejsce() && !miejsceJa;

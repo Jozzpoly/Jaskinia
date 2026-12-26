@@ -79,6 +79,7 @@ const sesjaZMiejsca = (env) => (env && env.MIEJSCE ? async (zetony) => {
   const odp = await obiektMiejsca(env).fetch(new Request('https://miejsce' + ADRES_SESJI_WEWN, {
     method: 'POST', headers: new Headers({ 'x-wewnetrzne': 'tak', 'content-type': 'application/json' }), body: JSON.stringify({ zetony }),
   }));
+  if (odp.status >= 500) throw new Error('Miejsce nie sprawdziło sesji: ' + odp.status);
   if (!odp.ok) return null;
   const o = await odp.json().catch(() => null);
   return o && o.ok === true && typeof o.imie === 'string' ? { imie: o.imie, poswiadczenie: typeof o.poswiadczenie === 'string' ? o.poswiadczenie : '' } : null;
@@ -127,6 +128,8 @@ async function srodowisko(request, env, url, tozsamosc = null) {
     // Ciastko z CUDZEGO adresu to nie „stare ciastko w przeglądarce”, a żądanie wysłane przez obcą stronę:
     // takie odmawiamy wprost i mówimy dlaczego, zamiast odbijać je dalej jako „brak klucza”.
     if (!k.ok && !agenci && (request.headers.has('authorization') || k.status === 403)) return json({ blad: k.blad }, k.status);
+    // Miejsce wstaje od nowa przy każdym wdrożeniu. Pytanie „czy to jego przeglądarka” dostawało wtedy odpowiedź gościa i strona brała właściciela za gościa do odświeżenia (26 XII)
+    if (k.cisza && url.pathname === '/api/drzwi/stan') return json({ blad: 'Miejsce nie odpowiedziało, czyja to sesja; zapytaj za chwilę' }, 503);
     if (k.ok) { kto = k.kto; poswiadczenieSesji = k.poswiadczenie || ''; }
   }
   // Jedyny zapis bez klucza poza drzwiami: pliki odpowiedzi od workflowu prywatnego Commons. Tożsamość niesie token OIDC

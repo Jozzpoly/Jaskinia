@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 // przechodził, a żywy dom odpowiadał błędem: 16 XII 2026 wzorzec LIKE z 64-znakowym kodem narzędzia zatrzymał wejście nowych wersji
 // narzędzi („LIKE or GLOB pattern too complex”), bo Cloudflare przyjmuje najwyżej 50 bajtów, a Node 50 000.
 // 17 XII 2026 (niezależny atak na workerd): do tego najwyżej 5 części UNION ALL i wyrażenie najwyżej 100 poziomów w głąb.
-export const GRANICE_CLOUDFLARE = { likePatternLength: 50, variableNumber: 100, functionArg: 32, column: 100, sqlLength: 100000, length: 2000000, compoundSelect: 5, exprDepth: 100 };
+export const GRANICE_CLOUDFLARE = { likePatternLength: 50, variableNumber: 100, functionArg: 32, column: 100, sqlLength: 100000, length: 8000000, compoundSelect: 5, exprDepth: 100 };
 
 export function sqlZNode(db = new DatabaseSync(':memory:')) {
   if (db.limits) Object.assign(db.limits, GRANICE_CLOUDFLARE); // starszy Node nie ma tego pokrętła; CI chodzi na Node 24, który ma

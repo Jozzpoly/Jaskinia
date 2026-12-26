@@ -23,6 +23,7 @@ export const WERSJA = 'miejsce-3';
 const ZMIENIA_AKTY = /^\s*(INSERT\s+INTO|DELETE\s+FROM|UPDATE|ALTER\s+TABLE|DROP\s+TABLE)\s+akty\b/i;
 export const WERSJE_WWOZU = ['miejsce-1', 'miejsce-2', 'miejsce-3'];
 export const LIMIT_TRESCI = 2 * 1024 * 1024; // bajty; wiersz SQLite w Durable Object ma limit 8 MB
+export const LIMIT_BAJTOW = 7 * 1024 * 1024; // treść pliku (bajty/1 w base64): do 26 XII 2026 dzieliła granicę ze słowami, choć platforma podniosła swoją z 2 do 8 MB
 export const LIMIT_DZIENNIKA = 200;
 export const WLASCICIEL = 'jozz';
 
@@ -149,7 +150,7 @@ export class Rdzen {
     if (typeof rodzaj !== 'string' || !RODZAJ.test(rodzaj)) return blad(400, 'rodzaj: małe litery, cyfry, kropka, - i _, do 80 znaków, opcjonalnie /pokolenie (np. rzecz/2)');
     if (typeof tresc !== 'string') return blad(400, 'tresc musi być tekstem (JSON zapisz jako tekst)');
     const rozmiar = enc.encode(tresc).length;
-    if (rozmiar > LIMIT_TRESCI) return blad(413, `treść ma ${rozmiar} B, limit to ${LIMIT_TRESCI} B`);
+    const granica = rodzaj === 'bajty/1' ? LIMIT_BAJTOW : LIMIT_TRESCI; if (rozmiar > granica) return blad(413, `treść ma ${rozmiar} B, limit to ${granica} B`);
     const id = await skrot(rodzaj + '\n' + tresc);
     return { ok: true, rodzaj, tresc, rozmiar, id, prywatne, odcisk: id + (prywatne ? '|prywatne' : '') };
   }

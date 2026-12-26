@@ -5,7 +5,7 @@
    - cechy.rysunek: a drawing written as text (SVG). An agent who has only the connector cannot carry bytes, but it can write a chart.
    A drawing is shown only as an <img>: there the browser runs no script in it and lets it load nothing from outside.
    What he sends lies where the word lies, so everybody who may read the word sees it; the strip over the field says so before he sends. A photograph is drawn anew before it goes, so
-   the place and the hour a telephone writes into it stay with him. A picture bigger than one file of the house (1,5 MB) becomes WebP, and smaller only when that is not enough.
+   the place and the hour a telephone writes into it stay with him. A picture bigger than one file of the house (5 MB) becomes WebP, and smaller only when that is not enough.
    Films do not fit yet: they need a store of their own. */
 ICONS.t_obraz = 'M2.5 3.5h11v9h-11z M2.5 11l3.2-3.4 2.4 2.4 2-1.8 3.4 3 M10.4 6.2h.1';
 const OB_NAJWIECEJ = 6, OB_RYSUNEK_ZNAKOW = 40000, OB_BOK = 2560, OB_BEZ_SLOW = '(obraz)';
@@ -119,7 +119,7 @@ async function obPrzygotuj(f) {
       const b = await new Promise(ok => p.toBlob(ok, maly ? 'image/png' : 'image/webp', jakosc)); if (b && b.size <= OKNO_WGRYWA) return gotowe(new Uint8Array(await b.arrayBuffer()), b.type === 'image/webp' ? 'webp' : 'png');
     }
   } finally { mapa.close(); }
-  throw new Error(t('ten obraz nie mieści się w domu (najwyżej 1,5 MB)'));
+  throw new Error(t('ten obraz nie mieści się w domu (najwyżej 5 MB)'));
 }
 /* Pictures at the field (55c-rozmowa.js, pole). `el` stands over the field; ma(): there is something to send, or will be in a moment; wgraj(): waits for those still being made, lays them all in
    the house and gives their ids, or says why not, and then the word does not go either; pusto(): the ones that went are gone.
@@ -135,7 +135,7 @@ function obPrzyPolu({ ta, wiersz, klucz, mowi }) {
   const dodaj = async (pliki) => {
     if (miejsceJa !== true) { mowi('zle', t('Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.')); return; }
     const obrazy = pliki.filter(f => /^image\//.test(f.type) && f.type !== 'image/svg+xml'), film = pliki.find(f => /^video\//.test(f.type));
-    if (!obrazy.length) { mowi('zle', film ? t('Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 1,5 MB. Wyślij klatkę albo dwie.') : obZly(pliki.map(f => f.name).slice(0, 3).join(', '))); return; }
+    if (!obrazy.length) { mowi('zle', film ? t('Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 5 MB. Wyślij klatkę albo dwie.') : obZly(pliki.map(f => f.name).slice(0, 3).join(', '))); return; }
     const miejsca = OB_NAJWIECEJ - lista().length; let zle = obrazy.length > miejsca ? t('Do jednego słowa idzie najwyżej {0} obrazów.', OB_NAJWIECEJ) : ''; mowi('', '');
     const praca = (async () => { let blad = ''; for (const f of obrazy.slice(0, Math.max(0, miejsca))) { try { const x = await obPrzygotuj(f); OB_CZEKA.set(klucz, [...lista(), x]); rysuj(); } catch (err) { blad = String(err && err.message || err); } } return blad; })();
     const razem = Promise.all([OB_ROBI.get(klucz), praca]).then(w => w.find(Boolean) || ''); OB_ROBI.set(klucz, razem); rysuj();

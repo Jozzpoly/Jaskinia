@@ -126,6 +126,7 @@ function coNowegoStart() {
   RZ.rysuj.add(licz); PRACE.rysuj.add(licz); PULPITY.rysuj.add(licz); readGuests().then(licz);
   setTimeout(() => { if (!document.hidden) praceCzytaj(); }, 4000); // after the first picture of the page
 }
+document.addEventListener('jk:wlasciciel', coNowegoStart);
 const cnAdres = n => (n.rzecz ? '/rzecz/' + n.rzecz : n.gra ? '/jaskinia/#gra~' + n.gra : n.link[0] === '#' ? '/jaskinia/' + n.link : n.link);
 const cnPodpis = n => [n.kto && n.kto !== t('agent') ? n.kto : '', ago(Math.round(n.kiedy / 1000))].filter(Boolean).join(' · ');
 const cnLink = (n, cls, ...co) => h('a', { class: 'cn-k ' + cls, href: cnAdres(n), draggable: 'false', ...(n.link && n.link[0] === '/' ? { target: '_blank', rel: 'noopener' } : {}) }, ...co);
