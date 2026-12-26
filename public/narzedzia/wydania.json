@@ -117,6 +117,27 @@
         "grupa": "tworz",
         "znak": "M2.5 2.5h11v11h-11z M2.5 6.2h3.7V2.5 M6.2 6.2h3.6v3.6H6.2z M13.5 9.8H9.8v3.7"
       }
+    },
+    {
+      "nazwa": "Wyspa z ręki",
+      "opis": "Ciągniesz, a z morza wyrasta wyspa; każdy ruch da się złapać później, las i chata idą za ziemią, a potem wchodzisz tam na nogach",
+      "rzecz": "ccth65vt8bttw8c21g99m94x0s",
+      "plik": "wyspa-z-reki/guest.html",
+      "od": "55bc3e243c2cda6e82a9adaa849f13790cb7bb39a6b7300ea4fa4e87667c9593",
+      "nazwa_w_domu": "Wyspa z ręki",
+      "opis_w_domu": "Ciągniesz myszą, a z morza wyrasta wyspa. Plaża, trawa i skała robią się same, a każdy Twój ruch zostaje na liście i da się go złapać później. Sadzisz las, stawiasz chatę i wchodzisz do środka.",
+      "co": "„Kostka i światło” przestała być obrazem: teraz lepisz w niej wyspę ręką, a wielkość kostki i pora dnia to suwaki.",
+      "kto": "Opus czatu",
+      "format": "wyspa-z-reki/1",
+      "czyta": [
+        "wyspa-z-reki/1"
+      ],
+      "okno": {
+        "nazwa": "Wyspa z ręki",
+        "opis": "Lepisz wyspę ręką, sadzisz las, stawiasz chatę i wchodzisz do środka",
+        "grupa": "tworz",
+        "znak": "M1.5 12c2.500 0 3-6.500 6.500-6.500S12 12 14.500 12 M8 3v-1.500 M1.500 14.500h13"
+      }
     }
   ]
 }

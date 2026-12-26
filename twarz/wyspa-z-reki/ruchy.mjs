@@ -6,6 +6,8 @@
 export const FORMAT = 'wyspa-z-reki/1', PX = 32, BOK = 128, MORZE = 8, OCZEK = 4; // świat ma 128 na 128 metrów, morze stoi na ósmym metrze, wysokość znamy co 25 cm
 export const N = BOK * OCZEK + 1, SZCZYT = 60; // węzłów na bok; wyżej niż 60 m ziemia nie rośnie
 export const WZORY = { gora: 1, rowno: 1, gladko: 1, dziko: 1, farba: 1 }; // wersja wzoru, którą dziś robi się nowe ruchy. Stary ruch trzyma swoją.
+// Kafel z okna „Tekstury” jako farba: ruch pamięta jego id, a numer (od 16) jest tylko sprawą tego okna, bo ziemia trzyma w węźle jeden bajt
+const KAFLE_NR = new Map(); export const OD_KAFLA = 16, NAJ_KAFLI = 40; export const nrKafla = (id) => { if (typeof id !== 'string' || !id) return 0; let n = KAFLE_NR.get(id); if (n === undefined) { if (KAFLE_NR.size >= NAJ_KAFLI) return 0; n = KAFLE_NR.size; KAFLE_NR.set(id, n); } return OD_KAFLA + n; }, kafleUzyte = () => [...KAFLE_NR.keys()];
 export const FARBY = ['', 'darn', 'piasek', 'ziemia', 'skala', 'mur', 'deski']; // 0: niech decydują reguły
 
 const Z = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', OD = new Uint8Array(128); for (let i = 0; i < 64; i++) OD[Z.charCodeAt(i)] = i;
@@ -31,7 +33,7 @@ export function rozwin(r) {
   if (!r || typeof r !== 'object' || !DOM[r.co] || (r.v ?? 1) > WZORY[r.co]) return null;
   const d = DOM[r.co], prom = liczba(r.r, 8, 2048, d.r) / PX, dr = czytajDroge(r.t), dx = liczba(r.dx, -4096, 4096, 0), dz = liczba(r.dz, -4096, 4096, 0); if (!dr.length) return null;
   let a = 1e9, b = 1e9, c = -1e9, e = -1e9; for (let i = 0; i < dr.length; i += 3) { dr[i] = (dr[i] + dx) / PX; dr[i + 1] = (dr[i + 1] + dz) / PX; a = Math.min(a, dr[i]); c = Math.max(c, dr[i]); b = Math.min(b, dr[i + 1]); e = Math.max(e, dr[i + 1]); }
-  const w = { co: r.co, prom, dr, m: liczba(r.m, -2048, 2048, d.m), cel: liczba(r.cel, 0, SZCZYT * PX, d.cel ?? 320) / PX, f: liczba(r.f, 0, FARBY.length - 1, d.f ?? 0) | 0, plask: liczba(r.plask, 0, 9, 0) | 0, ziarno: liczba(r.ziarno, 0, 1e9, 7) | 0 };
+  const w = { co: r.co, prom, dr, m: liczba(r.m, -2048, 2048, d.m), cel: liczba(r.cel, 0, SZCZYT * PX, d.cel ?? 320) / PX, f: liczba(r.f, 0, FARBY.length - 1, d.f ?? 0) | 0, plask: liczba(r.plask, 0, 9, 0) | 0, ziarno: liczba(r.ziarno, 0, 1e9, 7) | 0 }; if (r.co === 'farba' && r.kaf) w.f = nrKafla(r.kaf);
   w.krok = Math.max(1, Math.round(prom * OCZEK / 8)); const o = (v) => Math.max(0, Math.min(N - 1, v)), zap = r.co === 'gladko' ? w.krok : 0;
   w.slad = [o(Math.floor((a - prom) * OCZEK)), o(Math.floor((b - prom) * OCZEK)), o(Math.ceil((c + prom) * OCZEK)), o(Math.ceil((e + prom) * OCZEK))]; w.czyta = [o(w.slad[0] - zap), o(w.slad[1] - zap), o(w.slad[2] + zap), o(w.slad[3] + zap)]; return w;
 }
@@ -58,7 +60,7 @@ export class Ziemia {
   // Wynik jest do oglądania; pierwsze wołanie bez `szybko` liczy to miejsce naprawdę.
   ustaw(ruchy, szybko = false) {
     const nowa = [], znane = new Map(this.lista.map((x) => [x.znak, x])); this.obce = 0;
-    for (const r of Array.isArray(ruchy) ? ruchy : []) { if (r && (r.ukryty || r.co === 'rzecz' || r.co === 'las')) continue; const znak = r ? JSON.stringify([r.id, r.co, r.v, r.r, r.m, r.cel, r.f, r.plask, r.ziarno, r.dx, r.dz, r.t]) : '', st = znane.get(znak); if (st) { nowa.push(st); continue; } const w = rozwin(r); if (!w) { this.obce++; continue; } w.znak = znak; w.id = r.id; nowa.push(w); }
+    for (const r of Array.isArray(ruchy) ? ruchy : []) { if (r && (r.ukryty || r.co === 'rzecz' || r.co === 'las')) continue; const znak = r ? JSON.stringify([r.id, r.co, r.v, r.r, r.m, r.cel, r.f, r.kaf, r.plask, r.ziarno, r.dx, r.dz, r.t]) : '', st = znane.get(znak); if (st) { nowa.push(st); continue; } const w = rozwin(r); if (!w) { this.obce++; continue; } w.znak = znak; w.id = r.id; nowa.push(w); }
     const stara = this.lista; this.lista = nowa; let p = 0; while (p < stara.length && p < nowa.length && stara[p] === nowa[p]) p++; if (p === stara.length && p === nowa.length) return this.brudne && !szybko ? this.odNowa(this.brudne) : null;
     // to, co jest tylko w jednej z list, ruszyło ziemię; gdy wspólne zamieniły się miejscami, ruszyły ją i one
     const a = new Set(stara.slice(p)), b = new Set(nowa.slice(p)); let D = null; for (const w of a) if (!b.has(w)) D = suma(D, w.slad); for (const w of b) if (!a.has(w)) D = suma(D, w.slad);
