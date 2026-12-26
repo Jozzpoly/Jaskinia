@@ -57,7 +57,7 @@ export function kawalek(ziemia, niebo, cx, cz, k, { trawa = 1 } = {}) {
   }
   // kępy trawy: osobno od kostek, w szesnastkach metra, te same przy każdej ich wielkości; rosną łatami
   if (trawa) for (let j = 0; j < KAW * 4; j++) for (let i = 0; i < KAW * 4; i++) { const x = x0 + (i + 0.5) / 4, z = z0 + (j + 0.5) / 4, ci = Math.floor((i + 0.5) / 4 * k), cj = Math.floor((j + 0.5) / 4 * k), w = (cj + 2) * b + ci + 2; const co = kto[w]; if ((co !== DARN && co !== PIASEK) || niebo.zaj[Math.floor(z * 2) * BOK * 2 + Math.floor(x * 2)]) continue; let L = ((x * 4) | 0) * 374761393 ^ ((z * 4) | 0) * 668265263; L = Math.imul(L ^ (L >>> 13), 1274126177); L = (L ^ (L >>> 16)) >>> 0; const wm = gora[w] / k - MORZE, los1 = (L & 1023) / 1023, ge = niebo.las(x, z); let wa = W.trawa, nr = (L >>> 10) & 31;
-    if (wm < 0.4 && wm > -0.55) { if (n1(x * 0.085 + 40, z * 0.085) < 0.6 || los1 > 0.34 * scis(0.6, 0.74, n1(x * 0.085 + 40, z * 0.085))) continue; wa = W.trzcina; nr &= 7; } // trzciny stoją łanami przy samej wodzie
+    if (wm < 0.22 && wm > -0.6) { const la = n1(x * 0.085 + 40, z * 0.085); if (la < 0.64 || los1 > 0.3 * scis(0.64, 0.8, la)) continue; wa = W.trzcina; nr &= 7; } // trzciny stoją łanami przy samej wodzie
     else if (co === PIASEK) { if (wm < 0.6 || los1 > 0.05) continue; }
     else if (ge > 0.3 && los1 > 0.985 - 0.13 * scis(0.35, 0.65, n4(x * 0.3, z * 0.3))) { wa = W.paproc; nr &= 15; }
     else if (ge < 0.35 && los1 > 0.99 - 0.12 * scis(0.52, 0.72, n4(x * 0.13 + 9, z * 0.13))) { wa = W.kwiaty; nr = (nr & 3) | (Math.min(3, Math.floor(4 * scis(0.25, 0.75, n5(x * 0.05, z * 0.05)))) << 2); } // jeden łan ma jedną barwę
