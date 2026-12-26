@@ -1170,8 +1170,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (document.querySelector('.jk-menu')) return; // menu otwarte: litery i strzałki są jego
     if (pomoc && e.key === 'Escape') { e.preventDefault(); ustawPomoc(false); return; } // „?” gaśnie Esc skądkolwiek
     const tuK = !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'k' || e.key === 'K');
-    // „Pokaż pulpit” działa skądkolwiek na stronie, dopóki klawiszy nie trzyma pole albo gra (obca ręka, 24 XII: „D raz działa, raz nie, zależnie od ostatniego kliknięcia”)
-    if (P.pokazPulpit && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !e.defaultPrevented && /^[dD]$/.test(e.key) && root.offsetParent && !(reka && reka.gest) && !mGest) { if (P.pokazPulpit()) e.preventDefault(); return; }
+    // „Pokaż pulpit” to Alt+D, skądkolwiek na stronie. Goła litera nie rusza okien nigdy: W A S D niosą ręką przez świat, a wystarczy, że mysz zsunie się z okna w trakcie lotu (Jozz, 26 XII: D chowało mu wyspę, po której leciał)
+    if (P.pokazPulpit && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat && !e.defaultPrevented && (e.code === 'KeyD' || /^d$/i.test(e.key)) && root.offsetParent && !(reka && reka.gest) && !mGest) { if (P.pokazPulpit()) e.preventDefault(); return; }
     if (!nad && !root.contains(document.activeElement)) {
       // K z fokusem gdzie indziej (np. na „Cofnij” w górnym pasku): działa, gdy ta Przestrzeń jest jedyną widoczną na stronie;
       // przy kilku mówi w pasku każdej, co zrobić (R2, 15 XII: K milczało)
@@ -1207,7 +1207,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const tuTeraz = () => { if (nad || root.contains(document.activeElement)) return true; if (!root.offsetParent || (document.activeElement && document.activeElement !== document.body)) return false; const w = document.querySelector('section.win:hover'); return !w || w.contains(root); };
   let pisaneLitery = '', literyOd = 0;
   function klawiszPulpitu(e) {
-    // Pisanie liter skacze do nazwy, ale dopiero po pierwszej strzałce (albo Tabie): wcześniej litery są skrótami (K, D, A, U, F). Esc oddaje skróty.
+    // Pisanie liter skacze do nazwy, ale dopiero po pierwszej strzałce (albo Tabie): wcześniej litery są skrótami (K, A, U, F). Esc oddaje skróty.
     if (fokusKlaw && document.activeElement === scena && !e.ctrlKey && !e.metaKey && !e.altKey && !e.defaultPrevented && !document.querySelector('.jk-menu')) {
       if (e.key === 'Escape') { fokusKlaw = false; pisaneLitery = ''; odswiezKarty(); }
       else if (/^[\p{L}\p{N}]$/u.test(e.key)) {

@@ -19,7 +19,7 @@ const DZIEWIEC = () => {
   const kafel = (p, nazwa) => p.locator('.wsz-k').filter({ has: p.locator('.wsz-nazwa', { hasText: nazwa }) }).first();
   const srodek = async loc => { const r = await loc.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
   const ciagnij = async (p, a, c) => { await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, { steps: 8 }); await p.mouse.move(...c, { steps: 8 }); await p.waitForTimeout(200); await p.mouse.up(); await p.waitForTimeout(600); };
-  const W = async p => { await p.mouse.move(900, 5); await p.keyboard.press('w'); await p.waitForTimeout(500); };
+  const W = async p => { await p.mouse.move(900, 5); await p.keyboard.press('Alt+w'); await p.waitForTimeout(500); };
 
   for (const motyw of ['dark', 'light']) {
     const p = await wejdz({ viewport: { width: 1918, height: 842 }, colorScheme: motyw });

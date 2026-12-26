@@ -260,6 +260,13 @@ test('OR7. Ctrl+Z z okna i z gry: przechodzi, gdy ręka w nim jest, a zmyślony 
   okno.wSwojej = true; assert.deepEqual([Array.from({ length: 12 }, () => k(okno, 'z')).reduce((x, y) => x + y), s.calls.jtoast.length], [12, 1], 'kroki w pracy, którą to okno trzyma, cofa się po dwanaście naraz (malowanie), bez licznika'); okno.wSwojej = false; assert.equal(Array.from({ length: 9 }, () => k(okno, 'z')).reduce((x, y) => x + y), 3, 'a układ okien liczy dalej: dwa razy cofnięte wcześniej');
 });
 
+test('OR10. goła litera wciśnięta nad światem zostaje w świecie: Jaskinia słyszy z okna tylko N i T, a skróty z Ctrl i Alt idą dalej', () => { // 26 XII D, którym leci się w prawo, wracało z okna wyspy i chowało wszystkie okna
+  const s = srodowisko(), fr = { name: 'A', tagName: 'IFRAME' }, okno = { id: 'w1', frame: fr, okno: {} }, k = (key, x = {}) => { const n = s.calls.klawisze.length; s.api.oknoKlawisz(okno, { key, ...x }); return s.calls.klawisze.length - n; };
+  s.LIVE.set('w1', okno); s.reka.isActive = true; s.document.activeElement = fr;
+  assert.deepEqual([...'wasdqerfcgxzvbuikjlhmopy0123456789+-?.,[]'].filter((x) => k(x) || k(x.toUpperCase(), { shift: true })), []); assert.equal(k('N', { shift: true }), 0);
+  assert.deepEqual([k('n'), k('t'), k('F2'), k('d', { alt: true }), k('s', { ctrl: true })], [1, 1, 1, 1, 1]);
+});
+
 test('OR8. narzędzie otwiera obok siebie pracę z domu: tylko zaraz po kliknięciu w nim albo w menu, które on otworzył, jedną na dwie i pół sekundy i nic poza pracą', async () => {
   const s = srodowisko(), id = 'b'.repeat(26), e = { id: 'w1', frame: { name: 'A', isConnected: true, dataset: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 300 }) }, okno: { pas: { hidden: true, replaceChildren() {} }, nowa: null } }; s.LIVE.set('w1', e); s.document.activeElement = e.frame;
   const pytaj = async (d) => { s.calls.talks.length = 0; s.api.oknoWiadomosc(e, { id: 'q', type: 'open', ...d }); await new Promise((r) => setTimeout(r, 2)); return (s.calls.talks.at(-1) || {}).m; };

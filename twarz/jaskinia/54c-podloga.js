@@ -145,7 +145,7 @@ function podlogaMenu(anchor, at) {
     { head: start ? t('Pulpit: Start') : spaceName(space) === t('Pulpit') ? t('Pulpit') : t('Pulpit „{0}”', spaceName(space)) }, ...(m ? m.polozenie : [podlogaOtworz()]),
     a ? { label: t('Szukaj na pulpicie…'), desc: t('co nie pasuje, gaśnie; Enter zaznacza resztę'), icon: 'search', act: () => a.szukaj() } : null, { sep: true },
     ...(m ? [...m.uklady, m.luzem, m.mozaika, m.tlo, { label: t('Kafle i ręka…'), desc: t('co na nich widać, wielkość, przyciąganie, podpowiedzi'), icon: 'more', sub: b => openMenu(b, [m.calosc, { sep: true }, { label: t('Co pokazują kafle…'), icon: 'eye', sub: q => openMenu(q, skladKafliMenu(a)) }, { label: t('Rozmiar'), desc: m.miara.teraz, sub: q => openMenu(q, [{ head: t('Rozmiar') }, ...m.miara.wybor]) }, ...m.przelaczniki].filter(Boolean)) }] : []), { sep: true },
-    sa || (L.closed || []).some(c => c.razem) ? { label: sa ? t('Pokaż pulpit') : t('Oddaj okna'), hint: 'D', desc: sa ? t('chowa wszystkie okna na pasek') : t('te, które stały nad pulpitem'), icon: sa ? 'minim' : 'restore', act: () => startPokazPulpit() } : null,
+    sa || (L.closed || []).some(c => c.razem) ? { label: sa ? t('Pokaż pulpit') : t('Oddaj okna'), hint: 'Alt+D', desc: sa ? t('chowa wszystkie okna na pasek') : t('te, które stały nad pulpitem'), icon: sa ? 'minim' : 'restore', act: () => startPokazPulpit() } : null,
     ...pdlSiatkaMenu(), start ? { label: t('Zrób z pulpitu okno'), desc: t('Start staje w oknie, a pod nim znowu nic nie leży; Ctrl+Z oddaje'), icon: 't_przestrzen', act: () => podlogaNaOkno() } : null,
   ].filter(Boolean), at);
 }

@@ -198,7 +198,7 @@ function buildChrome() {
   const snap = h('button', { class: 'jk-snap', type: 'button', onclick: e => (hasMiejsce() ? cnOtworz() : snapInfo(e.currentTarget)) }); // its age and „N nowych” open „Co nowego” (57d-co-nowego.js); where the data come from is told there and in the menu under the name
   tabsEl = h('div', { class: 'jk-tabs', role: 'tablist', 'aria-label': t('Twoje układy okien') });
   const addBtn = h('button', { class: 'jk-tab-add', type: 'button', title: hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), 'aria-label': hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), onclick: e => newSpaceMenu(e.currentTarget) }, icon('plus', 14));
-  const allBtn = ibtn('layers', t('Wszystkie pulpity (W)'), () => wszystkiePulpity(), 'jk-tall'); // 59f-wszystkie.js
+  const allBtn = ibtn('layers', t('Wszystkie pulpity (Alt+W)'), () => wszystkiePulpity(), 'jk-tall'); // 59f-wszystkie.js
   allBtn.append(h('span', { class: 'jk-more', text: t('Więcej') })); // the word shows only when some tabs are not in the bar (zmiescPas)
   tabsW = h('nav', { class: 'jk-tabs-w', 'aria-label': t('Układy') }, tabsEl, allBtn, addBtn);
   spaceBtn = h('button', { class: 'jk-spacebtn', type: 'button', 'aria-haspopup': 'menu', onclick: e => allSpacesMenu(e.currentTarget) });
@@ -2567,7 +2567,7 @@ function mainMenu(anchor) {
     // the main address belongs to people since 24 Dec 2026 and takes him straight here, so the way to see it as they do stands in his menu
     hasMiejsce() ? { label: t('Strona z grami dla ludzi'), desc: t('to widzi znajomy pod głównym adresem'), icon: 'ext', act: () => { window.open('/?gry', '_blank', 'noopener'); } } : null,
     { sep: true },
-    { label: t('Wszystkie pulpity'), desc: t('każdy jako obrazek; przenoś okna, zamykaj, nazywaj'), icon: 'layers', hint: 'W', act: () => wszystkiePulpity() },
+    { label: t('Wszystkie pulpity'), desc: t('każdy jako obrazek; przenoś okna, zamykaj, nazywaj'), icon: 'layers', hint: 'Alt+W', act: () => wszystkiePulpity() },
     { label: t('Zapisz ten układ'), desc: t('zapamiętaj „{0}” w obecnym kształcie', spaceName(space)), icon: 'save', hint: 'Ctrl+S', act: () => saveCurrent() },
     { label: t('Zapisane układy i kopie…'), icon: 'archive', act: () => openSettings('uklady') },
     { label: nTrash ? t('Kosz ({0})', nTrash) : t('Kosz'), desc: t('usunięte układy i notatki bez okna'), icon: 'trash', act: () => openSettings('kosz') },
