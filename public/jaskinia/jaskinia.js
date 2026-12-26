@@ -9761,7 +9761,7 @@ function czytaneRazem(a, b, teraz = Date.now()) {
    moment always the same one, whichever side merges. The order of the fields inside a value says nothing, so it is always the same here.
    A page from before 25 Dec knows nothing of it and drops it: a side without it takes nothing away. Over the limit the oldest of what was taken away goes first.
    A theme of his that he took away is one entry, not twelve: whatever he had set in it before goes with it. A hundred made and thrown away filled the 60 KB the house takes, and then not even a note went home */
-const UST_ILE = 1500, UST_ZNAKOW = 6000, UST_JAZD = 8, UST_JAZD_ZNAKOW = 12000; // the rides he drove travel here too (przejazd.*, 52l-przejazd.js): the newest few, never more than a fifth of what the house takes
+const UST_ILE = 1500, UST_ZNAKOW = 6000, UST_JAZD = 8, UST_JAZD_ZNAKOW = 12000, UST_UKLADOW = 60; // the rides he drove travel here too (przejazd.*, 52l-przejazd.js): the newest few, never more than a fifth of what the house takes
 const ustPorz = v => (Array.isArray(v) ? v.map(ustPorz) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ustPorz(v[k])])) : v);
 function ustRazem(a, b) {
   const m = new Map(), tx = v => JSON.stringify(v);
@@ -9772,6 +9772,8 @@ function ustRazem(a, b) {
   const zdjete = new Map(); for (const [k, x] of m) { const z = x.w === null && /^motywy\.(m[a-z]{7})\.n$/.exec(k); if (z) zdjete.set(z[1], x.t); }
   if (zdjete.size) for (const [k, x] of m) { const z = /^(?:motywy|stroj)\.(m[a-z]{7})\./.exec(k); if (z && zdjete.has(z[1]) && (x.w === null || x.t <= zdjete.get(z[1])) && k !== `motywy.${z[1]}.n`) m.delete(k); }
   let ile = 0; [...m].filter(([k]) => k.startsWith('przejazd.')).sort(([j, x], [k, y]) => y.t - x.t || (j < k ? -1 : 1)).forEach(([k, x], i) => { ile += tx(x.w).length; if (x.w === null || i >= UST_JAZD || ile > UST_JAZD_ZNAKOW) m.delete(k); });
+  // each saving of a layout of panels leaves the one before it as taken away (48-panele.js): the newest of those are enough, or in some seven hundred savings they alone would fill the 60 KB the house takes
+  [...m].filter(([k, x]) => x.w === null && k.startsWith('ukladPaneli.')).sort(([j, x], [k, y]) => y.t - x.t || (j < k ? -1 : 1)).slice(UST_UKLADOW).forEach(([k]) => m.delete(k));
   let l = [...m]; if (l.length > UST_ILE) l = l.sort(([, x], [, y]) => (x.w === null) - (y.w === null) || y.t - x.t).slice(0, UST_ILE);
   return Object.fromEntries(l.sort(([x], [y]) => (x < y ? -1 : 1)));
 }
@@ -13852,18 +13854,18 @@ function ukladPaneliZapisz(e, nazwa) {
   ustWpisz({ [tu]: { n, p, ...(bylo ? { z: [bylo.k, ...bylo.z].slice(0, 8) } : {}) }, ...(bylo ? { [ukladPaneliKlucz(gid, bylo.k)]: null } : {}), [wyb]: k }); (w.st ||= {}).pn = { id: gid, p, u: k }; persist();
   jtoast(t('Układ „{0}” zapisany.', n), bylo && paneleSlad(bylo.p) !== paneleSlad(p) ? { label: t('Cofnij'), act: () => {
     if (!obj(store.ust)[tu]?.w) { ukladPaneliOddaj(gid, bylo); return; } // saved anew since: that stays, this one comes back beside it
-    ustWpisz({ [tu]: null, [ukladPaneliKlucz(gid, bylo.k)]: { n, p: bylo.p, z: bylo.z }, ...(obj(store.ust)[wyb]?.w === k ? { [wyb]: bylo.k } : {}) }); for (const x of Object.values(L.wins)) if (x.st?.pn?.u === k) x.st.pn.u = bylo.k; persist();
+    ustWpisz({ [tu]: null, [ukladPaneliKlucz(gid, bylo.k)]: { n, p: bylo.p, z: [k, ...bylo.z].slice(0, 8) }, ...(obj(store.ust)[wyb]?.w === k ? { [wyb]: bylo.k } : {}) }); for (const x of Object.values(L.wins)) if (x.st?.pn?.u === k) x.st.pn.u = bylo.k; persist();
   } } : null); return true;
 }
 // what comes back when its name has been taken since (another window, another device) stands under a name beside it; nothing written later is written over (Astra, 26 Dec)
-function ukladPaneliOddaj(gid, u) {
-  const zajete = new Set(ukladyPaneli(gid).map(x => x.n)); let n = u.n; for (let i = 2; zajete.has(n); i++) n = u.n.slice(0, 36) + ' ' + i;
-  ustWpisz({ [ukladPaneliKlucz(gid, u.k)]: { n, p: u.p } }); if (n !== u.n) jtoast(t('Wrócił jako „{0}”, bo nazwa jest już zajęta.', n)); return u.k;
+function ukladPaneliOddaj(gid, u, byly = new Set()) { // byly: the ones that stood beside it already; they do not take its name
+  const zajete = new Set(ukladyPaneli(gid).filter(x => !byly.has(x.k)).map(x => x.n)); let n = u.n; for (let i = 2; zajete.has(n); i++) n = u.n.slice(0, 36) + ' ' + i;
+  ustWpisz({ [ukladPaneliKlucz(gid, u.k)]: { n, p: u.p, z: u.z } }); if (n !== u.n) jtoast(t('Wrócił jako „{0}”, bo nazwa jest już zajęta.', n)); return u.k;
 }
 // taking one away touches the last choice only when it was this one, and giving it back never stands over a choice made since
 function ukladPaneliUsun(gid, u) {
-  const wyb = 'ukladWybrany.' + gid, byl = ukladPaneliWybrany(gid)?.k === u.k; ustWpisz({ [ukladPaneliKlucz(gid, u.k)]: null, ...(byl ? { [wyb]: null } : {}) }); const zap = obj(store.ust)[wyb]?.t;
-  jtoast(t('Układ „{0}” usunięty.', u.n), { label: t('Cofnij'), act: () => { const k = ukladPaneliOddaj(gid, u); if (byl && obj(store.ust)[wyb]?.t === zap) ustWpisz({ [wyb]: k }); } });
+  const wyb = 'ukladWybrany.' + gid, byl = ukladPaneliWybrany(gid)?.k === u.k, byly = new Set(ukladyPaneli(gid).map(x => x.k)); ustWpisz({ [ukladPaneliKlucz(gid, u.k)]: null, ...(byl ? { [wyb]: null } : {}) }); const zap = obj(store.ust)[wyb]?.t;
+  jtoast(t('Układ „{0}” usunięty.', u.n), { label: t('Cofnij'), act: () => { const k = ukladPaneliOddaj(gid, u, byly); if (byl && obj(store.ust)[wyb]?.t === zap) ustWpisz({ [wyb]: k }); } });
 }
 function ukladyPaneliPozycje(e) {
   const gid = e.gosc.id, pn = L.wins[e.id]?.st?.pn, moj = pn && pn.id === gid && Object.keys(paneleCzyste(pn.p)).length ? pn : null, l = ukladyPaneli(gid), ten = moj && ukladPaneliTen(l, moj.u), inny = ten && paneleSlad(ten.p) !== paneleSlad(moj.p);
