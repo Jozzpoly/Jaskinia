@@ -189,7 +189,7 @@ export function klientPracy(S) {
       P.stan = zamroz(S.zastosuj(P.stan, d.latka)); w = d.w; P.krokow = d.krokow; P.cofnietych = d.cofnietych;
       mow({ moja: false, kto: d.kto, krok: d.krok, cofa: !!d.cofa });
     };
-    P._inna = function (d) { if (o.ktora === 'pod-reka') { powtorz = []; brudne = false; wez(d); mow({ moja: false, inna: true }); } };
+    P._inna = function (d) { if (o.ktora === 'pod-reka' && lot && d.klucz === P.klucz) { if ('reka' in d) P.reka = d.reka || null; brudne = true; return; } if (o.ktora === 'pod-reka') { powtorz = []; brudne = false; wez(d); mow({ moja: false, inna: true }); } };
     P._calosc = function (d) { if (d.klucz === P.klucz && !lot && !odnawia) { wez(d); mow({ moja: false, calosc: true }); } };
     prace.push(P);
     try { JSON.stringify(o.poczatek === undefined ? null : o.poczatek, sprawdz); } catch (e) { blad('jk.praca, poczatek: ' + e.message); return Promise.reject(e); }

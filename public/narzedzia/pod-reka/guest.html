@@ -131,7 +131,7 @@ function liczba(s, v0) { // jak w Blenderze: ciągniesz całe pole, klik daje pi
   let v = v0, z = zakres(s, v0);
   const gdzie = (e, x) => { const q = naPole(z, x) * 100; e.style.display = typeof x === 'number' && Number.isFinite(q) ? '' : 'none'; e.style.left = Math.max(0.6, Math.min(99.4, q)) + '%'; };
   const pokaz = (x) => { v = x; if (!z.swoj && (x > z.do || x < z.od)) z = zakres(s, x); pas.style.width = Math.max(0, Math.min(100, naPole(z, x) * 100)) + '%'; pole.classList.toggle('poza', z.swoj && (x > z.do + 1e-9 || x < z.od - 1e-9)); gdzie(fab, dm); const o = p.wObok(s); gdzie(obk, o === x ? undefined : o); const j = opisOf(s).jedn; wr.replaceChildren(pisz(x, krokPrzy(z, x)), ...(j ? [el('small', {}, ' ' + j)] : [])); };
-  const daj = (x, wolno, drobno) => { const wZakresie = (y) => (z.swoj && !wolno ? Math.max(Math.min(z.od, v), Math.min(Math.max(z.do, v), y)) : y); let k = krokPrzy(z, x); if (drobno && z.swoj && !z.staly) k = Math.max(z.cala ? 1 : 0, k / 10); x = wZakresie(Math.round(wZakresie(x) / k) * k); x = +x.toFixed(6); /* zaokrąglenie nie wychodzi za koniec: szczur z zakresem od 1 nie dostaje zera życia */ if (x !== v) { pokaz(x); ustaw(s, x); } };
+  const daj = (x, wolno, drobno) => { const wZakresie = (y) => (z.swoj && !wolno ? Math.max(Math.min(z.od, v), Math.min(Math.max(z.do, v), y)) : y); let k = krokPrzy(z, x); if (drobno && z.swoj && !z.staly) k = Math.max(z.cala ? 1 : 0, k / 10); x = wZakresie(x); if (z.staly || (x !== z.od && x !== z.do)) x = wZakresie(Math.round(x / k) * k); x = +x.toFixed(6); /* zaokrąglenie nie wychodzi za koniec: szczur z zakresem od 1 nie dostaje zera życia */ if (x !== v) { pokaz(x); ustaw(s, x); } };
   pole.onpointerdown = (e) => {
     if (e.button || e.target.tagName === 'INPUT' || e.target.closest('.wroc')) return; pole.setPointerCapture(e.pointerId); let x0 = e.clientX, b = v, ruch = 0, nad = 0; const R = z.do - z.od;
     // Koniec suwaka trzyma przez pierwsze 26 px, a potem puszcza: im dalej ręka, tym szybciej rośnie. Z powrotem od razu, bez martwego miejsca
@@ -231,7 +231,7 @@ function rysuj(stan) {
   const bez = p.reka; $('#bezpas').hidden = !bez; if (bez) $('#bezpas').textContent = '„' + bez.nazwa + '” nie ma suwaków.' + (p.klucz ? ' Te niżej są z: ' + p.nazwa + (bez.otwarta ? ', z innego okna.' : ', a tej pracy nie masz teraz otwartej.') : '');
   const cz = p.klucz && !bez && p.czekaNa; $('#czekapas').hidden = !cz; $('#czekapas').textContent = cz || ''; // suwak ruszony przed wyborem postaci działa, tylko gra jeszcze nie ma na kim go pokazać
   pasek(stan); if (!p.klucz) { szkielet = ''; pola.clear(); $('#m').replaceChildren(el('div', { class: 'pusto' }, 'Dotknij okna, w którym coś budujesz. Jego części staną tutaj, z każdego narzędzia tak samo.')); return; }
-  const k = p.klucz + (filtrem() ? '?' + klucz([...przeszly]) : ksztalt(stan)) + klucz(p.laczy.map((x) => [x.do, x.nazwa]));
+  const k = p.klucz + (filtrem() ? '?' + klucz([...przeszly]) : ksztalt(stan)) + klucz(p.laczy.map((x) => [x.do, x.nazwa])) + klucz(Object.values(p.opis).map((o) => (o && typeof o.domyslna !== 'object' ? o.domyslna : 0)));
   const trzyma = szkielet.startsWith(p.klucz) && wRece(); // świat rośnie sam: lista obok się wydłuża, a pod palcem nic nie może się przerysować
   if (k === szkielet || trzyma) { for (const x of pola.values()) { const v = wSrodku(stan, x.s); if (v !== undefined) x.pokaz(v); } if (k !== szkielet) spokojnie(); return; }
   const gora = $('#m').scrollTop; szkielet = k; pola.clear();

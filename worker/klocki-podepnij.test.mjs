@@ -141,9 +141,24 @@ test('PP22. panel wie, od czego gra zaczyna: każda liczba niesie swój począte
   await G.klatka(14); G.w.zdarzenie('keydown', { key: '1' }); vm.runInContext('Object.assign(gra, { skok: 9, masa: 120, x: 50, y: 60, t: 1, hp: 200 })', G.w); await new Promise((ok) => setTimeout(ok, 5)); await G.klatka(16); assert.equal(G.p().d.stan.skok, 20, 'jego skok zostaje'); assert.equal(G.p().opis.skok.domyslna, 9, 'a „wróć do początku” oddaje skok tej klasy');
 });
 
-test('PP23. gra mówi panelowi, na co jeszcze czeka, i przestaje, gdy ma na kim pokazać zmianę', async () => {
-  const G = await gra("var stan = 'wybor', gra = { skok: 7 };", "jk.podepnij(() => gra, { opis: { skok: { nazwa: 'Skok' } }, zaWczesnie: () => stan !== 'gra' && 'Najpierw wybierz postać.' })"); await G.wstan(); assert.equal(G.p().czekaNa, 'Najpierw wybierz postać.');
-  vm.runInContext("stan = 'gra'", G.w); await G.klatka(14); assert.equal(G.p().czekaNa, null); vm.runInContext("stan = 'wybor'", G.w); await G.klatka(14); assert.equal(G.p().czekaNa, 'Najpierw wybierz postać.');
+const CZEKA = "zaWczesnie: () => stan !== 'gra' && 'Najpierw wybierz postać.'", czekaNa = (G) => G.J.S.zywaCzekaNa(G.p());
+test('PP23. gra mówi panelowi, na co jeszcze czeka, i przestaje, gdy ma na kim pokazać zmianę; zamknięta gra na nic nie czeka', async () => {
+  const G = await gra("var stan = 'wybor', gra = { skok: 7 };", `jk.podepnij(() => gra, { opis: { skok: { nazwa: 'Skok' } }, ${CZEKA} })`); await G.wstan(); assert.equal(czekaNa(G), 'Najpierw wybierz postać.');
+  vm.runInContext("stan = 'gra'", G.w); await G.klatka(14); assert.equal(czekaNa(G), null); vm.runInContext("stan = 'wybor'", G.w); await G.klatka(14); assert.equal(czekaNa(G), 'Najpierw wybierz postać.'); const p = G.p(); G.w.zamknij(); assert.equal(G.J.S.zywaCzekaNa(p), null, 'okna nie ma, więc i zdania nie ma');
+});
+
+test('PP24. dwa okna na jedną grę: zdanie stoi tylko wtedy, gdy czekają oba, a po zamknięciu jednego mówi to drugie; dwa podpięcia na stronie nie kasują sobie zdań', async () => {
+  const J = jaskinia(), okno = async (id, stan, st) => { const w = J.okno(id, '', st), kl = []; w.requestAnimationFrame = (f) => { kl.push(f); }; w.document.title = 'Gra'; w.document.body = {}; w.document.hidden = false; w.setInterval = () => 0; vm.runInContext(SKRYPT_PODEPNIJ, w); vm.runInContext(`var stan = '${stan}', gra = { skok: 7 };`, w); const x = vm.runInContext(`jk.podepnij(() => gra, { opis: { skok: { nazwa: 'Skok' } }, ${CZEKA} })`, w); J.LIVE.get(id).daj({ jaskinia: 1, type: 'hi', v: 2 }); w.p = await x; await J.spokoj(); w.klatka = async (n) => { for (let i = 0; i < n; i++) { kl.splice(0).forEach((f) => f()); await new Promise((ok) => setTimeout(ok, 0)); } await J.spokoj(); }; return w; };
+  const A = await okno('a', 'gra'), B = await okno('b', 'wybor', { ...J.L.wins.a.st }), p = [...J.ZYWE.values()][0]; assert.equal(J.ZYWE.size, 1); assert.equal(J.S.zywaCzekaNa(p), null, 'w A gra biegnie, więc jest na kim pokazać zmianę');
+  vm.runInContext("stan = 'wybor'", A); await A.klatka(14); assert.equal(J.S.zywaCzekaNa(p), 'Najpierw wybierz postać.'); vm.runInContext("stan = 'gra'", A); await A.klatka(14); assert.equal(J.S.zywaCzekaNa(p), null); A.zamknij(); assert.equal(J.S.zywaCzekaNa(p), 'Najpierw wybierz postać.', 'zostało samo B'); B.zamknij(); assert.equal(J.S.zywaCzekaNa(p), null);
+  const G = await gra("var postac = null, mapa = null, gra = { skok: 7 }, swiat = { rosa: 3 };", "(jk.podepnij(() => swiat, { nazwa: 'Świat', opis: { rosa: { nazwa: 'Rosa' } }, zaWczesnie: () => !mapa && 'Mapa się wczytuje.' }), jk.podepnij(() => gra, { nazwa: 'Postać', opis: { skok: { nazwa: 'Skok' } }, zaWczesnie: () => !postac && 'Najpierw wybierz postać.' }))"); await G.wstan(); await G.klatka(14); assert.equal(czekaNa(G), 'Mapa się wczytuje.');
+  vm.runInContext('mapa = 1', G.w); await G.klatka(14); assert.equal(czekaNa(G), 'Najpierw wybierz postać.', 'mapa gotowa, a postaci dalej nie ma'); vm.runInContext('postac = 1', G.w); await G.klatka(14); assert.equal(czekaNa(G), null);
+});
+
+test('PP25. klasa, która wczytuje się chwilę po kliknięciu, też przesuwa początek: „Wróć do” oddaje jej liczby, a nie te sprzed wyboru; liczba, którą on ustawił, trzyma swój początek', async () => {
+  const G = await gra("var gra = { skok: 7, masa: 80, x: 0, y: 0, t: 0, hp: 0 };", "jk.podepnij(() => gra, { opis: { skok: { nazwa: 'Skok' }, masa: { nazwa: 'Masa' } } })"); await G.wstan(); await G.klatka(14); vm.runInContext('Object.assign(gra, { skok: 9, masa: 120, x: 50, y: 60, t: 1, hp: 200 })', G.w); await G.klatka(16);
+  assert.deepEqual([G.p().d.stan.skok, G.p().opis.skok.domyslna, G.p().opis.masa.domyslna, G.p().d.kroki.length], [9, 9, 120, 0], 'nikt niczego nie ruszył, więc nic nie jest „inne niż na początku” i nie ma kroku');
+  G.w.zdarzenie('pointerdown'); G.w.p.zmien('Skok', (s) => { s.skok = 20; }); G.w.zdarzenie('pointerup'); await G.klatka(14); vm.runInContext('gra.skok = 15', G.w); await G.klatka(16); assert.equal(G.p().opis.skok.domyslna, 9);
 });
 
 test('PP10. poza Jaskinią plik milczy: gra sama i gra w cudzej ramce mają tylko podepnij, które nic nie robi', async () => {

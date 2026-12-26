@@ -67,7 +67,7 @@ function zywaLosowe(stan, opisy, sila, zamki = [], los = Math.random, tylko = nu
       }
       let v = sila >= 1 ? o.od + los() * R * (o.poza ? 1.5 : 1) : x + n() * sila * R;
       if (!(o.poza && sila >= 1)) { v = v < mn ? 2 * mn - v : v > mx ? 2 * mx - v : v; v = Math.min(mx, Math.max(mn, v)); } // bounced off the end, not stuck to it: a car with a drive of zero is no version to choose from
-      v = +(o.od + Math.round((v - o.od) / k) * k).toFixed(6); if (v !== x) ile++; return v;
+      v = +(o.od + Math.round((v - o.od) / k) * k).toFixed(6); if (!(o.poza && sila >= 1)) v = Math.min(mx, Math.max(mn, v)); /* rounding does not go past the end: 0 to 5999 gave 6000 */ if (v !== x) ile++; return v;
     }
     if (typeof x === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(x)) { const v = barwa(x); if (v !== x) ile++; return v; }
     if (Array.isArray(x)) return x.length > 400 ? x : x.map((q, i) => go(q, [...s, i]));

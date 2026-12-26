@@ -9,6 +9,9 @@ const kod = readFileSync(new URL('../twarz/jaskinia/52o-skrytka.js', import.meta
 test('SW1. waga to przede wszystkim bufory, a rzecz, która wskazuje sama na siebie, daje się zważyć', () => {
   const x = { a: new Float32Array(1000), b: [new Uint8Array(500), 'słowo'], m: new Map([['k', new ArrayBuffer(300)]]) }; x.ja = x; const w = skrWaga(x); assert.ok(w >= 4800 && w < 5200, String(w)); assert.equal(skrWaga(null), 8); assert.ok(skrWaga(Array.from({ length: 2.1e6 }, () => 1)) === Infinity, 'lista milionów liczb nie wchodzi: niech narzędzie da bufor');
 });
+test('SW1b. do przeglądarki idzie cały bufor, choćby rzecz była widokiem na dziesięć bajtów, a trzy widoki na jeden bufor to jeden bufor', () => {
+  const b = new ArrayBuffer(20e6), widok = new Uint8Array(b, 5, 10); assert.ok(skrWaga(widok) >= 20e6, String(skrWaga(widok))); const trzy = skrWaga({ x: new Float32Array(b, 0, 100), y: new Float32Array(b, 400, 100), z: new Uint8Array(b) }); assert.ok(trzy >= 20e6 && trzy < 20.1e6, String(trzy)); assert.ok(skrWaga([b, b]) < 20.1e6);
+});
 test('SW2. nowa rzecz zabiera miejsce najstarszym rzeczom tego samego narzędzia, a cudzym dopiero wtedy, gdy pełna jest cała skrytka', () => {
   const spis = [['a', 1, 40e6, 1], ['a', 2, 40e6, 5], ['b', 1, 90e6, 0], ['c', 1, 90e6, 2], ['d', 1, 50e6, 3]].map(([narz, nr, waga, kiedy]) => ({ klucz: narz + '|' + nr, narz, waga, kiedy }));
   assert.deepEqual(skrUstapia(spis.slice(0, 3), 'a', 'a|3', 30e6), ['a|1']); assert.deepEqual(skrUstapia(spis.slice(0, 3), 'a', 'a|1', 30e6), [], 'ta sama nazwa ustępuje sama sobie'); assert.deepEqual(skrUstapia(spis, 'a', 'a|3', 12e6), ['b|1'], 'cudze ustępuje dopiero przy pełnej skrytce, od najstarszego');
