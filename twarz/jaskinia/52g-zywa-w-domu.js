@@ -11,7 +11,7 @@
    goes along with the next hand, and when another device of his brings a newer version, it gives way to the one that comes. Before that two
    screens with one living world wrote to each other all night and every tree stood twice (the second attack, 22 Dec). */
 /* <zywa-dom> (worker/praca-zywa-dom.test.mjs runs this part with a small house at the other end) */
-const ZYWA_CISZA = 6000, ZYWA_ODSTEP = 20000, ZYWA_CIAGLE = 60000, ZYWA_WPROST = 65536, ZYWA_BAJTOW = 1500000;
+const ZYWA_CISZA = 6000, ZYWA_ODSTEP = 20000, ZYWA_CIAGLE = 60000, ZYWA_WPROST = 65536, ZYWA_BAJTOW = 5000000;
 const zywaMoja = () => miejsceJa === true && hasMiejsce();
 const zywaBajtow = stan => new TextEncoder().encode(JSON.stringify(stan)).length;
 /* what goes home and what comes from there waits for its turn: a page that read its own save as somebody else's would build it in twice */
@@ -41,8 +41,8 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
     if (p.dom && p.dom.odlozona && !(przywroc && await zywaPrzywroc(p))) return { ok: false, odlozona: true, powod: t('ta praca jest w domu odłożona; tu, w tej przeglądarce, zostaje') };
     const stan = p.d.stan, d = p.dom, slad = zywaSlad(p), od = d ? d.reka : null, doszlo = d ? d.doszly.length : 0; // all of one moment: what his hand does while the picture or the bytes are on their way has still to go (the second line, 26 Dec: a block moved then never left this page, and the next version from a phone took it back)
     if (d && (d.baza === stan || (sama && !zywaCzeka(d)))) return { ok: true, id: d.id, wersja: d.w, nazwa: d.nazwa, bezZmian: !nowa, nowa };
-    const bajtow = zywaBajtow(stan);
-    if (bajtow > ZYWA_BAJTOW) return { ok: false, duza: true, powod: t('Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 1,5 MB. Zostaje w tej przeglądarce.', Math.ceil(bajtow / 1024)) };
+    const bajtow = p.domBajtow = zywaBajtow(stan);
+    if (bajtow > ZYWA_BAJTOW) return { ok: false, duza: true, powod: t('Ta praca ma {0} KB, a dom przyjmuje na razie najwyżej 5 MB. Zostaje w tej przeglądarce.', Math.ceil(bajtow / 1024)) };
     let nazwa = d ? d.nazwa : '', obraz = null;
     if (!d) {
       if (okno) obraz = await portretOkna(okno);
@@ -55,7 +55,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
       const u8 = new TextEncoder().encode(JSON.stringify(stan));
       let rb = null;
       for (let i = 0; i < (zegnaj ? 1 : 2) && !rb; i++) {
-        try { rb = await fetch(new URL('/api/srodowisko/bajty?pula=stan&op=' + encodeURIComponent(op + '-b'), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: u8, signal: AbortSignal.timeout(20000) }); } catch { rb = null; }
+        try { rb = await fetch(new URL('/api/srodowisko/bajty?pula=stan&op=' + encodeURIComponent(op + '-b'), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: u8, signal: AbortSignal.timeout(20000 + Math.round(u8.length / 100)) }); /* a line of 100 KB a second still carries the biggest one */ } catch { rb = null; }
       }
       if (!rb || rb.status >= 500) return siec;
       const db = (await rb.json().catch(() => null)) || {};
@@ -99,13 +99,15 @@ function zywaDomZapamietaj(p, pierwszy = false) { // pierwszy: his hand has just
   for (const sp of store.spaces) for (const [id, w] of Object.entries(sp.L.wins)) if (w.st && !w.st.oglad && w.st.zywaDom !== p.dom.id && (w.st.zywa === p.klucz || (pierwszy && stoi(LIVE.get(id))))) { const gra = (LIVE.get(id) || {}).zywaGra; if (w.type === 'gra' && gra) zywaMiejsceGry(w.st, gra); w.st.zywa = p.klucz; w.st.zywaDom = p.dom.id; delete w.st.nowaPraca; ruszone = true; }
   if (ruszone) persist();
 }
+/* every version of a work lies in the house for good, so the heavier it is, the more rarely it goes: a megabyte once a minute, five of them once in five */
+const zywaOdstep = p => Math.max(ZYWA_ODSTEP, (p.domBajtow || 0) * 0.06);
 /* what a hand did, his or an agent's, goes home after a quiet moment. A house that does not answer is asked again, more and more rarely */
 function zywaPoruszona(p, pozniej = 0) {
   if (p.l || !zywaCzeka(p.dom) || p.dom.odlozona || !zywaMoja()) return; // in a room every move is home already (52h-pokoj.js)
   const teraz = Date.now();
   if (!p.tDom) p.domOd = teraz; else if (teraz - p.domOd > ZYWA_CIAGLE) return; // working without a pause: it still goes once a minute
   clearTimeout(p.tDom);
-  p.tDom = setTimeout(() => zywaDoDomu(p, { sama: true }).then(r => { if (r.ok) p.bezDomu = 0; else if (r.siec) { if (!p.tDom) zywaPoruszona(p, Math.min(600000, 15000 * 2 ** (p.bezDomu = (p.bezDomu || 0) + 1))); } else if (!r.odlozona) zywaDomSlowo(p, r.powod, r.duza ? 'duza' : r.powod); }), Math.max(ZYWA_CISZA, (p.domT || 0) + ZYWA_ODSTEP - teraz, pozniej));
+  p.tDom = setTimeout(() => zywaDoDomu(p, { sama: true }).then(r => { if (r.ok) p.bezDomu = 0; else if (r.siec) { if (!p.tDom) zywaPoruszona(p, Math.min(600000, 15000 * 2 ** (p.bezDomu = (p.bezDomu || 0) + 1))); } else if (!r.odlozona) zywaDomSlowo(p, r.powod, r.duza ? 'duza' : r.powod); }), Math.max(ZYWA_CISZA, (p.domT || 0) + zywaOdstep(p) - teraz, pozniej));
 }
 /* he put the thing away in the house: the work stays here, nothing knocks on that door until he says so */
 function zywaOdlozona(p) {
@@ -237,7 +239,8 @@ function zywaSluchajDomu(ms = 1200) {
 document.addEventListener('jk:akt', () => zywaSluchajDomu());
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { zywaSluchajDomu(300); return; }
-  for (const p of ZYWE.values()) if (!p.l && (zywaCzeka(p.dom) || p.wDrodze) && zywaMoja()) zywaDoDomu(p, { sama: true, zegnaj: zywaBajtow(p.d.stan) < 60000 }); // he leaves: what waited for a quiet moment goes now
+  // a big one keeps its pace, or six looks at another tab would be six versions of five megabytes; its clock goes on in a hidden tab
+  for (const p of ZYWE.values()) if (!p.l && (zywaCzeka(p.dom) || p.wDrodze) && zywaMoja() && !(p.tDom && p.domBajtow > 1e6 && Date.now() - (p.domT || 0) < zywaOdstep(p))) zywaDoDomu(p, { sama: true, zegnaj: zywaBajtow(p.d.stan) < 60000 }); // he leaves: what waited for a quiet moment goes now
 });
 
 /* ---------- his hand on it ---------- */

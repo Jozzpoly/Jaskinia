@@ -2,6 +2,7 @@
 // drzwi do wgrania i do pobrania oczami czytającego, wersja przypięta odciskiem, krój z pliku.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Rdzen } from './miejsce.mjs';
 import { sqlZNode } from './sql-node.mjs';
 import { Srodowisko } from './srodowisko.mjs';
@@ -46,12 +47,21 @@ test('PL1. bajty wchodzą jako niezmienny zapis: ten sam plik to ten sam odcisk;
   assert.equal((await s.bajty('agent-a', new Uint8Array(0), { op: 'pl1-pusty-plik' })).status, 400);
   const zaDuzy = await s.bajty('agent-a', new Uint8Array(NAJWIEKSZY_PLIK + 1), { op: 'pl1-za-duzy-plik' });
   assert.equal(zaDuzy.status, 413);
-  assert.match(zaDuzy.blad, /najwyżej 1500000/);
+  assert.match(zaDuzy.blad, /najwyżej 5000000/);
   // dobowa granica bajtów chroni magazyn i mówi, kiedy wraca
   r.ustawMeta('bajty:' + new Date(r.teraz()).toISOString().slice(0, 10), String(PELNE + ZAPAS));
   const ponad = await s.bajty('agent-a', bajty(100, 9), { op: 'pl1-ponad-dobowa' });
   assert.equal(ponad.status, 429, JSON.stringify(ponad));
   assert.match(ponad.blad, /dobowa granica/);
+});
+
+test('PL1b. największy plik wchodzi i wychodzi co do bajtu, duża praca tak samo, a zwykłe słowo dalej nie waży megabajtów; strona i dom znają tę samą liczbę', async () => {
+  const { s, r, ok, bajty, plik, pytanie } = await swiat(), u = bajty(NAJWIEKSZY_PLIK, 11), p = ok(await plik('agent-a', 'pl1b-najwiekszy', u, { typ: 'application/octet-stream' })), o = await pytanie('/api/srodowisko/bajty?rzecz=' + p.rzecz);
+  assert.equal(o.status, 200); const w = new Uint8Array(await o.arrayBuffer()); assert.equal(w.length, NAJWIEKSZY_PLIK); assert.ok(Buffer.from(w).equals(Buffer.from(u)), 'co do bajtu');
+  const stan = { klocki: Array.from({ length: 210000 }, (_, i) => [i % 97, i % 61, i % 41, 'kamien']) }, u8 = new TextEncoder().encode(JSON.stringify(stan)); assert.ok(u8.length > 4e6 && u8.length < NAJWIEKSZY_PLIK, String(u8.length));
+  const kod = ok(await s.kod('jozz', '<p>narzędzie</p>', { op: 'pl1b-kod' })), narz = ok(await s.ruch('jozz', { op: 'pl1b-narzedzie', co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Narzędzie', opis: 'próba', kod: kod.zapis, umowa: 'okno/3' } })), z = ok(await s.bajty('jozz', u8, { op: 'pl1b-stan-bajty', pula: 'stan' })), g = ok(await s.ruch('jozz', { op: 'pl1b-praca', co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Wielka mapa', gosc: narz.rzecz, stan_zapis: z.zapis, stan_rozmiar: u8.length } })), q = await pytanie('/api/srodowisko/bajty?rzecz=' + g.rzecz, 'jozz'); assert.deepEqual((await q.json()).klocki.length, 210000);
+  assert.equal((await r.wykonaj('jozz', { op: 'pl1b-dlugie-slowo', co: 'zapisz', rodzaj: 'wiadomosc', tresc: 'x'.repeat(3e6) })).status, 413, 'granica reszty zapisów zostaje');
+  const strona = (f, wz) => Number(wz.exec(readFileSync(new URL('../twarz/jaskinia/' + f, import.meta.url), 'utf8'))[1]); assert.deepEqual([strona('52b-prace.js', /const DOM_PLIK = (\d+);/), strona('52d-okno-rzecz.js', /const OKNO_WGRYWA = (\d+),/), strona('52g-zywa-w-domu.js', /ZYWA_BAJTOW = (\d+);/)], [NAJWIEKSZY_PLIK, NAJWIEKSZY_PLIK, NAJWIEKSZY_PLIK]);
 });
 
 test('PL2. plik jest rzeczą ze wskazaniem: odcisk, typ z zamkniętej listy i rozmiar muszą się zgadzać z zapisem', async () => {

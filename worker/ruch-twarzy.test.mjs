@@ -38,7 +38,7 @@ test('RU3 wejście właściciela włącza mu pełny ruch raz, a późniejszy wyb
   assert.equal(proba('auto', false), 'full'); assert.equal(samo, 1, 'ustawiła Jaskinia, nie on: nie stanie nad tym, co wybrał na innym urządzeniu (46b-ustawienia.js)');
   assert.equal(proba('less', false), 'less');
   assert.equal(proba('auto', true), 'auto', 'sam wybrał „Jak w systemie” po pierwszym wejściu');
-  assert.match(czytaj('jaskinia/55-feedback.js'), /if \(miejsceJa\) ruchWlasciciela\(\)/);
+  assert.match(czytaj('jaskinia/55-feedback.js'), /function drzwiMowia\(ja\)[^}]*if \(ja\) ruchWlasciciela\(\)/);
 });
 // Nowy plik, który sam pyta system o ruch, znowu zatrzymałby coś u niego mimo „Pełne”. Wyjątki: miejsce, które rozstrzyga, i dwa
 // moduły żyjące też poza Jaskinią, które najpierw czytają data-motion.

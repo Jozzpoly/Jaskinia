@@ -7,7 +7,7 @@ import { utworzPamiecOkien, wybierzZapis } from '../public/pamiec-okna.mjs';
 
 const T = (p) => readFileSync(new URL('../twarz/jaskinia/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const P = T('52b-prace.js'), od = P.indexOf('/* <prace>'), doKad = P.indexOf('/* </prace> */');
-const { pracaSlad, pracaJson, pracaNazwa, pracaSt, pracaSkad } = new Function('PRACA_NAJWIECEJ', P.slice(od, doKad) + '\nreturn { pracaSlad, pracaJson, pracaNazwa, pracaSt, pracaSkad };')(65536);
+const { pracaSlad, pracaJson, pracaNazwa, pracaSt, pracaSkad } = new Function('DOM_PLIK', P.slice(od, doKad) + '\nreturn { pracaSlad, pracaJson, pracaNazwa, pracaSt, pracaSkad };')(65536);
 
 test('PT1. ruch kamery, panel i klocek w ręku nie robią nowej wersji; klocek na mapie robi', () => {
   const a = { v: 1, mapa: { wiersze: ['w w'] }, widok: { u: 1 }, panel: { r: 260 }, wybrany: 't', narz: 'pedzel', rozm: 1 };
@@ -17,7 +17,7 @@ test('PT1. ruch kamery, panel i klocek w ręku nie robią nowej wersji; klocek n
   assert.notEqual(pracaSlad({ b: [1, 2] }), pracaSlad({ b: [2, 1] }), 'kolejność na liście to zmiana');
 });
 
-test('PT2. do domu idzie tylko zwykły JSON do 64 KB; pliki i za duże stany dostają powód', () => {
+test('PT2. do domu idzie tylko zwykły JSON do granicy domu (tu 64 KB); pliki i za duże stany dostają powód', () => {
   assert.deepEqual(pracaJson({ a: [1, 'ż', null] }).stan, { a: [1, 'ż', null] });
   assert.equal(pracaJson({ klatki: [new Blob(['x'])] }).powod, 'pliki');
   assert.equal(pracaJson({ m: new Map([[1, 2]]) }).powod, 'binarne');

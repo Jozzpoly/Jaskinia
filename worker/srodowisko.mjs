@@ -1665,7 +1665,7 @@ export class Srodowisko {
   }
 
   // Siedlisko świata (warstwa 2A): mały stan JSON mieści się wprost w cesze stan (do 64 KB), większy idzie w stan_zapis
-  // (niezmienny zapis bajty/1 do 1,5 MB) albo przez osobny plik/1.
+  // (niezmienny zapis bajty/1 do 5 MB) albo przez osobny plik/1.
   // akt_swiata to nieujemny licznik kroków/zrzutów po stronie świata, który przy zwykłym zapisie (_poloz) nie cofa się.
   _wadaSiedliska(cechy, stara = null, widzi = null) {
     if (cechy.akt_swiata !== undefined && (!Number.isSafeInteger(cechy.akt_swiata) || cechy.akt_swiata < 0))
@@ -2718,7 +2718,7 @@ export class Srodowisko {
   }
 
   // Rzeczy domu, których id stoją w scenie pracy (worker/uzywa.mjs), w kolejności ze sceny, wszystkie: ile z nich wchodzi do spisu, rozstrzyga _odniesienia. Duża scena leży w osobnym zapisie, który się nie zmienia,
-  // więc raz przeczytaną pamiętamy: zmiana nazwy pracy nie czyta półtora megabajta drugi raz.
+  // więc raz przeczytaną pamiętamy: zmiana nazwy pracy nie czyta kilku megabajtów drugi raz.
   _uzyteWPracy(id, cechy) {
     let l = [];
     if (cechy.stan !== undefined) l = uzyteWStanie(JSON.stringify(cechy.stan));
