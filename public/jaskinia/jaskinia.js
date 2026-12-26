@@ -19565,7 +19565,7 @@ function oknoOf(o) {
   return { nazwa, opis: lstr(o.opis, 160), grupa: OKNO_GRUPY.includes(o.grupa) ? o.grupa : 'misc', zaznaczony: o.zaznaczony === true, znak };
 }
 /* three windows of one tool on three works said the same in their bars (Fable's hands, 24 Dec): a window that shows a work from the house is called as that work is */
-function nazwaPracyOkna(w) { const st = (w && w.st) || {}, p = st.zywa && !st.oglad ? ZYWE.get(st.zywa) : null; return lstr((p && p.dom && p.dom.nazwa) || (st.praca && st.praca.nazwa), 60) || null; }
+function nazwaPracyOkna(w) { const st = (w && w.st) || {}, p = st.oglad ? null : zywaWOknie(w); return lstr((p && p.dom && p.dom.nazwa) || (st.praca && st.praca.nazwa), 60) || null; }
 function oknoTyp(id, o) {
   const key = OKNO_PREF + id;
   let glyph = 't_przyrzad';
@@ -20335,11 +20335,22 @@ async function zywaCudza(e, d) {
 }
 /* ---------- which work stands in a window ----------
    The layout goes to his other tabs and devices. Until 26 Dec each of them wrote into it the name of a record of its own: the last one won, and at the next change of size the running work was taken away
-   for an empty one (his recording: „Na cały ekran”, and the world began anew). Since then three things hold:
-   - The layout says WHAT stands in a window: a thing of the house (zywaDom), or the window's own work, whose key comes from the window and never from chance, so whoever opens it begins the same one.
-   - Every browser finds its own record for that, and does not write its name over what the layout says.
-   - What runs changes under his eyes only when his hand has chosen another work (nr: the hour of the last choice), or when another thing of the house stands there now.
-   worker/praca-w-oknie.test.mjs lives the life of such a window: two tabs and a phone, thousands of days */
+   for an empty one (his recording: „Na cały ekran”, and the world began anew). Since then:
+   - What lies in the house is one thing for all: the layout names it (zywaDom), and it stands in this window everywhere.
+   - What does not lie there yet is only in the browser that made it, so there every device keeps its own in this window (zywaStalo). The name of such a work begins with the mark of its browser (ZYWA_TU): two
+     tabs of one browser derive the same name from the window and never from chance, and a name from another device is seen at once as one that says nothing here. It is neither followed nor written over.
+   - What runs changes under his eyes only when his hand has chosen another work in this browser, or when another thing of the house stands there now. An empty window never comes in place of a work.
+   worker/praca-w-oknie.test.mjs lives the life of such a window: two tabs and a phone, thousands of days. The first shape of this (26 Dec, 17:00) had one name for all devices, and an hour later the second
+   line showed the price: a work chosen on the phone from its own list was taken for the one the computer had under the same name, and the window went back to that one by itself */
+const ZYWA_TU = (() => { const k = 'jaskinia:przegladarka', dobry = z => /^[a-z0-9]{4}$/.test(z || ''), nowy = () => (Math.floor(Math.random() * 1679616) + 1679616).toString(36).slice(-4); try { if (!dobry(localStorage.getItem(k))) localStorage.setItem(k, nowy()); const z = localStorage.getItem(k); return dobry(z) ? z : nowy(); } catch { return nowy(); } })();
+const zywaCzyj = k => (/^p-o[a-z0-9]{18}$/.test(k || '') ? k.slice(3, 7) === ZYWA_TU : null); // true: a name from this browser; false: from another one; null: an older name, which does not say
+const ZYWA_KEY_OKIEN = 'jaskinia:prace-okien', zywaPamiecOkien = () => { try { const o = JSON.parse(localStorage.getItem(ZYWA_KEY_OKIEN) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+const zywaOknoTu = (e, w) => e.id + (w.type === 'gra' ? '|' + w.st.zywaGra : ''), zywaStalo = okno => { const x = zywaPamiecOkien()[okno]; return Array.isArray(x) && ZYWA_KLUCZ.test(x[0] || '') ? { klucz: x[0], dom: GOSC_ID.test(x[1] || '') ? x[1] : null } : null; }; // what stood in this window last in this browser: the name of the record, and the thing of the house it is
+function zywaPamietajOkno(okno, klucz, dom) {
+  const o = zywaPamiecOkien(), x = [klucz, ...(dom ? [dom] : [])]; if (JSON.stringify(o[okno]) === JSON.stringify(x)) return; delete o[okno]; o[okno] = x; for (const y of Object.keys(o).slice(0, -400)) delete o[y];
+  try { localStorage.setItem(ZYWA_KEY_OKIEN, JSON.stringify(o)); } catch { /* full or forbidden: after a refresh this window begins its own anew, and the former work is on the list */ }
+}
+const zywaWOknie = w => { if (!w || !w.st) return null; for (const e of LIVE.values()) if (e.zywa && oknoStan(e.id) === w) return ZYWE.get(e.zywa) || null; return ZYWE.get(w.st.zywa) || null; }; // the work this window shows here; the layout may carry its name from another device
 const zywaMowa = st => [st.zywa, st.zywaDom, (st.praca || {}).id, st.nr].map(x => x || '').join('|');
 const zywaCzym = x => (x && ((x.dom || {}).id || (x.zrodlo && !x.zrodlo.dawna ? x.zrodlo.id : null))) || null; // the thing in the house a work is; an old version taken as a ground is not it
 const zywaTaRzecz = (x, id) => zywaCzym(x) === id || !!(x && x.wDrodze && !x.dom); // or its own save is on the way to the house, and it learns its name in a moment
@@ -20349,11 +20360,12 @@ const zywaLosowy = () => 'p-' + (Date.now().toString(36) + Math.random().toStrin
 function zywaKluczOkna(id, nr, ...czyja) {
   let a = 0xdeadbeef, b = 0x41c6ce57; for (const z of [id, nr || 0, ...czyja].join('|')) { const k = z.codePointAt(0); a = Math.imul(a ^ k, 2654435761); b = Math.imul(b ^ k, 1597334677); }
   a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-  return 'p-o' + (a >>> 0).toString(36).padStart(7, '0') + (b >>> 0).toString(36).padStart(7, '0');
+  return 'p-o' + ZYWA_TU + (a >>> 0).toString(36).padStart(7, '0') + (b >>> 0).toString(36).padStart(7, '0');
 }
 /* the record of this browser for a thing of the house: the one that holds it already, or a new one. Its name comes from the thing alone: a second window or tab gives it the same one, whoever chose it and when */
 async function zywaKluczRzeczy(e, rzecz) {
-  const jest = await zywaKluczDomu((praceLista().find(x => x.id === rzecz) || {}).gosc || zywaNarz(e), rzecz).catch(() => null); if (jest) return jest;
+  const szukaj = () => zywaKluczDomu((praceLista().find(x => x.id === rzecz) || {}).gosc || zywaNarz(e), rzecz).catch(() => null), jest = await szukaj(); if (jest) return jest;
+  if (!praceLista().some(x => x.id === rzecz)) { await Promise.race([Promise.resolve(praceCzytaj()).catch(() => null), new Promise(ok => setTimeout(ok, 3000))]); const znowu = await szukaj(); if (znowu) return znowu; } // the records are kept by the tool that made them, and which one it was only the list of works says; at the start of the page it is not here yet
   const k = zywaKluczOkna('dom', 0, rzecz), x = ZYWE.get(k) || await zywaZapis(k).catch(() => ({})); return !x || zywaTaRzecz(x, rzecz) ? k : zywaLosowy();
 }
 /* the work of this window: from the page, from this browser, or new */
@@ -20368,27 +20380,30 @@ async function zywaStanOkna(e, d) {
   const pocz = d.poczatek && typeof d.poczatek === 'object' ? d.poczatek : {}; let nowa = false, klucz, p, z, zDomu, odczyt; // odczyt: a work this browser would not give back must never be written over by a new one
   const czytaj = async k => { p = ZYWE.get(k) || null; z = null; odczyt = true; if (p) return; try { z = await zywaZapis(k); } catch (err) { odczyt = err; } p = ZYWE.get(k) || null; }; // another window on the same work may have come first
   for (let raz = 0; ; raz++) {
-    let zProjektu = null, sama = null; nowa = nowa || !!w.st.nowaPraca; delete w.st.nowaPraca; // sama: the thing this window opens by itself, for nobody has chosen any; it goes into the layout only at the end, or it would stand there against what his hand chooses meanwhile elsewhere. The window „Gra” shows one game after another: each comes back to its own work
+    let zProjektu = null, sama = null; const czyjaNowa = w.st.nowaPraca; if (czyjaNowa === ZYWA_TU || czyjaNowa === 1) { nowa = true; delete w.st.nowaPraca; } /* one that another device has just begun is its own business */ // sama: the thing this window opens by itself, for nobody has chosen any; it goes into the layout only at the end, or it would stand there against what his hand chooses meanwhile elsewhere. The window „Gra” shows one game after another: each comes back to its own work
     if (w.type === 'gra') {
       const r = R[w.pin || store.sel], swiat = e.gosc && e.gosc.zyje && r && r.gra && r.gra.id === e.gosc.id && r.swiat;
-      const g = graOkna(e) + (swiat && r.projekt ? '@' + r.projekt : ''), byla = w.st.zywaGra; if (byla && byla !== g) { w.st.zyweGier = { ...(w.st.zyweGier || {}), [byla]: w.st.zywa }; w.st.zywa = w.st.zyweGier[g]; delete w.st.zywaDom; } w.st.zywaGra = g;
+      const g = graOkna(e) + (swiat && r.projekt ? '@' + r.projekt : ''), byla = w.st.zywaGra; if (byla && byla !== g) { w.st.zyweGier = { ...(w.st.zyweGier || {}), [byla]: w.st.zywa }; w.st.rzeczyGier = { ...(w.st.rzeczyGier || {}), [byla]: w.st.zywaDom }; w.st.zywa = w.st.zyweGier[g]; if (w.st.rzeczyGier[g]) w.st.zywaDom = w.st.rzeczyGier[g]; else delete w.st.zywaDom; } w.st.zywaGra = g;
       // a project whose „Zagraj” leads to a world in the house: the window opens that world, the same for everybody, unless he has chosen another work here
       const jego = (w.st.swiaty || {})[g]; if (swiat && jego && w.st.zywa === jego.klucz) { if (jego.id !== swiat.id) { delete w.st.zywa; delete w.st.zywaDom; } else if (!w.st.zywaDom) sama = jego.id; } // since then the project leads to another world; or it comes back from another game, and a device that has no record of it finds it in the house
-      if (swiat && !nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { sama = swiat.id; zProjektu = { g, id: swiat.id }; }
+      if (swiat && !nowa && !czyjaNowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { sama = swiat.id; zProjektu = { g, id: swiat.id }; }
     }
-    else if (!nowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { const przed = w.st.nr, c = await zywaCudza(e, d); if (w.st.nowaPraca || w.st.nr !== przed) continue; if (c && !w.st.zywa && !w.st.zywaDom && !w.st.praca) sama = c.id; } // while it asked for the list, his hand may have chosen
-    const mowa = zywaMowa(w.st), dany = ZYWA_KLUCZ.test(w.st.zywa || '') ? w.st.zywa : null, rzecz = !w.st.oglad && GOSC_ID.test(w.st.zywaDom || sama || '') ? w.st.zywaDom || sama : null;
+    else if (!nowa && !czyjaNowa && !w.st.zywa && !w.st.zywaDom && !w.st.praca) { const przed = w.st.nr, c = await zywaCudza(e, d); if (w.st.nowaPraca || w.st.nr !== przed) continue; if (c && !w.st.zywa && !w.st.zywaDom && !w.st.praca) sama = c.id; } // while it asked for the list, his hand may have chosen
+    const mowa = zywaMowa(w.st), dany = ZYWA_KLUCZ.test(w.st.zywa || '') ? w.st.zywa : null, moja = (w.st.praca || {}).moja ? w.st.praca.id : '', nazwana = w.st.zywaDom || sama || moja || ''; let rzecz = !w.st.oglad && GOSC_ID.test(nazwana) ? nazwana : null, nasza = null;
     const swoj = () => zywaKluczOkna(e.id, w.st.nr, w.type === 'gra' ? w.st.zywaGra : (e.gosc || {}).id || String(e.url || '').replace(/[?#].*$/, ''), w.st.praca ? w.st.praca.id + '@' + w.st.praca.wersja : '');
     klucz = dany || (w.st.oglad ? zywaLosowy() : swoj()); zDomu = undefined; await czytaj(klucz); // what he only looks at belongs to this card alone, and every look is a new one
+    // a work of another device that does not lie in the house, or one it has just begun and not named yet: here this window keeps what it had, or begins its own. The name in the layout stays as it is
+    const obca = !rzecz && !w.st.oglad && (dany ? odczyt === true && !p && !z && zywaCzyj(dany) !== true : !!czyjaNowa && !nowa);
+    if (obca) { const s = w.st.praca ? null : zywaStalo(zywaOknoTu(e, w)); klucz = swoj(); if (s && s.klucz !== dany) { await czytaj(s.klucz); if (p || z || odczyt !== true || s.dom || zywaCzyj(s.klucz)) { klucz = s.klucz; rzecz = nasza = s.dom; } } if (s?.klucz !== klucz) await czytaj(klucz); }
     // the thing of the house has another name in this browser, or none yet: the key in the layout is the name in the browser that wrote it. Here something else may lie under it (his phone had begun an empty work
     // in this window before the computer left its own in the house), and that one stays as it is
     if (rzecz && odczyt === true && !zywaTaRzecz(p || z, rzecz) && !(p && zywaTaRzecz(await zywaZapis(klucz).catch(() => null), rzecz))) { const k = await zywaKluczRzeczy(e, rzecz); if (k !== klucz) { klucz = k; await czytaj(k); } }
     // a name this window gives itself, and the browser will not look under it, or what lies there this tool no longer reads: a new work has nothing to lose under a name nobody knows
     if (klucz !== dany && (odczyt !== true || (!rzecz && (p || z) && !zywaUmie(e, d, p || { gosc: z.gosc ?? zywaNarz(e), format: z.format })))) { klucz = zywaLosowy(); p = z = null; odczyt = true; }
     // a work this browser has never seen: another device of his left it in the house, or he opened a version from there
-    if (!p && !z && odczyt === true) { zDomu = await zywaStanZDomu(sama ? { st: { ...w.st, zywaDom: sama } } : w, e, d); if (zDomu) z = await zywaZapis(klucz).catch(() => null); /* while the house was answering, another tab may have opened it and put a block down */ p = ZYWE.get(klucz) || null; }
+    if (!p && !z && odczyt === true) { zDomu = await zywaStanZDomu(sama || nasza ? { st: { ...w.st, zywaDom: sama || nasza } } : w, e, d); if (zDomu) z = await zywaZapis(klucz).catch(() => null); /* while the house was answering, another tab may have opened it and put a block down */ p = ZYWE.get(klucz) || null; }
     if (zywaMowa(w.st) !== mowa && raz < 4 && oknoStan(e.id)) continue; // the layout says something else by now (his other device has just chosen another work): so the answer is another one, too
-    if (!dany) { w.st.zywa = klucz; if (sama) w.st.zywaDom = sama; if (zProjektu) w.st.swiaty = { ...(w.st.swiaty || {}), [zProjektu.g]: { id: zProjektu.id, klucz } }; persist(); }
+    if (!dany && !obca) { w.st.zywa = klucz; if (sama) w.st.zywaDom = sama; if (zProjektu) w.st.swiaty = { ...(w.st.swiaty || {}), [zProjektu.g]: { id: zProjektu.id, klucz } }; persist(); }
     break;
   }
   if (odczyt !== true) { zywaNieOdczytana(e, odczyt); odczyt = false; } else if (!p && zDomu === null) { odczyt = false; zywaNiePrzyszla(e); }
@@ -20401,7 +20416,8 @@ async function zywaStanOkna(e, d) {
   p.oglada = !!w.st.oglad; zywaPola(p, tu, d, e.id); p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz; e.zywaNr = w.st.nr || 0;
   zywaPolaczeniaNowej(p); zywaGuziki(p);
   for (const x of LIVE.values()) if (x.zywaPatrzy && zywaPrzypieta(x) === p) zywaPokaz(x); // a panel that stays with this work waited for it
-  if (p.dom && w.st.zywaDom !== p.dom.id) { w.st.zywaDom = p.dom.id; persist(); } // his other devices open the same work
+  if (p.dom && w.st.zywaDom !== p.dom.id && (w.st.zywaDom || w.st.zywa === klucz)) { w.st.zywaDom = p.dom.id; persist(); } // his other devices open the same work; to a name from another device this one has nothing to add
+  if (!w.st.oglad) { const okno = zywaOknoTu(e, w), dawna = zywaStalo(okno); zywaPamietajOkno(okno, klucz, (p.dom || {}).id); if (dawna && dawna.klucz !== klucz && !dawna.dom && w.st.zywaDom && zywaCzyj(w.st.zywa) === false) zywaOddaj(e, dawna.klucz); }
   if (p.dom || p.wDrodze) zywaSluchajDomu(200); // what agents did while this work was closed comes in now
   zywaDoPokoju(p).then(() => { if (!p.l) zywaPrzejmijSceny(p); else setTimeout(() => zywaPrzejmijSceny(p), 2500); }); // in a room it takes the scenes over when it is as fresh as they are (52h, wejscie)
   if (typeof pasekAdresu === 'function') pasekAdresu(); // the bar names the work, not only the tool (59a-linki.js)
@@ -20572,6 +20588,11 @@ function zywaFokus(id, sama) { // sama: nobody touched it, the page chose it for
   zywaReka = e.zywa; if (!sama) { zywaOstatnia = zywaReka; zywaPamietajReke(); }
   for (const x of LIVE.values()) if (x.zywaPatrzy && !zywaPrzypieta(x) && !zywaGosp(x)) zywaPokaz(x);
 }
+/* on another device a thing of the house has been put into this window, and here stood something of his hand that lies nowhere else: it stays on the list, and one click gives it back */
+async function zywaOddaj(e, klucz) {
+  const z = ZYWE.get(klucz) || await zywaZapis(klucz).catch(() => null), p = ZYWE.get(e.zywa); if (!zywaCos(z) || z.dom || !p || LIVE.get(e.id) !== e || e.zywa === klucz) return;
+  jtoast(t('Tu stoi teraz „{0}” z Jaskini. Co było w tym oknie na tym urządzeniu, leży na liście prac.', p.nazwa), { label: t('Wróć do tamtej'), act: () => zywaWstaw(e.id, klucz) }, 12000);
+}
 /* a new version of the tool took the place of the old one: it hears the whole work, for he may have moved it meanwhile */
 function zywaPoPodmianie(e, czeka) {
   const p = ZYWE.get(e.zywa);
@@ -20579,22 +20600,26 @@ function zywaPoPodmianie(e, czeka) {
   for (const k of (e.sceny || new Map()).keys()) { const q = ZYWE.get(k); if (q) liveTalk(e, { type: 'praca-calosc', ...zywaOpis(q) }); }
   for (const d of (czeka || [])) zywaWiadomosc(e, d); // what it wrote at its start, while it still waited hidden
 }
-/* The layout says something else of the work in this window than it did when it was opened (zywaMowa). His hand has chosen another one, here, by Ctrl+Z or on another device: the window goes there. So it does
-   when another thing of the house stands there now. The rest is noise on the way between two pages: a key that is lost, or one that only an empty work of another page has. Then what runs stays, and its name
-   goes back into the layout, once for each such key, or two pages would go on correcting each other. While the tool is just opening its work, the opening itself looks at the layout again */
+/* The layout says something else of the work in this window than it did when it was opened (zywaMowa). His hand has chosen another one in this browser, or Ctrl+Z has: the window goes there. So it does when
+   another thing of the house stands there now. The rest is what other devices have of their own, and here nothing moves. A name from this browser that is lost, or under which only an empty work of another tab
+   lies, is noise: what runs stays, and its name goes back into the layout, once for each such name, or two pages would go on correcting each other. While the tool is just opening its work, the opening itself
+   looks at the layout again */
 function zywaUklad(e, st) {
   if (e.zywaPatrzy && st && (st.zywaPrzy || null) !== (e.zywaPrzy || null)) { e.zywaPrzy = st.zywaPrzy || null; zywaPokaz(e); }
   if (!e.zywa || !st || LIVE.get(e.id) !== e || e.zywaOtwiera || Date.now() - (e.zywaIdzie || 0) < 10000) return; // a tool on its way asks for its work itself, and hears what the layout says then
-  const p = ZYWE.get(e.zywa), tu = zywaCzym(p), ma = st.zywa || null, da = st.zywaDom || null, nr = st.nr || 0;
+  const p = ZYWE.get(e.zywa), tu = ((p || {}).dom || {}).id || null, ma = st.zywa || null, da = st.zywaDom || null, nr = st.nr || 0;
   const idz = () => { e.zywaIdzie = Date.now(); restartLive(e); }, zostan = () => { const w = oknoStan(e.id); if (!w) return; w.st.zywa = e.zywa; if (p.dom) w.st.zywaDom = p.dom.id; e.zywaMowa = zywaMowa(w.st); persist(); };
-  if (p && p.dom && !da && ma === e.zywa) { e.zywaNr = nr; zostan(); return; } // a step back to a moment before the work went to the house: without the name of the thing his other devices would open an empty one
+  if (p && p.dom && !da && ma === e.zywa) { e.zywaNr = nr; zostan(); return; } // a step back to a moment before the work went to the house: without the name of the thing his other devices would not know of it
   const mowa = zywaMowa(st); if (mowa === e.zywaMowa) return; e.zywaMowa = mowa;
   if (p && (da ? da === tu : ma === e.zywa)) { e.zywaNr = nr; return; } // the same work, chosen once more or under the name another browser has for it
-  if (!p || nr !== e.zywaNr || (st.praca && st.praca.id !== tu && st.praca.id !== (p.zrodlo || {}).id)) { idz(); return; }
+  const reka = nr !== e.zywaNr; if (!p || (st.praca && st.praca.id !== tu && st.praca.id !== (p.zrodlo || {}).id)) { idz(); return; }
   const potem = f => (ZYWE.has(ma) && ma !== e.zywa ? Promise.resolve(ZYWE.get(ma)) : zywaZapis(ma).catch(() => null)).then(z => { const w = oknoStan(e.id); if (LIVE.get(e.id) === e && w && !e.zywaOtwiera && zywaMowa(w.st) === mowa) f(z); });
-  if (da) { if (ma === e.zywa) potem(z => { if (!zywaTaRzecz(z, da) && !zywaTaRzecz(p, da)) idz(); }); /* another tab has just left this very work in the house, and its record is on the way here */ else idz(); return; }
-  if (!ma) { zostan(); return; }
-  potem(z => { if (zywaCos(z)) idz(); else if (!(e.zywaObce ||= new Set()).has(ma)) { e.zywaObce.add(ma); zostan(); } });
+  if (da) { if (ma === e.zywa && !reka) potem(z => { if (!zywaTaRzecz(z, da) && !zywaTaRzecz(p, da)) idz(); }); /* another tab has just left this very work in the house, and its record is on the way here */ else idz(); return; }
+  const czyja = ma ? zywaCzyj(ma) : st.nowaPraca && st.nowaPraca !== 1 ? st.nowaPraca === ZYWA_TU : null;
+  if (reka && czyja) { idz(); return; }
+  if (reka && czyja === false) { e.zywaNr = nr; return; } // his other device has chosen a work of its own
+  if (!ma) { if (!reka) zostan(); return; }
+  potem(z => { if (zywaCos(z) || (reka && z)) idz(); else if (reka) e.zywaNr = nr; else if (czyja !== false && !(e.zywaObce ||= new Set()).has(ma)) { e.zywaObce.add(ma); zostan(); } });
 }
 /* </zywa> */
 
@@ -20785,9 +20810,10 @@ function zywaMenu(id) {
     { label: t('Otwórz tu inną pracę…'), desc: t('z Jaskini albo z tej przeglądarki'), icon: 'reset', act: () => zywaLista(id) }].filter(Boolean);
 }
 function zywaWstaw(id, klucz, dom = null) { // dom: the thing in the house the work is, also when this browser has never seen it
-  const w = L.wins[id];
-  if (!w || !LIVE.get(id)) return;
-  commit(klucz || dom ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ st.nr = Math.max((st.nr || 0) + 1, Date.now()); /* the hour of his choice, not a count of steps: after Ctrl+Z a count came to the same number again, and „Nowa praca” gave back the one just undone (zywaKluczOkna) */ if (dom) st.zywaDom = dom; if (klucz) st.zywa = klucz; else delete st.zywa; if (!klucz && !dom) st.nowaPraca = 1; /* his own, also where the project leads to a world of all, or where the tool reads what others built */ });
+  const w = L.wins[id], e = LIVE.get(id), p = e && ZYWE.get(e.zywa);
+  if (!w || !e) return;
+  if (p && !w.st.oglad && w.st.zywa !== e.zywa) { w.st.zywa = e.zywa; if (p.dom) w.st.zywaDom = p.dom.id; } // Ctrl+Z gives back what stands here now, and the layout may carry only the name his other device has
+  commit(klucz || dom ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; if (st.oglad) { delete st.oglad; L.lens = false; } delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ st.nr = Math.max((st.nr || 0) + 1, Date.now()); /* the hour of his choice, not a count of steps: after Ctrl+Z a count came to the same number again, and „Nowa praca” gave back the one just undone (zywaKluczOkna) */ if (dom) st.zywaDom = dom; if (klucz) st.zywa = klucz; else delete st.zywa; if (!klucz && !dom) st.nowaPraca = ZYWA_TU; /* his own, begun in this browser, also where the project leads to a world of all, or where the tool reads what others built */ });
   restartLive(LIVE.get(id));
 }
 /* his own copy of a scene others are in: it starts from what stands now, with its steps, and nothing of the shared one changes */
@@ -20918,15 +20944,15 @@ async function zywaWyslij(p, zegnaj) {
   const d = (await r.json().catch(() => null)) || {}, ok = r.status >= 200 && r.status < 300 && d.ok !== false && typeof d.rzecz === 'string';
   p.wDrodze = null; p.brudna = true;
   if (ok && p.dom && p.dom.id === d.rzecz && p.dom.w >= d.wersja) { zywaZapisz(p); return { status: r.status, ok, d }; } // an old one, asked about again: this page knows more already
-  if (ok) { const s = p.dom || { wzieto: {}, doszly: [], reka: x.reka }; p.dom = { ...s, id: d.rzecz, w: d.wersja, baza: x.stan, slad: x.slad, zaInna: false, reka: zywaZeSoba(s.reka, p.dom ? x.od : x.stan, x.stan), nazwa: x.nazwa, doszly: s.doszly.slice(x.doszlo), ...(x.bez ? { bez: true } : {}) }; zywaDomZapamietaj(p); } else zywaZapisz(p);
+  if (ok) { const s = p.dom || { wzieto: {}, doszly: [], reka: x.reka }; const pierwszy = !p.dom; p.dom = { ...s, id: d.rzecz, w: d.wersja, baza: x.stan, slad: x.slad, zaInna: false, reka: zywaZeSoba(s.reka, p.dom ? x.od : x.stan, x.stan), nazwa: x.nazwa, doszly: s.doszly.slice(x.doszlo), ...(x.bez ? { bez: true } : {}) }; zywaDomZapamietaj(p, pierwszy); } else zywaZapisz(p);
   return { status: r.status, ok, d };
 }
 /* what the tool offered once and is not in the work any more: somebody took it away on purpose, and his other devices should know (zywaDopelnij) */
 function zywaBez(p) { const l = p.znane.map(s => JSON.parse(s)).filter(s => !ZS.znajdz(p.d.stan, s)), b = l.filter(s => !l.some(q => q.length < s.length && q.every((k, i) => k === s[i]))).slice(0, 40).map(s => JSON.stringify(s)); return b.length || (p.dom && p.dom.bez) ? { bez: b } : {}; }
-function zywaDomZapamietaj(p) {
+function zywaDomZapamietaj(p, pierwszy = false) { // pierwszy: his hand has just left it there. The later savings of the same work say nothing of the windows: one of them may have chosen another since then
   p.brudna = true; zywaZapisz(p); p.guziki = null; zywaGuziki(p);
   let ruszone = false; // the layout travels between his devices: with the name of the thing a phone opens the same work
-  for (const sp of store.spaces) for (const w of Object.values(sp.L.wins)) if (w.st && w.st.zywa === p.klucz && w.st.zywaDom !== p.dom.id) { w.st.zywaDom = p.dom.id; ruszone = true; }
+  for (const sp of store.spaces) for (const [id, w] of Object.entries(sp.L.wins)) if (w.st && !w.st.oglad && w.st.zywaDom !== p.dom.id && (w.st.zywa === p.klucz || (pierwszy && (LIVE.get(id) || {}).zywa === p.klucz))) { w.st.zywa = p.klucz; w.st.zywaDom = p.dom.id; ruszone = true; }
   if (ruszone) persist();
 }
 /* what a hand did, his or an agent's, goes home after a quiet moment. A house that does not answer is asked again, more and more rarely */
@@ -31482,7 +31508,7 @@ function pulpitPodlogaCzysta(P0, zNotatkami) {
 }
 function pulpitCzyste(L0, zNotatkami) {
   const L1 = JSON.parse(JSON.stringify(L0)); L1.closed = []; delete L1.slady; delete L1.stanowisko; // where the card of the desk stands and what he ticked go on their own (cecha „zrobione”)
-  for (const w of Object.values(L1.wins)) { delete w.link; const st = w.st = w.st && typeof w.st === 'object' ? w.st : {}; for (const k of ['zywa', 'zyweGier', 'zywaGra', 'swiaty', 'nowaPraca']) delete st[k]; if (typeof st.url === 'string') st.url = st.url.replace(/[?#].*$/, ''); }
+  for (const w of Object.values(L1.wins)) { delete w.link; const st = w.st = w.st && typeof w.st === 'object' ? w.st : {}; for (const k of ['zywa', 'zyweGier', 'rzeczyGier', 'zywaGra', 'swiaty', 'nowaPraca']) delete st[k]; if (typeof st.url === 'string') st.url = st.url.replace(/[?#].*$/, ''); }
   if (L1.podloga !== undefined) { const P = pulpitPodlogaCzysta(L1.podloga, zNotatkami); if (P) L1.podloga = P; else delete L1.podloga; }
   return L1;
 }
@@ -31690,7 +31716,7 @@ function pulpitOpis() {
 async function pulpitWyslij(sp, nazwa, tekst, zNotatkami, osobno, komu = '', obudz = false) {
   if (sp.id !== store.cur) setSpace(sp.id);
   for (const id of allIds()) { const a = adresOkna(id); if (a && a.zostaw) { const r = await zywaZostaw(a.zostaw); if (!r || !r.ok) return { blad: t('Praca „{0}” nie weszła do domu, więc pulpit też nie.', a.nazwa) }; } }
-  for (const w of Object.values(L.wins)) if (w.st && w.st.zywa) { const p = ZYWE.get(w.st.zywa); if (p && p.dom) w.st.zywaDom = p.dom.id; }
+  for (const w of Object.values(L.wins)) if (w.st && w.st.zywa) { const p = zywaWOknie(w); if (p && p.dom) w.st.zywaDom = p.dom.id; }
   // A window that follows the selected project keeps the project it shows here, because on another desk another one is selected; and it keeps following: the first project chosen by hand
   // there moves it (select, 50-shell.js). Until 25 Dec it stayed nailed for good, and a window that followed and one that was pinned came out of the same desk alike (Astra)
   const L1 = pulpitCzyste(L, zNotatkami); for (const w of Object.values(L1.wins)) if (typeOf(w).follows && !w.pin && R[store.sel]) { w.pin = store.sel; w.odbior = 1; }

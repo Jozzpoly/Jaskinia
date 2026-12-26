@@ -49,7 +49,7 @@ function dom() {
 // jedna strona Jaskini (urządzenie) nad tym domem
 function strona(D, { dysk = new Map(), kto = 'jozz', st = {} } = {}) {
   const slowa = [], L = { wins: { a: { type: 'g-g', st } }, focus: 'a' }, e = { id: 'a', gosc: { id: 'g' } }, LIVE = new Map([['a', e]]), powiedziane = [], PRACE = { lista: null };
-  const g = { ZS, ZYWE: new Map(), ZYWA_KLUCZ: /^p-[a-z0-9]{6,24}$/, zywaReka: null, zywaOstatnia: null, zywaPamietajReke() {}, ramkaReki: null, rekaWOknie: () => true, rekaTu: () => true, rekaPrzyszla: () => false, zywaSerce: async () => ZS, LIVE, L, store: { spaces: [{ L }] }, oknoStan: (i) => L.wins[i] || null, persist() {},
+  const g = { ZS, localStorage: { getItem: (k) => (k === 'jaskinia:przegladarka' ? 'dom1' : null), setItem() {} }, ZYWE: new Map(), ZYWA_KLUCZ: /^p-[a-z0-9]{6,24}$/, zywaReka: null, zywaOstatnia: null, zywaPamietajReke() {}, ramkaReki: null, rekaWOknie: () => true, rekaTu: () => true, rekaPrzyszla: () => false, zywaSerce: async () => ZS, LIVE, L, store: { spaces: [{ L }] }, oknoStan: (i) => L.wins[i] || null, persist() {},
     arr: (x) => (Array.isArray(x) ? x : []), lstr: (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), uid: (p) => p + Math.random().toString(36).slice(2), winTitle: () => 'okno', focusWin() {}, zywaGuziki() {}, zywaGuzik() {},
     liveTalk: (x, m) => powiedziane.push(kopia(m)), jtoast: (tekst, act) => slowa.push([tekst, act || null]), zywaNieOdczytana() {}, zywaNiePrzyszla: () => slowa.push(['dom nie oddał']), zywaTekst: (x) => String(x && x.message || x), zywaSluchajDomu() {}, zywaPowiedzCofniete() {}, obejrzyjPrace() {}, pracaWidziana() {},
     zywaKluczDomu: async (_, id) => ([...g.ZYWE.values()].find((p) => p.dom && p.dom.id === id) || [...dysk.values()].find((z) => z && z.dom && z.dom.id === id) || {}).klucz || null, 
@@ -154,9 +154,9 @@ test('PDM7. strona znika, zanim dom odpowie: następna wysyła ten sam zapis jes
 });
 
 test('PDM8. nowa praca w tym samym oknie nie wraca do starej przez dom, a dawna wzięta z listy odzyskuje swoje miejsce w domu', async () => {
-  const wstaw = new Function('L', 'LIVE', 'commit', 't', 'typeOf', 'restartLive', plik('52f-zywa-praca.js').match(/function zywaWstaw\(id, klucz[^)]*\) \{[\s\S]*?\n\}/)[0] + '\nreturn zywaWstaw;');
+  const wstaw = new Function('L', 'LIVE', 'commit', 't', 'typeOf', 'restartLive', 'ZYWE', 'ZYWA_TU', plik('52f-zywa-praca.js').match(/function zywaWstaw\(id, klucz[^)]*\) \{[\s\S]*?\n\}/)[0] + '\nreturn zywaWstaw;');
   const D = dom(), A = strona(D), p = await A.otworz(POCZ); A.zmien(p, (s) => { s.moc = 0.9; }); await A.S.zywaDoDomu(p); const st = A.L.wins.a.st, dawna = st.zywa;
-  const f = wstaw(A.L, { get: () => ({}) }, (_, g) => g(), (x) => x, () => ({ name: '' }), () => {}); f('a', null); assert.deepEqual([st.zywa, st.zywaDom], [undefined, undefined]);
+  const f = wstaw(A.L, { get: () => ({}) }, (_, g) => g(), (x) => x, () => ({ name: '' }), () => {}, new Map(), 'dom1'); f('a', null); assert.deepEqual([st.zywa, st.zywaDom], [undefined, undefined]);
   const q = await A.otworz(POCZ); assert.deepEqual([q.dom, q.d.stan.moc], [null, 0.5]); f('a', dawna); const r = await A.otworz(POCZ); assert.deepEqual([r === p, st.zywaDom], [true, p.dom.id]);
 });
 

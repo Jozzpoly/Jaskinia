@@ -22,7 +22,7 @@ function pulpitPodlogaCzysta(P0, zNotatkami) {
 }
 function pulpitCzyste(L0, zNotatkami) {
   const L1 = JSON.parse(JSON.stringify(L0)); L1.closed = []; delete L1.slady; delete L1.stanowisko; // where the card of the desk stands and what he ticked go on their own (cecha „zrobione”)
-  for (const w of Object.values(L1.wins)) { delete w.link; const st = w.st = w.st && typeof w.st === 'object' ? w.st : {}; for (const k of ['zywa', 'zyweGier', 'zywaGra', 'swiaty', 'nowaPraca']) delete st[k]; if (typeof st.url === 'string') st.url = st.url.replace(/[?#].*$/, ''); }
+  for (const w of Object.values(L1.wins)) { delete w.link; const st = w.st = w.st && typeof w.st === 'object' ? w.st : {}; for (const k of ['zywa', 'zyweGier', 'rzeczyGier', 'zywaGra', 'swiaty', 'nowaPraca']) delete st[k]; if (typeof st.url === 'string') st.url = st.url.replace(/[?#].*$/, ''); }
   if (L1.podloga !== undefined) { const P = pulpitPodlogaCzysta(L1.podloga, zNotatkami); if (P) L1.podloga = P; else delete L1.podloga; }
   return L1;
 }
@@ -230,7 +230,7 @@ function pulpitOpis() {
 async function pulpitWyslij(sp, nazwa, tekst, zNotatkami, osobno, komu = '', obudz = false) {
   if (sp.id !== store.cur) setSpace(sp.id);
   for (const id of allIds()) { const a = adresOkna(id); if (a && a.zostaw) { const r = await zywaZostaw(a.zostaw); if (!r || !r.ok) return { blad: t('Praca „{0}” nie weszła do domu, więc pulpit też nie.', a.nazwa) }; } }
-  for (const w of Object.values(L.wins)) if (w.st && w.st.zywa) { const p = ZYWE.get(w.st.zywa); if (p && p.dom) w.st.zywaDom = p.dom.id; }
+  for (const w of Object.values(L.wins)) if (w.st && w.st.zywa) { const p = zywaWOknie(w); if (p && p.dom) w.st.zywaDom = p.dom.id; }
   // A window that follows the selected project keeps the project it shows here, because on another desk another one is selected; and it keeps following: the first project chosen by hand
   // there moves it (select, 50-shell.js). Until 25 Dec it stayed nailed for good, and a window that followed and one that was pinned came out of the same desk alike (Astra)
   const L1 = pulpitCzyste(L, zNotatkami); for (const w of Object.values(L1.wins)) if (typeOf(w).follows && !w.pin && R[store.sel]) { w.pin = store.sel; w.odbior = 1; }

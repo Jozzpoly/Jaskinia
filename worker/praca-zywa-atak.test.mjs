@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { jaskinia, NARZEDZIE, reka, stan } from './praca-zywa-stol.mjs';
+import { jaskinia, NARZEDZIE, reka, stan, swoja } from './praca-zywa-stol.mjs';
 import { PRZYKLAD } from './umowa-praca.mjs';
 
 const kr = (p) => p.d.kroki.map((k) => k.nazwa), POD_REKA = "window.p = await jk.praca('pod-reka');";
@@ -108,8 +108,8 @@ test('ZA11. jedna praca, jeden zegar: drugie okno na ten sam świat nie puszcza 
 });
 
 test('ZA12. dwie karty na jednej pracy: nic nie ginie, choć obie zapisują, a pociągnięcie w trakcie zapisu zostaje jednym krokiem', async () => {
-  const dysk = new Map(), kod = NARZEDZIE({ klocki: [], moc: 0, czas: 0 }), st = { zywa: 'p-wspolna' }, J = jaskinia({ dysk }), K = jaskinia({ dysk }), a = J.okno('a', kod, { ...st }), b = K.okno('b', kod, { ...st }); await a.gotowe; J.dotknij('a');
-  J.ZYWE.get('p-wspolna').brudna = true; J.S.zapisz(J.ZYWE.get('p-wspolna')); await b.gotowe; K.dotknij('b'); const p = () => J.ZYWE.get('p-wspolna'), q = () => K.ZYWE.get('p-wspolna');
+  const dysk = new Map(), kod = NARZEDZIE({ klocki: [], moc: 0, czas: 0 }), st = { zywa: swoja('wspolna') }, J = jaskinia({ dysk }), K = jaskinia({ dysk }), a = J.okno('a', kod, { ...st }), b = K.okno('b', kod, { ...st }); await a.gotowe; J.dotknij('a');
+  J.ZYWE.get(swoja('wspolna')).brudna = true; J.S.zapisz(J.ZYWE.get(swoja('wspolna'))); await b.gotowe; K.dotknij('b'); const p = () => J.ZYWE.get(swoja('wspolna')), q = () => K.ZYWE.get(swoja('wspolna'));
   for (let i = 0; i < 8; i++) { const [X, w, d] = i % 2 ? [J, a, p] : [K, b, q]; reka(w, () => w.p.zmien('Klocek ' + i, (s) => { s.klocki.push({ id: 'k' + i }); })); b.p.samo((s) => { s.czas++; }); await X.minelo(40); X.S.zapisz(d()); if (i % 3 === 0) (X === J ? K : J).S.zapisz((X === J ? q : p)()); await J.spokoj(); await K.spokoj(); }
   a.zdarzenie('pointerdown'); for (let i = 1; i <= 12; i++) { a.p.zmien((s) => { s.moc = i; }); await J.minelo(30); if (i % 2) { b.p.samo((s) => { s.czas++; }); await K.minelo(30); K.S.zapisz(q()); } if (i % 3 === 0) J.S.zapisz(p()); await J.spokoj(); } a.zdarzenie('pointerup'); await J.minelo(30);
   J.S.zapisz(p()); q().brudna = true; K.S.zapisz(q()); await J.spokoj(); await K.spokoj();

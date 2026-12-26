@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { jaskinia, NARZEDZIE, reka, stan, chwila } from './praca-zywa-stol.mjs';
+import { jaskinia, NARZEDZIE, reka, stan, chwila, swoja } from './praca-zywa-stol.mjs';
 import { PRZYKLAD, UMOWA_PRACY } from './umowa-praca.mjs';
 import { umowaOkna } from './opis.mjs';
 
@@ -169,8 +169,8 @@ test('ZO15. pierwszy gest po restarcie narzędzia jest nowym krokiem, a panel po
   const J = jaskinia(), a = J.okno('a', NARZEDZIE({ moc: 1 })); await a.gotowe; reka(a, () => a.p.zmien((s) => { s.moc = 2; })); await J.spokoj(); await new Promise((r) => setTimeout(r, 5));
   const st = J.L.wins.a.st, a2 = J.okno('a', NARZEDZIE({ moc: 1 }), st); await a2.gotowe; reka(a2, () => a2.p.zmien((s) => { s.moc = 3; })); await J.spokoj();
   assert.deepEqual(J.ZYWE.get(st.zywa).d.kroki.map((k) => k.nazwa), ['moc: 1 → 2', 'moc: 2 → 3']);
-  const K = jaskinia({ ostatnia: 'p-druga1' }), x = K.okno('x', NARZEDZIE({ a: 1 }, 'Pierwsza'), { zywa: 'p-pierw1' }); await x.gotowe; const y = K.okno('y', NARZEDZIE({ b: 1 }, 'Druga'), { zywa: 'p-druga1' }); await y.gotowe;
-  assert.equal(K.S.reka(), 'p-druga1');
+  const K = jaskinia({ ostatnia: swoja('druga') }), x = K.okno('x', NARZEDZIE({ a: 1 }, 'Pierwsza'), { zywa: swoja('pierwsza') }); await x.gotowe; const y = K.okno('y', NARZEDZIE({ b: 1 }, 'Druga'), { zywa: swoja('druga') }); await y.gotowe;
+  assert.equal(K.S.reka(), swoja('druga'));
 });
 
 test('ZO16. panel idzie za ręką albo zostaje przy pracy, którą mu wskazano, także po odświeżeniu, gdy ona wstanie po nim', async () => {
@@ -179,8 +179,8 @@ test('ZO16. panel idzie za ręką albo zostaje przy pracy, którą mu wskazano, 
   st.zywaPrzy = J.LIVE.get('a').zywa; uklad(); J.dotknij('b'); await J.spokoj(); assert.equal(r.p.nazwa, 'Lampa', 'zostaje');
   reka(r, () => r.p.zmien((s) => { s.moc = 5; })); reka(b, () => b.p.zmien((s) => { s.tlo = '#123456'; })); await J.spokoj(); assert.deepEqual([stan(a), stan(b), stan(r)], [{ moc: 5 }, { tlo: '#123456' }, { moc: 5 }]);
   delete st.zywaPrzy; uklad(); await J.spokoj(); assert.deepEqual([r.p.nazwa, r.bledy], ['Scena', []], 'znowu za ręką');
-  const K = jaskinia(), q = K.okno('r', "window.p = await jk.praca('pod-reka');", { zywaPrzy: 'p-dawna1' }); await q.gotowe; const x = K.okno('x', NARZEDZIE({ x: 1 }, 'Inna')); await x.gotowe; K.dotknij('x'); await K.spokoj(); assert.equal(q.p.nazwa, 'Inna');
-  const y = K.okno('y', NARZEDZIE({ y: 1 }, 'Dawna'), { zywa: 'p-dawna1' }); await y.gotowe; await K.spokoj(); assert.equal(q.p.nazwa, 'Dawna');
+  const K = jaskinia(), q = K.okno('r', "window.p = await jk.praca('pod-reka');", { zywaPrzy: swoja('dawna') }); await q.gotowe; const x = K.okno('x', NARZEDZIE({ x: 1 }, 'Inna')); await x.gotowe; K.dotknij('x'); await K.spokoj(); assert.equal(q.p.nazwa, 'Inna');
+  const y = K.okno('y', NARZEDZIE({ y: 1 }, 'Dawna'), { zywa: swoja('dawna') }); await y.gotowe; await K.spokoj(); assert.equal(q.p.nazwa, 'Dawna');
 });
 
 test('ZO17. duża praca: jeden ruch kopiuje tylko to, czego dotknął, a structuredClone rzeczy ze stanu działa jak zawsze', async () => {
@@ -387,7 +387,7 @@ test('ZO41. układ z drugiej karty, który zgubił albo podmienił numer pracy, 
   const J = jaskinia(), a = J.okno('w1', NARZEDZIE({ moc: 1 })); await a.gotowe; const e = J.LIVE.get('w1'), k = e.zywa, uklad = async (st) => { J.L.wins.w1 = { st }; J.S.zywaUklad(e, st); await J.spokoj(); return [J.L.wins.w1.st.zywa, J.slowa.length]; };
   assert.deepEqual(await uklad({}), [k, 0], 'numer zgubiony po drodze wraca'); assert.deepEqual(await uklad({ zywa: 'p-obcapusta1' }), [k, 0], 'numeru, którego nikt nie zna, okno nie słucha');
   assert.deepEqual(await uklad({ zywa: 'p-obcapusta1' }), ['p-obcapusta1', 0], 'odpowiada raz, żeby dwie strony nie poprawiały się bez końca'); reka(a, () => a.p.zmien((s) => { s.moc = 3; })); await J.spokoj(); assert.deepEqual(stan(a), { moc: 3 });
-  assert.deepEqual(await uklad({ nr: 1, nowaPraca: 1 }), [undefined, 1], 'o nową pracę poprosiła ręka'); const K = jaskinia(), b = K.okno('w1', NARZEDZIE({ moc: 1 })); await b.gotowe; const st = { zywaDom: 'q'.repeat(26) }; K.L.wins.w1 = { st }; K.S.zywaUklad(K.LIVE.get('w1'), st); assert.equal(K.slowa.length, 1, 'inna rzecz z domu to wybór ręki');
+  assert.deepEqual(await uklad({ nr: 1, nowaPraca: 'tele' }), [undefined, 0], 'o nową pracę poprosiła ręka na innym urządzeniu: tu nic się nie rusza'); assert.deepEqual(await uklad({ nr: 2, nowaPraca: 'stol' }), [undefined, 1], 'a w drugiej karcie tej przeglądarki: okno idzie za ręką'); const K = jaskinia(), b = K.okno('w1', NARZEDZIE({ moc: 1 })); await b.gotowe; const st = { zywaDom: 'q'.repeat(26) }; K.L.wins.w1 = { st }; K.S.zywaUklad(K.LIVE.get('w1'), st); assert.equal(K.slowa.length, 1, 'inna rzecz z domu to wybór ręki');
 });
 
 test('ZO42. układ podmieniony w chwili, gdy narzędzie czeka na swoją pracę: numer trafia do nowego układu, nie do starego', async () => {
@@ -396,6 +396,6 @@ test('ZO42. układ podmieniony w chwili, gdy narzędzie czeka na swoją pracę: 
 
 test('ZO43. „Nowa praca” po cofniętej „Nowej pracy” jest naprawdę nowa: numer liczy czas, nie krok', async () => {
   const zrodlo = readFileSync(new URL('../twarz/jaskinia/52f-zywa-praca.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), i = zrodlo.indexOf('function zywaWstaw(id, klucz'), L = { wins: { w1: { st: { zywa: 'p-pierwsza' } } } }; let teraz = 1e12;
-  const wstaw = new Function('L', 'LIVE', 'commit', 't', 'typeOf', 'restartLive', 'Date', zrodlo.slice(i, zrodlo.indexOf('\n}\n', i) + 3) + 'return zywaWstaw;')(L, new Map([['w1', {}]]), (_, f) => f(), (x) => x, () => ({ name: 'x' }), () => {}, { now: () => teraz });
+  const wstaw = new Function('L', 'LIVE', 'commit', 't', 'typeOf', 'restartLive', 'ZYWE', 'ZYWA_TU', 'Date', zrodlo.slice(i, zrodlo.indexOf('\n}\n', i) + 3) + 'return zywaWstaw;')(L, new Map([['w1', {}]]), (_, f) => f(), (x) => x, () => ({ name: 'x' }), () => {}, new Map(), 'stol', { now: () => teraz });
   const przed = structuredClone(L.wins.w1); wstaw('w1', null); const a = L.wins.w1.st.nr; L.wins.w1 = structuredClone(przed); teraz += 5000; wstaw('w1', null); const b = L.wins.w1.st.nr; assert.notEqual(a, b, 'po cofnięciu ten sam numer oddałby cofniętą pracę'); wstaw('w1', null); assert.ok(L.wins.w1.st.nr > b, 'dwa razy w tej samej chwili też są różne');
 });

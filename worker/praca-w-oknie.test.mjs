@@ -12,7 +12,7 @@ export const kodStrony = (kat = KAT) => {
   const plik = (n) => readFileSync(new URL('twarz/jaskinia/' + n, kat), 'utf8').replace(/\r\n/g, '\n'), F = plik('52f-zywa-praca.js'), G = plik('52g-zywa-w-domu.js'), P = plik('52-przyrzady.js');
   const miedzy = (t, a, b) => { const i = t.indexOf(a), j = t.indexOf(b, i); assert.ok(i >= 0 && j > i, 'nie ma ' + a); return t.slice(i, j); }, fn = (t, n) => { const i = t.indexOf(n); return i < 0 ? '' : t.slice(i, t.indexOf('\n}\n', i) + 3); };
   return [miedzy(plik('52h-pokoj.js'), '/* <zywa-pokoj>', '/* </zywa-pokoj> */').replace(/^setInterval/gm, '0 && setInterval'), miedzy(F, '/* <zywa>', '/* </zywa> */'), miedzy(F, '/* <zywa-scal>', '/* </zywa-scal> */'), fn(F, 'function zywaWstaw(id, klucz'), fn(F, 'async function zywaZInnejKarty(klucz)'),
-    fn(G, 'async function zywaStanZDomu(w, e, d)'), fn(G, 'function zywaDomZapamietaj(p)'), fn(P, 'async function restartLive(e)'), fn(P, 'async function odNowaLive(e)'), fn(plik('50-shell.js'), 'function commit(label, fn)')].join('\n');
+    fn(G, 'async function zywaStanZDomu(w, e, d)'), fn(G, 'function zywaDomZapamietaj(p'), fn(P, 'async function restartLive(e)'), fn(P, 'async function odNowaLive(e)'), fn(plik('50-shell.js'), 'function commit(label, fn)')].join('\n');
 };
 const KOD = kodStrony(), klon = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x))), cisza = async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setImmediate(r)); }, D = (z) => z.repeat(26);
 
@@ -28,14 +28,14 @@ export function swiat() {
   S.poloz = (id, stany, gosc = 'narz') => { S.rzeczy.set(id, { id, gosc, nazwa: 'rzecz ' + id[0], wersja: Math.max(...Object.keys(stany).map(Number)), stany }); return id; };
   S.zgraj = (K) => { if (K.zamknieta) return; const dom = JSON.parse(S.uklad), baza = JSON.parse(K.baza), moje = klon(K.L.wins), po = {}; for (const id of new Set([...Object.keys(dom), ...Object.keys(moje)])) { const [b, o, d] = [baza[id], moje[id], dom[id]].map((x) => (x === undefined ? undefined : JSON.stringify(x))), w = o === d || d === b ? o : o === b ? d : o; if (w !== undefined) po[id] = JSON.parse(w); }
     const j = JSON.stringify(po), nowe = j !== S.uklad; S.uklad = K.baza = j; if (nowe) { S.zapisow++; if (S.slad) S.slad.push(`${Z.t}    układ od ${K.imie}: ${skrot(po)}`); for (const X of S.strony) if (X !== K) Z.ustaw(() => S.zgraj(X), X.u === K.u ? 6 : X.siec); } if (j !== JSON.stringify(moje)) K.uklad(po); };
-  S.urzadzenie = (o = {}) => { const u = { dysk: new Map(), nr: S.urzadzenia.length, ...o }; S.urzadzenia.push(u); return u; };
+  S.urzadzenie = (o = {}) => { const ls = new Map(), u = { dysk: new Map(), nr: S.urzadzenia.length, ls: { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => { if (u.bezPamieci) throw new Error('pełna'); ls.set(k, String(v)); } }, ...o }; S.urzadzenia.push(u); return u; };
   S.strona = (u, { kod = KOD, dyskMs = 3, domMs = 60, siec = 250, ramkaMs = 25 } = {}) => {
     const log = [], L = { wins: {}, floats: [], focus: null }, LIVE = new Map(), hist = { undo: [], redo: [] }, k = (n) => `${u.nr}${n}`; void k;
-    const g = { ZS, miejsceJa: true, zywaZamek: () => true, jtoast: (x) => log.push(x), ZYWE: new Map(), ZYWA_KLUCZ: /^p-[a-z0-9]{6,24}$/, GOSC_ID: /^[0-9a-z]{26}$/, zywaReka: null, zywaOstatnia: null, zywaSerce: async () => ZS, LIVE, L, R: {}, store: { sel: null, spaces: [{ L }] }, RT: new Map(), location: { href: 'https://dom.test/jaskinia/' }, WebSocket: undefined, hasMiejsce: () => true, clone: klon,
+    const g = { ZS, localStorage: u.ls, miejsceJa: true, zywaZamek: () => true, jtoast: (x) => log.push(x), ZYWE: new Map(), ZYWA_KLUCZ: /^p-[a-z0-9]{6,24}$/, GOSC_ID: /^[0-9a-z]{26}$/, zywaReka: null, zywaOstatnia: null, zywaSerce: async () => ZS, LIVE, L, R: {}, store: { sel: null, spaces: [{ L }] }, RT: new Map(), location: { href: 'https://dom.test/jaskinia/' }, WebSocket: undefined, hasMiejsce: () => true, clone: klon,
       Date: class extends Date { constructor(...a) { super(...(a.length ? a : [g.Date.now()])); } static now() { return 1.8e12 + Z.t; } }, setTimeout: (f, ms) => Z.ustaw(() => { if (!K.zamknieta) f(); }, ms), clearTimeout: Z.zdejmij, performance: { now: () => Z.t }, console: { ...console, error() {} },
       oknoStan: (id) => L.wins[id] || null, persist: () => { if (!K.tm) K.tm = Z.ustaw(() => { K.tm = 0; S.zgraj(K); }, 8); }, arr: (x) => (Array.isArray(x) ? x : []), lstr: (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), uid: (p) => p + ++S.nr, winTitle: (id) => 'okno ' + id, focusWin() {}, zywaGuziki() {}, zywaGuzik() {}, zywaPamietajReke() {}, rekaTu: () => true, H: () => hist, updateUndoUI() {}, logEv() {}, liveName: (e) => e.id, typeOf: () => ({ name: 'N' }), liveTalk() {}, liveChanged() {}, refreshWin() {},
       guests: { list: [], t: 0 }, guestNow: (id) => ({ id, url: '/gosc/' + id }), readGuests: async () => { await Z.spij(5); return []; }, guestPath: () => true, ramkaGoscia: (x) => x, pushUndo: (label, before) => { hist.undo.push(before); hist.redo.length = 0; }, afterChange: () => { K.odswiez(); g.persist(); },
-      praceCzytaj: async () => { await Z.spij(5); return []; }, praceLista: () => [...S.rzeczy.values()].map((r) => ({ id: r.id, gosc: r.gosc, format: S.format || null })), pracaPelna: async (id, w) => { await Z.spij(domMs); const r = S.rzeczy.get(id); if (!r || S.dom === 'milczy') return null; return { id, wersja: w || r.wersja, cechy: { gosc: r.gosc, nazwa: r.nazwa, format: S.format || null, stan: klon(r.stany[w || r.wersja]) } }; }, dawnaWersja: (id, w) => !!w && S.rzeczy.get(id).wersja > w,
+      praceCzytaj: async () => { await Z.spij(5); K.lista = true; return []; }, praceLista: () => (S.lista && !K.lista ? [] : [...S.rzeczy.values()]).map((r) => ({ id: r.id, gosc: r.gosc, format: S.format || null })), pracaPelna: async (id, w) => { await Z.spij(domMs); const r = S.rzeczy.get(id); if (!r || S.dom === 'milczy') return null; return { id, wersja: w || r.wersja, cechy: { gosc: r.gosc, nazwa: r.nazwa, format: S.format || null, stan: klon(r.stany[w || r.wersja]) } }; }, dawnaWersja: (id, w) => !!w && S.rzeczy.get(id).wersja > w,
       zywaSluchajDomu() {}, zywaPoruszona() {}, zywaRuszone() {}, zywaNiePrzyszla: () => log.push('dom nie oddał'), zywaNieOdczytana: () => log.push('nie odczytana'),
       zywaKluczDomu: async (gosc, id) => { for (const p of g.ZYWE.values()) if (p.dom && p.dom.id === id) return p.klucz; await Z.spij(dyskMs); return ([...u.dysk.values()].filter((x) => x.gosc === gosc && x.dom && x.dom.id === id).sort((a, b) => b.kiedy - a.kiedy)[0] || {}).klucz || null; },
       zywaCzytaj: async (x) => { await Z.spij(dyskMs); if (u.zly > 0) { u.zly--; u.zlyT = Z.t; throw new Error('Connection lost'); } return u.dysk.has(x) ? klon(u.dysk.get(x)) : null; },
@@ -50,7 +50,7 @@ export function swiat() {
       p: (id = 'w1') => (LIVE.get(id) || {}).widzi || null, st: (id = 'w1') => L.wins[id].st, co: (id = 'w1') => { const p = K.p(id); return p && p.d.stan.co; },
       pisz(co, id = 'w1', o = {}) { const p = K.p(id), n = klon(p.d.stan); Object.assign(n, co); W.zywaZmiana(p, ZS.roznica(p.d.stan, n), o); },
       tyk(id = 'w1') { K.pisz({ czas: K.p(id).d.stan.czas + 1 }, id, { samo: true }); }, wstaw: (klucz, dom, id = 'w1') => W.zywaWstaw(id, klucz, dom), przesun(id = 'w1') { W.commit('przesunięte okno', () => { L.wins[id].x = ++S.nr; }); },
-      zostaw(rzecz, id = 'w1') { const p = K.p(id); S.poloz(rzecz, { 1: klon(p.d.stan) }); p.dom = { id: rzecz, w: 1, baza: p.d.stan, reka: p.d.stan, nazwa: 'W', wzieto: {}, doszly: [] }; W.zywaDomZapamietaj(p); },
+      zostaw(rzecz, id = 'w1') { const p = K.p(id); S.poloz(rzecz, { 1: klon(p.d.stan) }); p.dom = { id: rzecz, w: 1, baza: p.d.stan, reka: p.d.stan, nazwa: 'W', wzieto: {}, doszly: [] }; W.zywaDomZapamietaj(p, true); },
       wyjdz() { for (const p of g.ZYWE.values()) g.zywaZapisz(p); if (K.tm) { Z.zdejmij(K.tm); K.tm = 0; S.zgraj(K); } K.zamknieta = true; S.strony = S.strony.filter((x) => x !== K); } };
     L.wins = JSON.parse(S.uklad); S.strony.push(K); return K;
   };
@@ -111,38 +111,79 @@ test('PO11. narzędzie, które czyta cudze sceny, czeka na listę prac, a ręka 
     A.L.wins.w1.st = {}; S.uklad = JSON.stringify(A.L.wins); A.baza = B.baza = S.uklad; B.L.wins = JSON.parse(S.uklad); B.okno('w1', {}, o); await S.Z.idz(25 + kiedy); if (co === 'wybiera') A.wstaw(null, D('b')); else A.wstaw(null); await S.Z.idz(3000); assert.deepEqual([A.co(), B.co()], co === 'wybiera' ? ['D2 WYBRANA', 'D2 WYBRANA'] : ['PUSTE', 'PUSTE'], co + ' po ' + kiedy + ' ms'); }
 });
 
+/* Drugi atak (26 XII, 17:15) na wersję, w której wszystkie urządzenia miały w oknie jedną nazwę: PO12–PO18 to jego znaleziska, każde było u nas złe */
+const dwa = async (dalej) => { const { S, A, T } = await para(); T.L.wins = JSON.parse(S.uklad); T.baza = S.uklad; T.okno('w1'); await S.Z.idz(500); A.pisz({ co: 'NA KOMPUTERZE' }); T.pisz({ co: 'NA TELEFONIE' }); await S.Z.idz(1000); return { S, A, T, swoja: T.p().klucz, ...dalej }; };
+test('PO12. dopóki praca nie leży w domu, każde urządzenie ma w oknie swoją, także po odświeżeniu; „Nowa praca” na jednym nie opróżnia okna na drugim', async () => {
+  const { S, A, T } = await dwa(); assert.deepEqual([A.co(), T.co()], ['NA KOMPUTERZE', 'NA TELEFONIE']); const A2 = S.f5(A), T2 = S.f5(T); await S.Z.idz(1000); assert.deepEqual([A2.co(), T2.co()], ['NA KOMPUTERZE', 'NA TELEFONIE'], 'po odświeżeniu');
+  T2.wstaw(null); await S.Z.idz(1000); assert.deepEqual([A2.co(), T2.co(), A2.ladowan], ['NA KOMPUTERZE', 'PUSTE', 1]); const A3 = S.f5(A2); await S.Z.idz(1000); assert.equal(A3.co(), 'NA KOMPUTERZE'); T2.cofnij(); await S.Z.idz(1000); assert.deepEqual([A3.co(), T2.co()], ['NA KOMPUTERZE', 'NA TELEFONIE'], 'i po Ctrl+Z na telefonie');
+  const ile = S.zapisow; await S.Z.idz(60000); assert.equal(S.zapisow, ile, 'i cisza');
+});
+test('PO13. ręka wybiera z listy na telefonie swoją pracę, której komputer nie zna: telefon przy niej zostaje, a komputer przy tym, co zostawił w domu', async () => {
+  for (const zamkniety of [false, true]) { const { S, A, T, swoja } = await dwa(); A.zostaw(D('a')); await S.Z.idz(2000); assert.deepEqual([A.co(), T.co()], ['NA KOMPUTERZE', 'NA KOMPUTERZE'], 'co leży w domu, stoi wszędzie'); assert.ok(T.log.some((x) => /leży na liście/.test(x)), 'telefon mówi, gdzie jest jego praca'); if (zamkniety) A.wyjdz();
+    T.wstaw(swoja); await S.Z.idz(5000); assert.equal(T.co(), 'NA TELEFONIE'); const A2 = S.f5(A), T2 = S.f5(T); await S.Z.idz(3000); assert.deepEqual([A2.co(), T2.co()], ['NA KOMPUTERZE', 'NA TELEFONIE'], 'zamknięty: ' + zamkniety); }
+});
+test('PO14. okno „Gra” po innej grze wraca do pracy z domu, także na urządzeniu, które jej nie zostawiało', async () => {
+  const S = swiat(), B = S.strona(S.urzadzenie()), A = S.strona(S.urzadzenie()), gra = (g) => ({ type: 'gra', gosc: g, zyje: true, url: '/gosc/' + g }); B.okno('w1', {}, gra('tor')); await S.Z.idz(400); B.pisz({ co: 'MÓJ TOR' }); B.zostaw(D('a')); S.rzeczy.get(D('a')).gosc = 'tor'; await S.Z.idz(1000); A.okno('w1', {}, gra('tor')); await S.Z.idz(600); assert.equal(A.co(), 'MÓJ TOR');
+  A.okno('w1', {}, gra('inna')); await S.Z.idz(600); assert.equal(A.co(), 'PUSTE'); A.okno('w1', {}, gra('tor')); await S.Z.idz(600); assert.equal(A.co(), 'MÓJ TOR'); const C = S.strona(S.urzadzenie()); await S.Z.idz(300); C.okno('w1', {}, gra('inna')); await S.Z.idz(600); C.okno('w1', {}, gra('tor')); await S.Z.idz(600); assert.equal(C.co(), 'MÓJ TOR', 'i na trzecim, które nigdy jej nie widziało');
+});
+test('PO15. druga karta idzie za wyborem rzeczy z domu, także gdy stoi w niej kopia zbudowana na tej rzeczy', async () => {
+  const S = swiat(), u = S.urzadzenie(), A = S.strona(u), B = S.strona(u); S.poloz(D('a'), { 4: { co: 'CUDZA w4', rzeczy: [], czas: 0 } }); A.okno('w1'); await S.Z.idz(300); B.L.wins = JSON.parse(S.uklad); B.okno('w1'); await S.Z.idz(300); A.pisz({ co: 'MOJE NA CUDZEJ' }); for (const K of [A, B]) K.p().zrodlo = { id: D('a'), wersja: 4, nazwa: 'rzecz a' }; await S.Z.idz(500);
+  A.wstaw(null, D('a')); await S.Z.idz(2000); assert.deepEqual([A.co(), B.co()], ['CUDZA w4', 'CUDZA w4']);
+});
+test('PO16. spóźniony zapis pracy, której okno już nie pokazuje, nie przestawia okna nikomu', async () => {
+  const { S, A, T } = await dwa(); T.zostaw(D('b')); await S.Z.idz(1500); assert.deepEqual([A.co(), T.co()], ['NA TELEFONIE', 'NA TELEFONIE']); const stara = [...A.ZYWE.values()].find((p) => p.d.stan.co === 'NA KOMPUTERZE'); assert.ok(stara); stara.dom = { id: D('a'), w: 1, baza: stara.d.stan, reka: stara.d.stan, wzieto: {}, doszly: [] }; const uklad = S.uklad;
+  A.W.zywaDomZapamietaj(stara); await S.Z.idz(2000); assert.deepEqual([A.co(), T.co(), S.uklad], ['NA TELEFONIE', 'NA TELEFONIE', uklad]);
+});
+test('PO17. jedna rzecz z domu ma w przeglądarce jeden zapis: także otwarta z Warsztatu i także zanim przyszła lista prac', async () => {
+  for (const jak of ['warsztat', 'lista']) { const S = swiat(), A = S.strona(S.urzadzenie()); A.okno('w1', {}, { gosc: 'edytor', url: '/gosc/edytor' }); await S.Z.idz(300); A.pisz({ co: 'WYSŁANE' }); A.zostaw(D('a')); S.rzeczy.get(D('a')).gosc = 'edytor'; A.p().format = S.format = 'mapa/1'; await S.Z.idz(600); A.pisz({ co: 'WYSŁANE + BEZ SIECI' }); await S.Z.idz(600); S.lista = jak === 'lista' ? 'jeszcze nie' : null;
+    const B = S.f5(A); if (jak === 'warsztat') B.okno('w2', { praca: { id: D('a'), wersja: 1, gosc: 'edytor', moja: true } }, { gosc: 'edytor', url: '/gosc/edytor' }); else B.okno('w2', { zywaDom: D('a') }, { gosc: 'narz', opis: { czyta: ['mapa/1'] } }); await S.Z.idz(2000); assert.equal(B.co('w2'), 'WYSŁANE + BEZ SIECI', jak); assert.equal([...B.u.dysk.values()].filter((z) => z.dom).length, 1, jak); }
+});
+test('PO18. przeglądarka bez miejsca na pamięć okien dalej nie zabiera okna nikomu: po odświeżeniu zaczyna swoje, a dawna praca leży na liście', async () => {
+  const { S, A, T } = await dwa(); T.u.bezPamieci = true; A.wstaw(null); await S.Z.idz(1000); assert.deepEqual([A.co(), T.co()], ['PUSTE', 'NA TELEFONIE']); const T2 = S.f5(T); await S.Z.idz(1000); assert.deepEqual(T2.bledy, []); assert.ok([...T2.u.dysk.values()].some((z) => z.zapis.stan.co === 'NA TELEFONIE'));
+});
+
 /* Losowe życie jednego okna: komputer w dwóch kartach i telefon. Jedna ręka buduje, prosi o nową pracę, wybiera z listy, zostawia w domu, przesuwa okno, cofa i odświeża stronę, a między tym mija
    od zera do dwóch sekund, więc karty bywają w połowie wczytywania. Zegar narzędzia tyka sam. Po uspokojeniu musi się zgadzać:
-   ta sama treść układu wszędzie; gdy układ nazywa rzecz z domu, wszyscy na nią patrzą; gdy od ostatniego ruchu ręki w tej przeglądarce nikt nie wybrał innej pracy, stoi w oknie wszystko, co ręka
-   tam zbudowała; nic nie zginęło z listy prac; żadna praca nie dostała rzeczy z innej; i jest cisza: nikt nie zapisuje układu ani nie wczytuje okna od nowa */
+   ta sama treść układu wszędzie; gdy układ nazywa rzecz z domu, wszyscy na nią patrzą; dwie karty jednej przeglądarki pokazują tę samą pracę; na każdym urządzeniu stoi to, co ręka wybrała albo
+   zbudowała tam ostatnio, chyba że potem ktoś położył w tym oknie rzecz z domu; nic nie zginęło z listy prac; żadna praca nie dostała rzeczy z innej; i jest cisza: nikt nie zapisuje układu ani nie
+   wczytuje okna od nowa. Do 26 XII, 17:30 próba pytała tylko, czy okno zgadza się z układem, więc nie widziała, że układ przestawiła maszyna, a nie ręka (druga linia, znalezisko 1).
+   Co piąty dzień oknem jest „Przyrząd”, które za układem nie chodzi samo: tam po każdym odcinku odświeżają się wszystkie strony */
 export async function zycie(ziarno, { krokow = 45, kody = [KOD, KOD, KOD], slad = null } = {}) {
   let a = (ziarno * 2654435761) >>> 0; const los = () => { a = (a + 0x6D2B79F5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }, ile = (n) => Math.floor(los() * n), z = (l) => l[ile(l.length)];
   const S = swiat(), komp = S.urzadzenie(), tel = S.urzadzenie(); S.slad = slad; if (ziarno % 3 === 0) { S.format = 'mapa/1'; S.opis = { czyta: ['mapa/1'] }; S.poloz(D('z'), { 1: { co: 'SCENA Z EDYTORA', rzeczy: [], czas: 0 } }, 'edytor'); } /* co trzeci dzień narzędzie czyta cudze sceny i samo staje na najnowszej */ const jak = () => ({ dyskMs: 1 + ile(20), domMs: 10 + ile(200), siec: 40 + ile(400), ramkaMs: 5 + ile(120) });
-  const karty = [S.strona(komp, { ...jak(), kod: kody[0] }), S.strona(komp, { ...jak(), kod: kody[1] }), S.strona(tel, { ...jak(), kod: kody[2] })]; karty.forEach((K, i) => { K.sama = true; K.imie = i; }); karty[0].okno('w1'); karty[0].W.commit('nowe okno', () => { karty[0].L.wins.w1.x = 0; });
-  const zapis = (co) => { if (slad) slad.push(S.Z.t + ' ' + co); }, tok = (stan) => new Set((stan.rzeczy || []).map((x) => x.id)), rodzic = new Map(), wezel = (x) => { let y = x; while (rodzic.has(y)) y = rodzic.get(y); return y; }, zwiaz = (x, y) => { const [p, q] = [wezel(x), wezel(y)]; if (p !== q) rodzic.set(p, q); }, skad = new Map(); let nr = 0, rz = 0, ostatnia = null;
+  const karty = [S.strona(komp, { ...jak(), kod: kody[0] }), S.strona(komp, { ...jak(), kod: kody[1] }), S.strona(tel, { ...jak(), kod: kody[2] })]; karty.forEach((K, i) => { K.sama = true; K.imie = i; }); const typ = ziarno % 5 === 0 ? { type: 'przyrzad' } : {}; karty[0].okno('w1', {}, typ); karty[0].W.commit('nowe okno', () => { karty[0].L.wins.w1.x = 0; });
+  const zapis = (co) => { if (slad) slad.push(S.Z.t + ' ' + co); }, tok = (stan) => new Set((stan.rzeczy || []).map((x) => x.id)), rodzic = new Map(), wezel = (x) => { let y = x; while (rodzic.has(y)) y = rodzic.get(y); return y; }, zwiaz = (x, y) => { const [p, q] = [wezel(x), wezel(y)]; if (p !== q) rodzic.set(p, q); }, skad = new Map(); let nr = 0, rz = 0; const akty = [];
   const spis = (K) => [...new Map([...[...K.u.dysk.values()].map((r) => [r.klucz, { klucz: r.klucz, dom: r.dom, stan: r.zapis.stan }]), ...[...K.ZYWE.values()].map((p) => [p.klucz, { klucz: p.klucz, dom: p.dom, stan: p.d.stan }])]).values()];
-  const reka = (K, tokeny, nowa = false) => { const st = K.st(); K.u.reka = { nr: st.nr || 0, dom: st.zywaDom || null, tokeny, nowa }; ostatnia = K.u; };
+  const akt = (K, co, x = {}) => akty.push({ t: S.Z.t, u: K.u, K, co, ...x }), moja = (K, tokeny, nowa = false) => akt(K, 'moja', { tokeny, nowa });
   for (let i = 0; i < krokow; i++) {
-    const j = ile(3), K = karty[j], e = K.LIVE.get('w1'), p = K.p(), wolne = !!(e && p && !e.laduje && !e.odNowa && e.zywa === p.klucz && (e.zywaNr || 0) === (K.st().nr || 0) && (K.st().zywaDom || null) === ((p.dom || {}).id || null) && !p.bezZapisu), co = los();
+    const j = ile(3), K = karty[j], e = K.LIVE.get('w1'), p = K.p(), wolne = !!(e && p && !e.laduje && !e.odNowa && e.zywa === p.klucz && (e.zywaNr || 0) === (K.st().nr || 0) && (!K.st().zywaDom || K.st().zywaDom === (p.dom || {}).id) && !p.bezZapisu), co = los();
     if (co < 0.12) { zapis(j + ' F5'); karty[j] = S.f5(K); }
-    else if (co < 0.24) { zapis(j + ' przesuwa'); if (K.L.wins.w1) K.przesun(); }
+    else if (co < 0.24) { zapis(j + ' przesuwa'); if (K.L.wins.w1) { akt(K, 'przesuwa'); K.przesun(); } }
     else if (co < 0.34) { zapis(j + ' tyka'); if (p && !e.laduje) K.tyk(); }
     else if (co < 0.36) { if (S.Z.t - (K.u.zlyT ?? -9999) > 1000) { zapis(j + ' przeglądarka raz nie odda zapisu'); K.u.zly = 1; } }
     else if (!wolne) zapis(j + ' okno się wczytuje');
-    else if (co < 0.62) { const id = 't' + ++nr; K.pisz({ rzeczy: [...p.d.stan.rzeczy, { id }] }); skad.set(id, K.u.nr + p.klucz); reka(K, tok(p.d.stan)); zapis(j + ' buduje ' + id + ' w ' + p.klucz); }
-    else if (co < 0.72) { K.wstaw(null); reka(K, new Set(), true); zapis(j + ' nowa praca'); }
-    else if (co < 0.82) { const domowe = [...S.rzeczy.keys()], swoje = spis(K).filter((x) => x.klucz !== p.klucz && !x.dom); if (los() < 0.5 && domowe.length) { const id = z(domowe), r = spis(K).find((x) => x.dom && x.dom.id === id); K.wstaw(r ? r.klucz : null, id); reka(K, r ? tok(r.stan) : tok(S.rzeczy.get(id).stany[1])); zapis(j + ' wybiera z domu ' + id[0]); } else if (swoje.length) { const x = z(swoje); K.wstaw(x.klucz); reka(K, tok(x.stan)); zapis(j + ' wybiera swoją ' + x.klucz); } }
+    else if (co < 0.62) { const id = 't' + ++nr; K.pisz({ rzeczy: [...p.d.stan.rzeczy, { id }] }); skad.set(id, K.u.nr + p.klucz); akt(K, 'moja', { tokeny: tok(p.d.stan), buduje: true }); zapis(j + ' buduje ' + id + ' w ' + p.klucz); }
+    else if (co < 0.72) { moja(K, new Set(), true); K.wstaw(null); zapis(j + ' nowa praca'); }
+    else if (co < 0.82) { const domowe = [...S.rzeczy.keys()], swoje = spis(K).filter((x) => x.klucz !== p.klucz && !x.dom); if (los() < 0.5 && domowe.length) { const id = z(domowe), r = spis(K).find((x) => x.dom && x.dom.id === id); akt(K, 'dom', { id }); K.wstaw(r ? r.klucz : null, id); zapis(j + ' wybiera z domu ' + id[0]); } else if (swoje.length) { const x = z(swoje); moja(K, tok(x.stan)); K.wstaw(x.klucz); zapis(j + ' wybiera swoją ' + x.klucz); } }
     else if (co < 0.9) { if (!p.dom && rz < 20 && !karty.some((X) => X.u === K.u && (X.ZYWE.get(p.klucz) || {}).dom)) { // jedna ręka nie zostawia tej samej pracy z dwóch kart naraz
-      const id = D('abcdefghijklmnopqrstuvwxyz'[rz++]); zwiaz(K.u.nr + p.klucz, id); K.zostaw(id); reka(K, tok(p.d.stan)); zapis(j + ' zostawia w domu ' + id[0]); } }
-    else { const przed = K.st().nr || 0, dom0 = K.st().zywaDom || null, w = los() < 0.6 ? K.cofnij() : K.ponow(); zapis(j + ' cofa albo ponawia: ' + w); if (w && K.L.wins.w1 && ((K.st().nr || 0) !== przed || (K.st().zywaDom || null) !== dom0)) { K.u.reka = null; ostatnia = null; } if (!K.L.wins.w1) { K.ponow(); } }
+      const id = D('abcdefghijklmnopqrstuvwxyz'[rz++]); zwiaz(K.u.nr + p.klucz, id); akt(K, 'dom', { id }); K.zostaw(id); zapis(j + ' zostawia w domu ' + id[0]); } }
+    else { const przed = K.st().nr || 0, dom0 = K.st().zywaDom || null, w = los() < 0.6 ? K.cofnij() : K.ponow(); zapis(j + ' cofa albo ponawia: ' + w); if (w && K.L.wins.w1 && ((K.st().nr || 0) !== przed || (K.st().zywaDom || null) !== dom0)) akt(K, 'cofa'); if (!K.L.wins.w1) { K.ponow(); } }
     await S.Z.idz(z([1, 1, 3, 10, 30, 80, 200, 600, 2000]));
     if (i % 9 < 8 && i < krokow - 1) continue;
-    await S.Z.idz(9000); zapis('--- spokój'); const bezZnaku = (X) => JSON.stringify(X.L.wins, (k, v) => (k === 'nowaPraca' ? undefined : v)), u0 = bezZnaku(karty[0]), st = karty[0].st(), dom = st.zywaDom || null, gdzie = () => 'ziarno ' + ziarno + ', krok ' + i;
+    await S.Z.idz(9000); if (typ.type) for (let r = 0; r < 6; r++) { const q = r % 3; karty[q] = S.f5(karty[q]); await S.Z.idz(3000); } zapis('--- spokój'); const bezZnaku = (X) => JSON.stringify(X.L.wins, (k, v) => (k === 'nowaPraca' ? undefined : v)), u0 = bezZnaku(karty[0]), st = karty[0].st(), dom = st.zywaDom || null, gdzie = () => 'ziarno ' + ziarno + ', krok ' + i;
+    // co ma stać w oknie na tym urządzeniu: ostatni wybór ręki tutaj, chyba że później położono w nim rzecz z domu i układ ją nazwał, gdy wszystko ucichło. Krok wstecz i dwie strony ruszone w tej samej chwili
+    // nie mówią, co jest ostatnie: w układzie wygrywa wtedy całe okno z jednej z nich (mergeSpace w 15-store.js)
+    const domowy = akty.findLast((x) => x.co === 'dom'); if (domowy && dom === domowy.id) domowy.stoi = true;
+    const wybor = (u) => { const o = akty.findLast((x) => x.co === 'cofa' || x.co === 'dom' || (x.co === 'moja' && x.u === u)); return o && !(o.co === 'dom' && !o.stoi) /* stała tam krócej niż do ciszy: kto zdążył ją zobaczyć, ten ją ma */ && !akty.some((x) => x.K !== o.K && Math.abs(o.t - x.t) < 4000) ? o : null; };
     for (const [n, X] of karty.entries()) {
       const q = X.p(), mam = q && tok(q.d.stan); assert.equal(bezZnaku(X), u0, gdzie() + ': układ różny w karcie ' + n); assert.ok(q, gdzie() + ': karta ' + n + ' nic nie pokazuje ' + X.bledy); assert.deepEqual(X.bledy, [], gdzie());
-      if (dom) assert.equal((q.dom || {}).id, dom, gdzie() + ': układ mówi ' + dom[0] + ', a karta ' + n + ' pokazuje co innego'); const r = X.u.reka; if (r && r.nr === (st.nr || 0) && r.dom === dom) { for (const x of r.tokeny) assert.ok(mam.has(x), gdzie() + ': karta ' + n + ' zgubiła z oczu ' + x); if (r.nowa && ostatnia === X.u) assert.equal(mam.size, 0, gdzie() + ': nowa praca nie jest nowa w karcie ' + n); }
+      if (dom) assert.equal((q.dom || {}).id, dom, gdzie() + ': układ mówi ' + dom[0] + ', a karta ' + n + ' pokazuje co innego'); const o = wybor(X.u);
+      if (o && o.co === 'dom') assert.equal((q.dom || {}).id, o.id, gdzie() + ': ręka położyła w oknie ' + o.id[0] + ', a karta ' + n + ' pokazuje co innego');
+      if (o && o.co === 'moja') { for (const x of o.tokeny) assert.ok(mam.has(x), gdzie() + ': karta ' + n + ' zgubiła z oczu ' + x); if (o.nowa) assert.equal(mam.size, 0, gdzie() + ': nowa praca nie jest nowa w karcie ' + n); }
       if (q.dom) zwiaz(X.u.nr + q.klucz, q.dom.id);
     }
+    const kart = akty.findLast((x) => x.co !== 'przesuwa' && !x.buduje && (x.u === komp || x.co !== 'moja')), spor = kart && akty.some((x) => x.K !== kart.K && Math.abs(kart.t - x.t) < 4000);
+    if (!spor && !karty[0].p().bezZapisu && !karty[1].p().bezZapisu) assert.equal(karty[0].p().klucz, karty[1].p().klucz, gdzie() + ': dwie karty jednej przeglądarki pokazują co innego');
     const bylo = [S.zapisow, ...karty.map((X) => X.ladowan)]; await S.Z.idz(120000); assert.deepEqual([S.zapisow, ...karty.map((X) => X.ladowan)], bylo, gdzie() + ': nie ma ciszy (zapisy układu, wczytania w kartach)');
   }
   for (const K of karty) K.wyjdz(); await S.Z.idz(1000); for (const u of [komp, tel]) for (const r of u.dysk.values()) if (r.dom) zwiaz(u.nr + r.klucz, r.dom.id);
