@@ -87,15 +87,16 @@ async function zywaWyslij(p, zegnaj) {
   const d = (await r.json().catch(() => null)) || {}, ok = r.status >= 200 && r.status < 300 && d.ok !== false && typeof d.rzecz === 'string';
   p.wDrodze = null; p.brudna = true;
   if (ok && p.dom && p.dom.id === d.rzecz && p.dom.w >= d.wersja) { zywaZapisz(p); return { status: r.status, ok, d }; } // an old one, asked about again: this page knows more already
-  if (ok) { const s = p.dom || { wzieto: {}, doszly: [], reka: x.reka }; p.dom = { ...s, id: d.rzecz, w: d.wersja, baza: x.stan, slad: x.slad, zaInna: false, reka: zywaZeSoba(s.reka, p.dom ? x.od : x.stan, x.stan), nazwa: x.nazwa, doszly: s.doszly.slice(x.doszlo), ...(x.bez ? { bez: true } : {}) }; zywaDomZapamietaj(p); } else zywaZapisz(p);
+  if (ok) { const s = p.dom || { wzieto: {}, doszly: [], reka: x.reka }; const pierwszy = !p.dom; p.dom = { ...s, id: d.rzecz, w: d.wersja, baza: x.stan, slad: x.slad, zaInna: false, reka: zywaZeSoba(s.reka, p.dom ? x.od : x.stan, x.stan), nazwa: x.nazwa, doszly: s.doszly.slice(x.doszlo), ...(x.bez ? { bez: true } : {}) }; zywaDomZapamietaj(p, pierwszy); } else zywaZapisz(p);
   return { status: r.status, ok, d };
 }
 /* what the tool offered once and is not in the work any more: somebody took it away on purpose, and his other devices should know (zywaDopelnij) */
 function zywaBez(p) { const l = p.znane.map(s => JSON.parse(s)).filter(s => !ZS.znajdz(p.d.stan, s)), b = l.filter(s => !l.some(q => q.length < s.length && q.every((k, i) => k === s[i]))).slice(0, 40).map(s => JSON.stringify(s)); return b.length || (p.dom && p.dom.bez) ? { bez: b } : {}; }
-function zywaDomZapamietaj(p) {
+function zywaDomZapamietaj(p, pierwszy = false) { // pierwszy: his hand has just left it there. The later savings of the same work say nothing of the windows: one of them may have chosen another since then
   p.brudna = true; zywaZapisz(p); p.guziki = null; zywaGuziki(p);
+  const stoi = e => !!e && e.zywa === p.klucz && !e.zywaOtwiera && Date.now() - (e.zywaIdzie || 0) >= 10000; // a window on its way to another work still names this one
   let ruszone = false; // the layout travels between his devices: with the name of the thing a phone opens the same work
-  for (const sp of store.spaces) for (const w of Object.values(sp.L.wins)) if (w.st && w.st.zywa === p.klucz && w.st.zywaDom !== p.dom.id) { w.st.zywaDom = p.dom.id; ruszone = true; }
+  for (const sp of store.spaces) for (const [id, w] of Object.entries(sp.L.wins)) if (w.st && !w.st.oglad && w.st.zywaDom !== p.dom.id && (w.st.zywa === p.klucz || (pierwszy && stoi(LIVE.get(id))))) { const gra = (LIVE.get(id) || {}).zywaGra; if (w.type === 'gra' && gra) zywaMiejsceGry(w.st, gra); w.st.zywa = p.klucz; w.st.zywaDom = p.dom.id; delete w.st.nowaPraca; ruszone = true; }
   if (ruszone) persist();
 }
 /* what a hand did, his or an agent's, goes home after a quiet moment. A house that does not answer is asked again, more and more rarely */
