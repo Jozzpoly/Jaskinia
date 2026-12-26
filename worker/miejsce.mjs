@@ -181,13 +181,13 @@ export class Rdzen {
     return { ok: true, powtorzone: false, glowa, zapis: na, wersja: akt.nr, akt: this.opisAktu(akt) };
   }
 
-  // Czynność w transakcji; zagnieżdżona idzie w zewnętrznej. Po wycofaniu kasujemy pamięć numeru aktu, bo mogła
+  // Czynność w transakcji; zagnieżdżona idzie w zewnętrznej. Po wycofaniu kasujemy pamięć numeru aktu i wierszy meta, bo mogła
   // zapamiętać akt, którego już nie ma.
   wTransakcji(fn) {
     if (!this._transakcja || this._glebokosc > 0) return fn();
     this._glebokosc++;
     try { return this._transakcja(fn); }
-    catch (e) { this._nr = null; throw e; }
+    catch (e) { this._nr = null; this._meta = null; throw e; }
     finally { this._glebokosc--; }
   }
 

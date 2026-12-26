@@ -60,8 +60,9 @@ function narzedzieSt(g, p) {
 /* every work that stands somewhere, on any of his desks or in a layout he saved, also under the name only this browser remembers for the window: such a one is neither shown on the shelf nor taken off it.
    Its window would come back empty (Opus Code, 26 Dec) */
 function zywaStojace() {
-  const uklady = JSON.stringify([store.spaces, store.saved || []]), stoi = new Set([...LIVE.values()].map(e => e.zywa).filter(Boolean)); for (const k of uklady.match(/"p-[a-z0-9]{6,24}"/g) || []) stoi.add(k.slice(1, -1));
-  for (const [okno, x] of Object.entries(zywaPamiecOkien())) if (Array.isArray(x) && uklady.includes(JSON.stringify(okno.split('|')[0]))) for (const k of [x[0], x[3]]) if (k) stoi.add(k);
+  const uklady = JSON.stringify([store.spaces, store.saved || []]), okna = new Set(), idz = (o, k) => { if (!o || typeof o !== 'object') return; if ((k === 'wins' || k === 'dodane') && !Array.isArray(o)) for (const id of Object.keys(o)) okna.add(id); if (k === 'closed' && Array.isArray(o)) for (const c of o) if (c) okna.add(c.id); for (const [q, x] of Object.entries(o)) if (q !== 'slady') idz(x, q); }; idz([store.spaces, store.saved || []]); // a trace of where a closed window stood (slady) also carries its name, and that window is gone
+  const stoi = new Set([...LIVE.values()].map(e => e.zywa).filter(Boolean)); for (const k of uklady.match(/"p-[a-z0-9]{6,24}"/g) || []) stoi.add(k.slice(1, -1));
+  for (const [okno, x] of Object.entries(zywaPamiecOkien())) if (Array.isArray(x) && okna.has(okno.split('|')[0])) for (const k of [x[0], x[3]]) if (k) stoi.add(k);
   return stoi;
 }
 async function zywaNiezapisane() {
