@@ -245,7 +245,7 @@ if(e.key==="Tab"&&e.shiftKey)MYSZ=0;var s=KL[String(e.key).toLowerCase()],t=e.co
 if(!s&&!tab||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.repeat||e.isComposing)return;
 if(t.isContentEditable||/^(TEXTAREA|SELECT)$/.test(t.tagName)||t.tagName==="INPUT"&&!/^(button|checkbox|radio|range|color|submit|reset|file|image)$/.test(t.type)){if(tab)MYSZ=0;return;}
 if(tab){if(e.defaultPrevented||!MYSZ)return;e.preventDefault();schowaj();return;}
-var lp=[].filter.call(D.querySelectorAll("[data-jk-panel]"),function(p){return atr(p)===s;});if(lp.some(function(p){return P.has(p);}))e.jkPanel=1;
+var lp=[].filter.call(D.querySelectorAll("[data-jk-panel]"),function(p){return atr(p)===s;});if(CALE||lp.some(function(p){return P.has(p);}))e.jkPanel=1;
 setTimeout(function(){if(!e.defaultPrevented)przelacz(lp,1);},0);
 });
 addEventListener("resize",uklad);
