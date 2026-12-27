@@ -105,6 +105,8 @@ export function zbuduj() {
     'warsztat-tekstur.mjs': czytaj(T('warsztat-tekstur.mjs')),
     // pędzle, które kładą cały materiał jednym ruchem, w każdym edytorze te same ('jaskinia/pedzle')
     'pedzle.mjs': czytaj(T('pedzle.mjs')),
+    // wybór barwy, w każdym oknie ten sam ('jaskinia/barwa'): mapa tonu i jasności, rząd od cienia do światła, nastroje, sąsiedztwo pod ręką
+    'barwa.mjs': czytaj(T('barwa.mjs')),
     // plik Blockbencha tam i z powrotem i jego model w malowanych teksturach ('jaskinia/blockbench')
     'blockbench.mjs': czytaj(T('blockbench.mjs')),
     // Przestrzeń: moduły ES ładowane przez import() z 54-przestrzen.js (bez zmian, jak trzy wyżej)
