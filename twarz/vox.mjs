@@ -92,14 +92,19 @@ function paletaZRgba(bajty) {
   for (let i = 0; i <= 254; i++) { p[(i + 1) * 4] = bajty[i * 4]; p[(i + 1) * 4 + 1] = bajty[i * 4 + 1]; p[(i + 1) * 4 + 2] = bajty[i * 4 + 2]; p[(i + 1) * 4 + 3] = bajty[i * 4 + 3]; }
   return p;
 }
-function materialPusty() { return { type: '_diffuse', weight: 1, rough: 1, metal: 0, emit: 0, flux: 0, ior: 1, alpha: 1, spec: 0, att: 0 }; }
+function materialPusty() { return { type: '_diffuse', weight: 1, rough: 1, metal: 0, emit: 0, flux: 0, ior: 1, alpha: 1, trans: 0, spec: 0, att: 0 }; }
+const krycie01 = (n) => Math.min(1, Math.max(0, n));
 function materialZ(d) {
-  const t = TYP_MAT[d._type] ? d._type : '_diffuse', m = materialPusty(); m.type = t;
+  const t = TYP_MAT[d._type] || d._type === '_blend' ? d._type : '_diffuse', m = materialPusty(); m.type = t;
   m.weight = liczba(d, '_weight', 1); m.rough = liczba(d, '_rough', t === '_metal' ? 0.1 : 1); m.ior = liczba(d, '_ior', t === '_glass' ? 1.3 : 1);
-  m.alpha = liczba(d, '_alpha', liczba(d, '_trans', t === '_glass' ? 0.5 : 1)); m.spec = liczba(d, '_spec', 0); m.att = liczba(d, '_att', 0);
+  // _alpha to krycie (1 = nieprzezroczyste). _trans i dawne _weight przy szkle to przezroczystość, więc krycie = 1 − ta liczba.
+  m.trans = d._trans !== undefined && d._trans !== '' ? krycie01(liczba(d, '_trans', 0)) : (t === '_glass' || t === '_blend') && d._alpha === undefined ? krycie01(m.weight) : 0;
+  m.alpha = d._alpha !== undefined && d._alpha !== '' ? krycie01(liczba(d, '_alpha', 1)) : krycie01(1 - m.trans);
+  m.spec = liczba(d, '_spec', 0); m.att = liczba(d, '_att', 0);
   m.flux = liczba(d, '_flux', 0); m.emit = liczba(d, '_emit', t === '_emit' ? Math.max(m.flux, 1) : 0); m.metal = liczba(d, '_metal', t === '_metal' ? 1 : 0);
   if (t === '_metal' && d._metal === undefined) m.metal = 1; if (t === '_glass' && d._rough === undefined) m.rough = 0.05; return m;
 }
+const szkloKoloru = (m) => !!m && (m.type === '_glass' || m.type === '_blend') && m.alpha < 0.999;
 
 export function parsujVox(bajty) {
   const u = u8z(bajty); if (!u || !u.length) blad('plik .vox jest pusty'); if (u.length > NAJWIEKSZY_PLIK) blad('plik .vox jest za duży');
@@ -121,8 +126,8 @@ export function parsujVox(bajty) {
       for (let i = 0; i < ile; i++) { const x = tresc[4 + i * 4], y = tresc[5 + i * 4], z = tresc[6 + i * 4], kol = tresc[7 + i * 4]; if (x >= sx || y >= sy || z >= sz) blad('plik .vox jest ucięty albo uszkodzony'); if (kol) vox.push(x, y, z, kol); }
       modele.push({ size: czytModel.size, voxele: vox }); czytModel.size = null;
     } else if (id === 'RGBA') { if (n < 1024) blad('plik .vox jest ucięty albo uszkodzony'); paleta = paletaZRgba(tresc); maRgba = true; }
-    else if (id === 'MATL') { const r = czytnik(tresc); const mid = r.i32(); if (mid >= 0 && mid < 256) { materialy[mid] = materialZ(r.slownik()); maMatl = true; } }
-    else if (id === 'IMAP') { if (n < 256) blad('plik .vox jest ucięty albo uszkodzony'); imap = tresc.subarray(0, 256); }
+    else if (id === 'MATL') { const r = czytnik(tresc); const mid = r.i32() & 255; materialy[mid] = materialZ(r.slownik()); maMatl = true; }
+    else if (id === 'IMAP') { if (n < 256) blad('plik .vox jest ucięty albo uszkodzony'); imap = n >= 1024 ? Uint8Array.from({ length: 256 }, (_, i) => tresc[i * 4]) : tresc.subarray(0, 256); }
     else if (id === 'nTRN') {
       const r = czytnik(tresc), nid = r.i32(), attr = r.slownik(), dziecko = r.i32(); r.i32(); r.i32(); const kl = r.i32(); if (kl < 1) blad('plik .vox jest ucięty albo uszkodzony');
       const klatki = []; for (let i = 0; i < kl; i++) klatki.push(r.slownik()); wezly.set(nid, { rodzaj: 'nTRN', id: nid, attr, dziecko, klatki });
@@ -138,31 +143,39 @@ export function parsujVox(bajty) {
   if (c.p !== koniec && c.p < koniec) { /* ogon MAIN pomijamy, gdy został niepełny nagłówek */ }
   if (!modele.length) blad('w pliku .vox nie ma żadnej bryły');
   if (!paleta) paleta = new Uint8Array(DOMYSLNA_PALETA);
-  if (imap) { const q = new Uint8Array(1024); q.set(paleta.subarray(0, 4)); for (let i = 1; i < 256; i++) { const z = imap[i - 1] + 1; q.set(paleta.subarray(((z >= 1 && z <= 255) ? z : i) * 4, ((z >= 1 && z <= 255) ? z : i) * 4 + 4), i * 4); } paleta = q; }
+  // IMAP mówi tylko, w jakiej kolejności edytor pokazuje paletę. Indeks w XYZI dalej wskazuje ten sam kolor w RGBA, więc do rysowania IMAP nie ruszamy.
   return { wersja, pack, modele, paleta, maRgba, materialy, maMatl, wezly, imap };
 }
 
 /* ---------- złożenie sceny w jedną siatkę wokseli ---------- */
 const klucz = (x, y, z) => x + ',' + y + ',' + z;
-function stawModel(mapa, model, R, t) {
-  const v = model.voxele; for (let i = 0; i < v.length; i += 4) {
+function stawModel(mapa, model, R, t, srodek) {
+  const v = model.voxele, px = srodek ? srodek[0] : 0, py = srodek ? srodek[1] : 0, pz = srodek ? srodek[2] : 0;
+  for (let i = 0; i < v.length; i += 4) {
     let minx = Infinity, miny = Infinity, minz = Infinity;
-    for (const dx of [0, 1]) for (const dy of [0, 1]) for (const dz of [0, 1]) { const p = razyR(R, v[i] + dx, v[i + 1] + dy, v[i + 2] + dz); minx = Math.min(minx, p[0]); miny = Math.min(miny, p[1]); minz = Math.min(minz, p[2]); }
+    for (const dx of [0, 1]) for (const dy of [0, 1]) for (const dz of [0, 1]) { const p = razyR(R, v[i] + dx - px, v[i + 1] + dy - py, v[i + 2] + dz - pz); minx = Math.min(minx, p[0]); miny = Math.min(miny, p[1]); minz = Math.min(minz, p[2]); }
     mapa.set(klucz(Math.round(minx + t[0]), Math.round(miny + t[1]), Math.round(minz + t[2])), v[i + 3]);
   }
 }
+const pivotModelu = (model) => model.size.map((n) => Math.floor(n / 2));
 function zlozScene(p) {
   const mapa = new Map();
-  if (!p.wezly.size) { for (const m of p.modele) stawModel(mapa, m, R_JEDN, [0, 0, 0]); return mapa; }
+  // PACK bez grafu sceny to klatki animacji z czasów 0.98, nie kilka brył naraz. Bierzemy pierwszą klatkę.
+  if (!p.wezly.size) { if (p.modele[0]) stawModel(mapa, p.modele[0], R_JEDN, [0, 0, 0]); return mapa; }
   const dzieci = new Set(); for (const w of p.wezly.values()) { if (w.rodzaj === 'nTRN') dzieci.add(w.dziecko); else if (w.rodzaj === 'nGRP') for (const d of w.dzieci) dzieci.add(d); }
   const korzenie = [...p.wezly.keys()].filter((id) => !dzieci.has(id)); if (!korzenie.length) korzenie.push(p.wezly.has(0) ? 0 : [...p.wezly.keys()][0]);
   const chodz = (id, R, t, hidden) => {
     const w = p.wezly.get(id); if (!w) return; const hide = hidden || w.attr && w.attr._hidden === '1'; if (hide) return;
     if (w.rodzaj === 'nTRN') {
-      const kl = w.klatki[0] || {}, Rr = kl._r !== undefined ? dekodujRotacjeVox(Number(kl._r)) : R_JEDN, tt = czytT(kl._t);
+      const kl = w.klatki.find((k) => !k._f || k._f === '0') || w.klatki[0] || {};
+      const rr = kl._r !== undefined ? kl._r : w.attr && w.attr._frm_r, tt0 = kl._t !== undefined ? kl._t : w.attr && w.attr._frm_t;
+      const Rr = rr !== undefined ? dekodujRotacjeVox(Number(rr)) : R_JEDN, tt = czytT(tt0);
       const R2 = mnozR(R, Rr), t2 = razyR(R, tt[0], tt[1], tt[2]); chodz(w.dziecko, R2, [t[0] + t2[0], t[1] + t2[1], t[2] + t2[2]], hide);
     } else if (w.rodzaj === 'nGRP') { for (const d of w.dzieci) chodz(d, R, t, hide); }
-    else if (w.rodzaj === 'nSHP') { const mid = (w.modele[0] || {}).model; if (mid >= 0 && mid < p.modele.length) stawModel(mapa, p.modele[mid], R, t); }
+    else if (w.rodzaj === 'nSHP') {
+      const ks = w.modele.find((m) => !m.attr || !m.attr._f || m.attr._f === '0') || w.modele[0], mid = ks && ks.model;
+      if (mid >= 0 && mid < p.modele.length) stawModel(mapa, p.modele[mid], R, t, pivotModelu(p.modele[mid]));
+    }
   };
   for (const id of korzenie) chodz(id, R_JEDN, [0, 0, 0], false);
   return mapa;
@@ -190,23 +203,26 @@ function sasiedziKata(zajety, x, y, z, sciana, cx, cy, cz) {
   return aoKat(s1, s2, zajety(pc[0], pc[1], pc[2]) ? 1 : 0);
 }
 
+const AO_MIEKKIE = [0.42, 0.64, 0.84, 1]; // 0..3 z narożnika, nigdy czerń: Three mnoży COLOR_0 przez paletę
 export function voxNaSiatke(parsed, opcje = {}) {
-  const mapa = parsed instanceof Map ? parsed : zlozScene(parsed.modele ? parsed : parsujVox(parsed));
+  const mapa = opcje.mapa || (parsed instanceof Map ? parsed : zlozScene(parsed.modele ? parsed : parsujVox(parsed)));
   if (!mapa.size) blad('w pliku .vox nie ma żadnej bryły');
+  const filtr = opcje.filtr || (() => true);
   const zajety = (x, y, z) => mapa.has(klucz(x, y, z)), kolor = (x, y, z) => mapa.get(klucz(x, y, z)) || 0;
+  const zaslania = (x, y, z) => { const c = kolor(x, y, z); return !!c && filtr(c); };
   const greedy = opcje.greedy !== false, poz = [], nor = [], uv = [], kol = [], idx = [];
   const dodajQuad = (wierz, n, c, ao) => {
     const baza = poz.length / 3, u0 = ((c & 15) + 0.5) / 16, v0 = ((c >> 4) + 0.5) / 16;
-    for (let i = 0; i < 4; i++) { const g = naGl(wierz[i][0], wierz[i][1], wierz[i][2]); poz.push(g[0], g[1], g[2]); nor.push(n[0], n[1], n[2]); uv.push(u0, v0); const a = ao[i] / 3; kol.push(a, a, a); }
+    for (let i = 0; i < 4; i++) { const g = naGl(wierz[i][0], wierz[i][1], wierz[i][2]); poz.push(g[0], g[1], g[2]); nor.push(n[0], n[1], n[2]); uv.push(u0, v0); const a = AO_MIEKKIE[ao[i]] ?? 1; kol.push(a, a, a); }
     if (ao[0] + ao[2] < ao[1] + ao[3]) idx.push(baza + 1, baza + 2, baza + 3, baza + 1, baza + 3, baza);
     else idx.push(baza, baza + 1, baza + 2, baza, baza + 2, baza + 3);
   };
 
   if (!greedy) {
     for (const [k, c] of mapa) {
-      const [x, y, z] = k.split(',').map(Number);
+      const [x, y, z] = k.split(',').map(Number); if (!filtr(c)) continue;
       for (const s of SCIANY) {
-        if (zajety(x + s.d[0], y + s.d[1], z + s.d[2])) continue;
+        if (zaslania(x + s.d[0], y + s.d[1], z + s.d[2])) continue;
         const wierz = s.c.map((q) => [x + q[0], y + q[1], z + q[2]]), ao = s.c.map((q) => sasiedziKata(zajety, x, y, z, s, q[0], q[1], q[2]));
         dodajQuad(wierz, s.n, c, ao);
       }
@@ -221,7 +237,7 @@ export function voxNaSiatke(parsed, opcje = {}) {
         const maska = new Array(du * dv);
         for (let iv = 0; iv < dv; iv++) for (let iu = 0; iu < du; iu++) {
           const p = [0, 0, 0]; p[osD] = d0[osD] + slice; p[osU] = d0[osU] + iu; p[osV] = d0[osV] + iv;
-          const c = kolor(p[0], p[1], p[2]); if (!c || zajety(p[0] + s.d[0], p[1] + s.d[1], p[2] + s.d[2])) { maska[iu + iv * du] = null; continue; }
+          const c = kolor(p[0], p[1], p[2]); if (!c || !filtr(c) || zaslania(p[0] + s.d[0], p[1] + s.d[1], p[2] + s.d[2])) { maska[iu + iv * du] = null; continue; }
           const ao = s.c.map((q) => sasiedziKata(zajety, p[0], p[1], p[2], s, q[0], q[1], q[2]));
           maska[iu + iv * du] = { c, ao, x: p[0], y: p[1], z: p[2] };
         }
@@ -247,6 +263,11 @@ export function voxNaSiatke(parsed, opcje = {}) {
   return { pozycje: poz, normalne: nor, uv, kolory: kol, indeksy: idx, trojkaty: idx.length / 3 };
 }
 
+function paletaDoRysowania(paleta, materialy) {
+  const d = new Uint8Array(paleta); d[3] = 0; for (let i = 1; i < 256; i++) d[i * 4 + 3] = szkloKoloru(materialy[i]) ? Math.round(krycie01(materialy[i].alpha) * 255) : 255;
+  return d;
+}
+
 /* ---------- glTF 2.0 ---------- */
 function paletaPng(paleta) { return zakodujPngRgba(paleta, 16, 16); }
 function mrPng(materialy) {
@@ -261,35 +282,54 @@ function dopiszBufor(czesci, widoki, dane, extra = {}) {
   widoki.push({ buffer: 0, byteOffset: off, byteLength: u.length, ...extra }); czesci.kawalki.push(u); czesci.bajty += u.length; return widoki.length - 1;
 }
 
-export function zVox(bajty, nazwa = 'model', opcje = {}) {
-  const p = parsujVox(bajty), siatka = voxNaSiatke(p, opcje); if (!siatka.indeksy.length) blad('w pliku .vox nie ma żadnej bryły');
+function dopiszSiatke(czesci, bv, accessors, siatka) {
   const poz = new Float32Array(siatka.pozycje), nor = new Float32Array(siatka.normalne), uv = new Float32Array(siatka.uv), kol = new Float32Array(siatka.kolory);
   const nW = poz.length / 3, idx = nW > 65535 ? new Uint32Array(siatka.indeksy) : new Uint16Array(siatka.indeksy);
   let min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < poz.length; i += 3) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], poz[i + k]); max[k] = Math.max(max[k], poz[i + k]); }
-  const czesci = { kawalki: [], bajty: 0 }, bv = [];
   const iPoz = dopiszBufor(czesci, bv, poz, { target: 34962 }), iNor = dopiszBufor(czesci, bv, nor, { target: 34962 }), iUv = dopiszBufor(czesci, bv, uv, { target: 34962 }), iKol = dopiszBufor(czesci, bv, kol, { target: 34962 }), iIdx = dopiszBufor(czesci, bv, idx, { target: 34963 });
-  const caly = new Uint8Array(czesci.bajty); let q = 0; for (const x of czesci.kawalki) { caly.set(x, q); q += x.length; }
-  const images = [{ name: 'paleta', mimeType: 'image/png', uri: wDane(paletaPng(p.paleta), 'image/png') }], textures = [{ sampler: 0, source: 0, name: 'paleta' }];
-  const pbr = { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 1 };
-  const mat = { name: String(nazwa || 'model').slice(0, 60), pbrMetallicRoughness: pbr, alphaMode: 'MASK', alphaCutoff: 0.05 };
+  const a0 = accessors.length;
+  accessors.push(
+    { bufferView: iPoz, componentType: 5126, count: nW, type: 'VEC3', min, max },
+    { bufferView: iNor, componentType: 5126, count: nW, type: 'VEC3' },
+    { bufferView: iUv, componentType: 5126, count: nW, type: 'VEC2' },
+    { bufferView: iKol, componentType: 5126, count: nW, type: 'VEC3' },
+    { bufferView: iIdx, componentType: nW > 65535 ? 5125 : 5123, count: idx.length, type: 'SCALAR' },
+  );
+  return { attributes: { POSITION: a0, NORMAL: a0 + 1, TEXCOORD_0: a0 + 2, COLOR_0: a0 + 3 }, indices: a0 + 4 };
+}
+
+export function zVox(bajty, nazwa = 'model', opcje = {}) {
+  const p = parsujVox(bajty), mapa = zlozScene(p); if (!mapa.size) blad('w pliku .vox nie ma żadnej bryły');
+  const przez = (c) => szkloKoloru(p.materialy[c]);
+  const nieprz = voxNaSiatke(p, { ...opcje, mapa, filtr: (c) => !przez(c) }), szklo = voxNaSiatke(p, { ...opcje, mapa, filtr: przez });
+  if (!nieprz.indeksy.length && !szklo.indeksy.length) blad('w pliku .vox nie ma żadnej bryły');
+  const czesci = { kawalki: [], bajty: 0 }, bv = [], accessors = [], primitives = [], materials = [];
+  const images = [{ name: 'paleta', mimeType: 'image/png', uri: wDane(paletaPng(paletaDoRysowania(p.paleta, p.materialy, true)), 'image/png') }];
+  const textures = [{ sampler: 0, source: 0, name: 'paleta' }];
+  const pbrWspolne = { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 1 };
   if (p.maMatl) {
     images.push({ name: 'metalicznosc', mimeType: 'image/png', uri: wDane(mrPng(p.materialy), 'image/png') }); textures.push({ sampler: 0, source: 1, name: 'metalicznosc' });
-    pbr.metallicRoughnessTexture = { index: 1 }; pbr.metallicFactor = 1; pbr.roughnessFactor = 1;
-    if (p.materialy.some((m) => m.type === '_emit' || m.emit > 0 || m.flux > 0)) { images.push({ name: 'swiatlo', mimeType: 'image/png', uri: wDane(emitPng(p.materialy, p.paleta), 'image/png') }); textures.push({ sampler: 0, source: 2, name: 'swiatlo' }); mat.emissiveTexture = { index: 2 }; mat.emissiveFactor = [1, 1, 1]; }
-    if (p.materialy.some((m) => m.type === '_glass' || m.alpha < 1)) { mat.alphaMode = 'BLEND'; delete mat.alphaCutoff; }
+    pbrWspolne.metallicRoughnessTexture = { index: 1 }; pbrWspolne.metallicFactor = 1; pbrWspolne.roughnessFactor = 1;
   }
+  let emitTex = -1;
+  if (p.maMatl && p.materialy.some((m) => m.type === '_emit' || m.emit > 0 || m.flux > 0)) { images.push({ name: 'swiatlo', mimeType: 'image/png', uri: wDane(emitPng(p.materialy, p.paleta), 'image/png') }); textures.push({ sampler: 0, source: images.length - 1, name: 'swiatlo' }); emitTex = textures.length - 1; }
+  const naz = String(nazwa || 'model').slice(0, 60);
+  if (nieprz.indeksy.length) {
+    const mat = { name: naz, pbrMetallicRoughness: { ...pbrWspolne }, alphaMode: 'MASK', alphaCutoff: 0.05 };
+    if (emitTex >= 0) { mat.emissiveTexture = { index: emitTex }; mat.emissiveFactor = [1, 1, 1]; }
+    materials.push(mat); primitives.push({ ...dopiszSiatke(czesci, bv, accessors, nieprz), material: materials.length - 1 });
+  }
+  if (szklo.indeksy.length) {
+    const mat = { name: naz + ' szkło', pbrMetallicRoughness: { ...pbrWspolne }, alphaMode: 'BLEND' };
+    if (emitTex >= 0) { mat.emissiveTexture = { index: emitTex }; mat.emissiveFactor = [1, 1, 1]; }
+    materials.push(mat); primitives.push({ ...dopiszSiatke(czesci, bv, accessors, szklo), material: materials.length - 1 });
+  }
+  const caly = new Uint8Array(czesci.bajty); let q = 0; for (const x of czesci.kawalki) { caly.set(x, q); q += x.length; }
   const json = {
-    asset: { version: '2.0', generator: 'Jaskinia, z .vox' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name: String(nazwa || 'model').slice(0, 60), mesh: 0 }],
-    meshes: [{ name: String(nazwa || 'model').slice(0, 60), primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2, COLOR_0: 3 }, indices: 4, material: 0 }] }],
-    materials: [mat], images, textures, samplers: [{ magFilter: 9728, minFilter: 9728, wrapS: 33071, wrapT: 33071 }],
-    accessors: [
-      { bufferView: iPoz, componentType: 5126, count: nW, type: 'VEC3', min, max },
-      { bufferView: iNor, componentType: 5126, count: nW, type: 'VEC3' },
-      { bufferView: iUv, componentType: 5126, count: nW, type: 'VEC2' },
-      { bufferView: iKol, componentType: 5126, count: nW, type: 'VEC3' },
-      { bufferView: iIdx, componentType: nW > 65535 ? 5125 : 5123, count: idx.length, type: 'SCALAR' },
-    ],
-    bufferViews: bv, buffers: [{ byteLength: caly.length, uri: wDane(caly, 'application/octet-stream') }],
+    asset: { version: '2.0', generator: 'Jaskinia, z .vox' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name: naz, mesh: 0 }],
+    meshes: [{ name: naz, primitives }],
+    materials, images, textures, samplers: [{ magFilter: 9728, minFilter: 9728, wrapS: 33071, wrapT: 33071 }],
+    accessors, bufferViews: bv, buffers: [{ byteLength: caly.length, uri: wDane(caly, 'application/octet-stream') }],
   };
   return { rodzaj: 'gltf', bin: null, json, materialy: p.materialy, paleta: p.paleta };
 }
