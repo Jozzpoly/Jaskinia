@@ -132,8 +132,8 @@ async function niesTresc(o) { // what it can give, and how to take it; null for 
   const w = o.wpis, m = w && w.r === 'link' && /^\/jaskinia\/#m~([\w-]+)$/.exec(w.url || '');
   if (m) {
     const x = await mget('materialy', m[1]); if (!x || !x.main) return null;
-    const l = [x.main, ...arr(x.deps)], nazwa = i => (i ? l[i].name : x.name + '.' + extOf(x.main.name));
-    return { typy: [], pliki: l.map((_, i) => niesOpisPliku(nazwa(i))), wez: async () => ({ pliki: await Promise.all(l.map(async (f, i) => new File([i ? await fileBlob(f.sha) : await glownyBlob(x)], baseName(nazwa(i)), { type: NIES_MIME[extOf(f.name)] || '' }))) }) };
+    const zr = MAT_ZRODLO.test(x.main.name), l = zr ? [...arr(x.deps), x.main] : [x.main, ...arr(x.deps)], nazwa = i => (l[i] === x.main ? x.name + (/\.(psd|psb|ase|aseprite)\.png$/i.exec(x.main.name) || ['.' + extOf(x.main.name)])[0] : zr ? x.name + '.png' : l[i].name); // from Aseprite and Photoshop: the picture first, for whoever cannot read the file itself
+    return { typy: [], pliki: l.map((_, i) => niesOpisPliku(nazwa(i))), wez: async () => ({ pliki: await Promise.all(l.map(async (f, i) => new File([f === x.main ? await glownyBlob(x) : await fileBlob(f.sha)], baseName(nazwa(i)), { type: NIES_MIME[extOf(f.name)] || '' }))) }) };
   }
   if (w && w.r === 'rzecz' && w.k === 'siedlisko') { // a whole work goes as its own format, and says which work it is: who can, keeps it alive (`e.jkZ`), who cannot, takes a copy
     const p = praceLista().find(q => q.id === w.id), format = p && p.format; if (!format || !NIES_TYP.test(format)) return null;

@@ -8131,7 +8131,7 @@ const EN = {
   'W tym folderze nie ma modeli (.bbmodel, .glb, .gltf, .obj).': 'There are no models in this folder (.bbmodel, .glb, .gltf, .obj).', 'Wczytuję folder…': 'Reading the folder…', 'Wczytuję {0} z {1}: {2}': 'Reading {0} of {1}: {2}',
   'pliki .bbmodel, modele .glb, .gltf, .obj (z plikami obok) albo obrazki': '.bbmodel files, .glb, .gltf, .obj models (with the files beside them) or pictures',
   'Upuść tu pliki z Blockbencha (.bbmodel, prosto z zapisu) albo eksporty z Blockbencha i Blendera: .glb, .gltf (z .bin i teksturami obok), .obj (z .mtl). Zobaczysz je w świetle, przy człowieku 1,8 m, i wejdziesz do środka.': 'Drop files from Blockbench here (.bbmodel, straight from your save) or exports from Blockbench and Blender: .glb, .gltf (with the .bin and textures beside it), .obj (with its .mtl). You will see them in light, next to a 1.8 m person, and step inside.',
-  'Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj i obrazki.': 'Not taking this here: {0}. Materials are .bbmodel, .glb, .gltf, .obj and pictures.',
+  'Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj, .aseprite, .psd i obrazki.': 'Not taking this here: {0}. Materials are .bbmodel, .glb, .gltf, .obj, .aseprite, .psd and pictures.',
   'przeciągnij myszą, żeby się rozejrzeć; WASD idzie': 'drag with the mouse to look around; WASD walks',
   'Nowe w v6: Materiały. Upuść swój model z Blockbencha albo Blendera, zobacz go w skali przy człowieku i wejdź do środka.': 'New in v6: Materials. Drop your model from Blockbench or Blender, see it at scale next to a person, and step inside.',
   'Twoje modele i tekstury: upuść pliki, zobacz je w świetle, sprawdź skalę przy człowieku 1,8 m i wejdź do środka.': 'Your models and textures: drop the files, see them in light, check the scale against a 1.8 m person, and step inside.',
@@ -28058,7 +28058,16 @@ function bbModel(j, mgr, missing) {
    same name makes a new version of that material, never a silent replacement. Orientation and scale are the material's
    defaults (non-destructive), checked against a body 1.8 m tall. Nothing here enters layout undo; deleting is soft. */
 const MDB = 'jaskinia-materialy';
-const MAT_MODEL = /\.(glb|gltf|obj|bbmodel)$/i, MAT_PIC = /\.(png|jpe?g|webp|gif|bmp|tga)$/i, MAT_SIDE = /\.(bin|mtl|png|jpe?g|webp|gif|bmp|tga|ktx2)$/i;
+const MAT_MODEL = /\.(glb|gltf|obj|bbmodel)$/i, MAT_PIC = /\.(png|jpe?g|webp|gif|bmp|tga|aseprite|ase|psd|psb)$/i, MAT_SIDE = /\.(bin|mtl|png|jpe?g|webp|gif|bmp|tga|ktx2|aseprite|ase|psd|psb)$/i;
+/* His own files from Aseprite and Photoshop, without an export. The library shows their picture (a PNG kept beside them), and a tool gets both: the one that reads the file itself takes its frames and their time, any other
+   takes the picture. A very big one stays on his disk, and only its picture comes in */
+const MAT_ZRODLO = /\.(aseprite|ase|psd|psb)$/i, MAT_ZRODLO_MAX = 20 * 1024 * 1024; let matZrMod = null;
+async function matZrodlo(blob) {
+  const m = await (matZrMod ||= import(new URL('/jaskinia/obrazy-zrodla.mjs', location.href).href).catch(err => { matZrMod = null; throw err; })), o = await m.czytajObraz(blob), c = new OffscreenCanvas(o.w, o.h);
+  c.getContext('2d').putImageData(new ImageData(o.klatki[0].d, o.w, o.h), 0, 0); return c.convertToBlob({ type: 'image/png' });
+}
+const matCzym = m => t('tekstura') + (MAT_ZRODLO.test(m.main?.name || '') ? ' · .' + extOf(m.main.name) : '');
+const matObraz = m => (MAT_ZRODLO.test(m.main.name) && arr(m.deps)[0]) || m.main; // the picture of a picture
 let mdbP = null;
 function mdb() {
   if (!mdbP) mdbP = new Promise((res, rej) => {
@@ -28273,7 +28282,7 @@ async function matLoad(m) {
   let obj, anims = [];
   try {
     if (m.kind === 'tekstura') {
-      const bl = await fileBlob(m.main.sha), url = URL.createObjectURL(bl); urls.push(url);
+      const bl = await fileBlob(matObraz(m).sha), url = URL.createObjectURL(bl); urls.push(url);
       const tex = await new THREE.TextureLoader(mgr).loadAsync(url);
       tex.colorSpace = THREE.SRGBColorSpace;
       obj = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
@@ -28459,10 +28468,12 @@ async function matImport(files, from = 'plik', label, onStep) {
   let step = 0;
   for (const job of jobs) {
     onStep?.(++step, jobs.length, job.main.name);
-    const main = await store(job.main);
+    const zr = job.kind === 'tekstura' && MAT_ZRODLO.test(job.main.name); let png = null;
+    if (zr) try { png = { name: stem(job.main.name) + '.png', blob: await matZrodlo(job.main.blob) }; } catch (err) { out.push({ error: String(err.message || err).replace(/^obrazy-zrodla: /, ''), name: baseName(job.main.name) }); continue; }
+    const main = await store(zr && job.main.blob.size > MAT_ZRODLO_MAX ? { name: baseName(job.main.name) + '.png', blob: png.blob } : job.main);
     // the main file's companions: for a .gltf its buffers and pictures, for an .obj its .mtl and the .mtl's pictures,
     // each found by its path beside the file that names it (sideFor)
-    let deps = [];
+    let deps = zr && MAT_ZRODLO.test(main.name) ? [await store(png)] : [];
     if (job.kind === 'model' && extOf(main.name) !== 'glb') {
       const txt = await job.main.blob.text();
       const wanted = []; // { uri, from }
@@ -28479,10 +28490,10 @@ async function matImport(files, from = 'plik', label, onStep) {
       for (const w of wanted) { const s = sideFor(side, w.from, w.uri); if (s && !took.has(s)) { took.add(s); deps.push({ ...(await store(s)), uri: w.uri }); used.add(s); } }
     }
     deps.sort((a, b) => a.name.localeCompare(b.name));
-    const id = 'm' + (deps.length ? (await sha256(new Blob([main.sha + deps.map(d => d.name + d.sha).join('')]))) : main.sha).slice(0, 20);
+    const id = 'm' + (deps.length && !zr ? (await sha256(new Blob([main.sha + deps.map(d => d.name + d.sha).join('')]))) : main.sha).slice(0, 20);
     if (all.has(id) && !all.get(id).gone) { out.push({ id, again: true }); continue; }
-    const name = (jobs.length === 1 && label) || nameOf(job);
-    const prev = [...all.values()].filter(x => !x.gone && x.kind === job.kind && x.name.toLowerCase() === name.toLowerCase()).sort((a, b) => (b.ver || 1) - (a.ver || 1))[0];
+    const name = typeof label === 'function' ? label(job.main) : (jobs.length === 1 && label) || nameOf(job), zrod = n => /\.(aseprite|ase|psd|psb)(\.png)?$/i.test(n || ''); // a drawing and the picture he exported from it are two things of one name, not two versions
+    const prev = [...all.values()].filter(x => !x.gone && x.kind === job.kind && x.name.toLowerCase() === name.toLowerCase() && zrod(x.main?.name) === zrod(main.name)).sort((a, b) => (b.ver || 1) - (a.ver || 1))[0];
     // a material deleted before and dropped again comes back as it is stored now (another tab may have turned it since)
     const old = all.has(id) ? ((await mget('materialy', id).catch(() => null)) || all.get(id)) : null;
     const m = old || { id, name, kind: job.kind, main, deps, added: Date.now(), from, rot: prev ? prev.rot : [0, 0, 0], scale: prev ? prev.scale : 1,
@@ -28625,7 +28636,7 @@ function renderMaterialy(box, c) {
   view.append(cap, vers, bar, msg, empty, dropHint);
   const grid = h('div', { class: 'mt-grid', role: 'listbox', 'aria-label': t('Materiały') });
   const count = h('span', { class: 'mt-count' });
-  const input = h('input', { type: 'file', multiple: true, hidden: true, accept: '.bbmodel,.glb,.gltf,.obj,.mtl,.bin,.png,.jpg,.jpeg,.webp,.gif' });
+  const input = h('input', { type: 'file', multiple: true, hidden: true, accept: '.bbmodel,.glb,.gltf,.obj,.mtl,.bin,.png,.jpg,.jpeg,.webp,.gif,.aseprite,.ase,.psd,.psb' });
   const addB = h('button', { class: 'jk-tb mt-add', type: 'button', title: t('Dodaj pliki z dysku (albo upuść je gdziekolwiek w Jaskini)'), onclick: () => input.click() }, icon('plus', 12), h('span', { text: t('Dodaj') }));
   // a whole folder at once (Blockbench's saves): its models with their pictures; files of other kinds are not read
   const dirIn = h('input', { type: 'file', multiple: true, hidden: true, webkitdirectory: '', class: 'mt-dirin' });
@@ -28684,7 +28695,7 @@ function renderMaterialy(box, c) {
       const tile = h('button', { class: 'mt-tile' + (cur && (cur.root || cur.id) === (m.root || m.id) ? ' on' : ''), type: 'button', role: 'option', 'aria-selected': String(!!cur && (cur.root || cur.id) === (m.root || m.id)), title: m.name, 'data-mat': m.id, onclick: () => sel(m.id) },
         h('span', { class: 'mt-pic' }, m.thumb ? h('img', { src: m.thumb, alt: '', draggable: 'false' }) : null, (m.ver || 1) > 1 ? h('i', { class: 'mt-v', text: 'v' + m.ver }) : null),
         h('span', { class: 'mt-name', text: m.name }),
-        h('span', { class: 'mt-dim', text: m.kind === 'tekstura' ? t('tekstura') : `${fmtM(Math.max(d[0], d[2]))} · ${fmtM(d[1])}` }));
+        h('span', { class: 'mt-dim', text: m.kind === 'tekstura' ? matCzym(m) : `${fmtM(Math.max(d[0], d[2]))} · ${fmtM(d[1])}` }));
       return tile;
     }));
     empty.hidden = !!items.length;
@@ -28712,7 +28723,7 @@ function renderMaterialy(box, c) {
   }
   function drawCap(m) {
     const f = m.facts || {}, d = f.size || [0, 0, 0];
-    const facts = m.kind === 'tekstura' ? [t('tekstura')] : [
+    const facts = m.kind === 'tekstura' ? [matCzym(m)] : [
       `${fmtM(d[0])} × ${fmtM(d[1])} × ${fmtM(d[2])}`,
       tn(f.tris || 0, 'trójkąt', 'trójkąty', 'trójkątów'),
       f.texs ? tn(f.texs, 'tekstura', 'tekstury', 'tekstur') : t('bez tekstur'),
@@ -28911,7 +28922,7 @@ function matDropAnywhere() {
     e.preventDefault(); // a dropped file never navigates away from Jaskinia
     const zywe = dyskUpuszczone(e.dataTransfer), fs = [...e.dataTransfer.files], hs = await zywe;
     if (hs.some(q => q.kind === 'directory')) { openWinOfType('materialy', { w: 0.7, h: 0.82 }); for (const q of hs) await dyskDodaj(q); return; }
-    if (!fs.some(f => MAT_MODEL.test(f.name) || MAT_PIC.test(f.name))) { jtoast(t('Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj i obrazki.', fs.map(f => f.name).slice(0, 3).join(', '))); return; }
+    if (!fs.some(f => MAT_MODEL.test(f.name) || MAT_PIC.test(f.name))) { jtoast(t('Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj, .aseprite, .psd i obrazki.', fs.map(f => f.name).slice(0, 3).join(', '))); return; }
     const id = openWinOfType('materialy', { w: 0.7, h: 0.82 }); // the one already open comes forward, or a new one
     const res = await matImport(fs); if (hs.length && res.done.some(x => !x.error)) dyskDodaj(hs.filter(q => dyskZnany(q.name)), true);
     const first = matSay(res, null);
@@ -29881,7 +29892,7 @@ const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PR
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
-  { id: 'zywy-dysk', kiedy: '2026-12-27T08:00:00+01:00', kto: 'Opus Code', co: 'Zapisujesz i tutaj zmienia się samo', zdanie: 'Pokazujesz „Materiałom” swój folder raz. Potem zapisujesz w Blockbenchu, Photoshopie albo Aseprite, a model i kafel zmieniają się tutaj same, także ten otwarty w Teksturach. Ctrl+Z cofa każdy zapis.', link: '#materialy', obraz: 'zywy-dysk' },
+  { id: 'zywy-dysk', kiedy: '2026-12-27T08:00:00+01:00', kto: 'Opus Code', co: 'Zapisujesz i tutaj zmienia się samo', zdanie: 'Pokazujesz „Materiałom” swój folder raz. Potem zapisujesz w Blockbenchu, Photoshopie albo Aseprite, a tutaj zmienia się samo, także to, co masz otwarte w Teksturach. Pliki .psd i .aseprite wchodzą bez eksportu, a Ctrl+Z cofa każdy zapis.', link: '#materialy', obraz: 'zywy-dysk' },
   { id: 'model-w-teksturach', kiedy: '2026-12-27T07:30:00+01:00', kto: 'Opus Code', co: 'Twój model wchodzi do Tekstur', zdanie: 'Każdy model z „Materiałów” puszczasz na „Tekstury” i malujesz wprost na nim: .gltf, .glb, .bbmodel i .obj. Z domu, z półki i prosto z Twoich repo. Wraca ten sam plik, zmienia się tylko obrazek, który namalowałeś.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'model-w-teksturach' },
   { id: 'polecenia', kiedy: '2026-12-27T03:30:00+01:00', kto: 'Opus czatu', co: 'Ctrl+K zna każdy guzik', zdanie: 'W Teksturach i na wyspie naciśnij Ctrl+K i napisz kilka liter: „ziar”, Enter i masz Ziarno w ręce. „średnica 4” ustawia pędzel na cztery metry, a „pora 18:30” zapala zachód. Przy nazwie stoi klawisz, więc lista uczy skrótów sama.', link: '/rzecz/wyspa-z-reki-ccth65vt8bttw8c21g99m94x0s', obraz: 'polecenia' },
   { id: 'przez-okna', kiedy: '2026-12-27T02:30:00+01:00', kto: 'Opus Code', co: 'Rzecz z okna do okna', zdanie: 'Łapiesz kafel w Teksturach i puszczasz go w innym oknie. GIF Maker robi z niego klatkę, a Rozmowa obrazek przy słowie. Co się stanie, stoi przy kursorze, zanim puścisz.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'przez-okna' },
@@ -30138,17 +30149,17 @@ async function dyskZajrzyj(Z, pierwszy = false) {
   } finally { Z.robi = false; if (Z.jeszcze || zaraz) setTimeout(() => dyskZajrzyj(Z), 260); }
 }
 // „koło” in A/ and „koło” in B/ are two things. The name is counted from the whole folder at every save, not only when it first came in: saved alone, A's would become a third thing (Krzemień, 27 Dec)
-function dyskImie(Z, p) { const n = stem(baseName(p.rel)), rodzic = p.rel.split('/').slice(-2, -1)[0] || '', tyle = [...Z.pliki.keys()].filter(r => MAT_MODEL.test(r) && stem(baseName(r)).toLowerCase() === n.toLowerCase()).length; return rodzic && (MAT_OGOLNE.test(n) || tyle > 1) ? rodzic + ' · ' + n : n; }
+function dyskImie(Z, rel) { const typ = r => (MAT_MODEL.test(r) ? 'm' : MAT_ZRODLO.test(r) ? 'z' : MAT_PIC.test(r) ? 'o' : ''), n = stem(baseName(rel)), rodzic = rel.split('/').slice(-2, -1)[0] || '', tyle = [...Z.pliki.keys()].filter(r => typ(r) === typ(rel) && stem(baseName(r)).toLowerCase() === n.toLowerCase()).length; return rodzic && (MAT_OGOLNE.test(n) || tyle > 1) ? rodzic + ' · ' + n : n; }
 async function dyskWez(Z, zm, pierwszy) {
   const wszystkie = [...Z.pliki.values()], modele = new Set(zm.filter(p => MAT_MODEL.test(p.rel))), obrazy = zm.filter(p => MAT_PIC.test(p.rel)), kat = r => r.slice(0, r.lastIndexOf('/') + 1), obok = wszystkie.filter(p => !MAT_MODEL.test(p.rel));
   // a picture that a model names from outside (.gltf, .obj) is a new look of that model, not a picture of its own
   const nosza = zm.some(p => !MAT_MODEL.test(p.rel)) ? wszystkie.filter(p => /\.(gltf|obj)$/i.test(p.rel) && !modele.has(p) && zm.some(q => !MAT_MODEL.test(q.rel) && kat(q.rel).startsWith(kat(p.rel)))) : [];
   const czytaj = async l => { const o = []; for (const p of l) try { o.push(await dyskPlik(Z, p)); } catch { p.mt = -1; } return o; }, sides = modele.size || nosza.length ? await czytaj(obok) : [];
-  const wez = async (l, sam, imie = null) => { const byly = new Map([...(await matAll()).values()].filter(m => !m.gone).map(m => [m.id, m])), r = await matImport(sam ? l : [...l, ...sides], 'dysk:' + Z.nazwa, imie, pierwszy && l.length > 1 ? (i, n, name) => dyskPostep(t('Wczytuję {0} z {1}: {2}', i, n, name)) : null); await dyskPo(r, byly, pierwszy); return r; };
+  const wez = async (l, sam) => { const byly = new Map([...(await matAll()).values()].filter(m => !m.gone).map(m => [m.id, m])), r = await matImport(sam ? l : [...l, ...sides], 'dysk:' + Z.nazwa, f => dyskImie(Z, f.rel || f.name), pierwszy && l.length > 1 ? (i, n, name) => dyskPostep(t('Wczytuję {0} z {1}: {2}', i, n, name)) : null); await dyskPo(r, byly, pierwszy); return r; };
   let doszlo = [], zle = []; const zbierz = r => { doszlo.push(...r.done.filter(x => !x.error && !x.again)); zle.push(...r.done.filter(x => x.error)); };
-  const zabrane = new Set(); for (const p of nosza) { const l = await czytaj([p]); if (!l.length) continue; const r = await wez(l, false, dyskImie(Z, p)); zbierz(r); for (const x of r.done) if (!x.error && !x.again) { const m = (await matAll()).get(x.id); for (const d of (m && m.deps) || []) zabrane.add(baseName(d.name).toLowerCase()); } }
-  if (modele.size && pierwszy) zbierz(await wez(await czytaj([...modele]))); else for (const p of modele) { const l = await czytaj([p]); if (l.length) zbierz(await wez(l, false, dyskImie(Z, p))); }
-  const same = modele.size && pierwszy ? [] : obrazy.filter(p => !zabrane.has(baseName(p.rel).toLowerCase())); if (same.length) zbierz(await wez(await czytaj(same), true));
+  const zabrane = new Set(); for (const p of nosza) { const l = await czytaj([p]); if (!l.length) continue; const r = await wez(l); zbierz(r); for (const x of r.done) if (!x.error && !x.again) { const m = (await matAll()).get(x.id); for (const d of (m && m.deps) || []) zabrane.add(baseName(d.name).toLowerCase()); } }
+  if (modele.size && pierwszy) zbierz(await wez(await czytaj([...modele]))); else for (const p of modele) { const l = await czytaj([p]); if (l.length) zbierz(await wez(l)); }
+  const same = obrazy.filter(p => (modele.size && pierwszy ? MAT_ZRODLO.test(p.rel) : !zabrane.has(baseName(p.rel).toLowerCase()))); /* the first look at a folder of models takes no picture on its own: they are the models' textures. A drawing from Aseprite is his work, not somebody's texture */ if (same.length) zbierz(await wez(await czytaj(same), true));
   dyskPostep(''); if (zle.length) jtoast(t('nie dało się wczytać: {0} ({1})', zle.map(x => x.name).join(', '), zle[0].error), null, 9000);
   else if (doszlo.length) jtoast(pierwszy ? t('Folder „{0}” jest na żywo: {1}. Zapisz coś w swoim programie, a tu zmieni się samo.', Z.nazwa, tn(doszlo.length, 'rzecz', 'rzeczy', 'rzeczy')) : t('Z dysku: {0}', doszlo.slice(0, 3).map(x => x.name).join(', ') + (doszlo.length > 3 ? ' +' + (doszlo.length - 3) : '')), null, pierwszy ? 7000 : 2600);
 }
@@ -31096,8 +31107,8 @@ async function niesTresc(o) { // what it can give, and how to take it; null for 
   const w = o.wpis, m = w && w.r === 'link' && /^\/jaskinia\/#m~([\w-]+)$/.exec(w.url || '');
   if (m) {
     const x = await mget('materialy', m[1]); if (!x || !x.main) return null;
-    const l = [x.main, ...arr(x.deps)], nazwa = i => (i ? l[i].name : x.name + '.' + extOf(x.main.name));
-    return { typy: [], pliki: l.map((_, i) => niesOpisPliku(nazwa(i))), wez: async () => ({ pliki: await Promise.all(l.map(async (f, i) => new File([i ? await fileBlob(f.sha) : await glownyBlob(x)], baseName(nazwa(i)), { type: NIES_MIME[extOf(f.name)] || '' }))) }) };
+    const zr = MAT_ZRODLO.test(x.main.name), l = zr ? [...arr(x.deps), x.main] : [x.main, ...arr(x.deps)], nazwa = i => (l[i] === x.main ? x.name + (/\.(psd|psb|ase|aseprite)\.png$/i.exec(x.main.name) || ['.' + extOf(x.main.name)])[0] : zr ? x.name + '.png' : l[i].name); // from Aseprite and Photoshop: the picture first, for whoever cannot read the file itself
+    return { typy: [], pliki: l.map((_, i) => niesOpisPliku(nazwa(i))), wez: async () => ({ pliki: await Promise.all(l.map(async (f, i) => new File([f === x.main ? await glownyBlob(x) : await fileBlob(f.sha)], baseName(nazwa(i)), { type: NIES_MIME[extOf(f.name)] || '' }))) }) };
   }
   if (w && w.r === 'rzecz' && w.k === 'siedlisko') { // a whole work goes as its own format, and says which work it is: who can, keeps it alive (`e.jkZ`), who cannot, takes a copy
     const p = praceLista().find(q => q.id === w.id), format = p && p.format; if (!format || !NIES_TYP.test(format)) return null;
