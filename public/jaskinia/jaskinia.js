@@ -8108,6 +8108,7 @@ const EN = {
   'Upuść tu pliki z Blockbencha albo Blendera: .glb, .gltf (z .bin i teksturami obok), .obj (z .mtl). Zobaczysz je w świetle, przy człowieku 1,8 m, i wejdziesz do środka.': 'Drop files from Blockbench or Blender here: .glb, .gltf (with the .bin and textures beside it), .obj (with its .mtl). You will see them in light, next to a 1.8 m person, and step inside.',
   'Wybierz pliki': 'Choose files',
   'W claude.ai ta strona nie sięga do Twoich repo. W Jaskini z pliku albo z serwera przyniesiesz stąd swoje modele z GitHuba.': 'In claude.ai this page cannot reach your repositories. In Jaskinia from a file or from your server you can bring your models from GitHub here.',
+  'W „{0}” jest więcej, niż uniosę na żywo: wziąłem pierwsze {1} plików, a {2} zostało. Wskaż mniejszy folder, wejdzie cały.': '“{0}” holds more than I can keep live: I took the first {1} files, {2} stayed out. Point at a smaller folder and it comes in whole.',
   'W domu': 'In the house', 'Szukaj w Materiałach': 'Search Materials', 'Otwórz Materiały': 'Open Materials', 'Dom nie odpowiada, więc nie widać tu modeli, które leżą tylko w nim.': 'The house does not answer, so models that lie only there are not shown.',
   'Z Twoich repo': 'From your repositories', 'Nie przyniosłem {0}: {1}': 'Could not bring {0}: {1}',
   'bez tekstur': 'no textures', 'ze szkieletem': 'with a skeleton',
@@ -30118,15 +30119,15 @@ document.head.append(h('style', { id: 'jk-nowsza-styl', text: `
    what he saves there is a moment later here: in Materiały, and in every tool that says it can take the newer one (`e.jkZnowu` in its drop, worker/klocki-reka.mjs).
    Nothing leaves this browser: the folder is read, never written, and only the kinds the materials know (models and their pictures). A browser without it (Firefox, a phone) keeps the old „Folder”, read once.
    After a reload the browser may want one click before it lets the folder be read again; the chip says so. */
-const DYSK = new Map(), DYSK_CO = 1500, DYSK_ILE = 3000; // id → { id, hs: [the folder] or [the files dropped together], nazwa, stan: 'zyje' | 'czeka' | 'brak', pliki: rel → { rel, h, mt, size }, robi, jeszcze }
+const DYSK = new Map(), DYSK_CO = 1500, DYSK_ILE = 8000, DYSK_GLEBOKO = 24; /* only against a folder that goes round in a circle, or the whole disk; what does not fit is said, not dropped in silence (his Blockbench folder: 55 models lay deeper than the six levels I had made up) */ // id → { id, hs: [the folder] or [the files dropped together], nazwa, stan: 'zyje' | 'czeka' | 'brak', pliki: rel → { rel, h, mt, size }, robi, jeszcze }
 const dyskUmie = () => typeof window.showDirectoryPicker === 'function' && !phone, dyskZnany = n => MAT_MODEL.test(n) || MAT_SIDE.test(n);
 const dyskBaza = (tryb, f) => new Promise((ok, zle) => { const o = indexedDB.open('jaskinia-dysk', 1); o.onupgradeneeded = () => o.result.createObjectStore('uchwyty', { keyPath: 'id' }); o.onerror = () => zle(o.error); o.onsuccess = () => { const db = o.result, tx = db.transaction('uchwyty', tryb), q = f(tx.objectStore('uchwyty')); tx.oncomplete = () => { db.close(); ok(q && q.result); }; tx.onerror = tx.onabort = () => { db.close(); zle(tx.error); }; }; });
 const dyskMowi = () => document.dispatchEvent(new CustomEvent('jk:dysk'));
 
 async function dyskSpis(h, rel, gl, out) { // models and pictures in it, six folders deep; what git and node keep is not his work
   for await (const [n, x] of h.entries()) {
-    if (out.length >= DYSK_ILE || n[0] === '.' || n === 'node_modules') continue;
-    if (x.kind === 'directory') { if (gl < 6) await dyskSpis(x, rel + n + '/', gl + 1, out); } else if (dyskZnany(n)) out.push([rel + n, x]);
+    if (n[0] === '.' || n === 'node_modules') continue; if (out.length >= DYSK_ILE) { if (dyskZnany(n)) out.ponad = (out.ponad || 0) + 1; continue; }
+    if (x.kind === 'directory') { if (gl < DYSK_GLEBOKO) await dyskSpis(x, rel + n + '/', gl + 1, out); } else if (dyskZnany(n)) out.push([rel + n, x]);
   }
   return out;
 }
@@ -30134,7 +30135,7 @@ const dyskPlik = async (Z, p) => { const f = await p.h.getFile(); return { name:
 /* What changed since the last look. A file still being written (it changed a moment ago, or is empty) waits for the next look: Photoshop writes beside and renames, others write in place */
 async function dyskZmiany(Z) {
   const jest = [], zm = [], byly = new Set(); let zaraz = false; for (const h of Z.hs) if (h.kind === 'file') jest.push([h.name, h]); else await dyskSpis(h, h.name + '/', 0, jest); for (const [r] of jest) byly.add(r);
-  for (const [rel, h] of jest) {
+  Z.ponad = jest.ponad || 0; for (const [rel, h] of jest) {
     let f; try { f = await h.getFile(); } catch { zaraz = true; continue; }
     const p = Z.pliki.get(rel); if (p && p.mt === f.lastModified && p.size === f.size) { p.h = h; continue; }
     if (!f.size || Math.abs(Date.now() - f.lastModified) < 200) { zaraz = true; continue; }
@@ -30166,6 +30167,7 @@ async function dyskWez(Z, zm, pierwszy) {
   if (modele.size && pierwszy) await model(await czytaj([...modele])); else for (const p of modele) { const l = await czytaj([p]); if (l.length) await model(l); }
   const same = obrazy.filter(p => (modele.size && pierwszy ? MAT_ZRODLO.test(p.rel) : !zabrane.has(baseName(p.rel).toLowerCase()))); /* the first look at a folder of models takes no picture on its own: they are the models' textures. A drawing from Aseprite is his work, not somebody's texture */ if (same.length) zbierz(await wez(await czytaj(same), true));
   dyskPostep(''); if (zle.length) jtoast(t('nie dało się wczytać: {0} ({1})', zle.map(x => x.name).join(', '), zle[0].error), null, 9000);
+  else if (pierwszy && Z.ponad) jtoast(t('W „{0}” jest więcej, niż uniosę na żywo: wziąłem pierwsze {1} plików, a {2} zostało. Wskaż mniejszy folder, wejdzie cały.', Z.nazwa, DYSK_ILE, Z.ponad), null, 12000);
   else if (doszlo.length) jtoast(pierwszy ? t('Folder „{0}” jest na żywo: {1}. Zapisz coś w swoim programie, a tu zmieni się samo.', Z.nazwa, tn(doszlo.length, 'rzecz', 'rzeczy', 'rzeczy')) : t('Z dysku: {0}', doszlo.slice(0, 3).map(x => x.name).join(', ') + (doszlo.length > 3 ? ' +' + (doszlo.length - 3) : '')), null, pierwszy ? 7000 : 2600);
 }
 const dyskPostep = tekst => document.dispatchEvent(new CustomEvent('jk:dysk-postep', { detail: tekst }));
@@ -31136,9 +31138,14 @@ function niesZDomuKoniec(S) { if (niesie && niesie.dom && niesie.S === S) { nies
 REKA_PRZED.push({ nazwa: 'narzędzie', nad: niesZDomu });
 /* The same thing without carrying: a button gives it to a window of the house, which opens when there is none. Jozz, 27 Dec: „nie potrafie przenieść modelu z materiałuw do tekstur” */
 const niesOkno = nazwa => Object.keys(TYPES).find(k => k.startsWith(OKNO_PREF) && TYPES[k].name === nazwa) || null;
+/* the window of that tool that stands here already, however it was opened: from the menu, from a desk somebody laid, from a saved work. Asked by the kind alone, „Maluj” put a second, small „Tekstury” in the corner (27 Dec, the live page) */
+function niesStoi(typ) {
+  const g = typ.slice(OKNO_PREF.length), l = allIds().filter(i => { const w = L.wins[i]; return w.type === typ || (w.type === 'przyrzad' && w.st && w.st.gosc && w.st.gosc.id === g); }), n = i => (i === L.focus ? 1e9 : (L.floats || []).findIndex(f => f.id === i)); // the one he had last, or the topmost
+  return l.sort((a, b) => n(b) - n(a))[0] || null;
+}
 async function niesWyslij(o, typ, skad) {
   const co = await niesTresc(o); if (!co) throw new Error(t('nie mam już tego pliku'));
-  const id = openWinOfType(typ); let e = null; for (let i = 0; i < 150 && !(e && e.znaRzecz && e.frame.isConnected); i++) { if (!L.wins[id]) return; e = LIVE.get(id); await new Promise(ok => setTimeout(ok, 100)); }
+  const stoi = niesStoi(typ), id = stoi ? naWierzch(stoi) : openWinOfType(typ); let e = null; for (let i = 0; i < 150 && !(e && e.znaRzecz && e.frame.isConnected); i++) { if (!L.wins[id]) return; e = LIVE.get(id); await new Promise(ok => setTimeout(ok, 100)); }
   if (!e || !e.znaRzecz) throw new Error(t('„{0}” jeszcze się nie otworzyło', t(TYPES[typ].name)));
   await niesDaj({ e: null, dom: true, co, skad, S: { opis: o, alt: false } }, { e, gdzie: { x: e.frame.clientWidth / 2, y: e.frame.clientHeight / 2 } }, await co.wez());
 }
