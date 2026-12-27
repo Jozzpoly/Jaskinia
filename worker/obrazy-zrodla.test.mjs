@@ -268,14 +268,37 @@ function zbudujPsd({ w, h, channels = 3, depth = 8, mode = 3, psb = false, color
     const chDatas = [];
     for (const l of layers) {
       const lw = l.right - l.left, lh = l.bottom - l.top;
-      const encChs = (l.channels || []).map((c) => ({ id: c.id, bytes: kodujKanalWarstwy(c.raw, lw, lh, c.comp || 0, depth, psb) }));
+      const encChs = (l.channels || []).map((c) => ({
+        id: c.id,
+        bytes: kodujKanalWarstwy(c.raw, c.w ?? lw, c.h ?? lh, c.comp || 0, depth, psb),
+      }));
       const chInfo = concatU8(...encChs.map((c) => concatU8(i16be(c.id), psb ? u64be(c.bytes.length) : u32be(c.bytes.length))));
       let extraAli = new Uint8Array(0);
       if (l.divider) {
         extraAli = concatU8(ascii('8BIM'), ascii('lsct'), u32be(4), u32be(l.divider));
       }
+      let maskBody = new Uint8Array(0);
+      if (l.mask) {
+        const m = l.mask;
+        const base = concatU8(
+          i32be(m.top), i32be(m.left), i32be(m.bottom), i32be(m.right),
+          new Uint8Array([m.defCol ?? 0, m.flags ?? 0]),
+        );
+        if (l.realMask) {
+          const r = l.realMask;
+          const rPart = concatU8(
+            new Uint8Array([r.flags ?? 0, r.defCol ?? 0]),
+            i32be(r.top), i32be(r.left), i32be(r.bottom), i32be(r.right),
+          );
+          maskBody = concatU8(base, rPart);
+        } else if (m.density !== undefined) {
+          maskBody = concatU8(base, new Uint8Array([1, m.density]));
+        } else {
+          maskBody = concatU8(base, new Uint8Array([0, 0])); // 20B standard
+        }
+      }
       const nameB = new Uint8Array([0, 0, 0, 0]); // pusty pascal string wyrównany do 4B
-      const extra = concatU8(u32be(0), u32be(0), nameB, extraAli);
+      const extra = concatU8(u32be(maskBody.length), maskBody, u32be(0), nameB, extraAli);
       recs.push(concatU8(
         i32be(l.top), i32be(l.left), i32be(l.bottom), i32be(l.right),
         u16be(encChs.length), chInfo,
@@ -632,4 +655,145 @@ test('PS4. Uszkodzone bajty .psd oraz nieznany format rzucają czyste błędy; R
   await assert.rejects(czytajObraz(new Uint8Array([0x89, 0x50, 0x4e, 0x47])), /nieznany format/);
   await assert.rejects(czytajPsd(new Uint8Array(10)), /za krótki/);
   await assert.rejects(czytajPsd(ascii('XXXX' + '0'.repeat(30))), /zły nagłówek/);
+});
+
+test('PS5. Maski warstw PSD bez „Maximize Compatibility”: kanał -2 (własny prostokąt, defaultColor, rel, disabled, invert, gęstość, clipping) i kanał łączony -3', async () => {
+  const resNoCompat = psdResource(0x0421, new Uint8Array([0, 0, 0, 1, 0, 0, 0, 0, 0]));
+  const pelne4 = (v) => new Uint8Array(4).fill(v);
+
+  // 1) Warstwa 4×1 z maską rastrową -2 o własnym prostokącie [1..3] (w=2, h=1) i defaultColor=0:
+  //    x=0 poza maską -> 0; x=1 maska=255 -> pełny kolor; x=2 maska=128 -> półprzezroczysty; x=3 poza maską -> 0.
+  //    Nad nią warstwa clipping (zielona): musi przyciąć się DO ZAMASKOWANEJ alfy bazy!
+  const psdMask = zbudujPsd({
+    w: 4, h: 1, channels: 4, mode: 3,
+    resources: [resNoCompat],
+    layerCountRaw: -2,
+    layers: [
+      {
+        top: 0, left: 0, bottom: 1, right: 4, blend: 'norm', opacity: 255,
+        mask: { top: 0, left: 1, bottom: 1, right: 3, defCol: 0, flags: 0 },
+        channels: [
+          { id: -2, w: 2, h: 1, comp: 0, raw: new Uint8Array([255, 128]) },
+          { id: -1, comp: 0, raw: pelne4(255) },
+          { id: 0, comp: 0, raw: pelne4(200) },
+          { id: 1, comp: 0, raw: pelne4(40) },
+          { id: 2, comp: 0, raw: pelne4(20) },
+        ],
+      },
+      {
+        top: 0, left: 0, bottom: 1, right: 4, blend: 'norm', opacity: 255, clipping: true,
+        channels: [
+          { id: -1, comp: 0, raw: pelne4(255) },
+          { id: 0, comp: 0, raw: pelne4(10) },
+          { id: 1, comp: 0, raw: pelne4(220) },
+          { id: 2, comp: 0, raw: pelne4(30) },
+        ],
+      },
+    ],
+    imagePlanes: [pelne4(0), pelne4(0), pelne4(0), pelne4(0)],
+  });
+  const r1 = await czytajPsd(psdMask);
+  assert.equal(r1.zWarstw, true);
+  assert.deepEqual(px(r1.klatki[0].d, 4, 0, 0), [0, 0, 0, 0], 'poza maską z defaultColor=0 ma zniknąć');
+  assert.deepEqual(px(r1.klatki[0].d, 4, 1, 0), [10, 220, 30, 255], 'w masce=255 widać warstwę i jej clipping');
+  const p2 = px(r1.klatki[0].d, 4, 2, 0);
+  assert.ok(p2[3] >= 180 && p2[3] <= 200 && p2[1] > 100, 'maska=128 osłabia bazę i clipping: ' + JSON.stringify(p2));
+  assert.deepEqual(px(r1.klatki[0].d, 4, 3, 0), [0, 0, 0, 0], 'po prawej poza maską też 0');
+
+  // 2) Flagi maski: rel (bit 0) na przesuniętej warstwie + invert (bit 2) + disabled (bit 1) + pusta maska (0×0 z defCol=0)
+  const psdFlagi = zbudujPsd({
+    w: 4, h: 1, channels: 4, mode: 3,
+    resources: [resNoCompat],
+    layerCountRaw: -3,
+    layers: [
+      // Warstwa w [1..3], maska rel=1 w lokalnym [0..1] (czyli doc x=1) z defCol=0 i invert=1:
+      // w x=1 maska=255 -> po odwróceniu 0 (ukryte); w x=2 defCol=0 -> po odwróceniu 255 (widoczne czerwone!)
+      {
+        top: 0, left: 1, bottom: 1, right: 3, blend: 'norm', opacity: 255,
+        mask: { top: 0, left: 0, bottom: 1, right: 1, defCol: 0, flags: 1 | 4 },
+        channels: [
+          { id: -2, w: 1, h: 1, comp: 0, raw: new Uint8Array([255]) },
+          { id: -1, comp: 0, raw: new Uint8Array([255, 255]) },
+          { id: 0, comp: 0, raw: new Uint8Array([240, 240]) },
+          { id: 1, comp: 0, raw: new Uint8Array([10, 10]) },
+          { id: 2, comp: 0, raw: new Uint8Array([10, 10]) },
+        ],
+      },
+      // Warstwa w x=0 z wyłączoną maską (flags & 2) i defCol=0 -> ma zostać w pełni niebieska!
+      {
+        top: 0, left: 0, bottom: 1, right: 1, blend: 'norm', opacity: 255,
+        mask: { top: 0, left: 0, bottom: 0, right: 0, defCol: 0, flags: 2 },
+        channels: [
+          { id: -2, w: 0, h: 0, comp: 0, raw: new Uint8Array(0) },
+          { id: -1, comp: 0, raw: new Uint8Array([255]) },
+          { id: 0, comp: 0, raw: new Uint8Array([0]) },
+          { id: 1, comp: 0, raw: new Uint8Array([50]) },
+          { id: 2, comp: 0, raw: new Uint8Array([250]) },
+        ],
+      },
+      // Warstwa w x=3 z aktywną pustą maską 0×0 i defCol=0 -> całkowicie ukryta
+      {
+        top: 0, left: 3, bottom: 1, right: 4, blend: 'norm', opacity: 255,
+        mask: { top: 0, left: 0, bottom: 0, right: 0, defCol: 0, flags: 0 },
+        channels: [
+          { id: -2, w: 0, h: 0, comp: 0, raw: new Uint8Array(0) },
+          { id: -1, comp: 0, raw: new Uint8Array([255]) },
+          { id: 0, comp: 0, raw: new Uint8Array([255]) },
+          { id: 1, comp: 0, raw: new Uint8Array([255]) },
+          { id: 2, comp: 0, raw: new Uint8Array([0]) },
+        ],
+      },
+    ],
+    imagePlanes: [pelne4(0), pelne4(0), pelne4(0), pelne4(0)],
+  });
+  const r2 = await czytajPsd(psdFlagi);
+  assert.deepEqual(px(r2.klatki[0].d, 4, 0, 0), [0, 50, 250, 255], 'wyłączona maska (flags & 2) nie maskuje');
+  assert.deepEqual(px(r2.klatki[0].d, 4, 1, 0), [0, 0, 0, 0], 'rel + invert ukryło x=1');
+  assert.deepEqual(px(r2.klatki[0].d, 4, 2, 0), [240, 10, 10, 255], 'rel + invert odsłoniło x=2');
+  assert.deepEqual(px(r2.klatki[0].d, 4, 3, 0), [0, 0, 0, 0], 'pusta maska 0×0 z defCol=0 ukrywa warstwę');
+
+  // 3) Kanał łączony -3 (maska rastrowa + wektorowa, 36B nagłówka) ma pierwszeństwo przed -2
+  const psdReal = zbudujPsd({
+    w: 2, h: 1, channels: 4, mode: 3,
+    resources: [resNoCompat],
+    layerCountRaw: -1,
+    layers: [{
+      top: 0, left: 0, bottom: 1, right: 2, blend: 'norm', opacity: 255,
+      mask: { top: 0, left: 0, bottom: 1, right: 2, defCol: 255, flags: 0 },
+      realMask: { top: 0, left: 1, bottom: 1, right: 2, defCol: 0, flags: 0 },
+      channels: [
+        { id: -2, w: 2, h: 1, comp: 0, raw: new Uint8Array([255, 255]) },
+        { id: -3, w: 1, h: 1, comp: 0, raw: new Uint8Array([255]) },
+        { id: -1, comp: 0, raw: new Uint8Array([255, 255]) },
+        { id: 0, comp: 0, raw: new Uint8Array([90, 90]) },
+        { id: 1, comp: 0, raw: new Uint8Array([180, 180]) },
+        { id: 2, comp: 0, raw: new Uint8Array([45, 45]) },
+      ],
+    }],
+    imagePlanes: [new Uint8Array(2), new Uint8Array(2), new Uint8Array(2), new Uint8Array(2)],
+  });
+  const r3 = await czytajPsd(psdReal);
+  assert.deepEqual(px(r3.klatki[0].d, 2, 0, 0), [0, 0, 0, 0], 'kanał -3 ukrył x=0 mimo że -2 było 255');
+  assert.deepEqual(px(r3.klatki[0].d, 2, 1, 0), [90, 180, 45, 255], 'kanał -3 odsłonił x=1');
+
+  // 4) Gęstość maski (flags & 16, density=128 -> czarna maska przepuszcza ~50% alfy: 255 - 128 = 127)
+  const psdDens = zbudujPsd({
+    w: 1, h: 1, channels: 4, mode: 3,
+    resources: [resNoCompat],
+    layerCountRaw: -1,
+    layers: [{
+      top: 0, left: 0, bottom: 1, right: 1, blend: 'norm', opacity: 255,
+      mask: { top: 0, left: 0, bottom: 1, right: 1, defCol: 0, flags: 16, density: 128 },
+      channels: [
+        { id: -2, w: 1, h: 1, comp: 0, raw: new Uint8Array([0]) },
+        { id: -1, comp: 0, raw: new Uint8Array([255]) },
+        { id: 0, comp: 0, raw: new Uint8Array([200]) },
+        { id: 1, comp: 0, raw: new Uint8Array([100]) },
+        { id: 2, comp: 0, raw: new Uint8Array([50]) },
+      ],
+    }],
+    imagePlanes: [new Uint8Array(1), new Uint8Array(1), new Uint8Array(1), new Uint8Array(1)],
+  });
+  const pDens = px((await czytajPsd(psdDens)).klatki[0].d, 1, 0, 0);
+  assert.ok(pDens[0] === 200 && pDens[3] >= 126 && pDens[3] <= 128, 'gęstość maski 128 osłabia wycięcie do ~50%: ' + JSON.stringify(pDens));
 });
