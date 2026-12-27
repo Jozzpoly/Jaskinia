@@ -97,7 +97,7 @@ function stronaDlaPaneli(szer = 1000, wys = 700, { palec = false } = {}) {
   const element = (tag) => {
     const e = { tagName: tag.toUpperCase(), at: {}, dzieci: [], get children() { return e.dzieci; }, offsetHeight: 0, tresc: 0, get scrollHeight() { return e.tresc; }, parentNode: null, style: styl(tag),
       getAttribute: (n) => n in e.at ? e.at[n] : null, setAttribute: (n, v) => { e.at[n] = String(v); }, removeAttribute: (n) => { delete e.at[n]; },
-      toggleAttribute: (n, v) => { if (v) e.at[n] = ''; else delete e.at[n]; },
+      hasAttribute: (n) => n in e.at, matches: () => false, toggleAttribute: (n, v) => { if (v) e.at[n] = ''; else delete e.at[n]; },
       appendChild: (d) => { e.dzieci.push(d); d.parentNode = e; return d; }, remove: () => { if (e.parentNode) e.parentNode.dzieci.splice(e.parentNode.dzieci.indexOf(e), 1); e.parentNode = null; },
       attachShadow: () => { const cz = {}; return { set innerHTML(v) {}, querySelector: (q) => cz[q] ||= Object.assign(element('i'), { firstChild: element('span'), setPointerCapture() {} }) }; },
       dispatchEvent: (z) => { zdarzenia.push(z); return true; } };
@@ -133,8 +133,9 @@ test('KG7. panele idą tylko do kodu, który o nich mówi; reszta dostaje bajt w
   assert.doesNotMatch(WSTAWKA_PANELI, /fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|Function\(|importScripts|document\.cookie|url\(|https?:/, 'panele nie pytają sieci i nie piszą w pamięci przeglądarki');
   assert.equal(ile(WSTAWKA_PANELI, 'postMessage'), 1, 'do twarzy mówią jedno: jak ręka ustawiła panele (24 XII)');
   // 16 XII: 10,7 kB urosło do 12,2 kB, bo boki schodzą na dół na telefonie, a uchwyty są na palec. 24 XII: 15 kB, bo panel daje się przenieść ręką na drugą
-  // stronę i na dół, a okno Jaskini pamięta, gdzie stanął. Dostaje to tylko narzędzie, które ma panele; więcej niż 15,2 kB to już osobna rozmowa
-  assert.ok(WSTAWKA_PANELI.length < 15200, 'panele mają zostać małe: ' + WSTAWKA_PANELI.length);
+  // stronę i na dół, a okno Jaskini pamięta, gdzie stanął. Dostaje to tylko narzędzie, które ma panele; więcej niż 15,2 kB to już osobna rozmowa. 26 XII: ta rozmowa. 25 kB, bo panele stoją w kolumnie jeden pod
+  // drugim, na dole robią się z nich zakładki, Tab chowa wszystko, a układ całego stanowiska ma nazwę i wraca
+  assert.ok(WSTAWKA_PANELI.length < 27000, 'panele mają zostać małe: ' + WSTAWKA_PANELI.length);
   const s = stronaDlaPaneli();
   s.body.appendChild(s.element('aside'));
   for (let i = 0; i < 3; i++) s.klatka();
@@ -265,7 +266,7 @@ test('KG14. pasek panelu chwycony ręką stawia go po drugiej stronie albo na do
   const odstep = () => [s.html.style.paddingLeft, s.html.style.paddingRight, s.html.style.wez['--jk-dol']], cel = () => s.body.dzieci.filter((d) => d.tagName === 'JK-CEL'), pasek = () => s.ramy().find((r) => r.b.textContent === 'Klatki').h;
   const nies = (x, y, koniec = 'onpointerup') => { const g = pasek(); g.onpointerdown({ button: 0, pointerId: 1, clientX: 100, clientY: 12, target: g }); g.onpointermove({ clientX: 103, clientY: 14 }); const przed = cel().length; g.onpointermove({ clientX: x, clientY: y }); s.klatka(); const w = cel()[0]?.style.cssText || ''; if (koniec) g[koniec]({}); return { przed, w }; };
   assert.deepEqual(odstep(), ['280px', '240px', '0px']);
-  let n = nies(1100, 300); assert.equal(n.przed, 0, 'drgnięcie ręki niczego nie zaczyna'); assert.match(n.w, /right:240px;width:280px$/, 'miejsce, na którym stanie, widać przed puszczeniem: obok tego, który tam stoi');
+  let n = nies(900, 300); assert.equal(n.przed, 0, 'drgnięcie ręki niczego nie zaczyna'); assert.match(n.w, /right:240px;width:280px$/, 'miejsce, na którym stanie, widać przed puszczeniem: obok tego, który tam stoi');
   assert.deepEqual([...odstep(), cel().length], ['', '520px', '0px', 0]); assert.deepEqual([prawy.style.wez.right, lewy.style.wez.right], ['0px', '240px'], 'ten, który tam stał, nie rusza się; przeniesiony staje bliżej pracy');
   assert.deepEqual([lewy.at['data-jk-panel'], lewy.at['data-jk-strona'], lewy.at['data-jk-rozmiar']], ['lewy', 'prawy', '280']); assert.deepEqual(s.zdarzenia.filter((z) => z.type === 'jk:panel').map((z) => z.detail), [{ strona: 'lewy', gdzie: 'prawy', nazwa: 'Klatki', rozmiar: 280, zwiniety: false }]);
   s.klawisz('t'); assert.deepEqual(odstep(), ['', '520px', '0px'], 'po lewej nic nie stoi, więc T nic nie robi'); s.klawisz('n'); assert.deepEqual(odstep(), ['', '36px', '0px'], 'N zwija oba po prawej'); s.klawisz('n');
@@ -279,12 +280,64 @@ test('KG14. pasek panelu chwycony ręką stawia go po drugiej stronie albo na do
 
 test('KG15. jak ręka ustawiła panele, idzie do okna Jaskini i wraca przy wczytaniu, także do panelu, który narzędzie zbuduje później; obca wiadomość nic nie zmienia', () => {
   const a = stronaDlaPaneli(1200, 800); a.panel('lewy', { 'data-jk-nazwa': 'Klatki' }); a.panel('prawy', { 'data-jk-nazwa': 'Eksport' }); a.klatka(); assert.deepEqual(a.wyslane, [], 'samo otwarcie nic nie mówi');
-  const g = a.ramy().find((r) => r.b.textContent === 'Klatki').h; g.onpointerdown({ button: 0, pointerId: 1, clientX: 100, clientY: 12, target: g }); g.onpointermove({ clientX: 1100, clientY: 300 }); g.onpointerup({}); a.klawisz('n'); a.klatka();
+  const g = a.ramy().find((r) => r.b.textContent === 'Klatki').h; g.onpointerdown({ button: 0, pointerId: 1, clientX: 100, clientY: 12, target: g }); g.onpointermove({ clientX: 800, clientY: 300 }); g.onpointerup({}); a.klawisz('n'); a.klatka();
   const zapis = a.wyslane.at(-1); assert.deepEqual([zapis.jaskinia, zapis.type, zapis.panele], [1, 'panele', { Klatki: { z: true, s: 'prawy', r: 0, w: 0, b: 0 }, Eksport: { z: true, s: 0, r: 0, w: 0, b: 0 } }]);
   const b = stronaDlaPaneli(1200, 800), klatki = b.panel('lewy', { 'data-jk-nazwa': 'Klatki' }); b.klatka(); b.powiedz({ jaskinia: 1, type: 'panele', panele: { Klatki: { s: 'dolny', b: 150, z: false }, Eksport: { r: 300, z: false }, Inny: { s: 'lewy' } } });
   assert.deepEqual([klatki.at['data-jk-strona'], b.html.style.wez['--jk-dol']], ['dolny', '150px']); assert.deepEqual(b.wyslane, [], 'oddany stan nie jest gestem ręki');
   const eksport = b.panel('prawy', { 'data-jk-nazwa': 'Eksport', 'data-jk-zwiniety': '' }); b.klatka(); assert.deepEqual([b.html.style.paddingRight, 'data-jk-zwiniety' in eksport.at], ['300px', false], 'panel zbudowany później też dostaje swoje');
   b.powiedz({ jaskinia: 1, type: 'panele', panele: { Klatki: { s: 'prawy' } } }, {}); b.powiedz({ type: 'panele', panele: { Klatki: { s: 'prawy' } } }); b.powiedz(null); assert.equal(klatki.at['data-jk-strona'], 'dolny', 'słucha tylko okna, w którym stoi');
+});
+
+// trzy panele w jednej kolumnie, okno 800 px wysokie: treść 100, 200 i 100 px, pasek ma 28
+const kolumna = (szer = 1200, wys = 800, o) => { const s = stronaDlaPaneli(szer, wys, o), p = ['Podgląd', 'Warstwy', 'Klatki'].map((n, i) => { const e = s.panel('prawy', { 'data-jk-nazwa': n, 'data-jk-klucz': 'k' + i, 'data-jk-kolumna': 'm', 'data-jk-rozmiar': '280' }); e.tresc = [100, 200, 100][i]; return e; }); s.klatka();
+  const rama = (n) => s.ramy().find((r) => r.b.textContent === n), wys2 = () => p.map((e) => (e.style.wez.display === 'none' ? 0 : parseInt(e.style.wez.height))), gora = () => p.map((e) => parseInt(e.style.wez.top)), prawo = () => s.html.style.paddingRight;
+  const klik = (n) => { const r = rama(n), g = 'z' in r.at ? r.u : r.h; if (g === r.u) { g.onpointerdown({ button: 0, pointerId: 1, clientX: 5, clientY: 5 }); g.onpointerup({ type: 'pointerup' }); return; } g.onpointerdown({ button: 0, pointerId: 1, clientX: 5, clientY: 5, target: g }); g.onpointerup(); }, nies = (n, x, y) => { const g = rama(n).h; g.onpointerdown({ button: 0, pointerId: 1, clientX: 5, clientY: 5, target: g }); g.onpointermove({ clientX: x, clientY: y }); g.onpointerup(); s.klatka(); };
+  return { ...s, p, rama, wys: wys2, gora, prawo, klik, nies }; };
+
+test('KG16. kolumna: panele stoją jeden pod drugim tak wysokie jak ich treść, ostatni bierze resztę; za długa treść nie zabiera miejsca krótkiej; zwinięty zostaje paskiem', () => {
+  const k = kolumna(); assert.deepEqual([k.prawo(), k.gora(), k.wys()], ['280px', [28, 156, 384], [100, 200, 416]]);
+  k.p[1].tresc = 2000; k.klatka(); assert.deepEqual(k.wys(), [100, 516, 100], 'długa przewija się u siebie, krótkie zostają całe');
+  k.rama('Warstwy').k.onclick(); assert.deepEqual([k.wys(), k.gora()[2], k.p[1].at['data-jk-zwiniety']], [[100, 0, 616], 184, '']); k.klik('Warstwy'); assert.deepEqual(k.wys(), [100, 516, 100], 'klik w pasek otwiera');
+  k.klawisz('n'); assert.equal(k.prawo(), '18px'); k.klawisz('n'); assert.deepEqual(k.wys(), [100, 516, 100]);
+  k.rama('Podgląd').k.onclick(); k.klawisz('n'); k.klawisz('n'); assert.deepEqual(k.wys(), [0, 616, 100], 'N oddaje bok takim, jaki był: zwinięty zostaje zwinięty');
+  const zle = kolumna(1200, 240); assert.ok(zle.wys().filter(Boolean).every((h) => h >= 40), 'w niskim oknie część czeka jako paski, zamiast stać po parę pikseli: ' + zle.wys()); assert.ok(zle.p.every((e) => !('data-jk-zwiniety' in e.at)), 'a zapis zostaje nietknięty');
+});
+
+test('KG17. panel wyjęty z kolumny stoi sam, puszczony nad sąsiadem wraca w to miejsce; Tab chowa wszystko i oddaje; układ, który przychodzi cały, zaczyna od fabrycznego', () => {
+  const k = kolumna(); k.nies('Podgląd', 300, 400); assert.deepEqual([k.html.style.paddingLeft, k.prawo(), k.p[0].at['data-jk-strona']], ['280px', '280px', 'lewy']); assert.deepEqual(k.wys().slice(1), [200, 544]);
+  k.nies('Podgląd', 1100, 700); assert.deepEqual([k.html.style.paddingLeft, k.gora(), 'data-jk-strona' in k.p[0].at], ['', [384, 28, 256], false], 'pod „Klatkami”, bo tam puszczony');
+  const zapis = k.wyslane.at(-1).panele; assert.deepEqual(Object.keys(zapis), ['k0', 'k1', 'k2']); assert.deepEqual([zapis.k0.k, zapis.k0.n, zapis.k1.n], ['m', '3', '1']);
+  const t = k.klawisz('Tab', { preventDefault() { this.wziety = true; } }); assert.deepEqual([k.prawo(), k.html.at['data-jk-bez-paneli'], k.wys(), k.zdarzenia.at(-1).type], ['', '', [0, 0, 0], 'jk:panele']); k.klawisz('Tab', { preventDefault() {} }); assert.deepEqual([k.prawo(), k.gora(), 'data-jk-bez-paneli' in k.html.at], ['280px', [384, 28, 256], false]);
+  k.klawisz('Tab', { shiftKey: true, preventDefault() { throw new Error('Shift+Tab należy do klawiatury'); } }); k.klawisz('Tab', { cel: { tagName: 'INPUT', type: 'text' }, preventDefault() { throw new Error('w polu Tab przechodzi dalej'); } }); k.klawisz('Tab', { cel: { tagName: 'BUTTON', matches: () => true }, preventDefault() { throw new Error('kto chodzi klawiaturą, temu nie znika'); } });
+  k.powiedz({ jaskinia: 1, type: 'panele', caly: true, panele: {} }); k.klatka(); assert.deepEqual([k.gora(), 'data-jk-miejsce' in k.p[0].at], [[28, 156, 384], false], 'fabryczny');
+  k.powiedz({ jaskinia: 1, type: 'panele', caly: true, panele: { ...zapis, dawny: { z: true, k: 'm', n: '1' } } }); k.klatka(); assert.deepEqual(k.gora(), [384, 28, 256], 'zapis wraca, a panel, którego narzędzie już nie ma, nic nie psuje');
+  k.powiedz({ jaskinia: 1, type: 'panele', caly: true, panele: { k1: { z: true } } }); k.klatka(); assert.deepEqual([k.gora()[0], k.wys()[1]], [28, 0], 'czego układ nie zna, stoi po fabrycznemu');
+});
+
+test('KG18. na telefonie kolumna to zakładki: otwarta jest jedna, dotknięcie przełącza, a zapis z komputera zostaje', () => {
+  const k = kolumna(390, 844, { palec: true }); assert.deepEqual([k.wys(), k.html.style.wez['--jk-dol']], [[100, 0, 0], '136px']); k.klik('Warstwy'); assert.deepEqual([k.wys(), k.html.style.wez['--jk-dol']], [[0, 200, 0], '236px']); k.klik('Warstwy'); assert.deepEqual([k.wys(), k.html.style.wez['--jk-dol']], [[0, 0, 0], '30px'], 'dotknięcie otwartej zwija');
+  k.klik('Klatki'); assert.deepEqual(k.wys(), [0, 0, 100]); assert.ok(k.p.every((e) => !('data-jk-zwiniety' in e.at))); k.rozmiar(1200, 800); assert.deepEqual(k.wys(), [100, 200, 392], 'na szerokim oknie znowu kolumna, z paskami na palec');
+});
+
+test('KG19. co znalazł atak (26 XII): panel nie idzie za ręką, która go puściła; podświetlenie stoi tam, gdzie stanie panel; z kolumny wychodzi także ten, od którego wzięła nazwę', () => {
+  const k = kolumna(), cel = () => k.body.dzieci.filter((d) => d.tagName === 'JK-CEL'); k.klik('Warstwy'); const g = k.rama('Warstwy').h; g.onpointermove({ clientX: 600, clientY: 400 }); assert.equal(cel().length, 0, 'ruch bez naciśnięcia'); k.nies('Podgląd', 300, 400); k.rama('Podgląd').h.onpointermove({ clientX: 700, clientY: 400 }); assert.equal(cel().length, 0);
+  const w = kolumna(), q = w.rama('Podgląd').h; q.onpointerdown({ button: 0, pointerId: 1, clientX: 5, clientY: 5, target: q }); q.onpointermove({ clientX: 800, clientY: 400 }); assert.match(w.body.dzieci.find((d) => d.tagName === 'JK-CEL').style.cssText, /right:280px;width:280px$/, 'obok kolumny, a nie trzy jej szerokości dalej'); q.onpointerup(); w.klatka(); assert.deepEqual([w.p[0].style.wez.right, w.p[1].style.wez.right], ['280px', '0px'], 'i tam staje, bliżej pracy');
+  w.nies('Podgląd', 200, 400); w.nies('Warstwy', 100, 700); assert.equal(w.p[1].style.wez.left, '0px'); assert.equal(w.p[0].at['data-jk-kolumna'], w.p[1].at['data-jk-kolumna']); w.nies('Podgląd', 500, 400); assert.notEqual(w.p[0].at['data-jk-kolumna'], w.p[1].at['data-jk-kolumna']); assert.deepEqual([w.p[1].style.wez.left, w.p[0].style.wez.left], ['0px', '280px']);
+  const s = kolumna(); s.p[1].tresc = 2000; s.klatka(); const b = s.rama('Klatki'), v = b.attachShadow ? s.ramy().find((r) => r.b.textContent === 'Klatki') : b, przed = s.wys(); v.v.onpointerdown({ button: 0, pointerId: 1, clientY: 672 }); v.v.onpointermove({ clientY: 612 }); v.v.onpointerup(); assert.deepEqual(s.wys(), [przed[0], przed[1] - 60, przed[2] + 60], 'granica idzie za ręką także wtedy, gdy treści jest za dużo'); s.nies('Podgląd', 1100, 30); assert.deepEqual(s.wys(), [przed[0], przed[1] - 60, przed[2] + 60], 'puszczony na swoim miejscu niczego nie kasuje');
+});
+
+test('KG20. zapis niesie to, czego akurat nie widać, i otwartą zakładkę; po Tab jest droga powrotu dla myszy, a narzędzie, które samo schowało panele, nie zostaje gołe', () => {
+  const k = kolumna(); k.rama('Warstwy').k.onclick(); k.p[1].hidden = true; k.klatka(); k.rama('Podgląd').k.onclick(); assert.equal(k.wyslane.at(-1).panele.k1.z, true, 'ukryty panel zostaje w zapisie'); k.powiedz({ jaskinia: 1, type: 'panele', panele: { pozniej: { z: true, r: 300 } } }); k.rama('Podgląd').k?.onclick?.(); k.klik('Podgląd'); assert.deepEqual(k.wyslane.at(-1).panele.pozniej, { z: true, r: 300 }, 'i zapis panelu, którego jeszcze nie ma');
+  const d = kolumna(); for (const n of ['Podgląd', 'Warstwy', 'Klatki']) d.nies(n, 700, 790); d.klik('Warstwy'); assert.equal(d.wys().filter(Boolean).length, 1); const z = d.wyslane.at(-1).panele, nowe = kolumna(); nowe.powiedz({ jaskinia: 1, type: 'panele', caly: true, panele: z }); nowe.klatka(); assert.deepEqual(nowe.wys(), d.wys(), 'na dole wraca ta zakładka, którą zostawił'); assert.ok(nowe.wys()[1] > 0);
+  const t = kolumna(); t.klawisz('Tab', { preventDefault() {} }); const wroc = t.body.dzieci.find((e) => e.tagName === 'JK-WROC'); assert.ok(wroc && /Tab/.test(wroc.title)); wroc.onclick(); assert.deepEqual([t.prawo(), t.body.dzieci.some((e) => e.tagName === 'JK-WROC')], ['280px', false]); t.klawisz('Tab', { preventDefault() {} }); for (const p of t.p) p.hidden = true; t.klatka(); for (const p of t.p) p.hidden = false; t.klatka(); assert.equal(t.prawo(), '280px', 'następny kafel nie otwiera się bez paneli');
+  const m = kolumna(); m.klawisz('Tab', { cel: { tagName: 'BUTTON' }, preventDefault() { this.wziety = 1; } }); assert.equal(m.prawo(), '', 'po kliknięciu myszą w guzik Tab dalej chowa');
+});
+
+test('KG21. druga runda ataku (27 XII): Tab obchodzi formularz, kolumna trzyma swój rząd, zakładka puszczona ręką wraca, a układ z powitania nie jest gestem', () => {
+  const f = kolumna(), pole = { tagName: 'INPUT', type: 'text' }; let wziete = 0; const tab = (cel) => f.klawisz('Tab', { cel, preventDefault() { wziete++; } }); tab(pole); tab({ tagName: 'BUTTON' }); assert.deepEqual([wziete, f.prawo()], [0, '280px'], 'z pola na guzik i dalej: to chodzenie klawiaturą'); f.sluchacze.pointerdown[0]({}); tab({ tagName: 'BUTTON' }); assert.deepEqual([wziete, f.prawo()], [1, '']);
+  const k = kolumna(1600, 800), prawa = () => k.p.map((e) => parseInt(e.style.wez.right)); k.nies('Warstwy', 900, 400); k.nies('Podgląd', 900, 400); assert.deepEqual(prawa(), [560, 280, 0]); k.nies('Klatki', 900, 700); assert.deepEqual([k.p[0].at['data-jk-kolumna'] === k.p[2].at['data-jk-kolumna'], prawa()], [true, [280, 0, 280]], 'kolumna, na którą coś położył, nie przeskakuje');
+  const s = stronaDlaPaneli(1600, 800), a = s.panel('prawy', { 'data-jk-nazwa': 'A' }), b = s.panel('prawy', { 'data-jk-nazwa': 'B' }); s.klatka(); const gora = s.ramy().find((r) => r.b.textContent === 'A').h, nies = (x, y) => { gora.onpointerdown({ button: 0, pointerId: 1, clientX: 1400, clientY: 10, target: gora }); gora.onpointermove({ clientX: x, clientY: y }); gora.onpointerup(); s.klatka(); }; assert.deepEqual([a.style.wez.right, b.style.wez.right], ['0px', '260px']); nies(1420, 30); assert.equal(a.style.wez.right, '0px', 'puszczony na sobie zostaje'); nies(900, 300); assert.deepEqual([a.style.wez.right, b.style.wez.right], ['260px', '0px'], 'a puszczony bliżej pracy tam staje');
+  const d = kolumna(); d.nies('Podgląd', 700, 790); d.nies('Klatki', 700, 790); assert.ok(d.wys()[2] > 0); const z = d.wyslane.at(-1).panele, n = kolumna(); n.powiedz({ jaskinia: 1, type: 'panele', panele: z }); n.klatka(); assert.deepEqual(n.wys(), d.wys(), 'otwarta jest ta, którą położył'); assert.equal(n.zdarzenia.filter((x) => x.type === 'jk:panel').length, 0); n.powiedz({ jaskinia: 1, type: 'panele', caly: true, panele: z }); assert.equal(n.zdarzenia.filter((x) => x.type === 'jk:panel').length, 0, 'powitanie nie jest gestem'); n.powiedz({ jaskinia: 1, type: 'panele', caly: true, reka: true, panele: z }); assert.ok(n.zdarzenia.some((x) => x.type === 'jk:panel'));
 });
 
 // Skrypt domu w sztucznej ramce: nasłuchy, rodzic, zegar i klatka pod ręką.
