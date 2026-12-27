@@ -26,6 +26,7 @@
 import { WSTAWKA_PANELI, maPanele } from './klocki-panele.mjs';
 import { WSTAWKA_REKI, maReke } from './klocki-reka.mjs';
 import { WSTAWKA_PLIKU, maPlik } from './klocki-plik.mjs';
+import { WSTAWKA_POLECEN, maPolecenia } from './klocki-polecenia.mjs';
 import { WSTAWKA_PRACY, maPrace } from './klocki-praca.mjs';
 import { WSTAWKA_PODEPNIJ, maPodepnij } from './klocki-podepnij.mjs';
 import { WSTAWKA_POSTOJU, maZegar } from './klocki-postoj.mjs';
@@ -224,6 +225,6 @@ export function zKlockami(html, moduly = null, bez = []) {
   if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
   const calosc = moduly ? html + '\n' + Object.values(moduly).map((m) => m.tekst).join('\n') : html, gra = moduly ? zModulami(html, moduly, bibliotekiDla(calosc), odciskStrony(html), bez) : null;
   // postój idzie przed wszystkim: kto bierze klatkę albo budzik później, także moduły, ma już ten, który umie stanąć
-  const wstawka = (maZegar(calosc) ? WSTAWKA_POSTOJU : '') + (gra ? gra.wstawka : mapaBibliotek(html)) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(calosc) ? WSTAWKA_PANELI : '') + (maReke(calosc) ? WSTAWKA_REKI : '') + (maPlik(calosc) ? WSTAWKA_PLIKU : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maKroj(calosc) ? WSTAWKA_KROJOW : '') + (maOkno(calosc) || maPodepnij(calosc) ? WSTAWKA_OKNA : '') + (maPrace(calosc) || maPodepnij(calosc) ? WSTAWKA_PRACY : '') + (maPodepnij(calosc) ? WSTAWKA_PODEPNIJ : '');
+  const wstawka = (maZegar(calosc) ? WSTAWKA_POSTOJU : '') + (gra ? gra.wstawka : mapaBibliotek(html)) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(calosc) ? WSTAWKA_PANELI : '') + (maReke(calosc) ? WSTAWKA_REKI : '') + (maPlik(calosc) ? WSTAWKA_PLIKU : '') + (maPolecenia(calosc) ? WSTAWKA_POLECEN : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maKroj(calosc) ? WSTAWKA_KROJOW : '') + (maOkno(calosc) || maPodepnij(calosc) ? WSTAWKA_OKNA : '') + (maPrace(calosc) || maPodepnij(calosc) ? WSTAWKA_PRACY : '') + (maPodepnij(calosc) ? WSTAWKA_PODEPNIJ : '');
   return wGlowe(gra ? gra.html : html, wstawka);
 }

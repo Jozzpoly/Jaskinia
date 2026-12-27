@@ -103,6 +103,7 @@ const dshort = d => (prefs.lang === 'en' ? DSHORT_EN : DSHORT).format(d);
 
 /* ---------- icons: 16×16, stroked with currentColor ---------- */
 const ICONS = {
+  suwak: 'M2.5 5h11 M2.5 11h11 M6 3.4v3.2 M10.5 9.4v3.2',
   splitRow: 'M2.5 3.5h11v9h-11z M8 3.5v9',
   splitCol: 'M2.5 3.5h11v9h-11z M2.5 8h11',
   float: 'M5.5 5.5V2.5h8v7h-3 M2.5 6.5h8v7h-8z',

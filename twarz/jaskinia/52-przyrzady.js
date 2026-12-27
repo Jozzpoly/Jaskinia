@@ -158,11 +158,12 @@ addEventListener('message', ev => {
   if (d.type === 'skrot' && document.activeElement !== e.frame && !rekaWOknie(e)) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
   if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
     if (e.gosc && d.co === 'calosc') toggleMax(e.id);
-    else if (d.co === 'skocz') skoczDo(); // Ctrl+K in a tool is the same Ctrl+K (59d-skocz.js)
+    else if (d.co === 'skocz') skoczZOkna(e); // Ctrl+K in a tool is the same Ctrl+K, with what this very tool can do on top (59d-skocz.js)
     else if (e.gosc && d.co === 'wroc' && L.max === e.id && L.lens) toggleMax(e.id);
     return;
   }
   if (d.type === 'rzecz') { rzeczZOkna(e, d); return; } // a thing he carries out of this tool, and the answer of the one under his hand (58e-z-okna.js)
+  if (d.type === 'polecenia') { polecenieOd(e, d); return; } // what this tool can do, asked for a moment ago (59d-skocz.js)
   if (d.type === 'panele') { if (rekaTu(e) || document.activeElement === e.frame) paneleOdNarzedzia(e, d); return; } // how he set the panels inside this tool: the window keeps it (48-panele.js); only from under his hand, a tool in the background sets nothing
   if (d.type === 'panele?') { if (rekaTu(e) || document.activeElement === e.frame) ukladyPaneliMenu(e, d); return; } // the right button on the bar of a panel: his layouts of this tool
   if (d.type === 'portret') { if (e.gosc) portretZOkna(e, d); return; } // the picture of a work, asked for a moment ago (52b-prace.js)
