@@ -282,7 +282,7 @@ function koniecOgladania(id, klawisz = false) {
   const z = o.z && L.wins[o.z] ? o.z : null;
   L.lens = false; L.max = z && o.max ? z : null; L.focus = z;
   afterChange();
-  if (zmienil) jtoast(t('Zamknięte: „{0}”. To, co tam zmieniłeś, leży w Warsztacie, w „Niezapisanych”.', w.st.praca ? w.st.praca.nazwa : ''), { label: t('Wróć do tego'), act: () => { L.wins[id] = w; L.floats.push(f); L.max = id; L.lens = true; afterChange(); focusWin(id); } }, 9000);
+  if (zmienil) jtoast(t('Zamknięte: „{0}”. To, co tam zmieniłeś, leży w Warsztacie, na półce „Tylko w tej przeglądarce”.', w.st.praca ? w.st.praca.nazwa : ''), { label: t('Wróć do tego'), act: () => { L.wins[id] = w; L.floats.push(f); L.max = id; L.lens = true; afterChange(); focusWin(id); } }, 9000);
 }
 const podmienLisc = (n, stary, nowy) => (!n ? n : n.t === 'w' ? (n.id === stary ? { ...n, id: nowy } : n) : { ...n, a: podmienLisc(n.a, stary, nowy), b: podmienLisc(n.b, stary, nowy) });
 /* „Buduj dalej na tej”: the version he looks at takes the place of his window; nothing reloads, Ctrl+Z gives his window back */
@@ -599,7 +599,7 @@ function pracaRuszona(e, d) {
   if (w && w.st.nowa && d.state !== null) { delete w.st.nowa; persist(); } // from now on this window has its own memory
   if (d.nowa === true && e.mowila && e.pracaZmieniona && guestMemory) { // the island before „Nowa wyspa” lay nowhere else
     guestMemory.odloz(hostWindow(e), newWinId() + '-odlozona').catch(() => {});
-    jtoast(t('To, co tu było, leży w Warsztacie, w „Niezapisanych”.'), null, 6000);
+    jtoast(t('To, co tu było, leży w Warsztacie, na półce „Tylko w tej przeglądarce”.'), null, 6000);
   }
   if (p && (d.state === null || d.nowa === true)) odczepPrace(e);
   else if (p && e.pracaBrak) { odczepPrace(e); jtoast(t('To, co tu budujesz, jest nową pracą. „{0}” leży w Jaskini, jak była.', p.nazwa), null, 9000); }

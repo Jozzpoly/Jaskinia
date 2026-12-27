@@ -239,7 +239,8 @@ export function rozdzielSciany(x, roz, { gestosc: G = 1 } = {}) { // gestosc 2: 
 /* ---------- model w teksturach z pracy ----------
    Materiały z 'jaskinia/modele' mówią, której teksturze pliku odpowiadają (userData.tekstura). Dostają obraz kafla, a z map jego relief, połysk i światło, tak samo jak bryły w `oblep` */
 // który kafel nosi która tekstura; ze stanem i chwilą (ms): która klatka stoi teraz, każda animacja w swoim tempie
-export const gdzieModelu = (m, st = null, ms = 0) => Object.fromEntries(((m && m.tekstury) || []).map((t) => [t.i, st ? klatkaW(st, t.kafel, ms) : t.kafel]));
+// `skorka` (numer albo nazwa z m.skorki, 'jaskinia/skorki'): ten sam model w innym malowaniu, więc z jednego pliku stoi obok siebie dziesięć różnych
+export const gdzieModelu = (m, st = null, ms = 0, skorka = null) => { const na = (skorka && m && Array.isArray(m.skorki) && m.skorki.find((q) => q && (q.id === skorka || q.nazwa === skorka))?.na) || {}, w = (k) => (na[k] && (!st || kafel(st, na[k])) ? na[k] : k); return Object.fromEntries(((m && m.tekstury) || []).map((t) => [t.i, st ? klatkaW(st, w(t.kafel), ms) : w(t.kafel)])); };
 export function ubierz(THREE, obiekt, gdzie0 = {}) {
   const na = new Map(), obrazy = new Map(), T = new Map(), ubrane = new Set(); let gdzie = { ...gdzie0 }, byl = null; // na: tekstura pliku → jej materiały; obrazy: kafel → jego tekstury na karcie; T: który stoi teraz na której
   obiekt.traverse((x) => { if (x.isMesh) for (const m of [].concat(x.material)) { const i = m && m.userData ? m.userData.tekstura : undefined; if (i === undefined) continue; if (!na.has(i)) na.set(i, new Set()); na.get(i).add(m); } });
