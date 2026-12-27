@@ -34,12 +34,13 @@ export function utworzDrabine({ pelna = false, stalaSkala = 0, naZmiane = null }
       if (!pewny) { zle = 0; return false; } // spóźniony rAF bez czekania na GPU: brak pomiaru karty, przerywa serię i nie zbija jakości
       dobre = 0;
       if (szczebel === 0) { zle = 0; return false; } // na samym dnie nie ma dokąd zejść — nie podbijamy kary do 60 s
-      const prog = dostawa ? (ms > 240 ? 4 : 12) : (ms > 300 ? 2 : 3);
+      const lagod = dostawa && szczebel > 2;
+      const prog = lagod ? (ms > 240 ? 4 : 12) : (ms > 300 ? 2 : 3);
       if (++zle < prog) return false;
       zle = 0;
       sufit = szczebel;
       sufitDo = teraz + (kara = Math.min(kara * 2, 60000));
-      return naSzczebel(szczebel - (!dostawa && ms > 300 ? 2 : 1));
+      return naSzczebel(szczebel - (!lagod && ms > 300 ? 2 : 1));
     }
     zle = 0;
     if (strona > 12) return false;

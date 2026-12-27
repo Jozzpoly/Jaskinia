@@ -97,3 +97,15 @@ test('DR5. poprawki drugiej linii Kornika: !pewny przerywa serię zle, a na dnie
   assert.equal(d2.kara, karaNaDnie, 'na samym dnie kara nie rośnie dalej');
   assert.equal(d2.sufit, sufitNaDnie, 'na samym dnie sufit nie spada na 0');
 });
+
+test('DR6. na starcie (szczebel <= 2, już oszcz=2) słaba maszyna/SwiftShader schodzi od razu nawet podczas dostawy', () => {
+  const d = utworzDrabine();
+  let t = 0;
+  d.krok(350, 0, { pewny: true, dostawa: true, teraz: (t += 350) });
+  d.krok(350, 0, { pewny: true, dostawa: true, teraz: (t += 350) });
+  // 2 klatki po 350 ms mimo dostawa=true -> natychmiast spada z szczebel=2 na szczebel=0 (skala 0.25)
+  d.krok(350, 0, { pewny: true, dostawa: true, teraz: (t += 350) });
+  d.krok(350, 0, { pewny: true, dostawa: true, teraz: (t += 350) });
+  assert.equal(d.szczebel, 0, 'SwiftShader spada na 0.25 bez zwłoki na starcie');
+  assert.equal(d.skala, 0.25);
+});
