@@ -133,6 +133,8 @@ dane są inne, więc liczby mogą się różnić; trzy próby mapy sprawdziłem 
 | [`polka-do-okna.cjs`](polka-do-okna.cjs) | Model z półki „Materiałów” i plik z domu puszczone prosto na narzędzie; Alt i okno, które nie bierze, dają okno jak dawniej |
 | [`praca-w-rece.cjs`](praca-w-rece.cjs) | Cała praca z „Warsztatu” puszczona na narzędzie, które zna jej format; okno wie, którą pracą jest |
 | [`wybor-pliku.cjs`](wybor-pliku.cjs) | „Obrazek z dysku…” wybrany po siedmiu sekundach namysłu dalej otwiera wybór pliku |
+| [`prawdziwa-mysz/rzeczy-jaskini.cjs`](prawdziwa-mysz/rzeczy-jaskini.cjs) | Obrazek z Rozmowy i model z półki „Materiałów” pod prawdziwą myszą systemu; tylko na maszynie |
+| [`prawdziwa-mysz/reka-przez-okna.cjs`](prawdziwa-mysz/reka-przez-okna.cjs) | Ta sama ręka pod prawdziwą myszą systemu, w prawdziwym Chrome i z oknami w osobnych procesach; puszcza ją maszyna (`prawdziwa-mysz.yml`), nigdy czyjś komputer |
 | [`przez-okna-atak.cjs`](przez-okna-atak.cjs) | Co znalazła w tym obca ręka: klik z drgnięciem dłoni, Esc, okno, które nie zna przeciągania, półka przerysowana w trakcie, dwie rzeczy naraz, zły pędzel, wąskie okno z myszą |
 | [`przez-okna-napor.cjs`](przez-okna-napor.cjs) | Ta sama ręka pod naporem: puszczenie przed odpowiedzią okna, okno pod ręką albo okno źródła znikające w pół ruchu, zmiana zakładki, dziesięć niesień pod rząd; nic nie wisi na ekranie, a rzecz wchodzi raz albo wcale |
 | [`hodowla.cjs`](hodowla.cjs) | „Hodowla” w „Teksturach”: 24 różne próbki z genów, ręka nad próbką pokazuje ją na murze bez ruszania pracy, z zaznaczonych wyrastają następne, próbka wchodzi jako kafel i jako pędzel, a panel położony na dole robi się szeroką półką |

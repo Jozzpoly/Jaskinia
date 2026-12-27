@@ -34,15 +34,21 @@ function rzeczZOkna(e, d) {
   if (typeof d.x !== 'number' || typeof d.y !== 'number') return;
   const p = niesPunkt(e, d.x, d.y); N.S.x = p.x; N.S.y = p.y; N.S.alt = !!d.alt;
   if (d.co === 'rusz') { niesPytaj(); rekaRysuj(N.S, p.x, p.y); return; }
-  const cel = niesGdzie(N); if (cel) cel.tam = niesTam(cel); niesKoniec();
+  const cel = niesGdzie(N); if (cel) cel.tam = niesTam(cel, N.e); niesKoniec();
   if (d.co === 'pusc') { niesDaj(N, cel, d); return; }
   if (d.co !== 'czekaj' || !cel) return; // „czekaj”: he has let go, the tool is still making the file. Where it goes is settled now, and his hand is free for the next thing
   const w = { N, cel }; NIES_DROGA.set(klucz, w); setTimeout(() => { if (NIES_DROGA.get(klucz) === w) jtoast(t('Przygotowuję: {0}', N.S.opis.nazwa)); }, 500); setTimeout(() => { if (NIES_DROGA.get(klucz) !== w) return; NIES_DROGA.delete(klucz); jtoast(t('Nie udało się przygotować: {0}', N.S.opis.nazwa)); }, 24000);
 }
 function niesZacznij(N) { niesie = { nad: null, czeka: 0, tips: B.HOOK.noTips, ...N }; B.HOOK.noTips = true; B.untip?.(); }
-/* Where the thing is let go is said by the tool, and a tool may be wrong or lie: a plain press in one window, with nothing carried, pushed a tile into another (the second line, 27 Dec). So the page asks the
-   browser itself: once the button is up, the mouse stands over the very window or place that is to get the thing. Thirty frames, because the browser says it a moment after the hand; by the clock a slow computer would lose the thing */
-async function niesTam(cel) { const el = cel.e ? cel.e.frame : cel.el; for (let i = 0; i < 30; i++) { if (el.matches(':hover')) return true; await new Promise(ok => { const t0 = setTimeout(ok, 120); requestAnimationFrame(() => { clearTimeout(t0); setTimeout(ok, 0); }); }); } return false; }
+/* Where the thing is let go is said by the tool, and a tool may be wrong. So the page asks the browser too, but believes it only when it knows: where every tool lives in a process of its own (Chrome, Edge and Opera on a
+   computer), the page hears nothing of a mouse that a tool holds, and after the button is up it still shows the place from before the carry, until the mouse moves by a pixel. Asked strictly, it refused every thing he
+   let go with a still hand, and nobody's trial saw it, because the trials ran with that isolation switched off (27 Dec, a real mouse on a real screen). So: over the target, yes; over the window it came from or nowhere,
+   the browser does not know, and the hand is believed; over anything else, no. Frames and not milliseconds: the browser says it with the next one */
+async function niesTam(cel, skad) {
+  const el = cel.e ? cel.e.frame : cel.el, klatka = () => new Promise(ok => { const t0 = setTimeout(ok, 120); requestAnimationFrame(() => { clearTimeout(t0); setTimeout(ok, 0); }); });
+  for (let i = 0; i < 6; i++) { if (el.matches(':hover')) return true; await klatka(); }
+  return !document.querySelector('.win:hover, #podloga:hover') || !!(skad && skad.frame.matches(':hover'));
+}
 /* whose place is under the hand: a tool's window, or the page of Jaskinia itself */
 function niesPod(x, y) {
   const el = document.elementFromPoint(x, y); if (!el) return null;
