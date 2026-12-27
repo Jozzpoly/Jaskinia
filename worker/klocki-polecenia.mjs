@@ -30,7 +30,7 @@ export function klientPolecen() {
       var suwak = rodzaj(el), tytul = String(el.title || '').replace(/\\n/g, '\n') /* w HTML nowy wiersz dymku bywa zapisany jako \\n */, w1 = czysty(tytul.split('\n')[0]), s = skrot(el, w1), n, o, g = grupa(el);
       if (el.tagName === 'INPUT' || suwak) { n = etykieta(el); o = ''; } else {
         n = napis(el); if (s && n.slice(-s.length - 1) === ' ' + s) n = n.slice(0, -s.length - 1); if (n.replace(/[^\p{L}\p{N}]/gu, '').length < 2) n = czysty(el.getAttribute('aria-label')) || w1.replace(/\s*(\([^()]*\)|,? klawisz \S+).*$/, '');
-        o = w1.replace(/\s*\([^()]*\)|,? klawisz \S+/g, '').replace(/^:\s*/, ''); if (o.slice(0, n.length) === n) o = o.slice(n.length).replace(/^\s*[:.]\s*/, ''); if (!o) o = czysty(tytul.split('\n')[1]);
+        o = w1.replace(/\s*\([^()]*\)|,? klawisz \S+/g, '').replace(/^:\s*/, ''); if (o.slice(0, n.length) === n) o = o.slice(n.length).replace(/^\s*[:.]\s*/, ''); if (!o) o = czysty(tytul.split('\n')[1]); o = o.split(/\.\s/)[0]; // cała instrukcja z dymku nie jest opisem jednego guzika (Opus Code)
       }
       if (!n || n.replace(/[^\p{L}\p{N}]/gu, '').length < 2) return; n = n.replace(/^[^\p{L}\p{N}]+/u, ''); var klucz = n + '|' + g; if (byly[klucz]) return; byly[klucz] = 1;
       var x = { nr: spis.length, n: n.slice(0, 60), o: o.slice(0, 120), k: s, g: g }, p = el.getAttribute('aria-pressed') || el.getAttribute('aria-checked'); if (el.getAttribute('data-jk-szukaj')) x.q = el.getAttribute('data-jk-szukaj').slice(0, 200); if (suwak) x.s = (suwak === 2 ? el.getAttribute('aria-valuetext') || el.getAttribute('aria-valuenow') || '' : wyjscie(el) || String(el.value)).slice(0, 20); else if (p === 'true' || (el.type === 'checkbox' && el.checked)) x.w = 1;
