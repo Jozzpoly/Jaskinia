@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { zKlockami, WSTAWKA_KLOCKOW, WERSJA_KLOCKOW, bezWebRTC, WSTAWKA_BEZ_WEBRTC, WSTAWKA_WEJSCIA, WSTAWKA_KROJOW } from './klocki-goscia.mjs';
 const ZAWSZE = WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA; // to dostaje każde narzędzie
 import { WSTAWKA_PANELI } from './klocki-panele.mjs';
+import { WSTAWKA_POLECEN, maPolecenia } from './klocki-polecenia.mjs';
 
 const ile = (s, w) => s.split(w).length - 1;
 
@@ -546,4 +547,9 @@ test('KG-K. kroje Jaskini: dostaje je kod z klasą jk albo z --jk-kroj; bajty bi
   mow({ jaskinia: 1, type: 'kroje', kroje: [{ rodzina: 'Zły', dane: 'tekst' }, krój('Recursive V')] }); assert.deepEqual(dodane.map((f) => [f.rodzina, f.weight, f.stretch, f.unicodeRange]), [['Recursive V', '300 1000', '50% 150%', 'U+0000-00FF']], 'zły odpada, dobry zostaje');
   mow({ jaskinia: 1, type: 'kroje', kroje: [krój('Drugi raz')] }); assert.equal(dodane.length, 1, 'raz na wczytanie');
   mow({ jaskinia: 1, type: 'look', kroj: { tytul: { rodzina: '"Anybody V", sans-serif' } } }); assert.equal(zmienne['--jk-kroj-tytul'], '"Anybody V", sans-serif');
+});
+
+test('KP1. spis poleceń dostaje narzędzie w wyglądzie domu, które ma guziki; gra i sam obraz nie dostają nic', () => {
+  assert.ok(zKlockami('<!doctype html><body class="jk"><button>Zapisz</button>').includes(WSTAWKA_POLECEN)); assert.ok(maPolecenia('<body class="jk ciemny"><script>el("button")</script>'));
+  for (const bez of ['<body><button>Graj</button><canvas></canvas>', '<body class="jk"><p>sam tekst</p>', '<body class="jkx"><button>a</button>']) assert.ok(!zKlockami('<!doctype html>' + bez).includes('jaskinia-polecenia'), bez);
 });
