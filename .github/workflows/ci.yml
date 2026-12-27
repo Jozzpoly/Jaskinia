@@ -1,5 +1,9 @@
 name: ci
-on: [push, pull_request]
+# Gałąź sprawdza się raz, przy zgłoszeniu; do 27 XII 2026 każdy zapis puszczał to samo dwa razy naraz
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
