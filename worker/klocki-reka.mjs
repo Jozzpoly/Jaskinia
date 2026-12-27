@@ -82,6 +82,8 @@ export function klientReki() {
   function nad(d, dt) { var el = D.elementFromPoint(d.x, d.y) || D.body || D.documentElement; if (!C || C !== el) { var byl = C; C = el; wyslij('dragenter', el, dt, d, byl); if (byl && byl.isConnected) wyslij('dragleave', byl, dt, d, el); } return el; }
   function poza(d) { if (!C) return; var el = C; C = null; if (el.isConnected) wyslij('dragleave', el, paczka(d || {}), d && typeof d.x === 'number' ? d : { x: -1, y: -1 }); }
   // Kto bierze plik, zwykle bierze w dragover każdy, a dopiero potem mówi, że tego nie umie. Swoje pole na plik ma jednak opisane (accept="image/*"): z niego wiadomo wcześniej, bez zmiany w narzędziu
+  // Rodzaj, o którym kod narzędzia nie wspomina ani słowem („tekstury/1” nad autem), nic mu nie mówi: wtedy liczy się sam plik
+  var slyszal = {}; function zna(t) { if (t === 'Files') return false; if (/^text\//.test(t)) return true; if (!(t in slyszal)) slyszal[t] = [].some.call(D.scripts, function (s) { return !/^jaskinia-(?!moduly$)/.test(s.id) && (s.src ? true : s.textContent.indexOf(t) >= 0); }); return slyszal[t]; }
   function umie(l) {
     var pola = [].slice.call(D.querySelectorAll('input[type=file]')), zn; if (!l.length || !pola.length || pola.some(function (i) { return !i.accept; })) return true;
     zn = pola.map(function (i) { return i.accept; }).join(',').toLowerCase().split(',').map(function (z) { return z.trim(); }).filter(Boolean);
@@ -95,7 +97,7 @@ export function klientReki() {
     if (d.co === 'nie') { if (N && N.nr === d.nr) { bezKliku(); koniecZdarzenie(N.el); N = null; } return; } // dom teraz nie niesie
     if (d.co === 'poza') return poza(d);
     if (d.co !== 'nad' && d.co !== 'pusc') return;
-    var dt = paczka(d), el = nad(d, dt), o = wyslij('dragover', el, dt, d), bierze = o.defaultPrevented && !o.jkNie, tak = bierze && (!!o.jkMowi || dt.types.length > 1 || umie(dt.files)), wstaje = !bierze && !o.jkNie && performance.now() < 4000; // okno otwarte przed chwilą jeszcze nie słucha: to nie jest „nie”
+    var dt = paczka(d), el = nad(d, dt), o = wyslij('dragover', el, dt, d), bierze = o.defaultPrevented && !o.jkNie, tak = bierze && (!!o.jkMowi || [].some.call(dt.types, zna) || umie(dt.files)), wstaje = !bierze && !o.jkNie && performance.now() < 4000; // okno otwarte przed chwilą jeszcze nie słucha: to nie jest „nie”
     if (d.co === 'nad') return mow('bierze', { nr: d.nr, tak: wstaje ? null : tak, mowi: String((o.jkNie || o.jkMowi || '')).slice(0, 120) });
     if (wstaje) return setTimeout(function () { przyjmij(d); }, 150);
     if (!tak) { poza(d); return mow('wziete', { nr: d.nr, tak: false }); }
