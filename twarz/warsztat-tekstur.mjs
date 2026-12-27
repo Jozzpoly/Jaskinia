@@ -3,7 +3,7 @@
 // Jozz, 25 XII, 04:55: „nie wolno nam isć naiwnie jak w dotychczasowych narzedziach i edytorach, bedziemy budować profesionalne narzedzia na najwyzszej półce”.
 //
 // Każda funkcja zmieniająca bierze stan z p.zmien: p.zmien('Obrót', (s) => { … }). Nic tu nie wie o ekranie ani o domu.
-import { PUSTY, TRYBY, MAPY, SPOKOJ, kafel, rozmiar, klucz, znak, rgba, barwaZ, jasnosc, barwyKafla, piksele, wiersz, warstwyKafla, maluj, mapa, znakBarwy, pierwszaZ, klatkiZ, malujaBarwami, kafelZ } from './tekstury.mjs'; import { PEDZLE, rozsyp, labZ } from './pedzle.mjs';
+import { PUSTY, TRYBY, MAPY, SPOKOJ, kafel, rozmiar, klucz, znak, rgba, barwaZ, jasnosc, barwyKafla, piksele, wiersz, warstwyKafla, maluj, mapa, znakBarwy, pierwszaZ, klatkiZ, malujaBarwami, kafelZ, mniejBarw, NAJWIECEJ_BARW } from './tekstury.mjs'; import { PEDZLE, rozsyp, labZ } from './pedzle.mjs';
 export { TRYBY, MAPY, SPOKOJ, maluj, mapa };
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), zaw = (v, m) => ((v % m) + m) % m;
@@ -23,7 +23,10 @@ export function usunWarstwe(s, id, wid) { const k = kafel(s, id); if (!maWarstwy
 // jedna warstwa, zwykła, pełna i widoczna, to po prostu kafel: zapis wraca do tego, jaki był przed warstwami
 function prosty(k) { const [w] = k.warstwy; if (k.warstwy.length === 1 && (w.moc == null || w.moc >= 100) && (!w.tryb || w.tryb === 'zwykla') && !w.ukryta) { k.px = w.px || {}; delete k.warstwy; } }
 // RGBA → wiersze znaków tego kafla; barwy, których nie miał, dochodzą
-export function naZnaki(s, id, dane, w, h) { const na = new Map(), px = {}; for (let y = 0; y < h; y++) { let t = ''; for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (!dane[i + 3]) { t += PUSTY; continue; } const b = barwaZ(dane[i], dane[i + 1], dane[i + 2], dane[i + 3]); if (!na.has(b)) na.set(b, znakBarwy(s, id, b)); t += na.get(b); } px[klucz(y)] = t; } return px; }
+// nowe barwy dostają znaki za jednym razem: pytanie o każdą z osobna przepisywało paletę tyle razy, ile obraz ma barw
+export function naZnaki(s, id, dane0, w, h) { const k0 = kafel(s, id), k = (k0.klatkaZ && kafel(s, k0.klatkaZ)) || k0, pal = { ...barwyKafla(s, k0) }, zn = new Map(), nowe = {}, px = {}; for (const [z, b] of Object.entries(pal)) if (!zn.has(b.toLowerCase())) zn.set(b.toLowerCase(), z);
+  const { d: dane } = mniejBarw(dane0, Math.max(256, Math.min(NAJWIECEJ_BARW, 40000 - zn.size))), u = new Uint32Array(dane.buffer), na = new Map(); let n = 0; const daj = (i) => { const b = barwaZ(dane[i], dane[i + 1], dane[i + 2], dane[i + 3]); let z = zn.get(b); if (z === undefined) { while (znak(n) in pal) n++; z = znak(n); pal[z] = nowe[z] = b; zn.set(b, z); } return z; };
+  for (let y = 0; y < h; y++) { let t = ''; for (let x = 0; x < w; x++) { const i = y * w + x; if (!dane[i * 4 + 3]) { t += PUSTY; continue; } let z = na.get(u[i]); if (z === undefined) na.set(u[i], (z = daj(i * 4))); t += z; } px[klucz(y)] = t; } if (n || Object.keys(nowe).length) k.barwy = { ...(k.barwy || {}), ...nowe }; return px; }
 export function splaszcz(s, id) { const k = kafel(s, id); if (!maWarstwy(k)) return false; const [w, h] = rozmiar(s, k); k.px = naZnaki(s, id, piksele(s, k), w, h); delete k.warstwy; return true; }
 export function scalWDol(s, id, wid) {
   const k = kafel(s, id), l = maWarstwy(k) ? k.warstwy : [], i = l.findIndex((x) => x.id === wid); if (i < 1) return null; const [w, h] = rozmiar(s, k), dol = l[i - 1], gora = l[i];

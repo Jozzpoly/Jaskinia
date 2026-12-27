@@ -50,12 +50,24 @@ export function piksele(st, k, warstwy = warstwyKafla(k)) { // RGBA kafla; z war
   }
   return out;
 }
+// Barwa to jeden znak, a znaków jest skończona liczba: zdjęcie na teksturze potrafi mieć ich pół miliona i powyżej 45 tysięcy różne barwy dostawały ten sam znak. Ponad NAJWIECEJ_BARW skala robi się więc odrobinę
+// grubsza, aż się zmieszczą (`krok` 2 to różnica o jeden na 255). W pliku modelu zostają prawdziwe barwy wszędzie, gdzie nikt nie malował: `zWlasnymi` oddaje im to, co leżało w oryginale
+export const NAJWIECEJ_BARW = 16000;
+export function mniejBarw(dane, ile = NAJWIECEJ_BARW) {
+  for (let krok = 1; ; krok *= 2) {
+    const d = new Uint8ClampedArray(dane), u = new Uint32Array(d.buffer), jest = new Set(); if (krok > 1) { const t = Uint8ClampedArray.from({ length: 256 }, (_, v) => Math.round(v / krok) * krok); for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; d[i] = t[d[i]]; d[i + 1] = t[d[i + 1]]; d[i + 2] = t[d[i + 2]]; d[i + 3] = t[d[i + 3]] || 1; } }
+    for (let i = 0; i < u.length && jest.size <= ile; i++) if (d[i * 4 + 3]) jest.add(u[i]); if (jest.size <= ile) return { d, krok };
+  }
+}
+export function zWlasnymi(d, byl) { const { d: gr, krok } = mniejBarw(byl); if (krok === 1 || d.length !== byl.length) return d; const a = new Uint8ClampedArray(d), x = new Uint32Array(a.buffer), y = new Uint32Array(gr.buffer), z = new Uint32Array(new Uint8ClampedArray(byl).buffer); for (let i = 0; i < x.length; i++) if (x[i] === y[i]) x[i] = z[i]; return a; }
 // z obrazka: barwy od najciemniejszej, więc „a” to zawsze najciemniejsza, a sąsiednie litery to sąsiednie odcienie
-export function kafelZ(dane, w, h, { id, nazwa, barwy: znane = {} }) {
-  const ile = new Map(); for (let i = 0; i < w * h; i++) if (dane[i * 4 + 3]) { const b = barwaZ(dane[i * 4], dane[i * 4 + 1], dane[i * 4 + 2], dane[i * 4 + 3]); ile.set(b, (ile.get(b) || 0) + 1); }
-  const nowe = [...ile.keys()].filter((b) => !Object.values(znane).includes(b)).sort((a, b) => jasnosc(a) - jasnosc(b)), barwy = {}, na = new Map(Object.entries(znane).map(([z, b]) => [b, z])); let n = 0;
-  for (const b of nowe) { while (znak(n) in znane) n++; barwy[znak(n)] = b; na.set(b, znak(n)); n++; }
-  const px = {}; for (let y = 0; y < h; y++) { let t = ''; for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; t += dane[i + 3] ? na.get(barwaZ(dane[i], dane[i + 1], dane[i + 2], dane[i + 3])) : PUSTY; } px[klucz(y)] = t; }
+export function kafelZ(dane, w, h, { id, nazwa, barwy: znane = {}, wynik = {} }) { // wynik.krok: o ile zgrubiała skala (1: wcale)
+  const caly = new Uint8ClampedArray(w * h * 4); caly.set(ArrayBuffer.isView(dane) ? dane.subarray(0, caly.length) : Array.from(dane).slice(0, caly.length)); const { d, krok } = mniejBarw(caly, Math.max(256, Math.min(NAJWIECEJ_BARW, 40000 - Object.keys(znane).length))), u = new Uint32Array(d.buffer), ile = new Map(); // barwa jako liczba → jej zapis
+  wynik.krok = krok;
+  for (let i = 0; i < u.length; i++) if (d[i * 4 + 3] && !ile.has(u[i])) ile.set(u[i], barwaZ(d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]));
+  const mam = new Set(Object.values(znane)), nowe = [...ile.values()].filter((b) => !mam.has(b)).map((b) => [b, jasnosc(b)]).sort((a, b) => a[1] - b[1]), barwy = {}, na = new Map(Object.entries(znane).map(([z, b]) => [b, z])); let n = 0;
+  for (const [b] of nowe) { while (znak(n) in znane) n++; barwy[znak(n)] = b; na.set(b, znak(n)); n++; }
+  const zn = new Map([...ile].map(([v, b]) => [v, na.get(b)])), px = {}; for (let y = 0; y < h; y++) { let t = ''; for (let x = 0; x < w; x++) { const i = y * w + x; t += d[i * 4 + 3] ? zn.get(u[i]) : PUSTY; } px[klucz(y)] = t; }
   return { id, nazwa, w, h, barwy, px };
 }
 export const wiersz = (st, k, y, l = warstwyKafla(k)[0]) => { const [w] = rozmiar(st, k); return String((l.px || {})[klucz(y)] || '').padEnd(w, PUSTY).slice(0, w); }; // warstwy `l`, a bez niej spodu
