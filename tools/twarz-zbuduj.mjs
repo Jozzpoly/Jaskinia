@@ -109,6 +109,8 @@ export function zbuduj() {
     'barwa.mjs': czytaj(T('barwa.mjs')),
     // plik Blockbencha tam i z powrotem i jego model w malowanych teksturach ('jaskinia/blockbench')
     'blockbench.mjs': czytaj(T('blockbench.mjs')),
+    // źródłowe obrazy .aseprite/.ase i .psd/.psb prosto z dysku ('jaskinia/obrazy-zrodla')
+    'obrazy-zrodla.mjs': czytaj(T('obrazy-zrodla.mjs')),
     // Przestrzeń: moduły ES ładowane przez import() z 54-przestrzen.js (bez zmian, jak trzy wyżej)
     ...Object.fromEntries(readdirSync(T('przestrzen')).filter((f) => f.endsWith('.mjs')).sort().map((f) => ['przestrzen/' + f, czytaj(T('przestrzen', f))])),
   };
