@@ -18,12 +18,15 @@ function rzeczZOkna(e, d) {
     const typy = arr(d.typy).filter(x => typeof x === 'string' && NIES_TYP.test(x)).slice(0, 16), pliki = niesPliki(d.pliki); if (!typy.length && !pliki.length) return;
     const obraz = typeof d.obraz === 'string' && d.obraz.length < 400000 && /^data:image\/(png|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+$/.test(d.obraz) ? d.obraz : null;
     niesie = { e, S: { opis: { nazwa: lstr(d.nazwa, 80) || t('Rzecz'), glif: 't_karta', obraz, zOkna: e.id, niesie: { typy, pliki } }, obcy: true, alt: false, x: 0, y: 0 }, nad: null, pyta: 0, czeka: false };
+    const N = niesie, f = e.frame; N.zyje = setInterval(() => { if (niesie !== N) clearInterval(N.zyje); else if (!f.isConnected || LIVE.get(e.id) !== e || e.frame !== f) niesKoniec(); }, 200); // the window it came from closed in the middle: over another frame nobody would say it
     root.classList.add('reka-niesie'); niesie.tips = B.HOOK.noTips; B.HOOK.noTips = true; B.untip?.();
     return;
   }
   if (!niesie || niesie.e !== e) return;
   if (d.co === 'odloz') { niesKoniec(); return; }
+  if (d.co === 'czekaj') { const N = niesie; N.puszczona = true; N.S.duch?.querySelector('.co')?.replaceChildren(t('chwila, przygotowuję…')); setTimeout(() => { if (niesie === N) niesKoniec(); }, 20000); return; } // he has let go, the tool is still making the file
   if (typeof d.x !== 'number' || typeof d.y !== 'number') return;
+  if (niesie.puszczona && d.co === 'rusz') return;
   const p = niesPunkt(e, d.x, d.y); niesie.S.x = p.x; niesie.S.y = p.y; niesie.S.alt = !!d.alt;
   if (d.co === 'rusz') { niesPytaj(); rekaRysuj(niesie.S, p.x, p.y); return; }
   if (d.co === 'pusc') niesPusc(d);
@@ -76,7 +79,7 @@ function niesCel(x, y, S) {
   return { mowi: t('puść: {0}', lstr(ev.jkMowi, 120) || t('położy to tutaj')), oddaj: { el: p.el } };
 }
 function niesKoniec() {
-  const N = niesie; if (!N) return; niesPoza(); niesie = null;
+  const N = niesie; if (!N) return; clearInterval(N.zyje); niesPoza(); niesie = null;
   rekaSprzatnij(N.S); root.classList.remove('reka-niesie'); B.HOOK.noTips = N.tips;
 }
 /* from which work it comes, when that work is in the house: who takes the thing may then keep it alive instead of copying it (`e.jkZ` in the drop: a tile let go on the island changes there when he paints it here) */
@@ -99,6 +102,6 @@ async function niesOddaj(d) {
   if (c && c.oddaj) { N.nad = null; niesZdarzenie('drop', c.oddaj.el, S, { dane, pliki }); }
   niesKoniec();
 }
-/* the window it came from is gone, or the button was let go where nobody heard it */
-document.addEventListener('pointermove', q => { if (niesie && (!niesie.e.frame.isConnected || (q.isTrusted && !(q.buttons & 1)))) niesKoniec(); }, true);
+/* the button was let go where the tool did not hear it. A moment of patience: its own word of letting go comes through two frames and may be behind the mouse */
+document.addEventListener('pointermove', q => { const N = niesie; if (N && !N.puszczona && !N.gasnie && q.isTrusted && !(q.buttons & 1)) { N.gasnie = true; setTimeout(() => { if (niesie === N && !N.puszczona) niesKoniec(); }, 400); } }, true);
 addEventListener('blur', () => { if (niesie && document.activeElement !== niesie.e.frame) niesKoniec(); });

@@ -3,6 +3,7 @@
 // narzedzia z myslą o kazdym innym narzedziu”. Dlatego nie ma tu nowego języka: narzędzie mówi zwykłym przeciąganiem z sieci, które zna każdy i które
 // działa też poza Jaskinią, a ten kawałek przenosi te same zdarzenia z okna do okna. Do sąsiada w piaskownicy przeglądarka ich nie podaje.
 //   Wynieść:  element draggable="true" i zwykłe dragstart: e.dataTransfer.setData('kafel/1', tekst), e.dataTransfer.items.add(new File([…], 'trawa.png', { type: 'image/png' })).
+//             Plik, który trzeba dopiero zrobić: włóż pusty o tej nazwie, a gotowe podaj w e.jkPliki = obietnica z listą plików; dom poczeka z oddaniem.
 //             Obrazek <img> da się wynieść bez niczego. Nazwa przy kursorze: data-jk-nazwa, aria-label, title albo nazwa pliku.
 //   Przyjąć:  zwykłe dragover z preventDefault() i drop. Okno, które dziś bierze plik z dysku, bierze więc też rzecz z innego okna, bez żadnej zmiany.
 //             W drop stoi też e.jkZ = { rzecz, format }, gdy praca, z której to przyszło, leży w domu: kto umie, bierze ją na żywo (jk.praca({ scena })) zamiast kopii.
@@ -36,7 +37,7 @@ export function klientReki() {
     if (el.tagName === 'IMG' && !pliki.length) { var p = plikZ(el); if (p) pliki.push(p); }
     if (!pliki.length && !Object.keys(dane).length) return;
     e.preventDefault(); // własne przeciąganie przeglądarki skończyłoby się na krawędzi tego okna
-    N = { el: el, pid: wskaz, dane: dane, pliki: pliki, x: e.clientX, y: e.clientY };
+    N = { el: el, pid: wskaz, dane: dane, pliki: pliki, potem: e.jkPliki && e.jkPliki.then ? e.jkPliki : null, x: e.clientX, y: e.clientY };
     try { el.setPointerCapture(wskaz); } catch (x) { /* wskaźnik już puszczony */ }
     try { getSelection().removeAllRanges(); } catch (x) { /* nic nie zaznaczone */ }
     mow('niose', { nazwa: nazwaZ(el, pliki), obraz: obrazZ(el), typy: Object.keys(dane), pliki: pliki.map(function (f) { return { nazwa: f.name, typ: f.type }; }), x: N.x, y: N.y });
@@ -45,10 +46,11 @@ export function klientReki() {
   addEventListener('dragstart', function () { removeEventListener('dragstart', chwyt); addEventListener('dragstart', chwyt); }, true);
   function koniec(co, e) {
     var n = N; if (!n) return; N = null; cancelAnimationFrame(czeka); czeka = 0;
-    mow(co, co === 'pusc' ? { x: e.clientX, y: e.clientY, dane: n.dane, pliki: n.pliki } : {});
+    var gdzie = co === 'pusc' && { x: e.clientX, y: e.clientY }, oddaj = function (l) { mow('pusc', { x: gdzie.x, y: gdzie.y, dane: n.dane, pliki: l }); };
+    if (!gdzie) mow(co, {}); else if (!n.potem) oddaj(n.pliki); else { mow('czekaj', gdzie); n.potem.then(function (l) { oddaj([].concat(l || [])); }, function (x) { console.error(x); mow('odloz', {}); }); }
     try { n.el.releasePointerCapture(n.pid); } catch (x) { /* już puszczony */ }
     if (co === 'pusc') { var f = function (x) { x.preventDefault(); x.stopImmediatePropagation(); }; addEventListener('click', f, { capture: true, once: true }); setTimeout(function () { removeEventListener('click', f, true); }, 60); } // koniec niesienia to nie klik
-    if (co === 'pusc') { konczy(); oddana = n.el; setTimeout(function () { if (oddana === n.el) konczy(); }, 5000); } else n.el.dispatchEvent(new DragEvent('dragend', { bubbles: true })); // po „puść”: najpierw drop, potem dragend, jak w przeglądarce
+    if (co === 'pusc') { konczy(); oddana = n.el; setTimeout(function () { if (oddana === n.el) konczy(); }, n.potem ? 25000 : 5000); } else n.el.dispatchEvent(new DragEvent('dragend', { bubbles: true })); // po „puść”: najpierw drop, potem dragend, jak w przeglądarce
   }
   function konczy() { var el = oddana; oddana = null; if (el) el.dispatchEvent(new DragEvent('dragend', { bubbles: true })); }
   addEventListener('pointermove', function (e) { if (!N || e.pointerId !== N.pid) return; if (!(e.buttons & 1)) return koniec('odloz'); if (e.buttons & 2) return koniec('odloz'); N.x = e.clientX; N.y = e.clientY; N.alt = e.altKey; if (!czeka) czeka = requestAnimationFrame(function () { czeka = 0; if (N) mow('rusz', { x: N.x, y: N.y, alt: N.alt }); }); }, true);
