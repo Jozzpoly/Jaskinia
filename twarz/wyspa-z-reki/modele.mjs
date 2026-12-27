@@ -23,13 +23,15 @@ export function zGrupy(o) {
   if (!czesci.length) throw new Error('nie ma w nim żadnej bryły'); return { czesci, pudlo };
 }
 
-// Bryła do chodzenia i do cienia: kostki tam, gdzie przechodzi któryś trójkąt. Na wóz da się wejść, a przez ścianę nie przejść. Kostka jest drobniejsza w małym modelu, najwyżej 72 na najdłuższy bok.
-export function kostkiZ(czesci, p) {
-  const dl = Math.max(p[3] - p[0], p[4] - p[1], p[5] - p[2], 0.01), k = Math.min(16, 72 / dl), o = [0, 1, 2].map((i) => Math.floor(p[i] * k) - 1), X = Math.ceil(p[3] * k) + 1 - o[0], Y = Math.ceil(p[4] * k) + 1 - o[1], Z = Math.ceil(p[5] * k) + 1 - o[2], d = new Uint8Array(X * Y * Z);
+// Kostki tam, gdzie przechodzi któryś trójkąt, najwyżej 72 na najdłuższy bok: z nich liczy się światło nieba (drobne) i po nich się chodzi (grubsze, żeby ściana nie była cieńsza od kroku).
+export function kostkiZ(czesci, p, naj = 16) {
+  const dl = Math.max(p[3] - p[0], p[4] - p[1], p[5] - p[2], 0.01), k = Math.min(naj, 72 / dl), o = [0, 1, 2].map((i) => Math.floor(p[i] * k) - 1), X = Math.ceil(p[3] * k) + 1 - o[0], Y = Math.ceil(p[4] * k) + 1 - o[1], Z = Math.ceil(p[5] * k) + 1 - o[2], d = new Uint8Array(X * Y * Z);
   for (const { f, n } of czesci) for (let t = 0; t + 2 < n; t += 3) { const a = t * LICZB, b = a + LICZB, e = b + LICZB, bok = (i, j) => Math.hypot(f[i] - f[j], f[i + 1] - f[j + 1], f[i + 2] - f[j + 2]), m = Math.max(1, Math.ceil(Math.max(bok(a, b), bok(a, e), bok(b, e)) * k * 1.5)), nx = f[a + 3] * 0.02 / k, ny = f[a + 4] * 0.02 / k, nz = f[a + 5] * 0.02 / k; // ściana leżąca równo na granicy kostek należy do tej, która jest pod nią
     for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) { const u = i / m, v = j / m, w = 1 - u - v, x = Math.floor((f[a] * w + f[b] * u + f[e] * v - nx) * k) - o[0], y = Math.floor((f[a + 1] * w + f[b + 1] * u + f[e + 1] * v - ny) * k) - o[1], z = Math.floor((f[a + 2] * w + f[b + 2] * u + f[e + 2] * v - nz) * k) - o[2]; if (x >= 0 && y >= 0 && z >= 0 && x < X && y < Y && z < Z) d[x + X * (z + Z * y)] = 1; } }
   return { d, X, Y, Z, o, k };
 }
+// Zamknięta bryła jest pełna: powietrze wlewa się z zewnątrz, a gdzie nie dojdzie, tam jest środek. Bez tego człowiek stał w skrzyni, bo ma ona tylko ściany
+export function wypelnij(S) { const { d, X, Y, Z } = S, l = [0]; if (d[0]) return S; d[0] = 2; while (l.length) { const i = l.pop(), x = i % X, z = Math.floor(i / X) % Z, y = Math.floor(i / X / Z); for (const [ok, j] of [[x > 0, i - 1], [x < X - 1, i + 1], [z > 0, i - X], [z < Z - 1, i + X], [y > 0, i - X * Z], [y < Y - 1, i + X * Z]]) if (ok && !d[j]) { d[j] = 2; l.push(j); } } for (let i = 0; i < d.length; i++) d[i] = d[i] === 2 ? 0 : 1; return S; }
 // Ile nieba widać z każdego rogu: garść promieni przez te same kostki, tak jak przy rzeczach wyspy. Bez tego model wyglądał jak wklejony: jego wnęki i spód świeciły.
 const KIER = []; { const zl = Math.PI * (3 - Math.sqrt(5)); for (let i = 0; i < 40; i++) { const y = 1 - (i + 0.5) / 40 * 2, r = Math.sqrt(1 - y * y); KIER.push([Math.cos(i * zl) * r, y, Math.sin(i * zl) * r]); } }
 export function niebemZ(czesci, S) {
@@ -40,7 +42,7 @@ export function niebemZ(czesci, S) {
 }
 // Wpis w spisie rzeczy wyspy: model stoi na swoim spodzie, w środku obrysu. Bryła liczy się od rogu kostek, tak jak przy rzeczach z kostki. Na wodzie pływa: model, który znika pod falami, wygląda jak model, który się nie wczytał.
 export function zapiszModel(id, nazwa, { czesci, pudlo: p }) {
-  const S = kostkiZ(czesci, p); niebemZ(czesci, S); const srodek = [(p[0] + p[3]) / 2, p[1], (p[2] + p[5]) / 2], wys = p[4] - p[1], r = Math.max(0.2, Math.hypot(p[3] - p[0], p[5] - p[2]) / 2 * 0.8);
+  niebemZ(czesci, kostkiZ(czesci, p)); const S = wypelnij(kostkiZ(czesci, p, 8)), srodek = [(p[0] + p[3]) / 2, p[1], (p[2] + p[5]) / 2], wys = p[4] - p[1], r = Math.max(0.2, Math.hypot(p[3] - p[0], p[5] - p[2]) / 2 * 0.8);
   return (RZECZY[WZ + id] = { v: 1, n: nazwa, odm: 1, pudlo: p.slice(), srodek, r, cien: 0.4, plywa: Math.min(0.35, wys * 0.12), model: true, gotowa: { n: 0, k: S.k, srodek: srodek.map((v, i) => v - S.o[i] / S.k), siatka: S } });
 }
 // W jakiej wielkości staje. Miara z pliku zostaje (16 pikseli Blockbencha to metr), chyba że model byłby większy od polany albo mniejszy od dłoni: pliki spoza Blockbencha bywają w centymetrach.
