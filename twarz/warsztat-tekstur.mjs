@@ -21,7 +21,7 @@ export function nowaWarstwa(s, id, { nad = null, n = '', px = {}, moc, tryb } = 
 }
 export function usunWarstwe(s, id, wid) { const k = kafel(s, id); if (!maWarstwy(k) || k.warstwy.length < 2) return null; const i = k.warstwy.findIndex((x) => x.id === wid); if (i < 0) return null; k.warstwy.splice(i, 1); prosty(k); return maWarstwy(k) ? k.warstwy[Math.max(0, i - 1)].id : ''; }
 // jedna warstwa, zwykła, pełna i widoczna, to po prostu kafel: zapis wraca do tego, jaki był przed warstwami
-function prosty(k) { const [w] = k.warstwy; if (k.warstwy.length === 1 && (w.moc == null || w.moc >= 100) && (!w.tryb || w.tryb === 'zwykla') && !w.ukryta) { k.px = w.px || {}; delete k.warstwy; } }
+function prosty(k) { const [w] = k.warstwy; if (k.warstwy.length === 1 && (w.moc == null || w.moc >= 100) && (!w.tryb || w.tryb === 'zwykla') && !w.ukryta && !w.zywa) { k.px = w.px || {}; delete k.warstwy; } }
 // RGBA → wiersze znaków tego kafla; barwy, których nie miał, dochodzą
 // nowe barwy dostają znaki za jednym razem: pytanie o każdą z osobna przepisywało paletę tyle razy, ile obraz ma barw
 export function naZnaki(s, id, dane0, w, h) { const k0 = kafel(s, id), k = (k0.klatkaZ && kafel(s, k0.klatkaZ)) || k0, pal = { ...barwyKafla(s, k0) }, zn = new Map(), nowe = {}, px = {}; for (const [z, b] of Object.entries(pal)) if (!zn.has(b.toLowerCase())) zn.set(b.toLowerCase(), z);
@@ -30,7 +30,7 @@ export function naZnaki(s, id, dane0, w, h) { const k0 = kafel(s, id), k = (k0.k
 export function splaszcz(s, id) { const k = kafel(s, id); if (!maWarstwy(k)) return false; const [w, h] = rozmiar(s, k); k.px = naZnaki(s, id, piksele(s, k), w, h); delete k.warstwy; return true; }
 export function scalWDol(s, id, wid) {
   const k = kafel(s, id), l = maWarstwy(k) ? k.warstwy : [], i = l.findIndex((x) => x.id === wid); if (i < 1) return null; const [w, h] = rozmiar(s, k), dol = l[i - 1], gora = l[i];
-  dol.px = naZnaki(s, id, piksele(s, k, [{ ...dol, moc: 100, tryb: '', ukryta: 0 }, { ...gora, ukryta: 0 }]), w, h); l.splice(i, 1); const z = dol.id; prosty(k); return maWarstwy(k) ? z : '';
+  dol.px = naZnaki(s, id, piksele(s, k, [{ ...dol, moc: 100, tryb: '', ukryta: 0 }, { ...gora, ukryta: 0 }]), w, h); delete dol.zywa; l.splice(i, 1); const z = dol.id; prosty(k); return maWarstwy(k) ? z : '';
 }
 /* ---------- klatki ----------
    Kolejność to kolejność kafli w zestawie, a klatka niesie swoje id ze sobą, więc agent, który ją właśnie maluje, trafia w nią i po przestawieniu. Wyjątkiem jest pierwsza: to zawsze sam kafel, bo pod jego id pytają gry.
@@ -56,6 +56,11 @@ export function powielKafel(s, id, { odmiana = false } = {}) { // z całym ruche
 export function przepiszZ(t, z, S, w, h) {
   const uloz = (px, puste) => { const r = Array.from({ length: h }, (_, y) => [...String((px || {})[klucz(y)] || '').padEnd(w, puste)]); return Object.fromEntries(r.map((_, y) => [klucz(y), Array.from({ length: w }, (_q, x) => { const q = S[y * w + x]; return r[Math.floor(q / w)][q % w]; }).join('')])); };
   if (maWarstwy(z)) { delete t.px; t.warstwy = z.warstwy.map((l) => ({ ...JSON.parse(JSON.stringify(l)), px: uloz(l.px, PUSTY) })); } else { delete t.warstwy; t.px = uloz(z.px, PUSTY); } for (const m of Object.keys(MAPY)) if (z[m]) t[m] = uloz(z[m], SPOKOJ[m].toString(16)); else delete t[m]; return t;
+}
+// obraz kafla `z` ułożony od nowa w innej wielkości: `S` mówi, z którego piksela wziąć każdy nowy (-1: pusto). Warstwy, maski i mapy idą razem ('jaskinia/blockbench', rozdzielSciany)
+export function przelozKafel(z, S, w0, w, h) {
+  const uloz = (px, puste) => { const r = new Map(), wez = (q) => { const y = Math.floor(q / w0); let t = r.get(y); if (t === undefined) r.set(y, (t = String((px || {})[klucz(y)] || '').padEnd(w0, puste))); return t[q % w0]; }; return Object.fromEntries(Array.from({ length: h }, (_, y) => { let t = ''; for (let x = 0; x < w; x++) { const q = S[y * w + x]; t += q < 0 ? puste : wez(q); } return [klucz(y), t]; })); };
+  const t = JSON.parse(JSON.stringify(z)); t.w = w; t.h = h; if (maWarstwy(t)) for (const l of t.warstwy) { l.px = uloz(l.px, PUSTY); if (l.zywa && l.zywa.maska) l.zywa.maska = uloz(l.zywa.maska, '.'); } else t.px = uloz(t.px, PUSTY); for (const m of Object.keys(MAPY)) if (t[m]) t[m] = uloz(t[m], SPOKOJ[m].toString(16)); return t;
 }
 // kafel ze wszystkim, co jest jego: klatkami, a gdy to wzór, jego odmiany zostają i pierwsza z nich przejmuje barwy
 export function usunKafel(s, id) {
@@ -139,7 +144,7 @@ export const maskaKawalka = (c, x, y, w, h) => { const l = []; for (let j = 0; j
 // Cały kafel naraz: wszystkie warstwy i mapy. `jak`: obrót albo odbicie, albo [dx, dy]: przesunięcie z zawinięciem
 export function calyKafel(s, id, jak) {
   const k = kafel(s, id), [w, h] = rozmiar(s, k); if ((jak === 'wPrawo' || jak === 'wLewo') && w !== h) return false; const f = Array.isArray(jak) ? (t) => Array.from({ length: h }, (_, y) => { const r = [...t[zaw(y - jak[1], h)]], d = zaw(jak[0], w); return d ? [...r.slice(-d), ...r.slice(0, -d)].join('') : r.join(''); }) : (t) => NA_BOK[jak](t, w);
-  const zmien = (px, pusty) => { const n = f(Array.from({ length: h }, (_, y) => String((px || {})[klucz(y)] || '').padEnd(w, pusty).slice(0, w))), o = {}; n.forEach((t, y) => { o[klucz(y)] = t; }); return o; }; for (const l of maWarstwy(k) ? k.warstwy : [k]) l.px = zmien(l.px, PUSTY); for (const n of Object.keys(MAPY)) if (k[n]) k[n] = zmien(k[n], SPOKOJ[n].toString(16)); return true;
+  const zmien = (px, pusty) => { const n = f(Array.from({ length: h }, (_, y) => String((px || {})[klucz(y)] || '').padEnd(w, pusty).slice(0, w))), o = {}; n.forEach((t, y) => { o[klucz(y)] = t; }); return o; }; for (const l of maWarstwy(k) ? k.warstwy : [k]) { l.px = zmien(l.px, PUSTY); if (l.zywa && l.zywa.maska) l.zywa.maska = zmien(l.zywa.maska, '.'); } for (const n of Object.keys(MAPY)) if (k[n]) k[n] = zmien(k[n], SPOKOJ[n].toString(16)); return true;
 }
 
 /* ---------- barwy ---------- */

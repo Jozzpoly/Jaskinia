@@ -74,7 +74,7 @@ export const wiersz = (st, k, y, l = warstwyKafla(k)[0]) => { const [w] = rozmia
 // zmiana w s z p.zmien: piksele [[x, y, znak], …]; współrzędne poza kaflem zawijają się, więc pędzel przechodzi przez szew
 export function maluj(s, id, pkt, naWarstwie = null) { // bez warstwy: na wierzchniej
   const k = kafel(s, id); if (!k) return 0; const l = Array.isArray(k.warstwy) && k.warstwy.length ? k.warstwy.find((q) => q.id === naWarstwie) || k.warstwy.at(-1) : k, [w, h] = rozmiar(s, k), rz = new Map(); let ile = 0;
-  for (const [x0, y0, z] of pkt) { const x = ((x0 % w) + w) % w, y = ((y0 % h) + h) % h; if (!rz.has(y)) rz.set(y, [...wiersz(s, k, y, l)]); const r = rz.get(y); if (r[x] !== z) { r[x] = z; ile++; } }
+  for (const [x0, y0, z] of pkt) { const x = ((x0 % w) + w) % w, y = ((y0 % h) + h) % h; if (!rz.has(y)) rz.set(y, [...wiersz(s, k, y, l)]); const r = rz.get(y); if (r[x] !== z) { r[x] = z; ile++; } if (l.zywa) { const m = (l.zywa.maska ||= {}), t = String(m[klucz(y)] || '').padEnd(w, '.'), c = z === PUSTY ? '0' : '1'; if (t[x] !== c) { m[klucz(y)] = t.slice(0, x) + c + t.slice(x + 1); ile++; } } } // na żywej warstwie ('jaskinia/zywe-warstwy') ręka mówi „tu tak” albo „tu nie”
   if (ile) { l.px = l.px || {}; for (const [y, r] of rz) { const t = r.join(''); if (l.px[klucz(y)] !== t) l.px[klucz(y)] = t; } }
   return ile;
 }

@@ -107,6 +107,8 @@ export function zbuduj() {
     'pedzle.mjs': czytaj(T('pedzle.mjs')),
     // wybór barwy, w każdym oknie ten sam ('jaskinia/barwa'): mapa tonu i jasności, rząd od cienia do światła, nastroje, sąsiedztwo pod ręką
     'barwa.mjs': czytaj(T('barwa.mjs')),
+    // warstwy, które znają kształt modelu albo relief kafla ('jaskinia/zywe-warstwy'): błoto, śnieg, przetarcia, jasne krawędzie
+    'zywe-warstwy.mjs': czytaj(T('zywe-warstwy.mjs')),
     // plik Blockbencha tam i z powrotem i jego model w malowanych teksturach ('jaskinia/blockbench')
     'blockbench.mjs': czytaj(T('blockbench.mjs')),
     // źródłowe obrazy .aseprite/.ase i .psd/.psb prosto z dysku ('jaskinia/obrazy-zrodla')
