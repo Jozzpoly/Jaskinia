@@ -28852,6 +28852,7 @@ function renderMaterialy(box, c) {
     const d = e.detail || {};
     if (d.target === c.id && d.added?.length) { sel(d.added[0]); return; }
     if (d.target === c.id && d.show) { matAll().then(all => { if (!alive) return; const m = all.get(d.show); if (m && !m.gone) sel(d.show); else jtoast(t('Nie ma w bibliotece materiału {0}.', d.show)); }); return; }
+    if (d.added?.length && !cur && !d.other) { sel(d.added[0]); return; } // the first thing brought in stands on the stage at once
     if (d.zDysku && cur && cur.id === d.zDysku.byl && !walk) { st.sel = d.zDysku.id; c.save(); show(d.zDysku.id, true); return; } // he has just saved it in his own program
     if (cur && (d.removed || []).includes(cur.id)) {
       if (!d.other) return; // remove() picks the next one itself
