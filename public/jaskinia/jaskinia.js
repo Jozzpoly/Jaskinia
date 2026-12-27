@@ -9062,7 +9062,7 @@ const EN = {
   'Ta strona jest starsza od domu. Kliknij, a powiem, co się stanie.': 'This page is older than the house. Click, and I will say what happens.', 'Jest nowsza Jaskinia niż ta na ekranie': 'There is a newer Jaskinia than the one on the screen',
   'Układ, karteczki i niewysłany tekst zostają.': 'The layout, notes and unsent text stay.', 'To, co gra w oknie, zacznie się od nowa, a zapisana praca wróci.': 'What plays in a window starts anew, and saved work comes back.', 'Najpierw zobacz, co nowego': 'First see what is new',
   'wersja gry': 'a version of a game',
-  'Napisz do nas wszystkich…': 'Write to all of us…', 'W oknie „{0}”': 'In the window “{0}”', 'Co zrobić w „{0}” albo dokąd skoczyć…': 'What to do in “{0}”, or where to jump…', 'teraz {0}; dopisz liczbę, a tyle będzie': 'now {0}; add a number and that is what it will be', 'Tego guzika już tam nie ma.': 'That button is no longer there.',
+  'Napisz do nas wszystkich…': 'Write to all of us…', 'W oknie „{0}”: {1}, kilka liter wystarczy': 'In the window “{0}”: {1}, a few letters are enough', 'będzie {0}': 'will be {0}', 'Zapisuje się samo': 'It saves itself', 'ta praca leży w Jaskini, a każdy krok jest tam od razu': 'this work lies in Jaskinia, and every step is there at once', 'Nie ma tu nic takiego: „{0}”. Spróbuj innym słowem.': 'Nothing like that here: “{0}”. Try another word.', 'Co zrobić w „{0}” albo dokąd skoczyć…': 'What to do in “{0}”, or where to jump…', 'teraz {0}; dopisz liczbę, a tyle będzie': 'now {0}; add a number and that is what it will be', 'Tego guzika już tam nie ma.': 'That button is no longer there.',
   'Skocz do: projekt, gra, praca, rozmowa, okno…': 'Jump to: a project, game, work, talk, window…', 'Tej próby już nie ma.': 'This trial is gone.',
   'puść: na pulpit „{0}”': 'drop: onto the desk “{0}”', 'leży na: {0}': 'lies on: {0}', 'Ten pulpit jest już wyżej na tej drodze.': 'This desk is already higher up on this path.', 'pusty pulpit': 'an empty desk',
   '„{0}” na pulpit „{1}”': '“{0}” onto the desk “{1}”', '„{0}” leży na pulpicie „{1}”. Ctrl+Z oddaje.': '“{0}” lies on the desk “{1}”. Ctrl+Z gives it back.', 'Wejdź tam': 'Go in', 'Wyjdź na pulpit „{0}”': 'Out to the desk “{0}”',
@@ -16161,7 +16161,7 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
       h('span', { class: 'mi-i' }, it.probka ? h('i', { class: 'mi-pr', style: { background: it.probka } }) : it.icon ? icon(it.icon, 15) : it.checked ? icon('check', 15) : null),
       h('span', { class: 'mi-l' }, h('span', { text: it.label }), it.desc ? h('small', { text: it.desc }) : null),
       it.hint ? h('kbd', { class: 'mi-h', text: it.hint }) : it.sub ? icon('arrowR', 13, 'mi-sub') : null);
-    if (it.dopiero) { b.dataset.dopiero = '1'; b.hidden = true; } if (it.liczba) b.dataset.liczba = '1'; if (it.dubel) b.dataset.dubel = '1'; if (it.szukaj) b.dataset.szukaj = it.szukaj; if (it.co || it.projekt) b.rekaCo = it; btns.push(b); el.append(b);
+    if (it.dopiero) { b.dataset.dopiero = '1'; b.hidden = true; } if (it.liczba) { b.dataset.liczba = '1'; b.mowLiczba = it.mow; } if (it.dubel) b.dataset.dubel = '1'; if (it.szukaj) b.dataset.szukaj = it.szukaj; if (it.co || it.projekt) b.rekaCo = it; btns.push(b); el.append(b);
   }
   // anywhere in the menu (an item, a group's title, the margin): caught before it reaches what it landed on
   el.addEventListener('click', ev => { if (ev.detail > 1 && performance.now() - openedAt < 700) { ev.stopPropagation(); ev.preventDefault(); close(); opts.onDouble?.(); } }, true);
@@ -16174,10 +16174,12 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
     else if (szuk && e.target !== szuk && (e.key.length === 1 && e.key !== ' ' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.altKey) szuk.focus(); // the letter itself lands in the field
   });
   if (szuk) {
+    const brak = h('p', { class: 'mi-note mi-brak', role: 'status', hidden: true }); el.append(brak); // silence looked like a list that had not come yet (somebody else's hand, 27 Dec)
     const bezOgonkow = s => String(s).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const rysuj = () => { const q = bezOgonkow(szuk.value.trim()).split(/\s+/).filter(Boolean); el.classList.toggle('szuka', !!q.length); const widac = new Set();
       for (const b of btns) { const s = bezOgonkow(b.textContent + ' ' + (b.dataset.szukaj || '')), na = b.dataset.liczba && q.length > 1 ? q.filter(x => !/^-?\d+([.,:]\d+)?$/.test(x)) : q, /* „średnica 4”: the number is for the slider, not for its name */ on = (na.length ? na : q).every(x => s.includes(x)) && !(b.dataset.dubel && q.length) && !(b.dataset.dopiero && !q.length); b.hidden = !on; if (on) widac.add(b); }
       let glowa = null; for (const x of el.children) { if (x.classList.contains('mi-head')) { glowa = x; x.hidden = true; } else if (widac.has(x) && glowa) { glowa.hidden = false; glowa = null; } }
+      for (const b of btns) if (b.mowLiczba && !b.hidden) b.querySelector('.mi-l small').textContent = b.mowLiczba(szuk.value); brak.hidden = !q.length || !!widac.size; if (!brak.hidden) brak.textContent = t('Nie ma tu nic takiego: „{0}”. Spróbuj innym słowem.', szuk.value.trim());
       const n = q.length ? btns.filter(b => !b.hidden && !b.disabled).sort((a, b) => (bezOgonkow(b.querySelector('.mi-l span').textContent).startsWith(q[0]) ? 1 : 0) - (bezOgonkow(a.querySelector('.mi-l span').textContent).startsWith(q[0]) ? 1 : 0))[0] : null; for (const b of btns) b.classList.toggle('pod-enter', b === n); };
     szuk.addEventListener('input', rysuj);
     szuk.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); (btns.find(b => b.classList.contains('pod-enter')) || null)?.click(); } });
@@ -16231,9 +16233,14 @@ function winMenu(id, anchor, at) {
       { label: t('Odczep: osobne okno'), desc: t('zostaje przy tej pracy, możesz je postawić gdziekolwiek'), icon: 'float', act: () => bokOdczep(id) }, { label: t('Zamknij panel'), icon: 'close', hint: 'N', act: () => bokZamknij(h0) }], at);
     return;
   }
+  openMenu(anchor, winPozycje(id), at);
+}
+/* everything a window can: its own menu, and „Skocz do…” (59d-skocz.js), where „cofnij” and „zapisz” are looked for (somebody else's hand, 27 Dec) */
+function winPozycje(id) {
+  const w = L.wins[id], T = typeOf(w), fl = isFloat(id), mx = L.max === id, h0 = czyjBok(id);
   // first what this very thing can do, then what every window can: „Druga kamera” and „Drugie okno na tę samą pracę” stood at the bottom of eighteen, and those were the two he came for (24 Dec)
   const swoje = (T.menu ? T.menu(id) : []).filter(Boolean); while (swoje.length && swoje[0].sep) swoje.shift();
-  openMenu(anchor, [
+  return [
     ...swoje, swoje.length ? { sep: true } : null,
     { head: t('Okno: {0}', winTitle(id)) },
     { label: t('Zmień, co pokazuje…'), icon: T.glyph, act: () => typeMenu(id, RT.get(id).typeBtn) },
@@ -16273,7 +16280,7 @@ function winMenu(id, anchor, at) {
     !T.noZoom ? { label: t('Powiększenie 100%'), icon: 'reset', disabled: w.z === 1, act: () => setZoom(id, 1) } : null,
     { sep: true },
     { label: t('Zamknij okno'), icon: 'close', danger: true, act: () => closeW(id) },
-  ], at);
+  ];
 }
 /* the places at the edges for a hand that does not carry windows: the same as carrying one there (headDown) */
 function miejscaWMenu(id) {
@@ -31831,19 +31838,29 @@ function skoczZOkna(e) {
   POL.czeka = { e, pyta, daj }; liveTalk(e, { type: 'polecenia', co: 'jakie', pyta }); setTimeout(() => { if (POL.czeka && POL.czeka.pyta === pyta) POL.czeka = null; daj([]); }, 900); // a tool that is drawing a world may answer only between two frames
 }
 function skoczPolecenia(e, l) {
-  const kto = (e.gosc && e.gosc.id) || e.url, ost = POL.ostatnie.get(kto) || [], poz = l.slice(0, 400).filter(x => x && typeof x === 'object' && Number.isInteger(x.nr) && typeof x.n === 'string' && x.n).map(x => {
-    const n = lstr(x.n, 60), s = typeof x.s === 'string' ? lstr(x.s, 20) : null, g = lstr(x.g, 40);
-    return { label: n, desc: s !== null ? t('teraz {0}; dopisz liczbę, a tyle będzie', s) : lstr(x.o, 120) || g || null, szukaj: g, hint: lstr(x.k, 20) || null, icon: s !== null ? 'suwak' : x.w ? 'check' : null, liczba: s !== null, kolej: ost.indexOf(n), act: q => {
-      POL.ostatnie.set(kto, [n, ...ost.filter(y => y !== n)].slice(0, 8)); const ile = s !== null && /(?:^|\s)(-?\d+(?:[.,:]\d+)?)(?:\s|$)/.exec(q || ''), [h1, m1] = ile ? ile[1].split(':') : []; e.rekaT = Date.now(); e.rekaGdzieIndziej = false; // he has just chosen it: the tool may open and ask as if he had pressed the button there
-      if (L.wins[e.id]) { focusWin(e.id); if (typeof focusGame === 'function') focusGame(e.id); } liveTalk(e, { type: 'polecenia', co: 'zrob', nr: x.nr, ...(ile ? { liczba: m1 ? +h1 + m1 / 60 : parseFloat(h1.replace(',', '.')) } : {}) }); } };
+  const kto = (e.gosc && e.gosc.id) || e.url, ost = POL.ostatnie.get(kto) || [], wpisy = l.slice(0, 400).filter(x => x && typeof x === 'object' && Number.isInteger(x.nr) && typeof x.n === 'string' && x.n), ile = {}; for (const x of wpisy) ile[x.n] = (ile[x.n] || 0) + 1;
+  const poz = wpisy.map(x => {
+    const n = lstr(x.n, 60), s = typeof x.s === 'string' ? lstr(x.s, 20) : null, g = lstr(x.g, 40), q0 = lstr(x.q, 200), slowa = [...q0.matchAll(/(\S+?)=(\S+)/g)].map(m => [bezZnakow(m[1]), m[2]]), opis = lstr(x.o, 120);
+    // „średnica 4”, „pora 18:30”, and a word the tool gave a number to: „pora wieczór”
+    const jaka = q => { const m = /(?:^|\s)(-?\d+(?:[.,:]\d+)?)(?:\s|$)/.exec(q || ''), czesci = bezZnakow(q || '').split(/\s+/), w = m ? null : slowa.find(([a]) => czesci.some(c => c.length > 2 && a.startsWith(c))); return m ? m[1] : w ? w[1] : ''; };
+    return { label: n, desc: s !== null ? t('teraz {0}; dopisz liczbę, a tyle będzie', s) : ile[x.n] > 1 && g ? g + (opis ? ': ' + opis : '') : opis || g || null, szukaj: g + ' ' + q0.replace(/=\S+/g, ''), hint: lstr(x.k, 20) || null, icon: s !== null ? 'suwak' : x.w ? 'check' : null, liczba: s !== null, kolej: ost.indexOf(n),
+      mow: q => { const j = jaka(q); return j ? t('będzie {0}', j) : t('teraz {0}; dopisz liczbę, a tyle będzie', s); }, act: q => {
+        POL.ostatnie.set(kto, [n, ...ost.filter(y => y !== n)].slice(0, 8)); const [h1, m1] = s !== null ? jaka(q).split(':') : ['']; e.rekaT = Date.now(); e.rekaGdzieIndziej = false; // he has just chosen it: the tool may open and ask as if he had pressed the button there
+        if (L.wins[e.id]) { focusWin(e.id); if (typeof focusGame === 'function') focusGame(e.id); } liveTalk(e, { type: 'polecenia', co: 'zrob', nr: x.nr, ...(h1 ? { liczba: m1 ? +h1 + m1 / 60 : parseFloat(h1.replace(',', '.')) } : {}) }); } };
   });
-  const waga = x => (x.kolej >= 0 ? x.kolej : x.hint ? 20 : 21); poz.sort((a, b) => waga(a) - waga(b)); /* what has a key is what a hand uses most */ poz.forEach((x, i) => { x.dopiero = i >= 7; if (x.icon && !ICONS[x.icon]) x.icon = null; }); return poz;
+  const waga = x => (x.kolej >= 0 ? x.kolej : x.hint ? 20 : 21); poz.sort((a, b) => waga(a) - waga(b)); /* what has a key is what a hand uses most */ poz.forEach((x, i) => { x.dopiero = i >= 7; if (x.icon && !ICONS[x.icon]) x.icon = null; });
+  // „cofnij” and „zapisz” belong to the window, not to the tool, and he looks for them in the same place
+  const p = e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, krok = (x, ponow) => (x ? { label: ponow ? t('Ponów: {0}', x.nazwa) : t('Cofnij: {0}', x.nazwa), icon: ponow ? 'redo' : 'undo', hint: ponow ? 'Ctrl+Y' : 'Ctrl+Z', act: () => zywaPowiedzCofniete(p, zywaCofnij(p, { ponow }), ponow) } : null);
+  const praca = !p ? [] : [krok(p.d.kroki.filter(k => k.kto === 'ja').pop(), false) || { label: t('Cofnij (Ctrl+Z): nic do cofnięcia'), icon: 'undo', disabled: true, act() {} }, krok(p.d.cofniete[p.d.cofniete.length - 1], true),
+    p.dom && !p.dom.odlozona && p.moge ? { label: t('Zapisuje się samo'), desc: t('ta praca leży w Jaskini, a każdy krok jest tam od razu'), szukaj: 'zapisz zachowaj', icon: 't_praca', disabled: true, act() {} } : null];
+  const okno = [...praca, ...winPozycje(e.id)].filter(x => x && x.label).map(x => ({ ...x, dopiero: true, checked: undefined, szukaj: x.icon === 't_praca' ? 'zapisz zachowaj ' + (x.szukaj || '') : x.szukaj })); return [...poz, ...okno];
 }
+const bezZnakow = s => String(s).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const skoczTu = () => { const e = L.focus && LIVE.get(L.focus); if (e && e.gosc) skoczZOkna(e); else skoczDo(); }; // Ctrl+K beside the tool he has just used: its bar, a note over it
 function skoczDo(e, l) {
   if (!e && phone) { const w = LIVE.get(phoneCurrent()); if (w) { skoczZOkna(w); return; } } // on a phone he comes by the menu: the window he looks at is the one he means
   const pol = e && l && l.length ? skoczPolecenia(e, l) : [], nazwa = pol.length ? nazwaOkna(L.wins[e.id]) : '';
-  openMenu(root.querySelector('.jk-brand') || root, [...(pol.length ? [{ head: t('W oknie „{0}”', nazwa) }, ...pol] : []), ...skoczPozycje()], phone ? null : { x: 8, y: Math.min(80, Math.round(innerHeight * 0.09)) }, 'types skocz', { szukaj: pol.length ? t('Co zrobić w „{0}” albo dokąd skoczyć…', nazwa) : t('Skocz do: projekt, gra, praca, rozmowa, okno…') });
+  openMenu(root.querySelector('.jk-brand') || root, [...(pol.length ? [{ head: t('W oknie „{0}”: {1}, kilka liter wystarczy', nazwa, tn(l.length, 'rzecz', 'rzeczy', 'rzeczy')) }, ...pol] : []), ...skoczPozycje()], phone ? null : { x: 8, y: Math.min(80, Math.round(innerHeight * 0.09)) }, 'types skocz', { szukaj: pol.length ? t('Co zrobić w „{0}” albo dokąd skoczyć…', nazwa) : t('Skocz do: projekt, gra, praca, rozmowa, okno…') });
   if (hasMiejsce() && !PRACE.lista) Promise.all([readGuests(), praceCzytaj()]).catch(() => {}); // the first time the works may not be here yet; they are the next time he presses it
 }
 

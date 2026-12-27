@@ -3,6 +3,7 @@
 // Narzędzie niczego nie zgłasza: spis powstaje w chwili pytania z guzików i suwaków, które właśnie w nim stoją, więc nigdy się nie starzeje i nie obiecuje tego, czego teraz nie da się zrobić.
 //   Nazwa:   napis na guziku albo aria-label, albo pierwszy wiersz title. Reszta title jest opisem, a „(B)” albo aria-keyshortcuts skrótem.
 //   Grupa:   data-jk-nazwa panelu albo aria-label najbliższego role="toolbar"/"group".
+//   Słowa:   data-jk-szukaj="większy pędzel", którymi ktoś mógłby o tym pomyśleć; przy suwaku słowo może mieć liczbę: "rano=7 wieczór=19:30".
 //   Schować: data-jk-bez-polecen na elemencie albo nad nim (np. sto próbek, które wybiera się okiem).
 // Guzik w zwiniętym panelu też jest na liście; schowany (hidden) nie. Listę rysuje twarz (twarz/jaskinia/59d-skocz.js), a klika to okno: tym samym kliknięciem, które zrobiłaby ręka, z błyskiem, żeby było widać, gdzie ta rzecz mieszka.
 // Status: tymczasowe (TYMCZASOWE.md, wiersz „Spis poleceń narzędzia”).
@@ -20,18 +21,19 @@ export function klientPolecen() {
   function wyjscie(el) { var l = el.closest('label') || el.parentElement, o = l && l.querySelector('output'); return o ? czysty(o.textContent) : ''; } // „12 m” obok suwaka: tą miarą mówi człowiek, a nie krokami suwaka
   function liczba(t) { var h = /(\d{1,2}):(\d\d)/.exec(t), m; if (h) return +h[1] + h[2] / 60; m = /-?\d+(?:[.,]\d+)?/.exec(String(t).replace(/(\d)\s(?=\d{3})/g, '$1')); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
   function grupa(el) { var p = el.closest('[data-jk-panel][data-jk-nazwa]'), g = el.closest('[role="toolbar"][aria-label],[role="group"][aria-label]'); return czysty(p ? p.getAttribute('data-jk-nazwa') : g ? g.getAttribute('aria-label') : '').slice(0, 40); }
+  function rodzaj(el) { return el.tagName === 'INPUT' ? (/^(range|number)$/.test(el.type) ? 1 : 0) : /^(slider|spinbutton)$/.test(el.getAttribute('role') || '') ? 2 : 0; } // 1: zwykły suwak, 2: własna liczba narzędzia, która słucha strzałek
   function etykieta(el) { var l = el.labels && el.labels[0]; return czysty(el.getAttribute('aria-label') || (l && napis(l)) || String(el.title || '').split('\n')[0]); }
   function zbierz() {
     var l = [], byly = {}; spis = [];
-    [].forEach.call(D.querySelectorAll('button,[role="button"],input[type="range"],input[type="number"],input[type="checkbox"]'), function (el) {
+    [].forEach.call(D.querySelectorAll('button,[role="button"],[role="slider"],[role="spinbutton"],input[type="range"],input[type="number"],input[type="checkbox"]'), function (el) {
       if (spis.length >= 400 || el.disabled || el.getAttribute('aria-disabled') === 'true' || !widac(el)) return;
-      var suwak = /^(range|number)$/.test(el.type) && el.tagName === 'INPUT', tytul = String(el.title || '').replace(/\\n/g, '\n') /* w HTML nowy wiersz dymku bywa zapisany jako \\n */, w1 = czysty(tytul.split('\n')[0]), s = skrot(el, w1), n, o, g = grupa(el);
-      if (el.tagName === 'INPUT') { n = etykieta(el); o = ''; } else {
+      var suwak = rodzaj(el), tytul = String(el.title || '').replace(/\\n/g, '\n') /* w HTML nowy wiersz dymku bywa zapisany jako \\n */, w1 = czysty(tytul.split('\n')[0]), s = skrot(el, w1), n, o, g = grupa(el);
+      if (el.tagName === 'INPUT' || suwak) { n = etykieta(el); o = ''; } else {
         n = napis(el); if (s && n.slice(-s.length - 1) === ' ' + s) n = n.slice(0, -s.length - 1); if (n.replace(/[^\p{L}\p{N}]/gu, '').length < 2) n = czysty(el.getAttribute('aria-label')) || w1.replace(/\s*(\([^()]*\)|,? klawisz \S+).*$/, '');
         o = w1.replace(/\s*\([^()]*\)|,? klawisz \S+/g, '').replace(/^:\s*/, ''); if (o.slice(0, n.length) === n) o = o.slice(n.length).replace(/^\s*[:.]\s*/, ''); if (!o) o = czysty(tytul.split('\n')[1]);
       }
       if (!n || n.replace(/[^\p{L}\p{N}]/gu, '').length < 2) return; n = n.replace(/^[^\p{L}\p{N}]+/u, ''); var klucz = n + '|' + g; if (byly[klucz]) return; byly[klucz] = 1;
-      var x = { nr: spis.length, n: n.slice(0, 60), o: o.slice(0, 120), k: s, g: g }, p = el.getAttribute('aria-pressed') || el.getAttribute('aria-checked'); if (suwak) x.s = (wyjscie(el) || String(el.value)).slice(0, 20); else if (p === 'true' || (el.type === 'checkbox' && el.checked)) x.w = 1;
+      var x = { nr: spis.length, n: n.slice(0, 60), o: o.slice(0, 120), k: s, g: g }, p = el.getAttribute('aria-pressed') || el.getAttribute('aria-checked'); if (el.getAttribute('data-jk-szukaj')) x.q = el.getAttribute('data-jk-szukaj').slice(0, 200); if (suwak) x.s = (suwak === 2 ? el.getAttribute('aria-valuetext') || el.getAttribute('aria-valuenow') || '' : wyjscie(el) || String(el.value)).slice(0, 20); else if (p === 'true' || (el.type === 'checkbox' && el.checked)) x.w = 1;
       spis.push(el); l.push(x);
     });
     return l;
@@ -44,9 +46,10 @@ export function klientPolecen() {
     if (isNaN(f0)) daj(cel); else { for (var i = 0; i < 18 && bl > 0; i++) { var m = (a + b) / 2, f = daj(m); if (isNaN(f)) break; if (!i && m !== v0 && f !== f0) rosnie = (m > v0) === (f > f0); if (Math.abs(f - cel) < bl) { bl = Math.abs(f - cel); naj = m; } if ((f < cel) === rosnie) a = m; else b = m; } daj(naj); }
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
+  function strzalkami(el, cel) { for (var i = 0, byl = null; i < 300; i++) { var v = +el.getAttribute('aria-valuenow'); if (v === cel || v === byl || (byl !== null && (byl < cel) !== (v < cel))) break; byl = v; el.dispatchEvent(new KeyboardEvent('keydown', { key: v < cel ? 'ArrowRight' : 'ArrowLeft', bubbles: true, cancelable: true })); } }
   function zrob(d) {
     var el = spis[d.nr]; if (!el || !el.isConnected || el.disabled) return parent.postMessage({ jaskinia: 1, type: 'polecenia', co: 'nie', nr: d.nr }, '*');
-    if (el.tagName === 'INPUT' && el.type !== 'checkbox') { blysk(el.getClientRects().length ? el : el.parentElement); if (typeof d.liczba !== 'number' || !isFinite(d.liczba)) return el.focus(); return ustaw(el, d.liczba); }
+    if (rodzaj(el)) { blysk(el.getClientRects().length ? el : el.parentElement); if (typeof d.liczba !== 'number' || !isFinite(d.liczba)) return el.focus(); return rodzaj(el) === 2 ? strzalkami(el, d.liczba) : ustaw(el, d.liczba); }
     blysk(el); el.click();
   }
   parent.postMessage({ jaskinia: 1, type: 'polecenia', co: 'umiem' }, '*');
