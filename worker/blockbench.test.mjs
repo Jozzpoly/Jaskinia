@@ -57,7 +57,7 @@ test('BB3. warstwy z Blockbencha wchodzą jako warstwy i wracają jako warstwy; 
   const m2 = await czytajBb(JSON.stringify(j)); assert.deepEqual(m2.tekstury[0].kafel.warstwy.map((x) => x.n), ['Baza', 'Cień', 'Szkic'], 'i czyta się znowu');
 });
 test('BB4. czego nie da się wziąć, mówi po ludzku, a reszta pliku i tak wchodzi', async () => {
-  const m = await czytajBb(await plik([{ name: 'gdzieś.png', path: '/x.png' }, { name: 'duza.png', source: await url(new Uint8ClampedArray(512 * 16 * 4).fill(255), 512, 16) }, { name: 'ok', source: await url(A, 16, 16) }, { name: 'zla', source: 'data:image/png;base64,AAAA' }])); assert.deepEqual(m.tekstury.map((t) => !!t.kafel), [false, false, true, false]); assert.match(m.tekstury[0].brak, /nie ma jej obrazu/); assert.match(m.tekstury[1].brak, /512×16/); await assert.rejects(czytajBb('{"a":1}'), /Blockbencha/);
+  const m = await czytajBb(await plik([{ name: 'gdzieś.png', path: '/x.png' }, { name: 'duza.png', source: await url(new Uint8ClampedArray(1040 * 16 * 4).fill(255), 1040, 16) }, { name: 'ok', source: await url(A, 16, 16) }, { name: 'zla', source: 'data:image/png;base64,AAAA' }])); assert.deepEqual(m.tekstury.map((t) => !!t.kafel), [false, false, true, false]); assert.match(m.tekstury[0].brak, /nie ma jej obrazu/); assert.match(m.tekstury[1].brak, /1040×16/); await assert.rejects(czytajBb('{"a":1}'), /Blockbencha/);
   assert.equal(klatkiBb({ uv_width: 16, uv_height: 16 }, 32, 128), 4); assert.equal(klatkiBb({ uv_width: 32, uv_height: 16 }, 32, 16), 1); assert.equal(klatkiBb({}, 16, 24, { width: 16, height: 16 }), 1);
 });
 test('BB5. gdzie na obrazie leżą ściany: kostki prostokątami, siatki wielokątami, te same raz, w pikselach tekstury i na pierwszej klatce', () => {

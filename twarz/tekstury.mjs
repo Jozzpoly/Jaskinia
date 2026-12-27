@@ -27,16 +27,24 @@ export const jasnosc = (s) => { const [r, g, b] = rgba(s); return 0.2126 * r + 0
 /* ---------- kafel jako tekst ---------- */
 export const kafel = (st, id) => (st && Array.isArray(st.kafle) ? st.kafle.find((k) => k && k.id === id) : null) || null;
 export const bokZ = (st) => clamp(Math.round(+(st && st.bok) || 32), 4, 256);
-export const rozmiar = (st, k) => [clamp(Math.round(+k.w || bokZ(st)), 1, 256), clamp(Math.round(+k.h || bokZ(st)), 1, 256)];
-export function barwyKafla(st, k, gl = 0) { const wz = k.odmiana || k.klatkaZ, wzor = wz && gl < 3 ? kafel(st, wz) : null; return { ...(wzor ? barwyKafla(st, wzor, gl + 1) : {}), ...(k.barwy || {}) }; } // odmiana i klatka malują barwami wzoru
+export const NAJWIEKSZY = 1024; // bok kafla w pikselach. Do 27 XII 2026 było 256 i siedem z dwudziestu czterech modeli Jozza wchodziło bez części tekstur, choć nic poza tą liczbą nie stało na drodze
+export const rozmiar = (st, k) => [clamp(Math.round(+k.w || bokZ(st)), 1, NAJWIEKSZY), clamp(Math.round(+k.h || bokZ(st)), 1, NAJWIEKSZY)];
+// Stan pracy jest zamrożony i zmienia się kawałkami, więc paleta, której nikt nie ruszył, jest tym samym obiektem: oddaje się ją samą, a to, co z niej policzone, liczy się raz (27 XII 2026: przy teksturze 512 × 512
+// z tysiącem barw każdy ruch pędzla rozkładał paletę i obraz od nowa i stawał na pół sekundy). Kto chce ją zmienić, robi swoją kopię
+const zamrozony = (o) => !!o && Object.isFrozen(o), TABLICE = new WeakMap(), ZLOZONE = new WeakMap();
+export function barwyKafla(st, k, gl = 0) { const wz = k.odmiana || k.klatkaZ, wzor = wz && gl < 3 ? kafel(st, wz) : null; if (!wzor && zamrozony(k.barwy)) return k.barwy; if (wzor && (!k.barwy || zamrozony(k.barwy))) { const p = barwyKafla(st, wzor, gl + 1); if (zamrozony(p)) { if (!k.barwy) return p; const o = ZLOZONE.get(k.barwy); if (o && o.p === p) return o.w; const w = Object.freeze({ ...p, ...k.barwy }); ZLOZONE.set(k.barwy, { p, w }); return w; } } return { ...(wzor ? barwyKafla(st, wzor, gl + 1) : {}), ...(k.barwy || {}) }; } // odmiana i klatka malują barwami wzoru
 export const TRYBY = { zwykla: (a, b) => b, mnoz: (a, b) => (a * b) / 255, ekran: (a, b) => 255 - ((255 - a) * (255 - b)) / 255, nakladka: (a, b) => (a < 128 ? (2 * a * b) / 255 : 255 - (2 * (255 - a) * (255 - b)) / 255), dodaj: (a, b) => Math.min(255, a + b) };
 export const warstwyKafla = (k) => (Array.isArray(k.warstwy) && k.warstwy.length ? k.warstwy : [{ id: '', px: k.px || {} }]);
+// znak → barwa jako jedna liczba (bajty r, g, b, a po kolei); 0 to „nic tu nie leży”
+const LE = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+function tablicaBarw(pal) { const jest = TABLICE.get(pal); if (jest) return jest; const t = new Uint32Array(65536); for (const z in pal) { const [r, g, b, a] = rgba(pal[z]); t[z.charCodeAt(0)] = (LE ? (a << 24) | (b << 16) | (g << 8) | r : (r << 24) | (g << 16) | (b << 8) | a) >>> 0; } if (zamrozony(pal)) TABLICE.set(pal, t); return t; }
 export function piksele(st, k, warstwy = warstwyKafla(k)) { // RGBA kafla; z warstw od spodu
-  const [w, h] = rozmiar(st, k), out = new Uint8Array(w * h * 4), pal = new Map(Object.entries(barwyKafla(st, k)).map(([z, b]) => [z, rgba(b)]));
+  const [w, h] = rozmiar(st, k), out = new Uint8Array(w * h * 4), o32 = new Uint32Array(out.buffer), tab = tablicaBarw(barwyKafla(st, k)), c = new Uint8Array(4), c1 = new Uint32Array(c.buffer); let pusto = true;
   for (const l of warstwy) {
     if (!l || l.ukryta) continue; const moc = clamp(l.moc == null ? 100 : +l.moc || 0, 0, 100) / 100, f = Object.hasOwn(TRYBY, l.tryb || '') ? TRYBY[l.tryb] : null; if (!moc) continue;
-    for (let y = 0; y < h; y++) { const t = String((l.px || {})[klucz(y)] || ''); for (let x = 0; x < w; x++) {
-      const c = pal.get(t[x]); if (!c) continue; const i = (y * w + x) * 4, a = moc * c[3] / 255, d = out[i + 3] / 255; if (a >= 1 && (!f || !d)) { out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2]; out[i + 3] = 255; continue; }
+    const px = l.px || {}; if (moc === 1 && pusto) { pusto = false; for (let y = 0; y < h; y++) { const t = String(px[klucz(y)] || ''), n = Math.min(w, t.length), od = y * w; for (let x = 0; x < n; x++) o32[od + x] = tab[t.charCodeAt(x)]; } continue; } // na pustym barwa leży, jaka jest
+    pusto = false; for (let y = 0; y < h; y++) { const t = String(px[klucz(y)] || ''), n = Math.min(w, t.length); for (let x = 0; x < n; x++) {
+      const v = tab[t.charCodeAt(x)]; if (!v) continue; c1[0] = v; const i = (y * w + x) * 4, a = moc * c[3] / 255, d = out[i + 3] / 255; if (a >= 1 && (!f || !d)) { out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2]; out[i + 3] = 255; continue; }
       const o = a + d * (1 - a); if (o <= 0) continue; for (let j = 0; j < 3; j++) { const zr = f && d ? c[j] * (1 - d) + f(out[i + j], c[j]) * d : c[j]; out[i + j] = Math.round((zr * a + out[i + j] * d * (1 - a)) / o); } out[i + 3] = Math.round(o * 255); // jak w każdym edytorze z warstwami: na przezroczystym barwa zostaje sobą
     } }
   }
@@ -59,7 +67,9 @@ export function maluj(s, id, pkt, naWarstwie = null) { // bez warstwy: na wierzc
   return ile;
 }
 // barwa → jej znak w tym kaflu; gdy jej nie ma, dostaje nowy
-export function znakBarwy(s, id, barwa) { const k0 = kafel(s, id), k = (k0.klatkaZ && kafel(s, k0.klatkaZ)) || k0, pal = barwyKafla(s, k0), jest = Object.entries(pal).find(([, b]) => b.toLowerCase() === barwa.toLowerCase()); if (jest) return jest[0]; let n = 0; while (znak(n) in pal) n++; k.barwy = { ...(k.barwy || {}), [znak(n)]: barwa.toLowerCase() }; return znak(n); }
+const OSTATNI = new Map(), podZnakiem = (s, k, z, gl = 0) => { const b = k.barwy && k.barwy[z]; if (b !== undefined) return String(b).toLowerCase(); const w = (k.odmiana || k.klatkaZ) && gl < 3 ? kafel(s, k.odmiana || k.klatkaZ) : null; return w ? podZnakiem(s, w, z, gl + 1) : undefined; }; // pędzel pyta o tę samą barwę przy każdym ruchu: najpierw sprawdza znak, który dostała ostatnio
+export function znakBarwy(s, id, barwa) { const k0 = kafel(s, id), b0 = barwa.toLowerCase(), kl = id + '|' + b0, byl = OSTATNI.get(kl); if (byl !== undefined && podZnakiem(s, k0, byl) === b0) return byl; const daj = (z) => { if (OSTATNI.size > 400) OSTATNI.clear(); OSTATNI.set(kl, z); return z; };
+  const k = (k0.klatkaZ && kafel(s, k0.klatkaZ)) || k0, pal = barwyKafla(s, k0), jest = Object.entries(pal).find(([, b]) => b.toLowerCase() === b0); if (jest) return daj(jest[0]); let n = 0; while (znak(n) in pal) n++; k.barwy = { ...(k.barwy || {}), [znak(n)]: b0 }; return daj(znak(n)); }
 export const odcienie = (st, k) => Object.entries(barwyKafla(st, k)).sort((a, b) => jasnosc(a[1]) - jasnosc(b[1])); // [[znak, barwa], …] od najciemniejszej
 
 /* ---------- wypukłość ---------- */

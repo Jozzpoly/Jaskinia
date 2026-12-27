@@ -6,9 +6,9 @@
 //   await zPng(bajty) → { w, h, d }   await doPng(d, w, h) → bajty      co do piksela, także półprzezroczyste (płótno przeglądarki je zaokrągla)
 // W grze: jego model w teksturach, które ktoś właśnie maluje w „Teksturach”. Praca trzyma modele: [{ id, nazwa, ksztalt, plik?, tekstury: [{ i, kafel }] }]; `ksztalt` to cały plik, spakowany, a `plik` to id w domu, gdy ktoś go tam zostawił.
 //   const p = await jk.praca({ czyta: ['tekstury/1'], … }), m = p.stan.modele[0], o = await model(await plikBb(m, jk)), u = ubierz(THREE, o, gdzieModelu(m)); i w pętli rysowania u.odswiez(p.stan, gdzieModelu(m, p.stan, p.teraz())): każdy piksel, który ktoś maluje, i każda animacja w swoim tempie; gdy nic się nie zmieniło, nie kosztuje to nic
-import { PUSTY, kafel, kafelZ, piksele, rozmiar, barwyKafla, warstwyKafla, cechy, klatkiZ, klatkaW, tempoZ, trwaZ, taktyZ } from './tekstury.mjs';
+import { NAJWIEKSZY, PUSTY, kafel, kafelZ, piksele, rozmiar, barwyKafla, warstwyKafla, cechy, klatkiZ, klatkaW, tempoZ, trwaZ, taktyZ } from './tekstury.mjs';
 import { naZnaki, tnijNaKlatki } from './warsztat-tekstur.mjs';
-const NAJWIEKSZY = 256, przez = async (u8, s) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(s)).arrayBuffer());
+const przez = async (u8, s) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(s)).arrayBuffer());
 
 /* ---------- PNG ---------- */
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; }), crc = (u) => { let c = 0xffffffff; for (const b of u) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -220,8 +220,9 @@ export function ubierz(THREE, obiekt, gdzie0 = {}) {
   const nowa = (w, h, barwa) => { const t = new THREE.DataTexture(new Uint8Array(w * h * 4), w, h); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; if (barwa) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const wlej = (t, d, w, h) => { for (let y = 0; y < h; y++) t.image.data.set(d.subarray(y * w * 4, (y + 1) * w * 4), (dol ? y : h - 1 - y) * w * 4); t.needsUpdate = true; }; // pierwszy wiersz danych to dół obrazu, a w glTF góra
   // kafel jako tekstury: liczony od nowa tylko wtedy, gdy coś się w nim zmieniło, więc klatka, która wraca, jest gotowa
-  const obrazZ = (st, k) => { let r = obrazy.get(k.id); if (r && r.st === st) return r; const [w, h] = rozmiar(st, k), slad = JSON.stringify([barwyKafla(st, k), k.px, k.warstwy, w, h, k.wys, k.polysk, k.swiatlo]); if (r && r.slad === slad) { r.st = st; return r; }
-    if (!r || r.map.image.width !== w || r.map.image.height !== h) { if (r) { r.map.dispose(); r.cechy.dispose(); } r = { map: nowa(w, h, true), cechy: nowa(w, h, false), nr: 0 }; obrazy.set(k.id, r); } wlej(r.map, piksele(st, k), w, h); wlej(r.cechy, cechy(st, k), w, h); r.slad = slad; r.st = st; r.nr++; return r; };
+  const obrazZ = (st, k) => { let r = obrazy.get(k.id); if (r && r.st === st) return r; const [w, h] = rozmiar(st, k), zr = Object.isFrozen(k) ? [barwyKafla(st, k), k.px, k.warstwy, w, h, k.wys, k.polysk, k.swiatlo] : [JSON.stringify([barwyKafla(st, k), k.px, k.warstwy, w, h, k.wys, k.polysk, k.swiatlo])], tenSam = (od) => !!r && r.zr.length === zr.length && zr.every((x, i) => i < od || x === r.zr[i]); if (tenSam(0)) { r.st = st; return r; }
+      const mapy = !tenSam(3) || zr.length === 1; // zmieniona sama barwa nie rusza reliefu, połysku i światła
+    const nowe = !r || r.map.image.width !== w || r.map.image.height !== h; if (nowe) { if (r) { r.map.dispose(); r.cechy.dispose(); } r = { map: nowa(w, h, true), cechy: nowa(w, h, false), nr: 0 }; obrazy.set(k.id, r); } wlej(r.map, piksele(st, k), w, h); if (mapy || nowe) wlej(r.cechy, cechy(st, k), w, h); r.zr = zr; r.st = st; r.nr++; return r; };
   const zaloz = (m, i) => { ustaw(T.get(i).map, i); ustaw(T.get(i).cechy, i); if (ubrane.has(m)) { m.map = T.get(i).map; return; } ubrane.add(m);
     if (m.userData.vDol) m.map = T.get(i).map; else { Object.assign(m, { map: T.get(i).map, alphaTest: 0.05, roughness: 1, metalness: 0 }); if (m.color) m.color.set(0xffffff); } const u = { tkC: { get value() { return T.get(i).cechy; } } };
     m.onBeforeCompile = (s) => {

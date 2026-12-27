@@ -170,7 +170,7 @@ export function zObrazu(d, w, h, { bok = 64, ile = 16, id = 'obraz', nazwa = 'Z 
   for (const p of pkt) { const s = gr[p.g]; for (let c = 0; c < 3; c++) o[p.i + c] = zLin(s[c + 3] / s[6]); o[p.i + 3] = 255; } return kafelZ(o, bok, bok, { id, nazwa });
 }
 
-export const paleta = (s, k) => Object.entries(barwyKafla(s, k)).sort((a, b) => jasnosc(a[1]) - jasnosc(b[1])); // [[znak, barwa], …] od najciemniejszej
+const POSORTOWANE = new WeakMap(); export const paleta = (s, k) => { const p = barwyKafla(s, k), jest = POSORTOWANE.get(p); if (jest) return jest.slice(); const l = Object.entries(p).map((e) => [e, jasnosc(e[1])]).sort((a, b) => a[1] - b[1]).map((e) => e[0]); if (Object.isFrozen(p)) POSORTOWANE.set(p, l.slice()); return l; }; // [[znak, barwa], …] od najciemniejszej
 // paleta z pliku albo ze schowka: .hex (Lospec), .gpl (GIMP, Aseprite), .pal (JASC), zwykły tekst z barwami
 export function paletaZTekstu(t) { const o = [], doda = (b) => { if (!o.includes(b)) o.push(b); }; for (const l of String(t).split(/\r?\n/)) { const hex = [...l.matchAll(/(?:^|[^0-9a-z])#?([0-9a-f]{6})(?![0-9a-z])/gi)]; if (hex.length) { for (const m of hex) doda('#' + m[1].toLowerCase()); continue; } const m = /^\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})(?:\s|$)/.exec(l); if (m && [m[1], m[2], m[3]].every((v) => +v < 256)) doda(barwaZ(+m[1], +m[2], +m[3])); } return o.slice(0, 256); }
 export const paletaDoHex = (s, k) => paleta(s, k).map(([, b]) => b.slice(1, 7)).join('\n') + '\n';
