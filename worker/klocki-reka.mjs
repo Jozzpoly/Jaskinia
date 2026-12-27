@@ -5,6 +5,7 @@
 //   Wynieść:  element draggable="true" i zwykłe dragstart: e.dataTransfer.setData('kafel/1', tekst), e.dataTransfer.items.add(new File([…], 'trawa.png', { type: 'image/png' })).
 //             Obrazek <img> da się wynieść bez niczego. Nazwa przy kursorze: data-jk-nazwa, aria-label, title albo nazwa pliku.
 //   Przyjąć:  zwykłe dragover z preventDefault() i drop. Okno, które dziś bierze plik z dysku, bierze więc też rzecz z innego okna, bez żadnej zmiany.
+//             W drop stoi też e.jkZ = { rzecz, format }, gdy praca, z której to przyszło, leży w domu: kto umie, bierze ją na żywo (jk.praca({ scena })) zamiast kopii.
 //             Kto umie więcej niż plik, patrzy na e.dataTransfer.types ('kafel/1'). e.jkMowi = 'położy tu trawę' staje przy kursorze, zanim człowiek puści; e.jkNie = 'powód' odmawia.
 // Rękę prowadzi twarz (twarz/jaskinia/58e-z-okna.js): duch przy kursorze, które okno stoi pod ręką, co się stanie po puszczeniu. Treść rzeczy wychodzi stąd dopiero przy puszczeniu.
 // Status: tymczasowe (TYMCZASOWE.md, wiersz „Jedna ręka przez ścianę między oknami”). Palcem jeszcze nie: telefon i tak pokazuje jedno okno naraz.
@@ -64,7 +65,7 @@ export function klientReki() {
     (d.pliki || []).forEach(function (f) { try { dt.items.add(f instanceof File ? f : f instanceof Blob ? new File([f], f.name || 'plik', { type: f.type }) : new File([], String(f.nazwa || 'plik'), { type: String(f.typ || '') })); } catch (x) { /* dwa razy to samo */ } });
     return dt;
   }
-  function wyslij(typ, el, dt, d, obok) { var e = new DragEvent(typ, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: d.x, clientY: d.y, altKey: !!d.alt, relatedTarget: obok || null }); el.dispatchEvent(e); return e; }
+  function wyslij(typ, el, dt, d, obok) { var e = new DragEvent(typ, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: d.x, clientY: d.y, altKey: !!d.alt, relatedTarget: obok || null }); if (typ === 'drop' && d.z) e.jkZ = d.z; el.dispatchEvent(e); return e; }
   function nad(d, dt) { var el = D.elementFromPoint(d.x, d.y) || D.body || D.documentElement; if (!C || C !== el) { var byl = C; C = el; wyslij('dragenter', el, dt, d, byl); if (byl && byl.isConnected) wyslij('dragleave', byl, dt, d, el); } return el; }
   function poza(d) { if (!C) return; var el = C; C = null; if (el.isConnected) wyslij('dragleave', el, paczka(d || {}), d && typeof d.x === 'number' ? d : { x: -1, y: -1 }); }
   addEventListener('message', function (e) {

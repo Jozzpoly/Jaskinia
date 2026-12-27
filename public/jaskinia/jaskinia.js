@@ -30898,6 +30898,8 @@ function niesKoniec() {
   const N = niesie; if (!N) return; niesPoza(); niesie = null;
   rekaSprzatnij(N.S); root.classList.remove('reka-niesie'); B.HOOK.noTips = N.tips;
 }
+/* from which work it comes, when that work is in the house: who takes the thing may then keep it alive instead of copying it (`e.jkZ` in the drop: a tile let go on the island changes there when he paints it here) */
+const niesSkad = e => { const z = e && e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, dom = z && (z.dom || z.zrodlo); return dom && dom.id ? { rzecz: dom.id, format: z.format || null } : null; };
 async function niesPusc(d) { const e = niesie.e; try { await niesOddaj(d); } finally { liveTalk(e, { type: 'rzecz', co: 'koniec' }); } } // the tool it came from hears the end last
 async function niesOddaj(d) {
   const N = niesie, S = N.S, dane = {}, pliki = arr(d.pliki).filter(f => f instanceof Blob).slice(0, 64); let waga = pliki.reduce((s, f) => s + f.size, 0);
@@ -30907,7 +30909,7 @@ async function niesOddaj(d) {
   if (e) { // the window that takes it hears „drop” on the very place, so it is told nothing about leaving
     const nr = ++N.pyta, na = niesNazwa(e); N.nad = null; niesKoniec(); if (zle) { liveTalk(e, { type: 'rzecz', co: 'poza' }); return; }
     const wzial = new Promise(ok => { NIES_ODDANE.set(e, { nr, ok }); setTimeout(() => ok(null), 4000); });
-    liveTalk(e, { type: 'rzecz', co: 'pusc', nr, ...niesWOknie(e, S.x, S.y), alt: S.alt, dane, pliki });
+    liveTalk(e, { type: 'rzecz', co: 'pusc', nr, ...niesWOknie(e, S.x, S.y), alt: S.alt, dane, pliki, z: niesSkad(N.e) });
     const tak = await wzial; NIES_ODDANE.delete(e);
     if (tak && e === N.e) return; if (tak) { if (L.wins[e.id]) { focusWin(e.id); if (typeof focusGame === 'function') focusGame(e.id); } logEv(t('„{0}” idzie z okna „{1}” do okna „{2}”', nazwa, niesNazwa(N.e), na)); }
     else if (tak === false && e !== N.e) jtoast(t('„{0}” tego nie bierze: {1}', na, nazwa));
