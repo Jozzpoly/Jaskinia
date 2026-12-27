@@ -8485,7 +8485,7 @@ const EN = {
   'Zdejmij z półki: {0}': 'Take off the shelf: {0}',
   'To początek tej pracy. Okna cofa strzałka u góry ekranu.': 'This is where the work begins. The arrow at the top takes the windows back.',
   'Tylko w tej przeglądarce': 'In this browser only', 'zapisane, ale jeszcze nie w Jaskini': 'saved, but not in Jaskinia yet',
-  'zapisane w przeglądarce': 'saved in this browser', 'zapisane w Jaskini': 'saved in Jaskinia', 'zapisuję…': 'saving…', 'nie zapisane': 'not saved', 'nie zapisuje': 'does not save', 'Ostatnio o {0}.': 'Last at {0}.', 'nieznany powód': 'unknown reason', 'zabrakło miejsca na dysku': 'the disk is full',
+  'zapisane w przeglądarce': 'saved in this browser', 'nie daje miejsca': 'it gives no room', 'Bez połączenia z domem, a przeglądarka odmówiła zapisu: {0}. Praca stoi tylko na ekranie. Nie zamykaj karty; gdy połączenie wróci, wejdzie do Jaskini.': 'No connection to the house, and the browser refused to save: {0}. The work is only on the screen. Do not close the tab; it goes into Jaskinia when the connection returns.', 'zapisane w Jaskini': 'saved in Jaskinia', 'zapisuję…': 'saving…', 'nie zapisane': 'not saved', 'nie zapisuje': 'does not save', 'Ostatnio o {0}.': 'Last at {0}.', 'nieznany powód': 'unknown reason', 'zabrakło miejsca na dysku': 'the disk is full',
   'To okno pokazuje początek i niczego nie zapisuje, bo praca się nie wczytała. Ona sama leży nietknięta.': 'This window shows the beginning and saves nothing, for the work did not load. The work itself lies untouched.',
   'Bez połączenia z domem. To, co robisz, zostaje w tej przeglądarce i wejdzie do Jaskini, gdy połączenie wróci.': 'No connection to the house. What you do stays in this browser and goes to Jaskinia when the connection is back.',
   'Twój ostatni ruch idzie do Jaskini.': 'Your last move is on its way to Jaskinia.', 'Twój ostatni ruch zapisuje się w tej przeglądarce.': 'Your last move is being saved in this browser.',
@@ -33517,6 +33517,8 @@ function zapisJak(p) {
   const ile = p.d.kroki.length || p.d.cofniete.length, o = p.kiedy ? ' ' + t('Ostatnio o {0}.', pracaGodzina(p.kiedy)) : '';
   if (p.bezZapisu) return { z: 'nie', n: t('nie zapisuje'), o: t('To okno pokazuje początek i niczego nie zapisuje, bo praca się nie wczytała. Ona sama leży nietknięta.') };
   if (p.l && p.moge) { // it lives in the house
+    // cut off from the house, only this browser keeps the work: when it refuses too, nothing does (Krzemień, 27 Dec)
+    if (!p.l.gotowe && (zywaBezBazy || p.zapisZle)) return { z: 'nie', n: t('nie zapisane'), o: t('Bez połączenia z domem, a przeglądarka odmówiła zapisu: {0}. Praca stoi tylko na ekranie. Nie zamykaj karty; gdy połączenie wróci, wejdzie do Jaskini.', p.zapisZle || t('nie daje miejsca')) };
     if (!p.l.gotowe) return { z: 'tu', n: t('zapisane w przeglądarce'), o: t('Bez połączenia z domem. To, co robisz, zostaje w tej przeglądarce i wejdzie do Jaskini, gdy połączenie wróci.') + o };
     if (p.u && p.u.czeka) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch idzie do Jaskini.') };
     return { z: 'dom', n: t('zapisane w Jaskini'), o: (p.punktBlad ? t('Każdy ruch jest w domu, ale osobna wersja nie powstała: {0}', p.punktBlad) : t('Każdy Twój ruch jest już w domu. Na telefonie i na drugim komputerze ta praca jest taka sama.')) + o };

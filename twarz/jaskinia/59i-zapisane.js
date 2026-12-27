@@ -7,6 +7,8 @@ function zapisJak(p) {
   const ile = p.d.kroki.length || p.d.cofniete.length, o = p.kiedy ? ' ' + t('Ostatnio o {0}.', pracaGodzina(p.kiedy)) : '';
   if (p.bezZapisu) return { z: 'nie', n: t('nie zapisuje'), o: t('To okno pokazuje początek i niczego nie zapisuje, bo praca się nie wczytała. Ona sama leży nietknięta.') };
   if (p.l && p.moge) { // it lives in the house
+    // cut off from the house, only this browser keeps the work: when it refuses too, nothing does (Krzemień, 27 Dec)
+    if (!p.l.gotowe && (zywaBezBazy || p.zapisZle)) return { z: 'nie', n: t('nie zapisane'), o: t('Bez połączenia z domem, a przeglądarka odmówiła zapisu: {0}. Praca stoi tylko na ekranie. Nie zamykaj karty; gdy połączenie wróci, wejdzie do Jaskini.', p.zapisZle || t('nie daje miejsca')) };
     if (!p.l.gotowe) return { z: 'tu', n: t('zapisane w przeglądarce'), o: t('Bez połączenia z domem. To, co robisz, zostaje w tej przeglądarce i wejdzie do Jaskini, gdy połączenie wróci.') + o };
     if (p.u && p.u.czeka) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch idzie do Jaskini.') };
     return { z: 'dom', n: t('zapisane w Jaskini'), o: (p.punktBlad ? t('Każdy ruch jest w domu, ale osobna wersja nie powstała: {0}', p.punktBlad) : t('Każdy Twój ruch jest już w domu. Na telefonie i na drugim komputerze ta praca jest taka sama.')) + o };
