@@ -2356,6 +2356,7 @@ function winMenu(id, anchor, at) {
     { label: t('Zmień nazwę okna…'), icon: 'pencil', hint: 'F2', act: () => renameWin(id) },
     w.title ? { label: t('Przywróć nazwę „{0}”', nazwaOkna({ ...w, title: '' })), icon: 'reset', act: () => commit(t('nazwa okna'), () => { delete w.title; }) } : null,
     { label: t('Kopiuj link'), desc: t('prowadzi wprost do tego, co tu widzisz'), icon: 'link', disabled: !adresOkna(id), act: () => kopiujLinkOkna(id) },
+    LIVE.get(id)?.gosc && (w.st?.pn?.id === LIVE.get(id).gosc.id || ukladyPaneli(LIVE.get(id).gosc.id).length) ? { label: t('Układ paneli…'), desc: t('także prawym przyciskiem na pasku panelu'), icon: 'splitRow', sub: b => openMenu(b, ukladyPaneliPozycje(LIVE.get(id))) } : null,
     { sep: true },
     !phone ? { label: t('Podziel: nowe okno obok'), icon: 'splitRow', act: () => split(id, 'right') } : null,
     { label: phone ? t('Dodaj okno pod tym') : t('Podziel: nowe okno pod spodem'), icon: 'splitCol', act: () => split(id, 'bottom') },

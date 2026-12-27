@@ -185,7 +185,7 @@ export const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var
   + 'function gdzie(x){var g=window.__jkModuly&&window.__jkModuly.skad(x);return g?g+": ":""}' // gra z modułów: błąd mówi, w czyim module i w którym wierszu
   + 'addEventListener("error",function(e){if(/^ResizeObserver loop/.test(e.message||""))return;mow("blad",{tekst:(gdzie(e)+String(e.message||"błąd skryptu")).slice(0,300)});});' // uwaga przeglądarki o rozmiarach dogonionych w następnej klatce to nie błąd: okno mówiło wtedy „coś się wysypało” (25 XII)
   + 'addEventListener("unhandledrejection",function(e){var r=e.reason;mow("blad",{tekst:(gdzie(r)+String(r&&r.message||r)).slice(0,300)});});'
-  + 'addEventListener("keydown",function(e){if(e.repeat)return;setTimeout(function(){if(e.defaultPrevented)return;var t=e.target,m=e.ctrlKey||e.metaKey,'
+  + 'addEventListener("keydown",function(e){if(e.repeat)return;setTimeout(function(){if(e.defaultPrevented||e.jkPanel)return;var t=e.target,m=e.ctrlKey||e.metaKey,'
   + 'pisze=t&&(t.tagName==="INPUT"?!/^(range|checkbox|radio|color|button|submit|reset|file|image)$/.test(t.type):t.tagName==="SELECT"?!m:t.tagName==="TEXTAREA"||t.isContentEditable);if(e.key==="."&&m||e.key==="Escape"||e.code==="Space"&&m)return;'
   + 'if(pisze&&!(m&&/^[s,]$/i.test(e.key)))return;if(e.key.length>1&&!m&&!/^F\\d/.test(e.key))return;'
   + 'mow("klawisz",{key:e.key,code:e.code,ctrl:e.ctrlKey,shift:e.shiftKey,alt:e.altKey,meta:e.metaKey});},0);});'
