@@ -697,7 +697,7 @@ function wczytaj(txt) {
 }
 $('wczytaj').onclick = () => wczytaj($('wklej').value); $('zplik').onclick = () => $('plik').click();
 $('plik').onchange = async e => { const f = e.target.files[0]; if (f) wczytaj(await f.text()); e.target.value = ''; };
-addEventListener('dragover', e => e.preventDefault());
+addEventListener('dragover', e => { e.preventDefault(); const l = [...e.dataTransfer.items]; if (l.length && !l.some(i => i.kind === 'file' && !/^(image|audio|video)\//.test(i.type))) e.jkNie = 'edytor mapy bierze tylko pliki map'; });
 addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) wczytaj(await f.text()); });
 addEventListener('paste', e => { if (pisze(e)) return; const s = e.clipboardData.getData('text'); if (s.includes('mapa-klockow/')) wczytaj(s); });
 function obrazek(szer = 960) { // cała wyspa od brzegu do brzegu, niezależnie od tego, na co patrzy okno
