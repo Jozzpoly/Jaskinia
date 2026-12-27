@@ -8108,6 +8108,7 @@ const EN = {
   'Upuść tu pliki z Blockbencha albo Blendera: .glb, .gltf (z .bin i teksturami obok), .obj (z .mtl). Zobaczysz je w świetle, przy człowieku 1,8 m, i wejdziesz do środka.': 'Drop files from Blockbench or Blender here: .glb, .gltf (with the .bin and textures beside it), .obj (with its .mtl). You will see them in light, next to a 1.8 m person, and step inside.',
   'Wybierz pliki': 'Choose files',
   'W claude.ai ta strona nie sięga do Twoich repo. W Jaskini z pliku albo z serwera przyniesiesz stąd swoje modele z GitHuba.': 'In claude.ai this page cannot reach your repositories. In Jaskinia from a file or from your server you can bring your models from GitHub here.',
+  'W domu': 'In the house', 'Szukaj w Materiałach': 'Search Materials', 'Otwórz Materiały': 'Open Materials', 'Dom nie odpowiada, więc nie widać tu modeli, które leżą tylko w nim.': 'The house does not answer, so models that lie only there are not shown.',
   'Z Twoich repo': 'From your repositories', 'Nie przyniosłem {0}: {1}': 'Could not bring {0}: {1}',
   'bez tekstur': 'no textures', 'ze szkieletem': 'with a skeleton',
   'brakuje plików: {0}. Upuść je razem z modelem.': 'missing files: {0}. Drop them together with the model.',
@@ -8128,10 +8129,10 @@ const EN = {
   'materiał': ['material', 'materials'], 'plik': ['file', 'files'], 'trójkąt': ['triangle', 'triangles'], 'animacja': ['animation', 'animations'],
   'Studio': 'Studio', 'Otwórz': 'Open',
   'Dodaj cały folder: modele z ich teksturami, reszta plików zostaje nietknięta': 'Add a whole folder: models with their textures; other files are left alone', 'Folder': 'Folder',
-  'W tym folderze nie ma modeli (.bbmodel, .glb, .gltf, .obj).': 'There are no models in this folder (.bbmodel, .glb, .gltf, .obj).', 'Wczytuję folder…': 'Reading the folder…', 'Wczytuję {0} z {1}: {2}': 'Reading {0} of {1}: {2}',
+  'W tym folderze nie ma modeli (.bbmodel, .glb, .gltf, .obj, .vox).': 'There are no models in this folder (.bbmodel, .glb, .gltf, .obj, .vox).', 'Wczytuję folder…': 'Reading the folder…', 'Wczytuję {0} z {1}: {2}': 'Reading {0} of {1}: {2}',
   'pliki .bbmodel, modele .glb, .gltf, .obj (z plikami obok) albo obrazki': '.bbmodel files, .glb, .gltf, .obj models (with the files beside them) or pictures',
   'Upuść tu pliki z Blockbencha (.bbmodel, prosto z zapisu) albo eksporty z Blockbencha i Blendera: .glb, .gltf (z .bin i teksturami obok), .obj (z .mtl). Zobaczysz je w świetle, przy człowieku 1,8 m, i wejdziesz do środka.': 'Drop files from Blockbench here (.bbmodel, straight from your save) or exports from Blockbench and Blender: .glb, .gltf (with the .bin and textures beside it), .obj (with its .mtl). You will see them in light, next to a 1.8 m person, and step inside.',
-  'Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj i obrazki.': 'Not taking this here: {0}. Materials are .bbmodel, .glb, .gltf, .obj and pictures.',
+  'Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj, .vox, .aseprite, .psd i obrazki.': 'Not taking this here: {0}. Materials are .bbmodel, .glb, .gltf, .obj, .vox, .aseprite, .psd and pictures.',
   'przeciągnij myszą, żeby się rozejrzeć; WASD idzie': 'drag with the mouse to look around; WASD walks',
   'Nowe w v6: Materiały. Upuść swój model z Blockbencha albo Blendera, zobacz go w skali przy człowieku i wejdź do środka.': 'New in v6: Materials. Drop your model from Blockbench or Blender, see it at scale next to a person, and step inside.',
   'Twoje modele i tekstury: upuść pliki, zobacz je w świetle, sprawdź skalę przy człowieku 1,8 m i wejdź do środka.': 'Your models and textures: drop the files, see them in light, check the scale against a 1.8 m person, and step inside.',
@@ -8896,6 +8897,7 @@ const EN = {
   'zatrzymaj: przejdziesz · puść: ikona na „{0}”': 'hold: you go there · release: icon on “{0}”', 'tu nie da się położyć': 'can\'t put it here', 'zatrzymaj: przejdziesz na „{0}”': 'hold: you go to “{0}”',
   'puść: do teczki „{0}”': 'release: into folder “{0}”', 'puść: okno tutaj · z Altem ikona': 'release: window here · with Alt, an icon', 'puść: ikona na pulpicie': 'release: icon on the desk',
   'puść: „{0}” wraca na pulpit, tutaj': 'release: “{0}” goes back to the desk, here', 'puść: karteczka tutaj': 'release: note here', '„{0}” tego nie bierze': '“{0}” does not take this', 'bierze to „{0}”': '“{0}” takes it', 'położy to tutaj': 'lays it here', 'Przygotowuję: {0}': 'Getting ready: {0}', 'obrazy zostawia w domu właściciel': 'pictures are left in the house by its owner', 'Kliknij jeszcze raz: przeglądarka otwiera pliki tylko zaraz po kliknięciu.': 'Click once more: the browser opens files only right after a click.', 'dom nie oddał tej pracy': 'the house did not give this work', 'dom nie oddał pliku ({0})': 'the house did not give the file ({0})', '„{0}” jeszcze nie odpowiada: {1}': '“{0}” is not answering yet: {1}', 'Nie udało się przygotować: {0}': 'Could not get ready: {0}', 'Okna, do którego szło „{0}”, już nie ma.': 'The window “{0}” was going to is gone.', 'obrazek do tego słowa': 'a picture for this word', 'do Materiałów': 'to the Materials',
+  'Folder „{0}” jest na żywo: {1}. Zapisz coś w swoim programie, a tu zmieni się samo.': 'The folder “{0}” is live: {1}. Save something in your own program and it changes here by itself.', 'Z dysku: {0}': 'From the disk: {0}', 'W tym folderze nie ma modeli ani obrazków. Pilnuję go i tak: co tu zapiszesz, pojawi się samo.': 'There are no models or pictures in this folder. I watch it all the same: what you save there will appear by itself.', 'Przeglądarka nie dała tego folderu: {0}': 'The browser did not give this folder: {0}', '„{0}” nie jest już na żywo. Modele zostają w Materiałach.': '“{0}” is no longer live. The models stay in Materials.', 'Na żywo z Twojego dysku': 'Live from your disk', 'Co zapiszesz w tym folderze, zmienia się tutaj samo. Kliknij, żeby odłączyć': 'What you save in this folder changes here by itself. Click to disconnect', 'Przeglądarka po odświeżeniu chce jednego kliknięcia, zanim znów go przeczyta': 'After a reload the browser wants one click before it reads it again', 'Nie ma go już na dysku': 'It is no longer on the disk', 'Zajrzyj teraz': 'Look now', 'Odłącz': 'Disconnect', 'modele zostają w Materiałach': 'the models stay in Materials', 'wznów': 'resume', 'nie ma go': 'gone', 'Pokaż folder ze swoimi modelami i obrazkami. Co w nim zapiszesz w Blockbenchu albo Photoshopie, zmieni się tutaj samo': 'Show a folder with your models and pictures. What you save in it in Blockbench or Photoshop changes here by itself',
   'Maluj': 'Paint', 'Otwórz w „Teksturach” i maluj wprost na modelu': 'Open in “Tekstury” and paint right on the model', 'Nie przeszło do „Tekstur”: {0}': 'It did not reach “Tekstury”: {0}', 'nie mam już tego pliku': 'the file is no longer here', '„{0}” jeszcze się nie otworzyło': '“{0}” has not opened yet',
   '„{0}” jest za duże, żeby je przenieść ({1} MB).': '“{0}” is too big to carry ({1} MB).', '„{0}” tego nie bierze: {1}': '“{0}” does not take this: {1}', '„{0}” idzie z okna „{1}” do okna „{2}”': '“{0}” goes from the window “{1}” to the window “{2}”', 'puść: {0}': 'release: {0}', 'puść: otworzy się w tym oknie': 'release: opens in this window',
   'puść: okno tutaj': 'release: window here', 'puść: menu tej rzeczy': 'release: this thing\'s menu', 'puść: nic się nie zmieni': 'release: nothing will change', 'Nie udało się położyć: {0}': 'Could not put it down: {0}',
@@ -19754,7 +19756,7 @@ Object.assign(TYPES, {
    Nowa wersja kodu w domu: startuje ukryta obok starej, dostaje stan, a wchodzi dopiero po hello. */
 const OKNO_PREF = 'g-', KEY_OKNA_Z_DOMU = 'jaskinia:okna-z-domu', OKNO_GRUPY = ['all', 'one', 'stat', 'misc', 'live', 'tworz'];
 const OKNO_HELLO_MS = 5000, OKNO_STAN_MAX = 8192;
-const OKNO_SWOJE = ['select', 'open', 'menu', 'toast', 'ask', 'cofnij', 'notatka', 'dymek', 'klawisz', 'blad', 'narzedzia', 'zaznaczenie', 'link'];
+const OKNO_SWOJE = ['select', 'open', 'menu', 'toast', 'ask', 'cofnij', 'notatka', 'dymek', 'klawisz', 'blad', 'narzedzia', 'zaznaczenie', 'link', 'materialy'];
 function oknoOf(o) {
   if (!o || typeof o !== 'object') return null;
   const nazwa = lstr(o.nazwa, 40);
@@ -19924,7 +19926,7 @@ function oknoPas(e, tekst, guziki) {
 /* What the shell does for a window that asks: a menu, a message, a question, a thing opened beside, a link. The contract promises them to every window, and until 24 Dec
    only the tools with their own place in the menu had them: a game's word went on to the window host, which knows nothing of them. So „Ziemia” in the car was silent
    when he clicked it, and the word about a lost wheel never came. From a game a menu, a question and a thing beside need his hand on that very window; a message has a pace */
-const GRA_PYTA = ['menu', 'ask', 'open', 'toast', 'link'], rekaNiedawno = e => rekaWOknie(e) || (zPosredniej(e) ? !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 10e3 : rekaTu(e)); // 10 s: a tool often reads the house before it can show the menu he clicked for
+const GRA_PYTA = ['menu', 'ask', 'open', 'toast', 'link', 'materialy'], rekaNiedawno = e => rekaWOknie(e) || (zPosredniej(e) ? !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 10e3 : rekaTu(e)); // 10 s: a tool often reads the house before it can show the menu he clicked for
 function graPyta(e, d) {
   if (!GRA_PYTA.includes(d.type) || !L.wins[e.id]) return false;
   const nie = x => { if (d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ok: false, error: x }); return true; }, teraz = Date.now();
@@ -19956,6 +19958,7 @@ function oknoUslugi(e, d, nazwa) {
   }
   if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } if (d.ostatnia === true && d.obok === true) { if (!zywaWolnoOtworzyc(e)) { odp(false, t('rzecz z domu otwiera tylko kliknięcie w tym oknie')); return true; } oknoOstatniej(d.typ).then(id => { if (typeof id !== 'string') { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); oknoOtwarteZ(e, id, d.mowi); odp(true, null); }, err => odp(false, err && err.message || err)); return true; } const id = openWinOfType(d.typ); if (d.obok === true && !phone && typeof id === 'string' && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); if (typeof id === 'string') oknoOtwarteZ(e, id, d.mowi); odp(true, null); return true; } // obok: both in full view, like a thing opened beside
   if (d.type === 'menu') { oknoMenuZOkna(e, d, odp); return true; }
+  if (d.type === 'materialy') { if (!rekaNiedawno(e)) { odp(false, t('to otwiera tylko kliknięcie w tym oknie')); return true; } niesZMaterialow(e, d, odp); return true; } // 58e-z-okna.js
   if (d.type === 'toast') {
     const ms = Math.min(15000, Math.max(2000, Number(d.ms) || 7000)); let klik = false;
     jtoast(nazwa + ': ' + (lstr(d.tekst, 200) || '…'), d.guzik ? { label: lstr(d.guzik, 30), act: () => { klik = true; odp(true, { klik: true }); } } : null, ms);
@@ -28057,7 +28060,16 @@ function bbModel(j, mgr, missing) {
    same name makes a new version of that material, never a silent replacement. Orientation and scale are the material's
    defaults (non-destructive), checked against a body 1.8 m tall. Nothing here enters layout undo; deleting is soft. */
 const MDB = 'jaskinia-materialy';
-const MAT_MODEL = /\.(glb|gltf|obj|bbmodel|vox)$/i, MAT_PIC = /\.(png|jpe?g|webp|gif|bmp|tga)$/i, MAT_SIDE = /\.(bin|mtl|png|jpe?g|webp|gif|bmp|tga|ktx2)$/i;
+const MAT_MODEL = /\.(glb|gltf|obj|bbmodel|vox)$/i, MAT_PIC = /\.(png|jpe?g|webp|gif|bmp|tga|aseprite|ase|psd|psb)$/i, MAT_SIDE = /\.(bin|mtl|png|jpe?g|webp|gif|bmp|tga|ktx2|aseprite|ase|psd|psb)$/i;
+/* His own files from Aseprite and Photoshop, without an export. The library shows their picture (a PNG kept beside them), and a tool gets both: the one that reads the file itself takes its frames and their time, any other
+   takes the picture. A very big one stays on his disk, and only its picture comes in */
+const MAT_ZRODLO = /\.(aseprite|ase|psd|psb)$/i, MAT_ZRODLO_MAX = 20 * 1024 * 1024; let matZrMod = null;
+async function matZrodlo(blob) {
+  const m = await (matZrMod ||= import(new URL('/jaskinia/obrazy-zrodla.mjs', location.href).href).catch(err => { matZrMod = null; throw err; })), o = await m.czytajObraz(blob), c = new OffscreenCanvas(o.w, o.h);
+  c.getContext('2d').putImageData(new ImageData(o.klatki[0].d, o.w, o.h), 0, 0); return c.convertToBlob({ type: 'image/png' });
+}
+const matCzym = m => t('tekstura') + (MAT_ZRODLO.test(m.main?.name || '') ? ' · .' + extOf(m.main.name) : '');
+const matObraz = m => (MAT_ZRODLO.test(m.main.name) && arr(m.deps)[0]) || m.main; // the picture of a picture
 let mdbP = null;
 function mdb() {
   if (!mdbP) mdbP = new Promise((res, rej) => {
@@ -28272,7 +28284,7 @@ async function matLoad(m) {
   let obj, anims = [];
   try {
     if (m.kind === 'tekstura') {
-      const bl = await fileBlob(m.main.sha), url = URL.createObjectURL(bl); urls.push(url);
+      const bl = await fileBlob(matObraz(m).sha), url = URL.createObjectURL(bl); urls.push(url);
       const tex = await new THREE.TextureLoader(mgr).loadAsync(url);
       tex.colorSpace = THREE.SRGBColorSpace;
       obj = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
@@ -28433,6 +28445,7 @@ function sideFor(side, from, uri) {
   const fromRel = relOf(from), at = normPath(dirOf(fromRel) + String(uri).replace(/\\/g, '/')), d = dirOf(fromRel).toLowerCase();
   return cands.find(s => normPath(relOf(s)) === at) || cands.find(s => dirOf(relOf(s)).toLowerCase() === d) || cands.find(s => relOf(s).toLowerCase().startsWith(d)) || null;
 }
+const MAT_OGOLNE = /^(model|scene|untitled|mesh|object|export|texture|new|test)$/i; // a name that says nothing: the folder's comes before it
 const uriOf = u => { try { return decodeURIComponent(u); } catch { return u; } };
 /* files: File objects (or {name, blob, rel}); from: where they came from ('plik' or 'repo:Owner/Repo/path') */
 async function matImport(files, from = 'plik', label, onStep) {
@@ -28443,26 +28456,29 @@ async function matImport(files, from = 'plik', label, onStep) {
   const skipped = list.filter(f => !MAT_MODEL.test(f.name) && !MAT_SIDE.test(f.name)).map(f => f.name);
   const out = [];
   const fresh = new Set(); // bytes this import wrote
-  const store = async f => { const sha = await sha256(f.blob); if (!(await mget('pliki', sha))) { await mput('pliki', { sha, name: baseName(f.name), size: f.blob.size, data: f.blob, at: Date.now() }); fresh.add(sha); } return { name: baseName(f.name), sha, size: f.blob.size }; };
+  // A file from his disk is stored as its bytes. Put in as the browser gave it, it stayed only a pointer to the disk: after his next save the older version could not be read any more (measured 27 Dec: „The requested file could
+  // not be read”). One stored that way before is written anew when the same bytes come by
+  const store = async f => { const sha = await sha256(f.blob), byl = await mget('pliki', sha); if (!byl || byl.data instanceof File) { await mput('pliki', { sha, name: baseName(f.name), size: f.blob.size, data: new Blob([await f.blob.arrayBuffer()], { type: f.blob.type }), at: Date.now() }); fresh.add(sha); } return { name: baseName(f.name), sha, size: f.blob.size }; };
   const all = await matAll();
   const used = new Set();
   const jobs = mains.length ? mains.map(f => ({ main: f, kind: 'model' })) : pics.map(f => ({ main: f, kind: 'tekstura' }));
   // names: a file's stem, but "model.gltf" in hull/ and in fuel/ are two things, not two versions of one
-  const GENERIC = /^(model|scene|untitled|mesh|object|export|texture|new|test)$/i;
   const stems = new Map();
   for (const job of jobs) { const k = stem(job.main.name).toLowerCase(); stems.set(k, (stems.get(k) || 0) + 1); }
   const nameOf = job => {
     const st0 = stem(job.main.name), rel = relOf(job.main);
     const parent = rel.split('/').slice(-2, -1)[0] || '';
-    return parent && rel.includes('/') && (GENERIC.test(st0) || stems.get(st0.toLowerCase()) > 1) ? parent + ' · ' + st0 : st0;
+    return parent && rel.includes('/') && (MAT_OGOLNE.test(st0) || stems.get(st0.toLowerCase()) > 1) ? parent + ' · ' + st0 : st0;
   };
   let step = 0;
   for (const job of jobs) {
     onStep?.(++step, jobs.length, job.main.name);
-    const main = await store(job.main);
+    const zr = job.kind === 'tekstura' && MAT_ZRODLO.test(job.main.name); let png = null;
+    if (zr) try { png = { name: stem(job.main.name) + '.png', blob: await matZrodlo(job.main.blob) }; } catch (err) { out.push({ error: String(err.message || err).replace(/^obrazy-zrodla: /, ''), name: baseName(job.main.name) }); continue; }
+    const main = await store(zr && job.main.blob.size > MAT_ZRODLO_MAX ? { name: baseName(job.main.name) + '.png', blob: png.blob } : job.main);
     // the main file's companions: for a .gltf its buffers and pictures, for an .obj its .mtl and the .mtl's pictures,
     // each found by its path beside the file that names it (sideFor)
-    let deps = [];
+    let deps = zr && MAT_ZRODLO.test(main.name) ? [await store(png)] : [];
     if (job.kind === 'model' && extOf(main.name) !== 'glb' && extOf(main.name) !== 'vox') {
       const txt = await job.main.blob.text();
       const wanted = []; // { uri, from }
@@ -28479,10 +28495,10 @@ async function matImport(files, from = 'plik', label, onStep) {
       for (const w of wanted) { const s = sideFor(side, w.from, w.uri); if (s && !took.has(s)) { took.add(s); deps.push({ ...(await store(s)), uri: w.uri }); used.add(s); } }
     }
     deps.sort((a, b) => a.name.localeCompare(b.name));
-    const id = 'm' + (deps.length ? (await sha256(new Blob([main.sha + deps.map(d => d.name + d.sha).join('')]))) : main.sha).slice(0, 20);
+    const id = 'm' + (deps.length && !zr ? (await sha256(new Blob([main.sha + deps.map(d => d.name + d.sha).join('')]))) : main.sha).slice(0, 20);
     if (all.has(id) && !all.get(id).gone) { out.push({ id, again: true }); continue; }
-    const name = (jobs.length === 1 && label) || nameOf(job);
-    const prev = [...all.values()].filter(x => !x.gone && x.kind === job.kind && x.name.toLowerCase() === name.toLowerCase()).sort((a, b) => (b.ver || 1) - (a.ver || 1))[0];
+    const name = typeof label === 'function' ? label(job.main) : (jobs.length === 1 && label) || nameOf(job), zrod = n => /\.(aseprite|ase|psd|psb)(\.png)?$/i.test(n || ''); // a drawing and the picture he exported from it are two things of one name, not two versions
+    const prev = [...all.values()].filter(x => !x.gone && x.kind === job.kind && x.name.toLowerCase() === name.toLowerCase() && zrod(x.main?.name) === zrod(main.name)).sort((a, b) => (b.ver || 1) - (a.ver || 1))[0];
     // a material deleted before and dropped again comes back as it is stored now (another tab may have turned it since)
     const old = all.has(id) ? ((await mget('materialy', id).catch(() => null)) || all.get(id)) : null;
     const m = old || { id, name, kind: job.kind, main, deps, added: Date.now(), from, rot: prev ? prev.rot : [0, 0, 0], scale: prev ? prev.scale : 1,
@@ -28625,13 +28641,13 @@ function renderMaterialy(box, c) {
   view.append(cap, vers, bar, msg, empty, dropHint);
   const grid = h('div', { class: 'mt-grid', role: 'listbox', 'aria-label': t('Materiały') });
   const count = h('span', { class: 'mt-count' });
-  const input = h('input', { type: 'file', multiple: true, hidden: true, accept: '.bbmodel,.glb,.gltf,.obj,.vox,.mtl,.bin,.png,.jpg,.jpeg,.webp,.gif' });
+  const input = h('input', { type: 'file', multiple: true, hidden: true, accept: '.bbmodel,.glb,.gltf,.obj,.vox,.mtl,.bin,.png,.jpg,.jpeg,.webp,.gif,.aseprite,.ase,.psd,.psb' });
   const addB = h('button', { class: 'jk-tb mt-add', type: 'button', title: t('Dodaj pliki z dysku (albo upuść je gdziekolwiek w Jaskini)'), onclick: () => input.click() }, icon('plus', 12), h('span', { text: t('Dodaj') }));
   // a whole folder at once (Blockbench's saves): its models with their pictures; files of other kinds are not read
   const dirIn = h('input', { type: 'file', multiple: true, hidden: true, webkitdirectory: '', class: 'mt-dirin' });
-  const dirB = h('button', { class: 'jk-tb mt-add', type: 'button', title: t('Dodaj cały folder: modele z ich teksturami, reszta plików nie jest czytana'), onclick: () => dirIn.click() }, icon('t_folder', 12), h('span', { text: t('Folder') }));
-  const repoBox = h('section', { class: 'mt-repo' }), domBox = h('section', { class: 'mt-repo mt-dom' }); let rysujDom = null; // the same library in the house (57c)
-  const side = h('div', { class: 'mt-side' }, h('div', { class: 'mt-head' }, h('b', { text: t('Materiały') }), count, dirB, addB, input, dirIn), grid, domBox, repoBox,
+  const dirB = h('button', { class: 'jk-tb mt-add', type: 'button', title: dyskUmie() ? t('Pokaż folder ze swoimi modelami i obrazkami. Co w nim zapiszesz w Blockbenchu albo Photoshopie, zmieni się tutaj samo') : t('Dodaj cały folder: modele z ich teksturami, reszta plików nie jest czytana'), onclick: () => (dyskUmie() ? dyskWybierz() : dirIn.click()) }, icon('t_folder', 12), h('span', { text: t('Folder') }));
+  const dyskBox = h('section', { class: 'mt-repo mt-dyskbox' }), repoBox = h('section', { class: 'mt-repo' }), domBox = h('section', { class: 'mt-repo mt-dom' }); let rysujDom = null; // the same library in the house (57c)
+  const side = h('div', { class: 'mt-side' }, h('div', { class: 'mt-head' }, h('b', { text: t('Materiały') }), count, dirB, addB, input, dirIn), dyskBox, grid, domBox, repoBox,
     h('p', { class: 'mt-note', text: t(hasMiejsce() ? 'Upuść model w dowolne miejsce Jaskini, a trafi tutaj, do tej przeglądarki. Ten sam plik z nową treścią to nowa wersja, nie podmiana.' : 'Pliki zostają w tej przeglądarce. Upuść model w dowolne miejsce Jaskini, a trafi tutaj. Ten sam plik z nową treścią to nowa wersja, nie podmiana.') }));
   const root = h('div', { class: 'mt' }, view, side);
   box.append(h('div', { class: 'mt-c' }, root));
@@ -28684,7 +28700,7 @@ function renderMaterialy(box, c) {
       const tile = h('button', { class: 'mt-tile' + (cur && (cur.root || cur.id) === (m.root || m.id) ? ' on' : ''), type: 'button', role: 'option', 'aria-selected': String(!!cur && (cur.root || cur.id) === (m.root || m.id)), title: m.name, 'data-mat': m.id, onclick: () => sel(m.id) },
         h('span', { class: 'mt-pic' }, m.thumb ? h('img', { src: m.thumb, alt: '', draggable: 'false' }) : null, (m.ver || 1) > 1 ? h('i', { class: 'mt-v', text: 'v' + m.ver }) : null),
         h('span', { class: 'mt-name', text: m.name }),
-        h('span', { class: 'mt-dim', text: m.kind === 'tekstura' ? t('tekstura') : `${fmtM(Math.max(d[0], d[2]))} · ${fmtM(d[1])}` }));
+        h('span', { class: 'mt-dim', text: m.kind === 'tekstura' ? matCzym(m) : `${fmtM(Math.max(d[0], d[2]))} · ${fmtM(d[1])}` }));
       return tile;
     }));
     empty.hidden = !!items.length;
@@ -28712,7 +28728,7 @@ function renderMaterialy(box, c) {
   }
   function drawCap(m) {
     const f = m.facts || {}, d = f.size || [0, 0, 0];
-    const facts = m.kind === 'tekstura' ? [t('tekstura')] : [
+    const facts = m.kind === 'tekstura' ? [matCzym(m)] : [
       `${fmtM(d[0])} × ${fmtM(d[1])} × ${fmtM(d[2])}`,
       tn(f.tris || 0, 'trójkąt', 'trójkąty', 'trójkątów'),
       f.texs ? tn(f.texs, 'tekstura', 'tekstury', 'tekstur') : t('bez tekstur'),
@@ -28830,12 +28846,13 @@ function renderMaterialy(box, c) {
   dirIn.addEventListener('change', async () => {
     const all = [...dirIn.files]; dirIn.value = '';
     const fs = all.filter(f => !/(^|\/)(node_modules|\.git)\//.test(f.webkitRelativePath || '') && (MAT_MODEL.test(f.name) || MAT_SIDE.test(f.name)));
-    if (!fs.some(f => MAT_MODEL.test(f.name))) { jtoast(t('W tym folderze nie ma modeli (.bbmodel, .glb, .gltf, .obj).')); return; }
+    if (!fs.some(f => MAT_MODEL.test(f.name))) { jtoast(t('W tym folderze nie ma modeli (.bbmodel, .glb, .gltf, .obj, .vox).')); return; }
     say(t('Wczytuję folder…'));
     const res = await matImport(fs, 'folder', null, (i, n, name) => say(t('Wczytuję {0} z {1}: {2}', i, n, name)));
     say('');
     matSay(res, sel);
   });
+  c.onDispose(dyskPas(dyskBox)); const naPostep = q => say(q.detail); document.addEventListener('jk:dysk-postep', naPostep); c.onDispose(() => document.removeEventListener('jk:dysk-postep', naPostep));
   let dragN = 0;
   const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
   root.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragN++; dropHint.hidden = false; });
@@ -28844,12 +28861,15 @@ function renderMaterialy(box, c) {
   root.addEventListener('drop', async e => {
     if (!hasFiles(e)) return;
     e.preventDefault(); e.stopPropagation(); dragN = 0; dropHint.hidden = true;
-    matSay(await matImport([...e.dataTransfer.files]), sel);
+    const zywe = dyskUpuszczone(e.dataTransfer), fs = [...e.dataTransfer.files], hs = await zywe; if (hs.some(q => q.kind === 'directory')) { for (const q of hs) await dyskDodaj(q); return; }
+    const r = await matImport(fs); matSay(r, sel); if (hs.length && r.done.some(x => !x.error)) dyskDodaj(hs.filter(q => dyskZnany(q.name)), true);
   });
   const onLib = e => {
     const d = e.detail || {};
     if (d.target === c.id && d.added?.length) { sel(d.added[0]); return; }
     if (d.target === c.id && d.show) { matAll().then(all => { if (!alive) return; const m = all.get(d.show); if (m && !m.gone) sel(d.show); else jtoast(t('Nie ma w bibliotece materiału {0}.', d.show)); }); return; }
+    if (d.added?.length && !cur && !d.other) { sel(d.added[0]); return; } // the first thing brought in stands on the stage at once
+    if (d.zDysku && cur && cur.id === d.zDysku.byl && !walk) { st.sel = d.zDysku.id; c.save(); show(d.zDysku.id, true); return; } // he has just saved it in his own program
     if (cur && (d.removed || []).includes(cur.id)) {
       if (!d.other) return; // remove() picks the next one itself
       // deleted in another tab: this window lets it go too and shows the next one (not in the middle of a walk)
@@ -28905,10 +28925,11 @@ function matDropAnywhere() {
   document.addEventListener('drop', async e => {
     if (!hasFiles(e) || e.defaultPrevented) return;
     e.preventDefault(); // a dropped file never navigates away from Jaskinia
-    const fs = [...e.dataTransfer.files];
-    if (!fs.some(f => MAT_MODEL.test(f.name) || MAT_PIC.test(f.name))) { jtoast(t('Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj i obrazki.', fs.map(f => f.name).slice(0, 3).join(', '))); return; }
+    const zywe = dyskUpuszczone(e.dataTransfer), fs = [...e.dataTransfer.files], hs = await zywe;
+    if (hs.some(q => q.kind === 'directory')) { openWinOfType('materialy', { w: 0.7, h: 0.82 }); for (const q of hs) await dyskDodaj(q); return; }
+    if (!fs.some(f => MAT_MODEL.test(f.name) || MAT_PIC.test(f.name))) { jtoast(t('Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj, .vox, .aseprite, .psd i obrazki.', fs.map(f => f.name).slice(0, 3).join(', '))); return; }
     const id = openWinOfType('materialy', { w: 0.7, h: 0.82 }); // the one already open comes forward, or a new one
-    const res = await matImport(fs);
+    const res = await matImport(fs); if (hs.length && res.done.some(x => !x.error)) dyskDodaj(hs.filter(q => dyskZnany(q.name)), true);
     const first = matSay(res, null);
     if (first) matEmit({ added: [first], target: id });
   });
@@ -29846,6 +29867,7 @@ const CN_PROBY = {
   wzory: { okna: [{ typ: 'zagraj', x: 0.02, y: 0.03, w: 0.42, h: 0.66 }], kroki: ['Poukładaj tu coś po swojemu i naciśnij W.', 'Złap obrazek tego pulpitu i puść go na dole, przy „Twoje wzory”.', 'Klik we wzór robi z niego nowy pulpit, a ten zostaje.'] },
   'wspolny-brzeg': { okna: [{ typ: 'mapa', x: 0, y: 0, w: 0.5, h: 0.5 }, { typ: 'materialy', x: 0.5, y: 0, w: 0.5, h: 0.5 }], kroki: ['Kursor tam, gdzie stykają się okna: złap i pociągnij.', 'Z klawiszem Shift rusza się tylko jedno.', 'Ctrl+Z oddaje oba naraz.'] },
   'pulpit-w-pulpicie': { okna: [{ typ: 'puls', x: 0.03, y: 0.05, w: 0.38, h: 0.44 }], kroki: ['Prawy klik po prawej i „Nowy pulpit w środku”, nazwij go.', 'Upuść na jego obraz okno, ikonę albo karteczkę.', 'Dwuklik wchodzi, Esc wychodzi, Ctrl+Z cofa.'] },
+  'zywy-dysk': { okna: [{ typ: 'materialy', x: 0.01, y: 0.02, w: 0.42, h: 0.95 }, { narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.44, y: 0.02, w: 0.55, h: 0.95 }], kroki: ['Kliknij „Folder” i wskaż ten, w którym trzymasz modele albo obrazki.', 'Otwórz model i kliknij „Maluj”.', 'Zmień coś w swoim programie i zapisz. Tutaj zmieni się samo.'] },
   'model-w-teksturach': { okna: [{ typ: 'materialy', x: 0.01, y: 0.02, w: 0.42, h: 0.95 }, { narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.44, y: 0.02, w: 0.55, h: 0.95 }], kroki: ['Złap po lewej „Wał Cardana” albo inny swój model i puść go po prawej.', 'Pomaluj go wprost na bryle.', 'Otwórz model w „Materiałach” i kliknij „Maluj”: to samo bez przenoszenia.'] },
   'przez-okna': { okna: [{ narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.01, y: 0.02, w: 0.48, h: 0.95 }, { narzedzie: ['vtr3h5gm8bk8x7a4s6vemdyygt', 'GIF Maker'], x: 0.51, y: 0.02, w: 0.48, h: 0.95 }], kroki: ['Złap cegłę po lewej i puść ją po prawej, na „Upuść tutaj”.', 'Otwórz Rozmowę i puść kafel na niej: stanie jako obrazek przy słowie.'] },
   schowek: { okna: [{ typ: 'mapa', x: 0.02, y: 0.03, w: 0.5, h: 0.82 }], kroki: ['Najedź na działkę mapy i naciśnij Ctrl+C.', 'Kursor w pustym miejscu pulpitu i Ctrl+V.', 'To samo Ctrl+V w Rozmowie wkleja link.'] },
@@ -29875,6 +29897,7 @@ const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PR
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'zywy-dysk', kiedy: '2026-12-27T08:00:00+01:00', kto: 'Opus Code', co: 'Zapisujesz i tutaj zmienia się samo', zdanie: 'Pokazujesz „Materiałom” swój folder raz. Potem zapisujesz w Blockbenchu, Photoshopie albo Aseprite, a tutaj zmienia się samo, także to, co masz otwarte w Teksturach. Pliki .psd i .aseprite wchodzą bez eksportu, a Ctrl+Z cofa każdy zapis.', link: '#materialy', obraz: 'zywy-dysk' },
   { id: 'model-w-teksturach', kiedy: '2026-12-27T07:30:00+01:00', kto: 'Opus Code', co: 'Twój model wchodzi do Tekstur', zdanie: 'Każdy model z „Materiałów” puszczasz na „Tekstury” i malujesz wprost na nim: .gltf, .glb, .bbmodel i .obj. Z domu, z półki i prosto z Twoich repo. Wraca ten sam plik, zmienia się tylko obrazek, który namalowałeś.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'model-w-teksturach' },
   { id: 'polecenia', kiedy: '2026-12-27T03:30:00+01:00', kto: 'Opus czatu', co: 'Ctrl+K zna każdy guzik', zdanie: 'W Teksturach i na wyspie naciśnij Ctrl+K i napisz kilka liter: „ziar”, Enter i masz Ziarno w ręce. „średnica 4” ustawia pędzel na cztery metry, a „pora 18:30” zapala zachód. Przy nazwie stoi klawisz, więc lista uczy skrótów sama.', link: '/rzecz/wyspa-z-reki-ccth65vt8bttw8c21g99m94x0s', obraz: 'polecenia' },
   { id: 'przez-okna', kiedy: '2026-12-27T02:30:00+01:00', kto: 'Opus Code', co: 'Rzecz z okna do okna', zdanie: 'Łapiesz kafel w Teksturach i puszczasz go w innym oknie. GIF Maker robi z niego klatkę, a Rozmowa obrazek przy słowie. Co się stanie, stoi przy kursorze, zanim puścisz.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'przez-okna' },
@@ -30088,6 +30111,107 @@ document.head.append(h('style', { id: 'jk-nowsza-styl', text: `
 .jk-nowsza{display:inline-flex;align-items:center;gap:5px;flex:none;height:22px;padding:0 9px 0 7px;border:0;border-radius:999px;background:color-mix(in srgb,var(--hand) 18%,transparent);color:var(--ink);font:inherit;font-size:11.5px;font-weight:650;white-space:nowrap;cursor:pointer}
 .jk-nowsza:hover{background:color-mix(in srgb,var(--hand) 30%,transparent)}.jk .jk-bar.pas-dane .jk-nowsza span{display:none}.jk .jk-bar.pas-dane .jk-nowsza{padding:0 6px}
 ` }));
+
+/* ---------- a folder of his disk, alive ----------
+   Jozz, 19 Dec: „na teraz, to mam blendera, magicavoxel, blockbench, photoshop, ilustrator, asprite, itp itd”, „nie potrzebuję być we wszystkim lepszy od kazdego z nich, wiele z nich będę uzywał w ruznych formach
+   i tak”; 27 Dec: „aby edytować na żywo”. Until now a file came in once and was a copy from that moment: the model he had just corrected in Blockbench had to be brought again by hand. Fable measured on 27 Dec that a page
+   which was given the folder itself (not the files) may read it again after every save, without a question. So he shows a folder, or drops it here, once; he works in his own programs with twenty years in his hands, and
+   what he saves there is a moment later here: in Materiały, and in every tool that says it can take the newer one (`e.jkZnowu` in its drop, worker/klocki-reka.mjs).
+   Nothing leaves this browser: the folder is read, never written, and only the kinds the materials know (models and their pictures). A browser without it (Firefox, a phone) keeps the old „Folder”, read once.
+   After a reload the browser may want one click before it lets the folder be read again; the chip says so. */
+const DYSK = new Map(), DYSK_CO = 1500, DYSK_ILE = 3000; // id → { id, hs: [the folder] or [the files dropped together], nazwa, stan: 'zyje' | 'czeka' | 'brak', pliki: rel → { rel, h, mt, size }, robi, jeszcze }
+const dyskUmie = () => typeof window.showDirectoryPicker === 'function' && !phone, dyskZnany = n => MAT_MODEL.test(n) || MAT_SIDE.test(n);
+const dyskBaza = (tryb, f) => new Promise((ok, zle) => { const o = indexedDB.open('jaskinia-dysk', 1); o.onupgradeneeded = () => o.result.createObjectStore('uchwyty', { keyPath: 'id' }); o.onerror = () => zle(o.error); o.onsuccess = () => { const db = o.result, tx = db.transaction('uchwyty', tryb), q = f(tx.objectStore('uchwyty')); tx.oncomplete = () => { db.close(); ok(q && q.result); }; tx.onerror = tx.onabort = () => { db.close(); zle(tx.error); }; }; });
+const dyskMowi = () => document.dispatchEvent(new CustomEvent('jk:dysk'));
+
+async function dyskSpis(h, rel, gl, out) { // models and pictures in it, six folders deep; what git and node keep is not his work
+  for await (const [n, x] of h.entries()) {
+    if (out.length >= DYSK_ILE || n[0] === '.' || n === 'node_modules') continue;
+    if (x.kind === 'directory') { if (gl < 6) await dyskSpis(x, rel + n + '/', gl + 1, out); } else if (dyskZnany(n)) out.push([rel + n, x]);
+  }
+  return out;
+}
+const dyskPlik = async (Z, p) => { const f = await p.h.getFile(); return { name: p.rel.split('/').pop(), blob: f, rel: p.rel }; };
+/* What changed since the last look. A file still being written (it changed a moment ago, or is empty) waits for the next look: Photoshop writes beside and renames, others write in place */
+async function dyskZmiany(Z) {
+  const jest = [], zm = [], byly = new Set(); let zaraz = false; for (const h of Z.hs) if (h.kind === 'file') jest.push([h.name, h]); else await dyskSpis(h, h.name + '/', 0, jest); for (const [r] of jest) byly.add(r);
+  for (const [rel, h] of jest) {
+    let f; try { f = await h.getFile(); } catch { zaraz = true; continue; }
+    const p = Z.pliki.get(rel); if (p && p.mt === f.lastModified && p.size === f.size) { p.h = h; continue; }
+    if (!f.size || Math.abs(Date.now() - f.lastModified) < 200) { zaraz = true; continue; }
+    const q = { rel, h, mt: f.lastModified, size: f.size }; Z.pliki.set(rel, q); zm.push(q);
+  }
+  for (const r of [...Z.pliki.keys()]) if (!byly.has(r)) Z.pliki.delete(r); // a file gone from the disk stays in the library: only he deletes there
+  return { zm, zaraz };
+}
+async function dyskZajrzyj(Z, pierwszy = false) {
+  if (Z.stan === 'czeka') return; if (Z.robi) { Z.jeszcze = true; return; } Z.robi = true; Z.jeszcze = false; let zaraz = false;
+  try {
+    const w = await dyskZmiany(Z); zaraz = w.zaraz; if (Z.stan !== 'zyje') { Z.stan = 'zyje'; dyskMowi(); } if (w.zm.length) await dyskWez(Z, w.zm, pierwszy);
+    if (Z.ladne !== Z.pliki.size) { Z.ladne = Z.pliki.size; dyskMowi(); }
+  } catch (err) {
+    if (err && err.name === 'NotAllowedError') { Z.stan = 'czeka'; dyskMowi(); } else if (err && err.name === 'NotFoundError') { if (Z.stan !== 'brak') { Z.stan = 'brak'; dyskMowi(); } } /* unplugged or renamed: when it is back under the same name, the same handle works again (Neon, 27 Dec) */ else console.error(err);
+  } finally { Z.robi = false; if (Z.jeszcze || zaraz) setTimeout(() => dyskZajrzyj(Z), 260); }
+}
+// „koło” in A/ and „koło” in B/ are two things. The name is counted from the whole folder at every save, not only when it first came in: saved alone, A's would become a third thing (Krzemień, 27 Dec)
+function dyskImie(Z, rel) { const typ = r => (MAT_MODEL.test(r) ? 'm' : MAT_ZRODLO.test(r) ? 'z' : MAT_PIC.test(r) ? 'o' : ''), n = stem(baseName(rel)), rodzic = rel.split('/').slice(-2, -1)[0] || '', tyle = [...Z.pliki.keys()].filter(r => typ(r) === typ(rel) && stem(baseName(r)).toLowerCase() === n.toLowerCase()).length; return rodzic && (MAT_OGOLNE.test(n) || tyle > 1) ? rodzic + ' · ' + n : n; }
+async function dyskWez(Z, zm, pierwszy) {
+  const wszystkie = [...Z.pliki.values()], modele = new Set(zm.filter(p => MAT_MODEL.test(p.rel))), obrazy = zm.filter(p => MAT_PIC.test(p.rel)), kat = r => r.slice(0, r.lastIndexOf('/') + 1), obok = wszystkie.filter(p => !MAT_MODEL.test(p.rel));
+  // a picture that a model names from outside (.gltf, .obj) is a new look of that model, not a picture of its own
+  const nosza = zm.some(p => !MAT_MODEL.test(p.rel)) ? wszystkie.filter(p => /\.(gltf|obj)$/i.test(p.rel) && !modele.has(p) && zm.some(q => !MAT_MODEL.test(q.rel) && kat(q.rel).startsWith(kat(p.rel)))) : [];
+  const czytaj = async l => { const o = []; for (const p of l) try { o.push(await dyskPlik(Z, p)); } catch { p.mt = -1; } return o; }, sides = modele.size || nosza.length ? await czytaj(obok) : [];
+  const wez = async (l, sam) => { const byly = new Map([...(await matAll()).values()].filter(m => !m.gone).map(m => [m.id, m])), r = await matImport(sam ? l : [...l, ...sides], 'dysk:' + Z.nazwa, f => dyskImie(Z, f.rel || f.name), pierwszy && l.length > 1 ? (i, n, name) => dyskPostep(t('Wczytuję {0} z {1}: {2}', i, n, name)) : null); await dyskPo(r, byly, pierwszy); return r; };
+  let doszlo = [], zle = []; const zbierz = r => { doszlo.push(...r.done.filter(x => !x.error && !x.again)); zle.push(...r.done.filter(x => x.error)); };
+  const zabrane = new Set(), model = async l => { const r = await wez(l); zbierz(r); for (const x of r.done) if (!x.error) { const m = (await matAll()).get(x.id); for (const d of (m && m.deps) || []) zabrane.add(baseName(d.name).toLowerCase()); } }; // a texture saved together with its model came in with it (Neon)
+  for (const p of nosza) { const l = await czytaj([p]); if (l.length) await model(l); }
+  if (modele.size && pierwszy) await model(await czytaj([...modele])); else for (const p of modele) { const l = await czytaj([p]); if (l.length) await model(l); }
+  const same = obrazy.filter(p => (modele.size && pierwszy ? MAT_ZRODLO.test(p.rel) : !zabrane.has(baseName(p.rel).toLowerCase()))); /* the first look at a folder of models takes no picture on its own: they are the models' textures. A drawing from Aseprite is his work, not somebody's texture */ if (same.length) zbierz(await wez(await czytaj(same), true));
+  dyskPostep(''); if (zle.length) jtoast(t('nie dało się wczytać: {0} ({1})', zle.map(x => x.name).join(', '), zle[0].error), null, 9000);
+  else if (doszlo.length) jtoast(pierwszy ? t('Folder „{0}” jest na żywo: {1}. Zapisz coś w swoim programie, a tu zmieni się samo.', Z.nazwa, tn(doszlo.length, 'rzecz', 'rzeczy', 'rzeczy')) : t('Z dysku: {0}', doszlo.slice(0, 3).map(x => x.name).join(', ') + (doszlo.length > 3 ? ' +' + (doszlo.length - 3) : '')), null, pierwszy ? 7000 : 2600);
+}
+const dyskPostep = tekst => document.dispatchEvent(new CustomEvent('jk:dysk-postep', { detail: tekst }));
+/* A saved file is a new version of the same thing: windows that showed the last one show it, and the tools hear of it. While he works, every Ctrl+S would leave a version, so one from this disk younger than ten minutes gives
+   its place to the next; what he had before he sat down to it stays. The same bytes as an older version mean that he went back in his program: then that one is the newest look again */
+async function dyskPo(r, byly, pierwszy) {
+  for (const x of r.done) {
+    const m = !x.error && (await matAll()).get(x.id); if (!m) continue; const root = m.root || m.id, stara = [...byly.values()].filter(q => (q.root || q.id) === root && q.id !== x.id).sort((a, b) => (b.ver || 1) - (a.ver || 1))[0];
+    if (x.again ? pierwszy || !stara || (stara.ver || 1) < (m.ver || 1) : pierwszy && !stara) continue;
+    if (x.again && stara) { await matPatch(x.id, q => { q.ver = (stara.ver || 1) + 1; }); matEmit({ changed: [] }); } // he went back to it: it is the newest one again, in the list too (Kornik)
+    if (stara) matEmit({ zDysku: { byl: stara.id, id: x.id } }); if (stara && !x.again && /^dysk:/.test(stara.from || '') && !stara.ruch && Date.now() - (stara.added || 0) < 600e3) { await matPatch(stara.id, q => { q.gone = Date.now(); q.goneWhy = 'dysk'; }); matEmit({ changed: [] }); }
+    niesNowsze(x.id);
+  }
+}
+
+async function dyskPilnuj(Z) {
+  Z.stan = 'zyje'; dyskMowi(); await dyskZajrzyj(Z, !Z.pliki.size);
+  if (typeof FileSystemObserver === 'function' && !Z.obs) try { Z.obs = new FileSystemObserver(() => { clearTimeout(Z.t); Z.t = setTimeout(() => dyskZajrzyj(Z), 120); }); for (const h of Z.hs) await Z.obs.observe(h, { recursive: h.kind === 'directory' }); } catch { Z.obs = null; } // the browser tells by itself; the slow look stays, for what it misses
+}
+async function dyskDodaj(h, znane = false) {
+  const hs = [].concat(h); for (const Z of DYSK.values()) if (Z.hs.length === hs.length && (await Promise.all(hs.map((q, i) => Z.hs[i].isSameEntry(q).catch(() => false)))).every(Boolean)) { if (Z.stan !== 'zyje') await dyskWznow(Z); else await dyskZajrzyj(Z); return Z; }
+  const Z = { id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), hs, nazwa: (hs[0].name || 'folder') + (hs.length > 1 ? ' +' + (hs.length - 1) : ''), stan: 'zyje', pliki: new Map() }; DYSK.set(Z.id, Z);
+  await dyskBaza('readwrite', s => s.put({ id: Z.id, hs, nazwa: Z.nazwa, od: Date.now() })).catch(err => console.error(err)); if (znane) await dyskZmiany(Z); /* just brought in by the drop itself */ await dyskPilnuj(Z);
+  if (!Z.pliki.size) jtoast(t('W tym folderze nie ma modeli ani obrazków. Pilnuję go i tak: co tu zapiszesz, pojawi się samo.')); return Z;
+}
+async function dyskWybierz() { let h = null; try { h = await window.showDirectoryPicker({ id: 'jaskinia', mode: 'read' }); } catch (err) { if (err && err.name !== 'AbortError') jtoast(t('Przeglądarka nie dała tego folderu: {0}', err.message)); return null; } return dyskDodaj(h); }
+async function dyskWznow(Z) { let s = 'denied'; try { for (const h of Z.hs) if ((s = await h.requestPermission({ mode: 'read' })) !== 'granted') break; } catch (err) { console.error(err); } if (s === 'granted') await dyskPilnuj(Z); else jtoast(t('Przeglądarka nie dała tego folderu: {0}', Z.nazwa)); }
+async function dyskOdlacz(Z) { DYSK.delete(Z.id); if (Z.obs) Z.obs.disconnect(); await dyskBaza('readwrite', s => s.delete(Z.id)).catch(() => {}); dyskMowi(); jtoast(t('„{0}” nie jest już na żywo. Modele zostają w Materiałach.', Z.nazwa), { label: t('Cofnij'), act: () => dyskDodaj(Z.hs) }); }
+/* dropped from the disk: the browser gives the folder or the file itself, so it is alive from the first moment. Asked at once, in the drop, or it is gone */
+const dyskUpuszczone = dt => (dyskUmie() ? Promise.all([...(dt.items || [])].filter(i => i.kind === 'file' && i.getAsFileSystemHandle).map(i => i.getAsFileSystemHandle().catch(() => null))).then(l => l.filter(Boolean)) : Promise.resolve([]));
+
+/* the strip in Materiały */
+function dyskPas(host) {
+  const rysuj = () => host.replaceChildren(...(DYSK.size ? [h('h4', { text: t('Na żywo z Twojego dysku') }), h('div', { class: 'jk-chips' }, [...DYSK.values()].map(Z => h('button', { class: 'jk-chip mt-dysk ' + Z.stan, type: 'button', 'data-dysk': Z.id,
+    title: Z.stan === 'zyje' ? t('Co zapiszesz w tym folderze, zmienia się tutaj samo. Kliknij, żeby odłączyć') : Z.stan === 'czeka' ? t('Przeglądarka po odświeżeniu chce jednego kliknięcia, zanim znów go przeczyta') : t('Nie ma go już na dysku'),
+    onclick: ev => { if (Z.stan === 'czeka') dyskWznow(Z); else openMenu(ev.currentTarget, [{ head: Z.nazwa }, { label: t('Zajrzyj teraz'), act: () => { Z.pliki.forEach(p => { p.mt = -1; }); dyskZajrzyj(Z); } }, { label: t('Odłącz'), desc: t('modele zostają w Materiałach'), act: () => dyskOdlacz(Z) }]); } },
+    h('i', { class: 'mt-kropka' }), h('span', { text: Z.nazwa }), h('small', { text: Z.stan === 'zyje' ? tn(Z.pliki.size, 'plik', 'pliki', 'plików') : Z.stan === 'czeka' ? t('wznów') : t('nie ma go') }))))] : []));
+  document.addEventListener('jk:dysk', rysuj); rysuj(); return () => document.removeEventListener('jk:dysk', rysuj);
+}
+
+/* the look every second and a half, while he may be looking; a hidden page looks as soon as he comes back */
+setInterval(() => { if (!document.hidden) for (const Z of DYSK.values()) if (Z.stan === 'zyje' && !Z.obs) dyskZajrzyj(Z); }, DYSK_CO); setInterval(() => { for (const Z of DYSK.values()) if (Z.obs || Z.stan === 'brak') dyskZajrzyj(Z); }, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) for (const Z of DYSK.values()) dyskZajrzyj(Z); }); addEventListener('focus', () => { for (const Z of DYSK.values()) dyskZajrzyj(Z); });
+(async () => { if (!dyskUmie()) return; const l = await dyskBaza('readonly', s => s.getAll()).catch(() => []); for (const x of l || []) { const Z = { id: x.id, hs: x.hs, nazwa: x.nazwa, stan: 'czeka', pliki: new Map() }; DYSK.set(Z.id, Z); let s = 'prompt'; try { for (const q of x.hs) if ((s = await q.queryPermission({ mode: 'read' })) !== 'granted') break; } catch { /* the folder's disk is away */ } if (s === 'granted') dyskPilnuj(Z); } if (l && l.length) dyskMowi(); })();
+window.__jkDysk = { DYSK, dodaj: dyskDodaj, zajrzyj: () => Promise.all([...DYSK.values()].map(Z => dyskZajrzyj(Z))) }; // for the tests and for an agent looking at what Jozz sees
 
 /* ---------- window.Jaskinia: what other tools may use (v6) ----------
    A small, deliberate surface, so that work living in another repository (Feniks Studio first) can add its own windows
@@ -30874,7 +30998,7 @@ const niesReka = e => rekaTu(e) || (zPosredniej(e) && !e.rekaGdzieIndziej && Dat
 const niesSkad = e => { const z = e && e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, dom = z && (z.dom || z.zrodlo); return dom && dom.id ? { rzecz: dom.id, format: z.format || null } : null; };
 
 function rzeczZOkna(e, d) {
-  if (d.co === 'umiem') { e.znaRzecz = true; return; }
+  if (d.co === 'umiem') { e.znaRzecz = true; e.znaNowsze = d.znowu === true; return; }
   if (d.co === 'bierze' || d.co === 'wziete') { niesOdpowiedz(e, d); return; }
   const klucz = e.id + '|' + d.nr;
   if (d.co === 'niose') {
@@ -30990,8 +31114,8 @@ async function niesTresc(o) { // what it can give, and how to take it; null for 
   const w = o.wpis, m = w && w.r === 'link' && /^\/jaskinia\/#m~([\w-]+)$/.exec(w.url || '');
   if (m) {
     const x = await mget('materialy', m[1]); if (!x || !x.main) return null;
-    const l = [x.main, ...arr(x.deps)], nazwa = i => (i ? l[i].name : x.name + '.' + extOf(x.main.name));
-    return { typy: [], pliki: l.map((_, i) => niesOpisPliku(nazwa(i))), wez: async () => ({ pliki: await Promise.all(l.map(async (f, i) => new File([i ? await fileBlob(f.sha) : await glownyBlob(x)], baseName(nazwa(i)), { type: NIES_MIME[extOf(f.name)] || '' }))) }) };
+    const zr = MAT_ZRODLO.test(x.main.name), l = zr ? [...arr(x.deps), x.main] : [x.main, ...arr(x.deps)], nazwa = i => (l[i] === x.main ? x.name + (/\.(psd|psb|ase|aseprite)\.png$/i.exec(x.main.name) || ['.' + extOf(x.main.name)])[0] : zr ? x.name + '.png' : l[i].name); // from Aseprite and Photoshop: the picture first, for whoever cannot read the file itself
+    return { typy: [], pliki: l.map((_, i) => niesOpisPliku(nazwa(i))), wez: async () => ({ pliki: await Promise.all(l.map(async (f, i) => new File([f === x.main ? await glownyBlob(x) : await fileBlob(f.sha)], baseName(nazwa(i)), { type: NIES_MIME[extOf(f.name)] || '' }))) }) };
   }
   if (w && w.r === 'rzecz' && w.k === 'siedlisko') { // a whole work goes as its own format, and says which work it is: who can, keeps it alive (`e.jkZ`), who cannot, takes a copy
     const p = praceLista().find(q => q.id === w.id), format = p && p.format; if (!format || !NIES_TYP.test(format)) return null;
@@ -31018,6 +31142,33 @@ async function niesWyslij(o, typ, skad) {
   const id = openWinOfType(typ); let e = null; for (let i = 0; i < 150 && !(e && e.znaRzecz && e.frame.isConnected); i++) { if (!L.wins[id]) return; e = LIVE.get(id); await new Promise(ok => setTimeout(ok, 100)); }
   if (!e || !e.znaRzecz) throw new Error(t('„{0}” jeszcze się nie otworzyło', t(TYPES[typ].name)));
   await niesDaj({ e: null, dom: true, co, skad, S: { opis: o, alt: false } }, { e, gdzie: { x: e.frame.clientWidth / 2, y: e.frame.clientHeight / 2 } }, await co.wez());
+}
+
+/* And the other way round: from the tool's window to the library. Jozz, 27 Dec: „z okna textur tez powinna byc sciezka do importu z materialuw/biblioteki”. The tool only asks (`jk.pytaj('materialy', { x, y })`, answered
+   { wybrane }); what he picks comes to it as a drop, the same as from his hand, so whatever a tool takes from the hand, it takes from here */
+async function niesZMaterialow(e, d, odp) {
+  const gdzie = { x: Number.isFinite(+d.x) ? +d.x : e.frame.clientWidth / 2, y: Number.isFinite(+d.y) ? +d.y : e.frame.clientHeight / 2 }, moje = await matList().catch(() => []); let wybor = null, stad = [], cisza = false;
+  if (hasMiejsce()) try { // his models that lie in the house and not in this browser; a house that does not answer does not hold the rest back
+    stad = await Promise.race([(async () => { if (miejsceJa === null) await askDoor(); const dom = await matDom(), l = [...(await matAll()).values()].filter(m => !m.gone && m.kind === 'model' && m.main); return matRoznica(moje, l, dom, await matZnaki(l, dom)).stad; })(), new Promise((_, nie) => setTimeout(() => nie(new Error('cisza')), 5000))]);
+  } catch { cisza = true; }
+  const poz = (label, desc, o, obraz) => ({ label, desc, icon: 't_materialy', probka: obraz ? `center / cover url("${obraz}")` : null, act: () => { wybor = { nazwa: label, ...o }; } }), l = [];
+  if (moje.length) l.push({ head: t('Materiały') }, ...moje.slice(0, 200).map(m => poz(m.name, m.kind === 'tekstura' ? matCzym(m) : extOf(m.main?.name || '') && '.' + extOf(m.main.name), { wpis: { r: 'link', url: '/jaskinia/#m~' + m.id, n: m.name } }, m.thumb)));
+  if (stad.length) l.push({ head: t('W domu') }, ...stad.slice(0, 60).map(x => poz(stem(x.nazwa), '.' + extOf(x.nazwa) + ' · ' + oknoRozmiar(x.rozmiar || 0), { wpis: { r: 'rzecz', k: 'plik', id: x.id, n: x.nazwa } })));
+  l.push({ head: t('Z Twoich repo') }, ...MAT_REPO.map(r => poz(r[0], r[3], { daje: () => matDajeRepo(r) })));
+  if (cisza) l.push({ note: t('Dom nie odpowiada, więc nie widać tu modeli, które leżą tylko w nim.') }); l.push({ sep: true }, { label: t('Otwórz Materiały'), icon: 't_materialy', act: () => openWinOfType('materialy') });
+  if (LIVE.get(e.id) !== e || !e.frame.isConnected) return; openMenu(null, l, oknoPunkt(e, d.x, d.y), 'zmat', { szukaj: t('Szukaj w Materiałach') });
+  oknoPoZamknieciu(async () => {
+    if (!wybor) { odp(true, { wybrane: false }); if (L.focus === e.id) focusGame(e.id); return; }
+    try { const co = await niesTresc(wybor); if (!co) throw new Error(t('nie mam już tego pliku')); await niesDaj({ e: null, dom: true, co, skad: t('Materiały'), S: { opis: wybor, alt: false } }, { e, gdzie }, await co.wez()); odp(true, { wybrane: true }); }
+    catch (err) { jtoast(t('Nie przyniosłem {0}: {1}', wybor.nazwa, bezSieci(err))); odp(true, { wybrane: false }); }
+  });
+}
+/* He has just saved it in his own program (57f-zywy-dysk.js): a tool that knows how to take the newer one (`jkZnowu` in its code) gets the same file again, wherever it stands. Which of its things it is, it knows by the name
+   of the file; a tool that has none of it says no, and nothing happens. No list of who has what: it would be lost with the first reload, and the work in the tool is not */
+async function niesNowsze(id) {
+  const l = [...LIVE.values()].filter(e => e.znaNowsze && e.frame.isConnected); if (!l.length) return;
+  const co = await niesTresc({ wpis: { r: 'link', url: '/jaskinia/#m~' + id } }).catch(() => null); if (!co) return; const { pliki } = await co.wez(); if (pliki.reduce((s, f) => s + f.size, 0) > NIES_MAX) return;
+  for (const e of l) liveTalk(e, { type: 'rzecz', co: 'pusc', nr: ++niesNr, x: 1, y: 1, alt: false, dane: {}, pliki, z: null, znowu: true });
 }
 
 /* ---------- a picture of Jaskinia itself: from a word in Rozmowa ----------
