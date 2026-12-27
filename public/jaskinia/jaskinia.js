@@ -8108,6 +8108,7 @@ const EN = {
   'Upuść tu pliki z Blockbencha albo Blendera: .glb, .gltf (z .bin i teksturami obok), .obj (z .mtl). Zobaczysz je w świetle, przy człowieku 1,8 m, i wejdziesz do środka.': 'Drop files from Blockbench or Blender here: .glb, .gltf (with the .bin and textures beside it), .obj (with its .mtl). You will see them in light, next to a 1.8 m person, and step inside.',
   'Wybierz pliki': 'Choose files',
   'W claude.ai ta strona nie sięga do Twoich repo. W Jaskini z pliku albo z serwera przyniesiesz stąd swoje modele z GitHuba.': 'In claude.ai this page cannot reach your repositories. In Jaskinia from a file or from your server you can bring your models from GitHub here.',
+  'W domu': 'In the house', 'Szukaj w Materiałach': 'Search Materials', 'Otwórz Materiały': 'Open Materials', 'Dom nie odpowiada, więc nie widać tu modeli, które leżą tylko w nim.': 'The house does not answer, so models that lie only there are not shown.',
   'Z Twoich repo': 'From your repositories', 'Nie przyniosłem {0}: {1}': 'Could not bring {0}: {1}',
   'bez tekstur': 'no textures', 'ze szkieletem': 'with a skeleton',
   'brakuje plików: {0}. Upuść je razem z modelem.': 'missing files: {0}. Drop them together with the model.',
@@ -19755,7 +19756,7 @@ Object.assign(TYPES, {
    Nowa wersja kodu w domu: startuje ukryta obok starej, dostaje stan, a wchodzi dopiero po hello. */
 const OKNO_PREF = 'g-', KEY_OKNA_Z_DOMU = 'jaskinia:okna-z-domu', OKNO_GRUPY = ['all', 'one', 'stat', 'misc', 'live', 'tworz'];
 const OKNO_HELLO_MS = 5000, OKNO_STAN_MAX = 8192;
-const OKNO_SWOJE = ['select', 'open', 'menu', 'toast', 'ask', 'cofnij', 'notatka', 'dymek', 'klawisz', 'blad', 'narzedzia', 'zaznaczenie', 'link'];
+const OKNO_SWOJE = ['select', 'open', 'menu', 'toast', 'ask', 'cofnij', 'notatka', 'dymek', 'klawisz', 'blad', 'narzedzia', 'zaznaczenie', 'link', 'materialy'];
 function oknoOf(o) {
   if (!o || typeof o !== 'object') return null;
   const nazwa = lstr(o.nazwa, 40);
@@ -19925,7 +19926,7 @@ function oknoPas(e, tekst, guziki) {
 /* What the shell does for a window that asks: a menu, a message, a question, a thing opened beside, a link. The contract promises them to every window, and until 24 Dec
    only the tools with their own place in the menu had them: a game's word went on to the window host, which knows nothing of them. So „Ziemia” in the car was silent
    when he clicked it, and the word about a lost wheel never came. From a game a menu, a question and a thing beside need his hand on that very window; a message has a pace */
-const GRA_PYTA = ['menu', 'ask', 'open', 'toast', 'link'], rekaNiedawno = e => rekaWOknie(e) || (zPosredniej(e) ? !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 10e3 : rekaTu(e)); // 10 s: a tool often reads the house before it can show the menu he clicked for
+const GRA_PYTA = ['menu', 'ask', 'open', 'toast', 'link', 'materialy'], rekaNiedawno = e => rekaWOknie(e) || (zPosredniej(e) ? !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 10e3 : rekaTu(e)); // 10 s: a tool often reads the house before it can show the menu he clicked for
 function graPyta(e, d) {
   if (!GRA_PYTA.includes(d.type) || !L.wins[e.id]) return false;
   const nie = x => { if (d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ok: false, error: x }); return true; }, teraz = Date.now();
@@ -19957,6 +19958,7 @@ function oknoUslugi(e, d, nazwa) {
   }
   if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } if (d.ostatnia === true && d.obok === true) { if (!zywaWolnoOtworzyc(e)) { odp(false, t('rzecz z domu otwiera tylko kliknięcie w tym oknie')); return true; } oknoOstatniej(d.typ).then(id => { if (typeof id !== 'string') { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); oknoOtwarteZ(e, id, d.mowi); odp(true, null); }, err => odp(false, err && err.message || err)); return true; } const id = openWinOfType(d.typ); if (d.obok === true && !phone && typeof id === 'string' && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); if (typeof id === 'string') oknoOtwarteZ(e, id, d.mowi); odp(true, null); return true; } // obok: both in full view, like a thing opened beside
   if (d.type === 'menu') { oknoMenuZOkna(e, d, odp); return true; }
+  if (d.type === 'materialy') { if (!rekaNiedawno(e)) { odp(false, t('to otwiera tylko kliknięcie w tym oknie')); return true; } niesZMaterialow(e, d, odp); return true; } // 58e-z-okna.js
   if (d.type === 'toast') {
     const ms = Math.min(15000, Math.max(2000, Number(d.ms) || 7000)); let klik = false;
     jtoast(nazwa + ': ' + (lstr(d.tekst, 200) || '…'), d.guzik ? { label: lstr(d.guzik, 30), act: () => { klik = true; odp(true, { klik: true }); } } : null, ms);
@@ -31137,6 +31139,25 @@ async function niesWyslij(o, typ, skad) {
   await niesDaj({ e: null, dom: true, co, skad, S: { opis: o, alt: false } }, { e, gdzie: { x: e.frame.clientWidth / 2, y: e.frame.clientHeight / 2 } }, await co.wez());
 }
 
+/* And the other way round: from the tool's window to the library. Jozz, 27 Dec: „z okna textur tez powinna byc sciezka do importu z materialuw/biblioteki”. The tool only asks (`jk.pytaj('materialy', { x, y })`, answered
+   { wybrane }); what he picks comes to it as a drop, the same as from his hand, so whatever a tool takes from the hand, it takes from here */
+async function niesZMaterialow(e, d, odp) {
+  const gdzie = { x: Number.isFinite(+d.x) ? +d.x : e.frame.clientWidth / 2, y: Number.isFinite(+d.y) ? +d.y : e.frame.clientHeight / 2 }, moje = await matList().catch(() => []); let wybor = null, stad = [], cisza = false;
+  if (hasMiejsce()) try { // his models that lie in the house and not in this browser; a house that does not answer does not hold the rest back
+    stad = await Promise.race([(async () => { if (miejsceJa === null) await askDoor(); const dom = await matDom(), l = [...(await matAll()).values()].filter(m => !m.gone && m.kind === 'model' && m.main); return matRoznica(moje, l, dom, await matZnaki(l, dom)).stad; })(), new Promise((_, nie) => setTimeout(() => nie(new Error('cisza')), 5000))]);
+  } catch { cisza = true; }
+  const poz = (label, desc, o, obraz) => ({ label, desc, icon: 't_materialy', probka: obraz ? `center / cover url("${obraz}")` : null, act: () => { wybor = { nazwa: label, ...o }; } }), l = [];
+  if (moje.length) l.push({ head: t('Materiały') }, ...moje.slice(0, 200).map(m => poz(m.name, m.kind === 'tekstura' ? matCzym(m) : extOf(m.main?.name || '') && '.' + extOf(m.main.name), { wpis: { r: 'link', url: '/jaskinia/#m~' + m.id, n: m.name } }, m.thumb)));
+  if (stad.length) l.push({ head: t('W domu') }, ...stad.slice(0, 60).map(x => poz(stem(x.nazwa), '.' + extOf(x.nazwa) + ' · ' + oknoRozmiar(x.rozmiar || 0), { wpis: { r: 'rzecz', k: 'plik', id: x.id, n: x.nazwa } })));
+  l.push({ head: t('Z Twoich repo') }, ...MAT_REPO.map(r => poz(r[0], r[3], { daje: () => matDajeRepo(r) })));
+  if (cisza) l.push({ note: t('Dom nie odpowiada, więc nie widać tu modeli, które leżą tylko w nim.') }); l.push({ sep: true }, { label: t('Otwórz Materiały'), icon: 't_materialy', act: () => openWinOfType('materialy') });
+  if (LIVE.get(e.id) !== e || !e.frame.isConnected) return; openMenu(null, l, oknoPunkt(e, d.x, d.y), 'zmat', { szukaj: t('Szukaj w Materiałach') });
+  oknoPoZamknieciu(async () => {
+    if (!wybor) { odp(true, { wybrane: false }); if (L.focus === e.id) focusGame(e.id); return; }
+    try { const co = await niesTresc(wybor); if (!co) throw new Error(t('nie mam już tego pliku')); await niesDaj({ e: null, dom: true, co, skad: t('Materiały'), S: { opis: wybor, alt: false } }, { e, gdzie }, await co.wez()); odp(true, { wybrane: true }); }
+    catch (err) { jtoast(t('Nie przyniosłem {0}: {1}', wybor.nazwa, bezSieci(err))); odp(true, { wybrane: false }); }
+  });
+}
 /* He has just saved it in his own program (57f-zywy-dysk.js): a tool that knows how to take the newer one (`jkZnowu` in its code) gets the same file again, wherever it stands. Which of its things it is, it knows by the name
    of the file; a tool that has none of it says no, and nothing happens. No list of who has what: it would be lost with the first reload, and the work in the tool is not */
 async function niesNowsze(id) {

@@ -162,6 +162,25 @@ async function niesWyslij(o, typ, skad) {
   await niesDaj({ e: null, dom: true, co, skad, S: { opis: o, alt: false } }, { e, gdzie: { x: e.frame.clientWidth / 2, y: e.frame.clientHeight / 2 } }, await co.wez());
 }
 
+/* And the other way round: from the tool's window to the library. Jozz, 27 Dec: „z okna textur tez powinna byc sciezka do importu z materialuw/biblioteki”. The tool only asks (`jk.pytaj('materialy', { x, y })`, answered
+   { wybrane }); what he picks comes to it as a drop, the same as from his hand, so whatever a tool takes from the hand, it takes from here */
+async function niesZMaterialow(e, d, odp) {
+  const gdzie = { x: Number.isFinite(+d.x) ? +d.x : e.frame.clientWidth / 2, y: Number.isFinite(+d.y) ? +d.y : e.frame.clientHeight / 2 }, moje = await matList().catch(() => []); let wybor = null, stad = [], cisza = false;
+  if (hasMiejsce()) try { // his models that lie in the house and not in this browser; a house that does not answer does not hold the rest back
+    stad = await Promise.race([(async () => { if (miejsceJa === null) await askDoor(); const dom = await matDom(), l = [...(await matAll()).values()].filter(m => !m.gone && m.kind === 'model' && m.main); return matRoznica(moje, l, dom, await matZnaki(l, dom)).stad; })(), new Promise((_, nie) => setTimeout(() => nie(new Error('cisza')), 5000))]);
+  } catch { cisza = true; }
+  const poz = (label, desc, o, obraz) => ({ label, desc, icon: 't_materialy', probka: obraz ? `center / cover url("${obraz}")` : null, act: () => { wybor = { nazwa: label, ...o }; } }), l = [];
+  if (moje.length) l.push({ head: t('Materiały') }, ...moje.slice(0, 200).map(m => poz(m.name, m.kind === 'tekstura' ? matCzym(m) : extOf(m.main?.name || '') && '.' + extOf(m.main.name), { wpis: { r: 'link', url: '/jaskinia/#m~' + m.id, n: m.name } }, m.thumb)));
+  if (stad.length) l.push({ head: t('W domu') }, ...stad.slice(0, 60).map(x => poz(stem(x.nazwa), '.' + extOf(x.nazwa) + ' · ' + oknoRozmiar(x.rozmiar || 0), { wpis: { r: 'rzecz', k: 'plik', id: x.id, n: x.nazwa } })));
+  l.push({ head: t('Z Twoich repo') }, ...MAT_REPO.map(r => poz(r[0], r[3], { daje: () => matDajeRepo(r) })));
+  if (cisza) l.push({ note: t('Dom nie odpowiada, więc nie widać tu modeli, które leżą tylko w nim.') }); l.push({ sep: true }, { label: t('Otwórz Materiały'), icon: 't_materialy', act: () => openWinOfType('materialy') });
+  if (LIVE.get(e.id) !== e || !e.frame.isConnected) return; openMenu(null, l, oknoPunkt(e, d.x, d.y), 'zmat', { szukaj: t('Szukaj w Materiałach') });
+  oknoPoZamknieciu(async () => {
+    if (!wybor) { odp(true, { wybrane: false }); if (L.focus === e.id) focusGame(e.id); return; }
+    try { const co = await niesTresc(wybor); if (!co) throw new Error(t('nie mam już tego pliku')); await niesDaj({ e: null, dom: true, co, skad: t('Materiały'), S: { opis: wybor, alt: false } }, { e, gdzie }, await co.wez()); odp(true, { wybrane: true }); }
+    catch (err) { jtoast(t('Nie przyniosłem {0}: {1}', wybor.nazwa, bezSieci(err))); odp(true, { wybrane: false }); }
+  });
+}
 /* He has just saved it in his own program (57f-zywy-dysk.js): a tool that knows how to take the newer one (`jkZnowu` in its code) gets the same file again, wherever it stands. Which of its things it is, it knows by the name
    of the file; a tool that has none of it says no, and nothing happens. No list of who has what: it would be lost with the first reload, and the work in the tool is not */
 async function niesNowsze(id) {
