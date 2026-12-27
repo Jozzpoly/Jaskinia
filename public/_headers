@@ -48,6 +48,9 @@
 /jaskinia/pedzle.mjs
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
+/jaskinia/barwa.mjs
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
 /jaskinia/obrazy-zrodla.mjs
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff

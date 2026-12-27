@@ -3,19 +3,16 @@
 // minimalistyczne i zabawkowe”. Wcześniej, 15 XII: „podczas uzywania ciagłe dobudowywanie narzedzi brushy i tego typu magi”.
 // Pędzel nie wie, na czym maluje. Oddaje odciski względne: „tu, o ton jaśniej, o dwa wyżej”. Na kaflu ton to sąsiednia barwa, a wysokość to relief; na wyspie to samo może być ziemią i rzeczami.
 // Nic tu nie zna ekranu ani pracy, a los ma ziarno: ta sama ręka i to samo ziarno dają te same piksele, więc podgląd pod kursorem jest tym, co padnie, i ostatni ruch da się zrobić jeszcze raz gęściej.
-import { rgba, barwaZ } from './tekstury.mjs';
+import { barwaZ } from './tekstury.mjs';
+import { lab, labZ, zLab } from './barwa.mjs';
 
 export const FORMAT_PEDZLA = 'pedzel/1';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), zaw = (v, m) => ((v % m) + m) % m, TAU = Math.PI * 2;
 export const losuj = (z) => { let a = (z | 0) ^ 0x9e3779b9; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
+export { lab, labZ, zLab };
 /* ---------- odcienie: sąsiad barwy z palety, a gdy go tam nie ma, zrobiony tak, jak robi malarz ----------
    Sąsiad po samej jasności bywał z innej rodziny: na jego trawie obok zieleni stał beż. Tu liczy się odległość dla oka (OKLab), więc zieleń schodzi w ciemną zieleń. */
-const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, sro = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
-export const lab = (b) => labZ(rgba(b).map(lin)); // hex
-export function labZ([r, g, u]) { const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * u), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * u), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * u); return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]; }
-const zLabS = ([L, a, b]) => { const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3; return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s]; };
-export function zLab(L, C, h) { for (let c = C; ; c *= 0.92) { const v = zLabS([L, c * Math.cos(h), c * Math.sin(h)]); if (c < 0.002 || v.every((x) => x > -0.0008 && x < 1.0008)) return barwaZ(...v.map((x) => Math.round(clamp(sro(clamp(x, 0, 1)), 0, 255)))); } }
 const KROK = 0.062, kuHue = (h, cel, ile) => { const d = zaw(cel - h + Math.PI, TAU) - Math.PI; return h + clamp(d, -ile, ile); }; // cień idzie w chłodne, światło w ciepłe
 export function odcien(pal, barwa, krok) { // pal: barwy, które już są; oddaje jedną z nich albo nową
   if (!krok) return barwa; const [L, a, b] = lab(barwa), C = Math.hypot(a, b), h = Math.atan2(b, a), n = Math.abs(krok), L2 = clamp(L + krok * KROK * (krok < 0 ? 0.92 : 1), Math.min(L, 0.07), Math.max(L, 0.97)), h2 = C < 0.012 ? h : kuHue(h, krok < 0 ? 4.55 : 1.75, 0.055 * n), C2 = C * (krok < 0 ? 1 - 0.035 * n : 1 - 0.05 * n);

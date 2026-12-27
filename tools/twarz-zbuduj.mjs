@@ -105,6 +105,8 @@ export function zbuduj() {
     'warsztat-tekstur.mjs': czytaj(T('warsztat-tekstur.mjs')),
     // pędzle, które kładą cały materiał jednym ruchem, w każdym edytorze te same ('jaskinia/pedzle')
     'pedzle.mjs': czytaj(T('pedzle.mjs')),
+    // wybór barwy, w każdym oknie ten sam ('jaskinia/barwa'): mapa tonu i jasności, rząd od cienia do światła, nastroje, sąsiedztwo pod ręką
+    'barwa.mjs': czytaj(T('barwa.mjs')),
     // plik Blockbencha tam i z powrotem i jego model w malowanych teksturach ('jaskinia/blockbench')
     'blockbench.mjs': czytaj(T('blockbench.mjs')),
     // źródłowe obrazy .aseprite/.ase i .psd/.psb prosto z dysku ('jaskinia/obrazy-zrodla')
