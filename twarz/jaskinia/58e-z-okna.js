@@ -24,7 +24,9 @@ function rzeczZOkna(e, d) {
   }
   if (!niesie || niesie.e !== e) return;
   if (d.co === 'odloz') { niesKoniec(); return; }
+  if (d.co === 'czekaj') { const N = niesie; N.puszczona = true; N.S.duch?.querySelector('.co')?.replaceChildren(t('chwila, przygotowuję…')); setTimeout(() => { if (niesie === N) niesKoniec(); }, 20000); return; } // he has let go, the tool is still making the file
   if (typeof d.x !== 'number' || typeof d.y !== 'number') return;
+  if (niesie.puszczona && d.co === 'rusz') return;
   const p = niesPunkt(e, d.x, d.y); niesie.S.x = p.x; niesie.S.y = p.y; niesie.S.alt = !!d.alt;
   if (d.co === 'rusz') { niesPytaj(); rekaRysuj(niesie.S, p.x, p.y); return; }
   if (d.co === 'pusc') niesPusc(d);
@@ -98,6 +100,6 @@ async function niesOddaj(d) {
   if (c && c.oddaj) { N.nad = null; niesZdarzenie('drop', c.oddaj.el, S, { dane, pliki }); }
   niesKoniec();
 }
-/* the button was let go where the tool did not hear it */
-document.addEventListener('pointermove', q => { if (niesie && q.isTrusted && !(q.buttons & 1)) niesKoniec(); }, true);
+/* the button was let go where the tool did not hear it. A moment of patience: its own word of letting go comes through two frames and may be behind the mouse */
+document.addEventListener('pointermove', q => { const N = niesie; if (N && !N.puszczona && !N.gasnie && q.isTrusted && !(q.buttons & 1)) { N.gasnie = true; setTimeout(() => { if (niesie === N && !N.puszczona) niesKoniec(); }, 400); } }, true);
 addEventListener('blur', () => { if (niesie && document.activeElement !== niesie.e.frame) niesKoniec(); });
