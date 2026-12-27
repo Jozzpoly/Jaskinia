@@ -42,7 +42,7 @@ void main(){ if(uLustro>.5&&vP.y<uMorze-.04) discard; int r=vI.x, w=vI.y; const 
   if(uRzB.w>0.) k=mix(k,uRzB.rgb*(.35+.9*dot(k,vec3(.33))),uRzB.w);
   // ręka: obręcz pędzla i ślad złapanego ruchu, w pikselach tekstury, żeby należały do świata, a nie do ekranu
   if(uSladB.w>0.&&uRz.w<.5){ float m=texture(uSlad,P.xz/128.).r, e=smoothstep(.015,.05,m)-smoothstep(.05,.10,m); k=mix(k,uSladB.rgb*(.5+.5*ao),clamp((.55*e+.16*smoothstep(.02,.6,m))*uSladB.w,0.,.8)); }
-  if(uPedz.z>0.&&uRz.w<.5&&(uPedzB.w<.5||vP.y>uMorze-.05)){ float d=distance(P.xz,uPedz.xy), g=max(.045,ile*.03*1.8), o=1.-step(g,abs(d-uPedz.z)), sr2=1.-step(max(.07,g*1.6),d); k=mix(k,uPedzB.rgb,max(o*.9,sr2*.8)); if(d<uPedz.z){ float q=1.-d*d/(uPedz.z*uPedz.z); k+=uPedzB.rgb*q*q*uPedz.w; } }
+  if(uPedz.z>0.&&uRz.w<.5&&(uPedzB.w<.5||vP.y>uMorze-.05)){ float d=distance(P.xz,uPedz.xy), g=max(.045,ile*.03*1.8), o=1.-step(g*(uMal.w>0.?.6:1.),abs(d-uPedz.z)), sr2=uMal.w>0.?0.:1.-step(max(.07,g*1.6),d); /* gdy pod ręką widać samą farbę, kropka w środku by ją zasłoniła */ k=mix(k,uPedzB.rgb,max(o*.9,sr2*.8)); if(d<uPedz.z){ float q=1.-d*d/(uPedz.z*uPedz.z); k+=uPedzB.rgb*q*q*uPedz.w; } }
   kolor=vec4(k,1.); }`;
 const CIEN_P = `#version 300 es
 precision highp float; precision highp sampler2DArray; flat in ivec4 vI; in vec2 vK; uniform sampler2DArray uT1; void main(){ if(vI.y==18) discard; if(vI.y==15||vI.y==16||(vI.y>20&&vI.y<24)){ if(texelFetch(uT1,ivec3(ivec2(floor(vK*8.))&63,vI.y),0).a<.02) discard; } }`;
