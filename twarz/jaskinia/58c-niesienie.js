@@ -183,7 +183,7 @@ function rekaRysuj(S, x, y) {
   rekaZgas(S);
   const c = S.cel = rekaCel(x, y, S);
   if (c && c.zaznacz && (!S.dotyk || S.ruszyl)) S.gasi = c.zaznacz() || null;
-  S.duch.querySelector('.co').textContent = S.dotyk && !S.ruszyl ? t('puść: menu tej rzeczy') : c ? c.mowi : S.opis.zOkna && topWinAt(x, y) === S.opis.zOkna ? t('puść: nic się nie zmieni') : t('tu nie da się położyć');
+  S.duch.querySelector('.co').textContent = S.dotyk && !S.ruszyl ? t('puść: menu tej rzeczy') : c ? c.mowi : S.opis.zOkna && topWinAt(x, y) === S.opis.zOkna ? t('puść: nic się nie zmieni') : S.czemuNie || t('tu nie da się położyć');
   S.duch.classList.toggle('nie', (!c || !!c.nie) && !(S.dotyk && !S.ruszyl));
   const d = S.duch, w = d.offsetWidth, hh = d.offsetHeight;
   if (S.dotyk) { d.style.left = clamp(x - w / 2, 8, innerWidth - w - 8) + 'px'; d.style.top = clamp(y - hh - 34, 8, innerHeight - hh - 8) + 'px'; }
@@ -250,7 +250,7 @@ addEventListener('contextmenu', e => {
   if (!o) return;
   rekaMenuOpis = o; const at = { x: e.clientX, y: e.clientY };
   setTimeout(() => { if (rekaMenuOpis === o) rzeczMenu(o, at); }, 0); // nobody else opened a menu for this thing (openMenu takes the description when it does)
-  if (!e.target.closest('section.win') || e.target.closest('.rz-av, .rz-kto, .rz-cz-t, a.jk-a, .pk-r, .mt-tile, [data-dom-plik], [data-reka-repo], .cn-kb, .cn-w, .vr-a')) e.preventDefault(); // the browser's own menu would lie over ours
+  if (!e.target.closest('section.win') || e.target.closest('.rz-av, .rz-kto, .rz-cz-t, a.jk-a, .pk-r, .mt-tile, .mt-cap b, .mt-rchip, [data-dom-plik], [data-reka-repo], .cn-kb, .cn-w, .vr-a')) e.preventDefault(); // the browser's own menu would lie over ours
 }, true);
 
 /* ---------- two clicks open it, in every window ----------
@@ -416,6 +416,8 @@ REKA_ZRODLA.push(
   // a model of this browser and a file of the house (57, 57c)
   { sel: '.mt-tile[data-mat]', opis: el => ({ nazwa: el.querySelector('.mt-name')?.textContent || el.title, glif: 't_materialy', obraz: el.querySelector('img')?.src,
     wpis: { r: 'link', url: '/jaskinia/#m~' + el.dataset.mat, n: el.title }, wpisWazny: true, okno: () => ({ typ: 'materialy', st: { sel: el.dataset.mat } }) }) },
+  { sel: '.mt-cap b[data-mat]', opis: el => ({ nazwa: el.textContent, glif: 't_materialy', obraz: document.querySelector(`.mt-tile[data-mat="${CSS.escape(el.dataset.mat)}"] img`)?.src, wpis: { r: 'link', url: '/jaskinia/#m~' + el.dataset.mat, n: el.textContent }, wpisWazny: true, okno: () => ({ typ: 'materialy', st: { sel: el.dataset.mat } }) }) },
+  { sel: '.mt-rchip[data-z-repo]', opis: el => { const r = MAT_REPO[+el.dataset.zRepo]; return r ? { nazwa: r[0], glif: 't_materialy', wpis: { r: 'link', url: `https://github.com/Jozzpoly/${r[1]}/blob/main/${r[2]}`, n: r[0] }, wpisWazny: true, daje: () => matDajeRepo(r) } : null; } },
   { sel: '[data-dom-plik]', opis: el => rekaOpisWpisu({ r: 'rzecz', k: 'plik', id: el.dataset.domPlik, n: el.title }, el.title) },
   // „Skocz” (Ctrl+K) and „Połóż tu…”: a line of the list
   { sel: '.jk-menu.skocz .mi', opis: el => { const x = el.rekaCo; return x && (x.projekt ? rekaOpisProjektu(x.projekt) : x.co.r === 'gra' ? rekaOpisGry(x.co.repo) : rekaOpisWpisu(x.co, x.label)); } },
@@ -458,7 +460,7 @@ document.head.append(h('style', { id: 'jk-reka-styl', text: `
 .jk-ghost.jk-reka span.co{grid-column:2;margin:0;font-size:13px;font-weight:650;color:var(--hand);text-wrap:balance}.jk-ghost.jk-reka.nie{border-color:var(--rule-2)}.jk-ghost.jk-reka.nie span.co{color:var(--ink-3);font-weight:500}
 .jk .w-rece{opacity:.4}.jk .reka-cel{outline:2px solid var(--hand)!important;outline-offset:-2px}.jk .jk-tab.reka-cel{background:color-mix(in srgb,var(--hand) 22%,transparent)}
 .jk.reka-niesie,.jk.reka-niesie *{cursor:grabbing!important;user-select:none}.jk.dragging.reka-niesie .wbody{pointer-events:auto}
-.rz-gr>.rz-av,.rz-kto small,.rz-cz-t,[data-reka-repo] h1,[data-reka-repo]>:first-child,.cn-w,.mt-tile,[data-dom-plik]{cursor:grab}
+.rz-gr>.rz-av,.rz-kto small,.rz-cz-t,[data-reka-repo] h1,[data-reka-repo]>:first-child,.cn-w,.mt-tile,.mt-cap b,.mt-rchip,[data-dom-plik]{cursor:grab}
 .jk.phone :is(.rz-gr>.rz-av,.rz-kto small,.rz-cz-t,.play-tile,.cn-kb,.cn-w,.mt-tile,[data-reka-repo] h1,.spis-r,.krow>.khead,a.jk-a){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 ` }));
 window.__REKA = { nowyPulpit: o => nowyPulpit(o), pulpitPoloz: (w, p) => pulpitPoloz(w, p), pulpitTu: () => pulpitTu(), pdlApi: () => pdlApi() }; // for the probe: these live inside the shell's own scope

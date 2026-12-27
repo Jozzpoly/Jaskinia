@@ -8896,6 +8896,7 @@ const EN = {
   'zatrzymaj: przejdziesz · puść: ikona na „{0}”': 'hold: you go there · release: icon on “{0}”', 'tu nie da się położyć': 'can\'t put it here', 'zatrzymaj: przejdziesz na „{0}”': 'hold: you go to “{0}”',
   'puść: do teczki „{0}”': 'release: into folder “{0}”', 'puść: okno tutaj · z Altem ikona': 'release: window here · with Alt, an icon', 'puść: ikona na pulpicie': 'release: icon on the desk',
   'puść: „{0}” wraca na pulpit, tutaj': 'release: “{0}” goes back to the desk, here', 'puść: karteczka tutaj': 'release: note here', '„{0}” tego nie bierze': '“{0}” does not take this', 'bierze to „{0}”': '“{0}” takes it', 'położy to tutaj': 'lays it here', 'Przygotowuję: {0}': 'Getting ready: {0}', 'obrazy zostawia w domu właściciel': 'pictures are left in the house by its owner', 'Kliknij jeszcze raz: przeglądarka otwiera pliki tylko zaraz po kliknięciu.': 'Click once more: the browser opens files only right after a click.', 'dom nie oddał tej pracy': 'the house did not give this work', 'dom nie oddał pliku ({0})': 'the house did not give the file ({0})', '„{0}” jeszcze nie odpowiada: {1}': '“{0}” is not answering yet: {1}', 'Mysz odeszła, zanim to padło: {0}': 'The mouse left before it landed: {0}', 'Nie udało się przygotować: {0}': 'Could not get ready: {0}', 'Okna, do którego szło „{0}”, już nie ma.': 'The window “{0}” was going to is gone.', 'obrazek do tego słowa': 'a picture for this word', 'do Materiałów': 'to the Materials',
+  'Maluj': 'Paint', 'Otwórz w „Teksturach” i maluj wprost na modelu': 'Open in “Tekstury” and paint right on the model', 'Nie przeszło do „Tekstur”: {0}': 'It did not reach “Tekstury”: {0}', 'nie mam już tego pliku': 'the file is no longer here', '„{0}” jeszcze się nie otworzyło': '“{0}” has not opened yet',
   '„{0}” jest za duże, żeby je przenieść ({1} MB).': '“{0}” is too big to carry ({1} MB).', '„{0}” tego nie bierze: {1}': '“{0}” does not take this: {1}', '„{0}” idzie z okna „{1}” do okna „{2}”': '“{0}” goes from the window “{1}” to the window “{2}”', 'puść: {0}': 'release: {0}', 'puść: otworzy się w tym oknie': 'release: opens in this window',
   'puść: okno tutaj': 'release: window here', 'puść: menu tej rzeczy': 'release: this thing\'s menu', 'puść: nic się nie zmieni': 'release: nothing will change', 'Nie udało się położyć: {0}': 'Could not put it down: {0}',
   '„{0}” leży w teczce „{1}”.': '“{0}” lies in folder “{1}”.', 'Połóż na pulpicie': 'Put on the desk', 'skrót do tej rzeczy, nic się nie przenosi': 'shortcut to this thing, nothing moves', 'Do teczki…': 'To folder…',
@@ -28607,6 +28608,8 @@ async function matFromRepo(row) {
   const blob = await r.blob();
   return matImport([{ name: baseName(path), blob }], 'repo:Jozzpoly/' + repo + '/' + path, label);
 }
+// the same model carried straight from the list to a tool, without laying it here first (58e-z-okna.js)
+const matDajeRepo = ([label, repo, path]) => { const nazwa = label + '.' + extOf(path); return { typy: [], pliki: [niesOpisPliku(nazwa)], wez: async () => { const r = await fetch(repoUrl(repo, path), { cache: 'no-cache', signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(t('repo odpowiedziało {0}', r.status)); return { pliki: [new File([await r.blob()], nazwa, { type: NIES_MIME[extOf(path)] || '' })] }; } }; };
 
 /* ---------- the window ---------- */
 function renderMaterialy(box, c) {
@@ -28700,7 +28703,7 @@ function renderMaterialy(box, c) {
     const rows = MAT_REPO.filter(r => !have.has('repo:Jozzpoly/' + r[1] + '/' + r[2]));
     if (!rows.length) { repoBox.replaceChildren(); return; }
     repoBox.replaceChildren(h('h4', { text: t('Z Twoich repo') }),
-      h('div', { class: 'jk-chips' }, rows.map(r => h('button', { class: 'jk-chip mt-rchip', type: 'button', title: `${r[1]}/${r[2]}`, onclick: async ev => {
+      h('div', { class: 'jk-chips' }, rows.map(r => h('button', { class: 'jk-chip mt-rchip', type: 'button', title: `${r[1]}/${r[2]}`, 'data-z-repo': String(MAT_REPO.indexOf(r)), onclick: async ev => {
         const b = ev.currentTarget; b.disabled = true; b.classList.add('busy');
         try { const res = await matFromRepo(r); matSay(res, sel); } catch (err) { jtoast(t('Nie przyniosłem {0}: {1}', r[0], err.message)); }
         finally { if (b.isConnected) { b.disabled = false; b.classList.remove('busy'); } }
@@ -28718,7 +28721,7 @@ function renderMaterialy(box, c) {
     if (m.missing?.length) warn.push(t('brakuje plików: {0}. Upuść je razem z modelem.', m.missing.join(', ')));
     if (m.kind === 'model' && Math.max(...d) > 0 && Math.max(...d) < 0.3) warn.push(t('Bardzo mały przy człowieku. Może skala ×16 (piksele Blockbencha) albo ×100 (centymetry)?'));
     if (m.kind === 'model' && Math.max(...d) > 400) warn.push(t('Bardzo duży. Może skala ×1/100 (centymetry)?'));
-    cap.replaceChildren(h('b', { text: m.name }), h('span', { text: facts.join(' · ') }), ...warn.map(w => h('em', { text: w })));
+    cap.replaceChildren(h('b', { text: m.name, 'data-mat': m.id }), h('span', { text: facts.join(' · ') }), ...warn.map(w => h('em', { text: w })));
   }
   async function drawVers(m) {
     const vs = await matVersions(m);
@@ -28756,6 +28759,7 @@ function renderMaterialy(box, c) {
         title: t('Ostre piksele tekstur, jak w Blockbench (wyłącz, żeby wygładzić). To samo ustawienie jest w Ustawieniach → Wygląd.'),
         onclick: () => setPref('pixels', prefs.pixels === 'gladkie' ? 'ostre' : 'gladkie') }, icon('t_piksele', 13), h('span', { text: t('Ostre piksele') })),
       h('span', { class: 'mt-gap' }),
+      niesOkno('Tekstury') ? h('button', { class: 'jk-tb mt-maluj', type: 'button', title: t('Otwórz w „Teksturach” i maluj wprost na modelu'), onclick: async ev => { const b = ev.currentTarget; b.disabled = true; try { await niesWyslij({ nazwa: m.name, wpis: { r: 'link', url: '/jaskinia/#m~' + m.id, n: m.name } }, niesOkno('Tekstury'), t('Materiały')); } catch (err) { jtoast(t('Nie przeszło do „Tekstur”: {0}', err.message)); } finally { b.disabled = false; } } }, icon('pencil', 13), h('span', { text: t('Maluj') })) : null,
       m.kind !== 'tekstura' ? h('button', { class: 'jk-tb mt-ruchb' + (ruch.on ? ' on' : ''), type: 'button', 'aria-pressed': String(ruch.on),
         title: t('Ruch: kliknij część swojego modelu i powiedz, jak się rusza (obraca się, przesuwa się)'), onclick: () => ruch.toggle() },
         icon('ruch', 13), h('span', { text: t('Ruch') }), h('i', { class: 'mt-n', text: m.ruch?.parts?.length ? String(m.ruch.parts.length) : '' })) : null,
@@ -29841,7 +29845,8 @@ const CN_PROBY = {
   wzory: { okna: [{ typ: 'zagraj', x: 0.02, y: 0.03, w: 0.42, h: 0.66 }], kroki: ['Poukładaj tu coś po swojemu i naciśnij W.', 'Złap obrazek tego pulpitu i puść go na dole, przy „Twoje wzory”.', 'Klik we wzór robi z niego nowy pulpit, a ten zostaje.'] },
   'wspolny-brzeg': { okna: [{ typ: 'mapa', x: 0, y: 0, w: 0.5, h: 0.5 }, { typ: 'materialy', x: 0.5, y: 0, w: 0.5, h: 0.5 }], kroki: ['Kursor tam, gdzie stykają się okna: złap i pociągnij.', 'Z klawiszem Shift rusza się tylko jedno.', 'Ctrl+Z oddaje oba naraz.'] },
   'pulpit-w-pulpicie': { okna: [{ typ: 'puls', x: 0.03, y: 0.05, w: 0.38, h: 0.44 }], kroki: ['Prawy klik po prawej i „Nowy pulpit w środku”, nazwij go.', 'Upuść na jego obraz okno, ikonę albo karteczkę.', 'Dwuklik wchodzi, Esc wychodzi, Ctrl+Z cofa.'] },
-  'przez-okna': { okna: [{ narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.01, y: 0.02, w: 0.48, h: 0.95 }, { narzedzie: ['vtr3h5gm8bk8x7a4s6vemdyygt', 'GIF Maker'], x: 0.51, y: 0.02, w: 0.48, h: 0.95 }], kroki: ['Złap cegłę po lewej i puść ją po prawej, na „Upuść tutaj”.', 'Złap swój model w „Materiałach” i puść go na „Tekstury”. Pomaluj go, a potem przenieś z półki na „Auto z części”: stanie na aucie, z tym, co na nim pomalowałeś.', 'Otwórz Rozmowę i puść kafel na niej: stanie jako obrazek przy słowie.'] },
+  'model-w-teksturach': { okna: [{ typ: 'materialy', x: 0.01, y: 0.02, w: 0.42, h: 0.95 }, { narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.44, y: 0.02, w: 0.55, h: 0.95 }], kroki: ['Złap po lewej „Wał Cardana” albo inny swój model i puść go po prawej.', 'Pomaluj go wprost na bryle.', 'Otwórz model w „Materiałach” i kliknij „Maluj”: to samo bez przenoszenia.'] },
+  'przez-okna': { okna: [{ narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.01, y: 0.02, w: 0.48, h: 0.95 }, { narzedzie: ['vtr3h5gm8bk8x7a4s6vemdyygt', 'GIF Maker'], x: 0.51, y: 0.02, w: 0.48, h: 0.95 }], kroki: ['Złap cegłę po lewej i puść ją po prawej, na „Upuść tutaj”.', 'Otwórz Rozmowę i puść kafel na niej: stanie jako obrazek przy słowie.'] },
   schowek: { okna: [{ typ: 'mapa', x: 0.02, y: 0.03, w: 0.5, h: 0.82 }], kroki: ['Najedź na działkę mapy i naciśnij Ctrl+C.', 'Kursor w pustym miejscu pulpitu i Ctrl+V.', 'To samo Ctrl+V w Rozmowie wkleja link.'] },
   'jedna-reka': { okna: [{ typ: 'zagraj', x: 0.02, y: 0.03, w: 0.46, h: 0.86 }], kroki: ['Złap grę z listy i puść ją tutaj: staje w oknie.', 'Z klawiszem Alt zostaje sama ikona.', 'Dociągnięta do krawędzi zajmuje połowę.'] },
   'pulpit-zakladka': { kroki: ['Naciśnij T i wybierz okno z listy.', 'Pociągnij je za pasek do krawędzi: zajmie połowę.', 'Dwuklik w puste miejsce pisze karteczkę.', 'Pulpit jest Twój: prawy klik w zakładkę i „Zmień nazwę”.'] },
@@ -29869,6 +29874,7 @@ const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PR
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'model-w-teksturach', kiedy: '2026-12-27T07:30:00+01:00', kto: 'Opus Code', co: 'Twój model wchodzi do Tekstur', zdanie: 'Każdy model z „Materiałów” puszczasz na „Tekstury” i malujesz wprost na nim: .gltf, .glb, .bbmodel i .obj. Z domu, z półki i prosto z Twoich repo. Wraca ten sam plik, zmienia się tylko obrazek, który namalowałeś.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'model-w-teksturach' },
   { id: 'polecenia', kiedy: '2026-12-27T03:30:00+01:00', kto: 'Opus czatu', co: 'Ctrl+K zna każdy guzik', zdanie: 'W Teksturach i na wyspie naciśnij Ctrl+K i napisz kilka liter: „ziar”, Enter i masz Ziarno w ręce. „średnica 4” ustawia pędzel na cztery metry, a „pora 18:30” zapala zachód. Przy nazwie stoi klawisz, więc lista uczy skrótów sama.', link: '/rzecz/wyspa-z-reki-ccth65vt8bttw8c21g99m94x0s', obraz: 'polecenia' },
   { id: 'przez-okna', kiedy: '2026-12-27T02:30:00+01:00', kto: 'Opus Code', co: 'Rzecz z okna do okna', zdanie: 'Łapiesz kafel w Teksturach i puszczasz go w innym oknie. GIF Maker robi z niego klatkę, a Rozmowa obrazek przy słowie. Co się stanie, stoi przy kursorze, zanim puścisz.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'przez-okna' },
   { id: 'hodowla', kiedy: '2026-12-27T01:20:00+01:00', kto: 'Opus Code', co: 'Hodowla w Teksturach', zdanie: 'Z kafla, na którym jesteś, wyrasta dwadzieścia cztery nowych. Ręka nad próbką pokazuje ją na całym murze i na kostce. Zaznacz te, które Ci się podobają, a następne wyrosną z nich.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'hodowla' },
@@ -30478,7 +30484,7 @@ function rekaRysuj(S, x, y) {
   rekaZgas(S);
   const c = S.cel = rekaCel(x, y, S);
   if (c && c.zaznacz && (!S.dotyk || S.ruszyl)) S.gasi = c.zaznacz() || null;
-  S.duch.querySelector('.co').textContent = S.dotyk && !S.ruszyl ? t('puść: menu tej rzeczy') : c ? c.mowi : S.opis.zOkna && topWinAt(x, y) === S.opis.zOkna ? t('puść: nic się nie zmieni') : t('tu nie da się położyć');
+  S.duch.querySelector('.co').textContent = S.dotyk && !S.ruszyl ? t('puść: menu tej rzeczy') : c ? c.mowi : S.opis.zOkna && topWinAt(x, y) === S.opis.zOkna ? t('puść: nic się nie zmieni') : S.czemuNie || t('tu nie da się położyć');
   S.duch.classList.toggle('nie', (!c || !!c.nie) && !(S.dotyk && !S.ruszyl));
   const d = S.duch, w = d.offsetWidth, hh = d.offsetHeight;
   if (S.dotyk) { d.style.left = clamp(x - w / 2, 8, innerWidth - w - 8) + 'px'; d.style.top = clamp(y - hh - 34, 8, innerHeight - hh - 8) + 'px'; }
@@ -30545,7 +30551,7 @@ addEventListener('contextmenu', e => {
   if (!o) return;
   rekaMenuOpis = o; const at = { x: e.clientX, y: e.clientY };
   setTimeout(() => { if (rekaMenuOpis === o) rzeczMenu(o, at); }, 0); // nobody else opened a menu for this thing (openMenu takes the description when it does)
-  if (!e.target.closest('section.win') || e.target.closest('.rz-av, .rz-kto, .rz-cz-t, a.jk-a, .pk-r, .mt-tile, [data-dom-plik], [data-reka-repo], .cn-kb, .cn-w, .vr-a')) e.preventDefault(); // the browser's own menu would lie over ours
+  if (!e.target.closest('section.win') || e.target.closest('.rz-av, .rz-kto, .rz-cz-t, a.jk-a, .pk-r, .mt-tile, .mt-cap b, .mt-rchip, [data-dom-plik], [data-reka-repo], .cn-kb, .cn-w, .vr-a')) e.preventDefault(); // the browser's own menu would lie over ours
 }, true);
 
 /* ---------- two clicks open it, in every window ----------
@@ -30711,6 +30717,8 @@ REKA_ZRODLA.push(
   // a model of this browser and a file of the house (57, 57c)
   { sel: '.mt-tile[data-mat]', opis: el => ({ nazwa: el.querySelector('.mt-name')?.textContent || el.title, glif: 't_materialy', obraz: el.querySelector('img')?.src,
     wpis: { r: 'link', url: '/jaskinia/#m~' + el.dataset.mat, n: el.title }, wpisWazny: true, okno: () => ({ typ: 'materialy', st: { sel: el.dataset.mat } }) }) },
+  { sel: '.mt-cap b[data-mat]', opis: el => ({ nazwa: el.textContent, glif: 't_materialy', obraz: document.querySelector(`.mt-tile[data-mat="${CSS.escape(el.dataset.mat)}"] img`)?.src, wpis: { r: 'link', url: '/jaskinia/#m~' + el.dataset.mat, n: el.textContent }, wpisWazny: true, okno: () => ({ typ: 'materialy', st: { sel: el.dataset.mat } }) }) },
+  { sel: '.mt-rchip[data-z-repo]', opis: el => { const r = MAT_REPO[+el.dataset.zRepo]; return r ? { nazwa: r[0], glif: 't_materialy', wpis: { r: 'link', url: `https://github.com/Jozzpoly/${r[1]}/blob/main/${r[2]}`, n: r[0] }, wpisWazny: true, daje: () => matDajeRepo(r) } : null; } },
   { sel: '[data-dom-plik]', opis: el => rekaOpisWpisu({ r: 'rzecz', k: 'plik', id: el.dataset.domPlik, n: el.title }, el.title) },
   // „Skocz” (Ctrl+K) and „Połóż tu…”: a line of the list
   { sel: '.jk-menu.skocz .mi', opis: el => { const x = el.rekaCo; return x && (x.projekt ? rekaOpisProjektu(x.projekt) : x.co.r === 'gra' ? rekaOpisGry(x.co.repo) : rekaOpisWpisu(x.co, x.label)); } },
@@ -30753,7 +30761,7 @@ document.head.append(h('style', { id: 'jk-reka-styl', text: `
 .jk-ghost.jk-reka span.co{grid-column:2;margin:0;font-size:13px;font-weight:650;color:var(--hand);text-wrap:balance}.jk-ghost.jk-reka.nie{border-color:var(--rule-2)}.jk-ghost.jk-reka.nie span.co{color:var(--ink-3);font-weight:500}
 .jk .w-rece{opacity:.4}.jk .reka-cel{outline:2px solid var(--hand)!important;outline-offset:-2px}.jk .jk-tab.reka-cel{background:color-mix(in srgb,var(--hand) 22%,transparent)}
 .jk.reka-niesie,.jk.reka-niesie *{cursor:grabbing!important;user-select:none}.jk.dragging.reka-niesie .wbody{pointer-events:auto}
-.rz-gr>.rz-av,.rz-kto small,.rz-cz-t,[data-reka-repo] h1,[data-reka-repo]>:first-child,.cn-w,.mt-tile,[data-dom-plik]{cursor:grab}
+.rz-gr>.rz-av,.rz-kto small,.rz-cz-t,[data-reka-repo] h1,[data-reka-repo]>:first-child,.cn-w,.mt-tile,.mt-cap b,.mt-rchip,[data-dom-plik]{cursor:grab}
 .jk.phone :is(.rz-gr>.rz-av,.rz-kto small,.rz-cz-t,.play-tile,.cn-kb,.cn-w,.mt-tile,[data-reka-repo] h1,.spis-r,.krow>.khead,a.jk-a){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 ` }));
 window.__REKA = { nowyPulpit: o => nowyPulpit(o), pulpitPoloz: (w, p) => pulpitPoloz(w, p), pulpitTu: () => pulpitTu(), pdlApi: () => pdlApi() }; // for the probe: these live inside the shell's own scope
@@ -30983,6 +30991,7 @@ addEventListener('blur', () => { if (niesie && niesie.e && document.activeElemen
 const NIES_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', glb: 'model/gltf-binary', gltf: 'model/gltf+json' }; // a .bbmodel has no name of its own among types, and „application/json” would tell every tool that reads .json that it can take it
 const niesOpisPliku = n => ({ nazwa: baseName(n), typ: NIES_MIME[extOf(n)] || '' });
 async function niesTresc(o) { // what it can give, and how to take it; null for a thing that is no file
+  if (o.daje) return o.daje(); // it says so itself: a model that still lies in his repository
   const w = o.wpis, m = w && w.r === 'link' && /^\/jaskinia\/#m~([\w-]+)$/.exec(w.url || '');
   if (m) {
     const x = await mget('materialy', m[1]); if (!x || !x.main) return null;
@@ -31002,11 +31011,19 @@ function niesZDomu(x, y, o, S) {
   if (!S.tresc) return null;
   if (!niesie) niesie = { e: null, dom: true, S, co: S.tresc, nad: null, czeka: 0, skad: (o.zOkna && L.wins[o.zOkna] && niesNazwa({ id: o.zOkna })) || t('pulpit') };
   const N = niesie, p = niesPod(x, y), e = p && p.e; if (!e || !e.znaRzecz || e.id === o.zOkna || (S.tresc.z && (niesSkad(e) || {}).rzecz === S.tresc.z.rzecz)) { niesPoza(); return null; } // a work over the window it stands in: there is nothing to add
-  N.S.x = x; N.S.y = y; niesPytaj(); const n = N.nad; if (!n || n.tak === false) return null;
+  N.S.x = x; N.S.y = y; niesPytaj(); const n = N.nad; if (!n) return null; S.czemuNie = n.tak === false && n.mowi ? n.mowi : ''; if (n.tak === false) return null;
   return { mowi: n.tak ? t('puść: {0}', n.mowi || t('bierze to „{0}”', niesNazwa(e))) : '…', zaznacz: n.tak ? rekaKlasa(RT.get(e.id).el, 'cel') : null, poloz: async () => { const cel = { e, gdzie: niesWOknie(e, x, y) }; await niesDaj(N, cel, await S.tresc.wez()); } };
 }
 function niesZDomuKoniec(S) { if (niesie && niesie.dom && niesie.S === S) { niesPoza(); niesie = null; } }
 REKA_PRZED.push({ nazwa: 'narzędzie', nad: niesZDomu });
+/* The same thing without carrying: a button gives it to a window of the house, which opens when there is none. Jozz, 27 Dec: „nie potrafie przenieść modelu z materiałuw do tekstur” */
+const niesOkno = nazwa => Object.keys(TYPES).find(k => k.startsWith(OKNO_PREF) && TYPES[k].name === nazwa) || null;
+async function niesWyslij(o, typ, skad) {
+  const co = await niesTresc(o); if (!co) throw new Error(t('nie mam już tego pliku'));
+  const id = openWinOfType(typ); let e = null; for (let i = 0; i < 150 && !(e && e.znaRzecz && e.frame.isConnected); i++) { if (!L.wins[id]) return; e = LIVE.get(id); await new Promise(ok => setTimeout(ok, 100)); }
+  if (!e || !e.znaRzecz) throw new Error(t('„{0}” jeszcze się nie otworzyło', t(TYPES[typ].name)));
+  await niesDaj({ e: null, dom: true, co, skad, S: { opis: o, alt: false } }, { e, gdzie: { x: e.frame.clientWidth / 2, y: e.frame.clientHeight / 2 } }, await co.wez());
+}
 
 /* ---------- a picture of Jaskinia itself: from a word in Rozmowa ----------
    Here the browser's own dragging does the carrying, because it also goes out: to his disk, to Photoshop. It does not enter a tool, though: a sandboxed frame hears nothing of a drag begun on
