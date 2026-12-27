@@ -1,0 +1,1 @@
+import { murarz } from './murarz.mjs'; import { wczytajDrzewa } from './drzewa/drzewo.mjs'; const f = murarz((m, p) => postMessage(m, p)); let drzewa = null; onmessage = async ({ data: m }) => { if (m.co === 'drzewa') { drzewa = wczytajDrzewa(m.bajty); return; } await drzewa; f(m); };
