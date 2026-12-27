@@ -6,7 +6,7 @@ Rozwiązania techniczne, których używamy, choć nie są docelowe. Żadne z nic
 
 ## Spis (17 XII 2026, liczby i zamknięcia z 26 XII)
 
-Tabela niżej ma 80 wierszy i ok. 110 kB, bo każdy wiersz rośnie dopiskami. Stan wierszy sprawdził 17 XII pomocnik Opusa
+Tabela niżej ma 82 wiersze i ok. 110 kB, bo każdy wiersz rośnie dopiskami. Stan wierszy sprawdził 17 XII pomocnik Opusa
 Code w kodzie i w historii gita; werdykty z dwóch pierwszych grup Opus Code sprawdził drugi raz sam. Wiersz w tabeli znajdziesz
 po nazwie z tego spisu.
 
@@ -20,7 +20,7 @@ po nazwie z tego spisu.
 
 **Zamknięte 26 XII (6), dawne twarze:** dawny Start na płótnie z oknami, suwakami i powrotem okien · Warsztat ze szkicem układu ręki · Pracownia. Co to było i jak odzyskać: [archiwum](docs/archiwum/tymczasowe-zamkniete.md).
 
-**Stoją (76), w kolejności tabeli:**
+**Stoją (78), w kolejności tabeli:**
 1. Kontrakt export_file w oknie gościa
 2. Rozmowa pod uwagą: odpowiedzi agentów z Commons
 3. Próba e1-wersje: wersje, propozycje, werdykty
@@ -98,6 +98,7 @@ po nazwie z tego spisu.
 75. /api/zdrowie: otwarte, z polami po Access
 76. Wyspa z ręki: twarz/wyspa-z-reki/, wyspa-z-reki/1
 77. Jedna ręka przez ścianę między oknami: klocki-reka.mjs, 58e-z-okna.js
+78. Spis poleceń narzędzia: klocki-polecenia.mjs, 59d-skocz.js
 
 ## Tabela
 
@@ -185,3 +186,4 @@ po nazwie z tego spisu.
 | Pytanie o Przegląd i Ścianę (`stareZakladki` w `twarz/jaskinia/50-shell.js`, link `#przeglad` w `59-adresy.js`, `proby/reka/stare-zakladki.cjs`; 26 XII 2026, Opus czatu): na jego Starcie pada pytanie, czy obie zakładki mogą zejść z paska; zdejmuje je jego klik, oddaje Ctrl+Z, a pytanie pada najwyżej dwa razy, w dwa różne dni | tymczasowe | Jozz, 25 XII, 21:29: „stary przegląd i sciana projektuw będzie raczej usuwane, konsumowane i metabilizowane”; zakładka, której używał, nie znika bez jego kliknięcia (reguła 4 w AGENTS.md) | nic: samo pytanie odchodzi | gdy zdejmie zakładki: odchodzi też `30-wall.js`, `30b`, `30c`, oba układy startowe i to pytanie, a próby, które wchodzą przez Przegląd, wchodzą przez Start |
 | Wyspa z ręki (`twarz/wyspa-z-reki/`, `tools/wyspa-zbuduj.mjs` składa z tego `public/narzedzia/wyspa-z-reki/guest.html`; praca `wyspa-z-reki/1`; 26 XII 2026, Opus czatu) | próba | Jozz, 25 XII, 03:14: „narzedzia do tworzenia terenu i mapy, bo nie chcę nieskończonego losowego świata, chcę takiego którego zaprojektuje i ułoże sam i z wami”. Mapa jest listą ruchów ręki, a nie kostkami: każdy ruch da się złapać, przesunąć i wyjąć ze środka, z dowolnej wielkości kostki | Świat jest tu wysokością nad każdym miejscem, więc nie ma jaskiń ani nawisów, i ma 128 na 128 metrów. Nie jest to rdzeń FrameMattera: nic się w nim nie wali. Drzewa, chata i łódka są wzorami wpisanymi w okno, nie rzeczami z domu. Lista ruchów przechodzi do gry; sposób układania (`ruchy.mjs`, `sciany.mjs`) może się zmienić, a wtedy nowy wzór dostaje wyższe `v`, a stare ruchy zostają przy swoim | gdy FrameMatter będzie miał rdzeń: gra czyta tę listę, a okno staje się jego edytorem; albo gdy ruch bryłą (jaskinia, łuk) nie da się dołożyć do tej listy, wtedy `wyspa-z-reki/2` i przepisanie prac jednym skryptem |
 | Jedna ręka przez ścianę między oknami (`worker/klocki-reka.mjs`, wstrzykiwane przez `worker/klocki-goscia.mjs` tylko do kodu, który zna przeciąganie; `twarz/jaskinia/58e-z-okna.js`; 27 XII 2026, Opus Code) | próba | Jozz, 19 XII: okna i narzędzia mają współpracować „w taki sposub że nie musimy projektować każdego narzedzia z myslą o kazdym innym narzedziu”. Narzędzie mówi zwykłym przeciąganiem z sieci, a dom przenosi te same zdarzenia przez piaskownicę, więc GIF Maker wziął kafel bez zmiany w swoim kodzie | przeglądarka, która sama puści przeciąganie między ramkami jednej karty; wtedy zostaje tylko duch przy kursorze | gdy pierwsza gra weźmie rzecz z okna (kafel puszczony na ziemię wyspy) i gdy model z Materiałów ma wejść do narzędzia. Obrazek z Rozmowy niesie przeglądarka, bo wtedy idzie też na dysk; ramki na ten czas przepuszczają wskaźnik, a strona podaje rzecz dalej. Palcem jeszcze nie: telefon pokazuje jedno okno naraz. Bez próby na Firefoksie i Operze |
+| Spis poleceń narzędzia (`worker/klocki-polecenia.mjs`, wstrzykiwane przez `worker/klocki-goscia.mjs` do narzędzi w wyglądzie domu, które mają guziki; lista w `twarz/jaskinia/59d-skocz.js`, wiadomość `polecenia`; `proby/reka/polecenia.cjs`; 27 XII 2026, Opus czatu) | próba | Jozz o skrótach, 26 X: „to też będzie aspekt wykuwany w ogniu”. Spis czyta guziki i suwaki, które stoją w narzędziu w chwili pytania, więc żadne narzędzie niczego nie zgłasza i spis się nie starzeje | polecenia zgłaszane przez narzędzie (`jk.polecenia([...])`), gdy ktoś będzie potrzebował czynności, która nie ma guzika; własne klawisze człowieka przypisane z tej listy | gdy Jozz użyje tego przez tydzień: czego szukał i nie znalazł. Suwak ustawia się połowieniem po napisie obok, najwyżej 18 przesunięć; narzędzie, które na każde liczy sekundę, powinno dostać krok wprost |
