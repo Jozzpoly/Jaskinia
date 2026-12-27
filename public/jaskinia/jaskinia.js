@@ -30856,7 +30856,7 @@ function niesPod(x, y) {
 function niesPoza() { const n = niesie && niesie.nad; if (n && n.e) liveTalk(n.e, { type: 'rzecz', co: 'poza' }); if (n && n.el) niesZdarzenie('dragleave', n.el, niesie.S, null); if (niesie) niesie.nad = null; }
 /* one question at a time: the answer, when it comes, draws the ghost again */
 function niesPytaj() {
-  const N = niesie, { x, y } = N.S, p = niesPod(x, y), e = p && p.e && p.e !== N.e ? p.e : null;
+  const N = niesie, { x, y } = N.S, p = niesPod(x, y), e = p && p.e ? p.e : null; // its own window too: a tool may drag its things about inside itself
   if (N.nad && N.nad.e !== e && (N.nad.e || !(p && p.el))) niesPoza();
   if (!e) { N.czeka = false; return; }
   if (!N.nad) { N.nad = { e, nr: 0, tak: null, mowi: '' }; N.czeka = false; }
@@ -30882,11 +30882,11 @@ function niesZdarzenie(typ, el, S, d) {
 function niesCel(x, y, S) {
   const p = niesPod(x, y), N = niesie; if (!p || !N) return null;
   if (p.e) {
-    if (p.e === N.e) return null;
-    const n = N.nad && N.nad.e === p.e ? N.nad : null, nazwa = niesNazwa(p.e), rt = RT.get(p.e.id);
+    const n = N.nad && N.nad.e === p.e ? N.nad : null, nazwa = niesNazwa(p.e), rt = RT.get(p.e.id), swoje = p.e === N.e;
+    if (swoje && !(n && n.tak)) return n && n.mowi ? { mowi: n.mowi, nie: true } : null; // „nic się nie zmieni”
     if (!n || n.tak === null) return { mowi: '…', nie: true };
     if (!n.tak) return { mowi: n.mowi || t('„{0}” tego nie bierze', nazwa), nie: true };
-    return { mowi: t('puść: {0}', n.mowi || t('bierze to „{0}”', nazwa)), zaznacz: rt ? rekaKlasa(rt.el, 'cel') : null, oddaj: { e: p.e } };
+    return { mowi: t('puść: {0}', n.mowi || t('bierze to „{0}”', nazwa)), zaznacz: rt && !swoje ? rekaKlasa(rt.el, 'cel') : null, oddaj: { e: p.e } };
   }
   const win = p.el.closest('.win'); if (win && win.dataset.id === N.e.id) return null; // the bar of its own window
   if (N.nad && N.nad.el && N.nad.el !== p.el) { niesZdarzenie('dragleave', N.nad.el, S, null); N.nad = null; }
@@ -30898,18 +30898,19 @@ function niesKoniec() {
   const N = niesie; if (!N) return; niesPoza(); niesie = null;
   rekaSprzatnij(N.S); root.classList.remove('reka-niesie'); B.HOOK.noTips = N.tips;
 }
-async function niesPusc(d) {
+async function niesPusc(d) { const e = niesie.e; try { await niesOddaj(d); } finally { liveTalk(e, { type: 'rzecz', co: 'koniec' }); } } // the tool it came from hears the end last
+async function niesOddaj(d) {
   const N = niesie, S = N.S, dane = {}, pliki = arr(d.pliki).filter(f => f instanceof Blob).slice(0, 64); let waga = pliki.reduce((s, f) => s + f.size, 0);
   for (const [k, v] of Object.entries(d.dane && typeof d.dane === 'object' ? d.dane : {}).slice(0, 16)) if (NIES_TYP.test(k) && typeof v === 'string') { dane[k] = v; waga += v.length; }
-  const p = niesPod(S.x, S.y), e = p && p.e && p.e !== N.e ? p.e : null, c = e ? null : rekaCel(S.x, S.y, S), nazwa = S.opis.nazwa, zle = !!(N.nad && N.nad.e === e && N.nad.tak === false);
+  const p = niesPod(S.x, S.y), e = p && p.e ? p.e : null, c = e ? null : rekaCel(S.x, S.y, S), nazwa = S.opis.nazwa, zle = !!(N.nad && N.nad.e === e && N.nad.tak === false);
   if (waga > NIES_MAX) { niesKoniec(); jtoast(t('„{0}” jest za duże, żeby je przenieść ({1} MB).', nazwa, Math.round(waga / 1048576))); return; }
   if (e) { // the window that takes it hears „drop” on the very place, so it is told nothing about leaving
     const nr = ++N.pyta, na = niesNazwa(e); N.nad = null; niesKoniec(); if (zle) { liveTalk(e, { type: 'rzecz', co: 'poza' }); return; }
     const wzial = new Promise(ok => { NIES_ODDANE.set(e, { nr, ok }); setTimeout(() => ok(null), 4000); });
     liveTalk(e, { type: 'rzecz', co: 'pusc', nr, ...niesWOknie(e, S.x, S.y), alt: S.alt, dane, pliki });
     const tak = await wzial; NIES_ODDANE.delete(e);
-    if (tak) { if (L.wins[e.id]) { focusWin(e.id); if (typeof focusGame === 'function') focusGame(e.id); } logEv(t('„{0}” idzie z okna „{1}” do okna „{2}”', nazwa, niesNazwa(N.e), na)); }
-    else if (tak === false) jtoast(t('„{0}” tego nie bierze: {1}', na, nazwa));
+    if (tak && e === N.e) return; if (tak) { if (L.wins[e.id]) { focusWin(e.id); if (typeof focusGame === 'function') focusGame(e.id); } logEv(t('„{0}” idzie z okna „{1}” do okna „{2}”', nazwa, niesNazwa(N.e), na)); }
+    else if (tak === false && e !== N.e) jtoast(t('„{0}” tego nie bierze: {1}', na, nazwa));
     return;
   }
   if (c && c.oddaj) { N.nad = null; niesZdarzenie('drop', c.oddaj.el, S, { dane, pliki }); }

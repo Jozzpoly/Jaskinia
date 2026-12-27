@@ -12,7 +12,7 @@
 export function klientReki() {
   if (window.__jkReka || parent === window) return;
   window.__jkReka = 1;
-  var D = document, N = null, C = null, wskaz = 0, czeka = 0;
+  var D = document, N = null, C = null, wskaz = 0, czeka = 0, oddana = null;
   function mow(co, d) { var m = { jaskinia: 1, type: 'rzecz', co: co }; for (var k in d) m[k] = d[k]; parent.postMessage(m, '*'); }
 
   // ---------- stąd ----------
@@ -47,8 +47,9 @@ export function klientReki() {
     mow(co, co === 'pusc' ? { x: e.clientX, y: e.clientY, dane: n.dane, pliki: n.pliki } : {});
     try { n.el.releasePointerCapture(n.pid); } catch (x) { /* już puszczony */ }
     if (co === 'pusc') { var f = function (x) { x.preventDefault(); x.stopImmediatePropagation(); }; addEventListener('click', f, { capture: true, once: true }); setTimeout(function () { removeEventListener('click', f, true); }, 60); } // koniec niesienia to nie klik
-    n.el.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+    if (co === 'pusc') { konczy(); oddana = n.el; setTimeout(function () { if (oddana === n.el) konczy(); }, 5000); } else n.el.dispatchEvent(new DragEvent('dragend', { bubbles: true })); // po „puść”: najpierw drop, potem dragend, jak w przeglądarce
   }
+  function konczy() { var el = oddana; oddana = null; if (el) el.dispatchEvent(new DragEvent('dragend', { bubbles: true })); }
   addEventListener('pointermove', function (e) { if (!N || e.pointerId !== N.pid) return; if (!(e.buttons & 1)) return koniec('odloz'); if (e.buttons & 2) return koniec('odloz'); N.x = e.clientX; N.y = e.clientY; N.alt = e.altKey; if (!czeka) czeka = requestAnimationFrame(function () { czeka = 0; if (N) mow('rusz', { x: N.x, y: N.y, alt: N.alt }); }); }, true);
   addEventListener('pointerup', function (e) { if (N && e.pointerId === N.pid) koniec('pusc', e); }, true);
   addEventListener('pointercancel', function (e) { if (N && e.pointerId === N.pid) koniec('odloz'); }, true);
@@ -68,6 +69,7 @@ export function klientReki() {
   function poza(d) { if (!C) return; var el = C; C = null; if (el.isConnected) wyslij('dragleave', el, paczka(d || {}), d && typeof d.x === 'number' ? d : { x: -1, y: -1 }); }
   addEventListener('message', function (e) {
     var d = e.data; if (e.source !== parent || !d || d.jaskinia !== 1 || d.type !== 'rzecz') return;
+    if (d.co === 'koniec') return konczy(); // rzecz stąd już leży, gdzie ją puścił, albo nikt jej nie wziął
     if (d.co === 'poza') return poza(d);
     if (d.co !== 'nad' && d.co !== 'pusc') return;
     var dt = paczka(d), el = nad(d, dt), o = wyslij('dragover', el, dt, d), tak = o.defaultPrevented && !o.jkNie;
