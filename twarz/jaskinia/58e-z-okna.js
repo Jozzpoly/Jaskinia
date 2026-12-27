@@ -18,6 +18,7 @@ function rzeczZOkna(e, d) {
     const typy = arr(d.typy).filter(x => typeof x === 'string' && NIES_TYP.test(x)).slice(0, 16), pliki = niesPliki(d.pliki); if (!typy.length && !pliki.length) return;
     const obraz = typeof d.obraz === 'string' && d.obraz.length < 400000 && /^data:image\/(png|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+$/.test(d.obraz) ? d.obraz : null;
     niesie = { e, S: { opis: { nazwa: lstr(d.nazwa, 80) || t('Rzecz'), glif: 't_karta', obraz, zOkna: e.id, niesie: { typy, pliki } }, obcy: true, alt: false, x: 0, y: 0 }, nad: null, pyta: 0, czeka: false };
+    const N = niesie, f = e.frame; N.zyje = setInterval(() => { if (niesie !== N) clearInterval(N.zyje); else if (!f.isConnected || LIVE.get(e.id) !== e || e.frame !== f) niesKoniec(); }, 200); // the window it came from closed in the middle: over another frame nobody would say it
     root.classList.add('reka-niesie'); niesie.tips = B.HOOK.noTips; B.HOOK.noTips = true; B.untip?.();
     return;
   }
@@ -76,7 +77,7 @@ function niesCel(x, y, S) {
   return { mowi: t('puść: {0}', lstr(ev.jkMowi, 120) || t('położy to tutaj')), oddaj: { el: p.el } };
 }
 function niesKoniec() {
-  const N = niesie; if (!N) return; niesPoza(); niesie = null;
+  const N = niesie; if (!N) return; clearInterval(N.zyje); niesPoza(); niesie = null;
   rekaSprzatnij(N.S); root.classList.remove('reka-niesie'); B.HOOK.noTips = N.tips;
 }
 async function niesPusc(d) { const e = niesie.e; try { await niesOddaj(d); } finally { liveTalk(e, { type: 'rzecz', co: 'koniec' }); } } // the tool it came from hears the end last
@@ -97,6 +98,6 @@ async function niesOddaj(d) {
   if (c && c.oddaj) { N.nad = null; niesZdarzenie('drop', c.oddaj.el, S, { dane, pliki }); }
   niesKoniec();
 }
-/* the window it came from is gone, or the button was let go where nobody heard it */
-document.addEventListener('pointermove', q => { if (niesie && (!niesie.e.frame.isConnected || (q.isTrusted && !(q.buttons & 1)))) niesKoniec(); }, true);
+/* the button was let go where the tool did not hear it */
+document.addEventListener('pointermove', q => { if (niesie && q.isTrusted && !(q.buttons & 1)) niesKoniec(); }, true);
 addEventListener('blur', () => { if (niesie && document.activeElement !== niesie.e.frame) niesKoniec(); });
