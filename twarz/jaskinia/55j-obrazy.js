@@ -64,7 +64,7 @@ function obPodSlowem(s) {
   obStyl(); const kto = rzAutor(s).imie, dobre = l.filter(x => !OB_NIE.has(x.klucz));
   return h('div', { class: 'ob' + (l.length === 1 ? ' ob-1' : '') }, ...l.map(x => {
     if (OB_NIE.has(x.klucz)) return x.plik ? h('a', { class: 'ob-nie', href: '/rzecz/' + x.plik, text: t('Plik, którego nie umiem tu pokazać') }) : h('span', { class: 'ob-nie', text: t('Rysunek, którego przeglądarka nie umie narysować') });
-    const img = h('img', { alt: t('Obraz od: {0}', kto), loading: 'lazy', decoding: 'async', draggable: 'false' });
+    const img = h('img', { alt: t('Obraz od: {0}', kto), loading: 'lazy', decoding: 'async', draggable: 'true' }); // into a tool, or out of the browser (58e-z-okna.js)
     const el = h('button', { class: 'ob-k', type: 'button', title: t('Zobacz w całości'), onclick: () => obPokaz(dobre, dobre.indexOf(x), el, kto) }, img);
     img.addEventListener('load', () => { if (img.naturalWidth) { OB_MIARY.set(x.klucz, [img.naturalWidth, img.naturalHeight]); obRama(el, OB_MIARY.get(x.klucz)); } });
     img.addEventListener('error', () => { OB_NIE.add(x.klucz); rzRysuj(); });

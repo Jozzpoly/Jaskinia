@@ -3,7 +3,7 @@
 // Jozz, 25 XII, 04:55: „nie wolno nam isć naiwnie jak w dotychczasowych narzedziach i edytorach, bedziemy budować profesionalne narzedzia na najwyzszej półce”.
 //
 // Każda funkcja zmieniająca bierze stan z p.zmien: p.zmien('Obrót', (s) => { … }). Nic tu nie wie o ekranie ani o domu.
-import { PUSTY, TRYBY, MAPY, SPOKOJ, kafel, rozmiar, klucz, znak, rgba, barwaZ, jasnosc, barwyKafla, piksele, wiersz, warstwyKafla, maluj, mapa, znakBarwy, pierwszaZ, klatkiZ, malujaBarwami } from './tekstury.mjs'; import { PEDZLE, rozsyp } from './pedzle.mjs';
+import { PUSTY, TRYBY, MAPY, SPOKOJ, kafel, rozmiar, klucz, znak, rgba, barwaZ, jasnosc, barwyKafla, piksele, wiersz, warstwyKafla, maluj, mapa, znakBarwy, pierwszaZ, klatkiZ, malujaBarwami, kafelZ } from './tekstury.mjs'; import { PEDZLE, rozsyp, labZ } from './pedzle.mjs';
 export { TRYBY, MAPY, SPOKOJ, maluj, mapa };
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), zaw = (v, m) => ((v % m) + m) % m;
@@ -156,6 +156,20 @@ export function uproscBarwy(s, id, ile = 16) {
   while (g.length > ile) { let naj = null; for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) { const d = odl(g[i].c, g[j].c) * Math.min(g[i].n, g[j].n); if (!naj || d < naj[0]) naj = [d, i, j]; } const [, i, j] = naj, [a, b] = g[i].n >= g[j].n ? [g[i], g[j]] : [g[j], g[i]]; a.n += b.n; a.kto.push(...b.kto); g = g.filter((q) => q !== b); }
   const na = new Map(g.flatMap((q) => q.kto.map((z) => [z, q.z]))); for (const px of wszystkie) for (const [y, t] of Object.entries(px)) { const w = [...t].map((z) => na.get(z) || z).join(''); if (w !== t) px[y] = w; } k.barwy = Object.fromEntries(l.filter(([z]) => g.some((q) => q.z === z))); return przed - g.length;
 }
+// Kafel z dużego obrazka (27 XII 2026, Opus Code): zrzut albo zdjęcie to nie arkusz, a pocięty dawał 96 kafli. Środek obrazka schodzi do kwadratu, każdy piksel jest średnią swojego pola w świetle liniowym
+// (średnia z zapisanych liczb gasi jasne plamy), a barw zostaje tyle, ile da się objąć okiem i przemalować ręką: grupy liczy się odległością dla oka (OKLab), od najdalszych sobie, więc mały jaskrawy szczegół nie ginie w tle.
+const LIN = Float32Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4)), zLin = (v) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055));
+export function zObrazu(d, w, h, { bok = 64, ile = 16, id = 'obraz', nazwa = 'Z obrazka' } = {}) {
+  const k = Math.min(w, h), x0 = (w - k) >> 1, y0 = (h - k) >> 1, pkt = [];
+  for (let y = 0; y < bok; y++) for (let x = 0; x < bok; x++) { const xa = x0 + Math.floor((x * k) / bok), xb = Math.max(xa + 1, x0 + Math.floor(((x + 1) * k) / bok)), ya = y0 + Math.floor((y * k) / bok), yb = Math.max(ya + 1, y0 + Math.floor(((y + 1) * k) / bok)), s = [0, 0, 0]; let n = 0, a = 0;
+    for (let j = ya; j < yb; j++) for (let i = xa; i < xb; i++) { const q = (j * w + i) * 4, p = d[q + 3] / 255; for (let c = 0; c < 3; c++) s[c] += LIN[d[q + c]] * p; a += p; n++; }
+    if (a / n >= 0.5) { const c = s.map((v) => v / a); pkt.push({ i: (y * bok + x) * 4, c, o: labZ(c), g: 0 }); } }
+  const o = new Uint8ClampedArray(bok * bok * 4), odl = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2; if (!pkt.length) return kafelZ(o, bok, bok, { id, nazwa });
+  const sr = [pkt[pkt.length >> 1].o], dal = pkt.map((p) => odl(p.o, sr[0])); while (sr.length < ile) { let j = 0; for (let i = 1; i < dal.length; i++) if (dal[i] > dal[j]) j = i; if (dal[j] < 1e-5) break; sr.push(pkt[j].o); for (let i = 0; i < pkt.length; i++) dal[i] = Math.min(dal[i], odl(pkt[i].o, pkt[j].o)); }
+  let gr = []; for (let r = 0; r < 12; r++) { gr = sr.map(() => [0, 0, 0, 0, 0, 0, 0]); for (const p of pkt) { let g = 0, naj = Infinity; for (let q = 0; q < sr.length; q++) { const v = odl(p.o, sr[q]); if (v < naj) { naj = v; g = q; } } p.g = g; const s = gr[g]; for (let c = 0; c < 3; c++) { s[c] += p.o[c]; s[c + 3] += p.c[c]; } s[6]++; } gr.forEach((s, q) => { if (s[6]) sr[q] = [s[0] / s[6], s[1] / s[6], s[2] / s[6]]; }); }
+  for (const p of pkt) { const s = gr[p.g]; for (let c = 0; c < 3; c++) o[p.i + c] = zLin(s[c + 3] / s[6]); o[p.i + 3] = 255; } return kafelZ(o, bok, bok, { id, nazwa });
+}
+
 export const paleta = (s, k) => Object.entries(barwyKafla(s, k)).sort((a, b) => jasnosc(a[1]) - jasnosc(b[1])); // [[znak, barwa], …] od najciemniejszej
 // paleta z pliku albo ze schowka: .hex (Lospec), .gpl (GIMP, Aseprite), .pal (JASC), zwykły tekst z barwami
 export function paletaZTekstu(t) { const o = [], doda = (b) => { if (!o.includes(b)) o.push(b); }; for (const l of String(t).split(/\r?\n/)) { const hex = [...l.matchAll(/(?:^|[^0-9a-z])#?([0-9a-f]{6})(?![0-9a-z])/gi)]; if (hex.length) { for (const m of hex) doda('#' + m[1].toLowerCase()); continue; } const m = /^\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})(?:\s|$)/.exec(l); if (m && [m[1], m[2], m[3]].every((v) => +v < 256)) doda(barwaZ(+m[1], +m[2], +m[3])); } return o.slice(0, 256); }

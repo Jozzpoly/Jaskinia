@@ -21,6 +21,6 @@ test('kod jest poprawny, nie pyta sieci, nie pisze w pamięci i mówi tylko do r
 });
 
 test('treść wychodzi z narzędzia dopiero przy puszczeniu, a chwyt zaczyna tylko prawdziwa ręka', () => {
-  const chwyt = kod.slice(kod.indexOf('function chwyt'), kod.indexOf('function koniec')); assert.match(chwyt, /!e\.isTrusted/); assert.doesNotMatch(chwyt.slice(chwyt.indexOf("mow('niose'")), /dane: |pliki: N\.pliki/); assert.equal(kod.split('dane: n.dane').length, 2); assert.match(kod, /oddaj = function \(l\) \{ mow\('pusc', \{ x: gdzie\.x, y: gdzie\.y, dane: n\.dane, pliki: l \}\)/); assert.match(kod, /if \(!gdzie\) mow\(co, \{\}\)/);
-  const twarz = T('twarz/jaskinia/58e-z-okna.js'); assert.match(twarz, /!rekaTu\(e\)/, 'niesienie zaczyna się tylko w oknie, w którym jest ręka'); assert.match(twarz, /N\.nad\.tak === false/); assert.match(twarz, /NIES_MAX/);
+  const chwyt = kod.slice(kod.indexOf('function chwyt'), kod.indexOf('function ruszyl')), niose = kod.slice(kod.indexOf("mow('niose'"), kod.indexOf('function bezKliku')); assert.match(chwyt, /!e\.isTrusted/); assert.doesNotMatch(niose, /dane: |pliki: N\.pliki[^.]/); assert.equal(kod.split('dane: n.dane').length, 2); assert.match(kod, /oddaj = function \(l\) \{ mow\('pusc', \{ nr: n\.nr, x: gdzie\.x, y: gdzie\.y, dane: n\.dane, pliki: l \}\)/); assert.match(kod, /if \(!gdzie\) \{ mow\('odloz', \{ nr: n\.nr \}\)/);
+  const twarz = T('twarz/jaskinia/58e-z-okna.js'); assert.match(twarz, /!niesReka\(e\)/, 'niesienie zaczyna się tylko w oknie, w którym jest ręka'); assert.match(twarz, /niesReka = e => rekaTu\(e\)/); assert.match(twarz, /NIES_MAX/);
 });
