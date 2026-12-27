@@ -15305,11 +15305,17 @@ function openWinOfType(type, opts = {}) {
     else if (opts.x == null && opts.y == null && naSlad(L, id, W, Hh)) floatIntoView(id); // where the last one of its kind stood
     else if (pulpitTu() && opts.x == null && opts.y == null) L.floats.push({ id, ...miejsceNaPulpicie(type, id, opts.czyta), anchor: null });
     else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
+    if (!phone && W && opts.x == null && opts.y == null && !pulpitTu()) nieNaSobie(L.floats.find(f => f.id === id), W, Hh);
   });
   focusWin(id);
   if (phone) phoneSwitch(id);
   if (opts.lens) lensOn(id);
   return id;
+}
+/* On a tab a new window comes to the middle, and the second one came exactly over the first: „the other is gone” (somebody else's hand, 27 Dec). It steps aside so that the bar of the one below can be seen and taken */
+function nieNaSobie(f, W, Hh) {
+  if (!f) return; const na = () => L.floats.some(q => q !== f && Math.abs(q.x - f.x) * W < 20 && Math.abs(q.y - f.y) * Hh < 20);
+  for (let i = 0; i < 6 && na(); i++) { f.x += 40 / W; f.y += 36 / Hh; } if (f.x + f.w > 1) f.w = Math.max(0.3, 1 - f.x); if (f.y + f.h > 1) f.h = Math.max(0.3, 1 - f.y);
 }
 /* where a window opened on a desk stands (10-model.js, wolneMiejsceOkna). The size is of its kind: a tool and a game take a good half of the field, what is read from top to bottom comes as the
    column it wants to be, a small window of the house (steps, sliders) as a panel. czyta: a link brought him to this one window (59-adresy.js), so it stands over the others rather than lower than half its height: „Co nowego” 240 px high in the last free corner showed one card and a half (25 Dec). So four things opened one after another stand beside each other and nobody has to carry them */
