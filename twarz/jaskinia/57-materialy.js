@@ -845,7 +845,7 @@ const HAD_STORE = !!(lsGet('jaskinia:v3') || lsGet('jaskinia:v2'));
 /* a file dropped anywhere in Jaskinia goes to the materials (the first Materiały window, or a new one) */
 function matDropAnywhere() {
   const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
-  document.addEventListener('dragover', e => { if (hasFiles(e) && !e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  document.addEventListener('dragover', e => { if (hasFiles(e) && !e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; e.jkMowi = t('do Materiałów'); } });
   document.addEventListener('drop', async e => {
     if (!hasFiles(e) || e.defaultPrevented) return;
     e.preventDefault(); // a dropped file never navigates away from Jaskinia
