@@ -152,7 +152,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (a.includes('--staged')) found = scanStaged(pats);
   else if (a.includes('--tree')) found = scanTree(pats, a[a.indexOf('--tree') + 1] && !a[a.indexOf('--tree') + 1].startsWith('--') ? a[a.indexOf('--tree') + 1] : 'HEAD');
   else if (a.includes('--commits')) found = scanCommits(pats, a[a.indexOf('--commits') + 1]);
-  for (const f of found) console.log([f.waga === 'blok' ? 'BLOK' : 'uwaga', f.commit, f.file, f.field, 'linia ' + f.line, f.rule].filter(Boolean).join(' · '));
+  // cudzysłowy jednym wierszem: 27 XII 2026 jeden commit wypisał ich 1493 i nikt tego nie czytał, a prawdziwa uwaga zginęłaby między nimi. Miejsca: --cudzyslowy
+  const cud = a.includes('--cudzyslowy') ? [] : found.filter((f) => f.rule === QUOTE_RULE.id); if (cud.length) console.log(`uwaga · ${QUOTE_RULE.id} · miejsc: ${cud.length}, plików: ${new Set(cud.map((f) => f.file)).size}`);
+  for (const f of found) if (!cud.includes(f)) console.log([f.waga === 'blok' ? 'BLOK' : 'uwaga', f.commit, f.file, f.field, 'linia ' + f.line, f.rule].filter(Boolean).join(' · '));
   const blocks = found.filter(f => f.waga === 'blok').length;
   console.log(blocks ? `Strażnik: ${blocks} blokad, zatrzymuję.` : found.length ? `Strażnik: ${found.length} uwag, przepuszczam.` : 'Strażnik: czysto.');
   process.exit(blocks ? 1 : 0);
