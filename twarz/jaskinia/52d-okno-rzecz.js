@@ -312,6 +312,14 @@ function oknoMenuZOkna(e, d, odp) {
   openMenu(null, items, oknoPunkt(e, d.x, d.y));
   oknoPoZamknieciu(() => { odp(true, { wybrane }); if (wybrane !== null && L.focus !== e.id && L.wins[e.id]) focusWin(e.id); if (L.focus === e.id) focusGame(e.id); }); // he has just chosen in this window's own menu, so the next key (Ctrl+Z above all) is for it: after a file dropped from the disk it went to the desk
 }
+/* A browser opens the choice of a file only within five seconds of a touch in the very same frame, and the menu of a tool is drawn here: he thought for a while over „Obrazek z dysku…”, clicked, and nothing came, without
+   a word (27 Dec). The touch was ours, so the choice opens here and the files go back to the field that asked (worker/klocki-plik.mjs). Only right after his hand in this window or in its own menu */
+function wyborPliku(e, d) {
+  const nr = d.nr, daj = l => liveTalk(e, { type: 'wybor-pliku', nr, pliki: l }), a = navigator.userActivation;
+  if (Date.now() - (e.rekaT || 0) > 1500 || e.rekaGdzieIndziej || (a && !a.isActive)) { daj(null); if (rekaWOknie(e)) jtoast(t('Kliknij jeszcze raz: przeglądarka otwiera pliki tylko zaraz po kliknięciu.')); return; }
+  const i = h('input', { type: 'file', accept: lstr(d.accept, 300) || null, multiple: d.wiele === true, hidden: true }), koniec = l => { i.remove(); daj(l); };
+  i.addEventListener('change', () => koniec([...i.files])); i.addEventListener('cancel', () => koniec(null)); document.body.append(i); i.click();
+}
 /* the note under the pointer is drawn by the shell, so it may stand past the frame's edge */
 let oknoTipEl = null;
 function oknoDymek(e, d) {
