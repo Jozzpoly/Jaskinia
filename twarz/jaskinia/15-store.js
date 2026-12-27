@@ -154,7 +154,8 @@ function ustRazem(a, b) {
   const zdjete = new Map(); for (const [k, x] of m) { const z = x.w === null && /^motywy\.(m[a-z]{7})\.n$/.exec(k); if (z) zdjete.set(z[1], x.t); }
   if (zdjete.size) for (const [k, x] of m) { const z = /^(?:motywy|stroj)\.(m[a-z]{7})\./.exec(k); if (z && zdjete.has(z[1]) && (x.w === null || x.t <= zdjete.get(z[1])) && k !== `motywy.${z[1]}.n`) m.delete(k); }
   let ile = 0; [...m].filter(([k]) => k.startsWith('przejazd.')).sort(([j, x], [k, y]) => y.t - x.t || (j < k ? -1 : 1)).forEach(([k, x], i) => { ile += tx(x.w).length; if (x.w === null || i >= UST_JAZD || ile > UST_JAZD_ZNAKOW) m.delete(k); });
-  // each saving of a layout of panels leaves the one before it as taken away (48-panele.js): the newest of those are enough, or in some seven hundred savings they alone would fill the 60 KB the house takes
+  // each saving of a layout of panels leaves the one before it as taken away (48-panele.js): the newest of those are enough, or in some seven hundred savings they alone would fill the 60 KB the house takes.
+  // The price, taken knowingly (Krzemień, 27 Dec, 60 and 61 savings): a device that slept through more than these brings its old one back beside the new. Something old returns; the other way round something new would be lost
   [...m].filter(([k, x]) => x.w === null && k.startsWith('ukladPaneli.')).sort(([j, x], [k, y]) => y.t - x.t || (j < k ? -1 : 1)).slice(UST_UKLADOW).forEach(([k]) => m.delete(k));
   let l = [...m]; if (l.length > UST_ILE) l = l.sort(([, x], [, y]) => (x.w === null) - (y.w === null) || y.t - x.t).slice(0, UST_ILE);
   return Object.fromEntries(l.sort(([x], [y]) => (x < y ? -1 : 1)));
