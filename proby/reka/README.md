@@ -130,6 +130,7 @@ dane są inne, więc liczby mogą się różnić; trzy próby mapy sprawdziłem 
 | [`przez-okna.cjs`](przez-okna.cjs) | Rzecz niesiona ręką z jednego narzędzia do drugiego: kafel i pędzel między dwoma oknami „Tekstur”, kafel i jego klatki do GIF Makera, w którym nikt o kaflach nie pisał, kafel jako obrazek przy słowie; Esc, własne okno, okno, które nie bierze, i okno, które udaje rękę |
 | [`obrazek-do-okna.cjs`](obrazek-do-okna.cjs) | Obrazek ze słowa w Rozmowie wzięty zwykłym przeciąganiem przeglądarki: kafel w „Teksturach”, klatka w GIF Makerze, nic nad tą samą Rozmową, a klik dalej go otwiera |
 | [`polka-do-okna.cjs`](polka-do-okna.cjs) | Model z półki „Materiałów” i plik z domu puszczone prosto na narzędzie; Alt i okno, które nie bierze, dają okno jak dawniej |
+| [`praca-w-rece.cjs`](praca-w-rece.cjs) | Cała praca z „Warsztatu” puszczona na narzędzie, które zna jej format; okno wie, którą pracą jest |
 | [`wybor-pliku.cjs`](wybor-pliku.cjs) | „Obrazek z dysku…” wybrany po siedmiu sekundach namysłu dalej otwiera wybór pliku |
 | [`przez-okna-atak.cjs`](przez-okna-atak.cjs) | Co znalazła w tym obca ręka: klik z drgnięciem dłoni, Esc, okno, które nie zna przeciągania, półka przerysowana w trakcie, dwie rzeczy naraz, zły pędzel, wąskie okno z myszą |
 | [`przez-okna-napor.cjs`](przez-okna-napor.cjs) | Ta sama ręka pod naporem: puszczenie przed odpowiedzią okna, okno pod ręką albo okno źródła znikające w pół ruchu, zmiana zakładki, dziesięć niesień pod rząd; nic nie wisi na ekranie, a rzecz wchodzi raz albo wcale |

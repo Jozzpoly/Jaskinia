@@ -8894,7 +8894,7 @@ const EN = {
   'puść: wstawi link do słowa': 'release: inserts the link into the word', 'to zakładka, na której jesteś': 'this is the tab you\'re on', 'puść: ikona na „{0}”': 'release: icon on “{0}”',
   'zatrzymaj: przejdziesz · puść: ikona na „{0}”': 'hold: you go there · release: icon on “{0}”', 'tu nie da się położyć': 'can\'t put it here', 'zatrzymaj: przejdziesz na „{0}”': 'hold: you go to “{0}”',
   'puść: do teczki „{0}”': 'release: into folder “{0}”', 'puść: okno tutaj · z Altem ikona': 'release: window here · with Alt, an icon', 'puść: ikona na pulpicie': 'release: icon on the desk',
-  'puść: „{0}” wraca na pulpit, tutaj': 'release: “{0}” goes back to the desk, here', 'puść: karteczka tutaj': 'release: note here', '„{0}” tego nie bierze': '“{0}” does not take this', 'bierze to „{0}”': '“{0}” takes it', 'położy to tutaj': 'lays it here', 'Przygotowuję: {0}': 'Getting ready: {0}', 'Kliknij jeszcze raz: przeglądarka otwiera pliki tylko zaraz po kliknięciu.': 'Click once more: the browser opens files only right after a click.', 'dom nie oddał pliku ({0})': 'the house did not give the file ({0})', '„{0}” jeszcze nie odpowiada: {1}': '“{0}” is not answering yet: {1}', 'Mysz odeszła, zanim to padło: {0}': 'The mouse left before it landed: {0}', 'Nie udało się przygotować: {0}': 'Could not get ready: {0}', 'Okna, do którego szło „{0}”, już nie ma.': 'The window “{0}” was going to is gone.', 'obrazek do tego słowa': 'a picture for this word', 'do Materiałów': 'to the Materials',
+  'puść: „{0}” wraca na pulpit, tutaj': 'release: “{0}” goes back to the desk, here', 'puść: karteczka tutaj': 'release: note here', '„{0}” tego nie bierze': '“{0}” does not take this', 'bierze to „{0}”': '“{0}” takes it', 'położy to tutaj': 'lays it here', 'Przygotowuję: {0}': 'Getting ready: {0}', 'Kliknij jeszcze raz: przeglądarka otwiera pliki tylko zaraz po kliknięciu.': 'Click once more: the browser opens files only right after a click.', 'dom nie oddał tej pracy': 'the house did not give this work', 'dom nie oddał pliku ({0})': 'the house did not give the file ({0})', '„{0}” jeszcze nie odpowiada: {1}': '“{0}” is not answering yet: {1}', 'Mysz odeszła, zanim to padło: {0}': 'The mouse left before it landed: {0}', 'Nie udało się przygotować: {0}': 'Could not get ready: {0}', 'Okna, do którego szło „{0}”, już nie ma.': 'The window “{0}” was going to is gone.', 'obrazek do tego słowa': 'a picture for this word', 'do Materiałów': 'to the Materials',
   '„{0}” jest za duże, żeby je przenieść ({1} MB).': '“{0}” is too big to carry ({1} MB).', '„{0}” tego nie bierze: {1}': '“{0}” does not take this: {1}', '„{0}” idzie z okna „{1}” do okna „{2}”': '“{0}” goes from the window “{1}” to the window “{2}”', 'puść: {0}': 'release: {0}', 'puść: otworzy się w tym oknie': 'release: opens in this window',
   'puść: okno tutaj': 'release: window here', 'puść: menu tej rzeczy': 'release: this thing\'s menu', 'puść: nic się nie zmieni': 'release: nothing will change', 'Nie udało się położyć: {0}': 'Could not put it down: {0}',
   '„{0}” leży w teczce „{1}”.': '“{0}” lies in folder “{1}”.', 'Połóż na pulpicie': 'Put on the desk', 'skrót do tej rzeczy, nic się nie przenosi': 'shortcut to this thing, nothing moves', 'Do teczki…': 'To folder…',
@@ -30943,7 +30943,7 @@ async function niesOddaj(N, cel, d) {
   if (!e) { if (cel.el.isConnected) niesZdarzenie('drop', cel.el, S, { dane, pliki }); return; }
   if (LIVE.get(e.id) !== e || !e.frame.isConnected) { jtoast(t('Okna, do którego szło „{0}”, już nie ma.', nazwa)); return; }
   const nr = ++niesNr, na = niesNazwa(e), wzial = new Promise(ok => { NIES_ODDANE.set(nr, { e, ok }); setTimeout(() => ok(null), e.znaRzecz ? 5000 : 1500); });
-  liveTalk(e, { type: 'rzecz', co: 'pusc', nr, ...cel.gdzie, alt: S.alt, dane, pliki, z: niesSkad(N.e) });
+  liveTalk(e, { type: 'rzecz', co: 'pusc', nr, ...cel.gdzie, alt: S.alt, dane, pliki, z: (N.co && N.co.z) || niesSkad(N.e) });
   const tak = await wzial; NIES_ODDANE.delete(nr); if (e === N.e) return;
   if (tak) { logEv(t('„{0}” idzie z okna „{1}” do okna „{2}”', nazwa, N.e ? niesNazwa(N.e) : N.skad, na)); if (L.wins[e.id] && !niesie && !reka58 && !drag) { focusWin(e.id); if (typeof focusGame === 'function') focusGame(e.id); } }
   else jtoast(tak === false || !e.znaRzecz ? t('„{0}” tego nie bierze: {1}', na, nazwa) : t('„{0}” jeszcze nie odpowiada: {1}', na, nazwa));
@@ -30953,7 +30953,7 @@ async function niesOddaj(N, cel, d) {
 document.addEventListener('pointermove', q => { const N = niesie; if (N && !N.gasnie && q.isTrusted && !(q.buttons & 1)) { N.gasnie = true; setTimeout(() => { if (niesie !== N) return; if (N.strona && Date.now() - N.ost < 350) N.gasnie = false; else niesKoniec(); }, 400); } }, true);
 addEventListener('blur', () => { if (niesie && niesie.e && document.activeElement !== niesie.e.frame) niesKoniec(); });
 
-/* ---------- a thing of the house: a model off the shelf of Materiały, a file that lies in the house ----------
+/* ---------- a thing of the house: a model off the shelf of Materiały, a file that lies in the house, a whole work ----------
    The house carries these with a hand of its own (58c-niesienie.js), and over a tool that hand said only „okno tutaj”. Now it first asks the tool, with the same question a thing from another tool brings. What takes
    it, gets the file itself; what does not, leaves everything as it was, and with Alt a window opens here all the same. It asks by what the thing IS (its entry), so an icon on the desk carries the model as well as its
    tile does */
@@ -30964,19 +30964,23 @@ async function niesTresc(o) { // what it can give, and how to take it; null for 
   if (m) {
     const x = await mget('materialy', m[1]); if (!x || !x.main) return null;
     const l = [x.main, ...arr(x.deps)], nazwa = i => (i ? l[i].name : x.name + '.' + extOf(x.main.name));
-    return { typy: [], pliki: l.map((_, i) => niesOpisPliku(nazwa(i))), wez: async () => Promise.all(l.map(async (f, i) => new File([i ? await fileBlob(f.sha) : await glownyBlob(x)], baseName(nazwa(i)), { type: NIES_MIME[extOf(f.name)] || '' }))) };
+    return { typy: [], pliki: l.map((_, i) => niesOpisPliku(nazwa(i))), wez: async () => ({ pliki: await Promise.all(l.map(async (f, i) => new File([i ? await fileBlob(f.sha) : await glownyBlob(x)], baseName(nazwa(i)), { type: NIES_MIME[extOf(f.name)] || '' }))) }) };
+  }
+  if (w && w.r === 'rzecz' && w.k === 'siedlisko') { // a whole work goes as its own format, and says which work it is: who can, keeps it alive (`e.jkZ`), who cannot, takes a copy
+    const p = praceLista().find(q => q.id === w.id), format = p && p.format; if (!format || !NIES_TYP.test(format)) return null;
+    return { typy: [format], pliki: [], z: { rzecz: w.id, format }, wez: async () => { const r = await pracaPelna(w.id), stan = r && r.cechy && r.cechy.stan; if (!stan) throw new Error(t('dom nie oddał tej pracy')); return { dane: { [format]: JSON.stringify(stan) } }; } };
   }
   if (!w || w.r !== 'rzecz' || w.k !== 'plik' || !extOf(w.n)) return null;
-  return { typy: [], pliki: [niesOpisPliku(w.n)], wez: async () => { const r = await fetch('/api/srodowisko/bajty?rzecz=' + encodeURIComponent(w.id), { signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(t('dom nie oddał pliku ({0})', r.status)); return [new File([await r.blob()], baseName(w.n), { type: NIES_MIME[extOf(w.n)] || '' })]; } };
+  return { typy: [], pliki: [niesOpisPliku(w.n)], wez: async () => { const r = await fetch('/api/srodowisko/bajty?rzecz=' + encodeURIComponent(w.id), { signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(t('dom nie oddał pliku ({0})', r.status)); return { pliki: [new File([await r.blob()], baseName(w.n), { type: NIES_MIME[extOf(w.n)] || '' })] }; } };
 }
 function niesZDomu(x, y, o, S) {
   if (phone || S.alt || o.niesie || !o.wpis || (niesie && niesie.S !== S)) return null;
   if (S.tresc === undefined) { S.tresc = null; niesTresc(o).then(co => { S.tresc = co; if (co && S.duch) rekaRysuj(S, S.x, S.y); }, err => console.error(err)); }
   if (!S.tresc) return null;
   if (!niesie) niesie = { e: null, dom: true, S, co: S.tresc, nad: null, czeka: 0, skad: (o.zOkna && L.wins[o.zOkna] && niesNazwa({ id: o.zOkna })) || t('pulpit') };
-  const N = niesie, p = niesPod(x, y), e = p && p.e; if (!e || !e.znaRzecz || e.id === o.zOkna) { niesPoza(); return null; }
+  const N = niesie, p = niesPod(x, y), e = p && p.e; if (!e || !e.znaRzecz || e.id === o.zOkna || (S.tresc.z && (niesSkad(e) || {}).rzecz === S.tresc.z.rzecz)) { niesPoza(); return null; } // a work over the window it stands in: there is nothing to add
   N.S.x = x; N.S.y = y; niesPytaj(); const n = N.nad; if (!n || n.tak === false) return null;
-  return { mowi: n.tak ? t('puść: {0}', n.mowi || t('bierze to „{0}”', niesNazwa(e))) : '…', zaznacz: n.tak ? rekaKlasa(RT.get(e.id).el, 'cel') : null, poloz: async () => { const cel = { e, gdzie: niesWOknie(e, x, y) }; await niesDaj(N, cel, { dane: {}, pliki: await S.tresc.wez() }); } };
+  return { mowi: n.tak ? t('puść: {0}', n.mowi || t('bierze to „{0}”', niesNazwa(e))) : '…', zaznacz: n.tak ? rekaKlasa(RT.get(e.id).el, 'cel') : null, poloz: async () => { const cel = { e, gdzie: niesWOknie(e, x, y) }; await niesDaj(N, cel, await S.tresc.wez()); } };
 }
 function niesZDomuKoniec(S) { if (niesie && niesie.dom && niesie.S === S) { niesPoza(); niesie = null; } }
 REKA_PRZED.push({ nazwa: 'narzędzie', nad: niesZDomu });
