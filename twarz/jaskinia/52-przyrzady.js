@@ -52,7 +52,7 @@ function hostOf(u) { if (u === DEMO_URL) return t('Piłki: pokaz kontraktu'); tr
    told to it in private (a work, an answer, his keys) goes to that address only: a page it moved on to in its frame hears nothing and changes nothing
    (the second line, 23 Dec: such a page read the whole work and wrote over it) */
 const liveSkad = e => { if (e.url === DEMO_URL || guestPath(e.url)) return null; try { const o = new URL(e.url, location.href).origin; return o === 'null' ? null : o; } catch { return null; } };
-const LIVE_POUFNE = /^(praca|rzecz$|result$|restore$|wejscie$|miejsce$)/;
+const LIVE_POUFNE = /^(praca|rzecz$|wybor-pliku$|result$|restore$|wejscie$|miejsce$)/;
 function liveTalk(e, msg) { try { e.frame.contentWindow?.postMessage({ jaskinia: 1, ...msg }, (LIVE_POUFNE.test(msg.type) && liveSkad(e)) || '*'); } catch { /* the page is gone */ } }
 let liveRaf = 0, liveDirty = new Set();
 function liveChanged(e) {
@@ -167,6 +167,7 @@ addEventListener('message', ev => {
   if (d.type === 'panele') { if (rekaTu(e) || document.activeElement === e.frame) paneleOdNarzedzia(e, d); return; } // how he set the panels inside this tool: the window keeps it (48-panele.js); only from under his hand, a tool in the background sets nothing
   if (d.type === 'panele?') { if (rekaTu(e) || document.activeElement === e.frame) ukladyPaneliMenu(e, d); return; } // the right button on the bar of a panel: his layouts of this tool
   if (d.type === 'portret') { if (e.gosc) portretZOkna(e, d); return; } // the picture of a work, asked for a moment ago (52b-prace.js)
+  if (d.type === 'wybor-pliku') { wyborPliku(e, d); return; } // „Obrazek z dysku…” chosen after a while of thinking (52d-okno-rzecz.js)
   if (e.gosc && d.type === 'wgraj') { oknoWgraj(e, d); return; } // a file he dropped on the window, to stay in the house
   if (e.gosc && d.type === 'read' && d.what === 'plik') { oknoPlik(e, d); return; } // a model, a picture, a sound that lies in the house (52d-okno-rzecz.js)
   if (e.gosc && !LIVE_SPEECH.includes(d.type) && (d.id !== undefined || GOSC_PYTANIA.includes(d.type))) { askHost(e, d); return; } // a guest's question goes to the window host

@@ -46,7 +46,7 @@ function niesZacznij(N) { niesie = { nad: null, czeka: 0, tips: B.HOOK.noTips, .
 /* whose place is under the hand: a tool's window, or the page of Jaskinia itself */
 function niesPod(x, y) {
   const el = document.elementFromPoint(x, y); if (!el) return null;
-  const pod = niesie && niesie.strona ? [...(el.closest('.win')?.querySelectorAll('iframe') || [])].find(q => { const r = q.getBoundingClientRect(); return r.width && x >= r.left && x < r.right && y >= r.top && y < r.bottom && getComputedStyle(q).visibility !== 'hidden'; }) : null; // while the browser carries it, the frames let the pointer through
+  const pod = niesie && !niesie.e ? [...(el.closest('.win')?.querySelectorAll('iframe') || [])].find(q => { const r = q.getBoundingClientRect(); return r.width && x >= r.left && x < r.right && y >= r.top && y < r.bottom && getComputedStyle(q).visibility !== 'hidden'; }) : null; // while the browser carries it, the frames let the pointer through
   const f = pod || el.closest('iframe'), e = f ? [...LIVE.values()].find(q => q.frame === f) : null;
   return e ? { e } : f || !el.closest('.win, #podloga') ? null : { el }; // a bar or a tab is no place to put it
 }
@@ -60,7 +60,7 @@ function niesPytaj() {
   if (!N.nad) { const n = N.nad = { e, nr: 0, tak: null, mowi: '' }; N.czeka = 0; setTimeout(() => { if (niesie !== N || N.nad !== n || n.tak !== null || e.znaRzecz) return; n.tak = false; n.milczy = true; rekaRysuj(N.S, N.S.x, N.S.y); }, 350); }
   if (N.czeka && Date.now() - N.czeka < 250) return;
   N.czeka = Date.now(); N.nad.nr = ++niesNr; N.nad.px = x; N.nad.py = y;
-  liveTalk(e, { type: 'rzecz', co: 'nad', nr: N.nad.nr, ...niesWOknie(e, x, y), alt: N.S.alt, typy: N.S.opis.niesie.typy, pliki: N.S.opis.niesie.pliki });
+  liveTalk(e, { type: 'rzecz', co: 'nad', nr: N.nad.nr, ...niesWOknie(e, x, y), alt: N.S.alt, typy: (N.co || N.S.opis.niesie).typy, pliki: (N.co || N.S.opis.niesie).pliki });
 }
 function niesOdpowiedz(e, d) {
   e.znaRzecz = true;
@@ -111,7 +111,7 @@ async function niesOddaj(N, cel, d) {
   if (!e) { if (cel.el.isConnected) niesZdarzenie('drop', cel.el, S, { dane, pliki }); return; }
   if (LIVE.get(e.id) !== e || !e.frame.isConnected) { jtoast(t('Okna, do którego szło „{0}”, już nie ma.', nazwa)); return; }
   const nr = ++niesNr, na = niesNazwa(e), wzial = new Promise(ok => { NIES_ODDANE.set(nr, { e, ok }); setTimeout(() => ok(null), e.znaRzecz ? 5000 : 1500); });
-  liveTalk(e, { type: 'rzecz', co: 'pusc', nr, ...cel.gdzie, alt: S.alt, dane, pliki, z: niesSkad(N.e) });
+  liveTalk(e, { type: 'rzecz', co: 'pusc', nr, ...cel.gdzie, alt: S.alt, dane, pliki, z: (N.co && N.co.z) || niesSkad(N.e) });
   const tak = await wzial; NIES_ODDANE.delete(nr); if (e === N.e) return;
   if (tak) { logEv(t('„{0}” idzie z okna „{1}” do okna „{2}”', nazwa, N.e ? niesNazwa(N.e) : N.skad, na)); if (L.wins[e.id] && !niesie && !reka58 && !drag) { focusWin(e.id); if (typeof focusGame === 'function') focusGame(e.id); } }
   else jtoast(tak === false || !e.znaRzecz ? t('„{0}” tego nie bierze: {1}', na, nazwa) : t('„{0}” jeszcze nie odpowiada: {1}', na, nazwa));
@@ -120,6 +120,38 @@ async function niesOddaj(N, cel, d) {
    button means the carrying is over, whatever became of the picture it began on */
 document.addEventListener('pointermove', q => { const N = niesie; if (N && !N.gasnie && q.isTrusted && !(q.buttons & 1)) { N.gasnie = true; setTimeout(() => { if (niesie !== N) return; if (N.strona && Date.now() - N.ost < 350) N.gasnie = false; else niesKoniec(); }, 400); } }, true);
 addEventListener('blur', () => { if (niesie && niesie.e && document.activeElement !== niesie.e.frame) niesKoniec(); });
+
+/* ---------- a thing of the house: a model off the shelf of Materiały, a file that lies in the house, a whole work ----------
+   The house carries these with a hand of its own (58c-niesienie.js), and over a tool that hand said only „okno tutaj”. Now it first asks the tool, with the same question a thing from another tool brings. What takes
+   it, gets the file itself; what does not, leaves everything as it was, and with Alt a window opens here all the same. It asks by what the thing IS (its entry), so an icon on the desk carries the model as well as its
+   tile does */
+const NIES_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', glb: 'model/gltf-binary', gltf: 'model/gltf+json' }; // a .bbmodel has no name of its own among types, and „application/json” would tell every tool that reads .json that it can take it
+const niesOpisPliku = n => ({ nazwa: baseName(n), typ: NIES_MIME[extOf(n)] || '' });
+async function niesTresc(o) { // what it can give, and how to take it; null for a thing that is no file
+  const w = o.wpis, m = w && w.r === 'link' && /^\/jaskinia\/#m~([\w-]+)$/.exec(w.url || '');
+  if (m) {
+    const x = await mget('materialy', m[1]); if (!x || !x.main) return null;
+    const l = [x.main, ...arr(x.deps)], nazwa = i => (i ? l[i].name : x.name + '.' + extOf(x.main.name));
+    return { typy: [], pliki: l.map((_, i) => niesOpisPliku(nazwa(i))), wez: async () => ({ pliki: await Promise.all(l.map(async (f, i) => new File([i ? await fileBlob(f.sha) : await glownyBlob(x)], baseName(nazwa(i)), { type: NIES_MIME[extOf(f.name)] || '' }))) }) };
+  }
+  if (w && w.r === 'rzecz' && w.k === 'siedlisko') { // a whole work goes as its own format, and says which work it is: who can, keeps it alive (`e.jkZ`), who cannot, takes a copy
+    const p = praceLista().find(q => q.id === w.id), format = p && p.format; if (!format || !NIES_TYP.test(format)) return null;
+    return { typy: [format], pliki: [], z: { rzecz: w.id, format }, wez: async () => { const r = await pracaPelna(w.id), stan = r && r.cechy && r.cechy.stan; if (!stan) throw new Error(t('dom nie oddał tej pracy')); return { dane: { [format]: JSON.stringify(stan) } }; } };
+  }
+  if (!w || w.r !== 'rzecz' || w.k !== 'plik' || !extOf(w.n)) return null;
+  return { typy: [], pliki: [niesOpisPliku(w.n)], wez: async () => { const r = await fetch('/api/srodowisko/bajty?rzecz=' + encodeURIComponent(w.id), { signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(t('dom nie oddał pliku ({0})', r.status)); return { pliki: [new File([await r.blob()], baseName(w.n), { type: NIES_MIME[extOf(w.n)] || '' })] }; } };
+}
+function niesZDomu(x, y, o, S) {
+  if (phone || S.alt || o.niesie || !o.wpis || (niesie && niesie.S !== S)) return null;
+  if (S.tresc === undefined) { S.tresc = null; niesTresc(o).then(co => { S.tresc = co; if (co && S.duch) rekaRysuj(S, S.x, S.y); }, err => console.error(err)); }
+  if (!S.tresc) return null;
+  if (!niesie) niesie = { e: null, dom: true, S, co: S.tresc, nad: null, czeka: 0, skad: (o.zOkna && L.wins[o.zOkna] && niesNazwa({ id: o.zOkna })) || t('pulpit') };
+  const N = niesie, p = niesPod(x, y), e = p && p.e; if (!e || !e.znaRzecz || e.id === o.zOkna || (S.tresc.z && (niesSkad(e) || {}).rzecz === S.tresc.z.rzecz)) { niesPoza(); return null; } // a work over the window it stands in: there is nothing to add
+  N.S.x = x; N.S.y = y; niesPytaj(); const n = N.nad; if (!n || n.tak === false) return null;
+  return { mowi: n.tak ? t('puść: {0}', n.mowi || t('bierze to „{0}”', niesNazwa(e))) : '…', zaznacz: n.tak ? rekaKlasa(RT.get(e.id).el, 'cel') : null, poloz: async () => { const cel = { e, gdzie: niesWOknie(e, x, y) }; await niesDaj(N, cel, await S.tresc.wez()); } };
+}
+function niesZDomuKoniec(S) { if (niesie && niesie.dom && niesie.S === S) { niesPoza(); niesie = null; } }
+REKA_PRZED.push({ nazwa: 'narzędzie', nad: niesZDomu });
 
 /* ---------- a picture of Jaskinia itself: from a word in Rozmowa ----------
    Here the browser's own dragging does the carrying, because it also goes out: to his disk, to Photoshop. It does not enter a tool, though: a sandboxed frame hears nothing of a drag begun on

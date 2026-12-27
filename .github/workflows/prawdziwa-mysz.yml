@@ -27,7 +27,7 @@ jobs:
       - run: |
           mkdir -p "$RUNNER_TEMP/zrzuty"; node tools/dom-u-siebie.mjs --port 8971 --od-nowa > "$RUNNER_TEMP/zrzuty/dom.log" 2>&1 &
           for i in $(seq 60); do grep -q "Klucz agenta" "$RUNNER_TEMP/zrzuty/dom.log" && break; sleep 1; done
-          xvfb-run -a -s "-screen 0 1600x1000x24" bash -c 'openbox & sleep 1; node proby/reka/prawdziwa-mysz/reka-przez-okna.cjs http://127.0.0.1:8971 "$RUNNER_TEMP/zrzuty" "$RUNNER_TEMP/zrzuty/dom.log"; jeden=$?; node proby/reka/prawdziwa-mysz/kafel-na-wyspe.cjs http://127.0.0.1:8971 "$RUNNER_TEMP/zrzuty" && exit $jeden'
+          xvfb-run -a -s "-screen 0 1600x1000x24" bash -c 'openbox & sleep 1; k=0; for f in proby/reka/prawdziwa-mysz/*.cjs; do case $f in *gra-oopif*) continue;; esac; echo "== $f"; node $f http://127.0.0.1:8971 "$RUNNER_TEMP/zrzuty" "$RUNNER_TEMP/zrzuty/dom.log" || k=1; done; exit $k'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
