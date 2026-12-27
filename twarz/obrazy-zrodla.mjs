@@ -761,10 +761,52 @@ async function zlozZWarstwPsd(u8, dv, infoOff, infoLen, w, h, depth, mode, psb) 
     const extraLen = dv.getUint32(p, false); p += 4;
     const extraEnd = Math.min(infoEnd, p + extraLen);
 
-    // Przeskakujemy Layer Mask Data, Blending Ranges i Pascal Name, żeby odczytać lsct/lsdk (foldery/grupy)
+    // Odczytujemy Layer Mask Data (kanały -2 / -3), potem przeskakujemy Blending Ranges i Pascal Name, żeby odczytać lsct/lsdk (foldery/grupy)
     let ep = p;
     let divider = 0;
-    if (ep + 4 <= extraEnd) { ep += 4 + dv.getUint32(ep, false); } // mask data
+    let maska = null;
+    let maskaReal = null;
+    if (ep + 4 <= extraEnd) {
+      const mLen = dv.getUint32(ep, false);
+      const mStart = ep + 4;
+      const mEnd = Math.min(extraEnd, mStart + mLen);
+      if (mLen >= 20 && mStart + 18 <= mEnd) {
+        const mTop = dv.getInt32(mStart, false);
+        const mLeft = dv.getInt32(mStart + 4, false);
+        const mBottom = dv.getInt32(mStart + 8, false);
+        const mRight = dv.getInt32(mStart + 12, false);
+        const defCol = u8[mStart + 16];
+        const mFlags = u8[mStart + 17];
+        const maRealCh = kanaly.some((c) => c.id === -3);
+        let mp = mStart + 18;
+        if ((maRealCh || !(mFlags & 16)) && mLen >= 36 && mp + 18 <= mEnd) {
+          const rFlags = u8[mp];
+          const rDef = u8[mp + 1];
+          const rTop = dv.getInt32(mp + 2, false);
+          const rLeft = dv.getInt32(mp + 6, false);
+          const rBottom = dv.getInt32(mp + 10, false);
+          const rRight = dv.getInt32(mp + 14, false);
+          maskaReal = {
+            top: rTop, left: rLeft, bottom: rBottom, right: rRight,
+            defCol: rDef, rel: (rFlags & 1) !== 0, disabled: (rFlags & 2) !== 0, invert: (rFlags & 4) !== 0, density: 255,
+          };
+          mp += 18;
+        }
+        let userDensity = 255;
+        if ((mFlags & 16) && mp < mEnd) {
+          const params = u8[mp++];
+          if ((params & 1) && mp < mEnd) userDensity = u8[mp++];
+          if (params & 2) mp += 8;
+          if (params & 4) mp += 1;
+          if (params & 8) mp += 8;
+        }
+        maska = {
+          top: mTop, left: mLeft, bottom: mBottom, right: mRight,
+          defCol, rel: (mFlags & 1) !== 0, disabled: (mFlags & 2) !== 0, invert: (mFlags & 4) !== 0, density: userDensity,
+        };
+      }
+      ep = mEnd;
+    }
     if (ep + 4 <= extraEnd) { ep += 4 + dv.getUint32(ep, false); } // blending ranges
     if (ep < extraEnd) {
       const nLen = u8[ep];
@@ -783,7 +825,7 @@ async function zlozZWarstwPsd(u8, dv, infoOff, infoLen, w, h, depth, mode, psb) 
       ep = aData + aLen + (aLen & 1);
     }
     p = extraEnd;
-    warstwy.push({ top, left, bottom, right, kanaly, blendKey, opacity, clipping: clipping !== 0, ukryta: (flags & 2) !== 0, divider });
+    warstwy.push({ top, left, bottom, right, kanaly, blendKey, opacity, clipping: clipping !== 0, ukryta: (flags & 2) !== 0, divider, maska, maskaReal });
   }
 
   // Zapisujemy offsety danych kanałów (stoją zaraz po wszystkich rekordach warstw)
@@ -822,11 +864,34 @@ async function zlozZWarstwPsd(u8, dv, infoOff, infoLen, w, h, depth, mode, psb) 
     const lw = l.right - l.left, lh = l.bottom - l.top;
     if (lw <= 0 || lh <= 0 || lw > MAX_BOK_PSD || lh > MAX_BOK_PSD || lw * lh > MAX_PIKSELI) continue;
 
+    // Wybieramy aktywną maskę warstwy: łączona (-3 + maskaReal) ma pierwszeństwo przed samą rastrową (-2 + maska)
+    let aktywnaMaska = null;
+    let aktywnaMaskaCh = null;
+    const chReal = l.kanaly.find((c) => c.id === -3);
+    const chMask = l.kanaly.find((c) => c.id === -2);
+    if (l.maskaReal && chReal && !l.maskaReal.disabled) {
+      aktywnaMaska = l.maskaReal;
+      aktywnaMaskaCh = chReal;
+    } else if (l.maska && chMask && !l.maska.disabled) {
+      aktywnaMaska = l.maska;
+      aktywnaMaskaCh = chMask;
+    }
+
     const mapCh = new Map();
     for (const ch of l.kanaly) {
       if (ch.id === -1 || (ch.id >= 0 && ch.id <= 3)) {
         const d = await dekodujKanalWarstwy(u8, dv, ch.off, ch.len, lw, lh, depth, psb);
         if (d) mapCh.set(ch.id, d);
+      }
+    }
+    let maskPx = null, mOx = 0, mOy = 0, mW = 0, mH = 0;
+    if (aktywnaMaska && aktywnaMaskaCh) {
+      mW = aktywnaMaska.right - aktywnaMaska.left;
+      mH = aktywnaMaska.bottom - aktywnaMaska.top;
+      mOx = aktywnaMaska.rel ? l.left + aktywnaMaska.left : aktywnaMaska.left;
+      mOy = aktywnaMaska.rel ? l.top + aktywnaMaska.top : aktywnaMaska.top;
+      if (mW > 0 && mH > 0 && mW <= MAX_BOK_PSD && mH <= MAX_BOK_PSD && mW * mH <= MAX_PIKSELI) {
+        maskPx = await dekodujKanalWarstwy(u8, dv, aktywnaMaskaCh.off, aktywnaMaskaCh.len, mW, mH, depth, psb);
       }
     }
     const chA = mapCh.get(-1) || null;
@@ -845,6 +910,13 @@ async function zlozZWarstwPsd(u8, dv, infoOff, infoLen, w, h, depth, mode, psb) 
         const dx = l.left + px;
         const si = py * lw + px;
         let a = chA ? chA[si] : 255;
+        if (aktywnaMaska) {
+          const mx = dx - mOx, my = dy - mOy;
+          let mv = maskPx && mx >= 0 && mx < mW && my >= 0 && my < mH ? maskPx[my * mW + mx] : aktywnaMaska.defCol;
+          if (aktywnaMaska.invert) mv = 255 - mv;
+          if (aktywnaMaska.density < 255) mv = Math.round(mv + ((255 - mv) * (255 - aktywnaMaska.density)) / 255);
+          a = Math.round((a * mv) / 255);
+        }
         if (l.opacity < 255) a = Math.round((a * l.opacity) / 255);
         if (l.clipping && bazaClip) a = Math.round((a * bazaClip[dy * w + dx]) / 255);
         if (nowaBaza) nowaBaza[dy * w + dx] = a;
