@@ -143,7 +143,7 @@ function czytaneRazem(a, b, teraz = Date.now()) {
    moment always the same one, whichever side merges. The order of the fields inside a value says nothing, so it is always the same here.
    A page from before 25 Dec knows nothing of it and drops it: a side without it takes nothing away. Over the limit the oldest of what was taken away goes first.
    A theme of his that he took away is one entry, not twelve: whatever he had set in it before goes with it. A hundred made and thrown away filled the 60 KB the house takes, and then not even a note went home */
-const UST_ILE = 1500, UST_ZNAKOW = 6000, UST_JAZD = 8, UST_JAZD_ZNAKOW = 12000; // the rides he drove travel here too (przejazd.*, 52l-przejazd.js): the newest few, never more than a fifth of what the house takes
+const UST_ILE = 1500, UST_ZNAKOW = 6000, UST_JAZD = 8, UST_JAZD_ZNAKOW = 12000, UST_UKLADOW = 60; // the rides he drove travel here too (przejazd.*, 52l-przejazd.js): the newest few, never more than a fifth of what the house takes
 const ustPorz = v => (Array.isArray(v) ? v.map(ustPorz) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ustPorz(v[k])])) : v);
 function ustRazem(a, b) {
   const m = new Map(), tx = v => JSON.stringify(v);
@@ -154,6 +154,8 @@ function ustRazem(a, b) {
   const zdjete = new Map(); for (const [k, x] of m) { const z = x.w === null && /^motywy\.(m[a-z]{7})\.n$/.exec(k); if (z) zdjete.set(z[1], x.t); }
   if (zdjete.size) for (const [k, x] of m) { const z = /^(?:motywy|stroj)\.(m[a-z]{7})\./.exec(k); if (z && zdjete.has(z[1]) && (x.w === null || x.t <= zdjete.get(z[1])) && k !== `motywy.${z[1]}.n`) m.delete(k); }
   let ile = 0; [...m].filter(([k]) => k.startsWith('przejazd.')).sort(([j, x], [k, y]) => y.t - x.t || (j < k ? -1 : 1)).forEach(([k, x], i) => { ile += tx(x.w).length; if (x.w === null || i >= UST_JAZD || ile > UST_JAZD_ZNAKOW) m.delete(k); });
+  // each saving of a layout of panels leaves the one before it as taken away (48-panele.js): the newest of those are enough, or in some seven hundred savings they alone would fill the 60 KB the house takes
+  [...m].filter(([k, x]) => x.w === null && k.startsWith('ukladPaneli.')).sort(([j, x], [k, y]) => y.t - x.t || (j < k ? -1 : 1)).slice(UST_UKLADOW).forEach(([k]) => m.delete(k));
   let l = [...m]; if (l.length > UST_ILE) l = l.sort(([, x], [, y]) => (x.w === null) - (y.w === null) || y.t - x.t).slice(0, UST_ILE);
   return Object.fromEntries(l.sort(([x], [y]) => (x < y ? -1 : 1)));
 }
