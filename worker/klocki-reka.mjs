@@ -4,6 +4,7 @@
 // działa też poza Jaskinią, a ten kawałek przenosi te same zdarzenia z okna do okna. Do sąsiada w piaskownicy przeglądarka ich nie podaje.
 //   Wynieść:  element draggable="true" i zwykłe dragstart: e.dataTransfer.setData('kafel/1', tekst), e.dataTransfer.items.add(new File([…], 'trawa.png', { type: 'image/png' })).
 //             Plik, który trzeba dopiero zrobić: włóż pusty o tej nazwie, a gotowe podaj w e.jkPliki = obietnica z listą plików; dom poczeka z oddaniem.
+//             Pole na plik z accept="image/*" mówi, co narzędzie umie: dom odmówi reszty, zanim człowiek puści.
 //             Obrazek <img> da się wynieść bez niczego. Nazwa przy kursorze: data-jk-nazwa, aria-label, title albo nazwa pliku.
 //   Przyjąć:  zwykłe dragover z preventDefault() i drop. Okno, które dziś bierze plik z dysku, bierze więc też rzecz z innego okna, bez żadnej zmiany.
 //             Kto umie więcej niż plik, patrzy na e.dataTransfer.types ('kafel/1'). e.jkMowi = 'położy tu trawę' staje przy kursorze, zanim człowiek puści; e.jkNie = 'powód' odmawia.
@@ -80,6 +81,12 @@ export function klientReki() {
   function wyslij(typ, el, dt, d, obok) { var e = new DragEvent(typ, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: d.x, clientY: d.y, altKey: !!d.alt, relatedTarget: obok || null }); if (typ === 'drop' && d.z) e.jkZ = d.z; el.dispatchEvent(e); return e; }
   function nad(d, dt) { var el = D.elementFromPoint(d.x, d.y) || D.body || D.documentElement; if (!C || C !== el) { var byl = C; C = el; wyslij('dragenter', el, dt, d, byl); if (byl && byl.isConnected) wyslij('dragleave', byl, dt, d, el); } return el; }
   function poza(d) { if (!C) return; var el = C; C = null; if (el.isConnected) wyslij('dragleave', el, paczka(d || {}), d && typeof d.x === 'number' ? d : { x: -1, y: -1 }); }
+  // Kto bierze plik, zwykle bierze w dragover każdy, a dopiero potem mówi, że tego nie umie. Swoje pole na plik ma jednak opisane (accept="image/*"): z niego wiadomo wcześniej, bez zmiany w narzędziu
+  function umie(l) {
+    var pola = [].slice.call(D.querySelectorAll('input[type=file]')), zn; if (!l.length || !pola.length || pola.some(function (i) { return !i.accept; })) return true;
+    zn = pola.map(function (i) { return i.accept; }).join(',').toLowerCase().split(/\s*,\s*/).filter(Boolean);
+    return [].some.call(l, function (f) { var n = f.name.toLowerCase(), t = f.type || (/\.(png|jpe?g|webp|gif|bmp|avif|svg)$/.test(n) ? 'image/' : ''); return zn.some(function (z) { return z[0] === '.' ? n.slice(-z.length) === z : /\/\*$/.test(z) ? t.indexOf(z.slice(0, -1)) === 0 : t === z; }); });
+  }
   addEventListener('message', function (e) { if (e.source === parent) przyjmij(e.data); });
   function przyjmij(d) {
     if (!d || d.jaskinia !== 1 || d.type !== 'rzecz') return;
@@ -87,7 +94,7 @@ export function klientReki() {
     if (d.co === 'nie') { if (N && N.nr === d.nr) { bezKliku(); koniecZdarzenie(N.el); N = null; } return; } // dom teraz nie niesie
     if (d.co === 'poza') return poza(d);
     if (d.co !== 'nad' && d.co !== 'pusc') return;
-    var dt = paczka(d), el = nad(d, dt), o = wyslij('dragover', el, dt, d), tak = o.defaultPrevented && !o.jkNie, wstaje = !tak && !o.jkNie && performance.now() < 4000; // okno otwarte przed chwilą jeszcze nie słucha: to nie jest „nie”
+    var dt = paczka(d), el = nad(d, dt), o = wyslij('dragover', el, dt, d), bierze = o.defaultPrevented && !o.jkNie, tak = bierze && (!!o.jkMowi || dt.types.length > 1 || umie(dt.files)), wstaje = !bierze && !o.jkNie && performance.now() < 4000; // okno otwarte przed chwilą jeszcze nie słucha: to nie jest „nie”
     if (d.co === 'nad') return mow('bierze', { nr: d.nr, tak: wstaje ? null : tak, mowi: String((o.jkNie || o.jkMowi || '')).slice(0, 120) });
     if (wstaje) return setTimeout(function () { przyjmij(d); }, 150);
     if (!tak) { poza(d); return mow('wziete', { nr: d.nr, tak: false }); }
