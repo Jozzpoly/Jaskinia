@@ -556,6 +556,8 @@ async function matFromRepo(row) {
   const blob = await r.blob();
   return matImport([{ name: baseName(path), blob }], 'repo:Jozzpoly/' + repo + '/' + path, label);
 }
+// the same model carried straight from the list to a tool, without laying it here first (58e-z-okna.js)
+const matDajeRepo = ([label, repo, path]) => { const nazwa = label + '.' + extOf(path); return { typy: [], pliki: [niesOpisPliku(nazwa)], wez: async () => { const r = await fetch(repoUrl(repo, path), { cache: 'no-cache', signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(t('repo odpowiedziało {0}', r.status)); return { pliki: [new File([await r.blob()], nazwa, { type: NIES_MIME[extOf(path)] || '' })] }; } }; };
 
 /* ---------- the window ---------- */
 function renderMaterialy(box, c) {
@@ -649,7 +651,7 @@ function renderMaterialy(box, c) {
     const rows = MAT_REPO.filter(r => !have.has('repo:Jozzpoly/' + r[1] + '/' + r[2]));
     if (!rows.length) { repoBox.replaceChildren(); return; }
     repoBox.replaceChildren(h('h4', { text: t('Z Twoich repo') }),
-      h('div', { class: 'jk-chips' }, rows.map(r => h('button', { class: 'jk-chip mt-rchip', type: 'button', title: `${r[1]}/${r[2]}`, onclick: async ev => {
+      h('div', { class: 'jk-chips' }, rows.map(r => h('button', { class: 'jk-chip mt-rchip', type: 'button', title: `${r[1]}/${r[2]}`, 'data-z-repo': String(MAT_REPO.indexOf(r)), onclick: async ev => {
         const b = ev.currentTarget; b.disabled = true; b.classList.add('busy');
         try { const res = await matFromRepo(r); matSay(res, sel); } catch (err) { jtoast(t('Nie przyniosłem {0}: {1}', r[0], err.message)); }
         finally { if (b.isConnected) { b.disabled = false; b.classList.remove('busy'); } }
@@ -667,7 +669,7 @@ function renderMaterialy(box, c) {
     if (m.missing?.length) warn.push(t('brakuje plików: {0}. Upuść je razem z modelem.', m.missing.join(', ')));
     if (m.kind === 'model' && Math.max(...d) > 0 && Math.max(...d) < 0.3) warn.push(t('Bardzo mały przy człowieku. Może skala ×16 (piksele Blockbencha) albo ×100 (centymetry)?'));
     if (m.kind === 'model' && Math.max(...d) > 400) warn.push(t('Bardzo duży. Może skala ×1/100 (centymetry)?'));
-    cap.replaceChildren(h('b', { text: m.name }), h('span', { text: facts.join(' · ') }), ...warn.map(w => h('em', { text: w })));
+    cap.replaceChildren(h('b', { text: m.name, 'data-mat': m.id }), h('span', { text: facts.join(' · ') }), ...warn.map(w => h('em', { text: w })));
   }
   async function drawVers(m) {
     const vs = await matVersions(m);
@@ -705,6 +707,7 @@ function renderMaterialy(box, c) {
         title: t('Ostre piksele tekstur, jak w Blockbench (wyłącz, żeby wygładzić). To samo ustawienie jest w Ustawieniach → Wygląd.'),
         onclick: () => setPref('pixels', prefs.pixels === 'gladkie' ? 'ostre' : 'gladkie') }, icon('t_piksele', 13), h('span', { text: t('Ostre piksele') })),
       h('span', { class: 'mt-gap' }),
+      niesOkno('Tekstury') ? h('button', { class: 'jk-tb mt-maluj', type: 'button', title: t('Otwórz w „Teksturach” i maluj wprost na modelu'), onclick: async ev => { const b = ev.currentTarget; b.disabled = true; try { await niesWyslij({ nazwa: m.name, wpis: { r: 'link', url: '/jaskinia/#m~' + m.id, n: m.name } }, niesOkno('Tekstury'), t('Materiały')); } catch (err) { jtoast(t('Nie przeszło do „Tekstur”: {0}', err.message)); } finally { b.disabled = false; } } }, icon('pencil', 13), h('span', { text: t('Maluj') })) : null,
       m.kind !== 'tekstura' ? h('button', { class: 'jk-tb mt-ruchb' + (ruch.on ? ' on' : ''), type: 'button', 'aria-pressed': String(ruch.on),
         title: t('Ruch: kliknij część swojego modelu i powiedz, jak się rusza (obraca się, przesuwa się)'), onclick: () => ruch.toggle() },
         icon('ruch', 13), h('span', { text: t('Ruch') }), h('i', { class: 'mt-n', text: m.ruch?.parts?.length ? String(m.ruch.parts.length) : '' })) : null,

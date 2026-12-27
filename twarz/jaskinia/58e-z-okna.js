@@ -128,6 +128,7 @@ addEventListener('blur', () => { if (niesie && niesie.e && document.activeElemen
 const NIES_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', glb: 'model/gltf-binary', gltf: 'model/gltf+json' }; // a .bbmodel has no name of its own among types, and „application/json” would tell every tool that reads .json that it can take it
 const niesOpisPliku = n => ({ nazwa: baseName(n), typ: NIES_MIME[extOf(n)] || '' });
 async function niesTresc(o) { // what it can give, and how to take it; null for a thing that is no file
+  if (o.daje) return o.daje(); // it says so itself: a model that still lies in his repository
   const w = o.wpis, m = w && w.r === 'link' && /^\/jaskinia\/#m~([\w-]+)$/.exec(w.url || '');
   if (m) {
     const x = await mget('materialy', m[1]); if (!x || !x.main) return null;
@@ -147,11 +148,19 @@ function niesZDomu(x, y, o, S) {
   if (!S.tresc) return null;
   if (!niesie) niesie = { e: null, dom: true, S, co: S.tresc, nad: null, czeka: 0, skad: (o.zOkna && L.wins[o.zOkna] && niesNazwa({ id: o.zOkna })) || t('pulpit') };
   const N = niesie, p = niesPod(x, y), e = p && p.e; if (!e || !e.znaRzecz || e.id === o.zOkna || (S.tresc.z && (niesSkad(e) || {}).rzecz === S.tresc.z.rzecz)) { niesPoza(); return null; } // a work over the window it stands in: there is nothing to add
-  N.S.x = x; N.S.y = y; niesPytaj(); const n = N.nad; if (!n || n.tak === false) return null;
+  N.S.x = x; N.S.y = y; niesPytaj(); const n = N.nad; if (!n) return null; S.czemuNie = n.tak === false && n.mowi ? n.mowi : ''; if (n.tak === false) return null;
   return { mowi: n.tak ? t('puść: {0}', n.mowi || t('bierze to „{0}”', niesNazwa(e))) : '…', zaznacz: n.tak ? rekaKlasa(RT.get(e.id).el, 'cel') : null, poloz: async () => { const cel = { e, gdzie: niesWOknie(e, x, y) }; await niesDaj(N, cel, await S.tresc.wez()); } };
 }
 function niesZDomuKoniec(S) { if (niesie && niesie.dom && niesie.S === S) { niesPoza(); niesie = null; } }
 REKA_PRZED.push({ nazwa: 'narzędzie', nad: niesZDomu });
+/* The same thing without carrying: a button gives it to a window of the house, which opens when there is none. Jozz, 27 Dec: „nie potrafie przenieść modelu z materiałuw do tekstur” */
+const niesOkno = nazwa => Object.keys(TYPES).find(k => k.startsWith(OKNO_PREF) && TYPES[k].name === nazwa) || null;
+async function niesWyslij(o, typ, skad) {
+  const co = await niesTresc(o); if (!co) throw new Error(t('nie mam już tego pliku'));
+  const id = openWinOfType(typ); let e = null; for (let i = 0; i < 150 && !(e && e.znaRzecz && e.frame.isConnected); i++) { if (!L.wins[id]) return; e = LIVE.get(id); await new Promise(ok => setTimeout(ok, 100)); }
+  if (!e || !e.znaRzecz) throw new Error(t('„{0}” jeszcze się nie otworzyło', t(TYPES[typ].name)));
+  await niesDaj({ e: null, dom: true, co, skad, S: { opis: o, alt: false } }, { e, gdzie: { x: e.frame.clientWidth / 2, y: e.frame.clientHeight / 2 } }, await co.wez());
+}
 
 /* ---------- a picture of Jaskinia itself: from a word in Rozmowa ----------
    Here the browser's own dragging does the carrying, because it also goes out: to his disk, to Photoshop. It does not enter a tool, though: a sandboxed frame hears nothing of a drag begun on
