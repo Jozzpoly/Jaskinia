@@ -45,17 +45,17 @@ function niesPytaj() {
   if (!e) { N.czeka = false; return; }
   if (!N.nad) { N.nad = { e, nr: 0, tak: null, mowi: '' }; N.czeka = false; }
   if (N.czeka && Date.now() - N.czeka < 250) return;
-  N.czeka = Date.now(); N.nad.nr = ++N.pyta;
+  N.czeka = Date.now(); N.nad.nr = N.pyta = ++niesNr;
   liveTalk(e, { type: 'rzecz', co: 'nad', nr: N.pyta, ...niesWOknie(e, x, y), alt: N.S.alt, typy: N.S.opis.niesie.typy, pliki: N.S.opis.niesie.pliki });
 }
 function niesOdpowiedz(e, d) {
-  if (d.co === 'wziete') { const c = NIES_ODDANE.get(e); if (c && c.nr === d.nr) { NIES_ODDANE.delete(e); c.ok(d.tak === true); } return; }
+  if (d.co === 'wziete') { const c = NIES_ODDANE.get(d.nr); if (c && c.e === e) c.ok(d.tak === true); return; }
   const N = niesie; if (!N || !N.nad || N.nad.e !== e || N.nad.nr !== d.nr) return;
   const { x, y } = N.S, byl = N.nad.tak + N.nad.mowi; N.czeka = false; N.nad.tak = d.tak === true; N.nad.mowi = lstr(d.mowi, 120);
   if (byl !== N.nad.tak + N.nad.mowi) rekaRysuj(N.S, x, y);
   if (N.nad.x !== x || N.nad.y !== y) { N.nad.x = x; N.nad.y = y; niesPytaj(); }
 }
-const NIES_ODDANE = new Map();
+const NIES_ODDANE = new Map(); let niesNr = 0; // every letting go waits for its own answer, by a number that never comes back: two quick ones to the same window took each other's (Krzemień, 27 Dec)
 /* the same events in the house's own page: what takes a file from the disk there takes it from a tool too */
 function niesZdarzenie(typ, el, S, d) {
   const dt = new DataTransfer(), n = S.opis.niesie;
@@ -89,10 +89,10 @@ async function niesOddaj(d) {
   const p = niesPod(S.x, S.y), e = p && p.e ? p.e : null, c = e ? null : rekaCel(S.x, S.y, S), nazwa = S.opis.nazwa, zle = !!(N.nad && N.nad.e === e && N.nad.tak === false);
   if (waga > NIES_MAX) { niesKoniec(); jtoast(t('„{0}” jest za duże, żeby je przenieść ({1} MB).', nazwa, Math.round(waga / 1048576))); return; }
   if (e) { // the window that takes it hears „drop” on the very place, so it is told nothing about leaving
-    const nr = ++N.pyta, na = niesNazwa(e); N.nad = null; niesKoniec(); if (zle) { liveTalk(e, { type: 'rzecz', co: 'poza' }); return; }
-    const wzial = new Promise(ok => { NIES_ODDANE.set(e, { nr, ok }); setTimeout(() => ok(null), 4000); });
+    const nr = ++niesNr, na = niesNazwa(e); N.nad = null; niesKoniec(); if (zle) { liveTalk(e, { type: 'rzecz', co: 'poza' }); return; }
+    const wzial = new Promise(ok => { NIES_ODDANE.set(nr, { e, ok }); setTimeout(() => ok(null), 4000); });
     liveTalk(e, { type: 'rzecz', co: 'pusc', nr, ...niesWOknie(e, S.x, S.y), alt: S.alt, dane, pliki });
-    const tak = await wzial; NIES_ODDANE.delete(e);
+    const tak = await wzial; NIES_ODDANE.delete(nr);
     if (tak && e === N.e) return; if (tak) { if (L.wins[e.id]) { focusWin(e.id); if (typeof focusGame === 'function') focusGame(e.id); } logEv(t('„{0}” idzie z okna „{1}” do okna „{2}”', nazwa, niesNazwa(N.e), na)); }
     else if (tak === false && e !== N.e) jtoast(t('„{0}” tego nie bierze: {1}', na, nazwa));
     return;
