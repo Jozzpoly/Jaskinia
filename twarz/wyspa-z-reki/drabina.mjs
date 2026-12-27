@@ -31,8 +31,9 @@ export function utworzDrabine({ pelna = false, stalaSkala = 0, naZmiane = null }
     if (stala) return false;
     if (nowy > 0) { nowy--; return false; }
     if (ms > 58) {
-      if (!pewny) return false; // spóźniony rAF bez czekania na GPU: brak pomiaru karty, nie zbijamy jakości
+      if (!pewny) { zle = 0; return false; } // spóźniony rAF bez czekania na GPU: brak pomiaru karty, przerywa serię i nie zbija jakości
       dobre = 0;
+      if (szczebel === 0) { zle = 0; return false; } // na samym dnie nie ma dokąd zejść — nie podbijamy kary do 60 s
       const prog = dostawa ? (ms > 240 ? 4 : 12) : (ms > 300 ? 2 : 3);
       if (++zle < prog) return false;
       zle = 0;

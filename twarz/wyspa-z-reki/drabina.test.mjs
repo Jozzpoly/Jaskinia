@@ -70,3 +70,30 @@ test('DR4. tryb stały (WYSPA_PELNA / WYSPA_SKALA) nigdy nie zmienia jakości an
   for (let i = 0; i < 20; i++) st.krok(500, 0, { pewny: true, teraz: i * 500 });
   assert.deepEqual([st.oszcz, st.skala], [2, 0.75]);
 });
+
+test('DR5. poprawki drugiej linii Kornika: !pewny przerywa serię zle, a na dnie (szczebel=0) kara nie rośnie do 60 s', () => {
+  const d = utworzDrabine();
+  let t = 0;
+  for (let i = 0; i < 40; i++) d.krok(5, 1, { pewny: false, teraz: (t += 16) });
+  assert.deepEqual([d.oszcz, d.skala], [0, 1]);
+  // 2 pewne wolne klatki, potem 1 niepewna (spóźniony rAF), potem znów 2 pewne wolne -> seria przerwana, brak zbicia
+  d.krok(90, 1, { pewny: true, teraz: (t += 90) });
+  d.krok(90, 1, { pewny: true, teraz: (t += 90) });
+  d.krok(90, 0, { pewny: false, teraz: (t += 90) });
+  d.krok(90, 1, { pewny: true, teraz: (t += 90) });
+  d.krok(90, 1, { pewny: true, teraz: (t += 90) });
+  assert.deepEqual([d.oszcz, d.skala], [0, 1], 'niepewna próbka wyzerowała serię zle');
+
+  // Zejście na samo dno (szczebel=0) i dalsze ciężkie klatki nie powinny windować kary do 60 s
+  const d2 = utworzDrabine();
+  let t2 = 0;
+  d2.krok(400, 0, { pewny: true, teraz: (t2 += 400) });
+  d2.krok(400, 0, { pewny: true, teraz: (t2 += 400) });
+  d2.krok(400, 0, { pewny: true, teraz: (t2 += 400) });
+  d2.krok(400, 0, { pewny: true, teraz: (t2 += 400) });
+  assert.equal(d2.szczebel, 0);
+  const karaNaDnie = d2.kara, sufitNaDnie = d2.sufit;
+  for (let i = 0; i < 20; i++) d2.krok(400, 0, { pewny: true, teraz: (t2 += 400) });
+  assert.equal(d2.kara, karaNaDnie, 'na samym dnie kara nie rośnie dalej');
+  assert.equal(d2.sufit, sufitNaDnie, 'na samym dnie sufit nie spada na 0');
+});
