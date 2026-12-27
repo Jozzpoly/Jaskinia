@@ -1651,6 +1651,9 @@ body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px 
 .mt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 268px); height: 100%; min-height: 0; background: var(--ground); }
 .mt-view { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--ground); }
 .sw-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.mt-kropka { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3, #8a8f98); flex: none; }
+.mt-dysk.zyje .mt-kropka { background: #3fae5a; box-shadow: 0 0 0 3px color-mix(in srgb, #3fae5a 22%, transparent); }
+.mt-dysk.czeka .mt-kropka { background: #e0a020; }
 .mt-cap { position: absolute; left: 12px; top: 10px; right: 96px; display: flex; flex-direction: column; gap: 2px; pointer-events: none; text-shadow: 0 1px 3px var(--ground); z-index: 2; }
 .mt-cap b { pointer-events: auto; align-self: flex-start; max-width: 100%; font-size: 17px; color: var(--ink); font-weight: 750; letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mt-cap span { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
@@ -1868,6 +1871,10 @@ body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px 
 .jk .prz-ok > svg { flex: none; } .jk .prz-ok > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 16px; }
 .jk .prz-ok:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 15%, transparent); } .jk .prz-ok.gora { color: var(--ink); background: color-mix(in srgb, var(--ink) 13%, transparent); box-shadow: inset 0 -2px 0 var(--hand); }
 .jk .prz-ok.spi { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent); color: var(--ink-3); } .jk .prz-ok.pulp { padding: 0 6px; }
+.jk-menu.zmat { width: min(340px, calc(100vw - 16px)); }
+.jk-menu.zmat .mi { grid-template-columns: 44px minmax(0, 1fr) auto; }
+.jk-menu.zmat .mi-i { justify-self: center; }
+.jk-menu.zmat .mi-pr { width: 44px; height: 34px; border-radius: 6px; }
 .jk-menu .mi-pr { display: block; width: 15px; height: 15px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent); }
 /* pulpit pod oknami zakładki i jego pasek (54c-podloga.js): #podloga jest pierwszym dzieckiem sceny, pasek leży nad oknami, zawsze na dole, w jednej linii */
 .jk .pdl { position: absolute; inset: 0; } .jk .pdl.off { visibility: hidden; pointer-events: none; } .jk .pdl-s { position: absolute; inset: 0; } .jk .pdl .prz-czeka { display: none; }

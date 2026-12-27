@@ -372,3 +372,15 @@ test('PK35. zwykłe odświeżenie zaraz po ruchu: pokój nie padł, więc odło�
   // pokój pamięta numery dwustu okien. Kto wraca po dniach z pamięcią okna, którego pokój już nie zna, nie wskrzesza tego, co dawno weszło i dawno zniknęło
   const C = strona(dysk, id), dawna = { ...A.dysk(), pamiec: { ...stara, t: Date.now() - 2 * 864e5 } }; dysk.set('prace:' + A.klucz, dawna); P().m.ost = {}; await C.otworz(); await pauza(200); assert.equal(P().p.w, w); assert.deepEqual(C.p.d.stan.drzewa.map((x) => x.id), ['d1', 'd2']); C.zamknij(); K.wyjdz();
 });
+
+// Neon, 27 XII 2026: kafel 1024 × 1024 to ponad milion znaków w jednej rzeczy, więc nie dzieli się na kawałki, a dom odrzucał wiadomości powyżej 900 000 (próg z czasów, gdy platforma brała 1 MiB; od 31 X 2025 bierze 32 MiB)
+test('PK-duzy. tekstura 1024 × 1024 zostaje we wspólnej pracy i dochodzi do drugiego urządzenia, także przyniesiona ze strony razem z krokami; kto tylko patrzy, tyle nie wyśle', async () => {
+  const kafel = (z) => ({ id: 'duzy' + z, w: 1024, h: 1024, barwy: { a: '#112233' }, px: Object.fromEntries(Array.from({ length: 1024 }, (_, y) => [String(y).padStart(2, '0'), String.fromCharCode(0x4e00 + z).repeat(1024)])) });
+  const { rzecz: id } = await nowa({ stan: { ...START(), kafle: [] } }), A = okno('jozz', id), B = okno('jozz', id), G = okno('gosc', id); await Promise.all([A, B, G].map((x) => x.wszedl()));
+  A.zmien((s) => { s.kafle.push(kafel(1)); }, { nazwa: 'Wczytany: duży' }); await az(() => B.u.stan.kafle.length === 1 && B.u.stan.kafle[0].px['1023'].length === 1024, 'duży kafel na drugim urządzeniu', 8000); assert.equal(A.u.stan.kafle.length, 1); assert.deepEqual(A.slowa, []);
+  await az(() => pokoj(id).m.pokoj.brudnyOd === 0, 'zapis w bazie pokoju', 8000); pokoj(id).zasnij(); A.zmien((s) => { s.czas = 5; }); await az(() => B.u.stan.czas === 5 && B.u.stan.kafle.length === 1, 'po uśpieniu jest dalej'); 
+  const S = await surowe('gosc', id, 'oknowidz1'); await az(() => ma(S, 'jestes'), 'widz wszedł'); S.mow({ t: 'ruch', n: 1, latka: 'x'.repeat(950000) }); await az(() => /za duża/.test((ma(S, 'nie') || {}).powod || ''), 'kto tylko patrzy, dostaje odmowę'); S.w.close(); for (const x of [A, B, G]) x.wyjdz();
+  const lokalna = uczestnik({ zapis: { stan: { ...START(), kafle: [] } } }); { const s = structuredClone(lokalna.stan); s.kafle.push(kafel(2)); lokalna.zmien({ nowy: s, kiedy: 1, nazwa: 'duży u siebie', ciag: 'x' }); }
+  const b = await (await fetch(dom.adres + '/api/srodowisko/bajty?op=pokoj-duzy-1', { method: 'POST', headers: { ...H.jozz, 'content-type': 'application/octet-stream' }, body: JSON.stringify(lokalna.stan) })).json(); assert.equal(b.ok, true, JSON.stringify(b));
+  const w = await nowa({ stan: undefined, stan_zapis: b.zapis, stan_rozmiar: b.rozmiar }), zapis = lokalna.zapis(), C = okno('jozz', w.rzecz, { zasiew: () => ({ zapis, wersja: w.wersja }) }); await C.wszedl(); assert.deepEqual(C.u.kroki.map((x) => x.nazwa), ['duży u siebie']); C.zmien((s) => { s.czas = 7; }); await az(async () => (await api('jozz', '/api/praca/' + w.rzecz)).stan.czas === 7, 'i praca idzie dalej'); C.wyjdz();
+});

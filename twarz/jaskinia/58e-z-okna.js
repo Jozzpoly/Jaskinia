@@ -16,7 +16,7 @@ const niesReka = e => rekaTu(e) || (zPosredniej(e) && !e.rekaGdzieIndziej && Dat
 const niesSkad = e => { const z = e && e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, dom = z && (z.dom || z.zrodlo); return dom && dom.id ? { rzecz: dom.id, format: z.format || null } : null; };
 
 function rzeczZOkna(e, d) {
-  if (d.co === 'umiem') { e.znaRzecz = true; return; }
+  if (d.co === 'umiem') { e.znaRzecz = true; e.znaNowsze = d.znowu === true; return; }
   if (d.co === 'bierze' || d.co === 'wziete') { niesOdpowiedz(e, d); return; }
   const klucz = e.id + '|' + d.nr;
   if (d.co === 'niose') {
@@ -132,8 +132,8 @@ async function niesTresc(o) { // what it can give, and how to take it; null for 
   const w = o.wpis, m = w && w.r === 'link' && /^\/jaskinia\/#m~([\w-]+)$/.exec(w.url || '');
   if (m) {
     const x = await mget('materialy', m[1]); if (!x || !x.main) return null;
-    const l = [x.main, ...arr(x.deps)], nazwa = i => (i ? l[i].name : x.name + '.' + extOf(x.main.name));
-    return { typy: [], pliki: l.map((_, i) => niesOpisPliku(nazwa(i))), wez: async () => ({ pliki: await Promise.all(l.map(async (f, i) => new File([i ? await fileBlob(f.sha) : await glownyBlob(x)], baseName(nazwa(i)), { type: NIES_MIME[extOf(f.name)] || '' }))) }) };
+    const zr = MAT_ZRODLO.test(x.main.name), l = zr ? [...arr(x.deps), x.main] : [x.main, ...arr(x.deps)], nazwa = i => (l[i] === x.main ? x.name + (/\.(psd|psb|ase|aseprite)\.png$/i.exec(x.main.name) || ['.' + extOf(x.main.name)])[0] : zr ? x.name + '.png' : l[i].name); // from Aseprite and Photoshop: the picture first, for whoever cannot read the file itself
+    return { typy: [], pliki: l.map((_, i) => niesOpisPliku(nazwa(i))), wez: async () => ({ pliki: await Promise.all(l.map(async (f, i) => new File([f === x.main ? await glownyBlob(x) : await fileBlob(f.sha)], baseName(nazwa(i)), { type: NIES_MIME[extOf(f.name)] || '' }))) }) };
   }
   if (w && w.r === 'rzecz' && w.k === 'siedlisko') { // a whole work goes as its own format, and says which work it is: who can, keeps it alive (`e.jkZ`), who cannot, takes a copy
     const p = praceLista().find(q => q.id === w.id), format = p && p.format; if (!format || !NIES_TYP.test(format)) return null;
@@ -160,6 +160,33 @@ async function niesWyslij(o, typ, skad) {
   const id = openWinOfType(typ); let e = null; for (let i = 0; i < 150 && !(e && e.znaRzecz && e.frame.isConnected); i++) { if (!L.wins[id]) return; e = LIVE.get(id); await new Promise(ok => setTimeout(ok, 100)); }
   if (!e || !e.znaRzecz) throw new Error(t('„{0}” jeszcze się nie otworzyło', t(TYPES[typ].name)));
   await niesDaj({ e: null, dom: true, co, skad, S: { opis: o, alt: false } }, { e, gdzie: { x: e.frame.clientWidth / 2, y: e.frame.clientHeight / 2 } }, await co.wez());
+}
+
+/* And the other way round: from the tool's window to the library. Jozz, 27 Dec: „z okna textur tez powinna byc sciezka do importu z materialuw/biblioteki”. The tool only asks (`jk.pytaj('materialy', { x, y })`, answered
+   { wybrane }); what he picks comes to it as a drop, the same as from his hand, so whatever a tool takes from the hand, it takes from here */
+async function niesZMaterialow(e, d, odp) {
+  const gdzie = { x: Number.isFinite(+d.x) ? +d.x : e.frame.clientWidth / 2, y: Number.isFinite(+d.y) ? +d.y : e.frame.clientHeight / 2 }, moje = await matList().catch(() => []); let wybor = null, stad = [], cisza = false;
+  if (hasMiejsce()) try { // his models that lie in the house and not in this browser; a house that does not answer does not hold the rest back
+    stad = await Promise.race([(async () => { if (miejsceJa === null) await askDoor(); const dom = await matDom(), l = [...(await matAll()).values()].filter(m => !m.gone && m.kind === 'model' && m.main); return matRoznica(moje, l, dom, await matZnaki(l, dom)).stad; })(), new Promise((_, nie) => setTimeout(() => nie(new Error('cisza')), 5000))]);
+  } catch { cisza = true; }
+  const poz = (label, desc, o, obraz) => ({ label, desc, icon: 't_materialy', probka: obraz ? `center / cover url("${obraz}")` : null, act: () => { wybor = { nazwa: label, ...o }; } }), l = [];
+  if (moje.length) l.push({ head: t('Materiały') }, ...moje.slice(0, 200).map(m => poz(m.name, m.kind === 'tekstura' ? matCzym(m) : extOf(m.main?.name || '') && '.' + extOf(m.main.name), { wpis: { r: 'link', url: '/jaskinia/#m~' + m.id, n: m.name } }, m.thumb)));
+  if (stad.length) l.push({ head: t('W domu') }, ...stad.slice(0, 60).map(x => poz(stem(x.nazwa), '.' + extOf(x.nazwa) + ' · ' + oknoRozmiar(x.rozmiar || 0), { wpis: { r: 'rzecz', k: 'plik', id: x.id, n: x.nazwa } })));
+  l.push({ head: t('Z Twoich repo') }, ...MAT_REPO.map(r => poz(r[0], r[3], { daje: () => matDajeRepo(r) })));
+  if (cisza) l.push({ note: t('Dom nie odpowiada, więc nie widać tu modeli, które leżą tylko w nim.') }); l.push({ sep: true }, { label: t('Otwórz Materiały'), icon: 't_materialy', act: () => openWinOfType('materialy') });
+  if (LIVE.get(e.id) !== e || !e.frame.isConnected) return; openMenu(null, l, oknoPunkt(e, d.x, d.y), 'zmat', { szukaj: t('Szukaj w Materiałach') });
+  oknoPoZamknieciu(async () => {
+    if (!wybor) { odp(true, { wybrane: false }); if (L.focus === e.id) focusGame(e.id); return; }
+    try { const co = await niesTresc(wybor); if (!co) throw new Error(t('nie mam już tego pliku')); await niesDaj({ e: null, dom: true, co, skad: t('Materiały'), S: { opis: wybor, alt: false } }, { e, gdzie }, await co.wez()); odp(true, { wybrane: true }); }
+    catch (err) { jtoast(t('Nie przyniosłem {0}: {1}', wybor.nazwa, bezSieci(err))); odp(true, { wybrane: false }); }
+  });
+}
+/* He has just saved it in his own program (57f-zywy-dysk.js): a tool that knows how to take the newer one (`jkZnowu` in its code) gets the same file again, wherever it stands. Which of its things it is, it knows by the name
+   of the file; a tool that has none of it says no, and nothing happens. No list of who has what: it would be lost with the first reload, and the work in the tool is not */
+async function niesNowsze(id) {
+  const l = [...LIVE.values()].filter(e => e.znaNowsze && e.frame.isConnected); if (!l.length) return;
+  const co = await niesTresc({ wpis: { r: 'link', url: '/jaskinia/#m~' + id } }).catch(() => null); if (!co) return; const { pliki } = await co.wez(); if (pliki.reduce((s, f) => s + f.size, 0) > NIES_MAX) return;
+  for (const e of l) liveTalk(e, { type: 'rzecz', co: 'pusc', nr: ++niesNr, x: 1, y: 1, alt: false, dane: {}, pliki, z: null, znowu: true });
 }
 
 /* ---------- a picture of Jaskinia itself: from a word in Rozmowa ----------

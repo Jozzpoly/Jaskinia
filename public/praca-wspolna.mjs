@@ -16,9 +16,9 @@ import { dokument, roznica, zastosuj, odwroc, przenies, przemoz } from './praca-
 
 // Dom trzyma mniej kroków niż przeglądarka: leżą w jego bazie i idą do każdego, kto wchodzi.
 export const GRANICE = { krokow: 300, waga: 1500000 };
-// Dom bierze wiadomość do 900 000 znaków. Ruch cięższy (wczytany GIF, model z teksturami) idzie po kawałku jako jeden gest, więc w historii jest jednym krokiem.
+// Dom bierze wiadomość do 8 000 000 znaków (do 27 XII 2026: 900 000). Ruch cięższy niż NARAZ (wczytany GIF, model z teksturami) idzie po kawałku jako jeden gest, więc w historii jest jednym krokiem.
 // Do 25 XII szedł cały: dom mówił „za duża wiadomość”, ruch zostawał w drodze na zawsze i nic, co przyszło po nim, z tego okna już nie wychodziło (obca ręka, 25 XII).
-export const NARAZ = 600000;
+export const NARAZ = 600000, NAJCIEZSZA = 7900000;
 function kawalek(latka, ile) { // początek łatki, który mieści się w jednej wiadomości; ta sama łatka, gdy mieści się cała
   const w = []; let s = 2;
   for (const o of latka) {
@@ -196,7 +196,7 @@ export function lacznik({ gniazdo, k = losowe(), u, zaproszenie = null, zasiew =
     slychac = teraz(); if (tekst === 'pong') return; let d; try { d = JSON.parse(tekst); } catch { return; }
     if (d.t === 'jestes') {
       if (Number.isFinite(d.czas)) roznica = Math.round(d.czas - (wszedlem + teraz()) / 2); kiedy = { ...(d.kiedy || {}) }; raz = 0; imie = d.zaproszony || null; u.ja = d.ja; u.pisze = !!d.pisze; obecni = d.obecni || [];
-      if (d.swiezy && zasiew && !posiany && d.pisze) { posiany = true; const z = zasiew(d); if (z && mow({ t: 'zasiew', zapis: z.zapis, wersja: z.wersja })) return; } // kroki sprzed pokoju idą pierwsze; dom przywita nas jeszcze raz
+      if (d.swiezy && zasiew && !posiany && d.pisze) { posiany = true; const z = zasiew(d), m = z && { t: 'zasiew', zapis: z.zapis, wersja: z.wersja }; if (m && JSON.stringify(m).length < NAJCIEZSZA && mow(m)) return; /* cięższy niż drzwi: wchodzi bez dawnych kroków, zamiast czekać na odpowiedź, która nie przyjdzie */ } // kroki sprzed pokoju idą pierwsze; dom przywita nas jeszcze raz
       const delta = u.odNowa(d.zapis, d.w, d.ost, d.trwale); gotowe = true; zegary.clear();
       powiedz('wszedl', d); powiedz('stan', delta, { skad: 'wejscie' }); powiedz('obecni', obecni); if (obecni.length > 1) pokazSie(); pchnij(); return;
     }
