@@ -4,6 +4,7 @@
 // działa też poza Jaskinią, a ten kawałek przenosi te same zdarzenia z okna do okna. Do sąsiada w piaskownicy przeglądarka ich nie podaje.
 //   Wynieść:  element draggable="true" i zwykłe dragstart: e.dataTransfer.setData('kafel/1', tekst), e.dataTransfer.items.add(new File([…], 'trawa.png', { type: 'image/png' })).
 //             Plik, który trzeba dopiero zrobić: włóż pusty o tej nazwie, a gotowe podaj w e.jkPliki = obietnica z listą plików; dom poczeka z oddaniem.
+//             Pole na plik z accept="image/*" mówi, co narzędzie umie: dom odmówi reszty, zanim człowiek puści.
 //             Obrazek <img> da się wynieść bez niczego. Nazwa przy kursorze: data-jk-nazwa, aria-label, title albo nazwa pliku.
 //   Przyjąć:  zwykłe dragover z preventDefault() i drop. Okno, które dziś bierze plik z dysku, bierze więc też rzecz z innego okna, bez żadnej zmiany.
 //             Kto umie więcej niż plik, patrzy na e.dataTransfer.types ('kafel/1'). e.jkMowi = 'położy tu trawę' staje przy kursorze, zanim człowiek puści; e.jkNie = 'powód' odmawia.
@@ -80,6 +81,18 @@ export function klientReki() {
   function wyslij(typ, el, dt, d, obok) { var e = new DragEvent(typ, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: d.x, clientY: d.y, altKey: !!d.alt, relatedTarget: obok || null }); if (typ === 'drop' && d.z) e.jkZ = d.z; el.dispatchEvent(e); return e; }
   function nad(d, dt) { var el = D.elementFromPoint(d.x, d.y) || D.body || D.documentElement; if (!C || C !== el) { var byl = C; C = el; wyslij('dragenter', el, dt, d, byl); if (byl && byl.isConnected) wyslij('dragleave', byl, dt, d, el); } return el; }
   function poza(d) { if (!C) return; var el = C; C = null; if (el.isConnected) wyslij('dragleave', el, paczka(d || {}), d && typeof d.x === 'number' ? d : { x: -1, y: -1 }); }
+  // Kto bierze plik, zwykle bierze w dragover każdy, a dopiero potem mówi, że tego nie umie. Swoje pole na plik ma jednak opisane (accept="image/*"): z niego wiadomo wcześniej, bez zmiany w narzędziu
+  // Rodzaj, o którym kod narzędzia nie wspomina ani słowem („tekstury/1” nad autem), nic mu nie mówi: wtedy liczy się sam plik
+  var slyszal = {}; function zna(t) { if (t === 'Files') return false; if (/^text\//.test(t)) return true; if (!(t in slyszal)) slyszal[t] = [].some.call(D.scripts, function (s) { return !/^jaskinia-(?!moduly$)/.test(s.id) && (s.src ? true : s.textContent.indexOf(t) >= 0); }); return slyszal[t]; }
+  function umie(l) { // „nie znam rodzaju” i „znam, ale nie pasuje” nie mogą kończyć tak samo (Krzemień): odmowa tylko wtedy, gdy wiadomo. Fałszywe „nie” jest gorsze: przy „tak” narzędzie samo powie, że nie umie
+    var pola = [].slice.call(D.querySelectorAll('input[type=file]')), zn, konc, ZNANE = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif', svg: 'image/svg+xml', wav: 'audio/wav', mp3: 'audio/mpeg', ogg: 'audio/ogg', flac: 'audio/flac', mp4: 'video/mp4', webm: 'video/webm', json: 'application/json', txt: 'text/plain', glb: 'model/gltf-binary', gltf: 'model/gltf+json', obj: 'model/obj', bbmodel: 'model/bbmodel' };
+    if (!l.length || !pola.length || pola.some(function (i) { return !i.accept; })) return true;
+    zn = pola.map(function (i) { return i.accept; }).join(',').toLowerCase().split(',').map(function (z) { return z.trim(); }).filter(Boolean); konc = zn.some(function (z) { return z[0] === '.'; }); if (!zn.length || zn.some(function (z) { return /^\*(\/\*)?$/.test(z); })) return true;
+    return [].some.call(l, function (f) {
+      var n = f.name.toLowerCase(), k = (/\.([a-z0-9]+)$/.exec(n) || [])[1], t = String(f.type || '').toLowerCase().split(';')[0] || ZNANE[k] || ''; if (!t && !(k && konc)) return true;
+      return zn.some(function (z) { return z[0] === '.' ? n.slice(-z.length) === z : /\/\*$/.test(z) ? t.indexOf(z.slice(0, -1)) === 0 : t === z; });
+    });
+  }
   addEventListener('message', function (e) { if (e.source === parent) przyjmij(e.data); });
   function przyjmij(d) {
     if (!d || d.jaskinia !== 1 || d.type !== 'rzecz') return;
@@ -87,7 +100,7 @@ export function klientReki() {
     if (d.co === 'nie') { if (N && N.nr === d.nr) { bezKliku(); koniecZdarzenie(N.el); N = null; } return; } // dom teraz nie niesie
     if (d.co === 'poza') return poza(d);
     if (d.co !== 'nad' && d.co !== 'pusc') return;
-    var dt = paczka(d), el = nad(d, dt), o = wyslij('dragover', el, dt, d), tak = o.defaultPrevented && !o.jkNie, wstaje = !tak && !o.jkNie && performance.now() < 4000; // okno otwarte przed chwilą jeszcze nie słucha: to nie jest „nie”
+    var dt = paczka(d), el = nad(d, dt), o = wyslij('dragover', el, dt, d), bierze = o.defaultPrevented && !o.jkNie, tak = bierze && (!!o.jkMowi || [].some.call(dt.types, zna) || umie(dt.files)), wstaje = !bierze && !o.jkNie && performance.now() < 4000; // okno otwarte przed chwilą jeszcze nie słucha: to nie jest „nie”
     if (d.co === 'nad') return mow('bierze', { nr: d.nr, tak: wstaje ? null : tak, mowi: String((o.jkNie || o.jkMowi || '')).slice(0, 120) });
     if (wstaje) return setTimeout(function () { przyjmij(d); }, 150);
     if (!tak) { poza(d); return mow('wziete', { nr: d.nr, tak: false }); }
