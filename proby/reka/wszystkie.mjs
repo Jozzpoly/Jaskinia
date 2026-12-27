@@ -74,9 +74,9 @@ function pusc(p, raz) {
 
 const wyniki = []; mkdirSync(ZRZUTY, { recursive: true });
 try {
-  for (const p of lista) {
-    let w = null, raz = 0;
-    while (raz < 2 && !(w && w.dobrze)) { raz++; if (!dom || dom.p.exitCode !== null || raz > 1 || (p.swiezy && uzyty)) await postaw(); w = await pusc(p, raz); uzyty = true; if (p.swiezy) await zgas(); }
+  // powtórka idzie na samym końcu, gdy sąsiednie tory już kończą: próba, która czekała na zegar, a nie na rzecz, przegrywa na zajętej maszynie i zaraz przegrałaby drugi raz (27 XII 2026, „pulpit”)
+  const kolej = lista.map((p) => [p, 1]); for (const [p, raz] of kolej) {
+    if (!dom || dom.p.exitCode !== null || raz > 1 || (p.swiezy && uzyty)) await postaw(); const w = await pusc(p, raz); uzyty = true; if (p.swiezy) await zgas(); if (!w.dobrze && raz < 2) { kolej.push([p, 2]); console.log(`… ${p.nazwa}: ${w.nie[0] ? w.nie[0].trim().slice(0, 200) : w.koniec.slice(0, 200)} (jeszcze raz na końcu)`); continue; }
     wyniki.push({ ...p, ...w, raz });
     console.log(`${w.dobrze ? 'TAK' : 'NIE'} ${p.nazwa}: ${w.tak}/${w.tak + w.nie.length}, ${w.s} s${w.dobrze && raz > 1 ? ' (za drugim razem)' : ''}`); if (!w.dobrze) for (const l of w.nie.length ? w.nie : ['kod ' + w.kod + ' · ' + w.koniec]) console.log('    ' + l.trim().slice(0, 500));
   }
