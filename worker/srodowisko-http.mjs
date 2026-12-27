@@ -175,7 +175,7 @@ const prosteImie = (x) => String(x).toLowerCase().replace(/ł/g, 'l').normalize(
 // imię trafia, gdy każde jego słowo jest w imieniu uczestnika. „Wszyscy” trafia każdego.
 // Kto wszedł do domu pod nazwą programu, a w rozmowie nosi inne imię: twarz podpowiada „@Opus czatu” i Jozz tak na niego mówi, a uczestnik nazywa się agent-claude.
 // Do 24 XII 2026 takie wołanie nie trafiało do nikogo: sześć słów z 16 i 17 XII. To samo imię daje twarz (twarz/jaskinia/55f-wolanie.js, WL_ZWANI).
-const ZWANI = new Map([['agent-claude', ['opus', 'czatu', 'czat', 'opusczatu']]]);
+const ZWANI = new Map([['agent-claude', ['opus', 'czatu', 'czat', 'opusczatu']], ['agent-grok-bot', ['kornik']]]); // Kornik sam wybrał imię, 26 XII 2026; „Grok Bot” dalej do niego trafia
 export function wolaKogos(imie, kto) {
   if (typeof imie !== 'string' || typeof kto !== 'string' || imie.length > 80) return false; // dłuższe nie jest imieniem
   if (imie.trim().toLowerCase() === kto.toLowerCase()) return true;
