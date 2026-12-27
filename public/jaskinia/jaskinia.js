@@ -8894,7 +8894,7 @@ const EN = {
   'puść: wstawi link do słowa': 'release: inserts the link into the word', 'to zakładka, na której jesteś': 'this is the tab you\'re on', 'puść: ikona na „{0}”': 'release: icon on “{0}”',
   'zatrzymaj: przejdziesz · puść: ikona na „{0}”': 'hold: you go there · release: icon on “{0}”', 'tu nie da się położyć': 'can\'t put it here', 'zatrzymaj: przejdziesz na „{0}”': 'hold: you go to “{0}”',
   'puść: do teczki „{0}”': 'release: into folder “{0}”', 'puść: okno tutaj · z Altem ikona': 'release: window here · with Alt, an icon', 'puść: ikona na pulpicie': 'release: icon on the desk',
-  'puść: „{0}” wraca na pulpit, tutaj': 'release: “{0}” goes back to the desk, here', 'puść: karteczka tutaj': 'release: note here', '„{0}” tego nie bierze': '“{0}” does not take this', 'bierze to „{0}”': '“{0}” takes it', 'położy to tutaj': 'lays it here', 'Przygotowuję: {0}': 'Getting ready: {0}', 'dom nie oddał pliku ({0})': 'the house did not give the file ({0})', '„{0}” jeszcze nie odpowiada: {1}': '“{0}” is not answering yet: {1}', 'Mysz odeszła, zanim to padło: {0}': 'The mouse left before it landed: {0}', 'Nie udało się przygotować: {0}': 'Could not get ready: {0}', 'Okna, do którego szło „{0}”, już nie ma.': 'The window “{0}” was going to is gone.', 'obrazek do tego słowa': 'a picture for this word', 'do Materiałów': 'to the Materials',
+  'puść: „{0}” wraca na pulpit, tutaj': 'release: “{0}” goes back to the desk, here', 'puść: karteczka tutaj': 'release: note here', '„{0}” tego nie bierze': '“{0}” does not take this', 'bierze to „{0}”': '“{0}” takes it', 'położy to tutaj': 'lays it here', 'Przygotowuję: {0}': 'Getting ready: {0}', 'Kliknij jeszcze raz: przeglądarka otwiera pliki tylko zaraz po kliknięciu.': 'Click once more: the browser opens files only right after a click.', 'dom nie oddał pliku ({0})': 'the house did not give the file ({0})', '„{0}” jeszcze nie odpowiada: {1}': '“{0}” is not answering yet: {1}', 'Mysz odeszła, zanim to padło: {0}': 'The mouse left before it landed: {0}', 'Nie udało się przygotować: {0}': 'Could not get ready: {0}', 'Okna, do którego szło „{0}”, już nie ma.': 'The window “{0}” was going to is gone.', 'obrazek do tego słowa': 'a picture for this word', 'do Materiałów': 'to the Materials',
   '„{0}” jest za duże, żeby je przenieść ({1} MB).': '“{0}” is too big to carry ({1} MB).', '„{0}” tego nie bierze: {1}': '“{0}” does not take this: {1}', '„{0}” idzie z okna „{1}” do okna „{2}”': '“{0}” goes from the window “{1}” to the window “{2}”', 'puść: {0}': 'release: {0}', 'puść: otworzy się w tym oknie': 'release: opens in this window',
   'puść: okno tutaj': 'release: window here', 'puść: menu tej rzeczy': 'release: this thing\'s menu', 'puść: nic się nie zmieni': 'release: nothing will change', 'Nie udało się położyć: {0}': 'Could not put it down: {0}',
   '„{0}” leży w teczce „{1}”.': '“{0}” lies in folder “{1}”.', 'Połóż na pulpicie': 'Put on the desk', 'skrót do tej rzeczy, nic się nie przenosi': 'shortcut to this thing, nothing moves', 'Do teczki…': 'To folder…',
@@ -17681,7 +17681,7 @@ function hostOf(u) { if (u === DEMO_URL) return t('Piłki: pokaz kontraktu'); tr
    told to it in private (a work, an answer, his keys) goes to that address only: a page it moved on to in its frame hears nothing and changes nothing
    (the second line, 23 Dec: such a page read the whole work and wrote over it) */
 const liveSkad = e => { if (e.url === DEMO_URL || guestPath(e.url)) return null; try { const o = new URL(e.url, location.href).origin; return o === 'null' ? null : o; } catch { return null; } };
-const LIVE_POUFNE = /^(praca|rzecz$|result$|restore$|wejscie$|miejsce$)/;
+const LIVE_POUFNE = /^(praca|rzecz$|wybor-pliku$|result$|restore$|wejscie$|miejsce$)/;
 function liveTalk(e, msg) { try { e.frame.contentWindow?.postMessage({ jaskinia: 1, ...msg }, (LIVE_POUFNE.test(msg.type) && liveSkad(e)) || '*'); } catch { /* the page is gone */ } }
 let liveRaf = 0, liveDirty = new Set();
 function liveChanged(e) {
@@ -17795,6 +17795,7 @@ addEventListener('message', ev => {
   if (d.type === 'panele') { if (rekaTu(e) || document.activeElement === e.frame) paneleOdNarzedzia(e, d); return; } // how he set the panels inside this tool: the window keeps it (48-panele.js); only from under his hand, a tool in the background sets nothing
   if (d.type === 'panele?') { if (rekaTu(e) || document.activeElement === e.frame) ukladyPaneliMenu(e, d); return; } // the right button on the bar of a panel: his layouts of this tool
   if (d.type === 'portret') { if (e.gosc) portretZOkna(e, d); return; } // the picture of a work, asked for a moment ago (52b-prace.js)
+  if (d.type === 'wybor-pliku') { wyborPliku(e, d); return; } // „Obrazek z dysku…” chosen after a while of thinking (52d-okno-rzecz.js)
   if (e.gosc && d.type === 'wgraj') { oknoWgraj(e, d); return; } // a file he dropped on the window, to stay in the house
   if (e.gosc && d.type === 'read' && d.what === 'plik') { oknoPlik(e, d); return; } // a model, a picture, a sound that lies in the house (52d-okno-rzecz.js)
   if (e.gosc && !LIVE_SPEECH.includes(d.type) && (d.id !== undefined || GOSC_PYTANIA.includes(d.type))) { askHost(e, d); return; } // a guest's question goes to the window host
@@ -20028,6 +20029,14 @@ function oknoMenuZOkna(e, d, odp) {
   if (!items.length) { odp(false, t('menu bez pozycji')); return; }
   openMenu(null, items, oknoPunkt(e, d.x, d.y));
   oknoPoZamknieciu(() => { odp(true, { wybrane }); if (wybrane !== null && L.focus !== e.id && L.wins[e.id]) focusWin(e.id); if (L.focus === e.id) focusGame(e.id); }); // he has just chosen in this window's own menu, so the next key (Ctrl+Z above all) is for it: after a file dropped from the disk it went to the desk
+}
+/* A browser opens the choice of a file only within five seconds of a touch in the very same frame, and the menu of a tool is drawn here: he thought for a while over „Obrazek z dysku…”, clicked, and nothing came, without
+   a word (27 Dec). The touch was ours, so the choice opens here and the files go back to the field that asked (worker/klocki-plik.mjs). Only right after his hand in this window or in its own menu */
+function wyborPliku(e, d) {
+  const nr = d.nr, daj = l => liveTalk(e, { type: 'wybor-pliku', nr, pliki: l }), a = navigator.userActivation;
+  if (Date.now() - (e.rekaT || 0) > 1500 || e.rekaGdzieIndziej || (a && !a.isActive)) { daj(null); if (rekaWOknie(e)) jtoast(t('Kliknij jeszcze raz: przeglądarka otwiera pliki tylko zaraz po kliknięciu.')); return; }
+  const i = h('input', { type: 'file', accept: lstr(d.accept, 300) || null, multiple: d.wiele === true, hidden: true }), koniec = l => { i.remove(); daj(l); };
+  i.addEventListener('change', () => koniec([...i.files])); i.addEventListener('cancel', () => koniec(null)); document.body.append(i); i.click();
 }
 /* the note under the pointer is drawn by the shell, so it may stand past the frame's edge */
 let oknoTipEl = null;
