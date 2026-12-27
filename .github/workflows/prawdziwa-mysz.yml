@@ -1,0 +1,36 @@
+# Prawdziwa mysz systemu w prawdziwym Chrome, z narzędziami w osobnych procesach, tak jak w przeglądarce Jozza. Powód (27 XII 2026): ręka przez okna miała TAK we wszystkich
+# próbach, bo te wstrzykują mysz i trzymają okna w jednym procesie, a pod prawdziwą myszą rzecz nie padała. Trwa ok. dwóch minut.
+name: prawdziwa-mysz
+on:
+  pull_request:
+    paths: ["worker/klocki-*.mjs", "worker/okno-goscia.mjs", "twarz/jaskinia/5*.js", "public/narzedzia/tekstury/**", "public/narzedzia/gif-maker/**", "proby/reka/prawdziwa-mysz/**", ".github/workflows/prawdziwa-mysz.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: prawdziwa-mysz-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mysz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NODE_PATH: ${{ github.workspace }}/../pw/node_modules
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Chrome jest już na tej maszynie; Playwright tylko nim kieruje. Mysz i klawisze idą przez xdotool, a nie przez niego
+      - run: mkdir -p ../pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix ../pw --no-audit --no-fund playwright@1.63.0 && google-chrome --version
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends xdotool openbox xvfb > /dev/null
+      - run: |
+          mkdir -p "$RUNNER_TEMP/zrzuty"; node tools/dom-u-siebie.mjs --port 8971 --od-nowa > "$RUNNER_TEMP/zrzuty/dom.log" 2>&1 &
+          for i in $(seq 60); do grep -q "Klucz agenta" "$RUNNER_TEMP/zrzuty/dom.log" && break; sleep 1; done
+          xvfb-run -a -s "-screen 0 1600x1000x24" bash -c 'openbox & sleep 1; node proby/reka/prawdziwa-mysz/reka-przez-okna.cjs http://127.0.0.1:8971 "$RUNNER_TEMP/zrzuty" "$RUNNER_TEMP/zrzuty/dom.log"'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: zrzuty-mysz
+          path: ${{ runner.temp }}/zrzuty
+          retention-days: 5
