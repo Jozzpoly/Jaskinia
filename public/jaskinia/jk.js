@@ -88,7 +88,10 @@
   // z ramki do ramki w środku pociągnięcia i jeden gest stawał się dwoma krokami (ręka, 22 XII)
   addEventListener('pointermove', function (e) { if (trzyma) { if (e.buttons) { if (!(Math.hypot(e.clientX - skad.clientX, e.clientY - skad.clientY) < 3)) ciagnie = true; dotyk(); } else puszcza(); } }, true);
   // Ctrl+Z i inne skróty nie są gestem w tym narzędziu: po nich dalej trwa to, co było (echo cofniętego nie może wyglądać jak nowy ruch)
-  ['keydown', 'wheel', 'input', 'change', 'drop', 'paste'].forEach(function (n) { addEventListener(n, function (e) { if (n === 'keydown' && (e.ctrlKey || e.metaKey)) return; dotyk(); if (!trzyma && !klawisze) { klawisze = true; gest++; } }, { capture: true, passive: true }); });
+  // Rzecz z sąsiedniego okna przychodzi bez pointerdown w tym oknie. Dwa takie
+  // puszczenia są dwoma gestami, nawet gdy strona przekazuje oba przez dispatchEvent.
+  addEventListener('drop', function () { dotyk(); gest++; klawisze = false; }, { capture: true, passive: true });
+  ['keydown', 'wheel', 'input', 'change', 'paste'].forEach(function (n) { addEventListener(n, function (e) { if (n === 'keydown' && (e.ctrlKey || e.metaKey)) return; dotyk(); if (!trzyma && !klawisze) { klawisze = true; gest++; } }, { capture: true, passive: true }); });
   function ciag(n) { if (wReku()) { var t = Date.now(); if (!trzyma && (t - ost > 700 || n !== ostN)) gest++; ost = t; ostN = n; } return 'g' + gest; }
   // guzik w nagłówku okna, pozycja menu i odpowiedź na pytanie to też ręka, tylko przychodzi wiadomością od Jaskini
   function polecenie() { gest++; klawisze = false; dotyk(); rozkaz = true; setTimeout(function () { rozkaz = false; }, 0); }

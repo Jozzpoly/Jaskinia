@@ -3,7 +3,7 @@
 name: prawdziwa-mysz
 on:
   pull_request:
-    paths: ["worker/klocki-*.mjs", "worker/okno-goscia.mjs", "twarz/jaskinia/5*.js", "public/narzedzia/tekstury/**", "public/narzedzia/gif-maker/**", "proby/reka/prawdziwa-mysz/**", ".github/workflows/prawdziwa-mysz.yml"]
+    paths: ["worker/klocki-*.mjs", "worker/okno-goscia.mjs", "twarz/jaskinia/5*.js", "public/narzedzia/tekstury/**", "public/narzedzia/gif-maker/**", "public/narzedzia/wyspa-z-reki/**", "proby/reka/prawdziwa-mysz/**", ".github/workflows/prawdziwa-mysz.yml"]
   workflow_dispatch:
 permissions:
   contents: read
