@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PEDZLE, odcien, rampaOd, lab, losuj, ruszPedzel, rozsyp, wiecejTakich, krata, spokojnyBrzeg, uklad, pedzelZ, jedenOdcisk, kraty, GENY, KEPY, pokolenie, dziecko, losoweGeny, kafelZGenow, pedzelZGenow, wygladKafla, krataKafla, wygladObrazu, genyZWygladu } from '../twarz/pedzle.mjs';
-import { przepiszZ, zPrzepisu } from '../twarz/warsztat-tekstur.mjs';
-import { piksele, mapa } from '../twarz/tekstury.mjs';
+import { przepiszZ, zPrzepisu, PRZEPISY } from '../twarz/warsztat-tekstur.mjs';
+import { piksele, mapa, barwaZ } from '../twarz/tekstury.mjs';
 
 const TRAWA = ['#6b6257', '#857a6c', '#a3978a', '#998d7d', '#e9dcc9', '#4c744b', '#4e954d', '#43c63f', '#425842']; // paleta z jego kafla „Grass_Test”: beże i zielenie obok siebie
 const L = (b) => lab(b)[0], hue = (b) => { const [, a, u] = lab(b); return Math.atan2(u, a); };
@@ -74,21 +74,24 @@ test('trawa ma pięć tonów, a z pięciu metrów nie widać kratki co metr', ()
 });
 
 // Hodowla (27 XII 2026, Opus Code). Ręka: proby/reka/hodowla.cjs.
-const geny = (f) => Object.fromEntries(Object.entries(GENY.trawa).map(([k, [a, b]]) => [k, f(a, b)])), dobry = (k, w, h) => { assert.deepEqual(Object.keys(k.px).sort(), Array.from({ length: h }, (_, y) => String(y).padStart(2, '0'))); for (const t of Object.values(k.px)) { assert.equal(t.length, w); for (const z of t) assert.match(k.barwy[z], /^#[0-9a-f]{6}$/); } for (const t of Object.values(k.wys)) assert.match(t, new RegExp(`^[0-9a-f]{${w}}$`)); assert.equal(piksele({ bok: w, kafle: [{ id: 'x', ...k }] }, { id: 'x', ...k }).length, w * h * 4); };
+const geny = (f, r = 'trawa') => Object.fromEntries(Object.entries(GENY[r]).map(([k, [a, b]]) => [k, f(a, b)])), dobry = (k, w, h) => { assert.deepEqual(Object.keys(k.px).sort(), Array.from({ length: h }, (_, y) => String(y).padStart(2, '0'))); for (const t of Object.values(k.px)) { assert.equal(t.length, w); for (const z of t) assert.match(k.barwy[z], /^#[0-9a-f]{6}$/); } for (const t of Object.values(k.wys)) assert.match(t, new RegExp(`^[0-9a-f]{${w}}$`)); assert.equal(piksele({ bok: w, kafle: [{ id: 'x', ...k }] }, { id: 'x', ...k }).length, w * h * 4); };
 test('każdy gen z zakresu, także z samego brzegu, daje cały kafel i cały pędzel', () => {
-  const l = losuj(3), wszystkie = [geny((a) => a), geny((a, b) => b), geny((a, b) => (a + b) / 2), ...Array.from({ length: 60 }, () => losoweGeny('trawa', l))];
-  for (const g of wszystkie) { dobry(kafelZGenow('trawa', g, { los: 2, barwa: '#3d6b2a' }), 32, 32); const p = { id: 'p', nazwa: 'Trawa', ...pedzelZGenow('trawa', g, { barwa: '#3d6b2a' }) }; assert.equal(p.odciski.length, 10); for (const o of p.odciski) { assert.ok(o.w <= 32 && o.h <= 32 && o.px.length === o.h && o.wys.length === o.h); for (const t of o.px) for (const z of t) assert.ok(z === '.' || o.barwy[z]); } assert.ok(rozsyp(p, { w: 32, h: 32 }).length > 0); }
-  dobry(kafelZGenow('trawa', wszystkie[2], { w: 16, h: 16, barwa: '#000000' }), 16, 16); dobry(kafelZGenow('trawa', wszystkie[2], { w: 64, h: 64, barwa: '#ffffff' }), 64, 64);
+  const l = losuj(3), barwy = { trawa: '#3d6b2a', kamien: '#7f8080', kora: '#6d5039', deski: '#8f6139', woda: '#3b7ea1' };
+  for (const r of Object.keys(GENY)) {
+    const barwa = barwy[r] || '#607080', wszystkie = [geny((a) => a, r), geny((a, b) => b, r), geny((a, b) => (a + b) / 2, r), ...Array.from({ length: 20 }, () => losoweGeny(r, l))];
+    for (const g of wszystkie) { dobry(kafelZGenow(r, g, { los: 2, barwa }), 32, 32); const p = { id: 'p', nazwa: r, ...pedzelZGenow(r, g, { barwa }) }; assert.equal(p.odciski.length, 10, r); for (const o of p.odciski) { assert.ok(o.w > 0 && o.w <= 32 && o.h > 0 && o.h <= 32 && o.px.length === o.h && o.wys.length === o.h, r); for (const t of o.px) for (const z of t) assert.ok(z === '.' || o.barwy[z], r); } assert.ok(rozsyp(p, { w: 32, h: 32 }).length > 0, r); }
+    dobry(kafelZGenow(r, wszystkie[2], { w: 16, h: 16, barwa: '#000000' }), 16, 16); dobry(kafelZGenow(r, wszystkie[2], { w: 64, h: 64, barwa: '#ffffff' }), 64, 64);
+  }
 });
 test('pokolenie jest zawsze to samo z tego samego losu, różne w środku, a rodzice stoją pierwsi', () => {
   const a = pokolenie({ los: 4 }), b = pokolenie({ los: 4 }); assert.deepEqual(a, b); assert.equal(a.length, 24); assert.equal(new Set(a.map((q) => JSON.stringify(q.kafel.px))).size, 24);
-  const rodzice = [a[3], a[8]].map(({ rodzaj, geny: g }) => ({ rodzaj, geny: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, Math.round(v * 1000) / 1000])) })), c = pokolenie({ los: 5, rodzice }); assert.deepEqual(c.slice(0, 2).map(({ rodzaj, geny: g }) => ({ rodzaj, geny: g })), rodzice); for (const { geny: g } of c) for (const [k, [od, dd]] of Object.entries(GENY.trawa)) assert.ok(g[k] >= od - 1e-9 && g[k] <= dd + 1e-9, k);
+  const rodzice = [a[3], a[8]].map(({ rodzaj, geny: g }) => ({ rodzaj, geny: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, Math.round(v * 1000) / 1000])) })), c = pokolenie({ los: 5, rodzice }); assert.deepEqual(c.slice(0, 2).map(({ rodzaj, geny: g }) => ({ rodzaj, geny: g })), rodzice); for (const { rodzaj, geny: g } of c) for (const [k, [od, dd]] of Object.entries(GENY[rodzaj])) assert.ok(g[k] >= od - 1e-9 && g[k] <= dd + 1e-9, rodzaj + '.' + k);
   const bliscy = (l) => { const w = l.map((q) => wygladKafla(q.kafel)); return w.reduce((s, x, i) => s + Math.min(...w.filter((_, j) => j !== i).map((y) => Math.hypot(...x.map((v, n) => v - y[n])))), 0) / w.length; }, l = losuj(77), los = Array.from({ length: 24 }, () => ({ kafel: kafelZGenow('trawa', losoweGeny('trawa', l), { los: 4 }) })); assert.ok(bliscy(a) > bliscy(los) * 1.2, `${bliscy(a)} wobec ${bliscy(los)}`);
   for (const los of [1, 2, 3]) for (const q of pokolenie({ los })) assert.ok(krataKafla(q.kafel) < 0.02, `krata ${krataKafla(q.kafel)}`); const plama = { w: 32, h: 32, barwy: { a: '#305020', b: '#90c060' }, px: Object.fromEntries(Array.from({ length: 32 }, (_, y) => [String(y).padStart(2, '0'), 'a'.repeat(16) + 'b'.repeat(16)])) }; assert.ok(krataKafla(plama) > 0.1, 'przyrząd widzi kratę, gdy ona jest');
   const duze = pokolenie({ los: 4, w: 64, h: 64 }); assert.deepEqual(duze.map((q) => q.geny), a.map((q) => q.geny), 'duży kafel dostaje te same rośliny'); assert.equal(duze[0].kafel.w, 64);
   // materiał, którego dziś nie ma (Kornik niesie kamień): miesza się z trawą, poznaje go droga w drugą stronę, a zapisany rodzic z materiału, którego już nie ma, nikomu nie przeszkadza
   GENY.proba = { dlugosc: [1, 3, 'a'], gestosc: [0.6, 2, 'a'], ile: [1, 2, 'a'], ziarno: [0, 1, 'b'], spod: [-1, 0, 'b'], plamy: [0, 1, 'b'], fala: [0, 1, 'b'], skupienie: [0, 1, 'b'] }; const byl = KEPY.proba; KEPY.proba = (g, r, f = 0) => [[0, 0, f + (r() < g.ziarno ? 1 : -1), 1, 0]];
-  try { const dwa = pokolenie({ los: 6, rodzice: [rodzice[0], { rodzaj: 'proba', geny: losoweGeny('proba', losuj(2)) }, { rodzaj: 'dawny', geny: {} }] }); assert.equal(dwa.length, 24); assert.deepEqual(dwa.slice(0, 2).map((q) => q.rodzaj), ['trawa', 'proba']); assert.deepEqual([...new Set(dwa.map((q) => q.rodzaj))].sort(), ['proba', 'trawa']); for (const q of dwa) assert.deepEqual(Object.keys(q.geny).sort(), Object.keys(GENY[q.rodzaj]).sort());
+  try { const dwa = pokolenie({ los: 6, rodzice: [rodzice[0], { rodzaj: 'proba', geny: losoweGeny('proba', losuj(2)) }, { rodzaj: 'dawny', geny: {} }] }); assert.equal(dwa.length, 24); assert.deepEqual(dwa.slice(0, 2).map((q) => q.rodzaj), [rodzice[0].rodzaj, 'proba']); assert.deepEqual([...new Set(dwa.slice(0, 19).map((q) => q.rodzaj))].sort(), [rodzice[0].rodzaj, 'proba'].sort()); for (const q of dwa) assert.deepEqual(Object.keys(q.geny).sort(), Object.keys(GENY[q.rodzaj]).sort());
     assert.equal(genyZWygladu(wygladKafla(kafelZGenow('proba', losoweGeny('proba', losuj(8)), { barwa: '#808080' })), { barwa: '#808080' })[0].rodzaj, 'proba'); } finally { delete GENY.proba; if (byl) KEPY.proba = byl; else delete KEPY.proba; }
   // Krzemień, 27 XII: rodzice, których różni tylko okruch w genie, dawali dwa takie same kafle, a mały zapas niepełne pokolenie
   for (let i = 1; i <= 16; i++) { const g = losoweGeny('trawa', losuj(i)), q = pokolenie({ los: i, rodzice: [{ rodzaj: 'trawa', geny: g }, { rodzaj: 'trawa', geny: { ...g, dlugosc: g.dlugosc + 1e-12 } }] }); assert.equal(q.length, 24); assert.equal(new Set(q.map((x) => JSON.stringify([x.kafel.barwy, x.kafel.px]))).size, 24, 'los ' + i); } assert.equal(pokolenie({ los: 3, zapas: 1 }).length, 24); for (const b of Object.values(pokolenie({ los: 3, sucha: 'red' }).at(-1).kafel.barwy)) assert.match(b, /^#[0-9a-f]{6}$/);
@@ -97,4 +100,45 @@ test('pokolenie jest zawsze to samo z tego samego losu, różne w środku, a rod
 test('geny odnalezione z kafla dają coś bliskiego temu kaflowi, a wygląd z pikseli i z pracy to to samo', () => {
   for (const n of ['darn', 'ziemia', 'kamien']) { const k = { ...zPrzepisu(n, { los: 2, bok: 32 }), w: 32, h: 32 }, cel = wygladKafla(k), d = piksele({ bok: 32, kafle: [k] }, k); wygladObrazu(d, 32, 32).forEach((v, i) => assert.ok(Math.abs(v - cel[i]) < 1e-3, n + ' ' + i));
     const l = losuj(3), odl = (g) => Math.hypot(...wygladKafla(kafelZGenow('trawa', g, { barwa: '#5f8a3a', los: 3 })).map((v, i) => v - cel[i])), w = genyZWygladu(cel, { barwa: '#5f8a3a' }), los = Array.from({ length: 40 }, () => odl(losoweGeny('trawa', l))).sort((a, b) => a - b); assert.equal(w.length, 6); assert.ok(w[5].odl <= los[2] * 1.02, `${n}: szósty ${w[5].odl} wobec trzeciego z czterdziestu losowych ${los[2]}`); assert.deepEqual(genyZWygladu(cel, { barwa: '#5f8a3a' }), w); }
+});
+
+test('kamień, kora, deski i woda hodują 24 różne kafle bez kraty i dają się rozpoznać po kaflu', () => {
+  const barwy = { kamien: '#7f8080', kora: '#6d5039', deski: '#8f6139', woda: '#3b7ea1' };
+  for (const r of ['kamien', 'kora', 'deski', 'woda']) {
+    assert.ok(GENY[r] && KEPY[r], 'brak materiału ' + r);
+    const sr = geny((a, b) => (a + b) / 2, r), pok = pokolenie({ los: 7, barwa: barwy[r], rodzice: [{ rodzaj: r, geny: sr }], dzikie: 0 });
+    assert.equal(pok.length, 24, r);
+    assert.equal(new Set(pok.map((q) => JSON.stringify([q.kafel.barwy, q.kafel.px]))).size, 24, r + ' unikalność');
+    const avgKrata = pok.reduce((s, q) => s + krataKafla(q.kafel), 0) / pok.length;
+    assert.ok(avgKrata < 0.025, `${r}: średnia krata ${avgKrata.toFixed(4)}`);
+    const cel = wygladKafla(kafelZGenow(r, sr, { barwa: barwy[r], los: 7 })), zn = genyZWygladu(cel, { barwa: barwy[r] });
+    assert.equal(zn[0].rodzaj, r, `${r}: rozpoznano ${zn[0].rodzaj}`);
+  }
+});
+
+test('Hodowla rozpoznaje prawdziwe kafle z przepisów Tekstur, w barwie, którą bierze okno', () => {
+  // okno bierze najczęstszą barwę kafla; drugi przebieg sprawdza barwę samego przepisu
+  const najczestsza = (k) => {
+    const d = piksele({ bok: k.w, kafle: [k] }, k), ile = new Map(); let naj = '#808080', n = 0;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; const b = barwaZ(d[i], d[i + 1], d[i + 2]), v = (ile.get(b) || 0) + 1; ile.set(b, v); if (v > n) { n = v; naj = b; } }
+    return { d, barwa: naj };
+  };
+  for (const [n, oczekiwany] of Object.entries({ darn: 'trawa', kamien: 'kamien', kora: 'kora', deski: 'deski', woda: 'woda' })) {
+    for (const los of [1, 2, 3]) {
+      const k = zPrzepisu(n, { los, bok: 32 }), { d, barwa } = najczestsza(k), cel = wygladObrazu(d, k.w, k.h, barwa);
+      wygladKafla(k).forEach((v, i) => assert.ok(Math.abs(v - cel[i]) < 1e-3, n + ' cecha ' + i));
+      for (const b of new Set([barwa, PRZEPISY[n].barwa])) {
+        const w = genyZWygladu(cel, { barwa: b });
+        assert.equal(w[0].rodzaj, oczekiwany, `${n}, los ${los}, barwa ${b}: rozpoznano ${w[0].rodzaj} (${w[0].odl.toFixed(3)})`);
+        const odtworzony = kafelZGenow(w[0].rodzaj, w[0].geny, { barwa: b, los: 3 });
+        assert.ok(Math.abs(Math.hypot(...wygladKafla(odtworzony).map((v, i) => v - cel[i])) - w[0].odl) < 1e-9);
+      }
+    }
+  }
+  for (const los of [1, 2, 3]) {
+    const k = zPrzepisu('ziemia', { los, bok: 32 }), { barwa } = najczestsza(k);
+    assert.ok(['trawa', 'kamien', 'kora'].includes(genyZWygladu(wygladKafla(k), { barwa })[0].rodzaj), 'ziemia ' + los);
+    const c = zPrzepisu('cegla', { los, bok: 32 }), bc = najczestsza(c).barwa;
+    assert.ok(['kamien', 'deski'].includes(genyZWygladu(wygladKafla(c), { barwa: bc })[0].rodzaj), 'cegła ' + los);
+  }
 });
