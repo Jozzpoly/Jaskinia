@@ -190,6 +190,7 @@ nie poprawi: wtedy usunąć ją z wierszem w tej tabeli i powodem w commicie.
 | [`polka-na-wyspie.cjs`](polka-na-wyspie.cjs) | Półka wyspy: obrazki, „gdzie”, „Popraw ostatni” razem z zamianą farby, „Odbij” z ziemią (też na morzu), kroplomierz | `<adres> <folder> <log domu>` | 30/30 (27 XII) |
 | [`pedzle.cjs`](pedzle.cjs) | Pędzle w „Teksturach”: smuga, rozrzut, „Więcej takich”, wspólny brzeg, cegły zostają cegłami, różdżka, lupa, podgląd wypełnienia | `<adres> <folder> <log domu>` | 42/42 (27 XII) |
 | [`kafel-na-wyspie.cjs`](kafel-na-wyspie.cjs) | „Na wyspę” i „Popraw”: kafel z „Tekstur” na ziemi i z powrotem, dwa zestawy w domu, oba okna obok siebie, ostatnia wyspa zamiast nowej | `<adres> <folder> <log domu>` | 14/14 (26 XII) |
+| [`kafel-z-okna.cjs`](kafel-z-okna.cjs) | Kafel puszczony ręką na ziemię wyspy z innego okna: koło i zdanie, zanim puści, jeden krok, wyspa trzyma go w sobie także po powrocie z adresu, śmieci niczego nie psują |
 | [`niezapisane.cjs`](niezapisane.cjs) | Praca, której nikt nie zostawił w domu, czeka w Warsztacie na górze i wraca z krokami; ta, która stoi na innej zakładce, nie leży na półce, a zamknięta krzyżykiem leży | `<adres> <folder>` | 12/12 (26 XII) |
 | [`dymek.cjs`](dymek.cjs) | Dymek („Zamknięte… Cofnij”) nie leży na guzikach Startu ani na półce edytora, przy 1918 × 950 i 1280 × 720 | `<adres> <folder>` | 7/7 (26 XII) |
 | [`cofanie-w-pracy.cjs`](cofanie-w-pracy.cjs) | Ctrl+Z w pracy dochodzi do jej początku i tam staje; okna cofa strzałka u góry | `<adres> <folder>` | 7/7 (26 XII) |
