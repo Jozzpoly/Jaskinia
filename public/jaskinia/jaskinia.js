@@ -30873,8 +30873,8 @@ function rzeczZOkna(e, d) {
 }
 function niesZacznij(N) { niesie = { nad: null, czeka: 0, tips: B.HOOK.noTips, ...N }; B.HOOK.noTips = true; B.untip?.(); }
 /* Where the thing is let go is said by the tool, and a tool may be wrong or lie: a plain press in one window, with nothing carried, pushed a tile into another (the second line, 27 Dec). So the page asks the
-   browser itself: once the button is up, the mouse stands over the very window or place that is to get the thing. Half a second, because the browser says it a moment after the hand */
-async function niesTam(cel) { const el = cel.e ? cel.e.frame : cel.el; for (let i = 0; i < 25; i++) { if (el.matches(':hover')) return true; await new Promise(ok => setTimeout(ok, 20)); } return false; }
+   browser itself: once the button is up, the mouse stands over the very window or place that is to get the thing. Thirty frames, because the browser says it a moment after the hand; by the clock a slow computer would lose the thing */
+async function niesTam(cel) { const el = cel.e ? cel.e.frame : cel.el; for (let i = 0; i < 30; i++) { if (el.matches(':hover')) return true; await new Promise(ok => { const t0 = setTimeout(ok, 120); requestAnimationFrame(() => { clearTimeout(t0); setTimeout(ok, 0); }); }); } return false; }
 /* whose place is under the hand: a tool's window, or the page of Jaskinia itself */
 function niesPod(x, y) {
   const el = document.elementFromPoint(x, y); if (!el) return null;
