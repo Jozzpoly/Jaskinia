@@ -84,8 +84,9 @@ export function klientReki() {
   // Kto bierze plik, zwykle bierze w dragover każdy, a dopiero potem mówi, że tego nie umie. Swoje pole na plik ma jednak opisane (accept="image/*"): z niego wiadomo wcześniej, bez zmiany w narzędziu
   function umie(l) {
     var pola = [].slice.call(D.querySelectorAll('input[type=file]')), zn; if (!l.length || !pola.length || pola.some(function (i) { return !i.accept; })) return true;
-    zn = pola.map(function (i) { return i.accept; }).join(',').toLowerCase().split(/\s*,\s*/).filter(Boolean);
-    return [].some.call(l, function (f) { var n = f.name.toLowerCase(), t = f.type || (/\.(png|jpe?g|webp|gif|bmp|avif|svg)$/.test(n) ? 'image/' : ''); return zn.some(function (z) { return z[0] === '.' ? n.slice(-z.length) === z : /\/\*$/.test(z) ? t.indexOf(z.slice(0, -1)) === 0 : t === z; }); });
+    zn = pola.map(function (i) { return i.accept; }).join(',').toLowerCase().split(',').map(function (z) { return z.trim(); }).filter(Boolean);
+    var konc = zn.some(function (z) { return z[0] === '.'; }), inne = zn.some(function (z) { return !/^(\.|(image|audio|video)\/)/.test(z); }); if (!zn.length || zn.some(function (z) { return /^\*(\/\*)?$/.test(z); })) return true;
+    return [].some.call(l, function (f) { var n = f.name.toLowerCase(), t = String(f.type || '').toLowerCase().split(';')[0] || (/\.(png|jpe?g|webp|gif|bmp|avif|svg)$/.test(n) ? 'image/' : ''); if (!t && !konc && inne) return true; /* nieznany rodzaj, a pole mówi samymi rodzajami: fałszywe „nie” jest gorsze niż fałszywe „tak” */ return zn.some(function (z) { return z[0] === '.' ? n.slice(-z.length) === z : /\/\*$/.test(z) ? t.indexOf(z.slice(0, -1)) === 0 : t === z; }); });
   }
   addEventListener('message', function (e) { if (e.source === parent) przyjmij(e.data); });
   function przyjmij(d) {
