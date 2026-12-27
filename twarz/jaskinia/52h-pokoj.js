@@ -208,6 +208,8 @@ function zywaDwaObok(id, nid, szer) {
   const f = L.floats.find(x => x.id === id), g = L.floats.find(x => x.id === nid);
   // one of them stands in the grid: the free one would lie on top of it, so it gets half of that place (a tile and the island it goes to, 26 Dec); a narrow place is not halved
   if (!f !== !g) { const wolne = g ? nid : id, stoi = g ? id : nid; if (!L.tree || !hasLeaf(L.tree, stoi) || (rects.wins[stoi]?.w || 0) < 1000) return false; L.floats.splice(L.floats.findIndex(x => x.id === wolne), 1); winBeside(stoi, wolne, 'right', 0.5); afterChange(); return true; }
+  // both stood here already and both are seen whole: they stay as he laid them (27 Dec: „Maluj” swapped the textures and the island over); one just opened still gets its half
+  if (f && g && (LIVE.get(nid) || {}).zywa && f.w > 0.24 && g.w > 0.24 && Math.min(f.x + f.w, g.x + g.w) - Math.max(f.x, g.x) < 0.02 && [f, g].every(q => q.x > -0.02 && q.x + q.w < 1.02 && q.y > -0.02 && q.y + q.h < 1.04)) { afterChange(); return true; }
   if (f && g) { Object.assign(f, { x: 0.01, y: 0.05, w: szer, h: 0.88 }); 
     // a third window goes under the second, not over it: the one he works in keeps its half, the others share the other half
     const x = 0.015 + szer, tam = [...L.floats.filter(o => o !== f && o !== g && Math.abs(o.x - x) < 0.02 && Math.abs(o.w - szer) < 0.02 && o.y < 0.93).sort((a, b) => a.y - b.y).slice(-2), g], h = (0.88 - 0.01 * (tam.length - 1)) / tam.length; tam.forEach((o, i) => Object.assign(o, { x, y: 0.05 + i * (h + 0.01), w: szer, h })); } afterChange(); return !!(f && g);
