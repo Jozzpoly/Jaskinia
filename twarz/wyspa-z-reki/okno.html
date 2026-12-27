@@ -3,6 +3,7 @@
 <!-- Wyspa z ręki (26 XII 2026, Opus czatu). Jozz, 26 X: „the settlers 5 był moim peirwszym edytorem map … pokochałem wtedy tworzenie własnych swiatów”; 25 XII: „chcę takiego którego zaprojektuje i ułoże sam i z wami”.
      Ten plik składa tools/wyspa-zbuduj.mjs ze źródeł w twarz/wyspa-z-reki/ i tam się go zmienia. Mapa to lista ruchów ręki (ruchy.mjs), a nie wynik: każdy da się złapać po godzinie. Cofania, kroków i zapisu tu nie ma, bo ma je Jaskinia. -->
 <style>
+  html[data-jk-bez-paneli] #stol > :is(#narz, #gora, #dol) { display: none; } /* Tab: sama wyspa */
   html, body { height: 100%; } body { overflow: hidden; font-size: 12.5px; user-select: none; -webkit-user-select: none; } button { font: inherit; color: inherit; cursor: pointer; } [hidden] { display: none !important; }
   #stol { container: stol / size; position: absolute; inset: 0 var(--jk-prawo, 0px) var(--jk-dol, 0px) var(--jk-lewo, 0px); background: #6f8ea6; } #pl { touch-action: none; position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: 0; cursor: crosshair; } #pl.patrzy { cursor: none; } #pl.lapie { cursor: grab; } #pl.trzyma { cursor: grabbing; }
   .pas { position: absolute; display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 11px; background: color-mix(in srgb, var(--jk-tlo) 86%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--jk-linia) 80%, transparent), 0 8px 26px #0005; backdrop-filter: blur(8px); box-sizing: border-box; }
