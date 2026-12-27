@@ -33,12 +33,15 @@ function rzeczZOkna(e, d) {
   if (typeof d.x !== 'number' || typeof d.y !== 'number') return;
   const p = niesPunkt(e, d.x, d.y); N.S.x = p.x; N.S.y = p.y; N.S.alt = !!d.alt;
   if (d.co === 'rusz') { niesPytaj(); rekaRysuj(N.S, p.x, p.y); return; }
-  const cel = niesGdzie(N); niesKoniec();
+  const cel = niesGdzie(N); if (cel) cel.tam = niesTam(cel); niesKoniec();
   if (d.co === 'pusc') { niesDaj(N, cel, d); return; }
   if (d.co !== 'czekaj' || !cel) return; // „czekaj”: he has let go, the tool is still making the file. Where it goes is settled now, and his hand is free for the next thing
   const w = { N, cel }; NIES_DROGA.set(klucz, w); setTimeout(() => { if (NIES_DROGA.get(klucz) === w) jtoast(t('Przygotowuję: {0}', N.S.opis.nazwa)); }, 500); setTimeout(() => { if (NIES_DROGA.get(klucz) === w) NIES_DROGA.delete(klucz); }, 24000);
 }
 function niesZacznij(N) { niesie = { nad: null, czeka: 0, tips: B.HOOK.noTips, ...N }; B.HOOK.noTips = true; B.untip?.(); }
+/* Where the thing is let go is said by the tool, and a tool may be wrong or lie: a plain press in one window, with nothing carried, pushed a tile into another (the second line, 27 Dec). So the page asks the
+   browser itself: once the button is up, the mouse stands over the very window or place that is to get the thing. Half a second, because the browser says it a moment after the hand */
+async function niesTam(cel) { const el = cel.e ? cel.e.frame : cel.el; for (let i = 0; i < 25; i++) { if (el.matches(':hover')) return true; await new Promise(ok => setTimeout(ok, 20)); } return false; }
 /* whose place is under the hand: a tool's window, or the page of Jaskinia itself */
 function niesPod(x, y) {
   const el = document.elementFromPoint(x, y); if (!el) return null;
@@ -99,7 +102,7 @@ function niesKoniec() {
   const N = niesie; if (!N) return; clearInterval(N.zyje); niesPoza(); niesie = null;
   rekaSprzatnij(N.S); root.classList.remove('reka-niesie', 'reka-przez-ramki'); B.HOOK.noTips = N.tips;
 }
-async function niesDaj(N, cel, d) { try { if (cel) await niesOddaj(N, cel, d); } catch (err) { console.error(err); } finally { if (N.e) liveTalk(N.e, { type: 'rzecz', co: 'koniec', nr: N.nr }); } } // the tool it came from hears the end last
+async function niesDaj(N, cel, d) { try { if (cel && (!cel.tam || await cel.tam)) await niesOddaj(N, cel, d); } catch (err) { console.error(err); } finally { if (N.e) liveTalk(N.e, { type: 'rzecz', co: 'koniec', nr: N.nr }); } } // the tool it came from hears the end last
 async function niesOddaj(N, cel, d) {
   const S = N.S, e = cel.e, nazwa = S.opis.nazwa, dane = {}, pliki = arr(d.pliki).filter(f => f instanceof Blob).slice(0, 64); let waga = pliki.reduce((s, f) => s + f.size, 0);
   for (const [k, v] of Object.entries(d.dane && typeof d.dane === 'object' ? d.dane : {}).slice(0, 16)) if (NIES_TYP.test(k) && typeof v === 'string') { dane[k] = v; waga += v.length; }
