@@ -1233,14 +1233,32 @@ export class Srodowisko {
     return { slowa, wiecej, ...(wiecej && slowa.length ? { dalej: { starsze_od: slowa[0].id } } : {}) };
   }
 
-  // Reakcje (slowo/1 z reakcja: true) dla wskazanych słów, oczami czytającego, po indeksie odniesienia_cel_cecha.
+  // Reakcje (slowo/1 z reakcja: true) dla wskazanych słów, oczami czytającego.
+  // Przy pełnej migawce słów bierze je z pamięci (0 dodatkowych wierszy po slowaPrzy); poza migawką wymusza indeks
+  // odniesienia_cel_cecha i kolejność złączenia (CROSS JOIN), bo przy ~1000 słowach planista SQLite wybierał rzeczy_rodzaj
+  // i czytał wszystkie słowa domu z treścią, choć pytał o 10 słów (zmierzone pod żywym adresem 27 XII: 1 898 wierszy za /kanal).
   reakcjeDla(ids, { dla = undefined, limit = 500 } = {}) {
     const lista = [...new Set((Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string' && ID.test(x)))].slice(0, 250);
     if (!lista.length) return [];
     const max = Math.max(1, Math.min(1000, Number.isInteger(limit) && limit > 0 ? limit : 500));
+    const maKsztaltSlowa = this._k ? this._k.mapa.has('slowo/1') : Boolean(this.r.meta('ziarno:ksztalt-slowo') || this.ksztaltDla('slowo/1'));
+    if (maKsztaltSlowa) {
+      const mig = this._spisSlowaMigawka('slowo/1', dla);
+      if (mig && mig.pelna) {
+        const cele = new Set(lista);
+        const pasuje = [];
+        for (const x of mig.lista) {
+          if (x.cechy.reakcja !== true && x.cechy.reakcja !== 1) continue;
+          if (typeof x.cechy.odpowiada_na !== 'string' || !cele.has(x.cechy.odpowiada_na)) continue;
+          pasuje.push(x);
+        }
+        pasuje.sort((a, b) => (a.utworzono < b.utworzono ? -1 : a.utworzono > b.utworzono ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        return pasuje.slice(0, max).map(kopiaRzeczy);
+      }
+    }
     const { war, par } = dla === undefined ? { war: [], par: [] } : this._warunekWidac(dla);
     return this.q(
-      `SELECT DISTINCT r.*, z.tresc FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cecha = 'odpowiada_na' AND o.cel IN (SELECT value FROM json_each(?)) AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) = 1${war.map((x) => ' AND ' + x).join('')} ORDER BY r.utworzono ASC, r.id ASC LIMIT ?`,
+      `SELECT DISTINCT r.*, z.tresc FROM odniesienia o INDEXED BY odniesienia_cel_cecha CROSS JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cecha = 'odpowiada_na' AND o.cel IN (SELECT value FROM json_each(?)) AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) = 1${war.map((x) => ' AND ' + x).join('')} ORDER BY r.utworzono ASC, r.id ASC LIMIT ?`,
       JSON.stringify(lista), ...par, max,
     ).map((x) => this._zWiersza(x));
   }

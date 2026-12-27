@@ -38,6 +38,28 @@ test('ZO3. granicę kroku daje ręka: sto zmian w jednym pociągnięciu to jeden
   J.S.zywaCofnij(p, { ponow: true }); await J.spokoj(); assert.deepEqual([stan(a), stan(b)], [{ moc: 100, n: 0 }, { moc: 100, n: 0 }]);
 });
 
+test('ZO3a. dwa puszczenia z innego okna to dwa kroki, również przy tej samej nazwie i bez pointerdown w celu', async () => {
+  const J = jaskinia(), a = J.okno('a', NARZEDZIE({ x: 0, y: 0 }));
+  await a.gotowe; J.dotknij('a');
+  const b = J.okno('b', NARZEDZIE({ x: 0, y: 0 }), { ...J.L.wins.a.st }); await b.gotowe;
+  for (const n of [1, 2]) {
+    a.zdarzenie('drop', { isTrusted: false }, () => {
+      a.p.zmien('Kafel', s => { s.x = n; });
+      a.p.zmien('Kafel', s => { s.y = n; });
+    });
+    await J.spokoj();
+  }
+  const p = J.S.zywaTeraz();
+  assert.equal(p.d.kroki.length, 2);
+  for (const n of [1, 0]) {
+    J.S.zywaCofnij(p); await J.spokoj();
+    assert.deepEqual(stan(a), { x: n, y: n });
+    assert.deepEqual(stan(b), stan(a));
+  }
+  J.S.zywaCofnij(p, { ponow: true }); await J.spokoj();
+  assert.deepEqual(stan(b), { x: 1, y: 1 });
+});
+
 test('ZO4. to, co narzędzie robi samo (zegar, animacja), nie jest krokiem: Ctrl+Z cofa ruch ręki, a zegara nie widać ani nie cofa', async () => {
   const J = jaskinia(), a = J.okno('a', NARZEDZIE({ moc: 0, czas: 0 })); await a.gotowe; J.dotknij('a');
   reka(a, () => a.p.zmien((s) => { s.moc = 5; })); await J.minelo(6000);
