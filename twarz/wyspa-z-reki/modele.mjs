@@ -3,7 +3,7 @@
 // `z` mówi, w której pracy „Tekstur” się go maluje: stamtąd tekstura przychodzi na żywo. Okno sprzed tej zmiany takiej rzeczy nie zna, więc ją pomija i zostawia na liście.
 // Kształt czyta 'jaskinia/modele' (ten sam czytnik, co w „Teksturach”, w Materiałach i w grach), a tu zostają z niego same trójkąty. Ten plik nic nie wie o ekranie ani o karcie.
 import { RZECZY } from './rzeczy.mjs';
-export const WZ = 'model:', MODEL = /\.(bbmodel|glb|gltf|obj)$/i, OBOK = /\.(bin|mtl|png|jpe?g|webp)$/i, NAJ_TROJKATOW = 300000, NAJ_KSZTALT = 300000, LICZB = 8;
+export const WZ = 'model:', MODEL = /\.(bbmodel|glb|gltf|obj|vox)$/i, OBOK = /\.(bin|mtl|png|jpe?g|webp)$/i, NAJ_TROJKATOW = 300000, NAJ_KSZTALT = 300000, LICZB = 8;
 export const czyModel = (wz) => typeof wz === 'string' && wz.startsWith(WZ), idModelu = (wz) => wz.slice(WZ.length);
 
 // Trójkąty zebrane po materiale: miejsce, normalna i uv po osiem liczb, barwa wierzchołka w bajtach (czwarty bajt: ile nieba widać). `uv` zostaje takie jak w pliku; T i dol mówią, jak trafić z niego w obraz.
