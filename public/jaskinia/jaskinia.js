@@ -8484,8 +8484,8 @@ const EN = {
   'Doszło samo słowo ({0}). Praca nie poszła: {1}': 'The word alone arrived ({0}). The work did not go: {1}',
   'Zdejmij z półki: {0}': 'Take off the shelf: {0}',
   'To początek tej pracy. Okna cofa strzałka u góry ekranu.': 'This is where the work begins. The arrow at the top takes the windows back.',
-  'Tylko w tej przeglądarce': 'In this browser only', 'zapisane tutaj, jeszcze nie w Jaskini': 'kept here, not in Jaskinia yet',
-  'zapisane tutaj': 'saved here', 'zapisane w Jaskini': 'saved in Jaskinia', 'zapisuję…': 'saving…', 'nie zapisane': 'not saved', 'nie zapisuje': 'does not save', 'Ostatnio o {0}.': 'Last at {0}.', 'nieznany powód': 'unknown reason', 'zabrakło miejsca na dysku': 'the disk is full',
+  'Tylko w tej przeglądarce': 'In this browser only', 'zapisane, ale jeszcze nie w Jaskini': 'saved, but not in Jaskinia yet',
+  'zapisane w przeglądarce': 'saved in this browser', 'zapisane w Jaskini': 'saved in Jaskinia', 'zapisuję…': 'saving…', 'nie zapisane': 'not saved', 'nie zapisuje': 'does not save', 'Ostatnio o {0}.': 'Last at {0}.', 'nieznany powód': 'unknown reason', 'zabrakło miejsca na dysku': 'the disk is full',
   'To okno pokazuje początek i niczego nie zapisuje, bo praca się nie wczytała. Ona sama leży nietknięta.': 'This window shows the beginning and saves nothing, for the work did not load. The work itself lies untouched.',
   'Bez połączenia z domem. To, co robisz, zostaje w tej przeglądarce i wejdzie do Jaskini, gdy połączenie wróci.': 'No connection to the house. What you do stays in this browser and goes to Jaskinia when the connection is back.',
   'Twój ostatni ruch idzie do Jaskini.': 'Your last move is on its way to Jaskinia.', 'Twój ostatni ruch zapisuje się w tej przeglądarce.': 'Your last move is being saved in this browser.',
@@ -19714,7 +19714,7 @@ function renderWarsztat(box, c) {
     const top = root.scrollTop;
     root.replaceChildren(...[
       !prace.length ? h('p', { class: 'wr-wstep', text: !guests.list ? t('Zaglądam do domu…') : wl ? t('Wybierz narzędzie i zbuduj coś. Praca stanie tutaj, a gdy napiszesz pod nią, czego chcesz, agenci dołożą obok swoje wersje.') : t('Tu stoją prace zrobione w Jaskini i narzędzia, w których powstały. Możesz otworzyć każdą; Twoje zmiany zostaną w tej przeglądarce.') }) : null,
-      dzial(t('Tylko w tej przeglądarce'), t('zapisane tutaj, jeszcze nie w Jaskini'), bezZapisu.map(kartaNiezapisana)),
+      dzial(t('Tylko w tej przeglądarce'), t('zapisane, ale jeszcze nie w Jaskini'), bezZapisu.map(kartaNiezapisana)),
       dzial(wl ? t('Twoje prace') : t('Prace Jozza'), null, jego.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p, ileWersji(p)))),
       dzial(t('Od agentów'), wl && jego.length ? t('ich wersje i pomysły; Twoje zostają, jak są') : null, cudze.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p))),
       !st.wszystko && (jego.length > 12 || cudze.length > 12) ? h('button', { class: 'btn mini ghost', type: 'button', onclick: () => { st.wszystko = 1; c.save(); rysuj(); } }, t('Pokaż wszystkie prace ({0})', prace.length)) : null,
@@ -29898,7 +29898,7 @@ const CN_PROBY = {
   'pulpit-w-pulpicie': { okna: [{ typ: 'puls', x: 0.03, y: 0.05, w: 0.38, h: 0.44 }], kroki: ['Prawy klik po prawej i „Nowy pulpit w środku”, nazwij go.', 'Upuść na jego obraz okno, ikonę albo karteczkę.', 'Dwuklik wchodzi, Esc wychodzi, Ctrl+Z cofa.'] },
   'zywy-dysk': { okna: [{ typ: 'materialy', x: 0.01, y: 0.02, w: 0.42, h: 0.95 }, { narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.44, y: 0.02, w: 0.55, h: 0.95 }], kroki: ['Kliknij „Folder” i wskaż ten, w którym trzymasz modele albo obrazki.', 'Otwórz model i kliknij „Maluj”.', 'Zmień coś w swoim programie i zapisz. Tutaj zmieni się samo.'] },
   'model-w-teksturach': { okna: [{ typ: 'materialy', x: 0.01, y: 0.02, w: 0.42, h: 0.95 }, { narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.44, y: 0.02, w: 0.55, h: 0.95 }], kroki: ['Złap po lewej „Wał Cardana” albo inny swój model i puść go po prawej.', 'Pomaluj go wprost na bryle.', 'Otwórz model w „Materiałach” i kliknij „Maluj”: to samo bez przenoszenia.'] },
-  skorki: { okna: [{ narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.01, y: 0.02, w: 0.98, h: 0.95 }], kroki: ['Upuść swój model albo otwórz ten, który tu już stoi.', 'Po prawej kliknij „Zaproponuj skórki” i jeźdź ręką po obrazkach.', 'Zostaw kilka naraz, klikając z Shiftem.', 'Wróć na „Pierwszą”, namaluj na niej cokolwiek i zobacz, że jest na każdej.'] },
+  skorki: { okna: [{ narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.01, y: 0.02, w: 0.98, h: 0.95 }], kroki: ['Upuść swój model albo otwórz ten, który tu już stoi.', 'Po prawej kliknij „Zaproponuj skórki” i jeźdź ręką po obrazkach.', 'Zostaw kilka naraz, klikając z Shiftem.', 'Wróć na „Oryginał”, namaluj na nim cokolwiek i zobacz, że jest na każdej.'] },
   'zywe-warstwy': { okna: [{ narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.01, y: 0.02, w: 0.98, h: 0.95 }], kroki: ['Otwórz kafel albo upuść swój model i kliknij po prawej „Żywa warstwa”.', 'Jeźdź ręką po obrazkach: każdy pokazuje się od razu na całym. Kliknij „Błoto od dołu”.', 'Złap pomarańczową kropkę przy modelu i ciągnij w górę.', 'Zetrzyj trochę gumką, potem kliknij „Baza” i maluj pod spodem.'] },
   'model-na-wyspie': { okna: [{ typ: 'materialy', x: 0.01, y: 0.02, w: 0.42, h: 0.95 }, { narzedzie: ['ccth65vt8bttw8c21g99m94x0s', 'Wyspa z ręki'], x: 0.44, y: 0.02, w: 0.55, h: 0.95 }], kroki: ['Złap po lewej swój model i puść go na wyspę po prawej.', 'Przesuń go ręką, a suwakami na dole obróć i powiększ.', 'Kliknij na dole „Maluj” i przemaluj go w „Teksturach”: na wyspie zmienia się od razu.', 'Naciśnij F i wejdź na niego.'] },
   'przez-okna': { okna: [{ narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.01, y: 0.02, w: 0.48, h: 0.95 }, { narzedzie: ['vtr3h5gm8bk8x7a4s6vemdyygt', 'GIF Maker'], x: 0.51, y: 0.02, w: 0.48, h: 0.95 }], kroki: ['Złap cegłę po lewej i puść ją po prawej, na „Upuść tutaj”.', 'Otwórz Rozmowę i puść kafel na niej: stanie jako obrazek przy słowie.'] },
@@ -29929,7 +29929,7 @@ const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PR
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
-  { id: 'skorki', kiedy: '2026-12-27T13:00:00+01:00', kto: 'Opus czatu', co: 'Jeden model, osiem malowań', zdanie: 'W „Teksturach” model dostaje skórki: inny lakier, błoto, śnieg, rdza, a cienie i światła zostają Twoje. Ręka nad obrazkiem pokazuje ją na całym modelu, a to, co domalujesz na pierwszej, dochodzi do wszystkich.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'skorki' },
+  { id: 'skorki', kiedy: '2026-12-27T13:00:00+01:00', kto: 'Opus czatu', co: 'Jeden model, osiem malowań', zdanie: 'W „Teksturach” model dostaje skórki: inny lakier, błoto, śnieg, rdza, a cienie i światła zostają Twoje. Ręka nad obrazkiem pokazuje ją na całym modelu, a to, co domalujesz na oryginale, dochodzi do wszystkich.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'skorki' },
   { id: 'wiadro-sciana', kiedy: '2026-12-27T12:59:00+01:00', kto: 'Opus czatu', co: 'Wiadro bierze całą ścianę modelu', zdanie: 'Na modelu wiadro i różdżka biorą ścianę albo całą bryłę, a nie pasek jednej barwy, i pokazują to, zanim klikniesz. Drugi klik w wiadro albo guziki obok zmieniają, ile bierze.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'wiadro-sciana' },
   { id: 'zywe-warstwy', kiedy: '2026-12-27T10:00:00+01:00', kto: 'Opus czatu', co: 'Błoto, śnieg i mech znają Twój model', zdanie: 'W „Teksturach” dokładasz warstwę, która wie, gdzie model ma dół, dach i krawędź. Wysokość błota łapiesz na bryle, gumka mówi „tu nie”, a pod spodem dalej malujesz. Działa też na kaflach.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'zywe-warstwy' },
   { id: 'model-na-wyspie', kiedy: '2026-12-27T09:00:00+01:00', kto: 'Opus czatu', co: 'Twój model staje na wyspie', zdanie: 'Puszczasz na wyspę plik z „Materiałów”, z „Tekstur” albo z dysku, a model stoi w jej słońcu i rzuca cień. „Maluj” otwiera go obok w „Teksturach” i każdy piksel widać na wyspie od razu. F stawia Cię przy nim, a na wóz da się wejść.', link: '/rzecz/wyspa-z-reki-ccth65vt8bttw8c21g99m94x0s', obraz: 'model-na-wyspie' },
@@ -33509,7 +33509,7 @@ document.addEventListener('pointerover', e => {
 for (const co of ['pointerdown', 'keydown', 'wheel']) addEventListener(co, e => { dymekPrecz(); if (co === 'pointerdown' && e.target.closest?.('.prz-okna')) DYMEK.cicho = true; }, { capture: true, passive: true }); addEventListener('blur', dymekPrecz);
 
 /* ---------- where his work is, said beside its name (27 Dec 2026, Opus czatu) ----------
-   Zwornik's crew and a strange hand, 27 Dec: a tool that saves by itself never says so, and one has to believe it. One quiet word stands in the head of the window: „zapisane tutaj” (this browser) or „zapisane w Jaskini”.
+   Zwornik's crew and a strange hand, 27 Dec: a tool that saves by itself never says so, and one has to believe it. One quiet word stands in the head of the window: „zapisane w przeglądarce” (this browser) or „zapisane w Jaskini”.
    It does not blink with every stroke: a save that takes less than a second is not told at all. What must be told is the other thing, in the colour of a warning: that the work is NOT kept, and why. */
 const ZAPIS_CICHO = 900;
 function zapisJak(p) {
@@ -33517,7 +33517,7 @@ function zapisJak(p) {
   const ile = p.d.kroki.length || p.d.cofniete.length, o = p.kiedy ? ' ' + t('Ostatnio o {0}.', pracaGodzina(p.kiedy)) : '';
   if (p.bezZapisu) return { z: 'nie', n: t('nie zapisuje'), o: t('To okno pokazuje początek i niczego nie zapisuje, bo praca się nie wczytała. Ona sama leży nietknięta.') };
   if (p.l && p.moge) { // it lives in the house
-    if (!p.l.gotowe) return { z: 'tu', n: t('zapisane tutaj'), o: t('Bez połączenia z domem. To, co robisz, zostaje w tej przeglądarce i wejdzie do Jaskini, gdy połączenie wróci.') + o };
+    if (!p.l.gotowe) return { z: 'tu', n: t('zapisane w przeglądarce'), o: t('Bez połączenia z domem. To, co robisz, zostaje w tej przeglądarce i wejdzie do Jaskini, gdy połączenie wróci.') + o };
     if (p.u && p.u.czeka) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch idzie do Jaskini.') };
     return { z: 'dom', n: t('zapisane w Jaskini'), o: (p.punktBlad ? t('Każdy ruch jest w domu, ale osobna wersja nie powstała: {0}', p.punktBlad) : t('Każdy Twój ruch jest już w domu. Na telefonie i na drugim komputerze ta praca jest taka sama.')) + o };
   }
@@ -33525,7 +33525,7 @@ function zapisJak(p) {
   if (zywaBezBazy) return { z: 'nie', n: t('nie zapisane'), o: t('Ta przeglądarka nie daje miejsca na zapis. Praca zniknie z zamknięciem karty, chyba że zostawisz ją w Jaskini.') };
   if (p.zapisZle) return { z: 'nie', n: t('nie zapisane'), o: t('Przeglądarka odmówiła zapisu: {0}. Praca stoi na ekranie; spróbuję przy następnym ruchu.', p.zapisZle) };
   if (p.brudna) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch zapisuje się w tej przeglądarce.') };
-  return { z: 'tu', n: t('zapisane tutaj'), o: t('Leży w tej przeglądarce i zostaje po zamknięciu okna. „Zostaw w Jaskini”, a będzie też na innych Twoich urządzeniach.') + o };
+  return { z: 'tu', n: t('zapisane w przeglądarce'), o: t('Leży w tej przeglądarce i zostaje po zamknięciu okna. „Zostaw w Jaskini”, a będzie też na innych Twoich urządzeniach.') + o };
 }
 function zapisZnak(c, p) {
   const e = LIVE.get(c.id); if (!e || e.zywa !== p.klucz || L.wins[c.id]?.st.oglad) return [];

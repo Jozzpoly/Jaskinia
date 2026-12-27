@@ -140,7 +140,7 @@ function renderWarsztat(box, c) {
     const top = root.scrollTop;
     root.replaceChildren(...[
       !prace.length ? h('p', { class: 'wr-wstep', text: !guests.list ? t('Zaglądam do domu…') : wl ? t('Wybierz narzędzie i zbuduj coś. Praca stanie tutaj, a gdy napiszesz pod nią, czego chcesz, agenci dołożą obok swoje wersje.') : t('Tu stoją prace zrobione w Jaskini i narzędzia, w których powstały. Możesz otworzyć każdą; Twoje zmiany zostaną w tej przeglądarce.') }) : null,
-      dzial(t('Tylko w tej przeglądarce'), t('zapisane tutaj, jeszcze nie w Jaskini'), bezZapisu.map(kartaNiezapisana)),
+      dzial(t('Tylko w tej przeglądarce'), t('zapisane, ale jeszcze nie w Jaskini'), bezZapisu.map(kartaNiezapisana)),
       dzial(wl ? t('Twoje prace') : t('Prace Jozza'), null, jego.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p, ileWersji(p)))),
       dzial(t('Od agentów'), wl && jego.length ? t('ich wersje i pomysły; Twoje zostają, jak są') : null, cudze.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p))),
       !st.wszystko && (jego.length > 12 || cudze.length > 12) ? h('button', { class: 'btn mini ghost', type: 'button', onclick: () => { st.wszystko = 1; c.save(); rysuj(); } }, t('Pokaż wszystkie prace ({0})', prace.length)) : null,

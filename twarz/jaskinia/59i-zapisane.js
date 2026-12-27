@@ -1,5 +1,5 @@
 /* ---------- where his work is, said beside its name (27 Dec 2026, Opus czatu) ----------
-   Zwornik's crew and a strange hand, 27 Dec: a tool that saves by itself never says so, and one has to believe it. One quiet word stands in the head of the window: „zapisane tutaj” (this browser) or „zapisane w Jaskini”.
+   Zwornik's crew and a strange hand, 27 Dec: a tool that saves by itself never says so, and one has to believe it. One quiet word stands in the head of the window: „zapisane w przeglądarce” (this browser) or „zapisane w Jaskini”.
    It does not blink with every stroke: a save that takes less than a second is not told at all. What must be told is the other thing, in the colour of a warning: that the work is NOT kept, and why. */
 const ZAPIS_CICHO = 900;
 function zapisJak(p) {
@@ -7,7 +7,7 @@ function zapisJak(p) {
   const ile = p.d.kroki.length || p.d.cofniete.length, o = p.kiedy ? ' ' + t('Ostatnio o {0}.', pracaGodzina(p.kiedy)) : '';
   if (p.bezZapisu) return { z: 'nie', n: t('nie zapisuje'), o: t('To okno pokazuje początek i niczego nie zapisuje, bo praca się nie wczytała. Ona sama leży nietknięta.') };
   if (p.l && p.moge) { // it lives in the house
-    if (!p.l.gotowe) return { z: 'tu', n: t('zapisane tutaj'), o: t('Bez połączenia z domem. To, co robisz, zostaje w tej przeglądarce i wejdzie do Jaskini, gdy połączenie wróci.') + o };
+    if (!p.l.gotowe) return { z: 'tu', n: t('zapisane w przeglądarce'), o: t('Bez połączenia z domem. To, co robisz, zostaje w tej przeglądarce i wejdzie do Jaskini, gdy połączenie wróci.') + o };
     if (p.u && p.u.czeka) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch idzie do Jaskini.') };
     return { z: 'dom', n: t('zapisane w Jaskini'), o: (p.punktBlad ? t('Każdy ruch jest w domu, ale osobna wersja nie powstała: {0}', p.punktBlad) : t('Każdy Twój ruch jest już w domu. Na telefonie i na drugim komputerze ta praca jest taka sama.')) + o };
   }
@@ -15,7 +15,7 @@ function zapisJak(p) {
   if (zywaBezBazy) return { z: 'nie', n: t('nie zapisane'), o: t('Ta przeglądarka nie daje miejsca na zapis. Praca zniknie z zamknięciem karty, chyba że zostawisz ją w Jaskini.') };
   if (p.zapisZle) return { z: 'nie', n: t('nie zapisane'), o: t('Przeglądarka odmówiła zapisu: {0}. Praca stoi na ekranie; spróbuję przy następnym ruchu.', p.zapisZle) };
   if (p.brudna) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch zapisuje się w tej przeglądarce.') };
-  return { z: 'tu', n: t('zapisane tutaj'), o: t('Leży w tej przeglądarce i zostaje po zamknięciu okna. „Zostaw w Jaskini”, a będzie też na innych Twoich urządzeniach.') + o };
+  return { z: 'tu', n: t('zapisane w przeglądarce'), o: t('Leży w tej przeglądarce i zostaje po zamknięciu okna. „Zostaw w Jaskini”, a będzie też na innych Twoich urządzeniach.') + o };
 }
 function zapisZnak(c, p) {
   const e = LIVE.get(c.id); if (!e || e.zywa !== p.klucz || L.wins[c.id]?.st.oglad) return [];
