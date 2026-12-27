@@ -25,9 +25,11 @@ function zapisZnak(c, p) {
   e.zapisStoi = x ? x.z : ''; if (!x || (phone && x.z !== 'nie')) return [];
   return [h('span', { class: 'ok-zapis', 'data-z': x.z, title: x.o, 'aria-label': x.n + '. ' + x.o }, icon(x.z === 'nie' ? 'close' : 'check', 12), h('span', { class: 'ok-opis', text: x.n }))];
 }
+// silence is counted from the last answer, not from the first move: in a room something is on its way through the whole of a long stroke, though the house answers every moment (Opus Code, 27 Dec: ten jumps of the word in five strokes)
+function zapisCisza(p) { p.zapisT = 0; const c = Date.now() - (p.zapisOk || 0); if (c >= 0 && c < ZAPIS_CICHO) p.zapisT = setTimeout(() => zapisCisza(p), ZAPIS_CICHO - c); else zapisPokaz(p, zapisJak(p)); }
 /* the work has moved or has just been saved: the word in every window on it follows in place, so the head is not built anew at every stroke */
 function zapisRusz(p) {
-  const x = zapisJak(p); if (x && x.z === 'idzie') { if (!p.zapisT) p.zapisT = setTimeout(() => { p.zapisT = 0; zapisPokaz(p, zapisJak(p)); }, ZAPIS_CICHO); return; }
+  const x = zapisJak(p); if (x && x.z === 'idzie') { if (!p.zapisT) p.zapisT = setTimeout(() => zapisCisza(p), ZAPIS_CICHO); return; }
   clearTimeout(p.zapisT); p.zapisT = 0; p.zapisBylo = x; zapisPokaz(p, x);
 }
 function zapisPokaz(p, x) {

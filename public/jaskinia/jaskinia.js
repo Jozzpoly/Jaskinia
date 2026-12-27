@@ -20936,7 +20936,7 @@ function zywaZapisz(p, zegnaj) {
     };
     if (zegnaj && !p.obca) poloz(); // the page is going: there may be no time for a question
     else { const g = zegar.get(p.klucz); g.onsuccess = () => { if (!g.result || g.result.kiedy <= p.kiedy || p.l) { poloz(); return; } const r = prace.get(p.klucz); r.onsuccess = () => { try { if (r.result && r.result.zapis) zywaScal(p, r.result); poloz(); } catch (err) { zle(err); } }; }; }
-    tx.oncomplete = () => { p.zapisZle = null; if (typeof zapisRusz === 'function') zapisRusz(p); if (ZYWA_BC) ZYWA_BC.postMessage({ klucz: p.klucz, kiedy: p.kiedy }); };
+    tx.oncomplete = () => { p.zapisZle = null; p.zapisOk = Date.now(); if (typeof zapisRusz === 'function') zapisRusz(p); if (ZYWA_BC) ZYWA_BC.postMessage({ klucz: p.klucz, kiedy: p.kiedy }); };
     tx.onabort = () => zle(tx.error); // a full disk is told here, after the call, never by an exception
     if (zegnaj && tx.commit) tx.commit();
   } catch (err) { if (err && err.name === 'InvalidStateError') zywaBaza = zywaBazaP = null; zle(err); }
@@ -21534,7 +21534,7 @@ function zywaZPokoju(p, delta, s) {
     if (s.skad === 'ruch' && !s.samo && !s.moj && s.kto && s.kto !== 'ja' && s.krok && !s.cofa) zywaPowiedzCudzy(p, s);
   }
   else if (s.kiedy && s.kiedy.length) zywaPowiedz(p, { type: 'praca-kiedy', kiedy: s.kiedy, chwila: s.chwila }); // his own move, now in the house: since when its parts are as they are
-  p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(400, (p.koszt || 0) * 20)); zywaGuziki(p); if (typeof zapisRusz === 'function') zapisRusz(p);
+  p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(400, (p.koszt || 0) * 20)); zywaGuziki(p); if (s.moj) p.zapisOk = Date.now(); if (typeof zapisRusz === 'function') zapisRusz(p);
 }
 /* somebody else did something in the work under his eyes: said once for a row of steps, with the way to take it back */
 function zywaPowiedzCudzy(p, s) {
@@ -33535,9 +33535,11 @@ function zapisZnak(c, p) {
   e.zapisStoi = x ? x.z : ''; if (!x || (phone && x.z !== 'nie')) return [];
   return [h('span', { class: 'ok-zapis', 'data-z': x.z, title: x.o, 'aria-label': x.n + '. ' + x.o }, icon(x.z === 'nie' ? 'close' : 'check', 12), h('span', { class: 'ok-opis', text: x.n }))];
 }
+// silence is counted from the last answer, not from the first move: in a room something is on its way through the whole of a long stroke, though the house answers every moment (Opus Code, 27 Dec: ten jumps of the word in five strokes)
+function zapisCisza(p) { p.zapisT = 0; const c = Date.now() - (p.zapisOk || 0); if (c >= 0 && c < ZAPIS_CICHO) p.zapisT = setTimeout(() => zapisCisza(p), ZAPIS_CICHO - c); else zapisPokaz(p, zapisJak(p)); }
 /* the work has moved or has just been saved: the word in every window on it follows in place, so the head is not built anew at every stroke */
 function zapisRusz(p) {
-  const x = zapisJak(p); if (x && x.z === 'idzie') { if (!p.zapisT) p.zapisT = setTimeout(() => { p.zapisT = 0; zapisPokaz(p, zapisJak(p)); }, ZAPIS_CICHO); return; }
+  const x = zapisJak(p); if (x && x.z === 'idzie') { if (!p.zapisT) p.zapisT = setTimeout(() => zapisCisza(p), ZAPIS_CICHO); return; }
   clearTimeout(p.zapisT); p.zapisT = 0; p.zapisBylo = x; zapisPokaz(p, x);
 }
 function zapisPokaz(p, x) {

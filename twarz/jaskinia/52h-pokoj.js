@@ -121,7 +121,7 @@ function zywaZPokoju(p, delta, s) {
     if (s.skad === 'ruch' && !s.samo && !s.moj && s.kto && s.kto !== 'ja' && s.krok && !s.cofa) zywaPowiedzCudzy(p, s);
   }
   else if (s.kiedy && s.kiedy.length) zywaPowiedz(p, { type: 'praca-kiedy', kiedy: s.kiedy, chwila: s.chwila }); // his own move, now in the house: since when its parts are as they are
-  p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(400, (p.koszt || 0) * 20)); zywaGuziki(p); if (typeof zapisRusz === 'function') zapisRusz(p);
+  p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(400, (p.koszt || 0) * 20)); zywaGuziki(p); if (s.moj) p.zapisOk = Date.now(); if (typeof zapisRusz === 'function') zapisRusz(p);
 }
 /* somebody else did something in the work under his eyes: said once for a row of steps, with the way to take it back */
 function zywaPowiedzCudzy(p, s) {

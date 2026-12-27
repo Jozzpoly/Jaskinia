@@ -552,7 +552,7 @@ function zywaZapisz(p, zegnaj) {
     };
     if (zegnaj && !p.obca) poloz(); // the page is going: there may be no time for a question
     else { const g = zegar.get(p.klucz); g.onsuccess = () => { if (!g.result || g.result.kiedy <= p.kiedy || p.l) { poloz(); return; } const r = prace.get(p.klucz); r.onsuccess = () => { try { if (r.result && r.result.zapis) zywaScal(p, r.result); poloz(); } catch (err) { zle(err); } }; }; }
-    tx.oncomplete = () => { p.zapisZle = null; if (typeof zapisRusz === 'function') zapisRusz(p); if (ZYWA_BC) ZYWA_BC.postMessage({ klucz: p.klucz, kiedy: p.kiedy }); };
+    tx.oncomplete = () => { p.zapisZle = null; p.zapisOk = Date.now(); if (typeof zapisRusz === 'function') zapisRusz(p); if (ZYWA_BC) ZYWA_BC.postMessage({ klucz: p.klucz, kiedy: p.kiedy }); };
     tx.onabort = () => zle(tx.error); // a full disk is told here, after the call, never by an exception
     if (zegnaj && tx.commit) tx.commit();
   } catch (err) { if (err && err.name === 'InvalidStateError') zywaBaza = zywaBazaP = null; zle(err); }
