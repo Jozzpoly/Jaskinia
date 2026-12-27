@@ -21,9 +21,11 @@ test('ta sama ręka i to samo ziarno dają te same piksele, a inne ziarno inne',
 test('pierwszy odcisk pociągnięcia jest tym, który stał pod kursorem', () => {
   const o = { los: 41, kat: -0.4, duzy: 7 }, pod = ruszPedzel(PEDZLE.zdzbla, o).dalej([10, 10]), r = ruszPedzel(PEDZLE.zdzbla, o), pierwszy = r.dalej([10, 10]); r.dalej([20, 10]); assert.deepEqual(pierwszy, pod);
 });
-test('źdźbła kładą się tam, dokąd idzie ręka', () => {
-  const os = (dx, dy) => { const r = ruszPedzel(PEDZLE.zdzbla, { los: 3, rozrzut: 0, duzy: 9, gestosc: 60, wahanie: 0 }), l = []; for (let i = 0; i <= 60; i++) l.push(r.dalej([i * dx, i * dy])); let xx = 0, yy = 0; for (const s of l.slice(20)) { if (!s.length) continue; const g = s.filter((q) => q[2] > -2), mx = g.reduce((a, q) => a + q[0], 0) / g.length, my = g.reduce((a, q) => a + q[1], 0) / g.length; for (const q of g) { xx += (q[0] - mx) ** 2; yy += (q[1] - my) ** 2; } } return xx / yy; };
-  assert.ok(os(1, 0) > 2.5, 'w poziomie ' + os(1, 0)); assert.ok(os(0, 1) < 0.4, 'w pionie ' + os(0, 1));
+test('źdźbła kładą się tam, dokąd idzie ręka, a kępka rośnie w górę i tylko się pochyla', () => {
+  // dokąd od ciemnej nasady (ton -1) sięgają jasne czubki (ton 1 i więcej), średnio po odciskach
+  const ku = (id, dx, dy) => { const r = ruszPedzel(PEDZLE[id], { los: 3, rozrzut: 0, duzy: 9, gestosc: 60, wahanie: 0 }), l = []; for (let i = 0; i <= 60; i++) l.push(...r.dalej([i * dx, i * dy])); const sr = (f) => { const q = l.filter(f); return [q.reduce((a, x) => a + x[0], 0) / q.length, q.reduce((a, x) => a + x[1], 0) / q.length]; }, a = sr((q) => q[5] > 5 && q[2] === -1), b = sr((q) => q[5] > 5 && q[2] > 0), v = [b[0] - a[0], b[1] - a[1]], d = Math.hypot(...v); return v.map((x) => x / d); };
+  for (const [id, x] of [['zdzbla', 0.5], ['kepka', 0.2]]) { const w = ku(id, 1, 0), z = ku(id, -1, 0), g = ku(id, 0, -1); assert.ok(w[0] > x && w[1] < -0.3, id + ' w prawo ' + w); assert.ok(z[0] < -x && z[1] < -0.3, id + ' w lewo ' + z); assert.ok(Math.abs(g[0]) < 0.35 && g[1] < -0.9, id + ' w górę ' + g); }
+  assert.ok(ku('kepka', 0, 1)[1] < -0.8, 'kępka rośnie w górę także, gdy ręka idzie w dół');
 });
 test('jeden ruch niesie barwę i relief; plamy reliefu nie ruszają', () => {
   for (const [n, p] of Object.entries(PEDZLE)) { const l = rozsyp(p, { w: 32, h: 32, los: 2 }); assert.ok(l.length > 5, n); assert.ok(l.every((q) => Number.isInteger(q[0]) && Number.isInteger(q[1]) && Math.abs(q[2]) <= 4 && Math.abs(q[3]) <= 8), n); assert.equal(l.some((q) => q[3] !== 0), !p.bezReliefu, n); }
@@ -65,4 +67,8 @@ test('cegły, deski, płytki, bruk, dachówki i krata zachowują układ, trawa i
   // fuga zostaje fugą: średnia każdego wiersza odmiany jest taka jak we wzorze. Bez układu cegły rozsypywały się w gruz (wersja z 26 XII, 19:04)
   const c = zKafla('cegla'), wiersze = (S) => Math.max(...Array.from({ length: 32 }, (_, y) => { let a = 0, b = 0; for (let x = 0; x < 32; x++) { a += c(S[y * 32 + x])[3] / 32; b += c(y * 32 + x)[3] / 32; } return Math.abs(a - b); })), S = wiecejTakich(32, 32, c, { los: 4 }), gruz = wiecejTakich(32, 32, c, { los: 4, kroki: [] });
   assert.ok(wiersze(S) < 0.06, 'z układem ' + wiersze(S)); assert.ok(wiersze(gruz) > 0.15, 'bez układu ' + wiersze(gruz)); assert.ok([...S].filter((q, i) => q !== i).length > 300, 'a cegły i tak zamieniają się miejscami');
+});
+test('trawa ma pięć tonów, a z pięciu metrów nie widać kratki co metr', () => { // na nagraniu z 26 XII jego trawa, a potem nasza, miały po dziewięć tonów i plamę, która wracała w każdym kaflu
+  for (const id of ['zdzbla', 'kepka']) for (const los of [1, 4, 9]) { const t = new Set([0, ...rozsyp(PEDZLE[id], { w: 32, h: 32, los }).map((q) => q[2])]); assert.ok(t.size <= 5, id + ' tony ' + [...t]); }
+  for (const los of [1, 2, 3, 4, 5]) { const k = zPrzepisu('darn', { los }), L = []; for (let y = 0; y < 32; y++) for (const z of k.px[String(y).padStart(2, '0')]) L.push(lab(k.barwy[z])[0]); const S = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { let s = 0; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) s += L[(j * 8 + y) * 32 + i * 8 + x]; S.push(s / 64); } const m = S.reduce((a, b) => a + b) / 16, o = Math.sqrt(S.reduce((a, b) => a + (b - m) ** 2, 0) / 16); assert.ok(Object.keys(k.barwy).length <= 5 && o < 0.02, `darń ${los}: ${Object.keys(k.barwy).length} barw, plama ${o.toFixed(4)}`); }
 });
