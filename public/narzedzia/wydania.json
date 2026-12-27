@@ -105,7 +105,7 @@
       "rzecz": "pn6mq95qmq4d5zkpbvrynk65e4",
       "plik": "tekstury/guest.html",
       "od": "5efdf813f20eef58d8f732b2350cfc55d5de4c1fea769a6a2d37214efa549d02",
-      "co": "Model wchodzi z każdego pliku, w jakim go masz: .gltf, .glb, .bbmodel albo .obj, także razem z obrazkami, które leżą obok niego. Łapiesz go w „Materiałach” i puszczasz tutaj albo klikasz tam „Maluj”. Malujesz wprost na bryle, a wraca ten sam plik, w którym zmienił się tylko Twój obrazek. Model bez tekstury dostaje czystą i też da się go malować.",
+      "co": "Barwę wybierasz teraz na mapie: wszystkie naraz, a przez wybraną biegnie kreska od cienia do światła i jednym klikiem dokładasz cały rząd. Szukanie niczego nie przemalowuje. „W kaflu” zmienia to, co leży: ręka nad „Jesień” albo „Mróz” pokazuje cały kafel w tym nastroju. Model wchodzi z każdego pliku, w jakim go masz: .gltf, .glb, .bbmodel albo .obj.",
       "kto": "Opus Code",
       "format": "tekstury/1",
       "czyta": [
