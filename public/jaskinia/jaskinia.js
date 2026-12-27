@@ -8130,10 +8130,10 @@ const EN = {
   'materiał': ['material', 'materials'], 'plik': ['file', 'files'], 'trójkąt': ['triangle', 'triangles'], 'animacja': ['animation', 'animations'],
   'Studio': 'Studio', 'Otwórz': 'Open',
   'Dodaj cały folder: modele z ich teksturami, reszta plików zostaje nietknięta': 'Add a whole folder: models with their textures; other files are left alone', 'Folder': 'Folder',
-  'W tym folderze nie ma modeli (.bbmodel, .glb, .gltf, .obj).': 'There are no models in this folder (.bbmodel, .glb, .gltf, .obj).', 'Wczytuję folder…': 'Reading the folder…', 'Wczytuję {0} z {1}: {2}': 'Reading {0} of {1}: {2}',
+  'W tym folderze nie ma modeli (.bbmodel, .glb, .gltf, .obj, .vox).': 'There are no models in this folder (.bbmodel, .glb, .gltf, .obj, .vox).', 'Wczytuję folder…': 'Reading the folder…', 'Wczytuję {0} z {1}: {2}': 'Reading {0} of {1}: {2}',
   'pliki .bbmodel, modele .glb, .gltf, .obj (z plikami obok) albo obrazki': '.bbmodel files, .glb, .gltf, .obj models (with the files beside them) or pictures',
   'Upuść tu pliki z Blockbencha (.bbmodel, prosto z zapisu) albo eksporty z Blockbencha i Blendera: .glb, .gltf (z .bin i teksturami obok), .obj (z .mtl). Zobaczysz je w świetle, przy człowieku 1,8 m, i wejdziesz do środka.': 'Drop files from Blockbench here (.bbmodel, straight from your save) or exports from Blockbench and Blender: .glb, .gltf (with the .bin and textures beside it), .obj (with its .mtl). You will see them in light, next to a 1.8 m person, and step inside.',
-  'Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj, .aseprite, .psd i obrazki.': 'Not taking this here: {0}. Materials are .bbmodel, .glb, .gltf, .obj, .aseprite, .psd and pictures.',
+  'Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj, .vox, .aseprite, .psd i obrazki.': 'Not taking this here: {0}. Materials are .bbmodel, .glb, .gltf, .obj, .vox, .aseprite, .psd and pictures.',
   'przeciągnij myszą, żeby się rozejrzeć; WASD idzie': 'drag with the mouse to look around; WASD walks',
   'Nowe w v6: Materiały. Upuść swój model z Blockbencha albo Blendera, zobacz go w skali przy człowieku i wejdź do środka.': 'New in v6: Materials. Drop your model from Blockbench or Blender, see it at scale next to a person, and step inside.',
   'Twoje modele i tekstury: upuść pliki, zobacz je w świetle, sprawdź skalę przy człowieku 1,8 m i wejdź do środka.': 'Your models and textures: drop the files, see them in light, check the scale against a 1.8 m person, and step inside.',
@@ -19952,7 +19952,7 @@ function graPyta(e, d) {
    that very tile into the hand on the island, and „Popraw” leads back to it. A work he has not left in the house has no name to give (`rzecz: null`), only what he had in his hand (the idea of Opus Code, 26 Dec) */
 function oknoOtwarteZ(e, id, mowi) {
   const z = e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, dom = z && (z.dom || z.zrodlo); if (id === e.id) return;
-  const m = { type: 'otwarte-z', rzecz: (dom && dom.id) || null, format: (z && z.format) || null, mowi: mowi && typeof mowi === 'object' && JSON.stringify(mowi).length < 900 ? mowi : null }; if (!m.rzecz && !m.mowi) return; let n = 0; const reka = rekaWOknie(e) || Date.now() - (arr(e.otwieralo).at(-1) || 0) < 15000;
+  const m = { type: 'otwarte-z', rzecz: (dom && dom.id) || null, format: (z && z.format) || null, gosc: (e.gosc && e.gosc.id) || null, mowi: mowi && typeof mowi === 'object' && JSON.stringify(mowi).length < 900 ? mowi : null }; if (!m.rzecz && !m.mowi) return; let n = 0; const reka = rekaWOknie(e) || Date.now() - (arr(e.otwieralo).at(-1) || 0) < 15000;
   const daj = () => { const x = LIVE.get(id); if (!L.wins[id]) return; if (x && x.zywa) { if (reka) { m.reka = true; x.rekaT = Date.now(); x.rekaGdzieIndziej = false; } /* one click, two windows: what the second answers is still that click („Maluj” on the island: the textures leave their work in the house and say so; Opus of the chat, 27 Dec) */ liveTalk(x, m); } else if (n++ < 100) setTimeout(daj, 200); }; daj(); // a tool that has opened its work is there to hear it
 }
 /* „Na wyspę” when no island stands on the desk: the one he made last, in the house or in this browser only, and a new one only when there is none. An outside hand painted its own island, closed the window, sent a
@@ -19970,7 +19970,7 @@ function oknoUslugi(e, d, nazwa) {
     // a work in its own tool, or in another one that reads its format, and nothing else: a talk, a project or an older version of a game is not for a tool to put before him
     rzGet('/api/srodowisko/rzecz?id=' + d.rzecz).then(x => (x.d && x.d.rzecz && linkRodzaj(x.d.rzecz) === 'siedlisko' ? rzeczZAdresu(d.rzecz + (typeof d.narzedzie === 'string' && GOSC_ID.test(d.narzedzie) ? '~' + d.narzedzie : '')) : null)).then(id => { if (!id) { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); oknoOtwarteZ(e, id, d.mowi); odp(true, { okno: id }); }, err => odp(false, err && err.message || err)); return true;
   }
-  if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } if (d.ostatnia === true && d.obok === true) { if (!zywaWolnoOtworzyc(e)) { odp(false, t('rzecz z domu otwiera tylko kliknięcie w tym oknie')); return true; } oknoOstatniej(d.typ).then(id => { if (typeof id !== 'string') { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); oknoOtwarteZ(e, id, d.mowi); odp(true, null); }, err => odp(false, err && err.message || err)); return true; } const id = openWinOfType(d.typ); if (d.obok === true && !phone && typeof id === 'string' && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); if (typeof id === 'string') oknoOtwarteZ(e, id, d.mowi); odp(true, null); return true; } // obok: both in full view, like a thing opened beside
+  if (d.type === 'open') { if (typeof d.typ !== 'string' || !(Object.hasOwn(TYPES, d.typ) || (d.ostatnia === true && d.obok === true && d.typ.startsWith(OKNO_PREF) && niesStoi(d.typ))) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } if (d.ostatnia === true && d.obok === true) { if (!zywaWolnoOtworzyc(e)) { odp(false, t('rzecz z domu otwiera tylko kliknięcie w tym oknie')); return true; } oknoOstatniej(d.typ).then(id => { if (typeof id !== 'string') { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); oknoOtwarteZ(e, id, d.mowi); odp(true, null); }, err => odp(false, err && err.message || err)); return true; } const id = openWinOfType(d.typ); if (d.obok === true && !phone && typeof id === 'string' && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); if (typeof id === 'string') oknoOtwarteZ(e, id, d.mowi); odp(true, null); return true; } // obok: both in full view, like a thing opened beside
   if (d.type === 'menu') { oknoMenuZOkna(e, d, odp); return true; }
   if (d.type === 'materialy') { if (!rekaNiedawno(e)) { odp(false, t('to otwiera tylko kliknięcie w tym oknie')); return true; } niesZMaterialow(e, d, odp); return true; } // 58e-z-okna.js
   if (d.type === 'toast') {
@@ -28090,7 +28090,7 @@ function bbModel(j, mgr, missing) {
    same name makes a new version of that material, never a silent replacement. Orientation and scale are the material's
    defaults (non-destructive), checked against a body 1.8 m tall. Nothing here enters layout undo; deleting is soft. */
 const MDB = 'jaskinia-materialy';
-const MAT_MODEL = /\.(glb|gltf|obj|bbmodel)$/i, MAT_PIC = /\.(png|jpe?g|webp|gif|bmp|tga|aseprite|ase|psd|psb)$/i, MAT_SIDE = /\.(bin|mtl|png|jpe?g|webp|gif|bmp|tga|ktx2|aseprite|ase|psd|psb)$/i;
+const MAT_MODEL = /\.(glb|gltf|obj|bbmodel|vox)$/i, MAT_PIC = /\.(png|jpe?g|webp|gif|bmp|tga|aseprite|ase|psd|psb)$/i, MAT_SIDE = /\.(bin|mtl|png|jpe?g|webp|gif|bmp|tga|ktx2|aseprite|ase|psd|psb)$/i;
 /* His own files from Aseprite and Photoshop, without an export. The library shows their picture (a PNG kept beside them), and a tool gets both: the one that reads the file itself takes its frames and their time, any other
    takes the picture. A very big one stays on his disk, and only its picture comes in */
 const MAT_ZRODLO = /\.(aseprite|ase|psd|psb)$/i, MAT_ZRODLO_MAX = 20 * 1024 * 1024; let matZrMod = null;
@@ -28324,8 +28324,9 @@ async function matLoad(m) {
       const ext = extOf(m.main.name), bl = await glownyBlob(m);
       if (ext === 'bbmodel') {
         obj = bbModel(JSON.parse(await bl.text()), mgr, missing);
-      } else if (ext === 'glb' || ext === 'gltf') {
-        const data = ext === 'glb' ? await bl.arrayBuffer() : await bl.text();
+      } else if (ext === 'glb' || ext === 'gltf' || ext === 'vox') {
+        let data = ext === 'glb' ? await bl.arrayBuffer() : ext === 'vox' ? null : await bl.text();
+        if (ext === 'vox') { const { zVox } = await import(new URL('/jaskinia/vox.mjs', location.href).href); data = JSON.stringify(zVox(new Uint8Array(await bl.arrayBuffer()), m.main.name).json); }
         const loader = new GLTFLoader(mgr);
         // in claude.ai a page may not fetch() its own blob: URLs, which GLTFLoader's ImageBitmapLoader does for every
         // texture; an <img> may show them, so there the pictures go through TextureLoader
@@ -28508,7 +28509,7 @@ async function matImport(files, from = 'plik', label, onStep) {
     // the main file's companions: for a .gltf its buffers and pictures, for an .obj its .mtl and the .mtl's pictures,
     // each found by its path beside the file that names it (sideFor)
     let deps = zr && MAT_ZRODLO.test(main.name) ? [await store(png)] : [];
-    if (job.kind === 'model' && extOf(main.name) !== 'glb') {
+    if (job.kind === 'model' && extOf(main.name) !== 'glb' && extOf(main.name) !== 'vox') {
       const txt = await job.main.blob.text();
       const wanted = []; // { uri, from }
       if (extOf(main.name) === 'gltf') { try { const j = JSON.parse(txt); for (const x of [...(j.buffers || []), ...(j.images || [])]) if (x.uri && !/^data:/.test(x.uri)) wanted.push({ uri: uriOf(x.uri), from: job.main }); } catch { /* the loader will say */ } }
@@ -28670,7 +28671,7 @@ function renderMaterialy(box, c) {
   view.append(cap, vers, bar, msg, empty, dropHint);
   const grid = h('div', { class: 'mt-grid', role: 'listbox', 'aria-label': t('Materiały') });
   const count = h('span', { class: 'mt-count' });
-  const input = h('input', { type: 'file', multiple: true, hidden: true, accept: '.bbmodel,.glb,.gltf,.obj,.mtl,.bin,.png,.jpg,.jpeg,.webp,.gif,.aseprite,.ase,.psd,.psb' });
+  const input = h('input', { type: 'file', multiple: true, hidden: true, accept: '.bbmodel,.glb,.gltf,.obj,.vox,.mtl,.bin,.png,.jpg,.jpeg,.webp,.gif,.aseprite,.ase,.psd,.psb' });
   const addB = h('button', { class: 'jk-tb mt-add', type: 'button', title: t('Dodaj pliki z dysku (albo upuść je gdziekolwiek w Jaskini)'), onclick: () => input.click() }, icon('plus', 12), h('span', { text: t('Dodaj') }));
   // a whole folder at once (Blockbench's saves): its models with their pictures; files of other kinds are not read
   const dirIn = h('input', { type: 'file', multiple: true, hidden: true, webkitdirectory: '', class: 'mt-dirin' });
@@ -28875,7 +28876,7 @@ function renderMaterialy(box, c) {
   dirIn.addEventListener('change', async () => {
     const all = [...dirIn.files]; dirIn.value = '';
     const fs = all.filter(f => !/(^|\/)(node_modules|\.git)\//.test(f.webkitRelativePath || '') && (MAT_MODEL.test(f.name) || MAT_SIDE.test(f.name)));
-    if (!fs.some(f => MAT_MODEL.test(f.name))) { jtoast(t('W tym folderze nie ma modeli (.bbmodel, .glb, .gltf, .obj).')); return; }
+    if (!fs.some(f => MAT_MODEL.test(f.name))) { jtoast(t('W tym folderze nie ma modeli (.bbmodel, .glb, .gltf, .obj, .vox).')); return; }
     say(t('Wczytuję folder…'));
     const res = await matImport(fs, 'folder', null, (i, n, name) => say(t('Wczytuję {0} z {1}: {2}', i, n, name)));
     say('');
@@ -28956,7 +28957,7 @@ function matDropAnywhere() {
     e.preventDefault(); // a dropped file never navigates away from Jaskinia
     const zywe = dyskUpuszczone(e.dataTransfer), fs = [...e.dataTransfer.files], hs = await zywe;
     if (hs.some(q => q.kind === 'directory')) { openWinOfType('materialy', { w: 0.7, h: 0.82 }); for (const q of hs) await dyskDodaj(q); return; }
-    if (!fs.some(f => MAT_MODEL.test(f.name) || MAT_PIC.test(f.name))) { jtoast(t('Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj, .aseprite, .psd i obrazki.', fs.map(f => f.name).slice(0, 3).join(', '))); return; }
+    if (!fs.some(f => MAT_MODEL.test(f.name) || MAT_PIC.test(f.name))) { jtoast(t('Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj, .vox, .aseprite, .psd i obrazki.', fs.map(f => f.name).slice(0, 3).join(', '))); return; }
     const id = openWinOfType('materialy', { w: 0.7, h: 0.82 }); // the one already open comes forward, or a new one
     const res = await matImport(fs); if (hs.length && res.done.some(x => !x.error)) dyskDodaj(hs.filter(q => dyskZnany(q.name)), true);
     const first = matSay(res, null);
@@ -29929,6 +29930,7 @@ const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PR
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'auto-maluje', kiedy: '2026-12-27T14:30:00+01:00', kto: 'Opus Code', co: 'Malujesz koło, a auto na nim jedzie', zdanie: 'W „Aucie z części” kliknij „Maluj” i wybierz koło albo ramę. Model staje obok w „Teksturach”, a każda kreska jest na aucie od razu, także w czasie jazdy. Zapis w Blockbenchu wchodzi na nie tak samo, z folderu na żywo.', link: '/rzecz/jv-na-duzej-wyspie-gbhxrw7nz8s4fca6qrepssthrf', obraz: 'auto-maluje', moje: 1 },
   { id: 'skorki', kiedy: '2026-12-27T13:00:00+01:00', kto: 'Opus czatu', co: 'Jeden model, osiem malowań', zdanie: 'W „Teksturach” model dostaje skórki: inny lakier, błoto, śnieg, rdza, a cienie i światła zostają Twoje. Ręka nad obrazkiem pokazuje ją na całym modelu, a to, co domalujesz na oryginale, dochodzi do wszystkich.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'skorki' },
   { id: 'wiadro-sciana', kiedy: '2026-12-27T12:59:00+01:00', kto: 'Opus czatu', co: 'Wiadro bierze całą ścianę modelu', zdanie: 'Na modelu wiadro i różdżka biorą ścianę albo całą bryłę, a nie pasek jednej barwy, i pokazują to, zanim klikniesz. Drugi klik w wiadro albo guziki obok zmieniają, ile bierze.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'wiadro-sciana' },
   { id: 'zywe-warstwy', kiedy: '2026-12-27T10:00:00+01:00', kto: 'Opus czatu', co: 'Błoto, śnieg i mech znają Twój model', zdanie: 'W „Teksturach” dokładasz warstwę, która wie, gdzie model ma dół, dach i krawędź. Wysokość błota łapiesz na bryle, gumka mówi „tu nie”, a pod spodem dalej malujesz. Działa też na kaflach.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'zywe-warstwy' },

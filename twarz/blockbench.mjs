@@ -1,4 +1,4 @@
-// Plik Blockbencha tam i z powrotem bez straty (25 XII 2026, Opus czatu): `import { czytajBb, zapiszBb } from 'jaskinia/blockbench'`. Od 27 XII to samo dla .gltf, .glb i .obj (Opus Code): czytajModel, zapiszModel, siatkaModelu niżej.
+// Plik Blockbencha tam i z powrotem bez straty (25 XII 2026, Opus czatu): `import { czytajBb, zapiszBb } from 'jaskinia/blockbench'`. Od 27 XII to samo dla .gltf, .glb i .obj (Opus Code): czytajModel, zapiszModel, siatkaModelu niżej. Od 27 XII także .vox z MagicaVoxel (Grok Bot): `zVox` składa glTF z paletą.
 // Jozz, 25 XII, 03:14: „edytora 3d nie będziemy jeszcze robić, ale import i expory z blockbencha”. Jego model wychodzi z Jaskini tym samym plikiem: zmienia się tylko obraz tej tekstury, którą namalował,
 // reszta zostaje co do znaku. Kształt rysuje 'jaskinia/modele'; tutaj są same obrazki, warstwy i zapis. Bez ekranu, więc ten sam kod sprawdza `node --test worker/blockbench.test.mjs`.
 //   const m = await czytajBb(tekst)      { json, nazwa, tekstury: [{ i, nazwa, w, h, kafel, klatki: [dalsze klatki animacji] } albo { i, nazwa, brak: 'dlaczego' }] }   kafel w formacie tekstury/1, z warstwami, jeżeli miał je w Blockbenchu
@@ -8,6 +8,7 @@
 //   const p = await jk.praca({ czyta: ['tekstury/1'], … }), m = p.stan.modele[0], o = await model(await plikBb(m, jk)), u = ubierz(THREE, o, gdzieModelu(m)); i w pętli rysowania u.odswiez(p.stan, gdzieModelu(m, p.stan, p.teraz())): każdy piksel, który ktoś maluje, i każda animacja w swoim tempie; gdy nic się nie zmieniło, nie kosztuje to nic
 import { NAJWIEKSZY, PUSTY, kafel, zWlasnymi, kafelZ, piksele, rozmiar, barwyKafla, warstwyKafla, cechy, klatkiZ, klatkaW, tempoZ, trwaZ, taktyZ } from './tekstury.mjs';
 import { naZnaki, tnijNaKlatki } from './warsztat-tekstur.mjs';
+import { toVox, zVox } from './vox.mjs';
 const przez = async (u8, s) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(s)).arrayBuffer());
 
 /* ---------- PNG ---------- */
@@ -170,7 +171,7 @@ function zObj(tekst, nazwa, obok, uzyte) {
 
 export async function czytajModel(bajty, nazwaPliku = '', obok = new Map()) {
   const imie = String(nazwaPliku).replace(/\.[^.]+$/, '').slice(0, 60) || 'model', uzyte = new Set(), lezy = new Map([...obok].map(([n, b]) => [plikowa(n), b])); let x, plik = nazwaPliku, ruszony = false;
-  if (/\.obj$/i.test(nazwaPliku) || (!toGlb(bajty) && /^\s*(#|v |o |g |mtllib |usemtl )/m.test(tekstZ(bajty.subarray(0, 400))) && !/^\s*\{/.test(tekstZ(bajty.subarray(0, 40))))) { x = zObj(tekstZ(bajty), imie, lezy, uzyte); plik = imie + '.gltf'; ruszony = true; } else x = otworzModel(bajty);
+  if (toVox(bajty, nazwaPliku)) { x = zVox(bajty, imie); plik = imie + '.gltf'; ruszony = true; } else if (/\.obj$/i.test(nazwaPliku) || (!toGlb(bajty) && /^\s*(#|v |o |g |mtllib |usemtl )/m.test(tekstZ(bajty.subarray(0, 400))) && !/^\s*\{/.test(tekstZ(bajty.subarray(0, 40))))) { x = zObj(tekstZ(bajty), imie, lezy, uzyte); plik = imie + '.gltf'; ruszony = true; } else x = otworzModel(bajty);
   if (x.rodzaj === 'bbmodel') return { ...(await czytajBb(tekstZ(bajty), nazwaPliku)), rodzaj: x.rodzaj, bin: null, bajty, plik, uzyte: [], bryly: x.json.elements.length };
   const j = x.json, wez = (o, typ) => { if (!o.uri || /^data:/.test(o.uri)) return true; const n = plikowa(o.uri), b = lezy.get(n); if (!b) return false; uzyte.add(n); o.uri = wDane(b, typ || typObrazu(b)); ruszony = true; return true; };
   for (const b of j.buffers || []) if (!wez(b, 'application/octet-stream')) throw new Error('potrzebuje pliku „' + plikowa(b.uri) + '”, który leżał obok niego. Upuść je razem');

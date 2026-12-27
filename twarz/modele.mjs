@@ -5,7 +5,7 @@
 //   const o = await model(plik, { kosci: true })     z kośćmi z pliku: o.getObjectByName('Socket_WheelCenter').position…, żeby amortyzator się ściskał, a wahacz chodził
 //   await wDomu()                                   które jego modele leżą w domu: [{ id, nazwa, rozmiar }]; plik bierzesz słowem jk.plik(id)
 //   await czesci(plik)                               z czego da się wybierać: [{ czesc, nazwa, rozmiar: [x, y, z], bryl }]
-// Bierze .bbmodel prosto z zapisu Blockbencha, .glb, .gltf (jeden plik) i .obj (sam kształt, w kolorze gliny: obrazki leżą obok niego, a tu jest jeden plik). Bryły o tym samym materiale wracają złączone, więc koło ze stu kostek to
+// Bierze .bbmodel prosto z zapisu Blockbencha, .glb, .gltf (jeden plik), .obj (sam kształt, w kolorze gliny: obrazki leżą obok niego, a tu jest jeden plik) i .vox z MagicaVoxel (staje się glTF z paletą). Bryły o tym samym materiale wracają złączone, więc koło ze stu kostek to
 // jedno, dwa rysowania. o.userData: { rodzaj, braki (obrazki, których w pliku nie było), animacje, gniazda: { nazwa: [x, y, z] } } (kości i puste grupy z pliku).
 // Czytnik Blockbencha to dokładnie ten z okna „Materiały” (twarz/jaskinia/56b-blockbench.js); wkleja go tu tools/twarz-zbuduj.mjs.
 import * as THREE from 'three';
@@ -13,9 +13,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as zKoscmi } from 'three/addons/utils/SkeletonUtils.js';
+import { toVox, zVox } from './vox.mjs';
 const swiat = () => ({ THREE });
 /*BLOCKBENCH*/
-export const ROZSZERZENIA = /\.(bbmodel|glb|gltf|obj)$/i;
+export const ROZSZERZENIA = /\.(bbmodel|glb|gltf|obj|vox)$/i;
 const bajty = async (p) => (p instanceof ArrayBuffer ? p : ArrayBuffer.isView(p) ? p.buffer.slice(p.byteOffset, p.byteOffset + p.byteLength) : p && typeof p.arrayBuffer === 'function' ? p.arrayBuffer() : Promise.reject(new Error('model: podaj plik albo jego bajty')));
 const ZNANE = [new WeakMap(), new WeakMap()]; // plik → jego odczyt, osobno gładki i ostry: ta sama półka, wybierana dziesięć razy, czyta się raz
 async function odczyt(p, ostre) { try { return await czytaj(p, ostre); } catch (x) { const s = String((x && x.message) || x); throw /^model: /.test(s) ? x : new Error('model: ten plik jest uszkodzony albo niepełny (' + s.slice(0, 120) + ')'); } }
@@ -29,8 +30,11 @@ async function czytaj(p, ostre) {
     const js = g.parser.json, ktory = (t) => { const n = t && g.parser.associations.get(t)?.textures, q = n === undefined ? null : (js.textures || [])[n]; return q ? q.extensions?.EXT_texture_webp?.source ?? q.source : undefined; };
     o.traverse((x) => { if (x.isMesh) for (const m of [].concat(x.material)) { const i = m && ktory(m.map); if (i !== undefined) Object.assign(m.userData, { tekstura: i, vDol: true }); } }); } // jedna bryła o pięciu materiałach to nie pięć części
   else if (json && Array.isArray(json.elements)) { rodzaj = 'bbmodel'; o = bbModel(json, mgr, braki); }
+  else if (toVox(u8, p && p.name)) { rodzaj = 'vox'; const g = zVox(u8, (p && p.name) || 'model'), js = g.json, loaded = await new Promise((ok, zle) => new GLTFLoader(mgr).parse(JSON.stringify(js), '', ok, zle)); o = loaded.scene; animacje = loaded.animations || []; wezly = new Set((js.nodes || []).map((n) => THREE.PropertyBinding.sanitizeNodeName(n.name || '')));
+    const ktory = (t) => { const n = t && loaded.parser.associations.get(t)?.textures, q = n === undefined ? null : (js.textures || [])[n]; return q ? q.extensions?.EXT_texture_webp?.source ?? q.source : undefined; };
+    o.traverse((x) => { if (x.isMesh) for (const m of [].concat(x.material)) { const i = m && ktory(m.map); if (i !== undefined) Object.assign(m.userData, { tekstura: i, vDol: true }); } }); }
   else if (!json && /^\s*(v|o|g|mtllib|usemtl)\s/m.test(tekst)) { rodzaj = 'obj'; for (const [, n] of tekst.matchAll(/^mtllib\s+(.+?)\s*$/gm)) braki.add(n.split(/[\\/]/).pop()); o = new OBJLoader(mgr).parse(tekst); o.traverse((x) => { if (x.isMesh) x.material = Array.isArray(x.material) ? x.material.map(() => bbLook(null)) : bbLook(null); }); }
-  else throw new Error('model: to nie jest .bbmodel, .glb, .gltf ani .obj');
+  else throw new Error('model: to nie jest .bbmodel, .glb, .gltf, .obj ani .vox');
   if (wDrodze > 0) await Promise.race([cisza, new Promise((ok) => setTimeout(ok, 6000))]);
   if (ostre) o.traverse((x) => { if (x.isMesh) for (const m of [].concat(x.material)) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap']) { const t = m && m[k]; if (!t || !t.isTexture) continue; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; if (t.image) t.needsUpdate = true; } });
   o.updateMatrixWorld(true); const gniazda = {}; o.traverse((x) => { if (x.name && !(x.name in gniazda) && (x.isBone || (!x.isMesh && !x.children.length))) gniazda[x.name] = x.getWorldPosition(new THREE.Vector3()).toArray(); });
