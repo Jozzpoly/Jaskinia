@@ -126,7 +126,7 @@
       "od": "55bc3e243c2cda6e82a9adaa849f13790cb7bb39a6b7300ea4fa4e87667c9593",
       "nazwa_w_domu": "Wyspa z ręki",
       "opis_w_domu": "Ciągniesz myszą, a z morza wyrasta wyspa. Plaża, trawa i skała robią się same, a każdy Twój ruch zostaje na liście i da się go złapać później. Sadzisz las, stawiasz chatę i wchodzisz do środka.",
-      "co": "Wyspa nie staje już w pół ruchu: zmiana wielkości kostki, marsz i puszczenie pędzla nie zatrzymują obrazu, bo ściany układają się obok, w osobnym wątku.",
+      "co": "Zanim klikniesz, widać, co padnie: ziemia pod ręką ma już nową farbę, a drzewa stoją tam, gdzie wyrosną. Tab zostawia samą wyspę.",
       "kto": "Opus (czat)",
       "format": "wyspa-z-reki/1",
       "czyta": [
