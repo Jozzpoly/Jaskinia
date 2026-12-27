@@ -21,7 +21,7 @@ test('Z1. kostka na ziemi: brzeg stoi przy brzegu, niebo widać z góry, a wysok
   const { q, na } = await pola([[[0, 0, 0], [12, 12, 12]]]); assert.ok(Math.abs(q.pix - 1) < 1e-6); assert.equal(q.dzieli, 1);
   assert.ok(Math.abs(q.brzeg[na(0, GORA, 0, 5)] - 0.5) < 0.01); assert.ok(Math.abs(q.brzeg[na(0, GORA, 2, 6)] - 2.5) < 0.01); assert.equal(q.brzeg[na(0, GORA, 6, 6)], 99);
   assert.ok(q.kat[na(0, GORA, 6, 6)] < 0.01 && q.niebo[na(0, GORA, 6, 6)] > 0.95); assert.ok(q.niebo[na(0, SPOD, 6, 6)] < 0.05 && q.kat[na(0, SPOD, 6, 6)] > 0.6);
-  assert.ok(q.wys[na(0, PRZOD, 5, 0)] > 0.94 && q.wys[na(0, PRZOD, 5, 11)] < 0.06); assert.deepEqual([q.odGory[na(0, PRZOD, 5, 0)], q.odGory[na(0, PRZOD, 5, 7)]], [0, 7]); assert.equal(q.zrodlo[na(0, PRZOD, 5, 7)], na(0, PRZOD, 5, 0));
+  assert.ok(q.wys[na(0, PRZOD, 5, 0)] > 0.94 && q.wys[na(0, PRZOD, 5, 11)] < 0.06); assert.deepEqual([q.odGory[na(0, PRZOD, 5, 0)], q.odGory[na(0, PRZOD, 5, 7)]], [0, 7]); assert.equal(q.zrodlo[na(0, PRZOD, 5, 7)], q.zrodlo[na(0, PRZOD, 5, 0)]); assert.notEqual(q.zrodlo[na(0, PRZOD, 5, 7)], q.zrodlo[na(0, PRZOD, 6, 7)]);
 });
 test('Z2. dwie kostki równo obok siebie nie mają między sobą krawędzi, a mała na dużej ma pod sobą kąt', async () => {
   const obok = await pola([[[0, 0, 0], [8, 8, 8]], [[8, 0, 0], [8, 8, 8]]]); assert.ok(obok.q.brzeg[obok.na(0, GORA, 7, 4)] > 3, 'szew w płaskim dachu to nie krawędź'); assert.ok(obok.q.brzeg[obok.na(0, GORA, 0, 4)] < 1);
@@ -52,6 +52,11 @@ test('Z8. każda reguła działa na kafel bez modelu, z reliefem i bez, i przech
   const s = stan(32, 32); for (let y = 0; y < 32; y++) kafel(s, 'k').px[String(y).padStart(2, '0')] = Array.from({ length: 32 }, (_, x) => (y % 8 === 0 || (x + (Math.floor(y / 8) % 2) * 8) % 16 === 0 ? 'c' : 'b')).join(''); const q = Z.polaKafla(s, kafel(s, 'k')); assert.ok(q.kat.some((v) => v > 0.2) && q.brzeg.some((v) => v < 1));
   for (const r of Object.keys(Z.REGULY)) { const w = Z.nowaZywa(s, 'k', r); Z.przelicz(s, 'k', w, q); assert.ok(ile(kafel(s, 'k').warstwy.find((x) => x.id === w)) > 8, r + ' coś kładzie'); kafel(s, 'k').warstwy.pop(); }
   const cegla = (j) => q.kat[j]; assert.equal(cegla(3 * 32 + 1) > 0, cegla(3 * 32 + 17) > 0); assert.equal(Z.nowaZywa(s, 'k', 'constructor'), null);
+});
+// Astra, 27 XII, na #526: ciągłość ściany bierze się z bryły, nie z obrazu
+test('Z9. dolna połowa muru przesunięta na obrazie nie dodaje śniegu w środku ściany, a prawdziwa szczelina tak', async () => {
+  const N = 64, mur = async (przesun, szczelina = 0) => { const bryla = [[[0, 8 + szczelina, 0], [8, 8, 8]], [[0, 0, 0], [8, 8, 8]]], uv = (n, s) => (s === PRZOD ? [8, 8 + n * (8 + przesun)] : [16 + s * 8, n * 8]), q = await Z.polaModelu(Z.brylaZ(obiekt(bryla, uv, N, N)), 0, N, N), a = stan(N, N), w = Z.nowaZywa(a, 'k', 'snieg', { los: 3, u: { ile: 100, strzep: 0, zwis: 3 } }); Z.przelicz(a, 'k', w, q); const d = piksele(a, kafel(a, 'k')); return Array.from({ length: 128 }, (_, p) => { const i = 8 + (p % 8) + (8 + Math.floor(p / 8) + (p < 64 ? 0 : przesun)) * N; return { od: q.odGory[i], rgb: d.slice(4 * i, 4 * i + 3).join(',') }; }); }, dol = (m) => m.slice(64).filter((v) => v.rgb !== '128,136,144').length;
+  const a = await mur(0), b = await mur(16), c = await mur(0, 0.25), d = await mur(16, 0.25); assert.deepEqual(a, b); assert.deepEqual(c, d); assert.equal(dol(a), 0); assert.equal(dol(c), 24); assert.deepEqual([a[68].od, c[68].od], [8, 0]);
 });
 
 /* ---------- osobne piksele ---------- */
