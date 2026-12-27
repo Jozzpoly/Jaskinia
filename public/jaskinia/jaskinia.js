@@ -8895,7 +8895,7 @@ const EN = {
   'puść: wstawi link do słowa': 'release: inserts the link into the word', 'to zakładka, na której jesteś': 'this is the tab you\'re on', 'puść: ikona na „{0}”': 'release: icon on “{0}”',
   'zatrzymaj: przejdziesz · puść: ikona na „{0}”': 'hold: you go there · release: icon on “{0}”', 'tu nie da się położyć': 'can\'t put it here', 'zatrzymaj: przejdziesz na „{0}”': 'hold: you go to “{0}”',
   'puść: do teczki „{0}”': 'release: into folder “{0}”', 'puść: okno tutaj · z Altem ikona': 'release: window here · with Alt, an icon', 'puść: ikona na pulpicie': 'release: icon on the desk',
-  'puść: „{0}” wraca na pulpit, tutaj': 'release: “{0}” goes back to the desk, here', 'puść: karteczka tutaj': 'release: note here', '„{0}” tego nie bierze': '“{0}” does not take this', 'bierze to „{0}”': '“{0}” takes it', 'położy to tutaj': 'lays it here', 'Przygotowuję: {0}': 'Getting ready: {0}', '„{0}” jeszcze nie odpowiada: {1}': '“{0}” is not answering yet: {1}', 'Mysz odeszła, zanim to padło: {0}': 'The mouse left before it landed: {0}', 'Nie udało się przygotować: {0}': 'Could not get ready: {0}', 'Okna, do którego szło „{0}”, już nie ma.': 'The window “{0}” was going to is gone.', 'obrazek do tego słowa': 'a picture for this word', 'do Materiałów': 'to the Materials',
+  'puść: „{0}” wraca na pulpit, tutaj': 'release: “{0}” goes back to the desk, here', 'puść: karteczka tutaj': 'release: note here', '„{0}” tego nie bierze': '“{0}” does not take this', 'bierze to „{0}”': '“{0}” takes it', 'położy to tutaj': 'lays it here', 'Przygotowuję: {0}': 'Getting ready: {0}', '„{0}” jeszcze nie odpowiada: {1}': '“{0}” is not answering yet: {1}', 'Nie udało się przygotować: {0}': 'Could not get ready: {0}', 'Okna, do którego szło „{0}”, już nie ma.': 'The window “{0}” was going to is gone.', 'obrazek do tego słowa': 'a picture for this word', 'do Materiałów': 'to the Materials',
   '„{0}” jest za duże, żeby je przenieść ({1} MB).': '“{0}” is too big to carry ({1} MB).', '„{0}” tego nie bierze: {1}': '“{0}” does not take this: {1}', '„{0}” idzie z okna „{1}” do okna „{2}”': '“{0}” goes from the window “{1}” to the window “{2}”', 'puść: {0}': 'release: {0}', 'puść: otworzy się w tym oknie': 'release: opens in this window',
   'puść: okno tutaj': 'release: window here', 'puść: menu tej rzeczy': 'release: this thing\'s menu', 'puść: nic się nie zmieni': 'release: nothing will change', 'Nie udało się położyć: {0}': 'Could not put it down: {0}',
   '„{0}” leży w teczce „{1}”.': '“{0}” lies in folder “{1}”.', 'Połóż na pulpicie': 'Put on the desk', 'skrót do tej rzeczy, nic się nie przenosi': 'shortcut to this thing, nothing moves', 'Do teczki…': 'To folder…',
@@ -30874,21 +30874,15 @@ function rzeczZOkna(e, d) {
   if (typeof d.x !== 'number' || typeof d.y !== 'number') return;
   const p = niesPunkt(e, d.x, d.y); N.S.x = p.x; N.S.y = p.y; N.S.alt = !!d.alt;
   if (d.co === 'rusz') { niesPytaj(); rekaRysuj(N.S, p.x, p.y); return; }
-  const cel = niesGdzie(N); if (cel) cel.tam = niesTam(cel, N.e); niesKoniec();
+  const cel = niesGdzie(N); niesKoniec();
   if (d.co === 'pusc') { niesDaj(N, cel, d); return; }
   if (d.co !== 'czekaj' || !cel) return; // „czekaj”: he has let go, the tool is still making the file. Where it goes is settled now, and his hand is free for the next thing
   const w = { N, cel }; NIES_DROGA.set(klucz, w); setTimeout(() => { if (NIES_DROGA.get(klucz) === w) jtoast(t('Przygotowuję: {0}', N.S.opis.nazwa)); }, 500); setTimeout(() => { if (NIES_DROGA.get(klucz) !== w) return; NIES_DROGA.delete(klucz); jtoast(t('Nie udało się przygotować: {0}', N.S.opis.nazwa)); }, 24000);
 }
 function niesZacznij(N) { niesie = { nad: null, czeka: 0, tips: B.HOOK.noTips, ...N }; B.HOOK.noTips = true; B.untip?.(); }
-/* Where the thing is let go is said by the tool, and a tool may be wrong. So the page asks the browser too, but believes it only when it knows: where every tool lives in a process of its own (Chrome, Edge and Opera on a
-   computer), the page hears nothing of a mouse that a tool holds, and after the button is up it still shows the place from before the carry, until the mouse moves by a pixel. Asked strictly, it refused every thing he
-   let go with a still hand, and nobody's trial saw it, because the trials ran with that isolation switched off (27 Dec, a real mouse on a real screen). So: over the target, yes; over the window it came from or nowhere,
-   the browser does not know, and the hand is believed; over anything else, no. Frames and not milliseconds: the browser says it with the next one */
-async function niesTam(cel, skad) {
-  const el = cel.e ? cel.e.frame : cel.el, klatka = () => new Promise(ok => { const t0 = setTimeout(ok, 120); requestAnimationFrame(() => { clearTimeout(t0); setTimeout(ok, 0); }); });
-  for (let i = 0; i < 6; i++) { if (el.matches(':hover')) return true; await klatka(); }
-  return !document.querySelector('.win:hover, #podloga:hover') || !!(skad && skad.frame.matches(':hover'));
-}
+/* Where the thing is let go is said by the tool, and the hand is believed. For one night (27 Dec) the page asked the browser whether the mouse really stands there; but where every tool lives in a process of its own
+   (Chrome, Edge and Opera on a computer) the page hears nothing of a mouse that a tool holds, and shows the place from before the carry until the mouse moves by a pixel. So the guard refused every thing he let go with
+   a still hand, and could not tell the one case it was made for: a tool that says it carried when it was only pressed. That one is seen in the window and in the note, and Ctrl+Z takes it back */
 /* whose place is under the hand: a tool's window, or the page of Jaskinia itself */
 function niesPod(x, y) {
   const el = document.elementFromPoint(x, y); if (!el) return null;
@@ -30949,7 +30943,7 @@ function niesKoniec() {
   const N = niesie; if (!N) return; clearInterval(N.zyje); niesPoza(); niesie = null;
   rekaSprzatnij(N.S); root.classList.remove('reka-niesie', 'reka-przez-ramki'); B.HOOK.noTips = N.tips;
 }
-async function niesDaj(N, cel, d) { try { if (cel && cel.tam && !await cel.tam) jtoast(t('Mysz odeszła, zanim to padło: {0}', N.S.opis.nazwa)); else if (cel) await niesOddaj(N, cel, d); } catch (err) { console.error(err); } finally { if (N.e) liveTalk(N.e, { type: 'rzecz', co: 'koniec', nr: N.nr }); } } // the tool it came from hears the end last
+async function niesDaj(N, cel, d) { try { if (cel) await niesOddaj(N, cel, d); } catch (err) { console.error(err); } finally { if (N.e) liveTalk(N.e, { type: 'rzecz', co: 'koniec', nr: N.nr }); } } // the tool it came from hears the end last
 async function niesOddaj(N, cel, d) {
   const S = N.S, e = cel.e, nazwa = S.opis.nazwa, dane = {}, pliki = arr(d.pliki).filter(f => f instanceof Blob).slice(0, 64); let waga = pliki.reduce((s, f) => s + f.size, 0);
   for (const [k, v] of Object.entries(d.dane && typeof d.dane === 'object' ? d.dane : {}).slice(0, 16)) if (NIES_TYP.test(k) && typeof v === 'string') { dane[k] = v; waga += v.length; }
