@@ -2,7 +2,7 @@
 // Jozz, 26 XII, 17:40: „nasze edytory są zbyt minimalistyczne i zabawkowe nadal (…) my bedziemy wykuwać dużo większą jakość niż standard branzy”.
 //
 // Reguła pyta kształt o każdy piksel (jak daleko do krawędzi, ile nieba widać, jak wysoko leży) i kładzie zwykłe piksele zwykłymi barwami tego kafla. Leżą w warstwie jak każde inne, więc wyspa, gry, pliki i starsze okna widzą
-// zwykłą warstwę i niczego nie muszą umieć. Obok stoi przepis: warstwa.zywa = { r: 'bloto', u: { suwaki }, los, barwa?, maska?: { '00': '..01' } }; maska to ręka: 0 tu nie, 1 tu tak.
+// zwykłą warstwę i niczego nie muszą umieć. Obok stoi przepis: warstwa.zywa = { r: 'bloto', u: { suwaki }, los, barwa?, rzad?: [pięć barw], g?: wspólny znak na wszystkich teksturach modelu, maska?: { '00': '..01' } }; maska to ręka: 0 tu nie, 1 tu tak.
 //   const q = polaModelu(brylaZ(obiekt), i, w, h)   albo   polaKafla(st, k)      kształt raz, potem jest gotowy
 //   Z.nowaZywa(s, id, 'bloto', { nad })    Z.przelicz(s, id, wid, q)    Z.przeliczKafel(s, id, q, pamiec)   (w p.zmien)
 // Nowa reguła to jeden wpis w REGULY: nazwa, suwaki i funkcja, która dla piksela oddaje, o ile tonów go ruszyć, albo który odcień z rzędu położyć.
@@ -18,6 +18,9 @@ export function brylaZ(o, uvZ = (_m, l) => l) {
       for (const s of r) { if (m.getVertexPosition) m.getVertexPosition(s, v); else v.set(A.position.getX(s), A.position.getY(s), A.position.getZ(s)); p.push(E[0] * v.x + E[4] * v.y + E[8] * v.z + E[12], E[1] * v.x + E[5] * v.y + E[9] * v.z + E[13], E[2] * v.x + E[6] * v.y + E[10] * v.z + E[14]); }
       const a = [p[3] - p[0], p[4] - p[1], p[5] - p[2]], b = [p[6] - p[0], p[7] - p[1], p[8] - p[2]], c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...c); if (!(l > 1e-12)) continue; const zn = E[0] * (E[5] * E[10] - E[6] * E[9]) - E[4] * (E[1] * E[10] - E[2] * E[9]) + E[8] * (E[1] * E[6] - E[2] * E[5]) < 0 ? -1 : 1; // odbita lustrem bryła ma rogi w drugą stronę
       P.push(...p); N.push(c[0] / l * zn, c[1] / l * zn, c[2] / l * zn); U.push(...(uv && nr !== undefined ? uvZ(mat, r.map((s) => [uv.getX(s), uv.getY(s)])).flat() : [0, 0, 0, 0, 0, 0])); T.push(uv && nr !== undefined ? nr : -1); } } });
+  // powłoka wywrócona na lewą stronę (siatki z Blockbencha rysują się z obu stron, więc nikt tego nie widzi) wraca na prawą: śnieg nie siadał na ostrosłupie
+  { const nr = new Map(), oj = [], kto = (a) => { while (oj[a] !== a) a = oj[a] = oj[oj[a]]; return a; }, w = (p) => { const s = [0, 1, 2].map((k) => Math.round(P[p + k] * 4096)).join(); let n = nr.get(s); if (n === undefined) { nr.set(s, (n = oj.length)); oj.push(n); } return n; }, R = T.map((_, t) => [w(t * 9), w(t * 9 + 3), w(t * 9 + 6)]), sr = new Map(); for (const [a, b, c] of R) { oj[kto(a)] = kto(b); oj[kto(b)] = kto(c); } R.forEach(([a], t) => { const k = kto(a), g = sr.get(k) || sr.set(k, { n: 0, s: [0, 0, 0], t: [], v: 0 }).get(k); g.t.push(t); for (let i = 0; i < 9; i++) g.s[i % 3] += P[t * 9 + i]; g.n += 3; });
+    for (const g of sr.values()) { const c = g.s.map((v) => v / g.n); let sk = 0; for (const t of g.t) { const p = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => P[t * 9 + i] - c[i % 3]), e = [p[3] - p[0], p[4] - p[1], p[5] - p[2]], f = [p[6] - p[0], p[7] - p[1], p[8] - p[2]], pole = Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]) / 2, od = N[t * 3] * p[0] + N[t * 3 + 1] * p[1] + N[t * 3 + 2] * p[2]; g.v += od * pole; sk += Math.abs(od) * pole; } if (g.v < -0.2 * sk) for (const t of g.t) for (let k = 0; k < 3; k++) N[t * 3 + k] *= -1; } }
   const ile = T.length, pud = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]; for (let i = 0; i < P.length; i++) { const k = i % 3; pud[k] = Math.min(pud[k], P[i]); pud[k + 3] = Math.max(pud[k + 3], P[i]); }
   return { ile, P: Float64Array.from(P), N: Float64Array.from(N), U: Float64Array.from(U), T: Int16Array.from(T), pud };
 }
@@ -94,7 +97,7 @@ export function polaKafla(st, k) {
 const gladko = (u) => u * u * (3 - 2 * u); function szum(x, y, z, ox = 0, oy = 0, px = 0, py = 0) { // px, py: po ilu oczkach plamy wracają, żeby kafel przechodził przez szew; ox, oy: który to układ
   const a = Math.floor(x), b = Math.floor(y), c = Math.floor(z), u = gladko(x - a), v = gladko(y - b), w = gladko(z - c), l = (p, q, t) => p + (q - p) * t, X = (n) => (px ? zaw(n, px) : n) + ox, Y = (n) => (py ? zaw(n, py) : n) + oy, a0 = X(a), a1 = X(a + 1), b0 = Y(b), b1 = Y(b + 1); return l(l(l(los3(a0, b0, c), los3(a1, b0, c), u), l(los3(a0, b1, c), los3(a1, b1, c), u), v), l(l(los3(a0, b0, c + 1), los3(a1, b0, c + 1), u), l(los3(a0, b1, c + 1), los3(a1, b1, c + 1), u), v), w); }
 // S.n(skala): plamy w bryle, więc przechodzą przez krawędź na sąsiednią ścianę; S.r(n): ziarno piksela; S.k(n): los całej kolumny pod tym samym miejscem
-export const GOTOWE_BARWY = { bloto: ['#241b12', '#382a1c', '#4c3b29', '#615039', '#79674c'], snieg: ['#93a9c4', '#b9cadd', '#d6e1ec', '#ecf2f7', '#ffffff'], metal: ['#4a4d52', '#6d7177', '#92979d', '#b6bbc0', '#dadee1'], rdza: ['#43190f', '#6b2a13', '#8f3f17', '#b35a20', '#cf7c35'], mech: ['#22330f', '#334a17', '#486420', '#61802c', '#7f9d3e'] };
+export const GOTOWE_BARWY = { bloto: ['#241b12', '#382a1c', '#4c3b29', '#615039', '#79674c'], snieg: ['#93a9c4', '#b9cadd', '#d6e1ec', '#ecf2f7', '#ffffff'], metal: ['#4a4d52', '#6d7177', '#92979d', '#b6bbc0', '#dadee1'], rdza: ['#3b180e', '#5c2712', '#7d3817', '#9c4c1e', '#b86a33'], mech: ['#22330f', '#334a17', '#486420', '#61802c', '#7f9d3e'] };
 export const REGULY = {
   krawedzie: { nazwa: 'Jasne krawędzie', opis: 'Światło łapie się na każdym brzegu bryły', suwaki: { sila: ['Siła', 1, 3, 2], szer: ['Szerokość', 1, 3, 1], strzep: ['Postrzępienie', 0, 100, 25] },
     licz: (q, i, u, S) => { const d = q.brzeg[i]; if (d > u.szer || q.kat[i] > 0.42 || S.n(5) < u.strzep / 118) return 0; return Math.max(1, Math.round(u.sila - Math.floor(d) - (q.ny[i] < -0.4 ? 1 : 0))); } },
@@ -119,7 +122,7 @@ export const REGULY = {
 export const czyZywa = (l) => !!(l && l.zywa && Object.hasOwn(REGULY, l.zywa.r));
 export const suwakiZ = (z) => Object.fromEntries(Object.entries(REGULY[z.r].suwaki).map(([k, [, a, b, dom]]) => { const v = +(z.u || {})[k]; return [k, Number.isFinite(v) ? clamp(v, a, b) : dom]; }));
 // rząd pięciu odcieni od cienia do światła: gotowy albo wyrosły z jednej barwy, którą wybrała ręka
-export const rzadZ = (z) => { const g = REGULY[z.r].barwy; if (!g) return null; return z.barwa ? [-2, -1, 0, 1, 2].map((n) => odcien([], z.barwa, n)) : GOTOWE_BARWY[g]; };
+export const rzadZ = (z) => { const g = REGULY[z.r].barwy; if (!g) return null; if (Array.isArray(z.rzad) && z.rzad.length === 5 && z.rzad.every((b) => /^#[0-9a-f]{6}$/i.test(b))) return z.rzad; return z.barwa ? [-2, -1, 0, 1, 2].map((n) => odcien([], z.barwa, n)) : GOTOWE_BARWY[g]; };
 
 export function nowaZywa(s, id, r, { nad = null, u = {}, los = 1, barwa = null, moc, tryb } = {}) { if (!Object.hasOwn(REGULY, r)) return null; const wid = nowaWarstwa(s, id, { nad, n: REGULY[r].nazwa, moc, tryb }), l = wid && kafel(s, id).warstwy.find((x) => x.id === wid); if (l) l.zywa = { r, u: { ...u }, los, ...(barwa ? { barwa } : {}) }; return wid; }
 export const zastygnij = (l) => { delete l.zywa; }; // zwykła warstwa z tym, co na niej leży
