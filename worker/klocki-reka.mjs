@@ -65,7 +65,7 @@ export function klientReki() {
   }
   function konczy(nr) { var o = oddana; if (!o || o.nr !== nr) return; oddana = null; koniecZdarzenie(o.el); }
   addEventListener('pointermove', function (e) { if (!N || e.pointerId !== N.pid) return; if (!(e.buttons & 1) || e.buttons & 2) return koniec('odloz'); N.x = e.clientX; N.y = e.clientY; N.alt = e.altKey; if (ruszyl() && !czeka) czeka = requestAnimationFrame(function () { czeka = 0; if (N) mow('rusz', { nr: N.nr, x: N.x, y: N.y, alt: N.alt }); }); }, true);
-  addEventListener('pointerup', function (e) { if (N && e.pointerId === N.pid) koniec('pusc', e); }, true);
+  addEventListener('pointerup', function (e) { if (!N || e.pointerId !== N.pid) return; N.x = e.clientX; N.y = e.clientY; N.alt = e.altKey; ruszyl(); koniec('pusc', e); }, true); // okno, które stało zajęte, dostaje cały rzut naraz, bez ani jednego ruchu po drodze: liczy się miejsce puszczenia (Opus czatu, 27 XII)
   addEventListener('pointercancel', function (e) { if (N && e.pointerId === N.pid) koniec('odloz'); }, true);
   addEventListener('keydown', function (e) { if (N && N.niesie && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); koniec('odloz'); } }, true);
   addEventListener('contextmenu', function (e) { if (N && N.niesie) { e.preventDefault(); e.stopImmediatePropagation(); koniec('odloz'); } }, true);

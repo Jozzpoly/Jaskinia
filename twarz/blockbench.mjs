@@ -224,7 +224,7 @@ export function ubierz(THREE, obiekt, gdzie0 = {}) {
       const mapy = !tenSam(3) || zr.length === 1; // zmieniona sama barwa nie rusza reliefu, połysku i światła
     const nowe = !r || r.map.image.width !== w || r.map.image.height !== h; if (nowe) { if (r) { r.map.dispose(); r.cechy.dispose(); } r = { map: nowa(w, h, true), cechy: nowa(w, h, false), nr: 0 }; obrazy.set(k.id, r); } wlej(r.map, piksele(st, k), w, h); if (mapy || nowe) wlej(r.cechy, cechy(st, k), w, h); r.zr = zr; r.st = st; r.nr++; return r; };
   const zaloz = (m, i) => { ustaw(T.get(i).map, i); ustaw(T.get(i).cechy, i); if (ubrane.has(m)) { m.map = T.get(i).map; return; } ubrane.add(m);
-    if (m.userData.vDol) m.map = T.get(i).map; else { Object.assign(m, { map: T.get(i).map, alphaTest: 0.05, roughness: 1, metalness: 0 }); if (m.color) m.color.set(0xffffff); } const u = { tkC: { get value() { return T.get(i).cechy; } } };
+    if (m.userData.vDol) m.map = T.get(i).map; else { Object.assign(m, { map: T.get(i).map, alphaTest: 0.05, roughness: 1, metalness: 0 }); if (m.color) m.color.set(0xffffff); } const u = { tkC: { get value() { return T.get(i)?.cechy || null; } } }; // model zdjęty ze sceny bywa narysowany jeszcze raz
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u); const po = (gdzieW, co) => { s.fragmentShader = s.fragmentShader.replace(gdzieW, gdzieW + '\n' + co); }; po('#include <common>', 'uniform sampler2D tkC;\nvec4 tkM;'); po('#include <map_fragment>', 'tkM = texture2D(tkC, vMapUv);');
       po('#include <roughnessmap_fragment>', 'roughnessFactor *= 1.0 - 0.94 * tkM.b;'); po('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * tkM.a * 3.0;');

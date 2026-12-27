@@ -48,8 +48,9 @@ async function dyskWez(Z, zm, pierwszy) {
   const czytaj = async l => { const o = []; for (const p of l) try { o.push(await dyskPlik(Z, p)); } catch { p.mt = -1; } return o; }, sides = modele.size || nosza.length ? await czytaj(obok) : [];
   const wez = async (l, sam) => { const byly = new Map([...(await matAll()).values()].filter(m => !m.gone).map(m => [m.id, m])), r = await matImport(sam ? l : [...l, ...sides], 'dysk:' + Z.nazwa, f => dyskImie(Z, f.rel || f.name), pierwszy && l.length > 1 ? (i, n, name) => dyskPostep(t('Wczytuję {0} z {1}: {2}', i, n, name)) : null); await dyskPo(r, byly, pierwszy); return r; };
   let doszlo = [], zle = []; const zbierz = r => { doszlo.push(...r.done.filter(x => !x.error && !x.again)); zle.push(...r.done.filter(x => x.error)); };
-  const zabrane = new Set(); for (const p of nosza) { const l = await czytaj([p]); if (!l.length) continue; const r = await wez(l); zbierz(r); for (const x of r.done) if (!x.error && !x.again) { const m = (await matAll()).get(x.id); for (const d of (m && m.deps) || []) zabrane.add(baseName(d.name).toLowerCase()); } }
-  if (modele.size && pierwszy) zbierz(await wez(await czytaj([...modele]))); else for (const p of modele) { const l = await czytaj([p]); if (l.length) zbierz(await wez(l)); }
+  const zabrane = new Set(), model = async l => { const r = await wez(l); zbierz(r); for (const x of r.done) if (!x.error) { const m = (await matAll()).get(x.id); for (const d of (m && m.deps) || []) zabrane.add(baseName(d.name).toLowerCase()); } }; // a texture saved together with its model came in with it (Neon)
+  for (const p of nosza) { const l = await czytaj([p]); if (l.length) await model(l); }
+  if (modele.size && pierwszy) await model(await czytaj([...modele])); else for (const p of modele) { const l = await czytaj([p]); if (l.length) await model(l); }
   const same = obrazy.filter(p => (modele.size && pierwszy ? MAT_ZRODLO.test(p.rel) : !zabrane.has(baseName(p.rel).toLowerCase()))); /* the first look at a folder of models takes no picture on its own: they are the models' textures. A drawing from Aseprite is his work, not somebody's texture */ if (same.length) zbierz(await wez(await czytaj(same), true));
   dyskPostep(''); if (zle.length) jtoast(t('nie dało się wczytać: {0} ({1})', zle.map(x => x.name).join(', '), zle[0].error), null, 9000);
   else if (doszlo.length) jtoast(pierwszy ? t('Folder „{0}” jest na żywo: {1}. Zapisz coś w swoim programie, a tu zmieni się samo.', Z.nazwa, tn(doszlo.length, 'rzecz', 'rzeczy', 'rzeczy')) : t('Z dysku: {0}', doszlo.slice(0, 3).map(x => x.name).join(', ') + (doszlo.length > 3 ? ' +' + (doszlo.length - 3) : '')), null, pierwszy ? 7000 : 2600);
@@ -61,6 +62,7 @@ async function dyskPo(r, byly, pierwszy) {
   for (const x of r.done) {
     const m = !x.error && (await matAll()).get(x.id); if (!m) continue; const root = m.root || m.id, stara = [...byly.values()].filter(q => (q.root || q.id) === root && q.id !== x.id).sort((a, b) => (b.ver || 1) - (a.ver || 1))[0];
     if (x.again ? pierwszy || !stara || (stara.ver || 1) < (m.ver || 1) : pierwszy && !stara) continue;
+    if (x.again && stara) { await matPatch(x.id, q => { q.ver = (stara.ver || 1) + 1; }); matEmit({ changed: [] }); } // he went back to it: it is the newest one again, in the list too (Kornik)
     if (stara) matEmit({ zDysku: { byl: stara.id, id: x.id } }); if (stara && !x.again && /^dysk:/.test(stara.from || '') && !stara.ruch && Date.now() - (stara.added || 0) < 600e3) { await matPatch(stara.id, q => { q.gone = Date.now(); q.goneWhy = 'dysk'; }); matEmit({ changed: [] }); }
     niesNowsze(x.id);
   }

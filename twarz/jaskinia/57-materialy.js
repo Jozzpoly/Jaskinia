@@ -400,7 +400,9 @@ async function matImport(files, from = 'plik', label, onStep) {
   const skipped = list.filter(f => !MAT_MODEL.test(f.name) && !MAT_SIDE.test(f.name)).map(f => f.name);
   const out = [];
   const fresh = new Set(); // bytes this import wrote
-  const store = async f => { const sha = await sha256(f.blob); if (!(await mget('pliki', sha))) { await mput('pliki', { sha, name: baseName(f.name), size: f.blob.size, data: f.blob, at: Date.now() }); fresh.add(sha); } return { name: baseName(f.name), sha, size: f.blob.size }; };
+  // A file from his disk is stored as its bytes. Put in as the browser gave it, it stayed only a pointer to the disk: after his next save the older version could not be read any more (measured 27 Dec: „The requested file could
+  // not be read”). One stored that way before is written anew when the same bytes come by
+  const store = async f => { const sha = await sha256(f.blob), byl = await mget('pliki', sha); if (!byl || byl.data instanceof File) { await mput('pliki', { sha, name: baseName(f.name), size: f.blob.size, data: new Blob([await f.blob.arrayBuffer()], { type: f.blob.type }), at: Date.now() }); fresh.add(sha); } return { name: baseName(f.name), sha, size: f.blob.size }; };
   const all = await matAll();
   const used = new Set();
   const jobs = mains.length ? mains.map(f => ({ main: f, kind: 'model' })) : pics.map(f => ({ main: f, kind: 'tekstura' }));
