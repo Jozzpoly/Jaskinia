@@ -401,6 +401,9 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .whead.ciasno1 > .wgk span, .whead.ciasno1 > .wgk-pod span { display: none; }
 .whead.ciasno1 > .wgk, .whead.ciasno1 > .wgk-pod { padding: 0 6px; }
 .whead.ciasno2 .jk-pin span, .whead.ciasno2 .ok-narz:not(.ok-suw) .ok-opis, .whead.ciasno2 .ok-narz:not(.ok-suw):has(> svg) > span { display: none; }
+/* where the work is kept, beside its name (59i-zapisane.js): quiet when all is well, and the last to leave when it is not */
+.ok-zapis { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 0 4px; font-size: 11.5px; line-height: 1; color: var(--ink-3); white-space: nowrap; cursor: default; } .ok-zapis .ic { flex: none; transition: opacity .3s; } .ok-zapis[data-z="dom"] .ic { color: var(--ok, #5fbf7a); } .ok-zapis[data-z="idzie"] .ic { opacity: .35; }
+.ok-zapis[data-z="nie"] { color: var(--hand); font-weight: 650; } .whead:is(.ciasno1, .ciasno2) .ok-zapis:not([data-z="nie"]) .ok-opis { display: none; } .whead.ciasno6 .ok-zapis:not([data-z="nie"]), .whead.ciasno6 .ok-zapis .ok-opis { display: none; }
 .whead.ciasno3 .gra-wer { min-width: 0; flex: none; } .whead.ciasno3 .gra-wer span { display: none; }
 .whead.ciasno4 .jk-pin, .whead.ciasno4 .ok-narz:not(.ok-suw):not(.ok-pow):not(.on), .whead.ciasno4 .ok-pokoj { display: none; }
 .whead.ciasno3 .jk-ctl > span, .whead.ciasno5 .jk-tb:not(.nad-b) .lab { display: none; }
@@ -2152,7 +2155,7 @@ body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px 
 /* the painter: a tool drawing the picture of a work, unseen, under everything (52b-prace.js) */
 .pr-malarz { position: fixed; left: 0; top: 0; width: 760px; height: 500px; opacity: 0; z-index: -1; pointer-events: none; overflow: hidden; } .pr-malarz iframe { width: 100%; height: 100%; border: 0; }
 /* over a tool while its work is on the way from the house: nothing under the hand, a word only when it takes long */
-/* works built and closed without leaving them in the house (Warsztat, „Niezapisane”) */
+/* works built and closed without leaving them in the house (Warsztat, „Tylko w tej przeglądarce”) */
 .wr-kb { position: relative; display: grid; } .wr-kb .wr-k { width: 100%; } .wr-k.bezzapisu { border-style: dashed; }
 .wr-x { position: absolute; top: 7px; right: 7px; width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid var(--rule-2); border-radius: 50%; background: var(--plate); color: var(--ink-2); cursor: pointer; opacity: 0; transition: opacity .12s; }
 .wr-kb:hover .wr-x, .wr-x:focus-visible, .jk.phone .wr-x { opacity: 1; }

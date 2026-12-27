@@ -76,3 +76,12 @@ test('R2. osobne piksele, .bbmodel: ściany kostek i siatki dostają swoje miejs
 });
 test('R4. kopia dwa razy drobniejsza: każdy piksel dzieli się na cztery takie same', async () => { const m = await czytajModel(await gltf(DWIE, WSPOLNE, 24, 16), 'dwie.gltf'), r = rozdzielSciany(m, { 0: [24, 16] }, { gestosc: 2 }), S = r.skad[0], ileRazy = new Map(); for (const v of S) if (v >= 0) ileRazy.set(v, (ileRazy.get(v) || 0) + 1); assert.equal(S.filter((v) => v >= 0).length, 12 * 256); assert.deepEqual([...new Set(ileRazy.values())], [8], 'dwie kostki po cztery'); assert.ok(uvZ(otworzModel(r.bajty)).every((p) => p.uv.every((v) => v >= 0 && v <= 1))); });
 test('R3. model, który się nie zmieści, mówi to, a nie psuje pliku', async () => { const duze = Array.from({ length: 30 }, (_, i) => [[i * 300, 0, 0], [256, 256, 256]]), m = await czytajModel(await gltf(duze, () => [0, 0], 256, 256), 'd.gltf'), byl = JSON.stringify(m.json); assert.throws(() => rozdzielSciany(m, { 0: [256, 256] }), /najwyżej 1024/); assert.equal(JSON.stringify(m.json), byl); });
+// Wiadro i różdżka na modelu biorą to, co widzi ręka: ścianę albo całą belkę
+test('Z10. ściana i bryła pod ręką: belka na belce to dwie bryły, a ściana dwóch trójkątów to jedna ściana', async () => {
+  const N = 64, uv = osobno(N), kostki = [[[0, 0, 0], [8, 8, 8]], [[0, 8, 0], [8, 6, 8]], [[20, 0, 0], [5, 5, 5]]], B = Z.brylaZ(obiekt(kostki, uv, N, N)), rozm = () => [N, N], C = Z.czesciZ(B);
+  assert.equal(new Set(C.sciana).size, 18); assert.equal(new Set(C.bryla).size, 3, 'stykające się belki zostają osobno'); const [x, y] = uv(1, PRZOD, 8, 6), s = Z.czescPod(B, 0, rozm, [x + 3, y + 3], 'sciana'); assert.equal(s.na[0].length, 48); assert.ok(s.na[0].every(([a, b]) => a >= x && a < x + 8 && b >= y && b < y + 6));
+  const b = Z.czescPod(B, 0, rozm, [x, y], 'bryla'); assert.equal(b.na[0].length, 4 * 48 + 2 * 64, 'cała belka: cztery boki i dwa końce'); assert.equal(Z.czescPod(B, 0, rozm, [63, 63], 'sciana'), null);
+});
+test('Z11. gdy na tym samym pikselu leży kilka belek, rozstrzyga miejsce w przestrzeni', async () => {
+  const N = 32, uv = (n, s) => [(s % 3) * 8, s < 3 ? 0 : 8], B = Z.brylaZ(obiekt([[[0, 0, 0], [8, 8, 8]], [[30, 0, 0], [8, 8, 8]]], uv, N, N)), z = (m) => Z.czescPod(B, 0, () => [N, N], [(PRZOD % 3) * 8 + 2, 10], 'bryla', m).nr; assert.notEqual(z([2.5, 5.5, 8]), z([32.5, 5.5, 8])); assert.equal(z([32.5, 5.5, 8]), z([33, 5, 8]));
+});

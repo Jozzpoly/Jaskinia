@@ -8465,7 +8465,7 @@ const EN = {
   'Miejsce do tworzenia: Twoje prace, wersje od agentów i narzędzia, w których zaczynasz nowe.': 'The place for making things: your works, versions from the agents and the tools to start new ones with.',
   'wersja od agenta': ['version from an agent', 'versions from agents'],
   'woła:': 'calls:',
-  'Zamknięte: „{0}”. To, co tam zmieniłeś, leży w Warsztacie, w „Niezapisanych”.': 'Closed: “{0}”. What you changed there lies in the Workshop, under “Not saved”.',
+  'Zamknięte: „{0}”. To, co tam zmieniłeś, leży w Warsztacie, na półce „Tylko w tej przeglądarce”.': 'Closed: “{0}”. What you changed there lies in the Workshop, under “In this browser only”.',
   'W innym miejscu zapisałeś nowszą wersję „{0}”. Tu zostaje to, czego jeszcze nie zapisałeś.': 'You saved a newer “{0}” elsewhere. What you have not saved yet stays here.',
   'ta przeglądarka nie zapamiętała tego, co teraz widać w oknie': 'this browser did not keep what the window shows now',
   'nie ma połączenia z domem; to, co zbudowałeś, zostaje w tej przeglądarce': 'no connection to the house; what you built stays in this browser',
@@ -8474,17 +8474,26 @@ const EN = {
   'samo słowo: praca z plikami zostaje w tej przeglądarce': 'the word alone: a work with files stays in this browser',
   'Zdejmij z półki': 'Take off the shelf',
   'To narzędzie trzyma pracę w postaci, której dom jeszcze nie przyjmuje (dane binarne zamiast zwykłego JSON-a). Zostaje w tej przeglądarce.': 'This tool keeps its work in a form the house does not take yet (binary data instead of plain JSON). It stays in this browser.',
-  'Poprzednia praca została w tej przeglądarce: {0} Leży w Warsztacie, w „Niezapisanych”.': 'The previous work stayed in this browser: {0} It lies in the Workshop, under “Not saved”.',
+  'Poprzednia praca została w tej przeglądarce: {0} Leży w Warsztacie, na półce „Tylko w tej przeglądarce”.': 'The previous work stayed in this browser: {0} It lies in the Workshop, under “In this browser only”.',
   'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.': 'There is a value in this work the house would not keep faithfully (infinity, for one). It stays in this browser.',
   'samo słowo: tej pracy dom nie zapisałby wiernie': 'the word alone: the house would not keep this work faithfully',
   'Zbudowałeś tu coś na cudzej wersji. Wybierz pod spodem: buduj dalej na tej albo wróć.': 'You built something on somebody’s version. Choose below: build on this one, or go back.',
-  'To, co tu było, leży w Warsztacie, w „Niezapisanych”.': 'What was here lies in the Workshop, under “Not saved”.',
+  'To, co tu było, leży w Warsztacie, na półce „Tylko w tej przeglądarce”.': 'What was here lies in the Workshop, under “In this browser only”.',
   'Poprzednie wersje…': 'Earlier versions…', 'dom trzyma każdą; zobacz dawną i buduj od niej': 'the house keeps every one; look at an old one and build from it',
   'Dom nie oddał teraz listy wersji. Spróbuj za chwilę.': 'The house did not give the list of versions now. Try in a moment.', 'Wersje: {0}': 'Versions: {0}', 'najnowsza': 'the newest',
   'Doszło samo słowo ({0}). Praca nie poszła: {1}': 'The word alone arrived ({0}). The work did not go: {1}',
   'Zdejmij z półki: {0}': 'Take off the shelf: {0}',
   'To początek tej pracy. Okna cofa strzałka u góry ekranu.': 'This is where the work begins. The arrow at the top takes the windows back.',
-  'Niezapisane': 'Not saved',
+  'Tylko w tej przeglądarce': 'In this browser only', 'zapisane tutaj, jeszcze nie w Jaskini': 'kept here, not in Jaskinia yet',
+  'zapisane tutaj': 'saved here', 'zapisane w Jaskini': 'saved in Jaskinia', 'zapisuję…': 'saving…', 'nie zapisane': 'not saved', 'nie zapisuje': 'does not save', 'Ostatnio o {0}.': 'Last at {0}.', 'nieznany powód': 'unknown reason', 'zabrakło miejsca na dysku': 'the disk is full',
+  'To okno pokazuje początek i niczego nie zapisuje, bo praca się nie wczytała. Ona sama leży nietknięta.': 'This window shows the beginning and saves nothing, for the work did not load. The work itself lies untouched.',
+  'Bez połączenia z domem. To, co robisz, zostaje w tej przeglądarce i wejdzie do Jaskini, gdy połączenie wróci.': 'No connection to the house. What you do stays in this browser and goes to Jaskinia when the connection is back.',
+  'Twój ostatni ruch idzie do Jaskini.': 'Your last move is on its way to Jaskinia.', 'Twój ostatni ruch zapisuje się w tej przeglądarce.': 'Your last move is being saved in this browser.',
+  'Każdy ruch jest w domu, ale osobna wersja nie powstała: {0}': 'Every move is in the house, but a separate version was not made: {0}',
+  'Każdy Twój ruch jest już w domu. Na telefonie i na drugim komputerze ta praca jest taka sama.': 'Every move of yours is in the house. On your phone and on the other computer this work is the same.',
+  'Ta przeglądarka nie daje miejsca na zapis. Praca zniknie z zamknięciem karty, chyba że zostawisz ją w Jaskini.': 'This browser gives no room for saving. The work goes with the tab, unless you leave it in Jaskinia.',
+  'Przeglądarka odmówiła zapisu: {0}. Praca stoi na ekranie; spróbuję przy następnym ruchu.': 'The browser refused to save: {0}. The work stands on the screen; it tries again with your next move.',
+  'Leży w tej przeglądarce i zostaje po zamknięciu okna. „Zostaw w Jaskini”, a będzie też na innych Twoich urządzeniach.': 'It lies in this browser and stays when you close the window. “Leave in Jaskinia” puts it on your other devices too.',
   '„{0}” zdjęta z półki.': '“{0}” taken off the shelf.', '„{0}” stoi teraz w oknie.': '“{0}” stands in a window now.',
   'tylko w tej przeglądarce': 'in this browser only',
   'Nie wczytała się: spróbuj jeszcze raz': 'Did not load: try again',
@@ -19119,7 +19128,7 @@ function koniecOgladania(id, klawisz = false) {
   const z = o.z && L.wins[o.z] ? o.z : null;
   L.lens = false; L.max = z && o.max ? z : null; L.focus = z;
   afterChange();
-  if (zmienil) jtoast(t('Zamknięte: „{0}”. To, co tam zmieniłeś, leży w Warsztacie, w „Niezapisanych”.', w.st.praca ? w.st.praca.nazwa : ''), { label: t('Wróć do tego'), act: () => { L.wins[id] = w; L.floats.push(f); L.max = id; L.lens = true; afterChange(); focusWin(id); } }, 9000);
+  if (zmienil) jtoast(t('Zamknięte: „{0}”. To, co tam zmieniłeś, leży w Warsztacie, na półce „Tylko w tej przeglądarce”.', w.st.praca ? w.st.praca.nazwa : ''), { label: t('Wróć do tego'), act: () => { L.wins[id] = w; L.floats.push(f); L.max = id; L.lens = true; afterChange(); focusWin(id); } }, 9000);
 }
 const podmienLisc = (n, stary, nowy) => (!n ? n : n.t === 'w' ? (n.id === stary ? { ...n, id: nowy } : n) : { ...n, a: podmienLisc(n.a, stary, nowy), b: podmienLisc(n.b, stary, nowy) });
 /* „Buduj dalej na tej”: the version he looks at takes the place of his window; nothing reloads, Ctrl+Z gives his window back */
@@ -19436,7 +19445,7 @@ function pracaRuszona(e, d) {
   if (w && w.st.nowa && d.state !== null) { delete w.st.nowa; persist(); } // from now on this window has its own memory
   if (d.nowa === true && e.mowila && e.pracaZmieniona && guestMemory) { // the island before „Nowa wyspa” lay nowhere else
     guestMemory.odloz(hostWindow(e), newWinId() + '-odlozona').catch(() => {});
-    jtoast(t('To, co tu było, leży w Warsztacie, w „Niezapisanych”.'), null, 6000);
+    jtoast(t('To, co tu było, leży w Warsztacie, na półce „Tylko w tej przeglądarce”.'), null, 6000);
   }
   if (p && (d.state === null || d.nowa === true)) odczepPrace(e);
   else if (p && e.pracaBrak) { odczepPrace(e); jtoast(t('To, co tu budujesz, jest nową pracą. „{0}” leży w Jaskini, jak była.', p.nazwa), null, 9000); }
@@ -19592,7 +19601,7 @@ async function oknoZamiast(id, typ, st, przed = null) { // przed(id of the new w
   if (e && e.gosc && e.pracaZmieniona && miejsceJa === true) {
     const r = await zostawPrace(e);
     if (r.ok && !r.bezZmian) jtoast(t('„{0}” zapisana w Jaskini.', r.nazwa), null, 4000);
-    else if (!r.ok) jtoast(phone ? t('Poprzednia praca została w tej przeglądarce: {0} Leży w Warsztacie, w „Niezapisanych”.', r.powod) : t('Poprzednia praca została w tej przeglądarce: {0} Ctrl+Z ją przywraca.', r.powod), null, 9000);
+    else if (!r.ok) jtoast(phone ? t('Poprzednia praca została w tej przeglądarce: {0} Leży w Warsztacie, na półce „Tylko w tej przeglądarce”.', r.powod) : t('Poprzednia praca została w tej przeglądarce: {0} Ctrl+Z ją przywraca.', r.powod), null, 9000);
   }
   if (!L.wins[id]) return null;
   const nid = newWinId();
@@ -19705,7 +19714,7 @@ function renderWarsztat(box, c) {
     const top = root.scrollTop;
     root.replaceChildren(...[
       !prace.length ? h('p', { class: 'wr-wstep', text: !guests.list ? t('Zaglądam do domu…') : wl ? t('Wybierz narzędzie i zbuduj coś. Praca stanie tutaj, a gdy napiszesz pod nią, czego chcesz, agenci dołożą obok swoje wersje.') : t('Tu stoją prace zrobione w Jaskini i narzędzia, w których powstały. Możesz otworzyć każdą; Twoje zmiany zostaną w tej przeglądarce.') }) : null,
-      dzial(t('Niezapisane'), t('tylko w tej przeglądarce'), bezZapisu.map(kartaNiezapisana)),
+      dzial(t('Tylko w tej przeglądarce'), t('zapisane tutaj, jeszcze nie w Jaskini'), bezZapisu.map(kartaNiezapisana)),
       dzial(wl ? t('Twoje prace') : t('Prace Jozza'), null, jego.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p, ileWersji(p)))),
       dzial(t('Od agentów'), wl && jego.length ? t('ich wersje i pomysły; Twoje zostają, jak są') : null, cudze.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p))),
       !st.wszystko && (jego.length > 12 || cudze.length > 12) ? h('button', { class: 'btn mini ghost', type: 'button', onclick: () => { st.wszystko = 1; c.save(); rysuj(); } }, t('Pokaż wszystkie prace ({0})', prace.length)) : null,
@@ -20443,6 +20452,7 @@ function zywaPoszlo(p, latki, info, od, gl = 0, przyjeta = null, cicho = info.kt
   for (const l of latki) { p.w++; p.ost.push({ w: p.w, od: od || null }); zywaPowiedz(p, { type: 'praca-zmiana', latka: l, ...info, ...zywaInfo(p) }, od); }
   if (p.ost.length > 400) p.ost.splice(0, 200);
   p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(250, (p.koszt || 0) * 20)); // a heavy work is written less often, never more than a twentieth of the time
+  if (typeof zapisRusz === 'function') zapisRusz(p); // the word beside the name (59i-zapisane.js)
   if (przyjeta) przyjeta(); // the tool hears that its change is in, with the number of that change, before it hears what followed from it
   if (p.l) p.l.pchnij(); // the scene is in a room: the move goes there at once
   zywaGuziki(p); zywaPolaczenia(p, latki.flat(), info.kto === 'ja' && !info.cofa, gl, cicho); if (!cicho) zywaPoruszona(p);
@@ -20916,7 +20926,7 @@ function zywaZapisz(p, zegnaj) {
   clearTimeout(p.tm); p.tm = 0;
   if (!p.brudna || p.bezZapisu || p.tylkoScena) return;
   if (!zywaBaza) { zywaOtworzBaze().then(b => { if (b) zywaZapisz(p); }); return; }
-  const zle = err => { p.brudna = true; console.error(err); if (Date.now() - (p.mowilem || 0) > 60000) { p.mowilem = Date.now(); jtoast(t('Ta przeglądarka nie zapisała pracy „{0}”: {1}. Praca zostaje na ekranie; spróbuję przy następnej zmianie.', p.nazwa, zywaTekst(err)), null, 15000); } };
+  const zle = err => { p.brudna = true; p.zapisZle = (err && err.name === 'QuotaExceededError' ? t('zabrakło miejsca na dysku') : zywaTekst(err)) || t('nieznany powód'); if (typeof zapisRusz === 'function') zapisRusz(p); console.error(err); if (Date.now() - (p.mowilem || 0) > 60000) { p.mowilem = Date.now(); jtoast(t('Ta przeglądarka nie zapisała pracy „{0}”: {1}. Praca zostaje na ekranie; spróbuję przy następnej zmianie.', p.nazwa, zywaTekst(err)), null, 15000); } };
   try {
     const tx = zywaBaza.transaction(['prace', 'kiedy'], 'readwrite'), prace = tx.objectStore('prace'), zegar = tx.objectStore('kiedy');
     const poloz = () => {
@@ -20926,7 +20936,7 @@ function zywaZapisz(p, zegnaj) {
     };
     if (zegnaj && !p.obca) poloz(); // the page is going: there may be no time for a question
     else { const g = zegar.get(p.klucz); g.onsuccess = () => { if (!g.result || g.result.kiedy <= p.kiedy || p.l) { poloz(); return; } const r = prace.get(p.klucz); r.onsuccess = () => { try { if (r.result && r.result.zapis) zywaScal(p, r.result); poloz(); } catch (err) { zle(err); } }; }; }
-    tx.oncomplete = () => { if (ZYWA_BC) ZYWA_BC.postMessage({ klucz: p.klucz, kiedy: p.kiedy }); };
+    tx.oncomplete = () => { p.zapisZle = null; if (typeof zapisRusz === 'function') zapisRusz(p); if (ZYWA_BC) ZYWA_BC.postMessage({ klucz: p.klucz, kiedy: p.kiedy }); };
     tx.onabort = () => zle(tx.error); // a full disk is told here, after the call, never by an exception
     if (zegnaj && tx.commit) tx.commit();
   } catch (err) { if (err && err.name === 'InvalidStateError') zywaBaza = zywaBazaP = null; zle(err); }
@@ -21012,8 +21022,8 @@ function zywaPowiedzCofniete(p, r, ponow) {
 function zywaCtx(c) { return [...zywaWariantCtx(c), ...zywaCtxPracy(c)]; }
 function zywaCtxPracy(c) {
   const p = zywaOkna(c.id), swoja = LIVE.get(c.id)?.zywa === (p && p.klucz); if (p && swoja && PRACE.lista === null) praceCzytaj(); // what stands on this map, before he asks (52n)
-  if (!p || phone) return p && swoja ? zywaPokojGuzik(c, p) : [];
-  const dom = swoja ? [...zywaPokojGuzik(c, p), ...zywaWrocGuzik(c, p), ...podRekaGuzik(c), ...zywaDomGuzik(c, p)] : czyjBok(c.id) ? [] : [zywaPrzyGuzik(c, p)];
+  if (!p || phone) return p && swoja ? [...zapisZnak(c, p), ...zywaPokojGuzik(c, p)] : [];
+  const dom = swoja ? [...zapisZnak(c, p), ...zywaPokojGuzik(c, p), ...zywaWrocGuzik(c, p), ...podRekaGuzik(c), ...zywaDomGuzik(c, p)] : czyjBok(c.id) ? [] : [zywaPrzyGuzik(c, p)];
   if (!(p.d.kroki.length || p.d.cofniete.length)) return dom;
   const moj = p.d.kroki.filter(k => k.kto === 'ja').pop(), da = p.d.cofniete[p.d.cofniete.length - 1];
   const b = (ik, x, tytul, ponow) => h('button', { class: 'jk-tb ok-narz', type: 'button', disabled: !x, title: tytul, 'aria-label': tytul,
@@ -21524,7 +21534,7 @@ function zywaZPokoju(p, delta, s) {
     if (s.skad === 'ruch' && !s.samo && !s.moj && s.kto && s.kto !== 'ja' && s.krok && !s.cofa) zywaPowiedzCudzy(p, s);
   }
   else if (s.kiedy && s.kiedy.length) zywaPowiedz(p, { type: 'praca-kiedy', kiedy: s.kiedy, chwila: s.chwila }); // his own move, now in the house: since when its parts are as they are
-  p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(400, (p.koszt || 0) * 20)); zywaGuziki(p);
+  p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(400, (p.koszt || 0) * 20)); zywaGuziki(p); if (typeof zapisRusz === 'function') zapisRusz(p);
 }
 /* somebody else did something in the work under his eyes: said once for a row of steps, with the way to take it back */
 function zywaPowiedzCudzy(p, s) {
@@ -33494,6 +33504,44 @@ document.addEventListener('pointerover', e => {
   clearTimeout(DYMEK.t); DYMEK.t = setTimeout(() => dymekOkna(b), DYMEK.el ? 40 : 300);
 });
 for (const co of ['pointerdown', 'keydown', 'wheel']) addEventListener(co, e => { dymekPrecz(); if (co === 'pointerdown' && e.target.closest?.('.prz-okna')) DYMEK.cicho = true; }, { capture: true, passive: true }); addEventListener('blur', dymekPrecz);
+
+/* ---------- where his work is, said beside its name (27 Dec 2026, Opus czatu) ----------
+   Zwornik's crew and a strange hand, 27 Dec: a tool that saves by itself never says so, and one has to believe it. One quiet word stands in the head of the window: „zapisane tutaj” (this browser) or „zapisane w Jaskini”.
+   It does not blink with every stroke: a save that takes less than a second is not told at all. What must be told is the other thing, in the colour of a warning: that the work is NOT kept, and why. */
+const ZAPIS_CICHO = 900;
+function zapisJak(p) {
+  if (!p || p.tylkoScena || p.oglada) return null;
+  const ile = p.d.kroki.length || p.d.cofniete.length, o = p.kiedy ? ' ' + t('Ostatnio o {0}.', pracaGodzina(p.kiedy)) : '';
+  if (p.bezZapisu) return { z: 'nie', n: t('nie zapisuje'), o: t('To okno pokazuje początek i niczego nie zapisuje, bo praca się nie wczytała. Ona sama leży nietknięta.') };
+  if (p.l && p.moge) { // it lives in the house
+    if (!p.l.gotowe) return { z: 'tu', n: t('zapisane tutaj'), o: t('Bez połączenia z domem. To, co robisz, zostaje w tej przeglądarce i wejdzie do Jaskini, gdy połączenie wróci.') + o };
+    if (p.u && p.u.czeka) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch idzie do Jaskini.') };
+    return { z: 'dom', n: t('zapisane w Jaskini'), o: (p.punktBlad ? t('Każdy ruch jest w domu, ale osobna wersja nie powstała: {0}', p.punktBlad) : t('Każdy Twój ruch jest już w domu. Na telefonie i na drugim komputerze ta praca jest taka sama.')) + o };
+  }
+  if (!ile && !p.dom) return null; // nothing has been done here yet
+  if (zywaBezBazy) return { z: 'nie', n: t('nie zapisane'), o: t('Ta przeglądarka nie daje miejsca na zapis. Praca zniknie z zamknięciem karty, chyba że zostawisz ją w Jaskini.') };
+  if (p.zapisZle) return { z: 'nie', n: t('nie zapisane'), o: t('Przeglądarka odmówiła zapisu: {0}. Praca stoi na ekranie; spróbuję przy następnym ruchu.', p.zapisZle) };
+  if (p.brudna) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch zapisuje się w tej przeglądarce.') };
+  return { z: 'tu', n: t('zapisane tutaj'), o: t('Leży w tej przeglądarce i zostaje po zamknięciu okna. „Zostaw w Jaskini”, a będzie też na innych Twoich urządzeniach.') + o };
+}
+function zapisZnak(c, p) {
+  const e = LIVE.get(c.id); if (!e || e.zywa !== p.klucz || L.wins[c.id]?.st.oglad) return [];
+  let x = zapisJak(p); if (x && x.z === 'idzie') { x = p.zapisBylo; zapisRusz(p); } else p.zapisBylo = x; // while it is on its way the last true word stands; before the first save there is none
+  e.zapisStoi = x ? x.z : ''; if (!x || (phone && x.z !== 'nie')) return [];
+  return [h('span', { class: 'ok-zapis', 'data-z': x.z, title: x.o, 'aria-label': x.n + '. ' + x.o }, icon(x.z === 'nie' ? 'close' : 'check', 12), h('span', { class: 'ok-opis', text: x.n }))];
+}
+/* the work has moved or has just been saved: the word in every window on it follows in place, so the head is not built anew at every stroke */
+function zapisRusz(p) {
+  const x = zapisJak(p); if (x && x.z === 'idzie') { if (!p.zapisT) p.zapisT = setTimeout(() => { p.zapisT = 0; zapisPokaz(p, zapisJak(p)); }, ZAPIS_CICHO); return; }
+  clearTimeout(p.zapisT); p.zapisT = 0; p.zapisBylo = x; zapisPokaz(p, x);
+}
+function zapisPokaz(p, x) {
+  for (const e of zywaKto(p)) {
+    const el = RT.get(e.id)?.el.querySelector('.ok-zapis');
+    if (!el || !x || (el.dataset.z === 'nie') !== (x.z === 'nie')) { if ((e.zapisStoi || '') !== (x ? x.z : '')) { e.zapisStoi = x ? x.z : ''; zywaGuzik(e.id); } continue; } // it comes, goes or turns into a warning: the head makes room
+    if (el.dataset.z !== x.z) { el.dataset.z = e.zapisStoi = x.z; el.lastChild.textContent = x.n; } if (el.title !== x.o) { el.title = x.o; el.setAttribute('aria-label', x.n + '. ' + x.o); }
+  }
+}
 
 boot();
 
