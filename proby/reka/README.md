@@ -137,6 +137,10 @@ dane są inne, więc liczby mogą się różnić; trzy próby mapy sprawdziłem 
 | [`prawdziwa-mysz/reka-przez-okna.cjs`](prawdziwa-mysz/reka-przez-okna.cjs) | Ta sama ręka pod prawdziwą myszą systemu, w prawdziwym Chrome i z oknami w osobnych procesach; puszcza ją maszyna (`prawdziwa-mysz.yml`), nigdy czyjś komputer |
 | [`wroc-do-ostatniej.cjs`](wroc-do-ostatniej.cjs) | Narzędzie zamknięte i otwarte od nowa: nagłówek mówi, że poprzednia praca leży, i jednym klikiem do niej wraca |
 | [`zywe-warstwy.cjs`](zywe-warstwy.cjs) | Warstwy, które znają kształt, w „Teksturach”: półka z podglądem na jego kaflu i modelu, uchwyt błota na bryle, gumka i ołówek na masce, malowanie pod spodem, odświeżenie, kopia z osobnymi pikselami |
+| [`skorki.cjs`](skorki.cjs) | Skórki modelu w „Teksturach”: osiem propozycji na jego modelu, ręka nad obrazkiem, klik i Shift, malunek z pierwszej przechodzi na wszystkie, a własny zostaje, nazwa, kopia, plik do Blockbencha, półka, usuwanie i Ctrl+Z |
+| [`skorki-na-wyspie.cjs`](skorki-na-wyspie.cjs) | Jeden model, trzy różne wozy obok siebie na „Wyspie z ręki”; pas z pierwszego widać na wszystkich, a „Maluj” otwiera właściwą skórkę |
+| [`wiadro-na-modelu.cjs`](wiadro-na-modelu.cjs) | Wiadro i różdżka na modelu: ściana, cała bryła, plama, Shift, podgląd przed kliknięciem, to samo na płaskim obrazie |
+| [`zapisane.cjs`](zapisane.cjs) | Co mówi nagłówek okna o zapisie: „zapisane tutaj”, „zapisane w Jaskini”, „nie zapisane” z powodem, gdy przeglądarka odmówi |
 | [`model-na-wyspie.cjs`](model-na-wyspie.cjs) | Jego model na „Wyspie z ręki”: każdy format, ręka, wielkość, cofanie, chodzenie po nim, nowszy plik z dysku, „Maluj” do świeżych „Tekstur”, malunek na żywo, po odświeżeniu |
 | [`prawdziwa-mysz/model-na-wyspe.cjs`](prawdziwa-mysz/model-na-wyspe.cjs) | To samo pod prawdziwą myszą: z półki plików w „Materiałach” na wyspę, „Maluj”, a z „Tekstur” druga sztuka |
 | [`prawdziwa-mysz/kafel-na-wyspe.cjs`](prawdziwa-mysz/kafel-na-wyspe.cjs) | To samo pod prawdziwą myszą i klawiaturą dla wyspy: kafel puszczony nieruchomą ręką i szybkim rzutem, z półki na wyspie z powrotem do „Tekstur”, dwa Ctrl+Z, Ctrl+K |
