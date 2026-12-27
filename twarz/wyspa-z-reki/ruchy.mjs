@@ -53,6 +53,33 @@ export function zrobOdlew(ziemia, x, z, r) { // x, z w metrach
   for (let j = -p; j <= p; j++) for (let i = -p; i <= p; i++) { const a = x + i * k / OCZEK, b = z + j * k / OCZEK; h += dwa(kratka(ziemia.wys(a, b) * PX)); let q = ziemia.farba(a, b); if (q >= OD_KAFLA) { const id = kafelNr(q); let nr = kaf.indexOf(id); if (nr < 0 && kaf.length < 48) nr = kaf.push(id) - 1; q = nr < 0 ? 0 : 8 + nr; } if (q !== byl) { dopisz(); byl = q; ile = 0; } ile++; } dopisz();
   return { r: Math.round(r * PX), n, k, y: kratka(ziemia.wys(x, z) * PX), h, f, ...(kaf.length ? { kaf } : {}) };
 }
+// Przy przenoszeniu kopii nazwy techniczne mogą dostać przyrostek -2. W środku
+// rodziny liczą się powiązania, kolejność i treść także mniej widocznych klatek.
+export function rodzinaDoReki(kafle, id) {
+  const kafel = kafle.find(k => k?.id === id);
+  const poczatek = kafel?.klatkaZ ? kafle.find(k => k?.id === kafel.klatkaZ) : kafel;
+  if (!poczatek) return [];
+  const wzor = poczatek.odmiana || poczatek.id;
+  const grupa = new Set([wzor]);
+  for (const k of kafle) if (k?.odmiana === wzor) grupa.add(k.id);
+  return kafle.filter(k => k && (grupa.has(k.id) || grupa.has(k.klatkaZ)));
+}
+
+function trescRodziny(rodzina) {
+  const nr = new Map(rodzina.map((k, i) => [k.id, i]));
+  return JSON.stringify(rodzina.map(({ id, odmiana, klatkaZ, ...dane }) =>
+    [nr.get(odmiana) ?? null, nr.get(klatkaZ) ?? null, dane]));
+}
+
+export function znajdzKopie(kafle, przychodzi) {
+  const szukana = trescRodziny(przychodzi);
+  for (const k of kafle) {
+    if (!k || k.odmiana || k.klatkaZ) continue;
+    const rodzina = rodzinaDoReki(kafle, k.id);
+    if (rodzina.length === przychodzi.length && trescRodziny(rodzina) === szukana) return k;
+  }
+}
+
 // Widoczny odlew może być ostatnim miejscem użycia kafla. Sam wzór na półce nie zajmuje miejsca na ziemi.
 export function kafleNaZiemi(ruchy, odlewy) {
   const kafle = new Set(), widziane = new Set();

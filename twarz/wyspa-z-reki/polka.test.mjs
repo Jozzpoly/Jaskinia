@@ -1,8 +1,30 @@
 // Kawałek wyspy jako pędzel (polka.mjs), bez ekranu. 26 XII 2026, Opus czatu. Ręka: proby/reka/polka-na-wyspie.cjs.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { kafleNaZiemi, zapiszDroge, czytajDroge, PX, MORZE, Ziemia, zrobOdlew, ustawOdlewy, zOdlewem, nrKafla } from './ruchy.mjs'; import { drzewa, LASY } from './stoja.mjs'; import { RZECZY } from './rzeczy.mjs'; import { wczytajDrzewa } from './drzewa/drzewo.mjs';
+import { rodzinaDoReki, znajdzKopie, kafleNaZiemi, zapiszDroge, czytajDroge, PX, MORZE, Ziemia, zrobOdlew, ustawOdlewy, zOdlewem, nrKafla } from './ruchy.mjs'; import { drzewa, LASY } from './stoja.mjs'; import { RZECZY } from './rzeczy.mjs'; import { wczytajDrzewa } from './drzewa/drzewo.mjs';
 import { wKole, wezKawalek, odbij, odbijDo, przestaw, rozlacz, wyrzucGrupe, grupaZ, zasieg, stoiWKole, wezZZiemia, posprzatajOdlewy, STAWIANE, SADZONE } from './polka.mjs';
 await wczytajDrzewa(readFileSync(new URL('./drzewa/drzewa.bin', import.meta.url)));
+test('kopia zachowuje całą rodzinę po zmianie id, także klatki odmiany', () => {
+  const a = [
+    { id: 'a', px: 'x' }, { id: 'b', odmiana: 'a', px: 'y' },
+    { id: 'c', klatkaZ: 'b', px: 'z', trwa: 2 },
+  ];
+  const b = [
+    { id: 'a-2', px: 'x' }, { id: 'b-2', odmiana: 'a-2', px: 'y' },
+    { id: 'c-2', klatkaZ: 'b-2', px: 'z', trwa: 2 },
+  ];
+  const obok = [{ id: 'inne', px: 'z' }, ...b];
+  assert.deepEqual(rodzinaDoReki(obok, 'b-2'), b);
+  assert.deepEqual(rodzinaDoReki(obok, 'c-2'), b);
+  assert.equal(znajdzKopie(obok, a), b[0]);
+  assert.equal(znajdzKopie(b, [a[0]]), undefined);
+  assert.equal(znajdzKopie(b, [{id: 'nowy', px: 'y'}]), undefined);
+  for (const [i, dane] of [[1, { px: 'x' }], [2, { klatkaZ: 'a' }], [2, { trwa: 5 }], [0, { w: 12 }]]) {
+    const zmiana = structuredClone(a);
+    Object.assign(zmiana[i], dane);
+    assert.equal(znajdzKopie(obok, zmiana), undefined);
+  }
+});
+
 const m = (v) => Math.round(v * PX), lad = { id: 'lad', co: 'gora', v: 1, r: m(40), m: 60, t: zapiszDroge([m(64), m(64), 14]) }, rowno = { id: 'pl', co: 'rowno', v: 1, r: m(5), cel: m(11), m: 80, t: zapiszDroge([m(50), m(60), 20]) }, chata = { id: 'ch', co: 'rzecz', v: 1, wz: 'chata', x: m(50), z: m(60), kat: 10 }, las = { id: 'la', co: 'las', v: 2, g: 'sosny', r: m(5), m: 80, ziarno: 3, t: zapiszDroge([m(54), m(60), 1]) }, L = [lad, rowno, chata, las];
 test('koło bierze to, co się w nim mieści, a lądu pod spodem nie', () => { assert.deepEqual(wKole(L, m(51), m(60), m(8)), ['pl', 'ch', 'la']); assert.deepEqual(wKole(L, m(90), m(90), m(8)), []); assert.deepEqual(wKole([{ ...chata, ukryty: true }], m(50), m(60), m(8)), []); assert.ok(zasieg(lad).d > m(20)); });
 const st = wezKawalek(L, ['pl', 'ch', 'la'], { id: 's1', nazwa: 'Zagroda', x: m(50), z: m(60), y: m(11) });
