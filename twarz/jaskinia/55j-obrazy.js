@@ -157,7 +157,7 @@ function obPrzyPolu({ ta, wiersz, klucz, mowi }) {
 function obUpusc(root) {
   const ma = e => [...(e.dataTransfer?.types || [])].includes('Files'), pole = e => (e.target.closest?.('.rz-stol, .rz-tm') || root).querySelector('.rz-in:not(.rz-pop-in)') || [...root.querySelectorAll('.rz-in:not(.rz-pop-in)')].at(-1);
   const znak = ta => { for (const x of root.querySelectorAll('.rz-pisz.ob-nad')) if (!ta || !x.contains(ta)) x.classList.remove('ob-nad'); ta?.closest('.rz-pisz')?.classList.add('ob-nad'); };
-  root.addEventListener('dragover', e => { if (!ma(e)) return; const ta = pole(e); if (!ta) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; znak(ta); });
+  root.addEventListener('dragover', e => { if (!ma(e)) return; const ta = pole(e); if (!ta) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; e.jkMowi = t('obrazek do tego słowa'); znak(ta); });
   root.addEventListener('dragleave', e => { if (!root.contains(e.relatedTarget)) znak(null); });
   root.addEventListener('drop', e => { if (!ma(e)) return; const ta = pole(e); znak(null); if (!ta || !ta.obDodaj) return; e.preventDefault(); e.stopPropagation(); ta.obDodaj([...e.dataTransfer.files]); });
 }

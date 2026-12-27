@@ -164,6 +164,7 @@ function rekaNadScena(x, y, o) {
 const REKA_PRZED = [{ nazwa: 'pole', nad: rekaNadPolem }, { nazwa: 'zakładka', nad: rekaCelZakladka }];
 const REKA_PO = [{ nazwa: 'pulpit', nad: rekaNadPulpitem }, { nazwa: 'puste okno', nad: rekaNadPustym }, { nazwa: 'okno', nad: rekaNadOknem }, { nazwa: 'scena', nad: rekaNadScena }];
 function rekaCel(x, y, S) {
+  if (S.opis.niesie) return niesCel(x, y, S); // out of a tool (58e-z-okna.js)
   for (const c of [...REKA_PRZED, ...REKA_CELE, ...REKA_PO]) {
     let r = null; try { r = c.nad(x, y, S.opis, S); } catch (err) { console.error(err); }
     if (r) return r;

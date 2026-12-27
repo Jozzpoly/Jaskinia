@@ -17790,6 +17790,7 @@ addEventListener('message', ev => {
     else if (e.gosc && d.co === 'wroc' && L.max === e.id && L.lens) toggleMax(e.id);
     return;
   }
+  if (d.type === 'rzecz') { rzeczZOkna(e, d); return; } // a thing he carries out of this tool, and the answer of the one under his hand (58e-z-okna.js)
   if (d.type === 'panele') { if (rekaTu(e) || document.activeElement === e.frame) paneleOdNarzedzia(e, d); return; } // how he set the panels inside this tool: the window keeps it (48-panele.js); only from under his hand, a tool in the background sets nothing
   if (d.type === 'panele?') { if (rekaTu(e) || document.activeElement === e.frame) ukladyPaneliMenu(e, d); return; } // the right button on the bar of a panel: his layouts of this tool
   if (d.type === 'portret') { if (e.gosc) portretZOkna(e, d); return; } // the picture of a work, asked for a moment ago (52b-prace.js)
@@ -27276,7 +27277,7 @@ function obPrzyPolu({ ta, wiersz, klucz, mowi }) {
 function obUpusc(root) {
   const ma = e => [...(e.dataTransfer?.types || [])].includes('Files'), pole = e => (e.target.closest?.('.rz-stol, .rz-tm') || root).querySelector('.rz-in:not(.rz-pop-in)') || [...root.querySelectorAll('.rz-in:not(.rz-pop-in)')].at(-1);
   const znak = ta => { for (const x of root.querySelectorAll('.rz-pisz.ob-nad')) if (!ta || !x.contains(ta)) x.classList.remove('ob-nad'); ta?.closest('.rz-pisz')?.classList.add('ob-nad'); };
-  root.addEventListener('dragover', e => { if (!ma(e)) return; const ta = pole(e); if (!ta) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; znak(ta); });
+  root.addEventListener('dragover', e => { if (!ma(e)) return; const ta = pole(e); if (!ta) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; e.jkMowi = t('obrazek do tego słowa'); znak(ta); });
   root.addEventListener('dragleave', e => { if (!root.contains(e.relatedTarget)) znak(null); });
   root.addEventListener('drop', e => { if (!ma(e)) return; const ta = pole(e); znak(null); if (!ta || !ta.obDodaj) return; e.preventDefault(); e.stopPropagation(); ta.obDodaj([...e.dataTransfer.files]); });
 }
@@ -28868,7 +28869,7 @@ const HAD_STORE = !!(lsGet('jaskinia:v3') || lsGet('jaskinia:v2'));
 /* a file dropped anywhere in Jaskinia goes to the materials (the first Materiały window, or a new one) */
 function matDropAnywhere() {
   const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
-  document.addEventListener('dragover', e => { if (hasFiles(e) && !e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  document.addEventListener('dragover', e => { if (hasFiles(e) && !e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; e.jkMowi = t('do Materiałów'); } });
   document.addEventListener('drop', async e => {
     if (!hasFiles(e) || e.defaultPrevented) return;
     e.preventDefault(); // a dropped file never navigates away from Jaskinia
@@ -30427,6 +30428,7 @@ function rekaNadScena(x, y, o) {
 const REKA_PRZED = [{ nazwa: 'pole', nad: rekaNadPolem }, { nazwa: 'zakładka', nad: rekaCelZakladka }];
 const REKA_PO = [{ nazwa: 'pulpit', nad: rekaNadPulpitem }, { nazwa: 'puste okno', nad: rekaNadPustym }, { nazwa: 'okno', nad: rekaNadOknem }, { nazwa: 'scena', nad: rekaNadScena }];
 function rekaCel(x, y, S) {
+  if (S.opis.niesie) return niesCel(x, y, S); // out of a tool (58e-z-okna.js)
   for (const c of [...REKA_PRZED, ...REKA_CELE, ...REKA_PO]) {
     let r = null; try { r = c.nad(x, y, S.opis, S); } catch (err) { console.error(err); }
     if (r) return r;
@@ -30813,6 +30815,108 @@ function cialoZReki(id) {
   const rt = RT.get(id), c = CIALO.reka; if (rt && rt.el.style.transform) CIALO.zReki = { id, r: cialoTeraz(rt), t: performance.now() };
   if (c && c.rt === rt) { c.puszczone = true; if (rt.el.style.scale) { rt.el.style.scale = ''; cialoAnim(rt.el, [{ scale: '1.012' }, { scale: '1' }], { duration: 260, easing: cialoSprezyna(0.5, 11) }); } }
 }
+
+/* ---------- a thing carried out of a tool, into another window ----------
+   Jozz, 19 Dec: „nardzedzia, okna, kture emergentnie współpracują z innymi narzedziami i oknami w taki sposub że nie musimy projektować każdego narzedzia z myslą o kazdym innym narzedziu”.
+   The tools speak the web's own dragging (dragstart, dragover, drop) and know nothing of each other; worker/klocki-reka.mjs carries the same events through the wall the browser puts
+   between two sandboxed frames, and this file is the hand between them: it asks the window under the cursor whether it takes the thing, says at the cursor what will happen, and gives it
+   only when he lets go. A tool that takes a file from the disk takes a thing from another window the same way, and so do the house's own places (a word in Rozmowa, the materials).
+   What a thing is stays in the tool it came from until then: the others hear only its name and its kinds. It begins only under his hand (d.reka, stamped by the page in between). */
+const NIES_TYP = /^[a-z0-9][a-z0-9.+/_-]{0,60}$/i, NIES_MAX = 24 * 1024 * 1024;
+let niesie = null; // { e, S, nad: { e, nr, tak, mowi } | null, pyta, czeka }
+const niesPliki = l => arr(l).slice(0, 64).map(f => ({ nazwa: lstr(f && f.nazwa, 120) || 'plik', typ: lstr(f && f.typ, 60) }));
+const niesPunkt = (e, x, y) => { const f = e.frame, r = f.getBoundingClientRect(), k = f.clientWidth ? r.width / f.clientWidth : 1; return { x: r.left + x * k, y: r.top + y * k }; };
+const niesWOknie = (e, x, y) => { const f = e.frame, r = f.getBoundingClientRect(), k = r.width ? f.clientWidth / r.width : 1; return { x: (x - r.left) * k, y: (y - r.top) * k }; };
+const niesNazwa = e => { const w = L.wins[e.id]; return w ? nazwaOkna(w) : liveName(e); };
+
+function rzeczZOkna(e, d) {
+  if (d.co === 'bierze' || d.co === 'wziete') { niesOdpowiedz(e, d); return; }
+  if (d.co === 'niose') {
+    if (niesie || reka58 || drag || phone || !rekaTu(e) || !L.wins[e.id]) return;
+    const typy = arr(d.typy).filter(x => typeof x === 'string' && NIES_TYP.test(x)).slice(0, 16), pliki = niesPliki(d.pliki); if (!typy.length && !pliki.length) return;
+    const obraz = typeof d.obraz === 'string' && d.obraz.length < 400000 && /^data:image\/(png|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+$/.test(d.obraz) ? d.obraz : null;
+    niesie = { e, S: { opis: { nazwa: lstr(d.nazwa, 80) || t('Rzecz'), glif: 't_karta', obraz, zOkna: e.id, niesie: { typy, pliki } }, obcy: true, alt: false, x: 0, y: 0 }, nad: null, pyta: 0, czeka: false };
+    root.classList.add('reka-niesie'); niesie.tips = B.HOOK.noTips; B.HOOK.noTips = true; B.untip?.();
+    return;
+  }
+  if (!niesie || niesie.e !== e) return;
+  if (d.co === 'odloz') { niesKoniec(); return; }
+  if (typeof d.x !== 'number' || typeof d.y !== 'number') return;
+  const p = niesPunkt(e, d.x, d.y); niesie.S.x = p.x; niesie.S.y = p.y; niesie.S.alt = !!d.alt;
+  if (d.co === 'rusz') { niesPytaj(); rekaRysuj(niesie.S, p.x, p.y); return; }
+  if (d.co === 'pusc') niesPusc(d);
+}
+/* whose place is under the hand: a tool's window, or the page of Jaskinia itself */
+function niesPod(x, y) {
+  const el = document.elementFromPoint(x, y); if (!el) return null;
+  const f = el.closest('iframe'), e = f ? [...LIVE.values()].find(q => q.frame === f) : null;
+  return e ? { e } : f || el.closest('.jk-reka') ? null : { el };
+}
+function niesPoza() { const n = niesie && niesie.nad; if (n && n.e) liveTalk(n.e, { type: 'rzecz', co: 'poza' }); if (n && n.el) niesZdarzenie('dragleave', n.el, niesie.S, null); if (niesie) niesie.nad = null; }
+/* one question at a time: the answer, when it comes, draws the ghost again */
+function niesPytaj() {
+  const N = niesie, { x, y } = N.S, p = niesPod(x, y), e = p && p.e && p.e !== N.e ? p.e : null;
+  if (N.nad && N.nad.e !== e && (N.nad.e || !(p && p.el))) niesPoza();
+  if (!e) { N.czeka = false; return; }
+  if (!N.nad) { N.nad = { e, nr: 0, tak: null, mowi: '' }; N.czeka = false; }
+  if (N.czeka && Date.now() - N.czeka < 250) return;
+  N.czeka = Date.now(); N.nad.nr = ++N.pyta;
+  liveTalk(e, { type: 'rzecz', co: 'nad', nr: N.pyta, ...niesWOknie(e, x, y), alt: N.S.alt, typy: N.S.opis.niesie.typy, pliki: N.S.opis.niesie.pliki });
+}
+function niesOdpowiedz(e, d) {
+  if (d.co === 'wziete') { const c = NIES_ODDANE.get(e); if (c && c.nr === d.nr) { NIES_ODDANE.delete(e); c.ok(d.tak === true); } return; }
+  const N = niesie; if (!N || !N.nad || N.nad.e !== e || N.nad.nr !== d.nr) return;
+  const { x, y } = N.S, byl = N.nad.tak + N.nad.mowi; N.czeka = false; N.nad.tak = d.tak === true; N.nad.mowi = lstr(d.mowi, 120);
+  if (byl !== N.nad.tak + N.nad.mowi) rekaRysuj(N.S, x, y);
+  if (N.nad.x !== x || N.nad.y !== y) { N.nad.x = x; N.nad.y = y; niesPytaj(); }
+}
+const NIES_ODDANE = new Map();
+/* the same events in the house's own page: what takes a file from the disk there takes it from a tool too */
+function niesZdarzenie(typ, el, S, d) {
+  const dt = new DataTransfer(), n = S.opis.niesie;
+  if (d) { for (const [k, v] of Object.entries(d.dane)) dt.setData(k, v); for (const f of d.pliki) dt.items.add(f); } else { for (const k of n.typy) dt.setData(k, ''); for (const f of n.pliki) { try { dt.items.add(new File([], f.nazwa, { type: f.typ })); } catch { /* the same twice */ } } }
+  const ev = new DragEvent(typ, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: S.x, clientY: S.y, altKey: S.alt }); ev.jkRzecz = S.opis.nazwa; el.dispatchEvent(ev); return ev;
+}
+/* what rekaCel (58c-niesienie.js) answers for a thing out of a tool */
+function niesCel(x, y, S) {
+  const p = niesPod(x, y), N = niesie; if (!p || !N) return null;
+  if (p.e) {
+    if (p.e === N.e) return null;
+    const n = N.nad && N.nad.e === p.e ? N.nad : null, nazwa = niesNazwa(p.e), rt = RT.get(p.e.id);
+    if (!n || n.tak === null) return { mowi: '…', nie: true };
+    if (!n.tak) return { mowi: n.mowi || t('„{0}” tego nie bierze', nazwa), nie: true };
+    return { mowi: t('puść: {0}', n.mowi || t('bierze to „{0}”', nazwa)), zaznacz: rt ? rekaKlasa(rt.el, 'cel') : null, oddaj: { e: p.e } };
+  }
+  const win = p.el.closest('.win'); if (win && win.dataset.id === N.e.id) return null; // the bar of its own window
+  if (N.nad && N.nad.el && N.nad.el !== p.el) { niesZdarzenie('dragleave', N.nad.el, S, null); N.nad = null; }
+  const ev = niesZdarzenie('dragover', p.el, S, null); if (!ev.defaultPrevented || ev.jkNie) return ev.jkNie ? { mowi: lstr(ev.jkNie, 120), nie: true } : null;
+  N.nad = { el: p.el, tak: true };
+  return { mowi: t('puść: {0}', lstr(ev.jkMowi, 120) || t('położy to tutaj')), oddaj: { el: p.el } };
+}
+function niesKoniec() {
+  const N = niesie; if (!N) return; niesPoza(); niesie = null;
+  rekaSprzatnij(N.S); root.classList.remove('reka-niesie'); B.HOOK.noTips = N.tips;
+}
+async function niesPusc(d) {
+  const N = niesie, S = N.S, dane = {}, pliki = arr(d.pliki).filter(f => f instanceof Blob).slice(0, 64); let waga = pliki.reduce((s, f) => s + f.size, 0);
+  for (const [k, v] of Object.entries(d.dane && typeof d.dane === 'object' ? d.dane : {}).slice(0, 16)) if (NIES_TYP.test(k) && typeof v === 'string') { dane[k] = v; waga += v.length; }
+  const p = niesPod(S.x, S.y), e = p && p.e && p.e !== N.e ? p.e : null, c = e ? null : rekaCel(S.x, S.y, S), nazwa = S.opis.nazwa, zle = !!(N.nad && N.nad.e === e && N.nad.tak === false);
+  if (waga > NIES_MAX) { niesKoniec(); jtoast(t('„{0}” jest za duże, żeby je przenieść ({1} MB).', nazwa, Math.round(waga / 1048576))); return; }
+  if (e) { // the window that takes it hears „drop” on the very place, so it is told nothing about leaving
+    const nr = ++N.pyta, na = niesNazwa(e); N.nad = null; niesKoniec(); if (zle) { liveTalk(e, { type: 'rzecz', co: 'poza' }); return; }
+    const wzial = new Promise(ok => { NIES_ODDANE.set(e, { nr, ok }); setTimeout(() => ok(null), 4000); });
+    liveTalk(e, { type: 'rzecz', co: 'pusc', nr, ...niesWOknie(e, S.x, S.y), alt: S.alt, dane, pliki });
+    const tak = await wzial; NIES_ODDANE.delete(e);
+    if (tak) { if (L.wins[e.id]) { focusWin(e.id); if (typeof focusGame === 'function') focusGame(e.id); } logEv(t('„{0}” idzie z okna „{1}” do okna „{2}”', nazwa, niesNazwa(N.e), na)); }
+    else if (tak === false) jtoast(t('„{0}” tego nie bierze: {1}', na, nazwa));
+    return;
+  }
+  if (c && c.oddaj) { N.nad = null; niesZdarzenie('drop', c.oddaj.el, S, { dane, pliki }); }
+  niesKoniec();
+}
+/* the window it came from is gone, or the button was let go where nobody heard it */
+document.addEventListener('pointermove', q => { if (niesie && (!niesie.e.frame.isConnected || (q.isTrusted && !(q.buttons & 1)))) niesKoniec(); }, true);
+addEventListener('blur', () => { if (niesie && document.activeElement !== niesie.e.frame) niesKoniec(); });
 
 /* ---------- addresses (v6.1): everything Jozz or an agent points at has a link ----------
    v6 handled only #repo~ clicks inside windows, silently swallowed every other #link ("Pełna historia" did nothing) and
