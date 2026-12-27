@@ -16462,7 +16462,7 @@ function jtoast(msg, action, ms) {
    reaches for (his recording of 26 Dec: „Zamknięte… Cofnij” lay on ▶ of the lower tiles of Start, and every editor keeps its shelf just there): then it stands in the free part of the bar at the top,
    where nothing lies under it, and when there is no room, above the buttons */
 function jtoastMiejsce(el) {
-  el.classList.remove('w-pasku'); el.style.height = ''; Object.assign(toastBox.style, { left: '', top: '', bottom: '' });
+  el.classList.remove('w-pasku'); el.style.height = el.style.maxWidth = ''; Object.assign(toastBox.style, { left: '', top: '', bottom: '' });
   for (let raz = 0; raz < 3; raz++) {
     const r = el.getBoundingClientRect(); if (!r.width) return; let gora = Infinity, reka = false, okno = null;
     for (let i = 0; i <= 8; i++) for (const y of [r.top + 4, (r.top + r.bottom) / 2, r.bottom - 4]) {
@@ -16470,11 +16470,15 @@ function jtoastMiejsce(el) {
       const pole = q.closest('.wczat, .rz-pisz, .jk-hint, form, textarea, input, .wizyt'), g = q.closest('button, a, select, [role="button"], [role="switch"], [role="slider"]'), k = g && g.getBoundingClientRect();
       if (pole) gora = Math.min(gora, pole.getBoundingClientRect().top); else if (q.tagName === 'IFRAME') { reka = true; okno = q.closest('.win'); } else if (k && k.width * k.height < 16000) { reka = true; gora = Math.min(gora, k.top); } // a whole tile is a button too, and there is no place without one
     }
-    if (!raz && reka && !phone && toastBox.children.length === 1 && (jtoastWPasku(el, document.querySelector('.jk-bar')) || jtoastWPasku(el, okno && okno.querySelector(':scope > .whead')))) return;
+    if (!raz && reka && !phone && toastBox.children.length === 1 && (jtoastWPasku(el, document.querySelector('.jk-bar')) || jtoastWPasku(el, jtoastDol()) || jtoastWPasku(el, okno && okno.querySelector(':scope > .whead')) || (okno && jtoastWKacie(el)))) return;
     if (!(gora < Infinity && gora - r.height > 60)) return;
     toastBox.style.bottom = Math.round(innerHeight - gora + 10) + 'px';
   }
 }
+/* the strip at the bottom of a desk, with its icons on the left and the search on the right */
+function jtoastDol() { return document.elementsFromPoint(innerWidth / 2, innerHeight - 8).find(x => { const r = x.getBoundingClientRect(); return !toastBox.contains(x) && r.height >= 24 && r.height <= 60 && r.width > innerWidth * 0.6; }) || null; }
+/* a long sentence fits in no bar. Over a tool it goes into the corner, in two lines: the middle of the bottom is where every editor keeps its brushes and sliders (somebody else's hand, 27 Dec, twice: „the bubble covered the bottom of the windows”) */
+function jtoastWKacie(el) { el.style.maxWidth = '380px'; const w = el.offsetWidth; if (innerWidth < 900) { el.style.maxWidth = ''; return false; } toastBox.style.left = Math.round(innerWidth - w / 2 - 14) + 'px'; return true; }
 function jtoastWPasku(el, pasek) { // the bar of Jaskinia, and on a narrow screen the bar of the window it would lie on
   const b = pasek && pasek.getBoundingClientRect(); if (!b || b.height < 24 || b.top < -2 || !pasek.contains(document.elementFromPoint(b.left + 4, b.top + b.height / 2))) return false; // a window on the whole screen covers the bar
   const zajete = [...pasek.querySelectorAll('button, a, input, select, .jk-snap, b, small')].filter(x => x.matches('button, a, input, select') || x.textContent.trim()).map(x => x.getBoundingClientRect()).filter(q => q.width && q.height).sort((x, y) => x.left - y.left); let od = b.left, naj = [0, 0];
@@ -17362,7 +17366,7 @@ function boot() {
   firstHint();
   routeStart();
   handleLegacy(); // what older builds wrote while this one was closed
-  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, pulpityCzytaj, prefs, openSettings, readBackups, persistNow, nowszaPytaj, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; }, TYPES, praceLista, get narzedzia() { return arr(guests.list); },
+  window.__JASK = { jtoast, get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, pulpityCzytaj, prefs, openSettings, readBackups, persistNow, nowszaPytaj, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; }, TYPES, praceLista, get narzedzia() { return arr(guests.list); },
     live: () => [...LIVE.values()].map(e => ({ id: e.id, url: e.url, gosc: e.gosc, hello: e.hello, state: e.state, sigs: [...e.sigs.keys()], n: Object.fromEntries([...e.sigs].map(([k, v]) => [k, v.v.length])), evs: e.evs.map(x => x.text), marks: e.marks.length, last: e.last, vis: e.vis })) };
 }
 
