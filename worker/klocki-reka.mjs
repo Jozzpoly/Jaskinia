@@ -84,11 +84,14 @@ export function klientReki() {
   // Kto bierze plik, zwykle bierze w dragover każdy, a dopiero potem mówi, że tego nie umie. Swoje pole na plik ma jednak opisane (accept="image/*"): z niego wiadomo wcześniej, bez zmiany w narzędziu
   // Rodzaj, o którym kod narzędzia nie wspomina ani słowem („tekstury/1” nad autem), nic mu nie mówi: wtedy liczy się sam plik
   var slyszal = {}; function zna(t) { if (t === 'Files') return false; if (/^text\//.test(t)) return true; if (!(t in slyszal)) slyszal[t] = [].some.call(D.scripts, function (s) { return !/^jaskinia-(?!moduly$)/.test(s.id) && (s.src ? true : s.textContent.indexOf(t) >= 0); }); return slyszal[t]; }
-  function umie(l) {
-    var pola = [].slice.call(D.querySelectorAll('input[type=file]')), zn; if (!l.length || !pola.length || pola.some(function (i) { return !i.accept; })) return true;
-    zn = pola.map(function (i) { return i.accept; }).join(',').toLowerCase().split(',').map(function (z) { return z.trim(); }).filter(Boolean);
-    var konc = zn.some(function (z) { return z[0] === '.'; }), inne = zn.some(function (z) { return !/^(\.|(image|audio|video)\/)/.test(z); }); if (!zn.length || zn.some(function (z) { return /^\*(\/\*)?$/.test(z); })) return true;
-    return [].some.call(l, function (f) { var n = f.name.toLowerCase(), t = String(f.type || '').toLowerCase().split(';')[0] || (/\.(png|jpe?g|webp|gif|bmp|avif|svg)$/.test(n) ? 'image/' : ''); if (!t && !konc && inne) return true; /* nieznany rodzaj, a pole mówi samymi rodzajami: fałszywe „nie” jest gorsze niż fałszywe „tak” */ return zn.some(function (z) { return z[0] === '.' ? n.slice(-z.length) === z : /\/\*$/.test(z) ? t.indexOf(z.slice(0, -1)) === 0 : t === z; }); });
+  function umie(l) { // „nie znam rodzaju” i „znam, ale nie pasuje” nie mogą kończyć tak samo (Krzemień): odmowa tylko wtedy, gdy wiadomo. Fałszywe „nie” jest gorsze: przy „tak” narzędzie samo powie, że nie umie
+    var pola = [].slice.call(D.querySelectorAll('input[type=file]')), zn, konc, ZNANE = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif', svg: 'image/svg+xml', wav: 'audio/wav', mp3: 'audio/mpeg', ogg: 'audio/ogg', flac: 'audio/flac', mp4: 'video/mp4', webm: 'video/webm', json: 'application/json', txt: 'text/plain', glb: 'model/gltf-binary', gltf: 'model/gltf+json', obj: 'model/obj', bbmodel: 'model/bbmodel' };
+    if (!l.length || !pola.length || pola.some(function (i) { return !i.accept; })) return true;
+    zn = pola.map(function (i) { return i.accept; }).join(',').toLowerCase().split(',').map(function (z) { return z.trim(); }).filter(Boolean); konc = zn.some(function (z) { return z[0] === '.'; }); if (!zn.length || zn.some(function (z) { return /^\*(\/\*)?$/.test(z); })) return true;
+    return [].some.call(l, function (f) {
+      var n = f.name.toLowerCase(), k = (/\.([a-z0-9]+)$/.exec(n) || [])[1], t = String(f.type || '').toLowerCase().split(';')[0] || ZNANE[k] || ''; if (!t && !(k && konc)) return true;
+      return zn.some(function (z) { return z[0] === '.' ? n.slice(-z.length) === z : /\/\*$/.test(z) ? t.indexOf(z.slice(0, -1)) === 0 : t === z; });
+    });
   }
   addEventListener('message', function (e) { if (e.source === parent) przyjmij(e.data); });
   function przyjmij(d) {
