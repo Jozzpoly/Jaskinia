@@ -468,3 +468,75 @@ test('KR6. migawka po dawnej widoczności wychodzi z bazy po dwóch dniach, a ż
   assert.ok(!dawne.some((k) => klucze().includes(k)), 'dawna wyszła');
   assert.equal(klucze().length, 1, 'została jedna żywa, bez porcji: gość nie widzi już żadnego słowa');
 });
+
+test('KR7. reakcjeDla i GET /api/srodowisko/kanal: z pełnej migawki za 0 wierszy, a powyżej 2000 słów po indeksie odniesienia_cel_cecha bez skanu rzeczy_rodzaj', async () => {
+  const db = new DatabaseSync(':memory:');
+  const { sql, plan, reset, stan } = mierzacaBaza(db);
+  let t = Date.UTC(2026, 11, 27, 5, 0, 0);
+  const r = new Rdzen(sql, { wlasciciel: 'jozz', teraz: () => (t += 1000) });
+  const s = new Srodowisko(r);
+  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-probny', 'agent-neon'] }));
+  const jawny = (await s.ruch('jozz', { op: 'kr7-obsz-j', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Jawny', widzi: 'wszyscy', ile_wolno: 'proponowac' } })).rzecz;
+  const tajny = (await s.ruch('jozz', { op: 'kr7-obsz-t', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Tajny', widzi: 'wlasciciel', ile_wolno: 'nic' } })).rzecz;
+  const wszyscy = (await s.ruch('jozz', { op: 'kr7-repo-1', co: 'poloz', rodzaj: 'repo/1', obszar: jawny, cechy: { nazwa: 'Jaskinia', pelna_nazwa: 'Jozzpoly/Jaskinia', adres: 'https://github.com/Jozzpoly/Jaskinia', stan_na: '2026-12-27T00:00:00.000Z', zrodlo: 'próba' } })).rzecz;
+
+  const { ids, czasPo } = wlozSlowaMasowo(db, s, { ile: 1000, obszarJawny: jawny, obszarUcz: jawny, obszarWlas: tajny, wszyscy, kanalB: wszyscy, dlugie: false, startCzas: t });
+  t = czasPo + 1000;
+  // Dokładamy reakcję jawną i tajną pod najnowszym słowem, żeby sprawdzić granice widoczności.
+  const cel = ids[ids.length - 1];
+  const rJawna = (await s.ruch('jozz', { op: 'kr7-reak-j', co: 'poloz', rodzaj: 'slowo/1', obszar: jawny, cechy: { tresc: '🔥', dotyczy: [wszyscy], odpowiada_na: cel, reakcja: true } })).rzecz;
+  const rTajna = (await s.ruch('jozz', { op: 'kr7-reak-t', co: 'poloz', rodzaj: 'slowo/1', obszar: tajny, cechy: { tresc: '🔒', dotyczy: [wszyscy], odpowiada_na: cel, reakcja: true } })).rzecz;
+  const rOdl = (await s.ruch('jozz', { op: 'kr7-reak-o', co: 'poloz', rodzaj: 'slowo/1', obszar: jawny, cechy: { tresc: '❌', dotyczy: [wszyscy], odpowiada_na: cel, reakcja: true } })).rzecz;
+  await s.ruch('jozz', { op: 'kr7-reak-odl', co: 'odloz', rzecz: rOdl, wersja: s.rzecz(rOdl).wersja });
+
+  // Rozgrzanie migawki i podręcznej mapy kształtów (w żywym Workerze ksztalty() grzeją się raz na instancję)
+  s.ksztalty();
+  s.dla('jozz').spis({ rodzaj: 'slowo/1' });
+  s.dla('agent-probny').spis({ rodzaj: 'slowo/1' });
+  s.dla(null).spis({ rodzaj: 'slowo/1' });
+
+  // Bezpośrednie wywołanie bez `dla` (widok pełny) również oddaje jawną i tajną reakcję z migawki bez SQL
+  reset();
+  assert.deepEqual(s.reakcjeDla([cel]).map((x) => x.id), [rJawna, rTajna], 'reakcjeDla bez dla oddaje jawną i tajną');
+  assert.equal(stan().slad.filter((x) => /FROM odniesienia/.test(x.q)).length, 0, 'bez dla też korzysta z pełnej migawki');
+
+  // Cała trasa GET /api/srodowisko/kanal przy 1000 słów: brak skanu rzeczy_rodzaj i niski koszt!
+  for (const [kto, spodziewane] of [['jozz', [rJawna, rTajna]], ['agent-probny', [rJawna]], ['', [rJawna]]]) {
+    reset();
+    const res = await (await obsluzSrodowisko(s, new Request(`https://dom.test/api/srodowisko/kanal?id=${wszyscy}&ile=10`, { headers: kto ? { 'x-kto': kto } : {} }))).json();
+    const st = stan();
+    assert.equal(res.ok, true);
+    assert.equal(res.slowa.length, 10);
+    assert.deepEqual(res.reakcje.filter((x) => x.cechy.odpowiada_na === cel).map((x) => x.id), spodziewane, `widoczność reakcji (${kto || 'gość'})`);
+    assert.ok(st.wiersze < 20, `ciepły /kanal przy 1000 słów: ${st.wiersze} wierszy (<20 zamiast ~1900)`);
+    assert.equal(st.slad.filter((x) => /FROM odniesienia/.test(x.q)).length, 0, 'z pełnej migawki bez pytania SQL w reakcjeDla');
+  }
+
+  // Fallback SQL powyżej 2000 słów (migawka niepełna): MUSI iść po odniesienia_cel_cecha, nigdy po rzeczy_rodzaj!
+  const ks = s.ksztaltDla('slowo/1');
+  let nr = s.ostatniNr();
+  db.exec('BEGIN');
+  for (let i = 0; i < 1100; i++) {
+    t += 1000;
+    const id = 'x' + String(i).padStart(25, '0'), zid = 'c' + i.toString(16).padStart(63, '0');
+    const cechy = { tresc: 'Extra ' + i, dotyczy: [wszyscy] };
+    const tr = JSON.stringify({ obszar: jawny, cechy });
+    db.prepare(`INSERT OR IGNORE INTO zapisy (id, rodzaj, tresc, rozmiar) VALUES (?, ?, ?, ?)`).run(zid, 'slowo/1', tr, Buffer.byteLength(tr));
+    nr++; db.prepare(`INSERT INTO akty (nr, op, odcisk, kto, kiedy, co, zapis, glowa, z_zapisu, nowy, prywatne, cialo) VALUES (?, ?, ?, 'jozz', ?, 'zapisz', ?, NULL, NULL, 1, 0, NULL)`).run(nr, `x-${i}.z`, zid, t, zid);
+    nr++; db.prepare(`INSERT INTO akty (nr, op, odcisk, kto, kiedy, co, zapis, glowa, z_zapisu, nowy, prywatne, cialo) VALUES (?, ?, ?, 'jozz', ?, 'przesun', ?, ?, NULL, NULL, 0, NULL)`).run(nr, `x-${i}.p`, zid, t, zid, 'rzecz:' + id);
+    db.prepare(`INSERT OR REPLACE INTO glowy (nazwa, zapis, akt) VALUES (?, ?, ?)`).run('rzecz:' + id, zid, nr);
+    s._projekcja(id, 'slowo/1', jawny, zid, nr, 'jozz', cechy, ks, false, t);
+  }
+  db.exec('COMMIT');
+  r._nr = null; s._prz = null;
+  s.dla('agent-probny').spis({ rodzaj: 'slowo/1' }); // odbudowuje migawkę jako niepełną (>2000 słów)
+  reset();
+  const reakSql = s.dla('agent-probny').reakcjeDla([cel]);
+  const stSql = stan();
+  assert.deepEqual(reakSql.map((x) => x.id), [rJawna], 'fallback SQL oddaje te same reakcje z zachowaniem widoczności');
+  const qReak = stSql.slad.filter((x) => /FROM odniesienia o/.test(x.q));
+  assert.equal(qReak.length, 1, 'jedno zapytanie SQL w fallbacku reakcjeDla');
+  const pl = plan(qReak[0].q, qReak[0].p);
+  assert.match(pl, /USING INDEX odniesienia_cel_cecha/, 'fallback reakcjeDla idzie po odniesienia_cel_cecha: ' + pl);
+  assert.doesNotMatch(pl, /rzeczy_rodzaj/, 'nigdy po rzeczy_rodzaj: ' + pl);
+});
