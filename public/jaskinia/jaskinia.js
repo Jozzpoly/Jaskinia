@@ -8543,7 +8543,7 @@ const EN = {
   'Tu stoi teraz „{0}” z Jaskini. Co było w tym oknie na tym urządzeniu, leży na liście prac.': '“{0}” from Jaskinia stands here now. What this window held on this device is on the list of works.',
   'Wróć do tamtej': 'Back to that one',
   'ta zostaje na liście prac': 'this one stays on the list of works',
-  'Jak daleko od startu skończył cały przejazd': 'How far from the start the whole ride ended', 'Otwórz tu inną pracę…': 'Open another work here…', 'z Jaskini albo z tej przeglądarki': 'from the house or from this browser', 'Tylko w tej przeglądarce': 'Only in this browser',
+  'Jak daleko od startu skończył cały przejazd': 'How far from the start the whole ride ended', 'Otwórz tu inną pracę…': 'Open another work here…', 'Wróć do ostatniej · {0}': 'Back to the last one · {0}', 'Twoja ostatnia praca w tym narzędziu: {0}. Ta tutaj jest nowa i pusta.': 'Your last work in this tool: {0}. This one is new and empty.', 'z Jaskini albo z tej przeglądarki': 'from the house or from this browser', 'Tylko w tej przeglądarce': 'Only in this browser',
   'inna praca: {0}': 'another work: {0}',
   'nowa praca: {0}': 'a new work: {0}',
   'Nie udało się przeczytać listy prac: {0}': 'The list of works could not be read: {0}',
@@ -16463,7 +16463,7 @@ function jtoast(msg, action, ms) {
    reaches for (his recording of 26 Dec: „Zamknięte… Cofnij” lay on ▶ of the lower tiles of Start, and every editor keeps its shelf just there): then it stands in the free part of the bar at the top,
    where nothing lies under it, and when there is no room, above the buttons */
 function jtoastMiejsce(el) {
-  el.classList.remove('w-pasku'); el.style.height = ''; Object.assign(toastBox.style, { left: '', top: '', bottom: '' });
+  el.classList.remove('w-pasku'); el.style.height = el.style.maxWidth = ''; Object.assign(toastBox.style, { left: '', top: '', bottom: '' });
   for (let raz = 0; raz < 3; raz++) {
     const r = el.getBoundingClientRect(); if (!r.width) return; let gora = Infinity, reka = false, okno = null;
     for (let i = 0; i <= 8; i++) for (const y of [r.top + 4, (r.top + r.bottom) / 2, r.bottom - 4]) {
@@ -16471,13 +16471,17 @@ function jtoastMiejsce(el) {
       const pole = q.closest('.wczat, .rz-pisz, .jk-hint, form, textarea, input, .wizyt'), g = q.closest('button, a, select, [role="button"], [role="switch"], [role="slider"]'), k = g && g.getBoundingClientRect();
       if (pole) gora = Math.min(gora, pole.getBoundingClientRect().top); else if (q.tagName === 'IFRAME') { reka = true; okno = q.closest('.win'); } else if (k && k.width * k.height < 16000) { reka = true; gora = Math.min(gora, k.top); } // a whole tile is a button too, and there is no place without one
     }
-    if (!raz && reka && !phone && toastBox.children.length === 1 && (jtoastWPasku(el, document.querySelector('.jk-bar')) || jtoastWPasku(el, okno && okno.querySelector(':scope > .whead')))) return;
+    if (!raz && reka && !phone && toastBox.children.length === 1 && (jtoastWPasku(el, document.querySelector('.jk-bar')) || jtoastWPasku(el, jtoastDol()) || jtoastWPasku(el, okno && okno.querySelector(':scope > .whead')) || (okno && jtoastWKacie(el)))) return;
     if (!(gora < Infinity && gora - r.height > 60)) return;
     toastBox.style.bottom = Math.round(innerHeight - gora + 10) + 'px';
   }
 }
+/* the strip at the bottom of a desk, with its icons on the left and the search on the right */
+function jtoastDol() { return document.elementsFromPoint(innerWidth / 2, innerHeight - 8).find(x => { const r = x.getBoundingClientRect(); return !toastBox.contains(x) && r.height >= 24 && r.height <= 60 && r.width > innerWidth * 0.6; }) || null; }
+/* a long sentence fits in no bar. Over a tool it goes into the corner, in two lines: the middle of the bottom is where every editor keeps its brushes and sliders (somebody else's hand, 27 Dec, twice: „the bubble covered the bottom of the windows”) */
+function jtoastWKacie(el) { el.style.maxWidth = '380px'; const w = el.offsetWidth; if (innerWidth < 900) { el.style.maxWidth = ''; return false; } toastBox.style.left = Math.round(innerWidth - w / 2 - 14) + 'px'; return true; }
 function jtoastWPasku(el, pasek) { // the bar of Jaskinia, and on a narrow screen the bar of the window it would lie on
-  const b = pasek && pasek.getBoundingClientRect(); if (!b || b.height < 24 || b.top < -2 || !pasek.contains(document.elementFromPoint(b.left + 4, b.top + b.height / 2))) return false; // a window on the whole screen covers the bar
+  const b = pasek && pasek.getBoundingClientRect(); if (!b || b.height < 24 || b.top < -2 || b.bottom > innerHeight + 2 || !pasek.contains(document.elementFromPoint(b.left + 4, b.top + b.height / 2))) return false; // a window on the whole screen covers the bar
   const zajete = [...pasek.querySelectorAll('button, a, input, select, .jk-snap, b, small')].filter(x => x.matches('button, a, input, select') || x.textContent.trim()).map(x => x.getBoundingClientRect()).filter(q => q.width && q.height).sort((x, y) => x.left - y.left); let od = b.left, naj = [0, 0];
   for (const q of [...zajete, { left: b.right, right: b.right }]) { if (q.left - od > naj[1] - naj[0]) naj = [od, q.left]; od = Math.max(od, q.right); }
   el.classList.add('w-pasku'); el.style.height = Math.min(28, Math.floor(b.height) - 2) + 'px'; const w = el.offsetWidth; if (naj[1] - naj[0] < w + 20) { el.classList.remove('w-pasku'); el.style.height = ''; return false; }
@@ -17363,7 +17367,7 @@ function boot() {
   firstHint();
   routeStart();
   handleLegacy(); // what older builds wrote while this one was closed
-  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, pulpityCzytaj, prefs, openSettings, readBackups, persistNow, nowszaPytaj, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; }, TYPES, praceLista, get narzedzia() { return arr(guests.list); },
+  window.__JASK = { jtoast, get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, pulpityCzytaj, prefs, openSettings, readBackups, persistNow, nowszaPytaj, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; }, TYPES, praceLista, get narzedzia() { return arr(guests.list); },
     live: () => [...LIVE.values()].map(e => ({ id: e.id, url: e.url, gosc: e.gosc, hello: e.hello, state: e.state, sigs: [...e.sigs.keys()], n: Object.fromEntries([...e.sigs].map(([k, v]) => [k, v.v.length])), evs: e.evs.map(x => x.text), marks: e.marks.length, last: e.last, vis: e.vis })) };
 }
 
@@ -19939,8 +19943,8 @@ function graPyta(e, d) {
    that very tile into the hand on the island, and „Popraw” leads back to it. A work he has not left in the house has no name to give (`rzecz: null`), only what he had in his hand (the idea of Opus Code, 26 Dec) */
 function oknoOtwarteZ(e, id, mowi) {
   const z = e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, dom = z && (z.dom || z.zrodlo); if (id === e.id) return;
-  const m = { type: 'otwarte-z', rzecz: (dom && dom.id) || null, format: (z && z.format) || null, mowi: mowi && typeof mowi === 'object' && JSON.stringify(mowi).length < 900 ? mowi : null }; if (!m.rzecz && !m.mowi) return; let n = 0;
-  const daj = () => { const x = LIVE.get(id); if (!L.wins[id]) return; if (x && x.zywa) liveTalk(x, m); else if (n++ < 100) setTimeout(daj, 200); }; daj(); // a tool that has opened its work is there to hear it
+  const m = { type: 'otwarte-z', rzecz: (dom && dom.id) || null, format: (z && z.format) || null, mowi: mowi && typeof mowi === 'object' && JSON.stringify(mowi).length < 900 ? mowi : null }; if (!m.rzecz && !m.mowi) return; let n = 0; const reka = rekaWOknie(e) || Date.now() - (arr(e.otwieralo).at(-1) || 0) < 15000;
+  const daj = () => { const x = LIVE.get(id); if (!L.wins[id]) return; if (x && x.zywa) { if (reka) { m.reka = true; x.rekaT = Date.now(); x.rekaGdzieIndziej = false; } /* one click, two windows: what the second answers is still that click („Maluj” on the island: the textures leave their work in the house and say so; Opus of the chat, 27 Dec) */ liveTalk(x, m); } else if (n++ < 100) setTimeout(daj, 200); }; daj(); // a tool that has opened its work is there to hear it
 }
 /* „Na wyspę” when no island stands on the desk: the one he made last, in the house or in this browser only, and a new one only when there is none. An outside hand painted its own island, closed the window, sent a
    tile „na wyspę” and stood on a fresh one: „looks as if the work was lost” (26 Dec) */
@@ -21009,7 +21013,7 @@ function zywaCtx(c) { return [...zywaWariantCtx(c), ...zywaCtxPracy(c)]; }
 function zywaCtxPracy(c) {
   const p = zywaOkna(c.id), swoja = LIVE.get(c.id)?.zywa === (p && p.klucz); if (p && swoja && PRACE.lista === null) praceCzytaj(); // what stands on this map, before he asks (52n)
   if (!p || phone) return p && swoja ? zywaPokojGuzik(c, p) : [];
-  const dom = swoja ? [...zywaPokojGuzik(c, p), ...podRekaGuzik(c), ...zywaDomGuzik(c, p)] : czyjBok(c.id) ? [] : [zywaPrzyGuzik(c, p)];
+  const dom = swoja ? [...zywaPokojGuzik(c, p), ...zywaWrocGuzik(c, p), ...podRekaGuzik(c), ...zywaDomGuzik(c, p)] : czyjBok(c.id) ? [] : [zywaPrzyGuzik(c, p)];
   if (!(p.d.kroki.length || p.d.cofniete.length)) return dom;
   const moj = p.d.kroki.filter(k => k.kto === 'ja').pop(), da = p.d.cofniete[p.d.cofniete.length - 1];
   const b = (ik, x, tytul, ponow) => h('button', { class: 'jk-tb ok-narz', type: 'button', disabled: !x, title: tytul, 'aria-label': tytul,
@@ -21021,6 +21025,14 @@ function zywaCtxPracy(c) {
 function podRekaGuzik(c) {
   const pod = podRekaNarz(); if (!pod || c.win.st.oglad || czyjBok(c.id)) return []; const typ = OKNO_PREF + pod.id, b = bokOkna(c.id), on = !!b && L.wins[b.id].type === typ, tytul = on ? t('Schowaj suwaki (N)') : t('Suwaki i części tego, co tu stoi, w panelu przy oknie (N)');
   return [h('button', { class: 'jk-tb ok-narz ok-suw' + (on ? ' on' : ''), type: 'button', title: tytul, 'aria-label': tytul, 'aria-pressed': String(on), onclick: () => { zywaFokus(c.id); bokPrzelacz(c.id, typ); focusWin(c.id); } }, icon(TYPES[OKNO_PREF + pod.id].glyph, 13), h('span', { class: 'ok-opis', text: t('Suwaki') }))];
+}
+/* He closes a tool, opens it again and it stands clean. The work he had is whole, only the window's menu alone knew it („cicho nową czystą pracę”: somebody else's hand, 27 Dec 2026, Zwornik's crew).
+   So a window in which nothing has been done yet names his last work, and one click goes back to it; the first stroke here takes the button away */
+function zywaWrocGuzik(c, p) {
+  if (!zywaMoja() || p.dom || p.l || !p.gosc || L.wins[c.id]?.type === 'gra' || p.d.kroki.length || p.d.cofniete.length || L.wins[c.id]?.st.oglad) return [];
+  if (p.ostatnia === undefined) { p.ostatnia = null; zywaInne(LIVE.get(c.id), p).then(({ l, zDomu }) => { const g = zywaNarz(LIVE.get(c.id)), m = l.find(x => x.gosc === g && (x.zapis.kroki || []).length), d = zDomu.filter(x => x.jego && x.gosc === g).sort((a, b) => b.kiedy - a.kiedy)[0], x = m && d ? (m.kiedy > d.kiedy ? m : d) : m || d; if (x && Date.now() - x.kiedy < 45 * 864e5) { p.ostatnia = x; zywaGuzik(c.id); } }).catch(() => { if (p.ostatniaRaz) return; p.ostatniaRaz = true; setTimeout(() => { p.ostatnia = undefined; zywaGuzik(c.id); }, 5000); }); } // a list that failed to be read is not „there is no work”: asked once more (Krzemień)
+  const x = p.ostatnia; if (!x) return []; const n = x.zapis ? x.zapis.kroki.length : 0, kiedy = ago(Math.round(x.kiedy / 1000)), tytul = t('Twoja ostatnia praca w tym narzędziu: {0}. Ta tutaj jest nowa i pusta.', [x.nazwa || t('praca'), n ? tn(n, 'krok', 'kroki', 'kroków') : '', kiedy].filter(Boolean).join(', '));
+  return [h('button', { class: 'jk-tb ok-narz ok-suw on ok-wroc', type: 'button', title: tytul, 'aria-label': tytul, onclick: async () => zywaWstaw(c.id, x.zapis ? x.klucz : await zywaKluczDomu(x.gosc, x.id), x.zapis ? null : x.id) }, icon('reset', 13), h('span', { class: 'ok-opis', text: t('Wróć do ostatniej · {0}', kiedy) }))];
 }
 function zywaPrzyGuzik(c, p) {
   const jest = !!zywaPrzypieta(LIVE.get(c.id)), tytul = jest ? t('Zostaje przy: {0}. Kliknij, a znowu pójdzie za ręką.', p.nazwa) : t('Zostań przy: {0}. Teraz idzie za ręką, z okna do okna.', p.nazwa);
@@ -21095,16 +21107,21 @@ async function zywaPorownaj(id) {
   const pod = podRekaNarz(), otw = bokOkna(id); zywaDwaObok(id, nid, 0.485); if (pod || otw) bokGdyGotowe(nid, otw ? L.wins[otw.id].type : OKNO_PREF + pod.id); focusWin(nid); // the sliders of the copy stand at the copy
   zywaWiaz(id, nid, t('Obok stoi „{0}” na swojej kopii. Klawisze idą do obu okien.', nazwa), t('Obok stoi „{0}” na swojej kopii. To narzędzie nie umie dzielić klawiszy, więc każde okno prowadzisz osobno.', nazwa));
 }
-async function zywaLista(id) {
-  const e = LIVE.get(id), p = e && ZYWE.get(e.zywa);
-  if (!p) return;
+/* the other works this window may take: what lies in the house, and what only this browser holds */
+async function zywaInne(e, p) {
   zywaSplucz(false);
-  let l = []; try { const b = await zywaOtworzBaze(), czyje = [...new Set([p.gosc, zywaNarz(e)])].filter(x => typeof x === 'string'); l = b ? (await Promise.all(czyje.map(k => new Promise((ok, zle) => { const r = b.transaction('prace').objectStore('prace').index('gosc').getAll(k); r.onsuccess = () => ok(r.result); r.onerror = () => zle(r.error); })))).flat().filter(x => x.gosc === zywaNarz(e) || zywaUmie(e, {}, { gosc: x.gosc, format: x.format })) : []; /* a thing another tool made may stand here, and what he had in this window before it is of this tool */ } catch (err) { jtoast(t('Nie udało się przeczytać listy prac: {0}', zywaTekst(err))); return; }
+  let l = []; try { const b = await zywaOtworzBaze(), czyje = [...new Set([p.gosc, zywaNarz(e)])].filter(x => typeof x === 'string'); l = b ? (await Promise.all(czyje.map(k => new Promise((ok, zle) => { const r = b.transaction('prace').objectStore('prace').index('gosc').getAll(k); r.onsuccess = () => ok(r.result); r.onerror = () => zle(r.error); })))).flat().filter(x => x.gosc === zywaNarz(e) || zywaUmie(e, {}, { gosc: x.gosc, format: x.format })) : []; /* a thing another tool made may stand here, and what he had in this window before it is of this tool */ } catch (err) { throw new Error(t('Nie udało się przeczytać listy prac: {0}', zywaTekst(err))); }
   // what lies in the house and this tool can open, whoever made it and in whatever tool; the works only this browser holds come below
   const tu = zywaNarz(e), czyta = zywaCzytaOkno(e, {}); await praceCzytaj(); const zDomu = praceLista().filter(x => (x.gosc === tu || x.format && czyta.has(x.format)) && !(p.dom && p.dom.id === x.id)).slice(0, 14), sa = new Set(praceLista().map(x => x.id));
   l = l.filter(x => x.klucz !== p.klucz && x.zapis && !(x.dom && sa.has(x.dom.id))).sort((a, b) => b.kiedy - a.kiedy).slice(0, 40);
+  return { l, zDomu };
+}
+async function zywaLista(id) {
+  const e = LIVE.get(id), p = e && ZYWE.get(e.zywa);
+  if (!p) return;
+  let l, zDomu; try { ({ l, zDomu } = await zywaInne(e, p)); } catch (err) { jtoast(err.message); return; }
   if (!l.length && !zDomu.length) { jtoast(t('„{0}” nie ma tu innych prac.', typeOf(L.wins[id]).name)); return; }
-  const glowa = document.querySelector('.win[data-id="' + CSS.escape(id) + '"] .whead') || document.querySelector('.win[data-id="' + CSS.escape(id) + '"]');
+  const tu = zywaNarz(e), glowa = document.querySelector('.win[data-id="' + CSS.escape(id) + '"] .whead') || document.querySelector('.win[data-id="' + CSS.escape(id) + '"]');
   const otworz = async x => (miejsceJa === true ? zywaWstaw(id, await zywaKluczDomu(x.gosc, x.id), x.id) : obejrzyjPrace(x, id, x.gosc === tu ? null : tu));
   openMenu(glowa, [...zDomu.map(x => ({ label: x.nazwa, desc: (x.jego ? (miejsceJa === true ? t('Ty') : 'Jozz') : x.od) + ' · ' + ago(Math.round(x.kiedy / 1000)), icon: 't_praca', act: () => otworz(x) })), l.length && zDomu.length ? { sep: true } : null, l.length && zDomu.length ? { head: t('Tylko w tej przeglądarce') } : null, ...l.map(x => { const k = x.zapis.kroki || [], o = k[k.length - 1]; return { label: x.nazwa || t('praca'), desc: [new Date(x.kiedy).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), tn(k.length, 'krok', 'kroki', 'kroków'), o ? o.nazwa : ''].filter(Boolean).join(' · '), act: () => zywaWstaw(id, x.klucz) }; })].filter(Boolean));
 }
@@ -21594,6 +21611,8 @@ function zywaDwaObok(id, nid, szer) {
   const f = L.floats.find(x => x.id === id), g = L.floats.find(x => x.id === nid);
   // one of them stands in the grid: the free one would lie on top of it, so it gets half of that place (a tile and the island it goes to, 26 Dec); a narrow place is not halved
   if (!f !== !g) { const wolne = g ? nid : id, stoi = g ? id : nid; if (!L.tree || !hasLeaf(L.tree, stoi) || (rects.wins[stoi]?.w || 0) < 1000) return false; L.floats.splice(L.floats.findIndex(x => x.id === wolne), 1); winBeside(stoi, wolne, 'right', 0.5); afterChange(); return true; }
+  // both stood here already and both are seen whole: they stay as he laid them (27 Dec: „Maluj” swapped the textures and the island over); one just opened still gets its half
+  if (f && g && (LIVE.get(nid) || {}).zywa && f.w > 0.24 && g.w > 0.24 && Math.min(f.x + f.w, g.x + g.w) - Math.max(f.x, g.x) < 0.02 && [f, g].every(q => q.x > -0.02 && q.x + q.w < 1.02 && q.y > -0.02 && q.y + q.h < 1.04)) { afterChange(); return true; }
   if (f && g) { Object.assign(f, { x: 0.01, y: 0.05, w: szer, h: 0.88 }); 
     // a third window goes under the second, not over it: the one he works in keeps its half, the others share the other half
     const x = 0.015 + szer, tam = [...L.floats.filter(o => o !== f && o !== g && Math.abs(o.x - x) < 0.02 && Math.abs(o.w - szer) < 0.02 && o.y < 0.93).sort((a, b) => a.y - b.y).slice(-2), g], h = (0.88 - 0.01 * (tam.length - 1)) / tam.length; tam.forEach((o, i) => Object.assign(o, { x, y: 0.05 + i * (h + 0.01), w: szer, h })); } afterChange(); return !!(f && g);
@@ -29869,6 +29888,8 @@ const CN_PROBY = {
   'pulpit-w-pulpicie': { okna: [{ typ: 'puls', x: 0.03, y: 0.05, w: 0.38, h: 0.44 }], kroki: ['Prawy klik po prawej i „Nowy pulpit w środku”, nazwij go.', 'Upuść na jego obraz okno, ikonę albo karteczkę.', 'Dwuklik wchodzi, Esc wychodzi, Ctrl+Z cofa.'] },
   'zywy-dysk': { okna: [{ typ: 'materialy', x: 0.01, y: 0.02, w: 0.42, h: 0.95 }, { narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.44, y: 0.02, w: 0.55, h: 0.95 }], kroki: ['Kliknij „Folder” i wskaż ten, w którym trzymasz modele albo obrazki.', 'Otwórz model i kliknij „Maluj”.', 'Zmień coś w swoim programie i zapisz. Tutaj zmieni się samo.'] },
   'model-w-teksturach': { okna: [{ typ: 'materialy', x: 0.01, y: 0.02, w: 0.42, h: 0.95 }, { narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.44, y: 0.02, w: 0.55, h: 0.95 }], kroki: ['Złap po lewej „Wał Cardana” albo inny swój model i puść go po prawej.', 'Pomaluj go wprost na bryle.', 'Otwórz model w „Materiałach” i kliknij „Maluj”: to samo bez przenoszenia.'] },
+  'zywe-warstwy': { okna: [{ narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.01, y: 0.02, w: 0.98, h: 0.95 }], kroki: ['Otwórz kafel albo upuść swój model i kliknij po prawej „Żywa warstwa”.', 'Jeźdź ręką po obrazkach: każdy pokazuje się od razu na całym. Kliknij „Błoto od dołu”.', 'Złap pomarańczową kropkę przy modelu i ciągnij w górę.', 'Zetrzyj trochę gumką, potem kliknij „Baza” i maluj pod spodem.'] },
+  'model-na-wyspie': { okna: [{ typ: 'materialy', x: 0.01, y: 0.02, w: 0.42, h: 0.95 }, { narzedzie: ['ccth65vt8bttw8c21g99m94x0s', 'Wyspa z ręki'], x: 0.44, y: 0.02, w: 0.55, h: 0.95 }], kroki: ['Złap po lewej swój model i puść go na wyspę po prawej.', 'Przesuń go ręką, a suwakami na dole obróć i powiększ.', 'Kliknij na dole „Maluj” i przemaluj go w „Teksturach”: na wyspie zmienia się od razu.', 'Naciśnij F i wejdź na niego.'] },
   'przez-okna': { okna: [{ narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.01, y: 0.02, w: 0.48, h: 0.95 }, { narzedzie: ['vtr3h5gm8bk8x7a4s6vemdyygt', 'GIF Maker'], x: 0.51, y: 0.02, w: 0.48, h: 0.95 }], kroki: ['Złap cegłę po lewej i puść ją po prawej, na „Upuść tutaj”.', 'Otwórz Rozmowę i puść kafel na niej: stanie jako obrazek przy słowie.'] },
   schowek: { okna: [{ typ: 'mapa', x: 0.02, y: 0.03, w: 0.5, h: 0.82 }], kroki: ['Najedź na działkę mapy i naciśnij Ctrl+C.', 'Kursor w pustym miejscu pulpitu i Ctrl+V.', 'To samo Ctrl+V w Rozmowie wkleja link.'] },
   'jedna-reka': { okna: [{ typ: 'zagraj', x: 0.02, y: 0.03, w: 0.46, h: 0.86 }], kroki: ['Złap grę z listy i puść ją tutaj: staje w oknie.', 'Z klawiszem Alt zostaje sama ikona.', 'Dociągnięta do krawędzi zajmuje połowę.'] },
@@ -29897,6 +29918,8 @@ const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PR
 /* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
+  { id: 'zywe-warstwy', kiedy: '2026-12-27T10:00:00+01:00', kto: 'Opus czatu', co: 'Błoto, śnieg i mech znają Twój model', zdanie: 'W „Teksturach” dokładasz warstwę, która wie, gdzie model ma dół, dach i krawędź. Wysokość błota łapiesz na bryle, gumka mówi „tu nie”, a pod spodem dalej malujesz. Działa też na kaflach.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'zywe-warstwy' },
+  { id: 'model-na-wyspie', kiedy: '2026-12-27T09:00:00+01:00', kto: 'Opus czatu', co: 'Twój model staje na wyspie', zdanie: 'Puszczasz na wyspę plik z „Materiałów”, z „Tekstur” albo z dysku, a model stoi w jej słońcu i rzuca cień. „Maluj” otwiera go obok w „Teksturach” i każdy piksel widać na wyspie od razu. F stawia Cię przy nim, a na wóz da się wejść.', link: '/rzecz/wyspa-z-reki-ccth65vt8bttw8c21g99m94x0s', obraz: 'model-na-wyspie' },
   { id: 'zywy-dysk', kiedy: '2026-12-27T08:00:00+01:00', kto: 'Opus Code', co: 'Zapisujesz i tutaj zmienia się samo', zdanie: 'Pokazujesz „Materiałom” swój folder raz. Potem zapisujesz w Blockbenchu, Photoshopie albo Aseprite, a tutaj zmienia się samo, także to, co masz otwarte w Teksturach. Pliki .psd i .aseprite wchodzą bez eksportu, a Ctrl+Z cofa każdy zapis.', link: '#materialy', obraz: 'zywy-dysk' },
   { id: 'model-w-teksturach', kiedy: '2026-12-27T07:30:00+01:00', kto: 'Opus Code', co: 'Twój model wchodzi do Tekstur', zdanie: 'Każdy model z „Materiałów” puszczasz na „Tekstury” i malujesz wprost na nim: .gltf, .glb, .bbmodel i .obj. Z domu, z półki i prosto z Twoich repo. Wraca ten sam plik, zmienia się tylko obrazek, który namalowałeś.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'model-w-teksturach' },
   { id: 'polecenia', kiedy: '2026-12-27T03:30:00+01:00', kto: 'Opus czatu', co: 'Ctrl+K zna każdy guzik', zdanie: 'W Teksturach i na wyspie naciśnij Ctrl+K i napisz kilka liter: „ziar”, Enter i masz Ziarno w ręce. „średnica 4” ustawia pędzel na cztery metry, a „pora 18:30” zapala zachód. Przy nazwie stoi klawisz, więc lista uczy skrótów sama.', link: '/rzecz/wyspa-z-reki-ccth65vt8bttw8c21g99m94x0s', obraz: 'polecenia' },
@@ -30602,7 +30625,8 @@ function rekaCel(x, y, S) {
 /* ---------- the ghost by the hand ---------- */
 function rekaDuch(o) {
   const obraz = o.obraz && (o.obraz.src || o.obraz), r = o.projekt && R[o.projekt];
-  return h('div', { class: 'jk-ghost jk-cel-hint jk-reka' }, h('i', { class: 'znak' }, obraz ? h('img', { src: String(obraz), alt: '' }) : r ? sigil(r, 30) : icon(o.glif && ICONS[o.glif] ? o.glif : 't_karta', 20)), h('b', { text: o.nazwa }), h('span', { class: 'co' }));
+  const znak = () => (r ? sigil(r, 30) : icon(/\.(bbmodel|gltf|glb|obj|vox)$/i.test(o.nazwa || '') && ICONS.t_materialy ? 't_materialy' : o.glif && ICONS[o.glif] ? o.glif : 't_karta', 20)); // a file of the house that is no picture (a model) stood by the hand as a torn image
+  return h('div', { class: 'jk-ghost jk-cel-hint jk-reka' }, h('i', { class: 'znak' }, obraz ? h('img', { src: String(obraz), alt: '', onerror: ev => ev.target.replaceWith(znak()) }) : znak()), h('b', { text: o.nazwa }), h('span', { class: 'co' }));
 }
 function rekaZgas(S) { if (S.gasi) { S.gasi(); S.gasi = null; } }
 function rekaRysuj(S, x, y) {

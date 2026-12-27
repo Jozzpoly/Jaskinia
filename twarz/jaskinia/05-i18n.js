@@ -1696,7 +1696,7 @@ const EN = {
   'Tu stoi teraz „{0}” z Jaskini. Co było w tym oknie na tym urządzeniu, leży na liście prac.': '“{0}” from Jaskinia stands here now. What this window held on this device is on the list of works.',
   'Wróć do tamtej': 'Back to that one',
   'ta zostaje na liście prac': 'this one stays on the list of works',
-  'Jak daleko od startu skończył cały przejazd': 'How far from the start the whole ride ended', 'Otwórz tu inną pracę…': 'Open another work here…', 'z Jaskini albo z tej przeglądarki': 'from the house or from this browser', 'Tylko w tej przeglądarce': 'Only in this browser',
+  'Jak daleko od startu skończył cały przejazd': 'How far from the start the whole ride ended', 'Otwórz tu inną pracę…': 'Open another work here…', 'Wróć do ostatniej · {0}': 'Back to the last one · {0}', 'Twoja ostatnia praca w tym narzędziu: {0}. Ta tutaj jest nowa i pusta.': 'Your last work in this tool: {0}. This one is new and empty.', 'z Jaskini albo z tej przeglądarki': 'from the house or from this browser', 'Tylko w tej przeglądarce': 'Only in this browser',
   'inna praca: {0}': 'another work: {0}',
   'nowa praca: {0}': 'a new work: {0}',
   'Nie udało się przeczytać listy prac: {0}': 'The list of works could not be read: {0}',

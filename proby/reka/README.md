@@ -135,6 +135,10 @@ dane są inne, więc liczby mogą się różnić; trzy próby mapy sprawdziłem 
 | [`wybor-pliku.cjs`](wybor-pliku.cjs) | „Obrazek z dysku…” wybrany po siedmiu sekundach namysłu dalej otwiera wybór pliku |
 | [`prawdziwa-mysz/rzeczy-jaskini.cjs`](prawdziwa-mysz/rzeczy-jaskini.cjs) | Obrazek z Rozmowy i model z półki „Materiałów” pod prawdziwą myszą systemu; tylko na maszynie |
 | [`prawdziwa-mysz/reka-przez-okna.cjs`](prawdziwa-mysz/reka-przez-okna.cjs) | Ta sama ręka pod prawdziwą myszą systemu, w prawdziwym Chrome i z oknami w osobnych procesach; puszcza ją maszyna (`prawdziwa-mysz.yml`), nigdy czyjś komputer |
+| [`wroc-do-ostatniej.cjs`](wroc-do-ostatniej.cjs) | Narzędzie zamknięte i otwarte od nowa: nagłówek mówi, że poprzednia praca leży, i jednym klikiem do niej wraca |
+| [`zywe-warstwy.cjs`](zywe-warstwy.cjs) | Warstwy, które znają kształt, w „Teksturach”: półka z podglądem na jego kaflu i modelu, uchwyt błota na bryle, gumka i ołówek na masce, malowanie pod spodem, odświeżenie, kopia z osobnymi pikselami |
+| [`model-na-wyspie.cjs`](model-na-wyspie.cjs) | Jego model na „Wyspie z ręki”: każdy format, ręka, wielkość, cofanie, chodzenie po nim, nowszy plik z dysku, „Maluj” do świeżych „Tekstur”, malunek na żywo, po odświeżeniu |
+| [`prawdziwa-mysz/model-na-wyspe.cjs`](prawdziwa-mysz/model-na-wyspe.cjs) | To samo pod prawdziwą myszą: z półki plików w „Materiałach” na wyspę, „Maluj”, a z „Tekstur” druga sztuka |
 | [`prawdziwa-mysz/kafel-na-wyspe.cjs`](prawdziwa-mysz/kafel-na-wyspe.cjs) | To samo pod prawdziwą myszą i klawiaturą dla wyspy: kafel puszczony nieruchomą ręką i szybkim rzutem, z półki na wyspie z powrotem do „Tekstur”, dwa Ctrl+Z, Ctrl+K |
 | [`prawdziwa-mysz/barwa.cjs`](prawdziwa-mysz/barwa.cjs) | Wybór barwy pod prawdziwą myszą i z zegarem: szukanie nie rusza kafla, siedem zieleni w dwóch ruchach (na nagraniu z 26 XII sześć zajęło 74 s), siostry pod prawym przyciskiem, nastrój i prawdziwe Ctrl+Z |
 | [`przez-okna-atak.cjs`](przez-okna-atak.cjs) | Co znalazła w tym obca ręka: klik z drgnięciem dłoni, Esc, okno, które nie zna przeciągania, półka przerysowana w trakcie, dwie rzeczy naraz, zły pędzel, wąskie okno z myszą |

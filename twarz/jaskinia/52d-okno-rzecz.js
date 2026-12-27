@@ -201,8 +201,8 @@ function graPyta(e, d) {
    that very tile into the hand on the island, and „Popraw” leads back to it. A work he has not left in the house has no name to give (`rzecz: null`), only what he had in his hand (the idea of Opus Code, 26 Dec) */
 function oknoOtwarteZ(e, id, mowi) {
   const z = e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, dom = z && (z.dom || z.zrodlo); if (id === e.id) return;
-  const m = { type: 'otwarte-z', rzecz: (dom && dom.id) || null, format: (z && z.format) || null, mowi: mowi && typeof mowi === 'object' && JSON.stringify(mowi).length < 900 ? mowi : null }; if (!m.rzecz && !m.mowi) return; let n = 0;
-  const daj = () => { const x = LIVE.get(id); if (!L.wins[id]) return; if (x && x.zywa) liveTalk(x, m); else if (n++ < 100) setTimeout(daj, 200); }; daj(); // a tool that has opened its work is there to hear it
+  const m = { type: 'otwarte-z', rzecz: (dom && dom.id) || null, format: (z && z.format) || null, mowi: mowi && typeof mowi === 'object' && JSON.stringify(mowi).length < 900 ? mowi : null }; if (!m.rzecz && !m.mowi) return; let n = 0; const reka = rekaWOknie(e) || Date.now() - (arr(e.otwieralo).at(-1) || 0) < 15000;
+  const daj = () => { const x = LIVE.get(id); if (!L.wins[id]) return; if (x && x.zywa) { if (reka) { m.reka = true; x.rekaT = Date.now(); x.rekaGdzieIndziej = false; } /* one click, two windows: what the second answers is still that click („Maluj” on the island: the textures leave their work in the house and say so; Opus of the chat, 27 Dec) */ liveTalk(x, m); } else if (n++ < 100) setTimeout(daj, 200); }; daj(); // a tool that has opened its work is there to hear it
 }
 /* „Na wyspę” when no island stands on the desk: the one he made last, in the house or in this browser only, and a new one only when there is none. An outside hand painted its own island, closed the window, sent a
    tile „na wyspę” and stood on a fresh one: „looks as if the work was lost” (26 Dec) */

@@ -105,8 +105,8 @@
       "rzecz": "pn6mq95qmq4d5zkpbvrynk65e4",
       "plik": "tekstury/guest.html",
       "od": "5efdf813f20eef58d8f732b2350cfc55d5de4c1fea769a6a2d37214efa549d02",
-      "co": "Rysunek z Aseprite (.aseprite) i Photoshopa (.psd) wchodzi wprost, bez eksportu, a animacja razem z czasem swoich klatek. „Z Materiałów” na półce otwiera całą bibliotekę bez wychodzenia z tego okna. Gdy plik leży w folderze, który pokazałeś „Materiałom”, każdy zapis w Blockbenchu, Photoshopie albo Aseprite zmienia go tutaj sam, a Ctrl+Z go cofa. Tekstury mogą mieć do 1024 × 1024, pędzel się na nich nie zacina, a w jednej pracy mieści się ich trzy razy więcej niż rano.",
-      "kto": "Opus Code",
+      "co": "„Żywa warstwa” zna kształt: błoto zbiera się od dołu, śnieg i mech leżą tam, gdzie powinny, farba schodzi z krawędzi, a rdza cieknie w dół. Działa na Twoich modelach i na zwykłych kaflach, a Ty dalej malujesz pod spodem. Gdy model kładzie te same piksele na wielu ścianach, jednym kliknięciem dostajesz kopię, w której każda ściana ma własne. „Na wyspę” stawia pomalowany model na wyspie, żywego. Rysunki z Aseprite i Photoshopa wchodzą wprost, a plik z folderu, który pokazałeś „Materiałom”, zmienia się tutaj sam po każdym zapisie.",
+      "kto": "Opus czatu",
       "format": "tekstury/1",
       "czyta": [
         "tekstury/1"
@@ -126,7 +126,7 @@
       "od": "55bc3e243c2cda6e82a9adaa849f13790cb7bb39a6b7300ea4fa4e87667c9593",
       "nazwa_w_domu": "Wyspa z ręki",
       "opis_w_domu": "Ciągniesz myszą, a z morza wyrasta wyspa. Plaża, trawa i skała robią się same, a każdy Twój ruch zostaje na liście i da się go złapać później. Sadzisz las, stawiasz chatę i wchodzisz do środka.",
-      "co": "Kafel z „Tekstur” łapiesz ręką i puszczasz prosto na ziemię wyspy obok. Gdy zestaw leży w Jaskini, każdą następną kreskę na kaflu widać na wyspie od razu; próbka z Hodowli zostaje w samej wyspie.",
+      "co": "Twój model staje na wyspie: puść na nią plik z „Materiałów”, z „Tekstur” albo z dysku. Łapiesz go, obracasz, powiększasz i wchodzisz na niego. „Maluj” otwiera go obok w „Teksturach”, a każdy piksel widać tu od razu. Dwa ustawione obok siebie okna zostają tam, gdzie stały.",
       "kto": "Opus (czat)",
       "format": "wyspa-z-reki/1",
       "czyta": [

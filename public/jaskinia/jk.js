@@ -96,6 +96,8 @@
   // guzik w nagłówku okna, pozycja menu i odpowiedź na pytanie to też ręka, tylko przychodzi wiadomością od Jaskini
   function polecenie() { gest++; klawisze = false; dotyk(); rozkaz = true; setTimeout(function () { rozkaz = false; }, 0); }
   jk.na('narzedzie', polecenie);
+  // Kliknął w sąsiednim oknie, a ono otworzyło to („Maluj” przy modelu na wyspie, 27 XII): co to okno zrobi w odpowiedzi, dalej jest jego klikiem. Bez tego wczytany model był krokiem maszyny, a dom go nie wziął i zniknął po ćwierć sekundy
+  jk.na('otwarte-z', function (d) { if (d && d.reka) polecenie(); });
   var pytaj = jk.pytaj; jk.pytaj = function (t) { var q = pytaj.apply(jk, arguments); return t === 'menu' || t === 'ask' ? q.then(function (x) { polecenie(); return x; }) : q; };
   function miejsce(o) { return o.s.map(function (k) { return typeof k === 'number' ? '*' : k; }).join('.') + ('i' in o ? '[]' : ''); }
   // Czy tę zmianę zrobiła maszyna, choć autor napisał p.zmien. Mylimy się na korzyść ręki: krok, w którym utknęło parę tyknięć, dalej się cofa, a
