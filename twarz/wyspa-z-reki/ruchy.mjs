@@ -120,6 +120,8 @@ export class Ziemia {
     if (!D) return this.brudne && !szybko ? this.odNowa(this.brudne) : null; if (p === stara.length && !this.brudne) { for (let i = p; i < nowa.length; i++) this.poloz(nowa[i], nowa[i].slad); return D; }
     return this.odNowa(D, szybko);
   }
+  // Ziemia taka, jaka będzie, gdy te ruchy padną na koniec listy: osobna kopia i prostokąt węzłów, które ruszą. Tej tutaj nic się nie dzieje.
+  zRuchami(l) { const lista = l.filter((r) => r && !r.ukryty && !['rzecz', 'las', 'prawa'].includes(r.co)).map(rozwin).filter(Boolean); if (!lista.length) return null; const z = Object.assign(Object.create(Ziemia.prototype), { H: this.H.slice(), F: this.F.slice(), rob: this.rob, bajty: 0 }); let D = null; for (const w of lista) { D = suma(D, w.slad); z.poloz(w, w.slad); } return { H: z.H, F: z.F, D }; }
   // Wygładzanie czyta sąsiadów z chwili, w której je zrobiono, więc każde, które dotyka okna, musi się w nim zmieścić całe; reszta liczy się punkt po punkcie
   odNowa(D, szybko = false) { let W = suma(this.brudne, D); this.brudne = szybko ? W.slice() : null; if (szybko) W = D.slice(); for (let ruszylo = !szybko; ruszylo;) { ruszylo = false; for (const w of this.lista) if ((w.co === 'gladko' || w.gdz) && styka(w.czyta, W) && !wSrodku(w.czyta, W)) { W = suma(W, w.czyta); ruszylo = true; } }
     const s = W[2] - W[0] + 1, bH = new Float32Array(s * (W[3] - W[1] + 1)), bF = new Uint8Array(bH.length); for (let j = W[1]; j <= W[3]; j++) { const o = j * N + W[0], b = (j - W[1]) * s; bH.set(this.H.subarray(o, o + s), b); bF.set(this.F.subarray(o, o + s), b); this.H.set(this.tlo.subarray(o, o + s), o); this.F.fill(0, o, o + s); }
