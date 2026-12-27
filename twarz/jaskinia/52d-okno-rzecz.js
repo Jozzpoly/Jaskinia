@@ -19,7 +19,7 @@
    Nowa wersja kodu w domu: startuje ukryta obok starej, dostaje stan, a wchodzi dopiero po hello. */
 const OKNO_PREF = 'g-', KEY_OKNA_Z_DOMU = 'jaskinia:okna-z-domu', OKNO_GRUPY = ['all', 'one', 'stat', 'misc', 'live', 'tworz'];
 const OKNO_HELLO_MS = 5000, OKNO_STAN_MAX = 8192;
-const OKNO_SWOJE = ['select', 'open', 'menu', 'toast', 'ask', 'cofnij', 'notatka', 'dymek', 'klawisz', 'blad', 'narzedzia', 'zaznaczenie', 'link'];
+const OKNO_SWOJE = ['select', 'open', 'menu', 'toast', 'ask', 'cofnij', 'notatka', 'dymek', 'klawisz', 'blad', 'narzedzia', 'zaznaczenie', 'link', 'materialy'];
 function oknoOf(o) {
   if (!o || typeof o !== 'object') return null;
   const nazwa = lstr(o.nazwa, 40);
@@ -189,7 +189,7 @@ function oknoPas(e, tekst, guziki) {
 /* What the shell does for a window that asks: a menu, a message, a question, a thing opened beside, a link. The contract promises them to every window, and until 24 Dec
    only the tools with their own place in the menu had them: a game's word went on to the window host, which knows nothing of them. So „Ziemia” in the car was silent
    when he clicked it, and the word about a lost wheel never came. From a game a menu, a question and a thing beside need his hand on that very window; a message has a pace */
-const GRA_PYTA = ['menu', 'ask', 'open', 'toast', 'link'], rekaNiedawno = e => rekaWOknie(e) || (zPosredniej(e) ? !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 10e3 : rekaTu(e)); // 10 s: a tool often reads the house before it can show the menu he clicked for
+const GRA_PYTA = ['menu', 'ask', 'open', 'toast', 'link', 'materialy'], rekaNiedawno = e => rekaWOknie(e) || (zPosredniej(e) ? !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 10e3 : rekaTu(e)); // 10 s: a tool often reads the house before it can show the menu he clicked for
 function graPyta(e, d) {
   if (!GRA_PYTA.includes(d.type) || !L.wins[e.id]) return false;
   const nie = x => { if (d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ok: false, error: x }); return true; }, teraz = Date.now();
@@ -221,6 +221,7 @@ function oknoUslugi(e, d, nazwa) {
   }
   if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } if (d.ostatnia === true && d.obok === true) { if (!zywaWolnoOtworzyc(e)) { odp(false, t('rzecz z domu otwiera tylko kliknięcie w tym oknie')); return true; } oknoOstatniej(d.typ).then(id => { if (typeof id !== 'string') { odp(false, t('tej rzeczy nie da się teraz otworzyć')); return; } if (!phone && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); oknoOtwarteZ(e, id, d.mowi); odp(true, null); }, err => odp(false, err && err.message || err)); return true; } const id = openWinOfType(d.typ); if (d.obok === true && !phone && typeof id === 'string' && id !== e.id && L.wins[id] && L.wins[e.id]) zywaDwaObok(e.id, id, 0.485); if (typeof id === 'string') oknoOtwarteZ(e, id, d.mowi); odp(true, null); return true; } // obok: both in full view, like a thing opened beside
   if (d.type === 'menu') { oknoMenuZOkna(e, d, odp); return true; }
+  if (d.type === 'materialy') { if (!rekaNiedawno(e)) { odp(false, t('to otwiera tylko kliknięcie w tym oknie')); return true; } niesZMaterialow(e, d, odp); return true; } // 58e-z-okna.js
   if (d.type === 'toast') {
     const ms = Math.min(15000, Math.max(2000, Number(d.ms) || 7000)); let klik = false;
     jtoast(nazwa + ': ' + (lstr(d.tekst, 200) || '…'), d.guzik ? { label: lstr(d.guzik, 30), act: () => { klik = true; odp(true, { klik: true }); } } : null, ms);

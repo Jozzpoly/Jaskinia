@@ -24,7 +24,8 @@ export const tenSamFormat = (a, b) => (a.format || b.format ? a.format === b.for
 export const nazwaDomu = (env) => (env && typeof env.MIEJSCE_NAZWA === 'string' && /^[a-z0-9-]{1,40}$/.test(env.MIEJSCE_NAZWA) ? env.MIEJSCE_NAZWA : 'dom');
 export const idPokoju = (nazwa) => { const m = /^praca:([0-9a-z]{26})$/.exec(typeof nazwa === 'string' ? nazwa : ''); return m ? m[1] : null; };
 
-const GNIAZD = 96, GOSCI = 40, NIEMY = 10000, MILCZY = 90000, PRAWA_CO = 20000, RAMKA = 900000, KAWALEK = 700000, NAJWIEKSZA = NAJWIEKSZY_PLIK, STAN_W_DOMU = 65536; // co mieści się w pokoju, mieści się też jako wersja w domu
+const GNIAZD = 96, GOSCI = 40, NIEMY = 10000, MILCZY = 90000, PRAWA_CO = 20000, RAMKA = 8000000, RAMKA_WIDZA = 900000, KAWALEK = 600000, NAJWIEKSZA = NAJWIEKSZY_PLIK, STAN_W_DOMU = 65536; // RAMKA: Cloudflare przyjmuje wiadomość do 32 MiB od 31 X 2025; do 27 XII 2026 trzymaliśmy tu próg z czasów, gdy był 1 MiB, i tekstura 1024 × 1024 znikała ze wspólnej pracy (Neon). Kto tylko patrzy, nie ma po co wysyłać dużo. KAWALEK: wiersz bazy mieści 2 MB, a znak bywa trzema bajtami.
+// co mieści się w pokoju, mieści się też jako wersja w domu
 const CISZA = 1500, NAJDLUZEJ = 5000, CISZA_MASZYNY = 15000, PUNKT_CISZA = 20000, PUNKT_CISZA_DUZEJ = 120000, DUZA_SCENA = 262144, PUNKT_CO = 300000;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const obiekt = (x) => Object.prototype.toString.call(x) === '[object Object]', bajtow = (x) => new TextEncoder().encode(JSON.stringify(x)).length;
@@ -286,7 +287,7 @@ export class PokojPracy {
   }
 
   async wiadomosc(ws, t) {
-    if (typeof t !== 'string' || t.length > RAMKA) { this._mow(ws, { t: 'nie', powod: 'za duża wiadomość' }); return; }
+    if (typeof t !== 'string' || t.length > (this._stan(ws).pisze ? RAMKA : RAMKA_WIDZA)) { this._mow(ws, { t: 'nie', powod: 'za duża wiadomość' }); return; }
     let d; try { d = JSON.parse(t); } catch { return; } if (!obiekt(d)) return;
     await this.gotowy(); this._bezMilczacych(ws); const s = this._stan(ws), kto = this._kto(s), teraz = this.teraz();
     // Nikt nie zagłuszy pozostałych. Gdzie kto stoi, jest ulotne, więc nadmiar po prostu przepada; ruch nie przepada nigdy: kto wysyła ich za dużo, wraca

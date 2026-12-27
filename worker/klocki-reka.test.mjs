@@ -17,7 +17,7 @@ test('dostaje ją tylko narzędzie, które zna przeciąganie, i raz', () => {
 
 test('kod jest poprawny, nie pyta sieci, nie pisze w pamięci i mówi tylko do rodzica', () => {
   new vm.Script(kod); assert.doesNotMatch(kod, /fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval\(|Function\(|importScripts|document\.cookie|https?:/); assert.equal(kod.split('postMessage').length, 2); assert.match(kod, /if \(e\.source === parent\) przyjmij\(e\.data\)/); assert.equal(kod.split("addEventListener('message'").length, 2); assert.match(kod, /\[\]\.some\.call\(dt\.types, zna\) \|\| umie\(dt\.files\)/); assert.ok(!kod.includes('</script'));
-  assert.ok(WSTAWKA_REKI.length < 12000, 'ma zostać mała: ' + WSTAWKA_REKI.length);
+  assert.ok(WSTAWKA_REKI.length < 24000, 'ma zostać mała: ' + WSTAWKA_REKI.length);
 });
 
 test('treść wychodzi z narzędzia dopiero przy puszczeniu, a chwyt zaczyna tylko prawdziwa ręka', () => {

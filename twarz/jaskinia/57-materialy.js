@@ -5,7 +5,16 @@
    same name makes a new version of that material, never a silent replacement. Orientation and scale are the material's
    defaults (non-destructive), checked against a body 1.8 m tall. Nothing here enters layout undo; deleting is soft. */
 const MDB = 'jaskinia-materialy';
-const MAT_MODEL = /\.(glb|gltf|obj|bbmodel)$/i, MAT_PIC = /\.(png|jpe?g|webp|gif|bmp|tga)$/i, MAT_SIDE = /\.(bin|mtl|png|jpe?g|webp|gif|bmp|tga|ktx2)$/i;
+const MAT_MODEL = /\.(glb|gltf|obj|bbmodel)$/i, MAT_PIC = /\.(png|jpe?g|webp|gif|bmp|tga|aseprite|ase|psd|psb)$/i, MAT_SIDE = /\.(bin|mtl|png|jpe?g|webp|gif|bmp|tga|ktx2|aseprite|ase|psd|psb)$/i;
+/* His own files from Aseprite and Photoshop, without an export. The library shows their picture (a PNG kept beside them), and a tool gets both: the one that reads the file itself takes its frames and their time, any other
+   takes the picture. A very big one stays on his disk, and only its picture comes in */
+const MAT_ZRODLO = /\.(aseprite|ase|psd|psb)$/i, MAT_ZRODLO_MAX = 20 * 1024 * 1024; let matZrMod = null;
+async function matZrodlo(blob) {
+  const m = await (matZrMod ||= import(new URL('/jaskinia/obrazy-zrodla.mjs', location.href).href).catch(err => { matZrMod = null; throw err; })), o = await m.czytajObraz(blob), c = new OffscreenCanvas(o.w, o.h);
+  c.getContext('2d').putImageData(new ImageData(o.klatki[0].d, o.w, o.h), 0, 0); return c.convertToBlob({ type: 'image/png' });
+}
+const matCzym = m => t('tekstura') + (MAT_ZRODLO.test(m.main?.name || '') ? ' · .' + extOf(m.main.name) : '');
+const matObraz = m => (MAT_ZRODLO.test(m.main.name) && arr(m.deps)[0]) || m.main; // the picture of a picture
 let mdbP = null;
 function mdb() {
   if (!mdbP) mdbP = new Promise((res, rej) => {
@@ -220,7 +229,7 @@ async function matLoad(m) {
   let obj, anims = [];
   try {
     if (m.kind === 'tekstura') {
-      const bl = await fileBlob(m.main.sha), url = URL.createObjectURL(bl); urls.push(url);
+      const bl = await fileBlob(matObraz(m).sha), url = URL.createObjectURL(bl); urls.push(url);
       const tex = await new THREE.TextureLoader(mgr).loadAsync(url);
       tex.colorSpace = THREE.SRGBColorSpace;
       obj = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
@@ -380,6 +389,7 @@ function sideFor(side, from, uri) {
   const fromRel = relOf(from), at = normPath(dirOf(fromRel) + String(uri).replace(/\\/g, '/')), d = dirOf(fromRel).toLowerCase();
   return cands.find(s => normPath(relOf(s)) === at) || cands.find(s => dirOf(relOf(s)).toLowerCase() === d) || cands.find(s => relOf(s).toLowerCase().startsWith(d)) || null;
 }
+const MAT_OGOLNE = /^(model|scene|untitled|mesh|object|export|texture|new|test)$/i; // a name that says nothing: the folder's comes before it
 const uriOf = u => { try { return decodeURIComponent(u); } catch { return u; } };
 /* files: File objects (or {name, blob, rel}); from: where they came from ('plik' or 'repo:Owner/Repo/path') */
 async function matImport(files, from = 'plik', label, onStep) {
@@ -390,26 +400,29 @@ async function matImport(files, from = 'plik', label, onStep) {
   const skipped = list.filter(f => !MAT_MODEL.test(f.name) && !MAT_SIDE.test(f.name)).map(f => f.name);
   const out = [];
   const fresh = new Set(); // bytes this import wrote
-  const store = async f => { const sha = await sha256(f.blob); if (!(await mget('pliki', sha))) { await mput('pliki', { sha, name: baseName(f.name), size: f.blob.size, data: f.blob, at: Date.now() }); fresh.add(sha); } return { name: baseName(f.name), sha, size: f.blob.size }; };
+  // A file from his disk is stored as its bytes. Put in as the browser gave it, it stayed only a pointer to the disk: after his next save the older version could not be read any more (measured 27 Dec: „The requested file could
+  // not be read”). One stored that way before is written anew when the same bytes come by
+  const store = async f => { const sha = await sha256(f.blob), byl = await mget('pliki', sha); if (!byl || byl.data instanceof File) { await mput('pliki', { sha, name: baseName(f.name), size: f.blob.size, data: new Blob([await f.blob.arrayBuffer()], { type: f.blob.type }), at: Date.now() }); fresh.add(sha); } return { name: baseName(f.name), sha, size: f.blob.size }; };
   const all = await matAll();
   const used = new Set();
   const jobs = mains.length ? mains.map(f => ({ main: f, kind: 'model' })) : pics.map(f => ({ main: f, kind: 'tekstura' }));
   // names: a file's stem, but "model.gltf" in hull/ and in fuel/ are two things, not two versions of one
-  const GENERIC = /^(model|scene|untitled|mesh|object|export|texture|new|test)$/i;
   const stems = new Map();
   for (const job of jobs) { const k = stem(job.main.name).toLowerCase(); stems.set(k, (stems.get(k) || 0) + 1); }
   const nameOf = job => {
     const st0 = stem(job.main.name), rel = relOf(job.main);
     const parent = rel.split('/').slice(-2, -1)[0] || '';
-    return parent && rel.includes('/') && (GENERIC.test(st0) || stems.get(st0.toLowerCase()) > 1) ? parent + ' · ' + st0 : st0;
+    return parent && rel.includes('/') && (MAT_OGOLNE.test(st0) || stems.get(st0.toLowerCase()) > 1) ? parent + ' · ' + st0 : st0;
   };
   let step = 0;
   for (const job of jobs) {
     onStep?.(++step, jobs.length, job.main.name);
-    const main = await store(job.main);
+    const zr = job.kind === 'tekstura' && MAT_ZRODLO.test(job.main.name); let png = null;
+    if (zr) try { png = { name: stem(job.main.name) + '.png', blob: await matZrodlo(job.main.blob) }; } catch (err) { out.push({ error: String(err.message || err).replace(/^obrazy-zrodla: /, ''), name: baseName(job.main.name) }); continue; }
+    const main = await store(zr && job.main.blob.size > MAT_ZRODLO_MAX ? { name: baseName(job.main.name) + '.png', blob: png.blob } : job.main);
     // the main file's companions: for a .gltf its buffers and pictures, for an .obj its .mtl and the .mtl's pictures,
     // each found by its path beside the file that names it (sideFor)
-    let deps = [];
+    let deps = zr && MAT_ZRODLO.test(main.name) ? [await store(png)] : [];
     if (job.kind === 'model' && extOf(main.name) !== 'glb') {
       const txt = await job.main.blob.text();
       const wanted = []; // { uri, from }
@@ -426,10 +439,10 @@ async function matImport(files, from = 'plik', label, onStep) {
       for (const w of wanted) { const s = sideFor(side, w.from, w.uri); if (s && !took.has(s)) { took.add(s); deps.push({ ...(await store(s)), uri: w.uri }); used.add(s); } }
     }
     deps.sort((a, b) => a.name.localeCompare(b.name));
-    const id = 'm' + (deps.length ? (await sha256(new Blob([main.sha + deps.map(d => d.name + d.sha).join('')]))) : main.sha).slice(0, 20);
+    const id = 'm' + (deps.length && !zr ? (await sha256(new Blob([main.sha + deps.map(d => d.name + d.sha).join('')]))) : main.sha).slice(0, 20);
     if (all.has(id) && !all.get(id).gone) { out.push({ id, again: true }); continue; }
-    const name = (jobs.length === 1 && label) || nameOf(job);
-    const prev = [...all.values()].filter(x => !x.gone && x.kind === job.kind && x.name.toLowerCase() === name.toLowerCase()).sort((a, b) => (b.ver || 1) - (a.ver || 1))[0];
+    const name = typeof label === 'function' ? label(job.main) : (jobs.length === 1 && label) || nameOf(job), zrod = n => /\.(aseprite|ase|psd|psb)(\.png)?$/i.test(n || ''); // a drawing and the picture he exported from it are two things of one name, not two versions
+    const prev = [...all.values()].filter(x => !x.gone && x.kind === job.kind && x.name.toLowerCase() === name.toLowerCase() && zrod(x.main?.name) === zrod(main.name)).sort((a, b) => (b.ver || 1) - (a.ver || 1))[0];
     // a material deleted before and dropped again comes back as it is stored now (another tab may have turned it since)
     const old = all.has(id) ? ((await mget('materialy', id).catch(() => null)) || all.get(id)) : null;
     const m = old || { id, name, kind: job.kind, main, deps, added: Date.now(), from, rot: prev ? prev.rot : [0, 0, 0], scale: prev ? prev.scale : 1,
@@ -572,13 +585,13 @@ function renderMaterialy(box, c) {
   view.append(cap, vers, bar, msg, empty, dropHint);
   const grid = h('div', { class: 'mt-grid', role: 'listbox', 'aria-label': t('Materiały') });
   const count = h('span', { class: 'mt-count' });
-  const input = h('input', { type: 'file', multiple: true, hidden: true, accept: '.bbmodel,.glb,.gltf,.obj,.mtl,.bin,.png,.jpg,.jpeg,.webp,.gif' });
+  const input = h('input', { type: 'file', multiple: true, hidden: true, accept: '.bbmodel,.glb,.gltf,.obj,.mtl,.bin,.png,.jpg,.jpeg,.webp,.gif,.aseprite,.ase,.psd,.psb' });
   const addB = h('button', { class: 'jk-tb mt-add', type: 'button', title: t('Dodaj pliki z dysku (albo upuść je gdziekolwiek w Jaskini)'), onclick: () => input.click() }, icon('plus', 12), h('span', { text: t('Dodaj') }));
   // a whole folder at once (Blockbench's saves): its models with their pictures; files of other kinds are not read
   const dirIn = h('input', { type: 'file', multiple: true, hidden: true, webkitdirectory: '', class: 'mt-dirin' });
-  const dirB = h('button', { class: 'jk-tb mt-add', type: 'button', title: t('Dodaj cały folder: modele z ich teksturami, reszta plików nie jest czytana'), onclick: () => dirIn.click() }, icon('t_folder', 12), h('span', { text: t('Folder') }));
-  const repoBox = h('section', { class: 'mt-repo' }), domBox = h('section', { class: 'mt-repo mt-dom' }); let rysujDom = null; // the same library in the house (57c)
-  const side = h('div', { class: 'mt-side' }, h('div', { class: 'mt-head' }, h('b', { text: t('Materiały') }), count, dirB, addB, input, dirIn), grid, domBox, repoBox,
+  const dirB = h('button', { class: 'jk-tb mt-add', type: 'button', title: dyskUmie() ? t('Pokaż folder ze swoimi modelami i obrazkami. Co w nim zapiszesz w Blockbenchu albo Photoshopie, zmieni się tutaj samo') : t('Dodaj cały folder: modele z ich teksturami, reszta plików nie jest czytana'), onclick: () => (dyskUmie() ? dyskWybierz() : dirIn.click()) }, icon('t_folder', 12), h('span', { text: t('Folder') }));
+  const dyskBox = h('section', { class: 'mt-repo mt-dyskbox' }), repoBox = h('section', { class: 'mt-repo' }), domBox = h('section', { class: 'mt-repo mt-dom' }); let rysujDom = null; // the same library in the house (57c)
+  const side = h('div', { class: 'mt-side' }, h('div', { class: 'mt-head' }, h('b', { text: t('Materiały') }), count, dirB, addB, input, dirIn), dyskBox, grid, domBox, repoBox,
     h('p', { class: 'mt-note', text: t(hasMiejsce() ? 'Upuść model w dowolne miejsce Jaskini, a trafi tutaj, do tej przeglądarki. Ten sam plik z nową treścią to nowa wersja, nie podmiana.' : 'Pliki zostają w tej przeglądarce. Upuść model w dowolne miejsce Jaskini, a trafi tutaj. Ten sam plik z nową treścią to nowa wersja, nie podmiana.') }));
   const root = h('div', { class: 'mt' }, view, side);
   box.append(h('div', { class: 'mt-c' }, root));
@@ -631,7 +644,7 @@ function renderMaterialy(box, c) {
       const tile = h('button', { class: 'mt-tile' + (cur && (cur.root || cur.id) === (m.root || m.id) ? ' on' : ''), type: 'button', role: 'option', 'aria-selected': String(!!cur && (cur.root || cur.id) === (m.root || m.id)), title: m.name, 'data-mat': m.id, onclick: () => sel(m.id) },
         h('span', { class: 'mt-pic' }, m.thumb ? h('img', { src: m.thumb, alt: '', draggable: 'false' }) : null, (m.ver || 1) > 1 ? h('i', { class: 'mt-v', text: 'v' + m.ver }) : null),
         h('span', { class: 'mt-name', text: m.name }),
-        h('span', { class: 'mt-dim', text: m.kind === 'tekstura' ? t('tekstura') : `${fmtM(Math.max(d[0], d[2]))} · ${fmtM(d[1])}` }));
+        h('span', { class: 'mt-dim', text: m.kind === 'tekstura' ? matCzym(m) : `${fmtM(Math.max(d[0], d[2]))} · ${fmtM(d[1])}` }));
       return tile;
     }));
     empty.hidden = !!items.length;
@@ -659,7 +672,7 @@ function renderMaterialy(box, c) {
   }
   function drawCap(m) {
     const f = m.facts || {}, d = f.size || [0, 0, 0];
-    const facts = m.kind === 'tekstura' ? [t('tekstura')] : [
+    const facts = m.kind === 'tekstura' ? [matCzym(m)] : [
       `${fmtM(d[0])} × ${fmtM(d[1])} × ${fmtM(d[2])}`,
       tn(f.tris || 0, 'trójkąt', 'trójkąty', 'trójkątów'),
       f.texs ? tn(f.texs, 'tekstura', 'tekstury', 'tekstur') : t('bez tekstur'),
@@ -783,6 +796,7 @@ function renderMaterialy(box, c) {
     say('');
     matSay(res, sel);
   });
+  c.onDispose(dyskPas(dyskBox)); const naPostep = q => say(q.detail); document.addEventListener('jk:dysk-postep', naPostep); c.onDispose(() => document.removeEventListener('jk:dysk-postep', naPostep));
   let dragN = 0;
   const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
   root.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragN++; dropHint.hidden = false; });
@@ -791,12 +805,15 @@ function renderMaterialy(box, c) {
   root.addEventListener('drop', async e => {
     if (!hasFiles(e)) return;
     e.preventDefault(); e.stopPropagation(); dragN = 0; dropHint.hidden = true;
-    matSay(await matImport([...e.dataTransfer.files]), sel);
+    const zywe = dyskUpuszczone(e.dataTransfer), fs = [...e.dataTransfer.files], hs = await zywe; if (hs.some(q => q.kind === 'directory')) { for (const q of hs) await dyskDodaj(q); return; }
+    const r = await matImport(fs); matSay(r, sel); if (hs.length && r.done.some(x => !x.error)) dyskDodaj(hs.filter(q => dyskZnany(q.name)), true);
   });
   const onLib = e => {
     const d = e.detail || {};
     if (d.target === c.id && d.added?.length) { sel(d.added[0]); return; }
     if (d.target === c.id && d.show) { matAll().then(all => { if (!alive) return; const m = all.get(d.show); if (m && !m.gone) sel(d.show); else jtoast(t('Nie ma w bibliotece materiału {0}.', d.show)); }); return; }
+    if (d.added?.length && !cur && !d.other) { sel(d.added[0]); return; } // the first thing brought in stands on the stage at once
+    if (d.zDysku && cur && cur.id === d.zDysku.byl && !walk) { st.sel = d.zDysku.id; c.save(); show(d.zDysku.id, true); return; } // he has just saved it in his own program
     if (cur && (d.removed || []).includes(cur.id)) {
       if (!d.other) return; // remove() picks the next one itself
       // deleted in another tab: this window lets it go too and shows the next one (not in the middle of a walk)
@@ -852,10 +869,11 @@ function matDropAnywhere() {
   document.addEventListener('drop', async e => {
     if (!hasFiles(e) || e.defaultPrevented) return;
     e.preventDefault(); // a dropped file never navigates away from Jaskinia
-    const fs = [...e.dataTransfer.files];
-    if (!fs.some(f => MAT_MODEL.test(f.name) || MAT_PIC.test(f.name))) { jtoast(t('Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj i obrazki.', fs.map(f => f.name).slice(0, 3).join(', '))); return; }
+    const zywe = dyskUpuszczone(e.dataTransfer), fs = [...e.dataTransfer.files], hs = await zywe;
+    if (hs.some(q => q.kind === 'directory')) { openWinOfType('materialy', { w: 0.7, h: 0.82 }); for (const q of hs) await dyskDodaj(q); return; }
+    if (!fs.some(f => MAT_MODEL.test(f.name) || MAT_PIC.test(f.name))) { jtoast(t('Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj, .aseprite, .psd i obrazki.', fs.map(f => f.name).slice(0, 3).join(', '))); return; }
     const id = openWinOfType('materialy', { w: 0.7, h: 0.82 }); // the one already open comes forward, or a new one
-    const res = await matImport(fs);
+    const res = await matImport(fs); if (hs.length && res.done.some(x => !x.error)) dyskDodaj(hs.filter(q => dyskZnany(q.name)), true);
     const first = matSay(res, null);
     if (first) matEmit({ added: [first], target: id });
   });
