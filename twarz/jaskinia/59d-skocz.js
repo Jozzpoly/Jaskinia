@@ -42,7 +42,27 @@ function skoczPulpit() {
   }
   return l;
 }
-function skoczDo() {
-  openMenu(root.querySelector('.jk-brand') || root, skoczPozycje(), phone ? null : { x: 8, y: Math.min(80, Math.round(innerHeight * 0.09)) }, 'types skocz', { szukaj: t('Skocz do: projekt, gra, praca, rozmowa, okno…') });
+/* What the tool under his hand can do stands on top of the same list (27 Dec 2026): one place for every name there is. The tool declares nothing: worker/klocki-polecenia.mjs reads its buttons and sliders
+   at the very moment he asks, and clicks the one he picks, with a flash, so the list teaches where the thing lives and which key it has. „średnica 4” and Enter set the slider */
+const POL = { pyta: 0, czeka: null, ostatnie: new Map() }; // ostatnie: tool → names he took from the list, the newest first
+function polecenieOd(e, d) { if (d.co === 'umiem') { e.poleceniaT = Date.now(); return; } if (d.co === 'nie') { jtoast(t('Tego guzika już tam nie ma.')); return; } const c = POL.czeka; if (d.co !== 'sa' || !c || c.e !== e || c.pyta !== d.pyta) return; POL.czeka = null; c.daj(arr(d.l)); }
+function skoczZOkna(e) {
+  if (!e || !L.wins[e.id] || !e.poleceniaT) { skoczDo(e, []); return; } POL.czeka = null; let raz = false; const pyta = ++POL.pyta, daj = l => { if (raz) return; raz = true; skoczDo(e, l); };
+  POL.czeka = { e, pyta, daj }; liveTalk(e, { type: 'polecenia', co: 'jakie', pyta }); setTimeout(() => { if (POL.czeka && POL.czeka.pyta === pyta) POL.czeka = null; daj([]); }, 900); // a tool that is drawing a world may answer only between two frames
+}
+function skoczPolecenia(e, l) {
+  const kto = (e.gosc && e.gosc.id) || e.url, ost = POL.ostatnie.get(kto) || [], poz = l.slice(0, 400).filter(x => x && typeof x === 'object' && Number.isInteger(x.nr) && typeof x.n === 'string' && x.n).map(x => {
+    const n = lstr(x.n, 60), s = typeof x.s === 'string' ? lstr(x.s, 20) : null, g = lstr(x.g, 40);
+    return { label: n, desc: s !== null ? t('teraz {0}; dopisz liczbę, a tyle będzie', s) : lstr(x.o, 120) || g || null, szukaj: g, hint: lstr(x.k, 20) || null, icon: s !== null ? 'suwak' : x.w ? 'check' : null, liczba: s !== null, kolej: ost.indexOf(n), act: q => {
+      POL.ostatnie.set(kto, [n, ...ost.filter(y => y !== n)].slice(0, 8)); const ile = s !== null && /(?:^|\s)(-?\d+(?:[.,:]\d+)?)(?:\s|$)/.exec(q || ''), [h1, m1] = ile ? ile[1].split(':') : []; e.rekaT = Date.now(); e.rekaGdzieIndziej = false; // he has just chosen it: the tool may open and ask as if he had pressed the button there
+      if (L.wins[e.id]) { focusWin(e.id); if (typeof focusGame === 'function') focusGame(e.id); } liveTalk(e, { type: 'polecenia', co: 'zrob', nr: x.nr, ...(ile ? { liczba: m1 ? +h1 + m1 / 60 : parseFloat(h1.replace(',', '.')) } : {}) }); } };
+  });
+  const waga = x => (x.kolej >= 0 ? x.kolej : x.hint ? 20 : 21); poz.sort((a, b) => waga(a) - waga(b)); /* what has a key is what a hand uses most */ poz.forEach((x, i) => { x.dopiero = i >= 7; if (x.icon && !ICONS[x.icon]) x.icon = null; }); return poz;
+}
+const skoczTu = () => { const e = L.focus && LIVE.get(L.focus); if (e && e.gosc) skoczZOkna(e); else skoczDo(); }; // Ctrl+K beside the tool he has just used: its bar, a note over it
+function skoczDo(e, l) {
+  if (!e && phone) { const w = LIVE.get(phoneCurrent()); if (w) { skoczZOkna(w); return; } } // on a phone he comes by the menu: the window he looks at is the one he means
+  const pol = e && l && l.length ? skoczPolecenia(e, l) : [], nazwa = pol.length ? nazwaOkna(L.wins[e.id]) : '';
+  openMenu(root.querySelector('.jk-brand') || root, [...(pol.length ? [{ head: t('W oknie „{0}”', nazwa) }, ...pol] : []), ...skoczPozycje()], phone ? null : { x: 8, y: Math.min(80, Math.round(innerHeight * 0.09)) }, 'types skocz', { szukaj: pol.length ? t('Co zrobić w „{0}” albo dokąd skoczyć…', nazwa) : t('Skocz do: projekt, gra, praca, rozmowa, okno…') });
   if (hasMiejsce() && !PRACE.lista) Promise.all([readGuests(), praceCzytaj()]).catch(() => {}); // the first time the works may not be here yet; they are the next time he presses it
 }
