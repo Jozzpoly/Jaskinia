@@ -39,13 +39,14 @@ jobs:
       # tools/pw udaje Playwrighta na komputerze, na którym go nie ma: ta sama strona ze znanymi odpowiedziami przechodzi raz na prawdziwym, raz na podstawce
       - if: matrix.czesc == 1
         run: node tools/pw/proba.cjs --prawdziwy && node tools/pw/proba.cjs
-      # Trzy tory na jednej maszynie, każdy z własną kopią i własnym domem: próba głównie czeka na ekran, a maszyna ma cztery rdzenie. Do 27 XII 2026 jeden tor
-      # na maszynę znaczył dwadzieścia minut czekania po każdej zmianie, a połowa przebiegów i tak padała pod następną
+      # Dwa tory na jednej maszynie, każdy z własną kopią i własnym domem: próba głównie czeka na ekran, a maszyna ma cztery rdzenie. Do 27 XII 2026 jeden tor
+      # na maszynę znaczył dwadzieścia minut czekania po każdej zmianie, a połowa przebiegów i tak padała pod następną. Trzy tory dały sześć i pół minuty, ale wyspa
+      # rysowana bez karty graficznej zabierała sąsiadom rdzenie i trzy próby ze stu dwudziestu ośmiu przegrywały z zegarem
       - run: |
           k=0; p=""; mkdir -p "$RUNNER_TEMP/zrzuty"
-          for t in 1 2 3; do
+          for t in 1 2; do
             d="$GITHUB_WORKSPACE"; if [ $t != 1 ]; then d="$GITHUB_WORKSPACE/../tor-$t"; cp -r "$GITHUB_WORKSPACE" "$d"; fi
-            (cd "$d" && node proby/reka/wszystkie.mjs --czesc $(( (${{ matrix.czesc }} - 1) * 3 + t ))/24 --port $(( 8960 + t * 10 )) ${{ github.event_name == 'schedule' && '--zywe-dane' || '' }} --zrzuty "$RUNNER_TEMP/zrzuty/$t" > "$RUNNER_TEMP/tor-$t.txt" 2>&1) & p="$p $!"
+            (cd "$d" && node proby/reka/wszystkie.mjs --czesc $(( (${{ matrix.czesc }} - 1) * 2 + t ))/16 --port $(( 8960 + t * 10 )) ${{ github.event_name == 'schedule' && '--zywe-dane' || '' }} --zrzuty "$RUNNER_TEMP/zrzuty/$t" > "$RUNNER_TEMP/tor-$t.txt" 2>&1) & p="$p $!"
           done
           for x in $p; do wait $x || k=1; done; cat "$RUNNER_TEMP"/tor-*.txt; exit $k
       - uses: actions/upload-artifact@v4
