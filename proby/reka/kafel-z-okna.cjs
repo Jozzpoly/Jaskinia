@@ -17,9 +17,34 @@ let tak = 0, razem = 0; const ok = (n, c, d) => { razem++; if (c) tak++; console
   ok('KO3. razem z odmianami, i zostaje w ręce jako farba', await czek(() => { const n = WYSPA.nrKafla('wlasne/hodowany'), l = new Set(); for (let x = 0; x < 20; x++) for (let z = 0; z < 20; z++) l.add(WYSPA.odmianaTu(n, x, 8, z)); return l.size === 2 && WYSPA.v.narz === 'farba' && WYSPA.v.kaf === 'wlasne/hodowany'; })); await spij(1200); await p.screenshot({ path: OUT + '/2-lezy.png' }); ok('KO4. stoi na półce między jego kaflami, bez „Popraw”, bo nie ma okna, w którym mieszka', await f.locator('.fb', { hasText: 'Hodowany' }).count() === 1 && await f.locator('#popraw').count() === 0);
   await niesie('drop', 60, 74); ok('KO5. ten sam kafel drugi raz nie robi drugiej kopii', await czek((n) => WYSPA.P.stan.ruchy.length === n + 2, n0) && await T(() => WYSPA.P.stan.wlasne.kafle.length) === 2);
   await niesie('drop', 66, 75, { format: 'tekstury/1', kafle: 'smieci' }); await niesie('drop', 66, 75, null); await spij(500); ok('KO6. śmieci zamiast kafla niczego nie psują', (await S()).ile === n0 + 2); { const inne = await T(() => { const e = new DragEvent('dragover', { bubbles: true, cancelable: true, clientX: 300, clientY: 300, dataTransfer: new DataTransfer() }); document.getElementById('pl').dispatchEvent(e); return e.defaultPrevented; }); ok('KO7. rzeczy, której nie zna, nie udaje, że bierze', inne === false); }
+  // Dwie rodziny mają wspólną podstawę. Tylko druga odmiana jest inna.
+  const drugi = structuredClone(KAFEL);
+  drugi.kafle[1].barwy = { b: '#29cc8f' };
+  const liczRodziny = () => {
+    const s = WYSPA.P.stan, rodziny = s.wlasne.kafle;
+    return { nazwy: s.ruchy.slice(-4).map(r => r.kaf), kafle: rodziny.map(k => [k.id, k.odmiana, k.barwy?.b]) };
+  };
+  await niesie('drop', 48, 75, drugi);
+  await czek(n => WYSPA.P.stan.ruchy.length === n + 3, n0);
+  await niesie('drop', 54, 75, drugi);
+  await czek(n => WYSPA.P.stan.ruchy.length === n + 4, n0);
+  const rozne = await T(liczRodziny), [a1,a2,b1,b2] = rozne.nazwy;
+  const para = rozne.kafle.find(q => q[1] && q[2] === '#29cc8f');
+  ok('KO-A. dwie odmiany o jednakowej podstawie, A A B B, zostają dwie rodziny', a1 === a2 && b1 === b2 && a1 !== b1 && rozne.kafle.length === 4 && 'wlasne/' + para?.[1] === b1, rozne);
   // zapis i powrót z adresu: kafel nie ma innego domu niż ta wyspa
   await p.getByText('Zostaw w Jaskini').first().click(); let id = null; for (let i = 0; i < 60 && !id; i++) { const s = await (await fetch(BAZA + '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=20', { headers: A })).json(); id = (s.rzeczy || []).find((r) => r.cechy.format === 'wyspa-z-reki/1')?.id; if (!id) await spij(500); } await spij(2500);
-  const p2 = await c.newPage(); p2.on('pageerror', (e) => bledy.push(e.message.slice(0, 200))); await p2.goto(BAZA + '/rzecz/' + id, { waitUntil: 'load' }); let w2 = null; for (let i = 0; i < 160 && !w2; i++) { for (const x of p2.frames()) if (/\/gosc\//.test(x.url()) && await x.evaluate(() => !!window.WYSPA && WYSPA.brudne.size === 0).catch(() => false)) w2 = x; await p2.waitForTimeout(400); } let stoi = false; for (let i = 0; i < 60 && !stoi; i++) { stoi = await w2.evaluate(() => { const n = WYSPA.nrKafla('wlasne/hodowany'); return n > 0 && WYSPA.ziemia.farba(66, 75) === n && WYSPA.probkaK('wlasne/hodowany').length > 50; }); await p2.waitForTimeout(300); } await p2.waitForTimeout(1500); await p2.screenshot({ path: OUT + '/3-z-adresu.png' }); ok('KO8. po powrocie z adresu kafel dalej leży, choć nie ma żadnych „Tekstur”', stoi && !(await (await fetch(BAZA + '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=20', { headers: A })).json()).rzeczy.some((r) => r.cechy.format === 'tekstury/1')); await p2.close();
+  const p2 = await c.newPage(); p2.on('pageerror', (e) => bledy.push(e.message.slice(0, 200))); await p2.goto(BAZA + '/rzecz/' + id, { waitUntil: 'load' }); let w2 = null; for (let i = 0; i < 160 && !w2; i++) { for (const x of p2.frames()) if (/\/gosc\//.test(x.url()) && await x.evaluate(() => !!window.WYSPA && WYSPA.brudne.size === 0).catch(() => false)) w2 = x; await p2.waitForTimeout(400); } let stoi = false; for (let i = 0; i < 60 && !stoi; i++) { stoi = await w2.evaluate(() => { const n = WYSPA.nrKafla('wlasne/hodowany'); return n > 0 && WYSPA.ziemia.farba(66, 75) === n && WYSPA.probkaK('wlasne/hodowany').length > 50; }); await p2.waitForTimeout(300); } await p2.waitForTimeout(1500); await p2.screenshot({ path: OUT + '/3-z-adresu.png' }); ok('KO8. po powrocie z adresu kafel dalej leży, choć nie ma żadnych „Tekstur”', stoi && !(await (await fetch(BAZA + '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=20', { headers: A })).json()).rzeczy.some((r) => r.cechy.format === 'tekstury/1'));
+  const po = await w2.evaluate(liczRodziny);
+  ok('KO-B. po wznowieniu z adresu są nadal dwie rodziny', po.kafle.length === 4 && J(po) === J(rozne), po);
+  await p2.close();
+  await p.bringToFront();
+  await f.locator('#pl').focus();
+  let osobno = true;
+  for (const ile of [3, 2]) {
+    await p.keyboard.press('Control+z');
+    if (!await czek(n => WYSPA.P.stan.ruchy.length === n, n0 + ile)) osobno = false;
+  }
+  ok('KO-C. cofnięcie drugiej rodziny zostawia nienaruszoną pierwszą', osobno && (await S()).ile === n0 + 2 && await T(() => WYSPA.P.stan.wlasne?.kafle.length === 2 && WYSPA.P.stan.wlasne.kafle[0].id === 'hodowany'));
   await f.locator('#pl').focus(); await p.keyboard.press('Control+z'); await czek((n) => WYSPA.P.stan.ruchy.length === n + 1, n0); await p.keyboard.press('Control+z'); ok('KO9. dwa cofnięcia zdejmują oba położenia razem z kaflem', await czek((n) => WYSPA.P.stan.ruchy.length === n && !(WYSPA.P.stan.wlasne || {}).kafle?.length, n0), await T(() => [WYSPA.P.stan.ruchy.length, (WYSPA.P.stan.wlasne || {}).kafle?.length ?? null]));
   // Prawdziwa ręka przez ścianę między oknami: „Tekstury” z lewej, wyspa z prawej
   const p3 = await c.newPage(); p3.on('pageerror', (e) => bledy.push(e.message.slice(0, 200))); await p3.setViewportSize({ width: 1700, height: 900 }); await p3.goto(BAZA + '/jaskinia/#pulpit'); await p3.waitForFunction(() => window.__JASK && window.__JASK.L && window.__JASK.miejsceJa !== null, null, { timeout: 25000 }); await p3.waitForTimeout(1200);
