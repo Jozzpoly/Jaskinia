@@ -30480,7 +30480,8 @@ function rekaCel(x, y, S) {
 /* ---------- the ghost by the hand ---------- */
 function rekaDuch(o) {
   const obraz = o.obraz && (o.obraz.src || o.obraz), r = o.projekt && R[o.projekt];
-  return h('div', { class: 'jk-ghost jk-cel-hint jk-reka' }, h('i', { class: 'znak' }, obraz ? h('img', { src: String(obraz), alt: '' }) : r ? sigil(r, 30) : icon(o.glif && ICONS[o.glif] ? o.glif : 't_karta', 20)), h('b', { text: o.nazwa }), h('span', { class: 'co' }));
+  const znak = () => (r ? sigil(r, 30) : icon(/\.(bbmodel|gltf|glb|obj|vox)$/i.test(o.nazwa || '') && ICONS.t_materialy ? 't_materialy' : o.glif && ICONS[o.glif] ? o.glif : 't_karta', 20)); // a file of the house that is no picture (a model) stood by the hand as a torn image
+  return h('div', { class: 'jk-ghost jk-cel-hint jk-reka' }, h('i', { class: 'znak' }, obraz ? h('img', { src: String(obraz), alt: '', onerror: ev => ev.target.replaceWith(znak()) }) : znak()), h('b', { text: o.nazwa }), h('span', { class: 'co' }));
 }
 function rekaZgas(S) { if (S.gasi) { S.gasi(); S.gasi = null; } }
 function rekaRysuj(S, x, y) {
