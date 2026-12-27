@@ -16,6 +16,7 @@ const niesReka = e => rekaTu(e) || (zPosredniej(e) && !e.rekaGdzieIndziej && Dat
 const niesSkad = e => { const z = e && e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, dom = z && (z.dom || z.zrodlo); return dom && dom.id ? { rzecz: dom.id, format: z.format || null } : null; };
 
 function rzeczZOkna(e, d) {
+  if (d.co === 'umiem') { e.znaRzecz = true; return; }
   if (d.co === 'bierze' || d.co === 'wziete') { niesOdpowiedz(e, d); return; }
   const klucz = e.id + '|' + d.nr;
   if (d.co === 'niose') {
@@ -36,7 +37,7 @@ function rzeczZOkna(e, d) {
   const cel = niesGdzie(N); if (cel) cel.tam = niesTam(cel); niesKoniec();
   if (d.co === 'pusc') { niesDaj(N, cel, d); return; }
   if (d.co !== 'czekaj' || !cel) return; // „czekaj”: he has let go, the tool is still making the file. Where it goes is settled now, and his hand is free for the next thing
-  const w = { N, cel }; NIES_DROGA.set(klucz, w); setTimeout(() => { if (NIES_DROGA.get(klucz) === w) jtoast(t('Przygotowuję: {0}', N.S.opis.nazwa)); }, 500); setTimeout(() => { if (NIES_DROGA.get(klucz) === w) NIES_DROGA.delete(klucz); }, 24000);
+  const w = { N, cel }; NIES_DROGA.set(klucz, w); setTimeout(() => { if (NIES_DROGA.get(klucz) === w) jtoast(t('Przygotowuję: {0}', N.S.opis.nazwa)); }, 500); setTimeout(() => { if (NIES_DROGA.get(klucz) !== w) return; NIES_DROGA.delete(klucz); jtoast(t('Nie udało się przygotować: {0}', N.S.opis.nazwa)); }, 24000);
 }
 function niesZacznij(N) { niesie = { nad: null, czeka: 0, tips: B.HOOK.noTips, ...N }; B.HOOK.noTips = true; B.untip?.(); }
 /* Where the thing is let go is said by the tool, and a tool may be wrong or lie: a plain press in one window, with nothing carried, pushed a tile into another (the second line, 27 Dec). So the page asks the
@@ -50,13 +51,13 @@ function niesPod(x, y) {
   return e ? { e } : f || !el.closest('.win, #podloga') ? null : { el }; // a bar or a tab is no place to put it
 }
 function niesPoza() { const n = niesie && niesie.nad; if (n && n.e) liveTalk(n.e, { type: 'rzecz', co: 'poza' }); if (n && n.el) niesZdarzenie('dragleave', n.el, niesie.S, null); if (niesie) niesie.nad = null; }
-/* One question at a time: the answer, when it comes, draws the ghost again. A window that knows nothing of dragging never answers, so after a moment its silence is a no (the second line, 27 Dec: „…” stood there for
+/* One question at a time: the answer, when it comes, draws the ghost again. A window that knows of dragging says so when it opens (`umiem`), and then „…” means it is thinking. The rest never answer, so after a moment their silence is a no (the second line, 27 Dec: „…” stood there for
    good and the thing went without a word). An answer that comes later still counts */
 function niesPytaj() {
   const N = niesie, { x, y } = N.S, p = niesPod(x, y), e = p && p.e ? p.e : null; // its own window too: a tool may drag its things about inside itself
   if (N.nad && N.nad.e !== e && (N.nad.e || !(p && p.el))) niesPoza();
   if (!e) { N.czeka = 0; return; }
-  if (!N.nad) { const n = N.nad = { e, nr: 0, tak: null, mowi: '' }; N.czeka = 0; setTimeout(() => { if (niesie !== N || N.nad !== n || n.tak !== null) return; n.tak = false; n.milczy = true; rekaRysuj(N.S, N.S.x, N.S.y); }, 350); }
+  if (!N.nad) { const n = N.nad = { e, nr: 0, tak: null, mowi: '' }; N.czeka = 0; setTimeout(() => { if (niesie !== N || N.nad !== n || n.tak !== null || e.znaRzecz) return; n.tak = false; n.milczy = true; rekaRysuj(N.S, N.S.x, N.S.y); }, 350); }
   if (N.czeka && Date.now() - N.czeka < 250) return;
   N.czeka = Date.now(); N.nad.nr = ++niesNr; N.nad.px = x; N.nad.py = y;
   liveTalk(e, { type: 'rzecz', co: 'nad', nr: N.nad.nr, ...niesWOknie(e, x, y), alt: N.S.alt, typy: N.S.opis.niesie.typy, pliki: N.S.opis.niesie.pliki });
@@ -65,7 +66,7 @@ function niesOdpowiedz(e, d) {
   e.znaRzecz = true;
   if (d.co === 'wziete') { const c = NIES_ODDANE.get(d.nr); if (c && c.e === e) c.ok(d.tak === true); return; }
   const N = niesie, n = N && N.nad; if (!n || n.e !== e || n.nr !== d.nr) return;
-  const { x, y } = N.S, byl = n.tak + n.mowi; N.czeka = 0; n.milczy = false; n.tak = d.tak === true; n.mowi = lstr(d.mowi, 120); n.x = n.px; n.y = n.py;
+  const { x, y } = N.S, byl = n.tak + n.mowi; N.czeka = 0; n.milczy = false; n.tak = d.tak === null ? null : d.tak === true; /* null: it has only just opened */ n.mowi = lstr(d.mowi, 120); n.x = n.px; n.y = n.py;
   if (byl !== n.tak + n.mowi) rekaRysuj(N.S, x, y);
   if (n.x !== x || n.y !== y) niesPytaj();
 }
@@ -102,7 +103,7 @@ function niesKoniec() {
   const N = niesie; if (!N) return; clearInterval(N.zyje); niesPoza(); niesie = null;
   rekaSprzatnij(N.S); root.classList.remove('reka-niesie', 'reka-przez-ramki'); B.HOOK.noTips = N.tips;
 }
-async function niesDaj(N, cel, d) { try { if (cel && (!cel.tam || await cel.tam)) await niesOddaj(N, cel, d); } catch (err) { console.error(err); } finally { if (N.e) liveTalk(N.e, { type: 'rzecz', co: 'koniec', nr: N.nr }); } } // the tool it came from hears the end last
+async function niesDaj(N, cel, d) { try { if (cel && cel.tam && !await cel.tam) jtoast(t('Mysz odeszła, zanim to padło: {0}', N.S.opis.nazwa)); else if (cel) await niesOddaj(N, cel, d); } catch (err) { console.error(err); } finally { if (N.e) liveTalk(N.e, { type: 'rzecz', co: 'koniec', nr: N.nr }); } } // the tool it came from hears the end last
 async function niesOddaj(N, cel, d) {
   const S = N.S, e = cel.e, nazwa = S.opis.nazwa, dane = {}, pliki = arr(d.pliki).filter(f => f instanceof Blob).slice(0, 64); let waga = pliki.reduce((s, f) => s + f.size, 0);
   for (const [k, v] of Object.entries(d.dane && typeof d.dane === 'object' ? d.dane : {}).slice(0, 16)) if (NIES_TYP.test(k) && typeof v === 'string') { dane[k] = v; waga += v.length; }
@@ -113,10 +114,11 @@ async function niesOddaj(N, cel, d) {
   liveTalk(e, { type: 'rzecz', co: 'pusc', nr, ...cel.gdzie, alt: S.alt, dane, pliki, z: niesSkad(N.e) });
   const tak = await wzial; NIES_ODDANE.delete(nr); if (e === N.e) return;
   if (tak) { logEv(t('„{0}” idzie z okna „{1}” do okna „{2}”', nazwa, N.e ? niesNazwa(N.e) : N.skad, na)); if (L.wins[e.id] && !niesie && !reka58 && !drag) { focusWin(e.id); if (typeof focusGame === 'function') focusGame(e.id); } }
-  else if (tak === false || !e.znaRzecz) jtoast(t('„{0}” tego nie bierze: {1}', na, nazwa));
+  else jtoast(tak === false || !e.znaRzecz ? t('„{0}” tego nie bierze: {1}', na, nazwa) : t('„{0}” jeszcze nie odpowiada: {1}', na, nazwa));
 }
-/* The button was let go where the tool did not hear it. A moment of patience: its own word of letting go comes through two frames and may be behind the mouse */
-document.addEventListener('pointermove', q => { const N = niesie; if (N && N.e && !N.gasnie && q.isTrusted && !(q.buttons & 1)) { N.gasnie = true; setTimeout(() => { if (niesie === N) niesKoniec(); }, 400); } }, true);
+/* The button was let go where nobody heard it. A moment of patience: a tool's own word of letting go comes through two frames and may be behind the mouse. For a picture the browser carries, a mouse that moves with no
+   button means the carrying is over, whatever became of the picture it began on */
+document.addEventListener('pointermove', q => { const N = niesie; if (N && !N.gasnie && q.isTrusted && !(q.buttons & 1)) { N.gasnie = true; setTimeout(() => { if (niesie !== N) return; if (N.strona && Date.now() - N.ost < 350) N.gasnie = false; else niesKoniec(); }, 400); } }, true);
 addEventListener('blur', () => { if (niesie && niesie.e && document.activeElement !== niesie.e.frame) niesKoniec(); });
 
 /* ---------- a picture of Jaskinia itself: from a word in Rozmowa ----------
@@ -124,18 +126,22 @@ addEventListener('blur', () => { if (niesie && niesie.e && document.activeElemen
    the page around it (measured 27 Dec). So for that time the frames let the pointer through, the page hears the drag over them and passes it on, with the same sentence by the hand */
 function niesPng(img) { try { const k = Math.min(3, 1600 / Math.max(1, img.naturalWidth)), c = h('canvas', { width: Math.max(1, Math.round(img.naturalWidth * k)), height: Math.max(1, Math.round(img.naturalHeight * k)) }); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); const b = atob(c.toDataURL('image/png').split(',')[1]); return Uint8Array.from(b, z => z.charCodeAt(0)); } catch { return null; } }
 document.addEventListener('dragstart', q => {
-  const el = q.target, dt = q.dataTransfer; if (q.defaultPrevented || !q.isTrusted || !(el instanceof HTMLImageElement) || !el.closest('.rz-s .ob') || niesie || reka58 || drag || phone) return;
+  const el = q.target, dt = q.dataTransfer; if (q.defaultPrevented || !q.isTrusted || !(el instanceof HTMLImageElement) || !el.closest('.rz-s .ob')) return; if (phone) { q.preventDefault(); return; } if (niesie || reka58 || drag) return;
   const f = dt.files[0], win = el.closest('.win'); if (!f || !f.size || !win) return;
   const nazwa = lstr(el.alt, 80) || t('Obraz'), png = f.type === 'image/svg+xml' ? niesPng(el) : null /* a drawing: tools take pictures made of pixels */, konc = ({ 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' })[f.type] || 'png';
   const plik = new File([png || f], nazwa.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.' + konc, { type: png ? 'image/png' : f.type });
-  niesZacznij({ e: null, strona: win.dataset.id, skad: niesNazwa({ id: win.dataset.id }), plik, S: { opis: { nazwa, glif: 't_karta', obraz: el.src, zOkna: win.dataset.id, niesie: { typy: [], pliki: niesPliki([{ nazwa: plik.name, typ: plik.type }]) } }, obcy: true, alt: false, x: q.clientX, y: q.clientY } });
+  niesZacznij({ e: null, strona: win.dataset.id, x0: q.clientX, y0: q.clientY, ost: Date.now(), klik: el.closest('button'), skad: niesNazwa({ id: win.dataset.id }), plik, S: { opis: { nazwa, glif: 't_karta', obraz: el.src, zOkna: win.dataset.id, niesie: { typy: [], pliki: niesPliki([{ nazwa: plik.name, typ: plik.type }]) } }, obcy: true, alt: false, x: q.clientX, y: q.clientY } });
+  el.addEventListener('dragend', niesPuscil, { once: true }); // a word drawn anew in the meantime (somebody's reaction under it) takes the picture out of the page, and then only the picture itself hears the end
   setTimeout(() => { if (niesie && niesie.strona) root.classList.add('reka-niesie', 'reka-przez-ramki'); }, 0); // not at once: the browser drops a drag whose page changes under it
 });
 const niesStrona = q => (niesie && niesie.strona && q.isTrusted ? niesie : null);
+/* Up to 12 pixels it is still a click of an unsteady hand (a pen!): the browser has begun to carry, we show nothing, and letting go opens the picture, as a click would */
+const niesDaleko = (N, x, y) => N.daleko || (N.daleko = Math.hypot(x - N.x0, y - N.y0) >= 12);
+function niesPuscil(q) { const N = niesStrona(q); if (!N) return; const klik = !N.slyszy && !niesDaleko(N, q.clientX, q.clientY); niesKoniec(); if (klik) N.klik?.click(); } // `slyszy`: the page heard it over itself, so an end without a drop is Escape
 document.addEventListener('dragover', q => {
-  const N = niesStrona(q); if (!N) return; q.stopPropagation(); N.S.x = q.clientX; N.S.y = q.clientY; N.S.alt = q.altKey; niesPytaj(); const c = rekaRysuj(N.S, q.clientX, q.clientY);
+  const N = niesStrona(q); if (!N) return; q.stopPropagation(); N.ost = Date.now(); N.slyszy = true; if (!niesDaleko(N, q.clientX, q.clientY)) { q.preventDefault(); q.dataTransfer.dropEffect = 'copy'; return; } N.S.x = q.clientX; N.S.y = q.clientY; N.S.alt = q.altKey; niesPytaj(); const c = rekaRysuj(N.S, q.clientX, q.clientY);
   if (c && c.oddaj) { q.preventDefault(); q.dataTransfer.dropEffect = 'copy'; }
 }, true);
-document.addEventListener('drop', q => { const N = niesStrona(q); if (!N) return; q.preventDefault(); q.stopPropagation(); N.S.x = q.clientX; N.S.y = q.clientY; const cel = niesGdzie(N); niesKoniec(); niesDaj(N, cel, { dane: {}, pliki: [N.plik] }); }, true);
-document.addEventListener('dragend', q => { if (niesStrona(q)) niesKoniec(); }, true);
+document.addEventListener('drop', q => { const N = niesStrona(q); if (!N) return; q.preventDefault(); q.stopPropagation(); if (!niesDaleko(N, q.clientX, q.clientY)) { niesKoniec(); N.klik?.click(); return; } N.S.x = q.clientX; N.S.y = q.clientY; const cel = niesGdzie(N); niesKoniec(); niesDaj(N, cel, { dane: {}, pliki: [N.plik] }); }, true);
+document.addEventListener('dragend', niesPuscil, true);
 document.addEventListener('dragleave', q => { const N = niesStrona(q); if (N && !q.relatedTarget) { niesPoza(); rekaSprzatnij(N.S); } }, true); // out of the browser: our sentence would stay behind at the edge

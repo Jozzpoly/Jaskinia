@@ -70,6 +70,7 @@ export function klientReki() {
   addEventListener('selectstart', function (e) { if (N) e.preventDefault(); }, true);
 
   // ---------- tutaj ----------
+  mow('umiem'); // dom odróżnia okno, które myśli, od okna, które przeciągania nie zna
   function paczka(d) {
     var dt = new DataTransfer(), k;
     if (d.dane) for (k in d.dane) dt.setData(k, String(d.dane[k])); else (d.typy || []).forEach(function (x) { dt.setData(x, ''); });
@@ -79,17 +80,19 @@ export function klientReki() {
   function wyslij(typ, el, dt, d, obok) { var e = new DragEvent(typ, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: d.x, clientY: d.y, altKey: !!d.alt, relatedTarget: obok || null }); if (typ === 'drop' && d.z) e.jkZ = d.z; el.dispatchEvent(e); return e; }
   function nad(d, dt) { var el = D.elementFromPoint(d.x, d.y) || D.body || D.documentElement; if (!C || C !== el) { var byl = C; C = el; wyslij('dragenter', el, dt, d, byl); if (byl && byl.isConnected) wyslij('dragleave', byl, dt, d, el); } return el; }
   function poza(d) { if (!C) return; var el = C; C = null; if (el.isConnected) wyslij('dragleave', el, paczka(d || {}), d && typeof d.x === 'number' ? d : { x: -1, y: -1 }); }
-  addEventListener('message', function (e) {
-    var d = e.data; if (e.source !== parent || !d || d.jaskinia !== 1 || d.type !== 'rzecz') return;
+  addEventListener('message', function (e) { if (e.source === parent) przyjmij(e.data); });
+  function przyjmij(d) {
+    if (!d || d.jaskinia !== 1 || d.type !== 'rzecz') return;
     if (d.co === 'koniec') return konczy(d.nr); // rzecz stąd już leży, gdzie ją puścił, albo nikt jej nie wziął
     if (d.co === 'nie') { if (N && N.nr === d.nr) { bezKliku(); koniecZdarzenie(N.el); N = null; } return; } // dom teraz nie niesie
     if (d.co === 'poza') return poza(d);
     if (d.co !== 'nad' && d.co !== 'pusc') return;
-    var dt = paczka(d), el = nad(d, dt), o = wyslij('dragover', el, dt, d), tak = o.defaultPrevented && !o.jkNie;
-    if (d.co === 'nad') return mow('bierze', { nr: d.nr, tak: tak, mowi: String((o.jkNie || o.jkMowi || '')).slice(0, 120) });
+    var dt = paczka(d), el = nad(d, dt), o = wyslij('dragover', el, dt, d), tak = o.defaultPrevented && !o.jkNie, wstaje = !tak && !o.jkNie && performance.now() < 4000; // okno otwarte przed chwilą jeszcze nie słucha: to nie jest „nie”
+    if (d.co === 'nad') return mow('bierze', { nr: d.nr, tak: wstaje ? null : tak, mowi: String((o.jkNie || o.jkMowi || '')).slice(0, 120) });
+    if (wstaje) return setTimeout(function () { przyjmij(d); }, 150);
     if (!tak) { poza(d); return mow('wziete', { nr: d.nr, tak: false }); }
     C = null; mow('wziete', { nr: d.nr, tak: wyslij('drop', el, dt, d).defaultPrevented });
-  });
+  }
 }
 
 export const WSTAWKA_REKI = `<script id="jaskinia-reka">(function(){var __name=function(f){return f};(${klientReki})();})();</script>`;
