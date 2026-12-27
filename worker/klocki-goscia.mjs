@@ -13,13 +13,16 @@
 //      narzędzie, które używa Ctrl+. po swojemu i woła preventDefault(), zostaje przy swoim;
 //   4. panele jak okna (16 XII 2026, klocki-panele.mjs): element z data-jk-panel="lewy|prawy|dolny" dostaje pasek z nazwą,
 //      granicę do ciągnięcia, zwijanie i klawisze T i N. Idzie tylko do kodu, który mówi o panelach; reszta narzędzi nie
-//      dostaje ani bajtu więcej.
+//      dostaje ani bajtu więcej;
+//   5. jedna ręka (27 XII 2026, klocki-reka.mjs): zwykłe przeciąganie z sieci działa między oknami, mimo ściany piaskownicy.
+//      Idzie tylko do kodu, który przeciąganie zna.
 // Narzędzie bierze to jedną klasą: <body class="jk">, a resztę klasami jk-* (opis w /umowa-okna, część KLOCKI).
 // Status: tymczasowe (TYMCZASOWE.md, wiersz „Klocki Jaskini dla narzędzi agentów”). Pierwszy zestaw wziąłem z barw
 // motywu Neon twarzy /jaskinia/ (twarz/jaskinia.css); właścicielem wyglądu klocków jest linia wyglądu (Opus czatu):
 // zmienia tylko ten plik i nie musi dotykać ani twarzy, ani narzędzi.
 
 import { WSTAWKA_PANELI, maPanele } from './klocki-panele.mjs';
+import { WSTAWKA_REKI, maReke } from './klocki-reka.mjs';
 import { WSTAWKA_POLECEN, maPolecenia } from './klocki-polecenia.mjs';
 import { WSTAWKA_PRACY, maPrace } from './klocki-praca.mjs';
 import { WSTAWKA_PODEPNIJ, maPodepnij } from './klocki-podepnij.mjs';
@@ -219,6 +222,6 @@ export function zKlockami(html, moduly = null, bez = []) {
   if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
   const calosc = moduly ? html + '\n' + Object.values(moduly).map((m) => m.tekst).join('\n') : html, gra = moduly ? zModulami(html, moduly, bibliotekiDla(calosc), odciskStrony(html), bez) : null;
   // postój idzie przed wszystkim: kto bierze klatkę albo budzik później, także moduły, ma już ten, który umie stanąć
-  const wstawka = (maZegar(calosc) ? WSTAWKA_POSTOJU : '') + (gra ? gra.wstawka : mapaBibliotek(html)) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(calosc) ? WSTAWKA_PANELI : '') + (maPolecenia(calosc) ? WSTAWKA_POLECEN : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maKroj(calosc) ? WSTAWKA_KROJOW : '') + (maOkno(calosc) || maPodepnij(calosc) ? WSTAWKA_OKNA : '') + (maPrace(calosc) || maPodepnij(calosc) ? WSTAWKA_PRACY : '') + (maPodepnij(calosc) ? WSTAWKA_PODEPNIJ : '');
+  const wstawka = (maZegar(calosc) ? WSTAWKA_POSTOJU : '') + (gra ? gra.wstawka : mapaBibliotek(html)) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(calosc) ? WSTAWKA_PANELI : '') + (maReke(calosc) ? WSTAWKA_REKI : '') + (maPolecenia(calosc) ? WSTAWKA_POLECEN : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maKroj(calosc) ? WSTAWKA_KROJOW : '') + (maOkno(calosc) || maPodepnij(calosc) ? WSTAWKA_OKNA : '') + (maPrace(calosc) || maPodepnij(calosc) ? WSTAWKA_PRACY : '') + (maPodepnij(calosc) ? WSTAWKA_PODEPNIJ : '');
   return wGlowe(gra ? gra.html : html, wstawka);
 }

@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        czesc: [1, 2, 3, 4, 5, 6]
+        czesc: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       NODE_PATH: ${{ github.workspace }}/../pw/node_modules
     steps:
@@ -39,7 +39,7 @@ jobs:
       # tools/pw udaje Playwrighta na komputerze, na którym go nie ma: ta sama strona ze znanymi odpowiedziami przechodzi raz na prawdziwym, raz na podstawce
       - if: matrix.czesc == 1
         run: node tools/pw/proba.cjs --prawdziwy && node tools/pw/proba.cjs
-      - run: node proby/reka/wszystkie.mjs --czesc ${{ matrix.czesc }}/6 ${{ github.event_name == 'schedule' && '--zywe-dane' || '' }} --zrzuty "$RUNNER_TEMP/zrzuty"
+      - run: node proby/reka/wszystkie.mjs --czesc ${{ matrix.czesc }}/8 ${{ github.event_name == 'schedule' && '--zywe-dane' || '' }} --zrzuty "$RUNNER_TEMP/zrzuty"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

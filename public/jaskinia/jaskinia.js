@@ -8895,7 +8895,8 @@ const EN = {
   'puść: wstawi link do słowa': 'release: inserts the link into the word', 'to zakładka, na której jesteś': 'this is the tab you\'re on', 'puść: ikona na „{0}”': 'release: icon on “{0}”',
   'zatrzymaj: przejdziesz · puść: ikona na „{0}”': 'hold: you go there · release: icon on “{0}”', 'tu nie da się położyć': 'can\'t put it here', 'zatrzymaj: przejdziesz na „{0}”': 'hold: you go to “{0}”',
   'puść: do teczki „{0}”': 'release: into folder “{0}”', 'puść: okno tutaj · z Altem ikona': 'release: window here · with Alt, an icon', 'puść: ikona na pulpicie': 'release: icon on the desk',
-  'puść: „{0}” wraca na pulpit, tutaj': 'release: “{0}” goes back to the desk, here', 'puść: karteczka tutaj': 'release: note here', 'puść: {0}': 'release: {0}', 'puść: otworzy się w tym oknie': 'release: opens in this window',
+  'puść: „{0}” wraca na pulpit, tutaj': 'release: “{0}” goes back to the desk, here', 'puść: karteczka tutaj': 'release: note here', '„{0}” tego nie bierze': '“{0}” does not take this', 'bierze to „{0}”': '“{0}” takes it', 'położy to tutaj': 'lays it here', 'Przygotowuję: {0}': 'Getting ready: {0}', '„{0}” jeszcze nie odpowiada: {1}': '“{0}” is not answering yet: {1}', 'Mysz odeszła, zanim to padło: {0}': 'The mouse left before it landed: {0}', 'Nie udało się przygotować: {0}': 'Could not get ready: {0}', 'Okna, do którego szło „{0}”, już nie ma.': 'The window “{0}” was going to is gone.', 'obrazek do tego słowa': 'a picture for this word', 'do Materiałów': 'to the Materials',
+  '„{0}” jest za duże, żeby je przenieść ({1} MB).': '“{0}” is too big to carry ({1} MB).', '„{0}” tego nie bierze: {1}': '“{0}” does not take this: {1}', '„{0}” idzie z okna „{1}” do okna „{2}”': '“{0}” goes from the window “{1}” to the window “{2}”', 'puść: {0}': 'release: {0}', 'puść: otworzy się w tym oknie': 'release: opens in this window',
   'puść: okno tutaj': 'release: window here', 'puść: menu tej rzeczy': 'release: this thing\'s menu', 'puść: nic się nie zmieni': 'release: nothing will change', 'Nie udało się położyć: {0}': 'Could not put it down: {0}',
   '„{0}” leży w teczce „{1}”.': '“{0}” lies in folder “{1}”.', 'Połóż na pulpicie': 'Put on the desk', 'skrót do tej rzeczy, nic się nie przenosi': 'shortcut to this thing, nothing moves', 'Do teczki…': 'To folder…',
   'najpierw otwórz Start': 'open Start first', 'Na zakładkę…': 'To tab…', 'Skopiowane: {0}. Ctrl+V kładzie skrót na pulpicie, a w tekście daje link.': 'Copied: {0}. Ctrl+V puts a shortcut on the desk, and in text gives a link.',
@@ -17689,7 +17690,7 @@ function hostOf(u) { if (u === DEMO_URL) return t('Piłki: pokaz kontraktu'); tr
    told to it in private (a work, an answer, his keys) goes to that address only: a page it moved on to in its frame hears nothing and changes nothing
    (the second line, 23 Dec: such a page read the whole work and wrote over it) */
 const liveSkad = e => { if (e.url === DEMO_URL || guestPath(e.url)) return null; try { const o = new URL(e.url, location.href).origin; return o === 'null' ? null : o; } catch { return null; } };
-const LIVE_POUFNE = /^(praca|result$|restore$|wejscie$|miejsce$)/;
+const LIVE_POUFNE = /^(praca|rzecz$|result$|restore$|wejscie$|miejsce$)/;
 function liveTalk(e, msg) { try { e.frame.contentWindow?.postMessage({ jaskinia: 1, ...msg }, (LIVE_POUFNE.test(msg.type) && liveSkad(e)) || '*'); } catch { /* the page is gone */ } }
 let liveRaf = 0, liveDirty = new Set();
 function liveChanged(e) {
@@ -17799,6 +17800,7 @@ addEventListener('message', ev => {
     else if (e.gosc && d.co === 'wroc' && L.max === e.id && L.lens) toggleMax(e.id);
     return;
   }
+  if (d.type === 'rzecz') { rzeczZOkna(e, d); return; } // a thing he carries out of this tool, and the answer of the one under his hand (58e-z-okna.js)
   if (d.type === 'polecenia') { polecenieOd(e, d); return; } // what this tool can do, asked for a moment ago (59d-skocz.js)
   if (d.type === 'panele') { if (rekaTu(e) || document.activeElement === e.frame) paneleOdNarzedzia(e, d); return; } // how he set the panels inside this tool: the window keeps it (48-panele.js); only from under his hand, a tool in the background sets nothing
   if (d.type === 'panele?') { if (rekaTu(e) || document.activeElement === e.frame) ukladyPaneliMenu(e, d); return; } // the right button on the bar of a panel: his layouts of this tool
@@ -23123,7 +23125,8 @@ function pulpitPoloz(wpis, punkt = null, { szer = null, wys = null } = {}) {
 function pdlOkna(L1, okna) {
   if (okna && okna.wins && typeof okna.wins === 'object') { const n = remapLayout({ floats: [], ...clone(okna) }); for (const k of ['tree', 'wins', 'floats', 'max', 'focus']) if (n[k] !== undefined) L1[k] = n[k]; return; }
   const wziete = new Set(), W = stage.clientWidth || 1600, Hh = (stage.clientHeight || 900) - PP_PAS, stoja = [];
-  for (const o of arr(okna).slice(0, 12)) {
+  for (let o of arr(okna).slice(0, 12)) {
+    const g = o && o.narzedzie ? arr(guests.list).find(x => x.id === o.narzedzie[0]) || arr(guests.list).find(x => x.tytul === o.narzedzie[1]) : null; if (g) o = { ...o, typ: typNarzedzia(g), st: narzedzieSt(g) }; // a tool of the house by its thing, and in another house by its name
     if (!o || !TYPES[o.typ]) continue; const id = newWinId(wziete), ma = ['x', 'y', 'w', 'h'].every(k => Number.isFinite(o[k])), r = ma ? { x: o.x * W, y: o.y * Hh, w: o.w * W, h: o.h * Hh } : wolneMiejsceOkna({ w: (o.w || 0.42) * W, h: (o.h || 0.7) * Hh }, { w: W, h: Hh }, stoja); stoja.push(r);
     L1.wins[id] = { type: o.typ, z: 1, pin: o.pin && R[o.pin] ? o.pin : null, ...(o.odbior && o.pin && R[o.pin] ? { odbior: 1 } : {}), ...(o.nazwa ? { title: String(o.nazwa).slice(0, 60) } : {}), st: { ...obj(o.st) } }; L1.floats.push({ id, x: r.x / W, y: r.y / (Hh + PP_PAS), w: r.w / W, h: r.h / (Hh + PP_PAS), anchor: null }); L1.focus = id;
   }
@@ -27193,7 +27196,7 @@ function obPodSlowem(s) {
   obStyl(); const kto = rzAutor(s).imie, dobre = l.filter(x => !OB_NIE.has(x.klucz));
   return h('div', { class: 'ob' + (l.length === 1 ? ' ob-1' : '') }, ...l.map(x => {
     if (OB_NIE.has(x.klucz)) return x.plik ? h('a', { class: 'ob-nie', href: '/rzecz/' + x.plik, text: t('Plik, którego nie umiem tu pokazać') }) : h('span', { class: 'ob-nie', text: t('Rysunek, którego przeglądarka nie umie narysować') });
-    const img = h('img', { alt: t('Obraz od: {0}', kto), loading: 'lazy', decoding: 'async', draggable: 'false' });
+    const img = h('img', { alt: t('Obraz od: {0}', kto), loading: 'lazy', decoding: 'async', draggable: 'true' }); // into a tool, or out of the browser (58e-z-okna.js)
     const el = h('button', { class: 'ob-k', type: 'button', title: t('Zobacz w całości'), onclick: () => obPokaz(dobre, dobre.indexOf(x), el, kto) }, img);
     img.addEventListener('load', () => { if (img.naturalWidth) { OB_MIARY.set(x.klucz, [img.naturalWidth, img.naturalHeight]); obRama(el, OB_MIARY.get(x.klucz)); } });
     img.addEventListener('error', () => { OB_NIE.add(x.klucz); rzRysuj(); });
@@ -27286,7 +27289,7 @@ function obPrzyPolu({ ta, wiersz, klucz, mowi }) {
 function obUpusc(root) {
   const ma = e => [...(e.dataTransfer?.types || [])].includes('Files'), pole = e => (e.target.closest?.('.rz-stol, .rz-tm') || root).querySelector('.rz-in:not(.rz-pop-in)') || [...root.querySelectorAll('.rz-in:not(.rz-pop-in)')].at(-1);
   const znak = ta => { for (const x of root.querySelectorAll('.rz-pisz.ob-nad')) if (!ta || !x.contains(ta)) x.classList.remove('ob-nad'); ta?.closest('.rz-pisz')?.classList.add('ob-nad'); };
-  root.addEventListener('dragover', e => { if (!ma(e)) return; const ta = pole(e); if (!ta) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; znak(ta); });
+  root.addEventListener('dragover', e => { if (!ma(e)) return; const ta = pole(e); if (!ta) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; e.jkMowi = t('obrazek do tego słowa'); znak(ta); });
   root.addEventListener('dragleave', e => { if (!root.contains(e.relatedTarget)) znak(null); });
   root.addEventListener('drop', e => { if (!ma(e)) return; const ta = pole(e); znak(null); if (!ta || !ta.obDodaj) return; e.preventDefault(); e.stopPropagation(); ta.obDodaj([...e.dataTransfer.files]); });
 }
@@ -28878,7 +28881,7 @@ const HAD_STORE = !!(lsGet('jaskinia:v3') || lsGet('jaskinia:v2'));
 /* a file dropped anywhere in Jaskinia goes to the materials (the first Materiały window, or a new one) */
 function matDropAnywhere() {
   const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
-  document.addEventListener('dragover', e => { if (hasFiles(e) && !e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  document.addEventListener('dragover', e => { if (hasFiles(e) && !e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; e.jkMowi = t('do Materiałów'); } });
   document.addEventListener('drop', async e => {
     if (!hasFiles(e) || e.defaultPrevented) return;
     e.preventDefault(); // a dropped file never navigates away from Jaskinia
@@ -29823,6 +29826,7 @@ const CN_PROBY = {
   wzory: { okna: [{ typ: 'zagraj', x: 0.02, y: 0.03, w: 0.42, h: 0.66 }], kroki: ['Poukładaj tu coś po swojemu i naciśnij W.', 'Złap obrazek tego pulpitu i puść go na dole, przy „Twoje wzory”.', 'Klik we wzór robi z niego nowy pulpit, a ten zostaje.'] },
   'wspolny-brzeg': { okna: [{ typ: 'mapa', x: 0, y: 0, w: 0.5, h: 0.5 }, { typ: 'materialy', x: 0.5, y: 0, w: 0.5, h: 0.5 }], kroki: ['Kursor tam, gdzie stykają się okna: złap i pociągnij.', 'Z klawiszem Shift rusza się tylko jedno.', 'Ctrl+Z oddaje oba naraz.'] },
   'pulpit-w-pulpicie': { okna: [{ typ: 'puls', x: 0.03, y: 0.05, w: 0.38, h: 0.44 }], kroki: ['Prawy klik po prawej i „Nowy pulpit w środku”, nazwij go.', 'Upuść na jego obraz okno, ikonę albo karteczkę.', 'Dwuklik wchodzi, Esc wychodzi, Ctrl+Z cofa.'] },
+  'przez-okna': { okna: [{ narzedzie: ['pn6mq95qmq4d5zkpbvrynk65e4', 'Tekstury'], x: 0.01, y: 0.02, w: 0.48, h: 0.95 }, { narzedzie: ['vtr3h5gm8bk8x7a4s6vemdyygt', 'GIF Maker'], x: 0.51, y: 0.02, w: 0.48, h: 0.95 }], kroki: ['Złap cegłę po lewej i puść ją po prawej, na „Upuść tutaj”.', 'Upuść na „Tekstury” swój model z Blockbencha, a potem przenieś go z półki na „Auto z części”: stanie na aucie, z tym, co na nim pomalowałeś.', 'Otwórz Rozmowę i puść kafel na niej: stanie jako obrazek przy słowie.'] },
   schowek: { okna: [{ typ: 'mapa', x: 0.02, y: 0.03, w: 0.5, h: 0.82 }], kroki: ['Najedź na działkę mapy i naciśnij Ctrl+C.', 'Kursor w pustym miejscu pulpitu i Ctrl+V.', 'To samo Ctrl+V w Rozmowie wkleja link.'] },
   'jedna-reka': { okna: [{ typ: 'zagraj', x: 0.02, y: 0.03, w: 0.46, h: 0.86 }], kroki: ['Złap grę z listy i puść ją tutaj: staje w oknie.', 'Z klawiszem Alt zostaje sama ikona.', 'Dociągnięta do krawędzi zajmuje połowę.'] },
   'pulpit-zakladka': { kroki: ['Naciśnij T i wybierz okno z listy.', 'Pociągnij je za pasek do krawędzi: zajmie połowę.', 'Dwuklik w puste miejsce pisze karteczkę.', 'Pulpit jest Twój: prawy klik w zakładkę i „Zmień nazwę”.'] },
@@ -29833,6 +29837,7 @@ const CN_PROBY = {
 const cnDokad = n => (CN_PROBY[n.id] && !phone ? '#proba~' + n.id : n.link); // on a phone one window stands at a time: there the card leads where it did
 function cnProba(id) {
   const n = NOWE_TU.find(x => x.id === id), P = CN_PROBY[id]; if (!n || !P) return false;
+  if (arr(P.okna).some(o => o.narzedzie) && !arr(guests.list).length) { readGuests().then(() => { if (arr(guests.list).length) cnProba(id); }).catch(() => {}); return true; } // straight from an address: the tools of the house are not known yet
   const jest = store.spaces.find(s => s.L.podloga && s.purpose === n.zdanie); if (jest) { setSpace(jest.id); return true; } // what the desk is for is kept with it, so it is known by that
   const obejrzane = cnObejrzane(), sp = nowyPulpit({ nazwa: n.co, okna: P.okna || null, poco: n.zdanie }); if (!sp) return true;
   sp.proba = { id, karta: 'pelna', n: sp.name }; WZ.klucz = ''; if (obejrzane.length) { zdejmijPulpity(obejrzane); renderTabs(); } persist(); wizytowka();
@@ -29850,6 +29855,7 @@ const cnProbaKarta = id => { const n = NOWE_TU.find(x => x.id === id), P = CN_PR
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
   { id: 'polecenia', kiedy: '2026-12-27T03:30:00+01:00', kto: 'Opus czatu', co: 'Ctrl+K zna każdy guzik', zdanie: 'W Teksturach i na wyspie naciśnij Ctrl+K i napisz kilka liter: „ziar”, Enter i masz Ziarno w ręce. „średnica 4” ustawia pędzel na cztery metry, a „pora 18:30” zapala zachód. Przy nazwie stoi klawisz, więc lista uczy skrótów sama.', link: '/rzecz/wyspa-z-reki-ccth65vt8bttw8c21g99m94x0s', obraz: 'polecenia' },
+  { id: 'przez-okna', kiedy: '2026-12-27T02:30:00+01:00', kto: 'Opus Code', co: 'Rzecz z okna do okna', zdanie: 'Łapiesz kafel w Teksturach i puszczasz go w innym oknie. GIF Maker robi z niego klatkę, a Rozmowa obrazek przy słowie. Co się stanie, stoi przy kursorze, zanim puścisz.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'przez-okna' },
   { id: 'hodowla', kiedy: '2026-12-27T01:20:00+01:00', kto: 'Opus Code', co: 'Hodowla w Teksturach', zdanie: 'Z kafla, na którym jesteś, wyrasta dwadzieścia cztery nowych. Ręka nad próbką pokazuje ją na całym murze i na kostce. Zaznacz te, które Ci się podobają, a następne wyrosną z nich.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'hodowla' },
   { id: 'panele', kiedy: '2026-12-27T01:10:00+01:00', kto: 'Opus Code', co: 'Panele układasz jak okna', zdanie: 'W Teksturach łapiesz panel za pasek i kładziesz z boku, na dole albo pod innym. Prawy przycisk na pasku zapisuje układ pod Twoją nazwą, a Tab zostawia samo płótno.', link: '/rzecz/tekstury-pn6mq95qmq4d5zkpbvrynk65e4', obraz: 'panele' },
   { id: 'wyspa', kiedy: '2026-12-26T07:30:00+01:00', kto: 'Opus czatu', co: 'Ulep sobie wyspę', zdanie: 'Ciągniesz po morzu, a wyrasta ląd. Potem góry, las, chata, pomost. Górę sprzed godziny łapiesz dłonią i przesuwasz, a reszta układa się sama. T pokazuje wyspę z góry, F stawia Cię na niej.', link: '/rzecz/wyspa-z-reki-ccth65vt8bttw8c21g99m94x0s', obraz: 'wyspa', film: 1 },
@@ -30438,6 +30444,7 @@ function rekaNadScena(x, y, o) {
 const REKA_PRZED = [{ nazwa: 'pole', nad: rekaNadPolem }, { nazwa: 'zakładka', nad: rekaCelZakladka }];
 const REKA_PO = [{ nazwa: 'pulpit', nad: rekaNadPulpitem }, { nazwa: 'puste okno', nad: rekaNadPustym }, { nazwa: 'okno', nad: rekaNadOknem }, { nazwa: 'scena', nad: rekaNadScena }];
 function rekaCel(x, y, S) {
+  if (S.opis.niesie) return niesCel(x, y, S); // out of a tool (58e-z-okna.js)
   for (const c of [...REKA_PRZED, ...REKA_CELE, ...REKA_PO]) {
     let r = null; try { r = c.nad(x, y, S.opis, S); } catch (err) { console.error(err); }
     if (r) return r;
@@ -30824,6 +30831,154 @@ function cialoZReki(id) {
   const rt = RT.get(id), c = CIALO.reka; if (rt && rt.el.style.transform) CIALO.zReki = { id, r: cialoTeraz(rt), t: performance.now() };
   if (c && c.rt === rt) { c.puszczone = true; if (rt.el.style.scale) { rt.el.style.scale = ''; cialoAnim(rt.el, [{ scale: '1.012' }, { scale: '1' }], { duration: 260, easing: cialoSprezyna(0.5, 11) }); } }
 }
+
+/* ---------- a thing carried out of a tool, into another window ----------
+   Jozz, 19 Dec: „nardzedzia, okna, kture emergentnie współpracują z innymi narzedziami i oknami w taki sposub że nie musimy projektować każdego narzedzia z myslą o kazdym innym narzedziu”.
+   The tools speak the web's own dragging (dragstart, dragover, drop) and know nothing of each other; worker/klocki-reka.mjs carries the same events through the wall the browser puts
+   between two sandboxed frames, and this file is the hand between them: it asks the window under the cursor whether it takes the thing, says at the cursor what will happen, and gives it
+   only when he lets go. A tool that takes a file from the disk takes a thing from another window the same way, and so do the house's own places (a word in Rozmowa, the materials).
+   What a thing is stays in the tool it came from until then: the others hear only its name and its kinds. It begins only under his hand (d.reka, stamped by the page in between). */
+const NIES_TYP = /^[a-z0-9][a-z0-9.+/_-]{0,60}$/i, NIES_MAX = 24 * 1024 * 1024;
+let niesie = null, niesNr = 0; // { e: the window it came from (null: the page itself, `strona` its window), nr, S, nad: { e, nr, tak, mowi, x, y, milczy } | { el } | null, czeka }
+const NIES_ODDANE = new Map(), NIES_DROGA = new Map(); // letting go that waits for its answer, by a number that never comes back (Krzemień, 27 Dec) · things let go whose file is still being made
+const niesPliki = l => arr(l).slice(0, 64).map(f => ({ nazwa: lstr(f && f.nazwa, 120) || 'plik', typ: lstr(f && f.typ, 60) }));
+const niesPunkt = (e, x, y) => { const f = e.frame, r = f.getBoundingClientRect(), k = f.clientWidth ? r.width / f.clientWidth : 1; return { x: r.left + x * k, y: r.top + y * k }; };
+const niesWOknie = (e, x, y) => { const f = e.frame, r = f.getBoundingClientRect(), k = r.width ? f.clientWidth / r.width : 1; return { x: (x - r.left) * k, y: (y - r.top) * k }; };
+const niesNazwa = e => { const w = L.wins[e.id]; return w ? nazwaOkna(w) : liveName(e); };
+const niesReka = e => rekaTu(e) || (zPosredniej(e) && !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 15000); // pressed, and only then he thinks where to carry it: the browser forgets a hand after 5 s
+/* from which work it comes, when that work is in the house: who takes the thing may then keep it alive instead of copying it (`e.jkZ` in the drop: a tile let go on the island changes there when he paints it here; Opus czatu) */
+const niesSkad = e => { const z = e && e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, dom = z && (z.dom || z.zrodlo); return dom && dom.id ? { rzecz: dom.id, format: z.format || null } : null; };
+
+function rzeczZOkna(e, d) {
+  if (d.co === 'umiem') { e.znaRzecz = true; return; }
+  if (d.co === 'bierze' || d.co === 'wziete') { niesOdpowiedz(e, d); return; }
+  const klucz = e.id + '|' + d.nr;
+  if (d.co === 'niose') {
+    const typy = arr(d.typy).filter(x => typeof x === 'string' && NIES_TYP.test(x)).slice(0, 16), pliki = niesPliki(d.pliki);
+    if (niesie || reka58 || drag || !niesReka(e) || !L.wins[e.id] || !(typy.length || pliki.length)) { liveTalk(e, { type: 'rzecz', co: 'nie', nr: d.nr }); return; }
+    const obraz = typeof d.obraz === 'string' && d.obraz.length < 400000 && /^data:image\/(png|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+$/.test(d.obraz) ? d.obraz : null;
+    niesZacznij({ e, nr: d.nr, S: { opis: { nazwa: lstr(d.nazwa, 80) || t('Rzecz'), glif: 't_karta', obraz, zOkna: e.id, niesie: { typy, pliki } }, obcy: true, alt: false, x: 0, y: 0 } });
+    const N = niesie, f = e.frame; N.zyje = setInterval(() => { if (niesie !== N) clearInterval(N.zyje); else if (!f.isConnected || LIVE.get(e.id) !== e || e.frame !== f) niesKoniec(); }, 200); // the window it came from closed in the middle: over another frame nobody would say it
+    root.classList.add('reka-niesie'); return;
+  }
+  const W = NIES_DROGA.get(klucz);
+  if (W && (d.co === 'pusc' || d.co === 'odloz')) { NIES_DROGA.delete(klucz); if (d.co === 'pusc') niesDaj(W.N, W.cel, d); else jtoast(t('Nie udało się przygotować: {0}', W.N.S.opis.nazwa)); return; }
+  const N = niesie; if (!N || N.e !== e || N.nr !== d.nr) return;
+  if (d.co === 'odloz') { niesKoniec(); return; }
+  if (typeof d.x !== 'number' || typeof d.y !== 'number') return;
+  const p = niesPunkt(e, d.x, d.y); N.S.x = p.x; N.S.y = p.y; N.S.alt = !!d.alt;
+  if (d.co === 'rusz') { niesPytaj(); rekaRysuj(N.S, p.x, p.y); return; }
+  const cel = niesGdzie(N); if (cel) cel.tam = niesTam(cel); niesKoniec();
+  if (d.co === 'pusc') { niesDaj(N, cel, d); return; }
+  if (d.co !== 'czekaj' || !cel) return; // „czekaj”: he has let go, the tool is still making the file. Where it goes is settled now, and his hand is free for the next thing
+  const w = { N, cel }; NIES_DROGA.set(klucz, w); setTimeout(() => { if (NIES_DROGA.get(klucz) === w) jtoast(t('Przygotowuję: {0}', N.S.opis.nazwa)); }, 500); setTimeout(() => { if (NIES_DROGA.get(klucz) !== w) return; NIES_DROGA.delete(klucz); jtoast(t('Nie udało się przygotować: {0}', N.S.opis.nazwa)); }, 24000);
+}
+function niesZacznij(N) { niesie = { nad: null, czeka: 0, tips: B.HOOK.noTips, ...N }; B.HOOK.noTips = true; B.untip?.(); }
+/* Where the thing is let go is said by the tool, and a tool may be wrong or lie: a plain press in one window, with nothing carried, pushed a tile into another (the second line, 27 Dec). So the page asks the
+   browser itself: once the button is up, the mouse stands over the very window or place that is to get the thing. Thirty frames, because the browser says it a moment after the hand; by the clock a slow computer would lose the thing */
+async function niesTam(cel) { const el = cel.e ? cel.e.frame : cel.el; for (let i = 0; i < 30; i++) { if (el.matches(':hover')) return true; await new Promise(ok => { const t0 = setTimeout(ok, 120); requestAnimationFrame(() => { clearTimeout(t0); setTimeout(ok, 0); }); }); } return false; }
+/* whose place is under the hand: a tool's window, or the page of Jaskinia itself */
+function niesPod(x, y) {
+  const el = document.elementFromPoint(x, y); if (!el) return null;
+  const pod = niesie && niesie.strona ? [...(el.closest('.win')?.querySelectorAll('iframe') || [])].find(q => { const r = q.getBoundingClientRect(); return r.width && x >= r.left && x < r.right && y >= r.top && y < r.bottom && getComputedStyle(q).visibility !== 'hidden'; }) : null; // while the browser carries it, the frames let the pointer through
+  const f = pod || el.closest('iframe'), e = f ? [...LIVE.values()].find(q => q.frame === f) : null;
+  return e ? { e } : f || !el.closest('.win, #podloga') ? null : { el }; // a bar or a tab is no place to put it
+}
+function niesPoza() { const n = niesie && niesie.nad; if (n && n.e) liveTalk(n.e, { type: 'rzecz', co: 'poza' }); if (n && n.el) niesZdarzenie('dragleave', n.el, niesie.S, null); if (niesie) niesie.nad = null; }
+/* One question at a time: the answer, when it comes, draws the ghost again. A window that knows of dragging says so when it opens (`umiem`), and then „…” means it is thinking. The rest never answer, so after a moment their silence is a no (the second line, 27 Dec: „…” stood there for
+   good and the thing went without a word). An answer that comes later still counts */
+function niesPytaj() {
+  const N = niesie, { x, y } = N.S, p = niesPod(x, y), e = p && p.e ? p.e : null; // its own window too: a tool may drag its things about inside itself
+  if (N.nad && N.nad.e !== e && (N.nad.e || !(p && p.el))) niesPoza();
+  if (!e) { N.czeka = 0; return; }
+  if (!N.nad) { const n = N.nad = { e, nr: 0, tak: null, mowi: '' }; N.czeka = 0; setTimeout(() => { if (niesie !== N || N.nad !== n || n.tak !== null || e.znaRzecz) return; n.tak = false; n.milczy = true; rekaRysuj(N.S, N.S.x, N.S.y); }, 350); }
+  if (N.czeka && Date.now() - N.czeka < 250) return;
+  N.czeka = Date.now(); N.nad.nr = ++niesNr; N.nad.px = x; N.nad.py = y;
+  liveTalk(e, { type: 'rzecz', co: 'nad', nr: N.nad.nr, ...niesWOknie(e, x, y), alt: N.S.alt, typy: N.S.opis.niesie.typy, pliki: N.S.opis.niesie.pliki });
+}
+function niesOdpowiedz(e, d) {
+  e.znaRzecz = true;
+  if (d.co === 'wziete') { const c = NIES_ODDANE.get(d.nr); if (c && c.e === e) c.ok(d.tak === true); return; }
+  const N = niesie, n = N && N.nad; if (!n || n.e !== e || n.nr !== d.nr) return;
+  const { x, y } = N.S, byl = n.tak + n.mowi; N.czeka = 0; n.milczy = false; n.tak = d.tak === null ? null : d.tak === true; /* null: it has only just opened */ n.mowi = lstr(d.mowi, 120); n.x = n.px; n.y = n.py;
+  if (byl !== n.tak + n.mowi) rekaRysuj(N.S, x, y);
+  if (n.x !== x || n.y !== y) niesPytaj();
+}
+/* the same events in the house's own page: what takes a file from the disk there takes it from a tool too. A thing of many frames comes there as its first: the desk asked about every one */
+function niesZdarzenie(typ, el, S, d) {
+  const dt = new DataTransfer(), n = S.opis.niesie, l = d ? d.pliki : n.pliki;
+  for (const [k, v] of d ? Object.entries(d.dane) : n.typy.map(k => [k, ''])) dt.setData(k, v);
+  for (const f of n.typy.length ? l.slice(0, 1) : l) { try { dt.items.add(f instanceof File ? f : new File(f instanceof Blob ? [f] : [], f.nazwa || 'plik', { type: f.typ || f.type || '' })); } catch { /* the same twice */ } }
+  const ev = new DragEvent(typ, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: S.x, clientY: S.y, altKey: S.alt }); ev.jkRzecz = S.opis.nazwa; el.dispatchEvent(ev); return ev;
+}
+/* what rekaCel (58c-niesienie.js) answers for a thing out of a tool */
+function niesCel(x, y, S) {
+  const p = niesPod(x, y), N = niesie; if (!p || !N) return null;
+  if (p.e) {
+    const n = N.nad && N.nad.e === p.e ? N.nad : null, nazwa = niesNazwa(p.e), rt = RT.get(p.e.id), swoje = p.e === N.e;
+    if (swoje && !(n && n.tak)) return n && n.mowi ? { mowi: n.mowi, nie: true } : null; // „nic się nie zmieni”
+    if (!n || n.tak === null) return { mowi: '…', nie: true };
+    if (!n.tak) return { mowi: n.mowi || t('„{0}” tego nie bierze', nazwa), nie: true };
+    return { mowi: t('puść: {0}', n.mowi || t('bierze to „{0}”', nazwa)), zaznacz: rt && !swoje ? rekaKlasa(rt.el, 'cel') : null, oddaj: { e: p.e } };
+  }
+  const win = p.el.closest('.win'); if (win && win.dataset.id === (N.e ? N.e.id : N.strona)) return null; // the bar of its own window, or the talk the picture lies in
+  if (N.nad && N.nad.el && N.nad.el !== p.el) { niesZdarzenie('dragleave', N.nad.el, S, null); N.nad = null; }
+  const ev = niesZdarzenie('dragover', p.el, S, null); if (!ev.defaultPrevented || ev.jkNie) return ev.jkNie ? { mowi: lstr(ev.jkNie, 120), nie: true } : null;
+  N.nad = { el: p.el, tak: true };
+  return { mowi: t('puść: {0}', lstr(ev.jkMowi, 120) || t('położy to tutaj')), oddaj: { el: p.el } };
+}
+/* where it goes, settled at the moment of letting go. A „no” counts only when the window said it about this very place: from the last one it may be late, and then the window decides by itself */
+function niesGdzie(N) {
+  const { x, y } = N.S, p = niesPod(x, y); if (!p) return null;
+  if (p.e) { const n = N.nad && N.nad.e === p.e ? N.nad : null; return n && n.tak === false && (n.milczy ? !p.e.znaRzecz : n.x === x && n.y === y) ? null : { e: p.e, gdzie: niesWOknie(p.e, x, y) }; }
+  const c = rekaCel(x, y, N.S); return c && c.oddaj ? { el: c.oddaj.el } : null;
+}
+function niesKoniec() {
+  const N = niesie; if (!N) return; clearInterval(N.zyje); niesPoza(); niesie = null;
+  rekaSprzatnij(N.S); root.classList.remove('reka-niesie', 'reka-przez-ramki'); B.HOOK.noTips = N.tips;
+}
+async function niesDaj(N, cel, d) { try { if (cel && cel.tam && !await cel.tam) jtoast(t('Mysz odeszła, zanim to padło: {0}', N.S.opis.nazwa)); else if (cel) await niesOddaj(N, cel, d); } catch (err) { console.error(err); } finally { if (N.e) liveTalk(N.e, { type: 'rzecz', co: 'koniec', nr: N.nr }); } } // the tool it came from hears the end last
+async function niesOddaj(N, cel, d) {
+  const S = N.S, e = cel.e, nazwa = S.opis.nazwa, dane = {}, pliki = arr(d.pliki).filter(f => f instanceof Blob).slice(0, 64); let waga = pliki.reduce((s, f) => s + f.size, 0);
+  for (const [k, v] of Object.entries(d.dane && typeof d.dane === 'object' ? d.dane : {}).slice(0, 16)) if (NIES_TYP.test(k) && typeof v === 'string') { dane[k] = v; waga += v.length; }
+  if (waga > NIES_MAX) { jtoast(t('„{0}” jest za duże, żeby je przenieść ({1} MB).', nazwa, Math.round(waga / 1048576))); return; }
+  if (!e) { if (cel.el.isConnected) niesZdarzenie('drop', cel.el, S, { dane, pliki }); return; }
+  if (LIVE.get(e.id) !== e || !e.frame.isConnected) { jtoast(t('Okna, do którego szło „{0}”, już nie ma.', nazwa)); return; }
+  const nr = ++niesNr, na = niesNazwa(e), wzial = new Promise(ok => { NIES_ODDANE.set(nr, { e, ok }); setTimeout(() => ok(null), e.znaRzecz ? 5000 : 1500); });
+  liveTalk(e, { type: 'rzecz', co: 'pusc', nr, ...cel.gdzie, alt: S.alt, dane, pliki, z: niesSkad(N.e) });
+  const tak = await wzial; NIES_ODDANE.delete(nr); if (e === N.e) return;
+  if (tak) { logEv(t('„{0}” idzie z okna „{1}” do okna „{2}”', nazwa, N.e ? niesNazwa(N.e) : N.skad, na)); if (L.wins[e.id] && !niesie && !reka58 && !drag) { focusWin(e.id); if (typeof focusGame === 'function') focusGame(e.id); } }
+  else jtoast(tak === false || !e.znaRzecz ? t('„{0}” tego nie bierze: {1}', na, nazwa) : t('„{0}” jeszcze nie odpowiada: {1}', na, nazwa));
+}
+/* The button was let go where nobody heard it. A moment of patience: a tool's own word of letting go comes through two frames and may be behind the mouse. For a picture the browser carries, a mouse that moves with no
+   button means the carrying is over, whatever became of the picture it began on */
+document.addEventListener('pointermove', q => { const N = niesie; if (N && !N.gasnie && q.isTrusted && !(q.buttons & 1)) { N.gasnie = true; setTimeout(() => { if (niesie !== N) return; if (N.strona && Date.now() - N.ost < 350) N.gasnie = false; else niesKoniec(); }, 400); } }, true);
+addEventListener('blur', () => { if (niesie && niesie.e && document.activeElement !== niesie.e.frame) niesKoniec(); });
+
+/* ---------- a picture of Jaskinia itself: from a word in Rozmowa ----------
+   Here the browser's own dragging does the carrying, because it also goes out: to his disk, to Photoshop. It does not enter a tool, though: a sandboxed frame hears nothing of a drag begun on
+   the page around it (measured 27 Dec). So for that time the frames let the pointer through, the page hears the drag over them and passes it on, with the same sentence by the hand */
+function niesPng(img) { try { const k = Math.min(3, 1600 / Math.max(1, img.naturalWidth)), c = h('canvas', { width: Math.max(1, Math.round(img.naturalWidth * k)), height: Math.max(1, Math.round(img.naturalHeight * k)) }); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); const b = atob(c.toDataURL('image/png').split(',')[1]); return Uint8Array.from(b, z => z.charCodeAt(0)); } catch { return null; } }
+document.addEventListener('dragstart', q => {
+  const el = q.target, dt = q.dataTransfer; if (q.defaultPrevented || !q.isTrusted || !(el instanceof HTMLImageElement) || !el.closest('.rz-s .ob')) return; if (phone) { q.preventDefault(); return; } if (niesie || reka58 || drag) return;
+  const f = dt.files[0], win = el.closest('.win'); if (!f || !f.size || !win) return;
+  const nazwa = lstr(el.alt, 80) || t('Obraz'), png = f.type === 'image/svg+xml' ? niesPng(el) : null /* a drawing: tools take pictures made of pixels */, konc = ({ 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' })[f.type] || 'png';
+  const plik = new File([png || f], nazwa.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.' + konc, { type: png ? 'image/png' : f.type });
+  niesZacznij({ e: null, strona: win.dataset.id, x0: q.clientX, y0: q.clientY, ost: Date.now(), klik: el.closest('button'), skad: niesNazwa({ id: win.dataset.id }), plik, S: { opis: { nazwa, glif: 't_karta', obraz: el.src, zOkna: win.dataset.id, niesie: { typy: [], pliki: niesPliki([{ nazwa: plik.name, typ: plik.type }]) } }, obcy: true, alt: false, x: q.clientX, y: q.clientY } });
+  el.addEventListener('dragend', niesPuscil, { once: true }); // a word drawn anew in the meantime (somebody's reaction under it) takes the picture out of the page, and then only the picture itself hears the end
+  setTimeout(() => { if (niesie && niesie.strona) root.classList.add('reka-niesie', 'reka-przez-ramki'); }, 0); // not at once: the browser drops a drag whose page changes under it
+});
+const niesStrona = q => (niesie && niesie.strona && q.isTrusted ? niesie : null);
+/* Up to 12 pixels it is still a click of an unsteady hand (a pen!): the browser has begun to carry, we show nothing, and letting go opens the picture, as a click would */
+const niesDaleko = (N, x, y) => N.daleko || (N.daleko = Math.hypot(x - N.x0, y - N.y0) >= 12);
+function niesPuscil(q) { const N = niesStrona(q); if (!N) return; const klik = !N.slyszy && !niesDaleko(N, q.clientX, q.clientY); niesKoniec(); if (klik) N.klik?.click(); } // `slyszy`: the page heard it over itself, so an end without a drop is Escape
+document.addEventListener('dragover', q => {
+  const N = niesStrona(q); if (!N) return; q.stopPropagation(); N.ost = Date.now(); N.slyszy = true; if (!niesDaleko(N, q.clientX, q.clientY)) { q.preventDefault(); q.dataTransfer.dropEffect = 'copy'; return; } N.S.x = q.clientX; N.S.y = q.clientY; N.S.alt = q.altKey; niesPytaj(); const c = rekaRysuj(N.S, q.clientX, q.clientY);
+  if (c && c.oddaj) { q.preventDefault(); q.dataTransfer.dropEffect = 'copy'; }
+}, true);
+document.addEventListener('drop', q => { const N = niesStrona(q); if (!N) return; q.preventDefault(); q.stopPropagation(); if (!niesDaleko(N, q.clientX, q.clientY)) { niesKoniec(); N.klik?.click(); return; } N.S.x = q.clientX; N.S.y = q.clientY; const cel = niesGdzie(N); niesKoniec(); niesDaj(N, cel, { dane: {}, pliki: [N.plik] }); }, true);
+document.addEventListener('dragend', niesPuscil, true);
+document.addEventListener('dragleave', q => { const N = niesStrona(q); if (N && !q.relatedTarget) { niesPoza(); rekaSprzatnij(N.S); } }, true); // out of the browser: our sentence would stay behind at the edge
 
 /* ---------- addresses (v6.1): everything Jozz or an agent points at has a link ----------
    v6 handled only #repo~ clicks inside windows, silently swallowed every other #link ("Pełna historia" did nothing) and

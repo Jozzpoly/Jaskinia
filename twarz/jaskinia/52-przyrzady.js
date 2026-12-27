@@ -52,7 +52,7 @@ function hostOf(u) { if (u === DEMO_URL) return t('Piłki: pokaz kontraktu'); tr
    told to it in private (a work, an answer, his keys) goes to that address only: a page it moved on to in its frame hears nothing and changes nothing
    (the second line, 23 Dec: such a page read the whole work and wrote over it) */
 const liveSkad = e => { if (e.url === DEMO_URL || guestPath(e.url)) return null; try { const o = new URL(e.url, location.href).origin; return o === 'null' ? null : o; } catch { return null; } };
-const LIVE_POUFNE = /^(praca|result$|restore$|wejscie$|miejsce$)/;
+const LIVE_POUFNE = /^(praca|rzecz$|result$|restore$|wejscie$|miejsce$)/;
 function liveTalk(e, msg) { try { e.frame.contentWindow?.postMessage({ jaskinia: 1, ...msg }, (LIVE_POUFNE.test(msg.type) && liveSkad(e)) || '*'); } catch { /* the page is gone */ } }
 let liveRaf = 0, liveDirty = new Set();
 function liveChanged(e) {
@@ -162,6 +162,7 @@ addEventListener('message', ev => {
     else if (e.gosc && d.co === 'wroc' && L.max === e.id && L.lens) toggleMax(e.id);
     return;
   }
+  if (d.type === 'rzecz') { rzeczZOkna(e, d); return; } // a thing he carries out of this tool, and the answer of the one under his hand (58e-z-okna.js)
   if (d.type === 'polecenia') { polecenieOd(e, d); return; } // what this tool can do, asked for a moment ago (59d-skocz.js)
   if (d.type === 'panele') { if (rekaTu(e) || document.activeElement === e.frame) paneleOdNarzedzia(e, d); return; } // how he set the panels inside this tool: the window keeps it (48-panele.js); only from under his hand, a tool in the background sets nothing
   if (d.type === 'panele?') { if (rekaTu(e) || document.activeElement === e.frame) ukladyPaneliMenu(e, d); return; } // the right button on the bar of a panel: his layouts of this tool
