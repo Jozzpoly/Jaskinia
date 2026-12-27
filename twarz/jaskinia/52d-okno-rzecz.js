@@ -207,7 +207,7 @@ function oknoOtwarteZ(e, id, mowi) {
 /* „Na wyspę” when no island stands on the desk: the one he made last, in the house or in this browser only, and a new one only when there is none. An outside hand painted its own island, closed the window, sent a
    tile „na wyspę” and stood on a fresh one: „looks as if the work was lost” (26 Dec) */
 async function oknoOstatniej(typ) {
-  const g = typ.startsWith(OKNO_PREF) && R_narzedzie(typ.slice(OKNO_PREF.length)); if (!g || allIds().some(i => L.wins[i].type === typ)) return openWinOfType(typ);
+  const g = typ.startsWith(OKNO_PREF) && R_narzedzie(typ.slice(OKNO_PREF.length)), stoi = g && niesStoi(typ); if (stoi) return naWierzch(stoi); if (!g) return openWinOfType(typ); // niesStoi (58e-z-okna.js): the island that stands here, however it was opened
   await praceCzytaj(); const dom = praceLista().filter(p => p.jego && p.gosc === g.id).sort((a, b) => b.kiedy - a.kiedy)[0], tu = (await zywaNiezapisane()).find(x => x.g.id === g.id);
   if (dom && miejsceJa === true && !(tu && tu.kiedy > dom.kiedy)) return rzeczZAdresu(dom.id);
   return openWinOfType(typ, tu ? { st: { zywa: tu.zywa } } : {});
