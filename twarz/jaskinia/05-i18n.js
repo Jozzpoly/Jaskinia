@@ -1261,6 +1261,7 @@ const EN = {
   'Upuść tu pliki z Blockbencha albo Blendera: .glb, .gltf (z .bin i teksturami obok), .obj (z .mtl). Zobaczysz je w świetle, przy człowieku 1,8 m, i wejdziesz do środka.': 'Drop files from Blockbench or Blender here: .glb, .gltf (with the .bin and textures beside it), .obj (with its .mtl). You will see them in light, next to a 1.8 m person, and step inside.',
   'Wybierz pliki': 'Choose files',
   'W claude.ai ta strona nie sięga do Twoich repo. W Jaskini z pliku albo z serwera przyniesiesz stąd swoje modele z GitHuba.': 'In claude.ai this page cannot reach your repositories. In Jaskinia from a file or from your server you can bring your models from GitHub here.',
+  'W „{0}” jest więcej, niż uniosę na żywo: wziąłem pierwsze {1} plików, a {2} zostało. Wskaż mniejszy folder, wejdzie cały.': '“{0}” holds more than I can keep live: I took the first {1} files, {2} stayed out. Point at a smaller folder and it comes in whole.',
   'W domu': 'In the house', 'Szukaj w Materiałach': 'Search Materials', 'Otwórz Materiały': 'Open Materials', 'Dom nie odpowiada, więc nie widać tu modeli, które leżą tylko w nim.': 'The house does not answer, so models that lie only there are not shown.',
   'Z Twoich repo': 'From your repositories', 'Nie przyniosłem {0}: {1}': 'Could not bring {0}: {1}',
   'bez tekstur': 'no textures', 'ze szkieletem': 'with a skeleton',
