@@ -31138,9 +31138,14 @@ function niesZDomuKoniec(S) { if (niesie && niesie.dom && niesie.S === S) { nies
 REKA_PRZED.push({ nazwa: 'narzędzie', nad: niesZDomu });
 /* The same thing without carrying: a button gives it to a window of the house, which opens when there is none. Jozz, 27 Dec: „nie potrafie przenieść modelu z materiałuw do tekstur” */
 const niesOkno = nazwa => Object.keys(TYPES).find(k => k.startsWith(OKNO_PREF) && TYPES[k].name === nazwa) || null;
+/* the window of that tool that stands here already, however it was opened: from the menu, from a desk somebody laid, from a saved work. Asked by the kind alone, „Maluj” put a second, small „Tekstury” in the corner (27 Dec, the live page) */
+function niesStoi(typ) {
+  const g = typ.slice(OKNO_PREF.length), l = allIds().filter(i => { const w = L.wins[i]; return w.type === typ || (w.type === 'przyrzad' && w.st && w.st.gosc && w.st.gosc.id === g); }), n = i => (i === L.focus ? 1e9 : (L.floats || []).findIndex(f => f.id === i)); // the one he had last, or the topmost
+  return l.sort((a, b) => n(b) - n(a))[0] || null;
+}
 async function niesWyslij(o, typ, skad) {
   const co = await niesTresc(o); if (!co) throw new Error(t('nie mam już tego pliku'));
-  const id = openWinOfType(typ); let e = null; for (let i = 0; i < 150 && !(e && e.znaRzecz && e.frame.isConnected); i++) { if (!L.wins[id]) return; e = LIVE.get(id); await new Promise(ok => setTimeout(ok, 100)); }
+  const stoi = niesStoi(typ), id = stoi ? naWierzch(stoi) : openWinOfType(typ); let e = null; for (let i = 0; i < 150 && !(e && e.znaRzecz && e.frame.isConnected); i++) { if (!L.wins[id]) return; e = LIVE.get(id); await new Promise(ok => setTimeout(ok, 100)); }
   if (!e || !e.znaRzecz) throw new Error(t('„{0}” jeszcze się nie otworzyło', t(TYPES[typ].name)));
   await niesDaj({ e: null, dom: true, co, skad, S: { opis: o, alt: false } }, { e, gdzie: { x: e.frame.clientWidth / 2, y: e.frame.clientHeight / 2 } }, await co.wez());
 }
