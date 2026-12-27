@@ -380,6 +380,7 @@ function sideFor(side, from, uri) {
   const fromRel = relOf(from), at = normPath(dirOf(fromRel) + String(uri).replace(/\\/g, '/')), d = dirOf(fromRel).toLowerCase();
   return cands.find(s => normPath(relOf(s)) === at) || cands.find(s => dirOf(relOf(s)).toLowerCase() === d) || cands.find(s => relOf(s).toLowerCase().startsWith(d)) || null;
 }
+const MAT_OGOLNE = /^(model|scene|untitled|mesh|object|export|texture|new|test)$/i; // a name that says nothing: the folder's comes before it
 const uriOf = u => { try { return decodeURIComponent(u); } catch { return u; } };
 /* files: File objects (or {name, blob, rel}); from: where they came from ('plik' or 'repo:Owner/Repo/path') */
 async function matImport(files, from = 'plik', label, onStep) {
@@ -395,13 +396,12 @@ async function matImport(files, from = 'plik', label, onStep) {
   const used = new Set();
   const jobs = mains.length ? mains.map(f => ({ main: f, kind: 'model' })) : pics.map(f => ({ main: f, kind: 'tekstura' }));
   // names: a file's stem, but "model.gltf" in hull/ and in fuel/ are two things, not two versions of one
-  const GENERIC = /^(model|scene|untitled|mesh|object|export|texture|new|test)$/i;
   const stems = new Map();
   for (const job of jobs) { const k = stem(job.main.name).toLowerCase(); stems.set(k, (stems.get(k) || 0) + 1); }
   const nameOf = job => {
     const st0 = stem(job.main.name), rel = relOf(job.main);
     const parent = rel.split('/').slice(-2, -1)[0] || '';
-    return parent && rel.includes('/') && (GENERIC.test(st0) || stems.get(st0.toLowerCase()) > 1) ? parent + ' · ' + st0 : st0;
+    return parent && rel.includes('/') && (MAT_OGOLNE.test(st0) || stems.get(st0.toLowerCase()) > 1) ? parent + ' · ' + st0 : st0;
   };
   let step = 0;
   for (const job of jobs) {
