@@ -109,6 +109,8 @@ export function zbuduj() {
     'barwa.mjs': czytaj(T('barwa.mjs')),
     // plik Blockbencha tam i z powrotem i jego model w malowanych teksturach ('jaskinia/blockbench')
     'blockbench.mjs': czytaj(T('blockbench.mjs')),
+    // MagicaVoxel .vox → glTF z paletą ('jaskinia/vox'); blockbench.mjs i modele.mjs biorą go względną ścieżką
+    'vox.mjs': czytaj(T('vox.mjs')),
     // źródłowe obrazy .aseprite/.ase i .psd/.psb prosto z dysku ('jaskinia/obrazy-zrodla')
     'obrazy-zrodla.mjs': czytaj(T('obrazy-zrodla.mjs')),
     // Przestrzeń: moduły ES ładowane przez import() z 54-przestrzen.js (bez zmian, jak trzy wyżej)
