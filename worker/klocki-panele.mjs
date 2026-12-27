@@ -116,7 +116,7 @@ l=l.filter(function(p){return P.has(p);});var z=l.some(function(p){return !P.get
 if(klaw&&z&&jak.some(function(x){return !x;}))l.forEach(function(p,i){at(p,"wroci",jak[i]);});
 l.forEach(function(p,i){var u=blok(p);if(u&&u.t){if(!z&&!nic)return;u.r.t=z?0:p;ile=1;ost=p;nic=0;if(!wsk){u.l.forEach(function(x){at(x,"karta",null);});at(z?u.l[0]:p,"karta",z?2:1);powiedz(p);}return;}if(P.get(p).z!==z&&(!wr||ma[i])){if(!z)ost=p;stan(p,z);powiedz(p);nic=0;}});
 if(ile)uklad();}
-function polknij(e){if(!e||e.pointerType!=="touch")return;var f=function(x){x.preventDefault();x.stopPropagation();};addEventListener("click",f,true);setTimeout(function(){removeEventListener("click",f,true);},400);}
+function polknij(e){if(!e||!e.pointerType||e.pointerType==="mouse")return;var f=function(x){x.preventDefault();x.stopPropagation();removeEventListener("click",f,true);};addEventListener("click",f,true);setTimeout(function(){removeEventListener("click",f,true);},400);}
 function schowaj(){CALE=!CALE;H.toggleAttribute("data-jk-bez-paneli",!!CALE);if(WR)WR.remove();WR=0;
 if(CALE){WR=D.createElement("jk-wroc");WR.title="Pokaż panele (Tab)";WR.style.cssText="all:initial;position:fixed;z-index:52;right:0;top:calc(50% - 32px);width:11px;height:64px;box-sizing:border-box;border-radius:7px 0 0 7px;cursor:pointer;background:var(--jk-plyta);border:1px solid var(--jk-linia);border-right:0";WR.onclick=schowaj;D.body.appendChild(WR);}
 uklad();dispatchEvent(new CustomEvent("jk:panele",{detail:{schowane:!!CALE}}));}
