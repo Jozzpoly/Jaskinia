@@ -28057,7 +28057,7 @@ function bbModel(j, mgr, missing) {
    same name makes a new version of that material, never a silent replacement. Orientation and scale are the material's
    defaults (non-destructive), checked against a body 1.8 m tall. Nothing here enters layout undo; deleting is soft. */
 const MDB = 'jaskinia-materialy';
-const MAT_MODEL = /\.(glb|gltf|obj|bbmodel)$/i, MAT_PIC = /\.(png|jpe?g|webp|gif|bmp|tga)$/i, MAT_SIDE = /\.(bin|mtl|png|jpe?g|webp|gif|bmp|tga|ktx2)$/i;
+const MAT_MODEL = /\.(glb|gltf|obj|bbmodel|vox)$/i, MAT_PIC = /\.(png|jpe?g|webp|gif|bmp|tga)$/i, MAT_SIDE = /\.(bin|mtl|png|jpe?g|webp|gif|bmp|tga|ktx2)$/i;
 let mdbP = null;
 function mdb() {
   if (!mdbP) mdbP = new Promise((res, rej) => {
@@ -28282,8 +28282,9 @@ async function matLoad(m) {
       const ext = extOf(m.main.name), bl = await glownyBlob(m);
       if (ext === 'bbmodel') {
         obj = bbModel(JSON.parse(await bl.text()), mgr, missing);
-      } else if (ext === 'glb' || ext === 'gltf') {
-        const data = ext === 'glb' ? await bl.arrayBuffer() : await bl.text();
+      } else if (ext === 'glb' || ext === 'gltf' || ext === 'vox') {
+        let data = ext === 'glb' ? await bl.arrayBuffer() : ext === 'vox' ? null : await bl.text();
+        if (ext === 'vox') { const { zVox } = await import(new URL('/jaskinia/vox.mjs', location.href).href); data = JSON.stringify(zVox(new Uint8Array(await bl.arrayBuffer()), m.main.name).json); }
         const loader = new GLTFLoader(mgr);
         // in claude.ai a page may not fetch() its own blob: URLs, which GLTFLoader's ImageBitmapLoader does for every
         // texture; an <img> may show them, so there the pictures go through TextureLoader
@@ -28462,7 +28463,7 @@ async function matImport(files, from = 'plik', label, onStep) {
     // the main file's companions: for a .gltf its buffers and pictures, for an .obj its .mtl and the .mtl's pictures,
     // each found by its path beside the file that names it (sideFor)
     let deps = [];
-    if (job.kind === 'model' && extOf(main.name) !== 'glb') {
+    if (job.kind === 'model' && extOf(main.name) !== 'glb' && extOf(main.name) !== 'vox') {
       const txt = await job.main.blob.text();
       const wanted = []; // { uri, from }
       if (extOf(main.name) === 'gltf') { try { const j = JSON.parse(txt); for (const x of [...(j.buffers || []), ...(j.images || [])]) if (x.uri && !/^data:/.test(x.uri)) wanted.push({ uri: uriOf(x.uri), from: job.main }); } catch { /* the loader will say */ } }
@@ -28624,7 +28625,7 @@ function renderMaterialy(box, c) {
   view.append(cap, vers, bar, msg, empty, dropHint);
   const grid = h('div', { class: 'mt-grid', role: 'listbox', 'aria-label': t('Materiały') });
   const count = h('span', { class: 'mt-count' });
-  const input = h('input', { type: 'file', multiple: true, hidden: true, accept: '.bbmodel,.glb,.gltf,.obj,.mtl,.bin,.png,.jpg,.jpeg,.webp,.gif' });
+  const input = h('input', { type: 'file', multiple: true, hidden: true, accept: '.bbmodel,.glb,.gltf,.obj,.vox,.mtl,.bin,.png,.jpg,.jpeg,.webp,.gif' });
   const addB = h('button', { class: 'jk-tb mt-add', type: 'button', title: t('Dodaj pliki z dysku (albo upuść je gdziekolwiek w Jaskini)'), onclick: () => input.click() }, icon('plus', 12), h('span', { text: t('Dodaj') }));
   // a whole folder at once (Blockbench's saves): its models with their pictures; files of other kinds are not read
   const dirIn = h('input', { type: 'file', multiple: true, hidden: true, webkitdirectory: '', class: 'mt-dirin' });
