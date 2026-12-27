@@ -3,7 +3,7 @@
 //
 //   node proby/reka/wszystkie.mjs                          każda próba z tego folderu
 //   node proby/reka/wszystkie.mjs panel tpanel             tylko te
-//   node proby/reka/wszystkie.mjs --czesc 2/6 --zrzuty x   co szósta od drugiej; zrzuty ekranu do folderu x
+//   node proby/reka/wszystkie.mjs --czesc 2/6 --zrzuty x   druga z sześciu części, równych czasem (czasy.json); zrzuty ekranu do folderu x
 //
 // Po co. 24 XII o 2:31 weszła zmiana, po której komunikat „Twój układ leży w kopiach” znikał, zanim ktoś go przeczytał. Próba, która to widzi
 // (nowe-urzadzenie.cjs), leżała w repozytorium od wieczora, ale puszczał ją tylko jej autor. Teraz puszcza ją maszyna (.github/workflows/reka.yml).
@@ -34,7 +34,11 @@ const proby = readdirSync(TU).filter((f) => f.endsWith('.cjs')).map((f) => f.sli
 });
 const zle = proby.filter((p) => !p.bierze); if (zle.length) { console.error('Nie wiem, jakie argumenty biorą: ' + zle.map((p) => p.nazwa).join(', ') + '. Napisz const [BAZA, OUT, W, H] = … albo dopisz je w INACZEJ.'); process.exit(2); }
 const nieznane = arg.filter((n) => !proby.some((p) => p.nazwa === n)); if (nieznane.length) { console.error('Nie ma prób: ' + nieznane.join(', ')); process.exit(2); }
-const lista = arg.length ? proby.filter((p) => arg.includes(p.nazwa)) : proby.filter((_, i) => i % zIlu === ktora - 1);
+// Części są równe czasem, nie liczbą: przy „co ósmej” jedna maszyna kończyła po dziewięciu minutach, a inna po dziewiętnastu, i wszyscy czekali na tę drugą (27 XII 2026). czasy.json to sekundy z jednego przebiegu na maszynie
+// GitHuba; stary albo brakujący czas niczego nie psuje, tylko dzieli mniej równo. Najdłuższa próba idzie zawsze tam, gdzie jest najmniej
+const CZASY = JSON.parse(readFileSync(join(TU, 'czasy.json'), 'utf8')), ile = (p) => CZASY[p.nazwa] ?? 40;
+function czesc(l, n, z) { const k = Array.from({ length: z }, () => ({ s: 0, l: [] })); for (const p of [...l].sort((a, b) => ile(b) - ile(a) || (a.nazwa < b.nazwa ? -1 : 1))) { const c = k.reduce((a, b) => (b.s < a.s ? b : a)); c.l.push(p); c.s += ile(p) + 5; } return k[n - 1].l; }
+const lista = arg.length ? proby.filter((p) => arg.includes(p.nazwa)) : czesc(proby, ktora, zIlu);
 const spij = (ms) => new Promise((r) => setTimeout(r, ms));
 // Bez Playwrighta (tak jest na komputerze Jozza) próby idą na Edge albo Chrome z systemu, przez tools/pw: niczego się nie instaluje ani nie pobiera
 const env = { ...process.env }; try { createRequire(join(TU, 'x.cjs')).resolve('playwright'); } catch { env.NODE_PATH = [resolve(KORZEN, 'tools/pw'), process.env.NODE_PATH].filter(Boolean).join(delimiter); console.log('Playwrighta tu nie ma: próby idą na przeglądarce z systemu (tools/pw).'); }
@@ -70,9 +74,9 @@ function pusc(p, raz) {
 
 const wyniki = []; mkdirSync(ZRZUTY, { recursive: true });
 try {
-  for (const p of lista) {
-    let w = null, raz = 0;
-    while (raz < 2 && !(w && w.dobrze)) { raz++; if (!dom || dom.p.exitCode !== null || raz > 1 || (p.swiezy && uzyty)) await postaw(); w = await pusc(p, raz); uzyty = true; if (p.swiezy) await zgas(); }
+  // powtórka idzie na samym końcu, gdy sąsiednie tory już kończą: próba, która czekała na zegar, a nie na rzecz, przegrywa na zajętej maszynie i zaraz przegrałaby drugi raz (27 XII 2026, „pulpit”)
+  const kolej = lista.map((p) => [p, 1]); for (const [p, raz] of kolej) {
+    if (!dom || dom.p.exitCode !== null || raz > 1 || (p.swiezy && uzyty)) await postaw(); const w = await pusc(p, raz); uzyty = true; if (p.swiezy) await zgas(); if (!w.dobrze && raz < 2) { kolej.push([p, 2]); console.log(`… ${p.nazwa}: ${w.nie[0] ? w.nie[0].trim().slice(0, 200) : w.koniec.slice(0, 200)} (jeszcze raz na końcu)`); continue; }
     wyniki.push({ ...p, ...w, raz });
     console.log(`${w.dobrze ? 'TAK' : 'NIE'} ${p.nazwa}: ${w.tak}/${w.tak + w.nie.length}, ${w.s} s${w.dobrze && raz > 1 ? ' (za drugim razem)' : ''}`); if (!w.dobrze) for (const l of w.nie.length ? w.nie : ['kod ' + w.kod + ' · ' + w.koniec]) console.log('    ' + l.trim().slice(0, 500));
   }
