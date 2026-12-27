@@ -542,17 +542,17 @@ function zywaZapisz(p, zegnaj) {
   clearTimeout(p.tm); p.tm = 0;
   if (!p.brudna || p.bezZapisu || p.tylkoScena) return;
   if (!zywaBaza) { zywaOtworzBaze().then(b => { if (b) zywaZapisz(p); }); return; }
-  const zle = err => { p.brudna = true; p.zapisZle = (err && err.name === 'QuotaExceededError' ? t('zabrakło miejsca na dysku') : zywaTekst(err)) || t('nieznany powód'); if (typeof zapisRusz === 'function') zapisRusz(p); console.error(err); if (Date.now() - (p.mowilem || 0) > 60000) { p.mowilem = Date.now(); jtoast(t('Ta przeglądarka nie zapisała pracy „{0}”: {1}. Praca zostaje na ekranie; spróbuję przy następnej zmianie.', p.nazwa, zywaTekst(err)), null, 15000); } };
+  const zle = err => { p.brudna = true; p.leci = false; p.zapisZle = (err && err.name === 'QuotaExceededError' ? t('zabrakło miejsca na dysku') : zywaTekst(err)) || t('nieznany powód'); if (typeof zapisRusz === 'function') zapisRusz(p); console.error(err); if (Date.now() - (p.mowilem || 0) > 60000) { p.mowilem = Date.now(); jtoast(t('Ta przeglądarka nie zapisała pracy „{0}”: {1}. Praca zostaje na ekranie; spróbuję przy następnej zmianie.', p.nazwa, zywaTekst(err)), null, 15000); } };
   try {
     const tx = zywaBaza.transaction(['prace', 'kiedy'], 'readwrite'), prace = tx.objectStore('prace'), zegar = tx.objectStore('kiedy');
     const poloz = () => {
       const t0 = performance.now(), kiedy = Math.max(Date.now(), p.kiedy + 1);
       const r = zywaRekord(p, kiedy); prace.put(r); p.odlozone = !!r.pamiec; zegar.put({ klucz: p.klucz, kiedy });
-      p.kiedy = kiedy; p.znak = p.d.znak(); p.zapisaneLaczy = p.laczy; p.brudna = false; p.koszt = performance.now() - t0;
+      p.kiedy = kiedy; p.znak = p.d.znak(); p.zapisaneLaczy = p.laczy; p.brudna = false; p.leci = true; p.koszt = performance.now() - t0; // written, not yet kept: only the end of the transaction says so
     };
     if (zegnaj && !p.obca) poloz(); // the page is going: there may be no time for a question
     else { const g = zegar.get(p.klucz); g.onsuccess = () => { if (!g.result || g.result.kiedy <= p.kiedy || p.l) { poloz(); return; } const r = prace.get(p.klucz); r.onsuccess = () => { try { if (r.result && r.result.zapis) zywaScal(p, r.result); poloz(); } catch (err) { zle(err); } }; }; }
-    tx.oncomplete = () => { p.zapisZle = null; p.zapisOk = Date.now(); if (typeof zapisRusz === 'function') zapisRusz(p); if (ZYWA_BC) ZYWA_BC.postMessage({ klucz: p.klucz, kiedy: p.kiedy }); };
+    tx.oncomplete = () => { p.zapisZle = null; p.leci = false; p.zapisOk = Date.now(); if (typeof zapisRusz === 'function') zapisRusz(p); if (ZYWA_BC) ZYWA_BC.postMessage({ klucz: p.klucz, kiedy: p.kiedy }); };
     tx.onabort = () => zle(tx.error); // a full disk is told here, after the call, never by an exception
     if (zegnaj && tx.commit) tx.commit();
   } catch (err) { if (err && err.name === 'InvalidStateError') zywaBaza = zywaBazaP = null; zle(err); }

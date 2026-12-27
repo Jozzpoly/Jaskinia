@@ -9,6 +9,7 @@ function zapisJak(p) {
   if (p.l && p.moge) { // it lives in the house
     // cut off from the house, only this browser keeps the work: when it refuses too, nothing does (Krzemień, 27 Dec)
     if (!p.l.gotowe && (zywaBezBazy || p.zapisZle)) return { z: 'nie', n: t('nie zapisane'), o: t('Bez połączenia z domem, a przeglądarka odmówiła zapisu: {0}. Praca stoi tylko na ekranie. Nie zamykaj karty; gdy połączenie wróci, wejdzie do Jaskini.', p.zapisZle || t('nie daje miejsca')) };
+    if (!p.l.gotowe && (p.brudna || p.leci)) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch zapisuje się w tej przeglądarce.') }; // not „saved” before the browser has said so
     if (!p.l.gotowe) return { z: 'tu', n: t('zapisane w przeglądarce'), o: t('Bez połączenia z domem. To, co robisz, zostaje w tej przeglądarce i wejdzie do Jaskini, gdy połączenie wróci.') + o };
     if (p.u && p.u.czeka) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch idzie do Jaskini.') };
     return { z: 'dom', n: t('zapisane w Jaskini'), o: (p.punktBlad ? t('Każdy ruch jest w domu, ale osobna wersja nie powstała: {0}', p.punktBlad) : t('Każdy Twój ruch jest już w domu. Na telefonie i na drugim komputerze ta praca jest taka sama.')) + o };
@@ -16,7 +17,7 @@ function zapisJak(p) {
   if (!ile && !p.dom) return null; // nothing has been done here yet
   if (zywaBezBazy) return { z: 'nie', n: t('nie zapisane'), o: t('Ta przeglądarka nie daje miejsca na zapis. Praca zniknie z zamknięciem karty, chyba że zostawisz ją w Jaskini.') };
   if (p.zapisZle) return { z: 'nie', n: t('nie zapisane'), o: t('Przeglądarka odmówiła zapisu: {0}. Praca stoi na ekranie; spróbuję przy następnym ruchu.', p.zapisZle) };
-  if (p.brudna) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch zapisuje się w tej przeglądarce.') };
+  if (p.brudna || p.leci) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch zapisuje się w tej przeglądarce.') };
   return { z: 'tu', n: t('zapisane w przeglądarce'), o: t('Leży w tej przeglądarce i zostaje po zamknięciu okna. „Zostaw w Jaskini”, a będzie też na innych Twoich urządzeniach.') + o };
 }
 function zapisZnak(c, p) {

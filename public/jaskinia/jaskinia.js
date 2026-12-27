@@ -20926,17 +20926,17 @@ function zywaZapisz(p, zegnaj) {
   clearTimeout(p.tm); p.tm = 0;
   if (!p.brudna || p.bezZapisu || p.tylkoScena) return;
   if (!zywaBaza) { zywaOtworzBaze().then(b => { if (b) zywaZapisz(p); }); return; }
-  const zle = err => { p.brudna = true; p.zapisZle = (err && err.name === 'QuotaExceededError' ? t('zabrakło miejsca na dysku') : zywaTekst(err)) || t('nieznany powód'); if (typeof zapisRusz === 'function') zapisRusz(p); console.error(err); if (Date.now() - (p.mowilem || 0) > 60000) { p.mowilem = Date.now(); jtoast(t('Ta przeglądarka nie zapisała pracy „{0}”: {1}. Praca zostaje na ekranie; spróbuję przy następnej zmianie.', p.nazwa, zywaTekst(err)), null, 15000); } };
+  const zle = err => { p.brudna = true; p.leci = false; p.zapisZle = (err && err.name === 'QuotaExceededError' ? t('zabrakło miejsca na dysku') : zywaTekst(err)) || t('nieznany powód'); if (typeof zapisRusz === 'function') zapisRusz(p); console.error(err); if (Date.now() - (p.mowilem || 0) > 60000) { p.mowilem = Date.now(); jtoast(t('Ta przeglądarka nie zapisała pracy „{0}”: {1}. Praca zostaje na ekranie; spróbuję przy następnej zmianie.', p.nazwa, zywaTekst(err)), null, 15000); } };
   try {
     const tx = zywaBaza.transaction(['prace', 'kiedy'], 'readwrite'), prace = tx.objectStore('prace'), zegar = tx.objectStore('kiedy');
     const poloz = () => {
       const t0 = performance.now(), kiedy = Math.max(Date.now(), p.kiedy + 1);
       const r = zywaRekord(p, kiedy); prace.put(r); p.odlozone = !!r.pamiec; zegar.put({ klucz: p.klucz, kiedy });
-      p.kiedy = kiedy; p.znak = p.d.znak(); p.zapisaneLaczy = p.laczy; p.brudna = false; p.koszt = performance.now() - t0;
+      p.kiedy = kiedy; p.znak = p.d.znak(); p.zapisaneLaczy = p.laczy; p.brudna = false; p.leci = true; p.koszt = performance.now() - t0; // written, not yet kept: only the end of the transaction says so
     };
     if (zegnaj && !p.obca) poloz(); // the page is going: there may be no time for a question
     else { const g = zegar.get(p.klucz); g.onsuccess = () => { if (!g.result || g.result.kiedy <= p.kiedy || p.l) { poloz(); return; } const r = prace.get(p.klucz); r.onsuccess = () => { try { if (r.result && r.result.zapis) zywaScal(p, r.result); poloz(); } catch (err) { zle(err); } }; }; }
-    tx.oncomplete = () => { p.zapisZle = null; p.zapisOk = Date.now(); if (typeof zapisRusz === 'function') zapisRusz(p); if (ZYWA_BC) ZYWA_BC.postMessage({ klucz: p.klucz, kiedy: p.kiedy }); };
+    tx.oncomplete = () => { p.zapisZle = null; p.leci = false; p.zapisOk = Date.now(); if (typeof zapisRusz === 'function') zapisRusz(p); if (ZYWA_BC) ZYWA_BC.postMessage({ klucz: p.klucz, kiedy: p.kiedy }); };
     tx.onabort = () => zle(tx.error); // a full disk is told here, after the call, never by an exception
     if (zegnaj && tx.commit) tx.commit();
   } catch (err) { if (err && err.name === 'InvalidStateError') zywaBaza = zywaBazaP = null; zle(err); }
@@ -33521,6 +33521,7 @@ function zapisJak(p) {
   if (p.l && p.moge) { // it lives in the house
     // cut off from the house, only this browser keeps the work: when it refuses too, nothing does (Krzemień, 27 Dec)
     if (!p.l.gotowe && (zywaBezBazy || p.zapisZle)) return { z: 'nie', n: t('nie zapisane'), o: t('Bez połączenia z domem, a przeglądarka odmówiła zapisu: {0}. Praca stoi tylko na ekranie. Nie zamykaj karty; gdy połączenie wróci, wejdzie do Jaskini.', p.zapisZle || t('nie daje miejsca')) };
+    if (!p.l.gotowe && (p.brudna || p.leci)) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch zapisuje się w tej przeglądarce.') }; // not „saved” before the browser has said so
     if (!p.l.gotowe) return { z: 'tu', n: t('zapisane w przeglądarce'), o: t('Bez połączenia z domem. To, co robisz, zostaje w tej przeglądarce i wejdzie do Jaskini, gdy połączenie wróci.') + o };
     if (p.u && p.u.czeka) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch idzie do Jaskini.') };
     return { z: 'dom', n: t('zapisane w Jaskini'), o: (p.punktBlad ? t('Każdy ruch jest w domu, ale osobna wersja nie powstała: {0}', p.punktBlad) : t('Każdy Twój ruch jest już w domu. Na telefonie i na drugim komputerze ta praca jest taka sama.')) + o };
@@ -33528,7 +33529,7 @@ function zapisJak(p) {
   if (!ile && !p.dom) return null; // nothing has been done here yet
   if (zywaBezBazy) return { z: 'nie', n: t('nie zapisane'), o: t('Ta przeglądarka nie daje miejsca na zapis. Praca zniknie z zamknięciem karty, chyba że zostawisz ją w Jaskini.') };
   if (p.zapisZle) return { z: 'nie', n: t('nie zapisane'), o: t('Przeglądarka odmówiła zapisu: {0}. Praca stoi na ekranie; spróbuję przy następnym ruchu.', p.zapisZle) };
-  if (p.brudna) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch zapisuje się w tej przeglądarce.') };
+  if (p.brudna || p.leci) return { z: 'idzie', n: t('zapisuję…'), o: t('Twój ostatni ruch zapisuje się w tej przeglądarce.') };
   return { z: 'tu', n: t('zapisane w przeglądarce'), o: t('Leży w tej przeglądarce i zostaje po zamknięciu okna. „Zostaw w Jaskini”, a będzie też na innych Twoich urządzeniach.') + o };
 }
 function zapisZnak(c, p) {
