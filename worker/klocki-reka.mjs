@@ -8,6 +8,7 @@
 //             Obrazek <img> da się wynieść bez niczego. Nazwa przy kursorze: data-jk-nazwa, aria-label, title albo nazwa pliku.
 //   Przyjąć:  zwykłe dragover z preventDefault() i drop. Okno, które dziś bierze plik z dysku, bierze więc też rzecz z innego okna, bez żadnej zmiany.
 //             Kto umie więcej niż plik, patrzy na e.dataTransfer.types ('kafel/1'). e.jkMowi = 'położy tu trawę' staje przy kursorze, zanim człowiek puści; e.jkNie = 'powód' odmawia.
+//             e.jkZnowu w drop: ten sam plik co kiedyś, w nowszej wersji, bo człowiek zapisał go właśnie w swoim programie (twarz/jaskinia/57f-zywy-dysk.js). Dostaje je tylko narzędzie, które o jkZnowu wspomina; poznaje swoją rzecz po nazwie pliku.
 //             W drop stoi też e.jkZ = { rzecz, format }, gdy praca, z której to przyszło, leży w domu: kto umie, bierze ją na żywo (jk.praca({ scena })) zamiast kopii (Opus czatu).
 // Rękę prowadzi twarz (twarz/jaskinia/58e-z-okna.js): duch przy kursorze, które okno stoi pod ręką, co się stanie po puszczeniu. Treść rzeczy wychodzi stąd dopiero przy puszczeniu.
 // Status: tymczasowe (TYMCZASOWE.md, wiersz „Jedna ręka przez ścianę między oknami”). Palcem jeszcze nie: telefon i tak pokazuje jedno okno naraz.
@@ -71,14 +72,15 @@ export function klientReki() {
   addEventListener('selectstart', function (e) { if (N) e.preventDefault(); }, true);
 
   // ---------- tutaj ----------
-  mow('umiem'); // dom odróżnia okno, które myśli, od okna, które przeciągania nie zna
+  function wspomina(t) { return [].some.call(D.scripts, function (s) { return !/^jaskinia-(?!moduly$)/.test(s.id) && s.textContent.indexOf(t) >= 0; }); }
+  mow('umiem'); if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', function () { if (wspomina('jkZnowu')) mow('umiem', { znowu: true }); }); else if (wspomina('jkZnowu')) mow('umiem', { znowu: true }); // dom odróżnia okno, które myśli, od okna, które przeciągania nie zna
   function paczka(d) {
     var dt = new DataTransfer(), k;
     if (d.dane) for (k in d.dane) dt.setData(k, String(d.dane[k])); else (d.typy || []).forEach(function (x) { dt.setData(x, ''); });
     (d.pliki || []).forEach(function (f) { try { dt.items.add(f instanceof File ? f : f instanceof Blob ? new File([f], f.name || 'plik', { type: f.type }) : new File([], String(f.nazwa || 'plik'), { type: String(f.typ || '') })); } catch (x) { /* dwa razy to samo */ } });
     return dt;
   }
-  function wyslij(typ, el, dt, d, obok) { var e = new DragEvent(typ, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: d.x, clientY: d.y, altKey: !!d.alt, relatedTarget: obok || null }); if (typ === 'drop' && d.z) e.jkZ = d.z; el.dispatchEvent(e); return e; }
+  function wyslij(typ, el, dt, d, obok) { var e = new DragEvent(typ, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: d.x, clientY: d.y, altKey: !!d.alt, relatedTarget: obok || null }); if (typ === 'drop' && d.z) e.jkZ = d.z; if (typ === 'drop' && d.znowu) e.jkZnowu = true; el.dispatchEvent(e); return e; }
   function nad(d, dt) { var el = D.elementFromPoint(d.x, d.y) || D.body || D.documentElement; if (!C || C !== el) { var byl = C; C = el; wyslij('dragenter', el, dt, d, byl); if (byl && byl.isConnected) wyslij('dragleave', byl, dt, d, el); } return el; }
   function poza(d) { if (!C) return; var el = C; C = null; if (el.isConnected) wyslij('dragleave', el, paczka(d || {}), d && typeof d.x === 'number' ? d : { x: -1, y: -1 }); }
   // Kto bierze plik, zwykle bierze w dragover każdy, a dopiero potem mówi, że tego nie umie. Swoje pole na plik ma jednak opisane (accept="image/*"): z niego wiadomo wcześniej, bez zmiany w narzędziu
@@ -100,6 +102,7 @@ export function klientReki() {
     if (d.co === 'nie') { if (N && N.nr === d.nr) { bezKliku(); koniecZdarzenie(N.el); N = null; } return; } // dom teraz nie niesie
     if (d.co === 'poza') return poza(d);
     if (d.co !== 'nad' && d.co !== 'pusc') return;
+    if (d.znowu) return mow('wziete', { nr: d.nr, tak: wyslij('drop', D.body || D.documentElement, paczka(d), d).defaultPrevented }); // nowsza wersja pliku, który już tu jest: ręka niczego nie niesie, więc nie ma duchów ani podświetlenia
     var dt = paczka(d), el = nad(d, dt), o = wyslij('dragover', el, dt, d), bierze = o.defaultPrevented && !o.jkNie, tak = bierze && (!!o.jkMowi || [].some.call(dt.types, zna) || umie(dt.files)), wstaje = !bierze && !o.jkNie && performance.now() < 4000; // okno otwarte przed chwilą jeszcze nie słucha: to nie jest „nie”
     if (d.co === 'nad') return mow('bierze', { nr: d.nr, tak: wstaje ? null : tak, mowi: String((o.jkNie || o.jkMowi || '')).slice(0, 120) });
     if (wstaje) return setTimeout(function () { przyjmij(d); }, 150);

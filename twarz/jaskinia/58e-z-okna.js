@@ -16,7 +16,7 @@ const niesReka = e => rekaTu(e) || (zPosredniej(e) && !e.rekaGdzieIndziej && Dat
 const niesSkad = e => { const z = e && e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, dom = z && (z.dom || z.zrodlo); return dom && dom.id ? { rzecz: dom.id, format: z.format || null } : null; };
 
 function rzeczZOkna(e, d) {
-  if (d.co === 'umiem') { e.znaRzecz = true; return; }
+  if (d.co === 'umiem') { e.znaRzecz = true; e.znaNowsze = d.znowu === true; return; }
   if (d.co === 'bierze' || d.co === 'wziete') { niesOdpowiedz(e, d); return; }
   const klucz = e.id + '|' + d.nr;
   if (d.co === 'niose') {
@@ -166,6 +166,14 @@ async function niesWyslij(o, typ, skad) {
   const id = openWinOfType(typ); let e = null; for (let i = 0; i < 150 && !(e && e.znaRzecz && e.frame.isConnected); i++) { if (!L.wins[id]) return; e = LIVE.get(id); await new Promise(ok => setTimeout(ok, 100)); }
   if (!e || !e.znaRzecz) throw new Error(t('„{0}” jeszcze się nie otworzyło', t(TYPES[typ].name)));
   await niesDaj({ e: null, dom: true, co, skad, S: { opis: o, alt: false } }, { e, gdzie: { x: e.frame.clientWidth / 2, y: e.frame.clientHeight / 2 } }, await co.wez());
+}
+
+/* He has just saved it in his own program (57f-zywy-dysk.js): a tool that knows how to take the newer one (`jkZnowu` in its code) gets the same file again, wherever it stands. Which of its things it is, it knows by the name
+   of the file; a tool that has none of it says no, and nothing happens. No list of who has what: it would be lost with the first reload, and the work in the tool is not */
+async function niesNowsze(id) {
+  const l = [...LIVE.values()].filter(e => e.znaNowsze && e.frame.isConnected); if (!l.length) return;
+  const co = await niesTresc({ wpis: { r: 'link', url: '/jaskinia/#m~' + id } }).catch(() => null); if (!co) return; const { pliki } = await co.wez(); if (pliki.reduce((s, f) => s + f.size, 0) > NIES_MAX) return;
+  for (const e of l) liveTalk(e, { type: 'rzecz', co: 'pusc', nr: ++niesNr, x: 1, y: 1, alt: false, dane: {}, pliki, z: null, znowu: true });
 }
 
 /* ---------- a picture of Jaskinia itself: from a word in Rozmowa ----------

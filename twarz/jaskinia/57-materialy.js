@@ -576,9 +576,9 @@ function renderMaterialy(box, c) {
   const addB = h('button', { class: 'jk-tb mt-add', type: 'button', title: t('Dodaj pliki z dysku (albo upuść je gdziekolwiek w Jaskini)'), onclick: () => input.click() }, icon('plus', 12), h('span', { text: t('Dodaj') }));
   // a whole folder at once (Blockbench's saves): its models with their pictures; files of other kinds are not read
   const dirIn = h('input', { type: 'file', multiple: true, hidden: true, webkitdirectory: '', class: 'mt-dirin' });
-  const dirB = h('button', { class: 'jk-tb mt-add', type: 'button', title: t('Dodaj cały folder: modele z ich teksturami, reszta plików nie jest czytana'), onclick: () => dirIn.click() }, icon('t_folder', 12), h('span', { text: t('Folder') }));
-  const repoBox = h('section', { class: 'mt-repo' }), domBox = h('section', { class: 'mt-repo mt-dom' }); let rysujDom = null; // the same library in the house (57c)
-  const side = h('div', { class: 'mt-side' }, h('div', { class: 'mt-head' }, h('b', { text: t('Materiały') }), count, dirB, addB, input, dirIn), grid, domBox, repoBox,
+  const dirB = h('button', { class: 'jk-tb mt-add', type: 'button', title: dyskUmie() ? t('Pokaż folder ze swoimi modelami i obrazkami. Co w nim zapiszesz w Blockbenchu albo Photoshopie, zmieni się tutaj samo') : t('Dodaj cały folder: modele z ich teksturami, reszta plików nie jest czytana'), onclick: () => (dyskUmie() ? dyskWybierz() : dirIn.click()) }, icon('t_folder', 12), h('span', { text: t('Folder') }));
+  const dyskBox = h('section', { class: 'mt-repo mt-dyskbox' }), repoBox = h('section', { class: 'mt-repo' }), domBox = h('section', { class: 'mt-repo mt-dom' }); let rysujDom = null; // the same library in the house (57c)
+  const side = h('div', { class: 'mt-side' }, h('div', { class: 'mt-head' }, h('b', { text: t('Materiały') }), count, dirB, addB, input, dirIn), dyskBox, grid, domBox, repoBox,
     h('p', { class: 'mt-note', text: t(hasMiejsce() ? 'Upuść model w dowolne miejsce Jaskini, a trafi tutaj, do tej przeglądarki. Ten sam plik z nową treścią to nowa wersja, nie podmiana.' : 'Pliki zostają w tej przeglądarce. Upuść model w dowolne miejsce Jaskini, a trafi tutaj. Ten sam plik z nową treścią to nowa wersja, nie podmiana.') }));
   const root = h('div', { class: 'mt' }, view, side);
   box.append(h('div', { class: 'mt-c' }, root));
@@ -783,6 +783,7 @@ function renderMaterialy(box, c) {
     say('');
     matSay(res, sel);
   });
+  c.onDispose(dyskPas(dyskBox)); const naPostep = q => say(q.detail); document.addEventListener('jk:dysk-postep', naPostep); c.onDispose(() => document.removeEventListener('jk:dysk-postep', naPostep));
   let dragN = 0;
   const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
   root.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragN++; dropHint.hidden = false; });
@@ -791,12 +792,15 @@ function renderMaterialy(box, c) {
   root.addEventListener('drop', async e => {
     if (!hasFiles(e)) return;
     e.preventDefault(); e.stopPropagation(); dragN = 0; dropHint.hidden = true;
-    matSay(await matImport([...e.dataTransfer.files]), sel);
+    const zywe = dyskUpuszczone(e.dataTransfer), fs = [...e.dataTransfer.files], hs = await zywe; if (hs.some(q => q.kind === 'directory')) { for (const q of hs) await dyskDodaj(q); return; }
+    const r = await matImport(fs); matSay(r, sel); if (hs.length && r.done.some(x => !x.error)) dyskDodaj(hs.filter(q => dyskZnany(q.name)), true);
   });
   const onLib = e => {
     const d = e.detail || {};
     if (d.target === c.id && d.added?.length) { sel(d.added[0]); return; }
     if (d.target === c.id && d.show) { matAll().then(all => { if (!alive) return; const m = all.get(d.show); if (m && !m.gone) sel(d.show); else jtoast(t('Nie ma w bibliotece materiału {0}.', d.show)); }); return; }
+    if (d.added?.length && !cur && !d.other) { sel(d.added[0]); return; } // the first thing brought in stands on the stage at once
+    if (d.zDysku && cur && cur.id === d.zDysku.byl && !walk) { st.sel = d.zDysku.id; c.save(); show(d.zDysku.id, true); return; } // he has just saved it in his own program
     if (cur && (d.removed || []).includes(cur.id)) {
       if (!d.other) return; // remove() picks the next one itself
       // deleted in another tab: this window lets it go too and shows the next one (not in the middle of a walk)
@@ -852,10 +856,11 @@ function matDropAnywhere() {
   document.addEventListener('drop', async e => {
     if (!hasFiles(e) || e.defaultPrevented) return;
     e.preventDefault(); // a dropped file never navigates away from Jaskinia
-    const fs = [...e.dataTransfer.files];
+    const zywe = dyskUpuszczone(e.dataTransfer), fs = [...e.dataTransfer.files], hs = await zywe;
+    if (hs.some(q => q.kind === 'directory')) { openWinOfType('materialy', { w: 0.7, h: 0.82 }); for (const q of hs) await dyskDodaj(q); return; }
     if (!fs.some(f => MAT_MODEL.test(f.name) || MAT_PIC.test(f.name))) { jtoast(t('Tego tu nie wezmę: {0}. Materiały to .bbmodel, .glb, .gltf, .obj i obrazki.', fs.map(f => f.name).slice(0, 3).join(', '))); return; }
     const id = openWinOfType('materialy', { w: 0.7, h: 0.82 }); // the one already open comes forward, or a new one
-    const res = await matImport(fs);
+    const res = await matImport(fs); if (hs.length && res.done.some(x => !x.error)) dyskDodaj(hs.filter(q => dyskZnany(q.name)), true);
     const first = matSay(res, null);
     if (first) matEmit({ added: [first], target: id });
   });

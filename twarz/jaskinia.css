@@ -1651,6 +1651,9 @@ body:has(.jk-wsz) .jk-toasts.jk-toasts.jk-toasts { bottom: auto; top: calc(10px 
 .mt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 268px); height: 100%; min-height: 0; background: var(--ground); }
 .mt-view { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--ground); }
 .sw-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.mt-kropka { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3, #8a8f98); flex: none; }
+.mt-dysk.zyje .mt-kropka { background: #3fae5a; box-shadow: 0 0 0 3px color-mix(in srgb, #3fae5a 22%, transparent); }
+.mt-dysk.czeka .mt-kropka { background: #e0a020; }
 .mt-cap { position: absolute; left: 12px; top: 10px; right: 96px; display: flex; flex-direction: column; gap: 2px; pointer-events: none; text-shadow: 0 1px 3px var(--ground); z-index: 2; }
 .mt-cap b { pointer-events: auto; align-self: flex-start; max-width: 100%; font-size: 17px; color: var(--ink); font-weight: 750; letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mt-cap span { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
