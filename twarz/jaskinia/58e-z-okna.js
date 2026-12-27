@@ -32,7 +32,7 @@ function rzeczZOkna(e, d) {
 function niesPod(x, y) {
   const el = document.elementFromPoint(x, y); if (!el) return null;
   const f = el.closest('iframe'), e = f ? [...LIVE.values()].find(q => q.frame === f) : null;
-  return e ? { e } : f || el.closest('.jk-reka') ? null : { el };
+  return e ? { e } : f || !el.closest('.win, #podloga') ? null : { el }; // a bar or a tab is no place to put it
 }
 function niesPoza() { const n = niesie && niesie.nad; if (n && n.e) liveTalk(n.e, { type: 'rzecz', co: 'poza' }); if (n && n.el) niesZdarzenie('dragleave', n.el, niesie.S, null); if (niesie) niesie.nad = null; }
 /* one question at a time: the answer, when it comes, draws the ghost again */

@@ -8894,7 +8894,8 @@ const EN = {
   'puść: wstawi link do słowa': 'release: inserts the link into the word', 'to zakładka, na której jesteś': 'this is the tab you\'re on', 'puść: ikona na „{0}”': 'release: icon on “{0}”',
   'zatrzymaj: przejdziesz · puść: ikona na „{0}”': 'hold: you go there · release: icon on “{0}”', 'tu nie da się położyć': 'can\'t put it here', 'zatrzymaj: przejdziesz na „{0}”': 'hold: you go to “{0}”',
   'puść: do teczki „{0}”': 'release: into folder “{0}”', 'puść: okno tutaj · z Altem ikona': 'release: window here · with Alt, an icon', 'puść: ikona na pulpicie': 'release: icon on the desk',
-  'puść: „{0}” wraca na pulpit, tutaj': 'release: “{0}” goes back to the desk, here', 'puść: karteczka tutaj': 'release: note here', 'puść: {0}': 'release: {0}', 'puść: otworzy się w tym oknie': 'release: opens in this window',
+  'puść: „{0}” wraca na pulpit, tutaj': 'release: “{0}” goes back to the desk, here', 'puść: karteczka tutaj': 'release: note here', '„{0}” tego nie bierze': '“{0}” does not take this', 'bierze to „{0}”': '“{0}” takes it', 'położy to tutaj': 'lays it here', 'obrazek do tego słowa': 'a picture for this word', 'do Materiałów': 'to the Materials',
+  '„{0}” jest za duże, żeby je przenieść ({1} MB).': '“{0}” is too big to carry ({1} MB).', '„{0}” tego nie bierze: {1}': '“{0}” does not take this: {1}', '„{0}” idzie z okna „{1}” do okna „{2}”': '“{0}” goes from the window “{1}” to the window “{2}”', 'puść: {0}': 'release: {0}', 'puść: otworzy się w tym oknie': 'release: opens in this window',
   'puść: okno tutaj': 'release: window here', 'puść: menu tej rzeczy': 'release: this thing\'s menu', 'puść: nic się nie zmieni': 'release: nothing will change', 'Nie udało się położyć: {0}': 'Could not put it down: {0}',
   '„{0}” leży w teczce „{1}”.': '“{0}” lies in folder “{1}”.', 'Połóż na pulpicie': 'Put on the desk', 'skrót do tej rzeczy, nic się nie przenosi': 'shortcut to this thing, nothing moves', 'Do teczki…': 'To folder…',
   'najpierw otwórz Start': 'open Start first', 'Na zakładkę…': 'To tab…', 'Skopiowane: {0}. Ctrl+V kładzie skrót na pulpicie, a w tekście daje link.': 'Copied: {0}. Ctrl+V puts a shortcut on the desk, and in text gives a link.',
@@ -30850,7 +30851,7 @@ function rzeczZOkna(e, d) {
 function niesPod(x, y) {
   const el = document.elementFromPoint(x, y); if (!el) return null;
   const f = el.closest('iframe'), e = f ? [...LIVE.values()].find(q => q.frame === f) : null;
-  return e ? { e } : f || el.closest('.jk-reka') ? null : { el };
+  return e ? { e } : f || !el.closest('.win, #podloga') ? null : { el }; // a bar or a tab is no place to put it
 }
 function niesPoza() { const n = niesie && niesie.nad; if (n && n.e) liveTalk(n.e, { type: 'rzecz', co: 'poza' }); if (n && n.el) niesZdarzenie('dragleave', n.el, niesie.S, null); if (niesie) niesie.nad = null; }
 /* one question at a time: the answer, when it comes, draws the ghost again */
