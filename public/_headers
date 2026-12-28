@@ -48,6 +48,9 @@
 /jaskinia/skorki.mjs
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
+/jaskinia/lico.mjs
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
 /jaskinia/zywe-warstwy.mjs
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
