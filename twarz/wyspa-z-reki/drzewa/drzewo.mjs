@@ -1,5 +1,5 @@
 // Drzewo z „Nasiona” na wyspie: szkielet, który naprawdę wyrósł (Opus Code), dostaje drewno z kostek i liście z kart. W pamięci to kilkaset gałązek po 8 bajtów; ściany powstają dopiero przy budowaniu.
-import { rozpakuj } from './bib.mjs'; import { NAZWY, los } from './los.mjs'; import { Sciany, Karty, drewno, listowie } from './skora.mjs'; import { materialy, liscie, BOK as BOK_KORY } from './farby.mjs';
+import { rozpakuj } from './bib.mjs'; import { NAZWY, los } from './los.mjs'; import { Sciany, Karty, drewno, listowie } from './skora.mjs'; import { materialy, liscie, BOK as BOK_KORY } from './farby.mjs'; export { ileListkow } from './farby.mjs';
 const SX = 9, SY = 1; let LAS = new Map(); // szkielet stoi w środku pudła 18 × 18 m, metr nad jego dnem, bo ściany liczą się w dodatnich pikselach
 export async function wczytajDrzewa(gz) { const b = new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); LAS = new Map(NAZWY.map((n) => [n, []])); for (const o of rozpakuj(b)) LAS.get(NAZWY[o.g]).push(o); return LAS; }
 export const ileDrzew = (gat) => LAS.get(gat)?.length || 0, wzrost = (gat, nr) => LAS.get(gat)[nr].h;
