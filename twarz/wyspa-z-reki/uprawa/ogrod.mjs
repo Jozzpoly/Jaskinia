@@ -1,13 +1,13 @@
 // Ogród: co ręka posiała, podlała i zebrała, zamienione na kawałek świata dla pnia, i odpowiedź pnia zamieniona na karty liści.
 // Ruchy na liście: `ogrod` (jeden: ziarno pogody i dzień, w którym się patrzy; ile pada, mówi suwak całej wyspy) i `siew` (co, którego dnia, gdzie prowadziła ręka).
-import { BOK, MORZE, PX, rozwin } from '../ruchy.mjs'; import { regula } from '../sciany.mjs'; import { nachyl } from '../stoja.mjs'; import { RZECZY, bryla } from '../rzeczy.mjs'; import { lanZPnia, los } from './uprawy.mjs';
+import { BOK, MORZE, PX, rozwin } from '../ruchy.mjs'; import { regula } from '../sciany.mjs'; import { nachyl, zyzna } from '../stoja.mjs'; import { RZECZY, bryla } from '../rzeczy.mjs'; import { lanZPnia, los } from './uprawy.mjs';
 export const WERSJA = 1, NAJ_DNI = 365;
 // Suwak mówi, ile pada przez rok. Rok ogrodu nie ma jeszcze zimy, a w porze wzrostu pada półtora raza gęściej, niż wychodzi ze średniej (u nas dwie trzecie rocznego deszczu spada od kwietnia do września).
 const PORA_WZROSTU = 1.5;
 /* Gatunki są daną: liczby jak w `0 gatunek` pnia. Kolejność to numer gatunku. */
 export const GATUNKI = {
-  pszenica: { n: 'Zboże', forma: 'lan', dni: 95, cechy: 'wys=4 dojrzewa=95 tempo=48 pije=5 susza=550 mokro=300 swiatlo=850 plon=1500 sieje=8', rzad: 2, co: 1 },
-  groch: { n: 'Groch', forma: 'krzak', dni: 80, cechy: 'wys=2 dojrzewa=80 tempo=26 pije=4 susza=400 mokro=200 swiatlo=700 wiaze=700 plon=1500 sieje=6', rzad: 3, co: 3 },
+  pszenica: { n: 'Zboże', forma: 'lan', dni: 95, cechy: 'wys=4 dojrzewa=95 tempo=48 pije=5 susza=550 mokro=300 swiatlo=850 korzen=2 plon=1500 sieje=8', rzad: 2, co: 1 },
+  groch: { n: 'Groch', forma: 'krzak', dni: 80, cechy: 'wys=2 dojrzewa=80 tempo=40 pije=4 susza=400 mokro=200 swiatlo=500 wiaze=700 plon=1500 sieje=6', rzad: 3, co: 3 },
   kapusta: { n: 'Kapusta', forma: 'glowa', dni: 100, cechy: 'dojrzewa=100 tempo=30 pije=6 susza=450 mokro=350 swiatlo=700 plon=2000 sieje=10', rzad: 3, co: 3 },
 };
 export const CZYNNOSCI = { podlej: { n: 'Podlej' }, zbierz: { n: 'Zbierz' } }, CO = [...Object.keys(GATUNKI), ...Object.keys(CZYNNOSCI)], czyGatunek = (g) => g in GATUNKI;
@@ -15,8 +15,12 @@ const G = Object.values(GATUNKI), NR = Object.fromEntries(Object.keys(GATUNKI).m
 export const ruchOgrodu = (l) => l.find((r) => r && r.co === 'ogrod' && !r.ukryty && (r.v ?? 1) <= WERSJA) || null, siewy = (l) => l.filter((r) => r && r.co === 'siew' && !r.ukryty && (r.v ?? 1) <= WERSJA && CO.includes(r.g));
 /* Kostki (25 cm), po których przeszła ręka: „x,z” → true. Brzeg jest nierówny, tak samo jak brzeg farby. */
 function podReka(r) { const w = rozwin({ ...r, co: 'farba', v: 1, f: 3, gdz: undefined }), o = new Set(); if (!w) return o; const p2 = w.prom * w.prom; for (let k = 0; k < w.dr.length; k += 3) { const cx = w.dr[k] + w.dx, cz = w.dr[k + 1] + w.dz; for (let j = Math.ceil((cz - w.prom) * KM); j <= (cz + w.prom) * KM; j++) for (let i = Math.ceil((cx - w.prom) * KM); i <= (cx + w.prom) * KM; i++) { const a = (i + 0.5) / KM - cx, b = (j + 0.5) / KM - cz; if (a * a + b * b < p2 * (0.72 + 0.5 * (los(i >> 1, j >> 1, 41) - 0.5))) o.add(i + ',' + j); } } return o; }
-const kod = (ziemia, x, z) => regula(ziemia.wys(x, z), nachyl(ziemia, x, z), ziemia.farba(x, z), x, z) || 4;
-const mozna = (ziemia, i, j) => { const x = (i + 0.5) / KM, z = (j + 0.5) / KM; if (x < 1 || z < 1 || x > BOK - 1 || z > BOK - 1 || ziemia.wys(x, z) < MORZE + 0.3 || nachyl(ziemia, x, z) > 1.1) return false; const f = ziemia.farba(x, z); return f >= 7 || kod(ziemia, x, z) < 4; };
+/* 1 darń, 2 piasek, 3 ziemia, dalej skała, mur i deski. Jego kafel, który wygląda na glebę, jest ziemią: niczego po nim nie malujemy. */
+const kod = (ziemia, x, z) => ziemia.farba(x, z) >= 7 ? (zyzna(ziemia.farba(x, z)) ? 3 : 4) : regula(ziemia.wys(x, z), nachyl(ziemia, x, z), ziemia.farba(x, z), x, z) || 4;
+const mozna = (ziemia, i, j) => { const x = (i + 0.5) / KM, z = (j + 0.5) / KM; if (x < 1 || z < 1 || x > BOK - 1 || z > BOK - 1 || ziemia.wys(x, z) < MORZE + 0.3 || nachyl(ziemia, x, z) > 1.1) return false; return kod(ziemia, x, z) < 4; };
+/* Pod siew kopie się tylko łąkę. Piasek zostaje piaskiem, a jego własna ziemia taka, jaką położył: po tym widać, że gleba ma znaczenie. */
+export const doSkopania = (ziemia, x, z) => ziemia.wys(x, z) > MORZE && kod(ziemia, x, z) === 1;
+const wTrawie = (ziemia, i, j) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => kod(ziemia, (i + 0.5 + a) / KM, (j + 0.5 + b) / KM) === 1);
 /* Miejsca nasion: rzędami, z przerwami; gęstość 0…100. Ten sam ruch daje te same nasiona. */
 export function nasiona(r, ziemia) { const S = GATUNKI[r.g], m = Math.max(0.05, Math.min(1, (r.m ?? 70) / 100)), l = []; for (const k of podReka(r)) { const [i, j] = k.split(',').map(Number); if (((j % S.rzad) + S.rzad) % S.rzad || ((i % S.co) + S.co) % S.co) continue; if (los(i, j, (r.ziarno | 0) + 7) > m * 1.15) continue; if (mozna(ziemia, i, j)) l.push([i, j]); } return l; }
 /* Kawałek wyspy pod grządkami jako świat pnia. `o`: róg w kostkach, żeby wrócić na wyspę. */
@@ -27,8 +31,8 @@ function swiat(ziemia, S, og, stoi, deszcz) {
   const obok = []; for (const s of stoi) { const W = RZECZY[s.wz]; if (!W || W.model) continue; const r = (W.gat ? 2.4 : Math.max(W.r || 1, 0.5)) * KM, x = s.x * KM, z = s.z * KM; if (x + r + 6 < x0 || x - r - 6 > x1 || z + r + 6 < z0 || z - r - 6 > z1) continue; obok.push([s, W, x, z, r]); }
   for (const [, , x, z, r] of obok) if (Math.max(x1, x + r) - Math.min(x0, x - r) < 128 && Math.max(z1, z + r) - Math.min(z0, z - r) < 128) obejmij(Math.floor(x - r - 1), Math.floor(z - r - 1), Math.ceil(x + r + 1), Math.ceil(z + r + 1));
   x0 = Math.max(0, x0) & ~15; z0 = Math.max(0, z0) & ~15; const X = Math.min(BOK * KM - x0, (x1 - x0 + 15) & ~15), Z = Math.min(BOK * KM - z0, (z1 - z0 + 15) & ~15), H = new Int32Array(X * Z), K = new Uint8Array(X * Z); let lo = 1e9, hi = 0;
-  for (let k = 0; k < Z; k++) for (let i = 0; i < X; i++) { const x = (x0 + i + 0.5) / KM, z = (z0 + k + 0.5) / KM, h = Math.round(ziemia.wys(x, z) * KM), f = ziemia.farba(x, z); H[k * X + i] = h; K[k * X + i] = f >= 7 ? 1 : kod(ziemia, x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); }
-  const y0 = Math.max(0, lo - 11) & ~3, Y = Math.max(32, (hi - y0 + 28 + 15) & ~15), sw = [`0 wymiar ${X} ${Y} ${Z}`, '0 krew', '0 bryly', `0 pudlo 0 ${X} 0 1 0 ${Z} 1`, '0 poklady -32768:2', '0 okrywa 1 6:1 5:7', '0 okrywa 2 7:7', '0 okrywa 3 5:8', '0 okrywa 5 8:4', '0 okrywa 6 10:2 9:2', `0 pogoda ${og.ziarno | 0} ${Math.round(deszcz * PORA_WZROSTU)} 35 3`, '0 trawa 900', '0 budzet 4 1500 400'];
+  for (let k = 0; k < Z; k++) for (let i = 0; i < X; i++) { const x = (x0 + i + 0.5) / KM, z = (z0 + k + 0.5) / KM, h = Math.round(ziemia.wys(x, z) * KM); H[k * X + i] = h; K[k * X + i] = kod(ziemia, x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+  const y0 = Math.max(0, lo - 11) & ~3, Y = Math.max(32, (hi - y0 + 28 + 15) & ~15), sw = [`0 wymiar ${X} ${Y} ${Z}`, '0 krew', '0 bryly', `0 pudlo 0 ${X} 0 1 0 ${Z} 1`, '0 poklady -32768:2', '0 okrywa 1 6:1 5:7', '0 okrywa 2 7:7', '0 okrywa 3 5:8', '0 okrywa 5 8:4', '0 okrywa 6 10:2 9:2', `0 pogoda ${og.ziarno | 0} ${Math.round(deszcz * PORA_WZROSTU)} 45 2`, '0 trawa 900', '0 wilgotno 1000', '0 budzet 4 1500 400'];
   for (const [k, g] of Object.entries(GATUNKI)) sw.push(`0 gatunek ${k} forma=${g.forma} ${g.cechy}`);
   const zera = Array(X).fill(0).join(' '); for (let k = 0; k < Z; k++) sw.push(`0 grunt ${k} ${[...H.subarray(k * X, k * X + X)].map((h) => h - y0).join(' ')} ; ${zera} ; ${[...K.subarray(k * X, k * X + X)].join('')}`);
   const byly = new Set(); for (const [s, W, x, z, r] of obok) { if (x - r < x0 - 2 || z - r < z0 - 2 || x + r > x0 + X + 2 || z + r > z0 + Z + 2) continue; const odm = (s.odm || 0) % (W.odm || 1), n = s.wz.replace(/\W/g, '') + '-' + (W.gat ? 0 : odm);
@@ -48,7 +52,7 @@ export class Ogrod {
   chce(ruchy, ziemia, ziemiaNr, stoi, deszcz) {
     const og = ruchOgrodu(ruchy), l = og ? siewy(ruchy) : []; if (!l.length) { const bylo = !!this.klucz; this.klucz = ''; this.nr++; this.dni = []; this.o = null; this.gotowe = true; return bylo; }
     const k = JSON.stringify([ziemiaNr, og.ziarno, deszcz, l.map((r) => [r.id, r.g, r.d, r.r, r.m, r.dx, r.dz, r.t, r.ziarno]), stoi.map((s) => [s.wz, s.x, s.z, s.kat])]); if (k === this.klucz) return false; this.klucz = k;
-    const N = l.map((r) => [r, czyGatunek(r.g) ? nasiona(r, ziemia) : []]), S = swiat(ziemia, N.filter(([, q]) => q.length), og, stoi, deszcz); if (!S) { this.dni = []; this.o = null; this.nr++; return true; }
+    const N = l.map((r) => [r, czyGatunek(r.g) ? nasiona(r, ziemia).filter(([i, j]) => !wTrawie(ziemia, i, j)) : []]), S = swiat(ziemia, N.filter(([, q]) => q.length), og, stoi, deszcz); if (!S) { this.dni = []; this.o = null; this.nr++; return true; }
     const [x0, , z0] = S.o, w = (i, j) => i >= x0 && j >= z0 && i < x0 + S.X && j < z0 + S.Z, dni = new Map(), dodaj = (d, t) => dni.set(d, (dni.get(d) ? dni.get(d) + '\n' : '') + t);
     for (const [r, q] of N) { const d = Math.max(0, Math.min(NAJ_DNI, r.d | 0)); if (czyGatunek(r.g)) { if (q.length) dodaj(d, q.map(([i, j]) => `siej ${NR[r.g]} ${i - x0} ${j - z0}`).join('\n')); continue; } const p = [...podReka(r)].map((v) => v.split(',').map(Number)).filter(([i, j]) => w(i, j)); if (r.g === 'zbierz') { if (p.length) dodaj(d, p.map(([i, j]) => `zbierz ${i - x0} ${j - z0}`).join('\n')); continue; } const ile = new Map(); for (const [i, j] of p) { const c = ((i - x0) >> 2) * 1000 + ((j - z0) >> 2); ile.set(c, (ile.get(c) || 0) + 1); } if (ile.size) dodaj(d, [...ile].map(([c, n]) => `podlej ${Math.floor(c / 1000) * 4 + 1} ${(c % 1000) * 4 + 1} ${Math.max(1, Math.round(25 * n / 16))}`).join('\n')); }
     const ruchyD = [...dni].sort((a, b) => a[0] - b[0]); this.o = S.o; this.pod = podRzecza(stoi, ziemia, S); this.gotowe = false; this._robotnik().postMessage({ co: 'swiat', nr: ++this.nr, swiat: S.tekst, ruchy: ruchyD, naj: NAJ_DNI, swieze: !this.dni.length }); return false; }

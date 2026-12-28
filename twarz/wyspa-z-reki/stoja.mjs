@@ -6,7 +6,7 @@ export const LASY = { sosny: { n: 'Bór', z: [['sosna', 1], ['krzak', 0.3]] }, d
 const LASY2 = { sosny: [['sosnaZ', 0.75], ['swierkZ', 0.4], ['krzak', 0.16]], deby: [['dabZ', 0.7], ['brzozaZ', 0.4], ['leszczynaZ', 0.3], ['krzak', 0.14]] };
 const hasz = (a, b, c) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); h = Math.imul(h ^ (h >>> 15), 1540483477); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // Na kaflu z „Tekstur” rośnie to samo, co na takiej ziemi: zieleń i brąz są glebą, a kamień, cegła i deski nie. Okno mówi, które numery są żyzne; do 26 XII las znikał z każdego jego kafla, także z jego własnej trawy.
-let ZYZNE = new Set(); export const ustawZyzne = (s) => { ZYZNE = s; };
+let ZYZNE = new Set(); export const ustawZyzne = (s) => { ZYZNE = s; }, zyzna = (f) => ZYZNE.has(f);
 export const NAJ_RZAD = 40; const DL_PALA = 1.5; export const wSwiecie = (x, z) => x > 1 && z > 1 && x < BOK - 1 && z < BOK - 1; // chata nad wodą albo nad urwiskiem staje na palach
 const NAZWY = Object.keys(RZECZY), li = (v, a, b, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d);
 export function gdzie(ziemia, wz, x, z) { const w = RZECZY[wz]; if (w.morze) return MORZE; const r = w.rowny; let y = ziemia.wys(x, z); if (r) { y = -1; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) y = Math.max(y, ziemia.wys(x + i * r / 2.4, z + j * r / 2.4)); y = Math.max(y - 0.12, MORZE + 0.3); } return w.plywa !== undefined ? Math.max(y, MORZE - w.plywa) : y; }
