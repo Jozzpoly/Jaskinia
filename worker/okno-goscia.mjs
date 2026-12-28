@@ -46,3 +46,14 @@ export function stronaOknaGoscia(zapis, origin, bez = '') {
   const csp = `sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src ${adres}; connect-src 'none'; form-action 'none'; base-uri 'none'`;
   return { html, csp };
 }
+
+// Kodu, o który prosi okno, dom już nie podaje. Najczęściej dlatego, że przed chwilą stanęła nowsza wersja: dom wymienia narzędzia
+// przy pierwszych odwiedzinach po wydaniu, a okno zdążyło wziąć spis sprzed wymiany. Właścicielowi podmienia je żywy kanał z domu; gość
+// bez klucza zostawał z odmową (28 XII 2026, pod żywym adresem: wyspa mówiła „Nie ma takiego kodu gościa” i tak stała). Ta strona mówi więc twarzy, co się
+// stało, a twarz pyta o spis jeszcze raz (52-przyrzady.js, `wymieniony`). Nie niesie niczego z domu i niczego nie osadza.
+export function stronaBezKodu() {
+  const html = '<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Narzędzie</title>'
+    + '<style>:root{color-scheme:light dark}body{margin:0;padding:16px;font:14px/1.5 system-ui,sans-serif;background:transparent}</style></head>'
+    + '<body><p>Tej wersji narzędzia dom już nie podaje.</p><script>if(parent!==window)parent.postMessage({jaskinia:1,type:"wymieniony"},"*")</script></body></html>';
+  return { html, csp: "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'" };
+}
