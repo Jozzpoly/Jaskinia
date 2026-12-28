@@ -1,7 +1,7 @@
-// Robotnik ogrodu: w osobnym wątku trzyma mały pień FrameMattera (WebAssembly) z kawałkiem tej wyspy i liczy go doba po dobie.
+// Robotnik ogrodu: w osobnym wątku trzyma mały pień FrameMattera (WebAssembly) z całą tą wyspą i liczy ją doba po dobie.
 // Oddaje stan roślin z każdej doby, więc suwak dnia w oknie tylko wybiera, a niczego nie liczy.
 // Migawka świata to kopia jego pamięci: siew w setnej dobie nie każe liczyć stu dób od nowa.
-let mod = null, ex = null, zlecenie = null, praca = null; const enk = new TextEncoder(), NAJ_MIGAWEK = 160e6; // bajtów na migawki: mały ogród ma je gęsto, a cała obsiana wyspa rzadko
+let mod = null, ex = null, zlecenie = null, praca = null; const enk = new TextEncoder(), NAJ_MIGAWEK = 260e6; // bajtów na migawki
 const tekst = (t) => { const u = enk.encode(t), p = ex.alloc(u.length); new Uint8Array(ex.memory.buffer, p, u.length).set(u); return [p, u.length]; };
 // Powrót to świeży pień z wlaną pamięcią. Wlewanie w stary zostawiało za każdym razem martwy kawałek: jego spis pamięci nie wie, co przybyło po migawce.
 const migawka = () => new Uint8Array(ex.memory.buffer).slice(), nowyPien = () => { ex = new WebAssembly.Instance(mod, {}).exports; }, przywroc = (m) => { nowyPien(); const brak = m.length - ex.memory.buffer.byteLength; if (brak > 0) ex.memory.grow(brak / 65536); new Uint8Array(ex.memory.buffer).set(m); };
@@ -24,7 +24,8 @@ function licz() {
   if (zlecenie) { const z = zlecenie; zlecenie = null; przygotuj(z); praca.naj = z.naj; praca.od = praca.doba; }
   const P = praca; if (!P) return; if (P.doba > P.naj) { postMessage({ nr: P.nr, od: P.doba, dni: [], gotowe: true }); return; } const t0 = performance.now(), dni = [], pozary = [], od = P.doba;
   while (P.doba <= P.naj && performance.now() - t0 < 60) {
-    if (P.doba % Math.max(15, Math.ceil(P.naj * ex.memory.buffer.byteLength / NAJ_MIGAWEK / 5) * 5) === 0 && P.migawki[P.migawki.length - 1][0] < P.doba) P.migawki.push([P.doba, migawka()]);
+    // Cała wyspa waży 30 do 200 MB, więc kopii jest tyle, ile się mieści: pierwsza, najświeższa i te, które dzielą czas najrówniej.
+    if (P.doba - P.migawki[P.migawki.length - 1][0] >= 10) { P.migawki.push([P.doba, migawka()]); const M = P.migawki; while (M.length > 3 && M.reduce((s, [, m]) => s + m.length, 0) > NAJ_MIGAWEK) { let naj = 1; for (let i = 2; i < M.length - 2; i++) if (M[i + 1][0] - M[i - 1][0] < M[naj + 1][0] - M[naj - 1][0]) naj = i; M.splice(naj, 1); } }
     for (const [d, l] of P.ruchy) if (d === P.doba) { const z = iskry(l); if (z.trim()) { ex.okno_ruch(...tekst(z)); ex.okno_kroki(1); } if (z !== l) pozary.push(pozar(d)); }
     ex.okno_rosliny(); dni.push(new Uint8Array(ex.memory.buffer, ex.out_ptr(), ex.out_len()).slice().buffer); ex.okno_uplyw(1); P.doba++;
   }
