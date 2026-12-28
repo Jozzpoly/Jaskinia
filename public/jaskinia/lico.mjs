@@ -26,10 +26,12 @@ export function przepis(k, wielkosc) { const w = WIELKOSCI[wielkosc], zywe = maW
 const pam = new WeakMap(), pola = (o) => { if (o.q) return o.q; let q = pam.get(o.d); if (!q) pam.set(o.d, (q = Z.polaObrazu(o.w, o.h, o.d, o.wy))); return q; };
 // kafel w jednej chwili, prosto z reguł: dla okna, w którym ręka ciągnie suwak. Krok ten sam co w tablicy, więc widać to, co zobaczy świat (tablica gubi tylko odcienie pośrednie)
 export function chwila(o, przepisy, ile) { let d = Uint8ClampedArray.from(o.d); const q = pola(o); for (const n of Object.keys(WIELKOSCI)) { const v = Math.round(Math.min(1, Math.max(0, ile[n] || 0)) * 100 / KROK) * KROK; if (!v) continue; const z = { r: WIELKOSCI[n].r, los: 1, ...(przepisy[n] || {}) }; d = Z.polozNaObrazie(d, q, { ...z, u: { ...z.u, [suwak(z.r)]: v } }); } return d; }
-export function odpowiedz(o, wielkosc, z = {}) { // o: { w, h, d: RGBA, wy?: relief 0..15, q?: gotowy kształt }
+export function odpowiedz(o, wielkosc, z) { const g = odpowiedzKrokami(o, wielkosc, z); for (;;) { const k = g.next(); if (k.done) return k.value; } }
+// To samo po kawałku, po jednym położeniu suwaka (parę milisekund): okno z żywym światem wypala odpowiedzi między klatkami i nie przycina.
+export function* odpowiedzKrokami(o, wielkosc, z = {}) { // o: { w, h, d: RGBA, wy?: relief 0..15, q?: gotowy kształt }
   const W = WIELKOSCI[wielkosc], { w, h, d } = o, q = pola(o), prz = { r: W.r, los: 1, ...z }, os = suwak(prz.r), n = w * h, a = new Uint8Array(n * 4), b = new Uint8Array(n * 4); if (!os) throw new Error('reguła „' + prz.r + '” nie ma suwaka „ile”');
   const ton = Z.REGULY[prz.r].barwy ? 0 : 1;
-  const kl = []; for (let ile = 0; ile <= 100; ile += KROK) kl.push(ile ? Z.polozNaObrazie(d, q, { ...prz, u: { ...prz.u, [os]: ile } }) : d);
+  const kl = []; for (let ile = 0; ile <= 100; ile += KROK) { kl.push(ile ? Z.polozNaObrazie(d, q, { ...prz, u: { ...prz.u, [os]: ile } }) : d); yield ile; }
   const bar = (f, i) => f[i] * 65536 + f[i + 1] * 256 + f[i + 2], prog = (nr) => Math.max(1, Math.min(255, Math.round((nr - 0.5) * KROK * 2.55)));
   const wpisz = (t, i, f, nr) => { for (let k = 0; k < 3; k++) t[i + k] = ton ? Math.min(255, Math.round((f[i + k] + 1) / (d[i + k] + 1) * 128)) : f[i + k]; t[i + 3] = prog(nr); };
   for (let j = 0; j < n; j++) { const i = j * 4; if (d[i + 3] < 13) continue; const c0 = bar(d, i), ost = kl.length - 1, cK = bar(kl[ost], i); let p = 1; while (p <= ost && bar(kl[p], i) === c0) p++; if (p > ost) continue; let k = ost; while (k > p && bar(kl[k - 1], i) === cK) k--;
