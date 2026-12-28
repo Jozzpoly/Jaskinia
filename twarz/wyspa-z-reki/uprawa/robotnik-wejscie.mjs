@@ -22,13 +22,13 @@ const iskry = (l) => l.replace(/^iskra (\d+) (\d+)$/gm, (_, x, z) => { const a =
 function pozar(d) { const start = rosliny(), klatki = []; let cisza = 0; for (let t = 0; t < NAJ_OGNIA && cisza < 10; t += KROK_OGNIA) { ex.okno_kroki(KROK_OGNIA); const a = new Int32Array(rosliny()), k = new Int32Array(a.length / 16 * 3); let g = false; for (let i = 0, j = 0; i < a.length; i += 16, j += 3) { k[j] = a[i]; k[j + 1] = a[i + 5]; k[j + 2] = a[i + 13]; if (a[i + 13] > ZAR) g = true; } klatki.push(k.buffer); cisza = g ? 0 : cisza + 1; } return { d, start, klatki }; }
 function licz() {
   if (zlecenie) { const z = zlecenie; zlecenie = null; przygotuj(z); praca.naj = z.naj; praca.od = praca.doba; }
-  const P = praca; if (!P) return; if (P.doba > P.naj) { postMessage({ nr: P.nr, od: P.doba, dni: [], gotowe: true }); return; } const t0 = performance.now(), dni = [], pozary = [], od = P.doba;
+  const P = praca; if (!P) return; if (P.doba > P.naj) { postMessage({ nr: P.nr, od: P.doba, dni: [], gotowe: true }); return; } const t0 = performance.now(), dni = [], nieba = [], pozary = [], od = P.doba;
   while (P.doba <= P.naj && performance.now() - t0 < 60) {
     // Cała wyspa waży 30 do 200 MB, więc kopii jest tyle, ile się mieści: pierwsza, najświeższa i te, które dzielą czas najrówniej.
     if (P.doba - P.migawki[P.migawki.length - 1][0] >= 10) { P.migawki.push([P.doba, migawka()]); const M = P.migawki; while (M.length > 3 && M.reduce((s, [, m]) => s + m.length, 0) > NAJ_MIGAWEK) { let naj = 1; for (let i = 2; i < M.length - 2; i++) if (M[i + 1][0] - M[i - 1][0] < M[naj + 1][0] - M[naj - 1][0]) naj = i; M.splice(naj, 1); } }
     for (const [d, l] of P.ruchy) if (d === P.doba) { const z = iskry(l); if (z.trim()) { ex.okno_ruch(...tekst(z)); ex.okno_kroki(1); } if (z !== l) pozary.push(pozar(d)); }
-    ex.okno_rosliny(); dni.push(new Uint8Array(ex.memory.buffer, ex.out_ptr(), ex.out_len()).slice().buffer); ex.okno_uplyw(1); P.doba++;
+    ex.okno_rosliny(); dni.push(new Uint8Array(ex.memory.buffer, ex.out_ptr(), ex.out_len()).slice().buffer); ex.okno_uplyw(1); ex.okno_dzien(); nieba.push(new Uint8Array(ex.memory.buffer, ex.out_ptr(), ex.out_len()).slice().buffer); P.doba++;
   }
-  postMessage({ nr: P.nr, od, dni, pozary, gotowe: P.doba > P.naj }, [...dni, ...pozary.flatMap((q) => [q.start, ...q.klatki])]); if (P.doba <= P.naj || zlecenie) setTimeout(licz, 0);
+  postMessage({ nr: P.nr, od, dni, nieba, pozary, gotowe: P.doba > P.naj }, [...dni, ...nieba, ...pozary.flatMap((q) => [q.start, ...q.klatki])]); if (P.doba <= P.naj || zlecenie) setTimeout(licz, 0);
 }
 onmessage = async ({ data: m }) => { try { if (m.co === 'pien') { await start(m.gz); postMessage({ co: 'jest' }); if (zlecenie) licz(); return; } const stoi = !zlecenie && (!praca || praca.doba > praca.naj); zlecenie = m; if (mod && stoi) licz(); } catch (e) { postMessage({ blad: String(e?.message || e) }); } };
