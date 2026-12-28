@@ -38,8 +38,8 @@ const kartaR = async (p, k) => p.evaluate((k) => { const r = document.querySelec
       ok('A3 punkt pod ręką został pod nią (to samo miejsce karty)', Math.abs(fx - 0.3) < 0.03 && Math.abs(fy - 0.4) < 0.03, JSON.stringify([fx.toFixed(3), fy.toFixed(3)]));
       // three notches quickly: they add up (three steps), the hand's point still in place
       await p.evaluate(({ px, py }) => { for (let i = 0; i < 3; i++) document.querySelector('.wall2').dispatchEvent(new WheelEvent('wheel', { deltaY: -100, deltaMode: 0, clientX: px, clientY: py, bubbles: true, cancelable: true })); }, { px, py });
-      await p.waitForTimeout(700);
-      const r2 = await kartaR(p, k0.k);
+      await p.waitForTimeout(700); // a potem aż stanie: na maszynie bez karty przybliżenie bywa po tym czasie jeszcze w drodze (1,586 zamiast 1,616)
+      let r2 = await kartaR(p, k0.k); for (let i = 0, byl = 0; i < 30 && Math.abs(r2[2] - byl) > 0.01; i++) { byl = r2[2]; await p.waitForTimeout(200); r2 = await kartaR(p, k0.k); }
       ok('A4 trzy ząbki naraz dodają się do siebie (×1,17³)', Math.abs(r2[2] / r1[2] - Math.exp(0.48)) < 0.03, (r2[2] / r1[2]).toFixed(3));
       ok('A5 Home po przybliżeniu wraca do całości', await (async () => { await p.keyboard.press('Home'); await p.waitForTimeout(700); const r3 = await kartaR(p, k0.k); return Math.abs(r3[2] - k0.r[2]) < 2; })());
     } else {
