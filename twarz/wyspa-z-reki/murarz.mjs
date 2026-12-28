@@ -9,7 +9,7 @@ export function murarz(wyslij) {
     else if (m.co === 'kawalek') { const q = kawalek(z, n, m.i, m.j, m.k, { trawa: m.trawa }); wyslij({ co: 'kawalek', nr: m.nr, k: m.k, kiedy: m.kiedy, n: q.n, dane: q.dane, ymin: q.ymin, ymax: q.ymax }, [q.dane.buffer]); }
     // ziemia pod ręką, zanim padnie: świat z jednej wiadomości, a wszystkie jego kawałki wracają razem, żeby nie wymieniały się po jednym
     else if (m.co === 'duch') { const y = Object.assign(Object.create(Ziemia.prototype), { H: m.H, F: m.F }), l = m.lista.map(({ nr, i, j, k }) => { const q = kawalek(y, n, i, j, k, { trawa: 1 }); return { nr, k, n: q.n, dane: q.dane, ymin: q.ymin, ymax: q.ymax }; }); wyslij({ co: 'duch', nr: m.nr, l }, l.map((q) => q.dane.buffer)); }
-    else if (m.co === 'bryla') { const b = bryla(m.wz, m.k, m.odm), osiem = b.osiem ? b.osiem.slice() : naOsiem(b), karty = b.karty && b.karty.length ? b.karty.slice() : null; wyslij({ co: 'bryla', klucz: m.klucz, b: { n: b.n, k: b.k, osiem, karty, srodek: b.srodek, pudlo: b.pudlo } }, [osiem.buffer, ...(karty ? [karty.buffer] : [])]); }
+    else if (m.co === 'bryla') { const b = bryla(m.wz, m.k, m.odm, m.maska), osiem = b.osiem ? b.osiem.slice() : naOsiem(b), karty = b.karty && b.karty.length ? b.karty.slice() : null; wyslij({ co: 'bryla', klucz: m.klucz, b: { n: b.n, k: b.k, osiem, karty, srodek: b.srodek, pudlo: b.pudlo } }, [osiem.buffer, ...(karty ? [karty.buffer] : [])]); }
   };
 }
 // ściana rzeczy ma pięć liczb, a karta bierze osiem
