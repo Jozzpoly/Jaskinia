@@ -5,7 +5,7 @@
 import { coTuJest, opisDane, nazwyCzesciOpisu, rozmowaWszystkich, polaRuchu, wybierzRzeczy, listaRzeczy, listaRodzajow, stronaRodzaju, stronaRzeczy, umowaOkna } from './opis.mjs';
 import { zmiesc } from './zmiesc.mjs';
 import { zKlockami, bezWebRTC } from './klocki-goscia.mjs';
-import { DO_RAMKI, stronaOknaGoscia } from './okno-goscia.mjs';
+import { DO_RAMKI, stronaBezKodu, stronaOknaGoscia } from './okno-goscia.mjs';
 import { ogonRzeczy, stronaRzeczyHtml, maObraz, obrazRzeczy } from './strona-rzeczy.mjs';
 import { ogon, czytajOgon } from '../public/adres-rzeczy.mjs';
 import { sprawdzSpojnosc } from './spojnosc.mjs';
@@ -410,7 +410,10 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     }
     if (sciezka.startsWith('/gosc-okno/')) {
       const zapis = sciezka.slice(11);
-      if (w.kodGoscia(zapis) === null) return tekst('Nie ma takiego kodu gościa.\n', 404);
+      if (w.kodGoscia(zapis) === null) {
+        const { html, csp } = stronaBezKodu();
+        return new Response(html, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' } });
+      }
       const { html, csp } = stronaOknaGoscia(zapis, origin, bezModulow(p));
       return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' } });
     }
