@@ -111,6 +111,8 @@ export function zbuduj() {
     'zywe-warstwy.mjs': czytaj(T('zywe-warstwy.mjs')),
     // jeden model, wiele wyglądów ('jaskinia/skorki'): lakier i przejścia z tego samego malowania
     'skorki.mjs': czytaj(T('skorki.mjs')),
+    // jak kafel wygląda mokry, spalony i porośnięty ('jaskinia/lico'): ta sama tablica w edytorze i w świecie
+    'lico.mjs': czytaj(T('lico.mjs')),
     // plik Blockbencha tam i z powrotem i jego model w malowanych teksturach ('jaskinia/blockbench')
     'blockbench.mjs': czytaj(T('blockbench.mjs')),
     // MagicaVoxel .vox → glTF z paletą ('jaskinia/vox'); blockbench.mjs i modele.mjs biorą go względną ścieżką
