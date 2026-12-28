@@ -12,8 +12,8 @@ export function murarz(wyslij) {
     else if (m.co === 'bryla') { const b = bryla(m.wz, m.k, m.odm, m.maska), osiem = b.osiem ? b.osiem.slice() : naOsiem(b), karty = b.karty && b.karty.length ? b.karty.slice() : null; wyslij({ co: 'bryla', klucz: m.klucz, b: { n: b.n, k: b.k, osiem, karty, srodek: b.srodek, pudlo: b.pudlo } }, [osiem.buffer, ...(karty ? [karty.buffer] : [])]); }
   };
 }
-// ściana rzeczy ma pięć liczb, a karta bierze osiem
-export const naOsiem = (b) => { const d = new Uint32Array(b.dane.buffer, b.dane.byteOffset, b.n * 5), o = new Uint32Array(b.n * 8); for (let i = 0; i < b.n; i++) for (let k = 0; k < 5; k++) o[i * 8 + k] = d[i * 5 + k]; return o; };
+// ściana rzeczy ma pięć liczb, a karta bierze osiem; siódma mówi, czy kostka jest zwęglona
+export const naOsiem = (b) => { const d = new Uint32Array(b.dane.buffer, b.dane.byteOffset, b.n * 5), o = new Uint32Array(b.n * 8); for (let i = 0; i < b.n; i++) { for (let k = 0; k < 5; k++) o[i * 8 + k] = d[i * 5 + k]; o[i * 8 + 6] = b.czarne?.[i] || 0; } return o; };
 
 // Strona okna. Gdy wątku nie da się założyć albo padnie, `zyje` gaśnie i okno układa samo, jak przedtem.
 export class Murarz {
