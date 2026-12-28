@@ -9,12 +9,12 @@ import * as Z from './zywe-warstwy.mjs'; import { kafel, rozmiar, piksele, mapa 
 
 // Wielkości świata w kolejności kładzenia od spodu. `r`: reguła, która odpowiada, gdy kafel nie ma własnej; `ton`: zmienia odcień tego, co jest, zamiast kłaść barwę.
 export const WIELKOSCI = {
-  swieze: { nazwa: 'Przełam', r: 'przelam', ton: 1 },
-  zwegl: { nazwa: 'Ogień', r: 'osmalone' },
-  mech: { nazwa: 'Mech', r: 'mech' },
-  zielen: { nazwa: 'Trawa', r: 'trawa' },
-  kwiat: { nazwa: 'Kwiaty', r: 'kwiaty' },
-  wilgoc: { nazwa: 'Woda', r: 'mokre', ton: 1 },
+  swieze: { nazwa: 'Złamane', zmien: 'Zmień złamane', twoj: 'Twoje złamane', r: 'przelam', ton: 1 },
+  zwegl: { nazwa: 'Ogień', zmien: 'Zmień spalone', twoj: 'Twoje spalone', r: 'osmalone' },
+  mech: { nazwa: 'Mech', zmien: 'Zmień mech', twoj: 'Twój mech', r: 'mech' },
+  zielen: { nazwa: 'Trawa', zmien: 'Zmień trawę', twoj: 'Twoja trawa', r: 'trawa' },
+  kwiat: { nazwa: 'Kwiaty', zmien: 'Zmień kwiaty', twoj: 'Twoje kwiaty', r: 'kwiaty' },
+  wilgoc: { nazwa: 'Woda', zmien: 'Zmień mokre', twoj: 'Twoje mokre', r: 'mokre', ton: 1 },
 };
 const KROK = 4, suwak = (r) => ('ile' in Z.REGULY[r].suwaki ? 'ile' : r === 'bloto' ? 'wys' : null);
 export const osReguly = suwak; // który suwak reguły mówi „ile”
