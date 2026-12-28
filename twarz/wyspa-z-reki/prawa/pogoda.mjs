@@ -11,10 +11,10 @@ export function mapaWody(ziemia, deszcz, wym) {
   return { bok: g.nx, dane: o };
 }
 // Gdy na wyspie coś rośnie, o wodzie w ziemi mówi pień (uprawa/ogrod.mjs, `niebo`): dzień po dniu, metr po metrze. Prawa „Równiny” zostają tam, gdzie pień nie ma ziemi.
-// Oko widzi suszę dopiero wtedy, gdy czuje ją roślina, a trawa czuje ją przy trzeciej części zapasu, więc dopóty łąka jest zielona.
+// Trawa żółknie dopiero, gdy z pierwszego metra zeszła połowa wody. Przy zwykłym deszczu dochodzi do tego na chwilę i tylko na wzniesieniach, w suszy po miesiącu (zmierzone na polanie trzy metry nad morzem: 500 mm najwyżej 142 z 255, 80 mm po dwóch miesiącach 187).
 export function zSwiata(woda, n) {
   if (!n) return woda; const B = woda.bok, o = Uint8Array.from(woda.dane), byl = new Uint8Array(B * B), s = 128 / B;
-  for (let b = 0; b < B; b++) for (let a = 0; a < B; a++) { let ile = 0, su = 0, mo = 0; for (let z = Math.floor(b * s - n.z0); z < (b + 1) * s - n.z0; z++) for (let x = Math.floor(a * s - n.x0); x < (a + 1) * s - n.x0; x++) { if (x < 0 || z < 0 || x >= n.nx || z >= n.nz) continue; const i = (z * n.nx + x) * 2; if (!n.ziemia[i]) continue; ile++; su += n.ziemia[i]; mo += n.ziemia[i + 1]; } if (!ile) continue; const i = b * B + a; byl[i] = 1; o[i * 4] = Math.max(0, Math.min(255, (su / ile - 64) * 1.5)); o[i * 4 + 1] = Math.max(0, (mo / ile - 128) * 2); }
+  for (let b = 0; b < B; b++) for (let a = 0; a < B; a++) { let ile = 0, su = 0, mo = 0; for (let z = Math.floor(b * s - n.z0); z < (b + 1) * s - n.z0; z++) for (let x = Math.floor(a * s - n.x0); x < (a + 1) * s - n.x0; x++) { if (x < 0 || z < 0 || x >= n.nx || z >= n.nz) continue; const i = (z * n.nx + x) * 2; if (!n.ziemia[i]) continue; ile++; su += n.ziemia[i]; mo += n.ziemia[i + 1]; } if (!ile) continue; const i = b * B + a; byl[i] = 1; o[i * 4] = Math.max(0, Math.min(255, (su / ile - 120) * 1.5)); o[i * 4 + 1] = Math.max(0, (mo / ile - 128) * 2); }
   for (let i = 0; i < B * B; i++) if (!byl[i]) { const a = i % B; let ile = 0, su = 0; for (const j of [a ? i - 1 : -1, a < B - 1 ? i + 1 : -1, i - B, i + B]) if (j >= 0 && j < B * B && byl[j]) { ile++; su += o[j * 4]; } if (ile) o[i * 4] = su / ile; }
   return { bok: B, dane: o };
 }
