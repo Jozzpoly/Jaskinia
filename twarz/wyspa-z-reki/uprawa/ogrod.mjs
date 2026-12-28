@@ -1,7 +1,8 @@
 // Ogród: co ręka posiała, podlała i zebrała, zamienione na kawałek świata dla pnia, i odpowiedź pnia zamieniona na karty liści.
 // Ruchy na liście: `ogrod` (jeden: ziarno pogody i dzień, w którym się patrzy; ile pada, mówi suwak całej wyspy) i `siew` (co, którego dnia, gdzie prowadziła ręka).
-import { BOK, MORZE, PX, rozwin } from '../ruchy.mjs'; import { regula } from '../sciany.mjs'; import { nachyl, zyzna } from '../stoja.mjs'; import { RZECZY, bryla } from '../rzeczy.mjs'; import { lanZPnia, los } from './uprawy.mjs';
+import { BOK, MORZE, PX, rozwin, czytajDroge } from '../ruchy.mjs'; import { regula } from '../sciany.mjs'; import { nachyl, zyzna } from '../stoja.mjs'; import { RZECZY, bryla } from '../rzeczy.mjs'; import { lanZPnia, los } from './uprawy.mjs';
 export const WERSJA = 1, NAJ_DNI = 365;
+const SNOP = 4000, NAJ_SNOPOW = 24; // ziarna w snopie (kostki ziarna × 1000) i snopów z jednego pociągnięcia; ponad to snopy są cięższe, nie liczniejsze
 // Suwak mówi, ile pada przez rok. Rok ogrodu nie ma jeszcze zimy, a w porze wzrostu pada półtora raza gęściej, niż wychodzi ze średniej (u nas dwie trzecie rocznego deszczu spada od kwietnia do września).
 const PORA_WZROSTU = 1.5;
 /* Gatunki są daną: liczby jak w `0 gatunek` pnia. Kolejność to numer gatunku. */
@@ -52,7 +53,7 @@ export class Ogrod {
      Pień mówi, czego brakło dziś. Oko widzi skutek wielu dni, więc w czternastej liczbie (najsuchsze miejsce, malarzowi niepotrzebne) niesiemy głód: rośnie, gdy brakuje pokarmu, i powoli mija. */
   przyjmij(m) { const [x0, y0, z0] = this.o; for (let i = 0; i < m.dni.length; i++) { const d = new Int32Array(m.dni[i]), w = this.dni[m.od + i - 1], byl = new Map(); if (w && m.od + i > 0) for (let q = 0; q < w.length; q += 16) byl.set(w[q], w[q + 14]); for (let q = 0; q < d.length; q += 16) { d[q + 2] += x0; d[q + 3] += y0; d[q + 4] += z0; d[q + 14] = Math.max(0, Math.min(1000, (byl.get(d[q]) || 0) + (d[q + 10] ? 0 : d[q + 12] === 4 ? 70 : -20))); } this.dni[m.od + i] = d; } this.gotowe = m.gotowe; }
   /* true: ogród właśnie zniknął i trzeba zdjąć jego obraz */
-  chce(ruchy, ziemia, ziemiaNr, stoi, deszcz) {
+  chce(ruchy, ziemia, ziemiaNr, stoi, deszcz) { stoi = stoi.filter((s) => !RZECZY[s.wz]?.lekka);
     const og = ruchOgrodu(ruchy), l = og ? siewy(ruchy) : []; if (!l.length) { const bylo = !!this.klucz; this.klucz = ''; this.nr++; this.dni = []; this.o = null; this.gotowe = true; return bylo; }
     const k = JSON.stringify([ziemiaNr, og.ziarno, deszcz, l.map((r) => [r.id, r.g, r.d, r.r, r.m, r.dx, r.dz, r.t, r.ziarno]), stoi.map((s) => [s.wz, s.x, s.z, s.kat])]); if (k === this.klucz) return false; this.klucz = k;
     const N = l.map((r) => [r, czyGatunek(r.g) ? nasiona(r, ziemia).filter(([i, j]) => !wTrawie(ziemia, i, j)) : []]), S = swiat(ziemia, N.filter(([, q]) => q.length), og, stoi, deszcz); if (!S) { this.dni = []; this.o = null; this.nr++; return true; }
@@ -61,5 +62,13 @@ export class Ogrod {
     const ruchyD = [...dni].sort((a, b) => a[0] - b[0]); this.o = S.o; this.pod = podRzecza(stoi, ziemia, S); this.gotowe = false; this._robotnik().postMessage({ co: 'swiat', nr: ++this.nr, swiat: S.tekst, ruchy: ruchyD, naj: NAJ_DNI, swieze: !this.dni.length }); return false; }
   /* Wzór dla malarza w tej dobie albo null, gdy nic nie stoi; undefined: ta doba jeszcze się liczy. */
   wzor(dzien, ziemia, od) { const d = this.dni[Math.max(0, Math.min(NAJ_DNI, Math.floor(dzien)))]; if (!this.o) return null; if (!d) return undefined; const l = new Int32Array(d.length); let n = 0; for (let i = 0; i < d.length; i += 16) { if (this.pod.has(d[i + 2] + ',' + d[i + 4])) continue; l.set(d.subarray(i, i + 16), n); n += 16; } if (!n) return null; return lanZPnia(l.subarray(0, n), G, (x, z) => ziemia.wys(x, z), od); }
+  /* Żniwa: co dojrzałego stoi pod sierpem w dniu ruchu, zebrane w snopy. Snop to zawsze tyle samo ziarna, więc po liczbie snopów widać, jaki był rok. → { dojrzalych, za (dni do pierwszych dojrzałych, -1: nic tu nie rośnie, 999: w tym roku już nie), ziarna, snopy: [{ x, z (metry), zi }] }
+     Czego ręka już raz zebrała, drugi raz nie ma, także wtedy, gdy pień jeszcze tego nie przeliczył. */
+  zniwo(r, ruchy) { const d = this.dni[r.d], o = { dojrzalych: 0, za: -1, ziarna: 0, snopy: [] }; if (!d) return o; const pod = podReka(r), byly = siewy(ruchy).filter((q) => q.g === 'zbierz' && q.id !== r.id && (this.gotowe ? q.d === r.d : q.d <= r.d)).map(podReka), dr = czytajDroge(r.t), l = [];
+    for (let i = 0; i < d.length; i += 16) { const k = d[i + 2] + ',' + d[i + 4]; if (!pod.has(k) || byly.some((b) => b.has(k)) || this.pod?.has(k)) continue; o.za = 999; if (!d[i + 10]) continue; o.dojrzalych++; if (G[d[i + 1]]?.forma !== 'lan') continue; const x = (d[i + 2] + 0.5) / KM, z = (d[i + 4] + 0.5) / KM; let naj = 1e9, gdzie = 0; for (let q = 0; q < dr.length; q += 3) { const e = (dr[q] / PX - x) ** 2 + (dr[q + 1] / PX - z) ** 2; if (e < naj) { naj = e; gdzie = q; } } l.push([gdzie, x, z, d[i + 11]]); o.ziarna += d[i + 11]; }
+    if (o.dojrzalych) o.za = 0; else if (o.za > 0) for (let q = r.d + 1; q <= NAJ_DNI && o.za === 999; q++) { const e = this.dni[q]; if (!e) break; for (let i = 0; i < e.length; i += 16) if (e[i + 10] && pod.has(e[i + 2] + ',' + e[i + 4])) { o.za = q - r.d; break; } }
+    if (o.ziarna < SNOP / 4) return o; l.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]); const ile = Math.max(1, Math.min(NAJ_SNOPOW, Math.round(o.ziarna / SNOP))), na = o.ziarna / ile; let g = [], s = 0, razem = 0;
+    const zwiaz = () => { const sx = g.reduce((a, q) => a + q[1], 0) / g.length, sz = g.reduce((a, q) => a + q[2], 0) / g.length, wolno = (q) => Math.min(9, ...o.snopy.map((p) => Math.hypot(p.x - q[1], p.z - q[2]))), n = g.map((q) => [Math.min(0.75, wolno(q)) * 10 - Math.hypot(q[1] - sx, q[2] - sz), q]).sort((a, b) => b[0] - a[0])[0][1]; o.snopy.push({ x: n[1], z: n[2], zi: s }); g = []; s = 0; }; /* staje tam, gdzie coś rosło, więc nigdy w płocie ani w podłodze */
+    for (const q of l) { g.push(q); s += q[3]; razem += q[3]; if (razem >= na * (o.snopy.length + 1) - 1) zwiaz(); } if (g.length) zwiaz(); return o; }
   ile(dzien) { return (this.dni[Math.floor(dzien)]?.length || 0) / 16; }
 }
