@@ -1,7 +1,7 @@
 // Pulpity zakładek w domu (25 XII 2026, pomocnik Opusa czatu). Status: próba. Sprawdzian: worker/pulpity-w-domu.test.mjs.
 //
 // W pamięci przeglądarki pulpit leży w swojej zakładce (L.podloga.d), bo ma mieć jedno Ctrl+Z z oknami. Do domu cały stan idzie jako
-// jedna rzecz i mieści się w niej 60 KB, a jeden pulpit ma 3 do 35 KB. Więc w drodze do domu treść pulpitu zostaje w osobnej rzeczy
+// jedna rzecz z ograniczonym miejscem na stan, a jeden pulpit ma 3 do 35 KB. Więc w drodze do domu treść pulpitu zostaje w osobnej rzeczy
 // widok/1, a w stanie jest tylko wskazanie {v:1, w: rzecz, h: odcisk, a: wersja}. Po drodze z domu wskazanie znowu staje się treścią.
 // Reszta (stan-w-domu.mjs, scalanie, kopie, kosz) widzi zawsze pełny stan: ten plik stoi tylko między nią a siecią.
 //
@@ -20,6 +20,8 @@
 //   starszą treść i wyglądało to jak „dom to zdjął”: karteczka z drugiego urządzenia znikała wszędzie, bez kopii (druga linia, 25 XII: 128 na
 //   400 prób, gdy trzecie urządzenie zamknęło stronę zaraz po ruchu). Do nowszej rzeczy zaglądamy, gdy nasz zapis się z nią zderzył: jej
 //   zmiany wchodzą do tego, co leży tutaj, a wspólne zostaje to, co mówi stan (`wspolny`, biorą je stan-w-domu.mjs i domPrzyjmij).
+
+import { GRANICA_B, naWyjscie } from './stan-w-domu.mjs';
 
 export const OPIS = 'Pulpit zakładki, zapisany z ręki.';
 export const KLUCZ = 'jaskinia:pulpity';
@@ -107,7 +109,7 @@ export function lzejszyStan(stan, granica) {
 
 // czytaj() i zapisz(cialo, o): to samo, co dostaje stanWDomu. pobierz(adres) -> { status, odp }, rzuca przy błędzie sieci.
 // lokalny() -> { stan, kopie } (pełne), baza() -> ostatni stan wspólny z domem, pamiec: { czytaj() -> obiekt, pisz(obiekt) }.
-export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => null, pamiec, obszarDomyslny = null, powiedz = () => {}, granica = 60 * 1024 }) {
+export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => null, pamiec, obszarDomyslny = null, powiedz = () => {}, granica = GRANICA_B }) {
   // Pamięć czytana raz: dwie karty tej przeglądarki mają każda swoją i pilnuje ich wersja rzeczy w domu (409), nie wspólny zapis.
   const byla = (pamiec && pamiec.czytaj()) || {};
   const zak = { ...byla.zak }, znane = { ...byla.znane }, zderzone = new Set();
@@ -210,12 +212,22 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     return { ...r, cechy: { ...r.cechy, stan: zamien(stan, podstaw), ...(kopie !== undefined ? { kopie: zamien(kopie, podstaw) } : {}) }, ...(zeStanu.size ? { wspolny: zamien(stan, (p) => zeStanu.get(p) || podstaw(p)) } : {}) };
   }
 
+  // poloz wymienia całą rzecz. Pominięcie za dużych kopii usuwało z bieżącej wersji też poprzednie.
+  // Pamiętamy to, co dom przyjął, ze wskazaniami na wersje pulpitów. Jawne [] dalej usuwa kopie.
+  let kopieDomu;
+  async function zapiszStan(c, o) {
+    const cechy = c.cechy.kopie === undefined && kopieDomu !== undefined ? { ...c.cechy, kopie: kopieDomu } : c.cechy;
+    const w = await zapisz({ ...c, cechy }, o);
+    if (dobrze(w)) kopieDomu = cechy.kopie;
+    return w;
+  }
+
   async function czytajCale() {
     const r = await czytaj();
     if (r && r.obszar) obszar = r.obszar;
-    if (r) return sklej(r);
-    await sklej(null);
-    return r;
+    const cale = await sklej(r || null);
+    kopieDomu = r?.cechy?.kopie;
+    return r ? cale : r;
   }
 
   async function poloz(op, rzecz, cechy, o) {
@@ -272,9 +284,11 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     const id = new Map(zywe.map((x) => [x.p, x.id])), { stan, kopie } = cialo.cechy;
     const f = (p) => { if (!zTrescia(p)) return p; const h = odciskD(p.d), r = id.has(p) ? zak[id.get(p)] : null, zn = id.has(p) ? null : znane[h]; if (r && r.h === h) return { v: 1, w: r.w, h, a: r.wersja }; if (zn) return { v: 1, w: zn.w, h, a: zn.a }; return { v: 1, d: p.d, ...(r ? { w: r.w, a: r.wersja } : {}) }; };
     const out = { ...cialo, cechy: { ...cialo.cechy, stan: { ...zamien(stan, f), pulpity: 1 }, ...(kopie !== undefined ? { kopie: zamien(kopie, f) } : {}) } };
-    if (enc.encode(JSON.stringify(out)).length < 60000) return out;
-    if (kopie === undefined) return null;
-    const { kopie: _k, ...bez } = out.cechy, lzej = { ...out, cechy: bez }; return enc.encode(JSON.stringify(lzej)).length < 60000 ? lzej : null; // kopie poczekają do następnego zapisu
+    if (naWyjscie(JSON.stringify(out))) return { ruch: out };
+    // Ostatni ruch okna może się jeszcze zmieścić z poprzednimi kopiami. Nowe pozostają do wysłania.
+    if (!kopie?.length) return null;
+    const ruch = { ...out, cechy: { ...out.cechy, kopie: kopieDomu } };
+    return naWyjscie(JSON.stringify(ruch)) ? { ruch, czeka: true } : null;
   }
 
   async function zapiszCale(cialo, o) {
@@ -282,8 +296,14 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     const zywe = [], migawki = [];
     zamien(stan, (p, droga) => { if (zTrescia(p)) { const id = zakladka(stan, droga); if (id) zywe.push({ p, id, nazwa: stan.spaces[droga[1]].name }); else migawki.push(p); } return p; });
     zamien(kopie, (p) => { if (zTrescia(p)) migawki.push(p); return p; });
-    if (!zywe.length && !migawki.length) { uwazaj(waga(stan)); return zapisz(cialo, o); }
-    if (o && o.keepalive) { const jedno = naRaz(cialo, zywe); if (jedno) { const w = await zapisz(jedno, o); return jedno.cechy.kopie === kopie || jedno.cechy.kopie !== undefined ? w : { ...w, niepelne: true, stanDomu: stan }; } }
+    if (!zywe.length && !migawki.length) { uwazaj(waga(stan)); return zapiszStan(cialo, o); }
+    if (o && o.keepalive) {
+      const jedno = naRaz(cialo, zywe);
+      if (jedno) {
+        const w = await zapiszStan(jedno.ruch, o);
+        return jedno.czeka ? { ...w, niepelne: true, stanDomu: stan } : w;
+      }
+    }
     const wsk = new Map(), czekaja = new Map(), przed = zderzone.size;
     // najpierw zakładki: zapisany układ o tej samej treści bierze potem ich rzecz i nic nie kosztuje
     for (const { p, id, nazwa } of zywe) {
@@ -304,7 +324,7 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     const podstaw = (p) => wsk.get(p) || p;
     const chude = { ...zamien(stan, podstaw), pulpity: 1 };
     uwazaj(enc.encode(JSON.stringify(chude)).length);
-    const odp = await zapisz({ ...cialo, cechy: { ...cialo.cechy, stan: chude, ...(kopie !== undefined ? { kopie: zamien(kopie, podstaw) } : {}) } }, o);
+    const odp = await zapiszStan({ ...cialo, cechy: { ...cialo.cechy, stan: chude, ...(kopie !== undefined ? { kopie: zamien(kopie, podstaw) } : {}) } }, o);
     if (!niepelne) return odp;
     // co dom naprawdę ma: przodek następnego scalenia nie może udawać, że ma treść, która nie doszła
     const wspolne = zakladkiZ(baza());

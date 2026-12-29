@@ -297,12 +297,12 @@ function domStanStart() {
       czytaj: () => get('/api/srodowisko/spis?rodzaj=stan-jaskini/1&gdzie.czyje=' + encodeURIComponent(czyje)).then(d => { const r = (Array.isArray(d.rzeczy) && d.rzeczy[0]) || null; if (!r) domPusty = true; return r; }),
       zapisz: (cialo, o) => { const body = JSON.stringify(cialo);
         return fetch(domApi('/api/srodowisko/ruch'), { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body,
-          keepalive: !!o.keepalive && body.length < 60000 }) // a keepalive request carries at most 64 KB
+          keepalive: !!o.keepalive && m.naWyjscie(body) }) // a keepalive request carries at most 64 KB
           .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) })); },
       pobierz: p => fetch(domApi(p), { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(async r => ({ status: r.status, odp: await r.json().catch(() => null) })),
       obszarDomyslny: () => get('/api/srodowisko/spis?rodzaj=obszar/1&gdzie.nazwa=' + encodeURIComponent('Twoja Jaskinia')).then(d => (d.rzeczy && d.rzeczy[0] && d.rzeczy[0].id) || null).catch(() => null),
       pamiec: { czytaj: () => { try { return obj(JSON.parse(lsGet(pm.KLUCZ) || '{}')); } catch { return {}; } }, pisz: x => lsSet(pm.KLUCZ, JSON.stringify(x)) },
-      powiedz: () => jtoast(t('Zapisane układy i kosz są już prawie za duże, żeby przechodzić na drugie urządzenie: opróżnij kosz albo usuń stare układy.'), { label: t('Pokaż'), act: () => openSettings('uklady') }, 12000),
+      powiedz: (_, x) => jtoast(t('Układ i notatki zajmują {0} KiB z {1} KiB. Kolejne zmiany mogą wkrótce zostać tylko na tym urządzeniu.', Math.ceil(x.bajtow / 1024), x.granica / 1024), { label: t('Pokaż'), act: () => openSettings('uklady') }, 12000),
     });
     domStan = m.stanWDomu({
       czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
@@ -313,9 +313,9 @@ function domStanStart() {
       zapisano: domWspolny,
       powiedz: (kod, x) => {
         logEv(t('dom: {0}', kod));
-        if (kod === 'za-duzy') jtoast(t('Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zwykle długie notatki i zapisy „całej Jaskini” (Ustawienia → Zapisane układy).', Math.round(x.bajtow / 1024)), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);
+        if (kod === 'za-duzy') jtoast(t('Układ i notatki zajmują {0} KiB. Limit zapisu to {1} KiB. Ostatnie zmiany są tylko w tej przeglądarce. Nie czyść jej danych.', Math.ceil(x.bajtow / 1024), x.granica / 1024), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);
         if (kod === 'bez-tekstow') jtoast(t('Zapisane układy ważą za dużo, żeby przejść całe na inne urządzenie. Długie notatki z nich ({0}) zostają tylko w tej przeglądarce, a reszta idzie jak zawsze.', x.zapisy.slice(0, 3).join(', ') + (x.zapisy.length > 3 ? '…' : '')), { label: t('Pokaż'), act: () => openSettings('uklady') }, 12000);
-        if (kod === 'kopie-za-duze') logEv(t('dom: kopie ważą {0} KB, idą bez nich', Math.round(x.bajtow / 1024)));
+        if (kod === 'kopie-za-duze') jtoast(t('Nowe kopie układu są tylko w tej przeglądarce ({0} KiB, limit {1} KiB). Poprzednie kopie w domu zostają.', Math.ceil(x.bajtow / 1024), x.granica / 1024), { label: t('Pokaż'), act: () => openSettings('uklady') }, 12000);
       },
     });
     document.addEventListener('jk:stan', () => domStan.brudne());

@@ -10,7 +10,7 @@ import { kopia, nanies, normalnyDokument, pustyDokument, rowne } from './stan.mj
 
 const l = (v) => Math.round(v * 10) / 10;
 
-// Cały stan zakładek jedzie do domu w jednym kawałku 60 KB, więc pulpit niesie tylko to, czego nie da się policzyć: bez śladów, kto i kiedy położył, bez wartości domyślnych,
+// Cały stan zakładek jedzie do domu w jednym kawałku o ograniczonym rozmiarze, więc pulpit niesie tylko to, czego nie da się policzyć: bez śladów, kto i kiedy położył, bez wartości domyślnych,
 // a drzewa mozaiki, których ręka nie dotknęła, liczą się od nowa z miejsc.
 export function zwiezly(dok) {
   const u = (dok && dok.uklad) || {}, R = kopia((dok && dok.regula) || { v: 1 }), miejsca = {};

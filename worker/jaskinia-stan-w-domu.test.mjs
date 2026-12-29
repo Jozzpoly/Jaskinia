@@ -198,7 +198,7 @@ test('SD7. błąd sieci: ta sama treść idzie potem z TYM SAMYM op; dom rozpozn
   assert.equal(d.rzecz.cechy.stan.notes.x.text, 'dwa');
 });
 
-test('SD8. strażnik rozmiaru: stan ponad 60 KB nie idzie, strona mówi raz; za duże kopie idą bez kopii', async () => {
+test('SD8. strażnik rozmiaru: stan ponad granicę nie idzie, strona mówi raz; za duże kopie idą bez kopii', async () => {
   const z = zegar(), d = dom(), { m, st } = strona(z, d);
   await m.start();
   st.zmien((s) => ({ ...s, saved: [{ id: 'z', data: 'x'.repeat(GRANICA_B + 10) }] }));

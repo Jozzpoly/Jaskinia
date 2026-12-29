@@ -25,7 +25,9 @@
 // 24 XII 2026 z 25 s na 8 s (Opus czatu): ręka Fable przestawiła Start na jednym urządzeniu, a drugie po pierwszym odświeżeniu pokazało
 // stary układ, bo pierwsze jeszcze czekało. Tyle trwa odłożenie myszy i wzięcie telefonu; zapis to dalej ok. 23 wiersze, najwyżej jeden na 8 s.
 export const OPOZNIENIE_MS = 8000;
-export const GRANICA_B = 60 * 1024;
+// Limit każdej z cech stan i kopie. Osobno liczymy całe żądanie wysyłane przy zamykaniu karty.
+export const GRANICA_B = 256 * 1024;
+export const naWyjscie = (body) => bajtow(body) < 60000;
 export const PONOWIEN_409 = 2;
 export const PRZERWA_MS = 15000;
 export const PRZERWA_NAJWYZEJ_MS = 5 * 60000;

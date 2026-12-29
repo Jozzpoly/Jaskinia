@@ -1,10 +1,11 @@
 // Stan twarzy Jaskini w domu (8 XII 2026, Opus Code): jedna rzecz stan-jaskini/1 na osobę, każdy zapis to nowa wersja
-// tej samej rzeczy (historia, cofanie), stan i kopie do 64 KB, gość czyta jak resztę domu, a pisze tylko ktoś z prawem.
+// tej samej rzeczy (historia, cofanie), stan i kopie do 256 KiB, w obszarze właściciela.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rdzen } from './miejsce.mjs';
 import { sqlZNode } from './sql-node.mjs';
-import { Srodowisko, NAJWIEKSZY_STAN_SIEDLISKA } from './srodowisko.mjs';
+import { Srodowisko, NAJWIEKSZY_STAN_JASKINI } from './srodowisko.mjs';
+import { GRANICA_B, naWyjscie } from '../twarz/stan-w-domu.mjs';
 import { ziarna } from './ziarna.mjs';
 
 let n = 0;
@@ -55,13 +56,13 @@ test('SJ2. stan leży w obszarze „Twoja Jaskinia”: widzi go tylko właścici
   assert.equal(s.rzecz(w.rzecz).cechy.stan.spaces[0].name, 'Przegląd');
 });
 
-test('SJ3. stan i kopie ponad 64 KB odrzucone z powodem; bez wymaganych cech też', async () => {
+test('SJ3. stan i kopie ponad 256 KiB odrzucone z powodem; bez wymaganych cech też', async () => {
   const { R } = await swiat();
-  const duzy = { ...stanV3('duży'), notes: ['x'.repeat(NAJWIEKSZY_STAN_SIEDLISKA)] };
+  const duzy = { ...stanV3('duży'), notes: ['x'.repeat(NAJWIEKSZY_STAN_JASKINI)] };
   const z1 = await R('jozz', { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy: { nazwa: 'J', czyje: 'jozz', format: 'jaskinia:v3', stan: duzy } });
   assert.notEqual(z1.ok, true);
   assert.match(JSON.stringify(z1), /stan-jaskini: cecha stan mieści najwyżej/);
-  const z2 = await R('jozz', { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy: { nazwa: 'J', czyje: 'jozz', format: 'jaskinia:v3', stan: stanV3('ok'), kopie: { a: 'x'.repeat(NAJWIEKSZY_STAN_SIEDLISKA) } } });
+  const z2 = await R('jozz', { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy: { nazwa: 'J', czyje: 'jozz', format: 'jaskinia:v3', stan: stanV3('ok'), kopie: { a: 'x'.repeat(NAJWIEKSZY_STAN_JASKINI) } } });
   assert.notEqual(z2.ok, true);
   assert.match(JSON.stringify(z2), /cecha kopie mieści najwyżej/);
   const z3 = await R('jozz', { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy: { nazwa: 'J', czyje: 'jozz', format: 'jaskinia:v3' } });
@@ -74,4 +75,23 @@ test('SJ4. bez zasianego obszaru „Twoja Jaskinia” zapis stanu jest odmową, 
   const w = await R('jozz', { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy: { nazwa: 'J', czyje: 'jozz', format: 'jaskinia:v3', stan: stanV3('x') } });
   assert.equal(w.status, 503);
   assert.equal(s.ile({ rodzaj: 'stan-jaskini/1' }), 0);
+});
+
+test('SJ4. Stan i kopie mają każdy swoją granicę w bajtach, karta na wyjściu liczy całe żądanie', async () => {
+  const { s, R } = await swiat();
+  assert.equal(GRANICA_B, NAJWIEKSZY_STAN_JASKINI);
+  const pelny = (x, narzut = 0) => {
+    const wolne = GRANICA_B - narzut - Buffer.byteLength(JSON.stringify(x));
+    x.tekst = 'ę'.repeat(Math.floor(wolne / 2)) + 'x'.repeat(wolne % 2);
+    return x;
+  };
+  const stan = pelny({ ...stanV3('próg'), tekst: '' }), kopie = [pelny({ tekst: '' }, 2)];
+  assert.equal(Buffer.byteLength(JSON.stringify(stan)), GRANICA_B);
+  assert.equal(Buffer.byteLength(JSON.stringify(kopie)), GRANICA_B);
+  const z = await R('jozz', { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy: { nazwa: 'J', czyje: 'jozz', format: 'jaskinia:v3', stan, kopie } });
+  assert.equal(z.ok, true, JSON.stringify(z));
+  assert.deepEqual(s.rzecz(z.rzecz).cechy.stan, stan);
+  assert.deepEqual(s.rzecz(z.rzecz).cechy.kopie, kopie);
+  assert.equal(naWyjscie('a'.repeat(59999)), true);
+  assert.equal(naWyjscie('ą'.repeat(30000)), false);
 });

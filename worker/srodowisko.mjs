@@ -106,6 +106,8 @@ const KSZTALTY_RDZENIA = ['ksztalt/1', 'obszar/1', 'uczestnik/1', 'propozycja/1'
 // Ile bajtów JSON (UTF-8) mieści bezpośrednia cecha stan w siedlisko/1 (64 KB); większy stan wchodzi jako plik/1 (cecha plik).
 // Liczymy bajty, nie znaki: 65 000 znaków spoza alfabetu łacińskiego to blisko 200 KB (atak Fable, 1 XII 2026, D6).
 export const NAJWIEKSZY_STAN_SIEDLISKA = 65536;
+// Dwie niezależne cechy stanu twarzy. Razem z nagłówkiem ruchu muszą zmieścić się w 1 MiB żądania.
+export const NAJWIEKSZY_STAN_JASKINI = 256 * 1024;
 // Mały obraz pracy (cecha obraz, 16 XII 2026): stoi w <img> twarzy, więc tylko zwykłe obrazy bitowe, bez SVG i bez adresów.
 export const NAJWIEKSZY_OBRAZ_PRACY = 48000;
 export const OBRAZ_PRACY = /^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -1908,9 +1910,9 @@ export class Srodowisko {
       const zs = this._wadaSiedliska(cechy, stara, widzi);
       if (zs) return blad(422, zs);
     }
-    // Stan twarzy Jaskini (8 XII 2026): jak siedlisko, mały JSON wprost w rzeczy
+    // Stan twarzy i kopie idą wprost w rzeczy, każda cecha ma swój budżet.
     if (rodzaj === 'stan-jaskini/1') {
-      for (const c of ['stan', 'kopie']) if (cechy[c] !== undefined && bajtowJson(cechy[c]) > NAJWIEKSZY_STAN_SIEDLISKA) return blad(422, `stan-jaskini: cecha ${c} mieści najwyżej ${NAJWIEKSZY_STAN_SIEDLISKA} bajtów JSON (64 KB)`);
+      for (const c of ['stan', 'kopie']) if (cechy[c] !== undefined && bajtowJson(cechy[c]) > NAJWIEKSZY_STAN_JASKINI) return blad(422, `stan-jaskini: cecha ${c} mieści najwyżej ${NAJWIEKSZY_STAN_JASKINI} bajtów JSON (256 KiB)`);
     }
     if (ksztalt.klucz && stara && nazwaRodzaju(stara.rodzaj) === nazwaRodzaju(rodzaj)) {
       const sk = this.ksztaltDla(stara.rodzaj);
