@@ -92,19 +92,24 @@ export function scalPodloge(b, o, t) {
 }
 
 /* ---------- droga do domu i z domu ---------- */
-const NA_WAGE = { v: 1, w: 'x'.repeat(26), h: 'x'.repeat(20), a: 1000000 };
+const NA_WAGE = { v: 1, w: 'x'.repeat(26), h: 'x'.repeat(20), a: Number.MAX_SAFE_INTEGER, czeka: 1 };
 const enc = new TextEncoder();
-export const waga = (x) => enc.encode(JSON.stringify(zamien(x, (p) => (zTrescia(p) ? NA_WAGE : p)))).length;
+// Liczymy też znak pulpity i najdłuższe wskazanie (wersja oraz czeka). Bez nich stan na granicy dostawał 422.
+export function waga(x, kopie) {
+  const chude = zamien(x, (p) => zTrescia(p) ? NA_WAGE : p);
+  const znak = obiekt(x) && (chude !== x || (kopie?.length && zamien(kopie, (p) => zTrescia(p) ? NA_WAGE : p) !== kopie));
+  return enc.encode(JSON.stringify(znak ? { ...chude, pulpity: 1 } : chude)).length;
+}
 /* Zapisany układ niesie teksty notatek, żeby wrócić cały także wtedy, gdy notatki już nie ma. Osiem zapisów z długą notatką ważyło przez to 116 KB i do domu nie szło NIC: ani przesunięte okno, ani ustawienie (druga linia, 25 XII).
    Teraz do domu idzie wtedy stan bez części tych tekstów: najpierw bez tych, które i tak stoją w nim obok jako żywe notatki, potem od najdłuższych. W tej przeglądarce zostają całe, a trójstronne scalanie bierze je stąd,
    bo przodkiem jest to, co naprawdę poszło. Zapis wyrzucony do kosza waży tyle samo co na półce, więc liczy się tak samo. Oddaje { stan, bez: nazwy zapisów, które straciły tekst } albo null, gdy i to za mało */
-export function lzejszyStan(stan, granica) {
+export function lzejszyStan(stan, granica, kopie) {
   const s = JSON.parse(JSON.stringify(stan)), lista = (x) => (Array.isArray(x) ? x : []), z = [...lista(s.saved), ...lista(s.trash).filter((x) => x && x.kind === 'saved').map((x) => x.data)].filter((x) => x && x.data && x.data.notes && typeof x.data.notes === 'object'), zywe = s.notes || {}, tekst = (n) => (typeof n === 'string' ? n : (n && n.text) || ''), bez = new Set();
   for (const x of z) for (const [id, n] of Object.entries(x.data.notes)) if (zywe[id] && zywe[id].text === tekst(n)) delete x.data.notes[id];
-  if (waga(s) > granica && s.ust) for (const k of Object.keys(s.ust)) if (k.startsWith('przejazd.')) delete s.ust[k]; // przejazd (52l-przejazd.js) da się przejechać jeszcze raz, notatki nikt drugi raz nie napisze; w przeglądarce, w której jechał, zostaje
-  let ile = waga(s); const l = z.flatMap((x) => Object.entries(x.data.notes).map(([id, n]) => ({ x, id, b: enc.encode(JSON.stringify(n)).length }))).sort((p, q) => q.b - p.b);
+  if (waga(s, kopie) > granica && s.ust) for (const k of Object.keys(s.ust)) if (k.startsWith('przejazd.')) delete s.ust[k]; // przejazd (52l-przejazd.js) da się przejechać jeszcze raz, notatki nikt drugi raz nie napisze; w przeglądarce, w której jechał, zostaje
+  let ile = waga(s, kopie); const l = z.flatMap((x) => Object.entries(x.data.notes).map(([id, n]) => ({ x, id, b: enc.encode(JSON.stringify(n)).length }))).sort((p, q) => q.b - p.b);
   for (const q of l) { if (ile <= granica) break; delete q.x.data.notes[q.id]; ile -= q.b; bez.add(String(q.x.name || '')); } // szacunek z góry: każdy tekst waży co najmniej tyle
-  return waga(s) <= granica ? { stan: s, bez: [...bez] } : null;
+  return waga(s, kopie) <= granica ? { stan: s, bez: [...bez] } : null;
 }
 
 // czytaj() i zapisz(cialo, o): to samo, co dostaje stanWDomu. pobierz(adres) -> { status, odp }, rzuca przy błędzie sieci.
@@ -212,22 +217,12 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     return { ...r, cechy: { ...r.cechy, stan: zamien(stan, podstaw), ...(kopie !== undefined ? { kopie: zamien(kopie, podstaw) } : {}) }, ...(zeStanu.size ? { wspolny: zamien(stan, (p) => zeStanu.get(p) || podstaw(p)) } : {}) };
   }
 
-  // poloz wymienia całą rzecz. Pominięcie za dużych kopii usuwało z bieżącej wersji też poprzednie.
-  // Pamiętamy to, co dom przyjął, ze wskazaniami na wersje pulpitów. Jawne [] dalej usuwa kopie.
-  let kopieDomu;
-  async function zapiszStan(c, o) {
-    const cechy = c.cechy.kopie === undefined && kopieDomu !== undefined ? { ...c.cechy, kopie: kopieDomu } : c.cechy;
-    const w = await zapisz({ ...c, cechy }, o);
-    if (dobrze(w)) kopieDomu = cechy.kopie;
-    return w;
-  }
-
   async function czytajCale() {
     const r = await czytaj();
     if (r && r.obszar) obszar = r.obszar;
-    const cale = await sklej(r || null);
-    kopieDomu = r?.cechy?.kopie;
-    return r ? cale : r;
+    if (r) return sklej(r);
+    await sklej(null);
+    return r;
   }
 
   async function poloz(op, rzecz, cechy, o) {
@@ -285,9 +280,10 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     const f = (p) => { if (!zTrescia(p)) return p; const h = odciskD(p.d), r = id.has(p) ? zak[id.get(p)] : null, zn = id.has(p) ? null : znane[h]; if (r && r.h === h) return { v: 1, w: r.w, h, a: r.wersja }; if (zn) return { v: 1, w: zn.w, h, a: zn.a }; return { v: 1, d: p.d, ...(r ? { w: r.w, a: r.wersja } : {}) }; };
     const out = { ...cialo, cechy: { ...cialo.cechy, stan: { ...zamien(stan, f), pulpity: 1 }, ...(kopie !== undefined ? { kopie: zamien(kopie, f) } : {}) } };
     if (naWyjscie(JSON.stringify(out))) return { ruch: out };
-    // Ostatni ruch okna może się jeszcze zmieścić z poprzednimi kopiami. Nowe pozostają do wysłania.
+    // Ostatni ruch okna może się jeszcze zmieścić bez kopii. Dom zachowuje poprzednie, nowe czekają.
     if (!kopie?.length) return null;
-    const ruch = { ...out, cechy: { ...out.cechy, kopie: kopieDomu } };
+    const ruch = { ...out, cechy: { ...out.cechy } };
+    delete ruch.cechy.kopie;
     return naWyjscie(JSON.stringify(ruch)) ? { ruch, czeka: true } : null;
   }
 
@@ -296,11 +292,11 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     const zywe = [], migawki = [];
     zamien(stan, (p, droga) => { if (zTrescia(p)) { const id = zakladka(stan, droga); if (id) zywe.push({ p, id, nazwa: stan.spaces[droga[1]].name }); else migawki.push(p); } return p; });
     zamien(kopie, (p) => { if (zTrescia(p)) migawki.push(p); return p; });
-    if (!zywe.length && !migawki.length) { uwazaj(waga(stan)); return zapiszStan(cialo, o); }
+    if (!zywe.length && !migawki.length) { uwazaj(waga(stan)); return zapisz(cialo, o); }
     if (o && o.keepalive) {
       const jedno = naRaz(cialo, zywe);
       if (jedno) {
-        const w = await zapiszStan(jedno.ruch, o);
+        const w = await zapisz(jedno.ruch, o);
         return jedno.czeka ? { ...w, niepelne: true, stanDomu: stan } : w;
       }
     }
@@ -324,7 +320,7 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     const podstaw = (p) => wsk.get(p) || p;
     const chude = { ...zamien(stan, podstaw), pulpity: 1 };
     uwazaj(enc.encode(JSON.stringify(chude)).length);
-    const odp = await zapiszStan({ ...cialo, cechy: { ...cialo.cechy, stan: chude, ...(kopie !== undefined ? { kopie: zamien(kopie, podstaw) } : {}) } }, o);
+    const odp = await zapisz({ ...cialo, cechy: { ...cialo.cechy, stan: chude, ...(kopie !== undefined ? { kopie: zamien(kopie, podstaw) } : {}) } }, o);
     if (!niepelne) return odp;
     // co dom naprawdę ma: przodek następnego scalenia nie może udawać, że ma treść, która nie doszła
     const wspolne = zakladkiZ(baza());

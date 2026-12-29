@@ -22,7 +22,9 @@ function dom() {
     if (rz && c.wersja !== rz.wersja) return { status: 409, odp: { ok: false, rzecz: rz.id, wersja: rz.wersja } };
     d.ruchy.push(c);
     if (!rz) { rz = { id: 'rz' + String(++d.nr).padStart(24, '0'), rodzaj: c.rodzaj, obszar: c.obszar || 'twarzy', historia: new Map() }; d.rzeczy.set(rz.id, rz); }
-    rz.wersja = ++d.akt; rz.cechy = c.cechy; rz.historia.set(rz.wersja, c.cechy);
+
+    const zachowaj = c.rodzaj === 'stan-jaskini/1' && rz.cechy?.kopie !== undefined && !Object.hasOwn(c.cechy, 'kopie');
+    rz.wersja = ++d.akt; rz.cechy = zachowaj ? { ...c.cechy, kopie: rz.cechy.kopie } : c.cechy; rz.historia.set(rz.wersja, rz.cechy);
     const odp = { ok: true, rzecz: rz.id, wersja: rz.wersja };
     d.opy.set(c.op, odp);
     return { status: 200, odp };
@@ -372,4 +374,50 @@ test('po kolizji zbyt duża kopia zachowuje najnowszą kopię drugiego urządzen
   assert.equal(a.s.stan.licznik.kolizji, 1);
   assert.deepEqual(d.stan().cechy.kopie, b.kopie);
   assert.equal(d.stan().cechy.stan.spaces[0].name, 'okno z A');
+});
+
+test('ostatnia przyjęta kopia jest niezależna od późniejszej zmiany przekazanej tablicy', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1')]);
+  const kopie = [{ id: 'mala', at: 1, data: { tekst: 'przed' } }];
+  const ruch = { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy: { stan: a.stan } };
+  const z = a.pu.zapisz({ ...ruch, op: 'op-mala', cechy: { ...ruch.cechy, kopie } }, {});
+  kopie[0].data.tekst = 'zmienione w locie';
+  const w = await z;
+  assert.equal(w.odp.ok, true);
+  kopie.push({ id: 'za-duza', at: 2, data: { tekst: 'x'.repeat(GRANICA_B) } });
+  const wynik = await a.pu.zapisz({ ...ruch, op: 'op-duza', rzecz: w.odp.rzecz, wersja: w.odp.wersja }, {});
+  assert.equal(wynik.status, 200);
+  assert.deepEqual(d.stan().cechy.kopie, [{ id: 'mala', at: 1, data: { tekst: 'przed' } }]);
+});
+
+test('stara karta schowana po pracy B. Przerwany odczyt po 409, powrót wysyła obie zmiany bez kolejnego ruchu', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('a', pulpit(2)), zakladka('b')]);
+  await a.s.start(); await a.wyslij();
+  const b = przegladarka(d); await b.s.start();
+  b.stan.spaces[1].name = 'B'; b.kopie = [{ id: 'b', at: 1, data: { tekst: 'B' } }]; await b.wyslij();
+  a.stan.spaces[0].name = 'A'; a.s.brudne();
+  const stan = d.stan;
+  d.stan = () => { throw Error('brak połączenia'); };
+  assert.equal(await a.s.schowaj(), 'blad-sieci');
+  assert.equal(a.s.stan.licznik.kolizji, 1);
+  assert.ok(a.s.stan.brudne);
+  d.stan = stan; a.zegar += 60000;
+  assert.equal(await a.s.dogladnij(), 'zapisane');
+  assert.deepEqual(d.stan().cechy.stan.spaces.map(x => x.name), ['A', 'B']);
+  assert.deepEqual(d.stan().cechy.kopie, b.kopie);
+  assert.equal(a.s.stan.brudne, false);
+});
+
+test('stan na granicy uwzględnia znak pulpitów i długą wersję wskazania', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(2))]);
+  d.akt = 10000000000;
+  a.stan.notes = { n: { text: '' } };
+  a.stan.notes.n.text = 'x'.repeat(GRANICA_B - waga(a.stan));
+  await a.s.start();
+  assert.equal(await a.wyslij(), 'zapisane');
+  assert.ok(bajtow(d.stan().cechy.stan) <= GRANICA_B);
+  assert.equal(d.odmowy, 0);
+  a.stan.notes.n.text += 'x';
+  assert.equal(await a.wyslij(), 'za-duzy');
+  assert.ok(a.powiedziane.includes('za-duzy'));
 });

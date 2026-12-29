@@ -20,7 +20,9 @@ function dom() {
     const c = kopia(c0); let rz = c.rzecz ? d.rzeczy.get(c.rzecz) : c.rodzaj === 'stan-jaskini/1' ? d.stan() : null;
     if (rz && c.wersja !== rz.wersja) return { status: 409, odp: { ok: false, rzecz: rz.id, wersja: rz.wersja } };
     if (!rz) { rz = { id: 'rz' + String(++d.nr).padStart(24, '0'), rodzaj: c.rodzaj, obszar: 'twarzy', historia: new Map() }; d.rzeczy.set(rz.id, rz); }
-    rz.wersja = ++d.akt; rz.cechy = c.cechy; rz.historia.set(rz.wersja, c.cechy); return { status: 200, odp: { ok: true, rzecz: rz.id, wersja: rz.wersja } };
+
+    const zachowaj = c.rodzaj === 'stan-jaskini/1' && rz.cechy?.kopie !== undefined && !Object.hasOwn(c.cechy, 'kopie');
+    rz.wersja = ++d.akt; rz.cechy = zachowaj ? { ...c.cechy, kopie: rz.cechy.kopie } : c.cechy; rz.historia.set(rz.wersja, rz.cechy); return { status: 200, odp: { ok: true, rzecz: rz.id, wersja: rz.wersja } };
   };
   d.pobierz = (adres) => { const u = new URL(adres, 'http://x'), rz = d.rzeczy.get(u.searchParams.get('id')), w = u.pathname.endsWith('/wersja'), c = rz && (w ? rz.historia.get(+u.searchParams.get('akt')) : rz.cechy); return !c ? { status: 404, odp: { ok: false } } : { status: 200, odp: w ? { wersja: { cechy: kopia(c) } } : { rzecz: { id: rz.id, wersja: rz.wersja, cechy: kopia(c) } } }; };
   return d;
