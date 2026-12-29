@@ -33,6 +33,25 @@ test('płot w płonącym łanie traci kostki, odłamek leży, a cofnięty ogień
   for (const n of e.jest) assert.ok(cala.d[(n & 127) + cala.X * ((n >> 14 & 127) + cala.Z * (n >> 7 & 127))], 'pień oddał kostkę, której płot nie ma'); const po = bryla('plot', 8, 0, e), przed = bryla('plot', 8, 0); assert.ok(po.n < przed.n); assert.equal(bryla('plot', 8, 0).n, przed.n, 'nadpalony wzór zepsuł zwykły');
   assert.equal(o.nadpalone(d - 1).size, 0); const p = o.pozary.get(d); for (const k of [0, 7.5, 1e4]) for (const q of o.odlamki(d, p, k)) assert.ok([q.x, q.y, q.z, ...q.m, ...q.zero].every(Number.isFinite) && Math.hypot(q.x - 63, q.z - 64) < 12, JSON.stringify([q.x, q.y, q.z]));
   const s = nowy(); await rosnie(s, [...l, iskra(d)], 300); assert.deepEqual([...s.nadpalone(d).get(kl()).jest], [...e.jest]); await rosnie(o, l, 300); assert.equal(o.nadpalone(d).size, 0); assert.equal(o.odlamki(d).length, 0); });
+test('nietrafiona iskra nie przesuwa w czasie późniejszego pożaru', async () => {
+  const pole0 = pole('p', 'pszenica', 0, 64, 64), pudlo = reka('i', 'podpal', 52, 69, 64), trafienie = reka('j', 'podpal', 80, 64, 64);
+  const a = nowy(), b = nowy();
+  await rosnie(a, [...pole0, trafienie], 380);
+  await rosnie(b, [...pole0, pudlo, trafienie], 380);
+  assert.ok(a.pozary.get(80)?.spalone.size, 'próba musi objąć prawdziwy pożar');
+  assert.equal(ile(b, 90), ile(a, 90), 'po pożarze pozostała inna liczba roślin');
+  assert.equal(b.pozary.has(52), false);
+  assert.deepEqual(b.pozary.get(80), a.pozary.get(80));
+  assert.deepEqual(b.dni, a.dni);
+  assert.deepEqual(b.nieba, a.nieba);
+  // W jednym dniu mogą też być inne ruchy. Cofnięcie samego pudła wraca do tej samej historii.
+  const woda = reka('w', 'podlej', 52, 64, 64);
+  await rosnie(a, [...pole0, woda, pudlo, trafienie], 380);
+  const poWodzie = a.dni[90], niebo = a.nieba[52];
+  await rosnie(a, [...pole0, woda, trafienie], 380);
+  assert.deepEqual(a.dni[90], poWodzie);
+  assert.deepEqual(a.nieba[52], niebo);
+});
 test('iskra obok pola nie robi nic, a zdjęty ruch gasi ogień razem z sadzą', async () => { const l = pole('p', 'pszenica', 0, 64, 64), o = nowy(); await rosnie(o, [...l, { id: 'i', co: 'siew', v: 1, g: 'podpal', d: 108, r: 16, t: droga([67.4, 64]) }], 300); assert.equal(o.pozary.get(108)?.spalone.size || 0, 0); const d0 = o.dni[120].join(); await rosnie(o, l, 300); assert.equal(o.pozary.size, 0); assert.equal(o.dni[120].join(), d0); });
 test('nasiona padają na ląd, a nie w morze i nie na stromiznę; ten sam ruch daje te same', () => { const z = new Ziemia(); z.ustaw(LAD); const [, s] = pole('p', 'pszenica', 0, 64, 64), [, w] = pole('q', 'pszenica', 0, 6, 6); const n = nasiona(s, z); assert.ok(n.length > 20); assert.deepEqual(n, nasiona(s, z)); for (const [i, j] of n) assert.ok(z.wys(i / 4, j / 4) > MORZE); assert.equal(nasiona(w, z).length, 0); });
 test('spod podłogi chaty nic nie wychodzi na obraz', async () => { const o = nowy(), chata = { id: 'c', co: 'rzecz', v: 1, wz: 'chata', x: m(64), z: m(60), kat: 30 }, z = await rosnie(o, [chata, ...pole('p', 'pszenica', 0, 64, 63, 4)]); assert.ok(o.pod.size > 40); const a = o.dni[60]; let pod = 0; for (let i = 0; i < a.length; i += 16) if (o.pod.has(a[i + 2] + ',' + a[i + 4])) pod++; const bez = o.pod; const ileKart = () => o.wzor(60, z, 0).karty.length, zPodloga = ileKart(); o.pod = new Set(); const bezPodlogi = ileKart(); o.pod = bez; assert.ok(pod === 0 ? zPodloga === bezPodlogi : zPodloga < bezPodlogi, [pod, zPodloga, bezPodlogi].join()); });

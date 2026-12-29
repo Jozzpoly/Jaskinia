@@ -30,7 +30,13 @@ function licz() {
   while (P.doba <= P.naj && performance.now() - t0 < 60) {
     // Cała wyspa waży 30 do 200 MB, więc kopii jest tyle, ile się mieści: pierwsza, najświeższa i te, które dzielą czas najrówniej.
     if (P.doba - P.migawki[P.migawki.length - 1][0] >= 10) { P.migawki.push([P.doba, migawka()]); const M = P.migawki; while (M.length > 3 && M.reduce((s, [, m]) => s + m.length, 0) > NAJ_MIGAWEK) { let naj = 1; for (let i = 2; i < M.length - 2; i++) if (M[i + 1][0] - M[i - 1][0] < M[naj + 1][0] - M[naj - 1][0]) naj = i; M.splice(naj, 1); } }
-    for (const [d, l] of P.ruchy) if (d === P.doba) { const z = iskry(l); if (z.trim()) { ex.okno_ruch(...tekst(z)); ex.okno_kroki(1); } if (z !== l) pozary.push(pozar(d, P.rzeczy || 0)); }
+    for (const [d, l] of P.ruchy) if (d === P.doba) {
+      const z = iskry(l);
+      if (!z.trim()) continue;
+      ex.okno_ruch(...tekst(z)); ex.okno_kroki(1);
+      // Pudło znika z tekstu, więc też zmienia napis. Tylko rzeczywisty żar ma uruchomić dodatkowe tiki pożaru.
+      if (/^zar /m.test(z)) pozary.push(pozar(d, P.rzeczy || 0));
+    }
     ex.okno_rosliny(); dni.push(new Uint8Array(ex.memory.buffer, ex.out_ptr(), ex.out_len()).slice().buffer); ex.okno_uplyw(1); ex.okno_dzien(); nieba.push(new Uint8Array(ex.memory.buffer, ex.out_ptr(), ex.out_len()).slice().buffer); P.doba++;
   }
   postMessage({ nr: P.nr, od, dni, nieba, pozary, gotowe: P.doba > P.naj }, [...dni, ...nieba, ...pozary.flatMap((q) => [q.start, ...q.klatki, ...q.rz, ...q.odl])]); if (P.doba <= P.naj || zlecenie) setTimeout(licz, 0);
