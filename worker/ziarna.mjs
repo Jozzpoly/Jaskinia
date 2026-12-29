@@ -567,7 +567,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         czyje: { typ: 'tekst', wymagana: true, opis: 'imię osoby, której to stan (np. jozz); z niego liczy się tożsamość rzeczy' },
         format: { typ: 'tekst', wymagana: true, opis: 'format stanu, dziś jaskinia:v3' },
         stan: { typ: 'dowolne', wymagana: true, opis: 'cały stan twarzy w jej formacie (JSON do 256 KiB)' },
-        kopie: { typ: 'dowolne', opis: 'ręczne kopie stanu (w starej: jaskinia:kopie), JSON do 256 KiB' },
+        kopie: { typ: 'dowolne', opis: 'ręczne kopie stanu (w starej: jaskinia:kopie), JSON do 256 KiB. Przy aktualizacji tej samej osoby w tym samym obszarze pominięcie pola zachowuje kopie, [] czyści' },
         urzadzenie: { typ: 'tekst', opis: 'krótko, z którego urządzenia przyszedł zapis (np. komputer, telefon)' },
         zapisano: { typ: 'czas', opis: 'kiedy twarz zapisała, zegarem przeglądarki' },
       } }),

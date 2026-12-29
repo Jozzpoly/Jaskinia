@@ -19,7 +19,7 @@
 //   najwyżej PONOWIEN_409 razy;
 // - błąd sieci: ta sama treść idzie potem z TYM SAMYM op (dom zna op i nie zapisze drugi raz);
 // - 401, 403, 429, inne odmowy i błąd sieci: bez pętli; przerwa rośnie (15 s, 30 s, … do 5 min) i próba wraca dopiero
-//   przy następnej zmianie albo schowaniu karty; stan lokalny zostaje nietknięty;
+//   przy następnej zmianie albo schowaniu karty. Po utracie sieci lub niepełnym zapisie także przy powrocie;
 // - `wersja` to numer aktu całego domu: porównujemy tylko równość, nigdy nie liczymy na nim.
 
 // 24 XII 2026 z 25 s na 8 s (Opus czatu): ręka Fable przestawiła Start na jednym urządzeniu, a drugie po pierwszym odświeżeniu pokazało
@@ -59,7 +59,7 @@ export function stanWDomu(o) {
   const s = {
     gotowy: false, id: null, wersja: null, ostatnia: null, brudne: false, timer: null, wLocie: null, ponow: false,
     czeka: null,            // { tresc, op }: treść, która nie doszła przez błąd sieci, i jej op (ponawiamy tym samym)
-    przerwaDo: 0, porazek: 0, zaDuzo: null, licznik: { zapisow: 0, odczytow: 0, kolizji: 0, odmow: 0, bledowSieci: 0 },
+    przerwaDo: 0, porazek: 0, wznow: false, zaDuzo: null, licznik: { zapisow: 0, odczytow: 0, kolizji: 0, odmow: 0, bledowSieci: 0 },
   };
 
   // Odpowiedź wyrosła z tego, co było wspólne, gdy szła prośba. Przodek z chwili jej powrotu bywa nowszy od niej: druga karta tej samej
@@ -91,13 +91,14 @@ export function stanWDomu(o) {
   function brudne() {
     s.brudne = true;
     if (s.timer) odwolaj(s.timer);
-    s.timer = zaplanuj(() => { s.timer = null; wyslij(); }, opoznienie);
+    s.timer = zaplanuj(() => { s.timer = null; wyslij(); }, s.wznow ? Math.max(opoznienie, s.przerwaDo - teraz()) : opoznienie);
   }
   function schowaj() {
     if (s.timer) { odwolaj(s.timer); s.timer = null; }
     return wyslij({ keepalive: true });
   }
   function przerwij(dlaczego, szczegoly) {
+    s.wznow = dlaczego === 'siec' || dlaczego === 'pulpit-czeka';
     s.porazek++;
     s.przerwaDo = teraz() + Math.min(PRZERWA_NAJWYZEJ_MS, PRZERWA_MS * 2 ** (s.porazek - 1));
     powiedz(dlaczego, szczegoly);
@@ -115,8 +116,18 @@ export function stanWDomu(o) {
 
   // Strona stoi otwarta, a on wraca do niej ręką po chwili ciszy: drugie urządzenie mogło w tym czasie coś zmienić. Dotąd dowiadywała się o tym dopiero przy własnym zapisie, więc okno zamknięte na
   // telefonie stało na komputerze, aż coś tam ruszył (Grok Bot, 25 XII 2026: „zamknięte okno wraca”). Jeden odczyt, nie częściej niż co `odstep`; gdy sami mamy coś do wysłania, zapis i tak się z tamtym zejdzie
+  // Jedna okazja po powrocie. Gdy karta wraca jeszcze w trakcie zapisu, czekamy na jego wynik.
+  function wznowPoPowrocie() {
+    if (!s.gotowy || s.wLocie || !s.brudne || !s.wznow || s.timer) return Promise.resolve('nie-teraz');
+    const ile = s.przerwaDo - teraz();
+    if (ile <= 0) return wyslij();
+    s.timer = zaplanuj(() => { s.timer = null; wyslij(); }, ile);
+    return Promise.resolve('nie-teraz');
+  }
   function dogladnij(odstep = 30000) {
-    if (!s.gotowy || !s.id || s.wLocie || s.brudne || teraz() < s.przerwaDo || teraz() - (s.dogladane || 0) < odstep) return Promise.resolve('nie-teraz');
+    if (s.wLocie) return s.wLocie.then(wznowPoPowrocie);
+    if (s.brudne) return wznowPoPowrocie();
+    if (!s.gotowy || !s.id || teraz() < s.przerwaDo || teraz() - (s.dogladane || 0) < odstep) return Promise.resolve('nie-teraz');
     s.dogladane = teraz();
     s.wLocie = (async () => {
       let d; try { d = await odczytaj(); } catch (e) { przerwij('siec', e); return 'blad-sieci'; }
@@ -132,12 +143,12 @@ export function stanWDomu(o) {
     if (teraz() < s.przerwaDo) return 'przerwa';
     const l = lokalny();
     // z pulpitami liczy się to, co naprawdę idzie; co się nie mieści, idzie bez tekstów notatek w zapisanych układach (pulpity-w-domu.mjs)
-    const caly = l.stan, lekki = lzejszy && caly && waga(caly) > granica ? lzejszy(caly, granica) : null;
+    const caly = l.stan, lekki = lzejszy && caly && waga(caly, l.kopie) > granica ? lzejszy(caly, granica, l.kopie) : null;
     if (lekki) l.stan = lekki.stan;
     const t = tresc(l.stan, l.kopie);
     if (t === s.ostatnia) { s.brudne = false; return 'bez-zmian'; }
-    if (waga(l.stan) > granica) {
-      if (s.zaDuzo !== t) { s.zaDuzo = t; powiedz('za-duzy', { bajtow: waga(l.stan), granica }); }
+    if (waga(l.stan, l.kopie) > granica) {
+      if (s.zaDuzo !== t) { s.zaDuzo = t; powiedz('za-duzy', { bajtow: waga(l.stan, l.kopie), granica }); }
       return 'za-duzy';
     }
     if (lekki && lekki.bez.length && s.bezTekstow !== lekki.bez.join('\n')) { s.bezTekstow = lekki.bez.join('\n'); powiedz('bez-tekstow', { zapisy: lekki.bez }); }

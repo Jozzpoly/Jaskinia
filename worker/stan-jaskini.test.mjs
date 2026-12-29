@@ -77,7 +77,7 @@ test('SJ4. bez zasianego obszaru „Twoja Jaskinia” zapis stanu jest odmową, 
   assert.equal(s.ile({ rodzaj: 'stan-jaskini/1' }), 0);
 });
 
-test('SJ4. Stan i kopie mają każdy swoją granicę w bajtach, karta na wyjściu liczy całe żądanie', async () => {
+test('SJ5. Stan i kopie mają każdy swoją granicę w bajtach, karta na wyjściu liczy całe żądanie', async () => {
   const { s, R } = await swiat();
   assert.equal(GRANICA_B, NAJWIEKSZY_STAN_JASKINI);
   const pelny = (x, narzut = 0) => {
@@ -94,4 +94,39 @@ test('SJ4. Stan i kopie mają każdy swoją granicę w bajtach, karta na wyjści
   assert.deepEqual(s.rzecz(z.rzecz).cechy.kopie, kopie);
   assert.equal(naWyjscie('a'.repeat(59999)), true);
   assert.equal(naWyjscie('ą'.repeat(30000)), false);
+});
+
+test('SJ6. stara karta po konflikcie pomija 80 KB kopii, ten sam ruch można ponowić nawet po wyczyszczeniu', async () => {
+  const { s, R } = await swiat();
+  const cechy = { nazwa: 'J', czyje: 'jozz', format: 'jaskinia:v3', stan: stanV3('przed') };
+  const poloz = { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy };
+  const a = await R('jozz', poloz), rzecz = a.rzecz;
+  const kopie = [{ id: 'b', data: { tekst: 'x'.repeat(80000) } }];
+  const b = await R('jozz', { ...poloz, rzecz, wersja: a.wersja, cechy: { ...cechy, kopie } });
+  assert.equal(b.ok, true);
+  const c = { ...poloz, rzecz, wersja: a.wersja, cechy: { ...cechy, stan: stanV3('po') } };
+  assert.equal((await R('jozz', c)).status, 409);
+  const ponow = { ...c, op: op(), wersja: b.wersja };
+  const z = await R('jozz', ponow);
+  assert.equal(z.ok, true);
+  assert.equal(s.rzecz(rzecz).cechy.kopie?.[0].data.tekst.length, 80000);
+  assert.deepEqual(s.rzecz(rzecz).cechy.stan, c.cechy.stan);
+  assert.ok(!Object.hasOwn(ponow.cechy, 'kopie'));
+  const czyste = await R('jozz', { ...poloz, rzecz, wersja: z.wersja, cechy: { ...cechy, kopie: [] } });
+  assert.equal(czyste.ok, true);
+  const raz = await R('jozz', ponow);
+  assert.equal(raz.powtorzone, true);
+  assert.equal(raz.wersja, z.wersja);
+  assert.equal((await R('jozz', { ...ponow, cechy: { ...ponow.cechy, kopie: [] } })).status, 409);
+  assert.deepEqual(s.rzecz(rzecz).cechy.kopie, []);
+});
+
+test('SJ7. przy przeniesieniu stanu do innego obszaru nie dokładamy kopii z poprzedniego', async () => {
+  const { s, R } = await swiat();
+  const cechy = { nazwa: 'J', czyje: 'jozz', format: 'jaskinia:v3', stan: stanV3('układ') };
+  const poloz = { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy };
+  const a = await R('jozz', { ...poloz, cechy: { ...cechy, kopie: [{ id: 'prywatna' }] } });
+  const b = await R('jozz', { ...poloz, obszar: null, rzecz: a.rzecz, wersja: a.wersja });
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.equal(s.rzecz(a.rzecz).cechy.kopie, undefined);
 });

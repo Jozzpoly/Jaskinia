@@ -155,8 +155,8 @@ const typCechy = (def) => (typeof def === 'string' ? def : def && def.typ);
 // takiej rzeczy w obszarze głównym, więc położenia, wartości i zapisane układy z czasu, gdy ich widok albo zasięg leżał
 // w obszarze zamkniętym, wychodziły na jaw, gdy tylko właściciel przeniósł go do jawnego (niezależny atak, 18 XI 2026).
 // Zapis takiej rzeczy sprzed tej poprawki (obszar_z bez znacznika) nie wie, gdzie rzecz leżała: zob. obszar_nieznany.
-function trescRzeczy({ obszar, cechy, odlozone = false, powod = null, zNatury = null }) {
-  return JSON.stringify({ obszar: obszar ?? null, ...(zNatury ? { obszar_z: zNatury, wtedy: 1 } : {}), cechy, ...(odlozone ? { odlozone: true, ...(powod ? { powod } : {}) } : {}) });
+function trescRzeczy({ obszar, cechy, zachowanoKopie = false, odlozone = false, powod = null, zNatury = null }) {
+  return JSON.stringify({ obszar: obszar ?? null, ...(zNatury ? { obszar_z: zNatury, wtedy: 1 } : {}), cechy, ...(zachowanoKopie ? { zachowano_kopie: 1 } : {}), ...(odlozone ? { odlozone: true, ...(powod ? { powod } : {}) } : {}) });
 }
 // Czy zapis jest dawnym zapisem rzeczy leżącej z natury, który nie mówi, gdzie rzecz wtedy leżała.
 const obszarNieznany = (t) => typeof t.obszar_z === 'string' && t.wtedy !== 1;
@@ -2211,7 +2211,12 @@ export class Srodowisko {
       return { ...wspolne, skutek: 'propozycja', propozycja: id, adres: '/rzecz/' + id };
     }
     if (c.rzecz && c.rzecz !== id) return konflikt;
-    if (c.co === 'poloz' && (a.rodzaj !== c.rodzaj || JSON.stringify(cechy) !== JSON.stringify(c.cechy))) return konflikt;
+    // Porównujemy żądanie z tamtej chwili. Kopie zachowane przez dom mogły się już wielokrotnie zmienić.
+    if (c.co === 'poloz') {
+      const zadane = a.rodzaj === 'stan-jaskini/1' && t.zachowano_kopie === 1 ? { ...cechy } : cechy;
+      if (zadane !== cechy) delete zadane.kopie;
+      if (a.rodzaj !== c.rodzaj || JSON.stringify(zadane) !== JSON.stringify(c.cechy)) return konflikt;
+    }
     // Odłożenie nie zmienia cech, więc op zużyty na odłożenie wyglądał dla położenia tych samych cech jak ta sama czynność
     // (druga linia Neona na łatkę, 17 XII, S5b). Położenie nie odkłada: gdy ten akt odłożył rzecz, to była inna czynność.
     if (c.co === 'poloz' && t.odlozone === true) {
@@ -2869,7 +2874,13 @@ export class Srodowisko {
     if (rodzaj === 'wiadomosc/1' && !stara && ocena.tryb === 'propozycja') return blad(403, 'wiadomość nie czeka na przyjęcie: po przyjęciu podpisałby ją przyjmujący. Połóż ją tam, gdzie kładziesz ze skutkiem: bez pola obszar trafi do obszaru Nowe');
     const uwagi = { ...(spr.nieznane.length ? { nieznane_cechy: spr.nieznane } : {}), ...(spr.bezKsztaltu ? { uwaga: `rodzaj ${rodzaj} nie ma kształtu: rzecz jest zapisana i widoczna, ale niczego w niej nie sprawdzono` } : {}) };
     if (ocena.tryb === 'skutek') {
-      const p = await this.r.przygotujPolozenie({ op, rodzaj, tresc: trescRzeczy({ obszar, cechy, odlozone, powod, zNatury }), glowa: 'rzecz:' + id, wersja: stara ? wersja : null });
+      // Starsze karty pomijają kopie powyżej ich limitu także po 409. Brak pola zachowuje ostatnie kopie
+      // tej samej osoby w tym samym obszarze. Jawne [] czyści. Wersja nadal chroni cały zapis.
+      const zachowanoKopie = co === 'poloz' && rodzaj === 'stan-jaskini/1' && stara?.rodzaj === rodzaj
+        && obszar === stara.obszar && cechy.czyje === stara.cechy.czyje
+        && !Object.hasOwn(cechy, 'kopie') && Object.hasOwn(stara.cechy, 'kopie');
+      if (zachowanoKopie) cechy = { ...cechy, kopie: stara.cechy.kopie };
+      const p = await this.r.przygotujPolozenie({ op, rodzaj, tresc: trescRzeczy({ obszar, cechy, odlozone, powod, zNatury, zachowanoKopie }), glowa: 'rzecz:' + id, wersja: stara ? wersja : null });
       if (!p.ok) return p;
       return this._zatwierdz(kto, [{ p, id, rodzaj, obszar, cechy, odlozone, ksztalt: spr.ksztalt }], slad,
         { skutek: SKUTKI[co], rzecz: id, adres: '/rzecz/' + id, ...(zWersji ? { z_wersji: zWersji } : {}), ...uwagi });
