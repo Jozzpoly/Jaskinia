@@ -33418,8 +33418,27 @@ function glOsobno(L1, d = null, nowe = new Map(), kartki = new Map()) { // L1: a
 /* A page of notes in a copy is a page of its own, with the words it had when the pattern was saved. Shared, what he wrote on the new desk stood in the first one and in every desk made from that pattern (the second
    line, 25 Dec). One page in two windows of the copy stays one page */
 function notatkiOsobne(L1, teksty, kartki) {
-  for (const w of [...Object.values(L1.wins), ...arr(L1.closed).map(c => c && c.win).filter(Boolean)]) { const id = w.type === 'notatki' && w.st && w.st.note; if (!id) continue;
-    if (!kartki.has(id)) { const x = teksty[id], tx = typeof x === 'string' ? x : obj(x).text; kartki.set(id, noteNew(typeof tx === 'string' ? tx : (store.notes[id] || {}).text || '')); } w.st = { ...w.st, note: kartki.get(id) }; }
+  const osobna = id => {
+    if (!kartki.has(id)) {
+      const x = teksty[id], tx = typeof x === 'string' ? x : obj(x).text;
+      kartki.set(id, noteNew(typeof tx === 'string' ? tx : (store.notes[id] || {}).text || ''));
+    }
+    return kartki.get(id);
+  };
+  for (const w of [...Object.values(L1.wins), ...arr(L1.closed).map(c => c && c.win).filter(Boolean)]) {
+    if (w.type === 'notatki' && w.st?.note) w.st = { ...w.st, note: osobna(w.st.note) };
+    if (w.type !== 'sciana' || !Array.isArray(w.st?.notes)) continue;
+    const notes = w.st.notes.map(n => n?.id ? { ...n, id: osobna(n.id) } : n);
+    w.st = { ...w.st, notes };
+    // Na nadmuchanej Ścianie (30c-pole.js) kartka ma także miejsce w podziale i przypisanie do ramki.
+    const nad = w.st.nad;
+    if (!nad) continue;
+    const klucz = k => k.startsWith('n:') && kartki.has(k.slice(2)) ? 'n:' + kartki.get(k.slice(2)) : k;
+    const pole = u => !u ? u : typeof u === 'string' ? klucz(u) : u.r ? { ...u, d: pole(u.d) } : { ...u, a: pole(u.a), b: pole(u.b) };
+    w.st.nad = { ...nad };
+    if (nad.u) w.st.nad.u = pole(nad.u);
+    if (nad.dom) w.st.nad.dom = Object.fromEntries(Object.entries(nad.dom).map(([k, v]) => [klucz(k), v]));
+  }
 }
 /* „Powiel”, wherever it stands: a copy through and through */
 function powielPulpit(sp, L0 = sp.L) { const id = uid('u'); return addSpace(spaceName(sp) + ' ' + t('(kopia)'), glOsobno(remapLayout(L0, new Set(), store.views), null, new Map([[sp.id, id]])), sp.preset, sp.id, sp.purpose, false, id); }
