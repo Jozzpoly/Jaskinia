@@ -82,3 +82,25 @@ test('Dziewięć zapisanych układów po 12 KB. Drugie urządzenie otwiera każd
   }
   assert.ok(!k.mowi.some(([c]) => c === 'bez-tekstow' || c === 'za-duzy'));
 });
+
+test('Osobny układ z kopii bierze dawne teksty i wnętrze. Wspólna kartka zostaje wspólna tylko w odnodze', async () => {
+  const { k, O } = await start();
+  const n = k.noteNew('przed'), m = k.noteNew('wnętrze przed');
+  k.reka.okno('notatki', { note: n });
+  const w = k.reka.nowyWSrodku('Drugi');
+  k.reka.wejdz(w); k.reka.okno('notatki', { note: m }); k.reka.okno('notatki', { note: n }); k.reka.wyjdz();
+  const d = JSON.parse(JSON.stringify(k.store)), sp = d.spaces.find(s => s.id === O);
+  const pierwotne = JSON.stringify(d);
+  k.store.notes[n].text = 'teraz'; k.store.notes[m].text = 'wnętrze teraz';
+  const wSrodku = a => k.store.spaces.find(s => s.id === k.glWpisy(a)[0][1].p);
+  const oryginal = k.store.spaces.find(s => s.id === O);
+  const kopia = k.reka.zKopii(sp, d), wew = wSrodku(kopia);
+  assert.notEqual(wew.id, wSrodku(oryginal).id);
+  assert.equal(tekst(k, kopia), 'przed'); assert.equal(tekst(k, oryginal), 'teraz');
+  const kartki = Object.values(wew.L.wins).filter(x => x.type === 'notatki').map(x => x.st.note);
+  assert.ok(kartki.includes(kartka(k, kopia)));
+  assert.deepEqual(kartki.map(id => k.store.notes[id].text).sort(), ['przed', 'wnętrze przed']);
+  k.store.notes[kartka(k, kopia)].text = 'trzecia wersja';
+  assert.equal(tekst(k, oryginal), 'teraz'); assert.equal(k.store.notes[m].text, 'wnętrze teraz');
+  assert.equal(JSON.stringify(d), pierwotne);
+});

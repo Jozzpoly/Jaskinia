@@ -90,7 +90,7 @@ function strona(S, u, drzewo, sesja) {
       powiel(id, osobno = false) { const sp = store.spaces.find(x => x.id === id), L1 = remapLayout(sp.L, new Set(), store.views); return addSpace(spaceName(sp) + ' (kopia)', osobno ? glOsobno(L1) : L1, sp.preset, id, sp.purpose); },
       zapisz(id) { return saveSpaceState(store.spaces.find(x => x.id === id)); }, plik(id) { return exportText(id ? 'space' : 'all', store.spaces.find(x => x.id === id)); },
       ${sh.includes('function krokNowego(') ? 'kopia(id) { return krokNowego(store.cur, () => powielPulpit(store.spaces.find(x => x.id === id))); }, pusty() { return krokNowego(store.cur, () => addSpace("Pulpit", { tree: null, wins: {}, floats: [], closed: [], max: null, focus: null, stats: {}, podloga: nowaPodloga() })); },' : ''}
-      ${wzory ? 'zZapisu(id) { return openSaved(id); }, przywroc(z, id) { loadSavedInto(z, id); }, zPliku(tx) { importAdd(parseImport(tx)); return space; },' : ''}
+      ${wzory ? 'zKopii(sp, d) { return ukladZKopii(sp, d); }, zZapisu(id) { return openSaved(id); }, przywroc(z, id) { loadSavedInto(z, id); }, zPliku(tx) { importAdd(parseImport(tx)); return space; },' : ''}
     }; const P = ${nowa ? 'glPowloka()' : '{}'};
     return { reka, dod, POL, get store() { return store; }, get space() { return space; }, get L() { return L; }, setSpace, undo, redo, hist, deleteSpace, restoreTrash, persist, persistNow, noteNew, readBackups, domPrzyjmij, domWspolny, domBaza, lsSet, KEY_DOM, takeForeign, get lastText() { return lastText; }, pusty(v) { domPusty = v; }, scal(f) { scalPodloge = f; }, cofanieZapisz, ${nowa ? 'glWidoczne, glSciezka, glRodzic, glDaj, glWloz, glWyjmij, glCofa: typeof glCofa === "undefined" ? null : glCofa, glWpisy, GL,' : ''} addSpace };
   `;

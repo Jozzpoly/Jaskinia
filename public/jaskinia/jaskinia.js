@@ -7177,6 +7177,8 @@ const EN = {
   'Przywróć': 'Restore',
   'Przywróć całość': 'Restore everything',
   'Otwórz jeden układ z tej kopii jako nową zakładkę': 'Open one layout from this copy as a new tab',
+  'Osobne notatki i pulpity z kopii': 'Separate notes and desks from the backup',
+  'Bez zaznaczenia korzystasz z bieżących.': 'Leave unchecked to use the current ones.',
   'Weź jeden układ…': 'Take one layout…',
   'Jeszcze nie ma kopii.': 'No copies yet.',
   'Schowek ratunkowy': 'Rescue box',
@@ -13125,8 +13127,19 @@ const SET_SECTIONS = {
           h('div', { class: 'sl-main' }, h('b', { text: when2(b.at) }), h('small', { text: why(b.why) + ' · ' + tn(b.n || arr(b.data.spaces).length, 'układ', 'układy', 'układów') + ' · ' + arr(b.data.spaces).map(sp => sp.name).slice(0, 5).join(', ') })),
           h('div', { class: 'sl-acts' },
             h('button', { class: 'jk-tb', type: 'button', onclick: e => askPop(e.currentTarget, { text: t('Przywrócić całą Jaskinię z kopii z {0}? Obecny stan najpierw trafi do kopii, więc to też da się odwrócić.', when2(b.at)), ok: t('Przywróć'), okClass: '' }, () => restoreBackup(b.id)) }, t('Przywróć całość')),
-            h('button', { class: 'jk-tb', type: 'button', onclick: e => openMenu(e.currentTarget, [{ head: t('Otwórz jeden układ z tej kopii jako nową zakładkę') },
-              ...arr(b.data.spaces).map(sp => ({ label: sp.name, desc: tn(leafIds(sp.L.tree).length + arr(sp.L.floats).length, 'okno', 'okna', 'okien'), act: () => { const nl = validLayout(clone(sp.L), TYPES) ? remapLayout(clone(sp.L), new Set(), obj(b.data.views)) : null; if (nl) addSpace(sp.name, nl, sp.preset, null, sp.purpose || ''); } }))]) }, t('Weź jeden układ…'))))))
+            h('button', { class: 'jk-tb', type: 'button', onclick: e => {
+              const osobno = h('input', { type: 'checkbox' });
+              openMenu(e.currentTarget, [
+                { head: t('Otwórz jeden układ z tej kopii jako nową zakładkę') },
+                { wezel: h('label', { class: 'mi' }, h('span', { class: 'mi-i' }, osobno), h('span', { class: 'mi-l' },
+                  h('span', { text: t('Osobne notatki i pulpity z kopii') }), h('small', { text: t('Bez zaznaczenia korzystasz z bieżących.') }))) },
+                ...arr(b.data.spaces).map(sp => ({ label: sp.name, desc: tn(leafIds(sp.L.tree).length + arr(sp.L.floats).length, 'okno', 'okna', 'okien'), act: () => {
+                  if (osobno.checked) return ukladZKopii(sp, b.data);
+                  const nl = validLayout(clone(sp.L), TYPES) ? remapLayout(clone(sp.L), new Set(), obj(b.data.views)) : null;
+                  if (nl) addSpace(sp.name, nl, sp.preset, null, sp.purpose || '');
+                } })),
+              ]);
+            } }, t('Weź jeden układ…'))))))
           : h('p', { class: 'set-note', text: t('Jeszcze nie ma kopii.') })),
       resc.length ? setCard(t('Schowek ratunkowy'),
         h('p', { class: 'set-note', text: t('Dane, których Jaskinia nie umiała odczytać. Nie są usuwane. Skopiuj je i daj Claude: da się z nich odzyskać, co zostało.') }),
@@ -16895,9 +16908,17 @@ function openSaved(savedId) {
   const x = store.saved.find(s0 => s0.id === savedId);
   if (!x) return;
   if (x.kind === 'all') { restoreSavedAll(x); return; }
-  const nl = layoutFromSaved(x.data, true);
+  return otworzWlasnyUklad(x.name, x.space, x.data);
+}
+/* A desk taken from an automatic backup can branch just like a saved one. Its children, notes and window views come from that same point in time. */
+function ukladZKopii(sp, dane) {
+  const d = { ...sp, notes: dane.notes, views: dane.views, wnetrza: Object.fromEntries(arr(dane.spaces).filter(q => q && q.id).map(q => [q.id, q])) };
+  return otworzWlasnyUklad(sp.name, sp.id, d);
+}
+function otworzWlasnyUklad(name, sourceId, data) {
+  const nl = layoutFromSaved(data, true);
   if (!nl) { jtoast(t('Tego zapisu nie da się odczytać.')); return; }
-  const id = uid('u'); return krokNowego(store.cur, () => addSpace(x.name, glOsobno(nl, x.data, new Map(x.space ? [[x.space, id]] : [])), x.data.preset, null, x.data.purpose || '', false, id));
+  const id = uid('u'); return krokNowego(store.cur, () => addSpace(name, glOsobno(nl, data, new Map(sourceId ? [[sourceId, id]] : [])), data.preset, null, data.purpose || '', false, id));
 }
 /* a new desk is a step like any other: Ctrl+Z takes it away and goes back to where he was. Untouched, it just goes; with anything of his on it, it waits in the trash. Until 25 Dec Ctrl+Z said „Nie ma czego cofnąć” */
 const znakPulpitu = x => [x.name, x.purpose, pulpitOdcisk(x.L), obj(obj(obj(x.L.podloga).d).regula).tlo || 0, arr(x.L.closed).map(c => c.id)]; // whether his hand has been on a new desk
@@ -33386,7 +33407,7 @@ const glPowloka = () => ({
    „Powiel” and a new desk from a saved one gave a second picture of the same inner desk, so what he moved inside the copy moved in the first one as well. A copy gets its own ones, all the way down; a ring of desks is copied once.
    What lies inside goes into the saved one with it, because by then the inner desk may be long gone */
 function glWnetrza(L1, zn = {}) { for (const [, w] of glWpisy({ L: L1 })) { const sp = zn[w.p] ? null : glZnany(w.p); if (!sp) continue; zn[w.p] = { name: sp.name, purpose: sp.purpose || '', L: clone(sp.L) }; glWnetrza(sp.L, zn); } return zn; }
-const glPulpitZ = (p, z, views, zNotatkami = true) => { if (!z || !validLayout(z.L, TYPES)) return null; const sp = { id: p, name: uniqueName(String(z.name || t('Pulpit')).slice(0, 60)), preset: null, purpose: String(z.purpose || ''), L: remapLayout(z.L, new Set(), { ...store.views, ...obj(views) }) }; if (zNotatkami) for (const w of Object.values(sp.L.wins)) if (w.type === 'notatki') ensureNoteWin(store, w); store.spaces.push(sp); return sp; };
+const glPulpitZ = (p, z, views, zNotatkami = true) => { const l = z && z.L && clone(z.L); if (!validLayout(l, TYPES)) return null; const sp = { id: p, name: uniqueName(String(z.name || t('Pulpit')).slice(0, 60)), preset: null, purpose: String(z.purpose || ''), L: remapLayout(l, new Set(), { ...store.views, ...obj(views) }) }; if (zNotatkami) for (const w of Object.values(sp.L.wins)) if (w.type === 'notatki') ensureNoteWin(store, w); store.spaces.push(sp); return sp; };
 function glOsobno(L1, d = null, nowe = new Map(), kartki = new Map()) { // L1: a layout that stands nowhere yet; gives it back with pictures of new desks. d: the saved one or the file it came from; nowe: a desk → its copy, also the one L1 itself is made from, so a ring closes in the copy; kartki: a page of notes → its copy, null: the pages stay the ones they were (a file read in)
   const dod = glDod(L1), w1 = obj(d && d.wnetrza); if (kartki) notatkiOsobne(L1, obj(d && d.notes), kartki); for (const [id, w] of glWpisy({ L: L1 })) {
     if (!nowe.has(w.p)) { const p = uid('u'); nowe.set(w.p, p); const sp = glPulpitZ(p, w1[w.p], d && d.views, !kartki) || glPulpitZ(p, glZnany(w.p), d && d.views, !kartki); if (sp) glOsobno(sp.L, d, nowe, kartki); }
