@@ -8865,10 +8865,10 @@ const EN = {
   'Enter albo klik otwiera na wolnym miejscu. Przeciągnij, żeby postawić samemu.': 'Enter or click opens it on a free spot. Drag to place it yourself.', 'Pisz na karteczce': 'Write on a note',
   'Zaznacz coś na pulpicie, a tu stanie jego karta.': 'Select something on the desk, and its card will appear here.', 'wczoraj {0}': 'yesterday {0}', 'Jeszcze nic tu nie zapisałeś.': 'You haven\'t saved anything here yet.',
   'od Twojej wizyty: {0}': 'since your visit: {0}', 'Pokaż, które': 'Show which', 'Schowaj do następnej zmiany': 'Hide until the next change', 'Moja rodzina': 'My family',
-  'Zapisane układy i kosz są już prawie za duże, żeby przechodzić na drugie urządzenie: opróżnij kosz albo usuń stare układy.': 'Saved layouts and the bin are already almost too big to move to a second device: empty the bin or delete old layouts.',
+  'Układ i notatki zajmują {0} KiB z {1} KiB. Kolejne zmiany mogą wkrótce zostać tylko na tym urządzeniu.': 'Layout and notes use {0} KiB of {1} KiB. Further changes may soon stay on this device only.',
   'dom: {0}': 'house: {0}',
-  'Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zwykle długie notatki i zapisy „całej Jaskini” (Ustawienia → Zapisane układy).': 'Jaskinia weighs {0} KB, and the house takes at most 60 KB, so it stays only in this browser. The heaviest are the saves of “the whole Jaskinia” (Settings → Saved layouts).',
-  'dom: kopie ważą {0} KB, idą bez nich': 'house: copies weigh {0} KB, they go without them', 'dom: stan wczytany': 'house: state loaded', 'dom: stanu nie da się wczytać ({0})': 'house: state cannot be loaded ({0})',
+  'Układ i notatki zajmują {0} KiB. Limit zapisu to {1} KiB. Ostatnie zmiany są tylko w tej przeglądarce. Nie czyść jej danych.': 'Layout and notes use {0} KiB. The save limit is {1} KiB. Recent changes are only in this browser. Keep its site data.',
+  'Nowe kopie układu są tylko w tej przeglądarce ({0} KiB, limit {1} KiB). Poprzednie kopie w domu zostają.': 'New layout backups are only in this browser ({0} KiB, limit {1} KiB). Previous backups stay in the house.', 'dom: stan wczytany': 'house: state loaded', 'dom: stanu nie da się wczytać ({0})': 'house: state cannot be loaded ({0})',
   '{0} na Twoje słowo: otwórz „Czeka na Ciebie”': '{0} at your word: open “Waiting for you”', 'propozycja przyjęta: {0}': 'proposal accepted: {0}', 'propozycja odrzucona: {0}': 'proposal rejected: {0}',
   'Przyjęte: {0} od {1}. Leży teraz w domu.': 'Accepted: {0} from {1}. It now lies in the house.',
   'Odrzucone: propozycja od {0}. Zostaje w historii domu z Twoim powodem.': 'Rejected: proposal from {0}. It stays in the house\'s history with your reason.', 'To jest publikacja': 'This is a publication',
@@ -23984,12 +23984,12 @@ function domStanStart() {
       czytaj: () => get('/api/srodowisko/spis?rodzaj=stan-jaskini/1&gdzie.czyje=' + encodeURIComponent(czyje)).then(d => { const r = (Array.isArray(d.rzeczy) && d.rzeczy[0]) || null; if (!r) domPusty = true; return r; }),
       zapisz: (cialo, o) => { const body = JSON.stringify(cialo);
         return fetch(domApi('/api/srodowisko/ruch'), { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body,
-          keepalive: !!o.keepalive && body.length < 60000 }) // a keepalive request carries at most 64 KB
+          keepalive: !!o.keepalive && m.naWyjscie(body) }) // a keepalive request carries at most 64 KB
           .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) })); },
       pobierz: p => fetch(domApi(p), { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(async r => ({ status: r.status, odp: await r.json().catch(() => null) })),
       obszarDomyslny: () => get('/api/srodowisko/spis?rodzaj=obszar/1&gdzie.nazwa=' + encodeURIComponent('Twoja Jaskinia')).then(d => (d.rzeczy && d.rzeczy[0] && d.rzeczy[0].id) || null).catch(() => null),
       pamiec: { czytaj: () => { try { return obj(JSON.parse(lsGet(pm.KLUCZ) || '{}')); } catch { return {}; } }, pisz: x => lsSet(pm.KLUCZ, JSON.stringify(x)) },
-      powiedz: () => jtoast(t('Zapisane układy i kosz są już prawie za duże, żeby przechodzić na drugie urządzenie: opróżnij kosz albo usuń stare układy.'), { label: t('Pokaż'), act: () => openSettings('uklady') }, 12000),
+      powiedz: (_, x) => jtoast(t('Układ i notatki zajmują {0} KiB z {1} KiB. Kolejne zmiany mogą wkrótce zostać tylko na tym urządzeniu.', Math.ceil(x.bajtow / 1024), x.granica / 1024), { label: t('Pokaż'), act: () => openSettings('uklady') }, 12000),
     });
     domStan = m.stanWDomu({
       czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
@@ -24000,9 +24000,9 @@ function domStanStart() {
       zapisano: domWspolny,
       powiedz: (kod, x) => {
         logEv(t('dom: {0}', kod));
-        if (kod === 'za-duzy') jtoast(t('Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zwykle długie notatki i zapisy „całej Jaskini” (Ustawienia → Zapisane układy).', Math.round(x.bajtow / 1024)), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);
+        if (kod === 'za-duzy') jtoast(t('Układ i notatki zajmują {0} KiB. Limit zapisu to {1} KiB. Ostatnie zmiany są tylko w tej przeglądarce. Nie czyść jej danych.', Math.ceil(x.bajtow / 1024), x.granica / 1024), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);
         if (kod === 'bez-tekstow') jtoast(t('Zapisane układy ważą za dużo, żeby przejść całe na inne urządzenie. Długie notatki z nich ({0}) zostają tylko w tej przeglądarce, a reszta idzie jak zawsze.', x.zapisy.slice(0, 3).join(', ') + (x.zapisy.length > 3 ? '…' : '')), { label: t('Pokaż'), act: () => openSettings('uklady') }, 12000);
-        if (kod === 'kopie-za-duze') logEv(t('dom: kopie ważą {0} KB, idą bez nich', Math.round(x.bajtow / 1024)));
+        if (kod === 'kopie-za-duze') jtoast(t('Nowe kopie układu są tylko w tej przeglądarce ({0} KiB, limit {1} KiB). Poprzednie kopie w domu zostają.', Math.ceil(x.bajtow / 1024), x.granica / 1024), { label: t('Pokaż'), act: () => openSettings('uklady') }, 12000);
       },
     });
     document.addEventListener('jk:stan', () => domStan.brudne());
@@ -24011,6 +24011,7 @@ function domStanStart() {
     let reka = Date.now(); const wraca = e => { const cisza = Date.now() - reka; reka = Date.now(); if (cisza > 60000 && e.isTrusted !== false) domStan.dogladnij(); };
     for (const n of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(n, wraca, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { reka = Date.now(); domStan.dogladnij(10000); } });
+    addEventListener('online', () => { if (!document.hidden && (domStan.stan.brudne || domStan.stan.wLocie)) domStan.dogladnij(); });
     addEventListener('pagehide', () => domStan.schowaj());
     domStan.start().then(() => logEv(t('dom: stan wczytany'))).finally(domStanJuz);
   }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', bezSieci(e).slice(0, 80))); }).finally(() => { domStanRusza = false; });
