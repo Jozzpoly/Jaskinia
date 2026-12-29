@@ -190,8 +190,19 @@ const SET_SECTIONS = {
           h('div', { class: 'sl-main' }, h('b', { text: when2(b.at) }), h('small', { text: why(b.why) + ' · ' + tn(b.n || arr(b.data.spaces).length, 'układ', 'układy', 'układów') + ' · ' + arr(b.data.spaces).map(sp => sp.name).slice(0, 5).join(', ') })),
           h('div', { class: 'sl-acts' },
             h('button', { class: 'jk-tb', type: 'button', onclick: e => askPop(e.currentTarget, { text: t('Przywrócić całą Jaskinię z kopii z {0}? Obecny stan najpierw trafi do kopii, więc to też da się odwrócić.', when2(b.at)), ok: t('Przywróć'), okClass: '' }, () => restoreBackup(b.id)) }, t('Przywróć całość')),
-            h('button', { class: 'jk-tb', type: 'button', onclick: e => openMenu(e.currentTarget, [{ head: t('Otwórz jeden układ z tej kopii jako nową zakładkę') },
-              ...arr(b.data.spaces).map(sp => ({ label: sp.name, desc: tn(leafIds(sp.L.tree).length + arr(sp.L.floats).length, 'okno', 'okna', 'okien'), act: () => { const nl = validLayout(clone(sp.L), TYPES) ? remapLayout(clone(sp.L), new Set(), obj(b.data.views)) : null; if (nl) addSpace(sp.name, nl, sp.preset, null, sp.purpose || ''); } }))]) }, t('Weź jeden układ…'))))))
+            h('button', { class: 'jk-tb', type: 'button', onclick: e => {
+              const osobno = h('input', { type: 'checkbox' });
+              openMenu(e.currentTarget, [
+                { head: t('Otwórz jeden układ z tej kopii jako nową zakładkę') },
+                { wezel: h('label', { class: 'mi' }, h('span', { class: 'mi-i' }, osobno), h('span', { class: 'mi-l' },
+                  h('span', { text: t('Osobne notatki i pulpity z kopii') }), h('small', { text: t('Bez zaznaczenia korzystasz z bieżących.') }))) },
+                ...arr(b.data.spaces).map(sp => ({ label: sp.name, desc: tn(leafIds(sp.L.tree).length + arr(sp.L.floats).length, 'okno', 'okna', 'okien'), act: () => {
+                  if (osobno.checked) return ukladZKopii(sp, b.data);
+                  const nl = validLayout(clone(sp.L), TYPES) ? remapLayout(clone(sp.L), new Set(), obj(b.data.views)) : null;
+                  if (nl) addSpace(sp.name, nl, sp.preset, null, sp.purpose || '');
+                } })),
+              ]);
+            } }, t('Weź jeden układ…'))))))
           : h('p', { class: 'set-note', text: t('Jeszcze nie ma kopii.') })),
       resc.length ? setCard(t('Schowek ratunkowy'),
         h('p', { class: 'set-note', text: t('Dane, których Jaskinia nie umiała odczytać. Nie są usuwane. Skopiuj je i daj Claude: da się z nich odzyskać, co zostało.') }),

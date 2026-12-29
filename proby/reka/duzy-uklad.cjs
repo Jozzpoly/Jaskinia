@@ -71,6 +71,30 @@ const assert = require('node:assert/strict');
     const trzecie = await otworz();
     await trzecie.waitForFunction(([x,y]) => window.__JASK.store.notes[x]?.text.endsWith('Dopisek z A') && window.__JASK.store.notes[y]?.text === 'W tym czasie na B', [id,bid], {timeout: 15000});
     console.log('TAK po przerwanym zapisie i powrocie A trzeci profil widzi obie zmiany');
+    // Obie wersje muszą być do ręki, również gdy mają ten sam identyfikator notatki.
+    await trzecie.evaluate(() => window.__JASK.openSettings('kopie'));
+    await trzecie.getByRole('button', { name: 'Zrób kopię teraz' }).first().click();
+    const ile = await trzecie.evaluate(id => {
+      const j = window.__JASK;
+      j.noteSet(id, 'Obecna treść zostaje'); j.persistNow();
+      return j.store.spaces.length;
+    }, id);
+    await trzecie.getByRole('button', { name: 'Weź jeden układ…' }).first().click();
+    const wybor = trzecie.locator('.jk-menu input[type=checkbox]');
+    assert.equal(await wybor.isChecked(), false);
+    await wybor.check();
+    await trzecie.getByRole('menuitem').filter({ hasText: 'Przegląd' }).first().click();
+    const osobno = () => trzecie.waitForFunction(([id, n, tekst]) => {
+      const j = window.__JASK, w = Object.values(j.L.wins).find(x => x.type === 'notatki');
+      return j.store.spaces.length === n + 1 && j.store.notes[id]?.text === 'Obecna treść zostaje'
+        && w && w.st.note !== id && j.store.notes[w.st.note]?.text === tekst + 'Dopisek z A';
+    }, [id, ile, tekst], { timeout: 9000 });
+    await osobno();
+    await trzecie.keyboard.press('Control+z');
+    await trzecie.waitForFunction(n => window.__JASK.store.spaces.length === n, ile, { timeout: 8000 });
+    await trzecie.keyboard.press('Control+y');
+    await osobno();
+    console.log('TAK obie wersje obok siebie, cofnięcie i ponowienie');
     assert.deepEqual(bledy, []);
     console.log('TAK okno i cały tekst na drugim urządzeniu, bez błędów strony');
   } finally { await b.close(); }

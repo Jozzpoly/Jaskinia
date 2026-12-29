@@ -2997,9 +2997,17 @@ function openSaved(savedId) {
   const x = store.saved.find(s0 => s0.id === savedId);
   if (!x) return;
   if (x.kind === 'all') { restoreSavedAll(x); return; }
-  const nl = layoutFromSaved(x.data, true);
+  return otworzWlasnyUklad(x.name, x.space, x.data);
+}
+/* A desk taken from an automatic backup can branch just like a saved one. Its children, notes and window views come from that same point in time. */
+function ukladZKopii(sp, dane) {
+  const d = { ...sp, notes: dane.notes, views: dane.views, wnetrza: Object.fromEntries(arr(dane.spaces).filter(q => q && q.id).map(q => [q.id, q])) };
+  return otworzWlasnyUklad(sp.name, sp.id, d);
+}
+function otworzWlasnyUklad(name, sourceId, data) {
+  const nl = layoutFromSaved(data, true);
   if (!nl) { jtoast(t('Tego zapisu nie da się odczytać.')); return; }
-  const id = uid('u'); return krokNowego(store.cur, () => addSpace(x.name, glOsobno(nl, x.data, new Map(x.space ? [[x.space, id]] : [])), x.data.preset, null, x.data.purpose || '', false, id));
+  const id = uid('u'); return krokNowego(store.cur, () => addSpace(name, glOsobno(nl, data, new Map(sourceId ? [[sourceId, id]] : [])), data.preset, null, data.purpose || '', false, id));
 }
 /* a new desk is a step like any other: Ctrl+Z takes it away and goes back to where he was. Untouched, it just goes; with anything of his on it, it waits in the trash. Until 25 Dec Ctrl+Z said „Nie ma czego cofnąć” */
 const znakPulpitu = x => [x.name, x.purpose, pulpitOdcisk(x.L), obj(obj(obj(x.L.podloga).d).regula).tlo || 0, arr(x.L.closed).map(c => c.id)]; // whether his hand has been on a new desk

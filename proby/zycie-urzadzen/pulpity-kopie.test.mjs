@@ -82,3 +82,49 @@ test('Dziewięć zapisanych układów po 12 KB. Drugie urządzenie otwiera każd
   }
   assert.ok(!k.mowi.some(([c]) => c === 'bez-tekstow' || c === 'za-duzy'));
 });
+
+test('Osobny układ z kopii bierze dawne teksty i wnętrze. Wspólna kartka zostaje wspólna tylko w odnodze', async () => {
+  const { k, O } = await start();
+  const n = k.noteNew('przed'), m = k.noteNew('wnętrze przed');
+  k.reka.okno('notatki', { note: n });
+  const w = k.reka.nowyWSrodku('Drugi');
+  k.reka.wejdz(w); k.reka.okno('notatki', { note: m }); k.reka.okno('notatki', { note: n }); k.reka.wyjdz();
+  const d = JSON.parse(JSON.stringify(k.store)), sp = d.spaces.find(s => s.id === O);
+  const pierwotne = JSON.stringify(d);
+  k.store.notes[n].text = 'teraz'; k.store.notes[m].text = 'wnętrze teraz';
+  const wSrodku = a => k.store.spaces.find(s => s.id === k.glWpisy(a)[0][1].p);
+  const oryginal = k.store.spaces.find(s => s.id === O);
+  const kopia = k.reka.zKopii(sp, d), wew = wSrodku(kopia);
+  assert.notEqual(wew.id, wSrodku(oryginal).id);
+  assert.equal(tekst(k, kopia), 'przed'); assert.equal(tekst(k, oryginal), 'teraz');
+  const kartki = Object.values(wew.L.wins).filter(x => x.type === 'notatki').map(x => x.st.note);
+  assert.ok(kartki.includes(kartka(k, kopia)));
+  assert.deepEqual(kartki.map(id => k.store.notes[id].text).sort(), ['przed', 'wnętrze przed']);
+  k.store.notes[kartka(k, kopia)].text = 'trzecia wersja';
+  assert.equal(tekst(k, oryginal), 'teraz'); assert.equal(k.store.notes[m].text, 'wnętrze teraz');
+  assert.equal(JSON.stringify(d), pierwotne);
+});
+
+test('Kartka na Ścianie wziętej z kopii i w Notatkach pozostaje jedną osobną kartką. Ręczne podziały pamiętają obie', async () => {
+  const { k, O } = await start();
+  const n = k.noteNew('przed'), m = k.noteNew('tylko na ścianie');
+  k.reka.okno('notatki', { note: n });
+  const sciana = sp => Object.values(sp.L.wins).find(x => x.type === 'sciana').st;
+  const pole = (a, b) => ({
+    u: { o: 'x', p: .34, a: 'n:' + a, b: { r: 'f:1', d: { o: 'y', a: 'n:' + b, b: 'c:projekt' } } },
+    dom: { ['n:' + b]: { r: 'f:1', s: null }, 'c:projekt': { r: 'f:1', s: null } },
+  });
+  const notes = [n, m].map((id, i) => ({ id, x: i * 320, y: 1, w: 200, h: 150 }));
+  k.reka.okno('sciana', { notes, nad: pole(n, m) });
+  const d = JSON.parse(JSON.stringify(k.store)), sp = d.spaces.find(s => s.id === O);
+  k.store.notes[n].text = 'dziś'; k.store.notes[m].text = 'później';
+  const kopia = k.reka.zKopii(sp, d), st = sciana(kopia);
+  const [a, b] = st.notes.map(x => x.id);
+  assert.notEqual(a, n); assert.notEqual(b, m); assert.equal(a, kartka(k, kopia));
+  assert.equal(k.store.notes[a].text, 'przed'); assert.equal(k.store.notes[b].text, 'tylko na ścianie');
+  assert.equal(st.notes[1].x, 320);
+  assert.deepEqual(JSON.parse(JSON.stringify(st.nad)), pole(a, b));
+  k.store.notes[a].text = 'odnoga';
+  assert.equal(tekst(k, kopia), 'odnoga'); assert.equal(k.store.notes[n].text, 'dziś');
+  assert.deepEqual(sciana(sp).nad, pole(n, m));
+});

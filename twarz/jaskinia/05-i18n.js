@@ -330,6 +330,8 @@ const EN = {
   'Przywróć': 'Restore',
   'Przywróć całość': 'Restore everything',
   'Otwórz jeden układ z tej kopii jako nową zakładkę': 'Open one layout from this copy as a new tab',
+  'Osobne notatki i pulpity z kopii': 'Separate notes and desks from the backup',
+  'Bez zaznaczenia korzystasz z bieżących.': 'Leave unchecked to use the current ones.',
   'Weź jeden układ…': 'Take one layout…',
   'Jeszcze nie ma kopii.': 'No copies yet.',
   'Schowek ratunkowy': 'Rescue box',
