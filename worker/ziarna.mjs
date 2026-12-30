@@ -476,7 +476,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         szer: { typ: 'liczba', opis: 'szerokość jako część szerokości obszaru okien, od 0 do 1' },
         wys: { typ: 'liczba', opis: 'wysokość jako część wysokości obszaru okien, od 0 do 1' },
       } }),
-    k('plik', { dla: 'plik/1', tytul: 'nazwa', opis: 'Plik: duża treść (krój pisma, obraz, dźwięk), której bajty leżą poza rzeczą jako niezmienny zapis. Rzecz niesie wskazanie: odcisk zapisu (cecha tresc), typ i rozmiar. Treść pliku jest niezmienna: nowe bajty to nowy plik, zmieniać można nazwę i opis; kto wskazuje plik razem z odciskiem, dostaje zawsze te same bajty, także po odłożeniu pliku. Bajty: GET /api/srodowisko/bajty?rzecz=<id>.',
+    k('plik', { dla: 'plik/1', tytul: 'nazwa', opis: 'Plik: duża treść (krój pisma, obraz, krótkie wideo, dźwięk), której bajty leżą poza rzeczą jako niezmienny zapis. Rzecz niesie wskazanie: odcisk zapisu (cecha tresc), typ i rozmiar. Treść pliku jest niezmienna: nowe bajty to nowy plik, zmieniać można nazwę i opis; kto wskazuje plik razem z odciskiem, dostaje zawsze te same bajty, także po odłożeniu pliku. Bajty: GET /api/srodowisko/bajty?rzecz=<id>.',
       cechy: {
         nazwa: { typ: 'tekst', wymagana: true },
         typ: { typ: 'wybor', wymagana: true, wartosci: Object.keys(TYPY_PLIKOW), opis: 'typ treści; strony i obrazy ze skryptem nie są plikami (kod wchodzi jako gość)' },

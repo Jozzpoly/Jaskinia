@@ -9090,7 +9090,7 @@ const EN = {
   'Pójdą też Twoje słowa przy krokach:': 'Your words at the steps will go too:', 'Popraw słowo przy tym kroku': 'Change the word at this step', 'Powiedz, jak poszło: stanie przy tym kroku i pójdzie, gdy oddasz': 'Say how it went: it stays at this step and goes when you hand it back',
   'dopisz słowo': 'add a word', 'Słowo przy kroku: {0}': 'A word at the step: {0}', 'Jak poszło?': 'How did it go?', 'słowo przy kroku': 'a word at a step', 'usunięte słowo przy kroku': 'a word at a step removed',
   'wczoraj': 'yesterday', '{0} mies. temu': '{0} months ago', 'ponad rok temu': 'over a year ago', '{0} roku temu': x => String(x).replace(',', '.') + ' years ago', 'nr {0}': 'no. {0}', 'ostatnia zmiana': 'last change', 'do zagrania': 'to play',
-  'Tego tu nie wyślę: {0}. W Rozmowie idą obrazy; model albo dźwięk zostaw w oknie, które go czyta.': 'I will not send this here: {0}. A talk takes pictures; leave a model or a sound in the window that reads it.', 'Plik, którego nie umiem tu pokazać': 'A file I cannot show here', 'Rysunek, którego przeglądarka nie umie narysować': 'A drawing the browser cannot draw', 'Obraz od: {0}': 'Picture from: {0}', 'Zobacz w całości': 'See it whole', 'Otwórz osobno': 'Open on its own', 'Poprzedni obraz': 'Previous picture', 'Następny obraz': 'Next picture', 'Obraz z Rozmowy': 'Picture from the talk', 'przeglądarka nie umie otworzyć „{0}”': 'the browser cannot open “{0}”', 'obraz': 'picture', 'ten obraz nie mieści się w domu (najwyżej 5 MB)': 'this picture does not fit in the house (5 MB at most)', 'Nie wysyłaj: {0}': 'Do not send: {0}', 'Nie wysyłaj': 'Do not send', 'Zobaczy to każdy, kto wejdzie do Jaskini.': 'Everyone who enters Jaskinia will see it.', 'Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.': 'The owner leaves pictures in the house. You can go on writing text.', 'Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 5 MB. Wyślij klatkę albo dwie.': 'Recordings do not fit here yet: the house takes files up to 5 MB. Send a frame or two.', 'Do jednego słowa idzie najwyżej {0} obrazów.': 'One word takes {0} pictures at most.', 'Dodaj obraz (albo wklej go przez Ctrl+V, albo upuść na rozmowę)': 'Add a picture (or paste it with Ctrl+V, or drop it on the talk)', 'Dodaj obraz': 'Add a picture', 'Przygotowuję obraz…': 'Making the picture ready…', 'Słowo nie poszło: {0}. Tekst został w polu.': 'The word did not go: {0}. The text stays in the field.',
+  'Tego tu nie wyślę: {0}. W Rozmowie idą obrazy; model albo dźwięk zostaw w oknie, które go czyta.': 'I will not send this here: {0}. A talk takes pictures; leave a model or a sound in the window that reads it.', 'Tego tu nie wyślę: {0}. W Rozmowie idą obrazy i krótkie wideo MP4/WebM; model albo dźwięk zostaw w oknie, które go czyta.': 'I will not send this here: {0}. A talk takes pictures and short MP4/WebM clips; leave a model or a sound in the window that reads it.', 'Plik, którego nie umiem tu pokazać': 'A file I cannot show here', 'Rysunek, którego przeglądarka nie umie narysować': 'A drawing the browser cannot draw', 'Obraz od: {0}': 'Picture from: {0}', 'Wideo od: {0}': 'Video from: {0}', 'Klip: {0}': 'Clip: {0}', 'wideo': 'video', 'Prędkość {0}': 'Speed {0}', 'Poprzednia klatka': 'Previous frame', 'Następna klatka': 'Next frame', '−1 kl.': '−1 f', '+1 kl.': '+1 f', 'Wstaw bieżący czas w odpowiedź': 'Insert current time into the reply', 'czas': 'time', 'Zobacz w całości': 'See it whole', 'Otwórz osobno': 'Open on its own', 'Poprzedni obraz': 'Previous picture', 'Następny obraz': 'Next picture', 'Obraz z Rozmowy': 'Picture from the talk', 'Nagranie z Rozmowy': 'Clip from the talk', 'przeglądarka nie umie otworzyć „{0}”': 'the browser cannot open “{0}”', 'obraz': 'picture', 'ten obraz nie mieści się w domu (najwyżej 5 MB)': 'this picture does not fit in the house (5 MB at most)', 'ten film ma {0}, a dom bierze pliki do 5 MB': 'this clip is {0}, and the house takes files up to 5 MB', 'Nie wysyłaj: {0}': 'Do not send: {0}', 'Nie wysyłaj': 'Do not send', 'Zobaczy to każdy, kto wejdzie do Jaskini.': 'Everyone who enters Jaskinia will see it.', 'Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.': 'The owner leaves pictures in the house. You can go on writing text.', 'Obrazy i wideo zostawia w domu właściciel. Tekst możesz pisać dalej.': 'The owner leaves pictures and videos in the house. You can go on writing text.', 'Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 5 MB. Wyślij klatkę albo dwie.': 'Recordings do not fit here yet: the house takes files up to 5 MB. Send a frame or two.', 'Nagranie musi być w MP4 albo WebM do 5 MB (ten plik: {0}).': 'A clip must be MP4 or WebM up to 5 MB (this file: {0}).', 'Do jednego słowa idzie najwyżej {0} obrazów.': 'One word takes {0} pictures at most.', 'Do jednego słowa idzie najwyżej {0} plików.': 'One word takes {0} files at most.', 'Dodaj obraz (albo wklej go przez Ctrl+V, albo upuść na rozmowę)': 'Add a picture (or paste it with Ctrl+V, or drop it on the talk)', 'Dodaj obraz albo wideo MP4/WebM (Ctrl+V lub upuść na rozmowę)': 'Add a picture or MP4/WebM video (Ctrl+V or drop on the talk)', 'Dodaj obraz': 'Add a picture', 'Dodaj obraz albo wideo': 'Add a picture or video', 'Przygotowuję obraz…': 'Making the picture ready…', 'Przygotowuję plik…': 'Making the file ready…', 'obrazek albo wideo do tego słowa': 'a picture or video for this word', 'obrazy i wideo zostawia w domu właściciel': 'the owner leaves pictures and videos in the house', 'Słowo nie poszło: {0}. Tekst został w polu.': 'The word did not go: {0}. The text stays in the field.',
   // 26 Dec 2026: one place for his projects
   ' i ': ' and ', '{0} pokazują te same projekty co Start. Zdjąć obie zakładki?': '{0} show the same projects as Start. Take both tabs off?', '{0} pokazuje te same projekty co Start. Zdjąć tę zakładkę?': '{0} shows the same projects as Start. Take the tab off?',
   'Zdejmij': 'Take off', 'zdjęte zakładki: {0}': 'tabs taken off: {0}', '{0}: w koszu. Zostaje Start.': '{0}: in the trash. Start stays.',
@@ -19921,7 +19921,7 @@ async function oknoPlikWez(e, id) {
    asks him itself, each time, and says who will see it: the file lies where the work lies, and with no work in the house it lies in the open. A house that does
    not say where the work lies keeps the file here: it must not end up in front of more people than the work. A guest of this page leaves nothing */
 const OKNO_WGRYWA = 5000000, oknoRozmiar = n => (n < 1e6 ? Math.max(1, Math.round(n / 1000)) + ' KB' : (n / 1e6).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { maximumFractionDigits: 1 }) + ' MB');
-const oknoTypPliku = u8 => { const h16 = [...u8.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join(''), z = [['image/png', '89504e47'], ['image/jpeg', 'ffd8ff'], ['image/gif', '47494638'], ['audio/ogg', '4f676753'], ['audio/mpeg', '494433'], ['audio/mpeg', 'fffb']].find(x => h16.startsWith(x[1])); return z ? z[0] : h16.startsWith('52494646') ? ({ '57454250': 'image/webp', '57415645': 'audio/wav' }[h16.slice(16)] || 'application/octet-stream') : 'application/octet-stream'; };
+const oknoTypPliku = u8 => { const h16 = [...u8.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join(''), z = [['image/png', '89504e47'], ['image/jpeg', 'ffd8ff'], ['image/gif', '47494638'], ['video/webm', '1a45dfa3'], ['audio/ogg', '4f676753'], ['audio/mpeg', '494433'], ['audio/mpeg', 'fffb']].find(x => h16.startsWith(x[1])); if (z) return z[0]; if (h16.slice(8, 16) === '66747970') return h16.slice(16, 24) === '61766966' || h16.slice(16, 24) === '61766973' ? 'image/avif' : 'video/mp4'; return h16.startsWith('52494646') ? ({ '57454250': 'image/webp', '57415645': 'audio/wav' }[h16.slice(16)] || 'application/octet-stream') : 'application/octet-stream'; };
 async function plikDoDomu(u8, nazwa, gdzie = { obszar: null }, op = uid('plik-dom-').replace(/[^A-Za-z0-9_-]/g, '')) { // one file of his into the house; gives its id. Only after his yes: whoever may see the house may take it
   const wyslij = async (sciezka, co) => { const r = await fetch(new URL(sciezka, location.href).href, { method: 'POST', cache: 'no-store', ...co, signal: AbortSignal.timeout(60000) }), x = await r.json().catch(() => null); if (!r.ok || !x || x.ok === false) throw new Error((x && (x.blad || x.error)) || r.status); return x; };
   const z = await wyslij('/api/srodowisko/bajty?op=' + op + '-b', { headers: { 'content-type': 'application/octet-stream' }, body: u8 });
@@ -25281,7 +25281,7 @@ function rzTeSame(stary, nowy) {
   const te = [...nowy.children].map(x => { const o = html.get(mowi(x))?.shift(); if (o) wolne.delete(o); return o || x; });
   return te.map(x => {
     if (x.parentNode !== nowy) return x;
-    const id = pierwsze(x), o = [...wolne].find(y => (id ? pierwsze(y) === id : x.id && y.id === x.id && y.querySelector('.rz-wyb'))); if (!o) return x;
+    const id = pierwsze(x), o = [...wolne].find(y => (id ? pierwsze(y) === id : x.id && y.id === x.id && (y.querySelector('.rz-wyb') || (y.dataset.w === x.dataset.w && [...y.querySelectorAll('video')].some(v => !v.paused || v.currentTime > 0 || v.playbackRate !== 1))))); if (!o) return x;
     wolne.delete(o); if (id) rzUstawDzieci(o.lastChild, rzTeSame(o.lastChild, x.lastChild)); return o;
   });
 }
@@ -25662,7 +25662,15 @@ function renderRozmowa(box, c) {
     const el = h('div', { class: 'rz-s' + (dlugie ? ' zw' : ''), id: 'rz-' + s.id, 'data-id': s.id, 'data-w': s.wersja }); // its version: what the buttons under it hold
     if (na && poprzednie !== na.id) el.append(cytat(na));
     if (rzUsuniete(s)) { el.append(...rzPoUsunietym(s)); return el; } // 55h-popraw.js
-    const obrazy = obPodSlowem(s); // 55j-obrazy.js
+    const naMoment = czas => {
+      odp = s; if (w.doCiebie) zachowajPozycje(); stan.przewin = false; stan.wymus = true; rysuj();
+      const ta = stol.querySelector('.rz-in'); if (!ta) return;
+      const znacznik = '[' + (Number.isFinite(czas) && czas >= 0 ? czas : 0).toFixed(2) + 's] ';
+      const v = ta.value; ta.value = v + (v && !/\s$/.test(v) ? ' ' : '') + znacznik;
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      ta.focus(); ta.setSelectionRange?.(ta.value.length, ta.value.length);
+    };
+    const obrazy = obPodSlowem(s, { naMoment }); // 55j-obrazy.js
     if (!obrazy || s.cechy.tresc !== OB_BEZ_SLOW) el.append(h('div', { class: 'rz-tx' }, rzTresc(s.cechy.tresc)));
     if (obrazy) el.append(obrazy);
     const kogo = w.doCiebie && arr(s.cechy.wola).every(wlCzyWlasciciel) ? null : wlPozaTrescia(s); // 55f-wolanie.js
@@ -27213,13 +27221,14 @@ document.addEventListener('jk:wlasciciel', doCiebieStart); // he came in through
    A drawing is shown only as an <img>: there the browser runs no script in it and lets it load nothing from outside.
    What he sends lies where the word lies, so everybody who may read the word sees it; the strip over the field says so before he sends. A photograph is drawn anew before it goes, so
    the place and the hour a telephone writes into it stay with him. A picture bigger than one file of the house (5 MB) becomes WebP, and smaller only when that is not enough.
-   Films do not fit yet: they need a store of their own. */
+   Short MP4/WebM clips up to 5 MB go straight into the talk too (30 Dec 2026): inline player with 0.25×/0.5×/1× slow-mo, ±1 frame stepping and [time] reply right in the thread. Longer films still need a store of their own. */
 ICONS.t_obraz = 'M2.5 3.5h11v9h-11z M2.5 11l3.2-3.4 2.4 2.4 2-1.8 3.4 3 M10.4 6.2h.1';
 const OB_NAJWIECEJ = 6, OB_RYSUNEK_ZNAKOW = 40000, OB_BOK = 2560, OB_BEZ_SLOW = '(obraz)';
-const OB_CZEKA = new Map();                                // the key of a draft → the pictures waiting over its field, for this page only
-const OB_ROBI = new Map();                                 // the same key → the pictures still being made ready: a big one takes a second, and Enter may come first (Krzemień, 26 Dec)
+const OB_CZEKA = new Map();                                // the key of a draft → the pictures/clips waiting over its field, for this page only
+const OB_ROBI = new Map();                                 // the same key → the files still being made ready: a big one takes a second, and Enter may come first (Krzemień, 26 Dec)
 const OB_NIE = new Set(), OB_MIARY = new Map();            // what did not load, and how big the others are: known after the first drawing, kept so that the next one is the same and nothing blinks
-const obZly = (co) => t('Tego tu nie wyślę: {0}. W Rozmowie idą obrazy; model albo dźwięk zostaw w oknie, które go czyta.', co);
+const OB_WIDEO = new Set(), OB_BADA = new Set();           // files whose bytes proved to be video/mp4 or video/webm (checked once on <img> error via 1-byte Range, zero extra traffic for images)
+const obZly = (co) => t('Tego tu nie wyślę: {0}. W Rozmowie idą obrazy i krótkie wideo MP4/WebM; model albo dźwięk zostaw w oknie, które go czyta.', co);
 
 /* <obrazy> (worker/obrazy-w-slowie.test.mjs) */
 /* the text of a drawing as an address for <img>; null: this is not a drawing */
@@ -27233,8 +27242,8 @@ function obZeSlowa(cechy, id = '') {
   const pliki = (Array.isArray(cechy && cechy.pliki) ? cechy.pliki : []).filter(x => typeof x === 'string' && /^[0-9a-z]{26}$/.test(x)).slice(0, 12), rys = obAdresRysunku(cechy && cechy.rysunek);
   return [...pliki.map(x => ({ klucz: x, src: '/api/srodowisko/bajty?rzecz=' + x, plik: x })), ...(rys ? [{ klucz: 'r:' + id + ':' + rys.length, src: rys, plik: null }] : [])];
 }
-/* what of the clipboard or a drop is a picture for the talk. Text copied from a page or from Word brings a picture of itself along: then the text goes, as he expects */
-const obZSchowka = (dt) => (dt && !String(dt.getData('text/plain') || '').trim() ? [...(dt.files || [])].filter(f => /^image\//.test(f.type)) : []);
+/* what of the clipboard or a drop is a picture or a short clip for the talk. Text copied from a page or from Word brings a picture of itself along: then the text goes, as he expects */
+const obZSchowka = (dt) => (dt && !String(dt.getData('text/plain') || '').trim() ? [...(dt.files || [])].filter(f => /^image\/|^video\/(mp4|webm)$/.test(f.type)) : []);
 /* </obrazy> */
 
 function obStyl() {
@@ -27245,10 +27254,21 @@ function obStyl() {
 .ob-k:hover{border-color:var(--ink-3)}.ob-k:focus-visible{outline:2px solid var(--hand)}
 .ob-k img{display:block;height:100%;min-width:60px;max-width:100%;object-fit:contain}
 .ob-k.ob-m{height:auto;width:calc(var(--ob-h)*var(--ob-r));aspect-ratio:var(--ob-r);min-width:44px;min-height:30px}.ob-k.ob-m img{width:100%;height:100%;min-width:0}.ob-k.ob-male{--ob-h:min(160px,30vh)}.ob-k.ob-male img{image-rendering:pixelated}
+.ob-v{display:flex;flex-direction:column;max-width:100%;width:min(100%,560px);border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--plate)}
+.rz.jeden .ob-v{width:min(100%,380px)}
+.ob-vid{display:block;width:100%;max-height:min(380px,50vh);background:#000}
+.rz.jeden .ob-vid{max-height:min(240px,36vh)}
+.ob-v-bar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 6px;border-top:1px solid var(--rule);background:var(--plate);font-size:11.5px;color:var(--ink-2)}
+.ob-v-bar button{all:unset;box-sizing:border-box;padding:2px 6px;border-radius:5px;cursor:pointer;color:var(--ink-2);background:var(--ground);border:1px solid var(--rule);font-variant-numeric:tabular-nums;line-height:1.35}
+.ob-v-bar button:hover{color:var(--ink);border-color:var(--ink-3)}
+.ob-v-bar button.on{color:var(--ink);border-color:var(--hand);background:color-mix(in srgb,var(--hand) 16%,var(--plate))}
+.ob-v-bar button:focus-visible{outline:2px solid var(--hand)}
+.ob-v-t{margin-left:auto;padding:0 4px;font-variant-numeric:tabular-nums;color:var(--ink-3)}
 .ob-nie{font-size:12.5px;color:var(--ink-3)}
 .rz-te>.ob-wt{display:block;height:48px;margin:3px 0 2px}.ob-wt img{display:block;height:100%;max-width:100%;border-radius:5px;object-fit:cover;object-position:left}
+.rz-te>.ob-wt-v{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;margin:3px 0 2px;border-radius:5px;font-size:11.5px;color:var(--ink-2);background:var(--plate-2);border:1px solid var(--rule)}
 .ob-czeka{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px!important;font-size:12px;color:var(--ink-3)}.ob-czeka[hidden]{display:none}
-.ob-cz{position:relative;flex:none;height:60px;border:1px solid var(--rule-2);border-radius:7px;overflow:hidden;background:var(--plate)}.ob-cz img{display:block;height:100%;min-width:40px;max-width:150px;object-fit:contain}
+.ob-cz{position:relative;flex:none;height:60px;border:1px solid var(--rule-2);border-radius:7px;overflow:hidden;background:var(--plate)}.ob-cz img,.ob-cz video{display:block;height:100%;min-width:40px;max-width:150px;object-fit:contain}
 .ob-cz button{all:unset;position:absolute;top:2px;right:2px;box-sizing:border-box;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;background:var(--ground);color:var(--ink);cursor:pointer;opacity:.85}.ob-cz button:hover{opacity:1}.ob-cz button:focus-visible{outline:2px solid var(--hand)}
 .jk.phone .ob-cz button{width:30px;height:30px}
 .ob-dodaj{all:unset;position:absolute;z-index:3;right:32px;bottom:1px;box-sizing:border-box;display:grid;place-items:center;width:28px;height:26px;margin:2px;border-radius:7px;cursor:pointer;color:var(--ink-3)}.ob-dodaj:hover{color:var(--ink);background:var(--plate-2)}.ob-dodaj:focus-visible{outline:2px solid var(--ink)}
@@ -27257,51 +27277,114 @@ function obStyl() {
 @container pole (max-width:230px){.ob-dodaj{display:none}.rz-wiersz:has(>.ob-dodaj) textarea{padding-right:34px}}
 .rz-pisz.ob-nad .rz-wiersz{border-color:var(--hand);background:color-mix(in srgb,var(--hand) 12%,var(--plate))}
 .ob-duzy{position:fixed;inset:0;z-index:900;display:grid;grid-template-rows:minmax(0,1fr) auto;background:color-mix(in srgb,var(--ground) 94%,transparent);outline:0}
-.ob-pole{overflow:auto;display:grid;place-items:center;padding:14px;box-sizing:border-box;cursor:zoom-in}.ob-pole img{display:block;max-width:100%;max-height:100%;object-fit:contain}.ob-pole.ob-raz{place-items:safe center;cursor:zoom-out}.ob-pole.ob-raz img{max-width:none;max-height:none;image-rendering:auto}.ob-pole.ob-male img{image-rendering:pixelated!important}
-.ob-pas{display:flex;gap:10px;align-items:center;justify-content:center;padding:8px 14px 12px;font-size:13px;color:var(--ink-2)}
+.ob-pole{overflow:auto;display:grid;place-items:center;padding:14px;box-sizing:border-box;cursor:zoom-in}.ob-pole.ob-pole-v{cursor:default}.ob-pole img,.ob-pole video{display:block;max-width:100%;max-height:100%;object-fit:contain}.ob-pole.ob-raz{place-items:safe center;cursor:zoom-out}.ob-pole.ob-raz img{max-width:none;max-height:none;image-rendering:auto}.ob-pole.ob-male img{image-rendering:pixelated!important}
+.ob-pas{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px 14px 12px;font-size:13px;color:var(--ink-2)}
 ` }));
 }
 
 const obMaly = m => !!m && m[0] <= 160 && m[1] <= 160; // a texture, a sprite: shown by whole pixels
 /* the frame takes the shape of the picture as soon as the shape is known */
 function obRama(el, m) { if (!m || !m[0] || !m[1]) return el; el.classList.add('ob-m'); el.classList.toggle('ob-male', obMaly(m)); el.style.setProperty('--ob-r', String(+(m[0] / m[1]).toFixed(4))); return el; }
-/* the pictures under a word (55c-rozmowa.js, slowoEl); null when it has none */
-function obPodSlowem(s) {
+/* when <img> fails on a plik/1, probe 1 byte once to tell video/mp4 or video/webm from an unshowable file */
+function obSprawdzWideo(x) {
+  if (!x.plik) { OB_NIE.add(x.klucz); rzRysuj(); return; }
+  if (OB_WIDEO.has(x.klucz) || OB_NIE.has(x.klucz) || OB_BADA.has(x.klucz)) return;
+  OB_BADA.add(x.klucz);
+  fetch(x.src, { headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(10000) })
+    .then(r => { if (r.ok && /^video\/(mp4|webm)\b/i.test(r.headers.get('content-type') || '')) OB_WIDEO.add(x.klucz); else OB_NIE.add(x.klucz); })
+    .catch(() => { OB_NIE.add(x.klucz); })
+    .finally(() => { OB_BADA.delete(x.klucz); rzRysuj(); });
+}
+const obCzas = n => (Number.isFinite(n) && n >= 0 ? n.toFixed(2) + 's' : '0.00s');
+/* speed + ±1 frame + @time bar shared by inline video cards and the full-screen dialog */
+function obPasekWideo(vid, { naMoment, powieksz } = {}) {
+  const tempa = [0.25, 0.5, 1];
+  const guziki = tempa.map(r => h('button', { type: 'button', class: r === 1 ? 'on' : '', 'aria-pressed': r === 1 ? 'true' : 'false', title: t('Prędkość {0}', r + '×'), text: r + '×', onclick: () => {
+    vid.playbackRate = r;
+    for (const [j, b] of guziki.entries()) { const on = tempa[j] === r; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  } }));
+  const krok = d => { vid.pause(); const cel = Math.max(0, Math.min(Number.isFinite(vid.duration) ? vid.duration : 1e9, (vid.currentTime || 0) + d / 30)); vid.currentTime = cel; czasEl.textContent = obCzas(cel); };
+  const czasEl = h('span', { class: 'ob-v-t', text: '0.00s' });
+  const aktualizuj = () => { czasEl.textContent = obCzas(vid.currentTime); };
+  vid.addEventListener('timeupdate', aktualizuj); vid.addEventListener('seeked', aktualizuj);
+  return h('div', { class: 'ob-v-bar' },
+    ...guziki,
+    h('button', { type: 'button', 'aria-label': t('Poprzednia klatka'), title: t('Poprzednia klatka'), text: t('−1 kl.'), onclick: () => krok(-1) }),
+    h('button', { type: 'button', 'aria-label': t('Następna klatka'), title: t('Następna klatka'), text: t('+1 kl.'), onclick: () => krok(1) }),
+    czasEl,
+    naMoment ? h('button', { type: 'button', title: t('Wstaw bieżący czas w odpowiedź'), text: '⏱ ' + t('czas'), onclick: () => { vid.pause(); naMoment(vid.currentTime || 0); } }) : null,
+    powieksz ? h('button', { type: 'button', title: t('Zobacz w całości'), 'aria-label': t('Zobacz w całości'), text: '↗', onclick: powieksz }) : null);
+}
+/* the pictures and clips under a word (55c-rozmowa.js, slowoEl); null when it has none */
+function obPodSlowem(s, { naMoment } = {}) {
   const l = obZeSlowa(s.cechy, s.id); if (!l.length) return null;
   obStyl(); const kto = rzAutor(s).imie, dobre = l.filter(x => !OB_NIE.has(x.klucz));
   return h('div', { class: 'ob' + (l.length === 1 ? ' ob-1' : '') }, ...l.map(x => {
     if (OB_NIE.has(x.klucz)) return x.plik ? h('a', { class: 'ob-nie', href: '/rzecz/' + x.plik, text: t('Plik, którego nie umiem tu pokazać') }) : h('span', { class: 'ob-nie', text: t('Rysunek, którego przeglądarka nie umie narysować') });
+    if (OB_WIDEO.has(x.klucz)) {
+      const vid = h('video', { class: 'ob-vid', src: x.src, controls: true, playsinline: true, loop: true, muted: true, preload: 'metadata', 'aria-label': t('Wideo od: {0}', kto) });
+      const karta = h('div', { class: 'ob-v', 'data-vid': x.klucz }, vid);
+      karta.append(obPasekWideo(vid, { naMoment, powieksz: () => { vid.pause(); obPokaz(dobre, dobre.indexOf(x), karta, kto, { naMoment }); } }));
+      return karta;
+    }
     const img = h('img', { alt: t('Obraz od: {0}', kto), loading: 'lazy', decoding: 'async', draggable: 'true' }); // into a tool, or out of the browser (58e-z-okna.js)
-    const el = h('button', { class: 'ob-k', type: 'button', title: t('Zobacz w całości'), onclick: () => obPokaz(dobre, dobre.indexOf(x), el, kto) }, img);
+    const el = h('button', { class: 'ob-k', type: 'button', title: t('Zobacz w całości'), onclick: () => obPokaz(dobre, dobre.indexOf(x), el, kto, { naMoment }) }, img);
     img.addEventListener('load', () => { if (img.naturalWidth) { OB_MIARY.set(x.klucz, [img.naturalWidth, img.naturalHeight]); obRama(el, OB_MIARY.get(x.klucz)); } });
-    img.addEventListener('error', () => { OB_NIE.add(x.klucz); rzRysuj(); });
+    img.addEventListener('error', () => obSprawdzWideo(x));
     img.src = x.src; return obRama(el, OB_MIARY.get(x.klucz));
   }));
 }
-/* the first picture of a word, small, in the row of a matter: he finds the matter by it (55c-rozmowa.js, wierszTematu) */
+/* the first picture or clip of a word, small, in the row of a matter: he finds the matter by it (55c-rozmowa.js, wierszTematu) */
 const obPierwszy = (s) => obZeSlowa(s.cechy, s.id).find(x => !OB_NIE.has(x.klucz)) || null;
 function obWTemacie(s) {
   const x = obPierwszy(s); if (!x) return null; obStyl();
-  const el = h('span', { class: 'ob-wt' }, h('img', { src: x.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })); el.firstChild.addEventListener('error', () => { OB_NIE.add(x.klucz); el.remove(); }); return el;
+  if (OB_WIDEO.has(x.klucz)) return h('span', { class: 'ob-wt-v', text: '▶ ' + t('wideo') });
+  const el = h('span', { class: 'ob-wt' }, h('img', { src: x.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })); el.firstChild.addEventListener('error', () => { el.remove(); obSprawdzWideo(x); }); return el;
 }
-/* one picture over the whole of Jaskinia: a click shows it pixel for pixel and back, arrows go to the next one, Escape or a click beside it closes */
-function obPokaz(lista, i, skad, kto) {
-  obStyl(); let nr = Math.max(0, i), raz = false;
-  const img = h('img', { alt: t('Obraz od: {0}', kto), draggable: 'false' }), pole = h('div', { class: 'ob-pole' }, img), opis = h('span'), osobno = h('a', { class: 'btn mini', target: '_blank', rel: 'noopener', text: t('Otwórz osobno') });
+/* one picture or clip over the whole of Jaskinia: a click zooms a picture pixel for pixel and back, a clip keeps slow-mo and frame stepping, arrows go to the next one, Escape or a click beside it closes */
+function obPokaz(lista, i, skad, kto, { naMoment } = {}) {
+  obStyl(); let nr = Math.max(0, i), raz = false, aktVid = null;
+  const img = h('img', { alt: t('Obraz od: {0}', kto), draggable: 'false' }), pole = h('div', { class: 'ob-pole' }), opis = h('span'), osobno = h('a', { class: 'btn mini', target: '_blank', rel: 'noopener', text: t('Otwórz osobno') });
+  const ster = h('span', { style: 'display:contents' });
   const wstecz = h('button', { class: 'btn mini', type: 'button', 'aria-label': t('Poprzedni obraz'), text: '←', onclick: () => idz(-1) }), dalej = h('button', { class: 'btn mini', type: 'button', 'aria-label': t('Następny obraz'), text: '→', onclick: () => idz(1) });
-  const el = h('div', { class: 'ob-duzy', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Obraz od: {0}', kto), tabindex: '-1' }, pole, h('div', { class: 'ob-pas' }, wstecz, opis, dalej, osobno, h('button', { class: 'btn mini', type: 'button', text: t('Zamknij'), onclick: () => zamknij() })));
+  const el = h('div', { class: 'ob-duzy', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Obraz od: {0}', kto), tabindex: '-1' }, pole, h('div', { class: 'ob-pas' }, wstecz, opis, ster, dalej, osobno, h('button', { class: 'btn mini', type: 'button', text: t('Zamknij'), onclick: () => zamknij() })));
   const maly = () => img.naturalWidth > 0 && obMaly([img.naturalWidth, img.naturalHeight]);
   const rysuj = () => {
+    const x = lista[nr], wideo = OB_WIDEO.has(x.klucz);
+    pole.classList.toggle('ob-pole-v', wideo);
+    if (wideo) {
+      pole.classList.remove('ob-raz', 'ob-male');
+      const s = aktVid?.videoWidth || 0, w = aktVid?.videoHeight || 0;
+      opis.textContent = kto + (s ? ` · ${s} × ${w}` : '') + (lista.length > 1 ? ` · ${nr + 1}/${lista.length}` : '');
+      return;
+    }
     pole.classList.toggle('ob-raz', raz); pole.classList.toggle('ob-male', maly()); const s = img.naturalWidth, w = img.naturalHeight;
     const miesci = s ? Math.min((pole.clientWidth - 28) / s, (pole.clientHeight - 28) / w) : 1;
-    img.style.width = raz && s ? (maly() ? s * 4 : s) + 'px' : maly() ? Math.min(s * Math.max(1, Math.floor(miesci)), 1024) + 'px' : s && !lista[nr].plik ? Math.floor(s * miesci) + 'px' : ''; // a texture of 16 pixels is shown in whole multiples, a drawing fills the screen, for lines have no pixels
+    img.style.width = raz && s ? (maly() ? s * 4 : s) + 'px' : maly() ? Math.min(s * Math.max(1, Math.floor(miesci)), 1024) + 'px' : s && !x.plik ? Math.floor(s * miesci) + 'px' : ''; // a texture of 16 pixels is shown in whole multiples, a drawing fills the screen, for lines have no pixels
     opis.textContent = kto + (s ? ` · ${s} × ${w}` : '') + (lista.length > 1 ? ` · ${nr + 1}/${lista.length}` : '');
   };
-  const pokaz = () => { const x = lista[nr]; raz = false; img.src = x.src; osobno.hidden = !x.plik; if (x.plik) osobno.href = x.src; wstecz.hidden = dalej.hidden = lista.length < 2; rysuj(); };
+  const zamknij = () => { if (aktVid) { aktVid.pause(); aktVid = null; } el.remove(); if (skad && skad.isConnected) skad.focus({ preventScroll: true }); };
+  const pokaz = () => {
+    if (aktVid) { aktVid.pause(); aktVid = null; }
+    const x = lista[nr], wideo = OB_WIDEO.has(x.klucz); raz = false;
+    osobno.hidden = !x.plik; if (x.plik) osobno.href = x.src; wstecz.hidden = dalej.hidden = lista.length < 2;
+    ster.replaceChildren();
+    if (wideo) {
+      aktVid = h('video', { src: x.src, controls: true, playsinline: true, loop: true, preload: 'metadata', 'aria-label': t('Wideo od: {0}', kto) });
+      aktVid.addEventListener('loadedmetadata', rysuj);
+      pole.replaceChildren(aktVid);
+      ster.append(obPasekWideo(aktVid, { naMoment: naMoment ? sec => { zamknij(); naMoment(sec); } : null }));
+    } else {
+      img.src = x.src; pole.replaceChildren(img);
+    }
+    rysuj();
+  };
   const idz = (d) => { nr = (nr + d + lista.length) % lista.length; pokaz(); };
-  const zamknij = () => { el.remove(); if (skad && skad.isConnected) skad.focus({ preventScroll: true }); };
   img.addEventListener('load', rysuj);
-  pole.addEventListener('click', e => { if (e.target !== img) { zamknij(); return; } const r = img.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; raz = !raz; rysuj(); if (raz) { pole.scrollLeft = x * img.offsetWidth - pole.clientWidth / 2; pole.scrollTop = y * img.offsetHeight - pole.clientHeight / 2; } });
+  pole.addEventListener('click', e => {
+    if (aktVid) { if (e.target === pole) zamknij(); return; }
+    if (e.target !== img) { zamknij(); return; } const r = img.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; raz = !raz; rysuj(); if (raz) { pole.scrollLeft = x * img.offsetWidth - pole.clientWidth / 2; pole.scrollTop = y * img.offsetHeight - pole.clientHeight / 2; }
+  });
   el.addEventListener('keydown', e => {
     e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); zamknij(); } else if (lista.length > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); idz(e.key === 'ArrowLeft' ? -1 : 1); }
     else if (e.key === 'Tab') { const f = [...el.querySelectorAll('button,a')].filter(x => !x.hidden), k = f.indexOf(document.activeElement); e.preventDefault(); f[(k + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
@@ -27309,12 +27392,17 @@ function obPokaz(lista, i, skad, kto) {
   (document.querySelector('.jk') || document.body).append(el); pokaz(); el.focus({ preventScroll: true });
 }
 
-/* one picture made ready for the house: { nazwa, u8, adres }. A PNG or a GIF that fits goes as it is, to the last pixel; everything else is drawn anew */
+/* one picture or short clip made ready for the house: { nazwa, u8, adres, wideo }. A PNG, GIF, MP4 or WebM that fits goes as it is, to the last byte; other pictures are drawn anew */
 async function obPrzygotuj(f) {
   const surowe = new Uint8Array(await f.arrayBuffer()), typ = oknoTypPliku(surowe), kiedy = new Date(), dwie = n => String(n).padStart(2, '0');
   const czas = `${kiedy.getFullYear()}-${dwie(kiedy.getMonth() + 1)}-${dwie(kiedy.getDate())} ${dwie(kiedy.getHours())}.${dwie(kiedy.getMinutes())}`;
-  const rdzen = !f.name || /^(image|obraz|blob)\.\w+$/i.test(f.name) ? t('Obraz z Rozmowy') + ' ' + czas : f.name.replace(/\.\w{1,5}$/, '').slice(0, 70); // the clipboard calls every picture image.png
-  const gotowe = (u8, kon) => ({ nazwa: rdzen + '.' + kon, u8, adres: URL.createObjectURL(new Blob([u8], { type: oknoTypPliku(u8) })) });
+  const jestWideo = typ === 'video/mp4' || typ === 'video/webm';
+  const rdzen = !f.name || /^(image|obraz|blob)\.\w+$/i.test(f.name) ? t(jestWideo ? 'Nagranie z Rozmowy' : 'Obraz z Rozmowy') + ' ' + czas : f.name.replace(/\.\w{1,5}$/, '').slice(0, 70); // the clipboard calls every picture image.png
+  const gotowe = (u8, kon, wideo = false) => ({ nazwa: rdzen + '.' + kon, u8, adres: URL.createObjectURL(new Blob([u8], { type: oknoTypPliku(u8) })), wideo });
+  if (jestWideo) {
+    if (surowe.length > OKNO_WGRYWA) throw new Error(t('ten film ma {0}, a dom bierze pliki do 5 MB', oknoRozmiar(surowe.length)));
+    return gotowe(surowe, typ === 'video/webm' ? 'webm' : 'mp4', true);
+  }
   if ((typ === 'image/png' || typ === 'image/gif') && surowe.length <= OKNO_WGRYWA) return gotowe(surowe, typ.slice(6));
   let mapa; try { mapa = await createImageBitmap(f); } catch { throw new Error(t('przeglądarka nie umie otworzyć „{0}”', f.name || t('obraz'))); }
   try {
@@ -27328,43 +27416,46 @@ async function obPrzygotuj(f) {
   } finally { mapa.close(); }
   throw new Error(t('ten obraz nie mieści się w domu (najwyżej 5 MB)'));
 }
-/* Pictures at the field (55c-rozmowa.js, pole). `el` stands over the field; ma(): there is something to send, or will be in a moment; wgraj(): waits for those still being made, lays them all in
+/* Pictures and clips at the field (55c-rozmowa.js, pole). `el` stands over the field; ma(): there is something to send, or will be in a moment; wgraj(): waits for those still being made, lays them all in
    the house and gives their ids, or says why not, and then the word does not go either; pusto(): the ones that went are gone.
-   mowi(kind, text) is the line of the field. The pictures wait under the key of the draft, so they stay when the talk is drawn anew */
+   mowi(kind, text) is the line of the field. The files wait under the key of the draft, so they stay when the talk is drawn anew */
 function obPrzyPolu({ ta, wiersz, klucz, mowi }) {
   obStyl(); const lista = () => OB_CZEKA.get(klucz) || [], el = h('div', { class: 'ob-czeka', hidden: true });
   const robi = () => OB_ROBI.has(klucz); let wyslane = [];
   const rysuj = () => {
     const l = lista(); el.hidden = !l.length && !robi(); wiersz.strzalka.classList.toggle('ob-ma', l.length > 0); wiersz.classList.toggle('pelny', !!ta.value.trim() || l.length > 0 || robi());
-    el.replaceChildren(...l.map(x => h('span', { class: 'ob-cz' }, h('img', { src: x.adres, alt: x.nazwa, title: x.nazwa + ' · ' + oknoRozmiar(x.u8.length) }), h('button', { type: 'button', 'aria-label': t('Nie wysyłaj: {0}', x.nazwa), title: t('Nie wysyłaj'), text: '×', onclick: () => { OB_CZEKA.set(klucz, lista().filter(y => y !== x)); URL.revokeObjectURL(x.adres); rysuj(); ta.focus({ preventScroll: true }); } }))),
-      ...(robi() ? [h('span', { class: 'ob-robi', text: t('Przygotowuję obraz…') })] : l.length ? [h('span', { text: t('Zobaczy to każdy, kto wejdzie do Jaskini.') })] : []));
+    el.replaceChildren(...l.map(x => h('span', { class: 'ob-cz' },
+      x.wideo ? h('video', { src: x.adres, muted: true, playsinline: true, preload: 'metadata', title: x.nazwa + ' · ' + oknoRozmiar(x.u8.length) })
+        : h('img', { src: x.adres, alt: x.nazwa, title: x.nazwa + ' · ' + oknoRozmiar(x.u8.length) }),
+      h('button', { type: 'button', 'aria-label': t('Nie wysyłaj: {0}', x.nazwa), title: t('Nie wysyłaj'), text: '×', onclick: () => { OB_CZEKA.set(klucz, lista().filter(y => y !== x)); URL.revokeObjectURL(x.adres); rysuj(); ta.focus({ preventScroll: true }); } }))),
+      ...(robi() ? [h('span', { class: 'ob-robi', text: t('Przygotowuję plik…') })] : l.length ? [h('span', { text: t('Zobaczy to każdy, kto wejdzie do Jaskini.') })] : []));
   };
   const dodaj = async (pliki) => {
-    if (miejsceJa !== true) { mowi('zle', t('Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.')); return; }
-    const obrazy = pliki.filter(f => /^image\//.test(f.type) && f.type !== 'image/svg+xml'), film = pliki.find(f => /^video\//.test(f.type));
-    if (!obrazy.length) { mowi('zle', film ? t('Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 5 MB. Wyślij klatkę albo dwie.') : obZly(pliki.map(f => f.name).slice(0, 3).join(', '))); return; }
-    const miejsca = OB_NAJWIECEJ - lista().length; let zle = obrazy.length > miejsca ? t('Do jednego słowa idzie najwyżej {0} obrazów.', OB_NAJWIECEJ) : ''; mowi('', '');
-    const praca = (async () => { let blad = ''; for (const f of obrazy.slice(0, Math.max(0, miejsca))) { try { const x = await obPrzygotuj(f); OB_CZEKA.set(klucz, [...lista(), x]); rysuj(); } catch (err) { blad = String(err && err.message || err); } } return blad; })();
+    if (miejsceJa !== true) { mowi('zle', t('Obrazy i wideo zostawia w domu właściciel. Tekst możesz pisać dalej.')); return; }
+    const dobre = pliki.filter(f => (/^image\//.test(f.type) && f.type !== 'image/svg+xml') || /^video\/(mp4|webm)$/.test(f.type)), innyFilm = pliki.find(f => /^video\//.test(f.type) && !/^video\/(mp4|webm)$/.test(f.type));
+    if (!dobre.length) { mowi('zle', innyFilm ? t('Nagranie musi być w MP4 albo WebM do 5 MB (ten plik: {0}).', innyFilm.name || innyFilm.type) : obZly(pliki.map(f => f.name).slice(0, 3).join(', '))); return; }
+    const miejsca = OB_NAJWIECEJ - lista().length; let zle = dobre.length > miejsca ? t('Do jednego słowa idzie najwyżej {0} plików.', OB_NAJWIECEJ) : ''; mowi('', '');
+    const praca = (async () => { let blad = ''; for (const f of dobre.slice(0, Math.max(0, miejsca))) { try { const x = await obPrzygotuj(f); OB_CZEKA.set(klucz, [...lista(), x]); rysuj(); } catch (err) { blad = String(err && err.message || err); } } return blad; })();
     const razem = Promise.all([OB_ROBI.get(klucz), praca]).then(w => w.find(Boolean) || ''); OB_ROBI.set(klucz, razem); rysuj();
     zle = (await razem) || zle; if (OB_ROBI.get(klucz) === razem) OB_ROBI.delete(klucz); rysuj();
     if (zle) mowi('zle', zle); (ta.isConnected ? ta : null)?.focus({ preventScroll: true });
   };
-  const plik = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, 'aria-hidden': 'true', tabindex: '-1' }); plik.addEventListener('change', () => { const f = [...plik.files]; plik.value = ''; if (f.length) dodaj(f); });
-  if (miejsceJa === true) wiersz.append(h('button', { class: 'ob-dodaj', type: 'button', title: t('Dodaj obraz (albo wklej go przez Ctrl+V, albo upuść na rozmowę)'), 'aria-label': t('Dodaj obraz'), onclick: () => plik.click() }, icon('t_obraz', 16)), plik);
+  const plik = h('input', { type: 'file', accept: 'image/*,video/mp4,video/webm', multiple: true, hidden: true, 'aria-hidden': 'true', tabindex: '-1' }); plik.addEventListener('change', () => { const f = [...plik.files]; plik.value = ''; if (f.length) dodaj(f); });
+  if (miejsceJa === true) wiersz.append(h('button', { class: 'ob-dodaj', type: 'button', title: t('Dodaj obraz albo wideo MP4/WebM (Ctrl+V lub upuść na rozmowę)'), 'aria-label': t('Dodaj obraz albo wideo'), onclick: () => plik.click() }, icon('t_obraz', 16)), plik);
   ta.addEventListener('paste', e => { const f = obZSchowka(e.clipboardData); if (f.length) { e.preventDefault(); e.stopPropagation(); dodaj(f); } });
   ta.addEventListener('input', () => { if (lista().length) wiersz.classList.add('pelny'); });
   ta.obDodaj = dodaj; rysuj();
   return { el, ma: () => robi() || lista().length > 0, pusto: () => { for (const x of wyslane) URL.revokeObjectURL(x.adres); const zostaly = lista().filter(x => !wyslane.includes(x)); wyslane = []; if (zostaly.length) OB_CZEKA.set(klucz, zostaly); else OB_CZEKA.delete(klucz); rysuj(); },
     wgraj: async () => {
       const blad = await OB_ROBI.get(klucz); if (blad) throw Object.assign(new Error(blad), { obraz: true });
-      wyslane = [...lista()]; const id = []; for (const x of wyslane) id.push(x.id ||= await plikDoDomu(x.u8, x.nazwa, {})); return id;
-    } }; // an id is kept: a word that did not go the first time does not lay its pictures twice
+      wyslane = [...lista()]; const id = []; for (const x of wyslane) { const rid = x.id ||= await plikDoDomu(x.u8, x.nazwa, {}); if (x.wideo) OB_WIDEO.add(rid); id.push(rid); } return id;
+    } }; // an id is kept: a word that did not go the first time does not lay its files twice
 }
-/* a picture dropped anywhere on the talk goes to its field, not to the materials (57-materialy.js, matDropAnywhere) */
+/* a picture or clip dropped anywhere on the talk goes to its field, not to the materials (57-materialy.js, matDropAnywhere) */
 function obUpusc(root) {
   const ma = e => [...(e.dataTransfer?.types || [])].includes('Files'), pole = e => (e.target.closest?.('.rz-stol, .rz-tm') || root).querySelector('.rz-in:not(.rz-pop-in)') || [...root.querySelectorAll('.rz-in:not(.rz-pop-in)')].at(-1);
   const znak = ta => { for (const x of root.querySelectorAll('.rz-pisz.ob-nad')) if (!ta || !x.contains(ta)) x.classList.remove('ob-nad'); ta?.closest('.rz-pisz')?.classList.add('ob-nad'); };
-  root.addEventListener('dragover', e => { if (!ma(e)) return; const ta = pole(e); if (!ta) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; if (miejsceJa === true) e.jkMowi = t('obrazek do tego słowa'); else e.jkNie = t('obrazy zostawia w domu właściciel'); /* a guest heard it only after letting go */ znak(ta); });
+  root.addEventListener('dragover', e => { if (!ma(e)) return; const ta = pole(e); if (!ta) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; if (miejsceJa === true) e.jkMowi = t('obrazek albo wideo do tego słowa'); else e.jkNie = t('obrazy i wideo zostawia w domu właściciel'); /* a guest heard it only after letting go */ znak(ta); });
   root.addEventListener('dragleave', e => { if (!root.contains(e.relatedTarget)) znak(null); });
   root.addEventListener('drop', e => { if (!ma(e)) return; const ta = pole(e); znak(null); if (!ta || !ta.obDodaj) return; e.preventDefault(); e.stopPropagation(); ta.obDodaj([...e.dataTransfer.files]); });
 }
@@ -32171,6 +32262,7 @@ function renderRzecz(box, c) {
     // what a file holds is its bytes: their name, kind and count are for the machine, a person gets the size beside the name
     const glowne = RZ1_GLOWNE.filter(k => typeof cechy[k] === 'string' && cechy[k].trim() && !(plik && k === 'tresc')), reszta = Object.keys(cechy).filter(k => !glowne.includes(k) && !RZ1_POMIN.has(k) && !(plik && ['tresc', 'typ', 'rozmiar'].includes(k)) && cechy[k] !== null && cechy[k] !== '');
     const obraz = pracaObrazOk(cechy.obraz) ? cechy.obraz : linkRodzaj(r) === 'plik' && /^image\/(png|jpeg|webp|gif)$/.test(cechy.typ || '') ? linkPelny('/api/srodowisko/bajty?rzecz=' + r.id) : null;
+    const wideo = linkRodzaj(r) === 'plik' && /^video\/(mp4|webm)$/.test(cechy.typ || '') ? linkPelny('/api/srodowisko/bajty?rzecz=' + r.id) : null;
     const otw = (!dawna || linkRodzaj(r) === 'siedlisko') && RZECZ_OTWIERA[linkRodzaj(r)] ? (q, b) => rzeczOtworz(linkRodzaj(q), q, b) : null, a = { id: r.id, nazwa: r.tytul, wersja: dawna ? st.wersja : null };
     const wsk = arr(pelna.wskazuja).filter(x => x && rz1Id(x.od)), hist = arr(pelna.historia).slice().sort((x, y) => y.akt - x.akt), droga = arr(st.droga);
     wsk.forEach(x => idy.add(x.od));
@@ -32188,6 +32280,7 @@ function renderRzecz(box, c) {
       podglad ? podglad.host : null,
       plik && !dawna ? h('p', null, model ? h('button', { class: 'btn mini hot', type: 'button', onclick: () => rz1DoMaterialow(r.id, String(cechy.nazwa)) }, icon('t_materialy', 12), t('Weź do Materiałów')) : null, model ? ' ' : null, h('a', { class: 'btn mini', href: linkPelny('/api/srodowisko/bajty?rzecz=' + r.id), download: String(cechy.nazwa || 'plik') }, t('Pobierz plik'))) : null,
       obraz ? h('img', { class: 'rz1-o', src: obraz, alt: t('Obraz: {0}', r.tytul || ''), decoding: 'async' }) : null,
+      wideo ? h('video', { class: 'rz1-o', src: wideo, controls: true, playsinline: true, loop: true, muted: true, preload: 'metadata', 'aria-label': t('Klip: {0}', r.tytul || '') }) : null,
       ...glowne.map(k => h('div', { class: 'rz1-t' }, glowne.length > 1 && k !== 'tresc' && k !== 'opis' ? h('b', { text: k.replace(/_/g, ' ') + ': ' }) : null, rzTresc(cechy[k]))),
       reszta.length || typeof cechy.stan === 'string' ? h('dl', { class: 'rz1-c' }, ...(typeof cechy.stan === 'string' ? ['stan', ...reszta] : reszta).flatMap(k => [h('dt', { text: k.replace(/_/g, ' ') }), h('dd', null, ...wart(cechy[k]))])) : null,
       wsk.length ? h('section', null, h('h3', { text: t('Prowadzą do niej ({0})', wsk.length) }), h('div', { class: 'rz1-l' }, ...wsk.slice(0, 40).map(x => rz1Link(x.od)))) : null,

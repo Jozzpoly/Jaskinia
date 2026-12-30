@@ -14,7 +14,7 @@
 // Po trzecim niezależnym ataku (18 XI 2026): zapis z bajtami wskazuje tylko ten, kto go sam wgrał, albo ten, kto widzi
 // plik, który już go niesie (wolnoWskazacBajty); rzecz, która jest plikiem, zostaje plikiem; dobowe granice liczą
 // tylko nowe bajty i są trzy: całe Miejsce, wszyscy poza właścicielem razem i każdy z nich z osobna.
-// Czego tu nie ma: magazynu na rzeczy większe niż pięć megabajtów (build, film): wymaga osobnej usługi i jej dostępu.
+// Czego tu nie ma: magazynu na rzeczy większe niż pięć megabajtów (build, długi film): wymaga osobnej usługi i jej dostępu. Krótkie nagrania MP4/WebM do 5 MB mieszczą się już w pliku.
 
 import { SUFIT_BAZY } from './budzet.mjs';
 
@@ -41,6 +41,7 @@ export function dobaBajtow({ rozmiar = null, dzis = 0, podglad = false, sufit = 
 export const TYPY_PLIKOW = {
   'font/woff2': 'krój', 'font/woff': 'krój', 'font/ttf': 'krój', 'font/otf': 'krój',
   'image/png': 'obraz', 'image/jpeg': 'obraz', 'image/webp': 'obraz', 'image/gif': 'obraz', 'image/avif': 'obraz',
+  'video/mp4': 'wideo', 'video/webm': 'wideo',
   'audio/mpeg': 'dźwięk', 'audio/ogg': 'dźwięk', 'audio/wav': 'dźwięk',
   'application/json': 'dane',
   'application/octet-stream': 'inne',
@@ -160,4 +161,29 @@ export function bajtyDlaCzytajacego(w, id, odcisk = null) {
   const z = w._bajtyZapisu(zapis);
   if (!z || !Object.hasOwn(TYPY_PLIKOW, typ)) return brak;
   return { ok: true, bajty: zBase64(z.tresc), typ, odcisk: zapis, przypiety: odcisk !== null };
+}
+
+// Zakres bajtów z nagłówka HTTP Range (RFC 9110 §14.2), potrzebny do przewijania wideo (<video>) i klatkowania bez pobierania całości od nowa.
+// Zwraca: null (brak Range albo wielokrotny zakres → pełna odpowiedź 200), { blad: 416 } (zakres poza plikiem), albo { start, koniec } (inclusive).
+export function zakresBajtow(naglowek, dlugosc) {
+  if (typeof naglowek !== 'string' || !naglowek.trim()) return null;
+  const s = naglowek.trim();
+  if (!/^bytes=/i.test(s) || s.includes(',')) return null;
+  const m = /^bytes=(\d*)-(\d*)$/i.exec(s);
+  if (!m) return { blad: 416 };
+  const [, a, b] = m;
+  if (!a && !b) return { blad: 416 };
+  if (!(dlugosc > 0)) return { blad: 416 };
+  let start, koniec;
+  if (!a) {
+    const ogon = Number(b);
+    if (!Number.isSafeInteger(ogon) || ogon <= 0) return { blad: 416 };
+    start = Math.max(0, dlugosc - ogon);
+    koniec = dlugosc - 1;
+  } else {
+    start = Number(a);
+    koniec = b ? Math.min(Number(b), dlugosc - 1) : dlugosc - 1;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(koniec) || start < 0 || start >= dlugosc || start > koniec) return { blad: 416 };
+  }
+  return { start, koniec };
 }

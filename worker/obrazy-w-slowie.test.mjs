@@ -44,4 +44,31 @@ test('OB4. twarz: rysunek staje się tylko adresem obrazu, obcy tekst niczym, a 
   const a = S.obAdresRysunku(SVG); assert.ok(a.startsWith('data:image/svg+xml')); assert.match(decodeURIComponent(a), /<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="80" height="40" viewBox/); assert.equal(S.obAdresRysunku('<img src=x onerror=1>'), null); assert.equal(S.obAdresRysunku('<svgx></svgx>'), null);
   assert.deepEqual(S.obZeSlowa({ pliki: [id, 'zly', 7], rysunek: SVG }, 's').map((x) => x.plik), [id, null]); assert.deepEqual(S.obZeSlowa({ tresc: 'x' }), []);
   const obraz = { type: 'image/png' }, sch = (tekst, files) => ({ getData: () => tekst, files }); assert.deepEqual(S.obZSchowka(sch('', [obraz, { type: 'text/plain' }])), [obraz]); assert.deepEqual(S.obZSchowka(sch('zdanie z Worda', [obraz])), []); assert.deepEqual(S.obZSchowka(null), []);
+  const mp4 = { type: 'video/mp4' }, webm = { type: 'video/webm' }, mov = { type: 'video/quicktime' };
+  assert.deepEqual(S.obZSchowka(sch('', [mp4, webm, mov])), [mp4, webm]);
+  assert.deepEqual(S.obZSchowka(sch('tekst z wideo', [mp4])), []);
+});
+
+test('OB5. słowo z krótkim wideo MP4/WebM i rozpoznawanie bajtów w twarzy (MP4, WebM, AVIF)', async () => {
+  const { ok, slowo, plik, czytaj } = await swiat();
+  const MP4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 2, 0]);
+  const WEBM = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 1, 0, 0, 0]);
+  const AVIF = new Uint8Array([0, 0, 0, 0x1c, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66]);
+  const id = await plik('jozz', { nazwa: 'dab.mp4', typ: 'video/mp4', rozmiar: MP4.length, tresc: ok(await (await swiat()).s.bajty('jozz', MP4, { op: 'ob5-noop' })).zapis }).catch(() => null);
+  assert.equal(id, null, 'odcisk z innego świata nie przechodzi');
+  // prawdziwy plik w tym świecie
+  const sw = await swiat();
+  const z = sw.ok(await sw.s.bajty('jozz', MP4, { op: 'ob5-mp4-b' }));
+  const pid = sw.ok(await sw.poloz('jozz', 'plik/1', { nazwa: 'dab.mp4', typ: 'video/mp4', rozmiar: MP4.length, tresc: z.zapis })).rzecz;
+  const w = sw.ok(await sw.slowo('jozz', { pliki: [pid], wola: ['agent-a'] }));
+  const b = await sw.czytaj('/api/srodowisko/bajty?rzecz=' + pid, null);
+  assert.equal(b.status, 200); assert.equal(b.headers.get('content-type'), 'video/mp4'); assert.equal(b.headers.get('accept-ranges'), 'bytes');
+  assert.ok(w.rzecz);
+  // oknoTypPliku w 52d-okno-rzecz.js: rozróżnia MP4, WebM i AVIF po nagłówku
+  const f = readFileSync(new URL('../twarz/jaskinia/52d-okno-rzecz.js', import.meta.url), 'utf8');
+  const linia = /const oknoTypPliku = [^\n]+/.exec(f)[0];
+  const oknoTypPliku = new Function(linia + '\nreturn oknoTypPliku;')();
+  assert.equal(oknoTypPliku(MP4), 'video/mp4');
+  assert.equal(oknoTypPliku(WEBM), 'video/webm');
+  assert.equal(oknoTypPliku(AVIF), 'image/avif');
 });

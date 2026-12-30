@@ -10,7 +10,7 @@ import { ogonRzeczy, stronaRzeczyHtml, maObraz, obrazRzeczy } from './strona-rze
 import { ogon, czytajOgon } from '../public/adres-rzeczy.mjs';
 import { sprawdzSpojnosc } from './spojnosc.mjs';
 import { policzUstawienia, policzUstawieniaDlaNazw, stronaUstawien } from './ustawienia.mjs';
-import { bajtyDlaCzytajacego, NAJWIEKSZY_PLIK } from './pliki.mjs';
+import { bajtyDlaCzytajacego, NAJWIEKSZY_PLIK, zakresBajtow } from './pliki.mjs';
 import { PLIKI_BIBLIOTEK, chceRdzeni, NAGLOWEK_RDZENI } from './biblioteki.mjs';
 import { opisModulow, zmienModuly } from './moduly.mjs';
 import { poprawneImie } from './miejsce.mjs';
@@ -436,7 +436,16 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       if (!o.ok) return json(o);
       // Bajty wychodzą jako to, czym rzecz mówi, że są, i nigdy jako strona: typ z zamkniętej listy, bez zgadywania typu,
       // w piaskownicy. Wersja przypięta odciskiem nie zmienia się nigdy, więc przeglądarka może ją trzymać.
-      return new Response(o.bajty, { status: 200, headers: { 'content-type': o.typ, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'referrer-policy': 'no-referrer', etag: '"' + o.odcisk + '"', 'cache-control': o.przypiety ? 'private, max-age=31536000, immutable' : 'private, no-cache' } });
+      const base = { 'content-type': o.typ, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'referrer-policy': 'no-referrer', etag: '"' + o.odcisk + '"', 'cache-control': o.przypiety ? 'private, max-age=31536000, immutable' : 'private, no-cache' };
+      const zakres = zakresBajtow(request.headers.get('range'), o.bajty.byteLength);
+      if (zakres && zakres.blad === 416) {
+        return new Response(null, { status: 416, headers: { 'content-range': `bytes */${o.bajty.byteLength}`, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' } });
+      }
+      if (zakres) {
+        const wycinek = o.bajty.subarray(zakres.start, zakres.koniec + 1);
+        return new Response(wycinek, { status: 206, headers: { ...base, 'content-range': `bytes ${zakres.start}-${zakres.koniec}/${o.bajty.byteLength}`, 'content-length': String(wycinek.byteLength) } });
+      }
+      return new Response(o.bajty, { status: 200, headers: { ...base, 'content-length': String(o.bajty.byteLength) } });
     }
     if (sciezka === '/co-tu-jest') return tekst(coTuJest(w, opcje));
     if (sciezka === '/umowa-okna') return tekst(umowaOkna());
