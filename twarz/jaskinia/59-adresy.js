@@ -12,6 +12,7 @@
      #przeglad, #granie, #statystyki, #projekt, #sciana, #start, #tworzenie: that tab, whole; closed, it comes back
      #uklad~id    any other layout (a tab), by its id or its name
      #proba~id    a new gesture on the table: a desk with what it needs and a note what to do (57d-co-nowego.js)
+     #co-nowego   that window; #co-nowego~proby: its tab with the trials that wait for his eye (57g-proby-do-oceny.js)
      #ustawienia  the settings; #ustawienia~wyglad (zachowanie, jezyk, uklady, …) that section of them
      #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama): that window; an address Jaskinia does not know says so
    The bar names what stands in the window under his hand (59a-linki.js, ustawPasek), on a desk else the desk itself, anywhere else the selected project, through replaceState, which never adds a history step. While the phone's
@@ -73,7 +74,7 @@ function route(hash, inner) {
   if (k === 'proba' && v) { if (!cnProba(v)) { nieMa(t('Tej próby już nie ma.'), inner); return false; } logEv(t('adres: {0}', '#' + h0)); return true; }
   if (k === 'ustawienia') { openSettings(v.toLowerCase() || 'wyglad'); logEv(t('adres: {0}', '#' + h0)); return true; }
   const type = ROUTE_WIN[k];
-  if (type && TYPES[type]) { openWinOfType(type, { free: true, w: 0.62, h: 0.82, czyta: !inner }); logEv(t('adres: {0}', '#' + h0)); return true; }
+  if (type && TYPES[type]) { if (type === 'nowe' && v === 'proby') { CP.otworz = true; setTimeout(rzRysuj, 0); } openWinOfType(type, { free: true, w: 0.62, h: 0.82, czyta: !inner }); logEv(t('adres: {0}', '#' + h0)); return true; }
   return false;
 }
 /* the link an agent sends him with a new build: one click, and both versions stand under his hand (22 Dec). What already stands

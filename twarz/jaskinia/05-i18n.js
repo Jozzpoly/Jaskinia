@@ -2260,4 +2260,10 @@ const EN = {
   'poprawki reguły z drugiej strony: {0}': 'corrections of the rule from the other side: {0}', ': przyjąłem tamte; Twoje wersje można przywrócić': ': I took those; your versions can be brought back',
   'Układ paneli': 'Panel layout', 'Układ paneli…': 'Panel layout…', 'także prawym przyciskiem na pasku panelu': 'also with the right button on a panel’s bar', 'Fabryczny': 'Factory', 'tak, jak narzędzie zostało zrobione': 'the way the tool was made',
   'zmieniony od zapisania': 'changed since it was saved', 'Zapisz w „{0}”': 'Save in “{0}”', 'Zapisz jako nowy…': 'Save as new…', 'Układ „{0}” zapisany.': 'Layout “{0}” saved.', 'zapisany pod tą samą nazwą w innym miejscu': 'saved under the same name elsewhere', 'Wrócił jako „{0}”, bo nazwa jest już zajęta.': 'It came back as “{0}”, for the name is taken.',
+  // „Próby do oceny” (57g-proby-do-oceny.js)
+  'Nie udało się tego tu pokazać.': 'This could not be shown here.', 'Nagranie od: {0}': 'Recording from: {0}', 'Pokaż całość': 'Show all', 'Twoja ocena próby, którą pokazuje {0}': 'Your verdict on the trial shown by {0}',
+  'Co widzisz?': 'What do you see?', 'Doszło.': 'It arrived.', 'ocena próby od: {0}': 'verdict on a trial from: {0}', 'Wyślij ocenę (Enter)': 'Send the verdict (Enter)', 'oceniona': 'judged', 'czeka na Twoje oko': 'waits for your eye',
+  'Tak nazywa ją sam autor': 'Its author calls it so', 'porażka': 'failure', 'Jedno pytanie:': 'One question:', 'Ty, dalej w tym temacie': 'You, later in this matter', 'Otwórz to miejsce w Rozmowie': 'Open this place in Talk', 'W Rozmowie': 'In Talk',
+  'Próby do oceny': 'Trials to judge', 'Nic nie czeka na Twoje oko: trafiają tu obrazy i krótkie nagrania, które agent pokazuje Ci w Rozmowie.': 'Nothing waits for your eye: pictures and short recordings that an agent shows you in Talk come here.',
+  'Ocenione': 'Judged', 'Pokaż starsze ({0})': 'Show older ({0})', 'Nowości': 'News', 'próba czeka na Twoje oko': ['trial waits for your eye', 'trials wait for your eye'],
 };
