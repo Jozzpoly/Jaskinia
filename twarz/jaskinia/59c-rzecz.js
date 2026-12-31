@@ -65,6 +65,7 @@ function renderRzecz(box, c) {
     // what a file holds is its bytes: their name, kind and count are for the machine, a person gets the size beside the name
     const glowne = RZ1_GLOWNE.filter(k => typeof cechy[k] === 'string' && cechy[k].trim() && !(plik && k === 'tresc')), reszta = Object.keys(cechy).filter(k => !glowne.includes(k) && !RZ1_POMIN.has(k) && !(plik && ['tresc', 'typ', 'rozmiar'].includes(k)) && cechy[k] !== null && cechy[k] !== '');
     const obraz = pracaObrazOk(cechy.obraz) ? cechy.obraz : linkRodzaj(r) === 'plik' && /^image\/(png|jpeg|webp|gif)$/.test(cechy.typ || '') ? linkPelny('/api/srodowisko/bajty?rzecz=' + r.id) : null;
+    const wideo = linkRodzaj(r) === 'plik' && /^video\/(mp4|webm)$/.test(cechy.typ || '') ? linkPelny('/api/srodowisko/bajty?rzecz=' + r.id) : null;
     const otw = (!dawna || linkRodzaj(r) === 'siedlisko') && RZECZ_OTWIERA[linkRodzaj(r)] ? (q, b) => rzeczOtworz(linkRodzaj(q), q, b) : null, a = { id: r.id, nazwa: r.tytul, wersja: dawna ? st.wersja : null };
     const wsk = arr(pelna.wskazuja).filter(x => x && rz1Id(x.od)), hist = arr(pelna.historia).slice().sort((x, y) => y.akt - x.akt), droga = arr(st.droga);
     wsk.forEach(x => idy.add(x.od));
@@ -82,6 +83,7 @@ function renderRzecz(box, c) {
       podglad ? podglad.host : null,
       plik && !dawna ? h('p', null, model ? h('button', { class: 'btn mini hot', type: 'button', onclick: () => rz1DoMaterialow(r.id, String(cechy.nazwa)) }, icon('t_materialy', 12), t('Weź do Materiałów')) : null, model ? ' ' : null, h('a', { class: 'btn mini', href: linkPelny('/api/srodowisko/bajty?rzecz=' + r.id), download: String(cechy.nazwa || 'plik') }, t('Pobierz plik'))) : null,
       obraz ? h('img', { class: 'rz1-o', src: obraz, alt: t('Obraz: {0}', r.tytul || ''), decoding: 'async' }) : null,
+      wideo ? h('video', { class: 'rz1-o', src: wideo, controls: true, playsinline: true, loop: true, muted: true, preload: 'metadata', 'aria-label': t('Klip: {0}', r.tytul || '') }) : null,
       ...glowne.map(k => h('div', { class: 'rz1-t' }, glowne.length > 1 && k !== 'tresc' && k !== 'opis' ? h('b', { text: k.replace(/_/g, ' ') + ': ' }) : null, rzTresc(cechy[k]))),
       reszta.length || typeof cechy.stan === 'string' ? h('dl', { class: 'rz1-c' }, ...(typeof cechy.stan === 'string' ? ['stan', ...reszta] : reszta).flatMap(k => [h('dt', { text: k.replace(/_/g, ' ') }), h('dd', null, ...wart(cechy[k]))])) : null,
       wsk.length ? h('section', null, h('h3', { text: t('Prowadzą do niej ({0})', wsk.length) }), h('div', { class: 'rz1-l' }, ...wsk.slice(0, 40).map(x => rz1Link(x.od)))) : null,

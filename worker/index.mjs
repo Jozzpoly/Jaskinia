@@ -174,6 +174,8 @@ async function srodowisko(request, env, url, tozsamosc = null) {
   if (url.pathname.startsWith('/gosc/')) { const dokad = request.headers.get('sec-fetch-dest'); if (dokad) naglowki.set('sec-fetch-dest', dokad.slice(0, 20)); }
   // Link do rzeczy: czy pyta przeglądarka (i podgląd linku w komunikatorze), czy program, który chce samego tekstu (strona-rzeczy.mjs).
   if (url.pathname.startsWith('/rzecz/') && chceStrony(request.headers)) naglowki.set('x-strona', 'tak');
+  // Zakres bajtów (Range) dla przewijania wideo (<video>) bez pobierania całego pliku od nowa.
+  if (url.pathname === '/api/srodowisko/bajty' && request.method === 'GET') { const zakres = request.headers.get('range'); if (zakres) naglowki.set('range', zakres.slice(0, 64)); }
   const ct = request.headers.get('content-type');
   if (ct) naglowki.set('content-type', ct);
   let cialoZadania;

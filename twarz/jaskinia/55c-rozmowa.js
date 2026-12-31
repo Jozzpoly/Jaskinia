@@ -561,7 +561,7 @@ function rzTeSame(stary, nowy) {
   const te = [...nowy.children].map(x => { const o = html.get(mowi(x))?.shift(); if (o) wolne.delete(o); return o || x; });
   return te.map(x => {
     if (x.parentNode !== nowy) return x;
-    const id = pierwsze(x), o = [...wolne].find(y => (id ? pierwsze(y) === id : x.id && y.id === x.id && y.querySelector('.rz-wyb'))); if (!o) return x;
+    const id = pierwsze(x), o = [...wolne].find(y => (id ? pierwsze(y) === id : x.id && y.id === x.id && (y.querySelector('.rz-wyb') || (y.dataset.w === x.dataset.w && [...y.querySelectorAll('video')].some(v => !v.paused || v.currentTime > 0 || v.playbackRate !== 1))))); if (!o) return x;
     wolne.delete(o); if (id) rzUstawDzieci(o.lastChild, rzTeSame(o.lastChild, x.lastChild)); return o;
   });
 }
@@ -942,7 +942,15 @@ function renderRozmowa(box, c) {
     const el = h('div', { class: 'rz-s' + (dlugie ? ' zw' : ''), id: 'rz-' + s.id, 'data-id': s.id, 'data-w': s.wersja }); // its version: what the buttons under it hold
     if (na && poprzednie !== na.id) el.append(cytat(na));
     if (rzUsuniete(s)) { el.append(...rzPoUsunietym(s)); return el; } // 55h-popraw.js
-    const obrazy = obPodSlowem(s); // 55j-obrazy.js
+    const naMoment = (czas, nr) => {
+      odp = s; if (w.doCiebie) zachowajPozycje(); stan.przewin = false; stan.wymus = true; rysuj();
+      const ta = stol.querySelector('.rz-in'); if (!ta) return;
+      const znacznik = '[' + (nr ? '#' + nr + ' ' : '') + (Number.isFinite(czas) && czas >= 0 ? czas : 0).toFixed(2) + 's] ';
+      const v = ta.value; ta.value = v + (v && !/\s$/.test(v) ? ' ' : '') + znacznik;
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      ta.focus(); ta.setSelectionRange?.(ta.value.length, ta.value.length);
+    };
+    const obrazy = obPodSlowem(s, { naMoment }); // 55j-obrazy.js
     if (!obrazy || s.cechy.tresc !== OB_BEZ_SLOW) el.append(h('div', { class: 'rz-tx' }, rzTresc(s.cechy.tresc)));
     if (obrazy) el.append(obrazy);
     const kogo = w.doCiebie && arr(s.cechy.wola).every(wlCzyWlasciciel) ? null : wlPozaTrescia(s); // 55f-wolanie.js

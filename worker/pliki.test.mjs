@@ -8,8 +8,9 @@ import { sqlZNode } from './sql-node.mjs';
 import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
+import worker from './index.mjs';
 import { policzUstawienia } from './ustawienia.mjs';
-import { NAJWIEKSZY_PLIK, dobaBajtow, CZESC_WOLNEGO, DOBA_PODGLADU, naBase64, zBase64, rozmiarZBase64 } from './pliki.mjs';
+import { NAJWIEKSZY_PLIK, dobaBajtow, CZESC_WOLNEGO, DOBA_PODGLADU, naBase64, zBase64, rozmiarZBase64, zakresBajtow } from './pliki.mjs';
 import { SUFIT_BAZY } from './budzet.mjs';
 import { pasuje } from '../public/pokretla.mjs';
 
@@ -389,4 +390,74 @@ test('PL14. kto wydaje, widzi przed wysłaniem, ile jeszcze dziś wejdzie; goś�
   const opis = async (kto) => (await (await obsluzSrodowisko(s, new Request('https://proba.example/api/srodowisko/opis?czesci=budzet', { headers: kto ? { 'x-kto': kto } : {} }), { budzet: { dzien: 'x' } })).json()).budzet;
   assert.equal((await opis('agent-a')).wysylka.pliki_i_kod.wgrane, 500000);
   assert.equal((await opis(null)).wysylka, undefined);
+});
+
+test('PL15. krótkie wideo MP4/WebM i HTTP Range 206: przewijanie działa co do bajtu, zły zakres daje 416, a zamknięty plik dalej brzmi jak 404', async () => {
+  const { s, ok, bajty, plik, pytanie } = await swiat();
+  const u = bajty(100, 91);
+  const mp4 = ok(await plik('agent-a', 'pl15-mp4', u, { nazwa: 'proba.mp4', typ: 'video/mp4' }));
+  const webm = ok(await plik('agent-a', 'pl15-webm', bajty(40, 92), { nazwa: 'proba.webm', typ: 'video/webm' }));
+  assert.equal(s.rzecz(webm.rzecz).cechy.typ, 'video/webm');
+  // pełne pobranie mówi o obsłudze zakresów
+  const pelny = await pytanie('/api/srodowisko/bajty?rzecz=' + mp4.rzecz);
+  assert.equal(pelny.status, 200);
+  assert.equal(pelny.headers.get('content-type'), 'video/mp4');
+  assert.equal(pelny.headers.get('accept-ranges'), 'bytes');
+  assert.equal(pelny.headers.get('content-length'), '100');
+  // Range: pierwszy bajt (sonda typu), środek, od połowy do końca, ogon (-5)
+  const r0 = await pytanie('/api/srodowisko/bajty?rzecz=' + mp4.rzecz, 'agent-a', { headers: { range: 'bytes=0-0' } });
+  assert.equal(r0.status, 206);
+  assert.equal(r0.headers.get('content-type'), 'video/mp4');
+  assert.equal(r0.headers.get('content-range'), 'bytes 0-0/100');
+  assert.equal(r0.headers.get('content-length'), '1');
+  assert.deepEqual(new Uint8Array(await r0.arrayBuffer()), u.subarray(0, 1));
+  const r1 = await pytanie('/api/srodowisko/bajty?rzecz=' + mp4.rzecz, 'agent-a', { headers: { range: 'bytes=10-29' } });
+  assert.equal(r1.status, 206);
+  assert.equal(r1.headers.get('content-range'), 'bytes 10-29/100');
+  assert.deepEqual(new Uint8Array(await r1.arrayBuffer()), u.subarray(10, 30));
+  const r2 = await pytanie('/api/srodowisko/bajty?rzecz=' + mp4.rzecz, 'agent-a', { headers: { range: 'bytes=90-' } });
+  assert.equal(r2.status, 206);
+  assert.equal(r2.headers.get('content-range'), 'bytes 90-99/100');
+  assert.deepEqual(new Uint8Array(await r2.arrayBuffer()), u.subarray(90));
+  const r3 = await pytanie('/api/srodowisko/bajty?rzecz=' + mp4.rzecz, 'agent-a', { headers: { range: 'bytes=-5' } });
+  assert.equal(r3.status, 206);
+  assert.equal(r3.headers.get('content-range'), 'bytes 95-99/100');
+  assert.deepEqual(new Uint8Array(await r3.arrayBuffer()), u.subarray(95));
+  // wielokrotny lub składniowo niepoprawny zakres wraca pełnym 200 (RFC 9110 §14.1.2); poprawny zakres poza plikiem → 416
+  for (const ignorowany of ['bytes=0-1,4-5', 'bytes=abc', 'bytes=50-10', 'bytes=-']) {
+    assert.equal((await pytanie('/api/srodowisko/bajty?rzecz=' + mp4.rzecz, 'agent-a', { headers: { range: ignorowany } })).status, 200, ignorowany);
+  }
+  for (const zly of ['bytes=100-120', 'bytes=-0']) {
+    const o = await pytanie('/api/srodowisko/bajty?rzecz=' + mp4.rzecz, 'agent-a', { headers: { range: zly } });
+    assert.equal(o.status, 416, zly);
+    assert.equal(o.headers.get('content-range'), 'bytes */100', zly);
+  }
+  assert.deepEqual(zakresBajtow('bytes=0-9999', 100), { start: 0, koniec: 99 });
+  // zamknięty obszar z nagłówkiem Range nadal nie zdradza istnienia ani rozmiaru pliku
+  const T = ok(await s.ruch('jozz', { op: 'pl15-tajne', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Tajne', widzi: 'wlasciciel', ile_wolno: 'prowadzic' } })).rzecz;
+  const tajny = ok(await plik('jozz', 'pl15-tajny-mp4', bajty(50, 93), { nazwa: 'tajny.mp4', typ: 'video/mp4' }, { obszar: T }));
+  assert.equal((await pytanie('/api/srodowisko/bajty?rzecz=' + tajny.rzecz, 'agent-a', { headers: { range: 'bytes=0-0' } })).status, 404);
+});
+
+test('PL16. pełna ścieżka przez worker/index.mjs: nagłówek Range dochodzi do obiektu domu i wraca 206', async () => {
+  const { s, ok, bajty, plik } = await swiat();
+  const u = bajty(100, 97);
+  const mp4 = ok(await plik('jozz', 'pl16-mp4', u, { nazwa: 'klip.mp4', typ: 'video/mp4' }));
+  let odebranyRange = null;
+  const stub = {
+    fetch: (req) => {
+      odebranyRange = req.headers.get('range');
+      return obsluzSrodowisko(s, req, { podglad: false });
+    },
+  };
+  const env = { MIEJSCE: { idFromName: () => 'id', get: () => stub } };
+  const r206 = await worker.fetch(new Request('https://proba.example/api/srodowisko/bajty?rzecz=' + mp4.rzecz, { headers: { Range: 'bytes=10-19' } }), env);
+  assert.equal(odebranyRange, 'bytes=10-19', 'worker/index.mjs musi przekazać nagłówek Range dla GET /api/srodowisko/bajty');
+  assert.equal(r206.status, 206);
+  assert.equal(r206.headers.get('content-range'), 'bytes 10-19/100');
+  assert.equal(r206.headers.get('accept-ranges'), 'bytes');
+  assert.deepEqual(new Uint8Array(await r206.arrayBuffer()), u.subarray(10, 20));
+  const r200 = await worker.fetch(new Request('https://proba.example/api/srodowisko/bajty?rzecz=' + mp4.rzecz), env);
+  assert.equal(r200.status, 200);
+  assert.equal(r200.headers.get('accept-ranges'), 'bytes');
 });
