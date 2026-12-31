@@ -1,7 +1,7 @@
 // Pulpity zakładek w domu (25 XII 2026, pomocnik Opusa czatu). Status: próba. Sprawdzian: worker/pulpity-w-domu.test.mjs.
 //
 // W pamięci przeglądarki pulpit leży w swojej zakładce (L.podloga.d), bo ma mieć jedno Ctrl+Z z oknami. Do domu cały stan idzie jako
-// jedna rzecz i mieści się w niej 60 KB, a jeden pulpit ma 3 do 35 KB. Więc w drodze do domu treść pulpitu zostaje w osobnej rzeczy
+// jedna rzecz z ograniczonym miejscem na stan, a jeden pulpit ma 3 do 35 KB. Więc w drodze do domu treść pulpitu zostaje w osobnej rzeczy
 // widok/1, a w stanie jest tylko wskazanie {v:1, w: rzecz, h: odcisk, a: wersja}. Po drodze z domu wskazanie znowu staje się treścią.
 // Reszta (stan-w-domu.mjs, scalanie, kopie, kosz) widzi zawsze pełny stan: ten plik stoi tylko między nią a siecią.
 //
@@ -20,6 +20,8 @@
 //   starszą treść i wyglądało to jak „dom to zdjął”: karteczka z drugiego urządzenia znikała wszędzie, bez kopii (druga linia, 25 XII: 128 na
 //   400 prób, gdy trzecie urządzenie zamknęło stronę zaraz po ruchu). Do nowszej rzeczy zaglądamy, gdy nasz zapis się z nią zderzył: jej
 //   zmiany wchodzą do tego, co leży tutaj, a wspólne zostaje to, co mówi stan (`wspolny`, biorą je stan-w-domu.mjs i domPrzyjmij).
+
+import { GRANICA_B, naWyjscie } from './stan-w-domu.mjs';
 
 export const OPIS = 'Pulpit zakładki, zapisany z ręki.';
 export const KLUCZ = 'jaskinia:pulpity';
@@ -90,24 +92,29 @@ export function scalPodloge(b, o, t) {
 }
 
 /* ---------- droga do domu i z domu ---------- */
-const NA_WAGE = { v: 1, w: 'x'.repeat(26), h: 'x'.repeat(20), a: 1000000 };
+const NA_WAGE = { v: 1, w: 'x'.repeat(26), h: 'x'.repeat(20), a: Number.MAX_SAFE_INTEGER, czeka: 1 };
 const enc = new TextEncoder();
-export const waga = (x) => enc.encode(JSON.stringify(zamien(x, (p) => (zTrescia(p) ? NA_WAGE : p)))).length;
+// Liczymy też znak pulpity i najdłuższe wskazanie (wersja oraz czeka). Bez nich stan na granicy dostawał 422.
+export function waga(x, kopie) {
+  const chude = zamien(x, (p) => zTrescia(p) ? NA_WAGE : p);
+  const znak = obiekt(x) && (chude !== x || (kopie?.length && zamien(kopie, (p) => zTrescia(p) ? NA_WAGE : p) !== kopie));
+  return enc.encode(JSON.stringify(znak ? { ...chude, pulpity: 1 } : chude)).length;
+}
 /* Zapisany układ niesie teksty notatek, żeby wrócić cały także wtedy, gdy notatki już nie ma. Osiem zapisów z długą notatką ważyło przez to 116 KB i do domu nie szło NIC: ani przesunięte okno, ani ustawienie (druga linia, 25 XII).
    Teraz do domu idzie wtedy stan bez części tych tekstów: najpierw bez tych, które i tak stoją w nim obok jako żywe notatki, potem od najdłuższych. W tej przeglądarce zostają całe, a trójstronne scalanie bierze je stąd,
    bo przodkiem jest to, co naprawdę poszło. Zapis wyrzucony do kosza waży tyle samo co na półce, więc liczy się tak samo. Oddaje { stan, bez: nazwy zapisów, które straciły tekst } albo null, gdy i to za mało */
-export function lzejszyStan(stan, granica) {
+export function lzejszyStan(stan, granica, kopie) {
   const s = JSON.parse(JSON.stringify(stan)), lista = (x) => (Array.isArray(x) ? x : []), z = [...lista(s.saved), ...lista(s.trash).filter((x) => x && x.kind === 'saved').map((x) => x.data)].filter((x) => x && x.data && x.data.notes && typeof x.data.notes === 'object'), zywe = s.notes || {}, tekst = (n) => (typeof n === 'string' ? n : (n && n.text) || ''), bez = new Set();
   for (const x of z) for (const [id, n] of Object.entries(x.data.notes)) if (zywe[id] && zywe[id].text === tekst(n)) delete x.data.notes[id];
-  if (waga(s) > granica && s.ust) for (const k of Object.keys(s.ust)) if (k.startsWith('przejazd.')) delete s.ust[k]; // przejazd (52l-przejazd.js) da się przejechać jeszcze raz, notatki nikt drugi raz nie napisze; w przeglądarce, w której jechał, zostaje
-  let ile = waga(s); const l = z.flatMap((x) => Object.entries(x.data.notes).map(([id, n]) => ({ x, id, b: enc.encode(JSON.stringify(n)).length }))).sort((p, q) => q.b - p.b);
+  if (waga(s, kopie) > granica && s.ust) for (const k of Object.keys(s.ust)) if (k.startsWith('przejazd.')) delete s.ust[k]; // przejazd (52l-przejazd.js) da się przejechać jeszcze raz, notatki nikt drugi raz nie napisze; w przeglądarce, w której jechał, zostaje
+  let ile = waga(s, kopie); const l = z.flatMap((x) => Object.entries(x.data.notes).map(([id, n]) => ({ x, id, b: enc.encode(JSON.stringify(n)).length }))).sort((p, q) => q.b - p.b);
   for (const q of l) { if (ile <= granica) break; delete q.x.data.notes[q.id]; ile -= q.b; bez.add(String(q.x.name || '')); } // szacunek z góry: każdy tekst waży co najmniej tyle
-  return waga(s) <= granica ? { stan: s, bez: [...bez] } : null;
+  return waga(s, kopie) <= granica ? { stan: s, bez: [...bez] } : null;
 }
 
 // czytaj() i zapisz(cialo, o): to samo, co dostaje stanWDomu. pobierz(adres) -> { status, odp }, rzuca przy błędzie sieci.
 // lokalny() -> { stan, kopie } (pełne), baza() -> ostatni stan wspólny z domem, pamiec: { czytaj() -> obiekt, pisz(obiekt) }.
-export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => null, pamiec, obszarDomyslny = null, powiedz = () => {}, granica = 60 * 1024 }) {
+export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => null, pamiec, obszarDomyslny = null, powiedz = () => {}, granica = GRANICA_B }) {
   // Pamięć czytana raz: dwie karty tej przeglądarki mają każda swoją i pilnuje ich wersja rzeczy w domu (409), nie wspólny zapis.
   const byla = (pamiec && pamiec.czytaj()) || {};
   const zak = { ...byla.zak }, znane = { ...byla.znane }, zderzone = new Set();
@@ -272,9 +279,12 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     const id = new Map(zywe.map((x) => [x.p, x.id])), { stan, kopie } = cialo.cechy;
     const f = (p) => { if (!zTrescia(p)) return p; const h = odciskD(p.d), r = id.has(p) ? zak[id.get(p)] : null, zn = id.has(p) ? null : znane[h]; if (r && r.h === h) return { v: 1, w: r.w, h, a: r.wersja }; if (zn) return { v: 1, w: zn.w, h, a: zn.a }; return { v: 1, d: p.d, ...(r ? { w: r.w, a: r.wersja } : {}) }; };
     const out = { ...cialo, cechy: { ...cialo.cechy, stan: { ...zamien(stan, f), pulpity: 1 }, ...(kopie !== undefined ? { kopie: zamien(kopie, f) } : {}) } };
-    if (enc.encode(JSON.stringify(out)).length < 60000) return out;
-    if (kopie === undefined) return null;
-    const { kopie: _k, ...bez } = out.cechy, lzej = { ...out, cechy: bez }; return enc.encode(JSON.stringify(lzej)).length < 60000 ? lzej : null; // kopie poczekają do następnego zapisu
+    if (naWyjscie(JSON.stringify(out))) return { ruch: out };
+    // Ostatni ruch okna może się jeszcze zmieścić bez kopii. Dom zachowuje poprzednie, nowe czekają.
+    if (!kopie?.length) return null;
+    const ruch = { ...out, cechy: { ...out.cechy } };
+    delete ruch.cechy.kopie;
+    return naWyjscie(JSON.stringify(ruch)) ? { ruch, czeka: true } : null;
   }
 
   async function zapiszCale(cialo, o) {
@@ -283,7 +293,13 @@ export function pulpityWDomu({ czytaj, zapisz, pobierz, lokalny, baza = () => nu
     zamien(stan, (p, droga) => { if (zTrescia(p)) { const id = zakladka(stan, droga); if (id) zywe.push({ p, id, nazwa: stan.spaces[droga[1]].name }); else migawki.push(p); } return p; });
     zamien(kopie, (p) => { if (zTrescia(p)) migawki.push(p); return p; });
     if (!zywe.length && !migawki.length) { uwazaj(waga(stan)); return zapisz(cialo, o); }
-    if (o && o.keepalive) { const jedno = naRaz(cialo, zywe); if (jedno) { const w = await zapisz(jedno, o); return jedno.cechy.kopie === kopie || jedno.cechy.kopie !== undefined ? w : { ...w, niepelne: true, stanDomu: stan }; } }
+    if (o && o.keepalive) {
+      const jedno = naRaz(cialo, zywe);
+      if (jedno) {
+        const w = await zapisz(jedno.ruch, o);
+        return jedno.czeka ? { ...w, niepelne: true, stanDomu: stan } : w;
+      }
+    }
     const wsk = new Map(), czekaja = new Map(), przed = zderzone.size;
     // najpierw zakładki: zapisany układ o tej samej treści bierze potem ich rzecz i nic nie kosztuje
     for (const { p, id, nazwa } of zywe) {

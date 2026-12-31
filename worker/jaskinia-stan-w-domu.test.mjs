@@ -198,7 +198,7 @@ test('SD7. błąd sieci: ta sama treść idzie potem z TYM SAMYM op; dom rozpozn
   assert.equal(d.rzecz.cechy.stan.notes.x.text, 'dwa');
 });
 
-test('SD8. strażnik rozmiaru: stan ponad 60 KB nie idzie, strona mówi raz; za duże kopie idą bez kopii', async () => {
+test('SD8. strażnik rozmiaru: stan ponad granicę nie idzie, strona mówi raz; za duże kopie idą bez kopii', async () => {
   const z = zegar(), d = dom(), { m, st } = strona(z, d);
   await m.start();
   st.zmien((s) => ({ ...s, saved: [{ id: 'z', data: 'x'.repeat(GRANICA_B + 10) }] }));
@@ -242,4 +242,22 @@ test('SD11. kolejność pól nie jest zmianą: dwa urządzenia otwierane na zmia
   const z = zegar(), d = dom(); d.rzecz = { id: 'R11', wersja: 7, cechy: { czyje: 'jozz', stan: komputer, kopie: [] } };
   const { m } = strona(z, d, telefon, { przyjmij: () => {} }); // to samo, tylko ułożone po swojemu: strona zostaje przy swoim
   await m.start(); await z.idz(OPOZNIENIE_MS * 2); assert.equal(d.zapisy.length, 0, 'samo otwarcie niczego nie zapisuje');
+});
+
+test('powrót przed końcem przerwy daje jedną próbę po niej, ten sam op i żadnej pętli', async () => {
+  const z = zegar(), d = dom(), { m, st } = strona(z, d);
+  await m.start();
+  st.zmien(s => ({ ...s, notes: { n: { text: 'jeszcze tutaj' } } }));
+  d.odpowiedz = () => { throw Error('offline'); };
+  assert.equal(await m.schowaj(), 'blad-sieci');
+  await m.dogladnij(); await m.dogladnij();
+  assert.equal(z.ile(), 1);
+  await z.idz(14999); assert.equal(d.zapisy.length, 1);
+  await z.idz(1); assert.equal(d.zapisy.length, 2);
+  assert.equal(d.zapisy[0].op, d.zapisy[1].op);
+  await z.idz(600000); assert.equal(d.zapisy.length, 2);
+  d.odpowiedz = null;
+  await m.dogladnij();
+  assert.equal(d.rzecz.cechy.stan.notes.n.text, 'jeszcze tutaj');
+  assert.equal(d.zapisy.length, 3);
 });

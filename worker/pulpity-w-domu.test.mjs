@@ -2,7 +2,7 @@
 // Dom w pamięci z historią wersji jak prawdziwy; dwie przeglądarki z prawdziwym stanWDomu i prawdziwym scalaniem pulpitu.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stanWDomu, bajtow } from '../twarz/stan-w-domu.mjs';
+import { stanWDomu, bajtow, GRANICA_B } from '../twarz/stan-w-domu.mjs';
 import { pulpityWDomu, scalPodloge, zamien, waga, odciskD, lzejszyStan } from '../twarz/pulpity-w-domu.mjs';
 
 const kopia = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
@@ -16,13 +16,15 @@ function dom() {
     c = kopia(c);
     if (d.psuj) { const w = d.psuj(c); if (w) return w; }
     if (d.opy.has(c.op)) return { status: 200, odp: { ...d.opy.get(c.op), powtorzone: true } };
-    for (const k of ['stan', 'kopie']) if (c.rodzaj === 'stan-jaskini/1' && c.cechy[k] !== undefined && bajtow(c.cechy[k]) > 65536) { d.odmowy++; return { status: 422, odp: { ok: false } }; }
+    for (const k of ['stan', 'kopie']) if (c.rodzaj === 'stan-jaskini/1' && c.cechy[k] !== undefined && bajtow(c.cechy[k]) > GRANICA_B) { d.odmowy++; return { status: 422, odp: { ok: false } }; }
     let rz = c.rzecz ? d.rzeczy.get(c.rzecz) : c.rodzaj === 'stan-jaskini/1' ? [...d.rzeczy.values()].find((x) => x.rodzaj === c.rodzaj) : null;
     if (c.rzecz && !rz) return { status: 404, odp: { ok: false } };
     if (rz && c.wersja !== rz.wersja) return { status: 409, odp: { ok: false, rzecz: rz.id, wersja: rz.wersja } };
     d.ruchy.push(c);
     if (!rz) { rz = { id: 'rz' + String(++d.nr).padStart(24, '0'), rodzaj: c.rodzaj, obszar: c.obszar || 'twarzy', historia: new Map() }; d.rzeczy.set(rz.id, rz); }
-    rz.wersja = ++d.akt; rz.cechy = c.cechy; rz.historia.set(rz.wersja, c.cechy);
+
+    const zachowaj = c.rodzaj === 'stan-jaskini/1' && rz.cechy?.kopie !== undefined && !Object.hasOwn(c.cechy, 'kopie');
+    rz.wersja = ++d.akt; rz.cechy = zachowaj ? { ...c.cechy, kopie: rz.cechy.kopie } : c.cechy; rz.historia.set(rz.wersja, rz.cechy);
     const odp = { ok: true, rzecz: rz.id, wersja: rz.wersja };
     d.opy.set(c.op, odp);
     return { status: 200, odp };
@@ -270,7 +272,7 @@ test('granica: dziesięć pulpitów po 8 KB przechodzi, stan w domu < 30 KB, dom
 
 test('blisko granicy mówi raz', async () => {
   const d = dom(), a = przegladarka(d, [zakladka('u1')]);
-  a.stan.notes = { n1: { text: 'x'.repeat(50000) } };
+  a.stan.notes = { n1: { text: 'x'.repeat(Math.ceil(0.81 * GRANICA_B)) } };
   await a.s.start(); await a.wyslij();
   a.stan.notes.n1.text += 'y'; await a.wyslij();
   assert.equal(a.powiedziane.filter((x) => x === 'blisko').length, 1);
@@ -311,4 +313,111 @@ test('stan za ciężki o przejazdy: ustępują one, nie teksty notatek w zapisan
   const przejazdy = Object.fromEntries([1, 2].map((i) => [`przejazd.kom123.${i}:9`, { w: { n: 'jv', p: null, pola: 'kroki gaz', odcinki: '30,1;'.repeat(1150) }, t: i }])), stan = (n) => ({ spaces: [], notes: {}, ust: { motyw: { w: 'neon', t: 1 }, ...przejazdy }, saved: [{ id: 's1', name: 'Zapis', data: { notes: { n1: { text: 'x'.repeat(n) } } } }] });
   const l = lzejszyStan(stan(52000), 60 * 1024); assert.deepEqual(l.bez, [], 'żaden tekst nie wypadł'); assert.equal(l.stan.saved[0].data.notes.n1.text.length, 52000); assert.deepEqual(Object.keys(l.stan.ust), ['motyw']);
   const za = lzejszyStan(stan(70000), 60 * 1024); assert.deepEqual(za.bez, ['Zapis'], 'gdy i to za mało, idzie jak dotąd');
+});
+
+test('schowanie karty nie zdejmuje z domu kopii, która nie mieści się w jednym krótkim żądaniu', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(2))]);
+  const kopia = { id: 'k', at: 1, data: { notes: { n: { text: 'ą'.repeat(28000) } } } };
+  a.kopie = [kopia];
+  await a.s.start(); await a.wyslij();
+  assert.deepEqual(d.stan().cechy.kopie, [kopia]);
+  a.stan.notes = { x: { text: '🌱'.repeat(3000) } };
+  await a.s.schowaj();
+  assert.equal(d.stan().cechy.kopie?.[0]?.id, kopia.id);
+  const b = przegladarka(d); await b.s.start();
+  assert.deepEqual(b.kopie, [kopia]);
+  assert.deepEqual(b.stan.notes, a.stan.notes);
+});
+
+test('zbyt duża nowa kopia nie zabiera drugiemu urządzeniu ostatniej dobrej ani ruchu okna', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1')]);
+  const k = { id: 'k', at: 1, data: { spaces: [zakladka('przed')] } };
+  a.kopie = [k]; await a.s.start(); await a.wyslij();
+  const b = przegladarka(d); await b.s.start();
+  b.kopie.push({ id: 'duza', at: 2, data: { tekst: 'x'.repeat(GRANICA_B + 1) } });
+  b.stan.spaces[0].name = 'po';
+  await b.wyslij();
+  assert.equal(d.stan().cechy.stan.spaces[0].name, 'po');
+  assert.deepEqual(d.stan().cechy.kopie, [k]);
+  assert.equal(b.kopie.length, 2);
+  assert.ok(b.powiedziane.includes('kopie-za-duze'));
+});
+
+test('w małym żądaniu mieści się ruch okna i poprzednia kopia, nowa dochodzi po powrocie', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(2))]);
+  const k = { id: 'mala', at: 1, data: { spaces: [zakladka('przed')] } };
+  a.kopie = [k]; await a.s.start(); await a.wyslij();
+  a.kopie.push({ id: 'nowa', at: 2, data: { tekst: 'ą'.repeat(36000) } });
+  a.stan.spaces[0].name = 'po';
+  const n = d.ruchy.length;
+  await a.s.schowaj();
+  assert.equal(d.ruchy.length, n + 1);
+  assert.ok(bajtow(d.ruchy.at(-1)) < 60000);
+  assert.equal(d.stan().cechy.stan.spaces[0].name, 'po');
+  assert.deepEqual(d.stan().cechy.kopie, [k]);
+  assert.equal(a.s.stan.brudne, true);
+  await a.wyslij();
+  assert.deepEqual(d.stan().cechy.kopie, a.kopie);
+  a.kopie = []; await a.wyslij();
+  assert.deepEqual(d.stan().cechy.kopie, []);
+});
+
+test('po kolizji zbyt duża kopia zachowuje najnowszą kopię drugiego urządzenia', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1')]);
+  await a.s.start(); await a.wyslij();
+  const b = przegladarka(d); await b.s.start();
+  b.kopie = [{ id: 'z-b', at: 2, data: { spaces: [zakladka('b')] } }];
+  await b.wyslij();
+  a.kopie = [{ id: 'z-a', at: 3, data: { tekst: 'x'.repeat(GRANICA_B) } }];
+  a.stan.spaces[0].name = 'okno z A';
+  assert.equal(await a.wyslij(), 'zapisane');
+  assert.equal(a.s.stan.licznik.kolizji, 1);
+  assert.deepEqual(d.stan().cechy.kopie, b.kopie);
+  assert.equal(d.stan().cechy.stan.spaces[0].name, 'okno z A');
+});
+
+test('ostatnia przyjęta kopia jest niezależna od późniejszej zmiany przekazanej tablicy', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1')]);
+  const kopie = [{ id: 'mala', at: 1, data: { tekst: 'przed' } }];
+  const ruch = { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy: { stan: a.stan } };
+  const z = a.pu.zapisz({ ...ruch, op: 'op-mala', cechy: { ...ruch.cechy, kopie } }, {});
+  kopie[0].data.tekst = 'zmienione w locie';
+  const w = await z;
+  assert.equal(w.odp.ok, true);
+  kopie.push({ id: 'za-duza', at: 2, data: { tekst: 'x'.repeat(GRANICA_B) } });
+  const wynik = await a.pu.zapisz({ ...ruch, op: 'op-duza', rzecz: w.odp.rzecz, wersja: w.odp.wersja }, {});
+  assert.equal(wynik.status, 200);
+  assert.deepEqual(d.stan().cechy.kopie, [{ id: 'mala', at: 1, data: { tekst: 'przed' } }]);
+});
+
+test('stara karta schowana po pracy B. Przerwany odczyt po 409, powrót wysyła obie zmiany bez kolejnego ruchu', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('a', pulpit(2)), zakladka('b')]);
+  await a.s.start(); await a.wyslij();
+  const b = przegladarka(d); await b.s.start();
+  b.stan.spaces[1].name = 'B'; b.kopie = [{ id: 'b', at: 1, data: { tekst: 'B' } }]; await b.wyslij();
+  a.stan.spaces[0].name = 'A'; a.s.brudne();
+  const stan = d.stan;
+  d.stan = () => { throw Error('brak połączenia'); };
+  assert.equal(await a.s.schowaj(), 'blad-sieci');
+  assert.equal(a.s.stan.licznik.kolizji, 1);
+  assert.ok(a.s.stan.brudne);
+  d.stan = stan; a.zegar += 60000;
+  assert.equal(await a.s.dogladnij(), 'zapisane');
+  assert.deepEqual(d.stan().cechy.stan.spaces.map(x => x.name), ['A', 'B']);
+  assert.deepEqual(d.stan().cechy.kopie, b.kopie);
+  assert.equal(a.s.stan.brudne, false);
+});
+
+test('stan na granicy uwzględnia znak pulpitów i długą wersję wskazania', async () => {
+  const d = dom(), a = przegladarka(d, [zakladka('u1', pulpit(2))]);
+  d.akt = 10000000000;
+  a.stan.notes = { n: { text: '' } };
+  a.stan.notes.n.text = 'x'.repeat(GRANICA_B - waga(a.stan));
+  await a.s.start();
+  assert.equal(await a.wyslij(), 'zapisane');
+  assert.ok(bajtow(d.stan().cechy.stan) <= GRANICA_B);
+  assert.equal(d.odmowy, 0);
+  a.stan.notes.n.text += 'x';
+  assert.equal(await a.wyslij(), 'za-duzy');
+  assert.ok(a.powiedziane.includes('za-duzy'));
 });
