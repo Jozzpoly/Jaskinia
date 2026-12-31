@@ -170,7 +170,7 @@ function cnWiersz(n, nowe) {
 }
 function renderCoNowego(box, c) {
   const root = h('div', { class: 'wr cn' }), od = cnDotad(); let zywe = true, bylo = '', zegar = 0, obrazy = 0; const zOb = new Set(rzJson(KEY_CN_OB, []));
-  box.append(root);
+  cpZakladki(box, root, c, () => { bylo = ''; rysuj(); }); // „Próby do oceny”, the second tab (57g-proby-do-oceny.js)
   const kreska = () => h('p', { class: 'cn-kreska' }, h('span', { text: t('to już widziałeś') }));
   // the newest first, so what he has not seen always stands above the line
   const zKreska = (l, el) => { const n = miejsceJa ? l.filter(x => x.kiedy > od).length : 0, out = l.map((x, i) => el(x, i < n, i)); return n && n < l.length ? [out.slice(0, n), out.slice(n)] : [out]; };
