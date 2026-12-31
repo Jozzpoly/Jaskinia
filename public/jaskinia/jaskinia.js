@@ -9090,7 +9090,7 @@ const EN = {
   'Pójdą też Twoje słowa przy krokach:': 'Your words at the steps will go too:', 'Popraw słowo przy tym kroku': 'Change the word at this step', 'Powiedz, jak poszło: stanie przy tym kroku i pójdzie, gdy oddasz': 'Say how it went: it stays at this step and goes when you hand it back',
   'dopisz słowo': 'add a word', 'Słowo przy kroku: {0}': 'A word at the step: {0}', 'Jak poszło?': 'How did it go?', 'słowo przy kroku': 'a word at a step', 'usunięte słowo przy kroku': 'a word at a step removed',
   'wczoraj': 'yesterday', '{0} mies. temu': '{0} months ago', 'ponad rok temu': 'over a year ago', '{0} roku temu': x => String(x).replace(',', '.') + ' years ago', 'nr {0}': 'no. {0}', 'ostatnia zmiana': 'last change', 'do zagrania': 'to play',
-  'Tego tu nie wyślę: {0}. W Rozmowie idą obrazy; model albo dźwięk zostaw w oknie, które go czyta.': 'I will not send this here: {0}. A talk takes pictures; leave a model or a sound in the window that reads it.', 'Tego tu nie wyślę: {0}. W Rozmowie idą obrazy i krótkie wideo MP4/WebM; model albo dźwięk zostaw w oknie, które go czyta.': 'I will not send this here: {0}. A talk takes pictures and short MP4/WebM clips; leave a model or a sound in the window that reads it.', 'Plik, którego nie umiem tu pokazać': 'A file I cannot show here', 'Rysunek, którego przeglądarka nie umie narysować': 'A drawing the browser cannot draw', 'Obraz od: {0}': 'Picture from: {0}', 'Wideo od: {0}': 'Video from: {0}', 'Klip: {0}': 'Clip: {0}', 'wideo': 'video', 'Prędkość {0}': 'Speed {0}', 'Poprzednia klatka': 'Previous frame', 'Następna klatka': 'Next frame', '−1 kl.': '−1 f', '+1 kl.': '+1 f', 'Wstaw bieżący czas w odpowiedź': 'Insert current time into the reply', 'czas': 'time', 'Zobacz w całości': 'See it whole', 'Otwórz osobno': 'Open on its own', 'Poprzedni obraz': 'Previous picture', 'Następny obraz': 'Next picture', 'Obraz z Rozmowy': 'Picture from the talk', 'Nagranie z Rozmowy': 'Clip from the talk', 'przeglądarka nie umie otworzyć „{0}”': 'the browser cannot open “{0}”', 'obraz': 'picture', 'ten obraz nie mieści się w domu (najwyżej 5 MB)': 'this picture does not fit in the house (5 MB at most)', 'ten film ma {0}, a dom bierze pliki do 5 MB': 'this clip is {0}, and the house takes files up to 5 MB', 'Nie wysyłaj: {0}': 'Do not send: {0}', 'Nie wysyłaj': 'Do not send', 'Zobaczy to każdy, kto wejdzie do Jaskini.': 'Everyone who enters Jaskinia will see it.', 'Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.': 'The owner leaves pictures in the house. You can go on writing text.', 'Obrazy i wideo zostawia w domu właściciel. Tekst możesz pisać dalej.': 'The owner leaves pictures and videos in the house. You can go on writing text.', 'Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 5 MB. Wyślij klatkę albo dwie.': 'Recordings do not fit here yet: the house takes files up to 5 MB. Send a frame or two.', 'Nagranie musi być w MP4 albo WebM do 5 MB (ten plik: {0}).': 'A clip must be MP4 or WebM up to 5 MB (this file: {0}).', 'Do jednego słowa idzie najwyżej {0} obrazów.': 'One word takes {0} pictures at most.', 'Do jednego słowa idzie najwyżej {0} plików.': 'One word takes {0} files at most.', 'Dodaj obraz (albo wklej go przez Ctrl+V, albo upuść na rozmowę)': 'Add a picture (or paste it with Ctrl+V, or drop it on the talk)', 'Dodaj obraz albo wideo MP4/WebM (Ctrl+V lub upuść na rozmowę)': 'Add a picture or MP4/WebM video (Ctrl+V or drop on the talk)', 'Dodaj obraz': 'Add a picture', 'Dodaj obraz albo wideo': 'Add a picture or video', 'Przygotowuję obraz…': 'Making the picture ready…', 'Przygotowuję plik…': 'Making the file ready…', 'obrazek albo wideo do tego słowa': 'a picture or video for this word', 'obrazy i wideo zostawia w domu właściciel': 'the owner leaves pictures and videos in the house', 'Słowo nie poszło: {0}. Tekst został w polu.': 'The word did not go: {0}. The text stays in the field.',
+  'Tego tu nie wyślę: {0}. W Rozmowie idą obrazy; model albo dźwięk zostaw w oknie, które go czyta.': 'I will not send this here: {0}. A talk takes pictures; leave a model or a sound in the window that reads it.', 'Tego tu nie wyślę: {0}. W Rozmowie idą obrazy i krótkie wideo MP4/WebM; model albo dźwięk zostaw w oknie, które go czyta.': 'I will not send this here: {0}. A talk takes pictures and short MP4/WebM clips; leave a model or a sound in the window that reads it.', 'Plik, którego nie umiem tu pokazać': 'A file I cannot show here', 'Rysunek, którego przeglądarka nie umie narysować': 'A drawing the browser cannot draw', 'Obraz od: {0}': 'Picture from: {0}', 'Wideo od: {0}': 'Video from: {0}', 'Klip: {0}': 'Clip: {0}', 'wideo': 'video', 'Prędkość {0}': 'Speed {0}', 'Poprzednia klatka': 'Previous frame', 'Następna klatka': 'Next frame', '−1 kl.': '−1 f', '+1 kl.': '+1 f', 'Poprzedni krok (33 ms)': 'Previous step (33 ms)', 'Następny krok (33 ms)': 'Next step (33 ms)', '−33 ms': '−33 ms', '+33 ms': '+33 ms', 'Wstaw bieżący czas w odpowiedź': 'Insert current time into the reply', 'czas': 'time', 'Zobacz w całości': 'See it whole', 'Otwórz osobno': 'Open on its own', 'Poprzedni obraz': 'Previous picture', 'Następny obraz': 'Next picture', 'Obraz z Rozmowy': 'Picture from the talk', 'Nagranie z Rozmowy': 'Clip from the talk', 'przeglądarka nie umie otworzyć „{0}”': 'the browser cannot open “{0}”', 'obraz': 'picture', 'ten obraz nie mieści się w domu (najwyżej 5 MB)': 'this picture does not fit in the house (5 MB at most)', 'ten film ma {0}, a dom bierze pliki do 5 MB': 'this clip is {0}, and the house takes files up to 5 MB', 'Nie wysyłaj: {0}': 'Do not send: {0}', 'Nie wysyłaj': 'Do not send', 'Zobaczy to każdy, kto wejdzie do Jaskini.': 'Everyone who enters Jaskinia will see it.', 'Obrazy zostawia w domu właściciel. Tekst możesz pisać dalej.': 'The owner leaves pictures in the house. You can go on writing text.', 'Obrazy i wideo zostawia w domu właściciel. Tekst możesz pisać dalej.': 'The owner leaves pictures and videos in the house. You can go on writing text.', 'Nagrania jeszcze się tu nie mieszczą: dom bierze pliki do 5 MB. Wyślij klatkę albo dwie.': 'Recordings do not fit here yet: the house takes files up to 5 MB. Send a frame or two.', 'Nagranie musi być w MP4 albo WebM do 5 MB (ten plik: {0}).': 'A clip must be MP4 or WebM up to 5 MB (this file: {0}).', 'Do jednego słowa idzie najwyżej {0} obrazów.': 'One word takes {0} pictures at most.', 'Do jednego słowa idzie najwyżej {0} plików.': 'One word takes {0} files at most.', 'Dodaj obraz (albo wklej go przez Ctrl+V, albo upuść na rozmowę)': 'Add a picture (or paste it with Ctrl+V, or drop it on the talk)', 'Dodaj obraz albo wideo MP4/WebM (Ctrl+V lub upuść na rozmowę)': 'Add a picture or MP4/WebM video (Ctrl+V or drop on the talk)', 'Dodaj obraz': 'Add a picture', 'Dodaj obraz albo wideo': 'Add a picture or video', 'Przygotowuję obraz…': 'Making the picture ready…', 'Przygotowuję plik…': 'Making the file ready…', 'obrazek albo wideo do tego słowa': 'a picture or video for this word', 'obrazy i wideo zostawia w domu właściciel': 'the owner leaves pictures and videos in the house', 'Słowo nie poszło: {0}. Tekst został w polu.': 'The word did not go: {0}. The text stays in the field.',
   // 26 Dec 2026: one place for his projects
   ' i ': ' and ', '{0} pokazują te same projekty co Start. Zdjąć obie zakładki?': '{0} show the same projects as Start. Take both tabs off?', '{0} pokazuje te same projekty co Start. Zdjąć tę zakładkę?': '{0} shows the same projects as Start. Take the tab off?',
   'Zdejmij': 'Take off', 'zdjęte zakładki: {0}': 'tabs taken off: {0}', '{0}: w koszu. Zostaje Start.': '{0}: in the trash. Start stays.',
@@ -19921,7 +19921,7 @@ async function oknoPlikWez(e, id) {
    asks him itself, each time, and says who will see it: the file lies where the work lies, and with no work in the house it lies in the open. A house that does
    not say where the work lies keeps the file here: it must not end up in front of more people than the work. A guest of this page leaves nothing */
 const OKNO_WGRYWA = 5000000, oknoRozmiar = n => (n < 1e6 ? Math.max(1, Math.round(n / 1000)) + ' KB' : (n / 1e6).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { maximumFractionDigits: 1 }) + ' MB');
-const oknoTypPliku = u8 => { const h16 = [...u8.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join(''), z = [['image/png', '89504e47'], ['image/jpeg', 'ffd8ff'], ['image/gif', '47494638'], ['video/webm', '1a45dfa3'], ['audio/ogg', '4f676753'], ['audio/mpeg', '494433'], ['audio/mpeg', 'fffb']].find(x => h16.startsWith(x[1])); if (z) return z[0]; if (h16.slice(8, 16) === '66747970') return h16.slice(16, 24) === '61766966' || h16.slice(16, 24) === '61766973' ? 'image/avif' : 'video/mp4'; return h16.startsWith('52494646') ? ({ '57454250': 'image/webp', '57415645': 'audio/wav' }[h16.slice(16)] || 'application/octet-stream') : 'application/octet-stream'; };
+const oknoTypPliku = u8 => { const h16 = [...u8.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join(''), z = [['image/png', '89504e47'], ['image/jpeg', 'ffd8ff'], ['image/gif', '47494638'], ['video/webm', '1a45dfa3'], ['audio/ogg', '4f676753'], ['audio/mpeg', '494433'], ['audio/mpeg', 'fffb']].find(x => h16.startsWith(x[1])); if (z) return z[0]; if (h16.slice(8, 16) === '66747970') { const m = String.fromCharCode(...u8.slice(8, 12)); return /^(avif|avis)$/.test(m) ? 'image/avif' : /^(iso[2-9m]|mp4[12]|avc1|M4V |MSNV|dash)$/.test(m) ? 'video/mp4' : 'application/octet-stream'; } return h16.startsWith('52494646') ? ({ '57454250': 'image/webp', '57415645': 'audio/wav' }[h16.slice(16)] || 'application/octet-stream') : 'application/octet-stream'; };
 async function plikDoDomu(u8, nazwa, gdzie = { obszar: null }, op = uid('plik-dom-').replace(/[^A-Za-z0-9_-]/g, '')) { // one file of his into the house; gives its id. Only after his yes: whoever may see the house may take it
   const wyslij = async (sciezka, co) => { const r = await fetch(new URL(sciezka, location.href).href, { method: 'POST', cache: 'no-store', ...co, signal: AbortSignal.timeout(60000) }), x = await r.json().catch(() => null); if (!r.ok || !x || x.ok === false) throw new Error((x && (x.blad || x.error)) || r.status); return x; };
   const z = await wyslij('/api/srodowisko/bajty?op=' + op + '-b', { headers: { 'content-type': 'application/octet-stream' }, body: u8 });
@@ -25662,10 +25662,10 @@ function renderRozmowa(box, c) {
     const el = h('div', { class: 'rz-s' + (dlugie ? ' zw' : ''), id: 'rz-' + s.id, 'data-id': s.id, 'data-w': s.wersja }); // its version: what the buttons under it hold
     if (na && poprzednie !== na.id) el.append(cytat(na));
     if (rzUsuniete(s)) { el.append(...rzPoUsunietym(s)); return el; } // 55h-popraw.js
-    const naMoment = czas => {
+    const naMoment = (czas, nr) => {
       odp = s; if (w.doCiebie) zachowajPozycje(); stan.przewin = false; stan.wymus = true; rysuj();
       const ta = stol.querySelector('.rz-in'); if (!ta) return;
-      const znacznik = '[' + (Number.isFinite(czas) && czas >= 0 ? czas : 0).toFixed(2) + 's] ';
+      const znacznik = '[' + (nr ? '#' + nr + ' ' : '') + (Number.isFinite(czas) && czas >= 0 ? czas : 0).toFixed(2) + 's] ';
       const v = ta.value; ta.value = v + (v && !/\s$/.test(v) ? ' ' : '') + znacznik;
       ta.dispatchEvent(new Event('input', { bubbles: true }));
       ta.focus(); ta.setSelectionRange?.(ta.value.length, ta.value.length);
@@ -27221,7 +27221,7 @@ document.addEventListener('jk:wlasciciel', doCiebieStart); // he came in through
    A drawing is shown only as an <img>: there the browser runs no script in it and lets it load nothing from outside.
    What he sends lies where the word lies, so everybody who may read the word sees it; the strip over the field says so before he sends. A photograph is drawn anew before it goes, so
    the place and the hour a telephone writes into it stay with him. A picture bigger than one file of the house (5 MB) becomes WebP, and smaller only when that is not enough.
-   Short MP4/WebM clips up to 5 MB go straight into the talk too (30 Dec 2026): inline player with 0.25×/0.5×/1× slow-mo, ±1 frame stepping and [time] reply right in the thread. Longer films still need a store of their own. */
+   Short MP4/WebM clips up to 5 MB go straight into the talk too (30 Dec 2026): inline player with 0.25×/0.5×/1× slow-mo, ±33 ms stepping and [time] reply right in the thread. Longer films still need a store of their own. */
 ICONS.t_obraz = 'M2.5 3.5h11v9h-11z M2.5 11l3.2-3.4 2.4 2.4 2-1.8 3.4 3 M10.4 6.2h.1';
 const OB_NAJWIECEJ = 6, OB_RYSUNEK_ZNAKOW = 40000, OB_BOK = 2560, OB_BEZ_SLOW = '(obraz)';
 const OB_CZEKA = new Map();                                // the key of a draft → the pictures/clips waiting over its field, for this page only
@@ -27237,10 +27237,11 @@ function obAdresRysunku(tx) {
   const glowa = s.slice(0, s.indexOf('>') + 1), pole = /\sviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(glowa), dodaj = [/\sxmlns\s*=/.test(glowa) ? '' : ' xmlns="http://www.w3.org/2000/svg"', pole && !/\s(width|height)\s*=/i.test(glowa) ? ` width="${+pole[1]}" height="${+pole[2]}"` : '']; // with no width of its own every drawing would be 300 pixels wide
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.replace(/^<svg/i, '<svg' + dodaj.join('')));
 }
-/* the pictures of a word: [{ klucz, src, plik }] */
+/* the pictures and clips of a word: [{ klucz, src, plik, nr, ile }] */
 function obZeSlowa(cechy, id = '') {
   const pliki = (Array.isArray(cechy && cechy.pliki) ? cechy.pliki : []).filter(x => typeof x === 'string' && /^[0-9a-z]{26}$/.test(x)).slice(0, 12), rys = obAdresRysunku(cechy && cechy.rysunek);
-  return [...pliki.map(x => ({ klucz: x, src: '/api/srodowisko/bajty?rzecz=' + x, plik: x })), ...(rys ? [{ klucz: 'r:' + id + ':' + rys.length, src: rys, plik: null }] : [])];
+  const razem = pliki.length + (rys ? 1 : 0);
+  return [...pliki.map((x, idx) => ({ klucz: x, src: '/api/srodowisko/bajty?rzecz=' + x, plik: x, nr: idx + 1, ile: razem })), ...(rys ? [{ klucz: 'r:' + id + ':' + rys.length, src: rys, plik: null, nr: pliki.length + 1, ile: razem }] : [])];
 }
 /* what of the clipboard or a drop is a picture or a short clip for the talk. Text copied from a page or from Word brings a picture of itself along: then the text goes, as he expects */
 const obZSchowka = (dt) => (dt && !String(dt.getData('text/plain') || '').trim() ? [...(dt.files || [])].filter(f => /^image\/|^video\/(mp4|webm)$/.test(f.type)) : []);
@@ -27296,24 +27297,30 @@ function obSprawdzWideo(x) {
     .finally(() => { OB_BADA.delete(x.klucz); rzRysuj(); });
 }
 const obCzas = n => (Number.isFinite(n) && n >= 0 ? n.toFixed(2) + 's' : '0.00s');
-/* speed + ±1 frame + @time bar shared by inline video cards and the full-screen dialog */
-function obPasekWideo(vid, { naMoment, powieksz } = {}) {
+/* speed + ±33 ms + [time] bar shared by inline video cards and the full-screen dialog */
+function obPasekWideo(vid, { naMoment, powieksz, tempo0 = 1, czas0 = 0 } = {}) {
   const tempa = [0.25, 0.5, 1];
-  const guziki = tempa.map(r => h('button', { type: 'button', class: r === 1 ? 'on' : '', 'aria-pressed': r === 1 ? 'true' : 'false', title: t('Prędkość {0}', r + '×'), text: r + '×', onclick: () => {
-    vid.playbackRate = r;
-    for (const [j, b] of guziki.entries()) { const on = tempa[j] === r; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
-  } }));
+  const guziki = tempa.map(r => h('button', { type: 'button', title: t('Prędkość {0}', r + '×'), text: r + '×', onclick: () => ustawTempo(r) }));
+  const ustawTempo = r => {
+    const cel = tempa.includes(r) ? r : 1;
+    vid.playbackRate = cel;
+    for (const [j, b] of guziki.entries()) { const on = tempa[j] === cel; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  };
   const krok = d => { vid.pause(); const cel = Math.max(0, Math.min(Number.isFinite(vid.duration) ? vid.duration : 1e9, (vid.currentTime || 0) + d / 30)); vid.currentTime = cel; czasEl.textContent = obCzas(cel); };
-  const czasEl = h('span', { class: 'ob-v-t', text: '0.00s' });
+  const czasEl = h('span', { class: 'ob-v-t', text: obCzas(czas0) });
   const aktualizuj = () => { czasEl.textContent = obCzas(vid.currentTime); };
   vid.addEventListener('timeupdate', aktualizuj); vid.addEventListener('seeked', aktualizuj);
-  return h('div', { class: 'ob-v-bar' },
+  ustawTempo(tempo0);
+  const pasek = h('div', { class: 'ob-v-bar' },
     ...guziki,
-    h('button', { type: 'button', 'aria-label': t('Poprzednia klatka'), title: t('Poprzednia klatka'), text: t('−1 kl.'), onclick: () => krok(-1) }),
-    h('button', { type: 'button', 'aria-label': t('Następna klatka'), title: t('Następna klatka'), text: t('+1 kl.'), onclick: () => krok(1) }),
+    h('button', { type: 'button', 'aria-label': t('Poprzedni krok (33 ms)'), title: t('Poprzedni krok (33 ms)'), text: t('−33 ms'), onclick: () => krok(-1) }),
+    h('button', { type: 'button', 'aria-label': t('Następny krok (33 ms)'), title: t('Następny krok (33 ms)'), text: t('+33 ms'), onclick: () => krok(1) }),
     czasEl,
     naMoment ? h('button', { type: 'button', title: t('Wstaw bieżący czas w odpowiedź'), text: '⏱ ' + t('czas'), onclick: () => { vid.pause(); naMoment(vid.currentTime || 0); } }) : null,
     powieksz ? h('button', { type: 'button', title: t('Zobacz w całości'), 'aria-label': t('Zobacz w całości'), text: '↗', onclick: powieksz }) : null);
+  pasek.ustawTempo = ustawTempo;
+  pasek.ustawCzas = c => { czasEl.textContent = obCzas(c); };
+  return pasek;
 }
 /* the pictures and clips under a word (55c-rozmowa.js, slowoEl); null when it has none */
 function obPodSlowem(s, { naMoment } = {}) {
@@ -27321,10 +27328,23 @@ function obPodSlowem(s, { naMoment } = {}) {
   obStyl(); const kto = rzAutor(s).imie, dobre = l.filter(x => !OB_NIE.has(x.klucz));
   return h('div', { class: 'ob' + (l.length === 1 ? ' ob-1' : '') }, ...l.map(x => {
     if (OB_NIE.has(x.klucz)) return x.plik ? h('a', { class: 'ob-nie', href: '/rzecz/' + x.plik, text: t('Plik, którego nie umiem tu pokazać') }) : h('span', { class: 'ob-nie', text: t('Rysunek, którego przeglądarka nie umie narysować') });
+    const moment = naMoment ? sec => naMoment(sec, x.ile > 1 ? x.nr : null) : null;
     if (OB_WIDEO.has(x.klucz)) {
       const vid = h('video', { class: 'ob-vid', src: x.src, controls: true, playsinline: true, loop: true, muted: true, preload: 'metadata', 'aria-label': t('Wideo od: {0}', kto) });
+      vid.addEventListener('error', () => { OB_WIDEO.delete(x.klucz); OB_NIE.add(x.klucz); rzRysuj(); });
       const karta = h('div', { class: 'ob-v', 'data-vid': x.klucz }, vid);
-      karta.append(obPasekWideo(vid, { naMoment, powieksz: () => { vid.pause(); obPokaz(dobre, dobre.indexOf(x), karta, kto, { naMoment }); } }));
+      const pasek = obPasekWideo(vid, { naMoment: moment, powieksz: () => {
+        vid.pause();
+        const stanV = { klucz: x.klucz, czas: vid.currentTime || 0, tempo: vid.playbackRate || 1, poZamknieciu: (czas, tempo) => {
+          pasek.ustawTempo(tempo);
+          if (Number.isFinite(czas) && czas >= 0) {
+            const zastosuj = () => { try { vid.currentTime = Math.min(Number.isFinite(vid.duration) ? vid.duration : czas, czas); } catch {} pasek.ustawCzas(czas); };
+            if (vid.readyState >= 1) zastosuj(); else vid.addEventListener('loadedmetadata', zastosuj, { once: true });
+          }
+        } };
+        obPokaz(dobre, dobre.indexOf(x), karta, kto, { naMoment, stanV });
+      } });
+      karta.append(pasek);
       return karta;
     }
     const img = h('img', { alt: t('Obraz od: {0}', kto), loading: 'lazy', decoding: 'async', draggable: 'true' }); // into a tool, or out of the browser (58e-z-okna.js)
@@ -27341,9 +27361,9 @@ function obWTemacie(s) {
   if (OB_WIDEO.has(x.klucz)) return h('span', { class: 'ob-wt-v', text: '▶ ' + t('wideo') });
   const el = h('span', { class: 'ob-wt' }, h('img', { src: x.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })); el.firstChild.addEventListener('error', () => { el.remove(); obSprawdzWideo(x); }); return el;
 }
-/* one picture or clip over the whole of Jaskinia: a click zooms a picture pixel for pixel and back, a clip keeps slow-mo and frame stepping, arrows go to the next one, Escape or a click beside it closes */
-function obPokaz(lista, i, skad, kto, { naMoment } = {}) {
-  obStyl(); let nr = Math.max(0, i), raz = false, aktVid = null;
+/* one picture or clip over the whole of Jaskinia: a click zooms a picture pixel for pixel and back, a clip keeps slow-mo, time and stepping both ways, arrows go to the next one, Escape or a click beside it closes */
+function obPokaz(lista, i, skad, kto, { naMoment, stanV } = {}) {
+  obStyl(); let nr = Math.max(0, i), raz = false, aktVid = null, aktKlucz = null;
   const img = h('img', { alt: t('Obraz od: {0}', kto), draggable: 'false' }), pole = h('div', { class: 'ob-pole' }), opis = h('span'), osobno = h('a', { class: 'btn mini', target: '_blank', rel: 'noopener', text: t('Otwórz osobno') });
   const ster = h('span', { style: 'display:contents' });
   const wstecz = h('button', { class: 'btn mini', type: 'button', 'aria-label': t('Poprzedni obraz'), text: '←', onclick: () => idz(-1) }), dalej = h('button', { class: 'btn mini', type: 'button', 'aria-label': t('Następny obraz'), text: '→', onclick: () => idz(1) });
@@ -27363,17 +27383,28 @@ function obPokaz(lista, i, skad, kto, { naMoment } = {}) {
     img.style.width = raz && s ? (maly() ? s * 4 : s) + 'px' : maly() ? Math.min(s * Math.max(1, Math.floor(miesci)), 1024) + 'px' : s && !x.plik ? Math.floor(s * miesci) + 'px' : ''; // a texture of 16 pixels is shown in whole multiples, a drawing fills the screen, for lines have no pixels
     opis.textContent = kto + (s ? ` · ${s} × ${w}` : '') + (lista.length > 1 ? ` · ${nr + 1}/${lista.length}` : '');
   };
-  const zamknij = () => { if (aktVid) { aktVid.pause(); aktVid = null; } el.remove(); if (skad && skad.isConnected) skad.focus({ preventScroll: true }); };
+  const oddajStan = () => { if (aktVid && stanV && aktKlucz === stanV.klucz) { stanV.czas = aktVid.currentTime || 0; stanV.tempo = aktVid.playbackRate || 1; stanV.poZamknieciu?.(stanV.czas, stanV.tempo); } };
+  const zamknij = () => { oddajStan(); if (aktVid) { aktVid.pause(); aktVid = null; } el.remove(); if (skad && skad.isConnected) skad.focus({ preventScroll: true }); };
   const pokaz = () => {
+    oddajStan();
     if (aktVid) { aktVid.pause(); aktVid = null; }
-    const x = lista[nr], wideo = OB_WIDEO.has(x.klucz); raz = false;
-    osobno.hidden = !x.plik; if (x.plik) osobno.href = x.src; wstecz.hidden = dalej.hidden = lista.length < 2;
+    const x = lista[nr], wideo = OB_WIDEO.has(x.klucz); raz = false; aktKlucz = x.klucz;
+    osobno.hidden = !x.plik; if (x.plik) osobno.href = wideo ? '/rzecz/' + x.plik : x.src; wstecz.hidden = dalej.hidden = lista.length < 2;
     ster.replaceChildren();
     if (wideo) {
+      const zrodlo = stanV && stanV.klucz === x.klucz ? stanV : null;
+      const czas0 = zrodlo ? zrodlo.czas : 0, tempo0 = zrodlo ? zrodlo.tempo : 1;
+      let gotowe = false;
       aktVid = h('video', { src: x.src, controls: true, playsinline: true, loop: true, preload: 'metadata', 'aria-label': t('Wideo od: {0}', kto) });
-      aktVid.addEventListener('loadedmetadata', rysuj);
+      const pasek = obPasekWideo(aktVid, { tempo0, czas0, naMoment: naMoment ? sec => { const c = gotowe ? sec : czas0; zamknij(); naMoment(c, x.ile > 1 ? x.nr : null); } : null });
+      const naStart = () => {
+        pasek.ustawTempo(tempo0);
+        if (czas0 > 0) { try { aktVid.currentTime = Math.min(Number.isFinite(aktVid.duration) ? aktVid.duration : czas0, czas0); } catch {} pasek.ustawCzas(czas0); }
+        gotowe = true; rysuj();
+      };
+      aktVid.addEventListener('loadedmetadata', naStart, { once: true });
       pole.replaceChildren(aktVid);
-      ster.append(obPasekWideo(aktVid, { naMoment: naMoment ? sec => { zamknij(); naMoment(sec); } : null }));
+      ster.append(pasek);
     } else {
       img.src = x.src; pole.replaceChildren(img);
     }

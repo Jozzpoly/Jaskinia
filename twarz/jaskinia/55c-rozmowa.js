@@ -942,10 +942,10 @@ function renderRozmowa(box, c) {
     const el = h('div', { class: 'rz-s' + (dlugie ? ' zw' : ''), id: 'rz-' + s.id, 'data-id': s.id, 'data-w': s.wersja }); // its version: what the buttons under it hold
     if (na && poprzednie !== na.id) el.append(cytat(na));
     if (rzUsuniete(s)) { el.append(...rzPoUsunietym(s)); return el; } // 55h-popraw.js
-    const naMoment = czas => {
+    const naMoment = (czas, nr) => {
       odp = s; if (w.doCiebie) zachowajPozycje(); stan.przewin = false; stan.wymus = true; rysuj();
       const ta = stol.querySelector('.rz-in'); if (!ta) return;
-      const znacznik = '[' + (Number.isFinite(czas) && czas >= 0 ? czas : 0).toFixed(2) + 's] ';
+      const znacznik = '[' + (nr ? '#' + nr + ' ' : '') + (Number.isFinite(czas) && czas >= 0 ? czas : 0).toFixed(2) + 's] ';
       const v = ta.value; ta.value = v + (v && !/\s$/.test(v) ? ' ' : '') + znacznik;
       ta.dispatchEvent(new Event('input', { bubbles: true }));
       ta.focus(); ta.setSelectionRange?.(ta.value.length, ta.value.length);

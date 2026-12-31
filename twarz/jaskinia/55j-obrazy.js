@@ -6,7 +6,7 @@
    A drawing is shown only as an <img>: there the browser runs no script in it and lets it load nothing from outside.
    What he sends lies where the word lies, so everybody who may read the word sees it; the strip over the field says so before he sends. A photograph is drawn anew before it goes, so
    the place and the hour a telephone writes into it stay with him. A picture bigger than one file of the house (5 MB) becomes WebP, and smaller only when that is not enough.
-   Short MP4/WebM clips up to 5 MB go straight into the talk too (30 Dec 2026): inline player with 0.25×/0.5×/1× slow-mo, ±1 frame stepping and [time] reply right in the thread. Longer films still need a store of their own. */
+   Short MP4/WebM clips up to 5 MB go straight into the talk too (30 Dec 2026): inline player with 0.25×/0.5×/1× slow-mo, ±33 ms stepping and [time] reply right in the thread. Longer films still need a store of their own. */
 ICONS.t_obraz = 'M2.5 3.5h11v9h-11z M2.5 11l3.2-3.4 2.4 2.4 2-1.8 3.4 3 M10.4 6.2h.1';
 const OB_NAJWIECEJ = 6, OB_RYSUNEK_ZNAKOW = 40000, OB_BOK = 2560, OB_BEZ_SLOW = '(obraz)';
 const OB_CZEKA = new Map();                                // the key of a draft → the pictures/clips waiting over its field, for this page only
@@ -22,10 +22,11 @@ function obAdresRysunku(tx) {
   const glowa = s.slice(0, s.indexOf('>') + 1), pole = /\sviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(glowa), dodaj = [/\sxmlns\s*=/.test(glowa) ? '' : ' xmlns="http://www.w3.org/2000/svg"', pole && !/\s(width|height)\s*=/i.test(glowa) ? ` width="${+pole[1]}" height="${+pole[2]}"` : '']; // with no width of its own every drawing would be 300 pixels wide
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.replace(/^<svg/i, '<svg' + dodaj.join('')));
 }
-/* the pictures of a word: [{ klucz, src, plik }] */
+/* the pictures and clips of a word: [{ klucz, src, plik, nr, ile }] */
 function obZeSlowa(cechy, id = '') {
   const pliki = (Array.isArray(cechy && cechy.pliki) ? cechy.pliki : []).filter(x => typeof x === 'string' && /^[0-9a-z]{26}$/.test(x)).slice(0, 12), rys = obAdresRysunku(cechy && cechy.rysunek);
-  return [...pliki.map(x => ({ klucz: x, src: '/api/srodowisko/bajty?rzecz=' + x, plik: x })), ...(rys ? [{ klucz: 'r:' + id + ':' + rys.length, src: rys, plik: null }] : [])];
+  const razem = pliki.length + (rys ? 1 : 0);
+  return [...pliki.map((x, idx) => ({ klucz: x, src: '/api/srodowisko/bajty?rzecz=' + x, plik: x, nr: idx + 1, ile: razem })), ...(rys ? [{ klucz: 'r:' + id + ':' + rys.length, src: rys, plik: null, nr: pliki.length + 1, ile: razem }] : [])];
 }
 /* what of the clipboard or a drop is a picture or a short clip for the talk. Text copied from a page or from Word brings a picture of itself along: then the text goes, as he expects */
 const obZSchowka = (dt) => (dt && !String(dt.getData('text/plain') || '').trim() ? [...(dt.files || [])].filter(f => /^image\/|^video\/(mp4|webm)$/.test(f.type)) : []);
@@ -81,24 +82,30 @@ function obSprawdzWideo(x) {
     .finally(() => { OB_BADA.delete(x.klucz); rzRysuj(); });
 }
 const obCzas = n => (Number.isFinite(n) && n >= 0 ? n.toFixed(2) + 's' : '0.00s');
-/* speed + ±1 frame + @time bar shared by inline video cards and the full-screen dialog */
-function obPasekWideo(vid, { naMoment, powieksz } = {}) {
+/* speed + ±33 ms + [time] bar shared by inline video cards and the full-screen dialog */
+function obPasekWideo(vid, { naMoment, powieksz, tempo0 = 1, czas0 = 0 } = {}) {
   const tempa = [0.25, 0.5, 1];
-  const guziki = tempa.map(r => h('button', { type: 'button', class: r === 1 ? 'on' : '', 'aria-pressed': r === 1 ? 'true' : 'false', title: t('Prędkość {0}', r + '×'), text: r + '×', onclick: () => {
-    vid.playbackRate = r;
-    for (const [j, b] of guziki.entries()) { const on = tempa[j] === r; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
-  } }));
+  const guziki = tempa.map(r => h('button', { type: 'button', title: t('Prędkość {0}', r + '×'), text: r + '×', onclick: () => ustawTempo(r) }));
+  const ustawTempo = r => {
+    const cel = tempa.includes(r) ? r : 1;
+    vid.playbackRate = cel;
+    for (const [j, b] of guziki.entries()) { const on = tempa[j] === cel; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  };
   const krok = d => { vid.pause(); const cel = Math.max(0, Math.min(Number.isFinite(vid.duration) ? vid.duration : 1e9, (vid.currentTime || 0) + d / 30)); vid.currentTime = cel; czasEl.textContent = obCzas(cel); };
-  const czasEl = h('span', { class: 'ob-v-t', text: '0.00s' });
+  const czasEl = h('span', { class: 'ob-v-t', text: obCzas(czas0) });
   const aktualizuj = () => { czasEl.textContent = obCzas(vid.currentTime); };
   vid.addEventListener('timeupdate', aktualizuj); vid.addEventListener('seeked', aktualizuj);
-  return h('div', { class: 'ob-v-bar' },
+  ustawTempo(tempo0);
+  const pasek = h('div', { class: 'ob-v-bar' },
     ...guziki,
-    h('button', { type: 'button', 'aria-label': t('Poprzednia klatka'), title: t('Poprzednia klatka'), text: t('−1 kl.'), onclick: () => krok(-1) }),
-    h('button', { type: 'button', 'aria-label': t('Następna klatka'), title: t('Następna klatka'), text: t('+1 kl.'), onclick: () => krok(1) }),
+    h('button', { type: 'button', 'aria-label': t('Poprzedni krok (33 ms)'), title: t('Poprzedni krok (33 ms)'), text: t('−33 ms'), onclick: () => krok(-1) }),
+    h('button', { type: 'button', 'aria-label': t('Następny krok (33 ms)'), title: t('Następny krok (33 ms)'), text: t('+33 ms'), onclick: () => krok(1) }),
     czasEl,
     naMoment ? h('button', { type: 'button', title: t('Wstaw bieżący czas w odpowiedź'), text: '⏱ ' + t('czas'), onclick: () => { vid.pause(); naMoment(vid.currentTime || 0); } }) : null,
     powieksz ? h('button', { type: 'button', title: t('Zobacz w całości'), 'aria-label': t('Zobacz w całości'), text: '↗', onclick: powieksz }) : null);
+  pasek.ustawTempo = ustawTempo;
+  pasek.ustawCzas = c => { czasEl.textContent = obCzas(c); };
+  return pasek;
 }
 /* the pictures and clips under a word (55c-rozmowa.js, slowoEl); null when it has none */
 function obPodSlowem(s, { naMoment } = {}) {
@@ -106,10 +113,23 @@ function obPodSlowem(s, { naMoment } = {}) {
   obStyl(); const kto = rzAutor(s).imie, dobre = l.filter(x => !OB_NIE.has(x.klucz));
   return h('div', { class: 'ob' + (l.length === 1 ? ' ob-1' : '') }, ...l.map(x => {
     if (OB_NIE.has(x.klucz)) return x.plik ? h('a', { class: 'ob-nie', href: '/rzecz/' + x.plik, text: t('Plik, którego nie umiem tu pokazać') }) : h('span', { class: 'ob-nie', text: t('Rysunek, którego przeglądarka nie umie narysować') });
+    const moment = naMoment ? sec => naMoment(sec, x.ile > 1 ? x.nr : null) : null;
     if (OB_WIDEO.has(x.klucz)) {
       const vid = h('video', { class: 'ob-vid', src: x.src, controls: true, playsinline: true, loop: true, muted: true, preload: 'metadata', 'aria-label': t('Wideo od: {0}', kto) });
+      vid.addEventListener('error', () => { OB_WIDEO.delete(x.klucz); OB_NIE.add(x.klucz); rzRysuj(); });
       const karta = h('div', { class: 'ob-v', 'data-vid': x.klucz }, vid);
-      karta.append(obPasekWideo(vid, { naMoment, powieksz: () => { vid.pause(); obPokaz(dobre, dobre.indexOf(x), karta, kto, { naMoment }); } }));
+      const pasek = obPasekWideo(vid, { naMoment: moment, powieksz: () => {
+        vid.pause();
+        const stanV = { klucz: x.klucz, czas: vid.currentTime || 0, tempo: vid.playbackRate || 1, poZamknieciu: (czas, tempo) => {
+          pasek.ustawTempo(tempo);
+          if (Number.isFinite(czas) && czas >= 0) {
+            const zastosuj = () => { try { vid.currentTime = Math.min(Number.isFinite(vid.duration) ? vid.duration : czas, czas); } catch {} pasek.ustawCzas(czas); };
+            if (vid.readyState >= 1) zastosuj(); else vid.addEventListener('loadedmetadata', zastosuj, { once: true });
+          }
+        } };
+        obPokaz(dobre, dobre.indexOf(x), karta, kto, { naMoment, stanV });
+      } });
+      karta.append(pasek);
       return karta;
     }
     const img = h('img', { alt: t('Obraz od: {0}', kto), loading: 'lazy', decoding: 'async', draggable: 'true' }); // into a tool, or out of the browser (58e-z-okna.js)
@@ -126,9 +146,9 @@ function obWTemacie(s) {
   if (OB_WIDEO.has(x.klucz)) return h('span', { class: 'ob-wt-v', text: '▶ ' + t('wideo') });
   const el = h('span', { class: 'ob-wt' }, h('img', { src: x.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })); el.firstChild.addEventListener('error', () => { el.remove(); obSprawdzWideo(x); }); return el;
 }
-/* one picture or clip over the whole of Jaskinia: a click zooms a picture pixel for pixel and back, a clip keeps slow-mo and frame stepping, arrows go to the next one, Escape or a click beside it closes */
-function obPokaz(lista, i, skad, kto, { naMoment } = {}) {
-  obStyl(); let nr = Math.max(0, i), raz = false, aktVid = null;
+/* one picture or clip over the whole of Jaskinia: a click zooms a picture pixel for pixel and back, a clip keeps slow-mo, time and stepping both ways, arrows go to the next one, Escape or a click beside it closes */
+function obPokaz(lista, i, skad, kto, { naMoment, stanV } = {}) {
+  obStyl(); let nr = Math.max(0, i), raz = false, aktVid = null, aktKlucz = null;
   const img = h('img', { alt: t('Obraz od: {0}', kto), draggable: 'false' }), pole = h('div', { class: 'ob-pole' }), opis = h('span'), osobno = h('a', { class: 'btn mini', target: '_blank', rel: 'noopener', text: t('Otwórz osobno') });
   const ster = h('span', { style: 'display:contents' });
   const wstecz = h('button', { class: 'btn mini', type: 'button', 'aria-label': t('Poprzedni obraz'), text: '←', onclick: () => idz(-1) }), dalej = h('button', { class: 'btn mini', type: 'button', 'aria-label': t('Następny obraz'), text: '→', onclick: () => idz(1) });
@@ -148,17 +168,28 @@ function obPokaz(lista, i, skad, kto, { naMoment } = {}) {
     img.style.width = raz && s ? (maly() ? s * 4 : s) + 'px' : maly() ? Math.min(s * Math.max(1, Math.floor(miesci)), 1024) + 'px' : s && !x.plik ? Math.floor(s * miesci) + 'px' : ''; // a texture of 16 pixels is shown in whole multiples, a drawing fills the screen, for lines have no pixels
     opis.textContent = kto + (s ? ` · ${s} × ${w}` : '') + (lista.length > 1 ? ` · ${nr + 1}/${lista.length}` : '');
   };
-  const zamknij = () => { if (aktVid) { aktVid.pause(); aktVid = null; } el.remove(); if (skad && skad.isConnected) skad.focus({ preventScroll: true }); };
+  const oddajStan = () => { if (aktVid && stanV && aktKlucz === stanV.klucz) { stanV.czas = aktVid.currentTime || 0; stanV.tempo = aktVid.playbackRate || 1; stanV.poZamknieciu?.(stanV.czas, stanV.tempo); } };
+  const zamknij = () => { oddajStan(); if (aktVid) { aktVid.pause(); aktVid = null; } el.remove(); if (skad && skad.isConnected) skad.focus({ preventScroll: true }); };
   const pokaz = () => {
+    oddajStan();
     if (aktVid) { aktVid.pause(); aktVid = null; }
-    const x = lista[nr], wideo = OB_WIDEO.has(x.klucz); raz = false;
-    osobno.hidden = !x.plik; if (x.plik) osobno.href = x.src; wstecz.hidden = dalej.hidden = lista.length < 2;
+    const x = lista[nr], wideo = OB_WIDEO.has(x.klucz); raz = false; aktKlucz = x.klucz;
+    osobno.hidden = !x.plik; if (x.plik) osobno.href = wideo ? '/rzecz/' + x.plik : x.src; wstecz.hidden = dalej.hidden = lista.length < 2;
     ster.replaceChildren();
     if (wideo) {
+      const zrodlo = stanV && stanV.klucz === x.klucz ? stanV : null;
+      const czas0 = zrodlo ? zrodlo.czas : 0, tempo0 = zrodlo ? zrodlo.tempo : 1;
+      let gotowe = false;
       aktVid = h('video', { src: x.src, controls: true, playsinline: true, loop: true, preload: 'metadata', 'aria-label': t('Wideo od: {0}', kto) });
-      aktVid.addEventListener('loadedmetadata', rysuj);
+      const pasek = obPasekWideo(aktVid, { tempo0, czas0, naMoment: naMoment ? sec => { const c = gotowe ? sec : czas0; zamknij(); naMoment(c, x.ile > 1 ? x.nr : null); } : null });
+      const naStart = () => {
+        pasek.ustawTempo(tempo0);
+        if (czas0 > 0) { try { aktVid.currentTime = Math.min(Number.isFinite(aktVid.duration) ? aktVid.duration : czas0, czas0); } catch {} pasek.ustawCzas(czas0); }
+        gotowe = true; rysuj();
+      };
+      aktVid.addEventListener('loadedmetadata', naStart, { once: true });
       pole.replaceChildren(aktVid);
-      ster.append(obPasekWideo(aktVid, { naMoment: naMoment ? sec => { zamknij(); naMoment(sec); } : null }));
+      ster.append(pasek);
     } else {
       img.src = x.src; pole.replaceChildren(img);
     }

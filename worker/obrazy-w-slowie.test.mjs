@@ -42,7 +42,7 @@ test('OB4. twarz: rysunek staje się tylko adresem obrazu, obcy tekst niczym, a 
   const f = readFileSync(new URL('../twarz/jaskinia/55j-obrazy.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), kod = /\/\* <obrazy>[\s\S]*?<\/obrazy> \*\//.exec(f)[0];
   const S = new Function('OB_RYSUNEK_ZNAKOW', kod + '\nreturn { obAdresRysunku, obZeSlowa, obZSchowka };')(NAJDLUZSZY_RYSUNEK), id = 'a'.repeat(26);
   const a = S.obAdresRysunku(SVG); assert.ok(a.startsWith('data:image/svg+xml')); assert.match(decodeURIComponent(a), /<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="80" height="40" viewBox/); assert.equal(S.obAdresRysunku('<img src=x onerror=1>'), null); assert.equal(S.obAdresRysunku('<svgx></svgx>'), null);
-  assert.deepEqual(S.obZeSlowa({ pliki: [id, 'zly', 7], rysunek: SVG }, 's').map((x) => x.plik), [id, null]); assert.deepEqual(S.obZeSlowa({ tresc: 'x' }), []);
+  assert.deepEqual(S.obZeSlowa({ pliki: [id, 'zly', 7], rysunek: SVG }, 's').map((x) => [x.plik, x.nr, x.ile]), [[id, 1, 2], [null, 2, 2]]); assert.deepEqual(S.obZeSlowa({ tresc: 'x' }), []);
   const obraz = { type: 'image/png' }, sch = (tekst, files) => ({ getData: () => tekst, files }); assert.deepEqual(S.obZSchowka(sch('', [obraz, { type: 'text/plain' }])), [obraz]); assert.deepEqual(S.obZSchowka(sch('zdanie z Worda', [obraz])), []); assert.deepEqual(S.obZSchowka(null), []);
   const mp4 = { type: 'video/mp4' }, webm = { type: 'video/webm' }, mov = { type: 'video/quicktime' };
   assert.deepEqual(S.obZSchowka(sch('', [mp4, webm, mov])), [mp4, webm]);
@@ -64,11 +64,17 @@ test('OB5. słowo z krótkim wideo MP4/WebM i rozpoznawanie bajtów w twarzy (MP
   const b = await sw.czytaj('/api/srodowisko/bajty?rzecz=' + pid, null);
   assert.equal(b.status, 200); assert.equal(b.headers.get('content-type'), 'video/mp4'); assert.equal(b.headers.get('accept-ranges'), 'bytes');
   assert.ok(w.rzecz);
-  // oknoTypPliku w 52d-okno-rzecz.js: rozróżnia MP4, WebM i AVIF po nagłówku
+  // oknoTypPliku w 52d-okno-rzecz.js: rozróżnia MP4, WebM i AVIF, a NIE przepuszcza HEIC/MIF1/M4A/QT jako video/mp4 (ochrona metadanych zdjęć z telefonu)
   const f = readFileSync(new URL('../twarz/jaskinia/52d-okno-rzecz.js', import.meta.url), 'utf8');
   const linia = /const oknoTypPliku = [^\n]+/.exec(f)[0];
   const oknoTypPliku = new Function(linia + '\nreturn oknoTypPliku;')();
+  const ftyp = (marka) => new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, ...[...marka].map((c) => c.charCodeAt(0))]);
   assert.equal(oknoTypPliku(MP4), 'video/mp4');
+  assert.equal(oknoTypPliku(ftyp('mp42')), 'video/mp4');
+  assert.equal(oknoTypPliku(ftyp('avc1')), 'video/mp4');
   assert.equal(oknoTypPliku(WEBM), 'video/webm');
   assert.equal(oknoTypPliku(AVIF), 'image/avif');
+  for (const obca of ['heic', 'mif1', 'M4A ', 'qt  ']) {
+    assert.equal(oknoTypPliku(ftyp(obca)), 'application/octet-stream', 'marka ' + obca + ' nie może wejść jako video/mp4');
+  }
 });

@@ -163,16 +163,17 @@ export function bajtyDlaCzytajacego(w, id, odcisk = null) {
   return { ok: true, bajty: zBase64(z.tresc), typ, odcisk: zapis, przypiety: odcisk !== null };
 }
 
-// Zakres bajtów z nagłówka HTTP Range (RFC 9110 §14.2), potrzebny do przewijania wideo (<video>) i klatkowania bez pobierania całości od nowa.
-// Zwraca: null (brak Range albo wielokrotny zakres → pełna odpowiedź 200), { blad: 416 } (zakres poza plikiem), albo { start, koniec } (inclusive).
+// Zakres bajtów z nagłówka HTTP Range (RFC 9110 §14.1.2 / §14.2), potrzebny do przewijania wideo (<video>) bez pobierania całości od nowa.
+// Zwraca: null (brak Range, wielokrotny albo składniowo niepoprawny zakres → pełna odpowiedź 200), { blad: 416 } (poprawny zakres poza plikiem), albo { start, koniec } (inclusive).
 export function zakresBajtow(naglowek, dlugosc) {
   if (typeof naglowek !== 'string' || !naglowek.trim()) return null;
   const s = naglowek.trim();
   if (!/^bytes=/i.test(s) || s.includes(',')) return null;
   const m = /^bytes=(\d*)-(\d*)$/i.exec(s);
-  if (!m) return { blad: 416 };
+  if (!m) return null;
   const [, a, b] = m;
-  if (!a && !b) return { blad: 416 };
+  if (!a && !b) return null;
+  if (a && b && Number(a) > Number(b)) return null;
   if (!(dlugosc > 0)) return { blad: 416 };
   let start, koniec;
   if (!a) {
